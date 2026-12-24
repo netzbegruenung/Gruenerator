@@ -159,18 +159,26 @@ export async function extractTodoList(inputText: string, title?: string): Promis
   };
 }
 
+/** The page waits 310 s for a protocol. */
+const PROTOKOLL_BUDGET_MS = 300_000;
+
 /** Only the writing call gets them: reading in sections has to find everything. */
 function notesBlock(notes?: string | null): string {
   if (!notes?.trim()) return '';
   return `\n\nEigene Stichworte einer teilnehmenden Person:\n\n<stichworte>\n${notes.trim()}\n</stichworte>\n\nStichworte zeigen, was wichtig war. Fakten kommen aus der Transkription.`;
 }
 
-function writeProtokoll(protokollTyp: ProtokollTyp, source: string): Promise<string> {
+function writeProtokoll(
+  protokollTyp: ProtokollTyp,
+  source: string,
+  timeoutMs: number
+): Promise<string> {
   return aiText({
     lane: 'protokoll',
     system: SYSTEM_PROMPT,
     prompt: `Erstelle ein ${protokollTyp} aus ${source}\n\nBitte erstelle ein professionelles, gut strukturiertes Protokoll.`,
     temperature: 0.3,
+    timeoutMs,
   });
 }
 
@@ -182,17 +190,21 @@ export async function generateProtokoll({
   if (inputText.length <= TRANSCRIPT_SECTION_CHARS) {
     return writeProtokoll(
       protokollTyp,
-      `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>${notesBlock(notes)}`
+      `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>${notesBlock(notes)}`,
+      PROTOKOLL_BUDGET_MS
     );
   }
 
+  const startedAt = Date.now();
   const covered = cutToLimit(inputText);
   const { course, tasks } = await readTranscript(covered);
   // The tasks are appended here, not rewritten by the model: asked to carry
   // them over, it dropped up to two thirds of the casually promised ones.
   const protokoll = await writeProtokoll(
     protokollTyp,
-    `folgender Mitschrift:\n\n<mitschrift>\n${course}\n</mitschrift>${notesBlock(notes)}\n\nFühre keine Aufgaben auf: Die vollständige Aufgabenliste wird danach als eigener Abschnitt angehängt.`
+    `folgender Mitschrift:\n\n<mitschrift>\n${course}\n</mitschrift>${notesBlock(notes)}\n\nFühre keine Aufgaben auf: Die vollständige Aufgabenliste wird danach als eigener Abschnitt angehängt.`,
+    // Reading ends within the default 120 s, so at least 180 s are left.
+    PROTOKOLL_BUDGET_MS - (Date.now() - startedAt)
   );
   const parts = [protokoll];
   if (tasks) parts.push(`## Aufgaben\n\n${tasks}`);
@@ -211,12 +223,14 @@ export async function writeMinutes({
   protokollTyp,
   notes,
 }: ProtokollRequest): Promise<string> {
+  const startedAt = Date.now();
   const source =
     inputText.length <= TRANSCRIPT_SECTION_CHARS
       ? `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>`
       : `folgender Mitschrift:\n\n<mitschrift>\n${(await readTranscript(inputText)).course}\n</mitschrift>`;
   return writeProtokoll(
     protokollTyp,
-    `${source}${notesBlock(notes)}\n\nSchreib keine Abschnitte mit Beschlüssen oder Aufgaben: Beide Listen werden danach vollständig angehängt.`
+    `${source}${notesBlock(notes)}\n\nSchreib keine Abschnitte mit Beschlüssen oder Aufgaben: Beide Listen werden danach vollständig angehängt.`,
+    PROTOKOLL_BUDGET_MS - (Date.now() - startedAt)
   );
 }

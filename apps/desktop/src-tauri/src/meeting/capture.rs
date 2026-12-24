@@ -73,11 +73,17 @@ fn record(source: Source, stop: &AtomicBool, mut on_audio: impl FnMut(Chunk)) {
     let mut packer = Packer::default();
     let mut last_audio = Instant::now();
     let mut last_check = Instant::now();
+    let mut reopened: Option<Instant> = None;
     loop {
         let stopping = stop.load(Ordering::Relaxed);
         if let Some(open) = &mut source {
             let frames = open.read();
             if !frames.is_empty() {
+                // Only now: filled earlier, silence would pass for a working microphone.
+                if reopened.take().is_some() {
+                    let missing = last_audio.elapsed().as_secs_f64() - frames.len() as f64 / open.rate;
+                    packer.push(&[], &vec![0.0; (missing.max(0.0) * RATE as f64) as usize]);
+                }
                 last_audio = Instant::now();
                 let (mic, system): (Vec<f32>, Vec<f32>) = frames.iter().map(|frame| (frame[0], frame[1])).unzip();
                 packer.push(&frames, &open.to_16k.push(&mix(&mic, &system)));
@@ -92,14 +98,13 @@ fn record(source: Source, stop: &AtomicBool, mut on_audio: impl FnMut(Chunk)) {
         // Headphones plugged in, microphone unplugged, Mac woken up.
         if last_check.elapsed() >= Duration::from_secs(1) {
             last_check = Instant::now();
-            let stalled = last_audio.elapsed() >= Duration::from_secs(2);
+            // A reopened device gets the same two seconds to deliver.
+            let stalled = reopened.unwrap_or(last_audio).elapsed() >= Duration::from_secs(2);
             if stalled || source.as_ref().is_none_or(Source::is_outdated) {
                 source = None;
                 match Source::open() {
                     Ok(open) => {
-                        let gap = last_audio.elapsed().as_millis() as usize * RATE / 1_000;
-                        packer.push(&[], &vec![0.0; gap]);
-                        last_audio = Instant::now();
+                        reopened = Some(Instant::now());
                         source = Some(open);
                     }
                     Err(error) => eprintln!("meeting audio is interrupted: {error}"),
@@ -416,10 +421,30 @@ pub fn using_audio() -> Vec<AudioUse> {
             if !input && !output {
                 return None;
             }
+            if is_ours(process) {
+                return None;
+            }
             let app_id = string_property(process, kAudioProcessPropertyBundleID).ok()?.to_string();
             Some(AudioUse { app_id, input, output })
         })
         .collect()
+}
+
+/// Also the web view's audio process, which has the same bundle id as Safari's.
+fn is_ours(process: AudioObjectID) -> bool {
+    property::<i32>(process, kAudioProcessPropertyPID).is_ok_and(|pid| responsible_for(pid) == std::process::id() as i32)
+}
+
+/// The app a helper process works for, as Activity Monitor groups them.
+fn responsible_for(pid: i32) -> i32 {
+    // Not in the SDK, so looked up at run time. Without it a process stands for itself.
+    // SAFETY: both arguments are valid, a missing symbol is null.
+    let address = unsafe { libc::dlsym(libc::RTLD_DEFAULT, c"responsibility_get_pid_responsible_for_pid".as_ptr()) };
+    if address.is_null() {
+        return pid;
+    }
+    // SAFETY: the function takes and returns a pid.
+    unsafe { std::mem::transmute::<*mut c_void, unsafe extern "C" fn(i32) -> i32>(address)(pid) }
 }
 
 fn processes() -> Vec<AudioObjectID> {

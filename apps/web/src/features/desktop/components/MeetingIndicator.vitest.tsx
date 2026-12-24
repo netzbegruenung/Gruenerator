@@ -198,6 +198,19 @@ describe('the question during a call', () => {
     await call(true);
     expect(question()).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Aufnahme läuft/ })).toBeInTheDocument();
+    status = IDLE;
+    await act(async () => native.emit['meeting-changed']());
+    expect(question()).not.toBeInTheDocument();
+  });
+
+  it('is settled once a recording starts', async () => {
+    await mount();
+    await call(true);
+    status = RUNNING;
+    await act(async () => native.emit['meeting-changed']());
+    status = IDLE;
+    await act(async () => native.emit['meeting-changed']());
+    expect(question()).not.toBeInTheDocument();
   });
 
   it('is only for instance admins', async () => {

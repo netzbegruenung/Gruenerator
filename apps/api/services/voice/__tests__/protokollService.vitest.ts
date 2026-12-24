@@ -10,7 +10,7 @@ vi.mock('../../ai/generate.js', () => ({ aiText }));
 vi.mock('../../ai/providers.js', () => ({ getModel: vi.fn(), isProviderConfigured: vi.fn() }));
 
 const { extractTodoList, generateProtokoll } = await import('../protokollService.js');
-const { splitTranscript } = await import('../transcriptReader.js');
+const { readTranscript, splitTranscript } = await import('../transcriptReader.js');
 
 const isReading = (call: AiCall) => call.prompt?.includes('<abschnitt>') ?? false;
 const FILLER = 'Karin Albers: Das sehe ich genauso.\n\n';
@@ -73,6 +73,14 @@ describe('extractTodoList', () => {
     }
   );
 
+  it.each(['### Verlauf', '## Verlauf:', '## **Verlauf**'])(
+    'keeps the heading "%s" out of the notes',
+    async (heading) => {
+      aiText.mockResolvedValueOnce(`${heading}\n- Beitrag\n\n## Aufgaben\n- Eins`);
+      expect(await readTranscript(FILLER)).toEqual({ course: '- Beitrag', tasks: '- Eins' });
+    }
+  );
+
   it('fails as a whole when one section cannot be read', async () => {
     aiText.mockRejectedValueOnce(new Error('provider down'));
     await expect(extractTodoList(longText(30_000))).rejects.toThrow('provider down');
@@ -93,6 +101,7 @@ describe('generateProtokoll', () => {
     await generateProtokoll({ inputText: FILLER, protokollTyp: 'Sitzungsprotokoll' });
     expect(aiText).toHaveBeenCalledTimes(1);
     expect(aiText.mock.calls[0]![0].prompt).toContain(FILLER);
+    expect(aiText.mock.calls[0]![0].timeoutMs).toBe(300_000);
   });
 
   it('writes a long protocol from the notes and appends every task', async () => {

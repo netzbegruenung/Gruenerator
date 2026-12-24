@@ -149,6 +149,7 @@ export const meetingsContract = c.router(
         502: meetingErrorSchema,
       },
       summary: 'Write minutes into a new document',
+      metadata: { serverTask: true },
     },
   },
   { pathPrefix: '' }

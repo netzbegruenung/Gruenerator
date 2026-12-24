@@ -65,10 +65,11 @@ export function splitTranscript(text: string): string[] {
 
 function parseNotes(answer: string): TranscriptNotes {
   // Models vary the heading. Missed, its tasks would silently be gone.
-  const heading = /^#+\s+\**Aufgaben:?\**:?\s*$/m.exec(answer);
+  const headingOf = (name: string) => new RegExp(`^#+\\s+\\**${name}:?\\**:?\\s*$`, 'm');
+  const heading = headingOf('Aufgaben').exec(answer);
   const course = heading ? answer.slice(0, heading.index) : answer;
   const tasks = heading ? answer.slice(heading.index + heading[0].length) : '';
-  return { course: course.replace(/^##\s+Verlauf\s*$/m, '').trim(), tasks: tasks.trim() };
+  return { course: course.replace(headingOf('Verlauf'), '').trim(), tasks: tasks.trim() };
 }
 
 /** A section that cannot be read fails the whole call: a gap would go unnoticed. */

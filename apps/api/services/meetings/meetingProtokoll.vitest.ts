@@ -1,3 +1,4 @@
+import { meetingsContract } from '@gruenerator/contracts';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const getMeetingForWork = vi.hoisted(() => vi.fn());
@@ -64,4 +65,11 @@ it('leaves empty lists out and answers null without access', async () => {
   expect(createDocumentWithContent.mock.calls[0]?.[1]).not.toMatch(/## (Aufgaben|Beschlüsse)/);
   getMeetingForWork.mockResolvedValueOnce(null);
   expect(await createMeetingProtokoll('m1', 'u1', 'Sitzungsprotokoll')).toBeNull();
+});
+
+it('gives the model and the page the time a long meeting needs', async () => {
+  getMeetingForWork.mockResolvedValue({ row, role: 'owner' });
+  await createMeetingProtokoll('m1', 'u1', 'Sitzungsprotokoll');
+  expect(aiText.mock.calls[0]?.[0].timeoutMs).toBeGreaterThan(290_000);
+  expect(meetingsContract.protokoll).toHaveProperty('metadata', { serverTask: true });
 });

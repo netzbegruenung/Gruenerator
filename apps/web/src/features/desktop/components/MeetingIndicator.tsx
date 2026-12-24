@@ -45,8 +45,17 @@ function useCallQuestion({ isSupported, canRecord }: MeetingAccess): [boolean, (
     if (isSupported) void meetingBridge.watchCalls(isOn).catch(console.error);
   }, [isSupported, isOn]);
   useEffect(() => {
-    const listening = meetingBridge.onCall(setIsAsking);
-    return () => void listening.then((stopListening) => stopListening());
+    // A call that is already being recorded needs no question, also not after the stop.
+    const listening = meetingBridge.onCall((isActive) =>
+      setIsAsking(isActive && useMeetingStore.getState().phase === 'idle')
+    );
+    const unsubscribe = useMeetingStore.subscribe(({ phase }) => {
+      if (phase !== 'idle') setIsAsking(false);
+    });
+    return () => {
+      unsubscribe();
+      void listening.then((stopListening) => stopListening());
+    };
   }, []);
   return [isAsking && isOn, () => setIsAsking(false)];
 }

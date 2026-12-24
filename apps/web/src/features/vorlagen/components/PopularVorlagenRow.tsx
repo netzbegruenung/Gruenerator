@@ -36,7 +36,7 @@ export function PopularVorlagenRow(): JSX.Element | null {
         </h2>
         <Link
           to="/vorlagen"
-          className="shrink-0 text-sm font-semibold whitespace-nowrap text-foreground underline"
+          className="shrink-0 text-[13px] whitespace-nowrap text-foreground underline"
         >
           Alle anzeigen
         </Link>
