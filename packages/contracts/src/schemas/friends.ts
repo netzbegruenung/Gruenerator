@@ -264,7 +264,8 @@ export const friendSettingsResponseSchema = friendPrefsSchema.extend({
   /**
    * What the person has connected and may choose from. A chosen folder that is
    * not reachable right now stays in the list, so saving does not drop it.
-   * Optional for older servers.
+   * Only in the GET answer: listing asks the connected stores live, so a save
+   * leaves it out and the client keeps what it has. Optional for older servers.
    */
   sources: z
     .object({

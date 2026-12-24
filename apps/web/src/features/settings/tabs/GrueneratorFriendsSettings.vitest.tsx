@@ -186,6 +186,44 @@ describe('GrueneratorFriendsSettings', () => {
     );
   });
 
+  it('keeps folders picked while an earlier save is still running', async () => {
+    const folder = (path: string) => ({ connectionId: 'od', path });
+    const sources = {
+      cloudFolders: ['A', 'B', 'C'].map((p) => ({ ...folder(p), label: `Ordner ${p}` })),
+      calendarConnected: false,
+      connectors: [],
+    };
+    const sent: string[][] = [];
+    const answers: Array<() => void> = [];
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body({ sources }))),
+      // The answer to a save carries no `sources`, as on the server.
+      http.put(SETTINGS, async ({ request }) => {
+        const patch = (await request.json()) as Pick<FriendSettingsResponse, 'cloudFolders'>;
+        sent.push(patch.cloudFolders.map((f) => f.path));
+        await new Promise<void>((resolve) => answers.push(resolve));
+        return HttpResponse.json(body(patch));
+      })
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await user.click(await screen.findByRole('checkbox', { name: 'Ordner A' }));
+    await user.click(screen.getByRole('checkbox', { name: 'Ordner B' }));
+    await waitFor(() => expect(answers).toHaveLength(1));
+    answers[0]!();
+    // The second save starts only now, and the first answer did not undo its click.
+    await waitFor(() => expect(answers).toHaveLength(2));
+    expect(screen.getByRole('checkbox', { name: 'Ordner B' })).toBeChecked();
+    await user.click(screen.getByRole('checkbox', { name: 'Ordner C' }));
+    answers[1]!();
+    await waitFor(() => expect(answers).toHaveLength(3));
+    answers[2]!();
+
+    expect(sent).toEqual([['A'], ['A', 'B'], ['A', 'B', 'C']]);
+    for (const name of ['Ordner A', 'Ordner B', 'Ordner C'])
+      await waitFor(() => expect(screen.getByRole('checkbox', { name })).toBeChecked());
+  });
+
   it('rolls a failed save back and says so as a toast', async () => {
     server.use(
       http.get(SETTINGS, () => HttpResponse.json(body())),

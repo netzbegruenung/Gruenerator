@@ -54,7 +54,7 @@ const PROJECT_REFUSED = {
   archived: 'Dieses Projekt ist archiviert.',
 } as const;
 
-/** Die Einstellungen samt Rollen-Vorschlägen, Projekt und dem, was sich auswählen lässt. */
+/** Die Einstellungen samt Rollen-Vorschlägen und Projekt: die Antwort nach dem Speichern. */
 async function settingsBody(userId: string, friendId: FriendId): Promise<FriendSettingsResponse> {
   const [prefs, roles, project, projectOptions] = await Promise.all([
     getFriendPrefs(userId, [friendId]),
@@ -65,7 +65,6 @@ async function settingsBody(userId: string, friendId: FriendId): Promise<FriendS
   const own = prefs.get(friendId)!;
   return {
     ...own,
-    sources: await listFriendSources(userId, own.cloudFolders),
     suggestions: suggestionsFromRoles(roles),
     project,
     projectOptions,
@@ -157,8 +156,12 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   getSettings: async (args) => {
     try {
-      const body = await settingsBody(getAuthedUser(args.req).id, args.params.friendId);
-      return { status: 200 as const, body };
+      const userId = getAuthedUser(args.req).id;
+      const body = await settingsBody(userId, args.params.friendId);
+      // Nur beim Laden: die Auswahl fragt die verbundenen Ablagen live ab und
+      // hielte sonst jedes Speichern bis zu fünf Sekunden auf.
+      const sources = await listFriendSources(userId, body.cloudFolders);
+      return { status: 200 as const, body: { ...body, sources } };
     } catch (error) {
       log.error('[friends.getSettings] Error:', error);
       return { status: 500 as const, body: INTERNAL };
