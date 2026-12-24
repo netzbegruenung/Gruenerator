@@ -1,11 +1,18 @@
-import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { act, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import useSidebarFavouritesStore from '../../../stores/sidebarFavouritesStore';
 import { useSidebarStore } from '../../../stores/sidebarStore';
 import { renderWithProviders } from '../../../test-utils';
 
 import Sidebar from './Sidebar';
+import { HOVER_CLOSE_MS, HOVER_OPEN_MS } from './useSidebarHover';
+
+const platform = vi.hoisted(() => ({ desktop: false }));
+vi.mock('../../../utils/platform', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isDesktopApp: () => platform.desktop,
+}));
 
 describe('Sidebar railHidden (collapsed rail off-screen)', () => {
   beforeEach(() => {
@@ -70,7 +77,7 @@ describe('Sidebar of the desktop app', () => {
     expect(screen.queryByRole('button', { name: 'Admin' })).not.toBeInTheDocument();
   });
 
-  it('opens with the toggle of the web, not by hovering, and carries no logo', async () => {
+  it('opens with the toggle of the web, not by hovering an entry, and carries no logo', async () => {
     const { user } = renderWithProviders(<Sidebar isDesktop />);
     expect(screen.queryByAltText('Grünerator')).not.toBeInTheDocument();
     await user.hover(screen.getByRole('button', { name: 'Projekte' }));
@@ -83,5 +90,72 @@ describe('Sidebar of the desktop app', () => {
   it('is gone inside a content tab', () => {
     renderWithProviders(<Sidebar isDesktop railHidden />);
     expect(document.querySelector('aside')).toHaveClass('hidden');
+  });
+});
+
+describe('Sidebar opened by hovering its icon', () => {
+  beforeEach(() => {
+    vi.useFakeTimers();
+    platform.desktop = true;
+    useSidebarStore.setState({ isOpen: false, hoverIcon: null, forceExpanded: false });
+  });
+  afterEach(() => {
+    platform.desktop = false;
+    vi.useRealTimers();
+  });
+
+  const wait = (ms: number) => {
+    act(() => {
+      vi.advanceTimersByTime(ms);
+    });
+  };
+  const icon = () => screen.getByRole('button', { name: 'Menü öffnen' });
+  const isOpen = () => useSidebarStore.getState().isOpen;
+  const hoverIcon = () => {
+    fireEvent.pointerMove(icon(), { pointerType: 'mouse' });
+    wait(HOVER_OPEN_MS);
+  };
+
+  it('opens after resting on the icon and closes once the pointer has left', () => {
+    renderWithProviders(<Sidebar isDesktop />);
+    hoverIcon();
+    expect(isOpen()).toBe(true);
+    fireEvent.pointerMove(screen.getByRole('button', { name: 'Projekte' }));
+    wait(HOVER_CLOSE_MS);
+    expect(isOpen()).toBe(true);
+    fireEvent.pointerMove(document.body);
+    wait(HOVER_CLOSE_MS);
+    expect(isOpen()).toBe(false);
+  });
+
+  it('ignores a pointer that only crosses the icon, a finger, and the web', () => {
+    renderWithProviders(<Sidebar isDesktop />);
+    fireEvent.pointerMove(icon(), { pointerType: 'mouse' });
+    fireEvent.pointerLeave(icon());
+    wait(HOVER_OPEN_MS);
+    fireEvent.pointerMove(icon(), { pointerType: 'touch' });
+    wait(HOVER_OPEN_MS);
+    platform.desktop = false;
+    hoverIcon();
+    expect(isOpen()).toBe(false);
+  });
+
+  it('stays open after a click where the icon was, without triggering the entry there', () => {
+    renderWithProviders(<Sidebar isDesktop />);
+    hoverIcon();
+    // jsdom has no layout: icon and entry both sit at 0/0.
+    fireEvent.click(screen.getByRole('button', { name: 'Projekte' }));
+    expect(isOpen()).toBe(true);
+    fireEvent.pointerMove(document.body);
+    wait(HOVER_CLOSE_MS);
+    expect(isOpen()).toBe(true);
+  });
+
+  it('stays open when it was opened by click', () => {
+    renderWithProviders(<Sidebar isDesktop />);
+    fireEvent.click(icon());
+    fireEvent.pointerMove(document.body);
+    wait(HOVER_CLOSE_MS);
+    expect(isOpen()).toBe(true);
   });
 });

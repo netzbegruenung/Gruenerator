@@ -2,6 +2,8 @@ import { create } from 'zustand';
 
 interface SidebarState {
   isOpen: boolean;
+  /** Where the icon was whose hovering opened the sidebar; null when it was opened to stay. */
+  hoverIcon: DOMRect | null;
   hideRequesters: Set<string>;
   hideAppSidebar: boolean;
   headerHideRequesters: Set<string>;
@@ -9,6 +11,7 @@ interface SidebarState {
   forceExpandedRequesters: Set<string>;
   forceExpanded: boolean;
   open: () => void;
+  openByHover: (icon: DOMRect) => void;
   close: () => void;
   toggle: () => void;
   requestHideSidebar: (requesterId: string) => void;
@@ -21,15 +24,17 @@ interface SidebarState {
 
 const useSidebarStore = create<SidebarState>((set) => ({
   isOpen: false,
+  hoverIcon: null,
   hideRequesters: new Set(),
   hideAppSidebar: false,
   headerHideRequesters: new Set(),
   hideAppHeader: false,
   forceExpandedRequesters: new Set(),
   forceExpanded: false,
-  open: () => set({ isOpen: true }),
-  close: () => set({ isOpen: false }),
-  toggle: () => set((state) => ({ isOpen: !state.isOpen })),
+  open: () => set({ isOpen: true, hoverIcon: null }),
+  openByHover: (icon) => set((state) => (state.isOpen ? {} : { isOpen: true, hoverIcon: icon })),
+  close: () => set({ isOpen: false, hoverIcon: null }),
+  toggle: () => set((state) => ({ isOpen: !state.isOpen, hoverIcon: null })),
   requestHideSidebar: (requesterId: string) =>
     set((state) => {
       const newSet = new Set(state.hideRequesters);
@@ -74,6 +79,7 @@ const useSidebarStore = create<SidebarState>((set) => ({
         forceExpandedRequesters: newSet,
         forceExpanded: true,
         isOpen: true,
+        hoverIcon: null,
       };
     }),
   releaseForceExpanded: (requesterId: string) =>
