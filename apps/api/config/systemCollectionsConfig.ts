@@ -6,6 +6,7 @@
  * that are available to all users without requiring ownership.
  */
 
+import { type ProductDefinition } from '@gruenerator/shared/products';
 import {
   LV_CONTENT_TYPE_LABELS,
   LV_SOURCE_TYPE_LABELS,
@@ -20,6 +21,7 @@ import { TOPIC_NAMES } from '../services/monitor/types.js';
 import { type RemoteSourceId } from '../services/notebook/remoteSources/ids.js';
 
 import { ANTRAGSGRUEN_SOURCE_IDS } from './antragsgruenInstances.js';
+import { CURRENT_PRODUCT } from './product.js';
 
 import type { QdrantFilter } from '../database/services/QdrantService/types.js';
 
@@ -451,7 +453,7 @@ const BOELL_TOPIC_LABELS: Record<string, string> = {
   zeitgeschichte: 'Zeitgeschichte',
 };
 
-export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
+const PARTY_COLLECTIONS: Record<string, SystemCollectionConfig> = {
   'grundsatz-system': {
     id: 'grundsatz-system',
     key: 'deutschland',
@@ -1188,6 +1190,19 @@ export const SYSTEM_COLLECTIONS: Record<string, SystemCollectionConfig> = {
     filterableFields: [{ field: 'published_at', label: 'Datum', type: 'date_range' }],
   },
 };
+
+/**
+ * The system collections a product carries. All of them are party sources, so a
+ * product with `systemCollections: 'none'` gets an empty map — which closes every
+ * reader of `SYSTEM_COLLECTIONS` at once instead of door by door.
+ */
+export function systemCollectionsFor(
+  product: ProductDefinition
+): Record<string, SystemCollectionConfig> {
+  return product.systemCollections === 'all' ? PARTY_COLLECTIONS : {};
+}
+
+export const SYSTEM_COLLECTIONS = systemCollectionsFor(CURRENT_PRODUCT);
 
 // Append the NLP theme + person facets to every NLP-enriched document collection.
 const NLP_INJECTION_EXCLUDED = new Set([

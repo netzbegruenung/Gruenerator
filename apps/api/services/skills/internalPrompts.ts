@@ -28,13 +28,12 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { SKILLS } from '@gruenerator/shared/agents';
-
 import { env } from '../../config/env.js';
 import { toError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 
 import { CODE_RECIPE_BODIES } from './codeRecipes.js';
+import { PRODUCT_SKILLS } from './productSkills.js';
 
 const log = createLogger('internalPrompts');
 
@@ -43,8 +42,16 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /** Gitignored sibling checkout used in development when the env var is unset. */
 const DEV_FALLBACK_DIR = resolve(__dirname, '../../../../.external/gruenerator-intern');
 
+/**
+ * Greendesk's texts are public and ship with the API. Copied next to the
+ * compiled code by the `build` script, so the same relative path holds there.
+ */
+const GREENDESK_DIR = resolve(__dirname, '../../content/greendesk');
+
 /** Root of the private content checkout. Also read by `wolkeShareSecrets.ts`. */
 export function internContentRoot(): string {
+  // Never the Grünerator's internal texts, even if the variable is set.
+  if (env.PRODUCT === 'greendesk') return GREENDESK_DIR;
   return env.INTERN_CONTENT_DIR ?? DEV_FALLBACK_DIR;
 }
 
@@ -77,7 +84,7 @@ const caches = new Map<Kind, Map<string, string>>();
 function warnOnRecipesWithoutBody(prompts: Map<string, string>): void {
   if (prompts.size === 0) return; // directory not rolled out — already warned
   // A code recipe (`codeRecipes.ts`) has its body here, not in the intern repo.
-  const missing = SKILLS.filter(
+  const missing = PRODUCT_SKILLS.filter(
     (s) => !prompts.has(s.mention) && !(s.mention in CODE_RECIPE_BODIES)
   ).map((s) => s.mention);
   if (missing.length > 0) {

@@ -9,10 +9,14 @@
 import {
   SYSTEM_AGENTS,
   DEFAULT_SYSTEM_AGENT_ID,
+  agentForProduct,
   getSystemAgent,
   type Agent,
 } from '@gruenerator/shared/agents';
+import { isAllowed } from '@gruenerator/shared/products';
 
+import { env } from '../../../config/env.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { getInternalAgentPrompt } from '../../../services/skills/internalPrompts.js';
 import { isUserAgentId } from '../../../services/userAgents/userAgentHandle.js';
@@ -81,12 +85,22 @@ function withInternalRole(agent: Agent): AgentConfig {
   }
   return {
     ...agent,
-    systemRole: `Du bist ${agent.title}, ein Assistent für BÜNDNIS 90/DIE GRÜNEN.`,
+    systemRole:
+      env.PRODUCT === 'greendesk'
+        ? `Du bist ${agent.title}, ein Assistent für Vereine, Verbände und gemeinnützige Organisationen.`
+        : `Du bist ${agent.title}, ein Assistent für BÜNDNIS 90/DIE GRÜNEN.`,
   } as AgentConfig;
 }
 
+const isProductAgent = (identifier: string): boolean =>
+  isAllowed(CURRENT_PRODUCT.agentIds, identifier);
+
+const toConfig = (agent: Agent): AgentConfig =>
+  withInternalRole(agentForProduct(agent, env.PRODUCT));
+
 const sortedAgents: AgentConfig[] = [...SYSTEM_AGENTS]
-  .map((agent) => withInternalRole(agent as Agent))
+  .filter((agent) => isProductAgent(agent.identifier))
+  .map((agent) => toConfig(agent as Agent))
   .sort((a, b) => {
     if (a.identifier === DEFAULT_SYSTEM_AGENT_ID) return -1;
     if (b.identifier === DEFAULT_SYSTEM_AGENT_ID) return 1;
@@ -98,8 +112,8 @@ export async function loadAgents(): Promise<AgentConfig[]> {
 }
 
 export async function getAgent(identifier: string): Promise<AgentConfig | undefined> {
-  const agent = getSystemAgent(identifier);
-  return agent ? withInternalRole(agent as Agent) : undefined;
+  const agent = isProductAgent(identifier) ? getSystemAgent(identifier) : undefined;
+  return agent ? toConfig(agent as Agent) : undefined;
 }
 
 export function getDefaultAgentId(): string {

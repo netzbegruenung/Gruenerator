@@ -27,6 +27,7 @@ import {
 } from '../instances/index.js';
 
 import { getLvAgentIdsHiddenIn } from './landesverbandHubs.js';
+import { isRestrictedProduct } from './productRecipes.js';
 
 /** The part of a `Skill` visibility depends on. */
 export interface SkillInstanceView {
@@ -61,6 +62,7 @@ export function isUserFacingSkill(skill: { mention: string; modelOnly?: boolean 
  */
 export function isSkillOfferedIn(skill: SkillInstanceView, instanceId: InstanceId): boolean {
   if (skill.instances && !skill.instances.includes(instanceId)) return false;
+  if (!skill.instances && isRestrictedProduct(getInstance(instanceId).product)) return false;
   if (!skillPolicyOffers(skill, getInstance(instanceId))) return false;
   return !getLvAgentIdsHiddenIn(instanceId).has(skill.identifier);
 }
