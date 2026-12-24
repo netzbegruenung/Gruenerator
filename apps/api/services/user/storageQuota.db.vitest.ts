@@ -53,7 +53,8 @@ describe.skipIf(!url)('assertStorageAvailable gegen Postgres', () => {
 
   afterAll(async () => {
     await pool?.end();
-    await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+    // No WITH (FORCE): it kills clients that are still closing, see sitesRoutes.db.vitest.ts.
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
     await admin.end();
   });
 
