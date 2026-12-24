@@ -35,8 +35,12 @@ export type FriendSignalKind = z.infer<typeof friendSignalKindSchema>;
 export const friendClientSignalKindSchema = z.enum(['copied_text', 'opened_editor', 'downloaded']);
 export type FriendClientSignalKind = z.infer<typeof friendClientSignalKindSchema>;
 
-/** F0: stored in `friend_runs.kind`. Where a suggestion came from; additive only. */
-export const friendSuggestionKindSchema = z.enum(['jahrestag', 'landesverband', 'bund']);
+/**
+ * F0: stored in `friend_runs.kind`. Where a suggestion came from; additive only.
+ * `eigenes` = from the person's own content (cards, project posts, files,
+ * calendar); it never enters the reaction rates or the sharepic gallery.
+ */
+export const friendSuggestionKindSchema = z.enum(['jahrestag', 'landesverband', 'bund', 'eigenes']);
 export type FriendSuggestionKind = z.infer<typeof friendSuggestionKindSchema>;
 
 export const friendParamsSchema = z.object({ friendId: friendIdSchema });
@@ -160,6 +164,16 @@ export type FriendTone = z.infer<typeof friendToneSchema>;
 /** Hours (Europe/Berlin) the proactive worker runs in; `runHour` picks the earliest. */
 export const FRIEND_RUN_HOURS = { first: 8, last: 19 } as const;
 
+/** How many folders the daily run looks through. */
+export const FRIEND_CLOUD_FOLDERS_MAX = 5;
+
+/** A folder of a connected file store: the connection and a path below its root (`''` = the root). */
+export const friendCloudFolderSchema = z.object({
+  connectionId: z.string().min(1).max(200),
+  path: z.string().max(500),
+});
+export type FriendCloudFolder = z.infer<typeof friendCloudFolderSchema>;
+
 const friendSettingsFields = {
   /** „Meldet sich von selbst". */
   proactive: z.boolean(),
@@ -179,6 +193,14 @@ const friendSettingsFields = {
   postsFor: z.string().trim().max(120).nullable(),
   /** The person's own account name, as background. */
   account: z.string().trim().max(60).nullable(),
+  /** The daily run looks at the person's due cards and at new posts in the linked project. */
+  readBoards: z.boolean(),
+  /** Folders the daily run checks for new files; empty = none. */
+  cloudFolders: z.array(friendCloudFolderSchema).max(FRIEND_CLOUD_FOLDERS_MAX),
+  /** The daily run looks at the next days in the connected calendars. */
+  readCalendar: z.boolean(),
+  /** The connector (`mcp_servers` id) the friend's chat uses unless the person names another. */
+  connectorId: z.string().uuid().nullable(),
 };
 
 /**
@@ -239,6 +261,19 @@ export const friendSettingsResponseSchema = friendPrefsSchema.extend({
     .optional(),
   /** Projects the friend can be linked to. Optional for older servers. */
   projectOptions: z.array(friendProjectOptionSchema).optional(),
+  /**
+   * What the person has connected and may choose from. A chosen folder that is
+   * not reachable right now stays in the list, so saving does not drop it.
+   * Only in the GET answer: listing asks the connected stores live, so a save
+   * leaves it out and the client keeps what it has. Optional for older servers.
+   */
+  sources: z
+    .object({
+      cloudFolders: z.array(friendCloudFolderSchema.extend({ label: z.string() })),
+      calendarConnected: z.boolean(),
+      connectors: z.array(z.object({ id: z.string(), name: z.string() })),
+    })
+    .optional(),
 });
 export type FriendSettingsResponse = z.infer<typeof friendSettingsResponseSchema>;
 

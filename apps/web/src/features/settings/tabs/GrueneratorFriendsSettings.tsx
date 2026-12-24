@@ -10,6 +10,7 @@
  * Vorgaben über `PUT /api/friends/:id/project-defaults`.
  */
 import {
+  FRIEND_CLOUD_FOLDERS_MAX,
   FRIEND_LANDESVERBAND_LABELS,
   FRIEND_RUN_HOURS,
   type FriendLandesverband,
@@ -20,7 +21,7 @@ import {
   type FriendTone,
 } from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
-import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
+import { friendFallbacks, friendFolderKey, useFriendSettings } from '@gruenerator/shared/hooks';
 import {
   Badge,
   Button,
@@ -366,12 +367,95 @@ function FriendSettingsRows({
         />
       </SettingsRow>
 
+      {settings.sources && <FriendSourceRows settings={settings} set={set} off={off} />}
+
       <SettingsRow id="friends.social.ton">
         <SegmentedControl
           aria-label="Ton"
           value={settings.tone}
           options={TONES}
           onChange={(tone) => set({ tone })}
+        />
+      </SettingsRow>
+    </>
+  );
+}
+
+/** Eigene Inhalte: was die tägliche Nachricht lesen darf und welchen Konnektor der Chat nutzt. */
+function FriendSourceRows({
+  settings,
+  set,
+  off,
+}: {
+  settings: FriendSettingsResponse;
+  set: (patch: FriendSettingsBody) => void;
+  off: boolean;
+}) {
+  const { cloudFolders = [], connectors = [], calendarConnected = false } = settings.sources ?? {};
+  const calendarEntry = getSettingsEntry('friends.social.kalender');
+  return (
+    <>
+      <SettingsRow id="friends.social.boards">
+        <Switch
+          checked={settings.readBoards}
+          disabled={off}
+          onCheckedChange={(checked) => set({ readBoards: checked })}
+          aria-label="Boards und Projekt lesen"
+        />
+      </SettingsRow>
+
+      <SettingsRow id="friends.social.ordner">
+        {cloudFolders.length === 0 ? (
+          <span className="text-sm text-muted-foreground">Kein Ordner verbunden</span>
+        ) : (
+          <PillGroup
+            config={{
+              key: 'cloudFolders',
+              multiple: true,
+              options: cloudFolders.map((f) => ({ id: friendFolderKey(f), label: f.label })),
+            }}
+            value={settings.cloudFolders.map(friendFolderKey)}
+            ariaLabel={getSettingsEntry('friends.social.ordner').title}
+            onChange={(next) => {
+              const keys = Array.isArray(next) ? next : [];
+              if (keys.length > FRIEND_CLOUD_FOLDERS_MAX) {
+                toast.error(`Höchstens ${FRIEND_CLOUD_FOLDERS_MAX} Ordner.`);
+                return;
+              }
+              set({
+                cloudFolders: cloudFolders
+                  .filter((f) => keys.includes(friendFolderKey(f)))
+                  .map(({ connectionId, path }) => ({ connectionId, path })),
+              });
+            }}
+          />
+        )}
+      </SettingsRow>
+
+      <SettingsRowLayout
+        id="friends.social.kalender"
+        title={calendarEntry.title}
+        description={withHint(
+          calendarEntry.description,
+          calendarConnected ? null : 'Noch kein Kalender verbunden'
+        )}
+      >
+        <Switch
+          checked={settings.readCalendar}
+          disabled={off || (!calendarConnected && !settings.readCalendar)}
+          onCheckedChange={(checked) => set({ readCalendar: checked })}
+          aria-label="Kalender lesen"
+        />
+      </SettingsRowLayout>
+
+      <SettingsRow id="friends.social.konnektor">
+        <FriendSelect
+          label="Konnektor im Chat"
+          value={settings.connectorId}
+          noneLabel={connectors.length === 0 ? 'Kein Konnektor verbunden' : 'Keiner'}
+          options={connectors.map((c) => ({ value: c.id, label: c.name }))}
+          disabled={connectors.length === 0 && !settings.connectorId}
+          onChange={(next) => set({ connectorId: next })}
         />
       </SettingsRow>
     </>

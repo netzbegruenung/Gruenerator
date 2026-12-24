@@ -1,11 +1,11 @@
 import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import { type ProjectWidgetLayout } from '@gruenerator/shared/groups';
+import { WidgetCard, WidgetPlacementContext } from '@gruenerator/ui';
 import { screen, within } from '@testing-library/react';
 import { useContext, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../../../test-utils';
-import { ProjectCard, WidgetPlacementContext } from '../../ProjectCardHeader';
 
 import { WidgetBoard } from './WidgetBoard';
 import { WIDGET_ICONS } from './widgetIcons';
@@ -18,10 +18,10 @@ const START: ProjectWidgetLayout = {
 
 function Widget({ card }: { card: ProjectSidebarCard }) {
   return (
-    <ProjectCard icon={WIDGET_ICONS[card]} title={`Karte ${card}`}>
+    <WidgetCard icon={WIDGET_ICONS[card]} title={`Karte ${card}`}>
       <p>{useContext(WidgetPlacementContext)}</p>
       <button type="button">Aktion {card}</button>
-    </ProjectCard>
+    </WidgetCard>
   );
 }
 

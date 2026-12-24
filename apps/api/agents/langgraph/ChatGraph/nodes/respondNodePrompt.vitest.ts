@@ -289,6 +289,19 @@ const fullMaterial = {
     ],
     openCount: 3,
   },
+  friendContext: {
+    cards: [
+      {
+        boardId: '22222222-2222-2222-2222-222222222222',
+        boardTitle: 'Wahlkampf',
+        cardId: 'row-1',
+        title: 'Flyer freigeben',
+        dueDate: '2026-09-02',
+      },
+    ],
+    folders: ['Kampagne'],
+    connectorId: null,
+  },
   memoryContext: '### Dauerhafte Anweisungen\nNr. 1 (01.09.2026): Ab jetzt duzen.',
   chatHistoryContext: '## FRÜHERE GESPRÄCHE\n\nEs ging um Verkehr.',
   boardContext: 'Spalte To Do: Karte „Antrag schreiben"',

@@ -1,4 +1,5 @@
 import {
+  type FriendCloudFolder,
   type FriendFeedback,
   type FriendLandesverband,
   type FriendPausedReason,
@@ -78,6 +79,11 @@ export const friendPrefs = pgTable(
     tone: text('tone').$type<FriendTone>().notNull().default('locker'),
     posts_for: text('posts_for'),
     account: text('account'),
+    // Eigene Quellen: `migrations/zz_20261224a_friend_personal_sources.sql`.
+    read_boards: boolean('read_boards').notNull().default(false),
+    cloud_folders: jsonb('cloud_folders').$type<FriendCloudFolder[]>().notNull(),
+    read_calendar: boolean('read_calendar').notNull().default(false),
+    connector_id: uuid('connector_id'),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.user_id, t.friend_id] })]

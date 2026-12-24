@@ -1,8 +1,14 @@
 import { austauschItems, type GroupFeedItem, personInitials } from '@gruenerator/shared/groups';
+import {
+  WidgetCard,
+  WidgetPlacementContext,
+  widgetAction,
+  WidgetNote,
+  WidgetRow,
+} from '@gruenerator/ui';
 import { useContext, useMemo } from 'react';
 import { PiChatText } from 'react-icons/pi';
 
-import { PROJECT_CARD_ACTION, ProjectCard, WidgetPlacementContext } from '../../ProjectCardHeader';
 import { formatRelativeDate } from '../../projectChats';
 
 interface AustauschCardProps {
@@ -18,29 +24,25 @@ export function AustauschCard({ items, onOpen, onWrite }: AustauschCardProps) {
   const placement = useContext(WidgetPlacementContext);
   const posts = useMemo(() => austauschItems(items, new Set(), null), [items]);
   return (
-    <ProjectCard
+    <WidgetCard
       icon={PiChatText}
       title="Austausch"
       onTitle={() => onOpen(null)}
       actions={
         onWrite && (
-          <button type="button" onClick={onWrite} className={PROJECT_CARD_ACTION}>
+          <button type="button" onClick={onWrite} className={widgetAction}>
             Neuer Beitrag
           </button>
         )
       }
     >
       {posts.length === 0 ? (
-        <p className="m-0 text-[15px] text-muted-foreground">Noch keine Beiträge.</p>
+        <WidgetNote>Noch keine Beiträge.</WidgetNote>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {posts.slice(0, placement === 'main' ? 4 : 3).map((item) => (
             <li key={item.key}>
-              <button
-                type="button"
-                onClick={() => onOpen(item.share?.shareId ?? null)}
-                className="-mx-2 flex min-h-14 w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-[12px] border-none bg-transparent px-2 py-2 text-left font-[inherit] text-[15px] text-foreground hover:bg-background-alt"
-              >
+              <WidgetRow size="lg" onClick={() => onOpen(item.share?.shareId ?? null)}>
                 <span
                   aria-hidden
                   className="grid size-8 shrink-0 place-items-center rounded-full bg-primary-100 text-xs font-semibold text-primary-700 dark:bg-primary-900 dark:text-primary-100"
@@ -56,11 +58,11 @@ export function AustauschCard({ items, onOpen, onWrite }: AustauschCardProps) {
                 <span className="shrink-0 text-sm text-muted-foreground">
                   {item.sharedAt ? formatRelativeDate(item.sharedAt) : null}
                 </span>
-              </button>
+              </WidgetRow>
             </li>
           ))}
         </ul>
       )}
-    </ProjectCard>
+    </WidgetCard>
   );
 }

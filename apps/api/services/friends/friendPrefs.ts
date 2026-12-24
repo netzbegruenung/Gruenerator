@@ -9,6 +9,7 @@
  * Person.
  */
 import {
+  type FriendCloudFolder,
   type FriendId,
   type FriendLandesverband,
   type FriendPausedReason,
@@ -34,6 +35,10 @@ export const FRIEND_PREF_DEFAULTS: FriendPrefs = {
   tone: 'locker',
   postsFor: null,
   account: null,
+  readBoards: false,
+  cloudFolders: [],
+  readCalendar: false,
+  connectorId: null,
 };
 
 interface PrefsRow {
@@ -49,6 +54,10 @@ interface PrefsRow {
   tone: FriendTone;
   posts_for: string | null;
   account: string | null;
+  read_boards: boolean;
+  cloud_folders: FriendCloudFolder[];
+  read_calendar: boolean;
+  connector_id: string | null;
 }
 
 function fromRow(r: PrefsRow): FriendPrefs {
@@ -64,6 +73,10 @@ function fromRow(r: PrefsRow): FriendPrefs {
     tone: r.tone,
     postsFor: r.posts_for,
     account: r.account,
+    readBoards: r.read_boards,
+    cloudFolders: r.cloud_folders,
+    readCalendar: r.read_calendar,
+    connectorId: r.connector_id,
   };
 }
 
@@ -73,7 +86,8 @@ export async function getFriendPrefs(
 ): Promise<Map<FriendId, FriendPrefs>> {
   const rows = (await getPostgresInstance().query(
     `SELECT friend_id, proactive, paused_reason, email, sharepic, run_hour, anniversaries,
-            landesverband, platforms, tone, posts_for, account
+            landesverband, platforms, tone, posts_for, account,
+            read_boards, cloud_folders, read_calendar, connector_id
      FROM friend_prefs WHERE user_id = $1 AND friend_id = ANY($2::text[])`,
     [userId, friendIds]
   )) as PrefsRow[];
@@ -110,14 +124,18 @@ export async function updateFriendPrefs(
   if (patch.proactive !== undefined) next.pausedReason = patch.proactive ? null : reason;
   await getPostgresInstance().query(
     `INSERT INTO friend_prefs (user_id, friend_id, proactive, paused_reason, email, sharepic,
-       run_hour, anniversaries, landesverband, platforms, tone, posts_for, account, updated_at)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[], $11, $12, $13, NOW())
+       run_hour, anniversaries, landesverband, platforms, tone, posts_for, account,
+       read_boards, cloud_folders, read_calendar, connector_id, updated_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10::text[], $11, $12, $13,
+       $14, $15::jsonb, $16, $17, NOW())
      ON CONFLICT (user_id, friend_id) DO UPDATE SET
        proactive = EXCLUDED.proactive, paused_reason = EXCLUDED.paused_reason,
        email = EXCLUDED.email, sharepic = EXCLUDED.sharepic, run_hour = EXCLUDED.run_hour,
        anniversaries = EXCLUDED.anniversaries, landesverband = EXCLUDED.landesverband,
        platforms = EXCLUDED.platforms, tone = EXCLUDED.tone, posts_for = EXCLUDED.posts_for,
-       account = EXCLUDED.account, updated_at = NOW()`,
+       account = EXCLUDED.account, read_boards = EXCLUDED.read_boards,
+       cloud_folders = EXCLUDED.cloud_folders, read_calendar = EXCLUDED.read_calendar,
+       connector_id = EXCLUDED.connector_id, updated_at = NOW()`,
     [
       userId,
       friendId,
@@ -132,6 +150,10 @@ export async function updateFriendPrefs(
       next.tone,
       next.postsFor,
       next.account,
+      next.readBoards,
+      JSON.stringify(next.cloudFolders),
+      next.readCalendar,
+      next.connectorId,
     ]
   );
   return next;

@@ -141,10 +141,14 @@ const LegacyRecipeEditorRedirect = lazy(() =>
   Promise.resolve({ default: LegacyRecipeEditorRedirectComponent })
 );
 
-// Redirect legacy /gruppen/:idOrSlug → /projekte/:idOrSlug preserving the param.
+// Redirect legacy /gruppen/:idOrSlug → /projekte/:idOrSlug preserving param and query (`?beitrag=`).
 const LegacyGruppenIdRedirectComponent: FC<Record<string, unknown>> = () => {
   const { idOrSlug } = useParams();
-  return createElement(Navigate, { to: `/projekte/${idOrSlug ?? ''}`, replace: true });
+  const { search } = useLocation();
+  return createElement(Navigate, {
+    to: { pathname: `/projekte/${idOrSlug ?? ''}`, search },
+    replace: true,
+  });
 };
 const LegacyGruppenIdRedirect = lazy(() =>
   Promise.resolve({ default: LegacyGruppenIdRedirectComponent })

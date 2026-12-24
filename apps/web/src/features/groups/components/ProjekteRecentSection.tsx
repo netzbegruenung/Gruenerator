@@ -1,10 +1,10 @@
 import { type GroupSummary, pickRecentEntries } from '@gruenerator/shared/groups';
+import { OverviewGrid, OverviewSection } from '@gruenerator/ui';
 import { useMemo } from 'react';
 
 import { SYSTEM_NOTEBOOKS, type NotebookConfigEntry } from '../../notebook/config/notebooksConfig';
 import { useItemUsage } from '../../usage/useItemUsage';
 
-import { OverviewGrid, OverviewSection } from './OverviewCard';
 import { ProjektCard } from './ProjektCard';
 import { NotebookCard, SystemNotebookCard, useMyNotebooks } from './ProjekteNotebooksSection';
 

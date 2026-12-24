@@ -71,6 +71,8 @@ export async function loadReactionRates(q: ReactionRateQuery): Promise<ReactionR
        SELECT r.user_id, r.kind, r.topic, r.feedback, ${stageSql('r')} AS stage
        FROM friend_runs r
        WHERE r.friend_id = $1 AND r.outcome = 'posted' AND r.kind IS NOT NULL
+         -- Vorschläge aus eigenen Inhalten sagen nichts über Anlässe, die alle haben.
+         AND r.kind <> 'eigenes'
          AND r.locale = $2 AND r.day >= $3::date AND r.day <= $4::date
          AND ($5::text IS NULL OR r.landesverband = $5)
      ) x

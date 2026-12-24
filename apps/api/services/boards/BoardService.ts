@@ -162,6 +162,8 @@ export interface BoardListItem {
   title: string;
   updated_at: string;
   content: string | null;
+  /** The caller created it (not merely shared with them). */
+  is_own: boolean;
 }
 
 /**
@@ -181,7 +183,7 @@ export async function listUserBoards(
 ): Promise<BoardListItem[]> {
   const db = getPostgresInstance();
   const result = await db.query(
-    `SELECT cd.id, cd.title, cd.updated_at, cd.content
+    `SELECT cd.id, cd.title, cd.updated_at, cd.content, (cd.created_by = $2) IS TRUE AS is_own
      FROM collaborative_documents cd
      WHERE cd.document_subtype = $1
        AND cd.is_deleted = false
