@@ -16,6 +16,7 @@ const log = createLogger('protokoll');
 interface ProtokollRequest {
   inputText: string;
   protokollTyp: ProtokollTyp;
+  notes?: string | null;
 }
 
 /** The numbers let the UI say what a cut left out. */
@@ -161,6 +162,12 @@ export async function extractTodoList(inputText: string, title?: string): Promis
   };
 }
 
+/** Only the writing call gets them: reading in sections has to find everything. */
+function notesBlock(notes?: string | null): string {
+  if (!notes?.trim()) return '';
+  return `\n\nEigene Stichworte einer teilnehmenden Person:\n\n<stichworte>\n${notes.trim()}\n</stichworte>\n\nStichworte zeigen, was wichtig war. Fakten kommen aus der Transkription.`;
+}
+
 function writeProtokoll(protokollTyp: ProtokollTyp, source: string): Promise<string> {
   return aiText({
     lane: 'protokoll',
@@ -173,11 +180,12 @@ function writeProtokoll(protokollTyp: ProtokollTyp, source: string): Promise<str
 export async function generateProtokoll({
   inputText,
   protokollTyp,
+  notes,
 }: ProtokollRequest): Promise<string> {
   if (inputText.length <= TRANSCRIPT_SECTION_CHARS) {
     return writeProtokoll(
       protokollTyp,
-      `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>`
+      `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>${notesBlock(notes)}`
     );
   }
 
@@ -187,7 +195,7 @@ export async function generateProtokoll({
   // them over, it dropped up to two thirds of the casually promised ones.
   const protokoll = await writeProtokoll(
     protokollTyp,
-    `folgender Mitschrift:\n\n<mitschrift>\n${course}\n</mitschrift>\n\nFühre keine Aufgaben auf: Die vollständige Aufgabenliste wird danach als eigener Abschnitt angehängt.`
+    `folgender Mitschrift:\n\n<mitschrift>\n${course}\n</mitschrift>${notesBlock(notes)}\n\nFühre keine Aufgaben auf: Die vollständige Aufgabenliste wird danach als eigener Abschnitt angehängt.`
   );
   const parts = [protokoll];
   if (tasks) parts.push(`## Aufgaben\n\n${tasks}`);

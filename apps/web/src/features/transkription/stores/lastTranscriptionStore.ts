@@ -25,6 +25,8 @@ export interface LastTranscription {
   /** User-corrected speaker labels, layered over the AI-detected `speakerMap`. */
   speakerOverrides: Record<string, string>;
   fileName: string;
+  /** What the person wrote down during a recorded meeting. Results from before it lack it. */
+  notes?: string;
   protokoll: string;
   protokollTyp: ProtokollTyp | null;
   /** ISO string — a Date would not survive JSON round-tripping. */

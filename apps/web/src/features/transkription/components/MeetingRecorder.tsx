@@ -1,8 +1,10 @@
+import { MAX_PROTOKOLL_NOTES_CHARS } from '@gruenerator/contracts';
 import {
   Button,
   Checkbox,
   ConfirmDialogProvider,
   Switch,
+  Textarea,
   useAnnouncement,
   useConfirm,
 } from '@gruenerator/ui';
@@ -11,6 +13,7 @@ import { PiCopy, PiPause, PiPlay, PiRecord, PiStop } from 'react-icons/pi';
 
 import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 import { meetingBridge, meetingError, type UnfinishedMeeting } from '../../desktop/meetingBridge';
+import { useMeetingNotesStore } from '../../desktop/stores/meetingNotesStore';
 import { useMeetingSettingsStore } from '../../desktop/stores/meetingSettingsStore';
 import { useMeetingStore } from '../../desktop/stores/meetingStore';
 import { formatElapsed } from '../hooks/useElapsedTime';
@@ -27,7 +30,13 @@ interface MeetingRecorderProps {
   /** Whether the page can take a recording right now. It waits here until then. */
   isReady: boolean;
   /** Evaluates a recording. Only after `done` it is deleted from this computer. */
-  onRecording: (file: File, id: string) => Promise<MeetingResult>;
+  onRecording: (file: File, notes: string) => Promise<MeetingResult>;
+}
+
+/** Notes go with their recording. */
+async function discard(id: string): Promise<void> {
+  await meetingBridge.discard(id);
+  useMeetingNotesStore.getState().remove(id);
 }
 
 const formatStart = (startedAt: number): string =>
@@ -68,6 +77,8 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
   const confirm = useConfirm();
   const consentId = useId();
   const headingId = useId();
+  const notesId = useId();
+  const notesHintId = useId();
   const shortcutId = useId();
   const consentRef = useRef<HTMLButtonElement>(null);
   const callsId = useId();
@@ -82,6 +93,7 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
   const isEvaluating = useRef(false);
   const {
     phase,
+    id,
     seconds,
     micLevel,
     systemLevel,
@@ -92,6 +104,8 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
     shortcutError,
   } = useMeetingStore();
   const { sync, start, pause, stop, takeFinished } = useMeetingStore.getState();
+  const notes = useMeetingNotesStore((store) => (id && store.notes[id]?.text) || '');
+  const writeNotes = useMeetingNotesStore((store) => store.write);
   const isIdle = phase === 'idle';
   const isSystemSilent = seconds - systemHeardAt >= SILENCE_HINT_SECONDS;
 
@@ -134,14 +148,17 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
       setFailedId(null);
       await run(async () => {
         if (recording.seconds < MIN_SECONDS) {
-          await meetingBridge.discard(recording.id);
+          await discard(recording.id);
           setMessage('Die Aufnahme ist zu kurz.');
           return;
         }
         const audio = await meetingBridge.read(recording.id);
         const file = new File([audio], fileName(recording.startedAt), { type: 'audio/x-m4a' });
-        const result = await onRecording(file, recording.id);
-        if (result === 'done') await meetingBridge.discard(recording.id);
+        const result = await onRecording(
+          file,
+          useMeetingNotesStore.getState().notes[recording.id]?.text ?? ''
+        );
+        if (result === 'done') await discard(recording.id);
         else setFailedId(recording.id);
         if (result === 'empty') setMessage('In der Aufnahme wurde keine Sprache erkannt.');
       });
@@ -185,7 +202,7 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
       description: `Die Aufnahme vom ${formatStart(recording.startedAt)} lässt sich danach nicht wiederherstellen.`,
     });
     if (!confirmed) return;
-    await run(() => meetingBridge.discard(recording.id));
+    await run(() => discard(recording.id));
     await refresh();
   };
 
@@ -258,6 +275,21 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
               Grünerator den Systemton: Systemeinstellungen → Datenschutz & Sicherheit → Bildschirm-
               & Systemaudioaufnahme.
             </p>
+          )}
+          {id && canStart && (
+            <div className="flex flex-col gap-xs text-sm">
+              <label htmlFor={notesId}>Deine Stichworte</label>
+              <Textarea
+                id={notesId}
+                aria-describedby={notesHintId}
+                maxLength={MAX_PROTOKOLL_NOTES_CHARS}
+                value={notes}
+                onChange={(event) => writeNotes(id, event.target.value)}
+              />
+              <p id={notesHintId} className="m-0">
+                Sie zeigen dem Protokoll, was dir wichtig war.
+              </p>
+            </div>
           )}
           <p className="m-0 text-sm">Das Transkript entsteht nach dem Stopp.</p>
           <div className="flex flex-wrap gap-sm">

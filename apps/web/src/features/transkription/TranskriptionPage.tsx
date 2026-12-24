@@ -104,6 +104,8 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     ecoMode: true,
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // Written down during a recorded meeting; they guide the Protokoll.
+  const [notes, setNotes] = useState('');
   const [copied, setCopied] = useState(false);
   const [selectedProtokollTyp, setSelectedProtokollTyp] = useState<ProtokollTyp | null>(null);
   // Which of the two results is on screen. Switching used to *discard* the
@@ -171,6 +173,7 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       return;
     }
     setSelectedFile(file);
+    setNotes('');
     setDurationWarning(null);
     void readMediaDurationSeconds(file).then((seconds) => {
       if (seconds != null && seconds > MAX_AUDIO_MINUTES * 60) {
@@ -188,13 +191,14 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     // `text.trim()` rather than `text`: an empty-but-present transcript would
     // otherwise spend an AI call producing a Protokoll of nothing.
     if (text?.trim() && selectedProtokollTyp) {
-      void formatAsProtokoll(text, selectedProtokollTyp);
+      void formatAsProtokoll(text, selectedProtokollTyp, notes);
     }
-  }, [selectedFile, transcribe, options, selectedProtokollTyp, formatAsProtokoll]);
+  }, [selectedFile, transcribe, options, selectedProtokollTyp, formatAsProtokoll, notes]);
 
   const handleMeeting = useCallback(
-    async (file: File): Promise<MeetingResult> => {
+    async (file: File, meetingNotes: string): Promise<MeetingResult> => {
       setSelectedFile(file);
+      setNotes(meetingNotes);
       // Several people talk, so the speakers matter. Only Voxtral tells them apart.
       const text = await transcribe(file, {
         diarize: true,
@@ -223,6 +227,7 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       speakerMap: state.speakerMap,
       speakerOverrides,
       fileName: selectedFile?.name ?? '',
+      notes,
       protokoll: protokollState.status === 'done' ? protokollState.result : '',
       protokollTyp: protokollState.status === 'done' ? protokollState.typ : null,
       savedAt: new Date().toISOString(),
@@ -235,6 +240,7 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     state.speakerMap,
     speakerOverrides,
     selectedFile,
+    notes,
     protokollState.status,
     protokollState.result,
     protokollState.typ,
@@ -250,6 +256,7 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
       speakerMap: lastTranscription.speakerMap,
     });
     setSpeakerOverrides(lastTranscription.speakerOverrides ?? {});
+    setNotes(lastTranscription.notes ?? '');
     if (lastTranscription.protokoll && lastTranscription.protokollTyp) {
       restoreProtokoll(lastTranscription.protokoll, lastTranscription.protokollTyp);
     }
@@ -333,15 +340,16 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   const handleFormatProtokoll = useCallback(
     (typ: ProtokollTyp) => {
       setShowOriginal(false);
-      void formatAsProtokoll(state.text, typ);
+      void formatAsProtokoll(state.text, typ, notes);
     },
-    [formatAsProtokoll, state.text]
+    [formatAsProtokoll, state.text, notes]
   );
 
   const handleReset = useCallback(() => {
     reset();
     resetProtokoll();
     setSelectedFile(null);
+    setNotes('');
     setCopied(false);
     setSelectedProtokollTyp(null);
     setShowOriginal(false);

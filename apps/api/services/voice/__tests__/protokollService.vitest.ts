@@ -97,6 +97,27 @@ describe('generateProtokoll', () => {
       expect(content).toContain(`- Aufgabe ${n} `);
   });
 
+  it.each([FILLER, longText(30_000)])(
+    'lets the own notes guide the protocol',
+    async (inputText) => {
+      const write = async (notes: string | null = null) => {
+        aiText.mockClear();
+        answerSections();
+        await generateProtokoll({ inputText, protokollTyp: 'Sitzungsprotokoll', notes });
+        return aiText.mock.calls.map(([call]) => call).find((call) => !isReading(call))!.prompt!;
+      };
+      const prompt = await write('Radweg an der Schulstraße');
+      expect(prompt).toContain('<stichworte>\nRadweg an der Schulstraße\n</stichworte>');
+      expect(prompt).toContain(
+        'Stichworte zeigen, was wichtig war. Fakten kommen aus der Transkription.'
+      );
+
+      const without = await write();
+      expect(without).not.toMatch(/stichworte/i);
+      expect(await write('  \n')).toBe(without);
+    }
+  );
+
   it('notes in the protocol when the text was cut', async () => {
     const content = await generateProtokoll({
       inputText: longText(MAX_TASK_EXTRACTION_CHARS * 2),

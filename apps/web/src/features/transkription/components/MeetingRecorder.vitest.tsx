@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { axe, renderWithProviders } from '../../../test-utils';
+import { useMeetingNotesStore } from '../../desktop/stores/meetingNotesStore';
 import { useMeetingStore } from '../../desktop/stores/meetingStore';
 
 import MeetingRecorder, { type MeetingResult } from './MeetingRecorder';
@@ -30,13 +31,14 @@ const RUNNING = {
   micLevel: 0.4,
   systemLevel: 0.3,
 };
+const NOTES_KEY = 'gruenerator-meeting-notes';
 const MEETING = { id: 'm1', startedAt: 1_800_000_000, seconds: 65 };
 
 /** Plays the native side. */
 let native: { status: Record<string, unknown>; files: (typeof MEETING)[]; supported: boolean };
 
 const calls = (command: string) => invoke.mock.calls.filter(([name]) => name === command);
-const onRecording = vi.fn<(file: File, id: string) => Promise<MeetingResult>>();
+const onRecording = vi.fn<(file: File, notes: string) => Promise<MeetingResult>>();
 const initialStore = useMeetingStore.getState();
 
 function signIn(isAdmin: boolean) {
@@ -52,6 +54,7 @@ async function mount(isReady = true) {
 beforeEach(() => {
   vi.clearAllMocks();
   useMeetingStore.setState(initialStore, true);
+  useMeetingNotesStore.setState({ notes: {} });
   signIn(true);
   native = { status: IDLE, files: [], supported: true };
   onRecording.mockResolvedValue('done');
@@ -165,15 +168,55 @@ describe('MeetingRecorder', () => {
     await user.click(screen.getByRole('button', { name: 'Stoppen' }));
 
     const retry = await screen.findByRole('button', { name: 'Erneut versuchen' });
-    const [file, id] = onRecording.mock.calls[0];
+    const [file] = onRecording.mock.calls[0];
     expect(file.name).toMatch(/^Meeting \d{4}-\d\d-\d\d \d\d\.\d\d\.m4a$/);
-    expect([file.type, file.size, id]).toEqual(['audio/x-m4a', 8, 'm1']);
+    expect([file.type, file.size]).toEqual(['audio/x-m4a', 8]);
+    expect(calls('meeting_read')).toEqual([['meeting_read', { id: 'm1' }]]);
     expect(calls('meeting_discard')).toHaveLength(0);
 
     await user.click(retry);
     await waitFor(() => expect(calls('meeting_discard')).toHaveLength(1));
     expect(onRecording).toHaveBeenCalledTimes(2);
     expect(screen.queryByText('Noch nicht ausgewertet')).not.toBeInTheDocument();
+  });
+
+  it('keeps the notes over a reload and until the recording is evaluated', async () => {
+    const user = userEvent.setup();
+    native.status = RUNNING;
+    onRecording.mockResolvedValueOnce('failed');
+    const view = await mount();
+    await user.type(screen.getByRole('textbox', { name: /Stichworte/ }), 'Radweg');
+    view.unmount();
+    // What a reload does: the memory is gone, the storage is read again.
+    const saved = localStorage.getItem(NOTES_KEY)!;
+    useMeetingNotesStore.setState({ notes: {} });
+    localStorage.setItem(NOTES_KEY, saved);
+    await useMeetingNotesStore.persist.rehydrate();
+    await mount();
+    expect(screen.getByRole('textbox', { name: /Stichworte/ })).toHaveValue('Radweg');
+
+    await user.click(screen.getByRole('button', { name: 'Stoppen' }));
+    await user.click(await screen.findByRole('button', { name: 'Erneut versuchen' }));
+    await waitFor(() => expect(calls('meeting_discard')).toHaveLength(1));
+    expect(onRecording.mock.calls.map(([, notes]) => notes)).toEqual(['Radweg', 'Radweg']);
+    expect(localStorage.getItem(NOTES_KEY)).not.toContain('Radweg');
+  });
+
+  it('deletes the notes with the recording, and old ones on their own', async () => {
+    const user = userEvent.setup();
+    const { write } = useMeetingNotesStore.getState();
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() - 8 * 24 * 60 * 60 * 1000 });
+    write('old', 'Vergessen');
+    vi.useRealTimers();
+    write('m1', 'Radweg');
+    expect(Object.keys(useMeetingNotesStore.getState().notes)).toEqual(['m1']);
+
+    native.files = [MEETING];
+    await mount();
+    await user.click(screen.getByRole('button', { name: 'Löschen' }));
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
+    await waitFor(() => expect(useMeetingNotesStore.getState().notes).toEqual({}));
   });
 
   it('keeps a recording without speech', async () => {
