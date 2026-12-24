@@ -1265,7 +1265,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt-Gedächtnis",
     "anchor": "#projekt-gedächtnis",
     "category": "Guides",
-    "text": "Öffne im Projekt die Karte Gedächtnis und wähle Hinzufügen. Du kannst auch im Projektchat „Merk dir, dass …“ schreiben. So gespeicherte Einträge gelten standardmäßig nur in diesem Projekt und sind nur für dich sichtbar. Wenn du im Chat ausdrücklich um Geltung überall bittest, speichert der Grünerator die Information als persönliche Erinnerung. In der Karte Gedächtnis kannst du deine Einträge bearbeiten und löschen. Wenn du das Projekt verlässt, löscht der Grünerator deine Einträge für dieses Projekt."
+    "text": "Schreibe im Projektchat „Merk dir, dass …“. So gespeicherte Einträge gelten standardmäßig nur in diesem Projekt und sind nur für dich sichtbar. Wenn du im Chat ausdrücklich um Geltung überall bittest, speichert der Grünerator die Information als persönliche Erinnerung. In den Einstellungen unter Erinnerungen kannst du deine Einträge bearbeiten und löschen. Wenn du das Projekt verlässt, löscht der Grünerator deine Einträge für dieses Projekt."
   },
   {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
@@ -1545,7 +1545,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einen Landesverband fürs Projekt einstellen",
     "anchor": "#einen-landesverband-fürs-projekt-einstellen",
     "category": "Guides",
-    "text": "Die Geschäftsstellen-Rolle schaltet Inhalte für dein persönliches Profil frei. Wenn ihr dieselben Rezepte und Quellen im Team verwenden wollt, kann ein Projekt-Admin auf der Projektseite Projektoptionen → Bearbeiten öffnen und den Landesverband einstellen. Die Rezepte und das Notebook stehen dann in Projektchats auch Mitgliedern ohne Geschäftsstellen-Rolle zur Verfügung. Der Landesverband des Projekts hat dort Vorrang vor der aktiven Profilrolle. Für Österreich heißt der Eintrag im selben Menü Österreich. Mehr dazu unter Im Projekt chatten."
+    "text": "Die Geschäftsstellen-Rolle schaltet Inhalte für dein persönliches Profil frei. Wenn ihr dieselben Rezepte und Quellen im Team verwenden wollt, kann ein Projekt-Admin auf der Projektseite Rezepte → Erweiterte Einstellungen öffnen und den Landesverband einstellen. Die Rezepte und das Notebook stehen dann in Projektchats auch Mitgliedern ohne Geschäftsstellen-Rolle zur Verfügung. Der Landesverband des Projekts hat dort Vorrang vor der aktiven Profilrolle. Für Österreich heißt der Eintrag in derselben Auswahl Österreich. Mehr dazu unter Im Projekt chatten."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -1665,7 +1665,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein eigenes Notebook anlegen",
     "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Notebook anlegen. Öffne im Bereich Arbeiten das Menü Neu erstellen neben Zuletzt und wähle Notebook. Der Grünerator legt ein leeres Unbenanntes Notebook an und öffnet es direkt im Editor. Unter Projekte → Deine Notebooks findest du es später wieder. Name, Beschreibung und Labels bearbeiten. Gib dem Notebook oben einen Namen. Darunter kannst du eine Beschreibung und bis zu zehn Labels hinzufügen, damit du das Notebook leichter wiederfindest. Dateien hinzufügen. Ziehe im Tab Upload deine Dateien in die Ablagefläche oder klicke auf Dateien auswählen. Der Upload startet direkt nach der Auswahl. Der Editor zeigt dir den Fortschritt. Angenommen werden PDF, DOCX, ODT, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet. Nach dem Upload liest der Grünerator den Inhalt im Hintergrund ein."
+    "text": "Notebook anlegen. Öffne im Bereich Arbeiten das Menü Neu erstellen neben Zuletzt und wähle Notebook. Der Grünerator legt ein leeres Unbenanntes Notebook an und öffnet es direkt im Editor. Unter Projekte → Notebooks findest du es später wieder. Name, Beschreibung und Labels bearbeiten. Gib dem Notebook oben einen Namen. Darunter kannst du eine Beschreibung und bis zu zehn Labels hinzufügen, damit du das Notebook leichter wiederfindest. Dateien hinzufügen. Ziehe im Tab Upload deine Dateien in die Ablagefläche oder klicke auf Dateien auswählen. Der Upload startet direkt nach der Auswahl. Der Editor zeigt dir den Fortschritt. Angenommen werden PDF, DOCX, ODT, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet. Nach dem Upload liest der Grünerator den Inhalt im Hintergrund ein. Solange eine Datei den Status Wird indexiert hat, kannst du das Notebook schon öffnen und weitere Quellen hinzufügen."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1673,7 +1673,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein eigenes Notebook anlegen",
     "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Solange eine Datei den Status Wird indexiert hat, kannst du das Notebook schon öffnen und weitere Quellen hinzufügen. Sobald die Datei Bereit ist, kann der Chat ihren Inhalt durchsuchen. Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später ändern."
+    "text": "Sobald die Datei Bereit ist, kann der Chat ihren Inhalt durchsuchen. Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später ändern."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1681,7 +1681,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Marktplatz listen",
     "anchor": "#im-marktplatz-listen",
     "category": "Guides",
-    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Deine Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
+    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1689,7 +1689,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Notebook teilen",
     "anchor": "#notebook-teilen",
     "category": "Guides",
-    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Deine Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
+    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1897,7 +1897,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ergebnisse im Projekt ablegen",
     "anchor": "#ergebnisse-im-projekt-ablegen",
     "category": "Guides",
-    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach unter Kontext. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
+    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach im Workplace. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
   },
   {
     "url": "/docs/guides/projekte/im-projekt-chatten",
@@ -1905,7 +1905,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Projekt chatten",
     "anchor": "#im-projekt-chatten",
     "category": "Guides",
-    "text": "Öffne dein Projekt und klicke auf Neuen Chat im Projekt starten. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
+    "text": "Öffne dein Projekt und klicke in das Eingabefeld unter dem Projektnamen. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
   },
   {
     "url": "/docs/guides/projekte/im-projekt-chatten",
@@ -1913,7 +1913,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Mit Projektwissen arbeiten",
     "anchor": "#mit-projektwissen-arbeiten",
     "category": "Guides",
-    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Bereich Kontext, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
+    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Kontext, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
   },
   {
     "url": "/docs/guides/projekte/im-projekt-chatten",
@@ -1937,7 +1937,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
     "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
     "category": "Guides",
-    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint unter den Chats der Abschnitt Austausch. Dort schreibst du über + Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke auf + neben Austausch. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften. Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben."
+    "text": "Sobald außer dir noch andere im Projekt sind oder es bereits etwas zu besprechen gibt, erscheint auf der Projektseite das Widget Austausch. Dort schreibst du Beiträge, teilst Inhalte mit einer Notiz und kommentierst. Suchen kannst du im Austausch über „…“ → „Im Austausch suchen“. Klicke im Widget Austausch auf „Neuer Beitrag“. Der Beitragseditor öffnet sich. Schreibe deinen Text, hänge bei Bedarf über „Dateien“ Anhänge an und klicke auf „Posten“. Ein Beitrag darf bis zu 5.000 Zeichen und zehn Dateien mit jeweils höchstens 25 MiB enthalten; auch ein Beitrag nur mit Dateien ist möglich. Über „Aus meinen Inhalten“ hängst du einen vorhandenen Inhalt an deinen Entwurf. Mit „Posten“ veröffentlichst du ihn im Austausch. Über die Sprechblase unter einem Beitrag öffnest du die Kommentare. Schreibe ins Feld „Kommentieren …“ und klicke auf „Senden“. Auf vorhandene Kommentare kannst du antworten; Antworten werden als Thread zusammengefasst. Kommentare dürfen bis zu 2.000 Zeichen enthalten. Über das Stecknadel-Symbol können Admins bis zu drei Einträge anheften. Eine weitere Anheftung löst die älteste. Angeheftete Einträge stehen im Austausch oben."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1945,7 +1945,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Austausch: Beiträge, Kommentare und Erwähnungen",
     "anchor": "#austausch-beiträge-kommentare-und-erwähnungen",
     "category": "Guides",
-    "text": "Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. Für ein einzelnes Projekt öffnest du Projektoptionen → Einstellungen → Benachrichtigungen. Unter E-Mails aus diesem Projekt wählst du Nur Erwähnungen, Alle Neuigkeiten oder Keine E-Mails. In der Glocke erscheinen die Benachrichtigungen weiterhin."
+    "text": "Die anderen Mitglieder bekommen eine Benachrichtigung, wenn jemand einen Beitrag schreibt oder einen Inhalt teilt. Tippe @ und wähle eine Person aus der Liste, um sie gezielt anzusprechen. Sie bekommt eine eigene Benachrichtigung. Mit @alle benachrichtigst du alle Mitglieder des Projekts. Antwortest du auf einen Kommentar, ist die Person, der du antwortest, schon erwähnt. Wie viele Benachrichtigungen du bekommst und welche auch per E-Mail kommen, stellst du in den Einstellungen unter Benachrichtigungen ein. Für ein einzelnes Projekt öffnest du dort Mitglieder und wählst unter E-Mails aus dem Projekt Nur Erwähnungen, Alle Neuigkeiten oder Keine E-Mails. In der Glocke erscheinen die Benachrichtigungen weiterhin."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1953,7 +1953,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Cloud-Quellen verbinden (experimentell)",
     "anchor": "#cloud-quellen-verbinden-experimentell",
     "category": "Guides",
-    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Kontext und bleiben aktuell. Klicke in der Karte Cloud auf „Hinzufügen“ und wähle eine Quelle. Über „Wolke-Ordner …“ fügst du den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Über „Dateien aus Google Drive …“ wählst du im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab. Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat."
+    "text": "Als Admin eines Projekts kannst du Dateien aus einer Ablage mit dem Projekt verbinden. Sie erscheinen im Kontext und bleiben aktuell. Hole dafür über „Widgets anpassen“ das Widget Cloud auf die Seite, klicke dort auf „Hinzufügen“ und wähle eine Quelle. Über „Wolke-Ordner …“ fügst du den Freigabelink eines Nextcloud-Ordners ein. Den Link bekommst du in der Wolke über „Teilen“ und „Link kopieren“. Neue Dateien im Ordner kommen von selbst dazu, gelöschte verschwinden aus dem Projekt. Pro Ordner werden höchstens 200 Dateien übernommen; bei einem großen Ordner kommen sie über mehrere Abgleiche herein. In der App heißt der Knopf „+ Ordner“. Über „Dateien aus Google Drive …“ wählst du im Google-Dateiwähler eine oder mehrere Dateien aus. Dafür muss Google Drive in den Einstellungen unter Konnektoren verbunden sein. Der Grünerator darf in Google Drive nur ausgewählte Dateien lesen, keine ganzen Ordner. Neue Dateien musst du deshalb selbst nachwählen. Geänderte Dateien liest er neu ein. Gelöschte Dateien und solche, die du ihm entziehst, verschwinden aus dem Projekt. Dieser Weg geht nur im Browser, nicht in der App. Der Grünerator gleicht jede Quelle einmal pro Stunde ab."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1961,7 +1961,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Cloud-Quellen verbinden (experimentell)",
     "anchor": "#cloud-quellen-verbinden-experimentell",
     "category": "Guides",
-    "text": "Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
+    "text": "Gelesen wird mit dem Zugang der Person, die die Quelle verbunden hat. Verlässt sie das Projekt, pausiert der Abgleich, und die schon eingelesenen Dateien bleiben. Über das Menü an der Zeile kannst du „Jetzt abgleichen“ oder die Quelle „Trennen“. In der Wolke oder in Google Drive ändert keiner der beiden Schritte etwas."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1969,7 +1969,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien und Notebooks hinzufügen",
     "anchor": "#dateien-und-notebooks-hinzufügen",
     "category": "Guides",
-    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Docs und Notebooks in einer gemeinsamen Liste. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Dort kannst du außerdem direkt im Projekt Inhalte anlegen, etwa über „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“. Ein Punkt am Dateinamen zeigt dir den Status, wenn eine Datei etwa noch eingelesen wird."
+    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Links und Notebooks in einer gemeinsamen Liste. Docs, Tabellen, Präsentationen und Boards findest du im Workplace. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Neue Inhalte legst du im Widget Workplace über „Hinzufügen“ direkt im Projekt an, etwa mit „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Dateien und Notebooks hinzufügen",
+    "anchor": "#dateien-und-notebooks-hinzufügen",
+    "category": "Guides",
+    "text": "Ein Punkt am Dateinamen zeigt dir den Status, wenn eine Datei etwa noch eingelesen wird."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -1993,7 +2001,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Inhalte wieder entfernen",
     "anchor": "#inhalte-wieder-entfernen",
     "category": "Guides",
-    "text": "Die Einträge im Dialog Kontext haben je nach deinen Berechtigungen ein Menü „Weitere Aktionen für …“. Mit „Aus dem Projekt entfernen“ hebst du die Freigabe eines Notebooks für dieses Projekt auf. Bei geteilten Docs, Sheets, Präsentationen und Boards kannst du über das Menü einstellen, ob Mitglieder den Inhalt „Bearbeiten“ oder „Nur lesen“ dürfen."
+    "text": "Die Einträge im Dialog Kontext haben je nach deinen Berechtigungen ein Menü „Weitere Aktionen für …“. Mit „Aus dem Projekt entfernen“ hebst du die Freigabe eines Notebooks für dieses Projekt auf. Ein Doc öffnest du im Workplace und klickst auf „Teilen“. Unter Projekte stellst du ein, ob Mitglieder es „Bearbeiten“ oder „Nur lesen“ dürfen, oder nimmst es mit dem Papierkorb-Symbol aus dem Projekt."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2001,7 +2009,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Menschen einladen",
     "anchor": "#menschen-einladen",
     "category": "Guides",
-    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Öffne oben rechts auf der Projektseite das Drei-Punkte-Menü „Projektoptionen“ und wähle „Per E-Mail einladen“. Den Eintrag sehen nur Admins. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, öffne Projektoptionen → Einladungslink kopieren. Im selben Menü öffnet „Mitglieder (Anzahl)“ die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
+    "text": "Du kannst jederzeit einladen, auch wenn du das Projekt zunächst allein genutzt hast. Klicke auf der Projektseite in der Zeile Mitglieder auf „Einladen“ und wähle „Per E-Mail einladen“. Den Knopf sehen nur Admins. Auf dem Handy und in der App tippst du erst auf Mitglieder; „Einladen“ steht dann oben rechts. Gib im Dialog „Einladen“ E-Mail-Adressen ein (Platzhalter: name@beispiel.de) und bestätige jede mit Enter oder einem Komma. Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt. Klicke auf „Einladen“, um die E-Mails zu verschicken. Wenn du die Einladung selbst verschicken möchtest, wähle Einladen → Einladungslink kopieren. Ein Klick auf die Zeile Mitglieder öffnet die Mitgliederliste. In einem archivierten Projekt kannst du nicht einladen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2017,7 +2025,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Projekt archivieren oder verlassen",
     "anchor": "#projekt-archivieren-oder-verlassen",
     "category": "Guides",
-    "text": "Öffne Projektoptionen → Einstellungen → Archivieren und Löschen. Als Projekt-Admin kannst du das Projekt dort Archivieren oder Wiederherstellen. Wenn dir Projekt verlassen angezeigt wird, klicke auf Verlassen. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter Öffentliche Projekte auffindbar machen, damit Interessierte eine Beitrittsanfrage stellen können."
+    "text": "Als Projekt-Admin klickst du auf den Namen des Projekts. Unter Erweiterte Einstellungen kannst du es Archivieren oder Löschen. In einem archivierten Projekt steht oben Wiederherstellen. Um ein Projekt zu verlassen, öffne Mitglieder und klicke auf Projekt verlassen. Wer das Projekt angelegt hat, kann es nicht verlassen, nur löschen. Archivierte Projekte stehen auf der Seite Projekte unter Archiviert. Du kannst ihre Inhalte lesen. Wiederkehrende Aufgaben des Projekts pausieren bis zur Wiederherstellung. Projekt-Admins können ein Projekt auch unter Mitglieder → Erweiterte Einstellungen → Sichtbarkeit öffentlich machen, damit Interessierte eine Beitrittsanfrage stellen können."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2025,7 +2033,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Was in einem Projekt liegt",
     "anchor": "#was-in-einem-projekt-liegt",
     "category": "Guides",
-    "text": "Auf der Projektseite stehen Chats, Anweisungen, Notebooks, Dateien und Rezepte. Austausch zeigt Beiträge und Kommentare. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, findest du deine wiederkehrenden Aufgaben in der Karte Wiederkehrend. Über Hinzufügen legst du dort eine Aufgabe für das Projekt an."
+    "text": "Unter dem Feld für einen neuen Chat stehen die Bereiche des Projekts als Widgets. Workplace sammelt alles, was ihr gemeinsam erstellt habt: Dokumente, Tabellen, Präsentationen, Boards, Bilder und Videos. Aktivität zeigt, was zuletzt passiert ist. Eine Karte enthält Mitglieder, Anweisungen, Kontext und Rezepte. Dazu kommen Austausch, Aufgaben und Chats. Ein Klick auf den Titel öffnet einen Bereich ganz; „Übersicht“ in der Kopfleiste führt zurück. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, kannst du das Widget Wiederkehrend dazunehmen und dort über Hinzufügen eine Aufgabe für das Projekt anlegen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2041,7 +2049,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein Abschnitt „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
+    "text": "Kein „Einladen“-Knopf? Dann bist du kein Admin des Projekts, das Projekt ist archiviert, oder es ist das System-Projekt „Grünerator“. Kein „Austausch“? Er erscheint erst, wenn außer dir jemand im Projekt ist oder es Beiträge gibt. Lade zuerst jemanden ein. Notebooks fehlen im Auswahlfenster? Es zeigt nur Inhalte, die dir gehören. Erstelle dafür zuerst ein Notebook. „Hinzufügen“ fehlt? Im System-Projekt „Grünerator“ dürfen nur Instanz-Admins Inhalte teilen und Beiträge schreiben. In allen anderen Projekten dürfen Mitglieder Inhalte hinzufügen. Entfernen können sie ihre eigenen Freigaben. Projekt-Admins können auch Freigaben anderer entfernen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Widgets anpassen",
+    "anchor": "#widgets-anpassen",
+    "category": "Guides",
+    "text": "Am Computer ordnest du die Projektseite so an, wie du sie brauchst. Das gilt nur für dich; andere Mitglieder sehen weiter ihre eigene Anordnung. Auf dem Handy und in der App gilt dieselbe Reihenfolge. Klicke über den Widgets auf „Widgets anpassen“. Ziehe ein Widget an die gewünschte Stelle. Der grüne Pfeil schiebt es in die andere Spalte; mit den Pfeiltasten auf diesem Knopf geht es auch ohne Maus. Mit dem Minus entfernst du ein Widget, mit „Hinzufügen“ holst du es zurück. Der Inhalt bleibt dabei erhalten. Nur die Karte mit Mitglieder, Anweisungen, Kontext und Rezepte bleibt immer auf der Seite. Zur Auswahl stehen auch Cloud und Mitglieder. Klicke auf „Fertig“. Gespeichert wird jede Änderung sofort. „Standard wiederherstellen“ nimmt deine Anpassung zurück. Projekt-Admins können ihre Anordnung „Als Standard fürs Projekt speichern“. Sie gilt dann für alle, die selbst nichts angepasst haben."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
@@ -3785,7 +3801,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Die Bereiche im Einzelnen",
     "anchor": "#die-bereiche-im-einzelnen",
     "category": "Sonstiges",
-    "text": "Aussehen: Farbschema der Oberfläche Sprache & Region: Wortwahl und Inhalte für Deutschland oder Österreich Aufbau der Startseite: Alles auf einer Seite oder Chat und Arbeiten als Tabs Startseite: Welcher Bereich sich auf der Startseite zuerst zeigt Stimme: Mit welcher Stimme dir der Grünerator Texte vorliest Support-Button: Darstellung des schwebenden Support-Buttons: mit Text, nur als Icon oder ganz ausgeblendet — er lässt sich in jede Bildschirmecke ziehen Animationen reduzieren: Schaltet dekorative Animationen und Übergänge ab — folgt sonst automatisch der Einstellung deines Betriebssystems Transparenz reduzieren: Entfernt durchscheinende Flächen und Unschärfe-Effekte — folgt sonst automatisch der Einstellung deines Betriebssystems Seitenelemente im Editor: Zeigt im Sharepic- und Folien-Editor die Liste „Seitenelemente“: alle Elemente der Seite in der Reihenfolge, in der ein Screenreader sie vorliest (auch mit Alt+Umschalt+E) Einführungs-Touren zurücksetzen: Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen und das Sharepic-Studio beim nächsten Öffnen wieder an."
+    "text": "Aussehen: Farbschema der Oberfläche Sprache & Region: Wortwahl und Inhalte für Deutschland oder Österreich Aufbau der Startseite: Alles auf einer Seite oder Chat und Arbeiten als Tabs Startseite: Welcher Bereich sich auf der Startseite zuerst zeigt Stimme: Mit welcher Stimme dir der Grünerator Texte vorliest Support-Button: Darstellung des schwebenden Support-Buttons: mit Text, nur als Icon oder ganz ausgeblendet — er lässt sich in jede Bildschirmecke ziehen Animationen reduzieren: Schaltet dekorative Animationen und Übergänge ab — folgt sonst automatisch der Einstellung deines Betriebssystems Transparenz reduzieren: Entfernt durchscheinende Flächen und Unschärfe-Effekte — folgt sonst automatisch der Einstellung deines Betriebssystems Seitenelemente im Editor: Zeigt im Sharepic- und Folien-Editor die Liste „Seitenelemente“: alle Elemente der Seite in der Reihenfolge, in der ein Screenreader sie vorliest (auch mit Alt+Umschalt+E) Einführungs-Touren zurücksetzen: Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen, Projekte und das Sharepic-Studio beim nächsten Öffnen wieder an."
   },
   {
     "url": "/docs/sonstiges/einstellungen",

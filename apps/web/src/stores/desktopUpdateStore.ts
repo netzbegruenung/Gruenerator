@@ -25,6 +25,8 @@ interface UpdateState {
   error: string | null;
   lastCheckTime: number | null;
   isUpdateDismissed: boolean;
+  /** Nobody asked for the running download: no progress, and a failure stays silent. */
+  isBackgroundUpdate: boolean;
   /** A newer frontend is downloaded; the app itself stays the same version. */
   isNewFrontendReady: boolean;
 }
@@ -47,6 +49,7 @@ const initialState: UpdateState = {
   error: null,
   lastCheckTime: null,
   isUpdateDismissed: false,
+  isBackgroundUpdate: false,
   isNewFrontendReady: false,
 };
 

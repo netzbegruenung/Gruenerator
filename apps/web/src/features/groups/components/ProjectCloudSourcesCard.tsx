@@ -33,7 +33,7 @@ import {
 import { useState } from 'react';
 import { PiCloud, PiDotsThreeVertical, PiGoogleDriveLogo } from 'react-icons/pi';
 
-import { PROJECT_CARD_ACTION, ProjectCardHeader } from './ProjectCardHeader';
+import { PROJECT_CARD_ACTION, ProjectCard } from './ProjectCardHeader';
 
 interface ProjectCloudSourcesCardProps {
   groupId: string;
@@ -97,7 +97,6 @@ export function ProjectCloudSourcesCard({
   const [picking, setPicking] = useState(false);
 
   const canEdit = isAdmin && !archived;
-  if (sources.length === 0 && !canEdit) return null;
 
   const problem = linkProblem(link);
   const canSubmit = link.trim().length > 0 && !problem && !attachWolke.isPending;
@@ -163,50 +162,47 @@ export function ProjectCloudSourcesCard({
 
   return (
     <>
-      <section
-        aria-labelledby="projekt-ablagen-titel"
-        className="flex flex-col gap-xs rounded-[20px] bg-card px-md py-sm shadow-sm"
+      <ProjectCard
+        icon={PiCloud}
+        title="Cloud"
+        actions={
+          <>
+            <Badge variant="outline">Experimentell</Badge>
+            {canEdit && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    aria-label={busy ? 'Wird eingelesen …' : 'Quelle hinzufügen'}
+                    className={PROJECT_CARD_ACTION}
+                  >
+                    {busy ? 'Wird eingelesen …' : 'Hinzufügen'}
+                  </button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => setOpen(true)}>
+                    <PiCloud aria-hidden className="mr-xs size-4" />
+                    Wolke-Ordner …
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => void addDriveFiles()}>
+                    <PiGoogleDriveLogo aria-hidden className="mr-xs size-4" />
+                    Dateien aus Google Drive …
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </>
+        }
       >
-        <ProjectCardHeader
-          icon={PiCloud}
-          title="Cloud"
-          titleId="projekt-ablagen-titel"
-          actions={
-            <>
-              <Badge variant="outline">Experimentell</Badge>
-              {canEdit && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <button
-                      type="button"
-                      disabled={busy}
-                      aria-label={busy ? 'Wird eingelesen …' : 'Quelle hinzufügen'}
-                      className={PROJECT_CARD_ACTION}
-                    >
-                      {busy ? 'Wird eingelesen …' : 'Hinzufügen'}
-                    </button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end">
-                    <DropdownMenuItem onSelect={() => setOpen(true)}>
-                      <PiCloud aria-hidden className="mr-xs size-4" />
-                      Wolke-Ordner …
-                    </DropdownMenuItem>
-                    <DropdownMenuItem onSelect={() => void addDriveFiles()}>
-                      <PiGoogleDriveLogo aria-hidden className="mr-xs size-4" />
-                      Dateien aus Google Drive …
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
-            </>
-          }
-        />
         {archived && sources.length > 0 && (
-          <p className="m-0 text-xs text-muted-foreground">
+          <p className="m-0 text-sm text-muted-foreground">
             Pausiert, solange das Projekt archiviert ist.
           </p>
         )}
-        {sources.length === 0 ? null : (
+        {sources.length === 0 ? (
+          <p className="m-0 text-[15px] text-muted-foreground">Noch nichts verbunden.</p>
+        ) : (
           <ul className="m-0 flex list-none flex-col gap-xs p-0">
             {sources.map((source) => {
               const syncing = sync.isPending && sync.variables === source.id;
@@ -215,12 +211,12 @@ export function ProjectCloudSourcesCard({
                 <li key={source.id} className="flex items-start gap-xs">
                   <Icon aria-hidden className="mt-1.5 size-4 shrink-0 text-muted-foreground" />
                   <div className="flex min-w-0 flex-1 flex-col py-1">
-                    <span className="truncate text-sm font-medium">{source.name}</span>
+                    <span className="truncate text-[15px]">{source.name}</span>
                     <span
                       className={
                         source.lastError && !syncing
-                          ? 'text-xs text-pretty text-red-700 dark:text-red-400'
-                          : 'truncate text-xs text-muted-foreground'
+                          ? 'text-sm text-pretty text-red-700 dark:text-red-400'
+                          : 'truncate text-sm text-muted-foreground'
                       }
                     >
                       {syncing
@@ -228,7 +224,7 @@ export function ProjectCloudSourcesCard({
                         : cloudSourceStatusParts(source, (iso) => formatRelativeTime(iso))}
                     </span>
                     {source.attachedByName && (
-                      <span className="truncate text-xs text-muted-foreground">
+                      <span className="truncate text-sm text-muted-foreground">
                         {source.provider === 'wolke' ? 'über die Wolke' : 'über das Google Drive'}{' '}
                         von {source.attachedByName}
                       </span>
@@ -263,7 +259,7 @@ export function ProjectCloudSourcesCard({
             })}
           </ul>
         )}
-      </section>
+      </ProjectCard>
 
       <Dialog open={open} onOpenChange={setOpen}>
         <DialogContent className="sm:max-w-[30rem]">

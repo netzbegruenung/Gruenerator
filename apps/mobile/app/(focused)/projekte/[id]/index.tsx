@@ -1,427 +1,389 @@
+import { type ProjectSidebarCard } from '@gruenerator/contracts';
 import {
-  austauschItems,
-  canShareIntoGroup,
-  canStartProjectChat,
-  resolveProjectTab,
-  summaryPrompt,
+  groupTaskBoardKey,
+  resolveProjectView,
+  useGroupInstructions,
+  useSetGroupArchived,
+  workplaceItems,
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
-import { ActivityIndicator, View, Text, StyleSheet, Pressable, RefreshControl } from 'react-native';
-import {
-  KeyboardAwareScrollView,
-  type KeyboardAwareScrollViewRef,
-} from 'react-native-keyboard-controller';
+import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
+import { useQueryClient } from '@tanstack/react-query';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, type ReactNode } from 'react';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { MenuActionSheet } from '../../../../components/chat/MenuActionSheet';
 import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../../../../components/common';
-import { useNeutralPageColor } from '../../../../components/common/NeutralBackdrop';
-import { SubpageScreen } from '../../../../components/navigation/SubpageScreen';
-import { buildAddActions } from '../../../../components/projekte/addMenu';
-import { GroupCommentsSheet } from '../../../../components/projekte/GroupCommentsSheet';
-import { canWritePost } from '../../../../components/projekte/postRules';
+import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import {
-  projectChatRoute,
-  resetForProjectChat,
-} from '../../../../components/projekte/projectChatStart';
-import { ProjectTabBar } from '../../../../components/projekte/ProjectTabBar';
-import { appProjectViews, type AppProjectTab } from '../../../../components/projekte/projectTabs';
-import { useProjekteTone } from '../../../../components/projekte/projekteTone';
-import { AustauschTab } from '../../../../components/projekte/tabs/AustauschTab';
-import { ChatsTab } from '../../../../components/projekte/tabs/ChatsTab';
-import { ContentsTab } from '../../../../components/projekte/tabs/ContentsTab';
-import { OverviewTab } from '../../../../components/projekte/tabs/OverviewTab';
-import { openGroupFeedItem, useBearerToken, useGroupFeed } from '../../../../hooks/useGroupContent';
-import { useGroupDetails, useGroupMembers } from '../../../../hooks/useGroups';
-import { useHiddenMemberIds } from '../../../../hooks/useHiddenMembers';
+  PROJECT_AREA_TITLES,
+  type ProjectArea,
+} from '../../../../components/projekte/projectAreas';
+import { ProjectChatComposer } from '../../../../components/projekte/ProjectChatComposer';
+import { ProjectAreaRow, ProjectCard } from '../../../../components/projekte/ProjectList';
+import { ProjectScreen } from '../../../../components/projekte/ProjectScreen';
+import { useProjectSurface } from '../../../../components/projekte/projectSurface';
+import { projectWidgetGroups } from '../../../../components/projekte/projectWidgets';
+import { TaskRows } from '../../../../components/projekte/TaskRows';
+import { WorkplaceStrip } from '../../../../components/projekte/WorkplaceStrip';
 import { useRecordItemUsage } from '../../../../hooks/useItemUsage';
-import { useProjectAddActions } from '../../../../hooks/useProjectAddActions';
 import { useProjectChats } from '../../../../hooks/useProjectChats';
 import { useProjectNews } from '../../../../hooks/useProjectNews';
-import { useShareItemActions } from '../../../../hooks/useShareItemActions';
-import { useTheme } from '../../../../hooks/useTheme';
-import { colors, spacing, typography, borderRadius, BODY_FONT } from '../../../../theme';
+import { useProjectPage } from '../../../../hooks/useProjectPage';
+import { usePullToRefresh } from '../../../../hooks/usePullToRefresh';
+import { useScheduledTasksEnabled } from '../../../../hooks/useScheduledTasksEnabled';
+import { useNoticeStore } from '../../../../stores/noticeStore';
+import { BODY_FONT, colors, spacing } from '../../../../theme';
 import { CONTENT_MAX_WIDTH } from '../../../../theme/layout';
-import { filterHiddenFeed } from '../../../../utils/hiddenMembers';
+
+const ACTIVITY_SHOWN = 3;
+
+interface AreaRow {
+  icon: IoniconsIconName;
+  title: string;
+  onPress: () => void;
+}
 
 /**
- * Ein Projekt als Reiter (wie im Web): Übersicht, Chats (nur auf Wunsch der
- * Person), Austausch, Office und Studio — es erscheinen nur Reiter mit Inhalt
- * (`appProjectViews`). Welcher offen ist, bestimmen `?ansicht=`, ein Link auf
- * einen Beitrag (`?beitrag=`, öffnet den Austausch), der Startreiter der Person
- * und zuletzt die Übersicht (`resolveProjectTab`). Diese Hülle hält Abfragen,
- * Kopf, Reiterleiste und die Sheets; jeder Reiter scrollt für sich. Der
- * Austausch ist `AustauschTab`, die Chats `ChatsTab`, Office und Studio
- * `ContentsTab`, die Übersicht `OverviewTab` (mit den Karten der Person, wie im Web). Über
- * „+“ im Kopf legt man Inhalte hinein, über „+“ im Austausch schreibt man einen
- * Beitrag. Die Karte „Neu seit …“ (Übersicht) und die Punkte an den Reitern kommen
- * aus `useProjectNews`; der Lesestand wird erst beim Verlassen der Hülle gesetzt. Wer geteilt hat (oder Admin ist), ändert über „…“ bzw. langes Drücken
- * die Rolle, die Notiz oder die Freigabe; Admins heften an. Die übrige
- * Verwaltung bleibt dem Web.
+ * Ein Projekt in der App: die Widgets der Person in
+ * derselben Reihenfolge wie im Web (angepasst wird nur dort), unten die Eingabe.
+ * Workplace, Aktivität und Aufgaben zeigen Inhalt, alles andere ist eine Zeile und öffnet
+ * seine Seite (`[bereich].tsx`); Hinzufügen und Anpassen liegen dort.
  */
-export default function ProjektDetailScreen() {
-  // `beitrag`: aus einer Benachrichtigung — zu diesem Beitrag scrollen. `ansicht`: Reiter.
-  const { id, beitrag, ansicht } = useLocalSearchParams<{
+export default function ProjektScreen() {
+  // Aus Links und Benachrichtigungen: `beitrag` und `ansicht` öffnen gleich die passende Seite.
+  const { id, beitrag, ansicht, art } = useLocalSearchParams<{
     id: string;
     beitrag?: string;
     ansicht?: string;
+    art?: string;
   }>();
   const router = useRouter();
-  const theme = useTheme();
-  const pageColor = useNeutralPageColor();
-  const tone = useProjekteTone();
-
-  const detailsQuery = useGroupDetails(id);
+  const surface = useProjectSurface();
+  const project = useProjectPage(id);
+  const { group, membership } = project;
   // Öffnen zählt als Nutzung für „Zuletzt“ und „Empfohlen“ (Chats im Projekt zählt der Server).
-  useRecordItemUsage('project', detailsQuery.data?.group.id ?? null);
-  const feedQuery = useGroupFeed(id);
-  const membersQuery = useGroupMembers(id);
-  const token = useBearerToken();
-  const group = detailsQuery.data?.group;
-  const isSystem = group?.is_system === true;
-  // Ein Projekt ist allein oder mit anderen nutzbar, unabhängig vom gespeicherten
-  // `group_type`: Austausch und „Für das Team“ erscheinen erst, wenn jemand dabei ist.
-  const hasOthers = isSystem || (membersQuery.data?.length ?? 0) > 1;
-  const isTeam = !!group && !isSystem;
-  // Wie im Web: ins System-Projekt teilen nur Instanz-Admins.
-  const isAdmin = !!detailsQuery.data?.membership.isAdmin;
-  const canAdd =
-    !!group &&
-    canShareIntoGroup({
-      is_system: group.is_system,
-      isAdmin,
-      archived_at: group.archived_at ?? null,
-      share_policy: group.share_policy,
-    });
-  const shareActions = useShareItemActions(id ?? null, isAdmin, hasOthers);
-  const addActions = useProjectAddActions(id ?? null);
-  const canPost = !!group && canWritePost(group, isAdmin);
-  const addMenu = useMemo(() => buildAddActions(canPost), [canPost]);
-  const writePost = () =>
-    router.push({ pathname: '/(focused)/projekte/[id]/beitrag', params: { id: id ?? '' } });
+  useRecordItemUsage('project', group?.id ?? null);
 
-  // Einträge aus Notebooks und Dateien, die jemand aus der Liste in den Austausch geholt hat.
-  const [discussed, setDiscussed] = useState<ReadonlySet<string>>(new Set());
-  const [focusShareId, setFocusShareId] = useState<string | null>(beitrag ?? null);
-  const [addOpen, setAddOpen] = useState(false);
-  const [commentsFor, setCommentsFor] = useState<GroupFeedItem | null>(null);
-  const scrollRef = useRef<KeyboardAwareScrollViewRef>(null);
-
-  const hiddenIds = useHiddenMemberIds();
-  const items = useMemo(
-    () => filterHiddenFeed(feedQuery.data ?? [], hiddenIds),
-    [feedQuery.data, hiddenIds]
-  );
-  const austausch = useMemo(
-    () => austauschItems(items, discussed, focusShareId),
-    [items, discussed, focusShareId]
-  );
-  const members = membersQuery.data ?? [];
-  const showChats = !!group && canStartProjectChat(group);
-  const chatsQuery = useProjectChats(id, showChats);
-
-  const views = useMemo(
-    () =>
-      group
-        ? appProjectViews({
-            group,
-            hasOthers,
-            showChatsTab: detailsQuery.data?.membership.show_chats_tab === true,
-            items,
-          })
-        : [],
-    [group, hasOthers, detailsQuery.data?.membership.show_chats_tab, items]
-  );
-  // Der Reiter wird gesetzt, sobald alles da ist; verschwindet er später, geht es zurück auf die Übersicht.
-  const ready = !!group && !feedQuery.isPending && !membersQuery.isPending;
-  const [chosenTab, setChosenTab] = useState<AppProjectTab | null>(null);
-  const startTab = resolveProjectTab(
-    ansicht ?? null,
-    !!beitrag,
-    detailsQuery.data?.membership.start_view,
-    views
-  ) as AppProjectTab;
-  // Einmal festhalten (State im Render setzen statt im Effect): spätere Änderungen schalten den Reiter nicht um.
-  if (ready && chosenTab === null) setChosenTab(startTab);
-  const tab: AppProjectTab =
-    chosenTab === null ? startTab : views.includes(chosenTab) ? chosenTab : 'uebersicht';
-
-  // „Neu seit …“: der Lesestand wird beim Verlassen dieser Hülle gesetzt, nicht beim Wechsel in einen Unterbildschirm.
+  const chats = useProjectChats(id, project.showChats);
+  const { data: instructions = '' } = useGroupInstructions(project.isSystem ? null : id);
+  const hasRecurring = useScheduledTasksEnabled();
+  const archive = useSetGroupArchived(project.id);
   const currentUserId = useAuthStore((s) => s.user?.id ?? null);
-  const projectNews = useProjectNews({
-    groupId: id ?? '',
-    isMember: !!detailsQuery.data && !!id,
-    lastSeenAt: detailsQuery.data?.membership.last_seen_at ?? null,
-    items,
+  const notice = useNoticeStore((s) => s.show);
+  const news = useProjectNews({
+    groupId: project.id,
+    isMember: !!membership && !!id,
+    lastSeenAt: membership?.last_seen_at ?? null,
+    items: project.items,
     currentUserId,
-    activeTab: tab,
   });
-  const summarizeNews = () => {
-    if (!group || !id) return;
-    resetForProjectChat();
-    router.push(
-      projectChatRoute({
-        groupId: id,
-        text: summaryPrompt(group.name, projectNews.label, projectNews.news.latest),
-        teamShared: false,
-      })
+
+  const boardId = project.taskBoard?.board?.id ?? null;
+  const openArea = (bereich: ProjectArea, params: { beitrag?: string; suche?: string } = {}) =>
+    router.push({
+      pathname: '/(focused)/projekte/[id]/[bereich]',
+      params: { id: project.id, bereich, ...params },
+    });
+  const openWorkplace = (filter?: string) =>
+    router.push({
+      pathname: '/(focused)/projekte/[id]/workplace',
+      params: { id: project.id, ...(filter && { art: filter }) },
+    });
+  const openBoard = (cardId: string | null = null) => {
+    if (!boardId) return;
+    const query = cardId ? `?card=${encodeURIComponent(cardId)}` : '';
+    router.push({
+      pathname: '/(fullscreen)/web-viewer',
+      params: {
+        path: `/boards/${boardId}${query}`,
+        title: 'Aufgaben',
+      },
+    });
+  };
+  // Zurück aus dem Board: erledigte Aufgaben sollen nicht stehen bleiben.
+  const queryClient = useQueryClient();
+  useFocusEffect(
+    useCallback(() => {
+      void queryClient.invalidateQueries({ queryKey: groupTaskBoardKey(id) });
+    }, [queryClient, id])
+  );
+  const openActivity = (item: GroupFeedItem) => {
+    if (item.kind === 'post' && item.share) openArea('austausch', { beitrag: item.share.shareId });
+    else project.open(item);
+  };
+
+  // Ein Link auf eine Ansicht: ihre Seite kommt auf die Übersicht, „Zurück“ führt dann hierher.
+  // Die Angaben werden dabei verbraucht — ist das Projekt schon offen, kommt der nächste
+  // Link als neue Parameter in dieselbe Seite.
+  const ready = !!group && !project.isPending;
+  useEffect(() => {
+    if (!ready || (!ansicht && !beitrag)) return;
+    const { view, filter } = resolveProjectView(
+      { ansicht: ansicht ?? null, art: art ?? null, beitrag: beitrag ?? null },
+      { austausch: project.hasAustausch, aufgaben: boardId !== null }
+    );
+    router.setParams({ ansicht: '', art: '', beitrag: '' });
+    if (view === 'workplace') openWorkplace(filter);
+    else if (view === 'austausch') openArea('austausch', beitrag ? { beitrag } : {});
+    else if (view === 'aufgaben') openBoard();
+  });
+
+  const refresh = usePullToRefresh(() =>
+    Promise.all([
+      project.details.refetch(),
+      project.feed.refetch(),
+      project.membersQuery.refetch(),
+      project.showChats ? chats.refetch() : null,
+    ])
+  );
+
+  if (!group || !membership) {
+    return (
+      <ProjectScreen title="Projekt">
+        {project.details.isPending ? (
+          <View style={styles.loading}>
+            <SkeletonGroup>
+              <SkeletonBar width="100%" height={48} radius={24} />
+            </SkeletonGroup>
+            <SkeletonRows count={4} leading={44} />
+          </View>
+        ) : (
+          <View style={styles.centered}>
+            <Ionicons name="alert-circle" size={44} color={colors.semantic.error} />
+            <Text style={[styles.errorText, { color: surface.text }]}>
+              Projekt konnte nicht geladen werden.
+            </Text>
+            <Pressable
+              onPress={() => void project.details.refetch()}
+              accessibilityRole="button"
+              style={[styles.retry, { backgroundColor: surface.control }]}
+            >
+              <Text style={[styles.retryText, { color: surface.onControl }]}>Erneut versuchen</Text>
+            </Pressable>
+          </View>
+        )}
+      </ProjectScreen>
+    );
+  }
+
+  const buttons = [
+    ...(project.hasAustausch
+      ? [
+          {
+            icon: 'search-outline' as const,
+            sfSymbol: 'magnifyingglass' as const,
+            label: 'Im Austausch suchen',
+            onPress: () => openArea('austausch', { suche: '1' }),
+          },
+        ]
+      : []),
+    ...(project.isAdmin
+      ? [
+          {
+            icon: 'create-outline' as const,
+            sfSymbol: 'square.and.pencil' as const,
+            label: 'Projekt bearbeiten',
+            onPress: () =>
+              router.push({
+                pathname: '/(focused)/projekte/[id]/bearbeiten',
+                params: { id: project.id },
+              }),
+          },
+        ]
+      : []),
+  ];
+
+  const area = (bereich: ProjectArea, icon: IoniconsIconName): AreaRow => ({
+    icon,
+    title: PROJECT_AREA_TITLES[bereich],
+    onPress: () => openArea(bereich),
+  });
+  const rowsOf = (card: ProjectSidebarCard): AreaRow[] => {
+    switch (card) {
+      case 'austausch':
+        return [area('austausch', 'chatbox-ellipses-outline')];
+      case 'projektwissen':
+        return [
+          ...(project.isSystem ? [] : [area('mitglieder', 'people-outline')]),
+          // Im System-Projekt gibt es keine Anweisungen; andere sehen sie erst, wenn welche da sind.
+          ...(!project.isSystem && (project.isAdmin || instructions.trim())
+            ? [area('anweisungen', 'options-outline')]
+            : []),
+          area('kontext', 'documents-outline'),
+          area('rezepte', 'reader-outline'),
+        ];
+      case 'chats':
+        return [area('chats', 'chatbubbles-outline')];
+      case 'wiederkehrend':
+        return [area('wiederkehrend', 'repeat-outline')];
+      case 'links':
+        return [area('links', 'link-outline')];
+      case 'cloud':
+        return [area('cloud', 'cloud-outline')];
+      default:
+        return [];
+    }
+  };
+
+  const groups = projectWidgetGroups(
+    {
+      isSystem: project.isSystem,
+      // Ein Board verknüpft man im Web; ohne Board gibt es hier keine Zeile.
+      hasTasks: boardId !== null,
+      hasChats: project.showChats,
+      hasLinks: (group.links?.length ?? 0) > 0,
+      hasAustausch: project.hasAustausch,
+      hasRecurring,
+    },
+    {
+      order: membership.widget_order ?? null,
+      hidden: membership.hidden_sidebar_cards ?? null,
+      main: membership.main_widgets ?? null,
+    },
+    group.default_widget_layout ?? null
+  );
+  const files = workplaceItems(project.items);
+
+  const renderGroup = (cards: ProjectSidebarCard[]): ReactNode => {
+    const first = cards[0]!;
+    if (first === 'workplace') {
+      return (
+        <ProjectCard key={first}>
+          <ProjectAreaRow icon="grid-outline" title="Workplace" onPress={() => openWorkplace()} />
+          {project.feed.isPending ? (
+            <SkeletonRows count={1} leading={44} on="card" style={styles.skeleton} />
+          ) : files.length > 0 ? (
+            <WorkplaceStrip items={files} onOpen={project.open} />
+          ) : (
+            <Text style={[styles.empty, { color: surface.muted }]}>
+              Noch nichts da. Gemeinsame Dokumente, Bilder und Videos stehen hier.
+            </Text>
+          )}
+        </ProjectCard>
+      );
+    }
+    if (first === 'aktivitaet') {
+      return (
+        <ProjectCard key={first}>
+          <ProjectAreaRow
+            icon="pulse-outline"
+            title="Aktivität"
+            onPress={() => openArea('aktivitaet')}
+          />
+          {project.feed.isError ? (
+            <Text style={[styles.empty, { color: surface.text }]}>
+              Inhalte konnten nicht geladen werden. Zum Wiederholen nach unten ziehen.
+            </Text>
+          ) : project.feed.isPending ? (
+            <SkeletonRows count={ACTIVITY_SHOWN} leading={0} on="card" style={styles.skeleton} />
+          ) : (
+            <ActivityRows
+              items={project.items}
+              newKeys={news.newKeys}
+              limit={ACTIVITY_SHOWN}
+              onOpen={openActivity}
+            />
+          )}
+        </ProjectCard>
+      );
+    }
+    if (first === 'aufgaben') {
+      return project.taskBoard ? (
+        <TaskRows key={first} board={project.taskBoard} onOpen={openBoard} />
+      ) : null;
+    }
+    const rows = cards.flatMap(rowsOf);
+    return (
+      <ProjectCard key={first}>
+        {rows.map((row, i) => (
+          <ProjectAreaRow key={row.title} {...row} divider={i > 0} />
+        ))}
+      </ProjectCard>
     );
   };
 
-  const onDiscuss = !views.includes('austausch')
-    ? null
-    : (item: GroupFeedItem) => {
-        const shareId = item.share?.shareId;
-        if (!shareId) return;
-        setDiscussed((prev) => new Set(prev).add(shareId));
-        setFocusShareId(shareId);
-        // Der Beitrag steht im Austausch; dorthin geht es mit.
-        setChosenTab('austausch');
-      };
-  const open = useCallback((item: GroupFeedItem) => openGroupFeedItem(router, item), [router]);
-
-  const scaffold = (children: ReactNode): ReactNode => (
-    <SubpageScreen
-      pageColor={pageColor}
-      title={group?.name ?? 'Projekt'}
-      headerRight={
-        <View style={styles.headerActions}>
-          {canAdd ? (
-            <Pressable
-              onPress={() => setAddOpen(true)}
-              disabled={addActions.busy}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Inhalte hinzufügen"
-              style={styles.headerButton}
-            >
-              {addActions.busy ? (
-                <ActivityIndicator size="small" color={theme.text} />
-              ) : (
-                <Ionicons name="add" size={22} color={theme.text} />
-              )}
-            </Pressable>
-          ) : null}
-          <Pressable
-            onPress={() =>
-              router.push({ pathname: '/(focused)/projekte/[id]/info', params: { id: id ?? '' } })
-            }
-            hitSlop={8}
-            accessibilityRole="button"
-            accessibilityLabel="Projekt-Info anzeigen"
-            style={styles.headerButton}
-          >
-            <Ionicons name="people-outline" size={20} color={theme.text} />
-          </Pressable>
-        </View>
-      }
-    >
-      {children}
-    </SubpageScreen>
-  );
-
-  if (detailsQuery.isPending) {
-    return scaffold(
-      <View style={styles.scrollContent}>
-        <SkeletonGroup style={styles.skeletonHead}>
-          <SkeletonBar width="100%" height={40} radius={12} />
-        </SkeletonGroup>
-        <SkeletonRows count={4} leading={44} />
-      </View>
-    );
-  }
-
-  if (detailsQuery.error || !group) {
-    return scaffold(
-      <View style={styles.centered}>
-        <Ionicons name="alert-circle" size={44} color={colors.semantic.error} />
-        {/* The shared hook's message says "Gruppe"; this screen says "Projekt". */}
-        <Text style={[styles.centeredText, { color: colors.semantic.error }]}>
-          Projekt konnte nicht geladen werden.
-        </Text>
-        <Pressable
-          onPress={() => void detailsQuery.refetch()}
-          style={({ pressed }) => [
-            styles.retryButton,
-            { backgroundColor: tone.accent, opacity: pressed ? 0.85 : 1 },
-          ]}
-          accessibilityRole="button"
-        >
-          <Text style={styles.retryButtonText}>Erneut versuchen</Text>
-        </Pressable>
-      </View>
-    );
-  }
-
-  const refreshControl = (
-    <RefreshControl
-      refreshing={feedQuery.isRefetching}
-      onRefresh={() => {
-        void detailsQuery.refetch();
-        void feedQuery.refetch();
-        void membersQuery.refetch();
-        if (showChats) void chatsQuery.refetch();
-      }}
-    />
-  );
-
-  let tabContent: ReactNode;
-  if (tab === 'austausch') {
-    tabContent = (
-      <AustauschTab
-        groupId={id ?? ''}
-        token={token}
-        items={austausch}
-        isPending={feedQuery.isPending}
-        isError={feedQuery.isError}
-        canShare={canAdd}
-        canPost={canPost}
-        focusShareId={focusShareId}
-        scrollRef={scrollRef}
-        shareActions={shareActions}
-        onWritePost={writePost}
-        onOpen={open}
-        onShowComments={setCommentsFor}
-      />
-    );
-  } else if (tab === 'chats') {
-    tabContent = id ? <ChatsTab groupId={id} /> : null;
-  } else if (tab === 'office' || tab === 'studio') {
-    tabContent = feedQuery.isPending ? (
-      <View style={styles.padded}>
-        <SkeletonRows count={3} leading={44} />
-      </View>
-    ) : (
-      <ContentsTab
-        area={tab}
-        items={items}
-        onOpen={open}
-        shareActions={shareActions}
-        onDiscuss={onDiscuss}
-      />
-    );
-  } else {
-    const membership = detailsQuery.data?.membership;
-    tabContent = (
-      <OverviewTab
-        groupId={id ?? ''}
-        groupName={group.name}
-        landesverband={group.landesverband ?? null}
-        archived={!!group.archived_at}
-        chatsSharedDefault={group.chats_shared_default}
-        links={group.links ?? []}
-        isSystem={isSystem}
-        isTeam={isTeam}
-        isAdmin={isAdmin}
-        canAdd={canAdd}
-        showChats={showChats}
-        items={items}
-        isPending={feedQuery.isPending}
-        isError={feedQuery.isError}
-        onRetry={() => void feedQuery.refetch()}
-        members={members}
-        prefs={{
-          order: membership?.widget_order ?? null,
-          hidden: membership?.hidden_sidebar_cards ?? null,
-          main: membership?.main_widgets ?? null,
-        }}
-        views={views}
-        onOpenTab={setChosenTab}
-        onOpen={open}
-        onShowMembers={() =>
-          router.push({ pathname: '/(focused)/projekte/[id]/info', params: { id: id ?? '' } })
-        }
-        shareActions={shareActions}
-        onDiscuss={onDiscuss}
-        news={{
-          label: projectNews.label,
-          latest: projectNews.news,
-          allRead: projectNews.allRead,
-          onMarkAllRead: projectNews.markAllRead,
-          // Wie im Web: zusammenfassen heißt einen Projekt-Chat starten.
-          onSummarize: showChats && projectNews.news.latest.length >= 2 ? summarizeNews : null,
-        }}
-      />
-    );
-  }
-
-  return scaffold(
-    <>
-      {ready ? (
-        <View style={styles.tabBar}>
-          <ProjectTabBar
-            tabs={views}
-            active={tab}
-            onSelect={setChosenTab}
-            dots={projectNews.dots}
-          />
-        </View>
-      ) : null}
-      <KeyboardAwareScrollView
-        // Eigener Scroll je Reiter: der Stand eines Reiters kommt nicht in den nächsten.
-        key={tab}
-        ref={scrollRef}
+  return (
+    <ProjectScreen title={group.name} buttons={buttons}>
+      <ScrollView
         contentInsetAdjustmentBehavior="automatic"
-        contentContainerStyle={[styles.column, styles.scrollContent]}
+        contentContainerStyle={[
+          styles.content,
+          project.showChats ? styles.aboveComposer : styles.bottom,
+        ]}
         showsVerticalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        refreshControl={refreshControl}
+        refreshControl={<RefreshControl {...refresh} />}
       >
-        {tabContent}
-      </KeyboardAwareScrollView>
-
-      <MenuActionSheet
-        visible={addOpen}
-        theme={theme}
-        heading="Zum Projekt hinzufügen"
-        actions={addMenu}
-        onSelect={addActions.run}
-        onClose={() => setAddOpen(false)}
-      />
-      {id ? (
-        <GroupCommentsSheet
-          groupId={id}
-          item={commentsFor}
-          isAdmin={isAdmin}
-          isSystem={isSystem}
-          onClose={() => setCommentsFor(null)}
+        {project.isArchived ? (
+          <View style={[styles.archived, { backgroundColor: surface.list }]}>
+            <Text style={[styles.archivedText, { color: surface.text }]}>
+              Dieses Projekt ist archiviert. Alles bleibt lesbar, Neues geht nicht.
+            </Text>
+            {project.isAdmin && !project.isSystem ? (
+              <Pressable
+                onPress={() =>
+                  archive.mutate(false, {
+                    onSuccess: () => notice('success', 'Projekt wiederhergestellt.'),
+                    onError: (e: Error) => notice('error', e.message),
+                  })
+                }
+                disabled={archive.isPending}
+                accessibilityRole="button"
+                style={styles.restore}
+              >
+                <Text style={[styles.archivedText, styles.restoreText, { color: surface.icon }]}>
+                  Wiederherstellen
+                </Text>
+              </Pressable>
+            ) : null}
+          </View>
+        ) : null}
+        {groups.map(renderGroup)}
+      </ScrollView>
+      {project.showChats ? (
+        <ProjectChatComposer
+          groupId={project.id}
+          sharedDefault={group.chats_shared_default !== false}
+          canShare={project.canAdd}
         />
       ) : null}
-    </>
+    </ProjectScreen>
   );
 }
 
 const styles = StyleSheet.create({
-  // Reading measure on a tablet; a phone is narrower than the cap anyway.
-  column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center' },
-  scrollContent: { paddingBottom: spacing.xxlarge * 2, gap: 14 },
-  padded: { paddingHorizontal: spacing.medium, gap: 14 },
-  tabBar: { paddingTop: spacing.xsmall, paddingBottom: spacing.small },
-  skeletonHead: { paddingHorizontal: spacing.medium, paddingTop: spacing.medium },
-  headerActions: { flexDirection: 'row', gap: spacing.xsmall },
-  headerButton: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
+  // Lesebreite auf dem Tablet; ein Handy ist ohnehin schmaler.
+  content: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingTop: spacing.xsmall,
+    paddingHorizontal: 16,
+    gap: 16,
   },
+  aboveComposer: { paddingBottom: 140 },
+  bottom: { paddingBottom: 48 },
+  archived: { borderRadius: 20, paddingHorizontal: 18, paddingVertical: 14 },
+  archivedText: { fontFamily: BODY_FONT, fontSize: 15, lineHeight: 21 },
+  restore: { minHeight: 44, justifyContent: 'center', alignSelf: 'flex-start' },
+  restoreText: { fontWeight: '600' },
+  empty: { fontFamily: BODY_FONT, fontSize: 15, paddingHorizontal: 20, paddingBottom: 20 },
+  skeleton: { paddingHorizontal: 20, paddingBottom: 16 },
+  loading: { padding: spacing.medium, gap: 14 },
   centered: {
     flex: 1,
     alignItems: 'center',
     justifyContent: 'center',
     gap: spacing.small,
-    paddingHorizontal: spacing.large,
+    padding: spacing.large,
   },
-  centeredText: { fontFamily: BODY_FONT, fontSize: 14, lineHeight: 20, textAlign: 'center' },
-  retryButton: {
-    marginTop: spacing.small,
+  errorText: { fontFamily: BODY_FONT, fontSize: 16, textAlign: 'center' },
+  retry: {
+    minHeight: 48,
+    justifyContent: 'center',
     paddingHorizontal: spacing.large,
-    paddingVertical: spacing.small,
-    borderRadius: borderRadius.medium,
+    borderRadius: 24,
   },
-  retryButtonText: { ...typography.body, fontWeight: '600', color: colors.white },
+  retryText: { fontFamily: BODY_FONT, fontSize: 16, fontWeight: '700' },
 });

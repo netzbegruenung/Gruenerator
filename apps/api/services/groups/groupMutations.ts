@@ -177,6 +177,8 @@ export interface UpdateGroupInfoInput {
   sharePolicy?: GroupSharePolicy;
   shareWriteDefault?: boolean;
   austauschEnabled?: boolean;
+  /** Widgets für alle ohne eigene Anordnung; `null` = eingebauter Standard. */
+  defaultWidgetLayout?: { main: string[]; side: string[] } | null;
 }
 
 export interface UpdateGroupInfoOutcome {
@@ -197,6 +199,7 @@ export async function updateGroupInfo(
 ): Promise<UpdateGroupInfoOutcome> {
   const { name, description, settings, landesverband, recipesExclusive, color } = input;
   const { chatsSharedDefault, sharePolicy, shareWriteDefault, austauschEnabled } = input;
+  const { defaultWidgetLayout } = input;
   let postgres: ReturnType<typeof getPostgresInstance>;
   let isAdmin: boolean;
   try {
@@ -259,6 +262,10 @@ export async function updateGroupInfo(
   if (austauschEnabled !== undefined) {
     updateFields.push(`austausch_enabled = $${paramIndex++}`);
     updateValues.push(austauschEnabled);
+  }
+  if (defaultWidgetLayout !== undefined) {
+    updateFields.push(`default_widget_layout = $${paramIndex++}::jsonb`);
+    updateValues.push(defaultWidgetLayout && JSON.stringify(defaultWidgetLayout));
   }
 
   if (updateFields.length === 0) {

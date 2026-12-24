@@ -2,6 +2,7 @@ import { getFriendName, shouldShowRobotAvatar } from '@gruenerator/shared/avatar
 import { isAllowed } from '@gruenerator/shared/products';
 import {
   Badge,
+  canRequestFeedback,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -10,12 +11,13 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  requestFeedback,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, LogOut, Search, Trash2 } from 'lucide-react';
+import { Bell, LifeBuoy, LogOut, Search, Trash2 } from 'lucide-react';
 import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -193,6 +195,13 @@ const SidebarAccount = memo(function SidebarAccount({
           <span>Papierkorb</span>
         </Link>
       </DropdownMenuItem>
+      {canRequestFeedback() && (
+        // Deferred like the settings: the closing menu must not take the dialog's focus.
+        <DropdownMenuItem onSelect={() => setTimeout(requestFeedback, 0)}>
+          <LifeBuoy aria-hidden="true" className="size-4" />
+          <span>Support</span>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => openSettingsDeferred()}
         // No tab argument: this entry reopens whichever tab the store last held.

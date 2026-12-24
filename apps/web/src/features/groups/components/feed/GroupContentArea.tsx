@@ -3,7 +3,7 @@ import {
   filterGroupFeed,
   type GroupFeedItem,
   type GroupMember,
-  type ProjectTab,
+  type ProjectPageView,
 } from '@gruenerator/shared/groups';
 import { Button, LoadingSection } from '@gruenerator/ui';
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
@@ -11,7 +11,6 @@ import { PiMagnifyingGlass, PiPlus, PiX } from 'react-icons/pi';
 import { useSearchParams } from 'react-router-dom';
 
 import { type PickerItem } from '../AddExistingPicker';
-import { PROJECT_TABPANEL_ID } from '../project/ProjectTabs';
 import { type ShareActions } from '../shareActions';
 
 import { GroupComposer } from './GroupComposer';
@@ -26,18 +25,16 @@ interface GroupContentAreaProps {
   isAdmin: boolean;
   /** Austausch (Beiträge, Kommentare) only once somebody else is in the Projekt, or in the system Projekt. */
   hasAustausch: boolean;
-  /** Offener Reiter; „austausch" rendert diese Komponente selbst. */
-  view: ProjectTab;
-  /** Die Reiterleiste über dem Inhalt der linken Spalte. */
-  tabBar: ReactNode;
+  /** Offene Ansicht; „austausch" rendert diese Komponente selbst. */
+  view: ProjectPageView;
   /**
-   * Inhalt der übrigen Reiter (Übersicht, Chats, Inhalte, Aufgaben, Widgets), in
-   * voller Breite — Spalten legt der Reiter selbst an. `onDiscuss` holt ein
-   * Wissen-Element in den Austausch (null: es gibt keinen Austausch).
+   * Inhalt der übrigen Ansichten (Übersicht, Workplace, Aufgaben) in voller
+   * Breite. `onDiscuss` holt ein Wissen-Element in den Austausch (null: es gibt
+   * keinen Austausch).
    */
   pane: (ctx: { onDiscuss: ((item: GroupFeedItem) => void) | null }) => ReactNode;
-  /** „Im Austausch besprechen" an einem Wissen-Element: in den Reiter wechseln. */
-  onOpenAustausch: () => void;
+  /** Öffnet den Austausch an einem Beitrag oder besprochenen Element (`?beitrag=`). */
+  onOpenAustausch: (shareId: string) => void;
   isSystem: boolean;
   currentUserId: string | null;
   currentUserName: string | null;
@@ -58,10 +55,10 @@ interface GroupContentAreaProps {
   onUseTemplate: (id: string) => void;
   cloningId: string | null;
   /**
-   * Zählt hoch, wenn jemand „Im Austausch suchen" im Projektmenü wählt: dann
-   * scrollt der Austausch ins Bild, und das Suchfeld erscheint mit Fokus. 0 = nie gewählt.
+   * „Im Austausch suchen" (Projektmenü) oder „Neuer Beitrag" (Widget): öffnet das
+   * Suchfeld bzw. das Beitragsfeld. Jeder Klick ist ein neues Objekt.
    */
-  searchSignal?: number;
+  request?: { kind: 'search' | 'write' } | null;
 }
 
 export function GroupContentArea({
@@ -72,7 +69,6 @@ export function GroupContentArea({
   isAdmin,
   hasAustausch,
   view,
-  tabBar,
   pane,
   onOpenAustausch,
   isSystem,
@@ -86,11 +82,10 @@ export function GroupContentArea({
   actions,
   onUseTemplate,
   cloningId,
-  searchSignal = 0,
+  request = null,
 }: GroupContentAreaProps) {
   const [searchParams] = useSearchParams();
-  const linkedShareId = searchParams.get('beitrag');
-  const [focusShareId, setFocusShareId] = useState<string | null>(linkedShareId);
+  const focusShareId = searchParams.get('beitrag');
   // Wissen-Elemente, die jemand aus der Liste in den Austausch geholt hat.
   const [discussed, setDiscussed] = useState<ReadonlySet<string>>(new Set());
   const [query, setQuery] = useState('');
@@ -99,15 +94,13 @@ export function GroupContentArea({
   const searchInputRef = useRef<HTMLInputElement>(null);
   // Neuer Beitrag über das „+“ im Abschnittskopf, nicht als stehendes Feld.
   const [composerOpen, setComposerOpen] = useState(false);
-  const sectionRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (searchSignal === 0) return;
-    setSearchOpen(true);
-    sectionRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' });
-  }, [searchSignal]);
+    if (request?.kind === 'search') setSearchOpen(true);
+    if (request?.kind === 'write') setComposerOpen(true);
+  }, [request]);
   useEffect(() => {
     if (searchOpen) searchInputRef.current?.focus();
-  }, [searchOpen, searchSignal]);
+  }, [searchOpen, request]);
   const closeSearch = () => {
     setQuery('');
     setSearchOpen(false);
@@ -137,18 +130,17 @@ export function GroupContentArea({
 
   // Aus einer Benachrichtigung (`?beitrag=<shareId>`) oder „Im Austausch besprechen": hinscrollen.
   useEffect(() => {
-    if (!focusShareId || isLoading) return;
+    if (view !== 'austausch' || !focusShareId || isLoading) return;
     document.getElementById(`beitrag-${focusShareId}`)?.scrollIntoView({ block: 'start' });
-  }, [focusShareId, isLoading]);
+  }, [view, focusShareId, isLoading]);
 
   const onDiscuss = hasAustausch
     ? (item: GroupFeedItem) => {
         const shareId = item.share?.shareId;
         if (!shareId) return;
         setDiscussed((prev) => new Set(prev).add(shareId));
-        setFocusShareId(shareId);
         setQuery('');
-        onOpenAustausch();
+        onOpenAustausch(shareId);
       }
     : null;
 
@@ -169,12 +161,14 @@ export function GroupContentArea({
 
   const austauschSection = (
     <section
-      ref={sectionRef}
       aria-labelledby="projekt-austausch-titel"
-      className="flex scroll-mt-lg flex-col gap-sm"
+      className="mx-auto flex w-full max-w-[800px] flex-col gap-md px-4 pt-2 pb-12 md:pt-6 md:pb-16"
     >
       <div className="flex items-center gap-sm">
-        <h2 id="projekt-austausch-titel" className="m-0 min-w-0 flex-1 text-[17px] font-semibold">
+        <h2
+          id="projekt-austausch-titel"
+          className="m-0 min-w-0 flex-1 text-2xl font-semibold max-md:sr-only"
+        >
           Austausch
         </h2>
         {onPickExisting && (
@@ -261,24 +255,15 @@ export function GroupContentArea({
     </section>
   );
 
-  const content = view === 'austausch' && hasAustausch ? austauschSection : pane({ onDiscuss });
   return (
     <GroupMentionProvider value={mentionOptions}>
-      {/* Die Reiter stehen allein über dem Inhalt, mit Luft darunter. */}
-      <div className="flex flex-col gap-lg">
-        {tabBar}
-        <div
-          // Ohne Reiterleiste (nur eine Ansicht) gibt es keinen Reiter, auf den sich das Feld bezieht.
-          {...(tabBar && {
-            role: 'tabpanel',
-            id: PROJECT_TABPANEL_ID,
-            'aria-labelledby': `projekt-reiter-${view}`,
-          })}
-          className="flex min-w-0 flex-col gap-md"
-        >
-          {isLoading ? <LoadingSection label="Inhalte werden geladen …" /> : content}
-        </div>
-      </div>
+      {isLoading ? (
+        <LoadingSection label="Inhalte werden geladen …" />
+      ) : view === 'austausch' && hasAustausch ? (
+        austauschSection
+      ) : (
+        pane({ onDiscuss })
+      )}
     </GroupMentionProvider>
   );
 }

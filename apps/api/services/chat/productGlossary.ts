@@ -170,7 +170,7 @@ export const PRODUCT_GLOSSARY = [
     terms: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
     routes: /\bprojekt[- ]?ged(?:ä|ae)chtnis\w*/iu,
     definition:
-      'Erinnerungen, die nur in den Chats eines Projekts gelten und nur für die Person selbst: „merk dir …" im Projekt-Chat speichert standardmäßig dorthin, die Karte „Gedächtnis" auf der Projektseite zeigt und pflegt sie. Wer das Projekt verlässt, verliert sie.',
+      'Erinnerungen, die nur in den Chats eines Projekts gelten und nur für die Person selbst: „merk dir …" im Projekt-Chat speichert standardmäßig dorthin, angezeigt und gepflegt werden sie in Einstellungen → Erinnerungen. Wer das Projekt verlässt, verliert sie.',
     docsPath: '/docs/guides/chat/erinnerungen-erstellen',
   },
   {

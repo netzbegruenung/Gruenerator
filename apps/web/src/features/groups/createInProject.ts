@@ -20,11 +20,6 @@ export const NEW_IN_PROJECT: { kind: NewInProjectKind; label: string }[] = (
   ] satisfies { kind: NewInProjectKind; label: string }[]
 ).filter((entry) => offered(entry.kind));
 
-/** Office: was Mitglieder gemeinsam schreiben, rechnen und planen. */
-export const NEW_IN_OFFICE = (['doc', 'sheet', 'pres', 'board'] as const).filter(offered);
-/** Studio: was Mitglieder gemeinsam gestalten. */
-export const NEW_IN_STUDIO = (['sharepic', 'video'] as const).filter(offered);
-
 const FALLBACK = 'Konnte nicht angelegt werden.';
 
 /**

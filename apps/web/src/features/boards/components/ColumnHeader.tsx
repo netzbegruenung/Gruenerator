@@ -23,10 +23,12 @@ import {
 } from 'react-icons/fi';
 
 import { useColumnActivity } from '../context/BoardAwarenessContext';
+import { useBoardEmbedded } from '../context/BoardEmbedContext';
 import { useBoardReadOnly } from '../context/BoardReadOnlyContext';
 import { COLUMN_COLORS } from '../utils/boardDefaults';
 
 import { KanbanColumnDragHandle } from '@/components/kibo-ui/kanban';
+import { cn } from '@/utils/cn';
 
 interface ColumnData {
   id: string;
@@ -84,12 +86,19 @@ export const ColumnHeader = memo(function ColumnHeader({
   const columnActivity = useColumnActivity(columnId);
   const confirm = useConfirm();
   const readOnly = useBoardReadOnly();
+  const embedded = useBoardEmbedded();
   const titleRef = useRef<EditableTitleHandle>(null);
   const overLimit = column.limit != null && cardCount > column.limit;
 
   return (
-    <div className="flex items-center gap-xs px-3 py-2">
-      <KanbanColumnDragHandle />
+    <div className={cn('relative flex items-center gap-xs px-3 py-2', embedded && 'px-2 py-1')}>
+      {/* Embedded: in the margin and only on demand, so the name lines up with the cards. */}
+      <KanbanColumnDragHandle
+        {...(embedded && {
+          className:
+            'absolute -left-3 opacity-0 focus-visible:opacity-100 group-hover/kanban-column:opacity-100 @max-xl:hidden',
+        })}
+      />
 
       {column.color !== 'transparent' && (
         <div
@@ -105,7 +114,10 @@ export const ColumnHeader = memo(function ColumnHeader({
         editable={!readOnly}
         activateOn="doubleClick"
         onTitleChange={onRename}
-        className="flex-1 text-sm font-semibold text-foreground truncate"
+        className={cn(
+          'flex-1 text-sm font-semibold text-foreground truncate',
+          embedded && 'text-[15px] font-normal'
+        )}
         inputClassName="flex-1 text-sm font-semibold bg-transparent border-none outline-none text-foreground"
         editableClassName="cursor-pointer"
       />
@@ -127,7 +139,12 @@ export const ColumnHeader = memo(function ColumnHeader({
       )}
 
       <span
-        className={`text-xs tabular-nums ${overLimit ? 'font-semibold text-red-600 dark:text-red-400' : 'text-grey-400'}`}
+        className={cn(
+          'text-xs tabular-nums',
+          overLimit ? 'font-semibold text-red-600 dark:text-red-400' : 'text-grey-400',
+          // In a narrow board the tab already counts; a broken limit still shows.
+          embedded && !overLimit && '@max-xl:hidden'
+        )}
         title={column.limit != null ? `${cardCount} von max. ${column.limit}` : undefined}
       >
         {column.limit != null ? `${cardCount}/${column.limit}` : cardCount}

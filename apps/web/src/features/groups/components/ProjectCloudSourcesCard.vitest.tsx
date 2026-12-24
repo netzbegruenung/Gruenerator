@@ -56,7 +56,7 @@ const list = (sources: GroupCloudSource[]) =>
   http.get(BASE, () => HttpResponse.json({ success: true, sources }));
 
 describe('ProjectCloudSourcesCard', () => {
-  it('renders nothing for a member while no source is attached', async () => {
+  it('tells a member that nothing is attached, without a way to add', async () => {
     let asked = false;
     server.use(
       http.get(BASE, () => {
@@ -64,11 +64,10 @@ describe('ProjectCloudSourcesCard', () => {
         return HttpResponse.json({ success: true, sources: [] });
       })
     );
-    const { container } = renderWithProviders(
-      <ProjectCloudSourcesCard groupId="g1" isAdmin={false} archived={false} />
-    );
+    renderWithProviders(<ProjectCloudSourcesCard groupId="g1" isAdmin={false} archived={false} />);
     await waitFor(() => expect(asked).toBe(true));
-    expect(container).toBeEmptyDOMElement();
+    expect(await screen.findByText('Noch nichts verbunden.')).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
   });
 
   it('shows sources to members, labelled experimental, without admin actions', async () => {

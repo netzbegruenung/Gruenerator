@@ -1,135 +1,177 @@
+import {
+  animalForModel,
+  useAgentStore,
+  visibleComposerModels,
+  visibleModelAnimals,
+} from '@gruenerator/chat';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
-import { useState } from 'react';
-import { View, Text, TextInput, Pressable, Switch, StyleSheet } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Keyboard, Platform, Pressable, StyleSheet, Switch, Text, View } from 'react-native';
+import { useKeyboardState } from 'react-native-keyboard-controller';
 
+import { useEnabledModelIds } from '../../hooks/useEnabledModelIds';
 import { useTheme } from '../../hooks/useTheme';
-import { colors, spacing, BODY_FONT } from '../../theme';
+import { BODY_FONT } from '../../theme';
+import { MenuActionSheet } from '../chat/MenuActionSheet';
+import { BottomComposerBar } from '../common/BottomComposerBar';
 
-import { ProjectChatList } from './ProjectChatList';
 import { projectChatRoute, resetForProjectChat } from './projectChatStart';
-import { useProjekteTone } from './projekteTone';
+import { useProjectSurface } from './projectSurface';
 
 /**
- * „Neuen Chat im Projekt starten": first message plus the Projekt go to the
- * chat screen, which creates the thread filed in the Projekt before the first
- * turn. „Im Projekt teilen" makes it a chat every member can read and write in;
- * off keeps it private but still uses the Projekt's knowledge. It starts with the
- * project's `chats_shared_default` and stays off (locked) for whoever may not share.
+ * Die Eingabe der Projektseite: einzeilig am unteren Rand. Erst beim Tippen
+ * kommen „Im Projekt teilen" und die Modellwahl dazu. Abschicken führt in den
+ * Chat, der im Projekt entsteht. „Im Projekt teilen" macht ihn für alle
+ * Mitglieder les- und schreibbar; es beginnt mit `chats_shared_default` und
+ * bleibt aus (gesperrt), wo die Person nicht teilen darf.
  */
 export function ProjectChatComposer({
   groupId,
-  groupName,
   sharedDefault,
   canShare,
 }: {
   groupId: string;
-  groupName: string;
   sharedDefault: boolean;
   canShare: boolean;
 }) {
   const router = useRouter();
   const theme = useTheme();
-  const tone = useProjekteTone();
-  const [text, setText] = useState('');
+  const surface = useProjectSurface();
+  const typing = useKeyboardState((s) => s.isVisible);
   const [teamSharedChoice, setTeamShared] = useState(sharedDefault);
   const teamShared = canShare && teamSharedChoice;
-  const trimmed = text.trim();
+  const [modelsOpen, setModelsOpen] = useState(false);
 
-  const start = () => {
-    if (!trimmed) return;
+  const selectedModel = useAgentStore((s) => s.selectedModel);
+  const setSelectedModel = useAgentStore((s) => s.setSelectedModel);
+  const enabledModelIds = useEnabledModelIds();
+  const animals = useMemo(
+    () => visibleModelAnimals(new Set(visibleComposerModels(enabledModelIds).map((m) => m.id))),
+    [enabledModelIds]
+  );
+  const model = animalForModel(animals, selectedModel);
+
+  const start = (text: string) => {
     resetForProjectChat();
-    router.push(projectChatRoute({ groupId, text: trimmed, teamShared }));
-    setText('');
+    router.push(projectChatRoute({ groupId, text, teamShared }));
   };
 
-  return (
-    <View style={styles.section}>
-      <Text style={[styles.heading, { color: theme.text }]} accessibilityRole="header">
-        Neuen Chat im Projekt starten
-      </Text>
-      <View style={[styles.card, { backgroundColor: theme.card }]}>
-        <View style={styles.inputRow}>
-          <TextInput
-            value={text}
-            onChangeText={setText}
-            placeholder={`Neuer Chat in ${groupName} …`}
-            placeholderTextColor={theme.textSecondary}
-            accessibilityLabel={`Neuer Chat in ${groupName}`}
-            style={[styles.input, { color: theme.text }]}
-            multiline
-            returnKeyType="send"
+  const android = Platform.OS === 'android';
+  const options = typing ? (
+    <View style={[styles.options, android && styles.optionsAndroid]}>
+      {android ? (
+        <Pressable
+          onPress={() => setTeamShared(!teamShared)}
+          disabled={!canShare}
+          accessibilityRole="switch"
+          accessibilityState={{ checked: teamShared, disabled: !canShare }}
+          accessibilityLabel="Im Projekt teilen"
+          style={[
+            styles.chip,
+            { borderColor: surface.line },
+            teamShared && { backgroundColor: surface.plateStrong, borderColor: 'transparent' },
+          ]}
+        >
+          {teamShared ? <Ionicons name="checkmark" size={18} color={surface.onPlate} /> : null}
+          <Text style={[styles.label, styles.bold, { color: surface.onPlate }]}>
+            Im Projekt teilen
+          </Text>
+        </Pressable>
+      ) : (
+        <View style={styles.share}>
+          <Text style={[styles.label, { color: surface.text }]}>Im Projekt teilen</Text>
+          <Switch
+            value={teamShared}
+            onValueChange={setTeamShared}
+            disabled={!canShare}
+            accessibilityLabel="Im Projekt teilen"
+            {...(!canShare && { accessibilityHint: 'In diesem Projekt teilen nur Admins.' })}
+            trackColor={{ true: surface.control }}
+            style={styles.switch}
           />
-          <Pressable
-            onPress={start}
-            disabled={!trimmed}
-            accessibilityRole="button"
-            accessibilityLabel="Chat im Projekt starten"
-            style={[styles.send, { backgroundColor: tone.accent, opacity: trimmed ? 1 : 0.4 }]}
-          >
-            <Ionicons name="arrow-up" size={20} color={colors.white} />
-          </Pressable>
         </View>
-      </View>
-      {/* Eine Zeile wie im Web: links die bisherigen Chats, rechts der Schalter. */}
-      <ProjectChatList
-        groupId={groupId}
-        aside={
-          <View style={styles.teamRow}>
-            <Text style={[styles.teamLabel, { color: theme.textSecondary }]}>
-              Im Projekt teilen
-            </Text>
-            <Switch
-              value={teamShared}
-              onValueChange={setTeamShared}
-              disabled={!canShare}
-              accessibilityLabel="Im Projekt teilen"
-              trackColor={{ true: tone.accent }}
-            />
-          </View>
-        }
-        hint={
-          !canShare ? (
-            <Text style={[styles.hint, { color: theme.textSecondary }]}>
-              In diesem Projekt teilen nur Admins. Dein Chat bleibt privat.
-            </Text>
-          ) : teamShared ? null : (
-            <Text style={[styles.hint, { color: theme.textSecondary }]}>
-              Privat – nutzt trotzdem das Wissen des Projekts
-            </Text>
-          )
-        }
-      />
+      )}
+      <Pressable
+        onPress={() => setModelsOpen(true)}
+        accessibilityRole="button"
+        accessibilityLabel={`Modell: ${model.name}`}
+        style={[android ? styles.chip : styles.model, { borderColor: surface.line }]}
+      >
+        <Text style={[styles.label, android && styles.bold, { color: surface.text }]}>
+          {model.name}
+        </Text>
+        <Ionicons name="chevron-down" size={16} color={surface.text} />
+      </Pressable>
     </View>
+  ) : null;
+
+  return (
+    <>
+      {typing ? (
+        <Pressable
+          onPress={() => Keyboard.dismiss()}
+          accessibilityRole="button"
+          accessibilityLabel="Eingabe schließen"
+          style={[StyleSheet.absoluteFill, { backgroundColor: surface.veil }]}
+        />
+      ) : null}
+      <View
+        // Beim Tippen deckend: sonst scheint die Übersicht durch die Einstellungen.
+        style={[styles.dock, typing && { backgroundColor: surface.page }]}
+        pointerEvents="box-none"
+      >
+        <BottomComposerBar
+          placeholder="Grünerator schreiben …"
+          onSend={start}
+          showActionSheet
+          surface="floating"
+          accentColor={surface.control}
+          {...(android ? { header: options } : { footer: options })}
+        />
+      </View>
+      <MenuActionSheet
+        visible={modelsOpen}
+        theme={theme}
+        heading="Modell"
+        actions={animals.map((animal) => ({
+          id: animal.modelId,
+          title: animal.name,
+          state: animal.id === model.id ? ('on' as const) : ('off' as const),
+        }))}
+        onSelect={(id) => {
+          const picked = animals.find((animal) => animal.modelId === id);
+          if (picked) setSelectedModel(picked.modelId);
+        }}
+        onClose={() => setModelsOpen(false)}
+      />
+    </>
   );
 }
 
 const styles = StyleSheet.create({
-  section: { gap: spacing.xsmall },
-  heading: { fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
-  card: { borderRadius: 20, padding: spacing.small, gap: spacing.xsmall },
-  inputRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.small },
-  input: {
-    flex: 1,
-    minHeight: 40,
-    maxHeight: 120,
-    fontFamily: BODY_FONT,
-    fontSize: 15,
-    paddingVertical: spacing.xsmall,
-  },
-  send: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  teamRow: {
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  options: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'flex-end',
-    gap: spacing.xsmall,
+    justifyContent: 'space-between',
+    paddingHorizontal: 6,
+    minHeight: 48,
   },
-  teamLabel: { fontFamily: BODY_FONT, fontSize: 14, fontWeight: '500' },
-  hint: { fontFamily: BODY_FONT, fontSize: 12, textAlign: 'right' },
+  optionsAndroid: { justifyContent: 'flex-start', gap: 8, paddingBottom: 10 },
+  share: { flexDirection: 'row', alignItems: 'center', gap: 8, minHeight: 44 },
+  // React Native setzt Schalter sonst an den oberen Rand der Zeile.
+  switch: { alignSelf: 'center' },
+  model: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 44 },
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    height: 48,
+    paddingHorizontal: 16,
+    borderRadius: 16,
+    borderWidth: 1,
+  },
+  label: { fontFamily: BODY_FONT, fontSize: 15 },
+  bold: { fontWeight: '700' },
 });

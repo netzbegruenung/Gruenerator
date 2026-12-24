@@ -15,7 +15,7 @@ In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bünde
 
 ## Ein eigenes Notebook anlegen
 
-1. **Notebook anlegen.** Öffne im Bereich **Arbeiten** das Menü **Neu erstellen** neben **Zuletzt** und wähle **Notebook**. Der Grünerator legt ein leeres **Unbenanntes Notebook** an und öffnet es direkt im Editor. Unter **Projekte → Deine Notebooks** findest du es später wieder.
+1. **Notebook anlegen.** Öffne im Bereich **Arbeiten** das Menü **Neu erstellen** neben **Zuletzt** und wähle **Notebook**. Der Grünerator legt ein leeres **Unbenanntes Notebook** an und öffnet es direkt im Editor. Unter **Projekte → Notebooks** findest du es später wieder.
 
 2. **Name, Beschreibung und Labels bearbeiten.** Gib dem Notebook oben einen Namen. Darunter kannst du eine Beschreibung und bis zu zehn Labels hinzufügen, damit du das Notebook leichter wiederfindest.
 
@@ -43,7 +43,7 @@ Neben **Upload** stehen dir **Wolke**, **Docs** und **WordPress** zur Verfügung
 
 Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben.
 
-1. Öffne im Browser **Projekte → Deine Notebooks**. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf **Bearbeiten**.
+1. Öffne im Browser **Projekte → Notebooks**. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf **Bearbeiten**.
 2. Klicke oben rechts auf **Teilen**. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen.
 3. Wähle **Privat**, **Mit Projekten geteilt** oder **Mit Anmeldung**. Bei **Mit Anmeldung** ist das Notebook für eingeloggte Personen aus deinem Land sichtbar.
 4. Bei einer **Projektfreigabe** wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen.
@@ -52,7 +52,7 @@ Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügun
 
 Schalte im Modus **Mit Anmeldung** zusätzlich **Auf „Öffentlich“ listen** ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über **+ → Element hinzufügen** beginnen.
 
-Gemerkte, geteilte und eigene Notebooks findest du unter **Projekte → Deine Notebooks** wieder. Im Chat wählst du geteilte Notebooks mit `@` aus.
+Gemerkte, geteilte und eigene Notebooks findest du unter **Projekte → Notebooks** wieder. Im Chat wählst du geteilte Notebooks mit `@` aus.
 
 ## Wenn etwas nicht klappt
 

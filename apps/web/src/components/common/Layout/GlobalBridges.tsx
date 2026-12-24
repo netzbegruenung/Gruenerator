@@ -30,6 +30,10 @@ export function GlobalBridges() {
   // its settings (Einstellungen › Hilfe).
   const inSiteEditor = /^\/sites\/(?!erstellen(?:\/|$))[^/]+/.test(pathname);
 
+  // The project page is full of widgets down to its bottom edge (on phones the composer
+  // sits there); Support is in the account menu.
+  const onProjectPage = /^\/projekte\/[^/]+\/?$/.test(pathname);
+
   useDesktopMenu();
 
   useNotificationSSE(
@@ -52,12 +56,14 @@ export function GlobalBridges() {
   if (!isAuthenticated) return null;
 
   // „Aus" hides only the floating button: Support stays reachable from
-  // the settings and from a reply notification (`?support=1`).
+  // the account menu, the settings and from a reply notification (`?support=1`).
   return (
     <Suspense fallback={null}>
       <FeedbackWidget
         variant={feedbackButton === 'off' ? 'text' : feedbackButton}
-        showLauncher={feedbackButton !== 'off' && !onStartPage && !onWrapped && !inSiteEditor}
+        showLauncher={
+          feedbackButton !== 'off' && !onStartPage && !onWrapped && !inSiteEditor && !onProjectPage
+        }
       />
     </Suspense>
   );

@@ -225,7 +225,7 @@ export function GroupFeedCard({
       {...(share && { id: `beitrag-${share.shareId}` })}
       aria-label={item.title}
       className={cn(
-        'flex scroll-mt-lg flex-col overflow-hidden rounded-[20px] bg-card',
+        'flex scroll-mt-24 flex-col overflow-hidden rounded-[20px] bg-card',
         pinned ? 'border border-primary-200 dark:border-primary-800' : 'shadow-sm'
       )}
     >

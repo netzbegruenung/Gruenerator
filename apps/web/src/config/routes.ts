@@ -620,7 +620,8 @@ const standardRoutes: RouteConfig[] = [
     component: lazy(() => Promise.resolve({ default: createRedirect('/marktplatz') })),
   },
   { path: '/projekte', title: 'Projekte', component: ProjektePage, layoutMode: 'sidebarOnly' },
-  { path: '/projekte/:idOrSlug', component: ProjektePage },
+  // Kein App-Kopf: die Seite bringt ihre eigene Kopfleiste mit (samt Menüknopf auf dem Handy).
+  { path: '/projekte/:idOrSlug', component: ProjektePage, layoutMode: 'rail' },
   // Legacy /gruppen* → /projekte* (Spaces/Gruppen renamed to Projekte). Keep
   // redirects so pinned favourites and shared links still resolve.
   {

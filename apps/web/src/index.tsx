@@ -18,6 +18,7 @@ import { IS_GRUENERATOR } from './config/product';
 import { DesktopRenderSignal } from './features/desktop/components/DesktopRenderSignal';
 import { FrontendReadySignal } from './features/desktop/components/FrontendReadySignal';
 import { reportKilledTab } from './lib/observability/reportKilledTab';
+import { installDesktopApiRequests } from './utils/desktopApiRequests';
 import { isDesktopApp } from './utils/platform';
 import { registerServiceWorker } from './utils/registerServiceWorker';
 
@@ -27,6 +28,7 @@ trackFocusModality();
 
 // The party's house fonts are the Grünerator's alone.
 if (IS_GRUENERATOR) installBrandFonts();
+installDesktopApiRequests();
 
 // The canvas editor's host data (stickers, emoji, logos, brand packs) is
 // registered by features/image-studio/canvasHost.ts, which every canvas entry
