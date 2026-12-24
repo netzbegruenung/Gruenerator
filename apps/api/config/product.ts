@@ -12,7 +12,8 @@ import { getProduct, type ProductDefinition, type ProductId } from '@gruenerator
 
 import { env } from './env.js';
 
-export const CURRENT_PRODUCT: ProductDefinition = getProduct(env.PRODUCT);
+// The fallback is for tests that mock `env` with only the fields they read.
+export const CURRENT_PRODUCT: ProductDefinition = getProduct(env.PRODUCT ?? 'gruenerator');
 
 export function assertProductConfig(input: {
   product: ProductId;

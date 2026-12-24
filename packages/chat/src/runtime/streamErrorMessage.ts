@@ -112,6 +112,10 @@ export function streamErrorMessage(error: unknown, response?: Response): string 
   const status = response?.status;
 
   if (status === 429) {
+    // The daily quota of metered products: retrying today cannot help.
+    if (response?.headers.get('x-error-code') === 'DAILY_LIMIT') {
+      return '⚠️ **Dein Tageskontingent ist aufgebraucht. Morgen geht es weiter.**';
+    }
     const retryAfterRaw = response?.headers.get('retry-after');
     const retryAfter = parseRetryAfter(retryAfterRaw);
     if (retryAfter !== null) {
