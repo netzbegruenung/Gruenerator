@@ -47,6 +47,7 @@ const DAY_OPTIONS = [30, 60, 90] as const;
 
 const KIND_LABELS: Record<FriendSuggestionKind, string> = {
   jahrestag: 'Jahrestag',
+  eigenes: 'Eigene Inhalte',
   landesverband: 'Landesverband',
   bund: 'Bund',
 };

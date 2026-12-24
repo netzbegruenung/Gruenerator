@@ -294,6 +294,8 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
       tone: 'sachlich',
       postsFor: '  Ratsfraktion Hennef ',
       account: 'gruene_hennef',
+      readBoards: true,
+      cloudFolders: [{ connectionId: 'w1', path: 'Presse' }],
     });
     await updateFriendPrefs(USER, 'social', { proactive: false, postsFor: '' });
     expect((await getFriendPrefs(USER, ['social'])).get('social')).toEqual({
@@ -307,6 +309,8 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
       tone: 'sachlich',
       postsFor: null,
       account: 'gruene_hennef',
+      readBoards: true,
+      cloudFolders: [{ connectionId: 'w1', path: 'Presse' }],
     });
   });
 

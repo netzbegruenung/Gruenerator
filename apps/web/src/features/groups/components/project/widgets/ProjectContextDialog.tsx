@@ -7,9 +7,11 @@ import {
 import {
   cn,
   Dialog,
+  DialogFrame,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  WidgetNote,
 } from '@gruenerator/ui';
 import { type ReactNode, useState } from 'react';
 import { PiDotsThree, PiMagnifyingGlass } from 'react-icons/pi';
@@ -17,7 +19,6 @@ import { Link } from 'react-router-dom';
 
 import { FEED_KIND_ICONS, feedItemHref } from '../../../config/groupFeedPresentation';
 import { hasShareMenu, ShareMenuItems, type ShareActions } from '../../shareActions';
-import { ProjectDialogFrame } from '../dialogs/ProjectDialogFrame';
 
 interface ProjectContextDialogProps {
   open: boolean;
@@ -55,7 +56,7 @@ export function ProjectContextDialog({
         onOpenChange(next);
       }}
     >
-      <ProjectDialogFrame
+      <DialogFrame
         title="Kontext"
         description="Dateien, Docs und Notebooks, die Chats im Projekt nutzen."
         hideDescription
@@ -96,11 +97,11 @@ export function ProjectContextDialog({
       >
         <div className="-mx-2">
           {shown.length === 0 ? (
-            <p className="m-0 py-xl text-center text-[15px] text-muted-foreground">
+            <WidgetNote className="py-xl text-center">
               {q ? 'Nichts gefunden.' : 'Noch kein Kontext im Projekt.'}
-            </p>
+            </WidgetNote>
           ) : (
-            <table className="w-full border-collapse text-[15px]">
+            <table className="w-full border-collapse text-widget">
               <thead>
                 <tr className="border-b border-grey-200 text-left text-sm text-muted-foreground dark:border-grey-700">
                   <th scope="col" className="px-sm py-2 font-normal">
@@ -130,7 +131,7 @@ export function ProjectContextDialog({
           {items.length === 1 ? '1 Eintrag' : `${items.length} Einträge`}
           {searchTotal > 0 && ` · ${searchable} von ${searchTotal} durchsuchbar`}
         </p>
-      </ProjectDialogFrame>
+      </DialogFrame>
     </Dialog>
   );
 }

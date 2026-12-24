@@ -12,10 +12,10 @@ import { formatRelativeDate } from './projectChats';
 
 /** Höhe der Kachel: im Widget, in der vollen Ansicht und in den beiden Handy-Größen. */
 const PLATE_HEIGHT = {
-  widget: 'h-[132px] rounded-[14px]',
+  widget: 'h-[132px] rounded-control',
   view: 'h-[172px] rounded-[16px]',
-  strip: 'h-24 rounded-[14px]',
-  phone: 'h-[124px] rounded-[14px]',
+  strip: 'h-24 rounded-control',
+  phone: 'h-[124px] rounded-control',
 } as const;
 export type WorkplaceTileSize = keyof typeof PLATE_HEIGHT;
 
@@ -41,10 +41,10 @@ export function WorkplaceTile({ item, size }: { item: GroupFeedItem; size: Workp
       >
         <Icon className="size-8" />
       </span>
-      <span className="truncate text-[15px] text-foreground">{item.title}</span>
+      <span className="truncate text-widget text-foreground">{item.title}</span>
     </>
   );
-  const tile = 'group/tile flex min-w-0 flex-col gap-2 rounded-[14px] text-base no-underline';
+  const tile = 'group/tile flex min-w-0 flex-col gap-2 rounded-control text-base no-underline';
   return href ? (
     <Link to={href} title={meta} className={tile}>
       {body}

@@ -33,7 +33,6 @@ import { GroupContentArea } from '../feed/GroupContentArea';
 import { GroupFeedCard } from '../feed/GroupFeedCard';
 import GroupJoinRequestsSection from '../GroupJoinRequestsSection';
 import { ProjectAddMenu } from '../ProjectAddMenu';
-import { PROJECT_GUTTER } from '../ProjectCardHeader';
 import { ProjectChatComposer } from '../ProjectChatComposer';
 import { type ShareActions } from '../shareActions';
 
@@ -45,6 +44,7 @@ import { MembersDialog } from './dialogs/MembersDialog';
 import { ProjectMobileOverview } from './mobile/ProjectMobileOverview';
 import { ProjectTimeline } from './overview/ProjectTimeline';
 import { type ProjectContextValue, ProjectProvider } from './ProjectContext';
+import { PROJECT_GUTTER } from './projectGutter';
 import { ProjectHeader, ProjectName } from './ProjectHeader';
 import { ProjectRecipeSettings } from './settings/ProjectRecipeSettings';
 import { useProjectReadState } from './state/useProjectReadState';

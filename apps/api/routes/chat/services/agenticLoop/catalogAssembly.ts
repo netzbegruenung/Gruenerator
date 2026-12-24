@@ -275,12 +275,20 @@ export async function assembleToolCatalog(
   let staleConnectorName: string | null = null;
   if (!disableMcp && userId && (state.intent === 'mcp' || state.intent === 'agentic')) {
     const explicitScope = state.mcpServerScope ?? null;
-    let scope = explicitScope ?? (threadId ? await getThreadLastMcpServer(threadId, userId) : null);
+    // The chat with a friend has one fixed connector from its settings; only a
+    // mention comes before it. The sticky server does not: a friend has ONE
+    // permanent thread, so a single mention would otherwise replace the setting
+    // for good. It is the person's own by construction (`ownsConnector` on save).
+    const friendConnector = !explicitScope ? (state.friendContext?.connectorId ?? null) : null;
+    let scope =
+      explicitScope ??
+      friendConnector ??
+      (threadId ? await getThreadLastMcpServer(threadId, userId) : null);
     // The sticky slot is per person (#5675), so it normally holds the sender's
     // own server. A slot written before that — one per thread, by whoever used
     // a connector last — may still name another member's: it is neither
     // mounted nor reported as "gone" on this sender's turn.
-    if (!explicitScope && scope) {
+    if (!explicitScope && !friendConnector && scope) {
       try {
         if (await deps.isForeignMcpServer(userId, scope)) {
           log.info('[StickyRefs] skipped foreign ref', { kind: 'mcp' });
@@ -302,7 +310,12 @@ export async function assembleToolCatalog(
       // would otherwise announce a disconnect on an unrelated question. Only
       // when the turn right before this one used it does the prompt learn it
       // is gone (`staleConnectorName`).
-      if (!explicitScope && mcpCatalog.scopedServerMissing) {
+      // The friend's fixed connector mounts on every turn, so an outage counts
+      // the same: nobody mentioned it.
+      if (
+        !explicitScope &&
+        (mcpCatalog.scopedServerMissing || (friendConnector && mcpCatalog.scopedServerUnreachable))
+      ) {
         await mcpCatalog.close();
         mcpCatalog = null;
         staleConnectorName = lastTurnConnectorName(toolHistory);
@@ -314,7 +327,14 @@ export async function assembleToolCatalog(
       // A server waiting on a grant counts too: the card promises its tools
       // "ab der nächsten Nachricht", and a fully withheld server mounts no
       // labels this turn.
-      if (threadId && scope && (mcpCatalog.labels.size > 0 || grants.length > 0)) {
+      // The friend's fixed connector is a setting, not a use: made sticky, it
+      // would outlive a change of that setting.
+      if (
+        threadId &&
+        scope &&
+        !friendConnector &&
+        (mcpCatalog.labels.size > 0 || grants.length > 0)
+      ) {
         // Fire-and-forget must not reject: an unhandled rejection here ends the
         // API process, not just this turn.
         // The resolved row id, not the scope: a pinned connector still sends
@@ -620,6 +640,10 @@ export async function assembleToolCatalog(
       // verweist für Änderungen auf `boards_tasks` — „Setz die Plakate auf
       // erledigt" trifft den Hinweis von „meine Inhalte" nicht.
       ...(state.projectTaskBoard?.board ? ['boards_tasks'] : []),
+      // Der Chat mit einem Friend soll aus den Inhalten der Person schöpfen; sein
+      // Prompt nennt ihre Karten. „Was könnte ich posten?" trifft den Hinweis von
+      // „meine Inhalte" nicht.
+      ...(state.friendContext ? ['boards_tasks', 'groups', 'find_content', 'read_artifact'] : []),
       // In der KI-Seitenleiste des Sites-Editors ist jeder Turn eine Website-Bitte:
       // die Website-Werkzeuge warten dort nicht hinter dem Lader.
       ...(state.siteScope

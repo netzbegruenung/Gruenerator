@@ -46,6 +46,7 @@ export function openBoardTasks(board: BoardState, userId: string): ProjectBoardT
   const doneId = getBoardDoneStatusId(board.fields);
   const tasks: ProjectBoardTask[] = [];
   for (const row of board.rows) {
+    if (row.archivedAt) continue;
     if (doneId !== null && row.cells[FIELD_IDS.STATUS] === doneId) continue;
     const card = resolveCardDisplay(board.fields, row);
     const title = card.cardTitle?.trim();

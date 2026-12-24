@@ -30,6 +30,10 @@ const BODY: FriendSettingsResponse = {
   tone: 'locker',
   postsFor: null,
   account: null,
+  readBoards: false,
+  cloudFolders: [],
+  readCalendar: false,
+  connectorId: null,
   pausedReason: null,
   suggestions: { landesverband: 'BY', postsFor: ['Ortsverband Alfter'] },
   project: {
@@ -119,6 +123,48 @@ describe('FriendSettingsDetail', () => {
       })
     );
     expect(picked).toHaveBeenCalled();
+  });
+
+  it('adds a folder on its page and stays there', async () => {
+    const body = {
+      ...BODY,
+      cloudFolders: [{ connectionId: 'w1', path: '' }],
+      sources: {
+        cloudFolders: [
+          { connectionId: 'w1', path: '', label: 'Kampagne' },
+          { connectionId: 'od', path: 'Presse', label: 'OneDrive: Presse' },
+        ],
+        calendarConnected: false,
+        connectors: [],
+      },
+    };
+    getSettings.mockResolvedValue({ status: 200, body });
+    settings.mockResolvedValue({ status: 200, body });
+    await render(
+      <FriendSettingsDetail
+        friendId="social"
+        pane="ordner"
+        onOpenPane={openPane}
+        onPicked={picked}
+      />,
+      { wrapper }
+    );
+
+    await screen.findByText('Kampagne');
+    await fireEvent.press(screen.getByText('OneDrive: Presse'));
+
+    await waitFor(() =>
+      expect(settings).toHaveBeenCalledWith({
+        params: { friendId: 'social' },
+        body: {
+          cloudFolders: [
+            { connectionId: 'w1', path: '' },
+            { connectionId: 'od', path: 'Presse' },
+          ],
+        },
+      })
+    );
+    expect(picked).not.toHaveBeenCalled();
   });
 
   it('renders the text settings inside a list group', async () => {

@@ -35,6 +35,8 @@ export type UntrustedKind =
   | 'projekt_dokumente'
   /** Karten des Aufgaben-Boards eines Projekts — von Mitgliedern geschrieben. */
   | 'projekt_aufgaben'
+  /** Karten und Ordnernamen der Person im Chat mit einem Friend. */
+  | 'eigene_inhalte'
   | 'gedaechtnis'
   /** Text aus einem anderen Assistenten, den die Person zum Import einfügt. */
   | 'gedaechtnis_import'

@@ -37,7 +37,7 @@ import {
 } from '../responseStreamingService.js';
 import { type SSEWriter } from '../sseHelpers.js';
 import { type ThreadToolHistory } from '../threadPersistenceService.js';
-import { resolveAbortOutcome } from '../turnAbortOutcome.js';
+import { resolveAbortOutcome, WRAP_UP_NOTE } from '../turnAbortOutcome.js';
 import { turnMaterialChars } from '../turnMaterial.js';
 import { withInstructionHierarchy } from '../untrustedContent.js';
 
@@ -190,6 +190,9 @@ export async function streamAgenticResponse(
     requestId: string;
     sse: SSEWriter;
     reqSignal?: AbortSignal;
+    /** The person's next message is waiting: end after the current step
+     *  (`LoopEngineParams.wrapUpRequested`). */
+    wrapUpRequested?: () => Promise<boolean>;
     /** Express request — required by the sharepic fat tool (compound turns). */
     req?: Request;
     threadId?: string | null;
@@ -230,6 +233,7 @@ export async function streamAgenticResponse(
     requestId,
     sse,
     reqSignal,
+    wrapUpRequested,
     req,
     threadId,
     toolHistory,
@@ -737,6 +741,7 @@ export async function streamAgenticResponse(
         (approvalGate?.hasPending() ?? false) ||
         (askGate?.hasPending() ?? false) ||
         (clientToolGate?.hasPending() ?? false),
+      ...(wrapUpRequested && { wrapUpRequested }),
     });
     answerReplaced = loopResult.replacement ?? null;
 
@@ -779,12 +784,18 @@ export async function streamAgenticResponse(
               ? `Ich habe ${filled === 1 ? '1 Feld' : `${filled} Felder`} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
               : `Erledigt — ${finalState.editorEditsSummary}.`
         );
-      } else {
+      } else if (!loopResult.wrappedUp) {
         degraded = 'no_answer';
         emitter.replaceAndStream(
           'Ich konnte dazu leider keine passende Antwort finden. Magst du deine Frage anders formulieren?'
         );
       }
+    }
+
+    if (loopResult.wrappedUp) {
+      log.info(`[Agentic] ended after ${steps.length} step(s) — the next message is waiting`);
+      if (emitter.text.trim().length === 0) emitter.replaceAndStream(WRAP_UP_NOTE);
+      else emitter.appendAndStream(`\n\n${WRAP_UP_NOTE}`);
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

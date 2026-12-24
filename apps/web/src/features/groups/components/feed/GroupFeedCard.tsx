@@ -215,7 +215,7 @@ export function GroupFeedCard({
   const isTemplate = item.kind === 'sharepic-template';
 
   const preview = (
-    <div className="relative flex h-[300px] items-center justify-center overflow-hidden rounded-[14px] bg-background-alt">
+    <div className="relative flex h-[300px] items-center justify-center overflow-hidden rounded-control bg-background-alt">
       <FeedPreview item={item} size="feed" groupId={groupId} />
     </div>
   );
@@ -244,7 +244,7 @@ export function GroupFeedCard({
           {personInitials(item.sharedByName)}
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <strong className="truncate text-[15px]">{item.sharedByName ?? 'Jemand'}</strong>
+          <strong className="truncate text-widget">{item.sharedByName ?? 'Jemand'}</strong>
           <span className="truncate text-[13px] text-muted-foreground">
             {[formatFeedDate(item.sharedAt), kindLabel, projectRoleLabel(item)]
               .filter(Boolean)
@@ -352,7 +352,7 @@ export function GroupFeedCard({
         {post ? (
           <span />
         ) : (
-          <h3 className="m-0 min-w-0 truncate text-[17px] font-semibold">{item.title}</h3>
+          <h3 className="m-0 min-w-0 truncate text-widget-title font-semibold">{item.title}</h3>
         )}
         <div className="flex shrink-0 items-center gap-1">
           {onCollapse && (

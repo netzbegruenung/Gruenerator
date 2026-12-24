@@ -2,17 +2,17 @@ import { type GroupAudience, type LandesverbandId } from '@gruenerator/contracts
 import { landesverbandTitle } from '@gruenerator/shared/agents';
 import { landesverbandOptions, useUpdateGroupInfo } from '@gruenerator/shared/groups';
 import {
+  AdvancedSettings,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingRow,
   Switch,
 } from '@gruenerator/ui';
 
 import { useProject } from '../ProjectContext';
-
-import { AdvancedSettings, SettingRow } from './SettingRow';
 
 import { useAuthStore } from '@/stores/authStore';
 
@@ -48,6 +48,7 @@ export function ProjectRecipeSettings({
 
   return (
     <AdvancedSettings
+      hint="Gilt für alle im Projekt."
       active={[...(lvTitle ? [lvTitle] : []), ...(exclusive ? ['Nur Projekt-Rezepte'] : [])]}
     >
       <SettingRow title="Landesverband" description="Chats schreiben mit seinen Rezepten." stacked>

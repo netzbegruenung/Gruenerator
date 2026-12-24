@@ -18,6 +18,7 @@ import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type { ArtifactKindId } from '../../../routes/chat/services/artifactKindRegistry.js';
 import type { EditableArtifact } from '../../../routes/chat/services/editAddressee.js';
 import type { CloudWriteOp } from '../../../services/files/nextcloudShareWriter.js';
+import type { FriendChatContext } from '../../../services/friends/friendChatContext.js';
 import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDocs.js';
 import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
 import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
@@ -759,6 +760,8 @@ export interface ChatGraphInput {
   projectDocs?: ProjectCollabDoc[] | null | undefined;
   /** Aufgaben-Board des Projekts samt offenen Karten. Siehe `ChatGraphState.projectTaskBoard`. */
   projectTaskBoard?: ProjectTaskBoard | null | undefined;
+  /** Nur im Chat mit einem Friend. Siehe `ChatGraphState.friendContext`. */
+  friendContext?: FriendChatContext | null | undefined;
   /** Projekt des Threads samt durchsuchbarer Dokument-IDs. Siehe `ChatGraphState.project`. */
   project?: ChatProject | null | undefined;
   /** Ins Projekt des Threads geteilte Rezepte (`user_text_forms`-Ids). Siehe `ChatGraphState.projectRecipeIds`. */
@@ -1164,6 +1167,11 @@ export interface ChatGraphState {
    * `boards_tasks` sichtbar. `null` ohne Projekt oder ohne Board.
    */
   projectTaskBoard?: ProjectTaskBoard | null;
+  /**
+   * Nur im Chat mit einem Friend: offene Karten und verbundene Ordner der
+   * Person für den Prompt, dazu ihr fester Konnektor (`friendChatContext.ts`).
+   */
+  friendContext?: FriendChatContext | null;
   /**
    * Das Projekt, in dem der Chat liegt (Zugriff wie `projectThreadScopeSql`),
    * mit den Dokument-IDs seines Suchbereichs (Dateien + indexierte Docs). Der

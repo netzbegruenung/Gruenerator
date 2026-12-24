@@ -41,7 +41,7 @@ export function GroupFeedRow(props: GroupFeedCardProps) {
         className="flex w-full cursor-pointer items-center gap-sm rounded-md border-none bg-transparent px-sm py-2 text-left text-foreground transition-colors hover:bg-background-alt"
       >
         <Icon aria-hidden className="size-[18px] shrink-0 text-grey-500" />
-        <span className="min-w-0 flex-1 truncate text-[15px]">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-widget">{title}</span>
         {item.sharedByName ? (
           <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground">
             <span

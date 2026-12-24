@@ -1,12 +1,15 @@
-import { cn, DialogClose, DialogContent, DialogDescription, DialogTitle } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 import { PiX } from 'react-icons/pi';
 
+import { cn } from '../lib/cn';
+
+import { DialogClose, DialogContent, DialogDescription, DialogTitle } from './dialog';
+
 /**
- * Rahmen aller Projekt-Dialoge: Titel links, Aktionen und „Schließen" rechts.
+ * Rahmen eines Dialogs zu Widget-Karten: Titel links, Aktionen und „Schließen" rechts.
  * Auf dem Handy ein Blatt von unten. Der Inhalt scrollt, der Kopf bleibt stehen.
  */
-export function ProjectDialogFrame({
+export function DialogFrame({
   title,
   description,
   hideDescription = false,
@@ -28,8 +31,8 @@ export function ProjectDialogFrame({
       showCloseButton={false}
       {...(!description && { 'aria-describedby': undefined })}
       className={cn(
-        'flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:rounded-[24px]',
-        'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-[24px] max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=open]:zoom-in-100',
+        'flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:rounded-widget',
+        'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-widget max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=open]:zoom-in-100',
         className
       )}
     >

@@ -8,25 +8,25 @@ import {
   useUpdateGroupInfo,
 } from '@gruenerator/shared/groups';
 import {
+  AdvancedSettings,
   Button,
   Dialog,
+  DialogFrame,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SettingRow,
   Switch,
+  widgetAction,
 } from '@gruenerator/ui';
 
 import { CURRENT_PRODUCT } from '../../../../../config/product';
 import { useSetGroupEmailNotifications } from '../../../hooks/useGroups';
 import GroupMembersList from '../../GroupMembersList';
-import { PROJECT_CARD_ACTION } from '../../ProjectCardHeader';
 import { useProject } from '../ProjectContext';
 import { InviteMenu, type ProjectInvite } from '../ProjectHeader';
-import { AdvancedSettings, SettingRow } from '../settings/SettingRow';
-
-import { ProjectDialogFrame } from './ProjectDialogFrame';
 
 const PRIVATE = 'private';
 
@@ -87,12 +87,12 @@ export function MembersDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <ProjectDialogFrame
+      <DialogFrame
         title={`Mitglieder (${memberCount})`}
         actions={
           invite && (
             <InviteMenu invite={invite}>
-              <button type="button" className={PROJECT_CARD_ACTION}>
+              <button type="button" className={widgetAction}>
                 Einladen
               </button>
             </InviteMenu>
@@ -111,6 +111,7 @@ export function MembersDialog({
         />
         {isAdmin && (
           <AdvancedSettings
+            hint="Gilt für alle im Projekt."
             active={[
               ...(sharePolicy === 'admins' ? ['Nur Admins teilen'] : []),
               ...PUBLIC_VISIBILITY_OPTIONS.filter((o) => isPublic && o.value === audience).map(
@@ -202,7 +203,7 @@ export function MembersDialog({
             )}
           </div>
         )}
-      </ProjectDialogFrame>
+      </DialogFrame>
     </Dialog>
   );
 }

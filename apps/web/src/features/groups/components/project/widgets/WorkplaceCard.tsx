@@ -1,16 +1,18 @@
 import { type GroupFeedItem, workplaceItems } from '@gruenerator/shared/groups';
-import { cn, useContainerWidth } from '@gruenerator/ui';
+import {
+  cn,
+  useContainerWidth,
+  WidgetCard,
+  widgetListFrame,
+  WidgetListRow,
+  WidgetPlacementContext,
+  WidgetNote,
+} from '@gruenerator/ui';
 import { useContext, useId, useRef, useState } from 'react';
 import { PiCaretDown, PiSquaresFour } from 'react-icons/pi';
 
 import { IS_GRUENERATOR } from '../../../../../config/product';
 import { ProjectAddMenu } from '../../ProjectAddMenu';
-import {
-  PROJECT_LIST_FRAME,
-  ProjectCard,
-  ProjectListRow,
-  WidgetPlacementContext,
-} from '../../ProjectCardHeader';
 import { WorkplaceTile } from '../../WorkplaceTile';
 import { useProject } from '../ProjectContext';
 import { ProjectOptionsMenu } from '../settings/ProjectOptionsMenu';
@@ -36,10 +38,10 @@ export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpe
 
   if (placement === 'list') {
     return (
-      <section aria-label="Workplace" className={PROJECT_LIST_FRAME}>
-        <ProjectListRow icon={PiSquaresFour} title="Workplace" value={null} onClick={onOpen} />
+      <section aria-label="Workplace" className={widgetListFrame}>
+        <WidgetListRow icon={PiSquaresFour} title="Workplace" onClick={onOpen} />
         {items.length === 0 ? (
-          <p className="m-0 px-5 pb-5 text-[15px] text-muted-foreground">{EMPTY}</p>
+          <WidgetNote className="px-5 pb-5">{EMPTY}</WidgetNote>
         ) : (
           <ul className="m-0 flex list-none gap-3 overflow-x-auto px-5 pt-0 pb-5 [scrollbar-width:none]">
             {items.slice(0, 6).map((item) => (
@@ -54,7 +56,7 @@ export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpe
   }
 
   return (
-    <ProjectCard
+    <WidgetCard
       icon={PiSquaresFour}
       title="Workplace"
       onTitle={onOpen}
@@ -70,11 +72,11 @@ export function WorkplaceCard({ data, onOpen }: { data: ProjectWidgetData; onOpe
       }
     >
       {items.length === 0 ? (
-        <p className="m-0 text-[15px] text-muted-foreground">{EMPTY}</p>
+        <WidgetNote>{EMPTY}</WidgetNote>
       ) : (
         <TileGrid items={items} columns={placement === 'side' ? 2 : null} />
       )}
-    </ProjectCard>
+    </WidgetCard>
   );
 }
 
@@ -106,7 +108,7 @@ function TileGrid({ items, columns }: { items: GroupFeedItem[]; columns: number 
           aria-expanded={expanded}
           aria-controls={listId}
           onClick={() => setExpanded(!expanded)}
-          className="mx-auto mt-1 -mb-2 flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-none bg-transparent px-4 font-[inherit] text-[15px] text-muted-foreground hover:bg-background-alt hover:text-foreground"
+          className="mx-auto mt-1 -mb-2 flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border-none bg-transparent px-4 font-[inherit] text-widget text-muted-foreground hover:bg-background-alt hover:text-foreground"
         >
           {expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}
           <PiCaretDown

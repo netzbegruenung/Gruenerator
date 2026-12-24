@@ -1,7 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
 
 import { parseSSEStream } from './GrueneratorModelAdapter/parseSSEStream';
-import { abortEndsTurn, splitLiveTurn } from './resumableStream';
+import { useChatConfigStore } from '../stores/chatConfigStore';
+import { abortEndsTurn, setStreamWrapUp, splitLiveTurn } from './resumableStream';
 
 import type { GrueneratorAdapterCallbacks, StreamOutcome } from './GrueneratorModelAdapter/types';
 
@@ -57,6 +58,13 @@ describe('parseSSEStream replay', () => {
 
   it('records the stream id from stream_started', async () => {
     expect((await run(false)).outcome.streamId).toBe('s-1');
+  });
+
+  it('names the stream on the message, live and replayed', async () => {
+    const streamOf = (last: unknown) =>
+      (last as { metadata: { custom: { streamId?: string } } }).metadata.custom.streamId;
+    expect(streamOf((await run(false)).last)).toBe('s-1');
+    expect(streamOf((await run(true)).last)).toBe('s-1');
   });
 
   const storedRow = (last: unknown) =>
@@ -276,5 +284,23 @@ describe('parseWithReattach', () => {
     expect(budget.used).toBe(1);
     vi.useRealTimers();
     useChatConfigStore.setState({ waitUntilForeground: undefined } as never);
+  });
+});
+
+describe('setStreamWrapUp', () => {
+  it('posts the request to the stream and swallows a failure', async () => {
+    const fetch = vi.fn(() => Promise.reject(new TypeError('offline')));
+    const before = useChatConfigStore.getState();
+    useChatConfigStore.setState({ fetch: fetch as unknown as typeof before.fetch });
+    try {
+      setStreamWrapUp('s-1', true);
+      await Promise.resolve();
+      expect(fetch).toHaveBeenCalledWith(
+        `${before.endpoints.streams}/s-1/wrap-up`,
+        expect.objectContaining({ method: 'POST', body: '{"requested":true}' })
+      );
+    } finally {
+      useChatConfigStore.setState({ fetch: before.fetch });
+    }
   });
 });

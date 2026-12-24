@@ -20,18 +20,17 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
+  widgetAction,
+  WidgetCard,
+  widgetListFrame,
+  WidgetListRow,
+  WidgetPlacementContext,
+  WidgetNote,
+  WidgetRow,
 } from '@gruenerator/ui';
 import { useContext, useState } from 'react';
 import { PiArrowSquareOut, PiDotsThree, PiKanban, PiPlus } from 'react-icons/pi';
 import { Link, useNavigate } from 'react-router-dom';
-
-import {
-  PROJECT_CARD_ACTION,
-  ProjectCard,
-  PROJECT_LIST_FRAME,
-  ProjectListRow,
-  WidgetPlacementContext,
-} from './ProjectCardHeader';
 
 /** So viele Aufgaben zeigt die Karte; der Rest steht im Board. */
 const SHOWN = 5;
@@ -99,7 +98,7 @@ export function ProjectBoardTasksCard({
   const chooseBoard = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <button type="button" className={PROJECT_CARD_ACTION} disabled={busy}>
+        <button type="button" className={widgetAction} disabled={busy}>
           {busy ? 'Wird verknüpft …' : 'Board wählen'}
         </button>
       </DropdownMenuTrigger>
@@ -117,16 +116,13 @@ export function ProjectBoardTasksCard({
 
   if (placement === 'list') {
     return (
-      <section aria-label="Aufgaben" className={PROJECT_LIST_FRAME}>
-        {board && onOpen ? (
-          <ProjectListRow icon={PiKanban} title="Aufgaben" value={null} onClick={onOpen} />
-        ) : (
-          <div className="flex min-h-[60px] items-center gap-3 px-5 text-[17px]">
-            <PiKanban aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-            <span className="flex-1">Aufgaben</span>
-            {!board && chooseBoard}
-          </div>
-        )}
+      <section aria-label="Aufgaben" className={widgetListFrame}>
+        <WidgetListRow
+          icon={PiKanban}
+          title="Aufgaben"
+          onClick={board ? onOpen : null}
+          action={!board && chooseBoard}
+        />
         {board && (
           <div className="px-5 pb-3">
             <TaskList
@@ -143,7 +139,7 @@ export function ProjectBoardTasksCard({
   }
 
   return (
-    <ProjectCard
+    <WidgetCard
       icon={PiKanban}
       title="Aufgaben"
       onTitle={board ? onOpen : null}
@@ -231,7 +227,7 @@ export function ProjectBoardTasksCard({
           mineOnly={mineOnly}
         />
       )}
-    </ProjectCard>
+    </WidgetCard>
   );
 }
 
@@ -250,11 +246,7 @@ function TaskList({
   shown?: number;
 }) {
   if (tasks.length === 0) {
-    return (
-      <p className="m-0 text-[15px] text-muted-foreground">
-        {mineOnly ? 'Dir ist nichts zugewiesen.' : 'Nichts offen.'}
-      </p>
-    );
+    return <WidgetNote>{mineOnly ? 'Dir ist nichts zugewiesen.' : 'Nichts offen.'}</WidgetNote>;
   }
   const today = localDay(new Date());
   const total = openCount ?? tasks.length;
@@ -265,19 +257,18 @@ function TaskList({
           const due = task.dueDate ? dueLabel(task.dueDate, today) : null;
           return (
             <li key={task.cardId}>
-              <Link
-                to={`/boards/${boardId}?card=${encodeURIComponent(task.cardId)}`}
-                className="-mx-2 flex min-h-11 items-center gap-md rounded-[12px] px-2 text-foreground no-underline hover:bg-background-alt"
-              >
-                <span className="min-w-0 flex-1 truncate text-[15px]">{task.title}</span>
-                {due && (
-                  <span
-                    className={`shrink-0 text-sm ${due.late ? 'text-error dark:text-red-300' : 'text-muted-foreground'}`}
-                  >
-                    {due.text}
-                  </span>
-                )}
-              </Link>
+              <WidgetRow asChild>
+                <Link to={`/boards/${boardId}?card=${encodeURIComponent(task.cardId)}`}>
+                  <span className="min-w-0 flex-1 truncate">{task.title}</span>
+                  {due && (
+                    <span
+                      className={`shrink-0 text-sm ${due.late ? 'text-error dark:text-red-300' : 'text-muted-foreground'}`}
+                    >
+                      {due.text}
+                    </span>
+                  )}
+                </Link>
+              </WidgetRow>
             </li>
           );
         })}

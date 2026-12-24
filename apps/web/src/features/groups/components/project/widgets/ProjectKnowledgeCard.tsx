@@ -1,19 +1,19 @@
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
+import {
+  WidgetPlacementContext,
+  WidgetSummaryRow,
+  widgetAction,
+  widgetFrame,
+} from '@gruenerator/ui';
 import { useContext } from 'react';
 import { PiFiles, PiUsers } from 'react-icons/pi';
 
 import { ProjectAddMenu } from '../../ProjectAddMenu';
-import {
-  PROJECT_CARD_ACTION,
-  PROJECT_CARD_FRAME,
-  WidgetPlacementContext,
-} from '../../ProjectCardHeader';
 import { ProjectInstructionsCard } from '../../ProjectInstructionsCard';
 import { ProjectRecipesCard } from '../../ProjectRecipesCard';
 import { useProject } from '../ProjectContext';
 import { InviteMenu } from '../ProjectHeader';
 
-import { ProjectSummaryRow } from './ProjectSummaryRow';
 import { type ProjectWidgetData } from './ProjectWidget';
 
 interface ProjectKnowledgeCardProps {
@@ -35,11 +35,11 @@ export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardPr
       className={
         list
           ? 'contents'
-          : `flex flex-col divide-y divide-grey-100 overflow-hidden dark:divide-grey-800 ${PROJECT_CARD_FRAME}`
+          : `flex flex-col divide-y divide-grey-100 overflow-hidden dark:divide-grey-800 ${widgetFrame}`
       }
     >
       {!p.isSystem && (
-        <ProjectSummaryRow
+        <WidgetSummaryRow
           icon={PiUsers}
           title="Mitglieder"
           openLabel="Mitglieder ansehen"
@@ -47,7 +47,7 @@ export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardPr
           action={
             data.invite ? (
               <InviteMenu invite={data.invite}>
-                <button type="button" className={PROJECT_CARD_ACTION}>
+                <button type="button" className={widgetAction}>
                   Einladen
                 </button>
               </InviteMenu>
@@ -63,7 +63,7 @@ export function ProjectKnowledgeCard({ data, onDiscuss }: ProjectKnowledgeCardPr
           onErrorMessage={p.onErrorMessage}
         />
       )}
-      <ProjectSummaryRow
+      <WidgetSummaryRow
         icon={PiFiles}
         title="Kontext"
         openLabel="Kontext ansehen"

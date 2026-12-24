@@ -24,7 +24,17 @@ import { createAnswerValidator } from './synthVerdicts.js';
 import { buildToolUsageBlock } from './toolUsageBlock.js';
 import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
 
-import { APICallError, ToolChoiceViolationError, type ModelMessage } from 'ai';
+import {
+  APICallError,
+  simulateReadableStream,
+  tool,
+  ToolChoiceViolationError,
+  type ModelMessage,
+} from 'ai';
+import { MockLanguageModelV4 } from 'ai/test';
+import { z } from 'zod';
+
+import type { LanguageModelV4StreamPart } from '@ai-sdk/provider';
 
 const { reportBackgroundError } = vi.hoisted(() => ({ reportBackgroundError: vi.fn() }));
 vi.mock('../../../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
@@ -312,6 +322,94 @@ describe('runAgenticLoop — unified mode', () => {
     // Regression: ensureOwedTools never fired in unified mode, so a compound sharepic
     // turn that only searched left the artifact uncreated.
     expect(ensureOwedTools).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('runAgenticLoop — wrap-up between steps (#6914)', () => {
+  // The REAL streamText: whether the loop really ends between two steps, and
+  // only there, is decided by the SDK's `stopWhen` handling.
+  const usage = {
+    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 1, text: 1, reasoning: 0 },
+  };
+  const step = (parts: LanguageModelV4StreamPart[], reason: 'tool-calls' | 'stop') => ({
+    stream: simulateReadableStream<LanguageModelV4StreamPart>({
+      chunks: [
+        { type: 'stream-start', warnings: [] },
+        ...parts,
+        { type: 'finish', finishReason: { unified: reason, raw: reason }, usage },
+      ],
+    }),
+  });
+  const says = (id: string, t: string): LanguageModelV4StreamPart[] => [
+    { type: 'text-start', id },
+    { type: 'text-delta', id, delta: t },
+    { type: 'text-end', id },
+  ];
+  const calls = (id: string): LanguageModelV4StreamPart[] => [
+    { type: 'tool-call', toolCallId: id, toolName: 'web_search', input: '{"q":"Bahn"}' },
+  ];
+
+  function setup(steps: ReturnType<typeof step>[]) {
+    const search = vi.fn(async () => ({ results: ['Treffer'] }));
+    const lane = new MockLanguageModelV4({ doStream: steps });
+    const ensureOwedTools = vi.fn(async () => {});
+    const params = (wrapUpRequested: () => Promise<boolean>) =>
+      baseParams({
+        model: lane,
+        messages: [{ role: 'user', content: 'Was gilt bei der Bahn?' }],
+        repairModel: repairLane,
+        ensureOwedTools,
+        wrapUpRequested,
+        tools: {
+          web_search: tool({ inputSchema: z.object({ q: z.string() }), execute: search }),
+        },
+      });
+    return { lane, search, ensureOwedTools, params };
+  }
+
+  it('finishes the running step, keeps its result and starts no other', async () => {
+    const s = setup([
+      step([...says('a', 'Ich schaue nach.'), ...calls('c1')], 'tool-calls'),
+      step(calls('c2'), 'tool-calls'),
+      step(says('b', 'Fertig.'), 'stop'),
+    ]);
+    const out = await runAgenticLoop(s.params(async () => true));
+
+    expect(out).toEqual({ text: 'Ich schaue nach.', wrappedUp: true });
+    expect(s.search).toHaveBeenCalledTimes(1);
+    expect(s.lane.doStreamCalls).toHaveLength(1);
+    // Both would make the waiting message wait on.
+    expect(s.ensureOwedTools).not.toHaveBeenCalled();
+  });
+
+  it('asks again at every step boundary', async () => {
+    const s = setup([
+      step(calls('c1'), 'tool-calls'),
+      step(calls('c2'), 'tool-calls'),
+      step(says('b', 'Fertig.'), 'stop'),
+    ]);
+    const wrapUp = vi.fn(async () => wrapUp.mock.calls.length > 1);
+    const out = await runAgenticLoop(s.params(wrapUp));
+
+    expect(out.wrappedUp).toBe(true);
+    expect(s.search).toHaveBeenCalledTimes(2);
+    expect(s.lane.doStreamCalls).toHaveLength(2);
+  });
+
+  it('writes an answer that needs no further step to its end', async () => {
+    const s = setup([step(says('a', 'Die ganze Antwort.'), 'stop')]);
+    const out = await runAgenticLoop(s.params(async () => true));
+
+    expect(out).toEqual({ text: 'Die ganze Antwort.' });
+    expect(s.ensureOwedTools).toHaveBeenCalledTimes(1);
+  });
+
+  it('still suspends when the step is waiting for the person', async () => {
+    const s = setup([step(calls('c1'), 'tool-calls')]);
+    await expect(
+      runAgenticLoop({ ...s.params(async () => true), suspended: () => true })
+    ).rejects.toBeInstanceOf(TurnSuspendedError);
   });
 });
 
