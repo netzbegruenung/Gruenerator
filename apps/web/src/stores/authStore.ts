@@ -419,6 +419,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       set({ isLoggingOut: true });
       setLoggingOutFlag(true);
 
+      if (isDesktopApp()) {
+        const { discardMeetingsBeforeSignOut } = await import('../features/desktop/meetingSignOut');
+        if (!(await discardMeetingsBeforeSignOut())) return;
+      }
+
       // Step 2: Call backend logout API FIRST (before clearing local state)
       let backendResponse: Record<string, unknown> | null = null;
       try {

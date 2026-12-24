@@ -335,7 +335,8 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
         <div className="flex flex-col gap-sm border-t border-grey-200 pt-md dark:border-grey-700">
           <h3 className="m-0 text-sm font-medium">Noch nicht ausgewertet</h3>
           <p className="m-0 text-sm">
-            Diese Aufnahmen liegen nur auf deinem Mac und werden nach 7 Tagen gelöscht.
+            Diese Aufnahmen liegen nur auf deinem Mac. Sie werden nach 7 Tagen oder beim Abmelden
+            gelöscht.
           </p>
           <ul className="m-0 flex list-none flex-col gap-sm p-0">
             {unfinished.map((recording) => (
