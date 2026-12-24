@@ -11,6 +11,7 @@ import { contentReportContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { type Application } from 'express';
 
+import { BRAND } from '../../config/domains.js';
 import { recordContentReport } from '../../services/contentReports/contentReportsService.js';
 import { isEmailConfigured, sendEmail } from '../../services/email/index.js';
 import { baseLayout, escapeHtml } from '../../services/email/templates.js';
@@ -96,7 +97,7 @@ export const contentReportContractRouter = s.router(contentReportContract, {
 
       const sent = await sendEmail({
         to: REPORT_RECIPIENT,
-        subject: `Grünerator Meldung – ${kind} (${reason})`,
+        subject: `${BRAND.name} Meldung – ${kind} (${reason})`,
         html,
         text,
       }).catch((error: unknown) => {

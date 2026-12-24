@@ -94,6 +94,10 @@ RUN rm -rf dist/prompts dist/public dist/assets && \
     cp -r public dist/public && \
     cp -r assets dist/assets
 
+# Greendesk's own prompts (content/greendesk), read relative to dist/. The
+# mkdir keeps the COPY below valid while the directory does not exist.
+RUN mkdir -p content
+
 # =============================================================================
 # Stage 1b: The Chatbot app on grsites (`/bot/<slug>`, `<Website>/chat?embed=1`)
 # =============================================================================
@@ -228,6 +232,7 @@ COPY --from=builder --chown=gruenerator:gruenerator /app/services/hocuspocus/dis
 
 # Copy compiled API with bundled assets
 COPY --from=builder --chown=gruenerator:gruenerator /app/apps/api/dist ./apps/api/dist
+COPY --from=builder --chown=gruenerator:gruenerator /app/apps/api/content ./apps/api/dist/content
 
 # Set working directory to API
 WORKDIR /app/apps/api
@@ -248,6 +253,10 @@ RUN ln -s /app/apps/api/uploads dist/uploads && \
 
 ENV NODE_ENV=production
 ENV PORT=3001
+# Which product this image is. The server refuses to start when the instance
+# configured at runtime belongs to another one.
+ARG PRODUCT=gruenerator
+ENV PRODUCT=$PRODUCT
 
 EXPOSE 3001
 
