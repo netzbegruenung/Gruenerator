@@ -32,7 +32,7 @@ const iso = (d: Date | string) => new Date(d).toISOString();
  * message), recent documents (title + excerpt) and general memories.
  * `null` = no profile.
  *
- * Same filters as `loadRecentWork` in `services/briefing/collectInputs.ts`.
+ * Same filters as `loadRecentWork` in `services/friends/assistenz/inputs.ts`.
  * Document excerpt comes from `content`: measured on the dev database
  * (09.12.2026), `description` was filled in 2 of 1213 live documents,
  * `content` in 451 — always HTML (boards carry JSON, but are excluded).

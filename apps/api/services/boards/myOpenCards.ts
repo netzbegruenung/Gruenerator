@@ -96,13 +96,17 @@ export function sortByDue<T extends { dueDate: string | null }>(cards: readonly 
  */
 export async function listMyOpenCards(
   userId: string,
-  { ownUnassigned = false }: { ownUnassigned?: boolean } = {}
+  {
+    ownUnassigned = false,
+    onBoardError,
+  }: { ownUnassigned?: boolean; onBoardError?: () => void } = {}
 ): Promise<MyOpenCard[]> {
   const boards = await listUserBoards(userId, MY_OPEN_CARDS_MAX_BOARDS);
   const loaded = await Promise.all(
     boards.map((b) =>
       loadBoardState(b.id, userId).catch((error: unknown) => {
         log.warn(`Board ${b.id} not loadable for open cards: ${(error as Error).message}`);
+        onBoardError?.();
         return null;
       })
     )

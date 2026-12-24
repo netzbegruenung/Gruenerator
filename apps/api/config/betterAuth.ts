@@ -576,12 +576,6 @@ export const auth = betterAuth({
           const { syncLandesverbandAccess } =
             await import('../services/groups/landesverbandProjects.js');
           void syncLandesverbandAccess(session.userId);
-          // Tagesbriefing: start building today's briefing while the OAuth
-          // redirect is still on its way back — not awaited, it never blocks or
-          // fails the login (`ensureDailyBriefing` does not throw).
-          const { ensureDailyBriefing } =
-            await import('../services/briefing/ensureDailyBriefing.js');
-          void ensureDailyBriefing(session.userId);
           // Startvorschläge: vorrechnen, damit /start sie gleich nach dem Login
           // zeigt — gleiche Sperre und Frische-Regel wie der Lese-Endpoint.
           const { warmStartSuggestions } = await import('../services/startSuggestions/service.js');

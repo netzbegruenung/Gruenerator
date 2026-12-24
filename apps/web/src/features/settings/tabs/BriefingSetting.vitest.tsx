@@ -1,6 +1,6 @@
 /**
  * The Tagesbriefing is opt-in: the switch starts off and its one write is the
- * profile field. The dev rerun buttons exist only behind the auth bypass.
+ * profile field.
  */
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
@@ -48,11 +48,5 @@ describe('BriefingSetting', () => {
     expect(await axe(container)).toHaveNoViolations();
     await user.click(toggle);
     await waitFor(() => expect(sent).toEqual({ proactive_briefing_enabled: true }));
-  });
-
-  it('hides the dev rerun buttons outside the dev auth bypass', async () => {
-    renderWithProviders(<BriefingSetting />);
-    await screen.findByRole('switch', { name: 'Tagesbriefing im Chat einschalten' });
-    expect(screen.queryByText('Folgetag simulieren')).not.toBeInTheDocument();
   });
 });

@@ -33,11 +33,11 @@ import { getPostgresInstance } from '../../../database/services/PostgresService.
 import { createLogger } from '../../../utils/logger.js';
 import { runWithUsageContext } from '../../../utils/usageContext.js';
 import { aiObject } from '../../ai/generate.js';
-import { escapeMarkdown } from '../../briefing/composeBriefing.js';
 import { shiftDay } from '../../briefing/time.js';
 import { loadProjectRunContext } from '../../groups/projectRunContext.js';
 import { getInternalFriendPrompt } from '../../skills/internalPrompts.js';
 import { aktionstageOn, type Aktionstag } from '../aktionstage.js';
+import { escapeMarkdown } from '../assistenz/composeBriefing.js';
 import { loadMemoryLines, loadThreadTail, type ThreadTail } from '../friendInputs.js';
 import { previousRunDay, loadSeen, SharedOutage } from '../friendLedger.js';
 import { getFriendPrefs } from '../friendPrefs.js';

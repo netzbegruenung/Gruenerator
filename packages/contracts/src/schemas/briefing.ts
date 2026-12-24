@@ -31,11 +31,6 @@ export const briefingOkResponseSchema = z.object({ success: z.literal(true) });
 
 export const briefingErrorResponseSchema = z.object({ message: z.string() });
 
-/** Dev-only re-run (mounted only with the dev auth bypass). */
-export const briefingDevRerunBodySchema = z.object({
-  simulateNextDay: z.boolean().optional(),
-});
-
 /**
  * Carried by a thread-list entry that is a briefing thread. Optional on the
  * thread schema (F0): older servers do not send it.

@@ -981,11 +981,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/privacy/export', requireAuth, dataExportLimiter);
   app.use('/api/privacy', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
   mountPrivacyContractRouter(app);
-  // Tagesbriefing — `today` is idempotent per user and day (one read after the
-  // first call), so the mutation limiter is enough. The dev rerun 404s outside
-  // the dev auth bypass (see briefingContractRouter).
+  // Tagesbriefing (alt) — `today` antwortet nur noch `disabled`, `opened` markiert
+  // alte Briefing-Threads.
   app.use('/api/briefing', requireAuth, standardMutationLimiter);
-  app.use('/api/dev/briefing', requireAuth);
   mountBriefingContractRouter(app);
   // App push devices — registration is rare (opt-in, token change, weekly heartbeat).
   app.use('/api/push', requireAuth, standardMutationLimiter);
