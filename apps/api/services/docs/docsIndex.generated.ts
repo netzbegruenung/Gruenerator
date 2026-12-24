@@ -212,13 +212,13 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
     "title": "Wie erstelle und exportiere ich eine Präsentation?",
     "category": "Guides",
-    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace unter „Dokumente“ eine neue „Präsentation“ anlege…"
+    "lead": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace unter „Office“ eine neue „Präsentation“ anlegen.…"
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
     "title": "Wie bearbeite und exportiere ich eine Tabelle?",
     "category": "Guides",
-    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace unter „Dokumente“ mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffne…"
+    "lead": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace unter „Office“ mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffnet s…"
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2129,7 +2129,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht’s",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Klicke im Workplace auf „Planung“ und dann auf „Board“. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
+    "text": "Klicke im Workplace auf „Office“ und dann auf „Board“. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-importieren",
@@ -2209,7 +2209,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dokument anlegen",
     "anchor": "#dokument-anlegen",
     "category": "Guides",
-    "text": "Öffne den Workplace und klicke oben auf „Dokument“. Unter „Alle Formate“ legst du auch Tabellen, Präsentationen und Boards an. Unter „Vorlagen“ findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente ebenfalls im Workplace."
+    "text": "Öffne den Workplace und klicke oben auf „Dokument“. Unter „Office“ legst du auch Tabellen, Präsentationen und Boards an. Unter „Vorlagen“ findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente ebenfalls im Workplace."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2265,7 +2265,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie erstelle und exportiere ich eine Präsentation?",
     "anchor": "",
     "category": "Guides",
-    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace unter „Dokumente“ eine neue „Präsentation“ anlegen. In der App öffnest du deine Präsentation im Workplace."
+    "text": "Erstelle einen Foliensatz mit Sprechernotizen, um ihn vorzutragen oder zu exportieren. Du kannst im Chat mit einem Entwurf beginnen oder im Workplace unter „Office“ eine neue „Präsentation“ anlegen. In der App öffnest du deine Präsentation im Workplace."
   },
   {
     "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
@@ -2329,7 +2329,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie bearbeite und exportiere ich eine Tabelle?",
     "anchor": "",
     "category": "Guides",
-    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace unter „Dokumente“ mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle aus dem Workplace im eingebetteten Editor."
+    "text": "Lege eine Tabelle an, prüfe deine Daten und lade sie als Excel-Datei herunter. Du kannst im Workplace unter „Office“ mit „Tabelle“ anfangen oder im Chat mit einem Entwurf starten. In der App öffnet sich die Tabelle aus dem Workplace im eingebetteten Editor."
   },
   {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
