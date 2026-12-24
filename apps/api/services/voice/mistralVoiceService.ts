@@ -127,12 +127,7 @@ class MistralVoiceService {
       );
       if (resp.segments?.[0]) {
         log.debug('[Mistral Voice] First segment keys:', Object.keys(resp.segments[0]));
-        log.debug(
-          '[Mistral Voice] First segment sample:',
-          JSON.stringify(resp.segments[0]).slice(0, 300)
-        );
       }
-      log.debug('[Mistral Voice] Text sample:', resp.text?.slice(0, 200));
       return this._formatResponse(transcriptionResponse as MistralTranscriptionResponse, options);
     } catch (error) {
       // The SDK's MistralError carries the HTTP status as `statusCode` and the
@@ -180,7 +175,10 @@ class MistralVoiceService {
       segments?.length ?? 0
     );
     if (segments && Array.isArray(segments)) {
-      result.segments = segments;
+      result.segments = segments.map((s) => ({
+        ...s,
+        speakerId: s.speakerId ?? s.speaker_id ?? null,
+      }));
       result.hasTimestamps = true;
 
       const speakerIds = segments.map((s) => s.speakerId ?? s.speaker_id ?? null);
@@ -195,10 +193,6 @@ class MistralVoiceService {
             return id ? `[${id}] ${s.text.trim()}` : s.text.trim();
           })
           .join('\n');
-        log.debug(
-          '[Mistral Voice] Built diarized text, first 200 chars:',
-          result.text.slice(0, 200)
-        );
       }
     }
 

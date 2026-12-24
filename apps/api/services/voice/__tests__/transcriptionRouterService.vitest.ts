@@ -1,12 +1,19 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import {
   mayExceedChunkLimit,
   mergeResults,
   offsetResult,
   remapChunkSpeakers,
+  transcribeWithGreenpt,
   type TranscriptionResult,
 } from '../transcriptionRouterService.js';
+
+const listenWithGreenpt = vi.hoisted(() => vi.fn());
+vi.mock('../../transcription/greenptListen.js', async (original) => ({
+  ...(await original<typeof import('../../transcription/greenptListen.js')>()),
+  listenWithGreenpt,
+}));
 
 const result = (overrides: Partial<TranscriptionResult> = {}): TranscriptionResult => ({
   text: 'hallo welt',
@@ -37,6 +44,45 @@ describe('remapChunkSpeakers', () => {
     const chunk2 = remapChunkSpeakers(result({ text: '[speaker_0] c [speaker_1] d' }), offset);
     expect(chunk1.result.text).toBe('[speaker_0] a [speaker_1] b');
     expect(chunk2.result.text).toBe('[speaker_2] c [speaker_3] d');
+  });
+});
+
+describe('speakers in segments', () => {
+  it('shifts segment speakers together with the text', () => {
+    const { result: remapped, maxIdSeen } = remapChunkSpeakers(
+      result({
+        text: '[speaker_0] Hallo',
+        hasTimestamps: true,
+        segments: [{ start: 0, end: 1, text: 'Hallo', speakerId: 'speaker_0' }],
+      }),
+      3
+    );
+    expect(remapped.text).toBe('[speaker_3] Hallo');
+    expect(remapped.segments?.[0]?.speakerId).toBe('speaker_3');
+    expect(maxIdSeen).toBe(0);
+  });
+
+  it('counts an id that only a segment carries', () => {
+    const { maxIdSeen } = remapChunkSpeakers(
+      result({ segments: [{ start: 0, end: 1, text: 'a', speakerId: 'speaker_2' }] }),
+      0
+    );
+    expect(maxIdSeen).toBe(2);
+  });
+
+  const words = (speakers: (number | null)[]) =>
+    speakers.map((speaker, i) => ({ word: `Wort${i}.`, start: i, end: i + 0.5, speaker }));
+
+  it('keeps the speakers when GreenPT answers', async () => {
+    listenWithGreenpt.mockResolvedValue({ text: 'x', words: words([0, 1]) });
+    const { segments } = await transcribeWithGreenpt(Buffer.from(''), 'a.mp3', { diarize: true });
+    expect(segments?.map((s) => s.speakerId)).toEqual(['speaker_0', 'speaker_1']);
+  });
+
+  it('names no speaker where GreenPT names none', async () => {
+    listenWithGreenpt.mockResolvedValue({ text: 'x', words: words([null]) });
+    const { segments } = await transcribeWithGreenpt(Buffer.from(''), 'a.mp3', { diarize: true });
+    expect(segments?.[0]?.speakerId ?? null).toBeNull();
   });
 });
 

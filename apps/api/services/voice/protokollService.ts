@@ -101,18 +101,15 @@ Beispiel-Antwort:
   // "no names found" apart from "the model returned something unusable".
   const jsonMatch = result.text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
-    log.warn(
-      '[Protokoll] Speaker identification returned no JSON object:',
-      result.text.slice(0, 200)
-    );
+    log.warn(`[Protokoll] Speaker identification: no JSON in ${result.text.length} characters`);
     return {};
   }
   try {
     const mapping = JSON.parse(jsonMatch[0]) as Record<string, string>;
-    log.debug('[Protokoll] Speaker mapping:', mapping);
+    log.debug(`[Protokoll] Speakers named: ${Object.keys(mapping).length}`);
     return mapping;
   } catch {
-    log.warn('[Protokoll] Failed to parse speaker mapping:', result.text.slice(0, 200));
+    log.warn(`[Protokoll] Speaker mapping is not valid JSON (${result.text.length} characters)`);
     return {};
   }
 }
