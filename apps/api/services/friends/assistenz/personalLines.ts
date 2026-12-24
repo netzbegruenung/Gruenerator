@@ -109,7 +109,7 @@ function titleWords(title: string): string[] {
  * sonst das erste Element, dessen markantes Titelwort im Text vorkommt. Kleine
  * Modelle lassen `basedOn` gern leer, obwohl der Text den Bezug klar nennt.
  */
-export function groundIdea(
+function groundIdea(
   text: string,
   basedOn: string | null,
   recent: ReadonlyArray<{ ref: string; title: string }>
@@ -275,7 +275,7 @@ function block(heading: string, lines: readonly string[]): string[] {
 }
 
 /** Der Nutzerteil des Prompts — alles Persönliche steht hier, der Systemteil bleibt gleich (Prompt-Cache). */
-export function personalPrompt(inputs: BriefingInputs, now: Date): string {
+function personalPrompt(inputs: BriefingInputs, now: Date): string {
   const today = berlinDay(now);
   const { cards, events, unreadable } = inputs;
   const tasks = orderTasks(cards ?? [], today);

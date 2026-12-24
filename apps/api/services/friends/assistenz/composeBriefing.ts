@@ -98,7 +98,7 @@ function safeUrl(url: string): string {
   return url.replace(/\(/g, '%28').replace(/\)/g, '%29').replace(/\s/g, '%20');
 }
 
-export function formatDayMonth(day: string, locale: BriefingLocale): string {
+function formatDayMonth(day: string, locale: BriefingLocale): string {
   const [, month, date] = day.split('-').map(Number);
   const months = locale === 'de-AT' ? MONTHS_AT : MONTHS_DE;
   return `${date}. ${months[month - 1]}`;
