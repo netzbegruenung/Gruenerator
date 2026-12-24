@@ -60,6 +60,8 @@ const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/features/notebook/components/NotebookHubPage.tsx': [1, STATE],
   'apps/web/src/features/notebook/components/NotebookIndexingNotice.tsx': [2, STATE],
   'apps/web/src/features/notebook/manual-search/ResearchDocumentReader.tsx': [1, STATE],
+  'apps/web/src/features/meetings/MeetingPage.tsx': [1, STATE],
+  'apps/web/src/features/meetings/MeetingsPage.tsx': [1, STATE],
   'apps/web/src/features/parteitage/ParteitagPage.tsx': [1, STATE],
   'apps/web/src/features/parteitage/ParteitageListPage.tsx': [1, STATE],
   'apps/web/src/features/pdf-editor/PdfEditorPage.tsx': [2, STATE],

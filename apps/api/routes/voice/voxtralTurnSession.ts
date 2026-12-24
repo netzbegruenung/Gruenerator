@@ -33,8 +33,8 @@ interface UpstreamEvent {
  * `text.delta`, `done`, `error`), so the adapter only has to stop sending its
  * own `stop`. The difference: `done` closes a turn, not the socket.
  *
- * The SDK's `RealtimeConnection` (2.7 and 3.1) cannot set `turn_detection` —
- * its `updateSession` takes only an audio format — hence the raw socket.
+ * Raw socket because the SDK could not set `turn_detection` when this was
+ * written (2.7 and 3.1); 4.1 `connect()` takes it, like `language`.
  */
 export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
   const host = env.MISTRAL_REGION === 'global' ? 'api.mistral.ai' : 'api.eu.mistral.ai';

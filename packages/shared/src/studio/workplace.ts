@@ -18,14 +18,21 @@ import { STUDIO_FORMATS, studioFormatHref, type StudioFormat } from './formats.j
 export interface WorkplaceAudience {
   instance: InstanceId;
   isAdmin: boolean;
+  /** Whether the account is unlocked for Sites. */
+  hasSites: boolean;
 }
 
-/** The format tiles this person may see: the instance offers the tool, admin-only ones for admins. */
-export function workplaceFormats({ instance, isAdmin }: WorkplaceAudience): StudioFormat[] {
+/** The format tiles this person may see: the instance offers the tool, admin-only ones for admins, Sites for unlocked accounts. */
+export function workplaceFormats({
+  instance,
+  isAdmin,
+  hasSites,
+}: WorkplaceAudience): StudioFormat[] {
   return STUDIO_FORMATS.filter((format) => {
     // The Office template gallery has its own sections further down the page.
     if (format.id === 'vorlagen') return false;
     if ('adminOnly' in format && format.adminOnly && !isAdmin) return false;
+    if ('sitesOnly' in format && format.sitesOnly && !hasSites) return false;
     const toolId = 'toolId' in format.target ? format.target.toolId : null;
     return !toolId || isToolOfferedIn(toolId, instance);
   });

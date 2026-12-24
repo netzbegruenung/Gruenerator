@@ -1,4 +1,4 @@
-import { type ReactNode } from 'react';
+import { type ReactNode, type RefObject, useRef } from 'react';
 import { PiX } from 'react-icons/pi';
 
 import { cn } from '../lib/cn';
@@ -15,6 +15,7 @@ export function DialogFrame({
   hideDescription = false,
   actions,
   className,
+  initialFocus,
   children,
 }: {
   title: string;
@@ -24,12 +25,30 @@ export function DialogFrame({
   actions?: ReactNode;
   /** Breite ab `sm`. */
   className?: string;
+  /**
+   * Bekommt beim Öffnen den Fokus statt „Schließen“. Wer stattdessen selbst in einem Effekt
+   * fokussiert, ist zu früh: Dieses Feld gälte dann als das, von dem aus geöffnet wurde.
+   */
+  initialFocus?: RefObject<HTMLElement | null>;
   children: ReactNode;
 }) {
+  const opener = useRef<Element | null>(null);
   return (
     <DialogContent
       showCloseButton={false}
       {...(!description && { 'aria-describedby': undefined })}
+      onOpenAutoFocus={(event) => {
+        opener.current = document.activeElement;
+        if (!initialFocus?.current) return;
+        event.preventDefault();
+        initialFocus.current.focus();
+      }}
+      // Radix gibt den Fokus nur an einen `DialogTrigger` zurück, sonst geht er verloren.
+      onCloseAutoFocus={(event) => {
+        if (!(opener.current instanceof HTMLElement) || !opener.current.isConnected) return;
+        event.preventDefault();
+        opener.current.focus();
+      }}
       className={cn(
         'flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:rounded-widget',
         'max-sm:top-auto max-sm:bottom-0 max-sm:left-0 max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-t-widget max-sm:rounded-b-none max-sm:border-x-0 max-sm:border-b-0 max-sm:data-[state=closed]:slide-out-to-bottom max-sm:data-[state=closed]:zoom-out-100 max-sm:data-[state=open]:slide-in-from-bottom max-sm:data-[state=open]:zoom-in-100',

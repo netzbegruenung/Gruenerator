@@ -22,6 +22,12 @@ vi.mock('../threadPersistenceService.js', () => ({
   discardPendingAssistantIfEmpty: vi.fn(async () => undefined),
 }));
 
+const updateTrace = vi.fn();
+const traceId = 'a'.repeat(32);
+vi.mock('../../../../services/telemetry/langfuseTelemetry.js', () => ({
+  withLangfuseTrace: vi.fn((_options, run) => run({ traceId, update: updateTrace })),
+}));
+
 const streamAgenticResponse = vi.fn();
 vi.mock('./agenticRespondService.js', () => ({ streamAgenticResponse }));
 vi.mock('../../../../agents/langgraph/ChatGraph/index.js', () => ({
@@ -154,7 +160,9 @@ describe('runToolApprovalResume — endet wie ein normaler Zug (#4369)', () => {
     ];
     expect(id).toBe('msg-1');
     expect(text.startsWith('Ich frage kurz nach.\n\n')).toBe(true);
+    expect(updateTrace).toHaveBeenCalledWith({ input: 'Frage', output: text });
     expect(metadata).toMatchObject({
+      traceId,
       recipesUsed: [expect.objectContaining({ mention: 'instagram' })],
       offer: { kind: 'sharepic' },
       pendingApproval: expect.objectContaining({ approvalTurnId: 'turn-1', resolved: true }),
@@ -163,7 +171,7 @@ describe('runToolApprovalResume — endet wie ein normaler Zug (#4369)', () => {
       'textOffset'
     );
     expect(sent.find((e) => e.event === 'done')?.payload).toMatchObject({
-      metadata: expect.objectContaining({ recipesUsed: expect.any(Array) }),
+      metadata: expect.objectContaining({ traceId, recipesUsed: expect.any(Array) }),
     });
   });
 });

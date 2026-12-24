@@ -8,7 +8,12 @@ import { hasLeaveWarning } from '@gruenerator/shared/utils/leaveWarning';
 
 import { useDesktopUpdateStore } from '../stores/desktopUpdateStore';
 
-import { CHECK_INTERVAL_MS, confirmLeavingUnsavedWork, STARTUP_DELAY_MS } from './desktopUpdater';
+import {
+  CHECK_INTERVAL_MS,
+  confirmLeavingUnsavedWork,
+  isKeptByMeeting,
+  STARTUP_DELAY_MS,
+} from './desktopUpdater';
 import { isDesktopApp } from './platform';
 
 interface CheckResult {
@@ -68,6 +73,7 @@ export async function startFrontendUpdates(): Promise<void> {
 
 /** Switches to the downloaded frontend. The next app start does it as well. */
 export async function loadNewFrontend(): Promise<void> {
+  if (await isKeptByMeeting()) return;
   if (!hasLeaveWarning()) {
     try {
       await hotswap('activate');

@@ -71,6 +71,7 @@ export const PRODUCTS = [
     loginProviderIds: ['greendesk'],
     apiPrefixes: [
       '/health',
+      '/api/health',
       '/api/auth/v2',
       '/api/auth/init',
       '/api/auth/login',
@@ -120,6 +121,7 @@ export const PRODUCTS = [
       '/api/usage',
     ],
     jobs: [
+      'memoryRecorder',
       'exportCleanup',
       'uploadsCleanup',
       'notebookLinkCleanup',

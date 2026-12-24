@@ -30,7 +30,13 @@ import {
 } from 'lucide-react';
 import { memo, type JSX } from 'react';
 
-import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
+import {
+  cardMeta,
+  cardName,
+  galleryCard,
+  overlayAction,
+  overlayRow,
+} from '../../../components/common/Gallery/parts';
 import { resolveApiAssetUrl, shareThumbnailPreviewUrl } from '../../../utils/platform';
 import { formatMediaDate } from '../mediaFormat';
 
@@ -210,13 +216,10 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
       </div>
 
       <div className="flex flex-col gap-1 px-4 pt-3.5 pb-4">
-        <h3
-          className="truncate text-[0.9375rem] font-semibold text-foreground-heading"
-          title={entry.title}
-        >
+        <h3 className={cardName} title={entry.title}>
           {entry.title}
         </h3>
-        <p className="m-0 truncate text-sm text-grey-600 dark:text-grey-400">
+        <p className={cardMeta}>
           {kindLabel(entry)} · {formatMediaDate(entry.date)}
         </p>
       </div>

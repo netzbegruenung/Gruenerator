@@ -31,6 +31,7 @@ import {
   markUploadAsProcessed,
   scheduleImmediateCleanup,
   getOriginalFilename,
+  isUploadOwnedBy,
 } from './tusService.js';
 import { getVideoMetadata } from './videoUploadService.js';
 
@@ -180,6 +181,8 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
   const exportToken = uuidv4();
   let inputPath: string | null = null;
   let originalFilename = 'video.mp4';
+  // Names the job's caches and temp files.
+  let jobUploadId = uploadId;
 
   try {
     // Try project first
@@ -194,6 +197,8 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
           const source = await ps.getVideoSource(userId, projectId);
           inputPath = source?.path ?? null;
           originalFilename = proj.video_filename || 'video.mp4';
+          // The sent uploadId was not checked here, so it names nothing.
+          if (inputPath) jobUploadId = projectId;
         }
       } catch {
         /* ignored */
@@ -201,6 +206,9 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
     }
     if (!inputPath && uploadId) {
       inputPath = getFilePathFromUploadId(uploadId);
+      if (!(await isUploadOwnedBy(uploadId, userId))) {
+        return { ok: false, code: 404, error: 'Video nicht gefunden' };
+      }
       originalFilename = await getOriginalFilename(uploadId);
     }
     if (!inputPath) {
@@ -243,7 +251,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
     let assFilePath: string | null = null,
       tempFontPath: string | null = null;
     try {
-      const cacheKey = `${uploadId}_${subtitlePreference}_${stylePreference}_${heightPreference}_${locale}_${metadata.width}x${metadata.height}`;
+      const cacheKey = `${jobUploadId}_${subtitlePreference}_${stylePreference}_${heightPreference}_${locale}_${metadata.width}x${metadata.height}`;
       let assContent = await assService.getCachedAssContent(cacheKey);
       if (!assContent) {
         const opts = {
@@ -277,7 +285,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
         ).content;
         await assService.cacheAssContent(cacheKey, assContent);
       }
-      assFilePath = await assService.createTempAssFile(assContent, uploadId || 'temp');
+      assFilePath = await assService.createTempAssFile(assContent, jobUploadId || 'temp');
       const effStyle = assService.mapStyleForLocale(stylePreference, locale);
       const srcFont = assService.getFontPathForStyle(effStyle);
       tempFontPath = path.join(path.dirname(assFilePath), path.basename(srcFont));
@@ -319,7 +327,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
       locale,
       maxResolution,
       finalFontSize,
-      uploadId: uploadId || '',
+      uploadId: jobUploadId || '',
       originalFilename,
       assFilePath,
       tempFontPath,
@@ -331,7 +339,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
         reportBackgroundError(e, {
           job: 'subtitler-export',
           exportToken,
-          uploadId: uploadId || '',
+          uploadId: jobUploadId || '',
         })
       )
       .catch((handlerError: unknown) =>

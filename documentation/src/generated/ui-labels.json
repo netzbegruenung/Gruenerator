@@ -218,6 +218,11 @@
     "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios",
     "path": "/workplace"
   },
+  "catalog.tool-meetings": {
+    "title": "Meetings",
+    "subtitle": "Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen",
+    "path": "/meetings"
+  },
   "catalog.tool-notebooks": {
     "title": "Notebooks",
     "subtitle": "Wissensmanagement & Recherche",
@@ -382,6 +387,11 @@
     "title": "Grüneratoren",
     "subtitle": "Deine KI-Grüneratoren",
     "path": "/grueneratoren"
+  },
+  "menu.meetings": {
+    "title": "Meetings",
+    "subtitle": "Gespräche aufnehmen und nachlesen",
+    "path": "/meetings"
   },
   "menu.notebooks": {
     "title": "Notebooks",

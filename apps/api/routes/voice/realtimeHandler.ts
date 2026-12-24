@@ -132,7 +132,12 @@ async function handleRealtimeSession(clientWs: WsWebSocket, userId: string): Pro
 
   try {
     while (!stopped && !clientDisconnected && clientWs.readyState === clientWs.OPEN) {
-      activeConnection = await client.connect(REALTIME_MODEL, { audioFormat: AUDIO_FORMAT });
+      activeConnection = await client.connect(REALTIME_MODEL, {
+        audioFormat: AUDIO_FORMAT,
+        // Without it Voxtral guesses, and answers short or cut German audio in
+        // Chinese or Arabic script (#6949).
+        language: 'de',
+      });
 
       if (audioBuffer.length === 0) {
         clientWs.send(JSON.stringify({ type: 'session.ready' }));

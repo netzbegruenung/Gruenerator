@@ -20,6 +20,7 @@ import {
   PiHeadphones,
   PiLightbulb,
   PiLightning,
+  PiMicrophone,
   PiNotebook,
   PiPresentation,
   PiReceipt,
@@ -55,6 +56,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   podcast: 'Podcast',
   studio_asset: 'Sticker & Hintergründe',
   video_ai_project: 'KI-Schnitt',
+  meeting: 'Meeting',
 };
 
 export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
@@ -80,6 +82,7 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   podcast: PiHeadphones,
   studio_asset: PiSticker,
   video_ai_project: PiFilmSlate,
+  meeting: PiMicrophone,
 };
 
 interface SubtypeDisplay {

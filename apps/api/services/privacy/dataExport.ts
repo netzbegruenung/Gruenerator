@@ -17,6 +17,8 @@ import {
   chatMessages,
   chatThreads,
   documents,
+  meetingChatMessages,
+  meetings,
   profiles,
   reisekostenAbrechnungen,
   reisekostenProfile,
@@ -83,6 +85,8 @@ export interface ExportData {
     status: 'offen' | 'erledigt';
     messages: { from: 'du' | 'support'; text: string; createdAt: string | null }[];
   }[];
+  /** Own meetings, and own questions also about meetings others shared. */
+  meetings: { eigene: unknown[]; chats: unknown[] };
   /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
 }
@@ -108,6 +112,7 @@ function readme(data: ExportData): string {
     '  nutzung.json            Deine Nutzung der KI-Modelle',
     `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
     `  support.json            Deine Anliegen beim ${CURRENT_PRODUCT.name}-Support (${data.support.length})`,
+    `  meetings.json           Deine Meetings mit Transkript und deine Fragen dazu (${data.meetings.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
     '',
     'Nicht enthalten:',
@@ -131,6 +136,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['nutzung.json', json(data.usage)],
     ['medien-liste.json', json(data.media)],
     ['support.json', json(data.support)],
+    ['meetings.json', json(data.meetings)],
     ['reisekosten.json', json(data.reisekosten)],
   ];
   for (const chat of data.chats) {
@@ -359,6 +365,30 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .where(and(eq(reisekostenAbrechnungen.user_id, userId), notTrashed(reisekostenAbrechnungen)))
     .orderBy(desc(reisekostenAbrechnungen.updated_at));
 
+  const meetingRows = await db
+    .select({
+      id: meetings.id,
+      titel: meetings.title,
+      aufgenommen: meetings.started_at,
+      dauerSekunden: meetings.duration_seconds,
+      notizen: meetings.notes,
+      transkript: meetings.transcript,
+      auswertung: meetings.analysis,
+    })
+    .from(meetings)
+    .where(and(eq(meetings.user_id, userId), notTrashed(meetings)))
+    .orderBy(desc(meetings.started_at));
+  const meetingChats = await db
+    .select({
+      meetingId: meetingChatMessages.meeting_id,
+      role: meetingChatMessages.role,
+      text: meetingChatMessages.content,
+      createdAt: meetingChatMessages.created_at,
+    })
+    .from(meetingChatMessages)
+    .where(eq(meetingChatMessages.user_id, userId))
+    .orderBy(asc(meetingChatMessages.id));
+
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
     listSharedContent(userId),
@@ -395,6 +425,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     usage,
     media,
     support: [...support.values()],
+    meetings: { eigene: meetingRows, chats: meetingChats },
     reisekosten: {
       angaben: reisekostenAngaben ?? null,
       abrechnungen: reisekostenRows.map((r) => ({

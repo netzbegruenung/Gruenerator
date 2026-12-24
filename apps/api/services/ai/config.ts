@@ -79,6 +79,8 @@ const UNCAPPED_TYPES: ReadonlySet<string> = new Set([
   // prompt forbids shortening. At the 4096 default the answer comes back cut
   // mid-sentence with a 200 — the worst shape, because nothing looks wrong.
   'voice_script',
+  // Same shape: a protocol cut mid-sentence looks finished.
+  'protokoll',
 ]);
 
 /**

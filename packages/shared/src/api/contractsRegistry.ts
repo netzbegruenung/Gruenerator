@@ -11,6 +11,7 @@ import {
   adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
+  adminServerMemoryContract,
   adminSharepicQualityContract,
   adminStatsContract,
   adminSupportContract,
@@ -78,6 +79,7 @@ import {
   parteitageContract,
   pdfEditorContract,
   podcastsContract,
+  meetingsContract,
   presentationsContract,
   promptsContract,
   publicBoardsContract,
@@ -133,6 +135,7 @@ export type ContractRegistryName =
   | 'adminOffboardingContract'
   | 'adminReportsContract'
   | 'adminRenderBenchmarkContract'
+  | 'adminServerMemoryContract'
   | 'adminSharepicQualityContract'
   | 'adminStatsContract'
   | 'adminSupportContract'
@@ -200,6 +203,7 @@ export type ContractRegistryName =
   | 'parteitageContract'
   | 'pdfEditorContract'
   | 'podcastsContract'
+  | 'meetingsContract'
   | 'presentationsContract'
   | 'promptsContract'
   | 'publicBoardsContract'
@@ -251,6 +255,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
+  adminServerMemoryContract,
   adminSharepicQualityContract,
   adminStatsContract,
   adminSupportContract,
@@ -318,6 +323,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   parteitageContract,
   pdfEditorContract,
   podcastsContract,
+  meetingsContract,
   presentationsContract,
   promptsContract,
   publicBoardsContract,

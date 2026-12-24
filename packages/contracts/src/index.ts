@@ -53,6 +53,7 @@ export {
   explainablesContract,
   publicExplainablesContract,
   podcastsContract,
+  meetingsContract,
   pdfEditorContract,
   videoAiContract,
   sharesContract,
@@ -86,6 +87,7 @@ export {
   contentReportContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
+  adminServerMemoryContract,
   adminSharepicQualityContract,
   supportContract,
   adminSupportContract,
@@ -152,6 +154,7 @@ export * from './schemas/threads.js';
 export * from './schemas/chatThreadSharing.js';
 export * from './schemas/explainables.js';
 export * from './schemas/podcasts.js';
+export * from './schemas/meetings.js';
 export * from './schemas/artifactPanelMessages.js';
 export * from './schemas/videoAi.js';
 export * from './schemas/studioAssets.js';
@@ -237,6 +240,7 @@ export * from './schemas/newsletter.js';
 export * from './schemas/contentReport.js';
 export * from './schemas/adminReports.js';
 export * from './schemas/adminRenderBenchmark.js';
+export * from './schemas/adminServerMemory.js';
 export * from './schemas/adminSharepicQuality.js';
 export * from './schemas/support.js';
 export * from './schemas/adminContentSync.js';
