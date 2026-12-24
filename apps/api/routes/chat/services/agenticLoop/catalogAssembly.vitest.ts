@@ -271,10 +271,26 @@ describe('assembleToolCatalog — ausgefallener MCP-Dienst', () => {
       expect(setThreadLastMcpServer).not.toHaveBeenCalled();
     });
 
-    it('tritt hinter Erwähnung und Klebe-Scope zurück', async () => {
+    // Ein Friend hat genau einen Thread: eine einzige Erwähnung löste den
+    // eingestellten Konnektor sonst für immer ab.
+    it('geht vor den Klebe-Scope und tritt nur hinter eine Erwähnung zurück', async () => {
       getThreadLastMcpServer.mockResolvedValue('zuletzt');
-      expect(await scopeFor()).toBe('zuletzt');
+      expect(await scopeFor()).toBe('fest');
       expect(await scopeFor({ mcpServerScope: 'genannt' })).toBe('genannt');
+    });
+
+    it('schweigt, wenn er ausfällt oder fehlt: niemand hat ihn erwähnt', async () => {
+      for (const over of [{ scopedServerUnreachable: true }, { scopedServerMissing: true }]) {
+        const close = vi.fn(async () => {});
+        const assembled = await assemble(
+          fakeState({ friendContext }),
+          deps({ loadMcpCatalog: async () => mcpCatalog({ ...over, close }) }),
+          { threadId: 't1' }
+        );
+        expect(assembled.mcpCatalog).toBeNull();
+        expect(assembled.staleConnectorName).toBeNull();
+        expect(close).toHaveBeenCalledTimes(1);
+      }
     });
   });
 

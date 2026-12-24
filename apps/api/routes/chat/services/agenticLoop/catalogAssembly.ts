@@ -273,12 +273,20 @@ export async function assembleToolCatalog(
   let staleConnectorName: string | null = null;
   if (!disableMcp && userId && (state.intent === 'mcp' || state.intent === 'agentic')) {
     const explicitScope = state.mcpServerScope ?? null;
-    let scope = explicitScope ?? (threadId ? await getThreadLastMcpServer(threadId, userId) : null);
+    // The chat with a friend has one fixed connector from its settings; only a
+    // mention comes before it. The sticky server does not: a friend has ONE
+    // permanent thread, so a single mention would otherwise replace the setting
+    // for good. It is the person's own by construction (`ownsConnector` on save).
+    const friendConnector = !explicitScope ? (state.friendContext?.connectorId ?? null) : null;
+    let scope =
+      explicitScope ??
+      friendConnector ??
+      (threadId ? await getThreadLastMcpServer(threadId, userId) : null);
     // The sticky slot is per person (#5675), so it normally holds the sender's
     // own server. A slot written before that — one per thread, by whoever used
     // a connector last — may still name another member's: it is neither
     // mounted nor reported as "gone" on this sender's turn.
-    if (!explicitScope && scope) {
+    if (!explicitScope && !friendConnector && scope) {
       try {
         if (await deps.isForeignMcpServer(userId, scope)) {
           log.info('[StickyRefs] skipped foreign ref', { kind: 'mcp' });
@@ -290,11 +298,6 @@ export async function assembleToolCatalog(
         scope = null;
       }
     }
-    // The chat with a friend has one fixed connector from its settings. It only
-    // fills the gap: a mention and the sticky server come first. It is the
-    // person's own by construction (`ownsConnector` on save).
-    const friendConnector = !scope ? (state.friendContext?.connectorId ?? null) : null;
-    scope ??= friendConnector;
     if (scope) {
       // One loader for every connector — a known one (Bahn, Wetter, …) is a
       // row like any other, and a legacy `system-<key>` scope resolves to it.
@@ -305,7 +308,12 @@ export async function assembleToolCatalog(
       // would otherwise announce a disconnect on an unrelated question. Only
       // when the turn right before this one used it does the prompt learn it
       // is gone (`staleConnectorName`).
-      if (!explicitScope && mcpCatalog.scopedServerMissing) {
+      // The friend's fixed connector mounts on every turn, so an outage counts
+      // the same: nobody mentioned it.
+      if (
+        !explicitScope &&
+        (mcpCatalog.scopedServerMissing || (friendConnector && mcpCatalog.scopedServerUnreachable))
+      ) {
         await mcpCatalog.close();
         mcpCatalog = null;
         staleConnectorName = lastTurnConnectorName(toolHistory);
