@@ -1,6 +1,7 @@
 import { act, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useAuthStore } from '../../../stores/authStore';
 import useSidebarFavouritesStore from '../../../stores/sidebarFavouritesStore';
 import { useSidebarStore } from '../../../stores/sidebarStore';
 import { renderWithProviders } from '../../../test-utils';
@@ -59,6 +60,16 @@ describe('Sidebar favourites in the collapsed rail', () => {
     renderWithProviders(<Sidebar />);
     expect(screen.queryByRole('link', { name: 'Workplace' })).not.toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Projekte' })).not.toBeInTheDocument();
+  });
+});
+
+describe('Meetings in the sidebar', () => {
+  afterEach(() => useAuthStore.setState({ user: null }));
+
+  it.each([true, false])('is an entry of its own while admins test it (admin: %s)', (is_admin) => {
+    useAuthStore.setState({ user: { id: 'u1', is_admin } as never });
+    renderWithProviders(<Sidebar />);
+    expect(screen.queryAllByRole('link', { name: 'Meetings' })).toHaveLength(is_admin ? 1 : 0);
   });
 });
 

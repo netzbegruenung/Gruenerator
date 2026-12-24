@@ -38,6 +38,7 @@ describe('admin tools gate', () => {
     expect(isAdminOnlyPath('/parteitage/ldk-nrw')).toBe(true);
     expect(isAdminOnlyPath('/studio/ki-schnitt')).toBe(true);
     expect(isAdminOnlyPath('/studio/ki-schnitt/radweg-a1b2c3')).toBe(true);
+    expect(isAdminOnlyPath('/meetings/fraktion-a1b2c3')).toBe(true);
     expect(isAdminOnlyPath('/wrapped')).toBe(false);
     expect(isAdminOnlyPath('/wrapped/berlin')).toBe(false);
     expect(isAdminOnlyPath('/studio/videoeditor')).toBe(false);

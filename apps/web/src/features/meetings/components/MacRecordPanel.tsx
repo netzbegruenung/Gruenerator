@@ -10,6 +10,7 @@ import { useMeetingStore } from '../../desktop/stores/meetingStore';
 
 import { plainButton, primaryButton } from './buttons';
 import { Consent } from './Consent';
+import { ErrorText } from './ErrorText';
 import { RecordingClock } from './RecordingClock';
 
 const POLL_MS = 500;
@@ -139,11 +140,7 @@ export function MacRecordPanel({ onClose }: { onClose: () => void }) {
   };
 
   const problem = message ?? error;
-  const alert = problem && (
-    <p role="alert" className="m-0 text-red-700 dark:text-red-400">
-      {problem}
-    </p>
-  );
+  const alert = problem && <ErrorText>{problem}</ErrorText>;
 
   if (isIdle) {
     return (

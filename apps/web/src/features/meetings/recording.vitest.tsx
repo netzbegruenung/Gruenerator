@@ -247,7 +247,7 @@ describe('recording in the browser', () => {
     await user.click(await button('Aufnehmen'));
     await user.click(await consent());
     await user.click(await button('Starten'));
-    expect(await screen.findByRole('alert')).toHaveTextContent(/nicht auf das Mikrofon zugreifen/);
+    expect(await screen.findByText(/nicht auf das Mikrofon zugreifen/)).toBeInTheDocument();
   });
 
   it('keeps the recording when the upload fails, and tries again', async () => {

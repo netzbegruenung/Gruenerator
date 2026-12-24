@@ -8,6 +8,7 @@ import { submitRecording } from '../recorder/submissions';
 
 import { plainButton, primaryButton } from './buttons';
 import { Consent } from './Consent';
+import { ErrorText } from './ErrorText';
 import { RecordingClock } from './RecordingClock';
 
 export function BrowserRecordPanel({ onClose }: { onClose: () => void }) {
@@ -69,11 +70,7 @@ export function BrowserRecordPanel({ onClose }: { onClose: () => void }) {
     <>
       <p className="m-0">Aufgenommen wird nur dein Mikrofon.</p>
       <Consent ref={consentRef} checked={hasConsent} onChange={setHasConsent} />
-      {error && (
-        <p role="alert" className="m-0 text-red-700 dark:text-red-400">
-          {error}
-        </p>
-      )}
+      {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-col gap-1">
         <button
           type="button"

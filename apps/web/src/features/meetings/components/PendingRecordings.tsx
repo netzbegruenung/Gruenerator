@@ -14,6 +14,8 @@ import {
 import { LOCAL_RECORDINGS_KEY, useLocalRecordings } from '../recorder/useLocalRecordings';
 import { useMeetings } from '../useMeetings';
 
+import { ErrorText } from './ErrorText';
+
 const formatStart = (startedAt: number): string =>
   new Date(startedAt * 1000).toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -51,11 +53,7 @@ function Row({
           <ProgressBar value={submission.progress} color="var(--primary-600)" />
         </div>
       )}
-      {submission?.error && (
-        <p role="alert" className="m-0 basis-full text-red-700 dark:text-red-400">
-          {submission.error}
-        </p>
-      )}
+      {submission?.error && <ErrorText className="basis-full">{submission.error}</ErrorText>}
     </li>
   );
 }

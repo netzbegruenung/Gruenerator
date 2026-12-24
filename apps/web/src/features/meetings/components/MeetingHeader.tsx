@@ -1,0 +1,170 @@
+import { type Meeting } from '@gruenerator/contracts';
+import { FloatingPill, PillButton } from '@gruenerator/shared/components/EditorChrome';
+import { cn, useIsMobile } from '@gruenerator/ui';
+import { PiArrowLeft, PiDotsThree, PiMagnifyingGlass, PiX } from 'react-icons/pi';
+import { Link } from 'react-router-dom';
+
+import { formatDay, formatDuration } from '../formatMeeting';
+
+import { ActionMenu, type MenuAction } from './ActionMenu';
+
+const PEOPLE_SHOWN = 4;
+const iconButton =
+  'grid size-11 shrink-0 cursor-pointer place-items-center rounded-full border-none bg-transparent p-0 text-foreground hover:bg-hover-alt';
+
+interface MeetingHeaderProps {
+  meeting: Meeting;
+  term: string;
+  onTerm: (term: string) => void;
+  onRename: () => void;
+  onShare: () => void;
+  onDelete: () => void;
+}
+
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => [...word][0].toUpperCase())
+    .join('');
+
+function BackLink() {
+  return (
+    <Link
+      to="/meetings"
+      aria-label="Zurück zu allen Meetings"
+      title="Zurück zu allen Meetings"
+      className={iconButton}
+    >
+      <PiArrowLeft aria-hidden className="size-[22px]" />
+    </Link>
+  );
+}
+
+function SearchField({ term, onTerm }: Pick<MeetingHeaderProps, 'term' | 'onTerm'>) {
+  return (
+    <div role="search" className="flex h-full min-w-0 flex-1 items-center gap-2 pl-2">
+      <PiMagnifyingGlass aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <input
+        type="search"
+        aria-label="Im Meeting suchen"
+        placeholder="Im Meeting suchen …"
+        value={term}
+        onChange={(event) => onTerm(event.target.value)}
+        className="h-full min-w-0 flex-1 border-none bg-transparent font-[inherit] text-base text-foreground outline-none [&::-webkit-search-cancel-button]:hidden"
+      />
+      {term && (
+        <button
+          type="button"
+          aria-label="Suche leeren"
+          onClick={(event) => {
+            onTerm('');
+            // The button goes; whoever used it wants to type on.
+            event.currentTarget.parentElement?.querySelector('input')?.focus();
+          }}
+          className={cn(iconButton, 'md:size-9')}
+        >
+          <PiX aria-hidden className="size-5" />
+        </button>
+      )}
+    </div>
+  );
+}
+
+function People({ names }: { names: string[] }) {
+  if (names.length === 0) return null;
+  const rest = names.length - PEOPLE_SHOWN;
+  const circle =
+    'grid size-8 place-items-center rounded-full bg-primary-100 text-xs font-bold text-primary-800 ring-2 ring-background dark:bg-primary-900 dark:text-primary-100';
+  return (
+    <span
+      role="img"
+      aria-label={`Teilnehmende: ${names.join(', ')}`}
+      title={names.join(', ')}
+      className="flex shrink-0 -space-x-2 px-1 max-lg:hidden"
+    >
+      {names.slice(0, PEOPLE_SHOWN).map((name) => (
+        <span key={name} className={circle}>
+          {initials(name)}
+        </span>
+      ))}
+      {rest > 0 && <span className={circle}>+{rest}</span>}
+    </span>
+  );
+}
+
+export function MeetingHeader(props: MeetingHeaderProps) {
+  const { meeting, term, onTerm, onRename, onShare, onDelete } = props;
+  const isMobile = useIsMobile();
+  const when = [
+    formatDay(meeting.startedAt),
+    meeting.durationSeconds !== null && formatDuration(meeting.durationSeconds),
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const actions: MenuAction[] = [
+    ...(isMobile ? [{ label: 'Teilen', run: onShare, opensDialog: true } as const] : []),
+    { label: 'Umbenennen', run: onRename, opensDialog: true },
+    { label: 'In Projekt verschieben', run: onShare, opensDialog: true },
+    { label: 'Löschen', run: onDelete, opensDialog: true },
+  ];
+
+  if (isMobile) {
+    return (
+      <header className="sticky top-0 z-20 -mx-4 bg-background px-4 pb-3">
+        <div className="-mx-2.5 flex h-14 items-center gap-1">
+          <BackLink />
+          <div className="min-w-0 flex-1">
+            <h1 className="m-0 truncate text-lg leading-tight font-semibold">{meeting.title}</h1>
+            <p className="m-0 truncate text-sm text-muted-foreground">{when}</p>
+          </div>
+          {meeting.isOwner && (
+            <ActionMenu actions={actions}>
+              <button type="button" aria-label="Mehr" className={iconButton}>
+                <PiDotsThree aria-hidden className="size-7" />
+              </button>
+            </ActionMenu>
+          )}
+        </div>
+        <div className="h-12 rounded-full border border-solid border-grey-300 pr-1 pl-2 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600 dark:border-grey-600">
+          <SearchField term={term} onTerm={onTerm} />
+        </div>
+      </header>
+    );
+  }
+
+  return (
+    <header className="pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(200px,520px)_minmax(0,1fr)] items-center gap-2.5 py-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]">
+      <FloatingPill className="h-[52px]! max-w-full justify-self-start rounded-full! pr-5! pl-1!">
+        <BackLink />
+        <div className="min-w-0">
+          <h1 className="m-0 truncate font-body text-base leading-tight font-bold tracking-normal text-foreground">
+            {meeting.title}
+          </h1>
+          <p className="m-0 truncate text-sm leading-tight text-muted-foreground">{when}</p>
+        </div>
+      </FloatingPill>
+      <FloatingPill className="h-[52px]! rounded-full! focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600">
+        <SearchField term={term} onTerm={onTerm} />
+      </FloatingPill>
+      {(meeting.participants.length > 0 || meeting.isOwner) && (
+        <FloatingPill className="h-[52px]! gap-1.5! justify-self-end rounded-full!">
+          <People names={meeting.participants} />
+          {meeting.isOwner && (
+            <>
+              <PillButton variant="label" className="px-3.5!" onClick={onShare}>
+                Teilen
+              </PillButton>
+              <ActionMenu actions={actions}>
+                <PillButton aria-label="Mehr">
+                  <PiDotsThree aria-hidden />
+                </PillButton>
+              </ActionMenu>
+            </>
+          )}
+        </FloatingPill>
+      )}
+    </header>
+  );
+}

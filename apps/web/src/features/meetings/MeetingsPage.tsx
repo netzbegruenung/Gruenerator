@@ -1,4 +1,4 @@
-import { Button, cn, ConfirmDialogProvider, WidgetNote } from '@gruenerator/ui';
+import { Button, cn, ConfirmDialogProvider, useAnnouncement, WidgetNote } from '@gruenerator/ui';
 import { useState } from 'react';
 import { PiMagnifyingGlass, PiMicrophone, PiUploadSimple } from 'react-icons/pi';
 import { useSearchParams } from 'react-router-dom';
@@ -25,6 +25,7 @@ function MeetingsPage() {
   const [isSearchShown, setIsSearchShown] = useState(false);
   const search = useDebounce(term.trim(), 250);
   const { data: meetings, error, isPending, refetch } = useMeetings(search);
+  useAnnouncement(search && meetings ? `${meetings.length} Treffer` : '');
 
   return (
     <PageContainer maxWidth="md" bgClassName="bg-background" className="max-md:pb-32">
@@ -95,9 +96,6 @@ function MeetingsPage() {
         </div>
       ) : (
         <>
-          <p aria-live="polite" className="sr-only">
-            {search && `${meetings.length} Treffer`}
-          </p>
           {meetings.length === 0 ? (
             <WidgetNote>
               {search

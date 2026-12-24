@@ -89,6 +89,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   const locale = useAuthStore((state) => state.locale);
   const isAustrian = locale === 'de-AT';
   const canSeeSites = useCanSeeSites();
+  const isAdmin = user?.is_admin === true;
   const combined = useStartLayout() === 'combined';
   const startPage = useAuthStore((s) => s.user?.default_startpage ?? 'chat');
   // One page: Arbeiten is the start, and there is no Chat view to link to.
@@ -118,8 +119,8 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   );
 
   const directMenuItems = useMemo(
-    () => getDirectMenuItems({ isAustrian, canSeeSites, home, combined }),
-    [isAustrian, canSeeSites, home, combined]
+    () => getDirectMenuItems({ isAustrian, canSeeSites, canSeeMeetings: isAdmin, home, combined }),
+    [isAustrian, canSeeSites, isAdmin, home, combined]
   );
   const mobileOnlyItems = useMemo(() => getMobileOnlyMenuItems(), []);
   // The "start" icon goes straight to /start (the page picks the user's preferred
@@ -247,7 +248,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
       !START_IDS.includes(item.id) && item.id !== 'startseite' && item.id !== 'grueneratoren'
   );
   // The desktop app lists what the web keeps in the „Mehr“ menu.
-  const isAdmin = user?.is_admin === true;
   const areaItems = useMemo<MenuItemType[]>(
     () =>
       isDesktop

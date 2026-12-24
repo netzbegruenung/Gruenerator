@@ -1,4 +1,5 @@
 import {
+  type ExportMeetingBody,
   type Meeting,
   type MeetingListItem,
   type MeetingShareKind,
@@ -109,7 +110,10 @@ export function useRemoveMeeting() {
       if (res.status !== 200 && res.status !== 404) throw failure(res);
       if (recordingId) await discardLocalCopy(source, recordingId).catch(console.error);
     },
-    onSuccess: () => refreshMeetings(queryClient),
+    // Not awaited: its page leaves first, before it would ask for itself again.
+    onSuccess: () => {
+      void refreshMeetings(queryClient);
+    },
   });
 }
 
@@ -125,12 +129,11 @@ export function useRetryAnalysis() {
   });
 }
 
-export function useMeetingShares(id: string, isOpen: boolean) {
+export function useMeetingShares(id: string) {
   const queryClient = useQueryClient();
   const queryKey = [...MEETINGS_KEY, 'shares', id] as const;
   const shares = useQuery({
     queryKey,
-    enabled: isOpen,
     queryFn: async () => {
       const res = await getContractsClient().meetings.listShares({ params: { id } });
       if (res.status !== 200) throw failure(res);
@@ -162,6 +165,49 @@ export function useCreateProtokoll(id: string) {
       });
       if (res.status !== 200) throw failure(res);
       return res.body.documentId;
+    },
+  });
+}
+
+export function useExportBoards(id: string) {
+  return useQuery({
+    queryKey: [...MEETINGS_KEY, 'boards', id],
+    staleTime: 0,
+    queryFn: async () => {
+      const res = await getContractsClient().meetings.boards({ params: { id } });
+      if (res.status !== 200) throw failure(res);
+      return res.body.boards;
+    },
+  });
+}
+
+/** `isExported: false`: these tasks went to `boardTitle` before, so the person is asked. */
+export function useExportTasks(id: string) {
+  const queryClient = useQueryClient();
+  return useMutation({
+    meta: SILENT,
+    mutationFn: async (body: ExportMeetingBody) => {
+      const res = await getContractsClient().meetings.export({ params: { id }, body });
+      if (res.status === 409) return { isExported: false, boardTitle: res.body.boardTitle };
+      if (res.status !== 200) throw failure(res);
+      return { isExported: true, boardTitle: res.body.boardTitle };
+    },
+    onSuccess: ({ isExported }) => {
+      if (isExported) void refreshMeetings(queryClient);
+    },
+  });
+}
+
+export function useMeetingChatHistory(id: string) {
+  return useQuery({
+    queryKey: ['meeting-chat', id],
+    // The chat reads it once, when it opens: never an older copy from the cache.
+    staleTime: Infinity,
+    gcTime: 0,
+    queryFn: async () => {
+      const res = await getContractsClient().meetings.chatHistory({ params: { id } });
+      if (res.status !== 200) throw failure(res);
+      return res.body.messages;
     },
   });
 }
