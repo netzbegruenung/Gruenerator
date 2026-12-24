@@ -96,7 +96,7 @@ export const PRODUCTS = [
       '/api/user-library',
       '/api/skills',
       '/api/agents',
-      '/api/user-agents/mentionable',
+      '/api/user-agents',
       '/api/global-search',
       '/api/users',
       '/api/notifications',

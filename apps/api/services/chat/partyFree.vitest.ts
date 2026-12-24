@@ -40,6 +40,9 @@ const { getInternalSkillPrompt } = await import('../skills/internalPrompts.js');
 const { buildProductKnowledgeBlock } = await import('./productKnowledge.js');
 const { buildGlossaryDefinitionsNote, buildGlossaryVocabularyNote } =
   await import('./productGlossary.js');
+const { DOCUMENT_GENERATION_PROMPT } = await import('../docs/DocGenerationService.js');
+const { CHAT_SYSTEM } = await import('../memory/memoryImport.js');
+const { REVIEW_SYSTEM } = await import('../memory/memoryReview.js');
 const { productVoice } = await import('./productVoice.js');
 const { CURRENT_PRODUCT } = await import('../../config/product.js');
 
@@ -224,6 +227,11 @@ describe.each(['de-DE', 'de-AT'] as const)('%s is party-free', (locale) => {
       buildDraftPromptGeneral('Ihre Dokumente'),
     ];
     expect(partyLines(JSON.stringify(prompts, null, 1))).toEqual([]);
+  });
+
+  it('document and memory prompts', () => {
+    const prompts = [DOCUMENT_GENERATION_PROMPT, CHAT_SYSTEM, REVIEW_SYSTEM];
+    expect(partyLines(prompts.join('\n'))).toEqual([]);
   });
 
   it('product_knowledge', async () => {

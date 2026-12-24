@@ -3,6 +3,7 @@ import {
   TooltipProvider,
   preloadChatRuntime,
   requestThreadListReload,
+  setMentionInstance,
   type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
@@ -28,6 +29,7 @@ import {
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { handleUnauthorized } from '../components/utils/apiClient';
+import { CURRENT_INSTANCE } from '../config/instance';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
 import { QUERY_KEYS } from '../features/auth/hooks/useProfileData';
 import { profileApiService } from '../features/auth/services/profileApiService';
@@ -54,6 +56,11 @@ import { useAuthStore } from '../stores/authStore';
 import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
 import { isDesktopApp, resolveApiAssetUrl } from '../utils/platform';
+
+// Tells the chat package which instance (and product) it runs as: @-mentions,
+// texts, dictation. At module scope and here, not on the chat page: the instance is
+// fixed for the lifetime of the bundle, and the runtime starts before that page.
+setMentionInstance(CURRENT_INSTANCE);
 
 const ArtifactShareBridge = lazy(() =>
   import('../features/chat/ArtifactShareBridge').then((m) => ({ default: m.ArtifactShareBridge }))

@@ -32,7 +32,8 @@ describe('a product without system collections', () => {
     const { getAgent } = await import('../routes/chat/agents/agentLoader.js');
     expect(await getAgent('gruenerator-antrag')).toBeUndefined();
     expect((await getAgent('gruenerator-universal'))?.systemRole).toContain('Greendesk');
-  });
+    // Cold import of the whole agent catalogue.
+  }, 30_000);
 });
 
 describe('the Grünerator', () => {

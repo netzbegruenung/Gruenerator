@@ -20,7 +20,7 @@
     "eval:cortecs": "cross-env NODE_OPTIONS=--conditions=development npx tsx --env-file-if-exists=.env evals/models/probeCortecsModels.ts",
     "eval:review": "cross-env NODE_OPTIONS=--conditions=development npx tsx evals/renderReview.ts",
     "eval:judge": "cross-env NODE_OPTIONS=--conditions=development npx tsx evals/judge/runJudge.ts",
-    "eval:greendesk": "cross-env EVAL_FILTER=greendesk EVAL_EXTRA_CORPUS_DIR=evals/greendesk EVAL_BASELINE=./evals/greendesk/baseline.json NODE_OPTIONS=--conditions=development npx tsx evals/runChatEval.ts",
+    "eval:greendesk": "cross-env INTERN_CONTENT_DIR=./content/greendesk EVAL_FILTER=greendesk EVAL_EXTRA_CORPUS_DIR=evals/greendesk EVAL_BASELINE=./evals/greendesk/baseline.json NODE_OPTIONS=--conditions=development npx tsx evals/runChatEval.ts",
     "eval:bgst": "cross-env EVAL_FILTER=bgst-beleg NODE_OPTIONS=--conditions=development npx tsx evals/runChatEval.ts",
     "eval:bgst:korpus": "cross-env EVAL_FILTER=bgst-korpus EVAL_BGST_KORPUS=1 NODE_OPTIONS=--conditions=development npx tsx evals/runChatEval.ts",
     "eval:bgst:live": "cross-env EVAL_FILTER=bgst-live NODE_OPTIONS=--conditions=development npx tsx evals/runChatEval.ts",

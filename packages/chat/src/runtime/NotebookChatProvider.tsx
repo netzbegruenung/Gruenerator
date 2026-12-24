@@ -12,6 +12,7 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { createNotebookHistoryAdapter } from '../adapters/notebookHistoryAdapter';
 import { ExplainableActionProvider } from '../context/ExplainableActionContext';
 import { handleDictationError } from '../lib/dictationErrorHandler';
+import { hasDictation } from '../lib/instanceState';
 
 import { GrueneratorAttachmentAdapter } from './GrueneratorAttachmentAdapter';
 import { MESSAGE_QUEUE_ENABLED } from './messageQueueFlag';
@@ -75,7 +76,7 @@ function NotebookChatProviderInner({
     initialMessages,
     unstable_enableMessageQueue: MESSAGE_QUEUE_ENABLED,
     adapters: {
-      ...(dictation ? { dictation: dictationAdapter } : {}),
+      ...(dictation && hasDictation() ? { dictation: dictationAdapter } : {}),
       attachments: attachmentAdapter,
       feedback: feedbackAdapter,
       ...(historyAdapter ? { history: historyAdapter } : {}),

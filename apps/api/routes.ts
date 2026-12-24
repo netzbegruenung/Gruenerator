@@ -850,6 +850,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // sub-path, not the prefix, so listing and reading the user's own agents do
   // not spend the AI budget.
   app.use('/api/user-agents/draft', aiGenerationLimiter, requireAiConsent);
+  meterAi('/api/user-agents/draft');
   // Sharing router FIRST so the static `/api/user-agents/public` route resolves
   // before the CRUD `/api/user-agents/:identifier` param route.
   mountUserAgentsSharingContractRouter(app);

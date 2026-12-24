@@ -6,7 +6,6 @@ import {
   ThreadLoadErrorBanner,
   GrueneratorThread,
   SharepicArtifactPanel,
-  setMentionInstance,
   setMentionLandesverbaende,
   setMentionLocale,
   setScheduledTasksEnabled,
@@ -72,11 +71,6 @@ import '@/features/workplace/workplace-sunrise.css';
  * (no auto-switch when the agent has no preference).
  */
 const AT_DEFAULT_NOTEBOOK_ID = 'oesterreich-notebook';
-
-// Instance-filter the @-mention notebook picker. Set at module scope rather than
-// in an effect: unlike the locale, the instance is fixed for the lifetime of the
-// bundle, and the picker may be read before this component ever mounts.
-setMentionInstance(CURRENT_INSTANCE);
 
 /**
  * The in-thread composer: the slim pill in the browser, the taller card in the

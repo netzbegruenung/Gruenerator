@@ -30,6 +30,7 @@ import { splitOrder } from '../../routes/chat/services/orderText.js';
 import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
 import { createLogger } from '../../utils/logger.js';
 import { aiObject, type AiObjectCall, type StructuredResult } from '../ai/generate.js';
+import { ASSISTANT } from '../chat/assistantName.js';
 
 import {
   MemoryRejectedError,
@@ -195,7 +196,7 @@ function renderEntries(entries: readonly ReviewEntry[]): string {
     .join('\n');
 }
 
-export const REVIEW_SYSTEM = `Du pflegst das Gedächtnis des Grünerators für eine Person. Du liest, was sie in den letzten Nachrichten selbst geschrieben hat, und entscheidest, ob sich daraus etwas Dauerhaftes ergibt, das sich der Grünerator für künftige Gespräche merken soll.
+export const REVIEW_SYSTEM = `Du pflegst das Gedächtnis ${ASSISTANT.genitive} für eine Person. Du liest, was sie in den letzten Nachrichten selbst geschrieben hat, und entscheidest, ob sich daraus etwas Dauerhaftes ergibt, das sich ${ASSISTANT.nominative} für künftige Gespräche merken soll.
 
 Regeln:
 - Nur Dauerhaftes: wer die Person ist (Rolle, Ort, Gremium, Themen, Arbeit) oder wie sie ihre Antworten dauerhaft haben möchte (Ton, Anrede, Form, Länge). Nichts, was nur für die aktuelle Aufgabe gilt.
@@ -329,8 +330,7 @@ export function createMemoryReview(deps: { service: MemoryService; generate: Gen
         prompt: `Bestehende Einträge im Gedächtnis:\n${renderEntries(entries)}\n\nDie letzten Nachrichten:\n\n${transcript}`,
         schema: TOOL_SCHEMA,
         toolName: 'memory_review_operations',
-        toolDescription:
-          'Was sich der Grünerator dauerhaft merken soll — meistens nichts (leere Liste).',
+        toolDescription: `Was sich ${ASSISTANT.nominative} dauerhaft merken soll — meistens nichts (leere Liste).`,
         validate: (answer) => validateReviewAnswer(answer, entries),
         attempts: 2,
         maxOutputTokens: 1500,
