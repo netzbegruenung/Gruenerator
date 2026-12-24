@@ -26,7 +26,7 @@ import { INSTANT_AUTH_CACHE, LOGIN_INTENT, LOGOUT_TIMESTAMP } from '../features/
 import { clearCreatorSession } from '../features/image-studio/freitext/creatorSessionStorage';
 import { authClient } from '../lib/authClient';
 import { sessionDebug } from '../lib/sessionDebug';
-import { openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
+import { clearDesktopSession, openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
 import { isDesktopApp } from '../utils/platform';
 
 // =============================================================================
@@ -49,6 +49,8 @@ export type User = UserProfile;
 export interface AuthStateData {
   user: User | null;
   isAuthenticated: boolean;
+  /** `false` for a session restored from disk that the server has not confirmed yet. */
+  serverConfirmed?: boolean;
 }
 
 export interface ProfileData {
@@ -219,11 +221,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     set({
       user: data.user,
       isAuthenticated: data.isAuthenticated,
-      // Any call to setAuthState carries a server-confirmed truth (either
-      // from /auth/status or the login flow). Promotes the cached optimistic
+      // Unless the caller says otherwise, setAuthState carries a server-confirmed
+      // truth (either from /auth/status or the login flow). Promotes the cached optimistic
       // state to the "verified" tier that downstream consumers trust for
       // sensitive decisions.
-      hasServerConfirmed: data.isAuthenticated,
+      hasServerConfirmed: data.isAuthenticated && data.serverConfirmed !== false,
       isLoading: false,
       error: null,
       // Extract color from canonical UserProfile field. The legacy
@@ -264,6 +266,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       source.startsWith('delete-account')
     ) {
       clearAllDrafts();
+      // Not for 'authq-guest': that answer may predate a login that has just
+      // stored a new token.
+      void clearDesktopSession();
     }
 
     // Clear React Query cache to prevent stale auth data

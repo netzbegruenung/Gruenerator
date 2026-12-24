@@ -32,6 +32,7 @@ import UploadedFilesView from './privacy/UploadedFilesView';
 
 import { useAuthStore } from '@/stores/authStore';
 import { downloadBlob } from '@/utils/downloadFile';
+import { isDesktopApp } from '@/utils/platform';
 
 /** Die Ansichten hinter „Verwalten". */
 type PrivacyView = 'geteilt' | 'dateien';
@@ -141,13 +142,16 @@ const PrivacyTab = () => {
   return (
     <div className="flex flex-col gap-8">
       <SettingsSection title="Einwilligungen">
-        <SettingsRow id="datenschutz.reichweitenmessung">
-          <Switch
-            checked={analyticsConsent}
-            onCheckedChange={toggleAnalytics}
-            aria-label="Reichweitenmessung mit Umami erlauben"
-          />
-        </SettingsRow>
+        {/* Die Desktop-App lädt Umami nie (index.html), der Schalter wäre ohne Wirkung. */}
+        {!isDesktopApp() && (
+          <SettingsRow id="datenschutz.reichweitenmessung">
+            <Switch
+              checked={analyticsConsent}
+              onCheckedChange={toggleAnalytics}
+              aria-label="Reichweitenmessung mit Umami erlauben"
+            />
+          </SettingsRow>
+        )}
 
         <SettingsRow id="datenschutz.ki-einwilligung">
           <Switch

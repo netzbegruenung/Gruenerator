@@ -577,3 +577,42 @@ describe('quickEditSharepic', () => {
     expect((await call()).status).toBe(404);
   });
 });
+
+describe('keep — „Chat behalten"', () => {
+  const keep = () =>
+    threadsContractRouter.keep({ req, params: { threadId: THREAD_ID } } as never) as Promise<{
+      status: number;
+      body: Record<string, unknown>;
+    }>;
+
+  it('refuses a chat the person does not own without touching it', async () => {
+    accessLevel.mockResolvedValue('write');
+    expect((await keep()).status).toBe(403);
+    accessLevel.mockResolvedValue('none');
+    expect((await keep()).status).toBe(404);
+    expect(queryMock).not.toHaveBeenCalled();
+  });
+
+  it('clears the flag in one conditional UPDATE and answers with the title', async () => {
+    accessLevel.mockResolvedValue('owner');
+    queryMock
+      .mockResolvedValueOnce([{ title: 'Mein Name' }])
+      .mockResolvedValueOnce([{ question: null, answer: null }]);
+    expect(await keep()).toEqual({
+      status: 200,
+      body: { threadId: THREAD_ID, title: 'Mein Name' },
+    });
+    const sql = String(queryMock.mock.calls[0]![0]);
+    expect(sql).toMatch(/UPDATE chat_threads/);
+    expect(sql).toMatch(/is_temporary = true AND deleted_at IS NULL/);
+  });
+
+  it('says the chat is gone when the sweeper was faster', async () => {
+    accessLevel.mockResolvedValue('owner');
+    queryMock.mockResolvedValue([]);
+    expect(await keep()).toEqual({
+      status: 404,
+      body: { error: 'Dieser temporäre Chat wurde bereits gelöscht.' },
+    });
+  });
+});

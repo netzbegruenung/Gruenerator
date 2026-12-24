@@ -31,6 +31,8 @@ export interface MemoryReviewDeps {
   review: MemoryReview;
   /** Shared into a project („Für das Team") or by link — the review then stays out. */
   isSharedThread(threadId: string): Promise<boolean>;
+  /** How many of the person's latest turns the review may read. */
+  countReviewableTurns(threadId: string, userId: string): Promise<number>;
 }
 
 /**
@@ -62,9 +64,44 @@ export async function isSharedThread(threadId: string): Promise<boolean> {
   return rows[0]?.shared === true;
 }
 
+/**
+ * How many of the latest user messages are the person's own AND were written
+ * with memory allowed. The review reads the last turns of the history the
+ * client sent, and that can hold turns it must not learn from:
+ *  - a kept „Temporärer Chat": everything before `kept_at`;
+ *  - a copied chat: what other people wrote in the original.
+ * The current message is stored before the review starts, so it counts.
+ */
+export async function countReviewableTurns(threadId: string, userId: string): Promise<number> {
+  const rows = (await getPostgresInstance().query(
+    `SELECT count(*)::int AS turns
+       FROM chat_messages m
+       JOIN chat_threads t ON t.id = m.thread_id AND t.deleted_at IS NULL
+      WHERE m.thread_id = $1::uuid AND m.role = 'user' AND m.user_id = $2::uuid
+        AND (t.kept_at IS NULL OR m.created_at > t.kept_at)
+        AND NOT EXISTS (
+          SELECT 1 FROM chat_messages o
+           WHERE o.thread_id = m.thread_id AND o.role = 'user'
+             AND o.user_id IS DISTINCT FROM m.user_id AND o.created_at >= m.created_at
+        )`,
+    [threadId, userId]
+  )) as { turns: number }[];
+  return rows[0]?.turns ?? 0;
+}
+
+/** The history from the `turns`-th last user message on. */
+export function lastUserTurns(
+  messages: ReviewInput['messages'],
+  turns: number
+): ReviewInput['messages'] {
+  const userIdx = messages.flatMap((m, i) => (m.role === 'user' ? [i] : []));
+  return turns >= userIdx.length ? messages : messages.slice(userIdx[userIdx.length - turns]);
+}
+
 const defaultDeps: MemoryReviewDeps = {
   review: defaultMemoryReview,
   isSharedThread,
+  countReviewableTurns,
 };
 
 export interface MemoryReviewRun {
@@ -97,10 +134,12 @@ export function startMemoryReview(
   if (!threadId || !shouldReview(args.gate)) return null;
   const settled = (async (): Promise<readonly ReviewOp[]> => {
     if (await deps.isSharedThread(threadId)) return [];
+    const turns = await deps.countReviewableTurns(threadId, args.userId);
+    if (turns === 0) return [];
     return deps.review.plan({
       userId: args.userId,
       groupId: args.groupId,
-      messages: args.messages,
+      messages: lastUserTurns(args.messages, turns),
       lastIsPaste: args.lastIsPaste,
       ...(args.signal && { signal: args.signal }),
     });

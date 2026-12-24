@@ -13,7 +13,10 @@ import './assets/styles/index.css';
 import App from './App';
 import { installBrandFonts } from './assets/styles/common/brandFonts';
 import { trackFocusModality } from './components/utils/focusModality';
+import { DesktopRenderSignal } from './features/desktop/components/DesktopRenderSignal';
+import { FrontendReadySignal } from './features/desktop/components/FrontendReadySignal';
 import { reportKilledTab } from './lib/observability/reportKilledTab';
+import { installDesktopApiRequests } from './utils/desktopApiRequests';
 import { isDesktopApp } from './utils/platform';
 import { registerServiceWorker } from './utils/registerServiceWorker';
 
@@ -22,6 +25,7 @@ import { registerServiceWorker } from './utils/registerServiceWorker';
 trackFocusModality();
 
 installBrandFonts();
+installDesktopApiRequests();
 
 // The canvas editor's host data (stickers, emoji, logos, brand packs) is
 // registered by features/image-studio/canvasHost.ts, which every canvas entry
@@ -172,19 +176,23 @@ const root = createRoot(rootElement);
 void whenAppCssReady().then(() =>
   root.render(
     // <React.StrictMode>
-    <Sentry.ErrorBoundary
-      fallback={({ error }) => (
-        <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
-          <h1>Etwas ist schiefgelaufen</h1>
-          <p>Bitte lade die Seite neu. Wenn der Fehler bleibt, kontaktiere den Support.</p>
-          <pre style={{ whiteSpace: 'pre-wrap', color: '#888', marginTop: '1rem' }}>
-            {error instanceof Error ? error.message : String(error)}
-          </pre>
-        </div>
-      )}
-    >
-      <App />
-    </Sentry.ErrorBoundary>
+    <>
+      <Sentry.ErrorBoundary
+        fallback={({ error }) => (
+          <div style={{ padding: '2rem', fontFamily: 'system-ui, sans-serif' }}>
+            <h1>Etwas ist schiefgelaufen</h1>
+            <p>Bitte lade die Seite neu. Wenn der Fehler bleibt, kontaktiere den Support.</p>
+            <pre style={{ whiteSpace: 'pre-wrap', color: '#888', marginTop: '1rem' }}>
+              {error instanceof Error ? error.message : String(error)}
+            </pre>
+          </div>
+        )}
+      >
+        <App />
+        <FrontendReadySignal />
+      </Sentry.ErrorBoundary>
+      <DesktopRenderSignal />
+    </>
     // </React.StrictMode>
   )
 );

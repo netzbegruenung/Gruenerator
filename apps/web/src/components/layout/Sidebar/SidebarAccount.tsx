@@ -17,15 +17,7 @@ import {
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Bell, LifeBuoy, LogOut, Search, Trash2 } from 'lucide-react';
-import {
-  type MutableRefObject,
-  type ReactNode,
-  lazy,
-  memo,
-  Suspense,
-  useEffect,
-  useState,
-} from 'react';
+import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
@@ -54,7 +46,6 @@ const NotificationList = lazy(
 
 interface SidebarAccountProps {
   sidebarExpanded: boolean;
-  openRef: MutableRefObject<boolean>;
   /** Opens the global search; the collapsed rail shows it above the bell. */
   onSearch?: () => void;
 }
@@ -73,7 +64,6 @@ const openSettingsDeferred = (tab?: SettingsTab) => {
 // ChatGPT/Gemini account anchor; replaces the removed top-right ProfileButton.
 const SidebarAccount = memo(function SidebarAccount({
   sidebarExpanded,
-  openRef,
   onSearch,
 }: SidebarAccountProps) {
   const user = useAuthStore((s) => s.user);
@@ -105,11 +95,6 @@ const SidebarAccount = memo(function SidebarAccount({
     warmSettingsShell();
     preloadSettingsTabOnHover(tab, queryClient);
   };
-
-  // Keep the sidebar from collapsing (hover-leave) while either surface is open.
-  useEffect(() => {
-    openRef.current = menuOpen || notifOpen;
-  }, [menuOpen, notifOpen, openRef]);
 
   if (!user) return null;
 

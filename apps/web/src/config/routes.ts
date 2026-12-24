@@ -295,8 +295,7 @@ const RegistrationPage = lazy(() => import('../features/auth/pages/RegistrationP
 // Gruppen-Komponente importieren
 const JoinGroupPage = lazy(() => import('../features/groups/pages/JoinGroupPage'));
 
-// Lazy loading für statische Seiten - platform-aware home
-const DesktopHome = lazy(() => import('../components/pages/DesktopHome/DesktopHome'));
+// Lazy loading für statische Seiten
 const Startseite = lazy(() => import('../components/pages/Startseite'));
 const Datenschutz = lazy(
   () => import('../components/pages/Impressum_Datenschutz_Terms/Datenschutz')
@@ -448,6 +447,7 @@ const PodcastPage = lazy(() => import('../features/podcasts/PodcastPage'));
 const CollabCanvasStudioPage = lazy(loadCanvasStudioPage);
 const GruenOMatDemoPage = lazy(() => import('../features/gruen-o-mat/GruenOMatDemoPage'));
 const TestsommerPage = lazy(() => import('../features/testsommer/TestsommerPage'));
+const DokuPage = lazy(() => import('../features/desktop/pages/DokuPage'));
 const WrappedPage = lazy(() => import('../features/wrapped/WrappedPage'));
 const LvWrappedPage = lazy(() => import('../features/wrapped/LvWrappedPage'));
 const MonitorBriefingPage = lazy(() => import('../features/monitor/pages/MonitorBriefingPage'));
@@ -497,10 +497,10 @@ export const GrueneratorenBundle = {
 
 // Route Konfigurationen
 const standardRoutes: RouteConfig[] = [
-  // Desktop app always shows DesktopHome dashboard; web redirects auth'd users to
-  // their start surface (/start or /workplace)
+  // The desktop app has no marketing page: it opens on the Workplace, which asks
+  // guests to log in. On the web, HomeRedirect sends auth'd users to /start.
   isDesktopApp()
-    ? { path: '/', component: DesktopHome }
+    ? { path: '/', component: ToWorkplace }
     : {
         path: '/',
         component: Startseite,
@@ -908,15 +908,9 @@ const standardRoutes: RouteConfig[] = [
   // Auth-Routen (only components still used after Authentic integration)
   // noChrome so /login can be the same full-bleed hero as the start page —
   // required-mode LoginPage (shown as an overlay on other routes) is
-  // unaffected, since it isn't reached via this path. Desktop keeps the
-  // default layout (same as every other in-app screen): noChrome skips
-  // PageLayout's isDesktop branch entirely, and DesktopTitlebar is the only
-  // source of the frameless Tauri window's drag region and minimize/maximize/
-  // close controls on Windows — /login is reachable from inside the
-  // desktop shell itself (sidebar "Anmelden" link, dead-session redirect).
-  isDesktopApp()
-    ? { path: '/login', component: LoginPage, public: true }
-    : { path: '/login', component: LoginPage, public: true, layoutMode: 'noChrome' as const },
+  // unaffected, since it isn't reached via this path. The page brings its own
+  // window controls for the frameless desktop window on Windows.
+  { path: '/login', component: LoginPage, public: true, layoutMode: 'noChrome' as const },
   // OAuth consent for the MCP authorization server (authorize guarantees a session)
   { path: '/oauth/consent', component: OAuthConsentPage, layoutMode: 'noChrome' },
   { path: '/register', title: 'Registrierung', component: RegistrationPage, public: true },
@@ -1106,6 +1100,11 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites/edit', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
   { path: '*', component: NotFound, public: true },
 ];
+
+// The docs as a tab of the desktop app; on the web their links open a browser tab.
+if (isDesktopApp()) {
+  standardRoutes.push({ path: '/doku/*', component: DokuPage, public: true });
+}
 
 // Mobile editor is noChrome — added as standard route
 standardRoutes.push({

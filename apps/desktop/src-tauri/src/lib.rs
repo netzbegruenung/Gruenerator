@@ -1,22 +1,45 @@
 mod chrome;
 mod computer_use;
+mod ota;
+mod session;
 
 use tauri::{Emitter, Manager, Theme};
 use tauri::menu::{Menu, MenuItem, Submenu, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri_plugin_autostart::MacosLauncher;
-use tauri_plugin_updater::UpdaterExt;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
-use serde::Serialize;
 
+/// Whether the main window, created hidden, still has to be shown for this start.
+/// Shown once, by whichever comes first: the page's first render or the timeout.
+/// Later calls (page reload, late timeout) must not bring back a window the person
+/// has hidden, and a `--minimized` start (autostart) stays in the tray.
+struct StartReveal(AtomicBool);
+
+impl StartReveal {
+    fn new(mut args: impl Iterator<Item = String>) -> Self {
+        Self(AtomicBool::new(!args.any(|arg| arg == "--minimized")))
+    }
+
+    /// True for the first call only, and never on a minimized start.
+    fn take(&self) -> bool {
+        self.0.swap(false, Ordering::SeqCst)
+    }
+}
+
+fn reveal_on_start(app: &tauri::AppHandle) {
+    if !app.state::<StartReveal>().take() {
+        return;
+    }
+    if let Some(window) = app.get_webview_window("main") {
+        let _ = window.show();
+    }
+}
+
+/// Sent by the page once React has rendered for the first time.
 #[tauri::command]
-async fn close_splashscreen(window: tauri::Window) {
-    if let Some(splashscreen) = window.get_webview_window("splashscreen") {
-        let _ = splashscreen.close();
-    }
-    if let Some(main_window) = window.get_webview_window("main") {
-        let _ = main_window.show();
-    }
+async fn app_rendered(app: tauri::AppHandle) {
+    reveal_on_start(&app);
 }
 
 #[tauri::command]
@@ -57,41 +80,6 @@ async fn set_window_theme(window: tauri::Window, theme: String) -> Result<(), St
     window.set_theme(tauri_theme).map_err(|e| e.to_string())
 }
 
-#[derive(Clone, Serialize)]
-struct UpdateCheckResult {
-    available: bool,
-    version: Option<String>,
-    current_version: String,
-    body: Option<String>,
-}
-
-#[tauri::command]
-async fn check_for_update(app: tauri::AppHandle) -> Result<UpdateCheckResult, String> {
-    let current_version = app.package_info().version.to_string();
-
-    let updater = app.updater_builder().build().map_err(|e| e.to_string())?;
-
-    match updater.check().await {
-        Ok(Some(update)) => {
-            Ok(UpdateCheckResult {
-                available: true,
-                version: Some(update.version.clone()),
-                current_version,
-                body: update.body.clone(),
-            })
-        }
-        Ok(None) => {
-            Ok(UpdateCheckResult {
-                available: false,
-                version: None,
-                current_version,
-                body: None,
-            })
-        }
-        Err(e) => Err(e.to_string()),
-    }
-}
-
 #[tauri::command]
 async fn get_app_version(app: tauri::AppHandle) -> String {
     app.package_info().version.to_string()
@@ -108,7 +96,6 @@ fn toggle_window_visibility(app: &tauri::AppHandle) {
     }
 }
 
-#[cfg(target_os = "macos")]
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
         let _ = window.show();
@@ -133,6 +120,8 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
     };
     match id {
         "new" => emit("menu-new", ""),
+        // The frontend closes the open content tab, or hides the window on the Start tab.
+        "close" => emit("menu-close", ""),
         "settings" => emit("menu-settings", ""),
         "reload" => emit("menu-reload", ""),
         "zoom_in" => emit("menu-zoom", "in"),
@@ -148,12 +137,13 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let (builder, context) = ota::install(tauri::Builder::default(), tauri::generate_context!());
+    builder
+        // On Windows and Linux the login callback (`gruenerator://auth/callback?…`) starts a
+        // second instance with the URL as its argument. The plugin's `deep-link` feature hands
+        // that argument to `on_open_url` below before this callback runs.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            if let Some(window) = app.get_webview_window("main") {
-                let _ = window.show();
-                let _ = window.set_focus();
-            }
+            show_main_window(app);
         }))
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
@@ -168,7 +158,7 @@ pub fn run() {
         .plugin(tauri_plugin_process::init())
         .plugin(
             // Restore only geometry. Crucially NOT decorations (would clobber the
-            // native macOS title bar / traffic lights) and NOT visibility (the splash
+            // native macOS title bar / traffic lights) and NOT visibility (`StartReveal`
             // + tray manage when the main window is shown).
             tauri_plugin_window_state::Builder::new()
                 .with_state_flags(
@@ -180,15 +170,21 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
-        .plugin(tauri_plugin_store::Builder::new().build())
+        // Managed here, not in `setup`: the config's windows exist before `setup` runs.
+        .manage(StartReveal::new(std::env::args()))
+        .manage(session::ReceivedCallback::default())
         .invoke_handler(tauri::generate_handler![
-            close_splashscreen,
+            app_rendered,
             get_autostart_enabled,
             set_autostart_enabled,
             get_system_theme,
             set_window_theme,
-            check_for_update,
             get_app_version,
+            session::session_load,
+            session::session_save,
+            session::session_clear,
+            session::login_start,
+            session::login_take_callback,
             computer_use::computer_use_start,
             computer_use::computer_use_action,
             computer_use::computer_use_stop
@@ -230,7 +226,7 @@ pub fn run() {
                     &[
                         &MenuItem::with_id(app, "new", "Neuer Text", true, Some("CmdOrCtrl+N"))?,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::close_window(app, Some("Fenster schließen"))?,
+                        &MenuItem::with_id(app, "close", "Schließen", true, Some("CmdOrCtrl+W"))?,
                     ],
                 )?;
 
@@ -244,7 +240,7 @@ pub fn run() {
                         &PredefinedMenuItem::separator(app)?,
                         &MenuItem::with_id(app, "settings", "Einstellungen...", true, Some("CmdOrCtrl+,"))?,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::close_window(app, Some("Schließen"))?,
+                        &MenuItem::with_id(app, "close", "Schließen", true, Some("CmdOrCtrl+W"))?,
                         &PredefinedMenuItem::quit(app, Some("Beenden"))?,
                     ],
                 )?;
@@ -374,15 +370,31 @@ pub fn run() {
                     })
                     .build(app)?;
 
+                // The installers register the scheme; an AppImage has none, so it registers
+                // itself. On every start, because the user may have moved the file.
+                #[cfg(target_os = "linux")]
+                if app.env().appimage.is_some() {
+                    let handle = app.handle().clone();
+                    std::thread::spawn(move || {
+                        if let Err(e) = handle.deep_link().register_all() {
+                            eprintln!("could not register the gruenerator:// scheme: {e}");
+                        }
+                    });
+                }
+
                 let handle = app.handle().clone();
                 app.deep_link().on_open_url(move |event| {
                     for url in event.urls() {
-                        let url_str = url.to_string();
-                        if url_str.starts_with("gruenerator://auth/callback") {
-                            let _ = handle.emit("deep-link-auth", url_str);
-                        }
+                        session::receive_callback(&handle, &url);
                     }
                 });
+                // On Windows and Linux the callback may be what started the app. The plugin
+                // has read that argument before the listener above existed.
+                if let Ok(Some(urls)) = app.deep_link().get_current() {
+                    for url in urls {
+                        session::receive_callback(app.handle(), &url);
+                    }
+                }
 
                 if let Some(main_window) = app.get_webview_window("main") {
                     #[cfg(debug_assertions)]
@@ -396,6 +408,21 @@ pub fn run() {
                     #[cfg(target_os = "windows")]
                     {
                         let _ = main_window.set_decorations(false);
+                    }
+
+                    // The system's sidebar material (NSVisualEffectView, blending with what is
+                    // behind the window). It lies under the whole webview; the page is opaque
+                    // everywhere but in the sidebar (`.desktop-vibrancy` in layout.css).
+                    #[cfg(target_os = "macos")]
+                    {
+                        use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
+                        let _ = main_window.set_background_color(Some(Color(0, 0, 0, 0)));
+                        let _ = main_window.set_effects(
+                            EffectsBuilder::new()
+                                .effect(Effect::Sidebar)
+                                .state(EffectState::FollowsWindowActiveState)
+                                .build(),
+                        );
                     }
 
                     let window_clone = main_window.clone();
@@ -420,26 +447,16 @@ pub fn run() {
                     });
                 }
 
-                // Honour the `--minimized` flag passed by the autostart LaunchAgent:
-                // start quietly in the tray without surfacing the main window.
-                let start_minimized = std::env::args().any(|arg| arg == "--minimized");
-
+                // Fallback for a page that never reports its first render.
                 let app_handle = app.handle().clone();
                 std::thread::spawn(move || {
                     std::thread::sleep(Duration::from_secs(3));
-                    if let Some(splashscreen) = app_handle.get_webview_window("splashscreen") {
-                        let _ = splashscreen.close();
-                    }
-                    if !start_minimized {
-                        if let Some(main_window) = app_handle.get_webview_window("main") {
-                            let _ = main_window.show();
-                        }
-                    }
+                    reveal_on_start(&app_handle);
                 });
             }
             Ok(())
         })
-        .build(tauri::generate_context!())
+        .build(context)
         .expect("error while building tauri application")
         .run(|_app_handle, _event| {
             // Reopen the window when the Dock icon is clicked (macOS) after it was
@@ -449,4 +466,25 @@ pub fn run() {
                 show_main_window(_app_handle);
             }
         });
+}
+
+#[cfg(test)]
+mod tests {
+    use super::StartReveal;
+
+    fn started_with(args: &[&str]) -> StartReveal {
+        StartReveal::new(args.iter().map(|arg| arg.to_string()))
+    }
+
+    #[test]
+    fn reveals_the_window_once() {
+        let reveal = started_with(&["gruenerator"]);
+        assert!(reveal.take());
+        assert!(!reveal.take());
+    }
+
+    #[test]
+    fn stays_in_the_tray_when_started_minimized() {
+        assert!(!started_with(&["gruenerator", "--minimized"]).take());
+    }
 }

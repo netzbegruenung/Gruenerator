@@ -8,7 +8,8 @@ export type GenerationFrame = 'image' | 'sharepic' | null;
  *
  * The INTENT half of this test is load-bearing, not decoration: sharepics and
  * combined social posts pass through the very same `generating_image` stage.
- * A sharepic gets its own frame (its card's 4:5 shape) only until its card
+ * A sharepic gets its own frame (its card's 4:5 shape) for as long as it is
+ * pending, whatever stage the turn passes through, and until its card
  * arrives — after that the card itself shows the drawing, and a frame above it
  * would be a second, empty one. A social post draws its own card and gets none.
  *
@@ -28,8 +29,8 @@ export function generationFrameFor({
   progress: ChatMessageMetadata['progress'];
 }): GenerationFrame {
   if (!isStreaming || generatedImage) return null;
+  if (progress?.sharepicPending && !sharepicData) return 'sharepic';
   if (progress?.stage !== 'generating_image') return null;
   if (progress.intent === 'image' || progress.intent === 'image_edit') return 'image';
-  if (progress.intent === 'sharepic' && !sharepicData) return 'sharepic';
   return null;
 }

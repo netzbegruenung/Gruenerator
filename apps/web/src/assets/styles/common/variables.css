@@ -159,7 +159,7 @@
 
     /* Layout Dimensions */
     --header-height: 48px;
-    --titlebar-height: 48px;
+    --titlebar-height: 40px;
     --sidebar-collapsed-width: 56px;
     --sidebar-expanded-width: 240px;
 

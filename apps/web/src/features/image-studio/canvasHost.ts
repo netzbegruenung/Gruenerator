@@ -20,6 +20,8 @@ import {
 } from '@gruenerator/canvas-editor/grueneBrandPacks';
 import { registerGrueneHostSeams } from '@gruenerator/canvas-editor/grueneHostSeams';
 
-registerAssetCatalog(GRUENE_ASSET_CATALOG);
+import { withHostedArt } from './hostedArt';
+
+registerAssetCatalog(withHostedArt(GRUENE_ASSET_CATALOG));
 registerBrandPacks(GRUENE_BRAND_PACKS);
 registerGrueneHostSeams();

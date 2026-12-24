@@ -54,6 +54,7 @@ export type SSEEventType =
   | 'thread_created'
   // Resumable streams: the id a client re-attaches with (GET /api/chat-graph/stream/:id).
   | 'stream_started'
+  | 'message_saved'
   // Notebook page: the answer mode this turn runs in, sent before the answer.
   | 'answer_mode'
   | 'compound_start'
@@ -136,6 +137,9 @@ export type ProgressStepPayload = ThinkingStepPayload;
 export interface SSEEventPayloads {
   thread_created: { threadId: string };
   stream_started: { streamId: string };
+  /** Row id of the stored answer, for turns that do not finalize the row
+   *  announced as `stream_started` but write one of their own. */
+  message_saved: { messageId: string };
   answer_mode: NotebookAnswerModeEvent;
   compound_start: {
     stages: GatherSource[];

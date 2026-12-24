@@ -5,6 +5,7 @@
  * with Better Auth equivalents. The flow:
  *
  * 1. GET /auth/login?source=<source>&redirectTo=gruenerator://auth/callback
+ *    (optional: &code_challenge=<S256 challenge>, carried into the login code)
  *    → maps source to Better Auth providerId
  *    → stores redirectTo in Redis
  *    → calls Better Auth to get Keycloak authorization URL
@@ -53,7 +54,11 @@ const APP_LOGIN_TTL_SECONDS = 300; // 5 minutes
 
 interface AppLoginState {
   redirectTo: string;
+  /** PKCE (S256) challenge; absent for clients that send none. */
+  codeChallenge?: string;
 }
+
+const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 
 async function storeAppLoginState(nonce: string, state: AppLoginState): Promise<void> {
   await redisClient.setEx(
@@ -121,11 +126,23 @@ router.get('/login', loginLimiter, async (req: AuthRequest, res: Response): Prom
     return;
   }
 
+  const codeChallenge = req.query.code_challenge;
+  if (
+    codeChallenge !== undefined &&
+    (typeof codeChallenge !== 'string' || !CODE_CHALLENGE.test(codeChallenge))
+  ) {
+    res.status(400).json({ error: 'Invalid code challenge' });
+    return;
+  }
+
   try {
     const stateNonce = randomBytes(16).toString('base64url');
 
     if (redirectTo) {
-      await storeAppLoginState(stateNonce, { redirectTo });
+      await storeAppLoginState(stateNonce, {
+        redirectTo,
+        ...(codeChallenge !== undefined && { codeChallenge }),
+      });
     }
 
     const callbackURL = redirectTo ? `/api/auth/app-callback?state=${stateNonce}` : '/start';
@@ -213,7 +230,7 @@ router.get('/app-callback', async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    const { redirectTo } = loginState;
+    const { redirectTo, codeChallenge } = loginState;
 
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(req.headers),
@@ -241,6 +258,7 @@ router.get('/app-callback', async (req: AuthRequest, res: Response): Promise<voi
       token_use: 'app_login_code',
       sub: session.user.id,
       jti,
+      ...(codeChallenge !== undefined && { code_challenge: codeChallenge }),
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()

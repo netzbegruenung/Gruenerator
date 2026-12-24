@@ -4,6 +4,8 @@ import { settingsForPlatform } from './settingsCatalog';
 import { type SettingsTab } from './settingsDialogStore';
 import { TAB_ALIASES } from './settingsTabAliases';
 
+import { isDesktopApp } from '@/utils/platform';
+
 export interface SettingsSearchHit {
   /** Eindeutig über alle Treffer: Reiter oder Reiter + Zeile. */
   key: string;
@@ -73,6 +75,8 @@ export function searchSettings(
   for (const row of settingsForPlatform('web')) {
     const tabLabel = tabLabels.get(row.tab);
     if (tabLabel === undefined || (row.adminOnly && !isAdmin)) continue;
+    // PrivacyTab hides this row in the desktop app.
+    if (row.id === 'datenschutz.reichweitenmessung' && isDesktopApp()) continue;
     const title = normalize(row.title);
     const full = normalize(`${row.title} ${row.description ?? ''} ${tabLabel}`);
     if (!words.every((w) => includesWord(full, w))) continue;

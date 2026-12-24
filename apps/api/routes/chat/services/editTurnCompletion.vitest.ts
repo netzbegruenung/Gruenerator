@@ -37,7 +37,7 @@ const base = {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  createMessage.mockResolvedValue(undefined);
+  createMessage.mockResolvedValue('row-1');
   touchThread.mockResolvedValue(undefined);
 });
 
@@ -69,7 +69,8 @@ describe('finishEditTurn', () => {
     const sse = makeSse();
     await finishEditTurn({ ...base, sse: sse as never, threadId: 't1', streamed: true });
 
-    expect(sse.send).not.toHaveBeenCalled();
+    // Only the id of the stored row, for „Ab hier neuer Chat".
+    expect(sse.send.mock.calls).toEqual([['message_saved', { messageId: 'row-1' }]]);
     expect(sse.sendRaw).toHaveBeenCalledWith('done', expect.anything());
     expect(sse.end).toHaveBeenCalled();
   });

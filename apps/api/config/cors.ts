@@ -124,6 +124,9 @@ export function createCorsOptions(allowedOrigins: string[]): CorsOptions {
     ],
     credentials: true,
     optionsSuccessStatus: 204,
+    // Cross-origin clients (the desktop app) may reuse a preflight for 10 minutes
+    // instead of sending one ahead of every request.
+    maxAge: 600,
   };
 }
 

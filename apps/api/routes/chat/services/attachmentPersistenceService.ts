@@ -552,10 +552,33 @@ export async function readThreadAttachmentVectorHandles(
 }
 
 /**
+ * Who still needs the chunks of an embedded attachment. A copied chat
+ * (`threadForkService`) shares them with the original, so the chat that is
+ * being trashed or deleted may only touch them when no other one uses them.
+ * Its own row is left out by id: a purge inside a transaction asks before the
+ * DELETE is committed. A row without a thread counts as live.
+ */
+async function otherChunkUse(
+  documentId: string,
+  ownThreadId: string
+): Promise<'live' | 'trashed' | 'none'> {
+  const [row] = await getPostgresInstance().query<{ live: boolean | null }>(
+    `SELECT bool_or(t.deleted_at IS NULL) AS live
+       FROM chat_thread_attachments a
+       LEFT JOIN chat_threads t ON t.id = a.thread_id
+      WHERE a.document_id = $1::uuid AND a.thread_id::text IS DISTINCT FROM $2`,
+    [documentId, ownThreadId]
+  );
+  if (row?.live == null) return 'none';
+  return row.live ? 'live' : 'trashed';
+}
+
+/**
  * Stamp (`deletedAt` ISO) or clear (null) `deleted_at` on a thread's
  * attachment vectors, so a trashed thread's chunks drop out of unscoped
  * searches while the embeddings stay for a restore. Filtered by document_id
- * AND user_id like the delete. Best-effort: a failure is reported, and the
+ * AND user_id like the delete. Not stamped while another live chat uses the
+ * same chunks. Best-effort: a failure is reported, and the
  * chunks stay findable (trash) or hidden from unscoped search (restore).
  */
 export async function setAttachmentVectorsDeletedAt(
@@ -567,6 +590,7 @@ export async function setAttachmentVectorsDeletedAt(
   const service = getQdrantDocumentService();
   for (const { documentId, userId } of handles) {
     try {
+      if (deletedAt !== null && (await otherChunkUse(documentId, threadId)) === 'live') continue;
       await service.setDocumentVectorsDeletedAt(documentId, userId, deletedAt);
     } catch (err) {
       reportBackgroundError(err, { job: 'attachment-vector-trash', threadId, documentId });
@@ -577,9 +601,10 @@ export async function setAttachmentVectorsDeletedAt(
 /**
  * Delete the vector sets read by {@link readThreadAttachmentVectorHandles}.
  *
- * Safe by construction: each delete is filtered by BOTH the attachment's
- * document_id (a random per-attachment UUID) AND its uploader's user_id, so it
- * can never touch another document's or another user's vectors. Best-effort —
+ * Each delete is filtered by BOTH the attachment's document_id AND its
+ * uploader's user_id, so it never touches another file's or another user's
+ * vectors. Chunks a copied chat still uses stay; if only trashed chats use
+ * them, they get the stamp those chats' restore clears again. Best-effort —
  * the thread row is already gone, so a Qdrant hiccup is reported, never thrown.
  */
 export async function deleteAttachmentVectors(
@@ -590,6 +615,12 @@ export async function deleteAttachmentVectors(
   const service = getQdrantDocumentService();
   for (const { documentId, userId } of handles) {
     try {
+      const use = await otherChunkUse(documentId, threadId);
+      if (use === 'live') continue;
+      if (use === 'trashed') {
+        await service.setDocumentVectorsDeletedAt(documentId, userId, new Date().toISOString());
+        continue;
+      }
       await service.deleteDocumentVectors(documentId, userId);
     } catch (err) {
       reportBackgroundError(err, { job: 'attachment-vector-cleanup', threadId, documentId });

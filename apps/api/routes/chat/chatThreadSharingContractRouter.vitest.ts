@@ -4,7 +4,7 @@
  * Pins the authorization shape (owner-only management, 404-not-403 on the
  * shared resolve so existence is never confirmed), the group-share upsert
  * (mode switch = same call, permissions JSON carries write:false for
- * Nur lesen), the link-share revoke, and the fork copy statement.
+ * Nur lesen), the link-share revoke, and what fork hands over.
  *
  * PostgresService and threadAccessService are mocked; handlers are called
  * directly on the router object (no HTTP), like shareReadContractRouter.vitest.
@@ -17,6 +17,7 @@ const queryMock = vi.fn();
 const accessLevelMock = vi.fn();
 const canShareMock = vi.fn();
 const closeShareRoomMock = vi.fn();
+const forkThreadMock = vi.fn();
 
 vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query: queryMock }),
@@ -33,6 +34,9 @@ vi.mock('./services/threadAccessService.js', () => ({
   // threadOwnerLeftProject.db.vitest.ts.
   isThreadOwner: async () => true,
 }));
+
+// The copy statement is pinned against Postgres in threadForkService.db.vitest.ts.
+vi.mock('./services/threadForkService.js', () => ({ forkThread: forkThreadMock }));
 
 vi.mock('../../services/collab/collabRooms.js', () => ({
   closeShareRoom: closeShareRoomMock,
@@ -51,6 +55,7 @@ beforeEach(() => {
   queryMock.mockReset();
   accessLevelMock.mockReset();
   canShareMock.mockReset().mockResolvedValue({});
+  forkThreadMock.mockReset();
   closeShareRoomMock.mockReset().mockResolvedValue(undefined);
 });
 
@@ -313,13 +318,14 @@ describe('fork', () => {
     expect(queryMock).not.toHaveBeenCalled();
   });
 
-  it('copies the transcript into a new thread owned by the caller', async () => {
+  it('copies a readable chat as messages only', async () => {
     accessLevelMock.mockResolvedValue('read');
-    queryMock
-      .mockResolvedValueOnce([{ title: 'Klimaplan', agent_id: 'agent-x', thread_type: 'chat' }])
-      .mockResolvedValueOnce([
-        { id: 'new-thread', slug_suffix: 'zz9999', title: 'Kopie von Klimaplan' },
-      ]);
+    queryMock.mockResolvedValueOnce([{ title: 'Klimaplan' }]);
+    forkThreadMock.mockResolvedValueOnce({
+      id: 'new-thread',
+      slug_suffix: 'zz9999',
+      title: 'Kopie von Klimaplan',
+    });
 
     const res = await chatThreadSharingContractRouter.fork({
       req: reqAs(VIEWER),
@@ -327,29 +333,57 @@ describe('fork', () => {
       body: {},
     } as never);
 
-    expect(res.status).toBe(200);
-    expect(res.body).toEqual({
-      threadId: 'new-thread',
-      slugSuffix: 'zz9999',
-      title: 'Kopie von Klimaplan',
+    expect(res).toEqual({
+      status: 200,
+      body: { threadId: 'new-thread', slugSuffix: 'zz9999', title: 'Kopie von Klimaplan' },
     });
-    const cteCall = queryMock.mock.calls[1];
-    const sql = String(cteCall?.[0]);
-    expect(sql).toContain('INSERT INTO chat_threads');
-    expect(sql).toContain('INSERT INTO chat_messages');
-    // New thread belongs to the viewer; source thread feeds the copy.
-    const params = cteCall?.[1] as unknown[];
-    expect(params[0]).toBe(VIEWER);
-    expect(params[5]).toBe(THREAD_ID);
-    // Copied rows are forced to status 'complete'.
-    expect(sql).toContain("'complete'");
+    expect(forkThreadMock).toHaveBeenCalledWith({
+      sourceThreadId: THREAD_ID,
+      userId: VIEWER,
+      ownChat: false,
+      title: 'Kopie von Klimaplan',
+      upToMessageId: null,
+    });
+  });
+
+  it('copies an own chat up to an answer; a team member with write access is not the owner', async () => {
+    queryMock.mockResolvedValue([{ title: 'Klimaplan' }]);
+    forkThreadMock.mockResolvedValue({ id: 'n', slug_suffix: null, title: 'k' });
+    const call = (level: string) => {
+      accessLevelMock.mockResolvedValue(level);
+      return chatThreadSharingContractRouter.fork({
+        req: reqAs(OWNER),
+        params: { threadId: THREAD_ID },
+        body: { upToMessageId: GROUP_ID },
+      } as never);
+    };
+
+    await call('owner');
+    expect(forkThreadMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ ownChat: true, upToMessageId: GROUP_ID })
+    );
+    await call('write');
+    expect(forkThreadMock).toHaveBeenLastCalledWith(expect.objectContaining({ ownChat: false }));
+  });
+
+  it('answers 404 when the answer is not in the chat', async () => {
+    accessLevelMock.mockResolvedValue('owner');
+    queryMock.mockResolvedValueOnce([{ title: 'Klimaplan' }]);
+    forkThreadMock.mockResolvedValueOnce(null);
+
+    const res = await chatThreadSharingContractRouter.fork({
+      req: reqAs(OWNER),
+      params: { threadId: THREAD_ID },
+      body: { upToMessageId: GROUP_ID },
+    } as never);
+
+    expect(res.status).toBe(404);
   });
 
   it('truncates the fork title to 255 characters', async () => {
     accessLevelMock.mockResolvedValue('owner');
-    queryMock
-      .mockResolvedValueOnce([{ title: 'x'.repeat(300), agent_id: 'a', thread_type: 'chat' }])
-      .mockResolvedValueOnce([{ id: 'n', slug_suffix: null, title: 'k' }]);
+    queryMock.mockResolvedValueOnce([{ title: 'x'.repeat(300) }]);
+    forkThreadMock.mockResolvedValueOnce({ id: 'n', slug_suffix: null, title: 'k' });
 
     await chatThreadSharingContractRouter.fork({
       req: reqAs(OWNER),
@@ -357,7 +391,7 @@ describe('fork', () => {
       body: {},
     } as never);
 
-    const title = (queryMock.mock.calls[1]?.[1] as unknown[])[2] as string;
+    const { title } = forkThreadMock.mock.calls[0]![0] as { title: string };
     expect(title.length).toBe(255);
     expect(title.startsWith('Kopie von ')).toBe(true);
   });

@@ -26,6 +26,7 @@ import { useParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { isDesktopApp } from '../../utils/platform';
 import { loadPdfJs } from '../notebook/citation-pdf/pdfDocument';
 
 import { downloadPdf, exportWarningMessages, PdfExportError } from './downloadPdf';
@@ -285,7 +286,7 @@ export default function PdfEditorPage() {
         <EditorTopBar
           title={title}
           connectionStatus={connectionStatus}
-          onBack={handleBack}
+          onBack={isDesktopApp() ? undefined : handleBack}
           editable={!!meta.data?.canWrite}
           onTitleChange={(t) => void handleTitleChange(t)}
           rightActions={

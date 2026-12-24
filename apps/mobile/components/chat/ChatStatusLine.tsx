@@ -61,6 +61,7 @@ export function ChatStatusLine({
     stage: progress?.stage,
     hasProgress: progress != null,
     stepAfterText,
+    sharepicPending: progress?.sharepicPending === true,
   });
 
   if (!isStreaming || view === 'none') return null;

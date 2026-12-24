@@ -25,6 +25,10 @@ interface UpdateState {
   error: string | null;
   lastCheckTime: number | null;
   isUpdateDismissed: boolean;
+  /** Nobody asked for the running download: no progress, and a failure stays silent. */
+  isBackgroundUpdate: boolean;
+  /** A newer frontend is downloaded; the app itself stays the same version. */
+  isNewFrontendReady: boolean;
 }
 
 interface UpdateActions {
@@ -34,6 +38,7 @@ interface UpdateActions {
   setError: (error: string | null) => void;
   setLastCheckTime: (time: number) => void;
   dismissUpdate: () => void;
+  setNewFrontendReady: (ready: boolean) => void;
   reset: () => void;
 }
 
@@ -44,6 +49,8 @@ const initialState: UpdateState = {
   error: null,
   lastCheckTime: null,
   isUpdateDismissed: false,
+  isBackgroundUpdate: false,
+  isNewFrontendReady: false,
 };
 
 export const useDesktopUpdateStore = create<UpdateState & UpdateActions>()(
@@ -62,7 +69,10 @@ export const useDesktopUpdateStore = create<UpdateState & UpdateActions>()(
 
     dismissUpdate: () => set({ isUpdateDismissed: true }),
 
-    reset: () => set(initialState),
+    setNewFrontendReady: (isNewFrontendReady) => set({ isNewFrontendReady }),
+
+    // The downloaded frontend is not part of the app update that starts over here.
+    reset: () => set(({ isNewFrontendReady }) => ({ ...initialState, isNewFrontendReady })),
   }))
 );
 

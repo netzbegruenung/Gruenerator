@@ -72,7 +72,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 21. Dezember 2026</p>
+      <p>Stand: 23. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -425,7 +425,9 @@ const Datenschutz = () => {
             </tr>
             <tr>
               <td>Temporärer Chat</td>
-              <td>24 Stunden nach der letzten Nachricht</td>
+              <td>
+                24 Stunden nach der letzten Nachricht; wenn Du ihn behältst, wie jeder andere Chat
+              </td>
             </tr>
             <tr>
               <td>KI-Anfragen bei KI-Dienstleistern</td>
@@ -548,10 +550,12 @@ const Datenschutz = () => {
         Einen Chat kannst Du als temporären Chat beginnen. Er erscheint nicht in Deinem Verlauf und
         nicht in der Suche, nutzt das Gedächtnis nicht, legt keine Erinnerungen an und lässt sich
         nicht teilen. 24 Stunden nach der letzten Nachricht löschen wir ihn samt seinen Nachrichten
-        endgültig, ohne Umweg über den Papierkorb. Inhalte, die Du in einem temporären Chat
-        erstellst (z. B. Dokumente oder Sharepics), bleiben erhalten, bis Du sie selbst löschst.
-        Auch im temporären Chat werden Deine Eingaben zur Bearbeitung an die KI-Dienstleister
-        übermittelt; die dort und bei der{' '}
+        endgültig, ohne Umweg über den Papierkorb. Entscheidest Du Dich mit „Chat behalten“ dagegen,
+        wird daraus ein normaler Chat mit Titel in Verlauf und Suche, für den die Fristen Deiner
+        übrigen Chats gelten; was Du bis dahin geschrieben hast, wird weiterhin nicht für das
+        Gedächtnis ausgewertet. Inhalte, die Du in einem temporären Chat erstellst (z. B. Dokumente
+        oder Sharepics), bleiben erhalten, bis Du sie selbst löschst. Auch im temporären Chat werden
+        Deine Eingaben zur Bearbeitung an die KI-Dienstleister übermittelt; die dort und bei der{' '}
         <a href="#qualitaetssicherung">Qualitätssicherung der Chat-Funktion</a> genannten Fristen
         gelten unverändert.
       </p>
@@ -876,7 +880,8 @@ const Datenschutz = () => {
         Abs. 1 TDDDG i. V. m. Art. 6 Abs. 1 lit. a DSGVO. Speicherdauer 13 Monate. Deine
         Einwilligung kannst Du jederzeit mit Wirkung für die Zukunft widerrufen – über die
         Datenschutz-Einstellungen der Plattform oder durch Löschen des Eintrags „analyticsConsent"
-        in Deinen Browser-Einstellungen.
+        in Deinen Browser-Einstellungen. In der Desktop-App findet keine Reichweitenmessung statt;
+        dort fragen wir deshalb auch keine Einwilligung dafür ab.
       </p>
 
       <h2>Rechte der betroffenen Personen</h2>

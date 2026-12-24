@@ -6,9 +6,10 @@
  */
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
+import { searchSettings } from '../settingsSearch';
 
 import PrivacyTab from './PrivacyTab';
 
@@ -37,6 +38,26 @@ beforeAll(() => {
 beforeEach(() => {
   useAuthStore.setState({ user: { id: 'u1' } as never });
   server.use(http.get('http://localhost/api/privacy/shares', () => HttpResponse.json(SHARES)));
+});
+
+afterEach(() => vi.unstubAllGlobals());
+
+describe('PrivacyTab › Reichweitenmessung', () => {
+  const nav = [{ value: 'datenschutz' as const, label: 'Datenschutz' }];
+  const rowIds = () => searchSettings('reichweitenmessung', nav).map((hit) => hit.rowId);
+
+  it('steht im Web', () => {
+    renderWithProviders(<PrivacyTab />);
+    expect(screen.getByRole('switch', { name: /Reichweitenmessung/ })).toBeInTheDocument();
+    expect(rowIds()).toContain('datenschutz.reichweitenmessung');
+  });
+
+  it('fehlt in der Desktop-App, auch in der Suche', () => {
+    vi.stubGlobal('__TAURI__', {});
+    renderWithProviders(<PrivacyTab />);
+    expect(screen.queryByRole('switch', { name: /Reichweitenmessung/ })).not.toBeInTheDocument();
+    expect(rowIds()).not.toContain('datenschutz.reichweitenmessung');
+  });
 });
 
 describe('PrivacyTab › Deine Daten', () => {

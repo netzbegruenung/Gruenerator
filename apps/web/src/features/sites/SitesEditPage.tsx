@@ -6,11 +6,12 @@ import {
   SiteMediaPicker,
   SitesOverviewPage,
 } from '@gruenerator/sites';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { Navigate, useLocation, useMatch, useParams } from 'react-router-dom';
 
+import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
-import { isEmbedded } from '../../utils/platform';
+import { isDesktopApp, isEmbedded } from '../../utils/platform';
 
 import { SitesProviderWeb } from './SitesProviderWeb';
 
@@ -23,7 +24,9 @@ import { SitesProviderWeb } from './SitesProviderWeb';
 export function SitesEditPage() {
   const back = useHostAwareBack('/');
   // In the app's WebView the overview is the app's native screen: back closes the WebView.
-  const exit = isEmbedded() ? back : undefined;
+  // In the desktop app the editor has a tab of its own, which closes it.
+  const exit = isEmbedded() ? back : isDesktopApp() ? null : undefined;
+  const [title, setTitle] = useState<string | null>(null);
   const params = useParams<{ handle: string; '*': string }>();
   // `/sites/erstellen` has its own route (with the sidebar), so it carries no `:handle`.
   const creating = useMatch('/sites/erstellen') !== null;
@@ -36,6 +39,7 @@ export function SitesEditPage() {
   const onBlog = section === 'blog';
   const blog = useMemo(() => (onBlog ? { postId: postId || null } : null), [onBlog, postId]);
   const state: unknown = useLocation().state;
+  useDocumentTitle(handle && handle !== 'erstellen' ? title : null);
   if (handle === 'neu') return <Navigate to="/sites/erstellen" replace state={state} />;
   return (
     <SitesProviderWeb>
@@ -48,7 +52,7 @@ export function SitesEditPage() {
       ) : handle === 'erstellen' ? (
         <CreateSitePage />
       ) : (
-        <EditPage handle={handle} onExit={exit} blog={blog} />
+        <EditPage handle={handle} onExit={exit} onTitle={setTitle} blog={blog} />
       )}
       <SiteMediaPicker />
     </SitesProviderWeb>

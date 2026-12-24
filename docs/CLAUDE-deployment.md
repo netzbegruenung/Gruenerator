@@ -108,3 +108,14 @@ Thumbs up/down in the chat UI post to `POST /api/chat-service/feedback`, which w
 ## Docs Expo (Android APK)
 
 See `CLAUDE-expo.md` for build, install, and debug instructions.
+
+## Desktop: Oberfläche ohne neue App-Version (OTA)
+
+Der Job `desktop-ota` in `build-images.yml` (nur `master`) baut dieselbe Oberfläche wie die Desktop-App, packt und signiert sie mit einem eigenen Schlüssel (`apps/web/scripts/pack-desktop-ota.mjs`). Das Web-Image liefert sie unter `/desktop-ota/api-<nativeApi>/` aus. Scheitert der Job, geht das Web-Image ohne Paket raus, und die Apps behalten ihren Stand.
+
+- **In der App** (`apps/desktop/src-tauri/src/ota.rs`, `apps/web/src/utils/desktopFrontendUpdater.ts`): Prüfung kurz nach dem Start und dann stündlich, Download im Hintergrund, aktiv beim nächsten Start oder über „Neu laden“. Ein Paket, das nie bis zum ersten Rendern kommt, fällt beim nächsten Start auf die eingebaute Oberfläche zurück und wird nicht wieder geladen.
+- **Signierte Dateiliste** (`ota-files.json` im Paket): Kanal, Sequenz und ein Hash je Datei. Die App prüft sie bei jedem Start und jede Datei beim Ausliefern; was nicht passt, kommt aus der eingebauten Oberfläche. `latest.json` selbst ist nicht signiert, Angaben daraus gelten nur, wenn die Liste sie bestätigt.
+- **Schlüssel:** Pakete signiert das Secret `DESKTOP_OTA_SIGNING_KEY` (mit `_PASSWORD`), der öffentliche Teil steht als `PUBLIC_KEY` in `ota.rs`. Ganze App-Versionen signiert weiter `TAURI_SIGNING_PRIVATE_KEY`; der gehört nur in `desktop-release.yml`. Eine Kopie außerhalb von GitHub gibt es nicht. Wechsel (verloren oder bekannt geworden): neues Paar mit `pnpm tauri signer generate`, Secrets und `PUBLIC_KEY` ersetzen, neue App-Version veröffentlichen. Ältere Apps lehnen die neuen Pakete ab und bleiben bis zu ihrem App-Update auf ihrem Stand.
+- **`nativeApi`** (`apps/web/desktop-ota/compat.json`) erhöhen, wenn die neue Oberfläche in installierten Apps brechen würde: neuer Tauri-Befehl, neue Berechtigung, CSP, Pyodide. Ältere Apps finden dann kein Paket mehr (404) und bleiben auf ihrem Stand, bis sie die neue App-Version haben.
+- **Zurückrollen** heißt neu deployen: Apps nehmen nur Pakete mit neuerer Commit-Zeit. Ein Revert-Commit wirkt, ein älteres Image nicht.
+- Nur Builds aus `desktop-release.yml` laden Pakete (`GRUENERATOR_OTA_SEQUENCE`). Lokale Builds behalten ihre eigene Oberfläche.

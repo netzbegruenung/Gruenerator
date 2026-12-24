@@ -255,6 +255,9 @@ export async function generateThreadTitle(
      *  route answering a request leaves this off and returns after the
      *  fallback. */
     waitForAi?: boolean;
+    /** Runs once the AI title and tags are stored (or were given up), without
+     *  making the caller wait. Not called when null is returned. */
+    onAiSettled?: () => void;
   }
 ): Promise<string | null> {
   log.info(`[ThreadTitle] generateThreadTitle called`, {
@@ -334,6 +337,8 @@ export async function generateThreadTitle(
     .catch((err: unknown) => {
       log.warn(`[ThreadTitle] AI worker FAILED for ${threadId}, keeping fallback:`, err);
     });
+  const { onAiSettled } = options ?? {};
+  if (onAiSettled) void refinement.then(onAiSettled);
   if (options?.waitForAi) await refinement;
 
   return fallback;

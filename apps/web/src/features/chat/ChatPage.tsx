@@ -1,6 +1,7 @@
 import { useAuiState } from '@assistant-ui/react';
 import {
   ArtifactPanel,
+  ForkFromMessageProvider,
   ChatThreadRouting,
   ThreadLoadErrorBanner,
   GrueneratorThread,
@@ -50,6 +51,7 @@ import { isAdoptOpenThreadState } from '@/features/chat/adoptOpenThread';
 import ChatHero from '@/features/chat/ChatHero';
 import { LandesverbandHub } from '@/features/chat/LandesverbandHub';
 import { TemporaryChatBanner } from '@/features/chat/TemporaryChat';
+import { useForkFromAnswer } from '@/features/chat/useForkFromAnswer';
 import { useRecipeDeepLink } from '@/features/chat/useRecipeDeepLink';
 import { useGroupDetails } from '@/features/groups/hooks/useGroups';
 import { useScheduledTasksEnabled } from '@/features/recurring-tasks/useScheduledTasksEnabled';
@@ -400,6 +402,7 @@ function ChatPage() {
   //    freshly created thread updates currentThreadId while ?projekt= is still
   //    present (canonicalization to the pretty slug happens a tick later).
   const currentThreadId = useAgentStore((s) => s.currentThreadId);
+  const forkFromAnswer = useForkFromAnswer();
   const projektParam = searchParams.get('projekt');
   const { data: projektDetails } = useGroupDetails(projektParam);
   const projektName = projektDetails?.group.name ?? null;
@@ -530,21 +533,23 @@ function ChatPage() {
           <>
             <TemporaryChatBanner />
             <ThreadLoadErrorBanner />
-            <GrueneratorThread
-              onNavigate={handleNavigate}
-              firstName={firstName}
-              requireProfileHydration
-              enableSearch
-              toolbarExtra={isDesktopApp() ? <ComputerUseToggle /> : undefined}
-              // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
-              // it gets no band either. Every other preset does: the band is the
-              // same one regardless of which was picked, because it is the
-              // composer's light and not the page's colour.
-              {...(chatBackground.key === 'neutral' ? {} : { className: 'chat-thread-glow' })}
-              composerVariant={COMPOSER_VARIANT}
-              enablePastedTextAttachments
-              userLocale={userLocale}
-            />
+            <ForkFromMessageProvider value={forkFromAnswer}>
+              <GrueneratorThread
+                onNavigate={handleNavigate}
+                firstName={firstName}
+                requireProfileHydration
+                enableSearch
+                toolbarExtra={isDesktopApp() ? <ComputerUseToggle /> : undefined}
+                // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
+                // it gets no band either. Every other preset does: the band is the
+                // same one regardless of which was picked, because it is the
+                // composer's light and not the page's colour.
+                {...(chatBackground.key === 'neutral' ? {} : { className: 'chat-thread-glow' })}
+                composerVariant={COMPOSER_VARIANT}
+                enablePastedTextAttachments
+                userLocale={userLocale}
+              />
+            </ForkFromMessageProvider>
           </>
         )}
       </div>

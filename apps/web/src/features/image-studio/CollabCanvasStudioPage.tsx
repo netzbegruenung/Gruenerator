@@ -43,7 +43,7 @@ import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useAuthStore } from '../../stores/authStore';
 import useCanvasUiStore from '../../stores/canvasUiStore';
-import { isEmbedded, isInlineEmbed } from '../../utils/platform';
+import { isDesktopApp, isEmbedded, isInlineEmbed } from '../../utils/platform';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
 import { CanvasChatDocContext } from './CanvasChatDocContext';
@@ -492,19 +492,20 @@ function CollabCanvasStudioContent() {
   // way out of the editor — mirrors the docs EditorTopBar back button. Docked
   // in the chat's artifact panel there is nowhere to go back to: the button
   // would load the whole app start page into the panel. The panel's own close
-  // is the way out there.
-  const chromeLeft = isInlineEmbed() ? null : (
-    <button
-      type="button"
-      onClick={handleCancel}
-      aria-label="Zurück zum Workplace"
-      title="Zurück zum Workplace"
-      // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
-      className="flex items-center justify-center size-[34px] max-canvas-mobile:size-8 rounded-[10px] border-none bg-transparent cursor-pointer text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white"
-    >
-      <PiArrowLeft size={20} />
-    </button>
-  );
+  // is the way out there, and in the desktop app the content's tab is.
+  const chromeLeft =
+    isInlineEmbed() || isDesktopApp() ? null : (
+      <button
+        type="button"
+        onClick={handleCancel}
+        aria-label="Zurück zum Workplace"
+        title="Zurück zum Workplace"
+        // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
+        className="flex items-center justify-center size-[34px] max-canvas-mobile:size-8 rounded-[10px] border-none bg-transparent cursor-pointer text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white"
+      >
+        <PiArrowLeft size={20} />
+      </button>
+    );
 
   if (isError || accessError || documentRefusal) {
     return (

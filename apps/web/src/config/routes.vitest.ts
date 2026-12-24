@@ -7,7 +7,7 @@ import { routes } from './routes';
 
 /**
  * The auth model lives in exactly one place: a route is login-only unless it
- * carries `public: true`, and `App.tsx` wraps everything else in `RequireAuth`.
+ * carries `public: true`, and `RouteComponent` puts everything else behind `RequireAuth`.
  * That default-deny only holds as long as the opt-out list stays deliberate —
  * a single `public: true` slipped into a PR silently un-gates a page and
  * nothing else in the build notices.
