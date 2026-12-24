@@ -32,5 +32,6 @@ export default defineConfig({
   test: {
     include: ['**/*.vitest.ts'],
     environment: 'node',
+    ...(process.env['CI'] ? {} : { maxWorkers: 2 }),
   },
 });

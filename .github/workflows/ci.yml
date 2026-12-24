@@ -464,7 +464,9 @@ jobs:
         run: node scripts/check-installed-lockfile-drift.mjs
 
       - name: TypeScript type check
-        run: pnpm typecheck
+        # Not `pnpm typecheck`: the script runs one package at a time to spare
+        # developer machines.
+        run: pnpm turbo run typecheck --concurrency=3
 
   lint:
     name: ESLint
@@ -490,7 +492,8 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: ESLint
-        run: pnpm lint
+        # Not `pnpm lint`, same reason as in the typecheck job.
+        run: pnpm turbo run lint
 
   format:
     name: Format & Generated
