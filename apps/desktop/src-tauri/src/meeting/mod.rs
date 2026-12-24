@@ -16,11 +16,14 @@ use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
+use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
 use crate::computer_use::only_main;
 use spool::{Recording, Spool};
 
 pub const TRAY_ID: &str = "main";
+/// ⌃⌥⌘M. Global, so it also works during the call.
+const SHORTCUT: &str = "Control+Alt+Super+KeyM";
 const SAMPLES_PER_SECOND: u64 = 16_000;
 const NO_SPACE: &str = "Der Speicherplatz reicht nicht. Mach Platz frei und versuch es noch einmal.";
 
@@ -191,6 +194,20 @@ impl Meeting {
     }
 }
 
+#[derive(Debug, PartialEq)]
+enum Action {
+    Open,
+    Stop,
+}
+
+/// Never starts a recording: the person has to confirm first that everybody agrees.
+fn on_shortcut(phase: Phase) -> Action {
+    match phase {
+        Phase::Idle => Action::Open,
+        Phase::Recording | Phase::Paused => Action::Stop,
+    }
+}
+
 fn close_when_idle(live: &Mutex<Live>, source: &Mutex<Option<Source>>) {
     let mut source = lock(source);
     // A new recording may have started since.
@@ -256,6 +273,23 @@ fn changed(app: &AppHandle) {
         let _ = tray.set_title(title);
     }
     let _ = app.emit("meeting-changed", ());
+}
+
+fn shortcut_pressed(app: &AppHandle) {
+    let meeting = app.state::<Meeting>();
+    match on_shortcut(meeting.status().phase) {
+        Action::Open => {
+            crate::show_main_window(app);
+            let _ = app.emit("meeting-open", ());
+        }
+        Action::Stop => {
+            // The page evaluates the recording once it hears that it ended.
+            if let Err(error) = meeting.stop() {
+                eprintln!("could not stop the meeting recording: {error}");
+            }
+            changed(app);
+        }
+    }
 }
 
 /// Removes recordings nobody evaluated. The app often stays open for weeks.
@@ -357,6 +391,28 @@ pub fn meeting_discard(app: AppHandle, window: WebviewWindow, meeting: State<Mee
     only_main(&window)?;
     let (dir, user_id) = own(&app)?;
     meeting.discard(&dir, &user_id, &id)
+}
+
+#[tauri::command(async)]
+pub fn meeting_shortcut(app: AppHandle, window: WebviewWindow, enabled: bool) -> Result<(), String> {
+    only_main(&window)?;
+    let shortcuts = app.global_shortcut();
+    // The page asks again after every reload.
+    if shortcuts.is_registered(SHORTCUT) == enabled {
+        return Ok(());
+    }
+    if !enabled {
+        return shortcuts.unregister(SHORTCUT).map_err(|error| error.to_string());
+    }
+    shortcuts
+        .on_shortcut(SHORTCUT, |app, _, event| {
+            if event.state == ShortcutState::Pressed {
+                let app = app.clone();
+                // Stopping waits for the audio, the main thread must not.
+                thread::spawn(move || shortcut_pressed(&app));
+            }
+        })
+        .map_err(|_| "Das Tastenkürzel ist schon von einem anderen Programm belegt.".into())
 }
 
 #[cfg(test)]
@@ -503,5 +559,21 @@ mod tests {
         meeting.stop().unwrap();
         meeting.discard(&dir.0, "u1", &id).unwrap();
         assert!(meeting.unfinished(&dir.0, "u1").is_empty());
+    }
+
+    #[test]
+    fn the_shortcut_opens_the_view_when_idle() {
+        assert_eq!(on_shortcut(Phase::Idle), Action::Open);
+    }
+
+    #[test]
+    fn the_shortcut_stops_a_running_recording() {
+        assert_eq!(on_shortcut(Phase::Recording), Action::Stop);
+        assert_eq!(on_shortcut(Phase::Paused), Action::Stop);
+    }
+
+    #[test]
+    fn the_shortcut_is_a_valid_one() {
+        assert!(SHORTCUT.parse::<tauri_plugin_global_shortcut::Shortcut>().is_ok());
     }
 }

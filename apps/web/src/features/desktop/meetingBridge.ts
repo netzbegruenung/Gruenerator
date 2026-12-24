@@ -34,6 +34,10 @@ export const meetingBridge = {
   /** The recording as M4A. */
   read: (id: string) => invoke<ArrayBuffer>('meeting_read', { id }),
   discard: (id: string) => invoke<void>('meeting_discard', { id }),
+  /** Rejects when another program already uses it. */
+  setShortcut: (enabled: boolean) => invoke<void>('meeting_shortcut', { enabled }),
+  /** The shortcut was pressed and nothing is being recorded. */
+  onOpen: (listener: () => void): Promise<UnlistenFn> => listen('meeting-open', listener),
   onChanged: (listener: () => void): Promise<UnlistenFn> => listen('meeting-changed', listener),
 };
 

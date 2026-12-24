@@ -157,6 +157,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(
             // Restore only geometry. Crucially NOT decorations (would clobber the
@@ -198,7 +199,8 @@ pub fn run() {
             meeting::meeting_status,
             meeting::meeting_unfinished,
             meeting::meeting_read,
-            meeting::meeting_discard
+            meeting::meeting_discard,
+            meeting::meeting_shortcut
         ])
         .setup(|app| {
             app.manage(computer_use::ComputerUseState::default());

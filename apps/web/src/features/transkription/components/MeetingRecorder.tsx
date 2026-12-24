@@ -2,6 +2,7 @@ import {
   Button,
   Checkbox,
   ConfirmDialogProvider,
+  Switch,
   useAnnouncement,
   useConfirm,
 } from '@gruenerator/ui';
@@ -10,6 +11,7 @@ import { PiCopy, PiPause, PiPlay, PiRecord, PiStop } from 'react-icons/pi';
 
 import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 import { meetingBridge, meetingError, type UnfinishedMeeting } from '../../desktop/meetingBridge';
+import { useMeetingSettingsStore } from '../../desktop/stores/meetingSettingsStore';
 import { useMeetingStore } from '../../desktop/stores/meetingStore';
 import { formatElapsed } from '../hooks/useElapsedTime';
 
@@ -66,6 +68,9 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
   const confirm = useConfirm();
   const consentId = useId();
   const headingId = useId();
+  const shortcutId = useId();
+  const consentRef = useRef<HTMLButtonElement>(null);
+  const { isShortcutOn, setShortcutOn } = useMeetingSettingsStore();
   const [isSupported, setIsSupported] = useState(false);
   const [hasConsent, setHasConsent] = useState(false);
   const [isWorking, setIsWorking] = useState(false);
@@ -74,8 +79,17 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
   const [failedId, setFailedId] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const isEvaluating = useRef(false);
-  const { phase, seconds, micLevel, systemLevel, systemHeardAt, error, finishedId } =
-    useMeetingStore();
+  const {
+    phase,
+    seconds,
+    micLevel,
+    systemLevel,
+    systemHeardAt,
+    error,
+    finishedId,
+    isRequested,
+    shortcutError,
+  } = useMeetingStore();
   const { sync, start, pause, stop, takeFinished } = useMeetingStore.getState();
   const isIdle = phase === 'idle';
   const isSystemSilent = seconds - systemHeardAt >= SILENCE_HINT_SECONDS;
@@ -145,11 +159,18 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
     });
   }, [isSupported, isIdle, isReady, finishedId, takeFinished, refresh, evaluate]);
 
+  const isStartVisible = isSupported && isIdle && canStart && isReady;
+  useEffect(() => {
+    if (!isRequested || !isStartVisible) return;
+    consentRef.current?.focus();
+    useMeetingStore.setState({ isRequested: false });
+  }, [isRequested, isStartVisible]);
+
   useAnnouncement(phase === 'recording' ? 'Aufnahme läuft' : phase === 'paused' ? 'Pausiert' : '');
   useAnnouncement(message ?? error ?? '', 'assertive');
 
   // A running recording can always be seen and stopped, whoever is signed in by now.
-  if (!isSupported || (isIdle && (!canStart || !isReady))) return null;
+  if (!isSupported || (isIdle && !isStartVisible)) return null;
 
   const handleStart = () =>
     run(async () => {
@@ -190,6 +211,7 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
           </p>
           <div className="flex items-start gap-sm text-sm">
             <Checkbox
+              ref={consentRef}
               id={consentId}
               className="mt-0.5"
               checked={hasConsent}
@@ -209,6 +231,11 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
               {isCopied ? 'Kopiert!' : 'Hinweis für den Chat kopieren'}
             </Button>
           </div>
+          <div className="flex items-center gap-sm text-sm">
+            <Switch id={shortcutId} checked={isShortcutOn} onCheckedChange={setShortcutOn} />
+            <label htmlFor={shortcutId}>Tastenkürzel ⌃⌥⌘M zum Öffnen und Stoppen</label>
+          </div>
+          {shortcutError && <p className="m-0 text-sm">{shortcutError}</p>}
         </>
       ) : (
         <>

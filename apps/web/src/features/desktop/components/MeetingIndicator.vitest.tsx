@@ -1,12 +1,18 @@
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
+import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { useAuthStore } from '../../../stores/authStore';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
+import MeetingRecorder from '../../transkription/components/MeetingRecorder';
+import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
 import { useMeetingStore } from '../stores/meetingStore';
 
 import MeetingIndicator from './MeetingIndicator';
 
-const invoke = vi.hoisted(() => vi.fn<(command: string) => Promise<unknown>>());
+const invoke = vi.hoisted(() =>
+  vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>()
+);
 const native = vi.hoisted(() => ({ emit: {} as Record<string, () => void> }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({
@@ -20,6 +26,16 @@ const IDLE = { phase: 'idle', id: null, seconds: 0, micLevel: 0, systemLevel: 0,
 const RUNNING = { ...IDLE, phase: 'recording', id: 'm1', seconds: 65 };
 const initialStore = useMeetingStore.getState();
 let status: unknown = IDLE;
+let shortcut: () => Promise<unknown> = () => Promise.resolve();
+
+const signIn = (isAdmin: boolean) =>
+  useAuthStore.setState({ user: { id: 'u1', is_admin: isAdmin } as never });
+const calls = (command: string) =>
+  invoke.mock.calls.filter(([name]) => name === command).map(([, args]) => args);
+
+function Path() {
+  return <output>{useLocation().pathname}</output>;
+}
 
 async function mount(route = '/chat') {
   const view = renderWithProviders(<MeetingIndicator />, { route });
@@ -31,9 +47,93 @@ beforeEach(() => {
   vi.clearAllMocks();
   useMeetingStore.setState(initialStore, true);
   status = IDLE;
-  invoke.mockImplementation((command) =>
-    command === 'meeting_status' ? Promise.resolve(status) : Promise.reject(new Error(command))
+  shortcut = () => Promise.resolve();
+  useMeetingSettingsStore.setState({ isShortcutOn: true });
+  signIn(true);
+  invoke.mockImplementation((command) => {
+    switch (command) {
+      case 'meeting_support':
+        return Promise.resolve(true);
+      case 'meeting_status':
+        return Promise.resolve(status);
+      case 'meeting_shortcut':
+        return shortcut();
+      case 'meeting_unfinished':
+        return Promise.resolve([{ id: 'm1', startedAt: 1_800_000_000, seconds: 65 }]);
+      case 'meeting_read':
+        return Promise.resolve(new ArrayBuffer(8));
+      case 'meeting_discard':
+        return Promise.resolve();
+      default:
+        return Promise.reject(new Error(command));
+    }
+  });
+});
+
+/** The app with the page the recorder is on. */
+async function mountApp(onRecording = vi.fn(() => Promise.resolve('done' as const))) {
+  renderWithProviders(
+    <>
+      <MeetingIndicator />
+      <Path />
+      <Routes>
+        <Route path="/chat" element={null} />
+        <Route
+          path="/transkription"
+          element={<MeetingRecorder isReady onRecording={onRecording} />}
+        />
+      </Routes>
+    </>,
+    { route: '/chat' }
   );
+  await act(async () => {});
+  return onRecording;
+}
+
+describe('the meeting shortcut', () => {
+  it('opens the recorder with the focus on the consent and starts nothing', async () => {
+    await mountApp();
+    await act(async () => native.emit['meeting-open']());
+    expect(screen.getByRole('status')).toHaveTextContent('/transkription');
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: /einverstanden/ })).toHaveFocus()
+    );
+    expect(calls('meeting_start')).toHaveLength(0);
+  });
+
+  it('evaluates a recording it stopped once, also when the recorder was closed', async () => {
+    status = RUNNING;
+    const onRecording = await mountApp();
+    status = IDLE;
+    await act(async () => {
+      native.emit['meeting-changed']();
+      native.emit['meeting-changed']();
+    });
+    await waitFor(() => expect(calls('meeting_discard')).toEqual([{ id: 'm1' }]));
+    expect(onRecording).toHaveBeenCalledTimes(1);
+  });
+
+  it('belongs to instance admins and goes with the sign-out', async () => {
+    signIn(false);
+    await mountApp();
+    expect(calls('meeting_shortcut')).not.toContainEqual({ enabled: true });
+    await act(async () => signIn(true));
+    expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: true });
+    await act(async () => useAuthStore.setState({ user: null }));
+    expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: false });
+  });
+
+  it('can be switched off, and says when another program uses it', async () => {
+    const taken = 'Das Tastenkürzel ist schon von einem anderen Programm belegt.';
+    shortcut = () => Promise.reject(taken);
+    await mountApp();
+    await act(async () => native.emit['meeting-open']());
+    expect(await screen.findByText(taken)).toBeInTheDocument();
+    shortcut = () => Promise.resolve();
+    await act(async () => screen.getByRole('switch', { name: /Tastenkürzel/ }).click());
+    expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: false });
+    expect(screen.queryByText(taken)).not.toBeInTheDocument();
+  });
 });
 
 describe('MeetingIndicator', () => {

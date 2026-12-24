@@ -7,6 +7,10 @@ interface MeetingStore extends MeetingStatus {
   systemHeardAt: number;
   /** The recording that just ended and is to be evaluated, by whoever shows the recorder. */
   finishedId: string | null;
+  /** Someone asked for the recorder; it takes the focus once it shows. */
+  isRequested: boolean;
+  /** Why the keyboard shortcut does not work. */
+  shortcutError: string | null;
   /** Takes over the state of the native side. */
   sync: () => Promise<void>;
   start: () => Promise<void>;
@@ -26,6 +30,8 @@ export const useMeetingStore = create<MeetingStore>()((set, get) => ({
   error: null,
   systemHeardAt: 0,
   finishedId: null,
+  isRequested: false,
+  shortcutError: null,
 
   sync: async () => {
     const status = await meetingBridge.status();

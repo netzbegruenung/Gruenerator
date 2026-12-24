@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { PiRecordFill } from 'react-icons/pi';
-import { Link, useLocation } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 
+import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 import { formatElapsed } from '../../transkription/hooks/useElapsedTime';
-import { meetingBridge } from '../meetingBridge';
+import { meetingBridge, meetingError } from '../meetingBridge';
+import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
 import { useMeetingStore } from '../stores/meetingStore';
 
 /** Where `MeetingRecorder` shows the recording itself. */
@@ -12,11 +14,57 @@ function useIsRecorderOpen(): boolean {
   return pathname === '/vertonen' && new URLSearchParams(search).get('modus') === 'audio-zu-text';
 }
 
+/** Registers ⌃⌥⌘M for as long as the person may record. */
+function useMeetingShortcut() {
+  const isAdmin = useCanSeeAdminTools();
+  const isShortcutOn = useMeetingSettingsStore((settings) => settings.isShortcutOn);
+  const [isSupported, setIsSupported] = useState(false);
+  const isOn = isSupported && isAdmin && isShortcutOn;
+
+  useEffect(() => void meetingBridge.isSupported().then(setIsSupported), []);
+
+  useEffect(() => {
+    if (!isSupported) return;
+    meetingBridge.setShortcut(isOn).then(
+      () => useMeetingStore.setState({ shortcutError: null }),
+      (error: unknown) => useMeetingStore.setState({ shortcutError: meetingError(error) })
+    );
+  }, [isSupported, isOn]);
+}
+
+/** Opens the recorder when the shortcut asks for it, or when it has a recording to evaluate. */
+function useOpenRecorder(isRecorderOpen: boolean) {
+  const navigate = useNavigate();
+  const isOpen = useRef(isRecorderOpen);
+  useEffect(() => {
+    isOpen.current = isRecorderOpen;
+  }, [isRecorderOpen]);
+
+  useEffect(() => {
+    const open = () => {
+      if (!isOpen.current) void navigate('/transkription');
+    };
+    const listening = meetingBridge.onOpen(() => {
+      useMeetingStore.setState({ isRequested: true });
+      open();
+    });
+    const unsubscribe = useMeetingStore.subscribe(({ finishedId }, previous) => {
+      if (finishedId && finishedId !== previous.finishedId) open();
+    });
+    return () => {
+      unsubscribe();
+      void listening.then((stopListening) => stopListening());
+    };
+  }, [navigate]);
+}
+
 /** Keeps a running meeting recording in sight on every other page. Mounted once, in the desktop app. */
 export default function MeetingIndicator() {
   const isRecorderOpen = useIsRecorderOpen();
   const { phase, seconds, sync } = useMeetingStore();
   const isVisible = phase !== 'idle' && !isRecorderOpen;
+  useMeetingShortcut();
+  useOpenRecorder(isRecorderOpen);
 
   useEffect(() => {
     // Installed apps from before the feature reject the command.
