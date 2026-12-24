@@ -34,8 +34,8 @@ import { runFriendProactive } from './proactiveRun.js';
 const log = createLogger('FriendWorker');
 
 const CHECK_INTERVAL_MS = 10 * 60 * 1000;
-const FIRST_HOUR = FRIEND_RUN_HOURS.first;
-const LAST_HOUR = FRIEND_RUN_HOURS.last + 1;
+const FIRST_HOUR = Math.min(...Object.values(FRIEND_RUN_HOURS).map((h) => h.first));
+const LAST_HOUR = Math.max(...Object.values(FRIEND_RUN_HOURS).map((h) => h.last)) + 1;
 const ACTIVE_DAYS = 14;
 const BATCH = 25;
 const OPEN_TO_ALL = friendIdSchema.options.filter((id) => FRIEND_ACCESS[id] === 'alle');

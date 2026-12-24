@@ -149,6 +149,12 @@ describe('detectPostedSuggestions', () => {
     await detectPostedSuggestions(nextTick());
     expect(String(query.mock.calls[0]?.[0])).toContain('CURRENT_DATE - 4');
   });
+
+  it('fragt nur Läufe von Soli', async () => {
+    query.mockResolvedValue([]);
+    await detectPostedSuggestions(nextTick());
+    expect(String(query.mock.calls[0]?.[0])).toContain("r.friend_id = 'social'");
+  });
 });
 
 describe('suggestionText', () => {

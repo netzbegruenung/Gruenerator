@@ -562,7 +562,7 @@ export async function composeSocial({
 
   const country = profile.locale === 'de-AT' ? 'AT' : 'DE';
   const since = (await previousRunDay(userId, friendId, day)) ?? shiftDay(day, -2);
-  const prefs = (await getFriendPrefs(userId, [friendId])).get(friendId)!;
+  const prefs = await getFriendPrefs(userId, 'social');
   // Das Projekt des Threads, solange die Person dort aktives Mitglied ist; seine
   // Vorgaben gelten nach den eigenen Werten und vor den Rollen.
   const projectId = await friendThreadProjectId(userId, friendId);

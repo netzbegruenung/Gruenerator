@@ -13,6 +13,7 @@ import {
   FRIEND_CLOUD_FOLDERS_MAX,
   FRIEND_LANDESVERBAND_LABELS,
   FRIEND_RUN_HOURS,
+  type FriendId,
   type FriendLandesverband,
   type FriendPlatform,
   type FriendProjectDefaults,
@@ -54,11 +55,6 @@ const PLATFORMS: { value: FriendPlatform; label: string }[] = [
   { value: 'instagram', label: 'Instagram' },
   { value: 'facebook', label: 'Facebook' },
 ];
-
-const HOURS = Array.from(
-  { length: FRIEND_RUN_HOURS.last - FRIEND_RUN_HOURS.first + 1 },
-  (_, i) => FRIEND_RUN_HOURS.first + i
-);
 
 const NONE = '__none';
 
@@ -105,7 +101,13 @@ const LANDESVERBAND_OPTIONS = (
   Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[]
 ).map((code) => ({ value: code, label: FRIEND_LANDESVERBAND_LABELS[code] }));
 
-const HOUR_OPTIONS = HOURS.map((h) => ({ value: String(h), label: `Ab ${h} Uhr` }));
+const hourOptions = (friendId: FriendId) => {
+  const { first, last } = FRIEND_RUN_HOURS[friendId];
+  return Array.from({ length: last - first + 1 }, (_, i) => ({
+    value: String(first + i),
+    label: `Ab ${first + i} Uhr`,
+  }));
+};
 
 /**
  * Ein Textfeld, das beim Verlassen speichert — nicht bei jedem Tastendruck.
@@ -163,7 +165,7 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
     ? null
     : !settings.proactive
       ? 'Meldet sich nicht von selbst'
-      : `Meldet sich ab ${settings.runHour ?? FRIEND_RUN_HOURS.first} Uhr${settings.sharepic ? ' · mit Sharepic' : ''}`;
+      : `Meldet sich ab ${settings.runHour ?? FRIEND_RUN_HOURS[friendId].start} Uhr${settings.sharepic ? ' · mit Sharepic' : ''}`;
   const project = settings?.project ?? null;
   const description = isError
     ? 'Einstellungen konnten nicht geladen werden'
@@ -180,6 +182,7 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
       >
         {settings && (
           <FriendSettingsRows
+            friendId={friendId}
             title={title}
             settings={settings}
             set={(patch) => save.mutate(patch)}
@@ -202,11 +205,13 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
 }
 
 function FriendSettingsRows({
+  friendId,
   title,
   settings,
   set,
   saving,
 }: {
+  friendId: FriendId;
   title: string;
   settings: FriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
@@ -238,8 +243,8 @@ function FriendSettingsRows({
         <FriendSelect
           label="Uhrzeit"
           value={settings.runHour === null ? null : String(settings.runHour)}
-          noneLabel={`Ab ${FRIEND_RUN_HOURS.first} Uhr (Standard)`}
-          options={HOUR_OPTIONS}
+          noneLabel={`Ab ${FRIEND_RUN_HOURS[friendId].start} Uhr (Standard)`}
+          options={hourOptions(friendId)}
           disabled={off}
           onChange={(next) => set({ runHour: next === null ? null : Number(next) })}
         />

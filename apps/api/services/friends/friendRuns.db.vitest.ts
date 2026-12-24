@@ -269,7 +269,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   });
 
   it('keeps settings across partial updates, defaults without a row', async () => {
-    expect((await getFriendPrefs(USER, ['social'])).get('social')).toEqual(FRIEND_PREF_DEFAULTS);
+    expect(await getFriendPrefs(USER, 'social')).toEqual(FRIEND_PREF_DEFAULTS.social);
     await updateFriendPrefs(USER, 'social', {
       sharepic: true,
       email: true,
@@ -282,8 +282,8 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
       cloudFolders: [{ connectionId: 'w1', path: 'Presse' }],
     });
     await updateFriendPrefs(USER, 'social', { proactive: false, postsFor: '' });
-    expect((await getFriendPrefs(USER, ['social'])).get('social')).toEqual({
-      ...FRIEND_PREF_DEFAULTS,
+    expect(await getFriendPrefs(USER, 'social')).toEqual({
+      ...FRIEND_PREF_DEFAULTS.social,
       proactive: false,
       pausedReason: 'user',
       sharepic: true,

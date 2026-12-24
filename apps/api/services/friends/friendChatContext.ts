@@ -59,7 +59,7 @@ export async function loadFriendChatContext(
     safe<string | null>(
       'connector',
       null,
-      async () => (await getFriendPrefs(userId, [friendId])).get(friendId)?.connectorId ?? null
+      async () => (await getFriendPrefs(userId, friendId)).connectorId
     ),
   ]);
   return { cards, folders, connectorId };

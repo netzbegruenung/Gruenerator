@@ -16,20 +16,20 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { berlinDay, shiftDay } from '../../services/briefing/time.js';
 import { accessibleFriends, canUseFriend } from '../../services/friends/friendAccess.js';
-import { getFriendPrefs, updateFriendPrefs } from '../../services/friends/friendPrefs.js';
+import { getFriendPrefs } from '../../services/friends/friendPrefs.js';
 import {
   listFriendProjectOptions,
   readFriendProject,
-  setFriendProject,
   setFriendProjectDefaults,
 } from '../../services/friends/friendProject.js';
 import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
+import { saveFriendSettings } from '../../services/friends/friendSettings.js';
 import {
   loadSharepicGallery,
   loadSharepicTrends,
 } from '../../services/friends/friendSharepicLog.js';
 import { recordSignal, recordVariantSignal } from '../../services/friends/friendSignals.js';
-import { listFriendSources, ownsConnector } from '../../services/friends/friendSources.js';
+import { listFriendSources } from '../../services/friends/friendSources.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
 import {
   deleteSocialImport,
@@ -52,22 +52,18 @@ const INTERNAL = { message: 'Friends sind gerade nicht erreichbar.' };
 const NOT_FOUND = { status: 404 as const, body: { message: 'Nicht gefunden.' } };
 const ACTIVITY_LIMIT = 14;
 
-const PROJECT_REFUSED = {
-  not_member: 'Du bist in diesem Projekt nicht (mehr) Mitglied.',
-  archived: 'Dieses Projekt ist archiviert.',
-} as const;
-
 /** Die Einstellungen samt Rollen-Vorschlägen und Projekt: die Antwort nach dem Speichern. */
 async function settingsBody(userId: string, friendId: FriendId): Promise<FriendSettingsResponse> {
   const [prefs, roles, project, projectOptions] = await Promise.all([
-    getFriendPrefs(userId, [friendId]),
+    getFriendPrefs(userId, friendId),
     loadUserRoles(userId),
     readFriendProject(userId, friendId),
     listFriendProjectOptions(userId),
   ]);
-  const own = prefs.get(friendId)!;
+  // `push` und `weekdays` wirken bei Soli nicht und stehen nicht in seiner Antwort.
+  const { push: _push, weekdays: _weekdays, ...stored } = prefs;
   return {
-    ...own,
+    ...stored,
     suggestions: suggestionsFromRoles(roles),
     project,
     projectOptions,
@@ -187,23 +183,9 @@ export const friendsContractRouter = s.router(friendsContract, {
   settings: async (args) => {
     try {
       const user = getAuthedUser(args.req);
-      if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
-      const userId = user.id;
-      const { projectId, ...patch } = args.body;
-      if (patch.connectorId && !(await ownsConnector(userId, patch.connectorId))) {
-        return {
-          status: 400 as const,
-          body: { message: 'Diesen Konnektor hast du nicht (mehr) verbunden.' },
-        };
-      }
-      if (projectId !== undefined) {
-        const linked = await setFriendProject(userId, args.params.friendId, projectId);
-        if (linked !== 'ok') {
-          return { status: 400 as const, body: { message: PROJECT_REFUSED[linked] } };
-        }
-      }
-      await updateFriendPrefs(userId, args.params.friendId, patch);
-      return { status: 200 as const, body: await settingsBody(userId, args.params.friendId) };
+      const saved = await saveFriendSettings(user, args.params.friendId, args.body);
+      if (!saved.ok) return { status: saved.status, body: { message: saved.message } };
+      return { status: 200 as const, body: await settingsBody(user.id, args.params.friendId) };
     } catch (error) {
       log.error('[friends.settings] Error:', error);
       return { status: 500 as const, body: INTERNAL };

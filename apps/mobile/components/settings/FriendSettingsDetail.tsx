@@ -50,18 +50,18 @@ const PLATFORMS: { value: FriendPlatform; label: string }[] = [
   { value: 'facebook', label: 'Facebook' },
 ];
 
-const HOURS = Array.from(
-  { length: FRIEND_RUN_HOURS.last - FRIEND_RUN_HOURS.first + 1 },
-  (_, i) => FRIEND_RUN_HOURS.first + i
-);
+const hours = (friendId: FriendId) => {
+  const { first, last } = FRIEND_RUN_HOURS[friendId];
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+};
 
 const LANDESVERBAENDE = Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[];
 
 const title = (id: string) => getSettingsEntry(id).title;
 const description = (id: string) => getSettingsEntry(id).description ?? null;
 
-const hourLabel = (hour: number | null) =>
-  hour === null ? `Ab ${FRIEND_RUN_HOURS.first} Uhr (Standard)` : `Ab ${hour} Uhr`;
+const hourLabel = (friendId: FriendId, hour: number | null) =>
+  hour === null ? `Ab ${FRIEND_RUN_HOURS[friendId].start} Uhr (Standard)` : `Ab ${hour} Uhr`;
 
 export function FriendSettingsDetail({
   friendId,
@@ -99,10 +99,10 @@ export function FriendSettingsDetail({
   if (pane === 'uhrzeit') {
     return (
       <SettingsSection>
-        {[null, ...HOURS].map((hour) => (
+        {[null, ...hours(friendId)].map((hour) => (
           <SettingsRow
             key={hour ?? 'default'}
-            title={hourLabel(hour)}
+            title={hourLabel(friendId, hour)}
             control={{ kind: 'radio', selected: data.runHour === hour }}
             onPress={() => pick({ runHour: hour })}
           />
@@ -208,14 +208,18 @@ export function FriendSettingsDetail({
     );
   }
 
-  return <FriendSettingsMain settings={data} set={set} onOpenPane={onOpenPane} />;
+  return (
+    <FriendSettingsMain friendId={friendId} settings={data} set={set} onOpenPane={onOpenPane} />
+  );
 }
 
 function FriendSettingsMain({
+  friendId,
   settings,
   set,
   onOpenPane,
 }: {
+  friendId: FriendId;
   settings: FriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
   onOpenPane: (pane: FriendSettingsPane) => void;
@@ -259,7 +263,7 @@ function FriendSettingsMain({
         <SettingsRow
           icon="time-outline"
           title={title('friends.social.uhrzeit')}
-          value={hourLabel(settings.runHour)}
+          value={hourLabel(friendId, settings.runHour)}
           disabled={off}
           onPress={() => onOpenPane('uhrzeit')}
         />

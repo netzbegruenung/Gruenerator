@@ -119,7 +119,9 @@ export async function listFriendSummaries(
     ThreadRow & { friend_id: string; last_intent: string | null; last_at: Date | string | null }
   >;
   const byFriend = new Map(rows.map((r) => [r.friend_id, r]));
-  const prefs = await getFriendPrefs(userId, friendIds);
+  const prefs = new Map(
+    await Promise.all(friendIds.map(async (id) => [id, await getFriendPrefs(userId, id)] as const))
+  );
   return friendIds.map((id) => {
     const row = byFriend.get(id);
     const lastAt = row?.last_at ? new Date(row.last_at).toISOString() : null;
