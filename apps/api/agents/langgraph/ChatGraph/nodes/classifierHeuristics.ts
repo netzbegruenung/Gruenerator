@@ -15,6 +15,7 @@
 
 import { findBestMatch, isCloudShareUrl } from '@gruenerator/shared/utils';
 
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { compoundGenerationKind } from '../../../../routes/chat/services/agenticLoop/routing.js';
 import { escapeRegExp } from '../../../../services/BaseSearchService/textUtils.js';
 import { createLogger } from '../../../../utils/logger.js';
@@ -1575,6 +1576,7 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
     longPaste: 'allow',
     guard: 'none',
     match: (m) =>
+      CURRENT_PRODUCT.systemCollections === 'all' &&
       QUESTION_WORD_PATTERN.test(m.lower) &&
       (PARTY_TOPIC_PATTERN.test(m.lower) || GREENS_PARTY_NAME.test(m.raw)),
     result: (m) => ({

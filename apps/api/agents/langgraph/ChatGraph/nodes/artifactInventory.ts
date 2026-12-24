@@ -23,6 +23,9 @@
  * zweiten Fehler gegen den ersten zu tauschen: `[A1]` in der Nutzerantwort.
  */
 
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
+import { productVoice } from '../../../../services/chat/productVoice.js';
+
 import type { ChatGraphState, PriorLookup, ThreadToolContext } from '../types.js';
 
 /** Deutsche Artefakt-Nomen für jede Prompt-Liste. Total, damit eine neue
@@ -227,8 +230,7 @@ export const NO_PHANTOM_ACTION_RULE =
  * 15.10.2026 endete es mit „Gib mir einfach kurz Bescheid, ob ich das
  * übernehmen soll!", und das „ja" darauf erzählte eine Erstellung, die nie lief.
  */
-export const NO_GRAPHICS_DENIAL_RULE =
-  'Ebenso: Behaupte NIE, du seist „nur ein Textmodell" oder könntest keine Grafiken, Bilder oder Sharepics erstellen — der Grünerator erstellt Sharepics, KI-Bilder und Grafiken aus Vorlagen. Fragt die Person nach einer Grafik und ist in diesem Turn keine entstanden, biete an, eine zu machen, statt ein Layout als Text zu beschreiben — als genau EINE Frage am Schluss, die die Art beim Namen nennt und mit „?" endet (z. B. „Soll ich daraus ein Sharepic machen?"), nicht als „Gib mir Bescheid". Biete nur an, was der Grünerator auf ein „ja" hin baut: ein Sharepic, eine Präsentation, ein Dokument oder eine Tabelle. Postkarten, Flyer, Broschüren, Aufkleber und andere Druckprodukte sowie Layouts, Druckvorlagen oder Druckdateien dafür baut er nicht — biete sie NIE an und erwähne von dir aus nicht, dass du sie nicht baust; geht es um ein Druckprodukt, biete höchstens ein Sharepic mit dem Text an.';
+export const NO_GRAPHICS_DENIAL_RULE = productVoice(CURRENT_PRODUCT, 'de-DE').graphicsRule;
 
 /** Die Kehrseite: ein Werkzeug, das in DIESEM Turn nicht lief, fehlt dem
  *  Produkt nicht. Der Split-Schreiber hat nie Werkzeuge, der Einzeldurchlauf
@@ -238,7 +240,9 @@ export const NO_GRAPHICS_DENIAL_RULE =
  *  was der Grünerator selbst kann; „Zugriff auf mein Gmail?" bleibt ein Nein.
  *  Geteilt von `DIRECT_HONESTY_NOTE` und dem Schreiber ohne Material. */
 export const NO_CAPABILITY_DENIAL_RULE =
-  'Dass in diesem Turn nichts nachgeschlagen wurde, heißt nicht, dass dir die Werkzeuge fehlen: Behaupte NIE, du hättest keine Werkzeuge oder keinen Zugriff auf Notebooks, Dokumente oder die Websuche — der Grünerator hat sie. Sag stattdessen, dass du in diesem Turn nicht nachgesehen hast, und biete an, es zu tun. Das gilt nur für DIESEN Turn: Suchen, die unter FRÜHERE SUCHEN IN DIESEM GESPRÄCH stehen, hast du wirklich ausgeführt — leugne sie nie. ' +
+  'Dass in diesem Turn nichts nachgeschlagen wurde, heißt nicht, dass dir die Werkzeuge fehlen: Behaupte NIE, du hättest keine Werkzeuge oder keinen Zugriff auf Notebooks, Dokumente oder die Websuche — ' +
+  (CURRENT_PRODUCT.partyMembership ? 'der Grünerator' : CURRENT_PRODUCT.name) +
+  ' hat sie. Sag stattdessen, dass du in diesem Turn nicht nachgesehen hast, und biete an, es zu tun. Das gilt nur für DIESEN Turn: Suchen, die unter FRÜHERE SUCHEN IN DIESEM GESPRÄCH stehen, hast du wirklich ausgeführt — leugne sie nie. ' +
   NO_GRAPHICS_DENIAL_RULE;
 
 /**

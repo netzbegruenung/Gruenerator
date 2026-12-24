@@ -24,9 +24,13 @@ import {
   type ChatIntentId,
   dispositionOf,
   forcesLoopLane,
+  intentForProduct,
 } from '@gruenerator/shared/chat-intents';
+import { isAllowed } from '@gruenerator/shared/products';
 
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
+import { artifactKind } from '../artifactKindRegistry.js';
 
 import {
   compoundGenerationKind,
@@ -307,6 +311,7 @@ function fallbackIntentFor(
     next = degradeTo;
     backfillSearchQuery = true;
   }
+  next = intentForProduct(next, CURRENT_PRODUCT);
   return { intent: next, backfillSearchQuery };
 }
 
@@ -465,7 +470,14 @@ export function decideTurnPlan(p: TurnPlanInput): TurnPlan {
       (p.threadWorksOnSharepic === true && SHAREPIC_NAMING_INTENTS.has(proposedIntent)))
       ? 'sharepic'
       : null;
-  const compoundKind = orderedKind ?? namedOnlyKind;
+  // Eine Art, deren Werkzeug das Produkt nicht führt, gibt es nicht: sonst
+  // baute `ensureOwedTools` sie nach dem Strom doch.
+  const wantedKind = orderedKind ?? namedOnlyKind;
+  const compoundKind =
+    wantedKind != null &&
+    !isAllowed(CURRENT_PRODUCT.chatTools, artifactKind(wantedKind).loopToolName)
+      ? null
+      : wantedKind;
 
   // Verbund „recherchiere UND bau es ins offene Dokument ein". Dieselben
   // Notausschalter wie {@link decideRunAgentic}, damit das Erzwingen der
@@ -613,7 +625,7 @@ export function decideTurnPlan(p: TurnPlanInput): TurnPlan {
     editToolLoop,
     editToolSurface: editToolLoop ? editToolSurfaceKind : null,
     compoundGenerationKind: compoundKind,
-    compoundGenerationOrdered: orderedKind != null,
+    compoundGenerationOrdered: compoundKind != null && orderedKind != null,
     backfillSearchQuery: fallback.backfillSearchQuery,
   };
 }

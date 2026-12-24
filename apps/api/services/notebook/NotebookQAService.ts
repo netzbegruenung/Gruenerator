@@ -26,6 +26,7 @@ import {
   getNotebookDepthProfile,
   type NotebookDepthProfile,
 } from '../../config/notebookDepthProfiles.js';
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import {
   SYSTEM_COLLECTIONS,
   getSystemCollectionConfig,
@@ -41,6 +42,7 @@ import { checkNotebookAccess } from '../../routes/notebook/notebookAccess.js';
 import { createLogger } from '../../utils/logger.js';
 import { aiText } from '../ai/generate.js';
 import { getEnrichedPersonSearchService } from '../bundestag/index.js';
+import { productVoice } from '../chat/productVoice.js';
 import { DocumentSearchService } from '../document-services/index.js';
 import { withoutTrashedDocuments } from '../document-services/trashedDocuments.js';
 import { queryIntentService } from '../QueryIntentService/QueryIntentService.js';
@@ -976,7 +978,7 @@ export class NotebookQAService {
     const contextSummary = buildContextSummary(referencesMap);
 
     const { system: basePrompt } = isSystemCollection
-      ? buildDraftPromptGrundsatz('Grüne Dokumente')
+      ? buildDraftPromptGrundsatz(productVoice(CURRENT_PRODUCT, 'de-DE').collectionFallback)
       : buildDraftPromptGeneral('Ihre Dokumente');
     const systemPrompt = withPriorityRule(basePrompt, Object.values(referencesMap));
 
@@ -1195,7 +1197,7 @@ export class NotebookQAService {
       .join('\n');
 
     const { system: basePrompt } = isSystemCollection
-      ? buildDraftPromptGrundsatz('Grüne Dokumente')
+      ? buildDraftPromptGrundsatz(productVoice(CURRENT_PRODUCT, 'de-DE').collectionFallback)
       : buildDraftPromptGeneral('Ihre Dokumente');
     const systemPrompt = withPriorityRule(basePrompt, Object.values(referencesMap));
 

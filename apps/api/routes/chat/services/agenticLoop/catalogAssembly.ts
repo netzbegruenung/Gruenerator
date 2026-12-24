@@ -14,6 +14,7 @@
  * Netz und ohne echte MCP-Server prüfbar ist.
  */
 import { skillRole } from '@gruenerator/shared/agents';
+import { isAllowed } from '@gruenerator/shared/products';
 
 import {
   agentNotebookDocIds,
@@ -22,6 +23,7 @@ import {
 import { contentTypesOf } from '../../../../agents/langgraph/ChatGraph/nodes/classifierFilters.js';
 import { lastUserText } from '../../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
 import { executeMultiDocFanout } from '../../../../agents/langgraph/ChatGraph/nodes/searchNode.js';
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { namedProjectDocs } from '../../../../services/groups/projectCollabDocs.js';
 import { McpServerRegistry } from '../../../../services/mcp/McpServerRegistry.js';
 import { createLogger } from '../../../../utils/logger.js';
@@ -579,6 +581,14 @@ export async function assembleToolCatalog(
   // abgefangen, nie ausgeführt.
   if (threadId != null && isLoopAskHumanEnabled()) {
     tools.ask_human = makeAskHumanTool();
+  }
+
+  // Nach allem Montieren, auch der Konnektoren: was das Produkt nicht führt,
+  // gibt es in diesem Turn nicht. Die Lader unten zählen nicht dazu.
+  if (CURRENT_PRODUCT.chatTools !== null) {
+    for (const name of Object.keys(tools)) {
+      if (!isAllowed(CURRENT_PRODUCT.chatTools, name)) delete tools[name];
+    }
   }
 
   // NACH allem Montieren: der Umfang schneidet gegen die

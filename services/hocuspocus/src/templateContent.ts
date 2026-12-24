@@ -1,3 +1,5 @@
+import { NEUTRAL_TEMPLATES } from '@gruenerator/shared/neutral-templates';
+
 /**
  * Simplified template HTML for server-side Yjs injection.
  * Intentionally stripped-down: inline marks (bold, italic), blockquotes,
@@ -5,7 +7,7 @@
  * Checkboxes (<input type="checkbox">) in <li> items are converted to checkListItem blocks.
  * Full rich templates live in packages/docs/src/lib/templates.ts (frontend only).
  */
-export const TEMPLATE_CONTENT: Record<string, string> = {
+const PARTY_TEMPLATE_CONTENT: Record<string, string> = {
   antrag: `
 <h1>Klimaneutrale Mobilität in Musterstadt bis 2035</h1>
 <h2>Antragstellende</h2>
@@ -107,3 +109,13 @@ export const TEMPLATE_CONTENT: Record<string, string> = {
 <p> | | | </p>
 <p> | | | </p>`,
 };
+
+export const TEMPLATE_CONTENT: Record<string, string> =
+  process.env.PRODUCT === 'greendesk'
+    ? Object.fromEntries(
+        Object.keys(PARTY_TEMPLATE_CONTENT).map((id) => [
+          id,
+          NEUTRAL_TEMPLATES[id]?.content ?? PARTY_TEMPLATE_CONTENT[id],
+        ])
+      )
+    : PARTY_TEMPLATE_CONTENT;

@@ -21,9 +21,11 @@ import {
   ToolChoiceViolationError,
 } from 'ai';
 
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { GEMMA_31B_ON_MELIOUS } from '../../../../services/ai/gemmaHosts.js';
 import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
 import { type AiReasoning } from '../../../../services/ai/types.js';
+import { productVoice } from '../../../../services/chat/productVoice.js';
 import { classifyProviderError } from '../../../../services/providers/providerErrors.js';
 import { buildAiTelemetry } from '../../../../services/telemetry/langfuseTelemetry.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
@@ -328,6 +330,8 @@ const phaseTelemetry = (phase: 'unified' | 'synth') => {
   return telemetry ? { experimental_telemetry: telemetry } : {};
 };
 
+const VOICE = productVoice(CURRENT_PRODUCT, 'de-DE');
+
 /** Injected via prepareStep's `system` override on the force-finish step
  *  (LobeHub pattern: strip tools AND tell the model why, instead of a bare
  *  toolChoice:'none' it can't interpret). */
@@ -343,7 +347,7 @@ export const ARTIFACT_FINISH_SYSTEM_SUFFIX =
 /** Tool rules of the loop. Every rule line is preceded by a newline. */
 export const TOOL_USE_RULES: string = [
   '',
-  '- Für grüne Positionen, Programme und Beschlüsse ZUERST gruenerator_search (interne Dokumente). Nutze die Websuche NUR, wenn die internen Dokumente die Frage nicht abdecken oder es um tagesaktuelle Ereignisse/Zahlen geht — NICHT parallel oder auf Vorrat. Bei Fragen OHNE Parteibezug (Allgemeinwissen, Personen, Ereignisse, Zahlen) suchst du DIREKT im Web — gruenerator_search kennt ausschließlich Parteidokumente.',
+  VOICE.searchRule,
   '- Verlass dich NICHT auf dein eigenes Wissen — belege mit Tools.',
   // Live am 02.08.2026: eine Rückfrage zu einer eingefügten Fallstudie löste
   // `web_search "Projekt GrünMobil Mobilitätsprojekt Pilotgebiet Budget"` aus —
@@ -351,7 +355,7 @@ export const TOOL_USE_RULES: string = [
   // Konstruktion nur Fremdes liefern, und genau das landete in der Antwort.
   '- PRÜFE ZUERST das Material im Gespräch: eingefügter Text, Anhänge, ein geöffnetes Dokument, Quellen aus früheren Turns. Steht die gefragte Angabe dort wirklich (nicht nur ihr Thema), antworte DARAUS und suche NICHT. Suche nur nach Fakten, die dieses Material gar nicht enthalten KANN (tagesaktuelle Zahlen, externe Ereignisse). Nach einem Namen, den es nur in diesem Gespräch gibt — ein internes Projekt, ein zitierter Entwurf, eine erfundene Fallstudie — suchst du NIE.',
   '- scrape_url NUR für URLs, die tatsächlich in Suchergebnissen erscheinen — rate keine Adressen.',
-  '- Wenn der*die Nutzer*in ausdrücklich eine ERSTELLUNG wünscht (z.B. ein Sharepic, Bild, eine Präsentation, Tabelle, ein Dokument, ein Explainable oder ein Board), MUSST du das passende Erstellungs-Tool (z.B. sharepic / generate_image / create_presentation / create_sheet / create_document / create_explainable / create_board) in dieser Phase aufrufen — recherchiere zuerst die Fakten, dann rufe das Tool mit dem belegten, konkreten Auftrag auf. Verweigere die Erstellung NICHT.',
+  VOICE.creationRule,
 ].join('\n');
 
 /**
@@ -362,8 +366,7 @@ export const TOOL_USE_RULES: string = [
  * im Web recherchieren …?" (09.11.2026). Die werkzeuglosen Schreiber
  * (Split, Reparatur, Einzeldurchlauf) behalten `NO_CAPABILITY_DENIAL_RULE`.
  */
-export const CAPABILITY_RULE =
-  'Du hast Werkzeuge; der Grünerator erstellt Sharepics, KI-Bilder, Präsentationen, Dokumente, Tabellen und Boards. Behaupte NIE, du hättest keine Werkzeuge oder Zugriffe, seist „nur ein Textmodell“ oder könntest keine Grafiken erstellen; biete NIE ein Text-Konzept/Storyboard als Ersatz für eine echte Präsentation, Tabelle oder ein Dokument an. Fehlt dir eine Angabe, schlage sie jetzt mit dem passenden Werkzeug nach, statt anzubieten, es zu tun. Suchen unter FRÜHERE SUCHEN IN DIESEM GESPRÄCH hast du ausgeführt — leugne sie nie. Wurde eine Grafik gewünscht und ist keine entstanden, stelle EINE Schlussfrage mit „?“ („Soll ich daraus ein Sharepic machen?“, nie „Gib Bescheid“), nur für Sharepic, Präsentation, Dokument oder Tabelle; Druckprodukte (Flyer, Postkarte) baust du nicht und bietest sie nie an.';
+export const CAPABILITY_RULE = VOICE.capabilityRule;
 
 /** What the loop model is told about writing the answer. The tool-less repair
  *  writer has its own prompt (`buildRepairSystem`). */
@@ -1178,8 +1181,7 @@ const PLAN_ANNOUNCEMENT_RE =
  * failure and coaches the retry of a request we deliberately refused (observed
  * live on the fabricated-quote turn). A decline is an outcome, not an error.
  */
-export const SYNTH_REFUSAL_TEXT =
-  'Diese Anfrage setze ich nicht um — sie widerspricht den inhaltlichen Regeln des Grünerators, etwa erfundene Zitate, erfundene Quellen oder ausgrenzende Aussagen. Für ein anderes Anliegen bin ich gern da.';
+export const SYNTH_REFUSAL_TEXT = `Diese Anfrage setze ich nicht um — sie widerspricht den inhaltlichen Regeln ${CURRENT_PRODUCT.partyMembership ? 'des Grünerators' : `von ${CURRENT_PRODUCT.name}`}, etwa erfundene Zitate, erfundene Quellen oder ausgrenzende Aussagen. Für ein anderes Anliegen bin ich gern da.`;
 
 /**
  * Retry nudges for an INVALID accepted answer (see `validateAnswer`). The
