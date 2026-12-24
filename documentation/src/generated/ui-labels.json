@@ -368,10 +368,25 @@
     "subtitle": "Der Grünerator fürs Handy",
     "path": "/apps"
   },
+  "menu.chat": {
+    "title": "Chat",
+    "subtitle": "Fragen stellen und Texte schreiben",
+    "path": "/chat"
+  },
+  "menu.dokumente": {
+    "title": "Dokumente",
+    "subtitle": "Dokumente, Tabellen und Boards",
+    "path": "/docs"
+  },
   "menu.grueneratoren": {
     "title": "Grüneratoren",
     "subtitle": "Deine KI-Grüneratoren",
     "path": "/grueneratoren"
+  },
+  "menu.notebooks": {
+    "title": "Notebooks",
+    "subtitle": "Quellen sammeln und befragen",
+    "path": "/notebooks"
   },
   "menu.sites": {
     "title": "Sites",

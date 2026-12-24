@@ -91,7 +91,10 @@ function parseTriggerPaths(event) {
   return paths;
 }
 
-/** Jeder build-*-Job nennt Filter-Ergebnis, Dockerfile (`file:`) und Build-Kontext. */
+/**
+ * Jeder build-*-Job nennt Filter-Ergebnis, Dockerfile (`file:`) und Build-Kontext.
+ * Ein Job, der nur von Hand startet, hat keinen Filter: ihn löst keine Änderung aus.
+ */
 function parseJobs() {
   const jobs = [];
   let current = null;
@@ -103,6 +106,11 @@ function parseJobs() {
       continue;
     }
     if (!current) continue;
+    if (/^ {4}if: github\.event_name == 'workflow_dispatch' && /.test(line)) {
+      jobs.pop();
+      current = null;
+      continue;
+    }
     const filter = /needs\.detect-changes\.outputs\.([\w-]+) == 'true'/.exec(line);
     if (filter && !current.filter) current.filter = filter[1];
     const file = /^\s+file: (\S+)\s*$/.exec(line);

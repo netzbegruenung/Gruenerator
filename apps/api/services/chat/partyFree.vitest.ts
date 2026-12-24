@@ -22,7 +22,11 @@ vi.mock('../user/textFormRepository.js', () => ({
 
 const { NEUTRAL_TEMPLATES } = await import('@gruenerator/shared/neutral-templates');
 const { SKILLS, isSkillOfProduct } = await import('@gruenerator/shared/agents');
-const { templates } = await import('@gruenerator/docs/templates');
+// By file URL: the API does not depend on the docs package, and its tsconfig
+// takes no sources from outside apps/api.
+const { templates } = (await import(
+  new URL('../../../../packages/docs/src/lib/templates.ts', import.meta.url).href
+)) as { templates: { id: string }[] };
 const { buildSystemMessage } =
   await import('../../agents/langgraph/ChatGraph/nodes/respondNode.js');
 const { buildDraftPromptGeneral, buildDraftPromptGrundsatz } =

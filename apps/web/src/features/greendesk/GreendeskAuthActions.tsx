@@ -1,9 +1,12 @@
 import { GREENDESK_LOGIN_PROVIDER, signInWithProvider } from '@gruenerator/shared/auth';
-import { Button } from '@gruenerator/ui';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useInstantAuth } from '../../hooks/useAuth';
+
+const REDIRECTING = 'Weiterleitung zur Anmeldung…';
+const FAILED = 'Die Anmeldung ließ sich nicht starten. Bitte versuche es noch einmal.';
 
 const AUTH_BASE_URL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
@@ -20,6 +23,9 @@ export const GreendeskAuthButton = ({
 }) => {
   const { setLoginIntent } = useInstantAuth();
   const [state, setState] = useState<'idle' | 'redirecting' | 'failed'>('idle');
+
+  useAnnouncement(state === 'redirecting' ? REDIRECTING : '');
+  useAnnouncement(state === 'failed' ? FAILED : '', 'assertive');
 
   const start = () => {
     setState('redirecting');
@@ -45,15 +51,9 @@ export const GreendeskAuthButton = ({
         {label}
       </Button>
       {state === 'redirecting' && (
-        <p role="status" className="m-0 text-sm text-muted-foreground">
-          Weiterleitung zur Anmeldung…
-        </p>
+        <p className="m-0 text-sm text-muted-foreground">{REDIRECTING}</p>
       )}
-      {state === 'failed' && (
-        <p role="alert" className="m-0 text-sm text-red-700 dark:text-red-300">
-          Die Anmeldung ließ sich nicht starten. Bitte versuche es noch einmal.
-        </p>
-      )}
+      {state === 'failed' && <p className="m-0 text-sm text-red-700 dark:text-red-300">{FAILED}</p>}
     </div>
   );
 };

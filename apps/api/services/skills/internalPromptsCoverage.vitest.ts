@@ -19,6 +19,7 @@ vi.mock('../../utils/logger.js', () => ({
 
 vi.mock('@gruenerator/shared/agents', () => ({
   SKILLS: [{ mention: 'antrag' }, { mention: 'instagram' }],
+  isSkillOfProduct: () => true,
 }));
 
 let root: string;
