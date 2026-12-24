@@ -1,6 +1,6 @@
 /**
  * Who sees which meeting, against a real Postgres: the access rules live in SQL.
- * Runs only with `MIGRATIONS_TEST_DATABASE_URL` (CI job „Tests").
+ * Runs only with `MIGRATIONS_TEST_DATABASE_URL` (CI job „Tests"), in a database of its own.
  */
 import { randomUUID } from 'node:crypto';
 
@@ -105,9 +105,15 @@ const join = (group: string, user: string, active = true) =>
   );
 
 describe.skipIf(!url)('meetings', () => {
+  const dbName = `meetings_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
-    await runMigrations(pool);
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
+    expect(await runMigrations(pool)).toBe(true);
     for (const id of [OWNER, FRIEND, STRANGER]) {
       await query(`INSERT INTO profiles (id, display_name, email) VALUES ($1, $2, $3)`, [
         id,
@@ -130,9 +136,9 @@ describe.skipIf(!url)('meetings', () => {
   }, 120_000);
 
   afterAll(async () => {
-    await query('DELETE FROM groups WHERE id = ANY($1)', [[PROJECT, SYSTEM]]);
-    await query('DELETE FROM profiles WHERE id = ANY($1)', [[OWNER, FRIEND, STRANGER]]);
-    await pool.end();
+    await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
 
   beforeEach(async () => {
