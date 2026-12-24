@@ -6,7 +6,8 @@
  *
  *   node scripts/pack-desktop-ota.mjs <out dir>
  *
- * Needs TAURI_SIGNING_PRIVATE_KEY (and _PASSWORD), the key of the app updater.
+ * Needs TAURI_SIGNING_PRIVATE_KEY (and _PASSWORD). In CI that is the secret
+ * DESKTOP_OTA_SIGNING_KEY, whose public half is PUBLIC_KEY in ota.rs.
  * Writes <out dir>/api-<n>/latest.json and the package next to it. `n` is
  * `nativeApi` in compat.json: apps built with another number do not see it.
  */

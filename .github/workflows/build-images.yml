@@ -304,10 +304,11 @@ jobs:
           VITE_API_BASE_URL: https://gruenerator.eu/api
         run: pnpm --filter @gruenerator/web build:app
 
+      # A key of its own: the one of the app updater signs whole apps.
       - name: Pack and sign
         env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_KEY_PASSWORD }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.DESKTOP_OTA_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.DESKTOP_OTA_SIGNING_KEY_PASSWORD }}
         run: node apps/web/scripts/pack-desktop-ota.mjs "$RUNNER_TEMP/desktop-ota"
 
       - uses: actions/upload-artifact@v7

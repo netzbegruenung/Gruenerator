@@ -38,6 +38,10 @@ use tauri_plugin_hotswap::{
 
 const ENDPOINT: &str = "https://gruenerator.eu/desktop-ota/{{channel}}/latest.json";
 
+/// Signs frontend packages and nothing else (secret `DESKTOP_OTA_SIGNING_KEY`). The key
+/// of the app updater signs whole apps and stays out of the web deploy.
+const PUBLIC_KEY: &str = "RWQjJR6fSsKiEoNANDaXW+o5CqhFyOGMLlk+8eDRcRtgJSQbpqbCSErG";
+
 /// Commit time of the frontend inside this app, set by the release workflow.
 /// Local builds have none and never replace their own frontend.
 const EMBEDDED_SEQUENCE: Option<&str> = option_env!("GRUENERATOR_OTA_SEQUENCE");
@@ -69,10 +73,9 @@ pub fn install(builder: Builder<Wry>, mut context: Context<Wry>) -> (Builder<Wry
 
     let compat: Compat = serde_json::from_str(include_str!("../../../web/desktop-ota/compat.json"))
         .expect("apps/web/desktop-ota/compat.json is not valid");
-    let public_key = updater_public_key(&context);
     let packages = Packages {
         base_dir: base_dir.clone(),
-        public_key: public_key.clone(),
+        public_key: PUBLIC_KEY.to_owned(),
         channel: format!("api-{}", compat.native_api),
         embedded,
     };
@@ -85,7 +88,7 @@ pub fn install(builder: Builder<Wry>, mut context: Context<Wry>) -> (Builder<Wry
     };
     let embedded_assets: Arc<dyn Assets<Wry>> = Arc::from(context.set_assets(Box::new(NoAssets)));
     context.set_assets(Box::new(SharedAssets(embedded_assets.clone())));
-    let (plugin, mut context) = HotswapBuilder::new(public_key)
+    let (plugin, mut context) = HotswapBuilder::new(PUBLIC_KEY)
         .resolver(resolver)
         .rollback_policy(RollbackPolicyKind::EmbeddedOnly)
         .channel(packages.channel.clone())
@@ -232,17 +235,6 @@ impl Assets<Wry> for NoAssets {
     fn csp_hashes(&self, _html_path: &AssetKey) -> Box<dyn Iterator<Item = CspHash<'_>> + '_> {
         Box::new(std::iter::empty())
     }
-}
-
-/// The key of the app updater, which signs both kinds of update. The updater
-/// takes the whole key file in base64, the plugin only its last line.
-fn updater_public_key(context: &Context<Wry>) -> String {
-    context.config().plugins.0["updater"]["pubkey"]
-        .as_str()
-        .and_then(|encoded| STANDARD.decode(encoded).ok())
-        .and_then(|bytes| String::from_utf8(bytes).ok())
-        .and_then(|file| file.lines().last().map(str::to_owned))
-        .expect("plugins.updater.pubkey is not a minisign key")
 }
 
 /// Waits briefly, because a restart overlaps with the instance that is quitting.
@@ -465,6 +457,16 @@ mod tests {
 
         assert_eq!(current(dir.path()), "seq-2");
         assert!(!dir.path().join("seq-9").exists());
+    }
+
+    #[test]
+    fn has_a_key_of_its_own() {
+        assert!(PublicKey::from_base64(PUBLIC_KEY).is_ok());
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        let updater = config["plugins"]["updater"]["pubkey"].as_str().unwrap();
+        let updater = String::from_utf8(STANDARD.decode(updater).unwrap()).unwrap();
+        assert_ne!(updater.lines().last(), Some(PUBLIC_KEY));
     }
 
     const KEY: &str = "RWT33QDpwreNnW+8d37RUrj1zkGjyolOC4KHcZaTMLa2wHQvop/my6bM";
