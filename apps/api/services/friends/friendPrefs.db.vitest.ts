@@ -182,6 +182,56 @@ describe.skipIf(!url)('friend_prefs gegen Postgres', () => {
     expect((await getFriendPrefs(USER, 'social')).platforms).toEqual(['instagram']);
   });
 
+  const briefingSwitch = (on: boolean) =>
+    pool.query(`UPDATE profiles SET proactive_briefing_enabled = $2 WHERE id = $1`, [USER, on]);
+
+  it('nimmt den alten Briefing-Schalter als Vorgabe, solange nichts gespeichert ist', async () => {
+    for (const on of [true, false]) {
+      await briefingSwitch(on);
+      expect(await getFriendPrefs(USER, 'assistenz')).toEqual({
+        ...FRIEND_PREF_DEFAULTS.assistenz,
+        proactive: on,
+      });
+    }
+    // Eine andere Änderung legt die Zeile an und behält den Wert.
+    await briefingSwitch(true);
+    expect((await updateFriendPrefs(USER, 'assistenz', { lagebild: false })).proactive).toBe(true);
+    // Ab jetzt zählt nur die Zeile.
+    await briefingSwitch(false);
+    expect((await getFriendPrefs(USER, 'assistenz')).proactive).toBe(true);
+    await updateFriendPrefs(USER, 'assistenz', { proactive: false });
+    await briefingSwitch(true);
+    expect((await getFriendPrefs(USER, 'assistenz')).proactive).toBe(false);
+  });
+
+  it('legt die neue Zeile ausgeschaltet an, wenn der Schalter aus ist', async () => {
+    await briefingSwitch(false);
+    expect((await updateFriendPrefs(USER, 'assistenz', { email: true })).proactive).toBe(false);
+  });
+
+  it('speichert Groalas Felder und lehnt Solis und das Projekt ab', async () => {
+    expect(
+      await saveFriendSettings({ id: USER }, 'assistenz', {
+        runHour: 5,
+        push: false,
+        weekdays: [1, 3],
+        recap: false,
+      })
+    ).toEqual({ ok: true });
+    expect(await getFriendPrefs(USER, 'assistenz')).toMatchObject({
+      runHour: 5,
+      push: false,
+      weekdays: [1, 3],
+      recap: false,
+    });
+    for (const body of [{ sharepic: true }, { projectId: null }]) {
+      expect(await saveFriendSettings({ id: USER }, 'assistenz', body)).toMatchObject({
+        ok: false,
+        status: 400,
+      });
+    }
+  });
+
   it('nimmt den Body der ausgelieferten App', async () => {
     expect(await saveFriendSettings({ id: USER }, 'social', { proactive: false })).toEqual({
       ok: true,

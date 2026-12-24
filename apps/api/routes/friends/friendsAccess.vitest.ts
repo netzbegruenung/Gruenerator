@@ -82,4 +82,10 @@ describe('Zugang je Friend', () => {
     isInstanceAdmin.mockResolvedValue(true);
     expect(await listedIds({ known: 'social,zukunft' })).toEqual(['social']);
   });
+
+  it('nennt Groala nie ohne known', async () => {
+    isInstanceAdmin.mockResolvedValue(true);
+    expect(await listedIds({})).toEqual(['social']);
+    expect(await listedIds({ known: 'social,assistenz' })).toEqual(['social', 'assistenz']);
+  });
 });

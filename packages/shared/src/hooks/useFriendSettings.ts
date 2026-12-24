@@ -13,6 +13,7 @@ import {
   type FriendProjectDefaultsBody,
   type FriendSettingsBody,
   type FriendSettingsResponse,
+  type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
@@ -39,7 +40,7 @@ export const friendFolderKey = (folder: FriendCloudFolder) =>
   `${folder.connectionId}|${folder.path}`;
 
 /** Was gilt, wenn das eigene Feld leer bleibt: erst das Projekt, dann die Rollen. */
-export function friendFallbacks(settings: FriendSettingsResponse): FriendFallbacks {
+export function friendFallbacks(settings: SocialFriendSettingsResponse): FriendFallbacks {
   const fromProject = settings.project?.defaults ?? null;
   const roles = settings.suggestions ?? null;
   return {

@@ -1,7 +1,8 @@
 /**
  * Die Einstellungen eines Friends je Person (`friend_prefs`): was jeder Friend
  * hat, steht in Spalten, was nur er hat, als geprüftes JSON in `own`. Fehlt die
- * Zeile, gelten `FRIEND_PREF_DEFAULTS`.
+ * Zeile, gelten `FRIEND_PREF_DEFAULTS`; bei Groala folgt „Meldet sich von selbst"
+ * dann dem alten Schalter fürs Tagesbriefing (`profiles.proactive_briefing_enabled`).
  *
  * „Meldet sich von selbst" abschalten kann die Person (`user`) oder die
  * Fehlerbremse nach wiederholten Fehlschlägen (`failures`); einschalten nur die
@@ -48,7 +49,20 @@ export const FRIEND_PREF_DEFAULTS: { [F in FriendId]: FriendPrefsOf<F> } = {
     postsFor: null,
     account: null,
   },
+  assistenz: {
+    ...SHARED_DEFAULTS,
+    // Ohne Zeile gilt der Schalter im Profil.
+    proactive: false,
+    readBoards: true,
+    lagebild: true,
+    partyNews: true,
+    recap: true,
+  },
 };
+
+/** Wessen „Meldet sich von selbst" ohne Zeile dem Briefing-Schalter im Profil folgt. */
+const followsBriefingSwitch = (friendId: FriendId): boolean => friendId === 'assistenz';
+const BRIEFING_SWITCH = `SELECT proactive_briefing_enabled FROM profiles WHERE id = $1`;
 
 const COLUMNS = {
   proactive: 'proactive',
@@ -97,7 +111,15 @@ export async function getFriendPrefs<F extends FriendId>(
     `SELECT ${SELECTED} FROM friend_prefs WHERE user_id = $1 AND friend_id = $2`,
     [userId, friendId]
   )) as PrefsRow[];
-  return rows[0] ? fromRow(friendId, rows[0]) : FRIEND_PREF_DEFAULTS[friendId];
+  if (rows[0]) return fromRow(friendId, rows[0]);
+  if (!followsBriefingSwitch(friendId)) return FRIEND_PREF_DEFAULTS[friendId];
+  const profile = (await getPostgresInstance().query(BRIEFING_SWITCH, [userId])) as Array<{
+    proactive_briefing_enabled: boolean | null;
+  }>;
+  return {
+    ...FRIEND_PREF_DEFAULTS[friendId],
+    proactive: profile[0]?.proactive_briefing_enabled === true,
+  };
 }
 
 /** Ein leerer Text heißt „nicht gesetzt" — dann gilt wieder der Vorschlag aus den Rollen. */
@@ -132,16 +154,23 @@ export async function updateFriendPrefs<F extends FriendId>(
 
   const keys = Object.keys(COLUMNS) as Array<keyof typeof COLUMNS>;
   // Eine neue Zeile bekommt die Vorgaben des Friends, nicht die der Spalten.
+  const fromProfile = followsBriefingSwitch(friendId);
   const inserted = keys.map((key) => {
+    if (key === 'proactive' && fromProfile && !(key in given)) return null;
     const value = key in given ? given[key] : defaults[key];
     return key === 'cloudFolders' ? JSON.stringify(value) : value;
   });
   const changed = keys.filter((key) => key in given).map((key) => COLUMNS[key]);
   const columns = ['user_id', 'friend_id', ...Object.values(COLUMNS), 'own'];
   const values = [userId, friendId, ...inserted, JSON.stringify(newOwn)];
+  const placeholders = values.map((_, i) =>
+    fromProfile && columns[i] === 'proactive'
+      ? `COALESCE($${i + 1}::boolean, (${BRIEFING_SWITCH}), FALSE)`
+      : `$${i + 1}`
+  );
   const rows = (await getPostgresInstance().query(
     `INSERT INTO friend_prefs (${columns.join(', ')}, updated_at)
-     VALUES (${values.map((_, i) => `$${i + 1}`).join(', ')}, NOW())
+     VALUES (${placeholders.join(', ')}, NOW())
      ON CONFLICT (user_id, friend_id) DO UPDATE SET
        ${changed.map((column) => `${column} = EXCLUDED.${column}, `).join('')}
        own = friend_prefs.own || $${values.length + 1}::jsonb,

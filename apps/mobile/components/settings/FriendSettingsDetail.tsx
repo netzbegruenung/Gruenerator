@@ -15,8 +15,8 @@ import {
   type FriendLandesverband,
   type FriendPlatform,
   type FriendSettingsBody,
-  type FriendSettingsResponse,
   type FriendTone,
+  type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
 import { friendFallbacks, friendFolderKey, useFriendSettings } from '@gruenerator/shared/hooks';
 import { getSettingsEntry } from '@gruenerator/shared/settings';
@@ -88,6 +88,9 @@ export function FriendSettingsDetail({
       <ActivityIndicator color={colors.primary[600]} />
     );
   }
+
+  // Groalas Einstellungen bekommen eine eigene Ansicht; alles Weitere hier ist Solis.
+  if (data.friendId === 'assistenz') return null;
 
   const set = (patch: FriendSettingsBody) => save.mutate(patch);
   // A picker page saves and returns: the choice is the whole point of the page.
@@ -220,7 +223,7 @@ function FriendSettingsMain({
   onOpenPane,
 }: {
   friendId: FriendId;
-  settings: FriendSettingsResponse;
+  settings: SocialFriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
   onOpenPane: (pane: FriendSettingsPane) => void;
 }) {

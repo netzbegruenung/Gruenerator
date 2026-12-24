@@ -13,14 +13,29 @@ import {
   type FriendId,
   type FriendSummary,
 } from '@gruenerator/contracts';
-import { getFriend, getSystemAgent } from '@gruenerator/shared/agents';
+import {
+  getFriend,
+  getSystemAgent,
+  isFriendAgentId,
+  type FriendDefinition,
+} from '@gruenerator/shared/agents';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { createLogger } from '../../utils/logger.js';
 
+import { canUseFriend, type FriendUser } from './friendAccess.js';
 import { getFriendPrefs } from './friendPrefs.js';
 
 export { FRIEND_PROACTIVE_INTENT };
+
+const log = createLogger('friends:thread');
+
+const DEFAULT_AGENT = 'gruenerator-universal';
+
+/** Steht nur da, solange Groalas Tagesbriefing aus ist. */
+const BRIEFING_OFFER =
+  'Wenn du magst, schreibe ich dir morgens ein Tagesbriefing: was auf deinen Boards fällig ist und was gerade los ist. Einschalten kannst du es in den Einstellungen unter „Friends“.';
 
 export interface FriendThread {
   threadId: string;
@@ -48,12 +63,15 @@ export async function findFriendThread(
   return row ? { threadId: row.id, slugSuffix: row.slug_suffix, threadTitle: row.title } : null;
 }
 
-function greetingOf(friendId: FriendId): string {
+async function greetingOf(userId: string, friendId: FriendId): Promise<string> {
   const friend = getFriend(friendId);
-  return (
+  const greeting =
     getSystemAgent(friend.agentId)?.openingMessage ??
-    `Hi! Ich bin ${friend.title}, dein ${friend.subtitle}.`
-  );
+    `Hi! Ich bin ${friend.title}, dein ${friend.subtitle}.`;
+  if (friendId !== 'assistenz' || (await getFriendPrefs(userId, friendId)).proactive) {
+    return greeting;
+  }
+  return `${greeting}\n\n${BRIEFING_OFFER}`;
 }
 
 export async function ensureFriendThread(
@@ -64,6 +82,7 @@ export async function ensureFriendThread(
   if (existing) return existing;
 
   const friend = getFriend(friendId);
+  const greeting = await greetingOf(userId, friendId);
   const db = getPostgresInstance();
   const created = await db.transaction(async (client) => {
     for (let attempt = 0; attempt < 5; attempt++) {
@@ -79,7 +98,7 @@ export async function ensureFriendThread(
         await client.query(
           `INSERT INTO chat_messages (thread_id, role, content, tool_results, user_id)
            VALUES ($1, 'assistant', $2, $3, NULL)`,
-          [thread.id, greetingOf(friendId), JSON.stringify({ intent: 'friend_greeting', friendId })]
+          [thread.id, greeting, JSON.stringify({ intent: 'friend_greeting', friendId })]
         );
         return thread;
       } catch (error) {
@@ -140,17 +159,43 @@ export async function listFriendSummaries(
   });
 }
 
-/**
- * The agent a turn in this thread must run as, if it is a friend thread. The
- * body's `agentId` is otherwise authoritative; a friend thread pins its agent so
- * the friend's persona and tools (`social_posts_lesen`) stay on whatever the
- * client sends.
- */
-export async function friendAgentForThread(threadId: string): Promise<string | null> {
+async function friendOfThread(threadId: string): Promise<FriendId | null> {
   const rows = (await getPostgresInstance().query(
     `SELECT friend_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
     [threadId]
   )) as Array<{ friend_id: string | null }>;
   const parsed = friendIdSchema.safeParse(rows[0]?.friend_id);
-  return parsed.success ? getFriend(parsed.data).agentId : null;
+  return parsed.success ? parsed.data : null;
+}
+
+/**
+ * Who answers a turn. The body's `agentId` is otherwise authoritative; a friend
+ * thread pins its agent so the friend's persona and tools stay on whatever the
+ * client sends. A friend agent the person may not use, or one sent outside its
+ * own thread, becomes the default agent. `threadId` is `null` for a new thread.
+ */
+export async function resolveFriendTurn({
+  threadId,
+  requestedAgentId,
+  user,
+}: {
+  threadId: string | null;
+  requestedAgentId: string | null;
+  user: FriendUser;
+}): Promise<{ friend: FriendDefinition | null; agentId: string | null }> {
+  const fallback = {
+    friend: null,
+    agentId: isFriendAgentId(requestedAgentId) ? DEFAULT_AGENT : requestedAgentId,
+  };
+  if (!threadId) return fallback;
+  try {
+    const friendId = await friendOfThread(threadId);
+    if (!friendId) return fallback;
+    if (!(await canUseFriend(user, friendId))) return { friend: null, agentId: DEFAULT_AGENT };
+    const friend = getFriend(friendId);
+    return { friend, agentId: friend.agentId };
+  } catch (err) {
+    log.warn(`Could not read the friend of the thread: ${(err as Error).message}`);
+    return fallback;
+  }
 }

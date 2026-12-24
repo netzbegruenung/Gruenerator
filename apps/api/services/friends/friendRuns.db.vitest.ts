@@ -298,6 +298,27 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     });
   });
 
+  it('nimmt ohne gewählte Uhrzeit den Beginn des Friends', async () => {
+    const at = async (hour: number) =>
+      (await dueCandidates(DAY, hour)).some((row) => row.user_id === USER);
+    expect(await at(7)).toBe(false);
+    expect(await at(8)).toBe(true);
+  });
+
+  it('wählt Groala nicht aus, solange es nichts zu bauen gibt', async () => {
+    await pool.query(
+      `INSERT INTO chat_threads (user_id, title, friend_id) VALUES ($1, 'G', 'assistenz')`,
+      [USER]
+    );
+    const due = await dueCandidates(DAY, 12);
+    expect(due.filter((row) => row.user_id === USER).map((row) => row.friend_id)).toEqual([
+      'social',
+    ]);
+    await pool.query(`DELETE FROM chat_threads WHERE user_id = $1 AND friend_id = 'assistenz'`, [
+      USER,
+    ]);
+  });
+
   it('waits for the chosen hour', async () => {
     await updateFriendPrefs(USER, 'social', { runHour: 14 });
     expect(await dueCandidates(DAY, 13)).not.toContainEqual(

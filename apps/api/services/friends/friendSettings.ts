@@ -47,7 +47,7 @@ export async function saveFriendSettings(
         : 'Dieser Wert ist für die Einstellung nicht möglich.'
     );
   }
-  const { projectId, ...patch } = parsed.data;
+  const { projectId, ...patch }: FriendSettingsBody = parsed.data;
   const { first, last } = FRIEND_RUN_HOURS[friendId];
   if (typeof patch.runHour === 'number' && (patch.runHour < first || patch.runHour > last)) {
     return refused(`Die Uhrzeit muss zwischen ${first} und ${last} Uhr liegen.`);

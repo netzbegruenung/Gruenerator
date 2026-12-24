@@ -12,7 +12,7 @@
 import {
   FRIEND_LANDESVERBAND_LABELS,
   type FriendLandesverband,
-  type FriendSettingsResponse,
+  type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
 import { type UserRole } from '@gruenerator/shared/roles';
 
@@ -70,7 +70,7 @@ export function postsForFromRoles(roles: readonly RoleInput[]): string[] {
   return [...new Set(roles.map(postsForRole).filter((v): v is string => v !== null))];
 }
 
-export type FriendRoleSuggestions = FriendSettingsResponse['suggestions'];
+export type FriendRoleSuggestions = SocialFriendSettingsResponse['suggestions'];
 
 export function suggestionsFromRoles(roles: readonly RoleInput[]): FriendRoleSuggestions {
   return { landesverband: landesverbandFromRoles(roles), postsFor: postsForFromRoles(roles) };

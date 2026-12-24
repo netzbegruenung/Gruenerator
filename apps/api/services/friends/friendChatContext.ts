@@ -16,6 +16,7 @@ import { withTimeout } from '../../utils/withTimeout.js';
 import { listMyOpenCards, type MyOpenCard } from '../boards/myOpenCards.js';
 import { listAllCloudRoots } from '../files/index.js';
 
+import { canUseFriend } from './friendAccess.js';
 import { getFriendPrefs } from './friendPrefs.js';
 import { cloudRootLabel } from './friendSources.js';
 
@@ -27,6 +28,9 @@ const FOLDERS_MAX = 10;
 const TITLE_MAX = 120;
 
 export interface FriendChatContext {
+  friendId: FriendId;
+  /** Ob die Person Soli benutzen darf: nur dann verweist ein anderer Friend für Posts dorthin. */
+  hasSocial: boolean;
   cards: MyOpenCard[];
   /** Anzeigenamen der verbundenen Ordner und Ablagen. */
   folders: string[];
@@ -46,7 +50,7 @@ export async function loadFriendChatContext(
   userId: string,
   friendId: FriendId
 ): Promise<FriendChatContext> {
-  const [cards, folders, connectorId] = await Promise.all([
+  const [cards, folders, connectorId, hasSocial] = await Promise.all([
     safe<MyOpenCard[]>('cards', [], async () =>
       (await listMyOpenCards(userId)).slice(0, CARDS_MAX)
     ),
@@ -61,15 +65,23 @@ export async function loadFriendChatContext(
       null,
       async () => (await getFriendPrefs(userId, friendId)).connectorId
     ),
+    safe('social access', false, () => canUseFriend({ id: userId }, 'social')),
   ]);
-  return { cards, folders, connectorId };
+  return { friendId, hasSocial, cards, folders, connectorId };
 }
 
 const oneLine = (text: string) => text.replace(/\s+/g, ' ').trim().slice(0, TITLE_MAX);
 
-/** Der Prompt-Abschnitt; leer außerhalb eines Friend-Chats oder ohne Karten und Ordner. */
-export function formatFriendContext(context: FriendChatContext | null | undefined): string {
-  if (!context) return '';
+/** Wohin Bitten um Posts gehen; nur für Groala, Soli schreibt sie selbst. */
+function postsSection({ friendId, hasSocial }: FriendChatContext): string {
+  if (friendId !== 'assistenz') return '';
+  const rule = hasSocial
+    ? 'Die Person hat auch Soli, den Social-Media-Friend. Bittet sie um Posts für Social Media, verweise sie in den Chat mit Soli.'
+    : 'Posts für Social Media schreibst du selbst, mit dem passenden Rezept.';
+  return `\n\n## POSTS FÜR SOCIAL MEDIA\n\n${rule}`;
+}
+
+function workSection(context: FriendChatContext): string {
   const parts: string[] = [];
   if (context.cards.length > 0) {
     const lines = context.cards.map(
@@ -83,4 +95,9 @@ export function formatFriendContext(context: FriendChatContext | null | undefine
   }
   if (parts.length === 0) return '';
   return `\n\n## WORAN DIE PERSON ARBEITET\n\n${embedUntrusted('eigene_inhalte', parts.join('\n\n'))}\n\nNimm das als Stoff, wenn es zur Bitte passt, und dräng es nicht auf. Was hier nicht steht, weißt du nicht: Behaupte nichts über den Inhalt einer Karte oder eines Ordners, den du nicht gelesen hast.`;
+}
+
+/** Die Prompt-Abschnitte eines Friend-Chats; leer außerhalb davon. */
+export function formatFriendContext(context: FriendChatContext | null | undefined): string {
+  return context ? workSection(context) + postsSection(context) : '';
 }

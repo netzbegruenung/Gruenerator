@@ -10,7 +10,7 @@ import { sharepicVariantSchema } from './chatStreamEvents.js';
 import { topicCategorySchema } from './monitor.js';
 
 /** F0: stored in `chat_threads.friend_id` and `friend_runs.friend_id`. Additive only. */
-export const friendIdSchema = z.enum(['social']);
+export const friendIdSchema = z.enum(['social', 'assistenz']);
 export type FriendId = z.infer<typeof friendIdSchema>;
 
 /** What a proactive run decided. `failed` = the run broke, nothing was posted. */
@@ -177,6 +177,7 @@ export type FriendTone = z.infer<typeof friendToneSchema>;
  */
 export const FRIEND_RUN_HOURS: Record<FriendId, { first: number; last: number; start: number }> = {
   social: { first: 8, last: 19, start: 8 },
+  assistenz: { first: 5, last: 19, start: 7 },
 };
 const RUN_HOUR_BOUNDS = Object.values(FRIEND_RUN_HOURS);
 
@@ -237,9 +238,20 @@ export const socialOwnSettingsSchema = z.object({
   account: z.string().trim().max(60).nullable(),
 });
 
+/** What only the general assistant has: the parts of its daily briefing. */
+export const assistenzOwnSettingsSchema = z.object({
+  /** The day's situation. */
+  lagebild: z.boolean(),
+  /** News from the party. */
+  partyNews: z.boolean(),
+  /** A look back at the person's own work, with suggestions. */
+  recap: z.boolean(),
+});
+
 /** Each friend's own settings. */
 export const friendOwnSettingsSchemas = {
   social: socialOwnSettingsSchema,
+  assistenz: assistenzOwnSettingsSchema,
 } satisfies Record<FriendId, z.ZodObject>;
 
 /**
@@ -268,6 +280,13 @@ export const friendSettableSchemas = {
       projectId: friendProjectIdField,
     })
     .partial(),
+  assistenz: z
+    .strictObject({
+      ...friendSharedFields,
+      ...friendRhythmFields,
+      ...assistenzOwnSettingsSchema.shape,
+    })
+    .partial(),
 } satisfies Record<FriendId, z.ZodType<object>>;
 
 /** Any subset; older clients send only `{ proactive }`. */
@@ -276,6 +295,7 @@ export const friendSettingsBodySchema = z
     ...friendSharedFields,
     ...friendRhythmFields,
     ...socialOwnSettingsSchema.shape,
+    ...assistenzOwnSettingsSchema.shape,
     projectId: friendProjectIdField,
   })
   .partial();
@@ -295,8 +315,25 @@ export type FriendPrefsOf<F extends FriendId> = FriendPrefs &
 export const friendProjectOptionSchema = z.object({ id: z.string(), name: z.string() });
 export type FriendProjectOption = z.infer<typeof friendProjectOptionSchema>;
 
-/** What the settings answer carries next to the stored values. */
-const friendSettingsContextFields = {
+/** What every settings answer may carry next to the stored values. */
+const friendSettingsSourceFields = {
+  /**
+   * What the person has connected and may choose from. A chosen folder that is
+   * not reachable right now stays in the list, so saving does not drop it.
+   * Only in the GET answer: listing asks the connected stores live, so a save
+   * leaves it out and the client keeps what it has. Optional for older servers.
+   */
+  sources: z
+    .object({
+      cloudFolders: z.array(friendCloudFolderSchema.extend({ label: z.string() })),
+      calendarConnected: z.boolean(),
+      connectors: z.array(z.object({ id: z.string(), name: z.string() })),
+    })
+    .optional(),
+};
+
+/** What only Soli's answer carries: it posts for someone and works in one project. */
+const socialSettingsContextFields = {
   /**
    * Derived from the person's roles: what a run uses while `landesverband` or
    * `postsFor` is null, and what the settings offer. Optional for older servers.
@@ -323,19 +360,6 @@ const friendSettingsContextFields = {
     .optional(),
   /** Projects the friend can be linked to. Optional for older servers. */
   projectOptions: z.array(friendProjectOptionSchema).optional(),
-  /**
-   * What the person has connected and may choose from. A chosen folder that is
-   * not reachable right now stays in the list, so saving does not drop it.
-   * Only in the GET answer: listing asks the connected stores live, so a save
-   * leaves it out and the client keeps what it has. Optional for older servers.
-   */
-  sources: z
-    .object({
-      cloudFolders: z.array(friendCloudFolderSchema.extend({ label: z.string() })),
-      calendarConnected: z.boolean(),
-      connectors: z.array(z.object({ id: z.string(), name: z.string() })),
-    })
-    .optional(),
 };
 
 /** Soli's answer: flat, as shipped apps read it. `push` and `weekdays` do not act for it. */
@@ -345,16 +369,30 @@ const socialSettingsResponseSchema = z.object({
   ...friendSharedFields,
   ...socialOwnSettingsSchema.shape,
   pausedReason: friendPausedReasonSchema.nullable(),
-  ...friendSettingsContextFields,
+  ...socialSettingsContextFields,
+  ...friendSettingsSourceFields,
+});
+export type SocialFriendSettingsResponse = z.infer<typeof socialSettingsResponseSchema>;
+
+/** Groala's answer; Soli's fields are not in it. */
+const assistenzSettingsResponseSchema = z.object({
+  friendId: z.literal('assistenz'),
+  ...friendSharedFields,
+  ...friendRhythmFields,
+  ...assistenzOwnSettingsSchema.shape,
+  pausedReason: friendPausedReasonSchema.nullable(),
+  ...friendSettingsSourceFields,
 });
 
 /** Each friend's settings answer; its keys are the settings that friend knows. */
 export const friendSettingsResponseSchemas = {
   social: socialSettingsResponseSchema,
+  assistenz: assistenzSettingsResponseSchema,
 } satisfies Record<FriendId, z.ZodObject>;
 
 export const friendSettingsResponseSchema = z.discriminatedUnion('friendId', [
   socialSettingsResponseSchema,
+  assistenzSettingsResponseSchema,
 ]);
 export type FriendSettingsResponse = z.infer<typeof friendSettingsResponseSchema>;
 

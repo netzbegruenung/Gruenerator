@@ -1,9 +1,10 @@
 /**
  * Der Takt der proaktiven Friend-Läufe: alle zehn Minuten nachsehen, wer heute
- * noch keinen Lauf hatte, und den Lauf starten — erst ab 08:00 Europe/Berlin,
- * also nach dem nächtlichen Social-Sync (03:00 UTC) und nicht mitten in der
- * Nacht. Der Claim im Ledger (`friendLedger.ts`) hält auch, wenn mehrere
- * Cluster-Worker dieselbe Liste sehen.
+ * noch keinen Lauf hatte, und den Lauf starten — je Friend erst ab seinem
+ * Beginn (`FRIEND_RUN_HOURS`, Europe/Berlin), also nicht mitten in der Nacht;
+ * Soli ab 08:00, nach dem nächtlichen Social-Sync (03:00 UTC). Der Claim im
+ * Ledger (`friendLedger.ts`) hält auch, wenn mehrere Cluster-Worker dieselbe
+ * Liste sehen.
  *
  * Kandidat ist, wer einen Friend-Thread hat, die KI-Einwilligung gegeben hat und
  * den Thread in den letzten 14 Tagen angefasst hat (eigene Nachricht oder
@@ -28,14 +29,20 @@ import { berlinDay, berlinHour } from '../briefing/time.js';
 
 import { FRIEND_ACCESS } from './friendAccess.js';
 import { runRetryDue } from './friendLedger.js';
+import { FRIEND_RUNTIMES } from './friendRuntimes.js';
 import { detectPostedSuggestions } from './postedDetection.js';
 import { runFriendProactive } from './proactiveRun.js';
 
 const log = createLogger('FriendWorker');
 
 const CHECK_INTERVAL_MS = 10 * 60 * 1000;
-const FIRST_HOUR = Math.min(...Object.values(FRIEND_RUN_HOURS).map((h) => h.first));
-const LAST_HOUR = Math.max(...Object.values(FRIEND_RUN_HOURS).map((h) => h.last)) + 1;
+const SCHEDULED = friendIdSchema.options.filter((id) => FRIEND_RUNTIMES[id].scheduled);
+const FIRST_HOUR = Math.min(...SCHEDULED.map((id) => FRIEND_RUN_HOURS[id].first));
+const LAST_HOUR = Math.max(...SCHEDULED.map((id) => FRIEND_RUN_HOURS[id].last)) + 1;
+/** Ab welcher Stunde ein Friend ohne gewählte Uhrzeit läuft; wer hier fehlt, läuft nicht. */
+const START_HOURS = JSON.stringify(
+  Object.fromEntries(SCHEDULED.map((id) => [id, FRIEND_RUN_HOURS[id].start]))
+);
 const ACTIVE_DAYS = 14;
 const BATCH = 25;
 const OPEN_TO_ALL = friendIdSchema.options.filter((id) => FRIEND_ACCESS[id] === 'alle');
@@ -61,15 +68,21 @@ export async function dueCandidates(
        AND NOT EXISTS (
          SELECT 1 FROM friend_prefs fp
          WHERE fp.user_id = t.user_id AND fp.friend_id = t.friend_id
-           AND (fp.proactive = false OR fp.run_hour > $4)
+           AND fp.proactive = false
        )
+       AND $5::jsonb ? t.friend_id
+       AND COALESCE(
+         (SELECT fp.run_hour FROM friend_prefs fp
+           WHERE fp.user_id = t.user_id AND fp.friend_id = t.friend_id),
+         ($5::jsonb ->> t.friend_id)::int
+       ) <= $4
        AND NOT EXISTS (
          SELECT 1 FROM friend_runs r
          WHERE r.user_id = t.user_id AND r.friend_id = t.friend_id AND r.day = $1
            AND NOT ${runRetryDue('r')}
        )
      LIMIT ${BATCH}`,
-    [day, OPEN_TO_ALL, adminEmailList(), hour]
+    [day, OPEN_TO_ALL, adminEmailList(), hour, START_HOURS]
   )) as Array<{ user_id: string; friend_id: string }>;
 }
 

@@ -95,7 +95,7 @@ describe('FriendsSection', () => {
     await waitFor(() => expect(client.getQueryState(['friends'])?.status).toBe('success'));
     expect(screen.queryByText('Friends')).toBeNull();
     expect(screen.queryByLabelText('Soli, Social-Media-Friend')).toBeNull();
-    expect(list).toHaveBeenCalledWith({ query: { known: 'social' } });
+    expect(list).toHaveBeenCalledWith({ query: { known: 'social,assistenz' } });
   });
 
   it('caches "no access" as data instead of an error', async () => {

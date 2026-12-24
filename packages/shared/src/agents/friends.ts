@@ -19,6 +19,10 @@ export interface FriendDefinition {
   subtitle: string;
   description: string;
   iconKey: AgentIconKey;
+  /** Aktivitäts-Dialog: was „Meldet sich von selbst“ bedeutet, wenn es an ist. */
+  proactiveLabel: string;
+  /** Aktivitäts-Dialog: wie der Friend von sich aus schreibt. */
+  activityNote: string;
 }
 
 export const FRIENDS = [
@@ -30,6 +34,21 @@ export const FRIENDS = [
     description:
       'Dein Social-Media-Friend: kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
     iconKey: 'megaphone',
+    proactiveLabel: 'Schreibt dir, wenn es einen Anlass gibt.',
+    activityNote:
+      'Einmal am Tag sieht der Friend nach, ob es einen Anlass gibt, dir zu schreiben. Meist schweigt er. Mit 👍/👎 unter seinen Nachrichten sagst du ihm, was du sehen willst.',
+  },
+  {
+    id: 'assistenz',
+    agentId: 'gruenerator-friend-assistenz',
+    title: 'Groala',
+    subtitle: 'Tagesbriefing und Alltag',
+    description:
+      'Dein Friend für den Alltag: behält im Blick, was bei dir ansteht, hilft beim Erledigen und schreibt dir auf Wunsch morgens ein Tagesbriefing.',
+    iconKey: 'sparkle',
+    proactiveLabel: 'Schreibt dir morgens dein Tagesbriefing.',
+    activityNote:
+      'Morgens stellt der Friend zusammen, was bei dir ansteht. Ist nichts da, schweigt er. Mit 👍/👎 unter seinen Nachrichten sagst du ihm, was du sehen willst.',
   },
 ] as const satisfies readonly FriendDefinition[];
 

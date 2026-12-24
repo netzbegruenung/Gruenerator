@@ -6,6 +6,7 @@
  */
 import {
   friendsContract,
+  friendSettingsResponseSchemas,
   parseKnownFriends,
   socialImportPlatformSchema,
   type FriendId,
@@ -60,14 +61,19 @@ async function settingsBody(userId: string, friendId: FriendId): Promise<FriendS
     readFriendProject(userId, friendId),
     listFriendProjectOptions(userId),
   ]);
-  // `push` und `weekdays` wirken bei Soli nicht und stehen nicht in seiner Antwort.
-  const { push: _push, weekdays: _weekdays, ...stored } = prefs;
-  return {
-    ...stored,
+  const full = {
+    ...prefs,
+    // Solis Antwort trägt keine `friendId` und bleibt, wie sie war.
+    ...(friendId !== 'social' && { friendId }),
     suggestions: suggestionsFromRoles(roles),
     project,
     projectOptions,
   };
+  // Jeder Friend antwortet mit genau den Feldern seines Schemas.
+  const known = friendSettingsResponseSchemas[friendId].shape;
+  return Object.fromEntries(
+    Object.entries(full).filter(([key]) => key in known)
+  ) as FriendSettingsResponse;
 }
 
 const s = initServer();

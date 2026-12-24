@@ -18,8 +18,8 @@ import {
   type FriendPlatform,
   type FriendProjectDefaults,
   type FriendSettingsBody,
-  type FriendSettingsResponse,
   type FriendTone,
+  type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
 import { type FRIENDS } from '@gruenerator/shared/agents';
 import { friendFallbacks, friendFolderKey, useFriendSettings } from '@gruenerator/shared/hooks';
@@ -165,8 +165,10 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
     ? null
     : !settings.proactive
       ? 'Meldet sich nicht von selbst'
-      : `Meldet sich ab ${settings.runHour ?? FRIEND_RUN_HOURS[friendId].start} Uhr${settings.sharepic ? ' · mit Sharepic' : ''}`;
-  const project = settings?.project ?? null;
+      : `Meldet sich ab ${settings.runHour ?? FRIEND_RUN_HOURS[friendId].start} Uhr${'sharepic' in settings && settings.sharepic ? ' · mit Sharepic' : ''}`;
+  // Groalas Zeilen baut eine eigene Ansicht; die folgenden hier sind Solis.
+  const social = settings && settings.friendId !== 'assistenz' ? settings : null;
+  const project = social?.project ?? null;
   const description = isError
     ? 'Einstellungen konnten nicht geladen werden'
     : settings?.pausedReason === 'failures'
@@ -180,11 +182,11 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
         description={description}
         aside={status ? <Badge variant="secondary">{status}</Badge> : null}
       >
-        {settings && (
+        {social && (
           <FriendSettingsRows
             friendId={friendId}
             title={title}
-            settings={settings}
+            settings={social}
             set={(patch) => save.mutate(patch)}
             saving={save.isPending || saveDefaults.isPending}
           />
@@ -213,7 +215,7 @@ function FriendSettingsRows({
 }: {
   friendId: FriendId;
   title: string;
-  settings: FriendSettingsResponse;
+  settings: SocialFriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
   saving: boolean;
 }) {
@@ -392,7 +394,7 @@ function FriendSourceRows({
   set,
   off,
 }: {
-  settings: FriendSettingsResponse;
+  settings: SocialFriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
   off: boolean;
 }) {
