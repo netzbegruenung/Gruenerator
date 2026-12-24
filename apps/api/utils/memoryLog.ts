@@ -14,9 +14,9 @@ const mb = (bytes: number): number => Math.round(bytes / 1024 / 1024);
 /**
  * One line with the memory of this process, in MB.
  *
- * `heap` still contains garbage. `heapAfterGc`, taken after the last full
- * collection, is close to what is really in use, so that is the number to
- * follow when looking for a leak. `native` is the rest of the RSS (libvips,
+ * `heap` still contains garbage. `heapAfterGc`, read shortly after the last
+ * full collection (gc entries arrive asynchronously), is close to what is
+ * really in use, so that is the number to follow when looking for a leak. `native` is the rest of the RSS (libvips,
  * allocator leftovers), which no V8 heap limit covers.
  */
 export function logMemory(label: string): void {
