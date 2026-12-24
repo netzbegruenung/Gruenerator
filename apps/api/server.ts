@@ -108,6 +108,7 @@ import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
+import { startMemoryLog } from './utils/memoryLog.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
 import {
   createMasterShutdownHandler,
@@ -270,6 +271,8 @@ if (skipCluster) {
 }
 
 async function startWorker(): Promise<void> {
+  startMemoryLog();
+
   const app: Express = express();
   const config = getServerConfig();
   const isDevelopment = env.NODE_ENV !== 'production';

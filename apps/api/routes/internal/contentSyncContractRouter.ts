@@ -34,6 +34,7 @@ import { drainSyncEvents } from '../../services/scrapers/syncEventRecorder.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toError, toUserFacingMessage } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
+import { logMemory } from '../../utils/memoryLog.js';
 import { getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
 
 import { dryRunCapableSources, supportsDryRun } from './contentSyncDryRun.js';
@@ -532,6 +533,7 @@ async function executeSyncRun(
 
   try {
     log.info(`Content sync started: ${lockKey}`);
+    logMemory(`sync start ${lockKey}`);
 
     let name: string;
     let timeoutMs: number;
@@ -660,6 +662,7 @@ async function executeSyncRun(
       body: { success: false, sourceId, error: toUserFacingMessage(err), durationMs },
     };
   } finally {
+    logMemory(`sync end ${lockKey}`);
     runningSync.delete(lockKey);
   }
 }
