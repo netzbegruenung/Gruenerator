@@ -21,11 +21,11 @@ interface ComposerQueueListProps {
  * runtime mode of upstream's MessageQueue element.
  *
  * "Als Nächstes senden" is `QueueItemPrimitive.Steer`. On our `LocalRuntime` it
- * moves the turn to the front of the queue and does NOT interrupt the running
- * answer: the local runtime builds its queue without a `cancel` driver, and
- * only that driver lets a steer abort the run. An interrupting variant cannot
- * be built from outside either — a queue item exposes only its `parts`, so
- * removing and re-appending it would drop attachments and `runConfig`.
+ * only moves the turn to the front of the queue: the local runtime builds its
+ * queue without a `cancel` driver, and only that driver lets a steer abort the
+ * run. What ends a running answer early is queueing itself — `useQueueWrapUp`
+ * asks the server to finish after the current step (not in the notebook, whose
+ * answers have no steps).
  *
  * The first row hides the button: it already goes next.
  */

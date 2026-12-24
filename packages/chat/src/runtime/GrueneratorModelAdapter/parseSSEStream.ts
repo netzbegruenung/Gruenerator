@@ -451,6 +451,7 @@ async function* parseStream(
     if (receivedBrowserSession) custom.browserSession = receivedBrowserSession;
     if (evidenceWeakAccum) custom.evidenceWeak = evidenceWeakAccum;
     if (turnDurationMs != null) custom.turnDurationMs = turnDurationMs;
+    if (outcome.streamId) custom.streamId = outcome.streamId;
     if (persistedMessageId) custom.persistedMessageId = persistedMessageId;
     if (agentInfo?.agentId) {
       custom.agentId = agentInfo.agentId;

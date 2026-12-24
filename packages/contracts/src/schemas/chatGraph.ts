@@ -420,3 +420,6 @@ export const chatGraphErrorResponseSchema = z.object({
 
 /** Path params of the resumable-stream routes: the placeholder assistant message id. */
 export const chatStreamIdParamsSchema = z.object({ streamId: z.string().guid() });
+
+/** Ask a running turn to end after its current step; `false` takes that back. */
+export const chatStreamWrapUpBodySchema = z.object({ requested: z.boolean() });

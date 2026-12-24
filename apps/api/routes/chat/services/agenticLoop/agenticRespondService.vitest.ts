@@ -121,6 +121,7 @@ import { createToolScope } from './toolScope.js';
 
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../sseHelpers.js';
+import { WRAP_UP_NOTE } from '../turnAbortOutcome.js';
 import { embedUntrusted } from '../untrustedContent.js';
 
 import type { ModelMessage, ToolSet } from 'ai';
@@ -592,6 +593,51 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     );
     expect(outcome.degraded).toBeUndefined();
     expect(outcome.fullText).toBe('Die vollständige Antwort steht.');
+  });
+});
+
+describe('streamAgenticResponse — wrap-up for a waiting message (#6914)', () => {
+  const wrapped = async (text: string, state: ChatGraphState = fakeState()) => {
+    const { sse, sent } = fakeSse();
+    const wrapUpRequested = async () => true;
+    let seen: LoopEngineParams | null = null;
+    const deps = fakeDeps({ provider: 'mistral' });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      seen = p;
+      if (text) p.onText(text);
+      return { text, wrappedUp: true };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    const outcome = await streamAgenticResponse(
+      { ...baseParams(state, 'x'.repeat(4000), 'Frage?'), sse, wrapUpRequested },
+      deps
+    );
+    expect(seen!.wrapUpRequested).toBe(wrapUpRequested);
+    return { outcome, sent };
+  };
+
+  it('keeps what was written and says why it ends there', async () => {
+    const { outcome, sent } = await wrapped('Erster Befund.');
+    expect(outcome.fullText).toBe(`Erster Befund.\n\n${WRAP_UP_NOTE}`);
+    expect(outcome.degraded).toBeUndefined();
+    const streamed = sent
+      .filter((e) => e.event === 'text_delta')
+      .map((e) => e.payload.text)
+      .join('');
+    expect(streamed).toBe(outcome.fullText);
+  });
+
+  it('does not claim that nothing was found when no text came yet', async () => {
+    const { outcome } = await wrapped('');
+    expect(outcome.fullText).toBe(WRAP_UP_NOTE);
+    expect(outcome.degraded).toBeUndefined();
+  });
+
+  it('still confirms an edit that landed', async () => {
+    const { outcome } = await wrapped(
+      '',
+      fakeState({ editorEditsSummary: '2 Folien geändert' } as Partial<ChatGraphState>)
+    );
+    expect(outcome.fullText).toBe(`Erledigt — 2 Folien geändert.\n\n${WRAP_UP_NOTE}`);
   });
 });
 

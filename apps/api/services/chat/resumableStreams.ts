@@ -64,11 +64,35 @@ function guarded<T>(label: string, call: () => Promise<T>): Promise<T> {
   return withTimeout(call(), REDIS_TIMEOUT_MS, label);
 }
 
+const wrapUpKey = (streamId: string): string => `chat:stream-wrap-up:${streamId}`;
+
 export const resumableStreams = {
   status: (streamId: string) => guarded('stream status', () => context.status(streamId)),
   /** The turn replayed from its first byte, then tailed until it finishes. */
   resume: (streamId: string) => guarded('stream resume', () => context.resume(streamId)),
   delete: (streamId: string) => guarded('stream delete', () => context.delete(streamId)),
+  /**
+   * The soft counterpart to `delete`: the turn ends regularly after its current
+   * step, so what it found and created stays. A flag in Redis, because the turn
+   * may run on another worker; the loop reads it once per step boundary.
+   */
+  setWrapUp: async (streamId: string, requested: boolean): Promise<void> => {
+    await guarded('stream wrap-up', () =>
+      requested
+        ? redisClient.set(wrapUpKey(streamId), '1', { PX: STREAM_TTL_MS })
+        : redisClient.del(wrapUpKey(streamId))
+    );
+  },
+  /** Never throws: without Redis the turn simply runs to its end. */
+  wrapUpRequested: async (streamId: string): Promise<boolean> => {
+    try {
+      const flag = await guarded('stream wrap-up read', () => redisClient.get(wrapUpKey(streamId)));
+      return flag != null;
+    } catch (err) {
+      log.warn(`[ResumableStreams] wrap-up flag of ${streamId} unreadable:`, err);
+      return false;
+    }
+  },
 };
 
 export interface StreamRecorder {
