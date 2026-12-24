@@ -21,11 +21,13 @@ import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/
 import { type Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
 import { z } from 'zod';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { createLogger } from '../../utils/logger.js';
-import { validateUrlForFetch } from '../../utils/validation/urlSecurity.js';
+import { guardedFetch } from '../../utils/validation/urlSecurity.js';
 
 import { type SystemMcpKey } from './connectorAdapters.js';
 import { seedConnectionHints } from './McpRegistryService.js';
+import { validateMcpServerUrl } from './mcpServerPolicy.js';
 
 const log = createLogger('user-mcp-client');
 
@@ -322,22 +324,18 @@ export class UserMCPClient {
   ): StreamableHTTPClientTransport | SSEClientTransport {
     const headers = this.authHeaders();
     const url = new URL(this.config.url);
-    // For SSE the auth header must ride both the POST (requestInit) and the GET
-    // event stream (eventSourceInit.fetch), since EventSource can't set headers
-    // itself.
+    // The SDK puts the `requestInit` headers on the POSTs and on the SSE event
+    // stream alike.
     if (kind === 'sse') {
       return new SSEClientTransport(url, {
         requestInit: { headers },
-        eventSourceInit: {
-          fetch: (input: string | URL | Request, init?: RequestInit) =>
-            fetch(input, {
-              ...init,
-              headers: { ...(init?.headers as Record<string, string>), ...headers },
-            }),
-        },
+        fetch: guardedFetch,
       });
     }
-    return new StreamableHTTPClientTransport(url, { requestInit: { headers } });
+    return new StreamableHTTPClientTransport(url, {
+      requestInit: { headers },
+      fetch: guardedFetch,
+    });
   }
 
   /**
@@ -365,9 +363,10 @@ export class UserMCPClient {
       );
     }
     // SSRF guard at the connect chokepoint: the server URL is user-provided, so
-    // re-validate on every connect (not just at create time — DNS can rebind to
-    // an internal address between). Blocks localhost/private IPs/metadata hosts.
-    const urlCheck = await validateUrlForFetch(this.config.url);
+    // re-validate on every connect. Blocks localhost/private IPs/metadata hosts
+    // with a readable reason; the transports' `guardedFetch` checks again on
+    // each request, at the socket, where DNS can no longer change the answer.
+    const urlCheck = await validateMcpServerUrl(this.config.url);
     if (!urlCheck.isValid) {
       throw new Error(
         `Unsichere MCP-Server-URL (${this.config.name}): ${urlCheck.error ?? 'blockiert'}`
@@ -383,7 +382,7 @@ export class UserMCPClient {
       // A fresh Client per attempt — a half-completed handshake leaves the
       // previous one unusable.
       const client = new Client(
-        { name: 'gruenerator-chat', version: '1.0.0' },
+        { name: `${CURRENT_PRODUCT.id}-chat`, version: '1.0.0' },
         { capabilities: {} }
       );
       const transport = this.buildTransport(kind);

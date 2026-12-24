@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { getProduct } from '@gruenerator/shared/products';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import {
   getManagedConnectors,
@@ -182,5 +183,25 @@ describe('audience', () => {
     expect(isSourceGermanOnly('gesetze')).toBe(true);
     expect(isSourceGermanOnly('wetter')).toBe(false);
     expect(isSourceGermanOnly('hotel')).toBe(false);
+  });
+});
+
+describe('per product', () => {
+  afterEach(() => {
+    vi.doUnmock('../../config/product.js');
+    vi.resetModules();
+  });
+
+  it('leaves out the council papers source, which is party work, for Greendesk', async () => {
+    allConfigured();
+    vi.resetModules();
+    vi.doMock('../../config/product.js', () => ({ CURRENT_PRODUCT: getProduct('greendesk') }));
+    const fresh = await import('./connectorAdapters.js');
+    expect(fresh.getSystemMcpSources().map((s) => s.key)).toEqual(
+      getSystemMcpSources()
+        .map((s) => s.key)
+        .filter((key) => key !== 'rateo')
+    );
+    expect(getSystemMcpSources().map((s) => s.key)).toContain('rateo');
   });
 });

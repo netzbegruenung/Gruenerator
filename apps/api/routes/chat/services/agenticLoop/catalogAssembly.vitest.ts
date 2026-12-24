@@ -1460,7 +1460,7 @@ describe('assembleToolCatalog — a product with a tool allowlist', () => {
     vi.resetModules();
   });
 
-  it('mounts nothing outside the list, connector tools included', async () => {
+  it('mounts nothing outside the list except the addressed connector', async () => {
     vi.resetModules();
     const { getProduct } = await import('@gruenerator/shared/products');
     const greendesk = getProduct('greendesk');
@@ -1488,8 +1488,8 @@ describe('assembleToolCatalog — a product with a tool allowlist', () => {
     );
 
     expect(Object.keys(assembled.tools)).toContain('web_search');
-    expect(Object.keys(assembled.tools).filter((n) => !greendesk.chatTools?.includes(n))).toEqual(
-      []
-    );
+    expect(Object.keys(assembled.tools).filter((n) => !greendesk.chatTools?.includes(n))).toEqual([
+      'wetter__heute',
+    ]);
   });
 });

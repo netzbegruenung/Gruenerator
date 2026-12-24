@@ -1,7 +1,9 @@
 import { type ConnectorProvider } from '@gruenerator/contracts';
 import { getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
+import { isAllowed } from '@gruenerator/shared/products';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
+import { CURRENT_PRODUCT } from '@/config/product';
 import { openConnectPopup, unwrap } from '@/features/admin/connector-test/connectorTestApi';
 
 // Dieselbe Abfrage wie der @connect-Picker im Chat (`/api/connections/status`).
@@ -23,6 +25,7 @@ export function useNangoConnector(provider: ConnectorProvider) {
   const refresh = () => void queryClient.invalidateQueries({ queryKey: STATUS_KEY });
 
   const status = useQuery({
+    enabled: isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/connections'),
     queryKey: STATUS_KEY,
     queryFn: async () =>
       (await getGlobalApiClient().get<ConnectionsStatus>('/connections/status')).data,

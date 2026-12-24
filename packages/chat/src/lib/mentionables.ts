@@ -270,9 +270,13 @@ export function setMentionInstance(instanceId: InstanceId): void {
 const mentionProduct = (): ProductDefinition =>
   getProduct(getInstance(getMentionInstance()).product);
 
-/** Lists of things only the unrestricted product has: Wolke, connectors, templates … */
+/** Lists of things only the unrestricted product has: Wolke, templates … */
 const fullProductOnly = (list: Mentionable[]): Mentionable[] =>
   mentionProduct().chatTools === null ? list : [];
+
+/** `list` where the product serves the API behind it. */
+const withApi = (prefix: string, list: Mentionable[]): Mentionable[] =>
+  isAllowed(mentionProduct().apiPrefixes, prefix) ? list : [];
 
 /** `list` where the product has the tool that serves it. */
 const withTool = (tool: string, list: Mentionable[]): Mentionable[] =>
@@ -1203,7 +1207,7 @@ export function getAllMentionables(): Mentionable[] {
     ...dynamicUserNotebookMentionables,
     ...visibleNotebookMentionables(),
     ...visibleToolMentionables(),
-    ...fullProductOnly(dynamicMcpServerMentionables),
+    ...withApi('/api/mcp', dynamicMcpServerMentionables),
     ...withTool('create_board', boardToolMentionables),
     ...withTool('create_board', dynamicBoardMentionables),
     ...docToolMentionables,
@@ -1257,6 +1261,7 @@ function rebuildMentionableMap(): void {
           textformMentionables,
           dynamicUserNotebookMentionables,
           visibleToolMentionables(),
+          withApi('/api/mcp', dynamicMcpServerMentionables),
           withTool('create_board', boardToolMentionables),
           withTool('create_board', dynamicBoardMentionables),
           docToolMentionables,
@@ -1314,7 +1319,7 @@ export function filterMentionables(query: string): {
     ...withTool('create_sheet', [...sheetToolMentionables, ...dynamicSheetMentionables]),
     ...withTool('create_presentation', presentationToolMentionables),
   ];
-  const mcpServers = fullProductOnly(dynamicMcpServerMentionables);
+  const mcpServers = withApi('/api/mcp', dynamicMcpServerMentionables);
   const wolke = fullProductOnly(wolkeMentionables);
   const connect = fullProductOnly(connectMentionables);
   const vorlagen = fullProductOnly(vorlagenMentionables);

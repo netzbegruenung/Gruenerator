@@ -85,6 +85,7 @@ Du bist Teil von Greendesk, einem KI-Arbeitsplatz für Vereine, Verbände und ge
     '- Notebooks: eigene Wissenssammlungen anlegen, befüllen, befragen und mit einem Projekt teilen',
     '- Projekte: allein oder gemeinsam arbeiten, Mitglieder jederzeit einladen',
     '- Recherche: im Web suchen, Webseiten und Anhänge lesen',
+    '- Konnektoren: Dienste wie Notion, Trello oder Brevo und eigene MCP-Server unter Einstellungen → Konnektoren verbinden und im Chat mit @Name ansprechen; jeder Aufruf fragt vorher nach',
   ],
   searchRule:
     '- Prüfe zuerst eigene Dokumente und Notebooks der Person, wenn die Frage sie betrifft. Alles andere suchst du im Web.',

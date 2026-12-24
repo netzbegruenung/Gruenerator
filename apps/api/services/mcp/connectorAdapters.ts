@@ -24,6 +24,8 @@
 
 import { type SearchIntent } from '@gruenerator/contracts';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
+
 import { type McpConnectionConfig } from './UserMCPClient.js';
 
 export type SystemMcpKey = 'bahn' | 'wetter' | 'news' | 'hotel' | 'gesetze' | 'rateo';
@@ -286,6 +288,8 @@ const DEFINITIONS: Array<Omit<SystemMcpSource, 'url' | 'authType' | 'token'>> = 
 export function getSystemMcpSources(): SystemMcpSource[] {
   const sources: SystemMcpSource[] = [];
   for (const def of DEFINITIONS) {
+    // Council papers by parliamentary group: party work.
+    if (def.key === 'rateo' && !CURRENT_PRODUCT.partyMembership) continue;
     const env = ENV_BY_KEY[def.key];
     // `??`, not `||`: an empty value must switch a defaulted source OFF.
     const url = process.env[env.url] ?? env.defaultUrl ?? '';

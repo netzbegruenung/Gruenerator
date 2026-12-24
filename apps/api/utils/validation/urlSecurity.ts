@@ -326,6 +326,46 @@ function toGlobalResponse(res: Awaited<ReturnType<typeof undiciFetch>>): Respons
 }
 
 /**
+ * One request to an already validated URL. Redirects are always handed back
+ * (`manual`): a caller-supplied `redirect` must never re-open the
+ * follow-blindly hole.
+ */
+async function requestHop(
+  url: URL,
+  init: RequestInit,
+  { allowPrivateIPs = false }: UrlValidationOptions
+): Promise<Response> {
+  // Boundary cast on the init only: undici's package types are not the DOM
+  // lib's. `dispatcher` is what global fetch cannot take from this undici
+  // version.
+  return toGlobalResponse(
+    await undiciFetch(url.toString(), {
+      ...(init as UndiciRequestInit),
+      headers: Object.fromEntries(new Headers(init.headers)),
+      redirect: 'manual',
+      ...(allowPrivateIPs ? {} : { dispatcher: guardedDispatcher }),
+    })
+  );
+}
+
+/**
+ * `safeFetch` without following redirects, for clients with their own redirect
+ * policy: the MCP SDK follows only within the server's origin, and `safeFetch`
+ * would widen that to any public host. Every hop comes back through here.
+ */
+export async function guardedFetch(
+  url: string | URL,
+  init: RequestInit = {},
+  validationOptions: UrlValidationOptions = {}
+): Promise<Response> {
+  const validation = await validateUrlForFetch(String(url), validationOptions);
+  if (!validation.isValid || !validation.url) {
+    throw new Error(`URL validation failed: ${validation.error}`);
+  }
+  return requestHop(validation.url, init, validationOptions);
+}
+
+/**
  * Fetch a user-influenced URL with SSRF protection that also covers redirects.
  *
  * Redirects are followed by hand with `redirect: 'manual'` and every hop is
@@ -370,18 +410,10 @@ export async function safeFetch(
       for (const name of CREDENTIAL_HEADERS) headers.delete(name);
     }
 
-    // Force manual redirect handling so we can re-validate each Location; a
-    // caller-supplied `redirect` must never re-open the follow-blindly hole.
-    // Boundary cast on the init only: undici's package types are not the DOM
-    // lib's. `dispatcher` is what global fetch cannot take from this undici
-    // version.
-    const response = toGlobalResponse(
-      await undiciFetch(validation.url.toString(), {
-        ...(fetchOptions as UndiciRequestInit),
-        headers: Object.fromEntries(headers),
-        redirect: 'manual',
-        ...(validationOptions.allowPrivateIPs ? {} : { dispatcher: guardedDispatcher }),
-      })
+    const response = await requestHop(
+      validation.url,
+      { ...fetchOptions, headers },
+      validationOptions
     );
 
     const isRedirect = response.status >= 300 && response.status < 400;

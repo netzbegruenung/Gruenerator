@@ -34,15 +34,25 @@ export function getProductName(): string {
   return currentProduct().name;
 }
 
+/** The product name inside a sentence, accusative: „den Grünerator“, „Greendesk“. */
+export function getProductPhrase(): string {
+  const product = currentProduct();
+  return product.id === 'gruenerator' ? 'den Grünerator' : product.name;
+}
+
 /** Accessible name of the message field. */
 export function getMessageInputLabel(): string {
-  const product = currentProduct();
-  return `Nachricht an ${product.id === 'gruenerator' ? 'den Grünerator' : product.name}`;
+  return `Nachricht an ${getProductPhrase()}`;
 }
 
 /** Dictation and reading aloud need the voice API, which not every product serves. */
 export function hasVoiceApi(): boolean {
   return isAllowed(currentProduct().apiPrefixes, '/api/voice');
+}
+
+/** Whether every AI request takes a slot of the person's daily quota. */
+export function isMeteredProduct(): boolean {
+  return currentProduct().metered;
 }
 
 /** Whether files can come from a connected cloud. */

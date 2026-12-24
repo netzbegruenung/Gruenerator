@@ -87,6 +87,8 @@ export const PRODUCTS = [
       '/api/chat-graph',
       '/api/chat-service',
       '/api/chat/tool-approvals',
+      '/api/mcp',
+      '/api/mcp-apps',
       '/api/documents',
       '/api/docs',
       '/api/sheets',
@@ -176,6 +178,7 @@ export const PRODUCTS = [
       'erinnerungen',
       'benachrichtigungen',
       'datenschutz',
+      'konnektoren',
       'support',
     ],
     chatTools: [

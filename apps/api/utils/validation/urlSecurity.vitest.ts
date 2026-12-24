@@ -30,7 +30,7 @@ vi.mock('dns', () => ({
   },
 }));
 
-const { validateUrlForFetch, validateUrlSync, isPrivateAddress, safeFetch } =
+const { validateUrlForFetch, validateUrlSync, isPrivateAddress, safeFetch, guardedFetch } =
   await import('./urlSecurity.js');
 
 beforeEach(() => {
@@ -222,6 +222,41 @@ describe('safeFetch — response type', () => {
       expect(response.status).toBe(400);
       expect(response.url).toBe(url);
       await expect(response.json()).resolves.toEqual({ error: 'invalid_redirect_uri' });
+    } finally {
+      server.close();
+    }
+  });
+});
+
+describe('guardedFetch', () => {
+  it('refuses a private target', async () => {
+    await expect(guardedFetch('http://169.254.169.254/latest')).rejects.toThrow();
+  });
+
+  it('refuses the socket when the name turns private after validation', async () => {
+    lookupRecords
+      .mockReturnValueOnce([{ address: '93.184.216.34', family: 4 }])
+      .mockReturnValueOnce([{ address: '127.0.0.1', family: 4 }]);
+    await expect(guardedFetch('http://rebind.example:8099/')).rejects.toMatchObject({
+      cause: { message: expect.stringContaining('private address 127.0.0.1') },
+    });
+  });
+
+  it('hands a redirect back instead of following it', async () => {
+    const server = createServer((_req, res) => {
+      res.writeHead(302, { location: 'http://169.254.169.254/' });
+      res.end();
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    try {
+      const response = await guardedFetch(
+        `http://127.0.0.1:${port}/`,
+        {},
+        { allowPrivateIPs: true }
+      );
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('http://169.254.169.254/');
     } finally {
       server.close();
     }

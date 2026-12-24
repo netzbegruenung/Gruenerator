@@ -18,6 +18,7 @@ import { connectRefreshingOnce } from '../../services/mcp/connectRefreshingOnce.
 import { classifyMcpFailure, describeEmptyToolList } from '../../services/mcp/mcpFailure.js';
 import { McpOAuthService } from '../../services/mcp/McpOAuthService.js';
 import { McpRegistryService } from '../../services/mcp/McpRegistryService.js';
+import { MAX_MCP_SERVERS, validateMcpServerUrl } from '../../services/mcp/mcpServerPolicy.js';
 import {
   McpServerRegistry,
   RegistryConnectorPatchError,
@@ -27,7 +28,6 @@ import { UserMCPClient } from '../../services/mcp/UserMCPClient.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
-import { validateUrlForFetch } from '../../utils/validation/urlSecurity.js';
 import {
   grantApproval,
   revokeApprovalsForServer,
@@ -101,12 +101,23 @@ export const mcpServersContractRouter = s.router(mcpServersContract, {
       const userId = getAuthedUser(args.req).id;
       // SSRF: reject internal/localhost/metadata URLs before persisting a server
       // the backend would later connect to (CLAUDE.md external-clients rule).
-      const urlCheck = await validateUrlForFetch(args.body.url);
+      const urlCheck = await validateMcpServerUrl(args.body.url);
       if (!urlCheck.isValid) {
         return {
           status: 400 as const,
           body: { error: `Diese Server-URL ist nicht erlaubt: ${urlCheck.error ?? 'blockiert'}` },
         };
+      }
+      if (MAX_MCP_SERVERS !== null) {
+        const owned = await McpServerRegistry.countOwn(userId);
+        if (owned >= MAX_MCP_SERVERS) {
+          return {
+            status: 400 as const,
+            body: {
+              error: `Mehr als ${MAX_MCP_SERVERS} eigene Server sind nicht möglich. Entferne zuerst einen.`,
+            },
+          };
+        }
       }
       const server = await McpServerRegistry.create(userId, {
         name: args.body.name,
@@ -164,7 +175,7 @@ export const mcpServersContractRouter = s.router(mcpServersContract, {
       }
       // Re-validate when the URL is being changed (same SSRF guard as create).
       if (args.body.url !== undefined) {
-        const urlCheck = await validateUrlForFetch(args.body.url);
+        const urlCheck = await validateMcpServerUrl(args.body.url);
         if (!urlCheck.isValid) {
           return {
             status: 400 as const,
@@ -377,7 +388,7 @@ export const mcpServersContractRouter = s.router(mcpServersContract, {
   detectAuth: async (args) => {
     try {
       getAuthedUser(args.req);
-      const urlCheck = await validateUrlForFetch(args.body.url);
+      const urlCheck = await validateMcpServerUrl(args.body.url);
       if (!urlCheck.isValid) {
         return {
           status: 400 as const,

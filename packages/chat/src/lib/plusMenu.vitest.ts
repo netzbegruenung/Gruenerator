@@ -18,6 +18,7 @@ import { describe, expect, it } from 'vitest';
 import {
   filterMentionables,
   resolveMentionable,
+  setMcpServerMentionables,
   setMentionInstance,
   setMentionLocale,
 } from './mentionables';
@@ -125,6 +126,18 @@ describe('a product with fewer tools', () => {
         'tabelle-erstellen',
       ]);
     } finally {
+      setMentionInstance(DEFAULT_INSTANCE_ID);
+    }
+  });
+
+  it('finds and resolves a connected server', () => {
+    setMentionInstance('greendesk-local');
+    setMcpServerMentionables([{ id: 's1', name: 'Notion' }]);
+    try {
+      expect(resolveMentionable('notion')?.identifier).toBe('mcp:s1');
+      expect(mentions(filterMentionables('notion').tools)).toEqual(['notion']);
+    } finally {
+      setMcpServerMentionables([]);
       setMentionInstance(DEFAULT_INSTANCE_ID);
     }
   });
