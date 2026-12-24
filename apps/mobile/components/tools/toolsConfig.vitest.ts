@@ -44,9 +44,9 @@ describe('toolTiles', () => {
 });
 
 describe('WORKPLACE_TOOLS', () => {
-  it('holds Profilbild and Sticker & Hintergründe, not the format tiles', () => {
+  it('holds Sticker & Hintergründe, not the format tiles', () => {
     const ids = WORKPLACE_TOOLS.map((t) => t.id);
-    expect(ids).toEqual(['profilbild', 'sticker']);
+    expect(ids).toEqual(['sticker']);
     expect(ids).not.toContain('reel');
     expect(ids).not.toContain('videoeditor');
   });
