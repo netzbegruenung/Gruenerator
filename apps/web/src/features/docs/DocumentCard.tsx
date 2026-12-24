@@ -4,6 +4,7 @@ import { memo, type ReactNode } from 'react';
 import { FiCheck } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
+import { cardMeta, cardName } from '../../components/common/Gallery/parts';
 import {
   PlaceholderBars,
   SlidesPreviewBody,
@@ -173,10 +174,8 @@ export const DocumentCard = memo(function DocumentCard({
 
       <div className="flex items-start gap-2 px-4 pb-4 pt-3.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="m-0 min-w-0 truncate text-[16px] font-semibold text-foreground-heading">
-            {doc.title}
-          </h3>
-          <p className="m-0 truncate text-[13px] text-grey-500 dark:text-grey-400">{metaLine}</p>
+          <h3 className={cardName}>{doc.title}</h3>
+          <p className={cardMeta}>{metaLine}</p>
         </div>
         {!isSelectMode ? (
           <CardActionMenu
