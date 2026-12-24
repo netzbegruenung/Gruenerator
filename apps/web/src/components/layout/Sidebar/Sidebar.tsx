@@ -11,7 +11,7 @@ import {
   TooltipTrigger,
   useIsMobile,
 } from '@gruenerator/ui';
-import { useEffect, useMemo, useCallback, useState, memo, lazy, Suspense } from 'react';
+import { useEffect, useMemo, useCallback, useRef, useState, memo, lazy, Suspense } from 'react';
 import { type IconType } from 'react-icons';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
@@ -47,6 +47,7 @@ import SidebarAccount from './SidebarAccount';
 import { getAgentIcon } from './sidebarAgentConfig';
 import { SidebarMoreMenu } from './SidebarMoreMenu';
 import { headerIconButtonClass, iconClass, menuLinkClass } from './sidebarStyles';
+import { useSidebarHoverClose, useSidebarHoverOpen } from './useSidebarHover';
 
 import { CURRENT_INSTANCE } from '@/config/instance';
 import {
@@ -78,6 +79,9 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
   const navigate = useNavigate();
   const { isOpen, close, open, toggle, forceExpanded } = useSidebarStore();
   const isMobile = useIsMobile();
+  const asideRef = useRef<HTMLElement>(null);
+  const hoverOpen = useSidebarHoverOpen();
+  useSidebarHoverClose(asideRef);
 
   const user = useAuthStore((s) => s.user);
   const setLoginIntent = useAuthStore((s) => s.setLoginIntent);
@@ -431,6 +435,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
               <button
                 type="button"
                 onClick={open}
+                {...hoverOpen}
                 className={headerIconButtonClass}
                 aria-label="Menü öffnen"
                 aria-expanded={false}
@@ -583,6 +588,7 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
       {/* Desktop: fixed aside */}
       {(!isMobile || isDesktop) && (
         <aside
+          ref={asideRef}
           data-tour="app-sidebar"
           className={cn(
             'sidebar fixed top-0 left-0 h-dvh z-[1001] flex flex-col overflow-hidden transition-[width] duration-200',
