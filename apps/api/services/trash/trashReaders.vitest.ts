@@ -276,6 +276,11 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ['apps/api/services/usage/adminContentStats.ts', 'user_templates', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/adminContentStats.ts', 'user_text_forms', PERMANENT_CREATED_COUNT],
   ['apps/api/services/cleanup/notebookLinkCleanupService.ts', 'documents', PERMANENT_CLEANUP],
+  [
+    'apps/api/services/user/storageQuota.ts',
+    'documents',
+    'storage limit: trashed files stay on disk until the purge, so they count',
+  ],
   ['apps/api/routes/notebook/wolkePendingContractRouter.ts', 'documents', PERMANENT_SYNC_DEDUPE],
   [
     'apps/api/services/document-services/PostgresDocumentService/wolkeOperations.ts',

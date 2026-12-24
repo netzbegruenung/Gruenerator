@@ -6,8 +6,10 @@
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
 import { env } from './config/env.js';
+import { CURRENT_PRODUCT } from './config/product.js';
 import { requireAdminToken } from './middleware/adminTokenMiddleware.js';
 import authMiddleware from './middleware/authMiddleware.js';
+import { createAiMeter } from './middleware/dailyAiQuota.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { requireAiConsent } from './middleware/requireAiConsent.js';
@@ -199,6 +201,7 @@ import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
 import { decisionLogMiddleware } from './utils/decisionLog.js';
 import { toUserFacingMessage } from './utils/errors/index.js';
 import { createLogger } from './utils/logger.js';
+import redisClient from './utils/redis/client.js';
 import { RouteStatsTracker } from './utils/routeStats.js';
 import { featureFromPath, runWithUsageContext } from './utils/usageContext.js';
 
@@ -771,6 +774,17 @@ export async function setupRoutes(app: Application): Promise<void> {
   // (large payloads: base64 image attachments).
   app.use('/api/chat-graph', jsonBody('50mb'));
   app.use('/api/chat-graph', aiGenerationLimiter);
+  // Daily quota of metered products: one counter for chat, notebook and docs.
+  // Mounts nothing otherwise. After auth and consent, so a rejected request
+  // costs no slot; before the contract mounts.
+  const meterAi = createAiMeter(app, CURRENT_PRODUCT, {
+    redis: redisClient,
+    limit: env.DAILY_AI_REQUESTS,
+    now: () => new Date(),
+  });
+  meterAi('/api/chat-graph/stream');
+  // This prefix has no auth of its own; the router checks it, but too late.
+  meterAi('/api/chat-service/notebook/stream', requireAuth, requireAiConsent);
   // Dev-only: bind a decision journal per turn and dump it to CHAT_DECISION_LOG_DIR
   // so the live eval lane can render a decision map. Returns null — and mounts
   // nothing — unless NODE_ENV is development AND the directory is configured.
@@ -1099,6 +1113,7 @@ export async function setupRoutes(app: Application): Promise<void> {
     ['/api/docs/generate', '/api/docs/ai', '/api/docs/from-import', '/api/docs/from-wolke'],
     requireAiConsent
   );
+  meterAi('/api/docs/ai');
   mountDocsContractRouter(app);
   // The version history used to live in docsRouter and inherited its limiter;
   // the contract mount registers on `app`, so it gets the same limiter here.
