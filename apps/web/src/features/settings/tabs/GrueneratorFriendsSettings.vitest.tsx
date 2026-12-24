@@ -3,7 +3,7 @@
  * fields name where their value comes from (project, then roles); only project
  * admins see the form that sets the project's defaults for everyone.
  */
-import { type FriendSettingsResponse } from '@gruenerator/contracts';
+import { type SocialFriendSettingsResponse } from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
@@ -23,7 +23,7 @@ const DEFAULTS = 'http://localhost/api/friends/social/project-defaults';
 const HENNEF = '11111111-1111-4111-8111-111111111111';
 const ALFTER = '22222222-2222-4222-8222-222222222222';
 
-const body = (over: Partial<FriendSettingsResponse> = {}): FriendSettingsResponse => ({
+const body = (over: Partial<SocialFriendSettingsResponse> = {}): SocialFriendSettingsResponse => ({
   proactive: true,
   email: false,
   sharepic: false,
@@ -202,7 +202,7 @@ describe('GrueneratorFriendsSettings', () => {
       http.get(SETTINGS, () => HttpResponse.json(body({ sources }))),
       // The answer to a save carries no `sources`, as on the server.
       http.put(SETTINGS, async ({ request }) => {
-        const patch = (await request.json()) as Pick<FriendSettingsResponse, 'cloudFolders'>;
+        const patch = (await request.json()) as Pick<SocialFriendSettingsResponse, 'cloudFolders'>;
         sent.push(patch.cloudFolders.map((f) => f.path));
         await new Promise<void>((resolve) => answers.push(resolve));
         return HttpResponse.json(body(patch));
