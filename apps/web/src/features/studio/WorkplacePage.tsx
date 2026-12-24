@@ -245,7 +245,7 @@ function Workplace(): JSX.Element {
             id="studio-inhalte"
             ref={libraryHeadingRef}
             tabIndex={-1}
-            className="scroll-mt-md text-xl font-semibold text-foreground-heading outline-none"
+            className="scroll-mt-md text-lg font-semibold text-foreground-heading outline-none"
           >
             Deine Inhalte
           </h2>
@@ -254,7 +254,7 @@ function Workplace(): JSX.Element {
               // On a phone it stands among the formats above.
               <Button
                 variant="outline"
-                className="mr-2 max-md:hidden"
+                className="mr-2 text-[13px] max-md:hidden"
                 onClick={() => workplace.run('import')}
               >
                 <HiArrowUpTray aria-hidden />
@@ -359,7 +359,11 @@ function Workplace(): JSX.Element {
             )}
 
             {canExpand && (
-              <Button variant="outline" className="self-center" onClick={() => setExpanded(true)}>
+              <Button
+                variant="outline"
+                className="self-center text-[13px]"
+                onClick={() => setExpanded(true)}
+              >
                 Mehr anzeigen
               </Button>
             )}
@@ -367,7 +371,7 @@ function Workplace(): JSX.Element {
             {hasMore && !collapsed && (
               <Button
                 variant="outline"
-                className="self-center"
+                className="self-center text-[13px]"
                 onClick={() => void loadMore()}
                 disabled={isFetchingNextPage}
               >
@@ -400,7 +404,8 @@ function Workplace(): JSX.Element {
 
   return (
     <PageContainer noPadTop className="max-w-none">
-      <div className="relative flex flex-col gap-lg" {...dropProps}>
+      {/* One size for every section title, also those of the shared Vorlagen rows. */}
+      <div className="relative flex flex-col gap-lg [&_h2]:text-lg" {...dropProps}>
         <WorkplaceSearchHero
           title={HERO_TITLE}
           search={filters.searchInput}

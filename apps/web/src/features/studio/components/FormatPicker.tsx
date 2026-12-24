@@ -30,7 +30,7 @@ import { cn } from '@/utils/cn';
 const FOCUS =
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600';
 const HEADING =
-  'm-0 font-[Raleway,PT_Sans,Arial,sans-serif] text-[17px] font-semibold text-foreground-heading';
+  'm-0 font-[Raleway,PT_Sans,Arial,sans-serif] text-lg font-semibold text-foreground-heading';
 
 /** The example design in the format's real proportions, its longer side `size` pixels. */
 function Picture({ format, size }: { format: PickerFormat; size: number }): JSX.Element {
@@ -62,7 +62,6 @@ interface StartProps {
 function FormatTile({
   format,
   size,
-  bold = false,
   onAction,
   busy,
   onStart,
@@ -70,7 +69,6 @@ function FormatTile({
 }: StartProps & {
   format: PickerFormat;
   size: number;
-  bold?: boolean;
   /** Runs on the choice, before the format opens. */
   onStart?: () => void;
   /** The link takes the place of the current history entry. */
@@ -78,9 +76,8 @@ function FormatTile({
 }): JSX.Element {
   const { action } = format;
   const className = cn(
-    'group flex w-full cursor-pointer flex-col items-center gap-2.5 rounded-xl border-0 bg-transparent p-0 text-center text-base leading-tight text-foreground no-underline',
-    'max-md:gap-2 max-md:text-[15px]',
-    bold && 'font-bold',
+    'group flex w-full cursor-pointer flex-col items-center gap-2.5 rounded-xl border-0 bg-transparent p-0 text-center text-[15px] leading-tight text-foreground no-underline',
+    'max-md:gap-2',
     FOCUS
   );
   const body = (
@@ -173,7 +170,7 @@ function GroupDropdown({
     <Popover open={open} onOpenChange={onOpenChange}>
       <PopoverTrigger ref={triggerRef} className={cn(GROUP, 'rounded-2xl px-1 py-3')}>
         <Fan formats={group.fan} compact={false} />
-        <span className="mt-3 flex items-center gap-1 text-base font-bold @min-[1130px]:whitespace-nowrap">
+        <span className="mt-3 flex items-center gap-1 text-[15px] @min-[1130px]:whitespace-nowrap">
           <span id={labelId}>{group.title}</span>
           <PiCaretDownBold
             aria-hidden
@@ -266,7 +263,7 @@ function GroupSheet({
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetTrigger
-        className={cn(GROUP, 'gap-1.5 rounded-xl px-0 py-1.5 text-[15px] leading-tight font-bold')}
+        className={cn(GROUP, 'gap-1.5 rounded-xl px-0 py-1.5 text-[15px] leading-tight')}
       >
         <Fan formats={group.fan} compact />
         {group.title}
@@ -280,7 +277,7 @@ function GroupSheet({
       >
         <span aria-hidden className="mx-auto mb-2 h-1 w-9 shrink-0 rounded-full bg-grey-400" />
         <div className="mb-3 flex items-center justify-between pl-2">
-          <SheetTitle className={cn(HEADING, 'text-xl')}>{group.title}</SheetTitle>
+          <SheetTitle className={HEADING}>{group.title}</SheetTitle>
           <SheetClose
             aria-label="Schließen"
             className={cn(
@@ -348,7 +345,7 @@ function PhoneFormats({ model, ...start }: StartProps & { model: FormatPickerMod
         {model.groups.map((group) =>
           group.formats.length === 1 ? (
             <div key={group.id} className="py-1.5">
-              <FormatTile format={group.formats[0]} size={52} bold {...start} />
+              <FormatTile format={group.formats[0]} size={52} {...start} />
             </div>
           ) : (
             <GroupSheet
@@ -363,7 +360,7 @@ function PhoneFormats({ model, ...start }: StartProps & { model: FormatPickerMod
         )}
         {model.importTile && (
           <div className="py-1.5">
-            <FormatTile format={model.importTile} size={52} bold {...start} />
+            <FormatTile format={model.importTile} size={52} {...start} />
           </div>
         )}
       </div>
@@ -402,7 +399,7 @@ function DesktopFormats({
             <div key={group.id} className="grow">
               {group.formats.length === 1 ? (
                 <div className="py-3">
-                  <FormatTile format={group.formats[0]} size={89} bold {...start} />
+                  <FormatTile format={group.formats[0]} size={89} {...start} />
                 </div>
               ) : (
                 <GroupDropdown
