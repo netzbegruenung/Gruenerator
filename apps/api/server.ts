@@ -37,6 +37,7 @@ import { createCacheMiddleware } from './middleware/cacheMiddleware.js';
 import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
+import { createPublicHealthHandler } from './routes/publicHealth.js';
 import {
   CUSTOM_DOMAIN_LIST_PATH,
   customDomainListHandler,
@@ -758,6 +759,18 @@ async function startWorker(): Promise<void> {
       },
     });
   });
+
+  // The same question for the uptime monitor, reachable from outside.
+  app.get(
+    '/api/health',
+    createPublicHealthHandler([
+      checkRedisHealth,
+      async () => {
+        const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+        return getPostgresInstance().checkHealth();
+      },
+    ])
+  );
 
   // Instagram thumbnails of the Landesverbände (LvInstagramScraper). Before the
   // API routes, whose /api fallthrough would answer 404 first.
