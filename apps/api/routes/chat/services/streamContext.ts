@@ -22,7 +22,7 @@ import {
   type NotebookSourceRef,
   resolveSharepicSizes,
 } from '@gruenerator/contracts';
-import { landesverbandRecipeMentions } from '@gruenerator/shared/agents';
+import { friendForAgent, landesverbandRecipeMentions } from '@gruenerator/shared/agents';
 import { type UserRole, stripRoleBlock } from '@gruenerator/shared/roles';
 import {
   hasMentionTokens,
@@ -39,6 +39,10 @@ import {
   resolveUserNotebookDocumentIds,
 } from '../../../config/notebookCollectionMap.js';
 import { acquireThreadRun, type ThreadRunLease } from '../../../services/chat/threadRunLock.js';
+import {
+  loadFriendChatContext,
+  type FriendChatContext,
+} from '../../../services/friends/friendChatContext.js';
 import { friendAgentForThread } from '../../../services/friends/friendThread.js';
 import { readThreadProjectInstructions } from '../../../services/groups/groupInstructions.js';
 import {
@@ -1438,6 +1442,10 @@ async function buildStreamContextInner({
       log.warn('[StreamContext] Could not read the friend of the thread (continuing):', err);
     }
   }
+  const friend = friendForAgent(friendAgentId);
+  const friendContext: FriendChatContext | null = friend
+    ? await loadFriendChatContext(userId, friend.id)
+    : null;
   const initialState = await initializeChatState({
     messages: validMessages,
     threadId: actualThreadId,
@@ -1565,6 +1573,7 @@ async function buildStreamContextInner({
     projectInstructions,
     projectDocs,
     projectTaskBoard,
+    friendContext,
     project: projectId
       ? {
           id: projectId,

@@ -7,11 +7,21 @@ import {
   useMarketplaceSave,
 } from '@gruenerator/shared/marketplace';
 import { sortByUsage } from '@gruenerator/shared/utils';
-import { Button, DropdownMenuItem, toast } from '@gruenerator/ui';
+import {
+  Button,
+  DropdownMenuItem,
+  overviewAction,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  toast,
+  WidgetNote,
+} from '@gruenerator/ui';
 import { type ReactNode, useMemo } from 'react';
 import { PiBookmarkSimple, PiBooks, PiPlus, PiStorefront } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { OverviewCard } from '../../../components/common/OverviewCard';
 import { notebookFavouriteId } from '../../../stores/sidebarFavouritesStore';
 import { useNotebookCollections } from '../../auth/hooks/useProfileData';
 import {
@@ -24,14 +34,6 @@ import { collectionSlug } from '../../notebook/wissen/useNotebookShelves';
 import { useItemUsage } from '../../usage/useItemUsage';
 
 import { FavouriteMenuItem } from './FavouriteMenuItem';
-import {
-  OVERVIEW_ACTION,
-  OverviewCard,
-  OverviewGrid,
-  OverviewIcon,
-  OverviewNote,
-  OverviewSection,
-} from './OverviewCard';
 
 import type { NotebookCollection } from '@/types/notebook';
 
@@ -217,7 +219,7 @@ export function ProjekteNotebooksSection() {
 
   const actions = (
     <div className="-mr-2 flex items-center">
-      <Button asChild variant="ghost" size="icon-sm" className={OVERVIEW_ACTION} title="Marktplatz">
+      <Button asChild variant="ghost" size="icon-sm" className={overviewAction} title="Marktplatz">
         <Link to={marketplaceHref({ tab: 'notebooks' })} aria-label="Notebooks im Marktplatz">
           <PiStorefront aria-hidden className="size-[18px]" />
         </Link>
@@ -226,7 +228,7 @@ export function ProjekteNotebooksSection() {
         asChild
         variant="ghost"
         size="icon-sm"
-        className={OVERVIEW_ACTION}
+        className={overviewAction}
         title="Neues Notebook"
       >
         <Link to="/notebooks/neu" aria-label="Neues Notebook">
@@ -244,13 +246,13 @@ export function ProjekteNotebooksSection() {
         </OverviewGrid>
       ) : (
         // „Noch keine" nur aus einer bestätigt leeren Liste.
-        <OverviewNote>
+        <WidgetNote>
           {failed
             ? 'Deine Notebooks konnten nicht geladen werden.'
             : loading || saved.loading || usageLoading
               ? 'Notebooks werden geladen…'
               : 'Noch keine Notebooks. Ein Notebook beantwortet Fragen aus deinen eigenen Dokumenten.'}
-        </OverviewNote>
+        </WidgetNote>
       )}
     </OverviewSection>
   );

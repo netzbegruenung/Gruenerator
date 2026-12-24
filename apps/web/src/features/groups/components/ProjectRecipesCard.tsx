@@ -5,15 +5,12 @@ import {
   landesverbandTitle,
 } from '@gruenerator/shared/agents';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
-import { Dialog } from '@gruenerator/ui';
+import { Dialog, DialogFrame, widgetAction, WidgetSummaryRow, WidgetNote } from '@gruenerator/ui';
 import { lazy, type ReactNode, Suspense, useState } from 'react';
 import { PiNotebook } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { KnowledgeRow } from './KnowledgeRow';
-import { ProjectDialogFrame } from './project/dialogs/ProjectDialogFrame';
-import { ProjectSummaryRow } from './project/widgets/ProjectSummaryRow';
-import { PROJECT_CARD_ACTION } from './ProjectCardHeader';
 import { type ShareActions } from './shareActions';
 
 import { useAuthStore } from '@/stores/authStore';
@@ -77,14 +74,14 @@ export function ProjectRecipesCard({
       type="button"
       aria-label="Rezept hinzufügen"
       onClick={() => setDialog({ kind: 'create' })}
-      className={PROJECT_CARD_ACTION}
+      className={widgetAction}
     >
       Hinzufügen
     </button>
   ) : null;
   return (
     <>
-      <ProjectSummaryRow
+      <WidgetSummaryRow
         icon={PiNotebook}
         title="Rezepte"
         openLabel="Rezepte ansehen"
@@ -92,7 +89,7 @@ export function ProjectRecipesCard({
         action={addButton}
       />
       <Dialog open={listOpen} onOpenChange={setListOpen}>
-        <ProjectDialogFrame
+        <DialogFrame
           title="Rezepte"
           description="Rezepte, die Chats in diesem Projekt vorab laden."
           hideDescription
@@ -100,9 +97,7 @@ export function ProjectRecipesCard({
           className="sm:max-w-xl"
         >
           {items.length === 0 && lvRecipes.length === 0 && (
-            <p className="m-0 py-xl text-center text-[15px] text-muted-foreground">
-              Noch keine Rezepte im Projekt.
-            </p>
+            <WidgetNote className="py-xl text-center">Noch keine Rezepte im Projekt.</WidgetNote>
           )}
           {items.length > 0 && (
             <ul className="m-0 flex list-none flex-col p-0">
@@ -148,7 +143,7 @@ export function ProjectRecipesCard({
             </p>
           )}
           {settings}
-        </ProjectDialogFrame>
+        </DialogFrame>
       </Dialog>
       {dialog !== null && (
         <Suspense fallback={null}>

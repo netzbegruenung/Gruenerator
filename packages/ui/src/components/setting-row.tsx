@@ -1,8 +1,11 @@
-import { cn, Collapsible, CollapsibleContent, CollapsibleTrigger } from '@gruenerator/ui';
 import { type ReactNode, useId } from 'react';
 import { PiCaretDown } from 'react-icons/pi';
 
-/** Eine Einstellung in einem Projekt-Dialog: Name und Erklärung links, Bedienelement rechts. */
+import { cn } from '../lib/cn';
+
+import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './collapsible';
+
+/** Eine Einstellung in einem Dialog: Name und Erklärung links, Bedienelement rechts. */
 export function SettingRow({
   title,
   description,
@@ -25,7 +28,7 @@ export function SettingRow({
       )}
     >
       <div className="min-w-0">
-        <span id={`${id}t`} className="text-[15px]">
+        <span id={`${id}t`} className="text-widget">
           {title}
         </span>
         {description && (
@@ -42,20 +45,22 @@ export function SettingRow({
 }
 
 /**
- * „Erweiterte Einstellungen" am Ende eines Dialogs, zugeklappt; nur Admins sehen
- * sie, und sie gelten für alle. Was vom Üblichen abweicht, steht auch zugeklappt da.
+ * „Erweiterte Einstellungen" am Ende eines Dialogs, zugeklappt. Was vom Üblichen abweicht, steht auch zugeklappt da.
  */
 export function AdvancedSettings({
   active,
+  hint,
   children,
 }: {
   /** Kurztexte der Einstellungen, die nicht auf dem Standard stehen. */
   active: readonly string[];
+  /** Für wen sie gelten, über den Einstellungen. */
+  hint: string;
   children: ReactNode;
 }) {
   return (
     <Collapsible className="border-t border-grey-200 pt-2 dark:border-grey-700">
-      <CollapsibleTrigger className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-[14px] border-none bg-transparent px-2 py-1.5 text-left font-[inherit] text-[15px] text-foreground hover:bg-background-alt">
+      <CollapsibleTrigger className="group -mx-2 flex min-h-11 w-[calc(100%+1rem)] cursor-pointer items-center gap-3 rounded-control border-none bg-transparent px-2 py-1.5 text-left font-[inherit] text-widget text-foreground hover:bg-background-alt">
         <span className="min-w-0 flex-1">
           Erweiterte Einstellungen
           {active.length > 0 && (
@@ -70,7 +75,7 @@ export function AdvancedSettings({
         />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <p className="m-0 pt-1 text-sm text-muted-foreground">Gilt für alle im Projekt.</p>
+        <p className="m-0 pt-1 text-sm text-muted-foreground">{hint}</p>
         <div className="flex flex-col divide-y divide-grey-100 dark:divide-grey-800">
           {children}
         </div>

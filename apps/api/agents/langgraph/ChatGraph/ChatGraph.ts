@@ -280,6 +280,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     projectInstructions: input.projectInstructions ?? null,
     projectDocs: input.projectDocs ?? null,
     projectTaskBoard: input.projectTaskBoard ?? null,
+    friendContext: input.friendContext ?? null,
     project: input.project ?? null,
     projectRecipeIds: input.projectRecipeIds ?? [],
     projectRecipesExclusive: input.projectRecipesExclusive === true,

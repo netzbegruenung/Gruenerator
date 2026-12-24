@@ -8,6 +8,7 @@ export {
   FRIENDS_LIST_KEY,
   friendFallbacks,
   friendSettingsKey,
+  friendFolderKey,
   useFriendSettings,
   type FriendFallbacks,
   type FriendFallbackSource,

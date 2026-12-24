@@ -35,6 +35,7 @@ const post = (over: Partial<SocialPost>): SocialPost => ({
 
 const base: Omit<Inputs, 'recent' | 'anniversary'> = {
   aktionstage: [],
+  personal: [],
   locale: 'de-DE',
   firstName: 'Kim',
   lvName: null,

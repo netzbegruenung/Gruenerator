@@ -1,8 +1,8 @@
+import { WidgetPlacementContext, type WidgetPlacement } from '@gruenerator/ui';
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../../../test-utils';
-import { type WidgetPlacement, WidgetPlacementContext } from '../../ProjectCardHeader';
 
 import { ProjectKnowledgeCard } from './ProjectKnowledgeCard';
 import { type ProjectWidgetData } from './ProjectWidget';
