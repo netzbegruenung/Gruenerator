@@ -406,7 +406,7 @@ impl ComputerUseState {
 }
 
 /// Nur das Hauptfenster darf etwas davon auslösen.
-fn only_main(window: &tauri::WebviewWindow) -> Result<(), String> {
+pub(crate) fn only_main(window: &tauri::WebviewWindow) -> Result<(), String> {
     match window.label() {
         "main" => Ok(()),
         _ => Err("Nur im Hauptfenster verfügbar.".into()),

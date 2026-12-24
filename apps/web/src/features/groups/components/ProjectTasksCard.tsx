@@ -1,11 +1,10 @@
 import { describeRecurrence } from '@gruenerator/shared/grueneratoren';
+import { WidgetCard, widgetAction, WidgetNote, WidgetRow } from '@gruenerator/ui';
 import { PiClockCounterClockwise } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { useRecurringTasks } from '../../recurring-tasks/api';
 import { useScheduledTasksEnabled } from '../../recurring-tasks/useScheduledTasksEnabled';
-
-import { PROJECT_CARD_ACTION, ProjectCard } from './ProjectCardHeader';
 
 const SHOWN = 3;
 
@@ -25,7 +24,7 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
   if (!useScheduledTasksEnabled()) return null;
 
   return (
-    <ProjectCard
+    <WidgetCard
       icon={PiClockCounterClockwise}
       title="Wiederkehrend"
       actions={
@@ -33,7 +32,7 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
           <Link
             to={`/wiederkehrend/neu?projekt=${groupId}`}
             aria-label="Wiederkehrende Aufgabe hinzufügen"
-            className={PROJECT_CARD_ACTION}
+            className={widgetAction}
           >
             Hinzufügen
           </Link>
@@ -46,23 +45,20 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
         </p>
       )}
       {own.length === 0 ? (
-        <p className="m-0 text-[15px] text-muted-foreground">
-          Aufträge, die der Grünerator regelmäßig erledigt.
-        </p>
+        <WidgetNote>Aufträge, die der Grünerator regelmäßig erledigt.</WidgetNote>
       ) : (
         <ul className="m-0 flex list-none flex-col p-0">
           {own.slice(0, SHOWN).map((task) => (
             <li key={task.id}>
-              <Link
-                to={`/wiederkehrend?task=${task.id}`}
-                className="-mx-2 flex min-h-14 flex-col justify-center rounded-[12px] px-2 py-2 text-foreground no-underline hover:bg-background-alt"
-              >
-                <span className="truncate text-[15px]">{task.title}</span>
-                <span className="truncate text-sm text-muted-foreground">
-                  {describeRecurrence(task.recurrence)}
-                  {task.enabled && !archived ? '' : ' · pausiert'}
-                </span>
-              </Link>
+              <WidgetRow asChild size="lg" className="flex-col items-stretch justify-center gap-0">
+                <Link to={`/wiederkehrend?task=${task.id}`}>
+                  <span className="truncate">{task.title}</span>
+                  <span className="truncate text-sm text-muted-foreground">
+                    {describeRecurrence(task.recurrence)}
+                    {task.enabled && !archived ? '' : ' · pausiert'}
+                  </span>
+                </Link>
+              </WidgetRow>
             </li>
           ))}
           {own.length > SHOWN && (
@@ -74,6 +70,6 @@ export function ProjectTasksCard({ groupId, archived }: { groupId: string; archi
           )}
         </ul>
       )}
-    </ProjectCard>
+    </WidgetCard>
   );
 }

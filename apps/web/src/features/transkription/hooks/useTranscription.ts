@@ -27,6 +27,11 @@ export interface TranscriptionState {
   error: string | null;
 }
 
+export type TranscriptionResult = Pick<
+  TranscriptionState,
+  'text' | 'segments' | 'hasTimestamps' | 'speakerMap'
+>;
+
 export interface TranscriptionOptions {
   diarize: boolean;
   timestamps: boolean;
@@ -195,7 +200,7 @@ export function useTranscription() {
   const abortRef = useRef<AbortController | null>(null);
 
   const transcribe = useCallback(
-    async (file: File, options: TranscriptionOptions): Promise<string | null> => {
+    async (file: File, options: TranscriptionOptions): Promise<TranscriptionResult | null> => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -237,6 +242,7 @@ export function useTranscription() {
         }
 
         let fullText = '';
+        let result: TranscriptionResult | null = null;
 
         const sawDone = await parseSSEStream(response, {
           onExtractionStart: () => {
@@ -257,15 +263,13 @@ export function useTranscription() {
           },
           onDone: (data) => {
             fullText = data.text || fullText;
-            setState({
-              status: 'done',
-              progress: 100,
+            result = {
               text: fullText,
               segments: data.segments ?? [],
               hasTimestamps: data.hasTimestamps ?? false,
               speakerMap: data.speakerMap ?? {},
-              error: null,
-            });
+            };
+            setState({ ...result, status: 'done', progress: 100, error: null });
             // Spoken here, not from the page's status: restore() also sets 'done'.
             announce('Transkription fertig', 'polite');
           },
@@ -277,7 +281,7 @@ export function useTranscription() {
           throw new Error(CONNECTION_LOST_MESSAGE);
         }
         notifyDesktop('transcription');
-        return fullText;
+        return result;
       } catch (err) {
         if (controller.signal.aborted) return null;
         // fetch and the stream reader reject with a bare TypeError ("Failed to
@@ -301,13 +305,10 @@ export function useTranscription() {
   }, []);
 
   /** Put a previously persisted result back on screen without re-transcribing. */
-  const restore = useCallback(
-    (value: Pick<TranscriptionState, 'text' | 'segments' | 'hasTimestamps' | 'speakerMap'>) => {
-      abortRef.current?.abort();
-      setState({ ...INITIAL_STATE, ...value, status: 'done', progress: 100 });
-    },
-    []
-  );
+  const restore = useCallback((value: TranscriptionResult) => {
+    abortRef.current?.abort();
+    setState({ ...INITIAL_STATE, ...value, status: 'done', progress: 100 });
+  }, []);
 
   return { state, transcribe, reset, restore };
 }

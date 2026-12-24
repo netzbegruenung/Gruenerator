@@ -17,7 +17,11 @@ import {
   processChunkedDownload,
 } from '../../services/subtitler/downloadUtils.js';
 import { parseAutoProgress, parseExportProgress } from '../../services/subtitler/redisCodecs.js';
-import { getFilePathFromUploadId, checkFileExists } from '../../services/subtitler/tusService.js';
+import {
+  getFilePathFromUploadId,
+  checkFileExists,
+  isUploadOwnedBy,
+} from '../../services/subtitler/tusService.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 import { createLogger } from '../../utils/logger.js';
@@ -52,7 +56,12 @@ router.get(
     res: Response
   ): Promise<void> => {
     try {
-      await processChunkedDownload(req.params.uploadId, parseInt(req.params.chunkIndex), res);
+      await processChunkedDownload(
+        req.params.uploadId,
+        parseInt(req.params.chunkIndex),
+        req.user?.id,
+        res
+      );
     } catch (e: unknown) {
       if (!res.headersSent) res.status(404).json({ error: toUserFacingMessage(e) });
     }
@@ -115,7 +124,7 @@ router.get(
     const { uploadId } = req.params;
     try {
       const videoPath = getFilePathFromUploadId(uploadId);
-      if (!(await checkFileExists(videoPath))) {
+      if (!(await isUploadOwnedBy(uploadId, req.user?.id)) || !(await checkFileExists(videoPath))) {
         res.status(404).json({ error: 'Video not found' });
         return;
       }
@@ -155,7 +164,7 @@ router.get(
     const { uploadId } = req.params;
     try {
       const raw = (await redisClient.get(`auto:${uploadId}`)) as string | null;
-      if (!raw) {
+      if (!raw || !(await isUploadOwnedBy(uploadId, req.user?.id))) {
         res.status(404).json({ error: 'Nicht gefunden' });
         return;
       }

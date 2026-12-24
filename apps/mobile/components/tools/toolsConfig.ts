@@ -36,19 +36,12 @@ const MARKTPLATZ: ToolDef = {
 };
 
 /**
- * The Studio tools that are not a format: the Workplace lists them after its
- * format strip (Profilbild, Sticker & Hintergründe). Reel (Auto-Untertitel) and
- * the Video-Editor are format tiles there. Tools keeps only what the Workplace
+ * The Studio tool that is not a format: the Workplace lists it after its
+ * format strip (Sticker & Hintergründe). Reel (Auto-Untertitel), the Video-Editor
+ * and Profilbild are format tiles there. Tools keeps only what the Workplace
  * does not start: Parteitage, for admins.
  */
 export const WORKPLACE_TOOLS: ToolDef[] = [
-  {
-    id: 'profilbild',
-    title: 'Profilbild',
-    description: 'Freistellen, Hintergrund, Sticker',
-    icon: toolIconKey('profilbild'),
-    route: '/(focused)/profilbild',
-  },
   {
     id: 'sticker',
     title: 'Sticker & Hintergründe',

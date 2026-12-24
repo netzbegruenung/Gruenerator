@@ -4,6 +4,7 @@ import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  widgetAction,
 } from '@gruenerator/ui';
 import { useRef, useState } from 'react';
 import { type IconType } from 'react-icons';
@@ -24,7 +25,6 @@ import { useNavigate } from 'react-router-dom';
 import { useAuthStore } from '../../../stores/authStore';
 import { NEW_IN_PROJECT, type NewInProjectKind, createInProject } from '../createInProject';
 
-import { PROJECT_CARD_ACTION } from './ProjectCardHeader';
 import { ProjectFileUploadButton, type ProjectFileUploadHandle } from './ProjectFileUploadButton';
 import { ProjectTextAddButton } from './ProjectTextAddButton';
 
@@ -108,7 +108,7 @@ export function ProjectAddMenu({
               <PiPlus aria-hidden className="size-[22px]" />
             </button>
           ) : (
-            <button type="button" disabled={busyLabel !== null} className={PROJECT_CARD_ACTION}>
+            <button type="button" disabled={busyLabel !== null} className={widgetAction}>
               {busyLabel ?? 'Hinzufügen'}
             </button>
           )}

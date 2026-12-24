@@ -37,6 +37,7 @@ import { createCacheMiddleware } from './middleware/cacheMiddleware.js';
 import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
+import { createPublicHealthHandler } from './routes/publicHealth.js';
 import {
   CUSTOM_DOMAIN_LIST_PATH,
   customDomainListHandler,
@@ -108,6 +109,7 @@ import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
+import { startMemoryLog } from './utils/memoryLog.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
 import {
   createMasterShutdownHandler,
@@ -270,6 +272,8 @@ if (skipCluster) {
 }
 
 async function startWorker(): Promise<void> {
+  startMemoryLog();
+
   const app: Express = express();
   const config = getServerConfig();
   const isDevelopment = env.NODE_ENV !== 'production';
@@ -758,6 +762,18 @@ async function startWorker(): Promise<void> {
       },
     });
   });
+
+  // The same question for the uptime monitor, reachable from outside.
+  app.get(
+    '/api/health',
+    createPublicHealthHandler([
+      checkRedisHealth,
+      async () => {
+        const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+        return getPostgresInstance().checkHealth();
+      },
+    ])
+  );
 
   // Instagram thumbnails of the Landesverbände (LvInstagramScraper). Before the
   // API routes, whose /api fallthrough would answer 404 first.

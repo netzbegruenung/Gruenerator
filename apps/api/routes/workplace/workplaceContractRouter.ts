@@ -16,6 +16,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { CURRENT_INSTANCE } from '../../config/instance.js';
 import { validateRedirectTarget } from '../../plugins/webViewHandoffRedirect.js';
+import { isUserSitesEntitled } from '../../services/user/sitesEntitlement.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
@@ -32,8 +33,13 @@ export const workplaceContractRouter = s.router(workplaceContract, {
   getManifest: async (args) => {
     try {
       const user = getAuthedUser(args.req);
+      // Without an answer the page loses one tile, not its tiles.
+      const hasSites = await isUserSitesEntitled(user.id).catch((error: unknown) => {
+        log.warn('[workplaceContract.getManifest] Sites entitlement unknown:', error);
+        return false;
+      });
       const body = buildWorkplaceManifest(
-        { instance: CURRENT_INSTANCE, isAdmin: user.is_admin === true },
+        { instance: CURRENT_INSTANCE, isAdmin: user.is_admin === true, hasSites },
         isEmbeddable
       );
       return { status: 200 as const, body };

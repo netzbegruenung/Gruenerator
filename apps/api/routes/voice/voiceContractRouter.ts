@@ -30,12 +30,13 @@ const s = initServer();
 
 export const voiceContractRouter = s.router(voiceContract, {
   protokoll: async (args) => {
-    const { inputText, protokollTyp } = args.body;
+    const { inputText, protokollTyp, notes } = args.body;
 
     try {
       const content = await generateProtokoll({
         inputText,
         protokollTyp: protokollTyp ?? 'Sitzungsprotokoll',
+        notes: notes ?? null,
       });
       return { status: 200 as const, body: { success: true, content } };
     } catch (error) {

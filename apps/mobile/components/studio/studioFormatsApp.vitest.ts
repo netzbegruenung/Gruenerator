@@ -10,8 +10,9 @@ vi.mock('../../config/instance', () => ({ CURRENT_INSTANCE: 'production' }));
 const { appWorkplaceTiles } = await import('./studioFormatsApp');
 
 const serverTiles = (isAdmin: boolean) =>
-  buildWorkplaceManifest({ instance: 'production', isAdmin }, (href) => href.startsWith('/studio/'))
-    .tiles;
+  buildWorkplaceManifest({ instance: 'production', isAdmin, hasSites: isAdmin }, (href) =>
+    href.startsWith('/studio/')
+  ).tiles;
 
 const ids = (tiles: WorkplaceTile[], videoEditorSupported = true) =>
   appWorkplaceTiles(tiles, { videoEditorSupported }).map((entry) => entry.tile.id);
