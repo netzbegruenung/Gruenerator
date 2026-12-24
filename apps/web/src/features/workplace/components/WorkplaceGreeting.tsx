@@ -1,6 +1,7 @@
 import { getGreeting, isPrideMonth } from '@gruenerator/shared/utils';
 
 import { CURRENT_INSTANCE } from '../../../config/instance';
+import { IS_GRUENERATOR } from '../../../config/product';
 import { useFirstName } from '../../../hooks/useFirstName';
 import { useAuthStore } from '../../../stores/authStore';
 
@@ -33,7 +34,12 @@ const WorkplaceGreeting = ({ projectName }: WorkplaceGreetingProps = {}) => {
             : undefined
         }
       >
-        {getGreeting(locale, firstName, { instanceId: CURRENT_INSTANCE })}
+        {/* The rotating one-liners speak in the Grünerator's voice. */}
+        {IS_GRUENERATOR
+          ? getGreeting(locale, firstName, { instanceId: CURRENT_INSTANCE })
+          : firstName
+            ? `Hallo, ${firstName}`
+            : 'Hallo'}
       </h1>
       {projectName && (
         <p className="text-sm text-muted-foreground">

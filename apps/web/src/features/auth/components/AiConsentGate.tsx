@@ -30,6 +30,7 @@ import {
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 
 export default function AiConsentGate() {
@@ -74,15 +75,17 @@ export default function AiConsentGate() {
         <DialogDescription asChild>
           <div className="space-y-3 text-sm text-foreground">
             <p>
-              Der Grünerator ist eine KI-gestützte Plattform. Was Du in die Eingabefelder schreibst
-              oder sprichst, wird zur Bearbeitung an KI-Dienstleister mit Verarbeitung in der EU
-              weitergeleitet.
+              {IS_GRUENERATOR ? 'Der Grünerator' : CURRENT_PRODUCT.name} ist eine KI-gestützte
+              Plattform. Was Du in die Eingabefelder schreibst oder sprichst, wird zur Bearbeitung
+              an KI-Dienstleister mit Verarbeitung in der EU weitergeleitet.
             </p>
             <p>
-              Weil hier politische Inhalte entstehen, können sich aus Deinen Eingaben{' '}
-              <strong>politische Meinungen</strong> ergeben — das sind besondere Kategorien
-              personenbezogener Daten (Art. 9 DSGVO). Dafür brauchen wir Deine ausdrückliche
-              Einwilligung.
+              {IS_GRUENERATOR
+                ? 'Weil hier politische Inhalte entstehen, können'
+                : 'Je nachdem, was Du eingibst, können'}{' '}
+              sich aus Deinen Eingaben <strong>politische Meinungen</strong> ergeben — das sind
+              besondere Kategorien personenbezogener Daten (Art. 9 DSGVO). Dafür brauchen wir Deine
+              ausdrückliche Einwilligung.
             </p>
             <p>
               Ob und welche solcher Inhalte Du eingibst, entscheidest allein Du. Ein Training der

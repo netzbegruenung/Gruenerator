@@ -1,5 +1,7 @@
 'use client';
 
+import { getInstance } from '@gruenerator/shared/instances';
+import { getProduct } from '@gruenerator/shared/products';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 import { IconSwap, isToastEvent } from '@gruenerator/ui';
 import { Users, Check, Copy, Link2, X } from 'lucide-react';
@@ -7,6 +9,7 @@ import { Dialog as DialogPrimitive } from 'radix-ui';
 import { memo, useEffect, useState } from 'react';
 
 import { useThreadSharing } from '../../hooks/useThreadSharing';
+import { getMentionInstance } from '../../lib/instanceState';
 
 interface ShareThreadDialogProps {
   threadId: string | null;
@@ -78,7 +81,11 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
                 <Link2 className="h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400" />
-                <span className="text-sm text-foreground">Per Link teilen</span>
+                <span className="text-sm text-foreground">
+                  {getProduct(getInstance(getMentionInstance()).product).publicContent
+                    ? 'Per Link teilen'
+                    : 'Alle mit Link und Konto'}
+                </span>
               </div>
               <button
                 type="button"

@@ -1,6 +1,6 @@
 import { useId } from 'react';
 
-import { SHARE_MODE_OPTIONS } from '../constants.js';
+import { shareModeOptions } from '../constants.js';
 import { type ShareMode } from '../types.js';
 
 interface ShareModeSelectProps {
@@ -12,9 +12,10 @@ interface ShareModeSelectProps {
 }
 
 export const ShareModeSelect = ({ value, onChange, disabled, modes }: ShareModeSelectProps) => {
+  const offered = shareModeOptions();
   const options = modes
-    ? SHARE_MODE_OPTIONS.filter((o) => modes.includes(o.value) || o.value === value)
-    : SHARE_MODE_OPTIONS;
+    ? offered.filter((o) => modes.includes(o.value) || o.value === value)
+    : offered;
   // The label used to float free of the select, so the control reached screen
   // readers unnamed (WCAG 4.1.2) and the mode description was never announced
   // with it. `useId` rather than a fixed id because a page can hold more than
@@ -42,7 +43,7 @@ export const ShareModeSelect = ({ value, onChange, disabled, modes }: ShareModeS
         ))}
       </select>
       <p id={descriptionId} className="mt-1 text-xs text-grey-500 dark:text-grey-400">
-        {SHARE_MODE_OPTIONS.find((o) => o.value === value)?.description}
+        {offered.find((o) => o.value === value)?.description}
       </p>
     </div>
   );

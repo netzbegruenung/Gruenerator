@@ -16,6 +16,7 @@ import { StatusBanner } from '@gruenerator/ui';
 import { memo, useCallback, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../../../config/product';
 import { NEW_IN_OFFICE, NEW_IN_STUDIO, type NewInProjectKind } from '../../createInProject';
 import { type GroupAudience } from '../../hooks/useGroupRequests';
 import { useCloneCanvasTemplate, useGroupMembers, type GroupLink } from '../../hooks/useGroups';
@@ -57,6 +58,8 @@ import {
 import { ProjectWidgetList } from './widgets/ProjectWidgetList';
 import { ProjectWidgetsPane } from './widgets/ProjectWidgetsPane';
 import { useProjectWidgetLayout } from './widgets/useProjectWidgetLayout';
+
+const GRUENERATOR_WIDGETS: ReadonlySet<string> = new Set(['aufgaben', 'wiederkehrend', 'cloud']);
 
 export interface GroupInfo {
   id?: string;
@@ -308,8 +311,8 @@ const ProjectPage = memo(
           showChats: showChatsTab,
           showAustausch: hasAustauschTab,
           hasOffice: officeItems.length > 0 || (canShare && !isSystem),
-          hasStudio: studioItems.length > 0 || (canShare && !isSystem),
-          hasBoard,
+          hasStudio: IS_GRUENERATOR && (studioItems.length > 0 || (canShare && !isSystem)),
+          hasBoard: IS_GRUENERATOR && hasBoard,
         }),
       [
         showChatsTab,
@@ -342,7 +345,8 @@ const ProjectPage = memo(
         isTeam,
         hasChats: showChats,
         hasLinks: !!onUpdateLink && !!onDeleteLink && groupLinks.length > 0,
-      }),
+        // Boards, scheduled tasks and Wolke are Grünerator features.
+      }).filter((card) => IS_GRUENERATOR || !GRUENERATOR_WIDGETS.has(card)),
       savedHidden: membership?.hidden_sidebar_cards,
       savedOrder: membership?.widget_order,
       savedMain: membership?.main_widgets,
@@ -749,15 +753,17 @@ const ProjectPage = memo(
             }}
             general={
               <>
-                <div className="border-t border-grey-200 py-[11px] dark:border-grey-700">
-                  <ProjectLandesverbandSelect
-                    groupId={groupId}
-                    audience={info?.audience}
-                    current={info?.landesverband}
-                    {...(onSuccessMessage && { onSuccessMessage })}
-                    {...(onErrorMessage && { onErrorMessage })}
-                  />
-                </div>
+                {CURRENT_PRODUCT.partyMembership && (
+                  <div className="border-t border-grey-200 py-[11px] dark:border-grey-700">
+                    <ProjectLandesverbandSelect
+                      groupId={groupId}
+                      audience={info?.audience}
+                      current={info?.landesverband}
+                      {...(onSuccessMessage && { onSuccessMessage })}
+                      {...(onErrorMessage && { onErrorMessage })}
+                    />
+                  </div>
+                )}
                 {!isSystem && (
                   <div className="border-t border-grey-200 py-[11px] dark:border-grey-700">
                     <ProjectRecipesExclusiveSwitch
@@ -794,7 +800,11 @@ const ProjectPage = memo(
             onInvite={canManageTeam ? fromSettings(openInvite) : null}
             onCopyLink={canManageTeam && data?.joinToken ? copyJoinLink : null}
             joinLinkCopied={joinLinkCopied}
-            onVisibility={isTeam && isAdmin ? fromSettings(() => setVisibilityOpen(true)) : null}
+            onVisibility={
+              CURRENT_PRODUCT.publicContent && isTeam && isAdmin
+                ? fromSettings(() => setVisibilityOpen(true))
+                : null
+            }
             isPublic={!!info?.is_public}
             onArchive={isAdmin && !isSystem ? toggleArchived : null}
             onDelete={isAdmin && !isSystem ? fromSettings(() => setDeleteOpen(true)) : null}

@@ -27,6 +27,7 @@ import {
 import { useEffect, useMemo, useRef } from 'react';
 import { HiTrash } from 'react-icons/hi';
 
+import { CURRENT_PRODUCT } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 import { cn } from '../../../utils/cn';
 import {
@@ -58,7 +59,9 @@ interface NotebookShareModalProps {
 const SHARE_MODE_LABELS: Record<NotebookShareMode, string> = {
   private: 'Privat — nur ich',
   groups: 'Mit Projekten geteilt',
-  authenticated: 'Mit Anmeldung — alle eingeloggten Nutzer*innen',
+  authenticated: CURRENT_PRODUCT.publicContent
+    ? 'Mit Anmeldung — alle eingeloggten Nutzer*innen'
+    : 'Alle mit Link und Konto',
 };
 
 const EDIT_POLICY_LABELS: Record<NotebookEditPolicy, string> = {
@@ -234,39 +237,42 @@ export function NotebookShareModal({
             {shareMode === 'authenticated' ? (
               <>
                 <p className="text-xs text-grey-500">
-                  Sichtbar nur für eingeloggte Nutzer*innen aus deinem Land. Mitglieder der Projekte
-                  und Eigentümer*in sind nicht betroffen.
+                  {CURRENT_PRODUCT.publicContent
+                    ? 'Sichtbar nur für eingeloggte Nutzer*innen aus deinem Land. Mitglieder der Projekte und Eigentümer*in sind nicht betroffen.'
+                    : 'Sichtbar für alle, die den Link haben und angemeldet sind.'}
                 </p>
 
-                <div className="flex items-start justify-between gap-md rounded-lg border border-grey-200 p-md dark:border-grey-700">
-                  <div className="space-y-xs">
-                    <Label htmlFor="notebook-von-der-basis-toggle" className="text-sm">
-                      Auf „Öffentlich" listen
-                    </Label>
-                    <p className="text-xs text-grey-500 dark:text-grey-400">
-                      Dein Notebook erscheint dann auf der Notebooks-Seite zum Entdecken.
-                    </p>
+                {CURRENT_PRODUCT.publicContent && (
+                  <div className="flex items-start justify-between gap-md rounded-lg border border-grey-200 p-md dark:border-grey-700">
+                    <div className="space-y-xs">
+                      <Label htmlFor="notebook-von-der-basis-toggle" className="text-sm">
+                        Auf „Öffentlich" listen
+                      </Label>
+                      <p className="text-xs text-grey-500 dark:text-grey-400">
+                        Dein Notebook erscheint dann auf der Notebooks-Seite zum Entdecken.
+                      </p>
+                    </div>
+                    <Switch
+                      id="notebook-von-der-basis-toggle"
+                      checked={isPublic}
+                      onCheckedChange={(checked) => {
+                        if (!checked) {
+                          setIsPublic.mutate({ is_public: false, public_ownership: null });
+                        } else {
+                          // Default to 'owner' on first activation — the most
+                          // common case. User can change via the buttons below.
+                          setIsPublic.mutate({
+                            is_public: true,
+                            public_ownership: publicOwnership ?? 'owner',
+                          });
+                        }
+                      }}
+                      disabled={setIsPublic.isPending}
+                    />
                   </div>
-                  <Switch
-                    id="notebook-von-der-basis-toggle"
-                    checked={isPublic}
-                    onCheckedChange={(checked) => {
-                      if (!checked) {
-                        setIsPublic.mutate({ is_public: false, public_ownership: null });
-                      } else {
-                        // Default to 'owner' on first activation — the most
-                        // common case. User can change via the buttons below.
-                        setIsPublic.mutate({
-                          is_public: true,
-                          public_ownership: publicOwnership ?? 'owner',
-                        });
-                      }
-                    }}
-                    disabled={setIsPublic.isPending}
-                  />
-                </div>
+                )}
 
-                {isPublic ? (
+                {CURRENT_PRODUCT.publicContent && isPublic ? (
                   <div className="space-y-sm">
                     <p className="text-sm text-foreground-heading">Bitte bestätige:</p>
                     <div className="grid grid-cols-1 gap-sm sm:grid-cols-2">

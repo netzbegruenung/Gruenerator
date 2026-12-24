@@ -2,6 +2,7 @@ import { Button, DropdownMenuItem, SectionHeader } from '@gruenerator/ui';
 import { PiMinusCircle, PiPencilSimple, PiPlus, PiShareNetwork } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { servesPath } from '../../../config/product';
 import { getToolTheme } from '../../../config/toolTheme';
 import { useMarketCards } from '../../agentura/hooks/useMarketCards';
 import { useMyRecipes } from '../../agentura/hooks/useMyRecipes';
@@ -75,7 +76,12 @@ export function ProjekteRecipesSection() {
             return (
               <TileCard
                 key={`s-${entry.id ?? entry.mention}`}
-                href={`/agentura/rezept/${encodeURIComponent(entry.mention)}`}
+                // Without the recipe detail page only one's own recipes open, in the editor.
+                {...(servesPath('/agentura/rezept/x')
+                  ? { href: `/agentura/rezept/${encodeURIComponent(entry.mention)}` }
+                  : actions.onEdit && {
+                      href: `/projekte/rezept/${encodeURIComponent(entry.mention)}/bearbeiten`,
+                    })}
                 title={entry.title}
                 tone={tone}
                 badge={<span className="text-lg">{entry.icon}</span>}

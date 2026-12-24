@@ -3,6 +3,7 @@ import { isToolOfferedIn, type InstanceId } from '@gruenerator/shared/instances'
 import { SYSTEM_NOTEBOOKS } from '../features/notebook/config/notebooksConfig';
 
 import { CURRENT_INSTANCE } from './instance';
+import { CURRENT_PRODUCT, servesPath } from './product';
 import { PiNewspaper, PiWrench } from './shellIcons.generated';
 import {
   favouriteToolItems,
@@ -30,12 +31,15 @@ const TOOL_ITEMS: FavouriteItemConfig[] = favouriteToolItems();
 // see LEGACY_FAVOURITE_ITEMS / LEGACY_TOOL_ID_ALIASES in the registry.
 const LEGACY_TOOL_ITEMS: FavouriteItemConfig[] = legacyFavouriteItems();
 
-const NOTEBOOK_ITEMS: FavouriteItemConfig[] = SYSTEM_NOTEBOOKS.map((nb) => ({
-  id: nb.id,
-  title: nb.title,
-  path: nb.path,
-  icon: nb.icon,
-}));
+const NOTEBOOK_ITEMS: FavouriteItemConfig[] =
+  CURRENT_PRODUCT.systemCollections === 'none'
+    ? []
+    : SYSTEM_NOTEBOOKS.map((nb) => ({
+        id: nb.id,
+        title: nb.title,
+        path: nb.path,
+        icon: nb.icon,
+      }));
 
 // Workplace "Tools" tiles are favouritable straight from the grid, dropdown-card
 // tools from within the menu. Only id/title/path/icon are needed to resolve a
@@ -94,7 +98,9 @@ export const getFavouriteItemsById = (
   return ids
     .map((id) => FAVOURITE_ITEMS_MAP.get(id))
     .filter(Boolean)
-    .filter((item) => isToolOfferedIn(item!.id, instance)) as FavouriteItemConfig[];
+    .filter(
+      (item) => isToolOfferedIn(item!.id, instance) && servesPath(item!.path)
+    ) as FavouriteItemConfig[];
 };
 
 export const getMoreMenuItems = (

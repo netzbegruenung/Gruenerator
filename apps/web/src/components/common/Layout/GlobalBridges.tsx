@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback } from 'react';
 import { useLocation } from 'react-router-dom';
 
+import { CURRENT_PRODUCT, IS_GRUENERATOR } from '../../../config/product';
 import { useDesktopMenu } from '../../../hooks/useDesktopMenu';
 import { useNotificationSSE } from '../../../hooks/useNotificationSSE';
 import { useAuthStore } from '../../../stores/authStore';
@@ -16,7 +17,12 @@ export function GlobalBridges() {
   const { pathname } = useLocation();
   // The start page keeps its bottom edge for the composer; the launcher would sit
   // on top of it and of the „Neu erstellen" plus.
-  const onStartPage = pathname === '/' || pathname === '/start' || pathname.startsWith('/start/');
+  const onStartPage =
+    pathname === '/' ||
+    pathname === '/start' ||
+    pathname.startsWith('/start/') ||
+    // Other products start in the chat, whose bottom edge is the composer too.
+    (!IS_GRUENERATOR && pathname === CURRENT_PRODUCT.homePath);
   // Wrapped is a full-screen story whose bottom edge holds its own navigation.
   const onWrapped = pathname === '/wrapped' || pathname.startsWith('/wrapped/');
   // The site editor (with its blog and article editor) holds its own tools at the edges: the

@@ -29,6 +29,7 @@ import { useOnboarding } from '../useOnboarding';
 import BriefingSetting from './BriefingSetting';
 
 import useDarkMode, { type ThemePreference } from '@/components/hooks/useDarkMode';
+import { IS_GRUENERATOR } from '@/config/product';
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
 import { resetAllTours } from '@/features/tours/tourState';
@@ -165,7 +166,7 @@ const GeneralTab = () => {
       {/* An instance that pins its locale offers no switch: the other
           country's notebooks, agents and recipes are not deployed there, so
           switching would empty the app rather than translate it. */}
-      {pinnedLocale === null && (
+      {IS_GRUENERATOR && pinnedLocale === null && (
         <SettingsSection title="Region">
           <SettingsRow id="allgemein.sprache">
             <SegmentedControl
@@ -204,57 +205,61 @@ const GeneralTab = () => {
         </SettingsRow>
       </SettingsSection>
 
-      <SettingsSection title="Funktionen">
-        <SettingsRow id="allgemein.geplanteAufgaben">
-          <div className="flex items-center gap-sm">
-            <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
-              Experimentell
-            </span>
-            <Switch
-              checked={scheduledTasksEnabled}
-              onCheckedChange={(checked) => scheduledTasks.mutate(checked)}
-              disabled={scheduledTasks.isPending || !profile}
-              aria-label="Geplante Aufgaben einschalten"
-            />
-          </div>
-        </SettingsRow>
-        <BriefingSetting />
-      </SettingsSection>
+      {IS_GRUENERATOR && (
+        <SettingsSection title="Funktionen">
+          <SettingsRow id="allgemein.geplanteAufgaben">
+            <div className="flex items-center gap-sm">
+              <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
+                Experimentell
+              </span>
+              <Switch
+                checked={scheduledTasksEnabled}
+                onCheckedChange={(checked) => scheduledTasks.mutate(checked)}
+                disabled={scheduledTasks.isPending || !profile}
+                aria-label="Geplante Aufgaben einschalten"
+              />
+            </div>
+          </SettingsRow>
+          <BriefingSetting />
+        </SettingsSection>
+      )}
 
-      <SettingsSection title="Einführung">
-        {/* Nur, wenn die Einrichtung nicht ohnehin offen ist: eine Zeile, die
+      {IS_GRUENERATOR && (
+        <SettingsSection title="Einführung">
+          {/* Nur, wenn die Einrichtung nicht ohnehin offen ist: eine Zeile, die
             einen Bereich zurückholt, der zwei Zentimeter weiter oben in der
             Seitenleiste steht, ist eine Schaltfläche ohne Wirkung. */}
-        {!isOnboarding && (
-          <SettingsRow id="allgemein.onboarding">
+          {!isOnboarding && (
+            <SettingsRow id="allgemein.onboarding">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  restartOnboarding();
+                  setTab('onboarding');
+                }}
+              >
+                <Rocket className="mr-xs h-4 w-4" />
+                Starten
+              </Button>
+            </SettingsRow>
+          )}
+
+          <SettingsRow id="allgemein.touren">
             <Button
               type="button"
               variant="outline"
               onClick={() => {
-                restartOnboarding();
-                setTab('onboarding');
+                resetAllTours();
+                toast.success('Touren zurückgesetzt — sie starten beim nächsten Besuch wieder.');
               }}
             >
-              <Rocket className="mr-xs h-4 w-4" />
-              Starten
+              <RotateCcw className="mr-xs h-4 w-4" />
+              Zurücksetzen
             </Button>
           </SettingsRow>
-        )}
-
-        <SettingsRow id="allgemein.touren">
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              resetAllTours();
-              toast.success('Touren zurückgesetzt — sie starten beim nächsten Besuch wieder.');
-            }}
-          >
-            <RotateCcw className="mr-xs h-4 w-4" />
-            Zurücksetzen
-          </Button>
-        </SettingsRow>
-      </SettingsSection>
+        </SettingsSection>
+      )}
     </div>
   );
 };
