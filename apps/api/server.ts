@@ -72,6 +72,7 @@ import { startDocumentIngestWorker } from './services/document-services/Document
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
 import { startFriendWorker } from './services/friends/friendWorker.js';
+import { startMeetingWorker } from './services/meetings/meetingWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
 import { startPushDeviceSweeper } from './services/push/pushDeviceSweeper.js';
@@ -457,6 +458,8 @@ async function startWorker(): Promise<void> {
   startExplainableImageWorker();
   // Writes and voices queued podcasts. Same cluster-safe claim.
   startPodcastWorker();
+  // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
+  startMeetingWorker();
   // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
   startVideoAiWorker();
   // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.

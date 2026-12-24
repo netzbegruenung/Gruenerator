@@ -56,6 +56,7 @@ import {
   trashGroup,
   type TrashedGroup,
 } from '../groups/groupTrash.js';
+import { MEETING_TRASH, purgeMeeting, trashMeeting } from '../meetings/meetingRepository.js';
 import { PODCAST_TRASH, purgePodcast, trashPodcast } from '../podcasts/podcastRepository.js';
 import { CUSTOM_PROMPT_TRASH, purgeCustomPrompt } from '../prompts/customPromptTrash.js';
 import {
@@ -561,6 +562,14 @@ const podcastHandler = ownedRowHandler<Titled>({
   purge: purgePodcast,
 });
 
+const meetingHandler = ownedRowHandler<Titled>({
+  kind: 'meeting',
+  table: MEETING_TRASH,
+  title: (row) => titled(row.title, 'Unbenanntes Meeting'),
+  trash: async (userId, id) => okOr404(await trashMeeting(id, userId)),
+  purge: purgeMeeting,
+});
+
 const videoAiProjectHandler = ownedRowHandler<Titled>({
   kind: 'video_ai_project',
   table: VIDEO_AI_PROJECT_TRASH,
@@ -632,6 +641,7 @@ export const TRASH_KINDS = {
   studio_asset: studioAssetHandler,
   video_ai_project: videoAiProjectHandler,
   site_post: sitePostHandler,
+  meeting: meetingHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

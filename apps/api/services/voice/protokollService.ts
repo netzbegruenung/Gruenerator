@@ -101,18 +101,20 @@ Beispiel-Antwort:
   // "no names found" apart from "the model returned something unusable".
   const jsonMatch = result.text.match(/\{[\s\S]*\}/);
   if (!jsonMatch) {
-    log.warn(
-      '[Protokoll] Speaker identification returned no JSON object:',
-      result.text.slice(0, 200)
-    );
+    log.warn(`[Protokoll] Speaker identification: no JSON in ${result.text.length} characters`);
     return {};
   }
   try {
-    const mapping = JSON.parse(jsonMatch[0]) as Record<string, string>;
-    log.debug('[Protokoll] Speaker mapping:', mapping);
+    const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+    const mapping = Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string'
+      )
+    );
+    log.debug(`[Protokoll] Speakers named: ${Object.keys(mapping).length}`);
     return mapping;
   } catch {
-    log.warn('[Protokoll] Failed to parse speaker mapping:', result.text.slice(0, 200));
+    log.warn(`[Protokoll] Speaker mapping is not valid JSON (${result.text.length} characters)`);
     return {};
   }
 }
@@ -218,4 +220,22 @@ export async function generateProtokoll({
     );
   }
   return parts.join('\n\n');
+}
+
+/** The minutes without lists: the caller appends decisions and tasks it already has. */
+export async function writeMinutes({
+  inputText,
+  protokollTyp,
+  notes,
+}: ProtokollRequest): Promise<string> {
+  const startedAt = Date.now();
+  const source =
+    inputText.length <= TRANSCRIPT_SECTION_CHARS
+      ? `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>`
+      : `folgender Mitschrift:\n\n<mitschrift>\n${(await readTranscript(inputText)).course}\n</mitschrift>`;
+  return writeProtokoll(
+    protokollTyp,
+    `${source}${notesBlock(notes)}\n\nSchreib keine Abschnitte mit Beschlüssen oder Aufgaben: Beide Listen werden danach vollständig angehängt.`,
+    PROTOKOLL_BUDGET_MS - (Date.now() - startedAt)
+  );
 }

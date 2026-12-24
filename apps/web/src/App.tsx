@@ -24,6 +24,7 @@ import { useScrollRestoration } from './components/utils/commonFunctions';
 import { shouldRetryQuery } from './components/utils/queryRetry';
 import ScrollToTop from './components/utils/ScrollToTop';
 import { toastApiError } from './components/utils/toastError';
+import { useCanSeeAdminTools } from './config/adminToolsGate';
 import { routes } from './config/routes';
 import { seedRestoredSession } from './features/auth/restoredSession';
 import { useFirstRun } from './features/desktop/hooks/useFirstRun';
@@ -46,7 +47,7 @@ function UserProfileHydrationBridge() {
 }
 
 const DesktopTabsSync = lazy(() => import('./features/desktop/components/DesktopTabsSync'));
-const MeetingIndicator = lazy(() => import('./features/desktop/components/MeetingIndicator'));
+const MeetingsHost = lazy(() => import('./features/meetings/components/MeetingsHost'));
 
 // Lazy-load FirstRunWizard (desktop-only component)
 const FirstRunWizard = lazy(() =>
@@ -144,6 +145,17 @@ const RouteLogger = () => {
     }
   }, [location]);
   return null;
+};
+
+/** A running recording and what belongs to it. In the app also signed out: somebody has to be able to stop. */
+const Meetings = () => {
+  const canRecord = useCanSeeAdminTools();
+  if ((!canRecord && !isDesktopApp()) || isInlineEmbed()) return null;
+  return (
+    <Suspense fallback={null}>
+      <MeetingsHost />
+    </Suspense>
+  );
 };
 
 // WCAG 2.4.2: titles come from the route registry. A title a page set itself
@@ -256,9 +268,9 @@ function App() {
             {isDesktopApp() && !isInlineEmbed() && (
               <Suspense fallback={null}>
                 <DesktopTabsSync />
-                <MeetingIndicator />
               </Suspense>
             )}
+            <Meetings />
             <RouteTitle />
             {/* Chat runtime mounts ONCE here (inside Router so useNavigate/
                 useLocation work), wrapping all routes — not per-page in

@@ -544,6 +544,11 @@ export interface AiObjectCall<T> extends AiCall {
   /** Log prefix, e.g. 'pdf'. Defaults to the tool name. */
   label?: string;
   /**
+   * The answer repeats what people said or wrote in confidence. A rejected one
+   * is then logged without its content; warnings also reach the error tracker.
+   */
+  isConfidential?: boolean;
+  /**
    * The tool-call arguments written so far, parsed leniently, while the model
    * is still writing — for a UI that fills in as the answer arrives. Setting it
    * makes the call stream; leaving it out changes nothing.
@@ -789,8 +794,8 @@ export async function aiObject<T>(call: AiObjectCall<T>): Promise<StructuredResu
         lastError = rejection;
         lastRaw = rejected;
         log.warn(
-          `[${label}] attempt ${attempt} rejected (${transport}): ${lastError}\n` +
-            `  raw: ${rejected.slice(0, 600)}`
+          `[${label}] attempt ${attempt} rejected (${transport}): ${lastError}` +
+            (call.isConfidential ? '' : `\n  raw: ${rejected.slice(0, 600)}`)
         );
         continue;
       }

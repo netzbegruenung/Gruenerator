@@ -5,11 +5,13 @@ import { type AiCall } from '../../ai/generate.js';
 
 const aiText = vi.hoisted(() => vi.fn<(call: AiCall) => Promise<string>>());
 
-vi.mock('ai', () => ({ generateText: vi.fn() }));
+const generateText = vi.hoisted(() => vi.fn());
+vi.mock('ai', () => ({ generateText }));
 vi.mock('../../ai/generate.js', () => ({ aiText }));
-vi.mock('../../ai/providers.js', () => ({ getModel: vi.fn(), isProviderConfigured: vi.fn() }));
+vi.mock('../../ai/providers.js', () => ({ getModel: vi.fn(), isProviderConfigured: () => true }));
 
-const { extractTodoList, generateProtokoll } = await import('../protokollService.js');
+const { extractTodoList, generateProtokoll, identifySpeakers } =
+  await import('../protokollService.js');
 const { readTranscript, splitTranscript } = await import('../transcriptReader.js');
 
 const isReading = (call: AiCall) => call.prompt?.includes('<abschnitt>') ?? false;
@@ -142,5 +144,16 @@ describe('generateProtokoll', () => {
       protokollTyp: 'Sitzungsprotokoll',
     });
     expect(content).toContain('nur die ersten 50 %');
+  });
+});
+
+describe('identifySpeakers', () => {
+  it('keeps only names that are text', async () => {
+    generateText.mockResolvedValue({
+      text: '{"speaker_0": "Mira", "speaker_1": {"name": "Jonas"}, "speaker_2": null}',
+    });
+    expect(await identifySpeakers('[speaker_0] a\n[speaker_1] b\n[speaker_2] c')).toEqual({
+      speaker_0: 'Mira',
+    });
   });
 });

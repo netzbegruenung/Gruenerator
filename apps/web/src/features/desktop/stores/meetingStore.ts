@@ -5,12 +5,10 @@ import { meetingBridge, type MeetingStatus } from '../meetingBridge';
 interface MeetingStore extends MeetingStatus {
   /** Recorded seconds up to which other programs were last heard. */
   systemHeardAt: number;
-  /** The recording that just ended and is to be evaluated, by whoever shows the recorder. */
+  /** The recording that just ended and is to be evaluated. */
   finishedId: string | null;
-  /** The recording being evaluated. That goes on when the page is left. */
-  evaluatingId: string | null;
-  /** Someone asked for the recorder; it takes the focus once it shows. */
-  isRequested: boolean;
+  /** The recordings of this Mac are being deleted: one that stops now is not sent off. */
+  isSigningOut: boolean;
   /** Why the keyboard shortcut does not work. */
   shortcutError: string | null;
   /** Takes over the state of the native side. */
@@ -33,8 +31,7 @@ export const useMeetingStore = create<MeetingStore>()((set, get) => ({
   error: null,
   systemHeardAt: 0,
   finishedId: null,
-  evaluatingId: null,
-  isRequested: false,
+  isSigningOut: false,
   shortcutError: null,
 
   sync: async () => {

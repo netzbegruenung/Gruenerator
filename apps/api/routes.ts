@@ -96,6 +96,8 @@ import { mountMcpServersContractRouter } from './routes/mcp/mcpServersContractRo
 import { createMcpAppsRouter } from './routes/mcp-apps/mcpAppsRouter.js';
 import mcpServerRouter from './routes/mcp-server/index.js';
 import { mountMediaImportContractRouter } from './routes/media/mediaImportContractRouter.js';
+import meetingChatRouter from './routes/meetings/meetingChatController.js';
+import { mountMeetingsContractRouter } from './routes/meetings/meetingsContractRouter.js';
 import { mountMemoryContractRouter } from './routes/memory/memoryContractRouter.js';
 import { mountMonitorContractRouter } from './routes/monitor/monitorContractRouter.js';
 import { mountNewsletterContractRouter } from './routes/newsletter/newsletterContractRouter.js';
@@ -686,6 +688,22 @@ export async function setupRoutes(app: Application): Promise<void> {
     next()
   );
   mountPodcastsContractRouter(app);
+  // Meetings: evaluated by services/meetings/meetingWorker.ts. Instance admins
+  // only for now; the web hides it via adminToolsGate.
+  app.use('/api/meetings', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);
+  app.post(
+    [
+      '/api/meetings',
+      '/api/meetings/:id/retry',
+      '/api/meetings/:id/protokoll',
+      '/api/meetings/:id/chat/stream',
+    ],
+    aiGenerationLimiter,
+    requireAiConsent,
+    (_req, _res, next) => next()
+  );
+  mountMeetingsContractRouter(app);
+  app.use('/api/meetings', meetingChatRouter);
   // KI-Schnitt: queued here, analysed and cut by services/videoAi/videoAiWorker.ts.
   // Instance admins only for now (test phase); the web hides it via adminToolsGate.
   app.use('/api/video-ai', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);

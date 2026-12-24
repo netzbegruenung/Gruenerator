@@ -13,6 +13,9 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+vi.mock('../../../utils/logger.js', () => ({ createLogger: () => log }));
+
 const complete = vi.fn().mockResolvedValue({ text: 'ok', segments: [] });
 const stream = vi.fn().mockResolvedValue((async function* () {})());
 
@@ -147,5 +150,22 @@ describe('locale vocabulary is the default bias (#4081)', () => {
       { type: 'text.delta', text: 'Welt' },
       { type: 'done', text: 'Hallo Welt' },
     ]);
+  });
+});
+
+describe('a failed transcription in the log', () => {
+  const failWith = async (statusCode: number) => {
+    const body = 'Geheimes Wort';
+    complete.mockRejectedValueOnce(Object.assign(new Error('failed'), { statusCode, body }));
+    log.error.mockClear();
+    await expect(
+      mistralVoiceService.transcribeFromBuffer(Buffer.from('x'), 'a.mp3', {})
+    ).rejects.toThrow('failed');
+    return JSON.stringify(log.error.mock.calls);
+  };
+
+  it('carries the refusal of the provider, never the body of a successful answer', async () => {
+    expect(await failWith(422)).toContain('Geheimes');
+    expect(await failWith(200)).not.toContain('Geheimes');
   });
 });

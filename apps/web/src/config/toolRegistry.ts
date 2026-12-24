@@ -484,6 +484,17 @@ const TOOLS = [
       keywords: ['parteitag', 'ldk', 'bdk', 'rede', 'reel'],
     },
   },
+  {
+    id: 'meetings',
+    title: 'Meetings',
+    path: '/meetings',
+    icon: { navigation: 'meetings' },
+    search: {
+      id: 'tool-meetings',
+      subtitle: 'Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen',
+      keywords: ['meeting', 'sitzung', 'aufnahme', 'aufnehmen', 'mitschrift', 'protokoll'],
+    },
+  },
   // The Mediathek is the Workplace now; kept for its search hit (F1 id).
   {
     id: 'mediathek',
@@ -709,6 +720,7 @@ const SEARCH_ORDER = [
   'tool-mediathek',
   'tool-scanner',
   'tool-transkription',
+  'tool-meetings',
   'tool-voice',
   'tool-zeichenzaehler',
   'tool-uebersetzer',

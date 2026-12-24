@@ -12,6 +12,7 @@ import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
 export interface MenuFlags {
   isAustrian?: boolean;
   canSeeSites?: boolean;
+  canSeeMeetings?: boolean;
   /** The start-page setting: its tab is the bare `/start`, the other one `/start/<tab>`. */
   home?: StartPage;
   /** The one-page start layout: Start takes the Grünerator mark, Chat has no entry. */
@@ -56,6 +57,7 @@ export const GLOBAL_SEARCH_ITEM_ID = 'globalSearch';
 // Direkte Menüpunkte ohne Dropdown
 export const getDirectMenuItems = ({
   canSeeSites = false,
+  canSeeMeetings = false,
   home = 'chat',
   combined = false,
 }: MenuFlags = {}): DirectMenuItemsResult => {
@@ -111,6 +113,17 @@ export const getDirectMenuItems = ({
       description: 'Kandidat*innen-Site-Builder',
       icon: PiGlobe,
       activePaths: ['/sites'],
+    };
+  }
+
+  if (canSeeMeetings) {
+    items.meetings = {
+      id: 'meetings',
+      path: '/meetings',
+      title: 'Meetings',
+      description: 'Gespräche aufnehmen und nachlesen',
+      icon: getIcon('navigation', 'meetings'),
+      activePaths: ['/meetings'],
     };
   }
 
