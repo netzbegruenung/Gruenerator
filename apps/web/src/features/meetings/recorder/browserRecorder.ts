@@ -17,6 +17,8 @@ const NOT_POSSIBLE = 'Dieser Browser kann nicht aufnehmen. Lade stattdessen eine
 const NOT_SAVED =
   'Die Aufnahme lässt sich in diesem Browser nicht speichern. Vielleicht ist kein Platz mehr frei oder du nutzt ein privates Fenster.';
 const DISCONNECTED = 'Das Mikrofon wurde getrennt. Die Aufnahme bis dahin ist gesichert.';
+const ENDED =
+  'Der Browser hat die Aufnahme beendet. Was bis dahin aufgenommen wurde, ist gesichert.';
 const FULL = 'Der Speicherplatz reicht nicht mehr. Die Aufnahme bis dahin ist gesichert.';
 
 interface BrowserRecorder {
@@ -159,7 +161,16 @@ export const useBrowserRecorder = create<BrowserRecorder>()((set, get) => {
         return;
       }
 
-      const media = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32_000 });
+      let media: MediaRecorder;
+      try {
+        media = new MediaRecorder(stream, { mimeType, audioBitsPerSecond: 32_000 });
+        media.start(CHUNK_MS);
+      } catch {
+        turnOff(stream);
+        await recordingStore.remove(recording.id);
+        set({ phase: 'idle', error: NOT_POSSIBLE });
+        return;
+      }
       const current: Running = {
         recording,
         media,
@@ -167,7 +178,12 @@ export const useBrowserRecorder = create<BrowserRecorder>()((set, get) => {
         beganAt: performance.now(),
         timer: setInterval(() => set({ seconds: Math.floor(secondsOf(current)) }), 500),
         saving: Promise.resolve(),
-        stopped: new Promise((resolve) => (media.onstop = () => resolve())),
+        stopped: new Promise((resolve) => {
+          media.onstop = () => {
+            resolve();
+            if (running === current) endWith(ENDED);
+          };
+        }),
         releaseLock: holdLock(recording.id),
       };
       let index = 0;
@@ -194,7 +210,6 @@ export const useBrowserRecorder = create<BrowserRecorder>()((set, get) => {
       window.addEventListener('beforeunload', warnBeforeLeaving);
       document.addEventListener('visibilitychange', keepScreenOn);
       keepScreenOn();
-      media.start(CHUNK_MS);
       set({ phase: 'recording', id: recording.id, seconds: 0 });
     },
 

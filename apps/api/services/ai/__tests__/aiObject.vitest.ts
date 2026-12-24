@@ -19,6 +19,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const executeProvider = vi.fn();
+const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+vi.mock('../../../utils/logger.js', () => ({ createLogger: () => log }));
 
 vi.mock('../execution/index.js', () => ({
   executeProvider: (...args: unknown[]) => executeProvider(...args),
@@ -88,6 +90,18 @@ describe('aiObject', () => {
 
     expect(result).toEqual({ ok: true, data: { title: 'Fact Sheet' } });
     expect(executeProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a confidential answer out of the log', async () => {
+    const rejected = toolCall({ text: 'Geheimes Wort' });
+    answering(rejected, rejected);
+    await aiObject({ ...base, isConfidential: true });
+    expect(log.warn).toHaveBeenCalled();
+    expect(JSON.stringify(log.warn.mock.calls)).not.toContain('Geheimes');
+
+    answering(rejected, rejected);
+    await aiObject(base);
+    expect(JSON.stringify(log.warn.mock.calls)).toContain('Geheimes');
   });
 
   it('forces the tool call rather than relying on the prompt', async () => {

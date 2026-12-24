@@ -71,15 +71,27 @@ describe('POST /api/meetings/:id/chat/stream', () => {
   it('turns strangers away without asking a model', async () => {
     getMeetingForWork.mockResolvedValue(null);
     const res = await ask([{ role: 'user', content: 'Und?' }]);
-    expect(res.status).toBe(404);
+    // As an event: the chat shows the text of an event, but not of a 404.
+    expect(res.text).toMatch(/event: error\ndata: .*nicht mehr mit dir geteilt/);
     expect(chat.answerMeetingQuestion).not.toHaveBeenCalled();
+  });
+
+  it('neither sends nor stores the answer when access ends meanwhile', async () => {
+    getMeetingForWork.mockResolvedValueOnce({ row, role: 'reader' }).mockResolvedValue(null);
+    const res = await ask([{ role: 'user', content: 'Und?' }]);
+    expect(res.text).toMatch(/event: error\ndata: .*nicht mehr mit dir geteilt/);
+    expect(res.text).not.toContain('Ja.');
+    expect(chat.saveTurn).not.toHaveBeenCalled();
   });
 
   it('refuses an empty or oversized question', async () => {
     for (const content of [' ', 'x'.repeat(4001)]) {
-      expect((await ask([{ role: 'user', content }])).status).toBe(400);
+      expect((await ask([{ role: 'user', content }])).text).toMatch(
+        /event: error\ndata: .*höchstens 4000 Zeichen/
+      );
     }
     expect((await ask([])).status).toBe(400);
+    expect(chat.answerMeetingQuestion).not.toHaveBeenCalled();
   });
 
   it('stores nothing when the answer fails', async () => {

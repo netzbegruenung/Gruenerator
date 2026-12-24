@@ -156,12 +156,13 @@ export async function createMeeting(
 
     const restarted = await db.query<{ id: string }>(
       `UPDATE meetings
-          SET status = 'transcribing', upload_id = $3, attempts = 0, claim_at = NULL,
+          SET status = 'transcribing', upload_id = $3, source = $4, duration_seconds = $5,
+              attempts = 0, claim_at = NULL,
               error = NULL, error_step = NULL, updated_at = now()
         WHERE user_id = $1 AND recording_id = $2 AND deleted_at IS NULL
           AND status = 'failed' AND error_step = 'transcription'
         RETURNING id`,
-      [userId, body.recordingId, body.uploadId]
+      [userId, body.recordingId, body.uploadId, body.source, secondsOf(body)]
     );
     const [known] = await db.query<Pick<MeetingRow, 'id' | 'slug_suffix' | 'upload_id'>>(
       `SELECT id, slug_suffix, upload_id FROM meetings
@@ -176,6 +177,9 @@ export async function createMeeting(
     return { id: known.id, slugSuffix: known.slug_suffix };
   }
 }
+
+const secondsOf = ({ durationSeconds }: CreateMeetingBody) =>
+  durationSeconds === null ? null : Math.round(durationSeconds);
 
 function insert(userId: string, body: CreateMeetingBody) {
   const startedAt = new Date(body.startedAt);
@@ -192,7 +196,7 @@ function insert(userId: string, body: CreateMeetingBody) {
       defaultTitle(startedAt),
       body.source,
       startedAt.toISOString(),
-      body.durationSeconds === null ? null : Math.round(body.durationSeconds),
+      secondsOf(body),
       body.notes?.trim() || null,
       body.uploadId,
     ]

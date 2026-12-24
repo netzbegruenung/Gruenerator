@@ -313,12 +313,23 @@ describe.skipIf(!url)('meetings', () => {
                 attempts = 3, upload_id = NULL WHERE id = $1`,
         [id]
       );
-      await createMeeting(OWNER, body({ recordingId: 'r', uploadId: 'upload-2' }));
+      // A file picked by hand may be longer than the recording it replaces.
+      await createMeeting(
+        OWNER,
+        body({
+          recordingId: 'r',
+          uploadId: 'upload-2',
+          source: 'upload',
+          durationSeconds: null,
+        })
+      );
       const [row] = await query<object>('SELECT * FROM meetings WHERE id = $1', [id]);
       expect(row).toMatchObject({
         status: 'transcribing',
         upload_id: 'upload-2',
         attempts: 0,
+        source: 'upload',
+        duration_seconds: null,
         error: null,
         error_step: null,
       });
@@ -510,7 +521,13 @@ describe.skipIf(!url)('meetings', () => {
         throw new Error('down');
       });
       const broken = deps({ transcribe, analyse });
-      while (await drainMeetings(broken));
+      while (await drainMeetings(broken)) {
+        // Past the pause between two tries.
+        await query(
+          `UPDATE meetings SET claim_at = claim_at - interval '6 minutes' WHERE id = $1`,
+          [id]
+        );
+      }
       expect(transcribe).toHaveBeenCalledTimes(1);
       expect(analyse).toHaveBeenCalledTimes(3);
       expect(await rowOf(id)).toMatchObject({ status: 'failed', error_step: 'analysis' });
@@ -535,6 +552,25 @@ describe.skipIf(!url)('meetings', () => {
       );
       expect(await rowOf(id)).toMatchObject({ transcript: null });
       expect(analyse).not.toHaveBeenCalled();
+    });
+
+    it('waits longer after every failed try, a provider may be down for minutes', async () => {
+      const { id } = await createMeeting(OWNER, body());
+      const d = deps({ transcribe: vi.fn().mockRejectedValue(new Error('provider down')) });
+      const pass = (time: string) =>
+        query(`UPDATE meetings SET claim_at = claim_at - $2::interval WHERE id = $1`, [id, time]);
+      for (const [early, rest] of [
+        ['50 seconds', '15 seconds'],
+        ['4 minutes', '65 seconds'],
+      ] as const) {
+        expect(await drainMeetings(d)).toBe(true);
+        await pass(early);
+        expect(await drainMeetings(d)).toBe(false);
+        await pass(rest);
+      }
+      await drainMeetings(d);
+      expect(d.transcribe).toHaveBeenCalledTimes(3);
+      expect(await rowOf(id)).toMatchObject({ status: 'failed' });
     });
 
     it('takes over a stale claim and gives up on one without tries left', async () => {

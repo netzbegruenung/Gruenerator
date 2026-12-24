@@ -192,6 +192,7 @@ async function transcribeSingleBuffer(
   log.info(`[Voice] provider=${provider} (${reason}) chain=${chain.join('→')}`);
 
   let lastError: Error | null = null;
+  let isSilent = false;
   const wantsTimestamps = !!options.timestamp_granularities?.length || !!options.diarize;
 
   for (const attempt of chain) {
@@ -204,6 +205,8 @@ async function transcribeSingleBuffer(
       // not a success — accepting it would let a chunked transcription merge
       // timestamped and timestampless chunks from different providers.
       if (wantsTimestamps && !result.hasTimestamps) {
+        // No text either: nobody spoke. The next provider may still hear something.
+        if (!result.text.trim()) isSilent = true;
         lastError = new Error(`${attempt} returned no timestamps although they were requested`);
         log.warn(`[Voice] ${lastError.message} — trying next provider`);
         continue;
@@ -215,6 +218,8 @@ async function transcribeSingleBuffer(
       log.warn(`[Voice] ${attempt} transcription failed: ${lastError.message}`);
     }
   }
+
+  if (isSilent) return { text: '', segments: [], hasTimestamps: true };
 
   throw (
     lastError ??

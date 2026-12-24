@@ -46,6 +46,8 @@ const log = createLogger('MeetingWorker');
 
 export const MAX_ATTEMPTS = 3;
 const STALE_CLAIM_MS = 10 * 60 * 1000;
+/** Pause after the first and the second failed try: a provider may be down for minutes. */
+const RETRY_AFTER_MS = [60 * 1000, 5 * 60 * 1000];
 const RENEW_CLAIM_MS = 60 * 1000;
 const TICK_INTERVAL_MS = 5_000;
 
@@ -84,8 +86,8 @@ export interface MeetingWorkerDeps {
   ) => Promise<boolean>;
   finish: (id: string, title: string, analysis: MeetingAnalysis) => Promise<boolean>;
   fail: (id: string, step: MeetingErrorStep, message: string) => Promise<boolean>;
-  /** Frees the claim: the next tick tries again. */
-  release: (id: string) => Promise<boolean>;
+  /** Frees the claim after the pause that follows try number `attempts`. */
+  release: (id: string, attempts: number) => Promise<boolean>;
   renew: (id: string) => Promise<boolean>;
 }
 
@@ -127,7 +129,7 @@ export async function processMeeting(row: ClaimedMeeting, deps: MeetingWorkerDep
       const final = error instanceof FinalError;
       if (!final) report(row, 'transcription', error);
       if (!final && row.attempts < MAX_ATTEMPTS) {
-        await deps.release(row.id);
+        await deps.release(row.id, row.attempts);
         return;
       }
       await deps.fail(row.id, 'transcription', final ? error.message : STEP_FAILED.transcription);
@@ -144,7 +146,7 @@ export async function processMeeting(row: ClaimedMeeting, deps: MeetingWorkerDep
     await deps.finish(row.id, title, analysis);
   } catch (error) {
     report(row, 'analysis', error);
-    if (row.attempts < MAX_ATTEMPTS) await deps.release(row.id);
+    if (row.attempts < MAX_ATTEMPTS) await deps.release(row.id, row.attempts);
     else await deps.fail(row.id, 'analysis', STEP_FAILED.analysis);
   }
 }
@@ -274,11 +276,13 @@ export function defaultDeps(): MeetingWorkerDeps {
           WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
         [id, step, message]
       ),
-    release: (id) =>
+    // The claim is left to go stale once the pause is over.
+    release: (id, attempts) =>
       wrote(
-        `UPDATE meetings SET claim_at = NULL, updated_at = now()
+        `UPDATE meetings
+            SET claim_at = now() - ($2::text || ' milliseconds')::interval, updated_at = now()
           WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
-        [id]
+        [id, String(STALE_CLAIM_MS - (RETRY_AFTER_MS[attempts - 1] ?? 0))]
       ),
     renew: (id) =>
       wrote(

@@ -5,6 +5,7 @@ import {
   mergeResults,
   offsetResult,
   remapChunkSpeakers,
+  transcribeBuffer,
   transcribeWithGreenpt,
   type TranscriptionResult,
 } from '../transcriptionRouterService.js';
@@ -14,6 +15,11 @@ vi.mock('../../transcription/greenptListen.js', async (original) => ({
   ...(await original<typeof import('../../transcription/greenptListen.js')>()),
   listenWithGreenpt,
 }));
+
+const env = vi.hoisted(() => ({ MISTRAL_API_KEY: 'k', GREENPT_API_KEY: 'k' }));
+vi.mock('../../../config/env.js', () => ({ env }));
+const transcribeFromBuffer = vi.hoisted(() => vi.fn());
+vi.mock('../mistralVoiceService.js', () => ({ default: { transcribeFromBuffer } }));
 
 const result = (overrides: Partial<TranscriptionResult> = {}): TranscriptionResult => ({
   text: 'hallo welt',
@@ -83,6 +89,32 @@ describe('speakers in segments', () => {
     listenWithGreenpt.mockResolvedValue({ text: 'x', words: words([null]) });
     const { segments } = await transcribeWithGreenpt(Buffer.from(''), 'a.mp3', { diarize: true });
     expect(segments?.[0]?.speakerId ?? null).toBeNull();
+  });
+});
+
+describe('silence', () => {
+  const listen = () => transcribeBuffer(Buffer.from(''), 'a.mp3', { diarize: true });
+
+  it('is an empty transcript, not a failure', async () => {
+    transcribeFromBuffer.mockResolvedValue({ text: '', segments: [] });
+    listenWithGreenpt.mockResolvedValue({ text: '', words: [] });
+    // `hasTimestamps`: a silent chunk must not cost the other chunks theirs.
+    expect(await listen()).toEqual({ text: '', segments: [], hasTimestamps: true });
+  });
+
+  it('is checked with the second provider first', async () => {
+    transcribeFromBuffer.mockResolvedValue({ text: '', segments: [] });
+    listenWithGreenpt.mockResolvedValue({
+      text: 'Hallo.',
+      words: [{ word: 'Hallo.', start: 0, end: 1, speaker: 0 }],
+    });
+    expect((await listen()).segments).toHaveLength(1);
+  });
+
+  it('leaves text without timestamps a failure', async () => {
+    transcribeFromBuffer.mockResolvedValue({ text: 'Hallo', segments: [] });
+    listenWithGreenpt.mockRejectedValue(new Error('down'));
+    await expect(listen()).rejects.toThrow('down');
   });
 });
 

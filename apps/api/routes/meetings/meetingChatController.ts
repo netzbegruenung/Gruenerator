@@ -14,12 +14,15 @@ import {
 } from '../../services/meetings/meetingChat.js';
 import { getMeetingForWork } from '../../services/meetings/meetingRepository.js';
 import { createLogger } from '../../utils/logger.js';
-import { createSSEStream, sseInternalError } from '../chat/services/sseHelpers.js';
+import { createSSEStream, sseFail, sseInternalError } from '../chat/services/sseHelpers.js';
 
 import { MEETING_GONE } from './meetingGone.js';
 
 const log = createLogger('meetingChat');
 const router = Router();
+
+/** As an event, not as a status: the chat shows the text of an event only. */
+const refuse = (res: Response, message: string) => sseFail(createSSEStream(res), message);
 
 router.post(
   '/:id/chat/stream',
@@ -30,12 +33,10 @@ router.post(
     const question = req.body.messages.at(-1)?.content.trim() ?? '';
     if (!user?.id) return res.status(401).json({ error: 'Authentication required' });
     if (!question || question.length > MEETING_QUESTION_MAX) {
-      return res
-        .status(400)
-        .json({ error: `Die Frage darf höchstens ${MEETING_QUESTION_MAX} Zeichen haben.` });
+      return refuse(res, `Die Frage darf höchstens ${MEETING_QUESTION_MAX} Zeichen haben.`);
     }
     const meeting = await getMeetingForWork(meetingId, user.id);
-    if (!meeting) return res.status(404).json({ error: MEETING_GONE });
+    if (!meeting) return refuse(res, MEETING_GONE);
 
     const left = new AbortController();
     res.on('close', () => {
@@ -54,6 +55,8 @@ router.post(
         left.signal
       );
       if (left.signal.aborted) return;
+      // Sharing may have ended while the model was writing.
+      if (!(await getMeetingForWork(meetingId, user.id))) return sseFail(sse, MEETING_GONE);
       await saveTurn(meetingId, user.id, question, answer);
       sse.send('completion', { answer, citations: [] });
       sse.end();

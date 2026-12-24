@@ -136,7 +136,8 @@ class MistralVoiceService {
       log.error('[Mistral Voice] Transcription error details:', {
         message: err.message,
         stack: err.stack,
-        response: err.body || 'No response data',
+        // A 2xx ends here when the SDK cannot read it: its body is the transcript.
+        response: (err.statusCode ?? 0) >= 400 ? err.body : 'withheld',
         status: err.statusCode || 'No status',
       });
       throw new Error(`Transcription failed: ${err.message}`);

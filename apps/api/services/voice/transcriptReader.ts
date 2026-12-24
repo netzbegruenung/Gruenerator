@@ -140,6 +140,7 @@ async function readObject<T>(
     ...call,
     lane: 'protokoll',
     temperature: 0.2,
+    isConfidential: true,
     validate: (input) => {
       const parsed = schema.safeParse(input);
       return parsed.success

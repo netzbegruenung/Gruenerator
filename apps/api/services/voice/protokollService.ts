@@ -105,7 +105,12 @@ Beispiel-Antwort:
     return {};
   }
   try {
-    const mapping = JSON.parse(jsonMatch[0]) as Record<string, string>;
+    const parsed = JSON.parse(jsonMatch[0]) as Record<string, unknown>;
+    const mapping = Object.fromEntries(
+      Object.entries(parsed).filter(
+        (entry): entry is [string, string] => typeof entry[1] === 'string'
+      )
+    );
     log.debug(`[Protokoll] Speakers named: ${Object.keys(mapping).length}`);
     return mapping;
   } catch {

@@ -187,6 +187,33 @@ describe('recording in the browser', () => {
       FakeMediaRecorder.last?.emit('ton');
     });
 
+  it('says so when the browser stops recording by itself', async () => {
+    const { user } = await mount();
+    await user.click(await button('Aufnehmen'));
+    await user.click(await consent());
+    await user.click(await button('Starten'));
+    await speak();
+    await act(async () => FakeMediaRecorder.last?.stop());
+    expect(await screen.findByText(/Der Browser hat die Aufnahme beendet/)).toBeInTheDocument();
+    expect(useBrowserRecorder.getState().phase).toBe('idle');
+    expect(microphone.isOn()).toBe(false);
+    expect([...fakeRecordings.values()][0]?.sound).toContain('ton');
+  });
+
+  it('turns the microphone off when the browser cannot start', async () => {
+    vi.spyOn(FakeMediaRecorder.prototype, 'start').mockImplementationOnce(() => {
+      throw new DOMException('x', 'NotSupportedError');
+    });
+    const { user } = await mount();
+    await user.click(await button('Aufnehmen'));
+    await user.click(await consent());
+    await user.click(await button('Starten'));
+    expect(await screen.findByText(/Dieser Browser kann nicht aufnehmen/)).toBeInTheDocument();
+    expect(useBrowserRecorder.getState().phase).toBe('idle');
+    expect(microphone.isOn()).toBe(false);
+    expect(fakeRecordings.size).toBe(0);
+  });
+
   it('needs the consent, every time', async () => {
     const { user } = await mount();
     await user.click(await button('Aufnehmen'));

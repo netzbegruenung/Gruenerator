@@ -41,6 +41,13 @@ beforeEach(() => {
 });
 
 describe('readMeeting', () => {
+  it('marks every call as confidential, so rejected answers stay out of the log', async () => {
+    answer(() => section({}));
+    await readMeeting(text);
+    expect(aiObject.mock.calls.length).toBeGreaterThan(1);
+    for (const [call] of aiObject.mock.calls) expect(call.isConfidential).toBe(true);
+  });
+
   it('collects decisions and tasks of every section in order', async () => {
     expect(splitTranscript(text)).toHaveLength(2);
     answer((n) =>
