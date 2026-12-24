@@ -1,4 +1,4 @@
-import { PerformanceObserver, constants } from 'node:perf_hooks';
+import { type PerformanceEntry, PerformanceObserver, constants } from 'node:perf_hooks';
 
 import { createLogger } from './logger.js';
 
@@ -32,12 +32,9 @@ export function logMemory(label: string): void {
 export function startMemoryLog(): void {
   if (timer) return;
   new PerformanceObserver((list) => {
-    const major = list
-      .getEntries()
-      .some(
-        ({ detail }) =>
-          (detail as { kind?: number } | null)?.kind === constants.NODE_PERFORMANCE_GC_MAJOR
-      );
+    // `detail` exists on gc entries, but @types/node leaves it off the base type.
+    const entries = list.getEntries() as (PerformanceEntry & { detail?: { kind?: number } })[];
+    const major = entries.some((e) => e.detail?.kind === constants.NODE_PERFORMANCE_GC_MAJOR);
     if (major) heapAfterMajorGc = process.memoryUsage().heapUsed;
   }).observe({ entryTypes: ['gc'] });
   timer = setInterval(() => logMemory('tick'), INTERVAL_MS);
