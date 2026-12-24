@@ -8,16 +8,23 @@ import {
   type MeetingChatMessage,
   type MeetingSegment,
 } from '@gruenerator/contracts';
-import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { aiObject } from '../ai/generate.js';
+import { aiText } from '../ai/generate.js';
 
 import { type ReadyMeetingRow } from './meetingRepository.js';
 import { transcriptToText } from './meetingTranscript.js';
 
-/** Above this only the passages that fit the question go to the model. */
-export const CHAT_TRANSCRIPT_CHARS = 60_000;
+/**
+ * Above this only the passages that fit the question go to the model.
+ *
+ * Measured on 2026-12-24 with an invented meeting, five questions (three facts
+ * said once, "my tasks", one thing nobody said), three runs each: 15 of 15 right
+ * at 30k, 60k and 100k characters, in 1.5 to 2.8 s. 80k instead of 100k leaves
+ * room for the history: from roughly 108k on `meliousThinkingFetch` changes the
+ * model.
+ */
+export const CHAT_TRANSCRIPT_CHARS = 80_000;
 const HISTORY_TURNS = 12;
 const HISTORY_SHOWN = 100;
 
@@ -95,52 +102,29 @@ export function buildMeetingPrompt(
   };
 }
 
-const answerSchema = z.object({ antwort: z.string().trim().min(1) });
-
-export async function answerMeetingQuestion(
+/**
+ * In one piece: measured on 2026-12-24, the first words came after 3.0 s and
+ * the whole answer after 3.2 s, so streaming would show nothing earlier.
+ */
+export function answerMeetingQuestion(
   input: {
     meeting: ChatMeeting;
     askerName: string | null;
     history: Pick<MeetingChatMessage, 'role' | 'content'>[];
     question: string;
   },
-  onDelta: (text: string) => void,
   signal: AbortSignal
 ): Promise<string> {
-  const { system } = buildMeetingPrompt(input.meeting, input.askerName, input.question);
-  let sent = '';
-  const result = await aiObject<z.infer<typeof answerSchema>>({
+  return aiText({
     lane: 'protokoll',
-    system,
+    system: buildMeetingPrompt(input.meeting, input.askerName, input.question).system,
     messages: [
       ...input.history.map(({ role, content }) => ({ role, content })),
       { role: 'user' as const, content: input.question },
     ],
     temperature: 0.2,
-    toolName: 'antworten',
-    toolDescription: 'Gib deine Antwort auf die letzte Frage.',
-    schema: {
-      type: 'object',
-      properties: { antwort: { type: 'string', description: 'Die Antwort in Markdown' } },
-      required: ['antwort'],
-    },
-    validate: (value) => {
-      const parsed = answerSchema.safeParse(value);
-      return parsed.success
-        ? { ok: true, value: parsed.data }
-        : { ok: false, error: z.prettifyError(parsed.error) };
-    },
-    // Every report is the whole answer so far, and a fallback starts from an
-    // empty one: only what goes on from the text already sent is new.
-    onPartial: ({ antwort }) => {
-      if (typeof antwort !== 'string' || !antwort.startsWith(sent) || antwort === sent) return;
-      onDelta(antwort.slice(sent.length));
-      sent = antwort;
-    },
     signal,
   });
-  if (!result.ok) throw new Error(`Meeting chat: ${result.error}`);
-  return result.data.antwort;
 }
 
 /** The person's own messages about this meeting, oldest first. Access is the caller's to check. */

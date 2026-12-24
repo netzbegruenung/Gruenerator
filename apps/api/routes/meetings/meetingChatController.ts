@@ -51,7 +51,6 @@ router.post(
           history: await loadRecentTurns(meetingId, user.id),
           question,
         },
-        (text) => sse.send('text_delta', { text }),
         left.signal
       );
       if (left.signal.aborted) return;

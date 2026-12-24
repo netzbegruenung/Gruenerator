@@ -45,16 +45,12 @@ beforeEach(() => {
   vi.clearAllMocks();
   getMeetingForWork.mockResolvedValue({ row, role: 'reader' });
   chat.loadRecentTurns.mockResolvedValue(earlier);
-  chat.answerMeetingQuestion.mockImplementation(async (_input, onDelta) => {
-    onDelta('Ja');
-    return 'Ja.';
-  });
+  chat.answerMeetingQuestion.mockResolvedValue('Ja.');
 });
 
 describe('POST /api/meetings/:id/chat/stream', () => {
-  it('streams the answer and stores the turn', async () => {
+  it('sends the answer and stores the turn', async () => {
     const res = await ask([{ role: 'user', content: ' Und? ' }]);
-    expect(res.text).toMatch(/event: text_delta\ndata: .*"Ja"/);
     expect(res.text).toMatch(/event: completion\ndata: .*"Ja\."/);
     expect(chat.saveTurn).toHaveBeenCalledWith('m1', 'u1', 'Und?', 'Ja.');
   });
@@ -96,9 +92,8 @@ describe('POST /api/meetings/:id/chat/stream', () => {
   it('stops the model and stores nothing when the person leaves', async () => {
     let signal: AbortSignal | undefined;
     const settled = new Promise<void>((resolve) => {
-      chat.answerMeetingQuestion.mockImplementation(async (_input, onDelta, s: AbortSignal) => {
+      chat.answerMeetingQuestion.mockImplementation(async (_input, s: AbortSignal) => {
         signal = s;
-        onDelta('Ja');
         await new Promise((r) => s.addEventListener('abort', r));
         resolve();
         return 'Ja.';

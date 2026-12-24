@@ -1,8 +1,8 @@
 import { type MeetingSegment } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const aiObject = vi.hoisted(() => vi.fn());
-vi.mock('../ai/generate.js', () => ({ aiObject }));
+const aiText = vi.hoisted(() => vi.fn());
+vi.mock('../ai/generate.js', () => ({ aiText }));
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
 
 const { answerMeetingQuestion, buildMeetingPrompt, CHAT_TRANSCRIPT_CHARS } =
@@ -29,7 +29,7 @@ const meeting = (transcript: MeetingSegment[]) => ({
 const short = meeting([segment('Mira', 'Guten Tag.')]);
 
 beforeEach(() => {
-  aiObject.mockReset();
+  aiText.mockReset();
 });
 
 describe('buildMeetingPrompt', () => {
@@ -43,7 +43,7 @@ describe('buildMeetingPrompt', () => {
   });
 
   it('takes the passages that fit the question from a long meeting, and says so', () => {
-    const filler = Array.from({ length: 200 }, (_, i) =>
+    const filler = Array.from({ length: 250 }, (_, i) =>
       segment('Jonas', `Füllsatz ${i} ${'bla '.repeat(150)}`, i)
     );
     const long = meeting([...filler, segment('Mira', 'Die Kreuzung wird im Mai gebaut.', 999)]);
@@ -66,7 +66,7 @@ describe('buildMeetingPrompt', () => {
 });
 
 describe('answerMeetingQuestion', () => {
-  const ask = (onDelta: (text: string) => void = () => {}, signal = new AbortController().signal) =>
+  const ask = (signal = new AbortController().signal) =>
     answerMeetingQuestion(
       {
         meeting: short,
@@ -77,38 +77,20 @@ describe('answerMeetingQuestion', () => {
         ],
         question: 'Frage 2',
       },
-      onDelta,
       signal
     );
 
-  it('sends earlier turns and the question, and returns the final answer', async () => {
-    aiObject.mockResolvedValue({ ok: true, data: { antwort: 'Ja.' } });
-    expect(await ask()).toBe('Ja.');
-    const call = aiObject.mock.calls[0]?.[0];
+  it('sends earlier turns, the question and the abort signal, and returns the answer', async () => {
+    aiText.mockResolvedValue('Ja.');
+    const { signal } = new AbortController();
+    expect(await ask(signal)).toBe('Ja.');
+    const call = aiText.mock.calls[0]?.[0];
     expect(call.messages.map((m: { content: string }) => m.content)).toEqual([
       'Frage 1',
       'Antwort 1',
       'Frage 2',
     ]);
-  });
-
-  it('never repeats text when another provider starts over', async () => {
-    aiObject.mockImplementation(async (call) => {
-      for (const antwort of ['Der', 'Der Rad', 'D', 'Der R', 'Der Radweg kommt.']) {
-        call.onPartial({ antwort });
-      }
-      call.onPartial({});
-      return { ok: true, data: { antwort: 'Der Radweg kommt.' } };
-    });
-    const deltas: string[] = [];
-    await ask((text) => deltas.push(text));
-    expect(deltas.join('')).toBe('Der Radweg kommt.');
-  });
-
-  it('passes the abort on and fails without an answer', async () => {
-    aiObject.mockResolvedValue({ ok: false, error: 'x' });
-    const { signal } = new AbortController();
-    await expect(ask(() => {}, signal)).rejects.toThrow();
-    expect(aiObject.mock.calls[0]?.[0].signal).toBe(signal);
+    expect(call.system).toContain('Mira: Guten Tag.');
+    expect(call.signal).toBe(signal);
   });
 });
