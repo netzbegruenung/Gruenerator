@@ -53,7 +53,7 @@ impl Capture {
         let stopped = stop.clone();
         let worker = thread::Builder::new()
             .name("meeting-audio".into())
-            .spawn(move || record(source, &stopped, on_audio))
+            .spawn(move || record(source, Source::open, &stopped, on_audio))
             .map_err(|error| error.to_string())?;
         Ok(Self { stop, worker: Some(worker) })
     }
@@ -68,7 +68,20 @@ impl Drop for Capture {
     }
 }
 
-fn record(source: Source, stop: &AtomicBool, mut on_audio: impl FnMut(Chunk)) {
+/// What `record` needs from the open devices. The tests unplug theirs.
+trait Device: Sized {
+    fn rate(&self) -> f64;
+    fn read(&mut self) -> Vec<Frame>;
+    fn to_16k(&mut self, samples: &[f32]) -> Vec<f32>;
+    fn is_outdated(&self) -> bool;
+}
+
+fn record<D: Device>(
+    source: D,
+    mut reopen: impl FnMut() -> Result<D, String>,
+    stop: &AtomicBool,
+    mut on_audio: impl FnMut(Chunk),
+) {
     let mut source = Some(source);
     let mut packer = Packer::default();
     let mut last_audio = Instant::now();
@@ -81,12 +94,12 @@ fn record(source: Source, stop: &AtomicBool, mut on_audio: impl FnMut(Chunk)) {
             if !frames.is_empty() {
                 // Only now: filled earlier, silence would pass for a working microphone.
                 if reopened.take().is_some() {
-                    let missing = last_audio.elapsed().as_secs_f64() - frames.len() as f64 / open.rate;
+                    let missing = last_audio.elapsed().as_secs_f64() - frames.len() as f64 / open.rate();
                     packer.push(&[], &vec![0.0; (missing.max(0.0) * RATE as f64) as usize]);
                 }
                 last_audio = Instant::now();
                 let (mic, system): (Vec<f32>, Vec<f32>) = frames.iter().map(|frame| (frame[0], frame[1])).unzip();
-                packer.push(&frames, &open.to_16k.push(&mix(&mic, &system)));
+                packer.push(&frames, &open.to_16k(&mix(&mic, &system)));
             }
         }
         while let Some(chunk) = packer.next() {
@@ -100,9 +113,9 @@ fn record(source: Source, stop: &AtomicBool, mut on_audio: impl FnMut(Chunk)) {
             last_check = Instant::now();
             // A reopened device gets the same two seconds to deliver.
             let stalled = reopened.unwrap_or(last_audio).elapsed() >= Duration::from_secs(2);
-            if stalled || source.as_ref().is_none_or(Source::is_outdated) {
+            if stalled || source.as_ref().is_none_or(D::is_outdated) {
                 source = None;
-                match Source::open() {
+                match reopen() {
                     Ok(open) => {
                         reopened = Some(Instant::now());
                         source = Some(open);
@@ -204,11 +217,21 @@ impl Source {
         device.start(producer)?;
         Ok(Self { microphone, rate, frames, to_16k, device, _tap: tap })
     }
+}
+
+impl Device for Source {
+    fn rate(&self) -> f64 {
+        self.rate
+    }
 
     fn read(&mut self) -> Vec<Frame> {
         let mut frames = vec![[0.0; 2]; self.frames.slots()];
         self.frames.pop_entire_slice(&mut frames).expect("only this thread reads");
         frames
+    }
+
+    fn to_16k(&mut self, samples: &[f32]) -> Vec<f32> {
+        self.to_16k.push(samples)
     }
 
     fn is_outdated(&self) -> bool {
@@ -561,6 +584,96 @@ mod tests {
         // Stopping keeps what is left.
         assert_eq!(packer.rest().unwrap().samples.len(), 200);
         assert!(packer.rest().is_none());
+    }
+
+    /// Delivers a constant tone while it is plugged in.
+    struct Fake {
+        rate: f64,
+        to_16k: To16k,
+        opened: Instant,
+        /// Seconds after opening in which it delivers.
+        delivers: std::ops::Range<f64>,
+        read: usize,
+    }
+
+    impl Fake {
+        fn open(rate: usize, delivers: std::ops::Range<f64>) -> Self {
+            Self { rate: rate as f64, to_16k: To16k::new(rate).unwrap(), opened: Instant::now(), delivers, read: 0 }
+        }
+    }
+
+    impl Device for Fake {
+        fn rate(&self) -> f64 {
+            self.rate
+        }
+
+        fn read(&mut self) -> Vec<Frame> {
+            let now = self.opened.elapsed().as_secs_f64().min(self.delivers.end);
+            let due = ((now - self.delivers.start).max(0.0) * self.rate) as usize;
+            let frames = vec![[0.5, 0.0]; due - self.read];
+            self.read = due;
+            frames
+        }
+
+        fn to_16k(&mut self, samples: &[f32]) -> Vec<f32> {
+            self.to_16k.push(samples)
+        }
+
+        fn is_outdated(&self) -> bool {
+            self.opened.elapsed().as_secs_f64() > self.delivers.end
+        }
+    }
+
+    /// Runs `record` for some seconds. Returns when each chunk came, and all samples.
+    fn record_for(seconds: f64, first: Fake, reopen: impl FnMut() -> Result<Fake, String>) -> (Vec<f64>, Vec<i16>) {
+        let (started, stop) = (Instant::now(), AtomicBool::new(false));
+        let (mut times, mut samples) = (Vec::new(), Vec::new());
+        thread::scope(|scope| {
+            scope.spawn(|| {
+                thread::sleep(Duration::from_secs_f64(seconds));
+                stop.store(true, Ordering::Relaxed);
+            });
+            record(first, reopen, &stop, |chunk| {
+                times.push(started.elapsed().as_secs_f64());
+                samples.extend(chunk.samples);
+            });
+        });
+        (times, samples)
+    }
+
+    #[test]
+    fn goes_on_with_the_next_microphone_and_keeps_the_time() {
+        let mut attempts = 0;
+        // Unplugged after a second, nothing there at first, then a headset at another rate.
+        let (times, samples) = record_for(5.0, Fake::open(48_000, 0.0..1.2), || {
+            attempts += 1;
+            match attempts {
+                1 => Err("no microphone".into()),
+                _ => Ok(Fake::open(24_000, 0.5..60.0)),
+            }
+        });
+        let seconds = samples.len() as f64 / RATE as f64;
+        assert!((seconds - 5.0).abs() < 0.3, "{seconds} s recorded in 5 s");
+
+        let spoken = |range: std::ops::Range<f64>| {
+            let part = &samples[(range.start * RATE as f64) as usize..(range.end * RATE as f64) as usize];
+            part.iter().filter(|sample| sample.abs() > 10_000).count() as f64 / part.len() as f64
+        };
+        assert!(spoken(0.1..1.0) > 0.95 && spoken(4.0..4.7) > 0.95);
+        assert!(spoken(1.4..2.4) < 0.05);
+        // Nothing arrives meanwhile, so the page can say that it is interrupted.
+        assert!(times.windows(2).any(|pair| pair[1] - pair[0] > 1.0), "{times:?}");
+    }
+
+    #[test]
+    fn a_silent_device_is_opened_again_and_never_passes_for_audio() {
+        let mut attempts = 0;
+        let (_, samples) = record_for(6.5, Fake::open(48_000, 0.0..0.5), || {
+            attempts += 1;
+            Ok(Fake::open(48_000, 50.0..60.0))
+        });
+        assert!((2..=3).contains(&attempts), "opened {attempts} times");
+        assert!(samples.len() < RATE, "{} samples", samples.len());
     }
 
     /// Only builds the description, nothing listens.

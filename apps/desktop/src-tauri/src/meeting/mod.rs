@@ -538,6 +538,46 @@ mod tests {
         assert_eq!((unfinished[0].id.as_str(), unfinished[0].seconds), (id.as_str(), 2));
     }
 
+    /// The other process of `a_killed_app_keeps_the_recording`.
+    #[test]
+    #[ignore = "records until it is killed"]
+    fn records_until_killed() {
+        let dir = Dir(std::env::var_os("MEETING_DIR").unwrap().into());
+        let meeting = Meeting::default();
+        let mut speak = start(&meeting, &dir).unwrap();
+        loop {
+            speak(chunk());
+            thread::sleep(Duration::from_millis(20));
+        }
+    }
+
+    #[test]
+    fn a_killed_app_keeps_the_recording() {
+        let dir = Dir::new();
+        let mut app = std::process::Command::new(std::env::current_exe().unwrap())
+            .args(["--ignored", "--exact", "meeting::tests::records_until_killed"])
+            .env("MEETING_DIR", &dir.0)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let reopened = Meeting::default();
+        let recorded = || reopened.unfinished(&dir.0, "u1").first().map_or(0, |recording| recording.seconds);
+        let deadline = Instant::now() + Duration::from_secs(20);
+        while recorded() < 3 && Instant::now() < deadline {
+            thread::sleep(Duration::from_millis(20));
+        }
+        // SIGKILL, like "Sofort beenden": nothing in the app runs any more.
+        app.kill().unwrap();
+        app.wait().unwrap();
+
+        let recording = &reopened.unfinished(&dir.0, "u1")[0];
+        assert!(recording.seconds >= 3);
+        #[cfg(target_os = "macos")]
+        assert!(!reopened.read(&dir.0, "u1", &recording.id).unwrap().is_empty());
+        reopened.discard(&dir.0, "u1", &recording.id).unwrap();
+        assert!(reopened.unfinished(&dir.0, "u1").is_empty());
+    }
+
     #[test]
     fn starts_only_once() {
         let (meeting, dir) = (Meeting::default(), Dir::new());
