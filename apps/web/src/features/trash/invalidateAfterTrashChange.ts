@@ -53,6 +53,7 @@ const BY_KIND: Record<TrashKind, readonly QueryKey[]> = {
   podcast: [['podcasts']],
   studio_asset: [['studio-assets']],
   video_ai_project: [['video-ai-projects']],
+  meeting: [['meetings']],
 };
 
 /** `kind: null` — a change across kinds (emptying the trash) touches only the shared lists. */

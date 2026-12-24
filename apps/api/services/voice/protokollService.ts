@@ -204,3 +204,19 @@ export async function generateProtokoll({
   }
   return parts.join('\n\n');
 }
+
+/** The minutes without lists: the caller appends decisions and tasks it already has. */
+export async function writeMinutes({
+  inputText,
+  protokollTyp,
+  notes,
+}: ProtokollRequest): Promise<string> {
+  const source =
+    inputText.length <= TRANSCRIPT_SECTION_CHARS
+      ? `folgender Transkription:\n\n<transkription>\n${inputText}\n</transkription>`
+      : `folgender Mitschrift:\n\n<mitschrift>\n${(await readTranscript(inputText)).course}\n</mitschrift>`;
+  return writeProtokoll(
+    protokollTyp,
+    `${source}${notesBlock(notes)}\n\nSchreib keine Abschnitte mit Beschlüssen oder Aufgaben: Beide Listen werden danach vollständig angehängt.`
+  );
+}
