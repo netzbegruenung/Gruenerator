@@ -7,6 +7,7 @@
 
 import { groupsContract } from '@gruenerator/contracts';
 
+import { CURRENT_PRODUCT } from '../../../../config/product.js';
 import { getPostgresInstance } from '../../../../database/services/PostgresService.js';
 import { setGroupVisibility } from '../../../../services/groups/groupMutations.js';
 import {
@@ -36,6 +37,8 @@ export const discoveryRoutes = {
       const locale = getUserLocale(args.req);
       const postgres = getPostgresInstance();
       await postgres.ensureInitialized();
+
+      if (!CURRENT_PRODUCT.publicContent) return { status: 200 as const, body: [] };
 
       const rows = (await postgres.query(
         `SELECT g.id, g.name, g.description, g.avatar_url, g.audience,
@@ -122,7 +125,7 @@ export const discoveryRoutes = {
           body: { success: false as const, message: 'Projekt nicht gefunden.' },
         };
       }
-      if (!group.is_public) {
+      if (!group.is_public || !CURRENT_PRODUCT.publicContent) {
         return {
           status: 400 as const,
           body: { success: false as const, message: 'Dieses Projekt ist nicht öffentlich.' },

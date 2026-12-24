@@ -12,7 +12,11 @@ import { getProduct, type ProductDefinition, type ProductId } from '@gruenerator
 
 import { env } from './env.js';
 
-export const CURRENT_PRODUCT: ProductDefinition = getProduct(env.PRODUCT);
+// Spelled out rather than `getProduct(env.PRODUCT)`: many tests replace `env`
+// wholesale, and modules read this constant while loading.
+export const CURRENT_PRODUCT: ProductDefinition = getProduct(
+  env.PRODUCT === 'greendesk' ? 'greendesk' : 'gruenerator'
+);
 
 export function assertProductConfig(input: {
   product: ProductId;
