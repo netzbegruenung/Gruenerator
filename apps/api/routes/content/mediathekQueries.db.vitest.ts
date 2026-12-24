@@ -29,6 +29,8 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 const { listMediathek } = await import('./mediathekQueries.js');
 const { fetchCanvases } = await import('./contentQueries.js');
 const { listOffice } = await import('./officeQueries.js');
+const { loadRecentWork } = await import('../../services/briefing/collectInputs.js');
+const { loadSuggestionSources } = await import('../../services/startSuggestions/sources.js');
 const { searchOfficeContent } = await import('../docs/docsSearch.js');
 const { CANVAS_SUBTYPE } = await import('../../services/canvas/canvasRepository.js');
 
@@ -217,6 +219,19 @@ describe.skipIf(!url)('listMediathek gegen Postgres', () => {
     it('finds the original in the chat search, not its snapshot', async () => {
       const hits = await searchOfficeContent(author, 'Danke', { subtypes: [CANVAS_SUBTYPE] });
       expect(hits.map((hit) => hit.id)).toEqual([sharepic]);
+    });
+
+    it('names only the originals as recent work', async () => {
+      await pool.query(
+        'UPDATE profiles SET ai_consent_at = NOW(), memory_enabled = false WHERE id = $1',
+        [author]
+      );
+      const sources = await loadSuggestionSources(author);
+      expect(sources?.items.map((item) => item.id).sort()).toEqual([sharepic, deck].sort());
+      expect((await loadRecentWork(author)).map((item) => item.title).sort()).toEqual([
+        'Danke',
+        'Vortrag',
+      ]);
     });
   });
 });
