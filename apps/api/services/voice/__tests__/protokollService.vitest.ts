@@ -10,7 +10,7 @@ vi.mock('../../ai/generate.js', () => ({ aiText }));
 vi.mock('../../ai/providers.js', () => ({ getModel: vi.fn(), isProviderConfigured: vi.fn() }));
 
 const { extractTodoList, generateProtokoll } = await import('../protokollService.js');
-const { splitTranscript } = await import('../transcriptReader.js');
+const { readTranscript, splitTranscript } = await import('../transcriptReader.js');
 
 const isReading = (call: AiCall) => call.prompt?.includes('<abschnitt>') ?? false;
 const FILLER = 'Karin Albers: Das sehe ich genauso.\n\n';
@@ -70,6 +70,14 @@ describe('extractTodoList', () => {
       aiText.mockResolvedValueOnce(`## Verlauf\n- Beitrag\n\n${heading}\n1. Eins\n• Zwei\n- Drei`);
       const { content } = await extractTodoList(FILLER);
       expect(content.match(/(?<=checkbox">)\w+/g)).toEqual(['Eins', 'Zwei', 'Drei']);
+    }
+  );
+
+  it.each(['### Verlauf', '## Verlauf:', '## **Verlauf**'])(
+    'keeps the heading "%s" out of the notes',
+    async (heading) => {
+      aiText.mockResolvedValueOnce(`${heading}\n- Beitrag\n\n## Aufgaben\n- Eins`);
+      expect(await readTranscript(FILLER)).toEqual({ course: '- Beitrag', tasks: '- Eins' });
     }
   );
 
