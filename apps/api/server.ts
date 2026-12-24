@@ -27,6 +27,7 @@ import { createCorsOptions } from './config/cors.js';
 import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
 import { isMcpAppCorsPath, isMcpAppSandboxOrigin, mcpAppCors } from './config/mcpAppCors.js';
+import { assertProductConfig } from './config/product.js';
 import { getServerConfig } from './config/serverConfig.js';
 import { siteOrigin } from './config/sitesOrigin.js';
 import { uploadsPath } from './config/uploadsRoot.js';
@@ -123,6 +124,13 @@ const _numCPUs = os.cpus().length;
 const isDev = env.NODE_ENV !== 'production';
 const workerCount = env.WORKER_COUNT;
 const skipCluster = isDev || workerCount <= 0;
+
+// Before forking or connecting to anything.
+assertProductConfig({
+  product: env.PRODUCT,
+  instanceId: env.INSTANCE_ID,
+  primaryDomain: process.env.PRIMARY_DOMAIN,
+});
 
 if (skipCluster) {
   // Dev mode or WORKER_COUNT=0: run directly without clustering (tsx can't fork workers)

@@ -46,6 +46,13 @@ describe('instance registry', () => {
 });
 
 describe('resolveInstance', () => {
+  it('serves Greendesk only on explicit request', () => {
+    expect(getInstance(resolveInstance({ explicitId: 'greendesk-local' })).product).toBe(
+      'greendesk'
+    );
+    expect(getInstance(resolveInstance({ hostname: 'localhost' })).product).toBe('gruenerator');
+  });
+
   it('prefers an explicit id over the hostname', () => {
     expect(resolveInstance({ explicitId: 'bgst', hostname: 'beta.gruenerator.eu' })).toBe('bgst');
   });
@@ -148,8 +155,15 @@ describe('getPinnedLocale', () => {
 });
 
 describe('current instances', () => {
-  it('covers production, beta, bgst and local', () => {
-    expect(INSTANCES.map((i) => i.id)).toEqual(['production', 'beta', 'bgst', 'local']);
+  it('covers the Grünerator and Greendesk deployments', () => {
+    expect(INSTANCES.map((i) => i.id)).toEqual([
+      'production',
+      'beta',
+      'bgst',
+      'local',
+      'greendesk',
+      'greendesk-local',
+    ]);
   });
 
   // The Bundesverband notebook sits in `hide`, not `block`: it used to be

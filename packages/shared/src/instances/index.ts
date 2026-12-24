@@ -37,6 +37,7 @@
  * land in persisted state, it becomes F0 and may only be extended additively.
  */
 import type { NotebookCategory, NotebookId } from '../notebooks/index.js';
+import type { ProductId } from '../products/index.js';
 
 /**
  * Maturity of a piece of content. Content without an explicit channel is
@@ -113,6 +114,8 @@ export interface InstanceRoleOffer {
 
 export interface InstanceDefinition {
   id: string;
+  /** Which product this deployment is, see `../products`. */
+  product: ProductId;
   /** Hostnames served by this instance, lowercase and without port. */
   hosts: readonly string[];
   channels: readonly InstanceChannel[];
@@ -207,6 +210,7 @@ export const PRODUCTION_WEB_ORIGIN = 'https://gruenerator.eu';
 export const INSTANCES = [
   {
     id: 'production',
+    product: 'gruenerator',
     hosts: ['gruenerator.eu', 'www.gruenerator.eu'],
     channels: ['stable'],
     // `hide`, not `block`: the Bundesverband notebook was offered here before it
@@ -218,6 +222,7 @@ export const INSTANCES = [
   },
   {
     id: 'beta',
+    product: 'gruenerator',
     hosts: ['beta.gruenerator.eu'],
     channels: ['stable', 'preview'],
     hide: {
@@ -226,6 +231,7 @@ export const INSTANCES = [
   },
   {
     id: 'bgst',
+    product: 'gruenerator',
     hosts: ['bgst.gruenerator.eu'],
     channels: ['stable'],
     hide: {
@@ -254,12 +260,22 @@ export const INSTANCES = [
   },
   {
     id: 'local',
+    product: 'gruenerator',
     hosts: ['localhost', '127.0.0.1', '[::1]'],
     channels: ['stable', 'preview', 'internal'],
     hide: {
       notebookIds: ['gruene-notebook'],
     },
     // Development runs image tools again and again; a daily ceiling only gets in the way.
+    treeAllowance: 'unlimited',
+  },
+  // No hosts: only an explicit INSTANCE_ID / VITE_INSTANCE_ID selects Greendesk.
+  { id: 'greendesk', product: 'greendesk', hosts: [], channels: ['stable'] },
+  {
+    id: 'greendesk-local',
+    product: 'greendesk',
+    hosts: [],
+    channels: ['stable'],
     treeAllowance: 'unlimited',
   },
 ] as const satisfies readonly InstanceDefinition[];

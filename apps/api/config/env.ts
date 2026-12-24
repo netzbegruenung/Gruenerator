@@ -253,6 +253,8 @@ const envSchema = z.object({
    * too rather than failing the boot: a typo must not take the API down.
    */
   INSTANCE_ID: z.string().optional(),
+  /** Baked into the image; checked against INSTANCE_ID at boot (`config/product.ts`). */
+  PRODUCT: z.enum(['gruenerator', 'greendesk']).default('gruenerator'),
 
   // External: Abgeordnetenwatch API (public, no key). Override only for testing.
   ABGEORDNETENWATCH_BASE_URL: z.string().default('https://www.abgeordnetenwatch.de/api/v2'),

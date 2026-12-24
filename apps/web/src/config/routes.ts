@@ -1,4 +1,5 @@
 import { isChannelVisibleIn, type InstanceChannel } from '@gruenerator/shared/instances';
+import { isAllowed } from '@gruenerator/shared/products';
 import {
   lazy,
   type ComponentType,
@@ -21,6 +22,7 @@ import { startTabLink } from '../utils/startpage';
 import { withAdminToolGate } from './adminToolsGate';
 import { SHOW_AGENT_CREATOR } from './featureFlags';
 import { CURRENT_INSTANCE } from './instance';
+import { CURRENT_PRODUCT } from './product';
 import { withSitesGate } from './sitesGate';
 
 /**
@@ -296,7 +298,11 @@ const RegistrationPage = lazy(() => import('../features/auth/pages/RegistrationP
 const JoinGroupPage = lazy(() => import('../features/groups/pages/JoinGroupPage'));
 
 // Lazy loading für statische Seiten
-const Startseite = lazy(() => import('../components/pages/Startseite'));
+const Startseite = lazy(() =>
+  CURRENT_PRODUCT.id === 'greendesk'
+    ? import('../features/greendesk/GreendeskStartPage')
+    : import('../components/pages/Startseite')
+);
 const Datenschutz = lazy(
   () => import('../components/pages/Impressum_Datenschutz_Terms/Datenschutz')
 );
@@ -1097,7 +1103,13 @@ const standardRoutes: RouteConfig[] = [
   { path: '/sites/login', component: SitesLegacyRedirect, layoutMode: 'immersive', public: true },
   { path: '/sites/demo', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
   { path: '/sites/edit', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
-  { path: '*', component: NotFound, public: true },
+  {
+    path: '*',
+    component: NotFound,
+    public: true,
+    // The default layout carries the Grünerator sidebar.
+    ...(CURRENT_PRODUCT.id === 'greendesk' && { layoutMode: 'noChrome' as const }),
+  },
 ];
 
 // The docs as a tab of the desktop app; on the web their links open a browser tab.
@@ -1135,8 +1147,9 @@ standardRoutes.push({
 // Flat list of the routes this instance serves. Auth is enforced at mount time
 // by `RequireAuth`, not by bucketing routes here. A route opts out of the
 // auth gate by setting `public: true`.
-export const routes: RouteConfig[] = standardRoutes.filter((r) =>
-  isChannelVisibleIn(r.channel, CURRENT_INSTANCE)
+export const routes: RouteConfig[] = standardRoutes.filter(
+  (r) =>
+    isChannelVisibleIn(r.channel, CURRENT_INSTANCE) && isAllowed(CURRENT_PRODUCT.webPaths, r.path)
 );
 
 export default routes;

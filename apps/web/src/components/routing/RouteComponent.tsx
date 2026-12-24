@@ -1,6 +1,7 @@
 import { type JSX, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 
+import { CURRENT_PRODUCT } from '../../config/product';
 import { routes } from '../../config/routes';
 import { isEmbedded } from '../../utils/platform';
 import PageLayout from '../common/Layout/PageLayout';
@@ -84,7 +85,8 @@ const RouteComponent = ({
   );
 
   // The marketing startpage: public, but members are sent on to their start page.
-  if (path === '/' || path === '/startseite') return <HomeRedirect>{page}</HomeRedirect>;
+  if (CURRENT_PRODUCT.id === 'gruenerator' && (path === '/' || path === '/startseite'))
+    return <HomeRedirect>{page}</HomeRedirect>;
 
   return <RequireAuth isPublic={isPublic}>{page}</RequireAuth>;
 };
