@@ -11,12 +11,14 @@ import { loadChat } from '../../services/meetings/meetingChat.js';
 import { exportTasks } from '../../services/meetings/meetingExport.js';
 import { createMeetingProtokoll } from '../../services/meetings/meetingProtokoll.js';
 import {
+  acceptMeeting,
   createMeeting,
   getMeeting,
   getMeetingForWork,
   listMeetings,
   renameMeeting,
-  retryAnalysis,
+  retryMeeting,
+  reviewMeeting,
   trashMeeting,
 } from '../../services/meetings/meetingRepository.js';
 import { addShare, listShares, removeShare } from '../../services/meetings/meetingShares.js';
@@ -74,13 +76,27 @@ export const meetingsContractRouter = s.router(meetingsContract, {
 
   retry: async ({ req, params }) => {
     const userId = userIdOf(req);
-    if (await retryAnalysis(params.id, userId)) {
+    if (await retryMeeting(params.id, userId)) {
       return { status: 202 as const, body: { id: params.id } };
     }
     return (await getMeeting(params.id, userId))
       ? { status: 409 as const, body: { error: 'Hier gibt es nichts zu wiederholen.' } }
       : NOT_FOUND;
   },
+
+  review: async ({ req, params, body }) => {
+    const state = await reviewMeeting(params.id, userIdOf(req), body);
+    if (state === 'refused') {
+      return {
+        status: 409 as const,
+        body: { error: 'Das lässt sich nicht speichern. Lade die Seite neu.' },
+      };
+    }
+    return state ? { status: 200 as const, body: state } : NOT_FOUND;
+  },
+
+  accept: async ({ req, params }) =>
+    (await acceptMeeting(params.id, userIdOf(req))) ? DONE : NOT_FOUND,
 
   remove: async ({ req, params }) =>
     (await trashMeeting(params.id, userIdOf(req))) ? DONE : NOT_FOUND,
