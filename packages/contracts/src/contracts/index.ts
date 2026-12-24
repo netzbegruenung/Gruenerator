@@ -36,6 +36,7 @@ export { publicBoardsContract } from './publicBoardsContract.js';
 export { explainablesContract } from './explainablesContract.js';
 export { publicExplainablesContract } from './publicExplainablesContract.js';
 export { podcastsContract } from './podcastsContract.js';
+export { meetingsContract } from './meetingsContract.js';
 export { pdfEditorContract } from './pdfEditorContract.js';
 export { videoAiContract } from './videoAiContract.js';
 export { sharesContract, sharesReadContract } from './sharesContract.js';
