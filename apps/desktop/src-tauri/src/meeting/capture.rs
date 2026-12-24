@@ -24,7 +24,7 @@ use objc2_foundation::{NSArray, NSDictionary, NSNumber, NSString};
 use rtrb::{Consumer, Producer, RingBuffer};
 use rubato::{Fft, FixedSync, Resampler};
 
-use super::Chunk;
+use super::{calls::AudioUse, Chunk};
 
 const RATE: usize = 16_000;
 const CHUNK: usize = RATE / 5;
@@ -405,6 +405,43 @@ fn request_microphone() -> Result<(), String> {
     granted.then_some(()).ok_or_else(denied)
 }
 
+/// Which programs use microphone or speakers right now. Needs no permission.
+pub fn using_audio() -> Vec<AudioUse> {
+    let is_on = |process, selector| property::<u32>(process, selector).is_ok_and(|on| on != 0);
+    processes()
+        .into_iter()
+        .filter_map(|process| {
+            let input = is_on(process, kAudioProcessPropertyIsRunningInput);
+            let output = is_on(process, kAudioProcessPropertyIsRunningOutput);
+            if !input && !output {
+                return None;
+            }
+            let app_id = string_property(process, kAudioProcessPropertyBundleID).ok()?.to_string();
+            Some(AudioUse { app_id, input, output })
+        })
+        .collect()
+}
+
+fn processes() -> Vec<AudioObjectID> {
+    let system = kAudioObjectSystemObject as AudioObjectID;
+    let (mut address, mut size) = (global(kAudioHardwarePropertyProcessObjectList), 0_u32);
+    // SAFETY: Core Audio writes the size, then at most that many bytes. A list
+    // that grew in between comes shortened, one that shrank updates `size`.
+    unsafe {
+        let address = NonNull::from(&mut address);
+        if AudioObjectGetPropertyDataSize(system, address, 0, null(), NonNull::from(&mut size)) != 0 || size == 0 {
+            return Vec::new();
+        }
+        let mut processes = vec![0; size as usize / size_of::<AudioObjectID>()];
+        let list = NonNull::new(processes.as_mut_ptr()).expect("not empty").cast();
+        if AudioObjectGetPropertyData(system, address, 0, null(), NonNull::from(&mut size), list) != 0 {
+            return Vec::new();
+        }
+        processes.truncate(size as usize / size_of::<AudioObjectID>());
+        processes
+    }
+}
+
 fn default_microphone() -> Result<AudioObjectID, String> {
     match property(kAudioObjectSystemObject as AudioObjectID, kAudioHardwarePropertyDefaultInputDevice)? {
         0 => Err("Es ist kein Mikrofon angeschlossen.".into()),
@@ -513,5 +550,14 @@ mod tests {
             unsafe { (msg_send![&description, isPrivate], msg_send![&description, isMuted]) };
         assert_eq!((private, mute), (true, 0));
         assert!(uuid::Uuid::parse_str(&uid.to_string()).is_ok());
+    }
+
+    /// Reads which programs play or record. It hears nothing.
+    #[test]
+    fn lists_the_programs_that_use_audio() {
+        if supported() {
+            assert!(!processes().is_empty());
+            assert!(using_audio().iter().all(|process| process.input || process.output));
+        }
     }
 }

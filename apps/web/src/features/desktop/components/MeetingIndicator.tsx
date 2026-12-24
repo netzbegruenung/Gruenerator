@@ -1,3 +1,4 @@
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useRef, useState } from 'react';
 import { PiRecordFill } from 'react-icons/pi';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -14,15 +15,21 @@ function useIsRecorderOpen(): boolean {
   return pathname === '/vertonen' && new URLSearchParams(search).get('modus') === 'audio-zu-text';
 }
 
-/** Registers ⌃⌥⌘M for as long as the person may record. */
-function useMeetingShortcut() {
+/** What this computer and this person may do. */
+function useMeetingAccess() {
   const isAdmin = useCanSeeAdminTools();
-  const isShortcutOn = useMeetingSettingsStore((settings) => settings.isShortcutOn);
   const [isSupported, setIsSupported] = useState(false);
-  const isOn = isSupported && isAdmin && isShortcutOn;
-
   useEffect(() => void meetingBridge.isSupported().then(setIsSupported), []);
+  return { isSupported, canRecord: isSupported && isAdmin };
+}
 
+type MeetingAccess = ReturnType<typeof useMeetingAccess>;
+
+// Both hooks also switch off explicitly: the native side outlives a page reload.
+
+/** Registers ⌃⌥⌘M for as long as the person may record. */
+function useMeetingShortcut({ isSupported, canRecord }: MeetingAccess) {
+  const isOn = useMeetingSettingsStore((settings) => settings.isShortcutOn) && canRecord;
   useEffect(() => {
     if (!isSupported) return;
     meetingBridge.setShortcut(isOn).then(
@@ -30,6 +37,20 @@ function useMeetingShortcut() {
       (error: unknown) => useMeetingStore.setState({ shortcutError: meetingError(error) })
     );
   }, [isSupported, isOn]);
+}
+
+/** Watches for calls in other programs. True while the question to record one is open. */
+function useCallQuestion({ isSupported, canRecord }: MeetingAccess): [boolean, () => void] {
+  const isOn = useMeetingSettingsStore((settings) => settings.asksInCalls) && canRecord;
+  const [isAsking, setIsAsking] = useState(false);
+  useEffect(() => {
+    if (isSupported) void meetingBridge.watchCalls(isOn).catch(console.error);
+  }, [isSupported, isOn]);
+  useEffect(() => {
+    const listening = meetingBridge.onCall(setIsAsking);
+    return () => void listening.then((stopListening) => stopListening());
+  }, []);
+  return [isAsking && isOn, () => setIsAsking(false)];
 }
 
 /** Opens the recorder when the shortcut asks for it, or when it has a recording to evaluate. */
@@ -60,10 +81,14 @@ function useOpenRecorder(isRecorderOpen: boolean) {
 
 /** Keeps a running meeting recording in sight on every other page. Mounted once, in the desktop app. */
 export default function MeetingIndicator() {
+  const navigate = useNavigate();
   const isRecorderOpen = useIsRecorderOpen();
+  const setAsksInCalls = useMeetingSettingsStore((settings) => settings.setAsksInCalls);
   const { phase, seconds, sync } = useMeetingStore();
   const isVisible = phase !== 'idle' && !isRecorderOpen;
-  useMeetingShortcut();
+  const access = useMeetingAccess();
+  useMeetingShortcut(access);
+  const [isAsking, closeQuestion] = useCallQuestion(access);
   useOpenRecorder(isRecorderOpen);
 
   useEffect(() => {
@@ -79,6 +104,45 @@ export default function MeetingIndicator() {
     const timer = setInterval(() => void sync().catch(() => {}), 1000);
     return () => clearInterval(timer);
   }, [isVisible, sync]);
+
+  useAnnouncement(isAsking && phase === 'idle' ? 'Du bist in einem Gespräch. Aufnehmen?' : '');
+
+  if (isAsking && phase === 'idle') {
+    return (
+      <section
+        aria-label="Gespräch erkannt"
+        className="fixed top-12 right-4 z-[9998] flex max-w-sm flex-col gap-sm rounded-lg border border-grey-300 bg-background p-md text-sm text-foreground shadow-lg dark:border-grey-600"
+      >
+        <p className="m-0">Du bist in einem Gespräch. Aufnehmen?</p>
+        <div className="flex flex-wrap gap-xs">
+          <Button
+            size="sm"
+            onClick={() => {
+              closeQuestion();
+              // Starts nothing: first everybody has to agree.
+              useMeetingStore.setState({ isRequested: true });
+              void navigate('/transkription');
+            }}
+          >
+            Aufnehmen
+          </Button>
+          <Button size="sm" variant="outline" onClick={closeQuestion}>
+            Nicht jetzt
+          </Button>
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              closeQuestion();
+              setAsksInCalls(false);
+            }}
+          >
+            Nicht mehr fragen
+          </Button>
+        </div>
+      </section>
+    );
+  }
 
   if (!isVisible) return null;
   return (

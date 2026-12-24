@@ -38,6 +38,10 @@ export const meetingBridge = {
   setShortcut: (enabled: boolean) => invoke<void>('meeting_shortcut', { enabled }),
   /** The shortcut was pressed and nothing is being recorded. */
   onOpen: (listener: () => void): Promise<UnlistenFn> => listen('meeting-open', listener),
+  watchCalls: (enabled: boolean) => invoke<void>('meeting_watch_calls', { enabled }),
+  /** A call began or ended in another program. */
+  onCall: (listener: (isActive: boolean) => void): Promise<UnlistenFn> =>
+    listen<boolean>('meeting-call', ({ payload }) => listener(payload)),
   onChanged: (listener: () => void): Promise<UnlistenFn> => listen('meeting-changed', listener),
 };
 

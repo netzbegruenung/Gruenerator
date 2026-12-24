@@ -1,9 +1,13 @@
 //! Stands in for `capture.rs` where the app cannot record system audio yet.
 
-use super::Chunk;
+use super::{calls::AudioUse, Chunk};
 
 pub fn supported() -> bool {
     false
+}
+
+pub fn using_audio() -> Vec<AudioUse> {
+    Vec::new()
 }
 
 pub struct Capture;

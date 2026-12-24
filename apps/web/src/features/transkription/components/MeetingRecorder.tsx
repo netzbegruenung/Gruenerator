@@ -70,7 +70,8 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
   const headingId = useId();
   const shortcutId = useId();
   const consentRef = useRef<HTMLButtonElement>(null);
-  const { isShortcutOn, setShortcutOn } = useMeetingSettingsStore();
+  const callsId = useId();
+  const { isShortcutOn, setShortcutOn, asksInCalls, setAsksInCalls } = useMeetingSettingsStore();
   const [isSupported, setIsSupported] = useState(false);
   const [hasConsent, setHasConsent] = useState(false);
   const [isWorking, setIsWorking] = useState(false);
@@ -236,6 +237,10 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
             <label htmlFor={shortcutId}>Tastenkürzel ⌃⌥⌘M zum Öffnen und Stoppen</label>
           </div>
           {shortcutError && <p className="m-0 text-sm">{shortcutError}</p>}
+          <div className="flex items-center gap-sm text-sm">
+            <Switch id={callsId} checked={asksInCalls} onCheckedChange={setAsksInCalls} />
+            <label htmlFor={callsId}>Bei Gesprächen fragen, ob ich aufnehmen will</label>
+          </div>
         </>
       ) : (
         <>

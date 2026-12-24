@@ -200,7 +200,8 @@ pub fn run() {
             meeting::meeting_unfinished,
             meeting::meeting_read,
             meeting::meeting_discard,
-            meeting::meeting_shortcut
+            meeting::meeting_shortcut,
+            meeting::meeting_watch_calls
         ])
         .setup(|app| {
             app.manage(computer_use::ComputerUseState::default());

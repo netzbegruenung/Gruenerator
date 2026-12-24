@@ -13,11 +13,11 @@ import MeetingIndicator from './MeetingIndicator';
 const invoke = vi.hoisted(() =>
   vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>()
 );
-const native = vi.hoisted(() => ({ emit: {} as Record<string, () => void> }));
+const native = vi.hoisted(() => ({ emit: {} as Record<string, (payload?: unknown) => void> }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
 vi.mock('@tauri-apps/api/event', () => ({
-  listen: (event: string, listener: () => void) => {
-    native.emit[event] = listener;
+  listen: (event: string, listener: (event: { payload: unknown }) => void) => {
+    native.emit[event] = (payload) => listener({ payload });
     return Promise.resolve(() => {});
   },
 }));
@@ -48,7 +48,7 @@ beforeEach(() => {
   useMeetingStore.setState(initialStore, true);
   status = IDLE;
   shortcut = () => Promise.resolve();
-  useMeetingSettingsStore.setState({ isShortcutOn: true });
+  useMeetingSettingsStore.setState({ isShortcutOn: true, asksInCalls: true });
   signIn(true);
   invoke.mockImplementation((command) => {
     switch (command) {
@@ -58,6 +58,8 @@ beforeEach(() => {
         return Promise.resolve(status);
       case 'meeting_shortcut':
         return shortcut();
+      case 'meeting_watch_calls':
+        return Promise.resolve();
       case 'meeting_unfinished':
         return Promise.resolve([{ id: 'm1', startedAt: 1_800_000_000, seconds: 65 }]);
       case 'meeting_read':
@@ -133,6 +135,60 @@ describe('the meeting shortcut', () => {
     await act(async () => screen.getByRole('switch', { name: /Tastenkürzel/ }).click());
     expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: false });
     expect(screen.queryByText(taken)).not.toBeInTheDocument();
+  });
+});
+
+describe('the question during a call', () => {
+  const question = () => screen.queryByRole('region', { name: 'Gespräch erkannt' });
+  const call = (isActive: boolean) => act(async () => native.emit['meeting-call'](isActive));
+
+  it('comes with a call and goes with it', async () => {
+    const { container } = await mount();
+    expect(question()).not.toBeInTheDocument();
+    await call(true);
+    expect(question()).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+    await call(false);
+    expect(question()).not.toBeInTheDocument();
+  });
+
+  it('opens the recorder and starts nothing', async () => {
+    await mountApp();
+    await call(true);
+    await act(async () => screen.getByRole('button', { name: 'Aufnehmen' }).click());
+    expect(question()).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByRole('checkbox', { name: /einverstanden/ })).toHaveFocus()
+    );
+    expect(calls('meeting_start')).toHaveLength(0);
+  });
+
+  it('can be put off and switched off', async () => {
+    await mount();
+    await call(true);
+    await act(async () => screen.getByRole('button', { name: 'Nicht jetzt' }).click());
+    expect(question()).not.toBeInTheDocument();
+    expect(calls('meeting_watch_calls')).toEqual([{ enabled: true }]);
+
+    await call(true);
+    await act(async () => screen.getByRole('button', { name: 'Nicht mehr fragen' }).click());
+    expect(question()).not.toBeInTheDocument();
+    expect(calls('meeting_watch_calls').at(-1)).toEqual({ enabled: false });
+    expect(useMeetingSettingsStore.getState().asksInCalls).toBe(false);
+  });
+
+  it('does not come while a recording runs', async () => {
+    status = RUNNING;
+    await mount();
+    await call(true);
+    expect(question()).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Aufnahme läuft/ })).toBeInTheDocument();
+  });
+
+  it('is only for instance admins', async () => {
+    signIn(false);
+    await mount();
+    expect(calls('meeting_watch_calls')).not.toContainEqual({ enabled: true });
   });
 });
 

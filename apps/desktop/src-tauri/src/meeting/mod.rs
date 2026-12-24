@@ -1,6 +1,7 @@
 //! Records a meeting on this computer: microphone and system audio, into a
 //! local file. The page starts, stops and evaluates; it never sees a path.
 
+mod calls;
 #[cfg_attr(not(target_os = "macos"), path = "capture_unsupported.rs")]
 mod capture;
 mod spool;
@@ -8,17 +9,20 @@ mod spool;
 use std::io;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::thread;
-use std::time::{Duration, SystemTime, UNIX_EPOCH};
+use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use serde::Serialize;
 use tauri::ipc::Response;
 use tauri::{AppHandle, Emitter, Manager, State, WebviewWindow};
 use tauri_plugin_dialog::{DialogExt, MessageDialogButtons, MessageDialogKind};
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
+use tauri_plugin_notification::NotificationExt;
 
 use crate::computer_use::only_main;
+use calls::Calls;
 use spool::{Recording, Spool};
 
 pub const TRAY_ID: &str = "main";
@@ -76,6 +80,8 @@ pub struct Meeting {
     /// `live`: closing the source waits for its last samples.
     source: Arc<Mutex<Option<Source>>>,
     converting: Mutex<()>,
+    /// Set while a thread watches for calls; clearing it ends that thread.
+    watching: Mutex<Option<Arc<AtomicBool>>>,
 }
 
 impl Meeting {
@@ -292,6 +298,30 @@ fn shortcut_pressed(app: &AppHandle) {
     }
 }
 
+fn watch_calls(app: &AppHandle, is_on: &AtomicBool) {
+    let mut calls = Calls::default();
+    while is_on.load(Ordering::Relaxed) {
+        if let Some(active) = calls.update(&capture::using_audio(), Instant::now()) {
+            let _ = app.emit("meeting-call", active);
+            if active && app.state::<Meeting>().status().phase == Phase::Idle {
+                ask_to_record(app);
+            }
+        }
+        thread::sleep(Duration::from_secs(3));
+    }
+}
+
+fn ask_to_record(app: &AppHandle) {
+    let how = match app.global_shortcut().is_registered(SHORTCUT) {
+        true => "Drück ⌃⌥⌘M oder öffne den Grünerator.",
+        false => "Öffne den Grünerator.",
+    };
+    let body = format!("Du bist in einem Gespräch. Aufnehmen? {how}");
+    if let Err(error) = app.notification().builder().title("Meeting-Aufnahme").body(body).show() {
+        eprintln!("could not ask about the call: {error}");
+    }
+}
+
 /// Removes recordings nobody evaluated. The app often stays open for weeks.
 pub fn remove_expired_regularly(app: &AppHandle) {
     let Ok(dir) = dir(app) else { return };
@@ -413,6 +443,26 @@ pub fn meeting_shortcut(app: AppHandle, window: WebviewWindow, enabled: bool) ->
             }
         })
         .map_err(|_| "Das Tastenkürzel ist schon von einem anderen Programm belegt.".into())
+}
+
+#[tauri::command(async)]
+pub fn meeting_watch_calls(app: AppHandle, window: WebviewWindow, meeting: State<Meeting>, enabled: bool) -> Result<(), String> {
+    only_main(&window)?;
+    let mut watching = lock(&meeting.watching);
+    // The page asks again after every reload. A new watcher would repeat its question.
+    if watching.is_some() == enabled {
+        return Ok(());
+    }
+    if let Some(is_on) = watching.take() {
+        is_on.store(false, Ordering::Relaxed);
+    }
+    if enabled && capture::supported() {
+        let is_on = Arc::new(AtomicBool::new(true));
+        *watching = Some(is_on.clone());
+        let app = app.clone();
+        thread::spawn(move || watch_calls(&app, &is_on));
+    }
+    Ok(())
 }
 
 #[cfg(test)]
