@@ -97,7 +97,7 @@ export function FriendSettingsDetail({
 
   const set = (patch: FriendSettingsBody) => {
     // Erst nach dem Speichern: der Besuch kennt sonst die neue Einstellung nicht.
-    if (friendId === 'assistenz' && patch.proactive)
+    if (friendId === 'assistenz' && (patch.proactive || patch.weekdays))
       void save.mutateAsync(patch).then(requestFriendVisitNow, () => {});
     else save.mutate(patch);
   };

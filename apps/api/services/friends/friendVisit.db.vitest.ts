@@ -304,6 +304,14 @@ describe.skipIf(!url)('Besuch und Vorausrechnen gegen Postgres', () => {
     expect(await visit()).toBe('posted');
   });
 
+  it('legt einen gelöschten Chat nicht von selbst neu an', async () => {
+    await on();
+    expect(await due()).toBe(true);
+    await visit('06:00', '2027-01-04');
+    await pool.query(`UPDATE chat_threads SET deleted_at = NOW() WHERE user_id = $1`, [USER]);
+    expect(await due()).toBe(false);
+  });
+
   it('rechnet nach 19 Uhr niemanden mehr neu voraus', async () => {
     await on();
     expect(await due('19:59')).toBe(true);

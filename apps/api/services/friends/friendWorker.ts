@@ -139,7 +139,10 @@ export async function dueDailyRuns(
              ))
            )
            AND (
-             t.id IS NULL
+             (t.id IS NULL AND NOT EXISTS (
+               SELECT 1 FROM friend_runs g
+               WHERE g.user_id = p.id AND g.friend_id = $1 AND g.outcome = 'posted'
+             ))
              OR t.created_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
              OR EXISTS (
                SELECT 1 FROM friend_runs o
