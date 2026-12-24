@@ -4,6 +4,7 @@
  * admins see the form that sets the project's defaults for everyone.
  */
 import { type FriendSettingsResponse } from '@gruenerator/contracts';
+import { FRIENDS } from '@gruenerator/shared/agents';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
 import { http, HttpResponse } from 'msw';
@@ -76,7 +77,7 @@ afterEach(() => {
 describe('GrueneratorFriendsSettings', () => {
   it('falls back to the roles without a project, and passes axe', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
-    const { container } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { container } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     expect(
       await screen.findByText(/Leer: „Ortsverband Alfter“ aus deinen Rollen/)
@@ -90,7 +91,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('passes axe in the project-admin state too', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(linked(true))));
-    const { container } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { container } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     await screen.findByRole('form', { name: /Vorgaben für alle/ });
     expect(await axe(container)).toHaveNoViolations();
@@ -105,7 +106,7 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(linked(false));
       })
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     await user.click(await screen.findByRole('combobox', { name: 'Projekt' }));
     await user.click(await screen.findByRole('option', { name: 'Ratsfraktion Hennef' }));
@@ -129,7 +130,7 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(linked(true));
       })
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     const account = await screen.findByRole('textbox', { name: 'Account von Ratsfraktion Hennef' });
     const save = screen.getByRole('button', { name: 'Für alle speichern' });
@@ -150,7 +151,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('hides the own-content rows on an older server', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     await screen.findByRole('switch', { name: 'Sharepic-Entwurf mitschicken' });
     expect(screen.queryByRole('switch', { name: 'Boards und Projekt lesen' })).toBeNull();
@@ -174,7 +175,9 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(body({ sources }));
       })
     );
-    const { user, container } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user, container } = renderWithProviders(
+      <GrueneratorFriendsSettings friends={FRIENDS} />
+    );
 
     expect(await screen.findByText(/Noch kein Kalender verbunden/)).toBeInTheDocument();
     expect(screen.getByRole('switch', { name: 'Kalender lesen' })).toBeDisabled();
@@ -205,7 +208,7 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(body(patch));
       })
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     await user.click(await screen.findByRole('checkbox', { name: 'Ordner A' }));
     await user.click(screen.getByRole('checkbox', { name: 'Ordner B' }));
@@ -229,7 +232,7 @@ describe('GrueneratorFriendsSettings', () => {
       http.get(SETTINGS, () => HttpResponse.json(body())),
       http.put(SETTINGS, () => HttpResponse.json({ message: 'nope' }, { status: 500 }))
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     const sharepic = await screen.findByRole('switch', { name: 'Sharepic-Entwurf mitschicken' });
     await user.click(sharepic);
@@ -243,7 +246,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('renders one section per friend with its name as heading', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     expect(await screen.findByRole('heading', { name: 'Soli' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /aufklappen|zuklappen/ })).not.toBeInTheDocument();
@@ -251,7 +254,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('shows the status as a badge in the section aside', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body({ sharepic: true, runHour: 9 }))));
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     const badge = await screen.findByText('Meldet sich ab 9 Uhr · mit Sharepic');
     expect(badge).toHaveAttribute('data-slot', 'badge');
@@ -263,7 +266,7 @@ describe('GrueneratorFriendsSettings', () => {
         HttpResponse.json(body({ proactive: false, pausedReason: 'failures' }))
       )
     );
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     expect(
       await screen.findByText(
@@ -275,7 +278,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('names the Uhrzeit, Projekt and Landesverband comboboxes by their row', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     expect(await screen.findByRole('combobox', { name: 'Uhrzeit' })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Projekt' })).toBeInTheDocument();
@@ -291,7 +294,7 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(body({ runHour: 9 }));
       })
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     await user.click(await screen.findByRole('combobox', { name: 'Uhrzeit' }));
     await user.click(await screen.findByRole('option', { name: 'Ab 9 Uhr' }));
@@ -301,7 +304,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('the inherited-value hint is part of the row description', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     const hint = await screen.findByText(/Leer: „Ortsverband Alfter“ aus deinen Rollen/);
     const row = hint.closest('[data-settings-id]');
@@ -318,7 +321,7 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(body({ postsFor: 'Ortsverband Alfter' }));
       })
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     await user.click(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
 
@@ -334,7 +337,7 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(body({ platforms: ['instagram', 'facebook'] }));
       })
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     const instagram = await screen.findByRole('checkbox', { name: 'Instagram' });
     await user.click(instagram);
@@ -346,7 +349,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('shows project defaults as a section of their own for project admins', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(linked(true))));
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     expect(
       await screen.findByRole('heading', { name: 'Vorgaben für das Projekt „Ratsfraktion Hennef“' })
@@ -358,7 +361,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('shows no defaults section without a linked project', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     await screen.findByRole('heading', { name: 'Soli' });
     expect(
@@ -375,7 +378,7 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(linked(true));
       })
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     const postsFor = await screen.findByRole('textbox', {
       name: 'Wofür in Ratsfraktion Hennef gepostet wird',
@@ -399,7 +402,7 @@ describe('GrueneratorFriendsSettings', () => {
 
   it('names the pill groups by their row title', async () => {
     server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
-    renderWithProviders(<GrueneratorFriendsSettings />);
+    renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     expect(await screen.findByRole('group', { name: 'Wofür postest du?' })).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Plattformen' })).toBeInTheDocument();
@@ -414,7 +417,7 @@ describe('GrueneratorFriendsSettings', () => {
         return HttpResponse.json(body());
       })
     );
-    const { user } = renderWithProviders(<GrueneratorFriendsSettings />);
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
 
     await user.click(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
     expect(sent).toEqual([]);

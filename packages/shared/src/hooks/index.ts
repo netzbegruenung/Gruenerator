@@ -13,3 +13,4 @@ export {
   type FriendFallbacks,
   type FriendFallbackSource,
 } from './useFriendSettings.js';
+export { useFriends } from './useFriends.js';

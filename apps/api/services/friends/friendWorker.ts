@@ -8,10 +8,10 @@
  * Kandidat ist, wer einen Friend-Thread hat, die KI-Einwilligung gegeben hat und
  * den Thread in den letzten 14 Tagen angefasst hat (eigene Nachricht oder
  * angelegt) — wer den Friend vergessen hat, bekommt keine täglichen Nachrichten
- * in einen Thread, den niemand mehr liest. Solange `FRIENDS_ADMIN_ONLY` gilt,
- * nur Instanz-Admins (dieselbe Regel wie `isInstanceAdmin`: Profil-Flag oder
- * `ADMIN_EMAILS`), schon in der Abfrage — sonst verstopften Nicht-Admins den
- * Stapel bei jedem Takt.
+ * in einen Thread, den niemand mehr liest. Friends, die `FRIEND_ACCESS` nicht
+ * für alle öffnet, laufen nur für Instanz-Admins (dieselbe Regel wie
+ * `isInstanceAdmin`: Profil-Flag oder `ADMIN_EMAILS`), schon in der Abfrage —
+ * sonst verstopften Nicht-Admins den Stapel bei jedem Takt.
  *
  * Ein fehlgeschlagener oder liegen gebliebener Lauf kommt nach seiner Wartezeit
  * wieder dran (`runRetryDue`); wer „Meldet sich von selbst" ausgeschaltet hat oder von der
@@ -26,7 +26,7 @@ import { createIntervalWorker } from '../../utils/intervalWorker.js';
 import { createLogger } from '../../utils/logger.js';
 import { berlinDay, berlinHour } from '../briefing/time.js';
 
-import { FRIENDS_ADMIN_ONLY } from './adminOnlyGate.js';
+import { FRIEND_ACCESS } from './friendAccess.js';
 import { runRetryDue } from './friendLedger.js';
 import { detectPostedSuggestions } from './postedDetection.js';
 import { runFriendProactive } from './proactiveRun.js';
@@ -38,6 +38,7 @@ const FIRST_HOUR = FRIEND_RUN_HOURS.first;
 const LAST_HOUR = FRIEND_RUN_HOURS.last + 1;
 const ACTIVE_DAYS = 14;
 const BATCH = 25;
+const OPEN_TO_ALL = friendIdSchema.options.filter((id) => FRIEND_ACCESS[id] === 'alle');
 
 export async function dueCandidates(
   day: string,
@@ -48,7 +49,7 @@ export async function dueCandidates(
      FROM chat_threads t
      JOIN profiles p ON p.id = t.user_id AND p.ai_consent_at IS NOT NULL
      WHERE t.friend_id IS NOT NULL AND t.deleted_at IS NULL
-       AND ($2::boolean = false OR p.is_admin = true OR lower(p.email) = ANY($3::text[]))
+       AND (t.friend_id = ANY($2::text[]) OR p.is_admin = true OR lower(p.email) = ANY($3::text[]))
        AND (
          t.created_at > NOW() - INTERVAL '${ACTIVE_DAYS} days'
          OR EXISTS (
@@ -68,7 +69,7 @@ export async function dueCandidates(
            AND NOT ${runRetryDue('r')}
        )
      LIMIT ${BATCH}`,
-    [day, FRIENDS_ADMIN_ONLY, adminEmailList(), hour]
+    [day, OPEN_TO_ALL, adminEmailList(), hour]
   )) as Array<{ user_id: string; friend_id: string }>;
 }
 

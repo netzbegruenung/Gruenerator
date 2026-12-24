@@ -88,12 +88,22 @@ describe('FriendsSection', () => {
     expect(screen.queryByLabelText('Soli, Social-Media-Friend')).toBeNull();
   });
 
+  it('zeichnet nur Friends aus der Antwort', async () => {
+    list.mockResolvedValue({ status: 200, body: { friends: [] } });
+    await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
+
+    await waitFor(() => expect(client.getQueryState(['friends'])?.status).toBe('success'));
+    expect(screen.queryByText('Friends')).toBeNull();
+    expect(screen.queryByLabelText('Soli, Social-Media-Friend')).toBeNull();
+    expect(list).toHaveBeenCalledWith({ query: { known: 'social' } });
+  });
+
   it('caches "no access" as data instead of an error', async () => {
     list.mockResolvedValue({ status: 404, body: {} });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
     await waitFor(() => expect(client.getQueryState(['friends'])?.status).toBe('success'));
-    expect(client.getQueryData(['friends'])).toBeNull();
+    expect(client.getQueryData(['friends'])).toEqual([]);
   });
 
   it('tells the person when the thread cannot be opened', async () => {

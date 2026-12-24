@@ -192,7 +192,6 @@ import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContra
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
-import { FRIENDS_ADMIN_ONLY } from './services/friends/adminOnlyGate.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
 import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
@@ -996,15 +995,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   // läuft im Hintergrund (services/startSuggestions/service.ts).
   app.use('/api/start-suggestions', requireAuth, authenticatedReadLimiter);
   mountStartSuggestionsContractRouter(app);
-  // Grünerator Friends (experimental): instance admins only while
-  // FRIENDS_ADMIN_ONLY holds. `run` is one model call, the mutation limiter
-  // plus the per-day ledger bound it (`force` skips the ledger, admins only).
-  app.use(
-    '/api/friends',
-    requireAuth,
-    ...(FRIENDS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
-    standardMutationLimiter
-  );
+  // Grünerator Friends (experimental): access per friend is checked in the
+  // router (services/friends/friendAccess.ts). `run` is one model call, the
+  // mutation limiter plus the per-day ledger bound it (`force` skips the ledger,
+  // admins only).
+  app.use('/api/friends', requireAuth, standardMutationLimiter);
   mountFriendsContractRouter(app);
   mountModelPreferencesContractRouter(app);
   mountImageModelPreferenceContractRouter(app);

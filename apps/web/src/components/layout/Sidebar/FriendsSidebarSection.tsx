@@ -1,6 +1,7 @@
 import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
 import { FRIEND_SVG_INNER, FRIENDS } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { FRIENDS_LIST_KEY, useFriends } from '@gruenerator/shared/hooks';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 import {
   Dialog,
@@ -15,8 +16,6 @@ import { Activity, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
 
-import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
-
 import { menuLinkClass } from './sidebarStyles';
 
 /**
@@ -24,28 +23,13 @@ import { menuLinkClass } from './sidebarStyles';
  * Threads stehen absichtlich nicht in der normalen Liste (der Server filtert
  * `friend_id`), deshalb liest dieser Abschnitt `/api/friends` selbst.
  *
- * Solange `FRIENDS_ADMIN_ONLY` (API) gilt, nur für Instanz-Admins.
+ * Gezeichnet werden nur die Friends, die der Server nennt.
  */
-const FRIENDS_KEY = ['friends'] as const;
-
 const OUTCOME_LABEL = {
   posted: 'Geschrieben',
   silent: 'Geschwiegen',
   failed: 'Fehlgeschlagen',
 } as const;
-
-function useFriends(enabled: boolean) {
-  return useQuery({
-    queryKey: FRIENDS_KEY,
-    enabled,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const res = await getContractsClient().friends.list();
-      if (res.status !== 200) throw new Error('friends list failed');
-      return res.body.friends;
-    },
-  });
-}
 
 function FriendActivityDialog({
   friendId,
@@ -70,7 +54,7 @@ function FriendActivityDialog({
       return res.body;
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
     },
   });
   const activityKey = ['friends', friendId, 'activity'];
@@ -92,7 +76,7 @@ function FriendActivityDialog({
       throw new Error(res.status === 409 ? res.body.message : 'Nachsehen ist fehlgeschlagen.');
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
     },
   });
 
@@ -177,8 +161,7 @@ function FriendActivityDialog({
 
 /** `onNavigate` is the sidebar's link handler: it navigates and closes the mobile sheet. */
 export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const canSee = useCanSeeAdminTools();
-  const friends = useFriends(canSee);
+  const friends = useFriends();
   const location = useLocation();
   const queryClient = useQueryClient();
   const [activityFor, setActivityFor] = useState<FriendId | null>(null);
@@ -190,22 +173,23 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
       return res.body;
     },
     onSuccess: (thread) => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
       onNavigate(`/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`);
     },
   });
 
-  if (!canSee) return null;
-
   const byId = new Map((friends.data ?? []).map((f) => [f.id, f]));
+  const listed = FRIENDS.filter((f) => byId.has(f.id));
+  if (listed.length === 0) return null;
+
   const activityFriend = FRIENDS.find((f) => f.id === activityFor);
 
   return (
     <section aria-label="Friends" className="mt-2 px-2">
       <div className="px-3 py-1 text-xs font-medium text-grey-500">Friends</div>
-      {FRIENDS.map((friend) => {
-        const summary = byId.get(friend.id) ?? null;
-        const active = !!summary?.slugSuffix && location.pathname.endsWith(summary.slugSuffix);
+      {listed.map((friend) => {
+        const summary = byId.get(friend.id)!;
+        const active = !!summary.slugSuffix && location.pathname.endsWith(summary.slugSuffix);
         return (
           <div key={friend.id} className="group/friend relative flex items-center">
             <button
@@ -225,12 +209,12 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
                 <span className="truncate">{friend.title}</span>
                 <span className="truncate text-xs text-foreground-muted">{friend.subtitle}</span>
               </span>
-              {summary?.proactive === false && (
+              {summary.proactive === false && (
                 <span className="shrink-0 text-xs text-grey-500">
                   {summary.pausedReason === 'failures' ? 'gestört' : 'still'}
                 </span>
               )}
-              {summary?.unread && (
+              {summary.unread && (
                 <span className="size-2 shrink-0 rounded-full bg-primary-600 dark:bg-primary-400">
                   <span className="sr-only">Neue Nachricht</span>
                 </span>

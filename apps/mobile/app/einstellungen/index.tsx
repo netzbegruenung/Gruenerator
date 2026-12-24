@@ -1,7 +1,7 @@
 import { requestDailyBriefingNow } from '@gruenerator/chat';
 import { FRIENDS, friendSvgXml } from '@gruenerator/shared/agents';
 import { GRUENERATOR_FRIENDS, getRobotAvatarUrl } from '@gruenerator/shared/avatar';
-import { useAuth } from '@gruenerator/shared/hooks';
+import { useAuth, useFriends } from '@gruenerator/shared/hooks';
 import { type UserRole } from '@gruenerator/shared/roles';
 import { NOTIFICATION_LEVEL_OPTIONS, getSettingsEntry } from '@gruenerator/shared/settings';
 import { useAuthStore } from '@gruenerator/shared/stores';
@@ -26,7 +26,6 @@ import {
   SettingsSection,
 } from '../../components/settings/SettingsScreen';
 import { useChatBackground } from '../../hooks/useChatBackground';
-import { useFriends } from '../../hooks/useFriends';
 import { useNotificationLevel } from '../../hooks/useNotificationLevel';
 import { useTheme } from '../../hooks/useTheme';
 import { fetchRoles } from '../../services/roles';
@@ -52,8 +51,8 @@ export default function EinstellungenScreen() {
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const themeMode = usePreferencesStore((s) => s.themeMode);
   const chatBackground = useChatBackground();
-  // Rows only for people the server lets in (FRIENDS_ADMIN_ONLY answers 404).
-  const friends = useFriends().data ?? null;
+  // Rows only for the friends the server lists for this person.
+  const friends = useFriends().data ?? [];
   const { level } = useNotificationLevel();
   const [roles, setRoles] = useState<UserRole[] | null>(null);
 
@@ -144,28 +143,27 @@ export default function EinstellungenScreen() {
             },
           }}
         />
-        {friends
-          ? FRIENDS.map((friend) => {
-              const summary = friends.find((f) => f.id === friend.id);
-              return (
-                <SettingsRow
-                  key={friend.id}
-                  leading={<SvgXml xml={friendSvgXml(friend.id)} width={32} height={32} />}
-                  title={friend.title}
-                  value={
-                    summary?.proactive === false
-                      ? IOS
-                        ? 'Aus'
-                        : 'Meldet sich nicht von selbst'
-                      : IOS
-                        ? 'Automatisch'
-                        : 'Meldet sich automatisch'
-                  }
-                  onPress={() => router.push(friendSettingsHref(friend.id))}
-                />
-              );
-            })
-          : null}
+        {FRIENDS.map((friend) => {
+          const summary = friends.find((f) => f.id === friend.id);
+          if (!summary) return null;
+          return (
+            <SettingsRow
+              key={friend.id}
+              leading={<SvgXml xml={friendSvgXml(friend.id)} width={32} height={32} />}
+              title={friend.title}
+              value={
+                summary.proactive === false
+                  ? IOS
+                    ? 'Aus'
+                    : 'Meldet sich nicht von selbst'
+                  : IOS
+                    ? 'Automatisch'
+                    : 'Meldet sich automatisch'
+              }
+              onPress={() => router.push(friendSettingsHref(friend.id))}
+            />
+          );
+        })}
       </SettingsSection>
 
       <SettingsSection title="App">

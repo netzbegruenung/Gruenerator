@@ -1,9 +1,9 @@
 /**
  * ts-rest contract for Grünerator Friends (`/api/friends`).
  *
- * Mirrors apps/api/routes/friends/friendsContractRouter.ts. Auth (and, while
- * `FRIENDS_ADMIN_ONLY` holds, the instance-admin gate) sits on the prefix in
- * routes.ts; the user is always the authenticated one.
+ * Mirrors apps/api/routes/friends/friendsContractRouter.ts. Auth sits on the
+ * prefix in routes.ts, access per friend in the handlers (404 without it); the
+ * user is always the authenticated one.
  */
 import { initContract } from '@ts-rest/core';
 
@@ -22,6 +22,7 @@ import {
   friendSharepicTrendsQuerySchema,
   friendSharepicTrendsResponseSchema,
   friendSignalBodySchema,
+  friendsListQuerySchema,
   friendRunResponseSchema,
   friendSettingsBodySchema,
   friendSettingsResponseSchema,
@@ -38,15 +39,20 @@ const c = initContract();
 const errors = {
   401: friendErrorResponseSchema,
   403: friendErrorResponseSchema,
+  404: friendErrorResponseSchema,
   500: friendErrorResponseSchema,
 } as const;
 
 export const friendsContract = c.router(
   {
-    /** Every friend with the person's thread, if one exists yet. */
+    /**
+     * The person's friends among `known`, with the thread if one exists yet.
+     * Without `known` (shipped app): Soli only, 404 without access to it.
+     */
     list: {
       method: 'GET',
       path: '/api/friends',
+      query: friendsListQuerySchema,
       responses: { 200: friendsListResponseSchema, ...errors },
       summary: 'List friends',
     },
@@ -106,7 +112,7 @@ export const friendsContract = c.router(
       method: 'POST',
       path: '/api/friends/feedback',
       body: friendFeedbackBodySchema,
-      responses: { 200: friendFeedbackResponseSchema, 404: friendErrorResponseSchema, ...errors },
+      responses: { 200: friendFeedbackResponseSchema, ...errors },
       summary: 'Rate a proactive message',
     },
     /** Client signal (copied, opened in editor, downloaded); 204 even when nothing matches. */

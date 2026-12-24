@@ -73,6 +73,16 @@ export const friendSummarySchema = z.object({
 });
 export type FriendSummary = z.infer<typeof friendSummarySchema>;
 
+/** `known`: die Friends, die der Client zeichnen kann, als Komma-Liste. */
+export const friendsListQuerySchema = z.object({ known: z.string().optional() });
+
+/** Unbekanntes fällt weg; `null` = nicht angegeben (ausgelieferte App). */
+export function parseKnownFriends(raw: string | undefined): FriendId[] | null {
+  if (raw === undefined) return null;
+  const asked = new Set(raw.split(',').map((id) => id.trim()));
+  return friendIdSchema.options.filter((id) => asked.has(id));
+}
+
 export const friendsListResponseSchema = z.object({ friends: z.array(friendSummarySchema) });
 export type FriendsListResponse = z.infer<typeof friendsListResponseSchema>;
 

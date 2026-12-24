@@ -1,0 +1,85 @@
+import { friendsContract } from '@gruenerator/contracts';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { isInstanceAdmin, listFriendSummaries } = vi.hoisted(() => ({
+  isInstanceAdmin: vi.fn(),
+  listFriendSummaries: vi.fn(),
+}));
+
+vi.mock('../../utils/adminAuthz.js', () => ({ isInstanceAdmin }));
+vi.mock('../../services/friends/friendThread.js', () => ({
+  listFriendSummaries,
+  ensureFriendThread: vi.fn(),
+}));
+vi.mock('../../utils/getAuthedUser.js', () => ({
+  getAuthedUser: () => ({ id: 'u1', email: 'a@b.de' }),
+}));
+vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: vi.fn() }));
+
+import { friendsContractRouter } from './friendsContractRouter.js';
+
+type Handler = (args: object) => Promise<{ status: number; body: unknown }>;
+const handler = (name: string) =>
+  friendsContractRouter[name as keyof typeof friendsContractRouter] as unknown as Handler;
+const call = (name: string, query: object = {}) =>
+  handler(name)({
+    req: {},
+    params: { friendId: 'social', platform: 'instagram' },
+    body: {},
+    query,
+  });
+
+const routes = Object.entries(friendsContract);
+const friendRoutes = routes.filter(([, r]) => r.path.includes(':friendId')).map(([n]) => n);
+const socialOnly = [
+  'socialImportStatus',
+  'socialImport',
+  'deleteSocialImport',
+  'insights',
+  'sharepics',
+  'sharepicTrends',
+];
+const listedIds = async (query: object) => {
+  const res = await call('list', query);
+  expect(res.status).toBe(200);
+  return (res.body as { friends: { id: string }[] }).friends.map((f) => f.id);
+};
+
+describe('Zugang je Friend', () => {
+  beforeEach(() => {
+    isInstanceAdmin.mockReset().mockResolvedValue(false);
+    listFriendSummaries
+      .mockReset()
+      .mockImplementation(async (_userId: string, ids: string[]) => ids.map((id) => ({ id })));
+  });
+
+  it('antwortet auf jeder Route mit :friendId mit 404 ohne Zugang', async () => {
+    expect(friendRoutes.length).toBeGreaterThanOrEqual(6);
+    for (const name of [...friendRoutes, ...socialOnly]) {
+      const res = await call(name);
+      expect([name, res.status]).toEqual([name, 404]);
+      expect(res.body).toEqual({ message: 'Nicht gefunden.' });
+    }
+  });
+
+  it('antwortet ohne known mit 404, wenn Soli gesperrt ist', async () => {
+    expect((await call('list')).status).toBe(404);
+    expect(listFriendSummaries).not.toHaveBeenCalled();
+  });
+
+  it('antwortet ohne known nur mit Soli', async () => {
+    isInstanceAdmin.mockResolvedValue(true);
+    expect(await listedIds({})).toEqual(['social']);
+  });
+
+  it('antwortet mit known nur mit erlaubten Friends, sonst leer mit 200', async () => {
+    expect(await listedIds({ known: 'social' })).toEqual([]);
+    isInstanceAdmin.mockResolvedValue(true);
+    expect(await listedIds({ known: 'social' })).toEqual(['social']);
+  });
+
+  it('ignoriert unbekannte Ids in known', async () => {
+    isInstanceAdmin.mockResolvedValue(true);
+    expect(await listedIds({ known: 'social,zukunft' })).toEqual(['social']);
+  });
+});

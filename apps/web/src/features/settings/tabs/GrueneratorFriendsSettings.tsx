@@ -1,5 +1,5 @@
 /**
- * Die Einstellungen der Grünerator Friends (experimentell, nur Instanz-Admins):
+ * Die Einstellungen der Grünerator Friends (experimentell, Zugang je Friend):
  * je Friend ein Block mit „Meldet sich von selbst", Uhrzeit, Sharepic, Mail,
  * wofür und als wer die Person postet, was er liest und wie er schreibt.
  *
@@ -20,7 +20,7 @@ import {
   type FriendSettingsResponse,
   type FriendTone,
 } from '@gruenerator/contracts';
-import { FRIENDS } from '@gruenerator/shared/agents';
+import { type FRIENDS } from '@gruenerator/shared/agents';
 import { friendFallbacks, friendFolderKey, useFriendSettings } from '@gruenerator/shared/hooks';
 import {
   Badge,
@@ -538,11 +538,15 @@ function ProjectDefaultsForm({
   );
 }
 
-/** Die Grünerator Friends, je Friend eine Sektion. Gerendert nur für Instanz-Admins. */
-export default function GrueneratorFriendsSettings() {
+/** Die Grünerator Friends, je Friend eine Sektion; welche, sagt der Server. */
+export default function GrueneratorFriendsSettings({
+  friends,
+}: {
+  friends: readonly (typeof FRIENDS)[number][];
+}) {
   return (
     <div className="flex flex-col gap-8">
-      {FRIENDS.map((friend) => (
+      {friends.map((friend) => (
         <FriendSettingsBlock key={friend.id} friend={friend} />
       ))}
     </div>

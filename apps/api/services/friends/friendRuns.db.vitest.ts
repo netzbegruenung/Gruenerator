@@ -122,6 +122,12 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     expect(await isDue()).toBe(false);
   });
 
+  it('runs an admin-only friend for instance admins only', async () => {
+    await pool.query(`UPDATE profiles SET is_admin = false WHERE id = $1`, [USER]);
+    expect(await isDue()).toBe(false);
+    await pool.query(`UPDATE profiles SET is_admin = true WHERE id = $1`, [USER]);
+  });
+
   it('retries a failed run only after its wait, for claim and worker alike', async () => {
     await claim(USER, 'social', DAY, false);
     await age('failed', 1, 14);

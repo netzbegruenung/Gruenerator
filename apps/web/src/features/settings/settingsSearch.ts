@@ -1,3 +1,4 @@
+import { type FriendId } from '@gruenerator/contracts';
 import { foldUmlauts } from '@gruenerator/shared/utils';
 
 import { settingsForPlatform } from './settingsCatalog';
@@ -38,12 +39,12 @@ function includesWord(haystack: string[], word: string[]): boolean {
  * Eingabe muss in Titel, Beschreibung oder Reiter-Name vorkommen. Reihenfolge:
  * Reiter zuerst, dann Titel-Treffer, dann Treffer nur in der Beschreibung.
  * Reiter, die die Seitenleiste gerade nicht führt, liefern keine Treffer,
- * Zeilen mit `adminOnly` nur für Instanz-Admins.
+ * Zeilen eines Friends nur, wenn er in `friends` steht.
  */
 export function searchSettings(
   query: string,
   navEntries: readonly { value: SettingsTab; label: string }[],
-  { isAdmin = false }: { isAdmin?: boolean } = {}
+  { friends = [] }: { friends?: readonly FriendId[] } = {}
 ): SettingsSearchHit[] {
   const words = query.trim().split(/\s+/).filter(Boolean).map(normalize);
   if (words.length === 0) return [];
@@ -74,7 +75,7 @@ export function searchSettings(
 
   for (const row of settingsForPlatform('web')) {
     const tabLabel = tabLabels.get(row.tab);
-    if (tabLabel === undefined || (row.adminOnly && !isAdmin)) continue;
+    if (tabLabel === undefined || (row.friend && !friends.includes(row.friend))) continue;
     // PrivacyTab hides this row in the desktop app.
     if (row.id === 'datenschutz.reichweitenmessung' && isDesktopApp()) continue;
     const title = normalize(row.title);
