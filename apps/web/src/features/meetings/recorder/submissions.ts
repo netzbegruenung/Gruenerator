@@ -5,12 +5,12 @@
 import { type CreateMeetingBody } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { toast } from '@gruenerator/ui';
-import { type QueryClient } from '@tanstack/react-query';
+import { notifyManager, type QueryClient } from '@tanstack/react-query';
 import { create } from 'zustand';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { uploadAudio } from '../../../utils/audioUpload';
-import { failure, refreshMeetings } from '../useMeetings';
+import { failure, MEETINGS_KEY, refreshMeetings } from '../useMeetings';
 
 import { discardLocalCopy, type LocalRecording, readLocalRecording } from './localRecordings';
 
@@ -51,33 +51,43 @@ useSubmissions.subscribe(({ byId }) => {
   }
 });
 
-type Details = Pick<CreateMeetingBody, 'source' | 'startedAt' | 'durationSeconds' | 'notes'>;
+type Details = Pick<CreateMeetingBody, 'source' | 'startedAt' | 'durationSeconds'>;
 
 async function submit(
   queryClient: QueryClient,
   id: string,
   upload: File | null,
-  load: () => Promise<{ file: File; details: Details }>
+  /** Null: there is nothing to send. */
+  load: () => Promise<{ file: File; details: Details } | null>
 ): Promise<void> {
   if (isRunning(id)) return;
   const { signal } = abort;
   const submission: Submission = { id, progress: 0, error: null, file: upload };
   put(submission);
   try {
-    const { file, details } = await load();
+    const loaded = await load();
+    if (!loaded) {
+      forgetSubmission(id);
+      return;
+    }
     const uploadId = await uploadAudio(
-      file,
+      loaded.file,
       (progress) => !signal.aborted && put({ ...submission, progress }),
       signal
     );
     signal.throwIfAborted();
     const res = await getContractsClient().meetings.create({
-      body: { recordingId: id, uploadId, consent: true, ...details },
+      body: { recordingId: id, uploadId, consent: true, ...loaded.details },
     });
     if (res.status !== 202) throw failure(res);
-    // First the list, so the meeting does not vanish for a moment.
+    // First the list, so the meeting does not vanish for a moment. A request already
+    // on its way would answer without it.
+    await queryClient.cancelQueries({ queryKey: MEETINGS_KEY });
     await refreshMeetings(queryClient);
-    if (!signal.aborted) forgetSubmission(id);
+    // After the pages were told about the new list, so there is no moment without either.
+    notifyManager.schedule(() => {
+      if (!signal.aborted) forgetSubmission(id);
+    });
   } catch (error) {
     if (!signal.aborted) {
       const message = error instanceof Error ? error.message : null;
@@ -89,43 +99,45 @@ async function submit(
 /** Under two seconds nothing was said. */
 const MIN_SECONDS = 2;
 
-/** Sends a recording of this device. The copy stays until there is a transcript. */
-export async function submitRecording(
+/**
+ * Sends a recording of this device; `end` delivers it, for a running one after
+ * stopping it. The copy stays until there is a transcript.
+ */
+export const submitRecording = (
   queryClient: QueryClient,
-  recording: LocalRecording
-): Promise<void> {
-  if (recording.seconds < MIN_SECONDS) {
-    await discardLocalCopy(recording.source, recording.id);
-    toast.error('Die Aufnahme ist zu kurz.');
-    return;
-  }
-  await submit(queryClient, recording.id, null, async () => {
-    const { file, notes } = await readLocalRecording(recording);
+  id: string,
+  end: () => Promise<LocalRecording | null>
+): Promise<void> =>
+  submit(queryClient, id, null, async () => {
+    const recording = await end();
+    if (!recording) return null;
+    if (recording.seconds < MIN_SECONDS) {
+      await discardLocalCopy(recording.source, id);
+      toast.error('Die Aufnahme ist zu kurz.');
+      return null;
+    }
     return {
-      file,
+      file: await readLocalRecording(recording),
       details: {
         source: recording.source,
         startedAt: new Date(recording.startedAt * 1000).toISOString(),
         durationSeconds: recording.seconds,
-        notes,
       },
     };
   });
-}
 
-/** `recordingId`: the failed meeting this file is for, or null for a new one. */
+/** `recordingId`: of the failed meeting this file is for, or a new one. */
 export const submitUpload = (
   queryClient: QueryClient,
-  file: File,
-  recordingId: string | null
+  recordingId: string,
+  file: File
 ): Promise<void> =>
-  submit(queryClient, recordingId ?? crypto.randomUUID(), file, async () => ({
+  submit(queryClient, recordingId, file, async () => ({
     file,
     details: {
       source: 'upload',
       // The closest a file comes to when it was recorded.
       startedAt: new Date(Math.min(file.lastModified, Date.now())).toISOString(),
       durationSeconds: null,
-      notes: null,
     },
   }));

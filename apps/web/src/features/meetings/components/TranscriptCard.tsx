@@ -1,17 +1,18 @@
-import { type MeetingSegment } from '@gruenerator/contracts';
+import { type Meeting } from '@gruenerator/contracts';
 import { cn, WidgetCard } from '@gruenerator/ui';
 import { useEffect, useRef } from 'react';
 import { PiChatText } from 'react-icons/pi';
 
 import { formatPosition } from '../formatMeeting';
+import { speakerName } from '../people';
 
 import { markColors } from './SearchResults';
 
 export function TranscriptCard({
-  transcript,
+  meeting: { transcript, voices },
   target,
 }: {
-  transcript: MeetingSegment[];
+  meeting: Meeting;
   /** The segment a search hit leads to; a new object goes there again. */
   target: { segment: number } | null;
 }) {
@@ -27,7 +28,7 @@ export function TranscriptCard({
   return (
     <WidgetCard icon={PiChatText} title="Transkript">
       <ol ref={listRef} className="m-0 flex list-none flex-col gap-3 p-0">
-        {transcript.map(({ start, speaker, text }, i) => (
+        {transcript.map(({ start, voice, text }, i) => (
           <li
             key={i}
             tabIndex={target?.segment === i ? -1 : undefined}
@@ -45,7 +46,7 @@ export function TranscriptCard({
               {formatPosition(start)}
             </span>
             <div className="min-w-0 flex-1 break-words">
-              {speaker && <strong className="block">{speaker}</strong>}
+              <strong className="block">{speakerName(voices, voice)}</strong>
               {text}
             </div>
           </li>

@@ -6,7 +6,6 @@ import {
   type ProtokollTyp,
 } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import { slugifyName } from '@gruenerator/shared/utils';
 import {
   keepPreviousData,
   useMutation,
@@ -46,10 +45,6 @@ export const refreshMeetings = (queryClient: QueryClient) =>
 export const isProcessing = ({ status }: Pick<MeetingListItem, 'status'>): boolean =>
   status === 'transcribing' || status === 'analyzing';
 
-/** `/meetings/<title>-<suffix>`: only the suffix is looked up, the title may change. */
-export const meetingPath = ({ title, slugSuffix }: Pick<MeetingListItem, 'title' | 'slugSuffix'>) =>
-  `/meetings/${slugifyName(title, 'meeting')}-${slugSuffix}`;
-
 export function useMeetings(search: string, enabled = true) {
   return useQuery({
     enabled,
@@ -84,6 +79,11 @@ export function useMeeting(ref: string) {
   });
 }
 
+/** What the page of the meeting shows until it has asked again. */
+export const keepMeeting = (queryClient: QueryClient, meeting: Meeting): void => {
+  queryClient.setQueryData(meetingKey(meeting.slugSuffix), meeting);
+};
+
 export function useRenameMeeting(id: string) {
   const queryClient = useQueryClient();
   return useMutation({
@@ -117,7 +117,7 @@ export function useRemoveMeeting() {
   });
 }
 
-export function useRetryAnalysis() {
+export function useRetryEvaluation() {
   const queryClient = useQueryClient();
   return useMutation({
     meta: SILENT,

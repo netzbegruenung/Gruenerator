@@ -196,6 +196,18 @@ export const GEMESSEN: GemesseneRoute[] = [
     admin: true,
   },
   {
+    muster: '/meetings/:slug/pruefen',
+    url: '/meetings/pruef-meeting-abcd23/pruefen',
+    inhalt: 'Farben messen',
+    admin: true,
+  },
+  {
+    muster: '/meetings/auswertung/:recordingId',
+    url: '/meetings/auswertung/pruef-aufnahme',
+    inhalt: 'Stimmen unterscheiden',
+    admin: true,
+  },
+  {
     muster: '/parteitage/:slug',
     url: '/parteitage/pruef-parteitag',
     inhalt: 'Landesdelegiertenkonferenz Prüf-Land',
@@ -257,6 +269,8 @@ export const GEMESSEN: GemesseneRoute[] = [
 const weiter = (url: string): Ausnahme => ({ art: 'weiterleitung', url });
 
 export const AUSGENOMMEN: Record<string, Ausnahme> = {
+  // Ohne laufende Aufnahme gibt es dort nichts zu zeigen.
+  '/meetings/aufnahme': weiter('/meetings/aufnahme'),
   // Weiterleitungen. Jede wird besucht; sie muss auf einer gemessenen Route landen.
   '/texte/*': weiter('/texte/pressemitteilung'),
   '/workplace/wissen': weiter('/workplace/wissen'),

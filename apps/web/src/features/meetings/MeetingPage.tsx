@@ -1,23 +1,20 @@
 import { type Meeting } from '@gruenerator/contracts';
-import { ApiError } from '@gruenerator/shared/api';
-import { extractSlugSuffix } from '@gruenerator/shared/utils';
 import {
-  Button,
   ConfirmDialogProvider,
   toast,
   useAnnouncement,
   useConfirm,
-  WidgetNote,
   WidgetPlacementContext,
 } from '@gruenerator/ui';
-import { lazy, Suspense, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useMemo, useRef, useState } from 'react';
 import { PiChatCircle } from 'react-icons/pi';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
 
 import { DecisionsCard } from './components/DecisionsCard';
+import { LoadedMeeting } from './components/LoadedMeeting';
 import { MeetingHeader } from './components/MeetingHeader';
 import { RenameDialog } from './components/RenameDialog';
 import { SearchResults } from './components/SearchResults';
@@ -25,12 +22,12 @@ import { ShareDialog } from './components/ShareDialog';
 import { SummaryCard } from './components/SummaryCard';
 import { TasksCard } from './components/TasksCard';
 import { TranscriptCard } from './components/TranscriptCard';
+import { UnreviewedHint } from './components/UnreviewedHint';
 import { searchMeeting } from './meetingSearch';
-import { messageOf, useMeeting, useRemoveMeeting } from './useMeetings';
+import { reviewPath } from './paths';
+import { messageOf, useRemoveMeeting } from './useMeetings';
 
 const MeetingChat = lazy(() => import('./components/MeetingChat'));
-
-const PAGE = 'page-surface min-h-dvh bg-background';
 
 function ReadyMeeting({ meeting }: { meeting: Meeting }) {
   useDocumentTitle(meeting.title);
@@ -65,7 +62,7 @@ function ReadyMeeting({ meeting }: { meeting: Meeting }) {
   };
 
   return (
-    <div className={`${PAGE} relative flex flex-col`}>
+    <div className="page-surface relative flex min-h-dvh flex-col bg-background">
       <div className="mx-auto w-full max-w-[1240px] flex-1 px-4 pb-28 md:px-6">
         <MeetingHeader
           meeting={meeting}
@@ -74,7 +71,9 @@ function ReadyMeeting({ meeting }: { meeting: Meeting }) {
           onRename={() => setDialog('rename')}
           onShare={() => setDialog('share')}
           onDelete={() => void handleDelete()}
+          onReview={() => void navigate(reviewPath(meeting))}
         />
+        <UnreviewedHint meeting={meeting} className="mb-3 md:mb-4" />
         {isSearching ? (
           <SearchResults
             title={resultTitle}
@@ -95,7 +94,7 @@ function ReadyMeeting({ meeting }: { meeting: Meeting }) {
                 <DecisionsCard meeting={meeting} />
               </div>
               <div>
-                <TranscriptCard transcript={meeting.transcript} target={target} />
+                <TranscriptCard meeting={meeting} target={target} />
               </div>
             </div>
           </WidgetPlacementContext>
@@ -120,63 +119,18 @@ function ReadyMeeting({ meeting }: { meeting: Meeting }) {
         )}
       </div>
 
-      {dialog === 'share' && <ShareDialog meetingId={meeting.id} onClose={() => setDialog(null)} />}
+      {dialog === 'share' && <ShareDialog meeting={meeting} onClose={() => setDialog(null)} />}
       {dialog === 'rename' && <RenameDialog meeting={meeting} onClose={() => setDialog(null)} />}
     </div>
-  );
-}
-
-function Message({ children }: { children: ReactNode }) {
-  return (
-    <div className={`${PAGE} grid place-content-center justify-items-center gap-4 p-6 text-center`}>
-      {children}
-    </div>
-  );
-}
-
-function MeetingPage() {
-  const { slug = '' } = useParams();
-  const { data: meeting, error, refetch } = useMeeting(extractSlugSuffix(slug) ?? slug);
-  const status = error instanceof ApiError ? error.status : null;
-  const toList = (
-    <Link to="/meetings" className="font-bold text-primary-700 underline dark:text-primary-200">
-      Zu allen Meetings
-    </Link>
-  );
-
-  // Also with a meeting on screen: it was deleted or is no longer shared.
-  if (status === 404 || status === 409) {
-    return (
-      <Message>
-        <h1 className="m-0 text-2xl">Meeting</h1>
-        <p className="m-0">{messageOf(error)}</p>
-        {toList}
-      </Message>
-    );
-  }
-  if (meeting) return <ReadyMeeting key={meeting.id} meeting={meeting} />;
-  if (error) {
-    return (
-      <Message>
-        <div role="alert" className="contents">
-          <p className="m-0">{messageOf(error)}</p>
-          <Button onClick={() => void refetch()}>Nochmal versuchen</Button>
-        </div>
-        {toList}
-      </Message>
-    );
-  }
-  return (
-    <Message>
-      <WidgetNote>Meeting wird geladen …</WidgetNote>
-    </Message>
   );
 }
 
 function MeetingRoute() {
   return (
     <ConfirmDialogProvider>
-      <MeetingPage />
+      <LoadedMeeting>
+        {(meeting) => <ReadyMeeting key={meeting.id} meeting={meeting} />}
+      </LoadedMeeting>
     </ConfirmDialogProvider>
   );
 }

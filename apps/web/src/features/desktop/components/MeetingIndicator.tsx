@@ -4,9 +4,10 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
-import { RECORD_PATH, RecordingPill } from '../../meetings/components/RecordingPill';
+import { RecordingPill } from '../../meetings/components/RecordingPill';
+import { evaluationPath, RECORD_PATH } from '../../meetings/paths';
 import { submitRecording } from '../../meetings/recorder/submissions';
-import { useIsRecordDialogOpen } from '../../meetings/recorder/useIsRecordDialogOpen';
+import { useIsOnRecordingPage } from '../../meetings/recorder/useIsOnRecordingPage';
 import { meetingBridge, meetingError } from '../meetingBridge';
 import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
 import { useMeetingStore } from '../stores/meetingStore';
@@ -84,25 +85,26 @@ function useNativeEvents() {
 function useSubmitFinished({ canRecord }: MeetingAccess) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const finishedId = useMeetingStore((store) => (store.isSigningOut ? null : store.finishedId));
+  const finishedId = useMeetingStore((store) => (store.isDiscarding ? null : store.finishedId));
   useEffect(() => {
     if (!finishedId || !canRecord) return;
     const id = useMeetingStore.getState().takeFinished();
-    void navigate('/meetings');
-    void meetingBridge.unfinished().then(async (recordings) => {
-      const recording = recordings.find((candidate) => candidate.id === id);
-      if (recording) await submitRecording(queryClient, { source: 'mac', ...recording });
-    }, console.error);
+    if (!id) return;
+    void submitRecording(queryClient, id, async () => {
+      const recording = (await meetingBridge.unfinished()).find((candidate) => candidate.id === id);
+      return recording ? { source: 'mac', ...recording } : null;
+    });
+    void navigate(evaluationPath(id));
   }, [finishedId, canRecord, navigate, queryClient]);
 }
 
 /** The Mac app's side of recording: shortcut, call question, running recording. Mounted once. */
 export default function MeetingIndicator() {
   const navigate = useNavigate();
-  const isDialogOpen = useIsRecordDialogOpen();
+  const isOnRecordingPage = useIsOnRecordingPage();
   const setAsksInCalls = useMeetingSettingsStore((settings) => settings.setAsksInCalls);
   const { phase, seconds, interrupted, sync, stop } = useMeetingStore();
-  const isVisible = phase !== 'idle' && !isDialogOpen;
+  const isVisible = phase !== 'idle' && !isOnRecordingPage;
   const access = useMeetingAccess();
   useMeetingShortcut(access);
   const [isAsking, closeQuestion] = useCallQuestion(access);

@@ -9,11 +9,11 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../stores/authStore';
 import { server } from '../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../test-utils';
-import { useMeetingNotesStore } from '../desktop/stores/meetingNotesStore';
 import { useMeetingSettingsStore } from '../desktop/stores/meetingSettingsStore';
 import { useMeetingStore } from '../desktop/stores/meetingStore';
 
 import MeetingsHost from './components/MeetingsHost';
+import EvaluationPage from './EvaluationPage';
 import MeetingsPage from './MeetingsPage';
 import { useBrowserRecorder } from './recorder/browserRecorder';
 import { useSubmissions } from './recorder/submissions';
@@ -23,6 +23,7 @@ import {
   installFakeMicrophone,
   microphone,
 } from './recorder/testing';
+import RecordingPage from './RecordingPage';
 
 import type * as Platform from '../../utils/platform';
 
@@ -77,6 +78,9 @@ const meeting = (over: Record<string, unknown>) => ({
   isOwner: true,
   recordingId: 'x',
   source: 'browser',
+  step: null,
+  isReviewed: false,
+  hasAudio: false,
   ...over,
 });
 
@@ -104,6 +108,8 @@ async function mount(route = '/meetings') {
       <Path />
       <Routes>
         <Route path="/meetings" element={<MeetingsPage />} />
+        <Route path="/meetings/aufnahme" element={<RecordingPage />} />
+        <Route path="/meetings/auswertung/:recordingId" element={<EvaluationPage />} />
         <Route path="*" element={null} />
       </Routes>
     </>,
@@ -127,7 +133,6 @@ beforeEach(async () => {
   installFakeMicrophone();
   useSubmissions.setState({ byId: {} });
   useMeetingStore.setState(initialMeeting, true);
-  useMeetingNotesStore.setState({ notes: {} });
   useMeetingSettingsStore.setState({ isShortcutOn: true, asksInCalls: true });
   useAuthStore.setState({ user: { id: 'u1', is_admin: true } as never });
   env.isDesktop = false;
@@ -141,7 +146,12 @@ beforeEach(async () => {
       const body = (await request.json()) as Record<string, unknown>;
       created.push(body);
       meetings = [
-        meeting({ status: 'transcribing', recordingId: body.recordingId, source: body.source }),
+        meeting({
+          status: 'transcribing',
+          step: 'transcript',
+          recordingId: body.recordingId,
+          source: body.source,
+        }),
       ];
       return HttpResponse.json({ id: 'x', slugSuffix: 'abc123' }, { status: 202 });
     })
@@ -228,45 +238,87 @@ describe('recording in the browser', () => {
     expect(FakeMediaRecorder.last?.state).not.toBe('recording');
   });
 
+  const begin = async () => {
+    const view = await mount();
+    await view.user.click(await button('Aufnehmen'));
+    await view.user.click(await consent());
+    await view.user.click(await button('Starten'));
+    await screen.findByRole('heading', { name: 'Aufnahme läuft' });
+    return view;
+  };
+
+  it('has a page of its own, with nothing to write and nothing to read', async () => {
+    const { container } = await begin();
+    expect(path()).toBe('/meetings/aufnahme');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.getByRole('timer')).toHaveTextContent('0:00');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   it('sends the recording after „Beenden“ and keeps the copy until there is a transcript', async () => {
-    const { user, queryClient } = await mount();
-    await user.click(await button('Aufnehmen'));
-    await user.click(await consent());
-    await user.click(await button('Starten'));
-    expect(await screen.findByText('Aufnahme läuft')).toBeInTheDocument();
+    const { user, queryClient } = await begin();
     await speak();
     await user.click(await button('Beenden'));
     vi.restoreAllMocks();
     await waitFor(() => expect(created).toHaveLength(1));
     const [id] = [...fakeRecordings.keys()];
+    expect(path()).toBe(`/meetings/auswertung/${id}`);
     expect(created[0]).toMatchObject({
       recordingId: id,
       uploadId: 'upload-1',
       source: 'browser',
       consent: true,
     });
+    expect(created[0]).not.toHaveProperty('notes');
     expect(uploadAudio.mock.calls[0][0].name).toMatch(/^Meeting .*\.webm$/);
-    expect(await screen.findByText('Wird erstellt')).toBeInTheDocument();
-    expect(screen.queryByText('Noch nicht ausgewertet')).not.toBeInTheDocument();
+    expect(await screen.findByText('Transkript schreiben')).toBeInTheDocument();
     expect(fakeRecordings.size).toBe(1);
 
-    meetings = [meeting({ status: 'analyzing', recordingId: id })];
+    meetings = [meeting({ status: 'analyzing', step: 'voices', recordingId: id })];
     await act(() => queryClient.invalidateQueries({ queryKey: ['meetings'] }));
     await waitFor(() => expect(fakeRecordings.size).toBe(0));
   });
 
-  it('asks before it discards', async () => {
-    const { user } = await mount();
-    await user.click(await button('Aufnehmen'));
-    await user.click(await consent());
-    await user.click(await button('Starten'));
+  it('pauses: the microphone hears nothing and the time stands still', async () => {
+    const { user } = await begin();
+    await user.click(await button('Pause'));
+    expect(await screen.findByRole('heading', { name: 'Pausiert' })).toBeInTheDocument();
+    expect(FakeMediaRecorder.last?.state).toBe('paused');
+    expect(microphone.hears()).toBe(false);
+    const now = performance.now();
+    vi.spyOn(performance, 'now').mockReturnValue(now + 60_000);
+    await user.click(await button('Fortsetzen'));
+    expect(await screen.findByRole('heading', { name: 'Aufnahme läuft' })).toBeInTheDocument();
+    expect(FakeMediaRecorder.last?.state).toBe('recording');
+    expect(microphone.hears()).toBe(true);
+    const recording = await useBrowserRecorder.getState().stop();
+    vi.restoreAllMocks();
+    expect(recording?.seconds).toBeLessThan(5);
+  });
+
+  it('asks before it discards, paused meanwhile', async () => {
+    const { user } = await begin();
     await user.click(await button('Verwerfen'));
     const dialog = await screen.findByRole('alertdialog', { name: 'Aufnahme verwerfen?' });
-    expect(microphone.isOn()).toBe(true);
-    await user.click(within(dialog).getByRole('button', { name: 'Verwerfen' }));
+    expect(useBrowserRecorder.getState().phase).toBe('paused');
+    await user.click(within(dialog).getByRole('button', { name: 'Weiter aufnehmen' }));
+    expect(useBrowserRecorder.getState().phase).toBe('recording');
+    await waitFor(async () => expect(await button('Verwerfen')).toHaveFocus());
+
+    await user.click(await button('Verwerfen'));
+    const again = await screen.findByRole('alertdialog', { name: 'Aufnahme verwerfen?' });
+    await user.click(within(again).getByRole('button', { name: 'Verwerfen' }));
     await waitFor(() => expect(fakeRecordings.size).toBe(0));
     expect(microphone.isOn()).toBe(false);
     expect(created).toHaveLength(0);
+    await waitFor(() => expect(path()).toBe('/meetings'));
+    expect(screen.queryByText('Noch nicht ausgewertet')).not.toBeInTheDocument();
+  });
+
+  it('leads to the list when nothing is being recorded', async () => {
+    await mount('/meetings/aufnahme');
+    await waitFor(() => expect(path()).toBe('/meetings'));
   });
 
   it('says why it could not start', async () => {
@@ -276,19 +328,6 @@ describe('recording in the browser', () => {
     await user.click(await consent());
     await user.click(await button('Starten'));
     expect(await screen.findByText(/nicht auf das Mikrofon zugreifen/)).toBeInTheDocument();
-  });
-
-  it('keeps the recording when the upload fails, and tries again', async () => {
-    fakeRecordings.set('b1', stored());
-    uploadAudio.mockRejectedValueOnce(new Error('Keine Verbindung.'));
-    const { user } = await mount();
-    expect(await screen.findByText('Noch nicht ausgewertet')).toBeInTheDocument();
-    expect(screen.getByText(/nach 7 Tagen und beim Abmelden gelöscht/)).toBeInTheDocument();
-    await user.click(await button('Auswerten'));
-    expect(await screen.findByText('Keine Verbindung.')).toBeInTheDocument();
-    expect(fakeRecordings.size).toBe(1);
-    await user.click(await button('Nochmal versuchen'));
-    await waitFor(() => expect(created).toHaveLength(1));
   });
 
   it('does not offer the recording of another account', async () => {
@@ -325,13 +364,13 @@ describe('recording in the browser', () => {
     const { user } = await mount('/chat');
     expect(screen.getByRole('link', { name: /Aufnahme läuft/ })).toHaveAttribute(
       'href',
-      '/meetings?aufnehmen=1'
+      '/meetings/aufnahme'
     );
     await speak();
     await user.click(await button('Aufnahme beenden'));
     vi.restoreAllMocks();
     await waitFor(() => expect(created).toHaveLength(1));
-    expect(path()).toBe('/meetings');
+    expect(path()).toMatch(/^\/meetings\/auswertung\//);
   });
 
   it('sends a failed transcription again from the copy', async () => {
@@ -380,7 +419,7 @@ describe('an upload', () => {
     });
   });
 
-  it('shows how far it is, outside the dialog', async () => {
+  it('shows how far it is on the page of the evaluation', async () => {
     let finish: (id: string) => void = () => {};
     uploadAudio.mockImplementation((_file, onProgress) => {
       onProgress(40);
@@ -392,7 +431,9 @@ describe('an upload', () => {
     await user.click(await consent());
     await user.click(await button('Auswerten'));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(path()).toMatch(/^\/meetings\/auswertung\//);
     expect(await screen.findByText(/40 %/)).toBeInTheDocument();
+    expect(screen.getByText(/Lass die Seite offen/)).toBeInTheDocument();
     await act(async () => finish('upload-1'));
     await waitFor(() => expect(created).toHaveLength(1));
   });
@@ -432,10 +473,12 @@ describe('recording in the Mac app', () => {
     await user.click(await consent());
     await user.click(await button('Starten'));
     expect(calls('meeting_start')).toHaveLength(1);
-    await user.type(await screen.findByRole('textbox', { name: /Stichworte/ }), 'Radweg');
+    expect(await screen.findByRole('heading', { name: 'Aufnahme läuft' })).toBeInTheDocument();
+    expect(path()).toBe('/meetings/aufnahme');
     await user.click(await button('Beenden'));
     await waitFor(() => expect(created).toHaveLength(1));
-    expect(created[0]).toMatchObject({ recordingId: 'm1', source: 'mac', notes: 'Radweg' });
+    expect(path()).toBe('/meetings/auswertung/m1');
+    expect(created[0]).toMatchObject({ recordingId: 'm1', source: 'mac' });
     const [file] = uploadAudio.mock.calls[0];
     expect(file.name).toMatch(/^Meeting \d{4}-\d\d-\d\d \d\d\.\d\d\.m4a$/);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
@@ -447,37 +490,54 @@ describe('recording in the Mac app', () => {
     native.files = [MAC_FILE];
     await mount('/chat');
     await tick(RUNNING);
-    act(() => useMeetingStore.setState({ isSigningOut: true }));
+    act(() => useMeetingStore.setState({ isDiscarding: true }));
     await tick(IDLE);
     expect(useMeetingStore.getState().finishedId).toBe('m1');
-    act(() => useMeetingStore.setState({ finishedId: null, isSigningOut: false }));
+    act(() => useMeetingStore.setState({ finishedId: null, isDiscarding: false }));
     await act(async () => {});
     expect(uploadAudio).not.toHaveBeenCalled();
     expect(path()).toBe('/chat');
   });
 
-  it('deletes copy and notes once there is a transcript', async () => {
+  it('deletes the copy once there is a transcript', async () => {
     native.files = [MAC_FILE];
-    useMeetingNotesStore.getState().write('m1', 'Radweg');
     meetings = [meeting({ status: 'ready', recordingId: 'm1', source: 'mac' })];
     await mount('/chat');
     await waitFor(() =>
       expect(calls('meeting_discard')).toEqual([['meeting_discard', { id: 'm1' }]])
     );
-    expect(useMeetingNotesStore.getState().notes).toEqual({});
   });
 
-  it('shows a running recording after a reload, with the notes', async () => {
+  it('shows a running recording after a reload, also to the shortcut', async () => {
     native.status = RUNNING;
-    useMeetingNotesStore.getState().write('m1', 'Radweg');
     await mount('/meetings?aufnehmen=1');
     expect(await screen.findByText('1:05')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: /Stichworte/ })).toHaveValue('Radweg');
+    expect(path()).toBe('/meetings/aufnahme');
+  });
+
+  it('shows hours', async () => {
+    native.status = { ...RUNNING, seconds: 5520 };
+    await mount('/meetings/aufnahme');
+    expect(await screen.findByText('1:32:00')).toBeInTheDocument();
+  });
+
+  it('discards after asking, and never sends it off', async () => {
+    native.status = RUNNING;
+    const { user } = await mount('/meetings/aufnahme');
+    await user.click(await button('Verwerfen'));
+    const dialog = await screen.findByRole('alertdialog');
+    expect(calls('meeting_pause').at(-1)?.[1]).toEqual({ paused: true });
+    await user.click(within(dialog).getByRole('button', { name: 'Verwerfen' }));
+    await waitFor(() =>
+      expect(calls('meeting_discard')).toEqual([['meeting_discard', { id: 'm1' }]])
+    );
+    await waitFor(() => expect(path()).toBe('/meetings'));
+    expect(uploadAudio).not.toHaveBeenCalled();
   });
 
   it('pauses and continues', async () => {
     native.status = RUNNING;
-    const { user } = await mount('/meetings?aufnehmen=1');
+    const { user } = await mount('/meetings/aufnahme');
     await user.click(await button('Pause'));
     await user.click(await button('Fortsetzen'));
     expect(calls('meeting_pause').map(([, args]) => args)).toEqual([
@@ -508,9 +568,8 @@ describe('recording in the Mac app', () => {
     expect(await screen.findByText('Es ist kein Mikrofon angeschlossen.')).toBeInTheDocument();
   });
 
-  it('offers what is left on the Mac and deletes the notes with it', async () => {
+  it('offers what is left on the Mac', async () => {
     native.files = [MAC_FILE];
-    useMeetingNotesStore.getState().write('m1', 'Radweg');
     const { user } = await mount();
     expect(await screen.findByText(/liegen nur auf deinem Mac/)).toBeInTheDocument();
     expect(uploadAudio).not.toHaveBeenCalled();
@@ -518,14 +577,88 @@ describe('recording in the Mac app', () => {
     const dialog = await screen.findByRole('alertdialog');
     await user.click(within(dialog).getByRole('button', { name: 'Löschen' }));
     await waitFor(() => expect(calls('meeting_discard')).toHaveLength(1));
-    expect(useMeetingNotesStore.getState().notes).toEqual({});
   });
 
   it('records with the browser where the app cannot', async () => {
     native.supported = false;
     const { user } = await mount();
     await user.click(await button('Aufnehmen'));
-    expect(await screen.findByText('Aufgenommen wird nur dein Mikrofon.')).toBeInTheDocument();
+    expect(await screen.findByText(/Aufgenommen wird nur dein Mikrofon\./)).toBeInTheDocument();
+  });
+});
+
+describe('the evaluation', () => {
+  const show = async (over: Record<string, unknown>) => {
+    meetings = [meeting({ recordingId: 'r1', ...over })];
+    const view = await mount('/meetings/auswertung/r1');
+    await screen.findByRole('heading', { level: 1 });
+    return view;
+  };
+  const steps = () =>
+    within(screen.getByText('Transkript schreiben').closest('ol')!)
+      .getAllByRole('listitem')
+      .map((item) => item.textContent);
+
+  it('shows the real state of every step', async () => {
+    const { container, queryClient } = await show({ status: 'transcribing', step: 'transcript' });
+    expect(screen.getByRole('heading', { name: 'Auswertung läuft' })).toBeInTheDocument();
+    expect(steps()).toEqual([
+      'Aufnahme gespeichertfertig',
+      'Transkript schreibenläuft',
+      'Stimmen unterscheidenoffen',
+      'Titel, Beschlüsse und Aufgaben findenoffen',
+    ]);
+    expect(await axe(container)).toHaveNoViolations();
+    meetings = [meeting({ recordingId: 'r1', status: 'analyzing', step: 'content' })];
+    await act(() => queryClient.invalidateQueries({ queryKey: ['meetings'] }));
+    await waitFor(() => expect(steps()[3]).toMatch(/läuft$/));
+    expect(steps()[2]).toMatch(/fertig$/);
+  });
+
+  it('leads to the review once it is done', async () => {
+    await show({ status: 'ready' });
+    expect(screen.getByRole('heading', { name: 'Auswertung ist fertig' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Auswertung ansehen' })).toHaveAttribute(
+      'href',
+      '/meetings/fraktionssitzung-abc123/pruefen'
+    );
+  });
+
+  it('says what failed and starts again from the sound on the server', async () => {
+    let retried = 0;
+    server.use(
+      http.post('http://localhost/api/meetings/:id/retry', () => {
+        retried++;
+        return HttpResponse.json({ id: 'x' }, { status: 202 });
+      })
+    );
+    const { user } = await show({
+      status: 'failed',
+      errorStep: 'transcription',
+      error: 'Das Transkript konnte nicht erstellt werden.',
+      hasAudio: true,
+    });
+    expect(screen.getByText('Das Transkript konnte nicht erstellt werden.')).toBeInTheDocument();
+    await user.click(await button('Nochmal versuchen'));
+    await waitFor(() => expect(retried).toBe(1));
+    expect(uploadAudio).not.toHaveBeenCalled();
+  });
+
+  it('keeps a recording that could not be uploaded, and sends it again', async () => {
+    fakeRecordings.set('b1', stored());
+    uploadAudio.mockRejectedValueOnce(new Error('Keine Verbindung.'));
+    const { user } = await mount();
+    await user.click(await button('Auswerten'));
+    expect(await screen.findByText('Keine Verbindung.')).toBeInTheDocument();
+    expect(path()).toBe('/meetings/auswertung/b1');
+    expect(fakeRecordings.size).toBe(1);
+    await user.click(await button('Nochmal versuchen'));
+    await waitFor(() => expect(created).toHaveLength(1));
+  });
+
+  it('leads to the list when nobody knows the recording', async () => {
+    await mount('/meetings/auswertung/nichts');
+    await waitFor(() => expect(path()).toBe('/meetings'));
   });
 });
 
