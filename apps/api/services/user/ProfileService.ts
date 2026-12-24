@@ -2,6 +2,7 @@ import { type ChatBackground } from '@gruenerator/contracts';
 import { ROBOT_ID_MIN, ROBOT_ID_MAX } from '@gruenerator/core/avatar';
 import { eq, sql } from 'drizzle-orm';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { profiles } from '../../database/schema/core.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { type DeleteResult, getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -461,7 +462,7 @@ class ProfileService {
       defaults[generator][key] = value;
 
       const updated = await this.updateProfile(userId, { user_defaults: defaults });
-      if (generator === 'profile' && key === 'roles') {
+      if (CURRENT_PRODUCT.partyMembership && generator === 'profile' && key === 'roles') {
         await deriveLandesverbandFromRoles(
           userId,
           updated.user_defaults?.profile?.roles as { bundesland?: string }[]
@@ -503,7 +504,11 @@ class ProfileService {
       defaults[generator] = value;
 
       const updated = await this.updateProfile(userId, { user_defaults: defaults });
-      if (generator === 'profile' && Array.isArray((value as Record<string, unknown>).roles)) {
+      if (
+        CURRENT_PRODUCT.partyMembership &&
+        generator === 'profile' &&
+        Array.isArray((value as Record<string, unknown>).roles)
+      ) {
         await deriveLandesverbandFromRoles(
           userId,
           updated.user_defaults?.profile?.roles as { bundesland?: string }[]

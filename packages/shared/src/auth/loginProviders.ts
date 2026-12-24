@@ -59,6 +59,23 @@ export const LOGIN_PROVIDERS: LoginProvider[] = [
   },
 ];
 
+/**
+ * Kept out of {@link LOGIN_PROVIDERS} and {@link LoginProviderId} on purpose:
+ * the Grünerator lists, deep links and app sheets all read those, so it can
+ * never offer this login. Greendesk passes it to {@link signInWithProvider}.
+ */
+export const GREENDESK_LOGIN_PROVIDER: Omit<LoginProvider, 'id'> & { id: 'greendesk' } = {
+  id: 'greendesk',
+  source: 'greendesk-login',
+  betterAuthProviderId: 'keycloak-greendesk',
+  title: 'Greendesk',
+  description: 'Anmelden oder registrieren',
+  className: 'greendesk',
+  logoPath: null,
+  logoAlt: 'Greendesk',
+  enabledByDefault: false,
+};
+
 /** localStorage key for the provider a user last logged in with. */
 export const REMEMBERED_PROVIDER_KEY = 'gruenerator.loginProvider';
 
@@ -193,7 +210,7 @@ export function signedOAuthQuery(search: string): string | null {
  * ausgeliefert werden — Mobile und Desktop gehen ueber `/api/auth/login`.
  */
 export async function signInWithProvider(
-  provider: LoginProvider,
+  provider: Pick<LoginProvider, 'betterAuthProviderId'>,
   callbackURL: string,
   apiBaseUrl = '/api'
 ): Promise<void> {
