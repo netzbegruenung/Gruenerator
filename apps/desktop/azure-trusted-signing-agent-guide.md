@@ -28,7 +28,7 @@ missing rights), and hands **Part B** (repo/CI) to a developer.
 | ----------------- | --------------------------------------------------------------------------------------------------- |
 | Product name      | `Grünerator`                                                                                        |
 | Bundle identifier | `de.gruenerator.desktop`                                                                            |
-| Version           | `1.0.0`                                                                                             |
+| Version           | `0.9.0`                                                                                             |
 | Windows artifacts | NSIS `…_x64-setup.exe` and `.msi`                                                                   |
 | Build pipeline    | `.github/workflows/desktop-release.yml` (`tauri-apps/tauri-action@v0`, `windows-latest`, ~line 112) |
 | Tauri config      | `apps/desktop/src-tauri/tauri.conf.json` (Windows block has **no** signing config yet)              |
