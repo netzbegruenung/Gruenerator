@@ -87,4 +87,15 @@ describe('searchSettings', () => {
       'friends.social.sharepic'
     );
   });
+
+  it('führt „Tagesbriefing“ in der Suche zu Groala, ohne Zugang zu nichts', () => {
+    const nav = [...NAV, { value: 'friends', label: 'Friends' }] as const;
+
+    expect(searchSettings('Tagesbriefing', nav, { friends: ['assistenz'] })[0]).toMatchObject({
+      tab: 'friends',
+      rowId: 'friends.assistenz.tagesbriefing',
+    });
+    expect(searchSettings('Tagesbriefing', nav, { friends: ['social'] })).toEqual([]);
+    expect(searchSettings('Tagesbriefing', nav)).toEqual([]);
+  });
 });

@@ -3,17 +3,23 @@
  * fields name where their value comes from (project, then roles); only project
  * admins see the form that sets the project's defaults for everyone.
  */
-import { type SocialFriendSettingsResponse } from '@gruenerator/contracts';
+import {
+  type FriendSettingsResponse,
+  type SocialFriendSettingsResponse,
+} from '@gruenerator/contracts';
 import { FRIENDS } from '@gruenerator/shared/agents';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { friendStatus } from '@gruenerator/shared/hooks';
 import { toast } from '@gruenerator/ui';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
+import { useSettingsDialogStore } from '../settingsDialogStore';
 
 import GrueneratorFriendsSettings from './GrueneratorFriendsSettings';
 
+import type * as ChatModule from '@gruenerator/chat';
 import type * as UiModule from '@gruenerator/ui';
 
 import { axe, renderWithProviders, screen, waitFor } from '@/test-utils';
@@ -61,6 +67,12 @@ const linked = (canEditDefaults: boolean) =>
 vi.mock('@gruenerator/ui', async (importOriginal) => ({
   ...(await importOriginal<typeof UiModule>()),
   toast: { success: vi.fn(), error: vi.fn() },
+}));
+
+const { requestFriendVisitNow } = vi.hoisted(() => ({ requestFriendVisitNow: vi.fn() }));
+vi.mock('@gruenerator/chat', async (importOriginal) => ({
+  ...(await importOriginal<typeof ChatModule>()),
+  requestFriendVisitNow,
 }));
 
 beforeAll(() => {
@@ -421,5 +433,174 @@ describe('GrueneratorFriendsSettings', () => {
 
     await user.click(await screen.findByRole('radio', { name: 'Ortsverband Alfter' }));
     expect(sent).toEqual([]);
+  });
+});
+
+const GROALA = 'http://localhost/api/friends/assistenz/settings';
+const GROALA_ONLY = FRIENDS.filter((f) => f.id === 'assistenz');
+type GroalaSettings = Extract<FriendSettingsResponse, { friendId: 'assistenz' }>;
+
+const groala = (over: Partial<GroalaSettings> = {}): GroalaSettings => ({
+  friendId: 'assistenz',
+  proactive: true,
+  email: false,
+  push: true,
+  runHour: null,
+  weekdays: [1, 2, 3, 4, 5],
+  tone: 'locker',
+  readBoards: true,
+  cloudFolders: [],
+  readCalendar: false,
+  connectorId: null,
+  lagebild: true,
+  partyNews: true,
+  recap: true,
+  pausedReason: null,
+  sources: { cloudFolders: [], calendarConnected: false, connectors: [] },
+  ...over,
+});
+
+/** Antwortet auf GET und PUT und sammelt, was gespeichert wurde. */
+function serveGroala(over: Partial<GroalaSettings> = {}) {
+  const sent: unknown[] = [];
+  let current = groala(over);
+  server.use(
+    http.get(GROALA, () => HttpResponse.json(current)),
+    http.put(GROALA, async ({ request }) => {
+      const patch = (await request.json()) as Partial<GroalaSettings>;
+      sent.push(patch);
+      current = { ...current, ...patch };
+      return HttpResponse.json(current);
+    })
+  );
+  return sent;
+}
+
+describe('GrueneratorFriendsSettings: Groala', () => {
+  afterEach(() => requestFriendVisitNow.mockClear());
+
+  it('zeigt Groalas Zeilen in der Reihenfolge des Entwurfs', async () => {
+    serveGroala();
+    const { container } = renderWithProviders(<GrueneratorFriendsSettings friends={GROALA_ONLY} />);
+
+    await screen.findByRole('switch', { name: 'Tagesbriefing' });
+    const rows = [...container.querySelectorAll('[data-settings-id]')].map((row) =>
+      row.getAttribute('data-settings-id')
+    );
+    expect(rows).toEqual(
+      [
+        'tagesbriefing',
+        'uhrzeit',
+        'wochentage',
+        'push',
+        'mail',
+        'boards',
+        'kalender',
+        'ordner',
+        'lage',
+        'parteinews',
+        'rueckblick',
+        'ton',
+        'konnektor',
+      ].map((row) => `friends.assistenz.${row}`)
+    );
+    // Die Wochentage zeigen „Mo“ und heißen „Montag“: so vorgegeben; die
+    // (experimentelle) Regel zählt nur ganze Wörter.
+    expect(
+      await axe(container, { rules: { 'label-content-name-mismatch': { enabled: false } } })
+    ).toHaveNoViolations();
+  });
+
+  it('fasst Tage und Uhrzeit zusammen', async () => {
+    expect(friendStatus(groala())).toBe('Meldet sich Mo–Fr ab 7 Uhr');
+    expect(friendStatus(groala({ weekdays: [1, 3], runHour: 9 }))).toBe(
+      'Meldet sich Mo, Mi ab 9 Uhr'
+    );
+    expect(friendStatus(groala({ weekdays: [0, 1, 2, 3, 4, 5, 6] }))).toBe(
+      'Meldet sich täglich ab 7 Uhr'
+    );
+    expect(friendStatus(groala({ weekdays: [6, 0] }))).toBe('Meldet sich Sa, So ab 7 Uhr');
+    expect(friendStatus(groala({ proactive: false }))).toBe('Meldet sich nicht von selbst');
+
+    serveGroala();
+    renderWithProviders(<GrueneratorFriendsSettings friends={GROALA_ONLY} />);
+    expect(await screen.findByText('Meldet sich Mo–Fr ab 7 Uhr')).toHaveAttribute(
+      'data-slot',
+      'badge'
+    );
+  });
+
+  it('bietet 5 bis 19 Uhr an, bei Soli weiter 8 bis 19', async () => {
+    serveGroala();
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={FRIENDS} />);
+    const hours = () =>
+      screen
+        .getAllByRole('option')
+        .map((o) => o.textContent)
+        .filter((label) => !label?.includes('Standard'));
+    const range = (first: number) =>
+      Array.from({ length: 20 - first }, (_, i) => `Ab ${first + i} Uhr`);
+
+    await user.click(await screen.findByRole('combobox', { name: 'Uhrzeit fürs Briefing' }));
+    expect(hours()).toEqual(range(5));
+    await user.keyboard('{Escape}');
+    await user.click(screen.getByRole('combobox', { name: 'Uhrzeit' }));
+    expect(hours()).toEqual(range(8));
+  });
+
+  it('lässt den letzten Wochentag nicht abwählen', async () => {
+    const sent = serveGroala({ weekdays: [1] });
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={GROALA_ONLY} />);
+
+    const monday = await screen.findByRole('button', { name: 'Montag' });
+    expect(monday).toHaveAttribute('aria-pressed', 'true');
+    expect(monday).toHaveTextContent('Mo');
+    await user.click(monday);
+    expect(sent).toEqual([]);
+
+    const sunday = screen.getByRole('button', { name: 'Sonntag' });
+    expect(sunday).toHaveAttribute('aria-pressed', 'false');
+    await user.click(sunday);
+    await waitFor(() => expect(sent).toEqual([{ weekdays: [0, 1] }]));
+  });
+
+  it('sperrt den Kalender ohne Verbindung und verlinkt die Konnektoren', async () => {
+    serveGroala();
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={GROALA_ONLY} />);
+
+    expect(await screen.findByRole('switch', { name: 'Kalender im Briefing' })).toBeDisabled();
+    expect(screen.getByText(/Noch kein Kalender verbunden/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Konnektoren öffnen' }));
+    expect(useSettingsDialogStore.getState().tab).toBe('konnektoren');
+  });
+
+  it('fragt nach dem Einschalten sofort nach dem Briefing', async () => {
+    const sent = serveGroala({ proactive: false });
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={GROALA_ONLY} />);
+
+    const main = await screen.findByRole('switch', { name: 'Tagesbriefing' });
+    expect(screen.getByRole('switch', { name: 'Push aufs Handy' })).toBeDisabled();
+    await user.click(main);
+
+    await waitFor(() => expect(requestFriendVisitNow).toHaveBeenCalledTimes(1));
+    expect(sent).toEqual([{ proactive: true }]);
+
+    await user.click(main);
+    await waitFor(() => expect(sent).toHaveLength(2));
+    expect(requestFriendVisitNow).toHaveBeenCalledTimes(1);
+  });
+
+  it('fragt nicht nach dem Briefing, wenn das Speichern scheitert', async () => {
+    server.use(
+      http.get(GROALA, () => HttpResponse.json(groala({ proactive: false }))),
+      http.put(GROALA, () => HttpResponse.json({ message: 'nope' }, { status: 500 }))
+    );
+    const { user } = renderWithProviders(<GrueneratorFriendsSettings friends={GROALA_ONLY} />);
+
+    await user.click(await screen.findByRole('switch', { name: 'Tagesbriefing' }));
+
+    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    expect(requestFriendVisitNow).not.toHaveBeenCalled();
   });
 });

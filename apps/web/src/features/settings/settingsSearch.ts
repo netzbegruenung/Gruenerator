@@ -3,7 +3,7 @@ import { foldUmlauts } from '@gruenerator/shared/utils';
 
 import { settingsForPlatform } from './settingsCatalog';
 import { type SettingsTab } from './settingsDialogStore';
-import { TAB_ALIASES } from './settingsTabAliases';
+import { REDIRECT_ONLY_ALIASES, TAB_ALIASES } from './settingsTabAliases';
 
 import { isDesktopApp } from '@/utils/platform';
 
@@ -55,7 +55,7 @@ export function searchSettings(
     // Frühere Namen des Reiters zählen wie sein Label: wer „mcp" oder „barriere"
     // tippt, landet dort, wo das Gesuchte heute steht.
     const aliases = Object.entries(TAB_ALIASES)
-      .filter(([, target]) => target === entry.value)
+      .filter(([name, target]) => target === entry.value && !REDIRECT_ONLY_ALIASES.includes(name))
       .map(([name]) => name);
     const label = normalize(`${entry.label} ${aliases.join(' ')}`);
     if (words.every((w) => includesWord(label, w))) {

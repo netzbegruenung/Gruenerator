@@ -1,5 +1,6 @@
+import { requestFriendVisitNow } from '@gruenerator/chat';
 import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
-import { FRIEND_SVG_INNER, FRIENDS } from '@gruenerator/shared/agents';
+import { FRIEND_SVG_INNER, FRIENDS, getFriend } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { FRIENDS_LIST_KEY, useFriends } from '@gruenerator/shared/hooks';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
@@ -33,16 +34,15 @@ const OUTCOME_LABEL = {
 
 function FriendActivityDialog({
   friendId,
-  title,
   summary,
   onClose,
 }: {
   friendId: FriendId;
-  title: string;
   summary: FriendSummary | null;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { title, proactiveLabel, activityNote } = getFriend(friendId);
   const proactive = summary?.proactive ?? true;
   const toggle = useMutation({
     mutationFn: async (next: boolean) => {
@@ -52,6 +52,10 @@ function FriendActivityDialog({
       });
       if (res.status !== 200) throw new Error('Die Einstellung ließ sich nicht speichern.');
       return res.body;
+    },
+    // Groala soll das Briefing gleich schreiben, nicht erst beim nächsten Besuch.
+    onSuccess: (_body, next) => {
+      if (next && friendId === 'assistenz') requestFriendVisitNow();
     },
     onSettled: () => {
       void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
@@ -85,10 +89,7 @@ function FriendActivityDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Aktivität: {title}</DialogTitle>
-          <DialogDescription>
-            Einmal am Tag sieht der Friend nach, ob es einen Anlass gibt, dir zu schreiben. Meist
-            schweigt er. Mit 👍/👎 unter seinen Nachrichten sagst du ihm, was du sehen willst.
-          </DialogDescription>
+          <DialogDescription>{activityNote}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
@@ -96,7 +97,7 @@ function FriendActivityDialog({
               <span className="font-medium">Meldet sich von selbst</span>
               <span className="text-foreground-muted">
                 {proactive
-                  ? 'Schreibt dir, wenn es einen Anlass gibt.'
+                  ? proactiveLabel
                   : summary?.pausedReason === 'failures'
                     ? 'Pausiert: das Nachsehen ist mehrmals fehlgeschlagen.'
                     : 'Aus. Antwortet nur, wenn du schreibst.'}
@@ -234,7 +235,6 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
       {activityFriend && (
         <FriendActivityDialog
           friendId={activityFriend.id}
-          title={activityFriend.title}
           summary={byId.get(activityFriend.id) ?? null}
           onClose={() => setActivityFor(null)}
         />

@@ -1,7 +1,7 @@
 /**
  * Die Einstellungen der Grünerator Friends (experimentell, Zugang je Friend):
- * je Friend ein Block mit „Meldet sich von selbst", Uhrzeit, Sharepic, Mail,
- * wofür und als wer die Person postet, was er liest und wie er schreibt.
+ * je Friend ein Block. Solis Zeilen stehen hier (wofür und als wer die Person
+ * postet, was er liest, wie er schreibt), Groalas in `AssistenzSettings`.
  *
  * Gespeichert wird jede Änderung sofort über `PUT /api/friends/:id/settings`
  * (nur die geänderten Felder); Texte beim Verlassen des Felds. Was leer bleibt,
@@ -9,105 +9,43 @@
  * der Wert dann kommt, steht unter dem Feld. Admins des Projekts setzen dessen
  * Vorgaben über `PUT /api/friends/:id/project-defaults`.
  */
+import { requestFriendVisitNow } from '@gruenerator/chat';
 import {
-  FRIEND_CLOUD_FOLDERS_MAX,
   FRIEND_LANDESVERBAND_LABELS,
-  FRIEND_RUN_HOURS,
-  type FriendId,
   type FriendLandesverband,
   type FriendPlatform,
   type FriendProjectDefaults,
   type FriendSettingsBody,
-  type FriendTone,
   type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
 import { type FRIENDS } from '@gruenerator/shared/agents';
-import { friendFallbacks, friendFolderKey, useFriendSettings } from '@gruenerator/shared/hooks';
-import {
-  Badge,
-  Button,
-  cn,
-  Input,
-  PillGroup,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-  Switch,
-  toast,
-} from '@gruenerator/ui';
+import { friendFallbacks, friendStatus, useFriendSettings } from '@gruenerator/shared/hooks';
+import { Badge, Button, Input, PillGroup, Switch, toast } from '@gruenerator/ui';
 import { useState } from 'react';
 
-import SegmentedControl from '../components/SegmentedControl';
 import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import AssistenzSettings from '../friends/AssistenzSettings';
+import {
+  CalendarRow,
+  ConnectorSelect,
+  FolderPicker,
+  FriendSelect,
+  HourSelect,
+  ToneControl,
+  withHint,
+} from '../friends/friendControls';
 import InstagramImportRow from '../friends/InstagramImportRow';
 import { getSettingsEntry } from '../settingsCatalog';
-
-const TONES: { value: FriendTone; label: string }[] = [
-  { value: 'locker', label: 'Locker' },
-  { value: 'sachlich', label: 'Sachlich' },
-  { value: 'knapp', label: 'Knapp' },
-];
 
 const PLATFORMS: { value: FriendPlatform; label: string }[] = [
   { value: 'instagram', label: 'Instagram' },
   { value: 'facebook', label: 'Facebook' },
 ];
 
-const NONE = '__none';
-
-/** Ein Auswahlfeld mit einem Eintrag für „nichts gewählt"; Radix erlaubt keinen leeren Wert. */
-function FriendSelect({
-  label,
-  value,
-  noneLabel,
-  options,
-  onChange,
-  disabled,
-  className,
-}: {
-  label: string;
-  value: string | null;
-  noneLabel: string;
-  options: { value: string; label: string }[];
-  onChange: (next: string | null) => void;
-  disabled?: boolean;
-  className?: string;
-}) {
-  return (
-    <Select
-      value={value ?? NONE}
-      onValueChange={(next) => onChange(next === NONE ? null : next)}
-      disabled={disabled}
-    >
-      <SelectTrigger size="sm" aria-label={label} className={cn('w-64 max-w-full', className)}>
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent>
-        <SelectItem value={NONE}>{noneLabel}</SelectItem>
-        {options.map((option) => (
-          <SelectItem key={option.value} value={option.value}>
-            {option.label}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}
-
 const LANDESVERBAND_OPTIONS = (
   Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[]
 ).map((code) => ({ value: code, label: FRIEND_LANDESVERBAND_LABELS[code] }));
-
-const hourOptions = (friendId: FriendId) => {
-  const { first, last } = FRIEND_RUN_HOURS[friendId];
-  return Array.from({ length: last - first + 1 }, (_, i) => ({
-    value: String(first + i),
-    label: `Ab ${first + i} Uhr`,
-  }));
-};
 
 /**
  * Ein Textfeld, das beim Verlassen speichert — nicht bei jedem Tastendruck.
@@ -148,10 +86,6 @@ function TextSetting({
   );
 }
 
-/** Die Beschreibung der Zeile, um den Hinweis „Leer: … aus dem Projekt“ ergänzt. */
-const withHint = (description: string | null | undefined, hint: string | null) =>
-  [description, hint].filter(Boolean).join('. ');
-
 function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
   const friendId = friend.id;
   const title = friend.title;
@@ -161,14 +95,16 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
     saveDefaults,
   } = useFriendSettings(friendId, { onError: (message) => toast.error(message) });
 
-  const status = !settings
-    ? null
-    : !settings.proactive
-      ? 'Meldet sich nicht von selbst'
-      : `Meldet sich ab ${settings.runHour ?? FRIEND_RUN_HOURS[friendId].start} Uhr${'sharepic' in settings && settings.sharepic ? ' · mit Sharepic' : ''}`;
   // Groalas Zeilen baut eine eigene Ansicht; die folgenden hier sind Solis.
   const social = settings && settings.friendId !== 'assistenz' ? settings : null;
+  const assistenz = settings?.friendId === 'assistenz' ? settings : null;
   const project = social?.project ?? null;
+  const set = (patch: FriendSettingsBody) => {
+    // Erst nach dem Speichern: der Besuch kennt sonst die neue Einstellung nicht.
+    if (friendId === 'assistenz' && patch.proactive)
+      void save.mutateAsync(patch).then(requestFriendVisitNow, () => {});
+    else save.mutate(patch);
+  };
   const description = isError
     ? 'Einstellungen konnten nicht geladen werden'
     : settings?.pausedReason === 'failures'
@@ -180,17 +116,17 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
       <SettingsSection
         title={title}
         description={description}
-        aside={status ? <Badge variant="secondary">{status}</Badge> : null}
+        aside={settings ? <Badge variant="secondary">{friendStatus(settings)}</Badge> : null}
       >
         {social && (
           <FriendSettingsRows
-            friendId={friendId}
             title={title}
             settings={social}
-            set={(patch) => save.mutate(patch)}
+            set={set}
             saving={save.isPending || saveDefaults.isPending}
           />
         )}
+        {assistenz && <AssistenzSettings settings={assistenz} set={set} />}
         {friendId === 'social' && <InstagramImportRow />}
       </SettingsSection>
       {project?.canEditDefaults && (
@@ -207,13 +143,11 @@ function FriendSettingsBlock({ friend }: { friend: (typeof FRIENDS)[number] }) {
 }
 
 function FriendSettingsRows({
-  friendId,
   title,
   settings,
   set,
   saving,
 }: {
-  friendId: FriendId;
   title: string;
   settings: SocialFriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
@@ -242,13 +176,12 @@ function FriendSettingsRows({
       </SettingsRow>
 
       <SettingsRow id="friends.social.uhrzeit">
-        <FriendSelect
+        <HourSelect
+          friendId="social"
           label="Uhrzeit"
-          value={settings.runHour === null ? null : String(settings.runHour)}
-          noneLabel={`Ab ${FRIEND_RUN_HOURS[friendId].start} Uhr (Standard)`}
-          options={hourOptions(friendId)}
+          value={settings.runHour}
           disabled={off}
-          onChange={(next) => set({ runHour: next === null ? null : Number(next) })}
+          onChange={(runHour) => set({ runHour })}
         />
       </SettingsRow>
 
@@ -377,12 +310,7 @@ function FriendSettingsRows({
       {settings.sources && <FriendSourceRows settings={settings} set={set} off={off} />}
 
       <SettingsRow id="friends.social.ton">
-        <SegmentedControl
-          aria-label="Ton"
-          value={settings.tone}
-          options={TONES}
-          onChange={(tone) => set({ tone })}
-        />
+        <ToneControl value={settings.tone} label="Ton" onChange={(tone) => set({ tone })} />
       </SettingsRow>
     </>
   );
@@ -398,8 +326,6 @@ function FriendSourceRows({
   set: (patch: FriendSettingsBody) => void;
   off: boolean;
 }) {
-  const { cloudFolders = [], connectors = [], calendarConnected = false } = settings.sources ?? {};
-  const calendarEntry = getSettingsEntry('friends.social.kalender');
   return (
     <>
       <SettingsRow id="friends.social.boards">
@@ -412,58 +338,23 @@ function FriendSourceRows({
       </SettingsRow>
 
       <SettingsRow id="friends.social.ordner">
-        {cloudFolders.length === 0 ? (
-          <span className="text-sm text-muted-foreground">Kein Ordner verbunden</span>
-        ) : (
-          <PillGroup
-            config={{
-              key: 'cloudFolders',
-              multiple: true,
-              options: cloudFolders.map((f) => ({ id: friendFolderKey(f), label: f.label })),
-            }}
-            value={settings.cloudFolders.map(friendFolderKey)}
-            ariaLabel={getSettingsEntry('friends.social.ordner').title}
-            onChange={(next) => {
-              const keys = Array.isArray(next) ? next : [];
-              if (keys.length > FRIEND_CLOUD_FOLDERS_MAX) {
-                toast.error(`Höchstens ${FRIEND_CLOUD_FOLDERS_MAX} Ordner.`);
-                return;
-              }
-              set({
-                cloudFolders: cloudFolders
-                  .filter((f) => keys.includes(friendFolderKey(f)))
-                  .map(({ connectionId, path }) => ({ connectionId, path })),
-              });
-            }}
-          />
-        )}
+        <FolderPicker
+          settings={settings}
+          set={set}
+          ariaLabel={getSettingsEntry('friends.social.ordner').title}
+        />
       </SettingsRow>
 
-      <SettingsRowLayout
+      <CalendarRow
         id="friends.social.kalender"
-        title={calendarEntry.title}
-        description={withHint(
-          calendarEntry.description,
-          calendarConnected ? null : 'Noch kein Kalender verbunden'
-        )}
-      >
-        <Switch
-          checked={settings.readCalendar}
-          disabled={off || (!calendarConnected && !settings.readCalendar)}
-          onCheckedChange={(checked) => set({ readCalendar: checked })}
-          aria-label="Kalender lesen"
-        />
-      </SettingsRowLayout>
+        settings={settings}
+        set={set}
+        off={off}
+        ariaLabel="Kalender lesen"
+      />
 
       <SettingsRow id="friends.social.konnektor">
-        <FriendSelect
-          label="Konnektor im Chat"
-          value={settings.connectorId}
-          noneLabel={connectors.length === 0 ? 'Kein Konnektor verbunden' : 'Keiner'}
-          options={connectors.map((c) => ({ value: c.id, label: c.name }))}
-          disabled={connectors.length === 0 && !settings.connectorId}
-          onChange={(next) => set({ connectorId: next })}
-        />
+        <ConnectorSelect settings={settings} set={set} label="Konnektor im Chat" />
       </SettingsRow>
     </>
   );
