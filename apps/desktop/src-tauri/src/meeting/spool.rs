@@ -50,9 +50,19 @@ impl Spool {
         file.write_all(&wav_header(0))?;
         Ok(Self { id, file })
     }
+
+    /// Stands in for a full disk.
+    #[cfg(test)]
+    pub fn fail_writes(&mut self) {
+        self.file = File::open("/dev/null").unwrap();
+    }
 }
 
 impl<W: Write> Spool<W> {
+    pub fn id(&self) -> &str {
+        &self.id
+    }
+
     pub fn write(&mut self, samples: &[i16]) -> io::Result<()> {
         let bytes: Vec<u8> = samples.iter().flat_map(|sample| sample.to_le_bytes()).collect();
         self.file.write_all(&bytes)
