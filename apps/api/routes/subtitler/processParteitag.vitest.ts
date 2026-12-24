@@ -25,6 +25,8 @@ vi.mock('../../services/subtitler/tusService.js', () => ({
   getFilePathFromUploadId: (id: string) => `/tmp/${id}`,
   getOriginalFilename: async () => 'clip.mp4',
   scheduleImmediateCleanup: vi.fn(),
+  isUploadOwnedBy: async () => true,
+  recordJobOwner: vi.fn(),
 }));
 vi.mock('../../services/parteitage/parteitageRepository.js', () => ({
   getSpeech: (...a: unknown[]) => getSpeech(...a),

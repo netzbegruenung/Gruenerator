@@ -22,7 +22,7 @@ import AssSubtitleService from './assSubtitleService.js';
 import { ffmpeg } from './ffmpegWrapper.js';
 import * as hwaccel from './hwaccelUtils.js';
 import { calculateFontSizing } from './subtitleSizingService.js';
-import { getFilePathFromUploadId, checkFileExists } from './tusService.js';
+import { getFilePathFromUploadId, checkFileExists, isUploadOwnedBy } from './tusService.js';
 import { getVideoMetadata, cleanupFiles } from './videoUploadService.js';
 
 const fsPromises = fs.promises;
@@ -107,6 +107,7 @@ async function processDirectDownload(token: string, res: Response): Promise<void
 async function processChunkedDownload(
   uploadId: string,
   chunkIndex: number,
+  userId: string | null | undefined,
   res: Response
 ): Promise<void> {
   const CHUNK_SIZE = 5 * 1024 * 1024;
@@ -114,7 +115,7 @@ async function processChunkedDownload(
   const videoPath = await getProcessedVideoPath(uploadId);
   const fileExists = await checkFileExists(videoPath);
 
-  if (!fileExists) {
+  if (!fileExists || !(await isUploadOwnedBy(uploadId, userId))) {
     throw new Error('Video-Datei für chunked download nicht gefunden');
   }
 
