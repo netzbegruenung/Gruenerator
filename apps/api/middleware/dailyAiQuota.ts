@@ -14,7 +14,8 @@ import type { Application, RequestHandler } from 'express';
 const log = createLogger('dailyAiQuota');
 
 /** Read by `packages/chat/src/runtime/streamErrorMessage.ts`. */
-const DAILY_LIMIT_CODE = 'DAILY_LIMIT';
+export const DAILY_LIMIT_CODE = 'DAILY_LIMIT';
+export const DAILY_LIMIT_MESSAGE = 'Dein Tageskontingent ist aufgebraucht. Morgen geht es weiter.';
 const KEY_TTL_SECONDS = 48 * 60 * 60;
 /** A disconnected client queues commands until it reconnects. */
 const REDIS_TIMEOUT_MS = 2000;
@@ -37,7 +38,8 @@ function withTimeout<T>(promise: Promise<T>): Promise<T> {
   });
 }
 
-async function countRequest(deps: DailyAiQuotaDeps, userId: string): Promise<number> {
+/** Takes one slot; what a WebSocket upgrade calls, which Express never sees. */
+export async function countRequest(deps: DailyAiQuotaDeps, userId: string): Promise<number> {
   const key = `ai_quota:${userId}:${berlinDay.format(deps.now())}`;
   const count = Number(await withTimeout(deps.redis.incr(key)));
   if (count === 1) await withTimeout(deps.redis.expire(key, KEY_TTL_SECONDS));
@@ -64,7 +66,7 @@ export function dailyAiQuota(deps: DailyAiQuotaDeps): RequestHandler {
         res.status(429).json({
           error: 'Daily limit reached',
           code: DAILY_LIMIT_CODE,
-          message: 'Dein Tageskontingent ist aufgebraucht. Morgen geht es weiter.',
+          message: DAILY_LIMIT_MESSAGE,
         });
       },
       (error: unknown) => {

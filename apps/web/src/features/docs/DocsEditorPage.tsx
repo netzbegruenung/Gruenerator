@@ -167,6 +167,12 @@ function DictationPill({ dictating, onToggle }: { dictating: boolean; onToggle: 
 }
 
 /** In the browser: Voxtral over the page's own microphone. */
+function notifyDailyLimit(): void {
+  void import('sonner').then(({ toast }) =>
+    toast.error('Dein Tageskontingent ist aufgebraucht. Morgen geht es weiter.')
+  );
+}
+
 function BrowserDictationPill({ editor }: { editor: BlockNoteEditor }) {
   const handleDelta = useCallback(
     (delta: string) => {
@@ -174,7 +180,10 @@ function BrowserDictationPill({ editor }: { editor: BlockNoteEditor }) {
     },
     [editor]
   );
-  const { isDictating, toggle } = useVoxtralDictation({ onDelta: handleDelta });
+  const { isDictating, toggle } = useVoxtralDictation({
+    onDelta: handleDelta,
+    onDailyLimit: notifyDailyLimit,
+  });
   return <DictationPill dictating={isDictating} onToggle={toggle} />;
 }
 

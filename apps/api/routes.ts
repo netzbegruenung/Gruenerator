@@ -1190,6 +1190,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // in routes/voice/realtimeHandler.ts. Wer hier etwas ändert, muss dort
   // nachziehen.
   app.use('/api/voice', requireAuth, requireAiConsent, standardMutationLimiter);
+  // Dictation counts in realtimeHandler.ts, for the same reason.
+  meterAi('/api/voice/tts/generate');
+  meterAi('/api/voice/tts/stream');
   // ts-rest contract router — mount before legacy voiceController router
   mountVoiceContractRouter(app);
   // Grünerator Voice — same prefix guard, registered before the legacy router.

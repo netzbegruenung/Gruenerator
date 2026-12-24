@@ -47,7 +47,7 @@ export function getMessageInputLabel(): string {
 
 /** Dictation and reading aloud need the voice API, which not every product serves. */
 export function hasVoiceApi(): boolean {
-  return isAllowed(currentProduct().apiPrefixes, '/api/voice');
+  return isAllowed(currentProduct().apiPrefixes, '/api/voice/realtime');
 }
 
 /** Whether every AI request takes a slot of the person's daily quota. */

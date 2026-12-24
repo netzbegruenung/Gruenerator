@@ -87,6 +87,8 @@ export const PRODUCTS = [
       '/api/chat-graph',
       '/api/chat-service',
       '/api/chat/tool-approvals',
+      '/api/voice/realtime',
+      '/api/voice/tts',
       '/api/mcp',
       '/api/mcp-apps',
       '/api/documents',

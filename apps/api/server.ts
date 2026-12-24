@@ -1027,9 +1027,12 @@ async function startWorker(): Promise<void> {
   // Attach realtime voice WebSocket handler
   try {
     // An upgrade never passes the product gate, which is Express middleware.
-    if (isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice')) {
+    if (isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice/realtime')) {
       const { attachRealtimeWebSocket } = await import('./routes/voice/realtimeHandler.js');
-      attachRealtimeWebSocket(server);
+      attachRealtimeWebSocket(server, {
+        product: CURRENT_PRODUCT,
+        quota: { redis: redisClient, limit: env.DAILY_AI_REQUESTS, now: () => new Date() },
+      });
       log.debug('Realtime voice WebSocket handler attached');
     }
   } catch (error) {

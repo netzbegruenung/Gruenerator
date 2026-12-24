@@ -13,7 +13,7 @@ export const IS_GRUENERATOR = CURRENT_PRODUCT.id === 'gruenerator';
 export const HAS_BOARD_AGENT = isAllowed(CURRENT_PRODUCT.jobs, 'boardAgent');
 
 /** Whether dictation and reading aloud are served; both are billed per use. */
-export const HAS_VOICE = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice');
+export const HAS_VOICE = isAllowed(CURRENT_PRODUCT.apiPrefixes, '/api/voice/realtime');
 
 /**
  * Whether this product serves the page a link points at. Tiles, search entries,
