@@ -1,0 +1,39 @@
+# Greendesk lokal starten
+
+Greendesk ist ein zweites Produkt aus diesem Repo. Es braucht eigene Daten: nie die
+Grünerator-Datenbank und nie das gemeinsame Qdrant verwenden. Die übliche `apps/api/.env`
+zeigt bei `QDRANT_URL` auf den gemeinsamen Server, deshalb unbedingt überschreiben.
+
+Einmalig (Postgres- und Redis-Container der Grünerator-Entwicklung laufen schon):
+
+```bash
+docker exec gruenerator-postgres-1 sh -c 'createdb -U "$POSTGRES_USER" greendesk_dev'
+```
+
+```bash
+docker run -d --name greendesk-qdrant -p 127.0.0.1:6343:6333 qdrant/qdrant:latest
+```
+
+API auf Port 3101, aus `apps/api`:
+
+```bash
+PRODUCT=greendesk INSTANCE_ID=greendesk-local PRIMARY_DOMAIN=localhost PORT=3101 POSTGRES_DATABASE=greendesk_dev REDIS_URL=redis://localhost:6379/5 QDRANT_URL=http://localhost:6343 QDRANT_API_KEY= QDRANT_BASIC_AUTH_USERNAME= QDRANT_BASIC_AUTH_PASSWORD= npx tsx --conditions=development server.ts
+```
+
+Web auf Port 3030, aus `apps/web`:
+
+```bash
+VITE_INSTANCE_ID=greendesk-local VITE_DEV_PORT=3030 VITE_DEV_API=http://localhost:3101 npx vite
+```
+
+Für den Dev-Login zusätzlich `VITE_E2E_AUTH_BYPASS=true` und `VITE_DEV_AUTH_BYPASS_TOKEN` setzen,
+passend zu `ALLOW_DEV_AUTH_BYPASS` und `DEV_AUTH_BYPASS_TOKEN` der API.
+
+Testfragen, 25 Stück, gegen die laufende API:
+
+```bash
+EVAL_BASE_URL=http://localhost:3101 pnpm --filter @gruenerator/api eval:greendesk
+```
+
+Die Fragen liegen in `apps/api/evals/greendesk/`, nicht in `evals/corpus/`: Was dort liegt, zählt
+in die Klassifikator-Baseline des Grünerators.
