@@ -69,6 +69,10 @@ export function attachRealtimeWebSocket(server: http.Server): void {
       void handleFluidSession(ws, userId);
       return;
     }
+    if (url.searchParams.get('mode') === 'meeting') {
+      handleTurnSession(ws, userId, 'meeting');
+      return;
+    }
     if (url.searchParams.get('turns') === 'server') {
       handleTurnSession(ws, userId);
       return;

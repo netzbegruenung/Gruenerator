@@ -72,6 +72,19 @@ describe('resolveUpgradeAuth', () => {
     });
   });
 
+  // Die Mac-App hat kein Cookie, sie setzt den Header selbst; ausgewertet wird
+  // er vom `bearer()`-Plugin hinter `getSession`.
+  it('reicht das Bearer-Token an die Sitzungsprüfung weiter', async () => {
+    getSessionMock.mockResolvedValue({ user: { id: 'user-1' } });
+    const bearer = { headers: { authorization: 'Bearer t' } } as unknown as IncomingMessage;
+    await expect(resolveUpgradeAuth(bearer, url())).resolves.toEqual({
+      ok: true,
+      userId: 'user-1',
+    });
+    const { headers } = getSessionMock.mock.calls[0][0] as { headers: Headers };
+    expect(headers.get('authorization')).toBe('Bearer t');
+  });
+
   it('weist eine gültige Sitzung ohne Einwilligung eigens ab', async () => {
     getSessionMock.mockResolvedValue({ user: { id: 'user-1' } });
     hasAiConsentMock.mockResolvedValue(false);

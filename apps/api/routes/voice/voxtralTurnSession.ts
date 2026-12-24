@@ -35,8 +35,15 @@ interface UpstreamEvent {
  *
  * The SDK's `RealtimeConnection` (2.7 and 3.1) cannot set `turn_detection` —
  * its `updateSession` takes only an audio format — hence the raw socket.
+ *
+ * `meeting` is one continuous transcript (the desktop app's meeting recording):
+ * no turns, and the client's `stop` ends it — the last text, `done`, close.
  */
-export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
+export function handleTurnSession(
+  clientWs: WsWebSocket,
+  userId: string,
+  mode: 'turns' | 'meeting' = 'turns'
+): void {
   const host = env.MISTRAL_REGION === 'global' ? 'api.mistral.ai' : 'api.eu.mistral.ai';
   const upstream = new WebSocket(
     `wss://${host}/v1/audio/transcriptions/realtime?model=${TURN_MODEL}`,
@@ -45,6 +52,7 @@ export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
 
   const localeLookup = getUserLocale(userId).catch(() => null);
   let ready = false;
+  let stopRequested = false;
   let receivedAudio = false;
   let turnEnded = false;
   let flushTimer: NodeJS.Timeout | null = null;
@@ -55,6 +63,10 @@ export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
   };
   const appendAudio = (chunk: Buffer) => {
     upstream.send(JSON.stringify({ type: 'input_audio.append', audio: chunk.toString('base64') }));
+  };
+  const endMeeting = () => {
+    upstream.send(JSON.stringify({ type: 'input_audio.flush' }));
+    upstream.send(JSON.stringify({ type: 'input_audio.end' }));
   };
   const scheduleTurnDone = () => {
     if (flushTimer) clearTimeout(flushTimer);
@@ -87,7 +99,7 @@ export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
                 audio_format: { encoding: 'pcm_s16le', sample_rate: 16000 },
                 language: 'de',
                 context_bias: buildVoiceContextBias(locale === 'de-AT' ? 'de-AT' : 'de-DE'),
-                turn_detection: {},
+                ...(mode === 'turns' && { turn_detection: {} }),
               },
             })
           );
@@ -99,6 +111,7 @@ export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
         for (const chunk of pendingAudio) appendAudio(chunk);
         pendingAudio.length = 0;
         toClient({ type: 'session.ready' });
+        if (stopRequested) endMeeting();
         break;
       case 'transcription.text.delta':
         toClient({ type: 'text.delta', text: event.text ?? '' });
@@ -109,6 +122,11 @@ export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
         turnEnded = true;
         scheduleTurnDone();
         break;
+      case 'transcription.done':
+        if (mode !== 'meeting') break;
+        toClient({ type: 'done' });
+        clientWs.close();
+        break;
       case 'error':
         toClient({
           type: 'error',
@@ -117,7 +135,7 @@ export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
         });
         break;
       default:
-        // turn.start / eager_end / resume and the final transcription.done
+        // turn.start / eager_end / resume
         break;
     }
   });
@@ -146,7 +164,11 @@ export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
     }
     try {
       const msg = JSON.parse(data.toString()) as { type?: string };
-      if (msg.type === 'stop' && upstream.readyState === WebSocket.OPEN) {
+      if (msg.type === 'stop' && mode === 'meeting') {
+        // Before the session is ready the audio still waits here; the end must follow it.
+        if (!ready) stopRequested = true;
+        else if (upstream.readyState === WebSocket.OPEN) endMeeting();
+      } else if (msg.type === 'stop' && upstream.readyState === WebSocket.OPEN) {
         upstream.send(JSON.stringify({ type: 'input_audio.end' }));
       }
     } catch {
@@ -167,7 +189,7 @@ export function handleTurnSession(clientWs: WsWebSocket, userId: string): void {
         provider: 'mistral',
         model: TURN_MODEL,
         userId,
-        feature: 'chat',
+        feature: mode === 'meeting' ? 'transkription' : 'chat',
       });
     }
   });
