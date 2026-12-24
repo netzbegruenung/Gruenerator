@@ -123,9 +123,9 @@ function extractUploads() {
 
 function extractCollections() {
   const sf = parse(SRC.collections);
-  const decl = findDeclaration(sf, 'SYSTEM_COLLECTIONS');
+  const decl = findDeclaration(sf, 'PARTY_COLLECTIONS');
   if (!decl || !ts.isObjectLiteralExpression(decl)) {
-    fail(SRC.collections, 'SYSTEM_COLLECTIONS', 'an object literal keyed by collection id');
+    fail(SRC.collections, 'PARTY_COLLECTIONS', 'an object literal keyed by collection id');
   }
 
   const nationwide = [];
@@ -194,7 +194,7 @@ function extractCollections() {
   }
 
   if (nationwide.length === 0 || landesverbaende.length === 0) {
-    fail(SRC.collections, 'SYSTEM_COLLECTIONS', 'both nationwide and Landesverband entries');
+    fail(SRC.collections, 'PARTY_COLLECTIONS', 'both nationwide and Landesverband entries');
   }
   const byName = (a, b) => a.name.localeCompare(b.name, 'de');
   return {
