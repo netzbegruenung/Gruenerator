@@ -423,7 +423,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
     title: 'Boards und Projekt',
     description:
-      'Für die tägliche Nachricht: deine Karten, die in den nächsten Tagen fällig sind, und neue Beiträge im gewählten Projekt',
+      'Für die tägliche Nachricht: deine Karten und Karten ohne Zuständige auf eigenen Boards, die in den nächsten Tagen fällig sind, und neue Beiträge im gewählten Projekt',
   },
   {
     id: 'friends.social.ordner',

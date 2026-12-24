@@ -69,7 +69,7 @@ async function cardOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
   const last = shiftDay(today, LOOKAHEAD_DAYS);
   const { project } = q;
   const [mine, projectBoard] = await Promise.all([
-    listMyOpenCards(q.userId),
+    listMyOpenCards(q.userId, { ownUnassigned: true }),
     project
       ? loadProjectTaskBoard(project.id, q.userId).catch((error: unknown) => {
           log.warn(`project board skipped: ${(error as Error).message}`);
