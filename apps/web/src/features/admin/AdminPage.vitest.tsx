@@ -94,6 +94,7 @@ describe('AdminPage', () => {
       'App-Updates',
       'Sherpa-ID',
       'Content-Sync',
+      'Speicher',
       'Wrapped',
       'Chunk-Inspektor',
       'Tabellen-Reparatur',
