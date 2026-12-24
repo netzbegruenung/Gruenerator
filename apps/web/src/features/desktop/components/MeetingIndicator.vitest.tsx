@@ -81,10 +81,7 @@ async function mountApp(onRecording = vi.fn(() => Promise.resolve('done' as cons
       <Path />
       <Routes>
         <Route path="/chat" element={null} />
-        <Route
-          path="/transkription"
-          element={<MeetingRecorder isReady onRecording={onRecording} />}
-        />
+        <Route path="/vertonen" element={<MeetingRecorder isReady onRecording={onRecording} />} />
       </Routes>
     </>,
     { route: '/chat' }
@@ -97,7 +94,7 @@ describe('the meeting shortcut', () => {
   it('opens the recorder with the focus on the consent and starts nothing', async () => {
     await mountApp();
     await act(async () => native.emit['meeting-open']());
-    expect(screen.getByRole('status')).toHaveTextContent('/transkription');
+    expect(screen.getByRole('status')).toHaveTextContent('/vertonen');
     await waitFor(() =>
       expect(screen.getByRole('checkbox', { name: /einverstanden/ })).toHaveFocus()
     );
@@ -184,6 +181,19 @@ describe('the question during a call', () => {
     await call(true);
     expect(question()).not.toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Aufnahme läuft/ })).toBeInTheDocument();
+    status = IDLE;
+    await act(async () => native.emit['meeting-changed']());
+    expect(question()).not.toBeInTheDocument();
+  });
+
+  it('is settled once a recording starts', async () => {
+    await mount();
+    await call(true);
+    status = RUNNING;
+    await act(async () => native.emit['meeting-changed']());
+    status = IDLE;
+    await act(async () => native.emit['meeting-changed']());
+    expect(question()).not.toBeInTheDocument();
   });
 
   it('is only for instance admins', async () => {
@@ -236,7 +246,7 @@ describe('MeetingIndicator', () => {
     const { container } = await mount();
     expect(screen.getByRole('link', { name: /Aufnahme läuft\s*1:05/ })).toHaveAttribute(
       'href',
-      '/transkription'
+      '/vertonen?modus=audio-zu-text'
     );
     expect(await axe(container)).toHaveNoViolations();
   });

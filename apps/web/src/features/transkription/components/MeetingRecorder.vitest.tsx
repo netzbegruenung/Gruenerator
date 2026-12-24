@@ -286,10 +286,25 @@ describe('MeetingRecorder', () => {
     native.status = RUNNING;
     const view = await mount(false);
     await user.click(screen.getByRole('button', { name: 'Stoppen' }));
-    await waitFor(() => expect(screen.queryByRole('region')).not.toBeInTheDocument());
+    // Said twice: on the page and to screen readers.
+    expect((await screen.findAllByText(/Die Aufnahme ist gespeichert/)).length).toBeGreaterThan(0);
     expect(onRecording).not.toHaveBeenCalled();
     view.rerender(<MeetingRecorder isReady onRecording={onRecording} />);
     await waitFor(() => expect(onRecording).toHaveBeenCalledTimes(1));
+  });
+
+  it('takes the next meeting while the page shows or evaluates another one', async () => {
+    const user = userEvent.setup();
+    native.files = [MEETING];
+    onRecording.mockReturnValueOnce(new Promise(() => {}));
+    const view = await mount();
+    await user.click(screen.getByRole('button', { name: 'Auswerten' }));
+    view.rerender(<MeetingRecorder isReady={false} onRecording={onRecording} />);
+    await act(async () => useMeetingStore.setState({ isRequested: true }));
+    expect(screen.getByRole('checkbox', { name: /einverstanden/ })).toHaveFocus();
+    await user.click(screen.getByRole('checkbox', { name: /einverstanden/ }));
+    await user.click(screen.getByRole('button', { name: 'Meeting aufnehmen' }));
+    expect(await screen.findByRole('button', { name: 'Stoppen' })).toBeEnabled();
   });
 
   it('says why a recording ended or did not start', async () => {

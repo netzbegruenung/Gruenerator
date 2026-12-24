@@ -10,6 +10,9 @@ import { meetingBridge, meetingError } from '../meetingBridge';
 import { useMeetingSettingsStore } from '../stores/meetingSettingsStore';
 import { useMeetingStore } from '../stores/meetingStore';
 
+/** Not `/transkription`: that redirect remounts the page and drops what is unsaved on it. */
+const RECORDER_PATH = '/vertonen?modus=audio-zu-text';
+
 /** Where `MeetingRecorder` shows the recording itself. Signed out, that page asks to sign in. */
 function useIsRecorderOpen(): boolean {
   const isSignedIn = useAuthStore((store) => !!store.user);
@@ -55,8 +58,17 @@ function useCallQuestion({ isSupported, canRecord }: MeetingAccess): [boolean, (
     if (isSupported) void meetingBridge.watchCalls(isOn).catch(console.error);
   }, [isSupported, isOn]);
   useEffect(() => {
-    const listening = meetingBridge.onCall(setIsAsking);
-    return () => void listening.then((stopListening) => stopListening());
+    // A call that is already being recorded needs no question, also not after the stop.
+    const listening = meetingBridge.onCall((isActive) =>
+      setIsAsking(isActive && useMeetingStore.getState().phase === 'idle')
+    );
+    const unsubscribe = useMeetingStore.subscribe(({ phase }) => {
+      if (phase !== 'idle') setIsAsking(false);
+    });
+    return () => {
+      unsubscribe();
+      void listening.then((stopListening) => stopListening());
+    };
   }, []);
   return [isAsking && isOn, () => setIsAsking(false)];
 }
@@ -71,7 +83,7 @@ function useOpenRecorder(isRecorderOpen: boolean) {
 
   useEffect(() => {
     const open = () => {
-      if (!isOpen.current) void navigate('/transkription');
+      if (!isOpen.current) void navigate(RECORDER_PATH);
     };
     const listening = meetingBridge.onOpen(() => {
       useMeetingStore.setState({ isRequested: true });
@@ -135,7 +147,7 @@ export default function MeetingIndicator() {
               closeQuestion();
               // Starts nothing: first everybody has to agree.
               useMeetingStore.setState({ isRequested: true });
-              void navigate('/transkription');
+              void navigate(RECORDER_PATH);
             }}
           >
             Aufnehmen
@@ -162,7 +174,7 @@ export default function MeetingIndicator() {
   return (
     <div className="fixed top-12 right-4 z-[9998] flex items-center gap-sm rounded-full border border-grey-300 bg-background py-xs pr-xs pl-md text-sm text-foreground shadow-lg dark:border-grey-600">
       <Link
-        to="/transkription"
+        to={RECORDER_PATH}
         className="flex items-center gap-xs text-foreground no-underline hover:underline"
       >
         <PiRecordFill aria-hidden className="text-red-600 dark:text-red-400" />

@@ -59,7 +59,7 @@ const DONE = {
   text: TEXT,
   segments: [],
   hasTimestamps: false,
-  speakerMap: {},
+  speakerMap: { speaker_0: 'Ada' },
   error: null,
 };
 
@@ -73,7 +73,7 @@ async function writeProtokoll(user: ReturnType<typeof userEvent.setup>) {
 describe('a recorded meeting', () => {
   beforeEach(() => {
     localStorage.clear();
-    useLastTranscriptionStore.setState({ last: null });
+    useLastTranscriptionStore.getState().clear();
     transcription.state = { status: 'idle', error: null };
     post.mockReset().mockResolvedValue({ data: { content: '# Protokoll' } });
   });
@@ -96,17 +96,51 @@ describe('a recorded meeting', () => {
     });
   });
 
+  it('survives the next result until it is deleted', async () => {
+    const user = userEvent.setup();
+    const { save } = useLastTranscriptionStore.getState();
+    const result = {
+      segments: [],
+      hasTimestamps: false,
+      speakerMap: {},
+      speakerOverrides: {},
+      protokoll: '',
+      protokollTyp: null,
+      savedAt: '',
+    };
+    save({ ...result, text: 'A', fileName: 'a.m4a', isMeeting: true });
+    // What the page does with every result on screen.
+    save({ ...result, text: 'A', fileName: 'a.m4a' });
+    save({ ...result, text: 'U', fileName: 'upload.mp3' });
+    save({ ...result, text: 'B', fileName: 'b.m4a', isMeeting: true });
+    expect(useLastTranscriptionStore.getState().earlierMeetings.map(({ text }) => text)).toEqual([
+      'A',
+    ]);
+    renderWithProviders(<TranskriptionPage />);
+    expect(await screen.findByText(/Frühere Meeting-Aufnahme \(a\.m4a\)/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Löschen' }));
+    expect(useLastTranscriptionStore.getState()).toMatchObject({
+      last: { text: 'B' },
+      earlierMeetings: [],
+    });
+  });
+
   it('brings its notes into the protocol, also after a reload', async () => {
     const user = userEvent.setup();
     const view = renderWithProviders(<TranskriptionPage />);
     await user.click(await screen.findByRole('button', { name: 'Aufnahme fertig' }));
     await writeProtokoll(user);
-    const body = { inputText: TEXT, protokollTyp: 'Ergebnisprotokoll', notes: 'Radweg' };
+    const body = {
+      inputText: '**Ada:** Hallo zusammen.',
+      protokollTyp: 'Ergebnisprotokoll',
+      notes: 'Radweg',
+    };
     expect(post).toHaveBeenLastCalledWith('/voice/protokoll', body, expect.anything());
 
     view.unmount();
     transcription.state = { status: 'idle', error: null };
-    useLastTranscriptionStore.getState().patch({ protokoll: '', protokollTyp: null });
+    const { last, save } = useLastTranscriptionStore.getState();
+    save({ ...last!, protokoll: '', protokollTyp: null });
     post.mockClear();
     renderWithProviders(<TranskriptionPage />);
     await user.click(await screen.findByRole('button', { name: 'Wiederherstellen' }));

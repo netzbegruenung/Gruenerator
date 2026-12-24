@@ -27,7 +27,7 @@ const NOTICE =
 export type MeetingResult = 'done' | 'empty' | 'failed';
 
 interface MeetingRecorderProps {
-  /** Whether the page can take a recording right now. It waits here until then. */
+  /** Whether the page can evaluate a recording right now. It waits here until then. */
   isReady: boolean;
   /** Evaluates a recording. Only after `done` it is deleted from this computer. */
   onRecording: (file: File, notes: string) => Promise<MeetingResult>;
@@ -130,24 +130,28 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
   }, []);
 
   // Everything that can fail with a sentence for the person goes through here.
-  const run = useCallback(async (action: () => Promise<void>) => {
+  const attempt = useCallback(async (action: () => Promise<void>) => {
     setMessage(null);
-    setIsWorking(true);
     try {
       await action();
     } catch (reason) {
       setMessage(meetingError(reason));
-    } finally {
-      setIsWorking(false);
     }
   }, []);
+
+  const run = async (action: () => Promise<void>) => {
+    setIsWorking(true);
+    await attempt(action);
+    setIsWorking(false);
+  };
 
   const evaluate = useCallback(
     async (recording: UnfinishedMeeting) => {
       if (useMeetingStore.getState().evaluatingId) return;
       useMeetingStore.setState({ evaluatingId: recording.id });
       setFailedId(null);
-      await run(async () => {
+      // Not `run`: the next meeting can start and stop meanwhile.
+      await attempt(async () => {
         if (recording.seconds < MIN_SECONDS) {
           await discard(recording.id);
           setMessage('Die Aufnahme ist zu kurz.');
@@ -166,7 +170,7 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
       // Whoever shows the recorder by now reads the list again.
       useMeetingStore.setState({ evaluatingId: null });
     },
-    [onRecording, run]
+    [onRecording, attempt]
   );
 
   useEffect(() => {
@@ -178,7 +182,7 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
     });
   }, [isSupported, isIdle, isReady, finishedId, evaluatingId, takeFinished, refresh, evaluate]);
 
-  const isStartVisible = isSupported && isIdle && canStart && isReady;
+  const isStartVisible = isSupported && isIdle && canStart;
   useEffect(() => {
     if (!isRequested || !isStartVisible) return;
     consentRef.current?.focus();
@@ -189,6 +193,11 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
     phase === 'paused' ? 'Pausiert' : interrupted ? 'Aufnahme unterbrochen' : 'Aufnahme läuft';
   useAnnouncement(isIdle ? '' : phaseLabel);
   useAnnouncement(message ?? error ?? '', 'assertive');
+  const waitingHint =
+    isIdle && !isReady && finishedId
+      ? 'Die Aufnahme ist gespeichert. Sie wird ausgewertet, sobald du „Neue Transkription“ wählst.'
+      : '';
+  useAnnouncement(waitingHint);
 
   // A running recording can always be seen and stopped, whoever is signed in by now.
   if (!isSupported || (isIdle && !isStartVisible)) return null;
@@ -320,7 +329,9 @@ function Recorder({ isReady, onRecording }: MeetingRecorderProps) {
         <p className="m-0 text-sm text-red-700 dark:text-red-400">{message ?? error}</p>
       )}
 
-      {isIdle && unfinished.length > 0 && (
+      {waitingHint && <p className="m-0 text-sm">{waitingHint}</p>}
+
+      {isIdle && isReady && unfinished.length > 0 && (
         <div className="flex flex-col gap-sm border-t border-grey-200 pt-md dark:border-grey-700">
           <h3 className="m-0 text-sm font-medium">Noch nicht ausgewertet</h3>
           <p className="m-0 text-sm">

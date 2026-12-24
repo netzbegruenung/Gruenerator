@@ -15,7 +15,8 @@ import type { TranscriptionSegment } from '../hooks/useTranscription';
  * sharing already exist.
  *
  * Deliberately one slot, not a list: it exists so a reload isn't fatal, not as
- * an archive. The archive is Docs.
+ * an archive. The archive is Docs. Only recorded meetings outlive the next
+ * result, in `earlierMeetings`: their audio is gone, so this is the only copy.
  */
 export interface LastTranscription {
   text: string;
@@ -27,6 +28,8 @@ export interface LastTranscription {
   fileName: string;
   /** What the person wrote down during a recorded meeting. Results from before it lack it. */
   notes?: string;
+  /** Recorded in the app. `save` keeps it for a result it already knows. */
+  isMeeting?: boolean;
   protokoll: string;
   protokollTyp: ProtokollTyp | null;
   /** ISO string — a Date would not survive JSON round-tripping. */
@@ -35,8 +38,10 @@ export interface LastTranscription {
 
 interface LastTranscriptionStore {
   last: LastTranscription | null;
+  /** Meetings that a newer result replaced as `last`, newest first. */
+  earlierMeetings: LastTranscription[];
+  removeEarlier: (text: string) => void;
   save: (value: LastTranscription) => void;
-  patch: (value: Partial<LastTranscription>) => void;
   clear: () => void;
 }
 
@@ -44,13 +49,20 @@ export const useLastTranscriptionStore = create<LastTranscriptionStore>()(
   persist(
     (set, get) => ({
       last: null,
-      save: (value) => set({ last: value }),
-      patch: (value) => {
-        const current = get().last;
-        if (!current) return;
-        set({ last: { ...current, ...value } });
+      earlierMeetings: [],
+      save: (value) => {
+        const { last, earlierMeetings } = get();
+        const known = last ? [last, ...earlierMeetings] : earlierMeetings;
+        const isMeeting =
+          value.isMeeting ?? known.find((result) => result.text === value.text)?.isMeeting;
+        set({
+          last: { ...value, isMeeting },
+          earlierMeetings: known.filter((result) => result.isMeeting && result.text !== value.text),
+        });
       },
-      clear: () => set({ last: null }),
+      removeEarlier: (text) =>
+        set({ earlierMeetings: get().earlierMeetings.filter((result) => result.text !== text) }),
+      clear: () => set({ last: null, earlierMeetings: [] }),
     }),
     {
       // F0: the storage key is a wire format towards already-shipped browsers.

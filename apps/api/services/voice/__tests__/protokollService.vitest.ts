@@ -101,6 +101,7 @@ describe('generateProtokoll', () => {
     await generateProtokoll({ inputText: FILLER, protokollTyp: 'Sitzungsprotokoll' });
     expect(aiText).toHaveBeenCalledTimes(1);
     expect(aiText.mock.calls[0]![0].prompt).toContain(FILLER);
+    expect(aiText.mock.calls[0]![0].timeoutMs).toBe(300_000);
   });
 
   it('writes a long protocol from the notes and appends every task', async () => {
