@@ -81,6 +81,12 @@ vi.mock('./friendInputs.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   loadMemoryLines: vi.fn(async () => ''),
 }));
+const ensureFriendThread = vi.fn();
+vi.mock('./friendThread.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./friendThread.js')>();
+  ensureFriendThread.mockImplementation(actual.ensureFriendThread);
+  return { ...actual, ensureFriendThread };
+});
 const acquireThreadRun = vi.fn();
 vi.mock('../chat/threadRunLock.js', () => ({ acquireThreadRun }));
 
@@ -222,9 +228,16 @@ describe.skipIf(!url)('Groalas Tageslauf gegen Postgres', () => {
     });
   });
 
+  it('führt einen nicht anlegbaren Chat als gescheiterten Lauf', async () => {
+    ensureFriendThread.mockRejectedValueOnce(new Error('kein Slug'));
+    expect(await run()).toEqual({ outcome: 'failed', reason: 'kein Slug', shared: false });
+    expect(await ledger()).toMatchObject({ outcome: 'failed', attempts: 1 });
+    expect(await findFriendThread(USER, 'assistenz')).toBeNull();
+  });
+
   it('ergibt bei drei gleichzeitigen Läufen genau eine Nachricht', async () => {
     const results = await Promise.all([run(), run(), run()]);
-    expect(results.filter((r) => r?.outcome === 'posted')).toHaveLength(1);
+    expect(results.filter((r) => r !== 'deferred' && r?.outcome === 'posted')).toHaveLength(1);
     expect(await briefings()).toHaveLength(1);
     expect(await messages()).toHaveLength(2);
     expect(await notes()).toHaveLength(1);
@@ -358,7 +371,7 @@ describe.skipIf(!url)('Groalas Tageslauf gegen Postgres', () => {
 
   it('versucht es nach einem laufenden Turn wieder, ohne Fehlversuch', async () => {
     acquireThreadRun.mockResolvedValueOnce(null);
-    expect(await run()).toBeNull();
+    expect(await run()).toBe('deferred');
     expect(await ledger()).toEqual({ outcome: 'pending', attempts: 0, message_id: null });
     expect(await briefings()).toEqual([]);
     expect(await notes()).toEqual([]);
@@ -378,7 +391,7 @@ describe.skipIf(!url)('Groalas Tageslauf gegen Postgres', () => {
       await answer();
       throw new Error('down');
     });
-    expect(await run()).toBeNull();
+    expect(await run()).toBe('deferred');
     expect(await ledger()).toEqual({ outcome: 'pending', attempts: 0, message_id: null });
     expect(await briefings()).toEqual([]);
   });

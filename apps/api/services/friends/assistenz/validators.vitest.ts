@@ -18,7 +18,8 @@ const ctx: ValidationContext = {
   events: 0,
   eventsToday: 0,
   clocks: [],
-  unreadable: [],
+  boardsRead: true,
+  calendarRead: true,
   allowRecap: true,
   allowSuggestions: true,
 };
@@ -98,10 +99,10 @@ describe('validatePersonalLines', () => {
 
   it('sagt nie „nichts offen“, wenn etwas offen oder nicht lesbar ist', () => {
     expect(intro('Heute ist nichts offen, genieß den Tag.')).toBe(false);
-    expect(
-      intro('Du hast keine Aufgaben, schön ruhig.', { openTasks: 0, unreadable: ['boards'] })
-    ).toBe(false);
-    expect(intro('Heute stehen keine Termine an, ganz ruhig.', { unreadable: ['kalender'] })).toBe(
+    expect(intro('Du hast keine Aufgaben, schön ruhig.', { openTasks: 0, boardsRead: false })).toBe(
+      false
+    );
+    expect(intro('Heute stehen keine Termine an, ganz ruhig.', { calendarRead: false })).toBe(
       false
     );
   });
@@ -110,7 +111,7 @@ describe('validatePersonalLines', () => {
     const text = 'Heute ist nichts fällig, die Stellungnahme hat bis Dienstag Zeit.';
     expect(intro(text, { openTasks: 1, dueToday: 0 })).toBe(true);
     expect(intro(text, { openTasks: 1, dueToday: 1 })).toBe(false);
-    expect(intro(text, { openTasks: 0, dueToday: 0, unreadable: ['boards'] })).toBe(false);
+    expect(intro(text, { openTasks: 0, dueToday: 0, boardsRead: false })).toBe(false);
   });
 
   it('verwirft Bemerkungen über Aufforderungen in Titeln', () => {
@@ -131,5 +132,39 @@ describe('validatePersonalLines', () => {
   it('erlaubt einzelne Emojis, aber keine Flut', () => {
     expect(intro('Freitag 🌻 und fast geschafft.')).toBe(true);
     expect(intro('Los 🌻🌻🌻🌻 geht es heute.')).toBe(false);
+  });
+
+  const NO_EVENT_PHRASES = [
+    'Heute hast du keine Termine.',
+    'Heute steht kein Termin an.',
+    'Du bist heute terminfrei.',
+    'Terminlich leer ist dein Tag.',
+    'Ein Tag ohne Termine wartet.',
+  ];
+  const NO_DUE_PHRASES = ['Heute ist keine Aufgabe fällig.', 'Keine Aufgaben sind heute fällig.'];
+  const NOTHING_ON = 'Heute steht nichts an.';
+  const empty = { openTasks: 0, dueToday: 0, events: 0, eventsToday: 0 };
+
+  it.each(NO_EVENT_PHRASES)('„%s“ nur bei gelesenem, leerem Kalender', (text) => {
+    expect(intro(text, empty)).toBe(true);
+    // Aus oder nicht (vollständig) lesbar.
+    expect(intro(text, { ...empty, calendarRead: false })).toBe(false);
+    expect(intro(text, { ...empty, events: 1 })).toBe(false);
+  });
+
+  it.each(NO_DUE_PHRASES)('„%s“ nur bei gelesenen Boards ohne Fälliges', (text) => {
+    expect(intro(text, empty)).toBe(true);
+    expect(intro(text, { ...empty, openTasks: 3 })).toBe(true);
+    expect(intro(text, { ...empty, boardsRead: false })).toBe(false);
+    expect(intro(text, { ...empty, openTasks: 1, dueToday: 1 })).toBe(false);
+  });
+
+  it('„nichts an“ braucht beide Quellen und nichts für heute', () => {
+    expect(intro(NOTHING_ON, empty)).toBe(true);
+    expect(intro(NOTHING_ON, { ...empty, openTasks: 2, events: 1 })).toBe(true);
+    expect(intro(NOTHING_ON, { ...empty, boardsRead: false })).toBe(false);
+    expect(intro(NOTHING_ON, { ...empty, calendarRead: false })).toBe(false);
+    expect(intro(NOTHING_ON, { ...empty, openTasks: 1, dueToday: 1 })).toBe(false);
+    expect(intro(NOTHING_ON, { ...empty, events: 1, eventsToday: 1 })).toBe(false);
   });
 });

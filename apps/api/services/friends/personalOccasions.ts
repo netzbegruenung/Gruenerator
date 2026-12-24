@@ -107,7 +107,7 @@ async function cardOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
 
 /**
  * Beiträge anderer seit `since`; die Mitgliedschaft prüft das Statement selbst.
- * Ohne `projectId` aus allen aktiven Projekten außer dem System-Projekt.
+ * Ohne `projectId` aus allen aktiven Projekten außer dem System-Projekt und archivierten.
  */
 export async function loadProjectPosts(q: {
   userId: string;
@@ -126,7 +126,8 @@ export async function loadProjectPosts(q: {
        JOIN group_content_shares s
          ON s.content_type = 'group_post' AND s.content_id = p.id::text AND s.group_id = p.group_id
        LEFT JOIN profiles a ON a.id = p.author_id
-      WHERE ($1::uuid IS NULL AND g.is_system IS NOT TRUE OR p.group_id = $1::uuid)
+      WHERE ($1::uuid IS NULL AND g.is_system IS NOT TRUE AND g.archived_at IS NULL
+             OR p.group_id = $1::uuid)
         AND p.author_id IS DISTINCT FROM $2::uuid
         AND p.body <> '' AND p.created_at >= $3::timestamptz
       ORDER BY p.created_at DESC

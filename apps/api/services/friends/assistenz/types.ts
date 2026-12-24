@@ -20,8 +20,10 @@ export interface BriefingEvent {
   title: string;
   /** `YYYY-MM-DD` (Berlin), heute oder morgen. */
   day: string;
-  /** „18:00“; null = ganztägig. */
+  /** „18:00“; null = ganztägig oder `running`. */
   clock: string | null;
+  /** Ein Termin mit Uhrzeit, der vor heute begann und noch läuft. */
+  running?: true;
 }
 
 /** Ein neuer Beitrag oder eine neue Datei; `key` ist der Fingerabdruck in `seen`. */

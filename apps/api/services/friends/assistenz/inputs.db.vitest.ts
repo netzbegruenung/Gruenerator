@@ -173,6 +173,16 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
     ]);
   });
 
+  it('lässt archivierte Projekte aus', async () => {
+    await post(PROJECT, ALEX, 1);
+    await pool.query(`UPDATE groups SET archived_at = NOW() WHERE id = $1`, [PROJECT]);
+    try {
+      expect(await keys()).toEqual([]);
+    } finally {
+      await pool.query(`UPDATE groups SET archived_at = NULL WHERE id = $1`, [PROJECT]);
+    }
+  });
+
   // Review Focus 3
   it('reicht mit Neuigkeiten bis zum letzten Briefing zurück', async () => {
     const six = await post(PROJECT, ALEX, 6);
@@ -267,6 +277,7 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
       events: [
         at('morgen', '2027-01-08T09:00:00Z'),
         at('heute', '2027-01-07T17:00:00Z'),
+        at('nachts', '2027-01-06T21:00:00Z', false, '2027-01-07T08:00:00Z'),
         at('ganz', '2027-01-07', true, '2027-01-08'),
         at('gestern', '2027-01-06', true, '2027-01-07'),
         at('später', '2027-01-09T09:00:00Z'),
@@ -275,6 +286,7 @@ describe.skipIf(!url)('Tagesbriefing: Eingaben', () => {
     });
     const inputs = await collect({ readCalendar: true });
     expect(inputs.events).toEqual([
+      { title: 'nachts', day: '2027-01-07', clock: null, running: true },
       { title: 'ganz', day: '2027-01-07', clock: null },
       { title: 'heute', day: '2027-01-07', clock: '18:00' },
       { title: 'morgen', day: '2027-01-08', clock: '10:00' },

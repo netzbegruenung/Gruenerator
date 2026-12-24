@@ -103,7 +103,7 @@ const worker = createIntervalWorker({
         const friendId = friendIdSchema.safeParse(row.friend_id);
         if (!friendId.success) continue;
         const result = await runFriendProactive(row.user_id, friendId.data, { now });
-        if (!result) continue;
+        if (!result || result === 'deferred') continue;
         log.info(`friend run user=${row.user_id} friend=${friendId.data} → ${result.outcome}`);
         // Sammlung, Auftrag oder Anbieter fehlen allen: nicht die ganze Liste
         // durchscheitern lassen. Der nächste Takt probiert es mit einer Person neu.

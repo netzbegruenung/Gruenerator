@@ -154,6 +154,12 @@ export const friendsContractRouter = s.router(friendsContract, {
       // ein Prüfmittel für Instanz-Admins, auch wenn Friends für alle offen ist.
       const force = args.body.force === true && (await isInstanceAdmin(user.id, user.email));
       const result = await runFriendProactive(user.id, args.params.friendId, { force });
+      if (result === 'deferred') {
+        return {
+          status: 409 as const,
+          body: { message: 'Ich antworte dir gerade noch. Versuch es gleich noch einmal.' },
+        };
+      }
       if (!result) {
         return {
           status: 409 as const,

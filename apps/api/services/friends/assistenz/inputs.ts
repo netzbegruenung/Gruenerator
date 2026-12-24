@@ -222,6 +222,7 @@ async function loadEvents(userId: string, day: string, now: Date) {
         title: oneLine(e.title),
         day: running ? day : start,
         clock: e.allDay || running ? null : berlinClock(new Date(e.start)),
+        ...(running && !e.allDay && { running: true as const }),
       };
     })
     .filter((e) => e.day <= tomorrow)

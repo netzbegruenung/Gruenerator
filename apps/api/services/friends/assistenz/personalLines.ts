@@ -69,9 +69,16 @@ const VAGUE_CLOCK = new RegExp(
   `(?<![\\p{L}])(halb\\s+(?:eins|${NUMBER_WORD})|viertel\\s+(?:vor|nach))`,
   'iu'
 );
-const NOTHING_OPEN = /\b(keine\s+(offenen\s+)?(Aufgaben|Karten)|nichts\s+(ist\s+|mehr\s+)?offen)/i;
-const NOTHING_DUE = /\b(keine\s+fälligen\s+(Aufgaben|Karten)|nichts\s+(ist\s+|mehr\s+)?fällig)/i;
-const NO_EVENTS = /\bkeine\s+Termine\b/i;
+/** „keine Aufgaben offen“, aber nicht „keine Aufgabe fällig“. */
+const NOTHING_OPEN =
+  /\b(keine[n]?\s+(offene[n]?\s+)?(Aufgaben?|Karten?)\b(?!\s+((ist|sind|heute|mehr)\s+)*fällig)|nichts\s+((ist|mehr|heute)\s+)*offen)/i;
+const NOTHING_DUE =
+  /\b(keine[n]?\s+(fällige[n]?\s+(Aufgaben?|Karten?)|(Aufgaben?|Karten?)\s+((ist|sind|heute|mehr)\s+)*fällig)|nichts\s+((ist|mehr|heute)\s+)*fällig)/i;
+const NO_EVENTS =
+  /\b(kein(e|en)?\s+((weiteren?|festen?|anderen?)\s+)?Termine?n?\b|ohne\s+Termine?n?\b|terminfrei|terminlich\s+(leer|frei))/i;
+/** „Heute steht nichts an“ meint Aufgaben und Termine. */
+const NOTHING_ON =
+  /\bnichts\s+((mehr|weiter|weiteres|besonderes|großes|dringendes)\s+)?an(?!\p{L})/iu;
 
 const outputSchema = z.object({
   intro: z.string(),
@@ -94,7 +101,9 @@ export interface ValidationContext {
   eventsToday: number;
   /** Uhrzeiten der Termine („18:00“). */
   clocks: readonly string[];
-  unreadable: BriefingInputs['unreadable'];
+  /** Eingeschaltet und vollständig gelesen: nur dann darf „nichts“ behauptet werden. */
+  boardsRead: boolean;
+  calendarRead: boolean;
   allowRecap: boolean;
   allowSuggestions: boolean;
 }
@@ -247,13 +256,16 @@ export function validatePersonalLines(
   if (invented) return { ok: false, error: `Zahl ${invented} steht nicht in den Eingaben.` };
   const count = wrongCount(prose, ctx);
   if (count) return { ok: false, error: `Die Anzahl „${count}“ stimmt nicht.` };
-  const boardsUnread = ctx.unreadable.includes('boards');
-  if ((ctx.openTasks > 0 || boardsUnread) && NOTHING_OPEN.test(prose))
+  const noneOpen = ctx.boardsRead && ctx.openTasks === 0;
+  const noneDue = ctx.boardsRead && ctx.dueToday === 0;
+  if (!noneOpen && NOTHING_OPEN.test(prose))
     return { ok: false, error: 'Sag nicht, auf den Boards sei nichts offen.' };
-  if ((ctx.dueToday > 0 || boardsUnread) && NOTHING_DUE.test(prose))
+  if (!noneDue && NOTHING_DUE.test(prose))
     return { ok: false, error: 'Sag nicht, es sei nichts fällig.' };
-  if ((ctx.events > 0 || ctx.unreadable.includes('kalender')) && NO_EVENTS.test(prose))
+  if (!(ctx.calendarRead && ctx.events === 0) && NO_EVENTS.test(prose))
     return { ok: false, error: 'Sag nicht, es gebe keine Termine.' };
+  if (!(noneDue && ctx.calendarRead && ctx.eventsToday === 0) && NOTHING_ON.test(prose))
+    return { ok: false, error: 'Sag nicht, es stehe nichts an.' };
 
   return { ok: true, value: { intro, ...leads, recap, basedOn, suggestions } };
 }
@@ -307,8 +319,10 @@ function personalPrompt(inputs: BriefingInputs, now: Date): string {
     );
   }
   if (unreadable.includes('boards')) lines.push('Boards: nicht (vollständig) lesbar');
+  else if (!cards) lines.push('Boards: ausgeschaltet');
   if (events) lines.push(`Termine heute: ${events.filter((e) => e.day === today).length}`);
   if (unreadable.includes('kalender')) lines.push('Kalender: nicht (vollständig) lesbar');
+  else if (!events) lines.push('Kalender: ausgeschaltet');
 
   lines.push(
     ...block(
@@ -320,12 +334,10 @@ function personalPrompt(inputs: BriefingInputs, now: Date): string {
     ),
     ...block(
       'Termine',
-      (events ?? [])
-        .slice(0, PROMPT_LINES)
-        .map(
-          (e) =>
-            `- ${e.day === today ? 'heute' : 'morgen'} ${e.clock ?? 'ganztägig'}: ${oneLine(e.title)}`
-        )
+      (events ?? []).slice(0, PROMPT_LINES).map((e) => {
+        if (e.running) return `- läuft noch: ${oneLine(e.title)}`;
+        return `- ${e.day === today ? 'heute' : 'morgen'} ${e.clock ?? 'ganztägig'}: ${oneLine(e.title)}`;
+      })
     ),
     ...block(
       'Neu in Projekten und Ordnern',
@@ -375,7 +387,8 @@ export async function generatePersonalLines(
     events: inputs.events?.length ?? 0,
     eventsToday: inputs.events?.filter((e) => e.day === today).length ?? 0,
     clocks: inputs.events?.flatMap((e) => e.clock ?? []) ?? [],
-    unreadable: inputs.unreadable,
+    boardsRead: inputs.cards !== null && !inputs.unreadable.includes('boards'),
+    calendarRead: inputs.events !== null && !inputs.unreadable.includes('kalender'),
     allowRecap: recapAllowed(inputs),
     allowSuggestions: suggestionsAllowed(inputs),
   };

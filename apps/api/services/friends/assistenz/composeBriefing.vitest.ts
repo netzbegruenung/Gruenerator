@@ -232,6 +232,12 @@ describe('composeBriefing', () => {
     expect(md).toContain('- ganztägig: Klausur\n- morgen 19:00 Stammtisch');
   });
 
+  it('zeigt einen Termin von gestern, der noch läuft, nicht als ganztägig', () => {
+    const md = compose({ events: [{ ...event('Nachtsitzung', null), running: true }] }).markdown;
+    expect(md).toContain('- läuft noch: Nachtsitzung');
+    expect(md).not.toContain('ganztägig');
+  });
+
   it('führt LV und Partei vor dem Lagebild und nach Land', () => {
     const md = compose({
       locale: 'de-AT',

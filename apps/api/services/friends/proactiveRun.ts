@@ -163,12 +163,13 @@ export async function appendMessage({
 /**
  * Ein Lauf für eine Person und einen Friend. Wirft nicht: ein Fehler landet als
  * `failed` im Ledger und ist nach seiner Wartezeit neu versuchbar (`failedRunDue`).
+ * `deferred`: ein Turn läuft gerade, der Lauf wartet; `null`: kein Lauf.
  */
 export async function runFriendProactive(
   userId: string,
   friendId: FriendId,
   opts: { now?: Date; force?: boolean } = {}
-): Promise<FriendRunResult | null> {
+): Promise<FriendRunResult | 'deferred' | null> {
   const now = opts.now ?? new Date();
   const day = berlinDay(now);
 
@@ -180,19 +181,21 @@ export async function runFriendProactive(
   if (!existing && !(daily && (await getFriendPrefs(userId, friendId)).proactive)) return null;
   const attempt = await claim(userId, friendId, day, opts.force === true);
   if (attempt === null) return null;
-  // Erst nach dem Claim: sonst legte jeder weitere Aufruf am selben Tag einen
-  // gelöschten Chat wieder an.
-  const thread = existing ?? (await ensureFriendThread(userId, friendId));
+  let thread = existing;
 
   const fail = async (reason: string, shared = false): Promise<FriendRunResult> => {
     const result = await finish(userId, friendId, day, 'failed', reason);
-    if (!shared && attempt >= MAX_ATTEMPTS) {
+    // Ohne Chat gäbe es niemanden, dem man die Pause sagen könnte.
+    if (!shared && attempt >= MAX_ATTEMPTS && thread) {
       await pauseAfterFailures(userId, friendId, thread, reason);
     }
     return { ...result, shared };
   };
 
   try {
+    // Erst nach dem Claim: sonst legte jeder weitere Aufruf am selben Tag einen
+    // gelöschten Chat wieder an.
+    thread ??= await ensureFriendThread(userId, friendId);
     const outcome = await FRIEND_RUNTIMES[friendId].compose({
       userId,
       friendId,
@@ -214,7 +217,7 @@ export async function runFriendProactive(
       // Das Briefing soll nicht ausfallen, weil die Person gerade schreibt.
       if (daily) {
         await deferRun(userId, friendId, day);
-        return null;
+        return 'deferred';
       }
       // `seen` bleibt leer: die Posts hat die Person nie zu sehen bekommen.
       return await finish(

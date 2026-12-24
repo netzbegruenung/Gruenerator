@@ -1,12 +1,14 @@
 import { friendsContract } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { isInstanceAdmin, listFriendSummaries } = vi.hoisted(() => ({
+const { isInstanceAdmin, listFriendSummaries, runFriendProactive } = vi.hoisted(() => ({
   isInstanceAdmin: vi.fn(),
+  runFriendProactive: vi.fn(),
   listFriendSummaries: vi.fn(),
 }));
 
 vi.mock('../../utils/adminAuthz.js', () => ({ isInstanceAdmin }));
+vi.mock('../../services/friends/proactiveRun.js', () => ({ runFriendProactive }));
 vi.mock('../../services/friends/friendThread.js', () => ({
   listFriendSummaries,
   ensureFriendThread: vi.fn(),
@@ -81,6 +83,15 @@ describe('Zugang je Friend', () => {
   it('ignoriert unbekannte Ids in known', async () => {
     isInstanceAdmin.mockResolvedValue(true);
     expect(await listedIds({ known: 'social,zukunft' })).toEqual(['social']);
+  });
+
+  it('sagt beim Lauf von Hand, ob ein Turn läuft', async () => {
+    isInstanceAdmin.mockResolvedValue(true);
+    runFriendProactive.mockResolvedValueOnce('deferred');
+    expect(await call('run')).toEqual({
+      status: 409,
+      body: { message: 'Ich antworte dir gerade noch. Versuch es gleich noch einmal.' },
+    });
   });
 
   it('nennt Groala nie ohne known', async () => {

@@ -132,6 +132,7 @@ function taskLine(card: MyOpenCard, today: string, locale: BriefingLocale): stri
 }
 
 function eventLine(event: BriefingEvent, today: string): string {
+  if (event.running) return `- läuft noch: ${safeText(event.title)}`;
   const prefix = event.day === today ? '' : 'morgen ';
   return event.clock
     ? `- ${prefix}${event.clock} ${safeText(event.title)}`
