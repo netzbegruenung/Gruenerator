@@ -1,5 +1,8 @@
 mod chrome;
 mod computer_use;
+// The commands that use it follow with the capture.
+#[allow(dead_code)]
+mod meeting;
 mod ota;
 mod session;
 
