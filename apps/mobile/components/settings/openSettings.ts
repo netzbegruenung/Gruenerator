@@ -15,7 +15,7 @@ export type SettingsPage =
   | 'konto-loeschen';
 
 /** A Friend's settings, and the pickers its main page opens. */
-export type FriendSettingsPane = 'uhrzeit' | 'projekt' | 'landesverband';
+export type FriendSettingsPane = 'uhrzeit' | 'projekt' | 'landesverband' | 'ordner' | 'konnektor';
 
 export function settingsHref(page?: SettingsPage): Href {
   return (page ? `/einstellungen/${page}` : '/einstellungen') as Href;

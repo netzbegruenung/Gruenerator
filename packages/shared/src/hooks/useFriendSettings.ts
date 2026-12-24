@@ -7,6 +7,7 @@
  * `friendFallbacks` sagt, welcher Wert dann gilt und woher er kommt.
  */
 import {
+  type FriendCloudFolder,
   type FriendId,
   type FriendLandesverband,
   type FriendProjectDefaultsBody,
@@ -32,6 +33,10 @@ export interface FriendFallbacks {
   /** Nur ein Projekt gibt einen Account vor, die Rollen kennen keinen. */
   account: string | null;
 }
+
+/** Eine Kennung je Ordner, für Auswahllisten: dieselbe Verbindung kann mehrere Ordner haben. */
+export const friendFolderKey = (folder: FriendCloudFolder) =>
+  `${folder.connectionId}|${folder.path}`;
 
 /** Was gilt, wenn das eigene Feld leer bleibt: erst das Projekt, dann die Rollen. */
 export function friendFallbacks(settings: FriendSettingsResponse): FriendFallbacks {

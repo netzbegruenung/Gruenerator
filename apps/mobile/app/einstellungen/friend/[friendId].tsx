@@ -14,6 +14,8 @@ const PANE_TITLES: Record<FriendSettingsPane, string> = {
   uhrzeit: getSettingsEntry('friends.social.uhrzeit').title,
   projekt: getSettingsEntry('friends.social.projekt').title,
   landesverband: getSettingsEntry('friends.social.landesverband').title,
+  ordner: getSettingsEntry('friends.social.ordner').title,
+  konnektor: getSettingsEntry('friends.social.konnektor').title,
 };
 
 function isPane(value: string | undefined): value is FriendSettingsPane {

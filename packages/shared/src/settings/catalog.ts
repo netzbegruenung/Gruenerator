@@ -417,6 +417,42 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Auch an Posts von heute vor einem Jahr erinnern',
   },
   {
+    id: 'friends.social.boards',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Boards und Projekt',
+    description:
+      'Für die tägliche Nachricht: deine Karten, die in den nächsten Tagen fällig sind, und neue Beiträge im gewählten Projekt',
+  },
+  {
+    id: 'friends.social.ordner',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Ordner',
+    description:
+      'Für die tägliche Nachricht: neue Dateien in höchstens fünf Ordnern. Gelesen werden nur Name und Datum, nicht der Inhalt',
+  },
+  {
+    id: 'friends.social.kalender',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Kalender',
+    description:
+      'Für die tägliche Nachricht: Termine der nächsten drei Tage aus deinen verbundenen Kalendern',
+  },
+  {
+    id: 'friends.social.konnektor',
+    tab: 'friends',
+    adminOnly: true,
+    platforms: BOTH,
+    title: 'Konnektor im Chat',
+    description:
+      'Den nutzt er im Chat, solange du keinen anderen mit @ erwähnst. Die tägliche Nachricht liest keine Konnektoren',
+  },
+  {
     id: 'friends.social.ton',
     tab: 'friends',
     adminOnly: true,

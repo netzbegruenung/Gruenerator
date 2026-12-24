@@ -33,6 +33,10 @@ const body = (over: Partial<FriendSettingsResponse> = {}): FriendSettingsRespons
   tone: 'locker',
   postsFor: null,
   account: null,
+  readBoards: false,
+  cloudFolders: [],
+  readCalendar: false,
+  connectorId: null,
   pausedReason: null,
   suggestions: { landesverband: 'BY', postsFor: ['Ortsverband Alfter'] },
   project: null,
@@ -141,6 +145,44 @@ describe('GrueneratorFriendsSettings', () => {
         account: '@fraktion_hennef',
         landesverband: 'NRW',
       })
+    );
+  });
+
+  it('hides the own-content rows on an older server', async () => {
+    server.use(http.get(SETTINGS, () => HttpResponse.json(body())));
+    renderWithProviders(<GrueneratorFriendsSettings />);
+
+    await screen.findByRole('switch', { name: 'Sharepic-Entwurf mitschicken' });
+    expect(screen.queryByRole('switch', { name: 'Boards und Projekt lesen' })).toBeNull();
+  });
+
+  it('adds a folder without its label, and says when no calendar is connected', async () => {
+    let sent: unknown = null;
+    const sources = {
+      cloudFolders: [
+        { connectionId: 'w1', path: '', label: 'Kampagne' },
+        { connectionId: 'od', path: 'Presse', label: 'OneDrive: Presse' },
+      ],
+      calendarConnected: false,
+      connectors: [{ id: HENNEF, name: 'Typeform' }],
+    };
+    const chosen = [{ connectionId: 'w1', path: '' }];
+    server.use(
+      http.get(SETTINGS, () => HttpResponse.json(body({ sources, cloudFolders: chosen }))),
+      http.put(SETTINGS, async ({ request }) => {
+        sent = await request.json();
+        return HttpResponse.json(body({ sources }));
+      })
+    );
+    const { user, container } = renderWithProviders(<GrueneratorFriendsSettings />);
+
+    expect(await screen.findByText(/Noch kein Kalender verbunden/)).toBeInTheDocument();
+    expect(screen.getByRole('switch', { name: 'Kalender lesen' })).toBeDisabled();
+    expect(await axe(container)).toHaveNoViolations();
+
+    await user.click(screen.getByText('OneDrive: Presse'));
+    await waitFor(() =>
+      expect(sent).toEqual({ cloudFolders: [...chosen, { connectionId: 'od', path: 'Presse' }] })
     );
   });
 
