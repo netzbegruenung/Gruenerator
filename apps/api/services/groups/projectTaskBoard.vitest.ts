@@ -87,6 +87,15 @@ describe('openBoardTasks', () => {
     expect(tasks[1]).toMatchObject({ assignees: ['Jo'], mine: false });
   });
 
+  it('leaves out archived cards, whatever column they are in', () => {
+    const b = board([
+      { [FIELD_IDS.TITLE]: 'Archiviert', [FIELD_IDS.STATUS]: 'status-todo' },
+      { [FIELD_IDS.TITLE]: 'Offen', [FIELD_IDS.STATUS]: 'status-todo' },
+    ]);
+    b.rows[0] = { ...b.rows[0]!, archivedAt: '2026-12-01T00:00:00.000Z' };
+    expect(openBoardTasks(b, ME).map((t) => t.title)).toEqual(['Offen']);
+  });
+
   it('has no tasks on a whiteboard', () => {
     expect(openBoardTasks(board([{ [FIELD_IDS.TITLE]: 'x' }], 'whiteboard'), ME)).toEqual([]);
   });
