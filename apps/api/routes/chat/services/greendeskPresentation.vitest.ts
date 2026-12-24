@@ -28,6 +28,9 @@ vi.mock('../../../database/services/DrizzleService.js', () => ({
 
 const { runDocGeneration } = await import('./artifactGeneration.js');
 
+const { parsePresentationStructure } =
+  await import('../../../services/presentations/PresentationGenerationService.js');
+
 const deck = (body: string) => ({
   title: 'Sommerfest 2027',
   slides: [
@@ -77,6 +80,13 @@ describe('a presentation without a party', () => {
     expect(slides.map((s) => s.get('title'))).toEqual(['Sommerfest 2027', 'Aufgaben']);
     const body = ydoc.getXmlFragment(bodyFragmentKey(String(slides[1].get('id'))));
     expect(fragmentToMarkdown(body)).toContain('Einladung');
+  });
+
+  it('turns a line break the model escaped twice into a real one', () => {
+    const raw = JSON.stringify(deck(String.raw`**Kern**\n\n- Einladung\n- $\nabla$`));
+    expect(parsePresentationStructure(raw)?.slides[1].body).toBe(
+      ['**Kern**', '', '- Einladung', String.raw`- $\nabla$`].join('\n')
+    );
   });
 
   it('is not created with an empty slide', async () => {

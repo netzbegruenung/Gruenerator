@@ -153,7 +153,8 @@ export function parsePresentationStructure(content: string): PresentationStructu
         .map((s) => ({
           layout: slideLayoutSchema.safeParse(s.layout).success ? s.layout : 'content',
           title: String(s.title),
-          body: typeof s.body === 'string' ? s.body : '',
+          // Some models escape the line break twice; before a lowercase letter it is LaTeX (\nabla).
+          body: typeof s.body === 'string' ? s.body.replace(/\\n(?![a-z])/g, '\n') : '',
           notes: typeof s.notes === 'string' ? s.notes : '',
         }));
       if (slides.length === 0) return null;
