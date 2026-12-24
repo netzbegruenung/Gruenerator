@@ -23,6 +23,7 @@ import {
 import { extractSlugSuffix, sortByUsage } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { isQdrantUnavailableError } from '../../database/services/QdrantService/operations/batchOperations.js';
@@ -44,6 +45,7 @@ import { attachWolkeFolderToNotebook } from '../../services/notebook/notebookWol
 import { listPublicNotebooksForViewer } from '../../services/notebook/publicNotebookListing.js';
 import { createNotification } from '../../services/notifications/NotificationService.js';
 import { getUsageMap } from '../../services/usage/ItemUsageService.js';
+import { PUBLIC_CONTENT_DISABLED } from '../../services/user/personVisibility.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
@@ -630,6 +632,9 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       // mint an orphan — listed in „Öffentlich" but access-denied for
       // non-owners — the same invariant setShareMode enforces when stepping
       // share_mode down. So reject is_public at create time.
+      if (is_public === true && !CURRENT_PRODUCT.publicContent) {
+        return { status: 403 as const, body: { error: PUBLIC_CONTENT_DISABLED } };
+      }
       if (is_public === true) {
         return {
           status: 400 as const,
@@ -801,6 +806,10 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       const existingCollection = await notebookHelper.getNotebookCollection(collectionId);
       if (!existingCollection) {
         return { status: 404 as const, body: { error: 'Notebook collection not found' } };
+      }
+
+      if (is_public === true && !CURRENT_PRODUCT.publicContent) {
+        return { status: 403 as const, body: { error: PUBLIC_CONTENT_DISABLED } };
       }
 
       const isOwner = existingCollection.user_id === userId;

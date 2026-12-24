@@ -1,5 +1,7 @@
 import { randomUUID } from 'crypto';
 
+import { getProduct } from '@gruenerator/shared/products';
+
 import { createLogger } from './logger.js';
 import { SITE_ROLE_SQL } from './siteRoleSql.js';
 import { SITE_ROOM_PREFIX, siteIdFromRoom } from './siteRooms.js';
@@ -13,6 +15,11 @@ import type {
 } from './types.js';
 
 const log = createLogger('HocuspocusAuth');
+
+/** Unrelated organisations share a Greendesk instance: a public chat opens nothing there. */
+const PUBLIC_CONTENT = getProduct(
+  process.env.PRODUCT === 'greendesk' ? 'greendesk' : 'gruenerator'
+).publicContent;
 
 const GRANTED_BY_SHARE_LINK = 'auto:share_link';
 const SESSION_CHECK_TIMEOUT_MS = 5000;
@@ -305,7 +312,7 @@ export class AuthService {
         )
       ).length === 0;
     const hasDirectPermission = thread.permissions && userId in thread.permissions;
-    const isPublic = thread.is_public;
+    const isPublic = PUBLIC_CONTENT && thread.is_public;
 
     if (isOwner || hasDirectPermission || isPublic) {
       const userResult = await this.db('SELECT display_name FROM profiles WHERE id = $1', [userId]);

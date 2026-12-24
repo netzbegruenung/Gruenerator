@@ -21,8 +21,10 @@
  * `planNotebookVisibility` ist rein und liefert das, was das Werkzeug VOR der
  * Karte prüfen kann; `applyNotebookVisibility` schreibt.
  */
+import { CURRENT_PRODUCT } from '../../config/product.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { removeAllGroupShares } from '../groups/groupShareWriter.js';
+import { PUBLIC_CONTENT_DISABLED } from '../user/personVisibility.js';
 
 import type {
   NotebookCollection,
@@ -64,6 +66,9 @@ export function planNotebookVisibility(
   if (patch.edit_policy !== undefined) updates.edit_policy = patch.edit_policy;
 
   if (patch.is_public === true) {
+    if (!CURRENT_PRODUCT.publicContent) {
+      return { ok: false, status: 403, error: PUBLIC_CONTENT_DISABLED };
+    }
     if (collection.moderation === 'removed') {
       return {
         ok: false,
