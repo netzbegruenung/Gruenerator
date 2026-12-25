@@ -196,6 +196,22 @@ export const CATALOG: ToolCatalogEntry[] = [
     keywords: ['meeting', 'sitzung', 'aufnahme', 'aufnehmen', 'mitschrift', 'protokoll'],
   },
   {
+    id: 'tool-terminumfragen',
+    title: 'Terminumfragen',
+    subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
+    path: '/meetings/termine',
+    icon: nav('meetings'),
+    keywords: [
+      'terminumfrage',
+      'termin',
+      'termine',
+      'umfrage',
+      'terminfindung',
+      'nuudel',
+      'doodle',
+    ],
+  },
+  {
     id: 'tool-voice',
     title: 'Grünerator Voice',
     subtitle: 'Anrufbeantworter, Vorlesefassung & Audiodeskription',

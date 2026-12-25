@@ -372,6 +372,20 @@ const MeetingPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/MeetingPage');
   return { default: withAdminToolGate(Page) };
 });
+// Terminumfragen: listing and editing sits behind the gate, answering does not.
+const PollsPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/termine/PollsPage');
+  return { default: withAdminToolGate(Page) };
+});
+const NewPollPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/termine/NewPollPage');
+  return { default: withAdminToolGate(Page) };
+});
+const EditPollPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/termine/EditPollPage');
+  return { default: withAdminToolGate(Page) };
+});
+const PollPage = lazy(() => import('../features/meetings/termine/PollPage'));
 const SharedVideoPage = lazy(() => import('../features/subtitler/components/SharedVideoPage'));
 const SharedMediaPage = lazy(() => import('../features/shared-media/SharedMediaPage'));
 const SharedChatPage = lazy(() => import('../features/chat/SharedChatPage'));
@@ -1072,6 +1086,32 @@ const standardRoutes: RouteConfig[] = [
     title: 'Auswertung',
     component: EvaluationPage,
     layoutMode: 'rail',
+  },
+  {
+    path: '/meetings/termine',
+    title: 'Terminumfragen',
+    component: PollsPage,
+    layoutMode: 'sidebarOnly',
+  },
+  {
+    path: '/meetings/termine/neu',
+    title: 'Neue Terminumfrage',
+    component: NewPollPage,
+    layoutMode: 'sidebarOnly',
+  },
+  // The link that is sent around. The API answers 401 unless guests may answer.
+  {
+    path: '/termine/:token',
+    title: 'Terminumfrage',
+    component: PollPage,
+    public: true,
+    layoutMode: 'noChrome',
+  },
+  {
+    path: '/termine/:token/bearbeiten',
+    title: 'Terminumfrage bearbeiten',
+    component: EditPollPage,
+    layoutMode: 'sidebarOnly',
   },
   { path: '/meetings/:slug/pruefen', component: MeetingReviewPage, layoutMode: 'rail' },
   { path: '/meetings/:slug', component: MeetingPage, layoutMode: 'rail' },
