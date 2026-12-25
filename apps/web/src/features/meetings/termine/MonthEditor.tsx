@@ -3,6 +3,7 @@ import { Button, Calendar, Input } from '@gruenerator/ui';
 import { PiPlus, PiX } from 'react-icons/pi';
 
 import { useAuthStore } from '../../../stores/authStore';
+import { ErrorText } from '../components/ErrorText';
 
 import {
   copyTimes,
@@ -132,11 +133,7 @@ export function MonthEditor({
                               <PiX aria-hidden />
                             </Button>
                           </div>
-                          {problem && (
-                            <p role="alert" className="m-0 text-sm text-red-700 dark:text-red-400">
-                              {problem}
-                            </p>
-                          )}
+                          {problem && <ErrorText className="text-sm">{problem}</ErrorText>}
                           {isDouble && (
                             <p className="m-0 text-sm text-muted-foreground">
                               Doppelt, zählt nur einmal.

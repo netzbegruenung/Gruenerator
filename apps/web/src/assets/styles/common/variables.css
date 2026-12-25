@@ -1,287 +1,283 @@
 :root {
-  --editor-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
-  --editor-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
-  /* Tell the browser which scheme native UI (scrollbars, form controls,
+    --editor-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --editor-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+    /* Tell the browser which scheme native UI (scrollbars, form controls,
        date pickers, spellcheck) should render in. Bound to data-theme so the
        pre-paint script in index.html drives it with zero JS. */
-  color-scheme: light;
+    color-scheme: light;
 
-  /* Base Colors */
-  --black: #000000;
-  --white: #ffffff;
+    /* Base Colors */
+    --black: #000000;
+    --white: #ffffff;
 
-  /* Primary Color System (Phtalo Green) - Primary digital interaction color */
-  --primary-50: #f0f8f4;
-  --primary-100: #d8f0e6;
-  --primary-200: #b1e0c9; /* Jet stream */
-  --primary-300: #8ac9b0;
-  --primary-400: #6baa91;
-  --primary-500: #52907a;
-  --primary-600: #316049; /* Base "Deep moss green" color */
-  --primary-700: #285040;
-  --primary-800: #1f3f33;
-  --primary-900: #1a332a;
-  --primary-950: #123624; /* Phtalo green */
+    /* Primary Color System (Phtalo Green) - Primary digital interaction color */
+    --primary-50: #F0F8F4;
+    --primary-100: #D8F0E6;
+    --primary-200: #B1E0C9;  /* Jet stream */
+    --primary-300: #8AC9B0;
+    --primary-400: #6BAA91;
+    --primary-500: #52907A;
+    --primary-600: #316049;  /* Base "Deep moss green" color */
+    --primary-700: #285040;
+    --primary-800: #1F3F33;
+    --primary-900: #1A332A;
+    --primary-950: #123624;  /* Phtalo green */
 
-  /* Secondary Color System ("Eucalyptus") */
-  --secondary-50: #f0f4f3;
-  --secondary-100: #d5e1dc;
-  --secondary-200: #bacec6;
-  --secondary-300: #a0bbb0;
-  --secondary-400: #85a899;
-  --secondary-500: #6a9583;
-  /* Eukalyptus, um 4 % Helligkeit abgedunkelt (war #5F8575). Weiß darauf
+    /* Secondary Color System ("Eucalyptus") */
+    --secondary-50: #F0F4F3;
+    --secondary-100: #D5E1DC;
+    --secondary-200: #BACEC6;
+    --secondary-300: #A0BBB0;
+    --secondary-400: #85A899;
+    --secondary-500: #6A9583;
+    /* Eukalyptus, um 4 % Helligkeit abgedunkelt (war #5F8575). Weiß darauf
        erreichte 4,12:1 und verfehlte damit 4,5:1 (WCAG 1.4.3) -- an dieser
        einen Stufe hingen Brand-Button, die Legacy-Buttons und
        jedes bg-secondary-600. Jetzt 4,65:1. Als Textfarbe auf Weiß
        (51x text-secondary-600) gilt derselbe Sprung. */
-  --secondary-600: #587c6d; /* Base "Eucalyptus" color */
-  --secondary-700: #445f54;
-  --secondary-800: #31453c;
-  --secondary-900: #1e2a25;
-  --secondary-950: #0b0f0d;
+    --secondary-600: #587C6D;  /* Base "Eucalyptus" color */
+    --secondary-700: #445F54;
+    --secondary-800: #31453C;
+    --secondary-900: #1E2A25;
+    --secondary-950: #0B0F0D;
 
-  /* Grey Color System */
-  --grey-50: #f9f9f9;
-  --grey-100: #efefef;
-  --grey-200: #dcdcdc;
-  --grey-300: #bdbdbd;
-  --grey-400: #989898;
-  --grey-500: #7c7c7c;
-  --grey-600: #656565;
-  --grey-700: #525252;
-  --grey-800: #3a3a3a;
-  --grey-900: #2e2e2e;
-  --grey-950: #262626;
+    /* Grey Color System */
+    --grey-50: #f9f9f9;
+    --grey-100: #efefef;
+    --grey-200: #dcdcdc;
+    --grey-300: #bdbdbd;
+    --grey-400: #989898;
+    --grey-500: #7c7c7c;
+    --grey-600: #656565;
+    --grey-700: #525252;
+    --grey-800: #3a3a3a;
+    --grey-900: #2e2e2e;
+    --grey-950: #262626;
 
-  /* Lesegrau für Text — themeabhängig. Ein fester Grauwert kann WCAG 1.4.3
+    /* Lesegrau für Text — themeabhängig. Ein fester Grauwert kann WCAG 1.4.3
        (4,5:1) nicht in beiden Modi erfüllen: hell braucht dunkler, dunkel
        heller. Dark-Wert im [data-theme="dark"]-Block. */
-  --grey-text-val: #616161;
+    --grey-text-val: #616161;
 
-  /* Die schwächere Textstufe, an der `text-grey-400` hängt (war --grey-400,
+    /* Die schwächere Textstufe, an der `text-grey-400` hängt (war --grey-400,
        #989898 = 2,89:1). Die Rampenstufe bleibt, wo sie ist — sie trägt auch
        Deaktiviert-Zustände und Ränder, und die sind von 1.4.3 ausgenommen.
        Hell ≥ 4,63:1 auch auf getönten Flächen (#efefef, #e9f2e6; das alte
        #767676 fiel dort auf 3,95:1, #6424), dunkel 5,99:1. Die reguläre
        Stufe darüber (#616161) bleibt dunkler, damit beide getrennt bleiben. */
-  --grey-text-weak-val: #6b6b6b;
+    --grey-text-weak-val: #6b6b6b;
 
-  /* Dark-mode elevation scale — near-black chrome, progressively lighter
+    /* Dark-mode elevation scale — near-black chrome, progressively lighter
        floating surfaces (mirrors ChatGPT's sidebar #171717 → card convention).
        Referenced by both dark blocks below so they stay in sync.
        0 chrome (sidebar/header) · 1 page background · 2 raised inline surface
        (tag chips, code blocks, button hover) · 3 floating surface (popover,
        dropdown, card). */
-  --dark-elevation-0: #171717;
-  --dark-elevation-1: #1a1a1a;
-  --dark-elevation-2: #242424;
-  --dark-elevation-3: #2a2a2a;
-  --dark-border-subtle: rgba(255, 255, 255, 0.1);
-  --dark-hover-overlay: rgba(255, 255, 255, 0.06);
+    --dark-elevation-0: #171717;
+    --dark-elevation-1: #1a1a1a;
+    --dark-elevation-2: #242424;
+    --dark-elevation-3: #2a2a2a;
+    --dark-border-subtle: rgba(255, 255, 255, 0.10);
+    --dark-hover-overlay: rgba(255, 255, 255, 0.06);
 
-  /* Neutral Color System ("Sand") - Backgrounds and subtle hover */
-  --neutral-500: #f8f4ec;
-  --neutral-600: #f5f1e9; /* Base "Sand" color */
-  --neutral-700: #e8e0d4;
+    /* Neutral Color System ("Sand") - Backgrounds and subtle hover */
+    --neutral-500: #f8f4ec;
+    --neutral-600: #F5F1E9;  /* Base "Sand" color */
+    --neutral-700: #e8e0d4;
 
-  /* Semantic color mapping based on brand guidelines */
-  --eucalyptus: var(--secondary-600); /* Eucalyptus - secondary color */
+    /* Semantic color mapping based on brand guidelines */
+    --eucalyptus: var(--secondary-600);  /* Eucalyptus - secondary color */
 
-  /* Legacy compatibility - maintaining old variable names */
-  --primary: var(--primary-600);
-  --klee: var(--primary-500);
-  --secondary: var(--secondary-600);
-  --sand: var(--neutral-600);
+    /* Legacy compatibility - maintaining old variable names */
+    --primary: var(--primary-600);
+    --klee: var(--primary-500);
+    --secondary: var(--secondary-600);
+    --sand: var(--neutral-600);
 
-  --weiß: var(--white);
-  --dunkelgruen: var(--primary-700);
-  --dunkelgruen-alt: var(--primary-800);
-  --error-red: #d32f2f;
+    --weiß: var(--white);
+    --dunkelgruen: var(--primary-700);
+    --dunkelgruen-alt: var(--primary-800);
+    --error-red: #D32F2F;
 
-  --backgroundgruen: var(--primary-50);
-  --backgroundgruen-dark: var(--primary-100);
-  --background-red-light: #f5e8e8; /* Very light red for preview mode */
-  --dunkelgrau: var(--grey-900);
-  --anthrazit: var(--grey-950);
+    --backgroundgruen: var(--primary-50);
+    --backgroundgruen-dark: var(--primary-100);
+    --background-red-light: #f5e8e8; /* Very light red for preview mode */
+    --dunkelgrau: var(--grey-900);
+    --anthrazit: var(--grey-950);
 
-  /* Semantic Color Variables - Theme-aware */
-  --background-color: var(--white);
-  --background-color-pure: var(--white);
-  --background-color-alt: var(--backgroundgruen);
-  --background-color-sand: var(--neutral-600);
-  --hover-color-alt: var(--secondary-50);
-  --font-color: var(--grey-800);
-  --font-color-green: var(--primary-600);
-  --font-color-h: var(--grey-800);
-  --font-color-h3: var(--grey-800);
-  --link-color: var(--primary-600);
-  --button-background-color: var(--grey-200);
-  --button-color: var(--primary-600);
-  --button-color-hover: var(--neutral-600);
-  --button-text-color: var(--black);
-  --button-hover-color: var(--secondary-50);
+    /* Semantic Color Variables - Theme-aware */
+    --background-color: var(--white);
+    --background-color-pure: var(--white);
+    --background-color-alt: var(--backgroundgruen);
+    --background-color-sand: var(--neutral-600);
+    --hover-color-alt: var(--secondary-50);
+    --font-color: var(--grey-800);
+    --font-color-green: var(--primary-600);
+    --font-color-h: var(--grey-800);
+    --font-color-h3: var(--grey-800);
+    --link-color: var(--primary-600);
+    --button-background-color: var(--grey-200);
+    --button-color: var(--primary-600);
+    --button-color-hover: var(--neutral-600);
+    --button-text-color: var(--black);
+    --button-hover-color: var(--secondary-50);
 
-  /* Desktop app bar backgrounds */
-  --bar-background: var(--secondary-50);
+    /* Desktop app bar backgrounds */
+    --bar-background: var(--secondary-50);
 
-  /* Nur die Farbe: Maße stehen in `@theme` (index.css), dort gewinnt sonst immer Hell. */
-  --shadow-sm-color: rgba(0, 0, 0, 0.05);
-  --shadow-md-color: rgba(0, 0, 0, 0.08);
-  --shadow-lg-color: rgba(0, 0, 0, 0.12);
-  --shadow-xl-color: rgba(0, 0, 0, 0.15);
-  --border-subtle: 1px solid rgba(0, 0, 0, 0.1);
+    /* Nur die Farbe: Maße stehen in `@theme` (index.css), dort gewinnt sonst immer Hell. */
+    --shadow-sm-color: rgba(0, 0, 0, 0.05);
+    --shadow-md-color: rgba(0, 0, 0, 0.08);
+    --shadow-lg-color: rgba(0, 0, 0, 0.12);
+    --shadow-xl-color: rgba(0, 0, 0, 0.15);
+    --border-subtle: 1px solid rgba(0, 0, 0, 0.1);
 
-  /* Overlay variables */
-  --overlay-dark-sm: rgba(0, 0, 0, 0.4);
-  --overlay-dark-md: rgba(0, 0, 0, 0.65);
-  --overlay-dark-lg: rgba(0, 0, 0, 0.85);
+    /* Overlay variables */
+    --overlay-dark-sm: rgba(0, 0, 0, 0.4);
+    --overlay-dark-md: rgba(0, 0, 0, 0.65);
+    --overlay-dark-lg: rgba(0, 0, 0, 0.85);
 
-  --spacing-xxsmall: 4px;
-  --spacing-xsmall: 8px;
-  --spacing-small: 12px;
-  --spacing-medium: 16px;
-  --spacing-large: 24px;
-  --spacing-xlarge: 32px;
-  --spacing-xxlarge: 48px;
+    --spacing-xxsmall: 4px;
+    --spacing-xsmall: 8px;
+    --spacing-small: 12px;
+    --spacing-medium: 16px;
+    --spacing-large: 24px;
+    --spacing-xlarge: 32px;
+    --spacing-xxlarge: 48px;
 
-  /* Responsive spacing multipliers */
-  --spacing-multiplier: 1;
-  --spacing-responsive-xxsmall: calc(var(--spacing-xxsmall) * var(--spacing-multiplier));
-  --spacing-responsive-xsmall: calc(var(--spacing-xsmall) * var(--spacing-multiplier));
-  --spacing-responsive-small: calc(var(--spacing-small) * var(--spacing-multiplier));
-  --spacing-responsive-medium: calc(var(--spacing-medium) * var(--spacing-multiplier));
-  --spacing-responsive-large: calc(var(--spacing-large) * var(--spacing-multiplier));
-  --spacing-responsive-xlarge: calc(var(--spacing-xlarge) * var(--spacing-multiplier));
-  --spacing-responsive-xxlarge: calc(var(--spacing-xxlarge) * var(--spacing-multiplier));
+    /* Responsive spacing multipliers */
+    --spacing-multiplier: 1;
+    --spacing-responsive-xxsmall: calc(var(--spacing-xxsmall) * var(--spacing-multiplier));
+    --spacing-responsive-xsmall: calc(var(--spacing-xsmall) * var(--spacing-multiplier));
+    --spacing-responsive-small: calc(var(--spacing-small) * var(--spacing-multiplier));
+    --spacing-responsive-medium: calc(var(--spacing-medium) * var(--spacing-multiplier));
+    --spacing-responsive-large: calc(var(--spacing-large) * var(--spacing-multiplier));
+    --spacing-responsive-xlarge: calc(var(--spacing-xlarge) * var(--spacing-multiplier));
+    --spacing-responsive-xxlarge: calc(var(--spacing-xxlarge) * var(--spacing-multiplier));
 
-  /* Container max-width variable */
-  --container-max-width: 1200px;
+    /* Container max-width variable */
+    --container-max-width: 1200px;
 
-  /* Layout Dimensions */
-  --header-height: 48px;
-  --titlebar-height: 40px;
-  --sidebar-collapsed-width: 56px;
-  --sidebar-expanded-width: 240px;
+    /* Layout Dimensions */
+    --header-height: 48px;
+    --titlebar-height: 40px;
+    --sidebar-collapsed-width: 56px;
+    --sidebar-expanded-width: 240px;
 
-  /* Safe Area - computed from layout dimensions */
-  --safe-area-top: var(--header-height);
+    /* Safe Area - computed from layout dimensions */
+    --safe-area-top: var(--header-height);
 
-  --interactive-accent-color: var(--secondary-600);
-  --font-color-disabled: var(--grey-400);
-  --font-color-secondary: var(--grey-text-val);
-  --font-color-muted: var(--grey-text-val);
-  --border-color-disabled: var(--grey-200);
-  --border-color: var(--grey-200);
-  --success-color: var(--klee);
-  --button-primary-color: var(--white);
-  --button-border-radius: 8px;
+    --interactive-accent-color: var(--secondary-600);
+    --font-color-disabled: var(--grey-400);
+    --font-color-secondary: var(--grey-text-val);
+    --font-color-muted: var(--grey-text-val);
+    --border-color-disabled: var(--grey-200);
+    --border-color: var(--grey-200);
+    --success-color: var(--klee);
+    --button-primary-color: var(--white);
+    --button-border-radius: 8px;
 
-  /* Canva-Layout Editor Surfaces — reuse existing tokens where a flipping
+    /* Canva-Layout Editor Surfaces — reuse existing tokens where a flipping
        equivalent exists; warm-sand literals only where the palette has none.
        Mirrors packages/canvas-editor/src/styles/variables.css — keep in sync.
        See packages/canvas-editor/CLAUDE.md */
-  --editor-bg: var(--background-color-sand); /* neutral-600 → grey-950 */
-  --editor-surface-hover: var(--hover-color-alt); /* secondary-50 → grey-700 */
-  --editor-text: var(--font-color); /* grey-800 → neutral-600 */
-  --editor-accent: var(--primary-500);
-  --editor-active-fg: var(--primary-600);
-  --editor-active-bg: var(--primary-100);
-  --editor-switch-off: var(--grey-300);
-  --editor-switch-thumb-on: var(--background-color);
-  --editor-switch-thumb-off: var(--background-color);
-  --editor-active-soft: var(--primary-50);
-  --editor-stack-back: var(--primary-300);
-  --editor-stack-mid: var(--primary-200);
-  --editor-green-deep: #00553b; /* brand deep green — no palette equivalent */
-  --editor-menubar-gradient: linear-gradient(
-    90deg,
-    var(--editor-green-deep) 0%,
-    #3e7d63 55%,
-    #6ba88c 100%
-  );
-  --editor-topbar-height: 56px;
-  /* Height of the editor's root, against which ggraphic positions its chrome
+    --editor-bg: var(--background-color-sand);       /* neutral-600 → grey-950 */
+    --editor-surface-hover: var(--hover-color-alt);  /* secondary-50 → grey-700 */
+    --editor-text: var(--font-color);                /* grey-800 → neutral-600 */
+    --editor-accent: var(--primary-500);
+    --editor-active-fg: var(--primary-600);
+    --editor-active-bg: var(--primary-100);
+    --editor-switch-off: var(--grey-300);
+    --editor-switch-thumb-on: var(--background-color);
+    --editor-switch-thumb-off: var(--background-color);
+    --editor-active-soft: var(--primary-50);
+    --editor-stack-back: var(--primary-300);
+    --editor-stack-mid: var(--primary-200);
+    --editor-green-deep: #00553B;                    /* brand deep green — no palette equivalent */
+    --editor-menubar-gradient: linear-gradient(90deg, var(--editor-green-deep) 0%, #3E7D63 55%, #6BA88C 100%);
+    --editor-topbar-height: 56px;
+    /* Height of the editor's root, against which ggraphic positions its chrome
        (sidebar, panel, bottom bar) since alpha.2. The editor's default. */
-  --editor-height: 100dvh;
-  --editor-canvas-bg: #efede8;
-  /* Whiteboard-Grund und Punktraster: bleiben in beiden Modi hell, weil Element-Farben Dokumentdaten sind. */
-  --editor-board-ground: #fafaf9;
-  --editor-board-grid: rgba(0, 0, 0, 0.18);
-  --editor-surface: #ffffff;
-  --editor-inset: #faf9f5;
-  --editor-tile: #f4f2ec;
-  --editor-canvas-hover: #e2e0d9;
-  --editor-border: #e9e7e0;
-  --editor-border-soft: #e4e2da;
-  --editor-border-strong: #dbd9d0;
-  --editor-text-secondary: #4b4a45;
-  /* Warmgrau, abgedunkelt (war #84827A, 3,85:1 auf --editor-surface/weiß).
+    --editor-height: 100dvh;
+    --editor-canvas-bg: #EFEDE8;
+    /* Whiteboard-Grund und Punktraster: bleiben in beiden Modi hell, weil Element-Farben Dokumentdaten sind. */
+    --editor-board-ground: #fafaf9;
+    --editor-board-grid: rgba(0, 0, 0, 0.18);
+    --editor-surface: #FFFFFF;
+    --editor-inset: #FAF9F5;
+    --editor-tile: #F4F2EC;
+    --editor-canvas-hover: #E2E0D9;
+    --editor-border: #E9E7E0;
+    --editor-border-soft: #E4E2DA;
+    --editor-border-strong: #DBD9D0;
+    --editor-text-secondary: #4B4A45;
+    /* Warmgrau, abgedunkelt (war #84827A, 3,85:1 auf --editor-surface/weiß).
        Jetzt 5,49:1 auf --editor-surface, mindestens 4,91:1 auf --editor-tile.
        Die dunkle Fassung (#B5B5B5) steht auf #1e1e1e bei 8,13:1.
        editorMutedContrast.vitest.ts rechnet nach. */
-  --editor-text-muted: #6b6962;
-  --editor-placeholder: #9a988f;
-  /* Eukalyptus-Akzent (Links, Rahmen-Icons) und Fehlerkasten. */
-  --editor-secondary-fg: var(--secondary-600);
-  --editor-danger-fg: var(--error-red);
-  --editor-danger-bg: #fef2f2;
-  /* Formen-Vorschau in Tanne: auf dunkler Fläche unlesbar, dort Eukalyptus. */
-  --editor-primary-preview: #005538;
-  --editor-control-border: var(--grey-200);
-  --editor-control-bg: transparent;
-  --editor-control-bg-hover: transparent;
-  --editor-icon-button-bg: var(--background-color-pure);
-  --editor-icon-button-bg-hover: var(--grey-50);
-  --editor-icon-button-fg: var(--secondary-600);
-  --editor-icon-button-shadow: var(--shadow-md);
+    --editor-text-muted: #6B6962;
+    --editor-placeholder: #9A988F;
+    /* Eukalyptus-Akzent (Links, Rahmen-Icons) und Fehlerkasten. */
+    --editor-secondary-fg: var(--secondary-600);
+    --editor-danger-fg: var(--error-red);
+    --editor-danger-bg: #FEF2F2;
+    /* Formen-Vorschau in Tanne: auf dunkler Fläche unlesbar, dort Eukalyptus. */
+    --editor-primary-preview: #005538;
+    --editor-control-border: var(--grey-200);
+    --editor-control-bg: transparent;
+    --editor-control-bg-hover: transparent;
+    --editor-icon-button-bg: var(--background-color-pure);
+    --editor-icon-button-bg-hover: var(--grey-50);
+    --editor-icon-button-fg: var(--secondary-600);
+    --editor-icon-button-shadow: var(--shadow-md);
 
-  /* Scrollbar variables */
-  --scrollbar-track-color: var(--background-color-alt);
-  --scrollbar-thumb-color: var(--grey-600);
-  --scrollbar-thumb-hover-color: var(--grey-700);
+    /* Scrollbar variables */
+    --scrollbar-track-color: var(--background-color-alt);
+    --scrollbar-thumb-color: var(--grey-600);
+    --scrollbar-thumb-hover-color: var(--grey-700);
 
-  /* Card Styles */
-  --card-border-radius-small: 8px;
-  --card-border-radius-medium: 12px;
-  --card-border-radius-large: 16px;
-  --card-shadow-none: none;
-  --card-shadow-subtle: var(--shadow-sm);
-  --card-shadow-elevated: var(--shadow-md);
-  --card-shadow-floating: var(--shadow-lg);
-  --card-shadow-dramatic: var(--shadow-xl);
-  --card-background: var(--background-color);
-  --card-background-alt: var(--background-color-alt);
-  --card-border: var(--border-subtle);
-  --card-hover-shadow: var(--shadow-xl);
-  --card-hover-transform: translateY(-2px);
 
-  /* Form Input Styles */
-  --input-background: var(--grey-100);
-  --input-border: 1px solid var(--grey-500);
-  --input-border-focus: 2px solid var(--interactive-accent-color);
-  --input-border-error: 2px solid var(--error-red);
-  --input-text-color: var(--font-color);
-  --input-placeholder-color: var(--grey-text-val);
-  --input-shadow-focus: 0 0 0 3px rgba(0, 85, 56, 0.1);
-  --input-transition: all 0.25s ease-out;
+    /* Card Styles */
+    --card-border-radius-small: 8px;
+    --card-border-radius-medium: 12px;
+    --card-border-radius-large: 16px;
+    --card-shadow-none: none;
+    --card-shadow-subtle: var(--shadow-sm);
+    --card-shadow-elevated: var(--shadow-md);
+    --card-shadow-floating: var(--shadow-lg);
+    --card-shadow-dramatic: var(--shadow-xl);
+    --card-background: var(--background-color);
+    --card-background-alt: var(--background-color-alt);
+    --card-border: var(--border-subtle);
+    --card-hover-shadow: var(--shadow-xl);
+    --card-hover-transform: translateY(-2px);
 
-  /* Form Element Dimensions */
-  --form-element-font-size: 14px;
-  --form-element-line-height: 1.5;
-  --form-element-padding-y: var(--spacing-responsive-small);
-  --form-element-padding-x: var(--spacing-responsive-small);
-  --form-element-min-height: 44px;
+    /* Form Input Styles */
+    --input-background: var(--grey-100);
+    --input-border: 1px solid var(--grey-500);
+    --input-border-focus: 2px solid var(--interactive-accent-color);
+    --input-border-error: 2px solid var(--error-red);
+    --input-text-color: var(--font-color);
+    --input-placeholder-color: var(--grey-text-val);
+    --input-shadow-focus: 0 0 0 3px rgba(0, 85, 56, 0.1);
+    --input-transition: all 0.25s ease-out;
 
-  /* ── Tailwind @theme token values (light mode) ──
+    /* Form Element Dimensions */
+    --form-element-font-size: 14px;
+    --form-element-line-height: 1.5;
+    --form-element-padding-y: var(--spacing-responsive-small);
+    --form-element-padding-x: var(--spacing-responsive-small);
+    --form-element-min-height: 44px;
+
+    /* ── Tailwind @theme token values (light mode) ──
        These -val variables are referenced by @theme in index.css.
        Dark overrides live in the [data-theme="dark"] block below. */
 
-  /* Primary shortcuts */
-  --color-primary-light-val: #46962b;
-  --color-primary-dark-val: #1a332a;
+    /* Primary shortcuts */
+    --color-primary-light-val: #46962b;
+    --color-primary-dark-val: #1a332a;
 
-  /* `bg-primary`/`text-primary` (224 bzw. 107 Fundstellen) hingen auf
+    /* `bg-primary`/`text-primary` (224 bzw. 107 Fundstellen) hingen auf
        --primary-500. Weiß darauf erreicht 3,73:1 und die Farbe auf Weiß
        ebenfalls 3,73:1 — im Hellmodus fielen BEIDE Rollen durch. --primary-600
        löst beide auf einmal (je 7,24:1).
@@ -293,312 +289,125 @@
        siehe docs/barrierefreiheit-followup-audit.md.
 
        Dasselbe für --color-secondary (Badge, bg-secondary). */
-  --color-primary-val: var(--primary-600);
-  --color-secondary-val: var(--secondary-600);
+    --color-primary-val: var(--primary-600);
+    --color-secondary-val: var(--secondary-600);
 
-  /* Surface & Layout */
-  --color-surface-val: #f3f4f6;
-  --color-surface-hover-val: #e5e7eb;
-  --color-hover-overlay-val: rgba(0, 0, 0, 0.05);
-  --color-user-bubble-val: #f0f8f4;
-  --color-background-secondary-val: #f8faf9;
-  --color-background-dark-val: #1a332a;
+    /* Surface & Layout */
+    --color-surface-val: #f3f4f6;
+    --color-surface-hover-val: #e5e7eb;
+    --color-hover-overlay-val: rgba(0,0,0,0.05);
+    --color-user-bubble-val: #f0f8f4;
+    --color-background-secondary-val: #f8faf9;
+    --color-background-dark-val: #1a332a;
 
-  /* Text */
-  --color-foreground-muted-val: #666666;
-  --color-foreground-dark-val: #e5e5e5;
-  --color-muted-foreground-val: #666666;
-  /* Grünstichiges Sekundärgrau der Composer/Galerien. Hell abgedunkelt auf
+    /* Text */
+    --color-foreground-muted-val: #666666;
+    --color-foreground-dark-val: #e5e5e5;
+    --color-muted-foreground-val: #666666;
+    /* Grünstichiges Sekundärgrau der Composer/Galerien. Hell abgedunkelt auf
        4,5:1, dunkel bleibt der ursprüngliche Ton (dort 6,1:1). */
-  --color-muted-brand-val: #6a756f;
+    --color-muted-brand-val: #6a756f;
 
-  /* Borders */
-  --color-border-val: #e5e5e5;
-  --color-border-dark-val: #374151;
+    /* Borders */
+    --color-border-val: #e5e5e5;
+    --color-border-dark-val: #374151;
 
-  /* Card */
-  --color-card-val: #ffffff;
-  --color-card-foreground-val: #1a1a1a;
+    /* Card */
+    --color-card-val: #ffffff;
+    --color-card-foreground-val: #1a1a1a;
 
-  /* Popover (same as card) */
-  --color-popover-val: #ffffff;
-  --color-popover-foreground-val: #1a1a1a;
+    /* Popover (same as card) */
+    --color-popover-val: #ffffff;
+    --color-popover-foreground-val: #1a1a1a;
 
-  /* Accent & Actions */
-  --color-accent-hover-val: #3d8225;
-  --color-destructive-val: #dc2626;
+    /* Accent & Actions */
+    --color-accent-hover-val: #3d8225;
+    --color-destructive-val: #dc2626;
 
-  /* Code Blocks — matches Shiki's github-light background (see shikiHighlight.ts) */
-  --color-code-block-bg-val: #f6f8fa;
-  --color-code-block-fg-val: #24292e;
-  --color-code-inline-bg-val: #f3f4f6;
+    /* Code Blocks — matches Shiki's github-light background (see shikiHighlight.ts) */
+    --color-code-block-bg-val: #f6f8fa;
+    --color-code-block-fg-val: #24292e;
+    --color-code-inline-bg-val: #f3f4f6;
 
-  /* Error */
-  --color-error-bg-val: #fef2f2;
+    /* Error */
+    --color-error-bg-val: #fef2f2;
 
-  /* Badge Colors */
-  --color-badge-purple-val: #7c3aed;
-  --color-badge-purple-bg-val: rgba(139, 92, 246, 0.1);
-  --color-badge-indigo-val: #4338ca;
-  --color-badge-indigo-bg-val: rgba(99, 102, 241, 0.1);
-  --color-badge-indigo-hover-val: rgba(99, 102, 241, 0.15);
+    /* Badge Colors */
+    --color-badge-purple-val: #7c3aed;
+    --color-badge-purple-bg-val: rgba(139,92,246,0.1);
+    --color-badge-indigo-val: #4338ca;
+    --color-badge-indigo-bg-val: rgba(99,102,241,0.1);
+    --color-badge-indigo-hover-val: rgba(99,102,241,0.15);
 
-  /* Status Colors */
-  --color-status-green-val: #16a34a;
-  --color-status-yellow-val: #ca8a04;
+    /* Status Colors */
+    --color-status-green-val: #16a34a;
+    --color-status-yellow-val: #ca8a04;
+    --color-status-red-val: #dc2626;
 
-  /* „Zur Not“ in Terminumfragen: chosen (black text) and as a mark */
-  --vote-maybe-val: #ffe14d;
-  --vote-maybe-soft-val: #ffe98f;
-  --color-status-red-val: #dc2626;
+    /* „Zur Not“ in Terminumfragen: chosen (black text) and as a mark */
+    --vote-maybe-val: #ffe14d;
+    --vote-maybe-soft-val: #ffe98f;
 
-  /* Muted / Disabled */
-  --color-muted-disabled-val: #9ca3af;
+    /* Muted / Disabled */
+    --color-muted-disabled-val: #9ca3af;
 
-  /* Tool Colors */
-  --color-tool-indigo-val: #4f46e5;
-  --color-tool-indigo-bg-val: #e0e7ff;
-  --color-tool-emerald-val: #059669;
-  --color-tool-emerald-bg-val: #d1fae5;
-  --color-tool-orange-val: #ea580c;
-  --color-tool-orange-bg-val: #ffedd5;
-  --color-tool-purple-val: #9333ea;
-  --color-tool-purple-bg-val: #f3e8ff;
+    /* Tool Colors */
+    --color-tool-indigo-val: #4f46e5;
+    --color-tool-indigo-bg-val: #e0e7ff;
+    --color-tool-emerald-val: #059669;
+    --color-tool-emerald-bg-val: #d1fae5;
+    --color-tool-orange-val: #ea580c;
+    --color-tool-orange-bg-val: #ffedd5;
+    --color-tool-purple-val: #9333ea;
+    --color-tool-purple-bg-val: #f3e8ff;
 
-  /* Section / Toggle */
-  --color-section-border-val: #e5e7eb;
-  --color-toggle-track-val: #cbd5e1;
+    /* Section / Toggle */
+    --color-section-border-val: #e5e7eb;
+    --color-toggle-track-val: #cbd5e1;
 
-  /* Collection Badge Colors */
-  --color-collection-grundsatzprogramm-val: #059669;
-  --color-collection-grundsatzprogramm-bg-val: rgba(5, 150, 105, 0.1);
-  --color-collection-bundestagsfraktion-val: #2563eb;
-  --color-collection-bundestagsfraktion-bg-val: rgba(37, 99, 235, 0.1);
-  --color-collection-bundestag-val: #475569;
-  --color-collection-bundestag-bg-val: rgba(71, 85, 105, 0.1);
-  --color-collection-gruene-de-val: #16a34a;
-  --color-collection-gruene-de-bg-val: rgba(22, 163, 74, 0.1);
-  --color-collection-kommunalwiki-val: #d97706;
-  --color-collection-kommunalwiki-bg-val: rgba(217, 119, 6, 0.1);
-  --color-collection-web-val: #ea580c;
-  --color-collection-web-bg-val: rgba(234, 88, 12, 0.1);
-  --color-collection-research-val: #4f46e5;
-  --color-collection-research-bg-val: rgba(79, 70, 229, 0.1);
-  --color-collection-landesverband-val: #0d9488;
-  --color-collection-landesverband-bg-val: rgba(13, 148, 136, 0.1);
-  --color-collection-boell-val: #7c3aed;
-  --color-collection-boell-bg-val: rgba(124, 58, 237, 0.1);
-  --color-collection-examples-val: #ec4899;
-  --color-collection-examples-bg-val: rgba(236, 72, 153, 0.1);
-  --color-collection-oesterreich-val: #0891b2;
-  --color-collection-oesterreich-bg-val: rgba(8, 145, 178, 0.1);
+    /* Collection Badge Colors */
+    --color-collection-grundsatzprogramm-val: #059669;
+    --color-collection-grundsatzprogramm-bg-val: rgba(5,150,105,0.1);
+    --color-collection-bundestagsfraktion-val: #2563eb;
+    --color-collection-bundestagsfraktion-bg-val: rgba(37,99,235,0.1);
+    --color-collection-bundestag-val: #475569;
+    --color-collection-bundestag-bg-val: rgba(71,85,105,0.1);
+    --color-collection-gruene-de-val: #16a34a;
+    --color-collection-gruene-de-bg-val: rgba(22,163,74,0.1);
+    --color-collection-kommunalwiki-val: #d97706;
+    --color-collection-kommunalwiki-bg-val: rgba(217,119,6,0.1);
+    --color-collection-web-val: #ea580c;
+    --color-collection-web-bg-val: rgba(234,88,12,0.1);
+    --color-collection-research-val: #4f46e5;
+    --color-collection-research-bg-val: rgba(79,70,229,0.1);
+    --color-collection-landesverband-val: #0d9488;
+    --color-collection-landesverband-bg-val: rgba(13,148,136,0.1);
+    --color-collection-boell-val: #7c3aed;
+    --color-collection-boell-bg-val: rgba(124,58,237,0.1);
+    --color-collection-examples-val: #ec4899;
+    --color-collection-examples-bg-val: rgba(236,72,153,0.1);
+    --color-collection-oesterreich-val: #0891b2;
+    --color-collection-oesterreich-bg-val: rgba(8,145,178,0.1);
 
-  /* Relevance Indicator Colors */
-  --color-relevance-high-val: #16a34a;
-  --color-relevance-medium-val: #ca8a04;
-  --color-relevance-low-val: #dc2626;
+    /* Relevance Indicator Colors */
+    --color-relevance-high-val: #16a34a;
+    --color-relevance-medium-val: #ca8a04;
+    --color-relevance-low-val: #dc2626;
 
-  /* Standard shadcn semantic tokens */
-  --color-primary-foreground-val: #ffffff;
-  --color-secondary-foreground-val: #ffffff;
-  /* Schrift AUF --color-accent, das hier die Interaktionsfarbe trägt: hell
+    /* Standard shadcn semantic tokens */
+    --color-primary-foreground-val: #ffffff;
+    --color-secondary-foreground-val: #ffffff;
+    /* Schrift AUF --color-accent, das hier die Interaktionsfarbe trägt: hell
        Eucalyptus (Weiß darauf 4,65:1), dunkel Weiß (#1a1a1a darauf 17:1). */
-  --color-accent-foreground-val: #ffffff;
-  --color-muted-val: #f3f4f6;
-  --color-destructive-foreground-val: #ffffff;
-  --color-input-val: #7c7c7c; /* = --grey-500: input borders need 3:1 (1.4.11) */
-  --color-ring-val: var(--primary-500);
+    --color-accent-foreground-val: #ffffff;
+    --color-muted-val: #f3f4f6;
+    --color-destructive-foreground-val: #ffffff;
+    --color-input-val: #7c7c7c; /* = --grey-500: input borders need 3:1 (1.4.11) */
+    --color-ring-val: var(--primary-500);
 }
 
-[data-theme='dark'] {
-  color-scheme: dark;
-  --background-color: var(--dark-elevation-1);
-  --background-color-pure: var(--dark-elevation-3);
-  --background-color-alt: var(--dark-elevation-2);
-  --background-color-sand: var(--dark-elevation-1);
-  --hover-color-alt: var(--dark-hover-overlay);
-  --font-color: var(--neutral-600);
-  --font-color-h: var(--neutral-600);
-  --font-color-green: var(--neutral-600);
-  --font-color-h3: var(--neutral-600);
-  --link-color: var(--neutral-600);
-  --button-background-color: var(--secondary-600);
-  --button-color: var(--neutral-600);
-  --button-color-hover: var(--primary-600);
-  --button-text-color: var(--white);
-  --button-hover-color: var(--grey-700);
 
-  /* Desktop app bar backgrounds */
-  --bar-background: var(--dark-elevation-0);
-
-  --shadow-sm-color: rgba(0, 0, 0, 0.3);
-  --shadow-md-color: rgba(0, 0, 0, 0.4);
-  --shadow-lg-color: rgba(0, 0, 0, 0.5);
-  --shadow-xl-color: rgba(0, 0, 0, 0.6);
-  --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
-
-  --interactive-accent-color: var(--white);
-  --grey-text-val: #a4a4a4;
-  --grey-text-weak-val: #a3a3a3;
-  --font-color-disabled: var(--grey-500);
-  /* Hing bis 08/2026 an --grey-400 und erreichte auf --grey-950 nur 3,31:1. */
-  --font-color-secondary: var(--grey-text-weak-val);
-  --font-color-muted: var(--grey-text-val);
-  --border-color-disabled: var(--grey-600);
-  --border-color: var(--dark-border-subtle);
-  --button-primary-color: var(--white);
-
-  /* Canva-Layout Editor Surfaces — dark overrides (reused tokens inherit) */
-  --editor-active-fg: var(--primary-300);
-  --editor-active-bg: var(--primary-900);
-  --editor-switch-off: var(--grey-600);
-  --editor-switch-thumb-on: #ffffff;
-  --editor-switch-thumb-off: var(--font-color);
-  --editor-active-soft: var(--primary-950);
-  --editor-stack-back: var(--primary-800);
-  --editor-stack-mid: var(--primary-700);
-  --editor-canvas-bg: var(--grey-900);
-  --editor-surface: #1e1e1e;
-  --editor-inset: var(--grey-800);
-  --editor-tile: var(--grey-800);
-  --editor-canvas-hover: var(--grey-700);
-  --editor-border: rgba(255, 255, 255, 0.08);
-  --editor-border-soft: rgba(255, 255, 255, 0.1);
-  --editor-border-strong: var(--grey-600);
-  --editor-text-secondary: var(--grey-300);
-  --editor-text-muted: #b5b5b5;
-  --editor-placeholder: var(--grey-500);
-  --editor-secondary-fg: var(--secondary-300);
-  --editor-danger-fg: #f87171;
-  --editor-danger-bg: #450a0a;
-  --editor-primary-preview: var(--secondary-300);
-  --editor-control-border: var(--grey-700);
-  --editor-control-bg: rgba(55, 65, 81, 0.3);
-  --editor-control-bg-hover: rgba(55, 65, 81, 0.5);
-  --editor-icon-button-bg: var(--grey-700);
-  --editor-icon-button-bg-hover: var(--grey-600);
-  --editor-icon-button-fg: var(--grey-200);
-  --editor-icon-button-shadow: none;
-
-  /* Scrollbar variables for dark theme */
-  --scrollbar-track-color: var(--background-color-alt);
-  --scrollbar-thumb-color: var(--neutral-600);
-  --scrollbar-thumb-hover-color: var(--white);
-
-  /* Form Input Styles for dark theme */
-  --input-background: var(--background-color-alt);
-
-  /* ── Tailwind @theme token values (dark mode) ── */
-
-  /* --color-primary bleibt Bestand: im Dunkelmodus ziehen Grund- und
-       Textrolle desselben Tokens in entgegengesetzte Richtungen (224x
-       bg-primary gegen 107x text-primary). Siehe den :root-Block.
-
-       --color-secondary hat KEINE Textrolle -- kein einziges text-secondary im
-       Bestand -- und kann deshalb auch dunkel mitziehen. */
-  --color-primary-val: var(--primary-500);
-  --color-secondary-val: var(--secondary-600);
-
-  /* Surface & Layout */
-  --color-surface-val: rgba(255, 255, 255, 0.05);
-  --color-surface-hover-val: rgba(255, 255, 255, 0.1);
-  --color-hover-overlay-val: rgba(255, 255, 255, 0.05);
-  --color-user-bubble-val: rgba(255, 255, 255, 0.1);
-  --color-background-secondary-val: var(--dark-elevation-1);
-
-  /* Text */
-  --color-foreground-muted-val: #a8a8a8;
-  --color-muted-foreground-val: #a8a8a8;
-  --color-muted-brand-val: #9aa8a1;
-
-  /* Borders */
-  --color-border-val: var(--dark-border-subtle);
-
-  /* Card */
-  --color-card-val: var(--dark-elevation-3);
-  --color-card-foreground-val: #e5e5e5;
-
-  /* Popover (same as card) */
-  --color-popover-val: var(--dark-elevation-3);
-  --color-popover-foreground-val: #e5e5e5;
-
-  /* Code Blocks — dark-mode override (light-mode value set above) */
-  --color-code-block-bg-val: #111827;
-  --color-code-block-fg-val: #e5e7eb;
-  --color-code-inline-bg-val: #1f2937;
-
-  /* Error */
-  --color-error-bg-val: rgba(153, 27, 27, 0.2);
-
-  /* Badge Colors */
-  --color-badge-purple-val: #c4b5fd;
-  --color-badge-purple-bg-val: rgba(91, 33, 182, 0.3);
-  --color-badge-indigo-val: #a5b4fc;
-  --color-badge-indigo-bg-val: rgba(67, 56, 202, 0.4);
-  --color-badge-indigo-hover-val: rgba(67, 56, 202, 0.5);
-
-  /* Status Colors */
-  --color-status-green-val: #4ade80;
-  --color-status-yellow-val: #facc15;
-  --vote-maybe-soft-val: #5c4e00;
-  --color-status-red-val: #f87171;
-
-  /* Muted / Disabled */
-  --color-muted-disabled-val: #6b7280;
-
-  /* Tool Colors */
-  --color-tool-indigo-val: #818cf8;
-  --color-tool-indigo-bg-val: rgba(67, 56, 202, 0.3);
-  --color-tool-emerald-val: #34d399;
-  --color-tool-emerald-bg-val: rgba(5, 150, 105, 0.3);
-  --color-tool-orange-val: #fb923c;
-  --color-tool-orange-bg-val: rgba(234, 88, 12, 0.3);
-  --color-tool-purple-val: #c084fc;
-  --color-tool-purple-bg-val: rgba(147, 51, 234, 0.3);
-
-  /* Section / Toggle */
-  --color-section-border-val: #374151;
-  --color-toggle-track-val: #4b5563;
-
-  /* Collection Badge Colors */
-  --color-collection-grundsatzprogramm-val: #34d399;
-  --color-collection-grundsatzprogramm-bg-val: rgba(5, 150, 105, 0.25);
-  --color-collection-bundestagsfraktion-val: #60a5fa;
-  --color-collection-bundestagsfraktion-bg-val: rgba(37, 99, 235, 0.25);
-  --color-collection-bundestag-val: #94a3b8;
-  --color-collection-bundestag-bg-val: rgba(148, 163, 184, 0.22);
-  --color-collection-gruene-de-val: #4ade80;
-  --color-collection-gruene-de-bg-val: rgba(22, 163, 74, 0.25);
-  --color-collection-kommunalwiki-val: #fbbf24;
-  --color-collection-kommunalwiki-bg-val: rgba(217, 119, 6, 0.25);
-  --color-collection-web-val: #fb923c;
-  --color-collection-web-bg-val: rgba(234, 88, 12, 0.25);
-  --color-collection-research-val: #818cf8;
-  --color-collection-research-bg-val: rgba(79, 70, 229, 0.25);
-  --color-collection-landesverband-val: #2dd4bf;
-  --color-collection-landesverband-bg-val: rgba(13, 148, 136, 0.25);
-  --color-collection-boell-val: #a78bfa;
-  --color-collection-boell-bg-val: rgba(124, 58, 237, 0.25);
-  --color-collection-examples-val: #f472b6;
-  --color-collection-examples-bg-val: rgba(236, 72, 153, 0.25);
-  --color-collection-oesterreich-val: #22d3ee;
-  --color-collection-oesterreich-bg-val: rgba(8, 145, 178, 0.25);
-
-  /* Relevance Indicator Colors */
-  --color-relevance-high-val: #4ade80;
-  --color-relevance-medium-val: #facc15;
-  --color-relevance-low-val: #f87171;
-
-  /* Standard shadcn semantic tokens */
-  --color-accent-foreground-val: #1a1a1a;
-  --color-muted-val: #2a2a2a;
-  --color-destructive-val: #f87171;
-  --color-input-val: #7c7c7c;
-  --color-ring-val: #56a17e;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme='light']) {
+[data-theme="dark"] {
     color-scheme: dark;
     --background-color: var(--dark-elevation-1);
     --background-color-pure: var(--dark-elevation-3);
@@ -651,14 +460,14 @@
     --editor-tile: var(--grey-800);
     --editor-canvas-hover: var(--grey-700);
     --editor-border: rgba(255, 255, 255, 0.08);
-    --editor-border-soft: rgba(255, 255, 255, 0.1);
+    --editor-border-soft: rgba(255, 255, 255, 0.10);
     --editor-border-strong: var(--grey-600);
     --editor-text-secondary: var(--grey-300);
-    --editor-text-muted: #b5b5b5;
+    --editor-text-muted: #B5B5B5;
     --editor-placeholder: var(--grey-500);
     --editor-secondary-fg: var(--secondary-300);
-    --editor-danger-fg: #f87171;
-    --editor-danger-bg: #450a0a;
+    --editor-danger-fg: #F87171;
+    --editor-danger-bg: #450A0A;
     --editor-primary-preview: var(--secondary-300);
     --editor-control-border: var(--grey-700);
     --editor-control-bg: rgba(55, 65, 81, 0.3);
@@ -668,159 +477,346 @@
     --editor-icon-button-fg: var(--grey-200);
     --editor-icon-button-shadow: none;
 
-    /* Scrollbar variables for prefers-color-scheme: dark */
+    /* Scrollbar variables for dark theme */
     --scrollbar-track-color: var(--background-color-alt);
     --scrollbar-thumb-color: var(--neutral-600);
     --scrollbar-thumb-hover-color: var(--white);
 
-    /* Form Input Styles for prefers-color-scheme: dark */
+
+    /* Form Input Styles for dark theme */
     --input-background: var(--background-color-alt);
 
-    /* ── Tailwind @theme token values (prefers-color-scheme dark) ── */
-    /* Dieselbe Begründung wie im [data-theme="dark"]-Block. */
+    /* ── Tailwind @theme token values (dark mode) ── */
+
+    /* --color-primary bleibt Bestand: im Dunkelmodus ziehen Grund- und
+       Textrolle desselben Tokens in entgegengesetzte Richtungen (224x
+       bg-primary gegen 107x text-primary). Siehe den :root-Block.
+
+       --color-secondary hat KEINE Textrolle -- kein einziges text-secondary im
+       Bestand -- und kann deshalb auch dunkel mitziehen. */
     --color-primary-val: var(--primary-500);
     --color-secondary-val: var(--secondary-600);
 
-    --color-surface-val: rgba(255, 255, 255, 0.05);
-    --color-surface-hover-val: rgba(255, 255, 255, 0.1);
-    --color-hover-overlay-val: rgba(255, 255, 255, 0.05);
-    --color-user-bubble-val: rgba(255, 255, 255, 0.1);
+    /* Surface & Layout */
+    --color-surface-val: rgba(255,255,255,0.05);
+    --color-surface-hover-val: rgba(255,255,255,0.1);
+    --color-hover-overlay-val: rgba(255,255,255,0.05);
+    --color-user-bubble-val: rgba(255,255,255,0.1);
     --color-background-secondary-val: var(--dark-elevation-1);
+
+    /* Text */
     --color-foreground-muted-val: #a8a8a8;
     --color-muted-foreground-val: #a8a8a8;
     --color-muted-brand-val: #9aa8a1;
+
+    /* Borders */
     --color-border-val: var(--dark-border-subtle);
+
+    /* Card */
     --color-card-val: var(--dark-elevation-3);
     --color-card-foreground-val: #e5e5e5;
+
+    /* Popover (same as card) */
     --color-popover-val: var(--dark-elevation-3);
     --color-popover-foreground-val: #e5e5e5;
+
+    /* Code Blocks — dark-mode override (light-mode value set above) */
     --color-code-block-bg-val: #111827;
     --color-code-block-fg-val: #e5e7eb;
     --color-code-inline-bg-val: #1f2937;
-    --color-error-bg-val: rgba(153, 27, 27, 0.2);
+
+    /* Error */
+    --color-error-bg-val: rgba(153,27,27,0.2);
+
+    /* Badge Colors */
     --color-badge-purple-val: #c4b5fd;
-    --color-badge-purple-bg-val: rgba(91, 33, 182, 0.3);
+    --color-badge-purple-bg-val: rgba(91,33,182,0.3);
     --color-badge-indigo-val: #a5b4fc;
-    --color-badge-indigo-bg-val: rgba(67, 56, 202, 0.4);
-    --color-badge-indigo-hover-val: rgba(67, 56, 202, 0.5);
+    --color-badge-indigo-bg-val: rgba(67,56,202,0.4);
+    --color-badge-indigo-hover-val: rgba(67,56,202,0.5);
+
+    /* Status Colors */
     --color-status-green-val: #4ade80;
     --color-status-yellow-val: #facc15;
-    --vote-maybe-soft-val: #5c4e00;
     --color-status-red-val: #f87171;
+    --vote-maybe-soft-val: #5c4e00;
+
+    /* Muted / Disabled */
     --color-muted-disabled-val: #6b7280;
+
+    /* Tool Colors */
     --color-tool-indigo-val: #818cf8;
-    --color-tool-indigo-bg-val: rgba(67, 56, 202, 0.3);
+    --color-tool-indigo-bg-val: rgba(67,56,202,0.3);
     --color-tool-emerald-val: #34d399;
-    --color-tool-emerald-bg-val: rgba(5, 150, 105, 0.3);
+    --color-tool-emerald-bg-val: rgba(5,150,105,0.3);
     --color-tool-orange-val: #fb923c;
-    --color-tool-orange-bg-val: rgba(234, 88, 12, 0.3);
+    --color-tool-orange-bg-val: rgba(234,88,12,0.3);
     --color-tool-purple-val: #c084fc;
-    --color-tool-purple-bg-val: rgba(147, 51, 234, 0.3);
+    --color-tool-purple-bg-val: rgba(147,51,234,0.3);
+
+    /* Section / Toggle */
     --color-section-border-val: #374151;
     --color-toggle-track-val: #4b5563;
+
+    /* Collection Badge Colors */
     --color-collection-grundsatzprogramm-val: #34d399;
-    --color-collection-grundsatzprogramm-bg-val: rgba(5, 150, 105, 0.25);
+    --color-collection-grundsatzprogramm-bg-val: rgba(5,150,105,0.25);
     --color-collection-bundestagsfraktion-val: #60a5fa;
-    --color-collection-bundestagsfraktion-bg-val: rgba(37, 99, 235, 0.25);
+    --color-collection-bundestagsfraktion-bg-val: rgba(37,99,235,0.25);
     --color-collection-bundestag-val: #94a3b8;
-    --color-collection-bundestag-bg-val: rgba(148, 163, 184, 0.22);
+    --color-collection-bundestag-bg-val: rgba(148,163,184,0.22);
     --color-collection-gruene-de-val: #4ade80;
-    --color-collection-gruene-de-bg-val: rgba(22, 163, 74, 0.25);
+    --color-collection-gruene-de-bg-val: rgba(22,163,74,0.25);
     --color-collection-kommunalwiki-val: #fbbf24;
-    --color-collection-kommunalwiki-bg-val: rgba(217, 119, 6, 0.25);
+    --color-collection-kommunalwiki-bg-val: rgba(217,119,6,0.25);
     --color-collection-web-val: #fb923c;
-    --color-collection-web-bg-val: rgba(234, 88, 12, 0.25);
+    --color-collection-web-bg-val: rgba(234,88,12,0.25);
     --color-collection-research-val: #818cf8;
-    --color-collection-research-bg-val: rgba(79, 70, 229, 0.25);
+    --color-collection-research-bg-val: rgba(79,70,229,0.25);
     --color-collection-landesverband-val: #2dd4bf;
-    --color-collection-landesverband-bg-val: rgba(13, 148, 136, 0.25);
+    --color-collection-landesverband-bg-val: rgba(13,148,136,0.25);
     --color-collection-boell-val: #a78bfa;
-    --color-collection-boell-bg-val: rgba(124, 58, 237, 0.25);
+    --color-collection-boell-bg-val: rgba(124,58,237,0.25);
     --color-collection-examples-val: #f472b6;
-    --color-collection-examples-bg-val: rgba(236, 72, 153, 0.25);
+    --color-collection-examples-bg-val: rgba(236,72,153,0.25);
     --color-collection-oesterreich-val: #22d3ee;
-    --color-collection-oesterreich-bg-val: rgba(8, 145, 178, 0.25);
+    --color-collection-oesterreich-bg-val: rgba(8,145,178,0.25);
+
+    /* Relevance Indicator Colors */
     --color-relevance-high-val: #4ade80;
     --color-relevance-medium-val: #facc15;
     --color-relevance-low-val: #f87171;
+
+    /* Standard shadcn semantic tokens */
     --color-accent-foreground-val: #1a1a1a;
     --color-muted-val: #2a2a2a;
     --color-destructive-val: #f87171;
     --color-input-val: #7c7c7c;
     --color-ring-val: #56a17e;
-  }
+}
+
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+        color-scheme: dark;
+        --background-color: var(--dark-elevation-1);
+        --background-color-pure: var(--dark-elevation-3);
+        --background-color-alt: var(--dark-elevation-2);
+        --background-color-sand: var(--dark-elevation-1);
+        --hover-color-alt: var(--dark-hover-overlay);
+        --font-color: var(--neutral-600);
+        --font-color-h: var(--neutral-600);
+        --font-color-green: var(--neutral-600);
+        --font-color-h3: var(--neutral-600);
+        --link-color: var(--neutral-600);
+        --button-background-color: var(--secondary-600);
+        --button-color: var(--neutral-600);
+        --button-color-hover: var(--primary-600);
+        --button-text-color: var(--white);
+        --button-hover-color: var(--grey-700);
+
+        /* Desktop app bar backgrounds */
+        --bar-background: var(--dark-elevation-0);
+
+        --shadow-sm-color: rgba(0, 0, 0, 0.3);
+        --shadow-md-color: rgba(0, 0, 0, 0.4);
+        --shadow-lg-color: rgba(0, 0, 0, 0.5);
+        --shadow-xl-color: rgba(0, 0, 0, 0.6);
+        --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
+
+        --interactive-accent-color: var(--white);
+        --grey-text-val: #a4a4a4;
+        --grey-text-weak-val: #a3a3a3;
+        --font-color-disabled: var(--grey-500);
+        /* Hing bis 08/2026 an --grey-400 und erreichte auf --grey-950 nur 3,31:1. */
+        --font-color-secondary: var(--grey-text-weak-val);
+        --font-color-muted: var(--grey-text-val);
+        --border-color-disabled: var(--grey-600);
+        --border-color: var(--dark-border-subtle);
+        --button-primary-color: var(--white);
+
+        /* Canva-Layout Editor Surfaces — dark overrides (reused tokens inherit) */
+        --editor-active-fg: var(--primary-300);
+        --editor-active-bg: var(--primary-900);
+        --editor-switch-off: var(--grey-600);
+        --editor-switch-thumb-on: #ffffff;
+        --editor-switch-thumb-off: var(--font-color);
+        --editor-active-soft: var(--primary-950);
+        --editor-stack-back: var(--primary-800);
+        --editor-stack-mid: var(--primary-700);
+        --editor-canvas-bg: var(--grey-900);
+        --editor-surface: #1e1e1e;
+        --editor-inset: var(--grey-800);
+        --editor-tile: var(--grey-800);
+        --editor-canvas-hover: var(--grey-700);
+        --editor-border: rgba(255, 255, 255, 0.08);
+        --editor-border-soft: rgba(255, 255, 255, 0.10);
+        --editor-border-strong: var(--grey-600);
+        --editor-text-secondary: var(--grey-300);
+        --editor-text-muted: #B5B5B5;
+        --editor-placeholder: var(--grey-500);
+        --editor-secondary-fg: var(--secondary-300);
+        --editor-danger-fg: #F87171;
+        --editor-danger-bg: #450A0A;
+        --editor-primary-preview: var(--secondary-300);
+        --editor-control-border: var(--grey-700);
+        --editor-control-bg: rgba(55, 65, 81, 0.3);
+        --editor-control-bg-hover: rgba(55, 65, 81, 0.5);
+        --editor-icon-button-bg: var(--grey-700);
+        --editor-icon-button-bg-hover: var(--grey-600);
+        --editor-icon-button-fg: var(--grey-200);
+        --editor-icon-button-shadow: none;
+
+        /* Scrollbar variables for prefers-color-scheme: dark */
+        --scrollbar-track-color: var(--background-color-alt);
+        --scrollbar-thumb-color: var(--neutral-600);
+        --scrollbar-thumb-hover-color: var(--white);
+
+
+        /* Form Input Styles for prefers-color-scheme: dark */
+        --input-background: var(--background-color-alt);
+
+        /* ── Tailwind @theme token values (prefers-color-scheme dark) ── */
+        /* Dieselbe Begründung wie im [data-theme="dark"]-Block. */
+        --color-primary-val: var(--primary-500);
+        --color-secondary-val: var(--secondary-600);
+
+        --color-surface-val: rgba(255,255,255,0.05);
+        --color-surface-hover-val: rgba(255,255,255,0.1);
+        --color-hover-overlay-val: rgba(255,255,255,0.05);
+        --color-user-bubble-val: rgba(255,255,255,0.1);
+        --color-background-secondary-val: var(--dark-elevation-1);
+        --color-foreground-muted-val: #a8a8a8;
+        --color-muted-foreground-val: #a8a8a8;
+        --color-muted-brand-val: #9aa8a1;
+        --color-border-val: var(--dark-border-subtle);
+        --color-card-val: var(--dark-elevation-3);
+        --color-card-foreground-val: #e5e5e5;
+        --color-popover-val: var(--dark-elevation-3);
+        --color-popover-foreground-val: #e5e5e5;
+        --color-code-block-bg-val: #111827;
+        --color-code-block-fg-val: #e5e7eb;
+        --color-code-inline-bg-val: #1f2937;
+        --color-error-bg-val: rgba(153,27,27,0.2);
+        --color-badge-purple-val: #c4b5fd;
+        --color-badge-purple-bg-val: rgba(91,33,182,0.3);
+        --color-badge-indigo-val: #a5b4fc;
+        --color-badge-indigo-bg-val: rgba(67,56,202,0.4);
+        --color-badge-indigo-hover-val: rgba(67,56,202,0.5);
+        --color-status-green-val: #4ade80;
+        --color-status-yellow-val: #facc15;
+        --color-status-red-val: #f87171;
+        --vote-maybe-soft-val: #5c4e00;
+        --color-muted-disabled-val: #6b7280;
+        --color-tool-indigo-val: #818cf8;
+        --color-tool-indigo-bg-val: rgba(67,56,202,0.3);
+        --color-tool-emerald-val: #34d399;
+        --color-tool-emerald-bg-val: rgba(5,150,105,0.3);
+        --color-tool-orange-val: #fb923c;
+        --color-tool-orange-bg-val: rgba(234,88,12,0.3);
+        --color-tool-purple-val: #c084fc;
+        --color-tool-purple-bg-val: rgba(147,51,234,0.3);
+        --color-section-border-val: #374151;
+        --color-toggle-track-val: #4b5563;
+        --color-collection-grundsatzprogramm-val: #34d399;
+        --color-collection-grundsatzprogramm-bg-val: rgba(5,150,105,0.25);
+        --color-collection-bundestagsfraktion-val: #60a5fa;
+        --color-collection-bundestagsfraktion-bg-val: rgba(37,99,235,0.25);
+        --color-collection-bundestag-val: #94a3b8;
+        --color-collection-bundestag-bg-val: rgba(148,163,184,0.22);
+        --color-collection-gruene-de-val: #4ade80;
+        --color-collection-gruene-de-bg-val: rgba(22,163,74,0.25);
+        --color-collection-kommunalwiki-val: #fbbf24;
+        --color-collection-kommunalwiki-bg-val: rgba(217,119,6,0.25);
+        --color-collection-web-val: #fb923c;
+        --color-collection-web-bg-val: rgba(234,88,12,0.25);
+        --color-collection-research-val: #818cf8;
+        --color-collection-research-bg-val: rgba(79,70,229,0.25);
+        --color-collection-landesverband-val: #2dd4bf;
+        --color-collection-landesverband-bg-val: rgba(13,148,136,0.25);
+        --color-collection-boell-val: #a78bfa;
+        --color-collection-boell-bg-val: rgba(124,58,237,0.25);
+        --color-collection-examples-val: #f472b6;
+        --color-collection-examples-bg-val: rgba(236,72,153,0.25);
+        --color-collection-oesterreich-val: #22d3ee;
+        --color-collection-oesterreich-bg-val: rgba(8,145,178,0.25);
+        --color-relevance-high-val: #4ade80;
+        --color-relevance-medium-val: #facc15;
+        --color-relevance-low-val: #f87171;
+        --color-accent-foreground-val: #1a1a1a;
+        --color-muted-val: #2a2a2a;
+        --color-destructive-val: #f87171;
+        --color-input-val: #7c7c7c;
+        --color-ring-val: #56a17e;
+    }
 }
 
 body {
-  background-color: var(--background-color);
-  color: var(--font-color);
-  transition:
-    background-color 0.5s,
-    color 0.5s;
+    background-color: var(--background-color);
+    color: var(--font-color);
+    transition: background-color 0.5s, color 0.5s;
 }
 
 a {
-  color: var(--link-color);
-  transition: color 0.5s;
+    color: var(--link-color);
+    transition: color 0.5s;
 }
 
 button {
-  color: var(--button-text-color);
-  transition:
-    background-color 0.5s,
-    color 0.5s;
+    color: var(--button-text-color);
+    transition: background-color 0.5s, color 0.5s;
 }
 
 .container {
-  width: 100%;
-  padding: 10px;
-  box-sizing: border-box;
-  display: flex;
-  justify-content: space-between;
-  margin-bottom: 20px;
+    width: 100%;
+    padding: 10px;
+    box-sizing: border-box;
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 20px;
 }
 
 /* Responsive breakpoints for spacing multipliers and container sizing */
 @media (min-width: 1280px) {
-  :root {
-    --spacing-multiplier: 1.15;
-    --container-max-width: 1400px;
-    --form-element-font-size: 15px;
-    --form-element-min-height: 46px;
-  }
+    :root {
+        --spacing-multiplier: 1.15;
+        --container-max-width: 1400px;
+        --form-element-font-size: 15px;
+        --form-element-min-height: 46px;
+    }
 }
 
 @media (min-width: 1440px) {
-  :root {
-    --spacing-multiplier: 1.25;
-    --container-max-width: 1600px;
-    --form-element-font-size: 15.5px;
-    --form-element-min-height: 48px;
-  }
+    :root {
+        --spacing-multiplier: 1.25;
+        --container-max-width: 1600px;
+        --form-element-font-size: 15.5px;
+        --form-element-min-height: 48px;
+    }
 }
 
 @media (min-width: 1920px) {
-  :root {
-    --spacing-multiplier: 1.35;
-    --container-max-width: 1800px;
-    --form-element-font-size: 16px;
-    --form-element-min-height: 50px;
-  }
+    :root {
+        --spacing-multiplier: 1.35;
+        --container-max-width: 1800px;
+        --form-element-font-size: 16px;
+        --form-element-min-height: 50px;
+    }
 }
 
 @media (min-width: 2560px) {
-  :root {
-    --spacing-multiplier: 1.5;
-    --container-max-width: 2000px;
-    --form-element-font-size: 17px;
-    --form-element-min-height: 52px;
-  }
+    :root {
+        --spacing-multiplier: 1.5;
+        --container-max-width: 2000px;
+        --form-element-font-size: 17px;
+        --form-element-min-height: 52px;
+    }
 }
 
 @media (max-width: 768px) {
-  .container {
-    flex-direction: column;
-    margin-top: 0;
-    margin-bottom: 0px;
-  }
+    .container {
+        flex-direction: column;
+        margin-top: 0;
+        margin-bottom: 0px;
+    }
 }

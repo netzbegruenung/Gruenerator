@@ -456,7 +456,7 @@ export default function PollPage() {
   return (
     <ConfirmDialogProvider>
       <div className="page-surface min-h-dvh bg-background px-md pt-lg pb-2xl md:px-lg">
-        <main className={cn('mx-auto w-full', isGuest ? 'max-w-[720px]' : 'max-w-[1000px]')}>
+        <div className={cn('mx-auto w-full', isGuest ? 'max-w-[720px]' : 'max-w-[1000px]')}>
           {/* The app's viewer has its own title and close button. */}
           {!isEmbedded() && (
             <Link
@@ -467,7 +467,7 @@ export default function PollPage() {
             </Link>
           )}
           <PollBody key={token} token={token} />
-        </main>
+        </div>
       </div>
     </ConfirmDialogProvider>
   );
