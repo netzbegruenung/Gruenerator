@@ -72,7 +72,7 @@ vi.mock('@gruenerator/shared/api', async (importOriginal) => ({
   getContractsClient: () => ({ userProfile: { updateProfile: vi.fn() } }),
 }));
 
-vi.mock('../../../features/auth/services/profileApiService', () => ({
+vi.mock('../../../features/profile/services/profileApiService', () => ({
   profileApiService: { getProfile: vi.fn().mockResolvedValue({}) },
 }));
 

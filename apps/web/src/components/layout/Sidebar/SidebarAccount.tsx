@@ -21,8 +21,8 @@ import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
-import { useProfile } from '../../../features/auth/hooks/useProfileData';
 import { useNotifications } from '../../../features/notifications/hooks/useNotifications';
+import { useProfile } from '../../../features/profile/hooks/useProfileData';
 import {
   useSettingsDialogStore,
   type SettingsTab,

@@ -23,7 +23,6 @@ import { Link } from 'react-router-dom';
 
 import { OverviewCard } from '../../../components/common/OverviewCard';
 import { notebookFavouriteId } from '../../../stores/sidebarFavouritesStore';
-import { useNotebookCollections } from '../../auth/hooks/useProfileData';
 import {
   getListedNotebookById,
   type NotebookConfigEntry,
@@ -31,6 +30,7 @@ import {
 import { useSharedNotebookCollections } from '../../notebook/hooks/useSharedNotebookCollections';
 import { OwnNotebookActions } from '../../notebook/wissen/OwnNotebookMenu';
 import { collectionSlug } from '../../notebook/wissen/useNotebookShelves';
+import { useNotebookCollections } from '../../profile/hooks/useProfileData';
 import { useItemUsage } from '../../usage/useItemUsage';
 
 import { FavouriteMenuItem } from './FavouriteMenuItem';

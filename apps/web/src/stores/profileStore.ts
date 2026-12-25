@@ -3,7 +3,7 @@ import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
-import { profileApiService } from '../features/auth/services/profileApiService';
+import { profileApiService } from '../features/profile/services/profileApiService';
 
 import { useAuthStore } from './authStore';
 
