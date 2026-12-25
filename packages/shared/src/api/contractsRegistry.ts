@@ -84,6 +84,8 @@ import {
   promptsContract,
   publicBoardsContract,
   publicExplainablesContract,
+  schedulePollsContract,
+  publicSchedulePollsContract,
   recentActivityContract,
   recentValuesContract,
   recurringTasksContract,
@@ -208,6 +210,8 @@ export type ContractRegistryName =
   | 'promptsContract'
   | 'publicBoardsContract'
   | 'publicExplainablesContract'
+  | 'schedulePollsContract'
+  | 'publicSchedulePollsContract'
   | 'recentActivityContract'
   | 'recentValuesContract'
   | 'recurringTasksContract'
@@ -328,6 +332,8 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   promptsContract,
   publicBoardsContract,
   publicExplainablesContract,
+  schedulePollsContract,
+  publicSchedulePollsContract,
   recentActivityContract,
   recentValuesContract,
   recurringTasksContract,
