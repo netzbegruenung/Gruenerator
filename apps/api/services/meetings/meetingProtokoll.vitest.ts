@@ -13,7 +13,6 @@ const { createMeetingProtokoll } = await import('./meetingProtokoll.js');
 
 const row = {
   title: 'Fraktion',
-  notes: 'Jonas wirkte genervt',
   transcript_text: 'Mira: Guten Tag.',
   analysis: {
     decisions: [{ text: 'Der Antrag geht in den Ausschuss.' }],
@@ -46,16 +45,6 @@ it('writes a document of the person who asked, with every task exactly once', as
     expect(content.split(text)).toHaveLength(2);
   }
   expect(promptOf()).toContain('Ergebnisprotokoll');
-});
-
-it('uses the notes only for the person who wrote them', async () => {
-  getMeetingForWork.mockResolvedValue({ row, role: 'owner' });
-  await createMeetingProtokoll('m1', 'u1', 'Sitzungsprotokoll');
-  expect(promptOf()).toContain('genervt');
-  aiText.mockClear();
-  getMeetingForWork.mockResolvedValue({ row, role: 'reader' });
-  await createMeetingProtokoll('m1', 'u2', 'Sitzungsprotokoll');
-  expect(promptOf()).not.toContain('genervt');
 });
 
 it('leaves empty lists out and answers null without access', async () => {

@@ -3,8 +3,10 @@ import { Dialog, DialogFrame, FileCard, toast, UploadZone } from '@gruenerator/u
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { PiMicrophone } from 'react-icons/pi';
+import { useNavigate } from 'react-router-dom';
 
 import { isVideoUpload, MEDIA_ACCEPT } from '../../transkription/utils/mediaType';
+import { evaluationPath } from '../paths';
 import { submitUpload } from '../recorder/submissions';
 
 import { plainButton, primaryButton } from './buttons';
@@ -21,6 +23,7 @@ export function UploadDialog({
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const [file, setFile] = useState<File | null>(null);
   const [hasConsent, setHasConsent] = useState(false);
 
@@ -68,8 +71,11 @@ export function UploadDialog({
             className={primaryButton}
             disabled={!file || !hasConsent}
             onClick={() => {
-              if (file) void submitUpload(queryClient, file, recordingId);
+              if (!file) return;
+              const id = recordingId ?? crypto.randomUUID();
+              void submitUpload(queryClient, id, file);
               onClose();
+              void navigate(evaluationPath(id));
             }}
           >
             Auswerten

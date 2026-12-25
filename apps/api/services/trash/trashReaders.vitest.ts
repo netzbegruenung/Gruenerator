@@ -72,6 +72,12 @@ const PERMANENT_CREATED_COUNT =
 const ALLOWLIST: readonly AllowEntry[] = [
   // ── permanent ──
   [
+    'apps/api/services/meetings/meetingAudio.ts',
+    'meetings',
+    'account deletion: removes the audio of every meeting of the leaver, trashed or not',
+    'SELECT id FROM meetings WHERE user_id = $1',
+  ],
+  [
     'apps/api/services/migrations/backfillChatThreadSlugSuffixes.ts',
     'chat_threads',
     PERMANENT_BACKFILL,

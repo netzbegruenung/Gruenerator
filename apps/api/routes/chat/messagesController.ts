@@ -26,7 +26,7 @@ import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
-import { pendingActionStore } from './services/pendingActionStore.js';
+import { currentCardStatus } from './services/confirmActionService.js';
 import { withImageProxy } from './services/searchImagePayload.js';
 import { dropDeadCanvasStamps } from './services/sharepicCanvasStamps.js';
 import { canAccessThread, isThreadOwner } from './services/threadAccessService.js';
@@ -110,26 +110,18 @@ function rehydrateSearchImages(raw: unknown[]): unknown[] {
  * `expired` stempeln (#6838) — sonst zeigt der Reload eine Karte, deren Knöpfe
  * ins Leere führen. Bewusst nur ein Lesezeit-Stempel in der Antwort, kein
  * DB-Schreibzugriff im GET: klickt die Person trotzdem auf die Karte, stempelt
- * der 404-Pfad des confirmController durable nach. Ein Redis-Aussetzer
- * (getStrict wirft) lässt die Karte offen, statt sie fälschlich abzulaufen.
+ * der 404-Pfad des confirmController durable nach.
  */
 async function stampExpiredConfirmActions(
   messages: Array<{ metadata?: { confirmActions?: PersistedConfirmAction[] } }>,
   threadId: string
 ): Promise<void> {
-  const open: PersistedConfirmAction[] = [];
-  for (const message of messages) {
-    for (const card of message.metadata?.confirmActions ?? []) {
-      if (card.status === 'open') open.push(card);
-    }
-  }
-  if (open.length === 0) return;
-  const lookups = await Promise.all(
-    open.map((card) => pendingActionStore.getStrict(threadId, card.actionId).catch(() => undefined))
+  const cards = messages.flatMap((message) => message.metadata?.confirmActions ?? []);
+  await Promise.all(
+    cards.map(async (card) => {
+      card.status = await currentCardStatus(threadId, card);
+    })
   );
-  open.forEach((card, i) => {
-    if (lookups[i] === null) card.status = 'expired';
-  });
 }
 
 router.get('/', async (req, res) => {

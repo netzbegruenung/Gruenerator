@@ -5,9 +5,11 @@ import { PiDotsThree, PiListChecks } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { tasksAsList } from '../copyTasks';
+import { personName } from '../people';
 
 import { ActionMenu } from './ActionMenu';
 import { ExportDialog } from './ExportDialog';
+import { Person } from './Person';
 
 import { copyToClipboard } from '@/utils/shareUtils';
 
@@ -55,16 +57,19 @@ export function TasksCard({ meeting }: { meeting: Meeting }) {
         <WidgetNote>Keine Aufgaben erkannt.</WidgetNote>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {tasks.map(({ text, person }, i) => (
-            <li key={i} className="flex items-baseline gap-4 text-base leading-normal">
-              <span className="min-w-0 flex-1 break-words">{text}</span>
-              {person && (
-                <strong className="max-w-[45%] shrink-0 text-right break-words text-primary-700 dark:text-primary-200">
-                  {person}
-                </strong>
-              )}
-            </li>
-          ))}
+          {tasks.map((task) => {
+            const person = personName(meeting.voices, task);
+            return (
+              <li key={task.id} className="flex items-baseline gap-4 text-base leading-normal">
+                <span className="min-w-0 flex-1 break-words">{task.text}</span>
+                {person && (
+                  <strong className="max-w-[45%] shrink-0 text-right break-words text-primary-700 dark:text-primary-200">
+                    <Person name={person} unsure={task.unsure} />
+                  </strong>
+                )}
+              </li>
+            );
+          })}
         </ul>
       )}
       {lastExport && (
@@ -82,7 +87,7 @@ export function TasksCard({ meeting }: { meeting: Meeting }) {
       )}
       {isExportOpen && (
         <ExportDialog
-          meetingId={meeting.id}
+          meeting={meeting}
           count={tasks.length}
           onClose={() => setIsExportOpen(false)}
         />

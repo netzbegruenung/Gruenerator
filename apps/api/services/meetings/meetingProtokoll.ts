@@ -17,12 +17,8 @@ export async function createMeetingProtokoll(
 ): Promise<{ documentId: string } | null> {
   const meeting = await getMeetingForWork(meetingId, userId);
   if (!meeting) return null;
-  const { row, role } = meeting;
-  const text = await writeMinutes({
-    inputText: row.transcript_text,
-    protokollTyp,
-    notes: role === 'owner' ? row.notes : null,
-  });
+  const { row } = meeting;
+  const text = await writeMinutes({ inputText: row.transcript_text, protokollTyp });
   const section = (title: string, items: string[]) =>
     items.length ? `\n\n## ${title}\n\n${items.map((i) => `- ${i}`).join('\n')}` : '';
   const { decisions, tasks } = row.analysis;

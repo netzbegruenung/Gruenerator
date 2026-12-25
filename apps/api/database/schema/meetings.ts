@@ -4,6 +4,7 @@ import {
   type MeetingSegment,
   type MeetingSource,
   type MeetingStatus,
+  type MeetingVoice,
 } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import {
@@ -18,7 +19,7 @@ import {
   varchar,
 } from 'drizzle-orm/pg-core';
 
-// Indexes and CHECKs: migrations/zz_20261224b_meetings.sql.
+// Indexes and CHECKs: migrations/zz_20261224b_meetings.sql, zz_20261224c_meeting_review.sql.
 export const meetings = pgTable('meetings', {
   id: uuid('id').primaryKey().defaultRandom(),
   user_id: uuid('user_id').notNull(),
@@ -30,18 +31,21 @@ export const meetings = pgTable('meetings', {
   started_at: timestamp('started_at', { withTimezone: true }).notNull(),
   duration_seconds: integer('duration_seconds'),
   consent_at: timestamp('consent_at', { withTimezone: true }).notNull(),
-  /** Only for the person who recorded. */
-  notes: text('notes'),
   status: text('status').$type<MeetingStatus>().notNull().default('transcribing'),
   error_step: text('error_step').$type<MeetingErrorStep>(),
   error: text('error'),
-  /** The audio, until the transcript exists or transcription has failed. */
+  /** Until the upload has become the meeting's own audio (meetingAudio.ts). */
   upload_id: text('upload_id'),
+  /** When its own audio goes at the latest; null: there is none. */
+  audio_until: timestamp('audio_until', { withTimezone: true }),
   claim_at: timestamp('claim_at', { withTimezone: true }),
   attempts: integer('attempts').notNull().default(0),
+  voices: jsonb('voices').$type<MeetingVoice[]>(),
+  voices_named: boolean('voices_named').notNull().default(false),
   transcript: jsonb('transcript').$type<MeetingSegment[]>(),
   transcript_text: text('transcript_text'),
   analysis: jsonb('analysis').$type<MeetingAnalysis>(),
+  reviewed_at: timestamp('reviewed_at', { withTimezone: true }),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   deleted_at: timestamp('deleted_at', { withTimezone: true }),

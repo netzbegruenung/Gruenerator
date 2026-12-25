@@ -1,16 +1,13 @@
-import { useConfirm } from '@gruenerator/ui';
-import { useQueryClient } from '@tanstack/react-query';
 import { useState, type Ref } from 'react';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { useBrowserRecorder } from '../recorder/browserRecorder';
-import { submitRecording } from '../recorder/submissions';
 
 import { plainButton, primaryButton } from './buttons';
 import { Consent } from './Consent';
 import { ErrorText } from './ErrorText';
-import { RecordingClock } from './RecordingClock';
 
+/** Asks for the consent. Once the recording runs, `RecordDialog` leads to its page. */
 export function BrowserRecordPanel({
   consentRef,
   onClose,
@@ -18,61 +15,15 @@ export function BrowserRecordPanel({
   consentRef: Ref<HTMLButtonElement>;
   onClose: () => void;
 }) {
-  const queryClient = useQueryClient();
-  const confirm = useConfirm();
   const userId = useAuthStore((store) => store.user?.id ?? null);
-  const { phase, seconds, error, start, stop, discard } = useBrowserRecorder();
+  const { phase, error, start } = useBrowserRecorder();
   const [hasConsent, setHasConsent] = useState(false);
-  const [isStopping, setIsStopping] = useState(false);
-
-  if (phase === 'recording') {
-    const finish = async () => {
-      setIsStopping(true);
-      const recording = await stop();
-      onClose();
-      if (recording) await submitRecording(queryClient, { source: 'browser', ...recording });
-    };
-    const throwAway = async () => {
-      const confirmed = await confirm({
-        title: 'Aufnahme verwerfen?',
-        description: 'Sie lässt sich danach nicht wiederherstellen.',
-        confirmLabel: 'Verwerfen',
-      });
-      if (!confirmed) return;
-      await discard();
-      onClose();
-    };
-    return (
-      <>
-        <RecordingClock label="Aufnahme läuft" seconds={seconds} isLive />
-        <p className="m-0 text-center text-sm text-muted-foreground">
-          Lass das Gerät entsperrt und diese Seite offen, solange aufgenommen wird.
-        </p>
-        <div className="flex flex-col gap-1">
-          <button
-            type="button"
-            className={primaryButton}
-            disabled={isStopping}
-            onClick={() => void finish()}
-          >
-            Beenden
-          </button>
-          <button
-            type="button"
-            className={plainButton}
-            disabled={isStopping}
-            onClick={() => void throwAway()}
-          >
-            Verwerfen
-          </button>
-        </div>
-      </>
-    );
-  }
 
   return (
     <>
-      <p className="m-0">Aufgenommen wird nur dein Mikrofon.</p>
+      <p className="m-0">
+        Aufgenommen wird nur dein Mikrofon. Lass das Gerät entsperrt, solange aufgenommen wird.
+      </p>
       <Consent ref={consentRef} checked={hasConsent} onChange={setHasConsent} />
       {error && <ErrorText>{error}</ErrorText>}
       <div className="flex flex-col gap-1">

@@ -22,22 +22,33 @@ const ENDED =
 const FULL = 'Der Speicherplatz reicht nicht mehr. Die Aufnahme bis dahin ist gesichert.';
 
 interface BrowserRecorder {
-  phase: 'idle' | 'starting' | 'recording';
+  phase: 'idle' | 'starting' | 'recording' | 'paused';
   id: string | null;
   seconds: number;
   /** Why the last start did not work. */
   error: string | null;
   start: (userId: string) => Promise<void>;
+  /** Paused, the microphone hears nothing. */
+  pause: (paused: boolean) => void;
   /** Null when nothing ran or it was discarded meanwhile. */
   stop: () => Promise<StoredRecording | null>;
   discard: () => Promise<void>;
+}
+
+interface Meter {
+  read: () => number;
+  close: () => void;
 }
 
 interface Running {
   recording: StoredRecording;
   media: MediaRecorder;
   stream: MediaStream;
-  beganAt: number;
+  /** Null while paused. */
+  beganAt: number | null;
+  /** Recorded before the last pause. */
+  secondsBefore: number;
+  meter: Meter;
   timer: ReturnType<typeof setInterval>;
   /** Pieces are stored one after the other. */
   saving: Promise<void>;
@@ -75,7 +86,30 @@ const keepScreenOn = () => {
   );
 };
 
-const secondsOf = ({ beganAt }: Running) => (performance.now() - beganAt) / 1000;
+const secondsOf = ({ beganAt, secondsBefore }: Running) =>
+  secondsBefore + (beganAt === null ? 0 : (performance.now() - beganAt) / 1000);
+
+/** The peak of the last moment. Without Web Audio the recording works, only the bars stay flat. */
+function meterOf(stream: MediaStream): Meter {
+  try {
+    const context = new AudioContext();
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 4096;
+    context.createMediaStreamSource(stream).connect(analyser);
+    const samples = new Float32Array(analyser.fftSize);
+    return {
+      read: () => {
+        analyser.getFloatTimeDomainData(samples);
+        return samples.reduce((peak, sample) => Math.max(peak, Math.abs(sample)), 0);
+      },
+      close: () => void context.close(),
+    };
+  } catch {
+    return { read: () => 0, close: () => {} };
+  }
+}
+
+export const readMicrophoneLevel = (): number => running?.meter.read() ?? 0;
 
 const warnBeforeLeaving = (event: BeforeUnloadEvent) => event.preventDefault();
 
@@ -90,7 +124,7 @@ const turnOff = (stream: MediaStream) => stream.getTracks().forEach((track) => t
 
 export const useBrowserRecorder = create<BrowserRecorder>()((set, get) => {
   /** Turns the microphone off; resolves once the last piece is stored. */
-  const end = async (): Promise<StoredRecording | null> => {
+  const end = async (isDiscarded = false): Promise<StoredRecording | null> => {
     const current = running;
     if (!current) return null;
     running = null;
@@ -101,8 +135,10 @@ export const useBrowserRecorder = create<BrowserRecorder>()((set, get) => {
     screenLock = null;
     if (current.media.state !== 'inactive') current.media.stop();
     turnOff(current.stream);
+    current.meter.close();
     await current.stopped;
     await current.saving;
+    if (isDiscarded) await recordingStore.remove(current.recording.id);
     ended.add(current.recording.id);
     current.releaseLock();
     set({ phase: 'idle', id: null, seconds: 0 });
@@ -176,6 +212,8 @@ export const useBrowserRecorder = create<BrowserRecorder>()((set, get) => {
         media,
         stream,
         beganAt: performance.now(),
+        secondsBefore: 0,
+        meter: meterOf(stream),
         timer: setInterval(() => set({ seconds: Math.floor(secondsOf(current)) }), 500),
         saving: Promise.resolve(),
         stopped: new Promise((resolve) => {
@@ -213,11 +251,20 @@ export const useBrowserRecorder = create<BrowserRecorder>()((set, get) => {
       set({ phase: 'recording', id: recording.id, seconds: 0 });
     },
 
-    stop: end,
+    pause: (paused) => {
+      if (!running || paused === (get().phase === 'paused')) return;
+      running.secondsBefore = secondsOf(running);
+      running.beganAt = paused ? null : performance.now();
+      if (paused) running.media.pause();
+      else running.media.resume();
+      running.stream.getAudioTracks().forEach((track) => (track.enabled = !paused));
+      set({ phase: paused ? 'paused' : 'recording' });
+    },
+
+    stop: () => end(),
 
     discard: async () => {
-      const recording = await end();
-      if (recording) await recordingStore.remove(recording.id);
+      await end(true);
     },
   };
 });

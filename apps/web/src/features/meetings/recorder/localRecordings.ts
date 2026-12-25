@@ -2,7 +2,6 @@
 import { type MeetingSource } from '@gruenerator/contracts';
 
 import { meetingBridge } from '../../desktop/meetingBridge';
-import { useMeetingNotesStore } from '../../desktop/stores/meetingNotesStore';
 
 import { listBrowserRecordings } from './browserRecorder';
 import { recordingStore, type StoredRecording } from './recordingStore';
@@ -30,8 +29,6 @@ export async function listLocalRecordings(
 export async function discardLocalCopy(source: MeetingSource, id: string): Promise<void> {
   if (source === 'mac') {
     await meetingBridge.discard(id);
-    // Notes go with their recording.
-    useMeetingNotesStore.getState().remove(id);
   } else if (source === 'browser') {
     await recordingStore.remove(id);
   }
@@ -45,20 +42,12 @@ function fileName(startedAt: number, extension: string): string {
   return `Meeting ${day} ${two(at.getHours())}.${two(at.getMinutes())}.${extension}`;
 }
 
-export async function readLocalRecording(
-  recording: LocalRecording
-): Promise<{ file: File; notes: string | null }> {
+export async function readLocalRecording(recording: LocalRecording): Promise<File> {
   if (recording.source === 'mac') {
     const audio = await meetingBridge.read(recording.id);
-    return {
-      file: new File([audio], fileName(recording.startedAt, 'm4a'), { type: 'audio/x-m4a' }),
-      notes: useMeetingNotesStore.getState().notes[recording.id]?.text || null,
-    };
+    return new File([audio], fileName(recording.startedAt, 'm4a'), { type: 'audio/x-m4a' });
   }
   const sound = await recordingStore.read(recording);
   const extension = recording.mimeType === 'audio/mp4' ? 'm4a' : 'webm';
-  return {
-    file: new File([sound], fileName(recording.startedAt, extension), { type: recording.mimeType }),
-    notes: null,
-  };
+  return new File([sound], fileName(recording.startedAt, extension), { type: recording.mimeType });
 }

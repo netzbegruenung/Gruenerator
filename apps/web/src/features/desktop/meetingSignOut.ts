@@ -29,12 +29,12 @@ export async function discardMeetingsBeforeSignOut(): Promise<boolean> {
     if (!isConfirmed) return false;
 
     // Otherwise the one that stops here would be sent off for evaluation.
-    useMeetingStore.setState({ isSigningOut: true });
+    useMeetingStore.setState({ isDiscarding: true });
     try {
       if (isRunning) await meetingBridge.stop();
       for (const { id } of await meetingBridge.unfinished()) await meetingBridge.discard(id);
     } finally {
-      useMeetingStore.setState({ finishedId: null, isSigningOut: false });
+      useMeetingStore.setState({ finishedId: null, isDiscarding: false });
     }
     return true;
   } catch (error) {

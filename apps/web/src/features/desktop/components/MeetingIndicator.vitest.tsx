@@ -115,8 +115,8 @@ describe('the meeting shortcut', () => {
       native.emit['meeting-changed']();
     });
     await waitFor(() => expect(submitRecording).toHaveBeenCalledTimes(1));
-    expect(submitRecording.mock.calls[0][1]).toMatchObject({ source: 'mac', id: 'm1' });
-    expect(screen.getByTestId('path')).toHaveTextContent('/meetings');
+    expect(submitRecording.mock.calls[0][1]).toBe('m1');
+    expect(screen.getByTestId('path')).toHaveTextContent('/meetings/auswertung/m1');
   });
 
   it('keeps a recording until somebody who may evaluate it is signed in', async () => {
@@ -223,7 +223,7 @@ describe('the question during a call', () => {
 describe('MeetingIndicator', () => {
   it('lets a signed-out person stop, by button and by shortcut', async () => {
     status = RUNNING;
-    await mount('/meetings?aufnehmen=1');
+    await mount('/meetings/aufnahme');
     await act(async () => useAuthStore.setState({ user: null }));
     expect(calls('meeting_shortcut').at(-1)).toEqual({ enabled: true });
     invoke.mockImplementationOnce(() => {
@@ -263,7 +263,7 @@ describe('MeetingIndicator', () => {
     const { container } = await mount();
     expect(screen.getByRole('link', { name: /Aufnahme läuft\s*1:05/ })).toHaveAttribute(
       'href',
-      '/meetings?aufnehmen=1'
+      '/meetings/aufnahme'
     );
     expect(await axe(container)).toHaveNoViolations();
   });
@@ -295,9 +295,9 @@ describe('MeetingIndicator', () => {
     }
   });
 
-  it('leaves the open dialog to show the recording', async () => {
+  it('leaves it to its own page to show the recording', async () => {
     status = RUNNING;
-    const { container } = await mount('/meetings?aufnehmen=1');
+    const { container } = await mount('/meetings/aufnahme');
     expect(container).toBeEmptyDOMElement();
   });
 
