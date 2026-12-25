@@ -48,7 +48,7 @@ export function MonthEditor({
 
   return (
     <div className="grid min-[700px]:grid-cols-[316px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]">
-      <div className="border-0 border-solid border-grey-200 px-3 py-4 max-[699px]:border-b min-[700px]:border-r lg:p-6 dark:border-grey-700">
+      <div className="border-0 border-solid border-grey-200 px-3 py-4 max-[699px]:border-b min-[700px]:border-r min-[700px]:px-4 lg:p-6 dark:border-grey-700">
         <Calendar
           mode="multiple"
           selected={days.map(dateOf)}
@@ -63,7 +63,7 @@ export function MonthEditor({
           className="p-0 [--cell-size:--spacing(9)] min-[360px]:[--cell-size:--spacing(10)] lg:[--cell-size:--spacing(12)]"
         />
       </div>
-      <div className="min-w-0 py-1 pr-1 pl-3 min-[700px]:pr-3 min-[700px]:pl-4 lg:px-6 lg:py-3">
+      <div className="min-w-0 px-3 py-1 min-[700px]:px-4 lg:px-6 lg:py-3">
         {rows.length === 0 ? (
           <p className="m-0 py-6 text-muted-foreground">
             Wähle im Kalender die Tage aus, die infrage kommen.
@@ -126,21 +126,21 @@ export function MonthEditor({
                               type="button"
                               variant="ghost"
                               size="icon"
-                              className="ml-auto size-11 shrink-0 rounded-full text-muted-foreground"
+                              className="-mr-2 ml-auto size-11 shrink-0 rounded-full text-muted-foreground"
                               aria-label={`${name}, ${row.startTime || 'ganztägig'} entfernen`}
                               onClick={() => onChange(rows.filter(({ key }) => key !== row.key))}
                             >
                               <PiX aria-hidden />
                             </Button>
                           </div>
-                          {problem && <ErrorText className="text-sm">{problem}</ErrorText>}
+                          {problem && <ErrorText className="mt-1 text-sm">{problem}</ErrorText>}
                           {isDouble && (
-                            <p className="m-0 text-sm text-muted-foreground">
+                            <p className="m-0 mt-1 text-sm text-muted-foreground">
                               Doppelt, zählt nur einmal.
                             </p>
                           )}
                           {count > 0 && (
-                            <p className="m-0 text-sm text-muted-foreground">
+                            <p className="m-0 mt-1 text-sm text-muted-foreground">
                               {count === 1 ? '1 Antwort' : `${count} Antworten`}
                             </p>
                           )}

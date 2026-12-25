@@ -39,7 +39,7 @@ export function DatesEditor({
       aria-label="Termine"
       className="overflow-clip rounded-widget border border-solid border-grey-200 dark:border-grey-700"
     >
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-0 border-b border-solid border-grey-200 px-3 py-4 lg:px-6 lg:py-5 dark:border-grey-700">
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-0 border-b border-solid border-grey-200 px-3 py-4 min-[700px]:px-4 lg:px-6 lg:py-5 dark:border-grey-700">
         <div className="flex flex-wrap items-center gap-2">
           <strong id={id} className="mr-2 max-[699px]:w-full">
             Neue Termine dauern

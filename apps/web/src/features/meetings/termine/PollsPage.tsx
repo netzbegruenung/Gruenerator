@@ -22,7 +22,7 @@ function PollRow({ poll }: { poll: SchedulePollListItem }) {
   const dates = poll.chosen
     ? formatPollSlot(poll.chosen, locale)
     : [...new Set([poll.firstDay, poll.lastDay])].map(day).join(' bis ');
-  const answers = poll.answerCount === 1 ? '1 Antwort' : `${poll.answerCount} Antworten`;
+  const answers = poll.answerCount === 1 ? '1\u00a0Antwort' : `${poll.answerCount}\u00a0Antworten`;
   return (
     <li>
       <Link

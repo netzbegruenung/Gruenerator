@@ -169,19 +169,21 @@ export function PollForm({
             className={`${field} w-52 max-w-full`}
           />
         </label>
-        <SettingRow
-          title="Auch ohne Konto"
-          description="Wer den Link hat, kann mit Namen antworten. Gäste sehen deinen Namen und wie viele können, nicht wer."
-        >
-          {(ids) => (
-            <Switch
-              aria-labelledby={ids.labelledby}
-              aria-describedby={ids.describedby}
-              checked={fields.linkAccess === 'public'}
-              onCheckedChange={(isPublic) => set({ linkAccess: isPublic ? 'public' : 'account' })}
-            />
-          )}
-        </SettingRow>
+        <div className="-my-3">
+          <SettingRow
+            title="Auch ohne Konto"
+            description="Wer den Link hat, kann mit Namen antworten. Gäste sehen deinen Namen und wie viele können, nicht wer."
+          >
+            {(ids) => (
+              <Switch
+                aria-labelledby={ids.labelledby}
+                aria-describedby={ids.describedby}
+                checked={fields.linkAccess === 'public'}
+                onCheckedChange={(isPublic) => set({ linkAccess: isPublic ? 'public' : 'account' })}
+              />
+            )}
+          </SettingRow>
+        </div>
       </div>
 
       <SaveBar

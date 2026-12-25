@@ -192,7 +192,7 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
 
   return (
     <>
-      <header className="mb-6 flex items-start gap-3 max-md:flex-col">
+      <header className="mb-6 flex items-start gap-3 max-md:flex-col max-md:gap-4">
         <div className="min-w-0 flex-1">
           <h1 className="m-0 text-[32px] leading-tight font-bold break-words max-md:text-[28px]">
             {poll.title}
@@ -384,7 +384,7 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
 
 function Notice({ title, text, action }: { title: string; text: string; action: ReactNode }) {
   return (
-    <div className="mx-auto mt-3xl flex max-w-[480px] flex-col items-center gap-3 text-center">
+    <div className="mx-auto mt-2xl flex max-w-[480px] flex-col items-center gap-3 text-center">
       <h1 className="m-0 text-xl font-bold">{title}</h1>
       <p className="m-0 mb-2">{text}</p>
       {action}

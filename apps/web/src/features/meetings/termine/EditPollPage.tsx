@@ -10,6 +10,7 @@ import { messageOf } from '../useMeetings';
 import { pollPath } from './paths';
 import { type PollFields, PollForm } from './PollForm';
 import { answersByRow, diffSlots, type SlotRow, toRow } from './slots';
+import { formPage } from './styles';
 import { useChangePoll, usePoll } from './usePolls';
 
 function EditForm({ poll, id, token }: { poll: SchedulePoll; id: string; token: string }) {
@@ -88,7 +89,7 @@ function EditPollPage() {
   const { data: poll, error, isPending } = usePoll(token);
   return (
     <ConfirmDialogProvider>
-      <PageContainer bgClassName="bg-background" className="max-w-[1128px] max-md:pt-14">
+      <PageContainer bgClassName="bg-background" className={formPage}>
         {isPending ? (
           <WidgetNote>Terminumfrage wird geladen …</WidgetNote>
         ) : !poll ? (

@@ -137,8 +137,8 @@ export function WeekEditor({
     'sticky left-0 z-3 bg-background pr-2 text-sm leading-none text-muted-foreground';
 
   return (
-    <div className="py-3 pl-3 min-[700px]:p-4 lg:px-6 lg:pb-6">
-      <div className="mb-3 flex items-center gap-1">
+    <div className="py-4 pl-3 min-[700px]:px-4 lg:p-6">
+      <div className="mb-3 -ml-3 flex items-center gap-1">
         <Button
           type="button"
           variant="ghost"

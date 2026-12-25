@@ -102,13 +102,13 @@ export function PollCards({
               </div>
             </div>
             {view === 'result' && answers && (
-              <dl className="mt-3 mb-0 flex flex-col gap-1">
+              <dl className="mt-3 mb-0 flex flex-col gap-1 empty:hidden">
                 {VOTES.map(({ vote, label }) => {
                   const names = namesFor(answers, option.id, vote);
                   return (
                     names && (
-                      <div key={vote} className="flex gap-3">
-                        <dt className="w-16 shrink-0 font-bold">{label}</dt>
+                      <div key={vote} className="flex gap-3.5">
+                        <dt className="w-[60px] shrink-0 font-bold">{label}</dt>
                         <dd className="m-0 min-w-0 break-words">{names}</dd>
                       </div>
                     )

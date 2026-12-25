@@ -9,7 +9,7 @@ import { messageOf } from '../useMeetings';
 import { pollPath } from './paths';
 
 const button =
-  'min-h-12 cursor-pointer rounded-full border-none px-5 font-[inherit] text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+  'min-h-12 cursor-pointer rounded-full border-none font-[inherit] text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
 /** The fixed date, for everybody who opens the link. */
 export function DecisionBanner({
@@ -51,7 +51,7 @@ export function DecisionBanner({
         <span className="text-[28px] font-bold">{parts.date}</span>
         <span className="text-sm">{parts.month}</span>
       </span>
-      <div className="min-w-0 flex-1 basis-52">
+      <div className="min-w-0 flex-1 basis-48">
         <span className="block">Termin steht</span>
         <strong className="block text-xl leading-snug">{formatPollDay(chosen.day, locale)}</strong>
         <strong className="block">{pollTime(chosen)}</strong>
@@ -60,10 +60,10 @@ export function DecisionBanner({
           {chosen.maybe > 0 && `, ${chosen.maybe} davon zur Not`}
         </span>
       </div>
-      <div className="flex flex-wrap gap-2 max-[699px]:w-full">
+      <div className="flex flex-wrap gap-2 max-[699px]:w-full max-[699px]:gap-x-1">
         <button
           type="button"
-          className={`${button} bg-white text-primary-900 hover:bg-primary-50 max-[699px]:flex-1`}
+          className={`${button} bg-white text-primary-900 hover:bg-primary-50 px-4 max-[699px]:grow min-[700px]:px-5`}
           onClick={save}
         >
           In Kalender speichern
@@ -71,7 +71,7 @@ export function DecisionBanner({
         {onReopen && (
           <button
             type="button"
-            className={`${button} bg-transparent text-white hover:bg-white/10`}
+            className={`${button} bg-transparent text-white hover:bg-white/10 px-3 max-[699px]:grow min-[700px]:px-5`}
             onClick={onReopen}
           >
             Wieder öffnen
