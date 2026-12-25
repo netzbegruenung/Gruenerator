@@ -1,9 +1,16 @@
 /** Reviewing an evaluation: names, changes, additions, and skipping all of it. */
-import { applyReviewChange, type MeetingReviewChange, relabel } from '@gruenerator/contracts';
+import {
+  applyReviewChange,
+  MEETING_TASKS_MAX,
+  type MeetingReviewChange,
+  relabel,
+} from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Toaster } from '@gruenerator/ui';
+import { QueryClient, QueryClientProvider, useQueryClient } from '@tanstack/react-query';
 import { act, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
+import { type ReactNode } from 'react';
 import { Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,9 +39,15 @@ const path = () => screen.getByTestId('path').textContent;
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const box = (name: string | RegExp) => screen.findByRole('textbox', { name });
 
-async function mount() {
+/** With a cache that survives the page, as in the app. */
+function Cache({ client, children }: { client?: QueryClient; children: ReactNode }) {
+  const own = useQueryClient();
+  return <QueryClientProvider client={client ?? own}>{children}</QueryClientProvider>;
+}
+
+async function mount(queryClient?: QueryClient) {
   const view = renderWithProviders(
-    <>
+    <Cache client={queryClient}>
       <Toaster />
       <Path />
       <Routes>
@@ -42,7 +55,7 @@ async function mount() {
         <Route path="/meetings/:slug" element={<MeetingPage />} />
         <Route path="*" element={null} />
       </Routes>
-    </>,
+    </Cache>,
     { route: '/meetings/fraktionssitzung-abcd23/pruefen' }
   );
   await screen.findByRole('textbox', { name: 'Titel' });
@@ -61,6 +74,7 @@ beforeEach(() => {
   heard = [];
   URL.createObjectURL = vi.fn(() => 'blob:clip');
   URL.revokeObjectURL = vi.fn();
+  HTMLElement.prototype.setPointerCapture = vi.fn();
   vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue();
   vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
   server.use(
@@ -271,6 +285,84 @@ describe('reviewing', () => {
     await waitFor(() =>
       expect(changes).toEqual([{ kind: 'summary', text: 'Die Fraktion bringt den Antrag ein.!' }])
     );
+  });
+
+  it('is as it was left when it is opened again, before the server has answered', async () => {
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const { user, unmount } = await mount(queryClient);
+    await user.type(await box('Titel'), ' 2');
+    await user.click(await button('Stimme 2 benennen'));
+    await user.type(await box('Name'), 'Tarik{Enter}');
+    unmount();
+    await waitFor(() => expect(changes).toHaveLength(1));
+    server.use(http.get(`${API}/abcd23`, () => new Promise<never>(() => {})));
+    await mount(queryClient);
+    expect(await box('Titel')).toHaveValue('Fraktionssitzung 2');
+    expect(await button('Tarik, Namen ändern')).toBeInTheDocument();
+  });
+
+  it('says so when the last words could not be saved after leaving, and tries again', async () => {
+    let isDown = true;
+    server.use(
+      http.patch(`${API}/${MEETING.id}/review`, async ({ request }) => {
+        if (isDown) return HttpResponse.json({ error: 'Gerade nicht.' }, { status: 503 });
+        changes.push((await request.json()) as MeetingReviewChange);
+        return HttpResponse.json({ voices: meeting.voices, analysis: meeting.analysis });
+      })
+    );
+    const { user } = await mount();
+    await user.type(await box('Zusammenfassung'), '!');
+    await user.click(screen.getByRole('link', { name: 'Zurück zu allen Meetings' }));
+    expect(await screen.findByText(/nicht gespeichert/)).toBeInTheDocument();
+    isDown = false;
+    await user.click(await button('Nochmal speichern'));
+    await waitFor(() => expect(changes).toEqual([expect.objectContaining({ kind: 'summary' })]));
+  });
+
+  it('is no longer me once the voice gets another name', async () => {
+    meeting.voices[1] = { id: 's2', name: 'Moritz', isMe: true };
+    const { user } = await mount();
+    await user.click(await button('Du, Namen ändern'));
+    await user.clear(await box('Name'));
+    await user.type(await box('Name'), 'Miriam{Enter}');
+    expect(await button('Miriam, Namen ändern')).toBeInTheDocument();
+    await waitFor(() => expect(changes.at(-1)).toMatchObject({ name: 'Miriam', isMe: false }));
+  });
+
+  it('takes the whole text back when a field is left empty', async () => {
+    const { user } = await mount();
+    const summary = await box('Zusammenfassung');
+    await user.click(summary);
+    await user.keyboard('{Backspace>40/}');
+    expect(summary).toHaveValue('');
+    await user.tab();
+    expect(summary).toHaveValue('Die Fraktion bringt den Antrag ein.');
+    await waitFor(() => expect(changes.at(-1)).toMatchObject({ text: summary.textContent }));
+  });
+
+  it('leaves the focus where somebody types', async () => {
+    const { user } = await mount();
+    await user.click(await button(/Unfallzahlen anfragen/));
+    await user.click(await button('Fertig'));
+    await user.click(await button('Aufgabe ergänzen'));
+    await user.click(await box('Titel'));
+    expect(await box('Titel')).toHaveFocus();
+    // The confirmed person is saved before the next test starts.
+    await waitFor(() => expect(changes).toHaveLength(1));
+  });
+
+  it('refuses more tasks than fit, and still saves the rest', async () => {
+    const [first] = meeting.analysis.tasks;
+    meeting.analysis.tasks = Array.from({ length: MEETING_TASKS_MAX }, (_, i) => ({
+      ...first!,
+      id: `ffffffff-ffff-4fff-8fff-${String(i).padStart(12, '0')}`,
+    }));
+    const { user } = await mount();
+    await user.click(await button('Aufgabe ergänzen'));
+    await user.type(await box('Aufgabe'), 'X');
+    expect(await screen.findByText(/Mehr Einträge/)).toBeInTheDocument();
+    await user.type(await box('Zusammenfassung'), '!');
+    await waitFor(() => expect(changes).toEqual([expect.objectContaining({ kind: 'summary' })]));
   });
 });
 

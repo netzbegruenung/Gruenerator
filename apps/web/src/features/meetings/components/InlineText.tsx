@@ -1,5 +1,5 @@
 import { cn } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 /** Text that is a field: it looks like the finished page and can be typed into. */
 export function InlineText({
@@ -15,12 +15,13 @@ export function InlineText({
   value: string;
   maxLength: number;
   isOneLine?: boolean;
-  /** Never called with an empty text; left empty, the field takes the last one back. */
+  /** Never called with an empty text; left empty, the field takes back the one it had. */
   onChange: (text: string) => void;
   onFocus: () => void;
   className?: string;
 }) {
   const [draft, setDraft] = useState(value);
+  const before = useRef(value);
   // The copy underneath makes the field as high as its text.
   const cell = '[grid-area:1/1] min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]';
   return (
@@ -38,7 +39,10 @@ export function InlineText({
         rows={1}
         value={draft}
         maxLength={maxLength}
-        onFocus={onFocus}
+        onFocus={() => {
+          before.current = value;
+          onFocus();
+        }}
         onKeyDown={(event) => {
           if (isOneLine && event.key === 'Enter') event.preventDefault();
         }}
@@ -48,7 +52,9 @@ export function InlineText({
           if (text.trim()) onChange(text.trim());
         }}
         onBlur={() => {
-          if (!draft.trim()) setDraft(value);
+          if (draft.trim()) return;
+          setDraft(before.current);
+          onChange(before.current);
         }}
         className={cn(
           cell,

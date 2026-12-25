@@ -80,6 +80,10 @@ export function useMeeting(ref: string) {
 }
 
 /** What the page of the meeting shows until it has asked again. */
+export const dropMeeting = (queryClient: QueryClient, meeting: Meeting): void => {
+  queryClient.removeQueries({ queryKey: meetingKey(meeting.slugSuffix) });
+};
+
 export const keepMeeting = (queryClient: QueryClient, meeting: Meeting): void => {
   queryClient.setQueryData(meetingKey(meeting.slugSuffix), meeting);
 };

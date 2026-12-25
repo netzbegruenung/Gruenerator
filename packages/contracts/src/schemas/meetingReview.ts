@@ -40,10 +40,8 @@ export function applyReviewChange(
       const typed = change.name?.replace(/\s+/g, ' ').trim();
       const name = typed || (isMe ? ownerName : null);
       const named = voices.map((v) => (v.id === id ? { id, name, isMe } : v));
-      const task = (t: MeetingTask): MeetingTask => {
-        const voice = t.voice ?? (name !== null && t.person === name ? id : null);
-        return voice === id ? { ...t, voice, person: voiceLabel(named, id) } : t;
-      };
+      const task = (t: MeetingTask): MeetingTask =>
+        t.voice === id ? { ...t, person: voiceLabel(named, id) } : t;
       return { voices: named, analysis: { ...analysis, tasks: analysis.tasks.map(task) } };
     }
     case 'decision': {

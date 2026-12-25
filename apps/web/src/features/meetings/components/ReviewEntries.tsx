@@ -253,7 +253,10 @@ export function ReviewEntries({
         <button
           ref={addRef}
           type="button"
-          onClick={() => onOpen(crypto.randomUUID())}
+          onClick={() => {
+            setClosedId(null);
+            onOpen(crypto.randomUUID());
+          }}
           className="flex min-h-14 w-full cursor-pointer items-center gap-2 border-none bg-transparent px-6 font-[inherit] text-base font-bold text-primary-700 hover:bg-primary-50 max-md:px-4 dark:text-primary-200 dark:hover:bg-primary-950"
         >
           <PiPlus aria-hidden className="size-5" />

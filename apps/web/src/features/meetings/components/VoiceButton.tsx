@@ -28,6 +28,12 @@ function quoteOf({ transcript }: Meeting, voice: string) {
   };
 }
 
+/** Another name is another person: it stops being mine. */
+const typed = (text: string, { name, isMe }: MeetingVoice) => {
+  const next = text.trim() || null;
+  return { name: next, isMe: isMe && next === name };
+};
+
 function NameForm({
   meeting,
   voice,
@@ -50,7 +56,7 @@ function NameForm({
       className="flex flex-col gap-4"
       onSubmit={(event) => {
         event.preventDefault();
-        onSave({ name: name.trim() || null, isMe: voice.isMe && name.trim() !== '' });
+        onSave(typed(name, voice));
       }}
     >
       {quote && (
@@ -162,7 +168,7 @@ export function VoiceButton({
         }}
         // A name typed in counts, however the window is left; only Escape takes it back.
         onInteractOutside={() => {
-          if (name.trim()) save({ name: name.trim(), isMe: voice.isMe });
+          if (name.trim()) save(typed(name, voice));
         }}
       >
         <h2 id={titleId} className="m-0 mb-4 text-xl font-semibold">

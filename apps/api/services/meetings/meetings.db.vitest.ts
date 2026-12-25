@@ -590,13 +590,17 @@ describe.skipIf(!url)('meetings', () => {
       `UPDATE meetings SET voices = NULL, notes = 'privat', transcript = $2, analysis = $3 WHERE id = $1`,
       [
         id,
-        JSON.stringify(transcript.map(({ voice: _voice, ...s }) => s)),
+        JSON.stringify([
+          ...transcript.map(({ voice: _voice, ...s }) => s),
+          { start: 12, end: 14, speaker: 'Sprecher*in 1', text: 'Und ich?' },
+        ]),
         JSON.stringify({
           ...analysis,
           decisions: [{ text: 'D' }],
           tasks: [
             { text: 'T', person: 'Tarik' },
             { text: 'U', person: 'Jonas' },
+            { text: 'V', person: 'Sprecher*in 1' },
           ],
         }),
       ]
@@ -610,19 +614,29 @@ describe.skipIf(!url)('meetings', () => {
       voices: [
         { id: 'speaker_0', name: 'Mira' },
         { id: 'speaker_1', name: 'Tarik' },
+        { id: 'speaker_2', name: null },
       ],
-      transcript: [{ voice: 'speaker_0' }, { voice: 'speaker_1' }, { voice: 'speaker_0' }],
+      transcript: [
+        { voice: 'speaker_0', speaker: 'Mira' },
+        { voice: 'speaker_1' },
+        { voice: 'speaker_0' },
+        { voice: 'speaker_2', speaker: 'Stimme 3' },
+      ],
       analysis: {
         decisions: [{ id: expect.any(String), text: 'D', at: null }],
         tasks: [
           { voice: 'speaker_1', person: 'Tarik', unsure: false },
           { voice: null, person: 'Jonas' },
+          { voice: 'speaker_2', person: 'Stimme 3' },
         ],
       },
     });
-    expect(await query('SELECT notes FROM meetings WHERE id = $1', [id])).toEqual([
-      { notes: null },
-    ]);
+    const [row] = await query<{ notes: string | null; transcript_text: string }>(
+      'SELECT notes, transcript_text FROM meetings WHERE id = $1',
+      [id]
+    );
+    expect(row?.notes).toBeNull();
+    expect(row?.transcript_text).toMatch(/^Mira: Guten Tag [^]*\n\nStimme 3: Und ich\?$/);
   });
 
   describe('worker', () => {
@@ -763,6 +777,21 @@ describe.skipIf(!url)('meetings', () => {
       );
       expect(await rowOf(id)).toMatchObject({ transcript: null });
       expect(analyse).not.toHaveBeenCalled();
+    });
+
+    it('does not touch a meeting that another worker finished meanwhile', async () => {
+      const { id } = await createMeeting(OWNER, body());
+      const late = deps({
+        analyse: async () => {
+          await query(`UPDATE meetings SET status = 'ready', title = 'Geprüft' WHERE id = $1`, [
+            id,
+          ]);
+          return { title: 'Zu spät', summary: 'S', topics: [], decisions: [], tasks: [] };
+        },
+      });
+      await drainMeetings(late);
+      expect(await rowOf(id)).toMatchObject({ status: 'ready', title: 'Geprüft', analysis: null });
+      expect(createNotification).not.toHaveBeenCalled();
     });
 
     it('waits longer after every failed try, a provider may be down for minutes', async () => {

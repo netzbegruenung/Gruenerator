@@ -70,7 +70,7 @@ export interface ClaimedMeeting {
   attempts: number;
 }
 
-/** The writes answer false once the meeting is in the Papierkorb. */
+/** The writes answer false once the meeting is in the Papierkorb or another worker was faster. */
 export interface MeetingWorkerDeps {
   /** false: the upload is gone, trying again is pointless. */
   keepAudio: (id: string, uploadId: string) => Promise<boolean>;
@@ -332,7 +332,7 @@ export function defaultDeps(): MeetingWorkerDeps {
             SET voices = $2, transcript = $3, transcript_text = $4,
                 duration_seconds = COALESCE(duration_seconds, $5),
                 status = 'analyzing', attempts = 1, updated_at = now()
-          WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
+          WHERE id = $1 AND deleted_at IS NULL AND status = 'transcribing' RETURNING id`,
         [
           id,
           JSON.stringify(voices),
@@ -346,7 +346,7 @@ export function defaultDeps(): MeetingWorkerDeps {
         `UPDATE meetings
             SET voices = $2, transcript = $3, transcript_text = $4, voices_named = TRUE,
                 updated_at = now()
-          WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
+          WHERE id = $1 AND deleted_at IS NULL AND status = 'analyzing' RETURNING id`,
         [id, JSON.stringify(voices), JSON.stringify(transcript), transcriptToText(transcript)]
       ),
     finish: (id, title, analysis) =>
@@ -355,7 +355,7 @@ export function defaultDeps(): MeetingWorkerDeps {
             SET analysis = $2, title = CASE WHEN title_is_custom THEN title ELSE $3 END,
                 status = 'ready', error = NULL, error_step = NULL, claim_at = NULL,
                 updated_at = now()
-          WHERE id = $1 AND deleted_at IS NULL RETURNING id`,
+          WHERE id = $1 AND deleted_at IS NULL AND status = 'analyzing' RETURNING id`,
         [id, JSON.stringify(analysis), title]
       ),
     fail: (id, step, message) =>

@@ -42,9 +42,10 @@ describe('applyReviewChange', () => {
     expect(next?.analysis.tasks[0]?.unsure).toBe(true);
   });
 
-  it('links tasks of somebody known by name once their voice is named', () => {
-    const next = apply({ kind: 'voice', voice: 'speaker_1', name: 'Jonas', isMe: false });
-    expect(next?.analysis.tasks[1]).toMatchObject({ voice: 'speaker_1', person: 'Jonas' });
+  it('leaves the tasks of somebody of that name alone, the name may be a mistake', () => {
+    const wrong = apply({ kind: 'voice', voice: 'speaker_1', name: 'Jonas', isMe: false });
+    const right = apply({ kind: 'voice', voice: 'speaker_1', name: 'Tarik', isMe: false }, wrong!);
+    expect(right?.analysis.tasks[1]).toMatchObject({ voice: null, person: 'Jonas' });
   });
 
   it('takes a name back', () => {
