@@ -361,7 +361,12 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
   // ── Processing: auto pipeline ─────────────────────────────────────────────
 
   postProcessAuto: async (args) => {
-    const { uploadId, maxResolution = null, appendUploadIds = [] } = args.body;
+    const {
+      uploadId,
+      maxResolution = null,
+      appendUploadIds = [],
+      enhanceAudio = false,
+    } = args.body;
     const userId = getUserId(args.req) ?? null;
     // requireAuth runs on this prefix (see routes.ts), so req.user exists and
     // tryResolveUser has already overlaid req.user.locale with the fresh,
@@ -407,6 +412,7 @@ export const subtitlerContractRouter = s.router(subtitlerContract, {
         locale,
         maxResolution,
         appendPaths,
+        enhanceAudio,
       });
       return { status: 202 as const, body: { status: 'processing' as const } };
     } catch (e: unknown) {

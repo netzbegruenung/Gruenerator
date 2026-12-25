@@ -1,8 +1,9 @@
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import { Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
+import { Button, Switch, UploadZone, useAnnouncement } from '@gruenerator/ui';
 import { useState, useCallback, useEffect, useRef } from 'react';
 import { PiVideoCamera } from 'react-icons/pi';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { toast } from 'sonner';
 import * as tus from 'tus-js-client';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
@@ -126,6 +127,7 @@ const SubtitlerPage = (): React.ReactElement => {
   });
   const [uploadProgress, setUploadProgress] = useState<number>(0);
   const [isUploading, setIsUploading] = useState(false);
+  const [enhanceAudio, setEnhanceAudio] = useState(false);
   const currentUploadRef = useRef<tus.Upload | null>(null);
   const [originalVideoFile, setOriginalVideoFile] = useState<File | null>(null);
   const [uploadInfo, setUploadInfo] = useState<UploadInfo | null>(null);
@@ -293,6 +295,7 @@ const SubtitlerPage = (): React.ReactElement => {
             uploadId,
             locale,
             userId: user?.id || null,
+            enhanceAudio,
             ...(appendUploadIdsRef.current.length > 0 && {
               appendUploadIds: appendUploadIdsRef.current,
             }),
@@ -316,7 +319,7 @@ const SubtitlerPage = (): React.ReactElement => {
         goToStep('upload');
       }
     },
-    [user?.id, locale, goToStep]
+    [user?.id, locale, enhanceAudio, goToStep]
   );
 
   const handleUploadComplete = useCallback(
@@ -588,6 +591,9 @@ const SubtitlerPage = (): React.ReactElement => {
         // array (older auto-processing responses).
         setSegments(parseSubtitleBlocks(result.subtitles));
       }
+      if (result.notice) {
+        toast(result.notice);
+      }
       // Chosen „Video Editor“ on /video: skip the success screen.
       if (openInEditorRef.current && result.projectId) {
         void navigate(`/studio/videoeditor?untertitel=${encodeURIComponent(result.projectId)}`, {
@@ -677,6 +683,24 @@ const SubtitlerPage = (): React.ReactElement => {
                         title="Video auswählen oder hierher ziehen"
                         subtitle="MP4, MOV, AVI, MKV, WebM — bis 500 MB"
                       />
+                      <div className="mt-4 flex items-start gap-3">
+                        <Switch
+                          id="subtitler-enhance-audio"
+                          checked={enhanceAudio}
+                          onCheckedChange={setEnhanceAudio}
+                          className="mt-0.5"
+                        />
+                        <label
+                          htmlFor="subtitler-enhance-audio"
+                          className="flex cursor-pointer flex-col"
+                        >
+                          <span className="font-medium">Ton verbessern</span>
+                          <span className="text-sm text-muted-foreground">
+                            Entfernt Hintergrundgeräusche. Musik und Atmo fallen dabei mit weg. Für
+                            Videos bis 5 Minuten.
+                          </span>
+                        </label>
+                      </div>
                     </div>
                   )}
                 </div>
