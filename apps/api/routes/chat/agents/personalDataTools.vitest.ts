@@ -97,7 +97,7 @@ vi.mock('../../../services/boards/boardComments.js', () => ({
   createBoardComment: (...a: unknown[]) => createBoardComment(...a),
   listBoardComments: (...a: unknown[]) => listBoardComments(...a),
 }));
-vi.mock('../../boards/boardAccess.js', () => ({
+vi.mock('../../../services/boards/boardAccess.js', () => ({
   checkBoardAccess: (...a: unknown[]) => checkBoardAccess(...a),
 }));
 vi.mock('../../../services/boards/cardAssignmentNotifications.js', () => ({

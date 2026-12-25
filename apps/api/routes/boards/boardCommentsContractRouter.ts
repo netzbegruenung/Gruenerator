@@ -16,6 +16,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { type EntityReactionRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
+import { checkBoardAccess } from '../../services/boards/boardAccess.js';
 import {
   BoardCommentError,
   createBoardComment,
@@ -33,8 +34,6 @@ import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { checkBoardAccess } from './boardAccess.js';
 
 import type { Application } from 'express';
 

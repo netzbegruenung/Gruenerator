@@ -23,7 +23,7 @@ vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
 vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({}),
 }));
-vi.mock('../notebook/notebookAccess.js', () => ({ checkNotebookAccess: vi.fn() }));
+vi.mock('../../services/notebook/notebookAccess.js', () => ({ checkNotebookAccess: vi.fn() }));
 
 const { documentsContractRouter } = await import('./documentsContractRouter.js');
 

@@ -11,7 +11,7 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 import type { ReindexDeps } from './reindex.js';
 import type { ReindexRow } from './reindexOrigin.js';
-import type { NotebookAccess } from '../../../routes/notebook/notebookAccess.js';
+import type { NotebookAccess } from '../../notebook/notebookAccess.js';
 
 const fetchOriginal = vi.fn();
 vi.mock('./reindexOrigin.js', async () => {
