@@ -221,11 +221,7 @@ export const AI_LANES = {
 
   // — Support → GitHub-Issue-Entwurf (`services/support/supportIssueDraft.ts`):
   //   ein Admin prüft jeden Entwurf, bevor er das öffentliche Repo erreicht.
-  support_issue_draft: {
-    provider: GEMMA_31B_PRIMARY.provider,
-    model: GEMMA_4,
-    structuredMode: 'tool',
-  },
+  support_issue_draft: { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_4 },
 
   // — Browser-Agent (`services/browser-agent`, browser-use): jeder Schritt
   //   trägt einen Screenshot im Prompt. `:speed` (infercom/DE, ~130k Fenster)
