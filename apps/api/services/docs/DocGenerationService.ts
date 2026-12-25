@@ -1,9 +1,9 @@
 import { type CreationOrigin } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { COLLAB_SUBTYPES } from '../../routes/docs/constants.js';
 import { createLogger } from '../../utils/logger.js';
 
+import { COLLAB_SUBTYPES } from './constants.js';
 import { ensureHtml } from './contentNormalization.js';
 import { seedYjsStateSafe } from './seedYjsState.js';
 

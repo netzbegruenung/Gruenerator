@@ -122,7 +122,7 @@ Fixed by:
 
 **Completed 2026-04-11.** Unified duplicate type definitions:
 
-- [x] `VideoMetadata`: 10 definitions → 1 canonical in `routes/subtitler/types.ts`
+- [x] `VideoMetadata`: 10 definitions → 1 canonical in `services/subtitler/types.ts`
 - [x] `AIWorkerPool`: 5 definitions → 1 canonical in `workers/types.ts`
 - [x] `QdrantFilter`: 2 definitions → 1 canonical in `QdrantService/types.ts`
 - [x] Unify `PendingRequest` — added `[key: string]: unknown` to agent type so it satisfies storage envelope structurally (no cast needed). 3 definitions in different domains kept (worker pool / storage envelope / agent request).

@@ -16,7 +16,6 @@ import { type CommentBlock } from '@gruenerator/contracts';
 
 import { type AgentTask } from '../../database/schema/agentTasks.js';
 import { hasAiConsent } from '../../middleware/requireAiConsent.js';
-import { checkBoardAccess } from '../../routes/boards/boardAccess.js';
 import {
   runHeadlessAgenticTurn,
   type HeadlessTurnParams,
@@ -54,6 +53,7 @@ import {
   sweepDeadAgentTasks,
   taskGraphContext,
 } from './agentTaskService.js';
+import { checkBoardAccess } from './boardAccess.js';
 import { addBoardCards } from './boardLiveWrites.js';
 import { resolveNewCardColumn } from './BoardService.js';
 import { inheritBoardSharingToDocument } from './boardSharingService.js';

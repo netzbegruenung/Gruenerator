@@ -26,7 +26,7 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 vi.mock('../bundestag/index.js', () => ({
   getEnrichedPersonSearchService: () => null,
 }));
-vi.mock('../../routes/notebook/notebookAccess.js', () => ({
+vi.mock('./notebookAccess.js', () => ({
   checkNotebookAccess: async () => ({ canRead: true }),
 }));
 

@@ -625,7 +625,7 @@ describe('Papierkorb readers hide trashed rows', () => {
     // The three shared fragments that carry the live-group join: they still hide
     // trashed groups, but excuse no other trash table through that clause.
     for (const [file, name] of [
-      ['apps/api/routes/docs/constants.ts', 'docsAccessWhere'],
+      ['apps/api/services/docs/constants.ts', 'docsAccessWhere'],
       ['apps/api/services/canvas/canvasRepository.ts', 'CANVAS_ACCESS_WHERE'],
       ['apps/api/services/user/textFormRepository.ts', 'GROUP_SHARE_EXISTS'],
     ] as const) {

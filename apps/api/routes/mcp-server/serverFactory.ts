@@ -15,6 +15,7 @@ import {
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { Sentry } from '../../lib/sentry.js';
 import { lookupUmfragen } from '../../services/monitor/UmfragenService.js';
+import { checkNotebookAccess } from '../../services/notebook/notebookAccess.js';
 import {
   loadNotebookDocs,
   notebookFacets,
@@ -44,7 +45,6 @@ import { makeRecipesTool } from '../chat/agents/textFormTools.js';
 import { makeTranslateTool } from '../chat/agents/translationTools.js';
 import { makeUserAgentsTool } from '../chat/agents/userAgentTools.js';
 import { runBoardGeneration, runDocGeneration } from '../chat/services/intentExecutionService.js';
-import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 import { getMergedFilters } from '../research/researchController.js';
 
 import { registerAgentPrompts } from './agentPrompts.js';

@@ -21,7 +21,7 @@ import {
   runWithDecisionJournal,
 } from '../../../../utils/decisionJournal.js';
 
-import { INSTRUCTION_HIERARCHY_RULE } from '../../../../routes/chat/services/untrustedContent.js';
+import { INSTRUCTION_HIERARCHY_RULE } from '../../../../services/ai/untrustedContent.js';
 
 import { INLINE_SOURCE_URL_RULE, SOURCE_LINK_RULE } from './sourceLinkRule.js';
 

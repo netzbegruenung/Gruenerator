@@ -49,12 +49,12 @@ import {
 import { pdfTableParent } from '../../../../routes/chat/services/pdfTableCsv.js';
 import { turnCarriesMaterial } from '../../../../routes/chat/services/turnCarriesMaterial.js';
 import { listTurnImageRefs } from '../../../../routes/chat/services/turnImageList.js';
+import { wholeDocumentIdsInPrompt } from '../../../../routes/chat/services/wholeDocument.js';
 import {
   embedUntrusted,
   INJECTION_WARNING_NOTE,
   INSTRUCTION_HIERARCHY_RULE,
-} from '../../../../routes/chat/services/untrustedContent.js';
-import { wholeDocumentIdsInPrompt } from '../../../../routes/chat/services/wholeDocument.js';
+} from '../../../../services/ai/untrustedContent.js';
 import { buildGlossaryDefinitionsNote } from '../../../../services/chat/productGlossary.js';
 import {
   buildCompactProductIdentity,

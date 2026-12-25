@@ -20,6 +20,7 @@ import {
 } from '../../config/systemCollectionsConfig.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { GEMMA_31B_PRIMARY } from '../../services/ai/gemmaHosts.js';
+import { embedUntrusted, withInstructionHierarchy } from '../../services/ai/untrustedContent.js';
 import { notebookQAService } from '../../services/notebook/index.js';
 import {
   cutNotebookResults,
@@ -60,7 +61,6 @@ import {
   streamWithFallback,
 } from './services/responseStreamingService.js';
 import { PROGRESS_MESSAGES, SSEWriter, sendChatWarning } from './services/sseHelpers.js';
-import { embedUntrusted, withInstructionHierarchy } from './services/untrustedContent.js';
 
 import type { SearchContext } from '../../services/notebook/types.js';
 import type { CollectionConfig, SourcesByCollection } from '../../services/search/types.js';

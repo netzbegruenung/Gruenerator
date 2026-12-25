@@ -122,7 +122,7 @@ import { createToolScope } from './toolScope.js';
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../sseHelpers.js';
 import { WRAP_UP_NOTE } from '../turnAbortOutcome.js';
-import { embedUntrusted } from '../untrustedContent.js';
+import { embedUntrusted } from '../../../../services/ai/untrustedContent.js';
 
 import type { ModelMessage, ToolSet } from 'ai';
 

@@ -26,6 +26,7 @@
  *    intents) → `doneIntent`.
  */
 
+import { embedUntrusted } from '../../../services/ai/untrustedContent.js';
 import { applyContextCap } from '../../../utils/contextCap.js';
 import { createLogger } from '../../../utils/logger.js';
 
@@ -35,7 +36,6 @@ import { failCreation, rememberArtifact, streamTextInChunks } from './createTurn
 import { extractTextContent } from './messageHelpers.js';
 import { threadImageInLibrary } from './sharepicTurnPhotos.js';
 import { createMessage, getRecentThreadSources, touchThread } from './threadPersistenceService.js';
-import { embedUntrusted } from './untrustedContent.js';
 
 import type {
   ChatGraphState,

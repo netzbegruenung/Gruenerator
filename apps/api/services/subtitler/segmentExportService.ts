@@ -12,7 +12,6 @@ import { toJobErrorStatus } from '@gruenerator/contracts';
 import { v4 as uuidv4 } from 'uuid';
 
 import { uploadsPath } from '../../config/uploadsRoot.js';
-import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { toJobError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -27,6 +26,7 @@ import {
   type Segment,
 } from './segmentFilterBuilders.js';
 import { calculateFontSizing } from './subtitleSizingService.js';
+import { type VideoMetadata } from './types.js';
 import { probeVideoMetadata } from './videoMetadata.js';
 
 const log = createLogger('segment-export');

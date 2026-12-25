@@ -26,7 +26,7 @@ import {
 } from './notebookSources.js';
 
 import type { DocumentChunkItem } from '../document-services/DocumentSearchService/types.js';
-import type { NotebookAccess } from '../../routes/notebook/notebookAccess.js';
+import type { NotebookAccess } from './notebookAccess.js';
 
 const OWNER: NotebookAccess = { exists: true, isOwner: true, canRead: true, canEdit: true };
 const DENIED: NotebookAccess = { exists: false, isOwner: false, canRead: false, canEdit: false };

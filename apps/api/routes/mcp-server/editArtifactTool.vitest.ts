@@ -13,7 +13,7 @@ const m = vi.hoisted(() => ({
   planAndApplyPresentationEdit: vi.fn(),
 }));
 
-vi.mock('../docs/documentAccess.js', () => ({
+vi.mock('../../services/docs/documentAccess.js', () => ({
   checkDocumentWriteAccess: m.checkDocumentWriteAccess,
 }));
 vi.mock('../../services/docs/docTextEditService.js', () => ({

@@ -21,7 +21,7 @@ import {
 } from '@gruenerator/shared/media-library/shareUrl';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { getSharedMediaService } from '../../routes/share/shareServices.js';
+import { getSharedMediaService } from '../share/shareServices.js';
 import { stockPhotoFile } from '../sharepicCreator/catalog.js';
 import { sharepicVorlageAssetFile } from '../sharepicVorlagen/catalog.js';
 import { isRemovedStudioAssetShare } from '../studioAssets/studioAssetShare.js';

@@ -20,12 +20,12 @@ import {
   readDocumentMarkdown,
   type TextReplacement,
 } from '../../services/docs/docTextEditService.js';
+import { checkDocumentWriteAccess } from '../../services/docs/documentAccess.js';
 import { planAndApplyCanvasDeckEdit } from '../../services/presentations/canvasDeckEdit.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { planAndApplyPresentationEdit } from '../chat/services/presentationEditCore.js';
 import { planAndQueueSheetEdit, queuedSheetEditText } from '../chat/services/sheetEditCore.js';
-import { checkDocumentWriteAccess } from '../docs/documentAccess.js';
 
 import type { McpServer, CallToolResult } from '@modelcontextprotocol/server';
 
