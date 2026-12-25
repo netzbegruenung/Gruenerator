@@ -46,7 +46,7 @@ function Icon({ src, width }: { src: string | null; width: number }): JSX.Elemen
   return (
     <span
       aria-hidden
-      style={{ width: height, height }}
+      style={{ width, height }}
       className={cn(className, 'rounded-lg bg-grey-100 dark:bg-grey-800')}
     />
   );

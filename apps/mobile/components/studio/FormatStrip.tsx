@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
     height: ICON_HEIGHT,
   },
   sheet: {
-    width: ICON_HEIGHT,
+    width: TILE_WIDTH,
     height: ICON_HEIGHT,
     borderRadius: borderRadius.small,
     borderWidth: StyleSheet.hairlineWidth,
