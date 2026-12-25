@@ -120,6 +120,7 @@ describe('loadMcpCatalog', () => {
       config,
       sse: TURN.sse,
       sourceRegistry: TURN.sourceRegistry,
+      elicitation: null,
     });
     expect(connect).not.toHaveBeenCalled();
     expect(saveToolsSnapshot).not.toHaveBeenCalled();

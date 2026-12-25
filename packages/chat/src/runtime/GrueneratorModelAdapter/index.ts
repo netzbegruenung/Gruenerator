@@ -8,6 +8,7 @@ import { getSystemAgent, isFriendAgentId } from '@gruenerator/shared/agents';
 import { notifyAiConsentRequired, unauthorizedInfoFromResponse } from '@gruenerator/shared/api';
 import { buildMentionToken } from '@gruenerator/shared/utils';
 
+import { rendersElicitation } from '../../lib/mcpElicitation';
 import { hasExplicitMcpScope, parseAllMentions } from '../../lib/mentionParser';
 import { notifyWarning } from '../../lib/notify';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
@@ -277,6 +278,7 @@ async function* runClientToolResumes(params: {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         threadId,
+        mcpElicitation: rendersElicitation(),
         toolName,
         result,
         ...(clientToolTurnId != null && { clientToolTurnId }),
@@ -399,6 +401,7 @@ export function createGrueneratorModelAdapter(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               threadId: config.threadId,
+              mcpElicitation: rendersElicitation(),
               // Nach einem Reload ist der Zug hier nicht bekannt — dann bleibt
               // das Feld weg und das Backend prüft wie bisher nur die IDs.
               ...(approvalTurnId != null && { approvalTurnId }),
@@ -476,6 +479,7 @@ export function createGrueneratorModelAdapter(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               threadId: config.threadId,
+              mcpElicitation: rendersElicitation(),
               resume: answer,
               // DE-Modellkosten-Regel: Modellwahl + Quelle mitsenden (siehe oben).
               modelId: config.modelId,

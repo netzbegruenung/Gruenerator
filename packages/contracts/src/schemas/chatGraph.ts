@@ -270,6 +270,9 @@ export const chatStreamBodySchema = z.object({
   // an answer and drops the earlier ones unseen, so the server allows one card
   // per answer and tells the model about the rest.
   confirmActionList: z.boolean().nullish(),
+  // True = this client renders `mcp_elicitation` while the turn runs and can
+  // answer it. Absent = connectors are told that nobody can be asked.
+  mcpElicitation: z.boolean().nullish(),
   // Sharepic sizes this client can show (`sharepicSizeSchema`: '4:5', '3:4', '1:1',
   // '9:16'). A shipped app binary validates a creator spec with the format enum it
   // was built with and drops one in a size it lacks, so the server only drafts or
@@ -376,6 +379,8 @@ export const chatStreamBodySchema = z.object({
 
 export const chatResumeBodySchema = z.object({
   threadId: z.string(),
+  // Wie im Stream-Body: der fortgesetzte Zug führt den Konnektor-Aufruf aus.
+  mcpElicitation: z.boolean().nullish(),
   // Additiv (Plan 2026-12-15-de-modellkosten.md): Modellwahl des fortgesetzten
   // Zuges + Quelle. Nur 'user' zusammen mit modelId 'gruenerator-ultra' gibt
   // für DE Large 4 frei; fehlt eins von beiden, gilt die Wahl als nicht bestätigt.
