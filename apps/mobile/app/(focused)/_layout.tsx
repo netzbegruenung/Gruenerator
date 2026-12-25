@@ -41,6 +41,7 @@ export default function FocusedLayout() {
       <Stack.Screen name="sticker" options={{ title: 'Sticker & Hintergründe' }} />
       <Stack.Screen name="marktplatz" options={{ title: 'Marktplatz' }} />
       <Stack.Screen name="marktplatz/landesverband/[slug]" options={{ title: 'Marktplatz' }} />
+      <Stack.Screen name="terminumfragen" options={{ title: 'Terminumfragen' }} />
       <Stack.Screen name="parteitage/index" options={{ title: 'Parteitage' }} />
       <Stack.Screen name="parteitage/[slug]/index" options={{ title: 'Parteitag' }} />
       <Stack.Screen name="parteitage/[slug]/rede/[speechId]" options={{ title: 'Rede' }} />

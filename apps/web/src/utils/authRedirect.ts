@@ -33,6 +33,7 @@ const PUBLIC_PREFIXES = [
   '/office/',
   '/docs/',
   '/e/',
+  '/termine/',
 ];
 
 export const isPublicPage = (pathname: string = window.location.pathname): boolean =>

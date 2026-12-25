@@ -132,6 +132,9 @@ import { mountReisekostenContractRouter } from './routes/reisekosten/reisekosten
 import { releasesRouter } from './routes/releases/index.js';
 import { mountResearchContractRouter } from './routes/research/researchContractRouter.js';
 import scannerRouter from './routes/scanner/index.js';
+import { pollAnswerLimiter } from './routes/schedulePolls/guestAnswerLimiter.js';
+import { mountPublicSchedulePollsContractRouter } from './routes/schedulePolls/publicSchedulePollsContractRouter.js';
+import { mountSchedulePollsContractRouter } from './routes/schedulePolls/schedulePollsContractRouter.js';
 import { mountGlobalSearchContractRouter } from './routes/search/globalSearchContractRouter.js';
 import { searchImageProxyRouter } from './routes/search/index.js';
 import { mountSearchGraphContractRouter } from './routes/search/searchGraphContractRouter.js';
@@ -197,6 +200,7 @@ import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContra
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
+import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
@@ -707,6 +711,19 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountMeetingsContractRouter(app);
   app.use('/api/meetings', meetingAudioRouter);
   app.use('/api/meetings', meetingChatRouter);
+  // Terminumfragen. The shared routes come first: opening and answering works for
+  // everybody with the link (guests too, if the poll allows it). Managing sits
+  // behind requireAuth and the feature switch.
+  app.use('/api/schedule-polls/shared', optionalAuth, publicReadLimiter, pollAnswerLimiter);
+  mountPublicSchedulePollsContractRouter(app);
+  app.use(
+    '/api/schedule-polls',
+    requireAuth,
+    ...(SCHEDULE_POLLS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
+    authenticatedReadLimiter,
+    standardMutationLimiter
+  );
+  mountSchedulePollsContractRouter(app);
   // KI-Schnitt: queued here, analysed and cut by services/videoAi/videoAiWorker.ts.
   // Instance admins only for now (test phase); the web hides it via adminToolsGate.
   app.use('/api/video-ai', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);

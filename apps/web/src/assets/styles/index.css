@@ -427,6 +427,8 @@
   /* Status Colors */
   --color-status-green: var(--color-status-green-val);
   --color-status-yellow: var(--color-status-yellow-val);
+  --color-vote-maybe: var(--vote-maybe-val);
+  --color-vote-maybe-soft: var(--vote-maybe-soft-val);
   --color-status-red: var(--color-status-red-val);
 
   /* Muted / Disabled */

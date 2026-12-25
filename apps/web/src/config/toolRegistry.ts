@@ -495,6 +495,25 @@ const TOOLS = [
       keywords: ['meeting', 'sitzung', 'aufnahme', 'aufnehmen', 'mitschrift', 'protokoll'],
     },
   },
+  {
+    id: 'terminumfragen',
+    title: 'Terminumfragen',
+    path: '/meetings/termine',
+    icon: { navigation: 'meetings' },
+    search: {
+      id: 'tool-terminumfragen',
+      subtitle: 'Termine vorschlagen und herausfinden, wann alle können',
+      keywords: [
+        'terminumfrage',
+        'termin',
+        'termine',
+        'umfrage',
+        'terminfindung',
+        'nuudel',
+        'doodle',
+      ],
+    },
+  },
   // The Mediathek is the Workplace now; kept for its search hit (F1 id).
   {
     id: 'mediathek',
@@ -721,6 +740,7 @@ const SEARCH_ORDER = [
   'tool-scanner',
   'tool-transkription',
   'tool-meetings',
+  'tool-terminumfragen',
   'tool-voice',
   'tool-zeichenzaehler',
   'tool-uebersetzer',

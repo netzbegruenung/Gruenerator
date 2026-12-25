@@ -176,6 +176,12 @@ interface DeferrableGroup {
    * `antragsgruen_seite_anlegen`).
    */
   readonly loaderDescription: string | ((present: readonly string[]) => string);
+  /** Ist dieses andere Werkzeug montiert, gelten der engere `hint` und die andere Beschreibung. */
+  readonly narrowedBy?: {
+    readonly tool: string;
+    readonly hint: RegExp;
+    readonly loaderDescription: string;
+  };
 }
 
 /**
@@ -296,6 +302,30 @@ export const DEFERRABLE_GROUPS = [
     hint: /nuudel|doodle|dudle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|abstimmungslink|umfragelink/i,
     loaderDescription:
       "Schaltet die nuudel-Werkzeuge frei: nuudel_umfrage_anlegen (Terminfindung oder Auswahl auf nuudel.digitalcourage.de anlegen), nuudel_umfrage_lesen (Ergebnis einer eigenen Umfrage: wer kann wann), nuudel_umfrage_bearbeiten (Titel, Beschreibung, Ablauf, Termine einer eigenen Umfrage ändern), nuudel_umfrage_loeschen (eigene Umfrage endgültig löschen).\n\nNUTZE WENN die Person für eine Gruppe eine Terminabstimmung (wie Doodle) oder eine eigene Abstimmung erstellen, auswerten, ändern oder löschen will. NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen').",
+    // Mit eigenen Terminumfragen gehört die Terminfindung der Gruppe `terminumfragen`.
+    narrowedBy: {
+      tool: 'terminumfrage_anlegen',
+      hint: /nuudel|dudle|abstimmungslink|umfragelink/i,
+      loaderDescription:
+        'Schaltet die nuudel-Werkzeuge frei: Umfragen auf nuudel.digitalcourage.de anlegen, lesen, bearbeiten und löschen.\n\nNUTZE NUR, wenn die Person ausdrücklich nuudel nennt oder über Optionen OHNE Termine abstimmen lassen will. Für Terminfindungen gibt es die Terminumfragen des Grünerators (terminumfragen_werkzeuge_laden).',
+    },
+  },
+  {
+    // Terminumfragen des Grünerators, nur mit `schedulePollsEntitled` montiert.
+    id: 'terminumfragen',
+    loaderTool: 'terminumfragen_werkzeuge_laden',
+    tools: [
+      'terminumfragen_lesen',
+      'terminumfrage_anlegen',
+      'terminumfrage_bearbeiten',
+      'terminumfrage_antworten',
+      'terminumfrage_teilen',
+      'terminumfrage_festlegen',
+      'terminumfrage_loeschen',
+    ],
+    hint: /doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
+    loaderDescription:
+      'Schaltet die Terminumfragen des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Terminumfrage geht. NICHT für Wahl- oder Meinungsumfragen (dafür umfragen).',
   },
   {
     // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und
@@ -398,7 +428,9 @@ export function createToolScope(params: {
 
   // Nur Gruppen, die diesen Turn überhaupt etwas zurückhalten könnten.
   const closed = new Map<string, DeferrableGroup>();
-  for (const group of DEFERRABLE_GROUPS as readonly DeferrableGroup[]) {
+  for (const entry of DEFERRABLE_GROUPS as readonly DeferrableGroup[]) {
+    const { narrowedBy } = entry;
+    const group = narrowedBy && mounted.has(narrowedBy.tool) ? { ...entry, ...narrowedBy } : entry;
     // `tools` ist ein Literal-Tupel, die Namen kommen als beliebige Strings aus
     // dem Zustand — die Verbreiterung ist die Grenze, nicht ein Typloch.
     const groupTools = group.tools as readonly string[];
@@ -444,7 +476,7 @@ export function createToolScope(params: {
       for (const group of DEFERRABLE_GROUPS) {
         const open = closed.get(group.id);
         if (!open) continue;
-        const describe = (group as DeferrableGroup).loaderDescription;
+        const describe = open.loaderDescription;
         tools[group.loaderTool] = tool({
           description: typeof describe === 'function' ? describe(open.tools) : describe,
           inputSchema: z.object({}),

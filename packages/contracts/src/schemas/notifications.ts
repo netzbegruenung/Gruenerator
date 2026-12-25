@@ -67,6 +67,10 @@ export const notificationTypeSchema = z.enum([
   'chatbot_attention',
   'meeting_ready',
   'meeting_failed',
+  /** To the owner of a Terminumfrage. */
+  'schedule_poll_answer',
+  /** To everybody with an account who answered it. */
+  'schedule_poll_decided',
   // Sites: eine gekaufte Domain muss verlängert werden oder wurde gekündigt.
   'site_domain_renewal',
 ]);
@@ -180,6 +184,7 @@ export const PUSH_NOTIFICATION_GROUPS = [
       'agent_task_awaiting_review',
       'video_ai_ready',
       'video_ai_failed',
+      'schedule_poll_decided',
     ],
   },
   {

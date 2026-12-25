@@ -300,6 +300,18 @@ describe('toGroupFeedItems — recipes', () => {
   });
 });
 
+describe('toGroupFeedItems — Terminumfragen', () => {
+  it('carries the link token as the slug', () => {
+    const [item] = toGroupFeedItems({
+      schedule_polls: [
+        { id: 'p1', title: 'Vorstand', share_token: 'abc', shared_at: '2026-09-11T10:00:00Z' },
+      ],
+    });
+    expect(item).toMatchObject({ kind: 'schedule-poll', title: 'Vorstand', slug: 'abc' });
+    expect(projectAreaOf(item)).toBe('office');
+  });
+});
+
 describe('austauschItems', () => {
   const items = toGroupFeedItems({
     group_posts: [

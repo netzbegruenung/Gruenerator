@@ -227,7 +227,7 @@ map $request_uri $page_path {
 # makes nginx omit the header.
 map $request_uri $robots_tag {
     default "";
-    "~^/(e|share|subtitler/share|boards/public|vorlagen/v|office|docs|login|register|render-host)(/|\?|$)" "noindex";
+    "~^/(e|share|subtitler/share|boards/public|vorlagen/v|office|docs|termine|login|register|render-host)(/|\?|$)" "noindex";
 }
 
 server {

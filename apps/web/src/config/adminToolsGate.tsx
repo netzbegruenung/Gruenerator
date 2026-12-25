@@ -16,11 +16,16 @@ import { type ToolId } from './toolRegistry';
  *   on `/api/video-ai` in `routes.ts`.
  * - `meetings`: test phase; API gate on `/api/meetings` in `routes.ts`. Also
  *   drop `isAdmin` around the entry in `menuData.tsx` and in `App.tsx`.
+ * - `terminumfragen`: test phase; API gate `SCHEDULE_POLLS_ADMIN_ONLY` in
+ *   `services/schedulePolls/adminOnlyGate.ts`. Its path lies under `/meetings`, so
+ *   opening it before Meetings also needs an exception there. `/termine/:token`,
+ *   where people answer, is open to everybody with the link.
  */
 const ADMIN_ONLY_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
   { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt' },
   { id: 'meetings', path: '/meetings' },
+  { id: 'terminumfragen', path: '/meetings/termine' },
 ] as const satisfies readonly { id: ToolId; path: string }[];
 
 export const isAdminOnlyTool = (id: string): boolean => ADMIN_ONLY_TOOLS.some((t) => t.id === id);

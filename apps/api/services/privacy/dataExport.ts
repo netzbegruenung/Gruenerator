@@ -10,7 +10,7 @@
  */
 import { slugifyName } from '@gruenerator/shared/utils';
 import AdmZip from 'adm-zip';
-import { and, asc, desc, eq, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import {
   chatMessages,
@@ -18,6 +18,10 @@ import {
   documents,
   meetingChatMessages,
   meetings,
+  schedulePollAnswers,
+  schedulePollOptions,
+  schedulePolls,
+  schedulePollVotes,
   profiles,
   reisekostenAbrechnungen,
   reisekostenProfile,
@@ -85,6 +89,8 @@ export interface ExportData {
   }[];
   /** Own meetings, and own questions also about meetings others shared. */
   meetings: { eigene: unknown[]; chats: unknown[] };
+  /** Own Terminumfragen with their dates, and own answers in any of them. */
+  terminumfragen: { eigene: unknown[]; antworten: unknown[] };
   /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
 }
@@ -111,6 +117,7 @@ function readme(data: ExportData): string {
     `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
     `  support.json            Deine Anliegen beim Grünerator-Support (${data.support.length})`,
     `  meetings.json           Deine Meetings mit Transkript und deine Fragen dazu (${data.meetings.eigene.length})`,
+    `  terminumfragen.json     Deine Terminumfragen und deine Antworten (${data.terminumfragen.eigene.length})`,
     `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
     '',
     'Nicht enthalten:',
@@ -135,6 +142,7 @@ export function buildExportZip(data: ExportData): Buffer {
     ['medien-liste.json', json(data.media)],
     ['support.json', json(data.support)],
     ['meetings.json', json(data.meetings)],
+    ['terminumfragen.json', json(data.terminumfragen)],
     ['reisekosten.json', json(data.reisekosten)],
   ];
   for (const chat of data.chats) {
@@ -387,6 +395,41 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .where(eq(meetingChatMessages.user_id, userId))
     .orderBy(asc(meetingChatMessages.id));
 
+  const pollRows = await db
+    .select({
+      id: schedulePolls.id,
+      titel: schedulePolls.title,
+      notiz: schedulePolls.description,
+      ort: schedulePolls.location,
+      antwortenBis: schedulePolls.closes_on,
+      angelegt: schedulePolls.created_at,
+      // Written out: Drizzle would render a column here as a bare "id", which is the option's.
+      termine: sql<unknown>`(SELECT jsonb_agg(jsonb_build_object(
+          'tag', o.day, 'von', o.start_time, 'bis', o.end_time, 'festgelegt', o.chosen_at IS NOT NULL)
+          ORDER BY o.day, o.start_time)
+        FROM schedule_poll_options o WHERE o.poll_id = schedule_polls.id)`,
+    })
+    .from(schedulePolls)
+    .where(and(eq(schedulePolls.user_id, userId), notTrashed(schedulePolls)))
+    .orderBy(desc(schedulePolls.created_at));
+  const pollAnswers = await db
+    .select({
+      umfrage: schedulePolls.title,
+      tag: schedulePollOptions.day,
+      von: schedulePollOptions.start_time,
+      bis: schedulePollOptions.end_time,
+      antwort: schedulePollVotes.vote,
+    })
+    .from(schedulePollAnswers)
+    .innerJoin(
+      schedulePolls,
+      and(eq(schedulePolls.id, schedulePollAnswers.poll_id), notTrashed(schedulePolls))
+    )
+    .innerJoin(schedulePollVotes, eq(schedulePollVotes.answer_id, schedulePollAnswers.id))
+    .innerJoin(schedulePollOptions, eq(schedulePollOptions.id, schedulePollVotes.option_id))
+    .where(eq(schedulePollAnswers.user_id, userId))
+    .orderBy(asc(schedulePollOptions.day), asc(schedulePollOptions.start_time));
+
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
     listSharedContent(userId),
@@ -424,6 +467,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     media,
     support: [...support.values()],
     meetings: { eigene: meetingRows, chats: meetingChats },
+    terminumfragen: { eigene: pollRows, antworten: pollAnswers },
     reisekosten: {
       angaben: reisekostenAngaben ?? null,
       abrechnungen: reisekostenRows.map((r) => ({

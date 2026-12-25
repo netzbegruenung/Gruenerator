@@ -4,6 +4,7 @@ import { type IconType } from 'react-icons';
 import {
   LuFolderCog,
   PiBrain,
+  PiCalendarCheck,
   PiChatCircle,
   PiCookingPot,
   PiEnvelope,
@@ -57,6 +58,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   studio_asset: 'Sticker & Hintergründe',
   video_ai_project: 'KI-Schnitt',
   meeting: 'Meeting',
+  schedule_poll: 'Terminumfrage',
 };
 
 export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
@@ -83,6 +85,7 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   studio_asset: PiSticker,
   video_ai_project: PiFilmSlate,
   meeting: PiMicrophone,
+  schedule_poll: PiCalendarCheck,
 };
 
 interface SubtypeDisplay {

@@ -554,6 +554,8 @@ export const groupContentTypeSchema = z.enum([
   'system_recipes',
   /** Eine persönliche Website (`user_sites`); `permissions.write` macht die Mitglieder zu Bearbeiter*innen. */
   'user_sites',
+  /** Eine Terminumfrage; die Freigabe zeigt den Mitgliedern ihren Link. */
+  'schedule_polls',
 ]);
 export type GroupContentType = z.infer<typeof groupContentTypeSchema>;
 
@@ -769,6 +771,8 @@ export const groupContentResponseSchema = z.object({
     recipes: groupContentBucketSchema.optional(),
     /** Mitgelieferte Rezepte (`system_recipes`). Optional: ältere Server liefern den Bucket nicht. */
     system_recipes: groupContentBucketSchema.optional(),
+    /** Terminumfragen. Optional: ältere Server liefern den Bucket nicht. */
+    schedule_polls: groupContentBucketSchema.optional(),
   }),
 });
 export type GroupContentResponse = z.infer<typeof groupContentResponseSchema>;

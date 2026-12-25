@@ -62,7 +62,10 @@ interface Built {
   resources: Map<string, string>;
 }
 
-function build(scopes: string[], extra: { sitesEntitled?: boolean } = {}): Built {
+function build(
+  scopes: string[],
+  extra: { sitesEntitled?: boolean; schedulePollsEntitled?: boolean } = {}
+): Built {
   const out: Built = { tools: new Map(), prompts: new Map(), resources: new Map() };
   const spies = [
     vi.spyOn(McpServer.prototype, 'registerTool').mockImplementation((name, config) => {
@@ -131,6 +134,20 @@ describe('sites tools', () => {
         'site_neu_aufbauen',
       ])
     );
+  });
+});
+
+describe('Terminumfragen tools', () => {
+  const names = (scopes: string[], schedulePollsEntitled: boolean) =>
+    [...build(scopes, { schedulePollsEntitled }).tools.keys()].filter((n) =>
+      n.startsWith('terminumfrage')
+    );
+
+  it('lists them only for accounts that may create polls, by scope', () => {
+    expect(names(['content:read', 'content:write', 'groups:write'], false)).toEqual([]);
+    expect(names(['content:read'], true)).toEqual(['terminumfragen_lesen']);
+    expect(names(['content:read', 'content:write'], true)).not.toContain('terminumfrage_teilen');
+    expect(names(['content:read', 'content:write', 'groups:write'], true)).toHaveLength(7);
   });
 });
 

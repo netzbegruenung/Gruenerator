@@ -36,6 +36,7 @@ import {
   type PodcastDto,
   type PollData,
   type ResolveSharedThreadResponse,
+  type SchedulePoll,
   type TrashListResponse,
   type UserProfile,
   type VideoAiProjectDto,
@@ -982,6 +983,39 @@ const parteitag = {
   ],
 } as unknown as ConventionDetail;
 
+const PRUEF_UMFRAGE_TOKEN = 'a'.repeat(32);
+const pruefUmfrage: SchedulePoll = {
+  title: 'Prüf-Terminumfrage',
+  description: 'Wann können alle?',
+  location: 'Geschäftsstelle',
+  status: 'open',
+  closesOn: null,
+  deletedAfter: '2099-04-12',
+  ownerName: 'Test User',
+  options: [
+    { day: '2099-01-10', startTime: '18:00', endTime: '20:00', yes: 1, no: 0 },
+    { day: '2099-01-12', startTime: null, endTime: null, yes: 0, no: 1 },
+  ].map((option, i) => ({
+    ...option,
+    id: `44444444-4444-4444-8444-44444444444${i}`,
+    maybe: 0,
+    isChosen: false,
+  })),
+  answerCount: 1,
+  answers: [
+    {
+      id: '66666666-6666-4666-8666-666666666666',
+      name: 'Freda',
+      isGuest: false,
+      isMine: false,
+      votes: { '44444444-4444-4444-8444-444444444440': 'yes' },
+    },
+  ],
+  myAnswer: null,
+  viewer: 'owner',
+  manage: { id: '33333333-3333-4333-8333-333333333333', linkAccess: 'public' },
+};
+
 const pruefMeeting: Meeting = {
   id: 'ffffffff-ffff-4fff-8fff-ffffffffff20',
   slugSuffix: 'abcd23',
@@ -1373,6 +1407,25 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     ],
   },
   '/api/meetings/abcd23': pruefMeeting,
+  '/api/schedule-polls': {
+    polls: [
+      {
+        id: '33333333-3333-4333-8333-333333333333',
+        shareToken: PRUEF_UMFRAGE_TOKEN,
+        title: pruefUmfrage.title,
+        status: 'open',
+        closesOn: null,
+        isOwner: true,
+        ownerName: 'Test User',
+        answerCount: 1,
+        optionCount: 2,
+        firstDay: '2099-01-10',
+        lastDay: '2099-01-12',
+        chosen: null,
+      },
+    ],
+  },
+  [`/api/schedule-polls/shared/${PRUEF_UMFRAGE_TOKEN}`]: pruefUmfrage,
   [`/api/boards/public/${FIXTURE_BOARD_ID}`]: {
     share_mode: 'public',
     id: FIXTURE_BOARD_ID,
