@@ -6,6 +6,7 @@ import {
 } from '@gruenerator/shared/groups';
 import {
   PiBookOpen,
+  PiCalendarCheck,
   PiChatText,
   PiFile,
   PiFilePdf,
@@ -40,6 +41,7 @@ export const FEED_KIND_ICONS: Record<GroupFeedKind, IconType> = {
   document: PiFile,
   pdf: PiFilePdf,
   video: PiVideoCamera,
+  'schedule-poll': PiCalendarCheck,
 };
 
 /** Icon der Anzeige-Art: eine Folien-Präsentation trägt das Präsentations-, nicht das Sharepic-Icon. */
@@ -72,6 +74,8 @@ export function feedItemHref(item: GroupFeedItem): string | null {
       return `/agentura/agent/${getAgentSlug(item.slug ?? item.id)}`;
     case 'recipe':
       return item.slug ? `/agentura/rezept/${encodeURIComponent(item.slug)}` : null;
+    case 'schedule-poll':
+      return item.slug ? `/termine/${item.slug}` : null;
     case 'document':
       return `/documents/${item.id}`;
     case 'post':

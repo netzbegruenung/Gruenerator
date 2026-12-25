@@ -241,6 +241,11 @@
       "path": "/suche",
       "subtitle": "Recherche im Netz"
     },
+    "tool-terminumfragen": {
+      "title": "Terminumfragen",
+      "path": "/meetings/termine",
+      "subtitle": "Termine vorschlagen und herausfinden, wann alle können"
+    },
     "tool-transkription": {
       "title": "Transkription",
       "path": "/transkription",
@@ -292,6 +297,7 @@
     "/startseite",
     "/subtitler/share/:shareToken",
     "/support",
+    "/termine/:token",
     "/testsommer",
     "/vorlagen/v/:id"
   ]

@@ -317,6 +317,13 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   blog_artikel_loeschen: 15_000,
   // Einstellungen, Notebook-Liste (Qdrant) und der Verfügbarkeits-Befund.
   chatbot_lesen: 15_000,
+  terminumfragen_lesen: 15_000,
+  terminumfrage_anlegen: 15_000,
+  terminumfrage_bearbeiten: 15_000,
+  terminumfrage_antworten: 15_000,
+  terminumfrage_teilen: 15_000,
+  terminumfrage_festlegen: 15_000,
+  terminumfrage_loeschen: 15_000,
   chatbot_einrichten: 20_000,
   chatbot_entfernen: 15_000,
 };
@@ -415,4 +422,9 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'sites_lesen',
   // Nach `changed` (veralteter Lesestand) dieselbe Änderung mit neuen revs.
   'site_bearbeiten',
+  // Erst die Liste, dann eine Umfrage; ein korrigierter Termin teilt fast alle Argumente.
+  'terminumfragen_lesen',
+  'terminumfrage_anlegen',
+  'terminumfrage_bearbeiten',
+  'terminumfrage_antworten',
 ]);

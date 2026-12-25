@@ -78,6 +78,12 @@ const ALLOWLIST: readonly AllowEntry[] = [
     'SELECT id FROM meetings WHERE user_id = $1',
   ],
   [
+    'apps/api/services/schedulePolls/pollRepository.ts',
+    'schedule_polls',
+    'retention: 90 days after the last date a poll goes for good, trashed or not',
+    'SELECT p.id FROM schedule_polls p',
+  ],
+  [
     'apps/api/services/migrations/backfillChatThreadSlugSuffixes.ts',
     'chat_threads',
     PERMANENT_BACKFILL,

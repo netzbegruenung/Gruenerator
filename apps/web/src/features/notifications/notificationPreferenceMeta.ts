@@ -15,6 +15,7 @@
  */
 import {
   AtSign,
+  CalendarCheck,
   CloudDownload,
   FileText,
   Flag,
@@ -318,6 +319,18 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     label: 'Meeting-Auswertung fehlgeschlagen',
     description: 'Wenn ein Meeting nicht ausgewertet werden konnte',
     icon: Mic,
+    group: 'system',
+  },
+  schedule_poll_answer: {
+    label: 'Antwort auf Terminumfrage',
+    description: 'Wenn jemand auf deine Terminumfrage antwortet',
+    icon: CalendarCheck,
+    group: 'system',
+  },
+  schedule_poll_decided: {
+    label: 'Termin festgelegt',
+    description: 'Wenn bei einer Terminumfrage, auf die du geantwortet hast, der Termin steht',
+    icon: CalendarCheck,
     group: 'system',
   },
   support_message: {

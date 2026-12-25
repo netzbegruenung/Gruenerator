@@ -1202,6 +1202,8 @@ export interface ChatGraphState {
   scheduledTasksEnabled: boolean;
   /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
   sitesEntitled?: boolean;
+  /** May create Terminumfragen (`profileMayUseSchedulePolls`), read fresh per turn. */
+  schedulePollsEntitled?: boolean;
   /**
    * May set up Website Chatbots (`profileMayUseChatbots`: Sites, instance switch and, while
    * the gate stands, instance admin), read fresh per turn. Mounts the `chatbot_*` tools.

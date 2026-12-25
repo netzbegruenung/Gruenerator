@@ -12,6 +12,8 @@ import { canRead } from '../../routes/explainables/explainableAccess.js';
 import { moderationAccess, shareLinkExpired } from '../../routes/share/shareFileRouter.js';
 import { getSharedMediaService } from '../../routes/share/shareServices.js';
 import { getExplainableByShareToken } from '../explainables/explainableRepository.js';
+import { PollError } from '../schedulePolls/pollError.js';
+import { openPoll } from '../schedulePolls/pollService.js';
 import { getSubtitlerShareService } from '../subtitler/shareService.js';
 import { loadSharedTemplate } from '../templates/sharedTemplateLoader.js';
 
@@ -121,6 +123,21 @@ const doc: Resolver = async (id) => {
   return found ? { ...found, image: null } : null;
 };
 
+/** Only a poll that guests may open shows its title. */
+const schedulePoll: Resolver = async (token) => {
+  try {
+    const poll = await openPoll(token, { userId: null, guestSecret: null });
+    return {
+      title: poll.title,
+      description: 'Terminumfrage: Wann passt es dir?',
+      image: null,
+    };
+  } catch (error) {
+    if (error instanceof PollError) return null;
+    throw error;
+  }
+};
+
 const UUID = '[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}';
 const TOKEN = '[A-Za-z0-9_-]{1,128}';
 
@@ -132,6 +149,7 @@ const SHARE_PAGES: ReadonlyArray<{ pattern: RegExp; resolve: Resolver }> = [
   { pattern: new RegExp(`^/boards/public/(${UUID})$`), resolve: board },
   { pattern: new RegExp(`^/vorlagen/v/(${UUID})$`), resolve: template },
   { pattern: new RegExp(`^/(?:office|docs)/(${UUID})$`), resolve: doc },
+  { pattern: /^\/termine\/([a-f0-9]{32})$/, resolve: schedulePoll },
 ];
 
 export type SharePageMatch = (req: Request) => Promise<ResolvedPreview | null>;

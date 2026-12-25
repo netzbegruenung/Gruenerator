@@ -28,6 +28,9 @@ const EXPECTED_PUBLIC_PATHS = [
   // Explainable share link. The token answers 404 while private and 401 for a
   // login-gated link, so anonymous visitors only read deliberately public ones.
   '/e/:token',
+  // Terminumfrage. The token is the credential: the API answers 401 unless the owner
+  // opened the poll to people without an account, and shows those no names.
+  '/termine/:token',
   // A Vorlage whose owner set share_mode='public'. The id is the credential:
   // the endpoint behind it answers 401 for a login-gated link and 404 for a
   // private one, so an anonymous visitor only ever sees a Vorlage that was

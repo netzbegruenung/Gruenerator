@@ -145,6 +145,15 @@ export const UI_TOOL_NAMES = z.enum([
   'nuudel_umfrage_lesen',
   'nuudel_umfrage_bearbeiten',
   'nuudel_umfrage_loeschen',
+  // Terminumfragen des Grünerators und der Lader ihrer Gruppe.
+  'terminumfragen_werkzeuge_laden',
+  'terminumfragen_lesen',
+  'terminumfrage_anlegen',
+  'terminumfrage_bearbeiten',
+  'terminumfrage_antworten',
+  'terminumfrage_teilen',
+  'terminumfrage_festlegen',
+  'terminumfrage_loeschen',
   // Sites (eigene Websites) und der Lader ihrer Gruppe.
   'sites_werkzeuge_laden',
   'sites_lesen',
@@ -1551,6 +1560,38 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
     text:
       getString(r, 'error') ??
       (getString(r, 'titel') ? `Umfrage „${getString(r, 'titel')}" gelöscht` : 'Umfrage gelöscht'),
+  })),
+  terminumfragen_werkzeuge_laden: entry('terminumfragen_werkzeuge_laden', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Terminumfragen freigeschaltet',
+  })),
+  terminumfragen_lesen: entry('terminumfragen_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfragen gelesen',
+  })),
+  terminumfrage_anlegen: entry('terminumfrage_anlegen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage angelegt',
+  })),
+  terminumfrage_bearbeiten: entry('terminumfrage_bearbeiten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage geändert',
+  })),
+  terminumfrage_antworten: entry('terminumfrage_antworten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Antwort eingetragen',
+  })),
+  terminumfrage_teilen: entry('terminumfrage_teilen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage geteilt',
+  })),
+  terminumfrage_festlegen: entry('terminumfrage_festlegen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Termin festgelegt',
+  })),
+  terminumfrage_loeschen: entry('terminumfrage_loeschen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage gelöscht',
   })),
   sites_werkzeuge_laden: entry('sites_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',

@@ -564,6 +564,9 @@ export async function assembleToolCatalog(
     });
     recipeCatalog = recipeCatalog
       .filter((entry) => pinnedKey === null || recipeKey(entry) !== pinnedKey)
+      // Das Rezept wirbt für jede Terminfindung; mit eigenen Terminumfragen gehört die
+      // nicht mehr zu nuudel. Wer `@nuudel` wählt, bekommt es weiter (gepinnt).
+      .filter((entry) => !(state.schedulePollsEntitled && entry.mention === 'nuudel'))
       .flatMap((entry) => {
         if (!entry.recommendedTools) return [entry];
         const recommendedTools = entry.recommendedTools.filter(isMounted);

@@ -39,6 +39,7 @@ export const GROUP_FEED_KINDS = [
   // Appended (F0): PDF- und Video-Projekte waren bis dahin `doc`.
   { id: 'pdf', label: 'PDF', plural: 'PDFs' },
   { id: 'video', label: 'Video', plural: 'Videos' },
+  { id: 'schedule-poll', label: 'Terminumfrage', plural: 'Terminumfragen' },
 ] as const;
 
 export type GroupFeedKind = (typeof GROUP_FEED_KINDS)[number]['id'];
@@ -79,7 +80,7 @@ export interface GroupFeedItem {
   title: string;
   excerpt: string | null;
   thumbnailUrl: string | null;
-  /** Generator-Slug, Notebook-Slug-Suffix, Agent-Identifier bzw. Rezept-Mention. */
+  /** Generator-Slug, Notebook-Slug-Suffix, Agent-Identifier, Rezept-Mention bzw. Link-Token einer Terminumfrage. */
   slug: string | null;
   sharedByName: string | null;
   /** Profil-ID der teilenden Person — für „eigene Freigabe?“ statt Namensvergleich. */
@@ -264,6 +265,12 @@ export function toGroupFeedItems(
       slug: str(r.mention),
     });
   }
+  for (const r of rows('schedule_polls')) {
+    items.push({
+      ...base(r, 'schedule_polls', 'schedule-poll', str(r.title) ?? 'Terminumfrage'),
+      slug: str(r.share_token),
+    });
+  }
   for (const r of rows('system_agents')) {
     const id = String(r.id);
     const sys = SYSTEM_AGENTS.find((a) => a.identifier === id);
@@ -332,6 +339,7 @@ export function projectAreaOf(item: Pick<GroupFeedItem, 'kind' | 'format'>): Pro
     case 'pres':
     case 'board':
     case 'pdf':
+    case 'schedule-poll':
       return 'office';
     case 'sharepic':
       return isSlideDeck(item) ? 'office' : 'studio';

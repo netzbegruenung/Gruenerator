@@ -3,6 +3,7 @@ import {
   getToolMeta,
   isSearchProgressTool,
   parseGenericFallback,
+  parseSchedulePoll,
   resolveToolEntry,
   selectApprovalLabels,
   selectNarration,
@@ -27,6 +28,7 @@ import { PersonResultCard } from '../tool-ui/PersonResultCard';
 import { PressemitteilungExamplesCard } from '../tool-ui/PressemitteilungExamplesCard';
 import { ResearchArtifactCard } from '../tool-ui/ResearchArtifactCard';
 import { RunPythonCard } from '../tool-ui/RunPythonCard';
+import { SchedulePollCard } from '../tool-ui/SchedulePollCard';
 import { ScrapeUrlCard } from '../tool-ui/ScrapeUrlCard';
 import { ToolApprovalCard } from '../tool-ui/ToolApprovalCard';
 import { ToolErrorCard } from '../tool-ui/ToolErrorCard';
@@ -163,6 +165,10 @@ function ToolCallBody(props: ToolCallProps) {
         theme={theme}
       />
     );
+  }
+  if (toolName.startsWith('terminumfrage')) {
+    const poll = parseSchedulePoll(result);
+    if (poll) return <SchedulePollCard poll={poll} theme={theme} />;
   }
   // Completed — the shared registry parses the result to a platform-neutral
   // view-model; this switch only maps its kind to the native component.

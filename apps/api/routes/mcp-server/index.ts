@@ -26,6 +26,7 @@ import {
   consumeApiKeyRateLimit,
 } from '../../middleware/apiKeyRateLimitMiddleware.js';
 import { hasAiConsent } from '../../middleware/requireAiConsent.js';
+import { profileMayUseSchedulePolls } from '../../services/schedulePolls/adminOnlyGate.js';
 import { profileMayUseChatbots } from '../../services/sites/chatbot/botAccess.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { profileHasSites } from '../../services/user/sitesEntitlement.js';
@@ -178,6 +179,7 @@ router.post('/', async (req, res) => {
           ...(authCtx.apiKey ? { apiKey: authCtx.apiKey } : {}),
           userLocale,
           sitesEntitled: profileHasSites(profile),
+          schedulePollsEntitled: profileMayUseSchedulePolls(profile),
           chatbotsEntitled: profileMayUseChatbots(profile),
           req,
         }),
