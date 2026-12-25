@@ -13,16 +13,15 @@ import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
 import { ensureHtml } from '../../services/docs/contentNormalization.js';
+import { checkDocumentAccess } from '../../services/docs/documentAccess.js';
 import { seedYjsStateSafe } from '../../services/docs/seedYjsState.js';
+import { type CollaborativeDocument } from '../../services/docs/types.js';
 import {
   snapshotCollaborativeDoc,
   subtypeToTemplateType,
 } from '../../services/templates/collaborativeTemplateService.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
-import { checkDocumentAccess } from './documentAccess.js';
-import { type CollaborativeDocument } from './types.js';
 
 const saveAsTemplateSchema = z.object({
   title: z.string().min(1).max(200),

@@ -8,8 +8,12 @@ import {
 import { type CollaborativeDocument } from '../../database/schema/collaborative.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { NOT_VORLAGE_SNAPSHOT, slideCanvasExists } from '../../services/canvas/canvasRepository.js';
+import {
+  DOC_EXCERPT_CHARS,
+  OFFICE_SUBTYPES,
+  docsAccessWhere,
+} from '../../services/docs/constants.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
-import { DOC_EXCERPT_CHARS, OFFICE_SUBTYPES, docsAccessWhere } from '../docs/constants.js';
 
 const db = getPostgresInstance();
 // Canvas-Folien (`slide-16-9`) gehören in die Bibliothek; Sharepics (andere Formate) nicht.

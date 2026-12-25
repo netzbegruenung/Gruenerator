@@ -167,7 +167,7 @@ vi.mock('../services/responseStreamingService.js', async (orig) => {
 // Die Tabellen-Bearbeitung im Einzeldurchlauf prüft den Schreibzugriff über einen
 // eigenen Postgres-Zugang, an der Harness vorbei. Gefragt ist hier nur, ob der
 // Turn diese Spur nimmt, nicht ob er schreiben darf.
-vi.mock('../../docs/documentAccess.js', async (orig) => ({
+vi.mock('../../../services/docs/documentAccess.js', async (orig) => ({
   ...((await orig()) as Record<string, unknown>),
   checkDocumentWriteAccess: async () => false,
 }));

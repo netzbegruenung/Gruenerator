@@ -14,7 +14,8 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 }));
 
 const { docsContractRouter } = await import('./docsContractRouter.js');
-const { DOCS_LIST_WITH_PDF_SUBTYPES, DOCS_ONLY_SUBTYPES } = await import('./constants.js');
+const { DOCS_LIST_WITH_PDF_SUBTYPES, DOCS_ONLY_SUBTYPES } =
+  await import('../../services/docs/constants.js');
 
 const list = (q: Record<string, string>) =>
   (

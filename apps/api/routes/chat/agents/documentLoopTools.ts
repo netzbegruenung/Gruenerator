@@ -17,8 +17,8 @@ import {
   readDocumentMarkdown,
   type TextReplacement,
 } from '../../../services/docs/docTextEditService.js';
+import { checkDocumentWriteAccess } from '../../../services/docs/documentAccess.js';
 import { loadDocumentProse } from '../../docs/docProseReader.js';
-import { checkDocumentWriteAccess } from '../../docs/documentAccess.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
