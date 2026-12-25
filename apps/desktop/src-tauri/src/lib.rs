@@ -2,6 +2,7 @@ mod chrome;
 mod computer_use;
 mod meeting;
 mod ota;
+mod python_worker;
 mod session;
 
 use tauri::{Emitter, Manager, Theme};
@@ -173,7 +174,6 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
-        // Managed here, not in `setup`: the config's windows exist before `setup` runs.
         .manage(StartReveal::new(std::env::args()))
         .manage(session::ReceivedCallback::default())
         .manage(meeting::Meeting::default())
@@ -410,56 +410,63 @@ pub fn run() {
                     }
                 }
 
-                if let Some(main_window) = app.get_webview_window("main") {
-                    #[cfg(debug_assertions)]
-                    main_window.open_devtools();
+                // `create` is false in tauri.conf.json: only a window built here can take the
+                // handler that restricts the Python worker.
+                let main_window = tauri::WebviewWindowBuilder::from_config(
+                    app.handle(),
+                    &app.config().app.windows[0],
+                )?
+                .on_web_resource_request(python_worker::add_policy)
+                .build()?;
 
-                    // The window keeps native decorations on macOS (traffic lights via
-                    // `titleBarStyle: "Overlay"`) and on Linux (button order/side/presence
-                    // come from the desktop environment, which we cannot reproduce).
-                    // Only Windows goes frameless and draws its own caption controls
-                    // (DesktopTitlebar).
-                    #[cfg(target_os = "windows")]
-                    {
-                        let _ = main_window.set_decorations(false);
-                    }
+                #[cfg(debug_assertions)]
+                main_window.open_devtools();
 
-                    // The system's sidebar material (NSVisualEffectView, blending with what is
-                    // behind the window). It lies under the whole webview; the page is opaque
-                    // everywhere but in the sidebar (`.desktop-vibrancy` in layout.css).
-                    #[cfg(target_os = "macos")]
-                    {
-                        use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
-                        let _ = main_window.set_background_color(Some(Color(0, 0, 0, 0)));
-                        let _ = main_window.set_effects(
-                            EffectsBuilder::new()
-                                .effect(Effect::Sidebar)
-                                .state(EffectState::FollowsWindowActiveState)
-                                .build(),
-                        );
-                    }
-
-                    let window_clone = main_window.clone();
-                    main_window.on_window_event(move |event| match event {
-                        // The app lives in the tray: closing the window (red button /
-                        // ⌘W / custom close control) hides it instead of destroying it,
-                        // so it can be reopened from the tray or the Dock. Quit (⌘Q)
-                        // still terminates the app.
-                        tauri::WindowEvent::CloseRequested { api, .. } => {
-                            api.prevent_close();
-                            let _ = window_clone.hide();
-                        }
-                        tauri::WindowEvent::ThemeChanged(theme) => {
-                            let theme_str = match theme {
-                                Theme::Dark => "dark",
-                                Theme::Light => "light",
-                                _ => "light",
-                            };
-                            let _ = window_clone.emit("system-theme-changed", theme_str);
-                        }
-                        _ => {}
-                    });
+                // The window keeps native decorations on macOS (traffic lights via
+                // `titleBarStyle: "Overlay"`) and on Linux (button order/side/presence
+                // come from the desktop environment, which we cannot reproduce).
+                // Only Windows goes frameless and draws its own caption controls
+                // (DesktopTitlebar).
+                #[cfg(target_os = "windows")]
+                {
+                    let _ = main_window.set_decorations(false);
                 }
+
+                // The system's sidebar material (NSVisualEffectView, blending with what is
+                // behind the window). It lies under the whole webview; the page is opaque
+                // everywhere but in the sidebar (`.desktop-vibrancy` in layout.css).
+                #[cfg(target_os = "macos")]
+                {
+                    use tauri::window::{Color, Effect, EffectState, EffectsBuilder};
+                    let _ = main_window.set_background_color(Some(Color(0, 0, 0, 0)));
+                    let _ = main_window.set_effects(
+                        EffectsBuilder::new()
+                            .effect(Effect::Sidebar)
+                            .state(EffectState::FollowsWindowActiveState)
+                            .build(),
+                    );
+                }
+
+                let window_clone = main_window.clone();
+                main_window.on_window_event(move |event| match event {
+                    // The app lives in the tray: closing the window (red button /
+                    // ⌘W / custom close control) hides it instead of destroying it,
+                    // so it can be reopened from the tray or the Dock. Quit (⌘Q)
+                    // still terminates the app.
+                    tauri::WindowEvent::CloseRequested { api, .. } => {
+                        api.prevent_close();
+                        let _ = window_clone.hide();
+                    }
+                    tauri::WindowEvent::ThemeChanged(theme) => {
+                        let theme_str = match theme {
+                            Theme::Dark => "dark",
+                            Theme::Light => "light",
+                            _ => "light",
+                        };
+                        let _ = window_clone.emit("system-theme-changed", theme_str);
+                    }
+                    _ => {}
+                });
 
                 // Fallback for a page that never reports its first render.
                 let app_handle = app.handle().clone();

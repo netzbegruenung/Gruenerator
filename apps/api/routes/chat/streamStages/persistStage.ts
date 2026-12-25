@@ -239,7 +239,7 @@ export async function runPersistStage({
   // abgewartet, nie sichtbar. Werkzeugnamen: die ausgeführten Loop-Schritte,
   // dieselbe Quelle wie `tool_results.toolCalls`. Der Agent ist der, der
   // geantwortet hat: ein Friend-Thread läuft immer als sein Friend, auch wenn
-  // der Client einen anderen Agent schickt (`friendAgentForThread`).
+  // der Client einen anderen Agent schickt (`resolveFriendTurn`).
   if (!persistOutcome.discarded && persistOutcome.messageId && actualThreadId) {
     void recordFriendTurnSignals({
       threadId: actualThreadId,

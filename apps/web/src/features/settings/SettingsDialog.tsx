@@ -1,3 +1,4 @@
+import { useFriends } from '@gruenerator/shared/hooks';
 import { isAllowed } from '@gruenerator/shared/products';
 import {
   cn,
@@ -38,7 +39,6 @@ import {
   PiTrain,
 } from 'react-icons/pi';
 
-import { useCanSeeAdminTools } from '../../config/adminToolsGate';
 import { CURRENT_PRODUCT } from '../../config/product';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
@@ -301,9 +301,9 @@ const SettingsDialog = () => {
       navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
   }, [narrowPlace, narrowView]);
 
-  const isAdmin = useCanSeeAdminTools();
+  const friends = useFriends().data?.map((f) => f.id) ?? [];
   const searching = query.trim() !== '';
-  const hits = searching ? searchSettings(query, nav, { isAdmin }) : [];
+  const hits = searching ? searchSettings(query, nav, { friends }) : [];
   useAnnouncement(searching ? `${hits.length} Treffer` : '');
 
   const cancelFind = () => {

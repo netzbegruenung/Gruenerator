@@ -16,6 +16,7 @@ import {
   type ChatModelRunResult,
 } from '@assistant-ui/react';
 import { isApiErrorWithStatus } from '@gruenerator/shared/api';
+import { useFriends } from '@gruenerator/shared/hooks';
 import { VoxtralDictationAdapter } from '@gruenerator/voice';
 import { QueryClientContext } from '@tanstack/react-query';
 import {
@@ -26,6 +27,7 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useSyncExternalStore,
 } from 'react';
 import { useShallow } from 'zustand/shallow';
 
@@ -36,7 +38,8 @@ import { ChatNavigationProvider, type ChatNavigateOptions } from '../context/Cha
 import { ChatRuntimeReadyProvider } from '../context/ChatRuntimeReadyContext';
 import { CurrentUserContext } from '../context/CurrentUserContext';
 import { ExternalThreadProvider } from '../context/ExternalThreadContext';
-import { useDailyBriefing } from '../hooks/useDailyBriefing';
+import { useFriendOpened } from '../hooks/useFriendOpened';
+import { useFriendVisit } from '../hooks/useFriendVisit';
 import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInterruptGuard';
 import { useQueueWrapUp } from '../hooks/useQueueWrapUp';
 import { adoptRejection } from '../lib/adoptRejection';
@@ -519,8 +522,38 @@ function BriefingOpenedEffect() {
   return null;
 }
 
-function DailyBriefingEffect() {
-  useDailyBriefing();
+function subscribeVisibility(onChange: () => void): () => void {
+  document.addEventListener('visibilitychange', onChange);
+  return () => document.removeEventListener('visibilitychange', onChange);
+}
+
+/**
+ * A friend chat on screen counts as opened. The provider outlives the chat page
+ * and keeps the thread as main, so the path has to name it too.
+ */
+function FriendOpenedEffect({ activePath }: { activePath: string | null }) {
+  const mainRemoteId = useAuiState(
+    (s) => s.threads.threadItems.find((t) => t.id === s.threads.mainThreadId)?.remoteId ?? null
+  );
+  const tabVisible = useSyncExternalStore(
+    subscribeVisibility,
+    () => document.visibilityState === 'visible',
+    () => false
+  );
+  const friend = useFriends().data?.find((f) => f.threadId !== null && f.threadId === mainRemoteId);
+  const onScreen =
+    activePath === null || (!!friend?.slugSuffix && activePath.endsWith(friend.slugSuffix));
+  useFriendOpened(friend?.id ?? null, tabVisible && onScreen);
+  return null;
+}
+
+/** Hosts without react-query have no friends list to clear. */
+function FriendOpenedBridge({ activePath }: { activePath: string | null }) {
+  return useContext(QueryClientContext) ? <FriendOpenedEffect activePath={activePath} /> : null;
+}
+
+function FriendVisitEffect() {
+  useFriendVisit();
   return null;
 }
 
@@ -708,7 +741,8 @@ export function GrueneratorChatRuntimeProvider({
             <AgentSwitchListener />
             <ThreadListReloadListener />
             <BriefingOpenedEffect />
-            <DailyBriefingEffect />
+            <FriendOpenedBridge activePath={activePath ?? null} />
+            <FriendVisitEffect />
             {threadListPortalSlotId && <ChatThreadListPortal slotId={threadListPortalSlotId} />}
             <CurrentUserContext.Provider value={userId}>
               <ChatCollaborationBridge userId={userId} userName={userName} runtime={runtime}>

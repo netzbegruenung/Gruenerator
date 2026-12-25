@@ -245,11 +245,6 @@
       "title": "Bildmodell",
       "description": "Womit der Grünerator Bilder malt, wenn du nichts anderes sagst."
     },
-    "tagesbriefing.schalter": {
-      "tab": "allgemein",
-      "title": "Tagesbriefing im Chat",
-      "description": "Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages als neuer Chat eine kurze Übersicht: deine offenen Aufgaben, Schlagzeilen aus Partei und Welt mit Quelle, woran du zuletzt gearbeitet hast, und Ideen für heute."
-    },
     "personalisierung.rollen": {
       "tab": "rollen",
       "title": "Rollen",
@@ -563,7 +558,7 @@
       {
         "key": "daily_briefing",
         "label": "Tagesbriefing",
-        "description": "Deine Übersicht beim ersten Besuch des Tages",
+        "description": "Wenn Groala dir dein Briefing für den Tag schreibt",
         "group": "system"
       },
       {

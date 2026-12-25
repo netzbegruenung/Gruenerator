@@ -1357,7 +1357,13 @@ describe('assembleToolCatalog — Projekt-Werkzeuge bleiben im Projekt-Chat sich
   });
 
   it('im Chat mit einem Friend sind Karten und Projekt ohne Projekt sichtbar', async () => {
-    const visible = await visibleFor(null, null, { cards: [], folders: [], connectorId: null });
+    const visible = await visibleFor(null, null, {
+      friendId: 'social',
+      hasSocial: true,
+      cards: [],
+      folders: [],
+      connectorId: null,
+    });
     expect(visible).toEqual(expect.arrayContaining(['read_artifact', 'groups', 'boards_tasks']));
     expect(visible).not.toContain('media');
   });

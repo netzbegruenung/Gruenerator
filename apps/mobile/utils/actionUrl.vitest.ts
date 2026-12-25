@@ -163,12 +163,20 @@ describe('actionUrlLabel', () => {
     ['/agentura/rezept/mein-rezept', 'Rezept öffnen'],
     ['/grueneratoren', 'Öffnen'],
     ['/settings/wolke', 'Öffnen'],
+    ['/settings/friends?friend=assistenz', 'Einstellungen öffnen'],
   ])('%s → %s', (url, label) => {
     expect(actionUrlLabel(url)).toBe(label);
   });
 });
 
 describe('actionUrlIsOpenable and agents', () => {
+  it('routes a friend’s settings to the native screen', () => {
+    expect(actionUrlToRoute('/settings/friends?friend=social')).toEqual({
+      pathname: '/einstellungen/friend/[friendId]',
+      params: { friendId: 'social' },
+    });
+  });
+
   it('routes /agents/<slug> to the native agent detail', () => {
     expect(actionUrlToRoute('/agents/mein-agent-a1b2c3')).toEqual({
       pathname: '/(focused)/grueneratoren/agent/[slug]',

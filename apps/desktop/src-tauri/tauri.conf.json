@@ -7,13 +7,15 @@
     "beforeBuildCommand": "cd ../.. && pnpm exec cross-env TAURI_ENV_PLATFORM=desktop VITE_API_BASE_URL=https://gruenerator.eu/api pnpm --filter @gruenerator/web build:app",
     "beforeDevCommand": "",
     "devUrl": "http://localhost:3000",
-    "frontendDist": "../../../apps/web/build"
+    "frontendDist": "../../../apps/web/build",
+    "removeUnusedCommands": true
   },
   "app": {
     "withGlobalTauri": true,
     "windows": [
       {
         "label": "main",
+        "create": false,
         "title": "Grünerator",
         "width": 1200,
         "height": 800,

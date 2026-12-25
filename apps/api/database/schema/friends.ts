@@ -50,6 +50,8 @@ export const friendRuns = pgTable(
     landesverband: text('landesverband'),
     locale: text('locale').$type<'de-DE' | 'de-AT'>(),
     sharepic_variant_id: text('sharepic_variant_id'),
+    // `migrations/zz_20261227a_friend_frame.sql`.
+    opened_at: timestamp('opened_at', { withTimezone: true }),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -71,6 +73,8 @@ export const friendPrefs = pgTable(
     paused_reason: text('paused_reason').$type<FriendPausedReason>(),
     // Einstellungen: `migrations/zz_20261210c_friend_prefs_settings.sql`.
     email: boolean('email').notNull().default(false),
+    // `sharepic`, `anniversaries`, `landesverband`, `platforms`, `posts_for` und
+    // `account` liest und schreibt niemand mehr: sie stehen in `own`.
     sharepic: boolean('sharepic').notNull().default(false),
     run_hour: smallint('run_hour'),
     anniversaries: boolean('anniversaries').notNull().default(true),
@@ -84,6 +88,11 @@ export const friendPrefs = pgTable(
     cloud_folders: jsonb('cloud_folders').$type<FriendCloudFolder[]>().notNull(),
     read_calendar: boolean('read_calendar').notNull().default(false),
     connector_id: uuid('connector_id'),
+    // Rahmen je Friend: `migrations/zz_20261227a_friend_frame.sql`.
+    push: boolean('push').notNull().default(true),
+    weekdays: smallint('weekdays').array().notNull(),
+    /** Was nur dieser Friend hat; die Form steht in `friendOwnSettingsSchemas`. */
+    own: jsonb('own').$type<unknown>().notNull(),
     updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.user_id, t.friend_id] })]

@@ -46,6 +46,8 @@ import type {
   GroupAudience,
   CreateRecurringTaskBody,
   McpToolGrant,
+  FriendId,
+  FriendSettingsBody,
   BrowserSessionMeta,
   ReasoningPreference,
   ComputerUseRequest,
@@ -1919,6 +1921,10 @@ export type PendingAction = {
   | { type: 'add_cloud_connection'; payload: AddCloudConnectionPayload }
   | { type: 'attach_wolke_folder'; payload: AttachWolkeFolderPayload }
   | { type: 'wolke_reorganize'; payload: WolkeReorganizePayload }
+  | {
+      type: 'change_friend_settings';
+      payload: { friendId: FriendId; patch: FriendSettingsBody };
+    }
   | { type: 'set_notebook_visibility'; payload: SetNotebookVisibilityPayload }
   | { type: 'share_notebook'; payload: ShareNotebookPayload }
   | { type: 'set_group_visibility'; payload: SetGroupVisibilityPayload }

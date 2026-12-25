@@ -595,6 +595,13 @@ export async function executeAction(
       }
     }
 
+    case 'change_friend_settings': {
+      const { applyFriendSettings } = await import('./agents/friendSettingsTool.js');
+      const result = await applyFriendSettings(action.userId, action.payload);
+      if (!result.ok) throw new ConfirmActionRefusal(result.message);
+      return { message: result.message, url: result.url };
+    }
+
     default: {
       const _exhaustive: never = action;
       throw new Error(`Unknown action type: ${(action as PendingAction).type}`);

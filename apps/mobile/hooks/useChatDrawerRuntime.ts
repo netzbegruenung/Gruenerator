@@ -5,7 +5,8 @@ import {
   useAgentStore,
   useChatConfigStore,
   createChatApiClient,
-  useDailyBriefing,
+  requestFriendVisit,
+  useFriendVisit,
   subscribeThreadListReload,
   createThreadHistoryAdapter,
   convertToThreadMessageLike,
@@ -14,6 +15,7 @@ import {
 } from '@gruenerator/chat';
 import { isUnauthorizedError } from '@gruenerator/shared/api';
 import { useEffect, useMemo } from 'react';
+import { AppState } from 'react-native';
 
 import { useMobileChatRuntime } from './useMobileChatRuntime';
 
@@ -48,7 +50,14 @@ function useDrawerRuntimeHook() {
 const drawerRuntimeHook = useDrawerRuntimeHook;
 
 export function useChatDrawerRuntime() {
-  useDailyBriefing();
+  useFriendVisit();
+  // Die App bleibt tagelang offen: Zurückkommen zählt wie ein Start.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') requestFriendVisit();
+    });
+    return () => sub.remove();
+  }, []);
   const fetchFn = useChatConfigStore((s) => s.fetch);
   const onUnauthorized = useChatConfigStore((s) => s.onUnauthorized);
   const apiClient = useMemo(
@@ -87,7 +96,7 @@ export function useChatDrawerRuntime() {
   });
 
   // Web mounts ThreadListReloadListener (`@assistant-ui/react`); the drawer
-  // subscribes directly, so a Tagesbriefing built after the first list() shows up.
+  // subscribes directly, so a friend thread created after the first list() shows up.
   useEffect(() => subscribeThreadListReload(() => void runtime.threads.reload()), [runtime]);
 
   return runtime;

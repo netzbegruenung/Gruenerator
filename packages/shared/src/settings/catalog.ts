@@ -20,6 +20,8 @@
  * document title) does not belong here — those stay in their component.
  */
 
+import { type FriendId } from '@gruenerator/contracts';
+
 /**
  * Tabs of the web settings dialog. Mobile groups the same ids differently.
  *
@@ -37,8 +39,8 @@
  *
  * `baeume` ist in `nutzung` aufgegangen (das Kontingent steht über dem
  * Verbrauch, der es aufbraucht). `tagesbriefing` war vom 11.11. bis 03.12.2026
- * ein eigener Bereich und ist jetzt eine Zeile in `allgemein` („Funktionen");
- * die Zeilen-id `tagesbriefing.schalter` bleibt, die App liest sie.
+ * ein eigener Bereich, dann eine Zeile in `allgemein`; seit 24.12.2026 schreibt
+ * Groala das Briefing, eingestellt wird es bei den Friends.
  *
  * `antragsgruen` und `nuudel` sind am 03.12.2026 als Abschnitte in `wolke`
  * („Wolke & Grüne Tools") aufgegangen.
@@ -88,11 +90,10 @@ export interface SettingsCatalogEntry {
    */
   platforms?: readonly SettingsPlatform[];
   /**
-   * Nur Instanz-Admins sehen die Zeile (experimentelle Funktionen hinter einem
-   * Admin-Gatter). Die Suche blendet sie für alle anderen aus, die Doku führt
-   * sie nicht.
+   * Die Zeile gehört zu diesem Friend (experimentell). Die Suche zeigt sie nur
+   * mit Zugang zu ihm, die Doku führt sie nicht.
    */
-  adminOnly?: boolean;
+  friend?: FriendId;
 }
 
 const BOTH: readonly SettingsPlatform[] = ['web', 'mobile'];
@@ -318,19 +319,19 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.lernen',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Was der Friend von dir lernt',
     description:
       'Der Friend lernt aus dem, was du mit seinen Vorschlägen machst — antworten, bearbeiten, kopieren, herunterladen, posten. Ob du eine Nachricht gelesen hast, wird nicht erfasst. Andere sehen davon nur Summen ab fünf Personen. Die Sharepic-Entwürfe des Friends sehen Instanz-Admins ohne deinen Namen, um zu erkennen, was gut ankommt; deine eigenen Änderungen daran nicht.',
   },
-  // Grünerator Friends (experimentell, nur Instanz-Admins): die Einstellungen
+  // Grünerator Friends (experimentell, Zugang je Friend): die Einstellungen
   // des Social-Media-Friends, in Web und App. Nur die Vorgaben für alle im
   // Projekt setzt man am Rechner.
   {
     id: 'friends.social.proaktiv',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Meldet sich von selbst',
     description: 'Einmal am Tag nachsehen, ob es einen Anlass zum Posten gibt — sonst schweigt er',
@@ -338,7 +339,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.uhrzeit',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Uhrzeit',
     description: 'Frühestens ab dieser Stunde',
@@ -346,7 +347,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.sharepic',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Sharepic-Entwurf mitschicken',
     description: 'Der Nachricht liegt gleich ein Sharepic bei, das du im Chat weiterbearbeitest',
@@ -354,7 +355,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.mail',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Auch per Mail',
     description: 'Die Nachricht kommt zusätzlich an deine E-Mail-Adresse',
@@ -362,7 +363,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.projekt',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Projekt',
     description:
@@ -371,7 +372,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.projekt_vorgaben',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     title: 'Für alle im Projekt',
     description:
       'Als Admin des Projekts legst du fest, was für alle gilt, die nichts Eigenes eintragen',
@@ -379,7 +380,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.postet_fuer',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Wofür postest du?',
     description: 'Zum Beispiel „Ratsfraktion Hennef“ — landet in Nachricht und Sharepic',
@@ -387,7 +388,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.account',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Dein Account',
     description: 'Dein eigener Account-Name, als Hintergrund',
@@ -395,7 +396,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.landesverband',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Landesverband',
     description: 'Dessen Posts der Friend neben Bund und Fraktion liest',
@@ -403,7 +404,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.plattformen',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Plattformen',
     description: 'Welche Posts der Friend liest',
@@ -411,7 +412,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.jahrestage',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Jahrestage',
     description: 'Auch an Posts von heute vor einem Jahr erinnern',
@@ -419,7 +420,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.boards',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Boards und Projekt',
     description:
@@ -428,7 +429,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.ordner',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Ordner',
     description:
@@ -437,7 +438,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.kalender',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Kalender',
     description:
@@ -446,7 +447,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.konnektor',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Konnektor im Chat',
     description:
@@ -455,7 +456,7 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.ton',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     platforms: BOTH,
     title: 'Ton',
     description: 'Wie der Friend dir schreibt',
@@ -463,10 +464,117 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
     id: 'friends.social.instagram_export',
     tab: 'friends',
-    adminOnly: true,
+    friend: 'social',
     title: 'Instagram-Export',
     description:
       'Deine eigenen Posts, Reels und Stories, damit der Friend sie auswerten kann. Gelesen werden nur Texte, Daten und Kennzahlen, keine Bilder und keine Nachrichten',
+  },
+  // Groala: das Tagesbriefing und was darin steht.
+  {
+    id: 'friends.assistenz.tagesbriefing',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Tagesbriefing',
+    description: 'Morgens steht da, was bei dir ansteht. Gibt es nichts, schreibt Groala nicht',
+  },
+  {
+    id: 'friends.assistenz.uhrzeit',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Uhrzeit',
+    description: 'Öffnest du den Grünerator früher, bekommst du das Briefing schon dann (ab 5 Uhr)',
+  },
+  {
+    id: 'friends.assistenz.wochentage',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Wochentage',
+    description: 'An diesen Tagen bekommst du das Briefing',
+  },
+  {
+    id: 'friends.assistenz.push',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Push aufs Handy',
+    description: 'Nur die Anzahl, keine Titel. Geht nur, wenn die App Mitteilungen senden darf',
+  },
+  {
+    id: 'friends.assistenz.mail',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Auch per Mail',
+    description: 'Die Mail nennt nur Anzahlen und einen Link, keine Titel',
+  },
+  {
+    id: 'friends.assistenz.boards',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Boards und Projekte',
+    description:
+      'Deine offenen Karten, Karten mit Datum ohne Namen auf deinen eigenen Boards und neue Beiträge in deinen Projekten',
+  },
+  {
+    id: 'friends.assistenz.kalender',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Kalender',
+    description: 'Deine Termine von heute und morgen',
+  },
+  {
+    id: 'friends.assistenz.ordner',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Ordner',
+    description: 'Neue Dateien in höchstens fünf Ordnern. Gelesen werden nur Name und Datum',
+  },
+  {
+    id: 'friends.assistenz.lage',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Lage des Tages',
+    description: 'Was heute politisch wichtig ist',
+  },
+  {
+    id: 'friends.assistenz.parteinews',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Neues von den Grünen',
+    description: 'Aktuelle Meldungen deiner Partei',
+  },
+  {
+    id: 'friends.assistenz.rueckblick',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Rückblick und Vorschläge',
+    description: 'Woran du zuletzt gearbeitet hast und wie du weitermachen kannst',
+  },
+  {
+    id: 'friends.assistenz.ton',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Ton',
+    description: 'Wie Groala dir schreibt',
+  },
+  {
+    id: 'friends.assistenz.konnektor',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Konnektor im Chat',
+    description:
+      'Den nutzt Groala im Chat, solange du keinen anderen mit @ erwähnst. Das Briefing liest keine Konnektoren',
   },
   {
     // Web-only: the app has no Reisekosten form yet.
@@ -538,14 +646,6 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     tab: 'modelle',
     title: 'Bildmodell',
     description: 'Womit der Grünerator Bilder malt, wenn du nichts anderes sagst.',
-  },
-  {
-    id: 'tagesbriefing.schalter',
-    tab: 'allgemein',
-    title: 'Tagesbriefing im Chat',
-    platforms: BOTH,
-    description:
-      'Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages als neuer Chat eine kurze Übersicht: deine offenen Aufgaben, Schlagzeilen aus Partei und Welt mit Quelle, woran du zuletzt gearbeitet hast, und Ideen für heute.',
   },
   {
     // Die Id stammt aus der Zeit, als die Rollen unter „Personalisierung“

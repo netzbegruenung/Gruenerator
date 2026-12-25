@@ -270,7 +270,7 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
   },
   daily_briefing: {
     label: 'Tagesbriefing',
-    description: 'Deine Übersicht beim ersten Besuch des Tages',
+    description: 'Wenn Groala dir dein Briefing für den Tag schreibt',
     icon: Sun,
     group: 'system',
   },

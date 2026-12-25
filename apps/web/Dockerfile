@@ -171,8 +171,8 @@ EOF
 # all need Access-Control-Allow-Origin. Only the two sandbox domains get it
 # ($mcp_app_origin is empty otherwise, and nginx omits the header). Mirrors
 # MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts. The desktop app's two
-# webview origins get it as well: its build leaves /emoji/ and /illustrations/
-# out and draws them from here (features/image-studio/hostedArt.ts).
+# webview origins get it as well: its build leaves /emoji/, /illustrations/ and
+# the Python wheels out and loads them from here (desktopPublicFilesPlugin.ts).
 COPY <<'EOF' /etc/nginx/snippets/mcp-app-cors.conf
 add_header Access-Control-Allow-Origin $mcp_app_origin always;
 add_header Vary Origin always;
@@ -336,6 +336,17 @@ server {
         include /etc/nginx/snippets/security-headers.conf;
         include /etc/nginx/snippets/frame-headers.conf;
         include /etc/nginx/snippets/mcp-app-cors.conf;
+    }
+
+    # Python runtime and wheels. Not immutable: a rebuilt wheel keeps its name,
+    # and the desktop app checks each one against the sha256 it carries. A real
+    # 404 instead of the app shell for wheels only an older app still asks for.
+    location /pyodide/ {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
+        try_files $uri =404;
     }
 
     # Where the MCP sharepic widget finds the current build's renderer module

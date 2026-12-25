@@ -2,7 +2,8 @@
  * „Gepostet" erkennen: hat die Person einen Vorschlag selbst veröffentlicht?
  *
  * Gesehen wird nur, was `social_media_examples` ohnehin enthält — also Posts von
- * Konten im Roster. Die Person hinterlegt ihr Konto in `friend_prefs.account`;
+ * Konten im Roster. Die Person hinterlegt ihr Konto in Solis Einstellungen
+ * (`friend_prefs.own`, Feld `account`);
  * ohne Konto oder ohne Treffer im Roster passiert nichts (kein Signal, kein Fehler).
  *
  * Die Posts tragen ihre Vektoren schon. Deshalb wird der Vorschlagstext einmal
@@ -103,14 +104,15 @@ interface Candidate {
 async function loadCandidates(): Promise<Candidate[]> {
   return (await getPostgresInstance().query(
     `SELECT r.user_id::text AS user_id, r.message_id::text AS message_id,
-            to_char(r.day, 'YYYY-MM-DD') AS day, fp.account AS account, m.content AS content
+            to_char(r.day, 'YYYY-MM-DD') AS day, fp.own->>'account' AS account,
+            m.content AS content
      FROM friend_runs r
      JOIN friend_prefs fp ON fp.user_id = r.user_id AND fp.friend_id = r.friend_id
      JOIN chat_messages m ON m.id = r.message_id
-     WHERE r.outcome = 'posted' AND r.message_id IS NOT NULL
+     WHERE r.friend_id = 'social' AND r.outcome = 'posted' AND r.message_id IS NOT NULL
        -- Ältere Vorschläge können kein Posting im Fenster day..day+${POSTED_MAX_DAYS_AFTER} mehr finden.
        AND r.day >= CURRENT_DATE - ${POSTED_MAX_DAYS_AFTER + 1}
-       AND fp.account IS NOT NULL AND fp.account <> ''
+       AND fp.own->>'account' <> ''
        AND NOT EXISTS (
          SELECT 1 FROM friend_signals s
          WHERE s.user_id = r.user_id AND s.friend_id = r.friend_id AND s.day = r.day
