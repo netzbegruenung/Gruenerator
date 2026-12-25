@@ -25,7 +25,6 @@ export const POLL: SchedulePoll = {
       yes: 1,
       maybe: 1,
       no: 0,
-      isBest: true,
       isChosen: false,
     },
     {
@@ -36,7 +35,6 @@ export const POLL: SchedulePoll = {
       yes: 0,
       maybe: 0,
       no: 1,
-      isBest: false,
       isChosen: false,
     },
   ],

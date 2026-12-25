@@ -1,31 +1,11 @@
 'use client';
 
-import { z } from 'zod';
+import { pollDayParts, pollTime } from '@gruenerator/shared/utils';
 
+import { parseSchedulePoll } from '../../lib/schedulePoll';
+import { useUserProfileStore } from '../../stores/userProfileStore';
 import { CopyTextButton } from '../message-parts/CopyTextButton';
 import { ToolCallUI } from '../ToolCallUI';
-
-/** What `describePoll` in the API's `schedulePollTools.ts` returns. */
-const pollResultSchema = z.object({
-  titel: z.string(),
-  link: z.url({ protocol: /^https?$/ }),
-  termine: z.array(
-    z.object({
-      termin: z.string(),
-      ja: z.number(),
-      zur_not: z.number(),
-      nein: z.number(),
-      festgelegt: z.boolean().optional(),
-    })
-  ),
-});
-
-type PollDate = z.infer<typeof pollResultSchema>['termine'][number];
-
-const count = ({ ja, zur_not, nein }: PollDate): string =>
-  [ja > 0 && `${ja} ja`, zur_not > 0 && `${zur_not} zur Not`, nein > 0 && `${nein} nein`]
-    .filter(Boolean)
-    .join(', ') || 'Noch keine Antworten';
 
 /** The `terminumfrage_*` tools: the poll as a card; a list, an error or a deletion as a line. */
 export function SchedulePollToolUI({
@@ -37,8 +17,9 @@ export function SchedulePollToolUI({
   args: Record<string, unknown>;
   result?: unknown;
 }) {
-  const poll = pollResultSchema.safeParse(result);
-  if (!poll.success) {
+  const locale = useUserProfileStore((s) => (s.locale === 'de-AT' ? 'de-AT' : 'de-DE'));
+  const poll = parseSchedulePoll(result);
+  if (!poll) {
     return (
       <ToolCallUI
         toolName={toolName}
@@ -48,33 +29,50 @@ export function SchedulePollToolUI({
       />
     );
   }
-  const { titel, link, termine } = poll.data;
   return (
     <section
-      aria-label={`Terminumfrage ${titel}`}
-      className="my-2 rounded-lg border border-solid border-border bg-background p-4"
+      aria-label={`Terminumfrage ${poll.title}`}
+      className="my-2 rounded-xl border border-solid border-border bg-background p-4"
     >
-      <strong>{titel}</strong>
-      <ul className="m-0 my-2 list-none p-0 text-sm">
-        {termine.map((date) => (
-          <li key={date.termin} className="flex flex-wrap justify-between gap-x-4 py-1">
-            <span>
-              {date.termin}
-              {date.festgelegt && <strong> · Termin steht</strong>}
-            </span>
-            <span className="text-foreground-muted">{count(date)}</span>
-          </li>
-        ))}
+      <h2 className="m-0 text-lg leading-snug font-bold break-words">{poll.title}</h2>
+      <p className="m-0 text-sm text-foreground-muted">{poll.answers}</p>
+      <ul className="m-0 my-3 grid list-none grid-cols-[repeat(auto-fill,minmax(92px,1fr))] gap-2 p-0">
+        {poll.dates.map((date) => {
+          const parts = pollDayParts(date.slot.day, locale);
+          return (
+            <li
+              key={date.label}
+              className="rounded-xl bg-primary-50 px-1 py-2.5 text-center text-sm leading-tight dark:bg-primary-900"
+            >
+              <span className="sr-only">{date.label}</span>
+              <span aria-hidden>
+                <span className="block">{parts.weekday}</span>
+                <span className="block text-[26px] font-bold">{parts.date}</span>
+                <span className="block">{parts.month}</span>
+                <strong className="mt-1 block">{pollTime(date.slot)}</strong>
+              </span>
+              {date.isDecided && <strong className="mt-1 block">Termin steht</strong>}
+              {date.votes && <span className="mt-1 block">{date.votes}</span>}
+            </li>
+          );
+        })}
       </ul>
-      <div className="flex flex-wrap items-center gap-4 text-sm">
-        <a href={link} target="_blank" rel="noopener noreferrer" className="py-2 text-primary">
+      {poll.hiddenCount > 0 && <p className="m-0 mb-3 text-sm">und {poll.hiddenCount} weitere</p>}
+      <div className="flex flex-wrap items-center gap-2 text-sm font-bold">
+        <a
+          href={poll.link}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-11 items-center rounded-full bg-primary-600 px-5 text-white no-underline hover:bg-primary-600/90"
+        >
           Öffnen
         </a>
         <CopyTextButton
-          text={link}
-          ariaLabel="Link zur Terminumfrage kopieren"
+          text={poll.link}
+          label="Link kopieren"
+          ariaLabel="Link kopieren"
           showLabel
-          className="flex cursor-pointer items-center gap-1.5 border-0 bg-transparent py-2 text-foreground"
+          className="flex min-h-11 cursor-pointer items-center gap-1.5 rounded-full border border-solid border-border bg-transparent px-5 text-foreground"
         />
       </div>
     </section>

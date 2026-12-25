@@ -1,4 +1,4 @@
-/** Status, ranking and what each viewer gets to see. No database in here. */
+/** Status, numbers and what each viewer gets to see. No database in here. */
 import {
   SCHEDULE_POLL_KEEP_DAYS,
   type SchedulePoll,
@@ -44,16 +44,13 @@ export function pollStatus(
   return poll.closesOn !== null && poll.closesOn < today ? 'closed' : 'open';
 }
 
-/** First whoever can come at all (yes and maybe), then the plain yes. Ties are all best. */
-export function rankOptions(poll: Pick<PollData, 'options' | 'answers'>): SchedulePollOption[] {
-  const counted = poll.options.map((option) => {
+/** Which date is best says `bestPollOption` in `@gruenerator/shared/utils`. */
+export function countVotes(poll: Pick<PollData, 'options' | 'answers'>): SchedulePollOption[] {
+  return poll.options.map((option) => {
     const votes = poll.answers.map((answer) => answer.votes[option.id]);
     const count = (vote: string) => votes.filter((v) => v === vote).length;
     return { ...option, yes: count('yes'), maybe: count('maybe'), no: count('no') };
   });
-  const score = (o: { yes: number; maybe: number }) => (o.yes + o.maybe) * 10_000 + o.yes;
-  const best = Math.max(0, ...counted.map(score));
-  return counted.map((option) => ({ ...option, isBest: best > 0 && score(option) === best }));
 }
 
 export function toPollView(
@@ -78,7 +75,7 @@ export function toPollView(
     closesOn: poll.closesOn,
     deletedAfter: shiftDay(lastDay, SCHEDULE_POLL_KEEP_DAYS),
     ownerName: poll.ownerName,
-    options: rankOptions(poll),
+    options: countVotes(poll),
     answerCount: poll.answers.length,
     // Taking part says something about a person's politics: guests get numbers, no names.
     answers:

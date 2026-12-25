@@ -29,6 +29,36 @@ export function formatPollSlot(slot: SchedulePollSlot, locale: Locale = 'de-DE')
   return `${formatPollDay(slot.day, locale)}, ${time}`;
 }
 
+/** „18:00–20:00“, „ab 18:00“ with an open end, or „Ganztägig“. */
+export function pollTime({ startTime, endTime }: SchedulePollSlot): string {
+  if (!startTime) return 'Ganztägig';
+  return endTime ? `${startTime}–${endTime}` : `ab ${startTime}`;
+}
+
+/** Weekday, date and month for a calendar tile: „Di“, „12“, „Jan“. */
+export function pollDayParts(
+  day: string,
+  locale: Locale = 'de-DE'
+): { weekday: string; date: string; month: string } {
+  const at = new Date(`${day}T00:00:00Z`);
+  const part = (options: Intl.DateTimeFormatOptions) =>
+    new Intl.DateTimeFormat(locale, { timeZone: 'UTC', ...options }).format(at);
+  return {
+    weekday: part({ weekday: 'short' }).replace('.', ''),
+    date: String(at.getUTCDate()),
+    month: part({ month: 'short' }).replace('.', ''),
+  };
+}
+
+/** The date with the most yes, then the most maybe. None without a clear winner. */
+export function bestPollOption<T extends { yes: number; maybe: number }>(
+  options: readonly T[]
+): T | null {
+  const [first, second] = [...options].sort((a, b) => b.yes - a.yes || b.maybe - a.maybe);
+  if (!first || first.yes + first.maybe === 0) return null;
+  return second?.yes === first.yes && second.maybe === first.maybe ? null : first;
+}
+
 const TIME_ZONE = [
   'BEGIN:VTIMEZONE',
   'TZID:Europe/Berlin',

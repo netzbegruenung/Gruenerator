@@ -993,8 +993,8 @@ const pruefUmfrage: SchedulePoll = {
   deletedAfter: '2099-04-12',
   ownerName: 'Test User',
   options: [
-    { day: '2099-01-10', startTime: '18:00', endTime: '20:00', yes: 1, no: 0, isBest: true },
-    { day: '2099-01-12', startTime: null, endTime: null, yes: 0, no: 1, isBest: false },
+    { day: '2099-01-10', startTime: '18:00', endTime: '20:00', yes: 1, no: 0 },
+    { day: '2099-01-12', startTime: null, endTime: null, yes: 0, no: 1 },
   ].map((option, i) => ({
     ...option,
     id: `44444444-4444-4444-8444-44444444444${i}`,

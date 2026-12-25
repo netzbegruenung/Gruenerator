@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 
-import { formatPollDay, formatPollSlot, pollSlotToIcs } from './schedulePolls.js';
+import {
+  bestPollOption,
+  formatPollDay,
+  formatPollSlot,
+  pollDayParts,
+  pollSlotToIcs,
+  pollTime,
+} from './schedulePolls.js';
 
 const slot = { day: '2031-01-14', startTime: '18:00', endTime: '20:00' };
 const event = { ...slot, uid: 'o1', title: 'Vorstand', location: null, url: 'https://x.test/t' };
@@ -14,6 +21,31 @@ describe('formatPollSlot', () => {
 
   it('says Jänner in Austria', () => {
     expect(formatPollDay('2031-01-14', 'de-AT')).toContain('Jänner');
+  });
+});
+
+describe('the calendar tile', () => {
+  it('splits the day and shortens the time', () => {
+    expect(pollDayParts('2031-01-04')).toEqual({ weekday: 'Sa', date: '4', month: 'Jan' });
+    expect(pollDayParts('2031-01-04', 'de-AT').month).toBe('Jän');
+    expect(pollTime(slot)).toBe('18:00–20:00');
+    expect(pollTime({ ...slot, endTime: null })).toBe('ab 18:00');
+    expect(pollTime({ ...slot, startTime: null, endTime: null })).toBe('Ganztägig');
+  });
+});
+
+describe('bestPollOption', () => {
+  const option = (id: string, yes: number, maybe: number) => ({ id, yes, maybe });
+
+  it('takes the most yes, and the most maybe among those', () => {
+    expect(bestPollOption([option('a', 1, 5), option('b', 2, 0)])?.id).toBe('b');
+    expect(bestPollOption([option('a', 2, 1), option('b', 2, 2)])?.id).toBe('b');
+  });
+
+  it('names none on a tie or while nobody can come', () => {
+    expect(bestPollOption([option('a', 2, 1), option('b', 2, 1)])).toBeNull();
+    expect(bestPollOption([option('a', 0, 0)])).toBeNull();
+    expect(bestPollOption([])).toBeNull();
   });
 });
 

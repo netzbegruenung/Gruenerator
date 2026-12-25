@@ -9,7 +9,7 @@ import { messageOf } from '../useMeetings';
 
 import { pollPath } from './paths';
 import { type PollFields, PollForm } from './PollForm';
-import { diffSlots, type SlotRow, toRow } from './slots';
+import { answersByRow, diffSlots, type SlotRow, toRow } from './slots';
 import { useChangePoll, usePoll } from './usePolls';
 
 function EditForm({ poll, id, token }: { poll: SchedulePoll; id: string; token: string }) {
@@ -73,6 +73,7 @@ function EditForm({ poll, id, token }: { poll: SchedulePoll; id: string; token: 
       <PollForm
         initialFields={start.fields}
         initialRows={start.options.map(toRow)}
+        answers={answersByRow(poll.options)}
         submitLabel="Speichern"
         isSaving={change.isPending}
         error={change.error && messageOf(change.error)}
@@ -87,7 +88,7 @@ function EditPollPage() {
   const { data: poll, error, isPending } = usePoll(token);
   return (
     <ConfirmDialogProvider>
-      <PageContainer maxWidth="md" bgClassName="bg-background" className="max-md:pt-14">
+      <PageContainer bgClassName="bg-background" className="max-w-[1128px] max-md:pt-14">
         {isPending ? (
           <WidgetNote>Terminumfrage wird geladen …</WidgetNote>
         ) : !poll ? (

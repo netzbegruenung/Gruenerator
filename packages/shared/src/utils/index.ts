@@ -212,4 +212,11 @@ export { isAllowedMarkdownImageSrc } from './markdownImageOrigin.js';
 export { markdownTables, markdownToPlainText, toCsv } from './textExport.js';
 
 // Dates of a Terminumfrage as text and as .ics
-export { formatPollDay, formatPollSlot, pollSlotToIcs } from './schedulePolls.js';
+export {
+  bestPollOption,
+  formatPollDay,
+  formatPollSlot,
+  pollDayParts,
+  pollSlotToIcs,
+  pollTime,
+} from './schedulePolls.js';

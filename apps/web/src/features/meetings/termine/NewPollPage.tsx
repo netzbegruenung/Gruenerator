@@ -13,7 +13,7 @@ function NewPollPage() {
   const navigate = useNavigate();
   const create = useCreatePoll();
   return (
-    <PageContainer maxWidth="md" bgClassName="bg-background" className="max-md:pt-14">
+    <PageContainer bgClassName="bg-background" className="max-w-[1128px] max-md:pt-14">
       <h1 className="mt-0 mb-6 text-[32px] leading-tight font-bold max-md:text-[28px]">
         Neue Terminumfrage
       </h1>

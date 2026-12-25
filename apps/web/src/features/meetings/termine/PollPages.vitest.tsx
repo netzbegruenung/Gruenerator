@@ -4,7 +4,7 @@ import { Toaster } from '@gruenerator/ui';
 import { act, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../../../stores/authStore';
 import { server } from '../../../test/msw-server';
@@ -52,6 +52,7 @@ async function mount(route = `/termine/${TOKEN}`) {
   await act(async () => {});
   return view;
 }
+const resize = (width: number) => act(() => void (window.innerWidth = width));
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
 const choose = async (name: string) =>
   within(await screen.findByRole('radiogroup', { name: EVENING_LABEL })).getByRole('radio', {
@@ -88,19 +89,29 @@ beforeEach(() => {
   );
 });
 
+afterEach(() => resize(1024));
+
 describe('the poll page', () => {
   it('shows a guest numbers, no names, and wants a name for the answer', async () => {
     poll = GUEST_VIEW;
     const { container, user } = await mount();
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent(POLL.title);
     expect(screen.getByText('1 kann, 1 zur Not')).toBeInTheDocument();
-    expect(screen.queryByText('Wer kann?')).not.toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByText('Passt am besten')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Teilen' })).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
 
-    await user.click(await choose('Ja'));
     expect(await button('Antwort speichern')).toBeDisabled();
-    await user.type(screen.getByRole('textbox', { name: /Dein Name/ }), ' Gast ');
+    await user.click(await choose('Ja'));
+    // The numbers follow at once, before anything is saved.
+    expect(screen.getByText('2 können, 1 zur Not')).toBeInTheDocument();
+    expect(screen.getByText('1 von 2 beantwortet')).toBeInTheDocument();
+    await user.click(await button('Antwort speichern'));
+    const nameField = screen.getByRole('textbox', { name: /Dein Name/ });
+    expect(nameField).toHaveFocus();
+    expect(sent).toEqual([]);
+    await user.type(nameField, ' Gast ');
     await user.click(await button('Antwort speichern'));
     await waitFor(() =>
       expect(sent).toEqual([
@@ -117,14 +128,14 @@ describe('the poll page', () => {
     poll = { ...ACCOUNT_VIEW, myAnswer: { name: 'Ich', votes: { [EVENING]: 'maybe' } } };
     const { user } = await mount();
     expect(await choose('Zur Not')).toBeChecked();
-    expect(screen.getAllByText('Wer kann?')).toHaveLength(2);
-    expect(screen.getByText('Freda', { selector: 'p' })).toBeInTheDocument();
+    expect(screen.getByRole('rowheader', { name: 'Freda' })).toBeInTheDocument();
+    expect(screen.getByText('Gespeichert')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /festlegen/ })).not.toBeInTheDocument();
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
 
     // Clicking the chosen answer again takes it back; the last one cannot be saved empty.
     await user.click(await choose('Zur Not'));
-    expect(await button('Antwort ändern')).toBeDisabled();
+    expect(await button('Antwort speichern')).toBeDisabled();
     expect(await button('Antwort zurückziehen')).toBeEnabled();
   });
 
@@ -174,6 +185,11 @@ describe('the poll page', () => {
 
   it('lets the owner fix a date after asking, and remove an answer', async () => {
     const { container, user } = await mount();
+    expect(
+      await screen.findByRole('columnheader', { name: /Passt am besten.*18:00/ })
+    ).toBeVisible();
+    // The owner's page has no bar until the owner changes an answer.
+    expect(screen.queryByRole('button', { name: 'Antwort speichern' })).not.toBeInTheDocument();
     await user.click(await button(/18:00.* festlegen/));
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(/bekommen eine Nachricht/);
@@ -183,7 +199,30 @@ describe('the poll page', () => {
         { method: 'PUT', path: `/${POLL_ID}/decision`, body: { optionId: EVENING } },
       ])
     );
-    expect(screen.getByText('Tarik (Gast)')).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+
+    sent = [];
+    await user.click(await button('Mehr'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Antworten verwalten' }));
+    await user.click(await button('Antwort von Tarik entfernen'));
+    const question = await screen.findByRole('alertdialog');
+    await user.click(within(question).getByRole('button', { name: 'Entfernen' }));
+    await waitFor(() =>
+      expect(sent.map(({ method, path }) => `${method} ${path}`)).toEqual([
+        `DELETE /${POLL_ID}/answers/77777777-7777-4777-8777-777777777777`,
+      ])
+    );
+  });
+
+  it('gives the owner result and answer in turn on a narrow screen', async () => {
+    resize(390);
+    const { container, user } = await mount();
+    expect(await screen.findByText('Tarik')).toBeInTheDocument();
+    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Ja' })).not.toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Meine Antwort' }));
+    await user.click(await choose('Ja'));
+    expect(await button('Antwort speichern')).toBeEnabled();
     expect(await axe(container)).toHaveNoViolations();
   });
 
@@ -191,7 +230,8 @@ describe('the poll page', () => {
     poll = { ...ACCOUNT_VIEW, status: 'decided' };
     poll.options = poll.options.map((o) => ({ ...o, isChosen: o.id === EVENING }));
     const { user } = await mount();
-    expect(await screen.findByText(/Termin steht: .*10\. Januar/)).toBeInTheDocument();
+    const decision = await screen.findByRole('region', { name: 'Termin steht' });
+    expect(decision).toHaveTextContent(/10\. Januar 2099.*2 von 2 können, 1 davon zur Not/);
     expect(screen.queryByRole('radio')).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Wieder öffnen' })).not.toBeInTheDocument();
     await user.click(await button('In Kalender speichern'));
@@ -267,24 +307,25 @@ describe('the form', () => {
       })
     );
     const { container, user } = await mount('/meetings/termine/neu');
-    await user.click(await button('Umfrage erstellen'));
-    expect(screen.getByText('Gib der Terminumfrage einen Titel.')).toBeInTheDocument();
-
-    await user.type(screen.getByRole('textbox', { name: 'Titel' }), 'Vorstand');
-    await user.click(screen.getByRole('button', { name: 'Umfrage erstellen' }));
-    expect(screen.getByText('Wähle mindestens einen Tag aus.')).toBeInTheDocument();
+    expect(await button('Umfrage erstellen')).toBeDisabled();
+    expect(screen.getByText('Noch kein Termin')).toBeInTheDocument();
 
     // The next month has no days in the past.
     const grid = screen.getByRole('grid');
     await user.click(screen.getByRole('button', { name: /next month|nächst/i }));
     const days = within(grid.isConnected ? grid : screen.getByRole('grid'));
     await user.click(days.getAllByRole('button').find((b) => b.textContent === '15')!);
-    await user.type(await screen.findByLabelText(/^Beginn am/), '18:00');
+    expect(await screen.findByLabelText(/^Beginn am/)).toHaveValue('18:00');
     // Buttons inside the form must not send it.
     await user.click(screen.getByRole('button', { name: /^Weitere Uhrzeit am/ }));
+    expect(screen.getByText('2 Termine')).toBeInTheDocument();
     const [extra] = screen.getAllByRole('button', { name: /entfernen$/ });
     await user.click(extra);
+    await user.click(screen.getByRole('button', { name: 'Umfrage erstellen' }));
+    expect(screen.getByText('Gib der Terminumfrage einen Titel.')).toBeInTheDocument();
+    expect(screen.getByRole('textbox', { name: 'Titel' })).toHaveFocus();
     expect(sent).toEqual([]);
+    await user.type(screen.getByRole('textbox', { name: 'Titel' }), 'Vorstand');
     expect(await axe(container)).toHaveNoViolations();
     await user.click(screen.getByRole('button', { name: 'Umfrage erstellen' }));
 
@@ -295,9 +336,31 @@ describe('the form', () => {
       title: 'Vorstand',
       linkAccess: 'account',
       options: [
-        { day: expect.stringMatching(/-15$/) as string, startTime: '18:00', endTime: null },
+        { day: expect.stringMatching(/-15$/) as string, startTime: '20:00', endTime: '22:00' },
       ],
     });
+  });
+
+  it('shows the same dates in the week, and edits them there with the keyboard', async () => {
+    const { container, user } = await mount(`/termine/${TOKEN}/bearbeiten`);
+    await user.click(await screen.findByRole('radio', { name: 'Woche' }));
+    const cell = (name: RegExp) => screen.getByRole('gridcell', { name });
+    expect(cell(/10\. Januar 2099, 18:00/)).toHaveAttribute('aria-selected', 'true');
+    expect(cell(/10\. Januar 2099, 19:30/)).toHaveAttribute('aria-selected', 'true');
+    expect(cell(/10\. Januar 2099, 20:00/)).toHaveAttribute('aria-selected', 'false');
+    // One tab stop for the whole grid.
+    expect(
+      screen.getAllByRole('gridcell').filter((c) => c.getAttribute('tabindex') === '0')
+    ).toHaveLength(1);
+    expect(await axe(container)).toHaveNoViolations();
+
+    act(() => cell(/10\. Januar 2099, 20:00/).focus());
+    await user.keyboard('{ArrowDown}{Enter}');
+    expect(screen.getByText('3 Termine')).toBeInTheDocument();
+    await user.click(screen.getByRole('radio', { name: 'Monat' }));
+    expect(
+      screen.getAllByLabelText(/^Beginn am/).map((input) => (input as HTMLInputElement).value)
+    ).toEqual(['18:00', '20:30']);
   });
 
   it('asks before a change throws answers away', async () => {
