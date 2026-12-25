@@ -32,7 +32,7 @@ const iso = (d: Date | string) => new Date(d).toISOString();
  * message), recent documents (title + excerpt) and general memories.
  * `null` = no profile.
  *
- * Same filters as `loadRecentWork` in `services/briefing/collectInputs.ts`.
+ * Same filters as `loadRecentWork` in `services/friends/assistenz/inputs.ts`.
  * Document excerpt comes from `content`: measured on the dev database
  * (09.12.2026), `description` was filled in 2 of 1213 live documents,
  * `content` in 451 — always HTML (boards carry JSON, but are excluded).
@@ -68,6 +68,7 @@ export async function loadSuggestionSources(userId: string): Promise<SuggestionS
          AND COALESCE(t.status, 'regular') = 'regular'
          AND COALESCE(t.thread_type, 'chat') = 'chat' AND t.doc_id IS NULL AND t.site_id IS NULL
          AND t.is_temporary = false
+         AND t.friend_id IS NULL
          AND t.title IS NOT NULL AND btrim(t.title) <> ''
          AND t.updated_at > now() - make_interval(days => $2)
          AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.thread_id = t.id AND m.role = 'user')

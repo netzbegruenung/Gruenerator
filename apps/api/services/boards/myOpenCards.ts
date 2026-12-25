@@ -44,7 +44,8 @@ function isUnassigned(raw: unknown): boolean {
 
 /**
  * Die offenen, dieser Person zugewiesenen Karten eines geladenen Boards; mit
- * `includeUnassigned` auch die, für die niemand eingetragen ist.
+ * `includeUnassigned` auch die mit Datum, für die niemand eingetragen ist — ohne
+ * Datum wäre es der ganze Ideenspeicher.
  */
 export function openCardsAssignedTo(
   board: BoardState,
@@ -59,9 +60,10 @@ export function openCardsAssignedTo(
     const status = row.cells[FIELD_IDS.STATUS];
     if (doneId !== null && status === doneId) continue;
     const assignee = row.cells[FIELD_IDS.ASSIGNEE];
+    const dueDate = dueDay(row.cells[FIELD_IDS.DUE_DATE]);
     const mine =
       boardAssigneeUserIds(assignee).includes(userId) ||
-      (includeUnassigned && isUnassigned(assignee));
+      (includeUnassigned && dueDate !== null && isUnassigned(assignee));
     if (!mine) continue;
     const title = row.cells[FIELD_IDS.TITLE];
     if (typeof title !== 'string' || !title.trim()) continue;
@@ -70,7 +72,7 @@ export function openCardsAssignedTo(
       boardTitle: board.title,
       cardId: row.id,
       title: title.trim(),
-      dueDate: dueDay(row.cells[FIELD_IDS.DUE_DATE]),
+      dueDate,
     });
   }
   return cards;
@@ -90,19 +92,23 @@ export function sortByDue<T extends { dueDate: string | null }>(cards: readonly 
  * Alle offenen, zugewiesenen Karten über die zuletzt bearbeiteten Boards der
  * Person. Ein Board, das nicht lädt, fehlt — es bricht nicht das Ganze.
  *
- * `ownUnassigned`: dazu Karten ohne Zuständige auf Boards, die der Person
- * gehören. Wer allein arbeitet, weist sich selten selbst zu; auf geteilten
+ * `ownUnassigned`: dazu Karten mit Datum, aber ohne Zuständige, auf Boards, die
+ * der Person gehören. Wer allein arbeitet, weist sich selten selbst zu; auf geteilten
  * Boards wären es die Aufgaben anderer.
  */
 export async function listMyOpenCards(
   userId: string,
-  { ownUnassigned = false }: { ownUnassigned?: boolean } = {}
+  {
+    ownUnassigned = false,
+    onBoardError,
+  }: { ownUnassigned?: boolean; onBoardError?: () => void } = {}
 ): Promise<MyOpenCard[]> {
   const boards = await listUserBoards(userId, MY_OPEN_CARDS_MAX_BOARDS);
   const loaded = await Promise.all(
     boards.map((b) =>
       loadBoardState(b.id, userId).catch((error: unknown) => {
         log.warn(`Board ${b.id} not loadable for open cards: ${(error as Error).message}`);
+        onBoardError?.();
         return null;
       })
     )

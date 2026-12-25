@@ -4,12 +4,19 @@ import { beforeEach, afterEach, describe, expect, it, jest } from '@jest/globals
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react-native';
+import * as WebBrowser from 'expo-web-browser';
 
 import { FriendSettingsDetail } from './FriendSettingsDetail';
 
 import type { FriendSettingsResponse } from '@gruenerator/contracts';
 import type { ReactNode } from 'react';
 
+const mockRequestFriendVisitNow = jest.fn();
+jest.mock('@gruenerator/chat', () => ({
+  requestFriendVisitNow: () => mockRequestFriendVisitNow(),
+}));
+jest.mock('../../services/webOrigin', () => ({ WEB_ORIGIN: 'https://web.test' }));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn(() => Promise.resolve()) }));
 jest.mock('@gruenerator/shared/api', () => ({
   getContractsClient: jest.fn(),
   ApiError: class ApiError extends Error {},
@@ -192,6 +199,141 @@ describe('FriendSettingsDetail', () => {
         params: { friendId: 'social' },
         body: { postsFor: 'Ortsverband Alfter' },
       })
+    );
+  });
+});
+
+const GROALA: FriendSettingsResponse = {
+  friendId: 'assistenz',
+  proactive: false,
+  email: false,
+  push: true,
+  runHour: null,
+  weekdays: [1, 2, 3, 4, 5],
+  tone: 'locker',
+  readBoards: true,
+  cloudFolders: [],
+  readCalendar: false,
+  connectorId: null,
+  lagebild: true,
+  partyNews: true,
+  recap: true,
+  pausedReason: null,
+  sources: { cloudFolders: [], calendarConnected: false, connectors: [] },
+};
+
+describe('FriendSettingsDetail: Groala', () => {
+  let client: QueryClient;
+  const openPane = jest.fn();
+  const picked = jest.fn();
+  const wrapper = ({ children }: { children: ReactNode }) => (
+    <QueryClientProvider client={client}>{children}</QueryClientProvider>
+  );
+  const show = (pane?: 'uhrzeit' | 'wochentage') =>
+    render(
+      <FriendSettingsDetail
+        friendId="assistenz"
+        pane={pane}
+        onOpenPane={openPane}
+        onPicked={picked}
+      />,
+      { wrapper }
+    );
+  const serve = (over: Partial<FriendSettingsResponse> = {}) => {
+    let current = { ...GROALA, ...over } as FriendSettingsResponse;
+    getSettings.mockResolvedValue({ status: 200, body: current });
+    settings.mockImplementation((...args) => {
+      const [{ body }] = args as [{ body: object }];
+      current = { ...current, ...body } as FriendSettingsResponse;
+      return Promise.resolve({ status: 200, body: current });
+    });
+  };
+
+  beforeEach(() => {
+    client = new QueryClient({
+      defaultOptions: {
+        queries: { retry: false, gcTime: Infinity },
+        mutations: { gcTime: Infinity },
+      },
+    });
+    getSettings.mockReset();
+    settings.mockReset();
+    openPane.mockReset();
+    picked.mockReset();
+    mockRequestFriendVisitNow.mockClear();
+  });
+
+  afterEach(() => client.clear());
+
+  it('zeigt Groalas Zeilen in der Reihenfolge des Entwurfs', async () => {
+    serve({ proactive: true });
+    await show();
+    await screen.findByText('Meldet sich Mo–Fr ab 7 Uhr');
+
+    const shown = JSON.stringify(screen.toJSON());
+    const order = [
+      'Tagesbriefing',
+      'Uhrzeit',
+      'Wochentage',
+      'Push aufs Handy',
+      'Auch per Mail',
+      'Boards und Projekte',
+      'Kalender',
+      'Ordner',
+      'Lage des Tages',
+      'Neues von den Grünen',
+      'Rückblick und Vorschläge',
+      'Ton',
+      'Konnektor im Chat',
+    ].map((title) => shown.indexOf(`"children":["${title}"]`));
+    expect(order).not.toContain(-1);
+    expect(order).toEqual([...order].sort((a, b) => a - b));
+  });
+
+  it('fragt nach dem Einschalten sofort nach dem Briefing', async () => {
+    serve();
+    await show();
+
+    await fireEvent(await screen.findByLabelText('Tagesbriefing'), 'valueChange', true);
+
+    await waitFor(() => expect(mockRequestFriendVisitNow).toHaveBeenCalledTimes(1));
+    expect(settings).toHaveBeenCalledWith({
+      params: { friendId: 'assistenz' },
+      body: { proactive: true },
+    });
+  });
+
+  it('bietet 5 bis 19 Uhr an', async () => {
+    serve({ proactive: true });
+    await show('uhrzeit');
+
+    expect(await screen.findByText('Ab 5 Uhr')).toBeTruthy();
+    expect(screen.getByText('Ab 19 Uhr')).toBeTruthy();
+    expect(screen.queryByText('Ab 4 Uhr')).toBeNull();
+  });
+
+  it('lässt den letzten Wochentag nicht abwählen', async () => {
+    serve({ proactive: true, weekdays: [1] });
+    await show('wochentage');
+
+    await fireEvent.press(await screen.findByText('Montag'));
+    await fireEvent.press(screen.getByText('Dienstag'));
+
+    await waitFor(() => expect(settings).toHaveBeenCalled());
+    expect(settings.mock.calls).toEqual([
+      [{ params: { friendId: 'assistenz' }, body: { weekdays: [1, 2] } }],
+    ]);
+  });
+
+  it('sperrt den Kalender ohne Verbindung und verlinkt die Konnektoren', async () => {
+    serve({ proactive: true });
+    await show();
+
+    const calendar = await screen.findByLabelText('Kalender');
+    expect(calendar.props.disabled).toBe(true);
+    await fireEvent.press(screen.getByText('Kalender verbinden'));
+    expect(WebBrowser.openBrowserAsync).toHaveBeenCalledWith(
+      'https://web.test/settings/konnektoren'
     );
   });
 });

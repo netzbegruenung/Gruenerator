@@ -6,6 +6,8 @@ const { isInstanceAdmin, loadReactionRates } = vi.hoisted(() => ({
 }));
 
 vi.mock('../../utils/adminAuthz.js', () => ({ isInstanceAdmin }));
+// Als wäre Soli für alle offen: ohne Zugang käme vorher 404 (friendsAccess.vitest.ts).
+vi.mock('../../services/friends/friendAccess.js', () => ({ canUseFriend: async () => true }));
 vi.mock('../../services/friends/reactionRates.js', () => ({ loadReactionRates }));
 vi.mock('../../utils/getAuthedUser.js', () => ({
   getAuthedUser: () => ({ id: 'u1', email: 'a@b.de' }),

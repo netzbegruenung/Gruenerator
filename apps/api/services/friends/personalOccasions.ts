@@ -105,13 +105,19 @@ async function cardOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
   return [...byKey.values()];
 }
 
-/** Beiträge anderer; die Mitgliedschaft prüft das Statement noch einmal selbst. */
-async function postOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
-  const { project } = q;
-  if (!project) return [];
-  const rows = (await getPostgresInstance().query(
+/**
+ * Beiträge anderer seit `since`; die Mitgliedschaft prüft das Statement selbst.
+ * Ohne `projectId` aus allen aktiven Projekten außer dem System-Projekt und archivierten.
+ */
+export async function loadProjectPosts(q: {
+  userId: string;
+  projectId: string | null;
+  since: Date;
+}) {
+  return (await getPostgresInstance().query(
     `SELECT p.id::text AS id, p.body, to_char(p.created_at, 'YYYY-MM-DD') AS day,
-            s.id::text AS share_id, a.display_name AS author
+            s.id::text AS share_id, a.display_name AS author,
+            g.id::text AS group_id, g.name AS group_name
        FROM group_posts p
        JOIN groups g ON g.id = p.group_id AND g.deleted_at IS NULL
         AND g.austausch_enabled IS DISTINCT FROM false
@@ -120,12 +126,32 @@ async function postOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
        JOIN group_content_shares s
          ON s.content_type = 'group_post' AND s.content_id = p.id::text AND s.group_id = p.group_id
        LEFT JOIN profiles a ON a.id = p.author_id
-      WHERE p.group_id = $1::uuid AND p.author_id IS DISTINCT FROM $2::uuid
+      WHERE ($1::uuid IS NULL AND g.is_system IS NOT TRUE AND g.archived_at IS NULL
+             OR p.group_id = $1::uuid)
+        AND p.author_id IS DISTINCT FROM $2::uuid
         AND p.body <> '' AND p.created_at >= $3::timestamptz
       ORDER BY p.created_at DESC
       LIMIT 30`,
-    [project.id, q.userId, lookback(q.now).toISOString()]
-  )) as Array<{ id: string; body: string; day: string; share_id: string; author: string | null }>;
+    [q.projectId, q.userId, q.since.toISOString()]
+  )) as Array<{
+    id: string;
+    body: string;
+    day: string;
+    share_id: string;
+    author: string | null;
+    group_id: string;
+    group_name: string;
+  }>;
+}
+
+async function postOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
+  const { project } = q;
+  if (!project) return [];
+  const rows = await loadProjectPosts({
+    userId: q.userId,
+    projectId: project.id,
+    since: lookback(q.now),
+  });
   return rows.map((r) => {
     const who = clean(r.author ?? 'einem Mitglied', NAME_MAX);
     return {
@@ -140,16 +166,20 @@ async function postOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
 
 const lookback = (now: Date) => new Date(now.getTime() - LOOKBACK_DAYS * 86_400_000);
 
-async function fileOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
-  if (q.prefs.cloudFolders.length === 0) return [];
+/** Neue Dateien in den gewählten Ordnern. Ein Ordner, der scheitert, fehlt still. */
+export async function loadNewFiles(
+  userId: string,
+  folders: FriendPrefs['cloudFolders'],
+  since: Date
+): Promise<PersonalOccasion[]> {
+  if (folders.length === 0) return [];
   // Nur über die Verbindungen der Person: eine gespeicherte Id, die ihr nicht
   // (mehr) gehört, trifft keine Wurzel.
   const roots = new Map(
-    (await listAllCloudRoots(q.userId)).filter((r) => r.isActive).map((r) => [r.connectionId, r])
+    (await listAllCloudRoots(userId)).filter((r) => r.isActive).map((r) => [r.connectionId, r])
   );
-  const since = lookback(q.now);
   const lists = await Promise.all(
-    q.prefs.cloudFolders.map((folder) =>
+    folders.map((folder) =>
       safe(
         'folder',
         async () => {
@@ -192,41 +222,62 @@ async function fileOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
   return lists.flat();
 }
 
-async function calendarOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
+/**
+ * Termine aus allen verbundenen Kalendern, wie der Anbieter sie liefert.
+ * `calendars` zählt die verbundenen, `failed` die davon nicht lesbaren.
+ */
+export async function loadUpcomingEvents(userId: string, start: Date, end: Date) {
   const connected = new Set(
-    (await ConnectionService.listConnections(q.userId))
+    (await ConnectionService.listConnections(userId))
       .filter((c) => c.connected)
       .map((c) => c.provider)
   );
-  const start = q.now.toISOString();
-  const end = new Date(q.now.getTime() + LOOKAHEAD_DAYS * 86_400_000).toISOString();
+  const providers = FRIEND_CALENDAR_PROVIDERS.filter((p) => connected.has(p));
+  let failed = 0;
   const lists = await Promise.all(
-    FRIEND_CALENDAR_PROVIDERS.filter((p) => connected.has(p)).map((provider) =>
-      safe(
-        'calendar',
-        async () => {
-          const { accessToken } = await ConnectionService.getConnection(q.userId, provider);
-          const { events } = await readCalendar(provider, accessToken, start, end);
-          return events
-            .filter((e) => e.title.trim())
-            .map((e): PersonalOccasion => {
-              const title = clean(e.title, NAME_MAX);
-              // Ganztägige Termine tragen ein nacktes Datum; `berlinDay` träfe es auch, aber über UTC.
-              const day = e.allDay ? e.start.slice(0, 10) : berlinDay(new Date(e.start));
-              return {
-                kind: 'termin',
-                key: `event:${provider}:${e.id}:${e.start}`,
-                text: `${day} · Termin „${title}“`,
-                label: `Termin „${title}“, ${day}`,
-                url: null,
-              };
-            });
-        },
-        ITEM_TIMEOUT_MS
-      )
-    )
+    providers.map(async (provider) => {
+      try {
+        const load = async () => {
+          const { accessToken } = await ConnectionService.getConnection(userId, provider);
+          const { events } = await readCalendar(
+            provider,
+            accessToken,
+            start.toISOString(),
+            end.toISOString()
+          );
+          return events.map((event) => ({ ...event, provider }));
+        };
+        return await withTimeout(load(), ITEM_TIMEOUT_MS, 'friend calendar');
+      } catch (error) {
+        failed += 1;
+        log.warn(`calendar skipped: ${(error as Error).message}`);
+        return [];
+      }
+    })
   );
-  return lists.flat();
+  return { events: lists.flat(), calendars: providers.length, failed };
+}
+
+async function calendarOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {
+  const { events } = await loadUpcomingEvents(
+    q.userId,
+    q.now,
+    new Date(q.now.getTime() + LOOKAHEAD_DAYS * 86_400_000)
+  );
+  return events
+    .filter((e) => e.title.trim())
+    .map((e): PersonalOccasion => {
+      const title = clean(e.title, NAME_MAX);
+      // Ganztägige Termine tragen ein nacktes Datum; `berlinDay` träfe es auch, aber über UTC.
+      const day = e.allDay ? e.start.slice(0, 10) : berlinDay(new Date(e.start));
+      return {
+        kind: 'termin',
+        key: `event:${e.provider}:${e.id}:${e.start}`,
+        text: `${day} · Termin „${title}“`,
+        label: `Termin „${title}“, ${day}`,
+        url: null,
+      };
+    });
 }
 
 /** Eine Quelle, die scheitert, liefert nichts. Nur die Meldung ins Log, nie die Anfrage (Token). */
@@ -252,7 +303,9 @@ export async function loadPersonalOccasions(
   const lists = await Promise.all([
     q.prefs.readBoards ? safe('cards', () => cardOccasions(q)) : none,
     q.prefs.readBoards ? safe('project posts', () => postOccasions(q)) : none,
-    q.prefs.cloudFolders.length > 0 ? safe('folders', () => fileOccasions(q)) : none,
+    q.prefs.cloudFolders.length > 0
+      ? safe('folders', () => loadNewFiles(q.userId, q.prefs.cloudFolders, lookback(q.now)))
+      : none,
     q.prefs.readCalendar ? safe('calendars', () => calendarOccasions(q)) : none,
   ]);
   return lists.flatMap((list) => list.filter((o) => !seen.has(o.key)).slice(0, PER_SOURCE_MAX));

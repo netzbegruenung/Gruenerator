@@ -26,8 +26,6 @@ import SettingsSection from '../components/SettingsSection';
 import { useSettingsDialogStore } from '../settingsDialogStore';
 import { useOnboarding } from '../useOnboarding';
 
-import BriefingSetting from './BriefingSetting';
-
 import useDarkMode, { type ThemePreference } from '@/components/hooks/useDarkMode';
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
@@ -221,7 +219,6 @@ const GeneralTab = () => {
             />
           </div>
         </SettingsRow>
-        <BriefingSetting />
       </SettingsSection>
 
       <SettingsSection title="Einführung">

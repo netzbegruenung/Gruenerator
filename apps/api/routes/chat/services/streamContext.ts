@@ -22,7 +22,7 @@ import {
   type NotebookSourceRef,
   resolveSharepicSizes,
 } from '@gruenerator/contracts';
-import { friendForAgent, landesverbandRecipeMentions } from '@gruenerator/shared/agents';
+import { landesverbandRecipeMentions } from '@gruenerator/shared/agents';
 import { type UserRole, stripRoleBlock } from '@gruenerator/shared/roles';
 import {
   hasMentionTokens,
@@ -43,7 +43,7 @@ import {
   loadFriendChatContext,
   type FriendChatContext,
 } from '../../../services/friends/friendChatContext.js';
-import { friendAgentForThread } from '../../../services/friends/friendThread.js';
+import { resolveFriendTurn } from '../../../services/friends/friendThread.js';
 import { readThreadProjectInstructions } from '../../../services/groups/groupInstructions.js';
 import {
   getProjectCollabDocs,
@@ -1432,24 +1432,20 @@ async function buildStreamContextInner({
   const contextWindowTokens = turnContextWindow(modelId);
 
   // === Initialize state ===
-  // A friend thread always runs as its friend (Grünerator Friends), whatever
-  // agent the client has selected.
-  let friendAgentId: string | null = null;
-  if (actualThreadId && !isNewThread) {
-    try {
-      friendAgentId = await friendAgentForThread(actualThreadId);
-    } catch (err) {
-      log.warn('[StreamContext] Could not read the friend of the thread (continuing):', err);
-    }
-  }
-  const friend = friendForAgent(friendAgentId);
+  // A friend thread runs as its friend (Grünerator Friends), whatever agent the
+  // client has selected; nobody else gets a friend agent.
+  const { friend, agentId: turnAgentId } = await resolveFriendTurn({
+    threadId: actualThreadId && !isNewThread ? actualThreadId : null,
+    requestedAgentId: agentId ?? null,
+    user: { id: userId, email: user.email },
+  });
   const friendContext: FriendChatContext | null = friend
     ? await loadFriendChatContext(userId, friend.id)
     : null;
   const initialState = await initializeChatState({
     messages: validMessages,
     threadId: actualThreadId,
-    agentId: friendAgentId ?? agentId ?? 'gruenerator-universal',
+    agentId: turnAgentId ?? 'gruenerator-universal',
     userId,
     enabledTools: enabledTools ?? {
       search: true,

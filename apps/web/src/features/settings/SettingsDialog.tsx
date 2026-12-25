@@ -1,3 +1,4 @@
+import { useFriends } from '@gruenerator/shared/hooks';
 import {
   cn,
   Dialog,
@@ -36,8 +37,6 @@ import {
   PiRocketLaunch,
   PiTrain,
 } from 'react-icons/pi';
-
-import { useCanSeeAdminTools } from '../../config/adminToolsGate';
 
 import { SettingsTabSkeleton } from './components/SettingsSkeleton';
 import { useLandesverbandTabAvailability } from './hooks/useLandesverbandTabAvailability';
@@ -298,9 +297,9 @@ const SettingsDialog = () => {
       navRef.current?.querySelector<HTMLElement>('[aria-current="page"]')?.focus();
   }, [narrowPlace, narrowView]);
 
-  const isAdmin = useCanSeeAdminTools();
+  const friends = useFriends().data?.map((f) => f.id) ?? [];
   const searching = query.trim() !== '';
-  const hits = searching ? searchSettings(query, nav, { isAdmin }) : [];
+  const hits = searching ? searchSettings(query, nav, { friends }) : [];
   useAnnouncement(searching ? `${hits.length} Treffer` : '');
 
   const cancelFind = () => {

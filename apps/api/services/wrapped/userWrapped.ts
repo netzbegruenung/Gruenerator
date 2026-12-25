@@ -8,7 +8,7 @@
 import { WRAPPED_EDITION, type WrappedMe } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { firstNameOf } from '../briefing/collectInputs.js';
+import { firstNameOf } from '../friends/friendProfile.js';
 import { computeUserActivityWindow } from '../usage/userActivityStats.js';
 import { computeUserUsage } from '../usage/userUsageStats.js';
 

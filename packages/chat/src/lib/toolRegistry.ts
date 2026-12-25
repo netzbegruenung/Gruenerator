@@ -102,6 +102,7 @@ export const UI_TOOL_NAMES = z.enum([
   'umfragen',
   'briefing_lesen',
   'social_posts_lesen',
+  'friend_einstellungen',
   'abgeordnetenwatch',
   'summarize',
   'product_knowledge',
@@ -1437,6 +1438,7 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   umfragen: entry('umfragen', 'text-note', parseTextNoteVM),
   briefing_lesen: entry('briefing_lesen', 'citations', parsePersonalDataVM),
   social_posts_lesen: entry('social_posts_lesen', 'citations', parsePersonalDataVM),
+  friend_einstellungen: entry('friend_einstellungen', 'text-note', parseTextNoteVM),
   product_knowledge: entry('product_knowledge', 'text-note', parseTextNoteVM),
   summarize: entry('summarize', 'text-note', parseTextNoteVM),
   // The four below report through the status line and draw no card at all

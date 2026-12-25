@@ -4,9 +4,12 @@
  * Wert kommt, teilen beide über `useFriendSettings`.
  *
  * Uhrzeit, Projekt, Landesverband und Konnektor sind eigene Seiten (`pane`), die
- * nach der Wahl zurückführen; bei den Ordnern wählt man mehrere und bleibt. Die Vorgaben für alle im Projekt bleiben am Rechner: sie
- * gelten für andere Personen, und die App zeigt sie nur an.
+ * nach der Wahl zurückführen; bei Ordnern und Wochentagen wählt man mehrere und
+ * bleibt. Die Vorgaben für alle im Projekt bleiben am Rechner: sie gelten für
+ * andere Personen, und die App zeigt sie nur an. Hier steht Solis Hauptseite,
+ * Groalas in `AssistenzSettings`.
  */
+import { requestFriendVisitNow } from '@gruenerator/chat';
 import {
   FRIEND_CLOUD_FOLDERS_MAX,
   FRIEND_LANDESVERBAND_LABELS,
@@ -15,11 +18,15 @@ import {
   type FriendLandesverband,
   type FriendPlatform,
   type FriendSettingsBody,
-  type FriendSettingsResponse,
-  type FriendTone,
+  type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
-import { friendFallbacks, friendFolderKey, useFriendSettings } from '@gruenerator/shared/hooks';
-import { getSettingsEntry } from '@gruenerator/shared/settings';
+import {
+  FRIEND_WEEKDAYS,
+  friendFallbacks,
+  friendFolderKey,
+  toggleFriendWeekday,
+  useFriendSettings,
+} from '@gruenerator/shared/hooks';
 import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
@@ -36,32 +43,31 @@ import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, BODY_FONT } from '../../theme';
 import { ChipGroup } from '../common/ChipGroup';
 
+import { AssistenzSettings } from './AssistenzSettings';
+import {
+  CalendarRow,
+  ConnectorRow,
+  FolderRow,
+  ToneSection,
+  description,
+  hourLabel,
+  switchControl as switchOf,
+  title,
+} from './friendSettingsRows';
 import { type FriendSettingsPane } from './openSettings';
 import { SettingsFootnote, SettingsRow, SettingsSection } from './SettingsScreen';
-
-const TONES: { value: FriendTone; label: string }[] = [
-  { value: 'locker', label: 'Locker' },
-  { value: 'sachlich', label: 'Sachlich' },
-  { value: 'knapp', label: 'Knapp' },
-];
 
 const PLATFORMS: { value: FriendPlatform; label: string }[] = [
   { value: 'instagram', label: 'Instagram' },
   { value: 'facebook', label: 'Facebook' },
 ];
 
-const HOURS = Array.from(
-  { length: FRIEND_RUN_HOURS.last - FRIEND_RUN_HOURS.first + 1 },
-  (_, i) => FRIEND_RUN_HOURS.first + i
-);
+const hours = (friendId: FriendId) => {
+  const { first, last } = FRIEND_RUN_HOURS[friendId];
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+};
 
 const LANDESVERBAENDE = Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[];
-
-const title = (id: string) => getSettingsEntry(id).title;
-const description = (id: string) => getSettingsEntry(id).description ?? null;
-
-const hourLabel = (hour: number | null) =>
-  hour === null ? `Ab ${FRIEND_RUN_HOURS.first} Uhr (Standard)` : `Ab ${hour} Uhr`;
 
 export function FriendSettingsDetail({
   friendId,
@@ -89,7 +95,12 @@ export function FriendSettingsDetail({
     );
   }
 
-  const set = (patch: FriendSettingsBody) => save.mutate(patch);
+  const set = (patch: FriendSettingsBody) => {
+    // Erst nach dem Speichern: der Besuch kennt sonst die neue Einstellung nicht.
+    if (friendId === 'assistenz' && (patch.proactive || patch.weekdays))
+      void save.mutateAsync(patch).then(requestFriendVisitNow, () => {});
+    else save.mutate(patch);
+  };
   // A picker page saves and returns: the choice is the whole point of the page.
   const pick = (patch: FriendSettingsBody) => {
     set(patch);
@@ -98,17 +109,99 @@ export function FriendSettingsDetail({
 
   if (pane === 'uhrzeit') {
     return (
-      <SettingsSection>
-        {[null, ...HOURS].map((hour) => (
+      <SettingsSection
+        note={data.friendId === 'assistenz' ? description('friends.assistenz.uhrzeit') : null}
+      >
+        {[null, ...hours(friendId)].map((hour) => (
           <SettingsRow
             key={hour ?? 'default'}
-            title={hourLabel(hour)}
+            title={hourLabel(friendId, hour)}
             control={{ kind: 'radio', selected: data.runHour === hour }}
             onPress={() => pick({ runHour: hour })}
           />
         ))}
       </SettingsSection>
     );
+  }
+
+  if (pane === 'ordner') {
+    const options = data.sources?.cloudFolders ?? [];
+    const chosen = new Set(data.cloudFolders.map(friendFolderKey));
+    return (
+      <SettingsSection note={description(`friends.${friendId}.ordner`)}>
+        {options.length === 0 && <SettingsRow title="Kein Ordner verbunden" disabled />}
+        {options.map(({ connectionId, path, label }) => {
+          const key = friendFolderKey({ connectionId, path });
+          const checked = chosen.has(key);
+          return (
+            <SettingsRow
+              key={key}
+              title={label}
+              control={{
+                kind: 'switch',
+                value: checked,
+                disabled: !checked && chosen.size >= FRIEND_CLOUD_FOLDERS_MAX,
+                onChange: (next) =>
+                  set({
+                    cloudFolders: next
+                      ? [...data.cloudFolders, { connectionId, path }]
+                      : data.cloudFolders.filter((f) => friendFolderKey(f) !== key),
+                  }),
+              }}
+            />
+          );
+        })}
+      </SettingsSection>
+    );
+  }
+
+  if (pane === 'konnektor') {
+    const options = data.sources?.connectors ?? [];
+    return (
+      <SettingsSection note={description(`friends.${friendId}.konnektor`)}>
+        <SettingsRow
+          title={options.length === 0 ? 'Kein Konnektor verbunden' : 'Keiner'}
+          control={{ kind: 'radio', selected: data.connectorId === null }}
+          onPress={() => pick({ connectorId: null })}
+        />
+        {options.map((option) => (
+          <SettingsRow
+            key={option.id}
+            title={option.name}
+            control={{ kind: 'radio', selected: data.connectorId === option.id }}
+            onPress={() => pick({ connectorId: option.id })}
+          />
+        ))}
+      </SettingsSection>
+    );
+  }
+
+  if (data.friendId === 'assistenz') {
+    if (pane === 'wochentage') {
+      return (
+        <SettingsSection
+          note={`${description('friends.assistenz.wochentage')}. Mindestens ein Tag bleibt gewählt.`}
+        >
+          {FRIEND_WEEKDAYS.map(({ day, name }) => {
+            const next = toggleFriendWeekday(data.weekdays, day);
+            return (
+              <SettingsRow
+                key={day}
+                title={name}
+                control={switchOf(
+                  data.weekdays.includes(day),
+                  () => {
+                    if (next) set({ weekdays: next });
+                  },
+                  next === null
+                )}
+              />
+            );
+          })}
+        </SettingsSection>
+      );
+    }
+    return <AssistenzSettings settings={data} set={set} onOpenPane={onOpenPane} />;
   }
 
   if (pane === 'projekt') {
@@ -156,58 +249,6 @@ export function FriendSettingsDetail({
     );
   }
 
-  if (pane === 'ordner') {
-    const options = data.sources?.cloudFolders ?? [];
-    const chosen = new Set(data.cloudFolders.map(friendFolderKey));
-    return (
-      <SettingsSection note={description('friends.social.ordner')}>
-        {options.length === 0 && <SettingsRow title="Kein Ordner verbunden" disabled />}
-        {options.map(({ connectionId, path, label }) => {
-          const key = friendFolderKey({ connectionId, path });
-          const checked = chosen.has(key);
-          return (
-            <SettingsRow
-              key={key}
-              title={label}
-              control={{
-                kind: 'switch',
-                value: checked,
-                disabled: !checked && chosen.size >= FRIEND_CLOUD_FOLDERS_MAX,
-                onChange: (next) =>
-                  set({
-                    cloudFolders: next
-                      ? [...data.cloudFolders, { connectionId, path }]
-                      : data.cloudFolders.filter((f) => friendFolderKey(f) !== key),
-                  }),
-              }}
-            />
-          );
-        })}
-      </SettingsSection>
-    );
-  }
-
-  if (pane === 'konnektor') {
-    const options = data.sources?.connectors ?? [];
-    return (
-      <SettingsSection note={description('friends.social.konnektor')}>
-        <SettingsRow
-          title={options.length === 0 ? 'Kein Konnektor verbunden' : 'Keiner'}
-          control={{ kind: 'radio', selected: data.connectorId === null }}
-          onPress={() => pick({ connectorId: null })}
-        />
-        {options.map((option) => (
-          <SettingsRow
-            key={option.id}
-            title={option.name}
-            control={{ kind: 'radio', selected: data.connectorId === option.id }}
-            onPress={() => pick({ connectorId: option.id })}
-          />
-        ))}
-      </SettingsSection>
-    );
-  }
-
   return <FriendSettingsMain settings={data} set={set} onOpenPane={onOpenPane} />;
 }
 
@@ -216,7 +257,7 @@ function FriendSettingsMain({
   set,
   onOpenPane,
 }: {
-  settings: FriendSettingsResponse;
+  settings: SocialFriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
   onOpenPane: (pane: FriendSettingsPane) => void;
 }) {
@@ -228,9 +269,6 @@ function FriendSettingsMain({
   const lv = settings.landesverband ?? fallback.landesverband;
   // Fehlt bei einem älteren Server.
   const sources = settings.sources ?? null;
-
-  const switchOf = (value: boolean, onChange: (next: boolean) => void, disabled = false) =>
-    ({ kind: 'switch', value, onChange, disabled }) as const;
 
   const emptyNotes = [
     !settings.postsFor && fallback.postsFor
@@ -259,7 +297,7 @@ function FriendSettingsMain({
         <SettingsRow
           icon="time-outline"
           title={title('friends.social.uhrzeit')}
-          value={hourLabel(settings.runHour)}
+          value={hourLabel('social', settings.runHour)}
           disabled={off}
           onPress={() => onOpenPane('uhrzeit')}
         />
@@ -381,53 +419,30 @@ function FriendSettingsMain({
             subtitle={description('friends.social.boards')}
             control={switchOf(settings.readBoards, (readBoards) => set({ readBoards }), off)}
           />
-          <SettingsRow
-            icon="cloud-outline"
-            title={title('friends.social.ordner')}
-            value={
-              settings.cloudFolders.length > 0
-                ? `${settings.cloudFolders.length} ausgewählt`
-                : sources.cloudFolders.length === 0
-                  ? 'Kein Ordner verbunden'
-                  : 'Keine'
-            }
-            disabled={off || sources.cloudFolders.length === 0}
-            onPress={() => onOpenPane('ordner')}
+          <FolderRow
+            id="friends.social.ordner"
+            settings={settings}
+            sources={sources}
+            off={off}
+            onOpenPane={onOpenPane}
           />
-          <SettingsRow
-            icon="calendar-number-outline"
-            title={title('friends.social.kalender')}
-            subtitle={
-              sources.calendarConnected
-                ? description('friends.social.kalender')
-                : 'Noch kein Kalender verbunden'
-            }
-            control={switchOf(
-              settings.readCalendar,
-              (readCalendar) => set({ readCalendar }),
-              off || (!sources.calendarConnected && !settings.readCalendar)
-            )}
+          <CalendarRow
+            id="friends.social.kalender"
+            settings={settings}
+            sources={sources}
+            set={set}
+            off={off}
           />
-          <SettingsRow
-            icon="extension-puzzle-outline"
-            title={title('friends.social.konnektor')}
-            value={sources.connectors.find((c) => c.id === settings.connectorId)?.name ?? 'Keiner'}
-            disabled={sources.connectors.length === 0 && !settings.connectorId}
-            onPress={() => onOpenPane('konnektor')}
+          <ConnectorRow
+            id="friends.social.konnektor"
+            settings={settings}
+            sources={sources}
+            onOpenPane={onOpenPane}
           />
         </SettingsSection>
       )}
 
-      <SettingsSection title={title('friends.social.ton')} note={description('friends.social.ton')}>
-        {TONES.map((tone) => (
-          <SettingsRow
-            key={tone.value}
-            title={tone.label}
-            control={{ kind: 'radio', selected: settings.tone === tone.value }}
-            onPress={() => set({ tone: tone.value })}
-          />
-        ))}
-      </SettingsSection>
+      <ToneSection id="friends.social.ton" value={settings.tone} set={set} />
     </>
   );
 }

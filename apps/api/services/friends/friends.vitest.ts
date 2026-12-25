@@ -7,22 +7,19 @@ vi.mock('../../database/services/QdrantService/index.js', () => ({ getQdrantInst
 import { getQdrantInstance } from '../../database/services/QdrantService/index.js';
 import { zeitraum } from '../../routes/chat/agents/socialPostsTool.js';
 
+import { failedRunDue, MAX_ATTEMPTS, runRetryDue, SharedOutage } from './friendLedger.js';
 import {
   buildPrompt,
   composeMessage,
   decideWith,
-  failedRunDue,
-  MAX_ATTEMPTS,
   proactiveAnniversaryWindow,
-  runRetryDue,
   selectMaterial,
-  SharedOutage,
   suggestionKind,
   validateDecision,
   type Decision,
   type DecisionGenerate,
   type Inputs,
-} from './proactiveRun.js';
+} from './social/composeSocial.js';
 import { type PersonalOccasion } from './personalOccasions.js';
 import { AKTIONSTAGE, aktionstageOn } from './aktionstage.js';
 import {
@@ -678,7 +675,7 @@ describe('suggestionKind', () => {
 
 describe('buildPrompt topic', () => {
   it('the tool schema asks for the topic with the enum values', async () => {
-    const { TOOL_SCHEMA } = await import('./proactiveRun.js');
+    const { TOOL_SCHEMA } = await import('./social/composeSocial.js');
     expect(TOOL_SCHEMA.properties.topic.enum).toContain('klima');
     expect(TOOL_SCHEMA.required).toContain('topic');
   });
