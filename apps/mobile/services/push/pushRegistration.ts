@@ -130,6 +130,19 @@ export async function disablePush(): Promise<void> {
 }
 
 /**
+ * Instance admins: ask the server for a test push to this device. Resolves to
+ * null when Apple/Google accepted it, otherwise to what went wrong.
+ */
+export async function sendTestPush(): Promise<string | null> {
+  const registration = await readRegistration();
+  if (!registration) return 'Dieses Gerät ist nicht angemeldet.';
+  const res = await getContractsClient().push.test({ params: { id: registration.deviceId } });
+  if (res.status === 200) return res.body.sent ? null : (res.body.reason ?? 'Unbekannter Fehler');
+  if (res.status === 403 || res.status === 404) return res.body.message;
+  return `HTTP ${res.status}`;
+}
+
+/**
  * Called once a user is signed in. Re-registers only when the token changed or
  * the heartbeat is due; a registration of another account is dropped (push is
  * opt-in per account, not per phone).
