@@ -24,11 +24,13 @@ import {
   type SchedulePollSlot,
   schedulePollVoteSchema,
 } from '@gruenerator/contracts';
+import { isAllowed } from '@gruenerator/shared/products';
 import { bestPollOption, formatPollSlot } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
 import { APP_BASE_URL } from '../../../config/mcpServer.js';
+import { CURRENT_PRODUCT } from '../../../config/product.js';
 import { berlinDay } from '../../../services/briefing/time.js';
 import { shareContentToGroup } from '../../../services/groups/groupContent.js';
 import { findGroups } from '../../../services/groups/groupQueries.js';
@@ -48,6 +50,7 @@ import {
   withdrawAnswer,
 } from '../../../services/schedulePolls/pollService.js';
 import { getProfileService } from '../../../services/user/ProfileService.js';
+import { productText } from '../../../utils/productText.js';
 
 import {
   NO_SESSION,
@@ -93,9 +96,12 @@ const FIELDS = {
   ort: z.string().trim().max(SCHEDULE_POLL_LOCATION_MAX).describe('Ort oder Videolink'),
   ohne_konto: z
     .boolean()
-    .describe('true = alle mit dem Link können antworten, auch ohne Grünerator-Konto'),
+    .describe(productText('true = alle mit dem Link können antworten, auch ohne Grünerator-Konto')),
 };
 const DEADLINE = isoDaySchema.describe('Letzter Tag zum Antworten, „YYYY-MM-DD"');
+
+/** Nur wo das Produkt das Werkzeug für Meinungsumfragen führt. */
+const OPINION_POLLS = isAllowed(CURRENT_PRODUCT.chatTools, 'umfragen') ? " (dafür 'umfragen')" : '';
 
 /** Ein Nein an das Modell, das kein `PollError` ist. */
 class ToolRefusal extends Error {
@@ -284,7 +290,7 @@ export const CARD_NOTE =
 
 export function makePollReadTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Liest Terminumfragen des Grünerators: ohne „umfrage" die Liste (eigene und aus den eigenen Projekten), mit „umfrage" Termine, Zahlen und wer wann kann.
+    description: productText`Liest Terminumfragen des Grünerators: ohne „umfrage" die Liste (eigene und aus den eigenen Projekten), mit „umfrage" Termine, Zahlen und wer wann kann.
 
 NUTZE, wenn die Person wissen will, wie eine Umfrage steht oder welcher Termin passt, auch wenn sie einen Link mit /termine/ schickt. Nenne dann den Termin mit „passt_am_besten“ (meiste Ja, dann meiste Zur Not). Fehlt das Feld, liegt keiner vorn: sag das.`,
     inputSchema: z.object({ umfrage: POLL_REF.optional() }),
@@ -320,9 +326,9 @@ NUTZE, wenn die Person wissen will, wie eine Umfrage steht oder welcher Termin p
 
 export function makePollCreateTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Legt eine Terminumfrage im Grünerator an („Wann können alle?", wie Doodle) und gibt den Link zum Weiterschicken zurück. Anlegen ist privat: niemand erfährt davon, bis die Person den Link verschickt oder die Umfrage in ein Projekt teilt.
+    description: productText`Legt eine Terminumfrage im Grünerator an („Wann können alle?", wie Doodle) und gibt den Link zum Weiterschicken zurück. Anlegen ist privat: niemand erfährt davon, bis die Person den Link verschickt oder die Umfrage in ein Projekt teilt.
 
-NUTZE für jede Terminfindung einer Gruppe. NICHT für Abstimmungen ohne Termine und NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen').
+NUTZE für jede Terminfindung einer Gruppe. NICHT für Abstimmungen ohne Termine und NICHT für Wahl- oder Meinungsumfragen${OPINION_POLLS}.
 
 REGELN:
 - Heute ist ${berlinDay(new Date())}. Tage als „YYYY-MM-DD"; relative Angaben („nächster Dienstag") rechnest du selbst um. Liegt ein genannter Tag in der Vergangenheit, frag nach.
@@ -357,7 +363,7 @@ ${CARD_NOTE}`,
           `Terminumfrage „${args.titel}" angelegt: ${APP_BASE_URL}${pollPath(shareToken)}. ${
             args.ohne_konto
               ? 'Alle mit dem Link können antworten.'
-              : 'Zum Antworten braucht es ein Grünerator-Konto.'
+              : productText('Zum Antworten braucht es ein Grünerator-Konto.')
           }`
         );
       }),
@@ -378,7 +384,7 @@ Hat ein Termin schon Antworten, lehnt das Werkzeug ab: dann terminumfrage_loesch
       nur_mit_konto: z
         .literal(true)
         .optional()
-        .describe('true = Antworten geht nur noch mit Grünerator-Konto'),
+        .describe(productText('true = Antworten geht nur noch mit Grünerator-Konto')),
       termine_hinzufuegen: SLOTS.optional(),
       termine_entfernen: z.array(SLOT_REF).max(SCHEDULE_POLL_OPTIONS_MAX).optional(),
     }),
@@ -450,7 +456,9 @@ export function makePollShareTool(ctx: PersonalToolCtx): Tool {
       ohne_konto: z
         .literal(true)
         .optional()
-        .describe('true = alle mit dem Link können antworten, auch ohne Grünerator-Konto'),
+        .describe(
+          productText('true = alle mit dem Link können antworten, auch ohne Grünerator-Konto')
+        ),
     }),
     execute: ({ umfrage, projekt, ohne_konto }) =>
       run(ctx, 'write', async (userId, locale) => {

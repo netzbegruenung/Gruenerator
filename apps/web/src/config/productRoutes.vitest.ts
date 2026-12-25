@@ -1,8 +1,10 @@
 import { getProduct } from '@gruenerator/shared/products';
 import { expect, it, vi } from 'vitest';
 
+import { getDirectMenuItems } from '../components/layout/Header/menuData';
 import { getToolCatalog } from '../features/global-search/toolCatalog';
 
+import { isAdminOnlyPath } from './adminToolsGate';
 import { servesPath } from './product';
 import { routes } from './routes';
 
@@ -25,4 +27,12 @@ it('matches route patterns and query strings', () => {
   expect(servesPath('/chat')).toBe(true);
   expect(servesPath('/workplace?typ=doc')).toBe(false);
   expect(servesPath('/sites')).toBe(false);
+});
+
+it('opens the polls to everybody, but not the recordings beside them', () => {
+  expect(isAdminOnlyPath('/meetings/termine')).toBe(false);
+  expect(getDirectMenuItems().terminumfragen?.path).toBe('/meetings/termine');
+  expect(getToolCatalog().map((tool) => tool.path)).toContain('/meetings/termine');
+  expect(servesPath('/meetings')).toBe(false);
+  expect(servesPath('/meetings/aufnahme-a1b2c3')).toBe(false);
 });

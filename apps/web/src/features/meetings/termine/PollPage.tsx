@@ -27,6 +27,7 @@ import { PiDotsThree } from 'react-icons/pi';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
+import { productText } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 import { buildLoginUrl } from '../../../utils/authRedirect';
 import { isEmbedded } from '../../../utils/platform';
@@ -463,7 +464,7 @@ export default function PollPage() {
               to="/"
               className="mb-6 inline-block text-sm text-primary-700 dark:text-primary-200"
             >
-              Terminumfrage im Grünerator
+              {productText('Terminumfrage im Grünerator')}
             </Link>
           )}
           <PollBody key={token} token={token} />

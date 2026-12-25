@@ -371,6 +371,14 @@ const OTHER_PRODUCT_GROUPS: ReadonlySet<NotificationGroup> = new Set<Notificatio
   'board',
 ]);
 
+/** From the group of system messages, whose rest are Grünerator features. */
+const OTHER_PRODUCT_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  'support_reply',
+  'wolke_new_files',
+  'schedule_poll_answer',
+  'schedule_poll_decided',
+]);
+
 /** Raw types grouped by category, in group order, for the expert table. */
 export function getRawTypesByGroup(): {
   group: NotificationGroup;
@@ -384,8 +392,7 @@ export function getRawTypesByGroup(): {
     if (
       !IS_GRUENERATOR &&
       !OTHER_PRODUCT_GROUPS.has(meta.group) &&
-      type !== 'support_reply' &&
-      type !== 'wolke_new_files'
+      !OTHER_PRODUCT_TYPES.has(type)
     ) {
       continue;
     }

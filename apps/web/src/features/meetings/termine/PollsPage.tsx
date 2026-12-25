@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
+import { servesPath } from '../../../config/product';
 import { useAuthStore } from '../../../stores/authStore';
 import { primaryButton } from '../components/buttons';
 import { messageOf } from '../useMeetings';
@@ -41,20 +42,23 @@ function PollRow({ poll }: { poll: SchedulePollListItem }) {
   );
 }
 
+/** Without recordings there is no „Meetings“ to be a half of. */
+const HAS_RECORDINGS = servesPath('/meetings');
+
 function PollsPage() {
   const { data: polls, error, isPending, refetch } = usePolls();
   return (
     <PageContainer maxWidth="md" bgClassName="bg-background" className="max-md:pt-14">
       <header className="mb-4 flex flex-wrap items-center gap-2">
         <h1 className="m-0 mr-auto text-[32px] leading-tight font-bold max-md:text-[28px]">
-          Meetings
+          {HAS_RECORDINGS ? 'Meetings' : 'Terminumfragen'}
         </h1>
         <Link to={NEW_POLL_PATH} className={`${primaryButton} no-underline md:min-h-11`}>
           <PiPlus aria-hidden className="size-5" />
           Neue Terminumfrage
         </Link>
       </header>
-      <MeetingsTabs current={POLLS_PATH} />
+      {HAS_RECORDINGS && <MeetingsTabs current={POLLS_PATH} />}
 
       {isPending ? (
         <WidgetNote>Terminumfragen werden geladen …</WidgetNote>

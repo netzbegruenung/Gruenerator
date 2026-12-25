@@ -179,7 +179,11 @@ async function makeState(locale: Locale, overrides: Record<string, unknown> = {}
 }
 
 async function mountedTools(locale: Locale) {
-  const state = await makeState(locale, { intent: 'agentic', cloudConnectionCount: 1 });
+  const state = await makeState(locale, {
+    intent: 'agentic',
+    cloudConnectionCount: 1,
+    schedulePollsEntitled: true,
+  });
   const assembled = await assembleToolCatalog(
     {
       state,
@@ -288,6 +292,8 @@ describe.each(['de-DE', 'de-AT'] as const)('%s is party-free', (locale) => {
     const found: string[] = [];
     const tools = await mountedTools(locale);
     expect(tools).toHaveProperty('cloud_files');
+    expect(tools).toHaveProperty('terminumfrage_anlegen');
+    expect(tools).toHaveProperty('terminumfragen_werkzeuge_laden');
     for (const [name, mounted] of Object.entries(tools)) {
       const { description, inputSchema } = mounted as Tool;
       const schema = await asSchema(inputSchema as never).jsonSchema;

@@ -26,7 +26,7 @@ import { subtypeToKind } from '../../docs/docTypeMeta';
 import { SYSTEM_NOTEBOOKS } from '../../notebook/config/notebooksConfig';
 import { profileApiService } from '../../profile/services/profileApiService';
 
-import { useCanSeeAdminTools } from '@/config/adminToolsGate';
+import { useCanManagePolls } from '@/config/adminToolsGate';
 import { CURRENT_INSTANCE } from '@/config/instance';
 import { cn } from '@/utils/cn';
 
@@ -145,7 +145,7 @@ export function AddExistingPicker({
 
   const own = (owner: unknown) => !currentUserId || owner === currentUserId;
   const locale = useUserProfileStore((s) => s.locale);
-  const canSeePolls = useCanSeeAdminTools();
+  const canSeePolls = useCanManagePolls();
   const { lvIds } = useUserLandesverbaende();
 
   const queries = useQueries({

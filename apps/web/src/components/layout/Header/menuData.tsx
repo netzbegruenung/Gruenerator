@@ -150,6 +150,14 @@ export const getDirectMenuItems = ({
       icon: getIcon('navigation', 'notebooks'),
       activePaths: ['/notebooks'],
     },
+    {
+      id: 'terminumfragen',
+      path: '/meetings/termine',
+      title: 'Terminumfragen',
+      description: 'Herausfinden, wann alle können',
+      icon: getIcon('navigation', 'meetings'),
+      activePaths: ['/meetings/termine', '/termine'],
+    },
   ];
   return Object.fromEntries(
     [...areas, ...Object.values(items)]
