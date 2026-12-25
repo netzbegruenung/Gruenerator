@@ -275,56 +275,6 @@ export const extractPlainText = async (content: string | ContentObject): Promise
 };
 
 /**
- * Extracts formatted text for document exports (sends raw content to backend)
- * @param content - Content in any supported format
- * @returns Raw content for backend processing
- */
-export const extractFormattedText = async (content: string | ContentObject): Promise<string> => {
-  // For document exports, send raw content to backend - no frontend conversion
-  // Backend will handle markdown/HTML conversion and formatting
-
-  // Handle null/undefined
-  if (!content) return '';
-
-  // Handle plain strings - return as-is (markdown or HTML)
-  if (typeof content === 'string') {
-    return content.trim();
-  }
-
-  // Handle objects
-  if (typeof content === 'object') {
-    // Search export format
-    if (content.analysis) {
-      return extractSearchExportContent(content as SearchExport, true);
-    }
-
-    // Mixed content format (sharepic/social)
-    if (content.sharepic || content.social) {
-      return extractMixedContent(content as MixedContent);
-    }
-  }
-
-  // Handle unexpected object structures gracefully
-  if (typeof content === 'object') {
-    // Try common content properties
-    if (content.content) return content.content.trim();
-    if (content.text) return content.text.trim();
-    if (content.value) return content.value.trim();
-
-    // Debug logging in development
-    if (process.env.NODE_ENV === 'development') {
-      console.warn('Unknown content object structure:', Object.keys(content));
-    }
-
-    // Last resort: stringify for debugging
-    return JSON.stringify(content);
-  }
-
-  // Fallback for non-object types
-  return String(content).trim();
-};
-
-/**
  * Extracts HTML content for rich clipboard copying (Word, Etherpad)
  * Converts markdown to HTML to preserve formatting when pasting
  * @param content - Content in any supported format

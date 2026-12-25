@@ -71,7 +71,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   // admin verdict — always deliver (incl. email) regardless of level.
   template_approved: 1,
   template_rejected: 1,
-  // Tagesbriefing: in-app only (IN_APP_ONLY), its own switch lives in the profile.
+  // Tagesbriefing: bell and push, no email from here (IN_APP_ONLY). Its own
+  // switches live in Groala's friend settings.
   daily_briefing: 2,
   // Grünerator Friends: in-app only (IN_APP_ONLY), at most one per friend and day.
   friend_message: 2,
@@ -81,10 +82,14 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   // Started on purpose and often left running — the person waits for it.
   video_ai_ready: 1,
   video_ai_failed: 1,
+  meeting_ready: 1,
+  meeting_failed: 1,
   // Support: a person waits for an answer, an admin for the question —
   // both deliver (incl. email) at every level. Bundled per unread burst.
   support_message: 1,
   support_reply: 1,
+  // Ein Chatbot braucht die Inhaber*in (Tageslimit, viele Daumen runter); höchstens einmal am Tag.
+  chatbot_attention: 2,
   // Money and a domain at stake: without it the domain is cancelled. Always, with email.
   site_domain_renewal: 1,
 };

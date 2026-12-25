@@ -44,6 +44,13 @@ export const recurring_tasks = pgTable(
     delivery: text('delivery').$type<RecurringTaskDelivery>().notNull().default('document'),
     // Whether a completed run additionally notifies by email (in-app is always on).
     email_notify: boolean('email_notify').notNull().default(true),
+    // Opt-in: background runs may execute create-type confirm actions directly
+    // (no thread to confirm on). Deletes/shares/publishes stay refused.
+    allow_writes: boolean('allow_writes').notNull().default(false),
+    // Nur bei delivery 'thread' (#6913): jeder Lauf setzt `thread_id` fort,
+    // statt einen neuen Chat anzulegen. Der erste Lauf merkt sich seinen Chat.
+    continue_thread: boolean('continue_thread').notNull().default(false),
+    thread_id: uuid('thread_id'),
     // iCalendar RRULE, e.g. "FREQ=WEEKLY;BYDAY=MO;BYHOUR=9;BYMINUTE=0".
     rrule: text('rrule').notNull(),
     // IANA timezone the RRULE is interpreted in.

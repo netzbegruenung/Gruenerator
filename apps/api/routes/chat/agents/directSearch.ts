@@ -9,12 +9,7 @@
  * - directSearchExecutors.ts — document, examples, and web search executors
  */
 
-export {
-  extractDomainLabel,
-  formatRelevance,
-  truncateText,
-  deduplicateByUrl,
-} from './searchFormatting.js';
+export { extractDomainLabel, formatRelevance, truncateText } from './searchFormatting.js';
 
 export {
   executeDirectSearch,

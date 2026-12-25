@@ -10,7 +10,6 @@ describe('featureFromPath', () => {
     ['/api/recurring-tasks/abc/run', 'chat'],
     ['/api/mcp-server', 'chat'],
     ['/api/auth/user-templates/describe-image', 'sharepic'],
-    ['/api/custom_prompt', 'texte'],
     ['/api/auth/custom_prompts', 'texte'],
     ['/api/auth/saved_prompts', 'texte'],
     ['/api/voice/tts', 'chat'],
@@ -21,7 +20,6 @@ describe('featureFromPath', () => {
     ['/api/voice/todo-list', 'transkription'],
     ['/api/voice/speech/generate', 'voice'],
     ['/api/subtitler/process', 'subtitler'],
-    ['/api/protokoll', 'texte'],
     ['/api/auth/profile', 'other'],
   ])('%s → %s', (path, feature) => {
     expect(featureFromPath(path)).toBe(feature);

@@ -53,7 +53,7 @@ export function isLoopAskHumanEnabled(): boolean {
  * Validator liess ihn in den geschachtelten Optionen stillschweigend fallen,
  * bis 03e297cca4 das behob. Dieser Schalter hält BEIDE Pfade an derselben
  * Leine: er verändert die Rangfolge JEDER Dokumentsuche im Hauptpfad des
- * Chats und legt eine mit der Planer-Lane und `GreenPTSearchService` geteilte
+ * Chats und legt eine mit der Planer-Lane und der GreenPT-Websuche geteilte
  * Rate-Limit-Quote drauf; die Wirkung ist bis zum Doppelmesslauf der
  * Retrieval-Eval unbelegt.
  *
@@ -80,4 +80,9 @@ export function isLoopRerankEnabled(): boolean {
  */
 export function isToolScopeEnforced(): boolean {
   return process.env.LOOP_TOOL_SCOPE_ENFORCE !== 'false';
+}
+
+/** „Computer bedienen“ (`browser_action`): `COMPUTER_USE_BROWSER=false` sperrt es ohne Deploy. */
+export function isComputerUseEnabled(): boolean {
+  return process.env.COMPUTER_USE_BROWSER !== 'false';
 }

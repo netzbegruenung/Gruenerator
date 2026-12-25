@@ -3,29 +3,23 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
  * The point of these tests is the failure policy, not the happy path: a tool
- * that throws ends the agent's turn, so every degraded provider must come back
- * as prose instead. GreenPT in particular signals throttling by throwing, and
- * that has to be indistinguishable from "ask Linkup instead".
+ * that throws ends the agent's turn, so every failed search must come back as
+ * prose instead. Which engine answers is the facade's business and tested in
+ * `services/search/web/webSearch.vitest.ts`; here the facade is one call that
+ * either answers or throws.
  */
 
-const greenptWebSearch = vi.fn();
-const linkupWebSearch = vi.fn();
 // Typed returns rather than bare `vi.fn()`: the forwarding mocks below hand
 // their result straight back to the module under test, and an `any` there is an
 // unsafe return the type-aware lint rules reject.
+const webSearch = vi.fn<(req: Record<string, unknown>) => Promise<unknown>>();
+const canWebSearch = vi.fn<(req: Record<string, unknown>) => boolean>();
 const validateUrlForFetch = vi.fn<(url: string) => Promise<unknown>>();
 const crawlAndDistill = vi.fn<(...args: unknown[]) => Promise<unknown>>();
-let greenptService: unknown = null;
-let linkupService: unknown = null;
 
-vi.mock('../../search/GreenPTSearchService.js', () => ({
-  getGreenPTSearchService: () => greenptService,
-  // The real ceiling, because the clamp under test is precisely "each lane gets
-  // its OWN limit" — a stubbed value would let the two drift apart unnoticed.
-  GREENPT_MAX_RESULTS: 10,
-}));
-vi.mock('../../search/LinkupService.js', () => ({
-  getLinkupService: () => linkupService,
+vi.mock('../../search/web/webSearch.js', () => ({
+  webSearch: (req: Record<string, unknown>) => webSearch(req),
+  canWebSearch: (req: Record<string, unknown>) => canWebSearch(req),
 }));
 vi.mock('../../../utils/validation/urlSecurity.js', () => ({
   validateUrlForFetch: (url: string) => validateUrlForFetch(url),
@@ -34,17 +28,23 @@ vi.mock('../../search/CrawlingService.js', () => ({
   crawlAndDistill: (...args: unknown[]) => crawlAndDistill(...args),
 }));
 
-// The last engine in the chain, pinned to "down" so a lane that fails above it
-// ends here instead of on the network.
-vi.mock('../../search/SearxngService.js', () => ({
-  searxngService: {
-    performWebSearch: () => Promise.resolve({ success: false, results: [] }),
-  },
-}));
 const { createResearchTools, toolsFor, SUBAGENT_TOOLSETS, LEAD_ONLY_TOOLS } =
   await import('./tools.js');
-const { env } = await import('../../../config/env.js');
 const { createBudget } = await import('./types.js');
+
+/** A facade answer with the given hits. */
+function answer(...hits: { url: string; title?: string; content?: string }[]) {
+  return {
+    provider: 'staan',
+    hits: hits.map((h) => ({
+      url: h.url,
+      title: h.title ?? 'Titel',
+      content: h.content ?? 'Inhalt',
+      fullText: null,
+      date: null,
+    })),
+  };
+}
 
 interface RunnableTool {
   invoke: (input: unknown) => Promise<string>;
@@ -79,105 +79,54 @@ function setup(overrides: { softDeadlineAt?: number } = {}) {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  greenptService = { webSearch: greenptWebSearch };
-  linkupService = { webSearch: linkupWebSearch };
+  canWebSearch.mockReturnValue(true);
 });
 
 describe('web_suche', () => {
-  it('uses GreenPT when it answers, and never pays Linkup', async () => {
-    greenptWebSearch.mockResolvedValue([
-      { url: 'https://a.example', title: 'A', description: 'Ein Treffer' },
-    ]);
+  it('lists the hits and remembers them as sources', async () => {
+    webSearch.mockResolvedValue(answer({ url: 'https://a.example', title: 'A' }));
     const { webSuche, ctx } = setup();
 
     const out = await webSuche.invoke({ query: 'Wien Klimaziel' });
 
     expect(out).toContain('https://a.example');
-    expect(linkupWebSearch).not.toHaveBeenCalled();
     expect(ctx.sources.get('https://a.example')?.title).toBe('A');
-  });
-
-  it.each([
-    ['throttled (empty result set)', new Error('GreenPT returned zero results')],
-    ['rate-gated', new Error('GreenPT rate gate — 1200ms since last call')],
-    ['circuit open', new Error('GreenPT circuit open')],
-  ])('falls back to Linkup when GreenPT is %s', async (_label, error) => {
-    greenptWebSearch.mockRejectedValue(error);
-    linkupWebSearch.mockResolvedValue({
-      results: [{ url: 'https://b.example', name: 'B', content: 'Inhalt' }],
+    expect(webSearch.mock.calls[0]?.[0]).toMatchObject({
+      query: 'Wien Klimaziel',
+      locale: 'de-DE',
     });
-    const { webSuche } = setup();
-
-    const out = await webSuche.invoke({ query: 'Wien' });
-
-    expect(linkupWebSearch).toHaveBeenCalledOnce();
-    expect(out).toContain('https://b.example');
   });
 
-  it('falls back to Linkup when GreenPT is not configured at all', async () => {
-    greenptService = null;
-    linkupWebSearch.mockResolvedValue({
-      results: [{ url: 'https://b.example', name: 'B', content: 'Inhalt' }],
-    });
-    const { webSuche } = setup();
-
-    await webSuche.invoke({ query: 'Wien' });
-
-    expect(linkupWebSearch).toHaveBeenCalledOnce();
-  });
-
-  it('returns prose — never throws — when both engines are down', async () => {
-    greenptWebSearch.mockRejectedValue(new Error('kaputt'));
-    linkupWebSearch.mockRejectedValue(new Error('auch kaputt'));
+  it('returns prose — never throws — when the search fails twice', async () => {
+    webSearch.mockRejectedValue(new Error('kaputt'));
     const { webSuche } = setup();
 
     await expect(webSuche.invoke({ query: 'Wien' })).resolves.toContain('fehlgeschlagen');
   });
 
-  it('retries the whole chain once when every engine failed, so one blip does not lose the sub-question', async () => {
-    greenptWebSearch
-      .mockRejectedValueOnce(new Error('GreenPT returned zero results'))
-      .mockResolvedValueOnce([{ url: 'https://a.example', title: 'A', description: 'x' }]);
-    linkupWebSearch.mockRejectedValueOnce(new Error('ECONNRESET'));
+  it('retries once, so one blip does not lose the sub-question', async () => {
+    webSearch
+      .mockRejectedValueOnce(new Error('ECONNRESET'))
+      .mockResolvedValueOnce(answer({ url: 'https://a.example' }));
     const { webSuche } = setup();
 
     const out = await webSuche.invoke({ query: 'Wien' });
 
-    expect(greenptWebSearch).toHaveBeenCalledTimes(2);
+    expect(webSearch).toHaveBeenCalledTimes(2);
     expect(out).toContain('a.example');
   });
 
-  it('gives Linkup a second attempt too, so one blip does not lose the sub-question', async () => {
-    greenptService = null;
-    linkupWebSearch.mockRejectedValueOnce(new Error('ECONNRESET')).mockResolvedValueOnce({
-      results: [{ url: 'https://b.example', name: 'B', content: 'Inhalt' }],
-    });
-    const { webSuche } = setup();
-
-    const out = await webSuche.invoke({ query: 'Wien' });
-
-    expect(linkupWebSearch).toHaveBeenCalledTimes(2);
-    expect(out).toContain('b.example');
-  });
-
   it('tells the agent to skip the sub-question when both attempts fail', async () => {
-    greenptService = null;
-    linkupWebSearch.mockRejectedValue(new Error('tot'));
-    const { webSuche } = setup();
+    webSearch.mockRejectedValue(new Error('tot'));
+    const { webSuche, ctx } = setup();
 
     const out = await webSuche.invoke({ query: 'Wien' });
 
     expect(out).toContain('Überspringe');
+    expect(ctx.onStep).toHaveBeenCalledWith('Suche: Wien', 'failed');
   });
 
-  /**
-   * Der Retry darf die Frist nicht überleben: `LinkupService.webSearch` nimmt
-   * selbst kein Signal entgegen, sondern nur seinen eigenen 60-s-Timeout — ein
-   * zweiter Versuch nach Fristablauf verbrennt also eine Minute, die für den
-   * Bericht gedacht war.
-   */
-  it('startet nach dem Abbruch keinen zweiten Linkup-Versuch mehr', async () => {
-    greenptService = null;
+  it('starts no second attempt once the run is aborted', async () => {
     const controller = new AbortController();
     controller.abort();
     const { webSuche, ctx } = setup();
@@ -185,25 +134,20 @@ describe('web_suche', () => {
 
     const out = await webSuche.invoke({ query: 'Wien' });
 
-    expect(linkupWebSearch).not.toHaveBeenCalled();
+    expect(webSearch).not.toHaveBeenCalled();
     expect(out).toContain('Überspringe');
   });
 
-  it('refunds the search unit when no engine exists at all — nothing was asked of anyone', async () => {
-    greenptService = null;
-    linkupService = null;
-    const chain = env.WEB_SEARCH_CHAIN;
-    env.WEB_SEARCH_CHAIN = ['greenpt', 'linkup'];
-    try {
-      const { webSuche, ctx } = setup();
-      const before = ctx.budget.searchesLeft;
+  it('refunds the search unit when no engine can serve it — nothing was asked of anyone', async () => {
+    canWebSearch.mockReturnValue(false);
+    const { webSuche, ctx } = setup();
+    const before = ctx.budget.searchesLeft;
 
-      await webSuche.invoke({ query: 'Wien' });
+    const out = await webSuche.invoke({ query: 'Wien' });
 
-      expect(ctx.budget.searchesLeft).toBe(before);
-    } finally {
-      env.WEB_SEARCH_CHAIN = chain;
-    }
+    expect(out).toContain('Keine Suchmaschine');
+    expect(ctx.budget.searchesLeft).toBe(before);
+    expect(webSearch).not.toHaveBeenCalled();
   });
 
   it('refuses once the search budget is spent, without calling any engine', async () => {
@@ -213,8 +157,7 @@ describe('web_suche', () => {
     const out = await webSuche.invoke({ query: 'Wien' });
 
     expect(out).toContain('Suchbudget aufgebraucht');
-    expect(greenptWebSearch).not.toHaveBeenCalled();
-    expect(linkupWebSearch).not.toHaveBeenCalled();
+    expect(webSearch).not.toHaveBeenCalled();
   });
 
   it('refuses once the soft deadline has passed, telling the agent to write', async () => {
@@ -223,24 +166,7 @@ describe('web_suche', () => {
     const out = await webSuche.invoke({ query: 'Wien' });
 
     expect(out).toContain('Zeitbudget aufgebraucht');
-    expect(greenptWebSearch).not.toHaveBeenCalled();
-  });
-
-  it('drops Linkup image entries, which carry no content to cite', async () => {
-    greenptService = null;
-    linkupWebSearch.mockResolvedValue({
-      results: [
-        { url: 'https://img.example', name: 'Bild', content: '', type: 'image' },
-        { url: 'https://text.example', name: 'Text', content: 'Inhalt' },
-      ],
-    });
-    const { webSuche, ctx } = setup();
-
-    const out = await webSuche.invoke({ query: 'Wien' });
-
-    expect(out).not.toContain('img.example');
-    expect(ctx.sources.has('https://img.example')).toBe(false);
-    expect(ctx.sources.has('https://text.example')).toBe(true);
+    expect(webSearch).not.toHaveBeenCalled();
   });
 });
 
@@ -250,24 +176,22 @@ describe('web_suche', () => {
  * or one that is charged for a request that never happened, costs real money.
  */
 describe('tiefen_suche', () => {
-  it('spends exactly one deep call and asks Linkup at deep depth', async () => {
-    linkupWebSearch.mockResolvedValue({
-      results: [{ url: 'https://a.example', name: 'A', content: 'Inhalt' }],
-    });
+  it('spends exactly one deep call and asks at deep depth', async () => {
+    webSearch.mockResolvedValue(answer({ url: 'https://a.example' }));
     const { tiefenSuche, ctx } = setup();
     const before = ctx.budget.deepSearchesLeft;
 
     const out = await tiefenSuche.invoke({ frage: 'Wie ambitioniert ist Wiens Klimaziel?' });
 
-    expect(linkupWebSearch).toHaveBeenCalledTimes(1);
-    expect(linkupWebSearch.mock.calls[0]?.[0]).toMatchObject({ depth: 'deep' });
+    expect(webSearch).toHaveBeenCalledTimes(1);
+    expect(webSearch.mock.calls[0]?.[0]).toMatchObject({ depth: 'deep' });
     expect(ctx.budget.deepSearchesLeft).toBe(before - 1);
     expect(out).toContain('a.example');
     expect(ctx.sources.has('https://a.example')).toBe(true);
   });
 
   it('never touches the cheap search budget', async () => {
-    linkupWebSearch.mockResolvedValue({ results: [] });
+    webSearch.mockResolvedValue(answer());
     const { tiefenSuche, ctx } = setup();
     const cheap = ctx.budget.searchesLeft;
 
@@ -276,14 +200,14 @@ describe('tiefen_suche', () => {
     expect(ctx.budget.searchesLeft).toBe(cheap);
   });
 
-  it('refuses once the deep budget is spent, without paying Linkup again', async () => {
+  it('refuses once the deep budget is spent, without paying again', async () => {
     const { tiefenSuche, ctx } = setup();
     ctx.budget.deepSearchesLeft = 0;
 
     const out = await tiefenSuche.invoke({ frage: 'Wien' });
 
     expect(out).toContain('Tiefensuchen aufgebraucht');
-    expect(linkupWebSearch).not.toHaveBeenCalled();
+    expect(webSearch).not.toHaveBeenCalled();
   });
 
   it('refuses once the soft deadline has passed, before spending anything', async () => {
@@ -293,12 +217,12 @@ describe('tiefen_suche', () => {
     const out = await tiefenSuche.invoke({ frage: 'Wien' });
 
     expect(out).toContain('Zeitbudget aufgebraucht');
-    expect(linkupWebSearch).not.toHaveBeenCalled();
+    expect(webSearch).not.toHaveBeenCalled();
     expect(ctx.budget.deepSearchesLeft).toBe(before);
   });
 
-  it('points at web_suche instead of throwing when Linkup is absent', async () => {
-    linkupService = null;
+  it('points at web_suche instead of throwing when no engine can go deep', async () => {
+    canWebSearch.mockReturnValue(false);
     const { tiefenSuche, ctx } = setup();
     const before = ctx.budget.deepSearchesLeft;
 
@@ -310,16 +234,16 @@ describe('tiefen_suche', () => {
   });
 
   it('returns prose — never throws — when the deep call fails', async () => {
-    linkupWebSearch.mockRejectedValue(new Error('timeout'));
+    webSearch.mockRejectedValue(new Error('timeout'));
     const { tiefenSuche, ctx } = setup();
 
     await expect(tiefenSuche.invoke({ frage: 'Wien' })).resolves.toContain('fehlgeschlagen');
-    // The call was made, so it counts — a retry would cost twice.
+    // The call was made, so it counts.
     expect(ctx.budget.deepSearchesLeft).toBe(createBudget(Date.now()).deepSearchesLeft - 1);
   });
 
   it('marks the step failed so the sidebar does not hang on "running"', async () => {
-    linkupWebSearch.mockRejectedValue(new Error('timeout'));
+    webSearch.mockRejectedValue(new Error('timeout'));
     const { tiefenSuche, ctx } = setup();
 
     await tiefenSuche.invoke({ frage: 'Wien' });
@@ -441,23 +365,18 @@ describe('seite_lesen', () => {
 });
 
 /**
- * Caps that look like cost controls and bound nothing. `maxResults` is not a
- * Linkup pricing dimension (depth × outputType is), and the engine returns the
- * long text whether we keep it or throw it away — so both of these only ever
- * capped how much the agent could learn per paid call. The chat path made the
- * same mistake with a flat 300-char snippet until #2227.
+ * Caps that look like cost controls and bound nothing: the engine returns the
+ * long text whether we keep it or throw it away, so a short cut only ever
+ * capped how much the agent could learn per call. The chat path made the same
+ * mistake with a flat 300-char snippet until #2227.
  */
 describe('what a search is allowed to bring back', () => {
-  /** A hit whose text is far longer than any cap under test. */
-  function longHit(url: string) {
-    // Filler that appears nowhere else in the output — 'x' would also match
-    // the one inside "example.com".
-    return { url, name: 'Lang', content: 'y'.repeat(4000) };
-  }
+  /** A hit whose text is far longer than any cap under test. Filler that
+   *  appears nowhere else in the output — 'x' would also match "example". */
+  const longHit = { url: 'https://a.example', title: 'Lang', content: 'y'.repeat(4000) };
 
-  it('keeps far more of a Linkup hit than the old 400 characters', async () => {
-    greenptService = null;
-    linkupWebSearch.mockResolvedValue({ results: [longHit('https://a.example')] });
+  it('keeps far more of a hit than the old 400 characters', async () => {
+    webSearch.mockResolvedValue(answer(longHit));
     const { webSuche } = setup();
 
     const out = await webSuche.invoke({ query: 'Wien Klimaziel' });
@@ -466,7 +385,7 @@ describe('what a search is allowed to bring back', () => {
   });
 
   it('keeps even more of a deep hit — the expensive call, and the worst place to truncate', async () => {
-    linkupWebSearch.mockResolvedValue({ results: [longHit('https://a.example')] });
+    webSearch.mockResolvedValue(answer(longHit));
     const { tiefenSuche } = setup();
 
     const out = await tiefenSuche.invoke({ frage: 'Wie steht Wien zum Klimaziel 2040?' });
@@ -474,45 +393,31 @@ describe('what a search is allowed to bring back', () => {
     expect(out.match(/y+/)?.[0].length).toBe(1500);
   });
 
-  it('lets a search ask Linkup for twenty hits', async () => {
-    greenptService = null;
-    linkupWebSearch.mockResolvedValue({ results: [] });
+  it('lets a search ask for twenty hits', async () => {
+    webSearch.mockResolvedValue(answer());
     const { webSuche } = setup();
 
     await webSuche.invoke({ query: 'Wien', maxResults: 20 });
 
-    expect(linkupWebSearch).toHaveBeenCalledWith(expect.objectContaining({ maxResults: 20 }));
-  });
-
-  it('skips an engine whose ceiling is below the request instead of asking it for fewer', async () => {
-    // GreenPT's ceiling is mocked at 10 here: a 20-hit request must reach an
-    // engine that can serve 20, not come back as 10 from one that cannot.
-    linkupWebSearch.mockResolvedValue({ results: [] });
-    const { webSuche } = setup();
-
-    await webSuche.invoke({ query: 'Wien', maxResults: 20 });
-
-    expect(greenptWebSearch).not.toHaveBeenCalled();
-    expect(linkupWebSearch).toHaveBeenCalledWith(expect.objectContaining({ maxResults: 20 }));
+    expect(webSearch).toHaveBeenCalledWith(expect.objectContaining({ maxResults: 20 }));
   });
 
   it('asks for eight hits when the model names no count', async () => {
-    greenptWebSearch.mockResolvedValue([]);
+    webSearch.mockResolvedValue(answer());
     const { webSuche } = setup();
 
     await webSuche.invoke({ query: 'Wien' });
 
-    expect(greenptWebSearch).toHaveBeenCalledWith(expect.objectContaining({ maxResults: 8 }));
+    expect(webSearch).toHaveBeenCalledWith(expect.objectContaining({ maxResults: 8 }));
   });
 
   it('still clamps a nonsensical request', async () => {
-    greenptService = null;
-    linkupWebSearch.mockResolvedValue({ results: [] });
+    webSearch.mockResolvedValue(answer());
     const { webSuche } = setup();
 
     await webSuche.invoke({ query: 'Wien', maxResults: 500 });
 
-    expect(linkupWebSearch).toHaveBeenCalledWith(expect.objectContaining({ maxResults: 20 }));
+    expect(webSearch).toHaveBeenCalledWith(expect.objectContaining({ maxResults: 20 }));
   });
 });
 
@@ -551,7 +456,7 @@ describe('subagent toolsets', () => {
   });
 
   it('keeps the deep tier with the lead', () => {
-    // Linkup `deep`, two calls for the whole run. Since delegation is
+    // The `deep` tier, two calls for the whole run. Since delegation is
     // concurrent, several workers would race for them — the cap holds either
     // way, but which sub-question gets them should be a decision, not a race.
     for (const subagent of Object.keys(SUBAGENT_TOOLSETS) as (keyof typeof SUBAGENT_TOOLSETS)[]) {

@@ -54,7 +54,7 @@ vi.mock('../systemMedia/storage.js', () => ({
   getSystemMediaStorage: () => ({ resolveLocalPath: (k: string) => `/srv/system-media/${k}` }),
 }));
 vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError: vi.fn() }));
-vi.mock('./ffmpegWrapper.js', () => ({ ffmpegPath: '/usr/bin/ffmpeg' }));
+vi.mock('./ffmpegWrapper.js', () => ({ ffmpegPath: '/usr/bin/ffmpeg', spawnFfmpeg: vi.fn() }));
 
 const { SubtitlerProjectService } = await import('./ProjectService.js');
 

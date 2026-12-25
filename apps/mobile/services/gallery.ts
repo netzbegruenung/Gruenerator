@@ -13,6 +13,8 @@ import { Alert, Linking, Platform } from 'react-native';
 
 import { getErrorMessage } from '../utils/errors';
 
+import { recordSuccessAndMaybeAskForReview } from './storeReview';
+
 /** Startet die Fotos-App — ohne Ziel, weil iOS kein Asset-Schema kennt. */
 const IOS_PHOTOS_URL = 'photos-redirect://';
 
@@ -54,15 +56,19 @@ export async function openGallery(assetId: string | null): Promise<boolean> {
 /**
  * Die Erfolgsmeldung nach dem Speichern — mit Weg in die Galerie, wo es einen
  * gibt, und sonst mit dem blanken Hinweis von vorher.
+ *
+ * Erst „OK“ zählt das Speichern für die Bewertungsbitte: dann ist die Meldung
+ * zu, und wer in die Galerie springt, verlässt die App und wird nicht gefragt.
  */
 export function alertSavedToGallery(assetId: string | null, message: string): void {
+  const ok = { text: 'OK', onPress: () => void recordSuccessAndMaybeAskForReview() };
   if (!galleryTargetUrl(assetId)) {
-    Alert.alert('Gespeichert', message);
+    Alert.alert('Gespeichert', message, [ok]);
     return;
   }
 
   Alert.alert('Gespeichert', message, [
-    { text: 'OK', style: 'cancel' },
+    { ...ok, style: 'cancel' },
     { text: 'In Galerie anzeigen', onPress: () => void openGallery(assetId) },
   ]);
 }

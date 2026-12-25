@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { PiChatCircle, PiPushPinFill } from 'react-icons/pi';
 
 import { FEED_KIND_ICONS } from '../../config/groupFeedPresentation';
-import { formatRelativeDate } from '../SpaceChatsSection';
+import { formatRelativeDate } from '../projectChats';
 
 import { GroupFeedCard, type GroupFeedCardProps } from './GroupFeedCard';
 
@@ -33,7 +33,7 @@ export function GroupFeedRow(props: GroupFeedCardProps) {
     item.title || item.post?.body.split('\n')[0]?.trim() || groupFeedKindMeta(item.kind).label;
 
   return (
-    <li {...(share && { id: `beitrag-${share.shareId}` })} className="scroll-mt-lg">
+    <li {...(share && { id: `beitrag-${share.shareId}` })} className="scroll-mt-24">
       <button
         type="button"
         aria-expanded={false}
@@ -41,7 +41,7 @@ export function GroupFeedRow(props: GroupFeedCardProps) {
         className="flex w-full cursor-pointer items-center gap-sm rounded-md border-none bg-transparent px-sm py-2 text-left text-foreground transition-colors hover:bg-background-alt"
       >
         <Icon aria-hidden className="size-[18px] shrink-0 text-grey-500" />
-        <span className="min-w-0 flex-1 truncate text-[15px]">{title}</span>
+        <span className="min-w-0 flex-1 truncate text-widget">{title}</span>
         {item.sharedByName ? (
           <span className="flex shrink-0 items-center gap-1.5 text-[13px] text-muted-foreground">
             <span

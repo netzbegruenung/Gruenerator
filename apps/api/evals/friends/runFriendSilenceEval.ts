@@ -17,7 +17,7 @@
  * Apache-2.0) — nur die Idee, kein Code.
  */
 import { aiObject } from '../../services/ai/generate.js';
-import { decideWith, type Decision } from '../../services/friends/proactiveRun.js';
+import { decideWith, type Decision } from '../../services/friends/social/composeSocial.js';
 import { getInternalFriendPrompt } from '../../services/skills/internalPrompts.js';
 
 import { EVAL_DAY, SILENCE_CASES } from './silenceCases.js';

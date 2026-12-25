@@ -45,7 +45,7 @@ import { buildChatToolCatalog as buildChatToolCatalogReal } from '../../agents/t
 import { readArtifactContent } from '../artifactReader.js';
 import { isTabularAttachment } from '../attachmentProcessingService.js';
 import { extractTextContent } from '../messageHelpers.js';
-import { isPdfWithTableCsv } from '../pdfTableCsv.js';
+import { isPdfWithTableCsv, withoutTableRows } from '../pdfTableCsv.js';
 import { sendChatWarning, type SSEWriter } from '../sseHelpers.js';
 import {
   getRecentThreadSources,
@@ -66,12 +66,15 @@ import {
   retrieveAttachedDocuments,
 } from './attachedDocuments.js';
 import { type ClientToolGate } from './clientToolGate.js';
+import { withCurrentCardState } from './confirmCardReplay.js';
 import { isLoopAskHumanEnabled, isMcpReplayEnabled, isToolScopeEnforced } from './flags.js';
 import { createToolLoopGuards } from './loopGuards.js';
 import { ACTION_DIGEST_TOOLS, buildToolObservationReplay } from './mcpReplay.js';
 import { createRecipeRegistry, recipeKey, type RecipeRegistry } from './recipeRegistry.js';
 import { type SourceRegistry } from './sourceRegistry.js';
 import { type ToolApprovalGate } from './toolApprovalGate.js';
+import { toolCallTimeoutMs } from './toolCallTimeouts.js';
+import { orderToolRecord } from './toolOrder.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import {
   createToolScope,
@@ -79,16 +82,16 @@ import {
   METHOD_RECIPE_TOOL,
   type ToolScope,
 } from './toolScope.js';
-import {
-  NEAR_DUPLICATE_EXEMPT_TOOLS,
-  TOOL_TIMEOUT_OVERRIDES_MS,
-  type PersistedStep,
-  type ToolLabel,
-} from './types.js';
+import { NEAR_DUPLICATE_EXEMPT_TOOLS, type PersistedStep, type ToolLabel } from './types.js';
 import { wrapToolsForLoop, type ToolHooks } from './wrapTools.js';
 
-import type { ChatGraphState, PriorLookup } from '../../../../agents/langgraph/ChatGraph/types.js';
+import type {
+  ChatGraphState,
+  PriorLookup,
+  SearchResult,
+} from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { ToolActivity } from './toolActivity.js';
+import type { ToolImages } from './toolImages.js';
 import type { ModelMessage, ToolSet } from 'ai';
 import type { Request } from 'express';
 
@@ -206,6 +209,8 @@ export async function assembleToolCatalog(
     sourceRegistry: SourceRegistry;
     sse: SSEWriter;
     req?: Request;
+    /** Ends a connector's open question together with the turn. */
+    turnSignal?: AbortSignal;
     /** Headless-Läufe (#3221): keinen Konnektor montieren, auch nicht den
      *  des Scopes. */
     disableMcp?: boolean;
@@ -227,6 +232,7 @@ export async function assembleToolCatalog(
     sourceRegistry,
     sse,
     req,
+    turnSignal,
     disableMcp,
     searchToolKeys,
     threadId,
@@ -271,12 +277,20 @@ export async function assembleToolCatalog(
   let staleConnectorName: string | null = null;
   if (!disableMcp && userId && (state.intent === 'mcp' || state.intent === 'agentic')) {
     const explicitScope = state.mcpServerScope ?? null;
-    let scope = explicitScope ?? (threadId ? await getThreadLastMcpServer(threadId, userId) : null);
+    // The chat with a friend has one fixed connector from its settings; only a
+    // mention comes before it. The sticky server does not: a friend has ONE
+    // permanent thread, so a single mention would otherwise replace the setting
+    // for good. It is the person's own by construction (`ownsConnector` on save).
+    const friendConnector = !explicitScope ? (state.friendContext?.connectorId ?? null) : null;
+    let scope =
+      explicitScope ??
+      friendConnector ??
+      (threadId ? await getThreadLastMcpServer(threadId, userId) : null);
     // The sticky slot is per person (#5675), so it normally holds the sender's
     // own server. A slot written before that — one per thread, by whoever used
     // a connector last — may still name another member's: it is neither
     // mounted nor reported as "gone" on this sender's turn.
-    if (!explicitScope && scope) {
+    if (!explicitScope && !friendConnector && scope) {
       try {
         if (await deps.isForeignMcpServer(userId, scope)) {
           log.info('[StickyRefs] skipped foreign ref', { kind: 'mcp' });
@@ -291,14 +305,26 @@ export async function assembleToolCatalog(
     if (scope) {
       // One loader for every connector — a known one (Bahn, Wetter, …) is a
       // row like any other, and a legacy `system-<key>` scope resolves to it.
-      mcpCatalog = await deps.loadMcpCatalog({ userId, scope, threadId, sse, sourceRegistry });
+      mcpCatalog = await deps.loadMcpCatalog({
+        userId,
+        scope,
+        threadId,
+        sse,
+        sourceRegistry,
+        ...(turnSignal && { turnSignal }),
+      });
       // A STALE sticky scope (server since deleted) must NOT fake the
       // "mentioned service is disconnected" notice — that honesty signal is
       // only for an EXPLICIT mention; a thread that used a connector long ago
       // would otherwise announce a disconnect on an unrelated question. Only
       // when the turn right before this one used it does the prompt learn it
       // is gone (`staleConnectorName`).
-      if (!explicitScope && mcpCatalog.scopedServerMissing) {
+      // The friend's fixed connector mounts on every turn, so an outage counts
+      // the same: nobody mentioned it.
+      if (
+        !explicitScope &&
+        (mcpCatalog.scopedServerMissing || (friendConnector && mcpCatalog.scopedServerUnreachable))
+      ) {
         await mcpCatalog.close();
         mcpCatalog = null;
         staleConnectorName = lastTurnConnectorName(toolHistory);
@@ -310,7 +336,14 @@ export async function assembleToolCatalog(
       // A server waiting on a grant counts too: the card promises its tools
       // "ab der nächsten Nachricht", and a fully withheld server mounts no
       // labels this turn.
-      if (threadId && scope && (mcpCatalog.labels.size > 0 || grants.length > 0)) {
+      // The friend's fixed connector is a setting, not a use: made sticky, it
+      // would outlive a change of that setting.
+      if (
+        threadId &&
+        scope &&
+        !friendConnector &&
+        (mcpCatalog.labels.size > 0 || grants.length > 0)
+      ) {
         // Fire-and-forget must not reject: an unhandled rejection here ends the
         // API process, not just this turn.
         // The resolved row id, not the scope: a pinned connector still sends
@@ -606,20 +639,44 @@ export async function assembleToolCatalog(
       // verweist für Änderungen auf `boards_tasks` — „Setz die Plakate auf
       // erledigt" trifft den Hinweis von „meine Inhalte" nicht.
       ...(state.projectTaskBoard?.board ? ['boards_tasks'] : []),
+      // Der Chat mit einem Friend soll aus den Inhalten der Person schöpfen; sein
+      // Prompt nennt ihre Karten. „Was könnte ich posten?" trifft den Hinweis von
+      // „meine Inhalte" nicht.
+      ...(state.friendContext ? ['boards_tasks', 'groups', 'find_content', 'read_artifact'] : []),
       // In der KI-Seitenleiste des Sites-Editors ist jeder Turn eine Website-Bitte:
       // die Website-Werkzeuge warten dort nicht hinter dem Lader.
       ...(state.siteScope
-        ? ['sites_lesen', 'site_bearbeiten', 'site_neu_aufbauen', 'site_veroeffentlichen']
+        ? [
+            'sites_lesen',
+            'site_bearbeiten',
+            'site_neu_aufbauen',
+            'site_veroeffentlichen',
+            'blog_lesen',
+            'blog_artikel_schreiben',
+            'blog_artikel_veroeffentlichen',
+            'blog_artikel_loeschen',
+            'chatbot_lesen',
+            'chatbot_einrichten',
+            'chatbot_entfernen',
+          ]
+        : []),
+      // Im Website-Assistenten (/sites/erstellen) entsteht die Website im Gespräch.
+      ...(state.siteCreate
+        ? ['site_skizze', 'site_anlegen', 'sites_lesen', 'site_bearbeiten']
         : []),
     ],
     enforce: isToolScopeEnforced(),
   });
   Object.assign(tools, toolScope.loaderTools());
 
+  // Stable provider-prefix order: see toolOrder.ts. Last, so every mounting
+  // step above (conditional, MCP, loaders) is already in the record.
+  const orderedTools = orderToolRecord(tools, new Set(Object.keys(mcpCatalog?.tools ?? {})));
+
   const toolLabels = new Map(mcpCatalog?.labels ?? []);
 
   return {
-    tools,
+    tools: orderedTools,
     mcpCatalog,
     staleConnectorName,
     recipeCatalog,
@@ -711,7 +768,10 @@ export async function buildToolReplay(params: {
         !ONE_SHOT_SCAFFOLD_TOOLS.has(s.toolName) &&
         (s.serverName ? isMcpReplayEnabled() : true)
     );
-    return buildToolObservationReplay(replayable, catalogNames);
+    return buildToolObservationReplay(
+      await withCurrentCardState(replayable, params.threadId),
+      catalogNames
+    );
   } catch (err) {
     params.onError(`[Agentic] tool replay skipped: ${err instanceof Error ? err.message : err}`);
     return [];
@@ -787,13 +847,25 @@ export function priorLookups(steps: PersistedStep[]): PriorLookup[] {
     });
 }
 
-/** Eine Tabelle, die `tabelle_auswerten` rechnet: die Datei selbst oder das PDF,
- *  aus dem sie als CSV abgeleitet wurde (#6174). */
-function isComputedTable(title: string, attachmentNames: readonly string[]): boolean {
-  return isTabularAttachment(title, '') || isPdfWithTableCsv(title, attachmentNames);
+/**
+ * Was von einem Treffer bleibt, wenn `tabelle_auswerten` die Tabellen rechnet:
+ * eine Tabellendatei fällt ganz weg, ein PDF mit abgeleiteter CSV (#6174) nur
+ * mit seinen Tabellenzeilen. Sein Fließtext bleibt Quelle — vorher fiel das
+ * ganze PDF weg, und das Modell sah von einem angehängten Dokument nichts.
+ */
+function withoutComputedTables(
+  results: readonly SearchResult[],
+  attachmentNames: readonly string[]
+): SearchResult[] {
+  return results.flatMap((r) => {
+    if (isTabularAttachment(r.title, '')) return [];
+    if (!isPdfWithTableCsv(r.title, attachmentNames)) return [r];
+    const content = withoutTableRows(r.content);
+    return content ? [{ ...r, content }] : [];
+  });
 }
 
-/** Die Anhangsnamen dieses Turns und des Threads, für `isComputedTable`. */
+/** Die Anhangsnamen dieses Turns und des Threads, für `withoutComputedTables`. */
 export function attachmentNamesOf(state: ChatGraphState): string[] {
   return [
     ...(state.turnTabularTexts ?? []).map((t) => t.name),
@@ -847,7 +919,7 @@ export async function rehydrateCarriedSources(params: {
       ? params.toolHistory.sources()
       : await getRecentThreadSources(params.threadId);
     const carried = params.skipTables
-      ? prior.filter((r) => !isComputedTable(r.title, params.attachmentNames ?? []))
+      ? withoutComputedTables(prior, params.attachmentNames ?? [])
       : prior;
     if (carried.length > 0) {
       params.sourceRegistry.seedCarried(carried);
@@ -919,6 +991,19 @@ export interface SeededTurnMaterial extends SeededAttachedDocuments {
   writerNote: string;
 }
 
+/** Was der Schreiber von einer angehängten Datei zu sehen bekommt. */
+interface AttachedVisibility {
+  label: string;
+  /** Passagen aus dem Vorab-Abruf liegen als Quelle vor. */
+  shown: boolean;
+  /** Ihre Tabellen rechnet `tabelle_auswerten`, sie stehen nicht als Text da. */
+  tablesComputed: boolean;
+}
+
+interface SeededDocuments extends SeededAttachedDocuments {
+  writerNote: string;
+}
+
 export async function seedAttachedDocuments(params: {
   state: ChatGraphState;
   sourceRegistry: SourceRegistry;
@@ -931,17 +1016,27 @@ export async function seedAttachedDocuments(params: {
   skipTables?: boolean;
   onInfo: (message: string) => void;
   onError: (message: string) => void;
-}): Promise<SeededAttachedDocuments> {
+}): Promise<SeededDocuments> {
+  const material = resolveTurnMaterial(params.state);
+  const names = attachmentNamesOf(params.state);
+  const noteFor = (results: readonly SearchResult[]) =>
+    attachedVisibilityNote(
+      material.qdrantDocs.map((doc) => ({
+        label: doc.label,
+        shown: results.some((r) => r.documentSourceId === doc.id || r.title === doc.label),
+        tablesComputed: params.skipTables === true && isPdfWithTableCsv(doc.label, names),
+      })),
+      params.isMounted ? params.toolName : null
+    );
   try {
-    const material = resolveTurnMaterial(params.state);
     // Ein gewähltes Notebook kommt über denselben Fan-out wie in `searchNode`:
     // der Turn läuft im Loop (seit Phase 7, gemessen 08.11.2026), und ohne den
     // Vorab-Abruf würde die Frage am Notebook vorbei beantwortet.
     const sources = [...material.qdrantDocs, ...material.notebooks];
-    if (sources.length === 0) return NOTHING_SEEDED;
+    if (sources.length === 0) return { ...NOTHING_SEEDED, writerNote: '' };
 
     const query = attachedDocsQuery(params.state);
-    if (!query) return NOTHING_SEEDED;
+    if (!query) return { ...NOTHING_SEEDED, writerNote: noteFor([]) };
 
     const contentType = contentTypesOf(params.state.detectedFilters);
     const retrieved = await retrieveAttachedDocuments(params.state, query, {
@@ -951,25 +1046,25 @@ export async function seedAttachedDocuments(params: {
     // Ein Tabellenauszug als Quelle [N] stach das berechnete Ergebnis aus: der
     // Schreiber hatte es zweimal im Prompt und zitierte trotzdem die grösste
     // Buchung aus dem Auszug (live 27.10.2026, B-0142 statt B-0060).
-    const results = params.skipTables
-      ? retrieved.filter((r) => !isComputedTable(r.title, attachmentNamesOf(params.state)))
-      : retrieved;
+    const results = params.skipTables ? withoutComputedTables(retrieved, names) : retrieved;
+    const writerNote = noteFor(results);
     if (results.length === 0) {
       params.onInfo(
         `[Agentic] Vorab-Abruf über ${sources.length} angehängte(s) Dokument(e) ohne Treffer`
       );
-      return NOTHING_SEEDED;
+      return { ...NOTHING_SEEDED, writerNote };
     }
 
     const block = params.sourceRegistry.seedAttached(results, ATTACHED_DOC_SNIPPET_CHARS);
     params.onInfo(
       `[Agentic] ${results.length} Passage(n) aus ${sources.length} angehängten Dokument(en) vorab abgerufen`
     );
-    if (!params.isMounted) return { replay: [], delivered: true };
+    if (!params.isMounted) return { replay: [], delivered: true, writerNote };
 
     const toolCallId = `seed-attached-${params.state.agentConfig.userId ?? 'anon'}`;
     return {
       delivered: true,
+      writerNote,
       replay: [
         {
           role: 'assistant',
@@ -1008,7 +1103,7 @@ export async function seedAttachedDocuments(params: {
     params.onError(
       `[Agentic] Vorab-Abruf der Anhänge übersprungen: ${err instanceof Error ? err.message : err}`
     );
-    return NOTHING_SEEDED;
+    return { ...NOTHING_SEEDED, writerNote: noteFor([]) };
   }
 }
 
@@ -1447,8 +1542,36 @@ export async function seedTurnMaterial(params: {
       pages.delivered ||
       agentNotebooks.delivered ||
       projectDocs.delivered,
-    writerNote: unreadableCloudFilesNote(cloud.unreadable),
+    writerNote: docs.writerNote + unreadableCloudFilesNote(cloud.unreadable),
   };
+}
+
+/**
+ * Sagt dem Schreiber für jede angehängte Datei, was er davon sieht — und dass
+ * sie angehängt IST. Ein großer Anhang steht nicht im Prompt (vektorisiert), der
+ * Schreiber kennt ihn nur über die Passagen des Vorab-Abrufs. Blieb der leer,
+ * hatte er keine Spur der Datei und antwortete „du hast kein Dokument
+ * angehängt" (Support 12/2026, PDF mit Tabelle). Gleiches Muster wie
+ * `unreadableCloudFilesNote`: keine Quelle, damit niemand sie mit [N] belegt.
+ */
+export function attachedVisibilityNote(
+  docs: readonly AttachedVisibility[],
+  readTool: string | null
+): string {
+  if (docs.length === 0) return '';
+  const lines = docs.map((d) => {
+    const seen = d.shown
+      ? 'du siehst nur die Passagen in den Quellen unten, nicht das ganze Dokument'
+      : 'zu dieser Frage wurde darin keine passende Passage gefunden, du siehst ihren Inhalt also nicht';
+    const tables = d.tablesComputed
+      ? '; ihre Tabellen siehst du nicht als Text, sie werden mit tabelle_auswerten gerechnet'
+      : '';
+    return `- „${d.label}": ${seen}${tables}.`;
+  });
+  const reread = readTool
+    ? ` Wenn dir etwas fehlt, lies mit ${readTool} nach (z. B. abschnitt von 0 für den Anfang).`
+    : '';
+  return `\n\nANGEHÄNGTE DATEIEN DIESES TURNS (sie sind angehängt — behaupte NIE, es sei keine Datei angehängt oder hochgeladen):\n${lines.join('\n')}\nSag offen, was du davon gesehen hast und was nicht, statt Inhalte zu raten oder zu erfinden.${reread}`;
 }
 
 /**
@@ -1475,9 +1598,10 @@ export function unreadableCloudFilesNote(files: readonly UnreadableFile[]): stri
  * cross-cutting the loop gets from `wrapToolsForLoop`, configured in one place
  * so no call site can mount a catalog without them.
  *
- * `TOOL_TIMEOUT_OVERRIDES_MS` is what keeps the generation tools (`create_*`)
- * alive: the generic 20s per-call budget was never reachable for a structured
- * LLM call over a long brief plus its repair attempt (see types.ts).
+ * `toolCallTimeoutMs` is what keeps the generation tools (`create_*`) alive —
+ * the generic 20s per-call budget was never reachable for a structured LLM call
+ * over a long brief plus its repair attempt (see types.ts) — and what lets a
+ * connector call run as long as the MCP client itself waits (#6456).
  */
 export function wrapAssembledTools(
   tools: ToolSet,
@@ -1492,6 +1616,8 @@ export function wrapAssembledTools(
     /** Rückfrage-Gate für `ask_human`. Nicht gesetzt ⇒ das Tool tut nichts. */
     askGate?: Pick<AskHumanGate, 'hold'>;
     clientToolGate?: Pick<ClientToolGate, 'hold'>;
+    /** Shared with the loop engine, which hands the images to the model. */
+    toolImages: ToolImages;
     /** Length of the answer streamed so far — the per-tool offset. */
     getTextOffset: () => number;
     /** Beobachtungspunkt um die Werkzeugausführung — heute die Kostenrechnung
@@ -1516,7 +1642,8 @@ export function wrapAssembledTools(
     recordStep: ctx.recordStep,
     perCallTimeoutMs: ctx.perCallTimeoutMs,
     toolActivity: ctx.toolActivity,
-    perCallTimeoutOverridesMs: TOOL_TIMEOUT_OVERRIDES_MS,
+    toolImages: ctx.toolImages,
+    perCallTimeoutFor: (name: string) => toolCallTimeoutMs(name, ctx.toolLabels),
     nearDuplicateExemptTools: NEAR_DUPLICATE_EXEMPT_TOOLS,
     getTextOffset: ctx.getTextOffset,
     ...(ctx.hooks ? { hooks: ctx.hooks } : {}),

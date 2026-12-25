@@ -1,40 +1,54 @@
 /*
- * Grünerator Wrapped: surface tokens scoped under [data-wrapped], independent
- * of light/dark mode. Base: --primary-* (variables.css), Eucalyptus and Sand.
- * Font: Raleway (never GrueneType).
+ * Grünerator Wrapped: flat geometric shapes on coloured fields, Raleway
+ * (never GrueneType). Everything is scoped under [data-wrapped] and does not
+ * follow light/dark mode.
  *
- * Contrast (WCAG, computed): every text/background pair below is >= 4.5:1.
- *   ink  #123624: text #F5F1E9 11.81, accent #B1E0C9 9.10, muted #D8F0E6 11.10
- *   deep #316049: text #FFFFFF  7.24, accent/muted #F5F1E9 6.43
- *   mint #B1E0C9: text #123624  9.10, accent/muted #1F3F33 7.91
- *   sand #F5F1E9: text #123624 11.81, accent #316049 6.43, muted #285040 8.06
- *   buttons: #123624 on #F5F1E9 11.81 (and reverse)
- *   quiz bars (on mint): #123624 on #F5F1E9 11.81; correct #F5F1E9 on
- *   #123624 11.81 (letter #123624 on #B1E0C9 9.10); other #285040 on
- *   #F5F1E9 8.06 (letter #F5F1E9 on #316049 6.43)
- * No opacity on text anywhere.
- * Collage paper is white (#123624 on #FFFFFF 13.30); the green sticker and
- * the right quiz card carry #FFFFFF on #008939 4.53. The handwriting takes
- * the surface accent, so it meets the same pairs as any accent text.
+ * How to change it:
+ * - Colours: only in "Palette" and "Surfaces". A piece never names a hex
+ *   value; it reads the surface tokens (--wr-bg, --wr-fg, …) or a tone.
+ * - Tones: anything with `.wr-toned` takes a colour pair from the cycle in
+ *   "Tones" (sun, two picks of the surface, deep), so tiles never vanish
+ *   into the field they sit on.
+ * - Shapes: anything with `.wr-shaped` gets one of five shapes in its
+ *   corner, by position (see "Shapes"). Components never draw shapes.
+ * - Layout: a slide is words plus a picture (`Stage` in slides/parts.tsx);
+ *   "Stage" decides where the picture goes, per screen.
+ *
+ * Contrast (WCAG, computed), every text pair >= 4.5:1:
+ *   ink   #123624: text #F5F1E9 11.8, accent #B1E0C9 9.1, muted #D8F0E6 11.1,
+ *                  emphasis #FACC15 8.7
+ *   mint  #B1E0C9: text #123624 9.1, accent/muted #1F3F33 7.9, emphasis #316049 5.0
+ *   sand  #F5F1E9: text #123624 11.8, accent #316049 6.4, muted #285040 8.1
+ *   night #1B1033: text #FFFFFF 18.0, accent #C4B5FD 9.7, emphasis #EC5A9B 5.6
+ *   tones: #123624 on #FACC15 8.7, on #B1E0C9 9.1, on #F5F1E9 11.8;
+ *          #F5F1E9 on #316049 6.4, on #123624 11.8
+ *   quiz "other" #316049 on #D8F0E6 6.1
+ * Shapes sit in the top right of a tile; text and quiz badges take the
+ * left and the bottom, so text never stands on a shape. No opacity on text anywhere.
  * Progress: open segment (fg 60 % into bg) >= 3:1 on every surface, and the
  * done segment is thicker, so the state never rests on colour alone.
  */
 
-/* The handwriting of the collage (SIL Open Font License, self-hosted). */
-@font-face {
-  font-family: 'Caveat';
-  src: url('../../assets/fonts/Caveat-Bold.woff2') format('woff2');
-  font-weight: 700;
-  font-style: normal;
-  font-display: swap;
-}
+/* ── Palette ────────────────────────────────────────────── */
 
 [data-wrapped] {
   --wr-ink: #123624;
-  --wr-paper: #ffffff;
-  --wr-klee: #008939;
-  --wr-hand-font: 'Caveat', 'Comic Sans MS', cursive;
+  --wr-forest: #1f3f33;
+  --wr-deep: #316049;
+  --wr-sage: #52907a;
+  --wr-mint: #b1e0c9;
+  --wr-pale: #d8f0e6;
   --wr-sand: #f5f1e9;
+  --wr-sun: #facc15;
+  --wr-night: #1b1033;
+  --wr-pink: #ec5a9b;
+  --wr-violet: #8b5cf6;
+
+  --wr-pad-x: 1.5rem;
+  --wr-max: 80rem;
+  --wr-radius: 1.5rem;
+  --wr-shadow: 0 1.8rem 3.6rem rgb(0 0 0 / 0.25);
+
   font-family: 'Raleway', system-ui, sans-serif;
   color-scheme: light;
 }
@@ -44,54 +58,151 @@
   color: inherit;
 }
 
+/* ── Surfaces ───────────────────────────────────────────── */
+
 [data-wrapped] [data-surface='ink'] {
-  --wr-blob: #b1e0c9;
-  --wr-sticker-alt: #b1e0c9;
-  --wr-sticker-alt-fg: #123624;
-  --wr-bg: #123624;
-  --wr-fg: #f5f1e9;
-  --wr-accent: #b1e0c9;
-  --wr-muted: #d8f0e6;
-  --wr-btn-bg: #f5f1e9;
-  --wr-btn-fg: #123624;
-  --wr-track: #1f3f33;
-}
-[data-wrapped] [data-surface='deep'] {
-  --wr-blob: #b1e0c9;
-  --wr-sticker-alt: #b1e0c9;
-  --wr-sticker-alt-fg: #123624;
-  --wr-bg: #316049;
-  --wr-fg: #ffffff;
-  --wr-accent: #f5f1e9;
-  --wr-muted: #f5f1e9;
-  --wr-btn-bg: #f5f1e9;
-  --wr-btn-fg: #123624;
-  --wr-track: #285040;
+  --wr-bg: var(--wr-ink);
+  --wr-fg: var(--wr-sand);
+  --wr-accent: var(--wr-mint);
+  --wr-muted: var(--wr-pale);
+  --wr-em: var(--wr-sun);
+  --wr-btn-bg: var(--wr-sand);
+  --wr-btn-fg: var(--wr-ink);
+  --wr-panel: var(--wr-mint);
+  --wr-t2-bg: var(--wr-mint);
+  --wr-t2-fg: var(--wr-ink);
+  --wr-t2-shape: var(--wr-sage);
+  --wr-t3-bg: var(--wr-sand);
+  --wr-t3-fg: var(--wr-ink);
+  --wr-t3-shape: var(--wr-sage);
 }
 [data-wrapped] [data-surface='mint'] {
-  --wr-blob: #f5f1e9;
-  --wr-sticker-alt: #123624;
-  --wr-sticker-alt-fg: #f5f1e9;
-  --wr-bg: #b1e0c9;
-  --wr-fg: #123624;
-  --wr-accent: #1f3f33;
-  --wr-muted: #1f3f33;
-  --wr-btn-bg: #123624;
-  --wr-btn-fg: #f5f1e9;
-  --wr-track: #d8f0e6;
+  --wr-bg: var(--wr-mint);
+  --wr-fg: var(--wr-ink);
+  --wr-accent: var(--wr-forest);
+  --wr-muted: var(--wr-forest);
+  --wr-em: var(--wr-deep);
+  --wr-btn-bg: var(--wr-ink);
+  --wr-btn-fg: var(--wr-sand);
+  --wr-panel: var(--wr-sand);
+  --wr-t2-bg: var(--wr-sand);
+  --wr-t2-fg: var(--wr-ink);
+  --wr-t2-shape: var(--wr-sage);
+  --wr-t3-bg: var(--wr-ink);
+  --wr-t3-fg: var(--wr-sand);
+  --wr-t3-shape: var(--wr-sun);
 }
 [data-wrapped] [data-surface='sand'] {
-  --wr-blob: #b1e0c9;
-  --wr-sticker-alt: #123624;
-  --wr-sticker-alt-fg: #f5f1e9;
-  --wr-bg: #f5f1e9;
-  --wr-fg: #123624;
-  --wr-accent: #316049;
+  --wr-bg: var(--wr-sand);
+  --wr-fg: var(--wr-ink);
+  --wr-accent: var(--wr-deep);
   --wr-muted: #285040;
-  --wr-btn-bg: #123624;
-  --wr-btn-fg: #f5f1e9;
-  --wr-track: #d8f0e6;
+  --wr-em: var(--wr-deep);
+  --wr-btn-bg: var(--wr-ink);
+  --wr-btn-fg: var(--wr-sand);
+  --wr-panel: var(--wr-mint);
+  --wr-t2-bg: var(--wr-mint);
+  --wr-t2-fg: var(--wr-ink);
+  --wr-t2-shape: var(--wr-sage);
+  --wr-t3-bg: var(--wr-ink);
+  --wr-t3-fg: var(--wr-sand);
+  --wr-t3-shape: var(--wr-sun);
 }
+[data-wrapped] [data-surface='night'] {
+  --wr-bg: var(--wr-night);
+  --wr-fg: #ffffff;
+  --wr-accent: #c4b5fd;
+  --wr-muted: #ddd6fe;
+  --wr-em: var(--wr-pink);
+  --wr-btn-bg: #ffffff;
+  --wr-btn-fg: var(--wr-night);
+  --wr-panel: var(--wr-sand);
+}
+
+/* ── Tones ──────────────────────────────────────────────── */
+
+.wr-toned {
+  --tone-bg: var(--wr-sun);
+  --tone-fg: var(--wr-ink);
+  --tone-shape: var(--wr-ink);
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+}
+.wr-toned:nth-child(4n + 2) {
+  --tone-bg: var(--wr-t2-bg);
+  --tone-fg: var(--wr-t2-fg);
+  --tone-shape: var(--wr-t2-shape);
+}
+.wr-toned:nth-child(4n + 3) {
+  --tone-bg: var(--wr-t3-bg);
+  --tone-fg: var(--wr-t3-fg);
+  --tone-shape: var(--wr-t3-shape);
+}
+.wr-toned:nth-child(4n) {
+  --tone-bg: var(--wr-deep);
+  --tone-fg: var(--wr-sand);
+  --tone-shape: var(--wr-mint);
+}
+
+/* ── Shapes ─────────────────────────────────────────────── */
+
+.wr-shaped {
+  /* One size per tile, grown with the screen height like the tile itself,
+     never with its width: a shape stays in the top band at any width. */
+  --shape: clamp(2.2rem, 5.5vmin, 4rem);
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.wr-shaped::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--tone-shape);
+}
+/* 1: a disc leaving the top right corner */
+.wr-shaped:nth-child(5n + 1)::before {
+  top: calc(var(--shape) * -0.8);
+  right: calc(var(--shape) * -0.6);
+  width: calc(var(--shape) * 1.8);
+}
+/* 2: a dome */
+.wr-shaped:nth-child(5n + 2)::before {
+  top: calc(var(--shape) * 0.25);
+  right: calc(var(--shape) * 0.35);
+  width: calc(var(--shape) * 1.6);
+  aspect-ratio: 2;
+  border-radius: 999px 999px 0 0;
+}
+/* 3: a ring */
+.wr-shaped:nth-child(5n + 3)::before {
+  top: calc(var(--shape) * 0.3);
+  right: calc(var(--shape) * 0.35);
+  width: calc(var(--shape) * 0.8);
+  border: calc(var(--shape) * 0.17) solid var(--tone-shape);
+  background: transparent;
+}
+/* 4: a quarter disc in the top right corner */
+.wr-shaped:nth-child(5n + 4)::before {
+  top: 0;
+  right: 0;
+  width: calc(var(--shape) * 1.1);
+  border-radius: 0 0 0 100%;
+}
+/* 5: two bars */
+.wr-shaped:nth-child(5n)::before {
+  top: calc(var(--shape) * 0.3);
+  right: calc(var(--shape) * 0.35);
+  width: calc(var(--shape) * 1.4);
+  aspect-ratio: auto;
+  height: calc(var(--shape) * 0.2);
+  border-radius: 999px;
+  box-shadow: 0 calc(var(--shape) * 0.35) 0 var(--tone-shape);
+}
+
+/* ── Frame ──────────────────────────────────────────────── */
 
 .wr-root {
   position: fixed;
@@ -99,7 +210,6 @@
   overflow: hidden;
   background: var(--wr-ink);
 }
-
 .wr-shell {
   position: relative;
   height: 100%;
@@ -109,11 +219,9 @@
   overflow: hidden;
 }
 .wr-scroll:focus-visible {
-  outline: 3px solid #b1e0c9;
+  outline: 3px solid var(--wr-mint);
   outline-offset: -6px;
 }
-
-/* ── Slides ─────────────────────────────────────────────── */
 
 .wr-section,
 .wr-message,
@@ -130,7 +238,7 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 4.5rem 1.5rem 6rem;
+  padding: 4.5rem var(--wr-pad-x) 6rem;
 }
 .wr-section:focus {
   outline: none;
@@ -142,42 +250,8 @@
   flex-direction: column;
   align-items: flex-start;
   gap: 1.25rem;
-  width: min(100%, 44rem);
+  width: min(100%, var(--wr-max));
   margin: auto;
-}
-/* Transition slide: centred like Spotify's, slightly smaller than a reveal
-   headline, so the number that follows stays the loudest thing. */
-.wr-teaser {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1.25rem;
-  width: 100%;
-  text-align: center;
-}
-.wr-teaser__paper {
-  position: relative;
-  width: min(100%, 26rem);
-  padding: clamp(2rem, 6vmin, 3rem) clamp(1.25rem, 5vmin, 2.5rem);
-  border-radius: 44% 56% 52% 48% / 48% 44% 56% 52%;
-  background: var(--wr-blob);
-  color: var(--wr-ink);
-  rotate: -3deg;
-}
-.wr-teaser .wr-display {
-  font-size: clamp(2rem, 6vmin, 3.5rem);
-}
-.wr-teaser .wr-hand {
-  align-self: center;
-}
-.wr-teaser__arrow {
-  width: 2.25rem;
-  height: 4.5rem;
-  fill: none;
-  stroke: var(--wr-accent);
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-linejoin: round;
 }
 .wr-message {
   height: 100%;
@@ -185,77 +259,167 @@
   flex-direction: column;
   justify-content: center;
   gap: 1rem;
-  padding: 2rem 1.5rem;
+  padding: 2rem var(--wr-pad-x);
 }
 
+/* ── Stage: words and picture ───────────────────────────────
+   Phone: both halves dissolve into the slide's column, and `order` puts
+   the picture under the headline, the lead under the picture and notes
+   last. Wide screens: words left, picture right. */
+
+.wr-stage,
+.wr-copy,
+.wr-art {
+  display: contents;
+}
+.wr-art > * {
+  order: 1;
+  align-self: center;
+}
+.wr-art > :is(.wr-tiles, .wr-bars, .wr-ranking, .wr-people, .wr-words, .wr-months) {
+  align-self: stretch;
+}
+.wr-copy > .wr-lead {
+  order: 2;
+}
+.wr-copy > :is(.wr-note, .wr-quiz__verdict) {
+  order: 3;
+}
+.wr-copy > .wr-button {
+  order: 4;
+}
+
+@media (min-width: 60rem) and (min-aspect-ratio: 5 / 4) {
+  [data-wrapped] {
+    --wr-pad-x: clamp(3rem, 8vw, 7.5rem);
+  }
+  .wr-stage {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center;
+    gap: clamp(3rem, 6vw, 7rem);
+    width: 100%;
+  }
+  .wr-copy {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 1.25rem;
+  }
+  .wr-art {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 1rem;
+  }
+  .wr-cover-grid {
+    width: min(100%, 68dvh, 40rem);
+  }
+  .wr-teaser-disc {
+    width: min(100% - 5rem, 58dvh, 34rem);
+  }
+  :is(.wr-dots, .wr-clock) {
+    width: min(100%, 58dvh, 30rem);
+  }
+  .wr-panel {
+    width: min(100%, 26rem);
+  }
+  .wr-nav {
+    justify-content: flex-start;
+    padding-inline: max(var(--wr-pad-x), calc((100% - var(--wr-max)) / 2));
+  }
+}
+
+/* ── Type ───────────────────────────────────────────────── */
+
 .wr-eyebrow {
-  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
   margin: 0;
-  padding: 0.35rem 0.9rem;
-  border-radius: 999px;
-  background: var(--wr-btn-bg);
-  color: var(--wr-btn-fg);
-  font-size: 0.95rem;
-  font-weight: 800;
+  color: var(--wr-accent);
+  font-size: 1rem;
+  font-weight: 700;
+}
+.wr-eyebrow::before {
+  content: '';
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  background: var(--wr-em);
 }
 .wr-display {
   margin: 0;
-  font-size: clamp(2.1rem, 7vmin, 4.75rem);
-  font-weight: 900;
-  letter-spacing: -0.025em;
-  line-height: 1;
+  font-size: clamp(2rem, 6.5vmin, 3.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.06;
   text-wrap: balance;
+}
+.wr-display em {
+  color: var(--wr-em);
+  font-style: normal;
 }
 .wr-lead {
   margin: 0;
   color: var(--wr-muted);
-  font-size: clamp(1.1rem, 2.4vmin, 1.5rem);
+  font-size: clamp(1.1rem, 2.4vmin, 1.4rem);
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.45;
 }
 .wr-note {
   margin: 0;
   color: var(--wr-muted);
   font-size: 0.9rem;
   font-weight: 500;
+  line-height: 1.5;
+}
+.wr-credit {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+.wr-callout {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.6rem;
+  margin: 0;
+  color: var(--wr-em);
+  font-size: 1.15rem;
+  font-weight: 800;
+}
+.wr-art > .wr-callout {
+  align-self: flex-end;
+}
+.wr-callout svg {
+  width: 2.75rem;
+  height: 1.75rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 
+/* Figures: the first one big, the rest as a ledger beneath it. */
 .wr-bignumber {
   margin: 0;
   display: flex;
   flex-direction: column;
 }
-.wr-hero {
-  position: relative;
-  margin: 0 0 0.5rem;
-  padding: 0.2em 0.25em 0.08em;
-  border-radius: 0.4rem;
-  background: var(--wr-sand);
-  color: var(--wr-ink);
-  box-shadow: 0 0.6rem 1.5rem rgb(0 0 0 / 0.3);
-  rotate: -4deg;
-  font-size: clamp(4.5rem, 22vmin, 9rem);
-  font-weight: 900;
-  letter-spacing: -0.055em;
-  line-height: 0.82;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
 .wr-bignumber__value {
-  color: var(--wr-accent);
-  font-size: clamp(3.5rem, 17vmin, 8rem);
+  color: var(--wr-em);
+  font-size: clamp(3.5rem, 15vmin, 7.5rem);
   font-weight: 900;
   letter-spacing: -0.03em;
-  line-height: 0.88;
+  line-height: 0.9;
   font-variant-numeric: tabular-nums;
 }
 .wr-bignumber__label {
   margin-top: 0.4rem;
-  color: var(--wr-fg);
   font-size: clamp(1.25rem, 3vmin, 1.75rem);
-  font-weight: 900;
+  font-weight: 800;
 }
-
 /* Counting figures: the final value, hidden, holds the width; the running
    value sits on top of it, flush right like an odometer. */
 .wr-count {
@@ -270,11 +434,8 @@
 .wr-count__run {
   justify-self: end;
 }
-
-/* The figures after the first: one line each, numbers in a right-aligned
-   column so their digits line up. */
 .wr-ledger {
-  margin: 1.75rem 0 0;
+  margin: 1.5rem 0 0;
   display: grid;
   grid-template-columns: max-content 1fr;
   width: 100%;
@@ -304,14 +465,16 @@
 .wr-ledger__label {
   grid-column: 2;
   grid-row: 1;
-  color: var(--wr-fg);
   font-size: clamp(1.05rem, 2.5vmin, 1.35rem);
   font-weight: 700;
 }
 
-/* ── Buttons, close, navigation ─────────────────────────── */
+/* ── Controls ───────────────────────────────────────────── */
 
 .wr-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
   min-height: 2.75rem;
   padding: 0.6rem 1.4rem;
   border: 2px solid var(--wr-btn-bg);
@@ -320,18 +483,55 @@
   color: var(--wr-btn-fg);
   font: inherit;
   font-weight: 800;
+  text-decoration: none;
   cursor: pointer;
+}
+.wr-button svg {
+  width: 1.15em;
+  height: 1.15em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
 .wr-button--ghost {
   background: transparent;
   color: var(--wr-fg);
   border-color: var(--wr-fg);
 }
+/* The cover's start button, with a ring that keeps calling. */
+.wr-button--start {
+  position: relative;
+  min-height: 3.5rem;
+  padding-inline: 1.8rem;
+  font-size: 1.15rem;
+}
+.wr-button--start::after {
+  content: '';
+  position: absolute;
+  inset: -7px;
+  border: 2px solid var(--wr-sun);
+  border-radius: inherit;
+  animation: wr-ring 2s ease-out 1.4s infinite;
+  pointer-events: none;
+}
+@keyframes wr-ring {
+  from {
+    transform: scale(1);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1.15, 1.45);
+    opacity: 0;
+  }
+}
 .wr-button:focus-visible,
 .wr-close:focus-visible,
 .wr-choice:focus-visible,
-.wr-link:focus-visible {
-  outline: 3px solid var(--wr-accent, #b1e0c9);
+.wr-link:focus-visible,
+.wr-lvcard:focus-visible {
+  outline: 3px solid var(--wr-em, var(--wr-mint));
   outline-offset: 3px;
 }
 
@@ -340,6 +540,8 @@
   top: 1rem;
   right: 1rem;
   z-index: 30;
+  display: grid;
+  place-items: center;
   width: 2.75rem;
   height: 2.75rem;
   border: 2px solid var(--wr-ink);
@@ -353,8 +555,6 @@
 /* The sound toggle sits left of the close button, same chip. */
 .wr-close--sound {
   right: 4.25rem;
-  display: grid;
-  place-items: center;
 }
 .wr-nav {
   position: absolute;
@@ -378,14 +578,10 @@
   right: 8rem;
   z-index: 20;
   display: flex;
+  align-items: center;
   gap: 4px;
 }
-.wr-progress {
-  align-items: center;
-}
-/* Open: a thin line, 60 % of the text colour; done: the full, thicker bar.
-   The segment carries the surface colour underneath, so the line keeps its
-   3:1 where the cover gear runs behind the strip. */
+/* Open: a thin line, 60 % of the text colour; done: the full, thicker bar. */
 .wr-progress__segment {
   flex: 1;
   height: 6px;
@@ -422,144 +618,456 @@
   border-radius: 50%;
 }
 
-/* ── Quiz (Rangliste) ───────────────────────────────────────
-   Four full-width answer bars, one under the other. Quiz slides always sit
-   on mint, so the dark "correct" bar always stands out. The result is told
-   by fill (correct), a dashed border plus strike-through (wrong) and a
-   quieter border (other), never by colour alone. */
+/* ── Gear, strip, cover, teaser ─────────────────────────── */
 
-.wr-quiz {
+.wr-gear {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wr-gear__body {
+  fill: currentColor;
+}
+.wr-gear__hole {
+  fill: var(--gear-hole, var(--wr-bg));
+}
+.wr-gear[data-spin='cw'] {
+  animation: wr-spin 24s linear infinite;
+}
+.wr-gear[data-spin='ccw'] {
+  animation: wr-spin 14s linear infinite reverse;
+}
+@keyframes wr-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Four shape cells, the head of a panel. */
+.wr-strip {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  height: clamp(4.5rem, 11vmin, 8rem);
+}
+.wr-strip > span {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.wr-strip > span::before {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.wr-strip > :nth-child(1) {
+  background: var(--wr-sage);
+}
+.wr-strip > :nth-child(1)::before {
+  left: 10%;
+  right: 10%;
+  bottom: -30%;
+  aspect-ratio: 1;
+  background: var(--wr-sand);
+}
+.wr-strip > :nth-child(2) {
+  background: var(--wr-sun);
+  color: var(--wr-ink);
+  --gear-hole: var(--wr-sun);
+}
+.wr-strip > :nth-child(2) .wr-gear {
+  width: 55%;
+}
+.wr-strip > :nth-child(3) {
+  background: var(--wr-sand);
+}
+.wr-strip > :nth-child(3)::before {
+  left: -50%;
+  top: -50%;
+  width: 100%;
+  aspect-ratio: 1;
+  background: var(--wr-ink);
+}
+.wr-strip > :nth-child(4) {
+  background: var(--wr-deep);
+}
+.wr-strip > :nth-child(4)::before {
+  position: static;
+  width: 40%;
+  aspect-ratio: 1;
+  border: 0.8rem solid var(--wr-mint);
+  box-sizing: border-box;
+}
+
+/* Cover: nine shape tiles, the gear in the middle. */
+.wr-cover-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 36dvh, 40rem);
+  aspect-ratio: 1;
+}
+.wr-cover-grid > span {
+  position: relative;
+  overflow: hidden;
+  display: grid;
+  place-items: center;
+}
+.wr-cover-grid > span::before {
+  content: '';
+  position: absolute;
+  aspect-ratio: 1;
+  border-radius: 50%;
+}
+.wr-cover-grid > :nth-child(1) {
+  background: var(--wr-mint);
+}
+.wr-cover-grid > :nth-child(1)::before {
+  left: 10%;
+  right: 10%;
+  bottom: -45%;
+  background: var(--wr-ink);
+}
+.wr-cover-grid > :nth-child(2) {
+  background: var(--wr-sage);
+}
+.wr-cover-grid > :nth-child(2)::before {
+  inset: 14%;
+  background: var(--wr-sand);
+}
+.wr-cover-grid > :nth-child(3) {
+  background: var(--wr-deep);
+}
+.wr-cover-grid > :nth-child(3)::before {
+  left: -100%;
+  top: -100%;
+  width: 200%;
+  background: var(--wr-sun);
+}
+.wr-cover-grid > :nth-child(4) {
+  background: var(--wr-sand);
+}
+.wr-cover-grid > :nth-child(4)::before {
+  inset: 18%;
+  border: clamp(0.8rem, 2.5vmin, 2rem) solid var(--wr-ink);
+}
+.wr-cover-grid > :nth-child(5) {
+  background: var(--wr-sun);
+  color: var(--wr-ink);
+  --gear-hole: var(--wr-sun);
+}
+.wr-cover-grid > :nth-child(5) .wr-gear {
+  width: 60%;
+}
+.wr-cover-grid > :nth-child(6) {
+  background: var(--wr-forest);
+}
+.wr-cover-grid > :nth-child(6)::before {
+  right: -100%;
+  bottom: -100%;
+  width: 200%;
+  background: var(--wr-mint);
+}
+.wr-cover-grid > :nth-child(7) {
+  background: var(--wr-sage);
+}
+.wr-cover-grid > :nth-child(7)::before {
+  left: -50%;
+  top: 0;
+  width: 100%;
+  background: var(--wr-sand);
+}
+.wr-cover-grid > :nth-child(8) {
+  background: var(--wr-mint);
+}
+.wr-cover-grid > :nth-child(8)::before,
+.wr-cover-grid > :nth-child(8)::after {
+  content: '';
+  position: absolute;
+  left: 14%;
+  aspect-ratio: auto;
+  height: 14%;
+  border-radius: 999px;
+  background: var(--wr-ink);
+}
+.wr-cover-grid > :nth-child(8)::before {
+  top: 30%;
+  width: 50%;
+}
+.wr-cover-grid > :nth-child(8)::after {
+  top: 56%;
+  width: 72%;
+}
+.wr-cover-grid > :nth-child(9) {
+  background: var(--wr-sand);
+}
+.wr-cover-grid > :nth-child(9)::before {
+  left: 15%;
+  top: 15%;
+  width: 36%;
+  background: var(--wr-sage);
+}
+
+/* Teaser: a dark disc with two turning gears. */
+.wr-teaser-disc {
+  position: relative;
+  width: min(70vw, 32dvh, 36rem);
+  aspect-ratio: 1;
+  margin: 1.5rem;
+  border-radius: 50%;
+  background: var(--wr-ink);
+  outline: 2px solid var(--wr-sage);
+  outline-offset: clamp(1rem, 3vmin, 2.5rem);
+  overflow: hidden;
+  --gear-hole: var(--wr-ink);
+}
+.wr-teaser-disc .wr-gear {
+  position: absolute;
+}
+.wr-teaser-disc__big {
+  left: 18%;
+  top: 28%;
+  width: 50%;
+  color: var(--wr-mint);
+}
+.wr-teaser-disc__small {
+  left: 62%;
+  top: 18%;
+  width: 28%;
+  color: var(--wr-sun);
+}
+
+/* ── Pieces ─────────────────────────────────────────────── */
+
+/* Tiles: the first one across the full width. */
+.wr-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.6rem, 1.5vmin, 1rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 0.2rem;
+  min-height: clamp(6rem, 17vmin, 11rem);
+  padding: 1rem 1.1rem;
+  border-radius: var(--wr-radius);
+}
+/* The first tile spans the row; so does a last one left alone in its row. */
+.wr-tile:first-child,
+.wr-tile:last-child:nth-child(even) {
+  grid-column: 1 / -1;
+}
+.wr-tile__value {
+  font-size: clamp(1.6rem, 5.5vmin, 2.6rem);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wr-tile:first-child .wr-tile__value {
+  font-size: clamp(2.6rem, 10vmin, 4.5rem);
+}
+.wr-tile__label {
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+/* Panel: a card with a shape strip on top. */
+.wr-panel {
+  width: min(100%, 25rem);
+  overflow: hidden;
+  border-radius: 2rem;
+  background: var(--wr-panel);
+  color: var(--wr-ink);
+  box-shadow: var(--wr-shadow);
+  rotate: -3deg;
+}
+.wr-panel__body {
   display: flex;
   flex-direction: column;
   gap: 1rem;
-  width: 100%;
-  max-width: 36rem;
+  padding: 1.4rem 1.6rem 1.3rem;
 }
-.wr-quiz__question {
-  font-size: clamp(1.6rem, 4.5vmin, 2.75rem);
-}
-.wr-quiz__tiles {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(0.75rem, 3vmin, 1.25rem);
-}
-/* The verdict is said in the status region; this is the scribble. */
-.wr-quiz__verdict {
-  min-height: 1.2em;
+.wr-panel__title {
   margin: 0;
-  color: var(--wr-accent);
-  font-family: var(--wr-hand-font);
-  font-size: clamp(1.8rem, 5vmin, 2.4rem);
-  font-weight: 700;
-  line-height: 1;
-  rotate: -3deg;
-}
-/* Paper cards on the table, each lying a little crooked. */
-.wr-choice {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 0.75rem;
-  min-height: clamp(6.5rem, 17vh, 9rem);
-  padding: 0.85rem 0.9rem;
-  border: 2px solid transparent;
-  border-radius: 0.5rem;
-  background: var(--wr-paper);
-  color: var(--wr-ink);
-  box-shadow: 0 0.4rem 0.9rem rgb(18 54 36 / 0.18);
-  font: inherit;
-  font-size: clamp(1.2rem, 4vmin, 1.5rem);
+  font-size: clamp(1.6rem, 4.5vmin, 2.25rem);
   font-weight: 800;
-  letter-spacing: -0.01em;
-  line-height: 1.15;
-  text-align: left;
+  letter-spacing: -0.02em;
+  line-height: 1.05;
   hyphens: auto;
-  overflow-wrap: anywhere;
-  cursor: pointer;
-  rotate: var(--tilt, 0deg);
-  transition:
-    background-color 0.2s,
-    color 0.2s;
 }
-.wr-choice:nth-child(1) {
-  --tilt: -2.5deg;
+.wr-panel__brand {
+  margin: 0;
+  color: var(--wr-forest);
+  font-size: 0.85rem;
+  font-weight: 700;
 }
-.wr-choice:nth-child(2) {
-  --tilt: 2deg;
-}
-.wr-choice:nth-child(3) {
-  --tilt: 1.5deg;
-}
-.wr-choice:nth-child(4) {
-  --tilt: -2deg;
-}
-.wr-choice[aria-disabled='true'] {
-  cursor: default;
-}
-.wr-choice__letter {
+
+/* Bars: value, label, and a bar against the largest. */
+.wr-bars {
   display: grid;
-  place-items: center;
+  gap: 0.8rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.wr-bars__row {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: center;
+  column-gap: 0.85rem;
+  row-gap: 0.35rem;
+}
+.wr-bars__value {
+  grid-row: span 2;
+  font-size: 1.6rem;
+  font-weight: 900;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+.wr-bars__label {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-width: 0;
+  color: var(--wr-forest);
+  font-size: 0.95rem;
+  font-weight: 700;
+}
+.wr-bars__icon {
   flex: none;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 50%;
+  width: 1.1rem;
+  height: 1.1rem;
+}
+.wr-bars__track {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(18 54 36 / 0.12);
+}
+.wr-bars__fill {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
   background: var(--wr-ink);
-  color: var(--wr-sand);
-  font-size: 1.1rem;
+  transform-origin: left;
 }
-.wr-choice__label {
-  width: 100%;
+.wr-bars__row:nth-child(2) .wr-bars__fill {
+  background: var(--wr-deep);
 }
-.wr-choice__tag {
-  flex: none;
-  font-size: 0.9rem;
-  letter-spacing: 0;
+.wr-bars__row:nth-child(3) .wr-bars__fill {
+  background: var(--wr-sage);
 }
-.wr-choice[data-status='correct'] {
-  background: var(--wr-klee);
-  color: var(--wr-paper);
-}
-.wr-choice[data-status='correct'] .wr-choice__letter {
-  background: var(--wr-paper);
-  color: var(--wr-klee);
-}
-.wr-choice[data-status='wrong'] {
-  border: 3px dashed var(--wr-ink);
-}
-.wr-choice[data-status='wrong'] .wr-choice__label {
-  text-decoration: line-through;
-  text-decoration-thickness: 2px;
-}
-.wr-choice[data-status='other'] {
-  background: var(--wr-sand);
-  color: #285040;
-}
-.wr-choice[data-status='other'] .wr-choice__letter {
-  background: #316049;
+.wr-bars__row:nth-child(n + 4) .wr-bars__fill {
+  background: #6baa91;
 }
 
-/* ── Charts ─────────────────────────────────────────────── */
+/* The bill inside a panel. */
+.wr-receipt {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+}
+.wr-receipt__row {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  font-weight: 700;
+}
+.wr-receipt__row dd {
+  margin: 0;
+  font-weight: 800;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+.wr-receipt__row--total {
+  font-size: clamp(1.2rem, 4vmin, 1.5rem);
+  font-weight: 900;
+}
+.wr-receipt__row:not(.wr-receipt__row--total) + .wr-receipt__row--total,
+.wr-receipt__small {
+  padding-top: 0.6rem;
+  border-top: 2px solid rgb(18 54 36 / 0.2);
+}
+.wr-receipt__small {
+  color: var(--wr-forest);
+  font-weight: 700;
+}
+.wr-receipt__small p {
+  margin: 0;
+}
 
+/* A hundred dots, the top share lit, the last one the person. */
+.wr-dots {
+  display: grid;
+  grid-template-columns: repeat(10, minmax(0, 1fr));
+  gap: clamp(0.35rem, 1.2vmin, 0.8rem);
+  width: min(100%, 34dvh, 30rem);
+}
+.wr-dots__dot {
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--wr-accent) 35%, var(--wr-bg));
+  animation: wr-pop 0.5s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  animation-delay: calc(var(--i) * 45ms);
+}
+.wr-dots__dot[data-lit] {
+  background: var(--wr-accent);
+}
+.wr-dots__dot[data-you] {
+  background: var(--wr-em);
+  scale: 1.6;
+}
+@keyframes wr-pop {
+  from {
+    transform: scale(0.3);
+    opacity: 0;
+  }
+}
+
+/* The 24-hour dial. */
+.wr-clock {
+  width: min(100%, 34dvh, 22rem);
+  height: auto;
+}
+.wr-clock__face {
+  fill: var(--wr-panel);
+}
+.wr-clock__spoke {
+  stroke: var(--wr-sage);
+  stroke-width: 6;
+  stroke-linecap: round;
+}
+.wr-clock__spoke--marked {
+  stroke: var(--wr-ink);
+  stroke-width: 9;
+}
+.wr-clock__hub {
+  fill: var(--wr-sun);
+}
+.wr-clock__hour {
+  fill: var(--wr-ink);
+  font-size: 14px;
+  font-weight: 800;
+  text-anchor: middle;
+  dominant-baseline: central;
+}
+
+/* Months: pill bars, the strongest month in the emphasis colour. */
 .wr-months {
-  /* A sheet of paper whatever the surface, so the chart takes paper colours. */
-  --wr-bg: var(--wr-paper);
-  --wr-fg: var(--wr-ink);
-  --wr-accent: #316049;
-  color: var(--wr-ink);
-  background: var(--wr-paper);
-  padding: 1.4rem 0.75rem 0.6rem;
-  border-radius: 0.4rem;
-  box-shadow: 0 0.5rem 1.1rem rgb(18 54 36 / 0.18);
-  rotate: -1deg;
   display: grid;
   grid-auto-flow: column;
   grid-auto-columns: minmax(0, 1fr);
   align-items: end;
   gap: 0.35rem;
-  width: 100%;
-  height: clamp(9rem, 22vh, 14rem);
+  height: clamp(9rem, 28vmin, 18rem);
   margin: 0;
+  padding: 0;
   list-style: none;
 }
 .wr-months__col {
@@ -567,7 +1075,7 @@
   flex-direction: column;
   justify-content: flex-end;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.3rem;
   height: 100%;
   font-size: clamp(0.65rem, 2.6vmin, 0.8rem);
   font-weight: 700;
@@ -584,9 +1092,8 @@
 .wr-months__bar {
   position: relative;
   width: 100%;
-  border-radius: 0.4rem 0.4rem 0 0;
-  /* Quiet bars, so the strongest month (full accent) stands out. */
-  background: color-mix(in srgb, var(--wr-accent) 45%, var(--wr-bg));
+  border-radius: 999px 999px 0.3rem 0.3rem;
+  background: color-mix(in srgb, var(--wr-accent) 55%, var(--wr-bg));
 }
 .wr-months__count {
   position: absolute;
@@ -596,12 +1103,13 @@
   padding-bottom: 0.2rem;
 }
 .wr-months__col[data-strongest] .wr-months__bar {
-  background: var(--wr-klee);
+  background: var(--wr-em);
 }
 .wr-months__col[data-strongest] {
-  color: var(--wr-accent);
+  color: var(--wr-em);
 }
 
+/* Words as pills; the first three filled. */
 .wr-words {
   display: flex;
   flex-wrap: wrap;
@@ -614,33 +1122,31 @@
   display: inline-flex;
   align-items: center;
   gap: 0.3em;
-  padding: 0.35rem 0.9rem;
+  padding: 0.4rem 1rem;
   border: 2px solid var(--wr-accent);
   border-radius: 999px;
   font-weight: 800;
 }
-.wr-words__chip:nth-child(3n + 1) {
-  rotate: -2deg;
-}
-.wr-words__chip:nth-child(3n + 2) {
-  rotate: 1.5deg;
-}
 .wr-words__chip[data-large] {
-  background: var(--wr-accent);
-  color: var(--wr-bg);
+  border-color: var(--wr-btn-bg);
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
   font-size: 1.4rem;
 }
 .wr-words__count {
   font-weight: 600;
 }
 
-.wr-people {
+/* Ranked rows: people and topics. */
+.wr-people,
+.wr-ranking {
   display: grid;
-  gap: 0.6rem;
-  width: 100%;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+.wr-people {
+  gap: 0.6rem;
   counter-reset: person;
 }
 .wr-people__row {
@@ -648,7 +1154,7 @@
   justify-content: space-between;
   gap: 1rem;
   padding-bottom: 0.5rem;
-  border-bottom: 2px solid var(--wr-track);
+  border-bottom: 2px solid color-mix(in srgb, var(--wr-fg) 20%, var(--wr-bg));
   font-size: 1.3rem;
   font-weight: 800;
   counter-increment: person;
@@ -661,97 +1167,6 @@
   color: var(--wr-accent);
   font-variant-numeric: tabular-nums;
 }
-
-/* ── Share and outro ────────────────────────────────────── */
-
-.wr-share {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1.25rem;
-}
-.wr-share__card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-}
-.wr-share__canvas {
-  width: min(18rem, 70vw, 36dvh);
-  aspect-ratio: 1080 / 1350;
-  border-radius: 0.75rem;
-  background: var(--wr-ink);
-}
-/* Picks one share card when there are several. */
-.wr-switch {
-  display: inline-flex;
-  gap: 0.25rem;
-  padding: 0.25rem;
-  border: 2px solid var(--wr-btn-bg);
-  border-radius: 999px;
-}
-.wr-switch__option {
-  padding: 0.4rem 1rem;
-  border: 0;
-  border-radius: 999px;
-  background: transparent;
-  color: var(--wr-fg);
-  font: inherit;
-  font-weight: 800;
-  cursor: pointer;
-}
-.wr-switch__option[aria-pressed='true'] {
-  background: var(--wr-btn-bg);
-  color: var(--wr-btn-fg);
-}
-.wr-switch__option:focus-visible {
-  outline: 3px solid var(--wr-accent);
-  outline-offset: 2px;
-}
-.wr-share__actions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.wr-links {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.6rem;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-.wr-link {
-  display: inline-block;
-  padding: 0.6rem 1rem;
-  border: 2px solid transparent;
-  border-radius: 0.5rem;
-  background: var(--wr-paper);
-  color: var(--wr-ink);
-  box-shadow: 0 0.35rem 0.8rem rgb(18 54 36 / 0.2);
-  font-weight: 800;
-  text-decoration: none;
-  rotate: -1.5deg;
-}
-.wr-links li:nth-child(even) .wr-link {
-  rotate: 2deg;
-}
-.wr-link:hover {
-  border-color: var(--wr-ink);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .wr-progress__fill {
-    transition: none;
-  }
-}
-
-/* Top list (LV topics): numbered like a chart; place one set largest. */
-.wr-ranking {
-  margin: 1.25rem 0 0;
-  padding: 0;
-  list-style: none;
-  max-width: 34rem;
-}
 .wr-ranking__row {
   display: grid;
   grid-template-columns: 2.25rem 1fr;
@@ -762,37 +1177,137 @@
 }
 .wr-ranking__place {
   grid-row: 1 / span 2;
-  color: var(--wr-fg);
   font-size: 1.5rem;
   font-weight: 500;
   font-variant-numeric: tabular-nums;
 }
 .wr-ranking__name {
   color: var(--wr-accent);
-  font-size: clamp(1.5rem, 6.5vmin, 2.25rem);
+  font-size: clamp(1.5rem, 6vmin, 2.25rem);
   font-weight: 900;
   letter-spacing: -0.02em;
   line-height: 1.05;
 }
 .wr-ranking__row:first-child .wr-ranking__name {
-  color: var(--wr-fg);
-  font-size: clamp(2rem, 9vmin, 3.25rem);
+  color: var(--wr-em);
+  font-size: clamp(2rem, 8vmin, 3.25rem);
 }
 .wr-ranking__detail {
   grid-column: 2;
   margin-top: 0.2rem;
-  color: var(--wr-fg);
   font-size: 0.95rem;
   font-weight: 500;
 }
 
-/* Perfect Match (slides/Match.tsx): LV photos from the Marktplatz. Names sit
-   on a dark gradient (#123624 at 90 %), sand text on it >= 11:1. */
+/* ── Quiz ───────────────────────────────────────────────────
+   Four answer cards. The result is told by fill, a struck label and a word
+   ("Richtig", "Dein Tipp"), never by colour alone. */
+
+.wr-quiz__question {
+  font-size: clamp(1.75rem, 5vmin, 3.25rem);
+}
+.wr-quiz__verdict {
+  min-height: 1.35em;
+  margin: 0;
+  color: var(--wr-accent);
+  font-size: clamp(1.1rem, 3vmin, 1.5rem);
+  font-weight: 800;
+}
+.wr-quiz__tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(0.75rem, 2vmin, 1.25rem);
+  width: 100%;
+}
+.wr-choice {
+  --shape: clamp(2.6rem, 8vmin, 5rem);
+  --tone-bg: var(--wr-sand);
+  --tone-fg: var(--wr-ink);
+  --tone-shape: var(--wr-sage);
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: clamp(7rem, 26vmin, 15rem);
+  padding: clamp(0.9rem, 2vmin, 1.4rem);
+  border: 0;
+  border-radius: 1.75rem;
+  background: var(--tone-bg);
+  color: var(--tone-fg);
+  font: inherit;
+  font-size: clamp(1.15rem, 3.5vmin, 1.6rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-align: left;
+  hyphens: auto;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+  transition:
+    background-color 0.25s,
+    color 0.25s,
+    translate 0.2s ease;
+}
+.wr-choice:not([aria-disabled='true']):hover {
+  translate: 0 -4px;
+}
+.wr-choice[aria-disabled='true'] {
+  cursor: default;
+}
+.wr-choice__letter {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 2.6rem;
+  height: 2.6rem;
+  border-radius: 50%;
+  background: var(--wr-ink);
+  color: var(--wr-sand);
+  font-size: 1.1rem;
+}
+.wr-choice__label {
+  width: 100%;
+}
+.wr-choice__tag {
+  flex: none;
+  margin-top: -0.5rem;
+  font-size: 0.9rem;
+}
+.wr-choice[data-status='correct'] {
+  --tone-bg: var(--wr-sun);
+  --tone-shape: var(--wr-ink);
+}
+.wr-choice[data-status='wrong'] {
+  --tone-bg: var(--wr-ink);
+  --tone-fg: var(--wr-sand);
+  --tone-shape: var(--wr-deep);
+}
+.wr-choice[data-status='wrong'] .wr-choice__letter {
+  background: var(--wr-sand);
+  color: var(--wr-ink);
+}
+.wr-choice[data-status='wrong'] .wr-choice__label {
+  text-decoration: line-through;
+  text-decoration-thickness: 2px;
+}
+.wr-choice[data-status='other'] {
+  --tone-bg: var(--wr-pale);
+  --tone-fg: var(--wr-deep);
+  --tone-shape: var(--wr-mint);
+}
+.wr-choice[data-status='other'] .wr-choice__letter {
+  background: var(--wr-deep);
+}
+
+/* ── Match (slides/Match.tsx) ───────────────────────────────
+   Landesverband photos from the Marktplatz. Names sit on a dark gradient
+   (#123624 at 92 %), sand text on it >= 11:1. */
+
 .wr-photo {
   position: relative;
   display: block;
   overflow: hidden;
-  background: #316049;
+  background: var(--wr-deep);
 }
 .wr-photo img {
   position: absolute;
@@ -811,7 +1326,7 @@
   position: absolute;
   inset: auto 0.75rem 0.75rem;
   z-index: 1;
-  color: #f5f1e9;
+  color: var(--wr-sand);
   font-weight: 800;
   line-height: 1.05;
   letter-spacing: -0.01em;
@@ -841,6 +1356,27 @@
 .wr-photo--them {
   rotate: 6deg;
 }
+.wr-photo--postcard {
+  position: absolute;
+  top: 0.5rem;
+  width: 48%;
+  aspect-ratio: 3 / 4;
+  border: 5px solid var(--wr-fg);
+  border-radius: 1.4rem;
+  box-shadow: var(--wr-shadow);
+}
+.wr-photo--postcard .wr-photo__name {
+  font-size: 0.9rem;
+}
+.wr-photo--left {
+  left: 0;
+  rotate: -6deg;
+}
+.wr-photo--right {
+  right: 0;
+  top: 1.5rem;
+  rotate: 6deg;
+}
 
 .wr-heart {
   display: grid;
@@ -848,8 +1384,8 @@
   width: 3.75rem;
   height: 3.75rem;
   border-radius: 50%;
-  background: #008939;
-  color: #f5f1e9;
+  background: var(--wr-sun);
+  color: var(--wr-ink);
   font-size: 1.6rem;
   box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
 }
@@ -914,16 +1450,15 @@
   width: 3.5rem;
   height: 3.5rem;
   border-radius: 50%;
-  background: #f5f1e9;
-  color: #123624;
+  background: var(--wr-sand);
+  color: var(--wr-ink);
   font-size: 1.5rem;
   font-weight: 800;
   box-shadow: 0 10px 24px rgb(0 0 0 / 0.35);
   transition: scale 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 .wr-swipe__btn--like {
-  background: #008939;
-  color: #f5f1e9;
+  background: var(--wr-sun);
 }
 .wr-swipe__btn[data-pressed='true'] {
   scale: 0.85;
@@ -954,7 +1489,6 @@
   z-index: 2;
   translate: -50% -50%;
 }
-
 .wr-pills {
   display: flex;
   flex-wrap: wrap;
@@ -967,36 +1501,14 @@
 .wr-pills li {
   padding: 0.45rem 0.85rem;
   border-radius: 999px;
-  background: var(--wr-accent);
-  color: var(--wr-bg);
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
   font-weight: 700;
 }
-
 .wr-postcards {
   position: relative;
   width: min(100%, 15rem);
   height: 11.5rem;
-}
-.wr-photo--postcard {
-  position: absolute;
-  top: 0.5rem;
-  width: 48%;
-  aspect-ratio: 3 / 4;
-  border: 5px solid var(--wr-fg);
-  border-radius: 1.4rem;
-  box-shadow: 0 18px 36px rgb(0 0 0 / 0.35);
-}
-.wr-photo--postcard .wr-photo__name {
-  font-size: 0.9rem;
-}
-.wr-photo--left {
-  left: 0;
-  rotate: -6deg;
-}
-.wr-photo--right {
-  right: 0;
-  top: 1.5rem;
-  rotate: 6deg;
 }
 .wr-postcards .wr-heart {
   position: absolute;
@@ -1005,102 +1517,246 @@
   translate: -50% -50%;
 }
 
-.wr-credit {
-  margin: 0;
-  font-size: 0.75rem;
-  font-weight: 600;
-}
+/* ── Share ──────────────────────────────────────────────── */
 
-@media (prefers-reduced-motion: reduce) {
-  .wr-heart--beat {
-    animation: none;
-  }
-}
-
-/* Outro: other Landesverband stories as a row of photo tiles, scrolled
-   sideways (the story itself moves vertically, so the two never compete). */
-.wr-more {
+.wr-share__card {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
-  width: calc(100% + 3rem);
-  margin-inline: -1.5rem;
-}
-.wr-more__lvs {
-  display: flex;
+  align-items: center;
   gap: 0.75rem;
-  margin: 0;
-  padding: 0.25rem 1.5rem 0.5rem;
+}
+.wr-share__canvas {
+  width: min(18rem, 70vw, 36dvh);
+  aspect-ratio: 1080 / 1350;
+  border-radius: var(--wr-radius);
+  background: var(--wr-ink);
+  box-shadow: var(--wr-shadow);
+  rotate: -2deg;
+}
+.wr-share__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+/* Picks one share card when there are several. */
+.wr-switch {
+  display: inline-flex;
+  gap: 0.25rem;
+  padding: 0.25rem;
+  border: 2px solid var(--wr-btn-bg);
+  border-radius: 999px;
+}
+.wr-switch__option {
+  padding: 0.4rem 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--wr-fg);
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.wr-switch__option[aria-pressed='true'] {
+  background: var(--wr-btn-bg);
+  color: var(--wr-btn-fg);
+}
+.wr-switch__option:focus-visible {
+  outline: 3px solid var(--wr-accent);
+  outline-offset: 2px;
+}
+
+/* ── Bundestag Wrapped ──────────────────────────────────── */
+
+.wr-crossover {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.9rem;
+  width: 100%;
+  text-align: center;
+}
+.wr-crossover__hall {
+  position: relative;
+  width: min(100%, 40rem, 70dvh);
+  --gear-hole: var(--wr-night);
+}
+.wr-crossover__hall svg:first-child {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.wr-crossover__hall circle {
+  fill: #ffffff;
+}
+.wr-crossover__hall circle[data-side='left'] {
+  fill: var(--wr-pink);
+}
+.wr-crossover__hall circle[data-side='middle'] {
+  fill: var(--wr-violet);
+}
+.wr-crossover__hall .wr-gear {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 22%;
+  translate: -50% 0;
+  color: var(--wr-pink);
+}
+.wr-crossover .wr-eyebrow {
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+}
+.wr-crossover__title {
+  font-size: clamp(2.4rem, 10vmin, 6rem);
+  font-weight: 900;
+  line-height: 1;
+  text-transform: uppercase;
+}
+.wr-crossover__title > span:first-child {
+  color: var(--wr-em);
+}
+.wr-crossover__year {
+  display: inline-block;
+  padding: 0.1em 0.4em;
+  border-radius: 999px;
+  background: var(--wr-pink);
+  color: var(--wr-night);
+  font-size: 0.4em;
+  vertical-align: middle;
+  rotate: -6deg;
+}
+
+/* ── Outro ──────────────────────────────────────────────── */
+
+/* The closing slide's gear sits in the slide's backdrop (SlideSection). */
+.wr-backdrop {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.wr-outro-gear {
+  position: absolute;
+  right: -8rem;
+  bottom: -10rem;
+  width: clamp(16rem, 30vw, 28rem);
+  color: var(--wr-mint);
+}
+/* Landesverband stories as shape cards, scrolled sideways (the story moves
+   vertically, so the two never compete). */
+.wr-lvcards {
+  display: flex;
+  gap: 1rem;
+  width: calc(100% + 2 * var(--wr-pad-x));
+  margin: 0 calc(-1 * var(--wr-pad-x));
+  padding: 0.25rem var(--wr-pad-x) 0.5rem;
   list-style: none;
   overflow-x: auto;
   scroll-snap-type: x mandatory;
-  scroll-padding-inline: 1.5rem;
+  scroll-padding-inline: var(--wr-pad-x);
   scrollbar-width: none;
 }
-.wr-more__lvs li {
+.wr-lvcards > li {
   flex: none;
+  width: clamp(7rem, min(13vw, 18dvh), 11.25rem);
+  aspect-ratio: 9 / 11;
+  border-radius: var(--wr-radius);
   scroll-snap-align: start;
-}
-.wr-more__lv {
-  display: block;
-  border-radius: 1.1rem;
   transition: translate 0.2s ease-out;
 }
-.wr-more__lv:hover {
+.wr-lvcards > li:hover {
   translate: 0 -4px;
 }
-.wr-more__lv:focus-visible {
-  outline: 3px solid var(--wr-accent);
-  outline-offset: 3px;
+.wr-lvcard {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: flex-end;
+  padding: 1rem;
+  border-radius: inherit;
+  color: inherit;
+  /* Follows the card size (13vw / 18dvh), so long names break at most once. */
+  font-size: clamp(0.85rem, min(1.4vw, 1.9dvh), 1.2rem);
+  font-weight: 800;
+  line-height: 1.15;
+  text-decoration: none;
+  hyphens: auto;
 }
-.wr-photo--tile {
-  width: 6.25rem;
-  aspect-ratio: 3 / 4;
-  border-radius: 1.1rem;
+.wr-lvcard:focus-visible {
+  outline-offset: -5px;
 }
-.wr-photo--tile .wr-photo__name {
-  inset: auto 0.6rem 0.6rem;
-  font-size: 0.95rem;
+.wr-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
-@media (prefers-reduced-motion: reduce) {
-  .wr-more__lv {
-    transition: none;
-  }
+.wr-link {
+  display: inline-block;
+  padding: 0.5rem 1rem;
+  border: 2px solid var(--wr-fg);
+  border-radius: 999px;
+  color: var(--wr-fg);
+  font-weight: 800;
+  text-decoration: none;
+}
+.wr-link:hover {
+  background: var(--wr-fg);
+  color: var(--wr-bg);
 }
 
-/* The outro carries the most: keep it on one phone screen. */
-.wr-section[data-role='finale'] .wr-section__inner {
-  gap: 0.9rem;
-}
-.wr-section[data-role='finale'] .wr-links .wr-link {
-  padding: 0.35rem 0.75rem;
-  font-size: 0.85rem;
-}
-.wr-section[data-role='finale'] .wr-credit {
-  font-size: 0.75rem;
-}
+/* ── Smaller screens ────────────────────────────────────── */
 
-/* Short phones (iPhone SE and smaller, landscape): the same slides, tighter.
-   The closing slide drops the postcards; the reveal right before showed the
-   same pair. */
+/* Short phones (iPhone SE and smaller): the same slides, tighter, so a slide
+   still fits without scrolling. The closing slide drops the postcards; the
+   reveal right before showed the same pair. */
 @media (max-height: 760px) {
-  .wr-section[data-role='finale'] .wr-postcards {
-    display: none;
-  }
-  .wr-photo--face {
-    width: clamp(5.5rem, 17dvh, 9.5rem);
-  }
-  .wr-swipe__stack {
-    width: min(14.5rem, 60vw, 30dvh);
-    margin-top: 1.75rem;
+  .wr-section {
+    padding-top: 3.75rem;
+    padding-bottom: 5.25rem;
   }
   .wr-section__inner {
-    gap: 0.9rem;
-  }
-  .wr-swipe__result,
-  .wr-quiz,
-  .wr-section[data-role='finale'] .wr-section__inner {
     gap: 0.7rem;
+  }
+  .wr-display {
+    font-size: clamp(1.75rem, 6.5vmin, 3rem);
+  }
+  .wr-lead {
+    font-size: 1rem;
+  }
+  .wr-note {
+    font-size: 0.8rem;
+  }
+  .wr-bignumber__value {
+    font-size: 3.25rem;
+  }
+  .wr-tile {
+    min-height: 4.5rem;
+    padding: 0.6rem 0.8rem;
+  }
+  .wr-tile__value {
+    font-size: 1.5rem;
+  }
+  .wr-tile:first-child .wr-tile__value {
+    font-size: 2.2rem;
+  }
+  .wr-panel__body {
+    gap: 0.5rem;
+    padding: 0.75rem 1.1rem;
+  }
+  .wr-strip {
+    height: 2.5rem;
+  }
+  .wr-panel__brand {
+    display: none;
+  }
+  .wr-bars {
+    gap: 0.3rem;
+  }
+  .wr-months {
+    height: 7.5rem;
   }
   .wr-choice {
     min-height: 5rem;
@@ -1116,8 +1772,15 @@
   .wr-share__canvas {
     width: min(18rem, 70vw, 31dvh);
   }
-  .wr-section[data-role='finale'] .wr-links {
-    gap: 0.4rem;
+  .wr-section[data-role='finale'] .wr-postcards {
+    display: none;
+  }
+  .wr-photo--face {
+    width: clamp(5.5rem, 17dvh, 9.5rem);
+  }
+  .wr-swipe__stack {
+    width: min(14.5rem, 60vw, 30dvh);
+    margin-top: 1.75rem;
   }
 }
 
@@ -1130,533 +1793,20 @@
   }
 }
 
-/* ── Collage ────────────────────────────────────────────────
-   Paper pieces (slides/collage.tsx). Every piece sits in the flow and sizes
-   itself to the viewport; tilt comes from --tilt or nth-child, never from
-   absolute positions, so nothing overlaps on a narrow phone. */
-
-.wr-tape {
-  position: absolute;
-  top: -0.6rem;
-  left: 50%;
-  width: 4.5rem;
-  height: 1.2rem;
-  translate: -50% 0;
-  rotate: -4deg;
-  background: rgb(216 240 230 / 0.85);
-  pointer-events: none;
-}
-
-.wr-hand {
-  align-self: flex-end;
-  max-width: 100%;
-  margin: -0.6rem 0.5rem -0.2rem 0;
-  color: var(--wr-accent);
-  font-family: var(--wr-hand-font);
-  font-size: clamp(1.7rem, 5.5vmin, 2.4rem);
-  font-weight: 700;
-  line-height: 1;
-  rotate: var(--tilt, -4deg);
-}
-
-/* Stickers: the first one large and green, the rest alternating paper and a
-   colour that stands off the surface. */
-.wr-stickers {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1rem 0.85rem;
-  width: 100%;
-  margin: 0;
-  padding: 0.5rem 0 0;
-  list-style: none;
-}
-.wr-sticker {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  min-width: 7.5rem;
-  padding: 0.75rem 0.9rem 0.65rem;
-  border-radius: 0.4rem;
-  background: var(--wr-paper);
-  color: var(--wr-ink);
-  box-shadow: 0 0.4rem 0.9rem rgb(18 54 36 / 0.22);
-  rotate: 3deg;
-}
-.wr-sticker:nth-child(even) {
-  background: var(--wr-sticker-alt);
-  color: var(--wr-sticker-alt-fg);
-  rotate: -3deg;
-}
-.wr-sticker:nth-child(3n) {
-  rotate: 5deg;
-}
-.wr-sticker:first-child {
-  flex-basis: 100%;
-  max-width: 15rem;
-  background: var(--wr-klee);
-  color: var(--wr-paper);
-  rotate: -3deg;
-}
-.wr-sticker__value {
-  font-size: clamp(1.6rem, 6vmin, 2.2rem);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-.wr-sticker:first-child .wr-sticker__value {
-  font-size: clamp(2.6rem, 11vmin, 3.6rem);
-}
-.wr-sticker__label {
-  margin-top: 0.2rem;
-  font-size: 1rem;
-  font-weight: 800;
-}
-.wr-sticker:first-child .wr-sticker__label {
-  font-size: 1.2rem;
-}
-
-/* Cards: the winner as a big card, the others as tabs peeking out above it. */
-.wr-cards {
-  display: flex;
-  flex-direction: column-reverse;
-  align-items: center;
-  width: min(100%, 20rem);
-  margin: 0 auto;
-  padding: 0;
-  list-style: none;
-}
-.wr-card {
-  position: relative;
-  z-index: calc(var(--n) - var(--i));
-  display: flex;
-  align-items: baseline;
-  gap: 0.6rem;
-  width: calc(100% - var(--i) * 0.75rem);
-  min-width: 0;
-  margin-bottom: -0.5rem;
-  padding: 0.7rem 1rem 1.1rem;
-  border-radius: 0.9rem 0.9rem 0 0;
-  background: #d8f0e6;
-  color: var(--wr-ink);
-  box-shadow: 0 -0.2rem 0.6rem rgb(0 0 0 / 0.18);
-  rotate: calc(var(--i) * 1.5deg - 3deg);
-}
-.wr-card:first-child {
-  flex-direction: column;
-  align-items: stretch;
-  gap: 0.4rem;
-  width: 100%;
-  min-height: clamp(8.5rem, 22vh, 14rem);
-  margin-bottom: 0;
-  padding: 1.1rem 1.25rem;
-  border-radius: 1rem;
-  background: var(--wr-sand);
-  box-shadow: 0 0.9rem 1.9rem rgb(0 0 0 / 0.3);
-  rotate: 3deg;
-}
-.wr-card__top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.wr-card:not(:first-child) .wr-card__top {
-  display: contents;
-}
-.wr-card__icon {
-  flex: none;
-  width: 1.25rem;
-  height: 1.25rem;
-  align-self: center;
-}
-.wr-card:first-child .wr-card__icon {
-  width: 2.5rem;
-  height: 2.5rem;
-}
-.wr-card__pill {
-  padding: 0.3rem 0.75rem;
-  border-radius: 999px;
-  background: var(--wr-klee);
-  color: var(--wr-paper);
-  font-size: 0.9rem;
-  font-weight: 800;
-}
-.wr-card__value {
-  font-size: 1.25rem;
-  font-weight: 900;
-  font-variant-numeric: tabular-nums;
-}
-.wr-card:first-child .wr-card__value {
-  margin-top: auto;
-  font-size: clamp(2.8rem, 12vmin, 3.75rem);
-  letter-spacing: -0.03em;
-  line-height: 1;
-}
-.wr-card__label {
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 800;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.wr-card:first-child .wr-card__label {
-  font-size: 1.25rem;
-}
-
-/* Receipt: white, dashed rules, a torn zigzag edge. */
-.wr-receipt {
-  width: min(100%, 21rem);
-  rotate: 1.5deg;
-  filter: drop-shadow(0 0.7rem 1.2rem rgb(18 54 36 / 0.25));
-}
-.wr-receipt__paper {
-  display: flex;
-  flex-direction: column;
-  gap: 0.7rem;
-  padding: 1.35rem 1.25rem 2rem;
-  background: var(--wr-paper);
-  color: var(--wr-ink);
-  clip-path: polygon(
-    0 0,
-    100% 0,
-    100% 100%,
-    95% calc(100% - 0.6rem),
-    90% 100%,
-    85% calc(100% - 0.6rem),
-    80% 100%,
-    75% calc(100% - 0.6rem),
-    70% 100%,
-    65% calc(100% - 0.6rem),
-    60% 100%,
-    55% calc(100% - 0.6rem),
-    50% 100%,
-    45% calc(100% - 0.6rem),
-    40% 100%,
-    35% calc(100% - 0.6rem),
-    30% 100%,
-    25% calc(100% - 0.6rem),
-    20% 100%,
-    15% calc(100% - 0.6rem),
-    10% 100%,
-    5% calc(100% - 0.6rem),
-    0 100%
-  );
-}
-.wr-receipt__title {
-  margin: 0;
-  padding-bottom: 0.7rem;
-  border-bottom: 2px dashed #285040;
-  font-weight: 800;
-  text-align: center;
-}
-.wr-receipt__rows {
-  display: grid;
-  gap: 0.5rem;
-  margin: 0;
-}
-.wr-receipt__row {
-  display: flex;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 1rem;
-  font-weight: 700;
-}
-.wr-receipt__row dd {
-  margin: 0;
-  font-weight: 800;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.wr-receipt__row--total {
-  font-size: clamp(1.15rem, 4vmin, 1.4rem);
-  font-weight: 900;
-}
-.wr-receipt__row--total dd {
-  font-weight: 900;
-}
-.wr-receipt__row:not(.wr-receipt__row--total) + .wr-receipt__row--total {
-  padding-top: 0.6rem;
-  border-top: 2px dashed #285040;
-}
-.wr-receipt__small {
-  padding-top: 0.7rem;
-  border-top: 2px dashed #285040;
-  font-weight: 700;
-}
-.wr-receipt__small p {
-  margin: 0;
-}
-
-/* Collector's card for "Dein Typ". */
-.wr-typecard {
-  align-self: center;
-  width: min(100%, 16rem);
-  border-radius: 1.4rem;
-  overflow: hidden;
-  background: #b1e0c9;
-  color: var(--wr-ink);
-  box-shadow: 0 1.1rem 2.5rem rgb(0 0 0 / 0.35);
-  rotate: -3deg;
-}
-.wr-typecard__dots {
-  display: block;
-  width: 100%;
-  height: auto;
-  background: #d8f0e6;
-}
-.wr-dot--klee {
-  fill: var(--wr-klee);
-}
-.wr-dot--deep {
-  fill: #316049;
-}
-.wr-dot--ink {
-  fill: var(--wr-ink);
-}
-.wr-dot--sand {
-  fill: var(--wr-sand);
-}
-.wr-typecard__body {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
-  padding: 1rem 1.25rem 1.1rem;
-}
-.wr-typecard__title {
-  margin: 0;
-  font-size: clamp(1.6rem, 6vmin, 2rem);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-  hyphens: auto;
-}
-.wr-typecard__stats {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.5rem 0.9rem;
-  margin: 0;
-}
-.wr-typecard__stats div {
-  display: flex;
-  flex-direction: column-reverse;
-}
-.wr-typecard__stats dd {
-  margin: 0;
-  font-size: 1.4rem;
-  font-weight: 900;
-}
-.wr-typecard__stats dt,
-.wr-typecard__brand {
-  margin: 0;
-  color: #1f3f33;
-  font-size: 0.85rem;
-  font-weight: 700;
-}
-
-/* A calendar sheet next to its stickers. */
-.wr-pinboard {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 1.25rem;
-  width: 100%;
-}
-.wr-pinboard .wr-stickers {
-  flex: 1 1 9rem;
-  flex-direction: column;
-  align-items: flex-start;
-  width: auto;
-}
-.wr-pinboard .wr-sticker:first-child {
-  flex-basis: auto;
-  background: var(--wr-sticker-alt);
-  color: var(--wr-sticker-alt-fg);
-}
-.wr-pinboard .wr-sticker:nth-child(2) {
-  background: var(--wr-klee);
-  color: var(--wr-paper);
-}
-.wr-pinboard .wr-sticker:first-child .wr-sticker__value {
-  font-size: clamp(1.6rem, 6vmin, 2.2rem);
-}
-.wr-calendar {
-  position: relative;
-  display: flex;
-  flex-direction: column;
-  width: min(100%, 12rem);
-  padding-top: 0.8rem;
-  rotate: -3deg;
-}
-.wr-calendar__rings {
-  position: absolute;
-  top: 0;
-  left: 1rem;
-  right: 1rem;
-  height: 1.5rem;
-  background: radial-gradient(circle, var(--wr-ink) 0.35rem, transparent 0.4rem) 0 0 / 1.6rem 1.5rem
-    repeat-x;
-  z-index: 1;
-}
-.wr-calendar__head {
-  padding: 1rem 1rem 0.6rem;
-  border-radius: 0.6rem 0.6rem 0 0;
-  background: var(--wr-klee);
-  color: var(--wr-paper);
-  font-weight: 800;
-}
-.wr-calendar__value {
-  padding: 0.3rem 1rem 0.7rem;
-  border-radius: 0 0 0.6rem 0.6rem;
-  background: var(--wr-paper);
-  color: var(--wr-ink);
-  box-shadow: 0 0.6rem 1.4rem rgb(18 54 36 / 0.2);
-  font-size: clamp(3.5rem, 15vmin, 5rem);
-  font-weight: 900;
-  letter-spacing: -0.03em;
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-}
-
-/* Round rubber stamp. */
-.wr-stamp {
-  align-self: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  width: clamp(11rem, 50vmin, 14rem);
-  aspect-ratio: 1;
-  margin: 0;
-  border: 0.55rem solid var(--wr-klee);
-  border-radius: 50%;
-  color: var(--wr-klee);
-  font-weight: 800;
-  text-align: center;
-  rotate: -12deg;
-}
-[data-wrapped] :is([data-surface='ink'], [data-surface='deep']) .wr-stamp {
-  border-color: var(--wr-accent);
-  color: var(--wr-accent);
-}
-.wr-stamp__value {
-  font-size: clamp(2.2rem, 10vmin, 3rem);
-  font-weight: 900;
-  letter-spacing: -0.02em;
-  line-height: 1.05;
-}
-
-/* The 24-hour dial. */
-.wr-clock {
-  align-self: center;
-  width: min(15rem, 64vw);
-  height: auto;
-  rotate: -4deg;
-}
-.wr-clock__face {
-  fill: var(--wr-sand);
-}
-.wr-clock__spoke {
-  stroke: #316049;
-  stroke-width: 6;
-  stroke-linecap: round;
-}
-.wr-clock__spoke--marked {
-  stroke: var(--wr-klee);
-  stroke-width: 8;
-}
-.wr-clock__hour {
-  fill: var(--wr-ink);
-  font-size: 14px;
-  font-weight: 800;
-  text-anchor: middle;
-  dominant-baseline: central;
-}
-
-/* Short phones: the collage pieces shrink so a slide still fits without
-   scrolling. Last in the file, so it wins over the collage rules above. */
-@media (max-height: 760px) {
-  .wr-section {
-    padding-top: 3.75rem;
-    padding-bottom: 5.25rem;
+@media (prefers-reduced-motion: reduce) {
+  .wr-gear[data-spin],
+  .wr-button--start::after,
+  .wr-dots__dot,
+  .wr-heart--beat {
+    animation: none;
   }
-  .wr-display {
-    font-size: clamp(1.75rem, 6.5vmin, 3rem);
+  .wr-progress__fill,
+  .wr-choice,
+  .wr-lvcards > li {
+    transition: none;
   }
-  .wr-stickers {
-    gap: 0.6rem;
-    padding-top: 0.25rem;
-  }
-  .wr-sticker {
-    min-width: 0;
-    padding: 0.5rem 0.7rem 0.45rem;
-  }
-  .wr-sticker:first-child {
-    flex-basis: auto;
-  }
-  .wr-sticker__value,
-  .wr-sticker:first-child .wr-sticker__value {
-    font-size: 1.5rem;
-  }
-  .wr-sticker:first-child .wr-sticker__value {
-    font-size: 2rem;
-  }
-  .wr-sticker__label,
-  .wr-sticker:first-child .wr-sticker__label {
-    font-size: 0.9rem;
-  }
-  .wr-card {
-    padding-block: 0.45rem 0.9rem;
-  }
-  .wr-card:first-child {
-    min-height: 6rem;
-    padding-block: 0.8rem;
-  }
-  .wr-card:first-child .wr-card__icon {
-    width: 1.75rem;
-    height: 1.75rem;
-  }
-  .wr-card:first-child .wr-card__value {
-    font-size: 2.4rem;
-  }
-  .wr-typecard {
-    width: min(100%, 12.5rem);
-  }
-  .wr-typecard__body {
-    gap: 0.4rem;
-    padding: 0.7rem 0.9rem 0.8rem;
-  }
-  .wr-typecard__stats dd {
-    font-size: 1.1rem;
-  }
-  .wr-months {
-    height: 8.5rem;
-  }
-  .wr-calendar__value {
-    font-size: 3rem;
-  }
-  .wr-clock {
-    width: min(12rem, 55vw);
-  }
-  .wr-lead {
-    font-size: 1rem;
-  }
-  .wr-note {
-    font-size: 0.8rem;
-  }
-  .wr-bignumber__value {
-    font-size: 3.25rem;
-  }
-  .wr-typecard__dots {
-    height: 3.5rem;
-  }
-  .wr-card {
-    padding-block: 0.35rem 0.8rem;
-  }
-  .wr-months {
-    height: 7.5rem;
-  }
-  .wr-section__inner {
-    gap: 0.65rem;
+  .wr-choice:not([aria-disabled='true']):hover,
+  .wr-lvcards > li:hover {
+    translate: none;
   }
 }

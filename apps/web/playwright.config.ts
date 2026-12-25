@@ -16,6 +16,7 @@ import { defineConfig, devices } from '@playwright/test';
  */
 const PREVIEW = process.env.E2E_SERVE === 'preview';
 const DEV_HARNESS_URL = 'http://localhost:3010';
+const DEV_HARNESS_SPECS = /(notebook-card-click|kanban-drag)\.spec\.ts/;
 
 export default defineConfig({
   testDir: './tests/e2e',
@@ -54,15 +55,15 @@ export default defineConfig({
     {
       name: 'chromium',
       use: { ...devices['Desktop Chrome'] },
-      // The notebook-card harness is a source-module page (`/src/...` imports,
-      // no build entry), so it can only be served by the dev server.
-      testIgnore: PREVIEW ? /notebook-card-click\.spec\.ts/ : undefined,
+      // These harnesses are source-module pages (`/src/...` imports, no build
+      // entry), so they can only be served by the dev server.
+      testIgnore: PREVIEW ? DEV_HARNESS_SPECS : undefined,
     },
     ...(PREVIEW
       ? [
           {
             name: 'chromium-dev-harness',
-            testMatch: /notebook-card-click\.spec\.ts/,
+            testMatch: DEV_HARNESS_SPECS,
             use: { ...devices['Desktop Chrome'], baseURL: DEV_HARNESS_URL },
           },
         ]

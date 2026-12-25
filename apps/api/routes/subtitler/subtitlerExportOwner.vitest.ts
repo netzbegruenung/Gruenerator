@@ -21,6 +21,8 @@ vi.mock('../../services/subtitler/tusService.js', () => ({
   getFilePathFromUploadId: (id: string) => `/tmp/${id}`,
   getOriginalFilename: async () => 'clip.mp4',
   scheduleImmediateCleanup: vi.fn(),
+  isUploadOwnedBy: async () => true,
+  recordJobOwner: vi.fn(),
 }));
 vi.mock('../../utils/redis/index.js', () => ({ redisClient: { get: vi.fn(), set: vi.fn() } }));
 vi.mock('../../utils/logger.js', () => ({

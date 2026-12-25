@@ -2,7 +2,7 @@
   "expo": {
     "name": "Grünerator",
     "slug": "gruenerator",
-    "version": "1.7.3",
+    "version": "1.7.9",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
@@ -14,6 +14,14 @@
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "de.gruenerator.app",
+      "appleTeamId": "P74W7SGX8R",
+      "entitlements": {
+        "keychain-access-groups": [
+          "$(AppIdentifierPrefix)de.gruenerator.app",
+          "$(AppIdentifierPrefix)de.gruenerator.app.push"
+        ]
+      },
+      "appStoreUrl": "https://apps.apple.com/app/id6740809955",
       "infoPlist": {
         "CFBundleAllowMixedLocalizations": true,
         "ITSAppUsesNonExemptEncryption": false,
@@ -25,10 +33,12 @@
           "UIInterfaceOrientationLandscapeLeft",
           "UIInterfaceOrientationLandscapeRight"
         ]
-      }
+      },
+      "associatedDomains": ["applinks:gruenerator.eu"]
     },
     "android": {
       "package": "de.gruenerator.app",
+      "playStoreUrl": "https://play.google.com/store/apps/details?id=de.gruenerator.app",
       "predictiveBackGestureEnabled": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive-icon.png",
@@ -41,6 +51,28 @@
           "data": [
             {
               "scheme": "gruenerator"
+            }
+          ],
+          "category": ["BROWSABLE", "DEFAULT"]
+        },
+        {
+          "action": "VIEW",
+          "autoVerify": true,
+          "data": [
+            {
+              "scheme": "https",
+              "host": "gruenerator.eu",
+              "pathPrefix": "/join-group/"
+            },
+            {
+              "scheme": "https",
+              "host": "gruenerator.eu",
+              "path": "/projekte"
+            },
+            {
+              "scheme": "https",
+              "host": "gruenerator.eu",
+              "path": "/marktplatz"
             }
           ],
           "category": ["BROWSABLE", "DEFAULT"]
@@ -80,8 +112,14 @@
               {
                 "fontFamily": "PT Sans",
                 "fontDefinitions": [
-                  { "path": "./assets/fonts/PTSans-Regular.ttf", "weight": 400 },
-                  { "path": "./assets/fonts/PTSans-Bold.ttf", "weight": 700 }
+                  {
+                    "path": "./assets/fonts/PTSans-Regular.ttf",
+                    "weight": 400
+                  },
+                  {
+                    "path": "./assets/fonts/PTSans-Bold.ttf",
+                    "weight": 700
+                  }
                 ]
               }
             ]
@@ -92,6 +130,8 @@
         }
       ],
       "expo-notifications",
+      "@bacons/apple-targets",
+      "./plugins/withFcmNoAutoInit.js",
       "expo-speech-recognition",
       "./plugins/withMediaCapabilities.js",
       "./plugins/withLargeHeap.js",

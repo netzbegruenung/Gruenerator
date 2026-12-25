@@ -60,7 +60,7 @@ export function SharepicVariantStack({ data, bloomAnchor = null }: SharepicVaria
       <div className="mb-3 space-y-3">
         {variants.map((variant) =>
           variant.pages && variant.pages.length > 0 ? (
-            <SliderDeckCard key={variant.id} variant={variant} />
+            <SliderDeckCard key={variant.id} variant={variant} bloomAnchor={bloomAnchor} />
           ) : (
             <SharepicVariantCard key={variant.id} variant={variant} bloomAnchor={bloomAnchor} />
           )

@@ -68,6 +68,8 @@ interface ListRowProps {
   /** Text-only row for short pickers (the notebook answer mode): no icon
    *  badge, a smaller title and value. */
   dense?: boolean;
+  /** `dense` only: title in normal weight. The body font has no 500, it renders bold. */
+  quiet?: boolean;
 }
 
 export function ListRow({
@@ -78,6 +80,7 @@ export function ListRow({
   value,
   valueLines = 1,
   dense = false,
+  quiet = false,
   onPress,
   selected,
   last,
@@ -139,7 +142,12 @@ export function ListRow({
           {/* shrink + numberOfLines on the title alone: a long title must give
               way to the badge, not push it off the row. */}
           <Text
-            style={[styles.title, dense && styles.titleDense, { color: tint }]}
+            style={[
+              styles.title,
+              dense && styles.titleDense,
+              quiet && styles.titleQuiet,
+              { color: tint },
+            ]}
             numberOfLines={1}
           >
             {title}
@@ -162,50 +170,6 @@ export function ListRow({
         ) : null}
       </View>
       {trailing()}
-    </Pressable>
-  );
-}
-
-/**
- * A row that is a button: centred text, no icon, no chevron — „Website löschen“, „Offline nehmen“.
- * iOS draws actions in a grouped list this way, so they don't read as navigation.
- */
-export function ListButtonRow({
-  title,
-  onPress,
-  destructive,
-  disabled,
-  last,
-}: {
-  title: string;
-  onPress: () => void;
-  destructive?: boolean;
-  disabled?: boolean;
-  last?: boolean;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.buttonRow,
-        !last && { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled: !!disabled }}
-    >
-      <Text
-        style={[
-          styles.buttonRowText,
-          { color: destructive ? colors.error[600] : colors.primary[600] },
-        ]}
-      >
-        {title}
-      </Text>
     </Pressable>
   );
 }
@@ -256,6 +220,9 @@ const styles = StyleSheet.create({
   titleDense: {
     fontSize: 15,
     fontWeight: '500',
+  },
+  titleQuiet: {
+    fontWeight: '400',
   },
   titleBadge: {
     paddingHorizontal: 6,

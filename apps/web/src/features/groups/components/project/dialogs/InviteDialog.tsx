@@ -1,14 +1,5 @@
 import { useRegenerateJoinToken } from '@gruenerator/shared/groups';
-import {
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  useAnnouncement,
-} from '@gruenerator/ui';
+import { Button, Dialog, DialogFooter, DialogFrame, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 import { HiOutlineLink, HiX } from 'react-icons/hi';
 
@@ -99,13 +90,11 @@ export function InviteDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-[28rem]">
-        <DialogHeader>
-          <DialogTitle>Einladen</DialogTitle>
-          <DialogDescription>
-            Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt.
-          </DialogDescription>
-        </DialogHeader>
+      <DialogFrame
+        title="Einladen"
+        description="Eingeladene erhalten eine E-Mail mit einem Beitrittslink zu diesem Projekt."
+        className="sm:max-w-[28rem]"
+      >
         <div className="flex flex-col gap-xs">
           <div className="flex flex-wrap items-center gap-1.5 rounded-md border border-grey-300 dark:border-grey-600 bg-background px-sm py-xs focus-within:ring-2 focus-within:ring-primary-500/20 focus-within:border-primary-500">
             {emails.map((email) => (
@@ -192,7 +181,7 @@ export function InviteDialog({
             {inviteToGroup.isPending ? 'Wird gesendet...' : 'Einladen'}
           </Button>
         </DialogFooter>
-      </DialogContent>
+      </DialogFrame>
     </Dialog>
   );
 }

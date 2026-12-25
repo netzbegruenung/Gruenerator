@@ -74,6 +74,14 @@ export function buildVideoProjectSlug(title: string, suffix: string): string {
 }
 
 /**
+ * Chatbot variant of {@link buildNotebookSlug}: `<slugified-name>-<suffix>` with a "chatbot"
+ * fallback. Public address `grsites.de/bot/<slug>`; resolution reuses {@link extractSlugSuffix}.
+ */
+export function buildChatbotSlug(name: string, suffix: string): string {
+  return `${slugifyName(name, 'chatbot')}-${suffix}`;
+}
+
+/**
  * Chat-thread variant of {@link buildNotebookSlug}: `<slugified-title>-<suffix>`
  * with a "chat" fallback for untitled threads. Resolution reuses the shared
  * {@link extractSlugSuffix}.

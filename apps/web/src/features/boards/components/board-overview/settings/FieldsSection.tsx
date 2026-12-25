@@ -1,14 +1,17 @@
+import { withExplicitBoardDone } from '@gruenerator/shared/utils';
 import { Button, Input, useConfirm } from '@gruenerator/ui';
 import { memo, useCallback, useState } from 'react';
 import { FiLock, FiPlus, FiTrash2 } from 'react-icons/fi';
 
+import { FIELD_IDS } from '../../../types';
 import { LABEL_COLORS } from '../../../utils/boardDefaults';
 
 import {
   ADDABLE_TYPES,
   HIDDEN_FIELD_IDS,
   TYPE_LABEL,
-  isSystemField,
+  isDeletableField,
+  isLockedField,
   rand,
   slug,
 } from './fieldHelpers';
@@ -69,7 +72,8 @@ export const FieldsSection = memo(function FieldsSection({
             <FieldRow
               key={field.id}
               field={field}
-              locked={isSystemField(field)}
+              locked={isLockedField(field)}
+              deletable={isDeletableField(field)}
               onRename={(name) => updateField(field.id, { name })}
               onDelete={() => removeField(field.id)}
               onOptionsChange={(opts) => handleOptionChange(field, opts)}
@@ -114,6 +118,7 @@ export const FieldsSection = memo(function FieldsSection({
 interface FieldRowProps {
   field: Field;
   locked: boolean;
+  deletable: boolean;
   onRename: (name: string) => void;
   onDelete: () => void;
   onOptionsChange: (options: SelectOption[]) => void;
@@ -122,6 +127,7 @@ interface FieldRowProps {
 const FieldRow = memo(function FieldRow({
   field,
   locked,
+  deletable,
   onRename,
   onDelete,
   onOptionsChange,
@@ -163,7 +169,7 @@ const FieldRow = memo(function FieldRow({
         <span className="text-[10px] uppercase tracking-wide text-grey-400">
           {TYPE_LABEL[field.type] ?? field.type}
         </span>
-        {locked ? (
+        {!deletable ? (
           <FiLock size={12} className="text-muted-foreground" title="Systemfeld" />
         ) : (
           <button
@@ -195,7 +201,10 @@ const FieldRow = memo(function FieldRow({
                 onBlur={(e) => {
                   const v = e.target.value.trim();
                   if (v && v !== opt.name) {
-                    onOptionsChange(options.map((o) => (o.id === opt.id ? { ...o, name: v } : o)));
+                    // Status: freeze the done column first, an old board knows it by name only (#6680).
+                    const base =
+                      field.id === FIELD_IDS.STATUS ? withExplicitBoardDone(options) : options;
+                    onOptionsChange(base.map((o) => (o.id === opt.id ? { ...o, name: v } : o)));
                   }
                 }}
                 className="flex-1 bg-transparent text-sm text-foreground outline-none"

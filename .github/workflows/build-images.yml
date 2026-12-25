@@ -4,7 +4,6 @@ on:
   push:
     branches:
       - master
-      - test-branch
     paths:
       - 'apps/**'
       - 'services/**'
@@ -38,8 +37,7 @@ on:
       - '.github/workflows/build-images.yml'
   # Sunday 03:00 UTC: rebuild every image so base-image patches (node:22-*,
   # python:3.12-slim) reach the registry without waiting for a code push.
-  # Test picks the images up via Watchtower; prod rollout stays manual
-  # (docs/CLAUDE-deployment.md).
+  # Prod rollout stays manual (docs/CLAUDE-deployment.md).
   schedule:
     - cron: '0 3 * * 0'
   workflow_dispatch:
@@ -137,8 +135,7 @@ jobs:
           fetch-depth: 2
 
       # Resolve the paths-filter base to a REAL commit SHA. For the
-      # workflow_dispatch case (the beta rebuild kicked off by
-      # sync-test-branch.yml, where `before` is empty): instead of the
+      # workflow_dispatch case (where `before` is empty): instead of the
       # literal `<sha>^` — which paths-filter can't `git fetch` (fatal: invalid
       # refspec, breaking every dispatch build) — resolve the first parent to a
       # full SHA locally (present at fetch-depth: 2).
@@ -166,7 +163,7 @@ jobs:
               echo "sha=$before" >> "$GITHUB_OUTPUT"
             fi
           else
-            # workflow_dispatch (beta rebuild): resolve the first parent to a full
+            # workflow_dispatch: resolve the first parent to a full
             # SHA instead of the un-fetchable `<sha>^`.
             echo "sha=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
           fi
@@ -175,8 +172,6 @@ jobs:
         id: filter
         with:
           # Last successful build / pre-push SHA (push) or first-parent SHA (dispatch) — see diffbase.
-          # For a sync merge the first parent is the previous tip, so the whole
-          # incoming master delta is diffed and the right images get built.
           base: ${{ steps.diffbase.outputs.sha }}
           # `install` lists the root files every node image copies before
           # `pnpm install`; they decide what the install does, so a change to
@@ -226,6 +221,12 @@ jobs:
               - 'packages/contracts/**'
               - 'packages/query/**'
               - 'packages/sites-design/**'
+              - 'apps/gruen-o-mat/**'
+              - 'packages/chat/**'
+              - 'packages/voice/**'
+              - 'packages/ui/**'
+              - 'packages/collab/**'
+              - 'apps/web/src/assets/fonts/**'
               - *install
               - *tsconfig
             hocuspocus:
@@ -265,19 +266,86 @@ jobs:
             doku:
               - 'documentation/**'
               - *install
-  build-web:
+  # The same frontend as a signed package for the installed desktop app
+  # (apps/web/scripts/pack-desktop-ota.mjs). Its own job, so the signing key never comes
+  # near an image layer. Master only: that is what gets deployed.
+  desktop-ota:
     needs: detect-changes
     if: >
-      needs.detect-changes.outputs.web == 'true' ||
-      github.event.inputs.force_all == 'true' ||
-      github.event_name == 'schedule' ||
-      github.event.inputs.build_web == 'true'
+      github.ref == 'refs/heads/master' && (
+        needs.detect-changes.outputs.web == 'true' ||
+        github.event.inputs.force_all == 'true' ||
+        github.event_name == 'schedule' ||
+        github.event.inputs.build_web == 'true'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @gruenerator/desktop... --filter @gruenerator/web...
+
+      # The build the app itself embeds (beforeBuildCommand in tauri.conf.json).
+      - name: Build the desktop frontend
+        env:
+          TAURI_ENV_PLATFORM: desktop
+          VITE_API_BASE_URL: https://gruenerator.eu/api
+        run: pnpm --filter @gruenerator/web build:app
+
+      # A key of its own: the one of the app updater signs whole apps.
+      - name: Pack and sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.DESKTOP_OTA_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.DESKTOP_OTA_SIGNING_KEY_PASSWORD }}
+        run: node apps/web/scripts/pack-desktop-ota.mjs "$RUNNER_TEMP/desktop-ota"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-ota
+          path: ${{ runner.temp }}/desktop-ota
+          retention-days: 1
+          compression-level: 0
+
+  build-web:
+    needs: [detect-changes, desktop-ota]
+    # Also without a desktop package: a failed one must not hold back the web app.
+    if: >
+      !cancelled() && (
+        needs.detect-changes.outputs.web == 'true' ||
+        github.event.inputs.force_all == 'true' ||
+        github.event_name == 'schedule' ||
+        github.event.inputs.build_web == 'true'
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
       packages: write
     steps:
       - uses: actions/checkout@v7
+
+      # Empty on PRs and when the job above failed: the image then carries no
+      # package, and installed apps keep the frontend they have.
+      - name: Prepare the desktop package directory
+        run: mkdir -p "$RUNNER_TEMP/desktop-ota"
+
+      - name: Fetch the desktop package
+        if: needs.desktop-ota.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: desktop-ota
+          path: ${{ runner.temp }}/desktop-ota
 
       - name: Login to Docker Hub
         # Dependabot PRs see only Dependabot secrets; they pull anonymously.
@@ -316,6 +384,7 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
+          build-contexts: desktop-ota=${{ runner.temp }}/desktop-ota
           load: true
           tags: smoke-web:ci
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-web:buildcache
@@ -351,6 +420,7 @@ jobs:
         with:
           context: .
           file: apps/web/Dockerfile
+          build-contexts: desktop-ota=${{ runner.temp }}/desktop-ota
           push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
@@ -867,119 +937,6 @@ jobs:
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-doku:buildcache
           cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-doku:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
-
-  # test-branch mirrors master (sync-test-branch.yml), and its images are built
-  # with the same build args. Rebuilding them after every sync produced the
-  # same images a second time, ~9 min per merge. Instead, once master's images
-  # are pushed, `:test-branch` is pointed at them — if test-branch carries
-  # nothing of its own. When it does, sync-test-branch.yml still dispatches a
-  # real build, and this job leaves the tags alone.
-  #
-  # All seven images, not just the ones this run built: a later master commit
-  # without image changes runs no build, so this is the run that has to bring
-  # test-branch level. Runs are serialized per ref, so `:master` already holds
-  # every earlier merge.
-  promote-test-branch:
-    needs:
-      [
-        build-web,
-        build-api,
-        build-hocuspocus,
-        build-gruen-o-mat,
-        build-nlp,
-        build-browser-agent,
-        build-reel-render,
-        build-canvas-render,
-        build-doku,
-      ]
-    if: >-
-      always() &&
-      github.ref == 'refs/heads/master' && github.event_name != 'pull_request' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled')
-    runs-on: ubuntu-latest
-    permissions:
-      contents: read
-      packages: write
-      actions: read
-    env:
-      GH_TOKEN: ${{ github.token }}
-      REPO: ${{ github.repository }}
-    steps:
-      # sync-test-branch.yml usually lands within a minute, long before the
-      # builds are done; the wait covers a queued sync. Only a test-branch that
-      # contains this commit and whose tree equals the master commit it
-      # mirrors gets the master images.
-      - name: Check that test-branch mirrors this commit
-        id: mirror
-        run: |
-          contains() { case $(gh api "repos/$REPO/compare/$1...$2" --jq .status) in identical | ahead) return 0 ;; esac; return 1; }
-          tree() { gh api "repos/$REPO/commits/$1" --jq .commit.tree.sha; }
-
-          for _ in $(seq 40); do
-            if contains "$GITHUB_SHA" test-branch; then
-              head=$(gh api "repos/$REPO/commits/test-branch" --jq .sha)
-              # A sync merge has the master commit as its last parent; a
-              # fast-forward is a master commit itself.
-              if contains "$head" master; then
-                mirrored=$head
-              else
-                mirrored=$(gh api "repos/$REPO/commits/$head" --jq '.parents[-1].sha')
-              fi
-              if [ "$(tree "$head")" = "$(tree "$mirrored")" ] && contains "$GITHUB_SHA" "$mirrored"; then
-                echo "test-branch $head mirrors master $mirrored — promoting."
-                echo "head=$head" >> "$GITHUB_OUTPUT"
-              else
-                echo "test-branch $head carries its own changes — sync-test-branch.yml builds it."
-              fi
-              exit 0
-            fi
-            sleep 15
-          done
-          echo "::warning::test-branch did not pick up $GITHUB_SHA within 10 minutes (sync conflict or queued). Its images were not promoted."
-
-      # A test-branch build dispatched by an earlier sync (when test-branch
-      # still carried changes of its own) runs in its own concurrency group.
-      # Finishing after the retag, it would put the older image back on
-      # `:test-branch`. So it goes first.
-      - name: Wait for running test-branch builds
-        if: steps.mirror.outputs.head
-        run: |
-          for _ in $(seq 120); do
-            running=$(gh api "repos/$REPO/actions/workflows/build-images.yml/runs?branch=test-branch&per_page=20" \
-              --jq '[.workflow_runs[] | select(.status != "completed")] | length')
-            [ "$running" -eq 0 ] && exit 0
-            echo "$running test-branch build(s) still running — waiting."
-            sleep 15
-          done
-          echo "::error::test-branch builds still running after 30 minutes — not retagging over them."
-          exit 1
-
-      - name: Login to GitHub Container Registry
-        if: steps.mirror.outputs.head
-        uses: docker/login-action@v4.8.0
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      # Same tags a test-branch build would set: the branch tag the test
-      # server pulls, and the short SHA of the test-branch commit.
-      - name: Point test-branch tags at the master images
-        if: steps.mirror.outputs.head
-        env:
-          HEAD_SHA: ${{ steps.mirror.outputs.head }}
-        run: |
-          failed=0
-          for image in web api hocuspocus gruen-o-mat nlp browser-agent reel-render canvas-render doku; do
-            ref="$IMAGE_PREFIX-$image"
-            if docker buildx imagetools create -t "$ref:test-branch" -t "$ref:${HEAD_SHA:0:7}" "$ref:master"; then
-              echo "$image: :test-branch → :master"
-            else
-              echo "::error::$image: retag failed"
-              failed=1
-            fi
-          done
-          exit $failed
 
   summary:
     needs:

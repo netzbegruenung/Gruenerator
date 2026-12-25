@@ -35,6 +35,20 @@ export const recurringTaskSchema = z.object({
   delivery: recurringTaskDeliverySchema,
   /** Whether a completed run additionally notifies the user by email. */
   emailNotify: z.boolean(),
+  /**
+   * Opt-in for background writes: when true, create-type confirm actions
+   * (e.g. `boards_tasks` add_card) execute directly in the headless run
+   * instead of being refused for lack of a confirmable thread. Deletes,
+   * shares and publishes stay refused. Additiv — ältere Clients sehen false.
+   */
+  allowWrites: z.boolean().optional(),
+  /**
+   * Opt-in, only meaningful for delivery 'thread': every run continues the same
+   * chat (and reads what the person wrote there) instead of opening a new one.
+   * Additiv und bewusst kein neuer `delivery`-Wert — ausgelieferte Apps prüfen
+   * das Enum. Ältere Server/Clients: fehlt = false.
+   */
+  continueThread: z.boolean().optional(),
   recurrence: scheduleRecurrenceSchema,
   timezone: z.string(),
   enabled: z.boolean(),
@@ -58,17 +72,22 @@ export type RecurringTask = z.infer<typeof recurringTaskSchema>;
 /** Cap of a task's instruction — shared with the builders. */
 export const MAX_RECURRING_TASK_INSTRUCTION = 4000;
 
-export const createRecurringTaskBodySchema = z.object({
+/** The fields without defaults — PATCH must not invent values (see below). */
+const recurringTaskFieldsSchema = z.object({
   title: z.string().min(1).max(120),
   instruction: z.string().min(1).max(MAX_RECURRING_TASK_INSTRUCTION),
   agentIdentifier: z.string().max(64).nullish(),
   groupId: z.string().uuid().nullish(),
-  delivery: recurringTaskDeliverySchema.default('document'),
-  emailNotify: z.boolean().default(true),
+  delivery: recurringTaskDeliverySchema,
+  emailNotify: z.boolean(),
+  /** Background runs may execute create-type writes directly (default: refuse). */
+  allowWrites: z.boolean(),
+  /** Continue one chat across runs (delivery 'thread' only, default: new chat). */
+  continueThread: z.boolean(),
   recurrence: scheduleRecurrenceSchema,
-  timezone: z.string().min(1).default('Europe/Berlin'),
-  locale: z.string().default('de-DE'),
-  enabled: z.boolean().default(true),
+  timezone: z.string().min(1),
+  locale: z.string(),
+  enabled: z.boolean(),
   /** Letzter möglicher Lauf (ISO mit Zeitzone); null/fehlt → läuft unbegrenzt. */
   endsAt: z
     .string()
@@ -76,10 +95,26 @@ export const createRecurringTaskBodySchema = z.object({
     .refine((v) => Date.parse(v) > Date.now(), { message: 'Das Ende muss in der Zukunft liegen.' })
     .nullish(),
 });
+
+export const createRecurringTaskBodySchema = recurringTaskFieldsSchema.extend({
+  delivery: recurringTaskFieldsSchema.shape.delivery.default('document'),
+  emailNotify: recurringTaskFieldsSchema.shape.emailNotify.default(true),
+  allowWrites: recurringTaskFieldsSchema.shape.allowWrites.default(false),
+  continueThread: recurringTaskFieldsSchema.shape.continueThread.default(false),
+  timezone: recurringTaskFieldsSchema.shape.timezone.default('Europe/Berlin'),
+  locale: recurringTaskFieldsSchema.shape.locale.default('de-DE'),
+  enabled: recurringTaskFieldsSchema.shape.enabled.default(true),
+});
 export type CreateRecurringTaskBody = z.infer<typeof createRecurringTaskBodySchema>;
 
-/** PATCH: every field optional (enable/disable or edit an existing task). */
-export const updateRecurringTaskBodySchema = createRecurringTaskBodySchema.partial();
+/**
+ * PATCH: every field optional (enable/disable or edit an existing task). Built
+ * from the fields WITHOUT defaults: Zod 4 still applies a default inside
+ * `.partial()`, so `{ enabled: false }` used to arrive as "delivery document,
+ * no writes, …" and pausing a task reset its settings. It would also let an app
+ * that does not know `continueThread` switch it off with every edit.
+ */
+export const updateRecurringTaskBodySchema = recurringTaskFieldsSchema.partial();
 export type UpdateRecurringTaskBody = z.infer<typeof updateRecurringTaskBodySchema>;
 
 // ── Run history ────────────────────────────────────────────────────────────────

@@ -17,7 +17,7 @@ import { reviewSharepic } from '../../../services/sharepicCreator/review.js';
 import { resolveLoopSharepicTarget } from '../services/sharepicLoopTarget.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
-import type { ClientToolRequestResolver } from '../services/agenticLoop/clientToolGate.js';
+import type { ClientToolRequest } from '../services/agenticLoop/clientToolGate.js';
 
 export const CHECK_SHAREPIC_TOOL = 'check_sharepic';
 export const RENDER_SHAREPIC_CLIENT_TOOL = 'render_sharepic';
@@ -45,7 +45,7 @@ export async function resolveCheckSharepicRender(
   threadId: string | null,
   state: Pick<ChatGraphState, 'currentSharepic'>,
   args: Record<string, unknown>
-): ReturnType<ClientToolRequestResolver> {
+): Promise<ClientToolRequest> {
   const variantId = typeof args.variantId === 'string' && args.variantId ? args.variantId : null;
   const target = threadId
     ? await resolveLoopSharepicTarget(threadId, state.currentSharepic, variantId)

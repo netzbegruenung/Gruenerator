@@ -194,27 +194,3 @@ export const selectFormattedDuration = (state: SubtitleEditorStore): string => {
   const secs = Math.floor(state.duration % 60);
   return `${mins}:${secs.toString().padStart(2, '0')}`;
 };
-
-/**
- * Selector for checking if there are segments to display
- */
-export const selectHasSegments = (state: SubtitleEditorStore): boolean => {
-  return state.segments.length > 0;
-};
-
-/**
- * Selector for checking if project is loaded
- */
-export const selectIsProjectLoaded = (state: SubtitleEditorStore): boolean => {
-  return state.projectId !== null;
-};
-
-/**
- * Selector for getting segment by ID
- */
-export const selectSegmentById = (
-  state: SubtitleEditorStore,
-  segmentId: number
-): SubtitleSegment | undefined => {
-  return state.segments.find((s) => s.id === segmentId);
-};

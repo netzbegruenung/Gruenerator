@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
+import { NoTextExtractedError } from '../../OcrService/errors.js';
+
 import { DocumentReadError, NO_TEXT_MESSAGE, processingErrorMessage } from './processingError.js';
 
 describe('processingErrorMessage', () => {
@@ -29,6 +31,10 @@ describe('processingErrorMessage', () => {
         new Error('Mistral OCR extraction failed: No text extracted from document')
       )
     ).toBe(NO_TEXT_MESSAGE);
+  });
+
+  it('erkennt den OCR-Befund „kein Text" am Typ', () => {
+    expect(processingErrorMessage(new NoTextExtractedError())).toBe(NO_TEXT_MESSAGE);
   });
 
   it('fällt bei Nicht-Errors nicht um', () => {

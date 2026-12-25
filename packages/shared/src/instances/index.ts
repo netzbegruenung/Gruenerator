@@ -184,6 +184,16 @@ export interface InstanceDefinition {
    * default, in both directions.
    */
   pandaTierDefault?: true;
+  /**
+   * Ausnahme von der DE-Modellkosten-Regel (Plan
+   * `docs/superpowers/plans/2026-12-15-de-modellkosten.md`): auf dieser Instanz
+   * gelten die bisherigen Modelle, Automatiken und Ausweichwege unverändert —
+   * auch für deutsche Accounts. Exklusiv bei `bgst` gesetzt; das unbegrenzte
+   * Bäume-Budget taugt nicht als Kennzeichen, weil es auch lokal gilt, und die
+   * feste Locale `de-DE` nicht, weil sie serverseitig ohnehin ausgewertet wird.
+   * Serverseitig über `CURRENT_INSTANCE` aus `apps/api/config/instance.ts`.
+   */
+  modelCostExempt?: true;
 }
 
 /**
@@ -219,7 +229,6 @@ export const INSTANCES = [
     hosts: ['bgst.gruenerator.eu'],
     channels: ['stable'],
     hide: {
-      toolIds: ['canvas-vorlagen', 'reels-untertitel', 'vorlagen', 'tool-vorlagen', 'tool-reel'],
       // The Bundesgeschäftsstelle works on the federal level: the twelve
       // Landesverband notebooks and the Austrian ones are noise here. By
       // category, not by id, so a new Landesverband inherits the rule — and the
@@ -229,9 +238,6 @@ export const INSTANCES = [
       // collections, so these notebooks showed "0 Dokumente". Drop it once bgst
       // reads content from the shared Qdrant (#4875 plus the Salt rollout).
       notebookCategories: ['landesebene', 'oesterreich', 'parlamente'],
-      // The Reel tools are hidden above; leaving the recipe would offer a text
-      // form for a tool this instance does not have.
-      skillMentions: ['reel'],
     },
     defaultRole: { ebeneId: 'bund', rolle: 'Mitarbeiter*in Bundesgeschäftsstelle' },
     offeredRoles: {
@@ -244,6 +250,7 @@ export const INSTANCES = [
     heroGreeting: 'Willkommen zur Bgst-KI, @Vorname',
     treeAllowance: 'unlimited',
     pandaTierDefault: true,
+    modelCostExempt: true,
   },
   {
     id: 'local',
@@ -415,4 +422,14 @@ export function isPandaTierDefaultOn(instanceId: InstanceId): boolean {
 /** Does this instance meter the daily "Bäume" budget at all? */
 export function hasUnlimitedTrees(instanceId: InstanceId): boolean {
   return getInstance(instanceId).treeAllowance === 'unlimited';
+}
+
+/**
+ * Ist diese Instanz von der DE-Modellkosten-Regel ausgenommen? Nur `bgst`
+ * trägt das Merkmal — dort gelten die bisherigen Modell-Automatiken auch für
+ * deutsche Accounts. Überall sonst (production, beta, local) greift die Regel
+ * für Konten mit Länderzuordnung DE.
+ */
+export function isModelCostExempt(instanceId: InstanceId): boolean {
+  return getInstance(instanceId).modelCostExempt === true;
 }

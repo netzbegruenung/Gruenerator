@@ -21,6 +21,7 @@ import {
 import { addressesThreadImage } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { SYSTEM_TOOL_INTENTS } from '../../../services/mcp/connectorAdapters.js';
 import { createLogger } from '../../../utils/logger.js';
+import { isComputerUseTurn } from '../agents/computerUseClientTool.js';
 import { getPipelineAgent } from '../agents/pipelines/index.js';
 import { isTabelleAuswertenMountable } from '../agents/tabelleAuswertenTool.js';
 import { isAgenticLoopEnabled } from '../services/agenticLoop/flags.js';
@@ -106,7 +107,9 @@ export function runRoutingStage({
   // Ein Turn aus der KI-Seitenleiste des Sites-Editors geht immer in die
   // Schleife, wo die Website-Werkzeuge hängen (`hasSiteScope` in `turnPlan`):
   // „schreib den Über-mich-Text neu" ist dort eine Änderung, kein Textauftrag.
-  const proposedIntent = classifiedState.siteScope ? 'agentic' : classifiedState.intent;
+  // Der Website-Assistent (/sites/erstellen) genauso: dort entsteht die Website im Gespräch.
+  const siteTurn = classifiedState.siteScope != null || classifiedState.siteCreate === true;
+  const proposedIntent = siteTurn ? 'agentic' : classifiedState.intent;
 
   const pipelineAgent = getPipelineAgent(classifiedState.agentConfig?.identifier);
 
@@ -139,7 +142,7 @@ export function runRoutingStage({
     mentionPinnedArtifactKind: classifiedState.mentionPinnedArtifactKind ?? null,
     agenturaCreateOrder: classifiedState.agenturaCreateOrder === true,
     hasMcpScope: classifiedState.mcpServerScope != null,
-    hasSiteScope: classifiedState.siteScope != null,
+    hasSiteScope: siteTurn,
     isCompound,
     // A chosen notebook keeps the turn single-pass, on EVERY agent — only
     // `searchNode` retrieves notebook content, and no loop tool can address a
@@ -162,6 +165,7 @@ export function runRoutingStage({
     // Loop, und eine Tabellenfrage landet oft als `compute` im Einzeldurchlauf.
     // Dasselbe Prädikat wie Katalog und Prompt (Person, Schalter, Client-Fähigkeit).
     isTabularAnalysisTurn: isTabelleAuswertenMountable(classifiedState),
+    isComputerUseTurn: isComputerUseTurn(classifiedState),
     classifierContradictedResearch: classifiedState.classifierContradictedResearch === true,
     // Same question the classifier's Tier 3.5 asks, asked again here because a
     // turn can reach this gate without having passed that tier (confident

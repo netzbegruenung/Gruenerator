@@ -1,10 +1,43 @@
 import { motion } from 'motion/react';
 import { type ReactNode } from 'react';
 
-import { ENTER } from '../engine/motion';
+import { ENTER, STAGGER } from '../engine/motion';
 import { MADE_NOTE, SINCE_NOTE, WORKS_NOTE, YEAR_NOTE } from '../format';
 
 import { CountUp } from './CountUp';
+
+/**
+ * The two halves of a slide: words (`children`) and the picture (`art`).
+ * Wide screens set them side by side; on a phone both halves dissolve into
+ * one column, where the picture sits under the headline (`wrapped.css`,
+ * "Stage").
+ */
+export function Stage({ children, art }: { children: ReactNode; art?: ReactNode }) {
+  return (
+    <div className="wr-stage">
+      <motion.div variants={STAGGER} className="wr-copy">
+        {children}
+      </motion.div>
+      {art && (
+        <motion.div variants={STAGGER} className="wr-art">
+          {art}
+        </motion.div>
+      )}
+    </div>
+  );
+}
+
+/** A short pointer next to the picture ("Das bist du"). Says nothing the slide needs. */
+export function Callout({ children }: { children: ReactNode }) {
+  return (
+    <motion.p variants={ENTER.pop} className="wr-callout">
+      <svg viewBox="0 0 44 28" aria-hidden="true">
+        <path d="M40 24C30 24 22 18 20 6M14 11l6-6 6 6" />
+      </svg>
+      {children}
+    </motion.p>
+  );
+}
 
 export function Eyebrow({ children }: { children: ReactNode }) {
   return (

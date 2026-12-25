@@ -53,6 +53,8 @@ const SEARCH_PROGRESS_TOOLS: ReadonlySet<string> = new Set([
   // manageable only in Einstellungen → Erinnerungen (and the project's
   // „Gedächtnis" card). The answer text is the confirmation.
   'memory',
+  // Die Bestätigungskarte ist das, was zu sehen ist.
+  'friend_einstellungen',
 ]);
 
 /** Whether this tool reports through the status line instead of a card. */

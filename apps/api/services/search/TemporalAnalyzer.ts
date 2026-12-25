@@ -2,7 +2,7 @@
  * Temporal Analyzer
  *
  * Detects temporal expressions in German queries and maps them to
- * urgency levels and SearXNG time_range parameters.
+ * urgency levels and a preset time_range (day|week|month|year).
  *
  * Handles both relative ("letzte Woche", "heute") and absolute
  * ("Januar 2026", "im letzten Jahr") temporal expressions.
@@ -77,7 +77,7 @@ function getYearPatterns(): { currentYears: number[]; recentYear: number } {
 
 /**
  * Analyze a German query for temporal expressions.
- * Returns urgency level and suggested SearXNG time_range.
+ * Returns urgency level and a suggested time_range preset.
  */
 export function analyzeTemporality(query: string): TemporalAnalysis {
   // Check immediate patterns

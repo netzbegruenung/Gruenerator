@@ -34,11 +34,15 @@ import type { NextcloudFile, ShareAccess } from '../api-clients/nextcloudApiClie
 const log = createLogger('NextcloudShareProvider');
 
 /**
- * Wie tief ein Blättern im Chat gehen darf. Bewusst dieselbe Zahl wie beim
- * Notebook-Import: jede Ebene ist ein PROPFIND über das Netz, und eine Antwort,
- * die zwanzig Sekunden auf eine Ordnerliste wartet, ist keine Antwort.
+ * Wie tief ein Blättern im Chat gehen darf. Echte Ablagen sind tiefer als drei
+ * Ebenen (Jahr/Gremium/Sitzung/Anlagen …), deshalb acht; bezahlbar wird das
+ * erst durch `walkWolkeFolder`, der je Ebene vier Ordner gleichzeitig abfragt,
+ * und durch den Ordnerdeckel darunter.
  */
-export const CLOUD_BROWSE_MAX_DEPTH = 3;
+export const CLOUD_BROWSE_MAX_DEPTH = 8;
+
+/** Jeder Ordner ist ein PROPFIND — mehr als so viele wartet kein Chat-Turn ab. */
+export const CLOUD_BROWSE_MAX_FOLDERS = 400;
 
 /**
  * Mengendeckel für einen rekursiven Lauf. Höher als beim Import (500), weil
@@ -116,7 +120,8 @@ function sortEntries(entries: CloudEntry[]): CloudEntry[] {
 type ShareLinkRow = Pick<
   NextcloudShareLink,
   'id' | 'share_link' | 'password' | 'label' | 'is_active'
->;
+> &
+  Partial<Pick<NextcloudShareLink, 'write_enabled'>>;
 
 export interface NextcloudProviderDeps {
   listOwnLinks(userId: string): Promise<ShareLinkRow[]>;
@@ -171,6 +176,9 @@ export class NextcloudShareProvider implements CloudFileProvider {
       host,
       origin,
       isActive: link.is_active !== false,
+      // Über ein Projekt geteilt heißt lesend: schreiben darf nur, wem die
+      // Verbindung gehört (Entscheidung 21.12.2026).
+      writable: origin === 'own' && link.is_active !== false && link.write_enabled === true,
       secret: link.share_link,
       password: link.password,
     };
@@ -194,17 +202,19 @@ export class NextcloudShareProvider implements CloudFileProvider {
     const walk = await walkWolkeFolder(listFolder, folder, {
       maxDepth: options.maxDepth ?? CLOUD_BROWSE_MAX_DEPTH,
       maxFiles: options.maxFiles ?? CLOUD_BROWSE_MAX_FILES,
+      maxFolders: CLOUD_BROWSE_MAX_FOLDERS,
     });
     return {
       entries: sortEntries(walk.files.map(toEntry)),
       folderCount: walk.folderCount,
+      folders: walk.folders,
       depthLimited: walk.depthLimited,
       truncated: walk.truncated,
     };
   }
 
   async find(root: CloudRoot, query: CloudFindQuery): Promise<CloudListing> {
-    const listing = await this.list(root, '', {
+    const listing = await this.list(root, query.path ?? '', {
       recursive: true,
       maxDepth: query.maxDepth ?? CLOUD_BROWSE_MAX_DEPTH,
       maxFiles: query.maxFiles ?? CLOUD_BROWSE_MAX_FILES,

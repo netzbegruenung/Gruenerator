@@ -117,12 +117,6 @@ export interface CardAssignee {
   agentId?: string;
 }
 
-export interface CardLabel {
-  id: string;
-  text: string;
-  color: string;
-}
-
 // ---------------------------------------------------------------------------
 // Checklists (Feature 1) — stored as a JSON string in the FIELD_IDS.CHECKLIST cell
 // ---------------------------------------------------------------------------
@@ -146,15 +140,6 @@ export interface ChecklistGroup {
 export interface LinkedDoc {
   id: string;
   title: string;
-}
-
-export interface CardComment {
-  id: string;
-  text: string;
-  authorId: string;
-  authorName: string;
-  authorAvatarRobotId: number;
-  createdAt: string;
 }
 
 // ---------------------------------------------------------------------------

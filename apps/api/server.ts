@@ -37,6 +37,7 @@ import { createCacheMiddleware } from './middleware/cacheMiddleware.js';
 import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
+import { createPublicHealthHandler } from './routes/publicHealth.js';
 import {
   CUSTOM_DOMAIN_LIST_PATH,
   customDomainListHandler,
@@ -71,8 +72,10 @@ import { startDocumentIngestWorker } from './services/document-services/Document
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
 import { startFriendWorker } from './services/friends/friendWorker.js';
+import { startMeetingWorker } from './services/meetings/meetingWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
+import { startPushDeviceSweeper } from './services/push/pushDeviceSweeper.js';
 import { startRecurringTaskWorker } from './services/recurringTasks/recurringTaskWorker.js';
 import { startDeepResearchCleanup } from './services/research/deepAgent/resumableRuns.js';
 import { startContentSyncDispatcher } from './services/scrapers/contentSyncDispatcher.js';
@@ -80,6 +83,17 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { startMemoryRecorder } from './services/serverMemory/memoryRecorder.js';
+import { startSharepicQualitySweeper } from './services/sharepicQuality/sharepicQuality.js';
+import { publicBlog } from './services/sites/blog/publicBlog.js';
+import {
+  answerForBot,
+  answerForHandle,
+  botPageBySlug,
+  chatbotViewForHandle,
+  voteForBot,
+  voteForHandle,
+} from './services/sites/chatbot/publicChatbot.js';
 import {
   customHostnameForHandle,
   lookupCustomHost,
@@ -88,10 +102,12 @@ import {
 import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
 import { startDomainOrderSync } from './services/sites/domainOrders.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
+import { loadSitePreview } from './services/sites/sitePreview.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
 import { startTrashPurge } from './services/trash/trashPurgeService.js';
+import { unsplashCredits } from './services/unsplash/unsplashPhotos.js';
 import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
@@ -139,6 +155,8 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startSharepicQualitySweeper();
+  startPushDeviceSweeper();
   startCustomDomainCheck();
   startDomainOrderSync();
   startNotificationCleanup();
@@ -226,6 +244,8 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startSharepicQualitySweeper();
+  startPushDeviceSweeper();
   startCustomDomainCheck();
   startDomainOrderSync();
   startNotificationCleanup();
@@ -256,6 +276,8 @@ if (skipCluster) {
 }
 
 async function startWorker(): Promise<void> {
+  startMemoryRecorder();
+
   const app: Express = express();
   const config = getServerConfig();
   const isDevelopment = env.NODE_ENV !== 'production';
@@ -292,6 +314,22 @@ async function startWorker(): Promise<void> {
               reportEmail: env.SITES_REPORT_EMAIL ?? '',
               robots: SITE_ROBOTS,
               loadSnapshot: loadPublishedSite,
+              blog: publicBlog,
+              unsplashCredits,
+              loadPreview: loadSitePreview,
+              chatbot: {
+                view: chatbotViewForHandle,
+                answer: answerForHandle,
+                bySlug: botPageBySlug,
+                answerBot: answerForBot,
+                vote: voteForHandle,
+                voteBot: voteForBot,
+              },
+              // The web and desktop apps frame the draft preview on the overview tiles. ASCII
+              // only: the list spells umlaut domains both ways, and a header carries punycode.
+              previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>
+                /^(https?|tauri):\/\/[\x21-\x7e]+$/.test(o)
+              ),
               ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
             }),
             limiter: sitesReadLimiter,
@@ -423,6 +461,8 @@ async function startWorker(): Promise<void> {
   startExplainableImageWorker();
   // Writes and voices queued podcasts. Same cluster-safe claim.
   startPodcastWorker();
+  // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
+  startMeetingWorker();
   // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
   startVideoAiWorker();
   // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
@@ -728,6 +768,18 @@ async function startWorker(): Promise<void> {
       },
     });
   });
+
+  // The same question for the uptime monitor, reachable from outside.
+  app.get(
+    '/api/health',
+    createPublicHealthHandler([
+      checkRedisHealth,
+      async () => {
+        const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+        return getPostgresInstance().checkHealth();
+      },
+    ])
+  );
 
   // Instagram thumbnails of the Landesverbände (LvInstagramScraper). Before the
   // API routes, whose /api fallthrough would answer 404 first.

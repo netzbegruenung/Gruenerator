@@ -32,10 +32,10 @@ const row = {
 };
 const list = jest.fn(async () => ({ status: 200, body: [row] }));
 const markAsRead = jest.fn(async (_args: unknown) => ({ status: 200, body: { success: true } }));
-const markAllAsRead = jest.fn(async (_args: unknown) => ({ status: 200, body: { success: true } }));
+const dismissAll = jest.fn(async (_args: unknown) => ({ status: 200, body: { success: true } }));
 const dismiss = jest.fn(async (_args: unknown) => ({ status: 200, body: { success: true } }));
 (getContractsClient as jest.Mock).mockReturnValue({
-  notifications: { getUnreadCount, list, markAsRead, markAllAsRead, dismiss },
+  notifications: { getUnreadCount, list, markAsRead, dismiss, dismissAll },
 });
 
 /**
@@ -107,7 +107,7 @@ describe('useUnreadCount', () => {
  * The contract declares `body: z.object({})` on these mutations. Raw axios calls
  * without a body reached Express 5 as `req.body === undefined`, ts-rest answered
  * 400, and the app swallowed it: "entfernen" reloaded the list (the row came
- * back) and "Alle gelesen" changed nothing.
+ * back).
  */
 describe('useNotifications mutations', () => {
   let client: QueryClient;
@@ -149,7 +149,7 @@ describe('useNotifications mutations', () => {
     expect(result.current.notifications).toHaveLength(1);
   });
 
-  it('marks one and all as read through the contract with a body', async () => {
+  it('marks one as read through the contract with a body', async () => {
     const { result } = await renderHook(() => useNotifications(), { wrapper });
     await waitFor(() => expect(result.current.notifications).toHaveLength(1));
 
@@ -157,22 +157,32 @@ describe('useNotifications mutations', () => {
       await result.current.markAsRead('n1');
     });
     expect(markAsRead).toHaveBeenCalledWith({ params: { id: 'n1' }, body: {} });
-
-    await act(async () => {
-      await result.current.markAllAsRead();
-    });
-    expect(markAllAsRead).toHaveBeenCalledWith({ body: {} });
     expect(result.current.notifications[0]?.is_read).toBe(true);
   });
 
-  it('keeps the row unread when the server refuses "Alle gelesen"', async () => {
-    markAllAsRead.mockResolvedValueOnce({ status: 400, body: { success: false } } as never);
+  // "Alle erledigt" like the web: marking all as read only tinted the rows, so
+  // the list looked unchanged after the tap.
+  it('clears the list with "Alle erledigt" and refreshes the badge', async () => {
+    const invalidate = jest.spyOn(client, 'invalidateQueries');
     const { result } = await renderHook(() => useNotifications(), { wrapper });
     await waitFor(() => expect(result.current.notifications).toHaveLength(1));
 
     await act(async () => {
-      await result.current.markAllAsRead();
+      await result.current.dismissAll();
     });
-    expect(result.current.notifications[0]?.is_read).toBe(false);
+    expect(dismissAll).toHaveBeenCalledWith({ body: {} });
+    expect(result.current.notifications).toHaveLength(0);
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ['notifications', 'unread-count'] });
+  });
+
+  it('reloads the list when the server refuses "Alle erledigt"', async () => {
+    dismissAll.mockResolvedValueOnce({ status: 400, body: { success: false } } as never);
+    const { result } = await renderHook(() => useNotifications(), { wrapper });
+    await waitFor(() => expect(result.current.notifications).toHaveLength(1));
+
+    await act(async () => {
+      await result.current.dismissAll();
+    });
+    await waitFor(() => expect(result.current.notifications).toHaveLength(1));
   });
 });

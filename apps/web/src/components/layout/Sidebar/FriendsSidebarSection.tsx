@@ -1,6 +1,8 @@
+import { requestFriendVisitNow } from '@gruenerator/chat';
 import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
-import { FRIENDS } from '@gruenerator/shared/agents';
+import { FRIEND_SVG_INNER, FRIENDS, getFriend } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { FRIENDS_LIST_KEY, useFriends } from '@gruenerator/shared/hooks';
 import { buildChatThreadSlug } from '@gruenerator/shared/utils';
 import {
   Dialog,
@@ -11,11 +13,9 @@ import {
   Switch,
 } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Megaphone, ThumbsDown, ThumbsUp } from 'lucide-react';
+import { Activity, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { useState } from 'react';
 import { useLocation } from 'react-router-dom';
-
-import { useCanSeeAdminTools } from '../../../config/adminToolsGate';
 
 import { menuLinkClass } from './sidebarStyles';
 
@@ -24,41 +24,25 @@ import { menuLinkClass } from './sidebarStyles';
  * Threads stehen absichtlich nicht in der normalen Liste (der Server filtert
  * `friend_id`), deshalb liest dieser Abschnitt `/api/friends` selbst.
  *
- * Solange `FRIENDS_ADMIN_ONLY` (API) gilt, nur für Instanz-Admins.
+ * Gezeichnet werden nur die Friends, die der Server nennt.
  */
-const FRIENDS_KEY = ['friends'] as const;
-
 const OUTCOME_LABEL = {
   posted: 'Geschrieben',
   silent: 'Geschwiegen',
   failed: 'Fehlgeschlagen',
 } as const;
 
-function useFriends(enabled: boolean) {
-  return useQuery({
-    queryKey: FRIENDS_KEY,
-    enabled,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const res = await getContractsClient().friends.list();
-      if (res.status !== 200) throw new Error('friends list failed');
-      return res.body.friends;
-    },
-  });
-}
-
 function FriendActivityDialog({
   friendId,
-  title,
   summary,
   onClose,
 }: {
   friendId: FriendId;
-  title: string;
   summary: FriendSummary | null;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
+  const { title, proactiveLabel, activityNote } = getFriend(friendId);
   const proactive = summary?.proactive ?? true;
   const toggle = useMutation({
     mutationFn: async (next: boolean) => {
@@ -69,8 +53,12 @@ function FriendActivityDialog({
       if (res.status !== 200) throw new Error('Die Einstellung ließ sich nicht speichern.');
       return res.body;
     },
+    // Groala soll das Briefing gleich schreiben, nicht erst beim nächsten Besuch.
+    onSuccess: (_body, next) => {
+      if (next && friendId === 'assistenz') requestFriendVisitNow();
+    },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
     },
   });
   const activityKey = ['friends', friendId, 'activity'];
@@ -92,7 +80,7 @@ function FriendActivityDialog({
       throw new Error(res.status === 409 ? res.body.message : 'Nachsehen ist fehlgeschlagen.');
     },
     onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
     },
   });
 
@@ -101,10 +89,7 @@ function FriendActivityDialog({
       <DialogContent className="max-w-md">
         <DialogHeader>
           <DialogTitle>Aktivität: {title}</DialogTitle>
-          <DialogDescription>
-            Einmal am Tag sieht der Friend nach, ob es einen Anlass gibt, dir zu schreiben. Meist
-            schweigt er. Mit 👍/👎 unter seinen Nachrichten sagst du ihm, was du sehen willst.
-          </DialogDescription>
+          <DialogDescription>{activityNote}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-2 text-sm">
           <label className="flex items-center justify-between gap-3 rounded-md border border-border px-3 py-2">
@@ -112,7 +97,7 @@ function FriendActivityDialog({
               <span className="font-medium">Meldet sich von selbst</span>
               <span className="text-foreground-muted">
                 {proactive
-                  ? 'Schreibt dir, wenn es einen Anlass gibt.'
+                  ? proactiveLabel
                   : summary?.pausedReason === 'failures'
                     ? 'Pausiert: das Nachsehen ist mehrmals fehlgeschlagen.'
                     : 'Aus. Antwortet nur, wenn du schreibst.'}
@@ -177,8 +162,7 @@ function FriendActivityDialog({
 
 /** `onNavigate` is the sidebar's link handler: it navigates and closes the mobile sheet. */
 export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: string) => void }) {
-  const canSee = useCanSeeAdminTools();
-  const friends = useFriends(canSee);
+  const friends = useFriends();
   const location = useLocation();
   const queryClient = useQueryClient();
   const [activityFor, setActivityFor] = useState<FriendId | null>(null);
@@ -190,22 +174,23 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
       return res.body;
     },
     onSuccess: (thread) => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
       onNavigate(`/chat/${buildChatThreadSlug(thread.threadTitle, thread.slugSuffix)}`);
     },
   });
 
-  if (!canSee) return null;
-
   const byId = new Map((friends.data ?? []).map((f) => [f.id, f]));
+  const listed = FRIENDS.filter((f) => byId.has(f.id));
+  if (listed.length === 0) return null;
+
   const activityFriend = FRIENDS.find((f) => f.id === activityFor);
 
   return (
     <section aria-label="Friends" className="mt-2 px-2">
       <div className="px-3 py-1 text-xs font-medium text-grey-500">Friends</div>
-      {FRIENDS.map((friend) => {
-        const summary = byId.get(friend.id) ?? null;
-        const active = !!summary?.slugSuffix && location.pathname.endsWith(summary.slugSuffix);
+      {listed.map((friend) => {
+        const summary = byId.get(friend.id)!;
+        const active = !!summary.slugSuffix && location.pathname.endsWith(summary.slugSuffix);
         return (
           <div key={friend.id} className="group/friend relative flex items-center">
             <button
@@ -215,17 +200,22 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
               aria-current={active ? 'page' : undefined}
               className={`${menuLinkClass(active)} !mx-0 w-full pr-9 text-left text-sm`}
             >
-              <Megaphone
-                className="h-4 w-4 shrink-0 text-grey-600 dark:text-grey-400"
-                aria-hidden
+              <svg
+                aria-hidden="true"
+                viewBox="8 2 104 116"
+                className="size-6 shrink-0"
+                dangerouslySetInnerHTML={{ __html: FRIEND_SVG_INNER[friend.id] }}
               />
-              <span className="flex-1 truncate">{friend.title}</span>
-              {summary?.proactive === false && (
+              <span className="flex min-w-0 flex-1 flex-col leading-tight">
+                <span className="truncate">{friend.title}</span>
+                <span className="truncate text-xs text-foreground-muted">{friend.subtitle}</span>
+              </span>
+              {summary.proactive === false && (
                 <span className="shrink-0 text-xs text-grey-500">
                   {summary.pausedReason === 'failures' ? 'gestört' : 'still'}
                 </span>
               )}
-              {summary?.unread && (
+              {summary.unread && (
                 <span className="size-2 shrink-0 rounded-full bg-primary-600 dark:bg-primary-400">
                   <span className="sr-only">Neue Nachricht</span>
                 </span>
@@ -245,7 +235,6 @@ export function FriendsSidebarSection({ onNavigate }: { onNavigate: (path: strin
       {activityFriend && (
         <FriendActivityDialog
           friendId={activityFriend.id}
-          title={activityFriend.title}
           summary={byId.get(activityFriend.id) ?? null}
           onClose={() => setActivityFor(null)}
         />

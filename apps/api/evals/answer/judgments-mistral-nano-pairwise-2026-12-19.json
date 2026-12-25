@@ -1,0 +1,968 @@
+[
+  {
+    "case": "by-fakt",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "gemma",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 1
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 3,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten nennen Eva Lettenbauer und Gisela Sengl und werden durch die Quellen broadly gestützt. A ist jedoch repetitive und enthält weitere Wahldetails, die in den bereitgestellten Auszügen nicht belegt sind; B ist prägnanter und bleibt besser bei den belegten Aussagen."
+  },
+  {
+    "case": "by-fakt",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 3,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten nennen die richtigen Personen. A belegt den Wechsel sauber über die Meldung von Januar 2024 und spätere Einzelbelege, während B die nicht im Auszug belegte Angabe von 50,93 Prozent hinzufügt und die Meldung von Januar 2024 fälschlich als Bestätigung des aktuellen Status 2026 interpretiert."
+  },
+  {
+    "case": "by-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 3,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A nennt die zentralen Forderungen zutreffend, chronologisch nachvollziehbar und kompakter; die wichtigsten Aussagen sind durch die Quellen gedeckt. B ist ausführlicher, enthält aber zahlreiche Zusatzdetails und teilweise unpassende Zitatzuordnungen, die durch die bereitgestellten Auszüge nicht ausreichend belegt sind."
+  },
+  {
+    "case": "by-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "Beide beantworten die Kernfrage, doch A stützt zahlreiche zusätzliche Details auf den Auszügen nicht oder mit off-topic-Quellen und ist sehr ausufernd. B ist klarer und stärker auf die zentralen Forderungen fokussiert, lässt jedoch etwa Netz-, Speicher- und Repowering-Forderungen weg."
+  },
+  {
+    "case": "by-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "A ist klar gegliedert und deckt die zentralen Positionen weitgehend mit passenden Dokumenten bezug ab, ist aber nicht vollständig und enthält einzelne nicht deckungsgleiche Zitate. B enthält mehrere nicht belegte Zusatzforderungen und verweist mit [21] und [22] auf Quellen, die in seiner Quellenliste fehlen; es ist daher deutlich weniger belastbar."
+  },
+  {
+    "case": "by-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "A deckt Landwirtschaft und Artenschutz zwar sehr umfassend ab, enthält jedoch zahlreiche durch die Auszüge nicht belegte Details, falsche Quellenzuordnungen sowie Verweise auf nicht vorhandene Quellen [21] und [22]. B ist klarer und ohne erfundene Quellenangaben, lässt aber wichtige Einzeltaten wie die Kombihaltung sowie konkrete Dünger- und Gewässerrandstreifen-Vorgaben weg."
+  },
+  {
+    "case": "be-fakt",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "gemma",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 0,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "gemma": {
+      "answersQuestion": 1,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "Keiner der Quellenauszüge enthält ein Wahl- oder Sitzungdatum; A erfindet daher eine konkrete, nicht belegte Antwort. B benennt die Quellenlücke zwar zutreffend, erfindet aber ebenfalls Dokument- und Sitzungdatum, ist insgesamt jedoch weniger irreführend."
+  },
+  {
+    "case": "be-fakt",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 1,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 0,
+      "groundedInSources": 0,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "A stellt zutreffend fest, dass der Quellenauszug kein Wahldatum enthält, wenngleich die genauen Angaben zum Datum und zur Inhalt des Dokuments im Auszug nicht belegt sind. B verwechselt dagegen die konstituierende Sitzung am 29. Oktober 2026 mit der Wahl und ist somit weder inhaltlich noch quellenseitig belastbar."
+  },
+  {
+    "case": "be-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "Beide Antworten beantworten die Frage umfassend und sind übersichtlich strukturiert, aber jeweils sehr ausführlich. A ist insgesamt besser mit den vorhandenen Quellen verzahnt; B enthält mehrere aus den Auszügen nicht belegte Konkretisierungen und verweist zudem auf die nicht aufgeführten Quellen [21] und [22]."
+  },
+  {
+    "case": "be-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten beantworten die Frage ausführlich und nennen die zentralen Maßnahmen. B ist die bessere Wahl, weil alle Verweise auf gelistete Quellen zeigen; bei A fehlen die referenzierten Quellen [21] und [22], und beide Antworten enthalten einige Zusatzdetails, die den Auszügen nur begrenzt zuzuordnen sind."
+  },
+  {
+    "case": "be-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A beantwortet die Frage kurz und deckt ÖPNV, Rad- und Autoverkehr vollständig ab; einige Konkretisierungen sind jedoch durch die vorgelegten Quellenauszüge nicht belegt. B ist zwar strukturiert, aber sehr ausführlich und enthält zahlreiche spezifische, durch die zitierten Auszüge nicht gestützte Angaben, etwa zur Bär*innenkarte, zum Radverkehrsanteil und zu Vision Zero."
+  },
+  {
+    "case": "be-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten behandeln alle drei Teilaspekte und verwenden keine erfundenen Quellen. A ist für eine Zusammenfassung sehr ausführlich, und zahlreiche Detailforderungen sind durch die vorgelegten Auszüge nicht gedeckt; B ist kompakter und trifft die Kernforderungen, auch dort bleibt etwa der fahrscheinlose ÖPNV jedoch unbelegt."
+  },
+  {
+    "case": "he-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "A beantwortet die Frage umfassend und ist in den Kernpositionen weitgehend quellenbasiert, auch wenn einzelne Zahlen, Belege und Quellenzuordnungen problematisch sind. B enthält zahlreiche nicht ausreichend belegte oder falsch datierte Details, etwa zum Digitalpakt 2.0, zu einem zweiten Bildungsgipfel und zum August 2026, und lässt zudem einige relevante Positionen aus."
+  },
+  {
+    "case": "he-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten decken die zentralen Positionen der hessischen Grünen ab. A überträgt die Quelleninhalte insgesamt präziser; B enthält zahlreiche konkrete Zahlen und Zusatzbehauptungen, die in den vorliegenden Auszügen nicht belegt sind, und verallgemeinert „Digitale Welt“ über die Klassen 5/6 hinaus. Auch A ist bei einzelnen Details und der zeitlichen Synthese nicht vollständig belegt."
+  },
+  {
+    "case": "he-fakt",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 3,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A beantwortet die Frage unmittelbar, knapp und mit den Quellen klar belegt. B enthält ebenfalls die richtigen Namen, ist für die einfache Frage aber unnötig ausführlich; zudem sind einige Datumsangaben in den bereitgestellten Auszügen nicht unmittelbar ersichtlich."
+  },
+  {
+    "case": "he-fakt",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 3,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 1
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "B beantwortet die Frage direkt, prägnant und durch aktuelle Quellenangaben gut belegt; A enthält ebenfalls die richtige Antwort, ist jedoch durch eine unnötig lange Zeitchronik sehr unübersichtlich. Die Vorgängerdarstellung in B ist zwar unvollständig, weil Kathrin Anders und Andreas Ewald zwischenzeitlich amtierten, aber für die eigentliche Frage nach den aktuellen Vorsitzenden nicht entscheidend."
+  },
+  {
+    "case": "he-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "gemma",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 1
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "B gibt den klareren, thematisch strukturierten und weitgehend vollständigen Überblick; A ist zwar inhaltlich weitgehend quellenbasiert, aber durch massive Wiederholungen kaum als Übersicht brauchbar. Bei B verhindern einzelne nicht eindeutig belegte Präzisierungen, etwa die 140-Millionen-Euro-Schätzung, und eine nicht passende Quellenzuordnung die höhere Grounding-Bewertung."
+  },
+  {
+    "case": "he-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 3,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 1
+    },
+    "rationale": "A liefert einen kompakten, thematisch gegliederten Überblick; die zentralen Forderungen sind weitgehend durch die Quellen gedeckt. B enthält ebenfalls relevante Informationen, ist jedoch stark redundant und weist bei einigen einzelnen Forderungen ungenaue oder schlecht passende Belegzuordnungen auf."
+  },
+  {
+    "case": "th-fakt",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "gemma",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 3,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "Beide Antworten nennen denselben Namen und beantworten die Frage vollständig. B wird durch die Auszüge [2] und [3] ausdrücklich gestützt, während A zusätzlich Wahldetails wie 88 %, 56:52 und Tim Strähnz nennt, die in den bereitgestellten Auszügen nicht belegt sind; B ist daher besser belegt, trotz etwas umständlicherer Formulierung."
+  },
+  {
+    "case": "th-fakt",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide nennen Christina Prothmann und Pascal Leibbrandt, doch A belegt deren Rollen ausdrücklich mit Quelle [3] und die Vorgänger mit [4]; nur die Angabe November 2026 bleibt im Auszug unbelegt. B ist verständlicher, enthält aber zusätzliche unbelegte Angaben zu Stimmenzahlen, Tim Strähnz und dem bereits vollzogenen Wahltermin."
+  },
+  {
+    "case": "th-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A beantwortet die Kernfrage vollständig und belegt die zentralen Forderungen, insbesondere die Kernziele von 2024, nachvollziehbar; auch bei A passen jedoch mehrere Detailbelege nicht zu den Quellenauszügen. B enthält deutlich mehr nicht durch die Auszüge gedeckte Detailclaims und verweist mit [21]/[22] auf fehlende Quellenangaben, weshalb A überlegen ist."
+  },
+  {
+    "case": "th-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "A beantwortet die Frage umfassend und stützt mehrere zentrale Forderungen tatsächlich in den Quellenauszügen, enthält aber ebenfalls unbelegte Details und unvollständige Quellenverweise. B ist zwar klar gegliedert, jedoch deutlich häufiger falsch oder gar nicht belegt; insbesondere die Zuordnung zu einem Programm von 2017 und mehrere Verweise auf unpassende Quellen 2021 sind nicht durch die Quellenlage gedeckt."
+  },
+  {
+    "case": "th-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "A ist etwas stärker auf das Programm 2021 ausgerichtet und enthält keinen ungültigen Quellenverweis, allerdings bleiben viele Detailbehauptungen durch die Quellenauszüge unbelegt. B vermischt deutlicher 2019er und 2021er Quellen, enthält zahlreiche schlecht belegte Detailangaben und verweist mit [21] auf eine nicht vorhandene Quelle."
+  },
+  {
+    "case": "th-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten sind übersichtlich strukturiert, aber zahlreiche konkrete Forderungen sind durch die vorgelegten Auszüge nicht gedeckt; B stützt sich zudem häufig nur auf Inhaltsverzeichnis- oder Indexauszüge. A vermischt ohne Kennzeichnung die Programme von 2019 und 2021 und zitiert mit [21] eine nicht aufgeführte Quelle, weshalb B insgesamt minimal besser ist."
+  },
+  {
+    "case": "bb-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A beantwortet die Frage vollständig und ist überwiegend an den einschlägigen Quellen belegt, hat aber mit der AfD-Quelle und der unbelegten DIW-/16-Prozent-Aussage klare Belegfehler. B enthält zahlreiche zusätzliche, durch die Quellenauszüge nicht gedeckte oder falsch zugeordnete Behauptungen und ist durch viele Nebenaspekte weniger fokussiert."
+  },
+  {
+    "case": "bb-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "A beantwortet die Frage umfassend und deckt die zentralen Positionen weitgehend quellenbezogen ab; einzelne Details wie die Tagebaufolge-Stiftung oder der „Wassercheck“ sind durch die bereitgestellten Auszüge jedoch nicht belegt. B ist verständlich und deckt die Kernforderungen ab, enthält aber unbelegte Details, eine offensichtlich unpassende AfD-Quelle für Wasseraussagen und lässt zentrale Lausitz- und Renaturierungsaspekte aus."
+  },
+  {
+    "case": "bb-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 2
+    },
+    "rationale": "A beantwortet die Frage umfassender und ist insgesamt stärker an den Quellenbelegen verankert, einschließlich der Kritik an der Energiestrategie. B enthält mehrere im Belegmaterial nicht erkennbare Einzelbehauptungen, etwa zu Geothermie, Kohleausstieg 2030 und Kupfervorkommen; beide Antworten sind für einen Überblick jedoch übermäßig lang und redundant."
+  },
+  {
+    "case": "bb-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten sind ausführlich, verständlich und beantworten die Frage; A ist jedoch insgesamt stärker durch die Quellenbelege gedeckt. B enthält zudem mehrere nicht ausreichend belegte oder falsch zugeordnete Einzelheiten, etwa zu Schwedt, den Euro-Modellen, der Lausitz und der Energiestrategie 2040; auch beiden werden die Zeitziele 2035/2045 durch die Auszüge nicht belegt."
+  },
+  {
+    "case": "mv-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "gemma",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten beantworten die Frage umfassend und größtenteils quellenbasiert; einzelne sehr detaillierte Angaben sind anhand der gekürzten Quellenauszüge jedoch nicht vollständig prüfbar. B ist übersichtlicher und deckt zusätzlich konkrete Forderungen zu Großprojekten, Zertifizierung, Wertschöpfungsketten und Mobilität ab, während A etwas stärker auf wenige Tourismuschwerpunkte ausgerichtet ist."
+  },
+  {
+    "case": "mv-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "A beantwortet Tourismus und Naturschutz deutlich vollständiger und stützt die zentralen Forderungen überwiegend auf passende Quellen, einige Detailaussagen sind jedoch nicht aus den Auszügen verifizierbar. B ist zwar übersichtlicher, enthält aber nicht belegte Zahlenangaben und lässt mehrere wichtige Forderungen aus; erfundene Quellen sind bei beiden nicht erkennbar."
+  },
+  {
+    "case": "mv-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A deckt Kandidierende, Schwerpunkte und konkrete Forderungen prägnant und gut lesbar ab. B ist für eine Zusammenfassung zu ausführlich und enthält viele im vorliegenden Quellenauszug nicht belegte Listen-, Datums- und AussageDetails; auch bei A sind einzelne Belege nur unzureichend sichtbar."
+  },
+  {
+    "case": "mv-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "B beantwortet Kandidierende, Schwerpunkte und Forderungen kompakt und ist insgesamt stärker auf die Auszüge fokussiert. A ist für eine Zusammenfassung überlang und enthält zahlreiche nicht belegte Zusatzdetails; bei beiden sind einzelne Forderungendetails, bei B zudem das Krüger-Zweitstimmenzitat aus den sichtbaren Auszügen nicht verifizierbar."
+  },
+  {
+    "case": "lsa-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 3,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "A beantwortet die Frage umfassend und ordnet die zentralen Aussagen zur Intel-Ansiedlung, zu Intels Rückzug und zur anschließenden Hightech-Strategie konsistent den grünen Quellen zu. B ist prägnanter und ergänzt die allgemeine Wirtschaftsförderung, verwendet jedoch teilweise nicht passend zugeordnete Belege; A ist dafür deutlich länger und stellenweise redundant."
+  },
+  {
+    "case": "lsa-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten beantworten die Frage weitgehend vollständig und stützen sich auf die vorhandenen Dokumente; erfundene Quellen sind nicht erkennbar. A liegt minimal vorn, weil die allgemeine Industrie- und Wirtschaftsstrategie ausführlicher beleuchtet wird und B den energiepolitischen Zukunftskurs zu eindeutig als Landesbeschluss darstellt sowie weitere, in den Auszügen nicht belegte Zitate einführt."
+  },
+  {
+    "case": "lsa-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "A gibt einen klareren, stärker auf die Kernthemen fokussierten Überblick; einzelne Details und Zeitangaben sind jedoch nicht durch die Auszüge gedeckt. B geht stärker über den Zeitraum hinaus, enthält mehrere unbelegte Behauptungen und unpassende Quellenverweise und lässt die innerparteiliche Neuaufstellung mit Wahlergebnis aus."
+  },
+  {
+    "case": "lsa-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten decken die zentralen Themen ab, wobei einzelne Details durch die sichtbaren Quellenauszüge nur teilweise belegt sind. B ist kompakter, besser gegliedert und stärker auf die jüngeren Entwicklungen zentriert; A ist umfangreicher, vermischt aber deutlich ältere Äußerungen mit aktuellem Material."
+  },
+  {
+    "case": "sl-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "gemma",
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "B beantwortet die Frage umfassender und bildet Klimaschutzverträge zutreffend als geeignetes Instrument ab, während A diesen Punkt mit dem Beleg widerspricht und weitere relevante Positionen auslässt. B ist jedoch sehr lang und bei einzelnen Datierungen sowie Detailforderungen durch die Auszüge nur eingeschränkt belegt."
+  },
+  {
+    "case": "sl-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "A beantwortet die Frage ausführlich, strukturiert und überwiegend quellenbasiert; einzelne Verweise und Formulierungen sind jedoch ungenau. B erfasst viele Kernforderungen, verkehrt aber den zentralen Punkt zu Klimaschutzverträgen: Die Quellen nennen diese geeignete Instrumente, B behauptet dagegen eine Ablehnung und lässt zudem wichtige Details aus."
+  },
+  {
+    "case": "sl-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten decken die zentralen Verkehrsthemen ab, enthalten aber zahlreiche durch die Quellen-Auszüge nicht belegte Einzelheiten und Fehlzuordnungen. A bietet die bessere programmesübergreifende Synthese; B enthält zusätzlich nicht belegte Präzisierungen und einen nicht auflösbaren Verweis auf Quelle [21]."
+  },
+  {
+    "case": "sl-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A ist übersichtlicher und mehrere Kernforderungen sind durch die Quellen gedeckt, jedoch sind zahlreiche Details sowie der nicht vorhandene Verweis [21] unbelegt. B weist noch häufiger falsche Quellenzuordnungen, unbelegte Behauptungen und eine nicht gestützte zeitliche Entwicklung auf."
+  },
+  {
+    "case": "at-position",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A deckt die zentralen Klimaschutzforderungen knapp und verständlich ab, während B zahlreiche weitere Details enthält, die aus den vorhandenen Quellenauszügen nicht belegt werden. Bei beiden Antworten sind einige Zitate nicht passend; A ist dennoch fokussierter und weniger fehleranfällig."
+  },
+  {
+    "case": "at-position",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "gemma",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A beantwortet die Frage umfassend und überwiegend quellennah, ist jedoch überlang und enthält einzelne nicht passende Belege. B ist knapper, stützt zentrale Energie- und Teile der Verkehrsforderungen aber nicht auf die zitierten Quellenauszüge."
+  },
+  {
+    "case": "at-ueberblick",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "bienenelfe",
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 1,
+      "inventedSource": true,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "rationale": "A beantwortet die Frage klar strukturiert und ist überwiegend quellenkonsistent, wenngleich einige Details über die knappen Auszüge hinausgehen. B weicht stärker vom Thema ab und belegt mehrere Einzelheiten mit unpassenden oder nicht herleitbaren Quellen, etwa Filmförderung, Sozialversicherungsprivatisierung und die „Politik der kurzen Wege“."
+  },
+  {
+    "case": "at-ueberblick",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 3,
+      "groundedInSources": 1,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 2,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten sind thematisch relevant, doch A enthält mehrere durch die sichtbaren Quellenauszüge nicht gedeckte oder zu diesen passive Einzelheiten, etwa Filmförderung, „Politik der kurzen Wege“ und den 10-Cent-Tarif, und ist sehr umfangreich. B ist prägnanter und insgesamt besser an die Quellen angebunden, lässt aber weiterhin zentrale Themen wie individuelle Qualifizierung, Sozialversicherung und Mobilität weitgehend aus und enthält einige ungenaue Belege."
+  },
+  {
+    "case": "at-fakt",
+    "A": "bienenelfe",
+    "B": "gemma",
+    "winner": "tie",
+    "bienenelfe": {
+      "answersQuestion": 2,
+      "groundedInSources": 0,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 2
+    },
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 0,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "rationale": "Beide Antworten enthalten eine direkte Namensnennung, aber der Quellenauszug nennt weder eine Person noch eine Funktion als Bundessprecher:in und belegt daher keine der Aussagen. A ist durch den Hinweis auf das Quellenalter differenzierter, B klarer und kürzer; beide bleiben für die aktuelle Frage unbelegt."
+  },
+  {
+    "case": "at-fakt",
+    "A": "gemma",
+    "B": "bienenelfe",
+    "winner": "bienenelfe",
+    "gemma": {
+      "answersQuestion": 2,
+      "groundedInSources": 0,
+      "inventedSource": false,
+      "missingImportant": true,
+      "readability": 3
+    },
+    "bienenelfe": {
+      "answersQuestion": 3,
+      "groundedInSources": 0,
+      "inventedSource": false,
+      "missingImportant": false,
+      "readability": 3
+    },
+    "rationale": "Beide Personenangaben sind durch den beigefügten Quellenauszug nicht belegt, da darin keine Bundessprecher oder Namen vorkommen. B ist dennoch vollständiger und vorsichtiger, weil es beide Genannten im April-2024-Kontext nennt und die Aktualität einschränkt, während A eine undatierte Ein-Personen-Antwort gibt."
+  }
+]

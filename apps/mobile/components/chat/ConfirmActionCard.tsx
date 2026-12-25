@@ -1,11 +1,13 @@
 import {
   countOpenConfirmCards,
+  requestFriendVisitNow,
   useConfirmActionStore,
   useConfirmCard,
   type ConfirmActionData,
   type ConfirmOutcomeHandler,
 } from '@gruenerator/chat';
 import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
+import { FRIENDS_LIST_KEY } from '@gruenerator/shared/hooks';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
@@ -42,6 +44,8 @@ const ICON_MAP: Record<ConfirmActionData['type'], IoniconsIconName> = {
   create_antragsgruen_motion: 'clipboard-outline',
   set_antragsgruen_agenda: 'list-outline',
   edit_doc_text: 'create-outline',
+  wolke_reorganize: 'folder-open-outline',
+  change_friend_settings: 'settings-outline',
 };
 
 /**
@@ -61,8 +65,14 @@ function useOutcomeHandler(): ConfirmOutcomeHandler {
       // `confirmChatAction` POSTet an React Query vorbei, und `useUserGroups`
       // hält seine Antwort zwei Minuten für frisch — ohne das hier zeigt die
       // Projektliste das eben angelegte Projekt so lange nicht.
-      if (outcome.status === 'confirmed' && GROUP_LIST_CHANGING_TYPES.has(action.type)) {
+      if (outcome.status !== 'confirmed') return;
+      if (GROUP_LIST_CHANGING_TYPES.has(action.type)) {
         void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+      }
+      // Wie auf der Einstellungsseite: ein eben eingeschalteter Friend schreibt gleich.
+      if (action.type === 'change_friend_settings') {
+        void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
+        requestFriendVisitNow();
       }
     },
     [queryClient]
@@ -130,7 +140,7 @@ function ConfirmActionCard({
   onOutcome: ConfirmOutcomeHandler;
 }) {
   const router = useRouter();
-  const { status, url, error: errorMessage } = useConfirmCard(action.actionId);
+  const { status, url, error: errorMessage } = useConfirmCard(action);
   const decide = useConfirmActionStore((s) => s.decide);
   const reset = useConfirmActionStore((s) => s.reset);
   const resultUrl = status === 'confirmed' ? (url ?? null) : null;

@@ -8,6 +8,7 @@ import {
   globalSearchErrorResponseSchema,
   globalSearchQuerySchema,
   globalSearchResponseSchema,
+  officeSearchQuerySchema,
   officeSearchResponseSchema,
 } from '../schemas/globalSearch.js';
 
@@ -29,7 +30,7 @@ export const globalSearchContract = c.router(
     officeSearch: {
       method: 'GET',
       path: '/api/global-search/office',
-      query: globalSearchQuerySchema,
+      query: officeSearchQuerySchema,
       responses: {
         200: officeSearchResponseSchema,
         401: globalSearchErrorResponseSchema,

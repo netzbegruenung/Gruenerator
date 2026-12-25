@@ -9,20 +9,21 @@
  * des zurückgehaltenen Aufrufs wird, entscheidet der Registry-Eintrag
  * (`toToolResult`, bei `check_sharepic` die Prüfung am Bild).
  */
-import { buildTurnPrompt } from '../../../../agents/langgraph/ChatGraph/index.js';
+import { BROWSER_ACTION_TOOL } from '@gruenerator/contracts';
+
 import { createLogger } from '../../../../utils/logger.js';
+import { withoutPageContent } from '../../agents/computerUseClientTool.js';
 import { suspendForLoopClarification } from '../../streamStages/clarificationLoopSuspend.js';
 import { suspendForLoopClientTool } from '../../streamStages/clientToolLoopSuspend.js';
 import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
 import { suspendForToolApproval } from '../../streamStages/toolApprovalSuspend.js';
 import { loopClientToolStateStore } from '../loopClientToolStateStore.js';
 
-import { streamAgenticResponse } from './agenticRespondService.js';
 import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
+import { streamResumedLoop } from './streamResumedLoop.js';
 
-import type { PersistedStep } from './types.js';
 import type { SSEWriter } from '../sseHelpers.js';
-import type { ModelMessage } from 'ai';
+import type { PersistedStep } from './types.js';
 import type { Request } from 'express';
 
 const log = createLogger('ClientToolResume');
@@ -42,9 +43,11 @@ export async function runClientToolLoopResume(params: {
   threadId: string;
   userId: string;
   result: unknown;
+  /** Die Pause, die der Client beantwortet; ältere Clients senden sie nicht. */
+  clientToolTurnId?: string;
   fail: (message: string, code: 'invalid_request' | 'unauthorized') => ClientToolResumeResult;
 }): Promise<ClientToolResumeResult> {
-  const { req, sse, threadId, userId, result, fail } = params;
+  const { req, sse, threadId, userId, result, clientToolTurnId, fail } = params;
 
   const stored = await loopClientToolStateStore.get(threadId);
   if (!stored) {
@@ -55,6 +58,15 @@ export async function runClientToolLoopResume(params: {
   }
   if (stored.requestContext.userId !== userId) {
     return fail('Nicht berechtigt.', 'unauthorized');
+  }
+
+  // Eine verspätete Antwort darf keine neuere Pause desselben Threads fortsetzen.
+  // Wer `browser_action` ausführt, sendet die Kennung immer.
+  const answersThisPause =
+    clientToolTurnId === stored.clientToolTurnId ||
+    (clientToolTurnId == null && stored.toolName !== BROWSER_ACTION_TOOL);
+  if (!answersThisPause) {
+    return fail('Dieser Schritt gehört zu einer früheren Anfrage.', 'invalid_request');
   }
 
   // Genau eine Fortsetzung: ein zweiter Tab darf denselben Zug nicht zweimal
@@ -89,7 +101,7 @@ export async function runClientToolLoopResume(params: {
     // Karten-Kontinuität wie in der Rückfrage-Fortsetzung: die Vorkarten UND
     // die jetzt abgeschlossene Prüfung gehen in den Resume-Stream (der Client
     // dedupliziert über stepId).
-    for (const step of [...stored.priorSteps, answeredStep]) {
+    for (const step of withoutPageContent([...stored.priorSteps, answeredStep])) {
       sse.send('tool_step_start', {
         stepId: step.toolCallId,
         toolName: step.toolName,
@@ -104,14 +116,11 @@ export async function runClientToolLoopResume(params: {
       });
     }
 
-    const outcome = await streamAgenticResponse({
+    const { outcome, mergedText, langfuseTraceId } = await streamResumedLoop({
       finalState: classifiedState,
-      ...(await buildTurnPrompt(classifiedState, {
-        retrievalExpected: true,
-        loop: true,
-      })),
-      messages: requestContext.validMessages as ModelMessage[],
-      ...(requestContext.modelId != null && { modelId: requestContext.modelId }),
+      requestContext,
+      partialText: stored.partialText,
+      reason: 'client_tool',
       requestId,
       sse,
       req,
@@ -123,7 +132,6 @@ export async function runClientToolLoopResume(params: {
       },
     });
 
-    const mergedText = [stored.partialText, outcome.fullText].filter((t) => t.trim()).join('\n\n');
     // Die Versätze zeigen in die Fortsetzung, nicht in die zusammengeführte Blase
     // (#5442) — wie in loopResumeEnd fallen lassen, dann lädt sie karten-zuerst.
     if (stored.partialText.trim()) for (const step of outcome.steps) delete step.textOffset;
@@ -191,6 +199,7 @@ export async function runClientToolLoopResume(params: {
     // Ab hier derselbe Weg wie ein ungebrochener Zug (#4369). Die Pause selbst
     // hat keine Karte; eine vorher entschiedene Freigabe reist mit.
     const finished = await finishResumedLoopTurn({
+      langfuseTraceId,
       sse,
       req,
       threadId,

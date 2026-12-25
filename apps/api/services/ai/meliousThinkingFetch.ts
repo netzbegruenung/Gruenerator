@@ -8,6 +8,14 @@ import { captureMeliousImpact, meliousModelFromRequest } from './meliousImpact.j
  *   `:balanced` / `:eco`  Melious' Knoten in FI   44.623 gefunden, ~46k → 400
  *   `:speed`              infercom/DE             130.574 gefunden, darüber 400
  *
+ * Nachmessung 19.12.2026: `:balanced`/`:eco` laufen inzwischen auf Melious'
+ * eigenem Knoten in FRANKREICH (`location: 'FR'`), und der nimmt mindestens
+ * 121.651 Tokens an — aber langsam: 44.716 in 45 s, 75.250 in 125 s, 121.651 in
+ * 177 s (`:speed` brauchte für ~123k 27–43 s). Die Grenze unten ist deshalb
+ * keine Fenstergrenze mehr, sondern eine Wartezeitgrenze; sie bleibt, bis
+ * jemand die Planer-Frist (8 s bis zur ersten Antwort) gegen den FR-Knoten misst.
+ * Der Name `FI_NODE_MODELS` ist historisch.
+ *
  * `:balanced` bleibt der Standard: ein eigener Host neben Cortecs (der ebenfalls
  * an infercom vermittelt) und bei kurzen Prompts gut doppelt so schnell. Was
  * auf den FI-Knoten nicht passt, geht auf `:speed` — egal welcher FI-Flavor
@@ -35,7 +43,7 @@ const BALANCED_TOKEN_LIMIT = 40_000;
 const CHARS_PER_TOKEN = 3;
 const DEFAULT_OUTPUT_RESERVE = 4_096;
 
-/** Flavors, die Melious auf den FI-Knoten mit ~45k legt (gemessen 23.09.2026). */
+/** Flavors auf Melious' eigenem Knoten (23.09.2026 FI mit ~45k, seit 12/2026 FR, siehe oben). */
 const FI_NODE_MODELS = new Set(['gemma-4-31b', 'gemma-4-31b:balanced', 'gemma-4-31b:eco']);
 
 /**

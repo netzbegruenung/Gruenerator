@@ -1,8 +1,8 @@
 'use client';
 
-import { MessagePrimitive, groupPartByType, useAuiState } from '@assistant-ui/react';
+import { MessagePrimitive, useAuiState } from '@assistant-ui/react';
 import { FRIEND_PROACTIVE_INTENT } from '@gruenerator/contracts';
-import { type SkillIcon } from '@gruenerator/shared/agents';
+import { friendForAgent, type SkillIcon } from '@gruenerator/shared/agents';
 import { memo, useCallback, useMemo, useState } from 'react';
 
 import { CitationProvider, useFetchFullText } from '../../context/CitationContext';
@@ -12,6 +12,7 @@ import { SOURCE_TIER_LABEL } from '../../lib/notebookSourceTier';
 import { phosphorAgentIcon } from '../../lib/phosphorAgentIcon';
 import { selectRunActivity } from '../../lib/runActivityView';
 import { lastSharepicToolCallId, selectSharepicPreamble } from '../../lib/sharepicPlacement';
+import { chatPartGroupBy } from '../../lib/toolRunGrouping';
 import {
   selectReasoningText,
   selectSearchSources,
@@ -21,7 +22,7 @@ import {
 } from '../../lib/toolStatusLine';
 import { cn } from '../../lib/utils';
 import { findRegistryAgent, useUserAgentsRegistry } from '../../stores/userAgentsRegistry';
-import { GrueneratorHomeIconLoading } from '../icons';
+import { FriendLoadingIcon, GrueneratorHomeIconLoading } from '../icons';
 import { ArtifactCard } from '../message-parts/ArtifactCard';
 import { BahnCard } from '../message-parts/BahnCard';
 import { CitationMarkdownText } from '../message-parts/CitationMarkdownText';
@@ -44,6 +45,7 @@ import { ToolCallGroup } from '../message-parts/ToolCallGroup';
 import { VorlagenSuggestionsSection } from '../message-parts/VorlagenSuggestionsSection';
 import { ConfirmActionList } from '../tool-ui/ConfirmActionCard';
 import { DocumentCreatedCard } from '../tool-ui/DocumentCreatedCard';
+import { ElicitationCard } from '../tool-ui/ElicitationCard';
 import { GrueneratorToolFallback } from '../tool-ui/GrueneratorToolUIs';
 
 import { useChatDensity, useChatMessageActions } from './chatDensityContext';
@@ -65,11 +67,6 @@ function AssistantMessageTextPart() {
   );
 }
 
-// Only adjacent tool calls collect into a group; any other part (text,
-// reasoning) ends the run, exactly like the old `ToolGroup` slot did. Text
-// runs group too, only so a run knows its part indices (the folded preamble).
-const groupBy = groupPartByType({ 'tool-call': ['group-tool'], text: ['group-text'] });
-
 /**
  * `foldBefore`: text runs that end before this part index are the sharepic
  * preamble of a finished turn — they now live in the „Gearbeitet für …" row.
@@ -79,7 +76,7 @@ function AssistantMessageParts({ foldBefore }: { foldBefore: number | null }) {
     // `indicator="never"`: the old `Parts` rendered an empty text part at the
     // end of a running turn without text. It drew nothing; the running turn is
     // announced by the status line.
-    <MessagePrimitive.GroupedParts groupBy={groupBy} indicator="never">
+    <MessagePrimitive.GroupedParts groupBy={chatPartGroupBy} indicator="never">
       {({ part, children }) => {
         switch (part.type) {
           case 'group-tool':
@@ -265,6 +262,17 @@ export const AssistantMessage = memo(function AssistantMessage() {
   // a Friend's own message; read it as a plain string.
   const persistedIntent: string | undefined = custom?.streamMetadata?.intent;
 
+  // A friend's chat waits with the friend's animal instead of the cog.
+  const friend = friendForAgent(agentId);
+  const loadingIconProps = {
+    loading: isStreaming,
+    width: isCompact ? 24 : 32,
+    height: isCompact ? 24 : 32,
+    className: 'flex-shrink-0',
+    style: { opacity: isStreaming ? 1 : 0, transition: 'opacity 0.3s ease' },
+    'aria-hidden': !isStreaming,
+  };
+
   return (
     <>
       <MessageDaySeparator />
@@ -306,14 +314,11 @@ export const AssistantMessage = memo(function AssistantMessage() {
               isCompact ? 'mr-2 w-6' : isStreaming ? 'mr-4 w-8' : 'mr-0 w-0 sm:mr-4 sm:w-8'
             )}
           >
-            <GrueneratorHomeIconLoading
-              loading={isStreaming}
-              width={isCompact ? 24 : 32}
-              height={isCompact ? 24 : 32}
-              className="flex-shrink-0"
-              style={{ opacity: isStreaming ? 1 : 0, transition: 'opacity 0.3s ease' }}
-              aria-hidden={!isStreaming}
-            />
+            {friend ? (
+              <FriendLoadingIcon friendId={friend.id} {...loadingIconProps} />
+            ) : (
+              <GrueneratorHomeIconLoading {...loadingIconProps} />
+            )}
           </div>
         )}
         {/* `relative`: `sr-only` ist `position: absolute`. Ohne positionierten
@@ -367,26 +372,14 @@ export const AssistantMessage = memo(function AssistantMessage() {
           {custom?.generatedImage && <GeneratedImageDisplay image={custom.generatedImage} />}
 
           {/* Platzhalter-Rahmen, solange das KI-Bild noch generiert wird — für
-              die Bild-Intents (Generierung + Bearbeitung), und für ein Sharepic
-              ohne Werkzeugaufruf, bis seine Karte da ist (dann zeigt die Karte
-              das Zeichnen selbst; mit Aufruf blüht es dort, SharepicToolRender).
-              Social Posts rendern ihre eigene Karte und teilen bloß dieselbe
-              progress-Stage. */}
+              die Bild-Intents (Generierung + Bearbeitung). Sharepics blühen
+              unter den Parts; Social Posts rendern ihre eigene Karte. Beide
+              teilen bloß dieselbe progress-Stage. */}
           {isStreaming &&
             !custom?.generatedImage &&
             custom?.progress?.stage === 'generating_image' &&
             (custom.progress.intent === 'image' || custom.progress.intent === 'image_edit') && (
               <ImageGenerationFrame />
-            )}
-          {isStreaming &&
-            !custom?.sharepicData &&
-            !hasSharepicCall &&
-            custom?.progress?.stage === 'generating_image' &&
-            custom.progress.intent === 'sharepic' && (
-              <SharepicBloom
-                anchor={message.id}
-                className="mb-3 aspect-[4/5] w-[min(100%,300px)] rounded-2xl"
-              />
             )}
 
           {/* Above the answer, not under it: on a turn that found pictures they are
@@ -397,6 +390,19 @@ export const AssistantMessage = memo(function AssistantMessage() {
           <CitationProvider citations={citations} fetchFullText={fetchFullText}>
             <AssistantMessageParts foldBefore={sharepicPreamble?.beforeIndex ?? null} />
           </CitationProvider>
+
+          {/* Under the parts, where the `sharepic` call will stand: the turn's
+              sentence appears above the drawing, and the call takes it over in
+              place (SharepicToolRender, same clock). */}
+          {isStreaming &&
+            custom?.progress?.sharepicPending &&
+            !custom.sharepicData &&
+            !hasSharepicCall && (
+              <SharepicBloom
+                anchor={message.id}
+                className="mb-3 aspect-[4/5] w-[min(100%,300px)] rounded-2xl"
+              />
+            )}
 
           {custom?.vorlagenSuggestions && (
             <VorlagenSuggestionsSection data={custom.vorlagenSuggestions} />
@@ -415,6 +421,15 @@ export const AssistantMessage = memo(function AssistantMessage() {
           {!isStreaming && custom?.artifactData && <ArtifactCard artifact={custom.artifactData} />}
           {!isStreaming && custom?.computeData && <ComputeCard data={custom.computeData} />}
           {!isStreaming && custom?.bahnData && <BahnCard data={custom.bahnData} />}
+
+          {/* While streaming: the server's call waits for this answer. */}
+          {custom?.elicitations?.map((elicitation) => (
+            <ElicitationCard
+              key={elicitation.elicitationId}
+              elicitation={elicitation}
+              isRunning={isStreaming}
+            />
+          ))}
 
           {!isStreaming && custom?.confirmActions && custom.confirmActions.length > 0 && (
             <ConfirmActionList actions={custom.confirmActions} />

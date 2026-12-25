@@ -13,7 +13,7 @@ import { WIDE_FORMATS, wideFormatIdSchema } from '@gruenerator/contracts';
 /**
  * The Grünerator's formats beyond the editor's three built-ins (`post-portrait`,
  * `profile-square`, `slide-16-9`): `post-portrait-tall`, `story-portrait`, the
- * wide web sizes and the 15 `print-*` formats. Their ids are stored with documents and written by the sharepic
+ * wide web sizes and the 21 `print-*` formats. Their ids are stored with documents and written by the sharepic
  * creator (F0), so every process that opens, composes or renders a design
  * registers them before the first lookup. Unregistered, a print id is refused
  * and `post-portrait-tall` quietly renders as 4:5.
@@ -41,32 +41,58 @@ const STORY_FORMAT: CanvasFormat = {
   print: null,
 };
 
+const PRINT_BLEED_MM = 3;
+
 /**
- * Handzettel A5: one side, 148 × 210 mm, 3 mm bleed, sized like the legacy print
- * formats (long side 2000 px including bleed, 1426 × 2000 as A4). Defined here
- * because the legacy catalogue's `printFormat` helper is not exported.
+ * A one-sided print format, sized like the legacy catalogue's (long side 2000 px
+ * including bleed; its `printFormat` helper is not exported).
  */
-const A5_HOCH_FORMAT: CanvasFormat = {
-  id: 'print-a5-hoch',
-  label: 'Handzettel A5 hoch · 148 × 210 mm',
-  description: '148 × 210 mm · 3 mm Beschnitt · einseitig',
-  group: 'print',
-  category: 'print',
-  width: 1426,
-  height: 2000,
-  dpi: 300,
-  iconKey: 'portrait',
-  defaultExport: 'pdf',
-  exportable: ['pdf', 'png'],
-  print: {
-    trimMm: { w: 148, h: 210 },
-    bleedMm: 3,
-    safeMm: 4,
-    exportDpi: 300,
-    pageCount: 1,
-    imprint: 'every-page',
-  },
-};
+function printFormat(
+  id: string,
+  name: string,
+  trimMm: { w: number; h: number },
+  safeMm: number,
+  exportDpi: number
+): CanvasFormat {
+  const pxPerMm = 2000 / (Math.max(trimMm.w, trimMm.h) + 2 * PRINT_BLEED_MM);
+  return {
+    id,
+    label: `${name} · ${trimMm.w} × ${trimMm.h} mm`,
+    description: `${trimMm.w} × ${trimMm.h} mm · ${PRINT_BLEED_MM} mm Beschnitt · einseitig`,
+    group: 'print',
+    category: 'print',
+    width: Math.round((trimMm.w + 2 * PRINT_BLEED_MM) * pxPerMm),
+    height: Math.round((trimMm.h + 2 * PRINT_BLEED_MM) * pxPerMm),
+    dpi: exportDpi,
+    iconKey: trimMm.w > trimMm.h ? 'landscape' : 'portrait',
+    defaultExport: 'pdf',
+    exportable: ['pdf', 'png'],
+    print: {
+      trimMm,
+      bleedMm: PRINT_BLEED_MM,
+      safeMm,
+      exportDpi,
+      pageCount: 1,
+      imprint: 'every-page',
+    },
+  };
+}
+
+/**
+ * The A series beyond the catalogue's A4/A3/A1, so every size from A5 to A0
+ * comes in both orientations. One ratio (√2), so the poster layouts, which
+ * measure from the short side, compose on each unchanged. A2 and up print at
+ * the large-format 150 dpi, like A1.
+ */
+const A_SERIES_FORMATS: CanvasFormat[] = [
+  printFormat('print-a5-hoch', 'Handzettel A5 hoch', { w: 148, h: 210 }, 4, 300),
+  printFormat('print-a5-quer', 'Handzettel A5 quer', { w: 210, h: 148 }, 4, 300),
+  printFormat('print-a4-quer', 'Plakat A4 quer', { w: 297, h: 210 }, 4, 300),
+  printFormat('print-a2-hoch', 'Plakat A2 hoch', { w: 420, h: 594 }, 10, 150),
+  printFormat('print-a2-quer', 'Plakat A2 quer', { w: 594, h: 420 }, 10, 150),
+  printFormat('print-a0-hoch', 'Plakat A0 hoch', { w: 841, h: 1189 }, 10, 150),
+  printFormat('print-a0-quer', 'Plakat A0 quer', { w: 1189, h: 841 }, 10, 150),
+];
 
 /** The wide web sizes (`WIDE_FORMATS`): only „Leere Seite" lays out on them. */
 const WIDE_CANVAS_FORMATS: CanvasFormat[] = wideFormatIdSchema.options.map((id) => {
@@ -100,7 +126,7 @@ export function registerGrueneFormats(): void {
   ]);
   registerCanvasFormats([
     ...LEGACY_CANVAS_FORMATS,
-    A5_HOCH_FORMAT,
+    ...A_SERIES_FORMATS,
     STORY_FORMAT,
     ...WIDE_CANVAS_FORMATS,
   ]);

@@ -3,13 +3,14 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 import { axe } from 'vitest-axe';
 
+import { useSiteImagePickerStore } from '../../media/siteImagePicker';
+
 import { ImageUpload } from './ImageUpload';
 
 const upload = vi.fn();
 let uploading = false;
 
 vi.mock('@gruenerator/shared/media-library', () => ({
-  useMediaPicker: () => ({ openImagePicker: vi.fn() }),
   useMediaUpload: () => ({ upload, isUploading: uploading, progress: 42 }),
 }));
 
@@ -22,28 +23,62 @@ describe('ImageUpload', () => {
     expect(container.querySelector('[tabindex="0"]:not(button)')).toBeNull();
   });
 
+  it('shows no actions until the picture is clicked', () => {
+    render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
+    for (const name of ['Bild ändern…', 'Bild entfernen']) {
+      expect(screen.queryByRole('menuitem', { name })).toBeNull();
+    }
+  });
+
   it('Entfernen clears the value', async () => {
     const onChange = vi.fn();
     render(<ImageUpload value="/a.png" onChange={onChange} />);
-    await userEvent.click(screen.getByRole('button', { name: 'Entfernen' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild entfernen' }));
     expect(onChange).toHaveBeenCalledWith('');
   });
 
-  it('offers Entfernen only with a value', () => {
-    render(<ImageUpload value="" onChange={vi.fn()} />);
-    expect(screen.queryByRole('button', { name: 'Entfernen' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Hochladen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Aus Mediathek' })).toBeInTheDocument();
+  it('picks the crop under „Position“, after Ändern and Entfernen', async () => {
+    const onFocus = vi.fn();
+    render(
+      <ImageUpload
+        value="/a.png"
+        onChange={vi.fn()}
+        focus={{ value: { x: 25, y: 75 }, onChange: onFocus }}
+      />
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    const items = screen.getAllByRole('menuitem').map((item) => item.textContent);
+    expect(items).toEqual(['Bild ändern…', 'PositionEigene Position', 'Bild entfernen']);
+    await userEvent.click(screen.getByRole('menuitem', { name: /Position/ }));
+    await userEvent.click(await screen.findByRole('menuitemradio', { name: 'Unten rechts' }));
+    expect(onFocus).toHaveBeenCalledWith({ x: 100, y: 100 });
   });
 
-  it('Hochladen opens the hidden file input', async () => {
-    const { container } = render(<ImageUpload value="" onChange={vi.fn()} />);
-    const input = container.querySelector('input[type=file]') as HTMLInputElement;
-    const click = vi.spyOn(input, 'click');
-    await userEvent.click(screen.getByRole('button', { name: 'Hochladen' }));
-    expect(click).toHaveBeenCalled();
-    expect(input).toHaveClass('sr-only');
-    expect(input.tabIndex).toBe(-1);
+  it('offers no position without a crop to set', async () => {
+    render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    expect(screen.queryByRole('menuitem', { name: /Position/ })).toBeNull();
+  });
+
+  it('an empty field opens the one image picker directly; the pick becomes the value', async () => {
+    const onChange = vi.fn();
+    render(<ImageUpload value="" onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bild hinzufügen' }));
+    expect(screen.queryByRole('menuitem')).toBeNull();
+    const onPick = useSiteImagePickerStore.getState().onPick;
+    expect(onPick).not.toBeNull();
+    onPick?.('/api/share/abcdef/preview');
+    expect(onChange).toHaveBeenCalledWith('/api/share/abcdef/preview');
+    useSiteImagePickerStore.getState().close();
+  });
+
+  it('Bild ändern opens the picker for a set picture', async () => {
+    render(<ImageUpload value="/a.png" onChange={vi.fn()} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Bild ändern' }));
+    await userEvent.click(screen.getByRole('menuitem', { name: 'Bild ändern…' }));
+    expect(useSiteImagePickerStore.getState().onPick).not.toBeNull();
+    useSiteImagePickerStore.getState().close();
   });
 
   it('shows progress as a progressbar', () => {
@@ -53,7 +88,7 @@ describe('ImageUpload', () => {
     expect(screen.getByRole('progressbar')).toHaveAttribute('aria-valuenow', '42');
   });
 
-  it('names the group by the field label and keeps the visible button names', async () => {
+  it('names the group by the field label and the picture by its action', async () => {
     const { container } = render(
       <>
         <span id="lbl">Hintergrundbild</span>
@@ -61,9 +96,7 @@ describe('ImageUpload', () => {
       </>
     );
     expect(screen.getByRole('group', { name: 'Hintergrundbild' })).toBeInTheDocument();
-    for (const name of ['Hochladen', 'Aus Mediathek', 'Entfernen']) {
-      expect(screen.getByRole('button', { name })).toHaveTextContent(name);
-    }
+    expect(screen.getByRole('button', { name: 'Bild ändern' })).toHaveTextContent('Bild ändern');
     expect(await axe(container)).toHaveNoViolations();
   });
 

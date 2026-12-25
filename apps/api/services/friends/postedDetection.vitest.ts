@@ -149,6 +149,12 @@ describe('detectPostedSuggestions', () => {
     await detectPostedSuggestions(nextTick());
     expect(String(query.mock.calls[0]?.[0])).toContain('CURRENT_DATE - 4');
   });
+
+  it('fragt nur Läufe von Soli', async () => {
+    query.mockResolvedValue([]);
+    await detectPostedSuggestions(nextTick());
+    expect(String(query.mock.calls[0]?.[0])).toContain("r.friend_id = 'social'");
+  });
 });
 
 describe('suggestionText', () => {
@@ -162,5 +168,12 @@ describe('suggestionText', () => {
     expect(suggestionText(content)).toBe(
       'Heute vor einem Jahr ging es um Windkraft.\n\nVorschlag: Zehn Jahre Energiewende vor Ort.'
     );
+  });
+
+  it('drops evidence without a link, but keeps an ordinary list', () => {
+    const list = '- Erster Punkt\n- Zweiter Punkt';
+    const evidence =
+      '- Termin „Infostand“, 2026-12-24\n- Datei „Rede.docx“ in „Wolke“\n- [Karte „Flyer“, fällig 2026-12-24](/boards/b?card=c)';
+    expect(suggestionText(`${list}\n\n${evidence}`)).toBe(list);
   });
 });

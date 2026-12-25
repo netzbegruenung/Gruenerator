@@ -4,69 +4,68 @@ import { groupMentionsToPlain } from '../utils/groupMentions.js';
 
 import { type GroupFeedItem, projectAreaOf } from './feed.js';
 
-/** Reiter der Projektseite. */
-export type ProjectTab = ProjectView;
+/** Was die Projektseite zeigt: die Übersicht mit den Widgets oder ein Widget in voller Breite. */
+export type ProjectPageView = Extract<
+  ProjectView,
+  'uebersicht' | 'workplace' | 'aufgaben' | 'austausch'
+>;
 
-export const PROJECT_TAB_LABELS: Record<ProjectTab, string> = {
-  uebersicht: 'Übersicht',
-  chats: 'Chats',
-  austausch: 'Austausch',
-  // Kein Reiter mehr: der Kontext steht im Dialog am festen Widget; der Wert bleibt (F0).
-  inhalte: 'Kontext',
-  office: 'Office',
-  studio: 'Studio',
-  aufgaben: 'Aufgaben',
-  // Kein Reiter mehr, Widgets stehen in den Einstellungen; der Wert bleibt (F0).
-  widgets: 'Widgets',
+/** Filter im Workplace; steht als `?art=` in der Adresse. */
+export const WORKPLACE_FILTERS = [
+  { id: 'alle', label: 'Alle' },
+  { id: 'dokumente', label: 'Dokumente' },
+  { id: 'medien', label: 'Medien' },
+] as const;
+export type WorkplaceFilter = (typeof WORKPLACE_FILTERS)[number]['id'];
+
+const isWorkplaceFilter = (v: string | null): v is WorkplaceFilter =>
+  WORKPLACE_FILTERS.some((f) => f.id === v);
+
+/** Frühere Reiter: Links darauf bleiben gültig (F0) und führen ans neue Ziel. */
+const FORMER_TABS: Record<string, { view: ProjectPageView; filter?: WorkplaceFilter }> = {
+  office: { view: 'workplace', filter: 'dokumente' },
+  inhalte: { view: 'workplace', filter: 'dokumente' },
+  studio: { view: 'workplace', filter: 'medien' },
+  chats: { view: 'uebersicht' },
+  widgets: { view: 'uebersicht' },
 };
 
-export interface ProjectTabFlags {
-  /** Wer im Projekt Chats starten darf (nicht im System-Projekt, nicht archiviert). */
-  showChats: boolean;
-  showAustausch: boolean;
-  hasOffice: boolean;
-  hasStudio: boolean;
-  hasBoard: boolean;
-}
-
-/** Nur Reiter mit Inhalt; die Übersicht steht immer da. Reihenfolge wie im Entwurf. */
-export function visibleProjectViews(f: ProjectTabFlags): ProjectView[] {
-  const views: ProjectView[] = ['uebersicht'];
-  if (f.showChats) views.push('chats');
-  if (f.showAustausch) views.push('austausch');
-  if (f.hasOffice) views.push('office');
-  if (f.hasStudio) views.push('studio');
-  if (f.hasBoard) views.push('aufgaben');
-  return views;
-}
-
 /**
- * Welcher Reiter offen ist: `?ansicht=` gewinnt, ein Link auf einen Beitrag
- * (`?beitrag=`) öffnet den Austausch, sonst der Startreiter der Person, sonst
- * die Übersicht. Ein Reiter, den es im Projekt (gerade) nicht gibt, fällt auf
- * die Übersicht zurück, statt eine leere Seite zu zeigen.
+ * Welche Ansicht eine Adresse meint. `?ansicht=` gewinnt, ein Link auf einen
+ * Beitrag (`?beitrag=`) öffnet den Austausch, sonst die Übersicht. Eine Ansicht,
+ * die es im Projekt (gerade) nicht gibt, fällt auf die Übersicht zurück, statt
+ * eine leere Seite zu zeigen.
  */
-export function resolveProjectTab(
-  param: string | null,
-  hasBeitragLink: boolean,
-  startView: string | null | undefined,
-  visible: readonly ProjectView[]
-): ProjectTab {
-  const isVisible = (v: string | null | undefined): v is ProjectView =>
-    !!v && (visible as readonly string[]).includes(v);
-  // Der frühere Reiter „Kontext“ ist im Office aufgegangen (Wert bleibt F0).
-  const current = (v: string | null | undefined) => (v === 'inhalte' ? 'office' : v);
-  if (isVisible(current(param))) return current(param) as ProjectView;
-  if (hasBeitragLink && visible.includes('austausch')) return 'austausch';
-  if (isVisible(current(startView))) return current(startView) as ProjectView;
-  return 'uebersicht';
+export function resolveProjectView(
+  params: { ansicht: string | null; art: string | null; beitrag: string | null },
+  available: { austausch: boolean; aufgaben: boolean }
+): { view: ProjectPageView; filter: WorkplaceFilter } {
+  const filter = isWorkplaceFilter(params.art) ? params.art : 'alle';
+  const former = params.ansicht ? FORMER_TABS[params.ansicht] : undefined;
+  if (former) return { view: former.view, filter: former.filter ?? filter };
+  switch (params.ansicht) {
+    case 'workplace':
+    case 'uebersicht':
+      return { view: params.ansicht, filter };
+    case 'aufgaben':
+      return { view: available.aufgaben ? 'aufgaben' : 'uebersicht', filter };
+    case 'austausch':
+      return { view: available.austausch ? 'austausch' : 'uebersicht', filter };
+    default:
+      return { view: params.beitrag && available.austausch ? 'austausch' : 'uebersicht', filter };
+  }
 }
 
-/** Welcher Reiter einen Eintrag zeigt; `null`, wo kein Reiter dafür da ist (Kontext, Rezepte). */
-export function tabOfItem(item: GroupFeedItem): ProjectTab | null {
-  if (item.kind === 'post') return 'austausch';
-  const area = projectAreaOf(item);
-  return area === 'office' || area === 'studio' ? area : null;
+/** Was der Workplace zeigt: Angeheftetes zuerst (so kommt der Feed), dann das Neueste. */
+export function workplaceItems(
+  items: readonly GroupFeedItem[],
+  filter: WorkplaceFilter = 'alle'
+): GroupFeedItem[] {
+  return items.filter((item) => {
+    const area = projectAreaOf(item);
+    if (area === 'office') return filter !== 'medien';
+    return area === 'studio' && filter !== 'dokumente';
+  });
 }
 
 export interface NewSinceVisit {
@@ -97,19 +96,6 @@ export function newSinceVisit(
     posts: fresh.filter((i) => i.kind === 'post'),
     contents: fresh.filter((i) => i.kind !== 'post'),
     latest: fresh,
-  };
-}
-
-/** Punkte an den Reitern: Beiträge im Austausch, Inhalte in Office und Studio; besuchte Reiter 0. */
-export function newCountsByTab(
-  news: NewSinceVisit,
-  visited: ReadonlySet<ProjectTab>
-): Partial<Record<ProjectTab, number>> {
-  const inTab = (tab: ProjectTab) => news.contents.filter((i) => tabOfItem(i) === tab).length;
-  return {
-    austausch: visited.has('austausch') ? 0 : news.posts.length,
-    office: visited.has('office') ? 0 : inTab('office'),
-    studio: visited.has('studio') ? 0 : inTab('studio'),
   };
 }
 

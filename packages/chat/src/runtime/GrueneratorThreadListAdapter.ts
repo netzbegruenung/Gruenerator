@@ -11,6 +11,7 @@ import { createAssistantStream } from 'assistant-stream';
 
 import { notifyWarning } from '../lib/notify';
 import { useAgentStore } from '../stores/chatStore';
+import { useComputerUseStore } from '../stores/computerUseStore';
 
 import type { ChatApiClient } from '../context/ChatContext';
 import type { RemoteThreadListAdapter, ThreadMessage } from '@assistant-ui/react';
@@ -160,6 +161,12 @@ const temporaryThreadCache = new Set<string>();
 /** A „Temporärer Chat": not in the history, no memory, deleted after 24 h. */
 export function isThreadTemporary(remoteId: string): boolean {
   return temporaryThreadCache.has(remoteId);
+}
+
+/** „Chat behalten" went through: from now on a regular thread. The caller
+ *  reloads the list, which brings the new title. */
+export function markThreadKept(remoteId: string): void {
+  if (temporaryThreadCache.delete(remoteId)) tagListeners.forEach((l) => l());
 }
 
 // Tagesbriefing threads that were not opened yet; drives the "Neu" badge.
@@ -584,6 +591,7 @@ export function createGrueneratorThreadListAdapter(
         if (callbacks?.isMainThread?.(localId) === false) {
           return { remoteId: result.id, externalId: undefined };
         }
+        useComputerUseStore.getState().bindDraft(result.id);
         useAgentStore.getState().mintThreadFromDraft(result.id);
         // Der Produktionspfad der Rollen-Promotion: das Backend sendet
         // `thread_created` (und damit `onThreadCreated`) nur für Threads, die

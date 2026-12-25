@@ -72,6 +72,12 @@ const PERMANENT_CREATED_COUNT =
 const ALLOWLIST: readonly AllowEntry[] = [
   // ── permanent ──
   [
+    'apps/api/services/meetings/meetingAudio.ts',
+    'meetings',
+    'account deletion: removes the audio of every meeting of the leaver, trashed or not',
+    'SELECT id FROM meetings WHERE user_id = $1',
+  ],
+  [
     'apps/api/services/migrations/backfillChatThreadSlugSuffixes.ts',
     'chat_threads',
     PERMANENT_BACKFILL,
@@ -261,6 +267,7 @@ const ALLOWLIST: readonly AllowEntry[] = [
   ['apps/api/services/usage/userActivityStats.ts', 'shared_media', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/userActivityStats.ts', 'subtitler_projects', PERMANENT_CREATED_COUNT],
   ['apps/api/services/usage/adminContentStats.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
+  ['apps/api/services/usage/adminEnergyStats.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
   ['apps/api/services/wrapped/yearActivity.ts', 'chat_threads', PERMANENT_CREATED_COUNT],
   [
     'apps/api/services/usage/adminContentStats.ts',
@@ -290,11 +297,6 @@ const ALLOWLIST: readonly AllowEntry[] = [
     'apps/api/services/document-services/PostgresDocumentService/metadataOperations.ts',
     'documents',
     'writer: updateDocumentMetadata must still record the status of a document trashed mid-ingest',
-  ],
-  [
-    'apps/api/services/document-services/DocumentQnAService/mistralIntegration.ts',
-    'documents',
-    `${NOT_SQL} (an error message)`,
   ],
   [
     'apps/api/services/notebook/__fixtures__/fakeNotebookSources.ts',
@@ -374,12 +376,6 @@ const FRAGMENTED_SQL: ReadonlyArray<
     'documents',
     'writer: storeDocumentText reads its row through a notTrashed() select first',
     "postgres.update('documents'",
-  ],
-  [
-    'apps/api/services/admin/GrueneratorOffboarding.ts',
-    'documents',
-    'account offboarding deletes everything, trashed rows included',
-    "db.delete('documents'",
   ],
 ];
 

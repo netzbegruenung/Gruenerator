@@ -7,7 +7,7 @@ import {
   toast,
   useIsMobile,
 } from '@gruenerator/ui';
-import { type MutableRefObject, memo, useCallback, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useMemo, useRef, useState } from 'react';
 
 import { getMoreMenuItems } from '../../../config/sidebarFavouritesConfig';
 import { useCanSeeSites } from '../../../config/sitesGate';
@@ -20,7 +20,6 @@ import { iconClass, menuLinkClass } from './sidebarStyles';
 import { PiDotsThree, PiStar, PiStarFill } from '@/config/shellIcons.generated';
 
 interface SidebarMoreMenuProps {
-  openRef: MutableRefObject<boolean>;
   titleClass: string;
   collapsed: boolean;
   onNavigate: (path: string, title: string) => void;
@@ -32,7 +31,6 @@ interface SidebarMoreMenuProps {
  * starred row shows up in the rail above, also while it is collapsed.
  */
 export const SidebarMoreMenu = memo(function SidebarMoreMenu({
-  openRef,
   titleClass,
   collapsed,
   onNavigate,
@@ -47,15 +45,6 @@ export const SidebarMoreMenu = memo(function SidebarMoreMenu({
   const isFull = useSidebarFavouritesStore((s) => s.isFull);
   const [open, setOpen] = useState(false);
 
-  const handleOpenChange = useCallback(
-    (next: boolean) => {
-      setOpen(next);
-      // Set synchronously so the sidebar's hover-collapse guard reads it in the same tick.
-      openRef.current = next;
-    },
-    [openRef]
-  );
-
   // After navigating, don't hand focus back to the trigger: in the collapsed
   // rail the focus ring and tooltip would stay on top of the new page.
   const navigatedRef = useRef(false);
@@ -63,10 +52,10 @@ export const SidebarMoreMenu = memo(function SidebarMoreMenu({
   const go = useCallback(
     (path: string, title: string) => {
       navigatedRef.current = true;
-      handleOpenChange(false);
+      setOpen(false);
       onNavigate(path, title);
     },
-    [handleOpenChange, onNavigate]
+    [onNavigate]
   );
 
   const star = useCallback(
@@ -84,7 +73,7 @@ export const SidebarMoreMenu = memo(function SidebarMoreMenu({
 
   return (
     <div className="flex flex-col gap-0 p-0">
-      <DropdownMenu open={open} onOpenChange={handleOpenChange}>
+      <DropdownMenu open={open} onOpenChange={setOpen}>
         <NavTooltip label="Mehr" collapsed={collapsed}>
           <DropdownMenuTrigger asChild>
             <button className={menuLinkClass(false, false, collapsed)} type="button">

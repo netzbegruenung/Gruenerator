@@ -51,6 +51,7 @@ const SRC = {
   catalog: 'packages/shared/src/settings/catalog.ts',
   general: 'apps/web/src/features/settings/tabs/GeneralTab.tsx',
   notificationMeta: 'apps/web/src/features/notifications/notificationPreferenceMeta.ts',
+  notificationLevels: 'packages/shared/src/settings/notificationLevels.ts',
   notificationGroups: 'apps/web/src/features/notifications/types/index.ts',
 };
 
@@ -157,11 +158,8 @@ function extractRows() {
     const id = stringProp(el, 'id');
     const title = stringProp(el, 'title');
     if (!id || !title) continue;
-    // Admin-only rows (experimental features) stay out of the public docs.
-    const adminOnly = el.properties.some(
-      (p) => p.name?.text === 'adminOnly' && p.initializer?.kind === ts.SyntaxKind.TrueKeyword
-    );
-    if (adminOnly) continue;
+    // A friend's rows (experimental features) stay out of the public docs.
+    if (el.properties.some((p) => p.name?.text === 'friend')) continue;
     const entry = { tab: stringProp(el, 'tab') ?? '', title };
     const description = stringProp(el, 'description');
     if (description) entry.description = description;
@@ -223,7 +221,7 @@ function extractNotifications() {
     });
   }
 
-  const levels = requireArray(SRC.notificationMeta, 'LEVEL_OPTIONS')
+  const levels = requireArray(SRC.notificationLevels, 'NOTIFICATION_LEVEL_OPTIONS')
     .map((el) => ({
       value: stringProp(el, 'value'),
       label: stringProp(el, 'label'),

@@ -1,4 +1,6 @@
 import {
+  emptyArticleDoc,
+  type PublicSitePost,
   type PublishedSiteSnapshot,
   richTextDocFromPlainText,
   type SiteBlockOf,
@@ -197,6 +199,14 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
     instagramUsername: 'die_gruenen',
   },
   contact: { id: 'beispiel', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
+  posts: { id: 'beispiel', type: 'posts', title: 'Neueste Artikel', count: 3 },
+  chat: {
+    id: 'beispiel',
+    type: 'chat',
+    title: 'Frag mich',
+    text: 'Stell deine Frage. Der Chatbot antwortet aus meinen Unterlagen, mit Quellen.',
+    buttonLabel: 'Frage stellen',
+  },
 };
 
 /**
@@ -226,3 +236,30 @@ export function sampleBlockSnapshot(
     legal: { name: '', street: '', postal_code: '', city: '', email: '' },
   };
 }
+
+const samplePost = (slug: string, title: string, image: string, day: string): PublicSitePost => ({
+  slug,
+  title,
+  excerpt: 'Was wir vor Ort angestoßen haben und wie es weitergeht.',
+  body: emptyArticleDoc(),
+  coverImage: stock(image),
+  coverImageFocus: null,
+  authorName: '',
+  metaDescription: '',
+  publishedAt: `2026-${day}T09:00:00.000Z`,
+  updatedAt: `2026-${day}T09:00:00.000Z`,
+  categories: [{ slug: 'vor-ort', name: 'Vor Ort' }],
+  tags: [],
+});
+
+/** Example articles for the card of „Neueste Artikel“ in the block picker. */
+export const SAMPLE_POSTS: readonly PublicSitePost[] = [
+  samplePost('radweg', 'Der neue Radweg kommt', 'diogo-ferrer-Ue8fAd5DXnY-unsplash.jpg', '11-28'),
+  samplePost('schulhof', 'Ein grüner Schulhof', 'tobias-wilden-4453DIQWtsQ-unsplash.jpg', '11-14'),
+  samplePost(
+    'buergersprechstunde',
+    'Sprechstunde im Rathaus',
+    'gabriele-romano-2CL0bDDWxpE-unsplash.jpg',
+    '10-30'
+  ),
+];

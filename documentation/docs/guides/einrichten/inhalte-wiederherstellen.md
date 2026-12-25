@@ -10,7 +10,7 @@ description: 'Gelöschte Inhalte im Papierkorb finden und innerhalb von 30 Tagen
 
 Was du im Grünerator löschst, ist nicht sofort weg: Es liegt zunächst **30 Tage im Papierkorb**. Bis dahin kannst du es wiederherstellen; danach wird es endgültig gelöscht.
 
-Du erreichst den Papierkorb über dein Konto-Menü unten in der Seitenleiste (**Papierkorb**), über **Zuletzt** auf der Startseite oder in den Einstellungen.
+Du erreichst den Papierkorb über dein Konto-Menü unten in der Seitenleiste (**Papierkorb**) oder über **Einstellungen → Konto → Papierkorb**.
 
 ## Rückgängig direkt nach dem Löschen
 

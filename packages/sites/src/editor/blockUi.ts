@@ -5,12 +5,14 @@ import {
   FiAtSign,
   FiAward,
   FiCheckSquare,
+  FiFileText,
   FiFlag,
   FiGrid,
   FiHelpCircle,
   FiImage,
   FiInstagram,
   FiMail,
+  FiMessageCircle,
   FiMessageSquare,
   FiUser,
   FiZap,
@@ -21,7 +23,7 @@ export const SITE_BLOCK_UI: Record<
   SiteBlockType,
   { label: string; description: string; icon: IconType }
 > = {
-  hero: { label: 'Profil', description: 'Name, Tagline und Porträt ganz oben', icon: FiUser },
+  hero: { label: 'Kopfbereich', description: 'Name, Spruch und Porträt ganz oben', icon: FiUser },
   about: { label: 'Über mich', description: 'Ein Text über dich', icon: FiAtSign },
   text: {
     label: 'Textabschnitt',
@@ -55,10 +57,20 @@ export const SITE_BLOCK_UI: Record<
     description: 'Kacheln, die zum Mitmachen einladen',
     icon: FiFlag,
   },
+  chat: {
+    label: 'Chat',
+    description: 'Ein Knopf, der deinen Chatbot öffnet',
+    icon: FiMessageCircle,
+  },
   callout: {
     label: 'Aufruf-Band',
     description: 'Eine Zeile, ein Satz, ein Knopf',
     icon: FiZap,
+  },
+  posts: {
+    label: 'Neueste Artikel',
+    description: 'Die letzten Artikel aus deinem Blog',
+    icon: FiFileText,
   },
   socialFeed: {
     label: 'Instagram',

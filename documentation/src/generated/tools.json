@@ -186,6 +186,11 @@
       "path": "/workplace",
       "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios"
     },
+    "tool-meetings": {
+      "title": "Meetings",
+      "path": "/meetings",
+      "subtitle": "Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen"
+    },
     "tool-notebooks": {
       "title": "Notebooks",
       "path": "/marktplatz?art=notebooks",
@@ -273,6 +278,7 @@
     "/boards/public/:id",
     "/datenschutz",
     "/docs/:id",
+    "/doku/*",
     "/e/:token",
     "/impressum",
     "/ki-transparenz",

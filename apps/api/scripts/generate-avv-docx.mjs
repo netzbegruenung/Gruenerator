@@ -174,7 +174,7 @@ const content = [
   {
     li: '**Kollaborative Dokumentenbearbeitung:** gemeinsames Erstellen und Bearbeiten von Texten in Echtzeit',
   },
-  { li: '**Web-Recherche:** agentische Recherche mit Quellenangaben (Linkup, SearXNG)' },
+  { li: '**Web-Recherche:** Websuche mit Quellenangaben (Staan, ersatzweise GreenPT)' },
   {
     li: '**Sprachverarbeitung & Echtzeit-Sprachdialog (Voice Agent):** Spracherkennung (Voxtral) und Sprachausgabe (KugelAudio)',
   },
@@ -315,7 +315,7 @@ const content = [
     p: '(9) Der Verantwortliche führt das Verzeichnis von Verarbeitungstätigkeiten i. S. d. Art. 30 Abs. 1 DSGVO. Der Auftragsverarbeiter führt entsprechend den Vorgaben des Art. 30 Abs. 2 DSGVO ein Verzeichnis zu allen Kategorien von im Auftrag des Verantwortlichen durchgeführten Tätigkeiten.',
   },
   {
-    p: '(10) **Verarbeitungsort:** Die Verarbeitung der Daten im Auftrag des Verantwortlichen findet ausschließlich auf dem Gebiet der Europäischen Union (EU) bzw. des Europäischen Wirtschaftsraumes (EWR) statt (insb. Deutschland, Frankreich, Finnland, Italien, die Niederlande und Polen). Dies gilt auch für die eingesetzten KI-Dienstleister. Eine Übermittlung personenbezogener Daten in Drittländer findet nicht statt. Selbst gehostete Dienste (z. B. Fehlermonitoring mit GlitchTip, Metasuche mit SearXNG) werden auf eigenen bzw. von der verdigado eG betriebenen EU-Servern ausgeführt.',
+    p: '(10) **Verarbeitungsort:** Die Verarbeitung der Daten im Auftrag des Verantwortlichen findet ausschließlich auf dem Gebiet der Europäischen Union (EU) bzw. des Europäischen Wirtschaftsraumes (EWR) statt (insb. Deutschland, Frankreich, Finnland, Italien, die Niederlande und Polen). Dies gilt auch für die eingesetzten KI-Dienstleister. Eine Übermittlung personenbezogener Daten in Drittländer findet nicht statt. Selbst gehostete Dienste (z. B. Fehlermonitoring mit GlitchTip) werden auf eigenen bzw. von der verdigado eG betriebenen EU-Servern ausgeführt.',
   },
   {
     p: '(11) Der Auftragsverarbeiter gewährleistet, dass ihm unterstellte natürliche Personen, die Zugang zu Daten haben, diese nur auf Anweisung des Verantwortlichen verarbeiten. Telearbeit/Home Office ist unter Einhaltung angemessener TOM zulässig.',
@@ -363,7 +363,7 @@ const content = [
     p: '(2) Nach Abschluss der Leistungen oder auf Aufforderung gibt der Auftragsverarbeiter sämtliche verarbeiteten personenbezogenen Daten zurück oder löscht sie datenschutzgerecht.',
   },
   {
-    p: '(3) **Besonderheit bei KI-Diensten:** Daten in den temporären Speichern (Caches) der Subunternehmer (z. B. Mistral AI) werden gemäß deren festgelegten Fristen (max. 30 Tage zur Missbrauchserkennung) automatisch gelöscht. Bei GreenPT (Audio/Video) werden die Eingaben ausschließlich im Arbeitsspeicher verarbeitet und nicht dauerhaft gespeichert.',
+    p: '(3) **Besonderheit bei KI-Diensten:** Daten in den temporären Speichern (Caches) der Subunternehmer (z. B. Mistral AI) werden gemäß deren festgelegten Fristen (max. 30 Tage zur Missbrauchserkennung) automatisch gelöscht. Bei GreenPT (Audio/Video) werden die Eingaben ausschließlich im Arbeitsspeicher verarbeitet und nicht dauerhaft gespeichert. Abweichend davon speichert Staan (Websuche) die Suchanfragen 25 Monate.',
   },
 
   { h: 3, text: '§ 8 Subunternehmen' },
@@ -546,11 +546,11 @@ const content = [
           'Verarbeitung in der EU. AVV: https://melious.ai/de/legal/dpa. Kein Training.',
         ],
         [
-          'Linkup Technologies SAS',
-          '28 avenue des Pépinières, 94260 Fresnes, FR',
-          'Bestehend',
-          'Agentische Web-Recherche mit Quellenangaben (Suchanfragen)',
-          'Verarbeitung in FR (EU).',
+          'European Perspective SAS (Staan)',
+          '42 avenue de la Porte de Clichy, 75017 Paris, FR (RCS Paris 928 439 785)',
+          '[zu prüfen]',
+          'Websuche (Suchanfragen)',
+          'Verarbeitung ausschließlich bei OVH in FR (EU). Suchanfragen werden 25 Monate gespeichert. Meldung von Datenpannen binnen 48 h; neue Unterauftragnehmer mit 20 Tagen Vorlauf, Widerspruch binnen 15 Tagen.',
         ],
         [
           'Black Forest Labs ([Vertragsentität eintragen])',

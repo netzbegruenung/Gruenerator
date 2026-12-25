@@ -23,6 +23,8 @@ export const profiles = pgTable(
     is_admin: boolean('is_admin').notNull().default(false),
     profile_image: integer('profile_image').notNull().default(1),
     avatar_robot_id: integer('avatar_robot_id').notNull().default(1),
+    // Eigenes Profilbild (Dateiname); NULL = das Profilbild ist der Friend.
+    avatar_image: text('avatar_image'),
     keycloak_id: text('keycloak_id'),
     // Sherpa-ID aus dem Grünen Netz (Claim `uidnumber`), siehe config/sherpaIdSync.ts.
     sherpa_id: text('sherpa_id'),
@@ -96,6 +98,9 @@ export const profiles = pgTable(
     landesverband_id: text('landesverband_id'),
     /** Art. 9 Abs. 2 lit. a DSGVO — NULL heißt „nicht erteilt bzw. widerrufen". */
     ai_consent_at: timestamp('ai_consent_at', { withTimezone: true }),
+    /** Sharepics zur Qualitätskontrolle: null = noch nicht gefragt. See services/sharepicQuality/. */
+    sharepic_quality_consent: boolean('sharepic_quality_consent'),
+    sharepic_quality_consent_at: timestamp('sharepic_quality_consent_at', { withTimezone: true }),
   },
   (table) => ({
     emailIdx: index('idx_profiles_email').on(table.email),

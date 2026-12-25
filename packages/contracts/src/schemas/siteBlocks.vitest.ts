@@ -35,9 +35,12 @@ describe('site block registry', () => {
       'faq',
       'actions',
       'callout',
+      'posts',
+      'chat',
       'socialFeed',
       'contact',
     ]);
+    expect(siteBlockSpec('posts').max).toBe(1);
     expect(siteBlockSpec('hero')).toMatchObject({ max: 1, pinned: true, itemMax: null });
     expect(siteBlockSpec('contact').max).toBe(1);
     expect(siteBlockSpec('socialFeed').max).toBe(1);

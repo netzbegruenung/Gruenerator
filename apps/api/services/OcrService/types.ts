@@ -61,20 +61,6 @@ export interface EmbeddingGenerationResult {
   embeddings: number;
 }
 
-export interface MistralOCRResponse {
-  pages?: Array<{
-    markdown?: string | undefined;
-    text?: string | undefined;
-  }>;
-  confidence?: number | undefined;
-}
-
-export interface MistralFileUploadResult {
-  id?: string | undefined;
-  file?: { id?: string };
-  data?: { id?: string };
-}
-
 export interface ProcessingMetadata {
   method?: string | undefined;
   textLength?: number | undefined;

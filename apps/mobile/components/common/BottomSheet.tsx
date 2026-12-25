@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { View, Modal, Platform, Pressable, StyleSheet, useColorScheme } from 'react-native';
 import { Gesture, GestureDetector, GestureHandlerRootView } from 'react-native-gesture-handler';
@@ -40,6 +39,12 @@ interface BottomSheetProps {
    * raised against the sheet rather than melting into it.
    */
   backgroundColor?: string;
+  /**
+   * The system sheet of the redesigned site screens: on iOS 26 it floats 8 px
+   * off the edges with a 38 px radius, on Android it sits flush with 28 px
+   * upper corners.
+   */
+  floating?: boolean;
 }
 
 /**
@@ -63,6 +68,7 @@ function SheetModal({
   keyboardAvoiding,
   padded,
   backgroundColor,
+  floating,
 }: BottomSheetProps) {
   const insets = useSafeAreaInsets();
   const colorScheme = useColorScheme();
@@ -96,7 +102,6 @@ function SheetModal({
   }, [visible, onDismissed]);
 
   const dragToDismiss = useMemo(() => {
-    const commitHaptic = () => void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     return Gesture.Pan()
       .activeOffsetY([-8, 8])
       .onStart(() => {
@@ -113,8 +118,6 @@ function SheetModal({
         // would leave that strip of them on screen.
         const offScreen = height + spacing.medium;
         if (shouldDismissSheet(translateY.get(), e.velocityY, height)) {
-          // The haptic marks the decision, so it fires now, not when the sheet lands.
-          scheduleOnRN(commitHaptic);
           translateY.set(
             withSpring(
               offScreen,
@@ -152,10 +155,15 @@ function SheetModal({
           // screen. Capped it needs a bottom edge of its own — the two upper
           // corners were enough while the lower ones ran off the display.
           isTablet && styles.sheetWide,
+          floating &&
+            (Platform.OS === 'ios' ? styles.sheetFloatingIos : styles.sheetFloatingAndroid),
           {
             // Always keep a comfortable gap below the last element — the safe-area
             // inset (often 0 inside a RN Modal) plus a fixed cushion.
-            paddingBottom: Math.max(insets.bottom, spacing.medium) + spacing.medium,
+            paddingBottom:
+              floating && Platform.OS === 'ios'
+                ? Math.max(insets.bottom - 8, spacing.medium)
+                : Math.max(insets.bottom, spacing.medium) + spacing.medium,
             paddingHorizontal: padded ? spacing.medium : undefined,
             backgroundColor: backgroundColor ?? theme.background,
             borderColor: theme.border,
@@ -240,6 +248,17 @@ const styles = StyleSheet.create({
     marginBottom: spacing.medium,
     borderRadius: 20,
     borderWidth: StyleSheet.hairlineWidth,
+  },
+  sheetFloatingIos: {
+    margin: 8,
+    borderRadius: 38,
+    borderWidth: StyleSheet.hairlineWidth,
+    overflow: 'hidden',
+  },
+  sheetFloatingAndroid: {
+    borderTopLeftRadius: 28,
+    borderTopRightRadius: 28,
+    borderTopWidth: 0,
   },
   handleRow: {
     alignItems: 'center',

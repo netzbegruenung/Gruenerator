@@ -12,7 +12,10 @@
  *    that was shared and is private again still holds what others wrote),
  *    through the same gate as
  *    „Von selbst merken" (`reviewableText`): pasted material, attachments
- *    and answers never reach the model.
+ *    and answers never reach the model;
+ *  - in a kept „Temporärer Chat" (`kept_at`) only what came after „Chat
+ *    behalten": the rest was written under the promise "ohne Gedächtnis".
+ *    A copy of such a chat carries `kept_at` along with the old messages.
  *
  * The share conditions mirror the `shared` flag in
  * `routes/chat/threadsContractRouter.ts`; a new way to share a chat belongs
@@ -25,7 +28,6 @@ import { getPostgresInstance } from '../../database/services/PostgresService/Pos
 import { reviewableText } from './memoryReview.js';
 import { normalizeMemoryText } from './memoryStore.js';
 
-export const CHAT_HISTORY_MAX_THREADS = 50;
 /** One long chat must not fill the whole budget. */
 export const CHAT_HISTORY_MAX_CHARS_PER_THREAD = 2_000;
 
@@ -47,7 +49,7 @@ const PREFIX = 'Nachricht der Person:\n';
 export async function fetchRecentTypedMessages(userId: string): Promise<TypedMessageRow[]> {
   return (await getPostgresInstance().query(
     `WITH recent AS (
-       SELECT t.id
+       SELECT t.id, t.kept_at
          FROM chat_threads t
         WHERE t.user_id = $1
           AND t.deleted_at IS NULL
@@ -65,6 +67,7 @@ export async function fetchRecentTypedMessages(userId: string): Promise<TypedMes
           )
           AND EXISTS (
             SELECT 1 FROM chat_messages um WHERE um.thread_id = t.id AND um.role = 'user'
+               AND (t.kept_at IS NULL OR um.created_at > t.kept_at)
           )
         ORDER BY t.updated_at DESC NULLS LAST
         LIMIT 50
@@ -73,6 +76,7 @@ export async function fetchRecentTypedMessages(userId: string): Promise<TypedMes
        FROM chat_messages m
        JOIN recent r ON r.id = m.thread_id
       WHERE m.role = 'user' AND m.user_id = $1 AND m.status = 'complete'
+        AND (r.kept_at IS NULL OR m.created_at > r.kept_at)
       ORDER BY m.created_at DESC
       LIMIT 3000`,
     [userId]

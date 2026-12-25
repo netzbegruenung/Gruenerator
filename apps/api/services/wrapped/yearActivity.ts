@@ -5,7 +5,9 @@
  * what was stored anyway: a message a person wrote in the chat (`role =
  * 'user'`, attributed to the thread owner, the only `user_id` with an index
  * path) and a row in `generation_logs`, which the text generators wrote until
- * June 2026. Chat and generators never wrote both for one request.
+ * June 2026. Chat and generators never wrote both for one request. The
+ * messages a copied chat brought along are not counted again
+ * (`chat_message_is_copied`, migration zz_20261224_copied_chat_messages.sql).
  *
  * Every statement reads trashed threads ON PURPOSE — a message sent in a
  * thread that is now in the Papierkorb was still sent — and returns counts,
@@ -135,6 +137,7 @@ const PLATFORM_SQL = `
              't:' || coalesce(t.thread_type, 'chat') AS source
         FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id, w
        WHERE m.role = 'user' AND m.created_at >= w.lo AND m.created_at < w.hi
+         AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)
       UNION ALL
       SELECT g.user_id, g.created_at, 'g:' || coalesce(g.generation_type, 'unbekannt')
         FROM generation_logs g, w
@@ -158,6 +161,7 @@ const USER_SQL = `
         FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id, w
        WHERE t.user_id = $1 AND m.role = 'user'
          AND m.created_at >= w.lo AND m.created_at < w.hi
+         AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)
       UNION ALL
       SELECT g.created_at, 'g:' || coalesce(g.generation_type, 'unbekannt')
         FROM generation_logs g, w
@@ -191,6 +195,7 @@ const PLATFORM_TOOLS_SQL = `
              ) s
          ) k
    WHERE m.role = 'assistant' AND m.created_at >= w.lo AND m.created_at < w.hi
+     AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)
      AND k.keys IS NOT NULL
    GROUP BY 1, 2
 `;
@@ -218,6 +223,7 @@ const USER_TOOLS_SQL = `
          ) k
    WHERE t.user_id = $1 AND m.role = 'assistant'
      AND m.created_at >= w.lo AND m.created_at < w.hi
+     AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)
      AND k.keys IS NOT NULL
    GROUP BY 1
 `;

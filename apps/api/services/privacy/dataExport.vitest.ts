@@ -51,6 +51,10 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
         messages: [{ from: 'support', text: 'Gern geholfen!', createdAt: null }],
       },
     ],
+    meetings: {
+      eigene: [{ titel: 'Fraktionssitzung', notizen: 'nur für mich' }],
+      chats: [{ meetingId: 'm1', role: 'user', text: 'Was wurde beschlossen?', createdAt: null }],
+    },
     reisekosten: {
       angaben: { funktion: 'Delegierte', ort: 'Alfter' },
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
@@ -78,6 +82,7 @@ describe('buildExportZip', () => {
       'erinnerungen.json',
       'geteilte-inhalte.json',
       'medien-liste.json',
+      'meetings.json',
       'nutzung.json',
       'profil.json',
       'reisekosten.json',
@@ -117,4 +122,12 @@ describe('buildExportZip', () => {
     }));
     expect(() => buildExportZip(data({ chats }))).toThrow(DataExportTooLargeError);
   });
+});
+
+it('packs own meetings and own questions about shared ones', () => {
+  const zip = new AdmZip(buildExportZip(data()));
+  const meetings = JSON.parse(zip.readAsText('meetings.json'));
+  expect(meetings.eigene[0].notizen).toBe('nur für mich');
+  expect(meetings.chats[0].text).toBe('Was wurde beschlossen?');
+  expect(zip.readAsText('README.txt')).toContain('meetings.json');
 });

@@ -26,12 +26,11 @@ import SettingsSection from '../components/SettingsSection';
 import { useSettingsDialogStore } from '../settingsDialogStore';
 import { useOnboarding } from '../useOnboarding';
 
-import BriefingSetting from './BriefingSetting';
-
 import useDarkMode, { type ThemePreference } from '@/components/hooks/useDarkMode';
-import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
+import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
+import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
 import { resetAllTours } from '@/features/tours/tourState';
+import { useSetUserDefault } from '@/features/user-defaults/userDefaultsQueries';
 import { useAuthStore, type SupportedLocale } from '@/stores/authStore';
 
 const THEME_OPTIONS: { value: ThemePreference; label: string; icon: IconType }[] = [
@@ -62,6 +61,8 @@ const FEEDBACK_BUTTON_OPTIONS: { value: FeedbackButtonMode; label: string; icon:
 ];
 
 const GeneralTab = () => {
+  // Diese Tour merkt sich das Konto, nicht der Browser (`useProjekteTour`).
+  const resetProjekteTour = useSetUserDefault<'popups', 'projekteTour'>();
   const [, , themePreference, , setThemePreference] = useDarkMode();
   const locale = useAuthStore((s) => s.locale);
   const updateLocale = useAuthStore((s) => s.updateLocale);
@@ -218,7 +219,6 @@ const GeneralTab = () => {
             />
           </div>
         </SettingsRow>
-        <BriefingSetting />
       </SettingsSection>
 
       <SettingsSection title="Einführung">
@@ -247,6 +247,7 @@ const GeneralTab = () => {
             variant="outline"
             onClick={() => {
               resetAllTours();
+              resetProjekteTour.mutate({ generator: 'popups', key: 'projekteTour', value: false });
               toast.success('Touren zurückgesetzt — sie starten beim nächsten Besuch wieder.');
             }}
           >

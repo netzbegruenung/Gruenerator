@@ -95,7 +95,7 @@ export function GroupPostContent({
 
       {images.length > 0 && (
         <ul
-          className={cn('m-0 grid list-none gap-1 overflow-hidden rounded-[14px] p-0', grid.cols)}
+          className={cn('m-0 grid list-none gap-1 overflow-hidden rounded-control p-0', grid.cols)}
         >
           {images.map((f) => {
             const src = groupPostFilePath(groupId, postId, f.id);
@@ -115,7 +115,7 @@ export function GroupPostContent({
           {others.map((f) => (
             <li
               key={f.id}
-              className="flex items-center gap-sm rounded-[14px] border border-grey-200 p-xs pl-sm dark:border-grey-700"
+              className="flex items-center gap-sm rounded-control border border-grey-200 p-xs pl-sm dark:border-grey-700"
             >
               <FileBadge name={f.name} />
               <span className="flex min-w-0 flex-1 flex-col">

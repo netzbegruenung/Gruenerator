@@ -105,14 +105,20 @@ const SCENE_BACKGROUND = {
   required: ['kind', 'motiv', 'textSeite'],
 };
 
-const BACKGROUND_STRUCTURE = structureOf(sharepicBackgroundSchema);
+/** Without `fokus`: the API measures it after the draft (`photoFocus.ts`). */
+export const BACKGROUND_VARIANTS = (
+  structureOf(sharepicBackgroundSchema).anyOf as { properties: Record<string, unknown> }[]
+).map(({ properties: { fokus: _fokus, ...properties }, ...variant }) => ({
+  ...variant,
+  properties,
+}));
 const slideShape = sharepicSlideSchema.shape;
 
 const SLIDE_SCHEMA = {
   type: 'object',
   properties: {
     background: {
-      anyOf: [...(BACKGROUND_STRUCTURE.anyOf as unknown[]), SCENE_BACKGROUND],
+      anyOf: [...BACKGROUND_VARIANTS, SCENE_BACKGROUND],
       description:
         '{"kind":"farbe","color"} | {"kind":"foto","filename","textSeite":"unten"|"oben"|"links"|"rechts"} | {"kind":"foto-oben","filename","panelColor"} | {"kind":"foto-unten","filename","panelColor"} | {"kind":"szene","motiv","textSeite"} (filename: Stockfoto-Datei, id eines eigenen Fotos wie "upload:1" oder ein schon gemalter Hintergrund "ki:…", in einer Vorlage auch ihr Foto "vorlage:…"; szene: ein neu gemalter Hintergrund nur für ein Faktenbild, motiv auf Englisch, nur die Szene)',
     },

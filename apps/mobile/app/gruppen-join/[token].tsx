@@ -38,7 +38,7 @@ export default function JoinGroupScreen() {
         if (result.group?.id) {
           router.replace(`/(focused)/projekte/${result.group.id}`);
         } else {
-          router.replace('/(focused)/projekte');
+          router.dismissTo('/projekte');
         }
       },
       onError: (err) => {
@@ -71,7 +71,7 @@ export default function JoinGroupScreen() {
                 : 'Der Link ist nicht mehr gültig.'}
             </Text>
             <Pressable
-              onPress={() => router.replace('/(focused)/projekte')}
+              onPress={() => router.dismissTo('/projekte')}
               style={({ pressed }) => [
                 styles.primaryButton,
                 { backgroundColor: pressed ? colors.primary[700] : colors.primary[600] },
@@ -109,7 +109,7 @@ export default function JoinGroupScreen() {
             <Pressable
               onPress={() => {
                 if (router.canGoBack()) router.back();
-                else router.replace('/(focused)/projekte');
+                else router.dismissTo('/projekte');
               }}
               hitSlop={10}
               accessibilityRole="button"

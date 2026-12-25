@@ -42,7 +42,8 @@ function VertonenPage() {
   const [visited, setVisited] = useState<ReadonlySet<VertonenMode>>(() => new Set([mode]));
 
   const select = (next: VertonenMode) => {
-    setVisited((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
+    // `mode` too: a link may have opened it without a click here.
+    setVisited((prev) => new Set(prev).add(mode).add(next));
     setSearchParams(
       (prev) => {
         const params = new URLSearchParams(prev);

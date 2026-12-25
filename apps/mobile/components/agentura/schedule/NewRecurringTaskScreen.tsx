@@ -61,6 +61,8 @@ export function NewRecurringTaskScreen() {
         recurrence: scheduleToRecurrence(schedule),
         delivery: schedule.delivery,
         emailNotify: schedule.emailNotify,
+        allowWrites: schedule.allowWrites,
+        continueThread: schedule.continueThread,
         timezone: schedule.timezone,
         locale,
         enabled: true,

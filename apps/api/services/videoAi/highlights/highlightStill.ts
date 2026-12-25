@@ -2,13 +2,12 @@
  * The still frame of a highlight card: one JPEG from the proposal's time range,
  * cut from the clip's proxy (the working copy in the Mediathek share store).
  */
-import { spawn } from 'child_process';
 
 import { type VideoAiHighlight, videoAiHighlightSchema } from '@gruenerator/contracts';
 
 import { getSharedMediaService } from '../../sharedMediaService.js';
 import { ffmpegPool } from '../../subtitler/ffmpegPool.js';
-import { ffmpegPath } from '../../subtitler/ffmpegWrapper.js';
+import { spawnFfmpeg } from '../../subtitler/ffmpegWrapper.js';
 import { type FaceTrack } from '../faces/observeFaces.js';
 import { FFMPEG_LIMITS_MS, settleWithin } from '../ffmpegAnalysis.js';
 
@@ -73,7 +72,7 @@ export function extractStill(
   centerX: number | null = null
 ): Promise<Buffer> {
   return ffmpegPool.run(() => {
-    const proc = spawn(ffmpegPath, stillArgs(input, seconds, centerX));
+    const proc = spawnFfmpeg(stillArgs(input, seconds, centerX));
     return settleWithin<Buffer>(
       proc,
       FFMPEG_LIMITS_MS.frame,

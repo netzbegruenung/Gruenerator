@@ -102,6 +102,11 @@ export const profileUpdateBodySchema = z.object({
    * der Nachweis nach Art. 7 Abs. 1 DSGVO nicht aus der Browseruhr stammt.
    */
   ai_consent: z.boolean().optional(),
+  /**
+   * Sharepics zur Qualitätskontrolle (Einwilligung). Den Zeitstempel setzt der
+   * Server; `false` löscht zugleich alle gespeicherten Kopien.
+   */
+  sharepic_quality_consent: z.boolean().optional(),
 });
 
 /** The exact set of profile columns a client may write. */
@@ -209,6 +214,12 @@ export const userProfileSchema = z.object({
   // is to let `authMiddleware.toBetterAuthUser()` parse a raw Better Auth
   // session object without inline fallbacks.
   avatar_robot_id: z.number().default(1),
+  /**
+   * Dateiname des eigenen Profilbilds; null = das Profilbild ist der Friend.
+   * Clients zeigen es über `GET /api/users/:id/avatar` und hängen den Namen
+   * als `?v=` an, damit ein Wechsel sofort sichtbar ist.
+   */
+  avatar_image: z.string().nullable().optional(),
   chat_color: z.string().optional(),
   // Absent means "never chosen" — consumers fall back to the `sunrise` preset.
   chat_background: chatBackgroundSchema.optional(),
@@ -237,6 +248,14 @@ export const userProfileSchema = z.object({
     .union([z.string(), z.date()])
     .nullish()
     .transform((value) => (value instanceof Date ? value.toISOString() : value)),
+  /** Sharepics zur Qualitätskontrolle: null = noch nicht gefragt. */
+  sharepic_quality_consent: z.boolean().nullish(),
+  /** Optional im Ausgabetyp: handgebaute Profile (Dev-Bypass, Tests) brauchen ihn nicht. */
+  sharepic_quality_consent_at: z
+    .union([z.string(), z.date()])
+    .nullish()
+    .transform((value) => (value instanceof Date ? value.toISOString() : value))
+    .optional(),
   is_admin: z.boolean().optional(),
   groups_enabled: z.boolean().default(false),
   custom_generators: z.boolean().default(false),
@@ -336,6 +355,11 @@ export const updateLocaleResponseSchema = z.object({
 export const getUserDefaultsResponseSchema = z.object({
   success: z.literal(true),
   userDefaults: userDefaultsSchema,
+  // Additiv (Plan 2026-12-15-de-modellkosten.md, Review #6639 Runde 5):
+  // serverseitig ermittelte DE-Modellkosten-Regel als Boolean. Autoritativ für
+  // den clientseitigen Ultra-One-Shot-Reset — die frei einstellbare UI-Locale
+  // darf den Reset nicht umgehen (deutsche Accounts mit de-AT-Oberfläche).
+  modelCostRestricted: z.boolean().optional(),
 });
 
 export const updateUserDefaultsResponseSchema = z.object({

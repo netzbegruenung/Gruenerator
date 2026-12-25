@@ -340,6 +340,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'book',
     accent: 'personal',
   },
+  site_skizze: {
+    label: 'Website skizzieren',
+    activeLabel: 'Skizziere die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
   site_bearbeiten: {
     label: 'Website ändern',
     activeLabel: 'Ändere die Website …',
@@ -355,6 +361,48 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
   site_veroeffentlichen: {
     label: 'Website veröffentlichen',
     activeLabel: 'Veröffentliche die Website …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_lesen: {
+    label: 'Blog lesen',
+    activeLabel: 'Lese den Blog …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_schreiben: {
+    label: 'Artikel schreiben',
+    activeLabel: 'Schreibe den Artikel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_veroeffentlichen: {
+    label: 'Artikel veröffentlichen',
+    activeLabel: 'Veröffentliche den Artikel …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  blog_artikel_loeschen: {
+    label: 'Artikel löschen',
+    activeLabel: 'Lege den Artikel in den Papierkorb …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  chatbot_lesen: {
+    label: 'Chatbot lesen',
+    activeLabel: 'Lese den Chatbot …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  chatbot_einrichten: {
+    label: 'Chatbot einrichten',
+    activeLabel: 'Richte den Chatbot ein …',
+    iconKey: 'book',
+    accent: 'personal',
+  },
+  chatbot_entfernen: {
+    label: 'Chatbot entfernen',
+    activeLabel: 'Entferne den Chatbot …',
     iconKey: 'book',
     accent: 'personal',
   },
@@ -454,6 +502,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     iconKey: 'globe',
     accent: 'retrieval',
     queryKeys: ['konto', 'landesverband', 'plattform', 'von', 'bis'],
+  },
+  friend_einstellungen: {
+    label: 'Einstellungen',
+    activeLabel: 'Sehe in die Einstellungen',
+    iconKey: 'user',
+    accent: 'personal',
   },
   abgeordnetenwatch: {
     label: 'Abgeordnetenwatch',
@@ -855,6 +909,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     activeLabel: 'Prüfe das Sharepic',
     iconKey: 'image',
     accent: 'create',
+  },
+  browser_action: {
+    label: 'Chrome bedient',
+    activeLabel: 'Bediene Chrome',
+    iconKey: 'globe',
+    accent: 'neutral',
   },
   tabelle_auswerten: {
     label: 'Tabelle ausgewertet',

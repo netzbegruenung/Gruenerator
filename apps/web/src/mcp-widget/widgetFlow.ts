@@ -30,6 +30,14 @@ export const widgetDraftSchema = z.object({
 });
 export type WidgetDraft = z.infer<typeof widgetDraftSchema>;
 
+/** A free sharepic: the server drew it, the widget only shows and saves the pictures. */
+export const widgetFreehandSchema = z.object({
+  gestaltung: z.literal('frei'),
+  entwurf: z.string(),
+  appBase: z.string(),
+});
+export type WidgetFreehand = z.infer<typeof widgetFreehandSchema>;
+
 export interface WidgetMintBody {
   canvasType: string;
   initialProps: Record<string, unknown>;

@@ -9,12 +9,7 @@ import './dashboardTokens.css';
 /** Weiße (dunkel: anthrazit) Inhaltskarte. */
 // `dash-card` is a styling hook: the neutral variant (dashboardTokens.css) adds frame and shadow.
 export const DASH_CARD = 'dash-card bg-(--dash-card)';
-/** Magenta-getönte Kachel (Notebook-Kategorien, Composer-Knopf). */
-export const DASH_TINT = 'bg-(--dash-mg-tint)';
-export const DASH_TINT_HOVER = 'hover:bg-(--dash-mg-tint-2)';
 export const DASH_ACCENT_TEXT = 'text-(--dash-mg)';
-export const DASH_INK_TEXT = 'text-(--dash-mg-ink)';
-export const DASH_SUB_TEXT = 'text-(--dash-mg-sub)';
 export const DASH_HEADING = 'text-foreground-heading';
 export const DASH_MUTED = 'text-muted-foreground';
 /**

@@ -34,7 +34,7 @@ import {
   type QueryRunner,
 } from '../docs/CollaborativeDocumentService.js';
 import { type TxQuery } from '../groups/createInGroup.js';
-import { buildCanvasThumbnailUrl } from '../media/thumbnailUrl.js';
+import { canvasThumbnailForClient } from '../media/thumbnailUrl.js';
 import { type UploadSource } from '../sharedMediaService.js';
 
 export const CANVAS_SUBTYPE = 'canvas';
@@ -94,18 +94,27 @@ const CANVAS_LIST_SELECT_COLUMNS = `
 const CANVAS_SELECT_COLUMNS = `${CANVAS_LIST_SELECT_COLUMNS}, cdoc.initial_state`;
 
 /**
+ * Hides the frozen "… (Vorlage)" snapshots that `fromCanvas` creates behind
+ * every Grünerator-Vorlage: they are owned by the creator but are an
+ * implementation detail of the template, not a document anyone edits. Every
+ * list that can contain canvases (aliased `cd`) needs it. Matched via
+ * `content_data->>'canvasId'` (the snapshot) and NOT
+ * `metadata.source_canvas_id`, which points at the still-live original the
+ * user very much does want to see. Single reads (`getCanvas`, `cloneCanvas`)
+ * use their own queries, so using a template stays unaffected.
+ */
+export const NOT_VORLAGE_SNAPSHOT = `NOT EXISTS (
+    SELECT 1 FROM user_templates ut
+    WHERE ut.type = 'template'
+      AND ut.template_type = 'gruenerator'
+      AND ut.content_data->>'canvasId' = cd.id::text
+  )`;
+
+/**
  * Canonical ACL predicate for canvas documents: owned, directly shared, or
  * group-shared. Parameter slots: $1 = document_subtype, $2/$3 = userId.
  * Shared with the workplace recent-activity feed so the two surfaces can't
  * drift on who sees which canvases.
- *
- * The `NOT EXISTS` tail hides the frozen "… (Vorlage)" snapshots that
- * `fromCanvas` creates behind every Grünerator-Vorlage: they are owned by the
- * creator but are an implementation detail of the template, not a document
- * anyone edits. Matched via `content_data->>'canvasId'` (the snapshot) and
- * NOT `metadata.source_canvas_id`, which points at the still-live original the
- * user very much does want to see. Single reads (`getCanvas`, `cloneCanvas`)
- * use their own queries, so using a template stays unaffected.
  */
 export const CANVAS_ACCESS_WHERE = `
   cd.document_subtype = $1
@@ -122,12 +131,7 @@ export const CANVAS_ACCESS_WHERE = `
       WHERE gcs.content_type = 'collaborative_documents'
     )
   )
-  AND NOT EXISTS (
-    SELECT 1 FROM user_templates ut
-    WHERE ut.type = 'template'
-      AND ut.template_type = 'gruenerator'
-      AND ut.content_data->>'canvasId' = cd.id::text
-  )
+  AND ${NOT_VORLAGE_SNAPSHOT}
 `;
 
 /** node-postgres returns `Date` for timestamptz; the contract serializes ISO strings. */
@@ -182,7 +186,7 @@ function rowToCanvasListItem(row: Omit<CanvasJoinedRow, 'initial_state'>): Canva
     //
     // Full size rather than a tile, because the mobile canvas viewer downloads
     // exactly this URL into the photo gallery.
-    thumbnail_url: buildCanvasThumbnailUrl(row.id, row.thumbnail_url, {}) ?? row.thumbnail_url,
+    thumbnail_url: canvasThumbnailForClient(row.id, row.thumbnail_url, {}),
     page_count: row.page_count,
     format: row.format,
     ...(row.share_mode ? { share_mode: row.share_mode as CanvasDocument['share_mode'] } : {}),

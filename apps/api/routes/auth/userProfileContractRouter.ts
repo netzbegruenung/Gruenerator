@@ -14,20 +14,16 @@
 import { userProfileContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { fromNodeHeaders } from 'better-auth/node';
-import { and, eq, like } from 'drizzle-orm';
 
 import { auth } from '../../config/betterAuth.js';
-import { ba_accounts } from '../../database/schema/auth.js';
-import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
-import { getQdrantDocumentService } from '../../services/document-services/DocumentSearchService/index.js';
 import { setUserLocale } from '../../services/localization/localeCache.js';
 import { assignInstanceRole } from '../../services/roles/instanceRoleAssignment.js';
+import { deleteUserAccount } from '../../services/user/deleteUserAccount.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { forwardBetterAuthCookies } from '../../utils/betterAuthBridge.js';
 import { refreshSessionUserSnapshot } from '../../utils/betterAuthSessionUser.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
-import { KeycloakApiClient } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { UserProfile } from '../../services/user/types.js';
@@ -41,28 +37,6 @@ function getUserId(req: Request): string {
 
 function getUser(req: Request): UserProfile {
   return req.user as UserProfile;
-}
-
-const KEYCLOAK_SUBJECT_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
-/**
- * Keycloak user ids to delete with the account: the subjects Better Auth
- * recorded for the user's own Keycloak logins (`ba_accounts.account_id` of the
- * `keycloak-*` rows). Not the `keycloak_id` profile column — a profile field
- * says nothing reliable about which Keycloak user the person owns, and this id
- * ends up in a Keycloak admin DELETE. Anything that is not a UUID is skipped.
- */
-async function findKeycloakSubjects(userId: string): Promise<string[]> {
-  const rows = await getDrizzleInstance()
-    .select({ accountId: ba_accounts.account_id })
-    .from(ba_accounts)
-    .where(and(eq(ba_accounts.user_id, userId), like(ba_accounts.provider_id, 'keycloak-%')));
-  const subjects = new Set<string>();
-  for (const { accountId } of rows) {
-    if (KEYCLOAK_SUBJECT_RE.test(accountId)) subjects.add(accountId);
-    else log.warn(`[User Delete] Skipping Keycloak account with a non-UUID subject`);
-  }
-  return [...subjects];
 }
 
 /**
@@ -157,6 +131,7 @@ export const userProfileContractRouter = s.router(userProfileContract, {
         scheduled_tasks_enabled,
         memory_auto_enabled,
         ai_consent,
+        sharepic_quality_consent,
       } = args.body;
 
       const updateData: Record<string, string | number | boolean | null | undefined> = {};
@@ -188,6 +163,9 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       // Dialog beim nächsten Aufruf wieder erscheint.
       if (ai_consent !== undefined)
         updateData.ai_consent_at = ai_consent ? new Date().toISOString() : null;
+      // The timestamp is set in ProfileService, next to the value.
+      if (sharepic_quality_consent !== undefined)
+        updateData.sharepic_quality_consent = sharepic_quality_consent;
 
       log.debug(
         `[Profile Contract PUT /profile] Updating profile for user ${user.id}:`,
@@ -198,6 +176,20 @@ export const userProfileContractRouter = s.router(userProfileContract, {
       if (ai_consent === false) {
         const { forgetStartSuggestions } = await import('../../services/startSuggestions/cache.js');
         await forgetStartSuggestions(user.id);
+      }
+      // Widerruf löscht die gespeicherten Kopien sofort (Art. 7 Abs. 3, Art. 17 DSGVO).
+      // The revocation is already stored: a failed delete must not report it as
+      // unsaved. The admin list hides copies without consent from now on, and the
+      // sweep deletes them.
+      if (sharepic_quality_consent === false) {
+        const { deleteSharepicSamplesOf } =
+          await import('../../services/sharepicQuality/sharepicQuality.js');
+        await deleteSharepicSamplesOf(user.id).catch((error: unknown) => {
+          log.error(
+            `[Profile Contract PUT /profile] Deleting sharepic samples of ${user.id} failed; the sweep removes them:`,
+            error
+          );
+        });
       }
 
       const sessionUser = args.req.user as UserProfile | undefined;
@@ -516,7 +508,15 @@ export const userProfileContractRouter = s.router(userProfileContract, {
 
       return {
         status: 200 as const,
-        body: { success: true as const, userDefaults },
+        body: {
+          success: true as const,
+          userDefaults,
+          // F0: ausgelieferte Clients lesen das Feld. Die DE-Regel, die Large 4
+          // von DE-Konten fernhielt, gibt es seit 19.12.2026 nicht mehr (Large 4
+          // ist aus dem Routing), also immer false. Entfernen frühestens
+          // 2027-06-01.
+          modelCostRestricted: false,
+        },
       };
     } catch (error) {
       const err = error as Error;
@@ -593,49 +593,12 @@ export const userProfileContractRouter = s.router(userProfileContract, {
 
       log.debug(`[User Delete] Starting account deletion process for user ${userId}`);
 
-      // Read before anything is deleted: the profile delete cascades to
-      // `ba_accounts`, and a failed lookup should leave the account intact.
-      const keycloakIds = await findKeycloakSubjects(userId);
+      // Qdrant vectors, Keycloak broker account, then the profile (cascades
+      // to most user-owned data) — the same door the offboarding uses.
+      await deleteUserAccount(userId);
 
-      // Step 1: Delete vectors in Qdrant (best-effort)
-      log.debug(`[User Delete] Step 1: Deleting Qdrant vectors for user ${userId}`);
-      try {
-        const qdrantDocService = getQdrantDocumentService();
-        await qdrantDocService.deleteUserDocuments(userId);
-        log.debug(`[User Delete] Successfully deleted Qdrant vectors for user ${userId}`);
-      } catch (vectorErr) {
-        const err = vectorErr as Error;
-        log.warn(`[User Delete] Warning deleting Qdrant vectors for user ${userId}:`, err.message);
-      }
-
-      // Step 2: Delete from Keycloak (the subjects of the user's Keycloak logins)
-      if (keycloakIds.length === 0) {
-        log.warn(`[User Delete] No Keycloak account found for user ${userId}, skipping Keycloak`);
-      }
-      for (const keycloakId of keycloakIds) {
-        log.debug(`[User Delete] Step 2: Deleting user from Keycloak with ID ${keycloakId}`);
-        try {
-          const keycloakClient = new KeycloakApiClient();
-          await keycloakClient.deleteUser(keycloakId);
-          log.debug(`[User Delete] Successfully deleted user from Keycloak: ${keycloakId}`);
-        } catch (keycloakErr) {
-          const err = keycloakErr as Error & {
-            code?: string;
-            response?: { status?: number; statusText?: string; data?: unknown };
-          };
-          log.error(`[User Delete] Error deleting user from Keycloak ${keycloakId}:`, err);
-          log.warn(`[User Delete] Continuing with database deletion despite Keycloak error`);
-        }
-      }
-
-      // Step 3: Delete user profile (cascades to most user-owned data)
-      log.debug(`[User Delete] Step 3: Deleting user profile for user ${userId}`);
-      const profileService = getProfileService();
-      const deleteResult = await profileService.deleteProfile(userId);
-      log.debug(`[User Delete] Profile deletion result for user ${userId}:`, deleteResult);
-
-      // Step 4: Revoke Better Auth session
-      log.debug(`[User Delete] Step 4: Revoking sessions for user ${userId}`);
+      // Revoke Better Auth session
+      log.debug(`[User Delete] Revoking sessions for user ${userId}`);
       try {
         await auth.api.signOut({ headers: fromNodeHeaders(args.req.headers) });
       } catch {

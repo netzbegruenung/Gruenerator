@@ -576,16 +576,15 @@ export const auth = betterAuth({
           const { syncLandesverbandAccess } =
             await import('../services/groups/landesverbandProjects.js');
           void syncLandesverbandAccess(session.userId);
-          // Tagesbriefing: start building today's briefing while the OAuth
-          // redirect is still on its way back — not awaited, it never blocks or
-          // fails the login (`ensureDailyBriefing` does not throw).
-          const { ensureDailyBriefing } =
-            await import('../services/briefing/ensureDailyBriefing.js');
-          void ensureDailyBriefing(session.userId);
           // Startvorschläge: vorrechnen, damit /start sie gleich nach dem Login
           // zeigt — gleiche Sperre und Frische-Regel wie der Lese-Endpoint.
           const { warmStartSuggestions } = await import('../services/startSuggestions/service.js');
           void warmStartSuggestions(session.userId);
+          // Der Login ist ein Besuch: Groalas Briefing entsteht sofort
+          // (services/friends/friendVisit.ts). Weder abgewartet noch geworfen.
+          void import('../services/friends/friendVisit.js')
+            .then(({ visitFriends }) => visitFriends({ id: session.userId }))
+            .catch((err: Error) => log.warn(`[Session] friend visit failed: ${err.message}`));
         },
       },
       // Rolling refresh (updateAge: 24h) touches the session at most once per
@@ -752,9 +751,6 @@ export const auth = betterAuth({
 auth.$context.catch((err: unknown) => {
   log.error('[BetterAuth] initialization failed: %s', err);
 });
-
-export type BetterAuthType = typeof auth;
-export type BetterAuthSession = typeof auth.$Infer.Session;
 
 // Better Auth's `$Infer.Session.user` already includes every column declared
 // in `additionalFields` above — `avatar_robot_id`, `is_admin`, `first_name`,

@@ -17,6 +17,8 @@ import type {
 import type { AgentConfig } from '../../../routes/chat/agents/types.js';
 import type { ArtifactKindId } from '../../../routes/chat/services/artifactKindRegistry.js';
 import type { EditableArtifact } from '../../../routes/chat/services/editAddressee.js';
+import type { CloudWriteOp } from '../../../services/files/nextcloudShareWriter.js';
+import type { FriendChatContext } from '../../../services/friends/friendChatContext.js';
 import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDocs.js';
 import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
 import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
@@ -44,7 +46,11 @@ import type {
   GroupAudience,
   CreateRecurringTaskBody,
   McpToolGrant,
+  FriendId,
+  FriendSettingsBody,
   BrowserSessionMeta,
+  ReasoningPreference,
+  ComputerUseRequest,
 } from '@gruenerator/contracts';
 import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
 import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
@@ -641,7 +647,8 @@ export interface ChatGraphInput {
    *  codegen. Same reason as `pdfFormAttachments`: `threadAttachments` is only
    *  written after the turn, and a vectorized table is gone from
    *  `attachmentContext` — the first-turn codegen had neither. */
-  turnTabularTexts?: Array<{ name: string; text: string }> | undefined;
+  turnTabularTexts?:
+    Array<{ name: string; text: string; mimeType?: string; data?: string }> | undefined;
   /**
    * True when the requesting client declared the run_python client tool
    * (clientTools includes 'run_python') — i.e. it can execute the pandas code
@@ -655,6 +662,9 @@ export interface ChatGraphInput {
   /** The client declared the `render_sharepic` client tool — it can render a
    *  chat sharepic to an image for `check_sharepic`. Mobile/voice cannot. */
   clientCanRenderSharepic?: boolean | undefined;
+  /** „Computer bedienen“ is on for this chat: the desktop app's run, which
+   *  `browser_action` executes against. Absent on every other client. */
+  computerUse?: ComputerUseRequest | undefined;
   /**
    * A spreadsheet result the client already computed in the browser (Pyodide).
    * Injected via formatComputedResultContext so the model treats it as ground
@@ -740,6 +750,8 @@ export interface ChatGraphInput {
   /** Ausdrücklicher Landesverband des Projekts, in dem der Chat liegt. Siehe `ChatGraphState.projectLandesverband`. */
   projectLandesverband?: string | null | undefined;
   activeSkillMention?: string | undefined;
+  /** Siehe `ChatGraphState.reasoningPreference`. */
+  reasoningPreference?: ReasoningPreference | undefined;
   /** Gewählte Methoden-Rezepte (`skillRole === 'methode'`). Siehe `ChatGraphState.methodSkillMentions`. */
   methodSkillMentions?: string[] | undefined;
   /** Zeilen-id der gewählten Textform. Schlägt die Mention beim Nachschlag. */
@@ -750,6 +762,8 @@ export interface ChatGraphInput {
   projectDocs?: ProjectCollabDoc[] | null | undefined;
   /** Aufgaben-Board des Projekts samt offenen Karten. Siehe `ChatGraphState.projectTaskBoard`. */
   projectTaskBoard?: ProjectTaskBoard | null | undefined;
+  /** Nur im Chat mit einem Friend. Siehe `ChatGraphState.friendContext`. */
+  friendContext?: FriendChatContext | null | undefined;
   /** Projekt des Threads samt durchsuchbarer Dokument-IDs. Siehe `ChatGraphState.project`. */
   project?: ChatProject | null | undefined;
   /** Ins Projekt des Threads geteilte Rezepte (`user_text_forms`-Ids). Siehe `ChatGraphState.projectRecipeIds`. */
@@ -785,6 +799,8 @@ export interface SiteScope {
   selection: { pageId?: string; blockId?: string; itemId?: string } | null;
   /** The draft outline at the start of the turn (JSON), or null when too large or unreadable. */
   outline: string | null;
+  /** The blog article open in the article editor, when the turn comes from there. */
+  article?: { id: string; title: string } | null;
 }
 
 export interface ChatGraphState {
@@ -830,6 +846,13 @@ export interface ChatGraphState {
   threadId: string | null;
   agentConfig: AgentConfig;
   enabledTools: Record<string, boolean>;
+  /**
+   * Background runs only (recurring tasks with `allow_writes`): create-type
+   * confirm actions (see HEADLESS_DIRECT_WRITE_TYPES) execute directly instead
+   * of being refused for lack of a thread. Deletes/shares/publishes are NOT
+   * in that set and stay refused. Null/absent in interactive chat turns.
+   */
+  headlessAllowWrites?: boolean | undefined;
   userLocale: UserLocale;
   /** Client shell ('web'/'app') — distinct from `platform`, the social-post target. */
   clientPlatform: ClientPlatform;
@@ -949,10 +972,12 @@ export interface ChatGraphState {
   /** See the input-side field: this turn's fillable PDFs, name + base64. */
   pdfFormAttachments: Array<{ name: string; data: string }>;
   /** See `ChatGraphInput.turnTabularTexts`. */
-  turnTabularTexts?: Array<{ name: string; text: string }> | undefined;
+  turnTabularTexts?:
+    Array<{ name: string; text: string; mimeType?: string; data?: string }> | undefined;
   clientCanRunPython: boolean;
   clientCanUseTabularTool: boolean;
   clientCanRenderSharepic: boolean;
+  computerUse?: ComputerUseRequest | undefined;
 
   // Notebook scoping (from @notebook mentions)
   notebookIds: string[];
@@ -1091,6 +1116,11 @@ export interface ChatGraphState {
   // appends the skill's `skillSystemPrompt` as an additive section.
   activeSkillMention: string | null;
 
+  // „Nachdenken“ der Person für das Modell dieses Turns (`reasoningPreferenceOf`):
+  // `on` verlangt es, `off` hält es kurz, `auto`/null überlässt es der Regel.
+  // Angewendet in `resolveModel` und in der Loop-Lane.
+  reasoningPreference: ReasoningPreference | null;
+
   // Methoden-Rezepte des Turns (Bundestag-Recherche, Rechtsstand): sie regeln
   // Recherche, Belege und Zitierweise und belegen NICHT den exklusiven
   // Textsorten-Platz `activeSkillMention` — eine Bürgeranfrage mit
@@ -1140,6 +1170,11 @@ export interface ChatGraphState {
    */
   projectTaskBoard?: ProjectTaskBoard | null;
   /**
+   * Nur im Chat mit einem Friend: offene Karten und verbundene Ordner der
+   * Person für den Prompt, dazu ihr fester Konnektor (`friendChatContext.ts`).
+   */
+  friendContext?: FriendChatContext | null;
+  /**
    * Das Projekt, in dem der Chat liegt (Zugriff wie `projectThreadScopeSql`),
    * mit den Dokument-IDs seines Suchbereichs (Dateien + indexierte Docs). Der
    * Loop hält damit die Projekt-Werkzeuge sichtbar (`catalogAssembly`) und
@@ -1168,11 +1203,22 @@ export interface ChatGraphState {
   /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
   sitesEntitled?: boolean;
   /**
+   * May set up Website Chatbots (`profileMayUseChatbots`: Sites, instance switch and, while
+   * the gate stands, instance admin), read fresh per turn. Mounts the `chatbot_*` tools.
+   */
+  chatbotsEntitled?: boolean;
+  /**
    * The site open in the Sites editor, when the turn comes from its AI sidebar
    * (`currentSite` on the request, editor role checked in `streamContext`). The
    * site tools are mounted directly and bound to it (`routes/chat/agents/siteTools.ts`).
    */
   siteScope?: SiteScope | null;
+  /**
+   * The turn comes from the site creator (/sites/erstellen, `siteCreate` on the request,
+   * entitlement checked in `streamContext`): the loop leads through a new Website, sketches it
+   * with `site_skizze` and builds it with `site_anlegen`. Never set next to `siteScope`.
+   */
+  siteCreate?: boolean;
   memoryRetrieveTimeMs: number;
 
   // Chat history context (from past conversation search, injected by controller)
@@ -1244,7 +1290,7 @@ export interface ChatGraphState {
 
   /**
    * The user asked for a thorough/deep research in so many words — the ONLY route
-   * to Linkup's expensive `deep` engine depth (`tiefenrecherche`).
+   * to the engine's expensive `deep` setting (`tiefenrecherche`).
    *
    * Set deterministically in the classifier's post-pass (`isExplicitDeepRequest`),
    * not by the LLM: it gates a paid setting, so it has to be inspectable and
@@ -1256,9 +1302,9 @@ export interface ChatGraphState {
   explicitDeepRequest: boolean;
 
   /**
-   * The user typed `@deepresearch`. The ONLY route from the chat to Linkup's
-   * `sourcedAnswer` endpoint, where LINKUP writes the dossier — a synthesis
-   * surcharge on top of the already-expensive deep engine, hence one per day.
+   * The user typed `@deepresearch`. The ONLY route from the chat to the research
+   * agent (`deepAgentTurn`), which runs for minutes and writes a dossier — hence
+   * a daily quota.
    *
    * Not a classifier output and not derivable from the wording: an intent a model
    * inferred cannot be a spending authorisation. Set in the router from the
@@ -1269,12 +1315,13 @@ export interface ChatGraphState {
   deepResearchRequested?: boolean;
 
   /**
-   * Linkup's finished dossier, set only when the gated `@deepresearch` path ran.
+   * The finished `@deepresearch` answer — the agent's summary, or the notice that
+   * it could not deliver — set only when the gated path ran.
    *
    * Present means the answer is ALREADY WRITTEN and must be served verbatim: the
    * router streams it as the assistant message and skips synthesis entirely.
-   * Running a model over it would paraphrase a text we already paid for, cost a
-   * second LLM pass, and break the [N]↔source-order coupling this path relies on.
+   * Running a model over it would paraphrase it, cost a second LLM pass, and
+   * break the [N]↔source-order coupling this path relies on.
    */
   deepResearchAnswer?: string | null;
 
@@ -1292,32 +1339,6 @@ export interface ChatGraphState {
    * search restriction, a full URL with a path is a read instruction (`scrape_url`).
    */
   webSiteScope?: { include: string[]; exclude: string[] } | null;
-
-  /**
-   * The user asked to SEE images from the web this turn ("zeig mir Bilder von der
-   * Demo"), from the deterministic `wantsImageResults` heuristic.
-   *
-   * Never a default. Image hits cost the same call but are useful on a vanishing
-   * minority of turns, so a factual question must not quietly pay for pictures
-   * nobody looks at. The flag has to be EARNED by an explicit ask — either this
-   * heuristic or the loop's `bilder: true` argument.
-   *
-   * Distinct from the `image` intent, which GENERATES a picture. Same nouns,
-   * different verb, different subsystem.
-   */
-  webWantsImages?: boolean;
-
-  /**
-   * Image hits from this turn's web search — named links, never rendered as
-   * `<img>` (see `WebImageResult`).
-   *
-   * Deliberately its own field rather than entries in `searchResults`: an image
-   * carries no text, so a source registry entry for it would be a numbered
-   * citation with an empty snippet. Keeping the lists apart is also what stops
-   * these from reaching the sharepic/social path, where a web image would be
-   * treated as usable material rather than as research context.
-   */
-  webImageResults?: WebImageResult[];
 
   /**
    * The browser session a `website_erkunden` call ran this turn (steps,
@@ -1446,6 +1467,10 @@ export interface ChatGraphState {
    *  sie statt neuer — live 11.10.2026 schickte das Modell auf „ja" die
    *  Ersetzungen einer älteren Rückfrage. */
   lastTurnPendingEdit?: { toolName: string; args: Record<string, unknown> } | null;
+  /** Set only by the MCP server (`makeMcpPersonalCtx`): there the client asks the person
+   *  itself, so `confirm=true` is the consent and no chat thread is needed (`confirmGate`).
+   *  Absent = chat. A headless run has neither and stays refused. */
+  confirmMode?: 'mcp';
   /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
    *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
   chatArtifactQuestions?: string[] | null;
@@ -1565,32 +1590,6 @@ export interface ChatGraphState {
 }
 
 /**
- * Output from the ChatGraph after completion.
- * This is what the controller receives after graph execution.
- */
-export interface ChatGraphOutput {
-  success: boolean;
-  threadId: string | null;
-  responseText: string;
-  citations: Citation[];
-  generatedImage?: GeneratedImageResult | null | undefined;
-  metadata: {
-    intent: SearchIntent;
-    searchCount: number;
-    totalTimeMs: number;
-    classificationTimeMs: number;
-    searchTimeMs: number;
-    rerankTimeMs?: number | undefined;
-    searchedCollections?: string[] | undefined;
-    appliedFilters?: SubcategoryFilters | null | undefined;
-    imageTimeMs?: number | undefined;
-    memoryRetrieveTimeMs?: number | undefined;
-    responseTimeMs: number;
-  };
-  error?: string | undefined;
-}
-
-/**
  * Gather sources for compound queries.
  * When a user combines a data source (@notebook) with a skill (@pressemitteilung),
  * the classifier returns which sources to gather context from before response generation.
@@ -1616,17 +1615,6 @@ export interface ClassificationResult {
    * ChatGraphState for what that cost.
    */
   needsResearch?: boolean | undefined;
-  /**
-   * Would pictures belong beside this answer? The classifier's judgement — it is
-   * the node that already reads what the turn is about, and a regex cannot tell
-   * "wer war Marilyn Monroe" (a person: yes) from "wie berechne ich die
-   * Grunderwerbsteuer" (a procedure: no).
-   *
-   * Absent whenever no LLM classification ran, which is every tier that
-   * short-circuits earlier. That is why the deterministic "the user asked for
-   * photos" check stays beside it instead of being replaced by it.
-   */
-  wantsImages?: boolean | undefined;
   needsClarification?: boolean | undefined;
   clarificationQuestion?: string | undefined;
   clarificationOptions?: string[] | undefined;
@@ -1772,6 +1760,17 @@ export interface AddCloudConnectionPayload {
 }
 
 /**
+ * Umbenennen, Verschieben und Aufräumen in einer Wolke-Verbindung, nach
+ * Bestätigung ausgeführt von `NextcloudShareWriter.reorganize`. Die Schritte
+ * stehen hier, damit die Karte genau das ausführt, was sie gezeigt hat.
+ */
+export interface WolkeReorganizePayload {
+  connectionId: string;
+  connectionLabel: string;
+  operations: CloudWriteOp[];
+}
+
+/**
  * Einen Wolke-Ordner an ein Notebook hängen und die erste Charge importieren.
  * `collectionId === null` heißt: das Notebook wird beim Bestätigen erst
  * angelegt (`create` mit `wolkeFolder`). `audience` kommt aus der Sitzung des
@@ -1895,6 +1894,11 @@ export type PendingAction = {
   | { type: 'join_group'; payload: JoinGroupPayload }
   | { type: 'add_cloud_connection'; payload: AddCloudConnectionPayload }
   | { type: 'attach_wolke_folder'; payload: AttachWolkeFolderPayload }
+  | { type: 'wolke_reorganize'; payload: WolkeReorganizePayload }
+  | {
+      type: 'change_friend_settings';
+      payload: { friendId: FriendId; patch: FriendSettingsBody };
+    }
   | { type: 'set_notebook_visibility'; payload: SetNotebookVisibilityPayload }
   | { type: 'share_notebook'; payload: ShareNotebookPayload }
   | { type: 'set_group_visibility'; payload: SetGroupVisibilityPayload }

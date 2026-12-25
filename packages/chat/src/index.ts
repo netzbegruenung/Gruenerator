@@ -85,6 +85,20 @@ export {
   type SearchDepthDef,
   type SearchDepthIconKey,
 } from './lib/composerControls';
+export {
+  MODEL_ANIMALS,
+  animalForModel,
+  animalSvgXml,
+  visibleModelAnimals,
+  type ModelAnimal,
+  type ModelAnimalFigure,
+  type ModelAnimalId,
+} from './lib/modelAnimals';
+export {
+  reasoningForModel,
+  type ReasoningLevel,
+  type SavedModelSettings,
+} from './lib/reasoningLevels';
 
 // Notebook retrieval depth — shared registry for the notebook page's tier control
 export {
@@ -152,6 +166,8 @@ export {
   type VoiceSyncThread,
 } from './runtime/voiceThreadSync';
 export { GrueneratorAttachmentAdapter } from './runtime/GrueneratorAttachmentAdapter';
+export type { ComputerUseBridge } from './runtime/computerUseBridge';
+export { useComputerUseStore } from './stores/computerUseStore';
 export {
   createGrueneratorModelAdapter,
   resumeChatTurn,
@@ -178,16 +194,19 @@ export {
   isThreadTeamChat,
   isThreadCollaborative,
   isThreadTemporary,
+  markThreadKept,
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,
   resolveThreadBySlugSuffix,
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';
+export { requestSavedThreadReload } from './runtime/savedThreadReload';
 export { requestThreadListReload, subscribeThreadListReload } from './runtime/threadListReload';
 export { mayReplaceTurn } from './hooks/mayReplaceTurn';
 export { buildThreadPath } from './lib/threadPath';
-export { requestDailyBriefingNow, useDailyBriefing } from './hooks/useDailyBriefing';
+export { useFriendOpened } from './hooks/useFriendOpened';
+export { requestFriendVisit, requestFriendVisitNow, useFriendVisit } from './hooks/useFriendVisit';
 
 // External Thread Context
 export { ExternalThreadProvider, useExternalThread } from './context/ExternalThreadContext';
@@ -252,6 +271,7 @@ export {
   ReadonlyThreadProvider,
   type ReadonlyThreadProviderProps,
 } from './components/shared/ReadonlyThreadProvider';
+export { ForkFromMessageProvider, type ForkFromMessage } from './context/ForkFromMessageContext';
 export { ReadonlyThreadView } from './components/shared/ReadonlyThreadView';
 export { SharepicArtifactPanel } from './components/SharepicArtifactPanel';
 export { ArtifactPanel } from './components/ArtifactPanel';
@@ -356,6 +376,7 @@ export { ChatLayout } from './components/ChatLayout';
 export { ChatSidebar } from './components/ChatSidebar';
 export { ChatThreadList } from './components/ChatThreadList';
 export { ChatThreadRouting, type ChatThreadRoutingProps } from './components/ChatThreadRouting';
+export { ThreadLoadErrorBanner } from './components/thread/ThreadLoadErrorBanner';
 export { MarkdownContent } from './components/MarkdownContent';
 export { CitationMarkdownText } from './components/message-parts/CitationMarkdownText';
 export { ToolCallUI } from './components/ToolCallUI';
@@ -751,3 +772,4 @@ export {
 
 // Chat → studio handoff of a post into a Sharepic-Vorlage (/studio/vorlage/:id)
 export { stashVorlageBeitrag, takeVorlageBeitrag } from './lib/vorlageBeitragHandoff';
+export type { ReasoningSettings } from './context/ModelPreferencesContext';

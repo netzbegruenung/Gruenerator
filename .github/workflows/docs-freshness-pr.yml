@@ -1,17 +1,17 @@
 name: Docs Freshness (PR)
 
-# Shift-left companion to docs-freshness.yml. On PRs that touch UI source, a
-# read-only Claude agent audits ONLY the docs whose feature folder maps to the
-# changed files (reverse of AREA_HINTS in docsFreshnessAreas.ts) and posts one
-# sticky, marker-keyed PR comment. Non-blocking (continue-on-error) while we
+# On-demand companion to docs-freshness.yml. When a PR gets the `docs-check`
+# label, a read-only Claude agent audits ONLY the docs whose feature folder maps
+# to the changed files (reverse of AREA_HINTS in docsFreshnessAreas.ts) and posts
+# one sticky, marker-keyed PR comment. Non-blocking (continue-on-error) while we
 # calibrate signal; the weekly full-scope issue-filer stays as the safety net.
 
 on:
-  # No `synchronize`: every push re-ran the audit on the Max-subscription quota.
-  # After follow-up pushes, add the `docs-check` label to re-run it — the run
-  # removes the label again so it can trigger next time.
+  # Label only: an audit on every PR used up runner slots and the
+  # Max-subscription quota. The run removes the label again so it can trigger
+  # next time.
   pull_request:
-    types: [opened, reopened, ready_for_review, labeled]
+    types: [labeled]
     paths:
       - 'apps/web/src/**'
       - 'packages/chat/**'
@@ -50,19 +50,18 @@ permissions:
 # Any other label gets its own group, or it would cancel a running audit and
 # then be skipped itself.
 concurrency:
-  group: docs-freshness-pr-${{ github.event.pull_request.number }}${{ github.event.action == 'labeled' && github.event.label.name != 'docs-check' && '-other-label' || '' }}
+  group: docs-freshness-pr-${{ github.event.pull_request.number }}${{ github.event.label.name != 'docs-check' && '-other-label' || '' }}
   cancel-in-progress: true
 
 jobs:
   check:
     name: Audit affected docs
-    if: github.event.action != 'labeled' || github.event.label.name == 'docs-check'
+    if: github.event.label.name == 'docs-check'
     runs-on: ubuntu-latest
     # Shared navigation changes can affect several topics at once.
     timeout-minutes: 120
     steps:
       - name: Remove trigger label
-        if: github.event.action == 'labeled'
         run: gh api -X DELETE "repos/${{ github.repository }}/issues/${{ github.event.pull_request.number }}/labels/docs-check" --silent
         env:
           GH_TOKEN: ${{ github.token }}

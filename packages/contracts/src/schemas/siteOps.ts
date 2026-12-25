@@ -73,6 +73,7 @@ export const siteAddableBlockTypeSchema = z.enum([
   'faq',
   'actions',
   'callout',
+  'posts',
   'socialFeed',
   'contact',
 ]);

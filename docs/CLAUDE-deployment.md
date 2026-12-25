@@ -2,16 +2,10 @@
 
 Deployment, Docker, and environment configuration.
 
-## Test Environment
-
-- **URL**: https://beta.gruenerator.eu
-- **Server**: gruenerator-test.netzbegruenung.verdigado.net
-- **Branch**: `test-branch`
-
 ## Docker Images
 
 - **Workflow**: "Build and Push Docker Images" (`build-images.yml`)
-  - Triggers on push to `master` or `test-branch` (when app/service files change)
+  - Triggers on push to `master` (when app/service files change)
   - Manual dispatch with `force_all: true` to rebuild everything
   - Individual services: `build_web`, `build_api`, `build_doku`, `build_hocuspocus`, `build_gruen_o_mat`, `build_nlp`, `build_browser_agent`, `build_reel_render`, `build_canvas_render`
   - Registry: `ghcr.io/netzbegruenung/gruenerator-<service>`
@@ -42,15 +36,13 @@ Three files must be updated — **but only the first fails loudly**:
 1. **Inline** (preferred for small utils) — copy function into service. Avoids shared's transitive deps.
 2. **Build + rewrite** (heavy usage) — build shared in Docker, copy `dist/`, `sed`-rewrite exports `.ts` → `.js`. See `apps/api/Dockerfile`.
 
-## Deploying to Test
+## Build Checks
 
-1. Merge into `test-branch` (via PR from `master`)
-2. Build images run on push (filtered by changed paths) or manual: `gh workflow run "Build and Push Docker Images" --ref test-branch -f build_web=true` (or `-f force_all=true`)
-3. Image rollout to `gruenerator-test.netzbegruenung.verdigado.net` happens **out of band** — there is no `Deploy to Test Environment` workflow in this repo. The test server pulls fresh images via its own mechanism (Watchtower/poller). To force-redeploy: SSH in and `docker pull ghcr.io/netzbegruenung/gruenerator-web:test-branch && docker compose up -d --force-recreate <service>`.
+Es gibt keine Testumgebung mehr (beta/`test-branch` ist seit 12/2026 abgeschaltet).
 
 ### Verifying a deploy landed
 
-Compare the asset hash in `https://beta.gruenerator.eu/index.html` against the local `pnpm --filter @gruenerator/web build` output (`apps/web/build/assets/js/`). If the served `<script src>` hash matches, the rollout is in.
+Compare the asset hash in `https://gruenerator.eu/index.html` against the local `pnpm --filter @gruenerator/web build` output (`apps/web/build/assets/js/`). If the served `<script src>` hash matches, the rollout is in.
 
 ### Path filter gotcha
 
@@ -116,3 +108,15 @@ Thumbs up/down in the chat UI post to `POST /api/chat-service/feedback`, which w
 ## Docs Expo (Android APK)
 
 See `CLAUDE-expo.md` for build, install, and debug instructions.
+
+## Desktop: Oberfläche ohne neue App-Version (OTA)
+
+Der Job `desktop-ota` in `build-images.yml` (nur `master`) baut dieselbe Oberfläche wie die Desktop-App, packt und signiert sie mit einem eigenen Schlüssel (`apps/web/scripts/pack-desktop-ota.mjs`). Das Web-Image liefert sie unter `/desktop-ota/api-<nativeApi>/` aus. Scheitert der Job, geht das Web-Image ohne Paket raus, und die Apps behalten ihren Stand.
+
+- **In der App** (`apps/desktop/src-tauri/src/ota.rs`, `apps/web/src/utils/desktopFrontendUpdater.ts`): Prüfung kurz nach dem Start und dann stündlich, Download im Hintergrund, aktiv beim nächsten Start oder über „Neu laden“. Ein Paket, das nie bis zum ersten Rendern kommt, fällt beim nächsten Start auf die eingebaute Oberfläche zurück und wird nicht wieder geladen.
+- **Signierte Dateiliste** (`ota-files.json` im Paket): Kanal, Sequenz und ein Hash je Datei. Die App prüft sie bei jedem Start und jede Datei beim Ausliefern; was nicht passt, kommt aus der eingebauten Oberfläche. `latest.json` selbst ist nicht signiert, Angaben daraus gelten nur, wenn die Liste sie bestätigt.
+- **Schlüssel:** Pakete signiert das Secret `DESKTOP_OTA_SIGNING_KEY` (mit `_PASSWORD`), der öffentliche Teil steht als `PUBLIC_KEY` in `ota.rs`. Ganze App-Versionen signiert weiter `TAURI_SIGNING_PRIVATE_KEY`; der gehört nur in `desktop-release.yml`. Eine Kopie außerhalb von GitHub gibt es nicht. Wechsel (verloren oder bekannt geworden): neues Paar mit `pnpm tauri signer generate`, Secrets und `PUBLIC_KEY` ersetzen, neue App-Version veröffentlichen. Ältere Apps lehnen die neuen Pakete ab und bleiben bis zu ihrem App-Update auf ihrem Stand.
+- **`nativeApi`** (`apps/web/desktop-ota/compat.json`) erhöhen, wenn die neue Oberfläche in installierten Apps brechen würde: neuer Tauri-Befehl, neue Berechtigung, CSP, Pyodide. Ältere Apps finden dann kein Paket mehr (404) und bleiben auf ihrem Stand, bis sie die neue App-Version haben.
+- **Python-Pakete** (`/pyodide/*.whl`, ~40 MB) sind nicht in der App, sie lädt sie bei Bedarf vom Web-Server und prüft sie gegen die Prüfsummen der mitgelieferten `pyodide-lock.json` (`desktopPublicFilesPlugin.ts`). Deshalb das Web-Image vor der App ausrollen. Nach einem Pyodide-Update liegen dort nur die neuen Pakete: Tabellenauswertungen brauchen dann das App-Update, bis dahin melden ältere Apps „Python-Pakete konnten nicht geladen werden“. Pyodide-Bump und App-Version also zusammen veröffentlichen.
+- **Zurückrollen** heißt neu deployen: Apps nehmen nur Pakete mit neuerer Commit-Zeit. Ein Revert-Commit wirkt, ein älteres Image nicht.
+- Nur Builds aus `desktop-release.yml` laden Pakete (`GRUENERATOR_OTA_SEQUENCE`). Lokale Builds behalten ihre eigene Oberfläche.

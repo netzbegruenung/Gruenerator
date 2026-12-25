@@ -24,7 +24,8 @@ describe('PRODUCT_GLOSSARY', () => {
 
   it('derives the model tiers from the model catalog', () => {
     const tiers = PRODUCT_GLOSSARY.find((e) => e.id === 'modellstufen')!.definition;
-    for (const name of ['Klein', 'Mittel', 'Ultra', 'Panda']) expect(tiers).toContain(name);
+    for (const name of ['Supergrün', 'Mittel', 'Speed', 'Ultra', 'Panda'])
+      expect(tiers).toContain(name);
   });
 
   it('recognises the terms that failed live, not everyday size words', () => {

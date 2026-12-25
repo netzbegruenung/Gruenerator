@@ -6,7 +6,7 @@ import {
   useSyncGate,
 } from '@gruenerator/collab';
 import { lazyWithRetry, useUpdateDocument } from '@gruenerator/docs';
-import { getContractsClient } from '@gruenerator/shared/api';
+import { apiErrorFromResponse, getContractsClient } from '@gruenerator/shared/api';
 import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
 import {
   Button,
@@ -26,6 +26,7 @@ import { useParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { isDesktopApp } from '../../utils/platform';
 import { loadPdfJs } from '../notebook/citation-pdf/pdfDocument';
 
 import { downloadPdf, exportWarningMessages, PdfExportError } from './downloadPdf';
@@ -86,7 +87,8 @@ export default function PdfEditorPage() {
     queryKey: ['pdf-document', id],
     queryFn: async () => {
       const res = await getContractsClient().pdfEditor.get({ params: { id } });
-      if (res.status !== 200) throw new Error('PDF konnte nicht geladen werden.');
+      // Mit Status: ein 404 (gelöscht, kein PDF) ist kein Fehlerbericht wert.
+      if (res.status !== 200) throw apiErrorFromResponse(res, 'PDF konnte nicht geladen werden.');
       return res.body;
     },
     enabled: !!id,
@@ -284,7 +286,7 @@ export default function PdfEditorPage() {
         <EditorTopBar
           title={title}
           connectionStatus={connectionStatus}
-          onBack={handleBack}
+          onBack={isDesktopApp() ? undefined : handleBack}
           editable={!!meta.data?.canWrite}
           onTitleChange={(t) => void handleTitleChange(t)}
           rightActions={

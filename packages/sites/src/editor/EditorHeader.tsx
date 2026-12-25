@@ -1,35 +1,24 @@
 import { cn } from '@gruenerator/shared/utils';
-import { Button, useAnnouncement } from '@gruenerator/ui';
+import { useAnnouncement } from '@gruenerator/ui';
 import { type ReactNode, type Ref } from 'react';
-import {
-  FiArrowLeft,
-  FiCornerUpLeft,
-  FiCornerUpRight,
-  FiEye,
-  FiMonitor,
-  FiSmartphone,
-  FiTablet,
-} from 'react-icons/fi';
+import { FiArrowLeft, FiEye } from 'react-icons/fi';
 
 import { useDraftHistory } from '../draft/SiteDraftContext';
 import { type SaveStatus } from '../draft/useSiteDraftSession';
 
+import {
+  type CanvasDevice,
+  DeviceSwitch,
+  EditorTopBar,
+  HistoryButtons,
+  SaveLabel,
+  TopBarDivider,
+  TopBarIconButton,
+} from './EditorTopBar';
+import { GLASS_BAR } from './floating/glass';
 import { useUndoShortcuts } from './useUndoShortcuts';
 
-export type CanvasDevice = 'desktop' | 'tablet' | 'phone';
-
-/** Widths the page is edited at; `null` fills the canvas. */
-export const CANVAS_DEVICE_WIDTH: Record<CanvasDevice, number | null> = {
-  desktop: null,
-  tablet: 768,
-  phone: 375,
-};
-
-const DEVICES = [
-  { value: 'desktop', label: 'Desktop', icon: FiMonitor },
-  { value: 'tablet', label: 'Tablet', icon: FiTablet },
-  { value: 'phone', label: 'Handy', icon: FiSmartphone },
-] as const satisfies ReadonlyArray<{ value: CanvasDevice; label: string; icon: unknown }>;
+export { CANVAS_DEVICE_WIDTH, type CanvasDevice } from './EditorTopBar';
 
 const SAVE_LABELS: Record<SaveStatus, string> = {
   saved: 'Gespeichert',
@@ -52,18 +41,18 @@ interface EditorHeaderProps {
   children?: ReactNode;
   /** Undo and redo; a viewer has nothing to undo. */
   editable?: boolean;
+  /** The blog workspace shows no page: no device switch, no undo of the page. */
+  workspace?: 'site' | 'blog';
+  /**
+   * The page runs under the bar (it gets the room at its top, see `DraftPreview`); scrolled down,
+   * `compact` shrinks the bar and turns it to glass, as the tab bar below does. A bar in the flow
+   * that resized would resize the preview and move its scroll position, which flips it back.
+   */
+  overlay?: boolean;
+  compact?: boolean;
 }
 
-const iconButton = 'text-grey-600 hover:text-foreground dark:text-grey-400';
-
-function Divider() {
-  return <span aria-hidden className="mx-xs h-5 w-px shrink-0 bg-grey-200 dark:bg-grey-700" />;
-}
-
-/**
- * One quiet bar in three zones: where am I (back, site, save state), how do I see the page
- * (device), what happens to it (undo, preview, publish). Colour belongs to the publish button only.
- */
+/** The Website editor's bar (`EditorTopBar`), bound to the site draft and its history. */
 export function EditorHeader({
   save,
   menu,
@@ -75,115 +64,56 @@ export function EditorHeader({
   previewButtonRef,
   children,
   editable = true,
+  workspace = 'site',
+  overlay = false,
+  compact = false,
 }: EditorHeaderProps) {
   const history = useDraftHistory();
-  useUndoShortcuts(typeof window === 'undefined' ? null : window);
+  const onPage = workspace === 'site';
+  useUndoShortcuts(typeof window === 'undefined' || !onPage ? null : window);
   useAnnouncement(SAVE_LABELS[save], 'polite');
-  const width = CANVAS_DEVICE_WIDTH[device];
 
   return (
-    <header className="relative flex h-11 shrink-0 items-center gap-xxs border-b border-grey-200 bg-background-pure px-xs dark:border-grey-700">
-      <h1 className="sr-only">Website bearbeiten</h1>
-      {onBack && (
+    <EditorTopBar
+      title="Website bearbeiten"
+      compact={compact}
+      className={overlay ? cn('absolute inset-x-0 top-0 z-[100]', compact && GLASS_BAR) : undefined}
+      start={
         <>
-          <Button
-            variant="ghost"
-            size="icon-sm"
-            onClick={onBack}
-            aria-label="Zurück"
-            title="Zurück"
-            className={iconButton}
-          >
-            <FiArrowLeft />
-          </Button>
-          <Divider />
+          {onBack && (
+            <>
+              <TopBarIconButton label="Zurück" onClick={onBack}>
+                <FiArrowLeft />
+              </TopBarIconButton>
+              {/* On a phone the room goes to the site name. */}
+              <TopBarDivider className="max-canvas-mobile:hidden" />
+            </>
+          )}
+          <div className="flex min-w-0 items-center">{menu}</div>
+          <SaveLabel quiet={save === 'saved'}>{SAVE_LABELS[save]}</SaveLabel>
         </>
-      )}
-      <div className="flex min-w-0 items-center">{menu}</div>
-      <span
-        className={cn(
-          'ml-xs truncate text-xs text-grey-600 dark:text-grey-400',
-          // On a phone only a problem is worth the room.
-          save === 'saved' && 'max-sm:hidden'
-        )}
-      >
-        {SAVE_LABELS[save]}
-      </span>
-
-      <div
-        role="group"
-        aria-label="Gerätegröße"
-        className="absolute left-1/2 flex -translate-x-1/2 items-center max-canvas-mobile:hidden"
-      >
-        {DEVICES.map(({ value, label, icon: Icon }) => (
-          <Button
-            key={value}
-            variant="ghost"
-            size="icon-sm"
-            aria-label={label}
-            title={label}
-            aria-pressed={device === value}
-            onClick={() => onDeviceChange(value)}
-            className={cn(
-              'relative',
-              device === value
-                ? 'text-foreground after:absolute after:inset-x-2 after:-bottom-[5px] after:h-0.5 after:rounded-full after:bg-foreground'
-                : iconButton
-            )}
-          >
-            <Icon />
-          </Button>
-        ))}
-        <span className="ml-xs w-14 text-xs tabular-nums text-grey-600 dark:text-grey-400">
-          {width ? `${width} px` : ''}
-        </span>
-      </div>
-
-      <div className="ml-auto flex shrink-0 items-center gap-xxs">
-        {children && <div className="flex items-center gap-xxs max-md:hidden">{children}</div>}
-        {editable && (
-          <>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={history.undo}
-              disabled={!history.canUndo}
-              aria-label="Rückgängig"
-              title="Rückgängig (⌘Z)"
-              className={iconButton}
-            >
-              <FiCornerUpLeft />
-            </Button>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              onClick={history.redo}
-              disabled={!history.canRedo}
-              aria-label="Wiederholen"
-              title="Wiederholen (⇧⌘Z)"
-              className={cn(iconButton, 'max-md:hidden')}
-            >
-              <FiCornerUpRight />
-            </Button>
-            {/* On a phone undo stands alone: preview moved into the site menu. */}
-            <span className="contents max-md:hidden">
-              <Divider />
-            </span>
-          </>
-        )}
-        <Button
-          ref={previewButtonRef}
-          variant="ghost"
-          size="icon-sm"
-          onClick={onPreview}
-          aria-label="Vorschau"
-          title="Vorschau"
-          className={cn(iconButton, 'max-md:hidden')}
-        >
-          <FiEye />
-        </Button>
-        {publish}
-      </div>
-    </header>
+      }
+      center={onPage ? <DeviceSwitch value={device} onChange={onDeviceChange} /> : null}
+      end={
+        <>
+          {children && <div className="flex items-center gap-xxs max-md:hidden">{children}</div>}
+          {editable && onPage && (
+            <>
+              <HistoryButtons
+                canUndo={history.canUndo}
+                canRedo={history.canRedo}
+                onUndo={history.undo}
+                onRedo={history.redo}
+              />
+              <TopBarDivider className="max-md:hidden" />
+            </>
+          )}
+          <TopBarIconButton ref={previewButtonRef} label="Vorschau" onClick={onPreview}>
+            <FiEye />
+          </TopBarIconButton>
+          {publish}
+        </>
+      }
+    />
   );
 }

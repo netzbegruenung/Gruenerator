@@ -1,13 +1,13 @@
 /**
  * Twitter/X Trends Scraper.
  * Scrapes trends24.in for top trending topics, one page per monitor locale
- * (Germany and Austria). Direct fetch first; Linkup's fetcher when trends24
+ * (Germany and Austria). Direct fetch first; GreenPT's scraper when trends24
  * refuses the request (it answers the production server with 403).
  */
 
 import { createLogger } from '../../utils/logger.js';
 import { urlCrawler } from '../scrapers/implementations/UrlCrawler/index.js';
-import { getLinkupService } from '../search/LinkupService.js';
+import { scrapeAvailable, scrapePage } from '../search/greenpt/scrape.js';
 
 import { MONITOR_LOCALES, type MonitorLocale, type SocialTrend } from './types.js';
 
@@ -97,15 +97,15 @@ async function parseTextTrends(html: string, trendsUrl: string): Promise<Twitter
 /**
  * trends24.in answers the production server with 403 while the same request
  * from elsewhere goes through, so a refused or trend-less direct fetch is
- * retried through Linkup's fetcher. Direct stays first: it costs nothing.
+ * retried through GreenPT's scraper (raw HTML — the trend links are what
+ * `parseLinkedTrends` reads). Direct stays first: it costs nothing.
  */
-async function fetchViaLinkup(trendsUrl: string, label: string): Promise<string | null> {
-  const linkup = getLinkupService();
-  if (!linkup) return null;
+async function fetchViaScrape(trendsUrl: string, label: string): Promise<string | null> {
+  if (!scrapeAvailable()) return null;
   try {
-    return await linkup.fetchPage(trendsUrl);
+    return await scrapePage(trendsUrl, 'rawHtml');
   } catch (error) {
-    log.error(`Twitter trends Linkup fetch for ${label} failed: ${error}`);
+    log.error(`Twitter trends GreenPT scrape for ${label} failed: ${error}`);
     return null;
   }
 }
@@ -125,11 +125,11 @@ export async function scrapeTwitterTrends(locale: MonitorLocale): Promise<Twitte
 
     let trends = html ? parseLinkedTrends(html) : [];
     if (trends.length === 0) {
-      const linkupHtml = await fetchViaLinkup(trendsUrl, label);
-      if (linkupHtml) {
-        html = linkupHtml;
-        trends = parseLinkedTrends(linkupHtml);
-        log.info(`Fetched Twitter trends for ${label} via Linkup`);
+      const scrapedHtml = await fetchViaScrape(trendsUrl, label);
+      if (scrapedHtml) {
+        html = scrapedHtml;
+        trends = parseLinkedTrends(scrapedHtml);
+        log.info(`Fetched Twitter trends for ${label} via GreenPT`);
       }
     }
     if (trends.length === 0 && html) trends = await parseTextTrends(html, trendsUrl);

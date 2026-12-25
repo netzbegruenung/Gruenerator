@@ -37,15 +37,34 @@ export function dueDay(raw: unknown): string | null {
   return match ? match[1] : null;
 }
 
-/** Die offenen, dieser Person zugewiesenen Karten eines geladenen Boards. */
-export function openCardsAssignedTo(board: BoardState, userId: string): MyOpenCard[] {
+/** Leere Zuständigkeit. Ein nackter Name oder ein Agent ist eine Zuweisung. */
+function isUnassigned(raw: unknown): boolean {
+  return typeof raw !== 'string' || ['', '[]', 'null'].includes(raw.trim());
+}
+
+/**
+ * Die offenen, dieser Person zugewiesenen Karten eines geladenen Boards; mit
+ * `includeUnassigned` auch die mit Datum, für die niemand eingetragen ist — ohne
+ * Datum wäre es der ganze Ideenspeicher.
+ */
+export function openCardsAssignedTo(
+  board: BoardState,
+  userId: string,
+  includeUnassigned = false
+): MyOpenCard[] {
   if (board.boardType === 'whiteboard') return [];
   const doneId = getBoardDoneStatusId(board.fields);
   const cards: MyOpenCard[] = [];
   for (const row of board.rows) {
+    if (row.archivedAt) continue;
     const status = row.cells[FIELD_IDS.STATUS];
     if (doneId !== null && status === doneId) continue;
-    if (!boardAssigneeUserIds(row.cells[FIELD_IDS.ASSIGNEE]).includes(userId)) continue;
+    const assignee = row.cells[FIELD_IDS.ASSIGNEE];
+    const dueDate = dueDay(row.cells[FIELD_IDS.DUE_DATE]);
+    const mine =
+      boardAssigneeUserIds(assignee).includes(userId) ||
+      (includeUnassigned && dueDate !== null && isUnassigned(assignee));
+    if (!mine) continue;
     const title = row.cells[FIELD_IDS.TITLE];
     if (typeof title !== 'string' || !title.trim()) continue;
     cards.push({
@@ -53,7 +72,7 @@ export function openCardsAssignedTo(board: BoardState, userId: string): MyOpenCa
       boardTitle: board.title,
       cardId: row.id,
       title: title.trim(),
-      dueDate: dueDay(row.cells[FIELD_IDS.DUE_DATE]),
+      dueDate,
     });
   }
   return cards;
@@ -72,17 +91,30 @@ export function sortByDue<T extends { dueDate: string | null }>(cards: readonly 
 /**
  * Alle offenen, zugewiesenen Karten über die zuletzt bearbeiteten Boards der
  * Person. Ein Board, das nicht lädt, fehlt — es bricht nicht das Ganze.
+ *
+ * `ownUnassigned`: dazu Karten mit Datum, aber ohne Zuständige, auf Boards, die
+ * der Person gehören. Wer allein arbeitet, weist sich selten selbst zu; auf geteilten
+ * Boards wären es die Aufgaben anderer.
  */
-export async function listMyOpenCards(userId: string): Promise<MyOpenCard[]> {
+export async function listMyOpenCards(
+  userId: string,
+  {
+    ownUnassigned = false,
+    onBoardError,
+  }: { ownUnassigned?: boolean; onBoardError?: () => void } = {}
+): Promise<MyOpenCard[]> {
   const boards = await listUserBoards(userId, MY_OPEN_CARDS_MAX_BOARDS);
   const loaded = await Promise.all(
     boards.map((b) =>
       loadBoardState(b.id, userId).catch((error: unknown) => {
         log.warn(`Board ${b.id} not loadable for open cards: ${(error as Error).message}`);
+        onBoardError?.();
         return null;
       })
     )
   );
-  const cards = loaded.flatMap((board) => (board ? openCardsAssignedTo(board, userId) : []));
+  const cards = loaded.flatMap((board, i) =>
+    board ? openCardsAssignedTo(board, userId, ownUnassigned && boards[i].is_own === true) : []
+  );
   return sortByDue(cards);
 }

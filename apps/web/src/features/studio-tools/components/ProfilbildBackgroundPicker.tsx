@@ -12,10 +12,6 @@ import { ProfilbildFreeColor } from './ProfilbildFreeColor';
 import { ProfilbildGalleryGrid } from './ProfilbildGalleryGrid';
 import { ProfilbildMarketplaceButton } from './ProfilbildMarketplaceButton';
 
-export const TAB_CLS =
-  'h-9 flex-none rounded-full border border-grey-200 px-md text-sm font-semibold text-foreground max-md:h-11 dark:border-grey-700 ' +
-  'data-[state=active]:border-transparent data-[state=active]:bg-secondary-600 data-[state=active]:text-white data-[state=active]:shadow-none';
-
 // Unselected: a hairline in the border token; selected: a primary ring clear of the tile.
 const RING =
   'outline-none shadow-[inset_0_0_0_1px_var(--color-border)] transition-shadow focus-visible:ring-2 focus-visible:ring-primary-600 focus-visible:ring-offset-2 focus-visible:ring-offset-background aria-pressed:ring-2 aria-pressed:ring-primary-600 aria-pressed:ring-offset-2 aria-pressed:ring-offset-background';

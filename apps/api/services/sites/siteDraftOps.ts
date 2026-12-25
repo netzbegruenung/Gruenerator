@@ -9,6 +9,7 @@
  */
 import {
   claimRuns,
+  heroLook,
   siteDraftFromSite,
   siteOpsSchema,
   type SiteImageFocus,
@@ -18,6 +19,7 @@ import {
   type SiteOpIssue,
   type SitePublishIssue,
   type SiteRole,
+  type Site,
 } from '@gruenerator/contracts';
 import {
   SITE_DRAFT_CHANGED_CODE,
@@ -147,7 +149,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
       const highlight = runs.find((run) => run.highlight)?.text;
       return {
         ...base,
-        layout: block.layout ?? 'standard',
+        layout: heroLook(block),
         ...(runs.length ? { claim: runs.map((run) => run.text).join('') } : {}),
         ...(highlight ? { claim_highlight: highlight } : {}),
       };
@@ -173,6 +175,16 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
         text: block.text,
         button: block.buttonLabel,
         link: block.buttonUrl,
+      };
+    case 'chat':
+      return { ...base, title: block.title, text: block.text, button: block.buttonLabel };
+    case 'posts':
+      // Which articles it shows comes from the blog (`blog_lesen`), not from the block.
+      return {
+        ...base,
+        title: block.title,
+        ...(block.linkLabel ? { button: block.linkLabel } : {}),
+        ...(block.columns ? { columns: block.columns } : {}),
       };
     case 'highlights':
     case 'milestones':
@@ -203,6 +215,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     case 'themes':
       return {
         ...base,
+        ...(block.title ? { title: block.title } : {}),
         ...(block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({
           id: item.id,
@@ -215,6 +228,7 @@ function outlineBlock(block: SiteBlock, rev: string): OutlineBlock {
     case 'actions':
       return {
         ...base,
+        ...(block.title ? { title: block.title } : {}),
         ...(block.columns ? { columns: block.columns } : {}),
         items: block.items.map((item) => ({
           id: item.id,
@@ -431,4 +445,32 @@ export async function undoSiteAiStep(
     }
     return { ok: false, code: 'unavailable' };
   }
+}
+
+export type RenameSiteResult = { ok: true; site: Site } | Exclude<ApplyOpsResult, { ok: true }>;
+
+/**
+ * Renames a site from outside the editor (the overview tile). The title goes into the draft like
+ * any edit, with the page rev read just before; the row's `site_title` follows at once, because
+ * the overview lists the row and would otherwise show the old name until the next publish. The
+ * public site keeps its published snapshot. Editor role.
+ */
+export async function renameSiteFor(
+  userId: string,
+  siteId: string,
+  title: string
+): Promise<RenameSiteResult> {
+  const read = await readSiteOutline(userId, siteId);
+  if (!read.ok) return read;
+  const applied = await applySiteDraftOps(userId, siteId, [
+    { op: 'set_page', rev: read.outline.page.rev, site_title: title },
+  ]);
+  if (!applied.ok) return applied;
+  const rows = await db.query<UserSiteRow>(
+    'UPDATE user_sites SET site_title = $1 WHERE id = $2 AND deleted_at IS NULL RETURNING *',
+    [title.trim(), siteId]
+  );
+  const row = rows?.[0];
+  if (!row) return { ok: false, code: 'not_found' };
+  return { ok: true, site: toSite(row) };
 }

@@ -115,6 +115,11 @@ RUN NGINX_VERSION=$(nginx -v 2>&1 | grep -oE '[0-9.]+$') && \
 # =============================================================================
 # Stage 3: Production nginx server
 # =============================================================================
+# Signed frontend packages for the installed desktop app (scripts/pack-desktop-ota.mjs).
+# The image build in CI replaces this empty stage with them through a build
+# context of the same name; any other build ships none, and apps find no update.
+FROM scratch AS desktop-ota
+
 FROM nginx:alpine AS production
 
 # OCI Image Labels
@@ -162,7 +167,9 @@ EOF
 # canvas images from here; module scripts, @font-face and crossOrigin images
 # all need Access-Control-Allow-Origin. Only the two sandbox domains get it
 # ($mcp_app_origin is empty otherwise, and nginx omits the header). Mirrors
-# MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts.
+# MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts. The desktop app's two
+# webview origins get it as well: its build leaves /emoji/, /illustrations/ and
+# the Python wheels out and loads them from here (desktopPublicFilesPlugin.ts).
 COPY <<'EOF' /etc/nginx/snippets/mcp-app-cors.conf
 add_header Access-Control-Allow-Origin $mcp_app_origin always;
 add_header Vary Origin always;
@@ -199,6 +206,8 @@ map $request_uri $frame_ancestors {
 map $http_origin $mcp_app_origin {
     default "";
     "~^https://[a-z0-9-]+\.(claudemcpcontent\.com|web-sandbox\.oaiusercontent\.com)$" $http_origin;
+    "tauri://localhost" $http_origin;
+    "http://tauri.localhost" $http_origin;
 }
 
 # Path of the request without its query string, for the canonical link and
@@ -326,6 +335,17 @@ server {
         include /etc/nginx/snippets/mcp-app-cors.conf;
     }
 
+    # Python runtime and wheels. Not immutable: a rebuilt wheel keeps its name,
+    # and the desktop app checks each one against the sha256 it carries. A real
+    # 404 instead of the app shell for wheels only an older app still asks for.
+    location /pyodide/ {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
+        try_files $uri =404;
+    }
+
     # Where the MCP sharepic widget finds the current build's renderer module
     # (written by the mcp-widget-manifest plugin in vite.config.ts). Not
     # immutable: its content changes with every deploy.
@@ -333,6 +353,14 @@ server {
         add_header Cache-Control "no-cache";
         include /etc/nginx/snippets/security-headers.conf;
         include /etc/nginx/snippets/mcp-app-cors.conf;
+    }
+
+    # Frontend packages of the desktop app. A real 404 instead of the app shell:
+    # that is how an app learns that there is nothing for it.
+    location /desktop-ota/ {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        try_files $uri =404;
     }
 
     # The link-preview image. Messengers fetch it for every shared link; the
@@ -351,6 +379,27 @@ server {
         default_type text/plain;
         include /etc/nginx/snippets/security-headers.conf;
         return 200 "Q8yK19k9s2lP_ljVsbfr0TKG9cG1GxB0xf_FQmdZZak";
+    }
+
+    # Universal Links (iOS) and App Links (Android): which paths the Grünerator
+    # app opens instead of the browser. Only paths the app has a screen for
+    # (`apps/mobile/app/+native-intent.tsx` maps them); every other link stays
+    # on the web. The app claims gruenerator.eu only (`associatedDomains` and
+    # `intentFilters` in apps/mobile/app.json), so other instances serving the
+    # same file change nothing. The Android fingerprint is Play's app signing
+    # key, not the upload key.
+    location = /.well-known/apple-app-site-association {
+        default_type application/json;
+        add_header Cache-Control "public, max-age=3600";
+        include /etc/nginx/snippets/security-headers.conf;
+        return 200 '{"applinks":{"details":[{"appIDs":["P74W7SGX8R.de.gruenerator.app"],"components":[{"/":"/join-group/*"},{"/":"/projekte"},{"/":"/marktplatz"}]}]}}';
+    }
+
+    location = /.well-known/assetlinks.json {
+        default_type application/json;
+        add_header Cache-Control "public, max-age=3600";
+        include /etc/nginx/snippets/security-headers.conf;
+        return 200 '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"de.gruenerator.app","sha256_cert_fingerprints":["BC:4A:68:87:69:03:B4:51:9B:6A:DE:28:54:22:1E:C6:D8:EB:E8:C0:E5:84:12:38:84:A5:86:6F:89:B5:AB:4A"]}}]';
     }
 
     # Everything else (index.html, config.js, manifest.json, SW)
@@ -394,6 +443,7 @@ EOF
 
 # Copy built frontend
 COPY --from=builder /app/apps/web/build /usr/share/nginx/html
+COPY --from=desktop-ota / /usr/share/nginx/html/desktop-ota/
 
 # Verify build output
 RUN ls -la /usr/share/nginx/html/

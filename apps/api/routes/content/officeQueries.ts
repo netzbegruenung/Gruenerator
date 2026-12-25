@@ -7,13 +7,13 @@ import {
 
 import { type CollaborativeDocument } from '../../database/schema/collaborative.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { slideCanvasExists } from '../../services/canvas/canvasRepository.js';
+import { NOT_VORLAGE_SNAPSHOT, slideCanvasExists } from '../../services/canvas/canvasRepository.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
 import { DOC_EXCERPT_CHARS, OFFICE_SUBTYPES, docsAccessWhere } from '../docs/constants.js';
 
 const db = getPostgresInstance();
 // Canvas-Folien (`slide-16-9`) gehören in die Bibliothek; Sharepics (andere Formate) nicht.
-const SLIDE_CANVAS = `(cd.document_subtype = 'canvas' AND ${slideCanvasExists('cd')})`;
+const SLIDE_CANVAS = `(cd.document_subtype = 'canvas' AND ${slideCanvasExists('cd')} AND ${NOT_VORLAGE_SNAPSHOT})`;
 const TYPE_WHERE: Record<OfficeFilter, string> = {
   all: `(cd.document_subtype <> 'canvas' OR ${SLIDE_CANVAS})`,
   doc: `cd.document_subtype NOT IN ('boards', 'sheets', 'tabelle', 'presentations', 'canvas')`,

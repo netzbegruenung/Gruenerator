@@ -879,3 +879,106 @@ describe('parseSSEStream completion replace is yielded immediately', () => {
     controller.close();
   });
 });
+
+describe('parseSSEStream — sharepicPending', () => {
+  type Step = { stage: string; pending: boolean };
+  async function progressSteps(
+    events: Array<{ event: string; data: unknown }>
+  ): Promise<Array<Step>> {
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    const seen: Step[] = [];
+    for await (const result of parseSSEStream(sseResponse(events), callbacks, outcome)) {
+      const progress = result.metadata?.custom?.progress as {
+        stage: string;
+        sharepicPending?: boolean;
+      };
+      seen.push({ stage: progress.stage, pending: progress.sharepicPending === true });
+    }
+    return seen;
+  }
+
+  const variants = [{ id: 'v1', canvasType: 'freeform', initialProps: {} }];
+  const intent = {
+    event: 'intent',
+    data: { intent: 'sharepic', message: 'Gestalte...', agentic: true },
+  };
+  // The order of a recorded loop turn (23.12.2026): intent at 0.9 s, the
+  // sentence at 10 s, the call at 10.8 s, the picture at 18.6 s.
+  const untilDrawn = [
+    intent,
+    { event: 'tool_step_start', data: { stepId: 's0', toolName: 'web_search' } },
+    { event: 'tool_step_result', data: { stepId: 's0', toolName: 'web_search', ok: true } },
+    { event: 'response_start', data: { message: 'Erstelle Antwort...' } },
+    { event: 'text_delta', data: { text: 'Ich setze „Radwege“ in Szene.' } },
+    { event: 'tool_step_start', data: { stepId: 's1', toolName: 'sharepic' } },
+    { event: 'image_start', data: { message: 'Entwerfe dein Sharepic…' } },
+  ];
+  const drawn = {
+    event: 'sharepic_complete',
+    data: { message: 'Sharepic entworfen', variants },
+  };
+
+  it('stays on from the intent until the picture, whatever happens in between', async () => {
+    const steps = await progressSteps([...untilDrawn, drawn]);
+    const pending = steps.filter((s) => s.pending);
+    const first = steps.findIndex((s) => !s.pending);
+    // One unbroken stretch, then off for good.
+    expect(first).toBe(pending.length);
+    // Only the real search names another stage; the sentence and the call do not.
+    expect(pending.map((s) => s.stage).filter((s) => s !== 'generating_image')).toEqual([
+      'searching',
+    ]);
+    expect(steps[first]).toEqual({ stage: 'generating', pending: false });
+  });
+
+  it('ends when the draft fails, and the answer text does not bring it back', async () => {
+    const steps = await progressSteps([
+      intent,
+      {
+        event: 'sharepic_complete',
+        data: { message: 'Fehlgeschlagen', variants: [], error: 'draft failed' },
+      },
+      { event: 'response_start', data: { message: '' } },
+      { event: 'text_delta', data: { text: 'Das hat nicht geklappt.' } },
+    ]);
+    expect(steps[0]?.pending).toBe(true);
+    expect(steps.slice(1).some((s) => s.pending)).toBe(false);
+  });
+
+  it('starts with the call when the turn was not routed as a sharepic', async () => {
+    const steps = await progressSteps([
+      { event: 'intent', data: { intent: 'agentic', message: '', agentic: true } },
+      { event: 'tool_step_start', data: { stepId: 's1', toolName: 'sharepic' } },
+      drawn,
+    ]);
+    expect(steps.slice(0, 3).map((s) => s.pending)).toEqual([false, true, false]);
+  });
+});
+
+describe('parseSSEStream MCP elicitation', () => {
+  it('shows the question of a connected server and then how it ended', async () => {
+    const question = {
+      elicitationId: '7b1f5a53-6f0e-4b5e-9f5e-0f6f3f1f2a11',
+      serverName: 'Demo',
+      message: 'Weiter?',
+      timeoutSeconds: 180,
+      mode: 'url',
+      url: 'https://demo.example/',
+    };
+    const states: unknown[] = [];
+    const events = [
+      { event: 'mcp_elicitation', data: question },
+      {
+        event: 'mcp_elicitation_resolved',
+        data: { elicitationId: question.elicitationId, outcome: 'timeout' },
+      },
+      { event: 'text_delta', data: { text: 'Fertig' } },
+    ];
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    for await (const result of parseSSEStream(sseResponse(events), callbacks, outcome)) {
+      states.push(result.metadata?.custom?.elicitations);
+    }
+    expect(states.find(Boolean)).toEqual([question]);
+    expect(states.at(-1)).toEqual([{ ...question, outcome: 'timeout' }]);
+  });
+});

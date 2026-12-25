@@ -29,6 +29,7 @@
     },
     "./site.css": "./dist/site.css",
     "./consent.js": "./dist/client/siteConsent.js",
+    "./chat.js": "./dist/client/siteChat.js",
     "./fonts/*": "./assets/fonts/*"
   },
   "scripts": {
@@ -45,9 +46,9 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "^19.3.0",
     "axe-core": "^4.14.1",
-    "jsdom": "31.2.0",
+    "jsdom": "31.3.0",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2"
   },

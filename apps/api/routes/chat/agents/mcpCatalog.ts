@@ -29,6 +29,7 @@ import { createLogger } from '../../../utils/logger.js';
 import { type SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 import { loadDeniedForServer } from '../services/agenticLoop/toolApprovalRepo.js';
 import { type McpToolResult, type ToolLabel } from '../services/agenticLoop/types.js';
+import { createMcpElicitationBroker } from '../services/mcpElicitationBroker.js';
 import { type SSEWriter } from '../services/sseHelpers.js';
 
 import { loadManagedMcpCatalog } from './managedMcpCatalog.js';
@@ -149,6 +150,8 @@ export async function loadMcpCatalog(params: {
   /** Known connectors stream cards (Bahn) and register citations (tagesschau). */
   sse: SSEWriter;
   sourceRegistry: SourceRegistry;
+  /** Ends an open question of the server together with the turn. */
+  turnSignal?: AbortSignal;
 }): Promise<McpCatalog> {
   const { userId, scope } = params;
   const threadId = params.threadId ?? null;
@@ -166,12 +169,19 @@ export async function loadMcpCatalog(params: {
     return { ...EMPTY, scopedServerMissing: true };
   }
 
+  const elicitation = createMcpElicitationBroker({
+    sse: params.sse,
+    userId,
+    turnSignal: params.turnSignal ?? null,
+  });
+
   const known = configs.find((c) => c.registryKey != null);
   if (known) {
     return loadManagedMcpCatalog({
       config: known,
       sse: params.sse,
       sourceRegistry: params.sourceRegistry,
+      elicitation,
     });
   }
 
@@ -198,7 +208,7 @@ export async function loadMcpCatalog(params: {
 
   await Promise.all(
     configs.map(async (config) => {
-      let client = new UserMCPClient(config);
+      let client = new UserMCPClient(config, elicitation);
       const mountStart = Date.now();
       try {
         client = await connectRefreshingOnce(userId, client, config);
@@ -280,7 +290,10 @@ export async function loadMcpCatalog(params: {
               );
               // Error-as-result: the loop feeds this back so the model self-corrects.
               return result.ok
-                ? { content: result.content }
+                ? {
+                    content: result.content,
+                    ...(result.images ? { modelImages: result.images } : {}),
+                  }
                 : { error: result.content || 'Fehler beim Tool-Aufruf.' };
             },
           });

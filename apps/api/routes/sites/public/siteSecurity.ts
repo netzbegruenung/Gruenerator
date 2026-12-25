@@ -12,8 +12,19 @@ export function cspHash(text: string): string {
   return `'sha256-${createHash('sha256').update(text).digest('base64')}'`;
 }
 
-export function siteCsp(styleHash: string): string {
-  return `default-src 'none'; script-src 'self'; style-src 'self' ${styleHash}; img-src 'self'; font-src 'self'; frame-src https://www.instagram.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+/** `frameAncestors` only for the draft preview, which the Grünerator itself embeds. */
+export function siteCsp(
+  styleHash: string,
+  frameAncestors: readonly string[] = [],
+  options: { chat?: 'app' | 'frame' } = {}
+): string {
+  const ancestors = frameAncestors.length > 0 ? frameAncestors.join(' ') : "'none'";
+  // The chat app posts questions to its own address; no other page may fetch. A Website page
+  // with the Chatbot frames that app from its own origin.
+  const connect = options.chat === 'app' ? " connect-src 'self';" : '';
+  const frames =
+    options.chat === 'frame' ? "'self' https://www.instagram.com" : 'https://www.instagram.com';
+  return `default-src 'none'; script-src 'self'; style-src 'self' ${styleHash}; img-src 'self' https://images.unsplash.com; font-src 'self'; frame-src ${frames};${connect} base-uri 'none'; form-action 'none'; frame-ancestors ${ancestors}`;
 }
 
 export const SITE_BARE_CSP =

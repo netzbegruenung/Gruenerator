@@ -66,6 +66,8 @@ const config: Config = {
     localeConfigs: { en: { htmlLang: 'de' } },
   },
 
+  clientModules: [require.resolve('./src/embedded.ts')],
+
   presets: [
     [
       'classic',
@@ -245,8 +247,12 @@ const config: Config = {
             to: '/docs/guides/bilder-videos/sharepic-erstellen',
           },
           {
-            from: '/docs/guides/einsteigerinnen/sharepics-im-editor-bearbeiten',
-            to: '/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten',
+            // Leave the destination fragment-free so old section links keep their anchors.
+            from: [
+              '/docs/guides/einsteigerinnen/sharepics-im-editor-bearbeiten',
+              '/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten',
+            ],
+            to: '/docs/guides/bilder-videos/sharepic-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/video-schneiden',

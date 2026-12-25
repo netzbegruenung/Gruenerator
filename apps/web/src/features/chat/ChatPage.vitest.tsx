@@ -28,8 +28,10 @@ vi.mock('@gruenerator/chat', () => {
   return {
     useAgentStore,
     useChatRuntimeReady: () => chat.ready,
+    ForkFromMessageProvider: ({ children }: { children: unknown }) => children,
     ArtifactPanel: () => null,
     ChatThreadRouting: () => null,
+    ThreadLoadErrorBanner: () => null,
     GrueneratorThread: () => null,
     SharepicArtifactPanel: () => null,
     setMentionInstance: () => {},
@@ -65,6 +67,7 @@ vi.mock('@/features/agents/api', () => ({
 vi.mock('@/features/chat/ChatHero', () => ({ default: () => null }));
 vi.mock('@/features/chat/LandesverbandHub', () => ({ LandesverbandHub: () => null }));
 vi.mock('@/features/chat/TemporaryChat', () => ({ TemporaryChatBanner: () => null }));
+vi.mock('@/features/chat/useForkFromAnswer', () => ({ useForkFromAnswer: () => null }));
 vi.mock('@/features/chat/useRecipeDeepLink', () => ({ useRecipeDeepLink: () => {} }));
 vi.mock('@/features/groups/hooks/useGroups', () => ({ useGroupDetails: () => ({ data: null }) }));
 vi.mock('@/features/recurring-tasks/useScheduledTasksEnabled', () => ({

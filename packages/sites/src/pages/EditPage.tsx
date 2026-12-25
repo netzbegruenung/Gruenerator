@@ -15,25 +15,41 @@ interface EditPageProps {
   handle: string;
   /**
    * Back leaves Sites instead of going to the overview: in the app's WebView the overview is
-   * the app's own screen, so back asks the host to close.
+   * the app's own screen, so back asks the host to close. `null`: no back button, the host
+   * closes the editor itself (a tab of the desktop app).
    */
-  onExit?: () => void;
+  onExit?: (() => void) | null;
+  /** The site's title once it is loaded, for the window or tab around the editor. */
+  onTitle?: (title: string) => void;
+  /** `/sites/<handle>/blog[/<postId>]`: the article list, or one article. */
+  blog?: { postId: string | null } | null;
 }
 
-export function EditPage({ handle, onExit }: EditPageProps) {
+export function EditPage({ handle, onExit, onTitle, blog = null }: EditPageProps) {
   const { site, role, group, publicOrigin, locale, isLoading, error, refetch } =
     useSiteByHandle(handle);
   const navigate = useNavigate();
   const routeState: unknown = useLocation().state;
   const paths = useSitesPaths();
   const backToOverview = useBackToOverview();
-  const back = onExit ?? backToOverview;
+  const back = onExit === null ? undefined : (onExit ?? backToOverview);
+
+  const title = site?.site_title;
+  useEffect(() => {
+    if (title) onTitle?.(title);
+  }, [title, onTitle]);
 
   // An address change (or an id in the URL) moves the editor to the site's current address.
   const canonical = site && site.subdomain !== handle ? site.subdomain : null;
   useEffect(() => {
-    if (canonical) void navigate(paths.site(canonical), { replace: true, state: routeState });
-  }, [canonical, navigate, paths, routeState]);
+    if (!canonical) return;
+    const target = !blog
+      ? paths.site(canonical)
+      : blog.postId
+        ? paths.article(canonical, blog.postId)
+        : paths.blog(canonical);
+    void navigate(target, { replace: true, state: routeState });
+  }, [blog, canonical, navigate, paths, routeState]);
 
   if (isLoading) return <EditorSkeleton label="Seite wird geladen" />;
 
@@ -56,25 +72,9 @@ export function EditPage({ handle, onExit }: EditPageProps) {
     );
   }
 
-  // Set by the create flow; cleared once answered, so a reload does not ask again.
-  const state = typeof routeState === 'object' && routeState !== null ? routeState : {};
-  const chooseHero = 'chooseHero' in state && state.chooseHero === true;
-  const heroChosen = () => {
-    const { chooseHero: _asked, ...rest } = state as Record<string, unknown>;
-    void navigate(paths.site(site.subdomain), { replace: true, state: rest });
-  };
-
   return (
     <CurrentSiteProvider value={{ site, role, group, public_origin: publicOrigin, locale }}>
-      <SiteEditor
-        key={site.id}
-        site={site}
-        role={role}
-        group={group}
-        onBack={back}
-        chooseHero={chooseHero}
-        onHeroChosen={heroChosen}
-      />
+      <SiteEditor key={site.id} site={site} role={role} group={group} onBack={back} blog={blog} />
     </CurrentSiteProvider>
   );
 }

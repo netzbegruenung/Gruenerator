@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it } from 'vitest';
 
 import {
+  EDITOR_INSERT_TEXT_MAX_LENGTH,
   EDITOR_MENU_MAX_ACTIONS,
   EDITOR_TITLE_MAX_LENGTH,
   FILE_TRANSFER_CHUNK_MAX_BASE64_LENGTH,
@@ -279,6 +280,26 @@ describe('parseWebViewMessage — PRESENTING', () => {
   });
 });
 
+describe('page chrome', () => {
+  it('accepts PAGE_CHROME with a boolean state only', () => {
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: true, x: 1 })).toEqual({
+      type: 'PAGE_CHROME',
+      active: true,
+    });
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: true, loading: true })).toEqual({
+      type: 'PAGE_CHROME',
+      active: true,
+      loading: true,
+    });
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: true, loading: 'x' })).toEqual({
+      type: 'PAGE_CHROME',
+      active: true,
+    });
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME', active: 'yes' })).toBeNull();
+    expect(parseWebViewMessage({ type: 'PAGE_CHROME' })).toBeNull();
+  });
+});
+
 describe('hardware back round-trip (#4403)', () => {
   it('accepts CLOSE_HANDLER and drops extra fields', () => {
     expect(parseWebViewMessage(JSON.stringify({ type: 'CLOSE_HANDLER', active: true }))).toEqual({
@@ -384,6 +405,24 @@ describe('native editor bar', () => {
     expect(parsed?.type === 'EDITOR_STATE' && parsed.actions?.length).toBe(EDITOR_MENU_MAX_ACTIONS);
   });
 
+  it('carries a labelled primary action and drops a broken one', () => {
+    const primaryAction = { id: 'publish', label: 'Veröffentlichen', disabled: true };
+    expect(parseWebViewMessage({ ...state, primaryAction: { ...primaryAction, evil: 1 } })).toEqual(
+      { ...state, primaryAction }
+    );
+    expect(
+      parseWebViewMessage({
+        ...state,
+        primaryAction: { id: 'publish', label: 'Los', disabled: 'x' },
+      })
+    ).toEqual({ ...state, primaryAction: { id: 'publish', label: 'Los' } });
+    // A broken action costs the button, not the whole state.
+    expect(parseWebViewMessage({ ...state, primaryAction: { id: '', label: 'Los' } })).toEqual(
+      state
+    );
+    expect(parseWebViewMessage({ ...state, primaryAction: 'publish' })).toEqual(state);
+  });
+
   it('accepts a menu pick by id', () => {
     expect(parseHostMessage({ type: 'EDITOR_ACTION', id: 'chat', evil: 1 })).toEqual({
       type: 'EDITOR_ACTION',
@@ -391,6 +430,44 @@ describe('native editor bar', () => {
     });
     expect(parseHostMessage({ type: 'EDITOR_ACTION', id: '' })).toBeNull();
     expect(parseHostMessage({ type: 'EDITOR_ACTION', id: 7 })).toBeNull();
+  });
+
+  it('accepts canDictate as a boolean only', () => {
+    expect(parseWebViewMessage({ ...state, canDictate: true })).toEqual({
+      ...state,
+      canDictate: true,
+    });
+    expect(parseWebViewMessage({ ...state, canDictate: 'yes' })).toEqual(state);
+  });
+
+  it('accepts DICTATION_STATE only with a boolean', () => {
+    expect(parseHostMessage({ type: 'DICTATION_STATE', listening: true, evil: 1 })).toEqual({
+      type: 'DICTATION_STATE',
+      listening: true,
+    });
+    expect(parseHostMessage({ type: 'DICTATION_STATE', listening: 'yes' })).toBeNull();
+  });
+
+  it('accepts DICTATE_TOGGLE from the page and drops extra fields', () => {
+    expect(parseWebViewMessage({ type: 'DICTATE_TOGGLE', evil: 1 })).toEqual({
+      type: 'DICTATE_TOGGLE',
+    });
+  });
+
+  it('accepts EDITOR_INSERT_TEXT within the cap and drops extra fields', () => {
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: ' Hallo Welt', evil: 1 })).toEqual({
+      type: 'EDITOR_INSERT_TEXT',
+      text: ' Hallo Welt',
+    });
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: '   ' })).toBeNull();
+    expect(parseHostMessage({ type: 'EDITOR_INSERT_TEXT', text: 3 })).toBeNull();
+    expect(
+      parseHostMessage({
+        type: 'EDITOR_INSERT_TEXT',
+        text: 'x'.repeat(EDITOR_INSERT_TEXT_MAX_LENGTH + 1),
+      })
+    ).toBeNull();
+    expect(parseWebViewMessage({ type: 'EDITOR_INSERT_TEXT', text: 'x' })).toBeNull();
   });
 
   it('keeps the two directions apart', () => {
@@ -676,5 +753,38 @@ describe('file transfer messages', () => {
     expect(
       parseHostMessage({ type: 'FILE_TRANSFER_FAILED', transferId: 't1', reason: 'full' })
     ).toEqual({ type: 'FILE_TRANSFER_FAILED', transferId: 't1', reason: 'full' });
+  });
+});
+
+describe('site creator preview', () => {
+  it('parseWebViewMessage accepts SITE_PREVIEW_READY, reconstructed', () => {
+    expect(parseWebViewMessage('{"type":"SITE_PREVIEW_READY","x":1}')).toEqual({
+      type: 'SITE_PREVIEW_READY',
+    });
+  });
+
+  it('parseHostMessage keeps only the known sketch fields', () => {
+    expect(
+      parseHostMessage({
+        type: 'SITE_PREVIEW_SKETCH',
+        detail: { name: 'Anna', kopf: 'karte', frage: 'kopf', blog: false, evil: '<script>' },
+      })
+    ).toEqual({
+      type: 'SITE_PREVIEW_SKETCH',
+      detail: { name: 'Anna', kopf: 'karte', frage: 'kopf', blog: false },
+    });
+  });
+
+  it('parseHostMessage rejects a sketch of the wrong shape', () => {
+    expect(parseHostMessage({ type: 'SITE_PREVIEW_SKETCH', detail: { name: 42 } })).toBeNull();
+    expect(parseHostMessage({ type: 'SITE_PREVIEW_SKETCH', detail: { kopf: 'zelt' } })).toBeNull();
+    expect(parseHostMessage({ type: 'SITE_PREVIEW_SKETCH' })).toBeNull();
+  });
+
+  it('parseHostMessage accepts SITE_PREVIEW_CREATED only with an address', () => {
+    expect(parseHostMessage({ type: 'SITE_PREVIEW_CREATED', detail: { adresse: 'anna' } })).toEqual(
+      { type: 'SITE_PREVIEW_CREATED', detail: { adresse: 'anna' } }
+    );
+    expect(parseHostMessage({ type: 'SITE_PREVIEW_CREATED', detail: {} })).toBeNull();
   });
 });

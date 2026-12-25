@@ -36,14 +36,18 @@ jest.mock('expo-router', () => {
     navigate: jest.fn(),
     setParams: jest.fn(),
   };
+  // Stable for the same reason, and because effects depend on it.
+  const navigation = { addListener: jest.fn(() => jest.fn()) };
   return {
     router,
     useRouter: () => router,
+    useNavigation: () => navigation,
     useLocalSearchParams: () => ({}),
     useSegments: () => [],
     usePathname: () => '/',
     useFocusEffect: jest.fn(),
     useIsFocused: jest.fn(() => true),
+    useScrollToTop: jest.fn(),
     Link: 'Link',
     Stack: { Screen: 'Stack.Screen' },
   };

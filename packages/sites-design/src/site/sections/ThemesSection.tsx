@@ -2,6 +2,7 @@
 import { isRichTextDocEmpty } from '@gruenerator/contracts';
 
 import {
+  blockField,
   CONTAINER,
   editableText,
   innerId,
@@ -21,12 +22,19 @@ export function ThemesSection({ ctx, place }: { ctx: SectionContext; place: Plac
   const cardGround = ground === 'paper' ? 'surface' : 'paper';
   const themes = block.items;
   const listField = `blocks.${block.id}`;
+  const titleField = blockField(block, 'title');
+  const title = block.title?.trim() || copy.themesHeading;
 
   return (
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={`${CONTAINER} site:mb-8`}>
-        <SectionHeading id={`${anchor}-titel`} bar={block.headingBar}>
-          {copy.themesHeading}
+        <SectionHeading
+          id={`${anchor}-titel`}
+          // Only the editor marks the field: the public page stays as it was.
+          {...(ctx.edit ? { field: titleField } : {})}
+          bar={block.headingBar}
+        >
+          {editableText(ctx, titleField, copy.themesHeading, title)}
         </SectionHeading>
       </div>
       {themes.length === 0 ? (

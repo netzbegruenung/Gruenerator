@@ -58,6 +58,26 @@ export function ConfirmAlert({
   );
 }
 
+export function UnpublishSiteDialog({
+  open,
+  onOpenChange,
+  onConfirm,
+  returnFocusRef,
+}: DeleteSiteDialogProps) {
+  return (
+    <ConfirmAlert
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Veröffentlichung zurückziehen?"
+      description="Die Website ist dann nicht mehr öffentlich erreichbar. Dein Entwurf bleibt erhalten."
+      confirmLabel="Zurückziehen"
+      variant="default"
+      onConfirm={onConfirm}
+      returnFocusRef={returnFocusRef}
+    />
+  );
+}
+
 interface DeleteSiteDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;

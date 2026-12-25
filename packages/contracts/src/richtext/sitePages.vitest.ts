@@ -99,7 +99,10 @@ describe('page rules', () => {
       'Die Startseite hat keinen eigenen Pfad'
     );
     expect(messages([home(), sub('p1', 'impressum')])).toContain(
-      'Diesen Pfad belegt schon das Impressum oder der Datenschutz'
+      'Diesen Pfad belegen schon Impressum, Datenschutz oder das Blog'
+    );
+    expect(messages([home(), sub('p1', 'blog')])).toContain(
+      'Diesen Pfad belegen schon Impressum, Datenschutz oder das Blog'
     );
     expect(messages([home(), sub('p1', 'a'), sub('p2', 'a')])).toContain(
       'Diesen Pfad hat schon eine andere Seite'

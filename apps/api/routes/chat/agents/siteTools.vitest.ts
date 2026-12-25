@@ -17,12 +17,15 @@ vi.mock('../../../services/sites/siteDraftOps.js', () => ({
   applySiteDraftOps: applyMock,
   readSiteOutline: vi.fn(),
 }));
+const { createMock } = vi.hoisted(() => ({ createMock: vi.fn() }));
 vi.mock('../../../services/sites/generation/createGeneratedSite.js', () => ({
-  createGeneratedSite: vi.fn(),
+  createGeneratedSite: createMock,
 }));
 
 import {
+  makeSiteCreateTool,
   makeSiteEditTool,
+  makeSiteSketchTool,
   makeSitePublishTool,
   makeSitesReadTool,
   publishHint,
@@ -91,6 +94,22 @@ describe('site_bearbeiten', () => {
     });
   });
 
+  it('uses the only website when none is named, and asks among several', async () => {
+    applyMock.mockResolvedValue({ ok: true, added: [], outline: null });
+    const aenderungen = [{ op: 'hide_block', block: 'b1', hidden: true }];
+    listMock.mockResolvedValue([site]);
+    await run(makeSiteEditTool(ctx), { aenderungen });
+    expect(applyMock).toHaveBeenCalledWith('u1', 's1', aenderungen, expect.anything());
+
+    listMock.mockResolvedValue([
+      site,
+      { ...site, id: 's2', subdomain: 'bernd', site_title: 'Bernd' },
+    ]);
+    const result = await run(makeSiteEditTool(ctx), { aenderungen });
+    expect(result['error']).toContain('Anna (anna), Bernd (bernd)');
+    expect(applyMock).toHaveBeenCalledTimes(1);
+  });
+
   it('writes to the site of the editor sidebar and hands back the undo step', async () => {
     applyMock.mockResolvedValue({
       ok: true,
@@ -139,5 +158,41 @@ describe('site_veroeffentlichen', () => {
     publishMock.mockResolvedValue({ ok: true, site: { ...site, is_published: true } });
     const result = await run(makeSitePublishTool(ctx), { site: 'anna', veroeffentlichen: true });
     expect(result).toMatchObject({ ok: true, oeffentlich: 'https://grsites.test/anna' });
+  });
+});
+
+describe('site_anlegen', () => {
+  it('passes the chosen top and blog on as the design', async () => {
+    createMock.mockResolvedValue({ ok: true, site: { subdomain: 'anna', site_title: 'Anna' } });
+    const result = await run(makeSiteCreateTool(ctx), {
+      beschreibung: 'Anna, Kandidatin in Musterstadt, Klima und Radwege',
+      adresse: 'Anna',
+      kopf: 'karte',
+      blog: true,
+    });
+    expect(createMock.mock.calls[0]?.[1]).toMatchObject({
+      subdomain: 'anna',
+      design: { heroLayout: 'karte', blog: 'cards' },
+    });
+    expect(result).toMatchObject({ ok: true, adresse: 'anna' });
+  });
+
+  it('defaults to the portrait top without a blog', async () => {
+    createMock.mockResolvedValue({ ok: true, site: { subdomain: 'anna', site_title: 'Anna' } });
+    await run(makeSiteCreateTool(ctx), {
+      beschreibung: 'Anna, Kandidatin in Musterstadt',
+      adresse: 'anna',
+    });
+    expect(createMock.mock.calls[0]?.[1]).toMatchObject({
+      design: { heroLayout: 'portrait', blog: 'none' },
+    });
+  });
+});
+
+describe('site_skizze', () => {
+  it('has no side effect', async () => {
+    const result = await run(makeSiteSketchTool(), { name: 'Anna', themen: ['Klima'] });
+    expect(result).toEqual({ ok: true });
+    expect(createMock).not.toHaveBeenCalled();
   });
 });

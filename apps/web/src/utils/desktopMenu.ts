@@ -10,6 +10,7 @@ import { isDesktopApp } from './platform';
 
 export const DESKTOP_MENU_EVENTS = [
   'menu-new',
+  'menu-close',
   'menu-settings',
   'menu-reload',
   'menu-zoom',
@@ -22,6 +23,7 @@ export type DesktopMenuEvent = (typeof DESKTOP_MENU_EVENTS)[number];
 
 export interface DesktopMenuActions {
   newChat: () => void;
+  closeTabOrWindow: () => Promise<void>;
   openSettings: () => void;
   reload: () => void;
   setZoom: (scale: number) => Promise<void>;
@@ -54,6 +56,9 @@ export function createDesktopMenuHandler(actions: DesktopMenuActions) {
     switch (event) {
       case 'menu-new':
         actions.newChat();
+        return;
+      case 'menu-close':
+        await actions.closeTabOrWindow();
         return;
       case 'menu-settings':
         actions.openSettings();

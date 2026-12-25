@@ -11,8 +11,6 @@ import type { ComponentType } from 'react';
 
 export const MAX_BODY_LENGTH = 120;
 export const MAX_ACTIONS = 2;
-export const MAX_ACTION_LABEL_LENGTH = 20;
-
 export interface NotificationAction {
   label: string;
   icon: ComponentType<{ className?: string }>;
@@ -64,7 +62,7 @@ export function setAvatarAction(avatarId: number, label = 'Avatar aktivieren') {
     icon: SmilePlus,
     run: async (c) => {
       c.markAsRead(c.notification.id);
-      const { profileApiService } = await import('../auth/services/profileApiService');
+      const { profileApiService } = await import('../profile/services/profileApiService');
       await profileApiService.updateAvatar(avatarId);
       c.refreshProfile();
     },

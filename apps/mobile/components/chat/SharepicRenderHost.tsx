@@ -1,11 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
 import { type WebViewMessageEvent } from 'react-native-webview';
 
 import {
   handleRenderHostMessage,
   registerRenderHost,
   hostUnavailable,
+  pauseRenderDeadlines,
+  resumeRenderDeadlines,
   unregisterRenderHost,
   useRenderHostDemand,
 } from '../../services/sharepicRender';
@@ -92,6 +94,27 @@ export function SharepicRenderHost() {
 
   useEffect(() => {
     return () => unregisterRenderHost();
+  }, []);
+
+  useEffect(() => {
+    let paused = AppState.currentState === 'background';
+    if (paused) pauseRenderDeadlines();
+    const subscription = AppState.addEventListener('change', (next) => {
+      if (next === 'background') {
+        paused = true;
+        pauseRenderDeadlines();
+        return;
+      }
+      // iOS also reports 'active' after a mere 'inactive' (control centre, a
+      // system dialog). Nothing was paused then; leave a booting page alone.
+      if (next !== 'active' || !paused) return;
+      paused = false;
+      if (resumeRenderDeadlines() === 'reboot') {
+        unregisterRenderHost();
+        setAttempt((n) => n + 1);
+      }
+    });
+    return () => subscription.remove();
   }, []);
 
   const handleLoadEnd = useCallback(() => {

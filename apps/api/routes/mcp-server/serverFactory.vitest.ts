@@ -54,6 +54,7 @@ const { McpServer } = await import('@modelcontextprotocol/server');
 const { buildAuthenticatedMcpServer } = await import('./serverFactory.js');
 const { READ_ACTIONS } = await import('../chat/agents/notebookSourceTools.js');
 const { WRITE_ACTIONS } = await import('../chat/agents/notebookSourceWriteActions.js');
+const { makeBoardsTasksTool } = await import('../chat/agents/personalDataTools.js');
 
 interface Built {
   tools: Map<string, { config: Record<string, unknown> }>;
@@ -95,11 +96,23 @@ function build(scopes: string[], extra: { sitesEntitled?: boolean } = {}): Built
  *  other; read the options through the wrapper so both are comparable. */
 function enumOptions(built: Built, tool: string, field: string): string[] {
   const shape = built.tools.get(tool)?.config.inputSchema as
-    | Record<string, { options?: string[]; removeDefault?: () => { options?: string[] } }>
+    | Record<
+        string,
+        {
+          options?: string[];
+          removeDefault?: () => { options?: string[] };
+          unwrap?: () => { options?: string[] };
+        }
+      >
     | undefined;
   const entry = shape?.[field];
   if (!entry) throw new Error(`${tool}.${field} not registered`);
-  const inner = typeof entry.removeDefault === 'function' ? entry.removeDefault() : entry;
+  const inner =
+    typeof entry.removeDefault === 'function'
+      ? entry.removeDefault()
+      : typeof entry.unwrap === 'function'
+        ? entry.unwrap()
+        : entry;
   return inner.options ?? [];
 }
 
@@ -251,13 +264,17 @@ describe('connector directory criteria', () => {
     'list',
     'get',
     'search',
+    'overview',
     'find',
+    'tree',
     'content',
     'feed',
     'aufgaben',
     'list_boards',
     'get_cards',
+    'get_card',
     'my_tasks',
+    'list_comments',
     'transcript',
     'recent',
     'list_connections',
@@ -303,6 +320,40 @@ describe('connector directory criteria', () => {
       const offending = actions.filter((a) => READS.has(a) !== readOnly);
       expect(offending, `${name} (${readOnly ? 'read-only' : 'write'})`).toEqual([]);
     }
+  });
+});
+
+describe('board tools', () => {
+  const ALL = ['content:read', 'content:write'];
+
+  // The lock against drift: a new chat board action has to land in exactly one MCP tool.
+  it('every boards_tasks chat action is exposed by exactly one MCP board tool', () => {
+    const chatTool = makeBoardsTasksTool({
+      state: {} as never,
+      sse: {} as never,
+      threadId: null,
+      sourceRegistry: {} as never,
+    }) as unknown as { inputSchema: { shape: { action: { options: string[] } } } };
+    const chatActions = [...chatTool.inputSchema.shape.action.options].sort();
+    const built = build(ALL);
+    const exposed = ['boards_tasks', 'boards_tasks_write', 'boards_delete'].flatMap((tool) =>
+      enumOptions(built, tool, 'action')
+    );
+    expect([...exposed].sort()).toEqual(chatActions);
+  });
+
+  it('boards_delete holds the destructive actions and is marked destructive', () => {
+    const built = build(ALL);
+    expect(enumOptions(built, 'boards_delete', 'action').sort()).toEqual([
+      'delete_board',
+      'delete_card',
+      'delete_column',
+    ]);
+    const hints = built.tools.get('boards_delete')?.config.annotations as {
+      destructiveHint?: boolean;
+    };
+    expect(hints.destructiveHint).toBe(true);
+    expect(build(['content:read']).tools.has('boards_delete')).toBe(false);
   });
 });
 

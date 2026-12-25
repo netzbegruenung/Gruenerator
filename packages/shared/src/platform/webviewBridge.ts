@@ -37,6 +37,8 @@ import {
   type SharepicPatchOp,
   type SharepicPhotoAttribution,
   type SharepicSpec,
+  type SiteCreatedEventDetail,
+  type SiteSketchEventDetail,
 } from '@gruenerator/contracts';
 
 import { type CreatorTweakWire } from './webviewBridgeParse.js';
@@ -100,6 +102,41 @@ export const HOST_CAPABILITY_REQUEST_CLOSE = 'requestClose';
 export const HOST_CAPABILITY_EDITOR_CHROME = 'editorChrome';
 
 /**
+ * The host's editor bar also draws `EDITOR_STATE.primaryAction` as a labelled button (Sites:
+ * „Veröffentlichen“) and answers a tap with `EDITOR_ACTION`. A page whose bar carries such an
+ * action hides its own bar only when the host lists this too: binaries from before it announce
+ * `HOST_CAPABILITY_EDITOR_CHROME` for every page and would leave the action out.
+ */
+export const HOST_CAPABILITY_EDITOR_PRIMARY_ACTION = 'editorPrimaryAction';
+
+/**
+ * The host hides its native bar while the page reports `PAGE_CHROME` with
+ * `active: true`, and insets the page below the status bar instead. Such a page
+ * draws its own header (title, menu, a back button that sends `CLOSE`) the way
+ * it does in a browser, so app and web look the same. Takes precedence over
+ * `HOST_CAPABILITY_EDITOR_CHROME` for the pages that report it (Docs, Boards);
+ * binaries from before it keep drawing the native bar for them.
+ */
+export const HOST_CAPABILITY_PAGE_CHROME = 'pageChrome';
+
+/**
+ * The host's editor bar draws a dictation button when the page reports
+ * `EDITOR_STATE.canDictate`, and sends the recognised text as `EDITOR_INSERT_TEXT`.
+ * The page's own button needs the microphone, which the WebView does not grant.
+ */
+export const HOST_CAPABILITY_EDITOR_DICTATION = 'editorDictation';
+
+/**
+ * Dictation for a page that draws its own header (`PAGE_CHROME`), where the host's bar and its mic
+ * button are hidden: the page's mic button sends `DICTATE_TOGGLE`, the host recognises speech on
+ * the device, answers with `DICTATION_STATE` and sends the text as `EDITOR_INSERT_TEXT`.
+ */
+export const HOST_CAPABILITY_PAGE_DICTATION = 'pageDictation';
+
+/** Longest `text` an `EDITOR_INSERT_TEXT` may carry; the parser rejects more. */
+export const EDITOR_INSERT_TEXT_MAX_LENGTH = 4000;
+
+/**
  * The host takes files in pieces: `FILE_TRANSFER_BEGIN`, then `FILE_TRANSFER_CHUNK`s
  * it acknowledges one at a time, then `FILE_TRANSFER_END`. For what does not fit
  * one `DOWNLOAD_FILE` — an exported video is 30–40 MB for two minutes. One
@@ -139,6 +176,14 @@ export interface EditorMenuAction {
   destructive?: boolean;
   /** A switch that is on: shown with a checkmark. */
   checked?: boolean;
+}
+
+/** The one labelled button of the host's editor bar; see `HOST_CAPABILITY_EDITOR_PRIMARY_ACTION`. */
+export interface EditorPrimaryAction {
+  id: string;
+  label: string;
+  /** Shown but not tappable (Sites: „Veröffentlicht“ while nothing changed). */
+  disabled?: boolean;
 }
 
 /** More entries than this do not fit a phone's menu; the rest are dropped. */
@@ -252,6 +297,27 @@ export type WebViewOutboundMessage =
     }
   | {
       /**
+       * The page draws its own header (`true`) or no longer does (`false`);
+       * while `true` the host hides its bar. Only sent when the host announced
+       * `HOST_CAPABILITY_PAGE_CHROME`.
+       */
+      type: 'PAGE_CHROME';
+      active: boolean;
+      /**
+       * The page still shows a placeholder: the host keeps its own over the page until a
+       * `PAGE_CHROME` without it. Hosts from before this field show the page at once.
+       */
+      loading?: true;
+    }
+  | {
+      /**
+       * The page's mic button: start dictation, or stop it while it runs. Only sent when the host
+       * announced `HOST_CAPABILITY_PAGE_DICTATION`.
+       */
+      type: 'DICTATE_TOGGLE';
+    }
+  | {
+      /**
        * What the host's native editor bar shows. Sent whenever any field
        * changes; only when the host announced `HOST_CAPABILITY_EDITOR_CHROME`.
        */
@@ -271,6 +337,13 @@ export type WebViewOutboundMessage =
       canShare?: boolean;
       /** The page's further actions, for the host's "…" menu. Absent or empty: no menu. */
       actions?: EditorMenuAction[];
+      /** A labelled button beside the icons; see `HOST_CAPABILITY_EDITOR_PRIMARY_ACTION`. */
+      primaryAction?: EditorPrimaryAction;
+      /**
+       * The page takes `EDITOR_INSERT_TEXT` at the cursor, so the host may draw a dictation
+       * button. Absent means false; see `HOST_CAPABILITY_EDITOR_DICTATION`.
+       */
+      canDictate?: boolean;
     }
   | {
       /**
@@ -328,6 +401,13 @@ export type WebViewOutboundMessage =
       images: string[];
       /** The review's contact sheet; null unless the request asked for one. */
       sheet: string | null;
+    }
+  | {
+      /**
+       * The site creator's phone preview (`/sites/erstellen/vorschau`) has mounted. Until this
+       * arrives the host holds its sketches back and then sends the latest state.
+       */
+      type: 'SITE_PREVIEW_READY';
     };
 
 export type WebViewOutboundMessageType = WebViewOutboundMessage['type'];
@@ -377,6 +457,19 @@ export type WebViewInboundMessage =
       title: string;
     }
   | {
+      /**
+       * Text the host recognised from the user's speech, to insert at the cursor; only after
+       * the page reported `EDITOR_STATE.canDictate`. See `HOST_CAPABILITY_EDITOR_DICTATION`.
+       */
+      type: 'EDITOR_INSERT_TEXT';
+      text: string;
+    }
+  | {
+      /** Whether the host's dictation is listening, after a `DICTATE_TOGGLE` and when it ends. */
+      type: 'DICTATION_STATE';
+      listening: boolean;
+    }
+  | {
       /** The user picked an entry of the host's "…" menu; `id` is one from `EDITOR_STATE.actions`. */
       type: 'EDITOR_ACTION';
       id: string;
@@ -395,6 +488,16 @@ export type WebViewInboundMessage =
       type: 'FILE_TRANSFER_FAILED';
       transferId: string;
       reason: string;
+    }
+  | {
+      /** What the app's site creator chat has sketched so far; the preview draws it. */
+      type: 'SITE_PREVIEW_SKETCH';
+      detail: SiteSketchEventDetail;
+    }
+  | {
+      /** The app's site creator chat created the Website; the preview shows it as stored. */
+      type: 'SITE_PREVIEW_CREATED';
+      detail: SiteCreatedEventDetail;
     };
 
 type WebViewRenderRequest = {

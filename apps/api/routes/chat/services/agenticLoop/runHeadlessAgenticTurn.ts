@@ -31,9 +31,9 @@ import { createNullSSE } from '../sseHelpers.js';
 import { streamAgenticResponse } from './agenticRespondService.js';
 import { DEFAULT_LOOP_BUDGET } from './types.js';
 
+import type { Citation, SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { AgenticResponseOutcome } from './agenticRespondService.js';
 import type { PersistedStep } from './types.js';
-import type { Citation, SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { ModelMessage } from 'ai';
 
 const log = createLogger('HeadlessAgenticTurn');
@@ -66,6 +66,16 @@ export const HEADLESS_WITHHELD_TOOLS: ReadonlySet<string> = new Set(['memory']);
 const NO_QUESTIONS_MODE =
   '\n\nDu kannst in diesem Lauf keine Rückfragen stellen — es ist niemand da, der antworten könnte. Triff die naheliegendste Annahme, arbeite weiter und nenne die Annahmen am Anfang des Ergebnisses.';
 
+/** Früheres Gespräch, das ein Lauf fortsetzt (wiederkehrende Aufgabe im selben Chat). */
+export interface HeadlessTurnHistory {
+  /** Älteste zuerst, schon auf das Fenster gekürzt. */
+  messages: ModelMessage[];
+  /** Zusammenfassung des Abgeschnittenen, ans Ende des Systemprompts. */
+  systemSuffix: string;
+  /** Wie der Lauf den Verlauf lesen soll — steht hinter der Anweisung. */
+  note: string;
+}
+
 export interface HeadlessTurnParams {
   instruction: string;
   userId: string;
@@ -88,11 +98,18 @@ export interface HeadlessTurnParams {
   /** Hintergrundmaterial (z. B. Karteninhalt, Kommentare, verknüpfte Dokumente)
    *  — hängt an der Aufgabe in der User-Message, nicht im Systemprompt. */
   contextBlock?: string;
+  history?: HeadlessTurnHistory;
   /** Schon klassifizierter Zustand für genau diese `instruction` — spart die
    *  zweite Klassifikation, wenn der Aufrufer den Intent vorab brauchte. */
   prepared?: PreparedAgentState;
   /** Material des Projekts einer wiederkehrenden Aufgabe (#5939). */
   project?: ProjectRunContext | null;
+  /**
+   * Opt-in der Aufgabe (`recurring_tasks.allow_writes`): create-artige
+   * Confirm-Aktionen dürfen im lauf ohne Thread direkt ausgeführt werden.
+   * Löschen/Teilen/Veröffentlichen bleiben verweigert.
+   */
+  allowWrites?: boolean;
 }
 
 export interface HeadlessTurnResult {
@@ -145,6 +162,7 @@ export async function runHeadlessAgenticTurn(
   const finalState = {
     ...prepared.finalState,
     enabledTools: { ...prepared.finalState.enabledTools, ...withheld },
+    headlessAllowWrites: p.allowWrites === true,
   };
 
   // `retrievalExpected` wie im Request-Pfad: der Prompt entsteht, bevor ein
@@ -153,14 +171,16 @@ export async function runHeadlessAgenticTurn(
     retrievalExpected: true,
     loop: true,
   });
-  const systemMessage = `${baseSystem}${p.longForm ? DOCUMENT_MODE : COMMENT_MODE}${NO_QUESTIONS_MODE}`;
+  const systemMessage = `${baseSystem}${p.longForm ? DOCUMENT_MODE : COMMENT_MODE}${NO_QUESTIONS_MODE}${p.history?.systemSuffix ?? ''}`;
 
+  const instruction = p.history ? `${p.instruction}\n\n${p.history.note}` : p.instruction;
   const messages: ModelMessage[] = [
+    ...(p.history?.messages ?? []),
     {
       role: 'user',
       content: p.contextBlock
-        ? `${p.instruction}\n\n---\n## Kontext der Karte (Hintergrundmaterial für genau diese Aufgabe)\n${p.contextBlock}`
-        : p.instruction,
+        ? `${instruction}\n\n---\n## Kontext der Karte (Hintergrundmaterial für genau diese Aufgabe)\n${p.contextBlock}`
+        : instruction,
     },
   ];
   if (p.feedback) {

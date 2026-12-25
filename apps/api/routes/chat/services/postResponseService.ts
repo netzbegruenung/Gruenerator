@@ -12,7 +12,6 @@ import { intentToolNames } from '@gruenerator/shared/chat-intents';
 
 import { renumberAnswerCitations } from '../../../agents/langgraph/ChatGraph/nodes/citationUtils.js';
 import { upsertThreadRecallPoint } from '../../../services/chat/threadRecallEmbeddingService.js';
-import { generateThreadTags } from '../../../services/chat/threadTagService.js';
 import {
   generateThreadTitle,
   threadNeedsTitle,
@@ -21,6 +20,7 @@ import { notifyTeamChatTurn } from '../../../services/notifications/groupChatNot
 import { withRetry } from '../../../services/search/searchRetryStrategy.js';
 import { createLogger } from '../../../utils/logger.js';
 import { reportBackgroundError } from '../../../utils/reportBackgroundError.js';
+import { withoutPageContent } from '../agents/computerUseClientTool.js';
 
 import { MAX_SOURCES } from './agenticLoop/loopGuards.js';
 import { documentContextKind } from './artifactGeneration.js';
@@ -54,7 +54,7 @@ import type { PersistedStep } from './agenticLoop/types.js';
 import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
 import type { StoredRequestContext } from './pipelineStateStore.js';
 import type { SharepicVariant } from './sharepicVariantHelpers.js';
-import type { SocialPostToolResult } from '@gruenerator/contracts';
+import type { PersistedConfirmAction, SocialPostToolResult } from '@gruenerator/contracts';
 import type { ModelMessage } from 'ai';
 
 const log = createLogger('PostResponse');
@@ -269,6 +269,10 @@ export interface PersistParams {
    *  (`pendingClarification` bzw. `pendingApproval` mit `resolved`), aus der
    *  der Client nach dem Reload die entschiedene Karte rendert. */
   resolvedPause?: Record<string, unknown>;
+  /** Die Bestätigungskarten des Turns (SSE-Wire-Form + `status: 'open'`),
+   *  damit sie einen Reload überleben (#6838). Die Entscheidung schreibt
+   *  confirmController später in dieselbe Liste nach. */
+  confirmActions?: PersistedConfirmAction[];
 }
 
 /**
@@ -409,18 +413,11 @@ export async function seedThreadTitleIfUnnamed(params: {
     fullTextPreview: fullText.slice(0, 100),
     imageGenerated,
   });
-  const titlePromise = generateThreadTitle(threadId, userText, fullText, {
-    imageGenerated,
-  }).catch((err) => log.warn('[ChatGraph] Thread title generation failed:', err));
-  // Auto-tag from the same first exchange. Triggered here (not only via the
-  // client generate-title endpoint) so every flow — web, mobile, resumed —
-  // gets tags; saveTagsIfEmpty keeps it idempotent and non-clobbering.
-  const tagsPromise = generateThreadTags(threadId, userText, fullText).catch((err) =>
-    log.warn('[ChatGraph] Thread tag generation failed:', err)
-  );
-  // Embed the thread for semantic recall AFTER title + tags land, so the
-  // recall point carries them. Fire-and-forget: recall is best-effort.
-  Promise.allSettled([titlePromise, tagsPromise])
+  // One model call names the thread AND tags it (threadTitleService). Embed
+  // the thread for semantic recall AFTER both land, so the recall point
+  // carries them. Fire-and-forget: recall is best-effort.
+  generateThreadTitle(threadId, userText, fullText, { imageGenerated, waitForAi: true })
+    .catch((err) => log.warn('[ChatGraph] Thread title generation failed:', err))
     .then(() => upsertThreadRecallPoint(threadId))
     .catch((err) => log.warn('[ChatGraph] Thread recall embedding failed:', err));
 }
@@ -461,6 +458,7 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     pendingMessageId,
     userMessageId,
     resolvedPause,
+    confirmActions,
   } = params;
 
   if (
@@ -488,7 +486,7 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     // instead of fabricating tool calls from the intent.
     const toolCalls =
       agenticSteps && agenticSteps.length > 0
-        ? agenticSteps
+        ? withoutPageContent(agenticSteps)
         : buildToolCalls(classifiedState, finalState, generatedImage, sharepicVariants);
     const metadata: Record<string, unknown> = {
       intent: finalState.intent,
@@ -501,12 +499,6 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       ...(agentId && agentId !== 'gruenerator-universal' ? { agentId } : {}),
       citations: persistedCitations,
       searchResults: finalState.searchResults?.slice(0, MAX_SOURCES).map(forPersistence) || [],
-      // Image hits, so a reloaded turn still shows what it found. Stored BARE —
-      // the `proxyUrl` handle is deliberately NOT persisted: it is a signed 24h
-      // capability and a database row outlives it. The load path mints a fresh
-      // one (messagesController), which also keeps the "signed at the moment of
-      // handing out" rule true on reload.
-      ...(finalState.webImageResults?.length ? { searchImages: finalState.webImageResults } : {}),
       // The browser session of a `website_erkunden` call — asset URLs only, so
       // the session view survives a reload without base64 in the row.
       // A session still `running` when the turn is persisted never got its end
@@ -550,6 +542,8 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
         !!generatedImage || sharepicVariants.length > 0 || !!createdDocument
       ),
       ...resolvedPause,
+      // Bestätigungskarten des Turns — Reload-Hälfte der Live-Karten (#6838).
+      ...(confirmActions?.length ? { confirmActions } : {}),
       toolCalls,
     };
 
@@ -781,6 +775,11 @@ export async function persistResumedResponse(params: {
   userMessageId?: string | null;
   /** The paused turn's user text — seeds the title if the thread is unnamed. */
   userText?: string | null;
+  /** Bestätigungskarten des fortgesetzten Turns (#6838) — dieselbe Form wie
+   *  im Normalweg. Karten von VOR der Pause stehen schon in der Zeile und
+   *  überlebt das finalize durch die confirmActions-Merge in
+   *  `finalizeAssistantMessage`. */
+  confirmActions?: PersistedConfirmAction[];
 }): Promise<PersistOutcome> {
   const {
     threadId,
@@ -827,6 +826,7 @@ export async function persistResumedResponse(params: {
         finalState.computedResultFresh && { computeData: finalState.computedResult }),
       ...(finalState.usedRecipes?.length && { recipesUsed: finalState.usedRecipes }),
       ...(finalState.toolGrants?.length && { toolGrants: finalState.toolGrants }),
+      ...(params.confirmActions?.length ? { confirmActions: params.confirmActions } : {}),
       ...recordedOffer(
         finalState,
         fullText,

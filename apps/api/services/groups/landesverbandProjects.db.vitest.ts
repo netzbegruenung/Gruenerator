@@ -58,6 +58,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 const { syncLandesverbandAccess, ensureLandesverbandProjects } =
   await import('./landesverbandProjects.js');
 
+const { assignRole, revokeRole, listPeople } = await import('../landesverband/roleAssignments.js');
 const LGS = 'Mitarbeiter*in Landesgeschäftsstelle';
 const LGS_BERLIN = { ebene: 'land', rolle: LGS, bundesland: 'Berlin' };
 
@@ -275,6 +276,98 @@ describe.skipIf(!url)('Landesverband-Projekte', () => {
     expect((await project())[0]?.name).toBe('LGS Berlin');
     expect((await shares(p!.id)).some((s) => s.content_id === first)).toBe(false);
     expect(await memberships(id)).toEqual([{ group_id: p!.id, role: 'admin', is_active: false }]);
+  });
+
+  it('assigns once, preserves other roles, allows explicit primary changes and keeps project access separate', async () => {
+    const actor = await person({ email: null, verified: false });
+    const personal = {
+      ebene: 'kreisverband',
+      rolle: 'Mitarbeiter*in Kreisverband',
+      bundesland: 'Hessen',
+    };
+    const userId = await person({
+      email: 'lv-manual@example.com',
+      verified: true,
+      roles: [personal],
+    });
+    const input = {
+      userId,
+      role: 'landesgeschaeftsstelle' as const,
+      makePrimary: false,
+      addToProject: false,
+    };
+    await Promise.all([assignRole('berlin', input, actor), assignRole('berlin', input, actor)]);
+    expect(await memberships(userId)).toEqual([]);
+    expect((await profileOf(userId)).landesverband_id).toBe('hessen');
+    await assignRole('berlin', { ...input, makePrimary: true, addToProject: true }, actor);
+    const saved = await profileOf(userId);
+    expect(saved.landesverband_id).toBe('berlin');
+    expect(saved.user_defaults.profile?.roles).toEqual([
+      expect.objectContaining(LGS_BERLIN),
+      personal,
+    ]);
+    expect(await memberships(userId)).toEqual([
+      { group_id: (await project())[0]!.id, role: 'member', is_active: true },
+    ]);
+    expect(
+      (await pool.query('SELECT 1 FROM landesverband_admins WHERE user_id=$1', [userId])).rowCount
+    ).toBe(0);
+    const { people } = await listPeople('berlin', userId);
+    expect(people).toHaveLength(1);
+    expect(people[0]).toMatchObject({ createdRole: true, projectMember: true });
+    const assignment = people[0]!.assignmentId!;
+    await expect(revokeRole('hessen', assignment)).rejects.toThrow();
+    await revokeRole('berlin', assignment);
+    expect((await profileOf(userId)).landesverband_id).toBe('hessen');
+    expect(await memberships(userId)).toHaveLength(1);
+    expect((await listPeople('berlin', userId)).selectedUserInProject).toBe(true);
+    await pool.query('UPDATE profiles SET user_defaults=$2 WHERE id=$1', [
+      userId,
+      saved.user_defaults,
+    ]);
+    expect((await profileOf(userId)).user_defaults.profile?.roles).toEqual([personal]);
+  });
+
+  it('preserves personal roles and rolls back unavailable projects', async () => {
+    const userId = await person({ email: null, verified: false, roles: [LGS_BERLIN] });
+    const input = {
+      userId,
+      role: 'landesgeschaeftsstelle' as const,
+      makePrimary: false,
+      addToProject: false,
+    };
+    await assignRole('berlin', input, userId);
+    const { people } = await listPeople('berlin', userId);
+    expect(people[0]?.createdRole).toBe(false);
+    await revokeRole('berlin', people[0]!.assignmentId!);
+    await expect(assignRole('wien', input, userId)).rejects.toThrow();
+    const at = { ...input, role: 'at-landesorganisation' as const };
+    await expect(assignRole('wien', { ...at, addToProject: true }, userId)).rejects.toThrow();
+    expect((await profileOf(userId)).user_defaults.profile?.roles).toEqual([LGS_BERLIN]);
+    await assignRole('wien', at, userId);
+    await pool.query("UPDATE profiles SET user_defaults='{}' WHERE id=$1", [userId]);
+    expect((await profileOf(userId)).user_defaults.profile?.roles).toEqual([
+      expect.objectContaining({ bundesland: 'Wien', rolle: 'Mitarbeiter*in Landesorganisation' }),
+    ]);
+  });
+
+  it('keeps project admins and does not reactivate inactive accounts', async () => {
+    const userId = await person({ email: 'existing@gruene-berlin.de', verified: true });
+    await syncLandesverbandAccess(userId);
+    const input = {
+      userId,
+      role: 'landtagsfraktion' as const,
+      makePrimary: false,
+      addToProject: true,
+    };
+    await assignRole('berlin', input, userId);
+    expect((await memberships(userId))[0]?.role).toBe('admin');
+    await pool.query('UPDATE group_memberships SET is_active=false WHERE user_id=$1', [userId]);
+    await expect(assignRole('berlin', { ...input, role: 'mdl-buero' }, userId)).rejects.toThrow(
+      /inaktiv/
+    );
+    expect((await memberships(userId))[0]?.is_active).toBe(false);
+    expect((await listPeople('berlin', userId)).people).toHaveLength(2);
   });
 
   it('does not recreate a project its admins put into the trash', async () => {

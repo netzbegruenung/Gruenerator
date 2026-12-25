@@ -3,17 +3,19 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert } from 'react-native';
 
-import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { lightTheme } from '../../theme/colors';
+
+import { openFriendSettings } from '../settings/openSettings';
 
 import { FriendsSection } from './FriendsSection';
 
 import type { ReactNode } from 'react';
 
 jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
+jest.mock('../settings/openSettings', () => ({ openFriendSettings: jest.fn() }));
 
 const list = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const thread = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -23,7 +25,7 @@ const summary = (unread: boolean) => ({
   id: 'social',
   threadId: 't1',
   slugSuffix: 'abc123',
-  threadTitle: 'Social Media',
+  threadTitle: 'Soli',
   unread,
   lastMessageAt: null,
 });
@@ -53,11 +55,11 @@ describe('FriendsSection', () => {
     list.mockResolvedValue({ status: 200, body: { friends: [summary(true)] } });
     thread.mockResolvedValue({
       status: 200,
-      body: { threadId: 'thread-uuid', slugSuffix: 'abc123', threadTitle: 'Social Media' },
+      body: { threadId: 'thread-uuid', slugSuffix: 'abc123', threadTitle: 'Soli' },
     });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
-    const row = await screen.findByLabelText('Social Media, neue Nachricht');
+    const row = await screen.findByLabelText('Soli, Social-Media-Friend, neue Nachricht');
     await fireEvent.press(row);
 
     await waitFor(() =>
@@ -73,8 +75,8 @@ describe('FriendsSection', () => {
     list.mockResolvedValue({ status: 200, body: { friends: [summary(false)] } });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
-    expect(await screen.findByLabelText('Social Media')).toBeTruthy();
-    expect(screen.queryByLabelText('Social Media, neue Nachricht')).toBeNull();
+    expect(await screen.findByLabelText('Soli, Social-Media-Friend')).toBeTruthy();
+    expect(screen.queryByLabelText('Soli, Social-Media-Friend, neue Nachricht')).toBeNull();
   });
 
   it('renders nothing when the list answers 404 (no access)', async () => {
@@ -83,7 +85,17 @@ describe('FriendsSection', () => {
 
     await waitFor(() => expect(list).toHaveBeenCalled());
     expect(screen.queryByText('Friends')).toBeNull();
-    expect(screen.queryByLabelText('Social Media')).toBeNull();
+    expect(screen.queryByLabelText('Soli, Social-Media-Friend')).toBeNull();
+  });
+
+  it('zeichnet nur Friends aus der Antwort', async () => {
+    list.mockResolvedValue({ status: 200, body: { friends: [] } });
+    await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
+
+    await waitFor(() => expect(client.getQueryState(['friends'])?.status).toBe('success'));
+    expect(screen.queryByText('Friends')).toBeNull();
+    expect(screen.queryByLabelText('Soli, Social-Media-Friend')).toBeNull();
+    expect(list).toHaveBeenCalledWith({ query: { known: 'social,assistenz' } });
   });
 
   it('caches "no access" as data instead of an error', async () => {
@@ -91,7 +103,7 @@ describe('FriendsSection', () => {
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
     await waitFor(() => expect(client.getQueryState(['friends'])?.status).toBe('success'));
-    expect(client.getQueryData(['friends'])).toBeNull();
+    expect(client.getQueryData(['friends'])).toEqual([]);
   });
 
   it('tells the person when the thread cannot be opened', async () => {
@@ -100,7 +112,7 @@ describe('FriendsSection', () => {
     thread.mockResolvedValue({ status: 500, body: {} });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
-    await fireEvent.press(await screen.findByLabelText('Social Media'));
+    await fireEvent.press(await screen.findByLabelText('Soli, Social-Media-Friend'));
 
     await waitFor(() =>
       expect(alert).toHaveBeenCalledWith(
@@ -119,13 +131,9 @@ describe('FriendsSection', () => {
     });
     await render(<FriendsSection theme={lightTheme} onOpen={onOpen} />, { wrapper });
 
-    expect(await screen.findByLabelText('Social Media, gestört')).toBeTruthy();
-    await fireEvent.press(screen.getByLabelText('Einstellungen von Social Media'));
+    expect(await screen.findByLabelText('Soli, Social-Media-Friend, gestört')).toBeTruthy();
+    await fireEvent.press(screen.getByLabelText('Einstellungen von Soli'));
 
-    const sheet = useSettingsSheetStore.getState();
-    expect(sheet.isOpen).toBe(true);
-    expect(sheet.detail).toBe('friendSettings');
-    expect(sheet.friendId).toBe('social');
-    await act(() => useSettingsSheetStore.getState().close());
+    expect(openFriendSettings).toHaveBeenCalledWith('social');
   });
 });

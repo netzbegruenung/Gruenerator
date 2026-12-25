@@ -4,7 +4,7 @@ import { z } from 'zod';
 import { createLogger } from '../../utils/logger.js';
 import redisClient from '../../utils/redis/client.js';
 import { deleteCachedKey, getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
-import { runWithUsageContext } from '../../utils/usageContext.js';
+import { runWorkerWithUserContexts } from '../ai/modelCostPolicyResolver.js';
 
 import { cacheKey, lockKey } from './cache.js';
 import { starterSet } from './fallback.js';
@@ -78,7 +78,7 @@ async function refreshIfNeeded(
     return 'none';
   }
   if (!acquired) return 'running';
-  void runWithUsageContext({ req: { user: { id: s.userId } }, feature: 'chat' }, () =>
+  void runWorkerWithUserContexts(s.userId, 'chat', () =>
     generateAndStore(s).catch((error: unknown) =>
       log.warn(`generation failed user=${s.userId}: ${(error as Error).message}`)
     )

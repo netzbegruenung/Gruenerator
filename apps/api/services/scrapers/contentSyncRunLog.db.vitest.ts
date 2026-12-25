@@ -1,7 +1,8 @@
 /**
  * Lauf-Historie und Mail-Schalter des Content-Syncs gegen ein echtes
- * PostgreSQL: Mails sind nach der Migration aus, der Schalter hält, und der
- * Filter „Probleme" zeigt abgebrochene Läufe und Läufe mit Fehlern.
+ * PostgreSQL: Mails sind nach der Migration aus, der Schalter hält, die
+ * Historie blättert und filtert je Ziel, Zahlen je Quelle überleben den
+ * Rundweg, und ein Befund wird genau einmal als neu gemeldet.
  *
  * Läuft nur mit `MIGRATIONS_TEST_DATABASE_URL` (CI-Job „Tests").
  */
@@ -25,8 +26,10 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 }));
 
 const {
+  claimUnreportedFindings,
   isContentSyncEmailEnabled,
   listContentSyncRuns,
+  listContentSyncRunsSince,
   recordContentSyncRun,
   setContentSyncEmailEnabled,
 } = await import('./contentSyncRunLog.js');
@@ -47,6 +50,7 @@ const baseRun = {
   deadLinkSamples: [],
   runUrl: null,
   durationMs: 1200,
+  sources: [],
 };
 
 describe.skipIf(!url)('contentSyncRunLog', () => {
@@ -76,7 +80,7 @@ describe.skipIf(!url)('contentSyncRunLog', () => {
     expect(await isContentSyncEmailEnabled()).toBe(false);
   });
 
-  it('lists runs newest first and filters to problems', async () => {
+  it('lists runs newest first, by target and page by page', async () => {
     await recordContentSyncRun({
       ...baseRun,
       status: 'success',
@@ -104,15 +108,46 @@ describe.skipIf(!url)('contentSyncRunLog', () => {
     );
     await recordContentSyncRun({ ...baseRun, status: 'success', startedAt: new Date() });
 
-    const all = await listContentSyncRuns({ filter: 'all' });
+    const { runs: all, hasMore } = await listContentSyncRuns({});
     expect(all).toHaveLength(4);
+    expect(hasMore).toBe(false);
     expect(all[1]).toMatchObject({ landesverband: 'HE', status: 'failed' });
 
-    const problems = await listContentSyncRuns({ filter: 'problems' });
-    expect(problems.map((r) => [r.landesverband, r.status, r.errors])).toEqual([
-      ['HE', 'failed', 0],
-      ['BE', 'success', 1],
-    ]);
-    expect(problems[1]?.errorSamples).toEqual(['https://example.org/a: HTTP 500']);
+    const { runs: he } = await listContentSyncRuns({
+      sourceId: 'landesverbaende',
+      landesverband: 'HE',
+    });
+    expect(he.map((r) => r.status)).toEqual(['failed']);
+
+    const { runs: older } = await listContentSyncRuns({ before: all[1]!.startedAt });
+    expect(older.map((r) => r.errors)).toEqual([1, 0]);
+  });
+
+  it('keeps the counts of each source', async () => {
+    const sources = [
+      {
+        sourceId: 'bayern-lv-presse',
+        name: 'Bayern Presse',
+        stored: 0,
+        updated: 0,
+        skipped: 0,
+        errors: 0,
+        deadLinks: 0,
+        errorSamples: ['a', 'b', 'c', 'd', 'e', 'f'],
+      },
+    ];
+    const startedAt = new Date(Date.now() + 1000);
+    await recordContentSyncRun({ ...baseRun, status: 'success', sources, startedAt });
+    const runs = await listContentSyncRunsSince(new Date(startedAt.getTime() - 1));
+    expect(runs).toHaveLength(1);
+    expect(runs[0]!.sources[0]).toMatchObject({ sourceId: 'bayern-lv-presse', skipped: 0 });
+    expect(runs[0]!.sources[0]!.errorSamples).toHaveLength(5);
+  });
+
+  it('reports each finding once until it disappears', async () => {
+    expect(await claimUnreportedFindings(['empty:a', 'errors:b'])).toEqual(['empty:a', 'errors:b']);
+    expect(await claimUnreportedFindings(['errors:b', 'empty:a'])).toEqual([]);
+    expect(await claimUnreportedFindings(['errors:b'])).toEqual([]);
+    expect(await claimUnreportedFindings(['errors:b', 'empty:a'])).toEqual(['empty:a']);
   });
 });

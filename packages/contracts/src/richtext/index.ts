@@ -7,10 +7,12 @@
  * mobile bundle. The pure-Zod schema counterpart lives in
  * `../schemas/richtext.ts`.
  */
+import { mergeAttributes, Node } from '@tiptap/core';
 import { Bold } from '@tiptap/extension-bold';
 import { Document } from '@tiptap/extension-document';
 import { HardBreak } from '@tiptap/extension-hard-break';
 import { Heading } from '@tiptap/extension-heading';
+import { Image } from '@tiptap/extension-image';
 import { Italic } from '@tiptap/extension-italic';
 import { Link } from '@tiptap/extension-link';
 import { BulletList, ListItem, OrderedList } from '@tiptap/extension-list';
@@ -20,6 +22,8 @@ import { Underline } from '@tiptap/extension-underline';
 import { renderToHTMLString } from '@tiptap/static-renderer/pm/html-string';
 
 import { isSafeLinkHref, type RichTextDoc } from '../schemas/richtext.js';
+import { type ArticleDoc } from '../schemas/siteBlog.js';
+import { isSiteImage } from '../schemas/sites.js';
 
 export { ClaimHighlight, siteClaimExtensions } from './claim.js';
 
@@ -56,5 +60,107 @@ export function renderRichTextToHTMLString(doc: RichTextDoc): string {
   return renderToHTMLString({
     extensions: siteRichTextExtensions,
     content: doc as Parameters<typeof renderToHTMLString>[0]['content'],
+  });
+}
+
+// ── Blog articles: the site's set plus the article's own blocks (`articleNodeSchema`) ──
+
+const text = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
+
+/** An attribute kept in the doc but not written as an HTML attribute by Tiptap. */
+const dataOnly = <T>(fallback: T) => ({ default: fallback, renderHTML: () => ({}) });
+
+/** A quoted passage with who said it (`cite`); holds paragraphs, headings and lists. */
+export const ArticleQuote = Node.create({
+  name: 'blockquote',
+  group: 'block',
+  content: 'block+',
+  defining: true,
+  addAttributes: () => ({ cite: dataOnly('') }),
+  parseHTML: () => [{ tag: 'blockquote' }],
+  renderHTML: ({ node, HTMLAttributes }) => {
+    const cite = text(node.attrs['cite']);
+    const quote = ['blockquote', mergeAttributes(HTMLAttributes), 0] as const;
+    return cite ? ['figure', {}, quote, ['figcaption', {}, `— ${cite}`]] : quote;
+  },
+});
+
+/** A box with what readers should know at a glance; paragraphs and lists. */
+export const ArticleInfoBox = Node.create({
+  name: 'infoBox',
+  group: 'block',
+  content: '(paragraph | bulletList | orderedList)+',
+  defining: true,
+  parseHTML: () => [{ tag: 'aside[data-info-box]' }],
+  renderHTML: ({ HTMLAttributes }) => [
+    'aside',
+    mergeAttributes(HTMLAttributes, { 'data-info-box': '' }),
+    0,
+  ],
+});
+
+/** A pause between two parts of the text. */
+export const ArticleDivider = Node.create({
+  name: 'horizontalRule',
+  group: 'block',
+  atom: true,
+  selectable: true,
+  parseHTML: () => [{ tag: 'hr' }],
+  renderHTML: () => ['hr'],
+});
+
+/**
+ * A picture on its own line; only images a site may show, with a description (`alt`), an
+ * optional caption and credit, and `wide` to reach past the text column.
+ */
+export const ArticleImage = Image.configure({ inline: false, allowBase64: false }).extend({
+  addAttributes() {
+    return {
+      src: { default: null },
+      alt: { default: '' },
+      caption: dataOnly(''),
+      credit: dataOnly(''),
+      wide: dataOnly(false),
+    };
+  },
+  renderHTML({ node }) {
+    const caption = [text(node.attrs['caption']), text(node.attrs['credit'])]
+      .filter(Boolean)
+      .join(' · ');
+    const img = ['img', { src: text(node.attrs['src']), alt: text(node.attrs['alt']) }] as const;
+    return caption ? ['figure', {}, img, ['figcaption', {}, caption]] : ['figure', {}, img];
+  },
+});
+
+export const articleRichTextExtensions = [
+  ...siteRichTextExtensions,
+  ArticleQuote,
+  ArticleInfoBox,
+  ArticleDivider,
+  ArticleImage,
+];
+
+/**
+ * Article → HTML (RSS). Own picture paths are made absolute with `origin` (an Unsplash URL already
+ * is); a picture a site may not show is left out, as the page renderer does.
+ */
+export function renderArticleToHTMLString(doc: ArticleDoc, origin: string): string {
+  const absolute = (nodes: ArticleDoc['content']): ArticleDoc['content'] =>
+    (nodes ?? []).flatMap((node) => {
+      if (node.type === 'image') {
+        const src = node.attrs?.['src'];
+        if (typeof src !== 'string' || src === '' || !isSiteImage(src)) return [];
+        return [
+          { ...node, attrs: { ...node.attrs, src: src.startsWith('/') ? `${origin}${src}` : src } },
+        ];
+      }
+      return node.content ? [{ ...node, content: absolute(node.content) ?? [] }] : [node];
+    });
+  // Boundary cast: tiptap's JSONContent lacks `| undefined` on its optional props.
+  return renderToHTMLString({
+    extensions: articleRichTextExtensions,
+    content: { ...doc, content: absolute(doc.content) } as Parameters<
+      typeof renderToHTMLString
+    >[0]['content'],
   });
 }

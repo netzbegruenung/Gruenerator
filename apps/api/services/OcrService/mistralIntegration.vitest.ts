@@ -26,6 +26,7 @@ vi.mock('fs', () => ({
   },
 }));
 
+import { NoTextExtractedError } from './errors.js';
 import { extractBase64WithMistralOCR, extractTextWithMistralOCR } from './mistralIntegration.js';
 
 const getMediaType = (ext: string) => {
@@ -259,8 +260,8 @@ describe('extractTextWithMistralOCR', () => {
       })
     );
 
-    await expect(extractTextWithMistralOCR('/tmp/test.pdf', getMediaType)).rejects.toThrow(
-      'No text extracted from document'
+    await expect(extractTextWithMistralOCR('/tmp/test.pdf', getMediaType)).rejects.toBeInstanceOf(
+      NoTextExtractedError
     );
   });
 

@@ -1,6 +1,6 @@
 import { getContractsClient } from '../api/index.js';
 
-export type CreateInProjectKind = 'doc' | 'sheet' | 'board';
+export type CreateInProjectKind = 'doc' | 'sheet' | 'board' | 'whiteboard';
 
 export const CREATE_IN_PROJECT_FALLBACK = 'Konnte nicht angelegt werden.';
 
@@ -12,7 +12,7 @@ function fail(res: { status: number; body: unknown }): never {
 }
 
 /**
- * Legt ein leeres Doc, Sheet oder Board an und liefert die ID; mit `groupId`
+ * Legt ein leeres Doc, Sheet, Board oder Whiteboard an und liefert die ID; mit `groupId`
  * direkt im Projekt (Inhalt und Freigabe entstehen auf dem Server in einer
  * Transaktion). Die Route dorthin kennt jede Plattform selbst. Präsentationen
  * brauchen den Canvas-Editor und bleiben deshalb beim Web.
@@ -23,9 +23,12 @@ export async function createOfficeItem(
 ): Promise<string> {
   const client = getContractsClient();
   const scope = groupId ? { groupId } : {};
-  if (kind === 'board') {
+  if (kind === 'board' || kind === 'whiteboard') {
     const res = await client.boards.createBoard({
-      body: { title: 'Neues Board', boardType: 'kanban', ...scope },
+      body:
+        kind === 'whiteboard'
+          ? { title: 'Neues Whiteboard', boardType: 'whiteboard', ...scope }
+          : { title: 'Neues Board', boardType: 'kanban', ...scope },
     });
     if (res.status !== 201) fail(res);
     return res.body.id;
@@ -40,6 +43,6 @@ export async function createOfficeItem(
   return res.body.id;
 }
 
-/** Legt Doc, Sheet oder Board direkt im Projekt an, siehe `createOfficeItem`. */
+/** Legt Doc, Sheet, Board oder Whiteboard direkt im Projekt an, siehe `createOfficeItem`. */
 export const createInProject = (kind: CreateInProjectKind, groupId: string): Promise<string> =>
   createOfficeItem(kind, groupId);

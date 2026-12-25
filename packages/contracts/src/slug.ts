@@ -25,7 +25,7 @@ const GERMAN_TRANSLITERATIONS: Array<[RegExp, string]> = [
   [/ß/g, 'ss'],
 ];
 
-export function slugifyName(name: string, fallback = 'notebook'): string {
+export function slugifyName(name: string, fallback = 'notebook', maxLength = 40): string {
   let transliterated = name;
   for (const [pattern, replacement] of GERMAN_TRANSLITERATIONS) {
     transliterated = transliterated.replace(pattern, replacement);
@@ -39,7 +39,7 @@ export function slugifyName(name: string, fallback = 'notebook'): string {
     // end is all there is to strip — and an unquantified pattern cannot
     // backtrack (CodeQL js/polynomial-redos).
     .replace(/^-|-$/g, '')
-    .slice(0, 40)
+    .slice(0, maxLength)
     .replace(/-$/, '');
   return normalized || fallback;
 }

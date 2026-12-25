@@ -20,6 +20,7 @@ import {
   patchThreadSettingsBodySchema,
   threadSettingsResponseSchema,
   generateTitleResponseSchema,
+  keepThreadResponseSchema,
   tabularFilesResponseSchema,
   saveReviewedSharepicBodySchema,
   saveSharepicAltTextBodySchema,
@@ -171,6 +172,26 @@ export const threadsContract = c.router(
         500: errorResponseSchema,
       },
       summary: 'Trigger async AI title generation',
+    },
+
+    /**
+     * POST /api/chat-service/threads/:threadId/keep
+     * „Chat behalten": turn a „Temporärer Chat" into a regular one. Owner only
+     * and idempotent. 404 when the 24-hour deletion was faster.
+     */
+    keep: {
+      method: 'POST',
+      path: '/api/chat-service/threads/:threadId/keep',
+      pathParams: z.object({ threadId: z.string() }),
+      body: c.noBody(),
+      responses: {
+        200: keepThreadResponseSchema,
+        401: errorResponseSchema,
+        403: errorResponseSchema,
+        404: errorResponseSchema,
+        500: errorResponseSchema,
+      },
+      summary: 'Keep a temporary chat',
     },
 
     /**

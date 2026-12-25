@@ -1,4 +1,4 @@
-import { CardGrid } from '@gruenerator/ui';
+import { WidgetCard, widgetRowVariants, cn } from '@gruenerator/ui';
 import { memo, useState, useCallback } from 'react';
 import { HiOutlineTrash, HiPencil } from 'react-icons/hi';
 import { PiLink } from 'react-icons/pi';
@@ -6,7 +6,6 @@ import { PiLink } from 'react-icons/pi';
 import { getLinkIcon } from '../config/linkIcons';
 
 import GroupLinkDialog from './GroupLinkDialog';
-import { ProjectCardHeader } from './ProjectCardHeader';
 
 import type { GroupLink } from '../hooks/useGroups';
 
@@ -34,39 +33,34 @@ const GroupLinksSection = memo(
     if (links.length === 0) return null;
 
     return (
-      <div>
-        <ProjectCardHeader icon={PiLink} title="Links" titleId="projekt-links-titel" />
-        <CardGrid columns="3">
+      <WidgetCard icon={PiLink} title="Links">
+        <ul className="m-0 grid list-none grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-x-6 p-0">
           {links.map((link) => {
             const IconComponent = getLinkIcon(link.icon);
             return (
-              <a
-                key={link.id}
-                href={link.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="group flex items-center gap-sm rounded-md border border-grey-200 dark:border-grey-700 bg-background p-sm transition-all duration-200 ease-out hover:-translate-y-0.5 hover:shadow-md hover:border-grey-300 dark:hover:border-grey-600 no-underline"
-              >
-                <div className="flex items-center justify-center size-9 rounded-md bg-primary-50 dark:bg-primary-950/20 shrink-0">
-                  <IconComponent
-                    aria-hidden
-                    className="size-5 text-primary-600 dark:text-primary-400"
-                  />
-                </div>
+              <li key={link.id} className={cn(widgetRowVariants({ size: 'lg' }), 'group relative')}>
+                <IconComponent aria-hidden className="size-5 shrink-0 text-muted-foreground" />
                 <div className="min-w-0 flex-1">
-                  <p className="text-sm font-medium text-foreground truncate m-0">{link.title}</p>
+                  {/* Die ganze Zeile ist der Klickbereich; die Knöpfe liegen darüber. */}
+                  <a
+                    href={link.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="block truncate text-inherit no-underline after:absolute after:inset-0 after:rounded-md after:content-['']"
+                  >
+                    {link.title}
+                  </a>
                   {link.description && (
-                    <p className="text-xs text-grey-500 truncate mt-xxs m-0">{link.description}</p>
+                    <p className="text-sm text-muted-foreground truncate mt-xxs m-0">
+                      {link.description}
+                    </p>
                   )}
                 </div>
                 {isAdmin && (
-                  <div className="flex items-center gap-xxs shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-300">
+                  <div className="relative flex items-center gap-xxs shrink-0 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 pointer-coarse:opacity-100 transition-opacity duration-300">
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        setEditingLink(link);
-                      }}
+                      onClick={() => setEditingLink(link)}
                       className="p-1 text-grey-400 hover:text-primary-500 transition-colors bg-transparent border-none cursor-pointer rounded"
                       aria-label="Link bearbeiten"
                     >
@@ -74,10 +68,7 @@ const GroupLinksSection = memo(
                     </button>
                     <button
                       type="button"
-                      onClick={(e) => {
-                        e.preventDefault();
-                        onDeleteLink(link.id);
-                      }}
+                      onClick={() => onDeleteLink(link.id)}
                       className="p-1 text-grey-400 hover:text-red-500 transition-colors bg-transparent border-none cursor-pointer rounded"
                       aria-label="Link löschen"
                     >
@@ -85,10 +76,10 @@ const GroupLinksSection = memo(
                     </button>
                   </div>
                 )}
-              </a>
+              </li>
             );
           })}
-        </CardGrid>
+        </ul>
 
         {isAdmin && (
           <GroupLinkDialog
@@ -99,7 +90,7 @@ const GroupLinksSection = memo(
             link={editingLink}
           />
         )}
-      </div>
+      </WidgetCard>
     );
   }
 );

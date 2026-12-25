@@ -38,6 +38,11 @@ export default tseslint.config(
               message:
                 '@gruenerator/core must stay domain-free: it may not import feature packages, contracts, or @gruenerator/shared (that would invert the dependency direction).',
             },
+            {
+              group: ['node:*'],
+              message:
+                '@gruenerator/core ships to the web and mobile bundles: no Node-only imports (the route data in models/ must stay pure, see coreModelsPure.vitest.ts in apps/api).',
+            },
           ],
         },
       ],

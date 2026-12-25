@@ -56,6 +56,7 @@ import {
   trashGroup,
   type TrashedGroup,
 } from '../groups/groupTrash.js';
+import { MEETING_TRASH, purgeMeeting, trashMeeting } from '../meetings/meetingRepository.js';
 import { PODCAST_TRASH, purgePodcast, trashPodcast } from '../podcasts/podcastRepository.js';
 import { CUSTOM_PROMPT_TRASH, purgeCustomPrompt } from '../prompts/customPromptTrash.js';
 import {
@@ -69,6 +70,14 @@ import {
   trashAbrechnung,
 } from '../reisekosten/abrechnungService.js';
 import { getSharedMediaService, type TrashedShareRow } from '../sharedMediaService.js';
+import {
+  getTrashedSitePost,
+  listExpiredSitePosts,
+  listTrashedSitePosts,
+  purgeSitePost,
+  restoreSitePost,
+  trashSitePostById,
+} from '../sites/blog/postTrash.js';
 import {
   getTrashedUserSite,
   listTrashedUserSites,
@@ -476,6 +485,27 @@ const userSiteHandler = ownedRowHandler<Titled>({
   purge: purgeUserSite,
 });
 
+const sitePostItem = (row: { id: string; title: string; deleted_at: Date }): TrashItem =>
+  toTrashItem({
+    kind: 'site_post',
+    id: row.id,
+    title: titled(row.title, 'Unbenannter Artikel'),
+    subtype: null,
+    deletedAt: new Date(row.deleted_at),
+  });
+
+const sitePostHandler: TrashKindHandler = {
+  listTrashed: async (userId, opts) => (await listTrashedSitePosts(userId, opts)).map(sitePostItem),
+  getTrashed: async (userId, id) => {
+    const found = await getTrashedSitePost(userId, id);
+    return typeof found === 'string' ? found : sitePostItem(found);
+  },
+  trash: trashSitePostById,
+  restore: restoreSitePost,
+  purge: purgeSitePost,
+  listExpired: listExpiredSitePosts,
+};
+
 const recurringTaskHandler = ownedRowHandler<Titled>({
   kind: 'recurring_task',
   table: RECURRING_TASK_TRASH,
@@ -530,6 +560,14 @@ const podcastHandler = ownedRowHandler<Titled>({
   title: (row) => titled(row.title, 'Unbenannter Podcast'),
   trash: trashPodcast,
   purge: purgePodcast,
+});
+
+const meetingHandler = ownedRowHandler<Titled>({
+  kind: 'meeting',
+  table: MEETING_TRASH,
+  title: (row) => titled(row.title, 'Unbenanntes Meeting'),
+  trash: async (userId, id) => okOr404(await trashMeeting(id, userId)),
+  purge: purgeMeeting,
 });
 
 const videoAiProjectHandler = ownedRowHandler<Titled>({
@@ -602,6 +640,8 @@ export const TRASH_KINDS = {
   podcast: podcastHandler,
   studio_asset: studioAssetHandler,
   video_ai_project: videoAiProjectHandler,
+  site_post: sitePostHandler,
+  meeting: meetingHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

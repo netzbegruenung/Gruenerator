@@ -5,7 +5,12 @@
  * Wraps PostgreSQL queries for thread CRUD and message storage.
  */
 
-import { type CreationOrigin, type NotebookSourceRef, type RoleRef } from '@gruenerator/contracts';
+import {
+  type CreationOrigin,
+  type NotebookSourceRef,
+  type PersistedConfirmAction,
+  type RoleRef,
+} from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
@@ -261,6 +266,11 @@ export async function updatePendingAssistantText(messageId: string, text: string
  * hours, up to the approval TTL. A wall time across a pause means nothing, so
  * a row that already carries one loses it instead; the run-activity row then
  * shows only the step count.
+ *
+ * `confirmActions` werden beim erneuten Finalize gemergt statt ersetzt: die
+ * vor der Pause ausgestellten Karten stehen schon in der Zeile, die nach der
+ * Fortsetzung dazugekommenen im neuen Metadaten-Objekt — beides muss nach dem
+ * Resume-Finalize in der Zeile stehen (#6838). Alte zuerst, dann neue.
  */
 export async function finalizeAssistantMessage(
   messageId: string,
@@ -273,11 +283,23 @@ export async function finalizeAssistantMessage(
      SET content = $2,
          tool_results = CASE
            WHEN jsonb_typeof($3::jsonb) <> 'object' THEN $3::jsonb
-           WHEN jsonb_typeof(tool_results) = 'object' AND tool_results ? 'turnDurationMs'
-             THEN $3::jsonb - 'turnDurationMs'
-           ELSE $3::jsonb || jsonb_build_object(
-             'turnDurationMs', ROUND(EXTRACT(EPOCH FROM (now() - created_at)) * 1000)::bigint
-           )
+           ELSE (
+             CASE
+               WHEN jsonb_typeof(tool_results) = 'object' AND tool_results ? 'turnDurationMs'
+                 THEN $3::jsonb - 'turnDurationMs'
+               ELSE $3::jsonb || jsonb_build_object(
+                 'turnDurationMs', ROUND(EXTRACT(EPOCH FROM (now() - created_at)) * 1000)::bigint
+               )
+             END
+           ) || CASE
+             WHEN tool_results ? 'confirmActions' OR $3::jsonb ? 'confirmActions'
+               THEN jsonb_build_object(
+                 'confirmActions',
+                 COALESCE(tool_results->'confirmActions', '[]'::jsonb)
+                   || COALESCE($3::jsonb->'confirmActions', '[]'::jsonb)
+               )
+             ELSE '{}'::jsonb
+           END
          END,
          status = 'complete'
      WHERE id = $1
@@ -343,12 +365,52 @@ export async function resolveToolGrant(
 }
 
 /**
+ * Schreibe die Entscheidung zu einer Bestätigungskarte in die persistierte
+ * Nachricht (#6838) — die Serverseite der Karte, damit der Reload den
+ * entschiedenen Stand zeigt statt der Knöpfe. Nur Karten im Status `open`
+ * wechseln: ein verspäteter Doppel-Klick auf eine schon entschiedene Karte
+ * (deren Redis-Eintrag längst gelöscht ist) darf einen bestätigten Stand
+ * nicht nachträglich zu "expired" umschreiben.
+ *
+ * Gescoped auf die eigene, lebende Thread-Zeile wie `resolveToolGrant`.
+ */
+export async function recordConfirmActionDecision(
+  threadId: string,
+  userId: string,
+  actionId: string,
+  decision: Pick<PersistedConfirmAction, 'status' | 'resultUrl'>
+): Promise<void> {
+  const postgres = getPostgresInstance();
+  await postgres.query(
+    `UPDATE chat_messages AS m
+     SET tool_results = jsonb_set(
+       m.tool_results,
+       '{confirmActions}',
+       (SELECT jsonb_agg(
+          CASE WHEN c->>'actionId' = $3 AND c->>'status' = 'open'
+               THEN c || jsonb_build_object('status', $4::text)
+                    || CASE WHEN $5::text IS NOT NULL
+                            THEN jsonb_build_object('resultUrl', $5::text)
+                            ELSE '{}'::jsonb END
+               ELSE c END)
+        FROM jsonb_array_elements(m.tool_results->'confirmActions') AS c)
+     )
+     WHERE m.thread_id = $1
+       AND m.role = 'assistant'
+       AND jsonb_typeof(m.tool_results->'confirmActions') = 'array'
+       AND m.tool_results->'confirmActions' @> jsonb_build_array(jsonb_build_object('actionId', $3::text))
+       AND m.thread_id IN (SELECT id FROM chat_threads ct WHERE ct.id = $1 AND ${ownsThreadSql('ct', '$2')} AND ct.deleted_at IS NULL)`,
+    [threadId, userId, actionId, decision.status, decision.resultUrl ?? null]
+  );
+}
+
+/**
  * Keep the sources of a turn whose generation FAILED.
  *
  * Without this a deep-research turn that dies during synthesis loses all 20
  * citations: the handler returns before `persistAssistantResponse`, and
  * `discardPendingAssistantIfEmpty` then drops the still-empty placeholder. The
- * retry pays for the whole Linkup run again and `getRecentThreadSources` has
+ * retry pays for the whole search run again and `getRecentThreadSources` has
  * nothing to rehydrate.
  *
  * Deliberately finalized as a normal `complete` row carrying a short German
@@ -361,7 +423,7 @@ export async function persistSourcesOnFailure(
   noticeText: string,
   searchResults: SearchResult[],
   /** Query that produced them — the key {@link getKeptResearchForRetry} matches
-   *  on, so a retry of the SAME question can skip the Linkup run entirely. */
+   *  on, so a retry of the SAME question can skip the search run entirely. */
   researchQuery?: string
 ): Promise<boolean> {
   if (searchResults.length === 0) return false;
@@ -385,7 +447,7 @@ function normalizeResearchQuery(q: string): string {
  * The research a FAILED turn already paid for, if the newest assistant message
  * kept it and the user is asking the very same thing again.
  *
- * A deep-research run costs ~17s and a Linkup call; the retry after a generation
+ * A deep-research run costs ~17s and a paid search; the retry after a generation
  * failure re-ran the whole thing (observed live) although the sources were on
  * the thread 36 seconds earlier. Deliberately only the NEWEST assistant row:
  * once a normal answer follows, the retry window is over and a fresh question

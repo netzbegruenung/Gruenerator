@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { NOT_VORLAGE_SNAPSHOT } from '../canvas/canvasRepository.js';
 import { memoryService } from '../memory/index.js';
 
 import type { SourceItem, SuggestionSources } from './types.js';
@@ -31,7 +32,7 @@ const iso = (d: Date | string) => new Date(d).toISOString();
  * message), recent documents (title + excerpt) and general memories.
  * `null` = no profile.
  *
- * Same filters as `loadRecentWork` in `services/briefing/collectInputs.ts`.
+ * Same filters as `loadRecentWork` in `services/friends/assistenz/inputs.ts`.
  * Document excerpt comes from `content`: measured on the dev database
  * (09.12.2026), `description` was filled in 2 of 1213 live documents,
  * `content` in 451 — always HTML (boards carry JSON, but are excluded).
@@ -67,6 +68,7 @@ export async function loadSuggestionSources(userId: string): Promise<SuggestionS
          AND COALESCE(t.status, 'regular') = 'regular'
          AND COALESCE(t.thread_type, 'chat') = 'chat' AND t.doc_id IS NULL AND t.site_id IS NULL
          AND t.is_temporary = false
+         AND t.friend_id IS NULL
          AND t.title IS NOT NULL AND btrim(t.title) <> ''
          AND t.updated_at > now() - make_interval(days => $2)
          AND EXISTS (SELECT 1 FROM chat_messages m WHERE m.thread_id = t.id AND m.role = 'user')
@@ -83,6 +85,7 @@ export async function loadSuggestionSources(userId: string): Promise<SuggestionS
        FROM collaborative_documents cd
        WHERE cd.created_by = $1 AND cd.is_deleted = false AND cd.deleted_at IS NULL
          AND COALESCE(cd.document_subtype, '') NOT IN ('boards', 'video')
+         AND ${NOT_VORLAGE_SNAPSHOT}
          AND cd.title IS NOT NULL AND btrim(cd.title) <> ''
          AND cd.updated_at > now() - make_interval(days => $2)
        ORDER BY cd.updated_at DESC

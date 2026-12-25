@@ -84,7 +84,13 @@ function MemberRow({
   );
 }
 
-function ShareBody({ site, isProjectSite }: { site: SiteData; isProjectSite: boolean }) {
+function ShareBody({
+  site,
+  isProjectSite,
+}: {
+  site: Pick<SiteData, 'id'>;
+  isProjectSite: boolean;
+}) {
   const { user } = useAuth();
   const sharing = useSiteSharing(site.id, true, !isProjectSite);
   const projects = useSiteProjects();
@@ -236,7 +242,7 @@ export function SiteShareDialog({
   onOpenChange,
   returnFocusRef,
 }: {
-  site: SiteData;
+  site: Pick<SiteData, 'id'>;
   /** The by-handle `group` is set: the site belongs to a project and has no project shares. */
   isProjectSite: boolean;
   open: boolean;

@@ -2,7 +2,8 @@
  * ts-rest contract router for /api/search-graph
  *
  * SSE endpoint for the Perplexity-style search pipeline.
- * Runs SearchGraph nodes individually with progress events between steps,
+ * Runs the `/suche` steps (services/research/suche) one by one with progress
+ * events between them,
  * then streams the AI-generated answer via text_delta events.
  *
  * Event order (optimized for sources-first rendering):
@@ -25,17 +26,16 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { qualityGateNode } from '../../agents/langgraph/ChatGraph/nodes/qualityGateNode.js';
 import { rerankNode } from '../../agents/langgraph/ChatGraph/nodes/rerankNode.js';
-import {
-  initializeSearchState,
-  searchExecutorNode,
-  deepResearchNode,
-  searchRespondNode,
-  suggestFollowUpsNode,
-  setResearchProgressCallback,
-} from '../../agents/langgraph/SearchGraph/index.js';
-import { intelligentCrawlNode } from '../../agents/langgraph/SearchGraph/nodes/intelligentCrawlNode.js';
-import { queryPlannerNode } from '../../agents/langgraph/SearchGraph/nodes/queryPlannerNode.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
+import {
+  initializeSucheState,
+  planQuery,
+  searchSources,
+  deepResearch,
+  answerPrompt,
+  suggestFollowUps,
+  type SucheState,
+} from '../../services/research/suche/index.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
@@ -54,7 +54,6 @@ import {
 } from '../chat/services/threadPersistenceService.js';
 
 import type { ChatGraphState, UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
-import type { SearchGraphState } from '../../agents/langgraph/SearchGraph/types.js';
 import type { SearchGraphStreamBody } from '@gruenerator/contracts';
 import type { ModelMessage } from 'ai';
 import type { Application } from 'express';
@@ -65,7 +64,7 @@ const s = initServer();
 /**
  * Merge partial node output into current state.
  */
-function mergeState(state: SearchGraphState, partial: Partial<SearchGraphState>): SearchGraphState {
+function mergeState(state: SucheState, partial: Partial<SucheState>): SucheState {
   return { ...state, ...partial };
 }
 
@@ -73,7 +72,7 @@ function mergeState(state: SearchGraphState, partial: Partial<SearchGraphState>)
  * Build a sources preview payload from search results.
  * Truncates content to 150 chars for the SSE preview event.
  */
-function buildSourcesPreview(state: SearchGraphState) {
+function buildSourcesPreview(state: SucheState) {
   return {
     results: state.searchResults.map((r) => ({
       source: r.source,
@@ -177,7 +176,7 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
       const normalizedMessages = normalizeWireMessages(inputMessages);
 
       // Initialize state
-      let state = await initializeSearchState({
+      let state = await initializeSucheState({
         query: query || '',
         messages: normalizedMessages as ModelMessage[],
         threadId: activeThreadId,
@@ -201,7 +200,7 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
 
       // ── Step 1: Query Planning ──
       sse.sendRaw('search_start', { message: 'Analysiere Suchanfrage...' });
-      state = mergeState(state, await queryPlannerNode(state));
+      state = mergeState(state, await planQuery(state));
 
       if (abortController.signal.aborted) {
         sse.end();
@@ -209,18 +208,14 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
       }
 
       // ── Step 2: Search Execution ──
+      const onResearchStep = (step: string, message: string) =>
+        sse.sendRaw('research_step', { step, message });
       if (state.searchMode === 'deep') {
-        // Set up progress callback for granular deep research events
-        setResearchProgressCallback((step, message) => {
-          sse.sendRaw('research_step', { step, message });
-        });
-
         sse.sendRaw('search_start', { message: 'Starte umfassende Recherche...' });
-        state = mergeState(state, await deepResearchNode(state));
-        setResearchProgressCallback(null);
+        state = mergeState(state, await deepResearch(state, onResearchStep));
       } else {
         sse.sendRaw('search_start', { message: 'Durchsuche Dokumente und Web...' });
-        state = mergeState(state, await searchExecutorNode(state));
+        state = mergeState(state, await searchSources(state));
       }
 
       if (abortController.signal.aborted) {
@@ -231,22 +226,11 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
       // ── Sources Preview (BEFORE answer — Perplexity-style) ──
       sse.sendRaw('sources_preview', buildSourcesPreview(state));
 
-      // ── Step 2b: Intelligent Crawl (web mode only — enriches top results with full content) ──
-      if (state.searchMode !== 'deep' && state.searchResults.length > 0) {
-        sse.sendRaw('research_step', { step: 'crawling', message: 'Lese relevante Quellen...' });
-        state = mergeState(state, await intelligentCrawlNode(state));
-      }
-
-      if (abortController.signal.aborted) {
-        sse.end();
-        return { status: 200 as const, body: undefined };
-      }
-
       // ── Step 3: Rerank ──
       if (state.searchResults.length > 3) {
         state = mergeState(
           state,
-          (await rerankNode(state as unknown as ChatGraphState)) as Partial<SearchGraphState>
+          (await rerankNode(state as unknown as ChatGraphState)) as Partial<SucheState>
         );
       }
 
@@ -258,7 +242,7 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
       // ── Step 4: Quality Gate (one retry) ──
       state = mergeState(
         state,
-        (await qualityGateNode(state as unknown as ChatGraphState)) as Partial<SearchGraphState>
+        (await qualityGateNode(state as unknown as ChatGraphState)) as Partial<SucheState>
       );
 
       // Single retry on a weak score — deliberately not a loop: the gate is not
@@ -272,15 +256,15 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
         sse.sendRaw('search_start', { message: 'Verfeinere Suche...' });
 
         if (state.searchMode === 'deep') {
-          state = mergeState(state, await deepResearchNode(state));
+          state = mergeState(state, await deepResearch(state, onResearchStep));
         } else {
-          state = mergeState(state, await searchExecutorNode(state));
+          state = mergeState(state, await searchSources(state));
         }
 
         if (state.searchResults.length > 3) {
           state = mergeState(
             state,
-            (await rerankNode(state as unknown as ChatGraphState)) as Partial<SearchGraphState>
+            (await rerankNode(state as unknown as ChatGraphState)) as Partial<SucheState>
           );
         }
 
@@ -294,7 +278,7 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
       }
 
       // ── Step 5: Build Response Context ──
-      state = mergeState(state, await searchRespondNode(state));
+      state = mergeState(state, answerPrompt(state));
 
       if (abortController.signal.aborted) {
         sse.end();
@@ -351,7 +335,7 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
       ];
 
       const [suggestResult] = await Promise.all([
-        suggestFollowUpsNode(state).catch(() => ({ followUpSuggestions: [] })),
+        suggestFollowUps(state).catch(() => ({ followUpSuggestions: [] })),
         // Persist assistant response
         createMessage(activeThreadId, 'assistant', fullText || '', {
           intent: isDeep ? 'research' : 'web',
@@ -363,7 +347,7 @@ export const searchGraphContractRouter = s.router(searchGraphContract, {
         }),
       ]);
 
-      state = mergeState(state, suggestResult as Partial<SearchGraphState>);
+      state = mergeState(state, suggestResult as Partial<SucheState>);
 
       // ── Send Suggestions ──
       if (state.followUpSuggestions.length > 0) {

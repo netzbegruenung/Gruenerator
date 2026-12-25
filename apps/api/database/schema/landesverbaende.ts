@@ -1,4 +1,4 @@
-import { type LandesverbandAudience } from '@gruenerator/contracts';
+import { type LvRoleKey, type LandesverbandAudience } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import {
   boolean,
@@ -222,3 +222,30 @@ export const landesverbandCategoryPriorities = pgTable(
 export type LandesverbandCategoryPriority = InferSelectModel<
   typeof landesverbandCategoryPriorities
 >;
+
+export const landesverbandRoleAssignments = pgTable(
+  'landesverband_role_assignments',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    landesverband_id: text('landesverband_id')
+      .notNull()
+      .references(() => landesverbaende.id, { onDelete: 'cascade' }),
+    user_id: uuid('user_id')
+      .notNull()
+      .references(() => profiles.id, { onDelete: 'cascade' }),
+    role_key: text('role_key').notNull().$type<LvRoleKey>(),
+    role_label: text('role_label').notNull(),
+    bundesland: text('bundesland').notNull(),
+    created_role: boolean('created_role').notNull(),
+    assigned_by: uuid('assigned_by').references(() => profiles.id, { onDelete: 'set null' }),
+    assigned_at: timestamp('assigned_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => ({
+    uniqueRole: unique('lv_role_user_unique').on(
+      table.user_id,
+      table.landesverband_id,
+      table.role_key
+    ),
+  })
+);
+export type LandesverbandRoleAssignment = InferSelectModel<typeof landesverbandRoleAssignments>;

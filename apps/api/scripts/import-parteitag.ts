@@ -27,8 +27,8 @@
  *
  * ANMELDUNG (Stand der Prüfung von authMiddleware.ts und mobileTokenExchange.ts):
  *  - Prod/Beta: Es gibt keinen Login-Endpunkt für Skripte. Anmeldung läuft nur über Keycloak-OIDC
- *    im Browser; der Token-Tausch (`mobileTokenExchange`) gilt für die App und verlangt ein
- *    Keycloak-ID-Token bzw. einen Login-Code aus dem App-Schema. Gangbar ist das Bearer-Plugin
+ *    im Browser; der Token-Tausch (`mobileTokenExchange`) gilt für die App und verlangt einen
+ *    Login-Code aus dem App-Schema. Gangbar ist das Bearer-Plugin
  *    von Better Auth (`bearer()` in config/betterAuth.ts): `Authorization: Bearer <Wert>` wird wie
  *    das Session-Cookie behandelt. Als Wert dient das Session-Cookie einer Instanz-Admin-Person
  *    (Browser, DevTools, Cookie `…session_token` von der Zielinstanz, Wert unverändert, auch

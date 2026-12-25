@@ -8,16 +8,19 @@ import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 import { env } from './config/env.js';
 import { requireAdminToken } from './middleware/adminTokenMiddleware.js';
 import authMiddleware from './middleware/authMiddleware.js';
-import { deprecatedRoute } from './middleware/deprecatedRoute.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { rateLimitMiddleware } from './middleware/rateLimitMiddleware.js';
 import { requireAiConsent } from './middleware/requireAiConsent.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
 import { mountAdminContentSyncContractRouter } from './routes/admin/adminContentSyncContractRouter.js';
+import { mountAdminOffboardingContractRouter } from './routes/admin/adminOffboardingContractRouter.js';
 import { mountAdminRenderBenchmarkContractRouter } from './routes/admin/adminRenderBenchmarkContractRouter.js';
 import { mountAdminReportsContractRouter } from './routes/admin/adminReportsContractRouter.js';
+import { mountAdminServerMemoryContractRouter } from './routes/admin/adminServerMemoryContractRouter.js';
+import { mountAdminSharepicQualityContractRouter } from './routes/admin/adminSharepicQualityContractRouter.js';
 import { mountAdminStatsContractRouter } from './routes/admin/adminStatsContractRouter.js';
 import { mountAdminSupportContractRouter } from './routes/admin/adminSupportContractRouter.js';
+import { mountAdminWrappedContractRouter } from './routes/admin/adminWrappedContractRouter.js';
 import { mountChunkInspectorContractRouter } from './routes/admin/chunkInspectorContractRouter.js';
 import { mountConnectorTestContractRouter } from './routes/admin/connectorTestContractRouter.js';
 import { mountInstanceAdminOverviewContractRouter } from './routes/admin/instanceAdminOverviewContractRouter.js';
@@ -25,7 +28,6 @@ import { mountLandesverbandAdminContractRouter } from './routes/admin/landesverb
 import { mountLvAdminAssignmentContractRouter } from './routes/admin/lvAdminAssignmentContractRouter.js';
 import { mountTableRepairContractRouter } from './routes/admin/tableRepairContractRouter.js';
 import { mountAgentVisibilityContractRouter } from './routes/agents/agentVisibilityContractRouter.js';
-import antraegeRouter from './routes/antraege/index.js';
 import { mountAppReleaseContractRouter } from './routes/app/appReleaseContractRouter.js';
 import { mountAgentCommentsContractRouter } from './routes/auth/agentComments/agentCommentsContractRouter.js';
 import { mountEntityCommentsContractRouter } from './routes/auth/entityComments/entityCommentsContractRouter.js';
@@ -82,7 +84,6 @@ import { mountImagePickerContractRouter } from './routes/image/imagePickerContra
 import { pickerController as imagePickerRoute } from './routes/image/index.js';
 import { mountContentSyncContractRouter } from './routes/internal/contentSyncContractRouter.js';
 import {
-  offboardingRouter,
   databaseTestRouter,
   rateLimitRouter,
   grueneApiTestRouter,
@@ -95,6 +96,9 @@ import { mountMcpServersContractRouter } from './routes/mcp/mcpServersContractRo
 import { createMcpAppsRouter } from './routes/mcp-apps/mcpAppsRouter.js';
 import mcpServerRouter from './routes/mcp-server/index.js';
 import { mountMediaImportContractRouter } from './routes/media/mediaImportContractRouter.js';
+import meetingAudioRouter from './routes/meetings/meetingAudioController.js';
+import meetingChatRouter from './routes/meetings/meetingChatController.js';
+import { mountMeetingsContractRouter } from './routes/meetings/meetingsContractRouter.js';
 import { mountMemoryContractRouter } from './routes/memory/memoryContractRouter.js';
 import { mountMonitorContractRouter } from './routes/monitor/monitorContractRouter.js';
 import { mountNewsletterContractRouter } from './routes/newsletter/newsletterContractRouter.js';
@@ -122,7 +126,7 @@ import presentationExportRouter from './routes/presentations/presentationExportC
 import { mountPresentationsContractRouter } from './routes/presentations/presentationsContractRouter.js';
 import { createPreviewPageRouter } from './routes/preview/previewPageRouter.js';
 import { mountPrivacyContractRouter } from './routes/privacy/privacyContractRouter.js';
-import protokollRouter from './routes/protokoll/index.js';
+import { mountPushContractRouter } from './routes/push/pushContractRouter.js';
 import { mountRecurringTasksContractRouter } from './routes/recurringTasks/recurringTasksContractRouter.js';
 import { mountReisekostenContractRouter } from './routes/reisekosten/reisekostenContractRouter.js';
 import { releasesRouter } from './routes/releases/index.js';
@@ -138,15 +142,10 @@ import backgroundRemovalRoute from './routes/sharepic/backgroundRemoval.js';
 import campaignCanvasRoute from './routes/sharepic/sharepic_canvas/campaign_canvas.js';
 import { mountCampaignCanvasContractRouter } from './routes/sharepic/sharepic_canvas/campaignCanvasContractRouter.js';
 import imagineLabelCanvasRoute from './routes/sharepic/sharepic_canvas/imagine_label_canvas.js';
-import {
-  handleSharepicTextRequest,
-  handleSliderSmartRequest,
-  type SharepicType,
-} from './routes/sharepic/sharepic_text/index.js';
-import { mountSharepicTextContractRouter } from './routes/sharepic/sharepic_text/sharepicTextContractRouter.js';
-import { type SharepicRequest } from './routes/sharepic/sharepic_text/types.js';
 import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicMailContractRouter.js';
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
+import { mountChatbotsContractRouter } from './routes/sites/chatbotsContractRouter.js';
+import { mountSiteBlogContractRouter } from './routes/sites/siteBlogContractRouter.js';
 import { molliePaymentWebhookHandler } from './routes/sites/public/molliePaymentWebhook.js';
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
@@ -158,7 +157,6 @@ import subtitlerProjectRouter from './routes/subtitler/projectController.js';
 import subtitlerShareRouter from './routes/subtitler/shareController.js';
 import { mountSubtitlerContractRouter } from './routes/subtitler/subtitlerContractRouter.js';
 import { mountSupportContractRouter } from './routes/support/supportContractRouter.js';
-import { universalRouter, textAdjustmentRouter } from './routes/texte/index.js';
 import { mountTexteContractRouter } from './routes/texte/texteContractRouter.js';
 import { mountTranslationContractRouter } from './routes/translation/translationContractRouter.js';
 import { translationUploadRouter } from './routes/translation/translationUploadRouter.js';
@@ -195,9 +193,10 @@ import voiceRouter from './routes/voice/voiceController.js';
 import { mountSharedTemplateContractRouter } from './routes/vorlagen/sharedTemplateContractRouter.js';
 import { mountRecentActivityContractRouter } from './routes/workplace/recentActivityContractRouter.js';
 import recentActivityRouter from './routes/workplace/recentActivityController.js';
+import { mountWorkplaceContractRouter } from './routes/workplace/workplaceContractRouter.js';
 import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRouter.js';
+import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
-import { FRIENDS_ADMIN_ONLY } from './services/friends/adminOnlyGate.js';
 import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
@@ -382,6 +381,11 @@ const publicReadLimiter = isRateLimitDisabled
 
 const log = createLogger('Routes');
 
+// Die DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md) hängt zentral an
+// der echten Authentifizierung: authMiddleware löst nach erfolgreichem Login
+// die ModelCostPolicy in den Lazy-ALS-Kontext auf, den das /api/*splat-
+// Middleware weiter unten aufspannt — alle Auth-Pfade (auch Notebook-Stream,
+// Imagine/Flux, contract router mit eigenem requireAuth) sind damit abgedeckt.
 const { requireAuth, optionalAuth } = authMiddleware;
 const { tusServer: _tusServer } = tusServiceModule;
 
@@ -412,7 +416,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // strips the mount prefix, so req.path would arrive without its `/api/...`.
   app.use('/api/*splat', (req: Request, _res: Response, next: NextFunction) => {
     const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
-    runWithUsageContext({ req, feature: featureFromPath(path) }, next);
+    runWithUsageContext({ req, feature: featureFromPath(path) }, () =>
+      runWithLazyModelCostPolicy(req, next)
+    );
   });
 
   // Mobile bundle reach for the admin tab „App-Updates". Read on finish, when
@@ -437,8 +443,6 @@ export async function setupRoutes(app: Application): Promise<void> {
     groupsRouter: _userGroupsRouter,
   } = await import('./routes/auth/index.js');
   const { default: documentsRouter } = await import('./routes/documents/index.js');
-  const { default: socialRoute } = await import('./routes/texte/social.js');
-  const { default: customPromptRoute } = await import('./routes/custom_prompts/custom_prompt.js');
   const { internalNotebookRouter } = await import('./routes/notebook/index.js');
   const { default: nextcloudApiRouter } = await import('./routes/nextcloud/nextcloudApi.js');
   const { default: connectionsRouter } =
@@ -462,6 +466,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   const { default: docResolveRouter } = await import('./routes/docs/resolveController.js');
   const { default: ogDocsRouter } = await import('./routes/docs/ogController.js');
   const { default: usersRouter } = await import('./routes/users/userController.js');
+  const { default: userAvatarRouter, publicAvatarRouter } =
+    await import('./routes/users/userAvatar.js');
   const { default: videoRouter } = await import('./routes/video/index.js');
 
   // Auth routes — authLimiter applied inside authCore.ts to login/callback only
@@ -684,6 +690,23 @@ export async function setupRoutes(app: Application): Promise<void> {
     next()
   );
   mountPodcastsContractRouter(app);
+  // Meetings: evaluated by services/meetings/meetingWorker.ts. Instance admins
+  // only for now; the web hides it via adminToolsGate.
+  app.use('/api/meetings', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);
+  app.post(
+    [
+      '/api/meetings',
+      '/api/meetings/:id/retry',
+      '/api/meetings/:id/protokoll',
+      '/api/meetings/:id/chat/stream',
+    ],
+    aiGenerationLimiter,
+    requireAiConsent,
+    (_req, _res, next) => next()
+  );
+  mountMeetingsContractRouter(app);
+  app.use('/api/meetings', meetingAudioRouter);
+  app.use('/api/meetings', meetingChatRouter);
   // KI-Schnitt: queued here, analysed and cut by services/videoAi/videoAiWorker.ts.
   // Instance admins only for now (test phase); the web hides it via adminToolsGate.
   app.use('/api/video-ai', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);
@@ -730,21 +753,14 @@ export async function setupRoutes(app: Application): Promise<void> {
   // denial-of-service lever.
   app.use('/api/transparency', publicReadLimiter);
   mountTransparencyContractRouter(app);
-  app.use('/api/antraege', requireAuth, requireAiConsent, standardMutationLimiter, antraegeRouter);
   app.use('/api/scanner', publicReadLimiter, scannerRouter);
-  app.use('/api/protokoll', publicReadLimiter, protokollRouter);
 
-  // Alle Texte-Generatoren sind KI-Eingänge: Anmeldung plus Art.-9-Einwilligung.
-  // Die beiden Vertragsrouten brauchen die Middleware auf ihrem eigenen Pfad,
-  // weil createExpressEndpoints direkt auf der App registriert und die
-  // Middleware eines späteren `app.use`-Mounts nie sieht. Eng am Pfad statt am
-  // Präfix `/api/texte`, damit die weiter unten gemounteten Geschwister
-  // (adjustment, universal) requireAuth und den Limiter nicht
-  // doppelt bekommen — zwei Sitzungsauflösungen und doppelte Kontingentzählung
-  // pro Anfrage.
+  // Alttext ist ein KI-Eingang: Anmeldung plus Art.-9-Einwilligung. Die
+  // Vertragsroute braucht die Middleware auf ihrem eigenen Pfad, weil
+  // createExpressEndpoints direkt auf der App registriert und die Middleware
+  // eines späteren `app.use`-Mounts nie sieht.
   app.use('/api/texte/alttext', requireAuth, requireAiConsent, aiGenerationLimiter);
   mountTexteContractRouter(app);
-  app.use('/api/texte/social', requireAuth, requireAiConsent, aiGenerationLimiter, socialRoute);
   // DeepL-Übersetzer (Seite + Admin-Glossar). Anmeldung und Art.-9-Einwilligung
   // am Präfix, VOR dem Vertrags-Mount (createExpressEndpoints registriert auf
   // der App). Kein aiGenerationLimiter: der Dokument-Status wird alle 3 s
@@ -768,6 +784,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Resumable chat streams (reattach / cancel): auth, but no AI consent gate
   // and no generation limiter — a reconnect starts no new generation.
   app.use('/api/chat-service/streams', requireAuth, authenticatedReadLimiter);
+  app.use('/api/chat-service/elicitations', requireAuth, authenticatedReadLimiter);
   // Art.-9-Einwilligung, direkt hinter requireAuth: die Middleware liest
   // req.user und lässt anonyme Aufrufe durch (die 401 gehört requireAuth).
   app.use('/api/chat-graph', requireAiConsent);
@@ -828,97 +845,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/campaign_canvas', requireAuth);
   mountCampaignCanvasContractRouter(app);
   app.use('/api/campaign_canvas', standardMutationLimiter, campaignCanvasRoute);
-  // Sharepic-Textgenerierung.
-  const SHAREPIC_TEXT_TYPES: readonly SharepicType[] = [
-    'dreizeilen',
-    'zitat',
-    'zitat_pure',
-    'info',
-    'veranstaltung',
-    'simple',
-    'slider',
-  ];
-
-  const runSharepicText = async (
-    type: SharepicType,
-    req: Request,
-    res: Response
-  ): Promise<void> => {
-    if (type === 'slider' && (req.body as { smartCount?: unknown })?.smartCount) {
-      await handleSliderSmartRequest(req as SharepicRequest, res);
-      return;
-    }
-    await handleSharepicTextRequest(req as SharepicRequest, res, type);
-  };
-
-  // Auth und Limiter haengen am PRAEFIX und VOR dem Mount: createExpressEndpoints
-  // registriert die Handler direkt auf `app` und erbt keine spaetere
-  // Prefix-Middleware. Ohne diese Zeile waeren die Vertragsrouten offen.
-  app.use('/api/sharepic/text', aiGenerationLimiter, requireAuth, requireAiConsent);
-  mountSharepicTextContractRouter(app);
-
-  // DEPRECATED — die flachen `*_claude`-Pfade bleiben nur, bis das naechste
-  // Mobile-Release und der Desktop-Rebuild draussen sind. Danach ersatzlos
-  // entfernen; kanonisch ist POST /api/sharepic/text/:type.
-  for (const type of SHAREPIC_TEXT_TYPES) {
-    app.post(
-      `/api/${type}_claude`,
-      deprecatedRoute(`/api/sharepic/text/${type}`),
-      aiGenerationLimiter,
-      requireAuth,
-      requireAiConsent,
-      async (req: Request, res: Response): Promise<void> => {
-        await runSharepicText(type, req, res);
-      }
-    );
-  }
-
   app.use('/api/background-removal', aiGenerationLimiter, requireAuth, backgroundRemovalRoute);
 
-  app.use(
-    '/api/texte/adjustment',
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    textAdjustmentRouter
-  );
-  app.use(
-    '/api/texte/universal',
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    universalRouter
-  );
-
-  // DEPRECATED — flache `claude_*`-Pfade der ersten Generatoren-Generation.
-  // Bleiben nur, bis das naechste Mobile-Release und der Desktop-Rebuild
-  // draussen sind; danach ersatzlos entfernen.
-  app.use(
-    '/api/claude_social',
-    deprecatedRoute('/api/texte/social'),
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    socialRoute
-  );
-  app.use(
-    '/api/claude_text_adjustment',
-    deprecatedRoute('/api/texte/adjustment'),
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    textAdjustmentRouter
-  );
-  app.use(
-    '/api/claude_universal',
-    deprecatedRoute('/api/texte/universal'),
-    aiGenerationLimiter,
-    requireAuth,
-    requireAiConsent,
-    universalRouter
-  );
-  app.use('/api/custom_prompt', aiGenerationLimiter, customPromptRoute);
-  app.use('/api/auth/custom_prompt', aiGenerationLimiter, customPromptRoute);
   // ts-rest contract router for user-created agents — replaces the legacy
   // userAgentsRouter. requireAuth runs before the contract mount because
   // createExpressEndpoints registers handlers directly on the app, bypassing
@@ -1035,6 +963,11 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/recent-activity', requireAuth);
   mountRecentActivityContractRouter(app);
   app.use('/api/recent-activity', publicReadLimiter, recentActivityRouter);
+
+  // The Workplace's sections and format tiles (web and app read the same answer).
+  app.use('/api/workplace', requireAuth, publicReadLimiter);
+  mountWorkplaceContractRouter(app);
+
   // ts-rest contract router for /api/content — the typed read surface over the
   // user's own content, filterable by kind before the limit and paginated by
   // cursor. Additive: /api/recent-activity, /api/share/* and /api/media/* stay.
@@ -1072,26 +1005,23 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/privacy/export', requireAuth, dataExportLimiter);
   app.use('/api/privacy', requireAuth, authenticatedReadLimiter, standardMutationLimiter);
   mountPrivacyContractRouter(app);
-  // Tagesbriefing — `today` is idempotent per user and day (one read after the
-  // first call), so the mutation limiter is enough. The dev rerun 404s outside
-  // the dev auth bypass (see briefingContractRouter).
+  // Tagesbriefing (alt) — `today` zählt nur noch als Besuch bei den Friends,
+  // `opened` markiert alte Briefing-Threads.
   app.use('/api/briefing', requireAuth, standardMutationLimiter);
-  app.use('/api/dev/briefing', requireAuth);
   mountBriefingContractRouter(app);
+  // App push devices — registration is rare (opt-in, token change, weekly heartbeat).
+  app.use('/api/push', requireAuth, standardMutationLimiter);
+  mountPushContractRouter(app);
 
   // Persönliche Vorschläge unter dem Start-Composer — reine Lesetür, das Modell
   // läuft im Hintergrund (services/startSuggestions/service.ts).
   app.use('/api/start-suggestions', requireAuth, authenticatedReadLimiter);
   mountStartSuggestionsContractRouter(app);
-  // Grünerator Friends (experimental): instance admins only while
-  // FRIENDS_ADMIN_ONLY holds. `run` is one model call, the mutation limiter
-  // plus the per-day ledger bound it (`force` skips the ledger, admins only).
-  app.use(
-    '/api/friends',
-    requireAuth,
-    ...(FRIENDS_ADMIN_ONLY ? [requireInstanceAdminMiddleware] : []),
-    standardMutationLimiter
-  );
+  // Grünerator Friends (experimental): access per friend is checked in the
+  // router (services/friends/friendAccess.ts). `run` is one model call, the
+  // mutation limiter plus the per-day ledger bound it (`force` skips the ledger,
+  // admins only).
+  app.use('/api/friends', requireAuth, standardMutationLimiter);
   mountFriendsContractRouter(app);
   mountModelPreferencesContractRouter(app);
   mountImageModelPreferenceContractRouter(app);
@@ -1134,11 +1064,20 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountAdminReportsContractRouter(app);
   app.use('/api/auth/admin/render-benchmark', requireAuth);
   mountAdminRenderBenchmarkContractRouter(app);
+  app.use('/api/auth/admin/server-memory', requireAuth);
+  mountAdminServerMemoryContractRouter(app);
+  app.use('/api/auth/admin/sharepic-quality', requireAuth);
+  mountAdminSharepicQualityContractRouter(app);
   // Support-Chat, admin side: same pattern, requireInstanceAdmin per handler.
   app.use('/api/auth/admin/support', requireAuth);
   mountAdminSupportContractRouter(app);
   app.use('/api/auth/admin/content-sync', requireAuth);
   mountAdminContentSyncContractRouter(app);
+  // Wrapped admin page: story status plus the dry/compute/publish run.
+  app.use('/api/auth/admin/wrapped', requireAuth);
+  mountAdminWrappedContractRouter(app);
+  app.use('/api/auth/admin/offboarding', requireAuth);
+  mountAdminOffboardingContractRouter(app);
   // Per-user external MCP server registry (EXPERIMENTAL). requireAuth at the
   // prefix — every route is user-scoped and handles user-entered credentials.
   app.use('/api/mcp/servers', requireAuth);
@@ -1222,14 +1161,16 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountBoardCardDocumentsContractRouter(app);
   // Sheets (Univer): only the AI planning route — CRUD/share run via /api/docs/*.
   app.use('/api/sheets', requireAuth, authenticatedReadLimiter);
-  app.use(['/api/sheets/generate', '/api/sheets/:id/ai'], requireAiConsent);
+  app.use('/api/sheets/:id/ai', requireAiConsent);
   mountSheetsContractRouter(app);
   // Presentations (reveal.js): AI planning route + PPTX export — CRUD/share via /api/docs/*.
   app.use('/api/presentations', requireAuth, authenticatedReadLimiter);
-  app.use(['/api/presentations/generate', '/api/presentations/:id/ai'], requireAiConsent);
+  app.use('/api/presentations/:id/ai', requireAiConsent);
   mountPresentationsContractRouter(app);
   app.use('/api/presentations', presentationExportRouter);
-  app.use('/api/users', requireAuth, publicReadLimiter, usersRouter);
+  // Before the authenticated mount: the profile picture is public by profile id.
+  app.use('/api/users', publicReadLimiter, publicAvatarRouter);
+  app.use('/api/users', requireAuth, publicReadLimiter, userAvatarRouter, usersRouter);
   // Auth + rate-limiting run on the prefix because createExpressEndpoints
   // registers handlers directly on the app — mounting them after
   // mountVoiceContractRouter would leave the contracted routes uncovered.
@@ -1308,10 +1249,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   // internal route registers. The per-router guards below stay (they are
   // idempotent) — but the prefix is what makes "internal" a promise instead of
   // a naming convention. Without it, route-stats, gruene-api and the
-  // offboarding documentation answered anonymously while their siblings did
+  // (since removed) offboarding documentation answered anonymously while their siblings did
   // not, and every new sibling inherited the gap by default.
   app.use('/api/internal', requireAdminToken);
-  app.use('/api/internal/offboarding', offboardingRouter);
   app.use('/api/internal/wolke-watch', wolkeWatchRouter);
   app.use('/api/internal/gruene-api', grueneApiTestRouter);
   app.use('/api/internal/notebook', internalNotebookRouter);
@@ -1327,8 +1267,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   app.use('/api/monitor', requireAuth, publicReadLimiter);
   mountMonitorContractRouter(app);
   // Grünerator Wrapped: the stories for every logged-in person (instance admins
-  // only while WRAPPED_ADMIN_ONLY holds), the compute run under the
-  // /api/internal admin-token gate registered above.
+  // only while WRAPPED_ADMIN_ONLY holds). Computing and publishing them is the
+  // admin page's job (/api/auth/admin/wrapped, mounted near content-sync).
   app.use(
     '/api/wrapped',
     requireAuth,
@@ -1374,8 +1314,14 @@ export async function setupRoutes(app: Application): Promise<void> {
   // it); an existing site is authorized by the caller's role on it, not by their own unlock.
   app.use('/api/sites', standardMutationLimiter, requireAuth);
   app.post('/api/sites/create', requireSitesAccess);
+  // A copy is a new site: the same unlock as creating one.
+  app.post('/api/sites/:id/duplicate', requireSitesAccess);
   app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent);
   mountSitesContractRouter(app);
+  mountSiteBlogContractRouter(app);
+  // The Chatbots of a person; each route gates itself (`mayUseChatbots`, 404 without).
+  app.use('/api/chatbots', standardMutationLimiter, requireAuth);
+  mountChatbotsContractRouter(app);
   // Mollie reports domain payments here; no auth, the state is read back from Mollie.
   app.post(MOLLIE_WEBHOOK_PATH, publicReadLimiter, molliePaymentWebhookHandler);
   app.use('/api/flux/green-edit', aiGenerationLimiter, fluxImageEditingRoute);

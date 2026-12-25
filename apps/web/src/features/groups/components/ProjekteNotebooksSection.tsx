@@ -6,14 +6,23 @@ import {
   useMarketplaceKind,
   useMarketplaceSave,
 } from '@gruenerator/shared/marketplace';
-import { Button, DropdownMenuItem, SectionHeader, toast } from '@gruenerator/ui';
-import { useMemo } from 'react';
+import { sortByUsage } from '@gruenerator/shared/utils';
+import {
+  Button,
+  DropdownMenuItem,
+  overviewAction,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  toast,
+  WidgetNote,
+} from '@gruenerator/ui';
+import { type ReactNode, useMemo } from 'react';
 import { PiBookmarkSimple, PiBooks, PiPlus, PiStorefront } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { getToolTheme } from '../../../config/toolTheme';
+import { OverviewCard } from '../../../components/common/OverviewCard';
 import { notebookFavouriteId } from '../../../stores/sidebarFavouritesStore';
-import { useNotebookCollections } from '../../auth/hooks/useProfileData';
 import {
   getListedNotebookById,
   type NotebookConfigEntry,
@@ -21,19 +30,15 @@ import {
 import { useSharedNotebookCollections } from '../../notebook/hooks/useSharedNotebookCollections';
 import { OwnNotebookActions } from '../../notebook/wissen/OwnNotebookMenu';
 import { collectionSlug } from '../../notebook/wissen/useNotebookShelves';
+import { useNotebookCollections } from '../../profile/hooks/useProfileData';
+import { useItemUsage } from '../../usage/useItemUsage';
 
 import { FavouriteMenuItem } from './FavouriteMenuItem';
-import { TileCard, type TileTone } from './TileCard';
 
 import type { NotebookCollection } from '@/types/notebook';
 
-const FALLBACK_TONE: TileTone = {
-  tile: 'bg-grey-50 dark:bg-grey-800/40',
-  icon: 'text-secondary-600 dark:text-secondary-400',
-  title: 'text-foreground-heading',
-  desc: 'text-muted-foreground',
-};
-
+/** Drei Reihen; der Rest auf Wunsch. */
+const SHOWN = 6;
 const EMPTY: NotebookCollection[] = [];
 const isOwned = (c: NotebookCollection) => c.access_source == null || c.access_source === 'owned';
 const byName = (a: NotebookCollection, b: NotebookCollection) => a.name.localeCompare(b.name);
@@ -100,17 +105,15 @@ function useSavedNotebooks(shownIds: ReadonlySet<string>) {
   return { items, loading: query.isLoading };
 }
 
-/** Kachel eines gemerkten Notebooks: „Nicht mehr merken" im Menü, System-Notebooks auch „Zu Favoriten". */
-function SavedNotebookTile({ item }: { item: SavedNotebook }) {
+/** Gemerktes Notebook: „Nicht mehr merken" im Menü, System-Notebooks auch „Zu Favoriten". */
+function SavedNotebookCard({ item }: { item: SavedNotebook }) {
   const save = useMarketplaceSave();
   return (
-    <TileCard
+    <OverviewCard
       href={`/notebooks/${item.notebook.slug}`}
       title={item.title}
-      tone={getToolTheme('projekte') ?? FALLBACK_TONE}
-      badge={<PiBooks aria-hidden className="size-5" />}
-      meta={[item.authorName ? `Gemerkt · von ${item.authorName}` : 'Gemerkt']}
-      description={item.description}
+      badge={<OverviewIcon icon={PiBooks} />}
+      detail={[item.authorName ? `Gemerkt · von ${item.authorName}` : 'Gemerkt', item.description]}
       menu={
         <>
           {/* Die Seitenleiste löst nur Registry-Ids und eigene/geteilte Notebooks auf. */}
@@ -131,32 +134,25 @@ function SavedNotebookTile({ item }: { item: SavedNotebook }) {
   );
 }
 
-/** Notebook-Kachel: dieselbe wie Projekte und Rezepte; das Menü nur am eigenen. */
-export function NotebookTile({
+/** Eigenes oder geteiltes Notebook; Bearbeiten, Teilen und Löschen nur am eigenen. */
+export function NotebookCard({
   collection: c,
   isOwn,
-  extraMeta = [],
 }: {
   collection: NotebookCollection;
   isOwn: boolean;
-  /** Steht vor der eigenen Meta-Zeile, z. B. „Notebook · vor 2 Std." in „Zuletzt". */
-  extraMeta?: string[];
 }) {
-  const tone = getToolTheme('projekte') ?? FALLBACK_TONE;
   return (
-    <TileCard
+    <OverviewCard
       href={`/notebooks/${collectionSlug(c)}`}
       title={c.name}
-      tone={tone}
-      badge={<PiBooks aria-hidden className="size-5" />}
-      meta={[
-        ...extraMeta,
-        ...(!isOwn && c.shared_via_groups?.length
-          ? [`Geteilt in ${c.shared_via_groups.join(', ')}`]
-          : []),
+      badge={<OverviewIcon icon={PiBooks} />}
+      detail={[
+        !isOwn && c.shared_via_groups?.length
+          ? `Geteilt in ${c.shared_via_groups.join(', ')}`
+          : null,
+        c.description,
       ]}
-      description={c.description}
-      // Favoriten an jedem; Bearbeiten, Teilen und Löschen nur am eigenen.
       menu={
         <>
           <FavouriteMenuItem favouriteId={notebookFavouriteId(c.id)} />
@@ -167,23 +163,20 @@ export function NotebookTile({
   );
 }
 
-/** System-Notebook-Kachel (z. B. in „Zuletzt"): dieselbe Kachel, im Menü nur „Zu Favoriten" — es gehört niemandem. */
-export function SystemNotebookTile({
+/** System-Notebook: im Menü nur „Zu Favoriten", es gehört niemandem. */
+export function SystemNotebookCard({
   entry,
-  extraMeta = [],
+  origin = null,
 }: {
   entry: NotebookConfigEntry;
-  extraMeta?: string[];
+  origin?: string | null;
 }) {
-  const Icon = entry.icon;
   return (
-    <TileCard
+    <OverviewCard
       href={entry.path}
       title={entry.title}
-      tone={getToolTheme('projekte') ?? FALLBACK_TONE}
-      badge={<Icon aria-hidden className="size-5" />}
-      meta={extraMeta}
-      description={entry.description}
+      badge={<OverviewIcon icon={PiBooks} />}
+      detail={[origin, entry.description]}
       // Die Registry-Id, wie früher der Stern auf /wissen: die Seitenleiste löst sie schon auf.
       menu={<FavouriteMenuItem favouriteId={entry.id} />}
     />
@@ -191,63 +184,76 @@ export function SystemNotebookTile({
 }
 
 /**
- * „Deine Notebooks" auf `/projekte`: eigene Notebooks, die, die andere in
- * ein gemeinsames Projekt geteilt haben, die der eigenen Landesverbände
- * (per Rolle) und die im Marktplatz gemerkten —
- * dieselbe Kachel wie Projekte und Rezepte.
+ * „Notebooks" auf `/projekte`: eigene Notebooks, die, die andere in ein
+ * gemeinsames Projekt geteilt haben, die der eigenen Landesverbände (per Rolle),
+ * und die im Marktplatz gemerkten. Zuletzt Genutztes steht vorn.
  */
 export function ProjekteNotebooksSection() {
   const { own, shared, loading, failed } = useMyNotebooks();
   const lvNotebooks = useLandesverbandNotebooks();
+  const { data: usage, isLoading: usageLoading } = useItemUsage('notebook');
   const shownIds = useMemo(
     () => new Set([...own, ...shared, ...lvNotebooks].map((c) => c.id)),
     [own, shared, lvNotebooks]
   );
   const saved = useSavedNotebooks(shownIds);
 
+  const rows: { id: string; row: ReactNode }[] = [
+    ...own.map((c) => ({
+      id: c.id,
+      row: <NotebookCard key={c.id} collection={c} isOwn />,
+    })),
+    ...shared.map((c) => ({
+      id: c.id,
+      row: <NotebookCard key={c.id} collection={c} isOwn={false} />,
+    })),
+    ...lvNotebooks.map((entry) => ({
+      id: entry.id,
+      row: <SystemNotebookCard key={entry.id} entry={entry} origin="Dein Landesverband" />,
+    })),
+    ...saved.items.map((item) => ({
+      id: item.ref,
+      row: <SavedNotebookCard key={item.key} item={item} />,
+    })),
+  ];
+
   const actions = (
-    <>
-      <Button asChild variant="ghost" size="icon" title="Marktplatz">
+    <div className="-mr-2 flex items-center">
+      <Button asChild variant="ghost" size="icon-sm" className={overviewAction} title="Marktplatz">
         <Link to={marketplaceHref({ tab: 'notebooks' })} aria-label="Notebooks im Marktplatz">
           <PiStorefront aria-hidden className="size-[18px]" />
         </Link>
       </Button>
-      <Button asChild variant="ghost" size="icon" title="Neues Notebook">
+      <Button
+        asChild
+        variant="ghost"
+        size="icon-sm"
+        className={overviewAction}
+        title="Neues Notebook"
+      >
         <Link to="/notebooks/neu" aria-label="Neues Notebook">
           <PiPlus aria-hidden className="size-[18px]" />
         </Link>
       </Button>
-    </>
+    </div>
   );
 
   return (
-    <section aria-label="Deine Notebooks" className="mt-xl">
-      <SectionHeader title="Deine Notebooks" actions={actions} />
-      {own.length + shared.length + lvNotebooks.length + saved.items.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-4">
-          {own.map((c) => (
-            <NotebookTile key={c.id} collection={c} isOwn />
-          ))}
-          {shared.map((c) => (
-            <NotebookTile key={c.id} collection={c} isOwn={false} />
-          ))}
-          {lvNotebooks.map((entry) => (
-            <SystemNotebookTile key={entry.id} entry={entry} extraMeta={['Dein Landesverband']} />
-          ))}
-          {saved.items.map((item) => (
-            <SavedNotebookTile key={item.key} item={item} />
-          ))}
-        </div>
+    <OverviewSection title="Notebooks" actions={actions}>
+      {rows.length > 0 && !usageLoading ? (
+        <OverviewGrid limit={SHOWN}>
+          {sortByUsage(rows, (r) => r.id, usage ?? {}).map((r) => r.row)}
+        </OverviewGrid>
       ) : (
         // „Noch keine" nur aus einer bestätigt leeren Liste.
-        <p className="m-0 py-md text-sm text-grey-500 dark:text-grey-400">
+        <WidgetNote>
           {failed
             ? 'Deine Notebooks konnten nicht geladen werden.'
-            : loading || saved.loading
+            : loading || saved.loading || usageLoading
               ? 'Notebooks werden geladen…'
               : 'Noch keine Notebooks. Ein Notebook beantwortet Fragen aus deinen eigenen Dokumenten.'}
-        </p>
+        </WidgetNote>
       )}
-    </section>
+    </OverviewSection>
   );
 }

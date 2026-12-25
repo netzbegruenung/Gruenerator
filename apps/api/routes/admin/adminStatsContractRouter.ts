@@ -12,6 +12,7 @@ import {
   getVorlagenNutzung,
 } from '../../services/sharepicVorlagen/vorlagenNutzung.js';
 import { firstDay, getAdminStats, todayInBerlin } from '../../services/usage/adminContentStats.js';
+import { getAdminEnergyStats } from '../../services/usage/adminEnergyStats.js';
 import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -99,6 +100,24 @@ export const adminStatsContractRouter = s.router(adminStatsContract, {
       return {
         status: 500 as const,
         body: { success: false as const, message: 'Fehler beim Laden der Vorlagen-Statistik.' },
+      };
+    }
+  },
+  getEnergy: async ({ req, query }) => {
+    try {
+      const authedUser = getAuthedUser(req);
+      if (!(await requireInstanceAdmin(authedUser.id, authedUser.email))) {
+        return {
+          status: 403 as const,
+          body: { success: false as const, message: 'Keine Admin-Berechtigung.' },
+        };
+      }
+      return { status: 200 as const, body: await getAdminEnergyStats(query.days ?? 30) };
+    } catch (error) {
+      log.error('[adminStatsContract.getEnergy] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false as const, message: 'Fehler beim Laden der Energie-Statistik.' },
       };
     }
   },

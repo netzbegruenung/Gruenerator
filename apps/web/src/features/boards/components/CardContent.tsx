@@ -1,9 +1,11 @@
 import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
+import { dueLabel, localDay } from '@gruenerator/shared/groups';
 import { Badge } from '@gruenerator/ui';
 import { memo, useCallback, useMemo } from 'react';
 import { FiCheckSquare, FiFileText, FiMessageSquare } from 'react-icons/fi';
 
 import { useCardActivity } from '../context/BoardAwarenessContext';
+import { useBoardEmbedded } from '../context/BoardEmbedContext';
 import { useBoardReadOnly } from '../context/BoardReadOnlyContext';
 import { useOpenCardMenu } from '../context/CardMenuContext';
 import { useTaskDone } from '../context/TaskDoneContext';
@@ -58,6 +60,7 @@ export const CardContent = memo(function CardContent({
   const cardActivity = useCardActivity(row.id);
   const activeUser = cardActivity[0] ?? null;
   const readOnly = useBoardReadOnly();
+  const embedded = useBoardEmbedded();
   const isBeingEdited = activeUser?.selectedCardId === row.id;
   const isBeingDragged = activeUser?.draggedCardId === row.id;
 
@@ -115,6 +118,9 @@ export const CardContent = memo(function CardContent({
     [dueDay, isOverdue]
   );
 
+  // Embedded: the same words as the project's task list, red only while still open.
+  const quietDue = embedded && dueDay ? dueLabel(localDay(dueDay), localDay(new Date())) : null;
+
   return (
     <div
       className="relative px-3 py-2.5 cursor-pointer transition-all"
@@ -154,6 +160,7 @@ export const CardContent = memo(function CardContent({
         >
           <RobotAvatar
             robotId={activeUser.user.avatarRobotId ?? 1}
+            userId={activeUser.user.id}
             displayName={activeUser.user.name}
             sizePx={14}
             className="w-3.5 h-3.5"
@@ -199,6 +206,7 @@ export const CardContent = memo(function CardContent({
           onTitleChange={(newTitle) => onRenameCard(row.id, newTitle)}
           className={cn(
             'text-sm font-medium',
+            embedded && 'text-[15px] font-normal',
             isDone ? 'text-muted-foreground line-through' : 'text-foreground'
           )}
           inputClassName="w-full p-0 text-sm text-foreground font-medium bg-transparent border-none outline-none"
@@ -218,7 +226,17 @@ export const CardContent = memo(function CardContent({
         checklist.total > 0 ||
         assignees.length > 0) && (
         <div className="mt-1.5 flex items-center gap-1.5">
-          {formattedDate && (
+          {quietDue && (
+            <span
+              className={cn(
+                'text-xs',
+                quietDue.late && !isDone ? 'text-error dark:text-red-300' : 'text-muted-foreground'
+              )}
+            >
+              {isDone ? formattedDate : quietDue.text}
+            </span>
+          )}
+          {formattedDate && !quietDue && (
             <Badge
               variant="outline"
               className={cn(
@@ -263,6 +281,7 @@ export const CardContent = memo(function CardContent({
                 <RobotAvatar
                   key={`${a.id}-${a.name}`}
                   robotId={a.avatarRobotId ?? 1}
+                  userId={a.id || null}
                   displayName={a.name}
                   sizePx={16}
                   className={cn(

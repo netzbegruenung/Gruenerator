@@ -26,8 +26,6 @@ import { useMemo, type JSX, type ReactNode } from 'react';
 import { PiFileText, PiImage, PiLayout, PiNotebook, PiSparkle, PiSticker } from 'react-icons/pi';
 
 import { type NotebookCollection } from '../../../types/notebook';
-import { useNotebookCollections, useUserTemplates } from '../../auth/hooks/useProfileData';
-import { type UserTemplate } from '../../auth/services/profileApiService';
 import {
   useAddNotebookGroupShare,
   useNotebookGroupShares,
@@ -36,6 +34,8 @@ import {
   useSetNotebookIsPublic,
   useSetNotebookShareMode,
 } from '../../notebook/hooks/useNotebookSharing';
+import { useNotebookCollections, useUserTemplates } from '../../profile/hooks/useProfileData';
+import { type UserTemplate } from '../../profile/services/profileApiService';
 
 import { OwnItemPicker, type OwnItem, type OwnItemBadge } from './OwnItemPicker';
 import { applySharing, sharingVisibility, type SharingState } from './sharing';

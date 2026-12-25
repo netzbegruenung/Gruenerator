@@ -179,9 +179,16 @@ describe('createSitesHostGate', () => {
 
   it('the limiter counts the page routes, subpages and unknown names, not assets', async () => {
     const before = limited;
-    for (const p of ['/anna/impressum', '/anna/datenschutz', '/anna/themen', '/nope'])
+    for (const p of [
+      '/anna/impressum',
+      '/anna/datenschutz',
+      '/anna/themen',
+      '/nope',
+      '/anna/chat/vote',
+      '/bot/frag-anna-aB12cD/vote',
+    ])
       await get(p, 'sites.localhost');
-    expect(limited).toBe(before + 4);
+    expect(limited).toBe(before + 6);
     for (const p of [
       '/_site/site.css',
       '/_site/fonts/a.woff2',
@@ -190,7 +197,7 @@ describe('createSitesHostGate', () => {
       '/favicon.ico',
     ])
       await get(p, 'sites.localhost');
-    expect(limited).toBe(before + 4);
+    expect(limited).toBe(before + 6);
   });
 
   it('a limited page answers 429 with no-store, the bare CSP and a German body', async () => {
@@ -267,12 +274,19 @@ describe('customHostPath', () => {
     expect(customHostPath('/bernd', 'anna')).toBe('/anna/bernd');
     expect(customHostPath('/impressum/', 'anna')).toBe('/anna/impressum');
     expect(customHostPath('/datenschutz', 'anna')).toBe('/anna/datenschutz');
+    expect(customHostPath('/chat/vote', 'anna')).toBe('/anna/chat/vote');
   });
 
   it('passes assets and rejects deeper paths', () => {
     expect(customHostPath('/_site/fonts/a.woff2', 'anna')).toBe('/_site/fonts/a.woff2');
     expect(customHostPath('/favicon.ico', 'anna')).toBe('/favicon.ico');
     expect(customHostPath('/anna/impressum', 'anna')).toBeNull();
+    expect(customHostPath('/blog', 'anna')).toBe('/anna/blog');
+    expect(customHostPath('/blog/feed.xml', 'anna')).toBe('/anna/blog/feed.xml');
+    expect(customHostPath('/blog/kategorie/verkehr', 'anna')).toBe('/anna/blog/kategorie/verkehr');
+    expect(customHostPath('/sitemap.xml', 'anna')).toBe('/anna/sitemap.xml');
+    expect(customHostPath('/blog/kategorie/verkehr/x', 'anna')).toBeNull();
+    expect(customHostPath('/themen/x', 'anna')).toBeNull();
     expect(customHostPath('//impressum', 'anna')).toBeNull();
   });
 });

@@ -1,4 +1,5 @@
 import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
+import { FRIENDS_LIST_KEY } from '@gruenerator/shared/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   FileText,
@@ -17,9 +18,12 @@ import {
   X,
   ArrowRight,
   Loader2,
+  Settings,
 } from 'lucide-react';
 import { memo, useCallback } from 'react';
 
+import { useReadonlyMode } from '../../context/ReadonlyModeContext';
+import { requestFriendVisitNow } from '../../hooks/useFriendVisit';
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import {
   countOpenConfirmCards,
@@ -52,6 +56,8 @@ const ICON_MAP: Record<ConfirmActionType, typeof FileText> = {
   create_antragsgruen_motion: ClipboardList,
   set_antragsgruen_agenda: ClipboardList,
   edit_doc_text: Pencil,
+  wolke_reorganize: FolderInput,
+  change_friend_settings: Settings,
 };
 
 const GROUP_ACTION_TYPES: ReadonlySet<ConfirmActionType> = new Set([
@@ -93,6 +99,11 @@ function useOutcomeHandler(): ConfirmOutcomeHandler {
       if (GROUP_LIST_CHANGING_TYPES.has(action.type)) {
         void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
       }
+      // Wie auf der Einstellungsseite: ein eben eingeschalteter Friend schreibt gleich.
+      if (action.type === 'change_friend_settings') {
+        void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
+        requestFriendVisitNow();
+      }
       if (outcome.appliedPassages?.length) {
         const docId = outcome.url?.match(/^\/document\/([^/?#]+)/)?.[1];
         if (docId) useArtifactLiveStore.getState().requestHighlight(docId, outcome.appliedPassages);
@@ -123,10 +134,11 @@ export const ConfirmActionList = memo(function ConfirmActionList({
   const confirmAll = useConfirmActionStore((s) => s.confirmAll);
   const open = countOpenConfirmCards(cards, actions);
   const busy = actions.some((a) => cards[a.actionId]?.status === 'loading');
+  const readonly = useReadonlyMode();
 
   return (
     <div>
-      {open >= 2 && (
+      {open >= 2 && !readonly && (
         <div className="mt-3 flex items-center gap-2">
           <button
             type="button"
@@ -157,10 +169,12 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
   action: ConfirmActionData;
   onOutcome: ConfirmOutcomeHandler;
 }) {
-  const { status, url, error: errorMessage } = useConfirmCard(action.actionId);
+  const { status, url, error: errorMessage } = useConfirmCard(action);
   const decide = useConfirmActionStore((s) => s.decide);
   const reset = useConfirmActionStore((s) => s.reset);
   const resultUrl = status === 'confirmed' ? webResultUrl(url) : null;
+  // Im geteilten Chat bestätigt nur, wer den Chat führt (confirmController antwortet sonst 403).
+  const readonly = useReadonlyMode();
 
   const Icon = ICON_MAP[action.type] || FileText;
 
@@ -184,23 +198,25 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
                   : {})}
                 className="inline-flex items-center gap-1 text-primary hover:text-primary/80 transition-colors"
               >
-                {action.type === 'modify_board'
-                  ? 'Board öffnen'
-                  : action.type === 'create_antragsgruen_site'
-                    ? 'Seite öffnen'
-                    : action.type === 'create_antragsgruen_motion'
-                      ? 'Antrag öffnen'
-                      : action.type === 'set_antragsgruen_agenda'
-                        ? 'Tagesordnung öffnen'
-                        : action.type === 'create_recurring_task'
-                          ? 'Aufgaben öffnen'
-                          : action.type === 'create_user_agent'
-                            ? 'Grünerator-Agent öffnen'
-                            : GROUP_ACTION_TYPES.has(action.type)
-                              ? 'Projekt öffnen'
-                              : NOTEBOOK_ACTION_TYPES.has(action.type)
-                                ? 'Notebook öffnen'
-                                : 'Dokument öffnen'}
+                {action.type === 'change_friend_settings'
+                  ? 'Einstellungen öffnen'
+                  : action.type === 'modify_board'
+                    ? 'Board öffnen'
+                    : action.type === 'create_antragsgruen_site'
+                      ? 'Seite öffnen'
+                      : action.type === 'create_antragsgruen_motion'
+                        ? 'Antrag öffnen'
+                        : action.type === 'set_antragsgruen_agenda'
+                          ? 'Tagesordnung öffnen'
+                          : action.type === 'create_recurring_task'
+                            ? 'Aufgaben öffnen'
+                            : action.type === 'create_user_agent'
+                              ? 'Grünerator-Agent öffnen'
+                              : GROUP_ACTION_TYPES.has(action.type)
+                                ? 'Projekt öffnen'
+                                : NOTEBOOK_ACTION_TYPES.has(action.type)
+                                  ? 'Notebook öffnen'
+                                  : 'Dokument öffnen'}
                 <ArrowRight className="h-3 w-3" />
               </a>
             </>
@@ -258,27 +274,31 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
         </div>
       )}
 
-      <div className="flex items-center gap-2 ml-6">
-        <button
-          onClick={() => handleConfirm(true)}
-          disabled={status === 'loading'}
-          className="px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
-        >
-          {status === 'loading' ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Check className="h-3.5 w-3.5" />
-          )}
-          {action.confirmLabel}
-        </button>
-        <button
-          onClick={() => handleConfirm(false)}
-          disabled={status === 'loading'}
-          className="px-3 py-1.5 text-sm rounded-full border border-grey-300 dark:border-grey-600 bg-background text-foreground hover:bg-grey-100 dark:hover:bg-grey-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
-        >
-          {action.cancelLabel}
-        </button>
-      </div>
+      {readonly ? (
+        <p className="ml-6 text-xs text-foreground-muted">Wartet auf Bestätigung</p>
+      ) : (
+        <div className="flex items-center gap-2 ml-6">
+          <button
+            onClick={() => handleConfirm(true)}
+            disabled={status === 'loading'}
+            className="px-3 py-1.5 text-sm rounded-full bg-primary-600 text-white hover:bg-primary-600/90 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer inline-flex items-center gap-1.5"
+          >
+            {status === 'loading' ? (
+              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+            ) : (
+              <Check className="h-3.5 w-3.5" />
+            )}
+            {action.confirmLabel}
+          </button>
+          <button
+            onClick={() => handleConfirm(false)}
+            disabled={status === 'loading'}
+            className="px-3 py-1.5 text-sm rounded-full border border-grey-300 dark:border-grey-600 bg-background text-foreground hover:bg-grey-100 dark:hover:bg-grey-800 disabled:opacity-60 disabled:cursor-not-allowed transition-colors cursor-pointer"
+          >
+            {action.cancelLabel}
+          </button>
+        </div>
+      )}
     </div>
   );
 });

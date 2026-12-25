@@ -27,6 +27,7 @@ export function SiteFooter({
       label: page.title,
       pageId: page.id,
     })),
+    ...(links.blog ? [{ href: links.blog.index, label: copy.blog }] : []),
     { href: links.impressum, label: copy.impressum },
     { href: links.datenschutz, label: copy.datenschutz },
     ...(links.report !== null ? [{ href: links.report, label: copy.report }] : []),
@@ -40,7 +41,7 @@ export function SiteFooter({
         <p className="site:min-w-0 site:font-[700] site:wrap-anywhere">
           {name === '' ? copy.partyName : `${name} · ${copy.partyName}`}
         </p>
-        <nav aria-label={pages.length > 0 ? copy.footerNavWithPages : copy.legalNav}>
+        <nav aria-label={pages.length > 0 || links.blog ? copy.footerNavWithPages : copy.legalNav}>
           <ul className="site:flex site:flex-wrap site:gap-x-6">
             {items.map((item) => (
               <li key={item.pageId ?? item.label}>

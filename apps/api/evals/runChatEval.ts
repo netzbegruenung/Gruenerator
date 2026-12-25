@@ -394,6 +394,9 @@ async function runTurn(
         ...(scenario.notebookIds
           ? { notebookIds: scenario.notebookIds.map(withUserNotebook) }
           : {}),
+        ...(scenario.currentDocument
+          ? { currentDocument: { id: `eval-${scenario.id}`, ...scenario.currentDocument } }
+          : {}),
         ...(scenario.documentChatIds
           ? {
               documentChatIds: scenario.documentChatIds.map((id) =>
@@ -545,6 +548,7 @@ async function runTurn(
       })),
     ...(effectiveExpect.judge ? { judge: effectiveExpect.judge } : {}),
     ...(effectiveExpect.judgeFacts ? { judgeFacts: effectiveExpect.judgeFacts } : {}),
+    ...(scenario.currentDocument ? { materialText: scenario.currentDocument.markdown } : {}),
   };
 }
 

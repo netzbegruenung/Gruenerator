@@ -6,6 +6,7 @@ import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
+import { desktopPublicFilesPlugin } from './desktopPublicFilesPlugin';
 import { vorlagenMockPlugin } from './devMocks/vorlagenMock';
 import { wissenMockPlugin } from './devMocks/wissenMock';
 import { precompressPlugin } from './precompressPlugin';
@@ -29,7 +30,6 @@ const tauriPackages = [
   '@tauri-apps/plugin-shell',
   '@tauri-apps/plugin-updater',
   '@tauri-apps/plugin-process',
-  '@tauri-apps/plugin-store',
 ];
 
 // Build-only plugin: inject <link rel="preload"> for the fonts on the
@@ -135,8 +135,8 @@ export const writeFile = () => Promise.resolve();
 
 /**
  * The MCP sharepic widget (`src/mcp-widget/sharepicWidget.ts`) is built in a
- * second pass (`MCP_WIDGET_BUILD=1`, see the `build` script) into the same
- * `build/`, not as a second input of the app build: the `$initial` chunk groups
+ * second pass (`MCP_WIDGET_BUILD=1`, see the `build` script; the desktop app runs
+ * `build:app` without it) into the same `build/`, not as a second input of the app build: the `$initial` chunk groups
  * below take every entry's static closure, so a second entry would land in
  * `boot-app` — next to `src/index.tsx` — and loading it would boot the whole
  * app inside the MCP host's sandbox.
@@ -180,6 +180,7 @@ export default defineConfig(({ command }) => ({
     preloadFontsPlugin(),
     nonBlockingEntryCssPlugin(),
     ...(isMcpWidgetBuild ? [mcpWidgetManifestPlugin()] : []),
+    ...(isNativeBuild ? [desktopPublicFilesPlugin()] : []),
     precompressPlugin({ disabled: isNativeBuild || process.env.VITE_PRECOMPRESS === '0' }),
     react({ jsxRuntime: 'automatic' }),
     ...(command === 'build' ? [babel({ presets: [reactCompilerPreset()] })] : []),
@@ -227,6 +228,10 @@ export default defineConfig(({ command }) => ({
       '@gruenerator/contracts/presentations-ops': path.resolve(
         __dirname,
         '../../packages/contracts/src/richtext/presentationDoc.ts'
+      ),
+      '@gruenerator/contracts/site-markdown': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/richtext/siteMarkdown.ts'
       ),
       '@gruenerator/contracts/site-ydoc': path.resolve(
         __dirname,

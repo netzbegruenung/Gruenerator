@@ -119,10 +119,10 @@ export default function NuudelTab() {
     // Settings design: no tab title, the section heading carries the name.
     <div className="flex flex-col">
       <div className="flex flex-wrap items-baseline gap-x-sm gap-y-xs pb-1">
-        <h2 className="m-0 font-[Raleway] text-[15px] font-semibold text-foreground-heading">
+        <h2 className="m-0 font-[Raleway] text-xl font-semibold text-foreground-heading">
           Umfragen
         </h2>
-        <span className="self-center rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
+        <span className="self-center rounded-full bg-primary-100 px-2.5 py-0.5 text-[13px] text-primary-700 dark:bg-primary-950 dark:text-primary-200">
           Experimentell
         </span>
       </div>

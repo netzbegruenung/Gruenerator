@@ -9,6 +9,7 @@
  * lesen nur diese Tabelle — ein neues Browser-Werkzeug ist ein neuer Eintrag.
  */
 import { createLogger } from '../../../../utils/logger.js';
+import { browserActionClientTool } from '../../agents/computerUseClientTool.js';
 import {
   CHECK_SHAREPIC_TOOL,
   RENDER_SHAREPIC_CLIENT_TOOL,
@@ -18,10 +19,10 @@ import {
 } from '../../agents/sharepicCheckTool.js';
 import { tabelleAuswertenClientTool } from '../../agents/tabelleAuswertenTool.js';
 
-import type { PersistedStep } from './types.js';
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { StoredLoopClientToolState } from '../loopClientToolStateStore.js';
 import type { SSEWriter } from '../sseHelpers.js';
+import type { PersistedStep } from './types.js';
 
 const log = createLogger('ClientToolRegistry');
 
@@ -30,6 +31,12 @@ export interface LoopClientTool {
   loopToolName: string;
   /** Name des Browser-Executors, z. B. 'render_sharepic' | 'run_python'. */
   clientToolName: string;
+  /**
+   * Führt der Client das Werkzeug in diesem Zug aus? Fehlt ⇒ immer. `false` ⇒
+   * das Gate hält den Aufruf nicht, und `execute` läuft auf dem Server
+   * (`tabelle_auswerten` in der App).
+   */
+  runsInClient?: (state: ChatGraphState) => boolean;
   resolve(ctx: {
     threadId: string | null;
     state: ChatGraphState;
@@ -87,7 +94,10 @@ const checkSharepic: LoopClientTool = {
 };
 
 export const LOOP_CLIENT_TOOLS: ReadonlyMap<string, LoopClientTool> = new Map(
-  [checkSharepic, tabelleAuswertenClientTool].map((t) => [t.loopToolName, t])
+  [checkSharepic, tabelleAuswertenClientTool, browserActionClientTool].map((t) => [
+    t.loopToolName,
+    t,
+  ])
 );
 
 export function loopClientToolForClientName(name: string): LoopClientTool | null {

@@ -38,6 +38,7 @@ describe('HeroLayoutPicker', () => {
     act(() => {
       setSiteBlockField(ydoc, 'hero', 'hero', { layout: 'karte' });
     });
-    expect(builds).toHaveBeenCalledTimes(3);
+    // One preview per look.
+    expect(builds).toHaveBeenCalledTimes(contracts.siteHeroLayoutSchema.options.length);
   });
 });

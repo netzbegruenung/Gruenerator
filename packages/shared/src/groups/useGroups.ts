@@ -5,6 +5,7 @@ import {
   type GroupShareComment,
   type ProjectSidebarCard,
   type ProjectView,
+  type SetGroupVisibilityBody,
   type UpdateGroupInfoBody,
 } from '@gruenerator/contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -169,7 +170,8 @@ export const useUpdateGroupInfo = (groupId: string) => {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
-      void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+      // Pending until the new state is loaded, so a switch does not jump back.
+      return qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
     },
   });
 };
@@ -187,6 +189,24 @@ export const useUpdateGroupName = (groupId: string) => {
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
       void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+    },
+  });
+};
+
+export const PUBLIC_GROUPS_QUERY_KEY = ['publicGroups'] as const;
+
+/** Admins: who finds the project (`is_public`) and in which country (`audience`). */
+export const useSetGroupVisibility = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: SetGroupVisibilityBody) => {
+      const res = await getContractsClient().groups.setVisibility({ params: { groupId }, body });
+      if (res.status !== 200)
+        throw apiErrorFromResponse(res, 'Sichtbarkeit konnte nicht geändert werden.');
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+      void qc.invalidateQueries({ queryKey: PUBLIC_GROUPS_QUERY_KEY });
     },
   });
 };
@@ -356,16 +376,38 @@ export const useMarkGroupSeen = (groupId: string) => {
  * Set the caller's own project view (hidden sidebar cards, start view).
  * Optimistic on the details cache, rolled back on error.
  */
+interface GroupViewPrefs {
+  hiddenSidebarCards?: ProjectSidebarCard[];
+  widgetOrder?: ProjectSidebarCard[];
+  startView?: ProjectView | null;
+  showChatsTab?: boolean;
+  mainWidgets?: ProjectSidebarCard[];
+}
+
 export const useSetGroupViewPrefs = (groupId: string) => {
   const qc = useQueryClient();
+  const apply = (prefs: GroupViewPrefs) =>
+    qc.setQueryData<GroupDetailsCache>(groupDetailsKey(groupId), (old) =>
+      old
+        ? {
+            ...old,
+            membership: {
+              ...old.membership,
+              ...(prefs.hiddenSidebarCards !== undefined
+                ? { hidden_sidebar_cards: prefs.hiddenSidebarCards }
+                : {}),
+              ...(prefs.widgetOrder !== undefined ? { widget_order: prefs.widgetOrder } : {}),
+              ...(prefs.startView !== undefined ? { start_view: prefs.startView } : {}),
+              ...(prefs.showChatsTab !== undefined ? { show_chats_tab: prefs.showChatsTab } : {}),
+              ...(prefs.mainWidgets !== undefined ? { main_widgets: prefs.mainWidgets } : {}),
+            },
+          }
+        : old
+    );
   return useMutation({
-    mutationFn: async (prefs: {
-      hiddenSidebarCards?: ProjectSidebarCard[];
-      widgetOrder?: ProjectSidebarCard[];
-      startView?: ProjectView | null;
-      showChatsTab?: boolean;
-      mainWidgets?: ProjectSidebarCard[];
-    }) => {
+    // Nacheinander: zwei schnelle Verschiebungen dürfen sich nicht überholen.
+    scope: { id: `group-view-prefs-${groupId}` },
+    mutationFn: async (prefs: GroupViewPrefs) => {
       const res = await getContractsClient().groups.setGroupViewPrefs({
         params: { groupId },
         body: prefs,
@@ -376,25 +418,11 @@ export const useSetGroupViewPrefs = (groupId: string) => {
     onMutate: async (prefs) => {
       await qc.cancelQueries({ queryKey: groupDetailsKey(groupId) });
       const previous = qc.getQueryData<GroupDetailsCache>(groupDetailsKey(groupId));
-      qc.setQueryData<GroupDetailsCache>(groupDetailsKey(groupId), (old) =>
-        old
-          ? {
-              ...old,
-              membership: {
-                ...old.membership,
-                ...(prefs.hiddenSidebarCards !== undefined
-                  ? { hidden_sidebar_cards: prefs.hiddenSidebarCards }
-                  : {}),
-                ...(prefs.widgetOrder !== undefined ? { widget_order: prefs.widgetOrder } : {}),
-                ...(prefs.startView !== undefined ? { start_view: prefs.startView } : {}),
-                ...(prefs.showChatsTab !== undefined ? { show_chats_tab: prefs.showChatsTab } : {}),
-                ...(prefs.mainWidgets !== undefined ? { main_widgets: prefs.mainWidgets } : {}),
-              },
-            }
-          : old
-      );
+      apply(prefs);
       return { previous };
     },
+    // Noch einmal: ein davor gescheitertes Speichern hat den Stand zurückgerollt.
+    onSuccess: (_data, prefs) => apply(prefs),
     onError: (_err, _prefs, context) => {
       if (context?.previous) qc.setQueryData(groupDetailsKey(groupId), context.previous);
     },

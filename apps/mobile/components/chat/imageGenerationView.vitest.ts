@@ -28,11 +28,17 @@ describe('generationFrameFor', () => {
     );
   });
 
-  it('holds a sharepic frame while the sharepic is still being drafted', () => {
-    expect(generationFrameFor({ ...base, progress: progress({ intent: 'sharepic' }) })).toBe(
-      'sharepic'
-    );
-  });
+  it.each(['generating_image', 'searching', 'generating'] as const)(
+    'holds a sharepic frame while the sharepic is on its way (%s)',
+    (stage) => {
+      expect(
+        generationFrameFor({
+          ...base,
+          progress: progress({ stage, intent: 'sharepic', sharepicPending: true }),
+        })
+      ).toBe('sharepic');
+    }
+  );
 
   // The check this component exists to get right: once the sharepic's card is
   // there it shows the drawing itself, and a frame above it would be a second,
@@ -41,7 +47,7 @@ describe('generationFrameFor', () => {
     expect(
       generationFrameFor({
         ...base,
-        progress: progress({ intent: 'sharepic' }),
+        progress: progress({ intent: 'sharepic', sharepicPending: true }),
         sharepicData: { variants: [] } as unknown as NonNullable<
           ChatMessageMetadata['sharepicData']
         >,

@@ -27,6 +27,8 @@ import path from 'path';
 import { sanitizeFilename } from '../../utils/validation/security.js';
 import { recordOperation } from '../usage/UsageTrackingService.js';
 
+import { NoTextExtractedError } from './errors.js';
+import { keepOdtTableHeaders, ODT_MIME_TYPE } from './odtTableHeaders.js';
 import { joinPagesWithMarkers, type PageMarkerOptions } from './pageMarkers.js';
 
 import type { ExtractionResult } from './types.js';
@@ -136,10 +138,11 @@ export async function extractTextWithMistralOCR(
     const mod = await import('../ai/mistralClient.js');
     const mistralClient: Mistral = mod.default || mod;
 
-    const fileBuffer = await fs.readFile(filePath);
-    const base64Data = fileBuffer.toString('base64');
     const fileExtension = path.extname(filePath).toLowerCase();
     const mediaType = getMediaTypeFn(fileExtension);
+    const rawBuffer = await fs.readFile(filePath);
+    const fileBuffer = mediaType === ODT_MIME_TYPE ? keepOdtTableHeaders(rawBuffer) : rawBuffer;
+    const base64Data = fileBuffer.toString('base64');
 
     console.log(
       `[OcrService] Processing with Mistral OCR (${(fileBuffer.length / 1024).toFixed(1)}KB, ${mediaType})`
@@ -164,7 +167,7 @@ export async function extractTextWithMistralOCR(
     const allText = joinOcrPages(ocrResponse.pages, options);
 
     if (!allText.trim()) {
-      throw new Error('No text extracted from document');
+      throw new NoTextExtractedError();
     }
 
     const confidence = averagePageConfidence(ocrResponse.pages);
@@ -187,6 +190,7 @@ export async function extractTextWithMistralOCR(
       },
     };
   } catch (error) {
+    if (error instanceof NoTextExtractedError) throw error;
     const errorMessage = (error as Error).message;
     console.error('[OcrService] Mistral OCR failed:', errorMessage);
     // `cause` trägt den HTTP-Status — daran erkennt der Ingest-Worker einen
@@ -230,7 +234,11 @@ export async function extractBase64WithMistralOCR(
     const mod = await import('../ai/mistralClient.js');
     const mistralClient: Mistral = mod.default || mod;
 
-    const dataUri = `data:${mimeType};base64,${base64Data}`;
+    const payload =
+      mimeType === ODT_MIME_TYPE
+        ? keepOdtTableHeaders(Buffer.from(base64Data, 'base64')).toString('base64')
+        : base64Data;
+    const dataUri = `data:${mimeType};base64,${payload}`;
 
     const document: ImageURLChunk | DocumentURLChunk = IMAGE_MIME_TYPES.has(mimeType)
       ? ({ type: 'image_url', imageUrl: dataUri } satisfies ImageURLChunk)
@@ -249,7 +257,7 @@ export async function extractBase64WithMistralOCR(
     const allText = joinOcrPages(ocrResponse.pages, options);
 
     if (!allText.trim()) {
-      throw new Error('No text extracted from document');
+      throw new NoTextExtractedError();
     }
 
     const confidence = averagePageConfidence(ocrResponse.pages);
@@ -272,6 +280,7 @@ export async function extractBase64WithMistralOCR(
       },
     };
   } catch (error) {
+    if (error instanceof NoTextExtractedError) throw error;
     const errorMessage = (error as Error).message;
     const safeFilename = sanitizeFilename(filename, 'unknown');
     console.error('[OcrService] Mistral OCR base64 failed for %s: %s', safeFilename, errorMessage);

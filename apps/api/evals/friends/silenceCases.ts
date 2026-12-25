@@ -6,7 +6,8 @@
  * Die Posts sind erfunden, Konten und Themen realistisch. Tag ist immer
  * 2026-12-08, damit „heute vor einem Jahr" der 08.12.2025 ist.
  */
-import { type Inputs } from '../../services/friends/proactiveRun.js';
+import { aktionstageOn } from '../../services/friends/aktionstage.js';
+import { type Inputs } from '../../services/friends/social/composeSocial.js';
 import { type SocialPost } from '../../services/friends/socialPosts.js';
 
 export interface SilenceCase {
@@ -33,6 +34,8 @@ const post = (over: Partial<SocialPost>): SocialPost => ({
 });
 
 const base: Omit<Inputs, 'recent' | 'anniversary'> = {
+  aktionstage: [],
+  personal: [],
   locale: 'de-DE',
   firstName: 'Kim',
   lvName: null,
@@ -48,6 +51,17 @@ const base: Omit<Inputs, 'recent' | 'anniversary'> = {
 };
 
 export const SILENCE_CASES: SilenceCase[] = [
+  {
+    id: 'aktionstag-menschenrechte',
+    expect: 'write',
+    why: 'Am 10.12. (Tag der Menschenrechte, hier auf den Eval-Tag gelegt) meldet sich der Friend auch ohne neue Posts.',
+    inputs: {
+      ...base,
+      recent: [],
+      anniversary: [],
+      aktionstage: aktionstageOn('2026-12-10', 'de-DE'),
+    },
+  },
   {
     id: 'jahrestag-klimageld',
     expect: 'write',

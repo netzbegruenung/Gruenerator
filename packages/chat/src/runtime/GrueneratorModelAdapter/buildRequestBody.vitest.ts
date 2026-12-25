@@ -15,8 +15,9 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { buildRequestBody, type BuildRequestBodyParams } from './buildRequestBody';
 
+const client = vi.hoisted(() => ({ platform: 'web' }));
 vi.mock('../../stores/chatConfigStore', () => ({
-  useChatConfigStore: { getState: () => ({ platform: 'web' }) },
+  useChatConfigStore: { getState: () => ({ platform: client.platform }) },
 }));
 vi.mock('../../stores/lastComputeStore', () => ({
   useLastComputeStore: { getState: () => ({ result: null }) },
@@ -38,6 +39,8 @@ function build(overrides: {
   notebookSourceRefs?: BuildRequestBodyParams['notebookSourceRefs'];
   currentSharepic?: BuildRequestBodyParams['currentSharepic'];
   temporary?: boolean;
+  modelId?: string;
+  modelSelectionSource?: 'user' | 'auto';
 }): Record<string, unknown> {
   return buildRequestBody({
     effectiveMode: overrides.effectiveMode,
@@ -46,6 +49,10 @@ function build(overrides: {
     ],
     config: {
       ...(overrides.notebookAnswerMode && { notebookAnswerMode: overrides.notebookAnswerMode }),
+      ...(overrides.modelId !== undefined && { modelId: overrides.modelId }),
+      ...(overrides.modelSelectionSource !== undefined && {
+        modelSelectionSource: overrides.modelSelectionSource,
+      }),
       threadId: 'e4d1c0aa-0000-4000-8000-000000000001',
       customSystemPrompt: overrides.customSystemPrompt ?? null,
       customRoleName: overrides.customRoleName ?? null,
@@ -82,6 +89,27 @@ function build(overrides: {
     currentSocialPost: null,
   });
 }
+
+describe('buildRequestBody — modelSelectionSource (DE-Modellkosten-Regel)', () => {
+  it('reicht modelId und modelSelectionSource aus der Config unverändert durch', () => {
+    const body = build({
+      effectiveMode: 'chat',
+      modelId: 'gruenerator-ultra',
+      modelSelectionSource: 'user',
+    });
+    expect(body.modelId).toBe('gruenerator-ultra');
+    expect(body.modelSelectionSource).toBe('user');
+  });
+
+  it('übernimmt die automatische Quelle als auto', () => {
+    const body = build({
+      effectiveMode: 'chat',
+      modelId: 'gruenerator-ultra',
+      modelSelectionSource: 'auto',
+    });
+    expect(body.modelSelectionSource).toBe('auto');
+  });
+});
 
 describe('buildRequestBody — der Rollen-Dreiklang', () => {
   it('schickt im Modus eigener Prompt, Bezeichnung und Referenz', () => {
@@ -198,6 +226,27 @@ describe('buildRequestBody — notebook history', () => {
       { role: 'user', content: 'und die zweite?' },
     ]);
   });
+
+  it('sends model + modelSelectionSource in the notebook branch (mobile notebook chat; the endpoint reads `model`, not `modelId`)', () => {
+    const body = build({
+      effectiveMode: 'notebook',
+      modelId: 'gruenerator-ultra',
+      modelSelectionSource: 'user',
+    });
+    expect(body.model).toBe('gruenerator-ultra');
+    expect(body.modelSelectionSource).toBe('user');
+    expect(body).not.toHaveProperty('modelId');
+  });
+
+  it('chat branch keeps the chat-contract field name `modelId`', () => {
+    const body = build({
+      effectiveMode: 'chat',
+      modelId: 'gruenerator-ultra',
+      modelSelectionSource: 'user',
+    });
+    expect(body.modelId).toBe('gruenerator-ultra');
+    expect(body.modelSelectionSource).toBe('user');
+  });
 });
 
 describe('buildRequestBody — notebookSourceRefs', () => {
@@ -244,5 +293,14 @@ describe('buildRequestBody — Temporärer Chat', () => {
       false
     );
     expect(build({ effectiveMode: 'chat' }).temporary).toBeUndefined();
+  });
+});
+
+describe('buildRequestBody — MCP elicitation', () => {
+  it('offers it only where the card is drawn', () => {
+    expect(build({ effectiveMode: 'chat' }).mcpElicitation).toBe(true);
+    client.platform = 'mobile';
+    expect(build({ effectiveMode: 'chat' }).mcpElicitation).toBe(false);
+    client.platform = 'web';
   });
 });

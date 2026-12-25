@@ -7,7 +7,7 @@
  *  1. MEASURED — GreenPT returns an `impact` object (energy in Wms, emissions
  *     in ugCO2e) on every chat, embeddings and rerank response. Those values are
  *     stored verbatim in `user_usage_daily`. See `greenptImpact.ts` for the
- *     capture, and `search/GreenPTRerankService.ts` for the rerank one — the
+ *     capture, and `search/greenpt/rerank.ts` for the rerank one — the
  *     rerank rows carry energy with zero tokens and zero requests, which is why
  *     the measured branch below must not gate on either.
  *  2. ESTIMATED — every other provider reports nothing. For those we multiply
@@ -182,8 +182,10 @@ const MODEL_ENERGY: Readonly<Record<string, EnergyCoefficients>> = {
     mWhFixed: 0,
     basis: 'measured',
   },
-  // `:speed` — dieselben Gewichte, Upstream infercom/DE statt Melious' FI-Knoten.
-  // Seit 19.11.2026 Primär der kleinen Zwischenstufen (intermediateLanes.ts).
+  // `:speed` — dieselben Gewichte, Upstream infercom/DE statt Melious' eigenem
+  // Knoten (bis 11/2026 FI, seit 12/2026 FR). Vom 19.11. bis 18.12.2026 Primär
+  // der Stufe `standard`, seither nur noch Ausweich hinter Mistral 5 Nano
+  // (`SPEED_ROUTE`) und Ziel der Wire-Umleitung grosser Bodies.
   // Melious meldet auch diese Aufrufe selbst (`environment_impact`); der Eintrag
   // gilt nur für Zeilen ohne Meldung. Auf `:speed` NICHT gemessen, deshalb die
   // Zahlen von `:balanced` als `bound`: der Rechenzentrums-Unterschied bleibt
@@ -217,6 +219,38 @@ const MODEL_ENERGY: Readonly<Record<string, EnergyCoefficients>> = {
     mWhPerInputToken: 0.0271,
     mWhFixed: 0,
     basis: 'measured',
+  },
+  // `glm-5.3` auf Melious — Panda-Ausweich (`PANDA_FALLBACK_MODEL`). Wie bei
+  // Gemma und DeepSeek darüber aus Melious' EIGENEN Meldungen kalibriert; der
+  // Eintrag gilt nur für Zeilen ohne `environment_impact` (gestreamte, oder
+  // eine Antwort, die die Messung nicht trug). 5 nicht-gestreamte Aufrufe am
+  // 19.12.2026, `location: 'FR'`, `provider_id: 'melious'`, PUE 1,2:
+  // Ausgabe 2 x 800 Tokens (40 Tokens Eingabe) → 3.023 / 3.465 mWh, im Mittel
+  // 4,05 mWh/Token; reiner Prefill 2 x 26.786 Tokens (2 Tokens Ausgabe) →
+  // 1.245 / 844 mWh, 0,039 mWh/Token. × 1,25/1,2 wie oben. Der Fixanteil
+  // bleibt 0 wie bei den Geschwister-Zeilen: ein 4-Token-Aufruf kam auf 38
+  // mWh (der Koeffizient sagte ~17), 5 Aufrufe tragen keinen Fit. Melious'
+  // Zahlen sind TDP x Dauer x PUE (siehe `melious` im Netzfaktor), keine
+  // Messung, und streuen entsprechend (±14 % zwischen zwei gleichen Aufrufen).
+  'glm-5.3': {
+    mWhPerOutputToken: 4.22,
+    mWhPerInputToken: 0.0403,
+    mWhFixed: 0,
+    basis: 'measured',
+  },
+  // `Aleph-Alpha/Bienenelfe-1` auf Hetzner AI Inference — Testlane
+  // `gruenerator-test` (nur Admins), seit 19.12.2026. Hetzner meldet keinen
+  // Verbrauch, und ein GreenPT-Äquivalent gibt es nicht: ungemessen, deshalb
+  // dieselbe Klammer wie die anderen ungemessenen Lanes (BOUND_CEILING,
+  // angezeigt wird die Mitte). Gegenprobe, AUSDRÜCKLICH eine Schätzung: 3
+  // Aufrufe am 19.12.2026 → 800 Ausgabe-Tokens in 3,55–3,66 s ≈ 220 Tokens/s;
+  // mit ANGENOMMENEN 700 W (eine GPU, die Hardware nennt Hetzner nicht) wären
+  // das TDP x Dauer = 0,88 mWh/Token, bei PUE-Bezug 1,25 → 1,10 — innerhalb
+  // der Klammer (0,81 bis 4,52), weshalb sie nicht enger gezogen wird. Der
+  // Durchsatz-Proxy lag oben schon einmal um 62 % daneben (Regolo). Netzfaktor
+  // und PUE für `hetzner` stehen unter den Annahmen "Deutschland, EMAS".
+  'Aleph-Alpha/Bienenelfe-1': {
+    ...BOUND_CEILING,
   },
   // `gemma-4-26b-a4b-it` (Scaleway, die `heavy`-Stufe seit 01.08.2026) fehlt
   // hier BEWUSST und bleibt „nicht abgedeckt". Es ist eine andere Architektur
@@ -314,6 +348,19 @@ const MODEL_ENERGY: Readonly<Record<string, EnergyCoefficients>> = {
   'mistral-large-4': {
     ...BOUND_CEILING,
   },
+  // Ultra und Speed seit 18.12.2026, ungemessen wie Large 4.
+  'mistral-5-flash': {
+    ...BOUND_CEILING,
+  },
+  'mistral-5-nano': {
+    ...BOUND_CEILING,
+  },
+  // Wahl hinter Ultra seit 22.12.2026 (Cortecs → Nebius), ungemessen. `nebius`
+  // hat bewusst keine Netz- und PUE-Zeile: das Land ist nicht genannt, es gelten
+  // die europäischen Mittelwerte.
+  'inkling-2-small': {
+    ...BOUND_CEILING,
+  },
 };
 
 /**
@@ -389,6 +436,12 @@ const GRID_INTENSITY_G_PER_KWH: Readonly<Record<string, number>> = {
   // Vorbehalt weiter unten). Vorher 363 — das war der 2024er Erstwert, den das
   // UBA inzwischen selbst auf 353 revidiert hat.
   litellm: 344,
+  // Hetzner AI Inference (seit 19.12.2026, Bienenelfe 1). ANNAHME: deutscher
+  // Standort — Hetzner nennt für den Inferenzdienst kein Rechenzentrum
+  // (Deutschland oder Finnland); der Wert ist der deutsche Netzfaktor wie bei
+  // litellm oben, der schlechtere der beiden. Wer den Standort
+  // klärt, klärt auch die PUE-Zeile.
+  hetzner: 344,
   // Historische Zeile: Regolo ist seit 30.09.2026 kein Anbieter mehr; sie erklärt nur
   // gespeicherte Nutzungszeilen (Lookup-Toleranz, F0).
   regolo: 270, // Italy 2024, Ember Yearly Electricity Data
@@ -429,6 +482,12 @@ const GRID_INTENSITY_G_PER_KWH: Readonly<Record<string, number>> = {
   // Über Melious gerechnete Berget-Zeilen tragen diese Live-Messung; die 45
   // gilt nur noch für Cortecs-Zeilen und Melious-Zeilen ohne Messung.
   berget: 45,
+  // Melious' Energiewerte sind KEINE Messung. Laut Melious-Doku
+  // (Environmental impact, 12/2026): energy_kwh = TDP einer GPU × Dauer der
+  // Anfrage × PUE. Das überschätzt Batch-Betrieb und lässt Leerlauf weg; ein
+  // langsamerer Upstream wirkt auf derselben Hardware teurer. Gemessen
+  // 19.12.2026, 1.200 Ausgabe-Tokens: infercom/DE 14,5 Wh in 4,5 s (≈ 10 kW
+  // gebucht), melious/FR 6,8 Wh in 17 s (≈ 1,4 kW).
   // Melious' eigener Faktor, NICHT ein Landeswert: jede nicht-gestreamte
   // Antwort am 23.09.2026 (9 von 9, `location: 'FI'`) ergab carbon_g_co2 /
   // energy_kwh = 193,0 — konstant, obwohl die Doku stündliche electricity-map-
@@ -620,6 +679,9 @@ const PUE_BY_PROVIDER: Readonly<Record<string, number>> = {
   // nach oben beim PUE. Eine Ausweitung von EMAS auf Finnland ist öffentlich
   // nicht angekündigt (erster Zyklus läuft bis 2028).
   litellm: 1.13,
+  // Hetzner AI Inference: derselbe EMAS-PUE wie oben, unter derselben
+  // Standort-Annahme wie beim Netzfaktor (GRID_INTENSITY_G_PER_KWH.hetzner).
+  hetzner: 1.13,
   // Seeweb (Regolo's operator). Two sources agree on 1,2: the DHH Group
   // sustainability report 2024, p. 8 ("achieving a PUE below 1,20") and
   // Seeweb's own page. Read the second one carefully though — it says 1,2 is

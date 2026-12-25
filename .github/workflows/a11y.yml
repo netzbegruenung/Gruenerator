@@ -3,8 +3,11 @@ name: Barrierefreiheit
 # Eigener Workflow statt eines Jobs in ci.yml: die Lane braucht einen
 # Playwright-Browser, ein laufendes Backend und mehrere Minuten. In ci.yml
 # gehaengt wuerde sie jeden PR verlangsamen, auch die, die nichts am Frontend
-# aendern. Deshalb gefiltert: der Job `changes` prueft die Pfade, Lint und
-# axe laufen nur, wenn das Frontend betroffen ist.
+# aendern. Deshalb gefiltert: der Job `changes` prueft die Pfade, axe
+# laeuft nur, wenn sich seit dem letzten gruenen Lauf des PRs etwas geaendert
+# hat, das im Web-Bundle landet (.github/scripts/a11y-scope.mjs). Die
+# statischen Regeln (jsx-a11y, react-native-a11y) prueft der Job `ESLint` in
+# ci.yml mit.
 #
 # Der Filter sitzt im Job, nicht im Trigger: `axe-core (WCAG 2.2 AA)` ist ein
 # Required Check auf master. Ein per `paths:` nie gestarteter Workflow meldet
@@ -19,6 +22,11 @@ on:
   # Kein `branches:`-Filter, damit gestapelte PRs (Basis = ein anderer
   # Feature-Branch) nicht durchfallen — Begruendung in ci.yml, Befund in #3100.
   pull_request:
+  # Netz fuer alles, was kein PR ausloest: Updates, die nur das Lockfile
+  # aendern, und das Zusammenspiel von PRs, die einzeln gruen waren. Ein roter
+  # Lauf wird ein Issue (ci-failure-issue.yml).
+  schedule:
+    - cron: '37 2 * * *'
   workflow_dispatch:
 
 permissions:
@@ -40,86 +48,36 @@ jobs:
     permissions:
       contents: read
       pull-requests: read
+      # a11y-scope.mjs sucht den letzten gruenen Lauf dieses Workflows.
+      actions: read
     outputs:
-      frontend: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.frontend == 'true' }}
-      pdf: ${{ github.event_name == 'workflow_dispatch' || steps.filter.outputs.pdf == 'true' }}
+      frontend: ${{ github.event_name != 'pull_request' || steps.scope.outputs.frontend == 'true' }}
+      pdf: ${{ github.event_name != 'pull_request' || steps.scope.outputs.pdf == 'true' }}
     steps:
-      - uses: dorny/paths-filter@v4
-        id: filter
+      - uses: actions/checkout@v7
         if: github.event_name == 'pull_request'
         with:
-          filters: |
-            frontend:
-              - 'apps/web/**'
-              - 'packages/ui/**'
-              - 'packages/chat/**'
-              - 'packages/sites/**'
-              - 'packages/sites-design/**'
-              - '.github/workflows/a11y.yml'
-            pdf:
-              - 'apps/api/services/pdf/**'
-              - 'apps/api/services/fonts/**'
-              - 'apps/api/scripts/renderPdfFixtures.ts'
-              - 'packages/canvas-editor/**'
-              - 'scripts/a11y/**'
-              # the pinned @ggraphic/* versions live in a package manifest and the lockfile
-              - 'pnpm-lock.yaml'
-              - 'package.json'
-              - '.github/workflows/a11y.yml'
+          sparse-checkout: .github/scripts
+      - id: scope
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number }}
+          BRANCH: ${{ github.event.pull_request.head.ref }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: node .github/scripts/a11y-scope.mjs | tee -a "$GITHUB_OUTPUT"
 
-  lint:
-    # Das statische Gitter. Braucht weder Browser noch Backend und ist deshalb
-    # in Sekunden fertig — es meldet die Haelfte der Regressionen, bevor der
-    # teure Job ueberhaupt anlaeuft.
-    name: a11y-Lint (jsx-a11y / react-native-a11y)
+  # Ein Build fuer alle Teile. Vorher baute jeder Teil dasselbe Bundle selbst
+  # (~2,5 min je Teil); das Limit von 20 gleichzeitigen Jobs gilt fuer die ganze
+  # Organisation, jede doppelte Minute laesst andere PRs warten.
+  axe-build:
+    name: axe-core Bundle
     needs: changes
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
     runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v7
-
-      - name: Setup pnpm
-        uses: pnpm/action-setup@v6
-
-      - name: Setup Node.js
-        uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          cache: 'pnpm'
-
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile --ignore-scripts
-
-      # `--max-warnings` bewusst NICHT gesetzt: die Warnungen sind der
-      # Arbeitsvorrat aus Welle 3/4, kein Regressionssignal. Rot wird der Job
-      # nur bei den scharf gestellten Regeln.
-      - name: ESLint (Web)
-        run: pnpm --filter @gruenerator/web exec eslint src
-
-      - name: ESLint (Mobile)
-        run: pnpm --filter @gruenerator/mobile exec eslint .
-
-  axe-shard:
-    # Seit die Lane jede Route aus routes.ts misst (a11yRoutes.ts), sind es
-    # ~700 Pruefungen (seit 12/2026 auch Struktur, Umbruch und Zoom je Route);
-    # am Stueck laege der Job weit ueber 20 Minuten. Fuenf Teile laufen
-    # nebeneinander, jeder baut sein eigenes Bundle (ein Artefakt dafuer
-    # waere kaum schneller als der Build selbst).
-    # `fullyParallel` in playwright.config.ts verteilt einzelne Tests, nicht
-    # ganze Dateien — sonst landete a11y.spec.ts komplett in einem Teil.
-    name: axe-core Teil ${{ matrix.shard }}/5
-    needs: changes
-    if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}
-    runs-on: ubuntu-latest
-    # Ein Abbruch am Zeitlimit ueberspringt den Bericht-Upload, dann fehlen
-    # genau die Traces, mit denen sich ein Haenger erklaeren liesse.
-    timeout-minutes: 40
-    strategy:
-      # Ein roter Teil soll die anderen nicht abbrechen: der Bericht braucht alle.
-      fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4, 5]
+    timeout-minutes: 15
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -135,12 +93,6 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-
-      # Nur Chromium: die geprueften Regeln sind Eigenschaften des DOM und der
-      # berechneten Styles, nicht der Engine. Drei Browser wuerden dieselben
-      # Befunde dreimal melden.
-      - name: Playwright-Browser
-        run: pnpm --filter @gruenerator/web exec playwright install --with-deps chromium
 
       - name: Build shared packages
         run: pnpm build:shared
@@ -165,6 +117,76 @@ jobs:
           VITE_E2E_AUTH_BYPASS: 'true'
         run: pnpm build
 
+      # Als tar: das Bundle sind tausende kleine Dateien. Die `dist`-Ordner
+      # braucht der Dev-Server der Harness-Specs und sites.spec.ts.
+      - name: Bundle packen
+        run: tar -cf "$RUNNER_TEMP/a11y-bundle.tar" apps/web/build packages/*/dist
+
+      - name: Bundle hochladen
+        uses: actions/upload-artifact@v7
+        with:
+          name: a11y-bundle
+          path: ${{ runner.temp }}/a11y-bundle.tar
+          compression-level: 1
+          retention-days: 1
+          if-no-files-found: error
+
+  axe-shard:
+    # Seit die Lane jede Route aus routes.ts misst (a11yRoutes.ts), sind es
+    # rund 430 Tests (Struktur, Umbruch und Zoom je Route eingeschlossen); am
+    # Stueck laege der Job ueber 10 Minuten. Zwei Teile laufen nebeneinander,
+    # jeder weitere kostet ~2 Minuten Einrichtung.
+    # `fullyParallel` in playwright.config.ts verteilt einzelne Tests, nicht
+    # ganze Dateien. Das gilt nur ohne `beforeAll`/`afterAll`: solche Tests
+    # fasst Playwright zu grossen Bloecken je Worker zusammen, und ein Teil lief
+    # 10 Minuten, ein anderer 40 Sekunden. Ueberspringen deshalb mit
+    # `test.skip(bedingung, grund)` direkt im `describe`.
+    name: axe-core Teil ${{ matrix.shard }}/2
+    needs: [changes, axe-build]
+    if: ${{ !cancelled() && needs.axe-build.result == 'success' }}
+    runs-on: ubuntu-latest
+    # Ein Abbruch am Zeitlimit ueberspringt den Bericht-Upload, dann fehlen
+    # genau die Traces, mit denen sich ein Haenger erklaeren liesse.
+    timeout-minutes: 40
+    strategy:
+      # Ein roter Teil soll die anderen nicht abbrechen: der Bericht braucht alle.
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '22'
+          cache: 'pnpm'
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Nur Chromium: die geprueften Regeln sind Eigenschaften des DOM und der
+      # berechneten Styles, nicht der Engine. Drei Browser wuerden dieselben
+      # Befunde doppelt melden.
+      - name: Playwright-Browser
+        run: pnpm --filter @gruenerator/web exec playwright install --with-deps chromium
+
+      - name: Bundle holen
+        uses: actions/download-artifact@v8
+        with:
+          name: a11y-bundle
+          path: ${{ runner.temp }}/a11y-bundle
+
+      - name: Bundle entpacken
+        run: |
+          tar -xf "$RUNNER_TEMP/a11y-bundle/a11y-bundle.tar"
+          # `pnpm dev` (Harness-Server) laedt Pyodide sonst je Teil neu vom CDN.
+          cp -R apps/web/build/pyodide apps/web/public/
+
       - name: a11y-Lane
         working-directory: apps/web
         env:
@@ -180,9 +202,9 @@ jobs:
         # Bedienbarkeitsfehler, und geprueft werden kann er nur dort, wo es
         # schon einen Browser mit echtem Layout gibt. Eigene Lane waere ein
         # zweiter Chromium-Download fuer 1,4 Sekunden Test.
-        # `blob` statt html/json: erst der Job `axe` fuegt die fünf Teile zu
+        # `blob` statt html/json: erst der Job `axe` fuegt die zwei Teile zu
         # einem Bericht zusammen, den der Zaehlschritt dann ganz sieht.
-        run: pnpm exec playwright test a11y.spec.ts a11y-structure.spec.ts notebook-card-click.spec.ts sites.spec.ts --shard=${{ matrix.shard }}/5 --reporter=github,blob
+        run: pnpm exec playwright test a11y.spec.ts a11y-structure.spec.ts notebook-card-click.spec.ts kanban-drag.spec.ts sites.spec.ts --shard=${{ matrix.shard }}/2 --reporter=github,blob
 
       - name: Teilbericht hochladen
         if: always()
@@ -196,7 +218,7 @@ jobs:
     # Der Required Check auf master heisst `axe-core (WCAG 2.2 AA)` — deshalb
     # traegt diesen Namen genau ein Job, der die Teile einsammelt. Uebersprungen
     # (kein Frontend betroffen) zaehlt er wie bisher als bestanden; sonst ist er
-    # nur gruen, wenn alle fünf Teile gruen sind.
+    # nur gruen, wenn beide Teile gruen sind.
     name: axe-core (WCAG 2.2 AA)
     needs: [changes, axe-shard]
     if: ${{ !cancelled() && (needs.changes.result != 'success' || needs.changes.outputs.frontend == 'true') }}

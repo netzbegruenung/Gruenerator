@@ -1406,10 +1406,46 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     systemRole: '',
   },
   {
-    identifier: 'gruenerator-friend-social',
-    title: 'Social Media',
+    identifier: 'gruenerator-friend-assistenz',
+    title: 'Groala',
     description:
-      'Kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
+      'Dein Friend für den Alltag: behält im Blick, was bei dir ansteht, hilft beim Erledigen und schreibt dir auf Wunsch morgens ein Tagesbriefing.',
+    avatar: '🐨',
+    backgroundColor: '#316049',
+    tags: ['Alltag', 'Friends'],
+    model: 'mistral-large-latest',
+    defaultModel: 'mistral-large-latest',
+    provider: 'mistral',
+    params: { max_tokens: 6000, temperature: 0.6 },
+    openingMessage:
+      'Hi! Ich bin Groala, dein Friend für den Alltag. Ich behalte im Blick, was bei dir ansteht, und helfe dir beim Erledigen.\n\nFrag mich zum Beispiel, was heute ansteht, lass dir eine Sitzung vorbereiten oder eine Karte anlegen.',
+    welcomeQuestion: 'Was steht an?',
+    openingQuestions: [
+      'Was steht heute an?',
+      'Bereite mich auf meine nächste Sitzung vor',
+      'Was ist neu in meinen Projekten?',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    hiddenFromInventory: true,
+    iconKey: 'sparkle',
+    audience: 'all',
+    localized: {
+      'de-AT': {
+        openingQuestions: [
+          'Was steht heute an?',
+          'Bereite mich auf meine nächste Gemeinderatssitzung vor',
+          'Was ist neu in meinen Projekten?',
+        ],
+      },
+    },
+    systemRole: '',
+  },
+  {
+    identifier: 'gruenerator-friend-social',
+    title: 'Soli',
+    description:
+      'Dein Social-Media-Friend: kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
     avatar: '📣',
     backgroundColor: '#316049',
     tags: ['Social Media', 'Friends'],
@@ -1418,7 +1454,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     provider: 'mistral',
     params: { max_tokens: 6000, temperature: 0.6 },
     openingMessage:
-      'Hi! Ich bin dein Social-Media-Friend. Ich lese mit, was die Grünen auf Instagram und Facebook posten — Bund, Fraktion und Landesverbände —, und melde mich, wenn es einen Anlass zum Posten gibt.\n\nFrag mich zum Beispiel, was diese Woche gut lief, was vor einem Jahr gepostet wurde, oder lass dir einen Post im Stil eines Accounts schreiben.',
+      'Hi! Ich bin Soli, dein Social-Media-Friend. Ich lese mit, was die Grünen auf Instagram und Facebook posten — Bund, Fraktion und Landesverbände —, und melde mich, wenn es einen Anlass zum Posten gibt.\n\nFrag mich zum Beispiel, was diese Woche gut lief, was vor einem Jahr gepostet wurde, oder lass dir einen Post im Stil eines Accounts schreiben.',
     welcomeQuestion: "Worum geht's heute?",
     openingQuestions: [
       'Was haben die Grünen diese Woche gepostet?',

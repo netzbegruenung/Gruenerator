@@ -10,15 +10,18 @@ import {
   type LoginProviderId,
 } from '@gruenerator/shared/auth';
 import { type JSX, useState, useEffect, useCallback, useMemo } from 'react';
-import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
+import { toast } from 'sonner';
 
+import DesktopTitlebar from '../../../components/layout/DesktopTitlebar/DesktopTitlebar';
 import { TRANSPARENCY_NOTICE } from '../../../config/transparencyNotice';
 import { useInstantAuth } from '../../../hooks/useAuth';
+import { useAuthBootstrap } from '../../../hooks/useAuthBootstrapped';
 import { getIntendedRedirect, isMobileAppContext } from '../../../utils/authRedirect';
 import { cn } from '../../../utils/cn';
 import { openDesktopLogin, type AuthSource } from '../../../utils/desktopAuth';
 import { isDesktopApp } from '../../../utils/platform';
-import { START_PATH } from '../../../utils/startpage';
+import { homePath } from '../../../utils/startpage';
 import { SESSION_EXPIRED_FLAG } from '../storageKeys';
 
 import './login-page-sunrise.css';
@@ -84,13 +87,14 @@ const LoginPage = ({
   const location = useLocation();
   const navigate = useNavigate();
   const [isAuthenticating, setIsAuthenticating] = useState(false);
-  const { loading, isAuthenticated, setLoginIntent } = useInstantAuth();
+  const { setLoginIntent } = useInstantAuth();
+  const { isAuthenticated } = useAuthBootstrap();
 
   // Memoized: getIntendedRedirect logs its decision, and running it on every
   // render prints "[AuthRedirect] …" once per re-render — which reads like
   // repeated redirects when debugging a logout.
   const intendedRedirect = useMemo(
-    () => (mode === 'required' ? location.pathname : getIntendedRedirect(location, START_PATH)),
+    () => (mode === 'required' ? location.pathname : getIntendedRedirect(location, homePath())),
     [mode, location]
   );
 
@@ -150,9 +154,11 @@ const LoginPage = ({
     ? (provider: LoginProvider) => {
         // Desktop (Tauri): use the native source/deep-link flow, not the web
         // Better-Auth cookie flow (its session never reaches the app).
-        void openDesktopLogin(provider.source as AuthSource).catch(() => {
-          setIsAuthenticating(false);
-        });
+        void openDesktopLogin(provider.source as AuthSource)
+          .catch(() => toast.error('Der Browser für die Anmeldung ließ sich nicht öffnen.'))
+          // The app never learns that someone closed the browser tab, so the
+          // buttons must work again as soon as it is open.
+          .finally(() => setIsAuthenticating(false));
       }
     : undefined;
 
@@ -454,6 +460,10 @@ const LoginPage = ({
     );
   }
 
+  // Desktop login finishes in the browser and reports back while this page is
+  // open; on the web the provider redirect leaves the page itself.
+  if (isDesktopApp() && isAuthenticated) return <Navigate to={intendedRedirect} replace />;
+
   // Same structure as the public start page's hero (StartpageHero): full-bleed
   // backdrop, single centered column, logo top bar, one-tap primary CTA. This
   // is what auto-logout / a dead session bounces users back to, so it should
@@ -461,6 +471,7 @@ const LoginPage = ({
   return (
     <>
       <div className="lp-page-sunrise" aria-hidden="true" />
+      <DesktopTitlebar />
 
       <section className="lp-hero">
         <div className="lp-topbar">

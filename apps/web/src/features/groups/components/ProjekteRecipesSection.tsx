@@ -1,31 +1,32 @@
-import { Button, DropdownMenuItem, SectionHeader } from '@gruenerator/ui';
-import { PiMinusCircle, PiPencilSimple, PiPlus, PiShareNetwork } from 'react-icons/pi';
+import {
+  Button,
+  DropdownMenuItem,
+  overviewAction,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  WidgetNote,
+} from '@gruenerator/ui';
+import { PiMinusCircle, PiNotebook, PiPencilSimple, PiPlus, PiShareNetwork } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
-import { getToolTheme } from '../../../config/toolTheme';
+import { OverviewCard } from '../../../components/common/OverviewCard';
 import { useMarketCards } from '../../agentura/hooks/useMarketCards';
 import { useMyRecipes } from '../../agentura/hooks/useMyRecipes';
 import { sortBy, type MarketItem } from '../../agentura/lib/marketItems';
 
-import { TileCard, type TileTone } from './TileCard';
-
-const FALLBACK_TONE: TileTone = {
-  tile: 'bg-grey-50 dark:bg-grey-800/40',
-  icon: 'text-secondary-600 dark:text-secondary-400',
-  title: 'text-foreground-heading',
-  desc: 'text-muted-foreground',
-};
+/** Drei Reihen; der Rest auf Wunsch. */
+const SHOWN = 6;
 
 /**
- * „Deine Rezepte" auf `/projekte`: alle Rezepte der Person — auch die ohne
+ * „Rezepte" auf `/projekte`: alle Rezepte der Person — auch die ohne
  * Projekt, dazu die in ihre Projekte geteilten und die aus dem Marktplatz
- * hinzugefügten. Dieselbe Kachel wie die Projekte darüber, nur etwas breiter.
+ * hinzugefügten, als Karten wie die Projekte.
  * Die Rezepte eines einzelnen Projekts stehen auf dessen Seite.
  */
 export function ProjekteRecipesSection() {
   const recipes = useMyRecipes();
   const { toRecipeItems, asLibrary, recipeActions, shareDialog } = useMarketCards();
-  const tone = getToolTheme('projekte') ?? FALLBACK_TONE;
   const byTitle = (entries: typeof recipes.own) => sortBy(entries, 'az', (e) => e.title);
 
   const items = [
@@ -36,7 +37,13 @@ export function ProjekteRecipesSection() {
 
   // Wie der Kopf der Grüneratoren-Übersicht: ein Icon-Knopf statt Text.
   const newButton = (
-    <Button asChild variant="ghost" size="icon" title="Neues Rezept">
+    <Button
+      asChild
+      variant="ghost"
+      size="icon-sm"
+      className={`-mr-2 ${overviewAction}`}
+      title="Neues Rezept"
+    >
       <Link to="/projekte/rezept/neu" aria-label="Neues Rezept">
         <PiPlus aria-hidden className="size-[18px]" />
       </Link>
@@ -44,10 +51,9 @@ export function ProjekteRecipesSection() {
   );
 
   return (
-    <section aria-label="Deine Rezepte" className="mt-xl">
-      <SectionHeader title="Deine Rezepte" actions={newButton} />
+    <OverviewSection title="Rezepte" actions={newButton}>
       {items.length > 0 ? (
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(240px,1fr))] sm:gap-4">
+        <OverviewGrid limit={SHOWN}>
           {items.map((item) => {
             const entry = item.entry;
             const actions = recipeActions(item);
@@ -73,32 +79,29 @@ export function ProjekteRecipesSection() {
               ),
             ].filter(Boolean);
             return (
-              <TileCard
+              <OverviewCard
                 key={`s-${entry.id ?? entry.mention}`}
                 href={`/agentura/rezept/${encodeURIComponent(entry.mention)}`}
                 title={entry.title}
-                tone={tone}
-                badge={<span className="text-lg">{entry.icon}</span>}
-                // „Rezept" stünde auf jeder Kachel; die Herkunft sagt mehr.
-                meta={entry.shareLabel ? [entry.shareLabel] : []}
-                description={entry.description}
+                badge={<OverviewIcon icon={PiNotebook} />}
+                detail={[entry.shareLabel, entry.description]}
                 onDelete={actions.onDelete}
                 menu={menu.length > 0 ? menu : null}
               />
             );
           })}
-        </div>
+        </OverviewGrid>
       ) : (
         // „Noch keine" nur aus einer bestätigt leeren Liste.
-        <p className="m-0 py-md text-sm text-grey-500 dark:text-grey-400">
+        <WidgetNote>
           {recipes.failed
             ? 'Deine Rezepte konnten nicht geladen werden.'
             : !recipes.settled
               ? 'Rezepte werden geladen…'
               : 'Noch keine Rezepte. Ein Rezept hält fest, wie eine Textsorte gelingt – du kannst es allein nutzen oder in Projekte teilen.'}
-        </p>
+        </WidgetNote>
       )}
       {shareDialog}
-    </section>
+    </OverviewSection>
   );
 }

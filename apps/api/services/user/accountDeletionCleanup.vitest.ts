@@ -117,6 +117,8 @@ vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }
 vi.mock('../startSuggestions/cache.js', () => ({ forgetStartSuggestions }));
 const removeUserOriginals = vi.fn(async () => undefined);
 vi.mock('../document-services/documentOriginals.js', () => ({ removeUserOriginals }));
+const deleteAudioOfUser = vi.fn(async () => undefined);
+vi.mock('../meetings/meetingAudio.js', () => ({ deleteAudioOfUser }));
 vi.mock('../../config/env.js', () => ({ env }));
 vi.mock('../../config/nango.js', () => ({
   getNango: () => ({ listConnections, deleteConnection }),
@@ -284,6 +286,7 @@ describe('cleanUpBeforeProfileDelete', () => {
   it('removes the kept upload originals of the person', async () => {
     await cleanUpBeforeProfileDelete('user-1');
     expect(removeUserOriginals).toHaveBeenCalledWith('user-1');
+    expect(deleteAudioOfUser).toHaveBeenCalledWith('user-1');
   });
 
   it('reports a failing originals cleanup and still finishes', async () => {

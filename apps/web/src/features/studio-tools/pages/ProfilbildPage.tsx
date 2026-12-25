@@ -29,6 +29,7 @@ import { hasProfilbildHandoffMarker, takeProfilbildHandoff } from '../profilbild
 import { parseProfilbildAssetParams } from '../utils/galleryAsset';
 
 import { cn } from '@/utils/cn';
+import { isEmbedded } from '@/utils/platform';
 
 const TITLE = 'Profilbild';
 const DESCRIPTION = 'Freistellen und Hintergrund per Klick wechseln';
@@ -215,12 +216,14 @@ const ProfilbildPage = () => {
   if (reopenToken && (reopened.isPending || reopened.isError))
     return (
       <div className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
-        <header className="flex flex-none items-center gap-2 pt-1.5 pr-4 pb-2.5 pl-14 md:h-[72px] md:border-b md:border-border md:px-6 md:py-0 lg:px-8">
-          <ToolBackLink to="/workplace" label="Zurück zum Workplace" />
-          <h1 className="m-0 text-[22px] font-semibold text-foreground-heading md:text-2xl">
-            {TITLE}
-          </h1>
-        </header>
+        {isEmbedded() ? null : (
+          <header className="flex flex-none items-center gap-2 pt-1.5 pr-4 pb-2.5 pl-14 md:h-[72px] md:border-b md:border-border md:px-6 md:py-0 lg:px-8">
+            <ToolBackLink to="/workplace" label="Zurück zum Workplace" />
+            <h1 className="m-0 text-[22px] font-semibold text-foreground-heading md:text-2xl">
+              {TITLE}
+            </h1>
+          </header>
+        )}
         <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-md bg-background-alt p-6">
           {reopened.isPending ? (
             <ToolProcessing imageUrl={null} label="Profilbild wird geladen …" />

@@ -28,7 +28,7 @@ import {
   previewWolkeFolder,
 } from '../../services/notebook/notebookWolkeAttach.js';
 import {
-  DELIVERY_LABELS_DE,
+  deliveryLabel,
   describeRecurrence,
   formatNextRun,
 } from '../../services/recurringTasks/recurringTaskLabels.js';
@@ -50,11 +50,13 @@ import { listMcpWolkeRoots, NO_MCP_CONNECTION } from './wolkeTools.js';
 
 import type { AttachWolkeFolderResult } from '../../services/notebook/notebookWolkeAttach.js';
 
-async function findLiveDocument(id: string): Promise<{ title: string; created_by: string } | null> {
+async function findLiveDocument(
+  id: string
+): Promise<{ title: string; created_by: string; document_subtype: string | null } | null> {
   const rows = (await getPostgresInstance().query(
-    'SELECT title, created_by FROM collaborative_documents WHERE id = $1 AND is_deleted = false',
+    'SELECT title, created_by, document_subtype FROM collaborative_documents WHERE id = $1 AND is_deleted = false',
     [id]
-  )) as { title: string; created_by: string }[];
+  )) as { title: string; created_by: string; document_subtype: string | null }[];
   return rows[0] ?? null;
 }
 
@@ -263,19 +265,51 @@ export async function addGroupTextMcp(
   return { ok: true, note: `„${title}" liegt jetzt im Projekt „${group.name}".` };
 }
 
-export async function shareDocToGroupMcp(
+/** What `shareToGroupMcp` shares: a document (`documents`) or a board (`boards_tasks_write`). */
+interface ShareTarget {
+  action: 'share_to_group' | 'share_board';
+  idArg: 'id' | 'boardId';
+  /** Only rows of this subtype count; `null` takes any collaborative document. */
+  subtype: 'boards' | null;
+  missingId: string;
+  notFound: string;
+}
+
+const SHARE_DOC: ShareTarget = {
+  action: 'share_to_group',
+  idArg: 'id',
+  subtype: null,
+  missingId: 'share_to_group braucht eine Dokument-id (aus list).',
+  notFound: 'Dokument nicht gefunden oder kein Zugriff.',
+};
+
+const SHARE_BOARD: ShareTarget = {
+  action: 'share_board',
+  idArg: 'boardId',
+  subtype: 'boards',
+  missingId: 'share_board braucht eine boardId (aus list_boards).',
+  notFound: 'Board nicht gefunden oder kein Zugriff.',
+};
+
+async function shareToGroupMcp(
   userId: string,
-  args: Record<string, unknown>
+  args: Record<string, unknown>,
+  target: ShareTarget
 ): Promise<ToolResult> {
-  const id = typeof args.id === 'string' ? args.id : null;
+  const rawId = args[target.idArg];
+  const id = typeof rawId === 'string' ? rawId : null;
   const groupName = typeof args.groupName === 'string' ? args.groupName.trim() : '';
   const permission = args.permission === 'editor' ? 'editor' : 'viewer';
-  if (!id) return { error: 'share_to_group braucht eine Dokument-id (aus list).' };
-  if (!groupName) return { error: 'share_to_group braucht groupName.' };
+  if (!id) return { error: target.missingId };
+  if (!groupName) return { error: `${target.action} braucht groupName.` };
 
   const doc = await findLiveDocument(id);
-  if (!doc || doc.created_by !== userId) {
-    return { error: 'Dokument nicht gefunden oder kein Zugriff.' };
+  if (
+    !doc ||
+    doc.created_by !== userId ||
+    (target.subtype && doc.document_subtype !== target.subtype)
+  ) {
+    return { error: target.notFound };
   }
 
   // Only member groups — findGroups also returns public groups with empty role.
@@ -286,7 +320,7 @@ export async function shareDocToGroupMcp(
   if (args.confirm !== true) {
     return {
       needsConfirmation: true,
-      note: `„${doc.title}" mit dem Projekt „${group.name}" teilen (${permission === 'editor' ? 'Bearbeiten' : 'Nur lesen'})? Frage die Person und rufe share_to_group erst mit confirm=true erneut auf.`,
+      note: `„${doc.title}" mit dem Projekt „${group.name}" teilen (${permission === 'editor' ? 'Bearbeiten' : 'Nur lesen'})? Frage die Person und rufe ${target.action} erst mit confirm=true erneut auf.`,
     };
   }
 
@@ -303,6 +337,20 @@ export async function shareDocToGroupMcp(
   } catch (err) {
     return { error: toUserFacingMessage(err, 'Teilen fehlgeschlagen.') };
   }
+}
+
+export function shareDocToGroupMcp(
+  userId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult> {
+  return shareToGroupMcp(userId, args, SHARE_DOC);
+}
+
+export function shareBoardToGroupMcp(
+  userId: string,
+  args: Record<string, unknown>
+): Promise<ToolResult> {
+  return shareToGroupMcp(userId, args, SHARE_BOARD);
 }
 
 // ---------------------------------------------------------------------------
@@ -352,7 +400,7 @@ async function previewOrError(
     if (roots.length === 0) return { error: NO_MCP_CONNECTION };
     if (folder.connectionId && !roots.some((r) => r.connectionId === folder.connectionId)) {
       return {
-        error: `Die Wolke-Verbindung "${folder.connectionId}" ist nicht für MCP freigegeben. Freigegebene Verbindungen nennt wolke_dateien action="list_connections"; freigeben kann nur die Person unter Einstellungen → Wolke („Über MCP abrufbar") — sag ihr das.`,
+        error: `Die Wolke-Verbindung "${folder.connectionId}" ist nicht für MCP freigegeben. Freigegebene Verbindungen nennt wolke_dateien action="list_connections"; freigeben kann nur die Person unter Einstellungen → Wolke („KI-Apps") — sag ihr das.`,
       };
     }
     return await previewWolkeFolder(
@@ -579,6 +627,8 @@ export async function createRecurringTaskMcp(
     instruction: args.instruction,
     recurrence: args.recurrence,
     ...(args.delivery !== undefined ? { delivery: args.delivery } : {}),
+    ...(args.continueThread !== undefined ? { continueThread: args.continueThread } : {}),
+    ...(args.continueThread === true ? { delivery: 'thread' } : {}),
     ...(args.emailNotify !== undefined ? { emailNotify: args.emailNotify } : {}),
     agentIdentifier,
     timezone:
@@ -596,7 +646,7 @@ export async function createRecurringTaskMcp(
   }
   const body = validated.data;
   const takt = describeRecurrence(body.recurrence);
-  const zustellung = DELIVERY_LABELS_DE[body.delivery];
+  const zustellung = deliveryLabel(body);
   if (args.confirm !== true) {
     return {
       needsConfirmation: true,

@@ -45,12 +45,12 @@
       "label": "Erinnerungen"
     },
     {
-      "value": "briefe",
-      "label": "Briefe"
+      "value": "modelle",
+      "label": "KI-Modelle"
     },
     {
       "value": "reisekosten",
-      "label": "Reisekosten"
+      "label": "Reisen & Briefe"
     },
     {
       "value": "konnektoren",
@@ -59,10 +59,6 @@
     {
       "value": "wolke",
       "label": "Wolke & Grüne Tools"
-    },
-    {
-      "value": "websites",
-      "label": "Meine Websites"
     },
     {
       "value": "nutzung",
@@ -124,6 +120,11 @@
       "title": "Einwilligung in die KI-Verarbeitung",
       "description": "Ausdrückliche Einwilligung nach Art. 9 DSGVO, weil sich aus deinen Eingaben politische Meinungen ergeben können"
     },
+    "datenschutz.sharepic-qualitaet": {
+      "tab": "datenschutz",
+      "title": "Sharepics zur Qualitätskontrolle",
+      "description": "Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien"
+    },
     "datenschutz.export": {
       "tab": "datenschutz",
       "title": "Daten exportieren",
@@ -167,7 +168,7 @@
     "allgemein.touren": {
       "tab": "allgemein",
       "title": "Einführungs-Touren zurücksetzen",
-      "description": "Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen und das Sharepic-Studio beim nächsten Öffnen wieder an."
+      "description": "Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen, Projekte und das Sharepic-Studio beim nächsten Öffnen wieder an."
     },
     "allgemein.geplanteAufgaben": {
       "tab": "allgemein",
@@ -184,10 +185,15 @@
       "title": "Papierkorb",
       "description": "Gelöschte Inhalte 30 Tage lang wiederherstellen oder vorher endgültig löschen"
     },
+    "konto.profilbild": {
+      "tab": "konto",
+      "title": "Profilbild",
+      "description": "Dein Friend oder ein eigenes Bild. So sehen dich andere in Projekten, Boards und Kommentaren."
+    },
     "friends.avatar": {
       "tab": "friends",
-      "title": "Dein Profilbild",
-      "description": "Wer dich in Chats, Projekten und Kommentaren vertritt"
+      "title": "Dein Friend",
+      "description": "Begleitet dich durch den Grünerator. Ohne eigenes Profilbild ist er auch dein Profilbild."
     },
     "reisekosten.angaben": {
       "tab": "reisekosten",
@@ -204,6 +210,11 @@
       "title": "Deine Abrechnungen",
       "description": "Alle gespeicherten Abrechnungen, auch die im Chat erstellten"
     },
+    "reisekosten.briefkoepfe": {
+      "tab": "reisekosten",
+      "title": "Briefköpfe",
+      "description": "Absender, Versandweg und eigenes Briefpapier für den PDF-Export von Briefen"
+    },
     "erinnerungen.gedaechtnis": {
       "tab": "erinnerungen",
       "title": "Gedächtnis",
@@ -214,10 +225,25 @@
       "title": "Von selbst merken",
       "description": "Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen."
     },
-    "tagesbriefing.schalter": {
-      "tab": "allgemein",
-      "title": "Tagesbriefing im Chat",
-      "description": "Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages als neuer Chat eine kurze Übersicht: deine offenen Aufgaben, Schlagzeilen aus Partei und Welt mit Quelle, woran du zuletzt gearbeitet hast, und Ideen für heute."
+    "modelle.standard": {
+      "tab": "modelle",
+      "title": "Standardmodell",
+      "description": "Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst."
+    },
+    "modelle.stufen": {
+      "tab": "modelle",
+      "title": "Stufen",
+      "description": "Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung."
+    },
+    "modelle.sharepics": {
+      "tab": "modelle",
+      "title": "Sharepic-Modell",
+      "description": "Welches Modell deine Sharepics entwirft. Mistral 5 Flash ist die Vorgabe und meist schneller fertig."
+    },
+    "modelle.bilder": {
+      "tab": "modelle",
+      "title": "Bildmodell",
+      "description": "Womit der Grünerator Bilder malt, wenn du nichts anderes sagst."
     },
     "personalisierung.rollen": {
       "tab": "rollen",
@@ -532,7 +558,7 @@
       {
         "key": "daily_briefing",
         "label": "Tagesbriefing",
-        "description": "Deine Übersicht beim ersten Besuch des Tages",
+        "description": "Wenn Groala dir dein Briefing für den Tag schreibt",
         "group": "system"
       },
       {
@@ -548,6 +574,12 @@
         "group": "attention"
       },
       {
+        "key": "chatbot_attention",
+        "label": "Chatbot braucht dich",
+        "description": "Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben",
+        "group": "attention"
+      },
+      {
         "key": "video_ai_ready",
         "label": "KI-Schnitt fertig",
         "description": "Wenn dein KI-Schnitt zur Vorschau bereitsteht",
@@ -557,6 +589,18 @@
         "key": "video_ai_failed",
         "label": "KI-Schnitt fehlgeschlagen",
         "description": "Wenn ein KI-Schnitt nicht erstellt werden konnte",
+        "group": "system"
+      },
+      {
+        "key": "meeting_ready",
+        "label": "Meeting ausgewertet",
+        "description": "Wenn die Auswertung deines Meetings fertig ist",
+        "group": "system"
+      },
+      {
+        "key": "meeting_failed",
+        "label": "Meeting-Auswertung fehlgeschlagen",
+        "description": "Wenn ein Meeting nicht ausgewertet werden konnte",
         "group": "system"
       },
       {

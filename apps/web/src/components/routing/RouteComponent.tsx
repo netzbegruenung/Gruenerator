@@ -7,6 +7,9 @@ import PageLayout from '../common/Layout/PageLayout';
 import AppProviders from '../common/Providers/AppProviders';
 import { type PreloadableComponent, useRouteCache } from '../hooks/useRouteCache';
 
+import HomeRedirect from './HomeRedirect';
+import RequireAuth from './RequireAuth';
+
 import type { LayoutMode } from '../../config/routes';
 
 interface RouteComponentProps {
@@ -21,6 +24,7 @@ interface RouteConfig {
   component: React.LazyExoticComponent<React.ComponentType<unknown>>;
   withSharepic?: boolean;
   withForm?: boolean;
+  public?: boolean;
   fallback?: React.ReactNode;
 }
 
@@ -53,7 +57,9 @@ const RouteComponent = ({
       ? route.component // Bypassing useRouteCache for CollabEditorPage
       : (CachedComponent ?? route.component);
 
-  return (
+  const isPublic = route.public === true;
+
+  const page = (
     <AppProviders
       pathname={location.pathname}
       withSharepic={route.withSharepic}
@@ -66,6 +72,9 @@ const RouteComponent = ({
         // host supplies the chrome. `noChrome` is the only mode that renders
         // nothing but the page; `immersive` still mounts the sidebar.
         layoutMode={isEmbedded() ? 'noChrome' : layoutMode}
+        // The layout outlives the page. A fresh <main> between public and protected
+        // routes starts at the top and shows the route's own Suspense fallback.
+        mainKey={isPublic ? 'public' : 'protected'}
       >
         <Suspense fallback={route.fallback ?? <div />}>
           <ComponentToRender key={path} darkMode={darkMode} />
@@ -73,6 +82,11 @@ const RouteComponent = ({
       </PageLayout>
     </AppProviders>
   );
+
+  // The marketing startpage: public, but members are sent on to their start page.
+  if (path === '/' || path === '/startseite') return <HomeRedirect>{page}</HomeRedirect>;
+
+  return <RequireAuth isPublic={isPublic}>{page}</RequireAuth>;
 };
 
 export default RouteComponent;

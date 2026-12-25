@@ -237,7 +237,7 @@ updates:
     #
     # Minor and patch bumps of the other 56 still come through, which is where
     # the real security value is. A MAJOR — of a transitive or of a direct
-    # dependency (fastapi, spacy, pydantic, uvicorn, orjson) — is a deliberate
+    # dependency (fastapi, spacy, pydantic, uvicorn) — is a deliberate
     # recompile, not a line edit:
     #   uv pip compile pyproject.toml -o requirements.txt
     #   uv pip compile pyproject.toml --extra dev -o requirements-dev.txt

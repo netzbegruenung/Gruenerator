@@ -17,6 +17,7 @@ import { TOOL_HINT } from '../../studio-tools/components/ToolUi';
 import { iconMaskUrl } from './stickerElementImages';
 
 import { cn } from '@/utils/cn';
+import { resolveApiAssetUrl } from '@/utils/platform';
 
 /** What the picker hands to the stage. */
 export type StickerElementPick =
@@ -129,10 +130,12 @@ export function StickerElementPicker({
                 type="button"
                 aria-label={`Emoji ${e.label} hinzufügen`}
                 title={e.label}
-                onClick={() => onPick({ kind: 'emoji', src: e.src, label: e.label })}
+                onClick={() =>
+                  onPick({ kind: 'emoji', src: resolveApiAssetUrl(e.src), label: e.label })
+                }
                 className={TILE}
               >
-                <img src={e.src} alt="" loading="lazy" className="size-7" />
+                <img src={resolveApiAssetUrl(e.src)} alt="" loading="lazy" className="size-7" />
               </button>
             ))
           : icons.map((icon) => (

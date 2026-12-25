@@ -5,6 +5,7 @@ import {
 } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { type MediaItem } from '@gruenerator/shared/media-library';
+import { Announcer } from '@gruenerator/ui';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
@@ -304,6 +305,7 @@ function renderPage(route = '/studio') {
         path="/studio"
         element={
           <>
+            <Announcer />
             <WorkplacePage />
             <Where />
           </>
@@ -328,7 +330,7 @@ beforeEach(() => {
 });
 
 describe('WorkplacePage', () => {
-  it('shows the format strip and the library under one page heading', async () => {
+  it('shows the formats and the library under one page heading', async () => {
     serve();
     const { container } = renderPage();
 
@@ -340,31 +342,12 @@ describe('WorkplacePage', () => {
       'href',
       '/studio/sharepic/neu?format=post-portrait'
     );
-    expect(tiles.getByRole('link', { name: /Story/ })).toHaveAttribute(
-      'href',
-      '/studio/sharepic/neu?format=story-portrait'
-    );
-    expect(tiles.getByRole('link', { name: /Newsletter-Header/ })).toHaveAttribute(
-      'href',
-      '/studio/sharepic/neu?format=newsletter-header'
-    );
-    expect(tiles.getByRole('link', { name: 'Video-Editor' })).toHaveAttribute(
-      'href',
-      '/studio/videoeditor'
-    );
-    expect(tiles.queryByRole('link', { name: 'KI-Schnitt' })).toBeNull();
-    expect(tiles.getByRole('link', { name: /Auto-Untertitel/ })).toBeInTheDocument();
-    for (const name of [
-      /Dokument/,
-      /Tabelle/,
-      /^Board/,
-      /Whiteboard/,
-      /PDF öffnen/,
-      /Importieren/,
-    ]) {
-      expect(tiles.getByRole('button', { name })).toBeInTheDocument();
+    expect(tiles.getByRole('link', { name: 'Video' })).toHaveAttribute('href', '/video');
+    expect(tiles.getByRole('button', { name: 'Dokument' })).toBeInTheDocument();
+    for (const name of [/^Social Media/, /^Profilbild & Sticker/, /^Office/, /^Weitere/]) {
+      expect(tiles.getByRole('button', { name })).toHaveAttribute('aria-expanded', 'false');
     }
-    expect(tiles.queryByRole('link', { name: /Flyer|A4|Plakat/ })).toBeNull();
+    expect((await library()).getByRole('button', { name: 'Importieren' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Sticker & Hintergründe' })).toHaveAttribute(
       'href',
       '/studio/sticker'
@@ -374,6 +357,50 @@ describe('WorkplacePage', () => {
     expect(screen.getByRole('button', { name: 'Rede' })).toBeInTheDocument();
     expect(screen.getByText(/^Video · /)).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('follows the server: its tiles and sections, a tile this build does not know as a link', async () => {
+    serve();
+    server.use(
+      http.get(`${API}/workplace`, () =>
+        HttpResponse.json({
+          sections: ['library', 'formats', 'kommt-spaeter'],
+          tiles: [
+            {
+              id: 'story',
+              title: 'Instagram-Story',
+              detail: '9:16',
+              ratio: [9, 16],
+              href: '/studio/sharepic/neu?format=story-portrait',
+              embeddable: true,
+            },
+            {
+              id: 'flyer-2027',
+              title: 'Flyer',
+              detail: 'A5',
+              ratio: [148, 210],
+              href: '/studio/flyer/neu',
+              embeddable: false,
+            },
+          ],
+        })
+      )
+    );
+    renderPage();
+
+    const formats = within(await screen.findByRole('navigation', { name: 'Neu erstellen' }));
+    expect(await formats.findByRole('link', { name: 'Flyer' })).toHaveAttribute(
+      'href',
+      '/studio/flyer/neu'
+    );
+    expect(formats.queryByRole('link', { name: 'Instagram-Beitrag' })).toBeNull();
+    // „Deine Inhalte" now comes before the formats; the Vorlagen sections are gone.
+    const library = screen.getByRole('heading', { level: 2, name: 'Deine Inhalte' });
+    expect(
+      library.compareDocumentPosition(screen.getByRole('navigation', { name: 'Neu erstellen' })) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+    expect(screen.queryByRole('region', { name: 'Vorlagen durchsuchen' })).toBeNull();
   });
 
   it('offers the kinds of Vorlagen the catalogue holds', async () => {
@@ -398,7 +425,8 @@ describe('WorkplacePage', () => {
     const user = userEvent.setup();
     renderPage();
 
-    await user.click(screen.getByRole('button', { name: /Whiteboard/ }));
+    await user.click(screen.getByRole('button', { name: /^Office/ }));
+    await user.click(await screen.findByRole('button', { name: 'Whiteboard' }));
     expect(await screen.findByText('Whiteboard-Editor')).toBeInTheDocument();
   });
 
@@ -443,11 +471,55 @@ describe('WorkplacePage', () => {
     renderPage();
     await screen.findByRole('button', { name: 'Bild a' });
 
-    await user.type(screen.getByRole('searchbox', { name: 'Workplace durchsuchen' }), 'rede');
+    await user.type(screen.getByRole('searchbox', { name: 'Format oder Inhalt suchen' }), 'rede');
 
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Bild a' })).toBeNull());
     expect(listQueries.at(-1)?.get('search')).toBe('rede');
     expect(screen.getByRole('button', { name: 'Rede' })).toBeInTheDocument();
+  });
+
+  it('puts matching formats in place of the groups while typing', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderPage();
+    const field = screen.getByRole('searchbox', { name: 'Format oder Inhalt suchen' });
+
+    await user.type(field, 'insta');
+    const results = within(screen.getByRole('list', { name: 'Passende Formate' }));
+    expect(results.getAllByRole('link').map((link) => link.textContent)).toEqual([
+      'Instagram-Beitrag',
+      'Instagram-Story',
+    ]);
+    await waitFor(() =>
+      expect(document.querySelector('[data-announcer="polite"]')).toHaveTextContent(
+        '2 Formate gefunden'
+      )
+    );
+    expect(screen.queryByRole('heading', { name: 'Für dich' })).toBeNull();
+
+    await user.clear(field);
+    await user.type(field, 'xyz');
+    expect(
+      screen.getByText('Kein Format gefunden. Drück Enter, um deine Inhalte zu durchsuchen.')
+    ).toBeInTheDocument();
+
+    await user.clear(field);
+    expect(screen.getByRole('heading', { name: 'Für dich' })).toBeInTheDocument();
+  });
+
+  it('goes on to the own content on Enter', async () => {
+    serve();
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('button', { name: 'Bild a' });
+
+    await user.type(
+      screen.getByRole('searchbox', { name: 'Format oder Inhalt suchen' }),
+      'rede{Enter}'
+    );
+
+    expect(screen.getByRole('heading', { name: 'Deine Inhalte' })).toHaveFocus();
+    await waitFor(() => expect(listQueries.at(-1)?.get('search')).toBe('rede'));
   });
 
   it('says so and offers the way back when a filter finds nothing', async () => {

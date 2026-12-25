@@ -1,36 +1,47 @@
-import { Navigate, Outlet, useLocation } from 'react-router-dom';
+import { type ReactNode } from 'react';
+import { Navigate, useLocation } from 'react-router-dom';
 
 import { useAuthBootstrap } from '../../hooks/useAuthBootstrapped';
 import { useAuthStore } from '../../stores/authStore';
 
 import AuthSplash from './AuthSplash';
 
+interface RequireAuthProps {
+  /** The route opted out of login (`public: true` in `config/routes.ts`). */
+  isPublic: boolean;
+  children: ReactNode;
+}
+
 /**
  * The single auth gate for the whole app.
  *
+ *   - public route        → children            (guests and members alike)
  *   - !bootstrapped       → <AuthSplash />     (we don't know yet)
- *   - authenticated       → <Outlet />         (render the protected route)
+ *   - authenticated       → children            (render the protected route)
  *   - guest (probe ok)    → /login?redirectTo=<current>
  *   - guest (probe error) → <AuthSplash />     (server unreachable — don't bounce)
  *
- * Public routes (marketing startpage, legal pages, login UI, shares) bypass
- * this guard entirely — they are mounted bare in `App.tsx`. The list of
- * public routes is `routes.filter((r) => r.public)` from `config/routes.ts`.
+ * Public routes (legal pages, login UI, shares) pass through this component
+ * too instead of being mounted bare: with the same component around every page,
+ * React keeps the layout inside mounted when moving between a public and a
+ * protected route (Workplace ↔ `/office/:id`).
  *
  * Both the bootstrap signal AND `isAuthenticated` are read from the single
  * `authStatus` React Query via `useAuthBootstrap()`, not from a mirrored
  * Zustand flag — see that hook for why. `isLoggingOut` stays on the store: it
  * is a transient action-flag, not a cached truth.
  */
-const RequireAuth = () => {
+const RequireAuth = ({ isPublic, children }: RequireAuthProps) => {
   const isLoggingOut = useAuthStore((s) => s.isLoggingOut);
   const { isBootstrapped, isError, isAuthenticated } = useAuthBootstrap();
   const location = useLocation();
 
+  if (isPublic) return children;
+
   // During logout the store may momentarily show authenticated from stale
-  // cache before clearAuth runs. Render the outlet so the logout flow can
+  // cache before clearAuth runs. Render the page so the logout flow can
   // complete its own navigation to `/`.
-  if (isLoggingOut) return <Outlet />;
+  if (isLoggingOut) return children;
 
   if (!isBootstrapped) return <AuthSplash />;
 
@@ -47,7 +58,7 @@ const RequireAuth = () => {
     return <Navigate to={`/login?redirectTo=${encodeURIComponent(currentPath)}`} replace />;
   }
 
-  return <Outlet />;
+  return children;
 };
 
 export default RequireAuth;

@@ -23,18 +23,6 @@ export interface DipFundstelle {
   datum?: string;
 }
 
-export interface DipPlenarprotokollText {
-  id: string;
-  dokumentnummer: string;
-  wahlperiode?: number;
-  herausgeber?: string;
-  datum?: string;
-  titel?: string;
-  aktualisiert?: string;
-  fundstelle?: DipFundstelle;
-  text?: string;
-}
-
 export interface DipUrheber {
   titel?: string;
   einbringer?: boolean;

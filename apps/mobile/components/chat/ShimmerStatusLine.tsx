@@ -1,11 +1,15 @@
+import { useAuiState } from '@assistant-ui/react-native';
+import { friendForAgent } from '@gruenerator/shared/agents';
 import { StyleSheet, View } from 'react-native';
 
 import { chatType, spacing } from '../../theme';
 
+import { FriendLoadingIcon } from './FriendLoadingIcon';
 import { GrueneratorLoadingIcon } from './GrueneratorLoadingIcon';
 import { ShimmerText } from './ShimmerText';
 
 import type { Theme } from '../../theme/colors';
+import type { ChatMessageMetadata } from '@gruenerator/chat';
 
 /**
  * "Something is happening" — the spinning cog plus a shimmering label.
@@ -21,9 +25,18 @@ import type { Theme } from '../../theme/colors';
  * shows as a jump.
  */
 export function ShimmerStatusLine({ label, theme }: { label: string; theme: Theme }) {
+  // A friend's chat waits with the friend's animal instead of the cog.
+  const friend = useAuiState((s) => {
+    const custom = s.message.metadata.custom as ChatMessageMetadata | undefined;
+    return friendForAgent(custom?.agentId);
+  });
   return (
     <View style={styles.row}>
-      <GrueneratorLoadingIcon size={18} color={theme.textGreen} loading />
+      {friend ? (
+        <FriendLoadingIcon friendId={friend.id} size={24} />
+      ) : (
+        <GrueneratorLoadingIcon size={18} color={theme.textGreen} loading />
+      )}
       <ShimmerText
         mutedColor={theme.textSecondary}
         brightColor={theme.text}

@@ -10,6 +10,7 @@ import type {
   SearchImage,
   StreamMetadata,
 } from '../hooks/useChatGraphStream';
+import type { ElicitationCard } from '../lib/mcpElicitation';
 import type { Citation as RawCitation, Source, LinkConfig } from '../runtime/NotebookModelAdapter';
 import type { CodeArtifact } from '../stores/artifactLiveStore';
 import type {
@@ -37,6 +38,15 @@ export interface ConfirmActionData {
   confirmLabel: string;
   cancelLabel: string;
   threadId: string;
+  /**
+   * Serverseitig persistierter Entscheidungsstand (#6838) — nur auf der
+   * Reload-Hälfte gesetzt (aus `chat_messages.tool_results.confirmActions`),
+   * nie auf der Live-SSE-Karte. Der Session-Store hat Vorrang, solange er
+   * einen Eintrag kennt; danach rendert die Karte aus diesem Feld.
+   */
+  status?: 'open' | 'confirmed' | 'rejected' | 'expired';
+  /** Ergebnis-Link einer bestätigten Karte (Reload-Hälfte, #6838). */
+  resultUrl?: string | null;
 }
 
 export type DocumentCreatedData = DocumentCreatedEvent;
@@ -74,6 +84,8 @@ export type ChatMessageMetadata = {
   followUpSuggestions?: string[];
   /** All confirm cards of the answer, in arrival order (one per actionId). */
   confirmActions?: ConfirmActionData[];
+  /** Questions of connected servers in this answer, open or settled. Not persisted. */
+  elicitations?: ElicitationCard[];
   createdDocument?: DocumentCreatedData;
   /** Turn was interrupted mid-stream (row still status='streaming' on reload);
    *  the partial text renders normally plus a subtle marker. */

@@ -19,6 +19,7 @@ import {
   SITE_THEME_CONTENT_MAX_LENGTH,
 } from './richtext.js';
 import { siteClaimSchema } from './siteClaim.js';
+import { isUnsplashPhotoUrl } from './unsplash.js';
 import { localeSchema, type SupportedLocale } from './userProfile.js';
 
 export const SITE_HANDLE_MIN = 3;
@@ -38,6 +39,8 @@ export const RESERVED_SITE_HANDLES: readonly string[] = [
   'ftp',
   'blog',
   'shop',
+  'bot',
+  'chatbots',
   'test',
   'dev',
   'staging',
@@ -90,6 +93,8 @@ export const SITE_TITLE_MAX = 120;
 export const SITE_TAGLINE_MAX = 200;
 export const SITE_SECTION_TITLE_MAX = 120;
 export const SITE_ACTION_TEXT_MAX = 80;
+/** The page head's short lines: the line above the name and the greeting before it. */
+export const SITE_HERO_LINE_MAX = 80;
 export const SITE_URL_MAX = 500;
 export const SITE_THEMES_MAX = 6;
 export const SITE_TEXT_MAX_LENGTH = 6000;
@@ -174,21 +179,60 @@ export function readSiteVariant(theme: string | null): SiteVariant {
  * so the renderer no longer reads this. Stored rows and site docs still carry it (F0), so it
  * stays readable.
  */
+/** Longest label a person may give a menu entry. */
+export const SITE_NAV_LABEL_MAX = 30;
+
+/**
+ * The header menu's settings, all optional: absent means today's menu (default labels, every
+ * entry shown, contact as the highlighted button). Entry keys: a section type (`about`,
+ * `themes`, `actions`, `contact`) on a one-pager, a page id on a site with further pages,
+ * `blog` for the blog; `contact` is the contact button on either.
+ */
+export const siteNavSchema = z.object({
+  labels: z.record(z.string().max(64), z.string().max(SITE_NAV_LABEL_MAX)).optional(),
+  hidden: z.array(z.string().max(64)).max(40).optional(),
+  contactHighlight: z.boolean().optional(),
+});
+export type SiteNav = z.infer<typeof siteNavSchema>;
+
+/** Nothing set: the menu reads as before, so the settings are left out of the row. */
+export function compactSiteNav(nav: SiteNav | null | undefined): SiteNav | null {
+  if (!nav) return null;
+  const labels = Object.fromEntries(
+    Object.entries(nav.labels ?? {}).filter(([, label]) => label.trim() !== '')
+  );
+  const out: SiteNav = {
+    ...(Object.keys(labels).length > 0 ? { labels } : {}),
+    ...(nav.hidden && nav.hidden.length > 0 ? { hidden: nav.hidden } : {}),
+    ...(nav.contactHighlight === false ? { contactHighlight: false } : {}),
+  };
+  return Object.keys(out).length > 0 ? out : null;
+}
+
 export const siteHeaderStyleSchema = z.enum(['weiss', 'farbig']);
 export type SiteHeaderStyle = z.infer<typeof siteHeaderStyleSchema>;
 export const DEFAULT_SITE_HEADER_STYLE: SiteHeaderStyle = 'weiss';
 
 /**
- * Hero layout: portrait beside the text, the portrait as a full-bleed backdrop, or the portrait
- * full-bleed with the text on a card. Absent means portrait.
+ * Hero layout: portrait beside the text, the portrait as a full-bleed backdrop, the portrait
+ * full-bleed with the text on a light card reaching into the page below, or the portrait
+ * full-bleed with each text line on a bar of its own. Absent means portrait. Older readers parse
+ * an unknown layout leniently (portrait), so a new value is additive.
  */
-export const siteHeroLayoutSchema = z.enum(['portrait', 'vollbild', 'karte']);
+export const siteHeroLayoutSchema = z.enum(['portrait', 'vollbild', 'karte', 'balken']);
 export type SiteHeroLayout = z.infer<typeof siteHeroLayoutSchema>;
 export const DEFAULT_SITE_HERO_LAYOUT: SiteHeroLayout = 'portrait';
 
 /** The layouts that fill the hero with the portrait; the only ones that show the claim. */
+/**
+ * The size of one claim line, chosen in the editor. Absent means automatic: set by the line's
+ * length and the look (`claimLineSize` in sites-design).
+ */
+export const siteClaimSizeSchema = z.enum(['klein', 'mittel', 'gross']);
+export type SiteClaimSize = z.infer<typeof siteClaimSizeSchema>;
+
 export function isPhotoHeroLayout(layout: SiteHeroLayout | undefined): boolean {
-  return layout === 'vollbild' || layout === 'karte';
+  return layout === 'vollbild' || layout === 'karte' || layout === 'balken';
 }
 
 /**
@@ -211,6 +255,15 @@ export const DEFAULT_SITE_IMAGE_POSITION: SiteImagePosition = 'rechts';
 export const siteCardColumnsSchema = z.union([z.literal(2), z.literal(3)]);
 export type SiteCardColumns = z.infer<typeof siteCardColumnsSchema>;
 
+/** How many articles the block „Neueste Artikel“ shows. */
+export const sitePostsCountSchema = z.union([z.literal(3), z.literal(6)]);
+export type SitePostsCount = z.infer<typeof sitePostsCountSchema>;
+/** Slug of a blog category (`site_terms.slug`); the block then shows only its articles. */
+export const sitePostsCategorySchema = z
+  .string()
+  .max(80)
+  .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
+
 // ── Page blocks ─────────────────────────────────────────────────────────────
 
 /** A block or item id: stored with the page, so a copy or a concurrent move keeps its identity. */
@@ -232,6 +285,8 @@ export const siteBlockTypeSchema = z.enum([
   'highlights',
   'faq',
   'milestones',
+  'posts',
+  'chat',
 ]);
 export type SiteBlockType = z.infer<typeof siteBlockTypeSchema>;
 
@@ -265,6 +320,8 @@ export const SITE_BLOCK_TYPES = [
   { type: 'faq', max: null, itemMax: SITE_FAQ_MAX, pinned: false },
   { type: 'actions', max: null, itemMax: SITE_ACTIONS_MAX, pinned: false },
   { type: 'callout', max: null, itemMax: null, pinned: false },
+  { type: 'posts', max: 1, itemMax: null, pinned: false },
+  { type: 'chat', max: 1, itemMax: null, pinned: false },
   { type: 'socialFeed', max: 1, itemMax: null, pinned: false },
   { type: 'contact', max: 1, itemMax: null, pinned: false },
 ] as const satisfies readonly {
@@ -312,10 +369,15 @@ export interface SiteBlockFields {
   headingBar: z.ZodOptional<z.ZodBoolean>;
   layout: z.ZodOptional<typeof siteHeroLayoutSchema>;
   claim: z.ZodOptional<typeof siteClaimSchema>;
+  claimSize: z.ZodOptional<typeof siteClaimSizeSchema>;
   /** A picture a block may go without (the text block's). */
   optionalImage: z.ZodOptional<z.ZodType<string>>;
+  /** A text up to `max` characters that falls back to a default while absent. */
+  optionalText: (max: number) => z.ZodOptional<z.ZodType<string>>;
   imagePosition: z.ZodOptional<typeof siteImagePositionSchema>;
   columns: z.ZodOptional<typeof siteCardColumnsSchema>;
+  postsCount: z.ZodOptional<typeof sitePostsCountSchema>;
+  postsCategory: z.ZodOptional<typeof sitePostsCategorySchema>;
 }
 
 export function siteBlockObjects(f: SiteBlockFields) {
@@ -326,7 +388,20 @@ export function siteBlockObjects(f: SiteBlockFields) {
     headingBar: f.headingBar,
   };
   return {
-    hero: z.object({ ...base, type: z.literal('hero'), layout: f.layout, claim: f.claim }),
+    hero: z.object({
+      ...base,
+      type: z.literal('hero'),
+      layout: f.layout,
+      claim: f.claim,
+      // A second claim line under the first, with its own size (shown apart on vollbild only).
+      claim2: f.claim,
+      claimSize: f.claimSize,
+      claim2Size: f.claimSize,
+      // Absent means the default text (party name, greeting, „Mitmachen“).
+      kicker: f.optionalText(SITE_HERO_LINE_MAX),
+      greeting: f.optionalText(SITE_HERO_LINE_MAX),
+      buttonLabel: f.optionalText(SITE_ACTION_TEXT_MAX),
+    }),
     about: z.object({
       ...base,
       type: z.literal('about'),
@@ -401,6 +476,8 @@ export function siteBlockObjects(f: SiteBlockFields) {
     themes: z.object({
       ...base,
       type: z.literal('themes'),
+      // Absent means the default heading („Meine Themen“).
+      title: f.optionalText(SITE_SECTION_TITLE_MAX),
       columns: f.columns,
       items: f.items(
         z.object({
@@ -416,6 +493,8 @@ export function siteBlockObjects(f: SiteBlockFields) {
     actions: z.object({
       ...base,
       type: z.literal('actions'),
+      // Absent means the default heading („Mach mit“).
+      title: f.optionalText(SITE_SECTION_TITLE_MAX),
       columns: f.columns,
       items: f.items(
         z.object({
@@ -427,6 +506,24 @@ export function siteBlockObjects(f: SiteBlockFields) {
         }),
         SITE_ACTIONS_MAX
       ),
+    }),
+    posts: z.object({
+      ...base,
+      type: z.literal('posts'),
+      title: f.sectionTitle,
+      // The link to all articles; absent means the default („Alle Artikel“).
+      linkLabel: f.optionalText(SITE_ACTION_TEXT_MAX),
+      count: f.postsCount,
+      columns: f.columns,
+      category: f.postsCategory,
+    }),
+    // Opens the Website's Chatbot; the public page leaves it out while the Chatbot does not answer.
+    chat: z.object({
+      ...base,
+      type: z.literal('chat'),
+      title: f.sectionTitle,
+      text: f.bannerSubtitle,
+      buttonLabel: f.actionText,
     }),
     socialFeed: z.object({
       ...base,
@@ -461,9 +558,13 @@ const ROW_BLOCKS = siteBlockObjects({
   headingBar: z.boolean().optional(),
   layout: siteHeroLayoutSchema.optional(),
   claim: siteClaimSchema.optional(),
+  claimSize: siteClaimSizeSchema.optional(),
   optionalImage: urlField.optional(),
+  optionalText: (max) => z.string().max(max).optional(),
   imagePosition: siteImagePositionSchema.optional(),
   columns: siteCardColumnsSchema.optional(),
+  postsCount: sitePostsCountSchema.optional(),
+  postsCategory: sitePostsCategorySchema.optional(),
 });
 
 export const siteBlockSchema = z.discriminatedUnion('type', [
@@ -480,6 +581,8 @@ export const siteBlockSchema = z.discriminatedUnion('type', [
   ROW_BLOCKS.highlights,
   ROW_BLOCKS.faq,
   ROW_BLOCKS.milestones,
+  ROW_BLOCKS.posts,
+  ROW_BLOCKS.chat,
 ]);
 export type SiteBlock = z.infer<typeof siteBlockSchema>;
 export type SiteBlockOf<T extends SiteBlockType> = Extract<SiteBlock, { type: T }>;
@@ -502,7 +605,13 @@ export const SITE_PAGES_MAX = 8;
 export const SITE_PAGE_TITLE_MAX = 60;
 export const SITE_PAGE_SLUG_MAX = 40;
 /** Paths under a site that are not pages: the legal pages and the asset prefix. */
-export const RESERVED_PAGE_SLUGS: readonly string[] = ['impressum', 'datenschutz', '_site'];
+export const RESERVED_PAGE_SLUGS: readonly string[] = [
+  'impressum',
+  'datenschutz',
+  '_site',
+  'blog',
+  'sitemap.xml',
+];
 const PAGE_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** A link to a page of the same site by id, so a changed path never breaks it. */
@@ -518,7 +627,7 @@ export const HERO_ON_TOP_MESSAGE = 'Profil muss oben stehen';
 const HERO_ONLY_HOME_MESSAGE = 'Das Profil steht nur auf der Startseite';
 const DUPLICATE_ID_MESSAGE = 'Kennung doppelt vergeben';
 const SLUG_FORMAT_MESSAGE = 'Pfad darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten';
-const SLUG_RESERVED_MESSAGE = 'Diesen Pfad belegt schon das Impressum oder der Datenschutz';
+const SLUG_RESERVED_MESSAGE = 'Diesen Pfad belegen schon Impressum, Datenschutz oder das Blog';
 const SLUG_DUPLICATE_MESSAGE = 'Diesen Pfad hat schon eine andere Seite';
 const PAGE_TITLE_MESSAGE = 'Seitentitel fehlt';
 const PAGE_LINK_MESSAGE =
@@ -634,6 +743,7 @@ export const sitePageListSchema = z
 export const siteSectionsSchema = z.object({
   header: siteHeaderStyleSchema.optional(),
   profileImageFocus: siteImageFocusSchema.optional(),
+  nav: siteNavSchema.optional(),
   pages: sitePageListSchema,
 });
 export type SiteSections = z.infer<typeof siteSectionsSchema>;
@@ -683,6 +793,14 @@ export function defaultSiteBlock<T extends SiteBlockType>(
       hidden: true,
     }),
     contact: () => ({ id, type: 'contact', title: 'Kontakt', backgroundImageUrl: '' }),
+    posts: () => ({ id, type: 'posts', title: 'Neueste Artikel', count: 3 }),
+    chat: () => ({
+      id,
+      type: 'chat',
+      title: 'Frag mich',
+      text: 'Stell deine Frage. Der Chatbot antwortet aus meinen Unterlagen, mit Quellen.',
+      buttonLabel: 'Frage stellen',
+    }),
   };
   // `type` reaches here from server-side site ops, too: only own keys, so a name
   // like `constructor` cannot dispatch to an Object.prototype method.
@@ -890,10 +1008,12 @@ export const isActionLink = (value: string): boolean =>
   /^#[a-z][a-z0-9-]*$/.test(value) ||
   pageLinkTarget(value) !== null;
 
+/** Own media library, stock, or a photo hotlinked from Unsplash (credited at the image). */
 export const isSiteImage = (value: string): boolean =>
   value === '' ||
   /^\/api\/share\/[A-Za-z0-9_-]{6,128}\/preview$/.test(value) ||
-  /^\/api\/image-picker\/stock-image\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(value);
+  /^\/api\/image-picker\/stock-image\/[A-Za-z0-9_-]+\.[A-Za-z0-9]+$/.test(value) ||
+  isUnsplashPhotoUrl(value);
 
 const snapshotImage = urlField.refine(isSiteImage, { message: IMAGE_MESSAGE });
 const snapshotLink = urlField.refine(isActionLink, { message: LINK_MESSAGE });
@@ -953,9 +1073,13 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     headingBar: lenient(z.boolean().optional(), undefined),
     layout: lenient(siteHeroLayoutSchema.optional(), undefined),
     claim: lenient(siteClaimSchema.optional(), undefined),
+    claimSize: lenient(siteClaimSizeSchema.optional(), undefined),
     optionalImage: lenient(snapshotImage.optional(), undefined),
+    optionalText: (max) => lenient(z.string().max(max).optional(), undefined),
     imagePosition: lenient(siteImagePositionSchema.optional(), undefined),
     columns: lenient(siteCardColumnsSchema.optional(), undefined),
+    postsCount: lenient(sitePostsCountSchema.optional(), undefined),
+    postsCategory: lenient(sitePostsCategorySchema.optional(), undefined),
   });
   const block = z.discriminatedUnion('type', [
     blockObjects.hero,
@@ -971,6 +1095,8 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
     blockObjects.highlights,
     blockObjects.faq,
     blockObjects.milestones,
+    blockObjects.posts,
+    blockObjects.chat,
   ]);
   const pageFields = {
     id: siteIdSchema,
@@ -1025,6 +1151,7 @@ function snapshotSchemaFor(mode: 'publish' | 'preview') {
   const sections = z.object({
     header: lenient(siteHeaderStyleSchema.optional(), undefined),
     profileImageFocus: focus,
+    nav: lenient(siteNavSchema.optional(), undefined),
     pages,
   });
 
@@ -1244,6 +1371,7 @@ function snapshotCandidate(
     sections: {
       ...(sections?.header ? { header: sections.header } : {}),
       ...(sections?.profileImageFocus ? { profileImageFocus: sections.profileImageFocus } : {}),
+      ...(compactSiteNav(sections?.nav) ? { nav: compactSiteNav(sections?.nav)! } : {}),
       pages,
     },
     legal: {
@@ -1367,6 +1495,11 @@ export const siteListItemSchema = siteSummarySchema.extend({
   group: z.object({ id: z.string(), name: z.string() }).nullable(),
   /** Whether the caller created the site (counts against their quota), not just administers it. */
   is_creator: z.boolean(),
+  /**
+   * The current draft as a page on the Sites host, behind a short-lived token. Omitted where no
+   * Sites host is configured, and by servers older than the field: clients fall back to `preview`.
+   */
+  preview_url: z.string().optional(),
 });
 export type SiteListItem = z.infer<typeof siteListItemSchema>;
 
@@ -1386,18 +1519,23 @@ export function siteStatus(site: Pick<SiteSummary, 'moderation' | 'is_published'
 
 /**
  * The overview's sections, shared by web and app: sites I created (the personal quota counts
- * these), project sites, and the rest shared with me. Empty sections are left out.
+ * these), project sites, and the rest shared with me. Empty sections are left out. The ids are
+ * literals, so a caller that singles out a section by id stops compiling when one is renamed.
  */
 export function siteSections(sites: readonly SiteListItem[]) {
   return [
     {
-      id: 'sites-mine',
+      id: 'sites-mine' as const,
       title: 'Meine Websites',
       sites: sites.filter((s) => s.group === null && s.is_creator),
     },
-    { id: 'sites-projects', title: 'Projekte', sites: sites.filter((s) => s.group !== null) },
     {
-      id: 'sites-shared',
+      id: 'sites-projects' as const,
+      title: 'Projekte',
+      sites: sites.filter((s) => s.group !== null),
+    },
+    {
+      id: 'sites-shared' as const,
       title: 'Mit mir geteilt',
       sites: sites.filter((s) => s.group === null && !s.is_creator),
     },
@@ -1447,6 +1585,12 @@ export const createSiteBodySchema = z.object({
   group_id: z.string().guid().optional(),
 });
 export type CreateSiteBody = z.infer<typeof createSiteBodySchema>;
+
+/** Body of `POST /api/sites/:id/rename`: the same limits as the title in the editor. */
+export const renameSiteBodySchema = z.object({
+  site_title: z.string().trim().min(1).max(SITE_TITLE_MAX),
+});
+export type RenameSiteBody = z.infer<typeof renameSiteBodySchema>;
 
 export const updateUserSiteBodySchema = z.object({
   subdomain: z.string().min(1).max(SITE_HANDLE_MAX).optional(),

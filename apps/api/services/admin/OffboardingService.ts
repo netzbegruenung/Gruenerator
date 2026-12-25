@@ -4,6 +4,8 @@
  * Coordinates API client, retry manager, and user deletion/anonymization
  */
 
+import { type OffboardingPreview, type OffboardingPreviewEntry } from '@gruenerator/contracts';
+
 import { env } from '../../config/env.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -49,7 +51,7 @@ export class OffboardingService {
     // A fetch failure must NOT be swallowed: silently breaking here makes a failed
     // Grüne API call indistinguishable from an empty offboarding queue, so the run
     // reports success with zero users processed. Let the error propagate (the client
-    // already logs it) so runOffboarding/dryRunOffboarding fail loudly instead.
+    // already logs it) so runOffboarding/previewOffboarding fail loudly instead.
     while (true) {
       const response = await this.apiClient.findUsersToOffboard(this.config.REQUEST_LIMIT, after);
       const users = response.data || [];
@@ -107,16 +109,8 @@ export class OffboardingService {
 
   /**
    * Run the complete offboarding process
-   * @param options.dryRun - When true, no users are deleted/anonymized and nothing is
-   *   reported upstream; the result reports how many users *would* be processed.
    */
-  async runOffboarding(options: { dryRun?: boolean } = {}): Promise<OffboardingResult> {
-    const { dryRun = false } = options;
-
-    if (dryRun) {
-      return this.dryRunOffboarding();
-    }
-
+  async runOffboarding(): Promise<OffboardingResult> {
     const startTime = Date.now();
     const counts = { deleted: 0, anonymized: 0, not_found: 0, failed: 0 };
     let retriesProcessed = 0;
@@ -161,9 +155,7 @@ export class OffboardingService {
 
     const result: OffboardingResult = {
       success,
-      dryRun: false,
       processed: counts.deleted + counts.anonymized + counts.not_found + counts.failed,
-      wouldProcess: 0,
       deleted: counts.deleted,
       anonymized: counts.anonymized,
       notFound: counts.not_found,
@@ -182,55 +174,51 @@ export class OffboardingService {
   }
 
   /**
-   * Walk the full offboarding set without mutating anything, counting how many users
-   * would be processed. Delete-vs-anonymize cannot be predicted (deletion is attempted
-   * first with anonymization as fallback), so we only distinguish found vs not-found.
+   * Walk the full offboarding set without changing anything: who the Grüne API
+   * lists and which Grünerator account a run would delete. Delete-vs-anonymize
+   * cannot be predicted (deletion is tried first), so only found vs not found.
    */
-  private async dryRunOffboarding(): Promise<OffboardingResult> {
-    const startTime = Date.now();
-    let wouldProcess = 0;
+  async previewOffboarding(): Promise<OffboardingPreview> {
+    const entries: OffboardingPreviewEntry[] = [];
+    let found = 0;
     let notFound = 0;
-    let failed = 0;
-
-    log.info('Starting Grünerator offboarding DRY RUN (no changes will be made)');
+    let lookupFailed = 0;
 
     for await (const user of this.fetchOffboardingUsers()) {
+      let match: OffboardingPreviewEntry['match'] = null;
+      let failed = false;
       try {
-        const grueneratorUser = await this.grueneratorOffboarding.findUserInGruenerator(user);
-        if (grueneratorUser) {
-          wouldProcess += 1;
-        } else {
-          notFound += 1;
+        const profile = await this.grueneratorOffboarding.findUserInGruenerator(user);
+        if (profile) {
+          match = {
+            profileId: profile.id,
+            email: profile.email ?? null,
+            displayName: profile.display_name ?? null,
+          };
         }
       } catch (error: unknown) {
-        failed += 1;
+        failed = true;
         log.warn(
-          `Dry-run lookup failed for ${user.username}:`,
+          `Preview lookup failed for ${user.id}:`,
           error instanceof Error ? error.message : String(error)
         );
       }
+
+      if (failed) lookupFailed += 1;
+      else if (match) found += 1;
+      else notFound += 1;
+
+      entries.push({
+        grueneNetzId: user.id,
+        username: user.username ?? null,
+        email: user.email ?? null,
+        sherpaId: user.sherpa_id ?? null,
+        match,
+        lookupFailed: failed,
+      });
     }
 
-    const result: OffboardingResult = {
-      success: true,
-      dryRun: true,
-      processed: wouldProcess + notFound + failed,
-      wouldProcess,
-      deleted: 0,
-      anonymized: 0,
-      notFound,
-      failed,
-      retriesProcessed: 0,
-      durationMs: Date.now() - startTime,
-      timestamp: new Date().toISOString(),
-    };
-
-    log.info(
-      `Offboarding dry run completed in ${result.durationMs}ms: ${wouldProcess} would be processed, ` +
-        `${notFound} not found in DB, ${failed} lookup errors`
-    );
-
-    return result;
+    return { total: entries.length, found, notFound, lookupFailed, entries };
   }
 
   /**
@@ -260,23 +248,5 @@ export class OffboardingService {
     }
 
     // Database validation is handled by ProfileService and PostgresService initialization
-  }
-}
-
-/**
- * CLI entry point for standalone execution
- */
-export async function runOffboardingCLI(): Promise<void> {
-  try {
-    OffboardingService.validateConfig();
-    const service = new OffboardingService();
-    const result = await service.runOffboarding();
-    process.exit(result.success ? 0 : 1);
-  } catch (error: unknown) {
-    log.error(
-      'Offboarding service failed:',
-      error instanceof Error ? error.message : String(error)
-    );
-    process.exit(1);
   }
 }

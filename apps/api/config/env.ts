@@ -42,7 +42,11 @@ export const HYBRID_SERVER_FUSIONS = [
 export type ServerFusion = (typeof HYBRID_SERVER_FUSIONS)[number];
 
 /** Engines `WEB_SEARCH_CHAIN` can name. Adapters: `services/search/webSearch.ts`. */
-export const WEB_SEARCH_PROVIDERS = ['greenpt', 'linkup', 'searxng'] as const;
+export const WEB_SEARCH_PROVIDERS = ['staan', 'greenpt'] as const;
+
+/** Engines that used to be valid in `WEB_SEARCH_CHAIN`, removed 17.12.2026. A
+ *  server whose env still names one must boot, not die on the enum. */
+const RETIRED_WEB_SEARCH_PROVIDERS = ['linkup', 'searxng'];
 
 export type WebSearchProviderId = (typeof WEB_SEARCH_PROVIDERS)[number];
 
@@ -329,10 +333,13 @@ const envSchema = z.object({
   // https://api.melious.ai/v1. The default model includes the documented
   // `:balanced` is the default routing flavor for chat.
   MELIOUS_API_KEY: z.string().optional(),
-  MELIOUS_DEFAULT_MODEL: z.string().optional(),
+  // Nowtricity (Strommix je Land, live), Einstellungen → KI-Modelle. Optional:
+  // ohne Schlüssel zeigen die Einstellungen das Jahresmittel. Der Schlüssel
+  // (kommerziell, alle Länder) verlangt einen Link auf nowtricity.com im
+  // statischen HTML von gruenerator.eu (apps/web/index.html).
+  NOWTRICITY_API_KEY: z.string().optional(),
   // GreenPT — OpenAI-compatible, https://api.greenpt.ai/v1
   GREENPT_API_KEY: z.string().optional(),
-  GREENPT_DEFAULT_MODEL: z.string().optional(),
   // Cortecs Sky Inference — OpenAI-kompatibler Router, seit 21.08.2026 der Host
   // der Gemma-Lane (`provider: 'cortecs'`). Vermittelt an Unteranbieter und
   // nennt den gewählten im Header `x-cortecs-provider`; `gemma-4-26b-a4b-it`
@@ -341,6 +348,11 @@ const envSchema = z.object({
   // Konto Betriebsvoraussetzung und nicht Komfort.
   CORTECS_API_KEY: z.string().optional(),
   CORTECS_BASE_URL: z.string().optional(),
+  // Hetzner AI Inference — OpenAI-kompatibel, https://inference.hetzner.com/v1
+  // (Standard, `HETZNER_BASE_URL` nur zum Umbiegen). Bedient u. a. Aleph Alphas
+  // Bienenelfe 1 (`provider: 'hetzner'`).
+  HETZNER_API_KEY: z.string().optional(),
+  HETZNER_BASE_URL: z.string().optional(),
   BFL_API_KEY: z.string().optional(),
 
   // ── DeepL (Übersetzer + Chat-Werkzeug `text_uebersetzen`) ────────────────
@@ -353,31 +365,30 @@ const envSchema = z.object({
   DEEPL_GLOSSARY_NAME: z.string().default('Grünerator'),
 
   // ── Web Search Providers ───────────────────────────────────────────────
-  LINKUP_API_KEY: z.string().optional(),
-  // Base URL of a SearXNG instance (no trailing `/search`). Only read when
-  // WEB_SEARCH_CHAIN lists `searxng`; unset = the engine counts as not configured.
-  SEARXNG_URL: z.string().optional(),
-  // Ordered web search engines, comma-separated (`services/search/webSearch.ts`).
+  STAAN_API_KEY: z.string().optional(),
+  // Ordered web search engines, comma-separated (`services/search/web/webSearch.ts`).
   // Each search goes to the first engine that is configured and can honour all
-  // its constraints (GreenPT: no dates, domain scope, images or `deep`); a
-  // failing engine hands over to the next. Swapping engines = editing this line.
-  // `searxng` (SEARXNG_URL, no key) is opt-in for key-less dev setups.
-  // Replaces GREENPT_SEARCH_ENABLED (removed 29.09.2026, ignored with a warning).
+  // its constraints (GreenPT: no dates, domain scope or `deep`); a failing
+  // engine hands over to the next. Swapping engines = editing this line.
+  // Retired ids (`linkup`, `searxng`) are dropped with a warning below.
   WEB_SEARCH_CHAIN: z
     .string()
-    .default('greenpt,linkup')
-    .transform((v) =>
-      v
+    .default('staan,greenpt')
+    .transform((v) => {
+      const ids = v
         .split(',')
         .map((s) => s.trim().toLowerCase())
-        .filter(Boolean)
-    )
+        .filter((s) => s.length > 0 && !RETIRED_WEB_SEARCH_PROVIDERS.includes(s));
+      return ids.length > 0 ? ids : ['staan', 'greenpt'];
+    })
     .pipe(z.array(z.enum(WEB_SEARCH_PROVIDERS)).min(1)),
 
   // Reranking on GreenPT (`green-rerank`), the only reranker. ON by default.
   // `false` switches reranking off (callers keep retrieval order) — a kill
   // switch that needs no code change, and the off arm of the retrieval eval.
   GREENPT_RERANK_ENABLED: boolFlag(true),
+  // Notschalter für alle Chatbots auf Websites (services/sites/chatbot/botAccess.ts).
+  SITE_CHATBOTS_ENABLED: boolFlag(true),
 
   // No DEEP_AGENT_* switches. Which lane the subagent runs on and whether the
   // lead delegates in parallel are RESEARCH decisions with measurements behind
@@ -472,6 +483,15 @@ const envSchema = z.object({
   BREVO_SMTP_PASS: z.string().trim().optional(),
   BREVO_API_KEY: z.string().trim().optional(),
   EMAIL_FROM: z.string().trim().optional(),
+
+  // ── App push (direct to APNs / FCM, never via Expo) ────────────────────
+  // Both secrets are base64 so they fit on one env line (a PEM and a JSON
+  // with embedded newlines do not survive every env-file parser). A missing
+  // set switches that platform off; the other keeps working.
+  APNS_KEY_P8_BASE64: z.string().trim().optional(),
+  APNS_KEY_ID: z.string().trim().optional(),
+  APNS_TEAM_ID: z.string().trim().optional(),
+  FCM_SERVICE_ACCOUNT_JSON_BASE64: z.string().trim().optional(),
 
   // ── Credential encryption ──────────────────────────────────────────────
   CREDENTIAL_ENCRYPTION_KEY: z.string().optional(),
@@ -810,6 +830,16 @@ if (env.NODE_ENV === 'production' && env.DISABLE_RATE_LIMITS) {
 if (process.env.GREENPT_SEARCH_ENABLED !== undefined) {
   console.warn(
     `GREENPT_SEARCH_ENABLED is ignored since 29.09.2026 — the engine order is WEB_SEARCH_CHAIN (now: ${env.WEB_SEARCH_CHAIN.join(',')}). Remove the variable.`
+  );
+}
+
+const retiredInChain = (process.env.WEB_SEARCH_CHAIN ?? '')
+  .split(',')
+  .map((s) => s.trim().toLowerCase())
+  .filter((s) => RETIRED_WEB_SEARCH_PROVIDERS.includes(s));
+if (retiredInChain.length > 0) {
+  console.warn(
+    `WEB_SEARCH_CHAIN names retired engines (${retiredInChain.join(',')}), dropped — now: ${env.WEB_SEARCH_CHAIN.join(',')}. Update the variable.`
   );
 }
 

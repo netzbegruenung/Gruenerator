@@ -60,9 +60,6 @@ vi.mock('../../../../services/chat/threadTitleService.js', () => ({
   threadNeedsTitle: vi.fn(async () => true),
   generateThreadTitle: generateTitleMock,
 }));
-vi.mock('../../../../services/chat/threadTagService.js', () => ({
-  generateThreadTags: vi.fn(async () => undefined),
-}));
 vi.mock('../../../../services/chat/threadRecallEmbeddingService.js', () => ({
   upsertThreadRecallPoint: vi.fn(async () => undefined),
 }));
@@ -396,7 +393,6 @@ describe('runClarificationLoopResume — endet wie ein normaler Zug (#4369)', ()
       generationTimeMs: 10,
     };
     const usedRecipes = [{ mention: 'instagram', title: 'Instagram' }];
-    const webImageResults = [{ url: 'https://example.org/a.jpg', title: 'A' }];
     storeMock.get.mockResolvedValue(state);
     // Wie create_*, generate_image, rezept_laden und web_search: die Werkzeuge
     // schreiben auf den geteilten Zugzustand.
@@ -405,7 +401,6 @@ describe('runClarificationLoopResume — endet wie ein normaler Zug (#4369)', ()
         createdDocument,
         generatedImage,
         usedRecipes,
-        webImageResults,
       });
       return goodOutcome();
     });
@@ -416,7 +411,6 @@ describe('runClarificationLoopResume — endet wie ein normaler Zug (#4369)', ()
       createdDocument,
       generatedImage: expect.objectContaining({ url: '/img/a.png' }),
       recipesUsed: usedRecipes,
-      searchImages: webImageResults,
       pendingClarification: expect.objectContaining({ resolved: true, answer: 'Anna Müller' }),
     });
     const done = sent.find((e) => e.event === 'done');

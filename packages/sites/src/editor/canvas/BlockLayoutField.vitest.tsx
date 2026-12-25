@@ -54,6 +54,18 @@ describe('BlockLayoutField', () => {
     await user.click(screen.getByRole('radio', { name: '3 Spalten' }));
     expect(blockOf(ydoc, 'th')).not.toHaveProperty('columns');
   });
+
+  it('names the article layouts as the create wizard does', async () => {
+    const { user, ydoc } = renderWithDraft(<BlockLayoutField blockId="po" />, {
+      blocks: [
+        { id: 'hero', type: 'hero' },
+        { id: 'po', type: 'posts', title: 'Neueste Artikel', count: 3 } as SiteBlock,
+      ],
+    });
+    expect(screen.getByRole('radio', { name: 'Karten' })).toBeChecked();
+    await user.click(screen.getByRole('radio', { name: 'Liste' }));
+    expect(blockOf(ydoc, 'po')).toMatchObject({ columns: 2 });
+  });
 });
 
 describe('imageTarget for a text block', () => {

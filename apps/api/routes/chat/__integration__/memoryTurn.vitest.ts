@@ -121,7 +121,15 @@ function facts(n: number): UserMemoryRow[] {
 /** Die Systemnachricht des n-ten Turns, egal über welchen Pfad er lief. */
 function systemText(turn = 0): string {
   const agentic = respond.agenticCalls[turn];
-  if (agentic) return (agentic as { systemMessage: string }).systemMessage;
+  if (agentic) {
+    // Der Loop trennt den turnunabhängigen Prompt vom Turn-Teil (Prefix-Cache);
+    // das Modell liest beide als System-Nachrichten.
+    const { systemMessage, turnContext } = agentic as {
+      systemMessage: string;
+      turnContext?: string | null;
+    };
+    return turnContext ? `${systemMessage}\n\n${turnContext}` : systemMessage;
+  }
   const call = respond.singlePassCalls[turn];
   if (!call) throw new Error('weder Loop- noch Single-Pass-Aufruf — der Turn antwortete nie');
   const messages = call.messages as Array<{ role: string; content: unknown }>;

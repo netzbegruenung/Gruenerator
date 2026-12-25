@@ -42,15 +42,13 @@ export function ArbeitenSection({
   title,
   action,
   children,
-  ...rest
 }: {
   title: string;
   action?: ReactNode;
   children: ReactNode;
-  'data-tour'?: string;
 }) {
   return (
-    <section aria-label={title} className="flex flex-col" {...rest}>
+    <section aria-label={title} className="flex flex-col">
       <SectionHeader title={title} actions={action} />
       {children}
     </section>
@@ -290,17 +288,15 @@ export function ToolCardsSection({
   title,
   tools,
   gridClassName = ARBEITEN_GRID,
-  ...rest
 }: {
   title: string;
   tools: ToolCard[];
   /** Defaults to the page grid; „Mehr Produktivität mit dem Grünerator" uses 3 × 2. */
   gridClassName?: string;
-  'data-tour'?: string;
 }) {
   if (tools.length === 0) return null;
   return (
-    <ArbeitenSection title={title} {...rest}>
+    <ArbeitenSection title={title}>
       <ul className={cn(gridClassName, 'm-0 list-none p-0')}>
         {tools.map((tool) => (
           // The card lays itself out by its own width (see ToolCardLink).

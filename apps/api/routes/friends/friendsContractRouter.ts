@@ -1,11 +1,13 @@
 /**
- * ts-rest contract router for Grünerator Friends (`/api/friends`). Auth and,
- * while `FRIENDS_ADMIN_ONLY` holds, the instance-admin gate sit on the prefix
- * in routes.ts.
+ * ts-rest contract router for Grünerator Friends (`/api/friends`). Auth sits on
+ * the prefix in routes.ts; who may use which friend is asked per handler
+ * (`friendAccess.ts`), answered with 404. `feedback` and `signal` only touch the
+ * person's own rows.
  */
 import {
-  friendIdSchema,
   friendsContract,
+  friendSettingsResponseSchemas,
+  parseKnownFriends,
   socialImportPlatformSchema,
   type FriendId,
   type FriendSettingsResponse,
@@ -14,20 +16,24 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { berlinDay, shiftDay } from '../../services/briefing/time.js';
-import { getFriendPrefs, updateFriendPrefs } from '../../services/friends/friendPrefs.js';
+import { accessibleFriends, canUseFriend } from '../../services/friends/friendAccess.js';
+import { markFriendOpened } from '../../services/friends/friendLedger.js';
+import { getFriendPrefs } from '../../services/friends/friendPrefs.js';
 import {
   listFriendProjectOptions,
   readFriendProject,
-  setFriendProject,
   setFriendProjectDefaults,
 } from '../../services/friends/friendProject.js';
 import { suggestionsFromRoles } from '../../services/friends/friendRoles.js';
+import { saveFriendSettings } from '../../services/friends/friendSettings.js';
 import {
   loadSharepicGallery,
   loadSharepicTrends,
 } from '../../services/friends/friendSharepicLog.js';
 import { recordSignal, recordVariantSignal } from '../../services/friends/friendSignals.js';
+import { listFriendSources } from '../../services/friends/friendSources.js';
 import { ensureFriendThread, listFriendSummaries } from '../../services/friends/friendThread.js';
+import { visitFriends } from '../../services/friends/friendVisit.js';
 import {
   deleteSocialImport,
   importSocialPosts,
@@ -46,27 +52,30 @@ import type { Application } from 'express';
 const log = createLogger('friendsContractRouter');
 
 const INTERNAL = { message: 'Friends sind gerade nicht erreichbar.' };
+const NOT_FOUND = { status: 404 as const, body: { message: 'Nicht gefunden.' } };
 const ACTIVITY_LIMIT = 14;
 
-const PROJECT_REFUSED = {
-  not_member: 'Du bist in diesem Projekt nicht (mehr) Mitglied.',
-  archived: 'Dieses Projekt ist archiviert.',
-} as const;
-
-/** Die Einstellungen samt Rollen-Vorschlägen, verknüpftem Projekt und Projektauswahl. */
+/** Die Einstellungen samt Rollen-Vorschlägen und Projekt: die Antwort nach dem Speichern. */
 async function settingsBody(userId: string, friendId: FriendId): Promise<FriendSettingsResponse> {
   const [prefs, roles, project, projectOptions] = await Promise.all([
-    getFriendPrefs(userId, [friendId]),
+    getFriendPrefs(userId, friendId),
     loadUserRoles(userId),
     readFriendProject(userId, friendId),
     listFriendProjectOptions(userId),
   ]);
-  return {
-    ...prefs.get(friendId)!,
+  const full = {
+    ...prefs,
+    // Solis Antwort trägt keine `friendId` und bleibt, wie sie war.
+    ...(friendId !== 'social' && { friendId }),
     suggestions: suggestionsFromRoles(roles),
     project,
     projectOptions,
   };
+  // Jeder Friend antwortet mit genau den Feldern seines Schemas.
+  const known = friendSettingsResponseSchemas[friendId].shape;
+  return Object.fromEntries(
+    Object.entries(full).filter(([key]) => key in known)
+  ) as FriendSettingsResponse;
 }
 
 const s = initServer();
@@ -74,7 +83,13 @@ const s = initServer();
 export const friendsContractRouter = s.router(friendsContract, {
   list: async (args) => {
     try {
-      const friends = await listFriendSummaries(getAuthedUser(args.req).id, friendIdSchema.options);
+      const user = getAuthedUser(args.req);
+      const known = parseKnownFriends(args.query.known);
+      // Ohne `known` fragt die ausgelieferte App: sie zeichnet bei jedem 200
+      // alle Friends ihrer Registry, also nur Soli und ohne Zugang 404.
+      const ids = await accessibleFriends(user, known ?? ['social']);
+      if (known === null && ids.length === 0) return NOT_FOUND;
+      const friends = await listFriendSummaries(user.id, ids);
       return { status: 200 as const, body: { friends } };
     } catch (error) {
       log.error('[friends.list] Error:', error);
@@ -82,9 +97,17 @@ export const friendsContractRouter = s.router(friendsContract, {
     }
   },
 
+  visit: async (args) => {
+    // Wirft nie; ohne Zugang heißt es `none`.
+    const status = await visitFriends(getAuthedUser(args.req));
+    return { status: 200 as const, body: { status } };
+  },
+
   thread: async (args) => {
     try {
-      const thread = await ensureFriendThread(getAuthedUser(args.req).id, args.params.friendId);
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
+      const thread = await ensureFriendThread(user.id, args.params.friendId);
       return { status: 200 as const, body: thread };
     } catch (error) {
       log.error('[friends.thread] Error:', error);
@@ -92,14 +115,28 @@ export const friendsContractRouter = s.router(friendsContract, {
     }
   },
 
+  opened: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
+      await markFriendOpened(user.id, args.params.friendId);
+      return { status: 200 as const, body: { ok: true as const } };
+    } catch (error) {
+      log.error('[friends.opened] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
   activity: async (args) => {
     try {
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
       const rows = (await getPostgresInstance().query(
         `SELECT day::text AS day, outcome, reason, refs, feedback, updated_at
          FROM friend_runs
          WHERE user_id = $1 AND friend_id = $2 AND outcome <> 'pending'
          ORDER BY day DESC LIMIT ${ACTIVITY_LIMIT}`,
-        [getAuthedUser(args.req).id, args.params.friendId]
+        [user.id, args.params.friendId]
       )) as Array<{
         day: string;
         outcome: 'posted' | 'silent' | 'failed';
@@ -132,10 +169,17 @@ export const friendsContractRouter = s.router(friendsContract, {
   run: async (args) => {
     try {
       const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
       // `force` wirft den Lauf von heute weg und hebt damit das Tageslimit auf:
       // ein Prüfmittel für Instanz-Admins, auch wenn Friends für alle offen ist.
       const force = args.body.force === true && (await isInstanceAdmin(user.id, user.email));
       const result = await runFriendProactive(user.id, args.params.friendId, { force });
+      if (result === 'deferred') {
+        return {
+          status: 409 as const,
+          body: { message: 'Ich antworte dir gerade noch. Versuch es gleich noch einmal.' },
+        };
+      }
       if (!result) {
         return {
           status: 409 as const,
@@ -154,8 +198,14 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   getSettings: async (args) => {
     try {
-      const body = await settingsBody(getAuthedUser(args.req).id, args.params.friendId);
-      return { status: 200 as const, body };
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
+      const userId = user.id;
+      const body = await settingsBody(userId, args.params.friendId);
+      // Nur beim Laden: die Auswahl fragt die verbundenen Ablagen live ab und
+      // hielte sonst jedes Speichern bis zu fünf Sekunden auf.
+      const sources = await listFriendSources(userId, body.cloudFolders);
+      return { status: 200 as const, body: { ...body, sources } };
     } catch (error) {
       log.error('[friends.getSettings] Error:', error);
       return { status: 500 as const, body: INTERNAL };
@@ -164,16 +214,10 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   settings: async (args) => {
     try {
-      const userId = getAuthedUser(args.req).id;
-      const { projectId, ...patch } = args.body;
-      if (projectId !== undefined) {
-        const linked = await setFriendProject(userId, args.params.friendId, projectId);
-        if (linked !== 'ok') {
-          return { status: 400 as const, body: { message: PROJECT_REFUSED[linked] } };
-        }
-      }
-      await updateFriendPrefs(userId, args.params.friendId, patch);
-      return { status: 200 as const, body: await settingsBody(userId, args.params.friendId) };
+      const user = getAuthedUser(args.req);
+      const saved = await saveFriendSettings(user, args.params.friendId, args.body);
+      if (!saved.ok) return { status: saved.status, body: { message: saved.message } };
+      return { status: 200 as const, body: await settingsBody(user.id, args.params.friendId) };
     } catch (error) {
       log.error('[friends.settings] Error:', error);
       return { status: 500 as const, body: INTERNAL };
@@ -182,7 +226,15 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   projectDefaults: async (args) => {
     try {
-      const userId = getAuthedUser(args.req).id;
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, args.params.friendId))) return NOT_FOUND;
+      if (args.params.friendId !== 'social') {
+        return {
+          status: 400 as const,
+          body: { message: 'Projekt-Vorgaben gibt es nur für Soli.' },
+        };
+      }
+      const userId = user.id;
       const { projectId, ...values } = args.body;
       const saved = await setFriendProjectDefaults(userId, args.params.friendId, projectId, values);
       if (saved === 'forbidden') {
@@ -201,10 +253,19 @@ export const friendsContractRouter = s.router(friendsContract, {
   feedback: async (args) => {
     try {
       // Nur eine Nachricht, die ein Friend dieser Person von selbst geschrieben hat.
+      // `rated` an der Nachricht schützt sie vor dem Ersetzen durch das nächste Briefing.
       const rows = await getPostgresInstance().query(
-        `UPDATE friend_runs SET feedback = $3
-         WHERE user_id = $1 AND message_id = $2
-         RETURNING day`,
+        `WITH run AS (
+           UPDATE friend_runs SET feedback = $3
+           WHERE user_id = $1 AND message_id = $2
+           RETURNING day, message_id
+         ), message AS (
+           UPDATE chat_messages m
+           SET tool_results = CASE WHEN $3::text IS NULL THEN m.tool_results - 'rated'
+                 ELSE m.tool_results || '{"rated": true}'::jsonb END
+           FROM run WHERE m.id = run.message_id
+         )
+         SELECT day FROM run`,
         [getAuthedUser(args.req).id, args.body.messageId, args.body.value]
       );
       if (rows.length === 0) {
@@ -231,10 +292,12 @@ export const friendsContractRouter = s.router(friendsContract, {
     return { status: 204 as const, body: undefined };
   },
 
-  // Auch bei offenem Friends-Zugang nur für Instanz-Admins (das Präfix sperrt nur unter FRIENDS_ADMIN_ONLY).
+  // Auswertungen und Export gehören zu Soli: ohne Zugang zu ihm 404. Die
+  // Auswertungen bleiben auch bei offenem Zugang bei den Instanz-Admins.
   insights: async (args) => {
     try {
       const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, 'social'))) return NOT_FOUND;
       if (!(await isInstanceAdmin(user.id, user.email))) {
         return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
       }
@@ -257,7 +320,9 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   socialImportStatus: async (args) => {
     try {
-      const userId = getAuthedUser(args.req).id;
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, 'social'))) return NOT_FOUND;
+      const userId = user.id;
       const imports = await Promise.all(
         socialImportPlatformSchema.options.map((p) => readSocialImportStatus(userId, p))
       );
@@ -271,6 +336,7 @@ export const friendsContractRouter = s.router(friendsContract, {
   sharepics: async (args) => {
     try {
       const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, 'social'))) return NOT_FOUND;
       if (!(await isInstanceAdmin(user.id, user.email))) {
         return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
       }
@@ -291,11 +357,9 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   socialImport: async (args) => {
     try {
-      const status = await importSocialPosts(
-        getAuthedUser(args.req).id,
-        args.params.platform,
-        args.body
-      );
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, 'social'))) return NOT_FOUND;
+      const status = await importSocialPosts(user.id, args.params.platform, args.body);
       return { status: 200 as const, body: status };
     } catch (error) {
       log.error('[friends.socialImport] Error:', error);
@@ -306,6 +370,7 @@ export const friendsContractRouter = s.router(friendsContract, {
   sharepicTrends: async (args) => {
     try {
       const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, 'social'))) return NOT_FOUND;
       if (!(await isInstanceAdmin(user.id, user.email))) {
         return { status: 403 as const, body: { message: 'Administratorrechte erforderlich' } };
       }
@@ -325,7 +390,9 @@ export const friendsContractRouter = s.router(friendsContract, {
 
   deleteSocialImport: async (args) => {
     try {
-      const status = await deleteSocialImport(getAuthedUser(args.req).id, args.params.platform);
+      const user = getAuthedUser(args.req);
+      if (!(await canUseFriend(user, 'social'))) return NOT_FOUND;
+      const status = await deleteSocialImport(user.id, args.params.platform);
       return { status: 200 as const, body: status };
     } catch (error) {
       log.error('[friends.deleteSocialImport] Error:', error);

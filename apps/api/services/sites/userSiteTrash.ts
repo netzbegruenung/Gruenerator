@@ -94,7 +94,7 @@ interface TrashedSiteAccess {
  * to; `moderation = 'removed'` caps it, as there. One expression for restore, list and get —
  * `site` is the `user_sites` alias, `user` the placeholder holding the person's id.
  */
-const siteAdminExpr = (site: string, user: string) => `
+export const siteAdminExpr = (site: string, user: string) => `
        ${site}.moderation <> 'removed' AND (
          EXISTS (SELECT 1 FROM site_members sm
                   WHERE sm.site_id = ${site}.id AND sm.user_id = ${user} AND sm.role = 'admin')
@@ -218,7 +218,14 @@ export async function removeSiteSideStores(query: SiteQuery, id: string): Promis
  * site keeps its draft.
  */
 export async function purgeUserSite(id: string, cutoff: Date | null): Promise<boolean> {
+  // The Chatbot row goes with the site (FK cascade); its sources notebook would stay behind.
+  const { chatbotForSite } = await import('./chatbot/siteChatbots.js');
+  const chatbot = await chatbotForSite(id);
   if ((await deleteTrashedRow(USER_SITE_TRASH, id, cutoff)) === null) return false;
+  if (chatbot) {
+    const { removeChatbotSources } = await import('./chatbot/botSources.js');
+    await removeChatbotSources(chatbot);
+  }
   await closeSiteRooms([id]);
   const db = getPostgresInstance();
   await removeSiteSideStores((text, params) => db.query(text, params), id);

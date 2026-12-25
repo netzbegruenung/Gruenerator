@@ -61,7 +61,6 @@ function element(props: Props = {}) {
       isArchived={false}
       writeDocuments
       view="austausch"
-      tabBar={<p>REITER</p>}
       pane={({ onDiscuss }) => (
         <div>
           <p>ÜBERSICHT</p>
@@ -91,13 +90,10 @@ function render(props: Props = {}, route = '/') {
 }
 
 describe('GroupContentArea', () => {
-  it('Austausch tab: posts at full width, new post behind the plus', async () => {
+  it('Austausch view: posts at full width, new post behind the plus', async () => {
     const { user, container } = render();
-    expect(screen.getByText('REITER')).toBeInTheDocument();
     expect(screen.queryByText('ÜBERSICHT')).not.toBeInTheDocument();
-    expect(screen.getByRole('tabpanel')).toContainElement(
-      screen.getByRole('heading', { name: 'Austausch' })
-    );
+    expect(screen.getByRole('heading', { name: 'Austausch' })).toBeInTheDocument();
     // Posts stand expanded; a share without a note stays in the lists (Dateien, Notebooks).
     expect(screen.getByText('Bitte lesen.')).toBeInTheDocument();
     expect(screen.queryByText('Ohne Notiz')).not.toBeInTheDocument();
@@ -111,52 +107,33 @@ describe('GroupContentArea', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('the project menu’s search signal opens a focused search field', async () => {
+  it('the project menu’s search request opens a focused search field', async () => {
     const { user, rerender } = render();
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
-    rerender(
-      <GroupContentArea
-        groupId="g1"
-        groupName="Team"
-        items={items}
-        isLoading={false}
-        isAdmin
-        hasAustausch
-        austauschEnabled
-        isArchived={false}
-        writeDocuments
-        view="austausch"
-        tabBar={<p>REITER</p>}
-        pane={() => <p>ÜBERSICHT</p>}
-        onOpenAustausch={() => {}}
-        isSystem={false}
-        currentUserId="me"
-        currentUserName="Moritz"
-        members={[]}
-        onPickExisting={() => {}}
-        actions={null}
-        onUseTemplate={() => {}}
-        cloningId={null}
-        searchSignal={1}
-      />
-    );
+    rerender(element({ request: { kind: 'search' } }));
     const box = await screen.findByRole('searchbox', { name: 'Im Austausch suchen' });
     expect(box).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Suche schließen' }));
     expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('“Im Austausch besprechen” brings the shared item into Austausch and opens the tab', async () => {
+  it('„Neuer Beitrag“ in the widget opens the post box', async () => {
+    const { rerender } = render({ view: 'uebersicht' });
+    rerender(element({ view: 'austausch', request: { kind: 'write' } }));
+    expect(await screen.findByText(/Schreib etwas an das Projekt/)).toBeInTheDocument();
+  });
+
+  it('“Im Austausch besprechen” brings the shared item into Austausch and opens it there', async () => {
     const onOpenAustausch = vi.fn();
     // Besprochen wird aus der Übersicht heraus; der Wechsel kommt vom Elternteil.
     const { user, rerender } = render({ onOpenAustausch, view: 'uebersicht' });
     await user.click(screen.getByRole('button', { name: 'besprechen' }));
-    expect(onOpenAustausch).toHaveBeenCalledOnce();
+    expect(onOpenAustausch).toHaveBeenCalledWith('s-d1');
     rerender(element({ onOpenAustausch, view: 'austausch' }));
     expect(await screen.findByText('Ohne Notiz')).toBeInTheDocument();
   });
 
-  it('other tabs show their pane instead of the Austausch', () => {
+  it('other views show their pane instead of the Austausch', () => {
     render({ view: 'uebersicht' });
     expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();

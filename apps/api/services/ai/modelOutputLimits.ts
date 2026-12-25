@@ -10,11 +10,9 @@
  *
  * Es ist KEIN Host-Problem: die Mistral-API deckelt dieselben Gewichte gleich.
  *
- * Eigenes Modul, weil es zwei Aufrufer in verschiedenen Ebenen gibt — den
- * Chat-Streamer (`routes/chat/services/responseStreamingService.ts`) und den
- * agentischen Loop (`agents/langgraph/streamingProcessor.ts`), die auch ihre
- * `getModel`-Kopien nicht teilen. Eine zweite Zahlentabelle wäre genau die
- * Drift, die diese Klasse zurückbringt.
+ * Eigenes Modul neben dem Chat-Streamer
+ * (`routes/chat/services/responseStreamingService.ts`), damit eine zweite
+ * Zahlentabelle gar nicht erst entsteht.
  */
 
 import { createLogger } from '../../utils/logger.js';

@@ -87,7 +87,6 @@ import {
   extractMessageText,
   crawlableUrls,
   extractDomainScope,
-  wantsImageResults,
   formatConversationHistory,
   hasImageEditVerb,
   isImageRegenRequest,
@@ -714,30 +713,6 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     );
   }
 
-  // Whether the answer gets pictures beside it. TWO sources, and neither can do
-  // the other's job:
-  //
-  //  - The user's own words ("zeig mir Fotos von der Demo"). Deterministic, so it
-  //    holds on every tier.
-  //  - The classifier's judgement of the SUBJECT (`bilder` in the LLM tier's
-  //    JSON): a regex cannot tell "wer war Marilyn Monroe" (a person, worth
-  //    showing) from "wie berechne ich die Grunderwerbsteuer" (a procedure).
-  //
-  // The second source is GONE with the LLM tier, and knowingly so: it produced a
-  // nicety (pictures beside an answer that did not ask for them) at the price of
-  // a 27k-character call, and `result.webWantsImages` is now never set by any
-  // tier. The field stays because the user's own half still fills it.
-  //
-  // Only meaningful on a web turn — an image-GENERATION turn returned long before
-  // this point with `intent: 'image'`, so the two can never both be true.
-  const askedForImages = wantsImageResults(userText);
-  const webWantsImages = askedForImages || result.webWantsImages === true;
-  if (webWantsImages) {
-    log.info(
-      `[Classifier] Web search will include image hits (${askedForImages ? 'user asked' : 'subject is visual'})`
-    );
-  }
-
   // Which document type the user NAMED, for the turns that persist one. Replaces
   // the LLM tier's `documentSubtype`, and reaches further than it did: every tier
   // gets it now, not just the one that paid for the big prompt.
@@ -755,7 +730,6 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     injectionSuspected,
     explicitDeepRequest,
     ...(deepRequestContradictsDirect ? { classifierContradictedResearch: true } : {}),
-    ...(webWantsImages ? { webWantsImages } : {}),
     ...(downgradedSearchQuery != null && !result.searchQuery
       ? { searchQuery: downgradedSearchQuery }
       : {}),

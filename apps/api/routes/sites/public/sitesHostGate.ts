@@ -23,21 +23,26 @@ export function isSitesPassthrough(method: string, path: string): boolean {
   return (method === 'GET' || method === 'HEAD') && PASSTHROUGH_PATH.test(path);
 }
 
-const PAGE_PATH = /^\/(?!_site(?:\/|$))[^/]+(?:\/[^/]+)?\/?$/;
+// `/<handle>`, `/<handle>/<page>`, under `/<handle>/blog` up to an archive (`kategorie/<slug>`),
+// and a Chatbot's thumb address: `/<handle>/chat/vote` or `/bot/<slug>/vote`.
+const PAGE_PATH =
+  /^\/(?!_site(?:\/|$))[^/]+(?:\/blog(?:\/[^/]+){1,2}|\/chat\/vote|\/[^/]+)?\/?$|^\/bot\/[^/]+\/vote\/?$/;
 const UNLIMITED_PATHS = new Set(['/robots.txt', '/favicon.ico']);
 
 export function isSitesPagePath(path: string): boolean {
   return PAGE_PATH.test(path) && !UNLIMITED_PATHS.has(path);
 }
 
-const CUSTOM_PAGE_PATH = /^\/([^/]+)?\/?$/;
+// `chat/vote` is the Chatbot's thumb address (`<chat page>/vote`), the one page path with a second segment.
+const CUSTOM_PAGE_PATH = /^\/(blog(?:\/[^/]+){1,2}|chat\/vote|[^/]+)?\/?$/;
 const CUSTOM_PASSTHROUGH_PREFIXES = ['/_site/', '/api/image-picker/stock-image/'];
 const CUSTOM_PASSTHROUGH_PATHS = new Set(['/robots.txt', '/favicon.ico']);
 
 /**
- * On an own domain the Website sits at the root: `/impressum` or `/<slug>` is served as
- * `/<handle>/impressum` or `/<handle>/<slug>` by the same page router, which answers 404 for a
- * slug the Website has no page for. Assets pass unchanged; deeper paths are a 404. The handle is
+ * On an own domain the Website sits at the root: `/impressum`, `/<slug>` or `/blog/…` is served
+ * as `/<handle>/impressum`, `/<handle>/<slug>` or `/<handle>/blog/…` by the same page router,
+ * which answers 404 for a path the Website has no page for. Assets pass unchanged; paths deeper
+ * than the blog's archives are a 404. The handle is
  * always the domain's own — without that, `anna.de/bernd` would render Bernd's Website.
  */
 export function customHostPath(path: string, handle: string): string | null {

@@ -51,15 +51,6 @@ function findInListCaches(
   return null;
 }
 
-/** Warm the page's query before the click lands (hover/focus on a link). */
-export function prefetchNotebookCollection(queryClient: QueryClient, slugOrId: string) {
-  return queryClient.prefetchQuery({
-    queryKey: notebookCollectionKey(slugOrId),
-    queryFn: () => fetchNotebookCollection(slugOrId),
-    meta: { silent: true },
-  });
-}
-
 export function useNotebookCollection(slugOrId: string | undefined) {
   const queryClient = useQueryClient();
   return useQuery({

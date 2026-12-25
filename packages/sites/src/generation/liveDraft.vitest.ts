@@ -44,7 +44,7 @@ describe('liveSiteDraft', () => {
     const markup = renderToStaticMarkup(
       createElement(SiteBody, {
         snapshot,
-        links: { ...sitePaths('lena'), report: null },
+        links: { ...sitePaths('lena'), blog: null, report: null },
         mode: 'public',
       })
     );

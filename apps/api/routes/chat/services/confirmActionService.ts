@@ -19,6 +19,7 @@ import type {
   ConfirmActionType,
 } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from './sseHelpers.js';
+import type { ConfirmActionEvent, PersistedConfirmAction } from '@gruenerator/contracts';
 
 const log = createLogger('ChatGraphController');
 
@@ -55,6 +56,12 @@ export const CONFIRM_ACTION_CONFIG: Record<
     description: 'Das erwähnte Dokument wird mit dem neuen Inhalt aktualisiert.',
     icon: 'pencil',
     confirmLabel: 'Aktualisieren',
+  },
+  change_friend_settings: {
+    title: 'Einstellungen ändern',
+    description: 'Gespeichert wird erst, wenn du bestätigst.',
+    icon: 'settings',
+    confirmLabel: 'Speichern',
   },
   modify_board: {
     title: 'Board bearbeiten',
@@ -168,6 +175,13 @@ export const CONFIRM_ACTION_CONFIG: Record<
       'Die Tagesordnung der Seite wird durch diese Liste ersetzt. Punkte, die hier fehlen, werden gelöscht; Punkte mit gleichem Code oder Titel behalten ihre Anträge.',
     icon: 'clipboard-list',
     confirmLabel: 'Übernehmen',
+  },
+  wolke_reorganize: {
+    title: 'Wolke-Ordner umsortieren',
+    description:
+      'Die Schritte laufen der Reihe nach. Nichts wird gelöscht oder überschrieben; ein belegtes Ziel hält den Lauf an.',
+    icon: 'folder-input',
+    confirmLabel: 'Umsortieren',
   },
   edit_doc_text: {
     title: 'Dokument ändern',
@@ -399,6 +413,46 @@ export async function emitConfirmAction(opts: {
 /** Fresh pending-action id (backend runtime — Date.now/Math.random are fine here). */
 export function newActionId(): string {
   return `action_${Date.now()}_${Math.random().toString(36).slice(2, 8)}`;
+}
+
+/**
+ * Die Karten eines Turns, wie sie in `chat_messages.tool_results.confirmActions`
+ * liegen (#6838): Wire-Form plus Entscheidungsstand. Meist `open`; wurde eine
+ * Werkzeug-Karte schon während des Streams entschieden, steht das in Redis. Das
+ * volle `PendingAction`-Payload bleibt bewusst nur in Redis: Dokumentinhalte und
+ * Board-Zeilen gehören nicht in die Nachrichten-Metadaten.
+ *
+ * Teil-Writer ohne Karten-Log (headless Pfade) haben keine Karten beigesteuert.
+ */
+export async function persistedConfirmCards(
+  threadId: string,
+  cards: readonly ConfirmActionEvent[] | undefined
+): Promise<PersistedConfirmAction[]> {
+  return Promise.all(
+    (cards ?? []).map(async (card) => ({
+      ...card,
+      status: 'open' as const,
+      ...(await pendingActionStore.getDecision(threadId, card.actionId)),
+    }))
+  );
+}
+
+/**
+ * Der Stand einer gespeicherten Karte jetzt. `open` in der Zeile heißt nur, dass
+ * niemand entschieden hat; ist der Redis-Eintrag weg, ist sie abgelaufen. Ein
+ * Redis-Aussetzer (getStrict wirft) lässt sie offen, statt sie fälschlich
+ * abzulaufen.
+ */
+export async function currentCardStatus(
+  threadId: string,
+  card: Pick<PersistedConfirmAction, 'actionId' | 'status'>
+): Promise<PersistedConfirmAction['status']> {
+  if (card.status !== 'open') return card.status;
+  try {
+    return (await pendingActionStore.getStrict(threadId, card.actionId)) ? 'open' : 'expired';
+  } catch {
+    return 'open';
+  }
 }
 
 const CONFIRM_CARD_UNSUPPORTED = werkzeugFehler({

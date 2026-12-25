@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { FiPlus } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
+import { ChatbotsSection } from '../chatbots/ChatbotsSection';
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { SitesSearch } from '../components/SitesSearch';
 import { SiteTile } from '../components/SiteTile';
@@ -127,6 +128,7 @@ export function SitesOverviewPage() {
             </ul>
           </section>
         ))}
+        <ChatbotsSection />
       </>
     );
   }

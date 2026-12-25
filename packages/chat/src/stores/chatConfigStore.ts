@@ -2,6 +2,7 @@ import { type RealtimeVoiceAdapter } from '@assistant-ui/react';
 import { create } from 'zustand';
 
 import type { SharepicVariant } from '../hooks/useChatGraphStream';
+import type { ComputerUseBridge } from '../runtime/computerUseBridge';
 import type {
   CanvasAiOperation,
   CanvasTemplateType,
@@ -191,6 +192,8 @@ export interface ChatConfig {
   saveSharepic?: (variant: SharepicVariant, threadId: string) => Promise<string | null>;
   /** Runs Python in a browser Pyodide worker (in-chat code execution). */
   runPython?: RunPython;
+  /** „Computer bedienen“: only the desktop app injects it. */
+  computerUse?: ComputerUseBridge;
   /**
    * The user's notebooks for the @mention list, from the host's own cache. Web
    * hands in its `notebookCollections` query so `GET /api/auth/notebook-collections`
@@ -356,6 +359,8 @@ export interface ResolvedEndpoints {
   mcpServers: string;
   /** Resumable turns: `${streams}/:id` re-attaches, `${streams}/:id/cancel` stops. */
   streams: string;
+  /** Answers to a connected server's question: `${elicitations}/:id`. */
+  elicitations: string;
 }
 
 interface ResolvedChatConfig {
@@ -399,6 +404,8 @@ export interface ChatRequestContext {
   currentCanvas?: CurrentCanvas;
   /** The Website open in the Sites editor and its selection (KI-Seitenleiste). */
   currentSite?: CurrentSite;
+  /** The site creator: the chat leads through a new Website. */
+  siteCreate?: boolean;
 }
 
 export type ChatRequestContextProvider = () => Promise<ChatRequestContext> | ChatRequestContext;
@@ -454,6 +461,7 @@ interface ChatConfigStore extends ResolvedChatConfig {
   reviewSharepic?: ChatConfig['reviewSharepic'];
   saveSharepic?: ChatConfig['saveSharepic'];
   runPython?: RunPython;
+  computerUse?: ChatConfig['computerUse'];
   fetchUserNotebooks?: ChatConfig['fetchUserNotebooks'];
   fetchSharepicState?: ChatConfig['fetchSharepicState'];
   fetchSharepicVersions?: ChatConfig['fetchSharepicVersions'];
@@ -530,6 +538,7 @@ const DEFAULT_ENDPOINTS: ResolvedEndpoints = {
   mcpApps: '/api/mcp-apps',
   mcpServers: '/api/mcp/servers',
   streams: '/api/chat-service/streams',
+  elicitations: '/api/chat-service/elicitations',
 };
 
 function resolveDocsUrl(configured?: string): string {
@@ -610,6 +619,7 @@ export const useChatConfigStore = create<ChatConfigStore>((set, get) => ({
       reviewSharepic: config?.reviewSharepic,
       saveSharepic: config?.saveSharepic,
       runPython: config?.runPython,
+      computerUse: config?.computerUse,
       fetchUserNotebooks: config?.fetchUserNotebooks,
       fetchSharepicState: config?.fetchSharepicState,
       fetchSharepicVersions: config?.fetchSharepicVersions,

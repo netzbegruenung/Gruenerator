@@ -37,8 +37,11 @@ import {
 import { type Response } from 'express';
 import { z } from 'zod';
 
-import { rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
+import { incrementRateLimit, rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS } from '../../services/ai/gemmaHosts.js';
+import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from '../../services/ai/models.js';
+import { SPEED_ROUTE } from '../../services/ai/tierRoutes.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { getModel, isProviderConfigured } from '../chat/agents/providers.js';
@@ -115,14 +118,16 @@ const DOCS_AI_MODELS: Record<AgentConfig['provider'], string> = {
   // Der Name wird noch gelesen (Agenten-Konfigurationen sind F0), bedient aber
   // Cortecs — services/ai/litellmRetired.ts biegt ihn in `getModel` um. Der
   // Eintrag nennt deshalb das Modell, das dort tatsächlich antwortet.
-  litellm: 'gemma-4-31b-it',
+  litellm: GEMMA_31B_ON_CORTECS.model,
   // F0: gespeicherter Name eines abgeschalteten Hosts; bedient wird Cortecs (services/ai/litellmRetired.ts).
-  regolo: 'gemma-4-31b-it',
-  melious: 'gemma-4-31b:balanced',
-  mistral: 'mistral-large-4',
-  anthropic: 'mistral-large-4',
-  greenpt: 'mistral-medium-3.5-128b',
-  cortecs: 'gemma-4-31b-it',
+  regolo: GEMMA_31B_ON_CORTECS.model,
+  melious: GEMMA_31B_ON_MELIOUS.model,
+  // Die Route Speed (Mistral 5 Nano) seit 19.12.2026, vorher Large 4.
+  mistral: SPEED_ROUTE.model,
+  anthropic: SPEED_ROUTE.model,
+  greenpt: GREENPT_MISTRAL_MEDIUM.model,
+  cortecs: GEMMA_31B_ON_CORTECS.model,
+  hetzner: HETZNER_BIENENELFE.model,
 };
 
 /**
@@ -149,7 +154,7 @@ export async function handleAiRequest(req: TypedRequest<AiRequestBody>, res: Res
 
     log.info(`[DocsAI] Tool definitions received: ${Object.keys(toolDefinitions).join(', ')}`);
 
-    // Order: mistral first (mistral-medium-2604 / Medium 3.5), then melious
+    // Order: mistral first (Route Speed, Mistral 5 Nano), then melious
     // (Gemma 4 31B), cortecs last (Gemma 4 31B). `litellm` stand hier
     // bis zum 29.08.2026 und war der schlechteste denkbare letzte Halt: es
     // beantwortet einen erzwungenen Tool-Call mit Prosa, und dieser Endpunkt
@@ -208,6 +213,9 @@ ${referenceContent.trim()}
 </reference_content>`
       : '';
 
+    // Erst hier zählen: abgelehnte Anfragen (401/403/500) kosten kein Modell.
+    await incrementRateLimit(req);
+
     const result = streamText({
       model,
       system:
@@ -260,7 +268,9 @@ ${referenceContent.trim()}
 
 router.post(
   '/ai',
-  rateLimitMiddleware('docs_ai', { autoIncrement: true }),
+  // Kein autoIncrement: der Endpunkt streamt und ruft nie res.json, die
+  // Middleware zählte deshalb nie (#6848). Gezählt wird im Handler.
+  rateLimitMiddleware('docs_ai'),
   validateBody(aiRequestBodySchema),
   handleAiRequest
 );

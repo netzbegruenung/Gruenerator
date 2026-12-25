@@ -11,6 +11,7 @@ import {
   buildTurnPrompt,
   restoreAttachmentsDroppedWithHistory,
 } from '../../../agents/langgraph/ChatGraph/index.js';
+import { resumableStreams } from '../../../services/chat/resumableStreams.js';
 import { withLangfuseTrace } from '../../../services/telemetry/langfuseTelemetry.js';
 import { streamAgenticResponse } from '../services/agenticLoop/agenticRespondService.js';
 import { applyCompaction, pruneMessages } from '../services/contextPruningService.js';
@@ -53,6 +54,9 @@ export interface AgenticAnswerParams {
   /** Der Stopp-Knopf (`…/streams/:id/cancel`), getrennt von der Decke: ein
    *  Stopp ist ein Abbruch durch den Aufrufer, kein Timeout. */
   cancelSignal?: AbortSignal;
+  /** The turn's stream id — where a waiting message leaves its wrap-up request
+   *  (`…/streams/:id/wrap-up`). Null for a turn without a placeholder row. */
+  streamId: string | null;
 }
 
 export interface AgenticAnswer {
@@ -88,6 +92,7 @@ export async function runAgenticAnswer({
   buildTurnTrace,
   turnSignal,
   cancelSignal,
+  streamId,
 }: AgenticAnswerParams): Promise<AgenticAnswer> {
   // Captured inside withLangfuseTrace so the final `done` event can hand the
   // chat-turn trace id to the client for feedback scoring. undefined when
@@ -102,33 +107,49 @@ export async function runAgenticAnswer({
   // every agentic turn — not because the answer will be thin, but because
   // the search has not happened yet.
   // Der eingefügte Text geht in die Nachricht, nicht in den Prompt (#5431).
-  const { systemMessage: basePrompt, turnPaste } = await buildTurnPrompt(classifiedState, {
+  // Vorn im Prompt steht nur, was über Turns gleich bleibt; alles andere
+  // (Datum, Nutzerkontext, Quellen, Antwort-Regeln, Rückblick) geht als zweite
+  // System-Nachricht mit (`turnContext`), damit der Prefix-Cache des Anbieters
+  // Prompt und Werkzeuge über Turns und Personen hinweg trifft.
+  const { systemMessage, turnBlocks, turnPaste } = await buildTurnPrompt(classifiedState, {
     retrievalExpected: true,
     loop: true,
     recallAsMessage: true,
+    turnBlocksAsMessage: true,
   });
   // Memory off (switch or „Temporärer Chat") leaves the loop without the
   // `memory` tool; a „merk dir" must not be confirmed into the void.
-  const systemMessage = basePrompt + memoryUnavailableNote(classifiedState, lastUserText, 'loop');
-  // Der Rückblick geht als eigene System-Nachricht mit (`turnContext`), belegt
-  // aber weiter Kontext — fürs Kürzen zählt er mit.
-  const turnContext = classifiedState.chatHistoryContext ?? null;
+  const turnParts = [
+    turnBlocks,
+    memoryUnavailableNote(classifiedState, lastUserText, 'loop').trim(),
+    classifiedState.chatHistoryContext ?? null,
+  ].filter((part): part is string => !!part);
+  // Kürzen, Kompaktieren und das Zurücklegen von Anhängen rechnen mit dem
+  // ganzen Prompt; aufgeteilt wird erst danach.
+  const budgetPrompt =
+    turnParts.length > 0 ? `${systemMessage}\n\n${turnParts.join('\n\n')}` : systemMessage;
   // `contextWindowTokens` already carries the lane floor (turnContextWindow in
   // streamContext): this path cannot ask the resolution — `resolveModel` runs
   // inside streamAgenticResponse, i.e. after pruning.
   const prunedValidMessages = pruneMessages(
     validMessages as Parameters<typeof pruneMessages>[0],
     contextWindowTokens,
-    [systemMessage, turnContext, turnPaste].filter(Boolean).join('\n\n')
+    [budgetPrompt, turnPaste].filter(Boolean).join('\n\n')
   );
   const { systemMessage: compactedSystemMessage, messages: contextMessages } = actualThreadId
-    ? await applyCompaction(actualThreadId, prunedValidMessages, systemMessage, contextWindowTokens)
-    : { systemMessage, messages: prunedValidMessages };
-  const finalSystemMessage = restoreAttachmentsDroppedWithHistory(
+    ? await applyCompaction(actualThreadId, prunedValidMessages, budgetPrompt, contextWindowTokens)
+    : { systemMessage: budgetPrompt, messages: prunedValidMessages };
+  const budgetedSystemMessage = restoreAttachmentsDroppedWithHistory(
     classifiedState,
-    systemMessage,
+    budgetPrompt,
     compactedSystemMessage,
     contextMessages
+  );
+  // Zusammenfassung und zurückgelegte Anhänge hängen hinter dem ganzen Prompt,
+  // landen also mit in der zweiten Nachricht.
+  const { finalSystemMessage, turnContext } = splitTurnContext(
+    systemMessage,
+    budgetedSystemMessage
   );
 
   // The loop's gather/synth generations nest under this root span — they
@@ -154,6 +175,7 @@ export async function runAgenticAnswer({
         // Null heisst nur „nicht vorgelesen" — der Loop liest dann selbst.
         toolHistory: threadToolHistory,
         reqSignal: cancelSignal ? AbortSignal.any([turnSignal, cancelSignal]) : turnSignal,
+        ...(streamId && { wrapUpRequested: () => resumableStreams.wrapUpRequested(streamId) }),
       });
       trace.update({ input: lastUserText, output: result.fullText });
       return result;
@@ -171,4 +193,21 @@ export async function runAgenticAnswer({
     ...(outcome.pendingClientTool != null && { pendingClientTool: outcome.pendingClientTool }),
     ...(outcome.heldClientTool != null && { heldClientTool: outcome.heldClientTool }),
   };
+}
+
+/**
+ * Teilt den fertigen Prompt wieder in den festen Anfang und den Rest dieses
+ * Turns. Hat ein Schritt dazwischen den Anfang verändert (nicht erwartet), geht
+ * alles in die erste Nachricht: lieber kein Cache-Treffer als ein Prompt ohne
+ * Teile.
+ */
+export function splitTurnContext(
+  invariantPrompt: string,
+  fullPrompt: string
+): { finalSystemMessage: string; turnContext: string | null } {
+  if (!fullPrompt.startsWith(invariantPrompt)) {
+    return { finalSystemMessage: fullPrompt, turnContext: null };
+  }
+  const rest = fullPrompt.slice(invariantPrompt.length).trim();
+  return { finalSystemMessage: invariantPrompt, turnContext: rest || null };
 }

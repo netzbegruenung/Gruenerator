@@ -32,8 +32,8 @@ import { TRASHABLE_TABLES } from '../../database/trash.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
 import { getReactionSummaries } from '../entityReactions/EntityReactionsService.js';
 import {
-  buildCanvasThumbnailUrl,
   buildThumbnailTileUrl,
+  canvasThumbnailForClient,
   versionFromShareRow,
 } from '../media/thumbnailUrl.js';
 import { notifyGroupMembers } from '../notifications/index.js';
@@ -853,10 +853,8 @@ export async function hydrateGroupContent(
           template_type: (parsedMetadata.template_type as string) || 'template',
           external_url: item.external_url,
         }),
-        // The stored canvas URL is /api/share/<token>/download, which needs auth
-        // an <img> does not send — hand out the signed tile instead.
         ...((type === 'collaborative_documents' || type === 'canvas_template') && {
-          thumbnail_url: buildCanvasThumbnailUrl(
+          thumbnail_url: canvasThumbnailForClient(
             item.id as string,
             (item.thumbnail_url as string | null) ?? null
           ),

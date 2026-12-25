@@ -10,6 +10,7 @@ import {
   moderationStateSchema,
   type NotebookSourcePriority,
   notebookSourcePrioritySchema,
+  type WordpressSiteRef,
 } from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 import { v4 as uuidv4 } from 'uuid';
@@ -813,6 +814,48 @@ class NotebookQdrantHelper {
       logger.error(`Error getting user Notebook collections (light): ${message}`);
       throw new Error(`Failed to get user Notebook collections: ${message}`);
     }
+  }
+
+  /** Remove a disconnected website from owned notebooks, including trashed ones. */
+  async removeWordpressSiteReferences(userId: string, websiteId: string): Promise<void> {
+    await this.ensureInitialized();
+    const collection = this.qdrant.collections.notebook_collections;
+    const client = this.qdrant.writeClient(collection);
+    const filter = {
+      must: [
+        { key: 'user_id', match: { value: userId } },
+        { key: 'settings.wordpress_sites[].websiteId', match: { value: websiteId } },
+      ],
+    };
+
+    let offset: string | number | Record<string, unknown> | null = null;
+    do {
+      const page = await client.scroll(collection, {
+        filter,
+        offset,
+        limit: 100,
+        with_payload: ['settings.wordpress_sites'],
+        with_vector: false,
+      });
+
+      for (const point of page.points) {
+        const settings = point.payload?.settings as { wordpress_sites?: unknown } | null;
+        const sites = settings?.wordpress_sites;
+        if (!Array.isArray(sites)) continue;
+
+        await client.setPayload(collection, {
+          points: [point.id],
+          key: 'settings',
+          payload: {
+            wordpress_sites: (sites as WordpressSiteRef[]).filter(
+              (site) => site?.websiteId !== websiteId
+            ),
+          },
+          wait: true,
+        });
+      }
+      offset = page.next_page_offset ?? null;
+    } while (offset !== null);
   }
 
   /**

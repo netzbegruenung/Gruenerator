@@ -218,6 +218,9 @@ describe('createRecipeRegistry', () => {
  * stripped — a recipe missing there is lost exactly where it is needed, and a
  * test that only checks a middle step would stay green through that bug.
  */
+const flat = (system: string | Array<{ content: string }> | undefined): string =>
+  system == null ? '' : typeof system === 'string' ? system : system.map((m) => m.content).join('');
+
 describe('buildPrepareStep — recipe block reaches every branch', () => {
   const base = 'BASIS';
   const suffix = '\nFERTIG';
@@ -233,9 +236,9 @@ describe('buildPrepareStep — recipe block reaches every branch', () => {
     );
     const out = prep({ stepNumber: 0 });
     expect(out.toolChoice).toBe('none');
-    expect(out.system).toContain('Max 600 Zeichen.');
+    expect(flat(out.system)).toContain('Max 600 Zeichen.');
     // …and keeps the finish instruction after it.
-    expect(out.system?.indexOf('FERTIG')).toBeGreaterThan(out.system!.indexOf('Max 600'));
+    expect(flat(out.system).indexOf('FERTIG')).toBeGreaterThan(flat(out.system).indexOf('Max 600'));
   });
 
   it('folds the recipe into the LAST-STEP branch', () => {
@@ -246,7 +249,7 @@ describe('buildPrepareStep — recipe block reaches every branch', () => {
       () => false,
       () => block
     );
-    expect(prep({ stepNumber: 2 }).system).toContain('Max 600 Zeichen.');
+    expect(flat(prep({ stepNumber: 2 }).system)).toContain('Max 600 Zeichen.');
   });
 
   it('folds the recipe into the plain branch that previously returned nothing', () => {
@@ -258,7 +261,7 @@ describe('buildPrepareStep — recipe block reaches every branch', () => {
       () => block
     );
     const out = prep({ stepNumber: 2 });
-    expect(out.system).toContain('Max 600 Zeichen.');
+    expect(flat(out.system)).toContain('Max 600 Zeichen.');
     expect(out.toolChoice).toBeUndefined();
   });
 
@@ -273,7 +276,38 @@ describe('buildPrepareStep — recipe block reaches every branch', () => {
     );
     expect(prep({ stepNumber: 1 }).system).toBeUndefined();
     loaded = block;
-    expect(prep({ stepNumber: 2 }).system).toContain('Max 600 Zeichen.');
+    expect(flat(prep({ stepNumber: 2 }).system)).toContain('Max 600 Zeichen.');
+  });
+
+  it('keeps the first system message byte-identical once a recipe is loaded (provider prefix cache)', () => {
+    let loaded = '';
+    const prep = buildPrepareStep(
+      base,
+      suffix,
+      8,
+      () => false,
+      () => loaded
+    );
+    expect(prep({ stepNumber: 0 }).system).toBeUndefined();
+    loaded = block;
+    const step3 = prep({ stepNumber: 3 }).system as Array<{ role: string; content: string }>;
+    expect(step3[0]).toEqual({ role: 'system', content: base });
+    expect(
+      step3
+        .slice(1)
+        .map((m) => m.content)
+        .join('')
+    ).toBe(block);
+    // Der Schlussschritt: Prompt weiter unverändert, Rezept + Schlusshinweis dahinter.
+    const last = buildPrepareStep(
+      base,
+      suffix,
+      8,
+      () => true,
+      () => loaded
+    )({ stepNumber: 0 }).system as Array<{ content: string }>;
+    expect(last[0].content).toBe(base);
+    expect(last[1].content).toBe(`${block}${suffix}`);
   });
 
   it('leaves the system untouched when no recipe was loaded', () => {
@@ -293,6 +327,6 @@ describe('buildPrepareStep — recipe block reaches every branch', () => {
       () => true,
       () => ''
     );
-    expect(finishing({ stepNumber: 0 }).system).toBe(`${base}${suffix}`);
+    expect(flat(finishing({ stepNumber: 0 }).system)).toBe(`${base}${suffix}`);
   });
 });

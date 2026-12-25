@@ -151,6 +151,15 @@ export const SKILL_SLIMS: readonly SkillSlim[] = [
     modelOnly: true,
   },
   {
+    identifier: 'gruenerator-universal',
+    mention: 'tabellen',
+    title: 'Mit Tabellen arbeiten',
+    iconKey: 'PiChartBar',
+    skillCategory: 'dokumente',
+    audience: 'all',
+    modelOnly: true,
+  },
+  {
     identifier: 'gruenerator-oeffentlichkeitsarbeit-berlin',
     mention: 'presse-berlin-partei',
     title: 'PM Berlin (Partei)',
@@ -796,6 +805,14 @@ export const SKILL_SLIMS: readonly SkillSlim[] = [
     title: 'Leichte Sprache',
     iconKey: 'PiChatCircle',
     skillCategory: 'dokumente',
+    audience: 'all',
+  },
+  {
+    identifier: 'gruenerator-universal',
+    mention: 'wolke-ablage',
+    title: 'Wolke-Ablage',
+    iconKey: 'PiBooks',
+    skillCategory: 'sonstiges',
     audience: 'all',
   },
 ];

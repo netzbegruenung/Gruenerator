@@ -335,12 +335,14 @@
   --max-width-xl: 36rem;
   --max-width-2xl: 42rem;
 
-  /* Shadows — inlined to avoid circular var() references */
+  /* Shadows. The theme layer beats `legacy`, and Tailwind inlines these values into
+     the `shadow-*` utilities, so only the colour can follow the theme: light and dark
+     values are `--shadow-*-color` in variables.css. */
   --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 6px 16px rgba(0, 0, 0, 0.12);
-  --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.15);
+  --shadow-sm: 0 2px 8px var(--shadow-sm-color);
+  --shadow-md: 0 4px 12px var(--shadow-md-color);
+  --shadow-lg: 0 6px 16px var(--shadow-lg-color);
+  --shadow-xl: 0 8px 24px var(--shadow-xl-color);
 
   /* Card Shadows */
   --shadow-card-subtle: var(--card-shadow-subtle);
@@ -352,6 +354,14 @@
   --radius-sm: var(--card-border-radius-small);
   --radius-md: var(--card-border-radius-medium);
   --radius-lg: var(--card-border-radius-large);
+
+  /* Widget cards (`@gruenerator/ui` widget-card, overview-card, dialog-frame).
+     New names here also belong into `lib/cn.ts` of @gruenerator/ui and `utils/cn.ts`. */
+  --radius-widget: 24px;
+  --radius-control: 14px;
+  --text-widget: 15px;
+  --text-widget-title: 17px;
+  --font-body: 'PT Sans', Arial, sans-serif;
 
   /* Layout Dimensions */
   --spacing-header: var(--header-height);
@@ -790,59 +800,6 @@
   to {
     opacity: 1;
     transform: scale(1);
-  }
-}
-
-/* ── FirstRunWizard animations ── */
-@keyframes wizardFadeIn {
-  from {
-    opacity: 0;
-    transform: translateY(20px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes wizardFadeOut {
-  from {
-    opacity: 1;
-    transform: translateY(0);
-  }
-  to {
-    opacity: 0;
-    transform: translateY(-20px);
-  }
-}
-
-@keyframes logoFloat {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-8px);
-  }
-}
-
-@keyframes checkmarkPop {
-  0% {
-    transform: scale(0);
-    opacity: 0;
-  }
-  50% {
-    transform: scale(1.2);
-  }
-  100% {
-    transform: scale(1);
-    opacity: 1;
-  }
-}
-
-@keyframes checkmarkDraw {
-  to {
-    stroke-dashoffset: 0;
   }
 }
 

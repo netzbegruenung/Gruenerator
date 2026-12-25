@@ -1,6 +1,6 @@
 /**
  * Abgeordnetenhaus Berlin — Drucksachen, Plenar- und Ausschussprotokolle der
- * laufenden Wahlperiode in `landtag_berlin_documents`.
+ * Wahlperioden in `WAHLPERIODEN` in `landtag_berlin_documents`.
  *
  * Metadaten kommen aus der PARDOK-API (`pardokClient.ts`), Text aus den PDFs
  * über dieselbe Strecke wie im Landtag NRW (`services/scrapers/parliament/`).
@@ -10,7 +10,7 @@
  *   - incremental (Nacht-Sync): nur Einträge, die PARDOK in den letzten
  *     `INCREMENTAL_DAYS` Tagen geändert hat; für ein betroffenes Protokoll
  *     werden dessen übrige Einträge nachgeladen.
- *   - backfill (Erstbefüllung, lokal): alle Einträge der Wahlperiode.
+ *   - backfill (Erstbefüllung, lokal): alle Einträge der Wahlperioden.
  * Beide überspringen, was schon in Qdrant liegt. Ein Stand muss deshalb nicht
  * gespeichert werden: nach einem Abbruch listet der nächste Lauf neu (rund 250
  * Anfragen) und macht beim ersten fehlenden Dokument weiter; Fehlschläge sind
@@ -61,7 +61,7 @@ import {
   plenarUnitsOf,
   printedPageOffsetOf,
   splitTops,
-  WAHLPERIODE,
+  WAHLPERIODEN,
   type AusschussSession,
   type DrucksacheUnit,
   type PlenarUnit,
@@ -194,28 +194,32 @@ export class LandtagBerlinScraper extends BaseScraper {
     if (options.mode === 'incremental' && this.#known.size === 0 && !options.dryRun) {
       // Vor der Erstbefüllung arbeitete sich der Nacht-Sync sonst nur durch die
       // letzten zwei Wochen und ließe den Rest der Wahlperiode liegen.
-      log.warn(
-        '[landtag-berlin] collection is empty — run scripts/backfill-landtag-berlin.ts first'
-      );
+      const message = 'collection is empty — run scripts/backfill-landtag-berlin.ts first';
+      log.warn(`[landtag-berlin] ${message}`);
+      summary.failed += 1;
+      summary.errors.push(message);
       return summary;
     }
 
-    const base: Record<string, string> = { 'f.wahlperiode': String(WAHLPERIODE) };
-    const filters =
-      options.mode === 'incremental'
-        ? { ...base, 'f.aktualisiert.start': daysAgo(INCREMENTAL_DAYS) }
-        : base;
-
-    for (const part of parts) {
-      if (this.#limitReached(options, summary)) break;
-      const entries = await this.#listAll(part, filters, summary);
-      log.info(`[landtag-berlin] ${part}: ${entries.length} entries`);
-      if (part === 'drucksache') {
-        await this.#drucksachen(entries, options, summary);
-      } else if (part === 'plenarprotokoll') {
-        await this.#plenar(entries, base, options, summary);
-      } else {
-        await this.#ausschuss(entries, base, options, summary);
+    // Je Wahlperiode ein Durchgang: Drucksachen- und Sitzungsnummern beginnen
+    // mit jeder neu bei 1, gemischt träfe eine Nummer zwei Dokumente.
+    for (const wahlperiode of WAHLPERIODEN) {
+      const base: Record<string, string> = { 'f.wahlperiode': String(wahlperiode) };
+      const filters =
+        options.mode === 'incremental'
+          ? { ...base, 'f.aktualisiert.start': daysAgo(INCREMENTAL_DAYS) }
+          : base;
+      for (const part of parts) {
+        if (this.#limitReached(options, summary)) break;
+        const entries = await this.#listAll(part, filters, summary);
+        log.info(`[landtag-berlin] WP ${wahlperiode} ${part}: ${entries.length} entries`);
+        if (part === 'drucksache') {
+          await this.#drucksachen(entries, wahlperiode, options, summary);
+        } else if (part === 'plenarprotokoll') {
+          await this.#plenar(entries, wahlperiode, base, options, summary);
+        } else {
+          await this.#ausschuss(entries, wahlperiode, base, options, summary);
+        }
       }
     }
 
@@ -265,17 +269,19 @@ export class LandtagBerlinScraper extends BaseScraper {
 
   async #drucksachen(
     entries: PardokEntry[],
+    wahlperiode: number,
     options: LandtagBerlinRunOptions,
     summary: LandtagBerlinRunSummary
   ): Promise<void> {
     const units = drucksacheUnitsOf(entries);
     await runPool(units, options.concurrency ?? 3, (unit) =>
-      this.#guard(unit.pdfUrl, summary, () => this.#drucksache(unit, options, summary))
+      this.#guard(unit.pdfUrl, summary, () => this.#drucksache(unit, wahlperiode, options, summary))
     );
   }
 
   async #drucksache(
     unit: DrucksacheUnit,
+    wahlperiode: number,
     options: LandtagBerlinRunOptions,
     summary: LandtagBerlinRunSummary
   ): Promise<void> {
@@ -304,6 +310,7 @@ export class LandtagBerlinScraper extends BaseScraper {
         title: main.title,
         sourceUrl: unit.pdfUrl,
         documentNumber: main.documentNumber,
+        wahlperiode,
         publishedAt: latestDateOf(unit.entries),
         entries: unit.entries,
       },
@@ -319,6 +326,7 @@ export class LandtagBerlinScraper extends BaseScraper {
 
   async #plenar(
     changed: PardokEntry[],
+    wahlperiode: number,
     base: Record<string, string>,
     options: LandtagBerlinRunOptions,
     summary: LandtagBerlinRunSummary
@@ -340,7 +348,7 @@ export class LandtagBerlinScraper extends BaseScraper {
     }
     await runPool([...protocols], options.concurrency ?? 3, ([protocolUrl, units]) =>
       this.#guard(protocolUrl, summary, () =>
-        this.#plenarProtocol(protocolUrl, units, options, summary)
+        this.#plenarProtocol(protocolUrl, units, wahlperiode, options, summary)
       )
     );
   }
@@ -348,6 +356,7 @@ export class LandtagBerlinScraper extends BaseScraper {
   async #plenarProtocol(
     protocolUrl: string,
     units: PlenarUnit[],
+    wahlperiode: number,
     options: LandtagBerlinRunOptions,
     summary: LandtagBerlinRunSummary
   ): Promise<void> {
@@ -379,6 +388,7 @@ export class LandtagBerlinScraper extends BaseScraper {
           title: first.title,
           sourceUrl: protocolUrl,
           documentNumber: first.documentNumber,
+          wahlperiode,
           publishedAt: latestDateOf(unit.entries),
           entries: unit.entries,
           segment: { protocolId, index, count: segments.length },
@@ -396,6 +406,7 @@ export class LandtagBerlinScraper extends BaseScraper {
 
   async #ausschuss(
     changed: PardokEntry[],
+    wahlperiode: number,
     base: Record<string, string>,
     options: LandtagBerlinRunOptions,
     summary: LandtagBerlinRunSummary
@@ -423,12 +434,15 @@ export class LandtagBerlinScraper extends BaseScraper {
       sessions = complete;
     }
     await runPool(sessions, options.concurrency ?? 3, (session) =>
-      this.#guard(session.key, summary, () => this.#ausschussSession(session, options, summary))
+      this.#guard(session.key, summary, () =>
+        this.#ausschussSession(session, wahlperiode, options, summary)
+      )
     );
   }
 
   async #ausschussSession(
     session: AusschussSession,
+    wahlperiode: number,
     options: LandtagBerlinRunOptions,
     summary: LandtagBerlinRunSummary
   ): Promise<void> {
@@ -474,6 +488,7 @@ export class LandtagBerlinScraper extends BaseScraper {
           title: entries[0]?.title ?? `${sessionLabel}: ${top.heading}`,
           sourceUrl: top.sourceUrl,
           documentNumber: first.documentNumber,
+          wahlperiode,
           publishedAt: first.publishedAt,
           entries,
           gremien: sessionGremien,

@@ -52,6 +52,7 @@ CREATE TABLE IF NOT EXISTS profiles (
     is_admin BOOLEAN DEFAULT FALSE,
     profile_image INTEGER DEFAULT 1,
     avatar_robot_id INTEGER DEFAULT 1,
+    avatar_image TEXT,
     keycloak_id TEXT,
     sherpa_id TEXT,
     username TEXT,
@@ -131,6 +132,9 @@ ALTER TABLE profiles ADD COLUMN IF NOT EXISTS show_skip_link BOOLEAN NOT NULL DE
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS show_page_elements BOOLEAN NOT NULL DEFAULT FALSE;
 -- Art. 9 Abs. 2 lit. a DSGVO: NULL = nicht erteilt bzw. widerrufen.
 ALTER TABLE profiles ADD COLUMN IF NOT EXISTS ai_consent_at TIMESTAMPTZ;
+-- Sharepics zur Qualitätskontrolle (zz_20261221b): NULL = noch nicht gefragt.
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS sharepic_quality_consent BOOLEAN;
+ALTER TABLE profiles ADD COLUMN IF NOT EXISTS sharepic_quality_consent_at TIMESTAMPTZ;
 
 -- zz_20261117_parteitage.sql
 CREATE TABLE IF NOT EXISTS system_media (
@@ -246,7 +250,8 @@ CREATE TABLE IF NOT EXISTS groups (
     chats_shared_default BOOLEAN NOT NULL DEFAULT TRUE,
     share_policy TEXT NOT NULL DEFAULT 'members' CHECK (share_policy IN ('members', 'admins')),
     share_write_default BOOLEAN NOT NULL DEFAULT TRUE,
-    austausch_enabled BOOLEAN NOT NULL DEFAULT TRUE
+    austausch_enabled BOOLEAN NOT NULL DEFAULT TRUE,
+    default_widget_layout JSONB
 );
 
 -- Stable 6-char tail for Notion-style group URLs (`/gruppen/<name>-<suffix>`).
@@ -1537,6 +1542,8 @@ ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 -- Temporärer Chat (zz_20261203c_chat_threads_is_temporary.sql).
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS is_temporary BOOLEAN NOT NULL DEFAULT false;
 CREATE INDEX IF NOT EXISTS idx_chat_threads_temporary ON chat_threads (created_at) WHERE is_temporary = true;
+-- „Chat behalten“ (zz_20261223_chat_threads_kept_at.sql).
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS kept_at TIMESTAMPTZ NULL;
 ALTER TABLE documents ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE shared_media ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;
 ALTER TABLE subtitler_projects ADD COLUMN IF NOT EXISTS deleted_at TIMESTAMPTZ NULL;

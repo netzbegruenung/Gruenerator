@@ -82,6 +82,14 @@ describe('carousel preview descriptions', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 
+  it('keeps the bloom until the first slide is rendered', () => {
+    useChatConfigStore.setState({
+      renderSharepic: vi.fn().mockReturnValue(new Promise<string>(() => {})),
+    });
+    render(<SliderDeckCard variant={deck} bloomAnchor="a1" />);
+    expect(screen.getByRole('status', { name: 'Sharepic entsteht' })).toBeInTheDocument();
+  });
+
   it('pairs alt text with each completed render and follows live editor state', async () => {
     const pages = [
       { additionalTexts: [{ text: '==Sichere Radwege==' }] },

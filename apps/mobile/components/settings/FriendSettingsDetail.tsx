@@ -3,74 +3,84 @@
  * im Web (`GrueneratorFriendsSettings`). Laden, Speichern und woher ein leerer
  * Wert kommt, teilen beide über `useFriendSettings`.
  *
- * Uhrzeit, Projekt und Landesverband sind eigene Seiten des Sheets
- * (`friendHour` …), deren „Zurück“ hierher führt. Die Vorgaben für alle im
- * Projekt bleiben am Rechner: sie gelten für andere Personen, und die App
- * zeigt sie nur an.
+ * Uhrzeit, Projekt, Landesverband und Konnektor sind eigene Seiten (`pane`), die
+ * nach der Wahl zurückführen; bei Ordnern und Wochentagen wählt man mehrere und
+ * bleibt. Die Vorgaben für alle im Projekt bleiben am Rechner: sie gelten für
+ * andere Personen, und die App zeigt sie nur an. Hier steht Solis Hauptseite,
+ * Groalas in `AssistenzSettings`.
  */
+import { requestFriendVisitNow } from '@gruenerator/chat';
 import {
+  FRIEND_CLOUD_FOLDERS_MAX,
   FRIEND_LANDESVERBAND_LABELS,
   FRIEND_RUN_HOURS,
   type FriendId,
   type FriendLandesverband,
   type FriendPlatform,
   type FriendSettingsBody,
-  type FriendSettingsResponse,
-  type FriendTone,
+  type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
-import { friendFallbacks, useFriendSettings } from '@gruenerator/shared/hooks';
-import { getSettingsEntry } from '@gruenerator/shared/settings';
-import { useState } from 'react';
+import {
+  FRIEND_WEEKDAYS,
+  friendFallbacks,
+  friendFolderKey,
+  toggleFriendWeekday,
+  useFriendSettings,
+} from '@gruenerator/shared/hooks';
+import { useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   StyleSheet,
-  Switch,
   Text,
   TextInput as RNTextInput,
   View,
+  useColorScheme,
 } from 'react-native';
 
 import { useTheme } from '../../hooks/useTheme';
-import { type SettingsDetail } from '../../stores/settingsSheetStore';
 import { colors, spacing, BODY_FONT } from '../../theme';
 import { ChipGroup } from '../common/ChipGroup';
-import { ListGroup, ListRow } from '../common/ListRow';
 
-import { SettingsNote } from './SettingsNote';
-
-const TONES: { value: FriendTone; label: string }[] = [
-  { value: 'locker', label: 'Locker' },
-  { value: 'sachlich', label: 'Sachlich' },
-  { value: 'knapp', label: 'Knapp' },
-];
+import { AssistenzSettings } from './AssistenzSettings';
+import {
+  CalendarRow,
+  ConnectorRow,
+  FolderRow,
+  ToneSection,
+  description,
+  hourLabel,
+  switchControl as switchOf,
+  title,
+} from './friendSettingsRows';
+import { type FriendSettingsPane } from './openSettings';
+import { SettingsFootnote, SettingsRow, SettingsSection } from './SettingsScreen';
 
 const PLATFORMS: { value: FriendPlatform; label: string }[] = [
   { value: 'instagram', label: 'Instagram' },
   { value: 'facebook', label: 'Facebook' },
 ];
 
-const HOURS = Array.from(
-  { length: FRIEND_RUN_HOURS.last - FRIEND_RUN_HOURS.first + 1 },
-  (_, i) => FRIEND_RUN_HOURS.first + i
-);
+const hours = (friendId: FriendId) => {
+  const { first, last } = FRIEND_RUN_HOURS[friendId];
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+};
 
 const LANDESVERBAENDE = Object.keys(FRIEND_LANDESVERBAND_LABELS) as FriendLandesverband[];
 
-const title = (id: string) => getSettingsEntry(id).title;
-const description = (id: string) => getSettingsEntry(id).description ?? null;
-
-const hourLabel = (hour: number | null) =>
-  hour === null ? `Ab ${FRIEND_RUN_HOURS.first} Uhr (Standard)` : `Ab ${hour} Uhr`;
-
 export function FriendSettingsDetail({
   friendId,
-  detail,
-  setDetail,
+  pane,
+  onOpenPane,
+  onPicked,
 }: {
   friendId: FriendId;
-  detail: SettingsDetail;
-  setDetail: (detail: SettingsDetail | null) => void;
+  /** `undefined` is the main page; the others are its pickers. */
+  pane?: FriendSettingsPane;
+  onOpenPane: (pane: FriendSettingsPane) => void;
+  /** A picker saved its choice: leave the picker. */
+  onPicked: () => void;
 }) {
   const { settings, save } = useFriendSettings(friendId, {
     onError: (message) => Alert.alert('Nicht gespeichert', message),
@@ -79,102 +89,177 @@ export function FriendSettingsDetail({
 
   if (!data) {
     return settings.isError ? (
-      <SettingsNote>Die Einstellungen konnten nicht geladen werden.</SettingsNote>
+      <SettingsFootnote>Die Einstellungen konnten nicht geladen werden.</SettingsFootnote>
     ) : (
       <ActivityIndicator color={colors.primary[600]} />
     );
   }
 
-  const set = (patch: FriendSettingsBody) => save.mutate(patch);
+  const set = (patch: FriendSettingsBody) => {
+    // Erst nach dem Speichern: der Besuch kennt sonst die neue Einstellung nicht.
+    if (friendId === 'assistenz' && (patch.proactive || patch.weekdays))
+      void save.mutateAsync(patch).then(requestFriendVisitNow, () => {});
+    else save.mutate(patch);
+  };
   // A picker page saves and returns: the choice is the whole point of the page.
   const pick = (patch: FriendSettingsBody) => {
     set(patch);
-    setDetail('friendSettings');
+    onPicked();
   };
 
-  if (detail === 'friendHour') {
+  if (pane === 'uhrzeit') {
     return (
-      <ListGroup>
-        {[null, ...HOURS].map((hour, i) => (
-          <ListRow
+      <SettingsSection
+        note={data.friendId === 'assistenz' ? description('friends.assistenz.uhrzeit') : null}
+      >
+        {[null, ...hours(friendId)].map((hour) => (
+          <SettingsRow
             key={hour ?? 'default'}
-            dense
-            title={hourLabel(hour)}
-            selected={data.runHour === hour}
-            last={i === HOURS.length}
+            title={hourLabel(friendId, hour)}
+            control={{ kind: 'radio', selected: data.runHour === hour }}
             onPress={() => pick({ runHour: hour })}
           />
         ))}
-      </ListGroup>
+      </SettingsSection>
     );
   }
 
-  if (detail === 'friendProject') {
+  if (pane === 'ordner') {
+    const options = data.sources?.cloudFolders ?? [];
+    const chosen = new Set(data.cloudFolders.map(friendFolderKey));
+    return (
+      <SettingsSection note={description(`friends.${friendId}.ordner`)}>
+        {options.length === 0 && <SettingsRow title="Kein Ordner verbunden" disabled />}
+        {options.map(({ connectionId, path, label }) => {
+          const key = friendFolderKey({ connectionId, path });
+          const checked = chosen.has(key);
+          return (
+            <SettingsRow
+              key={key}
+              title={label}
+              control={{
+                kind: 'switch',
+                value: checked,
+                disabled: !checked && chosen.size >= FRIEND_CLOUD_FOLDERS_MAX,
+                onChange: (next) =>
+                  set({
+                    cloudFolders: next
+                      ? [...data.cloudFolders, { connectionId, path }]
+                      : data.cloudFolders.filter((f) => friendFolderKey(f) !== key),
+                  }),
+              }}
+            />
+          );
+        })}
+      </SettingsSection>
+    );
+  }
+
+  if (pane === 'konnektor') {
+    const options = data.sources?.connectors ?? [];
+    return (
+      <SettingsSection note={description(`friends.${friendId}.konnektor`)}>
+        <SettingsRow
+          title={options.length === 0 ? 'Kein Konnektor verbunden' : 'Keiner'}
+          control={{ kind: 'radio', selected: data.connectorId === null }}
+          onPress={() => pick({ connectorId: null })}
+        />
+        {options.map((option) => (
+          <SettingsRow
+            key={option.id}
+            title={option.name}
+            control={{ kind: 'radio', selected: data.connectorId === option.id }}
+            onPress={() => pick({ connectorId: option.id })}
+          />
+        ))}
+      </SettingsSection>
+    );
+  }
+
+  if (data.friendId === 'assistenz') {
+    if (pane === 'wochentage') {
+      return (
+        <SettingsSection
+          note={`${description('friends.assistenz.wochentage')}. Mindestens ein Tag bleibt gewählt.`}
+        >
+          {FRIEND_WEEKDAYS.map(({ day, name }) => {
+            const next = toggleFriendWeekday(data.weekdays, day);
+            return (
+              <SettingsRow
+                key={day}
+                title={name}
+                control={switchOf(
+                  data.weekdays.includes(day),
+                  () => {
+                    if (next) set({ weekdays: next });
+                  },
+                  next === null
+                )}
+              />
+            );
+          })}
+        </SettingsSection>
+      );
+    }
+    return <AssistenzSettings settings={data} set={set} onOpenPane={onOpenPane} />;
+  }
+
+  if (pane === 'projekt') {
     const options = data.projectOptions ?? [];
     const current = data.project?.id ?? null;
     return (
-      <>
-        <SettingsNote>{description('friends.social.projekt')}</SettingsNote>
-        <ListGroup>
-          <ListRow
-            dense
-            title={options.length === 0 ? 'Du bist in keinem Projekt' : 'Kein Projekt'}
-            selected={current === null}
-            last={options.length === 0}
-            onPress={() => pick({ projectId: null })}
+      <SettingsSection note={description('friends.social.projekt')}>
+        <SettingsRow
+          title={options.length === 0 ? 'Du bist in keinem Projekt' : 'Kein Projekt'}
+          control={{ kind: 'radio', selected: current === null }}
+          onPress={() => pick({ projectId: null })}
+        />
+        {options.map((option) => (
+          <SettingsRow
+            key={option.id}
+            title={option.name}
+            control={{ kind: 'radio', selected: current === option.id }}
+            onPress={() => pick({ projectId: option.id })}
           />
-          {options.map((option, i) => (
-            <ListRow
-              key={option.id}
-              dense
-              title={option.name}
-              selected={current === option.id}
-              last={i === options.length - 1}
-              onPress={() => pick({ projectId: option.id })}
-            />
-          ))}
-        </ListGroup>
-      </>
+        ))}
+      </SettingsSection>
     );
   }
 
-  if (detail === 'friendLandesverband') {
+  if (pane === 'landesverband') {
     const fallback = friendFallbacks(data);
     const source =
       fallback.landesverbandFrom === 'project' ? 'Aus dem Projekt' : 'Aus deinen Rollen';
     return (
-      <ListGroup>
-        <ListRow
-          dense
+      <SettingsSection>
+        <SettingsRow
           title={`${source}: ${fallback.landesverband ? FRIEND_LANDESVERBAND_LABELS[fallback.landesverband] : 'keiner'}`}
-          selected={data.landesverband === null}
+          control={{ kind: 'radio', selected: data.landesverband === null }}
           onPress={() => pick({ landesverband: null })}
         />
-        {LANDESVERBAENDE.map((code, i) => (
-          <ListRow
+        {LANDESVERBAENDE.map((code) => (
+          <SettingsRow
             key={code}
-            dense
             title={FRIEND_LANDESVERBAND_LABELS[code]}
-            selected={data.landesverband === code}
-            last={i === LANDESVERBAENDE.length - 1}
+            control={{ kind: 'radio', selected: data.landesverband === code }}
             onPress={() => pick({ landesverband: code })}
           />
         ))}
-      </ListGroup>
+      </SettingsSection>
     );
   }
 
-  return <FriendSettingsMain settings={data} set={set} setDetail={setDetail} />;
+  return <FriendSettingsMain settings={data} set={set} onOpenPane={onOpenPane} />;
 }
 
 function FriendSettingsMain({
   settings,
   set,
-  setDetail,
+  onOpenPane,
 }: {
-  settings: FriendSettingsResponse;
+  settings: SocialFriendSettingsResponse;
   set: (patch: FriendSettingsBody) => void;
-  setDetail: (detail: SettingsDetail) => void;
+  onOpenPane: (pane: FriendSettingsPane) => void;
 }) {
   const off = !settings.proactive;
   const fallback = friendFallbacks(settings);
@@ -182,76 +267,63 @@ function FriendSettingsMain({
   const projectOptions = settings.projectOptions ?? [];
   const suggestions = settings.suggestions?.postsFor ?? [];
   const lv = settings.landesverband ?? fallback.landesverband;
+  // Fehlt bei einem älteren Server.
+  const sources = settings.sources ?? null;
 
-  const toggle = (
-    label: string,
-    value: boolean,
-    onChange: (next: boolean) => void,
-    disabled = false
-  ) => (
-    <Switch
-      accessibilityLabel={label}
-      value={value}
-      disabled={disabled}
-      onValueChange={onChange}
-      trackColor={{ true: colors.primary[600], false: colors.grey[300] }}
-    />
-  );
+  const emptyNotes = [
+    !settings.postsFor && fallback.postsFor
+      ? `Leer: „${fallback.postsFor}“ ${fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}`
+      : null,
+    !settings.account && fallback.account ? `Leer: „${fallback.account}“ aus dem Projekt` : null,
+  ].filter((note): note is string => note !== null);
 
   return (
     <>
-      <SettingsNote>{description('friends.lernen')}</SettingsNote>
-      <ListGroup>
-        <ListRow
+      <SettingsFootnote>{description('friends.lernen') ?? ''}</SettingsFootnote>
+      <SettingsSection
+        title="Von selbst"
+        note={
+          settings.pausedReason === 'failures'
+            ? 'Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.'
+            : null
+        }
+      >
+        <SettingsRow
           icon="notifications-outline"
           title={title('friends.social.proaktiv')}
-          value={description('friends.social.proaktiv')}
-          valueLines={2}
-          accessory={toggle(title('friends.social.proaktiv'), settings.proactive, (proactive) =>
-            set({ proactive })
-          )}
+          subtitle={description('friends.social.proaktiv')}
+          control={switchOf(settings.proactive, (proactive) => set({ proactive }))}
         />
-        <ListRow
+        <SettingsRow
           icon="time-outline"
           title={title('friends.social.uhrzeit')}
-          value={hourLabel(settings.runHour)}
+          value={hourLabel('social', settings.runHour)}
           disabled={off}
-          onPress={() => setDetail('friendHour')}
+          onPress={() => onOpenPane('uhrzeit')}
         />
-        <ListRow
+        <SettingsRow
           icon="image-outline"
           title={title('friends.social.sharepic')}
-          value={description('friends.social.sharepic')}
-          valueLines={2}
-          accessory={toggle(
-            title('friends.social.sharepic'),
-            settings.sharepic,
-            (sharepic) => set({ sharepic }),
-            off
-          )}
+          subtitle={description('friends.social.sharepic')}
+          control={switchOf(settings.sharepic, (sharepic) => set({ sharepic }), off)}
         />
-        <ListRow
+        <SettingsRow
           icon="mail-outline"
           title={title('friends.social.mail')}
-          value={description('friends.social.mail')}
-          valueLines={2}
-          accessory={toggle(
-            title('friends.social.mail'),
-            settings.email,
-            (email) => set({ email }),
-            off
-          )}
-          last
+          subtitle={description('friends.social.mail')}
+          control={switchOf(settings.email, (email) => set({ email }), off)}
         />
-      </ListGroup>
-      {settings.pausedReason === 'failures' && (
-        <SettingsNote>
-          Nach mehreren Fehlschlägen an einem Tag hat er sich selbst abgeschaltet.
-        </SettingsNote>
-      )}
+      </SettingsSection>
 
-      <ListGroup>
-        <ListRow
+      <SettingsSection
+        title="Für wen"
+        note={
+          project?.canEditDefaults
+            ? `Was für alle in „${project.name}“ gilt, legst du am Rechner fest.`
+            : null
+        }
+      >
+        <SettingsRow
           icon="folder-outline"
           title={title('friends.social.projekt')}
           value={
@@ -259,55 +331,9 @@ function FriendSettingsMain({
             (projectOptions.length === 0 ? 'Du bist in keinem Projekt' : 'Kein Projekt')
           }
           disabled={projectOptions.length === 0 && !project}
-          onPress={() => setDetail('friendProject')}
-          last
+          onPress={() => onOpenPane('projekt')}
         />
-      </ListGroup>
-      {project?.canEditDefaults && (
-        <SettingsNote>{`Was für alle in „${project.name}“ gilt, legst du am Rechner fest.`}</SettingsNote>
-      )}
-
-      <View testID="friend-text-settings" style={styles.field}>
-        <ListGroup>
-          <TextSetting
-            key={`postsFor-${settings.postsFor ?? ''}`}
-            label={title('friends.social.postet_fuer')}
-            value={settings.postsFor}
-            placeholder={fallback.postsFor ?? 'z. B. Ortsverband Alfter'}
-            maxLength={120}
-            onSave={(postsFor) => set({ postsFor })}
-          />
-          <TextSetting
-            key={`account-${settings.account ?? ''}`}
-            label={title('friends.social.account')}
-            value={settings.account}
-            placeholder={fallback.account ?? '@gruene_hennef'}
-            maxLength={60}
-            onSave={(account) => set({ account })}
-            last
-          />
-        </ListGroup>
-        {suggestions.length > 0 && (
-          <ChipGroup
-            options={suggestions.map((option) => ({ id: option, label: option }))}
-            selected={settings.postsFor ?? ''}
-            onSelect={(next) => set({ postsFor: String(next) })}
-          />
-        )}
-        <SettingsNote>
-          {!settings.postsFor && fallback.postsFor
-            ? `Leer: „${fallback.postsFor}“ ${fallback.postsForFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}`
-            : null}
-        </SettingsNote>
-        <SettingsNote>
-          {!settings.account && fallback.account
-            ? `Leer: „${fallback.account}“ aus dem Projekt`
-            : null}
-        </SettingsNote>
-      </View>
-
-      <ListGroup>
-        <ListRow
+        <SettingsRow
           icon="map-outline"
           title={title('friends.social.landesverband')}
           value={
@@ -315,20 +341,56 @@ function FriendSettingsMain({
               ? FRIEND_LANDESVERBAND_LABELS[settings.landesverband]
               : `${lv ? FRIEND_LANDESVERBAND_LABELS[lv] : 'Keiner'} · ${fallback.landesverbandFrom === 'project' ? 'aus dem Projekt' : 'aus deinen Rollen'}`
           }
-          onPress={() => setDetail('friendLandesverband')}
+          onPress={() => onOpenPane('landesverband')}
         />
+      </SettingsSection>
+
+      <View testID="friend-text-settings" style={styles.field}>
+        <SettingsSection bare>
+          <TextFields>
+            <TextSetting
+              key={`postsFor-${settings.postsFor ?? ''}`}
+              label={title('friends.social.postet_fuer')}
+              value={settings.postsFor}
+              placeholder={fallback.postsFor ?? 'z. B. Ortsverband Alfter'}
+              maxLength={120}
+              onSave={(postsFor) => set({ postsFor })}
+            />
+            <TextSetting
+              key={`account-${settings.account ?? ''}`}
+              label={title('friends.social.account')}
+              value={settings.account}
+              placeholder={fallback.account ?? '@gruene_hennef'}
+              maxLength={60}
+              onSave={(account) => set({ account })}
+              last
+            />
+          </TextFields>
+        </SettingsSection>
+        {suggestions.length > 0 && (
+          <ChipGroup
+            options={suggestions.map((option) => ({ id: option, label: option }))}
+            selected={settings.postsFor ?? ''}
+            onSelect={(next) => set({ postsFor: String(next) })}
+          />
+        )}
+        {emptyNotes.map((note) => (
+          <SettingsFootnote key={note}>{note}</SettingsFootnote>
+        ))}
+      </View>
+
+      <SettingsSection title="Posts">
         {PLATFORMS.map((p) => {
           const checked = settings.platforms.includes(p.value);
           // Mindestens eine Plattform: die letzte lässt sich nicht abwählen.
-          const last = checked && settings.platforms.length === 1;
+          const onlyOne = checked && settings.platforms.length === 1;
           return (
-            <ListRow
+            <SettingsRow
               key={p.value}
               icon={p.value === 'instagram' ? 'logo-instagram' : 'logo-facebook'}
               title={p.label}
-              value={title('friends.social.plattformen')}
-              accessory={toggle(
-                p.label,
+              subtitle={title('friends.social.plattformen')}
+              control={switchOf(
                 checked,
                 (next) =>
                   set({
@@ -336,40 +398,59 @@ function FriendSettingsMain({
                       ? [...settings.platforms, p.value]
                       : settings.platforms.filter((v) => v !== p.value),
                   }),
-                last
+                onlyOne
               )}
             />
           );
         })}
-        <ListRow
+        <SettingsRow
           icon="calendar-outline"
           title={title('friends.social.jahrestage')}
-          value={description('friends.social.jahrestage')}
-          valueLines={2}
-          accessory={toggle(
-            title('friends.social.jahrestage'),
-            settings.anniversaries,
-            (anniversaries) => set({ anniversaries })
-          )}
-          last
+          subtitle={description('friends.social.jahrestage')}
+          control={switchOf(settings.anniversaries, (anniversaries) => set({ anniversaries }))}
         />
-      </ListGroup>
+      </SettingsSection>
 
-      <SettingsNote>{`${title('friends.social.ton')}: ${description('friends.social.ton') ?? ''}`}</SettingsNote>
-      <ListGroup>
-        {TONES.map((tone, i) => (
-          <ListRow
-            key={tone.value}
-            dense
-            title={tone.label}
-            selected={settings.tone === tone.value}
-            last={i === TONES.length - 1}
-            onPress={() => set({ tone: tone.value })}
+      {sources && (
+        <SettingsSection title="Eigene Inhalte">
+          <SettingsRow
+            icon="albums-outline"
+            title={title('friends.social.boards')}
+            subtitle={description('friends.social.boards')}
+            control={switchOf(settings.readBoards, (readBoards) => set({ readBoards }), off)}
           />
-        ))}
-      </ListGroup>
+          <FolderRow
+            id="friends.social.ordner"
+            settings={settings}
+            sources={sources}
+            off={off}
+            onOpenPane={onOpenPane}
+          />
+          <CalendarRow
+            id="friends.social.kalender"
+            settings={settings}
+            sources={sources}
+            set={set}
+            off={off}
+          />
+          <ConnectorRow
+            id="friends.social.konnektor"
+            settings={settings}
+            sources={sources}
+            onOpenPane={onOpenPane}
+          />
+        </SettingsSection>
+      )}
+
+      <ToneSection id="friends.social.ton" value={settings.tone} set={set} />
     </>
   );
+}
+
+/** The two text fields as one card, in the settings' own surface. */
+function TextFields({ children }: { children: ReactNode }) {
+  const theme = useTheme();
+  return <View style={[styles.textCard, { backgroundColor: theme.card }]}>{children}</View>;
 }
 
 /**
@@ -392,17 +473,13 @@ function TextSetting({
   last?: boolean;
 }) {
   const theme = useTheme();
+  const separator = useColorScheme() === 'dark' ? colors.grey[700] : colors.neutral[700];
   const [draft, setDraft] = useState(value ?? '');
   const commit = () => {
     if (draft.trim() !== (value ?? '')) onSave(draft);
   };
   return (
-    <View
-      style={[
-        styles.textRow,
-        !last && { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
-      ]}
-    >
+    <View style={[styles.textRow, !last && { borderBottomColor: separator, borderBottomWidth: 1 }]}>
       <Text style={[styles.textLabel, { color: theme.text }]}>{label}</Text>
       <RNTextInput
         accessibilityLabel={label}
@@ -424,8 +501,13 @@ const styles = StyleSheet.create({
   field: {
     gap: spacing.xsmall,
   },
+  textCard: {
+    borderRadius: Platform.OS === 'ios' ? 26 : 16,
+    borderCurve: 'continuous',
+    overflow: 'hidden',
+  },
   textRow: {
-    paddingHorizontal: spacing.small,
+    paddingHorizontal: 18,
     paddingVertical: 12,
     gap: 4,
   },

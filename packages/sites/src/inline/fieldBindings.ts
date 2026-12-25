@@ -2,6 +2,7 @@ import {
   LEGAL_EMAIL_MAX,
   SITE_ABOUT_MAX_LENGTH,
   SITE_ACTION_TEXT_MAX,
+  SITE_HERO_LINE_MAX,
   SITE_CARD_TEXT_MAX,
   SITE_CLAIM_MAX,
   SITE_FAQ_ANSWER_MAX_LENGTH,
@@ -23,6 +24,7 @@ import {
 } from '@gruenerator/contracts';
 import {
   getBlockFragment,
+  getHeroClaim2Fragment,
   getHeroClaimFragment,
   getItemFragment,
 } from '@gruenerator/contracts/site-ydoc';
@@ -61,6 +63,11 @@ const isSiteText = (key: string): key is SiteTextKey => key in SITE_TEXT;
 
 /** Text leaves each block type renders in place, with their limits. */
 const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
+  hero: {
+    kicker: SITE_HERO_LINE_MAX,
+    greeting: SITE_HERO_LINE_MAX,
+    buttonLabel: SITE_ACTION_TEXT_MAX,
+  },
   about: { title: SITE_SECTION_TITLE_MAX },
   text: { title: SITE_SECTION_TITLE_MAX, lead: SITE_LEAD_MAX },
   quote: { text: SITE_QUOTE_MAX, author: SITE_PERSON_NAME_MAX, role: SITE_ROLE_MAX },
@@ -75,6 +82,14 @@ const BLOCK_TEXT: Partial<Record<SiteBlockType, Record<string, number>>> = {
   heroImage: { title: BANNER_TITLE_MAX, subtitle: BANNER_SUBTITLE_MAX },
   contact: { title: SITE_SECTION_TITLE_MAX },
   socialFeed: { title: SITE_SECTION_TITLE_MAX },
+  posts: { title: SITE_SECTION_TITLE_MAX, linkLabel: SITE_ACTION_TEXT_MAX },
+  chat: {
+    title: SITE_SECTION_TITLE_MAX,
+    text: SITE_TAGLINE_MAX,
+    buttonLabel: SITE_ACTION_TEXT_MAX,
+  },
+  themes: { title: SITE_SECTION_TITLE_MAX },
+  actions: { title: SITE_SECTION_TITLE_MAX },
 };
 /** Text leaves of each card type, with their limits. */
 const ITEM_TEXT: Partial<Record<SiteCardType, Record<string, number>>> = {
@@ -162,12 +177,15 @@ export function textBinding(path: string, type: SiteBlockType | null): TextBindi
 export function richTextBinding(path: string, type: SiteBlockType | null): RichTextBinding | null {
   const address = parseFieldPath(path);
   if (type === null || !address) return null;
-  if (address.kind === 'block' && address.leaf === 'claim' && type === 'hero') {
+  if (
+    address.kind === 'block' &&
+    (address.leaf === 'claim' || address.leaf === 'claim2') &&
+    type === 'hero'
+  ) {
+    const fragmentOf = address.leaf === 'claim' ? getHeroClaimFragment : getHeroClaim2Fragment;
     return {
       fragment: (ydoc, d) =>
-        findBlock(d, address.blockId)?.type === 'hero'
-          ? getHeroClaimFragment(ydoc, address.blockId)
-          : null,
+        findBlock(d, address.blockId)?.type === 'hero' ? fragmentOf(ydoc, address.blockId) : null,
       maxLength: SITE_CLAIM_MAX,
       schema: 'claim',
     };

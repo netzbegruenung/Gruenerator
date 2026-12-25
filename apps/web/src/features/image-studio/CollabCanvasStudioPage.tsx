@@ -1,4 +1,5 @@
 import './canvasHost';
+import './canvasChrome.css';
 import { useDocumentFormat } from '@ggraphic/editor/collab';
 import { type ShareAction, type ShareNav } from '@ggraphic/editor/shell';
 import {
@@ -21,7 +22,7 @@ import {
 } from '@gruenerator/collab';
 import { type CanvasDocument } from '@gruenerator/contracts';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import { EditableTitle } from '@gruenerator/shared/components/EditableTitle';
+import { PillMenuItem, PillTitle } from '@gruenerator/shared/components/EditorChrome';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -31,7 +32,7 @@ import {
   PiPresentationChart,
   PiUsersThree,
 } from 'react-icons/pi';
-import { useLocation, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { DottedBackground } from '../../components/common/DottedBackground';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
@@ -42,7 +43,7 @@ import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useAuthStore } from '../../stores/authStore';
 import useCanvasUiStore from '../../stores/canvasUiStore';
-import { isEmbedded, isInlineEmbed } from '../../utils/platform';
+import { isDesktopApp, isEmbedded, isInlineEmbed } from '../../utils/platform';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
 import { CanvasChatDocContext } from './CanvasChatDocContext';
@@ -335,18 +336,59 @@ function CollabCanvasStudioContent() {
     }
   );
 
+  const navigate = useNavigate();
+  const [resizeOpen, setResizeOpen] = useState(false);
+  // „Größe ändern“ opens once the title menu has closed (see `onMenuCloseAutoFocus`).
+  const resizeAfterMenuRef = useRef(false);
+  const resizeControl = useMemo(
+    () => ({ open: resizeOpen, onOpenChange: setResizeOpen }),
+    [resizeOpen]
+  );
+  const handleDuplicate = useCallback(async () => {
+    if (!id) return;
+    try {
+      // Erst offene Bearbeitungen sichern, sonst fehlt der Kopie die letzte Änderung.
+      await flushBeforeClose();
+      const result = await getContractsClient().canvas.clone({ params: { id }, body: {} });
+      if (result.status !== 201) throw new ApiError(result.status, `HTTP ${result.status}`);
+      void queryClient.invalidateQueries({ queryKey: ['canvas', 'list'] });
+      void navigate(`/studio/canvas/${result.body.newCanvasId}`);
+    } catch (err) {
+      console.error('[canvas-duplicate] clone failed', err);
+    }
+  }, [id, flushBeforeClose, queryClient, navigate]);
+
   const chromeCenter = canvas ? (
     <div className="flex items-center gap-sm min-w-0 max-canvas-mobile:flex-col max-canvas-mobile:items-start max-canvas-mobile:gap-0">
-      <EditableTitle
-        as="span"
-        title={canvas.title}
-        editable={canEdit}
-        onTitleChange={handleTitleChange}
-        className="max-w-full text-[14.5px] font-bold text-white truncate"
-        editableClassName="cursor-pointer rounded px-1.5 -mx-1.5 hover:bg-white/15 transition-colors"
-        inputClassName="text-[14.5px] [@media(pointer:coarse)]:text-[16px] font-bold text-white bg-primary-800 border border-white/40 rounded px-1.5 -mx-1.5 outline-none w-64 max-w-full placeholder:text-white"
-        ariaLabel="Canvas-Titel bearbeiten"
-      />
+      <div className="canvas-title-on-bar">
+        <PillTitle
+          title={canvas.title}
+          editable={canEdit}
+          onTitleChange={(next) => void handleTitleChange(next)}
+          onDuplicate={() => void handleDuplicate()}
+          {...(canEdit && !collab.isReadOnly
+            ? {
+                leadingItems: (
+                  <PillMenuItem
+                    onSelect={() => {
+                      resizeAfterMenuRef.current = true;
+                    }}
+                  >
+                    Größe ändern
+                  </PillMenuItem>
+                ),
+              }
+            : {})}
+          onMenuCloseAutoFocus={(e) => {
+            if (!resizeAfterMenuRef.current) return;
+            resizeAfterMenuRef.current = false;
+            e.preventDefault();
+            setResizeOpen(true);
+          }}
+          menuLabel="Designmenü"
+          inputLabel="Designtitel"
+        />
+      </div>
       {!isLive && (
         <span
           className="size-2 rounded-full bg-amber-300 shrink-0 max-canvas-mobile:hidden"
@@ -450,19 +492,20 @@ function CollabCanvasStudioContent() {
   // way out of the editor — mirrors the docs EditorTopBar back button. Docked
   // in the chat's artifact panel there is nowhere to go back to: the button
   // would load the whole app start page into the panel. The panel's own close
-  // is the way out there.
-  const chromeLeft = isInlineEmbed() ? null : (
-    <button
-      type="button"
-      onClick={handleCancel}
-      aria-label="Zurück zum Workplace"
-      title="Zurück zum Workplace"
-      // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
-      className="flex items-center justify-center size-[34px] max-canvas-mobile:size-8 rounded-[10px] border-none bg-transparent cursor-pointer text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white"
-    >
-      <PiArrowLeft size={20} />
-    </button>
-  );
+  // is the way out there, and in the desktop app the content's tab is.
+  const chromeLeft =
+    isInlineEmbed() || isDesktopApp() ? null : (
+      <button
+        type="button"
+        onClick={handleCancel}
+        aria-label="Zurück zum Workplace"
+        title="Zurück zum Workplace"
+        // contrast-ok: icon on the editor menubar gradient, white/90 on its darkest stop (#00553B) is 7.5:1
+        className="flex items-center justify-center size-[34px] max-canvas-mobile:size-8 rounded-[10px] border-none bg-transparent cursor-pointer text-white/90 transition-[background-color,color] duration-200 hover:bg-white/15 hover:text-white"
+      >
+        <PiArrowLeft size={20} />
+      </button>
+    );
 
   if (isError || accessError || documentRefusal) {
     return (
@@ -506,7 +549,7 @@ function CollabCanvasStudioContent() {
               Nur Ansicht: Du hast nur Leserechte für dieses Design und kannst es nicht ändern.
             </p>
           )}
-          <div className="flex-1 min-h-0">
+          <div className="canvas-studio-page flex-1 min-h-0">
             <MasterCanvasEditor
               key={canvas.id}
               showPageElements={user?.show_page_elements ?? false}
@@ -530,7 +573,9 @@ function CollabCanvasStudioContent() {
                     }
                   : undefined
               }
-              {...(hostChrome ? { hostChrome } : { chromeLeft, chromeCenter, chromeRight })}
+              {...(hostChrome
+                ? { hostChrome }
+                : { chromeLeft, chromeCenter, chromeRight, resizeControl })}
               exportApiRef={exportApi}
               accessSection={accessSection}
               shareActions={shareActions}

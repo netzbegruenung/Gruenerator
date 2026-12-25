@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
 
 import { createLogger } from '../../../utils/logger.js';
+import { withoutPageContent } from '../agents/computerUseClientTool.js';
+import { persistedConfirmCards } from '../services/confirmActionService.js';
 import {
   loopClarificationStateStore,
   type StoredLoopClarificationState,
@@ -12,11 +14,11 @@ import {
   touchThread,
 } from '../services/threadPersistenceService.js';
 
-import type { StreamHandlerResult } from './types.js';
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { PendingAskRequest, PersistedStep } from '../services/agenticLoop/types.js';
 import type { StoredRequestContext } from '../services/pipelineStateStore.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
+import type { StreamHandlerResult } from './types.js';
 
 const log = createLogger('ClarificationLoopSuspend');
 
@@ -93,12 +95,16 @@ export async function suspendForLoopClarification({
   // Tabellen-Bytes für Pyodide aus diesen Zeilen (auch nach einem Reload).
   await persistSuspendedTurnAttachments(threadId, requestContext);
 
+  // Schon vorher ausgestellte Bestätigungskarten gehören in die pausierte
+  // Zeile, sonst sind sie nach einem Reload weg (#6838).
+  const confirmActions = await persistedConfirmCards(threadId, sse.confirmCards);
   const metadata: Record<string, unknown> = {
     intent: classifiedState.intent,
     searchCount: 0,
     citations: [],
     ...resolvedPause,
-    toolCalls: priorSteps,
+    toolCalls: withoutPageContent(priorSteps),
+    ...(confirmActions.length > 0 ? { confirmActions } : {}),
     pendingClarification: {
       askTurnId,
       toolCallId: pendingAsk.toolCallId,

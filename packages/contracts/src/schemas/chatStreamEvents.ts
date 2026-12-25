@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { bahnPayloadSchema } from './bahn.js';
 import { canvasTemplateTypeSchema } from './canvasTemplateDescriptors.js';
+import { mcpElicitationResolvedSchema, mcpElicitationSchema } from './mcpElicitation.js';
 import { mcpToolGrantSchema } from './mcpServers.js';
 import { notebookCitationSchema } from './notebook.js';
 import {
@@ -113,10 +114,8 @@ export const chatWarningCodeSchema = z.enum([
   // in quality accidentally, it was capped on purpose, and the message names the
   // reset time. Always carries a `messageOverride`.
   'deep_research_quota_spent',
-  // The research agent ran but produced no usable report, so the turn fell back
-  // to the ordinary deep-research answer. Worth telling the user: the run cost
-  // them minutes of waiting, and silence would read as the long path having
-  // simply been slow.
+  // The research agent ran but produced no usable report. Not sent since
+  // 17.12.2026 (the turn's own answer says it); kept so stored events parse.
   'deep_agent_failed',
   'classifier_degraded',
   'summary_partial',
@@ -397,6 +396,11 @@ export const confirmActionTypeSchema = z.enum([
   // Karte des `edit_document_text`-Werkzeugs (12/2026), additiv: Vorher/Nachher mit
   // „Übernehmen"/„Verwerfen". Nur an Clients, die ihn in `confirmActions` melden.
   'edit_doc_text',
+  // Karte des `cloud_files`-Werkzeugs (12/2026), additiv: Wolke-Ordner umbenennen,
+  // verschieben und aufräumen, als Liste der Schritte. Nur an Clients, die ihn melden.
+  'wolke_reorganize',
+  // Einstellungen eines Friends aus seinem Chat (`friend_einstellungen`).
+  'change_friend_settings',
 ]);
 export type ConfirmActionType = z.infer<typeof confirmActionTypeSchema>;
 
@@ -439,6 +443,21 @@ export const confirmActionEventSchema = z.object({
   threadId: z.string().optional(),
 });
 export type ConfirmActionEvent = z.infer<typeof confirmActionEventSchema>;
+
+/**
+ * Eine Bestätigungskarte, wie sie in `chat_messages.tool_results` liegt
+ * (`confirmActions`): die Wire-Form des SSE-Events plus der serverseitig
+ * geführte Entscheidungsstand. `open` heißt: der Redis-Eintrag kann noch
+ * leben (TTL 5 min) — abgelaufene Karten stempelt der Lesepfad beim Laden
+ * um (`messagesController`). Die Entscheidung selbst schreibt
+ * `confirmController` nach (#6838); der Client darf sie niemals selbst
+ * persistieren.
+ */
+export const persistedConfirmActionSchema = confirmActionEventSchema.extend({
+  status: z.enum(['open', 'confirmed', 'rejected', 'expired']),
+  resultUrl: z.string().nullable().optional(),
+});
+export type PersistedConfirmAction = z.infer<typeof persistedConfirmActionSchema>;
 
 export const documentCreatedEventSchema = z.object({
   documentId: z.string(),
@@ -798,6 +817,7 @@ export type ChatCitation = z.infer<typeof chatCitationBase>;
 export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
   thread_created: z.object({ threadId: z.string() }).passthrough(),
   stream_started: z.object({ streamId: z.string() }).passthrough(),
+  message_saved: z.object({ messageId: z.string() }).passthrough(),
   // Notebook page: which answer mode this turn runs in. `.catch` for the same
   // reason as `intent` below — the gate DROPS a rejected event, and a reason or
   // mode added later must not cost an older client the whole event.
@@ -989,6 +1009,9 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
       args: flexibleRecord.optional(),
       threadId: z.string().optional(),
       approvalTurnId: z.string().optional(),
+      // Bei `client_tool` (12/2026): die wartende Pause und der zurückgehaltene Aufruf.
+      clientToolTurnId: z.string().optional(),
+      toolCallId: z.string().optional(),
       calls: z
         .array(
           z.object({
@@ -1015,6 +1038,10 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
   // Drifted tools of a connected server waiting for a decision in this thread:
   // the client renders a grant card (Ablehnen / Nur dieses Gespräch / Immer).
   mcp_tool_grant: mcpToolGrantSchema.passthrough(),
+  // A connected server asks for input while its call is open; only sent to
+  // clients that declared `mcpElicitation`.
+  mcp_elicitation: mcpElicitationSchema,
+  mcp_elicitation_resolved: mcpElicitationResolvedSchema.passthrough(),
   document_created: documentCreatedEventSchema.passthrough(),
   editor_operations: editorOperationsEventSchema,
   document_indexed: z.object({ documentId: z.string() }).passthrough(),

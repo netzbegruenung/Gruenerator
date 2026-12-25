@@ -51,9 +51,7 @@ Ein wirkungsvoller Facebook-Post ist kürzer und konversationeller als Instagram
 **Tonalität**: dialogisch, einladend zur Diskussion. Du-Form. Genderstern (\`*in\` / \`*innen\`). Stärker faktenorientiert als Instagram.
 **Länge**: 400–800 Zeichen.`;
 
-// Twitter/LinkedIn tone and budgets follow the platform block in
-// apps/api/prompts/social.json (the standalone /api/texte/social generator);
-// the examples collection has no posts for these platforms, so the rubric
+// The examples collection has no posts for Twitter/LinkedIn, so the rubric
 // carries the full craft guidance.
 const TWITTER_RUBRIC = `## X/TWITTER-HANDWERK
 

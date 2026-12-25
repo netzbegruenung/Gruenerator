@@ -36,9 +36,10 @@ import type { MicrosoftDriveItem } from '../api-clients/microsoftGraphClient.js'
 
 const log = createLogger('OneDriveProvider');
 
-/** Dieselben Deckel wie bei der Nextcloud-Wolke: jede Ebene ist ein Netzaufruf. */
-const BROWSE_MAX_DEPTH = 3;
+/** Dieselben Deckel wie bei der Nextcloud-Wolke: jeder Ordner ist ein Netzaufruf. */
+const BROWSE_MAX_DEPTH = 8;
 const BROWSE_MAX_FILES = 1000;
+const BROWSE_MAX_FOLDERS = 400;
 
 /** Größer wird nichts in den Speicher gezogen — ein Turn ist kein Dateitransfer. */
 export const ONEDRIVE_MAX_READ_BYTES = 25 * 1024 * 1024;
@@ -153,6 +154,10 @@ export class OneDriveProvider implements CloudFileProvider {
         for (const item of result.items) {
           const entry = toEntry(item, join(current, item.name));
           if (entry.isDirectory) {
+            if (folderCount >= BROWSE_MAX_FOLDERS) {
+              truncated = true;
+              continue;
+            }
             folderCount++;
             if (depth < maxDepth) next.push(entry.path);
             else depthLimited = true;
@@ -186,7 +191,7 @@ export class OneDriveProvider implements CloudFileProvider {
     if (!needle) {
       // Nur Endungen: die Graph-Suche kennt keinen Endungsfilter, also gehen
       // wir durch die Ordner, mit denselben Deckeln wie `list`.
-      const listing = await this.list(root, '', {
+      const listing = await this.list(root, query.path ?? '', {
         recursive: true,
         maxDepth: query.maxDepth ?? BROWSE_MAX_DEPTH,
         maxFiles: query.maxFiles ?? BROWSE_MAX_FILES,
@@ -194,6 +199,10 @@ export class OneDriveProvider implements CloudFileProvider {
       return { ...listing, entries: listing.entries.filter(matches) };
     }
 
+    // Die Graph-Suche kennt keinen Startordner: sie sucht im ganzen Drive, der
+    // Startordner filtert danach.
+    const start = assertRootRelativePath(query.path ?? '');
+    const inside = (entryPath: string) => !start || entryPath.startsWith(`${start}/`);
     const token = await this.deps.token(root.secret);
     const result = await guardDriveCall(() => this.deps.search(token, query.name!.trim()));
     const entries: CloudEntry[] = [];
@@ -201,7 +210,7 @@ export class OneDriveProvider implements CloudFileProvider {
       const folder = parentFolderOf(item);
       if (folder === null) continue;
       const entry = toEntry(item, join(folder, item.name));
-      if (matches(entry)) entries.push(entry);
+      if (matches(entry) && inside(entry.path)) entries.push(entry);
     }
     return {
       entries: sortEntries(entries),

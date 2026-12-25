@@ -18,7 +18,8 @@ import { IMAGE_MODEL_BY_ID } from '@gruenerator/shared/models';
 import { generateSlugSuffix, slugifyName } from '@gruenerator/shared/utils';
 
 import { createLogger } from '../../utils/logger.js';
-import { getUsageUserId, runWithUsageContext } from '../../utils/usageContext.js';
+import { getUsageUserId } from '../../utils/usageContext.js';
+import { runWorkerWithUserContexts } from '../ai/modelCostPolicyResolver.js';
 import { aiObject } from '../ai/generate.js';
 import { type StructuredValidation } from '../ai/structuredParsing.js';
 import { toolInputJsonSchema } from '../ai/toolJsonSchema.js';
@@ -195,7 +196,7 @@ export function toContent(
 
 export function withUsage<T>(userId: string, fn: () => Promise<T>): Promise<T> {
   if (getUsageUserId()) return fn();
-  return runWithUsageContext({ req: { user: { id: userId } }, feature: 'notebook' }, fn);
+  return runWorkerWithUserContexts(userId, 'notebook', fn);
 }
 
 async function insertWithFreshSuffix(

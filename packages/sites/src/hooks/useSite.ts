@@ -7,7 +7,6 @@ import {
   type SitePublishIssue,
   type SupportedLocale,
   type UpdateSiteBody,
-  type WebsiteContent,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -20,13 +19,6 @@ import { SitesApiError } from '../utils/errorHandler';
 export type { GeneratedSiteData };
 
 export type SiteData = Site;
-
-/**
- * Die vom Server erzeugten Landing-Page-Inhalte. Abgeleitet aus dem
- * Zod-Schema in @gruenerator/contracts, nicht mehr hier nachgebaut — die
- * frühere Handkopie war eine zweite Wahrheit über dieselbe Antwort.
- */
-export type AiGeneratedContent = WebsiteContent;
 
 export function toApiError(res: { status: number; body: unknown }): SitesApiError {
   const message =
@@ -139,7 +131,8 @@ export function useSiteLocale(): SupportedLocale {
   return current?.locale ?? user?.locale ?? 'de-DE';
 }
 
-function useSiteMutations() {
+/** The site mutations, without an open site: the editor reads them through `useSite`, the overview directly. */
+export function useSiteMutations() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
@@ -206,6 +199,34 @@ function useSiteMutations() {
     onSuccess: storeSite,
   });
 
+  const renameMutation = useMutation({
+    // Callers surface errors themselves; the app-wide mutation toast would show a second one.
+    meta: { silent: true },
+    mutationFn: async ({ id, title }: { id: string; title: string }) => {
+      const res = await getContractsClient().sites.renameSite({
+        params: { id },
+        body: { site_title: title },
+      });
+      if (res.status !== 200) throw toApiError(res);
+      return res.body.site;
+    },
+    onSuccess: storeSite,
+  });
+
+  const duplicateMutation = useMutation({
+    // Callers surface errors themselves; the app-wide mutation toast would show a second one.
+    meta: { silent: true },
+    mutationFn: async (id: string) => {
+      const res = await getContractsClient().sites.duplicateSite({ params: { id }, body: {} });
+      if (res.status !== 200) throw toApiError(res);
+      return res.body.site;
+    },
+    // Only the list: the copy's role and project come with it, not with the returned row.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: SITE_LIST_KEY });
+    },
+  });
+
   const deleteMutation = useMutation({
     // Callers surface errors themselves; the app-wide mutation toast would show a second one.
     meta: { silent: true },
@@ -224,6 +245,8 @@ function useSiteMutations() {
     updateSite: updateMutation.mutateAsync,
     togglePublish: publishMutation.mutateAsync,
     deleteSite: deleteMutation.mutateAsync,
+    renameSite: renameMutation.mutateAsync,
+    duplicateSite: duplicateMutation.mutateAsync,
     isCreating: createMutation.isPending,
     isUpdating: updateMutation.isPending,
     isPublishing: publishMutation.isPending,

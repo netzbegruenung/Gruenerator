@@ -55,6 +55,7 @@ const TEMPLATE: readonly SlideEntry<LvData>[] = [
     ],
   },
   'share',
+  'bundestag',
   'outro',
 ];
 
@@ -109,8 +110,17 @@ export function lvNotebookPath(lvId: string): string | null {
   return notebook ? `${notebook.path}/uebersicht` : null;
 }
 
+/** The story built from gruene.at plus the Grüner Klub's motions in the Nationalrat. */
+export const KLUB_STORY_LV: LandesverbandId = 'oesterreich';
+
 export function lvShareCard(lv: WrappedLv): ShareCard {
-  const stats = [{ value: formatCount(lv.totals.documents), label: 'Veröffentlichungen 2026' }];
+  const stats = [
+    {
+      value: formatCount(lv.totals.documents),
+      label:
+        lv.lvId === KLUB_STORY_LV ? 'Anträge & Veröffentlichungen 2026' : 'Veröffentlichungen 2026',
+    },
+  ];
   if (lv.strongestMonth) {
     stats.push({ value: monthLabel(lv.strongestMonth.month), label: 'stärkster Monat' });
   }

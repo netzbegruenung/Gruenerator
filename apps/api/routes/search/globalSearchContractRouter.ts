@@ -12,7 +12,12 @@
  * requireAuth runs on the `/api/global-search` prefix in routes.ts.
  */
 
-import { globalSearchContract, type GlobalSearchItem } from '@gruenerator/contracts';
+import {
+  globalSearchContract,
+  type GlobalSearchItem,
+  type GlobalSearchResults,
+  type GlobalSearchType,
+} from '@gruenerator/contracts';
 import { buildChatThreadSlug, buildNotebookSlug } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
@@ -42,6 +47,9 @@ const s = initServer();
 /** Hits per category. Five keeps the palette scannable without scrolling. */
 const CATEGORY_LIMIT = 5;
 
+/** Hits when the search is narrowed to one category (the app's filter chips). */
+const FILTERED_LIMIT = 20;
+
 const notebookHelper = new NotebookQdrantHelper();
 
 async function findChats(userId: string, q: string, limit: number): Promise<GlobalSearchItem[]> {
@@ -56,6 +64,7 @@ async function findChats(userId: string, q: string, limit: number): Promise<Glob
     limit,
     ownedOnly: true,
     includeArchived: true,
+    matchAllWords: true,
   });
 
   return hits.map((hit) => ({
@@ -161,6 +170,19 @@ async function findNotebooks(
   });
 }
 
+/** Every category, keyed by the `type` a filtered search names. */
+const CATEGORIES: {
+  type: GlobalSearchType;
+  key: keyof GlobalSearchResults;
+  find: (userId: string, q: string, limit: number) => Promise<GlobalSearchItem[]>;
+}[] = [
+  { type: 'chat', key: 'chats', find: findChats },
+  { type: 'doc', key: 'docs', find: findDocs },
+  { type: 'canvas', key: 'canvases', find: findCanvases },
+  { type: 'media', key: 'media', find: findMedia },
+  { type: 'notebook', key: 'notebooks', find: findNotebooks },
+];
+
 async function settle(
   name: string,
   work: Promise<GlobalSearchItem[]>,
@@ -213,19 +235,26 @@ export const globalSearchContractRouter = s.router(globalSearchContract, {
       const q = args.query.q.trim();
       const failedCategories: string[] = [];
 
-      const [chats, docs, canvases, media, notebooks] = await Promise.all([
-        settle('chats', findChats(userId, q, CATEGORY_LIMIT), failedCategories),
-        settle('docs', findDocs(userId, q, CATEGORY_LIMIT), failedCategories),
-        settle('canvases', findCanvases(userId, q, CATEGORY_LIMIT), failedCategories),
-        settle('media', findMedia(userId, q, CATEGORY_LIMIT), failedCategories),
-        settle('notebooks', findNotebooks(userId, q, CATEGORY_LIMIT), failedCategories),
-      ]);
+      const only = args.query.type;
+      const limit = only ? FILTERED_LIMIT : CATEGORY_LIMIT;
+      const results: GlobalSearchResults = {
+        chats: [],
+        docs: [],
+        canvases: [],
+        media: [],
+        notebooks: [],
+      };
+      await Promise.all(
+        CATEGORIES.filter((c) => !only || c.type === only).map(async (c) => {
+          results[c.key] = await settle(c.key, c.find(userId, q, limit), failedCategories);
+        })
+      );
 
       return {
         status: 200 as const,
         body: {
           query: q,
-          results: { chats, docs, canvases, media, notebooks },
+          results,
           failedCategories,
         },
       };

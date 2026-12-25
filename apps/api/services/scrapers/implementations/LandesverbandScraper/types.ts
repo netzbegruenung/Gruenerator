@@ -2,6 +2,7 @@
  * Type definitions for Landesverband Scraper
  * All interfaces and types used by the scraper modules
  */
+import { type ContentSyncSourceStat } from '@gruenerator/contracts';
 
 /** How much of a PDF date was actually found; `year` means the -06-15 is invented. */
 export type DatePrecision = 'day' | 'month' | 'year';
@@ -215,6 +216,11 @@ export interface LandesverbandFullResult {
   qualityFlags: Record<string, number>;
   /** Results by source ID */
   bySource: Record<string, SourceResult>;
+  /**
+   * Counts per source for the run history, including sources that threw
+   * (those are missing from `bySource`). See `ContentSyncSourceStat`.
+   */
+  sourceStats: ContentSyncSourceStat[];
   /** Duration in seconds */
   duration: number;
 }
@@ -265,14 +271,4 @@ export interface LandesverbandSearchResult {
   publishedAt: string | null;
   /** Matched text chunk */
   matchedChunk: string;
-}
-
-/**
- * Existing document check result
- */
-export interface ExistingDocument {
-  /** Content hash for deduplication */
-  content_hash: string;
-  /** Last indexed timestamp */
-  indexed_at: string;
 }

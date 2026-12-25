@@ -1,5 +1,10 @@
 import { posBetween } from '@ggraphic/core/ydoc';
 import {
+  boardOpsBodySchema,
+  whiteboardNotesBodySchema,
+  type BoardOp,
+} from '@gruenerator/contracts';
+import {
   SITE_DRAFT_CHANGED_CODE,
   SITE_NOT_SEEDED_CODE,
   SITE_OPS_INVALID_CODE,
@@ -16,12 +21,18 @@ import {
 import {
   BOARD_FIELD_IDS,
   applyBoardCardChanges,
+  applyBoardOps,
+  type BoardDocJson,
+  type BoardOpsResult,
   buildBoardCardRow,
   isNewBoardCard,
   type BoardCardChangeResult,
   type BoardCardChanges,
   type BoardRowJson,
+  dedupeBoardEntries,
   type NewBoardCard,
+  removeBoardEntry,
+  replaceBoardEntry,
 } from '@gruenerator/shared/utils';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import express from 'express';
@@ -52,6 +63,7 @@ import {
   siteIsLive,
   siteRoomOf,
 } from './siteRooms.js';
+import { addWhiteboardNotes, type AddWhiteboardNotesResult } from './whiteboardWrite.js';
 
 import type { PostgresPersistence } from './persistence.js';
 import type { SiteUndoEntry, SiteUndoStore } from './siteUndoStore.js';
@@ -114,7 +126,7 @@ type BoardFields = Parameters<typeof buildBoardCardRow>[1];
 
 /** The board's fields, or null when the doc carries no status field yet (never opened). */
 function boardFieldsOf(doc: Y.Doc): BoardFields | null {
-  const fields = doc.getArray<unknown>('fields').toJSON() as BoardFields;
+  const fields = dedupeBoardEntries(doc.getArray<unknown>('fields').toJSON()) as BoardFields;
   return fields.some((f) => f.id === BOARD_FIELD_IDS.STATUS) ? fields : null;
 }
 
@@ -166,14 +178,68 @@ export function changeBoardCard(
   if (!fields) return null;
   const yRows = doc.getArray<unknown>('rows');
   // `toJSON()` also flattens the older `Y.Map` rows the server used to append (#6274).
-  const rows = yRows.toJSON() as BoardRowJson[];
+  const rows = dedupeBoardEntries(yRows.toJSON()) as BoardRowJson[];
   const result = applyBoardCardChanges(fields, rows, cardId, boardId, changes);
   if (result.ok && result.applied.length > 0) {
     doc.transact(() => {
-      yRows.delete(result.index, 1);
-      yRows.insert(result.index, [result.row]);
+      // By id, not by index: also clears a duplicate of this card (#6681).
+      replaceBoardEntry(yRows, cardId, result.row);
     }, TRANSACT_ORIGIN);
   }
+  return result;
+}
+
+/**
+ * The board doc as JSON, one entry per id (`dedupeBoardEntries`, #6681). `toJSON()` also
+ * flattens the older `Y.Map` rows the server used to append (#6274).
+ */
+export function readBoardDocJson(doc: Y.Doc): BoardDocJson {
+  return {
+    fields: dedupeBoardEntries(doc.getArray<unknown>('fields').toJSON()) as BoardDocJson['fields'],
+    rows: dedupeBoardEntries(doc.getArray<unknown>('rows').toJSON()) as BoardRowJson[],
+    views: doc.getArray<unknown>('views').toJSON(),
+  };
+}
+
+/**
+ * Apply board operations to the live doc (`applyBoardOps` from shared): all of them on a
+ * copy first, then only the changed entries are replaced in place, the way the web board
+ * writes (`useBoardState`). A refusal writes nothing. Null = board without fields.
+ */
+export function applyBoardOpsToDoc(
+  doc: Y.Doc,
+  ops: BoardOp[],
+  userId: string
+): BoardOpsResult | null {
+  if (!boardFieldsOf(doc)) return null;
+  const yFields = doc.getArray<unknown>('fields');
+  const yRows = doc.getArray<unknown>('rows');
+  const yViews = doc.getArray<unknown>('views');
+  const result = applyBoardOps(readBoardDocJson(doc), ops, {
+    userId,
+    now: new Date().toISOString(),
+  });
+  if (!result.ok) return result;
+  const { state, changed } = result;
+  doc.transact(() => {
+    // Replaced by id, not by index: the state was read without duplicates, and every
+    // entry with the id goes, so a write heals a board split by a concurrent replace
+    // (#6681). Ids come from the JSON projection, which also flattens the `Y.Map` rows
+    // the server appended before #6274. A field `add_field` appended is pushed.
+    for (const index of changed.fields) {
+      const next = state.fields[index];
+      if (next) replaceBoardEntry(yFields, next.id, next, true);
+    }
+    for (const id of changed.rows) {
+      const next = state.rows.find((row) => row.id === id);
+      if (next) replaceBoardEntry(yRows, id, next, true);
+    }
+    for (const id of changed.rowsRemoved) removeBoardEntry(yRows, id);
+    if (changed.views) {
+      yViews.delete(0, yViews.length);
+      yViews.insert(0, state.views);
+    }
+  }, TRANSACT_ORIGIN);
   return result;
 }
 
@@ -1106,6 +1172,124 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
     }
   });
 
+  // Read a board's LIVE state (chat pre-checks, get_cards): the stored state lags an
+  // open board by the store debounce, so a card added a moment ago would be "unknown"
+  // (#6679). Like the canvas read: the loaded doc when there is one, else the persisted
+  // state, never a direct connection (a pure read must not load, store and unload).
+  router.get('/board/:boardId/state', async (req, res) => {
+    const { boardId } = req.params;
+    try {
+      const liveDoc = deps.server.hocuspocus.documents.get(boardId);
+      if (liveDoc) {
+        res.json({ ...readBoardDocJson(liveDoc), live: true });
+        return;
+      }
+      const stored = await deps.persistence.loadDocument(boardId);
+      const doc = new Y.Doc();
+      try {
+        if (stored) Y.applyUpdate(doc, stored);
+        res.json({ ...readBoardDocJson(doc), live: false });
+      } finally {
+        doc.destroy();
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`GET state failed for board ${boardId}: ${msg}`);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Apply a list of board operations to the LIVE doc (chat, MCP): columns, cards,
+  // labels, checklists, fields, views. All or nothing.
+  router.post('/board/:boardId/ops', async (req, res) => {
+    const { boardId } = req.params;
+    const parsed = boardOpsBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    const { ops, userId } = parsed.data;
+    try {
+      const connection = await deps.server.hocuspocus.openDirectConnection(boardId);
+      try {
+        let result: BoardOpsResult | null = null;
+        await connection.transact((doc) => {
+          result = applyBoardOpsToDoc(doc, ops, userId);
+        });
+        const outcome = result as BoardOpsResult | null;
+        if (!outcome) {
+          res.status(409).json(BOARD_NOT_INITIALIZED);
+          return;
+        }
+        if (!outcome.ok) {
+          res.status(422).json({ error: outcome.refusal, code: outcome.code });
+          return;
+        }
+        log.info(`Applied ${ops.length} op(s) to board ${boardId}`);
+        res.json({ ok: true, results: outcome.results });
+      } finally {
+        await connection.disconnect();
+      }
+    } catch (error) {
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`POST ops failed for board ${boardId}: ${msg}`);
+      res.status(500).json({ error: msg });
+    }
+  });
+
+  // Sticky notes on a whiteboard (chat, MCP add_note). Appended next to the last note through the
+  // canvas codec, so a note the open board adds meanwhile merges (whiteboardWrite.ts).
+  router.post('/board/:boardId/whiteboard-notes', async (req, res) => {
+    const { boardId } = req.params;
+    const parsed = whiteboardNotesBodySchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({ error: parsed.error.message });
+      return;
+    }
+    try {
+      const connection = await deps.server.hocuspocus.openDirectConnection(boardId);
+      try {
+        let result: AddWhiteboardNotesResult | null = null;
+        await connection.transact((doc) => {
+          result = addWhiteboardNotes(doc, parsed.data.notes);
+        });
+        const outcome = result as AddWhiteboardNotesResult | null;
+        if (!outcome || !outcome.ok) {
+          const notInitialized = !outcome || outcome.reason === 'not_initialized';
+          res.status(422).json(
+            notInitialized
+              ? {
+                  error:
+                    'Das Whiteboard wurde noch nie geöffnet. Öffne es einmal im Browser, dann geht es.',
+                  code: 'WHITEBOARD_NOT_INITIALIZED',
+                }
+              : {
+                  error: 'Das ist kein Whiteboard. Für Aufgaben-Boards: add_card.',
+                  code: 'NOT_A_WHITEBOARD',
+                }
+          );
+          return;
+        }
+        log.info(`Added ${outcome.ids.length} sticky note(s) to whiteboard ${boardId}`);
+        res.json({ ok: true, ids: outcome.ids });
+      } finally {
+        await connection.disconnect();
+      }
+    } catch (error) {
+      if (error instanceof CanvasDocumentNewerError) {
+        log.warn(`POST whiteboard-notes refused for ${boardId}: ${error.message}`);
+        res.status(CANVAS_DOCUMENT_NEWER_STATUS).json({
+          error: 'canvas document is newer than this service supports',
+          code: CANVAS_DOCUMENT_NEWER_CODE,
+        });
+        return;
+      }
+      const msg = error instanceof Error ? error.message : String(error);
+      log.error(`POST whiteboard-notes failed for board ${boardId}: ${msg}`);
+      res.status(500).json({ error: msg });
+    }
+  });
+
   // Change one existing card in the LIVE doc (chat edit/move/set_due/assign).
   router.post('/board/:boardId/card', async (req, res) => {
     const { boardId } = req.params;
@@ -1454,6 +1638,6 @@ export function registerInternalApi(app: express.Express, deps: InternalApiDeps)
 
   app.use('/internal', router);
   log.info(
-    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
+    'Internal API registered at /internal/canvas/*, /internal/doc/*/html, /internal/doc/*/yjs, /internal/board/*/comment-bump, /internal/board/*/rows, /internal/board/*/card, /internal/board/*/ops, /internal/board/*/state, /internal/board/*/whiteboard-notes, /internal/sheet/*/ops, /internal/site/*/seed, /internal/site/*/ops, /internal/site/*/undo and /internal/rooms/close'
   );
 }

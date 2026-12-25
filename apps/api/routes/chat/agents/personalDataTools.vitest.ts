@@ -26,9 +26,12 @@ const listUserBoards = vi.fn<(...a: unknown[]) => unknown>();
 const loadBoardState = vi.fn<(...a: unknown[]) => unknown>();
 const resolveCardDisplay = vi.fn<(...a: unknown[]) => unknown>();
 const updateCard = vi.fn<(...a: unknown[]) => unknown>();
+const applyOps = vi.fn<(...a: unknown[]) => unknown>();
+const addNotes = vi.fn<(...a: unknown[]) => unknown>();
 const findGroups = vi.fn<(...a: unknown[]) => unknown>();
 const hasWriteAccess = vi.fn<(...a: unknown[]) => unknown>();
 const emitToolConfirmAction = vi.fn<(...a: unknown[]) => unknown>();
+const executeAction = vi.fn<(...a: unknown[]) => unknown>();
 const dbQuery = vi.fn<(...a: unknown[]) => unknown>();
 const getUserProjects = vi.fn<(...a: unknown[]) => unknown>();
 const trashProject = vi.fn<(...a: unknown[]) => unknown>();
@@ -44,6 +47,10 @@ const resolveSpaceThreadIds = vi.fn<(...a: unknown[]) => unknown>();
 const listAssignableMembers = vi.fn<(...a: unknown[]) => unknown>();
 const listActiveProjectMemberIds = vi.fn<(...a: unknown[]) => unknown>();
 const recordAssignment = vi.fn<(...a: unknown[]) => unknown>();
+const createBoardComment = vi.fn<(...a: unknown[]) => unknown>();
+const listBoardComments = vi.fn<(...a: unknown[]) => unknown>();
+const checkBoardAccess = vi.fn<(...a: unknown[]) => unknown>();
+const renameBoard = vi.fn<(...a: unknown[]) => unknown>();
 
 vi.mock('../../docs/docsSearch.js', async () => ({
   searchOfficeContent: (...a: unknown[]) => searchOfficeContent(...a),
@@ -66,6 +73,7 @@ vi.mock('../../../services/boards/BoardService.js', () => ({
   listUserBoards: (...a: unknown[]) => listUserBoards(...a),
   loadBoardState: (...a: unknown[]) => loadBoardState(...a),
   resolveCardDisplay: (...a: unknown[]) => resolveCardDisplay(...a),
+  renameBoard: (...a: unknown[]) => renameBoard(...a),
 }));
 vi.mock('../../../services/boards/boardLiveWrites.js', () => ({
   BoardCardError: class extends Error {
@@ -74,6 +82,8 @@ vi.mock('../../../services/boards/boardLiveWrites.js', () => ({
     }
   },
   updateBoardCard: (...a: unknown[]) => updateCard(...a),
+  applyBoardLiveOps: (...a: unknown[]) => applyOps(...a),
+  addWhiteboardNotes: (...a: unknown[]) => addNotes(...a),
 }));
 vi.mock('../../../services/boards/cardAssignees.js', async (importOriginal) => {
   const real = await importOriginal<typeof import('../../../services/boards/cardAssignees.js')>();
@@ -83,6 +93,13 @@ vi.mock('../../../services/boards/cardAssignees.js', async (importOriginal) => {
     listActiveProjectMemberIds: (...a: unknown[]) => listActiveProjectMemberIds(...a),
   };
 });
+vi.mock('../../../services/boards/boardComments.js', () => ({
+  createBoardComment: (...a: unknown[]) => createBoardComment(...a),
+  listBoardComments: (...a: unknown[]) => listBoardComments(...a),
+}));
+vi.mock('../../boards/boardAccess.js', () => ({
+  checkBoardAccess: (...a: unknown[]) => checkBoardAccess(...a),
+}));
 vi.mock('../../../services/boards/cardAssignmentNotifications.js', () => ({
   recordAssignment: (...a: unknown[]) => recordAssignment(...a),
 }));
@@ -94,6 +111,7 @@ vi.mock('../../workplace/recentActivityController.js', () => ({
 }));
 vi.mock('../confirmController.js', () => ({
   hasWriteAccess: (...a: unknown[]) => hasWriteAccess(...a),
+  executeAction: (...a: unknown[]) => executeAction(...a),
 }));
 vi.mock('../services/confirmActionService.js', () => ({
   emitToolConfirmAction: (...a: unknown[]) => emitToolConfirmAction(...a),
@@ -649,6 +667,7 @@ describe('boards_tasks', () => {
   it('get_cards: cardCount ist die Gesamtzahl, nicht die gezeigten 50', async () => {
     const rows = Array.from({ length: 120 }, (_, i) => ({
       id: `r${i}`,
+      cells: {},
       snap: { cardTitle: `K${i}`, statusLabel: 'Offen', dueDate: null, assigneeNames: [] },
     }));
     loadBoardState.mockResolvedValue({ ...board, rows });
@@ -751,6 +770,65 @@ describe('boards_tasks', () => {
     expect(listUserBoards).toHaveBeenLastCalledWith('u1', 15, null);
   });
 
+  it('add_card headless ohne Opt-in: saubere Verweigerung, keine Karte, kein Confirm', async () => {
+    loadBoardState.mockResolvedValue(board);
+    const c = ctx('u1');
+    c.threadId = null;
+    const out = (await exec(makeBoardsTasksTool(c), {
+      action: 'add_card',
+      boardId: BOARD_ID,
+      title: 'Flyer verteilen',
+    })) as { error?: string };
+    expect(out.error).toBe('Hinzufügen ist in diesem Kontext nicht möglich.');
+    expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    expect(executeAction).not.toHaveBeenCalled();
+  });
+
+  it('add_card headless mit allowWrites: schreibt direkt über executeAction, keine Confirm-Karte', async () => {
+    loadBoardState.mockResolvedValue(board);
+    executeAction.mockResolvedValue({
+      message: 'Board wurde aktualisiert (1 Änderung).',
+      url: '/boards/b1',
+    });
+    const registry = createSourceRegistry();
+    const c = ctx('u1', [], registry);
+    c.threadId = null;
+    c.state.headlessAllowWrites = true;
+    const out = (await exec(makeBoardsTasksTool(c), {
+      action: 'add_card',
+      boardId: BOARD_ID,
+      title: 'Flyer verteilen',
+    })) as { ok?: boolean; note?: string };
+    expect(out.ok).toBe(true);
+    expect(out.note).toBe('Board wurde aktualisiert (1 Änderung).');
+    expect(executeAction).toHaveBeenCalledOnce();
+    const action = executeAction.mock.calls[0]![0] as { type: string };
+    expect(action.type).toBe('modify_board');
+    expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    // Erfolgs-Notiz landet im Registry (single card → feste Erfolgsformulierung)
+    expect(registry.renderAll()).toContain('wurde zu');
+  });
+
+  it('add_card headless mit allowWrites: Refusal aus dem Executor wird als error durchgereicht', async () => {
+    loadBoardState.mockResolvedValue(board);
+    const refusal = new Error('Du kannst in diesem Projekt nichts anlegen.');
+    refusal.name = 'ConfirmActionRefusal';
+    executeAction.mockRejectedValue(refusal);
+    const registry = createSourceRegistry();
+    const c = ctx('u1', [], registry);
+    c.threadId = null;
+    c.state.headlessAllowWrites = true;
+    const out = (await exec(makeBoardsTasksTool(c), {
+      action: 'add_card',
+      boardId: BOARD_ID,
+      title: 'Flyer verteilen',
+    })) as { error?: string };
+    expect(out.error).toBe('Du kannst in diesem Projekt nichts anlegen.');
+    expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    // Fehlgeschlagener Direct Write darf keine Erfolgs-Notiz grounden
+    expect(registry.renderAll()).not.toContain('wurde zu');
+  });
+
   it('add_card emits a modify_board confirm (does not write directly)', async () => {
     loadBoardState.mockResolvedValue(board);
     const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
@@ -823,6 +901,751 @@ describe('boards_tasks', () => {
     })) as { ok?: boolean };
     expect(out.ok).toBe(true);
     expect(updateCard).toHaveBeenCalledWith(BOARD_ID, 'r1', { status: 'Erledigt' });
+  });
+
+  it('add_column writes through applyBoardLiveOps after the access check', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'add_column', note: 'Spalte „In Prüfung" angelegt.' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'add_column',
+      boardId: BOARD_ID,
+      columns: ['In Prüfung'],
+      limit: 15,
+    })) as { ok?: boolean; note?: string };
+    expect(out).toMatchObject({ ok: true, note: 'Spalte „In Prüfung" angelegt.' });
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'add_column', name: 'In Prüfung' }],
+      'u1'
+    );
+  });
+
+  it('set_done_column without column clears nothing (#6680)', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'set_done_column',
+      boardId: BOARD_ID,
+      limit: 15,
+    })) as { error?: string };
+    expect(out.error).toContain('keine');
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  it('set_done_column with "keine" clears the done column on purpose', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'set_done_column', note: 'Keine Erledigt-Spalte mehr.' }]);
+    await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'set_done_column',
+      boardId: BOARD_ID,
+      column: 'Keine',
+      limit: 15,
+    });
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'set_done_column', column: null }],
+      'u1'
+    );
+  });
+
+  describe('board itself', () => {
+    it('rename_board needs edit access', async () => {
+      renameBoard.mockResolvedValue('forbidden');
+      const refused = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'rename_board',
+        boardId: BOARD_ID,
+        title: 'Wahlkampf',
+        limit: 15,
+      })) as { error?: string };
+      expect(refused.error).toContain('Berechtigung');
+      renameBoard.mockResolvedValue('ok');
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'rename_board',
+        boardId: BOARD_ID,
+        title: '  Wahlkampf ',
+        limit: 15,
+      })) as { ok?: boolean; note?: string };
+      expect(out).toMatchObject({ ok: true, note: 'Board in „Wahlkampf" umbenannt.' });
+      expect(renameBoard).toHaveBeenLastCalledWith(BOARD_ID, 'u1', 'Wahlkampf');
+    });
+
+    it('share_board emits a share_doc confirm', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u1',
+      });
+      findGroups.mockResolvedValue([
+        { id: 'g1', name: 'Klima', slug_suffix: 'ab12', role: 'member' },
+      ]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'share_board',
+        boardId: BOARD_ID,
+        groupName: 'Klima',
+        permission: 'editor',
+        limit: 15,
+      })) as { ok?: boolean };
+      expect(out.ok).toBe(true);
+      const [, action, facts] = emitToolConfirmAction.mock.calls[0] as [
+        unknown,
+        { type: string; title: string; payload: unknown },
+        Array<{ key: string; value: string }>,
+      ];
+      expect(action.type).toBe('share_doc');
+      expect(action.title).toBe('Board teilen');
+      expect(action.payload).toMatchObject({
+        docId: BOARD_ID,
+        docTitle: 'Kampagne',
+        groupId: 'g1',
+        permissionLevel: 'editor',
+      });
+      expect(facts[0]).toEqual({ key: 'Board', value: 'Kampagne' });
+    });
+
+    it('share_board by a non-owner is refused before any card', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u2',
+      });
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'share_board',
+        boardId: BOARD_ID,
+        groupName: 'Klima',
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('erstellende Person');
+      expect(emitToolConfirmAction).not.toHaveBeenCalled();
+    });
+
+    it('delete_board asks first', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u1',
+      });
+      const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'lösch das Board Kampagne')), {
+        action: 'delete_board',
+        boardId: BOARD_ID,
+        limit: 15,
+      })) as { needsConfirmation?: boolean; note?: string };
+      expect(out.needsConfirmation).toBe(true);
+      expect(out.note).toContain('„Kampagne"');
+      expect(dbQuery).not.toHaveBeenCalled();
+    });
+
+    it('delete_board after confirm trashes', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u1',
+      });
+      dbQuery.mockResolvedValueOnce([{ created_by: 'u1' }]).mockResolvedValueOnce([]);
+      const out = (await exec(
+        makeBoardsTasksTool(askingCtx('u1', 'lösch das Board Kampagne', 'ja')),
+        { action: 'delete_board', boardId: BOARD_ID, confirm: true, limit: 15 }
+      )) as { ok?: boolean; note?: string };
+      expect(out.ok).toBe(true);
+      expect(out.note).toContain('30 Tage im Papierkorb');
+      expect(dbQuery).toHaveBeenCalledWith(expect.stringContaining('document_subtype = ANY'), [
+        BOARD_ID,
+        ['boards'],
+      ]);
+      expect(dbQuery).toHaveBeenLastCalledWith(expect.stringContaining('is_deleted = true'), [
+        BOARD_ID,
+      ]);
+    });
+
+    it('delete_board by a non-owner is refused', async () => {
+      checkBoardAccess.mockResolvedValue({
+        hasAccess: true,
+        boardTitle: 'Kampagne',
+        createdBy: 'u2',
+      });
+      const out = (await exec(
+        makeBoardsTasksTool(askingCtx('u1', 'lösch das Board Kampagne', 'ja')),
+        { action: 'delete_board', boardId: BOARD_ID, confirm: true, limit: 15 }
+      )) as { error?: string; needsConfirmation?: boolean };
+      expect(out.error).toContain('Eigentümer');
+      expect(out.needsConfirmation).toBeUndefined();
+      expect(dbQuery).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('fields and views', () => {
+    it('add_field passes type and options straight through', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      applyOps.mockResolvedValue([
+        { op: 'add_field', note: 'Feld „Priorität" angelegt.', id: 'f1' },
+      ]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_field',
+        boardId: BOARD_ID,
+        name: 'Priorität',
+        fieldType: 'singleSelect',
+        options: ['Hoch', 'Niedrig'],
+        limit: 15,
+      })) as { ok?: boolean; id?: string };
+      expect(out).toMatchObject({ ok: true, id: 'f1' });
+      expect(applyOps).toHaveBeenCalledWith(
+        BOARD_ID,
+        [
+          {
+            op: 'add_field',
+            name: 'Priorität',
+            fieldType: 'singleSelect',
+            options: ['Hoch', 'Niedrig'],
+          },
+        ],
+        'u1'
+      );
+    });
+
+    it('add_field needs name and fieldType', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_field',
+        boardId: BOARD_ID,
+        name: 'Budget',
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('fieldType');
+      expect(applyOps).not.toHaveBeenCalled();
+    });
+
+    it('add_view without a name keeps the default name', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      applyOps.mockResolvedValue([
+        { op: 'add_view', note: 'Ansicht „Kalender" angelegt.', id: 'v1' },
+      ]);
+      await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_view',
+        boardId: BOARD_ID,
+        layout: 'calendar',
+        limit: 15,
+      });
+      expect(applyOps).toHaveBeenCalledWith(
+        BOARD_ID,
+        [{ op: 'add_view', layout: 'calendar' }],
+        'u1'
+      );
+    });
+
+    it('add_view without write access writes nothing', async () => {
+      hasWriteAccess.mockResolvedValue(false);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_view',
+        boardId: BOARD_ID,
+        layout: 'table',
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('Berechtigung');
+      expect(applyOps).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('whiteboard notes', () => {
+    it('add_note writes every note with the chosen colour', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      addNotes.mockResolvedValue(['n1', 'n2']);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_note',
+        boardId: BOARD_ID,
+        notes: ['Plakate', ' Flyer '],
+        noteColor: 'pink',
+        limit: 15,
+      })) as { ok?: boolean; ids?: string[]; note?: string };
+      expect(out).toMatchObject({ ok: true, ids: ['n1', 'n2'] });
+      expect(out.note).toContain('2 Notizen');
+      expect(addNotes).toHaveBeenCalledWith(BOARD_ID, [
+        { text: 'Plakate', color: 'pink' },
+        { text: 'Flyer', color: 'pink' },
+      ]);
+    });
+
+    it('add_note passes the refusal of a never-opened whiteboard through', async () => {
+      const { BoardCardError } = await import('../../../services/boards/boardLiveWrites.js');
+      hasWriteAccess.mockResolvedValue(true);
+      addNotes.mockRejectedValue(new BoardCardError('Das Whiteboard wurde noch nie geöffnet.'));
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_note',
+        boardId: BOARD_ID,
+        notes: ['Plakate'],
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toBe('Das Whiteboard wurde noch nie geöffnet.');
+    });
+
+    it('add_note without write access writes nothing', async () => {
+      hasWriteAccess.mockResolvedValue(false);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'add_note',
+        boardId: BOARD_ID,
+        notes: ['Plakate'],
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('Berechtigung');
+      expect(addNotes).not.toHaveBeenCalled();
+    });
+  });
+
+  it('get_cards lists columns with card counts', async () => {
+    loadBoardState.mockResolvedValue(board);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'get_cards',
+      boardId: BOARD_ID,
+      limit: 15,
+    })) as { columns: unknown };
+    expect(out.columns).toEqual([
+      { id: 's-open', name: 'Offen', isDone: false, cardCount: 2 },
+      { id: 's-done', name: 'Erledigt', isDone: true, cardCount: 1 },
+    ]);
+  });
+
+  it('delete_column with cards asks first', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue(board);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'delete_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      moveCardsTo: 'Erledigt',
+      limit: 15,
+    })) as { needsConfirmation?: boolean; note?: string };
+    expect(out.needsConfirmation).toBe(true);
+    expect(out.note).toContain('„Offen"');
+    expect(out.note).toContain('2 Karten');
+    expect(out.note).toContain('„Erledigt"');
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  it('delete_column after confirm writes', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue(board);
+    applyOps.mockResolvedValue([{ op: 'delete_column', note: 'Spalte „Offen" gelöscht.' }]);
+    const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'lösch die Spalte Offen')), {
+      action: 'delete_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      moveCardsTo: 'Erledigt',
+      confirm: true,
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'delete_column', column: 'Offen', moveCardsTo: 'Erledigt' }],
+      'u1'
+    );
+  });
+
+  it('delete_column of an empty column asks too, so the MCP two-step holds', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue({ ...board, rows: [] });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'delete_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      limit: 15,
+    })) as { needsConfirmation?: boolean; note?: string };
+    expect(out.needsConfirmation).toBe(true);
+    expect(out.note).toContain('leere Spalte „Offen"');
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  it('delete_column of an empty column writes after confirm', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue({ ...board, rows: [] });
+    applyOps.mockResolvedValue([{ op: 'delete_column', note: 'Spalte „Offen" gelöscht.' }]);
+    const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'lösch die Spalte Offen')), {
+      action: 'delete_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      confirm: true,
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+  });
+
+  describe('background run without allow_writes', () => {
+    const headless = () => ({ ...ctx('u1'), threadId: null }) as unknown as PersonalToolCtx;
+
+    it.each([
+      ['add_column', { columns: ['Neu'] }],
+      ['rename_board', { title: 'Neu' }],
+      ['archive_card', { cardId: 'r1' }],
+      ['add_note', { notes: ['Plakate'] }],
+      ['add_field', { name: 'Budget', fieldType: 'number' }],
+    ])('%s writes nothing', async (action, extra) => {
+      hasWriteAccess.mockResolvedValue(true);
+      const out = (await exec(makeBoardsTasksTool(headless()), {
+        action,
+        boardId: BOARD_ID,
+        limit: 15,
+        ...extra,
+      })) as { error?: string };
+      expect(out.error).toContain('Schreibzugriffe im Lauf erlauben');
+      expect(applyOps).not.toHaveBeenCalled();
+      expect(addNotes).not.toHaveBeenCalled();
+      expect(renameBoard).not.toHaveBeenCalled();
+    });
+
+    it('with allow_writes a column is added', async () => {
+      hasWriteAccess.mockResolvedValue(true);
+      applyOps.mockResolvedValue([{ op: 'add_column', note: 'Spalte „Neu" angelegt.', id: 's1' }]);
+      const c = headless();
+      c.state.headlessAllowWrites = true;
+      const out = (await exec(makeBoardsTasksTool(c), {
+        action: 'add_column',
+        boardId: BOARD_ID,
+        columns: ['Neu'],
+        limit: 15,
+      })) as { ok?: boolean };
+      expect(out.ok).toBe(true);
+    });
+  });
+
+  it('update_column writes directly', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'update_column', note: 'Spalte „Zu tun" geändert.' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'update_column',
+      boardId: BOARD_ID,
+      column: 'Offen',
+      newName: 'Zu tun',
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'update_column', column: 'Offen', name: 'Zu tun' }],
+      'u1'
+    );
+  });
+
+  it('get_cards hides archived cards unless asked', async () => {
+    const archived = {
+      ...board,
+      rows: [...board.rows, { ...board.rows[0]!, id: 'r9', archivedAt: '2026-12-01' }],
+    };
+    loadBoardState.mockResolvedValue(archived);
+    const tool = makeBoardsTasksTool(ctx('u1'));
+    const hidden = (await exec(tool, { action: 'get_cards', boardId: BOARD_ID, limit: 15 })) as {
+      cards: Array<{ id: string }>;
+      cardCount: number;
+    };
+    expect(hidden.cards.map((c) => c.id)).not.toContain('r9');
+    expect(hidden.cardCount).toBe(4);
+    const shown = (await exec(tool, {
+      action: 'get_cards',
+      boardId: BOARD_ID,
+      includeArchived: true,
+      limit: 15,
+    })) as { cards: Array<{ id: string; archived?: boolean }> };
+    expect(shown.cards.find((c) => c.id === 'r9')).toMatchObject({ archived: true });
+  });
+
+  it('my_tasks skips archived cards', async () => {
+    listUserBoards.mockResolvedValue([{ id: BOARD_ID, title: 'Kampagne' }]);
+    // Archived first: a filter that drops the card but still pairs cards with
+    // `board.rows[i]` would read Tom's cells for the next card.
+    loadBoardState.mockResolvedValue({
+      ...board,
+      rows: [
+        { ...board.rows[0]!, archivedAt: '2026-12-01' },
+        board.rows[3]!,
+        { ...board.rows[0]!, id: 'r5', snap: { ...board.rows[0]!.snap, cardTitle: 'Neu' } },
+      ],
+    });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'my_tasks',
+      limit: 15,
+    })) as { tasks: Array<{ title: string }> };
+    expect(out.tasks.map((t) => t.title)).toEqual(['Neu']);
+  });
+
+  it('archive_card writes directly', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'archive_card', note: 'Karte „Plakate" archiviert.' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'archive_card',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(BOARD_ID, [{ op: 'archive_card', cardId: 'r1' }], 'u1');
+  });
+
+  it('delete_card asks first', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue(board);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'delete_card',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      limit: 15,
+    })) as { needsConfirmation?: boolean; note?: string };
+    expect(out.needsConfirmation).toBe(true);
+    expect(out.note).toContain('„Plakate"');
+    expect(out.note).toMatch(/archivier/i);
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  it('delete_card after confirm writes', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    loadBoardState.mockResolvedValue(board);
+    applyOps.mockResolvedValue([{ op: 'delete_card', note: 'Karte „Plakate" gelöscht.' }]);
+    const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'lösch die Karte Plakate')), {
+      action: 'delete_card',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      confirm: true,
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(BOARD_ID, [{ op: 'delete_card', cardId: 'r1' }], 'u1');
+  });
+
+  it('get_card returns checklist item ids', async () => {
+    loadBoardState.mockResolvedValue({
+      ...board,
+      rows: [
+        {
+          ...board.rows[0]!,
+          cells: {
+            ...board.rows[0]!.cells,
+            'field-description': 'Bis Freitag',
+            'field-checklist': JSON.stringify([
+              {
+                id: 'cl-1',
+                title: 'Checkliste',
+                items: [{ id: 'cli-1', text: 'Druckerei', done: true }],
+              },
+            ]),
+            'field-linked-docs': JSON.stringify([{ id: 'd1', title: 'Rede' }]),
+          },
+          snap: { ...board.rows[0]!.snap, labelNames: ['Dringend'] },
+        },
+      ],
+    });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'get_card',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      limit: 15,
+    })) as Record<string, unknown>;
+    expect(out).toMatchObject({
+      card: {
+        id: 'r1',
+        title: 'Plakate',
+        description: 'Bis Freitag',
+        labels: ['Dringend'],
+        checklists: [
+          {
+            id: 'cl-1',
+            title: 'Checkliste',
+            items: [{ id: 'cli-1', text: 'Druckerei', done: true }],
+          },
+        ],
+        linkedDocs: [{ id: 'd1', title: 'Rede' }],
+      },
+    });
+  });
+
+  it('get_cards summarises labels, checklist and linked documents', async () => {
+    loadBoardState.mockResolvedValue({
+      ...board,
+      rows: [
+        {
+          ...board.rows[0]!,
+          cells: {
+            ...board.rows[0]!.cells,
+            'field-checklist': JSON.stringify([
+              {
+                id: 'cl-1',
+                title: 'C',
+                items: [
+                  { id: 'a', text: 'A', done: true },
+                  { id: 'b', text: 'B', done: false },
+                ],
+              },
+            ]),
+          },
+          snap: { ...board.rows[0]!.snap, labelNames: ['Dringend'] },
+        },
+      ],
+    });
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'get_cards',
+      boardId: BOARD_ID,
+      limit: 15,
+    })) as { cards: Array<Record<string, unknown>> };
+    expect(out.cards[0]).toMatchObject({
+      labels: ['Dringend'],
+      checklist: { done: 1, total: 2 },
+      linkedDocs: 0,
+    });
+  });
+
+  it('set_labels writes the op directly', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    applyOps.mockResolvedValue([{ op: 'set_labels', note: 'Labels von „Plakate": Presse.' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'set_labels',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      labels: ['Presse'],
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'set_labels', cardId: 'r1', labels: ['Presse'], mode: 'add' }],
+      'u1'
+    );
+  });
+
+  it('link_document takes the title from the person documents', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    listUserDocuments.mockResolvedValue([
+      { id: 'd1', title: 'Rede zur Wahl', document_subtype: 'docs' },
+    ]);
+    applyOps.mockResolvedValue([{ op: 'link_document', note: 'verknüpft' }]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'link_document',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      documentId: 'd1',
+      limit: 15,
+    })) as { ok?: boolean };
+    expect(out.ok).toBe(true);
+    expect(applyOps).toHaveBeenCalledWith(
+      BOARD_ID,
+      [{ op: 'link_document', cardId: 'r1', documentId: 'd1', title: 'Rede zur Wahl' }],
+      'u1'
+    );
+  });
+
+  it('link_document refuses a document the person cannot see', async () => {
+    hasWriteAccess.mockResolvedValue(true);
+    listUserDocuments.mockResolvedValue([]);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'link_document',
+      boardId: BOARD_ID,
+      cardId: 'r1',
+      documentId: 'fremd',
+      limit: 15,
+    })) as { error?: string };
+    expect(out.error).toBeTruthy();
+    expect(applyOps).not.toHaveBeenCalled();
+  });
+
+  describe('comments', () => {
+    const anna = {
+      user_id: '11111111-1111-4111-8111-111111111111',
+      source: 'group',
+      first_name: 'Anna',
+      display_name: 'Anna Berg',
+      avatar_robot_id: 3,
+    };
+
+    it('list_comments needs board access', async () => {
+      checkBoardAccess.mockResolvedValue({ hasAccess: false });
+      const denied = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'list_comments',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        limit: 15,
+      })) as { error?: string };
+      expect(denied.error).toBeTruthy();
+      expect(listBoardComments).not.toHaveBeenCalled();
+
+      checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'Kampagne' });
+      listBoardComments.mockResolvedValue([
+        { id: 'c1', author: 'Mia', text: 'Erledigt?', createdAt: 'x', parentId: null },
+      ]);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'list_comments',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        limit: 15,
+      })) as { comments: unknown[] };
+      expect(out.comments).toHaveLength(1);
+    });
+
+    it('comment_card asks first', async () => {
+      checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'Kampagne' });
+      loadBoardState.mockResolvedValue(board);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'comment_card',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        text: 'Ist bestellt.',
+        limit: 15,
+      })) as { needsConfirmation?: boolean; note?: string };
+      expect(out.needsConfirmation).toBe(true);
+      expect(out.note).toContain('„Plakate"');
+      expect(createBoardComment).not.toHaveBeenCalled();
+      // The open board's state, not the stored one: a card added a moment ago is not stored yet (#6679).
+      expect(loadBoardState).toHaveBeenCalledWith(BOARD_ID, 'u1', { live: true });
+    });
+
+    it('comment_card after confirm writes with mention blocks', async () => {
+      checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'Kampagne' });
+      loadBoardState.mockResolvedValue(board);
+      listAssignableMembers.mockResolvedValue([anna]);
+      createBoardComment.mockResolvedValue({ comment: { id: 'c9' } });
+      const out = (await exec(makeBoardsTasksTool(askingCtx('u1', 'ja')), {
+        action: 'comment_card',
+        boardId: BOARD_ID,
+        cardId: 'r1',
+        text: 'Ist bestellt.',
+        mentions: ['Anna'],
+        confirm: true,
+        limit: 15,
+      })) as { ok?: boolean };
+      expect(out.ok).toBe(true);
+      expect(createBoardComment).toHaveBeenCalledWith(
+        expect.objectContaining({
+          boardId: BOARD_ID,
+          cardId: 'r1',
+          userId: 'u1',
+          parentId: null,
+          boardTitle: 'Kampagne',
+          blocks: [
+            { type: 'mention', userId: anna.user_id, displayName: 'Anna Berg' },
+            { type: 'text', text: ' Ist bestellt.' },
+          ],
+        })
+      );
+    });
+
+    it('comment_card refuses an unknown card', async () => {
+      checkBoardAccess.mockResolvedValue({ hasAccess: true, boardTitle: 'Kampagne' });
+      loadBoardState.mockResolvedValue(board);
+      const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+        action: 'comment_card',
+        boardId: BOARD_ID,
+        cardId: 'gibts-nicht',
+        text: 'Hallo',
+        confirm: true,
+        limit: 15,
+      })) as { error?: string };
+      expect(out.error).toContain('get_cards');
+      expect(createBoardComment).not.toHaveBeenCalled();
+    });
+  });
+
+  it('add_column without write access writes nothing', async () => {
+    hasWriteAccess.mockResolvedValue(false);
+    const out = (await exec(makeBoardsTasksTool(ctx('u1')), {
+      action: 'add_column',
+      boardId: BOARD_ID,
+      columns: ['In Prüfung'],
+      limit: 15,
+    })) as { error?: string };
+    expect(out.error).toContain('Berechtigung');
+    expect(applyOps).not.toHaveBeenCalled();
   });
 
   it('a wrong card id comes back as the board refusal, not as a missing file', async () => {

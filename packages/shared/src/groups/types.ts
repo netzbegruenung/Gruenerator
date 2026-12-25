@@ -6,7 +6,7 @@ import {
 
 import { PRODUCTION_WEB_ORIGIN } from '../instances/index.js';
 import { buildGroupSlug } from '../utils/slug.js';
-import { rankByUsage, type UsageMap } from '../utils/usageRanking.js';
+import { rankByUsage, sortByUsage, type UsageMap } from '../utils/usageRanking.js';
 
 export const ALLOWED_LINK_ICONS = [
   'globe',
@@ -181,7 +181,7 @@ export const splitArchivedGroups = <T extends { archived_at?: string | null }>(
   archived: groups.filter(isGroupArchived),
 });
 
-export type GroupSort = 'recommended' | 'activity' | 'name' | 'newest';
+export type GroupSort = 'recent' | 'recommended' | 'activity' | 'name' | 'newest';
 
 const timeOf = (value: string | null | undefined): number => {
   const t = value ? Date.parse(value) : NaN;
@@ -195,9 +195,10 @@ const byActivity = (
   timeOf(b.last_activity_at ?? b.created_at) - timeOf(a.last_activity_at ?? a.created_at);
 
 /**
- * Sorts a project list without mutating it: by usage ('recommended', falling back to
+ * Sorts a project list without mutating it: by last use ('recent') or most use
+ * ('recommended', both falling back to
  * last activity for never-used projects), last activity, name (de) or creation date,
- * newest first. Without a usage map 'recommended' is plain activity order.
+ * newest first. Without a usage map both are plain activity order.
  */
 export const sortGroups = <
   T extends { id: string; name: string; created_at?: string; last_activity_at?: string | null },
@@ -206,13 +207,15 @@ export const sortGroups = <
   sort: GroupSort,
   usage: UsageMap = {}
 ): T[] =>
-  sort === 'recommended'
-    ? rankByUsage(groups, (g) => g.id, usage, byActivity)
-    : [...groups].sort((a, b) => {
-        if (sort === 'name') return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
-        if (sort === 'newest') return timeOf(b.created_at) - timeOf(a.created_at);
-        return byActivity(a, b);
-      });
+  sort === 'recent'
+    ? sortByUsage([...groups].sort(byActivity), (g) => g.id, usage)
+    : sort === 'recommended'
+      ? rankByUsage(groups, (g) => g.id, usage, byActivity)
+      : [...groups].sort((a, b) => {
+          if (sort === 'name') return a.name.localeCompare(b.name, 'de', { sensitivity: 'base' });
+          if (sort === 'newest') return timeOf(b.created_at) - timeOf(a.created_at);
+          return byActivity(a, b);
+        });
 
 /**
  * Wer eine Freigabe verwalten (Rolle ändern, entfernen) darf — dieselbe Regel wie auf dem

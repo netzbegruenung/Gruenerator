@@ -1,7 +1,12 @@
-import { getAvatarDisplayProps, getRobotAvatarPath } from '@gruenerator/shared/avatar';
+import {
+  getAvatarDisplayProps,
+  getRobotAvatarPath,
+  getUserAvatarApiPath,
+} from '@gruenerator/shared/avatar';
 import { Badge } from '@gruenerator/ui';
 import { FiTrash2 } from 'react-icons/fi';
 
+import { useOptionalDocsAdapter } from '../../context/DocsContext.js';
 import { PERMISSION_LEVEL_LABELS } from '../constants.js';
 import { type SharingCollaborator } from '../types.js';
 
@@ -13,11 +18,19 @@ interface CollaboratorListProps {
 
 const CollaboratorAvatar = ({ collaborator }: { collaborator: SharingCollaborator }) => {
   const avatar = getAvatarDisplayProps(collaborator);
+  // Outside a DocsProvider (canvas/vorlagen share dialogs) there is no API base
+  // to resolve the profile picture against; the Friend stays.
+  const adapter = useOptionalDocsAdapter();
   if (avatar.type === 'robot') {
     return (
       <img
-        src={getRobotAvatarPath(avatar.robotId!)}
-        alt={avatar.alt}
+        src={
+          adapter
+            ? `${adapter.getApiBaseUrl()}${getUserAvatarApiPath(collaborator.user_id)}`
+            : getRobotAvatarPath(avatar.robotId!)
+        }
+        // The name is printed right next to it.
+        alt={adapter ? '' : avatar.alt}
         width={24}
         height={24}
         loading="lazy"
