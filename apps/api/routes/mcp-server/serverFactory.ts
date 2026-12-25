@@ -108,6 +108,7 @@ import {
   projectFeedShape,
 } from './projectFeedMcp.js';
 import { registerReisekostenTools } from './reisekostenTools.js';
+import { registerSchedulePollTools } from './schedulePollTools.js';
 import { registerSharepicApp } from './sharepicApp.js';
 import { registerSiteTools } from './siteTools.js';
 import { registerWolkeMethod, registerWolkeTools } from './wolkeTools.js';
@@ -419,6 +420,8 @@ export interface McpServerBuildOptions {
    * Profil ist also so frisch wie bei einer Prüfung je Aufruf.
    */
   sitesEntitled?: boolean;
+  /** May create Terminumfragen (`profileMayUseSchedulePolls`). */
+  schedulePollsEntitled?: boolean;
   /** Aus dem Profil (`profileMayUseChatbots`): sonst fehlen die `chatbot_*`-Werkzeuge. */
   chatbotsEntitled?: boolean;
   /** The live Express request — carries req.user. */
@@ -451,6 +454,7 @@ function mirrorTitleIntoAnnotations(server: McpServer): void {
 
 export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpServer {
   const { userId, scopes, apiKey, userLocale, sitesEntitled, chatbotsEntitled, req } = opts;
+  const { schedulePollsEntitled } = opts;
   const has = (s: string) => scopes.has(s);
   const contentRead = has('content:read');
   const contentWrite = has('content:write');
@@ -1272,6 +1276,15 @@ export function buildAuthenticatedMcpServer(opts: McpServerBuildOptions): McpSer
       write: contentWrite,
     });
     if (contentRead) registerWolkeTools(server, { userId, userLocale, write: contentWrite });
+    if (schedulePollsEntitled === true) {
+      registerSchedulePollTools(server, {
+        userId,
+        userLocale,
+        read: contentRead,
+        write: contentWrite,
+        share: has('groups:write'),
+      });
+    }
     if (sitesEntitled === true) {
       registerSiteTools(server, {
         userId,
