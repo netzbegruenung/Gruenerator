@@ -21,6 +21,8 @@ interface OverviewListProps<T> {
   isPending: boolean;
   refetch: () => Promise<unknown>;
   header: ReactElement;
+  /** Entries the server does not know yet, above the others. */
+  pending?: ReactNode;
   row: (item: T) => ReactElement;
   loadingLabel: string;
   errorText: string;
@@ -33,6 +35,7 @@ export function OverviewList<T extends { id: string }>({
   isPending,
   refetch,
   header,
+  pending,
   row,
   loadingLabel,
   errorText,
@@ -61,8 +64,12 @@ export function OverviewList<T extends { id: string }>({
       onRefresh={handleRefresh}
       refreshing={refreshing}
       ItemSeparatorComponent={Separator}
-      ListHeaderComponent={header}
-      ListHeaderComponentStyle={styles.header}
+      ListHeaderComponent={
+        <>
+          <View style={styles.header}>{header}</View>
+          {pending}
+        </>
+      }
       ListEmptyComponent={
         isPending ? (
           <ActivityIndicator accessibilityLabel={loadingLabel} style={styles.loading} />
@@ -76,7 +83,7 @@ export function OverviewList<T extends { id: string }>({
   );
 }
 
-function Separator() {
+export function Separator() {
   const theme = useTheme();
   return <View style={[styles.separator, { backgroundColor: theme.border }]} />;
 }

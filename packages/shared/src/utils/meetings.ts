@@ -1,3 +1,6 @@
+/** Without this tick nothing is recorded or uploaded, on web and in the app. */
+export const MEETING_CONSENT = 'Alle Anwesenden wissen von der Aufnahme und sind einverstanden.';
+
 /** „Di., 22. Dez.“, with the year once it is another one. */
 export function formatMeetingDay(iso: string): string {
   const at = new Date(iso);

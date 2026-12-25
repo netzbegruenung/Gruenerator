@@ -7,6 +7,8 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { Alert, type AlertButton, Text } from 'react-native';
 
+import { useMeetingUploads } from '../../stores/meetingUploadStore';
+
 import { MeetingList } from './MeetingList';
 
 const mockPush = jest.fn();
@@ -15,6 +17,8 @@ jest.mock('expo-router', () => ({
   useFocusEffect: () => {},
 }));
 jest.mock('@gruenerator/shared/api', () => ({ getContractsClient: jest.fn() }));
+// The real one loads the whole chat package.
+jest.mock('../../services/documentPicker', () => ({ discardRecording: jest.fn() }));
 
 const MEETING: MeetingListItem = {
   id: 'm1',
@@ -54,6 +58,7 @@ async function mount(...meetings: Partial<MeetingListItem>[]) {
 
 beforeEach(() => {
   jest.clearAllMocks();
+  useMeetingUploads.setState({ uploads: [] });
   term = '';
   retry.mockResolvedValue({ status: 202 });
   remove.mockResolvedValue({ status: 200 });
@@ -120,6 +125,23 @@ describe('MeetingList', () => {
     expect(rows).toHaveLength(1);
     await fireEvent.press(rows[0]);
     expect(labels()).toEqual(['Löschen', 'Abbrechen']);
+  });
+
+  it('shows recordings on their way, and what to do about one that failed', async () => {
+    jest.spyOn(Alert, 'alert').mockImplementation(() => {});
+    const file = { uri: 'file:///a.m4a', mimeType: 'audio/x-m4a', size: 1, lastModified: 0 };
+    useMeetingUploads.setState({
+      uploads: [
+        { id: 'r1', file: { ...file, name: 'Montag.m4a' }, progress: 42, error: null },
+        { id: 'r2', file: { ...file, name: 'Dienstag.m4a' }, progress: 0, error: 'Kein Netz.' },
+      ],
+    });
+    await mount();
+    expect(await screen.findByText(/Wird hochgeladen · 42/)).toBeTruthy();
+    expect(screen.queryByText(/Noch keine Meetings/)).toBeNull();
+    await fireEvent.press(screen.getByRole('button', { name: /Dienstag/ }));
+    expect(jest.mocked(Alert.alert).mock.lastCall?.[1]).toBe('Kein Netz.');
+    expect(labels()).toEqual(['Nochmal versuchen', 'Entfernen', 'Abbrechen']);
   });
 
   it('shows the summary only for a search, which may have found it there', async () => {

@@ -1,3 +1,5 @@
+import { useQueryClient } from '@tanstack/react-query';
+import { randomUUID } from 'expo-crypto';
 import { Stack, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
@@ -7,7 +9,14 @@ import { Fab } from '../../components/common/Fab';
 import { SegmentedControl } from '../../components/common/SegmentedControl';
 import { MeetingList } from '../../components/meetings/MeetingList';
 import { PollList } from '../../components/meetings/PollList';
+import { UploadSheet } from '../../components/meetings/UploadSheet';
 import { SubpageScreen } from '../../components/navigation/SubpageScreen';
+import {
+  discardRecording,
+  type PickedRecording,
+  pickRecording,
+} from '../../services/documentPicker';
+import { sendMeetingUpload } from '../../stores/meetingUploadStore';
 import { spacing } from '../../theme';
 
 const TABS = ['Meetings', 'Terminumfragen'].map((label) => ({
@@ -16,8 +25,6 @@ const TABS = ['Meetings', 'Terminumfragen'].map((label) => ({
   short: label,
   disabled: false,
 }));
-
-const NEW_POLL = 'Neue Terminumfrage';
 
 /**
  * Meetings, with the same two tabs as on web (`/meetings`, `/meetings/termine`).
@@ -30,6 +37,8 @@ export default function MeetingsScreen() {
   const [tab, setTab] = useState('Meetings');
   const [term, setTerm] = useState('');
   const isMeetings = tab === 'Meetings';
+  const queryClient = useQueryClient();
+  const [recording, setRecording] = useState<PickedRecording | null>(null);
 
   const handleTab = (next: string) => {
     setTab(next);
@@ -41,6 +50,18 @@ export default function MeetingsScreen() {
       // Creating leads on to the poll itself, so the bar names both.
       params: { path: '/meetings/termine/neu', title: 'Neue Terminumfrage' },
     });
+
+  const handleSend = (file: PickedRecording) => {
+    setRecording(null);
+    void sendMeetingUpload(queryClient, { id: randomUUID(), file });
+  };
+  const handleCancel = () => {
+    if (recording) discardRecording(recording);
+    setRecording(null);
+  };
+  const add = isMeetings
+    ? { label: 'Aufnahme hochladen', run: () => void pickRecording().then(setRecording) }
+    : { label: 'Neue Terminumfrage', run: handleNewPoll };
 
   const tabs = (
     <SegmentedControl
@@ -58,19 +79,20 @@ export default function MeetingsScreen() {
       {...(isMeetings && { search: { placeholder: 'Meetings durchsuchen', onChange: setTerm } })}
     >
       {isMeetings ? <MeetingList header={tabs} term={term} /> : <PollList header={tabs} />}
-      {!isMeetings && Platform.OS === 'ios' && (
+      {Platform.OS === 'ios' && (
         <Stack.Toolbar placement="right">
-          <Stack.Toolbar.Button icon="plus" accessibilityLabel={NEW_POLL} onPress={handleNewPoll} />
+          <Stack.Toolbar.Button icon="plus" accessibilityLabel={add.label} onPress={add.run} />
         </Stack.Toolbar>
       )}
-      {!isMeetings && Platform.OS !== 'ios' && (
+      {Platform.OS !== 'ios' && (
         <Fab
           icon="add"
-          label={NEW_POLL}
-          onPress={handleNewPoll}
+          label={add.label}
+          onPress={add.run}
           style={{ bottom: Math.max(insets.bottom, spacing.medium) }}
         />
       )}
+      <UploadSheet file={recording} onSend={handleSend} onClose={handleCancel} />
     </SubpageScreen>
   );
 }
