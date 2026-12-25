@@ -5,13 +5,3 @@ export interface PlatformConsent {
   remember: boolean;
   timestamp?: string;
 }
-
-export interface ConsentState {
-  [platform: string]: PlatformConsent;
-}
-
-export interface ConsentAction {
-  platform: EmbedPlatform;
-  granted: boolean;
-  remember: boolean;
-}

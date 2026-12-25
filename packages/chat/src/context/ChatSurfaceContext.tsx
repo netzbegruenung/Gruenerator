@@ -1,7 +1,7 @@
 'use client';
 
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
-import { createStore, useStore, type StoreApi } from 'zustand';
+import { createStore, type StoreApi } from 'zustand';
 
 import { AUTO_MODEL_ID, type SelectedModel } from '../lib/resolveAutoModel';
 
@@ -130,31 +130,3 @@ export function ChatSurfaceProvider({
 export function useChatSurfaceContext(): ChatSurfaceContextValue | null {
   return useContext(ChatSurfaceContext);
 }
-
-export function useChatSurfaceStore<T>(selector: (state: ChatSurfaceState) => T): T | null {
-  const ctx = useContext(ChatSurfaceContext);
-  // Hooks must run unconditionally; pass a no-op store when no surface is active.
-  // Consumers should check the return value or use the scoped helpers in useScopedAgentState.
-  return useStore(ctx?.store ?? FALLBACK_STORE, ctx ? selector : noopSelector);
-}
-
-const noopSelector = () => null as never;
-const FALLBACK_STORE: ChatSurfaceStore = createStore<ChatSurfaceState>(() => ({
-  selectedAgentId: null,
-  threadMode: 'chat',
-  searchMode: 'web',
-  selectedModel: AUTO_MODEL_ID,
-  selectedModelSource: 'restored',
-  selectedNotebookId: 'gruenerator-notebook',
-  customSystemPrompt: null,
-  customRoleName: null,
-  customRoleRef: null,
-  setSelectedAgent: () => {},
-  setThreadMode: () => {},
-  setSearchMode: () => {},
-  setSelectedModel: () => {},
-  setSelectedNotebook: () => {},
-  setCustomSystemPrompt: () => {},
-  setCustomRoleName: () => {},
-  setCustomRoleRef: () => {},
-}));

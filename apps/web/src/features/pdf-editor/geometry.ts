@@ -57,18 +57,6 @@ export function toScreenSpace(pt: Point, view: PdfPageView): Point {
   return { x: sx * view.scale, y: sy * view.scale };
 }
 
-/** Axis-aligned screen rectangle covering a page-space box. */
-export function boxToScreenRect(box: PdfBox, view: PdfPageView): PdfBox {
-  const a = toScreenSpace({ x: box.x, y: box.y }, view);
-  const b = toScreenSpace({ x: box.x + box.w, y: box.y + box.h }, view);
-  return {
-    x: Math.min(a.x, b.x),
-    y: Math.min(a.y, b.y),
-    w: Math.abs(a.x - b.x),
-    h: Math.abs(a.y - b.y),
-  };
-}
-
 /** Page-space box covering a screen rectangle. */
 export function screenRectToBox(rect: PdfBox, view: PdfPageView): PdfBox {
   const a = toPageSpace({ x: rect.x, y: rect.y }, view);

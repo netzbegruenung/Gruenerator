@@ -1,11 +1,5 @@
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
-import {
-  getRobotAvatarPath,
-  validateRobotId,
-  getRobotAvatarAlt,
-  shouldShowRobotAvatar,
-  getInitials,
-} from '@gruenerator/shared/avatar';
+import { shouldShowRobotAvatar, getInitials } from '@gruenerator/shared/avatar';
 
 import apiClient from '../../../components/utils/apiClient';
 
@@ -45,25 +39,6 @@ export interface KnowledgeEntry {
 export interface AnweisungenWissen {
   presseabbinder?: string;
   knowledge?: KnowledgeEntry[];
-}
-
-export interface GroupAnweisungenWissen extends AnweisungenWissen {
-  groupInfo?: {
-    [key: string]: unknown;
-  };
-  userRole?: string;
-  isAdmin?: boolean;
-  membership?: {
-    role?: string;
-    isAdmin?: boolean;
-  };
-  joinToken?: string;
-}
-
-export interface InstructionsStatusResponse {
-  success: boolean;
-  message?: string;
-  [key: string]: unknown;
 }
 
 export interface AnweisungenSaveData {
@@ -118,10 +93,6 @@ export interface SavedTextResponse {
   [key: string]: unknown;
 }
 
-export interface SavedTextMetadata {
-  title?: string;
-}
-
 // === USER TEMPLATE TYPES ===
 export interface UserTemplate {
   id: string | number;
@@ -150,13 +121,6 @@ export interface Document {
   [key: string]: unknown;
 }
 
-export interface DocumentResponse {
-  success: boolean;
-  message?: string;
-  data?: Document[];
-  [key: string]: unknown;
-}
-
 // === PROFILE BUNDLE ===
 export interface ProfileBundle {
   profile: Profile;
@@ -179,20 +143,6 @@ export interface ProfileUpdateData {
 }
 
 // === AVATAR DISPLAY TYPES ===
-export interface RobotAvatarDisplay {
-  type: 'robot';
-  src: string;
-  alt: string;
-  robotId: number;
-}
-
-export interface InitialsAvatarDisplay {
-  type: 'initials';
-  initials: string;
-}
-
-export type AvatarDisplay = RobotAvatarDisplay | InitialsAvatarDisplay;
-
 export interface ProfileFormFields {
   displayName: string;
   username: string;
@@ -732,24 +682,6 @@ export const profileApiService = {
 // === AVATAR UTILITIES ===
 
 export { getInitials, shouldShowRobotAvatar };
-
-export const getAvatarDisplayProps = (profile: Profile | null): AvatarDisplay => {
-  const { avatar_robot_id, display_name, email } = profile || {};
-
-  if (shouldShowRobotAvatar(avatar_robot_id)) {
-    return {
-      type: 'robot',
-      src: getRobotAvatarPath(Number(avatar_robot_id)),
-      alt: getRobotAvatarAlt(Number(avatar_robot_id)),
-      robotId: validateRobotId(Number(avatar_robot_id)),
-    };
-  }
-
-  return {
-    type: 'initials',
-    initials: getInitials(display_name, email || 'User'),
-  };
-};
 
 /**
  * Initialize profile form fields with safe fallbacks

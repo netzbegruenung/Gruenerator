@@ -8,8 +8,6 @@ import type { Field, Row, BoardView, SelectOption } from '../types';
 
 /** Well-known status option ids used for recurrence (move-to-done → respawn in todo). */
 export const TODO_STATUS_ID = 'status-todo';
-export const DONE_STATUS_ID = 'status-done';
-
 export const COLUMN_COLORS: readonly string[] = BOARD_COLUMN_COLORS;
 
 export const LABEL_COLORS: readonly string[] = BOARD_LABEL_COLORS;

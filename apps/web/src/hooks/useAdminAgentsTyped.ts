@@ -19,18 +19,6 @@ export async function fetchAdminAgents() {
   return result.body.data;
 }
 
-export async function fetchHiddenAgentIdentifiers(): Promise<string[]> {
-  const client = getContractsClient();
-  const result = await client.agentVisibility.getVisibility();
-  if (result.status !== 200) {
-    throw new ApiError(
-      result.status,
-      `Agenten-Sichtbarkeit konnte nicht geladen werden (HTTP ${result.status})`
-    );
-  }
-  return result.body.hiddenIdentifiers;
-}
-
 export async function setAgentHidden(identifier: string, hidden: boolean): Promise<void> {
   const client = getContractsClient();
   const result = await client.agentVisibility.setHidden({
