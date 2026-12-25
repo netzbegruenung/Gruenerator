@@ -11,7 +11,7 @@ import { buildNotebookSlug } from '@gruenerator/shared/utils';
 import { useMemo } from 'react';
 
 import { useAuthStore } from '../../../stores/authStore';
-import { useNotebookCollections } from '../../auth/hooks/useProfileData';
+import { useNotebookCollections } from '../../profile/hooks/useProfileData';
 import {
   getAustrianNotebooks,
   getListedNotebookById,
