@@ -28,7 +28,7 @@ const TOKEN = 'a'.repeat(32);
 const SECRET = 'b'.repeat(64);
 const ID = '11111111-1111-4111-8111-111111111111';
 const SHARED = `/api/schedule-polls/shared/${TOKEN}`;
-const poll = { title: 'Vorstand' } as SchedulePoll;
+const poll = { title: 'Vorstand', deletedAfter: '2099-01-01' } as SchedulePoll;
 const votes = { [ID]: 'yes' };
 
 let server: Server | null = null;
@@ -129,9 +129,17 @@ describe('the shared link', () => {
     expect(res.status).toBe(200);
     expect(res.cookie).toContain(`gruenerator_poll_answer=${SECRET}`);
     expect(res.cookie).toContain(`Path=${SHARED};`);
+    expect(res.cookie).toMatch(/Max-Age=\d+/);
     expect(res.cookie).toContain('HttpOnly');
     expect(res.cookie).toContain('SameSite=Lax');
     expect(JSON.stringify(res.body)).not.toContain(SECRET);
+  });
+
+  it('takes control characters and direction marks out of a name', async () => {
+    service.answerPoll.mockResolvedValue({ poll, guestSecret: null });
+    const name = 'Mi\u0000ra\u202e ';
+    await send(null, 'PUT', `${SHARED}/answer`, { body: { name, votes } });
+    expect(service.answerPoll.mock.lastCall?.[2]).toMatchObject({ name: 'Mira' });
   });
 
   it('sets no cookie for a person with an account', async () => {

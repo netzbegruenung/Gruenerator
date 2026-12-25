@@ -12,6 +12,7 @@ const MESSAGES: Record<SchedulePollErrorCode, string> = {
   TOO_MANY_OPTIONS: 'Mehr als 50 Termine gehen nicht.',
   TOO_MANY_ANSWERS: 'Diese Terminumfrage hat schon 200 Antworten, mehr gehen nicht.',
   PAST_DATE: 'Ein Datum liegt in der Vergangenheit.',
+  TOO_FAR_AHEAD: 'Ein Datum liegt mehr als zwei Jahre in der Zukunft.',
   NAME_REQUIRED: 'Bitte gib deinen Namen an.',
 };
 

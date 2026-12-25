@@ -40,7 +40,7 @@ export const publicSchedulePollsContractRouter = s.router(publicSchedulePollsCon
   answer: async ({ req, res, params, body }) => {
     try {
       const { poll, guestSecret } = await answerPoll(params.token, viewerOf(req), body);
-      if (guestSecret) setGuestSecret(res, params.token, guestSecret);
+      if (guestSecret) setGuestSecret(res, params.token, guestSecret, poll.deletedAfter);
       return { status: 200 as const, body: poll };
     } catch (error) {
       return toAnswerRefusal(error);

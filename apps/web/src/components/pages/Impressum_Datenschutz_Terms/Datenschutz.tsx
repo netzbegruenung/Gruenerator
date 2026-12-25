@@ -667,15 +667,16 @@ const Datenschutz = () => {
       <p>
         Damit Gäste ihre Antwort später ändern können, setzt der GRÜNERATOR nach dem Antworten ein
         technisch notwendiges Cookie („gruenerator_poll_answer“) mit einem zufälligen Schlüssel. Es
-        gilt nur für diese Umfrage und höchstens ein Jahr. Der GRÜNERATOR speichert dazu nur eine
-        Prüfsumme des Schlüssels.
+        gilt nur für diese Umfrage, bis sie gelöscht wird, höchstens ein Jahr. Der GRÜNERATOR
+        speichert dazu nur eine Prüfsumme des Schlüssels.
       </p>
       <p>
         Eine Umfrage wird samt allen Antworten 90 Tage nach dem letzten vorgeschlagenen Termin
         endgültig gelöscht. Vorher kann die Person, die sie angelegt hat, die Umfrage oder einzelne
-        Antworten löschen; mit Deinem Konto werden auch Deine Umfragen und Antworten gelöscht.
-        Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei Gästen Art. 6 Abs. 1 lit. f DSGVO
-        (Terminabsprache auf Einladung).
+        Antworten löschen; mit Deinem Konto werden auch Deine Umfragen und Antworten gelöscht. Lässt
+        Du Dir eine Umfrage im Chat zeigen, bleibt diese Antwort samt den Namen darin gespeichert,
+        bis Du den Chat löschst. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei Gästen Art. 6
+        Abs. 1 lit. f DSGVO (Terminabsprache auf Einladung).
       </p>
 
       <h3 id="nuudel">nuudel-Umfragen (experimentell)</h3>

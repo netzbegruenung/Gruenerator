@@ -42,7 +42,8 @@ export type ApprovalVerdict =
  * `chatbot_einrichten` gibt Notebooks für alle Besucher*innen einer Website frei
  * (oder nimmt den Chatbot vom Netz), `chatbot_entfernen` löscht ihn samt Zählern.
  *
- * `terminumfrage_teilen` und `_festlegen` benachrichtigen andere Personen,
+ * `terminumfrage_teilen` benachrichtigt andere oder öffnet die Umfrage für alle mit
+ * dem Link, `terminumfrage_festlegen` benachrichtigt andere Personen,
  * `_loeschen` kann Antworten vernichten; Anlegen und Bearbeiten bemerkt niemand.
  */
 export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<string>([

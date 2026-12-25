@@ -13,6 +13,7 @@ vi.mock('../chat/agents/schedulePollTools.js', async () => {
       execute: (args) => runs(name, args),
     });
   return {
+    CARD_NOTE: 'Karte',
     makeSchedulePollTools: () =>
       Object.fromEntries(
         [

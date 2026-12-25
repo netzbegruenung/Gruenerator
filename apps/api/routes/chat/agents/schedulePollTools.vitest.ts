@@ -39,7 +39,6 @@ const option = (id: string, day: string, startTime: string | null) => ({
   yes: 0,
   maybe: 0,
   no: 0,
-  isBest: false,
   isChosen: false,
 });
 const POLL: SchedulePoll = {
@@ -51,7 +50,7 @@ const POLL: SchedulePoll = {
   deletedAfter: '2027-04-12',
   ownerName: 'Mira',
   options: [
-    { ...option('o1', '2027-01-10', '18:00'), yes: 1, isBest: true },
+    { ...option('o1', '2027-01-10', '18:00'), yes: 1 },
     option('o2', '2027-01-10', '20:00'),
     option('o3', '2027-01-12', null),
   ],
@@ -223,6 +222,17 @@ it('says when reopening does not bring the answers back', async () => {
   };
   expect(await reopen('open')).toContain('wieder offen');
   expect(await reopen('closed')).toContain('neuen Frist');
+});
+
+it('opens a poll for guests only through the tool that asks first', async () => {
+  await call('terminumfrage_teilen', { umfrage: 'Vorstand', ohne_konto: true });
+  expect(service.updatePoll).toHaveBeenCalledWith('u1', 'p1', { linkAccess: 'public' });
+  expect(groups.shareContentToGroup).not.toHaveBeenCalled();
+  expect((await call('terminumfrage_teilen', { umfrage: 'Vorstand' })).error).toBeTruthy();
+
+  service.updatePoll.mockClear();
+  await call('terminumfrage_bearbeiten', { umfrage: 'Vorstand', titel: 'Neu', ohne_konto: true });
+  expect(service.updatePoll).toHaveBeenCalledWith('u1', 'p1', { title: 'Neu' });
 });
 
 it('shares only into a project the person belongs to', async () => {

@@ -165,8 +165,9 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
       'Löscht deine Umfrage auf nuudel.digitalcourage.de endgültig, samt aller Antworten. Der Teilnahme-Link funktioniert danach nicht mehr.',
   },
   terminumfrage_teilen: {
-    title: 'Terminumfrage in ein Projekt teilen',
-    description: 'Alle Mitglieder des Projekts werden benachrichtigt und können antworten.',
+    title: 'Terminumfrage teilen',
+    description:
+      'In einem Projekt werden alle Mitglieder benachrichtigt und können antworten. Mit „ohne_konto“ können alle antworten, die den Link haben, auch ohne Grünerator-Konto.',
   },
   terminumfrage_festlegen: {
     title: 'Termin festlegen',

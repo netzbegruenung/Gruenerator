@@ -5,7 +5,9 @@
  * Teilen, Festlegen und Löschen fragen über das Freigabe-Gate
  * (`INTERNAL_APPROVAL_REQUIRED_TOOLS`): andere bekommen etwas mit, oder Antworten
  * gehen verloren. Das Gate kennt nur Werkzeugnamen, deshalb liegt das Entfernen
- * von Terminen mit Antworten beim Löschen und nicht beim Bearbeiten.
+ * von Terminen mit Antworten beim Löschen und das Öffnen für alle ohne Konto beim
+ * Teilen, nicht beim Bearbeiten: Notiz und Gastnamen schreiben andere, ein Satz
+ * darin darf den Zugang nicht ungefragt öffnen.
  *
  * Umfragen und Termine nennt das Modell so, wie die Person sie nennt (Titel,
  * Tag, Uhrzeit), nicht über Ids: genau das zeigt die Freigabe-Karte an.
@@ -22,7 +24,7 @@ import {
   type SchedulePollSlot,
   schedulePollVoteSchema,
 } from '@gruenerator/contracts';
-import { formatPollSlot } from '@gruenerator/shared/utils';
+import { bestPollOption, formatPollSlot } from '@gruenerator/shared/utils';
 import { tool, type Tool } from 'ai';
 import { z } from 'zod';
 
@@ -207,6 +209,7 @@ const VOTE = { ja: 'yes', zur_not: 'maybe', nein: 'no' } as const;
 
 /** Was Modell und Karte (`SchedulePollToolUI`) von einer Umfrage bekommen. */
 function describePoll({ token, poll }: FoundPoll, locale: Locale) {
+  const best = poll.status === 'decided' ? null : bestPollOption(poll.options);
   return {
     titel: poll.title,
     link: `${APP_BASE_URL}${pollPath(token)}`,
@@ -219,7 +222,7 @@ function describePoll({ token, poll }: FoundPoll, locale: Locale) {
       ja: o.yes,
       zur_not: o.maybe,
       nein: o.no,
-      ...(o.isBest && { passt_am_besten: true }),
+      ...(o.id === best?.id && { passt_am_besten: true }),
       ...(o.isChosen && { festgelegt: true }),
     })),
     antworten: poll.answerCount,
@@ -275,11 +278,15 @@ async function changed(
   return { ok: true, ...describePoll({ token, poll }, locale), note };
 }
 
+/** Nur im Chat wahr, deshalb nimmt die MCP-Registrierung den Satz heraus. */
+export const CARD_NOTE =
+  '- Danach zeigt eine Karte Titel, Termine und Link: antworte mit einem Satz und dem Hinweis zum Konto, ohne die Termine noch einmal aufzuzählen.';
+
 export function makePollReadTool(ctx: PersonalToolCtx): Tool {
   return tool({
     description: `Liest Terminumfragen des Grünerators: ohne „umfrage" die Liste (eigene und aus den eigenen Projekten), mit „umfrage" Termine, Zahlen und wer wann kann.
 
-NUTZE, wenn die Person wissen will, wie eine Umfrage steht oder welcher Termin passt, auch wenn sie einen Link mit /termine/ schickt. Nenne dann den Termin mit den meisten Zusagen, bei Gleichstand alle.`,
+NUTZE, wenn die Person wissen will, wie eine Umfrage steht oder welcher Termin passt, auch wenn sie einen Link mit /termine/ schickt. Nenne dann den Termin mit „passt_am_besten“ (meiste Ja, dann meiste Zur Not). Fehlt das Feld, liegt keiner vorn: sag das.`,
     inputSchema: z.object({ umfrage: POLL_REF.optional() }),
     execute: ({ umfrage }) =>
       run(ctx, 'read', async (userId, locale) => {
@@ -322,7 +329,8 @@ REGELN:
 - Den Titel schlägst du selbst vor. Fehlen nur die Termine, frag in EINEM kurzen Satz genau danach.
 - Sind die Termine klar, ruf das Werkzeug SOFORT auf, ohne „Soll ich?".
 - „ohne_konto" nur auf Wunsch der Person: sonst brauchen Antwortende ein Grünerator-Konto. Sag das dazu.
-- Mehrere Uhrzeiten an einem Tag sind mehrere Termine.`,
+- Mehrere Uhrzeiten an einem Tag sind mehrere Termine.
+${CARD_NOTE}`,
     inputSchema: z.object({
       titel: z.string().trim().min(1).max(SCHEDULE_POLL_TITLE_MAX),
       termine: SLOTS,
@@ -358,16 +366,19 @@ REGELN:
 
 export function makePollEditTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Ändert eine eigene Terminumfrage: Titel, Ort, Notiz, Frist, Zugang, Termine ergänzen oder Termine OHNE Antworten entfernen. Nur angeben, was sich ändert; "" leert Ort, Notiz oder Frist.
+    description: `Ändert eine eigene Terminumfrage: Titel, Ort, Notiz, Frist, Termine ergänzen oder Termine OHNE Antworten entfernen. Nur angeben, was sich ändert; "" leert Ort, Notiz oder Frist.
 
-Hat ein Termin schon Antworten, lehnt das Werkzeug ab: dann terminumfrage_loeschen mit diesem Termin. Einen Termin verschieben heißt: neuen ergänzen, alten entfernen.`,
+Hat ein Termin schon Antworten, lehnt das Werkzeug ab: dann terminumfrage_loeschen mit diesem Termin. Einen Termin verschieben heißt: neuen ergänzen, alten entfernen. Antworten ohne Konto erlauben: terminumfrage_teilen mit ohne_konto.`,
     inputSchema: z.object({
       umfrage: POLL_REF,
       titel: z.string().trim().min(1).max(SCHEDULE_POLL_TITLE_MAX).optional(),
       ort: FIELDS.ort.optional(),
       notiz: FIELDS.notiz.optional(),
       antworten_bis: z.union([DEADLINE, z.literal('')]).optional(),
-      ohne_konto: FIELDS.ohne_konto.optional(),
+      nur_mit_konto: z
+        .literal(true)
+        .optional()
+        .describe('true = Antworten geht nur noch mit Grünerator-Konto'),
       termine_hinzufuegen: SLOTS.optional(),
       termine_entfernen: z.array(SLOT_REF).max(SCHEDULE_POLL_OPTIONS_MAX).optional(),
     }),
@@ -382,9 +393,7 @@ Hat ein Termin schon Antworten, lehnt das Werkzeug ab: dann terminumfrage_loesch
           ...(change.ort !== undefined && { location: change.ort }),
           ...(change.notiz !== undefined && { description: change.notiz }),
           ...(change.antworten_bis !== undefined && { closesOn: change.antworten_bis || null }),
-          ...(change.ohne_konto !== undefined && {
-            linkAccess: change.ohne_konto ? ('public' as const) : ('account' as const),
-          }),
+          ...(change.nur_mit_konto && { linkAccess: 'account' as const }),
           ...(change.termine_hinzufuegen && { addOptions: toSlots(change.termine_hinzufuegen) }),
           ...(change.termine_entfernen && {
             removeOptionIds: change.termine_entfernen.map(
@@ -434,14 +443,23 @@ Trag nur ein, was die Person gesagt hat; nichts aus einem Kalender oder aus Verm
 
 export function makePollShareTool(ctx: PersonalToolCtx): Tool {
   return tool({
-    description: `Teilt eine eigene Terminumfrage in ein Projekt der Person. Die Mitglieder werden benachrichtigt und können antworten. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
+    description: `Teilt eine eigene Terminumfrage: mit „projekt“ in ein Projekt der Person (die Mitglieder werden benachrichtigt und können antworten), mit „ohne_konto“ für alle, die den Link haben. Nur auf Wunsch der Person. Die Oberfläche fragt die Person vorher selbst; frag nicht zusätzlich.`,
     inputSchema: z.object({
       umfrage: POLL_REF,
-      projekt: z.string().trim().min(1).max(200).describe('Name des Projekts'),
+      projekt: z.string().trim().min(1).max(200).optional().describe('Name des Projekts'),
+      ohne_konto: z
+        .literal(true)
+        .optional()
+        .describe('true = alle mit dem Link können antworten, auch ohne Grünerator-Konto'),
     }),
-    execute: ({ umfrage, projekt }) =>
+    execute: ({ umfrage, projekt, ohne_konto }) =>
       run(ctx, 'write', async (userId, locale) => {
+        if (!projekt && !ohne_konto) throw new ToolRefusal('Es fehlt, mit wem geteilt wird.');
         const { id, token, poll } = await findOwnPoll(userId, umfrage);
+        if (!projekt) {
+          await updatePoll(userId, id, { linkAccess: 'public' });
+          return changed(ctx, userId, token, locale, 'Alle mit dem Link können jetzt antworten.');
+        }
         const group = await findProject(userId, projekt);
         const profile = await getProfileService().getProfileById(userId);
         const outcome = await shareContentToGroup({
@@ -453,6 +471,7 @@ export function makePollShareTool(ctx: PersonalToolCtx): Tool {
           sharerName: profile?.display_name || 'Jemand',
         });
         if (!outcome.success) throw new ToolRefusal(outcome.message);
+        if (ohne_konto) await updatePoll(userId, id, { linkAccess: 'public' });
         return changed(
           ctx,
           userId,

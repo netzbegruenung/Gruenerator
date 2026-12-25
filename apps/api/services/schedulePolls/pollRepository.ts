@@ -13,6 +13,7 @@ import { type SchedulePollRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { removeAllGroupShares } from '../groups/groupShareWriter.js';
 import { activeProjectsSql } from '../meetings/meetingAccess.js';
+import { deleteNotificationGroups } from '../notifications/NotificationService.js';
 import { deleteTrashedRow, isRowId, type OwnedTrashTable } from '../trash/ownedRowTrash.js';
 
 import { type PollData, pollStatus } from './pollResults.js';
@@ -325,10 +326,22 @@ export const SCHEDULE_POLL_TRASH: OwnedTrashTable = {
   columns: 'id, title',
 };
 
-/** Options, answers and votes cascade; the project shares have no key to the poll. */
+/** `group_key` of a poll's notifications: to its owner, and to those who answered. */
+export const pollNotificationKeys = (id: string) => ({
+  answers: `schedule-poll-${id}-answers`,
+  decided: `schedule-poll-${id}-decided`,
+});
+
+/** Project shares and notifications have no key to the poll, so nothing cascades to them. */
+async function removeTraces(id: string): Promise<void> {
+  await removeAllGroupShares({ contentType: 'schedule_polls', contentId: id });
+  await deleteNotificationGroups(Object.values(pollNotificationKeys(id)));
+}
+
+/** Options, answers and votes cascade. */
 export async function purgeSchedulePoll(id: string, cutoff: Date | null): Promise<boolean> {
   if ((await deleteTrashedRow(SCHEDULE_POLL_TRASH, id, cutoff)) === null) return false;
-  await removeAllGroupShares({ contentType: 'schedule_polls', contentId: id });
+  await removeTraces(id);
   return true;
 }
 
@@ -353,6 +366,6 @@ export async function deletePollEndedBefore(id: string, day: string): Promise<bo
     [id, day]
   );
   if (rows.length === 0) return false;
-  await removeAllGroupShares({ contentType: 'schedule_polls', contentId: id });
+  await removeTraces(id);
   return true;
 }

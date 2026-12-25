@@ -40,6 +40,8 @@ vi.mock('../../database/services/PostgresService.js', async (original) => ({
 const notify = vi.hoisted(() => ({
   createNotification: vi.fn(async (_n: unknown) => {}),
   createNotificationsForUsers: vi.fn(async (_ids: string[], _n: unknown) => {}),
+  hasUnreadInGroup: vi.fn(async () => false),
+  deleteNotificationGroups: vi.fn(async (_keys: string[]) => {}),
 }));
 vi.mock('../notifications/NotificationService.js', () => notify);
 const removeAllGroupShares = vi.hoisted(() => vi.fn(async () => {}));
@@ -157,6 +159,12 @@ describe.skipIf(!url)('Terminumfragen', () => {
     await expect(create({ options: [slot(0)] })).resolves.toBeTruthy();
   });
 
+  it('refuses dates that would put off the deletion for years', async () => {
+    await expect(create({ options: [slot(731)] })).rejects.toEqual(code('TOO_FAR_AHEAD'));
+    await expect(create({ closesOn: '9999-12-31' })).rejects.toEqual(code('TOO_FAR_AHEAD'));
+    await expect(create({ options: [slot(730)] })).resolves.toBeTruthy();
+  });
+
   describe('who may open it', () => {
     it('follows the link access, and is gone from the Papierkorb', async () => {
       const open = await create();
@@ -237,12 +245,25 @@ describe.skipIf(!url)('Terminumfragen', () => {
       expect(guestSecret).toBeNull();
       expect(poll.answerCount).toBe(1);
       expect(poll.myAnswer).toEqual({ name: 'Freda', votes: { [b.id]: 'maybe' } });
-      expect(notify.createNotification).toHaveBeenCalledTimes(1);
+      await vi.waitFor(() => expect(notify.createNotification).toHaveBeenCalledTimes(1));
       expect(notify.createNotification.mock.calls[0][0]).toMatchObject({
         userId: OWNER,
         type: 'schedule_poll_answer',
         actionUrl: `/termine/${shareToken}`,
       });
+    });
+
+    it('tells the owner once until they read it, and never the name of a guest', async () => {
+      const { shareToken } = await create();
+      const votes = { [await firstOption(shareToken)]: 'yes' as const };
+      await answerPoll(shareToken, guest(), { name: 'evil.example', votes });
+      await vi.waitFor(() => expect(notify.createNotification).toHaveBeenCalledTimes(1));
+      expect(JSON.stringify(notify.createNotification.mock.calls)).not.toContain('evil.example');
+
+      notify.hasUnreadInGroup.mockResolvedValueOnce(true);
+      await answerPoll(shareToken, guest(), { name: 'Gast 2', votes });
+      await vi.waitFor(() => expect(notify.hasUnreadInGroup).toHaveBeenCalledTimes(2));
+      expect(notify.createNotification).toHaveBeenCalledTimes(1);
     });
 
     it('ties a guest to the secret of this one poll', async () => {
@@ -404,7 +425,7 @@ describe.skipIf(!url)('Terminumfragen', () => {
         answerPoll(shareToken, asPerson(FRIEND), { votes: { [option.id]: 'yes' } }),
         decidePoll(OWNER, id, option.id),
       ]);
-      const told = notify.createNotificationsForUsers.mock.calls[0][0];
+      const told = notify.createNotificationsForUsers.mock.calls[0]?.[0] ?? [];
       expect(told).toEqual(answered.status === 'fulfilled' ? [FRIEND] : []);
     }
   });
@@ -444,6 +465,9 @@ describe.skipIf(!url)('Terminumfragen', () => {
     await decidePoll(OWNER, id, a.id);
     expect(notify.createNotificationsForUsers).toHaveBeenCalledTimes(1);
     expect(notify.createNotificationsForUsers.mock.calls[0][0]).toEqual([FRIEND]);
+    notify.createNotificationsForUsers.mockClear();
+    await decidePoll(OWNER, id, a.id);
+    expect(notify.createNotificationsForUsers).not.toHaveBeenCalled();
     await decidePoll(OWNER, id, b.id);
     const poll = await openPoll(shareToken, guest());
     expect(poll.status).toBe('decided');
@@ -488,5 +512,9 @@ describe.skipIf(!url)('Terminumfragen', () => {
       contentType: 'schedule_polls',
       contentId: old.id,
     });
+    expect(notify.deleteNotificationGroups).toHaveBeenCalledWith([
+      `schedule-poll-${old.id}-answers`,
+      `schedule-poll-${old.id}-decided`,
+    ]);
   });
 });

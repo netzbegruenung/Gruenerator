@@ -112,6 +112,7 @@ import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
+import { redactLinkTokens } from './utils/redactLinkTokens.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
 import {
   createMasterShutdownHandler,
@@ -737,7 +738,7 @@ async function startWorker(): Promise<void> {
   app.use(
     morgan('combined', {
       skip: (_req: Request, res: Response) => res.statusCode < 400,
-      stream: { write: (message: string) => log.warn(message.trim()) },
+      stream: { write: (message: string) => log.warn(redactLinkTokens(message.trim())) },
     })
   );
 

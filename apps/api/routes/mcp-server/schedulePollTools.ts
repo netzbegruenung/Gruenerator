@@ -6,7 +6,7 @@
  */
 import { z } from 'zod';
 
-import { makeSchedulePollTools } from '../chat/agents/schedulePollTools.js';
+import { CARD_NOTE, makeSchedulePollTools } from '../chat/agents/schedulePollTools.js';
 import { INTERNAL_APPROVAL_REQUIRED_TOOLS } from '../chat/services/agenticLoop/approvalPolicy.js';
 
 import { makeMcpPersonalCtx, registerAiTool } from './chatToolBridge.js';
@@ -21,14 +21,15 @@ const TITLES: Record<PollToolName, string> = {
   terminumfrage_anlegen: 'Terminumfrage anlegen',
   terminumfrage_bearbeiten: 'Terminumfrage bearbeiten',
   terminumfrage_antworten: 'Terminumfrage beantworten',
-  terminumfrage_teilen: 'Terminumfrage in ein Projekt teilen',
+  terminumfrage_teilen: 'Terminumfrage teilen',
   terminumfrage_festlegen: 'Termin festlegen',
   terminumfrage_loeschen: 'Terminumfrage löschen',
 };
 
 /** Was ohne `confirm=true` zurückkommt, statt dass etwas passiert. */
 const QUESTIONS: Partial<Record<PollToolName, string>> = {
-  terminumfrage_teilen: 'Alle Mitglieder des Projekts werden benachrichtigt.',
+  terminumfrage_teilen:
+    'Mit projekt werden alle Mitglieder des Projekts benachrichtigt, mit ohne_konto können alle mit dem Link antworten.',
   terminumfrage_festlegen:
     'Beim Festlegen werden alle mit Konto, die geantwortet haben, benachrichtigt, und die Umfrage nimmt keine Antworten mehr an; mit wieder_oeffnen wird das ohne Nachricht zurückgenommen.',
   terminumfrage_loeschen:
@@ -80,6 +81,7 @@ export function registerSchedulePollTools(
     if (!INTERNAL_APPROVAL_REQUIRED_TOOLS.has(name)) {
       registerAiTool(server, name, base, {
         title: TITLES[name],
+        description: String(base.description).replace(CARD_NOTE, '').trimEnd(),
         readOnly,
         destructive: name !== 'terminumfrage_anlegen',
       });

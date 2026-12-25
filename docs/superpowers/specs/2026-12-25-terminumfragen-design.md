@@ -242,7 +242,7 @@ Projektmitglieder antworten, sie verwalten nicht. Die Freigabe ist immer nur les
 | `terminumfrage_anlegen` | Titel, Termine, Ort, Notiz, Frist, ohne Konto ja/nein | nein, sieht noch niemand |
 | `terminumfrage_bearbeiten` | alle Angaben, Termine ergänzen, Termine **ohne** Stimmen entfernen | nein |
 | `terminumfrage_antworten` | eigene Antwort setzen oder zurückziehen | nein |
-| `terminumfrage_teilen` | in ein Projekt teilen | **ja**, Mitglieder werden benachrichtigt |
+| `terminumfrage_teilen` | in ein Projekt teilen, oder für alle mit dem Link öffnen (`ohne_konto`) | **ja**, Mitglieder werden benachrichtigt bzw. Fremde können antworten |
 | `terminumfrage_festlegen` | Termin festlegen oder wieder öffnen | **ja**, Teilnehmende werden benachrichtigt |
 | `terminumfrage_loeschen` | ganze Umfrage, oder einzelne Termine **samt Stimmen** | **ja** |
 

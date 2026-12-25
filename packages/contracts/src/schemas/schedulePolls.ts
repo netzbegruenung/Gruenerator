@@ -12,6 +12,7 @@ export const SCHEDULE_POLL_OPTIONS_MAX = 50;
 export const SCHEDULE_POLL_ANSWERS_MAX = 200;
 /** A poll is deleted for good this many days after its last proposed day. */
 export const SCHEDULE_POLL_KEEP_DAYS = 90;
+export const SCHEDULE_POLL_MAX_DAYS_AHEAD = 2 * 365;
 
 /** Round trip, because `Date.parse` accepts 2026-02-30 and turns it into March. */
 export const isoDaySchema = z
@@ -57,8 +58,6 @@ export const schedulePollOptionSchema = z.object({
   yes: z.number().int(),
   maybe: z.number().int(),
   no: z.number().int(),
-  /** Several options can be best at once. */
-  isBest: z.boolean(),
   isChosen: z.boolean(),
 });
 export type SchedulePollOption = z.infer<typeof schedulePollOptionSchema>;
@@ -115,13 +114,19 @@ export const schedulePollListItemSchema = z.object({
 });
 export type SchedulePollListItem = z.infer<typeof schedulePollListItemSchema>;
 
+/** Without control characters (Postgres refuses NUL) and direction marks that disguise a name. */
+const cleanText = () =>
+  z
+    .string()
+    .overwrite((text) => text.replace(/[^\P{Cc}\n\r\t]|[\u202a-\u202e\u2066-\u2069]/gu, ''));
+
 const textFields = {
-  description: z.string().trim().max(SCHEDULE_POLL_TEXT_MAX).nullable(),
-  location: z.string().trim().max(SCHEDULE_POLL_LOCATION_MAX).nullable(),
+  description: cleanText().trim().max(SCHEDULE_POLL_TEXT_MAX).nullable(),
+  location: cleanText().trim().max(SCHEDULE_POLL_LOCATION_MAX).nullable(),
   closesOn: isoDaySchema.nullable(),
   linkAccess: schedulePollLinkAccessSchema,
 };
-const titleField = z.string().trim().min(1).max(SCHEDULE_POLL_TITLE_MAX);
+const titleField = cleanText().trim().min(1).max(SCHEDULE_POLL_TITLE_MAX);
 
 export const createSchedulePollBodySchema = z.object({
   title: titleField,
@@ -148,7 +153,7 @@ export type UpdateSchedulePollBody = z.infer<typeof updateSchedulePollBodySchema
 
 export const answerSchedulePollBodySchema = z.object({
   /** Needed from guests, ignored for people with an account. */
-  name: z.string().trim().min(1).max(SCHEDULE_POLL_NAME_MAX).optional(),
+  name: cleanText().trim().min(1).max(SCHEDULE_POLL_NAME_MAX).optional(),
   votes: z.record(z.guid(), schedulePollVoteSchema).refine((votes) => {
     const count = Object.keys(votes).length;
     return count > 0 && count <= SCHEDULE_POLL_OPTIONS_MAX;
@@ -167,6 +172,7 @@ export const schedulePollErrorCodeSchema = z.enum([
   'TOO_MANY_OPTIONS',
   'TOO_MANY_ANSWERS',
   'PAST_DATE',
+  'TOO_FAR_AHEAD',
   'NAME_REQUIRED',
 ]);
 export type SchedulePollErrorCode = z.infer<typeof schedulePollErrorCodeSchema>;

@@ -9,6 +9,7 @@ import {
   type AnswerSchedulePollBody,
   type CreateSchedulePollBody,
   SCHEDULE_POLL_ANSWERS_MAX,
+  SCHEDULE_POLL_MAX_DAYS_AHEAD,
   SCHEDULE_POLL_OPTIONS_MAX,
   type SchedulePoll,
   type SchedulePollListItem,
@@ -16,10 +17,11 @@ import {
 } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
-import { berlinDay } from '../briefing/time.js';
+import { berlinDay, shiftDay } from '../briefing/time.js';
 import {
   createNotification,
   createNotificationsForUsers,
+  hasUnreadInGroup,
 } from '../notifications/NotificationService.js';
 import { trashOwnedRow } from '../trash/ownedRowTrash.js';
 
@@ -40,6 +42,7 @@ import {
   lockPoll,
   optionIds,
   participantIds,
+  pollNotificationKeys,
   removeOptions,
   renameGuest,
   replaceVotes,
@@ -67,8 +70,13 @@ const hashSecret = (secret: string) => createHash('sha256').update(secret).diges
 const today = () => berlinDay(new Date());
 const emptyToNull = (text: string | null) => text || null;
 
-function refusePast(days: readonly (string | null | undefined)[]): void {
-  if (days.some((day) => day && day < today())) throw new PollError('PAST_DATE');
+/** The deletion date hangs on the last day, so a typo like 9999 would keep the answers forever. */
+function refuseBadDays(days: readonly (string | null | undefined)[]): void {
+  const last = shiftDay(today(), SCHEDULE_POLL_MAX_DAYS_AHEAD);
+  for (const day of days) {
+    if (day && day < today()) throw new PollError('PAST_DATE');
+    if (day && day > last) throw new PollError('TOO_FAR_AHEAD');
+  }
 }
 
 async function lockOwn(tx: PoolClient, id: string, userId: string): Promise<LockedPoll> {
@@ -88,7 +96,7 @@ export async function createPoll(
   userId: string,
   body: CreateSchedulePollBody
 ): Promise<{ id: string; shareToken: string }> {
-  refusePast([body.closesOn, ...body.options.map((o) => o.day)]);
+  refuseBadDays([body.closesOn, ...body.options.map((o) => o.day)]);
   const shareToken = randomBytes(16).toString('hex');
   const id = await inPollTransaction(async (tx) => {
     const pollId = await insertPoll(tx, {
@@ -116,7 +124,7 @@ export async function updatePoll(
   await inPollTransaction(async (tx) => {
     const poll = await lockOwn(tx, id, userId);
     // An old deadline that stays as it is must not block every other change.
-    refusePast([
+    refuseBadDays([
       body.closesOn === poll.closes_on ? null : body.closesOn,
       ...added.map((o) => o.day),
     ]);
@@ -155,22 +163,23 @@ export async function decidePoll(
 ): Promise<void> {
   const { poll, people } = await inPollTransaction(async (tx) => {
     const locked = await lockOwn(tx, id, userId);
-    if (optionId && !(await optionIds(tx, id)).has(optionId)) throw new PollError('UNKNOWN_OPTION');
+    const option = optionId ? (await optionIds(tx, id)).get(optionId) : null;
+    if (optionId && !option) throw new PollError('UNKNOWN_OPTION');
+    // Fixing the same date again is no news.
+    if (option?.isChosen) return { poll: locked, people: [] };
     await setChosen(tx, id, optionId);
     return { poll: locked, people: await participantIds(tx, id) };
   });
-  if (!optionId) return;
-  createNotificationsForUsers(
-    people.filter((person) => person !== userId),
-    {
-      type: 'schedule_poll_decided',
-      title: `Termin steht: ${poll.title}`,
-      body: 'Der Termin wurde festgelegt.',
-      actionUrl: pollPath(poll.share_token),
-      groupKey: `schedule-poll-${id}-decided`,
-      metadata: { pollId: id },
-    }
-  ).catch((error: unknown) => log.error('notifying participants failed', { pollId: id, error }));
+  const others = people.filter((person) => person !== userId);
+  if (!optionId || others.length === 0) return;
+  createNotificationsForUsers(others, {
+    type: 'schedule_poll_decided',
+    title: `Termin steht: ${poll.title}`,
+    body: 'Der Termin wurde festgelegt.',
+    actionUrl: pollPath(poll.share_token),
+    groupKey: pollNotificationKeys(id).decided,
+    metadata: { pollId: id },
+  }).catch((error: unknown) => log.error('notifying participants failed', { pollId: id, error }));
 }
 
 export async function trashPoll(userId: string, id: string): Promise<void> {
@@ -227,6 +236,24 @@ const answererOf = (viewer: PollViewer): Answerer | null => {
 };
 
 /**
+ * One unread note per poll, however many answer: guests need no account, so each
+ * answer must not become an e-mail. Without the name, which would outlive the answer.
+ */
+async function tellOwner(poll: LockedPoll): Promise<void> {
+  const groupKey = pollNotificationKeys(poll.id).answers;
+  if (await hasUnreadInGroup(groupKey, poll.user_id)) return;
+  await createNotification({
+    userId: poll.user_id,
+    type: 'schedule_poll_answer',
+    title: `Neue Antwort: ${poll.title}`,
+    body: 'Auf deine Terminumfrage wurde geantwortet.',
+    actionUrl: pollPath(poll.share_token),
+    groupKey,
+    metadata: { pollId: poll.id },
+  });
+}
+
+/**
  * Sets the viewer's whole answer. A guest without an answer in this poll gets a
  * fresh secret back, which the route keeps in a cookie.
  */
@@ -264,15 +291,7 @@ export async function answerPoll(
 
   const view = await openPoll(token, { userId: viewer.userId, guestSecret: secret });
   if (isNew && poll.user_id !== viewer.userId) {
-    createNotification({
-      userId: poll.user_id,
-      type: 'schedule_poll_answer',
-      title: `Neue Antwort: ${poll.title}`,
-      body: `${view.myAnswer?.name ?? 'Jemand'} hat geantwortet.`,
-      actionUrl: pollPath(token),
-      groupKey: `schedule-poll-${poll.id}-answers`,
-      metadata: { pollId: poll.id },
-    }).catch((error: unknown) =>
+    tellOwner(poll).catch((error: unknown) =>
       log.error('notifying the owner failed', { pollId: poll.id, error })
     );
   }

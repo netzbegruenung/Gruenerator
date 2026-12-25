@@ -3,11 +3,13 @@
  * browser only sends to this one poll; the database holds its hash.
  */
 import { env } from '../../config/env.js';
+import { berlinDay, daysBetween } from '../../services/briefing/time.js';
 
 import type { Request, Response } from 'express';
 
 const NAME = 'gruenerator_poll_answer';
-const MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+const MAX_AGE_DAYS = 365;
 
 export function readGuestSecret(req: Request): string | null {
   const match = new RegExp(`(?:^|;\\s*)${NAME}=([a-f0-9]{64})(?:;|$)`).exec(
@@ -23,8 +25,15 @@ const options = (token: string) => ({
   path: `/api/schedule-polls/shared/${token}`,
 });
 
-export function setGuestSecret(res: Response, token: string, secret: string): void {
-  res.cookie(NAME, secret, { ...options(token), maxAge: MAX_AGE_MS });
+/** Lives as long as the poll (`deletedAfter`), at most a year. */
+export function setGuestSecret(
+  res: Response,
+  token: string,
+  secret: string,
+  deletedAfter: string
+): void {
+  const days = Math.min(daysBetween(berlinDay(new Date()), deletedAfter) + 1, MAX_AGE_DAYS);
+  res.cookie(NAME, secret, { ...options(token), maxAge: days * DAY_MS });
 }
 
 export function clearGuestSecret(res: Response, token: string): void {
