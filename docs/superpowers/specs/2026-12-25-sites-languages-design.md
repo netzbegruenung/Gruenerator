@@ -5,25 +5,29 @@ Freigegeben von Moritz am 25.12.2026 („Ganzer Plan plus arabische Schrift und 
 ## Ziel
 
 Ein One-Pager lässt sich mit einem Klick in weitere Sprachen übersetzen; Besucher*innen wechseln
-im Header (Flagge plus Eigenname). Aus derselben Website entsteht auf Wunsch eine Textseite in
+im Header (nur die Flagge der aktiven Sprache, nach dem Klick eine Liste aus Flagge und Eigenname). Aus derselben Website entsteht auf Wunsch eine Textseite in
 Leichter Sprache.
 
 ## Verhalten
 
-- **Einstellungen → Sprachen**, nur für Website-Admins. Sprache wählen, übersetzen, sofort online.
+- Aus, bis ein*e Website-Admin **Einstellungen → Sprachen** einschaltet. Dann erscheint der Tab
+  **Sprachen** (Handy: Tab-Leiste, Desktop: Website-Menü): Sprache wählen, übersetzen, sofort
+  online. Ausschalten nimmt alle Fassungen offline, löscht sie aber nicht.
 - Sprachen: Englisch, Französisch, Spanisch, Italienisch, Polnisch, Rumänisch, Türkisch,
-  Ukrainisch, Russisch, Arabisch. Dazu „Leichte Sprache“ (ohne Flagge).
+  Ukrainisch, Russisch, Arabisch. Dazu „Leichte Sprache“, verlinkt im Footer.
 - Adressen `/<name>/en` bzw. `anna.de/en`, Leichte Sprache unter `/<name>/leichte-sprache`.
 - Umschalter: `<details>` mit Links, ohne JavaScript, auch auf dem Handy sichtbar.
 - Deutsch bleiben: Impressum, Datenschutz, Blog, Name der Person, Parteiname.
-- Hinweis „maschinell übersetzt“ mit Link zum Original, in der Zielsprache.
+- KI-Hinweis über dem Footer jeder Übersetzung, in der Zielsprache, mit Link zum Original. Admins können
+  ihn im Tab ausschalten. Leichte Sprache trägt keinen, weil ein Mensch sie freigibt.
 - Beim Veröffentlichen werden nur neue oder geänderte Texte nachübersetzt. Bis dahin steht dort der
   deutsche Text, nie eine veraltete Übersetzung.
 - Eine Korrektur von Hand gilt, bis sich der deutsche Text ändert.
 - Leichte Sprache geht erst nach Durchlesen und Freigabe online. Ändert sich die Website, erscheint
   der Hinweis „Neu erstellen?“; die veröffentlichte Fassung bleibt bis zur nächsten Freigabe stehen.
 - Websites mit Unterseiten sind vorerst ausgenommen; bekommt eine Website später welche, ruhen die
-  Sprachfassungen (keine Links, 404). App und Chat/MCP folgen später.
+  Sprachfassungen (keine Links, 404). Chat/MCP folgen später; die App zeigt den Web-Editor und
+  bekommt den Tab damit von selbst.
 
 ## Umsetzung
 
