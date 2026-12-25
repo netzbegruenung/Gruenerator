@@ -158,13 +158,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
     "title": "Eigenes Notebook",
     "category": "Guides",
-    "lead": "In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bündelt und ihren Inhalt im Grünerator durchsuchbar macht — für Anträge, Beschlüsse, Programme oder Pressemitteilungen. Du br…"
-  },
-  {
-    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
-    "title": "Wie nutze ich Magic Search in einem Notebook?",
-    "category": "Guides",
-    "lead": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
+    "lead": "In wenigen Minuten legst du ein eigenes Notebook an, das Dokumente wie Anträge, Beschlüsse und Programme bündelt. Mit Magic Search findest du passende Originalquellen oder stellst Fragen zu ihren Inh…"
   },
   {
     "url": "/docs/guides/notebooks/podcast-aus-notebook-erstellen",
@@ -1657,7 +1651,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Eigenes Notebook",
     "anchor": "",
     "category": "Guides",
-    "text": "In etwa zehn Minuten legst du ein eigenes Notebook an, das eure Dokumente bündelt und ihren Inhalt im Grünerator durchsuchbar macht — für Anträge, Beschlüsse, Programme oder Pressemitteilungen. Du brauchst dafür ein paar Dateien."
+    "text": "In wenigen Minuten legst du ein eigenes Notebook an, das Dokumente wie Anträge, Beschlüsse und Programme bündelt. Mit Magic Search findest du passende Originalquellen oder stellst Fragen zu ihren Inhalten."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1665,15 +1659,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein eigenes Notebook anlegen",
     "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Notebook anlegen. Öffne im Bereich Arbeiten das Menü Neu erstellen neben Zuletzt und wähle Notebook. Der Grünerator legt ein leeres Unbenanntes Notebook an und öffnet es direkt im Editor. Unter Projekte → Notebooks findest du es später wieder. Name, Beschreibung und Labels bearbeiten. Gib dem Notebook oben einen Namen. Darunter kannst du eine Beschreibung und bis zu zehn Labels hinzufügen, damit du das Notebook leichter wiederfindest. Dateien hinzufügen. Ziehe im Tab Upload deine Dateien in die Ablagefläche oder klicke auf Dateien auswählen. Der Upload startet direkt nach der Auswahl. Der Editor zeigt dir den Fortschritt. Angenommen werden PDF, DOCX, ODT, PPTX, TXT, MD, Tabellen (CSV, XLSX, XLS, ODS) und Bilder (PNG, JPG, AVIF), bis 50 MB pro Datei. Ältere Formate wie .doc speicherst du vorher einmal als PDF. Pro Notebook kannst du bis zu 1.000 Dokumente aufnehmen. Tabellen werden bis zu 20.000 Zeilen eingelesen, ausgeblendete Blätter bleiben außen vor. Bilder werden per Texterkennung verarbeitet. Nach dem Upload liest der Grünerator den Inhalt im Hintergrund ein. Solange eine Datei den Status Wird indexiert hat, kannst du das Notebook schon öffnen und weitere Quellen hinzufügen."
-  },
-  {
-    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
-    "heading": "Ein eigenes Notebook anlegen",
-    "anchor": "#ein-eigenes-notebook-anlegen",
-    "category": "Guides",
-    "text": "Sobald die Datei Bereit ist, kann der Chat ihren Inhalt durchsuchen. Beim Erstellen gehört das Notebook nur dir. Du kannst die Sichtbarkeit später ändern."
+    "text": "Wähle unter Arbeiten → Neu erstellen → Notebook. Der Editor öffnet ein unbenanntes Notebook. Vergib einen Namen. Optional kannst du eine Beschreibung und Labels hinzufügen. Ziehe deine Dateien in den Tab Upload oder klicke auf Dateien auswählen (PDF, DOCX, ODT, PPTX, TXT, MD, CSV, XLSX, XLS, ODS, PNG, JPG oder AVIF). Dein Notebook ist zunächst privat. Die Indexierung läuft im Hintergrund. Sobald die Dokumente verarbeitet sind, werden sie durchsuchbar. Pro Notebook sind bis zu 1.000 Dokumente mit jeweils bis zu 50 MB möglich."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1681,7 +1667,15 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Marktplatz listen",
     "anchor": "#im-marktplatz-listen",
     "category": "Guides",
-    "text": "Schalte im Modus Mit Anmeldung zusätzlich Auf „Öffentlich“ listen ein. Bestätige, dass du die Daten besitzt oder die Rechte zur Veröffentlichung hast oder dass die Inhalte öffentlich verfügbar sind. Der Eintrag ist anschließend im Marktplatz auffindbar. Du kannst stattdessen im Marktplatz über + → Element hinzufügen beginnen. Gemerkte, geteilte und eigene Notebooks findest du unter Projekte → Notebooks wieder. Im Chat wählst du geteilte Notebooks mit @ aus."
+    "text": "Aktiviere unter Mit Anmeldung die Option Auf „Öffentlich“ listen und bestätige deine Veröffentlichungsrechte. Dein Notebook ist dann im Marktplatz auffindbar."
+  },
+  {
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Magic Search nutzen",
+    "anchor": "#magic-search-nutzen",
+    "category": "Guides",
+    "text": "Öffne dein Notebook unter Projekte → Notebooks oder wähle unter Notebooks ein vorhandenes Notebook, zum Beispiel das der Grünen Berlin. Wähle im Chat-Eingabefeld den Antwortmodus Magic Search (empfohlen). Gib einen Suchbegriff wie Hitzeschutz ein. Du erhältst passende Originalquellen direkt aus dem Notebook, ohne KI-Zusammenfassung. Öffne einen Treffer, um den Volltext mit markierten Fundstellen zu lesen. Mit Vorherige Stelle und Nächste Stelle springst du zwischen den Fundstellen. Im Web öffnen führt, sofern verfügbar, zur Originalquelle. Über Mit KI zusammenfassen oder Im Chat besprechen kannst du das Dokument direkt im Chat weiterverwenden; es bleibt auch für Folgefragen angehängt. Stelle stattdessen eine ausformulierte Frage wie „Was steht in den Beschlüssen zum Hitzeschutz?“. Magic Search erkennt die Frage automatisch: Aus Suchen wird Nachricht senden. Beim Absenden öffnet sich ein Chat in einem neuen Tab. Deine Trefferliste bleibt erhalten. Mit Filtern kannst du die Treffer nach Zeitraum, Suchart oder gegebenenfalls Personen eingrenzen. Prüfe Zahlen und Zitate aus KI-Antworten immer in den Originalquellen."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1689,7 +1683,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Notebook teilen",
     "anchor": "#notebook-teilen",
     "category": "Guides",
-    "text": "Nach dem Anlegen gehört das Notebook dir. Du kannst es einem Team zur Verfügung stellen oder es für angemeldete Personen deines Landes freigeben. Öffne im Browser Projekte → Notebooks. Klicke im Drei-Punkte-Menü des eigenen Notebooks auf Bearbeiten. Klicke oben rechts auf Teilen. Hier stellst du die Sichtbarkeit ein. Über das Teilen-Menü direkt an der Notebook-Karte kannst du alternativ den Link kopieren oder das Notebook zu einem Projekt hinzufügen. Wähle Privat, Mit Projekten geteilt oder Mit Anmeldung. Bei Mit Anmeldung ist das Notebook für eingeloggte Personen aus deinem Land sichtbar. Bei einer Projektfreigabe wählst du die Projekte und legst fest, wer das Notebook bearbeiten darf. Das kannst du auf dich, auf die Projekt-Admins oder auf alle Mitglieder der ausgewählten Projekte begrenzen."
+    "text": "Öffne dein Notebook unter Projekte → Notebooks → Bearbeiten und klicke auf Teilen. Wähle zwischen Privat, Mit Projekten geteilt und Mit Anmeldung (für angemeldete Personen deines Landes). Bei Projektfreigaben legst du zusätzlich die Bearbeitungsrechte fest."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1697,7 +1691,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weitere Quellen einbinden",
     "anchor": "#weitere-quellen-einbinden",
     "category": "Guides",
-    "text": "Neben Upload stehen dir Wolke, Docs und WordPress zur Verfügung. Über das Zahnrad Quellen im Notebook blendest du weitere Tabs ein. Tabs mit vorhandenen Quellen bleiben sichtbar. Mit Alle Quellen aktualisieren liest der Grünerator verbundene Quellen erneut ein. Wolke: Kopiere den Freigabelink eines Ordners oder einer einzelnen Datei aus der Wolke und füge ihn über Hinzufügen ein. Mit Unterordner einbeziehen stellst du für einen verbundenen Ordner ein, ob der Grünerator seine Unterordner mit einliest. Docs: Wähle die vorhandenen Dokumente aus, deren Text durchsuchbar werden soll. WordPress (Beta): Gib die Adresse einer WordPress-Website ein und wähle Beiträge, Seiten oder Rubriken aus. Bei anderen Websites kannst du heruntergeladene Dokumente hochladen."
+    "text": "Über das Zahnrad Quellen im Notebook blendest du die Tabs Wolke, Docs und WordPress (Beta) ein. Du kannst einen Freigabelink aus der Grünen Wolke, Docs-Dokumente oder WordPress-Inhalte hinzufügen. Über Alle Quellen aktualisieren liest du sie erneut ein."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1705,7 +1699,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Marktplatz nutzen Ein gelöschtes Notebook wiederherstellen Wie binde ich die Grüne Wolke ein? — Voraussetzung, um Wolke-Ordner anzuhängen Landesverband-Rezepte — Österreich: vorgefertigte Wissensdatenbank der Grünen Österreich"
+    "text": "Marktplatz nutzen Ein gelöschtes Notebook wiederherstellen"
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1713,55 +1707,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Eine Quelle ist rot als „Nicht durchsuchbar“ markiert? Lies den Grund in der Dokumentenliste. Bei einer leeren oder beschädigten Datei lade eine lesbare Fassung erneut hoch. Ein gescanntes oder großes PDF braucht möglicherweise länger für die Texterkennung und Indexierung. „Teilen“ fehlt im Editor? Der Dialog zur Sichtbarkeit steht der Person zur Verfügung, der das Notebook gehört. Das Notebook erscheint nicht im Marktplatz? Kontrolliere die Listung und die Rechtebestätigung. Der Marktplatz berücksichtigt das Land des Kontos."
-  },
-  {
-    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
-    "heading": "Wie nutze ich Magic Search in einem Notebook?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Mit Magic Search findest du passende Quellen oder lässt Fragen aus einem Notebook beantworten, ohne Suche oder Chat zu wählen."
-  },
-  {
-    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
-    "heading": "Damit du schneller zum Ziel kommst",
-    "anchor": "#damit-du-schneller-zum-ziel-kommst",
-    "category": "Guides",
-    "text": "Quellen finden: Nutze kurze Begriffe wie Hitzeschutz, Mietendeckel oder Radverkehr. Das zeigt Originalquellen und Fundstellen ohne KI. Treffer eingrenzen: Nutze über der Liste Suchart, Sortierung, Zeitraum und — wenn vorhanden — Personen. Rechts wechselst du zwischen Kacheln und Liste. Inhalte verstehen: Stelle eine ausformulierte Frage, wenn du eine Erklärung, Zusammenfassung oder Gegenüberstellung möchtest. Exakt arbeiten: Fragen nach der Zahl der Quellen, nach Seitenzahlen oder danach, wie oft ein Begriff vorkommt, beantwortet der Chat aus allen Quellen. Eine bestimmte Seite liest er nach, wenn du Dokument und Seite nennst, zum Beispiel „Was steht auf Seite 3 der Satzung?“."
-  },
-  {
-    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "Notebook öffnen. Gehe zu Notebooks und öffne das Notebook Berlin. Im Tab Chat findest du das Eingabefeld. Magic Search auswählen. Klicke rechts im Eingabefeld auf den aktuellen Antwortmodus und wähle Magic Search. Der Modus ist als „Empfohlen“ gekennzeichnet und passt sich deiner Eingabe an. Mit Stichworten suchen. Gib Hitzeschutz ein. Beim Tippen erscheinen passende Beschlüsse, Pressemitteilungen, Wahlprogramme und Wahlprüfsteine. Die Treffer kommen direkt aus den Quellen — ohne KI-Zusammenfassung. Volltext und Fundstellen lesen. Klicke auf eine Trefferkarte. Der Volltext öffnet sich im Notebook: relevante Textstellen sind farbig hinterlegt und nummeriert, der Suchbegriff ist darin fett markiert. Rechts stehen alle relevanten Stellen. Klicke sie an oder nutze „Vorherige Stelle“ und „Nächste Stelle“. „Im Web öffnen“ führt zum Original, „Ergebnisse“ zurück. Darunter bringen dich zwei Buttons mit dem Dokument in den Chat: „Mit KI zusammenfassen“ startet einen neuen Chat und lässt das Dokument gleich zusammenfassen. „Im Chat besprechen“ hängt es an einen neuen Chat, und du stellst deine Fragen selbst."
-  },
-  {
-    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
-    "heading": "So geht's",
-    "anchor": "#so-gehts",
-    "category": "Guides",
-    "text": "In beiden Fällen bleibt das Dokument für das ganze Gespräch angehängt, auch für Folgefragen. Eine Frage stellen. Formuliere stattdessen eine vollständige Frage, zum Beispiel: Magic Search erkennt die Frage am Satzbau oder Fragezeichen. Der Button „Suchen“ wird zu „Nachricht senden“; beim Absenden öffnet sich die Unterhaltung in einem neuen Browser-Tab. Deine Trefferliste bleibt im bisherigen Tab erhalten."
-  },
-  {
-    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Ein Notebook teilen Wie erstelle ich ein eigenes Notebook? — eigene Dokumente durchsuchbar machen"
-  },
-  {
-    "url": "/docs/guides/notebooks/magic-search-in-notebooks-nutzen",
-    "pageTitle": "Wie nutze ich Magic Search in einem Notebook?",
-    "heading": "Wenn etwas nicht klappt",
-    "anchor": "#wenn-etwas-nicht-klappt",
-    "category": "Guides",
-    "text": "Keine Treffer? Probiere weniger oder andere Begriffe und entferne Filter. Falscher Weg erkannt? Wähle über den Modus-Schalter Manuell, wenn du nur die Quellen sehen willst. Eine ausformulierte Frage startet immer den Chat. Antwort statt Originalquelle? Prüfe die angegebenen Fundstellen. KI-generierte Antworten können ungenau sein; Zahlen und Zitate solltest du immer in der Quelle kontrollieren."
+    "text": "Keine Treffer? Probiere andere Suchbegriffe, entferne Filter oder warte, bis deine Quellen indexiert sind. Falscher Suchmodus? Wähle Manuell, wenn du nur Quellen sehen willst. Quelle nicht durchsuchbar? Prüfe den angezeigten Grund und lade gegebenenfalls eine lesbare Datei erneut hoch."
   },
   {
     "url": "/docs/guides/notebooks/podcast-aus-notebook-erstellen",
