@@ -1,4 +1,4 @@
-import { useProfile } from '../auth/hooks/useProfileData';
+import { useProfile } from '../profile/hooks/useProfileData';
 
 import { useAuthStore } from '@/stores/authStore';
 

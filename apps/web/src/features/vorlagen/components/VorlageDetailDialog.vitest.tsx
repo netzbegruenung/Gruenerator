@@ -12,7 +12,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { axe, renderWithProviders } from '@/test-utils';
 
 const ownTemplates = vi.hoisted(() => ({ data: [] as Array<{ id: string }> }));
-vi.mock('@/features/auth/hooks/useProfileData', () => ({
+vi.mock('@/features/profile/hooks/useProfileData', () => ({
   useUserTemplates: () => ({ query: ownTemplates }),
 }));
 

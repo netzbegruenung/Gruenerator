@@ -62,7 +62,7 @@ export function setAvatarAction(avatarId: number, label = 'Avatar aktivieren') {
     icon: SmilePlus,
     run: async (c) => {
       c.markAsRead(c.notification.id);
-      const { profileApiService } = await import('../auth/services/profileApiService');
+      const { profileApiService } = await import('../profile/services/profileApiService');
       await profileApiService.updateAvatar(avatarId);
       c.refreshProfile();
     },

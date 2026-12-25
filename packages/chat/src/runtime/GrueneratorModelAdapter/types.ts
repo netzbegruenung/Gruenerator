@@ -9,6 +9,7 @@ import type {
   ChartData,
   ComputeData,
 } from '../../hooks/useChatGraphStream';
+import type { ElicitationCard } from '../../lib/mcpElicitation';
 import type { CodeArtifact } from '../../stores/artifactLiveStore';
 import type { ToolKey, ThreadMode, SearchMode } from '../../stores/chatStore';
 import type { ConfirmActionData, DocumentCreatedData } from '../../types/messageMetadata';
@@ -38,6 +39,8 @@ export type GrueneratorMessageMetadata = {
   agentMention?: string;
   /** All confirm cards of the answer, in arrival order (one per actionId). */
   confirmActions?: ConfirmActionData[];
+  /** Questions of connected servers in this answer, open or settled. Not persisted. */
+  elicitations?: ElicitationCard[];
   createdDocument?: DocumentCreatedData;
   /** Notebook found little relevant to answer with (`evidence_weak`); rendered
    *  as a quiet note under the answer instead of a toast (AssistantMessage.tsx). */

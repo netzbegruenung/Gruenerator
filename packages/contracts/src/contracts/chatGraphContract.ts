@@ -18,6 +18,10 @@ import {
   chatStreamIdParamsSchema,
   chatStreamWrapUpBodySchema,
 } from '../schemas/chatGraph.js';
+import {
+  mcpElicitationAnswerBodySchema,
+  mcpElicitationIdParamsSchema,
+} from '../schemas/mcpElicitation.js';
 
 const c = initContract();
 
@@ -118,6 +122,27 @@ export const chatGraphContract = c.router(
         404: chatGraphErrorResponseSchema,
       },
       summary: 'End a running chat turn after its current step',
+    },
+
+    /**
+     * POST /api/chat-service/elicitations/:elicitationId
+     * The person's answer to a question of a connected MCP server
+     * (`mcp_elicitation`). The call that asked is held open on the worker that
+     * runs the turn. 404 = not this person's question, or no longer waiting.
+     */
+    answerElicitation: {
+      method: 'POST',
+      path: '/api/chat-service/elicitations/:elicitationId',
+      pathParams: mcpElicitationIdParamsSchema,
+      body: mcpElicitationAnswerBodySchema,
+      responses: {
+        204: c.noBody(),
+        400: chatGraphErrorResponseSchema,
+        401: chatGraphErrorResponseSchema,
+        404: chatGraphErrorResponseSchema,
+        503: chatGraphErrorResponseSchema,
+      },
+      summary: 'Answer a question of a connected MCP server',
     },
   },
   { pathPrefix: '' }

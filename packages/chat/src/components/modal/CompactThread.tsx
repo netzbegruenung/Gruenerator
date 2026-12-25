@@ -5,11 +5,13 @@ import { memo, useMemo, type ReactNode } from 'react';
 
 import { CitationProvider } from '../../context/CitationContext';
 import { resolveCitations } from '../../lib/citationUtils';
+import { type ElicitationCard as Elicitation } from '../../lib/mcpElicitation';
 import { cn } from '../../lib/utils';
 import { MarkdownContent } from '../MarkdownContent';
 import { ProgressIndicator } from '../message-parts/ProgressIndicator';
 import { SearchResultsSection, type AdditionalSource } from '../message-parts/SearchResultsSection';
 import { TypingIndicator } from '../message-parts/TypingIndicator';
+import { ElicitationCard } from '../tool-ui/ElicitationCard';
 
 import type { NotebookMessageMetadata } from '../../runtime/NotebookModelAdapter';
 
@@ -42,6 +44,7 @@ interface ModalAssistantMessageProps {
 function ModalAssistantMessageInner({ assistantIcon, textClassName }: ModalAssistantMessageProps) {
   const message = useAuiState((s) => s.message);
   const meta = message.metadata?.custom as NotebookMessageMetadata | undefined;
+  const elicitations = message.metadata?.custom?.elicitations as Elicitation[] | undefined;
   const isRunning = message.status?.type === 'running';
 
   const text = message.content
@@ -79,6 +82,14 @@ function ModalAssistantMessageInner({ assistantIcon, textClassName }: ModalAssis
             )}
           </div>
         </CitationProvider>
+
+        {elicitations?.map((elicitation) => (
+          <ElicitationCard
+            key={elicitation.elicitationId}
+            elicitation={elicitation}
+            isRunning={isRunning}
+          />
+        ))}
 
         {!isRunning && mappedCitations.length > 0 && (
           <SearchResultsSection

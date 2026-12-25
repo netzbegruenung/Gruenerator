@@ -8,8 +8,8 @@ import { SettingsFormSkeleton } from '../components/SettingsSkeleton';
 
 import { readCustomPrompt } from './customPromptField';
 
-import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
+import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
+import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
 
 export const prefetch = (queryClient: QueryClient) => {

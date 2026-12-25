@@ -5,6 +5,7 @@
  * Used by chat controllers to provide real-time feedback during AI processing.
  */
 
+import { createPersonWait } from '../../../services/chat/personWait.js';
 import { AiProviderError } from '../../../services/providers/providerErrors.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
 
@@ -24,6 +25,8 @@ import type {
   CanvasAiSuggestion,
   TriggerDocEdit,
   ConfirmActionEvent,
+  McpElicitation,
+  McpElicitationResolved,
   McpToolGrant,
   DocumentCreatedEvent,
   EditorOperationsEvent,
@@ -88,6 +91,9 @@ export type SSEEventType =
   | 'editor_operations'
   | 'confirm_action'
   | 'mcp_tool_grant'
+  // A connected server's question, asked and answered while its call is open.
+  | 'mcp_elicitation'
+  | 'mcp_elicitation_resolved'
   | 'chart_data'
   | 'artifact'
   // Live progress of a deep research run, rendered in the artifact side panel.
@@ -290,6 +296,8 @@ export interface SSEEventPayloads {
   };
   confirm_action: ConfirmActionEvent;
   mcp_tool_grant: McpToolGrant;
+  mcp_elicitation: McpElicitation;
+  mcp_elicitation_resolved: McpElicitationResolved;
   memory_context: {
     memoryCount: number;
     memories: Array<{ content: string; category: string | null }>;
@@ -509,6 +517,11 @@ export class SSEWriter {
   // verliert die übrigen still (live 10.12.2026: 13 Karten, eine kam an).
   private confirmActionList = true;
   private confirmCardsSent = 0;
+  /** Whether a person at the other end can answer `mcp_elicitation`. False unless
+   *  the client said so: a server must not wait for a card nobody sees. */
+  rendersElicitation = false;
+  /** Time this turn waited for that person; the turn's clocks subtract it. */
+  readonly personWait = createPersonWait();
   // Die confirm_action-Karten dieses Turns in Sendereihenfolge. Die Persistenz
   // (persistStage, die Suspend-Stages, resumePipeline) liest sie hier ab und
   // schreibt sie als `confirmActions` in die Nachrichten-Metadaten, damit die

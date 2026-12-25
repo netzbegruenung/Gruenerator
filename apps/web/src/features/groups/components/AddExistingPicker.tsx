@@ -22,9 +22,9 @@ import { HiDocumentText } from 'react-icons/hi';
 import { PiNotebook, PiPaperclip, PiRobot, PiSquaresFour } from 'react-icons/pi';
 
 import { ICONS } from '../../../config/icons';
-import { profileApiService } from '../../auth/services/profileApiService';
 import { subtypeToKind } from '../../docs/docTypeMeta';
 import { SYSTEM_NOTEBOOKS } from '../../notebook/config/notebooksConfig';
+import { profileApiService } from '../../profile/services/profileApiService';
 
 import { CURRENT_INSTANCE } from '@/config/instance';
 import { cn } from '@/utils/cn';

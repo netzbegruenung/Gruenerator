@@ -12,8 +12,8 @@ import { type ChangeEvent, useRef } from 'react';
 import SettingsRow from '../components/SettingsRow';
 
 import { RobotAvatar } from '@/components/common/RobotAvatar';
-import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
+import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
+import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
 
 const MAX_BYTES = 5 * 1024 * 1024;

@@ -49,8 +49,11 @@ import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineTrash, HiPlus } from '
 
 import { roleHasSidebarShortcut } from '../../../components/layout/Sidebar/roleShortcuts';
 import { CURRENT_INSTANCE } from '../../../config/instance';
-import { QUERY_KEYS } from '../../../features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '../../../features/auth/services/profileApiService';
+import { QUERY_KEYS } from '../../../features/profile/hooks/useProfileData';
+import {
+  profileApiService,
+  type Profile,
+} from '../../../features/profile/services/profileApiService';
 import { useAuthStore } from '../../../stores/authStore';
 import { platformFetch } from '../../../utils/platformFetch';
 import {
