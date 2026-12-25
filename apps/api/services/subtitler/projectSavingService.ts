@@ -10,12 +10,11 @@ import path from 'path';
 import { type ProjectDataBody, type SubtitleSegment } from '@gruenerator/contracts';
 
 import { uploadsPath } from '../../config/uploadsRoot.js';
-import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { linkOrCopyFile } from '../../utils/linkOrCopyFile.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { SubtitlerProjectService } from './ProjectService.js';
-import type { SubtitlerProject } from './types.js';
+import type { SubtitlerProject, VideoMetadata } from './types.js';
 
 const log = createLogger('projectSaving');
 const PROJECTS_DIR = uploadsPath('subtitler-projects');
@@ -220,4 +219,4 @@ async function saveOrUpdateProject(
 
 export { saveToExistingProject, autoSaveProject, saveOrUpdateProject };
 export type { AutoSaveParams, ProjectData, SaveResult, SubtitleSegment };
-export type { VideoMetadata } from '../../routes/subtitler/types.js';
+export type { VideoMetadata } from './types.js';

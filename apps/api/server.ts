@@ -104,6 +104,7 @@ import {
   startCustomHostRefresh,
 } from './services/sites/customDomainHosts.js';
 import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
+import { startDomainOrderSync } from './services/sites/domainOrders.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
 import { loadSitePreview } from './services/sites/sitePreview.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
@@ -175,6 +176,7 @@ if (skipCluster) {
   startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
   startJob('pushDeviceSweeper', startPushDeviceSweeper);
   startJob('customDomainCheck', startCustomDomainCheck);
+  startJob('domainOrderSync', startDomainOrderSync);
   startJob('notificationCleanup', startNotificationCleanup);
   startJob('deepResearchCleanup', startDeepResearchCleanup);
   startJob('modelLatencyCleanup', startModelLatencyCleanup);
@@ -264,6 +266,7 @@ if (skipCluster) {
   startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
   startJob('pushDeviceSweeper', startPushDeviceSweeper);
   startJob('customDomainCheck', startCustomDomainCheck);
+  startJob('domainOrderSync', startDomainOrderSync);
   startJob('notificationCleanup', startNotificationCleanup);
   startJob('deepResearchCleanup', startDeepResearchCleanup);
   startJob('modelLatencyCleanup', startModelLatencyCleanup);

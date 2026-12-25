@@ -15,7 +15,7 @@
 
 import { SKILLS } from '@gruenerator/shared/agents';
 
-import { INSTRUCTION_HIERARCHY_RULE } from '../../../../routes/chat/services/untrustedContent.js';
+import { INSTRUCTION_HIERARCHY_RULE } from '../../../../services/ai/untrustedContent.js';
 import { resolveRecipeBody } from '../../../../services/recipes/resolveRecipeBody.js';
 import { createLogger } from '../../../../utils/logger.js';
 

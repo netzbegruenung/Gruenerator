@@ -10,9 +10,9 @@
  */
 import { type FriendId } from '@gruenerator/contracts';
 
-import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
 import { createLogger } from '../../utils/logger.js';
 import { withTimeout } from '../../utils/withTimeout.js';
+import { embedUntrusted } from '../ai/untrustedContent.js';
 import { listMyOpenCards, type MyOpenCard } from '../boards/myOpenCards.js';
 import { listAllCloudRoots } from '../files/index.js';
 

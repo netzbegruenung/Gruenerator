@@ -12,6 +12,7 @@
 import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { embedUntrusted } from '../../services/ai/untrustedContent.js';
 import { hydrateGroupContent } from '../../services/groups/groupContent.js';
 import {
   createShareComment,
@@ -25,7 +26,6 @@ import {
   loadProjectTaskBoard,
 } from '../../services/groups/projectTaskBoard.js';
 import { createLogger } from '../../utils/logger.js';
-import { embedUntrusted } from '../chat/services/untrustedContent.js';
 
 import { addCardDirect, resolveMemberGroup } from './mcpMutations.js';
 

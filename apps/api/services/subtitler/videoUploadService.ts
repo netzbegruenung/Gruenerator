@@ -9,16 +9,16 @@ import os from 'os';
 import path from 'path';
 
 import { UPLOADS_ROOT } from '../../config/uploadsRoot.js';
-import { type VideoMetadata, type VideoOriginalFormat } from '../../routes/subtitler/types.js';
 import { createLogger } from '../../utils/logger.js';
 import { sanitizePath } from '../../utils/validation/security.js';
 
 import { ffmpeg, normalizeRotation, type FFprobeMetadata } from './ffmpegWrapper.js';
+import { type VideoMetadata, type VideoOriginalFormat } from './types.js';
 
 const fsPromises = fs.promises;
 const log = createLogger('videoUpload');
 
-/** @deprecated use VideoOriginalFormat from routes/subtitler/types.ts */
+/** @deprecated use VideoOriginalFormat from services/subtitler/types.ts */
 type OriginalFormat = VideoOriginalFormat;
 
 async function getVideoMetadata(videoPath: string): Promise<VideoMetadata> {
@@ -205,4 +205,4 @@ async function cleanupFiles(...filePaths: (string | null | undefined)[]): Promis
 
 export { getVideoMetadata, extractAudio, cleanupFiles, getDuration };
 export type { OriginalFormat };
-export type { VideoMetadata } from '../../routes/subtitler/types.js';
+export type { VideoMetadata } from './types.js';

@@ -10,10 +10,11 @@ import path from 'path';
 import { type SubtitleSegment } from '@gruenerator/contracts';
 
 import { uploadsPath } from '../../config/uploadsRoot.js';
-import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { createLogger } from '../../utils/logger.js';
 import { sanitizeFilename } from '../../utils/validation/index.js';
 import { brandFontPath } from '../fonts/brandFonts.js';
+
+import { type VideoMetadata } from './types.js';
 
 const log = createLogger('assSubtitle');
 
