@@ -51,7 +51,7 @@ import {
 import { splitForTransfer } from '../agents/pipelines/sections.js';
 
 import { resolveModel } from './responseStreamingService.js';
-import { startStepHeartbeat, type SSEWriter } from './sseHelpers.js';
+import { startStepHeartbeat, type StepProgressSink } from './sseHelpers.js';
 import { INLINE_MATERIAL_MIN_CHARS } from './streamContext.js';
 
 import type { ChatGraphState, CreatedDocument } from '../../../agents/langgraph/ChatGraph/types.js';
@@ -385,7 +385,7 @@ interface PartOutcome {
 
 /** Läuft einen Schritt unter einer eigenen Fortschrittszeile. */
 async function withProgress<T>(
-  sse: SSEWriter,
+  sse: StepProgressSink,
   toolName: string,
   stepId: string,
   title: string,
@@ -410,7 +410,7 @@ async function withProgress<T>(
  */
 export async function checkAndRevise(params: {
   pipeline: PipelineAgent;
-  sse: SSEWriter;
+  sse: StepProgressSink;
   original: string;
   fassung: string;
   /** '' bei einem einzigen Abschnitt, sonst „-2" o. ä. für die Schritt-IDs. */
@@ -645,6 +645,96 @@ async function mapWithLimit<T, R>(
   return results;
 }
 
+const lanePairOf = (resolution: Awaited<ReturnType<typeof resolveModel>>): LanePair => ({
+  primary: { provider: resolution.provider as ProviderName, model: resolution.modelName },
+  hedge: resolution.sibling
+    ? { provider: resolution.sibling.provider as ProviderName, model: resolution.sibling.model }
+    : null,
+});
+
+/**
+ * Schreibt die Fassung Abschnitt für Abschnitt und lässt jede prüfen. Null, wenn
+ * ein Abschnitt keine Fassung bekam: ein Text mit Loch wäre schlimmer als keiner.
+ */
+async function transferSections(params: {
+  pipeline: PipelineAgent;
+  sse: StepProgressSink;
+  original: string;
+  lane: LanePair;
+  instruction: string;
+  systemFor: (section: string) => Promise<string>;
+}): Promise<PartOutcome[] | null> {
+  const { pipeline, sse, original, lane, instruction, systemFor } = params;
+  const tool = pipeline.identifier;
+  const sections = splitForTransfer(original);
+  const n = sections.length;
+  log.info(`[${tool}] Übertragung: ${original.length} Zeichen in ${n} Abschnitt(en)`);
+
+  const transferSection = async (section: string, i: number): Promise<PartOutcome | null> => {
+    const suffix = n > 1 ? `-${i + 1}` : '';
+    const system = (await systemFor(section)) + sectionNote(i, n);
+    const step = pipeline.steps.fassung;
+    const fassung = await withProgress(
+      sse,
+      tool,
+      step.id + suffix,
+      n > 1 ? `Übertrage Abschnitt ${i + 1} von ${n}…` : step.title,
+      () =>
+        textStep(
+          step,
+          lane,
+          instruction || `Übertrage den Text in ${pipeline.registerName}.`,
+          step.id + suffix,
+          system
+        )
+    );
+    if (!fassung) return null;
+    const part = await checkAndRevise({
+      pipeline,
+      sse,
+      original: section,
+      fassung: trimSectionFrame(fassung, i, n),
+      revisionLane: lane,
+      ...(n > 1 && {
+        suffix,
+        label: ` (Abschnitt ${i + 1} von ${n})`,
+        sectionRole: sectionNote(i, n),
+      }),
+    });
+    return { ...part, final: trimSectionFrame(part.final, i, n) };
+  };
+
+  // Abschnitte laufen nebeneinander, jeder mit seiner ganzen Kette — einer nach
+  // dem anderen hiesse bei einem 100k-Text eine Viertelstunde Warten.
+  const parts = await mapWithLimit(sections, SECTION_CONCURRENCY, transferSection);
+  return parts.every((part) => part !== null) ? parts : null;
+}
+
+/** Dieselbe Kette ohne Chat-Turn: nur der geprüfte Text, oder null. */
+export async function transferText(params: {
+  pipeline: PipelineAgent;
+  original: string;
+  requestId: string;
+}): Promise<string | null> {
+  const { pipeline, original, requestId } = params;
+  const resolution = await resolveModel({ provider: '', model: '' }, 'auto', requestId, {
+    agentId: pipeline.identifier,
+  });
+  const parts = await transferSections({
+    pipeline,
+    sse: { send: () => {}, isEnded: () => true },
+    original,
+    lane: lanePairOf(resolution),
+    instruction: '',
+    systemFor: (section) =>
+      Promise.resolve(
+        `${pipeline.systemRole ?? ''}\n\n## ZU ÜBERTRAGENDER TEXT\n\n` +
+          `Übertrage GENAU den folgenden Text — vollständig, ohne Kürzung.\n\n${originalBlock(section)}`
+      ),
+  });
+  return parts?.map((part) => part.final.trim()).join('\n\n') ?? null;
+}
+
 export interface TransferTurnResult {
   fullText: string;
   createdDocument: CreatedDocument | null;
@@ -657,7 +747,7 @@ export interface TransferTurnResult {
 export async function runTransferTurn(params: {
   pipeline: PipelineAgent;
   state: ChatGraphState;
-  sse: SSEWriter;
+  sse: StepProgressSink;
   original: string;
   /** Die getippte Anweisung, wenn sie nicht selbst das Original ist. */
   instruction: string;
@@ -683,73 +773,38 @@ export async function runTransferTurn(params: {
     requestId,
     { intent: state.intent, agentId: tool }
   );
-  const fassungLane: LanePair = {
-    primary: { provider: resolution.provider as ProviderName, model: resolution.modelName },
-    hedge: resolution.sibling
-      ? { provider: resolution.sibling.provider as ProviderName, model: resolution.sibling.model }
-      : null,
-  };
+  const fassungLane = lanePairOf(resolution);
 
-  const sections = splitForTransfer(original);
-  const n = sections.length;
-  log.info(`[${tool}] Übertragung: ${original.length} Zeichen in ${n} Abschnitt(en)`);
-
-  // Die Persona des Agenten MUSS hier gelten. Eine Thread-Rolle
-  // (`customSystemPrompt`) ersetzt im Antwortknoten den ganzen Agenten-Prompt —
-  // samt Regelwerk und angeheftetem Ausgangstext — und übrig bliebe eine
-  // gewöhnliche Antwort im Fachdeutsch.
-  const transferSection = async (section: string, i: number): Promise<PartOutcome | null> => {
-    const suffix = n > 1 ? `-${i + 1}` : '';
-    const fassungState: ChatGraphState = {
-      ...state,
-      customSystemPrompt: null,
-      pipelineSourceText: section,
-    };
-    const system = (await buildSystemMessage(fassungState)) + sectionNote(i, n);
-    // Die Rezept-Zeile unter der Antwort („Rezept: Leichte Sprache") liest
-    // `usedRecipes` vom Turn-State; der Prompt wurde auf einer Kopie gebaut.
-    if (fassungState.usedRecipes) state.usedRecipes = fassungState.usedRecipes;
-    const step = pipeline.steps.fassung;
-    const fassung = await withProgress(
-      sse,
-      tool,
-      step.id + suffix,
-      n > 1 ? `Übertrage Abschnitt ${i + 1} von ${n}…` : step.title,
-      () =>
-        textStep(
-          step,
-          fassungLane,
-          instruction || `Übertrage den Text in ${pipeline.registerName}.`,
-          step.id + suffix,
-          system
-        )
-    );
-    if (!fassung) return null;
-    const part = await checkAndRevise({
-      pipeline,
-      sse,
-      original: section,
-      fassung: trimSectionFrame(fassung, i, n),
-      revisionLane: fassungLane,
-      ...(n > 1 && {
-        suffix,
-        label: ` (Abschnitt ${i + 1} von ${n})`,
-        sectionRole: sectionNote(i, n),
-      }),
-    });
-    return { ...part, final: trimSectionFrame(part.final, i, n) };
-  };
-
-  // Abschnitte laufen nebeneinander, jeder mit seiner ganzen Kette — einer nach
-  // dem anderen hiesse bei einem 100k-Text eine Viertelstunde Warten.
-  const results = await mapWithLimit(sections, SECTION_CONCURRENCY, transferSection);
-  if (results.some((r) => r === null)) {
+  const parts = await transferSections({
+    pipeline,
+    sse,
+    original,
+    lane: fassungLane,
+    instruction,
+    // Die Persona des Agenten MUSS hier gelten. Eine Thread-Rolle
+    // (`customSystemPrompt`) ersetzt im Antwortknoten den ganzen Agenten-Prompt —
+    // samt Regelwerk und angeheftetem Ausgangstext — und übrig bliebe eine
+    // gewöhnliche Antwort im Fachdeutsch.
+    systemFor: async (section) => {
+      const fassungState: ChatGraphState = {
+        ...state,
+        customSystemPrompt: null,
+        pipelineSourceText: section,
+      };
+      const system = await buildSystemMessage(fassungState);
+      // Die Rezept-Zeile unter der Antwort („Rezept: Leichte Sprache") liest
+      // `usedRecipes` vom Turn-State; der Prompt wurde auf einer Kopie gebaut.
+      if (fassungState.usedRecipes) state.usedRecipes = fassungState.usedRecipes;
+      return system;
+    },
+  });
+  if (!parts) {
     const fail = `Die Fassung ist nicht zustande gekommen. Bitte versuche es noch einmal.`;
     sse.send('response_start', { message: '' });
     sse.send('text_delta', { text: fail });
     return { fullText: fail, createdDocument: null };
   }
-  const parts = results as PartOutcome[];
+  const n = parts.length;
 
   const endstand = parts.reduce<Endstand>(
     (worst, p) => (ENDSTAND_RANG[p.endstand] < ENDSTAND_RANG[worst] ? p.endstand : worst),

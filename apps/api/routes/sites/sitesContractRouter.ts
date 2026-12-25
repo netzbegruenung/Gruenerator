@@ -57,6 +57,17 @@ import {
   removeSiteDomain,
   setSiteDomain,
 } from '../../services/sites/customDomains.js';
+import {
+  listSiteLanguages,
+  refreshSiteTranslations,
+  removeSiteLanguage,
+  setSiteEasyText,
+  setSiteTranslationText,
+  siteEasyText,
+  siteTranslationTexts,
+  startSiteLanguage,
+  updateSiteLanguages,
+} from '../../services/sites/languages/languageVersions.js';
 import { resolvePublishLocale } from '../../services/sites/publishLocale.js';
 import { requireSiteRole } from '../../services/sites/siteAccess.js';
 import { ensureSiteDraft, siteRoom } from '../../services/sites/siteDraftDoc.js';
@@ -99,6 +110,11 @@ function denied(result: 'not_found' | 'forbidden') {
     ? { status: 403 as const, body: { error: 'Dafür fehlt dir die Berechtigung' } }
     : { status: 404 as const, body: { error: 'Website nicht gefunden' } };
 }
+
+const LANGUAGES_BLOCKED_MESSAGES = {
+  unpublished: 'Veröffentliche die Website zuerst',
+  pages: 'Sprachen gibt es bisher nur für Websites ohne Unterseiten',
+} as const;
 
 const UNAUTHENTICATED = { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
 /** Chatbots are gated (`SITE_CHATBOT_ADMIN_ONLY`): the editor leaves the setting out on a 404. */
@@ -722,6 +738,145 @@ export const sitesContractRouter = s.router(sitesContract, {
     } catch (error) {
       log.error('Error removing site share:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Aufheben der Freigabe' } };
+    }
+  },
+
+  getSiteLanguages: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      return { status: 200 as const, body: await listSiteLanguages(params.id) };
+    } catch (error) {
+      log.error('Error in getSiteLanguages:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Laden der Sprachen' } };
+    }
+  },
+
+  updateSiteLanguages: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      await updateSiteLanguages(params.id, body);
+      // What was published in the meantime is still untranslated.
+      if (body.enabled) await refreshSiteTranslations(params.id, userId);
+      return { status: 200 as const, body: await listSiteLanguages(params.id) };
+    } catch (error) {
+      log.error('Error in updateSiteLanguages:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Speichern der Sprachen' } };
+    }
+  },
+
+  makeSiteLanguage: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const { enabled, blocked } = await listSiteLanguages(params.id);
+      if (!enabled) {
+        return {
+          status: 409 as const,
+          body: { error: 'Schalte Sprachen zuerst in den Einstellungen der Website ein' },
+        };
+      }
+      if (blocked) {
+        return { status: 409 as const, body: { error: LANGUAGES_BLOCKED_MESSAGES[blocked] } };
+      }
+      if (!(await startSiteLanguage(params.id, params.language, userId))) {
+        return { status: 409 as const, body: { error: 'Diese Fassung entsteht gerade schon' } };
+      }
+      return { status: 202 as const, body: await listSiteLanguages(params.id) };
+    } catch (error) {
+      log.error('Error in makeSiteLanguage:', error);
+      return {
+        status: 500 as const,
+        body: { error: 'Die Sprachfassung konnte nicht gestartet werden' },
+      };
+    }
+  },
+
+  deleteSiteLanguage: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      await removeSiteLanguage(params.id, params.language);
+      return { status: 200 as const, body: await listSiteLanguages(params.id) };
+    } catch (error) {
+      log.error('Error in deleteSiteLanguage:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Entfernen der Sprachfassung' } };
+    }
+  },
+
+  getSiteTranslationTexts: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const texts = await siteTranslationTexts(params.id, params.language);
+      if (!texts)
+        return { status: 404 as const, body: { error: 'Diese Sprachfassung gibt es nicht mehr' } };
+      return { status: 200 as const, body: { texts } };
+    } catch (error) {
+      log.error('Error in getSiteTranslationTexts:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Laden der Übersetzung' } };
+    }
+  },
+
+  setSiteTranslationText: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const texts = await setSiteTranslationText(params.id, params.language, body.key, body.text);
+      if (!texts)
+        return { status: 404 as const, body: { error: 'Diese Sprachfassung gibt es nicht mehr' } };
+      return { status: 200 as const, body: { texts } };
+    } catch (error) {
+      log.error('Error in setSiteTranslationText:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Speichern der Übersetzung' } };
+    }
+  },
+
+  getSiteEasyText: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const text = await siteEasyText(params.id);
+      if (!text)
+        return { status: 404 as const, body: { error: 'Diese Sprachfassung gibt es nicht mehr' } };
+      return { status: 200 as const, body: text };
+    } catch (error) {
+      log.error('Error in getSiteEasyText:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Laden des Textes' } };
+    }
+  },
+
+  setSiteEasyText: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const result = await setSiteEasyText(params.id, body.text, body.publish);
+      if (result === 'not_found')
+        return { status: 404 as const, body: { error: 'Diese Sprachfassung gibt es nicht mehr' } };
+      if (result === 'busy') {
+        return { status: 409 as const, body: { error: 'Gerade entsteht ein neuer Entwurf' } };
+      }
+      return { status: 200 as const, body: result };
+    } catch (error) {
+      log.error('Error in setSiteEasyText:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Speichern des Textes' } };
     }
   },
 

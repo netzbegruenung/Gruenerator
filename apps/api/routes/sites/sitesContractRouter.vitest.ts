@@ -75,6 +75,18 @@ const shares = vi.hoisted(() => ({
   GroupShareForbiddenError: class GroupShareForbiddenError extends Error {},
 }));
 vi.mock('../../services/sites/siteMembers.js', () => members);
+const languages = vi.hoisted(() => ({
+  listSiteLanguages: vi.fn(),
+  updateSiteLanguages: vi.fn(),
+  startSiteLanguage: vi.fn(),
+  refreshSiteTranslations: vi.fn(),
+  removeSiteLanguage: vi.fn(),
+  siteTranslationTexts: vi.fn(),
+  setSiteTranslationText: vi.fn(),
+  siteEasyText: vi.fn(),
+  setSiteEasyText: vi.fn(),
+}));
+vi.mock('../../services/sites/languages/languageVersions.js', () => languages);
 vi.mock('../../services/groups/groupShareWriter.js', () => shares);
 vi.mock('../../services/sites/publishLocale.js', () => ({
   resolvePublishLocale: resolvePublishLocaleMock,
@@ -875,6 +887,84 @@ describe('sitesContract', () => {
       queryMock.mockResolvedValueOnce([{ id: GROUP_ID, name: 'KV', write: true }]);
       const res = await call('listSiteGroups', { params: { id: SITE_ID } });
       expect(res.body.groups).toEqual([{ groupId: GROUP_ID, name: 'KV', write: true }]);
+    });
+  });
+
+  describe('language versions', () => {
+    const params = { id: SITE_ID, language: 'en' };
+    const make = () => call('makeSiteLanguage', { params, body: {} });
+
+    beforeEach(() => {
+      for (const fn of Object.values(languages)) fn.mockReset();
+      languages.listSiteLanguages.mockResolvedValue({
+        enabled: true,
+        notice: true,
+        blocked: null,
+        versions: [],
+      });
+      access.current = { role: 'admin', groupId: null, creatorId: null };
+    });
+
+    it('an editor reaches none of them', async () => {
+      access.current = { role: 'editor', groupId: null, creatorId: null };
+      const answers = await Promise.all([
+        call('getSiteLanguages', { params }),
+        call('updateSiteLanguages', { params, body: { enabled: true } }),
+        make(),
+        call('deleteSiteLanguage', { params }),
+        call('getSiteTranslationTexts', { params }),
+        call('setSiteTranslationText', { params, body: { key: 'k', text: 'x' } }),
+        call('getSiteEasyText', { params }),
+        call('setSiteEasyText', { params, body: { text: 'x', publish: true } }),
+      ]);
+      expect(answers.map((answer) => answer.status)).toEqual(Array(8).fill(403));
+      for (const fn of Object.values(languages)) expect(fn).not.toHaveBeenCalled();
+    });
+
+    it('starts a translation for the person who asked', async () => {
+      languages.startSiteLanguage.mockResolvedValue(true);
+      expect((await make()).status).toBe(202);
+      expect(languages.startSiteLanguage).toHaveBeenCalledWith(SITE_ID, 'en', USER_ID);
+    });
+
+    it('409 while blocked or already running', async () => {
+      languages.startSiteLanguage.mockResolvedValue(false);
+      expect((await make()).status).toBe(409);
+      languages.startSiteLanguage.mockClear();
+      languages.listSiteLanguages.mockResolvedValue({
+        enabled: true,
+        notice: true,
+        blocked: 'pages',
+        versions: [],
+      });
+      expect((await make()).status).toBe(409);
+      expect(languages.startSiteLanguage).not.toHaveBeenCalled();
+    });
+
+    it('switching on translates what was published meanwhile, the notice alone does not', async () => {
+      const change = (body: object) => call('updateSiteLanguages', { params, body });
+      expect((await change({ notice: false })).status).toBe(200);
+      expect(languages.refreshSiteTranslations).not.toHaveBeenCalled();
+      expect((await change({ enabled: true })).status).toBe(200);
+      expect(languages.updateSiteLanguages).toHaveBeenLastCalledWith(SITE_ID, { enabled: true });
+      expect(languages.refreshSiteTranslations).toHaveBeenCalledWith(SITE_ID, USER_ID);
+    });
+
+    it('409 for a new version while languages are switched off', async () => {
+      languages.listSiteLanguages.mockResolvedValue({
+        enabled: false,
+        notice: true,
+        blocked: null,
+        versions: [],
+      });
+      expect((await make()).status).toBe(409);
+      expect(languages.startSiteLanguage).not.toHaveBeenCalled();
+    });
+
+    it('409 for saving Leichte Sprache while a new draft is being written', async () => {
+      languages.setSiteEasyText.mockResolvedValue('busy');
+      const res = await call('setSiteEasyText', { params, body: { text: 'x', publish: false } });
+      expect(res.status).toBe(409);
     });
   });
 });

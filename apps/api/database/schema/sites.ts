@@ -6,11 +6,13 @@ import {
   type SiteTermKind,
   type SiteDomainProblem,
   type SiteDomainStatus,
+  type SiteLanguageVersionStatus,
   type SiteRole,
   type SiteChatbotAppearance,
   type SiteChatbotFaqEntry,
   type SiteChatbotModel,
   type SiteChatbotVoice,
+  type SiteVersionLanguage,
 } from '@gruenerator/contracts';
 import { type InferSelectModel, sql } from 'drizzle-orm';
 import {
@@ -23,6 +25,7 @@ import {
   primaryKey,
   text,
   timestamp,
+  unique,
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
@@ -64,6 +67,9 @@ export const userSites = pgTable(
     published_snapshot: jsonb('published_snapshot').$type<Record<string, unknown>>(),
     legal: jsonb('legal').$type<Record<string, unknown>>(),
     moderation: text('moderation').$type<ModerationState>().notNull().default('ok'),
+    // Sprachfassungen (`services/sites/languages/`): aus heißt offline, nicht gelöscht.
+    languages_enabled: boolean('languages_enabled').notNull().default(false),
+    translation_notice: boolean('translation_notice').notNull().default(true),
   },
   // Nur unter lebenden Zeilen: eine Website im Papierkorb blockiert ihre Subdomain nicht.
   (t) => [
@@ -241,3 +247,28 @@ export const chatbotUsageDaily = pgTable(
     index('chatbot_usage_owner_day').on(t.owner_user_id, t.day),
   ]
 );
+
+/** `{ <hash of the German text>: … }`; `manual` marks a correction by a person. */
+export type SiteTranslations = Record<string, { text: string; manual: boolean }>;
+
+/** Sprachfassungen einer Website; Leichte Sprache ist öffentlich allein über `published_text`. */
+export const siteLanguageVersions = pgTable(
+  'site_language_versions',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    site_id: uuid('site_id').notNull(),
+    language: text('language').$type<SiteVersionLanguage>().notNull(),
+    status: text('status').$type<SiteLanguageVersionStatus>().notNull().default('working'),
+    error: text('error'),
+    translations: jsonb('translations').$type<SiteTranslations>().notNull().default({}),
+    draft_text: text('draft_text'),
+    published_text: text('published_text'),
+    source_hash: text('source_hash'),
+    started_at: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [unique('site_language_versions_site_id_language_key').on(t.site_id, t.language)]
+);
+
+export type SiteLanguageVersionRow = InferSelectModel<typeof siteLanguageVersions>;
