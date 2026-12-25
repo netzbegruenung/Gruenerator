@@ -40,6 +40,7 @@ export default {
     const limit = Object.hasOwn(allowed, file) ? allowed[file] : 0;
     const found = [];
 
+    // TSImportType has `source` too: typescript-eslint v8 replaced `argument` with it.
     function check(node) {
       const specifier = node.source?.value;
       if (typeof specifier !== 'string' || !specifier.startsWith('.')) return;
