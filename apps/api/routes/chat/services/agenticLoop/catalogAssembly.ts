@@ -66,6 +66,7 @@ import {
   retrieveAttachedDocuments,
 } from './attachedDocuments.js';
 import { type ClientToolGate } from './clientToolGate.js';
+import { withCurrentCardState } from './confirmCardReplay.js';
 import { isLoopAskHumanEnabled, isMcpReplayEnabled, isToolScopeEnforced } from './flags.js';
 import { createToolLoopGuards } from './loopGuards.js';
 import { ACTION_DIGEST_TOOLS, buildToolObservationReplay } from './mcpReplay.js';
@@ -757,7 +758,10 @@ export async function buildToolReplay(params: {
         !ONE_SHOT_SCAFFOLD_TOOLS.has(s.toolName) &&
         (s.serverName ? isMcpReplayEnabled() : true)
     );
-    return buildToolObservationReplay(replayable, catalogNames);
+    return buildToolObservationReplay(
+      await withCurrentCardState(replayable, params.threadId),
+      catalogNames
+    );
   } catch (err) {
     params.onError(`[Agentic] tool replay skipped: ${err instanceof Error ? err.message : err}`);
     return [];
