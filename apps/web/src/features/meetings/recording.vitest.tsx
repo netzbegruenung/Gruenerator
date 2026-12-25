@@ -669,7 +669,7 @@ describe('the evaluation', () => {
 
   it('waits for the new list when the last one did not have the recording yet', async () => {
     const { user } = await mount('/meetings', <Link to="/meetings/auswertung/m1">Auswertung</Link>);
-    expect(await screen.findByText(/Noch keine Meetings/)).toBeInTheDocument();
+    expect(await screen.findByText(/Noch nichts da/)).toBeInTheDocument();
     meetings = [meeting({ status: 'transcribing', step: 'transcript', recordingId: 'm1' })];
     await user.click(screen.getByRole('link', { name: 'Auswertung' }));
     expect(await screen.findByRole('heading', { name: 'Auswertung läuft' })).toBeInTheDocument();
