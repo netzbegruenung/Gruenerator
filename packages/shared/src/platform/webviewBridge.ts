@@ -133,6 +133,15 @@ export const HOST_CAPABILITY_EDITOR_DICTATION = 'editorDictation';
  */
 export const HOST_CAPABILITY_PAGE_DICTATION = 'pageDictation';
 
+/**
+ * The host's bar draws its platform's search when the page reports `EDITOR_STATE.canSearch`, and
+ * sends what is typed as `PAGE_SEARCH`. The page leaves its own search field out only then.
+ */
+export const HOST_CAPABILITY_PAGE_SEARCH = 'pageSearch';
+
+/** Longest `term` a `PAGE_SEARCH` may carry; the parser rejects more. */
+export const PAGE_SEARCH_MAX_LENGTH = 200;
+
 /** Longest `text` an `EDITOR_INSERT_TEXT` may carry; the parser rejects more. */
 export const EDITOR_INSERT_TEXT_MAX_LENGTH = 4000;
 
@@ -344,6 +353,12 @@ export type WebViewOutboundMessage =
        * button. Absent means false; see `HOST_CAPABILITY_EDITOR_DICTATION`.
        */
       canDictate?: boolean;
+      /** The page can be searched. Absent means false; see `HOST_CAPABILITY_PAGE_SEARCH`. */
+      canSearch?: boolean;
+    }
+  | {
+      /** The page is done with the search (a hit was opened): the host closes its field. */
+      type: 'PAGE_SEARCH_END';
     }
   | {
       /**
@@ -468,6 +483,11 @@ export type WebViewInboundMessage =
       /** Whether the host's dictation is listening, after a `DICTATE_TOGGLE` and when it ends. */
       type: 'DICTATION_STATE';
       listening: boolean;
+    }
+  | {
+      /** What stands in the host's search field; empty when it was cleared or closed. */
+      type: 'PAGE_SEARCH';
+      term: string;
     }
   | {
       /** The user picked an entry of the host's "…" menu; `id` is one from `EDITOR_STATE.actions`. */

@@ -42,7 +42,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
  * Every path the app asks the handoff to open.
  *
  * Two shapes, because there are two ways in. Most surfaces go through the
- * `web-viewer` screen and name their path in its route params. The offscreen
+ * `web-viewer` screen (pushed: `web-page`) and name their path in its route params. The offscreen
  * sharepic renderer does not — it is a bare WebView with no chrome and no
  * route, so it mints its handoff directly. Scanning only the first shape would
  * report the second as an allowlist entry nobody opens.
@@ -54,7 +54,7 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
 function mobileWebViewPaths(): { file: string; path: string }[] {
   const found: { file: string; path: string }[] = [];
   const patterns = [
-    /pathname:\s*'\/\(fullscreen\)\/web-viewer'[\s\S]{0,400}?path:\s*(?:`([^`]*)`|'([^']*)')/g,
+    /pathname:\s*'\/\((?:fullscreen\)\/web-viewer|focused\)\/web-page)'[\s\S]{0,400}?path:\s*(?:`([^`]*)`|'([^']*)')/g,
     // Direct callers. Only literal arguments are readable here; `web-viewer`
     // passes a computed variable and is covered by the pattern above.
     /mintWebViewHandoff\(\s*(?:`([^`$]*)`|'([^']*)')/g,
@@ -89,6 +89,9 @@ describe('validateRedirectTarget', () => {
       ['/documents/1', 'shared documents'],
       ['/office/1', 'office dispatcher — docs, sheets and presentations'],
       ['/termine/abc', 'a Terminumfrage from a project'],
+      ['/meetings/abcd23', 'one meeting'],
+      ['/meetings/fraktion-abcd23/pruefen', 'its review, from the notification'],
+      ['/meetings/termine/neu', 'the form for a Terminumfrage'],
       ['/mobile-render', 'offscreen sharepic renderer — an exact entry, no id'],
       ['/mobile-render?embedded=1', 'exact entry still allows the embedded switch'],
       ['/sites/anna', 'one site in the Sites editor'],
@@ -140,6 +143,7 @@ describe('validateRedirectTarget', () => {
       ['/sites-admin', 'not-allowlisted'],
       // The overview is the app's native screen, never embedded.
       ['/sites', 'not-allowlisted'],
+      ['/meetings', 'not-allowlisted'],
       // The query string must not be able to fake a prefix match.
       ['/admin?x=/studio/canvas/1', 'not-allowlisted'],
     ])('%s → %s', (input, reason) => {

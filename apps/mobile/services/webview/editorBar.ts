@@ -36,6 +36,8 @@ export interface EditorBarModel {
   primary: EditorPrimaryAction | null;
   /** The mic button: the page takes `EDITOR_INSERT_TEXT`. Absent from older pages. */
   dictation: boolean;
+  /** The platform's search in the bar: the page takes `PAGE_SEARCH`. */
+  search: boolean;
 }
 
 /**
@@ -49,9 +51,17 @@ export interface EditorBarModel {
  */
 export function buildEditorBar(kind: HeaderKind, state: EditorBarState | null): EditorBarModel {
   if (kind === 'plain')
-    return { canRename: false, buttons: [], menu: [], primary: null, dictation: false };
-  const noHistory = state !== null && (!state.canEdit || state.history === false);
-  const noShare = state?.canShare === false;
+    return {
+      canRename: false,
+      buttons: [],
+      menu: [],
+      primary: null,
+      dictation: false,
+      search: false,
+    };
+  const isBlank = state === null && kind === 'page';
+  const noHistory = isBlank || (state !== null && (!state.canEdit || state.history === false));
+  const noShare = isBlank || state?.canShare === false;
   return {
     canRename: state?.canEdit === true,
     buttons: [
@@ -83,6 +93,7 @@ export function buildEditorBar(kind: HeaderKind, state: EditorBarState | null): 
     menu: state?.actions ?? [],
     primary: state?.primaryAction ?? null,
     dictation: state?.canDictate === true,
+    search: state?.canSearch === true,
   };
 }
 
@@ -94,7 +105,8 @@ export function titleMaxWidth(windowWidth: number, model: EditorBarModel): numbe
   const items =
     model.buttons.filter((button) => !button.hidden).length +
     (model.menu.length > 0 ? 1 : 0) +
-    (model.dictation ? 1 : 0);
+    (model.dictation ? 1 : 0) +
+    (model.search ? 1 : 0);
   // A labelled button takes about its text plus padding.
   const primary = model.primary ? 32 + 8 * model.primary.label.length : 0;
   return Math.max(96, windowWidth - 108 - 44 * items - primary);

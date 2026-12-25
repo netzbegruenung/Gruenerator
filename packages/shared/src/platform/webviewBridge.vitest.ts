@@ -788,3 +788,28 @@ describe('site creator preview', () => {
     expect(parseHostMessage({ type: 'SITE_PREVIEW_CREATED', detail: {} })).toBeNull();
   });
 });
+
+describe('page search', () => {
+  it('takes the term from the host up to its length limit', () => {
+    expect(parseHostMessage({ type: 'PAGE_SEARCH', term: 'Tempo', x: 1 })).toEqual({
+      type: 'PAGE_SEARCH',
+      term: 'Tempo',
+    });
+    expect(parseHostMessage({ type: 'PAGE_SEARCH', term: '' })).not.toBeNull();
+    expect(parseHostMessage({ type: 'PAGE_SEARCH', term: 'a'.repeat(201) })).toBeNull();
+    expect(parseHostMessage({ type: 'PAGE_SEARCH' })).toBeNull();
+  });
+
+  it('takes canSearch and the end of a search from the page', () => {
+    expect(parseWebViewMessage({ type: 'PAGE_SEARCH_END', x: 1 })).toEqual({
+      type: 'PAGE_SEARCH_END',
+    });
+    const state = { title: 'Sitzung', canEdit: false, canUndo: false, canRedo: false };
+    expect(parseWebViewMessage({ type: 'EDITOR_STATE', ...state, canSearch: true })).toMatchObject({
+      canSearch: true,
+    });
+    expect(
+      parseWebViewMessage({ type: 'EDITOR_STATE', ...state, canSearch: 'ja' })
+    ).not.toHaveProperty('canSearch');
+  });
+});

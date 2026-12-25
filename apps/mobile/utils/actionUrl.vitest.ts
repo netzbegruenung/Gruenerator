@@ -95,6 +95,20 @@ describe('actionUrlToRoute', () => {
   });
 });
 
+describe('actionUrlToRoute for Meetings', () => {
+  it('opens the list natively and one meeting in the web viewer', () => {
+    expect(actionUrlToRoute('/meetings')).toBe('/(focused)/meetings');
+    expect(actionUrlToRoute('/meetings/fraktion-abcd23')).toEqual({
+      pathname: '/(focused)/web-page',
+      params: { path: '/meetings/fraktion-abcd23', title: 'Meeting' },
+    });
+    expect(actionUrlToRoute('/meetings/fraktion-abcd23/pruefen')).toEqual({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/meetings/fraktion-abcd23/pruefen', title: 'Meeting' },
+    });
+  });
+});
+
 describe('actionUrlToRoute for projects', () => {
   it('maps legacy /gruppen/<id> links to the project screen', () => {
     expect(actionUrlToRoute('/gruppen/g1')).toEqual({

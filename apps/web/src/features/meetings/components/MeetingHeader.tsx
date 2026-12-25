@@ -4,10 +4,12 @@ import { cn, useIsMobile } from '@gruenerator/ui';
 import { PiArrowLeft, PiDotsThree, PiMagnifyingGlass, PiX } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { hasNativeEditorBar, useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
+import { isEmbedded } from '../../../utils/platform';
 import { formatDay, formatDuration } from '../formatMeeting';
 import { speakerName } from '../people';
 
-import { ActionMenu, type MenuAction } from './ActionMenu';
+import { ActionMenu, type MenuAction, toBarActions } from './ActionMenu';
 
 const PEOPLE_SHOWN = 4;
 const iconButton =
@@ -31,7 +33,9 @@ const initials = (name: string) =>
     .map((word) => [...word][0].toUpperCase())
     .join('');
 
+/** Not in the app: its bar above this page has the way out. */
 function BackLink() {
+  if (isEmbedded()) return null;
   return (
     <Link
       to="/meetings"
@@ -114,17 +118,37 @@ export function MeetingHeader(props: MeetingHeaderProps) {
     .filter(Boolean)
     .join(' · ');
   const actions: MenuAction[] = [
-    ...(isMobile ? [{ label: 'Teilen', run: onShare, opensDialog: true } as const] : []),
+    ...(isMobile || hasNativeEditorBar()
+      ? [{ label: 'Teilen', run: onShare, opensDialog: true } as const]
+      : []),
     { label: 'Auswertung bearbeiten', run: onReview },
     { label: 'Umbenennen', run: onRename, opensDialog: true },
     { label: 'In Projekt verschieben', run: onShare, opensDialog: true },
     { label: 'Löschen', run: onDelete, opensDialog: true },
   ];
 
+  const isInAppBar = useNativeEditorBar({
+    title: meeting.title,
+    // Renaming is an entry of the menu, as in the browser.
+    canEdit: false,
+    onRename: () => {},
+    onSearch: onTerm,
+    actions: meeting.isOwner ? toBarActions(actions) : [],
+  });
+
+  if (isInAppBar) {
+    return (
+      <header className="pt-3 pb-3">
+        <h1 className="sr-only">{meeting.title}</h1>
+        <p className="m-0 text-sm text-muted-foreground">{when}</p>
+      </header>
+    );
+  }
+
   if (isMobile) {
     return (
       <header className="sticky top-0 z-20 -mx-4 bg-background px-4 pb-3">
-        <div className="-mx-2.5 flex h-14 items-center gap-1">
+        <div className={cn('flex h-14 items-center gap-1', isEmbedded() ? '-mr-2.5' : '-mx-2.5')}>
           <BackLink />
           <div className="min-w-0 flex-1">
             <h1 className="m-0 truncate text-lg leading-tight font-semibold">{meeting.title}</h1>
@@ -147,7 +171,12 @@ export function MeetingHeader(props: MeetingHeaderProps) {
 
   return (
     <header className="pointer-events-none sticky top-0 z-20 grid grid-cols-[minmax(0,1fr)_minmax(180px,240px)_auto] lg:grid-cols-[minmax(0,1fr)_minmax(200px,520px)_minmax(0,1fr)] items-center gap-2.5 py-4 *:pointer-events-auto [.desktop-layout_&]:top-[var(--titlebar-height)]">
-      <FloatingPill className="h-[52px]! max-w-full justify-self-start rounded-full! pr-5! pl-1!">
+      <FloatingPill
+        className={cn(
+          'h-[52px]! max-w-full justify-self-start rounded-full! pr-5!',
+          isEmbedded() ? 'pl-5!' : 'pl-1!'
+        )}
+      >
         <BackLink />
         <div className="min-w-0">
           <h1 className="m-0 truncate font-body text-base leading-tight font-bold tracking-normal text-foreground">
