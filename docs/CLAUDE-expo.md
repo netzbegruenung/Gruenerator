@@ -108,6 +108,9 @@ Verbindlich für `apps/mobile`. Grundlage sind Apples HIG (Materials, Buttons, S
 - Titel kurz (HIG: unter 15 Zeichen, damit Platz für Bedienelemente bleibt), eine Zeile, gekürzt statt umbrochen.
 - Seiten-Suche ist eine Aktion dieser Leiste (siehe **Suche**), kein Feld im Inhalt. Geschobene Seiten nehmen die native Suche (`SubpageScreen` `search`: `integratedButton`, nicht in die untere Werkzeugleiste, damit sie dort sitzt, wo die Tab-Seiten ihre Lupe haben).
 - Eine geschobene Seite zeigt kein Profilmenü.
+- Eine Webseite eine Ebene unter einer nativen Liste (ein Meeting, eine Terminumfrage) öffnet als `/(focused)/web-page`: schiebt sich herein, Zurück-Pfeil, Randgeste. Editoren, Formulare und Seiten mit Ungespeichertem bleiben im `/(fullscreen)/web-viewer` mit ×. Welche Pfade geschoben werden, sagt `isPushedPage` (`services/webview/hostChrome.ts`). Titel, „…“-Menü und Teilen einer solchen Seite stehen in der nativen Leiste, nicht noch einmal auf der Seite: `headerKind` gibt `'page'` zurück, die Seite meldet sie mit `useNativeEditorBar` und lässt ihren eigenen Kopf weg, sobald der Hook `true` liefert. Ihre Suche ist die native (`onSearch`, Nachrichten `PAGE_SEARCH`/`PAGE_SEARCH_END`).
+- Zwei Ansichten desselben Bereichs (Meetings/Terminumfragen) wechselt ein Umschalter oben im Inhalt (`SegmentedControl variant="track"`), keine zweite Tab-Leiste unten.
+- **Tastatur in der WebView:** dort schrumpft `window.innerHeight` mit, und iOS schiebt die Seite hoch. Ein Sheet begrenzt seine Höhe deshalb mit `--mobile-keyboard-height`, nicht mit `--mobile-keyboard-offset` (`useMobileKeyboardOffset`).
 - Android 17 kennt neben der kleinen Leiste die flexiblen mittleren/großen Kopfleisten (Untertitel, zentriert möglich) und Scroll-Verhalten (einklappen und wiederkommen / einklappen bis ganz oben). iOS hat dafür den großen Titel, der beim Scrollen in die Leiste wandert.
 
 **Sheets und Dialoge**

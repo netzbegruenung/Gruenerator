@@ -48,8 +48,8 @@ describe('SchedulePollCard', () => {
     await render(<SchedulePollCard poll={poll} theme={lightTheme} />);
     await fireEvent.press(screen.getByText('Öffnen'));
     expect(mockPush).toHaveBeenCalledWith({
-      pathname: '/(fullscreen)/web-viewer',
-      params: { path: '/termine/abc123' },
+      pathname: '/(focused)/web-page',
+      params: { path: '/termine/abc123', title: 'Terminumfrage' },
     });
     await fireEvent.press(screen.getByText('Link kopieren'));
     expect(mockCopy).toHaveBeenCalledWith(link);

@@ -25,9 +25,9 @@ describe('TOOL_TILES', () => {
 });
 
 describe('toolTiles', () => {
-  it('shows Terminumfragen to instance admins only', () => {
-    expect(toolTiles({ isAdmin: true }).map((t) => t.id)).toContain('terminumfragen');
-    expect(toolTiles({ isAdmin: false }).map((t) => t.id)).not.toContain('terminumfragen');
+  it('shows Meetings to instance admins only', () => {
+    expect(toolTiles({ isAdmin: true }).map((t) => t.id)).toContain('meetings');
+    expect(toolTiles({ isAdmin: false }).map((t) => t.id)).not.toContain('meetings');
   });
 
   it('shows Sites to instance admins only', () => {

@@ -20,6 +20,7 @@ import {
   type EditorMenuAction,
   type EditorPrimaryAction,
   FILE_TRANSFER_CHUNK_MAX_BASE64_LENGTH,
+  PAGE_SEARCH_MAX_LENGTH,
   FILE_TRANSFER_MAX_BYTES,
   isSafeDownloadFilename,
   WEBVIEW_DOWNLOAD_MAX_BASE64_LENGTH,
@@ -206,7 +207,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
     if (!isTransferId(transferId)) return null;
     return { type, transferId };
   }
-  if (type === 'DICTATE_TOGGLE') return { type };
+  if (type === 'DICTATE_TOGGLE' || type === 'PAGE_SEARCH_END') return { type };
   if (type === 'PRESENTING' || type === 'CLOSE_HANDLER' || type === 'PAGE_CHROME') {
     const active = (candidate as { active?: unknown }).active;
     if (typeof active !== 'boolean') return null;
@@ -227,6 +228,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
     const canShare = (candidate as { canShare?: unknown }).canShare;
     const actions = parseEditorMenuActions((candidate as { actions?: unknown }).actions);
     const canDictate = (candidate as { canDictate?: unknown }).canDictate;
+    const canSearch = (candidate as { canSearch?: unknown }).canSearch;
     const primaryAction = parseEditorPrimaryAction(
       (candidate as { primaryAction?: unknown }).primaryAction
     );
@@ -241,6 +243,7 @@ export function parseWebViewMessage(raw: unknown): WebViewOutboundMessage | null
       ...(actions !== null && { actions }),
       ...(primaryAction !== null && { primaryAction }),
       ...(typeof canDictate === 'boolean' && { canDictate }),
+      ...(typeof canSearch === 'boolean' && { canSearch }),
     };
   }
   if (type === 'RENDER_HOST_READY') {
@@ -363,6 +366,11 @@ export function parseHostMessage(raw: unknown): WebViewInboundMessage | null {
     if (typeof text !== 'string' || text.trim().length === 0) return null;
     if (text.length > EDITOR_INSERT_TEXT_MAX_LENGTH) return null;
     return { type: 'EDITOR_INSERT_TEXT', text };
+  }
+  if (type === 'PAGE_SEARCH') {
+    const term = (candidate as { term?: unknown }).term;
+    if (typeof term !== 'string' || term.length > PAGE_SEARCH_MAX_LENGTH) return null;
+    return { type, term };
   }
   if (type === 'DICTATION_STATE') {
     const listening = (candidate as { listening?: unknown }).listening;

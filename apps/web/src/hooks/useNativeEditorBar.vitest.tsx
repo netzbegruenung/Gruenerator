@@ -4,6 +4,7 @@ import {
   HOST_CAPABILITY_EDITOR_DICTATION,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_PAGE_CHROME,
+  HOST_CAPABILITY_PAGE_SEARCH,
 } from '@gruenerator/shared';
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -173,6 +174,18 @@ describe('useNativeEditorBar', () => {
     expect(posted.at(-1)).toMatchObject({ canEdit: false, canUndo: false, canRedo: false });
     fromHost({ type: 'EDITOR_RENAME', title: 'Neu' });
     expect(options.onRename).not.toHaveBeenCalled();
+  });
+
+  it('offers search only to a host that draws it', () => {
+    const onSearch = vi.fn();
+    setup({ onSearch });
+    expect(posted.at(-1)).not.toHaveProperty('canSearch');
+
+    win[HOST_CAPABILITIES_GLOBAL] = [HOST_CAPABILITY_EDITOR_CHROME, HOST_CAPABILITY_PAGE_SEARCH];
+    setup({ onSearch });
+    expect(posted.at(-1)).toMatchObject({ canSearch: true });
+    fromHost({ type: 'PAGE_SEARCH', term: 'Tempo' });
+    expect(onSearch).toHaveBeenCalledWith('Tempo');
   });
 
   it('offers dictation only to a host that announced it, and only when editable', () => {

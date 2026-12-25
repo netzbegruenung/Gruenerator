@@ -39,8 +39,10 @@ export const EMBEDDABLE_PATH_PREFIXES: readonly string[] = [
   '/office/',
   // A Terminumfrage by its link token, opened from a project, the chat or the app's list.
   '/termine/',
-  // The form for a new one; it moves on to `/termine/:token` client-side. Whole path.
-  '/meetings/termine/neu',
+  // One meeting (`/meetings/:slug`, `/pruefen` below it) and the form for a new
+  // Terminumfrage (`/meetings/termine/neu`, moves on to `/termine/:token`
+  // client-side). The overview `/meetings` is the app's native screen and stays out.
+  '/meetings/',
   '/studio/canvas/',
   // Copies a Grünerator-Vorlage into a new canvas, then moves on to
   // `/studio/canvas/:id` client-side.

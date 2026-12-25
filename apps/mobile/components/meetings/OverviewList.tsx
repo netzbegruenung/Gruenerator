@@ -1,0 +1,169 @@
+import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { useFocusEffect } from 'expo-router';
+import { type ReactElement, type ReactNode, useCallback, useState } from 'react';
+import {
+  ActivityIndicator,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  View,
+} from 'react-native';
+
+import { useTheme } from '../../hooks/useTheme';
+import { colors, spacing, typography } from '../../theme';
+import { CONTENT_MAX_WIDTH } from '../../theme/layout';
+
+interface OverviewListProps<T> {
+  /** undefined: not loaded (yet). */
+  items: T[] | undefined;
+  isPending: boolean;
+  refetch: () => Promise<unknown>;
+  header: ReactElement;
+  /** Entries the server does not know yet, above the others. */
+  pending?: ReactNode;
+  row: (item: T) => ReactElement;
+  loadingLabel: string;
+  errorText: string;
+  emptyText: string;
+}
+
+/** One tab of the Meetings screen: loading, error, empty and pull to refresh. */
+export function OverviewList<T extends { id: string }>({
+  items,
+  isPending,
+  refetch,
+  header,
+  pending,
+  row,
+  loadingLabel,
+  errorText,
+  emptyText,
+}: OverviewListProps<T>) {
+  const theme = useTheme();
+  // An entry changes in the web viewer, which tells this screen nothing.
+  useFocusEffect(useCallback(() => void refetch(), [refetch]));
+  // Only for a pull: tied to every refetch, the spinner would push the list down on return.
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = () => {
+    setRefreshing(true);
+    void refetch().finally(() => setRefreshing(false));
+  };
+
+  return (
+    <FlatList
+      data={items ?? []}
+      keyExtractor={(item) => item.id}
+      renderItem={({ item }) => row(item)}
+      // iOS lays the header with its search over the page.
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.content}
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      onRefresh={handleRefresh}
+      refreshing={refreshing}
+      ItemSeparatorComponent={Separator}
+      ListHeaderComponent={
+        <>
+          <View style={styles.header}>{header}</View>
+          {pending}
+        </>
+      }
+      ListEmptyComponent={
+        isPending ? (
+          <ActivityIndicator accessibilityLabel={loadingLabel} style={styles.loading} />
+        ) : (
+          <Text style={[styles.message, { color: theme.textSecondary }]}>
+            {items ? emptyText : errorText}
+          </Text>
+        )
+      }
+    />
+  );
+}
+
+export function Separator() {
+  const theme = useTheme();
+  return <View style={[styles.separator, { backgroundColor: theme.border }]} />;
+}
+
+/** Red that reads as text on the page, in both modes. */
+export const useErrorColor = () =>
+  useColorScheme() === 'dark' ? colors.error[400] : colors.error[700];
+
+/** One entry: a title with lines below; without `onPress` there is nothing to open. */
+export function OverviewRow({
+  title,
+  onPress,
+  hint,
+  icon,
+  children,
+}: {
+  title: string;
+  onPress?: () => void;
+  /** For screen readers, where a press does not open the entry. */
+  hint?: string;
+  /** In place of the chevron: something is wrong with this entry. */
+  icon?: 'alert-circle-outline';
+  children: ReactNode;
+}) {
+  const theme = useTheme();
+  const errorColor = useErrorColor();
+  const text = (
+    <View style={styles.text}>
+      <Text style={[typography.bodyBold, { color: theme.text }]} numberOfLines={2}>
+        {title}
+      </Text>
+      {children}
+    </View>
+  );
+  if (!onPress) return <View style={styles.row}>{text}</View>;
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityHint={hint}
+      style={({ pressed }) => [styles.row, pressed && styles.pressed]}
+    >
+      {text}
+      <Ionicons
+        name={icon ?? 'chevron-forward'}
+        size={icon ? 22 : 18}
+        color={icon ? errorColor : theme.textSecondary}
+      />
+    </Pressable>
+  );
+}
+
+export function OverviewLine({ children, lines }: { children: ReactNode; lines?: number }) {
+  const theme = useTheme();
+  return (
+    <Text style={[typography.bodySmall, { color: theme.textSecondary }]} numberOfLines={lines}>
+      {children}
+    </Text>
+  );
+}
+
+const styles = StyleSheet.create({
+  content: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
+    padding: spacing.medium,
+    // Clear of Android's floating button.
+    paddingBottom: 96,
+  },
+  header: { paddingBottom: spacing.xsmall },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xsmall,
+    paddingVertical: spacing.medium,
+  },
+  pressed: { opacity: 0.7 },
+  text: { flex: 1, gap: 2 },
+  separator: { height: StyleSheet.hairlineWidth },
+  loading: { paddingTop: spacing.large },
+  message: { ...typography.body, textAlign: 'center', paddingTop: spacing.large },
+});

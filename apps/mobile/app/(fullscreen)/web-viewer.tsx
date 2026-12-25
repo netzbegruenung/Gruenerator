@@ -6,16 +6,19 @@ import {
   HOST_CAPABILITY_FILE_TRANSFER,
   HOST_CAPABILITY_PAGE_CHROME,
   HOST_CAPABILITY_PAGE_DICTATION,
+  HOST_CAPABILITY_PAGE_SEARCH,
   HOST_CAPABILITY_REQUEST_CLOSE,
   HOST_CAPABILITY_SHARE,
   hostCapabilitiesScript,
+  PAGE_SEARCH_MAX_LENGTH,
   parseWebViewMessage,
   type EditorCommand,
   type EditorMenuAction,
   type WebViewInboundMessage,
 } from '@gruenerator/shared';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useFocusEffect, useLocalSearchParams, useRouter, useSegments } from 'expo-router';
+import { useHeaderHeight } from 'expo-router/react-navigation';
 import * as ScreenOrientation from 'expo-screen-orientation';
 import { StatusBar } from 'expo-status-bar';
 import * as WebBrowser from 'expo-web-browser';
@@ -33,6 +36,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type SearchBarCommands } from 'react-native-screens';
 import { type WebViewMessageEvent } from 'react-native-webview';
 
 import { MenuActionSheet } from '../../components/chat/MenuActionSheet';
@@ -54,6 +58,7 @@ import {
   expectsPageChrome,
   fallbackTitle,
   headerKind,
+  hidesKeyboardBar,
   leaveAction,
   PAGE_READY_TIMEOUT_MS,
   pagePath,
@@ -82,6 +87,7 @@ const HOST_CAPABILITIES_SCRIPT = hostCapabilitiesScript([
   HOST_CAPABILITY_FILE_TRANSFER,
   HOST_CAPABILITY_PAGE_CHROME,
   HOST_CAPABILITY_PAGE_DICTATION,
+  HOST_CAPABILITY_PAGE_SEARCH,
 ]);
 
 /** How long hardware back waits for the page's `CLOSE`; its own flush bounds itself at 1 s. */
@@ -148,6 +154,7 @@ export default function WebViewerScreen() {
   const theme = isDark ? darkTheme : lightTheme;
   const { width: windowWidth } = useWindowDimensions();
   const webViewRef = useRef<WebView>(null);
+  const searchBar = useRef<SearchBarCommands>(null);
   /** Where the page is now; null until it reports its first navigation. */
   const [livePath, setLivePath] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -162,6 +169,7 @@ export default function WebViewerScreen() {
   /** The page reports that it still shows a placeholder; ours stays over it. */
   const [pageLoading, setPageLoading] = useState(false);
   const insets = useSafeAreaInsets();
+  const headerHeight = useHeaderHeight();
   const [renaming, setRenaming] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   /** Bumped to remount the WebView on a fresh handoff after its web process died. */
@@ -241,6 +249,8 @@ export default function WebViewerScreen() {
   // gets the plain bar: title and the way out.
   const shownPath = livePath ?? path ?? '';
   const goesBack = leaveAction(shownPath) === 'back';
+  // As `/(focused)/web-page`.
+  const isPushed = useSegments()[0] === '(focused)';
   const pageChromeExpected = expectsPageChrome(path ?? '', chrome);
   // Without the native bar the page's header, or the placeholder's, is the way out. The error
   // view has neither.
@@ -269,6 +279,12 @@ export default function WebViewerScreen() {
   }, [isListening, sendToPage]);
   const sendCommand = useCallback(
     (command: EditorCommand) => sendToPage({ type: 'EDITOR_COMMAND', command }),
+    [sendToPage]
+  );
+
+  const search = useCallback(
+    (text: string) =>
+      sendToPage({ type: 'PAGE_SEARCH', term: text.slice(0, PAGE_SEARCH_MAX_LENGTH) }),
     [sendToPage]
   );
 
@@ -404,6 +420,10 @@ export default function WebViewerScreen() {
         dictate();
         return;
       }
+      if (message.type === 'PAGE_SEARCH_END') {
+        searchBar.current?.cancelSearch();
+        return;
+      }
       if (message.type === 'EDITOR_STATE') {
         const { type: _type, ...state } = message;
         setEditorBar(state);
@@ -507,6 +527,10 @@ export default function WebViewerScreen() {
           headerStyle: { backgroundColor: theme.background },
           title: barTitle,
           headerBackVisible: false,
+          // The swipe asks nobody: only where the page has nothing left to save.
+          ...(isPushed && { gestureEnabled: goesBack }),
+          // The leading button is drawn below; the stack would add its own.
+          headerLeft: undefined,
           headerTitle: ({ children }) => (
             <Pressable
               onPress={() => setRenaming(true)}
@@ -521,6 +545,18 @@ export default function WebViewerScreen() {
               </Text>
             </Pressable>
           ),
+          headerSearchBarOptions: bar.search
+            ? {
+                ref: searchBar,
+                placeholder: 'Suchen',
+                placement: 'integratedButton',
+                allowToolbarIntegration: false,
+                hideWhenScrolling: false,
+                obscureBackground: false,
+                onChangeText: (event) => search(event.nativeEvent.text),
+                onCancelButtonPress: () => search(''),
+              }
+            : undefined,
           // iOS gets real bar button items with SF Symbols (below); the
           // Android toolbar takes image icons only, so it keeps views.
           ...(process.env.EXPO_OS === 'android' && {
@@ -650,7 +686,14 @@ export default function WebViewerScreen() {
         // skeleton starts below the bar like the page will. Without the bar
         // (`PAGE_CHROME`) the box starts below the status bar instead: a margin, since the
         // absolute overlay ignores a padding.
-        <View style={[styles.webview, ownHeader && !presenting && { marginTop: insets.top }]}>
+        // With a search iOS lays the bar over the page, opaque or not.
+        <View
+          style={[
+            styles.webview,
+            ownHeader && !presenting && { marginTop: insets.top },
+            Platform.OS === 'ios' && bar.search && { marginTop: headerHeight },
+          ]}
+        >
           {targetUrl !== null && (
             <WebView
               key={attempt}
@@ -679,7 +722,9 @@ export default function WebViewerScreen() {
               // the bar follows. Only an opened path's own pages get here, see the gate below.
               onNavigationStateChange={(nav) => {
                 const shown = pagePath(nav.url, WEB_ORIGIN);
-                if (shown) setLivePath(shown);
+                if (!shown) return;
+                if (shown !== livePath) closeRequest.onPageMoved();
+                setLivePath(shown);
               }}
               // The OS killed the page's web process (memory pressure); without
               // a reload the view stays blank and unresponsive.
@@ -727,6 +772,7 @@ export default function WebViewerScreen() {
               // nothing can be typed. Everything this screen shows is an editor,
               // so the default is wrong here.
               keyboardDisplayRequiresUserAction={false}
+              hideKeyboardAccessoryView={hidesKeyboardBar(shownPath)}
             />
           )}
           {(loading || awaitingPage) && (

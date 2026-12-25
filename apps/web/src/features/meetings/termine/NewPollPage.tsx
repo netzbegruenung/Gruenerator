@@ -2,6 +2,7 @@ import { useNavigate } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
+import { useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { messageOf } from '../useMeetings';
 
 import { pollPath } from './paths';
@@ -10,12 +11,18 @@ import { toSlots } from './slots';
 import { formPage } from './styles';
 import { useCreatePoll } from './usePolls';
 
+const TITLE = 'Neue Terminumfrage';
+const BAR = { title: TITLE, canEdit: false, onRename: () => {} };
+
 function NewPollPage() {
   const navigate = useNavigate();
   const create = useCreatePoll();
+  const isInAppBar = useNativeEditorBar(BAR);
   return (
     <PageContainer bgClassName="bg-background" className={formPage}>
-      <h1 className="mt-0 mb-6 text-[28px] leading-tight font-medium">Neue Terminumfrage</h1>
+      <h1 className={isInAppBar ? 'sr-only' : 'mt-0 mb-6 text-[28px] leading-tight font-medium'}>
+        {TITLE}
+      </h1>
       <PollForm
         initialFields={EMPTY_FIELDS}
         initialRows={[]}
@@ -33,4 +40,4 @@ function NewPollPage() {
   );
 }
 
-export default withAuthRequired(NewPollPage, { title: 'Neue Terminumfrage' });
+export default withAuthRequired(NewPollPage, { title: TITLE });

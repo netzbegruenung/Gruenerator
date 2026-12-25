@@ -27,10 +27,11 @@ import { PiDotsThree } from 'react-icons/pi';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
+import { hasNativeEditorBar, useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../../stores/authStore';
 import { buildLoginUrl } from '../../../utils/authRedirect';
 import { isEmbedded } from '../../../utils/platform';
-import { ActionMenu } from '../components/ActionMenu';
+import { ActionMenu, type MenuAction, toBarActions } from '../components/ActionMenu';
 import { ErrorText } from '../components/ErrorText';
 import { messageOf } from '../useMeetings';
 
@@ -49,6 +50,15 @@ import { VoteLegend } from './VoteButtons';
 type Manage = NonNullable<SchedulePoll['manage']>;
 
 const showError = (error: Error) => toast.error(messageOf(error));
+
+/** Changing the title is part of „Bearbeiten“, not of the app's bar. */
+const onRename = () => {};
+
+/** For who only answers: the app's bar shows the title, and nothing to do. */
+function TitleInAppBar({ title }: { title: string }) {
+  useNativeEditorBar({ title, canEdit: false, onRename });
+  return null;
+}
 
 /** Memoized: nothing here depends on the answer someone is choosing below. */
 const OwnerActions = memo(function OwnerActions({
@@ -95,30 +105,35 @@ const OwnerActions = memo(function OwnerActions({
       change.mutate({ kind: 'removeAnswer', answerId: who.id }, { onError: showError });
   };
 
+  const actions: MenuAction[] = [
+    { label: 'Bearbeiten', run: () => void navigate(editPollPath(token)) },
+    ...(poll.answerCount > 0
+      ? [{ label: 'Antworten verwalten', run: () => setManaging(true), opensDialog: true } as const]
+      : []),
+    { label: 'Löschen', run: () => void handleDelete(), opensDialog: true },
+  ];
+  const isInAppBar = useNativeEditorBar({
+    title: poll.title,
+    canEdit: false,
+    onRename,
+    onShare: () => setShareOpen(true),
+    actions: toBarActions(actions),
+  });
+
   return (
-    <div className="flex shrink-0 items-center gap-1">
-      <Button variant="brand-outline" className="h-11" onClick={() => setShareOpen(true)}>
-        Teilen
-      </Button>
-      <ActionMenu
-        actions={[
-          { label: 'Bearbeiten', run: () => void navigate(editPollPath(token)) },
-          ...(poll.answerCount > 0
-            ? [
-                {
-                  label: 'Antworten verwalten',
-                  run: () => setManaging(true),
-                  opensDialog: true as const,
-                },
-              ]
-            : []),
-          { label: 'Löschen', run: () => void handleDelete(), opensDialog: true },
-        ]}
-      >
-        <Button variant="ghost" size="icon" className="size-11 rounded-full" aria-label="Mehr">
-          <PiDotsThree aria-hidden className="size-7" />
-        </Button>
-      </ActionMenu>
+    <>
+      {!isInAppBar && (
+        <div className="flex shrink-0 items-center gap-1">
+          <Button variant="brand-outline" className="h-11" onClick={() => setShareOpen(true)}>
+            Teilen
+          </Button>
+          <ActionMenu actions={actions}>
+            <Button variant="ghost" size="icon" className="size-11 rounded-full" aria-label="Mehr">
+              <PiDotsThree aria-hidden className="size-7" />
+            </Button>
+          </ActionMenu>
+        </div>
+      )}
       {params.has('teilen') && (
         <SharePollDialog
           poll={poll}
@@ -134,7 +149,7 @@ const OwnerActions = memo(function OwnerActions({
           onClose={() => setManaging(false)}
         />
       )}
-    </div>
+    </>
   );
 });
 
@@ -201,7 +216,15 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
     <>
       <header className="mb-6 flex items-start gap-3 max-md:flex-col max-md:gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="m-0 text-[28px] leading-tight font-medium break-words">{poll.title}</h1>
+          <h1
+            className={
+              hasNativeEditorBar()
+                ? 'sr-only'
+                : 'm-0 text-[28px] leading-tight font-medium break-words'
+            }
+          >
+            {poll.title}
+          </h1>
           <p className="m-0 mt-1 break-words text-muted-foreground">
             {[
               `Von ${poll.ownerName}`,
@@ -215,7 +238,11 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
             <p className="m-0 mt-3 break-words whitespace-pre-wrap">{poll.description}</p>
           )}
         </div>
-        {poll.manage && <OwnerActions poll={poll} manage={poll.manage} token={token} />}
+        {poll.manage ? (
+          <OwnerActions poll={poll} manage={poll.manage} token={token} />
+        ) : (
+          <TitleInAppBar title={poll.title} />
+        )}
       </header>
 
       {chosen && (

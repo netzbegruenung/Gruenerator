@@ -65,8 +65,15 @@ export function pagePath(url: string, origin: string): string | null {
   }
 }
 
-/** The editor bar for an editor, the plain bar (title and close) for anything else. */
-export type HeaderKind = 'editor' | 'plain';
+/**
+ * The editor bar for an editor, the plain bar (title and close) for anything else. `page` is a
+ * page that reports to the bar as an editor does, but has no undo: nothing shows until it reports.
+ */
+export type HeaderKind = 'editor' | 'page' | 'plain';
+
+/** One meeting or one Terminumfrage, and the pages to review and edit them (`useNativeEditorBar`). */
+const REPORTING_PAGE =
+  /^\/(?:meetings\/[^/?#]+(?:\/pruefen)?|termine\/[^/?#]+(?:\/bearbeiten)?)\/?(?:[?#]|$)/;
 
 /**
  * Which bar the host draws for this path. Takes the raw `path` param — the
@@ -74,7 +81,8 @@ export type HeaderKind = 'editor' | 'plain';
  * is judged by `/boards/abc`.
  */
 export function headerKind(path: string): HeaderKind {
-  return selfChromedPrefix(path) === null ? 'plain' : 'editor';
+  if (selfChromedPrefix(path) !== null) return 'editor';
+  return REPORTING_PAGE.test(path) ? 'page' : 'plain';
 }
 
 /**
@@ -97,8 +105,9 @@ export const PAGE_READY_TIMEOUT_MS = 10_000;
  * How the bar's leading button leaves: a back arrow where the page was opened
  * from a native screen it belongs to, a close button everywhere else.
  *
- * The Sites pages are pushed from the native Sites screen, so leaving them is
- * going back to it; the other surfaces open over whatever started them.
+ * The Sites pages are pushed from the native Sites screen, and a meeting or a
+ * Terminumfrage from the native list (`isPushedPage`), so leaving them is going
+ * back to it; the other surfaces open over whatever started them.
  */
 export type LeaveAction = 'back' | 'close';
 
@@ -106,7 +115,26 @@ const BACK_PATH_PREFIXES: readonly string[] = ['/sites/'];
 
 export function leaveAction(path: string): LeaveAction {
   const pathname = path.split('?')[0] ?? '';
-  return BACK_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix)) ? 'back' : 'close';
+  return isPushedPage(path) || BACK_PATH_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+    ? 'back'
+    : 'close';
+}
+
+/**
+ * One meeting or one Terminumfrage: opened as a pushed page (`/(focused)/web-page`).
+ * Not what lies below them: reviewing and editing are tasks of their own, with a
+ * close button and without the edge swipe, which would skip saving the rest.
+ */
+export function isPushedPage(path: string): boolean {
+  return /^\/(?:meetings|termine)\/[^/?#]+\/?(?:[?#]|$)/.test(path);
+}
+
+/**
+ * One meeting: its only text field is the chat's. There the bar iOS puts over the keyboard
+ * (previous, next, done) leads nowhere and takes room from the conversation.
+ */
+export function hidesKeyboardBar(path: string): boolean {
+  return path.startsWith('/meetings/') && isPushedPage(path);
 }
 
 /**

@@ -55,6 +55,8 @@ export function createCloseRequest({ close, timeoutMs }: { close: () => void; ti
       timer = setTimeout(finish, timeoutMs);
       return true;
     },
+    /** The page answered by going back to the page before it: nothing closes. */
+    onPageMoved: cancelTimer,
     /** The page's `CLOSE`. */
     onPageClose: finish,
     dispose: cancelTimer,
