@@ -27,6 +27,14 @@ describe('translation XML', () => {
     ).toBe('## Title\n\n- one\n- two');
   });
 
+  it('keeps bold when a blank moved into it', () => {
+    expect(
+      textFromXml('rich', 'Ich will **mehr** für alle.', [
+        '<x id="0">I want</x><x id="1"> more </x><x id="2">for all.</x>',
+      ])
+    ).toBe('I want **more** for all.');
+  });
+
   it('gives up on a text whose link or words got lost', () => {
     const source = 'Lies [das](https://gruene.de)';
     expect(textFromXml('rich', source, ['<x id="0">Read</x>'])).toBeNull();
