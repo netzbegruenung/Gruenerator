@@ -144,6 +144,11 @@ export function SiteSidebarPanel() {
     if (selectionGone) select(null);
   }, [selectionGone, select]);
 
+  // Back from Mollie or from the renewal notice (`?domain=…`): straight to the domain settings.
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).has('domain')) openTab('einstellungen');
+  }, [openTab]);
+
   const selectBlock = (blockId: string) => {
     select({ blockId, itemId: null, path: null });
     revealBlock(blockId);

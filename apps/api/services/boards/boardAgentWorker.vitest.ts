@@ -27,7 +27,7 @@ vi.mock('./agentTaskService.js', () => ({
   taskGraphContext: vi.fn(),
 }));
 vi.mock('./agentFlow/index.js', () => ({ runFlow: mocks.runFlow }));
-vi.mock('../../routes/boards/boardAccess.js', () => ({ checkBoardAccess: mocks.checkBoardAccess }));
+vi.mock('./boardAccess.js', () => ({ checkBoardAccess: mocks.checkBoardAccess }));
 vi.mock('../../middleware/requireAiConsent.js', () => ({ hasAiConsent: async () => true }));
 vi.mock('../../routes/chat/services/agenticLoop/runHeadlessAgenticTurn.js', () => ({
   runHeadlessAgenticTurn: vi.fn(),

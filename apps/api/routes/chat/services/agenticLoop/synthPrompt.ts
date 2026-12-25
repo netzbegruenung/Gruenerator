@@ -14,10 +14,10 @@ import {
   NO_PHANTOM_ACTION_RULE,
 } from '../../../../agents/langgraph/ChatGraph/nodes/artifactInventory.js';
 import { sourceLinkRule } from '../../../../agents/langgraph/ChatGraph/nodes/sourceLinkRule.js';
+import { withInstructionHierarchy } from '../../../../services/ai/untrustedContent.js';
 import { TABELLE_AUSWERTEN_TOOL } from '../../agents/tabelleAuswertenTool.js';
 import { offerNote } from '../artifactOffer.js';
 import { lastUserText } from '../messageHelpers.js';
-import { withInstructionHierarchy } from '../untrustedContent.js';
 
 import { ARTIFACT_TOOL_NAMES, buildArtifactNotes } from './artifactNotes.js';
 import { buildUncoveredTermNote } from './questionTermCoverage.js';

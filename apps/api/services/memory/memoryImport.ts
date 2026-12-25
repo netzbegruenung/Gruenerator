@@ -24,8 +24,8 @@ import {
 } from '@gruenerator/contracts';
 import { z } from 'zod';
 
-import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
 import { aiObject, type AiObjectCall, type StructuredResult } from '../ai/generate.js';
+import { embedUntrusted } from '../ai/untrustedContent.js';
 
 import { collectChatHistory, type ChatHistoryMaterial } from './chatHistorySource.js';
 import {

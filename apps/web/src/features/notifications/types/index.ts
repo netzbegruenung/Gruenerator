@@ -4,6 +4,7 @@ import {
   CloudDownload,
   FileText,
   Flag,
+  Globe,
   Heart,
   LayoutDashboard,
   LifeBuoy,
@@ -258,6 +259,13 @@ export const NOTIFICATION_TYPES: Record<string, NotificationTypeConfig> = {
     group: 'system',
     subtypes: ['support_reply', 'support_message'],
     actions: (ctx) => [openLinkAction('Chat öffnen')(ctx)],
+  },
+  site_domain_renewal: {
+    label: 'Domain verlängern',
+    description: 'Wenn eine gekaufte Domain deiner Website verlängert werden muss',
+    icon: Globe,
+    group: 'attention',
+    actions: (ctx) => [openLinkAction('Website öffnen')(ctx)],
   },
   daily_briefing: {
     label: 'Tagesbriefing',

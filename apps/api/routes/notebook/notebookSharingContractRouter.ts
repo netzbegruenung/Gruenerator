@@ -21,11 +21,10 @@ import {
   GroupShareForbiddenError,
   removeGroupShare,
 } from '../../services/groups/groupShareWriter.js';
+import { checkNotebookAccess } from '../../services/notebook/notebookAccess.js';
 import { applyNotebookVisibility } from '../../services/notebook/notebookVisibility.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { checkNotebookAccess } from './notebookAccess.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { Application, Request } from 'express';

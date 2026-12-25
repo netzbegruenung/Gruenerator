@@ -4,7 +4,7 @@
  * lookup already returns the full row. `readNotebookWithAccess` hands the row
  * it read back to the caller and skips the read when given one.
  *
- * Run: `pnpm --filter @gruenerator/api exec vitest run routes/notebook/notebookAccess.vitest.ts`
+ * Run: `pnpm --filter @gruenerator/api exec vitest run services/notebook/notebookAccess.vitest.ts`
  */
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';

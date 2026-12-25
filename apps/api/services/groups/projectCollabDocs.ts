@@ -15,7 +15,7 @@
  * fallen heraus (`deleted_at` UND `is_deleted`, siehe CLAUDE.md „Papierkorb").
  */
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
+import { embedUntrusted } from '../ai/untrustedContent.js';
 
 import { projectThreadScopeSql } from './projectThreadScope.js';
 

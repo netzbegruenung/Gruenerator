@@ -21,7 +21,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
 vi.mock('../../database/services/DrizzleService.js', () => ({ getDrizzleInstance: vi.fn() }));
-vi.mock('./boardAccess.js', () => ({ checkBoardAccess }));
+vi.mock('../../services/boards/boardAccess.js', () => ({ checkBoardAccess }));
 vi.mock('../../services/entityReactions/EntityReactionsService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
   addReaction,

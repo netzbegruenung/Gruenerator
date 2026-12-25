@@ -62,6 +62,7 @@ import {
   type ForbiddableArtifact,
 } from '../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { checkBoardAccess } from '../../../services/boards/boardAccess.js';
 import {
   BoardCommentError,
   createBoardComment,
@@ -102,7 +103,6 @@ import { getReelTranscript, reelUrl, searchReels } from '../../../services/subti
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
 import { isUuid } from '../../../utils/params.js';
 import { formatShortGermanDate } from '../../../utils/stringUtils.js';
-import { checkBoardAccess } from '../../boards/boardAccess.js';
 import { OFFICE_SUBTYPES } from '../../docs/constants.js';
 import {
   listUserDocuments,

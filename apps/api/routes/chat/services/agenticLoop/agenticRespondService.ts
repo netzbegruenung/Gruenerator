@@ -17,6 +17,7 @@ import { type ModelMessage } from 'ai';
 import { knownArtifactRefs } from '../../../../agents/langgraph/ChatGraph/nodes/artifactInventory.js';
 import { forbidsNewResearch } from '../../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
 import { promptCacheKeyForThread } from '../../../../services/ai/promptCacheKey.js';
+import { withInstructionHierarchy } from '../../../../services/ai/untrustedContent.js';
 import { buildGlossaryVocabularyNote } from '../../../../services/chat/productGlossary.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { type McpCatalog, withoutHiddenMcpTools } from '../../agents/mcpCatalog.js';
@@ -39,7 +40,6 @@ import { type SSEWriter } from '../sseHelpers.js';
 import { type ThreadToolHistory } from '../threadPersistenceService.js';
 import { resolveAbortOutcome, WRAP_UP_NOTE } from '../turnAbortOutcome.js';
 import { turnMaterialChars } from '../turnMaterial.js';
-import { withInstructionHierarchy } from '../untrustedContent.js';
 
 import { approvalGateEnabled } from './approvalPolicy.js';
 import {

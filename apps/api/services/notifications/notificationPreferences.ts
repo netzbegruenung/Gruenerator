@@ -92,6 +92,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   support_reply: 1,
   // Ein Chatbot braucht die Inhaber*in (Tageslimit, viele Daumen runter); höchstens einmal am Tag.
   chatbot_attention: 2,
+  // Money and a domain at stake: without it the domain is cancelled. Always, with email.
+  site_domain_renewal: 1,
 };
 
 export type NotificationLevel = 'low' | 'medium' | 'high';

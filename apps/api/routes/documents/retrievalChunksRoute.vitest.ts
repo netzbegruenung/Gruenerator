@@ -34,7 +34,7 @@ vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
 vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query: dbQuery }),
 }));
-vi.mock('../notebook/notebookAccess.js', () => ({ checkNotebookAccess }));
+vi.mock('../../services/notebook/notebookAccess.js', () => ({ checkNotebookAccess }));
 vi.mock('./helpers.js', () => ({ enrichDocumentWithPreview: vi.fn() }));
 const findSystemPdfSource = vi.fn();
 vi.mock('../../services/notebook/systemOriginals.js', () => ({

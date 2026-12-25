@@ -62,7 +62,7 @@ vi.mock('../../services/notifications/NotificationService.js', () => ({
 vi.mock('../../services/user/ProfileService.js', () => ({
   getProfileService: vi.fn(),
 }));
-vi.mock('./notebookAccess.js', () => ({
+vi.mock('../../services/notebook/notebookAccess.js', () => ({
   readNotebookWithAccess: vi.fn(),
   requireNotebookEdit: vi.fn(),
   requireNotebookOwner: vi.fn(),
