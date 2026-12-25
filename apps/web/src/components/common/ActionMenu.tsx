@@ -2,7 +2,7 @@ import { PillMenuContent, PillMenuItem } from '@gruenerator/shared/components/Ed
 import { DropdownMenu, DropdownMenuTrigger } from '@gruenerator/ui';
 import { useRef, type ReactNode } from 'react';
 
-import { type NativeEditorBarAction } from '../../../hooks/useNativeEditorBar';
+import { type NativeEditorBarAction } from '../../hooks/useNativeEditorBar';
 
 export interface MenuAction {
   label: string;

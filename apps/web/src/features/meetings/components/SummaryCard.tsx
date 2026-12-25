@@ -3,9 +3,8 @@ import { toast, useAnnouncement, WidgetCard, widgetAction } from '@gruenerator/u
 import { PiTextAlignLeft } from 'react-icons/pi';
 import { useNavigate } from 'react-router-dom';
 
+import { ActionMenu } from '../../../components/common/ActionMenu';
 import { messageOf, useCreateProtokoll } from '../useMeetings';
-
-import { ActionMenu } from './ActionMenu';
 
 export function SummaryCard({ meeting }: { meeting: Meeting }) {
   const navigate = useNavigate();

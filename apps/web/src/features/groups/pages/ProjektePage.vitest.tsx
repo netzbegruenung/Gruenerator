@@ -13,7 +13,7 @@ import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 import ProjektePage from './ProjektePage';
 
-import { renderWithProviders, screen } from '@/test-utils';
+import { renderWithProviders, screen, within } from '@/test-utils';
 
 const EMPTY_TEXT = /Noch keine Projekte vorhanden/;
 
@@ -31,18 +31,18 @@ vi.mock('../hooks/useGroups', async (importOriginal) => ({
 // handeln.
 vi.mock('../components/PublicGroupsSection', () => ({ default: () => null }));
 // Die Rezepte darunter ebenso: eigene Abfragen, hier nicht die Frage.
-vi.mock('../components/ProjekteRecipesSection', () => ({ ProjekteRecipesSection: () => null }));
-vi.mock('../components/ProjekteRecentSection', () => ({ ProjekteRecentSection: () => null }));
-vi.mock('../components/ProjekteNotebooksSection', () => ({
-  ProjekteNotebooksSection: () => null,
+const others = vi.hoisted(() => ({ entries: [] as unknown[], note: '', isPending: false }));
+vi.mock('../components/recipeEntries', () => ({ useRecipeEntries: () => others }));
+vi.mock('../components/notebookEntries', () => ({ useNotebookEntries: () => others }));
+vi.mock('../components/recentEntries', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  useRecentEntries: () => [],
 }));
 
 vi.mock('../../usage/useItemUsage', () => ({
   useItemUsage: () => ({ data: {} }),
   useRecordItemUsage: () => {},
 }));
-
-vi.mock('@/hooks/useFirstName', () => ({ useFirstName: () => null }));
 
 vi.mock('@/stores/authStore', () => ({
   useAuthStore: (selector: (s: unknown) => unknown) => selector({ user: { id: 'u1' } }),
@@ -141,7 +141,9 @@ describe('ProjektePage — Archiv', () => {
         ],
       })
     );
-    const { container } = renderWithProviders(<ProjektePage />);
+    const { container } = renderWithProviders(<ProjektePage />, {
+      route: '/projekte?tab=projekte',
+    });
     const details = container.querySelector('details');
     expect(details).not.toBeNull();
     expect(details).not.toHaveAttribute('open');
@@ -160,6 +162,39 @@ describe('ProjektePage — Archiv', () => {
     );
     renderWithProviders(<ProjektePage />);
     expect(screen.queryByText(EMPTY_TEXT)).not.toBeInTheDocument();
+  });
+});
+
+describe('ProjektePage — Suche', () => {
+  const projekte = [
+    { id: 'g1', name: 'Wahlkampf', role: 'admin', isAdmin: true },
+    {
+      id: 'g2',
+      name: 'Haushalt',
+      role: 'admin',
+      isAdmin: true,
+      archived_at: '2026-11-22T10:00:00Z',
+    },
+  ];
+
+  it('findet auch Archiviertes und lässt weg, was nicht passt', async () => {
+    useGroups.mockReturnValue(groupsResult({ userGroups: projekte }));
+    const { user } = renderWithProviders(<ProjektePage />);
+    await user.type(screen.getByRole('searchbox'), 'haus');
+    expect(await screen.findByRole('link', { name: 'Haushalt' })).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Wahlkampf' })).not.toBeInTheDocument();
+  });
+
+  // Ein Chat-Prompt im Suchfeld wurde früher per Enter zum Projekt (#3498).
+  it('legt ohne Treffer erst auf den Knopf hin ein Projekt mit diesem Namen an', async () => {
+    useGroups.mockReturnValue(groupsResult({ userGroups: projekte }));
+    const { user } = renderWithProviders(<ProjektePage />);
+    await user.type(screen.getByRole('searchbox'), 'OV Kommunikation{Enter}');
+    const create = await screen.findByRole('button', { name: /als Projekt anlegen/ });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    await user.click(create);
+    const dialog = await screen.findByRole('dialog', { name: 'Neues Projekt' });
+    expect(within(dialog).getByDisplayValue('OV Kommunikation')).toBeInTheDocument();
   });
 });
 

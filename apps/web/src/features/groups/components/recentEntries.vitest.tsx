@@ -3,7 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { renderWithProviders } from '../../../test-utils';
 
-import { ProjekteRecentSection } from './ProjekteRecentSection';
+import { ProjekteEntries } from './ProjekteEntries';
+import { useRecentEntries } from './recentEntries';
 
 import type { GroupSummary } from '@gruenerator/shared/groups';
 
@@ -13,17 +14,17 @@ vi.mock('../../usage/useItemUsage', () => ({
   useItemUsage: (type: string) => ({ data: usage[type] ?? {} }),
 }));
 
-vi.mock('./ProjekteNotebooksSection', () => ({
+vi.mock('./notebookEntries', () => ({
   useMyNotebooks: () => ({
     own: [{ id: 'nb-1', name: 'Haushalt' }],
     shared: [{ id: 'nb-2', name: 'Nie geöffnet' }],
     loading: false,
     failed: false,
   }),
-  NotebookCard: ({ collection }: { collection: { name: string } }) => (
+  NotebookRow: ({ collection }: { collection: { name: string } }) => (
     <a href="#nb">{collection.name}</a>
   ),
-  SystemNotebookCard: ({ entry }: { entry: { title: string } }) => (
+  SystemNotebookRow: ({ entry }: { entry: { title: string } }) => (
     <a href="#system">{entry.title}</a>
   ),
 }));
@@ -43,7 +44,19 @@ const projekt = (id: string, name: string): GroupSummary => ({
   group_type: 'standard',
 });
 
-describe('ProjekteRecentSection', () => {
+function Recent({ projekte }: { projekte: GroupSummary[] }) {
+  return (
+    <ProjekteEntries
+      entries={useRecentEntries(projekte)}
+      search=""
+      isPending={false}
+      note="Nichts"
+      isMixed
+    />
+  );
+}
+
+describe('useRecentEntries', () => {
   beforeEach(() => {
     for (const key of Object.keys(usage)) delete usage[key];
   });
@@ -55,9 +68,7 @@ describe('ProjekteRecentSection', () => {
     };
     usage.notebook = { 'nb-1': { useCount: 2, lastUsedAt: '2026-11-21T10:00:00Z' } };
     renderWithProviders(
-      <ProjekteRecentSection
-        projekte={[projekt('a', 'Alt'), projekt('b', 'Neu'), projekt('c', 'Unbenutzt')]}
-      />
+      <Recent projekte={[projekt('a', 'Alt'), projekt('b', 'Neu'), projekt('c', 'Unbenutzt')]} />
     );
     const names = screen.getAllByRole('link').map((l) => l.textContent ?? '');
     expect(names).toHaveLength(3);
@@ -73,7 +84,7 @@ describe('ProjekteRecentSection', () => {
       'bayern-notebook': { useCount: 1, lastUsedAt: '2026-11-23T10:00:00Z' },
       'nb-1': { useCount: 2, lastUsedAt: '2026-11-21T10:00:00Z' },
     };
-    renderWithProviders(<ProjekteRecentSection projekte={[]} />);
+    renderWithProviders(<Recent projekte={[]} />);
     const names = screen.getAllByRole('link').map((l) => l.textContent ?? '');
     expect(names).toHaveLength(2);
     expect(names[0]).toMatch(/Bayern/);
@@ -81,10 +92,8 @@ describe('ProjekteRecentSection', () => {
     expect(screen.queryByText(/Hessen/)).not.toBeInTheDocument();
   });
 
-  it('renders nothing without any usage', () => {
-    const { container } = renderWithProviders(
-      <ProjekteRecentSection projekte={[projekt('a', 'Alt')]} />
-    );
-    expect(container).toBeEmptyDOMElement();
+  it('lists nothing without any usage', () => {
+    renderWithProviders(<Recent projekte={[projekt('a', 'Alt')]} />);
+    expect(screen.getByText('Nichts')).toBeInTheDocument();
   });
 });

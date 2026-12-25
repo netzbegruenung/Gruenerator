@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../test-utils';
 
-import { NotebookCard, ProjekteNotebooksSection } from './ProjekteNotebooksSection';
+import { NotebookRow, useNotebookEntries } from './notebookEntries';
+import { ProjekteEntries } from './ProjekteEntries';
 
 import type { NotebookCollection } from '@/types/notebook';
 
@@ -57,9 +58,13 @@ vi.mock('@gruenerator/shared/marketplace', async (importOriginal) => ({
   useMarketplaceKind: () => ({ items: savedItems, isLoading: false }),
 }));
 
-describe('ProjekteNotebooksSection', () => {
+function Notebooks() {
+  return <ProjekteEntries {...useNotebookEntries()} search="" />;
+}
+
+describe('useNotebookEntries', () => {
   it('lists notebooks saved in the marketplace next to the own ones, once each', () => {
-    renderWithProviders(<ProjekteNotebooksSection />);
+    renderWithProviders(<Notebooks />);
     expect(screen.getByRole('link', { name: /Verkehrswende/ })).toHaveAttribute(
       'href',
       '/notebooks/verkehrswende-abc123'
@@ -70,7 +75,7 @@ describe('ProjekteNotebooksSection', () => {
 
   it('adds the Landesverband notebook of a matching role, once', () => {
     lv.ids = ['berlin'];
-    renderWithProviders(<ProjekteNotebooksSection />);
+    renderWithProviders(<Notebooks />);
     expect(screen.getAllByText(/^Dein Landesverband/)).toHaveLength(1);
     // The saved copy of the same notebook would carry a bare „Gemerkt".
     expect(screen.queryByText('Gemerkt')).not.toBeInTheDocument();
@@ -79,13 +84,13 @@ describe('ProjekteNotebooksSection', () => {
 
   it('adds no Landesverband notebook without a matching role', () => {
     lv.ids = [];
-    renderWithProviders(<ProjekteNotebooksSection />);
+    renderWithProviders(<Notebooks />);
     expect(screen.queryByText(/^Dein Landesverband/)).not.toBeInTheDocument();
     lv.ids = null;
   });
 
   it('offers unsaving, and no sidebar favourite for a public saved notebook', async () => {
-    const { user } = renderWithProviders(<ProjekteNotebooksSection />);
+    const { user } = renderWithProviders(<Notebooks />);
     const tile = screen.getByRole('link', { name: /Verkehrswende/ }).parentElement!;
     await user.click(within(tile).getByRole('button', { name: 'Aktionen' }));
     expect(await screen.findByRole('menuitem', { name: /Nicht mehr merken/ })).toBeInTheDocument();
@@ -101,16 +106,16 @@ const shared = {
   shared_via_groups: ['Grüne NRW'],
 } as unknown as NotebookCollection;
 
-describe('NotebookCard', () => {
+describe('NotebookRow', () => {
   it('offers favourites on a shared notebook, without the owner actions', async () => {
-    const { user } = renderWithProviders(<NotebookCard collection={shared} isOwn={false} />);
+    const { user } = renderWithProviders(<NotebookRow collection={shared} isOwn={false} />);
     await user.click(screen.getByRole('button', { name: 'Aktionen' }));
     expect(await screen.findByRole('menuitem', { name: /Zu Favoriten/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Löschen/ })).not.toBeInTheDocument();
   });
 
   it('puts the notebook into the sidebar favourites', async () => {
-    const { user } = renderWithProviders(<NotebookCard collection={shared} isOwn={false} />);
+    const { user } = renderWithProviders(<NotebookRow collection={shared} isOwn={false} />);
     await user.click(screen.getByRole('button', { name: 'Aktionen' }));
     await user.click(await screen.findByRole('menuitem', { name: /Zu Favoriten/ }));
     expect(useSidebarFavouritesStore.getState().favouriteIds).toContain('notebook:nb-1');
@@ -119,7 +124,7 @@ describe('NotebookCard', () => {
   it('has no axe violations', async () => {
     const { container } = renderWithProviders(
       <ul>
-        <NotebookCard collection={shared} isOwn={false} />
+        <NotebookRow collection={shared} isOwn={false} />
       </ul>
     );
     expect(await axe(container)).toHaveNoViolations();

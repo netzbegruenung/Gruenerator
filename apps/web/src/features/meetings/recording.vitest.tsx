@@ -2,6 +2,7 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Toaster } from '@gruenerator/ui';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
+import { type UserEvent } from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -123,6 +124,11 @@ async function mount(route = '/meetings', extra: ReactNode = null) {
 
 const consent = () => screen.findByRole('checkbox', { name: /einverstanden/ });
 const button = (name: string | RegExp) => screen.findByRole('button', { name });
+/** Picks something from the menu „Neu“. */
+const create = async (user: UserEvent, name: string) => {
+  await user.click(await button('Neu'));
+  await user.click(await screen.findByRole('menuitem', { name }));
+};
 
 beforeAll(() => {
   setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
@@ -143,6 +149,7 @@ beforeEach(async () => {
   created = [];
   uploadAudio.mockReset().mockResolvedValue('upload-1');
   server.use(
+    http.get('http://localhost/api/schedule-polls', () => HttpResponse.json({ polls: [] })),
     http.get('http://localhost/api/meetings', () => HttpResponse.json({ meetings })),
     http.post('http://localhost/api/meetings', async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;
@@ -201,7 +208,7 @@ describe('recording in the browser', () => {
 
   it('says so when the browser stops recording by itself', async () => {
     const { user } = await mount();
-    await user.click(await button('Aufnehmen'));
+    await create(user, 'Aufnehmen');
     await user.click(await consent());
     await user.click(await button('Starten'));
     await speak();
@@ -217,7 +224,7 @@ describe('recording in the browser', () => {
       throw new DOMException('x', 'NotSupportedError');
     });
     const { user } = await mount();
-    await user.click(await button('Aufnehmen'));
+    await create(user, 'Aufnehmen');
     await user.click(await consent());
     await user.click(await button('Starten'));
     expect(await screen.findByText(/Dieser Browser kann nicht aufnehmen/)).toBeInTheDocument();
@@ -228,21 +235,21 @@ describe('recording in the browser', () => {
 
   it('needs the consent, every time', async () => {
     const { user } = await mount();
-    await user.click(await button('Aufnehmen'));
+    await create(user, 'Aufnehmen');
     expect(await consent()).toHaveFocus();
     expect(await button('Starten')).toBeDisabled();
     await user.click(await consent());
     expect(await button('Starten')).toBeEnabled();
     await user.click(await button('Abbrechen'));
-    await waitFor(async () => expect(await button('Aufnehmen')).toHaveFocus());
-    await user.click(await button('Aufnehmen'));
+    await waitFor(async () => expect(await button('Neu')).toHaveFocus());
+    await create(user, 'Aufnehmen');
     expect(await consent()).not.toBeChecked();
     expect(FakeMediaRecorder.last?.state).not.toBe('recording');
   });
 
   const begin = async () => {
     const view = await mount();
-    await view.user.click(await button('Aufnehmen'));
+    await create(view.user, 'Aufnehmen');
     await view.user.click(await consent());
     await view.user.click(await button('Starten'));
     await screen.findByRole('heading', { name: 'Aufnahme läuft' });
@@ -326,7 +333,7 @@ describe('recording in the browser', () => {
   it('says why it could not start', async () => {
     installFakeMicrophone(new DOMException('no', 'NotAllowedError'));
     const { user } = await mount();
-    await user.click(await button('Aufnehmen'));
+    await create(user, 'Aufnehmen');
     await user.click(await consent());
     await user.click(await button('Starten'));
     expect(await screen.findByText(/nicht auf das Mikrofon zugreifen/)).toBeInTheDocument();
@@ -335,7 +342,7 @@ describe('recording in the browser', () => {
   it('does not offer the recording of another account', async () => {
     fakeRecordings.set('b1', stored({ userId: 'u2' }));
     await mount();
-    expect(await screen.findByText(/Noch keine Meetings/)).toBeInTheDocument();
+    expect(await screen.findByText(/Noch nichts da/)).toBeInTheDocument();
     expect(screen.queryByText('Noch nicht ausgewertet')).not.toBeInTheDocument();
   });
 
@@ -386,7 +393,8 @@ describe('recording in the browser', () => {
       }),
     ];
     const { user } = await mount();
-    expect(await screen.findByText(/konnte nicht erstellt werden/)).toBeInTheDocument();
+    await user.click(await button(/Hat nicht geklappt/));
+    expect(screen.getByText(/konnte nicht erstellt werden/)).toBeInTheDocument();
     expect(screen.queryByText('Noch nicht ausgewertet')).not.toBeInTheDocument();
     await user.click(await button('Nochmal versuchen'));
     await waitFor(() => expect(created[0]).toMatchObject({ recordingId: 'b1' }));
@@ -401,7 +409,7 @@ describe('an upload', () => {
 
   it('needs a file and the consent', async () => {
     const { user } = await mount();
-    await user.click(await button('Hochladen'));
+    await create(user, 'Hochladen');
     expect(screen.getByText(/Audio bis 500 MB, Video bis 3 GB/)).toBeInTheDocument();
     await user.click(await consent());
     const send = () => button('Auswerten');
@@ -428,7 +436,7 @@ describe('an upload', () => {
       return new Promise((resolve) => (finish = resolve));
     });
     const { user } = await mount();
-    await user.click(await button('Hochladen'));
+    await create(user, 'Hochladen');
     await choose(new File(['x'], 'sitzung.mp3', { type: 'audio/mpeg' }));
     await user.click(await consent());
     await user.click(await button('Auswerten'));
@@ -450,6 +458,7 @@ describe('an upload', () => {
       }),
     ];
     const { user } = await mount();
+    await user.click(await button(/Hat nicht geklappt/));
     await user.click(await button('Nochmal versuchen'));
     expect(await screen.findByRole('dialog', { name: 'Aufnahme hochladen' })).toBeInTheDocument();
     await choose(new File(['x'], 'sitzung.mp3', { type: 'audio/mpeg' }));
@@ -470,7 +479,7 @@ describe('recording in the Mac app', () => {
 
   it('needs the consent before every start and sends the recording', async () => {
     const { user } = await mount();
-    await user.click(await button('Aufnehmen'));
+    await create(user, 'Aufnehmen');
     expect(await button('Starten')).toBeDisabled();
     await user.click(await consent());
     await user.click(await button('Starten'));
@@ -563,7 +572,7 @@ describe('recording in the Mac app', () => {
 
   it('says why a recording did not start', async () => {
     const { user } = await mount();
-    await user.click(await button('Aufnehmen'));
+    await create(user, 'Aufnehmen');
     await user.click(await consent());
     invoke.mockImplementationOnce(() => Promise.reject('Es ist kein Mikrofon angeschlossen.'));
     await user.click(await button('Starten'));
@@ -584,7 +593,7 @@ describe('recording in the Mac app', () => {
   it('records with the browser where the app cannot', async () => {
     native.supported = false;
     const { user } = await mount();
-    await user.click(await button('Aufnehmen'));
+    await create(user, 'Aufnehmen');
     expect(await screen.findByText(/Aufgenommen wird nur dein Mikrofon\./)).toBeInTheDocument();
   });
 });
@@ -679,7 +688,7 @@ it('has no axe violations in the dialogs', async () => {
   await consent();
   expect(await axe(baseElement)).toHaveNoViolations();
   await user.click(await button('Abbrechen'));
-  await user.click(await button('Hochladen'));
+  await create(user, 'Hochladen');
   expect(await axe(baseElement)).toHaveNoViolations();
   await user.click(await button('Abbrechen'));
   env.isDesktop = true;

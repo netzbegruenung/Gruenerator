@@ -82,7 +82,13 @@ function EditForm({ poll, id, token }: { poll: SchedulePoll; id: string; token: 
           Zurück zur Umfrage
         </Link>
       )}
-      <h1 className={isInAppBar ? 'sr-only' : 'mt-2 mb-6 text-[28px] leading-tight font-medium'}>
+      <h1
+        className={
+          isInAppBar
+            ? 'sr-only'
+            : 'mt-2 mb-6 text-[28px] leading-tight font-bold text-foreground-heading'
+        }
+      >
         {TITLE}
       </h1>
       <PollForm
