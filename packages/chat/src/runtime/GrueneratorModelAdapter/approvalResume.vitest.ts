@@ -120,6 +120,7 @@ describe('approval resume runs client tools', () => {
       result: { ergebnis: 42 },
       // DE-Modellkosten-Regel: Resume trägt die Modellwahl des Zuges mit.
       modelId: 'mistral-medium-2604',
+      mcpElicitation: false,
     });
   });
 

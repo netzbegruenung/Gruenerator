@@ -34,14 +34,22 @@ if cur and string.sub(cur, 1, string.len(ARGV[2]) + 1) == ARGV[2] .. ':' then
 end
 return 0`;
 
+const EXTEND_SCRIPT = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('pexpire', KEYS[1], ARGV[2]) else return 0 end`;
+
 const RELEASE_SCRIPT = `if redis.call('get', KEYS[1]) == ARGV[1] then return redis.call('del', KEYS[1]) else return 0 end`;
 
 export interface ThreadRunLease {
   /** Frees the lock if this lease still holds it. Never throws. */
   release(): Promise<void>;
+  /** Holds the lock for a full TTL plus `extraMs` from now: the turn is about to
+   *  wait for a person, which its ceiling does not count. Never throws. */
+  extend(extraMs: number): Promise<void>;
 }
 
-const NOOP_LEASE: ThreadRunLease = { release: () => Promise.resolve() };
+const NOOP_LEASE: ThreadRunLease = {
+  release: () => Promise.resolve(),
+  extend: () => Promise.resolve(),
+};
 
 /**
  * Resolves to `null` when a turn of ANOTHER user already runs in the thread.
@@ -72,6 +80,21 @@ export async function acquireThreadRun(
 
   let released = false;
   return {
+    async extend(extraMs): Promise<void> {
+      if (released) return;
+      try {
+        await withTimeout(
+          redisClient.eval(EXTEND_SCRIPT, {
+            keys: [key],
+            arguments: [holder, String(THREAD_RUN_TTL_MS + extraMs)],
+          }),
+          REDIS_TIMEOUT_MS,
+          'thread run extend'
+        );
+      } catch (err) {
+        log.warn(`[ThreadRunLock] ${threadId}: extend failed:`, err);
+      }
+    },
     async release(): Promise<void> {
       if (released) return;
       released = true;

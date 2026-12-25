@@ -178,6 +178,7 @@ export * from './schemas/research.js';
 export * from './schemas/chatGraph.js';
 export * from './schemas/searchGraph.js';
 export * from './schemas/chatStreamEvents.js';
+export * from './schemas/mcpElicitation.js';
 export * from './schemas/computerUse.js';
 export * from './schemas/chatVisualBlocks.js';
 export * from './schemas/chunkInspector.js';

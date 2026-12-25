@@ -18,6 +18,7 @@
  * The wrapper never changes a tool's `inputSchema`/`description`; it only
  * decorates `execute`.
  */
+import { startWorkTimer, type PersonWait } from '../../../../services/chat/personWait.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
 import {
@@ -446,19 +447,24 @@ class ToolTimeoutError extends Error {
  * `onTimeout` is what makes the abandonment visible to the tool — see the
  * `abandoned` controller at the call site.
  */
-function withTimeout<T>(promise: Promise<T>, ms: number, onTimeout?: () => void): Promise<T> {
+function withTimeout<T>(
+  promise: Promise<T>,
+  ms: number,
+  wait: PersonWait | undefined,
+  onTimeout?: () => void
+): Promise<T> {
   return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => {
+    const timer = startWorkTimer(ms, wait, () => {
       onTimeout?.();
       reject(new ToolTimeoutError(ms));
-    }, ms);
+    });
     promise.then(
       (v) => {
-        clearTimeout(timer);
+        timer.clear();
         resolve(v);
       },
       (e) => {
-        clearTimeout(timer);
+        timer.clear();
         reject(e); // roh durchreichen: Status und `cause` sollen den Klassifizierer erreichen
       }
     );
@@ -636,7 +642,8 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
                 },
               })
             ),
-            BEFORE_HOOK_TIMEOUT_MS
+            BEFORE_HOOK_TIMEOUT_MS,
+            ctx.sse.personWait
           );
         } catch (err) {
           // Fail-open: ein werfender oder hängender Handler kostet den Turn
@@ -695,6 +702,7 @@ export function wrapToolsForLoop(tools: ToolSet, ctx: WrapToolsContext): ToolSet
           output = await withTimeout(
             Promise.resolve(original(input, { ...options, abortSignal: toolSignal })),
             timeoutMs,
+            ctx.sse.personWait,
             () => abandoned.abort(new DOMException('Tool call timed out', 'TimeoutError'))
           );
         } catch (err) {

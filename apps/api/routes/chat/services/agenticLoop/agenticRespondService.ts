@@ -337,6 +337,7 @@ export async function streamAgenticResponse(
       sourceRegistry,
       sse,
       ...(req && { req }),
+      ...(reqSignal && { turnSignal: reqSignal }),
       ...(disableMcp ? { disableMcp } : {}),
       ...(searchToolKeys?.length ? { searchToolKeys } : {}),
       threadId: threadId ?? null,
@@ -594,10 +595,11 @@ export async function streamAgenticResponse(
     const toolSystem = withInstructionHierarchy(
       `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, Object.keys(wrapped), sourceRegistry.carriedSize > 0, promptNotebook, !!agentConfig.inlineSourceLinks)}${(finalState.notebookIds?.length ?? 0) > 0 ? NOTEBOOK_BARE_TOPIC_NOTE : ''}${pinnedNote}${mcpNote}${systemNote}${connectorCatalogNote}${carriedNote}${preLoopEditNotes}${glossaryNote}${turnContext ? '' : recipeCatalogBlock}`
     );
-    const { abortSignal, toolBudgetDeadline } = createTurnClocks(
+    const { abortSignal, toolBudgetSpent } = createTurnClocks(
       budget,
       reqSignal,
-      AbortSignal.any([approvalGate.signal, askGate.signal, clientToolGate.signal])
+      AbortSignal.any([approvalGate.signal, askGate.signal, clientToolGate.signal]),
+      sse.personWait
     );
 
     // Der Zustand, den die frühere Closure einfach SAH, steht jetzt als
@@ -727,7 +729,7 @@ export async function streamAgenticResponse(
         // The turn budget lands HERE rather than on the abort signal: spending
         // it must end the tool work, not the sentence being written — one
         // stream holds tools and text, so a hard timeout could only cut prose.
-        Date.now() >= toolBudgetDeadline ||
+        toolBudgetSpent() ||
         ((finalState.generatedImage != null ||
           (finalState.sharepicVariants?.length ?? 0) > 0 ||
           finalState.createdDocument != null ||
