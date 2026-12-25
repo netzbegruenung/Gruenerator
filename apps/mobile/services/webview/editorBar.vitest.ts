@@ -17,6 +17,7 @@ describe('buildEditorBar', () => {
       menu: [],
       primary: null,
       dictation: false,
+      search: false,
     });
   });
 
@@ -26,6 +27,19 @@ describe('buildEditorBar', () => {
     expect(model.buttons.every((button) => button.disabled)).toBe(true);
     expect(model.canRename).toBe(false);
     expect(model.menu).toEqual([]);
+  });
+
+  it('shows nothing for a reporting page until it reports, then only what it has', () => {
+    const shown = (state: EditorBarState | null) =>
+      buildEditorBar('page', state)
+        .buttons.filter((button) => !button.hidden)
+        .map((button) => button.command);
+    expect(shown(null)).toEqual([]);
+    const meeting = { title: 'Sitzung', canEdit: false, canUndo: false, canRedo: false };
+    expect(shown({ ...meeting, canShare: false })).toEqual([]);
+    expect(shown({ ...meeting, canShare: true })).toEqual(['share']);
+    expect(buildEditorBar('page', { ...meeting, canSearch: true }).search).toBe(true);
+    expect(buildEditorBar('page', meeting).search).toBe(false);
   });
 
   it('reads a canvas page that predates history, canShare and actions', () => {

@@ -16,7 +16,7 @@ const mocks = vi.hoisted(() => ({
 vi.mock('../explainables/explainableRepository.js', () => ({
   getExplainableByShareToken: mocks.explainable,
 }));
-vi.mock('../../routes/share/shareServices.js', () => ({
+vi.mock('../share/shareServices.js', () => ({
   getSharedMediaService: async () => ({ getShareByToken: mocks.mediaShare }),
 }));
 vi.mock('../../routes/share/shareFileRouter.js', () => ({

@@ -4,7 +4,7 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
-vi.mock('../../routes/boards/boardAccess.js', () => ({ checkBoardAccess: vi.fn() }));
+vi.mock('../boards/boardAccess.js', () => ({ checkBoardAccess: vi.fn() }));
 vi.mock('../boards/boardLiveSignalService.js', () => ({ bumpCardComments: vi.fn() }));
 
 const {

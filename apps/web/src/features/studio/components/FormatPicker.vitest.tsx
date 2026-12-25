@@ -1,10 +1,11 @@
-import { buildWorkplaceManifest } from '@gruenerator/shared/studio';
+import { buildWorkplaceManifest, STUDIO_FORMATS } from '@gruenerator/shared/studio';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { Route, Routes, useNavigate } from 'react-router-dom';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { buildFormatPicker } from '../formatGroups';
 
+import { formatIcon, groupIcon } from './formatIcons';
 import { FormatPicker } from './FormatPicker';
 
 import { axe, renderWithProviders, userEvent } from '@/test-utils';
@@ -45,6 +46,28 @@ afterEach(() => {
 });
 
 const group = (name: RegExp) => screen.getByRole('button', { name });
+
+describe('the icons', () => {
+  it('gives every tile a drawing and a group its own or its first format’s', () => {
+    for (const { id } of STUDIO_FORMATS) {
+      if (id !== 'vorlagen') expect(formatIcon(id), id).toMatch(/svg/);
+    }
+    expect(formatIcon('flyer-2027')).toBeNull();
+    for (const { id, formats } of modelFor(true).groups) {
+      expect(groupIcon(id) ?? formatIcon(formats[0].id), id).toMatch(/svg/);
+    }
+  });
+
+  it('are decorative and all in the same box', () => {
+    const { container } = setup();
+    const icons = [...container.querySelectorAll('img')];
+    expect(icons).toHaveLength(10);
+    for (const icon of icons) {
+      expect(icon).toHaveAttribute('alt', '');
+      expect([icon.width, icon.height]).toEqual([120, 92]);
+    }
+  });
+});
 
 describe('FormatPicker on a desktop', () => {
   it('opens one group at a time and closes it on a second click', async () => {

@@ -22,6 +22,23 @@ const ID = MEETING.id;
 const BOARD = '22222222-2222-4222-8222-222222222222';
 const GONE = 'Dieses Meeting gibt es nicht mehr oder es wird nicht mehr mit dir geteilt.';
 
+const POLLS = 'http://localhost/api/schedule-polls';
+const POLL_ROW = {
+  id: 'p1',
+  shareToken: 'f'.repeat(32),
+  title: 'Klausur',
+  status: 'open',
+  closesOn: null,
+  isOwner: true,
+  ownerName: 'Mira',
+  answerCount: 1,
+  optionCount: 1,
+  createdAt: '2026-12-10T09:00:00.000Z',
+  firstDay: '2099-01-10',
+  lastDay: '2099-01-10',
+  chosen: null,
+};
+
 let meeting: typeof MEETING;
 let exports: Record<string, unknown>[];
 
@@ -37,6 +54,7 @@ async function mount(route = '/meetings/fraktionssitzung-abcd23') {
       <Path />
       <Routes>
         <Route path="/meetings" element={<MeetingsPage />} />
+        <Route path="/meetings/aufnahmen" element={<MeetingsPage />} />
         <Route path="/meetings/:slug" element={<MeetingPage />} />
         <Route path="*" element={null} />
       </Routes>
@@ -59,6 +77,7 @@ beforeEach(() => {
   meeting = structuredClone(MEETING);
   exports = [];
   server.use(
+    http.get(POLLS, () => HttpResponse.json({ polls: [] })),
     http.get(`${API}/abcd23`, () => HttpResponse.json(meeting)),
     http.get(`${API}/${ID}/boards`, () =>
       HttpResponse.json({ boards: [{ id: BOARD, title: 'Fraktion' }] })
@@ -87,32 +106,67 @@ describe('the list', () => {
       {},
       { id: 'b', slugSuffix: 'b', title: 'AG Mobilität', status: 'analyzing', recordingId: 'r2' },
     ]);
-    const { container } = await mount('/meetings');
+    const { container } = await mount('/meetings/aufnahmen');
     expect(await screen.findByRole('link', { name: /Fraktionssitzung/ })).toHaveAttribute(
       'href',
       '/meetings/fraktionssitzung-abcd23'
     );
     expect(screen.getByText('Noch nicht geprüft')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /AG Mobilität\s*Wird erstellt/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /AG Mobilität.*Wird erstellt/ })).toHaveAttribute(
       'href',
       '/meetings/auswertung/r2'
     );
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('shows the duration once somebody has reviewed it, and to those it is shared with', async () => {
+  it('shows when it was, and no mark once reviewed or for those it is shared with', async () => {
     list([{ isReviewed: true }, { id: 'b', slugSuffix: 'b', title: 'AG', isOwner: false }]);
-    await mount('/meetings');
-    expect(await screen.findAllByText(/1 Std\. 32 Min\./)).toHaveLength(2);
+    await mount('/meetings/aufnahmen');
+    expect(await screen.findAllByText(/22\. Dez\..*, \d\d:\d\d Uhr/)).toHaveLength(2);
     expect(screen.queryByText('Noch nicht geprüft')).not.toBeInTheDocument();
+  });
+
+  it('mixes both halves under „Zuletzt“, the newest first', async () => {
+    list([{}, { id: 'b', slugSuffix: 'b', title: 'AG', startedAt: '2026-12-01T18:00:00.000Z' }]);
+    server.use(http.get(POLLS, () => HttpResponse.json({ polls: [POLL_ROW] })));
+    const { user } = await mount('/meetings');
+    await screen.findByRole('link', { name: /Klausur.*Terminumfrage/ });
+    const titles = () =>
+      within(screen.getByRole('list'))
+        .getAllByRole('link')
+        .map((link) => link.textContent);
+    expect(titles()).toEqual([
+      expect.stringMatching(/^Fraktionssitzung.*Aufnahme/),
+      expect.stringMatching(/^Klausur/),
+      expect.stringMatching(/^AG/),
+    ]);
+    await user.type(screen.getByRole('searchbox'), 'nichts');
+    expect(await screen.findByText(/Nichts gefunden/)).toBeInTheDocument();
+  });
+
+  it('names both years of a poll that runs over New Year', async () => {
+    const year = new Date().getFullYear();
+    const days = { firstDay: `${year - 1}-12-29`, lastDay: `${year}-01-03` };
+    server.use(http.get(POLLS, () => HttpResponse.json({ polls: [{ ...POLL_ROW, ...days }] })));
+    await mount('/meetings');
+    const row = await screen.findByRole('link', { name: /Klausur/ });
+    expect(row).toHaveTextContent(new RegExp(`${year - 1}.*${year}`));
+  });
+
+  it('still shows one half when the other could not be loaded', async () => {
+    list([{}]);
+    server.use(http.get(POLLS, () => HttpResponse.json({}, { status: 500 })));
+    await mount('/meetings');
+    expect(await screen.findByRole('link', { name: /Fraktionssitzung/ })).toBeInTheDocument();
+    expect(await button('Nochmal versuchen')).toBeInTheDocument();
   });
 
   it('searches on the server and says when nothing is found', async () => {
     list([{}]);
-    const { user } = await mount('/meetings');
+    const { user } = await mount('/meetings/aufnahmen');
     await screen.findByRole('link', { name: /Fraktionssitzung/ });
     await user.type(screen.getByRole('searchbox', { name: 'Meetings durchsuchen' }), 'nichts');
-    expect(await screen.findByText(/Kein Meeting gefunden/)).toBeInTheDocument();
+    expect(await screen.findByText(/Nichts gefunden/)).toBeInTheDocument();
   });
 
   it('asks again only while something is being created', async () => {
@@ -126,8 +180,8 @@ describe('the list', () => {
           return HttpResponse.json({ meetings: [{ ...MEETING, status }] });
         })
       );
-      await mount('/meetings');
-      await screen.findByText('Wird erstellt');
+      await mount('/meetings/aufnahmen');
+      await screen.findByText(/Wird erstellt/);
       status = 'ready';
       await act(() => vi.advanceTimersByTimeAsync(5500));
       await screen.findByRole('link', { name: /Fraktionssitzung/ });
@@ -149,17 +203,21 @@ describe('the list', () => {
     );
     const failed = { status: 'failed', errorStep: 'analysis', error: 'Das ging schief.' };
     list([failed, { ...failed, id: 'c', slugSuffix: 'c', isOwner: false }]);
-    const { user } = await mount('/meetings');
-    expect(await screen.findAllByText('Das ging schief.')).toHaveLength(2);
+    const { user } = await mount('/meetings/aufnahmen');
+    const rows = await screen.findAllByRole('button', { name: /Hat nicht geklappt/ });
+    expect(rows).toHaveLength(2);
+    expect(screen.queryByText('Das ging schief.')).not.toBeInTheDocument();
+    for (const row of rows) await user.click(row);
+    expect(screen.getAllByText('Das ging schief.')).toHaveLength(2);
     await user.click(await button('Nochmal versuchen'));
     await waitFor(() => expect(retried).toHaveBeenCalledTimes(1));
   });
 
   it('does not look empty when it could not be loaded', async () => {
     server.use(http.get(API, () => HttpResponse.json({}, { status: 500 })));
-    await mount('/meetings');
+    await mount('/meetings/aufnahmen');
     expect(await button('Nochmal versuchen')).toBeInTheDocument();
-    expect(screen.queryByText(/Noch keine Meetings/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Noch (keine|nichts)/)).not.toBeInTheDocument();
   });
 });
 

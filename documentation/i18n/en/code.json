@@ -8,5 +8,9 @@
   },
   "theme.SearchBar.seeAll": {
     "message": "Alle Treffer anzeigen"
+  },
+  "theme.navbar.mobileSidebarSecondaryMenu.backButtonLabel": {
+    "message": "← Alle Themen",
+    "description": "Back button from the docs sidebar to the main menu (mobile)"
   }
 }

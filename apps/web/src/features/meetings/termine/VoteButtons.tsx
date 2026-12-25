@@ -1,5 +1,6 @@
 import { type SchedulePollVote } from '@gruenerator/contracts';
 import { cn, ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
+import { memo } from 'react';
 import { PiCheckBold, PiTildeBold, PiXBold } from 'react-icons/pi';
 
 import { voteLabel, VOTES } from './pollVotes';
@@ -75,7 +76,7 @@ export function VoteButtons({
 }
 
 /** An answer that cannot be changed here. */
-export function VoteMark({ vote }: { vote: SchedulePollVote | null }) {
+export const VoteMark = memo(function VoteMark({ vote }: { vote: SchedulePollVote | null }) {
   if (!vote) {
     return (
       <span className="text-muted-foreground">
@@ -91,7 +92,7 @@ export function VoteMark({ vote }: { vote: SchedulePollVote | null }) {
       <span className="sr-only">{voteLabel(vote)}</span>
     </span>
   );
-}
+});
 
 export function VoteLegend() {
   return (

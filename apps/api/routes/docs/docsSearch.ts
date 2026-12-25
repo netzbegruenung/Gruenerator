@@ -7,9 +7,12 @@ import { type InferSelectModel } from 'drizzle-orm';
 import { type collaborative_documents } from '../../database/schema/collaborative.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { NOT_VORLAGE_SNAPSHOT } from '../../services/canvas/canvasRepository.js';
+import {
+  DOCS_ONLY_SUBTYPES,
+  OFFICE_SUBTYPES,
+  docsAccessWhere,
+} from '../../services/docs/constants.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
-
-import { DOCS_ONLY_SUBTYPES, OFFICE_SUBTYPES, docsAccessWhere } from './constants.js';
 
 export {
   officeKind,

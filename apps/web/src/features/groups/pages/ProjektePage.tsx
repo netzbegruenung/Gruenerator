@@ -1,66 +1,26 @@
-import {
-  buildGroupPath,
-  groupContentKey,
-  sortGroups,
-  splitArchivedGroups,
-  type GroupSort,
-} from '@gruenerator/shared/groups';
+import { buildGroupPath, groupContentKey } from '@gruenerator/shared/groups';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import {
-  Button,
-  ConfirmDialogProvider,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  overviewAction,
-  OverviewGrid,
-  OverviewSection,
-  StatusBanner,
-  WidgetNote,
-} from '@gruenerator/ui';
+import { ConfirmDialogProvider, entryListPage, StatusBanner } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
-import { PiPlus, PiSortAscending } from 'react-icons/pi';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
-import { CURRENT_PRODUCT } from '../../../config/product';
-import { useFirstName } from '../../../hooks/useFirstName';
 import { useDocumentsStore } from '../../../stores/documentsStore';
-import { useItemUsage, useRecordItemUsage } from '../../usage/useItemUsage';
-import { WorkplaceHero } from '../../workplace/components/WorkplaceHero';
+import { useRecordItemUsage } from '../../usage/useItemUsage';
 import GroupDetailSection from '../components/GroupDetailSection';
 import GroupsCreateSection, { type CreateGroupExtras } from '../components/GroupsCreateSection';
 import { ProjectNotice } from '../components/project/ProjectNotice';
-import { ProjektCard } from '../components/ProjektCard';
-import { ProjekteComposer } from '../components/ProjekteComposer';
-import { ProjekteNotebooksSection } from '../components/ProjekteNotebooksSection';
-import { ProjekteRecentSection } from '../components/ProjekteRecentSection';
-import { ProjekteRecipesSection } from '../components/ProjekteRecipesSection';
-import PublicGroupsSection from '../components/PublicGroupsSection';
+import { ProjekteOverview } from '../components/ProjekteOverview';
 import { useGroupResolver } from '../hooks/useGroupResolver';
 import { useGroups, useInviteToGroup, type GroupSummary } from '../hooks/useGroups';
 import { serverMessage } from '../serverMessage';
-
-const SORT_LABELS: Record<GroupSort, string> = {
-  recommended: 'Empfohlen',
-  recent: 'Zuletzt genutzt',
-  activity: 'Zuletzt aktiv',
-  name: 'Name',
-  newest: 'Neueste',
-};
-
-/** Vier Reihen; der Rest auf Wunsch. */
-const PROJECTS_SHOWN = 8;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const ProjektePage = () => {
   const navigate = useNavigate();
-  const firstName = useFirstName();
   const { idOrSlug } = useParams<{ idOrSlug?: string }>();
   const isUuid = !!idOrSlug && UUID_RE.test(idOrSlug);
   // Only hit the backend resolver for slug-shaped inputs; UUIDs render directly
@@ -80,25 +40,11 @@ const ProjektePage = () => {
   const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const {
-    userGroups,
-    isLoadingGroups,
-    isErrorGroups,
-    refetchGroups,
-    createGroup,
-    isCreatingGroup,
-    isCreateGroupError,
-    createGroupError,
-  } = useGroups({ isActive: true });
+  const groups = useGroups({ isActive: true });
+  const { createGroup, isCreatingGroup, isCreateGroupError, createGroupError } = groups;
   const inviteToGroup = useInviteToGroup();
   // Öffnen der Projektseite zählt als Nutzung (Chats im Projekt zählt der Server).
   useRecordItemUsage('project', idOrSlug ? resolvedGroupId : null);
-  const { data: projectUsage, isLoading: usageLoading } = useItemUsage('project');
-  const [sort, setSort] = useState<GroupSort>('recommended');
-  const { active: activeGroups, archived: archivedGroups } = useMemo(() => {
-    const split = splitArchivedGroups(userGroups ?? []);
-    return { active: sortGroups(split.active, sort, projectUsage ?? {}), archived: split.archived };
-  }, [userGroups, sort, projectUsage]);
 
   const showSuccess = useCallback((msg: string) => {
     if (successTimer.current) clearTimeout(successTimer.current);
@@ -248,112 +194,15 @@ const ProjektePage = () => {
     );
   }
 
-  const projectActions = (
-    <div className="-mr-2 flex items-center">
-      {activeGroups.length > 1 && (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon-sm"
-              className={overviewAction}
-              aria-label={`Projekte sortieren: ${SORT_LABELS[sort]}`}
-              title={`Sortieren: ${SORT_LABELS[sort]}`}
-            >
-              <PiSortAscending aria-hidden className="size-[18px]" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as GroupSort)}>
-              {(Object.keys(SORT_LABELS) as GroupSort[]).map((key) => (
-                <DropdownMenuRadioItem key={key} value={key}>
-                  {SORT_LABELS[key]}
-                </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      )}
-      <Button
-        variant="ghost"
-        size="icon-sm"
-        className={overviewAction}
-        aria-label="Neues Projekt"
-        title="Neues Projekt"
-        onClick={() => openCreate()}
-      >
-        <PiPlus aria-hidden className="size-[18px]" />
-      </Button>
-    </div>
-  );
-
-  // Übersicht: Eingabe oben, dann „Zuletzt“, Projekte, Notebooks und Rezepte
-  // untereinander, jeweils als Raster mit zwei Spalten.
   return (
-    <PageContainer maxWidth="lg" noPadTop bgClassName="bg-background">
+    <PageContainer bgClassName="bg-background" className={entryListPage}>
       {banners}
-
-      <WorkplaceHero
-        titleClassName="font-medium"
-        title={firstName ? `Deine Projekte, ${firstName}` : 'Deine Projekte'}
-      >
-        <ProjekteComposer
-          projekte={activeGroups}
-          isCreating={isCreatingGroup}
-          onCreate={openCreate}
-        />
-      </WorkplaceHero>
-
-      <ProjekteRecentSection projekte={activeGroups} />
-
-      <OverviewSection title="Projekte" actions={projectActions}>
-        {/* „Noch keine Projekte" ist die härteste Aussage dieser Fläche und darf
-                nur aus einer bestätigt leeren Liste kommen. `userGroups` ist
-                `query.data ?? []`, also auch dann leer, wenn noch geladen wird oder
-                der Abruf gescheitert ist — ein Fehler bliebe hier sonst als „du hast
-                nichts" stehen, weil `refetchOnWindowFocus` aus ist und der Toast bei
-                401 unterdrückt wird. Warum `isLoadingGroups` genau der richtige
-                Ladezustand ist, steht am Hook. */}
-        {/* Auch die Nutzung abwarten, sonst springt die Reihenfolge nach dem ersten Bild. */}
-        {isLoadingGroups || usageLoading ? (
-          <WidgetNote>Projekte werden geladen…</WidgetNote>
-        ) : isErrorGroups ? (
-          <div className="flex flex-col items-start gap-sm">
-            <WidgetNote>Deine Projekte konnten nicht geladen werden.</WidgetNote>
-            <Button variant="outline" size="sm" onClick={() => void refetchGroups()}>
-              Erneut versuchen
-            </Button>
-          </div>
-        ) : activeGroups.length === 0 && archivedGroups.length === 0 ? (
-          <WidgetNote>
-            Noch keine Projekte vorhanden. Erstelle dein erstes Projekt über das Feld oben.
-          </WidgetNote>
-        ) : (
-          <OverviewGrid limit={PROJECTS_SHOWN}>
-            {activeGroups.map((g) => (
-              <ProjektCard key={g.id} projekt={g} />
-            ))}
-          </OverviewGrid>
-        )}
-        {archivedGroups.length > 0 && (
-          <details className="mt-1">
-            <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground hover:text-foreground">
-              Archiviert ({archivedGroups.length})
-            </summary>
-            <OverviewGrid>
-              {archivedGroups.map((g) => (
-                <ProjektCard key={g.id} projekt={g} />
-              ))}
-            </OverviewGrid>
-          </details>
-        )}
-      </OverviewSection>
-      <ProjekteNotebooksSection />
-      <ProjekteRecipesSection />
-      {CURRENT_PRODUCT.publicContent && (
-        <PublicGroupsSection onSuccessMessage={showSuccess} onErrorMessage={showError} />
-      )}
-
+      <ProjekteOverview
+        groups={groups}
+        onCreate={openCreate}
+        onSuccessMessage={showSuccess}
+        onErrorMessage={showError}
+      />
       {createDialog}
     </PageContainer>
   );

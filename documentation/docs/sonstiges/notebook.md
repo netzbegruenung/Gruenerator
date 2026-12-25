@@ -10,7 +10,7 @@ description: 'Für Landesverbände und Abgeordnetenbüros: eigene Daten einpfleg
 
 Landesverbände und Abgeordnetenbüros können über dieses Angebot ein Notebook für ihre Organisation anfragen. Damit stellt ihr beispielsweise eigene Beschlüsse oder Positionspapiere für die Recherche bereit und unterstützt die kostenfreie Nutzung des Grünerators durch Basismitglieder und Ehrenamtliche.
 
-Ein eigenes Notebook für deine Arbeit kannst du direkt im Grünerator anlegen. Die Anleitung zeigt, wie du Dokumente hinzufügst und den Zugriff festlegst. [Eigenes Notebook erstellen](../guides/notebooks/eigenes-notebook-erstellen.md)
+Ein eigenes Notebook für deine Arbeit kannst du direkt im Grünerator anlegen. Die Anleitung zeigt, wie du Dokumente hinzufügst und den Zugriff festlegst. [Eigenes Notebook erstellen](../guides/notebooks/eigenes-notebook-erstellen.mdx)
 
 ## Warum ein Notebook erwerben?
 
@@ -52,4 +52,4 @@ Ein eigenes Notebook für deine Arbeit kannst du direkt im Grünerator anlegen. 
 ## Ablauf & Kontakt
 
 1. Schreibt, für welche Organisation ihr ein Notebook einrichten möchtet und welche Quellen ihr einbinden wollt. Die Konditionen könnt ihr bei der Anfrage bestätigen lassen. [Notebook anfragen](mailto:info@moritz-waechter.de)
-2. Legt fest, wer die Inhalte pflegt und wer Zugriff erhält. Wie die Freigabe und die Auswahl im Chat funktionieren, steht in der [Notebook-Anleitung](../guides/notebooks/eigenes-notebook-erstellen.md#notebook-teilen).
+2. Legt fest, wer die Inhalte pflegt und wer Zugriff erhält. Wie die Freigabe und die Auswahl im Chat funktionieren, steht in der [Notebook-Anleitung](../guides/notebooks/eigenes-notebook-erstellen.mdx#notebook-teilen).

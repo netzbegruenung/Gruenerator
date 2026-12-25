@@ -25,6 +25,11 @@ interface SegmentedControlProps {
   accessibilityLabel: string;
   /** Fill of the chosen pill; a tool's own accent where it has one. */
   activeColor?: string;
+  /**
+   * `track`: one grey surface with the chosen side raised, as on web's poll page. For
+   * switching between two views, where a filled pill would look like the page's action.
+   */
+  variant?: 'pills' | 'track';
 }
 
 /**
@@ -37,27 +42,38 @@ export function SegmentedControl({
   onChange,
   accessibilityLabel,
   activeColor = colors.secondary[600],
+  variant = 'pills',
 }: SegmentedControlProps) {
   const theme = useTheme();
-  const outline = useColorScheme() === 'dark' ? colors.grey[700] : colors.grey[200];
+  const isDark = useColorScheme() === 'dark';
+  const outline = isDark ? colors.grey[700] : colors.grey[200];
+  const isTrack = variant === 'track';
+  const pillStyle = (selected: boolean, pressed: boolean) =>
+    selected
+      ? { backgroundColor: activeColor, borderColor: activeColor }
+      : { borderColor: outline, backgroundColor: pressed ? theme.surface : 'transparent' };
+  const raised = { backgroundColor: isDark ? colors.grey[600] : colors.white };
   return (
-    <View style={styles.row} accessibilityRole="radiogroup" accessibilityLabel={accessibilityLabel}>
+    <View
+      style={isTrack ? [styles.track, { backgroundColor: theme.buttonBackground }] : styles.row}
+      accessibilityRole="radiogroup"
+      accessibilityLabel={accessibilityLabel}
+    >
       {options.map((option) => {
         const selected = option.value === value;
-        const color = selected ? colors.white : theme.text;
+        const color = selected && !isTrack ? colors.white : theme.text;
         return (
           <Pressable
             key={option.value}
             onPress={() => onChange(option.value)}
             disabled={option.disabled}
+            // 40 high to look at, 48 to touch.
+            hitSlop={{ top: 4, bottom: 4 }}
             style={({ pressed }) => [
               styles.pill,
-              selected
-                ? { backgroundColor: activeColor, borderColor: activeColor }
-                : {
-                    borderColor: outline,
-                    backgroundColor: pressed ? theme.surface : 'transparent',
-                  },
+              isTrack
+                ? [styles.segment, selected && [styles.raised, raised], pressed && styles.pressed]
+                : pillStyle(selected, pressed),
               option.disabled && styles.disabled,
             ]}
             accessibilityRole="radio"
@@ -82,6 +98,7 @@ export function SegmentedControl({
 
 const styles = StyleSheet.create({
   row: { flexDirection: 'row', gap: spacing.xsmall },
+  track: { flexDirection: 'row', padding: 4, borderRadius: borderRadius.full },
   pill: {
     flex: 1,
     flexDirection: 'row',
@@ -93,6 +110,9 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     paddingHorizontal: spacing.small,
   },
+  segment: { borderColor: 'transparent' },
+  raised: { boxShadow: '0 1px 3px rgba(0, 0, 0, 0.15)' },
+  pressed: { opacity: 0.7 },
   disabled: { opacity: 0.4 },
   text: { fontFamily: HEADING_FONT_SEMIBOLD, fontSize: 14, flexShrink: 1 },
 });

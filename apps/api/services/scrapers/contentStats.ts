@@ -121,6 +121,7 @@ export async function getContentStatsMarkdown(): Promise<ContentStats> {
     .join('\n');
 
   const markdown = `---
+displayed_sidebar: docsSidebar
 sidebar_position: 99
 title: Inhaltsdatenbank
 description: Aktuelle Statistiken über die indexierten Inhalte im Grünerator

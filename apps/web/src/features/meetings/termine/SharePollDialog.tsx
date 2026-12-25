@@ -14,6 +14,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 
 import { useGroups } from '../../groups/hooks/useGroups';
+import { quietButton } from '../components/buttons';
 import { ErrorText } from '../components/ErrorText';
 import { messageOf } from '../useMeetings';
 
@@ -60,8 +61,8 @@ function ProjectShare({ pollId, title }: { pollId: string; title: string }) {
           ))}
         </select>
         <Button
-          variant="outline"
-          className="h-11"
+          variant="brand-outline"
+          className={quietButton}
           disabled={!groupId || share.isPending}
           onClick={() => {
             const group = projects.find((g) => g.id === groupId);

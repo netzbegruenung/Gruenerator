@@ -22,15 +22,17 @@ import {
   useConfirm,
   WidgetNote,
 } from '@gruenerator/ui';
-import { type ReactNode, useId, useRef, useState } from 'react';
+import { memo, type ReactNode, useId, useRef, useState } from 'react';
 import { PiDotsThree } from 'react-icons/pi';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { ActionMenu, type MenuAction, toBarActions } from '../../../components/common/ActionMenu';
 import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
+import { hasNativeEditorBar, useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../../stores/authStore';
 import { buildLoginUrl } from '../../../utils/authRedirect';
 import { isEmbedded } from '../../../utils/platform';
-import { ActionMenu } from '../components/ActionMenu';
+import { primaryButton, quietButton } from '../components/buttons';
 import { ErrorText } from '../components/ErrorText';
 import { messageOf } from '../useMeetings';
 
@@ -42,7 +44,7 @@ import { PollTable } from './PollTable';
 import { isSameVotes, withMyVotes } from './pollVotes';
 import { SaveBar } from './SaveBar';
 import { SharePollDialog } from './SharePollDialog';
-import { clearOfBar, segment, segments, textButton } from './styles';
+import { clearOfBar, field, segment, segments, textButton } from './styles';
 import { type PollChange, useAnswerPoll, useChangePoll, usePoll } from './usePolls';
 import { VoteLegend } from './VoteButtons';
 
@@ -50,20 +52,29 @@ type Manage = NonNullable<SchedulePoll['manage']>;
 
 const showError = (error: Error) => toast.error(messageOf(error));
 
-function OwnerActions({
+/** Changing the title is part of „Bearbeiten“, not of the app's bar. */
+const onRename = () => {};
+
+/** For who only answers: the app's bar shows the title, and nothing to do. */
+function TitleInAppBar({ title }: { title: string }) {
+  useNativeEditorBar({ title, canEdit: false, onRename });
+  return null;
+}
+
+/** Memoized: nothing here depends on the answer someone is choosing below. */
+const OwnerActions = memo(function OwnerActions({
   poll,
   manage,
   token,
-  onManageAnswers,
 }: {
   poll: SchedulePoll;
   manage: Manage;
   token: string;
-  onManageAnswers: () => void;
 }) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const change = useChangePoll(manage.id);
+  const [isManaging, setManaging] = useState(false);
   // In the address: a new poll opens with it, because the link is what comes next.
   const [params, setParams] = useSearchParams();
   const setShareOpen = (isOpen: boolean) =>
@@ -85,31 +96,49 @@ function OwnerActions({
       }
     );
   };
+  const removeAnswer = async (who: { id: string; name: string }) => {
+    const confirmed = await confirm({
+      title: 'Antwort entfernen?',
+      description: `Die Antwort von ${who.name} wird endgültig gelöscht.`,
+      confirmLabel: 'Entfernen',
+    });
+    if (confirmed)
+      change.mutate({ kind: 'removeAnswer', answerId: who.id }, { onError: showError });
+  };
+
+  const actions: MenuAction[] = [
+    { label: 'Bearbeiten', run: () => void navigate(editPollPath(token)) },
+    ...(poll.answerCount > 0
+      ? [{ label: 'Antworten verwalten', run: () => setManaging(true), opensDialog: true } as const]
+      : []),
+    { label: 'Löschen', run: () => void handleDelete(), opensDialog: true },
+  ];
+  const isInAppBar = useNativeEditorBar({
+    title: poll.title,
+    canEdit: false,
+    onRename,
+    onShare: () => setShareOpen(true),
+    actions: toBarActions(actions),
+  });
 
   return (
-    <div className="flex shrink-0 items-center gap-1">
-      <Button variant="brand-outline" className="h-11" onClick={() => setShareOpen(true)}>
-        Teilen
-      </Button>
-      <ActionMenu
-        actions={[
-          { label: 'Bearbeiten', run: () => void navigate(editPollPath(token)) },
-          ...(poll.answerCount > 0
-            ? [
-                {
-                  label: 'Antworten verwalten',
-                  run: onManageAnswers,
-                  opensDialog: true as const,
-                },
-              ]
-            : []),
-          { label: 'Löschen', run: () => void handleDelete(), opensDialog: true },
-        ]}
-      >
-        <Button variant="ghost" size="icon" className="size-11 rounded-full" aria-label="Mehr">
-          <PiDotsThree aria-hidden className="size-7" />
-        </Button>
-      </ActionMenu>
+    <>
+      {!isInAppBar && (
+        <div className="flex shrink-0 items-center gap-1">
+          <Button
+            variant="brand-outline"
+            className={quietButton}
+            onClick={() => setShareOpen(true)}
+          >
+            Teilen
+          </Button>
+          <ActionMenu actions={actions}>
+            <Button variant="ghost" size="icon" className="size-11 rounded-full" aria-label="Mehr">
+              <PiDotsThree aria-hidden className="size-7" />
+            </Button>
+          </ActionMenu>
+        </div>
+      )}
       {params.has('teilen') && (
         <SharePollDialog
           poll={poll}
@@ -118,9 +147,16 @@ function OwnerActions({
           onClose={() => setShareOpen(false)}
         />
       )}
-    </div>
+      {isManaging && poll.answers && (
+        <ManageAnswersDialog
+          answers={poll.answers}
+          onRemove={(who) => void removeAnswer(who)}
+          onClose={() => setManaging(false)}
+        />
+      )}
+    </>
   );
-}
+});
 
 function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
   useDocumentTitle(poll.title);
@@ -134,10 +170,10 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
   const nameField = useRef<HTMLInputElement>(null);
   // Null until the person changes something, so a fresh answer from the server shows.
   const [draft, setDraft] = useState<SchedulePollVotes | null>(null);
-  const [name, setName] = useState<string | null>(null);
+  // The field keeps the name itself, so typing it does not render every date again.
+  const [isNameChanged, setNameChanged] = useState(false);
   const [isNameMissing, setNameMissing] = useState(false);
   const [view, setView] = useState<'result' | 'answer'>(poll.answerCount > 0 ? 'result' : 'answer');
-  const [isManaging, setManaging] = useState(false);
 
   const isOpen = poll.status === 'open';
   const isGuest = poll.viewer === 'guest';
@@ -150,9 +186,8 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
     )
   );
   const savedName = (isGuest && poll.myAnswer?.name) || '';
-  const guestName = name ?? savedName;
   const answered = Object.keys(votes).length;
-  const hasChanged = !isSameVotes(votes, savedVotes) || guestName.trim() !== savedName;
+  const hasChanged = !isSameVotes(votes, savedVotes) || isNameChanged;
 
   const options = withMyVotes(poll, votes);
   const chosen = options.find((option) => option.isChosen);
@@ -171,14 +206,6 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
     });
     if (confirmed) run({ kind: 'decide', optionId: option.id });
   };
-  const removeAnswer = async (who: { id: string; name: string }) => {
-    const confirmed = await confirm({
-      title: 'Antwort entfernen?',
-      description: `Die Antwort von ${who.name} wird endgültig gelöscht.`,
-      confirmLabel: 'Entfernen',
-    });
-    if (confirmed) run({ kind: 'removeAnswer', answerId: who.id });
-  };
 
   const onVote = (optionId: string, vote: SchedulePollVote | null) => {
     const { [optionId]: _before, ...rest } = votes;
@@ -194,7 +221,13 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
     <>
       <header className="mb-6 flex items-start gap-3 max-md:flex-col max-md:gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="m-0 text-[32px] leading-tight font-bold break-words max-md:text-[28px]">
+          <h1
+            className={
+              hasNativeEditorBar()
+                ? 'sr-only'
+                : 'm-0 text-[28px] leading-tight font-bold text-foreground-heading break-words'
+            }
+          >
             {poll.title}
           </h1>
           <p className="m-0 mt-1 break-words text-muted-foreground">
@@ -210,13 +243,10 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
             <p className="m-0 mt-3 break-words whitespace-pre-wrap">{poll.description}</p>
           )}
         </div>
-        {poll.manage && (
-          <OwnerActions
-            poll={poll}
-            manage={poll.manage}
-            token={token}
-            onManageAnswers={() => setManaging(true)}
-          />
+        {poll.manage ? (
+          <OwnerActions poll={poll} manage={poll.manage} token={token} />
+        ) : (
+          <TitleInAppBar title={poll.title} />
         )}
       </header>
 
@@ -242,17 +272,18 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
         className={clearOfBar}
         onSubmit={(event) => {
           event.preventDefault();
-          if (isGuest && !guestName.trim()) {
+          const guestName = nameField.current?.value.trim();
+          if (isGuest && !guestName) {
             setNameMissing(true);
             nameField.current?.focus();
             return;
           }
           answer.mutate(
-            { votes, ...(isGuest && { name: guestName.trim() }) },
+            { votes, ...(isGuest && { name: guestName }) },
             {
               onSuccess: () => {
                 setDraft(null);
-                setName(null);
+                setNameChanged(false);
               },
             }
           );
@@ -313,23 +344,21 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
         )}
 
         {isAnswering && isGuest && (
-          <div className="mt-6 flex flex-col gap-1">
-            <label htmlFor={`${id}name`} className="font-bold">
-              Dein Name
-            </label>
+          <div className="mt-6 flex flex-col gap-1.5">
+            <label htmlFor={`${id}name`}>Dein Name</label>
             <Input
               id={`${id}name`}
               ref={nameField}
-              value={guestName}
+              defaultValue={savedName}
               maxLength={SCHEDULE_POLL_NAME_MAX}
               autoComplete="name"
               aria-invalid={isNameMissing}
               aria-describedby={`${id}hint`}
               onChange={(event) => {
-                setName(event.target.value);
+                setNameChanged(event.target.value.trim() !== savedName);
                 setNameMissing(false);
               }}
-              className="h-12 text-base"
+              className={field}
             />
             <div id={`${id}hint`}>
               {isNameMissing && <ErrorText>Trag noch deinen Namen ein.</ErrorText>}
@@ -345,7 +374,15 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
             type="button"
             className={`${textButton} mt-3 -ml-3`}
             disabled={answer.isPending}
-            onClick={() => answer.mutate(null, { onSuccess: () => setDraft(null) })}
+            onClick={() =>
+              answer.mutate(null, {
+                onSuccess: () => {
+                  setDraft(null);
+                  setNameChanged(false);
+                  if (nameField.current) nameField.current.value = '';
+                },
+              })
+            }
           >
             Antwort zurückziehen
           </button>
@@ -368,13 +405,6 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
         )}
       </form>
 
-      {isManaging && poll.answers && (
-        <ManageAnswersDialog
-          answers={poll.answers}
-          onRemove={(who) => void removeAnswer(who)}
-          onClose={() => setManaging(false)}
-        />
-      )}
       <WidgetNote className="mt-8">
         Diese Umfrage bleibt bis {formatPollDay(poll.deletedAfter, locale)} und wird dann gelöscht.
       </WidgetNote>
@@ -412,13 +442,13 @@ function PollBody({ token }: { token: string }) {
         title="Anmeldung nötig"
         text="Auf diese Terminumfrage können nur Menschen mit einem Konto antworten."
         action={
-          <Button
-            variant="brand"
-            size="brand"
+          <button
+            type="button"
+            className={primaryButton}
             onClick={() => (window.location.href = buildLoginUrl(pollPath(token)))}
           >
             Anmelden
-          </Button>
+          </button>
         }
       />
     );
@@ -438,7 +468,7 @@ function PollBody({ token }: { token: string }) {
         title="Das hat nicht geklappt"
         text={messageOf(error)}
         action={
-          <Button variant="outline" onClick={() => void refetch()}>
+          <Button variant="brand-outline" className={quietButton} onClick={() => void refetch()}>
             Nochmal versuchen
           </Button>
         }
@@ -455,7 +485,8 @@ export default function PollPage() {
   const isGuest = usePoll(token).data?.viewer === 'guest';
   return (
     <ConfirmDialogProvider>
-      <div className="page-surface min-h-dvh bg-background px-md pt-lg pb-2xl md:px-lg">
+      {/* 15px like the project page, on purpose for the table and the cards as well. */}
+      <div className="page-surface min-h-dvh bg-background text-widget px-md pt-lg pb-2xl md:px-lg">
         <div className={cn('mx-auto w-full', isGuest ? 'max-w-[720px]' : 'max-w-[1000px]')}>
           {/* The app's viewer has its own title and close button. */}
           {!isEmbedded() && (

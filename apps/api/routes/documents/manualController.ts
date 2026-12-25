@@ -38,13 +38,13 @@ import {
   shareNewDocumentIntoGroup,
 } from '../../services/groups/createInGroup.js';
 import { GroupShareForbiddenError } from '../../services/groups/groupShareWriter.js';
+import { requireNotebookEdit } from '../../services/notebook/notebookAccess.js';
 import {
   findDuplicateInNotebook,
   hashFile,
 } from '../../services/notebook/notebookDuplicateUpload.js';
 import { sendStorageQuotaError } from '../../services/user/storageQuota.js';
 import { createLogger } from '../../utils/logger.js';
-import { requireNotebookEdit } from '../notebook/notebookAccess.js';
 
 import type { AuthenticatedRequest } from '../../middleware/types.js';
 import type {

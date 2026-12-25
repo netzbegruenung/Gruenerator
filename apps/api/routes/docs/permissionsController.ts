@@ -5,9 +5,8 @@ import { CURRENT_PRODUCT } from '../../config/product.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { closeCollabRooms } from '../../services/collab/hocuspocusInternal.js';
+import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
 import { getDocPreview } from '../../services/docs/docPreview.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 

@@ -10,11 +10,11 @@
 import { sheetsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { checkDocumentWriteAccess } from '../../services/docs/documentAccess.js';
 import { claimSheetOps } from '../../services/sheets/sheetOpsQueueService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
-import { checkDocumentWriteAccess } from '../docs/documentAccess.js';
 
 import { generateSheetOperations } from './sheetAiService.js';
 

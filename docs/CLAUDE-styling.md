@@ -64,7 +64,7 @@ Prefer Tailwind utilities over `var(--)`. Only use variables confirmed in `varia
 | Multi-line | `Textarea` from `@gruenerator/ui` | |
 | Cards | `Card` / `CardGrid` / `CardActionsMenu` | Card list items: clickable card + hover-lift + `DropdownMenu` kebab (see `features/agents/AgentCard.tsx`). |
 | Dialogs | `Dialog` + `DialogContent`/`DialogHeader`/`DialogTitle`/`DialogDescription`/`DialogFooter` | Confirm/edit modals. |
-| Widget cards, overview pages | `WidgetCard`, `OverviewCard`, `DialogFrame`, `SettingRow` … | The calm card look of the project pages, see _Widget cards_ below. |
+| Widget cards | `WidgetCard`, `DialogFrame`, `SettingRow` … | The calm card look of the project pages, see _Widget cards_ below. |
 | Dropdown menus | `DropdownMenu*` | Card actions; `DropdownMenuItem variant="destructive"` for delete. |
 | AI prompt box | `AIPromptInput` | One-shot "describe it" entry points; pass `useDictation={useVoxtralDictation}` + `examples`. |
 | Multi-step form | `MultiStepForm` + `MultiStepForm.Step` | Wizards. |
@@ -76,7 +76,7 @@ Reference implementation for a full feature using these: the agent editor at `ap
 
 ### Widget cards (the look of the project pages)
 
-White cards with a soft shadow instead of a border, PT Sans titles without bold, one text action per card, no counters. Raleway carries only the one big page heading. Used by `/projekte` and the project page; other pages keep their own card styles, so nothing is converted just because it could be.
+White cards with a soft shadow instead of a border, PT Sans titles without bold, one text action per card, no counters. Raleway carries only the one big page heading. Used by the project page; other pages keep their own card styles, so nothing is converted just because it could be.
 
 | Need | Use |
 |------|-----|
@@ -86,13 +86,25 @@ White cards with a soft shadow instead of a border, PT Sans titles without bold,
 | Text action in the card head | class `widgetAction` on a button or `Link` |
 | Several areas in one card, each opening a dialog | `WidgetSummaryRow` inside a `widgetFrame` container |
 | Phone list that is built by hand | `widgetListFrame` + `WidgetListRow` |
-| Overview page | `OverviewSection` + `OverviewGrid` + `OverviewCard` (+ `OverviewIcon`, class `overviewAction`). In `apps/web` import the card from `@/components/common/OverviewCard`; it navigates through the router. |
 | Dialog that belongs to such a card | `DialogFrame` inside `Dialog` (bottom sheet on phones) |
 | A setting in such a dialog | `SettingRow`, collapsed ones in `AdvancedSettings` |
 
 Tokens (`@theme` in `index.css`): `rounded-widget` (24px, cards and dialogs), `rounded-control` (14px, buttons in the card head, tiles), `rounded-md` (12px, rows), `text-widget-title` (17px), `text-widget` (15px), `font-body` (PT Sans; headings are Raleway by default). A new custom `text-*`/`rounded-*`/`font-*` token also has to be registered in `packages/ui/src/lib/cn.ts` and `apps/web/src/utils/cn.ts`, otherwise tailwind-merge takes `text-widget` for a colour and silently drops it next to `text-foreground`.
 
 The draggable grid itself (`WidgetBoard`) stays in `features/groups`: it is tied to the project's card ids and storage.
+
+### List pages (`/projekte`, `/meetings`)
+
+One entry per row on the page itself, a thin line between them, no cards.
+
+| Need | Use |
+|------|-----|
+| Page width and side room | class `entryListPage` on `PageContainer` |
+| Title, pill tabs, search, button „Neu“ | `ListHeader` from `@/components/common/ListHeader` (`actions` fill the menu, `tools` are icon buttons with class `listHeaderTool`). The version in `@gruenerator/ui` takes `onNavigate` and any `action`. |
+| The list | `EntryList` |
+| A row with a menu or a button | `EntryRow` from `@/components/common/EntryRow` |
+| A row with its own link or behaviour | `EntryContent` inside a `Link` with class `entryRowLink` (static: `entryRow`) |
+| The tile in front | `ProjectThumb`, `NotebookThumb`, `RecipeThumb`, `RecordingThumb`, `PollThumb`, `PeopleThumb`, `ImageThumb`. A new kind of entry gets its own flat motif in `entry-thumbs.tsx`, no icon. |
 
 ### Shadows and dark mode
 

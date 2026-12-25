@@ -32,6 +32,7 @@ import {
 import { DocumentSearchService } from '../../services/document-services/DocumentSearchService/index.js';
 import { getPostgresDocumentService } from '../../services/document-services/PostgresDocumentService/index.js';
 import { listProjectSharedContent } from '../../services/groups/projectSharedContent.js';
+import { checkNotebookAccess } from '../../services/notebook/notebookAccess.js';
 import { composeSourceText, resolveReaderSource } from '../../services/notebook/notebookSources.js';
 import { notAvailableForRemote } from '../../services/notebook/remoteSources/errors.js';
 import { systemOriginalText } from '../../services/notebook/systemNotebookSources.js';
@@ -43,7 +44,6 @@ import {
 import { getSystemMediaStorage } from '../../services/systemMedia/storage.js';
 import { createLogger } from '../../utils/logger.js';
 import { fromParam, type DocumentId } from '../../utils/types/branded.js';
-import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { enrichDocumentWithPreview } from './helpers.js';
 

@@ -33,12 +33,25 @@ import {
   type QueryRunner,
 } from '../../services/docs/CollaborativeDocumentService.js';
 import {
+  DOCS_LIST_WITH_PDF_SUBTYPES,
+  DOCS_ONLY_SUBTYPES,
+  DOCS_SUBTYPES,
+  GRANTED_BY_SHARE_LINK,
+  docListColumns,
+  docsAccessWhere,
+} from '../../services/docs/constants.js';
+import {
   DOCUMENT_GENERATION_PROMPT,
   DOCUMENT_TOOL_SCHEMA,
   parseDocumentResponse,
   createDocumentWithContent,
 } from '../../services/docs/DocGenerationService.js';
 import { getDocPreview } from '../../services/docs/docPreview.js';
+import {
+  checkDocumentAccess,
+  autoGrantSharePermission,
+  redactDocumentForReader,
+} from '../../services/docs/documentAccess.js';
 import {
   CREATE_IN_GROUP_FORBIDDEN,
   type TxQuery,
@@ -56,22 +69,8 @@ import { logContractValidationError } from '../../utils/contractValidationLogger
 import { createLogger } from '../../utils/logger.js';
 import { ensureDocChatThread } from '../chat/services/threadPersistenceService.js';
 
-import {
-  DOCS_LIST_WITH_PDF_SUBTYPES,
-  DOCS_ONLY_SUBTYPES,
-  DOCS_SUBTYPES,
-  GRANTED_BY_SHARE_LINK,
-  docListColumns,
-  docsAccessWhere,
-} from './constants.js';
-import {
-  checkDocumentAccess,
-  autoGrantSharePermission,
-  redactDocumentForReader,
-} from './documentAccess.js';
-
+import type { CollaborativeDocument } from '../../services/docs/types.js';
 import type { UserProfile } from '../../services/user/types.js';
-import type { CollaborativeDocument } from './types.js';
 import type { Application, Request } from 'express';
 
 const log = createLogger('docsContractRouter');

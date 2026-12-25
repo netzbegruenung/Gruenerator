@@ -15,7 +15,6 @@ import { useId, useRef, useState, type JSX, type ReactNode, type TouchEvent } fr
 import { PiCaretDownBold, PiX } from 'react-icons/pi';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
-import { useAuthStore } from '../../../stores/authStore';
 import {
   searchFormats,
   type FormatPickerModel,
@@ -23,7 +22,7 @@ import {
   type PickerGroup,
 } from '../formatGroups';
 
-import { FormatThumb } from './formatThumbs';
+import { formatIcon, groupIcon } from './formatIcons';
 
 import { cn } from '@/utils/cn';
 
@@ -32,23 +31,24 @@ const FOCUS =
 const HEADING =
   'm-0 font-[Raleway,PT_Sans,Arial,sans-serif] text-lg font-semibold text-foreground-heading';
 
-/** The example design in the format's real proportions, its longer side `size` pixels. */
-function Picture({ format, size }: { format: PickerFormat; size: number }): JSX.Element {
-  const locale = useAuthStore((state) => state.locale) === 'de-AT' ? 'de-AT' : 'de-DE';
-  const [width, height] = format.ratio;
-  const scale = size / Math.max(width, height);
+/** The names under a row share one line because every icon keeps the same box. */
+const ICON_RATIO = 120 / 92;
+const DESKTOP_ICON = 120;
+/** In the phone's three columns. */
+const PHONE_ICON = 84;
+
+/** A decorative drawing, `width` pixels wide; an empty sheet for a tile this build does not know. */
+function Icon({ src, width }: { src: string | null; width: number }): JSX.Element {
+  const className =
+    'block transition-transform duration-[180ms] motion-safe:group-hover:-translate-y-[3px] motion-reduce:transition-none';
+  const height = Math.round(width / ICON_RATIO);
+  if (src) return <img src={src} alt="" width={width} height={height} className={className} />;
   return (
     <span
       aria-hidden
-      style={{ width: width * scale, height: height * scale }}
-      className="block overflow-hidden rounded-md bg-white shadow-sm ring-1 ring-black/5"
-    >
-      {format.drawing ? (
-        <FormatThumb format={format.drawing.id} locale={locale} />
-      ) : (
-        <span className="block size-full bg-grey-100 dark:bg-grey-800" />
-      )}
-    </span>
+      style={{ width, height }}
+      className={cn(className, 'rounded-lg bg-grey-100 dark:bg-grey-800')}
+    />
   );
 }
 
@@ -82,12 +82,7 @@ function FormatTile({
   );
   const body = (
     <>
-      <span
-        style={{ height: size + 3 }}
-        className="flex items-center transition-transform group-hover:-translate-y-0.5 motion-reduce:transform-none motion-reduce:transition-none"
-      >
-        <Picture format={format} size={size} />
-      </span>
+      <Icon src={formatIcon(format.id)} width={size} />
       {format.title}
     </>
   );
@@ -115,33 +110,8 @@ function FormatTile({
   );
 }
 
-/** Two or three of the group's pictures, spread like cards in a hand; the last lies on top. */
-function Fan({ formats, compact }: { formats: PickerFormat[]; compact: boolean }): JSX.Element {
-  const [spread, angle] = formats.length === 3 ? [34, 9] : formats.length === 2 ? [19, 7] : [0, 0];
-  const size = compact ? 48 : 62;
-  const side = [-1, 1, 0];
-  return (
-    <span
-      aria-hidden
-      className={cn(
-        'relative block w-full',
-        compact ? 'h-[58px]' : 'h-[88px] min-w-[112px] scale-[.84] @min-[1290px]:scale-100'
-      )}
-    >
-      {formats.map((format, index) => (
-        <span
-          key={format.id}
-          style={{
-            transform: `translate(-50%, -50%) translateX(${side[index] * spread * (size / 62)}px) rotate(${side[index] * angle}deg)`,
-          }}
-          className="absolute top-1/2 left-1/2"
-        >
-          <Picture format={format} size={size} />
-        </span>
-      ))}
-    </span>
-  );
-}
+/** The group's own drawing, or the one of its first format. */
+const iconOfGroup = (group: PickerGroup) => groupIcon(group.id) ?? formatIcon(group.formats[0].id);
 
 const GROUP = cn(
   'group flex w-full cursor-pointer flex-col items-center border-0 bg-transparent text-foreground',
@@ -168,13 +138,13 @@ function GroupDropdown({
   const triggerRef = useRef<HTMLButtonElement>(null);
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
-      <PopoverTrigger ref={triggerRef} className={cn(GROUP, 'rounded-2xl px-1 py-3')}>
-        <Fan formats={group.fan} compact={false} />
-        <span className="mt-3 flex items-center gap-1 text-[15px] @min-[1130px]:whitespace-nowrap">
+      <PopoverTrigger ref={triggerRef} className={cn(GROUP, 'rounded-2xl px-0 py-2')}>
+        <Icon src={iconOfGroup(group)} width={DESKTOP_ICON} />
+        <span className="mt-2.5 flex items-center gap-1 text-[15px] leading-tight">
           <span id={labelId}>{group.title}</span>
           <PiCaretDownBold
             aria-hidden
-            className="size-3.5 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
+            className="size-3.5 shrink-0 text-grey-500 transition-transform group-data-[state=open]:rotate-180 motion-reduce:transition-none"
           />
         </span>
       </PopoverTrigger>
@@ -197,14 +167,14 @@ function GroupDropdown({
           // Another group already has the focus: taking it back would close that one again.
           if (document.activeElement !== document.body) event.preventDefault();
         }}
-        style={{ gridTemplateColumns: `repeat(${group.columns}, 144px)` }}
-        className="grid w-auto gap-x-2 gap-y-5 rounded-2xl border-grey-200 p-5 shadow-xl dark:border-grey-700"
+        style={{ gridTemplateColumns: `repeat(${group.columns}, 136px)` }}
+        className="grid w-auto gap-x-2 gap-y-5 rounded-2xl border-grey-200 p-5 shadow-[0_8px_24px_rgba(0,0,0,.12)] dark:border-grey-700"
       >
         {group.formats.map((format) => (
           <FormatTile
             key={format.id}
             format={format}
-            size={97}
+            size={DESKTOP_ICON}
             onStart={() => onOpenChange(false)}
             {...start}
           />
@@ -262,10 +232,8 @@ function GroupSheet({
   const swipe = useSwipeDown(() => onOpenChange(false));
   return (
     <Sheet open={open} onOpenChange={onOpenChange}>
-      <SheetTrigger
-        className={cn(GROUP, 'gap-1.5 rounded-xl px-0 py-1.5 text-[15px] leading-tight')}
-      >
-        <Fan formats={group.fan} compact />
+      <SheetTrigger className={cn(GROUP, 'gap-2 rounded-xl px-0 py-1.5 text-[15px] leading-tight')}>
+        <Icon src={iconOfGroup(group)} width={PHONE_ICON} />
         {group.title}
       </SheetTrigger>
       <SheetContent
@@ -293,7 +261,7 @@ function GroupSheet({
             <FormatTile
               key={format.id}
               format={format}
-              size={87}
+              size={104}
               replace
               onStart={() => onStart(format)}
               {...start}
@@ -336,7 +304,7 @@ function PhoneFormats({ model, ...start }: StartProps & { model: FormatPickerMod
       <h2 className={cn(HEADING, 'mb-3')}>Für dich</h2>
       <div className="grid grid-cols-3">
         {model.forYou.map((format) => (
-          <FormatTile key={format.id} format={format} size={76} {...start} />
+          <FormatTile key={format.id} format={format} size={104} {...start} />
         ))}
       </div>
       <hr className="my-5 border-0 border-t border-grey-200 dark:border-grey-700" />
@@ -345,7 +313,7 @@ function PhoneFormats({ model, ...start }: StartProps & { model: FormatPickerMod
         {model.groups.map((group) =>
           group.formats.length === 1 ? (
             <div key={group.id} className="py-1.5">
-              <FormatTile format={group.formats[0]} size={52} {...start} />
+              <FormatTile format={group.formats[0]} size={PHONE_ICON} {...start} />
             </div>
           ) : (
             <GroupSheet
@@ -360,7 +328,7 @@ function PhoneFormats({ model, ...start }: StartProps & { model: FormatPickerMod
         )}
         {model.importTile && (
           <div className="py-1.5">
-            <FormatTile format={model.importTile} size={52} {...start} />
+            <FormatTile format={model.importTile} size={PHONE_ICON} {...start} />
           </div>
         )}
       </div>
@@ -368,38 +336,60 @@ function PhoneFormats({ model, ...start }: StartProps & { model: FormatPickerMod
   );
 }
 
-/** The tiles share the full width: in columns while the two sections stand on top of each other. */
-const ROW =
-  'grid grid-cols-4 gap-y-4 @min-[880px]:grid-cols-7 @min-[1130px]:flex @min-[1130px]:gap-0';
+/**
+ * The tiles share the full width: in columns while the two sections stand on top
+ * of each other, side by side once all of them fit at full size. That takes 1135px
+ * for nine tiles and 120px more for the tenth, which admins have.
+ */
+const COLUMNS = 'grid grid-cols-4 gap-y-4 @min-[880px]:grid-cols-7';
+const LAYOUTS = {
+  upToNine: {
+    sections: '@min-[1140px]:flex-row @min-[1140px]:gap-0',
+    row: '@min-[1140px]:flex @min-[1140px]:gap-0',
+    first: '@min-[1140px]:pr-4',
+    second: '@min-[1140px]:border-l @min-[1140px]:pl-4',
+    height: '@min-[1140px]:md:min-h-[173px]',
+  },
+  more: {
+    sections: '@min-[1260px]:flex-row @min-[1260px]:gap-0',
+    row: '@min-[1260px]:flex @min-[1260px]:gap-0',
+    first: '@min-[1260px]:pr-4',
+    second: '@min-[1260px]:border-l @min-[1260px]:pl-4',
+    height: '@min-[1260px]:md:min-h-[173px]',
+  },
+};
+const layoutOf = (model: FormatPickerModel) =>
+  model.forYou.length + model.groups.length > 9 ? LAYOUTS.more : LAYOUTS.upToNine;
 
 function DesktopFormats({
   model,
   ...start
 }: StartProps & { model: FormatPickerModel }): JSX.Element {
   const [openId, setOpenId] = useState<string | null>(null);
+  const layout = layoutOf(model);
   return (
-    <div className="flex flex-col gap-7 @min-[1130px]:flex-row @min-[1130px]:gap-0">
-      <section style={{ flexGrow: model.forYou.length }} className="@min-[1130px]:pr-4">
+    <div className={cn('flex flex-col gap-7', layout.sections)}>
+      <section style={{ flexGrow: model.forYou.length }} className={layout.first}>
         <h2 className={cn(HEADING, 'mb-2')}>Für dich</h2>
-        <div className={cn(ROW, 'pt-3')}>
+        <div className={cn(COLUMNS, layout.row, 'pt-2')}>
           {model.forYou.map((format) => (
             <div key={format.id} className="grow">
-              <FormatTile format={format} size={97} {...start} />
+              <FormatTile format={format} size={DESKTOP_ICON} {...start} />
             </div>
           ))}
         </div>
       </section>
       <section
         style={{ flexGrow: model.groups.length }}
-        className="border-grey-200 dark:border-grey-700 @min-[1130px]:border-l @min-[1130px]:pl-4"
+        className={cn('border-[#e6e6e6] dark:border-grey-700', layout.second)}
       >
         <h2 className={cn(HEADING, 'mb-2')}>Alle Formate</h2>
-        <div className={ROW}>
+        <div className={cn(COLUMNS, layout.row)}>
           {model.groups.map((group) => (
             <div key={group.id} className="grow">
               {group.formats.length === 1 ? (
-                <div className="py-3">
-                  <FormatTile format={group.formats[0]} size={89} {...start} />
+                <div className="py-2">
+                  <FormatTile format={group.formats[0]} size={DESKTOP_ICON} {...start} />
                 </div>
               ) : (
                 <GroupDropdown
@@ -440,7 +430,7 @@ function SearchResults({
     >
       {results.map((format) => (
         <li key={format.id} className="md:w-[136px]">
-          <FormatTile format={format} size={phone ? 80 : 97} {...start} />
+          <FormatTile format={format} size={phone ? 104 : DESKTOP_ICON} {...start} />
         </li>
       ))}
     </ul>
@@ -474,7 +464,9 @@ export function FormatPicker({
     <nav aria-label="Neu erstellen" className="@container">
       {searching ? (
         // As high as the groups it replaces, so the library below stays put while typing.
-        <div className="md:min-h-[399px] @min-[1130px]:md:min-h-[176px]">
+        <div
+          className={cn('md:min-h-[518px] @min-[880px]:md:min-h-[366px]', layoutOf(model).height)}
+        >
           <SearchResults results={results} phone={phone} {...start} />
         </div>
       ) : phone ? (

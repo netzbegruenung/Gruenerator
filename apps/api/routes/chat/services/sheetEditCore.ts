@@ -2,6 +2,7 @@
  * Planen und Einreihen einer Tabellen-Änderung — der eine Weg, den der
  * Schnellweg (`edit_sheet`-Intent) und das Loop-Werkzeug `edit_sheet` teilen.
  */
+import { checkDocumentWriteAccess } from '../../../services/docs/documentAccess.js';
 import {
   existingSheetsOf,
   type FileTable,
@@ -13,7 +14,6 @@ import {
 } from '../../../services/sheets/SheetGenerationService.js';
 import { queueSheetOps } from '../../../services/sheets/sheetOpsQueueService.js';
 import { createLogger } from '../../../utils/logger.js';
-import { checkDocumentWriteAccess } from '../../docs/documentAccess.js';
 import { generateSheetOperations } from '../../sheets/sheetAiService.js';
 
 import { describeEditorOpsForPeople, planEditorOps } from './editorOpsCore.js';

@@ -7,9 +7,8 @@ import * as Y from 'yjs';
 import { type CollaborativeDocument } from '../../database/schema/collaborative.js';
 import { type YjsDocumentSnapshotRow } from '../../database/schema/yjs.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
+import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
 import { isUuid } from '../../utils/params.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
 
 const router = Router();
 const db = getPostgresInstance();

@@ -1,5 +1,5 @@
-import { ToggleGroup, ToggleGroupItem } from '@gruenerator/ui';
-import { useId, useState } from 'react';
+import { cn, ToggleGroup, ToggleGroupItem, widgetFrame } from '@gruenerator/ui';
+import { type Dispatch, type SetStateAction, useId, useState } from 'react';
 
 import { MonthEditor } from './MonthEditor';
 import { dateOf, dayOf, DURATIONS, type Duration, type SlotRow } from './slots';
@@ -15,7 +15,7 @@ export function DatesEditor({
   rows: SlotRow[];
   /** How many people answered a saved date, by `rowKey`. */
   answers: ReadonlyMap<string, number>;
-  onChange: (rows: SlotRow[]) => void;
+  onChange: Dispatch<SetStateAction<SlotRow[]>>;
 }) {
   const id = useId();
   const [view, setView] = useState<'month' | 'week'>('month');
@@ -35,15 +35,12 @@ export function DatesEditor({
   };
 
   return (
-    <section
-      aria-label="Termine"
-      className="overflow-clip rounded-widget border border-solid border-grey-200 dark:border-grey-700"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-0 border-b border-solid border-grey-200 px-3 py-4 min-[700px]:px-4 lg:px-6 lg:py-5 dark:border-grey-700">
+    <section aria-label="Termine" className={cn('overflow-clip', widgetFrame)}>
+      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-4 border-0 border-b border-solid border-grey-100 px-4 py-4 lg:px-6 dark:border-grey-800">
         <div className="flex flex-wrap items-center gap-2">
-          <strong id={id} className="mr-2 max-[699px]:w-full">
+          <span id={id} className="mr-2 max-[699px]:w-full">
             Neue Termine dauern
-          </strong>
+          </span>
           <ToggleGroup
             type="single"
             spacing={2}
@@ -59,7 +56,7 @@ export function DatesEditor({
               <ToggleGroupItem
                 key={minutes}
                 value={String(minutes)}
-                className="h-11 rounded-full border border-solid border-grey-200 px-3.5 text-[15px] font-normal hover:bg-primary-50 hover:text-foreground data-[state=on]:border-primary-600 data-[state=on]:bg-primary-600 data-[state=on]:font-bold data-[state=on]:text-white data-[state=on]:inset-ring-0 lg:px-4.5 dark:border-grey-700 dark:hover:bg-primary-900 dark:data-[state=on]:bg-primary-600"
+                className="h-11 rounded-full border border-solid border-grey-200 px-3.5 text-widget font-normal text-foreground hover:bg-background-alt hover:text-foreground data-[state=on]:border-primary-600 data-[state=on]:bg-primary-50 data-[state=on]:text-primary-700 data-[state=on]:inset-ring-0 lg:px-4.5 dark:border-grey-700 dark:data-[state=on]:border-primary-300 dark:data-[state=on]:bg-primary-900 dark:data-[state=on]:text-primary-100"
               >
                 {label}
               </ToggleGroupItem>

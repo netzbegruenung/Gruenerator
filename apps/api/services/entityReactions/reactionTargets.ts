@@ -20,8 +20,8 @@
 import { type EntityCommentType, type ReactionEntityType } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { checkBoardAccess } from '../../routes/boards/boardAccess.js';
 import { isInstanceAdmin } from '../../utils/adminAuthz.js';
+import { checkBoardAccess } from '../boards/boardAccess.js';
 import { bumpCardComments } from '../boards/boardLiveSignalService.js';
 import { commentTargets } from '../entityComments/commentTargets.js';
 import { findViewer, type GroupFeedDeps } from '../groups/groupFeed.js';

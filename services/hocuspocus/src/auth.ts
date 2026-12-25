@@ -182,7 +182,7 @@ export class AuthService {
    * Über ALLE Projekte der Person, in denen der Inhalt liegt: lesbar, sobald eine
    * lesbare Freigabe besteht, schreibbar, sobald eine davon Schreibrecht gibt. Vorher
    * entschied `LIMIT 1` ohne Reihenfolge zufällig. Die REST-Seite rechnet in
-   * `loadGroupShare` (apps/api/routes/docs/documentAccess.ts) genauso.
+   * `loadGroupShare` (apps/api/services/docs/documentAccess.ts) genauso.
    */
   private async getGroupSharePermissions(
     userId: string,

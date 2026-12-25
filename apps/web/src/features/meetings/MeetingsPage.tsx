@@ -1,122 +1,143 @@
-import { Button, cn, ConfirmDialogProvider, useAnnouncement, WidgetNote } from '@gruenerator/ui';
+import { type MeetingListItem, type SchedulePollListItem } from '@gruenerator/contracts';
+import {
+  Button,
+  ConfirmDialogProvider,
+  EntryList,
+  entryListPage,
+  useAnnouncement,
+  WidgetNote,
+} from '@gruenerator/ui';
 import { useState } from 'react';
-import { PiMagnifyingGlass, PiMicrophone, PiUploadSimple } from 'react-icons/pi';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { ListHeader } from '../../components/common/ListHeader';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
-import useDebounce from '../../components/hooks/useDebounce';
 
-import { primaryButton } from './components/buttons';
+import { quietButton } from './components/buttons';
 import { MeetingRow } from './components/MeetingRow';
 import { PendingRecordings } from './components/PendingRecordings';
 import { RecordDialog } from './components/RecordDialog';
 import { UploadDialog } from './components/UploadDialog';
-import { MeetingsTabs } from './termine/MeetingsTabs';
+import { RECENT_PATH, RECORDINGS_PATH } from './paths';
+import { NEW_POLL_PATH, POLLS_PATH } from './termine/paths';
+import { PollRow } from './termine/PollRow';
+import { usePolls } from './termine/usePolls';
 import { messageOf, useMeetings } from './useMeetings';
 
+/** „Zuletzt“ is a look back; everything stands on the other two tabs. */
+const RECENT_COUNT = 20;
+
+const TABS = [
+  { href: RECENT_PATH, label: 'Zuletzt' },
+  { href: RECORDINGS_PATH, label: 'Aufnahmen' },
+  { href: POLLS_PATH, label: 'Terminumfragen' },
+];
+
+const EMPTY: Record<string, string> = {
+  [RECENT_PATH]: 'Noch nichts da. Nimm ein Meeting auf oder frag nach einem Termin.',
+  [RECORDINGS_PATH]: 'Noch keine Meetings. Nimm eins auf oder lade eine Aufnahme hoch.',
+  [POLLS_PATH]: 'Noch keine Terminumfragen. Schlag ein paar Termine vor und schick den Link herum.',
+};
+
+type Entry = { at: number } & (
+  { kind: 'meeting'; item: MeetingListItem } | { kind: 'poll'; item: SchedulePollListItem }
+);
+
 function MeetingsPage() {
+  const navigate = useNavigate();
+  const { pathname } = useLocation();
+  const current = pathname in EMPTY ? pathname : RECENT_PATH;
+  const isRecent = current === RECENT_PATH;
   // In the address, so the shortcut and the recording pill can open the dialog.
   const [params, setParams] = useSearchParams();
   const isRecordOpen = params.has('aufnehmen');
   const setRecordOpen = (isOpen: boolean) =>
     setParams(isOpen ? { aufnehmen: '1' } : {}, { replace: true });
   const [upload, setUpload] = useState<{ recordingId: string | null } | null>(null);
-  const [term, setTerm] = useState('');
-  const [isSearchShown, setIsSearchShown] = useState(false);
-  const search = useDebounce(term.trim(), 250);
-  const { data: meetings, error, isPending, refetch } = useMeetings(search);
-  useAnnouncement(search && meetings ? `${meetings.length} Treffer` : '');
+  const [search, setSearch] = useState('');
+
+  const hasMeetings = current !== POLLS_PATH;
+  const hasPolls = current !== RECORDINGS_PATH;
+  const meetings = useMeetings(search, hasMeetings);
+  const polls = usePolls(hasPolls);
+  const isPending = (hasMeetings && meetings.isPending) || (hasPolls && polls.isPending);
+  const failed = [...(hasMeetings ? [meetings] : []), ...(hasPolls ? [polls] : [])].filter(
+    (query) => query.isError && !query.data
+  );
+
+  const term = search.toLocaleLowerCase('de');
+  const found: Entry[] = [
+    ...((hasMeetings && meetings.data) || []).map((item) => ({
+      kind: 'meeting' as const,
+      item,
+      at: Date.parse(item.startedAt),
+    })),
+    ...((hasPolls && polls.data) || [])
+      .filter(({ title }) => title.toLocaleLowerCase('de').includes(term))
+      .map((item) => ({ kind: 'poll' as const, item, at: Date.parse(item.createdAt) })),
+  ];
+  if (isRecent) found.sort((a, b) => b.at - a.at);
+  const entries = isRecent && !search ? found.slice(0, RECENT_COUNT) : found;
+  useAnnouncement(search && !isPending ? `${entries.length} Treffer` : '');
 
   return (
-    <PageContainer maxWidth="md" bgClassName="bg-background" className="max-md:pt-14 max-md:pb-32">
-      <header className="mb-4 flex items-center gap-2">
-        <h1 className="m-0 mr-auto text-[32px] leading-tight font-bold max-md:text-[28px]">
-          Meetings
-        </h1>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="size-11 rounded-full md:hidden"
-          aria-label="Meetings durchsuchen"
-          aria-expanded={isSearchShown}
-          onClick={() => setIsSearchShown((isShown) => !isShown)}
-        >
-          <PiMagnifyingGlass aria-hidden className="size-5" />
-        </Button>
-        <Button
-          variant="brand-outline"
-          className="h-11 text-base font-bold max-md:size-11 max-md:border-none max-md:p-0"
-          onClick={() => setUpload({ recordingId: null })}
-        >
-          <PiUploadSimple aria-hidden className="size-5" />
-          <span className="max-md:sr-only">Hochladen</span>
-        </Button>
-        <button
-          type="button"
-          onClick={() => setRecordOpen(true)}
-          className={cn(
-            primaryButton,
-            'md:min-h-11 max-md:fixed max-md:bottom-[calc(1.75rem+env(safe-area-inset-bottom))] max-md:left-1/2 max-md:z-10 max-md:min-h-14 max-md:-translate-x-1/2 max-md:px-7 max-md:text-[17px] max-md:shadow-lg'
-          )}
-        >
-          <PiMicrophone aria-hidden className="size-5" />
-          Aufnehmen
-        </button>
-      </header>
+    <PageContainer bgClassName="bg-background" className={entryListPage}>
+      <ListHeader
+        title="Meetings"
+        tabs={TABS}
+        current={current}
+        searchLabel="Meetings durchsuchen"
+        searchPlaceholder={hasMeetings ? 'Thema, Person oder Zitat' : 'Titel suchen'}
+        onSearch={setSearch}
+        actions={[
+          { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
+          { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
+          { label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) },
+        ]}
+      />
 
-      <MeetingsTabs current="/meetings" />
+      {hasMeetings && <PendingRecordings />}
 
-      <div
-        role="search"
-        className={cn(
-          'mb-4 flex h-12 items-center gap-3 rounded-full border border-grey-300 px-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600 dark:border-grey-600',
-          !isSearchShown && !term && 'max-md:hidden'
-        )}
-      >
-        <PiMagnifyingGlass aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-        <input
-          type="search"
-          aria-label="Meetings durchsuchen"
-          placeholder="Thema, Person oder Zitat suchen …"
-          maxLength={200}
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-          className="h-full min-w-0 flex-1 border-none bg-transparent font-[inherit] text-base text-foreground outline-none"
-        />
-      </div>
-
-      <PendingRecordings />
-
-      {isPending ? (
-        <WidgetNote>Meetings werden geladen …</WidgetNote>
-      ) : !meetings ? (
-        <div role="alert" className="flex flex-col items-start gap-sm">
-          <WidgetNote>{messageOf(error)}</WidgetNote>
-          <Button variant="outline" size="sm" onClick={() => void refetch()}>
+      {failed.map((query, index) => (
+        <div key={index} role="alert" className="mb-4 flex flex-col items-start gap-sm">
+          <WidgetNote>{messageOf(query.error)}</WidgetNote>
+          <Button
+            variant="brand-outline"
+            className={quietButton}
+            onClick={() => void query.refetch()}
+          >
             Nochmal versuchen
           </Button>
         </div>
-      ) : (
-        <>
-          {meetings.length === 0 ? (
-            <WidgetNote>
-              {search
-                ? 'Kein Meeting gefunden. Versuch es mit einem anderen Begriff.'
-                : 'Noch keine Meetings. Nimm eins auf oder lade eine Aufnahme hoch.'}
-            </WidgetNote>
-          ) : (
-            <ul className="m-0 list-none p-0">
-              {meetings.map((meeting) => (
-                <MeetingRow
-                  key={meeting.id}
-                  meeting={meeting}
-                  onUpload={(recordingId) => setUpload({ recordingId })}
-                />
-              ))}
-            </ul>
+      ))}
+      {isPending ? (
+        <WidgetNote>Wird geladen …</WidgetNote>
+      ) : entries.length > 0 ? (
+        <EntryList>
+          {entries.map((entry) =>
+            entry.kind === 'meeting' ? (
+              <MeetingRow
+                key={entry.item.id}
+                meeting={entry.item}
+                kind={isRecent ? 'Aufnahme' : null}
+                onUpload={(recordingId) => setUpload({ recordingId })}
+              />
+            ) : (
+              <PollRow
+                key={entry.item.id}
+                poll={entry.item}
+                kind={isRecent ? 'Terminumfrage' : null}
+              />
+            )
           )}
-        </>
+        </EntryList>
+      ) : (
+        failed.length === 0 && (
+          <WidgetNote>
+            {search ? 'Nichts gefunden. Versuch es mit einem anderen Begriff.' : EMPTY[current]}
+          </WidgetNote>
+        )
       )}
 
       {isRecordOpen && <RecordDialog onClose={() => setRecordOpen(false)} />}

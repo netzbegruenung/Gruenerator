@@ -22,18 +22,18 @@ import { type collaborative_documents } from '../../database/schema/collaborativ
 import { type VideoProjectSidecarRow } from '../../database/schema/videoProjects.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import {
-  canWriteDocument,
-  type DocumentWriteSubject,
-  checkDocumentAccess,
-  type DocumentAccessSubject,
-} from '../../routes/docs/documentAccess.js';
-import { type DocumentPermissions } from '../../routes/docs/types.js';
-import {
   trashCollaborativeDocument,
   updateCollaborativeDocument,
   type QueryRunner,
 } from '../docs/CollaborativeDocumentService.js';
+import {
+  canWriteDocument,
+  type DocumentWriteSubject,
+  checkDocumentAccess,
+  type DocumentAccessSubject,
+} from '../docs/documentAccess.js';
 import { loadLiveYjsDoc } from '../docs/liveYjsDoc.js';
+import { type DocumentPermissions } from '../docs/types.js';
 import { type TxQuery } from '../groups/createInGroup.js';
 
 export const VIDEO_SUBTYPE = 'video';

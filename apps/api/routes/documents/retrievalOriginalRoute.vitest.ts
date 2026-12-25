@@ -38,7 +38,7 @@ vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
 vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query: vi.fn() }),
 }));
-vi.mock('../notebook/notebookAccess.js', () => ({ checkNotebookAccess: vi.fn() }));
+vi.mock('../../services/notebook/notebookAccess.js', () => ({ checkNotebookAccess: vi.fn() }));
 vi.mock('./helpers.js', () => ({ enrichDocumentWithPreview: vi.fn() }));
 
 // Imported once: the controller's cold import takes seconds and would eat the

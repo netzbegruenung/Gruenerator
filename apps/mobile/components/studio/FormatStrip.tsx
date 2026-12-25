@@ -1,4 +1,4 @@
-import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { Image } from 'expo-image';
 import { useRouter, type Href } from 'expo-router';
 import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'react-native';
 
@@ -8,20 +8,17 @@ import { getToolTheme } from '../../theme/toolTheme';
 import { MenuIcon } from '../icons/WebMirrorIcons';
 import { WORKPLACE_TOOLS } from '../tools/toolsConfig';
 
-import { FormatSymbol } from './formatSymbols';
+import { formatIcon } from './formatIcons';
 import { useOpenStudioFormat, type AppTile } from './studioFormatsApp';
 
 const BOX = 88;
 const TILE_WIDTH = 104;
-
-/** The symbol's height so that it fits the square box in the format's proportions. */
-function symbolHeight([width, height]: readonly [number, number]): number {
-  return width > height ? Math.round((BOX * height) / width) : BOX;
-}
+/** The icons are drawn on 120 × 92; shown whole, so the names stay on one line. */
+const ICON_HEIGHT = Math.round((TILE_WIDTH * 92) / 120);
 
 /**
  * „Neu erstellen": web's format strip on the phone — one tile per format the
- * app can start, in the format's proportions, the name underneath. Scrolls
+ * app can start, the name underneath. Scrolls
  * sideways like web's. After the formats comes the app's Studio tool that is
  * not a format (Sticker & Hintergründe), on its tool tile.
  */
@@ -30,7 +27,6 @@ export function FormatStrip({ tiles }: { tiles: AppTile[] }) {
   const open = useOpenStudioFormat();
   const router = useRouter();
   const isDark = useColorScheme() === 'dark';
-  const locale = useUserProfileStore((s) => s.locale) === 'de-AT' ? 'de-AT' : 'de-DE';
 
   return (
     <ScrollView
@@ -41,7 +37,7 @@ export function FormatStrip({ tiles }: { tiles: AppTile[] }) {
     >
       {tiles.map((entry) => {
         const { tile } = entry;
-        const height = symbolHeight(tile.ratio);
+        const icon = entry.format && formatIcon(entry.format.id);
         return (
           <Pressable
             key={tile.id}
@@ -51,20 +47,17 @@ export function FormatStrip({ tiles }: { tiles: AppTile[] }) {
             style={({ pressed }) => [styles.tile, pressed && styles.pressed]}
           >
             <View style={styles.box}>
-              <View style={[styles.sheet, { borderColor: theme.border }]}>
-                {entry.format ? (
-                  <FormatSymbol id={entry.format.id} locale={locale} height={height} />
-                ) : (
-                  // A tile newer than this build has no drawing: a blank sheet in its proportions.
-                  <View
-                    style={{
-                      height,
-                      width: (height * tile.ratio[0]) / tile.ratio[1],
-                      backgroundColor: theme.surface,
-                    }}
-                  />
-                )}
-              </View>
+              {icon ? (
+                <Image source={icon} style={styles.icon} contentFit="contain" />
+              ) : (
+                // A tile newer than this build has no drawing: a blank sheet.
+                <View
+                  style={[
+                    styles.sheet,
+                    { borderColor: theme.border, backgroundColor: theme.surface },
+                  ]}
+                />
+              )}
             </View>
             <Text style={[styles.title, { color: theme.text }]} numberOfLines={2}>
               {tile.title}
@@ -112,7 +105,7 @@ const styles = StyleSheet.create({
     opacity: 0.7,
   },
   box: {
-    width: BOX,
+    width: TILE_WIDTH,
     height: BOX,
     alignItems: 'center',
     justifyContent: 'center',
@@ -124,8 +117,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  icon: {
+    width: TILE_WIDTH,
+    height: ICON_HEIGHT,
+  },
   sheet: {
-    overflow: 'hidden',
+    width: TILE_WIDTH,
+    height: ICON_HEIGHT,
     borderRadius: borderRadius.small,
     borderWidth: StyleSheet.hairlineWidth,
   },

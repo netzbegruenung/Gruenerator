@@ -8,7 +8,7 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query: mockQuery }),
 }));
 
-vi.mock('../../routes/docs/constants.js', () => ({
+vi.mock('./constants.js', () => ({
   COLLAB_SUBTYPES: [
     'blank',
     'antrag',

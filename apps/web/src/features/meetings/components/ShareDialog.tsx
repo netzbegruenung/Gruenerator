@@ -4,6 +4,7 @@ import { useId, useState } from 'react';
 
 import { messageOf, useMeetingShares } from '../useMeetings';
 
+import { quietButton } from './buttons';
 import { ErrorText } from './ErrorText';
 import { UnreviewedHint } from './UnreviewedHint';
 
@@ -39,8 +40,8 @@ function ShareSection({
           <li key={id} className="flex min-h-11 items-center gap-sm">
             <span className="min-w-0 flex-1 truncate">{name}</span>
             <Button
-              variant="ghost"
-              size="sm"
+              variant="brand-ghost"
+              className={quietButton}
               disabled={disabled}
               aria-label={`${name} entfernen`}
               onClick={() => onChange(id, false)}
@@ -66,8 +67,8 @@ function ShareSection({
             ))}
           </select>
           <Button
-            variant="outline"
-            className="h-11"
+            variant="brand-outline"
+            className={quietButton}
             disabled={!pick || disabled}
             onClick={() => {
               onChange(pick, true);
@@ -109,7 +110,11 @@ export function ShareDialog({ meeting, onClose }: { meeting: Meeting; onClose: (
         ) : !data ? (
           <div className="flex flex-col items-start gap-sm">
             <WidgetNote>{messageOf(shares.error)}</WidgetNote>
-            <Button variant="outline" size="sm" onClick={() => void shares.refetch()}>
+            <Button
+              variant="brand-outline"
+              className={quietButton}
+              onClick={() => void shares.refetch()}
+            >
               Nochmal versuchen
             </Button>
           </div>

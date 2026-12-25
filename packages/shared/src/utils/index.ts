@@ -220,3 +220,6 @@ export {
   pollSlotToIcs,
   pollTime,
 } from './schedulePolls.js';
+
+// Consent, date and length of a meeting as text (web and mobile)
+export { formatMeetingDay, formatMeetingDuration, MEETING_CONSENT } from './meetings.js';

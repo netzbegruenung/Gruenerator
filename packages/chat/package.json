@@ -87,6 +87,7 @@
     "eslint": "^9.39.5",
     "jsdom": "31.3.0",
     "pyodide": "^314.0.8",
+    "safe-content-frame": "0.0.34",
     "tailwind-merge": "^3.7.3",
     "tw-animate-css": "^1.5.0",
     "typescript": "^6.0.3",

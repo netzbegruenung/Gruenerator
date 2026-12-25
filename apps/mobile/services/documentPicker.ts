@@ -6,7 +6,13 @@
  */
 
 import { FILE_LIMITS, isSupportedFileType, isImageMimeType } from '@gruenerator/chat';
-import { type UploadOnlyResponse } from '@gruenerator/contracts';
+import {
+  MAX_AUDIO_BYTES,
+  MAX_AUDIO_MB,
+  MAX_VIDEO_UPLOAD_BYTES,
+  MAX_VIDEO_UPLOAD_MB,
+  type UploadOnlyResponse,
+} from '@gruenerator/contracts';
 import * as DocumentPicker from 'expo-document-picker';
 import { File as ExpoFile } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -62,6 +68,35 @@ export async function pickDocument(
     mimeType: asset.mimeType || 'application/octet-stream',
     size: asset.size || 0,
   };
+}
+
+export interface PickedRecording extends PickedDocument {
+  /** Milliseconds; now where the system does not know it. */
+  lastModified: number;
+}
+
+/** Deletes the copy the picker made; the original stays where it is. */
+export function discardRecording({ uri }: Pick<PickedRecording, 'uri'>): void {
+  const copy = new ExpoFile(uri);
+  if (copy.exists) copy.delete();
+}
+
+/** Pick a recording, for example from the phone's own voice recorder. Null if cancelled or too big. */
+export async function pickRecording(): Promise<PickedRecording | null> {
+  const result = await DocumentPicker.getDocumentAsync({
+    type: ['audio/*', 'video/*'],
+    copyToCacheDirectory: true,
+  });
+  if (result.canceled || !result.assets[0]) return null;
+  const { uri, name, mimeType = '', size = 0, lastModified } = result.assets[0];
+  const isVideo = mimeType.startsWith('video/');
+  if (size > (isVideo ? MAX_VIDEO_UPLOAD_BYTES : MAX_AUDIO_BYTES)) {
+    discardRecording({ uri });
+    const limit = isVideo ? `${MAX_VIDEO_UPLOAD_MB / 1024} GB` : `${MAX_AUDIO_MB} MB`;
+    Alert.alert('Zu groß', `Die Datei darf höchstens ${limit} groß sein.`);
+    return null;
+  }
+  return { uri, name, mimeType, size, lastModified };
 }
 
 /**

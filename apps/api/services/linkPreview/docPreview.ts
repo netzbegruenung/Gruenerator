@@ -6,7 +6,7 @@ import * as Y from 'yjs';
 import { type CollaborativeDocument } from '../../database/schema/collaborative.js';
 import { type YjsDocumentSnapshotRow } from '../../database/schema/yjs.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { DOCS_SUBTYPES } from '../../routes/docs/constants.js';
+import { DOCS_SUBTYPES } from '../docs/constants.js';
 
 export interface DocPreview {
   title: string;

@@ -12,7 +12,7 @@ import { PiKanban, PiPlus } from 'react-icons/pi';
 
 import { messageOf, useExportBoards, useExportTasks } from '../useMeetings';
 
-import { plainButton, primaryButton } from './buttons';
+import { plainButton, primaryButton, quietButton } from './buttons';
 import { ErrorText } from './ErrorText';
 import { UnreviewedHint } from './UnreviewedHint';
 
@@ -88,7 +88,11 @@ export function ExportDialog({
         ) : !boards.data ? (
           <div className="flex flex-col items-start gap-sm">
             <WidgetNote>{messageOf(boards.error)}</WidgetNote>
-            <Button variant="outline" size="sm" onClick={() => void boards.refetch()}>
+            <Button
+              variant="brand-outline"
+              className={quietButton}
+              onClick={() => void boards.refetch()}
+            >
               Nochmal versuchen
             </Button>
           </div>
