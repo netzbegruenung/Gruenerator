@@ -21,12 +21,14 @@
 import { sharesContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import {
+  getSharedMediaService,
+  type UpdateImageShareParams,
+} from '../../services/share/shareServices.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 import { parseJSON } from '../../utils/parseJSON.js';
 import { redisClient } from '../../utils/redis/index.js';
-
-import { getSharedMediaService, type UpdateImageShareParams } from './shareServices.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { Application, Request } from 'express';

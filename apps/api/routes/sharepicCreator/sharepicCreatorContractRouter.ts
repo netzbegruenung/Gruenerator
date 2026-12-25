@@ -99,7 +99,7 @@ export const sharepicCreatorContractRouter = s.router(sharepicCreatorContract, {
   },
   analyzePhoto: async ({ req, body }) => {
     const user: UserProfile = getAuthedUser(req);
-    const { getSharedMediaService } = await import('../share/shareServices.js');
+    const { getSharedMediaService } = await import('../../services/share/shareServices.js');
     const image = await loadOwnPhoto(body.url, user.id, await getSharedMediaService());
     if (!image) {
       return { status: 404 as const, body: { error: 'Das Foto wurde nicht gefunden.' } };

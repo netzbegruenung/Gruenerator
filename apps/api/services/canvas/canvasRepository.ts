@@ -527,7 +527,7 @@ export async function deleteReplacedThumbnailShare(url: string): Promise<void> {
   const token = shareTokenFromDownloadUrl(url);
   if (!token) return;
 
-  const { getSharedMediaService } = await import('../../routes/share/shareServices.js');
+  const { getSharedMediaService } = await import('../share/shareServices.js');
   const service = await getSharedMediaService();
   await service.purgeInternalShare(token, null, CANVAS_THUMBNAIL_SOURCES);
 }
