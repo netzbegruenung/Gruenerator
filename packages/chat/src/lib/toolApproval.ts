@@ -164,6 +164,21 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     description:
       'Löscht deine Umfrage auf nuudel.digitalcourage.de endgültig, samt aller Antworten. Der Teilnahme-Link funktioniert danach nicht mehr.',
   },
+  terminumfrage_teilen: {
+    title: 'Terminumfrage teilen',
+    description:
+      'In einem Projekt werden alle Mitglieder benachrichtigt und können antworten. Mit „ohne_konto“ können alle antworten, die den Link haben, auch ohne Grünerator-Konto.',
+  },
+  terminumfrage_festlegen: {
+    title: 'Termin festlegen',
+    description:
+      'Legt den Termin fest oder öffnet die Terminumfrage wieder. Beim Festlegen werden alle mit Konto benachrichtigt, die geantwortet haben, und niemand kann mehr antworten.',
+  },
+  terminumfrage_loeschen: {
+    title: 'Terminumfrage löschen',
+    description:
+      'Löscht die ganze Terminumfrage (30 Tage im Papierkorb, der Link ist sofort tot) oder nur die genannten Termine. Antworten auf einzeln gelöschte Termine sind endgültig weg.',
+  },
   site_neu_aufbauen: {
     title: 'Startseite neu aufbauen',
     description:

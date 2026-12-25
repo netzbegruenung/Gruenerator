@@ -19,17 +19,19 @@ import { useMemo, useRef, useState } from 'react';
 import { type IconType } from 'react-icons';
 import { FiGrid, FiMonitor } from 'react-icons/fi';
 import { HiDocumentText } from 'react-icons/hi';
-import { PiNotebook, PiPaperclip, PiRobot, PiSquaresFour } from 'react-icons/pi';
+import { PiCalendarCheck, PiNotebook, PiPaperclip, PiRobot, PiSquaresFour } from 'react-icons/pi';
 
 import { ICONS } from '../../../config/icons';
 import { subtypeToKind } from '../../docs/docTypeMeta';
 import { SYSTEM_NOTEBOOKS } from '../../notebook/config/notebooksConfig';
 import { profileApiService } from '../../profile/services/profileApiService';
 
+import { useCanSeeAdminTools } from '@/config/adminToolsGate';
 import { CURRENT_INSTANCE } from '@/config/instance';
 import { cn } from '@/utils/cn';
 
-type Kind = 'doc' | 'sheet' | 'pres' | 'board' | 'agent' | 'recipe' | 'notebook' | 'file';
+type Kind =
+  'doc' | 'sheet' | 'pres' | 'board' | 'agent' | 'recipe' | 'notebook' | 'file' | 'schedule-poll';
 
 const KIND: Record<Kind, { label: string; icon: IconType }> = {
   doc: { label: 'Doc', icon: HiDocumentText },
@@ -40,6 +42,7 @@ const KIND: Record<Kind, { label: string; icon: IconType }> = {
   recipe: { label: 'Rezept', icon: PiNotebook as IconType },
   notebook: { label: 'Notebook', icon: ICONS.actions.notebook as IconType },
   file: { label: 'Datei', icon: PiPaperclip as IconType },
+  'schedule-poll': { label: 'Terminumfrage', icon: PiCalendarCheck as IconType },
 };
 
 interface PickerItem extends AddableItem {
@@ -142,6 +145,7 @@ export function AddExistingPicker({
 
   const own = (owner: unknown) => !currentUserId || owner === currentUserId;
   const locale = useUserProfileStore((s) => s.locale);
+  const canSeePolls = useCanSeeAdminTools();
   const { lvIds } = useUserLandesverbaende();
 
   const queries = useQueries({
@@ -205,6 +209,18 @@ export function AddExistingPicker({
           return res.body
             .filter((b) => own(b.created_by))
             .map((b) => item('collaborative_documents', 'board', b.id, b.title, b.updated_at));
+        },
+      },
+      {
+        // Admins only while the feature is being tested; everybody else has none.
+        queryKey: ['add-to-group', 'schedule-polls'],
+        enabled: canSeePolls,
+        queryFn: async (): Promise<PickerItem[]> => {
+          const res = await getContractsClient().schedulePolls.list();
+          if (res.status !== 200) return [];
+          return res.body.polls
+            .filter((poll) => poll.isOwner)
+            .map((poll) => item('schedule_polls', 'schedule-poll', poll.id, poll.title, null));
         },
       },
       {

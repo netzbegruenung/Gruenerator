@@ -666,6 +666,7 @@ export {
   REJECT_REASON_PLACEHOLDER,
   TOOL_APPROVAL_OPTIONS,
   approvalDecidedLabel,
+  internalApprovalDisplay,
   isApprovalDecided,
   type ToolApprovalOptionId,
   type ToolApprovalState,
@@ -773,3 +774,4 @@ export {
 // Chat → studio handoff of a post into a Sharepic-Vorlage (/studio/vorlage/:id)
 export { stashVorlageBeitrag, takeVorlageBeitrag } from './lib/vorlageBeitragHandoff';
 export type { ReasoningSettings } from './context/ModelPreferencesContext';
+export { parseSchedulePoll, type SchedulePollCardView } from './lib/schedulePoll';

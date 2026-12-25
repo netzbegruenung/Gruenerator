@@ -55,6 +55,7 @@ function data(overrides: Partial<ExportData> = {}): ExportData {
       eigene: [{ titel: 'Fraktionssitzung', notizen: 'nur für mich' }],
       chats: [{ meetingId: 'm1', role: 'user', text: 'Was wurde beschlossen?', createdAt: null }],
     },
+    terminumfragen: { eigene: [{ titel: 'Vorstand' }], antworten: [] },
     reisekosten: {
       angaben: { funktion: 'Delegierte', ort: 'Alfter' },
       abrechnungen: [{ titel: 'BDK', status: 'entwurf' }],
@@ -88,6 +89,7 @@ describe('buildExportZip', () => {
       'reisekosten.json',
       'rezepte.json',
       'support.json',
+      'terminumfragen.json',
       'vorlagen.json',
     ]);
     expect(JSON.parse(files.get('profil.json') ?? '')).toEqual({ display_name: 'Jana' });

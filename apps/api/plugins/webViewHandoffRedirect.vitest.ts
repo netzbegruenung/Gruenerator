@@ -88,6 +88,7 @@ describe('validateRedirectTarget', () => {
       ['/gruenerator/mein-slug', 'agent slug'],
       ['/documents/1', 'shared documents'],
       ['/office/1', 'office dispatcher — docs, sheets and presentations'],
+      ['/termine/abc', 'a Terminumfrage from a project'],
       ['/mobile-render', 'offscreen sharepic renderer — an exact entry, no id'],
       ['/mobile-render?embedded=1', 'exact entry still allows the embedded switch'],
       ['/sites/anna', 'one site in the Sites editor'],

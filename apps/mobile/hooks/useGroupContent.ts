@@ -119,6 +119,13 @@ export function openGroupFeedItem(router: Router, item: GroupFeedItem): void {
     case 'pdf':
     case 'video':
       return;
+    case 'schedule-poll':
+      if (!item.slug) return;
+      router.push({
+        pathname: '/(fullscreen)/web-viewer',
+        params: { path: `/termine/${item.slug}`, title: item.title },
+      });
+      return;
     case 'generator':
       router.push({
         pathname: '/(fullscreen)/web-viewer',

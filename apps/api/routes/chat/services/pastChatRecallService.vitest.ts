@@ -390,6 +390,7 @@ describe('formatSpaceContentBlock', () => {
     group_posts: [],
     recipes: [],
     system_recipes: [],
+    schedule_polls: [],
   };
 
   it('names project notebooks with the id `notebooks` expects', () => {

@@ -30,6 +30,7 @@ import { meetings } from './schema/meetings.js';
 import { podcasts } from './schema/podcasts.js';
 import { recurring_tasks } from './schema/recurringTasks.js';
 import { reisekostenAbrechnungen } from './schema/reisekosten.js';
+import { schedulePolls } from './schema/schedulePolls.js';
 import { sitePosts, userSites } from './schema/sites.js';
 import { studioAssets } from './schema/studioAssets.js';
 import { subtitlerProjects } from './schema/subtitler.js';
@@ -59,6 +60,7 @@ export const TRASHABLE_TABLES = {
   explainables,
   podcasts,
   meetings,
+  schedule_polls: schedulePolls,
   studio_assets: studioAssets,
 } as const;
 

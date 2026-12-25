@@ -98,6 +98,7 @@ export const CONTENT_LABELS: Record<string, string> = {
   user_text_forms: 'ein Rezept',
   nextcloud_share_link: 'eine Wolke-Verbindung',
   user_sites: 'eine Website',
+  schedule_polls: 'eine Terminumfrage',
 };
 
 export interface ShareContentToGroupInput {
@@ -397,6 +398,7 @@ export interface GroupContentBuckets {
   group_posts: Record<string, unknown>[];
   recipes: Record<string, unknown>[];
   system_recipes: Record<string, unknown>[];
+  schedule_polls: Record<string, unknown>[];
 }
 
 /** Injizierbar, damit der Test ohne Postgres, Qdrant und Drizzle läuft. */
@@ -462,6 +464,7 @@ export async function hydrateGroupContent(
     group_post: [],
     user_text_forms: [],
     system_recipes: [],
+    schedule_polls: [],
   };
   sharedContent.forEach((share) => {
     if (contentByType[share.content_type]) contentByType[share.content_type].push(share);
@@ -710,6 +713,22 @@ export async function hydrateGroupContent(
     );
   }
 
+  if (contentByType.schedule_polls.length > 0) {
+    fetchPromises.push(
+      postgres
+        .query(
+          `SELECT id, title, share_token FROM schedule_polls
+            WHERE id::text = ANY($1) AND deleted_at IS NULL`,
+          [contentByType.schedule_polls.map((s) => s.content_id)],
+          { table: 'schedule_polls' }
+        )
+        .then((data) => ({
+          type: 'schedule_polls',
+          result: { data },
+          shares: contentByType.schedule_polls,
+        }))
+    );
+  }
   if (contentByType.user_text_forms.length > 0) {
     const ids = contentByType.user_text_forms.map((s) => s.content_id);
     // Dieselben Riegel wie der Leser des Rezepts selbst (`GROUP_SHARE_EXISTS`):
@@ -782,6 +801,7 @@ export async function hydrateGroupContent(
     group_posts: [],
     recipes: [],
     system_recipes: [],
+    schedule_polls: [],
   };
 
   const keyMap: Record<string, keyof GroupContentBuckets> = {
@@ -798,6 +818,7 @@ export async function hydrateGroupContent(
     group_post: 'group_posts',
     user_text_forms: 'recipes',
     system_recipes: 'system_recipes',
+    schedule_polls: 'schedule_polls',
   };
 
   contentResults.forEach(({ type, result, shares }) => {

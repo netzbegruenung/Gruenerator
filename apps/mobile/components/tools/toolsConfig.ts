@@ -129,11 +129,22 @@ const SITES_TILE: ToolDef = {
   route: '/(focused)/sites',
 };
 
+/** „Wann können alle?“ (web: `/meetings/termine`), admin-only like there (`SCHEDULE_POLLS_ADMIN_ONLY`). */
+const TERMINUMFRAGEN_TILE: ToolDef = {
+  id: 'terminumfragen',
+  title: 'Terminumfragen',
+  description: 'Herausfinden, wann alle können',
+  icon: toolIconKey('terminumfragen'),
+  route: '/(focused)/terminumfragen',
+};
+
 /**
- * The tool tiles this person sees. Sites only for instance admins, like
- * KI-Schnitt; the server decides access (`requireSitesAccess`).
+ * The tool tiles this person sees. Terminumfragen and Sites only for instance admins,
+ * like KI-Schnitt; the server decides access.
  */
 export function toolTiles(options: { isAdmin: boolean }): WorkplaceTool[] {
   if (!options.isAdmin) return TOOL_TILES;
-  return TOOL_TILES.flatMap((tile) => (tile.id === 'doku' ? [SITES_TILE, tile] : [tile]));
+  return TOOL_TILES.flatMap((tile) =>
+    tile.id === 'doku' ? [TERMINUMFRAGEN_TILE, SITES_TILE, tile] : [tile]
+  );
 }

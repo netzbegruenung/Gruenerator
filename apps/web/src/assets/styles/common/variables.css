@@ -344,6 +344,10 @@
     --color-status-yellow-val: #ca8a04;
     --color-status-red-val: #dc2626;
 
+    /* „Zur Not“ in Terminumfragen: chosen (black text) and as a mark */
+    --vote-maybe-val: #ffe14d;
+    --vote-maybe-soft-val: #ffe98f;
+
     /* Muted / Disabled */
     --color-muted-disabled-val: #9ca3af;
 
@@ -535,6 +539,7 @@
     --color-status-green-val: #4ade80;
     --color-status-yellow-val: #facc15;
     --color-status-red-val: #f87171;
+    --vote-maybe-soft-val: #5c4e00;
 
     /* Muted / Disabled */
     --color-muted-disabled-val: #6b7280;
@@ -701,6 +706,7 @@
         --color-status-green-val: #4ade80;
         --color-status-yellow-val: #facc15;
         --color-status-red-val: #f87171;
+        --vote-maybe-soft-val: #5c4e00;
         --color-muted-disabled-val: #6b7280;
         --color-tool-indigo-val: #818cf8;
         --color-tool-indigo-bg-val: rgba(67,56,202,0.3);
