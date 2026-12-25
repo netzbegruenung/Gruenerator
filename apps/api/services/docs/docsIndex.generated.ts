@@ -1659,7 +1659,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein eigenes Notebook anlegen",
     "anchor": "#ein-eigenes-notebook-anlegen",
     "category": "Guides",
-    "text": "Wähle unter Arbeiten → Neu erstellen → Notebook. Der Editor öffnet ein unbenanntes Notebook. Vergib einen Namen. Optional kannst du eine Beschreibung und Labels hinzufügen. Ziehe deine Dateien in den Tab Upload oder klicke auf Dateien auswählen (PDF, DOCX, ODT, PPTX, TXT, MD, CSV, XLSX, XLS, ODS, PNG, JPG oder AVIF). Dein Notebook ist zunächst privat. Die Indexierung läuft im Hintergrund. Sobald die Dokumente verarbeitet sind, werden sie durchsuchbar. Pro Notebook sind bis zu 1.000 Dokumente mit jeweils bis zu 50 MB möglich."
+    "text": "Öffne Projekte und klicke neben Notebooks auf das Plus (Neues Notebook). Der Editor öffnet ein unbenanntes Notebook. Vergib einen Namen. Optional kannst du eine Beschreibung und Labels hinzufügen. Ziehe deine Dateien in das Feld Noch keine Dateien oder klicke auf Dateien auswählen (PDF, DOCX, ODT, PPTX, TXT, MD, CSV, XLSX, XLS, ODS, PNG, JPG oder AVIF). Dein Notebook ist zunächst privat. Die Indexierung läuft im Hintergrund. Sobald ein Dokument den Status Bereit hat, ist es durchsuchbar. Pro Notebook sind bis zu 1.000 Dokumente mit jeweils bis zu 50 MB möglich."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1672,10 +1672,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
     "pageTitle": "Eigenes Notebook",
+    "heading": "Im Video",
+    "anchor": "#im-video",
+    "category": "Guides",
+    "text": "In gut anderthalb Minuten siehst du, wie du ein Notebook anlegst, Dateien hochlädst, mit Magic Search suchst, Fragen stellst und dein Notebook teilst. Das Video enthält Untertitel, die Stimme ist KI-generiert."
+  },
+  {
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
     "heading": "Magic Search nutzen",
     "anchor": "#magic-search-nutzen",
     "category": "Guides",
     "text": "Öffne dein Notebook unter Projekte → Notebooks oder wähle unter Notebooks ein vorhandenes Notebook, zum Beispiel das der Grünen Berlin. Wähle im Chat-Eingabefeld den Antwortmodus Magic Search (empfohlen). Gib einen Suchbegriff wie Hitzeschutz ein. Du erhältst passende Originalquellen direkt aus dem Notebook, ohne KI-Zusammenfassung. Öffne einen Treffer, um den Volltext mit markierten Fundstellen zu lesen. Mit Vorherige Stelle und Nächste Stelle springst du zwischen den Fundstellen. Im Web öffnen führt, sofern verfügbar, zur Originalquelle. Über Mit KI zusammenfassen oder Im Chat besprechen kannst du das Dokument direkt im Chat weiterverwenden; es bleibt auch für Folgefragen angehängt. Stelle stattdessen eine ausformulierte Frage wie „Was steht in den Beschlüssen zum Hitzeschutz?“. Magic Search erkennt die Frage automatisch: Aus Suchen wird Nachricht senden. Beim Absenden öffnet sich ein Chat in einem neuen Tab. Deine Trefferliste bleibt erhalten. Mit Filtern kannst du die Treffer nach Zeitraum, Suchart oder gegebenenfalls Personen eingrenzen. Prüfe Zahlen und Zitate aus KI-Antworten immer in den Originalquellen."
+  },
+  {
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Notebook im Chat nutzen",
+    "anchor": "#notebook-im-chat-nutzen",
+    "category": "Guides",
+    "text": "Tippe im normalen Chat @ und den Namen deines Notebooks, wähle es aus der Liste und schreib dazu, was du brauchst, zum Beispiel „Schreib einen Instagram-Beitrag zu unseren Plänen“. Der Grünerator nutzt dann die Inhalte deines Notebooks."
   },
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
@@ -1708,6 +1724,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Keine Treffer? Probiere andere Suchbegriffe, entferne Filter oder warte, bis deine Quellen indexiert sind. Falscher Suchmodus? Wähle Manuell, wenn du nur Quellen sehen willst. Quelle nicht durchsuchbar? Prüfe den angezeigten Grund und lade gegebenenfalls eine lesbare Datei erneut hoch."
+  },
+  {
+    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
+    "pageTitle": "Eigenes Notebook",
+    "heading": "Wichtige Dokumente priorisieren",
+    "anchor": "#wichtige-dokumente-priorisieren",
+    "category": "Guides",
+    "text": "Öffne in der Quellenliste über die drei Punkte einer Datei Priorität und wähle Hoch, Normal oder Niedrig. Dokumente mit hoher Priorität tragen das Abzeichen Maßgeblich, solche mit niedriger Nachrangig. Die Priorität beeinflusst die Reihenfolge der Treffer und wie stark die KI ein Dokument in ihren Antworten berücksichtigt."
   },
   {
     "url": "/docs/guides/notebooks/podcast-aus-notebook-erstellen",
