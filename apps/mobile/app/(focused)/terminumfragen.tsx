@@ -5,7 +5,7 @@ import { formatPollDay, formatPollSlot } from '@gruenerator/shared/utils';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useQuery } from '@tanstack/react-query';
 import { useFocusEffect, useRouter } from 'expo-router';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '../../components/common/Button';
@@ -21,7 +21,7 @@ export default function TerminumfragenScreen() {
   const router = useRouter();
   const { locale } = useAuth();
   const dateLocale = locale === 'de-AT' ? 'de-AT' : 'de-DE';
-  const { data, isPending, isError, isRefetching, refetch } = useQuery({
+  const { data, isPending, isError, refetch } = useQuery({
     queryKey: ['schedule-polls', 'list'],
     queryFn: async () => {
       const res = await getContractsClient().schedulePolls.list();
@@ -31,6 +31,12 @@ export default function TerminumfragenScreen() {
   });
   // Polls change in the web viewer, which tells this screen nothing.
   useFocusEffect(useCallback(() => void refetch(), [refetch]));
+  // Only for a pull: tied to every refetch, the spinner would push the list down on return.
+  const [refreshing, setRefreshing] = useState(false);
+  const handleRefresh = () => {
+    setRefreshing(true);
+    void refetch().finally(() => setRefreshing(false));
+  };
 
   if (isPending) {
     return (
@@ -81,14 +87,15 @@ export default function TerminumfragenScreen() {
       keyExtractor={(poll) => poll.id}
       renderItem={row}
       contentContainerStyle={styles.content}
-      onRefresh={() => void refetch()}
-      refreshing={isRefetching}
+      onRefresh={handleRefresh}
+      refreshing={refreshing}
       ListHeaderComponent={
         <Button
           onPress={() =>
             router.push({
               pathname: '/(fullscreen)/web-viewer',
-              params: { path: '/meetings/termine/neu', title: 'Neue Terminumfrage' },
+              // Creating leads on to the poll itself, so the bar names both.
+              params: { path: '/meetings/termine/neu', title: 'Terminumfrage' },
             })
           }
         >
