@@ -1,6 +1,6 @@
 import { type UsageMap } from '../utils/usageRanking.js';
 
-/** „Zuletzt" auf `/projekte` (Web und App): eine Reihe, nicht die ganze Liste. */
+/** „Zuletzt" als eine Reihe (App), nicht die ganze Liste. */
 export const RECENT_LIMIT = 4;
 
 export type RecentEntry<P, N> =
@@ -24,7 +24,8 @@ export function pickRecentEntries<P extends { id: string }, N extends { id: stri
   projects: readonly P[],
   notebooks: readonly N[],
   projectUsage: UsageMap | null | undefined,
-  notebookUsage: UsageMap | null | undefined
+  notebookUsage: UsageMap | null | undefined,
+  limit = RECENT_LIMIT
 ): RecentEntry<P, N>[] {
   const all: RecentEntry<P, N>[] = [];
   for (const item of projects) {
@@ -35,5 +36,5 @@ export function pickRecentEntries<P extends { id: string }, N extends { id: stri
     const usedAt = usedAtOf(notebookUsage, item.id);
     if (usedAt !== null) all.push({ kind: 'notebook', key: `n-${item.id}`, usedAt, item });
   }
-  return all.sort((a, b) => b.usedAt - a.usedAt).slice(0, RECENT_LIMIT);
+  return all.sort((a, b) => b.usedAt - a.usedAt).slice(0, limit);
 }

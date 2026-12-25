@@ -9,11 +9,11 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vite
 import { useAuthStore } from '../../../stores/authStore';
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
+import MeetingsPage from '../MeetingsPage';
 
 import EditPollPage from './EditPollPage';
 import NewPollPage from './NewPollPage';
 import PollPage from './PollPage';
-import PollsPage from './PollsPage';
 import { ACCOUNT_VIEW, EVENING, GUEST_VIEW, POLL, POLL_ID, TOKEN, WHOLE_DAY } from './testPoll';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
@@ -41,7 +41,7 @@ async function mount(route = `/termine/${TOKEN}`) {
       <Toaster />
       <Path />
       <Routes>
-        <Route path="/meetings/termine" element={<PollsPage />} />
+        <Route path="/meetings/termine" element={<MeetingsPage />} />
         <Route path="/meetings/termine/neu" element={<NewPollPage />} />
         <Route path="/termine/:token" element={<PollPage />} />
         <Route path="/termine/:token/bearbeiten" element={<EditPollPage />} />
@@ -272,6 +272,7 @@ describe('the list', () => {
     ownerName: 'Mira',
     answerCount: 1,
     optionCount: 2,
+    createdAt: '2098-12-01T09:00:00.000Z',
     firstDay: '2099-01-10',
     lastDay: '2099-01-12',
     chosen: null,
@@ -279,15 +280,14 @@ describe('the list', () => {
 
   it('leads to the polls and to a new one', async () => {
     server.use(http.get(API, () => HttpResponse.json({ polls: [row] })));
-    const { container } = await mount('/meetings/termine');
+    const { container, user } = await mount('/meetings/termine');
     expect(
       await screen.findByRole('link', { name: /Vorstand im Januar.*1\sAntwort/ })
     ).toHaveAttribute('href', `/termine/${TOKEN}`);
-    expect(screen.getByRole('link', { name: 'Neue Terminumfrage' })).toHaveAttribute(
-      'href',
-      '/meetings/termine/neu'
-    );
     expect(await axe(container)).toHaveNoViolations();
+    await user.click(await button('Neu'));
+    await user.click(await screen.findByRole('menuitem', { name: 'Terminumfrage' }));
+    expect(screen.getByTestId('path')).toHaveTextContent('/meetings/termine/neu');
   });
 
   it('does not look empty when it could not be loaded', async () => {

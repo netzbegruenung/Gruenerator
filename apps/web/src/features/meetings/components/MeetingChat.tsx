@@ -8,6 +8,8 @@ import { PiPlant, PiX } from 'react-icons/pi';
 
 import { messageOf, useMeetingChatHistory } from '../useMeetings';
 
+import { quietButton } from './buttons';
+
 const STARTERS = ['Was sind meine Aufgaben?', 'Was wurde beschlossen?'];
 
 function Welcome() {
@@ -78,7 +80,9 @@ export default function MeetingChat({
         'z-30 flex-col overflow-hidden border border-solid border-black/8 bg-background shadow-xl dark:border-white/10 dark:bg-grey-900',
         isOpen ? 'flex' : 'hidden',
         'absolute bottom-[84px] left-5 h-[460px] max-h-[calc(100dvh-180px)] w-[380px] rounded-[20px]',
-        'max-md:fixed max-md:inset-x-0 max-md:bottom-[var(--mobile-keyboard-offset,0px)] max-md:h-[620px] max-md:max-h-[calc(85dvh-var(--mobile-keyboard-offset,0px))] max-md:w-auto max-md:rounded-b-none'
+        'max-md:fixed max-md:inset-x-0 max-md:bottom-[var(--mobile-keyboard-offset,0px)] max-md:h-[620px] max-md:max-h-[calc(85dvh-var(--mobile-keyboard-height,0px))] max-md:w-auto max-md:rounded-b-none',
+        // Clear of the home indicator, which the keyboard covers while it is open.
+        'max-md:pb-[max(0px,calc(env(safe-area-inset-bottom)-var(--mobile-keyboard-height,0px)))]'
       )}
     >
       <div className="flex shrink-0 items-center justify-between py-2 pr-2 pl-4">
@@ -99,7 +103,11 @@ export default function MeetingChat({
       ) : !history.data ? (
         <div className="flex flex-col items-start gap-sm px-4">
           <p className="m-0">Der Verlauf konnte nicht geladen werden. {messageOf(history.error)}</p>
-          <Button variant="outline" size="sm" onClick={() => void history.refetch()}>
+          <Button
+            variant="brand-outline"
+            className={quietButton}
+            onClick={() => void history.refetch()}
+          >
             Nochmal versuchen
           </Button>
         </div>

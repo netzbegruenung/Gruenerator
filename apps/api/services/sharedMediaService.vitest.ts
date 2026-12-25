@@ -40,7 +40,7 @@ vi.mock('../database/services/PostgresService.js', () => ({
 }));
 
 // The canvas thumbnail purge reaches the service through this lazy accessor.
-vi.mock('../routes/share/shareServices.js', () => ({
+vi.mock('./share/shareServices.js', () => ({
   getSharedMediaService: async () => {
     const { default: Service } = await import('./sharedMediaService.js');
     return new Service();

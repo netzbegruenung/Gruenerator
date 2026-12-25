@@ -19,7 +19,7 @@ const { query, transaction, clientQuery, checkDocumentAccess } = vi.hoisted(() =
 vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query, transaction }),
 }));
-vi.mock('../../routes/docs/documentAccess.js', () => ({
+vi.mock('../docs/documentAccess.js', () => ({
   checkDocumentAccess,
   autoGrantSharePermission: vi.fn(),
   canWriteDocument: vi.fn(),

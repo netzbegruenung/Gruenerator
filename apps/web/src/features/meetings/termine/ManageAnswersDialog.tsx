@@ -1,6 +1,8 @@
 import { type SchedulePollAnswer } from '@gruenerator/contracts';
 import { Button, Dialog, DialogFrame, WidgetNote } from '@gruenerator/ui';
 
+import { quietButton } from '../components/buttons';
+
 export function ManageAnswersDialog({
   answers,
   onRemove,
@@ -24,8 +26,8 @@ export function ManageAnswersDialog({
                   {answer.isGuest && ' (Gast)'}
                 </span>
                 <Button
-                  variant="ghost"
-                  className="min-h-11"
+                  variant="brand-ghost"
+                  className={quietButton}
                   aria-label={`Antwort von ${answer.name} entfernen`}
                   onClick={() => onRemove(answer)}
                 >

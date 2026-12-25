@@ -28,7 +28,10 @@ vi.mock('../../services/docs/snapshotRestore.js', async (importOriginal) => ({
   readLiveState,
   applyToLive,
 }));
-vi.mock('./documentAccess.js', () => ({ checkDocumentAccess, checkDocumentWriteAccess }));
+vi.mock('../../services/docs/documentAccess.js', () => ({
+  checkDocumentAccess,
+  checkDocumentWriteAccess,
+}));
 // Pass the XML through so a test can see what reaches the HTML renderer.
 vi.mock('@gruenerator/hocuspocus', () => ({ blockNoteXmlToHtml: (xml: string) => xml }));
 

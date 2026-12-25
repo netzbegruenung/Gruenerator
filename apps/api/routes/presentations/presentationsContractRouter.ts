@@ -11,11 +11,11 @@
 import { isPresentationBrand, presentationsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { checkDocumentWriteAccess } from '../../services/docs/documentAccess.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
-import { checkDocumentWriteAccess } from '../docs/documentAccess.js';
 
 import { generatePresentationOperations } from './presentationAiService.js';
 

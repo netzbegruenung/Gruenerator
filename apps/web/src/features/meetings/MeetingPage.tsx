@@ -1,4 +1,5 @@
 import { type Meeting } from '@gruenerator/contracts';
+import { postToNativeHost } from '@gruenerator/shared/platform';
 import {
   ConfirmDialogProvider,
   toast,
@@ -12,6 +13,8 @@ import { useNavigate } from 'react-router-dom';
 
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { hasNativeSearch } from '../../hooks/useNativeEditorBar';
+import { isEmbedded } from '../../utils/platform';
 
 import { DecisionsCard } from './components/DecisionsCard';
 import { LoadedMeeting } from './components/LoadedMeeting';
@@ -56,7 +59,9 @@ function ReadyMeeting({ meeting }: { meeting: Meeting }) {
     });
     if (!confirmed) return;
     remove.mutate(meeting, {
-      onSuccess: () => void navigate('/meetings'),
+      // In the app the list is a native screen under this page: close it instead.
+      onSuccess: () =>
+        isEmbedded() ? postToNativeHost({ type: 'CLOSE' }) : void navigate('/meetings'),
       onError: (error) => toast.error(messageOf(error)),
     });
   };
@@ -80,6 +85,7 @@ function ReadyMeeting({ meeting }: { meeting: Meeting }) {
             hits={hits}
             onSegment={(segment) => {
               setTerm('');
+              if (hasNativeSearch()) postToNativeHost({ type: 'PAGE_SEARCH_END' });
               setTarget({ segment });
             }}
           />
