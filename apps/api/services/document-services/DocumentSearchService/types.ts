@@ -433,17 +433,6 @@ export interface DocumentTransformedChunk extends TransformedChunk {
 // ============ Scoring Types ============
 
 /**
- * Base score calculation result
- */
-export interface BaseScore {
-  finalScore: number;
-  maxSimilarity: number;
-  avgSimilarity: number;
-  positionScore: number;
-  diversityBonus: number;
-}
-
-/**
  * Enhanced score with quality information
  */
 export interface DocumentEnhancedScore extends EnhancedScore {
@@ -526,35 +515,6 @@ export interface QdrantDocument {
   id: string | number;
   payload: QdrantResultPayload;
   vector?: number[] | null | undefined;
-}
-
-// ============ Hybrid Search Result Types ============
-
-/**
- * Hybrid search result with method tracking
- */
-export interface HybridSearchResult {
-  results: Array<
-    QdrantSearchResult & {
-      searchMethod?: string | undefined;
-      originalVectorScore?: number | null | undefined;
-      originalTextScore?: number | null | undefined;
-    }
-  >;
-  metadata?: {
-    hybridMethod?: string | undefined;
-    [key: string]: unknown;
-  };
-}
-
-// ============ Service State Types ============
-
-/**
- * Internal service initialization state
- */
-export interface ServiceState {
-  initialized: boolean;
-  qdrantAvailable: boolean;
 }
 
 // ============ Re-export commonly used BaseSearchService types ============

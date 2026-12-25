@@ -249,20 +249,6 @@ export async function postDocumentOnly(
 }
 
 /**
- * Upload a file to disk only (no OCR/vectorization).
- * Used for notebook collection creation — processing is deferred.
- */
-export async function uploadDocumentOnly(doc: PickedDocument): Promise<UploadedDocument | null> {
-  try {
-    return await postDocumentOnly(doc);
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Fehler beim Hochladen';
-    Alert.alert('Upload fehlgeschlagen', message);
-    return null;
-  }
-}
-
-/**
  * Convert a picked document into a CreateAttachment for the AUI composer.
  * Reads the file to base64 and constructs the content parts.
  */

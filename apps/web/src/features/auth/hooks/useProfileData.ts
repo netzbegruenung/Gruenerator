@@ -11,13 +11,8 @@ import { useAuthStore } from '../../../stores/authStore';
 import { useProfileStore } from '../../../stores/profileStore';
 import { invalidateFileMentions } from '../../notebook/utils/invalidateFileMentions';
 import {
-  type AnweisungenSaveData,
-  type AnweisungenWissen,
   type BundleOptions,
-  type Document,
   type Profile,
-  type ProfileBundle,
-  type SavedText,
   type UserTemplate,
   type UserTemplateUpdateData,
   profileApiService,
@@ -29,10 +24,6 @@ import type { NotebookCollection, NotebookCollectionInput } from '../../../types
 
 interface TabHookOptions {
   isActive?: boolean;
-  enabled?: boolean;
-}
-
-interface EnabledOnlyOptions {
   enabled?: boolean;
 }
 
@@ -85,102 +76,7 @@ export const useProfile = (userId?: string) => {
 };
 
 // === BUNDLED PROFILE DATA ===
-export const useBundledProfileData = (options: BundleOptions = {}) => {
-  const user = useAuthStore((s) => s.user);
-  const userId = user?.id;
-
-  const defaultOptions: Required<BundleOptions> = {
-    includeAnweisungen: true,
-    includeNotebookCollections: true,
-    includeCustomGenerators: true,
-    includeUserTexts: false,
-    includeUserTemplates: false,
-  };
-
-  const mergedOptions: Required<BundleOptions> = { ...defaultOptions, ...options };
-
-  return useQuery<ProfileBundle, Error>({
-    queryKey: QUERY_KEYS.bundledProfile(userId, mergedOptions),
-    queryFn: () => profileApiService.getBundledProfileData(mergedOptions),
-    enabled: !!userId,
-    staleTime: 15 * 60 * 1000, // 15 minutes cache
-    gcTime: 30 * 60 * 1000, // 30 minutes in memory
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-    refetchOnReconnect: false,
-    retry: (failureCount: number) => failureCount < 2,
-  });
-};
-
 // === ANWEISUNGEN & WISSEN ===
-export const useAnweisungenWissen = ({ isActive, enabled = true }: TabHookOptions = {}) => {
-  const user = useAuthStore((s) => s.user);
-  const queryClient = useQueryClient();
-
-  const queryKey = QUERY_KEYS.anweisungenWissen(user?.id);
-
-  const query = useQuery<AnweisungenWissen, Error>({
-    queryKey,
-    queryFn: profileApiService.getAnweisungenWissen,
-    enabled: enabled && !!user?.id && isActive,
-    staleTime: 5 * 60 * 1000,
-    gcTime: 15 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    refetchOnMount: 'always',
-    retry: 1,
-  });
-
-  const saveMutation = useMutation({
-    mutationFn: (data: AnweisungenSaveData) => profileApiService.saveAnweisungenWissen(data),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: (entryId: string | number) => profileApiService.deleteKnowledgeEntry(entryId),
-    onMutate: async (entryId: string | number) => {
-      await queryClient.cancelQueries({ queryKey });
-      const previousData = queryClient.getQueryData<AnweisungenWissen>(queryKey);
-
-      queryClient.setQueryData<AnweisungenWissen>(queryKey, (old) => {
-        if (!old) return old;
-        return {
-          ...old,
-          knowledge: (old.knowledge || []).filter((k) => k.id !== entryId),
-        };
-      });
-
-      return { previousData };
-    },
-    onError: (
-      _err: Error,
-      _entryId: string | number,
-      ctx: { previousData: AnweisungenWissen | undefined } | undefined
-    ) => {
-      if (ctx?.previousData) {
-        queryClient.setQueryData(queryKey, ctx.previousData);
-      }
-    },
-    onSettled: () => {
-      void queryClient.invalidateQueries({ queryKey });
-      void queryClient.refetchQueries({ queryKey, exact: true });
-    },
-  });
-
-  return {
-    query,
-    saveChanges: saveMutation.mutateAsync,
-    deleteKnowledgeEntry: deleteMutation.mutateAsync,
-    isSaving: saveMutation.isPending,
-    isDeleting: deleteMutation.isPending,
-    deletingKnowledgeId: deleteMutation.isPending ? deleteMutation.variables : null,
-    saveError: saveMutation.error,
-    deleteError: deleteMutation.error,
-    MAX_KNOWLEDGE_ENTRIES: 3,
-  };
-};
-
 // === Q&A COLLECTIONS ===
 export const useNotebookCollections = ({ isActive, enabled = true }: TabHookOptions = {}) => {
   const user = useAuthStore((s) => s.user);
@@ -276,47 +172,6 @@ export const useNotebookCollections = ({ isActive, enabled = true }: TabHookOpti
 };
 
 // === USER TEXTS ===
-export const useUserTexts = ({ isActive, enabled = true }: TabHookOptions = {}) => {
-  const user = useAuthStore((s) => s.user);
-  const queryClient = useQueryClient();
-
-  const query = useQuery<SavedText[], Error>({
-    queryKey: QUERY_KEYS.userTexts(user?.id),
-    queryFn: profileApiService.getUserTexts,
-    enabled: enabled && !!user?.id && isActive,
-    staleTime: 15 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
-    refetchOnWindowFocus: false,
-    refetchOnMount: true,
-  });
-
-  const updateTitleMutation = useMutation({
-    mutationFn: ({ textId, newTitle }: { textId: string | number; newTitle: string }) =>
-      profileApiService.updateTextTitle(textId, newTitle),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userTexts(user?.id) });
-    },
-  });
-
-  const deleteMutation = useMutation({
-    mutationFn: profileApiService.deleteText,
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: QUERY_KEYS.userTexts(user?.id) });
-    },
-  });
-
-  return {
-    query,
-    updateTextTitle: (textId: string | number, newTitle: string) =>
-      updateTitleMutation.mutateAsync({ textId, newTitle }),
-    deleteText: deleteMutation.mutateAsync,
-    isUpdatingTitle: updateTitleMutation.isPending,
-    isDeleting: deleteMutation.isPending,
-    updateError: updateTitleMutation.error,
-    deleteError: deleteMutation.error,
-  };
-};
-
 // === USER TEMPLATES ===
 export const useUserTemplates = ({ isActive, enabled = true }: TabHookOptions = {}) => {
   const user = useAuthStore((s) => s.user);
@@ -387,20 +242,6 @@ export const useUserTemplates = ({ isActive, enabled = true }: TabHookOptions = 
 };
 
 // === AVAILABLE DOCUMENTS ===
-export const useAvailableDocuments = ({ enabled = true }: EnabledOnlyOptions = {}) => {
-  const user = useAuthStore((s) => s.user);
-
-  const query = useQuery<Document[], Error>({
-    queryKey: QUERY_KEYS.availableDocuments(user?.id),
-    queryFn: profileApiService.getAvailableDocuments,
-    enabled: enabled && !!user?.id,
-    staleTime: 15 * 60 * 1000, // Increased from 5 to 15 minutes
-    gcTime: 30 * 60 * 1000, // Increased from 15 to 30 minutes
-  });
-
-  return query;
-};
-
 // === LEGACY COMPATIBILITY ===
 // Keep original exports for backward compatibility during transition
 export { useProfile as useProfileData };

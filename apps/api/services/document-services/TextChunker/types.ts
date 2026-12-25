@@ -70,15 +70,6 @@ export interface SentenceSegment {
 }
 
 /**
- * Text window for sliding window chunking
- */
-export interface TextWindow {
-  text: string;
-  start: number;
-  end: number;
-}
-
-/**
  * Page marker information
  */
 export interface PageMarker {
@@ -121,34 +112,6 @@ export interface ChunkingOptions {
 export interface ParagraphChunkerOptions {
   chunkSize?: number | undefined;
   chunkOverlap?: number | undefined;
-}
-
-/**
- * Semantic boundary from structure detector
- */
-export interface SemanticBoundary {
-  position: number;
-  type: string;
-  level: number;
-  title?: string | undefined;
-  importance?: number | undefined;
-}
-
-/**
- * Document structure from structure detector
- */
-export interface DocumentStructure {
-  chapters: SemanticBoundary[];
-  sections: SemanticBoundary[];
-  lists: SemanticBoundary[];
-  tables: SemanticBoundary[];
-  hierarchy: SemanticBoundary[];
-  metadata: {
-    documentType: string;
-    hasChapters: boolean;
-    hasSections: boolean;
-    complexity: number;
-  };
 }
 
 /**

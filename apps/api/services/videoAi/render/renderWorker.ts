@@ -36,7 +36,6 @@ import { probeVideoMetadata } from '../../subtitler/videoMetadata.js';
 import { FFMPEG_LIMITS_MS, runCapture } from '../ffmpegAnalysis.js';
 import { loadOwnMedia, type MediaForInput, type ProjectRow } from '../projectRepository.js';
 import { compileTimeline } from '../projectTimeline.js';
-import { type StoredVideoAiAnalysis } from '../projectTypes.js';
 import { HEARTBEAT_MS, JOB_BUDGET_MS, STALE_CLAIM_MS } from '../videoAiWorker.js';
 
 import {
@@ -86,8 +85,6 @@ export interface ClaimedRender {
   version: number;
   attempts: number;
 }
-
-export type RenderProject = ProjectRow & { analysis: StoredVideoAiAnalysis };
 
 export interface SourceProbe {
   width: number;

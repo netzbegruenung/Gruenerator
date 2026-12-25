@@ -272,13 +272,3 @@ export interface LandesverbandSearchResult {
   /** Matched text chunk */
   matchedChunk: string;
 }
-
-/**
- * Existing document check result
- */
-export interface ExistingDocument {
-  /** Content hash for deduplication */
-  content_hash: string;
-  /** Last indexed timestamp */
-  indexed_at: string;
-}

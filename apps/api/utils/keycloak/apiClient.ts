@@ -25,15 +25,6 @@ export type {
 // ============================================================================
 
 /**
- * User credential for password
- */
-export interface UserCredential {
-  type: 'password';
-  value: string;
-  temporary: boolean;
-}
-
-/**
  * User creation data
  */
 export interface CreateUserData {

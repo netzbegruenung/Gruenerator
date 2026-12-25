@@ -46,12 +46,8 @@ const ArbeitenTab = () => {
         <OnePageStart recents={recents} />
       ) : (
         <>
-          <div data-tour="arbeiten-create">
-            <ArbeitenSearch />
-          </div>
-          <div data-tour="arbeiten-recents" className="mt-lg max-md:mt-4">
-            {recents}
-          </div>
+          <ArbeitenSearch />
+          <div className="mt-lg max-md:mt-4">{recents}</div>
         </>
       )}
 
@@ -66,7 +62,6 @@ const ArbeitenTab = () => {
           title="Mehr Produktivität mit dem Grünerator"
           tools={MEDIA_TOOLS}
           gridClassName={MEDIA_GRID}
-          data-tour="arbeiten-tools"
         />
         <AppsNewsletterSection />
         <StudioSection />

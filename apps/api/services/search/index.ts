@@ -69,10 +69,6 @@ export type {
   RerankPipelineResult,
 } from './rerankPipeline.js';
 
-// Export citation grounder
-export { validateCitations, stripUngroundedCitations } from './CitationGrounder.js';
-export type { GroundingResult } from './CitationGrounder.js';
-
 // Export all types
 export type {
   // SearchResultProcessor types

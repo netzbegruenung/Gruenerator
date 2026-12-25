@@ -73,28 +73,6 @@ export interface RateLimitIncrementResult {
 }
 
 /**
- * OAuth state data stored in Redis
- */
-export interface OAuthStateData {
-  userId: string;
-  codeVerifier?: string | undefined;
-  returnUrl?: string | undefined;
-  createdAt?: number | undefined;
-  expiresAt?: number | undefined;
-  [key: string]: unknown;
-}
-
-/**
- * OAuth state manager statistics
- */
-export interface OAuthStats {
-  available: boolean;
-  count: number;
-  connected?: boolean | undefined;
-  error?: string | undefined;
-}
-
-/**
  * Desktop OAuth PKCE state data stored in Redis
  */
 export interface DesktopOAuthStateData {

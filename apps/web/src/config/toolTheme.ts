@@ -180,8 +180,6 @@ export const TOOL_THEME = {
   },
 } satisfies Record<ToolThemeId, ToolTheme>;
 
-export type ToolThemeKey = keyof typeof TOOL_THEME;
-
 export const getToolTheme = (key: string): ToolTheme | undefined =>
   (TOOL_THEME as Record<string, ToolTheme>)[key];
 

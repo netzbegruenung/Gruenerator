@@ -9,8 +9,6 @@ export const keycloakTokenResponseSchema = z.object({
   token_type: z.string(),
 });
 
-export type KeycloakTokenResponse = z.infer<typeof keycloakTokenResponseSchema>;
-
 // ── Federated identity ────────────────────────────────────────────────────────
 
 export const federatedIdentitySchema = z.object({

@@ -35,13 +35,6 @@ import type { ChatGraphState, SearchResult } from '../../../agents/langgraph/Cha
 
 const log = createLogger('antragsgruenTools');
 
-/** Die Werkzeugnamen; `toolScope.ts` und der Katalog lesen sie von hier. */
-export const ANTRAGSGRUEN_TOOLS = [
-  'antragsgruen',
-  'antragsgruen_lesen',
-  'antragsgruen_auswerten',
-] as const;
-
 const MAX_CALLS_PER_TURN = 4;
 const SOURCE = 'antragsgruen';
 

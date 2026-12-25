@@ -28,7 +28,6 @@ import { getPostgresInstance } from '../../database/services/PostgresService/Pos
 import { reviewableText } from './memoryReview.js';
 import { normalizeMemoryText } from './memoryStore.js';
 
-export const CHAT_HISTORY_MAX_THREADS = 50;
 /** One long chat must not fill the whole budget. */
 export const CHAT_HISTORY_MAX_CHARS_PER_THREAD = 2_000;
 

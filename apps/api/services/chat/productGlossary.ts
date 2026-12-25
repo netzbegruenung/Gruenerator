@@ -209,8 +209,6 @@ export const PRODUCT_GLOSSARY = [
   },
 ] as const satisfies readonly GlossaryEntry[];
 
-export type GlossaryTermId = (typeof PRODUCT_GLOSSARY)[number]['id'];
-
 /** The distinctive glossary terms — the classifier's feature-noun extension. */
 export const GLOSSARY_TERM_RE = new RegExp(
   PRODUCT_GLOSSARY.flatMap((e) => (e.routes ? [e.routes.source] : [])).join('|'),
