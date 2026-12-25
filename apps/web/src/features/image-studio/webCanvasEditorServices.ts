@@ -17,6 +17,7 @@ import { shareApi, useShareStore } from '@gruenerator/shared/share';
 import { useStudioAssets } from '@gruenerator/shared/studio-assets';
 import { lazy } from 'react';
 
+import { markAiExport } from './markAiExport';
 import { generateSlideAltTexts } from './services/altTextService';
 import { removeBackgroundFromImage } from './services/backgroundRemovalService';
 import { editAiImage, expandCanvasImage } from './services/imageEditingService';
@@ -84,6 +85,7 @@ export const webCanvasEditorServices: CanvasEditorServices = {
     filenamePrefix: 'gruenerator',
     shareTitle: 'Grünerator Share',
   },
+  finishPageImage: markAiExport,
   useAssetLibrary: useStudioAssets,
   useUnsplashSearch,
   // Impressum gate and print Vorlagen: the Grünerator composer, also in /mobile-editor.
