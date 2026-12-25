@@ -8,7 +8,8 @@
     "./a11y": "./a11y.js",
     "./react": "./react.js",
     "./react-native": "./react-native.js",
-    "./node": "./node.js"
+    "./node": "./node.js",
+    "./rules/no-service-to-route-import": "./rules/no-service-to-route-import.js"
   },
   "peerDependencies": {
     "eslint": "^9.0.0",
