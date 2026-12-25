@@ -189,6 +189,14 @@ export const CATALOG: ToolCatalogEntry[] = [
     ],
   },
   {
+    id: 'tool-meetings',
+    title: 'Meetings',
+    subtitle: 'Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen',
+    path: '/meetings',
+    icon: nav('meetings'),
+    keywords: ['meeting', 'sitzung', 'aufnahme', 'aufnehmen', 'mitschrift', 'protokoll'],
+  },
+  {
     id: 'tool-voice',
     title: 'Grünerator Voice',
     subtitle: 'Anrufbeantworter, Vorlesefassung & Audiodeskription',

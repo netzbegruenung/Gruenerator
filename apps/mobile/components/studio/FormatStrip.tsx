@@ -22,8 +22,8 @@ function symbolHeight([width, height]: readonly [number, number]): number {
 /**
  * „Neu erstellen": web's format strip on the phone — one tile per format the
  * app can start, in the format's proportions, the name underneath. Scrolls
- * sideways like web's. After the formats come the app's two Studio tools that
- * are not a format (Profilbild, Sticker & Hintergründe), each on its tool tile.
+ * sideways like web's. After the formats comes the app's Studio tool that is
+ * not a format (Sticker & Hintergründe), on its tool tile.
  */
 export function FormatStrip({ tiles }: { tiles: AppTile[] }) {
   const theme = useTheme();

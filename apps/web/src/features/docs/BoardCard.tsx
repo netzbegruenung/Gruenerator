@@ -2,6 +2,7 @@ import { InteractiveCard, cn, interactiveCardControl } from '@gruenerator/ui';
 import { memo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 
+import { cardMeta, cardName } from '../../components/common/Gallery/parts';
 import { BoardPreviewBody } from '../../components/common/SchematicPreviews';
 import { formatRelativeDate } from '../../utils/dateFormatter';
 import { type Board, getBoardPreview, getBoardType } from '../boards/types';
@@ -70,10 +71,8 @@ export const BoardCard = memo(function BoardCard({
 
       <div className="flex items-start gap-2 px-4 pb-4 pt-3.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="m-0 min-w-0 truncate text-[16px] font-semibold text-foreground-heading">
-            {board.title}
-          </h3>
-          <p className="m-0 truncate text-[13px] text-grey-500 dark:text-grey-400">{metaLine}</p>
+          <h3 className={cardName}>{board.title}</h3>
+          <p className={cardMeta}>{metaLine}</p>
         </div>
         <CardActionMenu
           className={interactiveCardControl}

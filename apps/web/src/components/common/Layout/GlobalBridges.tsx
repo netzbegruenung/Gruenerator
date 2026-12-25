@@ -33,6 +33,8 @@ export function GlobalBridges() {
   // The project page is full of widgets down to its bottom edge (on phones the composer
   // sits there); Support is in the account menu.
   const onProjectPage = /^\/projekte\/[^/]+\/?$/.test(pathname);
+  // On phones the chat of a meeting ends at the bottom edge, its send button in this corner.
+  const onMeetingPage = /^\/meetings\/[^/]+\/?$/.test(pathname);
 
   useDesktopMenu();
 
@@ -62,7 +64,12 @@ export function GlobalBridges() {
       <FeedbackWidget
         variant={feedbackButton === 'off' ? 'text' : feedbackButton}
         showLauncher={
-          feedbackButton !== 'off' && !onStartPage && !onWrapped && !inSiteEditor && !onProjectPage
+          feedbackButton !== 'off' &&
+          !onStartPage &&
+          !onWrapped &&
+          !inSiteEditor &&
+          !onProjectPage &&
+          !onMeetingPage
         }
       />
     </Suspense>

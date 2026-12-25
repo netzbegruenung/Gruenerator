@@ -86,9 +86,7 @@ export function VorlagenCategories(): JSX.Element | null {
                   theme?.tile
                 )}
               >
-                <span className={cn('text-base font-semibold', theme?.title)}>
-                  {category.label}
-                </span>
+                <span className={cn('text-[15px]', theme?.title)}>{category.label}</span>
                 <img
                   src={resolveApiAssetUrl(category.thumb)}
                   alt=""

@@ -56,6 +56,12 @@ fn read<T: DeserializeOwned>(path: &Path) -> Option<T> {
     serde_json::from_slice(&fs::read(path).ok()?).ok()
 }
 
+/// The account signed in on this device.
+pub(crate) fn user_id(dir: &Path) -> Option<String> {
+    let session: Session = read(&dir.join(SESSION_FILE))?;
+    session.user.get("id")?.as_str().map(str::to_owned)
+}
+
 /// Replaces the file in one step, readable by the person only.
 fn write(path: &Path, value: &impl Serialize) -> io::Result<()> {
     if let Some(dir) = path.parent() {
@@ -224,6 +230,14 @@ mod tests {
         remove(&path).unwrap();
         remove(&path).unwrap();
         assert_eq!(read::<Session>(&path), None);
+    }
+
+    #[test]
+    fn knows_who_is_signed_in() {
+        let dir = Dir::new();
+        assert_eq!(user_id(&dir.0), None);
+        save(&dir.0, &session("t")).unwrap();
+        assert_eq!(user_id(&dir.0).as_deref(), Some("u1"));
     }
 
     #[test]

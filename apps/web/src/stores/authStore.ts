@@ -24,6 +24,8 @@ import { CURRENT_INSTANCE } from '../config/instance';
 import { getCachedAuthEntry } from '../features/auth/instantAuthCache';
 import { INSTANT_AUTH_CACHE, LOGIN_INTENT, LOGOUT_TIMESTAMP } from '../features/auth/storageKeys';
 import { clearCreatorSession } from '../features/image-studio/freitext/creatorSessionStorage';
+import { clearBrowserRecordings } from '../features/meetings/recorder/browserRecorder';
+import { useLastTranscriptionStore } from '../features/transkription/stores/lastTranscriptionStore';
 import { authClient } from '../lib/authClient';
 import { sessionDebug } from '../lib/sessionDebug';
 import { clearDesktopSession, openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
@@ -266,6 +268,9 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       source.startsWith('delete-account')
     ) {
       clearAllDrafts();
+      useLastTranscriptionStore.getState().clear();
+      // Only the copies in this browser; the Mac app keeps its own recordings.
+      void clearBrowserRecordings().catch(console.error);
       // Not for 'authq-guest': that answer may predate a login that has just
       // stored a new token.
       void clearDesktopSession();
@@ -416,6 +421,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       // Step 1: Set logging out state immediately for smooth UX
       set({ isLoggingOut: true });
       setLoggingOutFlag(true);
+
+      if (isDesktopApp()) {
+        const { discardMeetingsBeforeSignOut } = await import('../features/desktop/meetingSignOut');
+        if (!(await discardMeetingsBeforeSignOut())) return;
+      }
 
       // Step 2: Call backend logout API FIRST (before clearing local state)
       let backendResponse: Record<string, unknown> | null = null;

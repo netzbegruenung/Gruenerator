@@ -60,7 +60,13 @@ async function streamWithToolInput(
   onText: (text: string) => void,
   label: string
 ): Promise<Parameters<typeof buildAdapterResult>[0]['result']> {
-  const result = stream(args);
+  const result = stream({
+    ...args,
+    // The SDK's default prints the whole error object, and that can carry the
+    // model's answer (`ToolChoiceViolationError.content`, #6957). Nothing is
+    // lost here: the loop below rethrows the `error` part, `execute` logs it.
+    onError: () => {},
+  });
   let text = '';
   let streamError: unknown = null;
   for await (const part of result.fullStream) {

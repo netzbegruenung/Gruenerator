@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const invoke = vi.hoisted(() => vi.fn<(command: string) => Promise<unknown>>());
 const relaunch = vi.hoisted(() => vi.fn(() => Promise.resolve()));
 const ask = vi.hoisted(() => vi.fn(() => Promise.resolve(false)));
+const error = vi.hoisted(() => vi.fn());
+vi.mock('@gruenerator/ui', () => ({ toast: { error } }));
 vi.mock('@tauri-apps/api/core', () => ({ invoke }));
+vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn() }));
 vi.mock('@tauri-apps/plugin-process', () => ({ relaunch }));
 vi.mock('@tauri-apps/plugin-dialog', () => ({ ask }));
 vi.mock('./platform', () => ({ isDesktopApp: () => true }));
@@ -13,6 +16,7 @@ const HOUR = 60 * 60 * 1000;
 const reload = vi.fn();
 let served: number | null = null;
 let failing: string | null = null;
+let phase = 'idle';
 
 const calls = (command: string) =>
   invoke.mock.calls.filter(([name]) => name === `plugin:hotswap|hotswap_${command}`).length;
@@ -33,7 +37,9 @@ beforeEach(() => {
   vi.stubGlobal('location', { reload });
   served = null;
   failing = null;
+  phase = 'idle';
   invoke.mockImplementation((command) => {
+    if (command === 'meeting_status') return Promise.resolve({ phase });
     if (failing && command.endsWith(failing)) return Promise.reject(new Error('failed'));
     return Promise.resolve(
       command.endsWith('check') ? { available: served !== null, sequence: served } : null
@@ -100,6 +106,16 @@ describe('desktop frontend updater', () => {
     expect(calls('activate')).toBe(1);
     expect(reload).toHaveBeenCalledOnce();
     expect(ask).not.toHaveBeenCalled();
+  });
+
+  it('stays while a meeting is recorded', async () => {
+    const { loadNewFrontend } = await start();
+    phase = 'recording';
+    await loadNewFrontend();
+    expect(error).toHaveBeenCalledWith('Bitte beende zuerst die Meeting-Aufnahme.');
+    expect(calls('activate')).toBe(0);
+    expect(reload).not.toHaveBeenCalled();
+    expect(relaunch).not.toHaveBeenCalled();
   });
 
   it('restarts when it cannot activate', async () => {

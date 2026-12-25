@@ -52,6 +52,8 @@ export interface TranscriptionSegment {
   start: number;
   end: number;
   text: string;
+  /** `speaker_N`, the same id as the `[speaker_N]` marker in the text. */
+  speakerId?: string | null;
 }
 
 export interface TranscriptionResult {
@@ -119,7 +121,7 @@ async function transcribeWithVoxtral(
  * that `identifySpeakers` keys off are assembled here. Same marker format as
  * Voxtral's — the protocol layer must not be able to tell which provider ran.
  */
-async function transcribeWithGreenpt(
+export async function transcribeWithGreenpt(
   audioBuffer: Buffer,
   filename: string,
   options: TranscriptionOptions
@@ -137,7 +139,12 @@ async function transcribeWithGreenpt(
 
   return {
     text: hasSpeakers ? segments.map((s) => `[speaker_${s.speaker}] ${s.text}`).join('\n') : text,
-    segments: segments.map((s) => ({ start: s.start, end: s.end, text: s.text })),
+    segments: segments.map((s) => ({
+      start: s.start,
+      end: s.end,
+      text: s.text,
+      ...(s.speaker !== null && { speakerId: `speaker_${s.speaker}` }),
+    })),
     hasTimestamps: true,
   };
 }
@@ -185,6 +192,8 @@ async function transcribeSingleBuffer(
   log.info(`[Voice] provider=${provider} (${reason}) chain=${chain.join('→')}`);
 
   let lastError: Error | null = null;
+  let isSilent = false;
+  let hasHeardWords = false;
   const wantsTimestamps = !!options.timestamp_granularities?.length || !!options.diarize;
 
   for (const attempt of chain) {
@@ -197,6 +206,9 @@ async function transcribeSingleBuffer(
       // not a success — accepting it would let a chunked transcription merge
       // timestamped and timestampless chunks from different providers.
       if (wantsTimestamps && !result.hasTimestamps) {
+        // No text either: nobody spoke, unless another provider hears something.
+        if (result.text.trim()) hasHeardWords = true;
+        else isSilent = true;
         lastError = new Error(`${attempt} returned no timestamps although they were requested`);
         log.warn(`[Voice] ${lastError.message} — trying next provider`);
         continue;
@@ -208,6 +220,8 @@ async function transcribeSingleBuffer(
       log.warn(`[Voice] ${attempt} transcription failed: ${lastError.message}`);
     }
   }
+
+  if (isSilent && !hasHeardWords) return { text: '', segments: [], hasTimestamps: true };
 
   throw (
     lastError ??
@@ -263,12 +277,20 @@ export function remapChunkSpeakers(
   idOffset: number
 ): { result: TranscriptionResult; maxIdSeen: number } {
   let maxIdSeen = -1;
-  const text = result.text.replace(/\[speaker_(\d+)\]/g, (_match, digits: string) => {
+  const shift = (digits: string) => {
     const id = Number(digits);
     if (id > maxIdSeen) maxIdSeen = id;
-    return `[speaker_${id + idOffset}]`;
+    return `speaker_${id + idOffset}`;
+  };
+  const text = result.text.replace(
+    /\[speaker_(\d+)\]/g,
+    (_match, digits: string) => `[${shift(digits)}]`
+  );
+  const segments = result.segments?.map((s) => {
+    const digits = /^speaker_(\d+)$/.exec(s.speakerId ?? '')?.[1];
+    return digits ? { ...s, speakerId: shift(digits) } : s;
   });
-  return { result: { ...result, text }, maxIdSeen };
+  return { result: { ...result, text, ...(segments && { segments }) }, maxIdSeen };
 }
 
 /**

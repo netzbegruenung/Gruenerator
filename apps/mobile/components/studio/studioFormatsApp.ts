@@ -73,7 +73,11 @@ export function appWorkplaceTiles(
 
 export function useAppWorkplace() {
   const isAdmin = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
-  const manifest = useWorkplaceManifest({ instance: CURRENT_INSTANCE, isAdmin });
+  const manifest = useWorkplaceManifest({
+    instance: CURRENT_INSTANCE,
+    isAdmin,
+    hasSites: isAdmin,
+  });
   const tiles = useMemo(
     () =>
       appWorkplaceTiles(manifest.tiles, {
@@ -88,7 +92,7 @@ export function useAppWorkplace() {
  * Opens a tile. An office tile creates the empty item and opens its viewer. A new canvas is minted by web's `/studio/sharepic/neu` in the web
  * viewer, as on web: the starter designs of the wide formats are composed with the
  * Konva editor, which only the web bundle carries. The tools the app has natively
- * (Simple Reel, Sticker-Creator) open natively.
+ * (Simple Reel, Profilbild, Sticker-Creator, the print catalogue, Sites) open natively.
  *
  * Every web path is written out as a `web-viewer` push: the API's allowlist test
  * reads the app's source for exactly that shape.
@@ -156,8 +160,22 @@ export function useOpenStudioFormat(): (entry: AppTile) => void {
             params: { path: '/studio/ki-schnitt', title: 'KI-Schnitt' },
           });
           return;
+        case 'profilbild':
+          router.push('/(focused)/profilbild');
+          return;
         case 'sticker':
           router.push('/(focused)/sticker-neu');
+          return;
+        case 'website':
+          router.push('/(focused)/sites');
+          return;
+        case 'visitenkarte':
+        case 'plakat':
+        case 'flyer':
+          router.push({
+            pathname: '/(focused)/vorlagen',
+            params: { cat: 'print', druck: format.id },
+          });
           return;
         default:
           // Action tiles are handled above.

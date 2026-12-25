@@ -31,6 +31,7 @@ import { mailNewContentSyncFindings } from '../../services/scrapers/contentSyncF
 import { recordContentSyncRun } from '../../services/scrapers/contentSyncRunLog.js';
 import { drainExtractionStats } from '../../services/scrapers/extractionRecorder.js';
 import { drainSyncEvents } from '../../services/scrapers/syncEventRecorder.js';
+import { recordSyncMemory } from '../../services/serverMemory/memoryRecorder.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toError, toUserFacingMessage } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
@@ -532,6 +533,7 @@ async function executeSyncRun(
 
   try {
     log.info(`Content sync started: ${lockKey}`);
+    recordSyncMemory('start', lockKey);
 
     let name: string;
     let timeoutMs: number;
@@ -660,6 +662,7 @@ async function executeSyncRun(
       body: { success: false, sourceId, error: toUserFacingMessage(err), durationMs },
     };
   } finally {
+    recordSyncMemory('end', lockKey);
     runningSync.delete(lockKey);
   }
 }

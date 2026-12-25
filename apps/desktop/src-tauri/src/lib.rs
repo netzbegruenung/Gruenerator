@@ -1,5 +1,6 @@
 mod chrome;
 mod computer_use;
+mod meeting;
 mod ota;
 mod session;
 
@@ -131,6 +132,7 @@ fn handle_menu_event(app: &tauri::AppHandle, id: &str) {
         "feedback" => emit("menu-open-url", "https://github.com/netzbegruenung/Gruenerator/issues"),
         "about" => emit("menu-about", ""),
         "check_updates" => emit("menu-check-updates", ""),
+        "quit" => meeting::quit(app),
         _ => {}
     }
 }
@@ -155,6 +157,7 @@ pub fn run() {
         .plugin(tauri_plugin_fs::init())
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_process::init())
         .plugin(
             // Restore only geometry. Crucially NOT decorations (would clobber the
@@ -173,6 +176,7 @@ pub fn run() {
         // Managed here, not in `setup`: the config's windows exist before `setup` runs.
         .manage(StartReveal::new(std::env::args()))
         .manage(session::ReceivedCallback::default())
+        .manage(meeting::Meeting::default())
         .invoke_handler(tauri::generate_handler![
             app_rendered,
             get_autostart_enabled,
@@ -187,10 +191,21 @@ pub fn run() {
             session::login_take_callback,
             computer_use::computer_use_start,
             computer_use::computer_use_action,
-            computer_use::computer_use_stop
+            computer_use::computer_use_stop,
+            meeting::meeting_support,
+            meeting::meeting_start,
+            meeting::meeting_pause,
+            meeting::meeting_stop,
+            meeting::meeting_status,
+            meeting::meeting_unfinished,
+            meeting::meeting_read,
+            meeting::meeting_discard,
+            meeting::meeting_shortcut,
+            meeting::meeting_watch_calls
         ])
         .setup(|app| {
             app.manage(computer_use::ComputerUseState::default());
+            meeting::remove_expired_regularly(app.handle());
             #[cfg(desktop)]
             {
                 use tauri_plugin_deep_link::DeepLinkExt;
@@ -214,7 +229,8 @@ pub fn run() {
                         &PredefinedMenuItem::hide_others(app, Some("Andere ausblenden"))?,
                         &PredefinedMenuItem::show_all(app, Some("Alle einblenden"))?,
                         &PredefinedMenuItem::separator(app)?,
-                        &PredefinedMenuItem::quit(app, Some("Grünerator beenden"))?,
+                        // Not the predefined item: that one quits without asking.
+                        &MenuItem::with_id(app, "quit", "Grünerator beenden", true, Some("CmdOrCtrl+Q"))?,
                     ],
                 )?;
 
@@ -343,7 +359,7 @@ pub fn run() {
 
                 let tray_menu = Menu::with_items(app, &[&show_hide, &separator, &quit])?;
 
-                let _tray = TrayIconBuilder::new()
+                let _tray = TrayIconBuilder::with_id(meeting::TRAY_ID)
                     .icon(app.default_window_icon().unwrap().clone())
                     .tooltip("Grünerator")
                     .menu(&tray_menu)
@@ -351,9 +367,7 @@ pub fn run() {
                     .on_menu_event(|app, event| {
                         match event.id.as_ref() {
                             "tray_show_hide" => toggle_window_visibility(app),
-                            "tray_quit" => {
-                                app.exit(0);
-                            }
+                            "tray_quit" => meeting::quit(app),
                             _ => {}
                         }
                     })

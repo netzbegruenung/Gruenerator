@@ -28,6 +28,7 @@ import {
   type KeywordArticlesResult,
   type MarketplaceListResponse,
   type MediathekResponse,
+  type Meeting,
   type MonitorSnapshot,
   type NotebookOverviewResponse,
   type NuudelPollListResponse,
@@ -981,6 +982,30 @@ const parteitag = {
   ],
 } as unknown as ConventionDetail;
 
+const pruefMeeting: Meeting = {
+  id: 'ffffffff-ffff-4fff-8fff-ffffffffff20',
+  slugSuffix: 'abcd23',
+  title: 'Prüf-Meeting',
+  preview: 'Wir prüfen den Kontrast.',
+  startedAt: ZEITPUNKT,
+  durationSeconds: 5520,
+  status: 'ready',
+  errorStep: null,
+  error: null,
+  isOwner: true,
+  recordingId: null,
+  source: 'upload',
+  participants: ['Max Muster', 'Mia Muster'],
+  transcript: [{ start: 65, end: 70, speaker: 'Mia Muster', text: 'Fangen wir an.' }],
+  analysis: {
+    summary: 'Wir prüfen den Kontrast.',
+    topics: [],
+    decisions: [{ text: 'Die Farben bleiben.' }],
+    tasks: [{ text: 'Farben messen', person: 'Max Muster' }],
+  },
+  lastExport: { boardId: '11111111-1111-4111-8111-111111111111', boardTitle: 'Prüf-Board' },
+};
+
 /** Die Übersicht leitet bei leerer Liste auf `/sites/erstellen` weiter. */
 const eigeneSites = {
   sites: [
@@ -1315,6 +1340,8 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
   ],
   '/api/video-ai/projects/pruef-schnitt-abc123': kiSchnittProjekt,
   '/api/parteitage/pruef-parteitag': parteitag,
+  '/api/meetings': { meetings: [pruefMeeting, { ...pruefMeeting, id: 'x', status: 'analyzing' }] },
+  '/api/meetings/abcd23': pruefMeeting,
   [`/api/boards/public/${FIXTURE_BOARD_ID}`]: {
     share_mode: 'public',
     id: FIXTURE_BOARD_ID,

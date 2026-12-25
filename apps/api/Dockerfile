@@ -157,6 +157,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     curl \
     fontconfig \
     fonts-dejavu-core \
+    libjemalloc2 \
     procps \
     && rm -rf /var/lib/apt/lists/*
 
@@ -257,6 +258,13 @@ ENV PORT=3001
 # configured at runtime belongs to another one.
 ARG PRODUCT=gruenerator
 ENV PRODUCT=$PRODUCT
+
+# glibc keeps freed native memory (sharp, buffers) at its peak; jemalloc gives it
+# back (#6956). background_thread lets an idle worker do so too. sharp takes one
+# thread per CPU core as soon as it sees jemalloc, so its glibc default of 1 is pinned.
+ENV LD_PRELOAD=libjemalloc.so.2
+ENV MALLOC_CONF=background_thread:true
+ENV VIPS_CONCURRENCY=1
 
 EXPOSE 3001
 

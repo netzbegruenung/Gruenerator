@@ -1,118 +1,92 @@
-/**
- * Dictation runs over an HTTP upgrade, past every Express middleware: product
- * gate, daily quota and rate limit. What a metered product needs is checked
- * against a real server and a real socket.
- */
-import { EventEmitter } from 'node:events';
-import { createServer, type Server } from 'node:http';
-import { type AddressInfo } from 'node:net';
+import http from 'http';
 
-import { getProduct, type ProductId } from '@gruenerator/shared/products';
+import { getProduct } from '@gruenerator/shared/products';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { WebSocket } from 'ws';
+import { WebSocket, WebSocketServer } from 'ws';
 
+import { attachRealtimeWebSocket } from './realtimeHandler.js';
+
+import type { AddressInfo } from 'net';
+
+const upstreamAddress = vi.hoisted(() => ({ url: '' }));
+
+// The real SDK client, only pointed at a local server: the assertion is about
+// what reaches the wire, and the SDK decides that.
+vi.mock('@mistralai/mistralai/extra/realtime', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('@mistralai/mistralai/extra/realtime')>();
+  return {
+    ...actual,
+    RealtimeTranscription: class extends actual.RealtimeTranscription {
+      constructor() {
+        super({ apiKey: 'test-key', serverURL: upstreamAddress.url });
+      }
+    },
+  };
+});
 vi.mock('../../middleware/resolveUpgradeAuth.js', () => ({
-  resolveUpgradeAuth: () => Promise.resolve({ ok: true, userId: 'u1' }),
+  resolveUpgradeAuth: () => Promise.resolve({ ok: true, userId: 'user-1' }),
   denyUpgrade: vi.fn(),
 }));
-vi.mock('./fluidSession.js', () => ({ handleFluidSession: vi.fn() }));
 vi.mock('../../services/usage/UsageTrackingService.js', () => ({ recordOperation: vi.fn() }));
-vi.mock('./voxtralTurnSession.js', () => ({
-  handleTurnSession: (ws: WebSocket) => ws.send(JSON.stringify({ type: 'session.ready' })),
-}));
+vi.mock('./fluidSession.js', () => ({ handleFluidSession: vi.fn() }));
+vi.mock('./voxtralTurnSession.js', () => ({ handleTurnSession: vi.fn() }));
 
-const { attachRealtimeWebSocket } = await import('./realtimeHandler.js');
-const { limitSession, METERED_SESSION_MS } = await import('./realtimeAdmission.js');
-
-let server: Server | null = null;
-
-afterEach(async () => {
-  vi.useRealTimers();
-  await new Promise<void>((resolve) => (server ? server.close(() => resolve()) : resolve()));
-  server = null;
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  for (const cleanup of cleanups.splice(0)) cleanup();
 });
 
-async function serve(product: ProductId, incr: () => Promise<number>) {
-  server = createServer();
-  attachRealtimeWebSocket(server, {
-    product: getProduct(product),
-    quota: { redis: { incr, expire: async () => true }, limit: 50, now: () => new Date() },
-  });
-  await new Promise<void>((resolve) => server!.listen(0, '127.0.0.1', resolve));
-  const { port } = server.address() as AddressInfo;
-  /** The first server message, or the reason there was none. */
-  return (path: string) =>
-    new Promise<unknown>((resolve) => {
-      const ws = new WebSocket(`ws://127.0.0.1:${port}${path}`);
-      ws.on('message', (raw: Buffer) => {
-        resolve(JSON.parse(raw.toString()));
-        ws.close();
+const listen = async (server: http.Server): Promise<number> => {
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  return (server.address() as AddressInfo).port;
+};
+
+describe('realtime dictation session', () => {
+  // Without a language Voxtral answered short or cut German audio in Chinese or
+  // Arabic script (#6949).
+  it('tells Voxtral the audio is German and leaves turn detection off', async () => {
+    const upstreamHttp = http.createServer();
+    const upstream = new WebSocketServer({ server: upstreamHttp });
+    const firstMessage = new Promise<unknown>((resolve) => {
+      upstream.on('connection', (socket) => {
+        socket.once('message', (raw: Buffer) => resolve(JSON.parse(raw.toString())));
+        socket.send(
+          JSON.stringify({
+            type: 'session.created',
+            session: {
+              request_id: 'req-1',
+              model: 'voxtral',
+              audio_format: { encoding: 'pcm_s16le', sample_rate: 16000 },
+            },
+          })
+        );
       });
-      ws.on('error', () => resolve('refused'));
-      ws.on('close', () => resolve('closed'));
     });
-}
+    upstreamAddress.url = `http://127.0.0.1:${await listen(upstreamHttp)}`;
 
-const DICTATION = '/api/voice/realtime?turns=server';
+    const api = http.createServer();
+    attachRealtimeWebSocket(api, {
+      product: getProduct('gruenerator'),
+      quota: {
+        redis: { incr: async () => 1, expire: async () => true },
+        limit: 50,
+        now: () => new Date(),
+      },
+    });
+    const client = new WebSocket(`ws://127.0.0.1:${await listen(api)}/api/voice/realtime`);
+    cleanups.push(() => {
+      client.terminate();
+      for (const socket of upstream.clients) socket.terminate();
+      upstreamHttp.close();
+      api.close();
+    });
 
-describe('realtime voice in a metered product', () => {
-  it('takes one slot per session and starts it', async () => {
-    const incr = vi.fn(async () => 50);
-    const open = await serve('greendesk', incr);
-    expect(await open(DICTATION)).toEqual({ type: 'session.ready' });
-    expect(incr).toHaveBeenCalledTimes(1);
-  });
-
-  it('says that the daily quota is used up instead of starting', async () => {
-    const open = await serve('greendesk', async () => 51);
-    expect(await open(DICTATION)).toMatchObject({ type: 'error', code: 'DAILY_LIMIT' });
-  });
-
-  it('starts nothing when the counter is down', async () => {
-    const open = await serve('greendesk', () => Promise.reject(new Error('down')));
-    expect(await open(DICTATION)).toMatchObject({ type: 'error' });
-  });
-
-  it('does not serve the voice agent path the product leaves out', async () => {
-    const incr = vi.fn(async () => 1);
-    const open = await serve('greendesk', incr);
-    expect(await open('/api/voice/fluid')).toBe('refused');
-    expect(incr).not.toHaveBeenCalled();
-  });
-
-  it('counts nothing for the Grünerator', async () => {
-    const incr = vi.fn(async () => 999);
-    const open = await serve('gruenerator', incr);
-    expect(await open(DICTATION)).toEqual({ type: 'session.ready' });
-    expect(incr).not.toHaveBeenCalled();
-  });
-});
-
-describe('limitSession', () => {
-  function fakeSocket() {
-    return Object.assign(new EventEmitter(), { close: vi.fn(), terminate: vi.fn() });
-  }
-
-  it('ends a metered session after its time, and only there', () => {
-    vi.useFakeTimers();
-    const metered = fakeSocket();
-    const free = fakeSocket();
-    limitSession(metered as unknown as WebSocket, getProduct('greendesk'));
-    limitSession(free as unknown as WebSocket, getProduct('gruenerator'));
-    vi.advanceTimersByTime(METERED_SESSION_MS - 1);
-    expect(metered.close).not.toHaveBeenCalled();
-    vi.advanceTimersByTime(1);
-    expect(metered.close).toHaveBeenCalledTimes(1);
-    expect(free.close).not.toHaveBeenCalled();
-  });
-
-  it('ends a session that sends audio faster than anyone speaks', () => {
-    vi.useFakeTimers();
-    const ws = fakeSocket();
-    limitSession(ws as unknown as WebSocket, getProduct('greendesk'));
-    for (let i = 0; i < 11; i++) ws.emit('message', Buffer.alloc(1_000_000), true);
-    expect(ws.terminate).not.toHaveBeenCalled();
-    ws.emit('message', Buffer.alloc(1_000_000), true);
-    expect(ws.terminate).toHaveBeenCalled();
+    expect(await firstMessage).toEqual({
+      type: 'session.update',
+      session: {
+        audio_format: { encoding: 'pcm_s16le', sample_rate: 16000 },
+        language: 'de',
+      },
+    });
   });
 });

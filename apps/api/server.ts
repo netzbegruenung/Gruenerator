@@ -40,6 +40,7 @@ import { shouldCompress } from './middleware/compressionFilter.js';
 import { jsonBody } from './middleware/jsonBody.js';
 import { createProductGate } from './middleware/productGate.js';
 import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
+import { createPublicHealthHandler } from './routes/publicHealth.js';
 import {
   CUSTOM_DOMAIN_LIST_PATH,
   customDomainListHandler,
@@ -74,6 +75,7 @@ import { startDocumentIngestWorker } from './services/document-services/Document
 import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
 import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
 import { startFriendWorker } from './services/friends/friendWorker.js';
+import { startMeetingWorker } from './services/meetings/meetingWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
 import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
 import { startPushDeviceSweeper } from './services/push/pushDeviceSweeper.js';
@@ -84,6 +86,7 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { startMemoryRecorder } from './services/serverMemory/memoryRecorder.js';
 import { startSharepicQualitySweeper } from './services/sharepicQuality/sharepicQuality.js';
 import { publicBlog } from './services/sites/blog/publicBlog.js';
 import {
@@ -285,6 +288,8 @@ if (skipCluster) {
 }
 
 async function startWorker(): Promise<void> {
+  startJob('memoryRecorder', startMemoryRecorder);
+
   const app: Express = express();
   const config = getServerConfig();
   const isDevelopment = env.NODE_ENV !== 'production';
@@ -471,6 +476,8 @@ async function startWorker(): Promise<void> {
   startJob('explainableImage', startExplainableImageWorker);
   // Writes and voices queued podcasts. Same cluster-safe claim.
   startJob('podcast', startPodcastWorker);
+  // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
+  startJob('meetings', startMeetingWorker);
   // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
   startJob('videoAi', startVideoAiWorker);
   // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
@@ -776,6 +783,18 @@ async function startWorker(): Promise<void> {
       },
     });
   });
+
+  // The same question for the uptime monitor, reachable from outside.
+  app.get(
+    '/api/health',
+    createPublicHealthHandler([
+      checkRedisHealth,
+      async () => {
+        const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+        return getPostgresInstance().checkHealth();
+      },
+    ])
+  );
 
   // Instagram thumbnails of the Landesverbände (LvInstagramScraper). Before the
   // API routes, whose /api fallthrough would answer 404 first.

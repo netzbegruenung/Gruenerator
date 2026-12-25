@@ -354,7 +354,7 @@ const NotebookEditPage = lazy(() =>
 const DocumentViewPage = lazy(() => import('../features/documents/DocumentViewPage'));
 const Reel = lazy(() => import('../features/subtitler/components/SubtitlerPage'));
 const VideoEditorPage = lazy(() => import('../features/videoeditor/VideoEditorPage'));
-// KI-Schnitt and Parteitage are admin only for now — see adminToolsGate.
+// KI-Schnitt, Parteitage and Meetings are admin only for now — see adminToolsGate.
 const VideoStartPage = lazy(() => import('../features/video/VideoStartPage'));
 const KiSchnittNewPage = lazy(async () => {
   const { default: Page } = await import('../features/video-ai/KiSchnittNewPage');
@@ -370,6 +370,14 @@ const ParteitageListPage = lazy(async () => {
 });
 const ParteitagPage = lazy(async () => {
   const { default: Page } = await import('../features/parteitage/ParteitagPage');
+  return { default: withAdminToolGate(Page) };
+});
+const MeetingsPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/MeetingsPage');
+  return { default: withAdminToolGate(Page) };
+});
+const MeetingPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/MeetingPage');
   return { default: withAdminToolGate(Page) };
 });
 const SharedVideoPage = lazy(() => import('../features/subtitler/components/SharedVideoPage'));
@@ -1066,6 +1074,8 @@ const standardRoutes: RouteConfig[] = [
     component: ParteitagPage,
     layoutMode: 'default',
   },
+  { path: '/meetings', title: 'Meetings', component: MeetingsPage, layoutMode: 'sidebarOnly' },
+  { path: '/meetings/:slug', component: MeetingPage, layoutMode: 'rail' },
   { path: '/studio/gallery', title: 'Galerie', component: MediathekRedirect },
   // Collaborative canvas — must come before /studio/:category so the literal
   // "canvas" segment matches first instead of being interpreted as a category.
