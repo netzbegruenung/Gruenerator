@@ -8,13 +8,14 @@ import { and, eq } from 'drizzle-orm';
 
 import { siteLanguageVersions } from '../../../database/schema/sites.js';
 import { getDrizzleInstance } from '../../../database/services/DrizzleService.js';
-import { getPipelineAgent } from '../../../routes/chat/agents/pipelines/index.js';
-import { transferText } from '../../../routes/chat/services/agentPipeline.js';
 
 import { publishedSnapshot } from './languageVersions.js';
 import { siteTextsHash } from './siteTexts.js';
 
 type Block = PublishedSiteSnapshot['sections']['pages'][number]['blocks'][number];
+
+/** Turns German text into checked Leichte Sprache; null when no text came back. */
+export type EasyLanguageTransfer = (original: string, requestId: string) => Promise<string | null>;
 
 /** Headings inside a section sit below the section's own. */
 const deeper = (markdown: string): string => markdown.replace(/^(#{2,3}) /gm, '$1# ');
@@ -78,15 +79,13 @@ export function easyLanguageSource(snapshot: PublishedSiteSnapshot): string {
     .join('\n\n');
 }
 
-export async function writeEasyLanguageDraft(siteId: string): Promise<void> {
+export async function writeEasyLanguageDraft(
+  siteId: string,
+  transfer: EasyLanguageTransfer
+): Promise<void> {
   const snapshot = await publishedSnapshot(siteId);
-  const pipeline = getPipelineAgent('gruenerator-leichte-sprache');
-  if (!snapshot || !pipeline) throw new Error('Website or pipeline missing');
-  const draft = await transferText({
-    pipeline,
-    original: easyLanguageSource(snapshot),
-    requestId: `site-easy-${siteId}`,
-  });
+  if (!snapshot) throw new Error('Published Website missing');
+  const draft = await transfer(easyLanguageSource(snapshot), `site-easy-${siteId}`);
   if (!draft) throw new Error('No easy-language text came back');
   await getDrizzleInstance()
     .update(siteLanguageVersions)

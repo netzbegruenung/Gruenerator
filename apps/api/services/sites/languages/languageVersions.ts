@@ -28,6 +28,7 @@ import { runWithUsageContext } from '../../../utils/usageContext.js';
 import { translateGermanXml, translationErrorMessage } from '../../translation/translate.js';
 import { parsePublishedSnapshot } from '../publishedSite.js';
 
+import { type EasyLanguageTransfer, writeEasyLanguageDraft } from './easyLanguage.js';
 import { collectSiteTexts, siteTextsHash, type SiteText } from './siteTexts.js';
 import { textFromXml, textToXml } from './translationXml.js';
 
@@ -220,20 +221,16 @@ async function finishRun(
 }
 
 /** Starts a run in the background; false when one is already under way. */
-export async function startSiteLanguage(
+async function startRun(
   siteId: string,
   language: SiteVersionLanguage,
-  userId: string
+  userId: string,
+  run: () => Promise<void>
 ): Promise<boolean> {
   if (!(await claimRun(siteId, language))) return false;
   void runWithUsageContext({ req: { user: { id: userId } }, feature: 'sites' }, async () => {
     try {
-      if (language === SITE_EASY_LANGUAGE) {
-        const { writeEasyLanguageDraft } = await import('./easyLanguage.js');
-        await writeEasyLanguageDraft(siteId);
-      } else {
-        await runTranslation(siteId, language, userId);
-      }
+      await run();
       await finishRun(siteId, language, null);
     } catch (error) {
       log.error(`Language version ${language} of ${siteId} failed:`, error);
@@ -249,6 +246,24 @@ export async function startSiteLanguage(
   return true;
 }
 
+export function startSiteTranslation(
+  siteId: string,
+  language: SiteLanguage,
+  userId: string
+): Promise<boolean> {
+  return startRun(siteId, language, userId, () => runTranslation(siteId, language, userId));
+}
+
+export function startEasyLanguageDraft(
+  siteId: string,
+  userId: string,
+  transfer: EasyLanguageTransfer
+): Promise<boolean> {
+  return startRun(siteId, SITE_EASY_LANGUAGE, userId, () =>
+    writeEasyLanguageDraft(siteId, transfer)
+  );
+}
+
 /**
  * After publishing or switching on again: translate what is new or changed, in every language the
  * Website has.
@@ -258,7 +273,7 @@ export async function refreshSiteTranslations(siteId: string, userId: string): P
   if (!enabled || blocked) return;
   for (const version of versions) {
     if (version.language !== SITE_EASY_LANGUAGE && version.outdated) {
-      await startSiteLanguage(siteId, version.language, userId);
+      await startSiteTranslation(siteId, version.language, userId);
     }
   }
 }

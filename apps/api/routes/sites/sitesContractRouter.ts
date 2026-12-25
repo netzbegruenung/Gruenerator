@@ -29,6 +29,7 @@ import {
   checkSiteHandle,
   SITE_DOMAIN_MESSAGES,
   SITE_DOMAIN_ORDER_MESSAGES,
+  SITE_EASY_LANGUAGE,
   splitDomainLabel,
   SITES_PER_ACCOUNT_MAX,
   type SiteRole,
@@ -76,7 +77,8 @@ import {
   setSiteTranslationText,
   siteEasyText,
   siteTranslationTexts,
-  startSiteLanguage,
+  startEasyLanguageDraft,
+  startSiteTranslation,
   updateSiteLanguages,
 } from '../../services/sites/languages/languageVersions.js';
 import { resolvePublishLocale } from '../../services/sites/publishLocale.js';
@@ -103,6 +105,7 @@ import { logContractValidationError } from '../../utils/contractValidationLogger
 import { createLogger } from '../../utils/logger.js';
 import { ensureSiteChatThread } from '../chat/services/threadPersistenceService.js';
 
+import { toEasyLanguage } from './easyLanguageTransfer.js';
 import { generateSiteContentRoute } from './siteGenerationRoute.js';
 
 import type { UserProfile } from '../../services/user/types.js';
@@ -797,7 +800,11 @@ export const sitesContractRouter = s.router(sitesContract, {
       if (blocked) {
         return { status: 409 as const, body: { error: LANGUAGES_BLOCKED_MESSAGES[blocked] } };
       }
-      if (!(await startSiteLanguage(params.id, params.language, userId))) {
+      const started =
+        params.language === SITE_EASY_LANGUAGE
+          ? await startEasyLanguageDraft(params.id, userId, toEasyLanguage)
+          : await startSiteTranslation(params.id, params.language, userId);
+      if (!started) {
         return { status: 409 as const, body: { error: 'Diese Fassung entsteht gerade schon' } };
       }
       return { status: 202 as const, body: await listSiteLanguages(params.id) };

@@ -101,7 +101,7 @@ const settled = async () => {
   return (await versions.listSiteLanguages(siteId)).versions;
 };
 const translate = async () => {
-  expect(await versions.startSiteLanguage(siteId, 'en', owner)).toBe(true);
+  expect(await versions.startSiteTranslation(siteId, 'en', owner)).toBe(true);
   return settled();
 };
 const online = () => versions.publicSiteLanguages(handle, snapshot('x'), 'en');
@@ -168,8 +168,8 @@ describe.skipIf(!url)('Sprachfassungen (languageVersions)', () => {
       ({ texts: sent }) => new Promise((resolve) => (release = () => resolve([...sent])))
     );
     const starts = await Promise.all([
-      versions.startSiteLanguage(siteId, 'en', owner),
-      versions.startSiteLanguage(siteId, 'en', owner),
+      versions.startSiteTranslation(siteId, 'en', owner),
+      versions.startSiteTranslation(siteId, 'en', owner),
     ]);
     expect(starts.sort()).toEqual([false, true]);
     await vi.waitFor(() => expect(translateGermanXml).toHaveBeenCalled());
@@ -181,7 +181,7 @@ describe.skipIf(!url)('Sprachfassungen (languageVersions)', () => {
     await translate();
     const [entry] = (await versions.siteTranslationTexts(siteId, 'en'))!;
     await versions.setSiteTranslationText(siteId, 'en', entry!.key, 'More trees');
-    await versions.startSiteLanguage(siteId, 'en', owner);
+    await versions.startSiteTranslation(siteId, 'en', owner);
     await settled();
     expect(texts((await online()).translations)).toEqual(['More trees']);
     expect(await versions.setSiteTranslationText(siteId, 'en', 'fremd', 'x')).toBeNull();
@@ -207,7 +207,7 @@ describe.skipIf(!url)('Sprachfassungen (languageVersions)', () => {
   });
 
   it('puts Leichte Sprache online only when released, and never rewrites it by itself', async () => {
-    await versions.startSiteLanguage(siteId, 'leichte-sprache', owner);
+    await versions.startEasyLanguageDraft(siteId, owner, async () => null);
     expect(await settled()).toMatchObject([{ status: 'ready', online: false, outdated: true }]);
     expect((await online()).languages).toEqual([]);
     expect(await versions.setSiteEasyText(siteId, 'Fertig', true)).toEqual({

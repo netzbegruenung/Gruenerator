@@ -78,7 +78,8 @@ vi.mock('../../services/sites/siteMembers.js', () => members);
 const languages = vi.hoisted(() => ({
   listSiteLanguages: vi.fn(),
   updateSiteLanguages: vi.fn(),
-  startSiteLanguage: vi.fn(),
+  startSiteTranslation: vi.fn(),
+  startEasyLanguageDraft: vi.fn(),
   refreshSiteTranslations: vi.fn(),
   removeSiteLanguage: vi.fn(),
   siteTranslationTexts: vi.fn(),
@@ -87,6 +88,8 @@ const languages = vi.hoisted(() => ({
   setSiteEasyText: vi.fn(),
 }));
 vi.mock('../../services/sites/languages/languageVersions.js', () => languages);
+const toEasyLanguage = vi.hoisted(() => vi.fn());
+vi.mock('./easyLanguageTransfer.js', () => ({ toEasyLanguage }));
 vi.mock('../../services/groups/groupShareWriter.js', () => shares);
 vi.mock('../../services/sites/publishLocale.js', () => ({
   resolvePublishLocale: resolvePublishLocaleMock,
@@ -922,15 +925,30 @@ describe('sitesContract', () => {
     });
 
     it('starts a translation for the person who asked', async () => {
-      languages.startSiteLanguage.mockResolvedValue(true);
+      languages.startSiteTranslation.mockResolvedValue(true);
       expect((await make()).status).toBe(202);
-      expect(languages.startSiteLanguage).toHaveBeenCalledWith(SITE_ID, 'en', USER_ID);
+      expect(languages.startSiteTranslation).toHaveBeenCalledWith(SITE_ID, 'en', USER_ID);
+    });
+
+    it('writes Leichte Sprache with the chain of the chat', async () => {
+      languages.startEasyLanguageDraft.mockResolvedValue(true);
+      const res = await call('makeSiteLanguage', {
+        params: { id: SITE_ID, language: 'leichte-sprache' },
+        body: {},
+      });
+      expect(res.status).toBe(202);
+      expect(languages.startEasyLanguageDraft).toHaveBeenCalledWith(
+        SITE_ID,
+        USER_ID,
+        toEasyLanguage
+      );
+      expect(languages.startSiteTranslation).not.toHaveBeenCalled();
     });
 
     it('409 while blocked or already running', async () => {
-      languages.startSiteLanguage.mockResolvedValue(false);
+      languages.startSiteTranslation.mockResolvedValue(false);
       expect((await make()).status).toBe(409);
-      languages.startSiteLanguage.mockClear();
+      languages.startSiteTranslation.mockClear();
       languages.listSiteLanguages.mockResolvedValue({
         enabled: true,
         notice: true,
@@ -938,7 +956,7 @@ describe('sitesContract', () => {
         versions: [],
       });
       expect((await make()).status).toBe(409);
-      expect(languages.startSiteLanguage).not.toHaveBeenCalled();
+      expect(languages.startSiteTranslation).not.toHaveBeenCalled();
     });
 
     it('switching on translates what was published meanwhile, the notice alone does not', async () => {
@@ -958,7 +976,7 @@ describe('sitesContract', () => {
         versions: [],
       });
       expect((await make()).status).toBe(409);
-      expect(languages.startSiteLanguage).not.toHaveBeenCalled();
+      expect(languages.startSiteTranslation).not.toHaveBeenCalled();
     });
 
     it('409 for saving Leichte Sprache while a new draft is being written', async () => {
