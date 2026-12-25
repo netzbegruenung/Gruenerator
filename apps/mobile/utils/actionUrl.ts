@@ -79,6 +79,13 @@ export function actionUrlToRoute(url: string): Href {
   if (!RECIPE_EDITOR_PATH.test(url) && NATIVE_PATHS.some((pattern) => pattern.test(url)))
     return url as Href;
   if (path === '/meetings') return '/(focused)/meetings';
+  if (path === '/meetings/termine')
+    return { pathname: '/(focused)/meetings', params: { tab: 'Terminumfragen' } };
+  if (path === '/meetings/termine/neu')
+    return {
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: url, title: 'Neue Terminumfrage' },
+    };
   if (isPushedPage(url)) {
     const title = path.startsWith('/meetings/') ? 'Meeting' : 'Terminumfrage';
     return { pathname: '/(focused)/web-page', params: { path: url, title } };

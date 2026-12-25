@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { randomUUID } from 'expo-crypto';
-import { Stack, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -34,7 +34,9 @@ const TABS = ['Meetings', 'Terminumfragen'].map((label) => ({
 export default function MeetingsScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
-  const [tab, setTab] = useState('Meetings');
+  // A link to `/meetings/termine` opens on the second tab.
+  const { tab: linkedTab } = useLocalSearchParams<{ tab?: string }>();
+  const [tab, setTab] = useState(linkedTab ?? 'Meetings');
   const [term, setTerm] = useState('');
   const isMeetings = tab === 'Meetings';
   const queryClient = useQueryClient();
