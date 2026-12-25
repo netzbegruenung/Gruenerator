@@ -60,6 +60,7 @@ export * from './reisekosten.js';
 export * from './explainables.js';
 export * from './podcasts.js';
 export * from './meetings.js';
+export * from './schedulePolls.js';
 export * from './videoAi.js';
 export * from './studioAssets.js';
 export * from './contentReports.js';

@@ -1,0 +1,13 @@
+import { type UserProfile } from '../user/types.js';
+
+/**
+ * Gate: creating and managing Terminumfragen is for instance admins for now, on
+ * the web, in the chat and over MCP. Opening and answering a poll never asks
+ * here: everybody who was invited may answer. To open the feature up, set this
+ * to false and drop the `terminumfragen` row in the web's adminToolsGate.tsx.
+ */
+export const SCHEDULE_POLLS_ADMIN_ONLY = true;
+
+export function profileMayUseSchedulePolls(profile: Pick<UserProfile, 'is_admin'> | null): boolean {
+  return profile !== null && (!SCHEDULE_POLLS_ADMIN_ONLY || profile.is_admin === true);
+}
