@@ -39,6 +39,8 @@ export function applyReviewChange(
       if (!voices.some((v) => v.id === id)) return null;
       const typed = change.name?.replace(/\s+/g, ' ').trim();
       const name = typed || (isMe ? ownerName : null);
+      // Several voices may be the owner's: a long recording is transcribed in parts, and each
+      // part has voices of its own. A wrong one is corrected by typing another name.
       const named = voices.map((v) => (v.id === id ? { id, name, isMe } : v));
       const task = (t: MeetingTask): MeetingTask =>
         t.voice === id ? { ...t, person: voiceLabel(named, id) } : t;

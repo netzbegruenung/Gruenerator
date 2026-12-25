@@ -62,6 +62,17 @@ describe('applyReviewChange', () => {
     expect(apply({ ...me, name: 'Kim' })?.voices[1]?.name).toBe('Kim');
   });
 
+  it('lets several voices be the owner, a long recording has some per part', () => {
+    const first = apply({ kind: 'voice', voice: 'speaker_0', name: null, isMe: true });
+    const both = apply({ kind: 'voice', voice: 'speaker_1', name: null, isMe: true }, first!);
+    expect(both?.voices.map((v) => v.isMe)).toEqual([true, true]);
+    const fixed = apply({ kind: 'voice', voice: 'speaker_0', name: 'Mira', isMe: false }, both!);
+    expect(fixed?.voices.map((v) => [v.name, v.isMe])).toEqual([
+      ['Mira', false],
+      ['Kim Beispiel', true],
+    ]);
+  });
+
   it('keeps a name on one line, it becomes part of the transcript', () => {
     const next = apply({ kind: 'voice', voice: 'speaker_0', name: 'Mira\n\n Lang', isMe: false });
     expect(next?.voices[0]?.name).toBe('Mira Lang');
