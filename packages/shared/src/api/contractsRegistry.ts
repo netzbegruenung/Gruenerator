@@ -11,6 +11,7 @@ import {
   adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
+  adminServerMemoryContract,
   adminSharepicQualityContract,
   adminStatsContract,
   adminSupportContract,
@@ -134,6 +135,7 @@ export type ContractRegistryName =
   | 'adminOffboardingContract'
   | 'adminReportsContract'
   | 'adminRenderBenchmarkContract'
+  | 'adminServerMemoryContract'
   | 'adminSharepicQualityContract'
   | 'adminStatsContract'
   | 'adminSupportContract'
@@ -253,6 +255,7 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   adminOffboardingContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
+  adminServerMemoryContract,
   adminSharepicQualityContract,
   adminStatsContract,
   adminSupportContract,

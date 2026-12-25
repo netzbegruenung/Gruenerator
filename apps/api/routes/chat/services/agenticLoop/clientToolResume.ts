@@ -11,7 +11,6 @@
  */
 import { BROWSER_ACTION_TOOL } from '@gruenerator/contracts';
 
-import { buildTurnPrompt } from '../../../../agents/langgraph/ChatGraph/index.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { withoutPageContent } from '../../agents/computerUseClientTool.js';
 import { suspendForLoopClarification } from '../../streamStages/clarificationLoopSuspend.js';
@@ -20,12 +19,11 @@ import { finishResumedLoopTurn } from '../../streamStages/loopResumeEnd.js';
 import { suspendForToolApproval } from '../../streamStages/toolApprovalSuspend.js';
 import { loopClientToolStateStore } from '../loopClientToolStateStore.js';
 
-import { streamAgenticResponse } from './agenticRespondService.js';
 import { LOOP_CLIENT_TOOLS } from './clientToolRegistry.js';
+import { streamResumedLoop } from './streamResumedLoop.js';
 
-import type { PersistedStep } from './types.js';
 import type { SSEWriter } from '../sseHelpers.js';
-import type { ModelMessage } from 'ai';
+import type { PersistedStep } from './types.js';
 import type { Request } from 'express';
 
 const log = createLogger('ClientToolResume');
@@ -118,14 +116,11 @@ export async function runClientToolLoopResume(params: {
       });
     }
 
-    const outcome = await streamAgenticResponse({
+    const { outcome, mergedText, langfuseTraceId } = await streamResumedLoop({
       finalState: classifiedState,
-      ...(await buildTurnPrompt(classifiedState, {
-        retrievalExpected: true,
-        loop: true,
-      })),
-      messages: requestContext.validMessages as ModelMessage[],
-      ...(requestContext.modelId != null && { modelId: requestContext.modelId }),
+      requestContext,
+      partialText: stored.partialText,
+      reason: 'client_tool',
       requestId,
       sse,
       req,
@@ -137,7 +132,6 @@ export async function runClientToolLoopResume(params: {
       },
     });
 
-    const mergedText = [stored.partialText, outcome.fullText].filter((t) => t.trim()).join('\n\n');
     // Die Versätze zeigen in die Fortsetzung, nicht in die zusammengeführte Blase
     // (#5442) — wie in loopResumeEnd fallen lassen, dann lädt sie karten-zuerst.
     if (stored.partialText.trim()) for (const step of outcome.steps) delete step.textOffset;
@@ -205,6 +199,7 @@ export async function runClientToolLoopResume(params: {
     // Ab hier derselbe Weg wie ein ungebrochener Zug (#4369). Die Pause selbst
     // hat keine Karte; eine vorher entschiedene Freigabe reist mit.
     const finished = await finishResumedLoopTurn({
+      langfuseTraceId,
       sse,
       req,
       threadId,

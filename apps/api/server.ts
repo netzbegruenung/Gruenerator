@@ -83,6 +83,7 @@ import {
   LV_SOCIAL_IMAGE_DIR,
   LV_SOCIAL_IMAGE_PATH,
 } from './services/scrapers/utils/lvSocialImages.js';
+import { startMemoryRecorder } from './services/serverMemory/memoryRecorder.js';
 import { startSharepicQualitySweeper } from './services/sharepicQuality/sharepicQuality.js';
 import { publicBlog } from './services/sites/blog/publicBlog.js';
 import {
@@ -110,7 +111,6 @@ import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
-import { startMemoryLog } from './utils/memoryLog.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
 import {
   createMasterShutdownHandler,
@@ -273,7 +273,7 @@ if (skipCluster) {
 }
 
 async function startWorker(): Promise<void> {
-  startMemoryLog();
+  startMemoryRecorder();
 
   const app: Express = express();
   const config = getServerConfig();

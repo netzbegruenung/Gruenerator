@@ -87,6 +87,7 @@ export {
   contentReportContract,
   adminReportsContract,
   adminRenderBenchmarkContract,
+  adminServerMemoryContract,
   adminSharepicQualityContract,
   supportContract,
   adminSupportContract,
@@ -240,6 +241,7 @@ export * from './schemas/newsletter.js';
 export * from './schemas/contentReport.js';
 export * from './schemas/adminReports.js';
 export * from './schemas/adminRenderBenchmark.js';
+export * from './schemas/adminServerMemory.js';
 export * from './schemas/adminSharepicQuality.js';
 export * from './schemas/support.js';
 export * from './schemas/adminContentSync.js';
