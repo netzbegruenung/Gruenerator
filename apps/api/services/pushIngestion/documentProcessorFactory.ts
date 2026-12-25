@@ -11,7 +11,7 @@
 import { generateContentHash } from '../../utils/validation/index.js';
 import { DocumentProcessor } from '../scrapers/implementations/LandesverbandScraper/processors/DocumentProcessor.js';
 
-import type { QdrantClient } from '@qdrant/js-client-rest';
+import type { QdrantService } from '../../database/services/QdrantService/index.js';
 
 /** Default batch size for Qdrant upserts (mirrors the scraper's historical value). */
 export const LV_BATCH_SIZE = 10;
@@ -33,18 +33,14 @@ export function generateLvPointId(url: string, chunkIndex: number): number {
 }
 
 /**
- * Build a DocumentProcessor bound to a Qdrant client + collection, using the
+ * Build a DocumentProcessor bound to a Qdrant service + collection, using the
  * shared hash and point-id functions.
  */
 export function createDocumentProcessor(
-  qdrantClient: QdrantClient,
+  qdrant: QdrantService,
   collectionName: string
 ): DocumentProcessor {
-  return new DocumentProcessor(
-    qdrantClient,
-    collectionName,
-    generateContentHash,
-    generateLvPointId,
-    { batchSize: LV_BATCH_SIZE }
-  );
+  return new DocumentProcessor(qdrant, collectionName, generateContentHash, generateLvPointId, {
+    batchSize: LV_BATCH_SIZE,
+  });
 }

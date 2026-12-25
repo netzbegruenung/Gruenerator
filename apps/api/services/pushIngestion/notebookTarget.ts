@@ -59,6 +59,7 @@ async function findExistingDocumentId(userId: string, sourceUrl: string): Promis
        WHERE user_id = $1
          AND source_type = $2
          AND metadata->>'originalUrl' = $3
+         AND deleted_at IS NULL
        ORDER BY created_at DESC
        LIMIT 1`,
     [userId, NOTEBOOK_SOURCE_TYPE, sourceUrl]

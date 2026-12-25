@@ -45,11 +45,10 @@ export interface DeleteOutcome {
   removed: number;
 }
 
-async function getQdrantClient() {
+async function getQdrant() {
   const qdrant = getQdrantInstance();
   await qdrant.init();
-  if (!qdrant.client) throw new PushIngestError(500, 'Qdrant client unavailable');
-  return qdrant.client;
+  return qdrant;
 }
 
 /**
@@ -63,9 +62,9 @@ export async function ingestLandesverbandArticle(
   if (!source) throw new PushIngestError(422, `Unknown sourceId: ${input.sourceId}`);
 
   await mistralEmbeddingService.init();
-  const client = await getQdrantClient();
+  const qdrant = await getQdrant();
   const targetCollection = source.qdrantCollection || DEFAULT_LV_COLLECTION;
-  const processor = createDocumentProcessor(client, targetCollection);
+  const processor = createDocumentProcessor(qdrant, targetCollection);
 
   const result = await processor.processAndStoreDocument(
     source,
@@ -76,9 +75,9 @@ export async function ingestLandesverbandArticle(
       text: input.contentText,
       publishedAt: input.publishedAt ?? null,
       categories: input.categories ?? [],
+      bodyFallback: false,
     },
-    targetCollection,
-    source.maxAgeYears
+    { isFile: false, collectionOverride: targetCollection, maxAgeYears: source.maxAgeYears }
   );
 
   // Best-effort: the article did arrive, even if dedup skipped re-embedding.
@@ -110,16 +109,21 @@ export async function deleteLandesverbandArticle(
   const source = getSourceById(sourceId);
   if (!source) throw new PushIngestError(422, `Unknown sourceId: ${sourceId}`);
 
-  const client = await getQdrantClient();
+  const qdrant = await getQdrant();
   const targetCollection = source.qdrantCollection || DEFAULT_LV_COLLECTION;
   const filter = { must: [{ key: 'source_url', match: { value: sourceUrl } }] };
 
   // Count chunks before deleting (so we can report removed=0 → 'skipped').
-  const existing = await scrollDocuments(client, targetCollection, filter, {
-    limit: 256,
-    withPayload: false,
-    withVector: false,
-  });
+  const existing = await scrollDocuments(
+    qdrant.readClient(targetCollection),
+    targetCollection,
+    filter,
+    {
+      limit: 256,
+      withPayload: false,
+      withVector: false,
+    }
+  );
 
   await touchPushHeartbeat(source.id);
 
@@ -127,6 +131,6 @@ export async function deleteLandesverbandArticle(
     return { action: 'skipped', removed: 0 };
   }
 
-  await batchDelete(client, targetCollection, filter);
+  await batchDelete(qdrant.writeClient(targetCollection), targetCollection, filter);
   return { action: 'deleted', removed: existing.length };
 }

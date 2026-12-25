@@ -13,11 +13,7 @@ import { pushIngestContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getSourceById } from '../../config/landesverbaendeConfig.js';
-import {
-  assertLandesverbandAllowed,
-  assertScope,
-  type ApiKeyContext,
-} from '../../middleware/apiKeyMiddleware.js';
+import { assertLandesverbandScope, assertScope } from '../../middleware/apiKeyMiddleware.js';
 import {
   deleteLandesverbandArticle,
   deleteNotebookArticle,
@@ -26,7 +22,7 @@ import {
   PushIngestError,
 } from '../../services/pushIngestion/index.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
-import { toError } from '../../utils/errors/index.js';
+import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { IngestOutcome } from '../../services/pushIngestion/index.js';
@@ -45,7 +41,7 @@ function errorResponse(err: unknown): {
     return { status: err.status, body: { error: err.message } };
   }
   log.error('[push-ingest] unexpected error:', err);
-  return { status: 500, body: { error: toError(err).message } };
+  return { status: 500, body: { error: toUserFacingMessage(err) } };
 }
 
 function ingestBody(outcome: IngestOutcome) {
@@ -87,7 +83,7 @@ export const pushIngestContractRouter = s.router(pushIngestContract, {
         const source = getSourceById(body.sourceId);
         if (!source)
           return { status: 422 as const, body: { error: `Unknown sourceId: ${body.sourceId}` } };
-        const allowed = assertLandesverbandAllowed(ctx as ApiKeyContext, source.shortName);
+        const allowed = assertLandesverbandScope(ctx.scopes.landesverbaende, source.shortName);
         if (!allowed.ok) return { status: 403 as const, body: { error: allowed.reason } };
 
         const outcome = await ingestLandesverbandArticle({
@@ -128,7 +124,7 @@ export const pushIngestContractRouter = s.router(pushIngestContract, {
         const source = getSourceById(body.sourceId);
         if (!source)
           return { status: 404 as const, body: { error: `Unknown sourceId: ${body.sourceId}` } };
-        const allowed = assertLandesverbandAllowed(ctx as ApiKeyContext, source.shortName);
+        const allowed = assertLandesverbandScope(ctx.scopes.landesverbaende, source.shortName);
         if (!allowed.ok) return { status: 403 as const, body: { error: allowed.reason } };
 
         const outcome = await deleteLandesverbandArticle(body.sourceId, body.sourceUrl);
