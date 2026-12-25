@@ -269,8 +269,6 @@ export const GEMESSEN: GemesseneRoute[] = [
 const weiter = (url: string): Ausnahme => ({ art: 'weiterleitung', url });
 
 export const AUSGENOMMEN: Record<string, Ausnahme> = {
-  // Ohne laufende Aufnahme gibt es dort nichts zu zeigen.
-  '/meetings/aufnahme': weiter('/meetings/aufnahme'),
   // Weiterleitungen. Jede wird besucht; sie muss auf einer gemessenen Route landen.
   '/texte/*': weiter('/texte/pressemitteilung'),
   '/workplace/wissen': weiter('/workplace/wissen'),
@@ -446,6 +444,11 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
   '/voice-agent-test/mobil': { art: 'intern', warum: 'Mobile Testfassung des Voice-Agents.' },
 
   // Nicht nachstellbar.
+  '/meetings/aufnahme': {
+    art: 'externe-ressource',
+    warum:
+      'Zeigt nur eine laufende Aufnahme und braucht dafür ein Mikrofon, sonst führt sie zu /meetings. Rollen und Bedienung prüft recording.vitest.tsx mit axe.',
+  },
   '/studio/videoeditor': {
     art: 'externe-ressource',
     warum:
