@@ -46,7 +46,7 @@ export function ProfileMenu() {
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const { user, isLoggingOut } = useAuth();
-  const { count: unreadCount } = useUnreadCount();
+  const unreadCount = useUnreadCount();
 
   const triggerRef = useRef<ViewInstance>(null);
   const [open, setOpen] = useState(false);

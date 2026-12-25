@@ -17,7 +17,7 @@ interface NotificationItemProps {
   notification: Notification;
   formatTime: (date: string) => string;
   onMarkAsRead: (id: string) => void;
-  onDismiss: (id: string, isUnread: boolean) => void;
+  onDismiss: (id: string) => void;
   navigate: (path: string) => void;
   refreshProfile: () => void;
   refreshFriends: () => void;
@@ -103,7 +103,7 @@ const NotificationItem = memo(
                 className="flex items-center justify-center size-4 rounded-full text-grey-400 hover:text-foreground transition-colors"
                 onClick={(e) => {
                   e.stopPropagation();
-                  onDismiss(notification.id, !notification.is_read);
+                  onDismiss(notification.id);
                 }}
                 aria-label="Erledigt"
                 title="Erledigt"

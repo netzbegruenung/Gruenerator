@@ -1,3 +1,9 @@
+import {
+  useDismissAllNotifications,
+  useDismissNotification,
+  useMarkNotificationRead,
+  useNotificationList,
+} from '@gruenerator/shared/notifications';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
 import { useCallback } from 'react';
@@ -11,10 +17,11 @@ import {
   useColorScheme,
 } from 'react-native';
 
-import { useNotifications, type AppNotification } from '../../hooks/useNotifications';
+import { usePullToRefresh } from '../../hooks/usePullToRefresh';
 import { colors, spacing, lightTheme, darkTheme, BODY_FONT } from '../../theme';
 import { actionUrlToRoute } from '../../utils/actionUrl';
-import { SkeletonRows } from '../common/Skeleton';
+
+import type { NotificationDto } from '@gruenerator/contracts';
 
 const TYPE_ICONS: Record<string, IoniconsIconName> = {
   document_shared: 'document-text-outline',
@@ -61,21 +68,23 @@ export function NotificationList({ onNavigate }: Props) {
   const theme = isDark ? darkTheme : lightTheme;
   const router = useRouter();
 
+  // Always fresh on opening: the badge that brought the person here may be newer
+  // than the cached list.
   const {
-    notifications,
-    isLoading,
-    isLoadingMore,
-    hasMore,
-    refresh,
-    loadMore,
-    markAsRead,
-    dismiss,
-    dismissAll,
-  } = useNotifications();
+    data: notifications = [],
+    hasNextPage,
+    isFetchingNextPage,
+    fetchNextPage,
+    refetch,
+  } = useNotificationList({ scope: 'all', staleTime: 0 });
+  const { refreshing, onRefresh } = usePullToRefresh(refetch);
+  const { mutate: markAsRead } = useMarkNotificationRead();
+  const { mutate: dismiss } = useDismissNotification();
+  const { mutate: dismissAll } = useDismissAllNotifications();
 
   const handlePress = useCallback(
-    (notification: AppNotification) => {
-      if (!notification.is_read) void markAsRead(notification.id);
+    (notification: NotificationDto) => {
+      if (!notification.is_read) markAsRead(notification.id);
       if (notification.action_url) {
         onNavigate?.();
         try {
@@ -89,7 +98,7 @@ export function NotificationList({ onNavigate }: Props) {
   );
 
   const renderItem = useCallback(
-    ({ item }: { item: AppNotification }) => {
+    ({ item }: { item: NotificationDto }) => {
       const icon = TYPE_ICONS[item.type] || 'notifications-outline';
       return (
         <Pressable
@@ -131,7 +140,7 @@ export function NotificationList({ onNavigate }: Props) {
             </Text>
           </View>
           <Pressable
-            onPress={() => void dismiss(item.id)}
+            onPress={() => dismiss(item.id)}
             style={({ pressed }) => [styles.dismissBtn, pressed && { opacity: 0.5 }]}
             accessibilityLabel="Benachrichtigung schließen"
             accessibilityRole="button"
@@ -158,7 +167,7 @@ export function NotificationList({ onNavigate }: Props) {
           Benachrichtigungen
         </Text>
         <Pressable
-          onPress={() => void dismissAll()}
+          onPress={() => dismissAll()}
           style={({ pressed }) => [styles.readAllBtn, pressed && { opacity: 0.5 }]}
           accessibilityRole="button"
         >
@@ -166,30 +175,25 @@ export function NotificationList({ onNavigate }: Props) {
         </Pressable>
       </View>
 
-      {isLoading && notifications.length === 0 ? (
-        // The rows below: a 32-dp icon circle, a line of text and a timestamp.
-        // The footer spinner on `onEndReached` stays a spinner — that one is
-        // paging, not a surface arriving.
-        <SkeletonRows count={5} leading={32} />
-      ) : (
-        <FlatList
-          data={notifications}
-          renderItem={renderItem}
-          keyExtractor={(item) => item.id}
-          onRefresh={refresh}
-          refreshing={isLoading}
-          onEndReached={hasMore ? loadMore : undefined}
-          onEndReachedThreshold={0.3}
-          ListFooterComponent={
-            isLoadingMore ? (
-              <View style={styles.footer}>
-                <ActivityIndicator size="small" color={colors.primary[600]} />
-              </View>
-            ) : undefined
-          }
-          keyboardShouldPersistTaps="handled"
-        />
-      )}
+      <FlatList
+        data={notifications}
+        renderItem={renderItem}
+        keyExtractor={(item) => item.id}
+        onRefresh={onRefresh}
+        refreshing={refreshing}
+        onEndReached={() => {
+          if (hasNextPage && !isFetchingNextPage) void fetchNextPage();
+        }}
+        onEndReachedThreshold={0.3}
+        ListFooterComponent={
+          isFetchingNextPage ? (
+            <View style={styles.footer}>
+              <ActivityIndicator size="small" color={colors.primary[600]} />
+            </View>
+          ) : undefined
+        }
+        keyboardShouldPersistTaps="handled"
+      />
     </View>
   );
 }
