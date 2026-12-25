@@ -1,4 +1,4 @@
-import { StyleSheet, View, useColorScheme } from 'react-native';
+import { useColorScheme } from 'react-native';
 
 import { colors } from '../../theme';
 
@@ -12,18 +12,6 @@ const TONES = {
 } as const;
 
 /**
- * A plain page instead of the app's green-tinted gradient — for screens whose own
- * accent (Projekte blue, Grüneratoren cards) carries the colour. Soft vanilla by
- * default; the Workplace takes a very soft green, Tools light grey under white
- * tiles. Pass it as
- * `ScreenScaffold`'s `backdrop`.
- */
-export function NeutralBackdrop({ tone = 'vanilla' }: { tone?: keyof typeof TONES }) {
-  const backgroundColor = useNeutralPageColor(tone);
-  return <View pointerEvents="none" style={[styles.fill, { backgroundColor }]} />;
-}
-
-/**
  * The same colour as a value, for `ScreenScaffold`'s `pageColor`. Tab screens
  * that scroll take this instead of the backdrop view (see `ScreenScaffold`).
  */
@@ -31,7 +19,3 @@ export function useNeutralPageColor(tone: keyof typeof TONES = 'vanilla'): strin
   const dark = useColorScheme() === 'dark';
   return dark ? colors.grey[950] : TONES[tone];
 }
-
-const styles = StyleSheet.create({
-  fill: { position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 },
-});

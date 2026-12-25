@@ -174,50 +174,6 @@ export function ListRow({
   );
 }
 
-/**
- * A row that is a button: centred text, no icon, no chevron — „Website löschen“, „Offline nehmen“.
- * iOS draws actions in a grouped list this way, so they don't read as navigation.
- */
-export function ListButtonRow({
-  title,
-  onPress,
-  destructive,
-  disabled,
-  last,
-}: {
-  title: string;
-  onPress: () => void;
-  destructive?: boolean;
-  disabled?: boolean;
-  last?: boolean;
-}) {
-  const theme = useTheme();
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      style={({ pressed }) => [
-        styles.buttonRow,
-        !last && { borderBottomColor: theme.border, borderBottomWidth: StyleSheet.hairlineWidth },
-        pressed && styles.pressed,
-        disabled && styles.disabled,
-      ]}
-      accessibilityRole="button"
-      accessibilityLabel={title}
-      accessibilityState={{ disabled: !!disabled }}
-    >
-      <Text
-        style={[
-          styles.buttonRowText,
-          { color: destructive ? colors.error[600] : colors.primary[600] },
-        ]}
-      >
-        {title}
-      </Text>
-    </Pressable>
-  );
-}
-
 /** A rounded card grouping consecutive rows, as in the reference layouts. */
 export function ListGroup({ children }: { children: ReactNode }) {
   const { card } = useSurfaceStyles();

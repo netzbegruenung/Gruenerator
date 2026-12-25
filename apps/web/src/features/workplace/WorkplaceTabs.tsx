@@ -17,14 +17,7 @@ const WorkplaceTabs = memo(({ active, home }: { active: WorkplaceTab; home: Work
     () => TABS.map((tab) => ({ ...tab, path: startTabPath(tab.id, home) })),
     [home]
   );
-  return (
-    <GlassTabBar
-      tabs={tabs}
-      active={active}
-      ariaLabel="Workplace-Bereiche"
-      dataTour="workplace-tabs"
-    />
-  );
+  return <GlassTabBar tabs={tabs} active={active} ariaLabel="Workplace-Bereiche" />;
 });
 WorkplaceTabs.displayName = 'WorkplaceTabs';
 

@@ -59,22 +59,6 @@ export async function getFavoritedEntityIdsForUser(params: {
   return rows.map((r) => r.entity_id);
 }
 
-export async function isFavoritedByUser(params: FavoriteParams): Promise<boolean> {
-  const db = getDrizzleInstance();
-  const rows = await db
-    .select({ id: entityFavorites.id })
-    .from(entityFavorites)
-    .where(
-      and(
-        eq(entityFavorites.user_id, params.userId),
-        eq(entityFavorites.entity_type, params.entityType),
-        eq(entityFavorites.entity_id, params.entityId)
-      )
-    )
-    .limit(1);
-  return rows.length > 0;
-}
-
 /** Purge of the entity itself: every user's favorite of it (`entity_id` has no FK). */
 export async function deleteFavoritesForEntity(
   entityType: EntityFavoriteType,

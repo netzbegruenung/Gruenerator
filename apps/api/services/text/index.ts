@@ -17,9 +17,6 @@ export {
   containsNormalized,
 } from './normalization.js';
 
-// Type exports
-export type { CleaningOptions, NormalizationOptions } from './types.js';
-
 // Constant exports
 export {
   SUBSCRIPT_MAP,

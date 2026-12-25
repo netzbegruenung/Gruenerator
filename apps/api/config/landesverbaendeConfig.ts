@@ -1593,14 +1593,6 @@ export const CONTENT_TYPE_LABELS: Record<ContentType, string> = {
   veranstaltung: 'Veranstaltungsbericht',
 };
 
-export const CMS_TYPES: Record<CMSType, CMSType> = {
-  wordpress: 'wordpress',
-  neos: 'neos',
-  typo3: 'typo3',
-  custom: 'custom',
-  drupal: 'drupal',
-};
-
 export function getSourceById(id: string): LandesverbandSource | undefined {
   return LANDESVERBAENDE_CONFIG.sources.find((s) => s.id === id);
 }
@@ -1613,10 +1605,6 @@ export function getSourcesByLandesverband(shortName: string): LandesverbandSourc
   return LANDESVERBAENDE_CONFIG.sources.filter(
     (s) => s.shortName === shortName || s.shortName.startsWith(shortName)
   );
-}
-
-export function getAllSourceIds(): string[] {
-  return LANDESVERBAENDE_CONFIG.sources.map((s) => s.id);
 }
 
 /**

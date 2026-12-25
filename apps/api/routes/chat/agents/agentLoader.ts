@@ -13,7 +13,6 @@ import {
   type Agent,
 } from '@gruenerator/shared/agents';
 
-import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { getInternalAgentPrompt } from '../../../services/skills/internalPrompts.js';
 import { isUserAgentId } from '../../../services/userAgents/userAgentHandle.js';
 import {
@@ -106,10 +105,6 @@ export function getDefaultAgentId(): string {
   return DEFAULT_SYSTEM_AGENT_ID;
 }
 
-export function clearAgentsCache(): void {
-  // No-op: registry is now a static import. Kept for backward-compatible call sites.
-}
-
 /**
  * Resolves an agent for a user: system registry → user-created agents
  * (`user_agents` table, owner-scoped) → agents shared into a group the user is
@@ -156,51 +151,4 @@ export async function getAgentForUser(
     log.error('[AgentLoader] Error looking up user agent:', error);
   }
   return undefined;
-}
-
-/**
- * Resolves an agent by identifier, falling back to user's custom prompts if not found
- * in the built-in registry or user-agents table. This allows custom prompts to be
- * used as agents in the chat via @mention.
- */
-export async function getAgentOrCustomPrompt(
-  identifier: string,
-  userId: string
-): Promise<AgentConfig | undefined> {
-  const merged = await getAgentForUser(identifier, userId);
-  if (merged) return merged;
-
-  try {
-    const postgres = getPostgresInstance();
-    const results = await postgres.query(
-      `SELECT cp.id, cp.name, cp.prompt, cp.slug
-       FROM custom_prompts cp
-       LEFT JOIN saved_prompts sp ON sp.prompt_id = cp.id AND sp.user_id = $2
-       WHERE cp.id::text = $1 AND cp.is_active = true AND cp.deleted_at IS NULL
-         AND (cp.user_id = $2 OR cp.is_public = true OR sp.id IS NOT NULL)
-       LIMIT 1`,
-      [identifier, userId],
-      { table: 'custom_prompts' }
-    );
-
-    if (!results || results.length === 0) return undefined;
-
-    const customPrompt = results[0] as { id: string; name: string; prompt: string; slug: string };
-    const defaultAgent = await getAgent(DEFAULT_SYSTEM_AGENT_ID);
-    if (!defaultAgent) return undefined;
-
-    log.info(
-      `[AgentLoader] Resolved custom prompt "${customPrompt.name}" (${customPrompt.id}) as agent`
-    );
-
-    return {
-      ...defaultAgent,
-      identifier: customPrompt.id,
-      title: customPrompt.name,
-      systemRole: customPrompt.prompt,
-    };
-  } catch (error) {
-    log.error('[AgentLoader] Error looking up custom prompt:', error);
-    return undefined;
-  }
 }

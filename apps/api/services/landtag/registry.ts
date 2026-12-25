@@ -256,10 +256,6 @@ export function landtageFor(locale: string | null | undefined): LandtagMeta[] {
   return (Object.values(LANDTAGE) as LandtagMeta[]).filter((m) => m.audience === audience);
 }
 
-export function landtagMeta(id: LandtagParlament): LandtagMeta {
-  return LANDTAGE[id];
-}
-
 /** Anzeigename einer Fraktion für Hinweise und Karte. */
 export const FRAKTION_LABEL: Record<LandtagFraktion, string> = {
   gruene: 'Grüne',

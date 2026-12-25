@@ -59,12 +59,6 @@ import {
 
 const log = createLogger('siteTools');
 
-export const SITES_READ_TOOL = 'sites_lesen';
-export const SITE_CREATE_TOOL = 'site_anlegen';
-export const SITE_EDIT_TOOL = 'site_bearbeiten';
-export const SITE_PUBLISH_TOOL = 'site_veroeffentlichen';
-export const SITE_REBUILD_TOOL = 'site_neu_aufbauen';
-
 export const editorPath = (subdomain: string) => `/sites/${encodeURIComponent(subdomain)}`;
 
 export const SITE_REF = z

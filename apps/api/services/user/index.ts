@@ -20,18 +20,14 @@ export {
 
 // Type exports
 export type {
-  // ProfileService types
   UserProfile,
   ProfileCreateData,
   ProfileUpdateData,
   BetaFeatures,
   ProfileStats,
   HealthCheckResult,
-
-  // KnowledgeService types
   UserKnowledgeEntry,
   KnowledgeSaveData,
-  VectorizationResult,
   EmbeddingChunk,
   QdrantPoint,
   SearchOptions,

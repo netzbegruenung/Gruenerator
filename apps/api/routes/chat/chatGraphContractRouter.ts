@@ -32,11 +32,14 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { sessionHasAiConsent } from '../../middleware/requireAiConsent.js';
 import { resumableStreams, startStreamRecorder } from '../../services/chat/resumableStreams.js';
 import { type ThreadRunLease } from '../../services/chat/threadRunLock.js';
+import { checkElicitationAnswer } from '../../services/mcp/elicitationForm.js';
+import { elicitationStore } from '../../services/mcp/elicitationStore.js';
 import { countUserTurns } from '../../services/memory/memoryReview.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
+import { ELICITATION_WAIT_MS } from './services/mcpElicitationBroker.js';
 import { extractTextContent } from './services/messageHelpers.js';
 import { createPendingAssistantWriter } from './services/pendingAssistantWriter.js';
 import { runChatGraphResume } from './services/resumePipeline.js';
@@ -85,7 +88,7 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
     // Die einzige Frist über dem GANZEN Zug — hier und nicht im Loop, weil
     // Klassifikation und Suche davor liegen und je eigene, unabhängige
     // Provider-Fristen mitbringen. Siehe turnDeadline.ts.
-    const turnDeadline = createTurnDeadline(requestId);
+    const turnDeadline = createTurnDeadline(requestId, sse.personWait);
     // Der Stopp-Knopf eines aufgezeichneten Zuges (resumableStreams.ts).
     const cancelTurn = new AbortController();
 
@@ -115,6 +118,7 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
         return { status: 200 as const, body: undefined };
       }
       runLease = ctxResult.ctx.runLease;
+      sse.personWait.onBegin(() => void runLease?.extend(ELICITATION_WAIT_MS));
 
       // Destructure the context into the same identifiers the staged pipeline
       // below was written against (requestId is already in scope from above).
@@ -575,6 +579,33 @@ export const chatGraphContractRouter = s.router(chatGraphContract, {
       log.warn(`[wrapUpStream] ${params.streamId} not updated:`, err);
     });
     return { status: 204 as const, body: undefined };
+  },
+
+  answerElicitation: async ({ req, params, body }) => {
+    const userId = getUser(req)?.id;
+    if (!userId) return { status: 401 as const, body: { error: 'Unauthorized' } };
+    const gone = { status: 404 as const, body: { error: 'Diese Frage ist nicht mehr offen.' } };
+    try {
+      const question = await elicitationStore.find(userId, params.elicitationId);
+      if (!question) return gone;
+      let content = null;
+      if (body.action === 'accept' && question.mode === 'form') {
+        const checked = checkElicitationAnswer(question.fields, body.content ?? {});
+        if (!checked.ok) return { status: 400 as const, body: { error: checked.message } };
+        content = checked.content;
+      }
+      const delivered = await elicitationStore.answer(params.elicitationId, {
+        action: body.action,
+        content,
+      });
+      return delivered ? { status: 204 as const, body: undefined } : gone;
+    } catch (err) {
+      log.warn(`[answerElicitation] ${params.elicitationId} not delivered:`, err);
+      return {
+        status: 503 as const,
+        body: { error: 'Die Antwort kam nicht an. Bitte versuch es noch einmal.' },
+      };
+    }
   },
 });
 

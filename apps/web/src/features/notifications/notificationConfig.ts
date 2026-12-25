@@ -11,8 +11,6 @@ import type { ComponentType } from 'react';
 
 export const MAX_BODY_LENGTH = 120;
 export const MAX_ACTIONS = 2;
-export const MAX_ACTION_LABEL_LENGTH = 20;
-
 export interface NotificationAction {
   label: string;
   icon: ComponentType<{ className?: string }>;

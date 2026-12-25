@@ -1,5 +1,4 @@
 import { SKILL_SLIMS } from '@gruenerator/shared/agents';
-import { useCallback } from 'react';
 import { create } from 'zustand';
 import { persist, createJSONStorage } from 'zustand/middleware';
 
@@ -134,14 +133,5 @@ const useAgentFavoritesStore = create<AgentFavoritesStore>()(
     }
   )
 );
-
-export function useIsAgentFavorite(identifier: string | undefined): boolean {
-  return useAgentFavoritesStore(
-    useCallback(
-      (s) => (identifier ? s.favoriteIdentifiers.includes(identifier) : false),
-      [identifier]
-    )
-  );
-}
 
 export default useAgentFavoritesStore;

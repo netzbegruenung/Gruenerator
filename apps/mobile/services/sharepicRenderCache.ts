@@ -100,8 +100,3 @@ export function writeCachedSharepic(key: string, image: string): void {
     console.warn('[sharepicRenderCache] write failed:', error);
   }
 }
-
-/** Test seam. */
-export function __clearSharepicMemoryCache(): void {
-  memory.clear();
-}

@@ -11,12 +11,3 @@ export interface OparlPaper {
   matchedChunk?: string;
   score: number;
 }
-
-export interface SearchResult {
-  results: OparlPaper[];
-  total: number;
-}
-
-export interface IndexedCitiesResult {
-  cities: string[];
-}

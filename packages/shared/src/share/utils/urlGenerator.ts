@@ -85,14 +85,3 @@ export function getPlatformShareUrl(
 
   return config.getShareUrl(text, url);
 }
-
-/**
- * Generate a QR code data URL (placeholder - actual implementation platform-specific)
- * @param url - URL to encode
- * @returns Data URL string or null
- */
-export function generateQrCodeUrl(url: string): string | null {
-  // This is a placeholder - actual QR code generation is platform-specific
-  // Web uses qrcode.react, Mobile uses react-native-qrcode-svg
-  return null;
-}

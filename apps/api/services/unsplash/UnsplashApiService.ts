@@ -518,10 +518,3 @@ export function getUnsplashService(accessKey?: string): UnsplashApiService {
   }
   return serviceInstance;
 }
-
-/**
- * Reset service instance (useful for testing)
- */
-export function resetUnsplashService(): void {
-  serviceInstance = null;
-}
