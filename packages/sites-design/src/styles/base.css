@@ -59,6 +59,16 @@
     line-height: 0.95;
   }
 
+  /* PT Sans Bold stands in for the narrow display face; Arabic letters reach far above and below. */
+  :root:lang(uk) :is(h1, h2),
+  :root:lang(ru) :is(h1, h2) {
+    line-height: 1.1;
+  }
+
+  :root:lang(ar) :is(h1, h2) {
+    line-height: 1.4;
+  }
+
   h3,
   h4 {
     font-family: var(--site-font-text);
@@ -207,6 +217,11 @@
       rgb(0 0 0 / 0.896) 8rem,
       #000 10rem
     );
+  }
+
+  /* The text sits on the right there. */
+  [dir='rtl'] .site-hero-scrim {
+    transform: scaleX(-1);
   }
 
   .site-hero-header-scrim {

@@ -16,6 +16,16 @@ import { z } from 'zod';
 import { siteChatbotResponseSchema, siteChatbotSettingsSchema } from '../schemas/siteChatbot.js';
 import { setSiteDomainBodySchema, siteDomainResponseSchema } from '../schemas/siteDomains.js';
 import { siteGenerateBodySchema } from '../schemas/siteGeneration.js';
+import {
+  setSiteEasyTextBodySchema,
+  setSiteTranslationTextBodySchema,
+  siteEasyTextResponseSchema,
+  siteLanguageSchema,
+  siteLanguagesResponseSchema,
+  siteTranslationTextsResponseSchema,
+  siteVersionLanguageSchema,
+  updateSiteLanguagesBodySchema,
+} from '../schemas/siteLanguages.js';
 import { siteUndoBodySchema } from '../schemas/siteOps.js';
 import {
   mySiteResponseSchema,
@@ -376,6 +386,126 @@ export const sitesContract = c.router({
     },
     summary: 'Stop sharing a site with a project',
   },
+  /** Language versions of a Website, for its admins. Making one runs in the background. */
+  getSiteLanguages: {
+    method: 'GET',
+    path: '/api/sites/:id/languages',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteLanguagesResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'List the language versions of a site',
+  },
+
+  updateSiteLanguages: {
+    method: 'PATCH',
+    path: '/api/sites/:id/languages',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: updateSiteLanguagesBodySchema,
+    responses: {
+      200: siteLanguagesResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Switch language versions or the AI notice on or off',
+  },
+
+  makeSiteLanguage: {
+    method: 'POST',
+    path: '/api/sites/:id/languages/:language',
+    pathParams: z.object({ id: z.string().guid(), language: siteVersionLanguageSchema }),
+    body: z.object({}),
+    responses: {
+      202: siteLanguagesResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Create or refresh a language version',
+  },
+
+  deleteSiteLanguage: {
+    method: 'DELETE',
+    path: '/api/sites/:id/languages/:language',
+    pathParams: z.object({ id: z.string().guid(), language: siteVersionLanguageSchema }),
+    body: c.noBody(),
+    responses: {
+      200: siteLanguagesResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Remove a language version',
+  },
+
+  getSiteTranslationTexts: {
+    method: 'GET',
+    path: '/api/sites/:id/languages/:language/texts',
+    pathParams: z.object({ id: z.string().guid(), language: siteLanguageSchema }),
+    responses: {
+      200: siteTranslationTextsResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Read the texts of a translation',
+  },
+
+  setSiteTranslationText: {
+    method: 'PUT',
+    path: '/api/sites/:id/languages/:language/texts',
+    pathParams: z.object({ id: z.string().guid(), language: siteLanguageSchema }),
+    body: setSiteTranslationTextBodySchema,
+    responses: {
+      200: siteTranslationTextsResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Correct one translated text',
+  },
+
+  getSiteEasyText: {
+    method: 'GET',
+    path: '/api/sites/:id/easy-language',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteEasyTextResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Read the easy-language page',
+  },
+
+  setSiteEasyText: {
+    method: 'PUT',
+    path: '/api/sites/:id/easy-language',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: setSiteEasyTextBodySchema,
+    responses: {
+      200: siteEasyTextResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Save or publish the easy-language page',
+  },
+
   /** GET /api/sites/:id/domain — the site's own domain and the DNS records it needs (admin). */
   getSiteDomain: {
     method: 'GET',
