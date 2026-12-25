@@ -1,0 +1,116 @@
+/**
+ * Dates of a Terminumfrage as text and as a calendar file. Days and times are
+ * wall-clock time in Germany and Austria, so nothing here converts time zones.
+ */
+import { type SchedulePollSlot } from '@gruenerator/contracts';
+
+type Locale = 'de-DE' | 'de-AT';
+
+/** „Dienstag, 12. Januar“ („Jänner“ for de-AT), with the year once it is another one. */
+export function formatPollDay(
+  day: string,
+  locale: Locale = 'de-DE',
+  weekday: 'long' | 'short' = 'long'
+): string {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone: 'UTC',
+    weekday,
+    day: 'numeric',
+    month: 'long',
+    ...(day.slice(0, 4) !== String(new Date().getFullYear()) && { year: 'numeric' }),
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
+/** „Dienstag, 12. Januar, 18:00–20:00 Uhr“; without a start time „…, ganztägig“. */
+export function formatPollSlot(slot: SchedulePollSlot, locale: Locale = 'de-DE'): string {
+  const time = slot.startTime
+    ? `${[slot.startTime, slot.endTime].filter(Boolean).join('–')} Uhr`
+    : 'ganztägig';
+  return `${formatPollDay(slot.day, locale)}, ${time}`;
+}
+
+const TIME_ZONE = [
+  'BEGIN:VTIMEZONE',
+  'TZID:Europe/Berlin',
+  'BEGIN:DAYLIGHT',
+  'TZOFFSETFROM:+0100',
+  'TZOFFSETTO:+0200',
+  'TZNAME:CEST',
+  'DTSTART:19700329T020000',
+  'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=-1SU',
+  'END:DAYLIGHT',
+  'BEGIN:STANDARD',
+  'TZOFFSETFROM:+0200',
+  'TZOFFSETTO:+0100',
+  'TZNAME:CET',
+  'DTSTART:19701025T030000',
+  'RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU',
+  'END:STANDARD',
+  'END:VTIMEZONE',
+];
+
+const escapeText = (text: string) =>
+  text.replace(/[\\;,]/g, (char) => `\\${char}`).replace(/\r\n|\r|\n/g, '\\n');
+
+/** RFC 5545: at most 75 bytes a line, continued with a space, never inside a character. */
+function fold(line: string): string {
+  const encoder = new TextEncoder();
+  let out = '';
+  let bytes = 0;
+  for (const char of line) {
+    const size = encoder.encode(char).length;
+    if (bytes + size > 75) {
+      out += '\r\n ';
+      bytes = 1;
+    }
+    out += char;
+    bytes += size;
+  }
+  return out;
+}
+
+/** `20270112T180000`, `hours` later. */
+function stamp(day: string, time: string, hours = 0): string {
+  const at = new Date(`${day}T${time}:00Z`);
+  at.setUTCHours(at.getUTCHours() + hours);
+  return at.toISOString().slice(0, 19).replace(/[-:]/g, '');
+}
+
+/** One date as an .ics file; without an end time it lasts an hour. */
+export function pollSlotToIcs(
+  event: SchedulePollSlot & {
+    /** Stable, so importing the file twice does not make two entries. */
+    uid: string;
+    title: string;
+    location: string | null;
+    url: string;
+  },
+  now: Date = new Date()
+): string {
+  const { day, startTime, endTime } = event;
+  const when = startTime
+    ? [
+        `DTSTART;TZID=Europe/Berlin:${stamp(day, startTime)}`,
+        `DTEND;TZID=Europe/Berlin:${endTime ? stamp(day, endTime) : stamp(day, startTime, 1)}`,
+      ]
+    : [
+        `DTSTART;VALUE=DATE:${stamp(day, '00:00').slice(0, 8)}`,
+        `DTEND;VALUE=DATE:${stamp(day, '00:00', 24).slice(0, 8)}`,
+      ];
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Gruenerator//DE',
+    ...TIME_ZONE,
+    'BEGIN:VEVENT',
+    `UID:${event.uid}@gruenerator`,
+    `DTSTAMP:${now.toISOString().slice(0, 19).replace(/[-:]/g, '')}Z`,
+    ...when,
+    `SUMMARY:${escapeText(event.title)}`,
+    ...(event.location ? [`LOCATION:${escapeText(event.location)}`] : []),
+    `URL:${event.url}`,
+    'END:VEVENT',
+    'END:VCALENDAR',
+  ];
+  return `${lines.map(fold).join('\r\n')}\r\n`;
+}
