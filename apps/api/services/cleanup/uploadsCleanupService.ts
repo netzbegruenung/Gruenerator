@@ -291,7 +291,7 @@ async function cleanStuckShareRows(): Promise<CleanupStats> {
   };
 
   try {
-    const { getSharedMediaService } = await import('../../routes/share/shareServices.js');
+    const { getSharedMediaService } = await import('../share/shareServices.js');
     const service = await getSharedMediaService();
     const reaped = await service.reapOrphanedShares(ORPHANED_SHARE_MAX_AGE_HOURS);
 
@@ -340,7 +340,7 @@ async function cleanUnclaimedStudioAssetUploads(): Promise<CleanupStats> {
   };
 
   try {
-    const { getSharedMediaService } = await import('../../routes/share/shareServices.js');
+    const { getSharedMediaService } = await import('../share/shareServices.js');
     const service = await getSharedMediaService();
     const reaped = await service.reapUnclaimedStudioAssetUploads(UNCLAIMED_UPLOAD_MAX_AGE_HOURS);
 

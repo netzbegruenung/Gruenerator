@@ -44,6 +44,7 @@ import {
   listGroupSharedNotebooksForUser,
   type GroupSharedNotebook,
 } from '../../../services/notebook/groupSharedNotebookListing.js';
+import { checkNotebookAccess } from '../../../services/notebook/notebookAccess.js';
 import { runNotebookSearch } from '../../../services/notebook/notebookToolSearch.js';
 import { planNotebookVisibility } from '../../../services/notebook/notebookVisibility.js';
 import { previewWolkeFolder } from '../../../services/notebook/notebookWolkeAttach.js';
@@ -51,7 +52,6 @@ import { listPublicNotebooksForViewer } from '../../../services/notebook/publicN
 import { resolveSystemCollection } from '../../../services/notebook/systemNotebookSources.js';
 import { createLogger } from '../../../utils/logger.js';
 import { productText } from '../../../utils/productText.js';
-import { checkNotebookAccess } from '../../notebook/notebookAccess.js';
 import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
@@ -79,6 +79,7 @@ import type {
   NotebookShareMode,
 } from '../../../database/services/NotebookQdrantHelper.js';
 import type { PostgresService } from '../../../database/services/PostgresService.js';
+import type { NotebookAccess } from '../../../services/notebook/notebookAccess.js';
 import type {
   NotebookSearchInput,
   NotebookSearchOutcome,
@@ -87,7 +88,6 @@ import type {
   WolkeFolderPreview,
   WolkeFolderPreviewInput,
 } from '../../../services/notebook/notebookWolkeAttach.js';
-import type { NotebookAccess } from '../../notebook/notebookAccess.js';
 import type { DirectSearchResult } from './directSearch.js';
 
 const log = createLogger('notebookTools');

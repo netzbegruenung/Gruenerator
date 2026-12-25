@@ -22,7 +22,7 @@ import { getSystemAgent, resolveSkillMention } from '@gruenerator/shared/agents'
 import { CURRENT_INSTANCE } from '../../config/instance.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { checkNotebookAccess } from '../../routes/notebook/notebookAccess.js';
+import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 import { isResolvableSystemNotebook } from '../notebook/systemNotebookRefs.js';
 import { isStudioAssetVisible } from '../studioAssets/studioAssetsService.js';
 import { isUserTemplateId, templateExistsFor } from '../templateInteractions/templateTarget.js';

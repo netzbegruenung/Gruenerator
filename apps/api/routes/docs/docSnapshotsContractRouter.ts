@@ -16,6 +16,12 @@ import * as Y from 'yjs';
 
 import { type YjsDocumentSnapshotRow } from '../../database/schema/yjs.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
+import {
+  checkDocumentAccess,
+  checkDocumentWriteAccess,
+  type DocumentAccessSubject,
+} from '../../services/docs/documentAccess.js';
 import { fragmentToSafeXml } from '../../services/docs/fragmentToSafeXml.js';
 import {
   applyToLive,
@@ -25,13 +31,6 @@ import {
 } from '../../services/docs/snapshotRestore.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
-import {
-  checkDocumentAccess,
-  checkDocumentWriteAccess,
-  type DocumentAccessSubject,
-} from './documentAccess.js';
 
 import type { Application } from 'express';
 

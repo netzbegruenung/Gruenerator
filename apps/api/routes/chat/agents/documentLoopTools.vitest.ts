@@ -15,7 +15,7 @@ vi.mock('../../../services/docs/docTextEditService.js', async (orig) => ({
   writeDocumentMarkdown: mocks.writeDocumentMarkdown,
   planReplacements: mocks.planReplacements,
 }));
-vi.mock('../../docs/documentAccess.js', () => ({
+vi.mock('../../../services/docs/documentAccess.js', () => ({
   checkDocumentWriteAccess: mocks.checkDocumentWriteAccess,
 }));
 const card = vi.hoisted(() => ({ emit: vi.fn<(...a: unknown[]) => unknown>() }));

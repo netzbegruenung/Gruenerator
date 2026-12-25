@@ -67,7 +67,7 @@ vi.mock('../../middleware/rateLimitMiddleware.js', () => ({
 vi.mock('../../middleware/types.js', () => ({}));
 
 const mockCheckDocumentWriteAccess = vi.fn();
-vi.mock('./documentAccess.js', () => ({
+vi.mock('../../services/docs/documentAccess.js', () => ({
   checkDocumentWriteAccess: (id: string, uid: string): Promise<boolean> =>
     mockCheckDocumentWriteAccess(id, uid),
 }));

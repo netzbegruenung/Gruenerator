@@ -1,16 +1,16 @@
 import { type Request } from 'express';
 
 import {
+  canWriteDocument,
+  checkDocumentAccess,
+  type DocumentAccessSubject,
+} from '../../services/docs/documentAccess.js';
+import { type DocumentPermissions } from '../../services/docs/types.js';
+import {
   getPdfDocument,
   type PdfDocumentRow,
 } from '../../services/pdfEditor/pdfDocumentRepository.js';
 import { type UserProfile } from '../../services/user/types.js';
-import {
-  canWriteDocument,
-  checkDocumentAccess,
-  type DocumentAccessSubject,
-} from '../docs/documentAccess.js';
-import { type DocumentPermissions } from '../docs/types.js';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 

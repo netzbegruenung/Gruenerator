@@ -1,8 +1,8 @@
-// Single source for the docs' presentation layer: the startpage lists,
-// the navbar and the footer are all built from this file. Every link here
+// Single source for the docs' presentation layer: the startpage lists
+// and the footer are built from this file. Every link here
 // ends up in a rendered page, so `onBrokenLinks: 'throw'` turns a stale
-// entry into a build failure — keep ids matching the docs/ folder names
-// and sidebarIds matching sidebars.ts.
+// entry into a build failure — keep ids matching the docs/ folder names.
+// The page navigation itself lives in sidebars.ts.
 // Node-safe on purpose (imported by docusaurus.config.ts): data only.
 
 export type DocSection = {
@@ -12,48 +12,22 @@ export type DocSection = {
   description: string;
   /** The page a startpage entry and the category redirect land on. */
   intro: string;
-  /** Matches a key in sidebars.ts. */
-  sidebarId: string;
-  /**
-   * Position among the navbar entries, lowest first. Entries without
-   * one keep their array order behind those that have one.
-   *
-   * Separate from the array order on purpose: this list also drives the
-   * startpage and the footer, where the reading order is a different
-   * question from what belongs leftmost in the header.
-   */
-  navbarOrder?: number;
   /**
    * Shortcuts into the section, listed under its name in the startpage
-   * directory. The footer's "Verstehen" column also takes Basics' list.
-   * Labels match the pages' sidebar_label where one exists.
+   * directory. Labels match the pages' sidebar_label where one exists.
    */
   topPages?: { label: string; to: string }[];
 };
 
 export const SECTIONS: DocSection[] = [
   {
-    id: 'basics',
-    label: 'Über den Grünerator',
-    description: 'Was der Grünerator ist, welche Werkzeuge es gibt und worauf er aufbaut.',
-    intro: '/docs/basics/intro',
-    sidebarId: 'basicsSidebar',
-    navbarOrder: 2,
-    topPages: [
-      { label: 'Einführung', to: '/docs/basics/intro' },
-      { label: 'Nachhaltigkeit', to: '/docs/basics/nachhaltigkeit' },
-      { label: 'Barrierefreiheit', to: '/docs/basics/barrierefreiheit' },
-    ],
-  },
-  {
     id: 'guides',
     label: 'Guides',
     description:
       'Kurze Schritt-für-Schritt-Anleitungen für einzelne Aufgaben — sortiert nach dem, was du erledigen willst.',
     intro: '/docs/guides',
-    sidebarId: 'guidesSidebar',
-    navbarOrder: 1,
     topPages: [
+      { label: 'Einführung', to: '/docs/basics/intro' },
       { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
       {
         label: 'Texte im Chat schreiben',
@@ -67,20 +41,23 @@ export const SECTIONS: DocSection[] = [
   {
     id: 'sonstiges',
     label: 'Sonstiges',
-    description:
-      'Einstellungen, deine Daten und wie Sprachmodelle funktionieren, wo ihre Grenzen liegen und wie du KI-Inhalte kennzeichnest.',
+    description: 'Konto, Daten, Kennzeichnung und Webinare.',
     intro: '/docs/sonstiges/einstellungen',
-    sidebarId: 'sonstigesSidebar',
     topPages: [
       { label: 'Einstellungen', to: '/docs/sonstiges/einstellungen' },
-      { label: 'Inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
       { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
-      { label: 'Sprachmodelle', to: '/docs/sonstiges/wie-llms-funktionieren' },
-      { label: 'Risiken', to: '/docs/sonstiges/risiken-und-gefahren-von-llms' },
       { label: 'Kennzeichnung', to: '/docs/sonstiges/Kennzeichnungs-Guide' },
+      { label: 'Webinare', to: '/docs/webinare' },
       { label: 'Wie diese Doku entsteht', to: '/docs/sonstiges/wie-diese-doku-entsteht' },
     ],
   },
+];
+
+// The footer's "Verstehen" column.
+export const ABOUT_LINKS: { label: string; to: string }[] = [
+  { label: 'Einführung', to: '/docs/basics/intro' },
+  { label: 'Nachhaltigkeit', to: '/docs/basics/nachhaltigkeit' },
+  { label: 'Barrierefreiheit', to: '/docs/basics/barrierefreiheit' },
 ];
 
 export type QuickTask = { label: string; description: string; to: string };

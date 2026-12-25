@@ -21,6 +21,7 @@ import {
   setGroupVisibility,
 } from '../../services/groups/groupMutations.js';
 import { findGroups, getGroupForMember } from '../../services/groups/groupQueries.js';
+import { checkNotebookAccess } from '../../services/notebook/notebookAccess.js';
 import { applyNotebookVisibility } from '../../services/notebook/notebookVisibility.js';
 import {
   attachWolkeFolderToNotebook,
@@ -42,7 +43,6 @@ import { makeRow } from '../chat/agents/personalDataTools.js';
 import { RECURRING_TASKS_URL } from '../chat/agents/recurringTaskTools.js';
 import { AGENT_CREATION_CLOSED } from '../chat/agents/userAgentTools.js';
 import { hasWriteAccess } from '../chat/confirmController.js';
-import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { absolutizeUrl } from './chatToolBridge.js';
 import { resolveMemberProject } from './projectContextTools.js';

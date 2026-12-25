@@ -284,7 +284,7 @@ export async function resolveUserNotebookDocumentIds(
   }
   const [{ NotebookQdrantHelper }, { checkNotebookAccess }] = await Promise.all([
     import('../database/services/NotebookQdrantHelper.js'),
-    import('../routes/notebook/notebookAccess.js'),
+    import('../services/notebook/notebookAccess.js'),
   ]);
   const helper = new NotebookQdrantHelper();
   const documentNotebookIds: Record<string, string> = {};

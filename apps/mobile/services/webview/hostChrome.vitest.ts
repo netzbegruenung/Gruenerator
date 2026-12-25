@@ -9,6 +9,7 @@ import {
   expectsPageChrome,
   fallbackTitle,
   headerKind,
+  hidesKeyboardBar,
   leaveAction,
   pagePath,
   SELF_CHROMED_PATH_PREFIXES,
@@ -48,6 +49,15 @@ describe('headerKind', () => {
     expect(headerKind('/sites/erstellen')).toBe('plain');
     expect(headerKind('/sites/erstellen?vorname=Anna')).toBe('plain');
     expect(embeddedSurfaceShape('/sites/erstellen')).toBeNull();
+  });
+
+  it('lets a meeting and a Terminumfrage report to the bar, with the pages below them', () => {
+    expect(headerKind('/meetings/fraktion-abcd23')).toBe('page');
+    expect(headerKind('/meetings/fraktion-abcd23/pruefen')).toBe('page');
+    expect(headerKind('/termine/abc?teilen=1')).toBe('page');
+    expect(headerKind('/termine/abc/bearbeiten')).toBe('page');
+    // The form for a new one is no single Terminumfrage.
+    expect(headerKind('/meetings/termine/neu')).toBe('plain');
   });
 
   it('draws the plain bar everywhere else', () => {
@@ -91,10 +101,27 @@ describe('leaveAction', () => {
     expect(leaveAction('/sites/erstellen?vorname=Anna')).toBe('back');
   });
 
+  it('goes back from a meeting and a Terminumfrage, but closes the tasks below them', () => {
+    expect(leaveAction('/meetings/fraktion-abcd23')).toBe('back');
+    expect(leaveAction('/termine/abc?teilen=1')).toBe('back');
+    expect(leaveAction('/meetings/fraktion-abcd23/pruefen')).toBe('close');
+    expect(leaveAction('/meetings/termine/neu')).toBe('close');
+    expect(leaveAction('/termine/abc/bearbeiten')).toBe('close');
+  });
+
   it('closes everything else', () => {
     expect(leaveAction('/boards/abc')).toBe('close');
     expect(leaveAction('/notebooks/xyz')).toBe('close');
     expect(leaveAction('/sitesfoo')).toBe('close');
+  });
+});
+
+describe('hidesKeyboardBar', () => {
+  it('drops the bar over the keyboard only where the chat is the one text field', () => {
+    expect(hidesKeyboardBar('/meetings/fraktion-abcd23')).toBe(true);
+    expect(hidesKeyboardBar('/meetings/fraktion-abcd23/pruefen')).toBe(false);
+    expect(hidesKeyboardBar('/meetings/termine/neu')).toBe(false);
+    expect(hidesKeyboardBar('/termine/abc')).toBe(false);
   });
 });
 

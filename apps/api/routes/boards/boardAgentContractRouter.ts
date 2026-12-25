@@ -10,13 +10,12 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { enqueueAgentTask, flowTaskText } from '../../services/boards/agentTaskService.js';
+import { checkBoardAccess } from '../../services/boards/boardAccess.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { isConfigured as isApifyConfigured } from '../../services/monitor/ApifyService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { checkBoardAccess } from './boardAccess.js';
 
 import type { Application } from 'express';
 

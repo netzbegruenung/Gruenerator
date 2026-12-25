@@ -27,17 +27,17 @@ import { getPostgresInstance } from '../../../database/services/PostgresService.
 import { getQdrantInstance } from '../../../database/services/QdrantService/index.js';
 import { setPayload } from '../../../database/services/QdrantService/operations/batchOperations.js';
 import { getDocumentProcessingService } from '../../../services/document-services/DocumentProcessingService/index.js';
+import { checkNotebookAccess } from '../../../services/notebook/notebookAccess.js';
 import { resolveSourceInNotebook } from '../../../services/notebook/notebookSources.js';
 import { createLogger } from '../../../utils/logger.js';
 import { validateUrlForFetch } from '../../../utils/validation/urlSecurity.js';
-import { checkNotebookAccess } from '../../notebook/notebookAccess.js';
 
 import { groundNote, refuseForbiddenAction } from './personalDataTools.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { NotebookCollection } from '../../../database/services/NotebookQdrantHelper.js';
 import type { PostgresService } from '../../../database/services/PostgresService.js';
-import type { NotebookAccess } from '../../notebook/notebookAccess.js';
+import type { NotebookAccess } from '../../../services/notebook/notebookAccess.js';
 import type { SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 
 const log = createLogger('notebookSourceWriteActions');

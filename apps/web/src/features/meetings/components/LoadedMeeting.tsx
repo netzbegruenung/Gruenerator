@@ -5,7 +5,10 @@ import { Button, WidgetNote } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
+import { isEmbedded } from '../../../utils/platform';
 import { messageOf, useMeeting } from '../useMeetings';
+
+import { quietButton } from './buttons';
 
 const PAGE = 'page-surface min-h-dvh bg-background';
 
@@ -22,7 +25,8 @@ export function LoadedMeeting({ children }: { children: (meeting: Meeting) => Re
   const { slug = '' } = useParams();
   const { data: meeting, error, refetch } = useMeeting(extractSlugSuffix(slug) ?? slug);
   const status = error instanceof ApiError ? error.status : null;
-  const toList = (
+  // In the app the list is a native screen under this page.
+  const toList = !isEmbedded() && (
     <Link to="/meetings" className="font-bold text-primary-700 underline dark:text-primary-200">
       Zu allen Meetings
     </Link>
@@ -44,7 +48,9 @@ export function LoadedMeeting({ children }: { children: (meeting: Meeting) => Re
       <Message>
         <div role="alert" className="contents">
           <p className="m-0">{messageOf(error)}</p>
-          <Button onClick={() => void refetch()}>Nochmal versuchen</Button>
+          <Button variant="brand-outline" className={quietButton} onClick={() => void refetch()}>
+            Nochmal versuchen
+          </Button>
         </div>
         {toList}
       </Message>

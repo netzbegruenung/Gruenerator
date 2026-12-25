@@ -10,10 +10,9 @@
  */
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { docsAccessWhere } from '../../services/docs/constants.js';
 import { getDocumentHtml } from '../../services/docs/docContentService.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { docsAccessWhere } from './constants.js';
 
 const log = createLogger('DocProseReader');
 

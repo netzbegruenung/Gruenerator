@@ -122,7 +122,7 @@ export function openGroupFeedItem(router: Router, item: GroupFeedItem): void {
     case 'schedule-poll':
       if (!item.slug) return;
       router.push({
-        pathname: '/(fullscreen)/web-viewer',
+        pathname: '/(focused)/web-page',
         params: { path: `/termine/${item.slug}`, title: item.title },
       });
       return;

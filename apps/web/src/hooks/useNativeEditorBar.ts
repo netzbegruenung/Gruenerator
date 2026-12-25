@@ -5,6 +5,7 @@ import {
   HOST_CAPABILITY_EDITOR_DICTATION,
   HOST_CAPABILITY_EDITOR_PRIMARY_ACTION,
   HOST_CAPABILITY_PAGE_CHROME,
+  HOST_CAPABILITY_PAGE_SEARCH,
   hostSupports,
   parseHostMessage,
   postToNativeHost,
@@ -38,6 +39,11 @@ export function hasNativeEditorPrimaryAction(): boolean {
   return hasNativeEditorBar() && hostSupports(HOST_CAPABILITY_EDITOR_PRIMARY_ACTION);
 }
 
+/** True when the host's bar also searches the page; see `HOST_CAPABILITY_PAGE_SEARCH`. */
+export function hasNativeSearch(): boolean {
+  return hasNativeEditorBar() && hostSupports(HOST_CAPABILITY_PAGE_SEARCH);
+}
+
 /** An entry of the host's "…" menu, with what it does in the page. */
 export interface NativeEditorBarAction extends EditorMenuAction {
   run: () => void;
@@ -57,6 +63,8 @@ export interface NativeEditorBarOptions {
   actions?: readonly NativeEditorBarAction[];
   /** Inserts dictated text at the cursor; left out where the page takes none. Needs `canEdit`. */
   onInsertText?: (text: string) => void;
+  /** What stands in the host's search field (only sent where `hasNativeSearch`). */
+  onSearch?: (term: string) => void;
   /** The labelled button (only sent where `hasNativeEditorPrimaryAction`). */
   primaryAction?: EditorPrimaryAction & { run: () => void };
   /**
@@ -108,6 +116,7 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
   const canShare = onShare !== undefined;
   const canDictate =
     canEdit && onInsertText !== undefined && hostSupports(HOST_CAPABILITY_EDITOR_DICTATION);
+  const canSearch = options.onSearch !== undefined && hasNativeSearch();
   // Only what the host shows; the `run` closures would make it differ every render.
   const menuKey = JSON.stringify(
     actions.map(({ id, label, destructive, checked }) => ({ id, label, destructive, checked }))
@@ -131,6 +140,7 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
       history: hasHistory,
       canShare,
       ...(canDictate && { canDictate }),
+      ...(canSearch && { canSearch }),
       actions: JSON.parse(menuKey) as EditorMenuAction[],
       ...(primaryKey !== null && {
         primaryAction: JSON.parse(primaryKey) as EditorPrimaryAction,
@@ -145,6 +155,7 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
     hasHistory,
     canShare,
     canDictate,
+    canSearch,
     menuKey,
     primaryKey,
   ]);
@@ -163,6 +174,8 @@ export function useNativeEditorBar(options: NativeEditorBarOptions): boolean {
         current.onRename(message.title);
       } else if (message?.type === 'EDITOR_INSERT_TEXT') {
         if (current.canEdit) current.onInsertText?.(message.text);
+      } else if (message?.type === 'PAGE_SEARCH') {
+        current.onSearch?.(message.term);
       } else if (message?.type === 'EDITOR_ACTION') {
         if (current.primaryAction?.id === message.id) {
           if (!current.primaryAction.disabled) current.primaryAction.run();

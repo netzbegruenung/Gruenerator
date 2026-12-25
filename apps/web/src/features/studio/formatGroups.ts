@@ -2,7 +2,6 @@ import { type WorkplaceTile } from '@gruenerator/contracts';
 import {
   knownStudioFormat,
   studioFormatHref,
-  type StudioFormat,
   type StudioFormatAction,
   type StudioFormatId,
 } from '@gruenerator/shared/studio';
@@ -28,8 +27,6 @@ interface FormatGroupDef {
   title: string;
   columns: number;
   align: 'start' | 'center' | 'end';
-  /** The pictures of the fan, back to front: left, right and, with three, the middle one. */
-  fan: readonly StudioFormatId[];
   formats: readonly FormatEntry[];
 }
 
@@ -42,7 +39,6 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     title: 'Social Media',
     columns: 3,
     align: 'start',
-    fan: ['story', 'quadrat', 'sharepic'],
     formats: [
       {
         tiles: ['sharepic'],
@@ -62,7 +58,6 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     title: 'Profilbild & Sticker',
     columns: 2,
     align: 'center',
-    fan: ['sticker', 'profilbild'],
     formats: [
       {
         tiles: ['profilbild'],
@@ -76,7 +71,6 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     title: 'Video',
     columns: 2,
     align: 'center',
-    fan: ['ki-schnitt', 'reel'],
     formats: [
       {
         // `/video` offers the Video-Editor and the subtitles.
@@ -96,7 +90,6 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     title: 'Office',
     columns: 3,
     align: 'center',
-    fan: ['tabelle', 'board', 'dokument'],
     formats: [
       { tiles: ['dokument'], keywords: ['dokument', 'text', 'word', 'brief', 'antrag'] },
       { tiles: ['tabelle'], keywords: ['tabelle', 'excel'] },
@@ -110,8 +103,7 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     id: 'print',
     title: 'Print',
     columns: 3,
-    align: 'end',
-    fan: ['flyer', 'visitenkarte', 'plakat'],
+    align: 'center',
     formats: [
       { tiles: ['visitenkarte'], keywords: ['visitenkarte', 'druck', 'print'] },
       { tiles: ['plakat'], keywords: ['plakat', 'poster', 'druck', 'print'] },
@@ -123,7 +115,6 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     title: 'Website',
     columns: 1,
     align: 'end',
-    fan: ['website'],
     formats: [{ tiles: ['website'], keywords: ['website', 'webseite', 'homepage', 'sites'] }],
   },
   {
@@ -131,7 +122,6 @@ export const FORMAT_GROUPS: readonly FormatGroupDef[] = [
     title: 'Weitere',
     columns: 2,
     align: 'end',
-    fan: ['web-banner', 'newsletter-header'],
     formats: [
       { tiles: ['newsletter-header'], keywords: ['newsletter-header', 'mail'] },
       {
@@ -152,9 +142,6 @@ export const IMPORT_TILE: StudioFormatId = 'import';
 export interface PickerFormat {
   id: string;
   title: string;
-  ratio: readonly [number, number];
-  /** Its drawing; null for a tile this build does not know. */
-  drawing: StudioFormat | null;
   href: string | null;
   action: StudioFormatAction | null;
   keywords: readonly string[];
@@ -165,21 +152,18 @@ export interface PickerGroup {
   title: string;
   columns: number;
   align: 'start' | 'center' | 'end';
-  fan: PickerFormat[];
   formats: PickerFormat[];
 }
 
 function toPickerFormat(tile: WorkplaceTile, entry?: FormatEntry): PickerFormat | null {
-  const drawing = knownStudioFormat(tile.id);
-  const action = drawing?.target.kind === 'action' ? drawing.target.action : null;
-  const href = entry?.href ?? (drawing ? studioFormatHref(drawing) : tile.href);
+  const known = knownStudioFormat(tile.id);
+  const action = known?.target.kind === 'action' ? known.target.action : null;
+  const href = entry?.href ?? (known ? studioFormatHref(known) : tile.href);
   if (action === null && href === null) return null;
   const title = entry?.title ?? tile.title;
   return {
     id: entry?.tiles[0] ?? tile.id,
     title,
-    ratio: tile.ratio,
-    drawing,
     href,
     action,
     keywords: entry?.keywords ?? [title.toLowerCase()],
@@ -215,7 +199,6 @@ export function buildFormatPicker(tiles: readonly WorkplaceTile[]): FormatPicker
   const groups = sorted.flatMap(({ group, formats: own }): PickerGroup[] => {
     const formats = group.id === MORE_GROUP ? [...own, ...unsorted] : own;
     if (formats.length === 0) return [];
-    const fan = group.fan.flatMap((id) => formats.filter((f) => f.id === id));
     return [
       {
         id: group.id,
@@ -225,7 +208,6 @@ export function buildFormatPicker(tiles: readonly WorkplaceTile[]): FormatPicker
           formats.length
         ),
         align: group.align,
-        fan: fan.length > 0 ? fan : formats.slice(0, 3),
         formats,
       },
     ];

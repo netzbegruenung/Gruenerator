@@ -1,0 +1,23 @@
+/** Without this tick nothing is recorded or uploaded, on web and in the app. */
+export const MEETING_CONSENT = 'Alle Anwesenden wissen von der Aufnahme und sind einverstanden.';
+
+/** „Di., 22. Dez.“, with the year once it is another one. */
+export function formatMeetingDay(iso: string): string {
+  const at = new Date(iso);
+  return at.toLocaleDateString('de-DE', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    ...(at.getFullYear() !== new Date().getFullYear() && { year: 'numeric' }),
+  });
+}
+
+/** „1 Std. 32 Min.“ */
+export function formatMeetingDuration(seconds: number): string {
+  const minutes = Math.max(1, Math.round(seconds / 60));
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return [hours > 0 && `${hours} Std.`, (rest > 0 || hours === 0) && `${rest} Min.`]
+    .filter(Boolean)
+    .join(' ');
+}

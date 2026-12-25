@@ -393,10 +393,6 @@ const MeetingPage = lazy(async () => {
   return { default: withAdminToolGate(Page) };
 });
 // Terminumfragen: listing and editing sits behind the gate, answering does not.
-const PollsPage = lazy(async () => {
-  const { default: Page } = await import('../features/meetings/termine/PollsPage');
-  return { default: withAdminToolGate(Page) };
-});
 const NewPollPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/termine/NewPollPage');
   return { default: withAdminToolGate(Page) };
@@ -1103,6 +1099,12 @@ const standardRoutes: RouteConfig[] = [
   { path: '/meetings', title: 'Meetings', component: MeetingsPage, layoutMode: 'sidebarOnly' },
   // Literal segments before /meetings/:slug; a slug always ends in its suffix.
   {
+    path: '/meetings/aufnahmen',
+    title: 'Aufnahmen',
+    component: MeetingsPage,
+    layoutMode: 'sidebarOnly',
+  },
+  {
     path: '/meetings/aufnahme',
     title: 'Meeting aufnehmen',
     component: RecordingPage,
@@ -1117,7 +1119,7 @@ const standardRoutes: RouteConfig[] = [
   {
     path: '/meetings/termine',
     title: 'Terminumfragen',
-    component: PollsPage,
+    component: MeetingsPage,
     layoutMode: 'sidebarOnly',
   },
   {

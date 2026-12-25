@@ -21,7 +21,7 @@ import { sharepicFormatSchema } from './sharepicCreator.js';
 
 // ── Shared shapes ──────────────────────────────────────────────────────────
 
-/** Mirrors `PermissionEntry` in apps/api/routes/docs/types.ts. */
+/** Mirrors `PermissionEntry` in apps/api/services/docs/types.ts. */
 export const canvasPermissionEntrySchema = z.object({
   level: z.enum(['owner', 'editor', 'viewer']),
   granted_at: z.string(),

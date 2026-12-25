@@ -29,7 +29,9 @@ import { isEmbedded } from '../utils/platform';
  */
 export function useHostAwareBack(
   fallbackPath: string,
-  flushBeforeLeave?: () => Promise<void>
+  flushBeforeLeave?: () => Promise<void>,
+  /** In the app, where leaving goes to a page before this one instead of closing the WebView. */
+  leaveInPage?: () => void
 ): () => void {
   const navigate = useNavigate();
   // Read at click time; as a dependency it would rebuild `back` on every URL
@@ -54,7 +56,7 @@ export function useHostAwareBack(
       console.error('[useHostAwareBack] flush before leaving failed', error)
     );
     if (isEmbedded()) {
-      void flushed.then(() => postToNativeHost({ type: 'CLOSE' }));
+      void flushed.then(() => (leaveInPage ? leaveInPage() : postToNativeHost({ type: 'CLOSE' })));
       return;
     }
     // Came here inside the app: step back, so the page left behind comes back
@@ -62,7 +64,7 @@ export function useHostAwareBack(
     // The fallback is only for the first page of a visit (link, new tab).
     if (locationKeyRef.current !== 'default') void navigate(-1);
     else void navigate(fallbackPath);
-  }, [navigate, fallbackPath, flushBeforeLeave]);
+  }, [navigate, fallbackPath, flushBeforeLeave, leaveInPage]);
 
   const hasFlush = flushBeforeLeave !== undefined;
   useEffect(() => {

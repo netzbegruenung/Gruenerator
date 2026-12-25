@@ -82,6 +82,39 @@ describe('useMobileKeyboardOffset', () => {
     openKeyboard();
 
     expect(offset()).toBe(`${KEYBOARD - 100}px`);
+    // What the keyboard covers stays the same: a sheet must not grow back.
+    expect(document.documentElement.style.getPropertyValue('--mobile-keyboard-height')).toBe(
+      `${KEYBOARD}px`
+    );
+  });
+
+  it('kennt die Tastaturhöhe auch in der WebView der App, wo innerHeight mitschrumpft', () => {
+    vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(LAYOUT_HEIGHT);
+    renderOffsetHook();
+    Object.defineProperty(window, 'innerHeight', {
+      value: LAYOUT_HEIGHT - KEYBOARD,
+      configurable: true,
+    });
+    vp.offsetTop = KEYBOARD;
+    openKeyboard();
+
+    expect(offset()).toBe('0px');
+    expect(document.documentElement.style.getPropertyValue('--mobile-keyboard-height')).toBe(
+      `${KEYBOARD}px`
+    );
+  });
+
+  it('behält die Höhe beim Fokusverlust, bis die Tastatur wirklich zu ist', () => {
+    const height = () =>
+      document.documentElement.style.getPropertyValue('--mobile-keyboard-height');
+    renderOffsetHook();
+    openKeyboard();
+    document.dispatchEvent(new FocusEvent('focusout'));
+    expect(height()).toBe(`${KEYBOARD}px`);
+
+    vp.height = LAYOUT_HEIGHT;
+    vp.dispatchEvent(new Event('resize'));
+    expect(height()).toBe('0px');
   });
 
   it('räumt die Variable auf :root beim Unmount ab', () => {

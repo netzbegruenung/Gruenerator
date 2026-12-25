@@ -29,13 +29,13 @@ import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelp
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { DocumentSearchService } from '../../services/document-services/DocumentSearchService/index.js';
 import { getPostgresDocumentService } from '../../services/document-services/PostgresDocumentService/index.js';
+import { checkNotebookAccess } from '../../services/notebook/notebookAccess.js';
 import { readSourceText, resolveReaderSource } from '../../services/notebook/notebookSources.js';
 import { notAvailableForRemote } from '../../services/notebook/remoteSources/errors.js';
 import { buildReaderDocument } from '../../services/research/documentReader.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 import { authorizeDocumentScope } from '../chat/services/documentScopeAccess.js';
-import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { readDocumentContent } from './documentContentRead.js';
 

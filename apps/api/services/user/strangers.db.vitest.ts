@@ -60,7 +60,7 @@ const { listPublicUserAgentListings, getPublicUserAgent } =
 const { getPromptVectorService } = await import('../prompts/PromptVectorService.js');
 const { getThreadAccessLevel } = await import('../../routes/chat/services/threadAccessService.js');
 const { searchChatHistory } = await import('../../routes/chat/services/chatSearchService.js');
-const { checkDocumentAccess } = await import('../../routes/docs/documentAccess.js');
+const { checkDocumentAccess } = await import('../docs/documentAccess.js');
 const { authorizeDocumentScope } =
   await import('../../routes/chat/services/documentScopeAccess.js');
 

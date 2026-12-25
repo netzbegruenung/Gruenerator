@@ -26,7 +26,7 @@ const getUserShares = vi.fn<() => Promise<SharedMediaRow[]>>();
 const getShareByToken = vi.fn<(token: string) => Promise<SharedMediaRow | null>>();
 const trashShare = vi.fn<(userId: string, token: string) => Promise<string>>();
 
-vi.mock('./shareServices.js', () => ({
+vi.mock('../../services/share/shareServices.js', () => ({
   getSharedMediaService: () => Promise.resolve({ getUserShares, getShareByToken, trashShare }),
 }));
 

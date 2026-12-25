@@ -23,6 +23,7 @@ import {
 } from '../../../config/systemCollectionsConfig.js';
 import { NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { checkNotebookAccess } from '../../../services/notebook/notebookAccess.js';
 import {
   resolveReaderSource,
   type NotebookSourcesDeps,
@@ -31,7 +32,6 @@ import {
   lookupSystemSource,
   type SystemNotebookSourcesDeps,
 } from '../../../services/notebook/systemNotebookSources.js';
-import { checkNotebookAccess } from '../../notebook/notebookAccess.js';
 import { qdrantScrollPage } from '../agents/notebookSourceTools.js';
 
 import type { ResolvedNotebookSource } from '../../../agents/langgraph/ChatGraph/types.js';

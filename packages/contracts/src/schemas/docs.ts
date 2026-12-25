@@ -13,7 +13,7 @@ import { z } from 'zod';
 /**
  * All valid `document_subtype` values for the polymorphic `collaborative_documents`
  * table (docs, sheets, presentations, boards, canvas, …). Canonical list —
- * `apps/api/routes/docs/constants.ts` derives its `COLLAB_SUBTYPES` from this so
+ * `apps/api/services/docs/constants.ts` derives its `COLLAB_SUBTYPES` from this so
  * backend and contracts can't drift.
  */
 export const COLLAB_SUBTYPE_VALUES = [
@@ -51,7 +51,7 @@ export const docsErrorWithDetailsSchema = z.object({
 
 /**
  * A permission entry inside the JSONB `permissions` column.
- * Mirrors apps/api/routes/docs/types.ts PermissionEntry.
+ * Mirrors apps/api/services/docs/types.ts PermissionEntry.
  */
 export const permissionEntrySchema = z.object({
   level: z.enum(['owner', 'editor', 'viewer']),

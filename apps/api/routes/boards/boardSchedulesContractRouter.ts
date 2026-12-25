@@ -11,6 +11,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { acceptReviewTask } from '../../services/boards/agentTaskService.js';
+import { checkBoardAccess } from '../../services/boards/boardAccess.js';
 import {
   createSchedule,
   deleteSchedule,
@@ -24,8 +25,6 @@ import { isConfigured as isApifyConfigured } from '../../services/monitor/ApifyS
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { checkBoardAccess } from './boardAccess.js';
 
 import type { AgentTask, AgentTaskStatus } from '../../database/schema/agentTasks.js';
 import type { Application } from 'express';

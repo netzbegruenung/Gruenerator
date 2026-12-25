@@ -39,6 +39,12 @@ import {
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { summarizeDocumentRows } from '../../services/notebook/corpusState.js';
 import { listGroupSharedNotebooksForUser } from '../../services/notebook/groupSharedNotebookListing.js';
+import {
+  readNotebookWithAccess,
+  requireNotebookEdit,
+  requireNotebookOwner,
+  requireNotebookRead,
+} from '../../services/notebook/notebookAccess.js';
 import { fetchDocumentMetadata } from '../../services/notebook/notebookSources.js';
 import { planNotebookVisibility } from '../../services/notebook/notebookVisibility.js';
 import { attachWolkeFolderToNotebook } from '../../services/notebook/notebookWolkeAttach.js';
@@ -52,13 +58,6 @@ import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { fromParam, type DocumentId, type NotebookId } from '../../utils/types/branded.js';
-
-import {
-  readNotebookWithAccess,
-  requireNotebookEdit,
-  requireNotebookOwner,
-  requireNotebookRead,
-} from './notebookAccess.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { DocumentRecord, WolkeShareLink } from './types.js';
