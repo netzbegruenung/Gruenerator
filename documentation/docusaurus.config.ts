@@ -170,8 +170,11 @@ const config: Config = {
             to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
           {
-            from: '/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen',
-            to: '/docs/guides/notebooks/magic-search-in-notebooks-nutzen',
+            from: [
+              '/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen',
+              '/docs/guides/notebooks/magic-search-in-notebooks-nutzen',
+            ],
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen#magic-search-nutzen',
           },
           {
             from: '/docs/guides/wissen-projekte/projekt-erstellen',
@@ -332,7 +335,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/einsteigerinnen/magic-search-in-notebooks-nutzen',
-            to: '/docs/guides/notebooks/magic-search-in-notebooks-nutzen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen#magic-search-nutzen',
           },
           {
             from: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',

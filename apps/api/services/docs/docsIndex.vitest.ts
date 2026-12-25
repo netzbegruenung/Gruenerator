@@ -41,10 +41,11 @@ describe('docs index (generated)', () => {
   it('keeps generated UI labels in the searchable guide text', () => {
     const section = DOCS_SECTIONS.find(
       (entry) =>
-        entry.url === '/docs/guides/notebooks/magic-search-in-notebooks-nutzen' &&
-        entry.anchor === '#so-gehts'
+        entry.url === '/docs/guides/notebooks/eigenes-notebook-erstellen' &&
+        entry.anchor === '#magic-search-nutzen'
     );
-    expect(section?.text).toContain('Gehe zu Notebooks und öffne das Notebook Berlin.');
+    expect(section?.text).toContain('Projekte → Notebooks');
+    expect(section?.text).toContain('Notebooks ein vorhandenes Notebook');
   });
 
   it('anchors are lowercase slugs on the same page as their section', () => {
