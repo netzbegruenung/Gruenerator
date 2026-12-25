@@ -10,6 +10,7 @@ import {
 import { useState } from 'react';
 import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 
+import { type MenuAction } from '../../components/common/ActionMenu';
 import { ListHeader } from '../../components/common/ListHeader';
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
@@ -86,6 +87,11 @@ function MeetingsPage() {
   const entries = isRecent && !search ? found.slice(0, RECENT_COUNT) : found;
   useAnnouncement(search && !isPending ? `${entries.length} Treffer` : '');
 
+  const recordingActions: MenuAction[] = [
+    { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
+    { label: 'Hochladen', run: () => setUpload({ recordingId: null }), opensDialog: true },
+  ];
+
   return (
     <PageContainer bgClassName="bg-background" className={entryListPage}>
       <ListHeader
@@ -96,16 +102,7 @@ function MeetingsPage() {
         searchPlaceholder={hasMeetings ? 'Thema, Person oder Zitat' : 'Titel suchen'}
         onSearch={setSearch}
         actions={[
-          ...(HAS_RECORDINGS
-            ? [
-                { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
-                {
-                  label: 'Hochladen',
-                  run: () => setUpload({ recordingId: null }),
-                  opensDialog: true,
-                },
-              ]
-            : []),
+          ...(HAS_RECORDINGS ? recordingActions : []),
           { label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) },
         ]}
       />
