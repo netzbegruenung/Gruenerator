@@ -37,6 +37,8 @@ export const EMBEDDABLE_PATH_PREFIXES: readonly string[] = [
   // presentations all live under this one path and are told apart by
   // `document_subtype`, so one entry covers all three.
   '/office/',
+  // A Terminumfrage by its link token, opened from a project.
+  '/termine/',
   '/studio/canvas/',
   // Copies a Grünerator-Vorlage into a new canvas, then moves on to
   // `/studio/canvas/:id` client-side.

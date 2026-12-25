@@ -19,4 +19,5 @@ export const FEED_KIND_ICONS: Record<GroupFeedKind, IoniconsIconName> = {
   document: 'folder-outline',
   pdf: 'document-outline',
   video: 'videocam-outline',
+  'schedule-poll': 'calendar-outline',
 };

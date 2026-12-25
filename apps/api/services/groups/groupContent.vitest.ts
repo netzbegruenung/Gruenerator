@@ -450,6 +450,24 @@ describe('hydrateGroupContent', () => {
     );
   });
 
+  it('reads a shared Terminumfrage with its link token, unless it is in the Papierkorb', async () => {
+    const { deps, query } = fakeHydrateDeps();
+    query.mockImplementation((async (sql: string) => {
+      if (sql.includes('FROM group_content_shares')) {
+        return [{ ...shares[0], content_type: 'schedule_polls', content_id: 'p1' }];
+      }
+      return sql.includes('FROM schedule_polls')
+        ? [{ id: 'p1', title: 'Vorstand', share_token: 'abc' }]
+        : [];
+    }) as never);
+    const out = await hydrateGroupContent('g1', 'viewer', deps);
+    expect(out.schedule_polls).toEqual([
+      expect.objectContaining({ id: 'p1', share_token: 'abc', shared_by_name: 'Anna' }),
+    ]);
+    const sql = (query.mock.calls as unknown as [string][]).map(([text]) => text).join('\n');
+    expect(sql).toMatch(/FROM schedule_polls\s+WHERE .*deleted_at IS NULL/s);
+  });
+
   it('resolves each share to its record and attaches the share metadata', async () => {
     const { deps } = fakeHydrateDeps();
     const out = await hydrateGroupContent('g1', 'viewer', deps);
@@ -509,6 +527,7 @@ describe('hydrateGroupContent', () => {
       'group_posts',
       'notebooks',
       'recipes',
+      'schedule_polls',
       'system_agents',
       'system_notebooks',
       'system_recipes',

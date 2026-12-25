@@ -54,6 +54,7 @@ function emptyBuckets(over: Partial<GroupContentBuckets> = {}): GroupContentBuck
     group_posts: [],
     recipes: [],
     system_recipes: [],
+    schedule_polls: [],
     ...over,
   };
 }
@@ -261,6 +262,7 @@ describe('groups: content', () => {
     user_agents: [{ id: 'ua-1', identifier: 'klima-bot', title: 'Klima-Bot' }],
     documents: [{ id: 'f1', title: null, filename: 'satzung.pdf' }],
     texts: [{ id: 't1', title: 'Rede', word_count: 812 }],
+    schedule_polls: [{ id: 'p1', title: 'Vorstand', share_token: 'abc' }],
   });
 
   it('turns every bucket into rows with the page url per kind', async () => {
@@ -271,7 +273,7 @@ describe('groups: content', () => {
       results: Array<{ title: string; url: string; type: string; snippet?: string }>;
     };
     expect(out.project).toBe('Klima-AG');
-    expect(out.resultCount).toBe(6);
+    expect(out.resultCount).toBe(7);
     expect(out.results).toEqual(
       expect.arrayContaining([
         expect.objectContaining({
@@ -283,6 +285,7 @@ describe('groups: content', () => {
         expect.objectContaining({ title: 'Kreisverband', url: '/notebooks/kreisverband-Ab3xK9' }),
         expect.objectContaining({ title: 'Klima-Bot', url: '/agents/klima-bot' }),
         expect.objectContaining({ title: 'satzung.pdf', url: '/documents/f1' }),
+        expect.objectContaining({ title: 'Vorstand', url: '/termine/abc' }),
         expect.objectContaining({
           title: 'Rede',
           url: '/gruppen/klima-ag-ab12cd',
@@ -300,7 +303,7 @@ describe('groups: content', () => {
       total?: number;
     };
     expect(out.resultCount).toBe(2);
-    expect(out.total).toBe(6);
+    expect(out.total).toBe(7);
   });
 
   it('an empty project yields a note instead of an empty citation list', async () => {
