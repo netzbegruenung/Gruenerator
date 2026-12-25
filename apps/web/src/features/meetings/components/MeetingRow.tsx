@@ -63,12 +63,13 @@ function FailedActions({
 
   return (
     <div className="mt-2 flex flex-wrap gap-sm">
-      <Button size="sm" disabled={isBusy} onClick={tryAgain}>
+      <Button size="sm" className="min-h-11" disabled={isBusy} onClick={tryAgain}>
         Nochmal versuchen
       </Button>
       <Button
         size="sm"
         variant="outline"
+        className="min-h-11"
         disabled={isBusy || remove.isPending}
         onClick={() => void handleDelete()}
       >
