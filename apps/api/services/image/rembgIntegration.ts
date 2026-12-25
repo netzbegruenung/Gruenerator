@@ -116,19 +116,3 @@ async function requestCutOut(imageBuffer: Buffer, fileName: string): Promise<Buf
     throw new Error(`Background removal failed: ${errMsg}`);
   }
 }
-
-/**
- * Check if the rembg sidecar is healthy and reachable.
- * Rembg's HTTP server exposes `/api` for the OpenAPI docs page; a 200 there
- * means the process is up.
- */
-export async function isRembgAvailable(): Promise<boolean> {
-  try {
-    const response = await fetch(`${REMBG_BASE_URL}/api`, {
-      signal: AbortSignal.timeout(5000),
-    });
-    return response.ok;
-  } catch {
-    return false;
-  }
-}

@@ -7,9 +7,7 @@ import {
   jiraSearchResponseSchema,
   jiraIssueSchema,
   confluenceSpaceListResponseSchema,
-  confluencePageListResponseSchema,
   confluencePageContentSchema,
-  confluenceSearchResponseSchema,
   confluenceCqlResponseSchema,
   jiraCommentListResponseSchema,
   atlassianResourceSchema,
@@ -127,15 +125,6 @@ export async function getJiraIssue(
   return jiraIssueSchema.parse(response.data);
 }
 
-export async function getJiraIssueAttachments(
-  token: string,
-  cloudId: string,
-  issueKey: string
-): Promise<JiraAttachment[]> {
-  const issue = await getJiraIssue(token, cloudId, issueKey);
-  return issue.fields.attachment ?? [];
-}
-
 // Confluence
 
 export async function listConfluenceSpaces(
@@ -152,21 +141,6 @@ export async function listConfluenceSpaces(
   return confluenceSpaceListResponseSchema.parse(response.data).results;
 }
 
-export async function listConfluencePages(
-  token: string,
-  cloudId: string,
-  spaceId: string
-): Promise<ConfluencePage[]> {
-  const response = await axios.get(
-    `https://api.atlassian.com/ex/confluence/${cloudId}/wiki/api/v2/spaces/${spaceId}/pages`,
-    {
-      headers: authHeaders(token),
-      params: { limit: 50, sort: '-modified-date' },
-    }
-  );
-  return confluencePageListResponseSchema.parse(response.data).results;
-}
-
 export async function getConfluencePageContent(
   token: string,
   cloudId: string,
@@ -181,21 +155,6 @@ export async function getConfluencePageContent(
     }
   );
   return confluencePageContentSchema.parse(response.data);
-}
-
-export async function searchConfluenceContent(
-  token: string,
-  cloudId: string,
-  query: string
-): Promise<ConfluencePage[]> {
-  const response = await axios.get(
-    `https://api.atlassian.com/ex/confluence/${cloudId}/wiki/api/v2/search`,
-    {
-      headers: authHeaders(token),
-      params: { query, limit: 20 },
-    }
-  );
-  return confluenceSearchResponseSchema.parse(response.data).results?.map((r) => r.content) ?? [];
 }
 
 /**

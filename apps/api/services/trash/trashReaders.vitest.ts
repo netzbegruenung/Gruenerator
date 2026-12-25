@@ -293,11 +293,6 @@ const ALLOWLIST: readonly AllowEntry[] = [
     'writer: updateDocumentMetadata must still record the status of a document trashed mid-ingest',
   ],
   [
-    'apps/api/services/document-services/DocumentQnAService/mistralIntegration.ts',
-    'documents',
-    `${NOT_SQL} (an error message)`,
-  ],
-  [
     'apps/api/services/notebook/__fixtures__/fakeNotebookSources.ts',
     'documents',
     `${NOT_SQL} (a test fixture matching SQL text)`,

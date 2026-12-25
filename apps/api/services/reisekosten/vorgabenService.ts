@@ -368,8 +368,3 @@ export async function aktiveVorgabe(userId: string): Promise<AktiveVorgabe> {
         : null,
   };
 }
-
-/** Tests only. */
-export function clearGliederungenCache(): void {
-  gliederungenCache = null;
-}

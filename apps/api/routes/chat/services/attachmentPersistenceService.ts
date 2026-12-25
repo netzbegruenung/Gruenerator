@@ -386,24 +386,6 @@ export async function generateImageSummary(
 }
 
 /**
- * Get the full extracted text for an attachment (for re-processing).
- */
-export async function getAttachmentText(attachmentId: string): Promise<string | null> {
-  const postgres = getPostgresInstance();
-
-  const result = await postgres.query(
-    `SELECT extracted_text FROM chat_thread_attachments WHERE id = $1`,
-    [attachmentId]
-  );
-
-  if (result.length === 0) {
-    return null;
-  }
-
-  return (result[0] as { extracted_text: string | null }).extracted_text;
-}
-
-/**
  * Chunk + embed a large prose attachment into the Qdrant `documents` collection
  * under a freshly-minted document id, then store that id on the attachment row.
  * Follow-up turns add this id to `documentChatIds` so `executeMultiDocFanout`
@@ -629,16 +611,4 @@ export async function deleteAttachmentVectors(
   log.info(
     `[AttachmentPersistence] Cleaned up ${handles.length} embedded-attachment vector set(s) for thread ${threadId}`
   );
-}
-
-/**
- * Delete all attachments for a thread (used when thread is deleted).
- * Note: This is handled by CASCADE in the database, but provided for explicit cleanup.
- */
-export async function deleteThreadAttachments(threadId: string): Promise<void> {
-  const postgres = getPostgresInstance();
-
-  await postgres.query(`DELETE FROM chat_thread_attachments WHERE thread_id = $1`, [threadId]);
-
-  log.info(`[AttachmentPersistence] Deleted all attachments for thread ${threadId}`);
 }

@@ -59,10 +59,6 @@ import { SITE_REF, editorPath } from './siteTools.js';
 
 import type { ChatbotRow } from '../../../database/schema/sites.js';
 
-export const CHATBOT_READ_TOOL = 'chatbot_lesen';
-export const CHATBOT_SET_TOOL = 'chatbot_einrichten';
-export const CHATBOT_REMOVE_TOOL = 'chatbot_entfernen';
-
 type Site = { id: string; subdomain: string };
 
 export const NOT_ENTITLED =

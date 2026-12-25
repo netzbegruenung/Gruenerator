@@ -43,8 +43,6 @@ import type { PendingAction } from '../../../agents/langgraph/ChatGraph/types.js
 
 const log = createLogger('antragsgruenSiteTools');
 
-export const ANTRAGSGRUEN_SITE_TOOL = 'antragsgruen_seite_anlegen';
-
 /**
  * Was die Person nach dem Anlegen tun muss. Nach dem Klick auf die Karte läuft
  * kein Modell-Turn mehr — das Modell schreibt diese Schritte deshalb schon zur
@@ -243,8 +241,6 @@ export function pickSite(
   };
 }
 
-export const ANTRAGSGRUEN_MOTION_TOOL = 'antragsgruen_antrag_stellen';
-
 /** Antrags- und Begründungstext zusammen; darüber wird es kein Antrag mehr, sondern ein Programm. */
 export const MAX_MOTION_CHARS = 30_000;
 
@@ -333,8 +329,6 @@ Das Werkzeug zeigt eine Karte zur Bestätigung; kündige nichts als eingereicht 
   });
 }
 
-export const ANTRAGSGRUEN_AGENDA_TOOL = 'antragsgruen_tagesordnung';
-
 export interface AgendaToolDeps {
   sitesOf: (userId: string) => Promise<HostedSite[]>;
   readAgenda: (userId: string, subdomain: string) => Promise<AgendaItemRef[]>;
@@ -411,8 +405,6 @@ Ohne „punkte": liefert die aktuelle Tagesordnung. Mit „punkte": ersetzt die 
     },
   });
 }
-
-export const ANTRAGSGRUEN_READ_TOOL = 'antragsgruen_seite_lesen';
 
 /**
  * Darüber kürzt das Werkzeug selbst; ein Parteitagsantrag hat selten mehr. Die

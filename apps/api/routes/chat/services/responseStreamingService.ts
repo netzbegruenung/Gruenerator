@@ -1111,11 +1111,6 @@ function wrapWithCompatCatch<P extends { sse: SSEWriter; logPrefix?: string }>(
 }
 
 export const streamAndAccumulate = wrapWithCompatCatch(streamAndAccumulateOrThrow, 'Stream failed');
-export const streamAndAccumulateWithReasoning = wrapWithCompatCatch(
-  streamAndAccumulateWithReasoningOrThrow,
-  'Reasoning stream failed'
-);
-
 /**
  * The messages for the lane that writes this attempt.
  *

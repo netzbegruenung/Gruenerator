@@ -108,17 +108,3 @@ export const URLS: UrlConfig = {
   authBase,
   callback: `${authBase}/auth/callback`,
 };
-
-export function isAllowedDomain(domain: string | undefined): boolean {
-  if (!domain) return false;
-  const domainWithoutPort = domain.split(':')[0];
-  const allDomains = [...ALLOWED_DOMAINS, ...(env.NODE_ENV !== 'production' ? DEV_DOMAINS : [])];
-  return allDomains.some(
-    (allowed) => domainWithoutPort === allowed || domainWithoutPort.endsWith('.' + allowed)
-  );
-}
-
-export function buildUrl(path = ''): string {
-  const normalizedPath = path.startsWith('/') ? path : path ? '/' + path : '';
-  return `${PRIMARY_URL}${normalizedPath}`;
-}

@@ -40,11 +40,6 @@ const COMPACTION_COOLDOWN_MS = (() => {
   return 60_000; // 1 minute
 })();
 
-export interface PruningResult {
-  prunedMessages: ModelMessage[];
-  systemMessage: string;
-}
-
 /**
  * Prune conversation messages to fit within token budget and apply compaction if available.
  */

@@ -170,15 +170,6 @@ export interface LoopBudget {
   perCallTimeoutMs: number;
 }
 
-/** Per-turn counters for observability / cost telemetry. */
-export interface LoopTelemetry {
-  steps: number;
-  toolCalls: number;
-  failures: number;
-  /** True when the step/wall-clock budget forced the final answer. */
-  budgetHit: boolean;
-}
-
 export const DEFAULT_LOOP_BUDGET: LoopBudget = {
   // 8 leaves room for a multi-topic turn (up to 6 searches, MAX_SEARCH_CALLS)
   // plus a step to answer, without force-finishing mid-coverage.

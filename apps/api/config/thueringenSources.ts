@@ -752,8 +752,3 @@ export const THUERINGEN_BESCHLUESSE: ThueringenPdfSource[] = [
 // ═══════════════════════════════════════════════════════════════════
 // COMBINED
 // ═══════════════════════════════════════════════════════════════════
-
-export const ALL_THUERINGEN_PDFS: ThueringenPdfSource[] = [
-  ...THUERINGEN_WAHLPROGRAMME,
-  ...THUERINGEN_BESCHLUESSE,
-];

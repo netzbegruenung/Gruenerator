@@ -107,8 +107,6 @@ const NOT_FOUND = 'Grünerator-Agent nicht gefunden, oder er gehört dir nicht.'
 const SYSTEM_AGENT =
   'Das ist ein System-Grünerator — die lassen sich hier weder ansehen noch ändern. Das Werkzeug verwaltet nur eigene Grünerator-Agenten.';
 const TYPE_LABEL = 'Grünerator-Agent';
-export const GRUENERATOREN_URL = '/grueneratoren';
-
 /** Antwort auf jeden Versuch, einen neuen Agent anzulegen — Chat, Karte, MCP. */
 export const AGENT_CREATION_CLOSED =
   'Neue Grünerator-Agents lassen sich nicht mehr anlegen, auch nicht als Kopie. Lege stattdessen ein Rezept an (Werkzeug recipes) oder ein Projekt. Bestehende Agents laufen weiter und lassen sich in ein Rezept oder Projekt umwandeln.';
