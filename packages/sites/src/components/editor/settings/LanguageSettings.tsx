@@ -38,6 +38,11 @@ const BLOCKED = {
   pages: 'Sprachen gibt es bisher nur für Websites ohne Unterseiten.',
 } as const;
 
+const CHECK_WARNING = {
+  unchecked: 'Dieser Entwurf ist ungeprüft: Ein Prüfschritt ist ausgefallen.',
+  open: 'Die Prüfung hat in diesem Entwurf noch offene Punkte gefunden.',
+} as const;
+
 const HINT = 'text-sm text-grey-600 dark:text-grey-400';
 const isEasy = (language: SiteVersionLanguage): language is typeof SITE_EASY_LANGUAGE =>
   language === SITE_EASY_LANGUAGE;
@@ -54,11 +59,13 @@ function useRun() {
   };
 }
 
-function stateText({ language, status, online, outdated, error }: SiteLanguageVersion): string {
+function stateText(version: SiteLanguageVersion): string {
+  const { language, status, online, outdated, draft_waiting: draftWaiting, error } = version;
   const easy = isEasy(language);
   if (status === 'working') return easy ? 'Wird geschrieben …' : 'Wird übersetzt …';
   if (status === 'failed') return error ?? 'Das hat nicht geklappt.';
   if (!online) return 'Entwurf: Lies den Text und schalte ihn frei.';
+  if (draftWaiting) return 'Online ist die bisherige Fassung. Ein neuer Entwurf wartet auf dich.';
   if (!outdated) return 'Online';
   return easy
     ? 'Online. Deine Website hat sich seitdem geändert.'
@@ -138,7 +145,7 @@ function VersionCard({
                 </a>
               </Button>
             )}
-            {(version.online || version.status === 'ready') && (
+            {(version.online || version.status === 'ready' || version.has_draft) && (
               <Button
                 type="button"
                 variant="outline"
@@ -152,9 +159,7 @@ function VersionCard({
               <Button
                 type="button"
                 disabled={busy}
-                onClick={
-                  easy && version.status === 'ready' ? () => setConfirming('rewrite') : onMake
-                }
+                onClick={easy && version.has_draft ? () => setConfirming('rewrite') : onMake}
               >
                 {easy ? 'Neu erstellen' : 'Nachübersetzen'}
               </Button>
@@ -179,14 +184,17 @@ function TranslationText({
   entry,
   language,
   saving,
-  onSave,
+  save,
 }: {
   entry: SiteTranslationText;
   language: SiteLanguage;
   saving: boolean;
-  onSave: (text: string) => void;
+  save: (body: { key: string; text: string }) => Promise<unknown>;
 }) {
-  const [text, setText] = useState(entry.text ?? '');
+  const run = useRun();
+  // Only what was typed is kept here: a translation loaded later still shows up.
+  const [edited, setEdited] = useState<string | null>(null);
+  const text = edited ?? entry.text ?? '';
   const id = `translation-${entry.key}`;
   const changed = text.trim() !== '' && text.trim() !== (entry.text ?? '').trim();
   return (
@@ -201,14 +209,19 @@ function TranslationText({
         value={text}
         maxLength={SITE_TRANSLATION_MAX}
         placeholder="Noch nicht übersetzt"
-        onChange={(e) => setText(e.target.value)}
+        onChange={(e) => setEdited(e.target.value)}
       />
       {changed && (
         <Button
           type="button"
           className="justify-self-start"
           disabled={saving}
-          onClick={() => onSave(text.trim())}
+          onClick={() =>
+            void run(async () => {
+              await save({ key: entry.key, text: text.trim() });
+              setEdited(null);
+            }, 'Übersetzung gespeichert')
+          }
         >
           Speichern
         </Button>
@@ -219,7 +232,6 @@ function TranslationText({
 
 function TranslationTexts({ siteId, language }: { siteId: string; language: SiteLanguage }) {
   const { texts, save, isSaving } = useSiteTranslationTexts(siteId, language);
-  const run = useRun();
   if (!texts) return <p className={HINT}>Texte werden geladen …</p>;
   return (
     <>
@@ -234,9 +246,7 @@ function TranslationTexts({ siteId, language }: { siteId: string; language: Site
             entry={entry}
             language={language}
             saving={isSaving}
-            onSave={(text) =>
-              void run(() => save({ key: entry.key, text }), 'Übersetzung gespeichert')
-            }
+            save={save}
           />
         ))}
       </ul>
@@ -262,9 +272,13 @@ function EasyText({ siteId }: { siteId: string }) {
   return (
     <div className="grid gap-sm">
       <p className={HINT}>
-        Eine KI hat den Text geschrieben und geprüft. Lies ihn trotzdem ganz, bevor du ihn
-        freischaltest: Stimmt alles, und fehlt nichts Wichtiges? Zeilen mit # sind Überschriften.
+        Eine KI hat den Text geschrieben{data.check === null && ' und geprüft'}. Lies ihn ganz,
+        bevor du ihn freischaltest: Stimmt alles, und fehlt nichts Wichtiges? Zeilen mit # sind
+        Überschriften.
       </p>
+      {data.check && (
+        <p className="text-sm font-semibold text-foreground">{CHECK_WARNING[data.check]}</p>
+      )}
       <Label htmlFor="easy-text">Text in Leichter Sprache</Label>
       <Textarea
         id="easy-text"

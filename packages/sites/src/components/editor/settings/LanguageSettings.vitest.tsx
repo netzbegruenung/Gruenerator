@@ -35,6 +35,8 @@ const version = (over: Partial<SiteLanguageVersion>): SiteLanguageVersion => ({
   error: null,
   online: true,
   outdated: false,
+  has_draft: false,
+  draft_waiting: false,
   updated_at: '2026-12-25T00:00:00.000Z',
   ...over,
 });
@@ -110,11 +112,11 @@ describe('LanguageSettings', () => {
     );
     api.getSiteEasyText.mockResolvedValue({
       status: 200,
-      body: { draft: '# Anna', published: null },
+      body: { draft: '# Anna', published: null, check: null },
     });
     api.setSiteEasyText.mockResolvedValue({
       status: 200,
-      body: { draft: '# Anna B', published: '# Anna B' },
+      body: { draft: '# Anna B', published: '# Anna B', check: null },
     });
     const user = renderPanel();
     await user.click(await screen.findByRole('button', { name: /Text öffnen/ }));
@@ -124,6 +126,67 @@ describe('LanguageSettings', () => {
       params: { id: 's1' },
       body: { text: '# Anna B', publish: true },
     });
+  });
+
+  it('keeps a draft reachable after a failed rewrite and asks before replacing it', async () => {
+    const failed = version({
+      language: 'leichte-sprache',
+      status: 'failed',
+      online: false,
+      has_draft: true,
+    });
+    api.getSiteLanguages.mockResolvedValue(reply({ versions: [failed] }));
+    api.makeSiteLanguage.mockResolvedValue(reply({ versions: [failed] }, 202));
+    const user = renderPanel();
+    expect(await screen.findByRole('button', { name: /Text öffnen/ })).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Neu erstellen' }));
+    expect(api.makeSiteLanguage).not.toHaveBeenCalled();
+    expect(screen.getByText(/ersetzt den Text, den du bearbeitet hast/)).toBeTruthy();
+    await user.click(screen.getByRole('button', { name: 'Neu erstellen' }));
+    expect(api.makeSiteLanguage).toHaveBeenCalled();
+  });
+
+  it('says that a new draft waits while the old text is online', async () => {
+    api.getSiteLanguages.mockResolvedValue(
+      reply({
+        versions: [version({ language: 'leichte-sprache', has_draft: true, draft_waiting: true })],
+      })
+    );
+    renderPanel();
+    expect(await screen.findByText(/Ein neuer Entwurf wartet auf dich/)).toBeTruthy();
+  });
+
+  it.each([
+    ['unchecked', /ungeprüft/],
+    ['open', /offene Punkte/],
+  ])('warns about a draft whose check ended as %s', async (check, warning) => {
+    api.getSiteLanguages.mockResolvedValue(
+      reply({ versions: [version({ language: 'leichte-sprache', has_draft: true })] })
+    );
+    api.getSiteEasyText.mockResolvedValue({
+      status: 200,
+      body: { draft: '# Anna', published: null, check },
+    });
+    const user = renderPanel();
+    await user.click(await screen.findByRole('button', { name: /Text öffnen/ }));
+    expect(await screen.findByText(warning)).toBeTruthy();
+    expect(screen.queryByText(/geschrieben und geprüft/)).toBeNull();
+  });
+
+  it('shows a translation that arrived after the texts were first opened', async () => {
+    api.getSiteLanguages.mockResolvedValue(reply({ versions: [version({})] }));
+    const texts = (text: string | null) => ({
+      status: 200,
+      body: { texts: [{ key: 'k1', source: 'Mehr Bäume', text, manual: false }] },
+    });
+    api.getSiteTranslationTexts.mockResolvedValue(texts(null));
+    const user = renderPanel();
+    await user.click(await screen.findByRole('button', { name: /Texte korrigieren/ }));
+    await screen.findByLabelText('Mehr Bäume');
+    api.getSiteTranslationTexts.mockResolvedValue(texts('More trees'));
+    await user.click(screen.getByRole('button', { name: 'Alle Sprachen' }));
+    await user.click(await screen.findByRole('button', { name: /Texte korrigieren/ }));
+    expect(await screen.findByDisplayValue('More trees')).toBeTruthy();
   });
 
   it('switches the AI notice off, and offers it only with a translation', async () => {

@@ -2,7 +2,12 @@
  * Writes the draft of a Website's page in Leichter Sprache with the same checked chain the chat
  * uses. The draft goes online only when a person releases it.
  */
-import { claimText, type PublishedSiteSnapshot, SITE_EASY_LANGUAGE } from '@gruenerator/contracts';
+import {
+  claimText,
+  type PublishedSiteSnapshot,
+  SITE_EASY_LANGUAGE,
+  type SiteEasyCheck,
+} from '@gruenerator/contracts';
 import { siteRichTextToMarkdown } from '@gruenerator/contracts/site-markdown';
 import { and, eq } from 'drizzle-orm';
 
@@ -14,8 +19,11 @@ import { siteTextsHash } from './siteTexts.js';
 
 type Block = PublishedSiteSnapshot['sections']['pages'][number]['blocks'][number];
 
-/** Turns German text into checked Leichte Sprache; null when no text came back. */
-export type EasyLanguageTransfer = (original: string, requestId: string) => Promise<string | null>;
+/** Turns German text into Leichte Sprache and checks it; null when no text came back. */
+export type EasyLanguageTransfer = (
+  original: string,
+  requestId: string
+) => Promise<{ text: string; check: SiteEasyCheck | null } | null>;
 
 /** Headings inside a section sit below the section's own. */
 const deeper = (markdown: string): string => markdown.replace(/^(#{2,3}) /gm, '$1# ');
@@ -86,10 +94,14 @@ export async function writeEasyLanguageDraft(
   const snapshot = await publishedSnapshot(siteId);
   if (!snapshot) throw new Error('Published Website missing');
   const draft = await transfer(easyLanguageSource(snapshot), `site-easy-${siteId}`);
-  if (!draft) throw new Error('No easy-language text came back');
+  if (!draft?.text) throw new Error('No easy-language text came back');
   await getDrizzleInstance()
     .update(siteLanguageVersions)
-    .set({ draft_text: draft, source_hash: siteTextsHash(snapshot) })
+    .set({
+      draft_text: draft.text,
+      draft_check: draft.check,
+      source_hash: siteTextsHash(snapshot),
+    })
     .where(
       and(
         eq(siteLanguageVersions.site_id, siteId),

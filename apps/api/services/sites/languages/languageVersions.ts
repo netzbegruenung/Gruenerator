@@ -5,6 +5,7 @@
 import {
   type PublishedSiteSnapshot,
   SITE_EASY_LANGUAGE,
+  type SiteEasyTextResponse,
   type SiteLanguage,
   siteLanguage,
   siteLanguageSchema,
@@ -85,6 +86,8 @@ export async function listSiteLanguages(siteId: string): Promise<SiteLanguagesRe
     versions: rows.map((row) => {
       const easy = row.language === SITE_EASY_LANGUAGE;
       const stale = isStale(row);
+      const released = row.published_text !== null;
+      const basis = released ? row.published_hash : row.source_hash;
       return {
         language: row.language,
         status: stale ? 'failed' : row.status,
@@ -92,12 +95,14 @@ export async function listSiteLanguages(siteId: string): Promise<SiteLanguagesRe
         online:
           enabled &&
           blocked === null &&
-          (easy ? row.published_text !== null : Object.keys(row.translations).length > 0),
+          (easy ? released : Object.keys(row.translations).length > 0),
         outdated:
           hash !== null &&
           (easy
-            ? row.source_hash !== null && row.source_hash !== hash
+            ? basis !== null && basis !== hash
             : missingTexts(texts, row.translations).length > 0),
+        has_draft: row.draft_text !== null,
+        draft_waiting: released && row.draft_text !== null && row.draft_text !== row.published_text,
         updated_at: row.updated_at.toISOString(),
       };
     }),
@@ -118,6 +123,13 @@ export async function updateSiteLanguages(
     .where(and(eq(userSites.id, siteId), notTrashed(userSites)));
 }
 
+/** No run holds the version: none is under way, or the last one died with its process. */
+const notRunning = (now: Date) =>
+  or(
+    ne(siteLanguageVersions.status, 'working'),
+    lt(siteLanguageVersions.started_at, new Date(now.getTime() - RUN_TIMEOUT_MS))
+  )!;
+
 /** Claims the version for one run; false while another run is under way. */
 async function claimRun(siteId: string, language: SiteVersionLanguage): Promise<boolean> {
   const now = new Date();
@@ -127,10 +139,7 @@ async function claimRun(siteId: string, language: SiteVersionLanguage): Promise<
     .onConflictDoUpdate({
       target: [siteLanguageVersions.site_id, siteLanguageVersions.language],
       set: { status: 'working', error: null, started_at: now, updated_at: now },
-      setWhere: or(
-        ne(siteLanguageVersions.status, 'working'),
-        lt(siteLanguageVersions.started_at, new Date(now.getTime() - RUN_TIMEOUT_MS))
-      )!,
+      setWhere: notRunning(now),
     })
     .returning({ id: siteLanguageVersions.id });
   return claimed.length > 0;
@@ -325,17 +334,16 @@ export async function setSiteTranslationText(
   return texts.map((entry) => (entry.key === key ? { ...entry, text, manual: true } : entry));
 }
 
-export async function siteEasyText(
-  siteId: string
-): Promise<{ draft: string; published: string | null } | null> {
+export async function siteEasyText(siteId: string): Promise<SiteEasyTextResponse | null> {
   const [row] = await getDrizzleInstance()
     .select({
       draft: siteLanguageVersions.draft_text,
       published: siteLanguageVersions.published_text,
+      check: siteLanguageVersions.draft_check,
     })
     .from(siteLanguageVersions)
     .where(versionKey(siteId, SITE_EASY_LANGUAGE));
-  return row ? { draft: row.draft ?? '', published: row.published } : null;
+  return row ? { draft: row.draft ?? '', published: row.published, check: row.check } : null;
 }
 
 /** `busy` while a new draft is being written: it would overwrite what is saved here. */
@@ -343,20 +351,26 @@ export async function setSiteEasyText(
   siteId: string,
   text: string,
   publish: boolean
-): Promise<{ draft: string; published: string | null } | 'not_found' | 'busy'> {
+): Promise<SiteEasyTextResponse | 'not_found' | 'busy'> {
   const saved = await getDrizzleInstance()
     .update(siteLanguageVersions)
     .set({
       draft_text: text,
-      ...(publish ? { published_text: text } : {}),
+      ...(publish
+        ? {
+            published_text: text,
+            published_hash: sql`${siteLanguageVersions.source_hash}`,
+            draft_check: null,
+          }
+        : {}),
       updated_at: new Date(),
     })
-    .where(and(versionKey(siteId, SITE_EASY_LANGUAGE), ne(siteLanguageVersions.status, 'working')))
+    .where(and(versionKey(siteId, SITE_EASY_LANGUAGE), notRunning(new Date())))
     .returning({
-      draft: siteLanguageVersions.draft_text,
       published: siteLanguageVersions.published_text,
+      check: siteLanguageVersions.draft_check,
     });
-  if (saved[0]) return { draft: text, published: saved[0].published };
+  if (saved[0]) return { draft: text, ...saved[0] };
   return (await siteEasyText(siteId)) ? 'busy' : 'not_found';
 }
 

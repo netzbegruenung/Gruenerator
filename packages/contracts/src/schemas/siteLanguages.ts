@@ -58,6 +58,10 @@ export const siteLanguageVersionSchema = z.object({
   online: z.boolean(),
   /** The published Website has texts this version does not know yet. */
   outdated: z.boolean(),
+  /** Leichte Sprache: a text someone may have edited exists, whatever the last run did. */
+  has_draft: z.boolean(),
+  /** Leichte Sprache: the draft differs from the text that is online. */
+  draft_waiting: z.boolean(),
   updated_at: z.string(),
 });
 export type SiteLanguageVersion = z.infer<typeof siteLanguageVersionSchema>;
@@ -98,10 +102,16 @@ export const setSiteTranslationTextBodySchema = z.object({
   text: z.string().trim().min(1).max(SITE_TRANSLATION_MAX),
 });
 
+/** What the check of a new draft left open; null when it passed or a person released the text. */
+export const siteEasyCheckSchema = z.enum(['open', 'unchecked']);
+export type SiteEasyCheck = z.infer<typeof siteEasyCheckSchema>;
+
 export const siteEasyTextResponseSchema = z.object({
   draft: z.string(),
   published: z.string().nullable(),
+  check: siteEasyCheckSchema.nullable(),
 });
+export type SiteEasyTextResponse = z.infer<typeof siteEasyTextResponseSchema>;
 export const setSiteEasyTextBodySchema = z.object({
   text: z.string().trim().min(1).max(SITE_EASY_TEXT_MAX),
   publish: z.boolean(),

@@ -25,6 +25,8 @@
  * Person ihre Fassung trotzdem — und liest unter ihr, dass sie ungeprüft ist.
  */
 
+import { type SiteEasyCheck } from '@gruenerator/contracts';
+
 import { intermediateLane } from '../../../agents/langgraph/ChatGraph/llmConfig.js';
 import { buildSystemMessage } from '../../../agents/langgraph/ChatGraph/nodes/respondNode.js';
 import { aiObject, aiText } from '../../../services/ai/generate.js';
@@ -582,6 +584,12 @@ const ENDSTAND_RANG: Record<Endstand, number> = {
   FREIGABE: 3,
 };
 
+const schlechtesterEndstand = (parts: readonly PartOutcome[]): Endstand =>
+  parts.reduce<Endstand>(
+    (worst, p) => (ENDSTAND_RANG[p.endstand] < ENDSTAND_RANG[worst] ? p.endstand : worst),
+    'FREIGABE'
+  );
+
 function sectionNote(i: number, n: number): string {
   if (n === 1) return '';
   const rolle =
@@ -710,12 +718,12 @@ async function transferSections(params: {
   return parts.every((part) => part !== null) ? parts : null;
 }
 
-/** Dieselbe Kette ohne Chat-Turn: nur der geprüfte Text, oder null. */
+/** Dieselbe Kette ohne Chat-Turn: der Text und was die Prüfung offen ließ, oder null. */
 export async function transferText(params: {
   pipeline: PipelineAgent;
   original: string;
   requestId: string;
-}): Promise<string | null> {
+}): Promise<{ text: string; check: SiteEasyCheck | null } | null> {
   const { pipeline, original, requestId } = params;
   const resolution = await resolveModel({ provider: '', model: '' }, 'auto', requestId, {
     agentId: pipeline.identifier,
@@ -732,7 +740,12 @@ export async function transferText(params: {
           `Übertrage GENAU den folgenden Text — vollständig, ohne Kürzung.\n\n${originalBlock(section)}`
       ),
   });
-  return parts?.map((part) => part.final.trim()).join('\n\n') ?? null;
+  if (!parts) return null;
+  const endstand = schlechtesterEndstand(parts);
+  return {
+    text: parts.map((part) => part.final.trim()).join('\n\n'),
+    check: endstand === 'FREIGABE' ? null : endstand === 'UNGEPRÜFT' ? 'unchecked' : 'open',
+  };
 }
 
 export interface TransferTurnResult {
@@ -806,10 +819,7 @@ export async function runTransferTurn(params: {
   }
   const n = parts.length;
 
-  const endstand = parts.reduce<Endstand>(
-    (worst, p) => (ENDSTAND_RANG[p.endstand] < ENDSTAND_RANG[worst] ? p.endstand : worst),
-    'FREIGABE'
-  );
+  const endstand = schlechtesterEndstand(parts);
   const runden = Math.max(...parts.map((p) => p.runden));
   const offen = parts.reduce((sum, p) => sum + p.offen, 0);
   const finalText = parts.map((p) => p.final.trim()).join('\n\n');

@@ -58,6 +58,7 @@ const writeDraft = vi.hoisted(() => vi.fn<(siteId: string) => Promise<void>>());
 vi.mock('./easyLanguage.js', () => ({ writeEasyLanguageDraft: writeDraft }));
 
 const versions = await import('./languageVersions.js');
+const { siteTextsHash } = await import('./siteTexts.js');
 
 const owner = randomUUID();
 const siteId = randomUUID();
@@ -213,12 +214,49 @@ describe.skipIf(!url)('Sprachfassungen (languageVersions)', () => {
     expect(await versions.setSiteEasyText(siteId, 'Fertig', true)).toEqual({
       draft: 'Fertig',
       published: 'Fertig',
+      check: null,
     });
     expect((await online()).languages).toEqual(['leichte-sprache']);
     await versions.refreshSiteTranslations(siteId, owner);
     expect(writeDraft).toHaveBeenCalledTimes(1);
     await pool.query(`UPDATE site_language_versions SET status = 'working'`);
     expect(await versions.setSiteEasyText(siteId, 'X', false)).toBe('busy');
+  });
+
+  it('a new draft neither hides that the page is old nor goes unnoticed', async () => {
+    const hashOf = async () => siteTextsHash((await versions.publishedSnapshot(siteId))!);
+    writeDraft.mockImplementation(async (id) => {
+      await pool.query(
+        `UPDATE site_language_versions
+         SET draft_text = 'Entwurf ' || $2, source_hash = $2, draft_check = 'unchecked' WHERE site_id = $1`,
+        [id, await hashOf()]
+      );
+    });
+    const draft = async () => {
+      await versions.startEasyLanguageDraft(siteId, owner, async () => null);
+      return (await settled())[0]!;
+    };
+    expect(await draft()).toMatchObject({ outdated: false, has_draft: true, draft_waiting: false });
+    expect((await versions.siteEasyText(siteId))!.check).toBe('unchecked');
+    await versions.setSiteEasyText(siteId, 'Alt', true);
+    expect((await versions.siteEasyText(siteId))!.check).toBeNull();
+
+    await publish('Neu');
+    expect(await draft()).toMatchObject({ online: true, outdated: true, draft_waiting: true });
+    await versions.setSiteEasyText(siteId, 'Neu', true);
+    expect((await versions.listSiteLanguages(siteId)).versions[0]).toMatchObject({
+      outdated: false,
+      draft_waiting: false,
+    });
+  });
+
+  it('a text can be saved again once its run died', async () => {
+    await versions.startEasyLanguageDraft(siteId, owner, async () => null);
+    await settled();
+    await pool.query(
+      `UPDATE site_language_versions SET status = 'working', started_at = now() - interval '20 minutes'`
+    );
+    expect(await versions.setSiteEasyText(siteId, 'X', true)).toMatchObject({ published: 'X' });
   });
 
   it('switched off is offline and untouched, switched on again is back', async () => {
