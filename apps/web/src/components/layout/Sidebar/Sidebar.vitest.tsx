@@ -205,7 +205,7 @@ describe('Sidebar friends', () => {
     renderWithProviders(<FriendsSidebarSection onNavigate={vi.fn()} />);
 
     expect(await screen.findByRole('button', { name: 'Aktivität von Soli' })).toBeInTheDocument();
-    expect(asked).toHaveBeenCalledWith('social');
+    expect(asked).toHaveBeenCalledWith('social,assistenz');
   });
 
   it('draws no section when the list is empty', async () => {
