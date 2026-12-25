@@ -69,6 +69,7 @@ import {
   REISEKOSTEN_ABRECHNUNG_TRASH,
   trashAbrechnung,
 } from '../reisekosten/abrechnungService.js';
+import { purgeSchedulePoll, SCHEDULE_POLL_TRASH } from '../schedulePolls/pollRepository.js';
 import { getSharedMediaService, type TrashedShareRow } from '../sharedMediaService.js';
 import {
   getTrashedSitePost,
@@ -570,6 +571,14 @@ const meetingHandler = ownedRowHandler<Titled>({
   purge: purgeMeeting,
 });
 
+const schedulePollHandler = ownedRowHandler<Titled>({
+  kind: 'schedule_poll',
+  table: SCHEDULE_POLL_TRASH,
+  title: (row) => titled(row.title, 'Unbenannte Terminumfrage'),
+  trash: (userId, id) => trashOwnedRow(SCHEDULE_POLL_TRASH, userId, id),
+  purge: purgeSchedulePoll,
+});
+
 const videoAiProjectHandler = ownedRowHandler<Titled>({
   kind: 'video_ai_project',
   table: VIDEO_AI_PROJECT_TRASH,
@@ -642,6 +651,7 @@ export const TRASH_KINDS = {
   video_ai_project: videoAiProjectHandler,
   site_post: sitePostHandler,
   meeting: meetingHandler,
+  schedule_poll: schedulePollHandler,
 } satisfies Record<TrashKind, TrashKindHandler>;
 
 export function trashHandlerFor(kind: TrashKind): TrashKindHandler {

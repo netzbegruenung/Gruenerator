@@ -64,6 +64,7 @@ import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
 import { isRenderServiceAssetRequest } from './services/canvasRender/assetToken.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
+import { startSchedulePollSweeper } from './services/cleanup/schedulePollSweeper.js';
 import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
 import { startCollabSearchIndexWorker } from './services/docs/collabSearchIndex.js';
@@ -154,6 +155,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startSchedulePollSweeper();
   startSharepicQualitySweeper();
   startPushDeviceSweeper();
   startCustomDomainCheck();
@@ -242,6 +244,7 @@ if (skipCluster) {
   startNotebookLinkCleanup();
   startTrashPurge();
   startTemporaryThreadSweeper();
+  startSchedulePollSweeper();
   startSharepicQualitySweeper();
   startPushDeviceSweeper();
   startCustomDomainCheck();

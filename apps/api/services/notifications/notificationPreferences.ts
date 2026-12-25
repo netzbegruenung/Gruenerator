@@ -84,6 +84,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   video_ai_failed: 1,
   meeting_ready: 1,
   meeting_failed: 1,
+  schedule_poll_answer: 2,
+  schedule_poll_decided: 1,
   // Support: a person waits for an answer, an admin for the question —
   // both deliver (incl. email) at every level. Bundled per unread burst.
   support_message: 1,
