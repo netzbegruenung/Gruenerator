@@ -26,12 +26,13 @@ import { memo, type ReactNode, useId, useRef, useState } from 'react';
 import { PiDotsThree } from 'react-icons/pi';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { ActionMenu, type MenuAction, toBarActions } from '../../../components/common/ActionMenu';
 import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
 import { hasNativeEditorBar, useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../../stores/authStore';
 import { buildLoginUrl } from '../../../utils/authRedirect';
 import { isEmbedded } from '../../../utils/platform';
-import { ActionMenu, type MenuAction, toBarActions } from '../components/ActionMenu';
+import { primaryButton, quietButton } from '../components/buttons';
 import { ErrorText } from '../components/ErrorText';
 import { messageOf } from '../useMeetings';
 
@@ -124,7 +125,11 @@ const OwnerActions = memo(function OwnerActions({
     <>
       {!isInAppBar && (
         <div className="flex shrink-0 items-center gap-1">
-          <Button variant="brand-outline" className="h-11" onClick={() => setShareOpen(true)}>
+          <Button
+            variant="brand-outline"
+            className={quietButton}
+            onClick={() => setShareOpen(true)}
+          >
             Teilen
           </Button>
           <ActionMenu actions={actions}>
@@ -220,7 +225,7 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
             className={
               hasNativeEditorBar()
                 ? 'sr-only'
-                : 'm-0 text-[28px] leading-tight font-medium break-words'
+                : 'm-0 text-[28px] leading-tight font-bold text-foreground-heading break-words'
             }
           >
             {poll.title}
@@ -437,13 +442,13 @@ function PollBody({ token }: { token: string }) {
         title="Anmeldung nötig"
         text="Auf diese Terminumfrage können nur Menschen mit einem Konto antworten."
         action={
-          <Button
-            variant="brand"
-            size="brand"
+          <button
+            type="button"
+            className={primaryButton}
             onClick={() => (window.location.href = buildLoginUrl(pollPath(token)))}
           >
             Anmelden
-          </Button>
+          </button>
         }
       />
     );
@@ -463,7 +468,7 @@ function PollBody({ token }: { token: string }) {
         title="Das hat nicht geklappt"
         text={messageOf(error)}
         action={
-          <Button variant="outline" onClick={() => void refetch()}>
+          <Button variant="brand-outline" className={quietButton} onClick={() => void refetch()}>
             Nochmal versuchen
           </Button>
         }

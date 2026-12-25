@@ -20,7 +20,13 @@ function NewPollPage() {
   const isInAppBar = useNativeEditorBar(BAR);
   return (
     <PageContainer bgClassName="bg-background" className={formPage}>
-      <h1 className={isInAppBar ? 'sr-only' : 'mt-0 mb-6 text-[28px] leading-tight font-medium'}>
+      <h1
+        className={
+          isInAppBar
+            ? 'sr-only'
+            : 'mt-0 mb-6 text-[28px] leading-tight font-bold text-foreground-heading'
+        }
+      >
         {TITLE}
       </h1>
       <PollForm

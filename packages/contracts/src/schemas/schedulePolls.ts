@@ -106,6 +106,7 @@ export const schedulePollListItemSchema = z.object({
   ownerName: z.string(),
   answerCount: z.number().int(),
   optionCount: z.number().int(),
+  createdAt: z.string(),
   firstDay: z.string(),
   lastDay: z.string(),
   chosen: z

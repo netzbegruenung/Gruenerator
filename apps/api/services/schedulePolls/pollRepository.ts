@@ -298,7 +298,7 @@ export async function listPollsFor(userId: string, today: string): Promise<Sched
             to_char(p.closes_on, '${DAY}') AS "closesOn", p.user_id = $1 AS "isOwner",
             COALESCE(NULLIF(owner.display_name, ''), '${NO_NAME}') AS "ownerName",
             (SELECT count(*)::int FROM schedule_poll_answers a WHERE a.poll_id = p.id) AS "answerCount",
-            o.count AS "optionCount", o.first_day AS "firstDay", o.last_day AS "lastDay", o.chosen
+            o.count AS "optionCount", p.created_at AS "createdAt", o.first_day AS "firstDay", o.last_day AS "lastDay", o.chosen
        FROM schedule_polls p
        JOIN profiles owner ON owner.id = p.user_id
        JOIN LATERAL (
@@ -315,6 +315,7 @@ export async function listPollsFor(userId: string, today: string): Promise<Sched
   );
   return rows.map((row) => ({
     ...row,
+    createdAt: new Date(row.createdAt).toISOString(),
     status: pollStatus({ isDecided: row.chosen !== null, closesOn: row.closesOn }, today),
   }));
 }

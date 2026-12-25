@@ -1,6 +1,9 @@
 import { type MeetingListItem } from '@gruenerator/contracts';
 import { slugifyName } from '@gruenerator/shared/utils';
 
+/** What is new in both halves, then each on its own. */
+export const RECENT_PATH = '/meetings';
+export const RECORDINGS_PATH = '/meetings/aufnahmen';
 /** Opens the list with the dialog that asks for the consent. */
 export const RECORD_PATH = '/meetings?aufnehmen=1';
 /** The running recording. */

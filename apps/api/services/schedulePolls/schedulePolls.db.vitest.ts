@@ -216,6 +216,7 @@ describe.skipIf(!url)('Terminumfragen', () => {
         ownerName: 'Mira',
         status: 'open',
         optionCount: 2,
+        createdAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT.*Z$/),
         firstDay: day(3),
         lastDay: day(5),
         chosen: null,

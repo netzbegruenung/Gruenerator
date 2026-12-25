@@ -16,6 +16,7 @@ import {
 import { LOCAL_RECORDINGS_KEY, useLocalRecordings } from '../recorder/useLocalRecordings';
 import { useMeetings } from '../useMeetings';
 
+import { primaryButton, quietButton } from './buttons';
 import { ErrorText } from './ErrorText';
 
 const formatStart = (startedAt: number): string =>
@@ -42,10 +43,10 @@ function Row({
         </span>
       ) : (
         <>
-          <Button size="sm" onClick={onSend}>
+          <button type="button" className={primaryButton} onClick={onSend}>
             {submission ? 'Nochmal versuchen' : 'Auswerten'}
-          </Button>
-          <Button size="sm" variant="outline" onClick={onDelete}>
+          </button>
+          <Button variant="brand-ghost" className={quietButton} onClick={onDelete}>
             Löschen
           </Button>
         </>
