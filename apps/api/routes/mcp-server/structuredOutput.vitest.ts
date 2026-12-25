@@ -67,7 +67,7 @@ vi.mock('../../services/notebook/notebookFacets.js', async (importOriginal) => (
   loadNotebookDocs: (...a: unknown[]) => loadNotebookDocs(...a),
 }));
 const checkNotebookAccess = vi.fn();
-vi.mock('../notebook/notebookAccess.js', () => ({
+vi.mock('../../services/notebook/notebookAccess.js', () => ({
   checkNotebookAccess: (...a: unknown[]) => checkNotebookAccess(...a),
 }));
 vi.mock('../../database/services/PostgresService.js', () => ({ getPostgresInstance: () => ({}) }));

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { authorizeDocumentScope, type DocumentScopeAccessDeps } from './documentScopeAccess.js';
 
-import type { NotebookAccess } from '../../notebook/notebookAccess.js';
+import type { NotebookAccess } from '../../../services/notebook/notebookAccess.js';
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';

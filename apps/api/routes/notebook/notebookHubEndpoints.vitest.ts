@@ -59,7 +59,7 @@ const mockAccess = vi.hoisted(() => ({
   requireNotebookOwner: vi.fn(),
   requireNotebookRead: vi.fn(),
 }));
-vi.mock('./notebookAccess.js', () => mockAccess);
+vi.mock('../../services/notebook/notebookAccess.js', () => mockAccess);
 
 import { notebookCollectionsContractRouter } from './notebookCollectionsContractRouter.js';
 

@@ -26,7 +26,9 @@ vi.mock('../../../database/services/PostgresService.js', () => ({
 }));
 vi.mock('../../../utils/adminAuthz.js', () => ({ isInstanceAdmin: vi.fn(async () => false) }));
 vi.mock('../../../services/groups/groupFeed.js', () => ({ findViewer: m.findViewer }));
-vi.mock('../../boards/boardAccess.js', () => ({ checkBoardAccess: m.checkBoardAccess }));
+vi.mock('../../../services/boards/boardAccess.js', () => ({
+  checkBoardAccess: m.checkBoardAccess,
+}));
 vi.mock('../../../services/boards/boardLiveSignalService.js', () => ({
   bumpCardComments: m.bumpCardComments,
 }));

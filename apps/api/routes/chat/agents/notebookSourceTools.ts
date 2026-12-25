@@ -30,6 +30,7 @@ import { getPostgresInstance } from '../../../database/services/PostgresService.
 import { getQdrantInstance } from '../../../database/services/QdrantService/index.js';
 import { getQdrantDocumentService } from '../../../services/document-services/DocumentSearchService/index.js';
 import { checkHealth, textStatsBatched } from '../../../services/nlp/nlpClient.js';
+import { checkNotebookAccess } from '../../../services/notebook/notebookAccess.js';
 import {
   chunksOrThrow,
   findPassages,
@@ -61,7 +62,6 @@ import {
   type SystemNotebookSourcesDeps,
 } from '../../../services/notebook/systemNotebookSources.js';
 import { createLogger } from '../../../utils/logger.js';
-import { checkNotebookAccess } from '../../notebook/notebookAccess.js';
 import { getRecentToolSteps } from '../services/threadPersistenceService.js';
 
 import { pickRange } from './notebookSourceRange.js';

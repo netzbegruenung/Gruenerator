@@ -27,6 +27,7 @@ import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelp
 import { getQdrantDocumentService } from '../../services/document-services/index.js';
 import { facetDateRange, facetValueCounts } from '../../services/notebook/collectionFacets.js';
 import { notebookQAService } from '../../services/notebook/index.js';
+import { requireNotebookRead } from '../../services/notebook/notebookAccess.js';
 import { getNotebookOverview } from '../../services/notebook/notebookOverviewService.js';
 import {
   byPublishedAtDesc,
@@ -42,8 +43,6 @@ import { createLogger } from '../../utils/logger.js';
 import { getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
 import { fromParam, type NotebookId } from '../../utils/types/branded.js';
 import { highlightSnippet, truncateSnippet } from '../research/researchController.js';
-
-import { requireNotebookRead } from './notebookAccess.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { PublicAccessRecord } from './types.js';

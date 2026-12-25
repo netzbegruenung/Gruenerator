@@ -14,6 +14,7 @@ import { Router, type Request, type Response } from 'express';
 import multer from 'multer';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
+import { checkBoardAccess } from '../../services/boards/boardAccess.js';
 import { buildCardEmailMetadata } from '../../services/boards/BoardService.js';
 import { recordCardActivity } from '../../services/boards/cardActivityService.js';
 import {
@@ -24,7 +25,6 @@ import { createNotification } from '../../services/notifications/NotificationSer
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 
-import { checkBoardAccess } from './boardAccess.js';
 import {
   ATTACHMENT_DIR,
   MAX_ATTACHMENT_SIZE,

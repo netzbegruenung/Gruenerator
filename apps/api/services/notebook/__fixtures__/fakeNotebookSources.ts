@@ -5,8 +5,8 @@
  */
 import { vi } from 'vitest';
 
-import type { NotebookAccess } from '../../../routes/notebook/notebookAccess.js';
 import type { DocumentChunkItem } from '../../document-services/DocumentSearchService/types.js';
+import type { NotebookAccess } from '../notebookAccess.js';
 import type { NotebookSourcesDeps } from '../notebookSources.js';
 
 export const OWNER: NotebookAccess = { exists: true, isOwner: true, canRead: true, canEdit: true };
