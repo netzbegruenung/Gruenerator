@@ -9,6 +9,9 @@ const api = vi.hoisted(() => ({
   setSiteDomain: vi.fn(),
   checkSiteDomain: vi.fn(),
   removeSiteDomain: vi.fn(),
+  getSiteDomainPurchase: vi.fn(),
+  searchSiteDomainOffers: vi.fn(),
+  orderSiteDomain: vi.fn(),
 }));
 
 vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: () => ({ sites: api }) }));
@@ -48,6 +51,10 @@ function renderPanel() {
 describe('DomainSettings', () => {
   beforeEach(() => {
     for (const fn of Object.values(api)) fn.mockReset();
+    api.getSiteDomainPurchase.mockResolvedValue({
+      status: 200,
+      body: { enabled: false, order: null },
+    });
   });
 
   it('renders nothing when the instance has no own domains', async () => {

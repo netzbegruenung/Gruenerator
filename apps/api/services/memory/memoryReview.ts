@@ -27,9 +27,9 @@ import { z } from 'zod';
 
 import { extractTextContent } from '../../routes/chat/services/messageHelpers.js';
 import { splitOrder } from '../../routes/chat/services/orderText.js';
-import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
 import { createLogger } from '../../utils/logger.js';
 import { aiObject, type AiObjectCall, type StructuredResult } from '../ai/generate.js';
+import { embedUntrusted } from '../ai/untrustedContent.js';
 import { ASSISTANT } from '../chat/assistantName.js';
 
 import {

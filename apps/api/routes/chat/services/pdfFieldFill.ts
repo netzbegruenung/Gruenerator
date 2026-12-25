@@ -13,9 +13,8 @@ import { z } from 'zod';
 
 import { aiObject } from '../../../services/ai/generate.js';
 import { toolInputJsonSchema } from '../../../services/ai/toolJsonSchema.js';
+import { embedUntrusted, withInstructionHierarchy } from '../../../services/ai/untrustedContent.js';
 import { createLogger } from '../../../utils/logger.js';
-
-import { embedUntrusted, withInstructionHierarchy } from './untrustedContent.js';
 
 const log = createLogger('PdfFieldFill');
 

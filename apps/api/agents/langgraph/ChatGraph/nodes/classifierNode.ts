@@ -65,9 +65,9 @@ import {
   namesSharepicTarget,
   sharepicEditAddressed,
 } from '../../../../routes/chat/services/sharepicEditHeuristics.js';
-import { containsInstructionMarkers } from '../../../../routes/chat/services/untrustedContent.js';
 import { documentChatIdsToSearch } from '../../../../routes/chat/services/wholeDocument.js';
 import { isWolkePhoto } from '../../../../routes/chat/services/wolkePhoto.js';
+import { containsInstructionMarkers } from '../../../../services/ai/untrustedContent.js';
 import { escapeRegExp } from '../../../../services/BaseSearchService/textUtils.js';
 import {
   McpServerRegistry,

@@ -32,8 +32,8 @@
 import { type TextFormKind, type VisualBlockKind } from '@gruenerator/contracts';
 import { hasSystemRecipe, lvIdForAgentIdentifier } from '@gruenerator/shared/agents';
 
-import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
 import { createLogger } from '../../utils/logger.js';
+import { embedUntrusted } from '../ai/untrustedContent.js';
 import {
   appendLandesverbandNote,
   getProfileLandesverbandId,

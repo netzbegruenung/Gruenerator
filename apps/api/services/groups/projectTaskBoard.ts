@@ -12,7 +12,7 @@
 import { type GroupTaskBoardResponse, type ProjectBoardTask } from '@gruenerator/contracts';
 import { boardAssigneeUserIds, getBoardDoneStatusId } from '@gruenerator/shared/utils';
 
-import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
+import { embedUntrusted } from '../ai/untrustedContent.js';
 import {
   FIELD_IDS,
   boardTypeOfContent,

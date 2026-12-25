@@ -18,10 +18,13 @@
 import { isPartialCoverage } from '@gruenerator/contracts';
 
 import { buildCitations } from '../../../../agents/langgraph/ChatGraph/nodes/citationUtils.js';
+import {
+  INSTRUCTION_HIERARCHY_RULE,
+  embedUntrusted,
+} from '../../../../services/ai/untrustedContent.js';
 import { PRIORITY_RULE, sourcePriorityPart } from '../../../../services/search/contextSummary.js';
 import { citedReferenceIds } from '../../../../services/search/SearchResultProcessor.js';
 import { applyContextCap } from '../../../../utils/contextCap.js';
-import { INSTRUCTION_HIERARCHY_RULE, embedUntrusted } from '../untrustedContent.js';
 
 import type { Citation, SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { SourceCoverage } from '@gruenerator/contracts';

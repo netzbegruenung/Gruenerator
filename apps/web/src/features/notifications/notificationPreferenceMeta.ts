@@ -19,6 +19,7 @@ import {
   CloudDownload,
   FileText,
   Flag,
+  Globe,
   Heart,
   LayoutDashboard,
   LifeBuoy,
@@ -344,6 +345,12 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     description: 'Wenn der Support auf dein Anliegen antwortet',
     icon: LifeBuoy,
     group: 'system',
+  },
+  site_domain_renewal: {
+    label: 'Domain verlängern',
+    description: 'Wenn eine gekaufte Domain deiner Website verlängert werden muss',
+    icon: Globe,
+    group: 'attention',
   },
   new_avatars: {
     label: 'Neue Avatare',
