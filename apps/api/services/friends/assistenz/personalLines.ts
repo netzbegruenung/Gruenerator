@@ -9,12 +9,9 @@
  */
 import { z } from 'zod';
 
-import {
-  embedUntrusted,
-  withInstructionHierarchy,
-} from '../../../routes/chat/services/untrustedContent.js';
 import { createLogger } from '../../../utils/logger.js';
 import { aiObject } from '../../ai/generate.js';
+import { embedUntrusted, withInstructionHierarchy } from '../../ai/untrustedContent.js';
 import { BRIEFING_LANE, BRIEFING_MODEL } from '../../briefing/model.js';
 import { berlinDay, weekdayOf } from '../../briefing/time.js';
 import { getInternalFriendPrompt } from '../../skills/internalPrompts.js';
