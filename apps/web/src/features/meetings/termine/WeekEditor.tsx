@@ -1,6 +1,6 @@
 import { formatPollDay, pollDayParts } from '@gruenerator/shared/utils';
 import { Button, cn } from '@gruenerator/ui';
-import { type KeyboardEvent, useRef, useState } from 'react';
+import { type KeyboardEvent, memo, type MouseEvent, useRef, useState } from 'react';
 import { PiCaretLeft, PiCaretRight, PiX } from 'react-icons/pi';
 
 import { useAuthStore } from '../../../stores/authStore';
@@ -32,6 +32,56 @@ const MOVES: Record<string, [row: number, column: number]> = {
 };
 const clamp = (value: number, max: number) => Math.min(Math.max(value, 0), max);
 
+/** Clicks and focus are handled by the grid, so moving through it renders two cells, not all. */
+const WeekCell = memo(function WeekCell({
+  row,
+  column,
+  label,
+  isTabStop,
+  isTaken,
+  isPast,
+  isFullHour,
+}: {
+  /** 0 is „Ganztägig“. */
+  row: number;
+  column: number;
+  label: string;
+  isTabStop: boolean;
+  isTaken: boolean;
+  isPast: boolean;
+  isFullHour: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      role="gridcell"
+      data-cell={`${row}-${column}`}
+      tabIndex={isTabStop ? 0 : -1}
+      aria-label={label}
+      aria-selected={isTaken}
+      aria-disabled={isPast && !isTaken}
+      style={{ gridColumn: column + 2, gridRow: row + HEAD_ROWS }}
+      className={cn(
+        'relative m-0 cursor-pointer rounded-none border-0 border-l border-solid border-grey-200 bg-transparent p-0 dark:border-grey-700',
+        'focus-visible:z-2 focus-visible:outline-2 focus-visible:-outline-offset-2',
+        isTaken
+          ? 'focus-visible:outline-white'
+          : 'focus-visible:outline-primary-600 dark:focus-visible:outline-primary-300',
+        !isTaken && !isPast && 'hover:bg-primary-100 dark:hover:bg-primary-900',
+        isPast && 'cursor-default bg-grey-50 dark:bg-grey-800',
+        row === 0 && 'border-y',
+        row > 1 && isFullHour && 'border-t border-t-grey-100 dark:border-t-grey-800'
+      )}
+    >
+      {row === 0 && isTaken && (
+        <span className="mx-1 flex h-[34px] items-center justify-center rounded-lg bg-primary-600 text-sm font-bold text-white">
+          Ganztägig
+        </span>
+      )}
+    </button>
+  );
+});
+
 /**
  * The week as an ARIA grid: one tab stop, arrow keys inside. Every half hour is a
  * cell. The green blocks are only painted on top; the cells below them carry the
@@ -56,6 +106,7 @@ export function WeekEditor({
   const monday = mondayOf(shown);
   const today = dayOf(new Date());
   const days = Array.from({ length: 7 }, (_, i) => dayOf(addDays(monday, i)));
+  const dayNames = days.map((day) => formatPollDay(day, locale));
   const visible = rows.filter((row) => days.includes(row.day));
   const spans = visible.flatMap((row) => spanOf(row) ?? []);
   // Dates outside the usual hours stretch the week to full hours.
@@ -73,58 +124,30 @@ export function WeekEditor({
     event.preventDefault();
     const row = clamp(activeRow + move[0], steps);
     const column = clamp(cell.column + move[1], 6);
-    setCell({ at: row === 0 ? -1 : from + (row - 1) * STEP, column });
     grid.current?.querySelector<HTMLElement>(`[data-cell="${row}-${column}"]`)?.focus();
   };
 
-  const renderCell = (row: number, column: number) => {
-    const day = days[column];
+  const cellOf = (target: EventTarget) => {
+    const id = (target as Element).closest<HTMLElement>('[data-cell]')?.dataset.cell;
+    if (!id) return null;
+    const [row, column] = id.split('-').map(Number);
+    return { row, column, at: row === 0 ? -1 : from + (row - 1) * STEP };
+  };
+  const dateAt = (row: number, column: number) => {
     const at = from + (row - 1) * STEP;
-    const own = visible.filter((r) => r.day === day);
-    const date =
-      row === 0
-        ? own.find((r) => !r.startTime)
-        : own.find((r) => {
-            const span = spanOf(r);
-            return span !== null && span.from < at + STEP && span.to > at;
-          });
-    const isPast = day < today;
-    const time = row === 0 ? 'ganztägig' : `${timeOf(at)} Uhr`;
-    return (
-      <button
-        key={column}
-        type="button"
-        role="gridcell"
-        data-cell={`${row}-${column}`}
-        tabIndex={row === activeRow && column === cell.column ? 0 : -1}
-        aria-label={`${formatPollDay(day, locale)}, ${time}`}
-        aria-selected={date !== undefined}
-        aria-disabled={isPast && !date}
-        style={{ gridColumn: column + 2, gridRow: row + HEAD_ROWS }}
-        onFocus={() => setCell({ at: row === 0 ? -1 : at, column })}
-        onClick={() => {
-          if (date) onChange(rows.filter((r) => r.key !== date.key));
-          else if (!isPast) onChange(addRow(rows, day, at, row === 0 ? 0 : duration));
-        }}
-        className={cn(
-          'relative m-0 cursor-pointer rounded-none border-0 border-l border-solid border-grey-200 bg-transparent p-0 dark:border-grey-700',
-          'focus-visible:z-2 focus-visible:outline-2 focus-visible:-outline-offset-2',
-          date
-            ? 'focus-visible:outline-white'
-            : 'focus-visible:outline-primary-600 dark:focus-visible:outline-primary-300',
-          !date && !isPast && 'hover:bg-primary-100 dark:hover:bg-primary-900',
-          isPast && 'cursor-default bg-grey-50 dark:bg-grey-800',
-          row === 0 && 'border-y',
-          row > 1 && at % 60 === 0 && 'border-t border-t-grey-100 dark:border-t-grey-800'
-        )}
-      >
-        {row === 0 && date && (
-          <span className="mx-1 flex h-[34px] items-center justify-center rounded-lg bg-primary-600 text-sm font-bold text-white">
-            Ganztägig
-          </span>
-        )}
-      </button>
-    );
+    return visible.find((r) => {
+      if (r.day !== days[column]) return false;
+      const span = spanOf(r);
+      return row === 0 ? !span : span !== null && span.from < at + STEP && span.to > at;
+    });
+  };
+  const handleClick = (event: MouseEvent) => {
+    const hit = cellOf(event.target);
+    if (!hit) return;
+    const day = days[hit.column];
+    const date = dateAt(hit.row, hit.column);
+    if (date) onChange(rows.filter((r) => r.key !== date.key));
+    else if (day >= today) onChange(addRow(rows, day, hit.at, hit.row === 0 ? 0 : duration));
   };
 
   const sunday = addDays(monday, 6);
@@ -173,6 +196,11 @@ export function WeekEditor({
           tabIndex={-1}
           aria-label="Woche"
           onKeyDown={handleKey}
+          onClick={handleClick}
+          onFocus={(event) => {
+            const hit = cellOf(event.target);
+            if (hit) setCell({ at: hit.at, column: hit.column });
+          }}
           className="grid min-w-[720px] grid-cols-[56px_repeat(7,minmax(0,1fr))] min-[700px]:min-w-[660px] lg:min-w-[760px] lg:grid-cols-[76px_repeat(7,minmax(0,1fr))]"
           style={{ gridTemplateRows: `64px 44px repeat(${steps}, ${STEP_PX}px)` }}
         >
@@ -186,7 +214,7 @@ export function WeekEditor({
                 <div
                   key={day}
                   role="columnheader"
-                  aria-label={formatPollDay(day, locale)}
+                  aria-label={dayNames[column]}
                   style={{ gridColumn: column + 2, gridRow: 1 }}
                   className="border-0 border-l border-solid border-grey-200 pt-1 text-center leading-tight dark:border-grey-700"
                 >
@@ -211,7 +239,18 @@ export function WeekEditor({
                     <span className={cn(at % 60 !== 0 && 'sr-only')}>{timeOf(at)}</span>
                   )}
                 </span>
-                {days.map((_day, column) => renderCell(row, column))}
+                {days.map((day, column) => (
+                  <WeekCell
+                    key={column}
+                    row={row}
+                    column={column}
+                    label={`${dayNames[column]}, ${row === 0 ? 'ganztägig' : `${timeOf(at)} Uhr`}`}
+                    isTabStop={row === activeRow && column === cell.column}
+                    isTaken={dateAt(row, column) !== undefined}
+                    isPast={day < today}
+                    isFullHour={at % 60 === 0}
+                  />
+                ))}
               </div>
             );
           })}

@@ -28,6 +28,19 @@ export const EMPTY_FIELDS: PollFields = {
 
 const NO_ANSWERS: ReadonlyMap<string, number> = new Map();
 
+/** The inputs keep what is typed, so a letter does not render the form and its dates again. */
+function readFields(form: HTMLFormElement): PollFields {
+  const data = new FormData(form);
+  const text = (name: keyof PollFields) => (data.get(name) as string | null) ?? '';
+  return {
+    title: text('title'),
+    description: text('description') || null,
+    location: text('location') || null,
+    closesOn: text('closesOn') || null,
+    linkAccess: data.has('linkAccess') ? 'public' : 'account',
+  };
+}
+
 function countText(rows: SlotRow[]): string {
   const problem = rowsProblem(rows);
   if (rows.length === 0) return 'Noch kein Termin';
@@ -57,7 +70,6 @@ export function PollForm({
 }) {
   const id = useId();
   const title = useRef<HTMLInputElement>(null);
-  const [fields, setFields] = useState(initialFields);
   const [rows, setRows] = useState(() => sortRows(initialRows));
   const [isTitleMissing, setTitleMissing] = useState(false);
   // Which optional field was just opened, to start typing in it.
@@ -66,7 +78,6 @@ export function PollForm({
     location: Boolean(initialFields.location),
     description: Boolean(initialFields.description),
   });
-  const set = (change: Partial<PollFields>) => setFields((now) => ({ ...now, ...change }));
   const open = (name: 'location' | 'description') => {
     setShown((now) => ({ ...now, [name]: true }));
     setOpened(name);
@@ -79,6 +90,7 @@ export function PollForm({
       onSubmit={(event) => {
         event.preventDefault();
         if (rowsProblem(rows)) return;
+        const fields = readFields(event.currentTarget);
         if (!fields.title.trim()) {
           setTitleMissing(true);
           title.current?.focus();
@@ -93,15 +105,13 @@ export function PollForm({
           <Input
             id={`${id}title`}
             ref={title}
-            value={fields.title}
+            name="title"
+            defaultValue={initialFields.title}
             maxLength={SCHEDULE_POLL_TITLE_MAX}
             placeholder="Vorstandssitzung Januar"
             aria-invalid={isTitleMissing}
             aria-describedby={isTitleMissing ? `${id}missing` : undefined}
-            onChange={(event) => {
-              set({ title: event.target.value });
-              setTitleMissing(false);
-            }}
+            onChange={() => setTitleMissing(false)}
             className={field}
           />
           {isTitleMissing && (
@@ -116,10 +126,10 @@ export function PollForm({
             <Input
               // eslint-disable-next-line jsx-a11y/no-autofocus -- the person just asked for this field
               autoFocus={opened === 'location'}
-              value={fields.location ?? ''}
+              name="location"
+              defaultValue={initialFields.location ?? ''}
               maxLength={SCHEDULE_POLL_LOCATION_MAX}
               placeholder="Geschäftsstelle oder Link zur Videokonferenz"
-              onChange={(event) => set({ location: event.target.value })}
               className={field}
             />
           </label>
@@ -130,9 +140,9 @@ export function PollForm({
             <Textarea
               // eslint-disable-next-line jsx-a11y/no-autofocus -- the person just asked for this field
               autoFocus={opened === 'description'}
-              value={fields.description ?? ''}
+              name="description"
+              defaultValue={initialFields.description ?? ''}
               maxLength={SCHEDULE_POLL_TEXT_MAX}
-              onChange={(event) => set({ description: event.target.value })}
               className={cn(field, 'h-auto min-h-20')}
             />
           </label>
@@ -167,8 +177,8 @@ export function PollForm({
               type="date"
               aria-labelledby={ids.labelledby}
               min={dayOf(new Date())}
-              value={fields.closesOn ?? ''}
-              onChange={(event) => set({ closesOn: event.target.value || null })}
+              name="closesOn"
+              defaultValue={initialFields.closesOn ?? ''}
               className={cn(field, 'w-40')}
             />
           )}
@@ -181,8 +191,8 @@ export function PollForm({
             <Switch
               aria-labelledby={ids.labelledby}
               aria-describedby={ids.describedby}
-              checked={fields.linkAccess === 'public'}
-              onCheckedChange={(isPublic) => set({ linkAccess: isPublic ? 'public' : 'account' })}
+              name="linkAccess"
+              defaultChecked={initialFields.linkAccess === 'public'}
             />
           )}
         </SettingRow>

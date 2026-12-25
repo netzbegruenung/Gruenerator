@@ -1,5 +1,6 @@
 import { formatPollDay, pollDayParts } from '@gruenerator/shared/utils';
 import { Button, Calendar, cn, Input } from '@gruenerator/ui';
+import { type Dispatch, memo, type SetStateAction } from 'react';
 import { PiPlus, PiX } from 'react-icons/pi';
 
 import { useAuthStore } from '../../../stores/authStore';
@@ -26,6 +27,43 @@ const timeField = cn(
   'w-28 min-w-0 shrink px-3 max-[699px]:px-2 max-[699px]:[&::-webkit-calendar-picker-indicator]:hidden'
 );
 
+const PollCalendar = memo(function PollCalendar({
+  days,
+  duration,
+  shown,
+  onShow,
+  onChange,
+}: {
+  /** The chosen days as one text, so a changed time leaves the calendar alone. */
+  days: string;
+  duration: Duration;
+  shown: Date;
+  onShow: (date: Date) => void;
+  onChange: Dispatch<SetStateAction<SlotRow[]>>;
+}) {
+  return (
+    <Calendar
+      mode="multiple"
+      selected={days ? days.split(',').map(dateOf) : []}
+      month={shown}
+      onMonthChange={onShow}
+      disabled={{ before: new Date() }}
+      onSelect={(_selected, date) => {
+        onChange((rows) => toggleDay(rows, dayOf(date), duration));
+        onShow(date);
+      }}
+      // Square cells: the default gap between weeks makes the grid taller than wide.
+      classNames={{
+        root: 'w-full',
+        week: 'flex w-full',
+        caption_label: 'text-widget-title select-none',
+        weekday: 'flex-1 text-sm font-normal text-muted-foreground select-none',
+      }}
+      className="bg-transparent p-0 lg:[&_td]:p-0.5 [&_button]:text-widget [&_button]:text-foreground [--cell-size:--spacing(9)] min-[360px]:[--cell-size:--spacing(10)] lg:[--cell-size:--spacing(11)]"
+    />
+  );
+});
+
 export function MonthEditor({
   rows,
   duration,
@@ -40,7 +78,7 @@ export function MonthEditor({
   shown: Date;
   answers: ReadonlyMap<string, number>;
   onShow: (date: Date) => void;
-  onChange: (rows: SlotRow[]) => void;
+  onChange: Dispatch<SetStateAction<SlotRow[]>>;
 }) {
   const locale = useAuthStore((s) => s.locale);
   const days = [...new Set(rows.map((row) => row.day))].sort();
@@ -51,24 +89,12 @@ export function MonthEditor({
   return (
     <div className="grid min-[700px]:grid-cols-[316px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]">
       <div className="border-0 border-solid border-grey-100 px-3 py-4 max-[699px]:border-b min-[700px]:border-r min-[700px]:px-4 lg:p-6 dark:border-grey-800">
-        <Calendar
-          mode="multiple"
-          selected={days.map(dateOf)}
-          month={shown}
-          onMonthChange={onShow}
-          disabled={{ before: new Date() }}
-          onSelect={(_selected, date) => {
-            onChange(toggleDay(rows, dayOf(date), duration));
-            onShow(date);
-          }}
-          // Square cells: the default gap between weeks makes the grid taller than wide.
-          classNames={{
-            root: 'w-full',
-            week: 'flex w-full',
-            caption_label: 'text-widget-title select-none',
-            weekday: 'flex-1 text-sm font-normal text-muted-foreground select-none',
-          }}
-          className="bg-transparent p-0 lg:[&_td]:p-0.5 [&_button]:text-widget [&_button]:text-foreground [--cell-size:--spacing(9)] min-[360px]:[--cell-size:--spacing(10)] lg:[--cell-size:--spacing(11)]"
+        <PollCalendar
+          days={days.join()}
+          duration={duration}
+          shown={shown}
+          onShow={onShow}
+          onChange={onChange}
         />
       </div>
       <div className="min-w-0 px-4 py-1 lg:px-6 lg:py-3">

@@ -1,5 +1,5 @@
 import { cn, ToggleGroup, ToggleGroupItem, widgetFrame } from '@gruenerator/ui';
-import { useId, useState } from 'react';
+import { type Dispatch, type SetStateAction, useId, useState } from 'react';
 
 import { MonthEditor } from './MonthEditor';
 import { dateOf, dayOf, DURATIONS, type Duration, type SlotRow } from './slots';
@@ -15,7 +15,7 @@ export function DatesEditor({
   rows: SlotRow[];
   /** How many people answered a saved date, by `rowKey`. */
   answers: ReadonlyMap<string, number>;
-  onChange: (rows: SlotRow[]) => void;
+  onChange: Dispatch<SetStateAction<SlotRow[]>>;
 }) {
   const id = useId();
   const [view, setView] = useState<'month' | 'week'>('month');

@@ -314,7 +314,10 @@ describe('the form', () => {
     const grid = screen.getByRole('grid');
     await user.click(screen.getByRole('button', { name: /next month|nächst/i }));
     const days = within(grid.isConnected ? grid : screen.getByRole('grid'));
-    await user.click(days.getAllByRole('button').find((b) => b.textContent === '15')!);
+    const day = days.getAllByRole('button').find((b) => b.textContent === '15')!;
+    await user.click(day);
+    // The calendar is updated, not rebuilt, so the keyboard stays where it was.
+    expect(day).toHaveFocus();
     expect(await screen.findByLabelText(/^Beginn am/)).toHaveValue('18:00');
     // Buttons inside the form must not send it.
     await user.click(screen.getByRole('button', { name: /^Weitere Uhrzeit am/ }));

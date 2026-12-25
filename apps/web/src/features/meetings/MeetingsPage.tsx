@@ -6,7 +6,7 @@ import {
   widgetFrame,
   WidgetNote,
 } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { PiMagnifyingGlass, PiMicrophone, PiUploadSimple } from 'react-icons/pi';
 import { useSearchParams } from 'react-router-dom';
 
@@ -22,6 +22,41 @@ import { UploadDialog } from './components/UploadDialog';
 import { MeetingsTabs } from './termine/MeetingsTabs';
 import { messageOf, useMeetings } from './useMeetings';
 
+/** Holds what is typed, so the list renders once per search and not per letter. */
+function SearchField({
+  isShown,
+  onSearch,
+}: {
+  /** On a phone the field stays hidden until asked for. */
+  isShown: boolean;
+  onSearch: (search: string) => void;
+}) {
+  const [term, setTerm] = useState('');
+  const search = useDebounce(term.trim(), 250);
+  useEffect(() => onSearch(search), [search, onSearch]);
+
+  return (
+    <div
+      role="search"
+      className={cn(
+        'mb-6 flex h-11 items-center gap-3 rounded-full border border-grey-300 px-6 max-md:px-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600 dark:border-grey-600',
+        !isShown && !term && 'max-md:hidden'
+      )}
+    >
+      <PiMagnifyingGlass aria-hidden className="size-5 shrink-0 text-muted-foreground" />
+      <input
+        type="search"
+        aria-label="Meetings durchsuchen"
+        placeholder="Thema, Person oder Zitat suchen …"
+        maxLength={200}
+        value={term}
+        onChange={(event) => setTerm(event.target.value)}
+        className="h-full min-w-0 flex-1 border-none bg-transparent font-[inherit] text-widget text-foreground outline-none pointer-coarse:text-base"
+      />
+    </div>
+  );
+}
+
 function MeetingsPage() {
   // In the address, so the shortcut and the recording pill can open the dialog.
   const [params, setParams] = useSearchParams();
@@ -29,9 +64,8 @@ function MeetingsPage() {
   const setRecordOpen = (isOpen: boolean) =>
     setParams(isOpen ? { aufnehmen: '1' } : {}, { replace: true });
   const [upload, setUpload] = useState<{ recordingId: string | null } | null>(null);
-  const [term, setTerm] = useState('');
+  const [search, setSearch] = useState('');
   const [isSearchShown, setIsSearchShown] = useState(false);
-  const search = useDebounce(term.trim(), 250);
   const { data: meetings, error, isPending, refetch } = useMeetings(search);
   useAnnouncement(search && meetings ? `${meetings.length} Treffer` : '');
 
@@ -72,24 +106,7 @@ function MeetingsPage() {
 
       <MeetingsTabs current="/meetings" />
 
-      <div
-        role="search"
-        className={cn(
-          'mb-6 flex h-11 items-center gap-3 rounded-full border border-grey-300 px-6 max-md:px-5 focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600 dark:border-grey-600',
-          !isSearchShown && !term && 'max-md:hidden'
-        )}
-      >
-        <PiMagnifyingGlass aria-hidden className="size-5 shrink-0 text-muted-foreground" />
-        <input
-          type="search"
-          aria-label="Meetings durchsuchen"
-          placeholder="Thema, Person oder Zitat suchen …"
-          maxLength={200}
-          value={term}
-          onChange={(event) => setTerm(event.target.value)}
-          className="h-full min-w-0 flex-1 border-none bg-transparent font-[inherit] text-widget text-foreground outline-none pointer-coarse:text-base"
-        />
-      </div>
+      <SearchField isShown={isSearchShown} onSearch={setSearch} />
 
       <PendingRecordings />
 
