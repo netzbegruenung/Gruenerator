@@ -91,6 +91,17 @@ export interface DecidedApprovalPill {
 }
 
 /**
+ * Id der Ergebniskarte eines live freigegebenen Aufrufs. In der pausierten
+ * Nachricht trägt die Freigabekarte die toolCallId des Aufrufs, und assistant-ui
+ * hängt die Fortsetzung an diese Nachricht an — eine zweite Karte mit derselben
+ * Id risse sie mit „Duplicate key toolCallId-…" ab. Nach dem Reload ist es
+ * umgekehrt (Pille `__approval`, Karte mit der echten Id).
+ */
+export function approvedRunCardId(toolCallId: string): string {
+  return `${toolCallId}__run`;
+}
+
+/**
  * Entschiedene Freigaben → die eingeklappten Pillen („Tabelle auswerten ·
  * Erlaubt"), die live über der Karte des Aufrufs standen, je toolCallId des
  * Aufrufs. Eigene Id, weil der ausgeführte Aufruf dieselbe toolCallId als Karte
@@ -135,7 +146,8 @@ export function decidedApprovalPills(
 const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: string }> = {
   tabelle_auswerten: {
     title: 'Tabelle auswerten',
-    description: 'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus.',
+    description:
+      'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus – in der App auf einem Server von Melious (EU), dorthin geht dann auch die Tabelle.',
   },
   nuudel_umfrage_anlegen: {
     title: 'nuudel-Umfrage anlegen',
@@ -151,6 +163,36 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     title: 'nuudel-Umfrage löschen',
     description:
       'Löscht deine Umfrage auf nuudel.digitalcourage.de endgültig, samt aller Antworten. Der Teilnahme-Link funktioniert danach nicht mehr.',
+  },
+  site_neu_aufbauen: {
+    title: 'Startseite neu aufbauen',
+    description:
+      'Ersetzt Titel, Spruch und alle Blöcke der Startseite durch einen neuen Entwurf aus deiner Beschreibung. Unterseiten und Impressum bleiben. Danach kannst du es unter der Antwort zurücknehmen.',
+  },
+  site_veroeffentlichen: {
+    title: 'Website veröffentlichen',
+    description:
+      'Stellt den aktuellen Entwurf deiner Website öffentlich unter grsites.de ins Netz, oder nimmt sie offline. Alle mit dem Link sehen danach diesen Stand.',
+  },
+  blog_artikel_veroeffentlichen: {
+    title: 'Artikel veröffentlichen',
+    description:
+      'Stellt den Artikel mit seinem aktuellen Stand in den Blog deiner Website, oder nimmt ihn offline. Sobald die Website online ist, sehen ihn alle.',
+  },
+  blog_artikel_loeschen: {
+    title: 'Artikel löschen',
+    description:
+      'Legt den Artikel in den Papierkorb; ein veröffentlichter ist sofort offline. Im Papierkorb lässt er sich 30 Tage lang wiederherstellen.',
+  },
+  chatbot_einrichten: {
+    title: 'Chatbot einrichten',
+    description:
+      'Richtet den Chatbot deiner Website ein oder ändert ihn. Alles in den freigegebenen Notebooks kann Besucher*innen als Quelle gezeigt werden, sobald die Website online ist.',
+  },
+  chatbot_entfernen: {
+    title: 'Chatbot entfernen',
+    description:
+      'Entfernt den Chatbot deiner Website samt Einstellungen und Zählern. Knopf und Chat-Seite sind sofort weg.',
   },
 };
 

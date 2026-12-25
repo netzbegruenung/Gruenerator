@@ -46,6 +46,15 @@ export interface RoleRef {
 /** Schlusszeile: Register für die Pfade, die keinen Tool-Block anhängen. */
 const REGISTER_LINE = 'Schreibe auf Deutsch, in der Du-Form, mit Genderstern.';
 
+/**
+ * Der Kontext sagt, für wen geschrieben wird — er grenzt keine Themen ein.
+ * Ohne diesen Satz las Gemma „Dein Kontext: Land Berlin" als Widerspruch zu
+ * einem Auftrag über Freiburg und fragte per `ask_human` nach, statt zu
+ * schreiben (#6653).
+ */
+const CONTEXT_SCOPE_NOTE =
+  'Er bestimmt Absender und Blickwinkel, nicht die Themen: Aufträge zu anderen Orten, Regionen oder Ebenen sind normal und kein Grund für eine Rückfrage.';
+
 function buildContextLine(role: UserRole, ebeneLabel: string): string {
   const parts: string[] = [];
   if (role.gliederung) parts.push(`${ebeneLabel} ${role.gliederung}`);
@@ -53,7 +62,7 @@ function buildContextLine(role: UserRole, ebeneLabel: string): string {
   if (role.bundesland) parts.push(role.bundesland);
   const office = mdbOfficeContext(role);
   if (office) parts.push(office);
-  return parts.length > 0 ? `Dein Kontext: ${parts.join(', ')}.` : '';
+  return parts.length > 0 ? `Dein Kontext: ${parts.join(', ')}. ${CONTEXT_SCOPE_NOTE}` : '';
 }
 
 /**

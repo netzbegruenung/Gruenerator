@@ -32,6 +32,7 @@ import {
   clockTimes,
   orderedTime,
   calendarDays,
+  datedDays,
   POINTS_TO_ACTION,
   addresseeInBrief,
   unbackedDirections,
@@ -316,6 +317,20 @@ export function validateDraft(
   const givenDigits = new Set((given.match(NUMBER) ?? []).map(digits));
   // A share may also come spelled out; only its own numbers may use that.
   const givenShare = new Set([...givenDigits, ...spelledNumbers(given)]);
+  // A date the brief spells out („3. Februar") may come shortened („3.2.", „03.02.2027"):
+  // digits alone would read 32 (#6731). Only here — diagrams and shares keep givenDigits.
+  // The date needs its closing dot or a year, so a decimal like „1.2 Prozent" stays a
+  // number; a year must stand with that very date in the brief.
+  const givenDays = calendarDays(given);
+  const givenDated = datedDays(given);
+  const isGivenDate = (text: string, at: number, n: string) => {
+    const date = /^(\d{1,2})\.(\d{1,2})(?:\.(\d{4}|\d{2}))?$/.exec(n);
+    if (!date) return false;
+    const day = `${Number(date[1])}.${Number(date[2])}`;
+    const year = date[3];
+    if (!year) return text[at + n.length] === '.' && givenDays.has(day);
+    return givenDated.has(`${day}.${year.length === 2 ? `20${year}` : year}`);
+  };
   const givenPercent = /%|prozent/i.test(given);
   const briefWords = [...new Set(wordsOf(given))];
   base.value.slides.forEach((slide, s) => {
@@ -521,7 +536,9 @@ export function validateDraft(
         );
       }
       const known = shareTitles.has(text) ? givenShare : givenDigits;
-      const invented = (text.match(NUMBER) ?? []).filter((n) => !known.has(digits(n)));
+      const invented = [...text.matchAll(NUMBER)]
+        .filter((m) => !known.has(digits(m[0])) && !isGivenDate(text, m.index, m[0]))
+        .map((m) => m[0]);
       if (invented.length) {
         errors.push(
           `${where}"${text}" nennt ${invented.join(', ')} – diese Zahl steht nicht im Auftrag. Ohne Zahl formulieren.`

@@ -2,6 +2,7 @@
 import { isRichTextDocEmpty } from '@gruenerator/contracts';
 
 import {
+  blockField,
   CONTAINER,
   editableText,
   innerId,
@@ -21,11 +22,20 @@ export function ThemesSection({ ctx, place }: { ctx: SectionContext; place: Plac
   const cardGround = ground === 'paper' ? 'surface' : 'paper';
   const themes = block.items;
   const listField = `blocks.${block.id}`;
+  const titleField = blockField(block, 'title');
+  const title = block.title?.trim() || copy.themesHeading;
 
   return (
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={`${CONTAINER} site:mb-8`}>
-        <SectionHeading id={`${anchor}-titel`}>{copy.themesHeading}</SectionHeading>
+        <SectionHeading
+          id={`${anchor}-titel`}
+          // Only the editor marks the field: the public page stays as it was.
+          {...(ctx.edit ? { field: titleField } : {})}
+          bar={block.headingBar}
+        >
+          {editableText(ctx, titleField, copy.themesHeading, title)}
+        </SectionHeading>
       </div>
       {themes.length === 0 ? (
         <div className={CONTAINER}>
@@ -40,7 +50,7 @@ export function ThemesSection({ ctx, place }: { ctx: SectionContext; place: Plac
         >
           <ul
             data-field={listField}
-            className="site:grid site:w-max site:auto-cols-[85vw] site:grid-flow-col site:gap-6 site:px-gutter site:md:auto-cols-[42vw] site:lg:w-auto site:lg:grid-flow-row site:lg:grid-cols-3 site:lg:gap-8 site:lg:px-0"
+            className={`site:grid site:w-max site:auto-cols-[85vw] site:grid-flow-col site:gap-6 site:px-gutter site:md:auto-cols-[42vw] site:lg:w-auto site:lg:grid-flow-row ${block.columns === 2 ? 'site:lg:grid-cols-2' : 'site:lg:grid-cols-3'} site:lg:gap-8 site:lg:px-0`}
           >
             {themes.map((theme, i) => {
               const titleId = innerId(place, `thema-${i + 1}-titel`);
@@ -54,7 +64,7 @@ export function ThemesSection({ ctx, place }: { ctx: SectionContext; place: Plac
                   >
                     <SiteImage
                       url={theme.imageUrl}
-                      slot="card"
+                      slot={block.columns === 2 ? 'cardHalf' : 'card'}
                       field={itemField(block, theme.id, 'imageUrl')}
                       focus={theme.imageFocus}
                       className="site:aspect-[16/10]"

@@ -17,3 +17,15 @@ export function awaitingConfirmation(
 
 export const CONFIRM_PENDING_HINT =
   'Noch NICHT ausgeführt: die Person sieht dafür eine Bestätigungskarte und klickt selbst. Schreib nicht, dass es erledigt ist, sondern dass die Karte zur Bestätigung bereitliegt.';
+
+/**
+ * Steht hinter diesem Ergebnis eine Karte? `needsConfirmation` allein sagt das
+ * nicht: auch die Rückfragen im Text (`confirmGate`) tragen es.
+ */
+export function awaitsCardClick(result: Record<string, unknown> | undefined): boolean {
+  return (
+    result?.needsConfirmation === true &&
+    typeof result.note === 'string' &&
+    result.note.endsWith(CONFIRM_PENDING_HINT)
+  );
+}

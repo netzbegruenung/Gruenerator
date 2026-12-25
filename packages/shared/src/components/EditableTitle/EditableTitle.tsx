@@ -23,7 +23,16 @@ interface EditableTitleProps {
   placeholder?: string;
   as?: 'h1' | 'h2' | 'h3' | 'span' | 'div';
   activateOn?: 'click' | 'doubleClick';
+  /**
+   * doubleClick mode only: what a single click on the title does, e.g. open a
+   * card. Runs after the double-click window, so a double click renames
+   * instead of doing both.
+   */
+  onSingleClick?: () => void;
 }
+
+/** How long a single click waits for a second one before it counts as single. */
+const SINGLE_CLICK_DELAY_MS = 250;
 
 export const EditableTitle = forwardRef<EditableTitleHandle, EditableTitleProps>(
   function EditableTitle(
@@ -38,12 +47,21 @@ export const EditableTitle = forwardRef<EditableTitleHandle, EditableTitleProps>
       placeholder = 'Unbenannt',
       as = 'h1',
       activateOn = 'click',
+      onSingleClick,
     },
     ref
   ) {
     const [isEditing, setIsEditing] = useState(false);
     const [editValue, setEditValue] = useState(title);
     const committedRef = useRef(false);
+    const singleClickTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+    const clearSingleClick = useCallback(() => {
+      if (singleClickTimer.current !== null) clearTimeout(singleClickTimer.current);
+      singleClickTimer.current = null;
+    }, []);
+
+    useEffect(() => clearSingleClick, [clearSingleClick]);
 
     useEffect(() => {
       setEditValue(title);
@@ -116,16 +134,28 @@ export const EditableTitle = forwardRef<EditableTitleHandle, EditableTitleProps>
         ? `${className ?? ''} ${editableClassName}`.trim()
         : className;
 
-    // In doubleClick mode the title owns its clicks: a single click is swallowed
-    // so it never reaches a parent handler (e.g. a card's open-detail onClick),
-    // and a double click enters edit mode.
+    // In doubleClick mode the title owns its clicks: they never reach a parent
+    // handler (e.g. a card's open-detail onClick), a double click enters edit
+    // mode, and a single click runs onSingleClick once the double-click window
+    // has passed. Without onSingleClick a single click on the title did nothing,
+    // and on a Kanban card the title is most of what there is to click.
     const activationHandlers = !canEditTitle
       ? {}
       : activateOn === 'doubleClick'
         ? {
-            onClick: (e: React.MouseEvent) => e.stopPropagation(),
+            onClick: (e: React.MouseEvent) => {
+              e.stopPropagation();
+              clearSingleClick();
+              if (onSingleClick && e.detail <= 1) {
+                singleClickTimer.current = setTimeout(() => {
+                  singleClickTimer.current = null;
+                  onSingleClick();
+                }, SINGLE_CLICK_DELAY_MS);
+              }
+            },
             onDoubleClick: (e: React.MouseEvent) => {
               e.stopPropagation();
+              clearSingleClick();
               startEdit();
             },
           }

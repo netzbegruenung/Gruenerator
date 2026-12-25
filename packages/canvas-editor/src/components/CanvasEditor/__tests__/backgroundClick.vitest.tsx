@@ -6,10 +6,11 @@
  */
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import Konva from 'konva';
-import type React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CanvasEditor } from '../index';
+
+import type React from 'react';
 
 // Der Upload-Provider zieht react-query mit einer zweiten React-Kopie herein.
 vi.mock('@ggraphic/editor/internal/sidebar/UserUploadsProvider', () => ({
@@ -87,7 +88,7 @@ describe('Klick auf den Hintergrund', () => {
 
     await click(plane(stage));
 
-    expect(await screen.findByLabelText('Farbpalette öffnen')).toBeInTheDocument();
+    expect(await screen.findByLabelText('Farbe ändern')).toBeInTheDocument();
     expect(screen.getByLabelText('Bild (Hintergrundbild)')).toBeInTheDocument();
     expect(screen.queryByTitle('Ebene nach oben')).toBeNull();
     expect(screen.queryByLabelText('Duplizieren (Strg+D)')).toBeNull();
@@ -97,7 +98,7 @@ describe('Klick auf den Hintergrund', () => {
     const stage = await renderPage();
     await click(plane(stage));
     await act(async () => {
-      screen.getByLabelText('Farbpalette öffnen').click();
+      screen.getByLabelText('Farbe ändern').click();
     });
     await act(async () => {
       screen.getByTitle('Sand').click();
@@ -111,6 +112,6 @@ describe('Klick auf den Hintergrund', () => {
     await act(async () => {
       fireEvent.click(screen.getByLabelText('Auswahl aufheben (Esc)'));
     });
-    expect(screen.queryByLabelText('Farbpalette öffnen')).toBeNull();
+    expect(screen.queryByLabelText('Farbe ändern')).toBeNull();
   });
 });

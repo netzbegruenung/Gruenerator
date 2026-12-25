@@ -1,12 +1,14 @@
 import {
   useAgentStore,
-  AUTO_MODEL_ID,
-  AUTO_MODEL_OPTION,
+  animalForModel,
+  animalSvgXml,
+  visibleModelAnimals,
   COMPOSER_MODES,
   COMPOSER_MODES_TITLE,
   visibleComposerModels,
   SEARCH_DEPTHS,
   showsSearchDepth,
+  reasoningForModel,
   quickSkillMentionables,
   functionMentionables,
   connectorMentionables,
@@ -21,7 +23,7 @@ import {
 } from '@gruenerator/chat';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
-import { memo, useCallback, useRef, useState, type ReactNode } from 'react';
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   View,
   Text,
@@ -31,10 +33,12 @@ import {
   Switch,
   useColorScheme,
 } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 import { useShallow } from 'zustand/shallow';
 
 import { useUserLibrary } from '../../hooks/agents/useUserLibrary';
 import { useEnabledModelIds } from '../../hooks/useEnabledModelIds';
+import { useReasoningSettings } from '../../hooks/useReasoningSettings';
 import { useTheme } from '../../hooks/useTheme';
 import { spacing, borderRadius, chatType, colors, HEADING_FONT_BOLD } from '../../theme';
 import { route } from '../../types/routes';
@@ -61,7 +65,7 @@ const DEPTH_ICONS: Record<SearchDepthIconKey, IoniconsIconName> = {
 };
 
 /** Which detail list the sheet is showing; `null` is the root. */
-type Detail = 'mode' | 'skills' | 'functions' | 'depth' | 'model' | 'connectors';
+type Detail = 'mode' | 'skills' | 'functions' | 'depth' | 'model' | 'reasoning' | 'connectors';
 
 const DETAIL_TITLES: Record<Detail, string> = {
   mode: COMPOSER_MODES_TITLE,
@@ -69,6 +73,7 @@ const DETAIL_TITLES: Record<Detail, string> = {
   functions: 'Funktionen',
   depth: 'Recherchetiefe',
   model: 'Modell',
+  reasoning: 'Nachdenken',
   connectors: 'Konnektoren',
 };
 
@@ -157,12 +162,16 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
   const skills = quickSkillMentionables(favorites);
   const functions = functionMentionables();
 
+  // Modellauswahl mit Tieren, wie im Web: ein Tier ist eine Lane.
   const enabledModelIds = useEnabledModelIds();
-  const models = visibleComposerModels(enabledModelIds);
-  const activeModel =
-    !selectedModel || selectedModel === AUTO_MODEL_ID
-      ? AUTO_MODEL_OPTION.name
-      : (models.find((m) => m.id === selectedModel)?.name ?? AUTO_MODEL_OPTION.name);
+  const animals = useMemo(
+    () =>
+      visibleModelAnimals(new Set<string>(visibleComposerModels(enabledModelIds).map((m) => m.id))),
+    [enabledModelIds]
+  );
+  const activeAnimal = animalForModel(animals, selectedModel);
+  const { settings: reasoningSettings, save: saveReasoning } = useReasoningSettings(visible);
+  const reasoning = reasoningSettings && reasoningForModel(activeAnimal.modelId, reasoningSettings);
   const activeDepth = SEARCH_DEPTHS.find((d) => d.mode === searchMode) ?? SEARCH_DEPTHS[0];
   // Web disables "Eigener Chat" without a custom prompt to fall back on; mobile
   // never populates one (`useUserProfileStore` is hydrated web-only), so the
@@ -297,22 +306,42 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
       ));
     }
     if (detail === 'model') {
-      const options = [AUTO_MODEL_OPTION, ...models];
-      return options.map((model, i) => (
+      return animals.map((animal, i) => (
         <ListRow
-          key={model.id}
-          icon={model.id === AUTO_MODEL_ID ? 'sparkles-outline' : 'hardware-chip-outline'}
-          title={model.name}
-          {...(model.id === AUTO_MODEL_ID && {
-            titleBadge: AUTO_MODEL_OPTION.recommendedLabel,
-          })}
-          value={model.description}
+          key={animal.id}
+          {...(animal.figure
+            ? {
+                leading: (
+                  <View style={styles.animal}>
+                    <SvgXml xml={animalSvgXml(animal.figure)} width={44} height={44} />
+                  </View>
+                ),
+              }
+            : { icon: 'hardware-chip-outline' as const })}
+          title={animal.name}
           onPress={() => {
-            setSelectedModel(model.id);
+            setSelectedModel(animal.modelId);
             setDetail(null);
           }}
-          selected={(selectedModel ?? AUTO_MODEL_ID) === model.id}
-          last={i === options.length - 1}
+          selected={activeAnimal.id === animal.id}
+          last={i === animals.length - 1}
+        />
+      ));
+    }
+    if (detail === 'reasoning' && reasoning) {
+      return reasoning.levels.map((level, i) => (
+        <ListRow
+          key={level.value}
+          icon="bulb-outline"
+          title={level.label}
+          {...(level.recommended ? { titleBadge: 'Empfohlen' } : {})}
+          value={level.description}
+          onPress={() => {
+            saveReasoning(reasoning.key, level.value);
+            setDetail(null);
+          }}
+          selected={reasoning.level?.value === level.value}
+          last={i === reasoning.levels.length - 1}
         />
       ));
     }
@@ -428,10 +457,20 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
               <ListRow
                 icon="hardware-chip-outline"
                 title="Modell"
-                value={activeModel}
+                value={activeAnimal.name}
                 onPress={() => setDetail('model')}
-                last
+                last={!reasoning}
               />
+              {reasoning && (
+                <ListRow
+                  icon="bulb-outline"
+                  title="Nachdenken"
+                  value={reasoning.level?.label ?? 'Aus'}
+                  disabled={!reasoning.level}
+                  onPress={() => setDetail('reasoning')}
+                  last
+                />
+              )}
             </ListGroup>
 
             {connectors.length > 0 && (
@@ -464,7 +503,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
                       // sein Pressable ab (`disabled={disabled || !onPress}`) und die
                       // Zeile meldet sich nicht mehr als Button, obwohl ihr eigentliches
                       // Bedienelement ein Schalter ist. Dasselbe Muster wie bei jeder
-                      // Switch-Zeile in SettingsSheet.tsx.
+                      // Switch-Zeile der Einstellungen (SettingsScreen.tsx).
                       accessory={
                         <Switch
                           value={enabledTools[tool.key] !== false}
@@ -497,6 +536,8 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
 });
 
 const styles = StyleSheet.create({
+  // Das Tier steht frei im Platz des Badge-Kreises, ohne Grund dahinter.
+  animal: { width: 44, height: 44 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',

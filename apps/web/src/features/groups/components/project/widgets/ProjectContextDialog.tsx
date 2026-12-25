@@ -7,15 +7,14 @@ import {
 import {
   cn,
   Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogTitle,
+  DialogFrame,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
+  WidgetNote,
 } from '@gruenerator/ui';
 import { type ReactNode, useState } from 'react';
-import { PiDotsThree, PiMagnifyingGlass, PiX } from 'react-icons/pi';
+import { PiDotsThree, PiMagnifyingGlass } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
 import { FEED_KIND_ICONS, feedItemHref } from '../../../config/groupFeedPresentation';
@@ -57,61 +56,52 @@ export function ProjectContextDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent
-        showCloseButton={false}
-        className="flex max-h-[85dvh] flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl sm:rounded-[24px]"
+      <DialogFrame
+        title="Kontext"
+        description="Dateien, Docs und Notebooks, die Chats im Projekt nutzen."
+        hideDescription
+        actions={
+          <>
+            {query === null ? (
+              <button
+                type="button"
+                onClick={() => setQuery('')}
+                aria-label="Kontext durchsuchen"
+                className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border-none bg-transparent text-foreground hover:bg-muted"
+              >
+                <PiMagnifyingGlass aria-hidden className="size-5" />
+              </button>
+            ) : (
+              <input
+                type="search"
+                // Der Knopf davor ist eben verschwunden: der Fokus muss ins Feld.
+                // eslint-disable-next-line jsx-a11y/no-autofocus
+                autoFocus
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Escape' && query) {
+                    e.stopPropagation();
+                    setQuery('');
+                  }
+                }}
+                aria-label="Kontext durchsuchen"
+                placeholder="Suchen"
+                className="h-9 w-44 min-w-0 rounded-[10px] border border-grey-200 bg-card px-2.5 text-sm text-foreground dark:border-grey-700"
+              />
+            )}
+            {addMenu}
+          </>
+        }
+        className="sm:max-w-3xl"
       >
-        <div className="flex items-center gap-xs px-lg pt-lg pb-sm">
-          <DialogTitle className="m-0 min-w-0 flex-1 text-2xl font-semibold">Kontext</DialogTitle>
-          <DialogDescription className="sr-only">
-            Dateien, Docs und Notebooks, die Chats im Projekt nutzen.
-          </DialogDescription>
-          {query === null ? (
-            <button
-              type="button"
-              onClick={() => setQuery('')}
-              aria-label="Kontext durchsuchen"
-              className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border-none bg-transparent text-foreground hover:bg-muted"
-            >
-              <PiMagnifyingGlass aria-hidden className="size-5" />
-            </button>
-          ) : (
-            <input
-              type="search"
-              // Der Knopf davor ist eben verschwunden: der Fokus muss ins Feld.
-              // eslint-disable-next-line jsx-a11y/no-autofocus
-              autoFocus
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Escape' && query) {
-                  e.stopPropagation();
-                  setQuery('');
-                }
-              }}
-              aria-label="Kontext durchsuchen"
-              placeholder="Suchen"
-              className="h-9 w-44 min-w-0 rounded-[10px] border border-grey-200 bg-card px-2.5 text-sm text-foreground dark:border-grey-700"
-            />
-          )}
-          {addMenu}
-          <button
-            type="button"
-            onClick={() => onOpenChange(false)}
-            aria-label="Schließen"
-            className="grid size-9 shrink-0 cursor-pointer place-items-center rounded-[10px] border-none bg-transparent text-foreground hover:bg-muted"
-          >
-            <PiX aria-hidden className="size-5" />
-          </button>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto px-md">
+        <div className="-mx-2">
           {shown.length === 0 ? (
-            <p className="m-0 py-xl text-center text-[15px] text-muted-foreground">
+            <WidgetNote className="py-xl text-center">
               {q ? 'Nichts gefunden.' : 'Noch kein Kontext im Projekt.'}
-            </p>
+            </WidgetNote>
           ) : (
-            <table className="w-full border-collapse text-[15px]">
+            <table className="w-full border-collapse text-widget">
               <thead>
                 <tr className="border-b border-grey-200 text-left text-sm text-muted-foreground dark:border-grey-700">
                   <th scope="col" className="px-sm py-2 font-normal">
@@ -137,11 +127,11 @@ export function ProjectContextDialog({
           )}
         </div>
 
-        <p className="m-0 px-lg pt-sm pb-lg text-sm text-muted-foreground">
+        <p className="m-0 text-sm text-muted-foreground">
           {items.length === 1 ? '1 Eintrag' : `${items.length} Einträge`}
           {searchTotal > 0 && ` · ${searchable} von ${searchTotal} durchsuchbar`}
         </p>
-      </DialogContent>
+      </DialogFrame>
     </Dialog>
   );
 }
@@ -173,7 +163,7 @@ function ContextRow({ item, actions }: { item: GroupFeedItem; actions: ShareActi
   const nameCls = 'flex min-w-0 items-center gap-2.5 text-foreground no-underline';
   return (
     <tr className="group/row border-b border-grey-100 hover:bg-background-alt dark:border-grey-800">
-      <td className="max-w-0 px-sm py-3">
+      <td className="w-full max-w-0 px-sm py-3">
         {href ? (
           <Link to={href} className={cn(nameCls, 'hover:underline')}>
             {name}

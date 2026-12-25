@@ -182,9 +182,6 @@ export const SYSTEM_NOTEBOOKS: NotebookConfigEntry[] = ALL_SYSTEM_NOTEBOOKS.filt
 
 const isNotebookEnabled = (nb: NotebookConfigEntry): boolean => nb.enabled !== false;
 
-export const getOrderedNotebooks = (): NotebookConfigEntry[] =>
-  SYSTEM_NOTEBOOKS.filter(isNotebookEnabled).sort((a, b) => a.order - b.order);
-
 /**
  * Direct-link resolution: `hidden` still resolves, `blocked` does not. Mirrors
  * the backend gate in `apps/api/config/notebookCollectionMap.ts`, which lets an
@@ -208,49 +205,3 @@ export const getNotebookByPath = (path: string): NotebookConfigEntry | undefined
   ALL_SYSTEM_NOTEBOOKS.find(
     (nb) => nb.path === path && isNotebookResolvableIn(nb.id, CURRENT_INSTANCE)
   );
-
-export const getNotebooksByCategory = (category: NotebookCategory): NotebookConfigEntry[] =>
-  SYSTEM_NOTEBOOKS.filter((nb) => isNotebookEnabled(nb) && nb.category === category).sort(
-    (a, b) => a.order - b.order
-  );
-
-/**
- * Audience gate mirroring `getNotebooksForAudience` in the shared registry:
- * a notebook is visible when tagged for the viewer's locale or for `all`.
- * Category-based grouping (`landesebene`, `oesterreich`, …) decides *where* a
- * notebook renders; this decides *whether* it renders for the viewer at all.
- */
-export const isNotebookVisibleForLocale = (
-  nb: NotebookConfigEntry,
-  locale: Exclude<NotebookAudience, 'all'>
-): boolean => nb.audience === 'all' || nb.audience === locale;
-
-export const getGermanNotebooks = (): NotebookConfigEntry[] =>
-  SYSTEM_NOTEBOOKS.filter(
-    (nb) =>
-      isNotebookEnabled(nb) &&
-      (nb.category === 'bundesebene' ||
-        nb.category === 'landesebene' ||
-        nb.category === 'parlamente')
-  ).sort((a, b) => a.order - b.order);
-
-export const getAustrianNotebooks = (): NotebookConfigEntry[] =>
-  getNotebooksByCategory('oesterreich');
-
-/**
- * Reverse-map: agent identifier → notebooks whose `defaultAgent` points at it.
- * Iterates SYSTEM_NOTEBOOKS (not getOrderedNotebooks) so disabled-but-routable
- * notebooks like Schleswig-Holstein still produce an entry. Map key is `string`
- * (not `SystemAgentId`) so callers can look up by arbitrary agent identifiers —
- * population side is already typed via `NotebookConfigEntry.defaultAgent`.
- */
-export const getNotebooksByDefaultAgent = (): ReadonlyMap<string, NotebookConfigEntry[]> => {
-  const map = new Map<string, NotebookConfigEntry[]>();
-  for (const nb of SYSTEM_NOTEBOOKS) {
-    if (!nb.defaultAgent) continue;
-    const list = map.get(nb.defaultAgent) ?? [];
-    list.push(nb);
-    map.set(nb.defaultAgent, list);
-  }
-  return map;
-};

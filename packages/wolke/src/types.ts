@@ -8,6 +8,13 @@ export interface ShareLink {
   is_active?: boolean;
   /** Die Freigabe ist passwortgeschützt; das Passwort selbst bleibt auf dem Server. */
   has_password?: boolean;
+  /** MCP-Clients (Claude, ChatGPT …) dürfen diese Freigabe lesen. Standard aus. */
+  mcp_enabled?: boolean;
+  /**
+   * Der Grünerator darf hier ablegen, umbenennen und verschieben (nie löschen).
+   * Standard aus; braucht einen Freigabe-Link mit „Bearbeiten erlauben".
+   */
+  write_enabled?: boolean;
   created_at?: string;
   updated_at?: string;
   display_name?: string;
@@ -24,6 +31,8 @@ export interface WolkeFileItem {
   fileExtension: string;
   isSupported: boolean;
   sizeFormatted: string;
+  /** Nur Ordner: Zahl der Einträge direkt darin, sofern die Wolke sie nennt. */
+  itemCount?: number;
   lastModifiedFormatted?: string;
 }
 
@@ -34,12 +43,17 @@ export type ConnectionErrorCode =
   | 'forbidden'
   | 'file_drop'
   | 'file_share'
+  | 'no_write_permission'
   | 'unknown';
 
 export interface ConnectionTestResult {
   success: boolean;
   message?: string;
   errorCode?: ConnectionErrorCode;
+  /** Erlaubt der Link „Bearbeiten"? `null`: die Wolke sagt es nicht. */
+  canWrite?: boolean | null;
+  /** Name des freigegebenen Ordners, sofern die Wolke ihn nennt. */
+  folderName?: string | null;
 }
 
 export interface ShareLinkValidationResult {

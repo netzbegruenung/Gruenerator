@@ -6,7 +6,7 @@ import { createLogger } from '../../utils/logger.js';
 
 import {
   renderBoardNotificationTemplate,
-  renderContentDeliveryTemplate,
+  renderContentSyncFindingsTemplate,
   renderContentSyncTemplate,
   renderDocumentNotificationTemplate,
   renderDocumentShareTemplate,
@@ -14,7 +14,7 @@ import {
   renderGroupInviteTemplate,
   renderLvSyncNotificationTemplate,
   type BoardNotificationTemplateParams,
-  type ContentDeliveryTemplateParams,
+  type ContentSyncFindingsTemplateParams,
   type ContentSyncTemplateParams,
   type DocumentNotificationTemplateParams,
   type DocumentShareTemplateParams,
@@ -246,41 +246,6 @@ export async function sendGroupInviteEmail(params: GroupInviteEmailParams): Prom
   });
 }
 
-export interface ContentDeliveryEmailParams {
-  recipientEmail: string;
-  recipientName?: string;
-  contentTitle: string;
-  contentDescription?: string;
-  attachment?: {
-    filename: string;
-    content: Buffer;
-    contentType: string;
-  };
-}
-
-export async function sendContentDeliveryEmail(
-  params: ContentDeliveryEmailParams
-): Promise<boolean> {
-  if (!isConfigured()) return false;
-
-  const templateParams: ContentDeliveryTemplateParams = {
-    ...(params.recipientName && { recipientName: params.recipientName }),
-    contentTitle: params.contentTitle,
-    ...(params.contentDescription && { contentDescription: params.contentDescription }),
-    hasAttachment: !!params.attachment,
-  };
-
-  const { html, text } = renderContentDeliveryTemplate(templateParams);
-
-  return sendEmail({
-    to: params.recipientEmail,
-    subject: `${params.contentTitle} — ${BRAND.name}`,
-    html,
-    text,
-    ...(params.attachment && { attachments: [params.attachment] }),
-  });
-}
-
 export async function sendContentSyncEmail(
   to: string,
   params: ContentSyncTemplateParams
@@ -293,6 +258,22 @@ export async function sendContentSyncEmail(
   const subject = hasFailures
     ? `${icon} Content Sync: ${params.totals.failed}/${params.totals.sources} Quellen fehlgeschlagen`
     : `${icon} Content Sync: +${params.totals.stored} neu, ${params.totals.updated} aktualisiert`;
+
+  return sendEmail({ to, subject, html, text });
+}
+
+export async function sendContentSyncFindingsEmail(
+  to: string,
+  params: ContentSyncFindingsTemplateParams
+): Promise<boolean> {
+  if (!isConfigured()) return false;
+
+  const { html, text } = renderContentSyncFindingsTemplate(params);
+  const count = params.findings.length;
+  const subject =
+    count === 1
+      ? `⚠️ Content-Sync: ${params.findings[0]!.title}`
+      : `⚠️ Content-Sync: ${count} neue Auffälligkeiten`;
 
   return sendEmail({ to, subject, html, text });
 }

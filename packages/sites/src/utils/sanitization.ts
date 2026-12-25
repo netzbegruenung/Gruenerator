@@ -32,15 +32,3 @@ export function sanitizeSubdomain(input: string): string {
       .replace(/--+/g, '-')
   ).slice(0, 50);
 }
-
-export function sanitizeEmail(input: string): string {
-  return input.trim().slice(0, 254);
-}
-
-export function sanitizeUrl(input: string): string {
-  return input.trim();
-}
-
-export function sanitizePhone(input: string): string {
-  return input.trim().slice(0, 30);
-}

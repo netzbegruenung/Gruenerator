@@ -9,7 +9,7 @@
  *
  * Deliberately a script and not a boot-time sweep: production forks one process
  * per core and each would grab the same threads, a research costs minutes of
- * model time plus a Linkup allowance, and nobody is watching the chat it
+ * model time plus a search allowance, and nobody is watching the chat it
  * belonged to any more. Continuing one is a decision, so it takes a person.
  *
  * The report goes to stdout. `--write --user <id>` files it as a real document,

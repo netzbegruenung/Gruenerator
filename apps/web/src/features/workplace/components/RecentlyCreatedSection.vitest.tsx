@@ -117,3 +117,35 @@ describe('RecentlyCreatedSection layout', () => {
     expect(container.querySelectorAll('section > .grid > div')).toHaveLength(4);
   });
 });
+
+describe('RecentlyCreatedSection card menu', () => {
+  const canvas = (accessType?: string): RecentItem => ({
+    id: 'c-2',
+    title: 'Flyer',
+    date: '2026-10-11T10:00:00.000Z',
+    type: 'canvas',
+    href: '/studio/canvas/c-2',
+    ...(accessType ? { accessType } : {}),
+  });
+
+  it('shares an own design through a dialog instead of copying its editor URL', async () => {
+    loading = false;
+    items.splice(0, items.length, canvas('owner'));
+    const { user } = renderWithProviders(<RecentlyCreatedSection />);
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText');
+
+    await user.click(screen.getByRole('button', { name: 'Aktionen' }));
+    expect(screen.getByRole('menuitem', { name: 'Löschen' })).toBeTruthy();
+    await user.click(screen.getByRole('menuitem', { name: 'Teilen' }));
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('offers neither delete nor sharing settings on a design someone shared', async () => {
+    loading = false;
+    items.splice(0, items.length, canvas('group'));
+    renderWithProviders(<RecentlyCreatedSection />);
+
+    // A shared design has no item left in the menu: no trigger at all.
+    expect(screen.queryByRole('button', { name: 'Aktionen' })).toBeNull();
+  });
+});

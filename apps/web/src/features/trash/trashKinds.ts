@@ -12,6 +12,7 @@ import {
   PiFilmSlate,
   PiFilmStrip,
   PiFloppyDisk,
+  PiArticle,
   PiGlobe,
   PiImage,
   PiKanban,
@@ -19,6 +20,7 @@ import {
   PiHeadphones,
   PiLightbulb,
   PiLightning,
+  PiMicrophone,
   PiNotebook,
   PiPresentation,
   PiReceipt,
@@ -43,6 +45,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   user_text_form: 'Rezept',
   custom_prompt: 'Prompt',
   user_site: 'Website',
+  site_post: 'Artikel',
   recurring_task: 'Wiederkehrende Aufgabe',
   user_letterhead: 'Briefkopf',
   user_document: 'Gespeicherter Text',
@@ -53,6 +56,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   podcast: 'Podcast',
   studio_asset: 'Sticker & Hintergründe',
   video_ai_project: 'KI-Schnitt',
+  meeting: 'Meeting',
 };
 
 export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
@@ -67,6 +71,7 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   user_text_form: PiCookingPot,
   custom_prompt: PiLightning,
   user_site: PiGlobe,
+  site_post: PiArticle,
   recurring_task: PiRepeat,
   user_letterhead: PiEnvelope,
   user_document: PiFloppyDisk,
@@ -77,6 +82,7 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   podcast: PiHeadphones,
   studio_asset: PiSticker,
   video_ai_project: PiFilmSlate,
+  meeting: PiMicrophone,
 };
 
 interface SubtypeDisplay {

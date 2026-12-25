@@ -6,6 +6,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { seededDoc } from '../draft/testDoc';
 
+const nativeBar = vi.hoisted(() => ({
+  current: null as null | { enabled: boolean; useBar: (options: unknown) => unknown },
+}));
 const hoisted = vi.hoisted(() => {
   const listeners = new Set<() => void>();
   return {
@@ -21,10 +24,13 @@ function setSession(next: Record<string, unknown>) {
   act(() => hoisted.listeners.forEach((l) => l()));
 }
 
-vi.mock('../hooks/useSite', () => ({
+vi.mock('../hooks/useSite', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
   useSite: () => hoisted.site.current,
   useSiteByHandle: () => hoisted.site.current,
+  useSiteLocale: () => 'de-DE',
   CurrentSiteProvider: ({ children }: { children: ReactNode }) => children,
+  useSiteMutations: () => ({ togglePublish: vi.fn(), deleteSite: vi.fn() }),
 }));
 vi.mock('../draft/useSiteDraftSession', () => ({
   useSiteDraftSession: () =>
@@ -36,6 +42,8 @@ vi.mock('../draft/useSiteDraftSession', () => ({
       () => hoisted.session.current
     ),
 }));
+// The canvas asks the blog for its published articles; none here.
+vi.mock('../blog/blogApi', () => ({ useLatestPostsPreview: () => [] }));
 vi.mock('../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', display_name: 'Anna Beispiel', locale: 'de-DE' } }),
   useSitesPaths: () => ({
@@ -43,6 +51,8 @@ vi.mock('../SitesContext', () => ({
     create: '/sites/erstellen',
     site: (handle: string) => `/sites/${handle}`,
   }),
+  useSitesAssistant: () => null,
+  useSitesNativeEditorBar: () => nativeBar.current,
 }));
 vi.mock('../preview/SitePreviewFrame', () => ({ SitePreviewFrame: () => <div /> }));
 
@@ -50,8 +60,8 @@ import { EditPage } from './EditPage';
 
 import type * as Y from 'yjs';
 
-function EditAtParam() {
-  return <EditPage handle={useParams<{ handle: string }>().handle ?? ''} />;
+function EditAtParam({ onExit }: { onExit?: () => void }) {
+  return <EditPage handle={useParams<{ handle: string }>().handle ?? ''} onExit={onExit} />;
 }
 
 function Where() {
@@ -59,7 +69,7 @@ function Where() {
 }
 
 /** The editor under /sites/<handle>, with the overview one step behind it. */
-function renderAt(handle = 'anna') {
+function renderAt(handle = 'anna', onExit?: () => void) {
   return render(
     <MemoryRouter initialEntries={['/sites', `/sites/${handle}`]} initialIndex={1}>
       <Routes>
@@ -69,7 +79,7 @@ function renderAt(handle = 'anna') {
           element={
             <>
               <Where />
-              <EditAtParam />
+              <EditAtParam onExit={onExit} />
             </>
           }
         />
@@ -85,6 +95,7 @@ function setSite(over: Record<string, unknown>) {
     site: null,
     role: 'admin',
     group: null,
+    locale: 'de-DE',
     isLoading: false,
     error: null,
     refetch: hoisted.refetch,
@@ -173,13 +184,53 @@ describe('EditPage', () => {
     expect(screen.getByTestId('pfad')).toHaveTextContent('/sites');
   });
 
-  it('an admin sees publishing and sharing, no banner', () => {
+  it('the back button leaves Sites instead when the host asks for it (app WebView)', async () => {
+    setSite({ site: siteRow });
+    hoisted.session.current = {
+      state: 'ready',
+      ydoc: seededDoc({}),
+      provider: {},
+      save: 'saved',
+    };
+    const onExit = vi.fn();
+    renderAt('anna', onExit);
+    await userEvent.click(screen.getByRole('button', { name: 'Zurück' }));
+    expect(onExit).toHaveBeenCalledTimes(1);
+    expect(screen.getByTestId('pfad')).toHaveTextContent('/sites/anna');
+  });
+
+  it('an admin sees publishing and sharing, no banner', async () => {
     setSite({ site: siteRow, role: 'admin' });
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     renderAt();
     expect(screen.getByRole('button', { name: 'Veröffentlichen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Teilen' })).toBeInTheDocument();
+    // Sharing and access sit in the site menu, not in the bar.
+    expect(screen.queryByRole('button', { name: 'Teilen' })).toBeNull();
+    await userEvent.click(screen.getByRole('button', { name: 'Mustermensch' }));
+    expect(await screen.findByRole('menuitem', { name: 'Teilen & Zugriff' })).toBeInTheDocument();
     expect(screen.queryByText('Veröffentlichen können nur Admins.')).not.toBeInTheDocument();
+  });
+
+  it('leaves title, undo and publish to the app bar when it draws them', () => {
+    const useBar = vi.fn();
+    nativeBar.current = { enabled: true, useBar };
+    setSite({ site: siteRow, role: 'admin' });
+    hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
+    renderAt();
+    nativeBar.current = null;
+    expect(screen.queryByRole('button', { name: 'Veröffentlichen' })).toBeNull();
+    const reported = useBar.mock.lastCall?.[0] as {
+      canEdit: boolean;
+      history?: { canUndo: boolean };
+      primaryAction?: { id: string; label: string };
+      actions?: { id: string }[];
+    };
+    expect(reported).toMatchObject({
+      canEdit: true,
+      history: { canUndo: false },
+      primaryAction: { id: 'publish', label: 'Veröffentlichen' },
+    });
+    expect(reported.actions?.map((action) => action.id)).toContain('delete');
   });
 
   it.each(['editor', 'viewer'])('%s sees the banner and no publish or share button', (role) => {
@@ -192,25 +243,20 @@ describe('EditPage', () => {
     expect(screen.queryByRole('button', { name: 'Weitere Aktionen' })).not.toBeInTheDocument();
   });
 
-  it('an editor has no Einstellungen or Impressum tab; an admin has both', () => {
+  it('an editor has the Einstellungen too (colours and support only)', async () => {
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     setSite({ site: siteRow, role: 'editor' });
-    const view = renderAt();
-    expect(screen.getByRole('button', { name: 'Design' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Einstellungen' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Impressum' })).not.toBeInTheDocument();
-    view.unmount();
-    setSite({ site: siteRow, role: 'admin' });
     renderAt();
-    expect(screen.getByRole('button', { name: 'Einstellungen' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Impressum' })).toBeInTheDocument();
+    // Without the desktop rail they open from the site menu.
+    await userEvent.click(screen.getByRole('button', { name: 'Mustermensch' }));
+    expect(await screen.findByRole('menuitem', { name: 'Einstellungen' })).toBeInTheDocument();
   });
 
   it('a viewer has no sidebar at all', () => {
     hoisted.session.current = { state: 'ready', ydoc: seededDoc({}), provider: {}, save: 'saved' };
     setSite({ site: siteRow, role: 'viewer' });
     renderAt();
-    expect(screen.queryByRole('button', { name: 'Design' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Einstellungen' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Bausteine hinzufügen' })).not.toBeInTheDocument();
   });
 });

@@ -1,3 +1,4 @@
+import { parseSharepicChatProps } from '@gruenerator/contracts';
 import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
 
 import { notifyError } from '../lib/notify';
@@ -5,6 +6,7 @@ import { slideAltText } from '../lib/slideAltText';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
+import { useSharepicReviewStore } from '../stores/sharepicReviewStore';
 
 import { maybeUploadThumbnail, type SharepicVersionEntry } from './useSharepicArtifact';
 
@@ -38,11 +40,24 @@ export function useSliderDeckArtifact(variant: SharepicVariant) {
   const live = useSharepicLiveStore((s) => s.entries[variant.id]);
   const isActiveForChat = useSharepicLiveStore((s) => s.activeVariant?.variantId === variant.id);
 
-  const canvasId = live?.canvasId ?? variant.canvasId ?? null;
+  // A creator deck the vision review or a quick edit corrected: its slides come
+  // from the corrected spec, the way the message built them (`{ ...props, slide }`).
+  const reviewedProps = useSharepicReviewStore((s) => s.reviewed[variant.id]);
+  const reviewedPages = useMemo(() => {
+    const spec = reviewedProps ? parseSharepicChatProps(reviewedProps)?.creatorSpec : null;
+    return spec ? spec.slides.map((_, slide) => ({ ...reviewedProps, slide })) : null;
+  }, [reviewedProps]);
+  // A quick edit let go of the canvas: the message still names it, and reading
+  // it would rehydrate the slides from before the edit.
+  const detached = reviewedProps?.editorChangesDropped === true;
+  const canvasId = live?.canvasId ?? (detached ? null : variant.canvasId) ?? null;
   const headVersion = live?.version ?? null;
   const livePages = live?.pages ?? null;
   const thumbnailPending = live?.thumbnailDirty === true && live?.canvasId != null;
-  const headPages = useMemo(() => livePages ?? variant.pages ?? [], [livePages, variant.pages]);
+  const headPages = useMemo(
+    () => livePages ?? reviewedPages ?? variant.pages ?? [],
+    [livePages, reviewedPages, variant.pages]
+  );
   const pages = viewPages ?? headPages;
   const slideCount = pages.length;
   const safeIndex = Math.min(selectedIndex, Math.max(0, slideCount - 1));

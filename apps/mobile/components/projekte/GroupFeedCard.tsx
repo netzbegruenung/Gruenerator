@@ -2,7 +2,6 @@ import {
   formatFeedDate,
   groupFeedKindMeta,
   isPinned,
-  personInitials,
   type GroupFeedItem,
 } from '@gruenerator/shared/groups';
 import { useAuthStore } from '@gruenerator/shared/stores';
@@ -18,6 +17,7 @@ import { resolveWebUrl } from '../../services/webOrigin';
 import { BODY_FONT, borderRadius, colors, spacing, typography } from '../../theme';
 import { canHidePerson, feedItemPersonId } from '../../utils/hiddenMembers';
 import { confirmHidePerson } from '../common/confirmHidePerson';
+import { ProfileAvatar } from '../common/ProfileAvatar';
 import { ReportSheet } from '../common/ReportSheet';
 
 import { FEED_KIND_ICONS } from './feedIcons';
@@ -123,11 +123,7 @@ export const GroupFeedCard = memo(function GroupFeedCard({
       )}
 
       <View style={styles.header}>
-        <View style={[styles.avatar, { backgroundColor: tone.soft }]}>
-          <Text style={[styles.avatarText, { color: tone.accent }]}>
-            {personInitials(item.sharedByName)}
-          </Text>
-        </View>
+        <ProfileAvatar userId={personId} displayName={item.sharedByName} size={36} tone={tone} />
         <View style={styles.headerText}>
           <Text style={[styles.author, { color: theme.text }]} numberOfLines={1}>
             {item.sharedByName ?? 'Jemand'}
@@ -245,18 +241,6 @@ const styles = StyleSheet.create({
     gap: 10,
     paddingHorizontal: 14,
     paddingTop: 14,
-  },
-  avatar: {
-    width: 36,
-    height: 36,
-    borderRadius: 18,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  avatarText: {
-    fontFamily: BODY_FONT,
-    fontSize: 13,
-    fontWeight: '700',
   },
   headerText: { flex: 1, minWidth: 0 },
   author: { fontFamily: BODY_FONT, fontSize: 15, fontWeight: '700' },

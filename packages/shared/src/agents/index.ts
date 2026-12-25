@@ -165,4 +165,17 @@ export {
   type McpSocialMediaVariant,
 } from './mcpProjection.js';
 
-export { FRIENDS, friendForAgent, getFriend, type FriendDefinition } from './friends.js';
+export {
+  FRIEND_HOP_FIGURE,
+  FRIEND_HOP_VIEWBOX,
+  FRIEND_SVG_INNER,
+  friendSvgXml,
+} from './friendFigures.js';
+
+export {
+  FRIENDS,
+  friendForAgent,
+  getFriend,
+  isFriendAgentId,
+  type FriendDefinition,
+} from './friends.js';

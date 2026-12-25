@@ -68,6 +68,21 @@ describe('VideoEditorPage', () => {
     expect(await axe(container, { iframes: false })).toHaveNoViolations();
   });
 
+  it('hands the export order to the frame once and drops it from the address', async () => {
+    render('/studio/videoeditor/s-abc123?export=1');
+    expect(screen.getByTitle('Grünerator Video-Editor')).toHaveAttribute(
+      'src',
+      '/videoeditor/app/?export=1&projekt=s-abc123'
+    );
+    await waitFor(() =>
+      expect(screen.getByTestId('location')).toHaveTextContent(/^\/studio\/videoeditor\/s-abc123$/)
+    );
+    expect(screen.getByTitle('Grünerator Video-Editor')).toHaveAttribute(
+      'src',
+      '/videoeditor/app/?export=1&projekt=s-abc123'
+    );
+  });
+
   it('shows the beta notice on the first visit only', async () => {
     localStorage.removeItem(BETA_NOTICE_SEEN_KEY);
     const { unmount } = render();
@@ -156,13 +171,30 @@ describe('VideoEditorPage', () => {
       expect(body).toEqual({ source_ref: 'sub:p1' });
     });
 
+    it('sends source_ref for a Mediathek video', async () => {
+      let body: unknown = null;
+      server.use(
+        http.post(CREATE, async ({ request }) => {
+          body = await request.json();
+          return HttpResponse.json(project('s-abc123'), { status: 201 });
+        })
+      );
+      render('/studio/videoeditor?mediathek=m1');
+      await waitFor(() =>
+        expect(screen.getByTestId('location')).toHaveTextContent(
+          '/studio/videoeditor/s-abc123?mediathek=m1'
+        )
+      );
+      expect(body).toEqual({ source_ref: 'media:m1' });
+    });
+
     it('shows an error with a way back and no frame when creating fails', async () => {
       server.use(http.post(CREATE, () => HttpResponse.json({ error: 'x' }, { status: 500 })));
       render('/studio/videoeditor');
       expect(await screen.findByText('Das Projekt konnte nicht angelegt werden.')).toBeVisible();
-      expect(screen.getByRole('link', { name: 'Zurück zum Studio' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Zurück zum Workplace' })).toHaveAttribute(
         'href',
-        '/studio'
+        '/workplace'
       );
       expect(screen.queryByTitle('Grünerator Video-Editor')).toBeNull();
     });

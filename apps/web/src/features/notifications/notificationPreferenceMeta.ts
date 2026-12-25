@@ -22,6 +22,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Megaphone,
+  Mic,
   TriangleAlert,
   MessageSquare,
   Newspaper,
@@ -268,7 +269,7 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
   },
   daily_briefing: {
     label: 'Tagesbriefing',
-    description: 'Deine Übersicht beim ersten Besuch des Tages',
+    description: 'Wenn Groala dir dein Briefing für den Tag schreibt',
     icon: Sun,
     group: 'system',
   },
@@ -284,6 +285,13 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     icon: TriangleAlert,
     group: 'attention',
   },
+  chatbot_attention: {
+    label: 'Chatbot braucht dich',
+    description:
+      'Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben',
+    icon: TriangleAlert,
+    group: 'attention',
+  },
   video_ai_ready: {
     label: 'KI-Schnitt fertig',
     description: 'Wenn dein KI-Schnitt zur Vorschau bereitsteht',
@@ -294,6 +302,18 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     label: 'KI-Schnitt fehlgeschlagen',
     description: 'Wenn ein KI-Schnitt nicht erstellt werden konnte',
     icon: Sparkles,
+    group: 'system',
+  },
+  meeting_ready: {
+    label: 'Meeting ausgewertet',
+    description: 'Wenn die Auswertung deines Meetings fertig ist',
+    icon: Mic,
+    group: 'system',
+  },
+  meeting_failed: {
+    label: 'Meeting-Auswertung fehlgeschlagen',
+    description: 'Wenn ein Meeting nicht ausgewertet werden konnte',
+    icon: Mic,
     group: 'system',
   },
   support_message: {
@@ -350,27 +370,3 @@ export function getRawTypesByGroup(): {
     }))
     .filter((g) => g.types.length > 0);
 }
-
-export interface LevelOption {
-  value: 'low' | 'medium' | 'high';
-  label: string;
-  description: string;
-}
-
-export const LEVEL_OPTIONS: LevelOption[] = [
-  {
-    value: 'low',
-    label: 'Wenig',
-    description: 'Nur kritische & persönliche Benachrichtigungen',
-  },
-  {
-    value: 'medium',
-    label: 'Mittel',
-    description: 'Empfohlen – wichtige Ereignisse',
-  },
-  {
-    value: 'high',
-    label: 'Viele',
-    description: 'Alle Benachrichtigungen',
-  },
-];

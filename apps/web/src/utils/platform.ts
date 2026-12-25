@@ -76,6 +76,9 @@ export const getDesktopOS = (): DesktopOS => {
 
 export const isMacDesktop = (): boolean => isDesktopApp() && getDesktopOS() === 'macos';
 
+/** Whether the app draws its own row above the page: for tabs, and always on frameless Windows. */
+export const hasDesktopTitlebar = (tabs: boolean): boolean => tabs || getDesktopOS() === 'windows';
+
 export type VisitorDevice = 'ios' | 'android' | null;
 
 /**

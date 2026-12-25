@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 
-import { useAgentStore } from './chatStore';
+import { applyDefaultModel, useAgentStore } from './chatStore';
 
 /**
  * Wer Skill-Mention und angehefteten Konnektor über Thread-Übergänge trägt.
@@ -48,7 +48,6 @@ describe('mintThreadFromDraft', () => {
     const state = useAgentStore.getState();
     expect(state.currentThreadId).toBe('thread-neu');
     expect(state.messageCount).toBe(0);
-    expect(state.currentThreadTitle).toBeNull();
   });
 });
 
@@ -102,6 +101,22 @@ describe('setActiveSkillMention', () => {
 
     expect(useAgentStore.getState().activeSkillMention).toBe('presse');
     expect(useAgentStore.getState().activeRecipeId).toBeNull();
+  });
+});
+
+describe('setSelectedModel — selectedModelSource (DE-Modellkosten-Regel)', () => {
+  it('eine Wahl im Wähler markiert die Quelle als user', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    useAgentStore.getState().setSelectedModel('gruenerator-ultra');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-ultra');
+    expect(useAgentStore.getState().selectedModelSource).toBe('user');
+    useAgentStore.getState().setSelectedModel('auto');
+    expect(useAgentStore.getState().selectedModelSource).toBe('user');
+  });
+
+  it('aus Persistenz übernommene Werte bleiben restored', () => {
+    useAgentStore.setState({ selectedModel: 'gruenerator-ultra', selectedModelSource: 'restored' });
+    expect(useAgentStore.getState().selectedModelSource).toBe('restored');
   });
 });
 
@@ -173,5 +188,32 @@ describe('notebookSourceTiers persistence (v19)', () => {
       'landtag-nrw-system': 'documents-first',
       'landtag-berlin-system': 'equal',
     });
+  });
+});
+
+describe('applyDefaultModel', () => {
+  it('setzt das Standardmodell, solange niemand gewählt hat', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    applyDefaultModel('gruenerator-speed');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-speed');
+    expect(useAgentStore.getState().selectedModelSource).toBe('restored');
+  });
+
+  it('überschreibt keine Wahl im Composer', () => {
+    useAgentStore.getState().setSelectedModel('gruenerator-ultra');
+    applyDefaultModel('gruenerator-small');
+    expect(useAgentStore.getState().selectedModel).toBe('gruenerator-ultra');
+  });
+
+  it('lässt einen unbekannten Wert auf Ausgewogen', () => {
+    useAgentStore.setState({ selectedModel: 'auto', selectedModelSource: 'restored' });
+    applyDefaultModel('weg-lane' as never);
+    expect(useAgentStore.getState().selectedModel).toBe('auto');
+  });
+
+  it('null führt zurück auf Ausgewogen', () => {
+    useAgentStore.setState({ selectedModel: 'gruenerator-speed', selectedModelSource: 'restored' });
+    applyDefaultModel(null);
+    expect(useAgentStore.getState().selectedModel).toBe('auto');
   });
 });

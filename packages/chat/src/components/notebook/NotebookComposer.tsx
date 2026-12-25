@@ -41,6 +41,8 @@ export { type CategoryFilterConfig, type SourceFilterConfig } from './NotebookSe
 
 interface NotebookComposerProps {
   placeholder?: string;
+  /** What a screen reader calls the input (default: the Grünerator's). */
+  inputLabel?: string;
   sourceFilters?: SourceFilterConfig;
   categoryFilters?: CategoryFilterConfig;
   mode?: NotebookDepth;
@@ -69,10 +71,13 @@ interface NotebookComposerProps {
   recipe?: Mentionable | null;
   recipeGroups?: readonly NotebookRecipeGroup[];
   onRecipeChange?: (recipe: Mentionable | null) => void;
+  /** See `GrueneratorComposer`: a page anyone can open loads no account data. */
+  publicSurface?: boolean;
 }
 
 export function NotebookComposer({
   placeholder = 'Stell eine Frage …',
+  inputLabel,
   sourceFilters,
   categoryFilters,
   mode,
@@ -88,6 +93,7 @@ export function NotebookComposer({
   recipe = null,
   recipeGroups,
   onRecipeChange,
+  publicSurface = false,
 }: NotebookComposerProps) {
   const isRunning = useAuiState((s) => s.thread.isRunning);
   // Without a manual handler there is nothing to choose: every question goes
@@ -125,6 +131,7 @@ export function NotebookComposer({
       isRunning={isRunning}
       variant="pill"
       placeholder={placeholder}
+      {...(inputLabel ? { inputLabel } : {})}
       disclaimer={
         searches
           ? 'Treffer kommen direkt aus den Quellen, ohne KI.'
@@ -132,6 +139,7 @@ export function NotebookComposer({
       }
       {...(searches ? { disclaimerCompact: 'Treffer direkt aus den Quellen, ohne KI.' } : {})}
       showMentions={false}
+      publicSurface={publicSurface}
       showPlusMenu={false}
       showToolToggles={false}
       // Zwei Regler mit denselben Namen (Klein/Mittel/Ultra) standen

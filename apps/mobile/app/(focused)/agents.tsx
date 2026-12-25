@@ -27,16 +27,15 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { searchTextOf, type MarketItem } from '../../components/agentura/marketItem';
 import { buildMarketMenuActions, type MarketMenuId } from '../../components/agentura/marketMenu';
-import { SearchField } from '../../components/agentura/SearchField';
 import { MenuActionSheet } from '../../components/chat/MenuActionSheet';
 import { Button, ListGroup, SkeletonRows } from '../../components/common';
-import { SHEET_HANDOFF_MS } from '../../components/common/CreateMenuSheet';
 import { Fab } from '../../components/common/Fab';
-import { NeutralBackdrop } from '../../components/common/NeutralBackdrop';
+import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
+import { SHEET_HANDOFF_MS } from '../../components/common/sheetHandoff';
 import { MarketCard } from '../../components/marketplace/MarketCard';
 import { MarketplaceSheet } from '../../components/marketplace/MarketplaceSheet';
 import { marketplaceRoute } from '../../components/marketplace/marketplaceTarget';
-import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
+import { SubpageScreen } from '../../components/navigation/SubpageScreen';
 import { useAddedRecipes } from '../../hooks/agents/useAddedRecipes';
 import { useAgenturaCatalog } from '../../hooks/agents/useAgenturaCatalog';
 import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
@@ -46,7 +45,6 @@ import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, BODY_FONT, HEADING_FONT_SEMIBOLD } from '../../theme';
 import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { routeWithParams } from '../../types/routes';
-import { goBackOr } from '../../utils/navigation';
 
 const SECTION_KINDS = ['agent', 'recipe', 'task'] as const;
 
@@ -74,6 +72,7 @@ const CREATE_ACTIONS = [
  */
 export default function AgentsScreen() {
   const theme = useTheme();
+  const pageColor = useNeutralPageColor();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ agentura?: string }>();
@@ -408,10 +407,10 @@ export default function AgentsScreen() {
   );
 
   return (
-    <ScreenScaffold
-      backdrop={<NeutralBackdrop />}
+    <SubpageScreen
       title="Grüneratoren"
-      onBack={() => goBackOr('/start')}
+      pageColor={pageColor}
+      search={{ placeholder: 'Grüneratoren durchsuchen', onChange: setSearch }}
       headerRight={
         <Pressable
           onPress={() => setCreateOpen(true)}
@@ -424,10 +423,6 @@ export default function AgentsScreen() {
         </Pressable>
       }
     >
-      <View style={[styles.column, styles.controls]}>
-        <SearchField value={search} onChange={setSearch} placeholder="Grüneratoren durchsuchen" />
-      </View>
-
       <SectionList
         sections={settled && !failed ? sections : []}
         keyExtractor={(item) => item.key}
@@ -458,6 +453,9 @@ export default function AgentsScreen() {
         stickySectionHeadersEnabled={false}
         initialNumToRender={8}
         style={styles.scroll}
+        // The native search lays the header over the page (iOS); the list
+        // insets itself below it instead of starting underneath.
+        contentInsetAdjustmentBehavior="automatic"
         contentContainerStyle={[styles.column, styles.scrollContent]}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
@@ -506,7 +504,7 @@ export default function AgentsScreen() {
           if (item) afterSheet(() => item.onAction(id));
         }}
       />
-    </ScreenScaffold>
+    </SubpageScreen>
   );
 }
 
@@ -521,11 +519,6 @@ const styles = StyleSheet.create({
     width: '100%',
     maxWidth: CONTENT_MAX_WIDTH,
     alignSelf: 'center',
-  },
-  controls: {
-    paddingHorizontal: spacing.medium,
-    paddingTop: spacing.xsmall,
-    paddingBottom: spacing.small,
   },
   scroll: {
     flex: 1,

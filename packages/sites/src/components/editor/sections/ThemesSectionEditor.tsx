@@ -1,8 +1,9 @@
 import {
-  type SiteDraft,
   SITE_SECTION_TITLE_MAX,
   SITE_THEME_CONTENT_MAX_LENGTH,
   SITE_THEMES_MAX,
+  siteBlocksOf,
+  type SiteDraft,
 } from '@gruenerator/contracts';
 import { getItemFragment } from '@gruenerator/contracts/site-ydoc';
 import { cn } from '@gruenerator/shared/utils';
@@ -14,7 +15,6 @@ import { useFieldRegistry } from '../../../hooks/useFieldRegistry';
 import { useEditorStore } from '../../../stores/editorStore';
 import { AddItemButton } from '../common/AddItemButton';
 import { Field, SectionHeading } from '../common/Field';
-import { FocalPointPicker } from '../common/FocalPointPicker';
 import { ImageUpload } from '../common/ImageUpload';
 import { ItemControls } from '../common/ItemControls';
 import { RichTextEditor } from '../common/RichTextEditorLazy';
@@ -27,7 +27,7 @@ interface ThemeCardEditorProps {
 }
 
 function themeCard(d: SiteDraft, blockId: string, id: string) {
-  const block = d.blocks.find((entry) => entry.id === blockId);
+  const block = siteBlocksOf(d.pages).find((entry) => entry.id === blockId);
   return block?.type === 'themes' ? block.items.find((item) => item.id === id) : undefined;
 }
 
@@ -111,14 +111,11 @@ function ThemeCardEditor({ blockId, id, index, count }: ThemeCardEditorProps) {
           onChange={(url) => updateItem(blockId, id, { imageUrl: url })}
           aspectRatio="4/3"
           placeholder="Themenbild"
+          focus={{
+            value: imageFocus,
+            onChange: (focus) => updateItem(blockId, id, { imageFocus: focus }),
+          }}
         />
-        {imageUrl && (
-          <FocalPointPicker
-            src={imageUrl}
-            value={imageFocus}
-            onChange={(focus) => updateItem(blockId, id, { imageFocus: focus })}
-          />
-        )}
       </Field>
     </div>
   );
@@ -127,7 +124,7 @@ function ThemeCardEditor({ blockId, id, index, count }: ThemeCardEditorProps) {
 export function ThemesSectionEditor({ blockId }: { blockId: string }) {
   const { addItem } = useDraftActions();
   const ids = useDraft((d) => {
-    const block = d.blocks.find((entry) => entry.id === blockId);
+    const block = siteBlocksOf(d.pages).find((entry) => entry.id === blockId);
     return block?.type === 'themes' ? block.items.map((item) => item.id) : [];
   });
 
@@ -146,6 +143,7 @@ export function ThemesSectionEditor({ blockId }: { blockId: string }) {
       </div>
 
       <AddItemButton
+        max={SITE_THEMES_MAX}
         label="Thema"
         disabled={ids.length >= SITE_THEMES_MAX}
         onAdd={() => addItem(blockId)}

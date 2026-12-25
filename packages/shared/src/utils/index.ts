@@ -45,6 +45,7 @@ export {
   generateSlugSuffix,
   buildNotebookSlug,
   buildGroupSlug,
+  buildChatbotSlug,
   buildChatThreadSlug,
   buildVideoProjectSlug,
   extractSlugSuffix,
@@ -147,25 +148,41 @@ export { CONTENT_REPORT_REASON_LABELS, CONTENT_REPORT_REASONS } from './contentR
 // Board-Karten: Erledigt-Spalte und Zuständigkeit (Web-Board und Tagesbriefing)
 export {
   BOARD_STATUS_FIELD_ID,
+  addBoardStatusColumns,
   applyBoardAssigneeChange,
   applyBoardCardChanges,
+  BOARD_COLUMN_COLORS,
   BOARD_FIELD_IDS,
+  BOARD_LABEL_COLORS,
   boardAssigneeUserIds,
   boardStatusOptions,
   buildBoardCardRow,
+  dedupeBoardEntries,
   getBoardDoneStatusId,
   isNewBoardCard,
   parseBoardAssignees,
+  parseBoardChecklists,
+  parseBoardLinkedDocs,
+  removeBoardEntry,
+  replaceBoardEntry,
   resolveBoardStatusId,
   serializeBoardAssignees,
+  withExplicitBoardDone,
 } from './boardCards.js';
+export { applyBoardOps } from './boardOps.js';
+export type { BoardDocJson, BoardFieldJson, BoardOpsChanged, BoardOpsResult } from './boardOps.js';
 export type {
   BoardAssignee,
   BoardAssigneeChange,
   BoardCardChangeResult,
+  BoardChecklistGroup,
+  BoardChecklistItem,
+  BoardLinkedDoc,
   BoardCardChanges,
+  BoardColumnsAddResult,
   BoardRowJson,
   BoardStatusOption,
+  BoardYArrayLike,
   NewBoardCard,
 } from './boardCards.js';
 
@@ -187,6 +204,9 @@ export {
   transcriptParagraphs,
 } from './parteitagSpeeches.js';
 export type { SpeechDayGroup, TranscriptSentence } from './parteitagSpeeches.js';
+
+// Origin allowlist for images in model-written Markdown (web and mobile renderers)
+export { isAllowedMarkdownImageSrc } from './markdownImageOrigin.js';
 
 // Plain-file exports of Markdown (.txt, .csv) — chat answers and the document editor
 export { markdownTables, markdownToPlainText, toCsv } from './textExport.js';

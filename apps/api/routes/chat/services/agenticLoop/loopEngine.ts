@@ -23,6 +23,7 @@ import {
 
 import { GEMMA_31B_ON_MELIOUS } from '../../../../services/ai/gemmaHosts.js';
 import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
+import { type AiReasoning } from '../../../../services/ai/types.js';
 import { classifyProviderError } from '../../../../services/providers/providerErrors.js';
 import { buildAiTelemetry } from '../../../../services/telemetry/langfuseTelemetry.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
@@ -50,6 +51,7 @@ import { reportMidWordEnd } from './midWordEnd.js';
 import { toolsForProvider } from './providerTools.js';
 import { findSourceEchoCut } from './sourceRegistry.js';
 import { ANSWER_CONCRETELY_RULE } from './synthPrompt.js';
+import { type ToolImages } from './toolImages.js';
 import { DEFAULT_LOOP_BUDGET, TOOL_TIMEOUT_OVERRIDES_MS } from './types.js';
 
 import type { LanguageModel, ModelMessage, SystemModelMessage, ToolSet } from 'ai';
@@ -467,17 +469,35 @@ export function withTurnContext(
   ];
 }
 
-/** Ein `system` aus prepareStep ERSETZT das des Aufrufs — also ebenfalls einpacken. */
+/**
+ * Ein `system` aus prepareStep ERSETZT das des Aufrufs — also ebenfalls einpacken.
+ * Reihenfolge: unveränderlicher Prompt → Turn-Teil → Schritt-Zusätze (Rezept,
+ * Nudge, Schlusshinweis), damit die erste Nachricht in jedem Schritt dieselben
+ * Bytes trägt und der Anbieter-Cache auch nach `rezept_laden` greift.
+ */
 function withTurnContextOnSteps<
   F extends (...args: never[]) => { system?: string | SystemModelMessage[] },
 >(prepare: F, turnContext: string | null | undefined): F {
   if (!turnContext) return prepare;
   return ((...args: Parameters<F>) => {
     const step = prepare(...args);
-    return step.system === undefined || typeof step.system !== 'string'
-      ? step
-      : { ...step, system: withTurnContext(step.system, turnContext) };
+    if (step.system === undefined) return step;
+    if (typeof step.system === 'string')
+      return { ...step, system: withTurnContext(step.system, turnContext) };
+    const [first, ...rest] = step.system;
+    return {
+      ...step,
+      system: [first, { role: 'system' as const, content: turnContext }, ...rest],
+    };
   }) as F;
+}
+
+/** Prompt unverändert als erste Nachricht, was sich je Schritt ändert dahinter. */
+function withStepExtras(baseSystem: string, extras: string): SystemModelMessage[] {
+  return [
+    { role: 'system', content: baseSystem },
+    { role: 'system', content: extras },
+  ];
 }
 
 /** On the last step (or when forceFinish trips) strip tools AND explain why
@@ -517,22 +537,28 @@ export function buildPrepareStep(
     undefined
 ): ({ stepNumber, steps }: { stepNumber: number; steps?: ReadonlyArray<PreparedStepView> }) => {
   toolChoice?: 'none';
-  system?: string;
+  /** [Prompt, Zusätze]: der Prompt bleibt in jedem Schritt byte-gleich, siehe {@link withTurnContextOnSteps}. */
+  system?: SystemModelMessage[];
   activeTools?: readonly string[];
 } {
   // Eine Nudge pro Zug: scheitert auch der zweite Versuch, bleibt es dabei.
   let retryNudged = false;
   return ({ stepNumber, steps }) => {
+    // Immer zuerst lesen, auch auf dem Schlussschritt: der Zusatzschritt
+    // (secondArtifact.ts) zählt die Schritte über diesen Aufruf.
     const active = activeTools(steps);
-    // Auf JEDEM Zweig, nicht nur dem letzten: `toolChoice: 'none'` unterdrückt
-    // den Aufruf, nicht die Definitionen — der Katalog wird auch auf dem
-    // Schlussschritt mitgeschickt und bezahlt.
     const scope = active ? { activeTools: active } : {};
     if (stepNumber >= maxSteps - 1 || forceFinish()) {
+      // `toolChoice: 'none'` unterdrückt den Aufruf, nicht die Definitionen:
+      // ohne die leere Liste ginge der ganze Katalog (~7.300 Tokens) noch
+      // einmal mit, auf einem Schritt, der kein Werkzeug rufen darf.
       return {
         toolChoice: 'none' as const,
-        system: `${baseSystem}${extraSystem()}${typeof finishSuffix === 'function' ? finishSuffix() : finishSuffix}`,
-        ...scope,
+        system: withStepExtras(
+          baseSystem,
+          `${extraSystem()}${typeof finishSuffix === 'function' ? finishSuffix() : finishSuffix}`
+        ),
+        activeTools: [],
       };
     }
     let nudge = '';
@@ -541,7 +567,7 @@ export function buildPrepareStep(
       if (nudge) retryNudged = true;
     }
     const extra = `${extraSystem()}${nudge}`;
-    return extra ? { system: `${baseSystem}${extra}`, ...scope } : { ...scope };
+    return extra ? { system: withStepExtras(baseSystem, extra), ...scope } : { ...scope };
   };
 }
 
@@ -588,6 +614,11 @@ export interface LoopEngineParams {
   toolSystem: string;
   /** Per-turn recall, sent as a second system message (see {@link withTurnContext}). */
   turnContext?: string | null;
+  /**
+   * Der Rezeptkatalog, angehängt an `turnContext` — nur in der Werkzeugphase:
+   * der Reparatur-Schreiber hat kein `rezept_laden`, ihm wäre er Lärm.
+   */
+  turnRecipeCatalog?: string;
   /** Builds the repair writer's system from the numbered sources block. */
   buildRepairSystem: (sourcesBlock: string) => string;
   getSourcesBlock: () => string;
@@ -597,6 +628,8 @@ export interface LoopEngineParams {
    * through `buildRepairSystem` — the caller owns that side.
    */
   getRecipeBlock?: () => string;
+  /** Images from connector results, added per step (toolImages.ts). */
+  toolImages?: Pick<ToolImages, 'attach'>;
   messages: ModelMessage[];
   /** The message list the tool-less repair writer writes over. Defaults to
    *  `messages`. The caller passes the history WITHOUT the cross-turn tool
@@ -624,6 +657,9 @@ export interface LoopEngineParams {
    * because `@ai-sdk/mistral` takes the effort per request, not per client.
    */
   providerOptions?: Record<string, Record<string, string>>;
+  /** Thinking on every lane, not only Mistral — set when the person chose
+   *  „Gründlich“. Omitted, the provider's off switch applies. */
+  reasoning?: AiReasoning;
   /** The absolute turn ceiling plus request and approval gates — never the
    *  soft tool budget, which ends tool work via `forceFinish` (loopBudget.ts). */
   abortSignal: AbortSignal;
@@ -676,6 +712,13 @@ export interface LoopEngineParams {
    * entscheidet.
    */
   suspended?: () => boolean;
+  /**
+   * The person's next message is waiting: end after the current step. Asked at
+   * each step boundary where the loop would go on, never mid-step — finished
+   * tool results and artifacts stay, and an answer already being written is
+   * written to its end. Must not throw.
+   */
+  wrapUpRequested?: () => Promise<boolean>;
 }
 
 /** Der Zug endet, weil eine Freigabe aussteht — kein Fehler, sondern eine Pause. */
@@ -715,6 +758,9 @@ export interface LoopResult {
    * the streamed answer (`completion` event); the turn summary names it.
    */
   replacement?: AnswerReplacement;
+  /** The loop stopped between steps because of `wrapUpRequested`; `text` is
+   *  what it had written until then, possibly nothing. */
+  wrappedUp?: true;
 }
 
 export type UnifiedRepairReason =
@@ -808,6 +854,9 @@ export async function runAgenticLoop(
   );
   const result: StreamWithToolsResult = { ...streamed, finishReason };
   if (p.suspended?.()) throw new TurnSuspendedError();
+  // Neither the owed artifact nor a rewritten answer: both would keep the
+  // waiting message waiting.
+  if (streamed.wrappedUp) return streamed;
   // The artifact/edit guarantees run AFTER the stream (idempotent — the hooks
   // no-op when the model already created/edited).
   if (p.ensureOwedTools) await p.ensureOwedTools();
@@ -852,15 +901,19 @@ async function streamWithTools(
   hasNextLane: boolean
 ): Promise<StreamWithToolsResult> {
   const unifiedSystem = `${p.toolSystem}${LOOP_SUFFIX}`;
+  const toolTurnContext = p.turnContext ? `${p.turnContext}${p.turnRecipeCatalog ?? ''}` : null;
   const prefillMs = prefillAllowanceForModel(
     model,
-    `${unifiedSystem}${p.turnContext ?? ''}`,
+    `${unifiedSystem}${toolTurnContext ?? ''}`,
     p.messages
   );
   const { idle, idleMs } = createToolPhaseIdle(p, model, prefillMs);
   const firstResponseMs = FIRST_RESPONSE_DEADLINE_MS + prefillMs;
   const shortFirstResponse =
     hasNextLane &&
+    // Gemma thinks without sending anything the parser reads. The deadline would
+    // drop the lane and mark it slow for everyone.
+    p.reasoning == null &&
     !NO_FIRST_RESPONSE_DEADLINE.has(`${providerOfModel(model)}/${modelNameOfModel(model)}`);
   let firstResponse: IdleDeadline | null = shortFirstResponse
     ? createIdleDeadline(firstResponseMs, () => new ToolPhaseStallError(firstResponseMs))
@@ -873,15 +926,24 @@ async function streamWithTools(
     p.getRecipeBlock,
     p.activeTools
   );
+  const prepareStepWithContext = withTurnContextOnSteps(prepareStep, toolTurnContext);
+  let wrappedUp = false as boolean;
+  // The SDK asks only when the step made tool calls and the loop would go on,
+  // so a `true` here means the turn really was cut short.
+  const wrapUp = async (): Promise<boolean> => {
+    wrappedUp = (await p.wrapUpRequested?.()) ?? false;
+    return wrappedUp;
+  };
   const result = deps.streamText({
     model,
-    system: withTurnContext(unifiedSystem, p.turnContext),
+    system: withTurnContext(unifiedSystem, toolTurnContext),
     messages: p.messages,
     tools: toolsForProvider(p.tools),
-    stopWhen: isStepCount(p.maxSteps),
+    stopWhen: [isStepCount(p.maxSteps), wrapUp],
     temperature: p.temperature,
     ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
     ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
+    ...(p.reasoning != null && { reasoning: p.reasoning }),
     // Kombiniert, damit eine verstummte Lane wirklich abgebaut wird statt nur
     // verlassen.
     abortSignal: AbortSignal.any([
@@ -889,7 +951,10 @@ async function streamWithTools(
       idle.signal,
       ...(firstResponse ? [firstResponse.signal] : []),
     ]),
-    prepareStep: withTurnContextOnSteps(prepareStep, p.turnContext),
+    prepareStep: ({ messages, ...step }) => ({
+      ...prepareStepWithContext(step),
+      ...(p.toolImages && { messages: p.toolImages.attach(messages, model) }),
+    }),
     experimental_repairToolCall: repairToolCall,
     ...phaseTelemetry('unified'),
     onError: logStreamError('unified'),
@@ -971,7 +1036,7 @@ async function streamWithTools(
     return { text, finishReason, replacement: 'unified_source_echo' };
   }
   reportMidWordEnd(text, finishReason, modelLabel(model), 'unified');
-  return { text, finishReason };
+  return { text, finishReason, ...(wrappedUp && { wrappedUp }) };
 }
 
 /** One attempt on one lane; never throws. */
@@ -1239,6 +1304,7 @@ async function writeRepair(p: LoopEngineParams, deps: LoopDeps): Promise<string>
       temperature: p.temperature,
       ...(p.maxOutputTokens != null && { maxOutputTokens: p.maxOutputTokens }),
       ...(p.providerOptions != null && { providerOptions: p.providerOptions }),
+      ...(p.reasoning != null && { reasoning: p.reasoning }),
       // Combined so a stalled provider call is torn down, not just abandoned.
       abortSignal: AbortSignal.any([p.abortSignal, idle.signal]),
       ...phaseTelemetry('synth'),

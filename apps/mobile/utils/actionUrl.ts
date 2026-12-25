@@ -10,10 +10,16 @@ export function documentIdFromUrl(url: string): string | null {
   return match ? match[1] : null;
 }
 
+/** `/settings/friends?friend=<id>` (Bestätigung aus dem Friend-Chat) → die Friend-Id. */
+function friendSettingsId(url: string): string | null {
+  return url.match(/^\/settings\/friends\?friend=([a-z]+)$/)?.[1] ?? null;
+}
+
 /** Beschriftung des Öffnen-Links einer bestätigten Aktion — folgt dem Ziel, nicht dem Aktionstyp. */
 export function actionUrlLabel(url: string): string {
   const [path = ''] = url.split(/[?#]/);
   if (documentIdFromUrl(url)) return 'Dokument öffnen';
+  if (friendSettingsId(url)) return 'Einstellungen öffnen';
   if (/^\/projekte\/rezept\//.test(path)) return 'Rezept öffnen';
   if (/^\/(?:projekte|gruppen)\//.test(path)) return 'Projekt öffnen';
   if (/^\/notebooks?\//.test(path)) return 'Notebook öffnen';
@@ -50,12 +56,14 @@ export function actionUrlToRoute(url: string): Href {
   if (documentId) {
     return { pathname: '/(fullscreen)/doc-editor', params: { id: documentId } };
   }
+  const friendId = friendSettingsId(url);
+  if (friendId) return { pathname: '/einstellungen/friend/[friendId]', params: { friendId } };
   // Ältere Meldungen verlinken noch `/gruppen/<id>` — in der App heißt der Bildschirm Projekte.
   const legacyGroup = url.match(/^\/gruppen\/([^/?#]+)/);
   if (legacyGroup) {
     return { pathname: '/(focused)/projekte/[id]', params: { id: legacyGroup[1]! } };
   }
-  if (/^\/gruppen(?:[?#]|$)/.test(url)) return '/(focused)/projekte';
+  if (/^\/gruppen(?:[?#]|$)/.test(url)) return '/projekte';
   const chatThread = url.match(/^\/chat\/([^/?#]+)/);
   if (chatThread) {
     return { pathname: '/(focused)/chat-conversation', params: { threadId: chatThread[1]! } };

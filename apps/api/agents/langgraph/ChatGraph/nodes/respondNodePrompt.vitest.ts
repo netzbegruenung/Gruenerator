@@ -21,6 +21,8 @@ import {
   runWithDecisionJournal,
 } from '../../../../utils/decisionJournal.js';
 
+import { INSTRUCTION_HIERARCHY_RULE } from '../../../../routes/chat/services/untrustedContent.js';
+
 import { INLINE_SOURCE_URL_RULE, SOURCE_LINK_RULE } from './sourceLinkRule.js';
 
 import type * as productKnowledge from '../../../../services/chat/productKnowledge.js';
@@ -286,6 +288,19 @@ const fullMaterial = {
       },
     ],
     openCount: 3,
+  },
+  friendContext: {
+    cards: [
+      {
+        boardId: '22222222-2222-2222-2222-222222222222',
+        boardTitle: 'Wahlkampf',
+        cardId: 'row-1',
+        title: 'Flyer freigeben',
+        dueDate: '2026-09-02',
+      },
+    ],
+    folders: ['Kampagne'],
+    connectorId: null,
   },
   memoryContext: '### Dauerhafte Anweisungen\nNr. 1 (01.09.2026): Ab jetzt duzen.',
   chatHistoryContext: '## FRÜHERE GESPRÄCHE\n\nEs ging um Verkehr.',
@@ -749,6 +764,7 @@ describe('Blockliste — Auswahl und Reihenfolge', () => {
       'system-role',
       'degradation-notes',
       'product-identity',
+      'paste-rule',
       'intent-guidance',
       'pipeline-source-text',
       'answer-rules',
@@ -1085,6 +1101,120 @@ describe('recallAsMessage', () => {
     const without = await buildSystemMessage(state(), { ...OPTS, recallAsMessage: true });
     expect(without).not.toContain('RELEVANTE VERGANGENE GESPRÄCHE');
     expect(withRecall.replace(`\n\n${RECALL}`, '')).toBe(without);
+  });
+});
+
+describe('buildTurnPrompt — turnBlocksAsMessage (Prefix-Cache)', () => {
+  const OPTS = {
+    retrievalExpected: true,
+    loop: true,
+    recallAsMessage: true,
+    turnBlocksAsMessage: true,
+  } as const;
+
+  it('hält den Prompt über verschiedene Turns und Personen bytegleich', async () => {
+    const a = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const b = await buildTurnPrompt(
+      makeState({
+        intent: 'search',
+        messages: [{ role: 'user', content: 'Schreib einen Post zum Klimageld' }],
+        userInstructions: 'Ich bin Pressesprecherin im KV Köln.',
+      }),
+      OPTS
+    );
+    expect(a.systemMessage).toBe(b.systemMessage);
+    expect(a.systemMessage).toContain('Du bist der Grünerator-Agent');
+    expect(a.turnBlocks).not.toBe(b.turnBlocks);
+  });
+
+  it('hält den Prompt auch bei Paste und Folgefrage zu einem Paste bytegleich', async () => {
+    const paste = 'Termine: 12.01. Neujahrsempfang';
+    const base = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const variants = [
+      makeState({
+        intent: 'produktion',
+        ...material([
+          {
+            kind: 'paste',
+            name: 'Eingefügter Text.txt',
+            heading: PASTED_TEXT_HEADING,
+            text: paste,
+          },
+        ]),
+        messages: [{ role: 'user', content: 'Hier sind die Termine' }],
+      } as never),
+      makeState({
+        intent: 'produktion',
+        messages: [{ role: 'user', content: 'Mach aus der Datei einen Post' }],
+        wholeDocument: {
+          origin: 'thread',
+          ask: 'paste',
+          docs: [{ name: 'Eingefügter Text.txt', text: paste, documentId: 'd1' }],
+          chars: paste.length,
+          budgetChars: 10000,
+          fits: true,
+        },
+      } as never),
+    ];
+    for (const state of variants) {
+      expect((await buildTurnPrompt(state, OPTS)).systemMessage).toBe(base.systemMessage);
+    }
+  });
+
+  it('gibt die Paste-Regel als Anweisung des Turns mit', async () => {
+    const pasted = await buildTurnPrompt(
+      makeState({
+        intent: 'produktion',
+        ...material([
+          { kind: 'paste', name: 'Eingefügter Text.txt', heading: PASTED_TEXT_HEADING, text: 'x' },
+        ]),
+        messages: [{ role: 'user', content: 'Hier' }],
+      } as never),
+      OPTS
+    );
+    expect(pasted.turnBlocks).toContain('Bestreite nie, dass es ihn gibt');
+    expect(pasted.systemMessage).not.toContain('Bestreite nie, dass es ihn gibt');
+  });
+
+  // Bewusste Ausnahme (Kommentar an `isNeutralTurn`): ein Zusammenfassungs-Turn
+  // tauscht die Rolle. Wer das ändert, misst vorher mit dem Eval `summary-neutral`.
+  it('tauscht bei einer Zusammenfassung die Rolle — die einzige Ausnahme', async () => {
+    const base = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const summary = await buildTurnPrompt(
+      makeState({
+        intent: 'summary',
+        messages: [{ role: 'user', content: 'Fasse das Dokument zusammen' }],
+      } as never),
+      OPTS
+    );
+    expect(summary.systemMessage).not.toBe(base.systemMessage);
+    expect(summary.systemMessage).toContain('Dokumente objektiv und neutral zusammenfasst');
+  });
+
+  it('schickt Datum, Nutzerkontext und Antwort-Regeln in die zweite Nachricht', async () => {
+    const { systemMessage, turnBlocks } = await buildTurnPrompt(makeState(), OPTS);
+    for (const perTurn of ['Heutiges Datum:', '## NUTZERKONTEXT', '## ANTWORT-REGELN']) {
+      expect(systemMessage).not.toContain(perTurn);
+      expect(turnBlocks).toContain(perTurn);
+    }
+  });
+
+  it('verliert keinen Block, nur die Hierarchie-Regel hängt der Loop selbst an', async () => {
+    const state = () => makeState({ userInstructions: 'Duz mich.' });
+    const whole = await buildTurnPrompt(state(), { ...OPTS, turnBlocksAsMessage: false });
+    const split = await buildTurnPrompt(state(), OPTS);
+    expect(whole.turnBlocks).toBeNull();
+    expect(whole.systemMessage).toContain(INSTRUCTION_HIERARCHY_RULE);
+    const both = `${split.systemMessage}\n${split.turnBlocks ?? ''}`;
+    expect(both).not.toContain(INSTRUCTION_HIERARCHY_RULE.trim());
+    const lines = (text: string) =>
+      text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+    expect(lines(both).sort()).toEqual(
+      lines(whole.systemMessage.replace(INSTRUCTION_HIERARCHY_RULE, '')).sort()
+    );
   });
 });
 

@@ -31,7 +31,7 @@ describe('suspendForLoopClientTool', () => {
       pendingApproval: { approvalTurnId: 'a1', calls: [], resolved: true, decisions: [] },
     };
     await suspendForLoopClientTool({
-      sse: { send: vi.fn(), end: vi.fn() } as unknown as SSEWriter,
+      sse: { send: vi.fn(), end: vi.fn(), confirmCards: [] } as unknown as SSEWriter,
       threadId: 't1',
       classifiedState: { intent: 'agentic' } as never,
       requestContext: { userId: 'u1', processedMeta: [] } as never,

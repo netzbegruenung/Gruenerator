@@ -1,18 +1,9 @@
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { Image } from 'expo-image';
 import { LinearGradient } from 'expo-linear-gradient';
-import { memo, useMemo, type ReactNode } from 'react';
-import {
-  View,
-  Text,
-  Pressable,
-  StyleSheet,
-  useColorScheme,
-  useWindowDimensions,
-  type ViewStyle,
-} from 'react-native';
+import { memo, type ReactNode } from 'react';
+import { View, Text, Pressable, StyleSheet, useColorScheme } from 'react-native';
 
-import { useLayout } from '../../hooks/useLayout';
 import { spacing, borderRadius, BODY_FONT, HEADING_FONT_BOLD } from '../../theme';
 import { gridColumns } from '../../theme/layout';
 import { getToolTheme } from '../../theme/toolTheme';
@@ -117,19 +108,6 @@ const GAP = spacing.small;
 const MIN_TILE = 160;
 
 /**
- * The one tile geometry for the whole Wissen gallery. Every shelf — the system
- * sections, "Meine Notebooks", „Öffentlich" — reads its tile size here, which
- * is what keeps them a single grid down the page rather than three that happen
- * to agree today.
- */
-export function useNotebookTileGrid(): { size: number } {
-  const { gridWidth } = useLayout();
-  const { fontScale } = useWindowDimensions();
-
-  return useMemo(() => ({ size: notebookTileSize(gridWidth, fontScale) }), [gridWidth, fontScale]);
-}
-
-/**
  * Edge length of a tile. Past `STACK_CARDS_FONT_SCALE` a tile needs twice the
  * room — one column on a phone: in a 177 pt square „Zum Marktplatz“ was cut to
  * „Zum Mark“ at the largest text size (iOS AX5, #6271).
@@ -141,13 +119,6 @@ export function notebookTileSize(gridWidth: number, fontScale: number): number {
       : gridColumns(gridWidth, MIN_TILE, GAP);
   return Math.floor((gridWidth - GAP * (columns - 1)) / columns);
 }
-
-/** Wrapper style for a shelf of tiles — spread on the `View` around them. */
-export const notebookTileGridStyle: ViewStyle = {
-  flexDirection: 'row',
-  flexWrap: 'wrap',
-  gap: GAP,
-};
 
 const styles = StyleSheet.create({
   overlay: {

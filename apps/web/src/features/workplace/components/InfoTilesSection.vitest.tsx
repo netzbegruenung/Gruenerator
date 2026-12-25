@@ -1,4 +1,4 @@
-import { DOKU_URL } from '@gruenerator/shared/links';
+import { DOKU_URL, MCP_GUIDE_URL } from '@gruenerator/shared/links';
 import { describe, expect, it } from 'vitest';
 
 import { InfoTilesSection } from './InfoTilesSection';
@@ -6,22 +6,27 @@ import { InfoTilesSection } from './InfoTilesSection';
 import { axe, renderWithProviders, screen } from '@/test-utils';
 
 describe('InfoTilesSection', () => {
-  it('links the four tiles under one heading and passes axe', async () => {
+  it('links the five tiles under one heading and passes axe', async () => {
     const { container } = renderWithProviders(<InfoTilesSection />);
     expect(screen.getByRole('region', { name: 'Alles Weitere' })).toBeInTheDocument();
     const hrefs = screen.getAllByRole('link').map((link) => link.getAttribute('href'));
-    expect(hrefs).toEqual([DOKU_URL, '/transparenz', '/apps', '/datenschutz']);
-    expect(screen.getByRole('link', { name: 'MCP-Server' })).toHaveAttribute('href', '/apps');
+    expect(hrefs).toEqual([DOKU_URL, '/transparenz', '/apps', MCP_GUIDE_URL, '/datenschutz']);
+    expect(screen.getByRole('link', { name: 'Apps' })).toHaveAttribute('href', '/apps');
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('opens the one documentation link in a new tab and says so', () => {
+  it('opens the two documentation links in a new tab and says so', () => {
     renderWithProviders(<InfoTilesSection />);
-    const docs = screen.getByRole('link', { name: /^Dokumentation.*öffnet in neuem Tab/ });
-    expect(docs).toHaveAttribute('href', DOKU_URL);
-    expect(docs).toHaveAttribute('target', '_blank');
-    expect(docs).toHaveAttribute('rel', 'noopener noreferrer');
+    for (const [name, href] of [
+      [/^Dokumentation.*öffnet in neuem Tab/, DOKU_URL],
+      [/^MCP-Server.*öffnet in neuem Tab/, MCP_GUIDE_URL],
+    ] as const) {
+      const link = screen.getByRole('link', { name });
+      expect(link).toHaveAttribute('href', href);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    }
     // Every other tile stays in the app.
-    expect(document.querySelectorAll('a[target="_blank"]')).toHaveLength(1);
+    expect(document.querySelectorAll('a[target="_blank"]')).toHaveLength(2);
   });
 });

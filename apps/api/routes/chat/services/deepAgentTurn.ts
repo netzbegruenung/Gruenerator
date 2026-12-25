@@ -2,11 +2,10 @@
  * The `@deepresearch` turn, agent edition — plans, delegates, reads pages, and
  * files the result as a real Grünerator document.
  *
- * It sits IN FRONT of `deepResearchTurn` rather than replacing it: every gate
- * here returns `null`, which drops the turn into the old one-shot Linkup path.
- * A user who asked for depth therefore always gets an answer. The remaining
- * gates are all things the run genuinely needs — a key, a question, a meterable
- * user — so this path is the default whenever it can actually run.
+ * Every gate and every failure here returns `null`; the caller then answers
+ * that the research could not be delivered and hands the booking back. The
+ * gates are all things the run genuinely needs — a key, a search engine, a
+ * question, a meterable user.
  *
  * Three properties differ from every other turn and drive the shape:
  *
@@ -22,6 +21,8 @@
  *    `deepResearchQuota.ts`.
  */
 
+import { sanitizeMentionTokens } from '@gruenerator/shared/utils';
+
 import { DEV_BYPASS_USER_ID } from '../../../config/devAuthBypass.js';
 import { env } from '../../../config/env.js';
 import { createDocumentWithContent } from '../../../services/docs/DocGenerationService.js';
@@ -29,10 +30,8 @@ import { runDeepAgentResearch } from '../../../services/research/deepAgent/index
 import { buildNotebookScope } from '../../../services/research/deepAgent/notebookScope.js';
 import { recordRunDocument } from '../../../services/research/deepAgent/runRegistry.js';
 import { DEFAULT_BUDGET, PROBE_BUDGET } from '../../../services/research/deepAgent/types.js';
-import { canWebSearch } from '../../../services/search/webSearch.js';
+import { canWebSearch } from '../../../services/search/web/webSearch.js';
 import { createLogger } from '../../../utils/logger.js';
-
-import { sendChatWarning } from './sseHelpers.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { ResearchStep } from '../../../services/research/deepAgent/types.js';
@@ -52,6 +51,24 @@ function toLogSteps(steps: ResearchStep[]): ResearchLogStep[] {
 }
 
 /**
+ * Strips mention artifacts from a search query before it is shown to the user
+ * or handed to the research planner. The query can carry the mention in three
+ * forms: a durable token `@[Label](type:id)`, its `@Label` rendering, or a
+ * hand-typed `@id`. `sanitizeMentionTokens` removes the token form; the regex
+ * catches the two plain forms. The character class is Unicode-aware (`\p{L}`,
+ * `\p{N}`) so labels with umlauts (`@Grünerator`) are matched whole, not
+ * truncated at the first non-ASCII letter. A research question never
+ * legitimately contains an `@word`, so nothing real is lost.
+ */
+function stripMentionArtifacts(text: string): string {
+  const noTokens = sanitizeMentionTokens(text, 'remove');
+  return noTokens
+    .replace(/@[\p{L}\p{N}_.-]+/gu, ' ')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+/**
  * Returns a state patch on success and `null` in every case where the turn
  * should fall through to the sourcedAnswer path — no key, no question, no
  * meterable user, or a failed run. The shared budget is NOT one of those
@@ -63,7 +80,7 @@ export async function runDeepAgentTurn(params: {
 }): Promise<Partial<ChatGraphState> | null> {
   const { state, sse } = params;
 
-  const question = state.searchQuery?.trim() ?? '';
+  const question = stripMentionArtifacts(state.searchQuery?.trim() ?? '');
   const userId = state.agentConfig?.userId ?? '';
 
   // Der Worker-Host, seit 21.08.2026 Cortecs statt Scaleway. Er ist der
@@ -72,22 +89,22 @@ export async function runDeepAgentTurn(params: {
   // `leadModel()`. Was dieses Gate NICHT sieht: ein leeres Cortecs-Guthaben,
   // das erst auf der Leitung als 401 auftaucht.
   if (!env.CORTECS_API_KEY) {
-    log.info('[DeepAgent] Kein CORTECS_API_KEY — der alte Pfad übernimmt');
+    log.warn('[DeepAgent] Kein CORTECS_API_KEY — keine Tiefenrecherche');
     return null;
   }
   // Without a search engine a run would spend minutes finding nothing.
   if (!canWebSearch({ query: question, maxResults: 1 })) {
-    log.info('[DeepAgent] Keine Websuche konfiguriert — der alte Pfad übernimmt');
+    log.warn('[DeepAgent] Keine Websuche konfiguriert — keine Tiefenrecherche');
     return null;
   }
   if (question.length === 0) {
-    log.warn('[DeepAgent] Keine Recherchefrage — der alte Pfad übernimmt');
+    log.warn('[DeepAgent] Keine Recherchefrage — keine Tiefenrecherche');
     return null;
   }
   // No user means no meter, and an unmetered multi-minute run is worse than a
   // cheaper answer.
   if (!userId) {
-    log.warn('[DeepAgent] Keine userId — nicht abrechenbar, der alte Pfad übernimmt');
+    log.warn('[DeepAgent] Keine userId — nicht abrechenbar, keine Tiefenrecherche');
     return null;
   }
 
@@ -101,9 +118,11 @@ export async function runDeepAgentTurn(params: {
   const started = Date.now();
 
   // Said in the chat itself, not only as a progress event: this turn takes
-  // minutes, and a silent stream reads as a hung request.
+  // minutes, and a silent stream reads as a hung request. No number: logged
+  // runs finished in ~80s (#6697), so a fixed "ten to fifteen minutes" was a
+  // lie in both directions.
   sse.send('text_delta', {
-    text: `Ich recherchiere jetzt gründlich zu „${question}". Das dauert zehn bis fünfzehn Minuten — den Fortschritt siehst du nebenan, am Ende bekommst du einen Bericht als Dokument.\n\n`,
+    text: `Ich recherchiere jetzt gründlich zu „${question}". Das kann eine Weile dauern — den Fortschritt siehst du nebenan, am Ende bekommst du einen Bericht als Dokument.\n\n`,
   });
   sse.send('research_log_start', { id: logId, title: `Recherche: ${question}` });
 
@@ -150,8 +169,6 @@ export async function runDeepAgentTurn(params: {
 
   if (!result) {
     sse.send('research_log_update', { id: logId, status: 'failed' });
-    sendChatWarning(sse, 'deep_agent_failed');
-    // The booking is the caller's and still stands, so the old path runs on it.
     return null;
   }
 
@@ -165,11 +182,9 @@ export async function runDeepAgentTurn(params: {
       'chat'
     );
   } catch (error) {
-    // The research succeeded and only the filing failed — nothing to hand over,
-    // so the old path answers on the same booking instead.
+    // The research succeeded and only the filing failed — nothing to hand over.
     log.error(`[DeepAgent] Dokument konnte nicht angelegt werden: ${String(error)}`);
     sse.send('research_log_update', { id: logId, status: 'failed' });
-    sendChatWarning(sse, 'deep_agent_failed');
     return null;
   }
 
@@ -202,8 +217,8 @@ export async function runDeepAgentTurn(params: {
     : '';
 
   return {
-    // Reuses the field the old path sets, so everything downstream already
-    // knows "an answer exists, do not synthesise again".
+    // Everything downstream knows this field as "an answer exists, do not
+    // synthesise again".
     deepResearchAnswer: `${result.summary}${note}`,
     searchCount: result.sources.length,
     searchTimeMs: Date.now() - started,

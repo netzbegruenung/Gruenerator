@@ -1,0 +1,87 @@
+---
+sidebar_label: 'Eigenes Rezept erstellen'
+laender: [de, at]
+sidebar_position: 7
+tags: [rezepte]
+description: 'Ein eigenes Rezept unter Projekte anlegen, im Chat testen und bei Bedarf teilen.'
+---
+
+import UiLabel from '@site/src/components/UiLabel';
+
+# Wie erstelle ich ein eigenes Rezept?
+
+Ein **Rezept** ist eine Schreibvorgabe für eine bestimmte Textsorte: Aufbau, Ton und Länge, einmal festgelegt und danach per `@mention` auf jeden Agenten anwendbar. Anders als ein Agent ist ein Rezept kein eigenständiges Gegenüber — es ist eine Vorlage, die du im Chat kurz aktivierst, etwa `@presse` für eine Pressemitteilung oder ein selbst gebautes `@einladung` für Einladungen zur Mitgliederversammlung.
+
+Unter **<UiLabel id="catalog.tool-projekte" />** kannst du dir eigene Rezepte für Textsorten anlegen, die du häufiger schreibst.
+
+## Schritt 1: Deine Rezepte öffnen
+
+Öffne im Browser **Mehr → <UiLabel id="catalog.tool-projekte" />** in der Seitenleiste und klicke neben **Deine Rezepte** auf **Neues Rezept**. Soll das Rezept sofort im Projekt liegen, öffne das Projekt und klicke unter **Rezepte** auf **+ Rezept**. Nach dem Speichern wird es mit dem Projekt geteilt.
+
+Der Editor öffnet sich direkt mit leeren Feldern.
+
+:::tip[Direkt aus dem Chat]
+Du kannst ein Rezept auch im Chat anlegen, etwa mit „Erstell mir ein Rezept für Einladungen zur Mitgliederversammlung". Der Chat speichert es dann sofort und zeigt dir die Anleitung sowie einen Link zum Bearbeiten. Prüfe sie im Editor, wie ab Schritt 2 beschrieben. Auch Name, Beschreibung und Anleitung eines eigenen Rezepts kannst du im Chat ändern lassen.
+:::
+
+## Schritt 2: Grundlagen eintragen
+
+Links siehst du das Formular, rechts die Vorschau. Im Formular legst du die folgenden Angaben fest.
+
+- **Name:** So erscheint das Rezept unter **Deine Rezepte**. Über die Schaltfläche daneben kannst du sein Symbol ändern.
+- **@mention:** Der Name, mit dem du das Rezept im Chat aufrufst (z. B. `@einladung`). Er wird beim Anlegen aus dem Namen abgeleitet und lässt sich danach nicht mehr ändern.
+- **Wann soll der Grünerator es nutzen?** Beschreibe in mindestens 30 Zeichen, für welche Anfragen das Rezept gedacht ist. Diese Angabe ist zum Speichern erforderlich.
+
+## Schritt 3: Die Anleitung schreiben
+
+Unter **Anleitung** trägst du die eigentliche Schreibvorgabe ein: Ton, Aufbau, Länge und alles, was das Ergebnis konsequent einhalten soll. Dieser Text wird dem Modell als Schreibvorgabe gegeben.
+
+:::tip[Ein Rezept, eine Textsorte]
+Baue je Textsorte ein eigenes Rezept, statt mehrere Anlässe in eine Anleitung zu mischen — das hält die Vorgabe eindeutig und das Ergebnis vorhersehbar.
+:::
+
+:::caution[Keine Fakten oder Namen in die Anleitung]
+Die Anleitung beschreibt Stil und Aufbau — nicht Inhalte. Konkrete Fakten, Namen oder Themen gibst du beim Aufruf im Chat mit (`@einladung Klimaschutz-AG, 12. März`), nicht fest in der Anleitung. So bleibt das Rezept für jeden Anlass wiederverwendbar.
+:::
+
+## Schritt 4: Optional aus Beispielen lernen
+
+Statt die Anleitung selbst zu schreiben, kannst du sie aus vorhandenen Texten ableiten lassen. Öffne dazu unterhalb des Anleitungsfeldes die Klappe **„Aus Beispielen lernen"**:
+
+1. Füge mehrere Beispieltexte in das eine Textfeld ein — hintereinander, getrennt durch eine Zeile aus `---`, eine Überschrift wie „Beispiel 2", eine Nummerierung oder doppelte Leerzeilen. Alternativ lädst du PDF-, Word-, PowerPoint-, Bild- oder Textdateien hoch.
+2. Klicke auf **Anleitung erstellen**. Der Grünerator leitet daraus eine Anleitung ab und trägt sie in das Feld **Anleitung** darüber ein. Der Knopf bleibt gesperrt, solange das Rezept keinen Namen hat — der Name beschriftet den erkannten Stil.
+3. Prüfe und passe das Ergebnis dort an — die KI liefert einen Entwurf, keine endgültige Vorgabe. Steht schon eine Anleitung im Feld, fragt der Grünerator vorher nach: die Analyse schreibt sie komplett neu.
+
+## Schritt 5: Speichern und testen
+
+Klicke unten rechts in der Leiste neben **Abbrechen** auf **Speichern**. Du kannst auch mit leeren Pflichtfeldern darauf klicken. Fehlen Name, Anleitung oder eine ausreichend lange Beschreibung, zeigt der Editor die Fehler direkt an den Feldern und setzt den Fokus auf das erste fehlerhafte Feld.
+
+Nach dem Speichern kannst du das Rezept über **Weitere Aktionen** (⋯) → **Im Chat verwenden** direkt ausprobieren. Teste dabei, ob Ton, Aufbau und Länge der Anleitung entsprechen — passt etwas nicht, passe die **Anleitung** an und speichere erneut.
+
+## Ein mitgeliefertes Rezept anpassen
+
+Rezepte, die der Grünerator mitbringt (z. B. Presse, Instagram, Facebook, Landesverbands-Rezepte), kannst du mit deinem eigenen Stil überschreiben, ohne sie neu zu bauen: Such das Rezept im Marktplatz (mitgelieferte Rezepte findest du dort über die Suche), öffne **Alle Details** und klicke auf seiner Detailseite auf **Anpassen**. Das öffnet denselben Editor — Name und `@mention` sind dabei fest vorgegeben, Anleitung und Beispiele füllst du selbst. Danach zeigt die Detailseite des Rezepts das Abzeichen **„Du hast diesen Stil angepasst"**, und die Schaltfläche heißt fortan **„Angepassten Stil bearbeiten"**.
+
+## Teilen
+
+Öffne bei einem gespeicherten eigenen Rezept unten im Editor das Menü **Weitere Aktionen** (⋯) und wähle **Teilen …**. Im Dialog kannst du die Sichtbarkeit einstellen.
+
+- Über **Projekt hinzufügen…** wählst du ein Projekt aus. Seine Mitglieder können das Rezept im Chat nutzen. Das geht auch im Chat, etwa mit „Teile mein Rezept @einladung mit der Klima-AG“. Bestätige dort die Freigabe auf der Karte.
+- Mit **Alle mit Anmeldung** können eingeloggte Personen mit dem Link das Rezept öffnen und im Chat verwenden. Ohne Projektfreigabe und bei ausgeschaltetem Schalter bleibt das Rezept privat.
+- Mit **Im Marktplatz listen** erscheint dein Rezept unter **Öffentlich**. Bestätige dafür, dass du die nötigen Rechte hast oder dass die Inhalte öffentlich verfügbar sind. Der Schalter aktiviert auch **Alle mit Anmeldung**.
+
+## Als Standard-Rezept an einem eigenen Agenten hinterlegen
+
+Bei einem bestehenden eigenen Agent kannst du im Tab **Grundlagen** unter **Standard-Rezept (optional)** eines deiner Rezepte auswählen. Der Agent verwendet es dann automatisch, sobald du im Chat kein anderes Rezept per `@mention` wählst.
+
+## Tipps für die Nutzung
+
+- **Ein Rezept je Textsorte** — mische nicht mehrere Anlässe in eine Anleitung.
+- **Keine Fakten oder Namen in die Anleitung** — die gibst du beim Aufruf im Chat mit.
+- **Kombiniere Rezept + Quelle + Thema** im Chat, z. B. `@presse @grundsatz Klimaschutz in Kommunen`.
+- **Schau dir ähnliche Rezepte im Marktplatz an**, bevor du eines neu baust — vielleicht reicht ein angepasster Stil eines mitgelieferten Rezepts.
+
+## Weiterlesen
+
+- [Marktplatz](/docs/guides/marktplatz/marktplatz-nutzen): mitgelieferte und öffentliche Rezepte finden
+- [Projekte](/docs/guides/projekte/projekt-erstellen): Rezepte gemeinsam nutzen

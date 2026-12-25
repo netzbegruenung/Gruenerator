@@ -171,6 +171,8 @@ export { formatCount };
 export const KIND_LABELS: Record<AdminStatsKind, string> = {
   active_users: 'Aktive Personen',
   signups: 'Neue Konten',
+  mcp_connections: 'MCP-Verbindungen',
+  mcp_signups: 'Neukonten über MCP',
   chats: 'Chats',
   chat_messages: 'Chat-Nachrichten',
   documents: 'Dokumente',

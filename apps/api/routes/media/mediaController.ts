@@ -4,8 +4,10 @@ import multer, { type FileFilterCallback } from 'multer';
 import { z } from 'zod';
 
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { getSharedMediaService } from '../../services/sharedMediaService.js';
 import { STUDIO_ASSET_SHARE_DELETE_MESSAGE } from '../../services/studioAssets/studioAssetShare.js';
+import { buildMediaEditorSeed } from '../../services/subtitler/editorSeed.js';
 
 import { transformMediaItem } from './mediaItemTransform.js';
 
@@ -215,6 +217,38 @@ router.get('/:id', async (req: Request<{ id: string }>, res: Response): Promise<
     res.status(500).json({ error: 'Failed to fetch media item' });
   }
 });
+
+/**
+ * POST /api/media/:id/editor-seed
+ * A Mediathek video for the video editor (`?mediathek=<id>`), in the shape of
+ * a Reel's seed (`subtitlerEditorSeedSchema`, no words). POST like the Reel's:
+ * the editor asks once, for an empty project.
+ */
+router.post(
+  '/:id/editor-seed',
+  async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const item = await getSharedMediaService().getMediaById(userId, req.params.id);
+      if (!item || item.media_type !== 'video') {
+        res.status(404).json({ error: 'Video nicht gefunden' });
+        return;
+      }
+      if (item.status !== 'ready') {
+        res.status(409).json({ error: 'Das Video wird noch verarbeitet.' });
+        return;
+      }
+      res.json(buildMediaEditorSeed(item, extractLocaleFromRequest(req)));
+    } catch (error) {
+      console.error('[MediaController] POST /media/:id/editor-seed error:', error);
+      res.status(500).json({ error: 'Das Video konnte nicht für den Editor vorbereitet werden' });
+    }
+  }
+);
 
 /**
  * POST /api/media/upload

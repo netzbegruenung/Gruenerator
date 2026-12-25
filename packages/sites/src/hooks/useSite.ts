@@ -5,28 +5,22 @@ import {
   type SiteRole,
   type Site,
   type SitePublishIssue,
+  type SupportedLocale,
   type UpdateSiteBody,
-  type WebsiteContent,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { createContext, createElement, useContext, type ReactNode } from 'react';
 
 import { type GeneratedSiteData } from '../generation/transform';
+import { useAuth } from '../SitesContext';
 import { SitesApiError } from '../utils/errorHandler';
 
 export type { GeneratedSiteData };
 
 export type SiteData = Site;
 
-/**
- * Die vom Server erzeugten Landing-Page-Inhalte. Abgeleitet aus dem
- * Zod-Schema in @gruenerator/contracts, nicht mehr hier nachgebaut — die
- * frühere Handkopie war eine zweite Wahrheit über dieselbe Antwort.
- */
-export type AiGeneratedContent = WebsiteContent;
-
-function toApiError(res: { status: number; body: unknown }): SitesApiError {
+export function toApiError(res: { status: number; body: unknown }): SitesApiError {
   const message =
     (res.body as { error?: string } | null | undefined)?.error ?? `HTTP ${res.status}`;
   return new SitesApiError(res.status, message);
@@ -66,6 +60,8 @@ export type SiteByHandleData = {
   role: SiteRole;
   group: { id: string; name: string } | null;
   public_origin: string | null;
+  /** Left out by an API older than the field (a web build can ship before its API). */
+  locale?: SupportedLocale;
 };
 
 /** The account's sites for the overview, most recently edited first. */
@@ -90,6 +86,7 @@ export function useSiteList() {
 
 /** One own site by address (or id); `site` is null when there is none under that name. */
 export function useSiteByHandle(handle: string) {
+  const { user } = useAuth();
   const { data, isLoading, error, refetch } = useQuery<SiteByHandleData | null>({
     queryKey: siteHandleKey(handle),
     queryFn: async () => {
@@ -104,6 +101,7 @@ export function useSiteByHandle(handle: string) {
     role: data ? data.role : null,
     group: data ? data.group : null,
     publicOrigin: data ? data.public_origin : null,
+    locale: data ? (data.locale ?? user?.locale ?? 'de-DE') : null,
     isLoading,
     error,
     refetch,
@@ -123,8 +121,20 @@ export function CurrentSiteProvider({
   return createElement(CurrentSiteContext.Provider, { value }, children);
 }
 
-function useSiteMutations() {
+/**
+ * The locale the open site is published in, for its preview and the choices that depend on the
+ * country. Outside an open site (creating one) the person's own locale stands in.
+ */
+export function useSiteLocale(): SupportedLocale {
+  const current = useContext(CurrentSiteContext);
+  const { user } = useAuth();
+  return current?.locale ?? user?.locale ?? 'de-DE';
+}
+
+/** The site mutations, without an open site: the editor reads them through `useSite`, the overview directly. */
+export function useSiteMutations() {
   const queryClient = useQueryClient();
+  const { user } = useAuth();
 
   /** Write a returned site into every open by-handle entry for it, and under its address. */
   const storeSite = (site: Site) => {
@@ -145,6 +155,8 @@ function useSiteMutations() {
         role: known?.role ?? 'admin',
         group: known?.group ?? null,
         public_origin: origin?.public_origin ?? null,
+        // Until the refetch on open: a fresh personal site is published in its creator's locale.
+        locale: known?.locale ?? user?.locale ?? 'de-DE',
       });
     }
     void queryClient.invalidateQueries({ queryKey: SITE_LIST_KEY });
@@ -187,6 +199,34 @@ function useSiteMutations() {
     onSuccess: storeSite,
   });
 
+  const renameMutation = useMutation({
+    // Callers surface errors themselves; the app-wide mutation toast would show a second one.
+    meta: { silent: true },
+    mutationFn: async ({ id, title }: { id: string; title: string }) => {
+      const res = await getContractsClient().sites.renameSite({
+        params: { id },
+        body: { site_title: title },
+      });
+      if (res.status !== 200) throw toApiError(res);
+      return res.body.site;
+    },
+    onSuccess: storeSite,
+  });
+
+  const duplicateMutation = useMutation({
+    // Callers surface errors themselves; the app-wide mutation toast would show a second one.
+    meta: { silent: true },
+    mutationFn: async (id: string) => {
+      const res = await getContractsClient().sites.duplicateSite({ params: { id }, body: {} });
+      if (res.status !== 200) throw toApiError(res);
+      return res.body.site;
+    },
+    // Only the list: the copy's role and project come with it, not with the returned row.
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: SITE_LIST_KEY });
+    },
+  });
+
   const deleteMutation = useMutation({
     // Callers surface errors themselves; the app-wide mutation toast would show a second one.
     meta: { silent: true },
@@ -205,6 +245,8 @@ function useSiteMutations() {
     updateSite: updateMutation.mutateAsync,
     togglePublish: publishMutation.mutateAsync,
     deleteSite: deleteMutation.mutateAsync,
+    renameSite: renameMutation.mutateAsync,
+    duplicateSite: duplicateMutation.mutateAsync,
     isCreating: createMutation.isPending,
     isUpdating: updateMutation.isPending,
     isPublishing: publishMutation.isPending,

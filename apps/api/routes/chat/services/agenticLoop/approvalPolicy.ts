@@ -29,12 +29,30 @@ export type ApprovalVerdict =
  * ein Konnektor-Werkzeug statt über eine eigene Karte. Bearbeiten und Löschen
  * ändern dieselbe öffentliche Umfrage; beide können Antworten endgültig
  * vernichten.
+ *
+ * `site_veroeffentlichen` stellt eine Website öffentlich ins Netz oder nimmt
+ * sie offline; Änderungen am Entwurf (`site_bearbeiten`) bleiben privat und
+ * fragen nicht. `site_neu_aufbauen` ersetzt die ganze Startseite: privat und
+ * zurücknehmbar, aber so viel auf einmal, dass die Person es vorher sehen soll.
+ *
+ * `blog_artikel_veroeffentlichen` stellt einen Artikel ins Netz oder nimmt ihn
+ * offline, `blog_artikel_loeschen` nimmt ihn sofort vom Netz; das Schreiben am
+ * Arbeitsstand (`blog_artikel_schreiben`) bleibt privat und fragt nicht.
+ *
+ * `chatbot_einrichten` gibt Notebooks für alle Besucher*innen einer Website frei
+ * (oder nimmt den Chatbot vom Netz), `chatbot_entfernen` löscht ihn samt Zählern.
  */
 export const INTERNAL_APPROVAL_REQUIRED_TOOLS: ReadonlySet<string> = new Set<string>([
   'tabelle_auswerten',
   'nuudel_umfrage_anlegen',
   'nuudel_umfrage_bearbeiten',
   'nuudel_umfrage_loeschen',
+  'site_veroeffentlichen',
+  'site_neu_aufbauen',
+  'blog_artikel_veroeffentlichen',
+  'blog_artikel_loeschen',
+  'chatbot_einrichten',
+  'chatbot_entfernen',
 ]);
 
 /**
@@ -74,6 +92,7 @@ export const CONFIRM_ACTION_GATED_TOOLS: ReadonlySet<string> = new Set([
   // `share_to_group` ist eine Karte, `delete` der `confirm=true`-Zweischritt;
   // `create`, `update` und `add_examples` sind privat und umkehrbar.
   'recipes',
+  'friend_einstellungen',
 ]);
 
 export function approvalScopeKey(toolName: string, origin?: ToolOrigin | null): string {

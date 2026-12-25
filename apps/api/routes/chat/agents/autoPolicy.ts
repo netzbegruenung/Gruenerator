@@ -36,22 +36,21 @@ import {
 } from '@gruenerator/shared/agents';
 import { type ChatIntentId, intentsWithDisposition } from '@gruenerator/shared/chat-intents';
 
-import {
-  GEMMA_31B_PRIMARY,
-  GEMMA_31B_ON_MELIOUS,
-  GEMMA_31B_ON_MELIOUS_SPEED,
-} from '../../../services/ai/gemmaHosts.js';
+import { GEMMA_31B_PRIMARY } from '../../../services/ai/gemmaHosts.js';
+import { MISTRAL_5_NANO } from '../../../services/ai/models.js';
+import { BALANCED_ROUTE } from '../../../services/ai/tierRoutes.js';
 
 import { getPipelineAgent } from './pipelines/index.js';
 
 import type { AutoRoutingHint, SearchIntent } from '@gruenerator/contracts';
 
 /**
- * Whether the turn thinks. Two values because every lane the resolver can
- * return is binary on the wire (#5494):
- *   - Mistral: `@ai-sdk/mistral` accepts `reasoningEffort` 'high' | 'none' only
- *     (anything else is a ZodError). Large 4 thinks a little even at `none`,
- *     which `MISTRAL_LOWEST_REASONING` writes as `low` on the wire.
+ * Whether the turn thinks. The policy only decides `off` or `on`; `max` comes
+ * from the person's setting alone, on lanes with a real step above `on`
+ * (`laneHasMaxReasoning`). On the wire:
+ *   - Mistral 5: `low` (written for `off` by `MISTRAL_LOWEST_REASONING`),
+ *     `high` for `on`, `max` for `max`.
+ *   - Inkling, DeepSeek: `none`, `medium`, `high`.
  *   - Gemma on Melious: low/medium/high produced the same 380–590 reasoning
  *     tokens (measured 09.11.2026), so only on/off is real.
  *   - Gemma on Cortecs: `chat_template_kwargs.enable_thinking`, a boolean.
@@ -65,11 +64,14 @@ import type { AutoRoutingHint, SearchIntent } from '@gruenerator/contracts';
  *     thinks, deliberately: `meliousFetch` pins `reasoning_effort: 'none'`, and
  *     the 09.11.2026 probe in #5494 found no quality gain for 15–25 s of
  *     thinking per turn. The loop rows below still matter whenever a turn lands
- *     on Mistral: the MEDIUM overrides, Large 4 at the end of
+ *     on Mistral: the MEDIUM overrides, Nano at the end of
  *     `UNIFIED_GEMMA_CHAIN`, and an Ultra selection (`POLICY_GRADED_SELECTIONS`
  *     in `resolveModel`).
  */
 export type ReasoningSetting = 'off' | 'on';
+
+/** What a lane is told: the policy's answer, or the person's „Maximal“. */
+export type ReasoningEffort = ReasoningSetting | 'max';
 
 export type Complexity = 'simple' | 'moderate' | 'complex';
 
@@ -82,7 +84,7 @@ type ReasoningRule = ReasoningSetting | Record<Complexity, ReasoningSetting>;
  * left this union with the 07.08.2026 lane fold — they stay registered in
  * providers.ts for persisted thread ids and intermediate stages only.
  */
-export const AUTO_LANE_IDS = ['gemma-litellm', 'mistral-medium-3.5'] as const;
+export const AUTO_LANE_IDS = ['gruenerator-medium', 'mistral-medium-3.5'] as const;
 export type AutoLaneId = (typeof AUTO_LANE_IDS)[number];
 
 interface AutoEntry {
@@ -108,11 +110,17 @@ const graded = (
  *
  * Der Ausweich ist der andere Gemma-Host (services/ai/gemmaHosts.ts).
  */
-const GEMMA: AutoLaneId = 'gemma-litellm';
-/** Mistral Medium 3.5. Seit 12.10.2026 (Kosten) nur noch `compute` — narrating
+// Bis 18.12.2026 `gemma-litellm` — dieselbe Konfiguration, heute eine
+// Alt-Kennung in LEGACY_MODEL_ALIASES (providers.ts).
+const GEMMA: AutoLaneId = 'gruenerator-medium';
+/** Die präzise Lane: `compute` — narrating
  *  pre-computed figures without letting the writer invent its own arithmetic
  *  needs the more careful lane (see the `compute` entry below) — und die
  *  präzise Lane der Overrides in `resolveAutoSelection`. */
+// Der Name lügt (Medium 3.5 bis 12.10.2026, Large 4 bis 19.12.2026, seit
+// 19.12.2026 Mistral 5 Flash über ULTRA_ROUTE) und bleibt: F0, gespeicherte
+// Auswahl. Keine Alt-Kennung von `gruenerator-ultra` — eigenes Fenster
+// (CTX_FULL) und eigener Ausweich, siehe AVAILABLE_MODELS.
 const MEDIUM: AutoLaneId = 'mistral-medium-3.5';
 
 /**
@@ -437,6 +445,7 @@ export function resolveAutoSelection(input: AutoSelectionInput): AutoSelection {
       ? input.demotedFromProse
       : (input.intent ?? 'produktion');
   const complexity = input.complexity ?? 'simple';
+  const preciseLane = (): AutoLaneId => MEDIUM;
 
   // Vor allen Overrides: ein Pipeline-Agent hat seine Aufgabe schon
   // festgelegt (`forceIntent: 'produktion'`, eigenes Material, eigene
@@ -477,13 +486,13 @@ export function resolveAutoSelection(input: AutoSelectionInput): AutoSelection {
     const hint =
       (input.agentId ? getSystemAgent(input.agentId)?.autoRoutingHint : undefined) ??
       (input.recipeMention ? recipeRoutingHint(input.recipeMention) : null);
-    if (hint === 'precise') modelId = MEDIUM;
+    if (hint === 'precise') modelId = preciseLane();
   }
   // AFTER the agent hint on purpose: an output contract is the user's own
   // format order, and format fidelity beats an agent's voice preference. Same
   // scope as the hint — a pinned tool intent stays on its lane regardless.
   if (input.taskShape != null && isHintOverridable(intent)) {
-    modelId = MEDIUM;
+    modelId = preciseLane();
   }
 
   let reasoning = gradeReasoning(entry.reasoning, complexity);
@@ -501,7 +510,7 @@ export function resolveAutoSelection(input: AutoSelectionInput): AutoSelection {
   // Lifts reasoning only, never lowers it: an intent that already asks for more
   // keeps what it asks for.
   if ((input.materialChars ?? 0) >= MATERIAL_LANE_MIN_CHARS && isHintOverridable(intent)) {
-    modelId = MEDIUM;
+    modelId = preciseLane();
     reasoning = 'on';
   }
 
@@ -534,35 +543,44 @@ export const LOOP_SYNTH_PRIMARY = {
   provider: GEMMA_31B_PRIMARY.provider,
   model: GEMMA_31B_PRIMARY.model,
 };
-export const LOOP_SYNTH_FALLBACK = { provider: 'mistral' as const, model: 'mistral-large-4' };
-
-/** Wohnt in `gemmaHosts.ts` neben den anderen Gemma-Hosts — von dort zieht
- *  auch `modelSiblings.ts` ihn. Hier re-exportiert für die Ketten unten. */
-export { GEMMA_31B_ON_MELIOUS_SPEED };
+export const LOOP_SYNTH_FALLBACK = {
+  provider: MISTRAL_5_NANO.provider,
+  model: MISTRAL_5_NANO.model,
+};
 
 /**
- * Lane ladder for a unified Gemma turn: Gemma 4 31B on Melious, then the same
- * weights on Melious' `:speed` upstream, then Mistral Large 4 (another model
- * family) — each step taken if the lane before rejects or goes silent before
- * any tool call or output (`runLaneChain`). Deliberately no Cortecs stage —
+ * Die Stufen einer Route, die der Loop fährt: alle ausser Cortecs. Das Gemma
+ * der Loop-Leiter läuft über Melious (Entscheidung 05.11.2026); Cortecs bleibt
+ * Ausweich des Einzeldurchlaufs und der Fassade. Die Policy lebt hier, die
+ * Reihenfolge an der Route.
+ */
+export function loopStages<T extends { provider: string }>(stages: readonly T[]): T[] {
+  return stages.filter((stage) => stage.provider !== 'cortecs');
+}
+
+/**
+ * Lane ladder for a unified Gemma turn: Gemma 4 31B on Melious, then Mistral 5
+ * Nano (another model family) — taken if the lane before rejects or goes silent
+ * before any tool call or output (`runLaneChain`). Without Melious' `:speed`
+ * since 22.12.2026: it rejects every request (#6876). Deliberately no Cortecs stage —
  * Gemma runs via Melious (decision 05.11.2026).
  */
 export const UNIFIED_GEMMA_CHAIN = [
-  GEMMA_31B_ON_MELIOUS,
-  GEMMA_31B_ON_MELIOUS_SPEED,
-  LOOP_SYNTH_FALLBACK,
+  { provider: BALANCED_ROUTE.provider, model: BALANCED_ROUTE.model },
+  ...loopStages(BALANCED_ROUTE.fallback),
 ] as const;
 
 /**
  * Behind every loop lane that is not a Melious Gemma (Ultra and auto turns on
- * Large 4, Panda, GreenPT, Cortecs Gemma): the mirror of the Gemma ladder above,
+ * Mistral 5 Flash, Panda, GreenPT, Cortecs Gemma): the mirror of the Gemma ladder above,
  * which ends on Mistral. Taken only if the lane rejects or stays silent before
  * any tool call or output (`runLaneChain`); a stream that hangs that way
- * otherwise sat until the hard cap (#5422 pattern). `:speed` because it is the
- * fast Gemma upstream and takes wide bodies. Until the split mode went (#5441)
+ * otherwise sat until the hard cap (#5422 pattern). Until the split mode went (#5441)
  * the non-Mistral lanes had the planner ladder behind their tool phase instead.
  */
-export const UNIFIED_LANE_FALLBACKS = [GEMMA_31B_ON_MELIOUS_SPEED] as const;
+export const UNIFIED_LANE_FALLBACKS = [
+  { provider: GEMMA_31B_PRIMARY.provider, model: GEMMA_31B_PRIMARY.model },
+] as const;
 
 /** Models that must NEVER write the loop answer: reasoning/"think" lanes (slow),
  *  gpt-oss (verified tool-call fail / reasoning leak) und die chinesisch

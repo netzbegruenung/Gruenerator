@@ -390,8 +390,6 @@ export const NOTEBOOK_CONFIGS: Record<string, NotebookConfig> = {
   },
 };
 
-export const NOTEBOOK_LIST = Object.values(NOTEBOOK_CONFIGS);
-
 export const getNotebookConfig = (configId: string): NotebookConfig => {
   return NOTEBOOK_CONFIGS[configId] || NOTEBOOK_CONFIGS.gruenerator;
 };

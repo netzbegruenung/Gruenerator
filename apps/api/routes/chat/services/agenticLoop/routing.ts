@@ -99,8 +99,10 @@ const CHITCHAT_RE = /^(wer bist du|was (kannst|bist) du|wie geht|wie heißt du|h
 // singular. The dative `meinem` only counts before a notebook noun, with at
 // most two words between („aus meinem geteilten Notebook“) — as a general
 // possessive it would pull „schreib eine Rede zu meinem Projekt“ into the loop.
+// `(?:white)?boards?`: „meine Whiteboards“ — `\bboards?` alone needs a word
+// boundary before „board“, which the compound never has.
 const PERSONAL_DATA_RE =
-  /\b(mein|meine|meiner|meinen)\b[\s\wäöüß]*\b(dokumente?|boards?|aufgaben?|tasks?|notebooks?|notizb[üu]ch\w*|quellen?|notiz(?:en)?|sammlung\w*|reels?|sharepics?|gruppen?|projekte?|inhalte?|wolke|erinnerung(?:en)?|(?:gr[üu]nerator-)?agent(?:en|innen|in)?|rezepte?|textform(?:en)?)\b|\bmeinem\s+(?:[\wäöüß-]+\s+){0,2}(?:notebooks?|notizb[üu]ch\w*)\b/i;
+  /\b(mein|meine|meiner|meinen)\b[\s\wäöüß]*\b(dokumente?|(?:white)?boards?|aufgaben?|tasks?|notebooks?|notizb[üu]ch\w*|quellen?|notiz(?:en)?|sammlung\w*|reels?|sharepics?|gruppen?|projekte?|inhalte?|wolke|erinnerung(?:en)?|(?:gr[üu]nerator-)?agent(?:en|innen|in)?|rezepte?|textform(?:en)?)\b|\bmeinem\s+(?:[\wäöüß-]+\s+){0,2}(?:notebooks?|notizb[üu]ch\w*)\b/i;
 
 /**
  * The whole turn (after stripping a leading greeting) is assistant-directed
@@ -941,6 +943,9 @@ export interface AgenticDecisionInput {
    *  wording of the question: `tabelle_auswerten` exists only in the loop, and a
    *  tabular question is often classified `compute`, which is single-pass. */
   isTabularAnalysisTurn?: boolean;
+  /** „Computer bedienen“ is on for this chat (`isComputerUseTurn`): the person
+   *  switched it on, and `browser_action` exists only in the loop. */
+  isComputerUseTurn?: boolean;
   /** The classifier answered `needsResearch: true` and then picked `direct`.
    *  Rescues the turn into the loop even when it isn't shaped like a question —
    *  the `direct` rescue below keys on phrasing, and the failing turns were
@@ -978,6 +983,7 @@ function hasExplicitLoopReason(p: AgenticDecisionInput): boolean {
     (p.forcedTool && p.forcedLoop) ||
     p.isPdfFillRequest ||
     p.isTabularAnalysisTurn === true ||
+    p.isComputerUseTurn === true ||
     looksLikeMemoryRequest(p.lastUserText)
   );
 }
@@ -1054,6 +1060,7 @@ export function decideRunAgentic(p: AgenticDecisionInput): boolean {
     p.isPdfFillRequest ||
     p.isReisekostenTurn === true ||
     p.isTabularAnalysisTurn === true ||
+    p.isComputerUseTurn === true ||
     compoundGen ||
     memoryRequest;
   const gateOpen = p.mustLoop || (p.loopEnabled && inLoopSet);
@@ -1075,6 +1082,7 @@ export function decideRunAgentic(p: AgenticDecisionInput): boolean {
       isPdfFillRequest: p.isPdfFillRequest,
       ...(p.isReisekostenTurn === true && { isReisekostenTurn: true }),
       ...(p.isTabularAnalysisTurn === true && { isTabularAnalysisTurn: true }),
+      ...(p.isComputerUseTurn === true && { isComputerUseTurn: true }),
       memoryRequest,
       hasOwnMaterial: p.hasOwnMaterial === true,
       ...(keptReason != null && { singlePassReason: keptReason }),

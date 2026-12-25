@@ -66,14 +66,6 @@ export interface PersonSearchParams {
 }
 
 /**
- * Person search result from MCP
- */
-export interface PersonSearchResult {
-  documents: Person[];
-  total?: number | undefined;
-}
-
-/**
  * Cache statistics
  */
 export interface CacheStats {

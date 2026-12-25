@@ -108,13 +108,19 @@ describe('approval resume runs client tools', () => {
     await drain(createGrueneratorModelAdapter(() => config, {}));
 
     // Mit dem Thread: ein leerer Pyodide-Speicher holt sich die Tabelle von dort.
-    expect(runPython).toHaveBeenCalledWith({ code: 'print(1)' }, { threadId: THREAD_ID });
+    expect(runPython).toHaveBeenCalledWith(
+      { code: 'print(1)' },
+      expect.objectContaining({ threadId: THREAD_ID })
+    );
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(bodies[0]).toMatchObject({ threadId: THREAD_ID, toolApprovals: [{ approved: true }] });
     expect(bodies[1]).toEqual({
       threadId: THREAD_ID,
       toolName: 'run_python',
       result: { ergebnis: 42 },
+      // DE-Modellkosten-Regel: Resume trägt die Modellwahl des Zuges mit.
+      modelId: 'mistral-medium-2604',
+      mcpElicitation: false,
     });
   });
 

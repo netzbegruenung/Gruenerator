@@ -16,13 +16,23 @@ import {
 import { ApiError } from '@gruenerator/shared/api';
 import { loadedThreadMessagesSchema } from '@gruenerator/shared/chat';
 import { useQuery } from '@tanstack/react-query';
-import { createContext, useContext, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 
 import { grueneratorToolkit } from '../components/tool-ui/GrueneratorToolUIs';
 import { ChatCollaborationProvider } from '../context/ChatCollaborationContext';
 import { ChatSurfaceProvider, createChatSurfaceStore } from '../context/ChatSurfaceContext';
 import { useChatCollaboration } from '../hooks/useChatCollaboration';
 import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInterruptGuard';
+import { useQueueWrapUp } from '../hooks/useQueueWrapUp';
 import { GrueneratorAttachmentAdapter } from '../runtime/GrueneratorAttachmentAdapter';
 import {
   createGrueneratorModelAdapter,
@@ -33,7 +43,12 @@ import { convertToThreadMessageLike } from '../runtime/threadMessageConversion';
 import { useFeedbackAdapter } from '../runtime/useFeedbackAdapter';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
-import { deriveGateState, shouldImportHistory } from './helpers';
+import {
+  deriveGateState,
+  INITIAL_THREAD_BINDING,
+  nextThreadBinding,
+  shouldImportHistory,
+} from './helpers';
 import { usePeerMessageSync } from './usePeerMessageSync';
 
 import type { EditorAssistantState, EditorSurfaceAdapter } from './types';
@@ -119,40 +134,52 @@ function EditorAssistantBootstrap({ adapter, children, ...rest }: BootstrapProps
   });
 
   const gate = deriveGateState({ error, isLoading, threadId });
+  const resolvedThreadId = gate.status === 'ready' && threadId ? threadId : null;
 
-  if (gate.status === 'error') {
-    return (
-      <EditorAssistantContext.Provider value={gate}>{children}</EditorAssistantContext.Provider>
-    );
-  }
-  if (gate.status === 'loading' || !threadId) {
-    return (
-      <EditorAssistantContext.Provider value={{ status: 'loading' }}>
-        {children}
-      </EditorAssistantContext.Provider>
-    );
-  }
+  // One tree shape for loading, error and ready (#6662): the host mounts at
+  // once and the thread id arrives as a prop. Keying the host on the thread id
+  // remounted the whole editor below the provider when the lookup resolved.
+  // The key now bumps only when one resolved thread is replaced by another, so
+  // the runtime still starts fresh for a different thread.
+  const [binding, setBinding] = useState(INITIAL_THREAD_BINDING);
+  const nextBinding = nextThreadBinding(binding, resolvedThreadId);
+  if (nextBinding !== binding) setBinding(nextBinding);
 
   return (
-    <EditorAssistantReadyHost key={threadId} adapter={adapter} threadId={threadId} {...rest}>
+    <EditorAssistantHost
+      key={nextBinding.generation}
+      adapter={adapter}
+      threadId={resolvedThreadId}
+      gateError={gate.status === 'error' ? gate.error : null}
+      {...rest}
+    >
       {children}
-    </EditorAssistantReadyHost>
+    </EditorAssistantHost>
   );
 }
 
-type ReadyHostProps = Omit<BootstrapProps, 'userId'> & { userId: string; threadId: string };
+type HostProps = Omit<BootstrapProps, 'userId'> & {
+  userId: string;
+  /** Null while the lookup runs or after it failed. */
+  threadId: string | null;
+  gateError: Error | null;
+};
 
-function EditorAssistantReadyHost({
+function EditorAssistantHost({
   adapter,
   threadId,
+  gateError,
   userId,
   userName,
   aiEditEnabled,
   toggleAiEdit,
   children,
-}: ReadyHostProps) {
+}: HostProps) {
   const fetchFn = useChatConfigStore((s) => s.fetch);
   const endpoints = useChatConfigStore((s) => s.endpoints);
+  // The toolkit scope from EditorToolScope. AssistantRuntimeProvider without `aui` starts a new
+  // root and drops it: every card then fell back to the generic render (no undo, no sharepic).
+  const toolScope = useAui();
   const registerContextProvider = useChatConfigStore((s) => s.registerContextProvider);
 
   const aiEditEnabledRef = useRef(aiEditEnabled);
@@ -160,6 +187,7 @@ function EditorAssistantReadyHost({
 
   const { data: initialMessages } = useQuery({
     queryKey: ['chat-thread-messages', threadId],
+    enabled: threadId !== null,
     queryFn: async () => {
       const res = await fetchFn(`${endpoints.messages}?threadId=${threadId}`);
       // Throw instead of returning []: an empty array is cached as a valid
@@ -175,11 +203,13 @@ function EditorAssistantReadyHost({
   // Per-thread context provider: feeds the surface's live currentDocument /
   // currentBoard into every request. Lives for the thread's lifetime.
   useEffect(() => {
+    if (!threadId) return;
     return registerContextProvider(threadId, adapter.getRequestContext);
   }, [threadId, adapter, registerContextProvider]);
 
   // Surface's live-edit handler (documentEditHandlers / editorOpsHandlers).
   useEffect(() => {
+    if (!threadId) return;
     return adapter.registerEditHandler({
       threadId,
       getAiEditEnabled: () => aiEditEnabledRef.current,
@@ -210,6 +240,9 @@ function EditorAssistantReadyHost({
       return {
         agentId: surface.selectedAgentId ?? adapter.agentId,
         modelId: surface.selectedModel,
+        // DE-Modellkosten-Regel: nur ausdrückliche Wahl im Surface-Wähler ('user')
+        // darf serverseitig Large 4 freigeben.
+        modelSelectionSource: surface.selectedModelSource === 'user' ? 'user' : 'auto',
         enabledTools: tools.enabledTools,
         customEnabledTools: tools.customEnabledTools,
         threadId: threadIdRef.current,
@@ -258,6 +291,7 @@ function EditorAssistantReadyHost({
     },
   });
   useQueueInterruptGuard(runtime, interruptSignal);
+  useQueueWrapUp(runtime);
 
   const importedRef = useRef(false);
   useEffect(() => {
@@ -274,8 +308,10 @@ function EditorAssistantReadyHost({
     importedRef.current = true;
   }, [initialMessages, runtime]);
 
-  const value = useMemo<EditorAssistantState>(
-    () => ({
+  const value = useMemo<EditorAssistantState>(() => {
+    if (gateError) return { status: 'error', error: gateError };
+    if (!threadId) return { status: 'loading' };
+    return {
       status: 'ready',
       threadId,
       runtime,
@@ -283,14 +319,13 @@ function EditorAssistantReadyHost({
       userName,
       aiEditEnabled,
       toggleAiEdit: toggleAiEdit ?? NOOP,
-    }),
-    [threadId, runtime, adapter.targetId, userName, aiEditEnabled, toggleAiEdit]
-  );
+    };
+  }, [gateError, threadId, runtime, adapter.targetId, userName, aiEditEnabled, toggleAiEdit]);
 
   return (
     <EditorAssistantContext.Provider value={value}>
       <ChatSurfaceProvider store={surfaceStore}>
-        <AssistantRuntimeProvider runtime={runtime}>
+        <AssistantRuntimeProvider aui={toolScope} runtime={runtime}>
           <EditorCollabWrap
             enabled={adapter.collaboration !== false}
             threadId={threadId}
@@ -308,7 +343,7 @@ function EditorAssistantReadyHost({
 
 interface CollabWrapProps {
   enabled: boolean;
-  threadId: string;
+  threadId: string | null;
   runtime: AssistantRuntime;
   userId: string;
   userName: string | null;

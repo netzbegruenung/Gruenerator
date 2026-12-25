@@ -111,7 +111,7 @@ export function GroupCommentThread({
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex max-w-full flex-col gap-0.5 self-start rounded-[4px_16px_16px_16px] bg-card px-3.5 py-2.5">
             <strong className="text-[13px]">{c.authorName}</strong>
-            <span className="whitespace-pre-wrap break-words text-[15px] leading-snug">
+            <span className="whitespace-pre-wrap break-words text-widget leading-snug">
               <GroupMentionText text={c.body} />
             </span>
           </div>
@@ -292,7 +292,7 @@ function CommentInput({
             }}
             placeholder={placeholder}
             aria-label={label}
-            className="h-8 min-w-0 flex-1 border-none bg-transparent text-[15px] text-foreground outline-none"
+            className="h-8 min-w-0 flex-1 border-none bg-transparent text-widget text-foreground outline-none"
           />
           {onCancel && (
             <Button

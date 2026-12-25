@@ -29,6 +29,7 @@ export function toUserProfile(row: ProfileSelectModel): UserProfile {
     ...(row.username != null && { username: row.username }),
     ...(row.display_name != null && { display_name: row.display_name }),
     avatar_robot_id: row.avatar_robot_id,
+    avatar_image: row.avatar_image,
     ...(row.chat_color != null && { chat_color: row.chat_color }),
     ...(chatBackgroundSchema.safeParse(row.chat_background).success && {
       chat_background: row.chat_background as ChatBackground,
@@ -47,6 +48,10 @@ export function toUserProfile(row: ProfileSelectModel): UserProfile {
       tts_voice_id: row.tts_voice_id as TtsVoiceId,
     }),
     ai_consent_at: row.ai_consent_at ? row.ai_consent_at.toISOString() : null,
+    sharepic_quality_consent: row.sharepic_quality_consent,
+    sharepic_quality_consent_at: row.sharepic_quality_consent_at
+      ? row.sharepic_quality_consent_at.toISOString()
+      : null,
     ...(row.custom_prompt != null && { custom_prompt: row.custom_prompt }),
 
     // Feature flags — all have DB defaults so they are non-null

@@ -166,6 +166,12 @@ export async function runEarlyHandlerStage({
   // Bearbeitungs-Weiche unten fragt (siehe `priorTurnEditables`).
   const lastTurnEditables = initialState.lastTurnEditables ?? [];
   const lastTurnSharepic = lastTurnEditables.includes('sharepic');
+  // Hat der Auflöser unter mehreren Artefakten ein anderes als das Sharepic
+  // gewählt, gehört der Auftrag nicht den Sharepic-Weichen: „Kürze den ersten
+  // Absatz des Dokuments" nach einem Karussell wurde sonst ein neues Karussell
+  // (#6215). Die Wahl des Modells ist das Signal, keine Wortliste.
+  const resolvedTarget = classifiedState.resolvedEditTarget ?? null;
+  const resolverPickedOther = resolvedTarget != null && resolvedTarget.kind !== 'sharepic';
 
   // === Social post TEXT edit (EXPERIMENTAL) ===
   // "Mach den Text knackiger" on a thread with a combined post edits the
@@ -237,7 +243,8 @@ export async function runEarlyHandlerStage({
     lastUserMessage &&
     imageAttachments.length === 0 &&
     classifiedState.intent !== 'image_edit' &&
-    !universalEditForced
+    !universalEditForced &&
+    !resolverPickedOther
   ) {
     const editText = lastUserTextNoMentions.replace(/@sharepic\b/gi, ' ').trim();
     const editOrder = orderText(editText);
@@ -341,6 +348,7 @@ export async function runEarlyHandlerStage({
     actualThreadId &&
     lastUserMessage &&
     !universalEditForced &&
+    !resolverPickedOther &&
     (photoSwap || (imageAttachments.length === 0 && classifiedState.intent !== 'image_edit'))
   ) {
     const followText = lastUserTextNoMentions;

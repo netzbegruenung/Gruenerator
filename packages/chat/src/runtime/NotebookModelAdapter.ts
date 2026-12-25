@@ -77,7 +77,7 @@ function pickHistoryCitation(c: Record<string, unknown>): Record<string, unknown
 }
 
 /**
- * Conversation history for the wire — every tier but `fast`. Prior messages
+ * Conversation history for the wire — every tier. Prior messages
  * travel as `{role, content, citations?}`; `rawCitations` from the message
  * metadata (present after a live turn, a localStorage resume and a thread
  * reload) let the server merge previously cited sources into the new turn.
@@ -343,9 +343,8 @@ export function createNotebookModelAdapter(
       }
 
       // The server's depth profile is the authority on what happens to
-      // history (prompt inclusion is Ultra-only, `deep` rewrites the search
-      // query against it). Sent at every depth: the decision about counts and
-      // pages reads the previous exchange for follow-ups, `fast` included.
+      // history (every tier puts it in the prompt, budgeted; `deep` and
+      // `ultra` also rewrite the search query against it).
       const wireHistory = buildWireHistory(messages, lastUserMessage);
 
       const payload = {
@@ -361,6 +360,10 @@ export function createNotebookModelAdapter(
         ...(config.documentIds?.length && { documentIds: config.documentIds }),
         ...(config.threadId && { threadId: config.threadId }),
         model: selectedModel,
+        // DE-Modellkosten-Regel: Quelle der Modellwahl mitsenden — nur eine
+        // ausdrückliche Wähler-Wahl ('user') darf für DE Large 4 freigeben.
+        modelSelectionSource:
+          useAgentStore.getState().selectedModelSource === 'user' ? 'user' : 'auto',
         ...(sharepicImage && { sharepicImage }),
         ...(sharepicText && { sharepicText }),
         ...(sharepicSystemPrompt && { systemPrompt: sharepicSystemPrompt }),
@@ -789,6 +792,7 @@ export function createNotebookModelAdapter(
       const tCb0 = performance.now();
       callbacks.onComplete?.(metadata);
       console.debug('[Notebook] ⏱ onComplete callback: %.1fms', performance.now() - tCb0);
+
       console.debug(`[Notebook] ⏱ Total: ${Math.round(performance.now() - c0)}ms`);
     } else if (accumulatedText && streamErrorEncountered) {
       // Partial answer + a stream error: the text must NOT be presented as

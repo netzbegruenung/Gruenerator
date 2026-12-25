@@ -56,6 +56,7 @@ import {
   PiImageSquare,
   PiArchive,
   PiUser,
+  PiUsersThree,
   PiWrench,
   PiPlus,
   PiPencilSimple,
@@ -166,6 +167,7 @@ export type NavigationIconName =
   | 'research'
   | 'desk'
   | 'transkription'
+  | 'meetings'
   | 'voice'
   | 'monitor'
   | 'transparenz'
@@ -298,6 +300,7 @@ export const ICONS: IconRegistry = {
     research: PiBrain,
     desk: PiDesktop,
     transkription: HiMicrophone,
+    meetings: PiUsersThree,
     voice: PiSpeakerHigh,
     monitor: PiChartBar,
     transparenz: PiLeaf,
@@ -371,27 +374,6 @@ export const getIcon = <C extends IconCategory>(
 };
 
 /**
- * Get all icons from a specific category
- */
-export const getIconsFromCategory = <C extends IconCategory>(category: C): IconRegistry[C] => {
-  return ICONS[category];
-};
-
-/**
- * Check if an icon exists in the registry
- */
-export const hasIcon = (category: IconCategory, name: string): boolean => {
-  return Boolean((ICONS[category] as Record<string, IconType>)?.[name]);
-};
-
-/**
- * Get all available categories
- */
-export const getCategories = (): IconCategory[] => {
-  return Object.keys(ICONS) as IconCategory[];
-};
-
-/**
  * Backward compatibility: Get icon by ID (for existing menuData.jsx usage)
  */
 export const getIconById = (id: string): IconType | null => {
@@ -408,14 +390,4 @@ export const getIconById = (id: string): IconType | null => {
   return null;
 };
 
-export const ICON_CATEGORIES = {
-  PLATFORMS: 'platforms',
-  NAVIGATION: 'navigation',
-  ACTIONS: 'actions',
-  UI: 'ui',
-} as const;
-
-export type IconCategoryKey = (typeof ICON_CATEGORIES)[keyof typeof ICON_CATEGORIES];
-
-export const AssistantIcon = RiRobot3Line;
 export const NotebookIcon = FaBook;

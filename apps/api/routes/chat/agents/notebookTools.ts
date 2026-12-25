@@ -49,6 +49,7 @@ import { listPublicNotebooksForViewer } from '../../../services/notebook/publicN
 import { resolveSystemCollection } from '../../../services/notebook/systemNotebookSources.js';
 import { createLogger } from '../../../utils/logger.js';
 import { checkNotebookAccess } from '../../notebook/notebookAccess.js';
+import { maybeRunHeadlessDirectWrite } from '../services/agenticLoop/headlessDirectWrite.js';
 import { awaitingConfirmation } from '../services/awaitingConfirmation.js';
 import { emitToolConfirmAction, newActionId } from '../services/confirmActionService.js';
 
@@ -853,7 +854,6 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
     folder: z.infer<typeof wolkeFolderSchema>;
   }): Promise<Record<string, unknown>> {
     const { userId, collection, notebookName, description, folder } = args;
-    if (!threadId) return { error: 'Ein Wolke-Import ist in diesem Kontext nicht möglich.' };
     const forbidden = refuseForbiddenAction(state);
     if (forbidden) return forbidden;
     const includeSubfolders = folder.includeSubfolders === true;
@@ -891,7 +891,7 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
 
     const pending: PendingAction = {
       actionId: newActionId(),
-      threadId,
+      threadId: threadId ?? '',
       userId,
       title: collection ? 'Wolke-Ordner anhängen' : 'Notebook aus Wolke-Ordner anlegen',
       preview: `${preview.folderName} → ${notebookName}`,
@@ -911,6 +911,14 @@ Wolke-Import, Sichtbarkeit und Teilen werden der Person als Karte zur Bestätigu
         alreadyImported: preview.alreadyImported,
       },
     };
+    if (!threadId) {
+      const direct = await maybeRunHeadlessDirectWrite(state, threadId, pending);
+      if (direct) {
+        groundNote(sourceRegistry, 'Wolke-Ordner', 'ok' in direct ? direct.note : '');
+        return direct;
+      }
+      return { error: 'Ein Wolke-Import ist in diesem Kontext nicht möglich.' };
+    }
     await emitToolConfirmAction(sse, pending, [
       { key: 'Notebook', value: collection ? notebookName : `${notebookName} (neu)` },
       { key: 'Wolke', value: shareLabel },

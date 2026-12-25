@@ -5,7 +5,7 @@
  * `none`, `bearer` (token dialog) or `oauth` (PKCE/DCR popup).
  */
 import { connectorBrandIcon } from '@gruenerator/chat/connectors';
-import { type ConnectorProvider } from '@gruenerator/contracts';
+import { calendarProviderSchema, type ConnectorProvider } from '@gruenerator/contracts';
 import { mcpBrandColor } from '@gruenerator/shared/utils';
 import {
   Button,
@@ -60,6 +60,7 @@ import {
 import { openOAuthPopup, waitForOAuthPopup } from '../lib/mcpOAuthPopup';
 import { mcpToolScopeKey, setToolDecision } from '../lib/toolApprovalsApi';
 
+import { CalendarSchedule } from './CalendarSchedule';
 import { McpToolStages } from './McpToolStages';
 
 import {
@@ -921,8 +922,10 @@ const CardShell = memo(
     onUseKey,
     onDisconnect,
     experimental = false,
+    children,
   }: {
     title: string;
+    children?: ReactNode;
     /** Open to everyone but not yet settled — says so next to the name. */
     experimental?: boolean;
     connecting: boolean;
@@ -970,7 +973,9 @@ const CardShell = memo(
           )}
         </>
       }
-    />
+    >
+      {children}
+    </SettingsListRow>
   )
 );
 CardShell.displayName = 'CardShell';
@@ -1184,17 +1189,28 @@ const NANGO_CARDS = [
     searchText: 'google workspace drive docs sheets slides tabellen',
   },
   {
-    provider: 'microsoft-teams',
-    title: 'Microsoft Teams',
-    searchText: 'microsoft teams kanal dateien',
+    provider: 'google-calendar',
+    title: 'Google Kalender',
+    searchText: 'google kalender calendar termine freie zeiten',
   },
-  { provider: 'slack', title: 'Slack', searchText: 'slack kanal nachricht' },
-  { provider: 'google-mail', title: 'Gmail', searchText: 'gmail google mail e-mail postfach' },
+  {
+    provider: 'microsoft-calendar',
+    title: 'Outlook-Kalender',
+    searchText: 'outlook microsoft kalender calendar termine freie zeiten',
+  },
   {
     provider: 'microsoft-mail',
-    title: 'Outlook',
+    title: 'Outlook-E-Mail',
     searchText: 'outlook microsoft mail e-mail postfach exchange',
   },
+  // Vorerst ausgeblendet: Teams, Slack und Gmail (experimentell).
+  // {
+  //   provider: 'microsoft-teams',
+  //   title: 'Microsoft Teams',
+  //   searchText: 'microsoft teams kanal dateien',
+  // },
+  // { provider: 'slack', title: 'Slack', searchText: 'slack kanal nachricht' },
+  // { provider: 'google-mail', title: 'Gmail', searchText: 'gmail google mail e-mail postfach' },
 ] as const satisfies readonly { provider: ConnectorProvider; title: string; searchText: string }[];
 
 // The registry ships ~12 fine-grained categories; we fold them into a few broad
@@ -1266,12 +1282,16 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
   const slack = useNangoConnector('slack');
   const gmail = useNangoConnector('google-mail');
   const outlook = useNangoConnector('microsoft-mail');
+  const googleCalendar = useNangoConnector('google-calendar');
+  const microsoftCalendar = useNangoConnector('microsoft-calendar');
   const microsoftAvailable = microsoft.available;
   const googleAvailable = google.available;
   const teamsAvailable = teams.available;
   const slackAvailable = slack.available;
   const gmailAvailable = gmail.available;
   const outlookAvailable = outlook.available;
+  const googleCalendarAvailable = googleCalendar.available;
+  const microsoftCalendarAvailable = microsoftCalendar.available;
   const nangoConnectors = {
     microsoft,
     google,
@@ -1279,6 +1299,8 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
     slack,
     'google-mail': gmail,
     'microsoft-mail': outlook,
+    'google-calendar': googleCalendar,
+    'microsoft-calendar': microsoftCalendar,
   } satisfies Record<ConnectorProvider, ReturnType<typeof useNangoConnector>>;
 
   const refreshMcp = () => invalidateMcpServers(queryClient);
@@ -1331,6 +1353,8 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
       slack: slackAvailable,
       'google-mail': gmailAvailable,
       'microsoft-mail': outlookAvailable,
+      'google-calendar': googleCalendarAvailable,
+      'microsoft-calendar': microsoftCalendarAvailable,
     } satisfies Record<ConnectorProvider, boolean>;
     for (const card of NANGO_CARDS) {
       if (!nangoAvailable[card.provider] || !card.searchText.includes(query)) continue;
@@ -1353,6 +1377,8 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
     slackAvailable,
     gmailAvailable,
     outlookAvailable,
+    googleCalendarAvailable,
+    microsoftCalendarAvailable,
     debouncedSearch,
   ]);
 
@@ -1531,6 +1557,7 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
       );
     }
     const conn = nangoConnectors[it.provider];
+    const calendar = calendarProviderSchema.safeParse(it.provider);
     return (
       <CardShell
         key={it.key}
@@ -1552,7 +1579,9 @@ const McpSection = memo(({ onSuccess, onError, afterConnected }: McpSectionProps
                 })
             : null
         }
-      />
+      >
+        {conn.connected && calendar.success && <CalendarSchedule provider={calendar.data} />}
+      </CardShell>
     );
   };
 

@@ -11,6 +11,7 @@ import { z } from 'zod';
 import { currentBoardSchema } from './boards.js';
 import { canvasAiCapabilitiesSchema, canvasAiSnapshotSchema } from './canvasAi.js';
 import { computePayloadSchema } from './chatStreamEvents.js';
+import { computerUseRequestSchema } from './computerUse.js';
 import { roleRefSchema } from './roleRef.js';
 import {
   SHAREPIC_UPLOAD_MAX,
@@ -180,6 +181,17 @@ export const currentCanvasSchema = z.object({
 });
 export type CurrentCanvas = z.infer<typeof currentCanvasSchema>;
 
+/** KI-Seitenleiste im Sites-Editor: the open Website and what is selected in it, by id. */
+export const currentSiteSchema = z.object({
+  id: z.string().guid(),
+  pageId: z.string().max(80).nullish(),
+  blockId: z.string().max(80).nullish(),
+  itemId: z.string().max(80).nullish(),
+  /** The blog article open in the article editor of that Website. */
+  postId: z.string().guid().nullish(),
+});
+export type CurrentSite = z.infer<typeof currentSiteSchema>;
+
 /**
  * The per-surface "AI may edit the OPEN artefact" keys the editor sidebars put
  * into `customEnabledTools`. One key per surface, so a custom agent inside a
@@ -213,6 +225,13 @@ export const chatStreamBodySchema = z.object({
   threadId: z.string().nullish(),
   enabledTools: z.record(z.string(), z.boolean()).nullish(),
   modelId: z.string().nullish(),
+  // Additiv (Plan 2026-12-15-de-modellkosten.md): bestätigt, dass die
+  // Modellwahl AUSDRÜCKLICH vom Nutzer für diese Nachricht getroffen wurde.
+  // 'user' = aktiv im Wähler picked; 'auto' = automatisch aufgelöst
+  // (resolveAutoModel, gespeicherte Voreinstellung, Notebook-Tiefe). Alte
+  // Clients senden das Feld nicht — ihr automatisch mitgesendetes Ultra gilt
+  // serverseitig für DE-Konten dann nicht als ausdrückliche Wahl.
+  modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   attachments: z.array(chatAttachmentSchema).nullish(),
   notebookIds: z.array(z.string()).nullish(),
   forcedTools: z.array(z.string()).nullish(),
@@ -231,6 +250,8 @@ export const chatStreamBodySchema = z.object({
   // 'tabelle_auswerten' = this client resumes a client tool after an approval
   // (older bundles send only 'run_python' and would stall).
   clientTools: z.array(z.string()).nullish(),
+  // „Computer bedienen“: der laufende Auftrag der Desktop-App. Andere Clients senden nichts.
+  computerUse: computerUseRequestSchema.nullish(),
   platform: clientPlatformSchema.nullish(),
   // Visual-block fence kinds this client draws as components (```bars, …, see
   // `VISUAL_BLOCK_KINDS`). The backend only teaches the model the kinds listed
@@ -249,6 +270,9 @@ export const chatStreamBodySchema = z.object({
   // an answer and drops the earlier ones unseen, so the server allows one card
   // per answer and tells the model about the rest.
   confirmActionList: z.boolean().nullish(),
+  // True = this client renders `mcp_elicitation` while the turn runs and can
+  // answer it. Absent = connectors are told that nobody can be asked.
+  mcpElicitation: z.boolean().nullish(),
   // Sharepic sizes this client can show (`sharepicSizeSchema`: '4:5', '3:4', '1:1',
   // '9:16'). A shipped app binary validates a creator spec with the format enum it
   // was built with and drops one in a size it lacks, so the server only drafts or
@@ -274,6 +298,14 @@ export const chatStreamBodySchema = z.object({
   // page). Primary context for board Q&A and the edit_current_board intent.
   currentBoard: currentBoardSchema.nullish(),
   currentCanvas: currentCanvasSchema.nullish(),
+  // KI-Seitenleiste im Sites-Editor: the open Website and what is selected in
+  // it, by id. The server binds the site tools to it after an editor-role
+  // check; without the role the field is ignored. Additive (12/2026).
+  currentSite: currentSiteSchema.nullish(),
+  // The site creator (/sites/erstellen): the chat leads through a new Website and builds it
+  // with site_anlegen. Ignored without the Sites entitlement or next to currentSite.
+  // Additive (12/2026).
+  siteCreate: z.boolean().nullish(),
   // The sharepic variant the user marked as "active for chat editing" (card
   // toggle). Targets the sharepic_edit branch; canvasId is set once the
   // variant has been minted into a canvas document.
@@ -347,6 +379,13 @@ export const chatStreamBodySchema = z.object({
 
 export const chatResumeBodySchema = z.object({
   threadId: z.string(),
+  // Wie im Stream-Body: der fortgesetzte Zug führt den Konnektor-Aufruf aus.
+  mcpElicitation: z.boolean().nullish(),
+  // Additiv (Plan 2026-12-15-de-modellkosten.md): Modellwahl des fortgesetzten
+  // Zuges + Quelle. Nur 'user' zusammen mit modelId 'gruenerator-ultra' gibt
+  // für DE Large 4 frei; fehlt eins von beiden, gilt die Wahl als nicht bestätigt.
+  modelId: z.string().nullish(),
+  modelSelectionSource: z.enum(['user', 'auto']).nullish(),
   // ask_human path (legacy, still used): the human's answer string.
   resume: z.string().optional(),
   // Generic client-tool path: the tool that was executed client-side and its
@@ -354,6 +393,8 @@ export const chatResumeBodySchema = z.object({
   // ask_human flow is untouched.
   toolName: z.string().optional(),
   result: z.unknown().optional(),
+  // Die Pause, zu der `result` gehört (12/2026). Ältere Clients senden sie nicht.
+  clientToolTurnId: z.string().nullish(),
   // Werkzeug-Freigabe: die Entscheidungen zu den zurückgehaltenen Aufrufen.
   approvalTurnId: z.string().optional(),
   toolApprovals: z
@@ -384,3 +425,6 @@ export const chatGraphErrorResponseSchema = z.object({
 
 /** Path params of the resumable-stream routes: the placeholder assistant message id. */
 export const chatStreamIdParamsSchema = z.object({ streamId: z.string().guid() });
+
+/** Ask a running turn to end after its current step; `false` takes that back. */
+export const chatStreamWrapUpBodySchema = z.object({ requested: z.boolean() });

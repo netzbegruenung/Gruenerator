@@ -158,6 +158,23 @@ describe('parseWebDAVResponse', () => {
   });
 });
 
+describe('folder entries', () => {
+  const entry = (props: string) =>
+    `<d:multistatus xmlns:d="DAV:" xmlns:nc="http://nextcloud.org/ns"><d:response><d:href>${PREFIX}/A%20%26%20B/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><d:displayname>A &amp; B</d:displayname>${props}</d:prop></d:propstat></d:response></d:multistatus>`;
+
+  it('counts the children Nextcloud reports and reads an escaped name', () => {
+    const xml = entry(
+      '<nc:contained-folder-count>2</nc:contained-folder-count><nc:contained-file-count>3</nc:contained-file-count>'
+    );
+    expect(parseWebDAVResponse(xml, PREFIX)).toMatchObject([{ name: 'A & B', itemCount: 5 }]);
+  });
+
+  it('claims no count when the server sends none', () => {
+    const xml = entry('<nc:contained-folder-count/><nc:contained-file-count/>');
+    expect(parseWebDAVResponse(xml, PREFIX)[0]).not.toHaveProperty('itemCount');
+  });
+});
+
 /**
  * Wörtlich von Nextcloud 31.0.14 (`PROPFIND public.php/webdav`, Depth 1) für
  * einen Link auf eine einzelne Datei: die Wurzel IST die Datei — kein
@@ -205,6 +222,20 @@ describe('single-file share', () => {
     await expect(clientAnswering(folderRoot).testConnection()).resolves.toMatchObject({
       success: true,
     });
+  });
+
+  it('reports name and rights of the shared folder', async () => {
+    // Wörtlich von wolke.netzbegruenung.de, 22.12.2026, Ordnername ersetzt.
+    const root = `<d:multistatus xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns"><d:response><d:href>/public.php/webdav/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype><d:displayname>Anträge &amp; Beschlüsse</d:displayname><oc:permissions>RG</oc:permissions></d:prop><d:status>HTTP/1.1 200 OK</d:status></d:propstat></d:response></d:multistatus>`;
+    await expect(clientAnswering(root).testConnection()).resolves.toMatchObject({
+      success: true,
+      folderName: 'Anträge & Beschlüsse',
+      permissions: 'RG',
+    });
+    // Das Token als Name ist keiner.
+    await expect(
+      clientAnswering(root.replace('Anträge &amp; Beschlüsse', 'AbCdEf')).testConnection()
+    ).resolves.toMatchObject({ success: true, folderName: null });
   });
 });
 

@@ -15,6 +15,7 @@
 import { randomUUID } from 'node:crypto';
 
 import {
+  BROWSER_ACTION_TOOL,
   CONFIRM_ACTION_TYPES_APP_1_7_0,
   type chatGraphContract,
   isVisualBlockKind,
@@ -38,7 +39,11 @@ import {
   resolveUserNotebookDocumentIds,
 } from '../../../config/notebookCollectionMap.js';
 import { acquireThreadRun, type ThreadRunLease } from '../../../services/chat/threadRunLock.js';
-import { friendAgentForThread } from '../../../services/friends/friendThread.js';
+import {
+  loadFriendChatContext,
+  type FriendChatContext,
+} from '../../../services/friends/friendChatContext.js';
+import { resolveFriendTurn } from '../../../services/friends/friendThread.js';
 import { readThreadProjectInstructions } from '../../../services/groups/groupInstructions.js';
 import {
   getProjectCollabDocs,
@@ -64,8 +69,16 @@ import {
 } from '../../../services/memory/index.js';
 import { findRole, resolveCustomSystemPrompt } from '../../../services/roles/roleSystemPrompt.js';
 import { loadUserRoles } from '../../../services/roles/userRoles.js';
+import { mayUseChatbots } from '../../../services/sites/chatbot/botAccess.js';
+import { resolveSiteScope } from '../../../services/sites/siteChatScope.js';
 import { recordItemUsageSafe } from '../../../services/usage/ItemUsageService.js';
 import { gatePandaModelId } from '../../../services/user/pandaEntitlement.js';
+import { isUserSitesEntitled } from '../../../services/user/sitesEntitlement.js';
+import { gateTestModelId } from '../../../services/user/testLaneEntitlement.js';
+import {
+  applyTierModelChoice,
+  reasoningPreferenceOf,
+} from '../../../services/user/tierModelChoice.js';
 import { NextcloudShareManager } from '../../../utils/integrations/nextcloud/shareManager.js';
 import { createLogger } from '../../../utils/logger.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
@@ -76,6 +89,7 @@ import { getPipelineAgent, recipePipelineAgentId } from '../agents/pipelines/ind
 import { clientCanUseTabularToolFrom } from '../agents/tabelleAuswertenTool.js';
 
 import { priorLookups, priorTurnRetrievalFailed } from './agenticLoop/catalogAssembly.js';
+import { isComputerUseEnabled } from './agenticLoop/flags.js';
 import { getAtlassianConnections } from './atlassianConnectionContext.js';
 import {
   getThreadAttachmentDocumentIds,
@@ -101,7 +115,9 @@ import {
   sanitizeUIFileParts,
 } from './messageHelpers.js';
 import { notebookIdsForTurn } from './notebookScopeFromText.js';
+import { isPdfTableCsvName } from './pdfTableCsv.js';
 import { type NotebookSourceCheck, resolveNotebookSources } from './resolveNotebookSources.js';
+import { sitesToolsAllowed } from './sitesAccess.js';
 import { type createSSEStream, PROGRESS_MESSAGES, sseFail } from './sseHelpers.js';
 import { canWriteThread } from './threadAccessService.js';
 import {
@@ -360,6 +376,7 @@ async function buildStreamContextInner({
     sheetIds: rawSheetIds,
     threadId,
     clientTools,
+    computerUse: rawComputerUse,
     regenerate: rawRegenerate,
     replaceFromMessageId: rawReplaceFromMessageId,
     webpageUrls: rawWebpageUrls,
@@ -367,8 +384,11 @@ async function buildStreamContextInner({
     visualBlocks: rawVisualBlocks,
     confirmActions: rawConfirmActions,
     confirmActionList: rawConfirmActionList,
+    mcpElicitation: rawMcpElicitation,
     sharepicSizes: rawSharepicSizes,
     temporary: rawTemporary,
+    currentSite: rawCurrentSite,
+    siteCreate: rawSiteCreate,
   } = body;
   // Voice surfaces send `{ role, content }`; every reader below expects `parts` (#6487).
   const clientMessages = contentToUIParts(rawClientMessages);
@@ -376,6 +396,7 @@ async function buildStreamContextInner({
   // `emitToolConfirmAction` instead of being promised to the model.
   sse.setConfirmActionTypes(rawConfirmActions ?? CONFIRM_ACTION_TYPES_APP_1_7_0);
   sse.setConfirmActionList(rawConfirmActionList === true);
+  sse.rendersElicitation = rawMcpElicitation === true;
   // `currentCanvas.sharepic` is read with `.catch(null)`: an invalid spec
   // context silently drops the turn to the op path. Say so here, where the
   // raw body is still at hand.
@@ -1221,6 +1242,14 @@ async function buildStreamContextInner({
     docAttachments.some((a) => isTabularAttachment(a.name, a.type)) ||
     processedMeta.some((m) => !m.isImage && isTabularAttachment(m.name, m.mimeType)) ||
     previousAttachments.some((a) => isTabularAttachment(a.name, a.mimeType));
+  // Dasselbe ohne die aus PDF-Tabellen gezogenen CSVs: nur eine eigene Datei
+  // lässt sich ausfüllen (siehe `hasSheetFile` in ChatGraph/types.ts).
+  const isSheetFile = (name: string, mime: string) =>
+    isTabularAttachment(name, mime) && !isPdfTableCsvName(name);
+  const hasSheetFile =
+    docAttachments.some((a) => isSheetFile(a.name, a.type)) ||
+    processedMeta.some((m) => !m.isImage && isSheetFile(m.name, m.mimeType)) ||
+    previousAttachments.some((a) => isSheetFile(a.name, a.mimeType));
 
   // Raw bytes of this turn's FILLABLE PDFs, for the PDF form tools — built by
   // attachmentProcessing at the site of its AcroForm probe (#2835), so a
@@ -1395,26 +1424,30 @@ async function buildStreamContextInner({
   }
 
   // === Resolve context window for model-aware budgets ===
-  // Gated first: an unentitled Panda request is answered on Ultra, and the
-  // budgets must fit the model that answers.
-  const modelId = await gatePandaModelId(requestedModelId, userId);
+  // Gated first: an unentitled Panda request is answered on Ultra, the test
+  // lane without the right on Gemma, and the budgets must fit the model that answers.
+  // Then the person's model for that tier (Einstellungen → KI-Modelle).
+  const modelId = await applyTierModelChoice(
+    await gateTestModelId(await gatePandaModelId(requestedModelId, userId), userId),
+    userId
+  );
   const contextWindowTokens = turnContextWindow(modelId);
 
   // === Initialize state ===
-  // A friend thread always runs as its friend (Grünerator Friends), whatever
-  // agent the client has selected.
-  let friendAgentId: string | null = null;
-  if (actualThreadId && !isNewThread) {
-    try {
-      friendAgentId = await friendAgentForThread(actualThreadId);
-    } catch (err) {
-      log.warn('[StreamContext] Could not read the friend of the thread (continuing):', err);
-    }
-  }
+  // A friend thread runs as its friend (Grünerator Friends), whatever agent the
+  // client has selected; nobody else gets a friend agent.
+  const { friend, agentId: turnAgentId } = await resolveFriendTurn({
+    threadId: actualThreadId && !isNewThread ? actualThreadId : null,
+    requestedAgentId: agentId ?? null,
+    user: { id: userId, email: user.email },
+  });
+  const friendContext: FriendChatContext | null = friend
+    ? await loadFriendChatContext(userId, friend.id)
+    : null;
   const initialState = await initializeChatState({
     messages: validMessages,
     threadId: actualThreadId,
-    agentId: friendAgentId ?? agentId ?? 'gruenerator-universal',
+    agentId: turnAgentId ?? 'gruenerator-universal',
     userId,
     enabledTools: enabledTools ?? {
       search: true,
@@ -1431,11 +1464,16 @@ async function buildStreamContextInner({
     imageAttachments: imageAttachments.length > 0 ? imageAttachments : undefined,
     threadAttachments: previousAttachments.length > 0 ? previousAttachments : undefined,
     hasTabularAttachment,
+    hasSheetFile,
     ...(pdfFormAttachments.length > 0 && { pdfFormAttachments }),
     ...(turnTabularTexts.length > 0 && { turnTabularTexts }),
     clientCanRunPython: clientTools?.includes('run_python') ?? false,
     clientCanUseTabularTool: clientCanUseTabularToolFrom(clientTools),
     clientCanRenderSharepic: clientTools?.includes('render_sharepic') ?? false,
+    computerUse:
+      clientTools?.includes(BROWSER_ACTION_TOOL) && isComputerUseEnabled()
+        ? (rawComputerUse ?? undefined)
+        : undefined,
     computedResult: rawComputedResult ?? undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     notebookDocumentIds: notebookDocumentIds.length > 0 ? notebookDocumentIds : undefined,
@@ -1516,6 +1554,8 @@ async function buildStreamContextInner({
     // exklusiven Platz, Methoden-Rezepte (Bundestag-Recherche, Rechtsstand)
     // stapeln sich daneben.
     activeSkillMention: activeSkillMentionForTurn ?? undefined,
+    // „Nachdenken“ aus dem Modellwähler bzw. Einstellungen → KI-Modelle.
+    reasoningPreference: await reasoningPreferenceOf(userId, modelId),
     methodSkillMentions: turnRecipes.methods,
     // Die Zeilen-id der gewählten Textform. Kein Token-Gegenstück: Mention-Tokens
     // nennen die Mention, die id kommt nur aus dem Body — und schlägt sie im
@@ -1531,6 +1571,7 @@ async function buildStreamContextInner({
     projectInstructions,
     projectDocs,
     projectTaskBoard,
+    friendContext,
     project: projectId
       ? {
           id: projectId,
@@ -1602,6 +1643,27 @@ async function buildStreamContextInner({
   initialState.memoryEnabled = memoryEnabled;
   if (temporaryThread) initialState.temporaryChat = true;
   initialState.scheduledTasksEnabled = user.scheduled_tasks_enabled ?? false;
+  // Fresh from the database like the REST gate, not from the session snapshot. The app only in
+  // its site creator: it has no site editor to open a draft in (`sitesToolsAllowed`).
+  if (sitesToolsAllowed(initialState.clientPlatform, rawSiteCreate)) {
+    initialState.sitesEntitled = await isUserSitesEntitled(user.id).catch(() => false);
+    if (initialState.sitesEntitled) {
+      initialState.chatbotsEntitled = await mayUseChatbots(user.id).catch(() => false);
+    }
+    // KI-Seitenleiste: the Website open in the editor, after the editor-role check.
+    if (initialState.sitesEntitled && rawCurrentSite) {
+      initialState.siteScope = await resolveSiteScope(user.id, rawCurrentSite).catch(
+        (err: unknown) => {
+          log.warn('[StreamContext] Could not bind the turn to its website (continuing):', err);
+          return null;
+        }
+      );
+    }
+    // The site creator: a thread without a site yet. An open site wins.
+    if (initialState.sitesEntitled && rawSiteCreate === true && !initialState.siteScope) {
+      initialState.siteCreate = true;
+    }
+  }
   if (memoryContext) {
     initialState.memoryContext = memoryContext;
     initialState.memories = memories;

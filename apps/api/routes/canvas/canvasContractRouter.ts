@@ -68,6 +68,7 @@ import { createLogger } from '../../utils/logger.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 import {
   applySharepicOpsToCanvas,
+  catchUpStaleCanvas,
   mintCanvasForVariant,
 } from '../chat/services/sharepicEditService.js';
 import { getThreadAccessLevel } from '../chat/services/threadAccessService.js';
@@ -274,7 +275,7 @@ export const canvasContractRouter = s.router(canvasContract, {
       if (access === 'none') {
         return { status: 404 as const, body: { error: 'Chat nicht gefunden' } };
       }
-      const { canvasId } = await mintCanvasForVariant({
+      const { canvasId, minted } = await mintCanvasForVariant({
         userId,
         threadId,
         variantId,
@@ -286,6 +287,17 @@ export const canvasContractRouter = s.router(canvasContract, {
         title: args.body.title ?? null,
         bindToThread: access === 'write' || access === 'owner',
       });
+      // The variant's bound canvas may be behind a quick edit of it (#6572).
+      if (!minted && freeform) {
+        await catchUpStaleCanvas({
+          threadId,
+          variantId,
+          canvasId,
+          userId,
+          initialProps,
+          format: args.body.format ?? null,
+        });
+      }
       return { status: 201 as const, body: { canvasId } };
     } catch (error) {
       const err = error as Error;

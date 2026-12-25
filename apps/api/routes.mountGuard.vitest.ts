@@ -56,16 +56,15 @@ describe('routes.ts mount order', () => {
       { prefix: '/api/image-picker', mount: 'mountImagePickerContractRouter(app)' },
       { prefix: '/api/unsplash', mount: 'mountUnsplashContractRouter(app)' },
       { prefix: '/api/exports', mount: 'mountExportsContractRouter(app)' },
-      { prefix: '/api/sharepic/text', mount: 'mountSharepicTextContractRouter(app)' },
       { prefix: '/api/translation', mount: 'mountTranslationContractRouter(app)' },
       { prefix: '/api/voice', mount: 'mountSpeechContractRouter(app)' },
       { prefix: '/api/trash', mount: 'mountTrashContractRouter(app)' },
       { prefix: '/api/video-render', mount: 'mountVideoRenderContractRouter(app)' },
+      { prefix: '/api/sharepic-mail', mount: 'mountSharepicMailContractRouter(app)' },
     ];
 
     for (const { prefix, mount } of cases) {
-      // `requireAuth` need not be the FIRST middleware — /api/sharepic/text
-      // puts `aiGenerationLimiter` in front of it — only in the same call.
+      // `requireAuth` need not be the FIRST middleware — only in the same call.
       const guard = routesSource.search(
         new RegExp(`app\\.use\\('${escapeRegExp(prefix)}',[^)]*requireAuth`)
       );
@@ -234,16 +233,6 @@ describe('routes.ts mount order', () => {
         path: '/api/board-schedules/:boardId/runs/:taskId/redo',
         auth: "app.use('/api/board-schedules', requireAuth",
         mount: 'mountBoardSchedulesContractRouter(app)',
-      },
-      {
-        path: '/api/sheets/generate',
-        auth: "app.use('/api/sheets', requireAuth",
-        mount: 'mountSheetsContractRouter(app)',
-      },
-      {
-        path: '/api/presentations/generate',
-        auth: "app.use('/api/presentations', requireAuth",
-        mount: 'mountPresentationsContractRouter(app)',
       },
       {
         path: '/api/sites/generate',

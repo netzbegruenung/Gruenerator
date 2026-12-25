@@ -47,6 +47,7 @@ import {
   Mail,
   RefreshCw,
   Send,
+  Split,
   SquarePen,
   ThumbsUp,
   ThumbsDown,
@@ -56,6 +57,7 @@ import { HiOutlineDocumentText } from 'react-icons/hi';
 
 import { useChatNavigation } from '../../context/ChatNavigationContext';
 import { useExplainableActionEnabled } from '../../context/ExplainableActionContext';
+import { useForkFromMessage } from '../../context/ForkFromMessageContext';
 import { useReadonlyMode } from '../../context/ReadonlyModeContext';
 import { useMayReplaceTurn } from '../../hooks/useMayReplaceTurn';
 import { useConnectedProvidersQuery } from '../../hooks/useMentionablesQuery';
@@ -74,6 +76,7 @@ import {
   type DocumentActionId,
 } from '../../lib/messageDocumentActions';
 import { notifyError } from '../../lib/notify';
+import { isFriendMessage, reportFriendSignal } from '../../runtime/friendSignals';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { ConnectorTargetDialog } from '../ConnectorTargetDialog';
 import { useChatDensity } from '../thread/chatDensityContext';
@@ -146,6 +149,8 @@ export const MessageActions = memo(function MessageActions({
   const getPodcastUrl = useChatConfigStore((s) => s.getPodcastUrl);
   const nav = useChatNavigation();
   const offerExplainable = useExplainableActionEnabled();
+  const forkFromMessage = useForkFromMessage();
+  const [forking, setForking] = useState(false);
   const messageRole = useAuiState((s) => s.message.role);
   const persistedMessageId = useAuiState((s) => {
     const id = (s.message.metadata?.custom as { persistedMessageId?: unknown } | undefined)
@@ -153,8 +158,13 @@ export const MessageActions = memo(function MessageActions({
     return typeof id === 'string' ? id : null;
   });
 
+  const friendMessage = useAuiState((s) => s.message);
+
   const handleCopy = async () => {
     await navigator.clipboard.writeText(content);
+    if (isFriendMessage(friendMessage)) {
+      reportFriendSignal({ kind: 'copied_text', messageId: friendMessage.id });
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -377,6 +387,16 @@ export const MessageActions = memo(function MessageActions({
     }
   };
 
+  const handleFork = async () => {
+    if (!forkFromMessage || !persistedMessageId || forking) return;
+    setForking(true);
+    try {
+      await forkFromMessage(persistedMessageId);
+    } finally {
+      setForking(false);
+    }
+  };
+
   /** The answer rides along as navigation state; the creator drafts the recipe from it. */
   const handleSaveAsRecipe = () => {
     nav?.navigate('/projekte/rezept/neu', { state: { fromAnswer: { text: content } } });
@@ -563,6 +583,17 @@ export const MessageActions = memo(function MessageActions({
           title="Neu generieren"
         >
           <RefreshCw className="h-4 w-4" />
+        </button>
+      )}
+      {!readOnly && forkFromMessage && persistedMessageId && (
+        <button
+          onClick={() => void handleFork()}
+          disabled={forking}
+          className="rounded-lg p-1.5 text-foreground-muted hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
+          aria-label="Ab hier neuer Chat"
+          title="Ab hier neuer Chat"
+        >
+          {forking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Split className="h-4 w-4" />}
         </button>
       )}
       {sendProvider && (

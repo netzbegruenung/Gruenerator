@@ -157,6 +157,7 @@ export const KanbanBoard = ({
         )}
         style={style}
         ref={setNodeRef}
+        data-kanban-column={id}
       >
         {children}
       </div>
@@ -327,18 +328,44 @@ export const KanbanProvider = <
 
   // While dragging a column, only collide with other columns — otherwise cards
   // (which sit inside columns) would win closestCenter and the column wouldn't
-  // find a sibling drop target. Card drags keep the default behaviour.
-  const collisionDetection = useCallback<CollisionDetection>((args) => {
-    if (args.active.data.current?.type === 'column') {
+  // find a sibling drop target.
+  //
+  // A card first finds its column by horizontal position alone, then the closest
+  // target inside it. A card moves into the hovered column right away, which
+  // resizes both columns. Comparing centres across columns could then pick the old
+  // column again, and the card bounced until React aborted (#185, GlitchTip 742).
+  // Columns never move sideways when a card changes column.
+  const collisionDetection = useCallback<CollisionDetection>(
+    (args) => {
+      const { active, collisionRect, droppableContainers, droppableRects, pointerCoordinates } =
+        args;
+      const columnContainers = droppableContainers.filter((c) => c.data.current?.type === 'column');
+      if (active.data.current?.type === 'column') {
+        return closestCenter({ ...args, droppableContainers: columnContainers });
+      }
+
+      // Keyboard drags have no pointer.
+      const x = pointerCoordinates?.x ?? collisionRect.left + collisionRect.width / 2;
+      let columnId: string | null = null;
+      let closest = Infinity;
+      for (const { id } of columnContainers) {
+        const rect = droppableRects.get(id);
+        if (!rect) continue;
+        const distance = Math.max(rect.left - x, x - rect.right, 0);
+        if (distance < closest) {
+          closest = distance;
+          columnId = String(id);
+        }
+      }
       return closestCenter({
         ...args,
-        droppableContainers: args.droppableContainers.filter(
-          (c) => c.data.current?.type === 'column'
+        droppableContainers: droppableContainers.filter(
+          ({ id }) => id === columnId || itemById.get(String(id))?.column === columnId
         ),
       });
-    }
-    return closestCenter(args);
-  }, []);
+    },
+    [itemById]
+  );
 
   const cardsByColumn = useMemo(() => {
     const map = new Map<string, T[]>();

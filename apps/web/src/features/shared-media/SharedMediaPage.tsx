@@ -49,7 +49,7 @@ const KIND_WORDS = {
     geteilt: 'Geteiltes Bild',
     noun: 'Bild',
     solche: 'solche Bilder',
-    toolPath: '/studio',
+    toolPath: '/workplace',
     toolPitch: 'Sharepics und Bilder mit grünem Design',
   },
 } as const;

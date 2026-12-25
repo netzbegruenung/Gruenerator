@@ -73,6 +73,8 @@ export const groups = pgTable('groups', {
   share_policy: text('share_policy').$type<GroupSharePolicy>().notNull().default('members'),
   share_write_default: boolean('share_write_default').notNull().default(true),
   austausch_enabled: boolean('austausch_enabled').notNull().default(true),
+  // Widget layout for members without their own (zz_20261222d_project_default_widgets.sql).
+  default_widget_layout: jsonb('default_widget_layout').$type<{ main: string[]; side: string[] }>(),
 });
 
 export const group_memberships = pgTable('group_memberships', {

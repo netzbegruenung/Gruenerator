@@ -4,7 +4,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 
-import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
+import { SubpageScreen } from '../../components/navigation/SubpageScreen';
 import { UmfragenView } from '../../components/umfragen/UmfragenView';
 import { useMonitorLocale } from '../../hooks/monitor/monitorLocale';
 import { useContentColumn } from '../../hooks/useLayout';
@@ -12,7 +12,6 @@ import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT, HEADING_FONT_BOLD, spacing, useDashboardColors } from '../../theme';
 import { route, routeWithParams } from '../../types/routes';
-import { goBackOr } from '../../utils/navigation';
 
 /**
  * Umfragen: Sonntagsfrage und Ländertrends als Karte, nach dem Web (`/umfragen`) in
@@ -46,11 +45,7 @@ export default function UmfragenScreen() {
   }, [queryClient]);
 
   return (
-    <ScreenScaffold
-      title="Umfragen"
-      backdrop={<View style={[StyleSheet.absoluteFill, { backgroundColor: dash.page }]} />}
-      onBack={() => goBackOr('/start')}
-    >
+    <SubpageScreen title="Umfragen" pageColor={dash.page}>
       <ScrollView
         contentContainerStyle={[styles.content, column, { paddingBottom: bottomClearance }]}
         refreshControl={
@@ -77,7 +72,7 @@ export default function UmfragenScreen() {
           </>
         )}
       </ScrollView>
-    </ScreenScaffold>
+    </SubpageScreen>
   );
 }
 

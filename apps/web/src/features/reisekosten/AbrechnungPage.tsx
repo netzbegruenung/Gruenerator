@@ -41,6 +41,7 @@ import { ExportDialog } from './components/ExportDialog';
 import { Pruefliste } from './components/Pruefliste';
 import { SendMailDialog } from './components/SendMailDialog';
 import { useAbrechnungEditor, type SaveStatus } from './hooks/useAbrechnungEditor';
+import { useReisekostenProfil } from './profil';
 import { AnmerkungenSection } from './sections/AnmerkungenSection';
 import { AntragstellerSection } from './sections/AntragstellerSection';
 import { FahrtkostenSection } from './sections/FahrtkostenSection';
@@ -49,7 +50,7 @@ import { SummeSection, UebernachtungSection } from './sections/UebernachtungSect
 import { VerpflegungSection } from './sections/VerpflegungSection';
 import { eur, ortVon, zeitraumMitOrt } from './utils/format';
 
-import type { Abrechnung } from '@gruenerator/contracts';
+import type { Abrechnung, ReisekostenProfil } from '@gruenerator/contracts';
 
 const SAVE_LABEL: Record<SaveStatus, string> = {
   gespeichert: 'Automatisch gespeichert',
@@ -57,8 +58,14 @@ const SAVE_LABEL: Record<SaveStatus, string> = {
   fehler: 'Nicht gespeichert – Verbindung prüfen',
 };
 
-function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
-  const editor = useAbrechnungEditor(abrechnung);
+function Editor({
+  abrechnung,
+  profil,
+}: {
+  abrechnung: Abrechnung;
+  profil: ReisekostenProfil | null;
+}) {
+  const editor = useAbrechnungEditor(abrechnung, profil);
   const { state, update, belege } = editor;
   const formular = useFormular(state.rateKey);
   const [exportOpen, setExportOpen] = useState(false);
@@ -287,8 +294,9 @@ function Editor({ abrechnung }: { abrechnung: Abrechnung }) {
 function AbrechnungPageInner() {
   const { slug = '' } = useParams();
   const { data, isLoading, isError } = useAbrechnung(slug);
+  const profil = useReisekostenProfil();
 
-  if (isLoading) {
+  if (isLoading || profil.isPending) {
     return (
       <div className="mx-auto flex w-full max-w-[72rem] flex-col gap-md p-lg">
         <Skeleton className="h-8 w-80" />
@@ -308,7 +316,7 @@ function AbrechnungPageInner() {
     );
   }
   // Keyed by id: a different Abrechnung gets a fresh editor state.
-  return <Editor key={data.id} abrechnung={data} />;
+  return <Editor key={data.id} abrechnung={data} profil={profil.data ?? null} />;
 }
 
 export default withAuthRequired(AbrechnungPageInner, { title: 'Reisekostenabrechnung' });

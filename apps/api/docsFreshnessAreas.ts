@@ -21,22 +21,20 @@ export const README_FOLDER = 'readme';
 // have no app workflows to audit.
 export const SCOPE_FOLDERS = [
   'basics',
-  'features/chat',
-  'features/texte-dokumente',
-  'features/bilder-videos',
-  'features/wissen-projekte',
-  'features/einrichten',
+  'guides/chat',
   'guides/texte-dokumente',
   'guides/bilder-videos',
-  'guides/wissen-projekte',
+  'guides/notebooks',
+  'guides/projekte',
   'guides/einrichten',
   'guides/verbinden',
+  'guides/marktplatz',
+  'guides/weitere-tools',
   'sonstiges',
 ] as const;
 
 const WEB_NAVIGATION =
   'apps/web/src/components/layout/Sidebar, apps/web/src/features/workplace, apps/web/src/config/sidebarFavouritesConfig.ts, apps/web/src/config/toolRegistry.ts, apps/web/src/utils/startpage.ts';
-const KNOWLEDGE_AND_PROJECTS = 'apps/web/src/features/notebook, apps/web/src/features/groups';
 const SETTINGS =
   'apps/web/src/features/wolke, apps/web/src/features/user-defaults, apps/web/src/features/settings';
 
@@ -48,17 +46,15 @@ export const AREA_HINTS: Record<string, string> = {
   // The self-description articles also make provider and energy claims.
   basics:
     'apps/api/services/ai, apps/api/services/usage/energyFootprint.ts, apps/api/services/transcription, apps/api/services/voice, packages/core/src/models',
-  'features/chat': `${WEB_NAVIGATION}, packages/chat, apps/web/src/features/chat, apps/web/src/features/models, apps/api/routes/chat, apps/api/agents/langgraph/ChatGraph, apps/api/services/ai, packages/contracts/src/schemas`,
-  'features/texte-dokumente': `${WEB_NAVIGATION}, apps/web/src/features/docs, apps/web/src/features/sheets, apps/web/src/features/presentations, apps/web/src/features/boards, apps/web/src/features/explainables, apps/web/src/features/podcasts, apps/web/src/features/sites, packages/sheets, packages/presentations, packages/docs, packages/chat/src/editor-surface, packages/contracts/src/schemas`,
-  'features/bilder-videos':
-    'apps/web/src/features/image-studio, apps/web/src/features/studio, apps/web/src/features/parteitage, packages/canvas-editor',
-  'features/wissen-projekte': `${WEB_NAVIGATION}, ${KNOWLEDGE_AND_PROJECTS}, apps/web/src/features/trash`,
-  'features/einrichten': `${WEB_NAVIGATION}, apps/web/src/features/agents, apps/web/src/features/agentura, apps/web/src/features/marketplace, packages/chat`,
-  'guides/texte-dokumente': `${WEB_NAVIGATION}, packages/chat, apps/web/src/features/chat, apps/web/src/features/docs, apps/web/src/features/vertonen, apps/web/src/features/uebersetzer, packages/docs`,
+  'guides/chat': `${WEB_NAVIGATION}, packages/chat, apps/web/src/features/chat, apps/web/src/features/models, apps/api/routes/chat, apps/api/agents/langgraph/ChatGraph, apps/api/services/ai, packages/contracts/src/schemas, apps/web/src/features/explainables, apps/web/src/features/settings`,
+  'guides/texte-dokumente': `${WEB_NAVIGATION}, apps/web/src/features/docs, apps/web/src/features/boards, apps/web/src/features/sheets, apps/web/src/features/presentations, apps/web/src/features/sites, packages/sheets, packages/presentations, packages/docs, packages/chat/src/editor-surface, packages/contracts/src/schemas, packages/chat, apps/web/src/features/chat`,
   'guides/bilder-videos':
-    'apps/web/src/features/image-studio, apps/web/src/features/studio, apps/web/src/features/videoeditor, apps/web/src/features/subtitler, packages/canvas-editor, packages/chat/src/components/message-parts',
-  'guides/wissen-projekte': `${WEB_NAVIGATION}, ${KNOWLEDGE_AND_PROJECTS}`,
-  'guides/einrichten': `${WEB_NAVIGATION}, ${SETTINGS}, apps/web/src/features/groups, apps/web/src/features/agents, apps/web/src/features/recurring-tasks`,
+    'apps/web/src/features/image-studio, apps/web/src/features/studio, apps/web/src/features/parteitage, packages/canvas-editor, apps/web/src/features/videoeditor, apps/web/src/features/subtitler, packages/chat/src/components/message-parts',
+  'guides/notebooks': `${WEB_NAVIGATION}, apps/web/src/features/notebook, apps/web/src/features/podcasts, packages/chat/src/editor-surface`,
+  'guides/projekte': `${WEB_NAVIGATION}, apps/web/src/features/groups, apps/web/src/features/boards, apps/web/src/features/agents, packages/chat/src/editor-surface`,
+  'guides/einrichten': `${WEB_NAVIGATION}, apps/web/src/features/trash, apps/web/src/features/agents, apps/web/src/features/agentura, apps/web/src/features/marketplace, packages/chat, ${SETTINGS}, apps/web/src/features/groups, apps/web/src/features/recurring-tasks`,
+  'guides/weitere-tools': `${WEB_NAVIGATION}, apps/web/src/features/vertonen, apps/web/src/features/uebersetzer`,
+  'guides/marktplatz': `${WEB_NAVIGATION}, apps/web/src/features/marketplace, apps/web/src/features/agentura`,
   'guides/verbinden': `${SETTINGS}, apps/web/src/features/mcp, apps/api/routes/connections, apps/api/routes/mcp-server`,
   sonstiges: SETTINGS,
   // Every surface a tour steps through, plus the tour modules themselves.

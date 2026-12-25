@@ -187,6 +187,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     imageAttachments: input.imageAttachments || [],
     threadAttachments: input.threadAttachments || [],
     hasTabularAttachment: input.hasTabularAttachment ?? false,
+    hasSheetFile: input.hasSheetFile ?? false,
     cloudConnectionCount: input.cloudConnectionCount ?? 0,
     atlassianConnections: input.atlassianConnections ?? { jira: false, confluence: false },
     pdfFormAttachments: input.pdfFormAttachments || [],
@@ -194,6 +195,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     clientCanRunPython: input.clientCanRunPython ?? false,
     clientCanUseTabularTool: input.clientCanUseTabularTool ?? false,
     clientCanRenderSharepic: input.clientCanRenderSharepic ?? false,
+    computerUse: input.computerUse,
 
     // Notebook scoping
     notebookIds: input.notebookIds || [],
@@ -267,6 +269,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
 
     // Active skill (drives platform-specific prompt fragment in respondNode)
     activeSkillMention: input.activeSkillMention || null,
+    reasoningPreference: input.reasoningPreference ?? null,
     methodSkillMentions: input.methodSkillMentions ?? [],
     // Die Zeile dazu, falls die Oberfläche eine id mitschickt — sie schlägt die
     // Mention im Nachschlag (`resolveRecipeBody`).
@@ -277,6 +280,7 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     projectInstructions: input.projectInstructions ?? null,
     projectDocs: input.projectDocs ?? null,
     projectTaskBoard: input.projectTaskBoard ?? null,
+    friendContext: input.friendContext ?? null,
     project: input.project ?? null,
     projectRecipeIds: input.projectRecipeIds ?? [],
     projectRecipesExclusive: input.projectRecipesExclusive === true,

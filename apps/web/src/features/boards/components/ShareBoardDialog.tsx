@@ -14,11 +14,7 @@ interface ShareBoardDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/**
- * Dialog wrapper around {@link ShareSection}. Used for whiteboard boards, which
- * have no full-settings overlay; kanban boards render `ShareSection` directly in
- * the settings overlay instead.
- */
+/** Dialog wrapper around {@link ShareSection}, opened from „Teilen“ in the board header. */
 export function ShareBoardDialog({ boardId, open, onOpenChange }: ShareBoardDialogProps) {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -27,7 +23,7 @@ export function ShareBoardDialog({ boardId, open, onOpenChange }: ShareBoardDial
           <DialogTitle>Board teilen</DialogTitle>
           <DialogDescription>Verwalte, wer auf dieses Board zugreifen kann.</DialogDescription>
         </DialogHeader>
-        <ShareSection boardId={boardId} showHeading={false} />
+        <ShareSection boardId={boardId} />
       </DialogContent>
     </Dialog>
   );

@@ -26,6 +26,7 @@ vi.mock('fs', () => ({
   },
 }));
 
+import { NoTextExtractedError } from './errors.js';
 import { extractBase64WithMistralOCR, extractTextWithMistralOCR } from './mistralIntegration.js';
 
 const getMediaType = (ext: string) => {
@@ -86,6 +87,26 @@ describe('extractTextWithMistralOCR', () => {
     await extractTextWithMistralOCR('/tmp/test.pdf', getMediaType);
 
     expect(mockProcess.mock.calls[0][0]).not.toHaveProperty('tableFormat');
+  });
+
+  /** Ohne `imageLimit: 0` antwortet die API auf DOCX/PPTX mit 400 (gemessen 10.12.2026). */
+  it('sends imageLimit 0 for DOCX, and leaves it off for PDFs and images', async () => {
+    mockProcess.mockResolvedValue(makeOcrResponse());
+
+    await extractTextWithMistralOCR('/tmp/antrag.docx', getMediaType);
+    await extractTextWithMistralOCR('/tmp/test.pdf', getMediaType);
+    await extractTextWithMistralOCR('/tmp/photo.png', getMediaType);
+    await extractBase64WithMistralOCR(
+      'ZmFrZQ==',
+      'folien.pptx',
+      'application/vnd.openxmlformats-officedocument.presentationml.presentation'
+    );
+
+    const [docx, pdf, png, pptx] = mockProcess.mock.calls.map((c) => c[0]);
+    expect(docx.imageLimit).toBe(0);
+    expect(pptx.imageLimit).toBe(0);
+    expect(pdf).not.toHaveProperty('imageLimit');
+    expect(png).not.toHaveProperty('imageLimit');
   });
 
   it('sends image_url for image files', async () => {
@@ -239,8 +260,8 @@ describe('extractTextWithMistralOCR', () => {
       })
     );
 
-    await expect(extractTextWithMistralOCR('/tmp/test.pdf', getMediaType)).rejects.toThrow(
-      'No text extracted from document'
+    await expect(extractTextWithMistralOCR('/tmp/test.pdf', getMediaType)).rejects.toBeInstanceOf(
+      NoTextExtractedError
     );
   });
 

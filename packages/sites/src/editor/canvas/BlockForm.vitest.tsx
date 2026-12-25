@@ -7,6 +7,9 @@ import { renderWithDraft } from '../../test/renderWithDraft';
 import { BlockForm } from './BlockForm';
 
 vi.mock('../../components/editor/common/ImageUpload', () => ({ ImageUpload: () => null }));
+vi.mock('@gruenerator/shared/media-library', () => ({
+  useMediaUpload: () => ({ upload: vi.fn(), isUploading: false, progress: 0 }),
+}));
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
 }));
@@ -30,9 +33,24 @@ describe('BlockForm', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('offers the hero layout on the profile form', () => {
+  it('leaves the look of the head to the toolbar and the block picker', () => {
     renderWithDraft(<BlockForm blockId="hero" />, { blocks: BLOCKS });
-    expect(screen.getByRole('radio', { name: 'Porträt' })).toBeChecked();
-    expect(screen.getByRole('radio', { name: 'Vollbild' })).toBeInTheDocument();
+    expect(screen.getByText('Kopfbereich')).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: 'Porträt' })).toBeNull();
   });
+
+  it.each([
+    ['contact', { id: 'co', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' }],
+    ['heroImage', { id: 'hi', type: 'heroImage', imageUrl: '', title: '', subtitle: '' }],
+  ] as const)(
+    'groups photo and colour in one background control for the %s block',
+    (_type, block) => {
+      renderWithDraft(<BlockForm blockId={block.id} />, { blocks: [...BLOCKS, block] });
+      expect(screen.getByText('Hintergrund')).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Bild' })).toBeInTheDocument();
+      expect(screen.getByRole('radio', { name: 'Farbe' })).toBeChecked();
+      // The separate image field of the section form is gone: the background renders once.
+      expect(screen.queryByText('Hintergrundbild')).toBeNull();
+    }
+  );
 });

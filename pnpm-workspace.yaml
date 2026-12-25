@@ -3,6 +3,7 @@ packages:
   - 'packages/*'
   - 'services/hocuspocus'
   - 'services/reel-render'
+  - 'services/canvas-render'
   - 'documentation'
 
 # Supply-chain settings (docs/CLAUDE-deps.md › B6). Both need pnpm >= 10.21;
@@ -34,10 +35,11 @@ minimumReleaseAgeExclude:
   # Movm/ggraphic#282) published 2026-12-09 18:19 UTC. Inert from 2026-12-12 18:20 UTC,
   # remove then.
   - '@ggraphic/core@0.1.0-alpha.9'
-  # Editor alpha.34 (page surface described by its alt text, chart series with dashes,
-  # patterns and slice labels, layers in the zoom bar; Movm/ggraphic#285, #286)
-  # published 2026-12-10 01:58 UTC. Inert from 2026-12-13 02:00 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.34'
+  # Editor alpha.40 (`finishPageImage`, the AI marker in canvas exports, Movm/ggraphic#307)
+  # published 2026-12-25 10:38 UTC, with editor-chrome alpha.1, which it requires, 10:35 UTC.
+  # Inert from 2026-12-28 10:39 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.40'
+  - '@ggraphic/editor-chrome@0.1.0-alpha.1'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
@@ -210,7 +212,7 @@ allowBuilds:
 # React key needs; a re-parse then updates the tree in place. 7.0.2 is the
 # latest release. Guarded by apps/mobile/test/markdownStableKeys.vitest.ts.
 #
-# `expo@58.0.19`: a DOM component (`'use dom'`, our KaTeX MathViewDOM) emits
+# `expo@58.1.3`: a DOM component (`'use dom'`, our KaTeX MathViewDOM) emits
 # its props to the webview in a mount effect, and again on every render
 # because the props object is rebuilt each time. The page is not loaded at
 # mount, and the wrapper sends the props again on `DOM_READY`, so that emit
@@ -219,20 +221,20 @@ allowBuilds:
 # on the main thread. Opening a 200-message thread in the iOS simulator spent
 # 72-125 ms of JS in it while the UI thread mounted the rows. The patch skips
 # the emit on mount and whenever the serialized props are unchanged. Still
-# unfixed upstream in 58.0.19. Guarded by apps/mobile/test/domPropsEmit.test.tsx.
+# unfixed upstream in 58.1.3. Guarded by apps/mobile/test/domPropsEmit.test.tsx.
 # Since SDK 58 the `exports` map sends `expo/dom` to `build/`; `src/` is only
 # read under Expo's internal `expo-source` condition, which neither Metro nor
 # jest sets. The patch therefore changes both files — patching `src/` alone
 # applied cleanly and did nothing.
 # Lockfile: `expo` depends on packages that peer-depend on `expo`, a peer
 # cycle. pnpm writes the ~140 peer suffixes that close it as a bare
-# `(expo@58.0.19)`, without the patch hash, by design; the importer and the
+# `(expo@58.1.3)`, without the patch hash, by design; the importer and the
 # `expo` snapshot carry the hash. pnpm <= 12.8 read that as stale
 # (ERR_PNPM_INCONSISTENT_PATCH_HASH, pnpm/pnpm#16418, fixed in 12.9). Do not
 # add the hash to these suffixes by hand: the next re-resolution strips it
 # again and every lockfile diff grows by 139 lines (#4552).
 #
-# `@expo/config-plugins@58.0.10` turns the app name into the iOS project and
+# `@expo/config-plugins@58.0.14` turns the app name into the iOS project and
 # target name. SDK 58 changed the rule to transliterate (NFKD + slugify):
 # "Grünerator" became "Grunerator". EAS signs before prebuild and computes the
 # name with its own bundled config-plugins: 55.0.7 in every eas-cli up to
@@ -257,7 +259,7 @@ allowBuilds:
 # and vitest resolve the ESM entry, the CJS `dist/` is unused. 9.0.12 is the
 # latest release. Guarded by packages/collab/src/hooks/idbOpenFailure.vitest.ts.
 #
-# `@blocknote/xl-ai@0.57.0` (since 0.55.0) declares the `id` of its AI suggestion marks
+# `@blocknote/xl-ai@0.58.0` (since 0.55.0) declares the `id` of its AI suggestion marks
 # (`insertion`/`deletion`/`modification`) as `{ default: null, validate:
 # "number" }`, while its agent creates the preview marks without an id
 # (`pmSchema.mark("insertion", {})`, src/prosemirror/agent.ts). prosemirror-model
@@ -270,12 +272,12 @@ allowBuilds:
 # is outdated: tiptap 3 passes `validate` through. The patch widens it to
 # "number|null". The app cannot fix this from outside: tiptap builds `attrs`
 # after `extendMarkSchema`, and a mark's own `addAttributes` beats
-# `addGlobalAttributes`. Unchanged in 0.57.0. Only the ESM entry is patched; since
+# `addGlobalAttributes`. Unchanged in 0.58.0. Only the ESM entry is patched; since
 # 0.57.0 the package ships no CJS build at all. Guarded by
 # packages/docs/src/lib/aiSuggestionMarks.vitest.ts.
 #
 # The same patch makes the agent replay (`getStepsAsAgent`, src/prosemirror/
-# agent.ts, built into dist/server-BxHM-cWT.js; the hash changes per release)
+# agent.ts, built into dist/server-D9haaKA7.js; the hash changes per release)
 # skip structurally incomplete prefixes. It types an insert in with
 # `slice.content.cut(0, i)`; inside nested blocks a cut ends in an empty
 # blockContainer/blockGroup, which the schema forbids and BlockNote core reads
@@ -283,7 +285,7 @@ allowBuilds:
 # — the AI added a list item, threw, and lost its children (#4956). Cuts whose
 # nodes fail `validContent` are skipped; the full slice is always applied.
 # Guarding core instead would mean patching every `firstChild` reader.
-# Unchanged in 0.57.0 (agent cut and core reader both).
+# Unchanged in 0.58.0 (agent cut and core reader both).
 # Both ESM entries import that chunk. Guarded by the "nested blocks" tests in
 # packages/docs/src/lib/structuralUpdateFallback.vitest.ts.
 #
@@ -297,11 +299,24 @@ allowBuilds:
 # for `ZodEffects`. 3.52.1 is the latest stable; 3.53.0-rc.1 (06/2025) drops
 # the zod peer but ships the same declarations (ts-rest#852, #871, #872), and
 # the repo has had no commit since 2025-06-02 (ts-rest#797, #866).
+#
+# `domutils@3.2.2`: six advisories of 2026-12-22 about deeply nested or wide
+# documents, fixed only in 4.1.0; there is none for 3.x, and cheerio 1.2.0 does not
+# work with 4. The API reads outside HTML with cheerio, so a crafted page could block
+# the event loop or overflow the stack. The patch takes the 4.1.2 functions into the
+# CJS and ESM build: `removeSubsets()` (GHSA-42h4-gpjh-8xhf, high), `find()`/`findAll()`
+# (GHSA-qx47-vpjg-465w), `findOne()`/`existsOne()` (GHSA-5pwf-qwq7-cwxj),
+# `getText()`/`textContent()`/`innerText()` (GHSA-f3vc-4w2g-4762; `innerText()` keeps
+# the 3.x result for a document node) and `compareDocumentPosition()`
+# (GHSA-pvqx-4ghw-x6gp). Not patched: `getFeed()`, which nothing here calls (see
+# ignoreGhsas). Guard: apps/api/services/scrapers/utils/domutilsPatch.vitest.ts.
+# Drop once cheerio ships on domutils >=4.1.0, together with the ignoreGhsas entries.
 patchedDependencies:
-  '@blocknote/xl-ai@0.57.0': patches/@blocknote__xl-ai@0.57.0.patch
-  '@expo/config-plugins@58.0.10': patches/@expo__config-plugins@58.0.10.patch
+  '@blocknote/xl-ai@0.58.0': patches/@blocknote__xl-ai@0.58.0.patch
+  '@expo/config-plugins@58.0.14': patches/@expo__config-plugins@58.0.14.patch
   '@ts-rest/core@3.52.1': patches/@ts-rest__core@3.52.1.patch
-  expo@58.0.19: patches/expo@58.0.19.patch
+  domutils@3.2.2: patches/domutils@3.2.2.patch
+  expo@58.1.3: patches/expo@58.1.3.patch
   mdast-util-gfm-autolink-literal@2.0.1: patches/mdast-util-gfm-autolink-literal@2.0.1.patch
   react-native-markdown-display@7.0.2: patches/react-native-markdown-display@7.0.2.patch
   y-indexeddb@9.0.12: patches/y-indexeddb@9.0.12.patch
@@ -370,12 +385,6 @@ auditConfig:
     # parses its own stats file, nothing ships in the app. Re-check 2026-11-14.
     - GHSA-mjw6-4jj6-33hc
     - GHSA-hqr4-qq8f-hg3x
-    # postcss-selector-parser <6.1.5 (GHSA-rj75-hqrm-r3gf). Only 6.1.4 under
-    # documentation → @docusaurus/* → webpack → cssnano (stylehacks,
-    # postcss-merge-rules, postcss-minify-selectors). Build-time CSS
-    # minification of our own docs styles. The advisory now lists 6.1.5 as
-    # patched, so a floor inside the 6.x line can replace this entry.
-    - GHSA-rj75-hqrm-r3gf
     # sprintf-js <=1.1.3 (GHSA-hp3w-g68c-fv3c, no patched release). Only via
     # packages/shared → gray-matter → js-yaml 3 → argparse 1 → sprintf-js
     # 1.0.3. gray-matter is a devDependency used by scripts/build-agents.ts
@@ -440,20 +449,47 @@ auditConfig:
     # apps/web or services/hocuspocus. A floor is impossible (no fix). Re-check
     # 2026-12-02; drop once picomatch ships a fix.
     - GHSA-fc5q-39xc-vjpf
+    # plist <5.0.1 uncontrolled recursion in the binary parser (GHSA-rwwr-mcmf-whxp).
+    # Only apps/mobile build tooling carries plist 3.1.1: @expo/config-plugins →
+    # xcode → simple-plist (prebuild) and @react-native-vector-icons/common's
+    # `rnvi-update-plist` script. Both read the project's own Info.plist, never
+    # outside input, and no app bundle loads plist. plist 5 is ESM-only while
+    # both consumers `require()` ^3, so a floor would break prebuild. Re-check
+    # 2027-01-21; drop once Expo moves to plist 5.
+    - GHSA-rwwr-mcmf-whxp
+    # domutils <=4.0.2 quadratic removeSubsets() (GHSA-42h4-gpjh-8xhf). The 3.2.2 copy
+    # behind cheerio IS reachable with outside HTML and is fixed by
+    # patches/domutils@3.2.2.patch; audit compares versions, not file contents, so it
+    # still reports it. The 2.8.0 copy is unpatched: it sits in the Docusaurus build
+    # (html-webpack-plugin → pretty-error → renderkid) and only sees our own error
+    # templates. Re-check 2027-01-22; drop once cheerio is on domutils >=4.1.0.
+    - GHSA-42h4-gpjh-8xhf
+    # domutils <=4.0.2 getFeed() multiplies media of nested feed items
+    # (GHSA-67qx-9g9r-35qr, published 2026-12-22). Not reachable: only htmlparser2
+    # re-exports it (`getFeed`, `parseFeed`), and none of our code, cheerio, css-select,
+    # @crawlee or renderkid calls either. The Monitor reads RSS with rss-parser, which
+    # does not use domutils. No fix for 3.x, and cheerio 1.2.0 does not work with 4.
+    # Re-check 2027-01-22; drop together with the entry above.
+    - GHSA-67qx-9g9r-35qr
 
 # Moved here from package.json's `pnpm.overrides`. scripts/sync-pnpm-overrides.mjs
 # and scripts/check-override-ranges.mjs read this block.
 overrides:
+  papaparse: '>=5.7.1'
   adm-zip: '>=0.6.1'
+  es-toolkit: '>=1.53.1 <2'
   '@expo/dom-webview': ~58.0.2
   '@types/react': 19.3.0
   '@types/react-dom': ^19.3.0
   '@hocuspocus/provider': ^4.9.0
-  '@base-ui/react': ~1.9.0
+  '@base-ui/react': ~1.10.0
   '@blocknote/shadcn>@base-ui/react': 1.6.0
   y-prosemirror: ^1.3.7
   diff: '>=5.2.2'
-  hono: '>=4.13.11'
+  hono: '>=4.13.26 <5'
+  postcss-selector-parser@>=6 <7: '>=6.1.6 <7'
+  postcss-selector-parser@>=7 <8: '>=7.1.8 <8'
+  semver@>=6 <7: '>=6.3.2 <7'
   '@hono/node-server': '>=2.1.3'
   '@grpc/grpc-js': '>=1.14.5 <2'
   basic-ftp: '>=6.0.1'
@@ -465,7 +501,15 @@ overrides:
   jsdom: 31.0.1
   # jsdom 31 drives parse5-parser-stream with parse5 8.1's tokenizer
   # (`flushCharacters`); the stream package only asks for ^8.0.0 and got 8.0.1.
-  parse5@>=8 <9: '>=8.1.0 <9'
+  parse5@>=8 <9: '>=8.1.1 <9'
+  # parse5 <8.1.1 DoS (GHSA-wp8c-jm64-5g84) has no fix on the 7 line, and cheerio
+  # 1.2.0 (API scrapers parsing outside HTML, Docusaurus) still asks for ^7.3.0.
+  # Lifted out of cheerio's range on purpose: parse5 8 is ESM-only and cheerio's
+  # CJS build loads it through require(esm) (Node >= 22.12). The adapters follow
+  # parse5. Drop once cheerio ships parse5 8.
+  parse5@<8: '>=8.1.1 <9'
+  parse5-htmlparser2-tree-adapter@<8: '>=8.0.2 <9'
+  parse5-parser-stream@<8: '>=8.1.1 <9'
   rollup: '>=4.59.0'
   zod@>=4 <5: '>=4.6.6 <5'
   '@types/express-serve-static-core': ^5.0.0
@@ -515,7 +559,7 @@ overrides:
   lodash: '>=4.18.0'
   '@esbuild-kit/core-utils>esbuild': ^0.25.0
   axios: '>=1.21.1'
-  postcss: '>=8.5.33'
+  postcss: '>=8.5.35'
   uuid: '>=14.0.2'
   qs: '>=6.16.1'
   proxy-addr: '>=2.0.8'
@@ -548,7 +592,6 @@ overrides:
   '@opentelemetry/core': ^2.12.0
   vite>esbuild: ^0.28.1
   tsx>esbuild: ^0.28.1
-  '@blocknote/xl-ai>ai': ^6.0.224
   '@blocknote/shadcn>tailwind-merge': 2.6.0
   hyperframes>puppeteer-core: 25.12.0
   '@types/node': 26.6.11
@@ -560,36 +603,38 @@ overrides:
   prosemirror-view: ^1.44.0
   prosemirror-model: ^1.25.13
   prosemirror-transform: ^1.12.7
-  '@blocknote/core': ^0.57.0
-  '@blocknote/react': ^0.57.0
-  '@blocknote/shadcn': ^0.57.0
-  '@blocknote/xl-ai': ^0.57.0
-  '@blocknote/xl-docx-exporter': ^0.57.0
-  '@blocknote/xl-odt-exporter': ^0.57.0
-  '@assistant-ui/core': ^0.3.38
-  '@assistant-ui/store': ^0.3.25
-  '@assistant-ui/react': ^0.15.38
-  '@assistant-ui/tap': ^0.9.27
-  '@assistant-ui/react-markdown': ^0.14.26
-  '@assistant-ui/react-streamdown': ^0.3.23
-  '@assistant-ui/react-native': 0.1.52
-  '@tiptap/core': ^3.35.1
-  '@tiptap/extension-bold': ^3.35.1
-  '@tiptap/extension-code': ^3.35.1
-  '@tiptap/extension-collaboration': ^3.35.1
-  '@tiptap/extension-document': ^3.35.1
-  '@tiptap/extension-hard-break': ^3.35.1
-  '@tiptap/extension-heading': ^3.35.1
-  '@tiptap/extension-image': ^3.35.1
-  '@tiptap/extension-italic': ^3.35.1
-  '@tiptap/extension-list': ^3.35.1
-  '@tiptap/extension-paragraph': ^3.35.1
-  '@tiptap/extension-strike': ^3.35.1
-  '@tiptap/extension-table': ^3.35.1
-  '@tiptap/extension-text': ^3.35.1
-  '@tiptap/extension-underline': ^3.35.1
-  '@tiptap/extensions': ^3.35.1
-  '@tiptap/pm': ^3.35.1
-  '@tiptap/react': ^3.35.1
-  '@tiptap/static-renderer': ^3.35.1
+  '@blocknote/core': ^0.58.0
+  '@blocknote/react': ^0.58.0
+  '@blocknote/shadcn': ^0.58.0
+  '@blocknote/xl-ai': ^0.58.0
+  '@blocknote/xl-docx-exporter': ^0.58.0
+  '@blocknote/xl-odt-exporter': ^0.58.0
+  '@assistant-ui/core': ^0.3.43
+  '@assistant-ui/store': ^0.3.26
+  '@assistant-ui/react': ^0.15.43
+  '@assistant-ui/tap': ^0.9.29
+  '@assistant-ui/react-markdown': ^0.14.29
+  '@assistant-ui/react-streamdown': ^0.3.26
+  '@assistant-ui/react-native': 0.1.53
+  assistant-stream: ^0.3.62
+  assistant-cloud: ^0.3.3
+  '@tiptap/core': ^3.35.3
+  '@tiptap/extension-bold': ^3.35.3
+  '@tiptap/extension-code': ^3.35.3
+  '@tiptap/extension-collaboration': ^3.35.3
+  '@tiptap/extension-document': ^3.35.3
+  '@tiptap/extension-hard-break': ^3.35.3
+  '@tiptap/extension-heading': ^3.35.3
+  '@tiptap/extension-image': ^3.35.3
+  '@tiptap/extension-italic': ^3.35.3
+  '@tiptap/extension-list': ^3.35.3
+  '@tiptap/extension-paragraph': ^3.35.3
+  '@tiptap/extension-strike': ^3.35.3
+  '@tiptap/extension-table': ^3.35.3
+  '@tiptap/extension-text': ^3.35.3
+  '@tiptap/extension-underline': ^3.35.3
+  '@tiptap/extensions': ^3.35.3
+  '@tiptap/pm': ^3.35.3
+  '@tiptap/react': ^3.35.3
+  '@tiptap/static-renderer': ^3.35.3
   '@babel/core': 7.29.13

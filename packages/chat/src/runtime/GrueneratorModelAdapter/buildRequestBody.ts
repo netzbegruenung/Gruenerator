@@ -5,8 +5,10 @@ import {
   VISUAL_BLOCK_KINDS,
 } from '@gruenerator/contracts';
 
+import { rendersElicitation } from '../../lib/mcpElicitation';
 import { DEFAULT_NOTEBOOK_DEPTH } from '../../lib/notebookDepth';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { useComputerUseStore } from '../../stores/computerUseStore';
 import { useLastComputeStore } from '../../stores/lastComputeStore';
 import { getAvailableClientTools } from '../clientTools';
 
@@ -16,6 +18,7 @@ import type { GrueneratorAdapterConfig } from './types';
 import type {
   CurrentBoard,
   CurrentCanvas,
+  CurrentSite,
   NotebookSourceRef,
   SharepicRegion,
 } from '@gruenerator/contracts';
@@ -80,6 +83,10 @@ export interface BuildRequestBodyParams {
   injectedCurrentBoard: CurrentBoard | undefined;
   /** Live sharepic state (studio sidebar), read from the canvas bridge each request. */
   injectedCurrentCanvas: CurrentCanvas | undefined;
+  /** The Website open in the Sites editor (KI-Seitenleiste), by id. */
+  injectedCurrentSite?: CurrentSite;
+  /** The site creator's thread (/sites/erstellen). */
+  injectedSiteCreate?: boolean;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
   /** A „Temporärer Chat": set on the first send of a temporary draft and on
@@ -212,6 +219,8 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     injectedCurrentDocument,
     injectedCurrentBoard,
     injectedCurrentCanvas,
+    injectedCurrentSite,
+    injectedSiteCreate,
     injectedAttachmentContext,
     seededInitialAssistantMessage,
     temporary,
@@ -256,6 +265,12 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
         : {}),
       mode: config.notebookMode || DEFAULT_NOTEBOOK_DEPTH,
       threadId: config.threadId,
+      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): das
+      // Notebook-Endpoint liest `model`/`modelSelectionSource` — ohne Quelle
+      // gäbe es serverseitig keine Ultra-Freigabe (Mobile-Notebook-Zweig,
+      // Review #6639 Runde 4).
+      model: config.modelId,
+      modelSelectionSource: config.modelSelectionSource,
     };
   }
 
@@ -266,6 +281,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       ? { ...config.enabledTools, ...safeCustomEnabledTools }
       : config.enabledTools,
     modelId: config.modelId,
+    modelSelectionSource: config.modelSelectionSource,
     attachments: extractedAttachments.length > 0 ? extractedAttachments : undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     forcedTools: forcedTools.length > 0 ? forcedTools : undefined,
@@ -285,6 +301,8 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     currentDocument: injectedCurrentDocument,
     currentBoard: injectedCurrentBoard,
     currentCanvas: injectedCurrentCanvas,
+    currentSite: injectedCurrentSite,
+    siteCreate: injectedSiteCreate || undefined,
     currentSharepic: currentSharepic ?? undefined,
     currentSocialPost: currentSocialPost ?? undefined,
     attachmentContext: injectedAttachmentContext,
@@ -306,6 +324,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       const available = getAvailableClientTools();
       return available.length > 0 ? available : undefined;
     })(),
+    computerUse: useComputerUseStore.getState().requestFor(config.threadId),
     platform: useChatConfigStore.getState().platform,
     // Every client of this adapter (web, editor sidebars, mobile) draws all of
     // them; see VisualBlock.tsx and the app's visual-blocks renderers.
@@ -317,6 +336,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     // Web and app draw every card of an answer (`custom.confirmActions`), so
     // the server may propose several actions in one turn.
     confirmActionList: true,
+    mcpElicitation: rendersElicitation(),
     // The sizes this bundle's creator spec parser accepts (the enum it was built with).
     sharepicSizes: [...sharepicSizeSchema.options],
     defaultNotebookId: config.selectedNotebookId || undefined,

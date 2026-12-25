@@ -1,6 +1,6 @@
 {
   "name": "@gruenerator/desktop",
-  "version": "1.2.0",
+  "version": "0.9.0",
   "private": true,
   "scripts": {
     "dev": "tauri dev",
@@ -12,7 +12,7 @@
     "test:ci": "node preflight-check.mjs"
   },
   "devDependencies": {
-    "@tauri-apps/cli": "^2.13.0"
+    "@tauri-apps/cli": "^2.13.1"
   },
   "dependencies": {
     "@tauri-apps/api": "^2.13.0",

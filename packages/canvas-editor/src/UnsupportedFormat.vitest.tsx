@@ -9,7 +9,7 @@ describe('ControllableCanvasWrapper mit unbekanntem Druckformat', () => {
     render(
       <ControllableCanvasWrapper
         type="freeform"
-        formatId="print-a5-quer"
+        formatId="print-b1-hoch"
         initialState={{}}
         onExport={vi.fn()}
         onCancel={vi.fn()}

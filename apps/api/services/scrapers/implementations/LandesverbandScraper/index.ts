@@ -18,7 +18,6 @@ export type {
   LandesverbandFullResult,
   LandesverbandSearchOptions,
   LandesverbandSearchResult,
-  ExistingDocument,
 } from './types.js';
 
 // Extractor modules (for advanced use cases)

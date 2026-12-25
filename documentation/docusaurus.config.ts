@@ -66,6 +66,8 @@ const config: Config = {
     localeConfigs: { en: { htmlLang: 'de' } },
   },
 
+  clientModules: [require.resolve('./src/embedded.ts')],
+
   presets: [
     [
       'classic',
@@ -87,14 +89,17 @@ const config: Config = {
             // (tools:generate) keeps running; remove this entry, the one in
             // EXCLUDED_FILES and the redirect below to bring it back.
             'basics/tools.mdx',
+            // Sites is admin-only for now (12/2026): the guide is out of the docs
+            // until the feature opens up. Remove this entry, the one in
+            // EXCLUDED_FILES and the redirects to /docs/guides to bring it back.
+            'guides/texte-dokumente/kandidatur-website-veroeffentlichen.md',
           ],
           // "Edit this page" points at the docs in the monorepo.
           editUrl: 'https://github.com/netzbegruenung/Gruenerator/tree/master/documentation/',
           // The sidebar already says where a page sits; a breadcrumb row above
           // every title repeated it (quiet layout, 12/2026).
           breadcrumbs: false,
-          // Group headings inside Basics — see src/nav/sidebarGroups.ts. Guides and
-          // Features group by folder instead.
+          // Group headings inside Basics — see src/nav/sidebarGroups.ts. Guides group by folder instead.
           sidebarItemsGenerator: groupedSidebarItems,
         },
         blog: false,
@@ -127,6 +132,90 @@ const config: Config = {
       '@docusaurus/plugin-client-redirects',
       {
         redirects: [
+          // 12/2026: the three "KI verstehen" pages moved from Basics to Sonstiges.
+          {
+            from: '/docs/basics/wie-llms-funktionieren',
+            to: '/docs/sonstiges/wie-llms-funktionieren',
+          },
+          {
+            from: '/docs/basics/risiken-und-gefahren-von-llms',
+            to: '/docs/sonstiges/risiken-und-gefahren-von-llms',
+          },
+          { from: '/docs/basics/Kennzeichnungs-Guide', to: '/docs/sonstiges/Kennzeichnungs-Guide' },
+          // 12/2026: chat guides moved into the Chat area, "Wissen & Projekte"
+          // split into Notebooks and Projekte, and "Antwort weitergeben" split
+          // into the Erklärseite (Chat) and the Podcast (Notebooks).
+          // 12/2026: "Dateien im Chat auswerten" became a section of the chat writing guide.
+          {
+            from: '/docs/guides/chat/dateien-im-chat-auswerten',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
+          {
+            from: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
+          {
+            from: [
+              '/docs/guides/texte-dokumente/antwort-weitergeben',
+              '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
+            ],
+            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
+          },
+          {
+            from: '/docs/guides/einrichten/erinnerungen-erstellen',
+            to: '/docs/guides/chat/erinnerungen-erstellen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen',
+            to: '/docs/guides/notebooks/magic-search-in-notebooks-nutzen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/im-projekt-chatten',
+            to: '/docs/guides/projekte/im-projekt-chatten',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/inhalte-wiederherstellen',
+            to: '/docs/guides/einrichten/inhalte-wiederherstellen',
+          },
+          { from: '/docs/category/wissen--projekte', to: '/docs/guides' },
+          { from: '/docs/category/texte--dokumente', to: '/docs/category/office' },
+          {
+            from: '/docs/guides/projekte/board-fuer-aufgaben-nutzen',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
+          },
+          {
+            from: '/docs/guides/texte-dokumente/text-vertonen',
+            to: '/docs/guides/weitere-tools/text-vertonen',
+          },
+          {
+            from: '/docs/guides/texte-dokumente/texte-dokumente-uebersetzen',
+            to: '/docs/guides/weitere-tools/texte-dokumente-uebersetzen',
+          },
+          { from: '/docs/category/einrichten--anpassen', to: '/docs/category/einstellungen' },
+          {
+            from: '/docs/guides/einrichten/agent-umwandeln',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
+          },
+          {
+            from: '/docs/guides/einrichten/eigene-rezepte-erstellen',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
+          },
+          {
+            from: '/docs/guides/einrichten/marktplatz-nutzen',
+            to: '/docs/guides/marktplatz/marktplatz-nutzen',
+          },
           // The combined writing guide keeps links from chat citations and
           // shipped app binaries working, including the original post-card URL.
           {
@@ -136,18 +225,18 @@ const config: Config = {
               '/docs/gruenerieren/social-media-post',
               '/docs/chat/social-media-post',
             ],
-            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#social-media-beitrag-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben#social-media-beitrag-schreiben',
           },
           {
             from: [
               '/docs/guides/texte-dokumente/antrag-stadtrat',
               '/docs/guides/einsteigerinnen/antrag-stadtrat',
             ],
-            to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
           },
           // Guides restructure 11/2026: the folders by experience level
           // (einsteigerinnen/, fortgeschrittene/, experimentell/, landesverbaende/)
-          // became folders by task, and /docs/guides/intro is a real overview page
+          // became folders by task, and /docs/guides is a real overview page
           // again. Every old address keeps resolving for existing citations.
           {
             from: '/docs/guides/einsteigerinnen/ki-bilder-erstellen',
@@ -158,8 +247,12 @@ const config: Config = {
             to: '/docs/guides/bilder-videos/sharepic-erstellen',
           },
           {
-            from: '/docs/guides/einsteigerinnen/sharepics-im-editor-bearbeiten',
-            to: '/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten',
+            // Leave the destination fragment-free so old section links keep their anchors.
+            from: [
+              '/docs/guides/einsteigerinnen/sharepics-im-editor-bearbeiten',
+              '/docs/guides/bilder-videos/sharepics-im-editor-bearbeiten',
+            ],
+            to: '/docs/guides/bilder-videos/sharepic-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/video-schneiden',
@@ -171,19 +264,19 @@ const config: Config = {
           },
           {
             from: '/docs/guides/fortgeschrittene/eigene-agentinnen-erstellen',
-            to: '/docs/guides/einrichten/agent-umwandeln',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
           },
           {
             from: '/docs/guides/experimentell/android-app-installieren',
-            to: '/docs/guides/einrichten/android-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#android',
           },
           {
             from: '/docs/guides/fortgeschrittene/eigene-rezepte-erstellen',
-            to: '/docs/guides/einrichten/eigene-rezepte-erstellen',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/erinnerungen-erstellen',
-            to: '/docs/guides/einrichten/erinnerungen-erstellen',
+            to: '/docs/guides/chat/erinnerungen-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/gruenerator-personalisieren',
@@ -191,7 +284,7 @@ const config: Config = {
           },
           {
             from: '/docs/guides/experimentell/iphone-ipad-app-installieren',
-            to: '/docs/guides/einrichten/iphone-ipad-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#iphone-und-ipad',
           },
           {
             from: '/docs/guides/landesverbaende/landesverband-einrichten',
@@ -203,11 +296,11 @@ const config: Config = {
           },
           {
             from: '/docs/guides/einsteigerinnen/text-vertonen',
-            to: '/docs/guides/texte-dokumente/text-vertonen',
+            to: '/docs/guides/weitere-tools/text-vertonen',
           },
           {
             from: '/docs/guides/einsteigerinnen/texte-dokumente-uebersetzen',
-            to: '/docs/guides/texte-dokumente/texte-dokumente-uebersetzen',
+            to: '/docs/guides/weitere-tools/texte-dokumente-uebersetzen',
           },
           {
             from: '/docs/guides/fortgeschrittene/formulare-mit-tally-und-typeform',
@@ -235,118 +328,291 @@ const config: Config = {
           },
           {
             from: '/docs/guides/einsteigerinnen/eigenes-notebook-erstellen',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/magic-search-in-notebooks-nutzen',
-            to: '/docs/guides/wissen-projekte/magic-search-in-notebooks-nutzen',
+            to: '/docs/guides/notebooks/magic-search-in-notebooks-nutzen',
           },
           {
             from: '/docs/guides/einsteigerinnen/gemeinsames-projekt-erstellen',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           {
             from: '/docs/guides/einsteigerinnen/sharepics-ki-bilder-studio',
             to: '/docs/guides/bilder-videos/sharepic-erstellen',
           },
-          { from: '/docs/category/einsteigerinnen', to: '/docs/guides/intro' },
-          { from: '/docs/category/fortgeschrittene', to: '/docs/guides/intro' },
-          { from: '/docs/category/experimentell', to: '/docs/guides/intro' },
-          { from: '/docs/category/landesverbaende', to: '/docs/guides/intro' },
+          { from: '/docs/category/einsteigerinnen', to: '/docs/guides' },
+          { from: '/docs/category/fortgeschrittene', to: '/docs/guides' },
+          { from: '/docs/category/experimentell', to: '/docs/guides' },
+          { from: '/docs/category/landesverbaende', to: '/docs/guides' },
+          // The overview moved from /docs/guides/intro to /docs/guides (12/2026).
+          { from: '/docs/guides/intro', to: '/docs/guides' },
+          // "Im Chat recherchieren" was deleted (12/2026).
+          { from: '/docs/guides/chat/im-chat-recherchieren', to: '/docs/guides/chat' },
+          // Sites guide is hidden while the feature is admin-only (see docs.exclude).
+          {
+            from: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
+            to: '/docs/guides',
+          },
+          // Guide pairs merged (12/2026): sharing lives in the editing/creating guide,
+          // both app guides in one.
+          {
+            from: '/docs/guides/texte-dokumente/dokument-teilen',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-teilen',
+          },
+          {
+            from: '/docs/guides/wissen-projekte/notebook-teilen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen#notebook-teilen',
+          },
+          {
+            from: '/docs/guides/einrichten/iphone-ipad-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#iphone-und-ipad',
+          },
+          {
+            from: '/docs/guides/einrichten/android-app-installieren',
+            to: '/docs/guides/einrichten/app-installieren#android',
+          },
           // gruenerieren/* → chat/*
-          { from: '/docs/gruenerieren/ki-chat', to: '/docs/features/chat/ki-chat' },
+          { from: '/docs/gruenerieren/ki-chat', to: '/docs/guides/chat' },
           {
             from: '/docs/gruenerieren/was-kann-ich-fragen',
-            to: '/docs/features/chat/was-kann-ich-fragen',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
           {
             from: '/docs/gruenerieren/dateien-hinzufuegen',
-            to: '/docs/features/chat/dateien-hinzufuegen',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
           },
-          { from: '/docs/gruenerieren/ki-modelle', to: '/docs/features/chat/ki-modelle' },
-          // websuche.md was removed — its topic now lives in "Was kann ich fragen?".
-          { from: '/docs/gruenerieren/websuche', to: '/docs/features/chat/was-kann-ich-fragen' },
+          {
+            from: '/docs/gruenerieren/ki-modelle',
+            to: '/docs/basics/gruenerator-pro-eu',
+          },
+          // websuche.md was removed — its topic is now part of "Texte im Chat schreiben".
+          {
+            from: '/docs/gruenerieren/websuche',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
           // Structure rebuild 08/2026: office/, wissen/ and grueneratoren/ were
           // merged into features/, the two how-to pages moved into guides/ and
           // the Inhaltsdatenbank into sonstiges/. Same rule as every move
           // before: the old address keeps resolving forever. These URLs sit in
           // the chat's own citations and in the docs index the chat searches,
           // so a dead one is a dead link inside an answer.
-          { from: '/docs/office/intro', to: '/docs/features/texte-dokumente/office' },
-          { from: '/docs/office/dokumente', to: '/docs/features/texte-dokumente/dokumente' },
-          { from: '/docs/office/tabellen', to: '/docs/features/texte-dokumente/tabellen' },
+          { from: '/docs/office/intro', to: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
+          {
+            from: '/docs/office/dokumente',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
+          { from: '/docs/office/tabellen', to: '/docs/guides/texte-dokumente/tabellen-bearbeiten' },
           {
             from: '/docs/office/praesentationen',
-            to: '/docs/features/texte-dokumente/praesentationen',
+            to: '/docs/guides/texte-dokumente/praesentation-erstellen',
           },
-          { from: '/docs/office/boards', to: '/docs/features/texte-dokumente/boards' },
-          { from: '/docs/office/ki-im-editor', to: '/docs/features/texte-dokumente/ki-im-editor' },
-          { from: '/docs/grueneratoren/agentura', to: '/docs/features/einrichten/marktplatz' },
-          { from: '/docs/wissen/landesverbaende', to: '/docs/features/einrichten/landesverbaende' },
+          {
+            from: '/docs/office/boards',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
+          },
+          {
+            from: '/docs/office/ki-im-editor',
+            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
+          },
+          { from: '/docs/grueneratoren/agentura', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
+          {
+            from: '/docs/wissen/landesverbaende',
+            to: '/docs/guides/einrichten/landesverband-einrichten',
+          },
           {
             from: '/docs/grueneratoren/eigene-agentinnen-erstellen',
-            to: '/docs/guides/einrichten/agent-umwandeln',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
           },
           {
             from: '/docs/wissen/eigenes-notebook-erstellen',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
           { from: '/docs/wissen/inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
-          // Features restructure 12/2026: features/ got the same topic folders as
-          // guides/, the chat pages moved in as features/chat/, and "Im Projekt
-          // chatten" was merged into the Projekte page. The chat cites these
-          // URLs in answers, so every old address keeps resolving.
-          { from: '/docs/chat/ki-chat', to: '/docs/features/chat/ki-chat' },
-          { from: '/docs/chat/was-kann-ich-fragen', to: '/docs/features/chat/was-kann-ich-fragen' },
-          { from: '/docs/chat/ki-modelle', to: '/docs/features/chat/ki-modelle' },
-          { from: '/docs/chat/dateien-hinzufuegen', to: '/docs/features/chat/dateien-hinzufuegen' },
+          // Former feature pages and their category indexes.
+          { from: '/docs/features/intro', to: '/docs/guides' },
+          { from: '/docs/features/chat/ki-chat', to: '/docs/guides/chat' },
+          {
+            from: '/docs/features/chat/was-kann-ich-fragen',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
+          {
+            from: '/docs/features/chat/dateien-hinzufuegen',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
+          {
+            from: '/docs/features/chat/ki-modelle',
+            to: '/docs/basics/gruenerator-pro-eu',
+          },
+          {
+            from: '/docs/features/texte-dokumente/office',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
+          {
+            from: '/docs/features/texte-dokumente/dokumente',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
+          {
+            from: '/docs/features/texte-dokumente/ki-im-editor',
+            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
+          },
+          {
+            from: '/docs/features/texte-dokumente/tabellen',
+            to: '/docs/guides/texte-dokumente/tabellen-bearbeiten',
+          },
+          {
+            from: '/docs/features/texte-dokumente/praesentationen',
+            to: '/docs/guides/texte-dokumente/praesentation-erstellen',
+          },
+          {
+            from: '/docs/features/texte-dokumente/boards',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
+          },
+          {
+            from: '/docs/features/texte-dokumente/explainables',
+            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
+          },
+          {
+            from: '/docs/features/texte-dokumente/podcasts',
+            to: '/docs/guides/notebooks/podcast-aus-notebook-erstellen',
+          },
+          {
+            from: '/docs/features/texte-dokumente/sites',
+            to: '/docs/guides',
+          },
+          {
+            from: '/docs/features/bilder-videos/sharepics',
+            to: '/docs/guides/bilder-videos/sharepic-erstellen',
+          },
+          {
+            from: '/docs/features/bilder-videos/parteitage',
+            to: '/docs/guides/bilder-videos/video-schneiden#parteitagsrede-weiterverwenden',
+          },
+          {
+            from: '/docs/features/wissen-projekte/projekte',
+            to: '/docs/guides/projekte/projekt-erstellen',
+          },
+          {
+            from: '/docs/features/wissen-projekte/notebooks',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
+          },
+          {
+            from: '/docs/features/wissen-projekte/papierkorb',
+            to: '/docs/guides/einrichten/inhalte-wiederherstellen',
+          },
+          {
+            from: '/docs/features/einrichten/marktplatz',
+            to: '/docs/guides/marktplatz/marktplatz-nutzen',
+          },
+          {
+            from: '/docs/features/einrichten/landesverbaende',
+            to: '/docs/guides/einrichten/landesverband-einrichten',
+          },
+          { from: '/docs/features/chat', to: '/docs/guides/chat' },
+          {
+            from: '/docs/features/texte-dokumente',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#dokument-anlegen',
+          },
+          {
+            from: '/docs/features/bilder-videos',
+            to: '/docs/guides/bilder-videos/sharepic-erstellen',
+          },
+          {
+            from: '/docs/features/wissen-projekte',
+            to: '/docs/guides/projekte/projekt-erstellen',
+          },
+          {
+            from: '/docs/features/einrichten',
+            to: '/docs/guides/einrichten/landesverband-einrichten',
+          },
+          { from: '/docs/features', to: '/docs/guides' },
+          { from: '/docs/category/features', to: '/docs/guides' },
+          // Earlier paths that once redirected through Features.
+          { from: '/docs/chat/ki-chat', to: '/docs/guides/chat' },
+          {
+            from: '/docs/chat/was-kann-ich-fragen',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
+          {
+            from: '/docs/chat/ki-modelle',
+            to: '/docs/basics/gruenerator-pro-eu',
+          },
+          {
+            from: '/docs/chat/dateien-hinzufuegen',
+            to: '/docs/guides/chat/texte-im-chat-schreiben',
+          },
           {
             from: '/docs/chat/im-projekt-chatten',
-            to: '/docs/features/wissen-projekte/projekte#im-projekt-chatten',
+            to: '/docs/guides/projekte/im-projekt-chatten',
           },
-          { from: '/docs/features/office', to: '/docs/features/texte-dokumente/office' },
-          { from: '/docs/features/dokumente', to: '/docs/features/texte-dokumente/dokumente' },
-          { from: '/docs/features/tabellen', to: '/docs/features/texte-dokumente/tabellen' },
+          { from: '/docs/features/office', to: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
+          {
+            from: '/docs/features/dokumente',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+          },
+          {
+            from: '/docs/features/tabellen',
+            to: '/docs/guides/texte-dokumente/tabellen-bearbeiten',
+          },
           {
             from: '/docs/features/praesentationen',
-            to: '/docs/features/texte-dokumente/praesentationen',
+            to: '/docs/guides/texte-dokumente/praesentation-erstellen',
           },
-          { from: '/docs/features/boards', to: '/docs/features/texte-dokumente/boards' },
+          {
+            from: '/docs/features/boards',
+            to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
+          },
           {
             from: '/docs/features/ki-im-editor',
-            to: '/docs/features/texte-dokumente/ki-im-editor',
+            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
           },
           {
             from: '/docs/features/explainables',
-            to: '/docs/features/texte-dokumente/explainables',
+            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
           },
-          { from: '/docs/features/podcasts', to: '/docs/features/texte-dokumente/podcasts' },
-          { from: '/docs/features/sites', to: '/docs/features/texte-dokumente/sites' },
-          { from: '/docs/features/sharepics', to: '/docs/features/bilder-videos/sharepics' },
-          { from: '/docs/features/parteitage', to: '/docs/features/bilder-videos/parteitage' },
-          { from: '/docs/features/projekte', to: '/docs/features/wissen-projekte/projekte' },
-          { from: '/docs/features/notebooks', to: '/docs/features/wissen-projekte/notebooks' },
-          { from: '/docs/features/papierkorb', to: '/docs/features/wissen-projekte/papierkorb' },
-          { from: '/docs/features/marktplatz', to: '/docs/features/einrichten/marktplatz' },
+          {
+            from: '/docs/features/podcasts',
+            to: '/docs/guides/notebooks/podcast-aus-notebook-erstellen',
+          },
+          {
+            from: '/docs/features/sites',
+            to: '/docs/guides',
+          },
+          { from: '/docs/features/sharepics', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
+          {
+            from: '/docs/features/parteitage',
+            to: '/docs/guides/bilder-videos/video-schneiden#parteitagsrede-weiterverwenden',
+          },
+          { from: '/docs/features/projekte', to: '/docs/guides/projekte/projekt-erstellen' },
+          {
+            from: '/docs/features/notebooks',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
+          },
+          {
+            from: '/docs/features/papierkorb',
+            to: '/docs/guides/einrichten/inhalte-wiederherstellen',
+          },
+          { from: '/docs/features/marktplatz', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
             from: '/docs/features/landesverbaende',
-            to: '/docs/features/einrichten/landesverbaende',
+            to: '/docs/guides/einrichten/landesverband-einrichten',
           },
           // agents/* → grueneratoren/*
-          { from: '/docs/agents/agentura', to: '/docs/features/einrichten/marktplatz' },
+          { from: '/docs/agents/agentura', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           // Marktplatz 10/2026: the Agentura, the public Vorlagen and the
           // sticker „Entdecken" merged into one Marktplatz page.
-          { from: '/docs/features/agentura', to: '/docs/features/einrichten/marktplatz' },
+          { from: '/docs/features/agentura', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
             from: '/docs/agents/eigene-agentinnen-erstellen',
-            to: '/docs/guides/einrichten/agent-umwandeln',
+            to: '/docs/guides/projekte/eigene-rezepte-erstellen',
           },
           // notebooks + landesverbaende + inhaltsdatenbank → wissen/*
           {
             from: '/docs/notebooks/eigenes-notebook-erstellen',
-            to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+            to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
           },
-          { from: '/docs/landesverbaende', to: '/docs/features/einrichten/landesverbaende' },
+          { from: '/docs/landesverbaende', to: '/docs/guides/einrichten/landesverband-einrichten' },
           {
             from: '/docs/ueber-den-gruenerator/inhaltsdatenbank',
             to: '/docs/sonstiges/inhaltsdatenbank',
@@ -354,12 +620,12 @@ const config: Config = {
           // Former project, account and integration pages
           {
             from: '/docs/projekte/intro',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           { from: '/docs/Profil/einstellungen', to: '/docs/sonstiges/einstellungen' },
           {
             from: '/docs/konto/projekte',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           { from: '/docs/konto/einstellungen', to: '/docs/sonstiges/einstellungen' },
           {
@@ -402,7 +668,10 @@ const config: Config = {
             from: '/docs/ueber-den-gruenerator/nachhaltigkeit',
             to: '/docs/basics/nachhaltigkeit',
           },
-          { from: '/docs/ueber-den-gruenerator/notebook', to: '/docs/basics/notebook' },
+          {
+            from: ['/docs/basics/notebook', '/docs/ueber-den-gruenerator/notebook'],
+            to: '/docs/sonstiges/notebook',
+          },
           { from: '/docs/ueber-den-gruenerator/open-source', to: '/docs/basics/open-source' },
           {
             from: '/docs/ueber-den-gruenerator/barrierefreiheit',
@@ -414,15 +683,15 @@ const config: Config = {
           },
           {
             from: '/docs/grundlagen/wie-llms-funktionieren',
-            to: '/docs/basics/wie-llms-funktionieren',
+            to: '/docs/sonstiges/wie-llms-funktionieren',
           },
           {
             from: '/docs/grundlagen/risiken-und-gefahren-von-llms',
-            to: '/docs/basics/risiken-und-gefahren-von-llms',
+            to: '/docs/sonstiges/risiken-und-gefahren-von-llms',
           },
           {
             from: '/docs/grundlagen/Kennzeichnungs-Guide',
-            to: '/docs/basics/Kennzeichnungs-Guide',
+            to: '/docs/sonstiges/Kennzeichnungs-Guide',
           },
           // llm-basics → basics/*
           //
@@ -440,12 +709,12 @@ const config: Config = {
           { from: '/docs/grundlagen/finetuning', to: section('basics').intro },
           { from: '/docs/grundlagen/welches-ki-tool-wofuer', to: section('basics').intro },
           {
-            from: '/docs/llm-basics/risiken-und-gefahren-von-llms',
-            to: '/docs/basics/risiken-und-gefahren-von-llms',
+            from: '/docs/llm-sonstiges/risiken-und-gefahren-von-llms',
+            to: '/docs/sonstiges/risiken-und-gefahren-von-llms',
           },
           {
-            from: '/docs/llm-basics/wie-llms-funktionieren',
-            to: '/docs/basics/wie-llms-funktionieren',
+            from: '/docs/llm-sonstiges/wie-llms-funktionieren',
+            to: '/docs/sonstiges/wie-llms-funktionieren',
           },
           // The top-level /docs/category/… index pages disappeared with the
           // per-area sidebars (a category page only exists while a category
@@ -457,13 +726,12 @@ const config: Config = {
             from: '/docs/category/über-den-grünerator',
             to: section('basics').intro,
           },
-          { from: '/docs/category/chat', to: section('features').intro },
-          { from: '/docs/category/office', to: section('features').intro },
-          { from: '/docs/category/wissen', to: section('features').intro },
-          { from: '/docs/category/grüneratoren', to: section('features').intro },
+          { from: '/docs/category/chat', to: '/docs/guides/chat' },
+          { from: '/docs/category/wissen', to: '/docs/guides/projekte/projekt-erstellen' },
+          { from: '/docs/category/grüneratoren', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
             from: '/docs/category/konto--projekte',
-            to: '/docs/guides/wissen-projekte/projekt-erstellen',
+            to: '/docs/guides/projekte/projekt-erstellen',
           },
           {
             from: '/docs/category/integrationen',

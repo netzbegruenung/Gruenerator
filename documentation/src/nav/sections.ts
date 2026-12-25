@@ -34,20 +34,15 @@ export type DocSection = {
 export const SECTIONS: DocSection[] = [
   {
     id: 'basics',
-    label: 'Basics',
-    description:
-      'Was der Grünerator ist, welche Werkzeuge es gibt, worauf er aufbaut — und wie Sprachmodelle funktionieren und wo ihre Grenzen liegen.',
+    label: 'Über den Grünerator',
+    description: 'Was der Grünerator ist, welche Werkzeuge es gibt und worauf er aufbaut.',
     intro: '/docs/basics/intro',
     sidebarId: 'basicsSidebar',
-    navbarOrder: 1,
+    navbarOrder: 2,
     topPages: [
       { label: 'Einführung', to: '/docs/basics/intro' },
       { label: 'Nachhaltigkeit', to: '/docs/basics/nachhaltigkeit' },
-      { label: 'Deine Daten', to: '/docs/basics/notebook' },
       { label: 'Barrierefreiheit', to: '/docs/basics/barrierefreiheit' },
-      { label: 'Sprachmodelle', to: '/docs/basics/wie-llms-funktionieren' },
-      { label: 'Risiken', to: '/docs/basics/risiken-und-gefahren-von-llms' },
-      { label: 'Kennzeichnung', to: '/docs/basics/Kennzeichnungs-Guide' },
     ],
   },
   {
@@ -55,46 +50,34 @@ export const SECTIONS: DocSection[] = [
     label: 'Guides',
     description:
       'Kurze Schritt-für-Schritt-Anleitungen für einzelne Aufgaben — sortiert nach dem, was du erledigen willst.',
-    intro: '/docs/guides/intro',
+    intro: '/docs/guides',
     sidebarId: 'guidesSidebar',
-    navbarOrder: 2,
+    navbarOrder: 1,
     topPages: [
       { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
       {
         label: 'Texte im Chat schreiben',
-        to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben',
+        to: '/docs/guides/chat/texte-im-chat-schreiben',
       },
       { label: 'Video untertiteln', to: '/docs/guides/bilder-videos/video-untertiteln' },
-      { label: 'Projekt erstellen', to: '/docs/guides/wissen-projekte/projekt-erstellen' },
+      { label: 'Projekt erstellen', to: '/docs/guides/projekte/projekt-erstellen' },
       { label: 'Grüne Wolke einbinden', to: '/docs/guides/verbinden/gruene-wolke-einbinden' },
-    ],
-  },
-  {
-    id: 'features',
-    label: 'Features',
-    description:
-      'Was der Grünerator kann — sortiert wie die Guides: Chat, Texte und Dokumente, Bilder und Videos, Wissen und Projekte, Einrichten.',
-    intro: '/docs/features/intro',
-    sidebarId: 'featuresSidebar',
-    navbarOrder: 3,
-    topPages: [
-      { label: 'Der KI-Chat', to: '/docs/features/chat/ki-chat' },
-      { label: 'Was kann ich fragen?', to: '/docs/features/chat/was-kann-ich-fragen' },
-      { label: 'Office', to: '/docs/features/texte-dokumente/office' },
-      { label: 'Sharepics', to: '/docs/features/bilder-videos/sharepics' },
-      { label: 'Projekte', to: '/docs/features/wissen-projekte/projekte' },
-      { label: 'Marktplatz', to: '/docs/features/einrichten/marktplatz' },
     ],
   },
   {
     id: 'sonstiges',
     label: 'Sonstiges',
-    description: 'Was in keinen der anderen Bereiche gehört.',
+    description:
+      'Einstellungen, deine Daten und wie Sprachmodelle funktionieren, wo ihre Grenzen liegen und wie du KI-Inhalte kennzeichnest.',
     intro: '/docs/sonstiges/einstellungen',
     sidebarId: 'sonstigesSidebar',
     topPages: [
       { label: 'Einstellungen', to: '/docs/sonstiges/einstellungen' },
       { label: 'Inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
+      { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
+      { label: 'Sprachmodelle', to: '/docs/sonstiges/wie-llms-funktionieren' },
+      { label: 'Risiken', to: '/docs/sonstiges/risiken-und-gefahren-von-llms' },
+      { label: 'Kennzeichnung', to: '/docs/sonstiges/Kennzeichnungs-Guide' },
       { label: 'Wie diese Doku entsteht', to: '/docs/sonstiges/wie-diese-doku-entsteht' },
     ],
   },
@@ -104,19 +87,19 @@ export type QuickTask = { label: string; description: string; to: string };
 
 export const QUICK_TASKS: QuickTask[] = [
   {
-    label: 'Fragen stellen & Texte schreiben',
+    label: 'Texte im Chat schreiben',
     description: 'Anträge, Reden und Pressemitteilungen direkt im Chat entwerfen.',
-    to: '/docs/features/chat/was-kann-ich-fragen',
+    to: '/docs/guides/chat/texte-im-chat-schreiben',
   },
   {
     label: 'Gemeinsam an einem Dokument arbeiten',
     description: 'Texte in Echtzeit zu mehreren schreiben, teilen und versionieren.',
-    to: '/docs/features/texte-dokumente/dokumente',
+    to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
   },
   {
     label: 'Eine Präsentation bauen',
     description: 'Folien anlegen, gestalten und als PDF oder PPTX exportieren.',
-    to: '/docs/features/texte-dokumente/praesentationen',
+    to: '/docs/guides/texte-dokumente/praesentation-erstellen',
   },
   {
     label: 'Für deinen Landesverband einrichten',
@@ -126,7 +109,7 @@ export const QUICK_TASKS: QuickTask[] = [
   {
     label: 'Eigenes Wissen anlegen',
     description: 'Ein Notebook mit euren Dokumenten und Webseiten füttern.',
-    to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen',
+    to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
   },
   {
     label: 'Mit anderen Tools verbinden',
@@ -138,14 +121,14 @@ export const QUICK_TASKS: QuickTask[] = [
 // The chips under the startpage search: what people look for most.
 export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
   { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
-  { label: 'Notebook anlegen', to: '/docs/guides/wissen-projekte/eigenes-notebook-erstellen' },
+  { label: 'Notebook anlegen', to: '/docs/guides/notebooks/eigenes-notebook-erstellen' },
   {
     label: 'Antrag schreiben',
-    to: '/docs/guides/texte-dokumente/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
+    to: '/docs/guides/chat/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
   },
   { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
-  { label: 'KI-Modelle', to: '/docs/features/chat/ki-modelle' },
-  { label: 'Deine Daten', to: '/docs/basics/notebook' },
+  { label: 'KI-Modelle', to: '/docs/basics/gruenerator-pro-eu' },
+  { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
 ];
 
 // Small utilities that don't fit the section grid.

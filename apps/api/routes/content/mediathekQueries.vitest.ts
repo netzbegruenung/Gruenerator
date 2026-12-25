@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { mediathekResponseSchema } from '@gruenerator/contracts';
 
 const query = vi.fn<(sql: string, params: unknown[]) => Promise<unknown[]>>();
 
@@ -213,5 +214,65 @@ describe('listMediathek', () => {
       href: expect.stringMatching(/^\/studio\/videoeditor\/.*abc123$/),
       thumbnailUrl: url,
     });
+  });
+});
+
+describe('listMediathek with office=1 (the Workplace)', () => {
+  const officeRow = (id: string, subtype: string) => ({
+    id,
+    title: `Doc ${id}`,
+    updated_at: new Date('2026-12-01T10:00:00Z'),
+    document_subtype: subtype,
+    content: '<p>Text</p>',
+    creator_name: 'Anna',
+    access_type: 'owner',
+    group_shares: [],
+  });
+
+  it('leaves office documents out unless the client asks for them', async () => {
+    respond([], {});
+    await listMediathek('user-1', { typ: 'all' });
+    expect(pageSql()).not.toContain("SELECT 'office'");
+  });
+
+  it('lists documents and boards the user may open, in page order', async () => {
+    query.mockImplementation((sql) => {
+      if (sql.includes('WITH entries'))
+        return Promise.resolve([
+          { kind: 'office', id: 'b1', total: '2' },
+          { kind: 'office', id: 'd1', total: '2' },
+        ]);
+      if (sql.includes('FROM collaborative_documents'))
+        return Promise.resolve([officeRow('d1', 'blank'), officeRow('b1', 'boards')]);
+      return Promise.resolve([]);
+    });
+    const result = await listMediathek('user-1', { typ: 'all', office: '1' });
+    expect(mediathekResponseSchema.safeParse(result).success).toBe(true);
+    expect(result.items.map((item) => [item.kind, item.id])).toEqual([
+      ['office', 'b1'],
+      ['office', 'd1'],
+    ]);
+    const sql = pageSql();
+    expect(sql).toContain("SELECT 'office'");
+    // Shared and group documents count, trashed ones and archived boards do not.
+    expect(sql).toContain('cd.permissions ? $1::text');
+    expect(sql).toContain('cd.is_deleted = false');
+    expect(sql).toContain('is_archived');
+  });
+
+  it('narrows to presentations across office decks and slide canvases', async () => {
+    respond([], {});
+    await listMediathek('user-1', { typ: 'pres', office: '1' });
+    expect(pageSql()).toContain(
+      "((kind = 'office' AND subtype IN ('presentations', 'canvas')) OR (kind = 'canvas' AND format = 'slide-16-9'))"
+    );
+  });
+
+  it('searches the document text as well as the title', async () => {
+    respond([], {});
+    await listMediathek('user-1', { typ: 'doc', search: 'Haushalt', office: '1' });
+    const [sql, params] = query.mock.calls.find(([s]) => s.includes('WITH entries'))!;
+    expect(sql).toContain('search_text ILIKE $5');
+    expect(params[4]).toBe('%Haushalt%');
   });
 });

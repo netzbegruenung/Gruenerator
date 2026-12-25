@@ -5,6 +5,7 @@
  * Used by chat controllers to provide real-time feedback during AI processing.
  */
 
+import { createPersonWait } from '../../../services/chat/personWait.js';
 import { AiProviderError } from '../../../services/providers/providerErrors.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
 
@@ -24,6 +25,8 @@ import type {
   CanvasAiSuggestion,
   TriggerDocEdit,
   ConfirmActionEvent,
+  McpElicitation,
+  McpElicitationResolved,
   McpToolGrant,
   DocumentCreatedEvent,
   EditorOperationsEvent,
@@ -54,6 +57,7 @@ export type SSEEventType =
   | 'thread_created'
   // Resumable streams: the id a client re-attaches with (GET /api/chat-graph/stream/:id).
   | 'stream_started'
+  | 'message_saved'
   // Notebook page: the answer mode this turn runs in, sent before the answer.
   | 'answer_mode'
   | 'compound_start'
@@ -87,6 +91,9 @@ export type SSEEventType =
   | 'editor_operations'
   | 'confirm_action'
   | 'mcp_tool_grant'
+  // A connected server's question, asked and answered while its call is open.
+  | 'mcp_elicitation'
+  | 'mcp_elicitation_resolved'
   | 'chart_data'
   | 'artifact'
   // Live progress of a deep research run, rendered in the artifact side panel.
@@ -136,6 +143,9 @@ export type ProgressStepPayload = ThinkingStepPayload;
 export interface SSEEventPayloads {
   thread_created: { threadId: string };
   stream_started: { streamId: string };
+  /** Row id of the stored answer, for turns that do not finalize the row
+   *  announced as `stream_started` but write one of their own. */
+  message_saved: { messageId: string };
   answer_mode: NotebookAnswerModeEvent;
   compound_start: {
     stages: GatherSource[];
@@ -270,6 +280,9 @@ export interface SSEEventPayloads {
     // client_tool only: which tool the client must run + its arguments.
     toolName?: string;
     args?: Record<string, unknown>;
+    // client_tool only: die Pause und der zurückgehaltene Aufruf.
+    clientToolTurnId?: string;
+    toolCallId?: string;
     threadId?: string;
     // tool_approval only: die zurückgehaltenen Aufrufe dieses Model-Steps.
     approvalTurnId?: string;
@@ -283,6 +296,8 @@ export interface SSEEventPayloads {
   };
   confirm_action: ConfirmActionEvent;
   mcp_tool_grant: McpToolGrant;
+  mcp_elicitation: McpElicitation;
+  mcp_elicitation_resolved: McpElicitationResolved;
   memory_context: {
     memoryCount: number;
     memories: Array<{ content: string; category: string | null }>;
@@ -502,6 +517,18 @@ export class SSEWriter {
   // verliert die übrigen still (live 10.12.2026: 13 Karten, eine kam an).
   private confirmActionList = true;
   private confirmCardsSent = 0;
+  /** Whether a person at the other end can answer `mcp_elicitation`. False unless
+   *  the client said so: a server must not wait for a card nobody sees. */
+  rendersElicitation = false;
+  /** Time this turn waited for that person; the turn's clocks subtract it. */
+  readonly personWait = createPersonWait();
+  // Die confirm_action-Karten dieses Turns in Sendereihenfolge. Die Persistenz
+  // (persistStage, die Suspend-Stages, resumePipeline) liest sie hier ab und
+  // schreibt sie als `confirmActions` in die Nachrichten-Metadaten, damit die
+  // Karten einen Reload überleben (#6838). Gesammelt wird am einzigen
+  // Emissionspunkt `send`, den sowohl `emitConfirmAction` als auch
+  // `emitToolConfirmAction` durchlaufen.
+  private confirmCardLog: ConfirmActionEvent[] = [];
 
   constructor(res: Response, opts: { recordable?: boolean } = {}) {
     this.res = res;
@@ -552,6 +579,11 @@ export class SSEWriter {
     return this.confirmActionTypes === null || this.confirmActionTypes.has(type);
   }
 
+  /** Die in diesem Turn gesendeten confirm_action-Karten (für die Persistenz, #6838). */
+  get confirmCards(): readonly ConfirmActionEvent[] {
+    return this.confirmCardLog;
+  }
+
   /** Register (or clear) the turn-persistence text tap. */
   setTextListener(fn?: (kind: 'delta' | 'completion', text: string) => void): void {
     this.textListener = fn;
@@ -587,7 +619,10 @@ export class SSEWriter {
         if (typeof t === 'string') this.textListener('completion', t);
       }
     }
-    if (event === 'confirm_action') this.confirmCardsSent += 1;
+    if (event === 'confirm_action') {
+      this.confirmCardsSent += 1;
+      this.confirmCardLog.push(data as ConfirmActionEvent);
+    }
     if (this.ended) return;
     const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
     // Recorded before the writable guard, like the text tap: a client that
@@ -654,54 +689,6 @@ export class SSEWriter {
  */
 export function getIntentMessage(intent: SearchIntent): string {
   return pickOne(INTENT_MESSAGE_POOLS[intent] ?? ['Verarbeite Anfrage...']);
-}
-
-/**
- * Anything that can receive a typed SSE event — the real writer or a buffer.
- * Producers take this instead of `SSEWriter` when their output may need to be
- * held back and reviewed before it reaches the client.
- */
-export interface SSEEmitter {
-  send<T extends SSEEventType>(event: T, data: SSEEventPayloads[T]): void;
-}
-
-/**
- * Buffers events instead of writing them, so a caller can decide AFTER the fact
- * whether they may be sent.
- *
- * Why: the social-post sharepic half and text half run in parallel, and the
- * sharepic half streams `sharepic_complete` itself. A safety gate at the join
- * would arrive after the graphic was already on screen. Buffering keeps both
- * halves parallel (no added latency) while making the emit revocable.
- */
-export interface DeferredSSE extends SSEEmitter {
-  /** Write everything buffered so far to the real stream, then clear. */
-  flush(sse: SSEWriter): void;
-  /** Drop everything buffered — the events must never reach the client. */
-  discard(): void;
-  /** Number of events currently held. */
-  readonly size: number;
-}
-
-export function createDeferredSSE(): DeferredSSE {
-  const buffered: { event: SSEEventType; data: unknown }[] = [];
-  return {
-    send(event, data) {
-      buffered.push({ event, data });
-    },
-    flush(sse) {
-      for (const { event, data } of buffered) {
-        sse.send(event, data as SSEEventPayloads[typeof event]);
-      }
-      buffered.length = 0;
-    },
-    discard() {
-      buffered.length = 0;
-    },
-    get size() {
-      return buffered.length;
-    },
-  };
 }
 
 /**
@@ -944,9 +931,11 @@ export const CHAT_WARNINGS = {
     severity: 'info',
     attribution: 'user',
   },
+  // No longer sent since 17.12.2026 — a failed run now ends the turn with
+  // `DEEP_RESEARCH_UNAVAILABLE_ANSWER`. Kept because the code is F0.
   deep_agent_failed: {
     message:
-      'Der Recherche-Agent konnte den Bericht nicht fertigstellen — ich habe stattdessen direkt geantwortet. Dein Kontingent bleibt erhalten.',
+      'Der Recherche-Agent konnte den Bericht nicht fertigstellen. Dein Kontingent bleibt erhalten.',
     severity: 'warning',
     attribution: 'system',
   },

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 
 import { emptyRichTextDoc, type RichTextDoc } from '../schemas/richtext.js';
+import { claimText, SITE_CLAIM_MAX } from '../schemas/siteClaim.js';
 import {
   siteDraftFromSite,
   siteDraftToSnapshotSource,
@@ -18,6 +19,8 @@ import {
   duplicateSiteBlock,
   encodeSiteSeed,
   getBlockFragment,
+  getHeroClaim2Fragment,
+  getHeroClaimFragment,
   getItemFragment,
   isSiteDocSeeded,
   moveSiteBlock,
@@ -30,6 +33,12 @@ import {
   setSiteField,
   updateSiteItem,
 } from './siteDoc.js';
+
+const homeOrder = (ydoc: Y.Doc): Y.Array<string> =>
+  (ydoc.getMap(SITE_YDOC_KEYS.pages).get('start') as Y.Map<unknown>).get(
+    'blockOrder'
+  ) as Y.Array<string>;
+const homeOnly = (blocks: SiteBlock[]) => [{ id: 'start', slug: '', title: '', blocks }];
 
 const legal = {
   name: 'Anna Beispiel',
@@ -121,6 +130,32 @@ const goldenDocs: Record<string, RichTextDoc> = {
     type: 'doc',
     content: [{ type: 'orderedList', attrs: { start: 1, type: null }, content: [li(p(t('x')))] }],
   },
+  linkEditorForm: {
+    type: 'doc',
+    content: [
+      p(
+        t('vorher '),
+        {
+          type: 'text',
+          text: 'Programm',
+          marks: [
+            {
+              type: 'link',
+              attrs: {
+                href: 'https://gruene.at/programm',
+                target: null,
+                rel: 'noopener noreferrer nofollow',
+                class: null,
+                title: null,
+              },
+            },
+            { type: 'bold' },
+          ],
+        },
+        t(' nachher')
+      ),
+    ],
+  },
   empty: emptyRichTextDoc(),
 } as Record<string, RichTextDoc>;
 
@@ -161,7 +196,7 @@ const row = (list: SiteBlock[] = blocks()): SiteSnapshotSource => ({
   contact_phone: '+49 30 123',
   social_links: { mastodon: 'https://gruene.social/@a' },
   legal,
-  sections: { header: 'farbig', profileImageFocus: { x: 50, y: 25 }, blocks: list },
+  sections: { header: 'farbig', profileImageFocus: { x: 50, y: 25 }, pages: homeOnly(list) },
 });
 
 const SEEDED_AT = '2026-11-21T10:00:00.000Z';
@@ -172,8 +207,8 @@ const seeded = (list?: SiteBlock[]) => {
   return ydoc;
 };
 
-const types = (draft: SiteDraft) => draft.blocks.map((block) => block.type);
-const block = (draft: SiteDraft, id: string) => draft.blocks.find((b) => b.id === id);
+const types = (draft: SiteDraft) => draft.pages[0]!.blocks.map((block) => block.type);
+const block = (draft: SiteDraft, id: string) => draft.pages[0]!.blocks.find((b) => b.id === id);
 
 const sync = (a: Y.Doc, b: Y.Doc) => {
   Y.applyUpdate(b, Y.encodeStateAsUpdate(a));
@@ -236,21 +271,44 @@ describe('site ydoc codec', () => {
   });
 });
 
+describe('header menu settings', () => {
+  const nav = { labels: { about: 'Über Anna' }, hidden: ['actions'], contactHighlight: false };
+
+  it('round-trips through the doc and the row, and an untouched site has none', () => {
+    const ydoc = seeded();
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
+    setSiteField(ydoc, 'nav', nav);
+    const draft = decodeSiteDraft(ydoc);
+    expect(draft.nav).toEqual(nav);
+    expect(siteDraftToSnapshotSource(draft, null).sections?.nav).toEqual(nav);
+    const built = buildSiteSnapshot(siteDraftToSnapshotSource(draft, legal), 'de-DE');
+    expect(built.ok && built.snapshot.sections.nav).toEqual(nav);
+  });
+
+  it('leaves defaults out of the row and reads a broken value as none', () => {
+    const ydoc = seeded();
+    setSiteField(ydoc, 'nav', { labels: { about: ' ' }, hidden: [], contactHighlight: true });
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
+    ydoc.getMap(SITE_YDOC_KEYS.fields).set('nav', 'kaputt');
+    expect(decodeSiteDraft(ydoc).nav).toBeUndefined();
+  });
+});
+
 describe('block operations', () => {
   it('adds a block at an index and refuses a second contact', () => {
     const ydoc = seeded();
-    expect(addSiteBlock(ydoc, 'contact', 3)).toBeNull();
-    const id = addSiteBlock(ydoc, 'themes', 3);
+    expect(addSiteBlock(ydoc, 'start', 'contact', 3)).toBeNull();
+    const id = addSiteBlock(ydoc, 'start', 'themes', 3);
     expect(id).not.toBeNull();
     const draft = decodeSiteDraft(ydoc);
-    expect(draft.blocks[3]).toMatchObject({ id, type: 'themes', items: [] });
+    expect(draft.pages[0]!.blocks[3]).toMatchObject({ id, type: 'themes', items: [] });
   });
 
   it('refuses a block past the page limit', () => {
     const ydoc = seeded();
-    for (let n = 0; n < 13; n += 1) expect(addSiteBlock(ydoc, 'about', 1)).not.toBeNull();
-    expect(decodeSiteDraft(ydoc).blocks).toHaveLength(20);
-    expect(addSiteBlock(ydoc, 'about', 1)).toBeNull();
+    for (let n = 0; n < 13; n += 1) expect(addSiteBlock(ydoc, 'start', 'about', 1)).not.toBeNull();
+    expect(decodeSiteDraft(ydoc).pages[0]!.blocks).toHaveLength(20);
+    expect(addSiteBlock(ydoc, 'start', 'about', 1)).toBeNull();
   });
 
   it('never moves the hero and never moves a block above it', () => {
@@ -292,9 +350,9 @@ describe('block operations', () => {
     const copyId = duplicateSiteBlock(ydoc, 'themes');
     expect(copyId).not.toBeNull();
     const draft = decodeSiteDraft(ydoc);
-    const index = draft.blocks.findIndex((b) => b.id === 'themes');
-    const copy = draft.blocks[index + 1];
-    const original = draft.blocks[index];
+    const index = draft.pages[0]!.blocks.findIndex((b) => b.id === 'themes');
+    const copy = draft.pages[0]!.blocks[index + 1];
+    const original = draft.pages[0]!.blocks[index];
     if (copy?.type !== 'themes' || original?.type !== 'themes') throw new Error('no copy');
     expect(copy.id).toBe(copyId);
     expect(copy.items.map((item) => item.title)).toEqual(['Klima', 'Verkehr']);
@@ -327,6 +385,23 @@ describe('block operations', () => {
     const map = ydoc.getMap(SITE_YDOC_KEYS.blocks).get('about') as Y.Map<unknown>;
     map.set('background', 'lila');
     expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('background');
+  });
+
+  it('sets, keeps on a copy and clears the bar under a heading', () => {
+    const ydoc = seeded();
+    expect(setSiteBlockField(ydoc, 'about', 'about', { headingBar: true })).toBe(true);
+    expect(block(decodeSiteDraft(ydoc), 'about')).toMatchObject({ headingBar: true });
+    const copyId = duplicateSiteBlock(ydoc, 'about');
+    expect(block(decodeSiteDraft(ydoc), copyId!)).toMatchObject({ headingBar: true });
+    expect(setSiteBlockField(ydoc, 'about', 'about', { headingBar: null })).toBe(true);
+    expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('headingBar');
+  });
+
+  it('reads a bar that is not a boolean as absent', () => {
+    const ydoc = seeded();
+    const map = ydoc.getMap(SITE_YDOC_KEYS.blocks).get('about') as Y.Map<unknown>;
+    map.set('headingBar', 'ja');
+    expect(block(decodeSiteDraft(ydoc), 'about')).not.toHaveProperty('headingBar');
   });
 
   it('duplicates the about text', () => {
@@ -382,6 +457,19 @@ describe('item operations', () => {
 });
 
 describe('concurrency and broken state', () => {
+  it('keeps a block of a type this code does not know when a block is moved', () => {
+    const ydoc = seeded();
+    const future = new Y.Map<unknown>();
+    ydoc.transact(() => {
+      ydoc.getMap<Y.Map<unknown>>(SITE_YDOC_KEYS.blocks).set('zukunft', future);
+      future.set('type', 'zukunft');
+      homeOrder(ydoc).push(['zukunft']);
+    });
+    expect(moveSiteBlock(ydoc, 'themes', 1)).toBe(true);
+    expect(ydoc.getMap(SITE_YDOC_KEYS.blocks).has('zukunft')).toBe(true);
+    expect(types(decodeSiteDraft(ydoc))).not.toContain('zukunft');
+  });
+
   it('two people moving the same block leave it on the page once', () => {
     const a = seeded();
     const b = new Y.Doc();
@@ -390,9 +478,9 @@ describe('concurrency and broken state', () => {
     moveSiteBlock(b, 'themes', 6);
     sync(a, b);
     const left = decodeSiteDraft(a);
-    expect(left.blocks.filter((x) => x.id === 'themes')).toHaveLength(1);
+    expect(left.pages[0]!.blocks.filter((x) => x.id === 'themes')).toHaveLength(1);
     expect(left).toEqual(decodeSiteDraft(b));
-    expect(left.blocks).toHaveLength(7);
+    expect(left.pages[0]!.blocks).toHaveLength(7);
   });
 
   it('two people editing different blocks merge both edits', () => {
@@ -409,7 +497,7 @@ describe('concurrency and broken state', () => {
 
   it('puts a misplaced hero on top', () => {
     const ydoc = seeded();
-    const order = ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder);
+    const order = homeOrder(ydoc);
     order.delete(0, 1);
     order.push(['hero']);
     expect(types(decodeSiteDraft(ydoc))[0]).toBe('hero');
@@ -417,18 +505,18 @@ describe('concurrency and broken state', () => {
 
   it('adds a hero when the doc has none', () => {
     const ydoc = seeded();
-    ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder).delete(0, 1);
+    homeOrder(ydoc).delete(0, 1);
     ydoc.getMap(SITE_YDOC_KEYS.blocks).delete('hero');
     const draft = decodeSiteDraft(ydoc);
     expect(types(draft)[0]).toBe('hero');
-    expect(draft.blocks.filter((b) => b.type === 'hero')).toHaveLength(1);
+    expect(draft.pages[0]!.blocks.filter((b) => b.type === 'hero')).toHaveLength(1);
   });
 
   it('appends a block that lost its order entry instead of losing it', () => {
     const ydoc = seeded();
-    const order = ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder);
+    const order = homeOrder(ydoc);
     order.delete(order.toArray().indexOf('banner'), 1);
-    expect(decodeSiteDraft(ydoc).blocks.at(-1)?.id).toBe('banner');
+    expect(decodeSiteDraft(ydoc).pages[0]!.blocks.at(-1)?.id).toBe('banner');
   });
 
   it('moves a block that a concurrent move left in the order twice', () => {
@@ -438,24 +526,24 @@ describe('concurrency and broken state', () => {
     moveSiteBlock(a, 'contact', 1);
     moveSiteBlock(b, 'contact', 2);
     sync(a, b);
-    const last = decodeSiteDraft(a).blocks.length - 1;
+    const last = decodeSiteDraft(a).pages[0]!.blocks.length - 1;
     expect(moveSiteBlock(a, 'contact', last)).toBe(true);
-    expect(decodeSiteDraft(a).blocks.at(-1)?.id).toBe('contact');
+    expect(decodeSiteDraft(a).pages[0]!.blocks.at(-1)?.id).toBe('contact');
   });
 
   it('moves by page position even with dangling order entries', () => {
     const ydoc = seeded();
-    ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder).insert(1, ['gone', 'gone2']);
+    homeOrder(ydoc).insert(1, ['gone', 'gone2']);
     expect(moveSiteBlock(ydoc, 'contact', 2)).toBe(true);
-    expect(decodeSiteDraft(ydoc).blocks[2]?.id).toBe('contact');
+    expect(decodeSiteDraft(ydoc).pages[0]!.blocks[2]?.id).toBe('contact');
   });
 
   it('moves a block that lost its order entry', () => {
     const ydoc = seeded();
-    const order = ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder);
+    const order = homeOrder(ydoc);
     order.delete(order.toArray().indexOf('banner'), 1);
     expect(moveSiteBlock(ydoc, 'banner', 1)).toBe(true);
-    expect(decodeSiteDraft(ydoc).blocks[1]?.id).toBe('banner');
+    expect(decodeSiteDraft(ydoc).pages[0]!.blocks[1]?.id).toBe('banner');
   });
 
   it('counts only live cards against the card limit', () => {
@@ -468,9 +556,133 @@ describe('concurrency and broken state', () => {
   it('survives garbage in the maps', () => {
     const ydoc = seeded();
     ydoc.getMap(SITE_YDOC_KEYS.blocks).set('junk', 'not a map');
-    ydoc.getArray<string>(SITE_YDOC_KEYS.blockOrder).push(['junk', 'missing']);
+    homeOrder(ydoc).push(['junk', 'missing']);
     const draft = decodeSiteDraft(ydoc);
-    expect(draft.blocks.map((b) => b.id)).not.toContain('junk');
-    expect(draft.blocks).toHaveLength(7);
+    expect(draft.pages[0]!.blocks.map((b) => b.id)).not.toContain('junk');
+    expect(draft.pages[0]!.blocks).toHaveLength(7);
+  });
+});
+
+describe('faq answers', () => {
+  const answer = (text: string): RichTextDoc => ({
+    type: 'doc',
+    content: [{ type: 'paragraph', content: [{ type: 'text', text }] }],
+  });
+  const faq: SiteBlock = {
+    id: 'faq',
+    type: 'faq',
+    title: 'Fragen und Antworten',
+    items: [
+      { id: 'q1', title: 'Wann ist die Wahl?', content: answer('Am 8. März.') },
+      { id: 'q2', title: 'Wie kann ich helfen?', content: answer('Komm zum Infostand.') },
+    ],
+  };
+
+  it('faq: duplicating copies every answer and removing clears them', () => {
+    const ydoc = seeded([...blocks(), faq]);
+    const copyId = duplicateSiteBlock(ydoc, 'faq');
+    const copy = block(decodeSiteDraft(ydoc), copyId!);
+    expect(copy?.type === 'faq' && copy.items.map((item) => item.content)).toEqual([
+      answer('Am 8. März.'),
+      answer('Komm zum Infostand.'),
+    ]);
+    expect(removeSiteBlock(ydoc, 'faq')).toBe(true);
+    expect(getItemFragment(ydoc, 'q1').length).toBe(0);
+    expect(getItemFragment(ydoc, 'q2').length).toBe(0);
+    const kept = block(decodeSiteDraft(ydoc), copyId!);
+    expect(kept?.type === 'faq' && kept.items[0]?.content).toEqual(answer('Am 8. März.'));
+  });
+});
+
+describe('hero claim', () => {
+  const claim = {
+    type: 'doc' as const,
+    content: [
+      {
+        type: 'paragraph' as const,
+        content: [
+          { type: 'text' as const, text: 'Für ein Berlin, das ' },
+          { type: 'text' as const, text: 'zusammenhält', marks: [{ type: 'highlight' as const }] },
+        ],
+      },
+    ],
+  };
+  const withClaim = (): SiteBlock[] =>
+    blocks().map((b) => (b.type === 'hero' ? { ...b, layout: 'karte' as const, claim } : b));
+
+  it('round-trips the claim through its own fragment', () => {
+    const ydoc = seeded(withClaim());
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).toMatchObject({ layout: 'karte', claim });
+    expect(getHeroClaimFragment(ydoc, hero!.id).length).toBe(1);
+  });
+
+  it('round-trips the own head texts and leaves empty ones out', () => {
+    const own = { kicker: 'Direktkandidatin', greeting: 'Moin, ich bin', buttonLabel: '' };
+    const ydoc = seeded(blocks().map((b) => (b.type === 'hero' ? { ...b, ...own } : b)));
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).toMatchObject({ kicker: 'Direktkandidatin', greeting: 'Moin, ich bin' });
+    expect(hero).not.toHaveProperty('buttonLabel');
+  });
+
+  it('round-trips the own headings of themes and actions and the blog link label', () => {
+    const ydoc = seeded([
+      ...blocks(),
+      { id: 'th', type: 'themes', title: 'Wofür ich stehe', items: [] },
+      { id: 'ac', type: 'actions', title: '', items: [] },
+      { id: 'po', type: 'posts', title: '', linkLabel: 'Zum Blog' },
+    ]);
+    const read = decodeSiteDraft(ydoc).pages[0]!.blocks;
+    expect(read.find((b) => b.id === 'th')).toMatchObject({ title: 'Wofür ich stehe' });
+    // Empty means the default text: the field stays out.
+    expect(read.find((b) => b.id === 'ac')).not.toHaveProperty('title');
+    expect(read.find((b) => b.id === 'po')).toMatchObject({ linkLabel: 'Zum Blog' });
+  });
+
+  it('round-trips the second line in its own fragment and the line sizes', () => {
+    const lines = { claim2: claim, claimSize: 'klein' as const, claim2Size: 'gross' as const };
+    const ydoc = seeded(blocks().map((b) => (b.type === 'hero' ? { ...b, ...lines } : b)));
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).toMatchObject(lines);
+    expect(hero).not.toHaveProperty('claim');
+    expect(getHeroClaim2Fragment(ydoc, hero!.id).length).toBe(1);
+    expect(getHeroClaimFragment(ydoc, hero!.id).length).toBe(0);
+  });
+
+  it('reads an unknown line size as automatic', () => {
+    const ydoc = seeded(blocks());
+    const heroId = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero')!.id;
+    (ydoc.getMap(SITE_YDOC_KEYS.blocks).get(heroId) as Y.Map<unknown>).set('claimSize', 'riesig');
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).not.toHaveProperty('claimSize');
+  });
+
+  it('leaves the claim out while its fragment holds no text', () => {
+    const hero = decodeSiteDraft(seeded(blocks())).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero).not.toHaveProperty('claim');
+  });
+
+  it('cuts a claim pushed past the limit instead of dropping it', () => {
+    const ydoc = seeded(withClaim());
+    const heroId = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero')!.id;
+    // Two people typing at once: the editor's limit only stops each one, the sum runs over.
+    const paragraph = getHeroClaimFragment(ydoc, heroId).get(0) as Y.XmlElement;
+    (paragraph.get(0) as Y.XmlText).insert(0, 'x'.repeat(SITE_CLAIM_MAX));
+    const hero = decodeSiteDraft(ydoc).pages[0]!.blocks.find((b) => b.type === 'hero');
+    expect(hero?.type === 'hero' && claimText(hero.claim)).toBe('x'.repeat(SITE_CLAIM_MAX));
+  });
+
+  it('does not let the highlight mark into body text', () => {
+    const marked = {
+      type: 'doc' as const,
+      content: [
+        {
+          type: 'paragraph' as const,
+          content: [{ type: 'text' as const, text: 'x', marks: [{ type: 'highlight' }] }],
+        },
+      ],
+    } as unknown as RichTextDoc;
+    const list = blocks().map((b) => (b.type === 'about' ? { ...b, content: marked } : b));
+    expect(() => seeded(list)).toThrow();
   });
 });

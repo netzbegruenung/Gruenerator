@@ -1,3 +1,4 @@
+import { SITE_ADDRESS_LOCKED_MESSAGE, SITE_HANDLE_MESSAGES } from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
 import { FieldError, Label, useAnnouncement } from '@gruenerator/ui';
 import { useEffect } from 'react';
@@ -5,20 +6,16 @@ import { useEffect } from 'react';
 import { useHandleCheck, type HandleCheck } from '../../../hooks/useHandleCheck';
 import { addressHost } from '../../../utils/siteAddress';
 
-// The two texts for invalid and reserved are the server's (HANDLE_MESSAGES in sitesContractRouter).
+// Taken, invalid and reserved say what the server says (SITE_HANDLE_MESSAGES).
 export const HANDLE_CHECK_MESSAGES: Record<HandleCheck, string | null> = {
   idle: null,
   checking: 'Adresse wird geprüft …',
   unchanged: null,
   available: 'Diese Adresse ist frei',
-  taken: 'Diese Adresse ist bereits vergeben',
-  invalid:
-    'Die Adresse darf nur Kleinbuchstaben, Zahlen und Bindestriche enthalten und muss 3 bis 30 Zeichen lang sein',
-  reserved: 'Diese Adresse ist reserviert',
+  ...SITE_HANDLE_MESSAGES,
 };
 
-export const ADDRESS_LOCKED_MESSAGE =
-  'Die Adresse lässt sich nach dem ersten Veröffentlichen nicht mehr ändern.';
+export const ADDRESS_LOCKED_MESSAGE = SITE_ADDRESS_LOCKED_MESSAGE;
 
 const MAX_LENGTH = 30;
 

@@ -17,6 +17,7 @@ import { shareApi, useShareStore } from '@gruenerator/shared/share';
 import { useStudioAssets } from '@gruenerator/shared/studio-assets';
 import { lazy } from 'react';
 
+import { markAiExport } from './markAiExport';
 import { generateSlideAltTexts } from './services/altTextService';
 import { removeBackgroundFromImage } from './services/backgroundRemovalService';
 import { editAiImage, expandCanvasImage } from './services/imageEditingService';
@@ -30,6 +31,7 @@ import {
   generateAiImage,
 } from './services/imageSourceService';
 import { uploadBlobToMediaLibrary } from './services/mediaUploadService';
+import { canvasRecentColors } from './useCanvasRecentColors';
 import { webCanvasImageUrls } from './webCanvasImageUrls';
 
 import type { CanvasEditorServices } from '@gruenerator/canvas-editor';
@@ -73,6 +75,8 @@ export const webCanvasEditorServices: CanvasEditorServices = {
     publishShare: shareApi.publishShare,
   },
   imageUrls: webCanvasImageUrls,
+  // „Zuletzt verwendet“ im Farbpanel: am Konto, damit es auf jedem Gerät gilt.
+  recentColors: canvasRecentColors,
   fileDelivery: {
     downloadBlob,
     downloadDataUrl,
@@ -81,6 +85,7 @@ export const webCanvasEditorServices: CanvasEditorServices = {
     filenamePrefix: 'gruenerator',
     shareTitle: 'Grünerator Share',
   },
+  finishPageImage: markAiExport,
   useAssetLibrary: useStudioAssets,
   useUnsplashSearch,
   // Impressum gate and print Vorlagen: the Grünerator composer, also in /mobile-editor.

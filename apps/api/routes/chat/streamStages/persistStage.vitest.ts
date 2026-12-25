@@ -26,7 +26,16 @@ vi.mock('../services/postResponseService.js', () => ({
   persistAssistantResponse: (p: { createdDocument?: unknown }) => persistAssistantResponse(p),
 }));
 
-vi.mock('../services/confirmActionService.js', () => ({ emitConfirmAction: vi.fn() }));
+const recordFriendTurnSignals = vi.fn(async (_a: unknown) => {});
+vi.mock('../../../services/friends/friendSignals.js', () => ({
+  recordFriendTurnSignals: (a: unknown) => recordFriendTurnSignals(a),
+}));
+
+vi.mock('../services/confirmActionService.js', () => ({
+  emitConfirmAction: vi.fn(),
+  persistedConfirmCards: async (_threadId: string, cards: readonly unknown[]) =>
+    cards.map((card) => ({ ...(card as object), status: 'open' })),
+}));
 vi.mock('../services/createTurn.js', () => ({ buildCreateTurnContext: () => '' }));
 vi.mock('../services/threadPersistenceService.js', () => ({
   discardPendingAssistantIfEmpty: vi.fn(async () => {}),
@@ -45,10 +54,15 @@ vi.mock('../../../services/ai/generate.js', () => ({ aiObject: vi.fn() }));
 
 const { runPersistStage } = await import('./persistStage.js');
 
-function run(intent: string, extra: Record<string, unknown> = {}) {
-  const state = { intent, startTime: Date.now(), citations: [] };
+function run(intent: string, extra: Record<string, unknown> = {}, agentIdentifier = 'x') {
+  const state = {
+    intent,
+    startTime: Date.now(),
+    citations: [],
+    agentConfig: { identifier: agentIdentifier },
+  };
   return runPersistStage({
-    sse: { send: vi.fn(), end: vi.fn(), isEnded: () => false },
+    sse: { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] },
     req: {},
     finalState: state,
     classifiedState: state,
@@ -143,7 +157,7 @@ describe('persist stage — „Von selbst merken"', () => {
   it('writes only after the message was saved, and sends nothing to the client', async () => {
     const { run: memoryReviewRun, deps } = reviewRun();
     persistReturns({ ok: true, messageId: 'msg1' });
-    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
+    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] };
     await run('universal', { sse, memoryReviewRun });
 
     await vi.waitFor(() => expect(deps.review.apply).toHaveBeenCalledWith('u1', null, 't1', OPS));
@@ -176,7 +190,7 @@ describe('persist stage — „Von selbst merken"', () => {
     });
     const { run: memoryReviewRun, deps } = reviewRun(pending);
     persistReturns({ ok: true, messageId: 'msg1' });
-    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
+    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] };
     await run('universal', { sse, memoryReviewRun });
 
     expect(events(sse)).toContain('done');
@@ -192,12 +206,42 @@ describe('persist stage — „Von selbst merken"', () => {
       throw new Error('db down');
     });
     persistReturns({ ok: true, messageId: 'msg1' });
-    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false };
+    const sse = { send: vi.fn(), end: vi.fn(), isEnded: () => false, confirmCards: [] };
     await expect(run('universal', { sse, memoryReviewRun })).resolves.toEqual({
       status: 200,
       body: undefined,
     });
     await vi.waitFor(() => expect(deps.review.apply).toHaveBeenCalled());
     expect(events(sse)).not.toContain('error');
+  });
+});
+
+describe('persist stage — Friend-Signale', () => {
+  beforeEach(() => recordFriendTurnSignals.mockClear());
+
+  it('records friend signals only after a saved, not discarded answer', async () => {
+    const steps = [{ toolCallId: 'c1', toolName: 'edit_sharepic', args: {}, result: {} }];
+    const friend = 'gruenerator-friend-social';
+    await run('universal', { agenticSteps: steps }, friend);
+    expect(recordFriendTurnSignals).not.toHaveBeenCalled(); // kein messageId
+
+    persistAssistantResponse.mockResolvedValueOnce({
+      ok: true,
+      discarded: true,
+      messageId: 'm1',
+    } as never);
+    await run('universal', { agenticSteps: steps }, friend);
+    expect(recordFriendTurnSignals).not.toHaveBeenCalled();
+
+    // Der Client schickt einen anderen Agent; zählt, wer geantwortet hat.
+    persistAssistantResponse.mockResolvedValueOnce({ ok: true, messageId: 'm1' } as never);
+    await run('universal', { agentId: 'gruenerator-universal', agenticSteps: steps }, friend);
+    expect(recordFriendTurnSignals).toHaveBeenCalledTimes(1);
+    expect(recordFriendTurnSignals).toHaveBeenCalledWith({
+      threadId: 't1',
+      userId: 'u1',
+      agentId: 'gruenerator-friend-social',
+      toolNames: ['edit_sharepic'],
+    });
   });
 });

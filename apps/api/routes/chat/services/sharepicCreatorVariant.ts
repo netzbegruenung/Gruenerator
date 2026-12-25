@@ -21,10 +21,12 @@ import {
   type SharepicSpec,
   type SharepicVariant,
   type SharepicVorlage,
-  vorlageFillPrompt,
 } from '@gruenerator/contracts';
 
-import { createCutOutPainter } from '../../../services/sharepicCreator/cutOut.js';
+import {
+  createCutOutPainter,
+  createPhotoLoader,
+} from '../../../services/sharepicCreator/cutOut.js';
 import {
   draftSharepic,
   type SharepicPainters,
@@ -32,6 +34,7 @@ import {
 } from '../../../services/sharepicCreator/draftAgent.js';
 import { createIllustrationPainter } from '../../../services/sharepicCreator/illustrations.js';
 import { createScenePainter } from '../../../services/sharepicCreator/sceneBackground.js';
+import { draftFromVorlage } from '../../../services/sharepicCreator/vorlageDraft.js';
 
 import { type PriorSharepic } from './sharepicVariantHelpers.js';
 import { type SharepicOwnPhotoWithUrl } from './turnPhotos.js';
@@ -168,6 +171,7 @@ export function paintersFor(userId: string | null): SharepicPainters {
         scene: createScenePainter(userId),
         illustrations: createIllustrationPainter(userId),
         cutOut: createCutOutPainter(userId),
+        loadPhoto: createPhotoLoader(userId),
       }
     : {};
 }
@@ -197,26 +201,15 @@ export async function createCreatorSharepic(args: {
   const { vorlage } = args;
   // Only the request's own dates must reach the sharepic, not the material's.
   const draft = vorlage
-    ? await draftSharepic(
-        vorlageFillPrompt(buildCreatorPrompt({ ...args, avoid: null })).slice(
-          0,
-          SHAREPIC_PROMPT_MAX
-        ),
-        args.locale,
-        vorlage.spec,
-        args.photos,
-        paintersFor(args.userId),
-        vorlage.form,
-        args.brief,
-        null,
-        null,
-        false,
-        null,
-        false,
-        args.brief,
-        false,
-        args.sizes
-      )
+    ? await draftFromVorlage({
+        vorlage,
+        prompt: buildCreatorPrompt({ ...args, avoid: null }),
+        brief: args.brief,
+        locale: args.locale,
+        photos: args.photos,
+        painters: paintersFor(args.userId),
+        sizes: args.sizes,
+      })
     : await draftSharepic(
         buildCreatorPrompt(args),
         args.locale,
@@ -234,19 +227,12 @@ export async function createCreatorSharepic(args: {
         false,
         args.sizes
       );
-  // A themed Vorlage's theme is part of the look the person picked: the model
-  // drops it now and then (a remembrance on plain green), so it is kept here.
-  const thema = vorlage?.spec.thema;
-  const spec = thema && !draft.spec.thema ? { ...draft.spec, thema } : draft.spec;
-  return toCreatorVariant(
-    { ...draft, spec },
-    {
-      revisionOf: null,
-      editorChangesDropped: false,
-      photos: args.photos,
-      ...(args.photoBericht && { photoBericht: args.photoBericht }),
-    }
-  );
+  return toCreatorVariant(draft, {
+    revisionOf: null,
+    editorChangesDropped: false,
+    photos: args.photos,
+    ...(args.photoBericht && { photoBericht: args.photoBericht }),
+  });
 }
 
 export async function reviseCreatorSharepic(args: {

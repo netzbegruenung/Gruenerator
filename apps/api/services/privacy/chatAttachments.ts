@@ -29,6 +29,8 @@ export async function listChatAttachments(userId: string): Promise<ChatAttachmen
       thread_id: chatThreadAttachments.thread_id,
       thread_title: chatThreads.title,
       thread_slug_suffix: chatThreads.slug_suffix,
+      thread_owner: chatThreads.user_id,
+      thread_created_via: chatThreads.created_via,
     })
     .from(chatThreadAttachments)
     .leftJoin(chatThreads, eq(chatThreads.id, chatThreadAttachments.thread_id))
@@ -36,19 +38,24 @@ export async function listChatAttachments(userId: string): Promise<ChatAttachmen
     .where(and(eq(chatThreadAttachments.user_id, userId), isNull(chatThreads.deleted_at)))
     .orderBy(desc(chatThreadAttachments.created_at));
 
-  return rows.map((row) => ({
-    id: row.id,
-    name: row.name,
-    mimeType: row.mime_type,
-    sizeBytes: row.size_bytes,
-    createdAt: toIsoOrNull(row.created_at),
-    threadId: row.thread_id,
-    threadTitle: row.thread_title,
-    threadUrl:
-      row.thread_id && row.thread_slug_suffix
-        ? `/chat/${buildChatThreadSlug(row.thread_title, row.thread_slug_suffix)}`
-        : null,
-  }));
+  return rows.map((row) => {
+    // Somebody else's private copy of a team chat this person had put a file
+    // into: the file is theirs to see and delete, the chat's title is not.
+    const foreignCopy = row.thread_created_via === 'copy' && row.thread_owner !== userId;
+    return {
+      id: row.id,
+      name: row.name,
+      mimeType: row.mime_type,
+      sizeBytes: row.size_bytes,
+      createdAt: toIsoOrNull(row.created_at),
+      threadId: foreignCopy ? null : row.thread_id,
+      threadTitle: foreignCopy ? null : row.thread_title,
+      threadUrl:
+        !foreignCopy && row.thread_id && row.thread_slug_suffix
+          ? `/chat/${buildChatThreadSlug(row.thread_title, row.thread_slug_suffix)}`
+          : null,
+    };
+  });
 }
 
 /** @returns false when the attachment does not exist or belongs to someone else. */

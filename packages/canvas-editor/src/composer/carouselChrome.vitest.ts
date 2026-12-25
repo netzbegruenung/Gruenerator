@@ -79,7 +79,19 @@ describe('refreshCarouselChrome', () => {
     expect(order(after[1]!)).not.toContain('sc-weiter');
     expect(after[1]!.state.selectedIcons).not.toContain('sc-pfeil');
     expect(after[1]!.state.iconStates).not.toHaveProperty('sc-pfeil');
-    expect(textOf(after[0]!, 'sc-weiter')).toBe('Weiter →');
+    expect(textOf(after[0]!, 'sc-weiter')).toBe('Weiter');
+  });
+
+  it('draws the arrow once when the teaser carries its own', () => {
+    const [first, second] = deck([
+      slide({ weiter: 'Herzliche Grüße →' }),
+      slide({ weiter: '→' }),
+      slide(),
+    ]);
+    expect(textOf(first!, 'sc-weiter')).toBe('Herzliche Grüße');
+    expect(hasArrow(first!)).toBe(true);
+    expect(textOf(second!, 'sc-weiter')).toBeUndefined();
+    expect(hasArrow(second!)).toBe(true);
   });
 
   it('keeps the right-aligned page number on its right edge when it grows', () => {

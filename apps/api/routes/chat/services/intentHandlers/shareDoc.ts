@@ -54,7 +54,8 @@ export async function handleShareDoc(opts: {
   async function sendShareDocError(text: string) {
     sse.send('response_start', { message: 'Antwort wird erstellt...' });
     sse.send('text_delta', { text });
-    await createMessage(actualThreadId, 'assistant', text);
+    const messageId = await createMessage(actualThreadId, 'assistant', text);
+    sse.send('message_saved', { messageId });
     await touchThread(actualThreadId);
     sse.send('done', { threadId: actualThreadId, citations: [], metadata: shareDocDoneMeta });
     sse.end();
@@ -144,7 +145,8 @@ export async function handleShareDoc(opts: {
   sse.send('response_start', { message: 'Antwort wird erstellt...' });
   const responseText = `Dokument **„${docTitle}"** mit **${matchedGroup.name}** teilen (${permissionLabel}):`;
   sse.send('text_delta', { text: responseText });
-  await createMessage(actualThreadId, 'assistant', responseText);
+  const messageId = await createMessage(actualThreadId, 'assistant', responseText);
+  sse.send('message_saved', { messageId });
   await touchThread(actualThreadId);
 
   const ssePayload = CONFIRM_ACTION_CONFIG[pendingAction.type];

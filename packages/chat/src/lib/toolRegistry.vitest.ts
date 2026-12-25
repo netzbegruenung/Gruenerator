@@ -396,6 +396,16 @@ describe('loop-catalog tool parsers', () => {
     }
   });
 
+  it('reisekosten_abrechnungen counts the list and names the one it read', () => {
+    const liste = resolveToolEntry('reisekosten_abrechnungen').parse({}, { ok: true, anzahl: 2 });
+    expect(liste).toEqual({ kind: 'text-note', text: '2 gespeicherte Abrechnungen.' });
+    const eine = resolveToolEntry('reisekosten_abrechnungen').parse(
+      { abrechnung: 'bdk-Ab3xK9' },
+      { ok: true, reise: { anlass: 'BDK' } }
+    );
+    expect(eine).toEqual({ kind: 'text-note', text: 'Abrechnung „BDK" gelesen.' });
+  });
+
   it('reisekosten_abrechnung names the PDF once it is built', () => {
     const vm = resolveToolEntry('reisekosten_abrechnung').parse(
       { pdfErstellen: true },

@@ -1,6 +1,9 @@
+import { useAuiState } from '@assistant-ui/react';
 import {
   ArtifactPanel,
+  ForkFromMessageProvider,
   ChatThreadRouting,
+  ThreadLoadErrorBanner,
   GrueneratorThread,
   SharepicArtifactPanel,
   setMentionInstance,
@@ -36,6 +39,8 @@ import {
 } from 'react';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { ComputerUseToggle } from '../desktop/components/ComputerUseToggle';
+
 import { ARTIFACT_PANEL_MIN_WIDTH, resolvePanelWidth } from './artifactPanelWidth';
 
 import withAuthRequired from '@/components/common/LoginRequired/withAuthRequired';
@@ -46,6 +51,7 @@ import { isAdoptOpenThreadState } from '@/features/chat/adoptOpenThread';
 import ChatHero from '@/features/chat/ChatHero';
 import { LandesverbandHub } from '@/features/chat/LandesverbandHub';
 import { TemporaryChatBanner } from '@/features/chat/TemporaryChat';
+import { useForkFromAnswer } from '@/features/chat/useForkFromAnswer';
 import { useRecipeDeepLink } from '@/features/chat/useRecipeDeepLink';
 import { useGroupDetails } from '@/features/groups/hooks/useGroups';
 import { useScheduledTasksEnabled } from '@/features/recurring-tasks/useScheduledTasksEnabled';
@@ -109,6 +115,18 @@ const ARTIFACT_PANEL_DOCKED =
 // über den Faden, der Chat bleibt daneben sichtbar und antippbar.
 const ARTIFACT_PANEL_OVERLAY =
   'fixed inset-y-0 right-0 z-[1010] flex w-[min(24rem,85vw)] flex-col overflow-hidden border-l border-border bg-background-alt shadow-2xl';
+
+/**
+ * Browser-tab title: the Landesverband hub name, else the open thread's title
+ * as assistant-ui holds it (`threadListItem.title`, the same source as the
+ * sidebar). Its own component because `useAuiState` needs the runtime
+ * provider, which ChatPage only has once `useChatRuntimeReady()` is true.
+ */
+function ChatDocumentTitle({ hubName, inThread }: { hubName: string | null; inThread: boolean }) {
+  const threadTitle = useAuiState((s) => s.threadListItem.title);
+  useDocumentTitle(hubName ?? (inThread ? threadTitle || null : null));
+  return null;
+}
 
 function ChatPage() {
   const [searchParams] = useSearchParams();
@@ -216,7 +234,6 @@ function ChatPage() {
     [clampedPanelWidthPx]
   );
   const chatViewMode = useAgentStore((s) => s.chatViewMode);
-  const currentThreadTitle = useAgentStore((s) => s.currentThreadTitle);
   const firstName = useFirstName();
   const userLocale = useAuthStore((s) => s.locale) ?? 'de-DE';
   // The background the user picked in /profile/aussehen. The hero below wears
@@ -300,8 +317,6 @@ function ChatPage() {
   // resolution.
   const effectiveViewMode =
     agentParam || threadSlug || modeParam || adoptOpenThread ? 'thread' : chatViewMode;
-
-  useDocumentTitle(hub ? hub.name : effectiveViewMode === 'thread' ? currentThreadTitle : null);
 
   useEffect(() => {
     const store = useAgentStore.getState();
@@ -387,6 +402,7 @@ function ChatPage() {
   //    freshly created thread updates currentThreadId while ?projekt= is still
   //    present (canonicalization to the pretty slug happens a tick later).
   const currentThreadId = useAgentStore((s) => s.currentThreadId);
+  const forkFromAnswer = useForkFromAnswer();
   const projektParam = searchParams.get('projekt');
   const { data: projektDetails } = useGroupDetails(projektParam);
   const projektName = projektDetails?.group.name ?? null;
@@ -456,6 +472,10 @@ function ChatPage() {
 
   return (
     <div ref={shellRef} className="relative flex min-h-0 h-full bg-background" style={shellStyle}>
+      <ChatDocumentTitle
+        hubName={hub ? hub.name : null}
+        inThread={effectiveViewMode === 'thread'}
+      />
       {!hub && (
         <ChatThreadRouting
           threadSlug={threadSlug ?? null}
@@ -512,20 +532,24 @@ function ChatPage() {
         ) : (
           <>
             <TemporaryChatBanner />
-            <GrueneratorThread
-              onNavigate={handleNavigate}
-              firstName={firstName}
-              requireProfileHydration
-              enableSearch
-              // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
-              // it gets no band either. Every other preset does: the band is the
-              // same one regardless of which was picked, because it is the
-              // composer's light and not the page's colour.
-              {...(chatBackground.key === 'neutral' ? {} : { className: 'chat-thread-glow' })}
-              composerVariant={COMPOSER_VARIANT}
-              enablePastedTextAttachments
-              userLocale={userLocale}
-            />
+            <ThreadLoadErrorBanner />
+            <ForkFromMessageProvider value={forkFromAnswer}>
+              <GrueneratorThread
+                onNavigate={handleNavigate}
+                firstName={firstName}
+                requireProfileHydration
+                enableSearch
+                toolbarExtra={isDesktopApp() ? <ComputerUseToggle /> : undefined}
+                // `neutral` promises "kein Verlauf — nur der Seitenhintergrund", so
+                // it gets no band either. Every other preset does: the band is the
+                // same one regardless of which was picked, because it is the
+                // composer's light and not the page's colour.
+                {...(chatBackground.key === 'neutral' ? {} : { className: 'chat-thread-glow' })}
+                composerVariant={COMPOSER_VARIANT}
+                enablePastedTextAttachments
+                userLocale={userLocale}
+              />
+            </ForkFromMessageProvider>
           </>
         )}
       </div>

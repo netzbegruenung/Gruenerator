@@ -34,10 +34,8 @@ export type {
   Cache,
   CacheStats,
   ErrorHandler,
-  ErrorHandlerOptions,
   BaseSearchServiceOptions,
   MMROptions,
-  ScoringConfig,
 } from './types.js';
 
 // Text utilities for subclasses that need them
@@ -49,9 +47,7 @@ export {
   needsLeadingEllipsis,
   needsTrailingEllipsis,
   extractMatchedExcerpt,
-  extractSimpleExcerpt,
   deduplicateParagraphs,
-  deduplicateChunkTexts,
 } from './textUtils.js';
 
 // Scoring utilities for subclasses

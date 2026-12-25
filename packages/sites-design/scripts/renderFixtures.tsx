@@ -1,11 +1,21 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 
-import { type PublishedSiteSnapshot, type SupportedLocale } from '@gruenerator/contracts';
+import {
+  type PublishedSiteSnapshot,
+  type SiteBlock,
+  type SupportedLocale,
+} from '@gruenerator/contracts';
 
 import { SITE_BUNDLED_FONT_FILES, type SiteFontFile } from '../src/model/fonts.js';
 import { type SiteDocumentKind } from '../src/model/meta.js';
 import { renderSitePage } from '../src/server.js';
-import { fullSnapshot, maxSnapshot, minimalSnapshot } from '../src/testing/fixtures.js';
+import {
+  fullSnapshot,
+  maxSnapshot,
+  minimalSnapshot,
+  pagesSnapshot,
+  textBlocksSnapshot,
+} from '../src/testing/fixtures.js';
 
 const OUT = new URL('../dist/fixtures/', import.meta.url);
 const IMAGE = process.env['SITE_FIXTURE_IMAGE'] ?? '';
@@ -17,7 +27,7 @@ const fontUrl = (file: SiteFontFile) =>
 function withImage(s: PublishedSiteSnapshot): PublishedSiteSnapshot {
   if (IMAGE === '') return s;
   const img = (url: string) => (url === '' ? url : IMAGE);
-  const blocks = s.sections.blocks.map((block) => {
+  const mapBlock = (block: SiteBlock): SiteBlock => {
     switch (block.type) {
       case 'heroImage':
         return { ...block, imageUrl: img(block.imageUrl) };
@@ -32,15 +42,17 @@ function withImage(s: PublishedSiteSnapshot): PublishedSiteSnapshot {
       default:
         return block;
     }
-  });
-  return { ...s, profile_image: img(s.profile_image), sections: { ...s.sections, blocks } };
+  };
+  const pages = s.sections.pages.map((p) => ({ ...p, blocks: p.blocks.map(mapBlock) }));
+  return { ...s, profile_image: img(s.profile_image), sections: { ...s.sections, pages } };
 }
 
-function page(s: PublishedSiteSnapshot, document: SiteDocumentKind): string {
+function page(s: PublishedSiteSnapshot, document: SiteDocumentKind, pageId?: string): string {
   return renderSitePage({
     snapshot: withImage(s),
     handle: 'anna',
     document,
+    ...(pageId ? { pageId } : {}),
     origin: 'http://localhost:4310',
     stylesheetHref: '/dist/site.css',
     fontUrl,
@@ -67,6 +79,19 @@ for (const variant of ['dunkel', 'hell', 'leuchtend'] as const)
       page({ ...minimalSnapshot(locale), variant }, 'home'),
     ]);
   }
+for (const variant of ['dunkel', 'hell', 'leuchtend'] as const)
+  for (const locale of ['de-DE', 'de-AT'] as const)
+    files.push([
+      `textbloecke-${variant}-${locale}.html`,
+      page(textBlocksSnapshot({ variant, locale }), 'home'),
+    ]);
+for (const locale of ['de-DE', 'de-AT'] as const) {
+  files.push([`seiten-start-${locale}.html`, page(pagesSnapshot({ locale }), 'home')]);
+  files.push([
+    `seiten-unterseite-${locale}.html`,
+    page(pagesSnapshot({ locale }), 'page', 'themen'),
+  ]);
+}
 files.push(['impressum-de-DE.html', page(fullSnapshot(), 'impressum')]);
 files.push(['datenschutz-de-AT.html', page(fullSnapshot({ locale: 'de-AT' }), 'datenschutz')]);
 

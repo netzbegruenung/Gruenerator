@@ -46,6 +46,10 @@ describe('AntragsgruenTab', () => {
     renderWithProviders(<AntragsgruenTab />);
     expect(await screen.findByText('Experimentell')).toBeInTheDocument();
     expect(screen.getByText(/Noch keine Seite/)).toBeInTheDocument();
+    // Muss vor dem Anlegen zu sehen sein: welche Daten an wen gehen.
+    expect(
+      screen.getByText(/dein Name und deine E-Mail-Adresse an antragsgruen\.de/)
+    ).toHaveTextContent(/ein eigenes Konto/);
   });
 
   it('explains how to remove the Grünerator while it is still admin', async () => {
@@ -57,7 +61,9 @@ describe('AntragsgruenTab', () => {
     expect(await screen.findByText('Der Grünerator ist dort Admin')).toBeInTheDocument();
     expect(screen.getByText('1 von 3 Seiten')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Zugriff entziehen' }));
+    await user.click(screen.getByRole('button', { name: `Weitere Aktionen für ${SITE.title}` }));
+    await user.click(screen.getByRole('menuitem', { name: 'Zugriff entziehen' }));
+    expect(screen.getByRole('group', { name: /Zugriff entziehen/ })).toHaveFocus();
     expect(
       screen.getByRole('link', { name: 'Personenverwaltung deiner Seite öffnen' })
     ).toHaveAttribute('href', SITE.usersUrl);
@@ -78,7 +84,9 @@ describe('AntragsgruenTab', () => {
       })
     );
     const { user } = renderWithProviders(<AntragsgruenTab />);
-    await user.click(await screen.findByRole('button', { name: 'Aus der Liste entfernen' }));
+    expect(await screen.findByText(/hat dort keinen Zugriff mehr/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: `Weitere Aktionen für ${SITE.title}` }));
+    await user.click(screen.getByRole('menuitem', { name: 'Aus der Liste entfernen' }));
     expect(screen.queryByText(/bleibt dort Admin/)).not.toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Entfernen' }));
     await waitFor(() => expect(deleted).toBe(SITE_ID));

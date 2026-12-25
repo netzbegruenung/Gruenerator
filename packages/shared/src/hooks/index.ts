@@ -4,3 +4,19 @@ export { useIsTouchDevice } from './useIsTouchDevice.js';
 export { useMobileKeyboardOffset } from './useMobileKeyboardOffset.js';
 export { useLiveResearch } from './useLiveResearch.js';
 export { useResearchFacets } from './useResearchFacets.js';
+export {
+  FRIENDS_LIST_KEY,
+  friendFallbacks,
+  friendSettingsKey,
+  friendFolderKey,
+  useFriendSettings,
+  type FriendFallbacks,
+  type FriendFallbackSource,
+} from './useFriendSettings.js';
+export {
+  FRIEND_WEEKDAYS,
+  friendStatus,
+  friendWeekdaysLabel,
+  toggleFriendWeekday,
+} from '../settings/friendSettingsText.js';
+export { useFriends } from './useFriends.js';

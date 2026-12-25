@@ -12,7 +12,7 @@ export function goBackOr(fallback: Href): void {
 }
 
 /**
- * Home — the Chat | Arbeiten pager — with everything above it dismissed.
+ * Home — the Start tab — with everything above it dismissed.
  *
  * Not `router.replace('/start')`: from inside `(focused)` or `(fullscreen)` the
  * root stack is where the paths diverge, and a replace there stacks a second
@@ -22,4 +22,7 @@ export function goBackOr(fallback: Href): void {
  */
 export function goHome(): void {
   router.dismissTo('/start');
+  // dismissTo only pops a stack: on the root of another tab (Projekte,
+  // Workplace, Tools) there is nothing to pop, so switch the tab as well.
+  router.navigate('/start');
 }

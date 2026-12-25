@@ -67,7 +67,7 @@ import {
   resolveTier,
   type SearchTier,
 } from '../../../../services/search/searchDepth.js';
-import { type WebSearchLocale } from '../../../../services/search/webSearch.js';
+import { type WebSearchLocale } from '../../../../services/search/web/webSearch.js';
 import { type Deadline } from '../../../../utils/deadline.js';
 import { createLogger } from '../../../../utils/logger.js';
 import { withTimeout } from '../../../../utils/withTimeout.js';
@@ -79,7 +79,6 @@ import {
   type Citation,
   type ExamplesToolResult,
   type SearchErrorEntry,
-  type WebImageResult,
 } from '../types.js';
 
 import { agentNotebookDocIds, searchScopedDocuments } from './agentNotebookScope.js';
@@ -98,7 +97,7 @@ import { retrieveWolkeFile } from './wolkeRetrieval.js';
 import type { SubcategoryFilters } from '../../../../config/systemCollectionsConfig.js';
 import type { AgentConfig } from '../../../../routes/chat/agents/types.js';
 
-// Re-export for backward compatibility and reuse by SearchGraph
+// Re-export for backward compatibility and reuse by `/suche` (services/research/suche)
 export {
   COLLECTION_LABELS,
   buildCitations,
@@ -887,9 +886,9 @@ export async function executeDocumentSearchParallel(
  * while `case 'web'` honoured the tier — so a comparison question, which is
  * exactly what routes to multi-source, ended up shallower than a plain one.
  *
- * Query expansion is gone. It bought breadth by paying for 2–3 calls; Linkup
- * offers the same fan-out inside one call (`adjacentSearches` on the upper
- * tiers), and on the deep tier the engine iterates by itself anyway. The
+ * Query expansion is gone. It bought breadth by paying for 2–3 calls; the
+ * upper tiers now buy breadth from a larger candidate set instead
+ * (`adjacentSearches`). The
  * behavioural replacement for "one phrasing missed" is a prompt rule telling the
  * loop to reformulate ONCE after a weak result — a decision made with the
  * results in hand instead of variants bought blind.
@@ -897,8 +896,6 @@ export async function executeDocumentSearchParallel(
 export interface WebSearchParallelResult {
   results: SearchResult[];
   errors: SearchErrorEntry[];
-  /** Image hits — only ever populated when the caller passed `includeImages`. */
-  images: WebImageResult[];
 }
 
 export interface ExecuteWebSearchOptions {
@@ -917,13 +914,6 @@ export interface ExecuteWebSearchOptions {
   /** ISO window (YYYY-MM-DD), from the classifier's `filters.date_from/date_to`. */
   fromDate?: string;
   toDate?: string;
-  /**
-   * Ask for image hits too. Deliberately NOT part of the shared `webScope` object:
-   * only the single-source `web`/`research` path collects the images, so setting it
-   * on the fan-in or the empty-document fallback would pay for hits their callers
-   * throw away — the very mistake the pre-call domain filtering fixed.
-   */
-  includeImages?: boolean;
   /** Austrian users get Austrian sources — see `localizeQuery`. */
   locale?: WebSearchLocale;
 }
@@ -941,7 +931,6 @@ export async function executeWebSearch(
     ...(options.includeDomains?.length ? { includeDomains: options.includeDomains } : {}),
     ...(options.fromDate ? { fromDate: options.fromDate } : {}),
     ...(options.toDate ? { toDate: options.toDate } : {}),
-    ...(options.includeImages ? { includeImages: true } : {}),
     ...(options.locale ? { locale: options.locale } : {}),
     // The default block list now rides along on every classifier-path search, so
     // the domains we used to throw away AFTER paying are never fetched. Dropped
@@ -975,6 +964,7 @@ export async function executeWebSearch(
         content: r.snippet || '',
         url: r.url,
         relevance: 1 - (r.rank - 1) * 0.15,
+        ...(r.fullContent ? { fullContent: r.fullContent } : {}),
       });
     }
   }
@@ -1020,10 +1010,7 @@ export async function executeWebSearch(
   // Only surface when nothing usable came back — a partial failure that still
   // produced results is a warn, not a user-facing degradation.
   const errors = allWebResults.length === 0 ? collectedErrors : [];
-  // Images bypass the dedup, rerank, crawl and cap above entirely: none of it
-  // applies to a link with no text, and running them through the result pipeline
-  // is precisely how they would end up as content-less citations.
-  return { results: allWebResults, errors, images: webResult?.images ?? [] };
+  return { results: allWebResults, errors };
 }
 
 /**
@@ -1404,10 +1391,9 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
     let citations: Citation[] = [];
     let searchedCollections: string[] = [];
     let examplesResult: ExamplesToolResult | null = null;
-    let webImageResults: WebImageResult[] = [];
     // Backend failures on the single-source paths. The multi-source paths have
     // collected these all along; here they were only logged, so a Qdrant or
-    // SearXNG outage reached the user as "0 Treffer" — and the model then
+    // search-engine outage reached the user as "0 Treffer" — and the model then
     // confidently said there is nothing on the topic.
     const singleSourceErrors: SearchErrorEntry[] = [];
 
@@ -1965,11 +1951,8 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
       // }
 
       // `research` is no longer a separate engine — it is this path at a deeper
-      // tier. It used to hand the whole question to Linkup `depth=deep,
-      // outputType=sourcedAnswer`: LINKUP wrote the answer, we rendered it in a
-      // card, and the model only framed it in two sentences. Retrieval and
-      // answer-writing are separated again, so every [N] in a research answer is
-      // now backed by our own source registry.
+      // tier, so every [N] in a research answer is backed by our own source
+      // registry.
       case 'research':
       case 'web': {
         // The brief is a fallback only: it orients the synthesis LLM, but a
@@ -1980,16 +1963,13 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
         const web = await executeWebSearch(query, {
           tier: webTier,
           ...webScope,
-          // A1: full page content for the top hits — snippets alone leave the
-          // writing model with too little on a multi-aspect question.
-          crawlTopUrls: 2,
-          // The ONLY path that asks for images: it is also the only one that
-          // carries them out (see `ExecuteWebSearchOptions.includeImages`).
-          ...(state.webWantsImages ? { includeImages: true } : {}),
+          // The engine already returns the passages that answer the query; only
+          // `tiefenrecherche` brings whole pages, and those are distilled here
+          // (from the text the engine read — nothing is fetched twice).
+          ...(webTier === 'tiefenrecherche' ? { crawlTopUrls: 2 } : {}),
         });
         results = web.results;
         singleSourceErrors.push(...web.errors);
-        webImageResults = web.images;
 
         citations = buildCitations(results);
         break;
@@ -2249,7 +2229,6 @@ export async function searchNode(state: ChatGraphState): Promise<Partial<ChatGra
       searchTimeMs,
       examplesResult,
       ...(searchedCollections.length > 0 && { searchedCollections }),
-      ...(webImageResults.length > 0 && { webImageResults }),
       // Only when the turn ends up with nothing: a backend failure that still
       // left usable results is a warn, not a user-facing degradation. With
       // zero results the distinction is exactly what the user needs — "there

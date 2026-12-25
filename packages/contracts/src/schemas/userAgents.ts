@@ -31,6 +31,8 @@ export const agentProviderSchema = z.enum([
   'melious',
   'greenpt',
   'cortecs',
+  // Additiv seit 19.12.2026 (Hetzner AI Inference).
+  'hetzner',
 ]);
 
 // ── Shared shapes ──────────────────────────────────────────────────────────────

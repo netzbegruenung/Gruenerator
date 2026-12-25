@@ -2,8 +2,9 @@ import type { GrueneratorAdapterConfig } from '../runtime/GrueneratorModelAdapte
 import type { ChatRequestContextProvider } from '../stores/chatConfigStore';
 import type { AssistantRuntime } from '@assistant-ui/react';
 
-/** The six embedded editor surfaces that host an agentic chat sidebar. */
-export type EditorSurfaceKind = 'docs' | 'presentation' | 'sheet' | 'board' | 'canvas' | 'pdf';
+/** The seven embedded editor surfaces that host an agentic chat sidebar. */
+export type EditorSurfaceKind =
+  'docs' | 'presentation' | 'sheet' | 'board' | 'canvas' | 'pdf' | 'site';
 
 /** Tool availability the surface exposes, as a function of the live AI-edit toggle. */
 export interface EditorToolConfig {

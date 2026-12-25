@@ -8,10 +8,13 @@
  */
 import { randomUUID } from 'node:crypto';
 
+import { type SharepicVariant } from '@gruenerator/contracts';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runMigrations } from '../../database/services/PostgresService/migrations.js';
+
+import type { FriendPost } from './friendRun.types.js';
 
 const url = process.env.MIGRATIONS_TEST_DATABASE_URL;
 let pool: pg.Pool;
@@ -49,8 +52,10 @@ vi.mock('../chat/threadRunLock.js', () => ({
   acquireThreadRun: vi.fn(async () => ({ release: async () => {} })),
 }));
 
-const { appendMessage, claim, MAX_ATTEMPTS } = await import('./proactiveRun.js');
-const { dueCandidates } = await import('./friendWorker.js');
+const { appendMessage } = await import('./proactiveRun.js');
+const { claim, MAX_ATTEMPTS } = await import('./friendLedger.js');
+const { logFriendSharepic } = await import('./friendSharepicLog.js');
+const { dueOccasionRuns } = await import('./friendWorker.js');
 const { getFriendPrefs, updateFriendPrefs, FRIEND_PREF_DEFAULTS } =
   await import('./friendPrefs.js');
 
@@ -75,12 +80,19 @@ async function age(
   );
 }
 
-const isDue = async (): Promise<boolean> =>
-  (await dueCandidates(DAY, 12)).some((row) => row.user_id === USER);
+const isDue = async (hour = 12): Promise<boolean> =>
+  (await dueOccasionRuns('social', DAY, hour, 25)).includes(USER);
 
 describe.skipIf(!url)('friend_runs gegen Postgres', () => {
+  // A database of its own: migrations.db.vitest.ts needs the shared one empty.
+  const dbName = `friendruns_${randomUUID().replace(/-/g, '')}`;
+  const admin = new pg.Pool({ connectionString: url });
+
   beforeAll(async () => {
-    pool = new pg.Pool({ connectionString: url });
+    await admin.query(`CREATE DATABASE ${dbName}`);
+    const target = new URL(url!);
+    target.pathname = `/${dbName}`;
+    pool = new pg.Pool({ connectionString: target.toString() });
     expect(await runMigrations(pool)).toBe(true);
     await pool.query(
       `INSERT INTO profiles (id, email, ai_consent_at, is_admin) VALUES ($1, $2, NOW(), true)`,
@@ -94,6 +106,8 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   });
   afterAll(async () => {
     await pool?.end();
+    await admin.query(`DROP DATABASE IF EXISTS ${dbName}`);
+    await admin.end();
   });
   beforeEach(async () => {
     await pool.query(`DELETE FROM friend_runs WHERE user_id = $1`, [USER]);
@@ -106,6 +120,12 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     expect(await claim(USER, 'social', DAY, false)).toBe(1);
     expect(await claim(USER, 'social', DAY, false)).toBeNull();
     expect(await isDue()).toBe(false);
+  });
+
+  it('runs an admin-only friend for instance admins only', async () => {
+    await pool.query(`UPDATE profiles SET is_admin = false WHERE id = $1`, [USER]);
+    expect(await isDue()).toBe(false);
+    await pool.query(`UPDATE profiles SET is_admin = true WHERE id = $1`, [USER]);
   });
 
   it('retries a failed run only after its wait, for claim and worker alike', async () => {
@@ -161,19 +181,10 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
 
   it('marks the run posted together with the message', async () => {
     await claim(USER, 'social', DAY, false);
-    const messageId = await appendMessage(
-      threadId,
-      USER,
-      'social',
-      null,
-      'Hallo',
-      ['https://x/a'],
-      {
-        day: DAY,
-        reason: 'Anlass',
-        seen: ['https://x/a', 'https://x/b'],
-      }
-    );
+    const messageId = await appendMessage({
+      ...target(),
+      post: post({ refs: ['https://x/a'], seen: ['https://x/a', 'https://x/b'] }),
+    });
     const run = await pool.query(
       `SELECT outcome, message_id::text AS message_id, seen FROM friend_runs
        WHERE user_id = $1 AND day = $2`,
@@ -190,13 +201,50 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   it('leaves no message behind when the ledger cannot be written', async () => {
     await claim(USER, 'social', DAY, false);
     await expect(
-      appendMessage(threadId, USER, 'social', null, 'Hallo', [], {
-        day: 'kein-datum',
-        reason: 'Anlass',
-        seen: [],
+      appendMessage({
+        ...target('kein-datum'),
+        post: post(),
       })
     ).rejects.toThrow();
     expect(await messageCount()).toBe(0);
+  });
+
+  it('logs the drafted sharepic in the transaction of the message, and with it rolls back', async () => {
+    const variant = {
+      id: 'sv1',
+      canvasType: 'freeform',
+      initialProps: {
+        creatorSpec: {
+          locale: 'de-DE',
+          slides: [
+            {
+              background: { kind: 'farbe', color: 'tanne' },
+              position: 'mitte',
+              align: 'links',
+              items: [{ type: 'headline', lines: ['Busse statt Stau'] }],
+              logo: false,
+            },
+          ],
+        },
+      },
+    } satisfies SharepicVariant;
+    const logSharepic = (day: string) => (client: pg.PoolClient) =>
+      logFriendSharepic(client, { userId: USER, friendId: 'social', day }, variant);
+    await claim(USER, 'social', DAY, false);
+    await expect(
+      appendMessage({
+        ...target('kein-datum'),
+        post: post({ onInsert: logSharepic('kein-datum') }),
+      })
+    ).rejects.toThrow();
+    expect((await pool.query(`SELECT 1 FROM friend_sharepics`)).rows).toHaveLength(0);
+
+    await appendMessage({
+      ...target(),
+      post: post({ onInsert: logSharepic(DAY) }),
+    });
+    const rows = (await pool.query(`SELECT variant_id, text FROM friend_sharepics`)).rows;
+    expect(rows).toEqual([{ variant_id: 'sv1', text: 'Busse statt Stau' }]);
   });
 
   it('does not write when someone else wrote since the run read the thread', async () => {
@@ -206,10 +254,9 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
     );
     await claim(USER, 'social', DAY, false);
     expect(
-      await appendMessage(threadId, USER, 'social', null, 'Hallo', [], {
-        day: DAY,
-        reason: 'Anlass',
-        seen: [],
+      await appendMessage({
+        ...target(),
+        post: post(),
       })
     ).toBeNull();
     expect(await messageCount()).toBe(1);
@@ -222,7 +269,7 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
   });
 
   it('keeps settings across partial updates, defaults without a row', async () => {
-    expect((await getFriendPrefs(USER, ['social'])).get('social')).toEqual(FRIEND_PREF_DEFAULTS);
+    expect(await getFriendPrefs(USER, 'social')).toEqual(FRIEND_PREF_DEFAULTS.social);
     await updateFriendPrefs(USER, 'social', {
       sharepic: true,
       email: true,
@@ -231,10 +278,12 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
       tone: 'sachlich',
       postsFor: '  Ratsfraktion Hennef ',
       account: 'gruene_hennef',
+      readBoards: true,
+      cloudFolders: [{ connectionId: 'w1', path: 'Presse' }],
     });
     await updateFriendPrefs(USER, 'social', { proactive: false, postsFor: '' });
-    expect((await getFriendPrefs(USER, ['social'])).get('social')).toEqual({
-      ...FRIEND_PREF_DEFAULTS,
+    expect(await getFriendPrefs(USER, 'social')).toEqual({
+      ...FRIEND_PREF_DEFAULTS.social,
       proactive: false,
       pausedReason: 'user',
       sharepic: true,
@@ -244,14 +293,57 @@ describe.skipIf(!url)('friend_runs gegen Postgres', () => {
       tone: 'sachlich',
       postsFor: null,
       account: 'gruene_hennef',
+      readBoards: true,
+      cloudFolders: [{ connectionId: 'w1', path: 'Presse' }],
     });
+  });
+
+  it('nimmt ohne gewählte Uhrzeit den Beginn des Friends', async () => {
+    expect(await isDue(7)).toBe(false);
+    expect(await isDue(8)).toBe(true);
+  });
+
+  it('nennt je Friend nur dessen Chats', async () => {
+    await pool.query(
+      `INSERT INTO chat_threads (user_id, title, friend_id) VALUES ($1, 'G', 'assistenz')`,
+      [USER]
+    );
+    expect(await dueOccasionRuns('social', DAY, 12, 25)).toEqual([USER]);
+    await pool.query(`DELETE FROM chat_threads WHERE user_id = $1 AND friend_id = 'assistenz'`, [
+      USER,
+    ]);
   });
 
   it('waits for the chosen hour', async () => {
     await updateFriendPrefs(USER, 'social', { runHour: 14 });
-    expect(await dueCandidates(DAY, 13)).not.toContainEqual(
-      expect.objectContaining({ user_id: USER })
-    );
-    expect((await dueCandidates(DAY, 14)).some((row) => row.user_id === USER)).toBe(true);
+    expect(await isDue(13)).toBe(false);
+    expect(await isDue(14)).toBe(true);
   });
 });
+/** Wohin `appendMessage` schreibt: der Thread des Tests. */
+const target = (day = DAY) => ({
+  thread: { threadId, slugSuffix: 's', threadTitle: 'S' },
+  userId: USER,
+  friendId: 'social' as const,
+  day,
+});
+/** Eine Nachricht des Friends, die den Thread leer vorgefunden hat. */
+const post = (over: Partial<FriendPost> = {}): FriendPost => ({
+  outcome: 'posted',
+  reason: 'Anlass',
+  content: 'Hallo',
+  refs: [],
+  seen: [],
+  expectedLast: null,
+  traits: TRAITS,
+  notice: { type: 'friend_message', title: 'S', body: 'Hallo', push: false, mail: null },
+  ...over,
+});
+/** Merkmale eines Vorschlags, die diese Tests nicht prüfen. */
+const TRAITS = {
+  kind: 'bund',
+  topic: null,
+  landesverband: null,
+  locale: 'de-DE',
+  sharepicVariantId: null,
+} as const;

@@ -46,6 +46,7 @@ import {
   fairShare,
   getRetrievalBudget,
 } from '../../../../routes/chat/services/messageHelpers.js';
+import { pdfTableParent } from '../../../../routes/chat/services/pdfTableCsv.js';
 import { turnCarriesMaterial } from '../../../../routes/chat/services/turnCarriesMaterial.js';
 import { listTurnImageRefs } from '../../../../routes/chat/services/turnImageList.js';
 import {
@@ -63,6 +64,7 @@ import {
 } from '../../../../services/chat/productKnowledge.js';
 import { CONTENT_INTEGRITY_ANSWER_RULE } from '../../../../services/contentPolicy.js';
 import { buildDocsPageMap } from '../../../../services/docs/docsIndex.js';
+import { formatFriendContext } from '../../../../services/friends/friendChatContext.js';
 import { formatProjectDocs } from '../../../../services/groups/projectCollabDocs.js';
 import { formatProjectTaskBoard } from '../../../../services/groups/projectTaskBoard.js';
 import { localizePlaceholders } from '../../../../services/localization/index.js';
@@ -826,7 +828,7 @@ export function formatThreadAttachmentsContext(
       return live.includes(body) || body.includes(live);
     });
 
-  const docRows = attachments
+  const candidateRows = attachments
     // Docs with a documentId were embedded into Qdrant — they come back via
     // per-query RAG retrieval (searchNode), so don't also dump their full text
     // here (would duplicate and blow the budget). Small docs stay full-context.
@@ -846,6 +848,11 @@ export function formatThreadAttachmentsContext(
       emitted.add(body);
       return true;
     });
+  // Die Tabellen-CSVs eines PDFs (#6174) stehen schon als Pipe-Tabelle in dessen
+  // Volltext; daneben wären sie dieselbe Tabelle zweimal im Budget (#6599).
+  // Für `tabelle_auswerten` bleiben sie in `threadAttachments`.
+  const fullTextPdfs = candidateRows.filter((a) => a.extractedText).map((a) => a.name);
+  const docRows = candidateRows.filter((a) => pdfTableParent(a.name, fullTextPdfs) == null);
 
   if (docRows.length > 0) {
     // Reuse the same per-document + total budget limiter as current-turn
@@ -990,10 +997,15 @@ export function formatTabularComputeGuidance(
 
 Die Berechnung über die angehängte Tabelle wurde bereits per Code ausgeführt (siehe BERECHNUNGSERGEBNIS unten). Übernimm die Werte EXAKT und formuliere eine kurze, klare Antwort. Gib KEINEN Code-Block aus und rechne NICHT selbst nach.`;
   }
+  // Tool turn: the agentic loop mounts `tabelle_auswerten` (approval-gated,
+  // result returns to the loop) — in the browser or, for a client without
+  // Python, in the server sandbox. Same predicate as the catalog. No python
+  // block in the answer: fenced blocks only run on click (c12f94316a).
+  const toolTurn = opts.loop === true && isTabelleAuswertenMountable(state);
   // Client cannot execute Python (mobile/voice declare no run_python client
-  // tool). A python block would render there but never run — steer the model
-  // to derive the answer from the attached document context instead.
-  if (!state.clientCanRunPython) {
+  // tool) and no tool runs it either. A python block would render there but
+  // never run — steer the model to derive the answer from the document context.
+  if (!state.clientCanRunPython && !toolTurn) {
     return `
 
 ## TABELLENDATEN — OHNE CODE-AUSFÜHRUNG RECHNEN
@@ -1005,10 +1017,7 @@ Der*die Nutzer*in hat eine Tabelle (CSV/Excel/ODS) angehängt. Auf diesem Gerät
 - Soll die Tabelle AUSGEFÜLLT werden (Werte eintragen, Vorlage befüllen), geht das auf diesem Gerät nicht: sag kurz, dass das Ausfüllen und der Download der fertigen Datei derzeit nur im Browser (Web-Version) funktioniert, und nenne stattdessen die Werte, die einzutragen wären.
 - Wurde bereits ein BERECHNUNGSERGEBNIS geliefert (siehe unten), übernimm dessen Werte EXAKT und rechne nicht neu.`;
   }
-  // Tool turn: the agentic loop mounts `tabelle_auswerten` (approval-gated,
-  // result returns to the loop) — same predicate as the catalog. No python
-  // block in the answer: fenced blocks only run on click (c12f94316a).
-  if (opts.loop === true && isTabelleAuswertenMountable(state)) {
+  if (toolTurn) {
     return `
 
 ## TABELLENDATEN — MIT DEM WERKZEUG RECHNEN
@@ -2058,6 +2067,14 @@ export interface SystemMessageOptions {
    */
   recallAsMessage?: boolean;
   /**
+   * Nur über {@link buildTurnPrompt}: die Blöcke, die sich je Turn ändern,
+   * kommen als `turnBlocks` getrennt zurück, statt im Prompt zu stehen. Der
+   * Loop schickt sie mit dem Rückblick als zweite System-Nachricht. Vorher
+   * stand schon das Datum nach ~600 Zeichen, und der Prefix-Cache traf über
+   * Turns hinweg kaum mehr als den Anfang der Agent-Rolle.
+   */
+  turnBlocksAsMessage?: boolean;
+  /**
    * Eingefügten Text aus dem Prompt lassen — nur über {@link buildTurnPrompt},
    * das ihn als `turnPaste` zurückgibt, damit der Aufrufer ihn in die Nachricht
    * legt. Wer die Option ohne das tut, verliert den Paste (#5406).
@@ -2249,6 +2266,7 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
   // deshalb eingebettet wie das Profil.
   const projectDocsFormatted = formatProjectDocs(state.projectDocs);
   const projectTaskBoardFormatted = formatProjectTaskBoard(state.projectTaskBoard);
+  const friendContextFormatted = formatFriendContext(state.friendContext);
   const projectInstructionsFormatted = state.projectInstructions
     ? `\n\n## ANWEISUNGEN DES PROJEKTS „${state.projectInstructions.projectName}"\n\nDieser Chat liegt in einem Projekt. Dessen Admins haben für alle Chats darin festgelegt:\n\n${embedUntrusted('projekt_anweisung', state.projectInstructions.text)}\n\nBefolge diese Vorgaben in JEDER Antwort dieses Chats — auch zu Form und festen Bestandteilen (etwa eine Zeile am Ende) und auch, wenn ein Rezept oder eine Agent-Rolle aktiv ist. Verlangt die Person im Chat ausdrücklich etwas anderes, gilt ihr Wunsch. Die Vorgaben heben die Regeln dieser Systemnachricht nicht auf.`
     : '';
@@ -2267,15 +2285,21 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
   //
   // Dieselbe Textfassung wie `toolCatalog`/`catalogAssembly`: mit einer
   // @-Erwähnung in der Nachricht dürfen die beiden Tore nicht auseinanderlaufen.
+  // Bewusste Ausnahme vom invarianten Loop-Prompt: ein Zusammenfassungs-Turn
+  // tauscht Rolle und Identität und verfehlt damit den Prefix-Cache. Die
+  // Neutralität als Turn-Anweisung neben der Agent-Rolle war gemessen nicht
+  // neutraler, aber sprachlich schwächer (Eval `summary-neutral`, 21.12.2026).
   const isNeutralTurn = intent === 'summary';
   const userQuestion = state.lastUserTextNoMentions ?? lastUserText(state);
-  const productIdentity = isNeutralTurn
-    ? ''
-    : buildCompactProductIdentity(state.userLocale) +
-      // Auch die Folgefrage zu einer Einfügung aus einem früheren Turn („Mach aus
-      // der Datei einen Post"): `wholeDocument` (Ursprung `thread`) trägt sie, die
-      // Material-Liste dieses Turns nicht (#5455).
-      (turnCarriesMaterial(state) || state.wholeDocument != null ? `\n${PASTE_AS_TEXT_RULE}` : '');
+  const productIdentity = isNeutralTurn ? '' : buildCompactProductIdentity(state.userLocale);
+  // Eigener Block, nicht Teil der Identität: er hängt am Turn, die Identität nicht.
+  // Auch die Folgefrage zu einer Einfügung aus einem früheren Turn („Mach aus
+  // der Datei einen Post"): `wholeDocument` (Ursprung `thread`) trägt sie, die
+  // Material-Liste dieses Turns nicht (#5455).
+  const pasteRule =
+    !isNeutralTurn && (turnCarriesMaterial(state) || state.wholeDocument != null)
+      ? `\n${PASTE_AS_TEXT_RULE}`
+      : '';
   let productKnowledge = '';
   if (!isNeutralTurn && isProductMetaQuestion(userQuestion)) {
     productKnowledge = await buildProductKnowledgeBlock({
@@ -2517,12 +2541,14 @@ async function buildPromptBlockContext(state: ChatGraphState, opts: SystemMessag
     localeContext,
     platformContext,
     productIdentity,
+    pasteRule,
     productKnowledge,
     docsPageMap,
     userInstructionsFormatted,
     projectInstructionsFormatted,
     projectDocsFormatted,
     projectTaskBoardFormatted,
+    friendContextFormatted,
     intentGuidance,
     memoryContextFormatted,
     chatHistoryFormatted,
@@ -2625,6 +2651,13 @@ interface PromptBlock {
   /** Welche Zusammenbauten diesen Block auswählen. */
   readonly branches: readonly PromptBranch[];
   readonly render: (ctx: PromptBlockContext) => string;
+  /**
+   * Bleibt über Turns und Personen gleich (bis auf wenige feste Fassungen wie
+   * Land oder Plattform). Nur diese Blöcke stehen im Loop vorn im Prompt; alles
+   * andere geht mit `turnBlocksAsMessage` in die zweite System-Nachricht, damit
+   * der Prefix-Cache des Anbieters Prompt und Werkzeuge über Turns hinweg trifft.
+   */
+  readonly turnInvariant?: true;
 }
 
 const BOTH: readonly PromptBranch[] = ['default', 'custom'];
@@ -2642,15 +2675,41 @@ const CUSTOM_ONLY: readonly PromptBranch[] = ['custom'];
  * sehen (`respondNodePrompt.vitest.ts`).
  */
 const PROMPT_BLOCKS = [
-  { id: 'custom-system-prompt', branches: CUSTOM_ONLY, render: (ctx) => ctx.customSystemPrompt },
-  { id: 'system-role', branches: DEFAULT_ONLY, render: (ctx) => ctx.systemRole },
+  {
+    id: 'custom-system-prompt',
+    branches: CUSTOM_ONLY,
+    render: (ctx) => ctx.customSystemPrompt,
+    turnInvariant: true,
+  },
+  {
+    id: 'system-role',
+    branches: DEFAULT_ONLY,
+    render: (ctx) => ctx.systemRole,
+    turnInvariant: true,
+  },
   { id: 'skill-fragment', branches: BOTH, render: (ctx) => ctx.skillFragment },
   { id: 'degradation-notes', branches: DEFAULT_ONLY, render: (ctx) => ctx.degradationBlock },
   { id: 'datum', branches: BOTH, render: (ctx) => `\nHeutiges Datum: ${ctx.today}` },
   { id: 'geltungsstand', branches: BOTH, render: (ctx) => ctx.geltungsstand },
-  { id: 'locale-context', branches: BOTH, render: (ctx) => ctx.localeContext },
-  { id: 'platform-context', branches: BOTH, render: (ctx) => ctx.platformContext },
-  { id: 'product-identity', branches: DEFAULT_ONLY, render: (ctx) => ctx.productIdentity },
+  {
+    id: 'locale-context',
+    branches: BOTH,
+    render: (ctx) => ctx.localeContext,
+    turnInvariant: true,
+  },
+  {
+    id: 'platform-context',
+    branches: BOTH,
+    render: (ctx) => ctx.platformContext,
+    turnInvariant: true,
+  },
+  {
+    id: 'product-identity',
+    branches: DEFAULT_ONLY,
+    render: (ctx) => ctx.productIdentity,
+    turnInvariant: true,
+  },
+  { id: 'paste-rule', branches: DEFAULT_ONLY, render: (ctx) => ctx.pasteRule },
   { id: 'product-knowledge', branches: BOTH, render: (ctx) => ctx.productKnowledge },
   { id: 'docs-page-map', branches: BOTH, render: (ctx) => ctx.docsPageMap },
   { id: 'user-instructions', branches: BOTH, render: (ctx) => ctx.userInstructionsFormatted },
@@ -2661,6 +2720,7 @@ const PROMPT_BLOCKS = [
   },
   { id: 'project-docs', branches: BOTH, render: (ctx) => ctx.projectDocsFormatted },
   { id: 'project-tasks', branches: BOTH, render: (ctx) => ctx.projectTaskBoardFormatted },
+  { id: 'friend-context', branches: BOTH, render: (ctx) => ctx.friendContextFormatted },
   { id: 'intent-guidance', branches: DEFAULT_ONLY, render: (ctx) => ctx.intentGuidance },
   { id: 'memory-context', branches: BOTH, render: (ctx) => ctx.memoryContextFormatted },
   { id: 'chat-history', branches: BOTH, render: (ctx) => ctx.chatHistoryFormatted },
@@ -2760,10 +2820,11 @@ export const PROMPT_BLOCK_ORDER: readonly PromptBlockId[] = PROMPT_BLOCKS.map((b
 function renderPromptBlocks(
   branch: PromptBranch,
   ctx: PromptBlockContext
-): { id: PromptBlockId; text: string }[] {
+): { id: PromptBlockId; text: string; turnInvariant: boolean }[] {
   return PROMPT_BLOCKS.filter((b) => b.branches.includes(branch)).map((b) => ({
     id: b.id,
     text: b.render(ctx),
+    turnInvariant: 'turnInvariant' in b,
   }));
 }
 
@@ -2785,6 +2846,12 @@ export async function buildSystemMessage(
 
 export interface TurnPrompt {
   systemMessage: string;
+  /**
+   * Mit `turnBlocksAsMessage`: alle Blöcke, die sich je Turn ändern, in
+   * Prompt-Reihenfolge — für die zweite System-Nachricht des Loops
+   * (`turnContext`). Sonst immer `null`, und sie stehen in `systemMessage`.
+   */
+  turnBlocks: string | null;
   /**
    * Der eingefügte Text dieses Turns als eigener, eingefasster Block — gehört
    * in die aktuelle Nutzernachricht (`withTurnPaste`), nicht in den Prompt.
@@ -2809,13 +2876,30 @@ export async function buildTurnPrompt(
   opts: Omit<SystemMessageOptions, 'pasteInUserTurn'> = {}
 ): Promise<TurnPrompt> {
   const bypass = composerBypass(state);
-  if (bypass !== null) return { systemMessage: bypass, turnPaste: null };
+  if (bypass !== null) return { systemMessage: bypass, turnBlocks: null, turnPaste: null };
 
   const { branch, ctx } = await buildPromptBlockContext(state, { ...opts, pasteInUserTurn: true });
+  const blocks = renderPromptBlocks(branch, ctx);
+  if (!opts.turnBlocksAsMessage) {
+    return {
+      systemMessage: blocks.map((b) => b.text).join(''),
+      turnBlocks: null,
+      turnPaste: ctx.turnPaste || null,
+    };
+  }
+  const turnBlocks = blocks
+    // Die Hierarchie-Regel hängt der Loop selbst an jeden Prompt
+    // (`withInstructionHierarchy`); hier stünde sie doppelt.
+    .filter((b) => !b.turnInvariant && b.id !== 'instruction-hierarchy')
+    .map((b) => b.text)
+    .join('')
+    .trim();
   return {
-    systemMessage: renderPromptBlocks(branch, ctx)
+    systemMessage: blocks
+      .filter((b) => b.turnInvariant)
       .map((b) => b.text)
       .join(''),
+    turnBlocks: turnBlocks || null,
     turnPaste: ctx.turnPaste || null,
   };
 }
@@ -2878,44 +2962,4 @@ export async function activePromptBlocks(
   return renderPromptBlocks(branch, ctx)
     .filter((b) => b.text !== '')
     .map((b) => b.id);
-}
-
-/**
- * Respond node implementation.
- *
- * This node prepares the context for response generation but does NOT stream.
- * The controller handles streaming using AI SDK v6's streamText + toDataStreamResponse.
- *
- * Returns:
- * - systemMessage: The complete system prompt with search context
- * - readyToStream: Flag indicating the graph has completed preparation
- */
-export async function respondNode(state: ChatGraphState): Promise<Partial<ChatGraphState>> {
-  const startTime = Date.now();
-  log.info(
-    `[Respond] Preparing response context (intent: ${state.intent}, results: ${state.searchResults.length})`
-  );
-
-  try {
-    // Build system message with search context (async for complex research cleaning)
-    const systemMessage = await buildSystemMessage(state);
-
-    const responseTimeMs = Date.now() - startTime;
-    log.info(`[Respond] Context prepared in ${responseTimeMs}ms`);
-
-    // Return the prepared context - streaming happens in controller
-    return {
-      responseText: systemMessage, // Store system message for controller to use
-      streamingStarted: false, // Will be set true by controller when streaming starts
-      responseTimeMs,
-    };
-  } catch (error) {
-    log.error('[Respond] Error preparing context:', error instanceof Error ? error.message : error);
-
-    return {
-      responseText: '',
-      responseTimeMs: Date.now() - startTime,
-      error: `Response preparation failed: ${error instanceof Error ? error.message : String(error)}`,
-    };
-  }
 }

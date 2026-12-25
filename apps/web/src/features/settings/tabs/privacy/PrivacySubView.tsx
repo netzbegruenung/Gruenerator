@@ -50,9 +50,17 @@ export const PrivacySubView = ({ title, description, onBack, children }: Privacy
 };
 
 /** A link out of the settings dialog: closes it, then navigates. */
-export const DialogLink = ({ to, children }: { to: string; children: ReactNode }) => (
+export const DialogLink = ({
+  to,
+  children,
+  className = 'underline',
+}: {
+  to: string;
+  children: ReactNode;
+  className?: string;
+}) => (
   // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- Link ist auf 'a' gemappt, jsx-a11y prüft dabei nur href statt to; die Navigation ist tastaturzugänglich, onClick schließt nur den Dialog
-  <Link to={to} className="underline" onClick={() => useSettingsDialogStore.getState().close()}>
+  <Link to={to} className={className} onClick={() => useSettingsDialogStore.getState().close()}>
     {children}
   </Link>
 );

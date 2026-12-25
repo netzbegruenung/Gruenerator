@@ -3,7 +3,7 @@ import { type ReactNode } from 'react';
 
 /**
  * Shared hero header for the two workplace landing composers — Arbeiten
- * (`DocsPage` → `DocumentsContent`) and Wissen (`NotebookStartpage` omni). Both
+ * (`ArbeitenSearch`) and Wissen (`NotebookStartpage` omni). Both
  * render it inside a `PageContainer noPadTop`, so title size, wrapping and spacing
  * stay pixel-identical between the tabs instead of drifting.
  */
@@ -11,12 +11,15 @@ export function WorkplaceHero({
   title,
   subtitle,
   children,
+  titleClassName,
   textHiddenOnPhone = false,
 }: {
   title: ReactNode;
   /** Optional line under the heading — says what the surface is for. */
   subtitle?: ReactNode;
   children?: ReactNode;
+  /** Abweichende Schriftstärke der Überschrift, z. B. ruhiger auf `/projekte`. */
+  titleClassName?: string;
   /** Phones start straight with the content (the tab bar names the page); the h1 stays for screen readers. */
   textHiddenOnPhone?: boolean;
 }) {
@@ -30,7 +33,8 @@ export function WorkplaceHero({
       <h1
         className={cn(
           'mb-6 text-center font-[Raleway,PT_Sans,Arial,sans-serif] text-[30px] font-extrabold tracking-[-.02em] text-foreground-heading [text-wrap:balance] [overflow-wrap:anywhere] max-sm:text-[21px]',
-          textHiddenOnPhone && 'max-md:sr-only'
+          textHiddenOnPhone && 'max-md:sr-only',
+          titleClassName
         )}
       >
         {title}

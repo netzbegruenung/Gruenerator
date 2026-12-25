@@ -166,8 +166,15 @@ export const AGENT_SLIMS: readonly AgentSlim[] = [
   },
   { identifier: 'gruenerator-bundestag', title: 'Bundestag', iconKey: 'bank', audience: 'de-DE' },
   {
+    identifier: 'gruenerator-friend-assistenz',
+    title: 'Groala',
+    iconKey: 'sparkle',
+    hiddenFromInventory: true,
+    audience: 'all',
+  },
+  {
     identifier: 'gruenerator-friend-social',
-    title: 'Social Media',
+    title: 'Soli',
     iconKey: 'megaphone',
     hiddenFromInventory: true,
     audience: 'all',

@@ -1,91 +1,108 @@
 ---
 sidebar_label: 'Dokument bearbeiten'
 laender: [de, at]
-sidebar_position: 3
+sidebar_position: 2
 tags: [dokumente, zusammenarbeit, ki]
-description: 'Dokumente direkt bearbeiten, den KI-Chat gezielt einsetzen und Änderungen gemeinsam prüfen.'
+description: 'Ein Dokument im Workplace anlegen, bearbeiten, gemeinsam prüfen und mit den passenden Zugriffsrechten teilen.'
+sidebar_custom_props:
+  einstieg: true
 ---
+
+import UiLabel from '@site/src/components/UiLabel';
 
 # Wie bearbeite ich ein Dokument?
 
-Im Dokumenteditor gibt es drei verschiedene Wege: Du kannst Text direkt bearbeiten, den Chat um eine KI-Änderung bitten oder Änderungen für andere nachvollziehbar vorschlagen. Dieser Guide zeigt, wann du welchen Weg nutzt.
+Lege im Workplace ein Dokument an, bearbeite den Text und teile ihn mit deinem Team. Im Änderungsmodus könnt ihr manuelle Änderungen einzeln prüfen.
+
+## Im Video
+
+In gut einer Minute siehst du, wie du ein Dokument anlegst, schreibst und formatierst, mit dem Chat überarbeitest, teilst, Änderungen nachverfolgst und exportierst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert.
+
+<video
+  controls
+  preload="metadata"
+  playsInline
+  poster="/img/guides/texte-dokumente/dokument-bearbeiten-video-poster.webp"
+  style={{ width: '100%' }}
+>
+  <source src="/videos/dokument-bearbeiten.mp4" type="video/mp4" />
+</video>
+
+## Dokument anlegen
+
+Öffne den **<UiLabel id="workplace.canvas" link />** und klicke oben auf **„Dokument“**. Unter **„Office“** legst du auch [Tabellen](./tabellen-bearbeiten.mdx), [Präsentationen](./praesentation-erstellen.mdx) und [Boards](./board-fuer-aufgaben-nutzen.mdx) an. Unter **„Vorlagen“** findest du Vorlagen, etwa für Protokolle oder Einladungen. In der App findest du Dokumente ebenfalls im **Workplace**.
 
 ## Dokument öffnen und direkt bearbeiten
 
-1. Öffne **Office** und klicke auf das gewünschte Dokument.
+1. Öffne den **Workplace**, wähle den Filter **Dokumente** und klicke auf das gewünschte Dokument.
 2. Klicke an die Stelle im Dokument, die du ändern möchtest. Du kannst sofort schreiben, Text löschen oder neue Absätze mit **Enter** anlegen. Es gibt keinen Speichern-Button: Deine Änderungen werden automatisch synchronisiert.
 3. Markiere Text, um die schwebende Werkzeugleiste zu öffnen. Dort kannst du unter anderem den Absatztyp ändern, Text fett oder kursiv setzen, ausrichten, verlinken oder kommentieren.
 4. Für einen neuen Block kannst du auch `/` tippen und anschließend zum Beispiel eine Überschrift oder Liste auswählen.
 
-![Markierter Text im Dokumenteditor mit der schwebenden Werkzeugleiste für Absatztyp, Formatierung, Ausrichtung, Link, Kommentar und KI](/img/guides/dokument-direkt-bearbeiten.webp)
+![Markiertes Wort im Dokument mit der schwebenden Werkzeugleiste für Absatztyp, Formatierung, Ausrichtung, Link, Kommentar und KI](/img/guides/texte-dokumente/dokument-werkzeugleiste.webp)
 
-Den **Dokumenttitel** änderst du mit einem Klick auf den Titel oben links. Mit den Pfeilen oben rechts machst du deine letzte Bearbeitung rückgängig oder stellst sie wieder her. Auf der Tastatur funktionieren dafür auch **Strg/⌘ + Z** und **Strg/⌘ + Umschalt + Z**.
+Den **Dokumenttitel** änderst du mit einem Klick auf den Titel oben links und **„Umbenennen“**. Deine letzte Bearbeitung nimmst du über das **Uhr-Symbol** mit **„Rückgängig“** zurück, mit **„Wiederholen“** stellst du sie wieder her. Das Symbol steht oben rechts, auf einem kleinen Bildschirm unten rechts. Auf der Tastatur funktionieren dafür auch **Strg/⌘ + Z** und **Strg/⌘ + Umschalt + Z**.
+
+## Dateien einlesen
+
+Aus einer Datei wird im Browser ein neues, bearbeitbares Dokument. Klicke im Workplace neben **„Deine Inhalte“** auf **„Importieren“**. Das geht mit PDF-, Word-, ODT-, PowerPoint-, Text- und Markdown-Dateien. Bei gescannten Seiten wird der Text erkannt. Dateien aus der Grünen Wolke holst du im selben Dialog über **„Aus Wolke“**.
 
 ## Das Dokument mit dem Chat bearbeiten
 
-Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen.
+<span id="ki-vorschlag-prüfen" />
 
-1. Klicke oben rechts auf das **Chat-Symbol**.
-2. Prüfe den Schalter mit dem Stift neben dem Eingabefeld:
-   - **An:** Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt.
-   - **Aus:** Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten.
-3. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann **„Auswahl: …“**. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument.
-4. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“
+Im Browser kannst du dem Chat Fragen zum geöffneten Dokument stellen und Änderungen vorschlagen lassen. Die Anleitung zeigt, wie du [eine Textstelle auswählst und KI-Vorschläge prüfst](../chat/chat-antworten-exportieren.mdx#das-dokument-mit-dem-chat-bearbeiten).
 
-![Geöffnetes Dokument mit Chat, markierter Textauswahl und eingeschalteter KI-Bearbeitung „An“](/img/guides/dokument-chat-auswahl.webp)
+![KI-Vorschlag im Dokument mit gestrichenem und neuem Text, unten die Leiste mit „Verwerfen“ und „Übernehmen“, rechts der Chat mit dem Auftrag](/img/guides/texte-dokumente/dokument-chat-vorschlag.webp)
 
-:::tip
-Mit **„An“** wird nicht jede Nachricht automatisch zu einer Änderung. Für eine Bearbeitung solltest du ausdrücklich schreiben, was im Dokument geändert werden soll.
-:::
+## Dokument teilen
 
-### KI-Vorschlag prüfen
+1. Klicke oben rechts auf **„Teilen“**. Auf einem kleinen Bildschirm steht dort nur das Teilen-Symbol.
+2. Wähle unter **„Zugriffsmodus“** die Sichtbarkeit. **Privat** gibt das Dokument nur für eingeladene Personen und Projekte frei. **Mit Anmeldung** erlaubt den Zugriff mit Link und Grünerator-Konto. **Öffentlich** erlaubt den Zugriff mit Link auch ohne Konto.
+3. Bei **Mit Anmeldung** und **Öffentlich** legst du unter **„Link-Berechtigung“** fest, ob andere das Dokument **„Kann bearbeiten“** oder nur **„Kann ansehen“**. Mit **„Mit Projekt teilen“** gibst du es einem ganzen Projekt frei. Prüfe vor dem Teilen, ob Namen, Adressen oder interne Absprachen sichtbar würden.
 
-Während **„KI schreibt …“** angezeigt wird, wartest du, bis der Vorschlag fertig ist. Danach siehst du Einfügungen und Löschungen direkt im Text:
+   ![Dialog „Dokument teilen“ mit dem Zugriffsmodus „Mit Anmeldung“, der Link-Berechtigung „Kann bearbeiten“ und den Knöpfen „Link kopieren“ und „Fertig“](/img/guides/texte-dokumente/dokument-teilen.webp)
 
-- **Übernehmen** schreibt den Vorschlag dauerhaft in das gemeinsame Dokument.
-- **Verwerfen** entfernt den Vorschlag und lässt den bisherigen Text unverändert.
+4. Klicke auf **„Link kopieren“** und gib den Link an das Team weiter. Wer bearbeiten darf, kann gleichzeitig schreiben. Änderungen und farbige Positionsmarkierungen mit Namen erscheinen während der Arbeit.
 
-![KI-Vorschlag im Dokument mit markierter Löschung und Einfügung sowie den Schaltflächen „Verwerfen“ und „Übernehmen“](/img/guides/dokument-ki-vorschlag.webp)
-
-Prüfe den geänderten Text immer vollständig, bevor du ihn übernimmst. Wenn du während der Prüfung den Tab schließt oder die Seite neu lädst, kann der noch nicht übernommene KI-Vorschlag verloren gehen.
+Tabellen und Präsentationen teilst du über denselben Dialog. Rechte nimmst du unter **„Personen mit Zugriff“** mit **„Berechtigung entziehen“** wieder zurück.
 
 ## Änderungen für andere vorschlagen
 
 Mit **„Änderungen nachverfolgen (Experimentell)“** arbeitest du ähnlich wie im Änderungsmodus einer Textverarbeitung: Deine Bearbeitungen werden markiert und können später angenommen oder abgelehnt werden.
 
-1. Klicke oben rechts auf die **drei Punkte** (**„Mehr Aktionen“**).
-2. Wähle **„Änderungen nachverfolgen (Experimentell)“**. Ein Häkchen im Menü zeigt, dass der Modus aktiv ist.
+1. Klicke oben rechts auf das **Stift-Symbol** (**„Änderungen nachverfolgen (Experimentell)“**). Auf einem kleinen Bildschirm steht es unten rechts.
+2. Ist das Symbol farbig hinterlegt, ist der Modus aktiv. Daneben erscheint das **Häkchen-Symbol** (**„Änderungen prüfen“**).
 
-![Menü „Mehr Aktionen“ mit dem Eintrag „Änderungen nachverfolgen (Experimentell)“](/img/guides/dokument-aenderungsmodus.webp)
+![Leiste oben rechts im Dokument: Das Stift-Symbol für „Änderungen nachverfolgen“ ist farbig hinterlegt, daneben steht das Häkchen-Symbol für „Änderungen prüfen“](/img/guides/texte-dokumente/dokument-aenderungsmodus.webp)
 
 3. Bearbeite den Text wie gewohnt. Einfügungen, Löschungen und Formatierungen werden nun als Vorschläge markiert. Der Modus gilt für das ganze Dokument und wird auch mit anderen Bearbeiter\*innen synchronisiert.
 4. Klicke auf eine markierte Änderung, um **„Annehmen“** oder **„Ablehnen“** direkt am Text zu wählen.
-5. In der Seitenleiste **„Änderungen“** kannst du zu jedem Vorschlag springen und ihn einzeln prüfen. Mit **„Alle annehmen“** oder **„Alle ablehnen“** entscheidest du über sämtliche offenen Vorschläge auf einmal; anschließend musst du die Auswahl noch bestätigen.
+5. In der Seitenleiste **„Änderungen“** kannst du zu jedem Vorschlag springen und ihn einzeln prüfen. Mit **„Alle annehmen“** oder **„Alle ablehnen“** entscheidest du über sämtliche offenen Vorschläge auf einmal. Anschließend musst du die Auswahl noch bestätigen.
 
-![Dokument mit markierter Einfügung, Prüfkarte am Text und Seitenleiste „Änderungen“](/img/guides/dokument-aenderungen-pruefen.webp)
+![Dokument mit einer markierten Änderung, der Karte „Änderungsvorschlag“ mit „Annehmen“ und „Ablehnen“ und der Seitenleiste „Änderungen“](/img/guides/texte-dokumente/dokument-aenderungen-pruefen.webp)
 
-Auf einem kleinen Bildschirm öffnet sich die Seitenleiste nicht automatisch. Öffne dann erneut **„Mehr Aktionen“** und wähle **„Änderungen prüfen“**.
+Hast du die Seitenleiste geschlossen, öffnest du sie wieder mit dem **Häkchen-Symbol** (**„Änderungen prüfen“**). Auf einem kleinen Bildschirm öffnet sie sich nicht von selbst. Tippe dort ebenfalls auf das Häkchen-Symbol.
 
 :::info
 KI-Bearbeitung und Änderungsmodus können nicht gleichzeitig verwendet werden. Übernimm oder verwirf zuerst einen offenen KI-Vorschlag. Beende umgekehrt den Änderungsmodus, bevor du den Chat um eine Bearbeitung bittest.
 :::
 
-## Welcher Weg passt wann?
+## Frühere Fassungen und Export
 
-- **Direkt bearbeiten:** für eigene, sofort gültige Korrekturen und neue Inhalte.
-- **Chat mit „An“:** wenn die KI einen Abschnitt umformulieren, kürzen oder ergänzen soll. Du entscheidest anschließend über den gesamten KI-Vorschlag.
-- **Änderungen nachverfolgen:** wenn andere Personen deine einzelnen manuellen Änderungen prüfen sollen.
-- **Chat mit „Aus“:** wenn du nur eine Frage zum Dokument stellen oder recherchieren möchtest.
+Über das **Uhr-Symbol** und **„Versionshistorie“** siehst du frühere Fassungen und kannst sie wiederherstellen. Über das **Download-Symbol** (**„Exportieren“**) lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Solange Änderungsvorschläge offen sind, ist der Export gesperrt.
+
+Wenn du eine Website mit Sites hast, findest du dort auch **„Als Blogbeitrag auf Website …“**. Der Grünerator legt das Dokument als Entwurf im Blog deiner Website an und öffnet den Artikel. Dort prüfst du Titelbild, Kategorie und Kurzfassung und veröffentlichst ihn. Der Artikel ist eine Kopie: Spätere Änderungen am Dokument landen nicht darin. Bilder aus dem Dokument werden nicht übernommen, du fügst sie im Artikel hinzu.
+
+![Seitenleiste „Verlauf“ mit der aktuellen Version und einer früheren Fassung](/img/guides/texte-dokumente/dokument-versionen.webp)
+
+![Geöffnetes Menü „Exportieren“ unter dem Download-Symbol: Word, PDF, PDF mit Briefkopf, ODT, Markdown und Text](/img/guides/texte-dokumente/dokument-exportieren.webp)
 
 ## Wenn etwas nicht klappt
 
 - **Du kannst nicht tippen?** Prüfe, ob oben **„Lesezugriff“** angezeigt wird. Dann fehlen dir Bearbeitungsrechte.
-- **Der Chat ändert nichts?** Prüfe, ob der Stift-Schalter auf **„An“** steht, und formuliere ausdrücklich eine Bearbeitungsanweisung.
-- **Die KI bearbeitet die falsche Stelle?** Markiere zuerst den gewünschten Text und prüfe, ob **„Auswahl: …“** über dem Chatfeld erscheint.
-- **KI-Bearbeitung ist nicht verfügbar?** Beende zuerst **„Änderungen nachverfolgen“**. Beide Funktionen verwenden dieselben Änderungsmarkierungen.
-- **Der Export ist blockiert?** Nimm alle offenen Änderungen an oder lehne sie ab. Dokumente mit offenen Änderungsvorschlägen können nicht exportiert werden.
 
 ## Weiterlesen
 
-- [Dokumente](../../features/texte-dokumente/dokumente.mdx): was der Editor kann
-- [KI im Editor](../../features/texte-dokumente/ki-im-editor.mdx): alle KI-Funktionen im Überblick
+- [Ein bearbeitetes Dokument exportieren](../chat/chat-antworten-exportieren.mdx#ein-bearbeitetes-dokument-exportieren)
+- [Inhalte wiederherstellen](../einrichten/inhalte-wiederherstellen.md)

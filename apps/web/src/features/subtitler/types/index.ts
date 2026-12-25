@@ -39,30 +39,6 @@ export interface VideoMetadata {
 export type { StylePreference, HeightPreference, SubtitlePreference };
 
 /**
- * Export process status
- */
-export type ExportStatus = 'idle' | 'starting' | 'exporting' | 'complete' | 'error';
-
-/**
- * Loaded project data structure with explicit properties
- * Replaces broad [key: string]: unknown index signature
- */
-export interface LoadedProject {
-  id: string;
-  uploadId?: string;
-  subtitles?: string;
-  title?: string;
-  stylePreference?: StylePreference;
-  heightPreference?: HeightPreference;
-  modePreference?: SubtitlePreference;
-  videoMetadata?: VideoMetadata;
-  videoFilename?: string;
-  videoSize?: number;
-  createdAt?: string;
-  updatedAt?: string;
-}
-
-/**
  * Style calculation result from styling service
  */
 export interface StyleCalculationResult {
@@ -73,42 +49,4 @@ export interface StyleCalculationResult {
   width: number;
   height: number;
   isVertical: boolean;
-}
-
-/**
- * Video segment for export
- */
-export interface VideoSegment {
-  start: number;
-  end: number;
-}
-
-/**
- * Subtitle configuration for export
- */
-export interface SubtitleConfig {
-  segments: SubtitleSegment[];
-  stylePreference: StylePreference;
-  heightPreference: HeightPreference;
-  locale: string;
-}
-
-/**
- * Export options
- */
-export interface ExportOptions {
-  projectId?: string;
-  includeSubtitles?: boolean;
-  subtitleConfig?: SubtitleConfig;
-}
-
-/**
- * Upload video metadata from backend
- */
-export interface UploadVideoMetadata {
-  duration?: number;
-  width?: number;
-  height?: number;
-  size?: number;
-  filename?: string;
 }

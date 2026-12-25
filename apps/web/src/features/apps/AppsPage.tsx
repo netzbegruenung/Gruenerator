@@ -1,34 +1,12 @@
-import {
-  IconSwap,
-  Accordion,
-  AccordionItem,
-  AccordionTrigger,
-  AccordionContent,
-  Badge,
-  Button,
-} from '@gruenerator/ui';
+import { Badge, Button } from '@gruenerator/ui';
 import { QRCodeSVG } from 'qrcode.react';
-import { useState } from 'react';
 import { FaAndroid, FaApple } from 'react-icons/fa';
-import { HiCheck, HiClipboardCopy, HiExternalLink } from 'react-icons/hi';
+import { HiExternalLink } from 'react-icons/hi';
 
 import { getDocsUrl } from '../../utils/docsUrl';
 import { getVisitorDevice, type VisitorDevice } from '../../utils/platform';
 
 import { APP_STORE_URL, PLAY_STORE_URL, STORE_URLS, type DeviceId } from './storeLinks';
-
-/**
- * Aus dem eigenen Host abgeleitet, damit Beta die Beta-Adresse anzeigt statt
- * Nutzerinnen auf Produktion zu schicken. Alles, was nicht nach einer
- * Grünerator-Domain aussieht (localhost, Vorschau-Builds), fällt auf die
- * öffentliche Adresse zurück — dort gibt es ohnehin keinen lokalen MCP.
- */
-const mcpUrl = (): string => {
-  const host = typeof window === 'undefined' ? '' : window.location.hostname;
-  return /(^|\.)gruenerator\.(eu|de|at)$/.test(host)
-    ? `https://mcp.${host.replace(/^www\./, '')}`
-    : 'https://mcp.gruenerator.eu';
-};
 
 const DEVICE_NAMES: Record<DeviceId, string> = {
   ios: 'iPhone & iPad',
@@ -39,45 +17,6 @@ const DEVICE_CTAS: Record<DeviceId, string> = {
   ios: 'Im App Store öffnen',
   android: 'Bei Google Play öffnen',
 };
-
-const FAQ_ITEMS = [
-  {
-    id: 'what',
-    question: 'Was ist der Grünerator MCP-Server?',
-    answer:
-      'Über das Model Context Protocol (MCP) kann dein KI-Client die Grünerator-Tools direkt nutzen — Recherche in Parteiprogrammen, Beispiele, Umfragen und deine eigenen Inhalte. Der Server spricht Streamable HTTP nach MCP-Standard. Beim Verbinden meldest du dich einmal an und stimmst zu, worauf der Client zugreifen darf; ein Passwort gibst du dabei nicht weiter.',
-  },
-  {
-    id: 'claude',
-    question: 'Wie verbinde ich Claude?',
-    answer:
-      'Öffne in Claude die Einstellungen → Connectors → „Eigenen Connector hinzufügen". Füge die Server-URL ein, klicke auf „Verbinden", melde dich an und stimme zu — fertig.',
-  },
-  {
-    id: 'chatgpt',
-    question: 'Wie verbinde ich ChatGPT?',
-    answer:
-      'Öffne die Einstellungen → Connectors → „Erstellen" (Developer Mode nötig). Füge die Server-URL ein und wähle „OAuth". Client-ID und Geheimnis bleiben leer — ChatGPT meldet sich selbst an.',
-  },
-  {
-    id: 'mistral',
-    question: 'Wie verbinde ich Mistral Le Chat?',
-    answer:
-      'Gehe zu Intelligence → Connectors → „Connector hinzufügen". Füge die Server-URL ein, wähle „OAuth", melde dich an und aktiviere den Connector.',
-  },
-  {
-    id: 'openwebui',
-    question: 'Wie verbinde ich OpenWebUI?',
-    answer:
-      'Öffne die Admin-Einstellungen → Externe Tools → „+". Wähle als Typ „MCP (Streamable HTTP)", füge die Server-URL ein, wähle „OAuth" und speichere.',
-  },
-  {
-    id: 'other',
-    question: 'Mein Client ist nicht dabei — was nun?',
-    answer:
-      'Jeder MCP-fähige Client mit OAuth-Unterstützung funktioniert: Füge die Server-URL als Streamable-HTTP-Endpunkt hinzu. Der Client registriert sich selbst und führt dich durch die Anmeldung. Für Skripte und Automatisierungen gibt es Zugangsschlüssel — melde dich dafür beim Grünerator-Team.',
-  },
-];
 
 // A detected visitor sees only their own platform's QR; desktop visitors see both.
 const heroQrCodes = (device: VisitorDevice): Array<{ id: DeviceId; url: string }> => {
@@ -230,7 +169,7 @@ const AppCardsGrid = ({ device }: { device: VisitorDevice }) => (
           </a>
         </Button>
         <a
-          href={`${getDocsUrl()}/docs/guides/einrichten/iphone-ipad-app-installieren`}
+          href={`${getDocsUrl()}/docs/guides/einrichten/app-installieren#iphone-und-ipad`}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-1 inline-flex items-center gap-1.5 text-xs text-link underline underline-offset-2 hover:opacity-80"
@@ -255,7 +194,7 @@ const AppCardsGrid = ({ device }: { device: VisitorDevice }) => (
           </a>
         </Button>
         <a
-          href={`${getDocsUrl()}/docs/guides/einrichten/android-app-installieren`}
+          href={`${getDocsUrl()}/docs/guides/einrichten/app-installieren#android`}
           target="_blank"
           rel="noopener noreferrer"
           className="mt-1 inline-flex items-center gap-1.5 text-xs text-link underline underline-offset-2 hover:opacity-80"
@@ -269,74 +208,29 @@ const AppCardsGrid = ({ device }: { device: VisitorDevice }) => (
 );
 */
 
-const McpSection = () => {
-  const [copied, setCopied] = useState(false);
-  const url = mcpUrl();
-
-  const handleCopy = async () => {
-    try {
-      await navigator.clipboard.writeText(url);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    } catch {
-      // Fallback: select text for manual copy
-    }
-  };
-
-  return (
-    <section>
-      <h2 className="mb-1.5 text-lg font-bold text-foreground-heading sm:text-xl">
-        Mit dem MCP-Server verbinden
-      </h2>
-      <p className="mb-4 text-sm text-grey-600 dark:text-grey-400">
-        Nutze die Grünerator-Tools direkt in deinem KI-Client — inklusive deiner eigenen Dokumente,
-        Boards und Notebooks. Beim Verbinden meldest du dich mit deinem Grünerator-Konto an und
-        entscheidest, worauf der Client zugreifen darf.
-      </p>
-
-      <div className="mb-4 flex flex-wrap items-center gap-3.5 rounded-2xl border border-grey-200 bg-background p-5 dark:border-grey-700">
-        <div className="flex min-w-52 flex-1 flex-col gap-1">
-          <span className="text-xs font-bold uppercase tracking-wider text-grey-600 dark:text-grey-400">
-            Server-URL
-          </span>
-          <code className="text-sm text-foreground [overflow-wrap:anywhere] sm:text-base">
-            {url}
-          </code>
-        </div>
-        <Badge variant="secondary">Anmeldung mit Grünerator-Konto</Badge>
-        <Button variant="brand" className="w-full gap-1.5 sm:w-auto" onClick={handleCopy}>
-          <IconSwap swapped={copied} from={<HiClipboardCopy />} to={<HiCheck />} />
-          {copied ? 'Kopiert' : 'URL kopieren'}
-        </Button>
-      </div>
-
-      <div className="rounded-2xl border border-grey-200 bg-background px-5 py-1.5 dark:border-grey-700">
-        <Accordion type="single" collapsible className="w-full">
-          {FAQ_ITEMS.map((item) => (
-            <AccordionItem key={item.id} value={item.id} className="last:border-b-0">
-              <AccordionTrigger className="text-sm font-semibold text-foreground-heading">
-                {item.question}
-              </AccordionTrigger>
-              <AccordionContent>
-                <p className="text-sm text-grey-600 dark:text-grey-400">{item.answer}</p>
-              </AccordionContent>
-            </AccordionItem>
-          ))}
-        </Accordion>
-      </div>
-
-      <a
-        href={`${getDocsUrl()}/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden`}
-        target="_blank"
-        rel="noopener noreferrer"
-        className="mt-4 inline-flex items-center gap-1.5 text-sm text-link underline underline-offset-2 hover:opacity-80"
-      >
-        Ausführliche Einrichtungsanleitung
-        <HiExternalLink className="text-sm" />
-      </a>
-    </section>
-  );
-};
+/** The MCP setup moved to the docs; this card keeps old bookmarks of /apps pointing there. */
+const McpPointer = () => (
+  <a
+    href={`${getDocsUrl()}/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden/`}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="flex flex-wrap items-center gap-3 rounded-2xl border border-grey-200 bg-background p-5 hover:bg-background-alt dark:border-grey-700"
+  >
+    <span className="min-w-52 flex-1">
+      <span className="block font-semibold text-foreground-heading">
+        Den Grünerator in Claude, ChatGPT oder Le Chat nutzen?
+      </span>
+      <span className="block text-sm text-grey-600 dark:text-grey-400">
+        Die Anleitung für den MCP-Server steht in der Dokumentation.
+      </span>
+    </span>
+    <span className="inline-flex items-center gap-1.5 text-sm text-link">
+      Zur Anleitung
+      <HiExternalLink aria-hidden />
+      <span className="sr-only">(öffnet in neuem Tab)</span>
+    </span>
+  </a>
+);
 
 const AppsPage = () => {
   const device = getVisitorDevice();
@@ -344,11 +238,10 @@ const AppsPage = () => {
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-8 sm:px-6 sm:py-12 lg:px-10">
       <h1 className="mb-2 text-2xl font-bold tracking-tight text-foreground-heading sm:text-3xl">
-        Apps & Connect
+        Apps
       </h1>
       <p className="mb-7 max-w-prose text-sm text-grey-600 dark:text-grey-400 sm:text-base">
-        Hol dir den Grünerator aufs Smartphone — und verbinde deine KI-Clients direkt mit dem
-        Grünerator MCP-Server.
+        Hol dir den Grünerator aufs Smartphone.
       </p>
 
       <Hero device={device} />
@@ -368,7 +261,7 @@ const AppsPage = () => {
       <AppCardsGrid device={device} />
       */}
 
-      <McpSection />
+      <McpPointer />
     </div>
   );
 };

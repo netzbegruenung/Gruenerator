@@ -1,9 +1,21 @@
-import { SitesProvider, type SitesAuth } from '@gruenerator/sites';
+import { SitesProvider, type SitesAuth, type SitesNativeEditorBar } from '@gruenerator/sites';
+import { requestFeedback } from '@gruenerator/ui';
 import { useCallback, useMemo, type ReactNode } from 'react';
 
 import ErrorBoundary from '../../components/ErrorBoundary';
 import useAuth from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
+import { hasNativeEditorPrimaryAction, useNativeEditorBar } from '../../hooks/useNativeEditorBar';
+import { isEmbedded } from '../../utils/platform';
+
+import { SITES_ASSISTANT } from './SitesChat';
+
+// In the app's WebView its bar takes over title, undo, the site menu and publish. Fixed for the
+// page's lifetime: the host injects its capabilities before the page loads.
+const NATIVE_EDITOR_BAR: SitesNativeEditorBar = {
+  enabled: hasNativeEditorPrimaryAction(),
+  useBar: useNativeEditorBar,
+};
 
 interface SitesProviderWebProps {
   children: ReactNode;
@@ -18,6 +30,11 @@ export function SitesProviderWeb({ children }: SitesProviderWebProps) {
   }, []);
 
   const collaboration = useCollaborationConfig();
+
+  // Opens FeedbackWidget's list (the floating button is hidden in the editor). Not through
+  // `?support=1`: the widget opens for a value only once, a second click would do nothing. In the
+  // app's WebView there is no widget, so no row.
+  const openSupport = isEmbedded() ? null : requestFeedback;
 
   const logout = useCallback(() => webLogout(), [webLogout]);
 
@@ -54,6 +71,9 @@ export function SitesProviderWeb({ children }: SitesProviderWebProps) {
         logout={logout}
         reportError={reportError}
         collaboration={collaboration}
+        assistant={SITES_ASSISTANT}
+        openSupport={openSupport}
+        nativeEditorBar={NATIVE_EDITOR_BAR}
       >
         {children}
       </SitesProvider>

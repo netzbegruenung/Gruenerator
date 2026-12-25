@@ -30,7 +30,13 @@ import {
 } from 'lucide-react';
 import { memo, type JSX } from 'react';
 
-import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
+import {
+  cardMeta,
+  cardName,
+  galleryCard,
+  overlayAction,
+  overlayRow,
+} from '../../../components/common/Gallery/parts';
 import { resolveApiAssetUrl, shareThumbnailPreviewUrl } from '../../../utils/platform';
 import { formatMediaDate } from '../mediaFormat';
 
@@ -38,7 +44,7 @@ import type { MediathekEntry } from '../hooks/useMediathek';
 
 import { cn } from '@/utils/cn';
 
-type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' }>;
+type LinkedEntry = Exclude<MediathekEntry, { kind: 'media' | 'office' }>;
 type DesignEntry = Extract<LinkedEntry, { kind: 'canvas' }>;
 type ReelEntry = Extract<LinkedEntry, { kind: 'video' }>;
 
@@ -55,12 +61,11 @@ export interface LinkedEntryCardProps {
   onOpen: (entry: LinkedEntry) => void;
   onDelete: (entry: LinkedEntry) => void;
   onRename?: (entry: LinkedEntry) => void;
-  /** Designs (PNG, a ZIP for several pages) and Reels (the finished MP4). */
-  onDownload?: (entry: DesignEntry | ReelEntry) => void;
-  /** Designs and Reels; a Video-Editor project has no share of its own. */
-  onShare?: (entry: DesignEntry | ReelEntry) => void;
-  /** Designs only: a copy next to the original. */
-  onDuplicate?: (entry: DesignEntry) => void;
+  /** Designs (PNG, a ZIP for several pages), Reels (the finished MP4), Video-Editor projects (exported in the editor). */
+  onDownload?: (entry: LinkedEntry) => void;
+  onShare?: (entry: LinkedEntry) => void;
+  /** A copy next to the original. */
+  onDuplicate?: (entry: LinkedEntry) => void;
   /** Designs in a sharepic size only: a copy laid out for another one. */
   onResize?: (entry: DesignEntry, format: SharepicFormat) => void;
   /** Designs only. */
@@ -153,7 +158,7 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
                   <Clapperboard aria-hidden /> Im Video-Editor öffnen
                 </DropdownMenuItem>
               )}
-              {entry.kind !== 'videoProject' && (onDownload || onShare) && (
+              {(onDownload || onShare) && (
                 <>
                   <DropdownMenuSeparator />
                   {onDownload && (
@@ -169,7 +174,7 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
                 </>
               )}
               <DropdownMenuSeparator />
-              {entry.kind === 'canvas' && onDuplicate && (
+              {onDuplicate && (
                 <DropdownMenuItem onSelect={() => onDuplicate(entry)}>
                   <Copy aria-hidden /> Duplizieren
                 </DropdownMenuItem>
@@ -211,13 +216,10 @@ export const LinkedEntryCard = memo(function LinkedEntryCard({
       </div>
 
       <div className="flex flex-col gap-1 px-4 pt-3.5 pb-4">
-        <h3
-          className="truncate text-[0.9375rem] font-semibold text-foreground-heading"
-          title={entry.title}
-        >
+        <h3 className={cardName} title={entry.title}>
           {entry.title}
         </h3>
-        <p className="m-0 truncate text-sm text-grey-600 dark:text-grey-400">
+        <p className={cardMeta}>
           {kindLabel(entry)} · {formatMediaDate(entry.date)}
         </p>
       </div>

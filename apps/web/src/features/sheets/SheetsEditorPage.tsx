@@ -43,7 +43,7 @@ import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useNativeEditorBar } from '../../hooks/useNativeEditorBar';
-import { isEmbedded } from '../../utils/platform';
+import { isDesktopApp, isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
 import { useArtifactPanelExportCommand } from '../chat/useArtifactPanelExportCommand';
 import { useDocAiEditEnabled } from '../docs/DocAiEditToggle';
@@ -65,7 +65,7 @@ const ShareModal = lazyWithRetry(() =>
 
 function SheetsEditorContent() {
   const { id } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/office');
+  const handleBack = useHostAwareBack('/workplace');
   const location = useLocation();
   const [searchParams] = useSearchParams();
   // Set by the chat panel's docked preview iframe (ArtifactPanel) — drops the
@@ -78,7 +78,7 @@ function SheetsEditorContent() {
   const isInlineEmbed = searchParams.get('embedded') === 'true';
   const adapter = useDocsAdapter();
 
-  // Template picked at creation (SPA nav-state from DocsPage). Seeds the fresh
+  // Template picked at creation (SPA nav-state from useOfficeTemplates). Seeds the fresh
   // sheet's workbook on first open; the bridge's `seeded` guard ignores it
   // once the doc has content, so a reload (state gone) is a no-op.
   const seedWorkbook = (location.state as { sheetTemplate?: Partial<IWorkbookData> } | null)
@@ -455,7 +455,7 @@ function SheetsEditorContent() {
           dataTour="sheets-topbar"
           title={docData.title}
           connectionStatus={connectionStatus}
-          onBack={isGuest ? undefined : handleBack}
+          onBack={isGuest || isDesktopApp() ? undefined : handleBack}
           editable={isEditable}
           onTitleChange={handleTitleChange}
           rightActions={

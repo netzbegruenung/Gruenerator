@@ -8,6 +8,7 @@ import { initContract } from '@ts-rest/core';
 
 import {
   adminContentSyncErrorSchema,
+  adminContentSyncHealthResponseSchema,
   adminContentSyncRunsQuerySchema,
   adminContentSyncRunsResponseSchema,
   contentSyncSettingsSchema,
@@ -23,6 +24,12 @@ const ERRORS = {
 
 export const adminContentSyncContract = c.router(
   {
+    getHealth: {
+      method: 'GET',
+      path: '/api/auth/admin/content-sync/health',
+      responses: { 200: adminContentSyncHealthResponseSchema, ...ERRORS },
+      summary: 'Auffälligkeiten im Content-Sync (Admin)',
+    },
     listRuns: {
       method: 'GET',
       path: '/api/auth/admin/content-sync/runs',

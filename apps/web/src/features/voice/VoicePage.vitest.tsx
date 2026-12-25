@@ -152,7 +152,7 @@ describe('VoicePage', () => {
 
     expect(screen.getByRole('link', { name: 'Mediathek' })).toHaveAttribute(
       'href',
-      '/studio?typ=audio'
+      '/workplace?typ=audio'
     );
     expect(screen.getByRole('button', { name: /Link kopieren/ })).toBeInTheDocument();
   });

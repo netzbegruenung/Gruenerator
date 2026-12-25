@@ -8,7 +8,8 @@ import {
 } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { CANVAS_SUBTYPE } from '../../services/canvas/canvasRepository.js';
+import { CANVAS_SUBTYPE, NOT_VORLAGE_SNAPSHOT } from '../../services/canvas/canvasRepository.js';
+import { canvasThumbnailForClient } from '../../services/media/thumbnailUrl.js';
 import {
   USER_VISIBLE_SHARE_STATUSES,
   creationFeedWhere,
@@ -378,6 +379,7 @@ export async function fetchCanvases(
   const where = withCursor(
     `cd.document_subtype = $2
      AND cd.is_deleted = false
+     AND ${NOT_VORLAGE_SNAPSHOT}
      AND ${collabAccessWhere(1)}`,
     'cd.updated_at',
     'cd.id',
@@ -448,7 +450,7 @@ function toCanvasItem(row: CanvasRow): CanvasContentItem {
     deleteEndpoint: `/api/canvas/${row.id}`,
     creatorName: row.creator_name,
     accessType: toAccessType(row.access_type),
-    thumbnailUrl: row.thumbnail_url,
+    thumbnailUrl: canvasThumbnailForClient(row.id, row.thumbnail_url),
     format: row.format,
     pageCount: row.page_count,
   };

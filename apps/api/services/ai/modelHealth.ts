@@ -297,6 +297,20 @@ export function isModelSlow(provider: string, model: string): boolean {
 }
 
 /**
+ * Eine Kette mit ihren zähen Stufen am Ende — nicht hinaus: ein zähes Modell
+ * antwortet langsam, nicht falsch, und ist alles zäh, läuft der Aufruf
+ * trotzdem. Die Reihenfolge innerhalb beider Hälften bleibt die deklarierte.
+ * Die eine Ordnung für die Zwischenstufen (`resolveIntermediateChain`) und die
+ * Loop-Kette (`resolveLoopLaneChain`).
+ */
+export function demoteSlow<T extends { provider: string; model: string }>(
+  chain: readonly T[]
+): T[] {
+  const slow = (t: T): boolean => isModelSlow(t.provider, t.model);
+  return [...chain.filter((t) => !slow(t)), ...chain.filter(slow)];
+}
+
+/**
  * Die Basislinie beim Boot vorwärmen, damit nach einem Deploy nicht die ersten
  * Aufrufe urteilslos durchlaufen. Überschreibt nichts, was der laufende Betrieb
  * schon gelernt hat.

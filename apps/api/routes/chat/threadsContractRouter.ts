@@ -37,6 +37,7 @@ import {
   saveReviewedCreatorSpec,
 } from './services/sharepicEditService.js';
 import { TEMPORARY_THREAD_TITLE } from './services/temporaryThread.js';
+import { keepTemporaryThread, TEMPORARY_THREAD_GONE } from './services/temporaryThreadKeep.js';
 import {
   canWriteThread,
   getThreadAccessLevel,
@@ -106,9 +107,10 @@ export const threadsContractRouter = s.router(threadsContract, {
       // A „Temporärer Chat" is never listed. A lookup by id or slug still
       // returns it, or a reload and a deep link into the open thread break.
       // A friend thread (Grünerator Friends) has its own place in the sidebar,
-      // so it is not listed under "Chats" either — same lookup exception.
+      // so it is not listed under "Chats" either — same lookup exception. The
+      // sidebar chat of a website lives in its editor only.
       if (!threadId && !slugSuffix) {
-        cursorClause += ' AND t.is_temporary = false AND t.friend_id IS NULL';
+        cursorClause += ' AND t.is_temporary = false AND t.friend_id IS NULL AND t.site_id IS NULL';
       }
       // Keyset on (updated_at at millisecond precision, id): the cursor travels
       // as an ISO string, which cannot carry Postgres' microseconds, so both the
@@ -717,6 +719,26 @@ export const threadsContractRouter = s.router(threadsContract, {
     }
   },
 
+  keep: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const result = await keepTemporaryThread(args.params.threadId, userId);
+      if (result.status === 'not_found') {
+        return { status: 404 as const, body: { error: TEMPORARY_THREAD_GONE } };
+      }
+      if (result.status === 'forbidden') {
+        return { status: 403 as const, body: { error: 'Forbidden' } };
+      }
+      return {
+        status: 200 as const,
+        body: { threadId: args.params.threadId, title: result.title },
+      };
+    } catch (error) {
+      log.error('Error keeping temporary thread:', error);
+      return { status: 500 as const, body: { error: 'Failed to keep thread' } };
+    }
+  },
+
   getTabularFiles: async (args) => {
     try {
       const userId = getUserId(args.req);
@@ -795,7 +817,7 @@ export const threadsContractRouter = s.router(threadsContract, {
       if (access !== 'owner' && access !== 'write') {
         return { status: 403 as const, body: { error: 'Insufficient permissions' } };
       }
-      const outcome = await applyCreatorQuickEdit(threadId, variantId, args.body);
+      const outcome = await applyCreatorQuickEdit(threadId, variantId, userId, args.body);
       if (outcome.ok) {
         return {
           status: 200 as const,
@@ -803,6 +825,7 @@ export const threadsContractRouter = s.router(threadsContract, {
             creatorSpec: outcome.creatorSpec,
             attributions: outcome.attributions,
             ...(outcome.editorChangesDropped && { editorChangesDropped: true as const }),
+            ...(outcome.followingCanvasId && { followingCanvasId: outcome.followingCanvasId }),
           },
         };
       }

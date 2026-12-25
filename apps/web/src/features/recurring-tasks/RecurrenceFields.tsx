@@ -135,6 +135,21 @@ export function RecurrenceFields({ value, onChange }: RecurrenceFieldsProps) {
         </label>
       </div>
 
+      {value.delivery === 'thread' && (
+        <label className="flex items-center gap-sm text-sm font-medium">
+          <input
+            type="checkbox"
+            className="h-4 w-4"
+            checked={value.continueThread}
+            onChange={(e) => patch({ continueThread: e.target.checked })}
+          />
+          <span>
+            Immer im selben Chat weiterschreiben. Der nächste Lauf liest mit, was du dort antwortest
+            (z. B. „Lass Sport ab jetzt weg“).
+          </span>
+        </label>
+      )}
+
       <label className="flex items-center gap-sm text-sm font-medium">
         <input
           type="checkbox"
@@ -143,6 +158,19 @@ export function RecurrenceFields({ value, onChange }: RecurrenceFieldsProps) {
           onChange={(e) => patch({ emailNotify: e.target.checked })}
         />
         Zusätzlich per E-Mail benachrichtigen
+      </label>
+
+      <label className="flex items-center gap-sm text-sm font-medium">
+        <input
+          type="checkbox"
+          className="h-4 w-4"
+          checked={value.allowWrites}
+          onChange={(e) => patch({ allowWrites: e.target.checked })}
+        />
+        <span>
+          Schreibzugriffe im Lauf erlauben (z. B. Karten auf einem Board anlegen). Löschen und
+          Teilen bleiben immer verweigert.
+        </span>
       </label>
     </div>
   );

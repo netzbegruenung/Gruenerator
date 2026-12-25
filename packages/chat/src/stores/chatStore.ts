@@ -113,8 +113,14 @@ interface AgentState {
   selectedAgentId: string | null;
   selectedProvider: Provider;
   selectedModel: SelectedModel;
+  /**
+   * 'user' = die aktuelle Modellwahl wurde AUSDRÜCKLICH im Wähler getroffen
+   * (Plan 2026-12-15-de-modellkosten.md, Vertragsfeld `modelSelectionSource`);
+   * 'restored' = aus Persistenz/Voreinstellung übernommen oder automatisch
+   * aufgelöst. Nur 'user' darf serverseitig Large 4 freigeben.
+   */
+  selectedModelSource: 'user' | 'restored';
   currentThreadId: string | null;
-  currentThreadTitle: string | null;
   enabledTools: Record<ToolKey, boolean>;
   selectedNotebookId: string;
   compactionState: CompactionState;
@@ -152,6 +158,14 @@ interface AgentState {
    * thread body hold still while this is set. Written only by ChatThreadRouting.
    */
   threadRoutePending: boolean;
+  /**
+   * The thread the URL names could not be opened because of a network or
+   * server error — not because it is gone. The URL stays; the banner offers a
+   * retry. Written only by ChatThreadRouting.
+   */
+  threadRouteError: boolean;
+  /** Bumped to make ChatThreadRouting try the URL's thread again. */
+  threadRouteRetry: number;
   threadMode: ThreadMode;
   searchMode: SearchMode;
   /**
@@ -210,7 +224,6 @@ interface AgentState {
    *  sync) stay on `setCurrentThread`, whose unconditional clear is what keeps
    *  an abandoned draft's pin out of unrelated pre-existing threads. */
   mintThreadFromDraft: (threadId: string) => void;
-  setCurrentThreadTitle: (title: string | null) => void;
   toggleTool: (tool: ToolKey) => void;
   setAllTools: (enabled: boolean) => void;
   setSelectedNotebook: (notebookId: string) => void;
@@ -222,6 +235,8 @@ interface AgentState {
   setPendingInitialAssistantMessage: (message: string | null) => void;
   setChatViewMode: (mode: 'overview' | 'thread') => void;
   setThreadRoutePending: (pending: boolean) => void;
+  setThreadRouteError: (failed: boolean) => void;
+  retryThreadRoute: () => void;
   setThreadMode: (mode: ThreadMode) => void;
   setSearchMode: (mode: SearchMode) => void;
   setNotebookDepth: (depth: NotebookDepth) => void;
@@ -295,8 +310,8 @@ export const useAgentStore = create<AgentState>()(
       selectedAgentId: null,
       selectedProvider: 'litellm',
       selectedModel: AUTO_MODEL_ID,
+      selectedModelSource: 'restored',
       currentThreadId: null,
-      currentThreadTitle: null,
       enabledTools: { ...DEFAULT_ENABLED_TOOLS },
       selectedNotebookId: 'gruenerator-notebook',
       compactionState: { ...DEFAULT_COMPACTION_STATE },
@@ -310,6 +325,8 @@ export const useAgentStore = create<AgentState>()(
       pendingInitialAssistantMessage: null,
       chatViewMode: 'overview' as const,
       threadRoutePending: false,
+      threadRouteError: false,
+      threadRouteRetry: 0,
       threadMode: 'chat' as ThreadMode,
       searchMode: 'web' as SearchMode,
       notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
@@ -376,21 +393,23 @@ export const useAgentStore = create<AgentState>()(
 
       setSelectedModel: (model) => {
         if (model === AUTO_MODEL_ID) {
-          set({ selectedModel: model });
+          set({ selectedModel: model, selectedModelSource: 'user' });
           return;
         }
         const modelOption =
           model in TEXT_MODEL_BY_ID ? TEXT_MODEL_BY_ID[model as TextModelId] : undefined;
         if (modelOption) {
-          set({ selectedModel: model, selectedProvider: modelOption.provider });
+          set({
+            selectedModel: model,
+            selectedProvider: modelOption.provider,
+            selectedModelSource: 'user',
+          });
         }
       },
 
       setCurrentThread: (threadId) => switchThread(threadId, { keepMentions: false }),
 
       mintThreadFromDraft: (threadId) => switchThread(threadId, { keepMentions: true }),
-
-      setCurrentThreadTitle: (title) => set({ currentThreadTitle: title }),
 
       toggleTool: (tool) =>
         set((state) => {
@@ -438,6 +457,9 @@ export const useAgentStore = create<AgentState>()(
 
       setChatViewMode: (mode) => set({ chatViewMode: mode }),
       setThreadRoutePending: (pending) => set({ threadRoutePending: pending }),
+      setThreadRouteError: (failed) => set({ threadRouteError: failed }),
+      retryThreadRoute: () =>
+        set((s) => ({ threadRouteError: false, threadRouteRetry: s.threadRouteRetry + 1 })),
 
       setThreadMode: (mode) => set({ threadMode: mode }),
 
@@ -796,11 +818,37 @@ export const useAgentStore = create<AgentState>()(
  * would leak into an unrelated thread. That is why the distinction lives at the
  * call sites, not in a null-check here.
  */
+/**
+ * Das Standardmodell der Person (Einstellungen → KI-Modelle) für den Wähler.
+ *
+ * Greift nur, solange in dieser Sitzung niemand selbst gewählt hat
+ * (`selectedModelSource !== 'user'`): eine Wahl im Composer gilt, bis die Seite
+ * neu lädt, wie bisher. Ein unbekannter Wert (Lane entfernt) lässt Ausgewogen
+ * stehen. Ob das Konto die Lane nutzen darf, entscheidet weiter der Wähler
+ * (`AnimalModelPicker` fällt auf Ausgewogen zurück) und der Server.
+ */
+export function applyDefaultModel(model: SelectedModel | null): void {
+  const state = useAgentStore.getState();
+  if (state.selectedModelSource === 'user') return;
+  const next = model ?? AUTO_MODEL_ID;
+  if (next === state.selectedModel) return;
+  if (next === AUTO_MODEL_ID) {
+    useAgentStore.setState({ selectedModel: next, selectedModelSource: 'restored' });
+    return;
+  }
+  const option = next in TEXT_MODEL_BY_ID ? TEXT_MODEL_BY_ID[next] : undefined;
+  if (!option) return;
+  useAgentStore.setState({
+    selectedModel: next,
+    selectedProvider: option.provider,
+    selectedModelSource: 'restored',
+  });
+}
+
 function switchThread(threadId: string | null, opts: { keepMentions: boolean }): void {
   if (useAgentStore.getState().currentThreadId === threadId) return;
   useAgentStore.setState({
     currentThreadId: threadId,
-    currentThreadTitle: null,
     compactionState: { ...DEFAULT_COMPACTION_STATE },
     messageCount: 0,
     // A temporary draft ends where a real thread opens (including its own

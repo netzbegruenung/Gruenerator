@@ -206,6 +206,11 @@ class ProfileService {
         const raw = updateData.ai_consent_at;
         setValues.ai_consent_at = raw ? new Date(raw as string) : null;
       }
+      // Nullable on purpose (null = not asked yet), so not in the boolean list above.
+      if (updateData.sharepic_quality_consent !== undefined) {
+        setValues.sharepic_quality_consent = updateData.sharepic_quality_consent as boolean | null;
+        setValues.sharepic_quality_consent_at = new Date();
+      }
 
       const rows = await db
         .update(profiles)
@@ -457,7 +462,10 @@ class ProfileService {
 
       const updated = await this.updateProfile(userId, { user_defaults: defaults });
       if (generator === 'profile' && key === 'roles') {
-        await deriveLandesverbandFromRoles(userId, value as { bundesland?: string }[]);
+        await deriveLandesverbandFromRoles(
+          userId,
+          updated.user_defaults?.profile?.roles as { bundesland?: string }[]
+        );
         await syncLandesverbandAccess(userId);
       }
       return updated;
@@ -498,7 +506,7 @@ class ProfileService {
       if (generator === 'profile' && Array.isArray((value as Record<string, unknown>).roles)) {
         await deriveLandesverbandFromRoles(
           userId,
-          (value as Record<string, unknown>).roles as { bundesland?: string }[]
+          updated.user_defaults?.profile?.roles as { bundesland?: string }[]
         );
         await syncLandesverbandAccess(userId);
       }

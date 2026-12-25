@@ -2,15 +2,21 @@ import { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { toast } from 'sonner';
 
+import { internalRoute } from '../features/desktop/components/DesktopTabsSync';
+import { useDesktopTabNavigation } from '../features/desktop/hooks/useDesktopTabNavigation';
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
+import { useDesktopTabsStore } from '../stores/desktopTabsStore';
 import { useDesktopUpdateStore } from '../stores/desktopUpdateStore';
+import { checkForNewFrontend } from '../utils/desktopFrontendUpdater';
 import { listenToDesktopMenu } from '../utils/desktopMenu';
 import { getCurrentVersion, manualCheckForUpdates } from '../utils/desktopUpdater';
 import { isDesktopApp } from '../utils/platform';
+import { closeWindow } from '../utils/tauriWindow';
 
 /** Wires the native desktop menu (Einstellungen…, Neuer Text, Zoom …) to the app. Needs the router. */
 export function useDesktopMenu(): void {
   const navigate = useNavigate();
+  const { closeTab } = useDesktopTabNavigation();
 
   useEffect(() => {
     if (!isDesktopApp()) return;
@@ -20,6 +26,11 @@ export function useDesktopMenu(): void {
 
     void listenToDesktopMenu({
       newChat: () => void navigate('/chat'),
+      closeTabOrWindow: async () => {
+        const { activeTabId } = useDesktopTabsStore.getState();
+        if (activeTabId) closeTab(activeTabId);
+        else await closeWindow();
+      },
       openSettings: () => useSettingsDialogStore.getState().openSettings(),
       reload: () => window.location.reload(),
       setZoom: async (scale) => {
@@ -27,6 +38,11 @@ export function useDesktopMenu(): void {
         await getCurrentWebview().setZoom(scale);
       },
       openUrl: async (url) => {
+        const route = internalRoute(url);
+        if (route !== null) {
+          void navigate(route);
+          return;
+        }
         const { openUrl } = await import('@tauri-apps/plugin-opener');
         await openUrl(url);
       },
@@ -35,8 +51,10 @@ export function useDesktopMenu(): void {
       },
       checkForUpdates: async () => {
         await manualCheckForUpdates();
+        const hasNewFrontend = await checkForNewFrontend();
+        if (hasNewFrontend) useDesktopUpdateStore.getState().setNewFrontendReady(true);
         // Only an available update or an error shows the update banner; say so when there is nothing to do.
-        if (useDesktopUpdateStore.getState().status === 'up-to-date') {
+        if (!hasNewFrontend && useDesktopUpdateStore.getState().status === 'up-to-date') {
           toast('Grünerator ist auf dem neuesten Stand.');
         }
       },
@@ -49,5 +67,5 @@ export function useDesktopMenu(): void {
       cancelled = true;
       unlisten?.();
     };
-  }, [navigate]);
+  }, [navigate, closeTab]);
 }

@@ -11,12 +11,9 @@ import {
 
 import { useDesktopTabsStore } from '../../../stores/desktopTabsStore';
 
-import NewTabButton from './NewTabButton';
 import Tab from './Tab';
 
 import type React from 'react';
-
-const appRegionNoDrag = { WebkitAppRegion: 'no-drag' } as React.CSSProperties;
 
 interface ErrorBoundaryState {
   hasError: boolean;
@@ -36,10 +33,7 @@ class TabBarErrorBoundary extends Component<{ children: ReactNode }, ErrorBounda
   render() {
     if (this.state.hasError) {
       return (
-        <div
-          className="tab-bar-container flex-1 flex items-end h-full min-w-0 overflow-hidden mr-3 gap-1"
-          style={{ ...appRegionNoDrag, flex: 1 }}
-        />
+        <div className="tab-bar-container flex-1 flex items-center h-full min-w-0 overflow-hidden mr-3 gap-1" />
       );
     }
     return this.props.children;
@@ -49,7 +43,8 @@ class TabBarErrorBoundary extends Component<{ children: ReactNode }, ErrorBounda
 const TabBarContent: React.FC = () => {
   const containerRef = useRef<HTMLDivElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
-  const { tabs, activeTabId, draggedTabId, setDraggedTab, reorderTabs } = useDesktopTabsStore();
+  const { tabs, activeTabId, reorderTabs } = useDesktopTabsStore();
+  const [draggedTabId, setDraggedTab] = useState<string | null>(null);
   const [dragOverIndex, setDragOverIndex] = useState<number | null>(null);
   // Moving a tab re-orders the DOM, which can drop focus from the moved tab.
   const refocusTabId = useRef<string | null>(null);
@@ -77,7 +72,11 @@ const TabBarContent: React.FC = () => {
   // Tab pattern: one tab in the Tab sequence, arrows/Home/End move focus,
   // Enter/Space activates (manual activation, because activating navigates).
   const handleTabKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLElement>, index: number) => {
+    (e: React.KeyboardEvent<HTMLElement>) => {
+      const tabEls = Array.from(
+        containerRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []
+      );
+      const index = tabEls.indexOf(e.currentTarget);
       const step = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
       if (step !== 0 && e.ctrlKey && e.shiftKey) {
         e.preventDefault();
@@ -85,9 +84,6 @@ const TabBarContent: React.FC = () => {
         return;
       }
 
-      const tabEls = Array.from(
-        containerRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []
-      );
       let next: number | null = null;
       if (step !== 0) next = (index + step + tabEls.length) % tabEls.length;
       else if (e.key === 'Home') next = 0;
@@ -147,24 +143,26 @@ const TabBarContent: React.FC = () => {
 
   return (
     <div
-      className="tab-bar-container flex-1 flex items-end h-full min-w-0 overflow-hidden mr-3 gap-1"
-      style={appRegionNoDrag}
+      className="tab-bar-container flex-1 flex items-center h-full min-w-0 overflow-hidden mr-3 gap-1"
       ref={containerRef}
       role="tablist"
       aria-label="Offene Tabs"
     >
       <div
-        className="flex-1 flex items-end h-full overflow-x-auto overflow-y-hidden p-0 scrollbar-none"
+        className="flex-1 flex items-center h-full overflow-x-auto overflow-y-hidden p-0 scrollbar-none"
         ref={scrollRef}
         onWheel={handleWheel}
       >
-        <div className="flex items-end h-full gap-1">
+        <div className="flex items-center h-full gap-1">
           {tabs.map((tab, index) => (
             <Tab
               key={tab.id}
               tab={tab}
               index={index}
+              count={tabs.length}
               isActive={tab.id === activeTabId}
+              // Outside the contents no tab is active; the first one then takes the Tab key.
+              isTabStop={activeTabId === null ? index === 0 : tab.id === activeTabId}
               isDragging={tab.id === draggedTabId}
               onDragStart={handleDragStart}
               onDragOver={handleDragOver}
@@ -174,7 +172,6 @@ const TabBarContent: React.FC = () => {
               onNavigationKey={handleTabKeyDown}
             />
           ))}
-          <NewTabButton />
         </div>
       </div>
     </div>

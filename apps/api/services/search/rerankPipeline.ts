@@ -17,7 +17,7 @@ import {
   GreenPTRerankError,
   type RerankRequest,
   type RerankResultItem,
-} from './GreenPTRerankService.js';
+} from './greenpt/rerank.js';
 import { selectRelevantExcerpt } from './relevantExcerpt.js';
 
 const log = createLogger('RerankPipeline');

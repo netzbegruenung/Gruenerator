@@ -54,6 +54,7 @@ const { McpServer } = await import('@modelcontextprotocol/server');
 const { buildAuthenticatedMcpServer } = await import('./serverFactory.js');
 const { READ_ACTIONS } = await import('../chat/agents/notebookSourceTools.js');
 const { WRITE_ACTIONS } = await import('../chat/agents/notebookSourceWriteActions.js');
+const { makeBoardsTasksTool } = await import('../chat/agents/personalDataTools.js');
 
 interface Built {
   tools: Map<string, { config: Record<string, unknown> }>;
@@ -61,7 +62,7 @@ interface Built {
   resources: Map<string, string>;
 }
 
-function build(scopes: string[]): Built {
+function build(scopes: string[], extra: { sitesEntitled?: boolean } = {}): Built {
   const out: Built = { tools: new Map(), prompts: new Map(), resources: new Map() };
   const spies = [
     vi.spyOn(McpServer.prototype, 'registerTool').mockImplementation((name, config) => {
@@ -82,6 +83,7 @@ function build(scopes: string[]): Built {
       userId: 'user-1',
       scopes: new Set(scopes),
       userLocale: 'de-DE',
+      ...extra,
       req: { app: { locals: {} } } as never,
     });
   } finally {
@@ -94,15 +96,43 @@ function build(scopes: string[]): Built {
  *  other; read the options through the wrapper so both are comparable. */
 function enumOptions(built: Built, tool: string, field: string): string[] {
   const shape = built.tools.get(tool)?.config.inputSchema as
-    | Record<string, { options?: string[]; removeDefault?: () => { options?: string[] } }>
+    | Record<
+        string,
+        {
+          options?: string[];
+          removeDefault?: () => { options?: string[] };
+          unwrap?: () => { options?: string[] };
+        }
+      >
     | undefined;
   const entry = shape?.[field];
   if (!entry) throw new Error(`${tool}.${field} not registered`);
-  const inner = typeof entry.removeDefault === 'function' ? entry.removeDefault() : entry;
+  const inner =
+    typeof entry.removeDefault === 'function'
+      ? entry.removeDefault()
+      : typeof entry.unwrap === 'function'
+        ? entry.unwrap()
+        : entry;
   return inner.options ?? [];
 }
 
 beforeEach(() => vi.clearAllMocks());
+
+describe('sites tools', () => {
+  it('lists them only for accounts with the Sites unlock', () => {
+    const scopes = ['content:read', 'content:write'];
+    expect([...build(scopes).tools.keys()].filter((n) => /^sites?_/.test(n))).toEqual([]);
+    expect([...build(scopes, { sitesEntitled: true }).tools.keys()]).toEqual(
+      expect.arrayContaining([
+        'sites_lesen',
+        'site_anlegen',
+        'site_bearbeiten',
+        'site_veroeffentlichen',
+        'site_neu_aufbauen',
+      ])
+    );
+  });
+});
 
 describe('search collections', () => {
   it('offers every mcp-exposed collection, not the chat agent’s narrower list', () => {
@@ -184,27 +214,146 @@ describe('groups feed actions', () => {
     expect(actions).not.toContain('aufgabe_setzen');
   });
 
-  it('offers post, comment and aufgabe_setzen only with groups:write', () => {
-    expect(actionsOf(build(['groups:read', 'groups:write']))).toEqual(
-      expect.arrayContaining(['feed', 'post', 'comment', 'aufgaben', 'aufgabe_setzen'])
+  it('offers post, comment and aufgabe_setzen only with groups:write, in groups_write', () => {
+    const built = build(['groups:read', 'groups:write']);
+    expect(actionsOf(built)).toEqual(expect.arrayContaining(['feed', 'aufgaben']));
+    expect(enumOptions(built, 'groups_write', 'action')).toEqual(
+      expect.arrayContaining(['post', 'comment', 'aufgabe_setzen'])
     );
+    expect(build(['groups:read']).tools.has('groups_write')).toBe(false);
   });
 });
 
 describe('notebook source management', () => {
-  it('offers the notebook_quellen write actions and notebooks.update only with content:write', () => {
+  it('offers the notebook_quellen write actions and notebooks update only with content:write', () => {
     const writer = build(['content:read', 'content:write']);
-    // Aus den Werkzeug-Listen abgeleitet: kommt dort eine Leseaktion dazu, zieht
+    // Aus den Werkzeug-Listen abgeleitet: kommt dort eine Aktion dazu, zieht
     // der MCP-Server mit, ohne dass diese Liste gepflegt werden muss.
-    expect(enumOptions(writer, 'notebook_quellen', 'action')).toEqual([
-      ...READ_ACTIONS,
-      ...WRITE_ACTIONS,
-    ]);
-    expect(enumOptions(writer, 'notebooks', 'action')).toContain('update');
+    expect(enumOptions(writer, 'notebook_quellen', 'action')).toEqual([...READ_ACTIONS]);
+    expect(enumOptions(writer, 'notebook_quellen_write', 'action')).toEqual([...WRITE_ACTIONS]);
+    expect(enumOptions(writer, 'notebooks_write', 'action')).toContain('update');
+    expect(enumOptions(writer, 'notebooks', 'action')).not.toContain('update');
 
     const reader = build(['content:read']);
     expect(enumOptions(reader, 'notebook_quellen', 'action')).toEqual([...READ_ACTIONS]);
-    expect(enumOptions(reader, 'notebooks', 'action')).not.toContain('update');
+    expect(reader.tools.has('notebook_quellen_write')).toBe(false);
+    expect(reader.tools.has('notebooks_write')).toBe(false);
+  });
+});
+
+/**
+ * Anthropic's connector directory rejects a tool without a `title`, without the
+ * read/destructive hints, with a name over 64 characters, or one that both
+ * reads and writes through an `action` parameter
+ * (https://claude.com/docs/connectors/building/review-criteria.md).
+ */
+describe('connector directory criteria', () => {
+  const ALL_SCOPES = [
+    'search',
+    'content:read',
+    'content:write',
+    'groups:read',
+    'groups:write',
+    'media:read',
+    'media:write',
+  ];
+  // Every action a read-only tool may expose. A new read action lands here; a
+  // write action never does.
+  const READS = new Set<string>([
+    ...READ_ACTIONS,
+    'list',
+    'get',
+    'search',
+    'overview',
+    'find',
+    'tree',
+    'content',
+    'feed',
+    'aufgaben',
+    'list_boards',
+    'get_cards',
+    'get_card',
+    'my_tasks',
+    'list_comments',
+    'transcript',
+    'recent',
+    'list_connections',
+  ]);
+
+  it('gives every tool a title, both hints and a short name', () => {
+    const built = build(ALL_SCOPES);
+    expect(built.tools.size).toBeGreaterThan(20);
+    for (const [name, { config }] of built.tools) {
+      expect(name.length, name).toBeLessThanOrEqual(64);
+      expect(typeof config.title === 'string' && config.title.length > 0, name).toBe(true);
+      const hints = config.annotations as Record<string, unknown> | undefined;
+      expect(typeof hints?.readOnlyHint, name).toBe('boolean');
+      expect(typeof hints?.destructiveHint, name).toBe('boolean');
+      // Directory policy §5.E: the title is an annotation too.
+      expect(hints?.title, name).toBe(config.title);
+    }
+  });
+
+  // OpenAI's directory scan flags a write tool that reaches outside the
+  // Grünerator (Wolke, a fetched web page, a public listing) but claims
+  // openWorldHint: false.
+  it('marks write tools that reach outside the Grünerator as open-world', () => {
+    const tools = build(ALL_SCOPES).tools;
+    for (const name of ['notebooks_write', 'notebook_quellen_write', 'groups_write']) {
+      const hints = tools.get(name)?.config.annotations as { openWorldHint?: boolean };
+      expect(hints?.openWorldHint, name).toBe(true);
+    }
+  });
+
+  it('keeps groups_write closed-world when it only offers add_text', () => {
+    const tools = build(ALL_SCOPES.filter((scope) => scope !== 'groups:write')).tools;
+    const hints = tools.get('groups_write')?.config.annotations as { openWorldHint?: boolean };
+    expect(hints?.openWorldHint).toBe(false);
+  });
+
+  it('never mixes read and write actions in one tool', () => {
+    for (const [name, { config }] of build(ALL_SCOPES).tools) {
+      const shape = config.inputSchema as Record<string, { options?: string[] }> | undefined;
+      const actions = shape?.action?.options;
+      if (!actions) continue;
+      const readOnly = (config.annotations as { readOnlyHint?: boolean }).readOnlyHint === true;
+      const offending = actions.filter((a) => READS.has(a) !== readOnly);
+      expect(offending, `${name} (${readOnly ? 'read-only' : 'write'})`).toEqual([]);
+    }
+  });
+});
+
+describe('board tools', () => {
+  const ALL = ['content:read', 'content:write'];
+
+  // The lock against drift: a new chat board action has to land in exactly one MCP tool.
+  it('every boards_tasks chat action is exposed by exactly one MCP board tool', () => {
+    const chatTool = makeBoardsTasksTool({
+      state: {} as never,
+      sse: {} as never,
+      threadId: null,
+      sourceRegistry: {} as never,
+    }) as unknown as { inputSchema: { shape: { action: { options: string[] } } } };
+    const chatActions = [...chatTool.inputSchema.shape.action.options].sort();
+    const built = build(ALL);
+    const exposed = ['boards_tasks', 'boards_tasks_write', 'boards_delete'].flatMap((tool) =>
+      enumOptions(built, tool, 'action')
+    );
+    expect([...exposed].sort()).toEqual(chatActions);
+  });
+
+  it('boards_delete holds the destructive actions and is marked destructive', () => {
+    const built = build(ALL);
+    expect(enumOptions(built, 'boards_delete', 'action').sort()).toEqual([
+      'delete_board',
+      'delete_card',
+      'delete_column',
+    ]);
+    const hints = built.tools.get('boards_delete')?.config.annotations as {
+      destructiveHint?: boolean;
+    };
+    expect(hints.destructiveHint).toBe(true);
+    expect(build(['content:read']).tools.has('boards_delete')).toBe(false);
   });
 });
 

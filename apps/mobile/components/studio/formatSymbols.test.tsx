@@ -16,4 +16,18 @@ describe('FormatSymbol', () => {
     expect(root?.props.accessibilityElementsHidden).toBe(true);
     expect(root?.props.importantForAccessibility).toBe('no-hide-descendants');
   });
+
+  it('paints in the country palette', async () => {
+    // react-native-svg hands colours to the native side as ARGB numbers.
+    const argb = (hex: string) => `"payload":${0xff000000 + parseInt(hex.slice(1), 16)}`;
+    const tree = async (locale: 'de-DE' | 'de-AT') =>
+      JSON.stringify(
+        (await render(<FormatSymbol id="sharepic" locale={locale} height={72} />)).toJSON()
+      );
+    const de = await tree('de-DE');
+    const at = await tree('de-AT');
+    expect(de).toContain(argb('#005538'));
+    expect(de).not.toContain(argb('#257639'));
+    expect(at).toContain(argb('#257639'));
+  });
 });

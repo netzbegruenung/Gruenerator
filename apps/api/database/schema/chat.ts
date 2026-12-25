@@ -77,9 +77,15 @@ export const chatThreads = pgTable(
     // Temporärer Chat: not listed, no memory, never in search or recall,
     // hard-deleted 24 h after the last message (temporaryThreadSweeper).
     is_temporary: boolean('is_temporary').notNull().default(false),
+    // „Chat behalten“: when a temporary chat became a regular one. What was
+    // written before stays out of the memory (chatHistorySource, memoryReviewStage).
+    kept_at: timestamp('kept_at', { withTimezone: true }),
     // Grünerator Friends: the one persistent thread of a person with a friend
     // (`friendIdSchema`). Not listed under "Chats" (threadsContractRouter).
     friend_id: text('friend_id'),
+    // KI-Seitenleiste im Sites-Editor: one thread per person and site
+    // (`user_sites.id`). Not listed under "Chats"; hard-deleted like doc threads.
+    site_id: uuid('site_id'),
     /** `creationOriginSchema`; NULL on rows from before 12/2026. */
     created_via: text('created_via').default('ui'),
   },

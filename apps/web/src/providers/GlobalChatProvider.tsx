@@ -29,21 +29,25 @@ import { useLocation, useNavigate } from 'react-router-dom';
 
 import { handleUnauthorized } from '../components/utils/apiClient';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
-import { QUERY_KEYS } from '../features/auth/hooks/useProfileData';
-import { profileApiService } from '../features/auth/services/profileApiService';
 import {
   ChatPdfLetterheadExportHost,
   requestPdfLetterheadExport,
 } from '../features/chat/ChatPdfLetterheadExport';
 import { ChatSourceReaderHost, requestChatSourceReader } from '../features/chat/ChatSourceReader';
+import { computerUseBridge } from '../features/desktop/computerUseBridge';
 import { useModelPreferences } from '../features/models/hooks/useModelPreferences';
 import {
   type NotebookChat,
   useNotebookChatStore,
 } from '../features/notebook/stores/notebookChatStore';
+import { QUERY_KEYS } from '../features/profile/hooks/useProfileData';
+import { profileApiService } from '../features/profile/services/profileApiService';
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
+import SharepicQualityConsentDialog from '../features/sharepic-quality/SharepicQualityConsentDialog';
+import { promptSharepicQualityConsent } from '../features/sharepic-quality/sharepicQualityPrompt';
 import { useTrashUndoToast } from '../features/trash/trashUndoToast';
 import { useSetUserDefault } from '../features/user-defaults/userDefaultsQueries';
+import { useReasoningSettings } from '../features/user-defaults/useReasoningSettings';
 import { sessionDebug } from '../lib/sessionDebug';
 import { runPython } from '../services/pythonInterpreter';
 import { useAuthStore } from '../stores/authStore';
@@ -140,6 +144,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { enabledModelIds } = useModelPreferences({ enabled: !!userId });
+  const reasoningSettings = useReasoningSettings();
 
   // The Mistral voice adapter is for instance admins only; loaded on demand so
   // it stays out of the entry's static closure (#5891).
@@ -344,6 +349,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       reviewSharepic: async (input: Parameters<NonNullable<ChatConfig['reviewSharepic']>>[0]) =>
         (await import('../features/image-studio/freitext/creatorRender')).reviewChatSharepic(input),
       runPython,
+      ...(isDesktopApp() && { computerUse: computerUseBridge }),
       onEditSharepic: (variant: SharepicVariant, opts?: { threadId: string | null }) => {
         // Already a real canvas document → open it directly.
         if (variant.canvasId) {
@@ -413,12 +419,14 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
           m.openChatPdfInTab(args, tab)
         );
       },
-      saveSharepic: (variant: SharepicVariant, threadId: string) =>
-        mintChatSharepic(variant, threadId).catch((err: unknown) => {
+      saveSharepic: (variant: SharepicVariant, threadId: string) => {
+        promptSharepicQualityConsent();
+        return mintChatSharepic(variant, threadId).catch((err: unknown) => {
           // swallow-ok: the sharepic stays in the chat; „Im Studio öffnen" saves it later
           console.warn('[Sharepic] auto-save failed:', err);
           return null;
-        }),
+        });
+      },
       // The @mention list reads the same cache entry, so the endpoint runs once.
       // `chatConfig` is built once, so the user is read at call time.
       fetchUserNotebooks: () => {
@@ -541,6 +549,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       onExternalThreadClick={handleExternalClick}
       activePath={location.pathname}
       enabledModelIds={enabledModelIds}
+      reasoningSettings={reasoningSettings}
       threadListPortalSlotId={PORTAL_SLOT_ID}
       onNavigate={handleChatNavigate}
     >
@@ -548,6 +557,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         {children}
         <ChatPdfLetterheadExportHost />
         <ChatSourceReaderHost />
+        <SharepicQualityConsentDialog />
         <Suspense fallback={null}>
           <ArtifactShareBridge />
         </Suspense>

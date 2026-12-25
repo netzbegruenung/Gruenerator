@@ -24,7 +24,7 @@ import { type ImportedBoard } from '../boards/transfer/buildBoard';
 import { parseBoardJson } from '../boards/transfer/importJson';
 import { guessMapping, looksLikeTaskList, readTable } from '../boards/transfer/importTable';
 import { importDocumentFile } from '../docs/importDocument';
-import { uploadPdf } from '../docs/OpenPdfButton';
+import { uploadPdf } from '../docs/usePdfUpload';
 import { WolkeImportPanel } from '../docs/WolkeImportPanel';
 import { readWorkbook, titleFromFilename } from '../sheets/readWorkbook';
 

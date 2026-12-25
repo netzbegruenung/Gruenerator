@@ -7,7 +7,12 @@
  */
 import { afterEach, describe, expect, it } from 'vitest';
 
-import { isAgenticLoopEnabled, isLoopRerankEnabled, isToolScopeEnforced } from './flags.js';
+import {
+  isAgenticLoopEnabled,
+  isLoopRerankEnabled,
+  isToolScopeEnforced,
+  isComputerUseEnabled,
+} from './flags.js';
 
 const originalRerank = process.env.LOOP_RERANK_ENABLED;
 const originalLoop = process.env.CHAT_AGENT_LOOP;
@@ -61,5 +66,17 @@ describe('isToolScopeEnforced', () => {
   it('falls back to shadow mode with LOOP_TOOL_SCOPE_ENFORCE=false', () => {
     process.env.LOOP_TOOL_SCOPE_ENFORCE = 'false';
     expect(isToolScopeEnforced()).toBe(false);
+  });
+});
+
+describe('isComputerUseEnabled', () => {
+  afterEach(() => {
+    delete process.env.COMPUTER_USE_BROWSER;
+  });
+
+  it('is on unless switched off', () => {
+    expect(isComputerUseEnabled()).toBe(true);
+    process.env.COMPUTER_USE_BROWSER = 'false';
+    expect(isComputerUseEnabled()).toBe(false);
   });
 });

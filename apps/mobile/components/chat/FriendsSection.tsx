@@ -1,15 +1,16 @@
-import { type FriendId, type FriendSummary } from '@gruenerator/contracts';
-import { FRIENDS } from '@gruenerator/shared/agents';
+import { type FriendId } from '@gruenerator/contracts';
+import { FRIENDS, friendSvgXml } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { FRIENDS_LIST_KEY, useFriends } from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, View, Text, Pressable, StyleSheet } from 'react-native';
+import { SvgXml } from 'react-native-svg';
 
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
+import { openFriendSettings } from '../settings/openSettings';
 
 import type { Theme } from '../../theme/colors';
-
-const FRIENDS_KEY = ['friends'] as const;
 
 /** Where a Friend opens: the thread's row id and the agent that answers in it. */
 export interface FriendTarget {
@@ -18,28 +19,8 @@ export interface FriendTarget {
 }
 
 /**
- * The server decides access (FRIENDS_ADMIN_ONLY answers 404), not the app: a
- * client-side admin check would keep shipped binaries blind once Friends opens
- * up. "No access" is cached as `null` data, so the drawer doesn't re-ask on
- * every mount.
- */
-function useFriends() {
-  return useQuery({
-    queryKey: FRIENDS_KEY,
-    staleTime: 10 * 60_000,
-    retry: false,
-    queryFn: async (): Promise<FriendSummary[] | null> => {
-      const res = await getContractsClient().friends.list();
-      if (res.status === 404 || res.status === 403) return null;
-      if (res.status !== 200) throw new Error('friends list failed');
-      return res.body.friends;
-    },
-  });
-}
-
-/**
- * „Friends“ above the chats, as on web. Renders nothing unless `GET /api/friends`
- * succeeds — the endpoint answers non-admins with 404 while `FRIENDS_ADMIN_ONLY` holds.
+ * „Friends“ above the chats, as on web: only the friends `GET /api/friends`
+ * lists, nothing while there are none.
  */
 export function FriendsSection({
   theme,
@@ -58,7 +39,7 @@ export function FriendsSection({
       return res.body;
     },
     onSuccess: (thread, friendId) => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
       const friend = FRIENDS.find((f) => f.id === friendId);
       if (friend) onOpen({ threadId: thread.threadId, agentId: friend.agentId });
     },
@@ -67,60 +48,23 @@ export function FriendsSection({
     },
   });
 
-  const setProactive = useMutation({
-    mutationFn: async (vars: { friendId: FriendId; proactive: boolean }) => {
-      const res = await getContractsClient().friends.settings({
-        params: { friendId: vars.friendId },
-        body: { proactive: vars.proactive },
-      });
-      if (res.status !== 200) throw new Error('friend settings failed');
-      return res.body;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
-    },
-    onError: () => {
-      Alert.alert('Nicht gespeichert', 'Bitte versuch es gleich noch einmal.');
-    },
-  });
-
-  /** „Meldet sich von selbst“ as a native dialog: the state, and the one action that changes it. */
-  const askProactive = (friendId: FriendId, title: string, summary: FriendSummary | null) => {
-    const proactive = summary?.proactive ?? true;
-    Alert.alert(
-      `${title} meldet sich von selbst`,
-      proactive
-        ? 'An: schreibt dir, wenn es einen Anlass gibt.'
-        : summary?.pausedReason === 'failures'
-          ? 'Pausiert: das Nachsehen ist mehrmals fehlgeschlagen.'
-          : 'Aus: antwortet nur, wenn du schreibst.',
-      [
-        { text: 'Abbrechen', style: 'cancel' },
-        {
-          text: proactive ? 'Ausschalten' : 'Wieder einschalten',
-          onPress: () => setProactive.mutate({ friendId, proactive: !proactive }),
-        },
-      ]
-    );
-  };
-
-  if (!friends.data) return null;
-
-  const byId = new Map(friends.data.map((f) => [f.id, f]));
+  const byId = new Map((friends.data ?? []).map((f) => [f.id, f]));
+  const listed = FRIENDS.filter((f) => byId.has(f.id));
+  if (listed.length === 0) return null;
 
   return (
     <View accessibilityLabel="Friends" style={styles.section}>
       <Text style={[styles.heading, { color: theme.textSecondary }]}>Friends</Text>
-      {FRIENDS.map((friend) => {
-        const summary = byId.get(friend.id) ?? null;
-        const unread = summary?.unread ?? false;
+      {listed.map((friend) => {
+        const summary = byId.get(friend.id)!;
+        const unread = summary.unread;
         const paused =
-          summary?.proactive === false
+          summary.proactive === false
             ? summary.pausedReason === 'failures'
               ? 'gestört'
               : 'still'
             : null;
-        const label = [friend.title, paused, unread ? 'neue Nachricht' : null]
+        const label = [friend.title, friend.subtitle, paused, unread ? 'neue Nachricht' : null]
           .filter(Boolean)
           .join(', ');
         return (
@@ -135,18 +79,22 @@ export function FriendsSection({
                 { backgroundColor: pressed ? theme.surface : 'transparent' },
               ]}
             >
-              <Ionicons name="megaphone-outline" size={20} color={theme.text} />
-              <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
-                {friend.title}
-              </Text>
+              <SvgXml xml={friendSvgXml(friend.id)} width={36} height={36} />
+              <View style={styles.names}>
+                <Text style={[styles.title, { color: theme.text }]} numberOfLines={1}>
+                  {friend.title}
+                </Text>
+                <Text style={[styles.subtitle, { color: theme.textSecondary }]} numberOfLines={1}>
+                  {friend.subtitle}
+                </Text>
+              </View>
               {paused && (
                 <Text style={[styles.paused, { color: theme.textSecondary }]}>{paused}</Text>
               )}
               {unread && <View style={[styles.dot, { backgroundColor: colors.primary[500] }]} />}
             </Pressable>
             <Pressable
-              onPress={() => askProactive(friend.id, friend.title, summary)}
-              disabled={setProactive.isPending}
+              onPress={() => openFriendSettings(friend.id)}
               accessibilityRole="button"
               accessibilityLabel={`Einstellungen von ${friend.title}`}
               hitSlop={4}
@@ -182,7 +130,9 @@ const styles = StyleSheet.create({
   },
   paused: { ...chatType.chatLabel },
   settings: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  title: { ...chatType.chatBody, flex: 1, fontFamily: BODY_FONT },
+  names: { flex: 1 },
+  title: { ...chatType.chatBody, fontFamily: BODY_FONT },
+  subtitle: { ...chatType.chatLabel },
   dot: { width: 8, height: 8, borderRadius: 4 },
   divider: {
     height: StyleSheet.hairlineWidth,

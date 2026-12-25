@@ -56,9 +56,19 @@ export const EMBEDDABLE_PATH_PREFIXES: readonly string[] = [
   // Copies a print Vorlage into a new canvas, then moves on to
   // `/studio/canvas/:id` client-side.
   '/studio/druck/',
+  // The Profilbild editor (`/(focused)/profilbild` in the app redirects here).
+  // Whole path: `?share=` reopens a saved one, gallery items ride on the query.
+  '/studio/profilbild',
+  // The Sticker-Creator (`/(focused)/sticker-neu` in the app redirects here).
+  // Whole path: the page takes no parameters.
+  '/studio/sticker/neu',
   // KI-Schnitt (admin-only, like on web): the start page; projects open from
   // there client-side. Whole path.
   '/studio/ki-schnitt',
+  // Sites (admin-only in the app, like KI-Schnitt): one site's editor
+  // (`/sites/:handle`) and the create page (`/sites/erstellen`). The overview
+  // `/sites` is the app's native screen and stays out.
+  '/sites/',
   '/texte/',
   // A Grünerator-Vorlage opened from the Marktplatz (`marketplaceOpenTarget`).
   '/vorlagen/v/',

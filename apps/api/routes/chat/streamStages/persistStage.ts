@@ -2,15 +2,17 @@
  * Stage 4: persist the turn, emit the approvals it needs, close the stream.
  *
  * A save_as_doc document is generated first (it belongs to the persisted
- * turn); the persist write is then kicked off before the confirm step but
- * awaited only after `done` — the client already has the full response, so a
- * slow Postgres write must not delay it. `persistAssistantResponse` catches
+ * turn); the confirm card is emitted before the persist kickoff so it travels
+ * into the same metadata write (#6838), and the persist write is awaited only
+ * after `done` — the client already has the full response, so a slow Postgres
+ * write must not delay it. `persistAssistantResponse` catches
  * its own errors; the outcome decides which warning (if any) still reaches the
  * client before `sse.end()`.
  */
 
+import { recordFriendTurnSignals } from '../../../services/friends/friendSignals.js';
 import { createLogger } from '../../../utils/logger.js';
-import { emitConfirmAction } from '../services/confirmActionService.js';
+import { emitConfirmAction, persistedConfirmCards } from '../services/confirmActionService.js';
 import { buildCreateTurnContext } from '../services/createTurn.js';
 import { contributeDocumentToOpenTurn } from '../services/intentExecutionService.js';
 import { extractTextContent } from '../services/messageHelpers.js';
@@ -134,6 +136,29 @@ export async function runPersistStage({
       })) ?? createdDocument;
   }
 
+  // === Stage 4b: Emit confirm_action for intents that need user approval ===
+  // Läuft VOR dem Persist-Kickoff: die Karte muss in dieselbe Metadaten-
+  // Schreibung wie die Nachricht, sonst überlebt sie keinen Reload (#6838).
+  // emitConfirmAction sendet über denselben SSEWriter, dessen `confirmCards`
+  // der Persist-Aufruf unten mitliest — Werkzeug-Karten aus der agentic Loop
+  // sind dort schon vorher eingelaufen.
+  if (actualThreadId && classifiedState.intent !== 'save_as_doc') {
+    await emitConfirmAction({
+      sse,
+      actualThreadId,
+      userId,
+      fullText,
+      finalState,
+      classifiedState,
+      ...(rawDocMentionIds != null && { rawDocMentionIds }),
+      ...(rawBoardIds != null && { rawBoardIds }),
+    });
+  }
+
+  const confirmActions = actualThreadId
+    ? await persistedConfirmCards(actualThreadId, sse.confirmCards)
+    : [];
+
   // Kicked off here but awaited only after sse.end(): the client already
   // has the full response, so a slow Postgres write must not delay the
   // done event. persistAssistantResponse catches its own errors.
@@ -156,21 +181,8 @@ export async function runPersistStage({
     ...(pendingId != null && { pendingMessageId: pendingId }),
     ...(userMessageId != null && { userMessageId }),
     ...(resolvedPause != null && { resolvedPause }),
+    confirmActions,
   });
-
-  // === Stage 4b: Emit confirm_action for intents that need user approval ===
-  if (actualThreadId && classifiedState.intent !== 'save_as_doc') {
-    await emitConfirmAction({
-      sse,
-      actualThreadId,
-      userId,
-      fullText,
-      finalState,
-      classifiedState,
-      ...(rawDocMentionIds != null && { rawDocMentionIds }),
-      ...(rawBoardIds != null && { rawBoardIds }),
-    });
-  }
 
   const totalTimeMs = Date.now() - finalState.startTime;
   sse.send('done', {
@@ -221,6 +233,20 @@ export async function runPersistStage({
   // reaches the client.
   if (memoryReviewRun && !persistOutcome.discarded && persistOutcome.messageId) {
     void applyMemoryReviewAfterPersist(memoryReviewRun);
+  }
+  // === Friend-Signale ===
+  // Eine gespeicherte Antwort im Friend-Thread zählt als Reaktion; nie
+  // abgewartet, nie sichtbar. Werkzeugnamen: die ausgeführten Loop-Schritte,
+  // dieselbe Quelle wie `tool_results.toolCalls`. Der Agent ist der, der
+  // geantwortet hat: ein Friend-Thread läuft immer als sein Friend, auch wenn
+  // der Client einen anderen Agent schickt (`resolveFriendTurn`).
+  if (!persistOutcome.discarded && persistOutcome.messageId && actualThreadId) {
+    void recordFriendTurnSignals({
+      threadId: actualThreadId,
+      userId,
+      agentId: finalState.agentConfig?.identifier ?? null,
+      toolNames: (agenticSteps ?? []).map((step) => step.toolName),
+    });
   }
   return { status: 200 as const, body: undefined };
 }

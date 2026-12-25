@@ -136,7 +136,7 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     // which is its prefix. Rows before 06.11.2026 carry 'subtitler' for both.
     ['/api/voice/transcribe-upload', 'transkription'],
     ['/api/voice', 'transkription'],
-    ['/api/protokoll', 'texte'],
+    ['/api/meetings', 'transkription'],
     ['/api/process', 'subtitler'],
 
     ['/api/search-graph', 'search'],
@@ -148,11 +148,11 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     ['/api/monitor', 'monitor'],
 
     ['/api/sites', 'sites'],
+    ['/api/chatbots', 'sites'],
     ['/api/gruen-o-mat', 'sites'],
 
     ['/api/texte', 'texte'],
     ['/api/translation', 'texte'],
-    ['/api/antraege', 'texte'],
     ['/api/claude', 'texte'],
     ['/api/campaign_generate', 'texte'],
     ['/api/generate-content-title', 'texte'],
@@ -160,8 +160,7 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     ['/api/scanner', 'texte'],
     ['/api/email', 'texte'],
     ['/api/reisekosten', 'texte'],
-    ['/api/custom_prompt', 'texte'],
-    ['/api/auth/custom_prompt', 'texte'],
+    ['/api/auth/custom_prompts', 'texte'],
     ['/api/auth/saved_prompts', 'texte'],
 
     ['/api/notebook', 'notebook'],

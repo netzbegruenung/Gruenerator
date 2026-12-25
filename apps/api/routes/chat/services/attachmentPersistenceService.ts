@@ -27,6 +27,7 @@ import { generateContentHash } from '../../../utils/validation/hash.js';
 import { getIntermediateModel } from '../agents/providers.js';
 
 import { isTabularAttachment } from './attachmentProcessingService.js';
+import { attachmentWindowIds } from './pdfTableCsv.js';
 
 const log = createLogger('AttachmentPersistenceService');
 
@@ -213,7 +214,9 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
 /**
  * Get all thread attachments for a thread.
  *
- * Picks the `limit` MOST RECENT rows (`ORDER BY created_at DESC`) but returns
+ * Picks the `limit` MOST RECENT uploads (`ORDER BY created_at DESC`) — plus the
+ * table CSVs derived from the PDFs among them, which do not count against the
+ * limit (#6599) — but returns
  * them oldest-first — the `reverse()` below is load-bearing, and the two steps
  * mean different things: DESC decides WHICH attachments survive the limit,
  * ascending order decides how they read in a prompt.
@@ -227,14 +230,29 @@ export async function getThreadAttachments(
 ): Promise<ThreadAttachment[]> {
   const postgres = getPostgresInstance();
 
+  // Zuerst nur die Namen: welche Zeilen ins Fenster kommen, entscheidet
+  // `attachmentWindowIds` — die Tabellen-CSVs eines PDFs zählen nicht mit (#6599).
+  const index = await postgres.query(
+    `SELECT id, name FROM chat_thread_attachments
+     WHERE thread_id = $1
+     ORDER BY created_at DESC`,
+    [threadId]
+  );
+  const ids = [
+    ...attachmentWindowIds(
+      index.map((row) => ({ id: row.id as string, name: row.name as string })),
+      limit
+    ),
+  ];
+  if (ids.length === 0) return [];
+
   const result = await postgres.query(
     `SELECT id, name, mime_type, is_image, extracted_text, document_id, summary, created_at,
             file_data IS NOT NULL AS has_file_data, pdf_fillable
      FROM chat_thread_attachments
-     WHERE thread_id = $1
-     ORDER BY created_at DESC
-     LIMIT $2`,
-    [threadId, limit]
+     WHERE thread_id = $1 AND id = ANY($2::uuid[])
+     ORDER BY created_at DESC`,
+    [threadId, ids]
   );
 
   const attachments = result.map((row) => ({
@@ -365,24 +383,6 @@ export async function generateImageSummary(
     );
     throw error;
   }
-}
-
-/**
- * Get the full extracted text for an attachment (for re-processing).
- */
-export async function getAttachmentText(attachmentId: string): Promise<string | null> {
-  const postgres = getPostgresInstance();
-
-  const result = await postgres.query(
-    `SELECT extracted_text FROM chat_thread_attachments WHERE id = $1`,
-    [attachmentId]
-  );
-
-  if (result.length === 0) {
-    return null;
-  }
-
-  return (result[0] as { extracted_text: string | null }).extracted_text;
 }
 
 /**
@@ -534,10 +534,33 @@ export async function readThreadAttachmentVectorHandles(
 }
 
 /**
+ * Who still needs the chunks of an embedded attachment. A copied chat
+ * (`threadForkService`) shares them with the original, so the chat that is
+ * being trashed or deleted may only touch them when no other one uses them.
+ * Its own row is left out by id: a purge inside a transaction asks before the
+ * DELETE is committed. A row without a thread counts as live.
+ */
+async function otherChunkUse(
+  documentId: string,
+  ownThreadId: string
+): Promise<'live' | 'trashed' | 'none'> {
+  const [row] = await getPostgresInstance().query<{ live: boolean | null }>(
+    `SELECT bool_or(t.deleted_at IS NULL) AS live
+       FROM chat_thread_attachments a
+       LEFT JOIN chat_threads t ON t.id = a.thread_id
+      WHERE a.document_id = $1::uuid AND a.thread_id::text IS DISTINCT FROM $2`,
+    [documentId, ownThreadId]
+  );
+  if (row?.live == null) return 'none';
+  return row.live ? 'live' : 'trashed';
+}
+
+/**
  * Stamp (`deletedAt` ISO) or clear (null) `deleted_at` on a thread's
  * attachment vectors, so a trashed thread's chunks drop out of unscoped
  * searches while the embeddings stay for a restore. Filtered by document_id
- * AND user_id like the delete. Best-effort: a failure is reported, and the
+ * AND user_id like the delete. Not stamped while another live chat uses the
+ * same chunks. Best-effort: a failure is reported, and the
  * chunks stay findable (trash) or hidden from unscoped search (restore).
  */
 export async function setAttachmentVectorsDeletedAt(
@@ -549,6 +572,7 @@ export async function setAttachmentVectorsDeletedAt(
   const service = getQdrantDocumentService();
   for (const { documentId, userId } of handles) {
     try {
+      if (deletedAt !== null && (await otherChunkUse(documentId, threadId)) === 'live') continue;
       await service.setDocumentVectorsDeletedAt(documentId, userId, deletedAt);
     } catch (err) {
       reportBackgroundError(err, { job: 'attachment-vector-trash', threadId, documentId });
@@ -559,9 +583,10 @@ export async function setAttachmentVectorsDeletedAt(
 /**
  * Delete the vector sets read by {@link readThreadAttachmentVectorHandles}.
  *
- * Safe by construction: each delete is filtered by BOTH the attachment's
- * document_id (a random per-attachment UUID) AND its uploader's user_id, so it
- * can never touch another document's or another user's vectors. Best-effort —
+ * Each delete is filtered by BOTH the attachment's document_id AND its
+ * uploader's user_id, so it never touches another file's or another user's
+ * vectors. Chunks a copied chat still uses stay; if only trashed chats use
+ * them, they get the stamp those chats' restore clears again. Best-effort —
  * the thread row is already gone, so a Qdrant hiccup is reported, never thrown.
  */
 export async function deleteAttachmentVectors(
@@ -572,6 +597,12 @@ export async function deleteAttachmentVectors(
   const service = getQdrantDocumentService();
   for (const { documentId, userId } of handles) {
     try {
+      const use = await otherChunkUse(documentId, threadId);
+      if (use === 'live') continue;
+      if (use === 'trashed') {
+        await service.setDocumentVectorsDeletedAt(documentId, userId, new Date().toISOString());
+        continue;
+      }
       await service.deleteDocumentVectors(documentId, userId);
     } catch (err) {
       reportBackgroundError(err, { job: 'attachment-vector-cleanup', threadId, documentId });
@@ -580,16 +611,4 @@ export async function deleteAttachmentVectors(
   log.info(
     `[AttachmentPersistence] Cleaned up ${handles.length} embedded-attachment vector set(s) for thread ${threadId}`
   );
-}
-
-/**
- * Delete all attachments for a thread (used when thread is deleted).
- * Note: This is handled by CASCADE in the database, but provided for explicit cleanup.
- */
-export async function deleteThreadAttachments(threadId: string): Promise<void> {
-  const postgres = getPostgresInstance();
-
-  await postgres.query(`DELETE FROM chat_thread_attachments WHERE thread_id = $1`, [threadId]);
-
-  log.info(`[AttachmentPersistence] Deleted all attachments for thread ${threadId}`);
 }

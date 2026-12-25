@@ -2,8 +2,8 @@ import { Suspense, lazy } from 'react';
 
 import PageContainer from '../../../components/common/PageContainer';
 import { useStartLayout } from '../../../hooks/useStartLayout';
-import { DocsHome } from '../../docs/DocsPage';
 import { AppsNewsletterSection } from '../components/AppsNewsletterSection';
+import { ArbeitenSearch } from '../components/ArbeitenSearch';
 import {
   BriefingSection,
   MEDIA_GRID,
@@ -13,7 +13,6 @@ import {
 } from '../components/ArbeitenSections';
 import { InfoTilesSection } from '../components/InfoTilesSection';
 import { NewContentMenu } from '../components/NewContentMenu';
-import { OfficeSection } from '../components/OfficeSection';
 import { StudioSection } from '../components/StudioSection';
 
 import { OnePageStart } from './OnePageStart';
@@ -28,7 +27,7 @@ import { cn } from '@/utils/cn';
 const RecentlyCreatedSection = lazy(() => import('../components/RecentlyCreatedSection'));
 
 // "Arbeiten": a hero, then one column of sections on a shared grid — Zuletzt,
-// Mehr Produktivität mit dem Grünerator, Dein Office, Apps & Newsletter, Gestalte grüne Inhalte, Bleib informiert, Marktplatz.
+// Mehr Produktivität mit dem Grünerator, Apps & Newsletter, Gestalte grüne Inhalte, Bleib informiert, Marktplatz.
 // With tabs the hero is the greeting and search; on the one-page layout it is the
 // chat greeting and composer (see OnePageStart).
 const ArbeitenTab = () => {
@@ -40,19 +39,15 @@ const ArbeitenTab = () => {
   );
 
   return (
-    // Phones start right under the tab bar: the greeting is hidden there (see DocsHome),
+    // Phones start right under the tab bar: the greeting is hidden there (see ArbeitenSearch),
     // so „Zuletzt" sits 16 px into the scroll area, ~26 px below the tab pill.
     <PageContainer maxWidth="lg" noPadTop gradient={false} className="max-md:pt-0">
       {onePage ? (
         <OnePageStart recents={recents} />
       ) : (
         <>
-          <div data-tour="arbeiten-create">
-            <DocsHome />
-          </div>
-          <div data-tour="arbeiten-recents" className="mt-lg max-md:mt-4">
-            {recents}
-          </div>
+          <ArbeitenSearch />
+          <div className="mt-lg max-md:mt-4">{recents}</div>
         </>
       )}
 
@@ -67,9 +62,7 @@ const ArbeitenTab = () => {
           title="Mehr Produktivität mit dem Grünerator"
           tools={MEDIA_TOOLS}
           gridClassName={MEDIA_GRID}
-          data-tour="arbeiten-tools"
         />
-        <OfficeSection />
         <AppsNewsletterSection />
         <StudioSection />
         <BriefingSection />

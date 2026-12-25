@@ -3,13 +3,11 @@ import { create } from 'zustand';
 import { subscribeWithSelector } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 
-import { profileApiService } from '../features/auth/services/profileApiService';
+import { profileApiService } from '../features/profile/services/profileApiService';
 
 import { useAuthStore } from './authStore';
 
 enableMapSet();
-
-const EMPTY_OBJECT = Object.freeze({});
 
 interface Profile {
   display_name?: string;
@@ -735,44 +733,5 @@ export const useProfileStore = create<ProfileStore>()(
 );
 
 export const useProfileData = () => useProfileStore((state) => state.profile);
-
-export const useProfileEditMode = (section: keyof Omit<EditModes, 'customGenerators'>) =>
-  useProfileStore((state) => {
-    if (section === 'profile') return state.editModes.profile;
-    if (section === 'avatar') return state.editModes.avatar;
-    if (section === 'anweisungen') return state.editModes.anweisungen;
-    if (section === 'qaCollections') return state.editModes.qaCollections;
-    return false;
-  });
-
-export const useProfileUnsavedChanges = (section: keyof UnsavedChanges) =>
-  useProfileStore((state) => {
-    if (section === 'profile' || section === 'anweisungen') {
-      return state.unsavedChanges[section];
-    }
-    return state.unsavedChanges[section];
-  });
-
-export const useProfileMessages = () => useProfileStore((state) => state.messages);
-export const useProfileOptimisticLoading = () =>
-  useProfileStore((state) => state.optimisticLoading);
-
-export const useGeneratorEditMode = (generatorId: string) =>
-  useProfileStore((state) => state.editModes.customGenerators?.get(generatorId) || false);
-export const useGeneratorChanges = (generatorId: string) =>
-  useProfileStore(
-    (state) => state.unsavedChanges.customGenerators?.get(generatorId) || EMPTY_OBJECT
-  );
-export const useGeneratorLoading = (generatorId: string) =>
-  useProfileStore((state) => state.optimisticLoading.customGenerators?.has(generatorId) || false);
-export const useGeneratorValidationErrors = (generatorId: string) =>
-  useProfileStore(
-    (state) => state.validationErrors.customGenerators?.get(generatorId) || EMPTY_OBJECT
-  );
-export const useCustomGeneratorsList = () => useProfileStore((state) => state.customGenerators);
-
-export const useIntegrationTab = () => useProfileStore((state) => state.integrationsUI.currentTab);
-export const useShareModal = () => useProfileStore((state) => state.integrationsUI.shareModal);
-export const useIntegrationsUI = () => useProfileStore((state) => state.integrationsUI);
 
 export default useProfileStore;

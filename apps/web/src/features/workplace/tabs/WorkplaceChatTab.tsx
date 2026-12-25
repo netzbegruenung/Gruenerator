@@ -10,7 +10,7 @@ const WorkplaceChatTab = () => {
 
       {/* workplace-chat-accent re-points the primary token to the chosen
           background preset — see workplace-sunrise.css. */}
-      <div className="workplace-chat-accent max-w-3xl mx-auto" data-tour="workplace-composer">
+      <div className="workplace-chat-accent max-w-3xl mx-auto">
         <CreatorSection />
       </div>
     </div>

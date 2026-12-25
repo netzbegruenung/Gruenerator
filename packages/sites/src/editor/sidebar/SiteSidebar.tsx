@@ -1,38 +1,123 @@
 import '@ggraphic/editor-chrome/styles.css';
 
-import { SidebarPanel, SidebarTabBar } from '@ggraphic/editor-chrome';
-import { type SiteRole } from '@gruenerator/contracts';
-import { useEffect, type ReactNode } from 'react';
+import { SIDEBAR_PANEL_ID, SidebarPanel, useIsCanvasMobile } from '@ggraphic/editor-chrome';
+import { siteBlocksOf } from '@gruenerator/contracts';
+import { cn, Popover, PopoverAnchor, PopoverContent } from '@gruenerator/ui';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { FiList, FiX } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
 
-import { LegalPanel } from '../../components/editor/legal/LegalPanel';
-import { DesignPanel } from '../../components/editor/settings/DesignPanel';
 import { SettingsPanel } from '../../components/editor/settings/SettingsPanel';
 import { useDraft } from '../../draft/SiteDraftContext';
+import { useSitesAssistant, useSitesPaths } from '../../SitesContext';
+import { useEditorPrefs } from '../../stores/editorPrefsStore';
 import { useEditorStore } from '../../stores/editorStore';
+import { SiteAssistantTab } from '../assistant/SiteAssistant';
 import { SITE_BLOCK_UI } from '../blockUi';
 import { SelectionForm } from '../canvas/SelectionForm';
+import { GLASS } from '../floating/glass';
+import { LayersMenu, keepOpenFor } from '../floating/LayersMenu';
 
 import { BlocksPanel } from './BlocksPanel';
-import { PagePanel } from './PagePanel';
 import { revealBlock } from './revealBlock';
-import { SIDEBAR_TABS, type SidebarTabId } from './tabs';
+import { SiteTabBar } from './SiteTabBar';
+import { DESKTOP_RAIL, SIDEBAR_TABS, type SidebarTabId } from './tabs';
 
-/** Address and Impressum are admin-only (the server refuses them otherwise). */
-const ADMIN_ONLY_TABS: readonly SidebarTabId[] = ['einstellungen', 'impressum'];
-const TABS = [...SIDEBAR_TABS];
-const EDITOR_TABS = TABS.filter((t) => !ADMIN_ONLY_TABS.includes(t.id));
-
-/** The rail's tab bar: a vertical rail on desktop, the bottom bar on a phone. */
-export function SiteSidebarTabs({ role = 'admin' }: { role?: SiteRole }) {
+/**
+ * The rail's tab bar: a vertical rail on desktop, a floating bar over the preview on a phone
+ * (with the layers entry when switched on in Einstellungen). „Blog“ is not a
+ * panel but the blog workspace (`/sites/<handle>/blog`); from there every other tab leads back
+ * to the page with its panel open.
+ */
+export function SiteSidebarTabs({
+  handle,
+  blogOpen = false,
+}: {
+  /** The site's address; without it there is no blog tab (tests, previews). */
+  handle?: string;
+  /** The blog workspace is shown: its tab is the active one. */
+  blogOpen?: boolean;
+}) {
   const tab = useEditorStore((s) => s.sidebarTab);
   const openTab = useEditorStore((s) => s.openSidebarTab);
+  const hasChat = useSitesAssistant() !== null;
+  const paths = useSitesPaths();
+  const navigate = useNavigate();
+  const isMobile = useIsCanvasMobile();
+  const layersOn = useEditorPrefs((s) => s.layers);
+  const menu = useEditorStore((s) => s.dockMenu);
+  const setMenu = useEditorStore((s) => s.openDockMenu);
+  // A sheet open: the floating bar docks under it instead of covering its bottom.
+  const sheetOpen = useEditorStore((s) => s.sidebarTab !== null || s.elementPanel !== null);
+  // Outside the blog, where the page preview scrolls.
+  const previewScrolled = useEditorStore((s) => s.previewScrolled) && !blogOpen;
+  const navRef = useRef<HTMLElement>(null);
+  // The layers belong to the page editor, not to the blog workspace.
+  const showLayers = isMobile && layersOn && handle !== undefined && !blogOpen;
+  const layersOpen = showLayers && menu === 'order';
+  // On a desktop the blog is reached from the site menu in the top bar, not from the rail.
+  const tabs = SIDEBAR_TABS.filter(
+    (t) => (hasChat || t.id !== 'chat') && (t.id !== 'blog' || (handle !== undefined && isMobile))
+  );
+  const onTabClick = (id: SidebarTabId) => {
+    // One menu at a time: a tab replaces the layers.
+    if (menu === 'order') setMenu(null);
+    if (handle === undefined) {
+      openTab(tab === id ? null : id);
+      return;
+    }
+    if (id === 'blog') {
+      openTab(null);
+      void navigate(paths.blog(handle));
+    } else if (blogOpen) {
+      openTab(id);
+      void navigate(paths.site(handle));
+    } else {
+      openTab(tab === id ? null : id);
+    }
+  };
+  if (!isMobile && !DESKTOP_RAIL) {
+    if (!hasChat || tab === 'chat') return null;
+    return <ChatLauncher onClick={() => onTabClick('chat')} />;
+  }
   return (
-    <SidebarTabBar<SidebarTabId>
-      tabs={role === 'admin' ? TABS : EDITOR_TABS}
-      activeTab={tab}
-      onTabClick={(id) => openTab(tab === id ? null : id)}
-      ariaLabel="Bereiche der Website"
-    />
+    <Popover open={layersOpen} onOpenChange={(open) => !open && setMenu(null)}>
+      <PopoverAnchor virtualRef={navRef} />
+      <SiteTabBar<SidebarTabId>
+        tabs={tabs}
+        activeTab={blogOpen ? 'blog' : tab}
+        onTabClick={onTabClick}
+        ariaLabel="Bereiche der Website"
+        navRef={navRef}
+        docked={sheetOpen}
+        minimized={previewScrolled && !layersOpen}
+        extra={
+          showLayers
+            ? {
+                icon: FiList,
+                label: 'Ebenen',
+                ariaLabel: 'Ebenen',
+                expanded: layersOpen,
+                onClick: () => setMenu(layersOpen ? null : 'order'),
+              }
+            : null
+        }
+      />
+      {layersOpen && (
+        <PopoverContent
+          side="top"
+          sideOffset={12}
+          aria-label="Ebenen"
+          className="max-h-[min(70vh,560px)] w-[420px] max-w-[calc(100vw-24px)] overflow-y-auto rounded-2xl p-3"
+          onInteractOutside={(event) => {
+            if (keepOpenFor(event.target) || navRef.current?.contains(event.target as Node))
+              event.preventDefault();
+          }}
+        >
+          <LayersMenu />
+        </PopoverContent>
+      )}
+    </Popover>
   );
 }
 
@@ -43,12 +128,13 @@ export function SiteSidebarTabs({ role = 'admin' }: { role?: SiteRole }) {
 export function SiteSidebarPanel() {
   const tab = useEditorStore((s) => s.sidebarTab);
   const elementPanel = useEditorStore((s) => s.elementPanel);
+  const settingsTitle = useEditorStore((s) => s.settingsTitle);
   const selection = useEditorStore((s) => s.selection);
   const openTab = useEditorStore((s) => s.openSidebarTab);
   const openElementPanel = useEditorStore((s) => s.openElementPanel);
   const select = useEditorStore((s) => s.select);
   const blockType = useDraft((d) =>
-    selection ? (d.blocks.find((b) => b.id === selection.blockId)?.type ?? null) : null
+    selection ? (siteBlocksOf(d.pages).find((b) => b.id === selection.blockId)?.type ?? null) : null
   );
 
   // A selected block that is gone (deleted here, from the toolbar or by someone else) leaves
@@ -64,11 +150,24 @@ export function SiteSidebarPanel() {
   };
   const selectedBlockId = selection?.blockId ?? null;
 
+  const isMobile = useIsCanvasMobile();
+  const close = () => {
+    openTab(null);
+    openElementPanel(null);
+  };
+  // The phone sheet and the heading row above title the panel; its own first heading would repeat it.
+  const ownHeading = DESKTOP_RAIL
+    ? 'max-canvas-mobile:[&_.section-heading]:hidden'
+    : '[&_.section-heading]:hidden';
   let title: string | undefined;
   let content: ReactNode = null;
   if (tab !== null) {
-    title = SIDEBAR_TABS.find((t) => t.id === tab)?.label;
+    title =
+      (tab === 'einstellungen' ? settingsTitle : null) ??
+      SIDEBAR_TABS.find((t) => t.id === tab)?.label;
     content = {
+      chat: <SiteAssistantTab />,
+      blog: null,
       bausteine: (
         <BlocksPanel
           selectedBlockId={selectedBlockId}
@@ -78,10 +177,7 @@ export function SiteSidebarPanel() {
           }}
         />
       ),
-      seite: <PagePanel selectedBlockId={selectedBlockId} onSelectBlock={selectBlock} />,
-      design: <DesignPanel />,
       einstellungen: <SettingsPanel />,
-      impressum: <LegalPanel />,
     }[tab];
   } else if (elementPanel !== null && selection !== null && blockType !== null) {
     title = elementPanel === 'image' ? 'Bild' : SITE_BLOCK_UI[blockType].label;
@@ -89,19 +185,64 @@ export function SiteSidebarPanel() {
   }
 
   return (
-    <SidebarPanel
-      isOpen={content !== null}
-      title={title}
-      onClose={() => {
-        openTab(null);
-        openElementPanel(null);
-      }}
-    >
+    <SidebarPanel isOpen={content !== null} title={title} onClose={close}>
+      {!isMobile && !DESKTOP_RAIL && title && (
+        // Without the rail no tab closes the panel again: its own heading row does.
+        <div className="flex shrink-0 items-center justify-between gap-xs border-b border-grey-200 py-xs pr-xs pl-md dark:border-grey-700">
+          <h2 className="m-0 truncate text-base font-semibold text-grey-900 dark:text-grey-50">
+            {title}
+          </h2>
+          <button
+            type="button"
+            onClick={close}
+            aria-label={`${title} schließen`}
+            title="Schließen"
+            className="flex size-9 shrink-0 items-center justify-center rounded-full text-grey-600 hover:bg-grey-100 hover:text-grey-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 dark:text-grey-300 dark:hover:bg-grey-800 dark:hover:text-grey-50"
+          >
+            <FiX aria-hidden="true" size={20} />
+          </button>
+        </div>
+      )}
       {/* `.section-editor-panel`: focus inside keeps the field highlight (useFieldRegistry). */}
-      {/* On a phone the sheet titles itself; the panel's own first heading would repeat it. */}
-      <div className="section-editor-panel max-canvas-mobile:[&_.section-heading]:hidden">
+      <div
+        className={
+          tab === 'chat'
+            ? // The chat fills the panel, so its composer sits at the bottom like in Docs.
+              'section-editor-panel flex min-h-0 flex-1 flex-col'
+            : tab === 'einstellungen' && elementPanel === null
+              ? // The settings' grey ground reaches the bottom of the panel.
+                cn('section-editor-panel flex flex-1 flex-col', ownHeading)
+              : cn('section-editor-panel', ownHeading)
+        }
+      >
         {content}
       </div>
     </SidebarPanel>
+  );
+}
+
+/**
+ * The chat on a desktop without the rail: a round glass button at the bottom left of the
+ * preview, beside an open panel. It opens the chat panel and steps aside while the chat is open
+ * (the panel closes it).
+ */
+function ChatLauncher({ onClick }: { onClick: () => void }) {
+  const chat = SIDEBAR_TABS[0];
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={chat.ariaLabel}
+      aria-expanded={false}
+      aria-controls={SIDEBAR_PANEL_ID}
+      title={chat.ariaLabel}
+      data-suppress-feedback-launcher=""
+      className={cn(
+        'absolute bottom-6 left-[calc(var(--canvas-panel-width,0px)+24px)] z-[110] flex size-14 cursor-pointer items-center justify-center rounded-full text-[var(--editor-active-fg)] transition-[transform,left] duration-150 hover:scale-105 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-600 motion-reduce:transition-none',
+        GLASS
+      )}
+    >
+      <chat.icon size={24} aria-hidden="true" />
+    </button>
   );
 }

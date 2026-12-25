@@ -2,14 +2,24 @@ import { describe, expect, it } from 'vitest';
 
 import { emptyRichTextDoc } from './richtext.js';
 import {
+  SITE_ROLE_LABEL,
+  siteCapabilities,
+  siteMemberErrorMessage,
   buildSiteSnapshot,
   buildSitePreviewSnapshot,
   checkSiteHandle,
   readSiteVariant,
+  SITE_STATUS_LABEL,
+  siteQuota,
+  siteSections,
+  siteStatus,
   updateUserSiteBodySchema,
   type SiteBlock,
+  type SiteListItem,
   type SiteSnapshotSource,
 } from './sites.js';
+
+const homeOnly = (blocks: SiteBlock[]) => [{ id: 'start', slug: '', title: '', blocks }];
 
 let cardCount = 0;
 const card = () => ({
@@ -19,7 +29,7 @@ const card = () => ({
   content: emptyRichTextDoc(),
 });
 const hero: SiteBlock = { id: 'hero', type: 'hero' };
-const page = (...blocks: SiteBlock[]) => ({ blocks: [hero, ...blocks] });
+const page = (...blocks: SiteBlock[]) => ({ pages: homeOnly([hero, ...blocks]) });
 const about = (content: unknown): SiteBlock => ({
   id: 'about',
   type: 'about',
@@ -69,8 +79,10 @@ const withActionLink = (link: string): SiteSnapshotSource => ({
   sections: page(actions(action(link))),
 });
 
-const actionLink = (snapshot: { sections: { blocks: readonly SiteBlock[] } }) => {
-  const block = snapshot.sections.blocks.find((b) => b.type === 'actions');
+const actionLink = (snapshot: {
+  sections: { pages: readonly { blocks: readonly SiteBlock[] }[] };
+}) => {
+  const block = snapshot.sections.pages[0]!.blocks.find((b) => b.type === 'actions');
   return block?.type === 'actions' ? block.items[0]?.link : undefined;
 };
 
@@ -112,9 +124,9 @@ describe('draft bounds', () => {
 });
 
 describe('buildSiteSnapshot', () => {
-  it('builds version 2 with the locale', () => {
+  it('builds version 3 with the locale', () => {
     const result = buildSiteSnapshot(validSource(), 'de-AT');
-    expect(result.ok && result.snapshot).toMatchObject({ version: 2, locale: 'de-AT' });
+    expect(result.ok && result.snapshot).toMatchObject({ version: 3, locale: 'de-AT' });
   });
   it.each(['javascript:alert(1)', 'data:text/html,x', 'www.example.org', '//evil.example'])(
     'reports the action link %s',
@@ -225,6 +237,33 @@ describe('snapshot rich text', () => {
         aboutDoc({ type: 'doc', content: [para('x', [{ type: 'bold', attrs: { a: 1 } }])] })
       )
     ).toContain('blocks.about.content'));
+  it('accepts a link with a safe target, with or without the editor attrs', () => {
+    const link = (attrs: Record<string, unknown>) =>
+      aboutDoc({ type: 'doc', content: [para('x', [{ type: 'link', attrs }])] });
+    for (const attrs of [
+      { href: 'https://gruene.at' },
+      { href: 'mailto:a@b.at' },
+      { href: 'tel:+4312345' },
+      { href: 'https://gruene.at', target: null, rel: 'noopener noreferrer nofollow', class: null },
+    ]) {
+      expect(buildSiteSnapshot(link(attrs), 'de-DE').ok, JSON.stringify(attrs)).toBe(true);
+    }
+  });
+  it('reports a link that is unsafe, targets a new window or carries foreign attrs', () => {
+    for (const attrs of [
+      { href: 'javascript:alert(1)' },
+      { href: 'data:text/html,x' },
+      { href: '/relativ' },
+      {},
+      { href: 'https://gruene.at', target: '_blank' },
+      { href: 'https://gruene.at', onclick: 'alert(1)' },
+    ]) {
+      expect(
+        issuePaths(aboutDoc({ type: 'doc', content: [para('x', [{ type: 'link', attrs }])] })),
+        JSON.stringify(attrs)
+      ).toContain('blocks.about.content');
+    }
+  });
   it('reports a heading level the editor does not offer', () =>
     expect(
       issuePaths(
@@ -372,7 +411,7 @@ describe('page rules and hidden blocks', () => {
   it('a draft needs the hero on top', () =>
     expect(
       updateUserSiteBodySchema.safeParse({
-        sections: { blocks: [about(emptyRichTextDoc()), hero] },
+        sections: { pages: homeOnly([about(emptyRichTextDoc()), hero]) },
       }).success
     ).toBe(false));
   it('leaves a hidden block out of the published snapshot', () => {
@@ -381,18 +420,21 @@ describe('page rules and hidden blocks', () => {
       { ...src, sections: page({ ...about(emptyRichTextDoc()), hidden: true }, themes(card())) },
       'de-DE'
     );
-    expect(r.ok && r.snapshot.sections.blocks.map((b) => b.type)).toEqual(['hero', 'themes']);
+    expect(r.ok && r.snapshot.sections.pages[0]!.blocks.map((b) => b.type)).toEqual([
+      'hero',
+      'themes',
+    ]);
   });
   it('keeps a hidden block in the editor preview when asked', () => {
     const src = {
       ...validSource(),
       sections: page({ ...about(emptyRichTextDoc()), hidden: true }),
     };
-    expect(buildSitePreviewSnapshot(src, 'de-DE').sections.blocks.map((b) => b.type)).toEqual([
-      'hero',
-    ]);
+    expect(
+      buildSitePreviewSnapshot(src, 'de-DE').sections.pages[0]!.blocks.map((b) => b.type)
+    ).toEqual(['hero']);
     const kept = buildSitePreviewSnapshot(src, 'de-DE', { includeHidden: true });
-    expect(kept.sections.blocks[1]).toMatchObject({ type: 'about', hidden: true });
+    expect(kept.sections.pages[0]!.blocks[1]).toMatchObject({ type: 'about', hidden: true });
   });
   it('reports a broken item link by block and item id, not by index', () => {
     const second: SiteBlock = {
@@ -413,8 +455,8 @@ describe('preview of a broken page', () => {
       { ...validSource(), sections: page(broken, about(emptyRichTextDoc())) },
       'de-DE'
     );
-    expect(s.sections.blocks.map((b) => b.type)).toEqual(['hero', 'heroImage', 'about']);
-    expect(s.sections.blocks[1]).toMatchObject({ imageUrl: '', title: '' });
+    expect(s.sections.pages[0]!.blocks.map((b) => b.type)).toEqual(['hero', 'heroImage', 'about']);
+    expect(s.sections.pages[0]!.blocks[1]).toMatchObject({ imageUrl: '', title: '' });
   });
   it('drops a block with an unknown type or a bad id and keeps the others', () => {
     const unknown = { id: 'u', type: 'karussell' } as unknown as SiteBlock;
@@ -423,18 +465,18 @@ describe('preview of a broken page', () => {
       { ...validSource(), sections: page(unknown, badId, about(emptyRichTextDoc())) },
       'de-DE'
     );
-    expect(s.sections.blocks.map((b) => b.id)).toEqual(['hero', 'about']);
+    expect(s.sections.pages[0]!.blocks.map((b) => b.id)).toEqual(['hero', 'about']);
   });
   it('puts the hero on top or adds one', () => {
-    const misplaced = { blocks: [about(emptyRichTextDoc()), hero] };
+    const misplaced = { pages: homeOnly([about(emptyRichTextDoc()), hero]) };
     expect(
       buildSitePreviewSnapshot({ ...validSource(), sections: misplaced }, 'de-DE').sections
-        .blocks[0]
+        .pages[0]!.blocks[0]
     ).toMatchObject({ id: 'hero', type: 'hero' });
-    const none = { blocks: [about(emptyRichTextDoc())] };
+    const none = { pages: homeOnly([about(emptyRichTextDoc())]) };
     expect(
-      buildSitePreviewSnapshot({ ...validSource(), sections: none }, 'de-DE').sections.blocks[0]
-        ?.type
+      buildSitePreviewSnapshot({ ...validSource(), sections: none }, 'de-DE').sections.pages[0]!
+        .blocks[0]?.type
     ).toBe('hero');
   });
 });
@@ -490,10 +532,89 @@ describe('buildSitePreviewSnapshot', () => {
       buildSitePreviewSnapshot(
         aboutDoc({ type: 'doc', content: [{ type: 'image' }] }),
         'de-DE'
-      ).sections.blocks.find((b) => b.type === 'about')
+      ).sections.pages[0]!.blocks.find((b) => b.type === 'about')
     ).toHaveProperty('content', emptyRichTextDoc()));
   it('falls back to the default variant for an unknown theme', () =>
     expect(buildSitePreviewSnapshot({ ...validSource(), theme: 'pink' }, 'de-DE').variant).toBe(
       'dunkel'
     ));
+});
+
+describe('site overview', () => {
+  const item = (over: Partial<SiteListItem>): SiteListItem => ({
+    id: 'id',
+    subdomain: 'anna',
+    site_title: 'Anna',
+    is_published: true,
+    last_published: null,
+    moderation: 'ok',
+    updated_at: null,
+    profile_image: null,
+    theme: null,
+    preview: null,
+    role: 'admin',
+    group: null,
+    is_creator: true,
+    ...over,
+  });
+
+  it('reads the status from moderation first, then publishing', () => {
+    expect(siteStatus(item({}))).toBe('published');
+    expect(siteStatus(item({ is_published: false }))).toBe('draft');
+    expect(siteStatus(item({ moderation: 'hidden' }))).toBe('hidden');
+    expect(SITE_STATUS_LABEL.draft).toBe('Entwurf');
+  });
+
+  it('groups own, project and shared sites, leaving out empty groups', () => {
+    const own = item({ id: 'own' });
+    const project = item({ id: 'p', group: { id: 'g', name: 'KV' }, is_creator: true });
+    const shared = item({ id: 's', is_creator: false });
+    expect(siteSections([own, project, shared]).map((s) => [s.title, s.sites])).toEqual([
+      ['Meine Websites', [own]],
+      ['Projekte', [project]],
+      ['Mit mir geteilt', [shared]],
+    ]);
+    expect(siteSections([shared]).map((s) => s.id)).toEqual(['sites-shared']);
+  });
+
+  it('is full at the personal limit unless a project can still take a site', () => {
+    const sites = [item({ id: 'a' }), item({ id: 'b' }), item({ id: 'c', is_creator: false })];
+    expect(siteQuota({ sites, limit: 2, canCreateInProject: false })).toEqual({
+      ownCount: 2,
+      full: true,
+    });
+    expect(siteQuota({ sites, limit: 2, canCreateInProject: true }).full).toBe(false);
+    expect(siteQuota({ sites, limit: 3, canCreateInProject: false }).full).toBe(false);
+  });
+});
+
+describe('site sharing rules', () => {
+  it('labels roles like the share dialog', () => {
+    expect(SITE_ROLE_LABEL).toEqual({ admin: 'Admin', editor: 'Bearbeiten', viewer: 'Ansehen' });
+  });
+
+  it('explains member errors', () => {
+    expect(siteMemberErrorMessage('last_admin')).toBe('Mindestens eine Person muss Admin bleiben.');
+    expect(siteMemberErrorMessage('not_eligible')).toBe(
+      'Diese Person kann nicht hinzugefügt werden.'
+    );
+    expect(siteMemberErrorMessage('not_personal')).toBe(
+      'Eine Projekt-Website teilst du über ihr Projekt.'
+    );
+  });
+
+  it('lets admins manage, and share only personal sites into projects', () => {
+    expect(siteCapabilities({ role: 'admin', group: null })).toEqual({
+      manage: true,
+      shareProjects: true,
+    });
+    expect(siteCapabilities({ role: 'admin', group: { id: 'g', name: 'KV' } })).toEqual({
+      manage: true,
+      shareProjects: false,
+    });
+    expect(siteCapabilities({ role: 'editor', group: null })).toEqual({
+      manage: false,
+      shareProjects: false,
+    });
+  });
 });

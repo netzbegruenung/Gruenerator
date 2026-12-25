@@ -6,6 +6,7 @@ import { type InferSelectModel } from 'drizzle-orm';
 
 import { type collaborative_documents } from '../../database/schema/collaborative.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { NOT_VORLAGE_SNAPSHOT } from '../../services/canvas/canvasRepository.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
 
 import { DOCS_ONLY_SUBTYPES, OFFICE_SUBTYPES, docsAccessWhere } from './constants.js';
@@ -105,6 +106,7 @@ export async function searchOfficeContent(
     `SELECT cd.id, cd.title, cd.document_subtype, cd.updated_at, cd.content
      FROM collaborative_documents cd
      WHERE ${docsAccessWhere('$2', '$1')}
+       AND ${NOT_VORLAGE_SNAPSHOT}
        AND ${termWhere}
        ${groupWhere}
      ORDER BY cd.updated_at DESC

@@ -92,53 +92,60 @@ export function makeSite(over: Partial<Site> = {}): Site {
     profile_image: null,
     background_image: null,
     sections: {
-      blocks: [
-        { id: 'hero', type: 'hero' },
+      pages: [
         {
-          id: 'about',
-          type: 'about',
-          title: GENERATED.about.title,
-          content: doc(GENERATED.about.content),
-        },
-        {
-          id: 'banner',
-          type: 'heroImage',
-          imageUrl: '',
-          title: 'Gemeinsam für eine nachhaltige Zukunft!',
-          subtitle: '',
-        },
-        {
-          id: 'themes',
-          type: 'themes',
-          items: GENERATED.themes.map((t, i) => ({
-            id: `theme-${i + 1}`,
-            imageUrl: '',
-            title: t.title,
-            content: doc(t.content),
-          })),
-        },
-        {
-          id: 'actions',
-          type: 'actions',
-          items: GENERATED.actions.map((a, i) => ({
-            id: `action-${i + 1}`,
-            imageUrl: '',
-            text: a.text,
-            link: a.link,
-          })),
-        },
-        {
-          id: 'feed',
-          type: 'socialFeed',
-          title: 'Instagram',
-          instagramUsername: '',
-          hidden: true,
-        },
-        {
-          id: 'contact',
-          type: 'contact',
-          title: GENERATED.contact.title,
-          backgroundImageUrl: '',
+          id: 'home',
+          slug: '',
+          title: '',
+          blocks: [
+            { id: 'hero', type: 'hero' },
+            {
+              id: 'about',
+              type: 'about',
+              title: GENERATED.about.title,
+              content: doc(GENERATED.about.content),
+            },
+            {
+              id: 'banner',
+              type: 'heroImage',
+              imageUrl: '',
+              title: 'Gemeinsam für eine nachhaltige Zukunft!',
+              subtitle: '',
+            },
+            {
+              id: 'themes',
+              type: 'themes',
+              items: GENERATED.themes.map((t, i) => ({
+                id: `theme-${i + 1}`,
+                imageUrl: '',
+                title: t.title,
+                content: doc(t.content),
+              })),
+            },
+            {
+              id: 'actions',
+              type: 'actions',
+              items: GENERATED.actions.map((a, i) => ({
+                id: `action-${i + 1}`,
+                imageUrl: '',
+                text: a.text,
+                link: a.link,
+              })),
+            },
+            {
+              id: 'feed',
+              type: 'socialFeed',
+              title: 'Instagram',
+              instagramUsername: '',
+              hidden: true,
+            },
+            {
+              id: 'contact',
+              type: 'contact',
+              title: GENERATED.contact.title,
+              backgroundImageUrl: '',
+            },
+          ],
         },
       ],
     },
@@ -225,7 +232,7 @@ export function installSitesApi(
       if (!site || (site.subdomain !== handle && site.id !== handle)) {
         return json(route, { error: 'Website nicht gefunden' }, 404);
       }
-      return json(route, { site, role, group, public_origin: PUBLIC_ORIGIN });
+      return json(route, { site, role, group, public_origin: PUBLIC_ORIGIN, locale: 'de-DE' });
     }
     if (method === 'GET' && tail === 'my-site') {
       return json(route, { site: state.site, public_origin: PUBLIC_ORIGIN });
@@ -367,10 +374,12 @@ export async function installPublicSite(
           return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' });
         }
       }
-      if (pathname === `/${HANDLE}` && state.snapshot) {
+      // The creator picks the address itself; serve whatever was created.
+      const handle = state.site?.subdomain ?? HANDLE;
+      if (pathname === `/${handle}` && state.snapshot) {
         const { html } = renderSitePage({
           snapshot: state.snapshot,
-          handle: HANDLE,
+          handle,
           document: 'home',
           origin: PUBLIC_ORIGIN,
           stylesheetHref: '/_site/site.css',

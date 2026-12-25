@@ -1,6 +1,7 @@
 import { getFriendName, shouldShowRobotAvatar } from '@gruenerator/shared/avatar';
 import {
   Badge,
+  canRequestFeedback,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -9,26 +10,19 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  requestFeedback,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, LogOut, Search, Trash2 } from 'lucide-react';
-import {
-  type MutableRefObject,
-  type ReactNode,
-  lazy,
-  memo,
-  Suspense,
-  useEffect,
-  useState,
-} from 'react';
+import { Bell, LifeBuoy, LogOut, Search, Trash2 } from 'lucide-react';
+import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
-import { useProfile } from '../../../features/auth/hooks/useProfileData';
 import { useNotifications } from '../../../features/notifications/hooks/useNotifications';
+import { useProfile } from '../../../features/profile/hooks/useProfileData';
 import {
   useSettingsDialogStore,
   type SettingsTab,
@@ -52,7 +46,6 @@ const NotificationList = lazy(
 
 interface SidebarAccountProps {
   sidebarExpanded: boolean;
-  openRef: MutableRefObject<boolean>;
   /** Opens the global search; the collapsed rail shows it above the bell. */
   onSearch?: () => void;
 }
@@ -71,7 +64,6 @@ const openSettingsDeferred = (tab?: SettingsTab) => {
 // ChatGPT/Gemini account anchor; replaces the removed top-right ProfileButton.
 const SidebarAccount = memo(function SidebarAccount({
   sidebarExpanded,
-  openRef,
   onSearch,
 }: SidebarAccountProps) {
   const user = useAuthStore((s) => s.user);
@@ -104,11 +96,6 @@ const SidebarAccount = memo(function SidebarAccount({
     preloadSettingsTabOnHover(tab, queryClient);
   };
 
-  // Keep the sidebar from collapsing (hover-leave) while either surface is open.
-  useEffect(() => {
-    openRef.current = menuOpen || notifOpen;
-  }, [menuOpen, notifOpen, openRef]);
-
   if (!user) return null;
 
   const displayName = profile?.display_name || '';
@@ -128,6 +115,8 @@ const SidebarAccount = memo(function SidebarAccount({
   const avatarEl = (
     <RobotAvatar
       robotId={avatarRobotId}
+      userId={profile ? user.id : null}
+      imageVersion={profile?.avatar_image ?? null}
       displayName={displayName}
       email={user.email}
       sizePx={28}
@@ -201,6 +190,13 @@ const SidebarAccount = memo(function SidebarAccount({
           <span>Papierkorb</span>
         </Link>
       </DropdownMenuItem>
+      {canRequestFeedback() && (
+        // Deferred like the settings: the closing menu must not take the dialog's focus.
+        <DropdownMenuItem onSelect={() => setTimeout(requestFeedback, 0)}>
+          <LifeBuoy aria-hidden="true" className="size-4" />
+          <span>Support</span>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => openSettingsDeferred()}
         // No tab argument: this entry reopens whichever tab the store last held.

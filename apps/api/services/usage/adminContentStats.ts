@@ -64,6 +64,8 @@ type Segment = (typeof SEGMENTS)[number];
 
 /** Kinds whose subtype is worth a breakdown; the rest carry `''`. */
 const SUBTYPED_KINDS: ReadonlySet<AdminStatsKind> = new Set([
+  'mcp_connections',
+  'mcp_signups',
   'chats',
   'documents',
   'designs',
@@ -84,6 +86,14 @@ const SUBTYPED_KINDS: ReadonlySet<AdminStatsKind> = new Set([
 const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
   active_users: `SELECT (day::timestamp AT TIME ZONE '${TIME_ZONE}') AS ts, '' AS subtype, user_id AS owner FROM user_usage_daily`,
   signups: `SELECT created_at AS ts, '' AS subtype, id AS owner FROM profiles`,
+  // First MCP connection per person, subtype = provider (migration
+  // zz_20261218_mcp_first_connections.sql). No account remembers how it was
+  // created; an account made at most 30 min before its first connection counts
+  // as made for MCP.
+  mcp_connections: `SELECT connected_at AS ts, provider AS subtype, user_id AS owner FROM mcp_first_connections`,
+  mcp_signups: `SELECT p.created_at AS ts, m.provider AS subtype, m.user_id AS owner
+      FROM mcp_first_connections m JOIN profiles p ON p.id = m.user_id
+      WHERE m.connected_at - p.created_at BETWEEN interval '0' AND interval '30 minutes'`,
   // A doc chat (`doc_id`) is created when its side panel opens, with or
   // without a message — it is no chat someone started.
   // Same SQL functions as the counter triggers (zz_20261209e_created_via.sql),
@@ -91,7 +101,11 @@ const LIVE_SOURCES: Record<Exclude<AdminStatsKind, 'notebooks'>, string> = {
   chats: `SELECT created_at AS ts,
       chat_thread_creation_subtype(created_via, doc_id, thread_type) AS subtype,
       user_id AS owner FROM chat_threads`,
-  chat_messages: `SELECT created_at AS ts, '' AS subtype, user_id AS owner FROM chat_messages WHERE role = 'user'`,
+  // Messages a copied chat brought along do not count again, as in the trigger
+  // (zz_20261224_copied_chat_messages.sql).
+  chat_messages: `SELECT m.created_at AS ts, '' AS subtype, m.user_id AS owner
+      FROM chat_messages m JOIN chat_threads t ON t.id = m.thread_id
+      WHERE m.role = 'user' AND NOT chat_message_is_copied(t.created_via, t.created_at, m.created_at)`,
   documents: `SELECT created_at AS ts,
       document_creation_subtype(created_via, document_subtype) AS subtype, created_by AS owner
       FROM collaborative_documents WHERE coalesce(document_subtype, 'docs') <> 'canvas'`,

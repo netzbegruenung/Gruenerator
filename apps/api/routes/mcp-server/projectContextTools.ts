@@ -94,7 +94,7 @@ export function registerProjectContextTool(server: McpServer, userId: string): v
       title: 'Projekt-Kontext laden',
       description:
         'Lädt den Kontext eines Projekts, wie ihn ein Chat im Projekt bekommt: Anweisungen, ' +
-        'Notebooks, Rezepte und Dateien. Rufe es zuerst auf, bevor du in einem Projekt arbeitest. ' +
+        'Notebooks, Rezepte und Dateien. Das ist der Rahmen, den das Projekt für Arbeit darin vorgibt. ' +
         'Nur für Projekte, denen die Person angehört.',
       inputSchema: projectContextInputShape,
       annotations: { readOnlyHint: true, destructiveHint: false, openWorldHint: false },

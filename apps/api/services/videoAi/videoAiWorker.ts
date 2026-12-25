@@ -24,7 +24,7 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { createIntervalWorker } from '../../utils/intervalWorker.js';
 import { createLogger } from '../../utils/logger.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
-import { runWithUsageContext } from '../../utils/usageContext.js';
+import { runWorkerWithUserContexts } from '../ai/modelCostPolicyResolver.js';
 import { createNotification } from '../notifications/NotificationService.js';
 import { getTreeBudget } from '../trees/index.js';
 
@@ -409,9 +409,7 @@ export async function drainVideoAiProjects(
     });
   }, HEARTBEAT_MS);
   try {
-    await runWithUsageContext({ req: { user: { id: row.user_id } }, feature: 'video_ai' }, () =>
-      processClaimed(row, deps)
-    );
+    await runWorkerWithUserContexts(row.user_id, 'video_ai', () => processClaimed(row, deps));
   } catch (error) {
     // Before the release: a tick during it would set claim_at back to now().
     clearInterval(heartbeat);

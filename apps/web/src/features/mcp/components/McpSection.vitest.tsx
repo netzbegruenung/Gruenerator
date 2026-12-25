@@ -192,6 +192,50 @@ describe('McpSection — Microsoft 365', () => {
   });
 });
 
+describe('McpSection — Kalender', () => {
+  it.each([
+    ['google-calendar', 'Google Kalender'],
+    ['microsoft-calendar', 'Outlook-Kalender'],
+  ])('lädt Termine und freie Zeiten für %s', async (provider, title) => {
+    serve([]);
+    const requested = vi.fn<(range: URLSearchParams) => void>();
+    server.use(
+      http.get(`${API}/connections/status`, () =>
+        HttpResponse.json({ providers: [{ provider, connected: true }] })
+      ),
+      http.get(`${API}/connections/${provider}/calendar`, ({ request }) => {
+        requested(new URL(request.url).searchParams);
+        return HttpResponse.json({
+          success: true,
+          events: [
+            {
+              id: 'event-1',
+              title: 'Testtermin',
+              start: '2026-12-14T09:00:00.000Z',
+              end: '2026-12-14T10:00:00.000Z',
+              allDay: false,
+            },
+          ],
+          free: [{ start: '2026-12-14T10:00:00.000Z', end: '2026-12-14T12:00:00.000Z' }],
+        });
+      })
+    );
+    const { user } = renderWithProviders(<McpSection onSuccess={vi.fn()} onError={vi.fn()} />);
+
+    const card = (await screen.findByText(title)).closest('li') as HTMLElement;
+    expect(requested).not.toHaveBeenCalled();
+    await user.click(within(card).getByRole('button', { name: 'Termine und freie Zeiten laden' }));
+
+    expect(await within(card).findByText('Testtermin')).toBeInTheDocument();
+    expect(within(card).getByRole('heading', { name: 'Freie Zeitfenster' })).toBeInTheDocument();
+    const [range] = requested.mock.calls[0];
+    expect(Date.parse(range.get('end') ?? '')).toBeGreaterThan(
+      Date.parse(range.get('start') ?? '')
+    );
+    expect(await axe(card.closest('ul') as HTMLElement)).toHaveNoViolations();
+  });
+});
+
 /**
  * Den Werkzeug-Snapshot schreibt erst ein Verbindungsaufbau. Eine eigene Zeile
  * ohne Anmeldung zeigte deshalb keine Werkzeuge, bis jemand „Testen" klickte,

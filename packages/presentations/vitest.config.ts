@@ -19,6 +19,7 @@ const resolve = {
 export default defineConfig({
   resolve,
   test: {
+    ...(process.env['CI'] ? {} : { maxWorkers: 2 }),
     projects: [
       {
         // Pure-logic lane: the Yjs op layer and the fit ladder. No DOM, fast.

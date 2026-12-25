@@ -62,6 +62,9 @@ export function reportKilledTab(): void {
       const restoresDistinguishable = 'wasDiscarded' in document;
       Sentry.captureMessage('Tab ended without unloading (renderer killed?)', {
         level: background || !restoresDistinguishable ? 'warning' : 'error',
+        // Without a fingerprint GlitchTip groups by the top stack frame, a
+        // minified name that changes with every build: one issue per deploy.
+        fingerprint: ['tab-killed', background ? 'background' : 'foreground'],
         tags: {
           kind: 'tab-killed',
           state: background ? 'background' : 'foreground',

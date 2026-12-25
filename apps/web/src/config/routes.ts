@@ -9,6 +9,7 @@ import {
 } from 'react';
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 
+import { loadCollabDocRoute } from '../features/docs/officeEditors';
 import { CanvasEditorRouteSkeleton } from '../features/image-studio/CanvasEditorRouteSkeleton';
 import { loadCanvasStudioPage } from '../features/image-studio/routeChunks';
 import { type BriefingCardId } from '../features/monitor/briefing/BriefingCard';
@@ -25,7 +26,12 @@ import { withSitesGate } from './sitesGate';
 /**
  * Route configuration interface
  */
-export type LayoutMode = 'default' | 'fullscreen' | 'immersive' | 'noChrome' | 'sidebarOnly';
+/**
+ * `rail`: like `sidebarOnly` (icon rail on desktop, no app header), but without
+ * the floating menu toggle — the page draws its own menu button on phones.
+ */
+export type LayoutMode =
+  'default' | 'fullscreen' | 'immersive' | 'noChrome' | 'sidebarOnly' | 'rail';
 
 export interface RouteConfig {
   path: string;
@@ -57,7 +63,7 @@ const createRedirect = (to: string): FC<Record<string, unknown>> => {
 };
 
 // Redirects for /image-studio/* routes to /studio/*
-const ImageStudioRedirect = lazy(() => Promise.resolve({ default: createRedirect('/studio') }));
+const ImageStudioRedirect = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
 
 // /transfer wurde entfernt (Wolke ist nur noch lesend); alte Links landen auf
 // der Startseite. Verschickte Download-Links (/share/:token) sind nicht betroffen.
@@ -135,10 +141,14 @@ const LegacyRecipeEditorRedirect = lazy(() =>
   Promise.resolve({ default: LegacyRecipeEditorRedirectComponent })
 );
 
-// Redirect legacy /gruppen/:idOrSlug → /projekte/:idOrSlug preserving the param.
+// Redirect legacy /gruppen/:idOrSlug → /projekte/:idOrSlug preserving param and query (`?beitrag=`).
 const LegacyGruppenIdRedirectComponent: FC<Record<string, unknown>> = () => {
   const { idOrSlug } = useParams();
-  return createElement(Navigate, { to: `/projekte/${idOrSlug ?? ''}`, replace: true });
+  const { search } = useLocation();
+  return createElement(Navigate, {
+    to: { pathname: `/projekte/${idOrSlug ?? ''}`, search },
+    replace: true,
+  });
 };
 const LegacyGruppenIdRedirect = lazy(() =>
   Promise.resolve({ default: LegacyGruppenIdRedirectComponent })
@@ -229,7 +239,7 @@ const ImageStudioCategoryTypeRedirect = lazy(() =>
 // live on as Grünerator-Vorlagen. Old links keep working through this redirect.
 export const RetiredStudioCategoryRedirectComponent: FC<Record<string, unknown>> = () => {
   const { category } = useParams();
-  if (category !== 'templates') return createElement(Navigate, { to: '/studio', replace: true });
+  if (category !== 'templates') return createElement(Navigate, { to: '/workplace', replace: true });
   return createElement(Navigate, { to: '/vorlagen', replace: true });
 };
 const RetiredStudioCategoryRedirect = lazy(() =>
@@ -251,7 +261,7 @@ const StickerCanvasPage = lazy(() => import('../features/studio-assets/creator/S
 // Legacy KI routes (/studio/ki, /imagine, /bild-editor) lead to the Studio.
 const ImageStudioKiRedirect = lazy(() =>
   Promise.resolve({
-    default: createRedirect('/studio'),
+    default: createRedirect('/workplace'),
   })
 );
 const ImageStudioKiTypeRedirect = ImageStudioKiRedirect;
@@ -289,8 +299,7 @@ const RegistrationPage = lazy(() => import('../features/auth/pages/RegistrationP
 // Gruppen-Komponente importieren
 const JoinGroupPage = lazy(() => import('../features/groups/pages/JoinGroupPage'));
 
-// Lazy loading für statische Seiten - platform-aware home
-const DesktopHome = lazy(() => import('../components/pages/DesktopHome/DesktopHome'));
+// Lazy loading für statische Seiten
 const Startseite = lazy(() => import('../components/pages/Startseite'));
 const Datenschutz = lazy(
   () => import('../components/pages/Impressum_Datenschutz_Terms/Datenschutz')
@@ -325,7 +334,7 @@ const NotebookEditPage = lazy(() =>
 const DocumentViewPage = lazy(() => import('../features/documents/DocumentViewPage'));
 const Reel = lazy(() => import('../features/subtitler/components/SubtitlerPage'));
 const VideoEditorPage = lazy(() => import('../features/videoeditor/VideoEditorPage'));
-// KI-Schnitt and Parteitage are admin only for now — see adminToolsGate.
+// KI-Schnitt, Parteitage and Meetings are admin only for now — see adminToolsGate.
 const VideoStartPage = lazy(() => import('../features/video/VideoStartPage'));
 const KiSchnittNewPage = lazy(async () => {
   const { default: Page } = await import('../features/video-ai/KiSchnittNewPage');
@@ -341,6 +350,26 @@ const ParteitageListPage = lazy(async () => {
 });
 const ParteitagPage = lazy(async () => {
   const { default: Page } = await import('../features/parteitage/ParteitagPage');
+  return { default: withAdminToolGate(Page) };
+});
+const MeetingsPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/MeetingsPage');
+  return { default: withAdminToolGate(Page) };
+});
+const RecordingPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/RecordingPage');
+  return { default: withAdminToolGate(Page) };
+});
+const EvaluationPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/EvaluationPage');
+  return { default: withAdminToolGate(Page) };
+});
+const MeetingReviewPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/MeetingReviewPage');
+  return { default: withAdminToolGate(Page) };
+});
+const MeetingPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/MeetingPage');
   return { default: withAdminToolGate(Page) };
 });
 const SharedVideoPage = lazy(() => import('../features/subtitler/components/SharedVideoPage'));
@@ -361,6 +390,7 @@ const MobileVoiceAgentPage = lazy(
 
 const MobileEditorPage = lazy(() => import('../pages/MobileEditorPage'));
 const MobileRenderPage = lazy(() => import('../pages/MobileRenderPage'));
+const RenderHostPage = lazy(() => import('../pages/RenderHostPage'));
 
 const ScannerPage = lazy(() => import('../features/scanner/ScannerPage'));
 const ZeichenzaehlerPage = lazy(() => import('../features/zeichenzaehler/ZeichenzaehlerPage'));
@@ -379,16 +409,29 @@ const RecurringTaskBuilderPage = lazy(
 const TrashPage = lazy(() => import('../features/trash/TrashPage'));
 // /start shows Arbeiten first (one-page layout) or mounts it on idle (tabs): fetch its
 // chunk alongside the page instead of after it, which cost a full round trip on phones.
-const WorkplacePage = lazy(() => {
+const StartPage = lazy(() => {
   void import('../features/workplace/tabs/ArbeitenTab');
-  return import('../features/workplace/WorkplacePage');
+  return import('../features/workplace/StartPage');
 });
 const ProjektePage = lazy(() => import('../features/groups/pages/ProjektePage'));
-const OfficeSuiteLandingPage = lazy(() => import('../features/docs/OfficeSuiteLandingPage'));
-// The per-type office overviews are consolidated into the /office hub; keep the
-// old paths as redirects so pinned favourites and search results still resolve.
-const OfficeSuiteRedirect = lazy(() => Promise.resolve({ default: createRedirect('/office') }));
-const StudioPage = lazy(() => import('../features/studio/StudioPage'));
+// Studio and Office are one page, the Workplace. Their old addresses lead there
+// with their `?typ=`, and the former per-type office overviews open it filtered.
+const ToWorkplace = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
+const workplaceOfType = (typ: 'doc' | 'sheet' | 'pres' | 'board') =>
+  lazy(() =>
+    Promise.resolve({
+      default: () =>
+        createElement(Navigate, {
+          to: { pathname: '/workplace', search: `?typ=${typ}` },
+          replace: true,
+        }),
+    })
+  );
+const DocsToWorkplace = workplaceOfType('doc');
+const SheetsToWorkplace = workplaceOfType('sheet');
+const PresentationsToWorkplace = workplaceOfType('pres');
+const BoardsToWorkplace = workplaceOfType('board');
+const WorkplacePage = lazy(() => import('../features/studio/WorkplacePage'));
 const NewSharepicPage = lazy(() => import('../features/studio/NewSharepicPage'));
 const PrintVorlageInstantiatePage = lazy(
   () => import('../features/vorlagen/PrintVorlageInstantiatePage')
@@ -397,9 +440,11 @@ const SharepicVorlageInstantiatePage = lazy(
   () => import('../features/vorlagen/SharepicVorlageInstantiatePage')
 );
 // Legacy /canvas landing now lives at /studio — keep /canvas as a redirect.
-const CanvasToStudioRedirect = lazy(() => Promise.resolve({ default: createRedirect('/studio') }));
+const CanvasToStudioRedirect = lazy(() =>
+  Promise.resolve({ default: createRedirect('/workplace') })
+);
 // Deprecated /imagine and /bild-editor routes → Studio.
-const ImagineRedirect = lazy(() => Promise.resolve({ default: createRedirect('/studio') }));
+const ImagineRedirect = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
 // Die Seite /wissen gibt es nicht mehr: Notebooks findet man im Marktplatz.
 // Ihre alten Pfade (auch /workplace/wissen und /notebooks) leiten dorthin.
 const NotebooksMarketplaceRedirect = lazy(() =>
@@ -407,16 +452,17 @@ const NotebooksMarketplaceRedirect = lazy(() =>
     default: () => createElement(Navigate, { to: '/marktplatz?art=notebooks', replace: true }),
   })
 );
-// Arbeiten ist ein Tab von /start; die früheren Arbeiten-URLs (/workplace,
-// /workplace/arbeiten, /desk) bleiben als Weiterleitung auf diesen Tab bestehen.
+// Arbeiten ist ein Tab von /start; die früheren Arbeiten-URLs (/workplace/arbeiten,
+// /desk) bleiben als Weiterleitung auf diesen Tab bestehen. /workplace selbst ist
+// seit 12/2026 der Workplace (früher Studio und Office).
 const ToArbeitenTab: FC<Record<string, unknown>> = () =>
   createElement(Navigate, {
     to: { pathname: startTabLink('arbeiten'), search: useLocation().search },
     replace: true,
   });
 const ArbeitenRedirect = lazy(() => Promise.resolve({ default: ToArbeitenTab }));
-// The Mediathek is the Studio page now; its old paths keep `?typ=` on the way.
-const MediathekRedirect = lazy(() => Promise.resolve({ default: createRedirect('/studio') }));
+// The Mediathek is the Workplace now; its old paths keep `?typ=` on the way.
+const MediathekRedirect = lazy(() => Promise.resolve({ default: createRedirect('/workplace') }));
 const BoardPage = lazy(() => import('../features/boards/BoardPage'));
 const PublicBoardPage = lazy(() => import('../features/boards/PublicBoardPage'));
 const ExplainablePage = lazy(() => import('../features/explainables/ExplainablePage'));
@@ -425,15 +471,9 @@ const PodcastPage = lazy(() => import('../features/podcasts/PodcastPage'));
 const CollabCanvasStudioPage = lazy(loadCanvasStudioPage);
 const GruenOMatDemoPage = lazy(() => import('../features/gruen-o-mat/GruenOMatDemoPage'));
 const TestsommerPage = lazy(() => import('../features/testsommer/TestsommerPage'));
-// Wrapped is admin only for now — see adminToolsGate.
-const WrappedPage = lazy(async () => {
-  const { default: Page } = await import('../features/wrapped/WrappedPage');
-  return { default: withAdminToolGate(Page) };
-});
-const LvWrappedPage = lazy(async () => {
-  const { default: Page } = await import('../features/wrapped/LvWrappedPage');
-  return { default: withAdminToolGate(Page) };
-});
+const DokuPage = lazy(() => import('../features/desktop/pages/DokuPage'));
+const WrappedPage = lazy(() => import('../features/wrapped/WrappedPage'));
+const LvWrappedPage = lazy(() => import('../features/wrapped/LvWrappedPage'));
 const MonitorBriefingPage = lazy(() => import('../features/monitor/pages/MonitorBriefingPage'));
 const MonitorTopicPage = lazy(() => import('../features/monitor/pages/MonitorTopicPage'));
 const MonitorUmfragenPage = lazy(() => import('../features/monitor/pages/MonitorUmfragenPage'));
@@ -441,7 +481,7 @@ const MonitorTransparenzPage = lazy(
   () => import('../features/monitor/pages/MonitorTransparenzPage')
 );
 const ExperimentsIndexPage = lazy(() => import('../features/experiments/ExperimentsIndexPage'));
-const CollabDocRoute = lazy(() => import('../features/docs/CollabDocRoute'));
+const CollabDocRoute = lazy(loadCollabDocRoute);
 const SitesEditPage = lazy(async () => {
   const { default: Page } = await import('../features/sites/SitesEditPage');
   return { default: withSitesGate(Page) };
@@ -475,15 +515,16 @@ export const GrueneratorenBundle = {
   Chat: ChatPage,
   MobileEditor: MobileEditorPage,
   MobileRender: MobileRenderPage,
+  RenderHost: RenderHostPage,
   Scanner: ScannerPage,
 } as const;
 
 // Route Konfigurationen
 const standardRoutes: RouteConfig[] = [
-  // Desktop app always shows DesktopHome dashboard; web redirects auth'd users to
-  // their start surface (/start or /workplace)
+  // The desktop app has no marketing page: it opens on the Workplace, which asks
+  // guests to log in. On the web, HomeRedirect sends auth'd users to /start.
   isDesktopApp()
-    ? { path: '/', component: DesktopHome }
+    ? { path: '/', component: ToWorkplace }
     : {
         path: '/',
         component: Startseite,
@@ -513,9 +554,9 @@ const standardRoutes: RouteConfig[] = [
   // Chat und Arbeiten sind zwei Tabs einer Seite: ein Route-Eintrag mit
   // optionalem Tab-Segment, damit der Wechsel nichts neu mountet und trotzdem
   // in der History steht. sidebarOnly hält die Leiste an ihrem Platz.
-  { path: '/start/:tab?', title: 'Start', component: WorkplacePage, layoutMode: 'sidebarOnly' },
+  { path: '/start/:tab?', title: 'Start', component: StartPage, layoutMode: 'sidebarOnly' },
   // URLs sind F0: die alten Arbeiten-Pfade leiten dauerhaft auf den Tab.
-  { path: '/workplace', title: 'Arbeitsbereich', component: ArbeitenRedirect },
+  { path: '/workplace', title: 'Workplace', component: WorkplacePage, layoutMode: 'sidebarOnly' },
   { path: '/workplace/arbeiten', title: 'Arbeiten', component: ArbeitenRedirect },
   // Guided agent creator (default entry: AI brief → pre-filled wizard) + form
   // editor. Available to everyone via SHOW_AGENT_CREATOR; `/agents/:slug` below
@@ -576,7 +617,8 @@ const standardRoutes: RouteConfig[] = [
     component: lazy(() => Promise.resolve({ default: createRedirect('/marktplatz') })),
   },
   { path: '/projekte', title: 'Projekte', component: ProjektePage, layoutMode: 'sidebarOnly' },
-  { path: '/projekte/:idOrSlug', component: ProjektePage },
+  // Kein App-Kopf: die Seite bringt ihre eigene Kopfleiste mit (samt Menüknopf auf dem Handy).
+  { path: '/projekte/:idOrSlug', component: ProjektePage, layoutMode: 'rail' },
   // Legacy /gruppen* → /projekte* (Spaces/Gruppen renamed to Projekte). Keep
   // redirects so pinned favourites and shared links still resolve.
   {
@@ -890,15 +932,9 @@ const standardRoutes: RouteConfig[] = [
   // Auth-Routen (only components still used after Authentic integration)
   // noChrome so /login can be the same full-bleed hero as the start page —
   // required-mode LoginPage (shown as an overlay on other routes) is
-  // unaffected, since it isn't reached via this path. Desktop keeps the
-  // default layout (same as every other in-app screen): noChrome skips
-  // PageLayout's isDesktop branch entirely, and DesktopTitlebar is the only
-  // source of the frameless Tauri window's drag region and minimize/maximize/
-  // close controls on Windows — /login is reachable from inside the
-  // desktop shell itself (sidebar "Anmelden" link, dead-session redirect).
-  isDesktopApp()
-    ? { path: '/login', component: LoginPage, public: true }
-    : { path: '/login', component: LoginPage, public: true, layoutMode: 'noChrome' as const },
+  // unaffected, since it isn't reached via this path. The page brings its own
+  // window controls for the frameless desktop window on Windows.
+  { path: '/login', component: LoginPage, public: true, layoutMode: 'noChrome' as const },
   // OAuth consent for the MCP authorization server (authorize guarantees a session)
   { path: '/oauth/consent', component: OAuthConsentPage, layoutMode: 'noChrome' },
   { path: '/register', title: 'Registrierung', component: RegistrationPage, public: true },
@@ -942,7 +978,7 @@ const standardRoutes: RouteConfig[] = [
     layoutMode: 'sidebarOnly',
   },
   { path: '/voice-agent', component: VoiceAgentPage, layoutMode: 'noChrome' },
-  // Apps & Connect Page
+  // Apps page (mobile apps)
   { path: '/apps', title: 'Apps', component: AppsPage },
   // Public target of the app-download QR codes: phones go to their store, others to /apps.
   { path: '/app', component: AppDownloadRedirect, public: true, layoutMode: 'noChrome' as const },
@@ -960,11 +996,10 @@ const standardRoutes: RouteConfig[] = [
   { path: '/bild-editor', component: ImagineRedirect },
   { path: '/imagine', component: ImagineRedirect },
   { path: '/imagine/:type', component: ImagineRedirect },
-  // "/studio": the Studio — creation tiles and the Mediathek on one page. The
-  // literal /studio/* routes below must stay ahead of /studio/:category, which
-  // only redirects links into the retired template wizard. /canvas redirects
-  // here for back-compat.
-  { path: '/studio', title: 'Studio', component: StudioPage, layoutMode: 'sidebarOnly' },
+  // "/studio" was the Studio; it is the Workplace now. The literal /studio/* routes
+  // below (editors and tools) stay and must stay ahead of /studio/:category, which
+  // only redirects links into the retired template wizard. /canvas redirects too.
+  { path: '/studio', component: ToWorkplace },
   { path: '/canvas', component: CanvasToStudioRedirect },
   { path: '/studio/bild', component: ToChatRedirect },
   {
@@ -1024,6 +1059,22 @@ const standardRoutes: RouteConfig[] = [
     component: ParteitagPage,
     layoutMode: 'default',
   },
+  { path: '/meetings', title: 'Meetings', component: MeetingsPage, layoutMode: 'sidebarOnly' },
+  // Literal segments before /meetings/:slug; a slug always ends in its suffix.
+  {
+    path: '/meetings/aufnahme',
+    title: 'Meeting aufnehmen',
+    component: RecordingPage,
+    layoutMode: 'rail',
+  },
+  {
+    path: '/meetings/auswertung/:recordingId',
+    title: 'Auswertung',
+    component: EvaluationPage,
+    layoutMode: 'rail',
+  },
+  { path: '/meetings/:slug/pruefen', component: MeetingReviewPage, layoutMode: 'rail' },
+  { path: '/meetings/:slug', component: MeetingPage, layoutMode: 'rail' },
   { path: '/studio/gallery', title: 'Galerie', component: MediathekRedirect },
   // Collaborative canvas — must come before /studio/:category so the literal
   // "canvas" segment matches first instead of being interpreted as a category.
@@ -1059,40 +1110,57 @@ const standardRoutes: RouteConfig[] = [
   { path: '/studio/:category', component: RetiredStudioCategoryRedirect },
   { path: '/studio/:category/:type', component: RetiredStudioCategoryRedirect },
   // Pages Feature Routes
-  // Combined office overview still lives in the workplace "Arbeiten" tab; each
-  // type also has a dedicated, type-scoped landing page below. The editors stay.
-  {
-    path: '/office',
-    title: 'Office',
-    component: OfficeSuiteLandingPage,
-    layoutMode: 'sidebarOnly',
-  },
+  // The Office start page is part of the Workplace now; its editors stay here.
+  { path: '/office', component: ToWorkplace },
   // Dispatches to the BlockNote or Univer editor by document_subtype. Public so
   // a shared link reaches guests: the backend and the editors gate access.
-  { path: '/office/:id', component: CollabDocRoute, layoutMode: 'immersive', public: true },
-  // Former type-scoped overviews now redirect to the unified /office hub. Static
+  { path: '/office/:id', component: CollabDocRoute, layoutMode: 'rail', public: true },
+  // Former type-scoped overviews open the Workplace filtered to their type. Static
   // paths precede their `:id` siblings so the redirect wins over the editor route.
-  { path: '/docs', title: 'Dokumente', component: OfficeSuiteRedirect },
+  { path: '/docs', component: DocsToWorkplace },
   { path: '/docs/:id', component: DocumentToOfficeRedirect, public: true },
-  { path: '/sheets', title: 'Tabellen', component: OfficeSuiteRedirect },
-  { path: '/presentations', title: 'Präsentationen', component: OfficeSuiteRedirect },
-  { path: '/boards', title: 'Boards', component: OfficeSuiteRedirect },
+  { path: '/sheets', component: SheetsToWorkplace },
+  { path: '/presentations', component: PresentationsToWorkplace },
+  { path: '/boards', component: BoardsToWorkplace },
   { path: '/boards/public/:id', component: PublicBoardPage, layoutMode: 'noChrome', public: true },
   { path: '/boards/:id', component: BoardPage, layoutMode: 'sidebarOnly' },
   // Sites Feature Routes — embedded candidate site builder
   { path: '/sites', title: 'Sites', component: SitesEditPage, layoutMode: 'sidebarOnly' },
-  { path: '/sites/:handle', component: SitesEditPage, layoutMode: 'immersive' },
+  // The creator keeps the sidebar; only the editor goes full screen.
+  { path: '/sites/erstellen', component: SitesEditPage, layoutMode: 'sidebarOnly' },
+  // Only the creator's phone, for the app's native creator (it embeds this page).
+  { path: '/sites/erstellen/vorschau', component: SitesEditPage, layoutMode: 'noChrome' },
+  // `chatbots` is a reserved site handle: the Chatbot editor, before `/sites/:handle/*`.
+  { path: '/sites/chatbots/:slug', component: SitesEditPage, layoutMode: 'sidebarOnly' },
+  // One route for the site and its blog (`blog`, `blog/<postId>`): switching between them keeps
+  // the editor mounted, so its draft session and open panel survive the move.
+  { path: '/sites/:handle/*', component: SitesEditPage, layoutMode: 'immersive' },
   { path: '/sites/login', component: SitesLegacyRedirect, layoutMode: 'immersive', public: true },
   { path: '/sites/demo', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
   { path: '/sites/edit', component: SitesLegacyRedirect, layoutMode: 'sidebarOnly' },
   { path: '*', component: NotFound, public: true },
 ];
 
+// The docs as a tab of the desktop app; on the web their links open a browser tab.
+if (isDesktopApp()) {
+  standardRoutes.push({ path: '/doku/*', component: DokuPage, public: true });
+}
+
 // Mobile editor is noChrome — added as standard route
 standardRoutes.push({
   path: '/mobile-editor',
   component: GrueneratorenBundle.MobileEditor,
   layoutMode: 'noChrome',
+});
+
+// The server's sharepic renderer (services/canvas-render drives it headless).
+// Public: the page loads nothing of its own; the images of a job load with the
+// rights of the person it renders for, via the token the service attaches.
+standardRoutes.push({
+  path: '/render-host',
+  component: GrueneratorenBundle.RenderHost,
+  layoutMode: 'noChrome',
+  public: true,
 });
 
 // Offscreen sharepic renderer for the app's hidden WebView. Deliberately NOT

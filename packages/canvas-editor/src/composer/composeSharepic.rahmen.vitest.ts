@@ -43,7 +43,7 @@ describe('composeSharepic — carousel frame', () => {
       const first = composeSharepic(spec, options).slides[0]!;
       const weiter = first.additionalTexts.find((t) => t.id === 'sc-weiter')!;
       const label = first.additionalTexts.find((t) => t.id === 'sc-ki-label')!;
-      expect(weiter.text.replace(/\n/g, ' ')).toBe('Wie stoppen wir das? Die Antwort →');
+      expect(weiter.text.replace(/\n/g, ' ')).toBe('Wie stoppen wir das? Die Antwort');
       expect(weiter.x + weiter.width).toBeLessThan(WIDTH);
       expect(weiter.x).toBeGreaterThan(label.x + label.width);
     }

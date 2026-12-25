@@ -4,7 +4,7 @@ import { getIcon, getIconById as getIconFromRegistry } from '../../../config/ico
 import { START_PATH, startTabPath } from '../../../utils/startpage';
 
 import type { BadgeType } from '../../common/StatusBadge';
-import type { JSX, ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import type { IconType } from 'react-icons';
 
 import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
@@ -12,9 +12,10 @@ import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
 export interface MenuFlags {
   isAustrian?: boolean;
   canSeeSites?: boolean;
+  canSeeMeetings?: boolean;
   /** The start-page setting: its tab is the bare `/start`, the other one `/start/<tab>`. */
   home?: StartPage;
-  /** The one-page start layout: Workplace takes the Grünerator mark, Chat has no entry. */
+  /** The one-page start layout: Start takes the Grünerator mark, Chat has no entry. */
   combined?: boolean;
 }
 
@@ -40,13 +41,6 @@ export interface MenuItemType {
   activeQuery?: Record<string, string>;
 }
 
-// Menu section type definition
-export interface MenuSection {
-  title: string;
-  icon?: IconType | ComponentType;
-  items: MenuItemType[];
-}
-
 // Direct menu items result type
 export type DirectMenuItemsResult = Record<string, MenuItemType>;
 
@@ -56,12 +50,13 @@ export const GLOBAL_SEARCH_ITEM_ID = 'globalSearch';
 // Direkte Menüpunkte ohne Dropdown
 export const getDirectMenuItems = ({
   canSeeSites = false,
+  canSeeMeetings = false,
   home = 'chat',
   combined = false,
 }: MenuFlags = {}): DirectMenuItemsResult => {
   const items: DirectMenuItemsResult = {};
 
-  // Chat and Workplace are the two views of `/start` (formerly tabs at the top).
+  // Chat and Start are the two views of `/start` (formerly tabs at the top).
   // The start-page view also owns `/` and the bare `/start`.
   const homeAliases = (tab: StartPage) => (tab === home ? ['/', START_PATH] : []);
   items.startseite = {
@@ -76,14 +71,16 @@ export const getDirectMenuItems = ({
   items.workplace = {
     id: 'workplace',
     path: startTabPath('arbeiten', home),
-    title: 'Workplace',
-    description: 'Erstellen, Dokumente & Medien',
-    icon: getIcon('navigation', combined ? 'home' : 'workplace'),
+    // Id `workplace` is F1 (pinned layouts); the page it opens is the Arbeiten tab
+    // of /start. „Workplace" names /workplace since 12/2026, so this entry is „Start".
+    title: 'Start',
+    description: 'Begrüßung, Zuletzt & dein Office',
+    icon: getIcon('navigation', combined ? 'home' : 'desk'),
     exactActivePaths: ['/start/arbeiten', ...homeAliases('arbeiten')],
   };
 
   // No `path`: the sidebar opens the global search palette instead of
-  // navigating. Consumers that render nav targets (DesktopHome, featureIndex)
+  // navigating. Consumers that render nav targets (featureIndex)
   // already skip path-less entries.
   items.globalSearch = {
     id: GLOBAL_SEARCH_ITEM_ID,
@@ -112,6 +109,17 @@ export const getDirectMenuItems = ({
     };
   }
 
+  if (canSeeMeetings) {
+    items.meetings = {
+      id: 'meetings',
+      path: '/meetings',
+      title: 'Meetings',
+      description: 'Gespräche aufnehmen und nachlesen',
+      icon: getIcon('navigation', 'meetings'),
+      activePaths: ['/meetings'],
+    };
+  }
+
   return items;
 };
 
@@ -125,8 +133,8 @@ export const getFooterLinks = (): MenuItemType[] => [
   {
     id: 'apps',
     path: '/apps',
-    title: 'Apps & Connect',
-    description: 'Apps und KI-Chat-Integration',
+    title: 'Apps',
+    description: 'Der Grünerator fürs Handy',
   },
   {
     id: 'support',
@@ -136,54 +144,6 @@ export const getFooterLinks = (): MenuItemType[] => [
   },
 ];
 
-// Gemeinsame Komponente für Menüeinträge
-export interface MenuItemProps {
-  item: {
-    id?: string;
-    path: string;
-    title: string;
-    description: string;
-    icon?: IconType | ComponentType | null;
-  };
-}
-
-export const handleMenuInteraction = (
-  event: React.KeyboardEvent | React.MouseEvent,
-  type: 'keydown' | 'click',
-  callback: () => void
-) => {
-  if (
-    type === 'click' ||
-    (event as React.KeyboardEvent).key === 'Enter' ||
-    (event as React.KeyboardEvent).key === ' '
-  ) {
-    event.preventDefault();
-    callback();
-  }
-};
-
 export const getIconById = (id: string) => {
   return getIconFromRegistry(id);
 };
-
-export const menuStyles = {
-  menuItem: 'menu-item-content',
-  icon: 'menu-item-icon',
-  header: 'menu-item-header',
-  title: 'menu-item-title',
-  description: 'menu-item-description',
-  dropdownContent: {
-    base: 'header-dropdown-content',
-    show: 'show',
-  },
-};
-
-export const MenuItem = ({ item }: MenuItemProps): JSX.Element => (
-  <div className="menu-item-content">
-    <div className="menu-item-icon">{item.icon && <item.icon aria-hidden="true" />}</div>
-    <div className="menu-item-header">
-      <h4 className="menu-item-title">{item.title}</h4>
-      <p className="menu-item-description">{item.description}</p>
-    </div>
-  </div>
-);

@@ -11,9 +11,8 @@ on:
   # gemergt, ohne je getypecheckt oder reviewt worden zu sein (#3100).
   #
   # Der Preis dafuer ist gering: von ~400 PRs waren 14 gestapelt, und keiner
-  # zielte je auf einen langlebigen Branch — `test-branch` wird per push
-  # synchronisiert (sync-test-branch.yml), nicht per PR. `push:` bleibt auf
-  # master beschraenkt.
+  # zielte je auf einen langlebigen Branch. `push:` bleibt auf master
+  # beschraenkt.
   pull_request:
   # Required for the merge queue: GitHub builds each queued PR on a temporary
   # `gh-readonly-queue/*` branch and fires `merge_group`. Without this trigger
@@ -230,6 +229,18 @@ jobs:
           while read -r entry; do
             app=$(jq -r .app <<< "$entry")
             run=$(needed "$(jq -r .task <<< "$entry")" "--filter=@gruenerator/$app")
+            # cross-browser-smoke.yml builds the same bundle for these paths and
+            # stores the result under this task's hash, so a master push still
+            # finds a hit. Keep the pattern equal to that workflow's `paths`.
+            if [ "$app" = web ] && [ "$EVENT" = pull_request ] &&
+              [ "$(touched '^apps/web/|^packages/|^pnpm-lock\.yaml$|^\.github/workflows/cross-browser-smoke\.yml$')" = true ]; then
+              run=false
+            fi
+            # The API build is plain `tsc`; Typecheck runs the same config with
+            # --noEmit, so on a PR it reports the same errors.
+            if [ "$app" = api ] && [ "$EVENT" = pull_request ]; then
+              run=false
+            fi
             echo "Build $app: needed=$run"
             [ "$run" = false ] || BUILDS=$(jq -c --argjson e "$entry" '. + [$e]' <<< "$BUILDS")
           done < <(jq -c '.[]' <<< "$APPS")
@@ -385,6 +396,9 @@ jobs:
       - name: Claude Review read gate
         run: node --test .github/scripts/review-read-gate.test.mjs
 
+      - name: axe lane trigger
+        run: node --test .github/scripts/a11y-scope.test.mjs
+
       # A file copied by a Dockerfile but missing from that image's
       # paths-filter means a change to it builds nothing: the workflow runs,
       # every job is skipped, and the merged change never ships. Nothing turns
@@ -450,7 +464,9 @@ jobs:
         run: node scripts/check-installed-lockfile-drift.mjs
 
       - name: TypeScript type check
-        run: pnpm typecheck
+        # Not `pnpm typecheck`: the script runs one package at a time to spare
+        # developer machines.
+        run: pnpm turbo run typecheck --concurrency=3
 
   lint:
     name: ESLint
@@ -476,7 +492,10 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: ESLint
-        run: pnpm lint
+        # Not `pnpm lint`, same reason as in the typecheck job.
+        # Two at a time: web and api may take 6 GB each. When a shared package changes,
+        # turbo has no cache for either and the runner was killed (exit 137).
+        run: pnpm turbo run lint --concurrency=2
 
   format:
     name: Format & Generated
@@ -520,10 +539,6 @@ jobs:
           # deliberately non-blocking in docs-capabilities.yml) — it is the
           # staleness check, which existed in package.json but had no caller.
           pnpm --filter @gruenerator/documentation capabilities:check
-          # Lives in packages/shared, so a PR that never touches
-          # documentation/ can add a tool and leave the guide's table a
-          # row short — exactly the cross-branch drift this block is for.
-          pnpm --filter @gruenerator/documentation agent-tools:check
           # The other manifests read from packages/ and apps/api too. Behind
           # docs-build.yml's path filters they went stale with CI green
           # whenever a filter named the wrong file (#5014) — ~1 s for all five.

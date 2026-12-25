@@ -1,6 +1,6 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { safeHref } from '../../model/links.js';
 import {
+  blockField,
   CONTAINER,
   editableText,
   itemField,
@@ -31,22 +31,32 @@ export function ActionsSection({
   const { anchor, block } = place;
   const actions = block.items;
   const listField = `blocks.${block.id}`;
+  const titleField = blockField(block, 'title');
+  const title = block.title?.trim() || copy.actionsHeading;
 
   return (
     <Section ctx={ctx} place={place} className="site:py-section">
       <div className={CONTAINER}>
         <div className="site:mb-8 site:sm:mb-14">
-          <SectionHeading id={`${anchor}-titel`}>{copy.actionsHeading}</SectionHeading>
+          <SectionHeading
+            id={`${anchor}-titel`}
+            // Only the editor marks the field: the public page stays as it was.
+            {...(ctx.edit ? { field: titleField } : {})}
+            bar={block.headingBar}
+          >
+            {editableText(ctx, titleField, copy.actionsHeading, title)}
+          </SectionHeading>
         </div>
         {actions.length === 0 ? (
           <Placeholder field={listField} text={copy.emptyActions} mode={ctx.mode} />
         ) : (
           <ul
             data-field={listField}
-            className="site:grid site:gap-8 site:sm:grid-cols-3 site:sm:gap-14"
+            className={`site:grid site:gap-8 ${block.columns === 2 ? 'site:sm:grid-cols-2' : 'site:sm:grid-cols-3'} site:sm:gap-14`}
           >
             {actions.map((action) => {
-              const safe = safeHref(action.link);
+              const resolved = ctx.resolveLink(action.link);
+              const safe = resolved?.href ?? null;
               // While editing, the tile is no link: its stretched ::after would take every click
               // meant for the text. The link itself is edited in the section form.
               const href =
@@ -70,7 +80,7 @@ export function ActionsSection({
                 >
                   <SiteImage
                     url={action.imageUrl}
-                    slot="tile"
+                    slot={block.columns === 2 ? 'tileHalf' : 'tile'}
                     field={itemField(block, action.id, 'imageUrl')}
                     focus={action.imageFocus}
                     className="site:absolute site:inset-0 site:-z-10 site:after:absolute site:after:inset-0 site:after:bg-[rgb(0_0_0/0.45)] site:motion-safe:[&_img]:transition-transform site:motion-safe:[&_img]:duration-500 site:motion-safe:group-has-[a:hover]/tile:[&_img]:scale-105"
@@ -80,6 +90,7 @@ export function ActionsSection({
                       {href ? (
                         <a
                           href={href}
+                          {...(resolved?.pageId ? { 'data-site-page': resolved.pageId } : {})}
                           data-field={itemField(block, action.id, 'link')}
                           className={TILE_LINK}
                         >

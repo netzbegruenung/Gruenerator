@@ -24,7 +24,18 @@ import {
 } from '@gruenerator/contracts';
 import { getLandesverbandHubsByIds, landesverbandIdsForRoles } from '@gruenerator/shared/agents';
 import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
-import { Button, Input, Switch, Textarea, useAnnouncement } from '@gruenerator/ui';
+import {
+  Button,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+  Textarea,
+  useAnnouncement,
+} from '@gruenerator/ui';
 import { lazy, Suspense, useState, type ReactNode } from 'react';
 import { FiBookOpen, FiChevronRight, FiFolder, FiLayers } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
@@ -35,6 +46,7 @@ import SettingsSection from '../components/SettingsSection';
 import { useSettingsDialogStore } from '../settingsDialogStore';
 
 import NotebookPrioritiesSection from './NotebookPrioritiesSection';
+import ReisekostenVorgabeEditor from './ReisekostenVorgabeEditor';
 
 import { CURRENT_INSTANCE } from '@/config/instance';
 import {
@@ -53,6 +65,7 @@ import {
   useUpdateLandesverbandSituation,
 } from '@/features/landesverband-admin/hooks/useLandesverbandAdmin';
 import { getNotebookById } from '@/features/notebook/config/notebooksConfig';
+import { useVorgaben } from '@/features/reisekosten/vorgaben';
 import { useSetUserDefault, useUserDefault } from '@/features/user-defaults/userDefaultsQueries';
 
 /** Die Landesverbände, die diese Person ausdrücklich verwaltet — ohne den
@@ -390,19 +403,22 @@ function AudienceSelect({
   disabled?: boolean;
 }) {
   return (
-    <select
-      aria-label={label}
-      className="h-8 rounded-md border border-grey-300 bg-background px-2 text-xs dark:border-grey-700"
+    <Select
       value={value}
       disabled={disabled}
-      onChange={(e) => onChange(e.target.value as LandesverbandAudience)}
+      onValueChange={(next) => onChange(next as LandesverbandAudience)}
     >
-      {(Object.keys(AUDIENCE_LABEL) as LandesverbandAudience[]).map((key) => (
-        <option key={key} value={key}>
-          {AUDIENCE_LABEL[key]}
-        </option>
-      ))}
-    </select>
+      <SelectTrigger size="sm" aria-label={label}>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {(Object.keys(AUDIENCE_LABEL) as LandesverbandAudience[]).map((key) => (
+          <SelectItem key={key} value={key}>
+            {AUDIENCE_LABEL[key]}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   );
 }
 
@@ -731,19 +747,20 @@ function RecipesSection({ lvId, lvName }: { lvId: string; lvName: string }) {
           title="Allgemeines Rezept ergänzen"
           description="Etwa Vorgaben für die allgemeine Pressemitteilung."
         >
-          <select
-            aria-label="Allgemeines Rezept wählen"
-            className="h-9 max-w-64 rounded-md border border-grey-300 bg-background px-2 text-sm dark:border-grey-700"
-            value=""
-            onChange={(e) => e.target.value && setExtra([...extra, e.target.value])}
-          >
-            <option value="">Rezept wählen …</option>
-            {others.map((s) => (
-              <option key={s.mention} value={s.mention}>
-                {s.title}
-              </option>
-            ))}
-          </select>
+          {/* Ein Auswählen ergänzt die Liste; der Wert bleibt leer, damit das Feld
+              danach wieder „Rezept wählen …" zeigt. */}
+          <Select value="" onValueChange={(mention) => setExtra([...extra, mention])}>
+            <SelectTrigger aria-label="Allgemeines Rezept wählen" className="w-64 max-w-full">
+              <SelectValue placeholder="Rezept wählen …" />
+            </SelectTrigger>
+            <SelectContent>
+              {others.map((s) => (
+                <SelectItem key={s.mention} value={s.mention}>
+                  {s.title}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </SettingsRowLayout>
       )}
     </SettingsSection>
@@ -879,6 +896,34 @@ function MembersSection({ lvId }: { lvId: string }) {
   );
 }
 
+// ─── Reisekosten-Formular ───────────────────────────────────────────────────
+
+function ReisekostenFormularSection({ lvId, lvName }: { lvId: string; lvName: string }) {
+  const { data, isPending, isError } = useVorgaben(lvId);
+  return (
+    <SettingsSection
+      title="Reisekosten-Formular"
+      description={`Das Formular und die Sätze für Reisekostenabrechnungen aller in ${lvName}.`}
+      aside={
+        <span className="rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
+          Experimentell
+        </span>
+      }
+    >
+      {isPending && <p className="m-0 py-3.5 text-sm text-grey-500">Lädt …</p>}
+      {isError && <ErrorLine>Das Formular konnte nicht geladen werden.</ErrorLine>}
+      {data && (
+        <ReisekostenVorgabeEditor
+          ebene="gliederung"
+          gliederungOverride={lvId}
+          vorgabe={data.landesverband}
+          titel={`Für alle in ${lvName} hinterlegen`}
+        />
+      )}
+    </SettingsSection>
+  );
+}
+
 // ─── Reiter ─────────────────────────────────────────────────────────────────
 
 export default function LandesverbandTab() {
@@ -902,6 +947,7 @@ export default function LandesverbandTab() {
           <NotebookPrioritiesSection lvId={adminScope.id} />
           <RecipesSection lvId={adminScope.id} lvName={adminScope.name} />
           <SharesSection lvId={adminScope.id} lvName={adminScope.name} />
+          <ReisekostenFormularSection lvId={adminScope.id} lvName={adminScope.name} />
           <MembersSection lvId={adminScope.id} />
         </>
       )}

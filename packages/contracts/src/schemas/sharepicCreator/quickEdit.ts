@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { sharepicSizeSchema } from './enums.js';
 import { SHAREPIC_ITEM_LABELS, type SharepicItem } from './items.js';
 import { accentLines } from './primitives.js';
 import { isSharepicSceneRef, isSharepicVorlageRef } from './refs.js';
@@ -8,7 +9,7 @@ import { sharepicSpecSchema, type SharepicSpec } from './spec.js';
 
 /**
  * Quick edit of a chat creator sharepic („Text bearbeiten“, „Hintergrund
- * tauschen“): no model, the person types the words. The client sends what
+ * tauschen“, „Größe ändern“): no model, the person types the words. The client sends what
  * changed; the server applies it to the persisted spec and validates the
  * result against the spec schema, so a limit that holds for a draft holds
  * here too.
@@ -25,10 +26,15 @@ export const sharepicQuickEditBodySchema = z
       .optional(),
     /** A stock-photo query the server resolves; the client never sends a photo URL. */
     background: z.object({ query: z.string().trim().min(2).max(100) }).optional(),
+    /** Another size for the whole sharepic; set, not redrafted, like `edit_sharepic.groesse`. */
+    size: sharepicSizeSchema.optional(),
   })
-  .refine((body) => body.texts !== undefined || body.background !== undefined, {
-    message: 'Mindestens eine Änderung nötig',
-  });
+  .refine(
+    (body) => body.texts !== undefined || body.background !== undefined || body.size !== undefined,
+    {
+      message: 'Mindestens eine Änderung nötig',
+    }
+  );
 export type SharepicQuickEditBody = z.infer<typeof sharepicQuickEditBodySchema>;
 
 /** The saved sharepic: the client renders its new props from this. */
@@ -37,6 +43,11 @@ export const sharepicQuickEditResponseSchema = z.object({
   attributions: z.array(sharepicPhotoAttributionSchema.nullable()),
   /** The variant had been opened in the editor; that canvas no longer follows it. */
   editorChangesDropped: z.literal(true).optional(),
+  /**
+   * The canvas the variant is saved as, which the editor left alone: it follows
+   * the edit once the browser saves the edited sharepic into it (#6572).
+   */
+  followingCanvasId: z.string().optional(),
 });
 export type SharepicQuickEditResponse = z.infer<typeof sharepicQuickEditResponseSchema>;
 

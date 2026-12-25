@@ -17,7 +17,8 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
 }));
 
 const { HocuspocusInternalError } = await import('../collab/hocuspocusInternal.js');
-const { addBoardCards, updateBoardCard, BoardCardError } = await import('./boardLiveWrites.js');
+const { addBoardCards, addWhiteboardNotes, applyBoardLiveOps, updateBoardCard, BoardCardError } =
+  await import('./boardLiveWrites.js');
 
 beforeEach(() => {
   hocuspocusInternal.mockReset();
@@ -117,5 +118,68 @@ describe('updateBoardCard', () => {
     );
     const err = await updateBoardCard('b1', 'r1', { title: 'T' }).catch((e: unknown) => e);
     expect(err).not.toBeInstanceOf(BoardCardError);
+  });
+});
+
+describe('applyBoardLiveOps', () => {
+  it('posts the ops with the user and answers the notes', async () => {
+    hocuspocusInternal.mockResolvedValue({
+      ok: true,
+      results: [{ op: 'add_column', note: 'Spalte „A" angelegt.', id: 's-a' }],
+    });
+    const out = await applyBoardLiveOps('b1', [{ op: 'add_column', name: 'A' }], 'u1');
+    expect(out).toEqual([{ op: 'add_column', note: 'Spalte „A" angelegt.', id: 's-a' }]);
+    expect(hocuspocusInternal).toHaveBeenCalledWith('POST', '/internal/board/b1/ops', {
+      ops: [{ op: 'add_column', name: 'A' }],
+      userId: 'u1',
+    });
+  });
+
+  it('turns a refused list into a refusal for the person', async () => {
+    hocuspocusInternal.mockRejectedValue(
+      new HocuspocusInternalError('POST', '/x', 422, {
+        code: 'unknown_card',
+        error: 'Karte x nicht gefunden.',
+      })
+    );
+    const err = await applyBoardLiveOps('b1', [{ op: 'add_column', name: 'A' }], 'u1').catch(
+      (e: unknown) => e
+    );
+    expect(err).toBeInstanceOf(BoardCardError);
+    expect((err as InstanceType<typeof BoardCardError>).refusal).toBe('Karte x nicht gefunden.');
+  });
+
+  it('delete_card clears the due-date mirror of the deleted card', async () => {
+    hocuspocusInternal.mockResolvedValue({
+      ok: true,
+      results: [{ op: 'delete_card', note: 'Karte „A" gelöscht.', id: 'r1' }],
+    });
+    await applyBoardLiveOps('b1', [{ op: 'delete_card', cardId: 'r1' }], 'u1');
+    expect(syncCardDueDateMirror).toHaveBeenCalledWith(expect.anything(), 'b1', 'r1', null);
+  });
+});
+
+describe('addWhiteboardNotes', () => {
+  it('posts the notes to the whiteboard route and answers the ids', async () => {
+    hocuspocusInternal.mockResolvedValue({ ok: true, ids: ['n1', 'n2'] });
+    const ids = await addWhiteboardNotes('b1', [{ text: 'A' }, { text: 'B', color: 'pink' }]);
+    expect(ids).toEqual(['n1', 'n2']);
+    expect(hocuspocusInternal).toHaveBeenCalledWith('POST', '/internal/board/b1/whiteboard-notes', {
+      notes: [{ text: 'A' }, { text: 'B', color: 'pink' }],
+    });
+  });
+
+  it('turns a never-opened whiteboard into a refusal for the person', async () => {
+    hocuspocusInternal.mockRejectedValue(
+      new HocuspocusInternalError('POST', '/x', 422, {
+        error: 'Das Whiteboard wurde noch nie geöffnet.',
+        code: 'WHITEBOARD_NOT_INITIALIZED',
+      })
+    );
+    const err = await addWhiteboardNotes('b1', [{ text: 'A' }]).catch((e: unknown) => e);
+    expect(err).toBeInstanceOf(BoardCardError);
+    expect((err as InstanceType<typeof BoardCardError>).refusal).toBe(
+      'Das Whiteboard wurde noch nie geöffnet.'
+    );
   });
 });

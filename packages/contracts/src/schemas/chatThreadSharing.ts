@@ -62,6 +62,12 @@ export const resolveSharedThreadResponseSchema = z.object({
 });
 export type ResolveSharedThreadResponse = z.infer<typeof resolveSharedThreadResponseSchema>;
 
+export const forkThreadBodySchema = z.object({
+  /** Copy the conversation up to and including this message (additive, 12/2026). */
+  upToMessageId: z.string().uuid().optional(),
+});
+export type ForkThreadBody = z.infer<typeof forkThreadBodySchema>;
+
 export const forkThreadResponseSchema = z.object({
   threadId: z.string(),
   slugSuffix: z.string().nullable(),

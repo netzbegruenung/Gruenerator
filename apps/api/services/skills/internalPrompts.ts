@@ -207,7 +207,7 @@ export function getInternalRolePrompt(key: string): string | null {
 /**
  * Ein Auftrag für Grünerator Friends außerhalb des Chats, etwa der proaktive
  * Lauf (`friends/<friendId>-proaktiv.md`). Null heißt: nicht ausgerollt — der
- * Aufrufer (`services/friends/proactiveRun.ts`) lässt den Lauf dann aus, statt
+ * Aufrufer (`services/friends/social/composeSocial.ts`) lässt den Lauf dann aus, statt
  * mit einem leeren Auftrag zu schreiben.
  */
 export function getInternalFriendPrompt(key: string): string | null {

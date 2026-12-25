@@ -11,10 +11,9 @@
  * Loudness is normalised in one pass (dynamic `loudnorm`), not two: the second
  * pass would decode the clip once more for a difference nobody hears in speech.
  */
-import { spawn } from 'child_process';
 
 import { ffmpegPool } from '../subtitler/ffmpegPool.js';
-import { ffmpegPath } from '../subtitler/ffmpegWrapper.js';
+import { spawnFfmpeg } from '../subtitler/ffmpegWrapper.js';
 
 import { FFMPEG_LIMITS_MS, runCapture, settleWithin } from './ffmpegAnalysis.js';
 
@@ -62,7 +61,7 @@ export async function transcodeProxy(input: string, output: string): Promise<voi
 /** Mono MP3 for the transcription: small enough for one upload of fifteen minutes. */
 export function speechAudio(input: string): Promise<Buffer> {
   return ffmpegPool.run(() => {
-    const proc = spawn(ffmpegPath, [
+    const proc = spawnFfmpeg([
       '-hide_banner',
       '-loglevel',
       'error',

@@ -33,6 +33,9 @@ import {
   accentLines,
   brandIdFor,
   brandOfId,
+  focusOfBackground,
+  placePhoto,
+  type PhotoBox,
   type SharepicBrandId,
   type SharepicColor,
   type SharepicCreatorLocale,
@@ -144,6 +147,24 @@ const TEMPLATE_TYPE = {
   'gj-de': 'freeform-gj',
   'gj-at': 'freeform-gj-at',
 } as const satisfies Record<SharepicBrandId, ComposedSharepic['templateType']>;
+/** Arrows a teaser ends on; the slide draws its own beside it. */
+const TEASER_ARROWS = new Set('→➔➜➝➞⟶⇒>');
+
+/**
+ * The teaser without the arrows it ends on. A scan from the end instead of a
+ * regex: the text is model output, and `\s*[…]+\s*$` backtracks quadratically
+ * on a long run of arrows that does not end the string.
+ */
+function stripTeaserArrows(text: string): string {
+  const isSpace = (c: string) => /\s/.test(c);
+  let end = text.length;
+  while (end > 0 && isSpace(text[end - 1])) end--;
+  const arrowsEnd = end;
+  while (end > 0 && TEASER_ARROWS.has(text[end - 1])) end--;
+  if (end === arrowsEnd) return text;
+  while (end > 0 && isSpace(text[end - 1])) end--;
+  return text.slice(0, end);
+}
 /** Air between the text group and a photo in the slide. */
 const BILD_CLEARANCE = 50;
 const BILD_KARTE = { inset: 40, share: 0.4, pad: 16 } as const;
@@ -212,6 +233,24 @@ export function composeSharepic(spec: SharepicSpec, options: ComposeOptions): Co
     ...(options.provenance
       ? { provenance: spec.slides.map((slide, index) => slideProvenance(slide, slides[index]!)) }
       : {}),
+  };
+}
+
+/**
+ * The editor's background placement for a photo lying at `photo`: its window
+ * has the canvas' aspect and is the largest one inside the photo.
+ */
+function photoPlacement(
+  photo: PhotoBox,
+  canvas: CanvasFormat
+): { imageOffset: { x: number; y: number }; imageScale: number } {
+  const imageScale = Math.min(photo.width / canvas.width, photo.height / canvas.height);
+  return {
+    imageOffset: {
+      x: photo.x + (photo.width - canvas.width * imageScale) / 2,
+      y: photo.y + (photo.height - canvas.height * imageScale) / 2,
+    },
+    imageScale,
   };
 }
 
@@ -317,6 +356,8 @@ function composeSlide(
   let surface: SharepicColor | 'foto' = 'foto';
   let scrim: ShapeInstance | null = null;
   let scrimSide: 'unten' | 'oben' | null = null;
+  /** The text stands in a column on this side of a full photo. */
+  let textBeside: 'links' | 'rechts' | null = null;
   let scrimDark = '';
   let scrimLevel = 0;
   /**
@@ -360,6 +401,21 @@ function composeSlide(
             : 'left',
   };
 
+  const focus = bg.kind === 'farbe' ? null : focusOfBackground(bg);
+  /** A photo strip: the measured photo fills the strip, around its faces. */
+  const placeInStrip = (y: number, height: number) => {
+    if (focus) {
+      Object.assign(
+        out,
+        photoPlacement(placePhoto(focus, { x: 0, y, width: canvas.width, height }), canvas)
+      );
+      return;
+    }
+    // Unmeasured, the photo is cover-fitted to the whole canvas; its middle goes into the strip.
+    out.imageOffset = { x: 0, y: y + height / 2 - canvas.height / 2 };
+    out.imageScale = 1;
+  };
+
   /** Header band: the text above the card stands on it; the card on `bg.color`. */
   const kopfband = brand.features.kopfband && bg.kind === 'farbe' ? (bg.kopfband ?? null) : null;
   if (bg.kind === 'farbe') {
@@ -373,18 +429,15 @@ function composeSlide(
   } else if (bg.kind === 'foto-oben') {
     surface = bg.panelColor;
     areaTop = canvas.height - textPanelHeight(canvas);
-    // The photo is cover-fitted to the whole canvas; move its middle into the strip.
-    out.imageOffset = { x: 0, y: areaTop / 2 - canvas.height / 2 };
-    out.imageScale = 1;
+    placeInStrip(0, areaTop);
     addShape(panel(areaTop, canvas.height - areaTop, bg.panelColor));
   } else if (bg.kind === 'foto-unten') {
     // The colour carries the text at the top; the photo starts at a hard edge
     // (a soft fade reads as a smear on AT, and the posts cut it clean).
     surface = bg.panelColor;
     areaBottom = textPanelHeight(canvas);
-    // The lower strip, from where the text area ends: the photo's middle goes there.
-    out.imageOffset = { x: 0, y: (areaBottom + canvas.height) / 2 - canvas.height / 2 };
-    out.imageScale = 1;
+    // The lower strip, from where the text area ends.
+    placeInStrip(areaBottom, canvas.height - areaBottom);
     addShape(panel(0, areaBottom, bg.panelColor));
   } else if (!boxed || spec.items.some((i) => i.type === 'zitat' || i.type === 'frage')) {
     // Text on a photo: a gradient from the text side into the picture.
@@ -401,6 +454,7 @@ function composeSlide(
       // Sized after layout, once the block's height is known.
       scrimSide = side;
     } else {
+      textBeside = side;
       const width = canvas.width * 0.52;
       column = {
         x: side === 'links' ? MARGIN : canvas.width - MARGIN - width,
@@ -421,8 +475,10 @@ function composeSlide(
   // AT sets a photo strip in green monochrome, as the posts do; a full-bleed
   // photo carries the text and stays as shot.
   // A themed slide keeps its photo's colours: a green Pride flag says nothing.
+  // So does a photo with a face: people are never dyed green.
   if (
     brand.layout.tintPhotoStrip &&
+    !focus?.gesicht &&
     !sharepicTheme(thema)?.keepsPhotoColours &&
     (bg.kind === 'foto-oben' || bg.kind === 'foto-unten')
   ) {
@@ -572,7 +628,8 @@ function composeSlide(
   // A centred logo owns the middle of the footer, the arrow the right: the
   // source wraps left of both.
   // The teaser beside the arrow, in the body face; the source wraps left of it.
-  const weiter = swipeOn && spec.weiter ? spec.weiter : null;
+  // The arrow is drawn beside it: one the draft typed into the teaser would stand twice.
+  const weiter = (swipeOn && spec.weiter && stripTeaserArrows(spec.weiter)) || null;
   const weiterRight = arrowLeft - 14;
   // It shares the bottom row with the AI label: smaller type before it reaches the label.
   const weiterLeft = kiText
@@ -1563,6 +1620,21 @@ function composeSlide(
       side,
       side === 'unten' ? canvas.height - blockTop + SCRIM_GUTTER : blockTop + total + SCRIM_GUTTER
     );
+  }
+
+  // A full photo with people: the faces go where the text leaves room. A
+  // steckbrief's arrows point at the person where the photo shows them.
+  if (bg.kind === 'foto' && focus?.gesicht && !steckbrief) {
+    const full = { x: 0, y: 0, width: canvas.width, height: canvas.height };
+    const below = canvas.height - (blockTop + total);
+    const free: PhotoBox = textBeside
+      ? textBeside === 'rechts'
+        ? { ...full, width: column.x }
+        : { ...full, x: column.x + column.width, width: canvas.width - column.x - column.width }
+      : blockTop >= below
+        ? { ...full, height: blockTop }
+        : { ...full, y: blockTop + total, height: below };
+    Object.assign(out, photoPlacement(placePhoto(focus, full, free), canvas));
   }
 
   // ── Extras ───────────────────────────────────────────────────────────────

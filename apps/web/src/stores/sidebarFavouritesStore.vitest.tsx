@@ -17,29 +17,47 @@ async function loadStore(persisted?: { state: unknown; version: number }) {
 describe('sidebarFavouritesStore', () => {
   beforeEach(() => localStorage.clear());
 
-  it('starts with Projekte pinned, where the fixed rail entry used to be', async () => {
+  it('starts with Workplace and Projekte pinned', async () => {
     const store = await loadStore();
-    expect(store.getState().favouriteIds).toEqual(['projekte']);
+    expect(store.getState().favouriteIds).toEqual(['canvas', 'projekte']);
   });
 
   it('puts Projekte in front of a v1 list that lacked it', async () => {
-    const store = await loadStore({ state: { favouriteIds: ['scanner', 'office'] }, version: 1 });
-    expect(store.getState().favouriteIds).toEqual(['projekte', 'scanner', 'office']);
+    const store = await loadStore({ state: { favouriteIds: ['scanner', 'wissen'] }, version: 1 });
+    expect(store.getState().favouriteIds).toEqual(['canvas', 'projekte', 'scanner', 'wissen']);
   });
 
   it('does not duplicate Projekte when a v1 list already had it', async () => {
-    const store = await loadStore({ state: { favouriteIds: ['office', 'projekte'] }, version: 1 });
-    expect(store.getState().favouriteIds).toEqual(['projekte', 'office']);
+    const store = await loadStore({ state: { favouriteIds: ['wissen', 'projekte'] }, version: 1 });
+    expect(store.getState().favouriteIds).toEqual(['canvas', 'projekte', 'wissen']);
   });
 
   it('keeps a full v1 list whole rather than dropping one of its pins', async () => {
-    const full = ['office', 'canvas', 'wissen', 'suche', 'scanner', 'transkription'];
+    const full = ['sites', 'vorlagen', 'wissen', 'suche', 'scanner', 'transkription'];
     const store = await loadStore({ state: { favouriteIds: full }, version: 1 });
-    expect(store.getState().favouriteIds).toEqual(['projekte', ...full]);
+    expect(store.getState().favouriteIds).toEqual(['canvas', 'projekte', ...full]);
   });
 
-  it('leaves a v2 list alone, so unpinning Projekte sticks', async () => {
-    const store = await loadStore({ state: { favouriteIds: ['office'] }, version: 2 });
-    expect(store.getState().favouriteIds).toEqual(['office']);
+  it('adds Workplace to a v2 list without restoring Projekte', async () => {
+    const store = await loadStore({ state: { favouriteIds: ['wissen'] }, version: 2 });
+    expect(store.getState().favouriteIds).toEqual(['canvas', 'wissen']);
+  });
+
+  it('folds a pinned Office into the Workplace, once', async () => {
+    const store = await loadStore({
+      state: { favouriteIds: ['office', 'canvas', 'wissen'] },
+      version: 2,
+    });
+    expect(store.getState().favouriteIds).toEqual(['canvas', 'wissen']);
+  });
+
+  it('pins Workplace for existing v3 lists', async () => {
+    const store = await loadStore({ state: { favouriteIds: ['wissen'] }, version: 3 });
+    expect(store.getState().favouriteIds).toEqual(['canvas', 'wissen']);
+  });
+
+  it('respects unpinned defaults in a v4 list', async () => {
+    const store = await loadStore({ state: { favouriteIds: [] }, version: 4 });
+    expect(store.getState().favouriteIds).toEqual([]);
   });
 });

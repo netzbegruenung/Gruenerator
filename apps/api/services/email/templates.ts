@@ -1,3 +1,4 @@
+import { type ContentSyncFinding, describeContentSyncFinding } from '@gruenerator/contracts';
 import { escapeHtml } from '@gruenerator/shared/utils';
 
 import { BRAND, PRIMARY_URL } from '../../config/domains.js';
@@ -850,51 +851,52 @@ ${PRIMARY_URL}`;
   return { html: baseLayout(content), text };
 }
 
-export interface ContentDeliveryTemplateParams {
-  recipientName?: string;
-  contentTitle: string;
-  contentDescription?: string;
-  hasAttachment: boolean;
+export interface ContentSyncFindingsTemplateParams {
+  findings: ContentSyncFinding[];
 }
 
-export function renderContentDeliveryTemplate(params: ContentDeliveryTemplateParams): {
+/** New findings only; the admin panel has the rest and the history. */
+export function renderContentSyncFindingsTemplate(params: ContentSyncFindingsTemplateParams): {
   html: string;
   text: string;
 } {
-  const { recipientName, contentTitle, contentDescription, hasAttachment } = params;
+  const panelUrl = `${PRIMARY_URL}/admin/content-sync`;
+  const label = (f: ContentSyncFinding) =>
+    f.landesverband && f.kind !== 'systemic' ? `${f.title} (${f.landesverband})` : f.title;
 
-  const greeting = recipientName
-    ? `<p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">Hallo ${escapeHtml(recipientName)},</p>`
-    : '';
-
-  const descBlock = contentDescription
-    ? `<p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">${escapeHtml(contentDescription)}</p>`
-    : '';
-
-  const attachmentNote = hasAttachment
-    ? `<p style="margin:16px 0 0 0;font-size:13px;color:#666666;line-height:1.5;">Die Datei ist als Anhang beigef&uuml;gt.</p>`
-    : '';
+  const items = params.findings
+    .map(
+      (f) => `<li style="margin:0 0 12px 0;">
+        <strong>${escapeHtml(label(f))}</strong><br />
+        ${escapeHtml(describeContentSyncFinding(f))}
+        ${f.affected.length > 0 ? `<br /><span style="color:#666666;">${escapeHtml(f.affected.join(', '))}</span>` : ''}
+        ${f.samples.map((sample) => `<br /><code style="font-size:12px;color:#666666;word-break:break-all;">${escapeHtml(sample)}</code>`).join('')}
+      </li>`
+    )
+    .join('\n');
 
   const content = `
-    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">${escapeHtml(contentTitle)}</h1>
-    ${greeting}
-    ${descBlock}
-    <p style="margin:0 0 8px 0;font-size:15px;color:#555555;line-height:1.6;">
-      Dein Inhalt aus dem ${escapeHtml(BRAND.name)} ist bereit.
-    </p>
-    ${attachmentNote}`;
+    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Neue Auff&auml;lligkeiten im Content-Sync</h1>
+    <ul style="margin:0 0 24px 0;padding-left:20px;font-size:14px;color:#333333;line-height:1.5;">
+      ${items}
+    </ul>
+    ${renderCtaBlock(panelUrl, 'Im Admin-Panel ansehen')}`;
 
-  const greetingText = recipientName ? `Hallo ${recipientName},\n\n` : '';
-  const descText = contentDescription ? `${contentDescription}\n\n` : '';
-  const attachText = hasAttachment ? '\nDie Datei ist als Anhang beigefügt.' : '';
+  const lines = params.findings
+    .map((f) =>
+      [
+        `- ${label(f)}: ${describeContentSyncFinding(f)}`,
+        ...(f.affected.length > 0 ? [`  ${f.affected.join(', ')}`] : []),
+        ...f.samples.map((sample) => `  ${sample}`),
+      ].join('\n')
+    )
+    .join('\n');
 
-  const text = `${contentTitle}
+  const text = `Neue Auffälligkeiten im Content-Sync
 
-${greetingText}${descText}Dein Inhalt aus dem ${BRAND.name} ist bereit.${attachText}
+${lines}
 
---
-${BRAND.name} — KI-Werkzeuge für Grüne
-${PRIMARY_URL}`;
+${panelUrl}`;
 
   return { html: baseLayout(content), text };
 }

@@ -48,7 +48,11 @@ const noopSse = {
  */
 export function makeMcpPersonalCtx(userId: string, userLocale: UserLocale): PersonalToolCtx {
   return {
-    state: { agentConfig: { userId }, userLocale } as unknown as PersonalToolCtx['state'],
+    state: {
+      agentConfig: { userId },
+      userLocale,
+      confirmMode: 'mcp',
+    } as unknown as PersonalToolCtx['state'],
     sse: noopSse,
     threadId: null,
     sourceRegistry: noopRegistry,
@@ -137,7 +141,8 @@ export function formatToolResult(result: unknown): { text: string; isError: bool
 export interface RegisterAiToolOptions {
   /** MCP-tuned description; defaults to the chat tool's description. */
   description?: string;
-  title?: string;
+  /** Required: directory review rejects tools without a `title` annotation. */
+  title: string;
   /** Narrow (or extend, together with `extraShape`) the `action` enum. */
   actions?: [string, ...string[]];
   /** Additional input fields (e.g. `query` for the notebooks search action). */
@@ -145,6 +150,12 @@ export interface RegisterAiToolOptions {
   /** MCP-native handlers keyed by action — intercepted before the chat tool runs. */
   overrides?: Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
   readOnly?: boolean;
+  /**
+   * Annotation `destructiveHint` for a write tool. Defaults to `!readOnly`;
+   * set `false` for tools that only add (create, append) and never change or
+   * remove what exists.
+   */
+  destructive?: boolean;
   /** Tool talks to an external service (annotation `openWorldHint`). */
   openWorld?: boolean;
 }
@@ -153,7 +164,7 @@ export function registerAiTool(
   server: McpServer,
   name: string,
   aiTool: Tool,
-  opts: RegisterAiToolOptions = {}
+  opts: RegisterAiToolOptions
 ): void {
   // Zod 4 legt `superRefine` (find_content) in das Objekt selbst, statt es in
   // ZodEffects zu wickeln — die Form steht also direkt an `.shape`.
@@ -177,7 +188,7 @@ export function registerAiTool(
   server.registerTool(
     name,
     {
-      ...(opts.title ? { title: opts.title } : {}),
+      title: opts.title,
       description:
         opts.description ??
         (typeof aiTool.description === 'string' ? aiTool.description : undefined) ??
@@ -185,7 +196,7 @@ export function registerAiTool(
       inputSchema: shape,
       annotations: {
         readOnlyHint: opts.readOnly ?? false,
-        destructiveHint: !(opts.readOnly ?? false),
+        destructiveHint: opts.readOnly ? false : (opts.destructive ?? true),
         openWorldHint: opts.openWorld ?? false,
       },
     },

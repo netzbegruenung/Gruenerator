@@ -49,4 +49,33 @@ describe('keepLinksInFrame', () => {
     keepLinksInFrame(document, event);
     expect(event.defaultPrevented).toBe(false);
   });
+
+  it('hands a link to another page of the site over instead of navigating', () => {
+    document.body.innerHTML =
+      '<a id="page" href="/anna/ueber-mich" data-site-page="p2"><span id="inner">Über mich</span></a>';
+    const onPageLink = vi.fn();
+    const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+    Object.defineProperty(event, 'target', { value: document.getElementById('inner') });
+    keepLinksInFrame(document, event, onPageLink);
+    expect(event.defaultPrevented).toBe(true);
+    expect(onPageLink).toHaveBeenCalledWith('p2');
+  });
+
+  it('keeps the page still on a header menu link while editing, and scrolls in the preview', () => {
+    document.body.innerHTML =
+      '<header><nav><a id="nav" href="#themes">Themen</a></nav></header><section id="themes"></section>';
+    const target = document.getElementById('themes') as HTMLElement;
+    target.scrollIntoView = vi.fn();
+    const click = () => {
+      const event = new MouseEvent('click', { bubbles: true, cancelable: true });
+      Object.defineProperty(event, 'target', { value: document.getElementById('nav') });
+      return event;
+    };
+    const editing = click();
+    keepLinksInFrame(document, editing, undefined, true);
+    expect(editing.defaultPrevented).toBe(true);
+    expect(target.scrollIntoView).not.toHaveBeenCalled();
+    keepLinksInFrame(document, click());
+    expect(target.scrollIntoView).toHaveBeenCalledOnce();
+  });
 });

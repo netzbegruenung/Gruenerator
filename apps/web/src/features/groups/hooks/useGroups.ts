@@ -31,7 +31,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import apiClient from '../../../components/utils/apiClient';
 import { useOptimizedAuth } from '../../../hooks/useAuth';
-import { useAuthStore } from '../../../stores/authStore';
 
 // Re-exports so existing `import { type GroupSummary } from '../hooks/useGroups'`
 // call sites continue to resolve without churn.
@@ -335,39 +334,6 @@ export const useCloneCanvasTemplate = () => {
       return result.body;
     },
   });
-};
-
-export const useUpdateGroupSettings = (groupId: string | null) => {
-  const user = useAuthStore((s) => s.user);
-  const queryClient = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: async (settings: Record<string, unknown>) => {
-      if (!user?.id || !groupId) {
-        throw new Error('User not authenticated or group ID missing');
-      }
-      const res = await getContractsClient().groups.updateInfo({
-        params: { groupId },
-        body: { settings },
-      });
-      if (res.status !== 200) throw apiErrorFromResponse(res);
-      return res.body;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: groupDetailsKey(groupId ?? '') });
-      void queryClient.invalidateQueries({ queryKey: ['groupVorlagen', groupId] });
-    },
-  });
-
-  return {
-    updateSettings: (settings: Record<string, unknown>, options: MutationOptions = {}) => {
-      mutation.mutate(settings, {
-        onSuccess: (result) => options.onSuccess?.(result),
-        onError: (error) => options.onError?.(error as Error),
-      });
-    },
-    isUpdatingSettings: mutation.isPending,
-  };
 };
 
 // Invite people to a group by email (each address gets the join link). Not in

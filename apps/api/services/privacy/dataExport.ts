@@ -16,7 +16,11 @@ import {
   chatMessages,
   chatThreads,
   documents,
+  meetingChatMessages,
+  meetings,
   profiles,
+  reisekostenAbrechnungen,
+  reisekostenProfile,
   sharedMedia,
   supportMessages,
   supportThreads,
@@ -79,6 +83,10 @@ export interface ExportData {
     status: 'offen' | 'erledigt';
     messages: { from: 'du' | 'support'; text: string; createdAt: string | null }[];
   }[];
+  /** Own meetings, and own questions also about meetings others shared. */
+  meetings: { eigene: unknown[]; chats: unknown[] };
+  /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
+  reisekosten: { angaben: unknown; abrechnungen: unknown[] };
 }
 
 function json(value: unknown): string {
@@ -102,6 +110,8 @@ function readme(data: ExportData): string {
     '  nutzung.json            Deine Nutzung der KI-Modelle',
     `  medien-liste.json       Deine Mediathek als Liste (${data.media.length})`,
     `  support.json            Deine Anliegen beim Grünerator-Support (${data.support.length})`,
+    `  meetings.json           Deine Meetings mit Transkript und deine Fragen dazu (${data.meetings.eigene.length})`,
+    `  reisekosten.json        Deine Reisekosten-Angaben und Abrechnungen (${data.reisekosten.abrechnungen.length})`,
     '',
     'Nicht enthalten:',
     '  Bilder, Videos, Audios und Dateien selbst. Du kannst sie einzeln in der',
@@ -124,6 +134,8 @@ export function buildExportZip(data: ExportData): Buffer {
     ['nutzung.json', json(data.usage)],
     ['medien-liste.json', json(data.media)],
     ['support.json', json(data.support)],
+    ['meetings.json', json(data.meetings)],
+    ['reisekosten.json', json(data.reisekosten)],
   ];
   for (const chat of data.chats) {
     files.push([
@@ -326,6 +338,55 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     });
   }
 
+  const [reisekostenAngaben] = await db
+    .select({
+      funktion: reisekostenProfile.funktion,
+      wahlBeschlussVom: reisekostenProfile.wahl_beschluss_vom,
+      strasse: reisekostenProfile.strasse,
+      hausnr: reisekostenProfile.hausnr,
+      plz: reisekostenProfile.plz,
+      ort: reisekostenProfile.ort,
+      telefon: reisekostenProfile.telefon,
+    })
+    .from(reisekostenProfile)
+    .where(eq(reisekostenProfile.user_id, userId));
+  const reisekostenRows = await db
+    .select({
+      titel: reisekostenAbrechnungen.titel,
+      status: reisekostenAbrechnungen.status,
+      state: reisekostenAbrechnungen.state,
+      belege: reisekostenAbrechnungen.belege,
+      created_at: reisekostenAbrechnungen.created_at,
+      updated_at: reisekostenAbrechnungen.updated_at,
+    })
+    .from(reisekostenAbrechnungen)
+    .where(and(eq(reisekostenAbrechnungen.user_id, userId), notTrashed(reisekostenAbrechnungen)))
+    .orderBy(desc(reisekostenAbrechnungen.updated_at));
+
+  const meetingRows = await db
+    .select({
+      id: meetings.id,
+      titel: meetings.title,
+      aufgenommen: meetings.started_at,
+      dauerSekunden: meetings.duration_seconds,
+      stimmen: meetings.voices,
+      transkript: meetings.transcript,
+      auswertung: meetings.analysis,
+    })
+    .from(meetings)
+    .where(and(eq(meetings.user_id, userId), notTrashed(meetings)))
+    .orderBy(desc(meetings.started_at));
+  const meetingChats = await db
+    .select({
+      meetingId: meetingChatMessages.meeting_id,
+      role: meetingChatMessages.role,
+      text: meetingChatMessages.content,
+      createdAt: meetingChatMessages.created_at,
+    })
+    .from(meetingChatMessages)
+    .where(eq(meetingChatMessages.user_id, userId))
+    .orderBy(asc(meetingChatMessages.id));
+
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
     listSharedContent(userId),
@@ -362,5 +423,17 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     usage,
     media,
     support: [...support.values()],
+    meetings: { eigene: meetingRows, chats: meetingChats },
+    reisekosten: {
+      angaben: reisekostenAngaben ?? null,
+      abrechnungen: reisekostenRows.map((r) => ({
+        titel: r.titel,
+        status: r.status,
+        abrechnung: r.state,
+        belege: r.belege,
+        createdAt: toIsoOrNull(r.created_at),
+        updatedAt: toIsoOrNull(r.updated_at),
+      })),
+    },
   };
 }

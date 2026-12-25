@@ -27,7 +27,6 @@ import {
   notebookForPrompt,
 } from '../../agents/notebookSourceTools.js';
 import { renderRecipeCatalog } from '../../agents/recipeCatalog.js';
-import { imageDeliveryNote } from '../../agents/searchImageHarvest.js';
 import { offerNote } from '../artifactOffer.js';
 import { withTurnPaste } from '../materialItems.js';
 import { extractTextContent } from '../messageHelpers.js';
@@ -38,7 +37,7 @@ import {
 } from '../responseStreamingService.js';
 import { type SSEWriter } from '../sseHelpers.js';
 import { type ThreadToolHistory } from '../threadPersistenceService.js';
-import { resolveAbortOutcome } from '../turnAbortOutcome.js';
+import { resolveAbortOutcome, WRAP_UP_NOTE } from '../turnAbortOutcome.js';
 import { turnMaterialChars } from '../turnMaterial.js';
 import { withInstructionHierarchy } from '../untrustedContent.js';
 
@@ -87,6 +86,7 @@ import { createToolActivity } from './toolActivity.js';
 import { createToolApprovalGate, type ToolApprovalGate } from './toolApprovalGate.js';
 import { loadAllowlist } from './toolApprovalRepo.js';
 import { createToolCostLedger } from './toolCostLedger.js';
+import { createToolImages } from './toolImages.js';
 import { toolResultBudget } from './toolResultBudgets.js';
 import { type ToolScope } from './toolScope.js';
 import { buildToolUsageBlock, NOTEBOOK_BARE_TOPIC_NOTE } from './toolUsageBlock.js';
@@ -190,6 +190,9 @@ export async function streamAgenticResponse(
     requestId: string;
     sse: SSEWriter;
     reqSignal?: AbortSignal;
+    /** The person's next message is waiting: end after the current step
+     *  (`LoopEngineParams.wrapUpRequested`). */
+    wrapUpRequested?: () => Promise<boolean>;
     /** Express request — required by the sharepic fat tool (compound turns). */
     req?: Request;
     threadId?: string | null;
@@ -230,6 +233,7 @@ export async function streamAgenticResponse(
     requestId,
     sse,
     reqSignal,
+    wrapUpRequested,
     req,
     threadId,
     toolHistory,
@@ -312,6 +316,7 @@ export async function streamAgenticResponse(
         ...(finalState.complexity != null && { complexity: finalState.complexity }),
         ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
         materialChars: carriedMaterialChars,
+        reasoningPreference: finalState.reasoningPreference,
       }
     );
 
@@ -332,6 +337,7 @@ export async function streamAgenticResponse(
       sourceRegistry,
       sse,
       ...(req && { req }),
+      ...(reqSignal && { turnSignal: reqSignal }),
       ...(disableMcp ? { disableMcp } : {}),
       ...(searchToolKeys?.length ? { searchToolKeys } : {}),
       threadId: threadId ?? null,
@@ -394,6 +400,7 @@ export async function streamAgenticResponse(
     // die Stillstands-Uhr der Werkzeugphase liest sie. Ohne diese eine Instanz
     // müsste das Stille-Fenster über dem längsten Aufruf-Timeout (90 s) liegen.
     const toolActivity = createToolActivity();
+    const toolImages = createToolImages();
     // Einmal pro Zug gelesen; ein Ausfall liefert die leere Menge, also „fragen".
     const approvalUserId = agentConfig.userId ?? null;
     // `disableMcp` (headless): ohne Connectoren kann das Gate nicht feuern —
@@ -425,6 +432,7 @@ export async function streamAgenticResponse(
     clientToolGate = createClientToolGate(async (call) => {
       const clientTool = LOOP_CLIENT_TOOLS.get(call.toolName);
       if (!clientTool) return { error: `${call.toolName} läuft nicht im Browser.` };
+      if (clientTool.runsInClient && !clientTool.runsInClient(finalState)) return 'server';
       const resolved = await clientTool.resolve({
         threadId: threadId ?? null,
         state: finalState,
@@ -447,6 +455,7 @@ export async function streamAgenticResponse(
       recordStep: (step) => steps.push(step),
       perCallTimeoutMs: budget.perCallTimeoutMs,
       toolActivity,
+      toolImages,
       toolLabels,
       approvalGate,
       askGate,
@@ -572,13 +581,25 @@ export async function streamAgenticResponse(
         ? buildGlossaryVocabularyNote()
         : '';
     const pinnedNote = buildPinnedToolNote(finalState.mentionPinnedTool ?? null, wrapped);
+    const recipeCatalogBlock = renderRecipeCatalog(recipeCatalog, {
+      remaining: recipeRegistry.remaining,
+      pinnedTitle: recipeRegistry.pinnedTitle,
+      projectRecipeIds: finalState.projectRecipeIds ?? [],
+    });
+    // Mit Turn-Kontext steht der Rezeptkatalog an dessen Ende, nicht im Prompt:
+    // er trägt Turn-Zustand (angeheftetes Rezept, verbleibende Ladungen) und
+    // bräche sonst den Präfix-Cache der ersten Nachricht. So bleibt er, wie vor
+    // der Teilung, das Letzte vor dem Gespräch. Die Rezeptwahl blieb dabei
+    // gleich (Rezept-Eval 21.12.2026 mit festem Modell, Basis und Branch
+    // gleichzeitig: identische Werte in allen vier Kategorien).
     const toolSystem = withInstructionHierarchy(
-      `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, Object.keys(wrapped), sourceRegistry.carriedSize > 0, promptNotebook, !!agentConfig.inlineSourceLinks)}${(finalState.notebookIds?.length ?? 0) > 0 ? NOTEBOOK_BARE_TOPIC_NOTE : ''}${pinnedNote}${mcpNote}${systemNote}${connectorCatalogNote}${carriedNote}${preLoopEditNotes}${glossaryNote}${renderRecipeCatalog(recipeCatalog, { remaining: recipeRegistry.remaining, pinnedTitle: recipeRegistry.pinnedTitle, projectRecipeIds: finalState.projectRecipeIds ?? [] })}`
+      `${systemMessage}\n\n${buildToolUsageBlock(budget.maxSteps, researchBanned, Object.keys(wrapped), sourceRegistry.carriedSize > 0, promptNotebook, !!agentConfig.inlineSourceLinks)}${(finalState.notebookIds?.length ?? 0) > 0 ? NOTEBOOK_BARE_TOPIC_NOTE : ''}${pinnedNote}${mcpNote}${systemNote}${connectorCatalogNote}${carriedNote}${preLoopEditNotes}${glossaryNote}${turnContext ? '' : recipeCatalogBlock}`
     );
-    const { abortSignal, toolBudgetDeadline } = createTurnClocks(
+    const { abortSignal, toolBudgetSpent } = createTurnClocks(
       budget,
       reqSignal,
-      AbortSignal.any([approvalGate.signal, askGate.signal, clientToolGate.signal])
+      AbortSignal.any([approvalGate.signal, askGate.signal, clientToolGate.signal]),
+      sse.personWait
     );
 
     // Der Zustand, den die frühere Closure einfach SAH, steht jetzt als
@@ -588,6 +609,7 @@ export async function streamAgenticResponse(
     const synthContext: SynthPromptContext = {
       state: finalState,
       systemMessage,
+      turnContext: turnContext ?? null,
       mcpNote,
       steps,
       tools,
@@ -616,9 +638,7 @@ export async function streamAgenticResponse(
     const lanes = resolveLoopLanes({
       resolution,
       modelId,
-      toolSystem,
       messages: turnMessages,
-      tools: wrapped,
     });
     synthName = lanes.laneName;
 
@@ -646,8 +666,9 @@ export async function streamAgenticResponse(
       onRepairWriterUnhealthy: lanes.onRepairWriterUnhealthy,
       tools: wrapped,
       toolActivity,
+      toolImages,
       toolSystem,
-      ...(turnContext ? { turnContext } : {}),
+      ...(turnContext ? { turnContext, turnRecipeCatalog: recipeCatalogBlock } : {}),
       // Der Katalog ist vollständig montiert; welcher Schritt was davon
       // mitschickt, entscheidet der Umfang (toolScope.ts). Getter, weil ein
       // Lader die Menge mitten im Lauf erweitern kann. Zuletzt fallen die
@@ -660,15 +681,7 @@ export async function streamAgenticResponse(
           mcpCatalog?.hiddenTools
         ),
       buildRepairSystem: (sources) => buildRepairSystem(sources, synthContext),
-      // The image note rides on the source block because that is the ONLY thing
-      // the tool-less repair writer sees of the tool work — it gets no tool
-      // results. Appended, never registered: an image has no text, so it must
-      // not become a numbered `[N]`.
-      getSourcesBlock: () => {
-        const sources = sourceRegistry.renderAll();
-        const note = imageDeliveryNote(finalState.webImageResults?.length ?? 0);
-        return note ? `${sources}\n\n${note}` : sources;
-      },
+      getSourcesBlock: () => sourceRegistry.renderAll(),
       // Read per step because `rezept_laden` fills the registry mid-loop; the
       // repair writer gets the same via buildRepairSystem. Auch die Notiz
       // „Gegenstand ohne Quelle" (#5141) läuft für das Loop-Modell nur hierüber.
@@ -697,18 +710,26 @@ export async function streamAgenticResponse(
       // Thinking in the loop is a Mistral-only switch: the option reaches only
       // Mistral clients. Gemma in the loop never thinks, deliberately —
       // `meliousFetch` pins `reasoning_effort: 'none'`, and #5494 measured no
-      // quality gain for 15–25 s per turn (see `ReasoningSetting`).
+      // quality gain for 15–25 s per turn (see `ReasoningSetting`). The one
+      // exception is `reasoning` below.
       //
       // `promptCacheKey` keeps the thread's turns on one Mistral prompt cache
       // (cached input is billed at 10 %). Ignored by every non-Mistral client.
       ...(mistralOptions != null && { providerOptions: { mistral: mistralOptions } }),
+      // The person chose „Gründlich“ or „Maximal“: `meliousFetch` keeps an explicit effort.
+      // The thinking stays invisible here (the chat-completions parser does not
+      // read `reasoning_content`) and costs about 4 s per step.
+      ...(finalState.reasoningPreference === resolution.reasoningEffort &&
+        resolution.reasoningEffort !== 'off' && {
+          reasoning: resolution.reasoningEffort === 'max' ? ('high' as const) : ('medium' as const),
+        }),
       abortSignal,
       ensureOwedTools,
       forceFinish: () =>
         // The turn budget lands HERE rather than on the abort signal: spending
         // it must end the tool work, not the sentence being written — one
         // stream holds tools and text, so a hard timeout could only cut prose.
-        Date.now() >= toolBudgetDeadline ||
+        toolBudgetSpent() ||
         ((finalState.generatedImage != null ||
           (finalState.sharepicVariants?.length ?? 0) > 0 ||
           finalState.createdDocument != null ||
@@ -722,6 +743,7 @@ export async function streamAgenticResponse(
         (approvalGate?.hasPending() ?? false) ||
         (askGate?.hasPending() ?? false) ||
         (clientToolGate?.hasPending() ?? false),
+      ...(wrapUpRequested && { wrapUpRequested }),
     });
     answerReplaced = loopResult.replacement ?? null;
 
@@ -764,12 +786,18 @@ export async function streamAgenticResponse(
               ? `Ich habe ${filled === 1 ? '1 Feld' : `${filled} Felder`} für das PDF vorgeschlagen – sie stehen im Editor zur Prüfung bereit.`
               : `Erledigt — ${finalState.editorEditsSummary}.`
         );
-      } else {
+      } else if (!loopResult.wrappedUp) {
         degraded = 'no_answer';
         emitter.replaceAndStream(
           'Ich konnte dazu leider keine passende Antwort finden. Magst du deine Frage anders formulieren?'
         );
       }
+    }
+
+    if (loopResult.wrappedUp) {
+      log.info(`[Agentic] ended after ${steps.length} step(s) — the next message is waiting`);
+      if (emitter.text.trim().length === 0) emitter.replaceAndStream(WRAP_UP_NOTE);
+      else emitter.appendAndStream(`\n\n${WRAP_UP_NOTE}`);
     }
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);

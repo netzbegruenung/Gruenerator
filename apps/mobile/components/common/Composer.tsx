@@ -140,6 +140,8 @@ export interface ComposerProps {
   style?: StyleProp<ViewStyle>;
   /** `card` only. Height of the box at rest. */
   minHeight?: number;
+  /** `bar` only. How the bar sits on its page, see `ComposerShell`. */
+  surface?: 'plate' | 'floating';
   /** `@`-mentions. On by default; off for surfaces where a mention is meaningless. */
   showMentions?: boolean;
   /** Left toolbar "+" button opening `ComposerActionSheet`. Under the `runtime`
@@ -153,6 +155,9 @@ export interface ComposerProps {
    *  not go into a chat thread). With `onSettings` too, the settings button
    *  sits right beside it. */
   onAdd?: () => void;
+  /** Left toolbar „+" that only attaches a file to the thread — no tools, mentions or
+   *  cloud sheet (the site creator takes a CV or flyer, nothing else). `runtime` binding. */
+  attachOnly?: boolean;
   /** Second left-aligned button, beside the plus/settings one. */
   accessory?: ComposerAccessory;
   /** The accessory sits on the right, beside Send, instead of after the
@@ -510,7 +515,20 @@ function ComposerBody({
       </Pressable>
     ) : null;
 
-  const leading = props.showActionSheet ? (
+  const leading = props.attachOnly ? (
+    <Pressable
+      onPress={() => void attachPicked(pickDocument())}
+      style={({ pressed }) => [
+        composerIconButtonStyle(variant),
+        plate,
+        pressed && COMPOSER_PRESSED,
+      ]}
+      hitSlop={6}
+      accessibilityLabel="Datei anhängen"
+    >
+      <Ionicons name="add" size={iconSize + 2} color={toolGlyph} />
+    </Pressable>
+  ) : props.showActionSheet ? (
     <Pressable
       onPress={() => setActionSheetVisible(true)}
       style={({ pressed }) => [
@@ -605,7 +623,7 @@ function ComposerBody({
             ref={inputRef}
             testID={props.testIDPrefix ? `${props.testIDPrefix}-input` : undefined}
             style={[composerInputStyle(variant, fontScale), { color: theme.text }]}
-            placeholder={props.placeholder ?? 'Nachricht eingeben...'}
+            placeholder={props.placeholder ?? 'Grünerator schreiben…'}
             placeholderTextColor={theme.textSecondary}
             {...(props.accentColor && {
               cursorColor: props.accentColor,
@@ -631,6 +649,7 @@ function ComposerBody({
             }
           />
         }
+        {...(props.surface && { surface: props.surface })}
         leading={leading}
         toolbarExtra={
           isCard && accessoryPill && !props.accessoryBesideAction

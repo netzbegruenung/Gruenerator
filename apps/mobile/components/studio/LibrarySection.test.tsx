@@ -1,8 +1,5 @@
-/* eslint-disable import-x/order -- `@jest/globals` must stay the first import so
-   babel-plugin-jest-hoist keeps it above the hoisted `jest.mock` factories
-   (see components/chat/ConfirmActionCard.test.tsx). */
-import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { type MediathekItem } from '@gruenerator/contracts';
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
 import { fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
 // `mock`-prefixed, so babel-plugin-jest-hoist lets the factory below use it.
@@ -118,7 +115,7 @@ describe('LibrarySection', () => {
 
     await fireEvent.press(screen.getByLabelText('Weitere Optionen'));
     await fireEvent.press(screen.getByText('Duplizieren'));
-    expect(lib.duplicate).toHaveBeenCalledWith('c1');
+    expect(lib.duplicate).toHaveBeenCalledWith(expect.objectContaining({ id: 'c1' }));
   });
 
   it('asks before moving an item to the Papierkorb', async () => {

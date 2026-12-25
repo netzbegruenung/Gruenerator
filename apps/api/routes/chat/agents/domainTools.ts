@@ -75,6 +75,7 @@ import {
 } from '../../../services/landtag/index.js';
 import { lookupUmfragen } from '../../../services/monitor/UmfragenService.js';
 import { draftFailedText } from '../../../services/sharepicCreator/draftFailure.js';
+import { countRows, fileTableToStructure } from '../../../services/sheets/sheetFromFile.js';
 import { ANSWER_MARGIN_MS, Deadline } from '../../../utils/deadline.js';
 import { createLogger } from '../../../utils/logger.js';
 import {
@@ -93,6 +94,7 @@ import {
   withConversationContext,
 } from '../services/createTurn.js';
 import {
+  createSheetFromFile,
   pdfKindFromText,
   runBoardGeneration,
   runDocGeneration,
@@ -107,6 +109,7 @@ import { threadImageInLibrary } from '../services/sharepicTurnPhotos.js';
 import { PROGRESS_MESSAGES, type SSEWriter } from '../services/sseHelpers.js';
 import { type TurnImage } from '../services/turnImages.js';
 
+import { DATEI_FIELD_DESCRIPTION, describeFileTable, loadSheetFile } from './sheetFileSource.js';
 import { werkzeugFehler } from './toolFailure.js';
 
 import type {
@@ -1641,19 +1644,26 @@ export function makeCreateDocTool(ctx: {
   const { kind, sse, state, req, sourceRegistry } = ctx;
   const label = artifactKind(kind).label;
   const artifact = DOC_ARTIFACT_PHRASE[kind];
+  const withDatei = z.object({
+    prompt: z
+      .string()
+      .min(1)
+      .describe(
+        `Konkreter Auftrag für ${label === 'Dokument' ? 'das Dokument' : `die ${label}`} — Thema plus die recherchierten Fakten/Inhalte, die vorkommen sollen`
+      ),
+    datei: z.string().optional().describe(DATEI_FIELD_DESCRIPTION),
+  });
+  // Nur die Tabelle übernimmt eine Datei. Ohne das Feld im Schema sehen Deck und
+  // Dokument es gar nicht; der Cast hält nur die Signatur von `execute` gleich —
+  // `datei` bleibt dort dann schlicht undefined.
+  const inputSchema =
+    kind === 'sheet' ? withDatei : (withDatei.omit({ datei: true }) as unknown as typeof withDatei);
   return tool({
     description: `Erstellt ${artifact}.
 
-NUTZE WENN der*die Nutzer*in ${label === 'Präsentation' ? 'eine Präsentation/Folien' : label === 'Tabelle' ? 'eine Tabelle/Kalkulation' : 'ein Dokument/einen Text'} zum Thema möchte. ${briefInstruction(ctx.researchBanned === true, 'in "prompt" einen konkreten, mit den recherchierten Fakten angereicherten Auftrag')}`,
-    inputSchema: z.object({
-      prompt: z
-        .string()
-        .min(1)
-        .describe(
-          `Konkreter Auftrag für ${label === 'Dokument' ? 'das Dokument' : `die ${label}`} — Thema plus die recherchierten Fakten/Inhalte, die vorkommen sollen`
-        ),
-    }),
-    execute: async ({ prompt }, options) => {
+NUTZE WENN der*die Nutzer*in ${label === 'Präsentation' ? 'eine Präsentation/Folien' : label === 'Tabelle' ? 'eine Tabelle/Kalkulation' : 'ein Dokument/einen Text'} zum Thema möchte. ${briefInstruction(ctx.researchBanned === true, 'in "prompt" einen konkreten, mit den recherchierten Fakten angereicherten Auftrag')}${kind === 'sheet' ? ' Soll die Tabelle aus einer angehängten Excel-/CSV-Datei entstehen, setze "datei" — die Zellen werden dann direkt übernommen; tippe die Daten nie in "prompt" ab.' : ''}`,
+    inputSchema,
+    execute: async ({ prompt, datei }, options) => {
       // The classifier read this turn as an order to an EXISTING artifact. Live
       // 11.10.2026 the planner ran edit_presentation and then built a second
       // deck with the same title anyway.
@@ -1669,6 +1679,25 @@ NUTZE WENN der*die Nutzer*in ${label === 'Präsentation' ? 'eine Präsentation/F
       const userId = state.agentConfig?.userId;
       if (!userId) {
         return { error: `${label}-Erstellung nicht möglich (keine Nutzer-Sitzung).` };
+      }
+      if (kind === 'sheet' && datei) {
+        const loaded = await loadSheetFile(state, state.threadId ?? null, datei);
+        if (!loaded.ok) return { error: loaded.error };
+        if (options?.abortSignal?.aborted) return erstellungFehlgeschlagen(label);
+        const created = await createSheetFromFile({
+          structure: fileTableToStructure(loaded.table, loaded.name.replace(/\.[^.]+$/, '')),
+          userId,
+          threadId: state.project ? state.threadId : null,
+        });
+        log.info(
+          `[Tabelle] aus Datei ${loaded.name}: ${loaded.table.sheets.length} Blatt/Blätter, ${countRows(loaded.table)} Zeilen`
+        );
+        sse.send('document_created', created);
+        state.createdDocument = created;
+        return {
+          document: created,
+          note: `Tabelle erstellt und dem*der Nutzer*in angezeigt. ${describeFileTable(loaded.name, loaded.table)} Rufe das Tool NICHT erneut auf.`,
+        };
       }
       // A sheet has no place for the thread image; a document and a deck do.
       const image =

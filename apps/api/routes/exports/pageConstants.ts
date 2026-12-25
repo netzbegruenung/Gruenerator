@@ -104,6 +104,12 @@ export const SERVER_FORMATS: Readonly<Record<string, CanvasFormatLite>> = {
     'last-page'
   ),
   'print-a5-hoch': print('print-a5-hoch', 1426, 2000, { w: 148, h: 210 }, 4, 1),
+  'print-a5-quer': print('print-a5-quer', 2000, 1426, { w: 210, h: 148 }, 4, 1),
+  'print-a4-quer': print('print-a4-quer', 2000, 1426, { w: 297, h: 210 }, 4, 1),
+  'print-a2-hoch': print('print-a2-hoch', 1420, 2000, { w: 420, h: 594 }, 10, 1, 150),
+  'print-a2-quer': print('print-a2-quer', 2000, 1420, { w: 594, h: 420 }, 10, 1, 150),
+  'print-a0-hoch': print('print-a0-hoch', 1418, 2000, { w: 841, h: 1189 }, 10, 1, 150),
+  'print-a0-quer': print('print-a0-quer', 2000, 1418, { w: 1189, h: 841 }, 10, 1, 150),
 };
 
 export function getServerFormat(id: string): CanvasFormatLite | null {

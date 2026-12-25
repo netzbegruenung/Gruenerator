@@ -29,22 +29,14 @@ export function parseShareLink(url: string): ParsedShareLink | null {
   return parseCloudShareLink(url);
 }
 
-export function generateDisplayName(
-  shareLink: ShareLink,
-  fallback = 'Unbenannte Verbindung'
-): string {
-  if (shareLink.label?.trim()) {
-    return shareLink.label.trim();
-  }
+const UNNAMED = 'Unbenannter Ordner';
 
-  if (shareLink.share_link) {
-    const parsed = parseShareLink(shareLink.share_link);
-    if (parsed) {
-      return `${parsed.baseUrl.replace(/^https?:\/\//, '')} (${parsed.shareToken})`;
-    }
-  }
-
-  return fallback;
+/** Ohne eigenen Namen stehen die letzten Zeichen des Links dabei, damit zwei Ordner unterscheidbar bleiben. */
+export function generateDisplayName(shareLink: ShareLink): string {
+  const label = shareLink.label?.trim();
+  if (label) return label;
+  const token = shareLink.share_link && parseShareLink(shareLink.share_link)?.shareToken;
+  return token ? `${UNNAMED} (…${token.slice(-5)})` : UNNAMED;
 }
 
 export function generateDisplayUrl(shareLink: ShareLink): string {

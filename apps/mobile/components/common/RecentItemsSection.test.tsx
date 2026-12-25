@@ -5,6 +5,7 @@
  */
 import { describe, it, expect, jest } from '@jest/globals';
 import { render, screen } from '@testing-library/react-native';
+import { StyleSheet, Text } from 'react-native';
 
 import { type RecentItem } from '../../hooks/useRecentActivity';
 
@@ -92,5 +93,35 @@ describe('pdf cards', () => {
     expect(screen.getByText('PDF', { includeHiddenElements: true })).toBeTruthy();
     expect(screen.getByText('Unbenanntes PDF')).toBeTruthy();
     expect(screen.queryByText('Rohtext-Auszug', { includeHiddenElements: true })).toBeNull();
+  });
+});
+
+describe('heading', () => {
+  it('leaves the heading out for a null title (Sites: the own sites under the greeting)', async () => {
+    await render(<RecentItemsSection title={null} items={[pdf]} onOpen={() => {}} />);
+
+    expect(screen.getByText('Unbenanntes PDF')).toBeTruthy();
+    expect(screen.queryByText('Zuletzt')).toBeNull();
+  });
+
+  it('keeps a lone headerRight at the end of the row', async () => {
+    await render(
+      <RecentItemsSection
+        title={null}
+        items={[pdf]}
+        onOpen={() => {}}
+        headerRight={<Text>1 von 3</Text>}
+      />
+    );
+
+    const row = screen.getByText('1 von 3').parent;
+    expect(StyleSheet.flatten(row?.props.style)).toMatchObject({ justifyContent: 'flex-end' });
+  });
+
+  it('shows no heading while loading without a title', async () => {
+    await render(<RecentItemsSection title={null} items={[]} isLoading onOpen={() => {}} />);
+
+    // The skeleton is mocked away, so any text left would be a heading.
+    expect(screen.queryAllByText(/./, { includeHiddenElements: true })).toHaveLength(0);
   });
 });

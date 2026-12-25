@@ -1,16 +1,17 @@
 import { type ConnectorTestProvider } from '@gruenerator/contracts';
-import { getContractsClient } from '@gruenerator/shared/api';
+import { apiErrorFromResponse, getContractsClient } from '@gruenerator/shared/api';
 
 /**
- * Alles ausser 200 wird zum Fehler mit der Server-Meldung. Der Cast ist die
- * Grenzstelle: TS verengt einen generischen Union-Parameter nicht über `status`.
+ * Alles ausser 200 wird zum Fehler mit der Server-Meldung und dem Status — ohne
+ * Status hält `toastApiError` jede Ablehnung für unklassifiziert und meldet sie
+ * an GlitchTip. Der Cast ist die Grenzstelle: TS verengt einen generischen
+ * Union-Parameter nicht über `status`.
  */
 export function unwrap<R extends { status: number; body: unknown }>(
   result: R
 ): Extract<R, { status: 200 }>['body'] {
   if (result.status === 200) return result.body as Extract<R, { status: 200 }>['body'];
-  const body = result.body as { message?: string } | null;
-  throw new Error(body?.message ?? `HTTP ${result.status}`);
+  throw apiErrorFromResponse(result, `HTTP ${result.status}`);
 }
 
 /**

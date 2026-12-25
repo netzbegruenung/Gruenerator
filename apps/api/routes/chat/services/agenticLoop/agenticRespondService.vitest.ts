@@ -103,6 +103,7 @@ import { UNIFIED_GEMMA_CHAIN } from '../../agents/autoPolicy.js';
 import { streamAgenticResponse, type AgenticRespondDeps } from './agenticRespondService.js';
 import { assembleToolCatalog, wrapAssembledTools, type CatalogDeps } from './catalogAssembly.js';
 import { createToolActivity, type ToolActivity } from './toolActivity.js';
+import { createToolImages } from './toolImages.js';
 import { createAnswerValidator } from './synthVerdicts.js';
 import {
   SYNTH_CUTOFF_RETRY_SUFFIX,
@@ -120,6 +121,7 @@ import { createToolScope } from './toolScope.js';
 
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { SSEWriter } from '../sseHelpers.js';
+import { WRAP_UP_NOTE } from '../turnAbortOutcome.js';
 import { embedUntrusted } from '../untrustedContent.js';
 
 import type { ModelMessage, ToolSet } from 'ai';
@@ -278,7 +280,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
         model: 'gemma-4-31b:balanced',
         reason: 'unified:provider_unavailable',
       },
-      { provider: 'melious', model: 'gemma-4-31b:speed', reason: 'unified:stall' },
+      { provider: 'mistral', model: 'mistral-5-nano', reason: 'unified:stall' },
     ]);
   });
 
@@ -289,7 +291,7 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       { ...baseParams(fakeState(), 'x'.repeat(4000), 'Kurze Frage?'), sse },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         onLoop: (p) => {
           p.onRepairWriterUnhealthy?.('synth_stall');
           p.onRepairWriterUnhealthy?.('synth_empty');
@@ -297,21 +299,22 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       })
     );
     expect(slowVerdicts.map((v) => `${v.provider}/${v.model}:${v.reason}`)).toEqual([
-      'mistral/mistral-large-4:synth_stall',
-      'mistral/mistral-large-4:synth_empty',
+      'mistral/mistral-5-nano:synth_stall',
+      'mistral/mistral-5-nano:synth_empty',
     ]);
   });
 
   it('vermerkt die Stufe des Index — ein Index ausserhalb der Leiter zählt nicht', async () => {
-    // Jede Lane ausser Melious-Gemma bekommt Gemma :speed dahinter
-    // (UNIFIED_LANE_FALLBACKS).
+    // Ultra (Mistral 5 Flash) fährt die Kette seiner Route: Gemma :balanced
+    // dahinter (seit 19.12.2026). Lanes ohne
+    // eigene Route bekommen UNIFIED_LANE_FALLBACKS.
     slowVerdicts.length = 0;
     const { sse } = fakeSse();
     await streamAgenticResponse(
       { ...baseParams(fakeState(), 'x'.repeat(4000), 'Kurze Frage?'), sse },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         onLoop: (p) => {
           p.onLaneUnhealthy?.(0, 'stall');
           p.onLaneUnhealthy?.(1, 'stall');
@@ -319,8 +322,8 @@ describe('streamAgenticResponse — Modus-Wahl', () => {
       })
     );
     expect(slowVerdicts.map((v) => `${v.provider}/${v.model}:${v.reason}`)).toEqual([
-      'mistral/mistral-large-4:unified:stall',
-      'melious/gemma-4-31b:speed:unified:stall',
+      'mistral/mistral-5-flash:unified:stall',
+      'melious/gemma-4-31b:balanced:unified:stall',
     ]);
   });
 });
@@ -349,7 +352,7 @@ describe('streamAgenticResponse — synth fallback window (#4201)', () => {
       },
       fakeDeps({
         provider: 'mistral',
-        modelName: 'mistral-large-4',
+        modelName: 'mistral-5-flash',
         contextWindow: 262_144,
         onLoop: (p) => (seen = p),
       })
@@ -590,6 +593,51 @@ describe('streamAgenticResponse — degraded-Marker (#3221)', () => {
     );
     expect(outcome.degraded).toBeUndefined();
     expect(outcome.fullText).toBe('Die vollständige Antwort steht.');
+  });
+});
+
+describe('streamAgenticResponse — wrap-up for a waiting message (#6914)', () => {
+  const wrapped = async (text: string, state: ChatGraphState = fakeState()) => {
+    const { sse, sent } = fakeSse();
+    const wrapUpRequested = async () => true;
+    let seen: LoopEngineParams | null = null;
+    const deps = fakeDeps({ provider: 'mistral' });
+    deps.runAgenticLoop = (async (p: LoopEngineParams) => {
+      seen = p;
+      if (text) p.onText(text);
+      return { text, wrappedUp: true };
+    }) as unknown as AgenticRespondDeps['runAgenticLoop'];
+    const outcome = await streamAgenticResponse(
+      { ...baseParams(state, 'x'.repeat(4000), 'Frage?'), sse, wrapUpRequested },
+      deps
+    );
+    expect(seen!.wrapUpRequested).toBe(wrapUpRequested);
+    return { outcome, sent };
+  };
+
+  it('keeps what was written and says why it ends there', async () => {
+    const { outcome, sent } = await wrapped('Erster Befund.');
+    expect(outcome.fullText).toBe(`Erster Befund.\n\n${WRAP_UP_NOTE}`);
+    expect(outcome.degraded).toBeUndefined();
+    const streamed = sent
+      .filter((e) => e.event === 'text_delta')
+      .map((e) => e.payload.text)
+      .join('');
+    expect(streamed).toBe(outcome.fullText);
+  });
+
+  it('does not claim that nothing was found when no text came yet', async () => {
+    const { outcome } = await wrapped('');
+    expect(outcome.fullText).toBe(WRAP_UP_NOTE);
+    expect(outcome.degraded).toBeUndefined();
+  });
+
+  it('still confirms an edit that landed', async () => {
+    const { outcome } = await wrapped(
+      '',
+      fakeState({ editorEditsSummary: '2 Folien geändert' } as Partial<ChatGraphState>)
+    );
+    expect(outcome.fullText).toBe(`Erledigt — 2 Folien geändert.\n\n${WRAP_UP_NOTE}`);
   });
 });
 
@@ -873,6 +921,7 @@ describe('wrapAssembledTools — Zeitgrenze der Erstellungs-Werkzeuge', () => {
       recordStep: (s) => steps.push(s),
       perCallTimeoutMs: 20_000,
       toolActivity,
+      toolImages: createToolImages(),
       toolLabels: new Map(),
       getTextOffset: () => 0,
     });
@@ -1056,6 +1105,37 @@ describe('streamAgenticResponse — turnContext', () => {
     const params = seen as LoopEngineParams | null;
     expect(params?.turnContext).toBe('## RÜCKBLICK');
     expect(params?.toolSystem).not.toContain('## RÜCKBLICK');
+  });
+
+  it('legt den Rezeptkatalog hinter den Rückblick statt in toolSystem (Präfix-Cache, Nähe)', async () => {
+    const { sse } = fakeSse();
+    let seen: LoopEngineParams | null = null;
+    const recipeCatalog = [
+      {
+        key: 'presse',
+        mention: 'presse',
+        title: 'Pressemitteilung',
+        description: 'Für Pressetexte.',
+        source: 'system',
+        origin: 'system',
+        id: null,
+      },
+    ];
+    const deps = fakeDeps({
+      onLoop: (p) => (seen = p),
+      assemble: (async () => ({
+        ...EMPTY_CATALOG,
+        recipeCatalog,
+        recipeRegistry: { ...EMPTY_CATALOG.recipeRegistry, remaining: 3, pinnedTitle: null },
+      })) as unknown as AgenticRespondDeps['assembleToolCatalog'],
+    });
+    await streamAgenticResponse(
+      { ...baseParams(fakeState(), 'x'.repeat(4000), 'Frage?'), sse, turnContext: '## RÜCKBLICK' },
+      deps
+    );
+    const params = seen as LoopEngineParams | null;
+    expect(params?.turnRecipeCatalog).toContain('Pressemitteilung');
+    expect(params?.toolSystem).not.toContain('Pressemitteilung');
   });
 });
 

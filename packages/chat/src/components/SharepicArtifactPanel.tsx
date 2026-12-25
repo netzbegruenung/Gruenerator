@@ -5,13 +5,25 @@ import {
   parseSharepicChatProps,
   SOCIAL_PLATFORM_INFO,
 } from '@gruenerator/contracts';
+import { FRIENDS_LIST_KEY } from '@gruenerator/shared';
 import { Button } from '@gruenerator/ui';
-import { ExternalLink, ImageIcon, Loader2, Pencil, Play, Scan, Share } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  ExternalLink,
+  ImageIcon,
+  Loader2,
+  Pencil,
+  Play,
+  Proportions,
+  Scan,
+  Share,
+} from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { useSharepicArtifact } from '../hooks/useSharepicArtifact';
 import { useSliderDeckArtifact } from '../hooks/useSliderDeckArtifact';
 import { notifyError } from '../lib/notify';
+import { reportFriendSignal } from '../runtime/friendSignals';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useConfirmedAltText } from '../stores/sharepicAltStore';
@@ -284,7 +296,19 @@ function PanelInner({
     canvasId,
   } = useSharepicArtifact(variant);
   const marking = useRegionMarking(0);
-  const baseActions = useCanvasActions(canvasId, label, openInStudio);
+  const queryClient = useQueryClient();
+  // Signale nur im Thread eines Friends, kein Rauschen aus normalen Chats.
+  const reportIfFriendThread = (kind: 'downloaded' | 'opened_editor') => {
+    const currentThreadId = useAgentStore.getState().currentThreadId;
+    const friends = queryClient.getQueryData<{ threadId: string | null }[]>(FRIENDS_LIST_KEY);
+    if (!currentThreadId || !friends?.some((f) => f.threadId === currentThreadId)) return;
+    reportFriendSignal({ kind, variantId: active.variantId, threadId: currentThreadId });
+  };
+  const openInStudioReported = () => {
+    openInStudio();
+    reportIfFriendThread('opened_editor');
+  };
+  const baseActions = useCanvasActions(canvasId, label, openInStudioReported);
   const [quickEdit, setQuickEdit] = useState<QuickEditMode | null>(null);
   const liveEntry = useSharepicLiveStore((s) => s.entries[active.variantId]);
   const liveState = liveEntry?.state;
@@ -318,6 +342,7 @@ function PanelInner({
         useSharepicLiveStore
           .getState()
           .upsertEntry(active.variantId, { canvasId: minted, canvasType: active.canvasType });
+        reportIfFriendThread('opened_editor');
       } catch {
         notifyError('Sharepic konnte nicht geöffnet werden — bitte erneut versuchen.');
         return;
@@ -343,6 +368,18 @@ function PanelInner({
                 icon: ImageIcon,
                 disabled: viewingOlder,
                 onSelect: () => void openQuickEdit('background'),
+              },
+            ]
+          : []),
+        // Only a creator spec knows its size; a template canvas has a fixed one (#6220).
+        ...(isCreator
+          ? [
+              {
+                id: 'edit-size',
+                label: 'Größe ändern',
+                icon: Proportions,
+                disabled: viewingOlder,
+                onSelect: () => void openQuickEdit('size'),
               },
             ]
           : []),
@@ -372,7 +409,15 @@ function PanelInner({
         menu={switcherMenu}
         subtitle={heading.revised ? 'Sharepic · überarbeitet' : 'Sharepic'}
         primaryAction={
-          <Button variant="brand" size="brand-sm" onClick={() => void download()}>
+          <Button
+            variant="brand"
+            size="brand-sm"
+            onClick={() =>
+              void download().then((done) => {
+                if (done) reportIfFriendThread('downloaded');
+              })
+            }
+          >
             Herunterladen
           </Button>
         }
@@ -400,6 +445,7 @@ function PanelInner({
             variantId={active.variantId}
             props={creatorProps}
             mode={quickEdit}
+            canvasType={active.canvasType}
             canvasBound={!!editCanvasId}
             onClose={() => setQuickEdit(null)}
           />
@@ -418,7 +464,7 @@ function PanelInner({
         {renderError ? (
           <div className="rounded-lg border border-border bg-background p-4 text-sm text-foreground-muted">
             Sharepic-Vorschau konnte nicht gerendert werden.
-            <button onClick={openInStudio} className="ml-2 text-primary hover:underline">
+            <button onClick={openInStudioReported} className="ml-2 text-primary hover:underline">
               Im Editor öffnen
             </button>
           </div>

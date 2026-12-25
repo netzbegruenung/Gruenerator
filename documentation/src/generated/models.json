@@ -2,17 +2,8 @@
   "rows": [
     {
       "id": "chat",
-      "task": "Chat & Texte (Standard)",
+      "task": "Chat & Texte (Standard, Ausgewogen)",
       "models": [
-        {
-          "model": "mistral-large-4",
-          "code": "mistral-large-4",
-          "label": "Mistral Large 4",
-          "provider": "mistral",
-          "host": "Mistral AI",
-          "flag": "🇫🇷",
-          "role": "primary"
-        },
         {
           "model": "gemma-4-31b:balanced",
           "code": "gemma-4-31b:balanced",
@@ -20,18 +11,27 @@
           "provider": "melious",
           "host": "Melious",
           "flag": "🇪🇺",
+          "role": "primary"
+        },
+        {
+          "model": "gemma-4-31b-it",
+          "code": "gemma-4-31b-it",
+          "label": "Gemma 4 (31 Mrd.)",
+          "provider": "cortecs",
+          "host": "Cortecs",
+          "flag": "🇱🇺",
           "role": "fallback"
         }
       ]
     },
     {
-      "id": "kreativ",
-      "task": "Kreativtexte, Antworten schreiben",
+      "id": "sparsam",
+      "task": "Stromsparende Antworten (Supergrün)",
       "models": [
         {
-          "model": "gemma-4-31b:balanced",
-          "code": "gemma-4-31b:balanced",
-          "label": "Gemma 4 (31 Mrd., Melious Balanced)",
+          "model": "gemma-4-31b:eco",
+          "code": "gemma-4-31b:eco",
+          "label": "Gemma 4 (31 Mrd., Melious Eco)",
           "provider": "melious",
           "host": "Melious",
           "flag": "🇪🇺",
@@ -50,15 +50,15 @@
     },
     {
       "id": "schnell",
-      "task": "Schnelle Antworten",
+      "task": "Schnelle Antworten (Speed)",
       "models": [
         {
-          "model": "gemma-4-31b:eco",
-          "code": "gemma-4-31b:eco",
-          "label": "Gemma 4 (31 Mrd., Melious Eco)",
-          "provider": "melious",
-          "host": "Melious",
-          "flag": "🇪🇺",
+          "model": "mistral-5-nano",
+          "code": "mistral-5-nano",
+          "label": "Mistral 5 Nano",
+          "provider": "mistral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
           "role": "primary"
         },
         {
@@ -68,6 +68,30 @@
           "provider": "cortecs",
           "host": "Cortecs",
           "flag": "🇱🇺",
+          "role": "fallback"
+        }
+      ]
+    },
+    {
+      "id": "gruendlich",
+      "task": "Gründliche Antworten (Ultra)",
+      "models": [
+        {
+          "model": "mistral-5-flash",
+          "code": "mistral-5-flash",
+          "label": "Mistral 5 Flash",
+          "provider": "mistral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
+          "role": "primary"
+        },
+        {
+          "model": "gemma-4-31b:balanced",
+          "code": "gemma-4-31b:balanced",
+          "label": "Gemma 4 (31 Mrd., Melious Balanced)",
+          "provider": "melious",
+          "host": "Melious",
+          "flag": "🇪🇺",
           "role": "fallback"
         }
       ]
@@ -92,12 +116,12 @@
       "task": "Anfragen einordnen, Zwischenschritte",
       "models": [
         {
-          "model": "gemma-4-31b:speed",
-          "code": "gemma-4-31b:speed",
-          "label": "Gemma 4 (31 Mrd., Melious Speed)",
-          "provider": "melious",
-          "host": "Melious",
-          "flag": "🇪🇺",
+          "model": "mistral-5-nano",
+          "code": "mistral-5-nano",
+          "label": "Mistral 5 Nano",
+          "provider": "mistral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
           "role": "primary"
         }
       ]
@@ -179,9 +203,9 @@
       "task": "Untertitel & Transkription",
       "models": [
         {
-          "model": "voxtral-mini-transcribe-3",
-          "code": "voxtral-mini-transcribe-3",
-          "label": "Voxtral Mini Transcribe 3",
+          "model": "voxtral-mini-transcribe-3-1",
+          "code": "voxtral-mini-transcribe-3-1",
+          "label": "Voxtral Mini Transcribe 3.1",
           "provider": "voxtral",
           "host": "Mistral AI",
           "flag": "🇫🇷",

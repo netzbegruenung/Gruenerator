@@ -1,5 +1,6 @@
 export {
   useCollaboration,
+  toCollaborationUser,
   type CollaborationConfig,
   type UseCollaborationOptions,
 } from './hooks/useCollaboration';
@@ -12,7 +13,7 @@ export { TypingIndicator } from './components/TypingIndicator';
 export { CollabUnavailable } from './components/CollabUnavailable';
 export { generateUserColor, readableTextOn, COLLABORATION_COLORS } from './utils';
 export { removeDocCache, clearAllDocCaches } from './lib/cacheRegistry';
-export { getAuthErrorMessage } from './lib/authErrors';
+export { classifyAuthFailure, getAuthErrorMessage } from './lib/authErrors';
 export {
   classifyRoom,
   isAwarenessOnlyRoom,

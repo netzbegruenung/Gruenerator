@@ -25,15 +25,11 @@ export interface ToolNote {
 }
 
 export const TOOL_NOTES: Record<string, ToolNote> = {
-  // ── Die drei Bereiche ─────────────────────────────────────────────────────
-  office: {
-    note: 'Der Sammelpunkt für alles, woran man schreibt und plant: Dokumente, Boards, Tabellen und Präsentationen. Alle vier liegen im selben System, teilen sich Ordner und Freigaben und lassen sich gemeinsam bearbeiten.',
-    platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Office', href: '/docs/features/texte-dokumente/office' },
-  },
+  // ── Die zwei Bereiche ─────────────────────────────────────────────────────
   canvas: {
-    note: 'Alles Visuelle auf einer Seite: oben die Werkzeuge, darunter deine Mediathek mit allen Videos, Sharepics, KI-Bildern, Uploads und Audios — per Ziehen hochladen, filtern, durchsuchen, Titel und Alt-Text pflegen, teilen oder in den Papierkorb verschieben. Sharepics und KI-Bilder entstehen im Chat und landen von selbst hier.',
+    note: 'Alles, woran du arbeitest, auf einer Seite: oben die Leiste zum Anlegen — Designs in jeder Größe, Dokumente, Tabellen, Boards, Whiteboards, Videos —, darunter deine Bibliothek mit Designs, Dokumenten, Tabellen, Präsentationen, Boards, Videos, Sharepics, KI-Bildern, Uploads und Audios. Per Ziehen hochladen, filtern, durchsuchen, umbenennen, teilen oder in den Papierkorb verschieben. Sharepics und KI-Bilder entstehen im Chat und landen von selbst hier.',
     platform: ['web', 'desktop', 'mobile'],
+    readMore: { label: 'Dokumente', href: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
   },
   wissen: {
     note: 'Quellensammlungen durchsuchen und im Chat als Grundlage verwenden. Die Kachel führt in den Marktplatz, zu den offiziellen wie Programmen und Beschlüssen und zu denen, die andere öffentlich teilen.',
@@ -48,22 +44,25 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
   docs: {
     note: 'Ein Textdokument für Anträge, Pressemitteilungen, Protokolle und Notizen. Mehrere Personen können gleichzeitig schreiben.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Dokumente', href: '/docs/features/texte-dokumente/dokumente' },
+    readMore: { label: 'Dokumente', href: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
   },
   boards: {
     note: 'Ein Kanban-Board für Aufgaben und Redaktionsplanung. Der Grünerator kann in Karten mitarbeiten und ganze Spalten automatisch befüllen.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Boards', href: '/docs/features/texte-dokumente/boards' },
+    readMore: { label: 'Boards', href: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen' },
   },
   sheets: {
     note: 'Eine Kalkulationstabelle mit Formeln, Filtern und bedingter Formatierung. Bestehende Excel- und CSV-Dateien lassen sich importieren.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Tabellen', href: '/docs/features/texte-dokumente/tabellen' },
+    readMore: { label: 'Tabellen', href: '/docs/guides/texte-dokumente/tabellen-bearbeiten' },
   },
   presentations: {
     note: 'Eine Foliensammlung mit Präsentationsmodus. Aus einem Rechercheauftrag im Chat kann direkt ein fertiger Foliensatz entstehen.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Präsentationen', href: '/docs/features/texte-dokumente/praesentationen' },
+    readMore: {
+      label: 'Präsentationen',
+      href: '/docs/guides/texte-dokumente/praesentation-erstellen',
+    },
   },
 
   // ── Studio ────────────────────────────────────────────────────────────────
@@ -86,7 +85,7 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     platform: ['web', 'desktop', 'mobile'],
     readMore: {
       label: 'Grüneratoren und Marktplatz',
-      href: '/docs/features/einrichten/marktplatz',
+      href: '/docs/guides/marktplatz/marktplatz-nutzen',
     },
   },
   projekte: {
@@ -94,14 +93,17 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     platform: ['web', 'desktop'],
     readMore: {
       label: 'Wie erstelle ich ein Projekt und lade andere ein?',
-      href: '/docs/guides/wissen-projekte/projekt-erstellen',
+      href: '/docs/guides/projekte/projekt-erstellen',
     },
   },
 
   sites: {
     note: 'Eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt: die KI schlägt aus einer kurzen Beschreibung eine fertige Seite vor, im Editor passt du sie an. Pro Konto gibt es eine Website. In der Testphase nur nach Freischaltung.',
     platform: ['web'],
-    readMore: { label: 'Sites', href: '/docs/features/texte-dokumente/sites' },
+    readMore: {
+      label: 'Sites',
+      href: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
+    },
   },
 
   // ── Weitere ───────────────────────────────────────────────────────────────

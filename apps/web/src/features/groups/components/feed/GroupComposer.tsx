@@ -262,7 +262,7 @@ export function GroupComposer({
           <button
             type="button"
             onClick={() => setExpanded(true)}
-            className="h-11 min-w-0 flex-1 cursor-text truncate rounded-full border-none bg-background-alt px-md text-left font-[inherit] text-[15px] text-muted-foreground hover:bg-grey-100 dark:hover:bg-grey-800"
+            className="h-11 min-w-0 flex-1 cursor-text truncate rounded-full border-none bg-background-alt px-md text-left font-[inherit] text-widget text-muted-foreground hover:bg-grey-100 dark:hover:bg-grey-800"
           >
             Schreib etwas an das Projekt …
           </button>
@@ -281,7 +281,7 @@ export function GroupComposer({
           <div className="flex items-center gap-sm px-md pt-md">
             {avatar}
             <div className="flex min-w-0 flex-col">
-              <strong className="truncate text-[15px]">{currentUserName ?? 'Du'}</strong>
+              <strong className="truncate text-widget">{currentUserName ?? 'Du'}</strong>
               <span className="truncate text-[13px] text-muted-foreground">
                 an {groupName} ·{' '}
                 {memberCount === null
@@ -436,7 +436,7 @@ export function GroupComposer({
           className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center gap-xs rounded-[20px] border-2 border-dashed border-primary-500 bg-primary-50/95 text-primary-700 dark:bg-primary-900/90 dark:text-primary-200"
         >
           <PiPaperclip className="size-7" />
-          <span className="text-[15px] font-semibold">Dateien hier ablegen</span>
+          <span className="text-widget font-semibold">Dateien hier ablegen</span>
         </div>
       )}
     </div>

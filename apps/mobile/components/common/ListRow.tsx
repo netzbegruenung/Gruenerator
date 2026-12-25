@@ -59,10 +59,17 @@ interface ListRowProps {
   destructive?: boolean;
   /** Trailing control (a Switch, say). Replaces the chevron. */
   accessory?: ReactNode;
+  /**
+   * What the row's end promises, as on iOS: `chevron` opens a screen or sheet (the default for a
+   * pressable row), `external` leaves the app (↗), `none` is an action in place (share, confirm).
+   */
+  accessoryType?: 'chevron' | 'external' | 'none';
   disabled?: boolean;
   /** Text-only row for short pickers (the notebook answer mode): no icon
    *  badge, a smaller title and value. */
   dense?: boolean;
+  /** `dense` only: title in normal weight. The body font has no 500, it renders bold. */
+  quiet?: boolean;
 }
 
 export function ListRow({
@@ -73,11 +80,13 @@ export function ListRow({
   value,
   valueLines = 1,
   dense = false,
+  quiet = false,
   onPress,
   selected,
   last,
   destructive,
   accessory,
+  accessoryType = 'chevron',
   disabled,
 }: ListRowProps) {
   const theme = useTheme();
@@ -87,9 +96,14 @@ export function ListRow({
   const trailing = (): ReactNode => {
     if (accessory) return accessory;
     if (selected === undefined) {
-      return onPress ? (
-        <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-      ) : null;
+      if (!onPress || accessoryType === 'none') return null;
+      return (
+        <Ionicons
+          name={accessoryType === 'external' ? 'open-outline' : 'chevron-forward'}
+          size={accessoryType === 'external' ? 18 : 20}
+          color={theme.textSecondary}
+        />
+      );
     }
     return selected ? (
       <Ionicons name="checkmark" size={22} color={colors.primary[600]} />
@@ -128,7 +142,12 @@ export function ListRow({
           {/* shrink + numberOfLines on the title alone: a long title must give
               way to the badge, not push it off the row. */}
           <Text
-            style={[styles.title, dense && styles.titleDense, { color: tint }]}
+            style={[
+              styles.title,
+              dense && styles.titleDense,
+              quiet && styles.titleQuiet,
+              { color: tint },
+            ]}
             numberOfLines={1}
           >
             {title}
@@ -202,6 +221,9 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '500',
   },
+  titleQuiet: {
+    fontWeight: '400',
+  },
   titleBadge: {
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -222,6 +244,17 @@ const styles = StyleSheet.create({
   valueDense: {
     ...chatType.chatLabel,
     marginTop: 2,
+  },
+  buttonRow: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: spacing.small,
+    paddingVertical: 12,
+  },
+  buttonRowText: {
+    fontFamily: BODY_FONT,
+    fontSize: 17,
   },
   trailingSpacer: {
     width: 22,

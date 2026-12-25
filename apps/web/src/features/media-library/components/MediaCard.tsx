@@ -9,6 +9,7 @@ import {
 } from '@gruenerator/ui';
 import {
   Captions,
+  Clapperboard,
   Download,
   Eye,
   MoreHorizontal,
@@ -19,7 +20,13 @@ import {
 } from 'lucide-react';
 import { memo, type JSX } from 'react';
 
-import { galleryCard, overlayAction, overlayRow } from '../../../components/common/Gallery/parts';
+import {
+  cardMeta,
+  cardName,
+  galleryCard,
+  overlayAction,
+  overlayRow,
+} from '../../../components/common/Gallery/parts';
 import { useSharedMediaUrlOptions } from '../../../components/common/SharedMediaImage';
 import { formatMediaDate, mediaKindLabel, mediaTitle } from '../mediaFormat';
 
@@ -44,6 +51,8 @@ export interface MediaCardProps {
   onOpenAsDesign?: (item: MediaItem) => void;
   /** Videos only: the subtitle flow (Simple Reel) with this video. */
   onSubtitle?: (item: MediaItem) => void;
+  /** Videos only: a Video-Editor project with this video as its clip. */
+  onOpenInVideoEditor?: (item: MediaItem) => void;
 }
 
 /**
@@ -61,6 +70,7 @@ export const MediaCard = memo(function MediaCard({
   onRename,
   onOpenAsDesign,
   onSubtitle,
+  onOpenInVideoEditor,
 }: MediaCardProps): JSX.Element {
   const urlOptions = useSharedMediaUrlOptions(item.shareToken);
   const title = mediaTitle(item);
@@ -110,6 +120,11 @@ export const MediaCard = memo(function MediaCard({
                   <Captions aria-hidden /> Untertiteln
                 </DropdownMenuItem>
               )}
+              {item.mediaType === 'video' && onOpenInVideoEditor && (
+                <DropdownMenuItem onSelect={() => onOpenInVideoEditor(item)}>
+                  <Clapperboard aria-hidden /> Im Video-Editor öffnen
+                </DropdownMenuItem>
+              )}
               <DropdownMenuSeparator />
               <DropdownMenuItem onSelect={() => onDownload(item)}>
                 <Download aria-hidden /> Herunterladen
@@ -134,13 +149,10 @@ export const MediaCard = memo(function MediaCard({
       </div>
 
       <div className="flex flex-col gap-1 px-4 pt-3.5 pb-4">
-        <h3
-          className="truncate text-[0.9375rem] font-semibold text-foreground-heading"
-          title={title}
-        >
+        <h3 className={cardName} title={title}>
           {title}
         </h3>
-        <p className="m-0 truncate text-sm text-grey-600 dark:text-grey-400">
+        <p className={cardMeta}>
           {mediaKindLabel(item)} · {formatMediaDate(item.createdAt)}
         </p>
       </div>

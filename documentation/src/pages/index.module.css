@@ -14,9 +14,6 @@
 }
 .stage {
   display: grid;
-  grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr);
-  gap: 3rem;
-  align-items: center;
   padding-top: 4.5rem;
   padding-bottom: 5rem;
 }
@@ -127,46 +124,6 @@
   text-decoration: none;
 }
 
-/* ---------- Sharepic-Stapel ---------- */
-.stack {
-  --w: 15rem;
-  position: relative;
-  height: calc(var(--w) * 1.75);
-  width: calc(var(--w) * 1.85);
-}
-.stack img {
-  position: absolute;
-  width: var(--w);
-  aspect-ratio: 4 / 5;
-  object-fit: cover;
-  border-radius: 6px;
-  box-shadow: 0 18px 40px rgba(0, 20, 10, 0.45);
-  transition: transform 300ms cubic-bezier(0.2, 0.8, 0.2, 1);
-}
-.pic0 {
-  left: 0;
-  top: 16%;
-  transform: rotate(-8deg);
-}
-.pic1 {
-  left: 40%;
-  top: 3%;
-  transform: rotate(3deg);
-}
-.pic2 {
-  left: 80%;
-  top: 22%;
-  transform: rotate(10deg);
-}
-@media (hover: hover) and (prefers-reduced-motion: no-preference) {
-  .stack:hover .pic0 {
-    transform: rotate(-12deg) translateX(-1.5rem);
-  }
-  .stack:hover .pic2 {
-    transform: rotate(14deg) translateX(1.5rem);
-  }
-}
-
 /* ---------- Inhalt ---------- */
 .main {
   max-width: 72rem;
@@ -195,7 +152,6 @@
   display: block;
   height: 100%;
   padding: 1.25rem 1.25rem 1.4rem;
-  border-top: 4px solid #008939;
   background: var(--primary-50);
   color: var(--text-muted);
 }
@@ -268,7 +224,6 @@
 }
 @media (max-width: 900px) {
   .stage {
-    grid-template-columns: 1fr;
     padding-top: 3rem;
   }
 }
@@ -276,8 +231,5 @@
   .tasks,
   .directory {
     grid-template-columns: 1fr;
-  }
-  .stack {
-    --w: 10rem;
   }
 }

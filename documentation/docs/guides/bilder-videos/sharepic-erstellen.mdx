@@ -1,161 +1,180 @@
 ---
-sidebar_label: 'Sharepic erstellen'
+sidebar_label: 'Sharepics erstellen und bearbeiten'
 laender: [de, at]
 sidebar_position: 1
 sidebar_custom_props:
   einstieg: true
 tags: [kommunikation, bild]
-description: 'Im Studio, mit einer Vorlage oder direkt im Chat ein Sharepic oder Karussell erstellen und weiterbearbeiten.'
+description: 'Ein Sharepic oder Karussell im Chat erstellen, im Studio bearbeiten, herunterladen oder mit anderen teilen.'
 ---
 
 import UiLabel from '@site/src/components/UiLabel';
 
-# Wie erstelle ich ein Sharepic?
+# Sharepics erstellen und bearbeiten
 
-Am Ende hast du ein fertiges Sharepic oder Karussell im Grünen-Design. Du kannst mit einer Vorlage beginnen, deinen Text im Studio eingeben oder das Sharepic direkt im Chat anfordern.
+Erstelle ein einzelnes Bild oder ein Karussell im deutschen oder österreichischen Grünen-Design. Im Chat beschreibst du deine Idee. Im Studio kannst du jede Seite selbst gestalten.
 
-Du möchtest zuerst sehen, was möglich ist? Unter [Sharepics: alle Varianten auf einen Blick](../../features/bilder-videos/sharepics.mdx) findest du sämtliche Formen und Gestaltungsmöglichkeiten für Deutschland und Österreich.
+<span id="welcher-einstieg-passt-zu-mir" />
 
-## Welcher Einstieg passt zu mir?
+[Sharepic erstellen](#sharepic-erstellen) · [Bestehendes Sharepic bearbeiten](#im-editor-weiterarbeiten) · [Herunterladen und teilen](#herunterladen-und-teilen)
 
-<Cards>
-<Card href="#mit-einer-vorlage-beginnen">
+## Im Video
 
-**Vorlage verwenden**
-Du suchst zuerst einen passenden Look und ersetzt anschließend die Inhalte.
+Du erstellst im Chat eine Einladung zur Fahrradtour und korrigierst den Treffpunkt. Im Studio gestaltest du mit einer Vorlage und einem Fahrradsymbol die zweite Folie zur Strecke. Für die Anmeldung duplizierst du die Folie und fügst einen QR-Code mit einem Beispiellink ein. Du siehst auch, wie du die Farben anpasst, alle drei Bilder als ZIP herunterlädst und nur die Einladung als Story im Format 9:16 kopierst.
 
-</Card>
-<Card href="#im-studio-aus-text-erstellen">
+Das Video hat eingeblendete Untertitel und eine mit Grünerator Voice erzeugte KI-Stimme.
 
-**Im Studio erstellen**
-Du hast schon ein Thema oder einen Text und möchtest daraus gezielt ein Sharepic machen.
+<video
+  controls
+  preload="metadata"
+  playsInline
+  poster="/img/guides/bilder-videos/sharepic-video-poster.webp"
+  style={{ width: '100%' }}
+>
+  <source src="/videos/sharepic-erstellen.mp4" type="video/mp4" />
+</video>
 
-</Card>
-<Card href="#direkt-im-chat-erstellen">
+<span id="direkt-im-chat-erstellen" />
 
-**Im Chat erstellen**
-Du arbeitest ohnehin an einem Beitrag und möchtest im selben Gespräch ein Sharepic dazu erzeugen.
+## Sharepic erstellen
 
-</Card>
-</Cards>
+1. Öffne den [Chat](https://gruenerator.eu/start/chat) und nenne [Form](#form-wählen), Zielgruppe und Kernaussage. Steht dein Beitrag schon im Chat, genügt „Mach daraus ein Karussell mit drei Folien“. Im Browser kannst du das Werkzeug auch mit `@sharepic` auswählen.
+2. Hänge bei Bedarf bis zu vier Fotos über **+ → Vom Gerät hochladen** an. Schreib dazu, wo sie erscheinen sollen.
+3. Schicke den Auftrag ab. Prüfe den Entwurf direkt in der Antwort, bei einem Karussell Folie für Folie.
 
-## Mit einer Vorlage beginnen
+<span id="mit-einer-vorlage-beginnen" />
 
-<Steps>
+**Mit einer Vorlage beginnen.** Suche unter **Vorlagen** nach Thema oder Form. **Kopie bearbeiten** öffnet eine eigene Kopie. Über **Im Chat erstellen** kannst du den Auftrag vor dem Absenden anpassen. Schlägt der Chat eine Vorlage vor, wähle **Mit meinem Text erstellen**, um deinen Beitrag einzusetzen.
 
-1. **Vorlagen öffnen.** Öffne **Vorlagen**. Die Seite heißt **„Vorlagen-Datenbank“**. Unter **„Filter“** kannst du **„Grünerator“** auswählen; über **„Vorlagen durchsuchen …“** suchst du nach Thema oder Form.
+<span id="im-workplace-starten" />
+<span id="im-studio-aus-text-erstellen" />
 
-2. **Vorlage ansehen.** Klicke auf eine Vorlage. Die Detailansicht zeigt alle Seiten, das Land und die Sharepic-Form. Enthält die Vorlage ein Unsplash-Foto, steht dort auch der Fotonachweis.
+**Mit einer leeren Seite beginnen.** Öffne das **<UiLabel id="workplace.canvas" link />** und wähle unter **„Social Media“** ein Format wie **Instagram-Beitrag (4:5)** oder **Instagram-Story (9:16)**. Füge im Editor Texte, Bilder und Formen hinzu.
 
-3. **Vorlage verwenden.** Mit **„Kopie bearbeiten“** öffnest du eine eigene Kopie direkt im Studio-Editor. Unter **„Im Chat erstellen“** findest du außerdem passende Beispiel-Eingaben. Klicke auf eine Eingabe, um sie im **Sharepic-Creator** zu öffnen, oder nutze **„Kopieren“**.
+<span id="formen-in-deutschland-und-österreich" />
 
-</Steps>
+## Form wählen
 
-Eine Kopie übernimmt zunächst Aufbau, Farben und Texte der Vorlage. Im Editor kannst du jedes Element einzeln ändern. Eine Übersicht aller möglichen Sharepic-Formen findest du im [Beitrag unter Features](../../features/bilder-videos/sharepics.mdx).
+| Was möchtest du zeigen?                          | Welche Form passt?                                                                           |
+| ------------------------------------------------ | -------------------------------------------------------------------------------------------- |
+| Eine Aussage, ein Zitat oder ein Gespräch        | **Einzelbild**, **Zitat** oder **Interview**                                                 |
+| Mehrere Aussagen in einer Geschichte             | **Karussell** mit zwei bis acht Folien                                                       |
+| Einen Ablauf, eine Kennzahl oder ihre Berechnung | **Infografik**, **Große Zahl** oder **Rechnung**                                             |
+| Mehrere Werte oder ein Motiv mit Daten           | **Diagramm** oder **Faktenbild**                                                             |
+| Zwei Positionen oder verbreitete Behauptungen    | **Vergleich** oder **Faktencheck**                                                           |
+| Eine Meldung, ein Spiel oder einen Termin        | **Schlagzeile**, **Bingo**, **Veranstaltung** für einen oder **Termine** für mehrere Termine |
+| Eine Person oder ein Teammitglied                | **Vorstellung**, zum Beispiel als Steckbrief                                                 |
 
-## Im Studio aus Text erstellen
+<span id="beispiele-für-gute-eingaben" />
 
-<Steps>
+**Zwei Beispiele für den Chat**
 
-1. **Studio öffnen.** Öffne im Bereich **Arbeiten** das **Studio**. In der Mitte steht das Eingabefeld **„Erstellen oder suchen“**.
+> Erstelle ein Karussell für Deutschland mit drei Gründen für mehr Radwege. Zeige pro Folie einen Vorteil für Familien. Nutze nur Farbflächen und schließe mit „Jetzt mitmachen“.
 
-2. **Sharepic auswählen.** Rechts im Eingabefeld steht zunächst **„Auto“**. Sobald dein Text nach einem Sharepic klingt, erscheint **„Auto · Sharepic“**. Du kannst über **„Modus wählen“** auch direkt **„Sharepic“** einstellen. Ist unklar, was entstehen soll, wird es ein Sharepic; ein falsch erkannter Modus lässt sich dort ebenfalls umstellen.
+> Gestalte ein Einzelbild für Die Grünen Graz im österreichischen Design. Lade zum Nachbarschaftstreffen am 18. Oktober um 18 Uhr im Stadtteilzentrum ein. Verwende mein Foto als Hintergrund.
 
-3. **Auftrag eingeben.** Beschreibe Thema, Form, Zielgruppe und Kernaussage. Nenne zum Beispiel **„Einzelbild“**, **„Karussell“**, **„Zitat“**, **„Termine“**, **„Große Zahl“** oder **„Diagramm“**. Über **<UiLabel id="composer.import" />** und **<UiLabel id="composer.photo-upload" />** kannst du im Web bis zu vier eigene Fotos anhängen.
+Gib bei Zahlen Quelle und Zeitraum an. Die Diagramme zeigen dieselben Beispieldaten im deutschen und österreichischen Design.
 
-4. **Erstellen.** Klicke auf **„Erstellen“** oder drücke Enter. Der **Sharepic-Creator** öffnet sich in einem neuen Tab als **„Sharepic aus Freitext“**. Links siehst du den Chat, rechts die Vorschau.
+![Deutsches Sharepic mit Balkendiagramm in einer weißen Karte](/img/features/sharepic-neu-de-diagramm.webp)
 
-![Sharepic-Creator mit Chat, Vorschau, Farbwahl und geöffnetem Feinschliff](/img/guides/sharepic-chat-feinschliff.webp)
+![Österreichisches Sharepic mit demselben Balkendiagramm und dem Logo der Grünen](/img/features/sharepic-neu-at-diagramm.webp)
 
-5. **Entwurf prüfen.** Bei einem Karussell blätterst du durch mehrere Slides. Im Chat steht außerdem, ob eine Illustration KI-generiert ist, ein eigenes Foto verwendet wurde oder von wem ein Stockfoto auf Unsplash stammt.
+<span id="im-sharepic-creator-überarbeiten" />
 
-</Steps>
+## Im Chat überarbeiten
 
-## Direkt im Chat erstellen
+Klicke beim Einzelbild auf **Bearbeiten**, beim Karussell auf **Im Chat bearbeiten**. Die Seitenleiste zeigt den aktiven Entwurf. Schreib etwa „Tausche Folie 2 und 3“. Für eine gezielte Änderung wähle die Folie und zeige mit **Bereich markieren** die gewünschte Stelle.
 
-Schreibe im normalen Chat zum Beispiel: „Erstelle dazu ein Sharepic“ oder „Mach daraus ein Karussell mit drei Slides“. Der Grünerator erzeugt das Sharepic direkt in der Antwort.
+<span id="feinschliff-ohne-neue-ki-runde" />
 
-Während das Sharepic entsteht, sagt der Grünerator in einem Satz, wie er es gestaltet; sobald es fertig ist, klappt dieser Satz unter „Gearbeitet für …“ ein.
+Bei Einzelbildern kannst du je nach Entwurf direkt **Text bearbeiten**, den **Hintergrund tauschen** oder die **Größe ändern**.
 
-Fährst du mit der Maus über das Sharepic, erscheinen zwei Knöpfe (auf dem Handy sind sie immer sichtbar):
-
-- **„Bearbeiten“** (oder ein Klick aufs Bild) öffnet die Seitenleiste. Dort findest du **„Herunterladen“**, **„Text bearbeiten“**, **„Im Studio öffnen“** und die Versionen. Solange die Seitenleiste offen ist, ändern weitere Nachrichten wie „Kürze die zweite Folie“ oder „Mach die Überschrift sachlicher“ genau dieses Sharepic.
-- Das **Download-Symbol** speichert das Bild direkt.
-
-Im Chat vorgeschlagene Designs erscheinen unter **„Diese Design-Optionen passen zu deinem Beitrag“**. Mit **„Mit meinem Text erstellen“** wird dein Beitrag in die gewählte Vorlage eingesetzt; **„Kopie bearbeiten“** öffnet eine unveränderte Kopie.
-
-## Im Sharepic-Creator überarbeiten
-
-Jede weitere Nachricht bearbeitet den aktuellen Entwurf. Beschreibe nur die gewünschte Änderung, zum Beispiel:
-
-```text
-Mach Slide 2 kürzer und formuliere die Überschrift sachlicher.
-
-Tausche Slide 2 und 3. Die letzte Slide soll zum Mitmachen aufrufen.
-
-Nutze mein angehängtes Foto auf der ersten Slide und lass den Rest unverändert.
-```
-
-Im Web kannst du im Creator über **„Eigenes Foto anhängen“** weitere Fotos ergänzen, solange insgesamt höchstens vier verwendet werden. Nach einem Neuladen stellt der Browser die letzte Creator-Unterhaltung samt Gestaltung wieder her.
-
-## Feinschliff ohne neue KI-Runde
-
-Mit **„Feinschliff“** änderst du den Look sofort. Je nach Inhalt erscheinen dort **„Zeilenboxen“**, **„Navigation“**, **„Nummerierung“**, **„Schluss-Slide“**, **„Liste“**, **„Zahl“**, **„Schlagzeile“** und **„Diagramm“**. Nicht passende Varianten sind ausgegraut. **„Wie entworfen“** stellt den KI-Entwurf wieder her.
-
-Für Deutschland gibt es **Tanne, Dunkeltanne, Grasgrün, Mint, Hellgrau, Creme, Aubergine und Weiß**. Die eigene Österreich-Palette besteht aus **Dunkelgrün, Hellgrün und Weiß**. Bei mehreren Slides kannst du außerdem helle und dunkle Farben abwechseln lassen. Die nächste Chat-Nachricht baut auf deinem umgestalteten Stand auf.
-
-![Sharepic-Creator im mobilen Web mit den Reitern Chat und Vorschau sowie geöffnetem Feinschliff](/img/guides/sharepic-mobil.webp)
-
-![Österreichisches Beispiel-Sharepic mit Terminen auf dunkelgrünem Hintergrund](/img/guides/sharepic-beispiel-at.webp)
-
-_Beispiel mit erfundenen Terminen, KI-generiert mit dem Grünerator._
+<span id="so-gehts" />
 
 ## Im Editor weiterarbeiten
 
-Mit **„Herunterladen“** speicherst du ein einzelnes Sharepic als PNG. Bei einem Karussell heißt der Button **„Als ZIP herunterladen“**.
+Öffne im **<UiLabel id="workplace.canvas" link />** unter **Deine Inhalte** dein Design. Aus dem Chat kommst du über **Bearbeiten → Im Studio öffnen** dorthin, beim Karussell direkt über **Studio**. Jede Folie wird zu einer Seite.
 
-Mit **„Im Editor öffnen“** wird das Ergebnis als bearbeitbare Leinwand angelegt; bei einem Karussell wird jede Slide zu einer eigenen Seite. Dort kannst du Texte, Größen, Positionen und weitere Gestaltungselemente einzeln ändern. Aus dem normalen Chat erreichst du den Editor über **„Bearbeiten“** und dann **„Im Studio öffnen“**.
+- **Text ändern.** Wähle unten die Seite und doppelklicke auf den Text. Klicke zum Abschließen außerhalb des Textfelds. Unter **<UiLabel id="canvas.text" />** ergänzt du neue Textfelder.
+- **Gestaltung anpassen.** Wähle ein Element, um Farbe oder Schriftgröße in der Werkzeugleiste zu ändern. Ziehe es an seinen Platz oder ändere die Größe an den Griffen.
+- **Bilder einfügen.** Unter **<UiLabel id="canvas.elements" />** findest du Formen, Icons und Fotos, unter **<UiLabel id="canvas.uploads" />** eigene Bilder. Per Rechtsklick änderst du die Reihenfolge überlappender Elemente.
 
-Die einzelnen Schritte mit Screenshots findest du im Guide [Wie bearbeite ich Sharepics im Editor?](./sharepics-im-editor-bearbeiten.mdx).
+![Direkte Texteingabe auf der Leinwand mit geöffneter Formatierungsleiste](/img/guides/sharepic-editor/text-formatieren.jpg)
+
+### Karussell-Seiten ordnen
+
+Für eine zweite Folie klicke links unter **<UiLabel id="canvas.vorlagen" />** auf ein Layout. Es wird als neue Seite hinter der aktuellen eingefügt. Über die Miniaturen unten wechselst du zwischen den Seiten.
+
+Mit den Pfeilen oberhalb einer Seite verschiebst du sie. **<UiLabel id="canvas-command.duplicatePage" />** übernimmt die Gestaltung, **+** ergänzt eine leere Seite und **<UiLabel id="canvas-command.deletePage" />** entfernt die ausgewählte Seite.
+
+### Format ändern
+
+Wähle unter **Größe ändern** das neue Format. **Die Größe dieses Designs anpassen** ändert alle Seiten. Mit **Kopieren & Größe ändern** bleibt das Original erhalten. Unter **Seiten für die Kopie** kannst du einzelne Seiten auswählen. Prüfe danach Bildausschnitte und Textumbrüche.
+
+### Mit dem Chat bearbeiten
+
+Falls **<UiLabel id="canvas.chat" />** verfügbar ist, beschreibe die Änderung, etwa „Kürze die Überschrift auf Seite 2 und behalte die Farben bei.“ Prüfe die betroffenen Seiten und wähle **Behalten** oder **Verwerfen**.
+
+## Herunterladen und teilen
+
+### Herunterladen
+
+Im Chat speicherst du ein Einzelbild über **Herunterladen** als PNG, ein Karussell über **Als ZIP** oder **Alle als ZIP**.
+
+Im Editor öffnest du **<UiLabel id="canvas.share" /> → <UiLabel id="canvas.download" />**.
+
+| Was brauchst du?           | Was wählst du?                                                                                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Einzelbild                 | PNG, JPG oder WebP und **Aktuelle Seite**. Nur hier kannst du die Auflösung wählen (1× oder 2×) und bei PNG oder WebP den Hintergrund transparent machen. |
+| Alle Folien als Bilder     | Bildformat und **Seiten auswählen → Alle … Seiten (ZIP)**                                                                                                 |
+| Alle Seiten in einer Datei | **PDF**                                                                                                                                                   |
+| Skalierbare Grafik         | **SVG (Vektor)** für die aktuelle Seite oder alle Seiten als ZIP                                                                                          |
+
+![Downloadmenü für alle fünf Karussell-Seiten als PNG im ZIP](/img/guides/sharepic-editor/karussell-download.jpg)
+
+<span id="mit-anderen-teilen" />
+
+### Teilen
+
+Gehört dir das Design, legst du unter **Teilen** fest, wer es ansehen oder bearbeiten darf.
+
+| Ziel                                    | So geht’s                                                                                                                                                                                               |
+| --------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Personen einladen                       | Bei **Link aus** die Berechtigung **Ansehen** oder **Bearbeiten** wählen und **Link kopieren**. Wer ihn angemeldet öffnet, erscheint in der Zugriffsliste. Dort kannst du Rechte ändern oder entziehen. |
+| Gemeinsam am Design arbeiten            | **Projekt hinzufügen** wählen und die Rechte für das Projekt festlegen.                                                                                                                                 |
+| Nur die aktuelle Seite als Bild posten  | **Ins Projekt** wählen, ein Team-Projekt auswählen und auf **Posten** klicken.                                                                                                                          |
+| Alle Seiten als PNG per E-Mail erhalten | **Per Mail senden → An mich senden**                                                                                                                                                                    |
+| Design wiederverwenden                  | **Vorlage** öffnen, Titel eingeben und **Für mich speichern** wählen. Das Design steht unter **Meine Vorlagen** bereit.                                                                                 |
 
 ## In der App
 
-Öffne **„Arbeiten“**, tippe auf **„Neu erstellen“** und wähle **„Bild erstellen“**. Stelle im Eingabefeld den Modus auf **„Sharepic“** und schicke deine Beschreibung ab. Danach wischst du im Chat durch die Slides, öffnest **„Feinschliff“** über das Regler-Symbol und wechselst über **„Im Editor öffnen“** oben rechts in den Editor. Im Feinschliff heißt die Rückkehr zum ursprünglichen Entwurf in der App **„Zurücksetzen“**.
+Hänge Fotos im Chat über **+ → Fotos** an. Tippst du auf ein Vorlagenbeispiel, startet der Auftrag sofort. Wische durch die Folien und halte ein Bild gedrückt. Wähle **Teilen** oder **In Galerie speichern**. **Im Studio bearbeiten** öffnet das ganze Design.
 
-In der App kannst du derzeit keine eigenen Fotos anhängen. Die Creator-Sitzung wird dort außerdem nicht gespeichert.
-
-## Beispiele für gute Eingaben
-
-Sag möglichst konkret, welche Form, Zielgruppe, Kernaussage und Handlungsaufforderung du brauchst. Bei Zahlen oder Diagrammen gehören Quelle und Zeitraum in die Eingabe.
-
-```text
-Karussell für Deutschland: 3 Gründe für mehr Radwege in unserer Stadt –
-sicherer, gesünder, günstiger. Pro Grund eine kurze Slide, am Ende: Jetzt mitmachen.
-Nur Farbflächen, keine Fotos.
-
-Einzelbild für Die Grünen Graz: Einladung zu einem offenen Nachbarschaftstreffen
-am 18. Oktober um 18 Uhr im Stadtteilzentrum. Freundlich und klar, österreichisches
-Design in Dunkelgrün und Weiß. Hinweis: Das sind Beispieldaten.
-
-Balkendiagramm mit Beispieldaten: Anteil der Wege mit Rad, Bus und Auto in den
-Jahren 2022 und 2026. Überschrift: So verändert sich unsere Mobilität.
-Quelle im Bild: Beispielrechnung, keine echten Messwerte.
-```
+<span id="damit-die-bearbeitung-gelingt" />
 
 ## Vor dem Veröffentlichen prüfen
 
-- Stimmen Zahlen, Namen, Daten, Zitate und politische Aussagen mit deinen Quellen überein?
-- Darfst du eigene oder gefundene Fotos verwenden, und ist der nötige Fotonachweis dabei?
-- Ist die sichtbare KI-Kennzeichnung korrekt? Lass sie auch bei Änderungen im Editor stehen.
-- Sind alle Texte gut lesbar und auf jeder Slide vollständig?
+- Stimmen Namen, Zahlen, Termine und Zitate mit deinen Quellen überein?
+- Darfst du die Bilder verwenden? Prüfe Bildquelle und Fotonachweis im Chat.
+- Ist die erforderliche KI-Kennzeichnung auch nach dem Export sichtbar?
+- Sind alle Texte vollständig und gut lesbar?
+- Hast du für jede Folie einen Alt-Text? Lass ihn in der Chat-Seitenleiste oder im Editor unter **<UiLabel id="canvas.tools" /> → Alt-Texte** vorschlagen. Prüfe ihn und kopiere ihn beim Veröffentlichen ins Alternativtext-Feld.
 
-![Beispiel-Sharepic mit einer als Beispiel gekennzeichneten Rechnung](/img/guides/sharepic-beispiel-rechnung.webp)
+<span id="wenn-etwas-nicht-klappt" />
 
-_Beispielrechnung ohne echte Messwerte, KI-generiert mit dem Grünerator._
+## Häufige Probleme
 
-## Weiterlesen
+- **Element lässt sich nicht bewegen?** Löse das Schloss in der Werkzeugleiste. Bei **Nur Ansicht** brauchst du Bearbeitungsrechte.
+- **Versehentlich etwas geändert?** Klicke oben auf den Rückwärtspfeil.
+- **Verbindung getrennt?** Verbinde dich erneut und warte vor dem Schließen, bis alle Änderungen synchronisiert sind.
 
-- [Sharepics: alle Varianten auf einen Blick](../../features/bilder-videos/sharepics.mdx) — alle Formen und Gestaltungsmöglichkeiten mit Beispielen
-- [Wie erstelle ich KI-Bilder?](./ki-bilder-erstellen.mdx) — eigene Bilder erzeugen und bearbeiten
-- [Kennzeichnungs-Guide](../../basics/Kennzeichnungs-Guide.md) — KI-Inhalte richtig kennzeichnen
-- [Bildnachweise & Lizenzen](../../bildnachweise.md) — Rechte und Quellen bei Bildern
+<details>
+<summary>Seitenelemente per Tastatur erreichen</summary>
+
+Aktiviere im Browser unter **Einstellungen → Allgemein → Bedienungshilfen** die Option **Seitenelemente im Editor**. **Alt + Umschalt + E** öffnet die Elemente der aktuellen Seite in Vorlesereihenfolge.
+
+</details>
+
+<span id="weiterlesen" />
+
+**Weiterlesen** · [KI-Bilder erstellen](./ki-bilder-erstellen.mdx) · [Kennzeichnungs-Guide](../../sonstiges/Kennzeichnungs-Guide.md) · [Bildnachweise & Lizenzen](../../bildnachweise.md)

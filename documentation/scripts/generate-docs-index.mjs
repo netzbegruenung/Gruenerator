@@ -52,13 +52,13 @@ const EXCLUDED_FILES = new Set([
   'basics/welches-ki-tool-wofuer',
   'integrationen/chrome-erweiterung',
   'basics/tools',
+  'guides/texte-dokumente/kandidatur-website-veroeffentlichen',
 ]);
 
 /** Human labels per top-level folder — becomes the page-map grouping. */
 const CATEGORY_LABELS = {
   basics: 'Basics',
   guides: 'Guides',
-  features: 'Features',
   sonstiges: 'Sonstiges',
 };
 
@@ -106,7 +106,9 @@ function parseFrontmatter(raw) {
  * live sitemap serves `/docs/newsletter/2025-03-gruugo`. `assertUrlsResolve`
  * below guards this assumption against future files.
  */
-function toUrl(relPath) {
+function toUrl(relPath, slug) {
+  // An absolute `slug:` frontmatter replaces the path below /docs.
+  if (typeof slug === 'string' && slug.startsWith('/')) return `/docs${slug}`;
   const withoutExt = relPath.replace(/\.mdx?$/, '');
   if (withoutExt.endsWith('/index')) return `/docs/${withoutExt.slice(0, -'/index'.length)}/`;
   return `/docs/${withoutExt}`;
@@ -429,7 +431,7 @@ function build() {
     const category = rel.startsWith('sonstiges/archiv/')
       ? 'Archiv'
       : (CATEGORY_LABELS[topFolder] ?? 'Allgemein');
-    const url = toUrl(rel);
+    const url = toUrl(rel, data.slug);
 
     pages.push({ url, title, category, lead: firstParagraph(body) });
 
@@ -462,7 +464,7 @@ function build() {
 
 /**
  * Guards the two URL assumptions in `toUrl` that a future doc file could break:
- * a `slug:`/`id:` frontmatter override (which would move the page), and a
+ * a relative `slug:` or an `id:` frontmatter override (absolute slugs are honoured) (which would move the page), and a
  * non-date number prefix (which Docusaurus WOULD strip, unlike the newsletter
  * dates). Either one silently produces 404 citation links, so fail loudly.
  */
@@ -470,8 +472,9 @@ function assertUrlsResolve() {
   const problems = [];
   for (const rel of walk(DOCS_DIR)) {
     const { data } = parseFrontmatter(readFileSync(path.join(DOCS_DIR, rel), 'utf8'));
-    if (data.slug || data.id) {
-      problems.push(`${rel}: frontmatter slug/id override — toUrl() does not honour it`);
+    const relativeSlug = data.slug && !(typeof data.slug === 'string' && data.slug.startsWith('/'));
+    if (relativeSlug || data.id) {
+      problems.push(`${rel}: relative slug or id override — toUrl() does not honour it`);
     }
     const base = path.basename(rel);
     if (/^\d+[-_.]/.test(base) && !/^\d{4}-/.test(base)) {
@@ -496,7 +499,7 @@ function emit(index) {
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. \`/docs/features/chat/ki-chat\`. */
+  /** Site-relative URL path, e.g. \`/docs/guides/chat/texte-im-chat-schreiben\`. */
   url: string;
   title: string;
   category: string;

@@ -6,9 +6,25 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const hoisted = vi.hoisted(() => ({
   list: { current: {} as Record<string, unknown> },
   projects: { current: [] as Array<{ isAdmin: boolean }> },
+  chatbots: { current: null as unknown },
+  createBot: vi.fn(),
 }));
 
-vi.mock('../hooks/useSite', () => ({ useSiteList: () => hoisted.list.current }));
+vi.mock('../hooks/useSite', () => ({
+  useSiteList: () => hoisted.list.current,
+  // The tile menu's unpublish and delete; SiteTile.vitest.tsx covers them.
+  useSiteMutations: () => ({ togglePublish: vi.fn(), deleteSite: vi.fn() }),
+}));
+vi.mock('../hooks/useChatbots', () => ({
+  useChatbots: () => ({
+    data: hoisted.chatbots.current,
+    create: hoisted.createBot,
+    isCreating: false,
+  }),
+}));
+vi.mock('../hooks/useToast', () => ({
+  useToast: () => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn() }),
+}));
 vi.mock('../hooks/useSiteSharing', () => ({
   useSiteProjects: () => ({ data: hoisted.projects.current }),
 }));
@@ -19,6 +35,7 @@ vi.mock('../SitesContext', () => ({
     overview: '/sites',
     create: '/sites/erstellen',
     site: (handle: string) => `/sites/${handle}`,
+    chatbot: (slug: string) => `/sites/chatbots/${slug}`,
   }),
 }));
 
@@ -35,6 +52,7 @@ function summary(subdomain: string, over: Record<string, unknown> = {}) {
     updated_at: '2026-11-20T10:00:00Z',
     profile_image: null,
     theme: null,
+    preview: null,
     role: 'admin',
     group: null,
     is_creator: true,
@@ -78,6 +96,8 @@ describe('SitesOverviewPage', () => {
   beforeEach(() => {
     setList([]);
     hoisted.projects.current = [];
+    hoisted.chatbots.current = null;
+    hoisted.createBot.mockReset();
   });
 
   it('lists every site with its address and status, linking to its editor', async () => {
@@ -97,6 +117,49 @@ describe('SitesOverviewPage', () => {
     const where = screen.getByTestId('pfad');
     expect(where).toHaveTextContent('/sites/anna-wien');
     expect(where).toHaveAttribute('data-from-overview', 'true');
+  });
+
+  it('pins the actions menu of a published site onto its thumbnail', () => {
+    setList([summary('anna-wien', { is_published: true })]);
+    renderOverview();
+    const wrapper = screen.getByRole('button', { name: 'Aktionen' }).closest('div');
+    expect(wrapper).toHaveClass('absolute', 'z-[2]');
+    expect(wrapper).not.toHaveClass('relative');
+  });
+
+  it('shows the image of the page head, never the live page', () => {
+    setList([
+      summary('foto', {
+        profile_image: '/portrait.jpg',
+        preview_url: 'https://grsites.de/_site/vorschau/tok.sig',
+        preview: {
+          tagline: 'Für Kiel',
+          claim: 'Mehr Grün für alle',
+          blocks: [
+            { id: 'h', type: 'hero', layout: 'vollbild' },
+            { id: 'c', type: 'contact', backgroundImageUrl: '/kontakt.jpg' },
+          ],
+        },
+      }),
+    ]);
+    const { container } = renderOverview();
+    const cover = container.querySelector('[aria-hidden="true"].aspect-\\[16\\/9\\]');
+    expect(
+      Array.from(cover!.querySelectorAll('img')).map((img) => img.getAttribute('src'))
+    ).toEqual(['/portrait.jpg']);
+    expect(cover).not.toHaveTextContent('Mehr Grün für alle');
+    expect(container.querySelector('iframe')).toBeNull();
+  });
+
+  it('lays a quiet ground without a head image', () => {
+    setList([
+      summary('anna', { preview: { tagline: '', claim: '', blocks: [{ id: 'h', type: 'hero' }] } }),
+    ]);
+    const { container } = renderOverview();
+    const cover = container.querySelector('[aria-hidden="true"].aspect-\\[16\\/9\\]');
+    expect(cover).not.toBeNull();
+    expect(cover!.querySelector('img')).toBeNull();
+    expect(cover).toHaveStyle({ backgroundColor: '#f5f1e9' });
   });
 
   it('opens the create flow from the button', async () => {
@@ -166,13 +229,19 @@ describe('SitesOverviewPage', () => {
     const own = screen.getByRole('region', { name: 'Meine Websites' });
     const projects = screen.getByRole('region', { name: 'Projekte' });
     const shared = screen.getByRole('region', { name: 'Mit mir geteilt' });
-    expect(within(own).getByText('Seite eigene')).toBeInTheDocument();
-    expect(within(projects).getByText('Seite kv')).toBeInTheDocument();
+    expect(within(own).getByRole('link', { name: 'Seite eigene bearbeiten' })).toBeInTheDocument();
+    expect(within(projects).getByRole('link', { name: 'Seite kv bearbeiten' })).toBeInTheDocument();
     expect(within(projects).getByText('Projekt: Kreisverband')).toBeInTheDocument();
-    expect(within(shared).getByText('Seite fremde')).toBeInTheDocument();
+    expect(
+      within(shared).getByRole('link', { name: 'Seite fremde bearbeiten' })
+    ).toBeInTheDocument();
     // A co-admin did not create the site; a demoted creator still did.
-    expect(within(shared).getByText('Seite coadmin')).toBeInTheDocument();
-    expect(within(own).getByText('Seite degradiert')).toBeInTheDocument();
+    expect(
+      within(shared).getByRole('link', { name: 'Seite coadmin bearbeiten' })
+    ).toBeInTheDocument();
+    expect(
+      within(own).getByRole('link', { name: 'Seite degradiert bearbeiten' })
+    ).toBeInTheDocument();
   });
 
   it('keeps a new site open at the limit for a project admin', () => {
@@ -186,5 +255,78 @@ describe('SitesOverviewPage', () => {
     setList([summary('a1'), summary('b1', { is_creator: false })], 2);
     renderOverview();
     expect(screen.getByRole('button', { name: 'Neue Website' })).toBeEnabled();
+  });
+
+  describe('Chatbots', () => {
+    const bot = (over: Record<string, unknown> = {}) => ({
+      id: 'b1',
+      slug: 'frag-anna-ab12cd',
+      url: 'https://grsites.de/bot/frag-anna-ab12cd',
+      name: 'Frag Anna',
+      enabled: true,
+      problem: null,
+      site: null,
+      questions_today: 3,
+      ...over,
+    });
+
+    it('leaves the section out while Chatbots are not open to the person', () => {
+      setList([summary('anna')]);
+      render(
+        <MemoryRouter initialEntries={['/sites']}>
+          <Routes>
+            <Route path="/sites" element={<SitesOverviewPage />} />
+          </Routes>
+        </MemoryRouter>
+      );
+      expect(screen.queryByRole('region', { name: 'Chatbots' })).toBeNull();
+    });
+
+    it('lists the Chatbots with status, Website and today count', () => {
+      setList([summary('anna')]);
+      hoisted.chatbots.current = {
+        chatbots: [
+          bot(),
+          bot({
+            id: 'b2',
+            slug: 'zwei-ef34',
+            url: 'https://grsites.de/bot/zwei-ef34',
+            name: 'Zwei',
+            enabled: false,
+            site: { id: 's', handle: 'anna', title: 'Anna' },
+          }),
+        ],
+        limit: 10,
+        publicOrigin: 'https://grsites.de',
+      };
+      renderOverview();
+      const section = screen.getByRole('region', { name: 'Chatbots' });
+      expect(within(section).getByText('2 von 10')).toBeInTheDocument();
+      expect(within(section).getByText('Antwortet')).toBeInTheDocument();
+      expect(within(section).getByText('Aus')).toBeInTheDocument();
+      expect(within(section).getByText('grsites.de/bot/frag-anna-ab12cd')).toBeInTheDocument();
+      expect(within(section).getByText(/Website: Anna/)).toBeInTheDocument();
+      expect(within(section).getByRole('link', { name: /Frag Anna/ })).toHaveAttribute(
+        'href',
+        '/sites/chatbots/frag-anna-ab12cd'
+      );
+    });
+
+    it('creates a standalone Chatbot and opens its editor', async () => {
+      setList([summary('anna')]);
+      hoisted.chatbots.current = { chatbots: [], limit: 10, publicOrigin: null };
+      hoisted.createBot.mockResolvedValue({ chatbot: { slug: 'neu-xy12ab' } });
+      const user = userEvent.setup();
+      render(
+        <MemoryRouter initialEntries={['/sites']}>
+          <Routes>
+            <Route path="/sites" element={<SitesOverviewPage />} />
+            <Route path="/sites/chatbots/:slug" element={<Where />} />
+          </Routes>
+        </MemoryRouter>
+      );
+      await user.click(screen.getByRole('button', { name: 'Chatbot anlegen' }));
+      expect(await screen.findByTestId('pfad')).toHaveTextContent('/sites/chatbots/neu-xy12ab');
+    });
   });
 });

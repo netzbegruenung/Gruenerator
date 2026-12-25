@@ -6,6 +6,8 @@
  * itself (agenticRespondService, Phase 1) builds on top of these.
  */
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
+import type { McpResultImage } from '../../../../services/mcp/UserMCPClient.js';
+import type { PersistedConfirmAction } from '@gruenerator/contracts';
 
 /**
  * One executed tool step, persisted on the assistant message as `toolCalls` and
@@ -32,6 +34,9 @@ export interface PersistedStep {
    *  Absent on legacy messages, split-mode turns (#5441), and after a
    *  citation clamp rewrote the text (offset drift protection). */
   textOffset?: number;
+  /** The confirm cards of the answer this step ran in. Added by `toToolSteps`
+   *  when a thread is read back, never persisted. */
+  turnCards?: Pick<PersistedConfirmAction, 'actionId' | 'status'>[];
 }
 
 /** Herkunft eines Konnektor-Werkzeugs, soweit die Freigabe sie unterscheidet. */
@@ -110,7 +115,13 @@ export interface PendingClientToolRequest {
  * with "there is no content field" — the exact ambiguity behind a synth that
  * falsely claims "kein Zugriff" after a tool ran OK.
  */
-export type McpToolResult = { content: string } | { error: string };
+export type McpToolResult =
+  | {
+      content: string;
+      /** Taken off by `wrapToolsForLoop` before card and persistence, see toolImages.ts. */
+      modelImages?: McpResultImage[];
+    }
+  | { error: string };
 
 /** Normalized read of a persisted step's result as an MCP outcome. */
 export interface McpResultView {
@@ -163,15 +174,6 @@ export interface LoopBudget {
   perCallTimeoutMs: number;
 }
 
-/** Per-turn counters for observability / cost telemetry. */
-export interface LoopTelemetry {
-  steps: number;
-  toolCalls: number;
-  failures: number;
-  /** True when the step/wall-clock budget forced the final answer. */
-  budgetHit: boolean;
-}
-
 export const DEFAULT_LOOP_BUDGET: LoopBudget = {
   // 8 leaves room for a multi-topic turn (up to 6 searches, MAX_SEARCH_CALLS)
   // plus a step to answer, without force-finishing mid-coverage.
@@ -220,6 +222,9 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   // verworfen. Die Längenzählung braucht den Planer nicht mehr (`textlaenge`);
   // die Frist gilt den Plänen, die lang werden dürfen (Angaben nachrechnen).
   rechnen: 45_000,
+  // Codegen (Mistral, ~5–15 s) plus ein Sandbox-Lauf (~3 s, bis 60 s) plus
+  // Plausibilitätsprüfung — nur in der App; im Browser hält das Gate den Aufruf.
+  tabelle_auswerten: 90_000,
   // Ein echter Browser-Lauf: der Dienst deckelt ihn bei 170 s und schickt dann
   // ein Teilergebnis; 10 s Luft für Bilder speichern und den Rückweg.
   website_erkunden: 180_000,
@@ -296,6 +301,24 @@ export const TOOL_TIMEOUT_OVERRIDES_MS: Record<string, number> = {
   nuudel_umfrage_bearbeiten: 90_000,
   // Admin-Seite, Rückfrage, Bestätigung, Probe.
   nuudel_umfrage_loeschen: 70_000,
+  // Liste oder Entwurf aus Hocuspocus plus Probelauf des Veröffentlichens.
+  sites_lesen: 20_000,
+  // Die ganze Generierung (Lane `website`) samt Stockbildern, dann das Anlegen.
+  site_anlegen: 150_000,
+  // Bildauflösung (Stockbild-Auswahl je `stock:`), Operationen, Gliederung danach.
+  site_bearbeiten: 60_000,
+  // Die ganze Generierung wie site_anlegen, dann eine Operationsliste.
+  site_neu_aufbauen: 150_000,
+  site_veroeffentlichen: 20_000,
+  blog_lesen: 15_000,
+  // Bilder im Text: je Stockbild eine Suche.
+  blog_artikel_schreiben: 60_000,
+  blog_artikel_veroeffentlichen: 15_000,
+  blog_artikel_loeschen: 15_000,
+  // Einstellungen, Notebook-Liste (Qdrant) und der Verfügbarkeits-Befund.
+  chatbot_lesen: 15_000,
+  chatbot_einrichten: 20_000,
+  chatbot_entfernen: 15_000,
 };
 
 /**
@@ -380,10 +403,16 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'briefing_lesen',
   // Dasselbe für Posts: erst die Woche, dann ein Konto oder eine Plattform dazu.
   'social_posts_lesen',
+  // Erst lesen oder eine Uhrzeit, dann eine korrigierte: fast dieselben Argumente.
+  'friend_einstellungen',
   // Ein korrigierter Termin oder eine zweite Umfrage teilt fast alle Argumente.
   'nuudel_umfrage_anlegen',
   // Erst die jüngste, dann eine andere über ihren Titel: ein Argument Unterschied.
   'nuudel_umfrage_lesen',
   // Erst ohne, dann nach dem Ja der Person mit `stimmen_verwerfen`.
   'nuudel_umfrage_bearbeiten',
+  // Erst die Liste, dann eine Website; nach einer Änderung dieselbe Website noch einmal.
+  'sites_lesen',
+  // Nach `changed` (veralteter Lesestand) dieselbe Änderung mit neuen revs.
+  'site_bearbeiten',
 ]);

@@ -6,15 +6,28 @@ import { BASE_DRAFT } from '../draft/testDoc';
 import { blockIdForPath, fieldLabel, parseFieldPath } from './fieldPaths';
 
 const tile = (id: string) => ({ id, imageUrl: '', text: 'Los', link: '' });
+const blocks = [
+  { id: 'hero', type: 'hero' },
+  { id: 'ac1', type: 'actions', items: [tile('x')] },
+  { id: 'ac2', type: 'actions', items: [tile('y'), tile('z')] },
+  { id: 'th', type: 'themes', items: [] },
+  { id: 'co', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
+  {
+    id: 'hl',
+    type: 'highlights',
+    title: 'Wofür ich stehe',
+    items: [
+      { id: 'h1', title: 'A', text: 'a' },
+      { id: 'h2', title: 'B', text: 'b' },
+    ],
+  },
+] satisfies SiteBlock[];
 const draft = {
   ...BASE_DRAFT,
-  blocks: [
-    { id: 'hero', type: 'hero' },
-    { id: 'ac1', type: 'actions', items: [tile('x')] },
-    { id: 'ac2', type: 'actions', items: [tile('y'), tile('z')] },
-    { id: 'th', type: 'themes', items: [] },
-    { id: 'co', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
-  ] satisfies SiteBlock[],
+  pages: [
+    { ...BASE_DRAFT.pages[0]!, blocks },
+    { id: 'pg-about', slug: 'ueber-mich', title: 'Über mich', blocks: [] },
+  ],
 };
 
 describe('parseFieldPath', () => {
@@ -52,6 +65,18 @@ describe('fieldLabel', () => {
     expect(fieldLabel('blocks.ac2.items.z.link', draft)).toBe('Aktionen 2, Kachel 2: Link');
     expect(fieldLabel('blocks.ac1.items.x.text', draft)).toBe('Aktionen 1, Kachel 1: Button-Text');
     expect(fieldLabel('blocks.co.title', draft)).toBe('Kontakt: Titel');
+    expect(fieldLabel('blocks.hl.items.h2.text', draft)).toBe('Kernpunkte, Kernpunkt 2: Text');
+  });
+
+  it('names the page a page issue points at', () => {
+    expect(parseFieldPath('pages.pg-about.slug')).toEqual({
+      kind: 'page',
+      pageId: 'pg-about',
+      leaf: 'slug',
+    });
+    expect(blockIdForPath('pages.pg-about.slug', draft)).toBeNull();
+    expect(fieldLabel('pages.pg-about.slug', draft)).toBe('Unterseite „Über mich“: Pfad');
+    expect(fieldLabel('pages.pg-about.title', draft)).toBe('Unterseite „Über mich“: Titel');
   });
 
   it('labels page and legal fields', () => {
@@ -59,5 +84,6 @@ describe('fieldLabel', () => {
     expect(fieldLabel('contact_phone', draft)).toBe('Telefon');
     expect(fieldLabel('social_links.mastodon', draft)).toBe('Netzwerk: mastodon');
     expect(fieldLabel('unknown.path', draft)).toBe('unknown.path');
+    expect(fieldLabel(`blocks.${draft.pages[0]!.blocks[0]!.id}.claim`, draft)).toContain('Spruch');
   });
 });

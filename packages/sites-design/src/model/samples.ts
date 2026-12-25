@@ -1,4 +1,6 @@
 import {
+  emptyArticleDoc,
+  type PublicSitePost,
   type PublishedSiteSnapshot,
   richTextDocFromPlainText,
   type SiteBlockOf,
@@ -21,6 +23,119 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
     content: richTextDocFromPlainText(
       'Ich bin 34, Fahrradmechaniker und wohne seit zwölf Jahren hier. In meinem Viertel fehlen sichere Schulwege, Bänke im Park und ein Bus nach 22 Uhr.\n\nSeit drei Jahren sitze ich im Ortsbeirat. Dort habe ich gelernt, wie viel gute Ideen bewegen, wenn genug Leute mitziehen.'
     ),
+  },
+  text: {
+    id: 'beispiel',
+    type: 'text',
+    title: 'Warum ich kandidiere',
+    lead: 'Unsere Stadt kann mehr, wenn wir sie gemeinsam gestalten.',
+    content: {
+      type: 'doc',
+      content: [
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'Seit zwölf Jahren wohne ich im Viertel und kenne die Wege, die Kinder zur Schule gehen.',
+            },
+          ],
+        },
+        {
+          type: 'heading',
+          attrs: { level: 2 },
+          content: [{ type: 'text', text: 'Was ich mitbringe' }],
+        },
+        {
+          type: 'paragraph',
+          content: [
+            {
+              type: 'text',
+              text: 'Drei Jahre im Ortsbeirat und viel Geduld für gute Kompromisse.',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  quote: {
+    id: 'beispiel',
+    type: 'quote',
+    text: 'Wer etwas verändern will, muss mitmachen.',
+    author: 'Mira Sommer',
+    role: 'Kandidatin für den Gemeinderat',
+  },
+  callout: {
+    id: 'beispiel',
+    type: 'callout',
+    title: 'Immer auf dem Laufenden',
+    text: 'Einmal im Monat, was im Gemeinderat passiert.',
+    buttonLabel: 'Zum Newsletter',
+    buttonUrl: '#kontakt',
+  },
+  highlights: {
+    id: 'beispiel',
+    type: 'highlights',
+    title: 'Wofür ich stehe',
+    items: [
+      {
+        id: 'beispiel-1',
+        title: 'Sicher mit dem Rad',
+        text: 'Durchgehende Radwege zu jeder Schule.',
+      },
+      {
+        id: 'beispiel-2',
+        title: 'Bezahlbar wohnen',
+        text: 'Mehr Genossenschaften, weniger Leerstand.',
+      },
+      { id: 'beispiel-3', title: 'Kühle Plätze', text: 'Bäume und Trinkbrunnen in jedem Viertel.' },
+    ],
+  },
+  milestones: {
+    id: 'beispiel',
+    type: 'milestones',
+    title: 'Was ich erreicht habe',
+    items: [
+      {
+        id: 'beispiel-1',
+        title: '2021: Tempo 30 vor allen Schulen',
+        text: 'Jedes Kind kommt sicherer zur Schule.',
+      },
+      {
+        id: 'beispiel-2',
+        title: '2022: Solardach auf dem Rathaus',
+        text: 'Strom für 40 Haushalte, jedes Jahr.',
+      },
+      {
+        id: 'beispiel-3',
+        title: '2024: Neuer Bus am Abend',
+        text: 'Bis Mitternacht im Halbstundentakt.',
+      },
+    ],
+  },
+  faq: {
+    id: 'beispiel',
+    type: 'faq',
+    title: 'Fragen und Antworten',
+    items: [
+      {
+        id: 'beispiel-1',
+        title: 'Wann ist die Wahl?',
+        content: richTextDocFromPlainText(
+          'Am 8. März, die Wahllokale haben von 8 bis 18 Uhr offen.'
+        ),
+      },
+      {
+        id: 'beispiel-2',
+        title: 'Wo finde ich das Wahlprogramm?',
+        content: richTextDocFromPlainText('Unter „Themen“ auf dieser Seite, mit allen Punkten.'),
+      },
+      {
+        id: 'beispiel-3',
+        title: 'Wie kann ich helfen?',
+        content: richTextDocFromPlainText('Komm zum Infostand oder schreib mir eine Nachricht.'),
+      },
+    ],
   },
   heroImage: {
     id: 'beispiel',
@@ -84,6 +199,14 @@ const SAMPLES: { [K in SampleBlockType]: SiteBlockOf<K> } = {
     instagramUsername: 'die_gruenen',
   },
   contact: { id: 'beispiel', type: 'contact', title: 'Kontakt', backgroundImageUrl: '' },
+  posts: { id: 'beispiel', type: 'posts', title: 'Neueste Artikel', count: 3 },
+  chat: {
+    id: 'beispiel',
+    type: 'chat',
+    title: 'Frag mich',
+    text: 'Stell deine Frage. Der Chatbot antwortet aus meinen Unterlagen, mit Quellen.',
+    buttonLabel: 'Frage stellen',
+  },
 };
 
 /**
@@ -97,7 +220,7 @@ export function sampleBlockSnapshot(
   variant: SiteVariant
 ): PublishedSiteSnapshot {
   return {
-    version: 2,
+    version: 3,
     locale,
     variant,
     site_title: 'Beispiel',
@@ -109,7 +232,34 @@ export function sampleBlockSnapshot(
       instagram: 'https://instagram.com/die_gruenen',
       mastodon: 'https://gruene.social/@gruene',
     },
-    sections: { blocks: [SAMPLES[type]] },
+    sections: { pages: [{ id: 'start', slug: '', title: '', blocks: [SAMPLES[type]] }] },
     legal: { name: '', street: '', postal_code: '', city: '', email: '' },
   };
 }
+
+const samplePost = (slug: string, title: string, image: string, day: string): PublicSitePost => ({
+  slug,
+  title,
+  excerpt: 'Was wir vor Ort angestoßen haben und wie es weitergeht.',
+  body: emptyArticleDoc(),
+  coverImage: stock(image),
+  coverImageFocus: null,
+  authorName: '',
+  metaDescription: '',
+  publishedAt: `2026-${day}T09:00:00.000Z`,
+  updatedAt: `2026-${day}T09:00:00.000Z`,
+  categories: [{ slug: 'vor-ort', name: 'Vor Ort' }],
+  tags: [],
+});
+
+/** Example articles for the card of „Neueste Artikel“ in the block picker. */
+export const SAMPLE_POSTS: readonly PublicSitePost[] = [
+  samplePost('radweg', 'Der neue Radweg kommt', 'diogo-ferrer-Ue8fAd5DXnY-unsplash.jpg', '11-28'),
+  samplePost('schulhof', 'Ein grüner Schulhof', 'tobias-wilden-4453DIQWtsQ-unsplash.jpg', '11-14'),
+  samplePost(
+    'buergersprechstunde',
+    'Sprechstunde im Rathaus',
+    'gabriele-romano-2CL0bDDWxpE-unsplash.jpg',
+    '10-30'
+  ),
+];

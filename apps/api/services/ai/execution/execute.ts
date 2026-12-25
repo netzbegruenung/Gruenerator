@@ -60,7 +60,13 @@ async function streamWithToolInput(
   onText: (text: string) => void,
   label: string
 ): Promise<Parameters<typeof buildAdapterResult>[0]['result']> {
-  const result = stream(args);
+  const result = stream({
+    ...args,
+    // The SDK's default prints the whole error object, and that can carry the
+    // model's answer (`ToolChoiceViolationError.content`, #6957). Nothing is
+    // lost here: the loop below rethrows the `error` part, `execute` logs it.
+    onError: () => {},
+  });
   let text = '';
   let streamError: unknown = null;
   for await (const part of result.fullStream) {
@@ -107,14 +113,12 @@ interface Sampling {
  * on one lane and uncapped on the other. Nobody chose that; it accumulated.
  *
  * One table now. `getGenerationConfig` already encodes the intent (formal types
- * cool, social types warm, per-platform token budgets), and that intent belongs
+ * cool, artifacts uncapped), and that intent belongs
  * to the REQUEST, not to whichever provider happened to be reachable.
  */
 function samplingFor(data: AIRequestData, options: AIRequestOptions): Sampling {
   const config = getGenerationConfig({
     type: data.type,
-    systemPrompt: data.systemPrompt,
-    platforms: (data.metadata as { platforms?: string[] } | undefined)?.platforms,
     temperature: options.temperature,
     maxTokens: options.max_tokens,
     topP: options.top_p,
@@ -177,6 +181,7 @@ const CONFIG_HINT: Record<ProviderName, string> = {
   melious: 'MELIOUS_API_KEY',
   greenpt: 'GREENPT_API_KEY',
   cortecs: 'CORTECS_API_KEY',
+  hetzner: 'HETZNER_API_KEY',
 };
 
 /** Frist dieses Versuchs und Abbruch des Aufrufers, was davon gesetzt ist. */

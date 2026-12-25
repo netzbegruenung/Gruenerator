@@ -6,9 +6,6 @@ import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { createLogger } from '../../utils/logger.js';
 import { getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
 
-import { getMeinungsbild } from './MeinungsbildService.js';
-import { getPolitProPolls } from './PolitProService.js';
-
 import type { StateElectionResult, StateElectionsData } from './types.js';
 
 const log = createLogger('StateElections');
@@ -97,77 +94,5 @@ export async function findStateElection(query: string): Promise<StateElectionRes
       (s) => s.stateName.toLowerCase().includes(q) || q.includes(s.stateName.toLowerCase())
     ) ??
     null
-  );
-}
-
-function formatShares(record: Record<string, number>, limit = 8): string {
-  return Object.entries(record)
-    .sort((a, b) => b[1] - a[1])
-    .slice(0, limit)
-    .map(([party, share]) => `${party} ${(share * 100).toFixed(1)}%`)
-    .join(', ');
-}
-
-/**
- * Combine everything the Monitor knows about one Bundesland into a single chat
- * context block: latest Landtagswahl result, current Sonntagsfrage, and the
- * Meinungsbild (MRP) topic ranking for that state. Used by the AI lookup tool.
- */
-export async function lookupBundeslandProfile(query: string): Promise<string | null> {
-  const state = await findStateElection(query);
-  if (!state) return null;
-
-  const parts: string[] = [`Bundesland: ${state.stateName}`];
-
-  // Landtagswahl
-  const lt = [
-    `Letzte Landtagswahl (${state.electionYear}${state.electionDate ? `, ${state.electionDate}` : ''}):`,
-    `  ${formatShares(state.results, 10)}`,
-  ];
-  if (state.turnout != null) lt.push(`  Wahlbeteiligung: ${(state.turnout * 100).toFixed(1)}%`);
-  parts.push(lt.join('\n'));
-
-  // Sonntagsfrage (PolitPro)
-  try {
-    const polls = await getPolitProPolls(state.politProId);
-    if (polls && Object.keys(polls.average).length > 0) {
-      parts.push(`Aktuelle Sonntagsfrage:\n  ${formatShares(polls.average, 8)}`);
-    }
-  } catch {
-    // Polls are optional context.
-  }
-
-  // Meinungsbild (MRP) — topic ranking for this state
-  try {
-    const mb = await getMeinungsbild();
-    if (mb) {
-      const ranked = mb.issues
-        .map((issue) => {
-          const est = mb.estimates[issue.id]?.find((e) => e.state_code === state.stateCode);
-          return est ? { label: issue.label_de, estimate: est.estimate } : null;
-        })
-        .filter((x): x is { label: string; estimate: number } => x !== null)
-        .sort((a, b) => b.estimate - a.estimate);
-
-      if (ranked.length > 0) {
-        const top = ranked.slice(0, 5);
-        const bottom = ranked.slice(-5).reverse();
-        parts.push(
-          [
-            `Meinungsbild ${state.stateName} (MRP-Schätzung, Anteil Zustimmung):`,
-            `  Höchste Zustimmung: ${top.map((t) => `${t.label} ${(t.estimate * 100).toFixed(0)}%`).join(', ')}`,
-            `  Niedrigste Zustimmung: ${bottom.map((t) => `${t.label} ${(t.estimate * 100).toFixed(0)}%`).join(', ')}`,
-          ].join('\n')
-        );
-      }
-    }
-  } catch {
-    // Meinungsbild is optional context.
-  }
-
-  return (
-    parts.join('\n\n') +
-    '\n\nQuelle: GERDA — German Election Database (Heddesheimer, Hilbig, Sichart & Wiedemann, 2025), ' +
-    'Landtagswahlergebnisse & MRP-Meinungsbild; Sonntagsfrage via PolitPro.'
   );
 }

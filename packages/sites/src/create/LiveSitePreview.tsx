@@ -2,43 +2,45 @@ import {
   buildSitePreviewSnapshot,
   siteDraftToSnapshotSource,
   type SiteContentDraft,
-  type SiteGenerationStep,
+  type SiteDesign,
   type SupportedLocale,
+  withSiteDesign,
 } from '@gruenerator/contracts';
-import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
-import { useGenerationFocus } from '../components/common/useGenerationFocus';
 import { liveSiteDraft } from '../generation/liveDraft';
-import { SITE_GENERATION_STEP_LABELS } from '../generation/stepLabels';
 import { SitePreviewFrame } from '../preview/SitePreviewFrame';
 
-/** Draft keys in page order, with the block type each one fills. */
-const SECTIONS = [
-  ['hero', 'hero'],
-  ['about', 'about'],
-  ['hero_image', 'heroImage'],
-  ['themes', 'themes'],
-  ['actions', 'actions'],
-  ['contact', 'contact'],
-] as const;
+import { DRAFT_SECTIONS } from './revealDraft';
 
-/** The block the model is writing now: the last section the draft has reached. */
-function writingBlock(draft: SiteContentDraft): string | null {
-  let block: string | null = null;
-  for (const [key, type] of SECTIONS) if (draft[key] !== undefined) block = type;
-  return block;
+/** About how long the view takes to settle on a new block (the handover waits for it). */
+export const SCROLL_MS = 1400;
+/** Time constant of the follow: after it, 63 % of the way is done; after 3×, 95 %. */
+const FOLLOW_TAU_MS = 400;
+
+/** The block's top in the page from layout alone, so the rise-in transform does not skew it. */
+function pageTop(el: HTMLElement): number {
+  let top = 0;
+  for (let node: HTMLElement | null = el; node; node = node.offsetParent as HTMLElement | null) {
+    top += node.offsetTop;
+  }
+  return top;
 }
 
 /**
- * Keeps the section being written in view, one jump per new section rather than per word. The
- * first scroll, wheel, touch or key of the person ends it: from then on they decide where to look.
+ * Keeps the block in front in the middle of the screen (a block taller than the screen: its top
+ * just below the upper edge). Not one measured scroll but a follow on every frame toward where the
+ * block is now, so pictures that load and blocks that grow are taken along without a jump. The
+ * first wheel, touch or key of the person during the build ends it: from then on they decide
+ * where to look. Each build starts following again.
  */
-function useFollowWriting(doc: Document | null, block: string | null) {
+function useFollowReveal(doc: Document | null, block: string | null) {
   const following = useRef(true);
+  const building = block !== null;
 
   useEffect(() => {
     if (!doc) return;
+    following.current = true;
     const stop = () => {
       following.current = false;
     };
@@ -47,54 +49,126 @@ function useFollowWriting(doc: Document | null, block: string | null) {
     return () => {
       for (const event of events) doc.removeEventListener(event, stop);
     };
-  }, [doc]);
+  }, [doc, building]);
 
   useEffect(() => {
-    if (!doc || !block || !following.current) return;
-    const reduce = doc.defaultView?.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    doc
-      .querySelector(`[data-block-id="live-${block}"]`)
-      ?.scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+    const view = doc?.defaultView;
+    const scroller = doc?.scrollingElement;
+    if (!view || !scroller || !block) return;
+    // 'instant': the page's own `scroll-behavior: smooth` would turn every frame's step into a
+    // smooth scroll of its own, and the steps would fight each other.
+    const scrollTo = (top: number) => view.scrollTo({ top, behavior: 'instant' });
+    const reduce = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const goal = () => {
+      const target = doc.querySelector<HTMLElement>(`[data-block-id="live-${block}"]`);
+      if (!target) return null;
+      const screen = view.innerHeight;
+      const height = target.offsetHeight;
+      const top = pageTop(target);
+      const y = height < screen * 0.9 ? top - (screen - height) / 2 : top - screen * 0.05;
+      return Math.max(0, Math.min(y, scroller.scrollHeight - screen));
+    };
+    let frame = 0;
+    let last = view.performance.now();
+    const step = (now: number) => {
+      const to = following.current ? goal() : null;
+      if (to !== null) {
+        const from = scroller.scrollTop;
+        const share = reduce ? 1 : 1 - Math.exp(-(now - last) / FOLLOW_TAU_MS);
+        if (Math.abs(to - from) > 0.5) scrollTo(from + (to - from) * share);
+      }
+      last = now;
+      frame = view.requestAnimationFrame(step);
+    };
+    frame = view.requestAnimationFrame(step);
+    return () => view.cancelAnimationFrame(frame);
   }, [doc, block]);
+}
+
+/**
+ * While the page is built, each block rises in as it is added (the page renders a block only once
+ * it is there, so the animation runs once per block). A style sheet in the frame, so the page's own
+ * markup stays as visitors get it.
+ */
+function useBuildStyle(doc: Document | null, building: boolean, shown: readonly string[]) {
+  const shownKey = shown.join(',');
+  useEffect(() => {
+    if (!doc) return;
+    let sheet = doc.getElementById('live-build');
+    if (!sheet) {
+      sheet = doc.createElement('style');
+      sheet.id = 'live-build';
+      doc.head.appendChild(sheet);
+    }
+    const blocks = shownKey === '' ? [] : shownKey.split(',');
+    const heroText = '[data-block-id="live-hero"] > div:last-child';
+    const enter = 'animation: live-in .9s cubic-bezier(.2,.7,.2,1) both;';
+    const notShown = ['live-hero', ...blocks.map((b) => `live-${b}`)]
+      .map((id) => `:not([data-block-id="${id}"])`)
+      .join('');
+    sheet.textContent = [
+      ...(building
+        ? [
+            '@keyframes live-in { from { opacity: 0; transform: translateY(28px); } }',
+            `[data-block-id^="live-"], ${heroText} { ${enter} }`,
+            `@media (prefers-reduced-motion: reduce) { [data-block-id^="live-"], ${heroText} { animation: none; } }`,
+            // Room below the last block, so even it can sit in the middle of the screen.
+            'body { padding-bottom: 100vh; }',
+          ]
+        : []),
+      // The page builder fills in a hero and headings (contact, for one) for what is still
+      // missing. A block not yet added is out of the page, so it takes no room either; showing it
+      // starts its rise-in. The hero keeps its picture and only waits with its text, instead of
+      // „Hallo, ich bin !“.
+      `[data-block-id^="live-"]${notShown} { display: none; }`,
+      ...(blocks.includes('hero') ? [] : [`${heroText} { visibility: hidden; animation: none; }`]),
+    ].join('\n');
+  }, [doc, building, shownKey]);
 }
 
 interface LiveSitePreviewProps {
   draft: SiteContentDraft;
+  /** Chosen in the wizard before the text was written: the page already shows its top. */
+  design: SiteDesign;
+  photo: string;
   contactEmail: string;
   handle: string;
   locale: SupportedLocale;
-  steps: readonly SiteGenerationStep[];
-  current: SiteGenerationStep | null;
-  /** The content is done and the site is being stored; there is nothing left to cancel. */
-  creating: boolean;
-  onCancel?: () => void;
+  /** The last block added (index in `DRAFT_SECTIONS`); null while the person still types. */
+  inserted: number | null;
 }
 
 /**
- * The site while the model writes it, in the editor's own canvas: the text fills in, the images
- * arrive one by one, and the editor opens on the same page. Replaces the progress card once the
- * first draft has arrived.
+ * The site as the creator draws it: first from what the person types, then section by section as
+ * the model writes it, at the phone's own pace. The images arrive one by one, and the editor later
+ * opens on the same page.
  */
 export function LiveSitePreview({
   draft,
+  design,
+  photo,
   contactEmail,
   handle,
   locale,
-  steps,
-  current,
-  creating,
-  onCancel,
+  inserted,
 }: LiveSitePreviewProps) {
-  const snapshot = useMemo(
-    () =>
-      buildSitePreviewSnapshot(
-        siteDraftToSnapshotSource(liveSiteDraft(draft, contactEmail), null),
-        locale
-      ),
-    [draft, contactEmail, locale]
-  );
+  const snapshot = useMemo(() => {
+    const live = liveSiteDraft(draft, contactEmail);
+    const site = {
+      ...live,
+      profile_image: photo,
+      // As visitors will see it: without articles yet, the blog's block stays out of the page.
+      pages: withSiteDesign(live.pages, { ...design, blog: 'none' }, () => 'live-design'),
+    };
+    return buildSitePreviewSnapshot(siteDraftToSnapshotSource(site, null), locale);
+  }, [draft, design, photo, contactEmail, locale]);
   const [frameDoc, setFrameDoc] = useState<Document | null>(null);
-  useFollowWriting(frameDoc, writingBlock(draft));
+  useBuildStyle(
+    frameDoc,
+    inserted !== null,
+    DRAFT_SECTIONS.filter(([key]) => draft[key] !== undefined).map(([, block]) => block)
+  );
+  useFollowReveal(frameDoc, inserted === null ? null : (DRAFT_SECTIONS[inserted]?.[1] ?? 'start'));
 
   return (
     <div className="relative h-full w-full">
@@ -107,49 +181,6 @@ export function LiveSitePreview({
         className="block h-full w-full border-0"
         onFrameDocument={setFrameDoc}
       />
-      <LiveStatus steps={steps} current={current} creating={creating} onCancel={onCancel} />
     </div>
-  );
-}
-
-function LiveStatus({
-  steps,
-  current,
-  creating,
-  onCancel,
-}: Pick<LiveSitePreviewProps, 'steps' | 'current' | 'creating' | 'onCancel'>) {
-  const cancel = creating ? undefined : onCancel;
-  const ref = useGenerationFocus<HTMLElement>(cancel);
-  const index = current ? steps.indexOf(current) : -1;
-  const label = creating
-    ? 'Seite wird angelegt …'
-    : current
-      ? `${SITE_GENERATION_STEP_LABELS[current]} …`
-      : 'Es geht gleich los …';
-  useAnnouncement(label, 'polite');
-
-  return (
-    <section
-      ref={ref}
-      tabIndex={-1}
-      aria-label="Fortschritt"
-      className="absolute bottom-[calc(1rem+env(safe-area-inset-bottom,0px))] left-1/2 z-10 flex max-w-[calc(100%-2rem)] -translate-x-1/2 items-center gap-sm rounded-full border border-grey-200 bg-background-pure py-xs pr-xs pl-md text-sm text-foreground shadow-[0_10px_30px_rgba(0,0,0,0.18)] outline-none dark:border-grey-700"
-    >
-      <span
-        aria-hidden="true"
-        className="size-2.5 shrink-0 rounded-full bg-secondary-600 motion-safe:animate-pulse"
-      />
-      <p className="m-0 font-semibold">{label}</p>
-      {!creating && index >= 0 && steps.length > 1 && (
-        <span className="text-grey-600 dark:text-grey-400 whitespace-nowrap">
-          Schritt {index + 1} von {steps.length}
-        </span>
-      )}
-      {cancel && (
-        <Button variant="brand-outline" size="sm" onClick={cancel}>
-          Abbrechen
-        </Button>
-      )}
-    </section>
   );
 }

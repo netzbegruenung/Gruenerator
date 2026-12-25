@@ -57,7 +57,10 @@ vi.mock('../../utils/keycloak/index.js', async () => {
   return { createAuthenticatedRouter: () => Router() };
 });
 
+const mockIncrementRateLimit = vi.fn();
+
 vi.mock('../../middleware/rateLimitMiddleware.js', () => ({
+  incrementRateLimit: mockIncrementRateLimit,
   rateLimitMiddleware: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
@@ -251,6 +254,34 @@ describe('aiController – POST /api/docs/ai', () => {
 
   // ── Provider configuration ────────────────────────────────
 
+  // The answer is streamed, so the middleware's autoIncrement (it wraps
+  // res.json) never counted — the handler has to (#6848).
+  describe('Daily limit', () => {
+    const body = { messages: sampleMessages, toolDefinitions: sampleToolDefinitions };
+
+    it('counts a streamed answer once', async () => {
+      setupHappyPath();
+      const req = createMockReq(body);
+      await handleAiRequest(req, createMockRes().res);
+      expect(mockIncrementRateLimit).toHaveBeenCalledTimes(1);
+      expect(mockIncrementRateLimit).toHaveBeenCalledWith(req);
+    });
+
+    it('does not count a request without write access', async () => {
+      setupHappyPath();
+      mockCheckDocumentWriteAccess.mockResolvedValue(false);
+      await handleAiRequest(createMockReq(body), createMockRes().res);
+      expect(mockIncrementRateLimit).not.toHaveBeenCalled();
+    });
+
+    it('does not count when no provider is configured', async () => {
+      setupHappyPath();
+      mockIsProviderConfigured.mockReturnValue(false);
+      await handleAiRequest(createMockReq(body), createMockRes().res);
+      expect(mockIncrementRateLimit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Provider configuration', () => {
     it('returns 500 when no provider is configured', async () => {
       mockIsProviderConfigured.mockReturnValue(false);
@@ -307,7 +338,7 @@ describe('aiController – POST /api/docs/ai', () => {
 
       await handleAiRequest(req, res);
 
-      expect(mockGetModel).toHaveBeenCalledWith('mistral', 'mistral-large-4');
+      expect(mockGetModel).toHaveBeenCalledWith('mistral', 'mistral-5-nano');
     });
 
     it('falls back to melious when mistral is not configured', async () => {

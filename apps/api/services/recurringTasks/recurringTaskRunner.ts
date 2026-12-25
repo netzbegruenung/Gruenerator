@@ -20,6 +20,7 @@ import {
   createThread,
 } from '../../routes/chat/services/threadPersistenceService.js';
 import { createLogger } from '../../utils/logger.js';
+import { runWithUserModelCostPolicy } from '../ai/modelCostPolicyResolver.js';
 import { type RunVerdict } from '../backgroundRuns/runVerifier.js';
 import {
   defaultVerifiedTurnDeps,
@@ -33,13 +34,20 @@ import { loadProjectRunContext, type ProjectRunContext } from '../groups/project
 import { createNotification } from '../notifications/NotificationService.js';
 
 import { isLastRun, lastRunNote } from './recurringEnd.js';
-
 import {
   bumpRecurringFailureCount,
   finishRecurringTaskRun,
   resetRecurringFailureCount,
   setConsecutiveEmptyCount,
 } from './recurringTasksRepository.js';
+import {
+  appendToTaskThread,
+  findTaskThread,
+  loadTaskConversation,
+  rememberTaskThread,
+  runRowMetadata,
+  verifyInstructionWithFeedback,
+} from './recurringTaskThread.js';
 
 const log = createLogger('recurringTaskRunner');
 
@@ -66,12 +74,28 @@ export function withLastRunNote(task: RecurringTask, now: Date = new Date()): st
 /**
  * Run a single recurring task end-to-end. Owns its own failure handling (records a
  * 'failed' run + fires agent_task_failed) so the worker loop can stay a thin drain.
+ *
+ * DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): der Lauf bekommt
+ * serverseitig die Policy seines Besitzers — Instanz des Workers + Land aus den
+ * verknüpften Anmeldeanbietern des Kontos. Bei gemeinsam genutzten Workern
+ * kommt die Ursprungsinstanz aus dem Job (hier: die Instanz des API-Prozesses),
+ * nie aus einem client-gelieferten Feld.
  */
 export async function runRecurringTask(
   task: RecurringTask,
   /** Die beim Claim angelegte 'running'-Zeile, die dieser Lauf abschliesst. */
   runId: string,
   deps: RecurringRunnerDeps = defaultVerifiedTurnDeps
+): Promise<void> {
+  return runWithUserModelCostPolicy(task.user_id, () =>
+    runRecurringTaskInternal(task, runId, deps)
+  );
+}
+
+async function runRecurringTaskInternal(
+  task: RecurringTask,
+  runId: string,
+  deps: RecurringRunnerDeps
 ): Promise<void> {
   const startedAt = Date.now();
   const userLocale: UserLocale = task.locale === 'de-AT' ? 'de-AT' : 'de-DE';
@@ -92,10 +116,12 @@ export async function runRecurringTask(
     // Projektmaterial — nie das Wissen eines Projekts, das ihm nicht mehr offensteht.
     let project: ProjectRunContext | null = null;
     let deliverGroupId: string | null = null;
+    let projectLoadFailed = false;
     if (task.group_id) {
       try {
         project = await loadProjectRunContext(task.group_id, task.user_id);
       } catch (e) {
+        projectLoadFailed = true;
         log.warn(`Recurring task ${task.id}: project context failed (running without):`, e);
       }
       if (project) deliverGroupId = task.group_id;
@@ -104,6 +130,11 @@ export async function runRecurringTask(
           `Recurring task ${task.id}: owner is no active member of project ${task.group_id} — running without project context`
         );
     }
+    // Im selben Chat weiter (#6913): der Lauf liest, was dort seither steht. Ein
+    // Lesefehler lässt den Lauf scheitern statt ihn ohne die Rückmeldungen der
+    // Person laufen zu lassen.
+    const continued = continuesThread(task) ? await findTaskThread(task, deliverGroupId) : null;
+    const conversation = continued ? await loadTaskConversation(task, continued.id) : null;
     const {
       turn,
       content: verified,
@@ -119,9 +150,19 @@ export async function runRecurringTask(
         // Honor the bound agent's tool selection; the default universal agent
         // (no agent_identifier) keeps the full tool set.
         restrictToAgentTools: !!task.agent_identifier,
+        // Opt-in der Aufgabe: create-artige Confirm-Aktionen (z. B. add_card)
+        // dürfen im Hintergrund direkt laufen — es gäbe sonst niemanden, der
+        // die Bestätigungskarte quittiert.
+        allowWrites: task.allow_writes,
         ...(project && { project }),
+        ...(conversation && { history: conversation.history }),
       },
-      { verifyInstruction: task.instruction },
+      {
+        verifyInstruction: verifyInstructionWithFeedback(
+          task.instruction,
+          conversation?.ownerMessages ?? []
+        ),
+      },
       deps
     );
 
@@ -167,7 +208,11 @@ export async function runRecurringTask(
       return;
     }
 
-    delivered = await deliver(task, content, deliverGroupId);
+    delivered = await deliver(task, content, deliverGroupId, {
+      // Ohne das Projekt, das nur gerade nicht ladbar war, ist dieser Chat ein
+      // Ausweich — die nächsten Läufe sollen in den bisherigen zurückfinden.
+      rememberThread: !projectLoadFailed,
+    });
   } catch (error) {
     const err = error as Error;
     log.error(`Recurring task ${task.id} failed:`, err);
@@ -245,11 +290,25 @@ export async function runRecurringTask(
   }
 }
 
+/** Nur die Zustellung in den Chat kennt einen Chat, den ein Lauf fortsetzen kann. */
+function continuesThread(task: RecurringTask): boolean {
+  return task.delivery === 'thread' && task.continue_thread;
+}
+
+function threadResult(task: RecurringTask, threadId: string) {
+  return {
+    actionUrl: `/chat/${threadId}`,
+    notifyTitle: `Neues Ergebnis: ${task.title}`,
+    notifyBody: 'Der Grünerator hat deine wiederkehrende Aufgabe im Chat beantwortet.',
+  };
+}
+
 /** Deliver the generated content per the task's delivery method. */
 async function deliver(
   task: RecurringTask,
   content: string,
-  groupId: string | null
+  groupId: string | null,
+  opts: { rememberThread: boolean }
 ): Promise<{ actionUrl: string | null; notifyTitle: string; notifyBody: string }> {
   if (task.delivery === 'document') {
     const docTitle = deriveTitle(task.title, content);
@@ -263,6 +322,11 @@ async function deliver(
   }
 
   if (task.delivery === 'thread') {
+    const continues = continuesThread(task);
+    const existing = continues ? await findTaskThread(task, groupId) : null;
+    if (existing && (await appendToTaskThread(task, groupId, existing, content))) {
+      return threadResult(task, existing.id);
+    }
     const agentId = task.agent_identifier ?? 'gruenerator-universal';
     // Im Projekt nur, wenn der Lauf Projektmaterial bekam (Mitgliedschaft geprüft).
     const thread =
@@ -272,19 +336,17 @@ async function deliver(
             createdVia: 'job',
           })
         : await createThread(task.user_id, agentId, task.title, 'chat', { createdVia: 'job' });
-    await createMessage(thread.id, 'user', task.instruction, undefined, task.user_id);
+    const rowMeta = continues ? runRowMetadata(task) : undefined;
+    await createMessage(thread.id, 'user', task.instruction, rowMeta, task.user_id);
     await createMessage(
       thread.id,
       'assistant',
       content,
-      { intent: 'create_recurring_task' },
+      { intent: 'create_recurring_task', ...rowMeta },
       task.user_id
     );
-    return {
-      actionUrl: `/chat/${thread.id}`,
-      notifyTitle: `Neues Ergebnis: ${task.title}`,
-      notifyBody: 'Der Grünerator hat deine wiederkehrende Aufgabe im Chat beantwortet.',
-    };
+    if (continues && opts.rememberThread) await rememberTaskThread(task.id, thread.id);
+    return threadResult(task, thread.id);
   }
 
   // summary: the generated text IS the deliverable (in-app + email body).

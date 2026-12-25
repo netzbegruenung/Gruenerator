@@ -1,18 +1,16 @@
 /**
  * Crawling Service
  *
- * Shared service for selective URL crawling, used by both ChatGraph and WebSearchGraph.
- * Extracts the crawl + merge logic from ContentEnricherNode into a reusable service.
- *
- * For ChatGraph: crawls top N results by relevance (no AI decision needed).
- * For WebSearchGraph: the IntelligentCrawlerNode still handles AI-powered URL selection,
- * but ContentEnricherNode can delegate actual crawling to this service.
+ * Selective URL crawling for the chat, the research agent and the board agent:
+ * crawls the top N results by relevance, with GreenPT's scraper as the rescue
+ * for pages our own crawler cannot read. A result that already carries
+ * `fullContent` (the search engine read the page) is not fetched again.
  */
 
 import { createLogger } from '../../utils/logger.js';
 import { urlCrawlerService } from '../scrapers/implementations/UrlCrawler/index.js';
 
-import { getLinkupService } from './LinkupService.js';
+import { scrapeAvailable, scrapePage } from './greenpt/scrape.js';
 import { distillPassages } from './PassageDistiller.js';
 
 import type { DistilledChunk, DistillMode } from './PassageDistiller.js';
@@ -33,7 +31,7 @@ export interface CrawledResult extends CrawlableResult {
   crawled: boolean;
   crawlError?: string;
   /** `<title>` der gelesenen Seite, wenn der Crawler sie gelesen hat (nicht bei
-   *  der Linkup-Rettung). */
+   *  der Rettung über GreenPT). */
   pageTitle?: string;
 }
 
@@ -47,67 +45,33 @@ export interface CrawlOptions {
 }
 
 /**
- * How many failed URLs per batch may be retried through Linkup.
+ * How many failed URLs per batch may be retried through GreenPT's scraper.
  *
- * Each recovery is a PAID search. Two is enough for the case this exists for —
- * one blocked page and one served in a format our fetch crawler mis-reads — and
+ * Each rescue spends from the GreenPT account budget (600 requests / 15 min,
+ * shared with web search and reranking). Two is enough for the case this exists
+ * for — one blocked page and one served in a format our crawler mis-reads — and
  * low enough that a batch where every crawl fails (a network outage, a wedged
- * container) cannot turn into a bill.
+ * container) cannot drain that budget.
  */
-const MAX_LINKUP_RECOVERIES = 2;
-
-/** Host + path, so `?prefLang=de` or a trailing slash does not fail the match. */
-function urlIdentity(raw: string): string | null {
-  try {
-    const u = new URL(raw);
-    return `${u.host}${u.pathname.replace(/\/+$/, '')}`.toLowerCase();
-  } catch {
-    return null;
-  }
-}
+const MAX_SCRAPE_RECOVERIES = 2;
 
 /**
- * Last resort for a URL OUR crawler could not read.
- *
- * Deliberately not a general path: Linkup is billed per search, and the crawler
- * handles the overwhelming majority of pages for free. This runs only after a
- * concrete failure — the 403 that consilium.europa.eu returned on 03.08.2026,
- * or the EUR-Lex response that yielded zero words — and only for the first
- * {@link MAX_LINKUP_RECOVERIES} of them.
- *
- * `depth: 'standard'` is the documented tier that can scrape one URL out of the
- * query (see LinkupDepth); `fast` has no LLM and would search for the URL's
- * words, `deep` would chain searches we are not asking for.
- *
- * The returned hit must BE the requested page — same host and path. Accepting a
- * neighbouring hit would silently answer from a different document while the
- * citation still pointed at this one.
+ * Last resort for a URL OUR crawler could not read: GreenPT fetches it from its
+ * side. Runs only after a concrete failure — the 403 that consilium.europa.eu
+ * returned on 03.08.2026, or the EUR-Lex response that yielded zero words — and
+ * only for the first {@link MAX_SCRAPE_RECOVERIES} of them. Never fatal: this is
+ * already the fallback of a fallback, and the scraper's circuit breaker keeps a
+ * dead provider from costing time.
  */
-async function recoverViaLinkup(url: string): Promise<string | null> {
-  const wanted = urlIdentity(url);
-  if (!wanted) return null;
-  const linkup = getLinkupService();
-  if (!linkup) return null;
-
+async function recoverViaScrape(url: string): Promise<string | null> {
+  if (!scrapeAvailable()) return null;
   try {
-    const { results } = await linkup.webSearch({
-      query: url,
-      depth: 'standard',
-      maxResults: 3,
-      includeDomains: [new URL(url).host],
-    });
-    const hit = results.find((r) => urlIdentity(r.url) === wanted && r.content?.trim());
-    if (!hit) {
-      log.info(`[Crawl] Linkup had no content for ${url}`);
-      return null;
-    }
-    log.info(`[Crawl] Recovered via Linkup: ${url} (${hit.content.length} chars)`);
-    return hit.content;
+    const content = await scrapePage(url, 'markdown');
+    log.info(`[Crawl] Recovered via GreenPT scrape: ${url} (${content.length} chars)`);
+    return content;
   } catch (error) {
-    // Never fatal: this is already the fallback of a fallback. The circuit
-    // breaker inside LinkupService keeps a dead provider from costing time.
     log.warn(
-      `[Crawl] Linkup recovery failed for ${url}: ${error instanceof Error ? error.message : error}`
+      `[Crawl] Scrape recovery failed for ${url}: ${error instanceof Error ? error.message : error}`
     );
     return null;
   }
@@ -141,8 +105,12 @@ export async function selectAndCrawlTopUrls<T extends CrawlableResult>(
 
   const crawlUrlSet = new Set(crawlCandidates.map((c) => c.url));
 
-  // Crawl selected URLs in parallel
+  // Crawl selected URLs in parallel. A candidate that already carries the page
+  // (the search engine read it on the deep tier) is not fetched a second time.
   const crawlPromises = crawlCandidates.map(async (candidate) => {
+    const prefetched =
+      typeof candidate.fullContent === 'string' ? candidate.fullContent.trim() : '';
+    if (prefetched) return { url: candidate.url!, fullContent: prefetched, crawled: true };
     try {
       const crawlResult = await urlCrawlerService.crawlUrl(candidate.url!, {
         timeout,
@@ -186,16 +154,16 @@ export async function selectAndCrawlTopUrls<T extends CrawlableResult>(
     pageTitle?: string;
   }> = await Promise.all(crawlPromises);
 
-  // Paid recovery pass — sequential and budgeted, so the cost is bounded by
-  // MAX_LINKUP_RECOVERIES no matter how many crawls failed. Runs after the free
+  // Recovery pass — sequential and budgeted, so the cost is bounded by
+  // MAX_SCRAPE_RECOVERIES no matter how many crawls failed. Runs after our own
   // attempts, never instead of them.
-  const failures = crawlResults.filter((r) => !r.crawled).slice(0, MAX_LINKUP_RECOVERIES);
+  const failures = crawlResults.filter((r) => !r.crawled).slice(0, MAX_SCRAPE_RECOVERIES);
   const skipped = crawlResults.filter((r) => !r.crawled).length - failures.length;
   if (skipped > 0) {
-    log.info(`[Crawl] ${skipped} further failure(s) not retried via Linkup (budget)`);
+    log.info(`[Crawl] ${skipped} further failure(s) not retried via GreenPT (budget)`);
   }
   for (const failure of failures) {
-    const recovered = await recoverViaLinkup(failure.url);
+    const recovered = await recoverViaScrape(failure.url);
     if (recovered) {
       failure.fullContent = recovered;
       failure.crawled = true;
@@ -250,9 +218,8 @@ export interface CrawlAndDistillOptions extends CrawlOptions {
 /**
  * Crawl, then keep the part of the page that answers the question.
  *
- * Added ALONGSIDE `selectAndCrawlTopUrls` rather than replacing it:
- * WebSearchGraph's ContentEnricherNode, SearchGraph's intelligentCrawlNode and
- * the board agent's scrapeSource all depend on that function's exact contract.
+ * Added ALONGSIDE `selectAndCrawlTopUrls` rather than replacing it: the board
+ * agent's scrapeSource and `namedPages` depend on that function's exact contract.
  *
  * Unlike the raw crawler this sets `content` — the crawler only ever adds
  * `fullContent` and leaves the merge to its caller, which is how one of the two

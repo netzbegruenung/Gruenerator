@@ -19,6 +19,8 @@ const SHARE_LINK = {
   share_token: null,
   password: null,
   is_active: true,
+  mcp_enabled: false,
+  write_enabled: false,
   created_at: '2026-01-01',
 };
 

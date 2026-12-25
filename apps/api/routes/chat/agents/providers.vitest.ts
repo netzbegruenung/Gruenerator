@@ -8,6 +8,7 @@ import {
   loopSynthChoice,
   getModelConfig,
   isUnifiedGemma,
+  LEGACY_MODEL_ALIASES,
   resolveModelTuple,
   unifiedFallbackStages,
   loopLaneTargets,
@@ -29,7 +30,6 @@ import {
 import {
   LOOP_SYNTH_FALLBACK,
   LOOP_SYNTH_PRIMARY,
-  GEMMA_31B_ON_MELIOUS_SPEED,
   mayWriteAnswer,
   resolveAutoSelection,
 } from './autoPolicy.js';
@@ -46,7 +46,7 @@ import {
 const WRITER_MODELS = new Set([
   GEMMA_31B_ON_MELIOUS.model,
   GEMMA_31B_ON_CORTECS.model,
-  'mistral-large-4',
+  'mistral-5-nano',
 ]);
 
 describe('isUnifiedGemma (lanes with the Gemma ladder behind them)', () => {
@@ -66,7 +66,7 @@ describe('isUnifiedGemma (lanes with the Gemma ladder behind them)', () => {
     expect(isUnifiedGemma(provider, model)).toBe(expected);
   });
 
-  it('honours a MELIOUS_DEFAULT_MODEL name', () => {
+  it('treats the Melious Gemma of the Balanced route as unified', () => {
     expect(isUnifiedGemma('melious', GEMMA_31B_ON_MELIOUS.model)).toBe(true);
   });
 });
@@ -163,8 +163,19 @@ describe('AVAILABLE_MODELS', () => {
     expect(tuple).toMatchObject({ provider: 'melious', model: 'deepseek-v4.1-flash' });
     expect(tuple?.sibling).toEqual({
       provider: 'mistral',
-      model: 'mistral-large-4',
+      model: 'mistral-5-flash',
       contextWindow: 1_048_576,
+    });
+  });
+
+  it('Speed ist Mistral 5 Nano, Ultra Mistral 5 Flash (18.12.2026)', () => {
+    expect(getModelConfig('gruenerator-speed')).toMatchObject({
+      provider: 'mistral',
+      model: 'mistral-5-nano',
+    });
+    expect(getModelConfig('gruenerator-ultra')).toMatchObject({
+      provider: 'mistral',
+      model: 'mistral-5-flash',
     });
   });
 
@@ -284,6 +295,24 @@ describe('getModelConfig', () => {
   it('returns null for unknown model', () => {
     expect(getModelConfig('nonexistent')).toBeNull();
   });
+
+  it('every legacy alias points at a registered lane and shadows none', () => {
+    for (const [alias, target] of Object.entries(LEGACY_MODEL_ALIASES)) {
+      expect(AVAILABLE_MODELS[target], `${alias} → ${target}`).toBeDefined();
+      expect(Object.hasOwn(AVAILABLE_MODELS, alias), alias).toBe(false);
+      expect(LEGACY_MODEL_ALIASES[target], `${target} is itself an alias`).toBeUndefined();
+    }
+  });
+
+  it('resolves no prototype key as a model', () => {
+    expect(getModelConfig('constructor')).toBeNull();
+    expect(getContextWindow('toString')).toBe(32768);
+  });
+
+  it('resolves the fallback sibling through the same lookup', async () => {
+    const tuple = await resolveModelTuple('mistral-medium-3.5', 'r');
+    expect(tuple?.sibling?.model).toBe(getModelConfig('gemma-4')?.model);
+  });
 });
 
 describe('resolveModelTuple — size-aware overflow routing', () => {
@@ -390,35 +419,23 @@ describe('das Ausweich-Veto überlebt die zweite getModel-Tür', () => {
 });
 
 describe('unifiedFallbackStages', () => {
-  it('stellt hinter Melious :balanced erst :speed, dann Mistral Large 4', () => {
-    expect(unifiedFallbackStages('melious', 'gemma-4-31b:balanced')).toEqual([
-      GEMMA_31B_ON_MELIOUS_SPEED,
-      LOOP_SYNTH_FALLBACK,
-    ]);
+  it('stellt hinter Melious :balanced Mistral 5 Nano', () => {
+    expect(unifiedFallbackStages('melious', 'gemma-4-31b:balanced')).toEqual([LOOP_SYNTH_FALLBACK]);
   });
 
   it('behandelt den Namen ohne Variante wie :balanced', () => {
-    expect(unifiedFallbackStages('melious', 'gemma-4-31b')).toEqual([
-      GEMMA_31B_ON_MELIOUS_SPEED,
-      LOOP_SYNTH_FALLBACK,
-    ]);
+    expect(unifiedFallbackStages('melious', 'gemma-4-31b')).toEqual([LOOP_SYNTH_FALLBACK]);
   });
 
   it('läuft der Turn schon auf :speed, folgen :balanced und Mistral', () => {
     expect(unifiedFallbackStages('melious', 'gemma-4-31b:speed')).toEqual([
-      GEMMA_31B_ON_MELIOUS,
-      LOOP_SYNTH_FALLBACK,
-    ]);
-  });
-
-  it('lässt :speed weg, wenn :balanced auf dem Draht ohnehin als :speed rausging', () => {
-    expect(unifiedFallbackStages('melious', 'gemma-4-31b:balanced', 'gemma-4-31b:speed')).toEqual([
+      { provider: GEMMA_31B_ON_MELIOUS.provider, model: GEMMA_31B_ON_MELIOUS.model },
       LOOP_SYNTH_FALLBACK,
     ]);
   });
 
   it('gibt anderen Lanes keine Ausweichstufen', () => {
-    expect(unifiedFallbackStages('mistral', 'mistral-large-4')).toEqual([]);
+    expect(unifiedFallbackStages('mistral', 'mistral-5-nano')).toEqual([]);
     expect(unifiedFallbackStages('cortecs', 'gemma-4-31b-it')).toEqual([]);
   });
 });
@@ -427,51 +444,39 @@ describe('resolveLoopLaneChain', () => {
   const ids = (chain: ReturnType<typeof resolveLoopLaneChain>) =>
     chain.map((s) => `${s.provider}/${s.model}`);
 
-  it('gesund: die gewählte Stufe zuerst, dahinter :speed und Mistral Large 4', () => {
+  it('gesund: die gewählte Stufe zuerst, dahinter Mistral 5 Nano', () => {
     _resetModelHealthForTests();
     expect(ids(resolveLoopLaneChain('melious', 'gemma-4-31b:balanced'))).toEqual([
       'melious/gemma-4-31b:balanced',
-      'melious/gemma-4-31b:speed',
       `mistral/${LOOP_SYNTH_FALLBACK.model}`,
     ]);
   });
 
-  it('ein zäher :balanced rückt ans Ende — der Zug startet auf :speed, nie auf Cortecs', () => {
+  it('ein zäher :balanced rückt ans Ende — der Zug startet auf Mistral, nie auf Cortecs', () => {
     _resetModelHealthForTests();
     recordSlowVerdict('melious', 'gemma-4-31b:balanced', 'test');
     const chain = ids(resolveLoopLaneChain('melious', 'gemma-4-31b:balanced'));
-    expect(chain).toEqual([
-      'melious/gemma-4-31b:speed',
-      `mistral/${LOOP_SYNTH_FALLBACK.model}`,
-      'melious/gemma-4-31b:balanced',
-    ]);
+    expect(chain).toEqual([`mistral/${LOOP_SYNTH_FALLBACK.model}`, 'melious/gemma-4-31b:balanced']);
     expect(chain.some((id) => id.startsWith('cortecs/'))).toBe(false);
     _resetModelHealthForTests();
   });
 
-  it('ging :balanced auf dem Draht als :speed raus, fehlt die :speed-Stufe', () => {
-    _resetModelHealthForTests();
-    expect(
-      ids(resolveLoopLaneChain('melious', 'gemma-4-31b:balanced', 'gemma-4-31b:speed'))
-    ).toEqual(['melious/gemma-4-31b:balanced', `mistral/${LOOP_SYNTH_FALLBACK.model}`]);
-  });
-
   // Gilt für jede Lane ausser Melious-Gemma (Panda, GreenPT, Cortecs) — Mistral
   // steht hier, weil nur dessen Getter ohne Schlüssel baut.
-  it('Mistral: die gewählte Stufe, dahinter Gemma :speed', () => {
+  it('Mistral: die gewählte Stufe, dahinter Gemma :balanced', () => {
     _resetModelHealthForTests();
-    expect(ids(resolveLoopLaneChain('mistral', 'mistral-large-4'))).toEqual([
-      'mistral/mistral-large-4',
-      'melious/gemma-4-31b:speed',
+    expect(ids(resolveLoopLaneChain('mistral', 'mistral-5-nano'))).toEqual([
+      'mistral/mistral-5-nano',
+      'melious/gemma-4-31b:balanced',
     ]);
   });
 
-  it('Panda: DeepSeek, dahinter sein eigener Ausweich GLM-5.3, dann Gemma :speed', () => {
+  it('Panda: DeepSeek, dahinter sein eigener Ausweich GLM-5.3, dann Gemma :balanced', () => {
     _resetModelHealthForTests();
     expect(ids(resolveLoopLaneChain('melious', PANDA_LANE_MODEL))).toEqual([
       `melious/${PANDA_LANE_MODEL}`,
       `melious/${PANDA_FALLBACK_MODEL}`,
-      'melious/gemma-4-31b:speed',
+      'melious/gemma-4-31b:balanced',
     ]);
   });
 
@@ -495,9 +500,9 @@ describe('resolveLoopLaneChain', () => {
 
   it('ein zäher Mistral bleibt vorn — die Wahl Ultra wechselt nur, wenn er schweigt', () => {
     _resetModelHealthForTests();
-    recordSlowVerdict('mistral', 'mistral-large-4', 'test');
-    expect(ids(resolveLoopLaneChain('mistral', 'mistral-large-4'))[0]).toBe(
-      'mistral/mistral-large-4'
+    recordSlowVerdict('mistral', 'mistral-5-nano', 'test');
+    expect(ids(resolveLoopLaneChain('mistral', 'mistral-5-nano'))[0]).toBe(
+      'mistral/mistral-5-nano'
     );
     _resetModelHealthForTests();
   });
@@ -508,8 +513,7 @@ describe("getRepairWriterFallback (sibling = next stage of the writer's lane cha
     getRepairWriterFallback({ provider, name, model: {} as LanguageModel });
 
   it.each([
-    ['melious', 'gemma-4-31b:balanced', 'gemma-4-31b:speed'],
-    ['mistral', 'mistral-large-4', 'gemma-4-31b:speed'],
+    ['mistral', 'mistral-5-nano', 'gemma-4-31b:balanced'],
     ['melious', 'gemma-4-31b:speed', 'gemma-4-31b:balanced'],
   ])('%s/%s -> %s', (provider, name, expected) => {
     _resetModelHealthForTests();
@@ -525,16 +529,9 @@ describe("getRepairWriterFallback (sibling = next stage of the writer's lane cha
     expect(s?.contextWindow).toBe(513_000);
   });
 
-  it('a slow :balanced writer still gets :speed, not itself', () => {
+  it('a slow :balanced writer gets Mistral 5 Nano with its own window, not itself', () => {
     _resetModelHealthForTests();
     recordSlowVerdict('melious', 'gemma-4-31b:balanced', 'test');
-    expect(sibling('melious', 'gemma-4-31b:balanced')?.name).toBe('gemma-4-31b:speed');
-    _resetModelHealthForTests();
-  });
-
-  it(':speed slow behind :balanced -> Mistral Large 4 with its own window', () => {
-    _resetModelHealthForTests();
-    recordSlowVerdict('melious', 'gemma-4-31b:speed', 'test');
     const s = sibling('melious', 'gemma-4-31b:balanced');
     expect(s?.name).toBe(LOOP_SYNTH_FALLBACK.model);
     expect(s?.contextWindow).toBe(262_144);

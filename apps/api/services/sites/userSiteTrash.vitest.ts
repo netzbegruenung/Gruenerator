@@ -52,6 +52,9 @@ vi.mock('../collab/hocuspocusInternal.js', () => ({
   hocuspocusInternalOrNull: vi.fn(),
 }));
 
+vi.mock('./chatbot/siteChatbots.js', () => ({ chatbotForSite: async () => null }));
+vi.mock('./chatbot/botSources.js', () => ({ removeChatbotSources: vi.fn() }));
+
 const USER = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
 const GROUP = '44444444-4444-4444-8444-444444444444';
@@ -142,8 +145,9 @@ describe('Website purge', () => {
       'DELETE FROM yjs_document_updates WHERE document_id = $1',
       'DELETE FROM yjs_document_snapshots WHERE document_id = $1',
       "DELETE FROM group_content_shares WHERE content_type = 'user_sites' AND content_id = $1",
+      'SELECT id FROM chat_threads WHERE site_id = ANY($1::uuid[])',
     ]);
-    expect(statementParams.slice(rowDelete + 1)).toEqual([[ID], [ID], [ID]]);
+    expect(statementParams.slice(rowDelete + 1)).toEqual([[ID], [ID], [ID], [[ID]]]);
   });
 
   it('closes the open site room of a purged Website, not of a missed one', async () => {

@@ -6,7 +6,7 @@ import { SharepicVorlageDialog } from './SharepicVorlageDialog';
 
 import { renderWithProviders } from '@/test-utils';
 
-vi.mock('@/features/auth/hooks/useProfileData', () => ({
+vi.mock('@/features/profile/hooks/useProfileData', () => ({
   useUserTemplates: () => ({ query: { data: [] } }),
 }));
 

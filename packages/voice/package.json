@@ -13,14 +13,14 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@assistant-ui/core": "^0.3.38",
+    "@assistant-ui/core": "^0.3.43",
     "@gruenerator/shared": "workspace:*",
-    "@mistralai/mistralai": "^4.1.0",
-    "livekit-client": "^2.26.2",
+    "@mistralai/mistralai": "^4.2.0",
+    "livekit-client": "^2.26.3",
     "zustand": "5.1.0"
   },
   "peerDependencies": {
-    "@assistant-ui/react": "^0.15.28",
+    "@assistant-ui/react": "^0.15.42",
     "react": "^19.0.0"
   },
   "devDependencies": {

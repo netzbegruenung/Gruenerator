@@ -40,6 +40,9 @@ const reassignSitesBeforeAccountDeletion = vi.fn(async (_userId: string, _tx: un
 const closeSiteRooms = vi.fn(async (ids: string[]) => {
   effects.push(`close rooms ${ids.join(',')}`);
 });
+const purgeSiteChatThreads = vi.fn(async (ids: string[]) => {
+  effects.push(`purge site chats ${ids.join(',')}`);
+});
 const purgeUserAgent = vi.fn(async (id: string, cutoff: Date | null) => {
   effects.push(`purge agent ${id} ${String(cutoff)}`);
   return true;
@@ -104,6 +107,7 @@ vi.mock('./textFormRepository.js', () => ({
 vi.mock('../sites/userSiteTrash.js', () => ({
   reassignSitesBeforeAccountDeletion,
   closeSiteRooms,
+  purgeSiteChatThreads,
 }));
 vi.mock('../memory/memoryStore.js', () => ({
   qdrantMemoryVectors: { removeAll: removeAllMemoryVectors },
@@ -113,6 +117,8 @@ vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }
 vi.mock('../startSuggestions/cache.js', () => ({ forgetStartSuggestions }));
 const removeUserOriginals = vi.fn(async () => undefined);
 vi.mock('../document-services/documentOriginals.js', () => ({ removeUserOriginals }));
+const deleteAudioOfUser = vi.fn(async () => undefined);
+vi.mock('../meetings/meetingAudio.js', () => ({ deleteAudioOfUser }));
 vi.mock('../../config/env.js', () => ({ env }));
 vi.mock('../../config/nango.js', () => ({
   getNango: () => ({ listConnections, deleteConnection }),
@@ -146,6 +152,7 @@ describe('cleanUpBeforeProfileDelete', () => {
       'purge recipe r-1 null',
       'reassign sites',
       'close rooms s-1',
+      'purge site chats s-1',
       'likes of user-1',
       'comments on items of user-1',
       'favorites of user-1',
@@ -173,6 +180,7 @@ describe('cleanUpBeforeProfileDelete', () => {
 
     expect(reassignSitesBeforeAccountDeletion).toHaveBeenCalledWith('user-1', { tx: true });
     expect(closeSiteRooms).toHaveBeenCalledWith(['s-1']);
+    expect(purgeSiteChatThreads).toHaveBeenCalledWith(['s-1']);
   });
 
   it('lets a failed site handover stop the account deletion', async () => {
@@ -278,6 +286,7 @@ describe('cleanUpBeforeProfileDelete', () => {
   it('removes the kept upload originals of the person', async () => {
     await cleanUpBeforeProfileDelete('user-1');
     expect(removeUserOriginals).toHaveBeenCalledWith('user-1');
+    expect(deleteAudioOfUser).toHaveBeenCalledWith('user-1');
   });
 
   it('reports a failing originals cleanup and still finishes', async () => {

@@ -1,0 +1,44 @@
+import { create } from 'zustand';
+import { persist } from 'zustand/middleware';
+
+import { useDraft } from '../draft/SiteDraftContext';
+
+interface EditorPrefs {
+  /** Switched on in Einstellungen: the bar over the preview offers pages and subpages. */
+  multiPage: boolean;
+  setMultiPage: (multiPage: boolean) => void;
+  /** Switched on in Einstellungen: the layers (order of the blocks) over the preview. */
+  layers: boolean;
+  setLayers: (layers: boolean) => void;
+}
+
+/**
+ * How one person likes to work in the editor, kept in this browser. A website is a one-pager
+ * unless someone asks for more pages, so the page switch starts off.
+ */
+export const useEditorPrefs = create<EditorPrefs>()(
+  persist(
+    (set) => ({
+      multiPage: false,
+      setMultiPage: (multiPage) => set({ multiPage }),
+      layers: false,
+      setLayers: (layers) => set({ layers }),
+    }),
+    {
+      name: 'gr.sites.editorPrefs',
+      version: 1,
+      migrate: (persisted) => persisted as EditorPrefs,
+      partialize: (state) => ({ multiPage: state.multiPage, layers: state.layers }),
+    }
+  )
+);
+
+/**
+ * Whether the editor offers pages: switched on, or the site already has subpages (then it
+ * stays on, `locked`, or they could no longer be reached).
+ */
+export function useMultiPage(): { enabled: boolean; locked: boolean } {
+  const hasSubpages = useDraft((d) => d.pages.length > 1);
+  const switchedOn = useEditorPrefs((s) => s.multiPage);
+  return { enabled: switchedOn || hasSubpages, locked: hasSubpages };
+}

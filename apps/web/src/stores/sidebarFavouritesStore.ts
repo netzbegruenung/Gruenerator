@@ -28,9 +28,7 @@ const canonicalizeIds = (ids: string[]): string[] => {
   return result;
 };
 
-// Projekte was a fixed rail entry until the „Mehr“ menu; now it is a favourite
-// that starts pinned, so the rail looks the same until someone unpins it.
-const DEFAULT_FAVOURITES = ['projekte'];
+const DEFAULT_FAVOURITES = ['canvas', 'projekte'];
 
 interface SidebarFavouritesState {
   favouriteIds: string[];
@@ -77,15 +75,16 @@ const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
     {
       name: 'sidebar-favourites',
       storage: createJSONStorage(() => localStorage),
-      version: 2,
+      version: 4,
       migrate: (persisted, version) => {
         const state = persisted as SidebarFavouritesState;
         const ids = canonicalizeIds(state.favouriteIds ?? []);
-        // v2: the fixed Projekte entry became a favourite. Keep it in everyone's
-        // rail, even past the limit: dropping one of their own pins would be worse.
+        // v2 pinned Projekte. v3 canonicalized the old Office pin to Workplace.
+        // v4 pins Workplace by default without dropping any existing favourites.
+        const withProjects = version < 2 ? ['projekte', ...ids] : ids;
         return {
           ...state,
-          favouriteIds: version < 2 ? canonicalizeIds([...DEFAULT_FAVOURITES, ...ids]) : ids,
+          favouriteIds: canonicalizeIds(['canvas', ...withProjects]),
         };
       },
     }

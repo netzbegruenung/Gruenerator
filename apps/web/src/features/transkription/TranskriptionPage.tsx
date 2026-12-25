@@ -100,6 +100,7 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
     ecoMode: true,
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // Written down during a recorded meeting; they guide the Protokoll.
   const [copied, setCopied] = useState(false);
   const [selectedProtokollTyp, setSelectedProtokollTyp] = useState<ProtokollTyp | null>(null);
   // Which of the two results is on screen. Switching used to *discard* the
@@ -180,7 +181,8 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
 
   const handleStart = useCallback(async () => {
     if (!selectedFile) return;
-    const text = await transcribe(selectedFile, options);
+    const result = await transcribe(selectedFile, options);
+    const text = result && transcriptToMarkdown(result.text, result.speakerMap);
     // `text.trim()` rather than `text`: an empty-but-present transcript would
     // otherwise spend an AI call producing a Protokoll of nothing.
     if (text?.trim() && selectedProtokollTyp) {
@@ -192,17 +194,22 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   // longer fatal. One slot, not a list — the durable archive is Docs.
   useEffect(() => {
     if (state.status !== 'done' || !state.text) return;
-    saveLast({
-      text: state.text,
-      segments: state.segments,
-      hasTimestamps: state.hasTimestamps,
-      speakerMap: state.speakerMap,
-      speakerOverrides,
-      fileName: selectedFile?.name ?? '',
-      protokoll: protokollState.status === 'done' ? protokollState.result : '',
-      protokollTyp: protokollState.status === 'done' ? protokollState.typ : null,
-      savedAt: new Date().toISOString(),
-    });
+    try {
+      saveLast({
+        text: state.text,
+        segments: state.segments,
+        hasTimestamps: state.hasTimestamps,
+        speakerMap: state.speakerMap,
+        speakerOverrides,
+        fileName: selectedFile?.name ?? '',
+        protokoll: protokollState.status === 'done' ? protokollState.result : '',
+        protokollTyp: protokollState.status === 'done' ? protokollState.typ : null,
+        savedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      // The storage is full. The result stays on screen and can still be exported.
+      console.error('could not keep the transcription', error);
+    }
   }, [
     state.status,
     state.text,
@@ -309,9 +316,10 @@ const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   const handleFormatProtokoll = useCallback(
     (typ: ProtokollTyp) => {
       setShowOriginal(false);
-      void formatAsProtokoll(state.text, typ);
+      // With names: long texts are read in sections, and a marker says nothing there.
+      void formatAsProtokoll(transcriptToMarkdown(state.text, effectiveSpeakerMap), typ);
     },
-    [formatAsProtokoll, state.text]
+    [formatAsProtokoll, state.text, effectiveSpeakerMap]
   );
 
   const handleReset = useCallback(() => {

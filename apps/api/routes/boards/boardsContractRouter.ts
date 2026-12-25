@@ -20,6 +20,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { aiText } from '../../services/ai/generate.js';
+import { ECO_ROUTE } from '../../services/ai/tierRoutes.js';
 import {
   BOARD_GENERATION_PROMPT,
   createBoardDocument,
@@ -52,6 +53,7 @@ import type { Application } from 'express';
 
 const log = createLogger('boardsContract');
 const BOARDS_SUBTYPE = 'boards';
+const MAX_TYPED_DESCRIPTION_CHARS = 2000;
 
 // The async board agent is always assignable/mentionable on every board, so the
 // @-mention popover can delegate tasks to it without per-board permission setup.
@@ -264,6 +266,9 @@ export const boardsContractRouter = s.router(boardsContract, {
 
       const generated = await aiText({
         lane: 'board_generation',
+        // Typed descriptions stay on the lane's route. Longer text comes from a meeting,
+        // and those are read on eco (transcriptReader.ts).
+        ...(description.length > MAX_TYPED_DESCRIPTION_CHARS && { pinned: ECO_ROUTE }),
         system: BOARD_GENERATION_PROMPT,
         prompt: description.trim(),
         temperature: 0.7,

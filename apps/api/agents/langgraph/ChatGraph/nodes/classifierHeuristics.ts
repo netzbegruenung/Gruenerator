@@ -25,6 +25,7 @@ import {
   NOUN_TRIGGER_MAX_LENGTH,
   type AnalyzedMessage,
   type ClassifierRule,
+  type MessageAnalysisOptions,
 } from './analyzedMessage.js';
 import {
   asksForDesignVorlagen,
@@ -39,7 +40,6 @@ import {
   dictatesInlineTableColumns,
   EXPLAINABLE_ORDER_PATTERN,
   hasExplicitSharepicWord,
-  isNegatedArtifactRequest,
   negatedOrMeta,
   PDF_ORDER_PATTERN,
   POST_NOUN_PATTERN,
@@ -103,7 +103,7 @@ export function isAmbiguousGraphicRequest(text: string): boolean {
 
 const INSTAGRAM_PLATFORM_PATTERN = /\b(instagram|insta|reels?|story)\b/i;
 const FACEBOOK_PLATFORM_PATTERN = /\b(facebook|fb|fb-?post|fb-?beitrag)\b/i;
-// Mastodon/Bluesky share Twitter's 280-char budget (see prompts/social.json).
+// Mastodon/Bluesky share Twitter's 280-char budget.
 const TWITTER_PLATFORM_PATTERN = /\b(twitter|tweets?|tweete\w*|x-?post|bluesky|mastodon)\b/i;
 const LINKEDIN_PLATFORM_PATTERN = /\blinked-?in\b/i;
 
@@ -420,77 +420,6 @@ export function isImageEditInstruction(text: string): boolean {
   return IMAGE_EDIT_INSTRUCTION_VERB_PATTERN.test(text) && IMAGE_ELEMENT_NOUN_PATTERN.test(text);
 }
 
-// Verbs that ask to SEE something that already exists, as opposed to having it
-// made. Kept separate from SEARCH_LOOKUP_VERB_PATTERN below: that one gates a
-// scope restriction and may under-fire safely, while this one decides whether we
-// pay for image hits, so it lists the showing verbs ("zeig", "hast du") that a
-// search-verb pattern has no reason to know about.
-const IMAGE_LOOKUP_VERB_PATTERN =
-  /\b(?:zeig\w*|find\w*|such\w*|schick\w*|gib\s+mir|hast\s+du|gibt\s+es|gibts|existier\w*|recherchier\w*|google\w*)\b/i;
-
-// Verbs that ask for a NEW image. Their presence vetoes the lookup reading even
-// when a showing verb is also there ("such ein Motiv und erstell daraus ein
-// Bild") — buying stock links for a generation request is the expensive mistake,
-// and the image intent already owns that turn.
-const IMAGE_CREATE_VERB_PATTERN =
-  /\b(?:erstell\w*|generier\w*|erzeug\w*|zeichne\w*|male\w*|mal\s|illustrier\w*|entwirf\w*|entwerf\w*|bau\w*)\b/i;
-
-// "Bilder von der Demo" as a whole message: a bare noun phrase with no verb at
-// all is still unambiguously a request to see them. Anchored at the start so it
-// cannot match the noun buried in prose ("… erklärt das Bild von der Demo").
-const BARE_IMAGE_REQUEST_PATTERN =
-  /^\s*(?:bitte\s+)?(?:bilder|fotos|photos|images|pictures|aufnahmen)\b/i;
-
-// Image nouns INCLUDING their German plurals, for the lookup gate below.
-//
-// Deliberately not `IMAGE_NOUN_PATTERN`/`IMAGE_GEN_NOUN_PATTERN`: both of those
-// stop at "bild" and "foto" and reject "Bilder"/"Fotos", because their alternation
-// is followed by a boundary assertion and "bild" inside "bilder" has none. Those
-// two patterns gate the image-EDIT and image-GENERATION paths, where the singular
-// is what people write ("bearbeite das Foto"), so widening them would change
-// routing that has nothing to do with this feature. Here the plural is the
-// dominant phrasing — nobody asks for "ein Bild von der Demo" when they mean
-// several — so the gate needs its own pattern, and using the SAME one for the
-// presence check and the negation check is what keeps those two from drifting
-// apart (a noun the gate accepts but the negation guard cannot see is a hole).
-const IMAGE_LOOKUP_NOUN_PATTERN =
-  /\b(?:bild(?:er)?|foto(?:s)?|photo(?:s)?|image(?:s)?|picture(?:s)?|aufnahme(?:n)?)\b/i;
-
-/**
- * True when the user wants to SEE existing images from the web, not to have one
- * generated — the only signal that may switch `includeImages` on.
- *
- * This distinction is the whole reason the function exists. "Erstell ein Bild von
- * einem Windrad" and "zeig mir Bilder von Windrädern" share every noun and differ
- * only in the verb, yet they route to entirely different subsystems: one to image
- * generation, the other to the web search. Getting it wrong in the expensive
- * direction means paying for stock links on a generation turn; getting it wrong in
- * the cheap direction means the user sees no images and asks again.
- *
- * Deliberately narrow. Images are never a default (a factual question would pay
- * for pictures nobody looks at), so an under-firing heuristic costs one clarifying
- * turn while an over-firing one costs money on every turn that happens to mention
- * a photo. The `bilder: true` tool argument is the escape hatch for the phrasings
- * this misses — in the loop, the model can say what it wants directly.
- */
-export function wantsImageResults(text: string): boolean {
-  if (!IMAGE_LOOKUP_NOUN_PATTERN.test(text)) return false;
-  // "ohne Bilder" / "keine Fotos" — a refusal must never be read as a request.
-  // Fed the SAME pattern as the gate above: with the singular-only pattern this
-  // guard was a no-op on exactly the phrasings the gate accepts, so "zeig mir
-  // keine Fotos" passed straight through it.
-  //
-  // Only the NEGATION half, not `negatedOrMeta`. The meta-question half stands
-  // every artifact fast path down when the message opens with a question word,
-  // because "Was macht ein gutes Sharepic aus?" must not build a sharepic. For a
-  // LOOKUP that reasoning inverts: "gibt es Fotos von dem Protest?" is the
-  // request, and `gibt es` is literally one of the openings that pattern rejects.
-  if (isNegatedArtifactRequest(text, IMAGE_LOOKUP_NOUN_PATTERN)) return false;
-  if (IMAGE_CREATE_VERB_PATTERN.test(text)) return false;
-  if (hasImageEditVerb(text)) return false;
-  return IMAGE_LOOKUP_VERB_PATTERN.test(text) || BARE_IMAGE_REQUEST_PATTERN.test(text);
-}
-
 // Document mutation verbs — used by classifierNode to route `edit_current_doc`
 // (open doc in editor) and `modify_doc` (collaborative doc mention) intents.
 // Same `(?:^|\W)` anchor reasoning as IMAGE_EDIT_VERB_PATTERN above: JS `\b` is
@@ -658,7 +587,7 @@ export function crawlableUrls(text: string): string[] {
   return extractUrls(text).filter((url) => !isCloudShareUrl(url));
 }
 
-/** Domains to include/exclude when the caller wires them into Linkup's
+/** Domains to include/exclude when the caller wires them into the web search's
  *  `includeDomains`/`excludeDomains`. Both keys are always present, possibly empty. */
 export interface DomainScope {
   include: string[];
@@ -813,7 +742,7 @@ function isConnectorOnly(window: string): boolean {
 /**
  * Detect a domain search scope from free text ("such auf zeit.de und
  * spiegel.de nach X" → include zeit.de + spiegel.de), for wiring into
- * Linkup's `includeDomains`/`excludeDomains`.
+ * the web search's `includeDomains`/`excludeDomains`.
  *
  * Two deliberate exclusions, each with its own failure-mode reasoning:
  *
@@ -1205,6 +1134,17 @@ const ARTIFACT_NOUN_PATTERN = new RegExp(`\\b(${ARTIFACT_NOUN_SRC})\\b`, 'i');
 const ARTIFACT_CREATE_PATTERN = creationOrderPattern(ARTIFACT_NOUN_SRC, {
   extraVerbs: 'schreib|entwickl',
 });
+// Mit Sites-Freischaltung ist „Bau mir eine Website" zuerst eine Sites-Bestellung.
+// Die Wortregel darf sie dann nicht in die HTML-Antwort ohne Werkzeuge schicken;
+// der Loop sieht `site_anlegen` neben dem HTML-Artefakt und wählt. Wer HTML oder
+// SVG beim Namen nennt, bekommt weiter das Artefakt. Live 10.12.2026: „Bau mir
+// eine Website bei Sites: …" wurde `artifact@0.85` und schrieb eine HTML-Datei.
+const SITE_ORDER_NOUN_PATTERN = /\b(webseite|website|landingpage|landing-page)\b/i;
+const NAMES_MARKUP_PATTERN = /\b(html|svg)\b/i;
+const isSitesOrder = (m: AnalyzedMessage): boolean =>
+  m.sitesEntitled &&
+  SITE_ORDER_NOUN_PATTERN.test(m.stripped) &&
+  !NAMES_MARKUP_PATTERN.test(m.stripped);
 
 const COUNT_PATTERN =
   /\b(z(?:ä|ae)hl\w*|anzahl|wie\s+viele?|wie\s+lang)\b[\s\S]*\b(zeichen|buchstaben|w(?:ö|oe)rter|worte|wortanzahl|zeilen|vokale|silben|absätze|abs(?:ä|ae)tze)\b/i;
@@ -1364,7 +1304,7 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
   {
     id: 'compute.sheet_fill',
     longPaste: 'allow',
-    requiresTabularAttachment: true,
+    requiresSheetFile: true,
     guard: 'none',
     match: (m) => isSheetFillRequest(m.lower),
     result: (m) => ({
@@ -1570,7 +1510,7 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
     longPaste: 'skip',
     guard: 'negatedOrMeta',
     guardNoun: ARTIFACT_NOUN_PATTERN,
-    match: (m) => ARTIFACT_CREATE_PATTERN.test(m.stripped),
+    match: (m) => ARTIFACT_CREATE_PATTERN.test(m.stripped) && !isSitesOrder(m),
     result: (m) => ({
       intent: 'artifact',
       searchQuery: m.raw,
@@ -1819,7 +1759,7 @@ const RESIDUAL_RESULT: HeuristicResult = {
 
 export function heuristicClassify(
   userContent: string,
-  opts?: { hasTabularAttachment?: boolean }
+  opts?: MessageAnalysisOptions
 ): HeuristicResult {
   // Der Gruss ist Ablaufsteuerung, keine Regel: er entscheidet nicht nur über
   // sich selbst, sondern kann den Rest der Nachricht ERNEUT zur Klassifikation

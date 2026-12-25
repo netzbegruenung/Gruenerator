@@ -27,6 +27,8 @@ import {
   type GetUserUsageResponseDto,
   type KeywordArticlesResult,
   type MarketplaceListResponse,
+  type MediathekResponse,
+  type Meeting,
   type MonitorSnapshot,
   type NotebookOverviewResponse,
   type NuudelPollListResponse,
@@ -35,6 +37,7 @@ import {
   type PollData,
   type ResolveSharedThreadResponse,
   type TrashListResponse,
+  type UserProfile,
   type VideoAiProjectDto,
   type WrappedIndexResponse,
   type WrappedLv,
@@ -42,6 +45,48 @@ import {
   type WhatHappenedResult,
 } from '@gruenerator/contracts';
 import { type Page, type Route } from '@playwright/test';
+
+/** Steht nur in der Profil-Antwort, nicht in der Sitzung des Dev-Bypass. */
+export const PROFIL_BENUTZERNAME = 'pruef.nutzer';
+
+/** Dieselbe Person wie die Bypass-Sitzung (`buildE2EBypassAuthData` in `useAuth.ts`). */
+const eigenesProfil = {
+  success: true,
+  user: {
+    id: '00000000-0000-4000-a000-000000000001',
+    email: 'dev@gruenerator.de',
+    username: PROFIL_BENUTZERNAME,
+    display_name: 'Test User',
+    avatar_robot_id: 1,
+    beta_features: { workplace: true },
+    user_defaults: {},
+    locale: 'de-DE',
+    default_startpage: 'chat',
+    start_layout: 'combined',
+    feedback_button: 'text',
+    reduce_motion: false,
+    reduce_transparency: false,
+    show_skip_link: true,
+    show_page_elements: false,
+    ai_consent_at: '2026-01-01T00:00:00.000Z',
+    sharepic_quality_consent: false,
+    groups_enabled: true,
+    custom_generators: true,
+    database_access: true,
+    collab: true,
+    notebook: true,
+    sharepic: true,
+    anweisungen: true,
+    labor_enabled: true,
+    sites_enabled: true,
+    chat: true,
+    interactive_antrag_enabled: true,
+    vorlagen: true,
+    video_editor: true,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+  },
+} satisfies { success: true; user: UserProfile };
 
 /** Das PDF-Dokument der Lane: zwei leere Seiten, ein Textfeld. */
 export const PDF_FIXTURE_ID = '55555555-5555-4555-8555-555555555555';
@@ -150,6 +195,18 @@ const officeResponse = {
   offset: 0,
   hasMore: false,
 } satisfies OfficeResponse;
+
+/**
+ * The Workplace library (`/workplace`): the same office cards, as the Mediathek
+ * lists them with `office=1`, so the audit covers their menus, not an empty grid.
+ */
+const mediathekResponse = {
+  items: officeResponse.items.map((item) => ({ ...item, kind: 'office' as const })),
+  total: officeResponse.total,
+  limit: 50,
+  offset: 0,
+  hasMore: false,
+} satisfies MediathekResponse;
 
 /**
  * Die drei Editoren unter `/office/:id` (Text, Tabelle, Präsentation), wie
@@ -445,6 +502,7 @@ export async function quietEditorChrome(page: Page): Promise<void> {
       'gruenerator-tour-sheets-v1',
       'gruenerator-tour-presentations-v1',
       'gruenerator-tour-canvas-v1',
+      'gruenerator-tour-projekte-v1',
       'gruenerator-tour-studio-v1',
     ]) {
       localStorage.setItem(key, 'done');
@@ -924,6 +982,50 @@ const parteitag = {
   ],
 } as unknown as ConventionDetail;
 
+const pruefMeeting: Meeting = {
+  id: 'ffffffff-ffff-4fff-8fff-ffffffffff20',
+  slugSuffix: 'abcd23',
+  title: 'Prüf-Meeting',
+  preview: 'Wir prüfen den Kontrast.',
+  startedAt: ZEITPUNKT,
+  durationSeconds: 5520,
+  status: 'ready',
+  errorStep: null,
+  error: null,
+  isOwner: true,
+  recordingId: null,
+  source: 'upload',
+  step: null,
+  isReviewed: false,
+  hasAudio: true,
+  voices: [
+    { id: 's1', name: 'Mia Muster', isMe: false },
+    { id: 's2', name: null, isMe: false },
+  ],
+  transcript: [
+    { start: 65, end: 70, voice: 's1', speaker: 'Mia Muster', text: 'Fangen wir an.' },
+    { start: 70, end: 75, voice: 's2', speaker: 'Stimme 2', text: 'Ich messe die Farben.' },
+  ],
+  analysis: {
+    summary: 'Wir prüfen den Kontrast.',
+    topics: [],
+    decisions: [
+      { id: 'ffffffff-ffff-4fff-8fff-ffffffffff21', text: 'Die Farben bleiben.', at: 65 },
+    ],
+    tasks: [
+      {
+        id: 'ffffffff-ffff-4fff-8fff-ffffffffff22',
+        text: 'Farben messen',
+        voice: 's2',
+        person: 'Stimme 2',
+        unsure: true,
+        at: 70,
+      },
+    ],
+  },
+  lastExport: { boardId: '11111111-1111-4111-8111-111111111111', boardTitle: 'Prüf-Board' },
+};
+
 /** Die Übersicht leitet bei leerer Liste auf `/sites/erstellen` weiter. */
 const eigeneSites = {
   sites: [
@@ -1149,6 +1251,17 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     alreadyMember: false,
   },
   '/api/reisekosten/abrechnungen/pruef-reise-abc123': abrechnung,
+  // Ohne Profil bleibt der Editor im Ladezustand (`profil.isPending`).
+  '/api/reisekosten/profil': {
+    gliederung: null,
+    funktion: '',
+    wahlBeschlussVom: '',
+    strasse: '',
+    hausnr: '',
+    plz: '',
+    ort: '',
+    telefon: '',
+  },
   '/api/monitor/topic/mobilitaet': { topic: 'mobilitaet', articles: [MONITOR_ARTIKEL[0]] },
   '/api/monitor/polls': umfragenBayern,
   '/api/monitor/polls/overview': {
@@ -1247,6 +1360,19 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
   ],
   '/api/video-ai/projects/pruef-schnitt-abc123': kiSchnittProjekt,
   '/api/parteitage/pruef-parteitag': parteitag,
+  '/api/meetings': {
+    meetings: [
+      pruefMeeting,
+      {
+        ...pruefMeeting,
+        id: 'x',
+        status: 'analyzing',
+        step: 'voices',
+        recordingId: 'pruef-aufnahme',
+      },
+    ],
+  },
+  '/api/meetings/abcd23': pruefMeeting,
   [`/api/boards/public/${FIXTURE_BOARD_ID}`]: {
     share_mode: 'public',
     id: FIXTURE_BOARD_ID,
@@ -1256,6 +1382,7 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     creator_name: 'Test User',
   },
   '/api/sites': eigeneSites,
+  '/api/chatbots': { chatbots: [], limit: 10, publicOrigin: null },
   // Die Projektseite liest diese Listen als nackte Arrays bzw. eigene Hüllen;
   // die Auffangregel (ein Objekt) stürzte sie mit „o.map is not a function" ab.
   '/api/boards': [],
@@ -1321,6 +1448,8 @@ export async function installApiFixtures(page: Page): Promise<void> {
     // ts-rest, `res.body.agents`.
     '/api/user-agents': { agents: [] },
     '/api/user-agents/public': { agents: [] },
+    // `getProfile` liest `res.body.user`; ohne Eintrag zeigte „Konto" den Fehlerzustand.
+    '/api/auth/profile': eigenesProfil,
     '/api/auth/groups': { groups: [] },
     '/api/auth/notebook-collections': { success: true, collections: [] },
     '/api/auth/notebook-collections/public': { success: true, collections: [] },
@@ -1382,6 +1511,7 @@ export async function installApiFixtures(page: Page): Promise<void> {
     // Saved notebooks on /wissen read `sections.some` through useMarketplaceKind.
     '/api/marketplace': emptyMarketplace,
     '/api/content/office': officeResponse,
+    '/api/content/mediathek': mediathekResponse,
     '/api/trash': trashResponse,
     '/api/monitor/latest': monitorSnapshot,
     '/api/monitor/keyword-articles': keywordArticles,

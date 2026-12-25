@@ -12,10 +12,12 @@
  *   PUT    /api/sites/:id
  *   POST   /api/sites/:id/publish
  *   POST   /api/sites/:id/draft
+ *   POST   /api/sites/:id/rename, POST /api/sites/:id/duplicate
  *   GET    /api/sites/check-subdomain
  *   DELETE /api/sites/:id
  *   GET    /api/sites/:id/members, PUT|DELETE /api/sites/:id/members/:userId
  *   GET    /api/sites/:id/groups, PUT|DELETE /api/sites/:id/groups/:groupId
+ *   GET|PUT|DELETE /api/sites/:id/domain, POST /api/sites/:id/domain/check
  *   POST   /api/sites/generate (SSE, see siteGenerationRoute.ts)
  *
  * Authentication: routes.ts applies requireAuth for /api/sites before this
@@ -23,18 +25,11 @@
  * against a missing user.
  */
 import {
-  buildSiteSnapshot,
   checkSiteHandle,
-  DEFAULT_SITE_VARIANT,
-  siteDraftFromSite,
-  siteDraftToRowColumns,
-  siteDraftToSnapshotSource,
+  SITE_DOMAIN_MESSAGES,
   SITES_PER_ACCOUNT_MAX,
-  type SiteListItem,
   type SiteRole,
   sitesContract,
-  updateUserSiteBodySchema,
-  type SiteDraft,
 } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { sql } from 'drizzle-orm';
@@ -50,9 +45,22 @@ import {
   GroupShareForbiddenError,
   removeGroupShare,
 } from '../../services/groups/groupShareWriter.js';
+import { mayUseChatbots } from '../../services/sites/chatbot/botAccess.js';
+import {
+  getSiteChatbot,
+  removeSiteChatbot,
+  setSiteChatbot,
+} from '../../services/sites/chatbot/siteChatbots.js';
+import {
+  checkSiteDomain,
+  getSiteDomain,
+  removeSiteDomain,
+  setSiteDomain,
+} from '../../services/sites/customDomains.js';
 import { resolvePublishLocale } from '../../services/sites/publishLocale.js';
-import { getSiteRoles, requireSiteRole } from '../../services/sites/siteAccess.js';
-import { ensureSiteDraft, readSiteDraft, siteRoom } from '../../services/sites/siteDraftDoc.js';
+import { requireSiteRole } from '../../services/sites/siteAccess.js';
+import { ensureSiteDraft, siteRoom } from '../../services/sites/siteDraftDoc.js';
+import { renameSiteFor, undoSiteAiStep } from '../../services/sites/siteDraftOps.js';
 import { toSite } from '../../services/sites/siteMapper.js';
 import {
   listSiteMembers,
@@ -60,14 +68,18 @@ import {
   setSiteMemberRole,
 } from '../../services/sites/siteMembers.js';
 import {
-  siteAccountLockKey,
-  siteGroupLockKey,
-  trashUserSite,
-} from '../../services/sites/userSiteTrash.js';
+  createSiteFor,
+  duplicateSiteFor,
+  HANDLE_MESSAGES,
+  listSitesFor,
+  publishSiteFor,
+  publicSiteOrigin,
+} from '../../services/sites/siteService.js';
+import { trashUserSite } from '../../services/sites/userSiteTrash.js';
 import { isRowId, isUniqueViolation } from '../../services/trash/ownedRowTrash.js';
-import { isUserSitesEntitled } from '../../services/user/sitesEntitlement.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
+import { ensureSiteChatThread } from '../chat/services/threadPersistenceService.js';
 
 import { generateSiteContentRoute } from './siteGenerationRoute.js';
 
@@ -89,6 +101,11 @@ function denied(result: 'not_found' | 'forbidden') {
 }
 
 const UNAUTHENTICATED = { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+/** Chatbots are gated (`SITE_CHATBOT_ADMIN_ONLY`): the editor leaves the setting out on a 404. */
+const CHATBOT_NOT_AVAILABLE = {
+  status: 404 as const,
+  body: { error: 'Chatbots gibt es noch nicht für alle.' },
+};
 const NOT_PERSONAL = {
   status: 409 as const,
   body: {
@@ -97,15 +114,7 @@ const NOT_PERSONAL = {
   },
 };
 
-function publicOrigin(): string | null {
-  return env.SITES_HOST ? siteOrigin(env.SITES_HOST, getServerConfig().port) : null;
-}
-
-const HANDLE_MESSAGES = {
-  invalid:
-    'Die Adresse darf nur Kleinbuchstaben, Zahlen und Bindestriche enthalten und muss 3 bis 30 Zeichen lang sein',
-  reserved: 'Diese Adresse ist reserviert',
-} as const;
+const publicOrigin = publicSiteOrigin;
 
 const ALLOWED_UPDATE_FIELDS = [
   'site_title',
@@ -156,7 +165,7 @@ async function updateSiteWithAddress(
     row = result.rows[0];
   } catch (error: unknown) {
     if (isUniqueViolation(error)) {
-      return { status: 400 as const, body: { error: 'Diese Adresse ist bereits vergeben' } };
+      return { status: 400 as const, body: { error: HANDLE_MESSAGES.taken } };
     }
     throw error;
   }
@@ -177,19 +186,6 @@ async function updateSiteWithAddress(
   return { status: 404 as const, body: { error: 'Website nicht gefunden' } };
 }
 
-const PUBLISH_ROW_COLUMNS = updateUserSiteBodySchema
-  .pick({
-    site_title: true,
-    tagline: true,
-    profile_image: true,
-    theme: true,
-    contact_email: true,
-    contact_phone: true,
-    social_links: true,
-    sections: true,
-  })
-  .required();
-
 const s = initServer();
 
 export const sitesContractRouter = s.router(sitesContract, {
@@ -201,52 +197,7 @@ export const sitesContractRouter = s.router(sitesContract, {
       if (!userId) {
         return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
       }
-
-      // Candidates are every site the person could touch (own, member, project, shared); the
-      // role itself comes from the one resolver, so a stale creator or a removed member drops out.
-      const rows = await db.query<UserSiteRow & { group_name: string | null }>(
-        `SELECT us.*, g.name AS group_name
-           FROM user_sites us
-           LEFT JOIN groups g ON g.id = us.group_id AND g.deleted_at IS NULL
-          WHERE us.deleted_at IS NULL AND (
-                us.user_id = $1
-             OR EXISTS (SELECT 1 FROM site_members sm
-                         WHERE sm.site_id = us.id AND sm.user_id = $1)
-             OR us.group_id IN (SELECT gm.group_id FROM group_memberships gm
-                                 WHERE gm.user_id = $1 AND gm.is_active = TRUE)
-             OR EXISTS (SELECT 1 FROM group_content_shares gcs
-                         INNER JOIN group_memberships gm
-                                 ON gm.group_id = gcs.group_id AND gm.user_id = $1
-                                AND gm.is_active = TRUE
-                         WHERE gcs.content_type = 'user_sites' AND gcs.content_id = us.id::text
-                           AND gcs.group_id IS NOT NULL))
-          ORDER BY us.updated_at DESC, us.id`,
-        [userId]
-      );
-      const roles = await getSiteRoles(
-        rows.map((row) => row.id),
-        userId
-      );
-      const sites: SiteListItem[] = [];
-      rows.forEach((row) => {
-        const role = roles.get(row.id);
-        if (!role) return;
-        const site = toSite(row);
-        sites.push({
-          id: site.id,
-          subdomain: site.subdomain,
-          site_title: site.site_title,
-          is_published: site.is_published,
-          last_published: site.last_published,
-          moderation: site.moderation,
-          updated_at: site.updated_at,
-          profile_image: site.profile_image,
-          theme: site.theme,
-          role,
-          group: row.group_id && row.group_name ? { id: row.group_id, name: row.group_name } : null,
-          is_creator: row.user_id === userId,
-        });
-      });
+      const sites = await listSitesFor(userId);
       return {
         status: 200 as const,
         body: { sites, public_origin: publicOrigin(), limit: SITES_PER_ACCOUNT_MAX },
@@ -295,7 +246,13 @@ export const sitesContractRouter = s.router(sitesContract, {
       const group = groupRows[0] ? { id: groupRows[0].id, name: groupRows[0].name } : null;
       return {
         status: 200 as const,
-        body: { site: toSite(row), role: access.role, group, public_origin: publicOrigin() },
+        body: {
+          site: toSite(row),
+          role: access.role,
+          group,
+          public_origin: publicOrigin(),
+          locale: await resolvePublishLocale(access),
+        },
       };
     } catch (error) {
       log.error('Error fetching user site by handle:', error);
@@ -334,119 +291,19 @@ export const sitesContractRouter = s.router(sitesContract, {
       if (!userId) {
         return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
       }
-
-      const {
-        subdomain,
-        site_title,
-        tagline,
-        theme = DEFAULT_SITE_VARIANT,
-        contact_email,
-        contact_phone,
-        social_links,
-        profile_image,
-        background_image,
-        sections,
-        legal,
-        group_id = null,
-      } = body;
-
-      const handle = checkSiteHandle(subdomain);
-      if (!handle.ok) {
-        return { status: 400 as const, body: { error: HANDLE_MESSAGES[handle.reason] } };
+      const created = await createSiteFor(userId, body);
+      if (created.ok) return { status: 200 as const, body: { site: created.site } };
+      switch (created.code) {
+        case 'invalid_handle':
+        case 'taken':
+          return { status: 400 as const, body: { error: created.message } };
+        case 'not_entitled':
+        case 'forbidden':
+          return { status: 403 as const, body: { error: created.message } };
+        case 'limit':
+          return { status: 409 as const, body: { error: created.message } };
       }
-
-      // The route gate (`requireSitesAccess`) covers the person; a project site asks again
-      // here, so the rule survives a change of the mount.
-      if (group_id && !(await isUserSitesEntitled(userId))) {
-        return {
-          status: 403 as const,
-          body: { error: 'Sites ist für dein Konto nicht freigeschaltet' },
-        };
-      }
-
-      // Drizzle, not `db.query`: PostgresService strips the pg code and constraint. The lock
-      // (per account, or per project) makes count and insert one step, so a double submit
-      // cannot pass the limit twice.
-      const row = await getDrizzleInstance().transaction(async (tx) => {
-        let live;
-        if (group_id) {
-          // Live, non-system, non-archived project and an active admin; anything else is 403.
-          const admin = await tx.execute(
-            sql`SELECT 1 FROM group_memberships gm
-                INNER JOIN groups g ON g.id = gm.group_id
-                WHERE gm.group_id = ${group_id} AND gm.user_id = ${userId}
-                  AND gm.role = 'admin' AND gm.is_active = TRUE
-                  AND g.deleted_at IS NULL AND g.is_system = FALSE AND g.archived_at IS NULL`
-          );
-          if (admin.rows.length === 0) return 'forbidden' as const;
-          await tx.execute(
-            sql`SELECT pg_advisory_xact_lock(hashtext(${siteGroupLockKey(group_id)}))`
-          );
-          live = await tx.execute<{ n: number }>(
-            sql`SELECT count(*)::int AS n FROM user_sites
-                WHERE group_id = ${group_id} AND deleted_at IS NULL`
-          );
-        } else {
-          await tx.execute(
-            sql`SELECT pg_advisory_xact_lock(hashtext(${siteAccountLockKey(userId)}))`
-          );
-          live = await tx.execute<{ n: number }>(
-            sql`SELECT count(*)::int AS n FROM user_sites
-                WHERE user_id = ${userId} AND group_id IS NULL AND deleted_at IS NULL`
-          );
-        }
-        if (Number(live.rows[0]?.n ?? 0) >= SITES_PER_ACCOUNT_MAX) return 'limit' as const;
-        const result = await tx.execute<UserSiteRawRow>(
-          sql`INSERT INTO user_sites (
-              user_id, group_id, subdomain, site_title, tagline, theme, is_published,
-              contact_email, contact_phone, social_links, profile_image, background_image,
-              sections, legal
-            )
-            VALUES (
-              ${userId}, ${group_id}, ${handle.handle}, ${site_title}, ${tagline ?? null}, ${theme}, false,
-              ${contact_email ?? null}, ${contact_phone ?? null},
-              ${social_links ? JSON.stringify(social_links) : null}, ${profile_image ?? null},
-              ${background_image ?? null}, ${sections ? JSON.stringify(sections) : null},
-              ${legal ? JSON.stringify(legal) : null}
-            )
-            RETURNING *`
-        );
-        const created = result.rows[0];
-        // A personal site gets its creator as admin member; a project site's admins are the
-        // project's own, so it gets no member row.
-        if (created && !group_id) {
-          await tx.execute(
-            sql`INSERT INTO site_members (site_id, user_id, role, added_by)
-                VALUES (${created.id}, ${userId}, 'admin', ${userId})`
-          );
-        }
-        return created;
-      });
-
-      if (row === 'forbidden') {
-        return {
-          status: 403 as const,
-          body: { error: 'Nur Projekt-Admins können Websites für ein Projekt anlegen' },
-        };
-      }
-      if (row === 'limit') {
-        return {
-          status: 409 as const,
-          body: {
-            error: group_id
-              ? `Dieses Projekt hat bereits ${SITES_PER_ACCOUNT_MAX} Websites.`
-              : `Du hast bereits ${SITES_PER_ACCOUNT_MAX} Websites.`,
-          },
-        };
-      }
-      if (!row) {
-        return { status: 500 as const, body: { error: 'Fehler beim Erstellen der Website' } };
-      }
-      return { status: 200 as const, body: { site: toSite(row) } };
     } catch (error: unknown) {
-      if (isUniqueViolation(error)) {
-        return { status: 400 as const, body: { error: 'Diese Adresse ist bereits vergeben' } };
-      }
       log.error('Error creating site:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Erstellen der Website' } };
     }
@@ -515,99 +372,91 @@ export const sitesContractRouter = s.router(sitesContract, {
       if (!userId) {
         return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
       }
-
-      const access = await requireSiteRole(params.id, userId, 'admin');
-      if (typeof access === 'string') return denied(access);
-
-      let result: UserSiteRow[] | null;
-      if (body.publish) {
-        const current = await db.query<UserSiteRow>(
-          'SELECT * FROM user_sites WHERE id = $1 AND deleted_at IS NULL',
-          [params.id]
-        );
-        const owned = current?.[0];
-        if (!owned) {
-          return { status: 404 as const, body: { error: 'Website nicht gefunden' } };
-        }
-        let yjsDraft: SiteDraft | null;
-        try {
-          yjsDraft = await readSiteDraft(owned.id);
-        } catch (error) {
-          log.error(`Reading the draft of ${siteRoom(owned.id)} for publish failed:`, error);
+      const published = await publishSiteFor(userId, params.id, body.publish);
+      if (published.ok) return { status: 200 as const, body: { site: published.site } };
+      switch (published.code) {
+        case 'not_found':
+        case 'forbidden':
+          return denied(published.code);
+        case 'draft_unreadable':
           return {
             status: 503 as const,
             body: { error: 'Der Entwurf konnte nicht gelesen werden' },
           };
-        }
-        const site = toSite(owned);
-        const draft = yjsDraft ?? siteDraftFromSite(site);
-        const built = buildSiteSnapshot(
-          siteDraftToSnapshotSource(draft, site.legal),
-          await resolvePublishLocale({ groupId: access.groupId, creatorId: access.creatorId })
-        );
-        if (!built.ok) {
+        case 'not_ready':
           return {
             status: 422 as const,
             body: {
               error: 'Die Website kann noch nicht veröffentlicht werden',
-              issues: built.issues,
+              issues: published.issues,
             },
           };
-        }
-        // The row gets only the fixed shape and bounds a PUT would accept: no extra keys a
-        // client wrote into the Y.Doc, no unbounded values.
-        const parsedColumns = PUBLISH_ROW_COLUMNS.safeParse(siteDraftToRowColumns(draft));
-        if (!parsedColumns.success) {
-          return {
-            status: 422 as const,
-            body: {
-              error: 'Die Website kann noch nicht veröffentlicht werden',
-              issues: parsedColumns.error.issues.map((issue) => ({
-                path: issue.path.join('.'),
-                message: issue.message,
-              })),
-            },
-          };
-        }
-        const columns = parsedColumns.data;
-        result = await db.query<UserSiteRow>(
-          `UPDATE user_sites
-           SET site_title = $1, tagline = $2, profile_image = $3, theme = $4,
-               contact_email = $5, contact_phone = $6, social_links = $7, sections = $8,
-               published_snapshot = $9, is_published = true, last_published = CURRENT_TIMESTAMP
-           WHERE id = $10 AND deleted_at IS NULL
-           RETURNING *`,
-          [
-            columns.site_title,
-            columns.tagline,
-            columns.profile_image,
-            columns.theme,
-            columns.contact_email,
-            columns.contact_phone,
-            JSON.stringify(columns.social_links),
-            JSON.stringify(columns.sections),
-            JSON.stringify(built.snapshot),
-            params.id,
-          ]
-        );
-      } else {
-        result = await db.query<UserSiteRow>(
-          `UPDATE user_sites
-           SET is_published = false, published_snapshot = NULL
-           WHERE id = $1 AND deleted_at IS NULL
-           RETURNING *`,
-          [params.id]
-        );
       }
-
-      const row = result?.[0];
-      if (!row) {
-        return { status: 404 as const, body: { error: 'Website nicht gefunden' } };
-      }
-      return { status: 200 as const, body: { site: toSite(row) } };
     } catch (error) {
       log.error('Error publishing site:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Veröffentlichen der Website' } };
+    }
+  },
+
+  renameSite: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const renamed = await renameSiteFor(userId, params.id, body.site_title);
+      if (renamed.ok) return { status: 200 as const, body: { site: renamed.site } };
+      switch (renamed.code) {
+        case 'not_found':
+        case 'forbidden':
+          return denied(renamed.code);
+        case 'invalid':
+          return {
+            status: 400 as const,
+            body: { error: renamed.issues[0]?.message ?? 'Ungültiger Titel' },
+          };
+        case 'changed':
+          return {
+            status: 409 as const,
+            body: { error: 'Die Website wurde gerade geändert. Bitte versuche es noch einmal.' },
+          };
+        case 'unavailable':
+          return {
+            status: 503 as const,
+            body: { error: 'Der Entwurf ist gerade nicht erreichbar' },
+          };
+      }
+    } catch (error) {
+      log.error('Error renaming site:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Umbenennen der Website' } };
+    }
+  },
+
+  duplicateSite: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const copied = await duplicateSiteFor(userId, params.id);
+      if (copied.ok) return { status: 200 as const, body: { site: copied.site } };
+      switch (copied.code) {
+        case 'not_found':
+          return { status: 404 as const, body: { error: copied.message } };
+        case 'invalid_handle':
+        case 'taken':
+          return { status: 400 as const, body: { error: copied.message } };
+        case 'not_entitled':
+        case 'forbidden':
+          return { status: 403 as const, body: { error: copied.message } };
+        case 'limit':
+          return { status: 409 as const, body: { error: copied.message } };
+        case 'draft_unreadable':
+          return { status: 503 as const, body: { error: copied.message } };
+      }
+    } catch (error) {
+      log.error('Error duplicating site:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Duplizieren der Website' } };
     }
   },
 
@@ -641,6 +490,44 @@ export const sitesContractRouter = s.router(sitesContract, {
     } catch (error) {
       log.error('Error preparing site draft:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Laden der Website' } };
+    }
+  },
+
+  undoAiEdit: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const result = await undoSiteAiStep(userId, params.id, body.undoKey);
+      if (result.ok) return { status: 200 as const, body: { ok: true as const } };
+      if (result.code === 'not_found' || result.code === 'forbidden') return denied(result.code);
+      if (result.code === 'gone') {
+        return {
+          status: 410 as const,
+          body: { error: 'Dieser Schritt lässt sich nicht mehr zurücknehmen' },
+        };
+      }
+      return { status: 503 as const, body: { error: 'Der Entwurf ist gerade nicht erreichbar' } };
+    } catch (error) {
+      log.error('Error undoing an AI step:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Zurücknehmen' } };
+    }
+  },
+
+  getSiteChatThread: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) {
+        return { status: 401 as const, body: { error: 'Nicht authentifiziert' } };
+      }
+      const access = await requireSiteRole(params.id, userId, 'editor');
+      if (typeof access === 'string') return denied(access);
+      const thread = await ensureSiteChatThread(params.id, userId);
+      return { status: 200 as const, body: { threadId: thread.id } };
+    } catch (error) {
+      log.error('Error opening the site chat thread:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Öffnen des Chats' } };
     }
   },
 
@@ -835,6 +722,120 @@ export const sitesContractRouter = s.router(sitesContract, {
     } catch (error) {
       log.error('Error removing site share:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Aufheben der Freigabe' } };
+    }
+  },
+
+  getSiteDomain: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      return { status: 200 as const, body: await getSiteDomain(params.id) };
+    } catch (error) {
+      log.error('Error loading site domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Laden der Domain' } };
+    }
+  },
+
+  setSiteDomain: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const result = await setSiteDomain(params.id, body.hostname);
+      if (result.ok) return { status: 200 as const, body: result.response };
+      const error = SITE_DOMAIN_MESSAGES[result.reason];
+      if (result.reason === 'disabled') return { status: 503 as const, body: { error } };
+      if (result.reason === 'taken') return { status: 409 as const, body: { error } };
+      return { status: 400 as const, body: { error } };
+    } catch (error) {
+      log.error('Error setting site domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Verbinden der Domain' } };
+    }
+  },
+
+  checkSiteDomain: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const result = await checkSiteDomain(params.id);
+      if (result === 'disabled') {
+        return { status: 503 as const, body: { error: SITE_DOMAIN_MESSAGES.disabled } };
+      }
+      if (result === 'not_found') {
+        return { status: 404 as const, body: { error: 'Keine Domain verbunden' } };
+      }
+      return { status: 200 as const, body: result };
+    } catch (error) {
+      log.error('Error checking site domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Prüfen der Domain' } };
+    }
+  },
+
+  removeSiteDomain: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      if (!(await removeSiteDomain(params.id))) {
+        return { status: 404 as const, body: { error: 'Keine Domain verbunden' } };
+      }
+      return { status: 204 as const, body: undefined };
+    } catch (error) {
+      log.error('Error removing site domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Trennen der Domain' } };
+    }
+  },
+
+  getSiteChatbot: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      if (!(await mayUseChatbots(userId))) return CHATBOT_NOT_AVAILABLE;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      return { status: 200 as const, body: await getSiteChatbot(params.id, userId) };
+    } catch (error) {
+      log.error('Error loading site chatbot:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Laden des Chatbots' } };
+    }
+  },
+
+  setSiteChatbot: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      if (!(await mayUseChatbots(userId))) return CHATBOT_NOT_AVAILABLE;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const result = await setSiteChatbot(params.id, userId, body);
+      if (!result.ok) return { status: 400 as const, body: { error: result.error } };
+      return { status: 200 as const, body: result.response };
+    } catch (error) {
+      log.error('Error saving site chatbot:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Speichern des Chatbots' } };
+    }
+  },
+
+  removeSiteChatbot: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      if (!(await mayUseChatbots(userId))) return CHATBOT_NOT_AVAILABLE;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      if (!(await removeSiteChatbot(params.id))) {
+        return { status: 404 as const, body: { error: 'Kein Chatbot eingerichtet' } };
+      }
+      return { status: 204 as const, body: undefined };
+    } catch (error) {
+      log.error('Error removing site chatbot:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Entfernen des Chatbots' } };
     }
   },
 });

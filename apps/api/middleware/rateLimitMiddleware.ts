@@ -30,6 +30,34 @@ import type { RateLimitIncrementResult } from '../utils/redis/types.js';
 const rateLimiter = new RateLimiter(redisClient, rateLimitConfig);
 
 /**
+ * Build the 429 message matching the resource's actual time window,
+ * so hourly resources don't claim a reset at midnight.
+ */
+function buildLimitExceededMessage(
+  status: { limit?: number | undefined; window?: string | undefined },
+  userType: string
+): string {
+  const window = status.window ?? 'daily';
+
+  const { limitLabel, resetLabel } =
+    window === 'hourly'
+      ? {
+          limitLabel: 'Stundenlimit',
+          resetLabel: 'Das Limit wird zur vollen Stunde zurückgesetzt.',
+        }
+      : window === 'monthly'
+        ? {
+            limitLabel: 'Monatslimit',
+            resetLabel: 'Das Limit wird am 1. des Monats zurückgesetzt.',
+          }
+        : { limitLabel: 'Tageslimit', resetLabel: 'Das Limit wird um Mitternacht zurückgesetzt.' };
+
+  return userType === 'anonymous'
+    ? `Du hast dein ${limitLabel} von ${status.limit} kostenlosen Generierungen erreicht. Melde dich an für unbegrenzte Nutzung.`
+    : `Du hast dein ${limitLabel} von ${status.limit} Generierungen erreicht. ${resetLabel}`;
+}
+
+/**
  * Create rate limit middleware for a specific resource type
  *
  * @param resourceType - Type of resource ('text', 'image', 'pdf_export', etc.)
@@ -80,10 +108,7 @@ function rateLimitMiddleware(resourceType: string, options: RateLimitMiddlewareO
         res.status(429).json({
           success: false,
           error: `Rate limit exceeded for ${resourceType} generation`,
-          message:
-            userType === 'anonymous'
-              ? `Du hast dein Tageslimit von ${status.limit} kostenlosen Generierungen erreicht. Melde dich an für unbegrenzte Nutzung.`
-              : `Du hast dein Tageslimit von ${status.limit} Generierungen erreicht. Das Limit wird um Mitternacht zurückgesetzt.`,
+          message: buildLimitExceededMessage(status, userType),
           requiresLogin: userType === 'anonymous',
           rateLimitStatus: {
             ...status,

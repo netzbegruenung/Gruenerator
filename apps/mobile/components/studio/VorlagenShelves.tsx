@@ -1,5 +1,6 @@
-import { type SharepicVorlage } from '@gruenerator/contracts';
+import { type MarketplaceItemOf, type SharepicVorlage } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { useCanvaVorlagen } from '@gruenerator/shared/marketplace';
 import { groupHasForm, PRINT_PRODUCTS, VORLAGEN_GROUPS } from '@gruenerator/shared/studio';
 import { useQuery } from '@tanstack/react-query';
 import { Image, type ImageSource } from 'expo-image';
@@ -9,9 +10,11 @@ import { Pressable, ScrollView, StyleSheet, Text, View, useColorScheme } from 'r
 
 import { usePrintVorlagen, useSharepicVorlagen } from '../../hooks/useSharepicVorlagen';
 import { useTheme } from '../../hooks/useTheme';
+import { vorlageImageUri } from '../../services/vorlagen';
 import { borderRadius, spacing, typography } from '../../theme';
 import { getToolTheme } from '../../theme/toolTheme';
 import { routeWithParams, type ModalRouteParams } from '../../types/routes';
+import { marketplaceRoute } from '../marketplace/marketplaceTarget';
 import { SharepicVorlageSheet } from '../vorlagen/SharepicVorlageSheet';
 import {
   printVorlageThumbSource,
@@ -31,8 +34,8 @@ const TINTS = [
   'agents',
 ];
 
-const POPULAR_LIMIT = 10;
-const POPULAR_HEIGHT = 200;
+const ROW_LIMIT = 10;
+const ROW_HEIGHT = 200;
 
 interface Category {
   key: string;
@@ -135,11 +138,11 @@ export function PopularVorlagenRow({ token }: { token: string | null }) {
   const router = useRouter();
   const [open, setOpen] = useState<SharepicVorlage | null>(null);
   const { data } = useQuery({
-    queryKey: ['vorlagen-popular', POPULAR_LIMIT],
+    queryKey: ['vorlagen-popular', ROW_LIMIT],
     staleTime: 60_000,
     queryFn: async () => {
       const res = await getContractsClient().templateInteractions.listPopularVorlagen({
-        query: { limit: POPULAR_LIMIT },
+        query: { limit: ROW_LIMIT },
       });
       if (res.status !== 200) throw new Error('Beliebte Vorlagen konnten nicht geladen werden.');
       return res.body.items;
@@ -173,7 +176,7 @@ export function PopularVorlagenRow({ token }: { token: string | null }) {
             accessibilityRole="button"
             accessibilityLabel={vorlage.titel}
             style={({ pressed }) => [
-              styles.popular,
+              styles.card,
               { borderColor: theme.border },
               pressed && styles.pressed,
             ]}
@@ -181,8 +184,8 @@ export function PopularVorlagenRow({ token }: { token: string | null }) {
             <Image
               source={vorlageThumbSource(vorlage.id, 1, token, vorlage.thumbVersion)}
               style={{
-                height: POPULAR_HEIGHT,
-                width: Math.round(POPULAR_HEIGHT * vorlageAspectRatio(vorlage)),
+                height: ROW_HEIGHT,
+                width: Math.round(ROW_HEIGHT * vorlageAspectRatio(vorlage)),
               }}
               contentFit="cover"
               cachePolicy="memory-disk"
@@ -193,6 +196,97 @@ export function PopularVorlagenRow({ token }: { token: string | null }) {
       </ScrollView>
       <SharepicVorlageSheet vorlage={open} token={token} onClose={() => setOpen(null)} />
     </View>
+  );
+}
+
+/**
+ * „Oder lieber mit Canva?": the most liked Marktplatz-Vorlagen that open in
+ * Canva. A card opens the item in the Marktplatz, „Alle anzeigen" its Canva
+ * collection, as on web.
+ */
+export function CanvaVorlagenRow() {
+  const theme = useTheme();
+  const router = useRouter();
+  const { data } = useCanvaVorlagen(ROW_LIMIT, 'mobile');
+  const items = data ?? [];
+
+  if (items.length === 0) return null;
+
+  return (
+    <View style={styles.section}>
+      <View style={styles.headingRow}>
+        <Text style={[styles.title, { color: theme.text }]}>Oder lieber mit Canva?</Text>
+        <Pressable
+          onPress={() => router.push(marketplaceRoute({ collection: 'canva' }))}
+          hitSlop={8}
+          accessibilityRole="link"
+        >
+          <Text style={[styles.more, { color: theme.text }]}>Alle anzeigen</Text>
+        </Pressable>
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.row}
+      >
+        {items.map((item) => (
+          <CanvaCard
+            key={item.ref}
+            item={item}
+            onPress={() =>
+              router.push(marketplaceRoute({ item: { kind: 'template', ref: item.ref } }))
+            }
+          />
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
+function CanvaCard({
+  item,
+  onPress,
+}: {
+  item: MarketplaceItemOf<'template'>;
+  onPress: () => void;
+}) {
+  const theme = useTheme();
+  // The API sends no dimensions; the picture tells its own once it has loaded.
+  const [aspectRatio, setAspectRatio] = useState(4 / 5);
+  const [broken, setBroken] = useState(false);
+  const uri = vorlageImageUri({ url: item.thumbnailUrl, thumbUrl: item.template.thumbUrl }, 800);
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={item.title}
+      style={({ pressed }) => [
+        styles.card,
+        { borderColor: theme.border },
+        pressed && styles.pressed,
+      ]}
+    >
+      {uri && !broken ? (
+        <Image
+          source={{ uri }}
+          style={{ height: ROW_HEIGHT, width: Math.round(ROW_HEIGHT * aspectRatio) }}
+          contentFit="cover"
+          cachePolicy="memory-disk"
+          onLoad={({ source }) => {
+            if (source.width > 0 && source.height > 0) setAspectRatio(source.width / source.height);
+          }}
+          onError={() => setBroken(true)}
+          accessible={false}
+        />
+      ) : (
+        <View style={[styles.poster, { backgroundColor: theme.surface }]}>
+          <Text style={[styles.posterText, { color: theme.text }]} numberOfLines={5}>
+            {item.title}
+          </Text>
+        </View>
+      )}
+    </Pressable>
   );
 }
 
@@ -243,7 +337,18 @@ const styles = StyleSheet.create({
     width: 72,
     height: 88,
   },
-  popular: {
+  poster: {
+    width: 160,
+    height: ROW_HEIGHT,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.medium,
+  },
+  posterText: {
+    ...typography.label,
+    textAlign: 'center',
+  },
+  card: {
     borderRadius: borderRadius.large,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: 'hidden',

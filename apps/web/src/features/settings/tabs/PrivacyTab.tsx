@@ -32,6 +32,7 @@ import UploadedFilesView from './privacy/UploadedFilesView';
 
 import { useAuthStore } from '@/stores/authStore';
 import { downloadBlob } from '@/utils/downloadFile';
+import { isDesktopApp } from '@/utils/platform';
 
 /** Die Ansichten hinter „Verwalten". */
 type PrivacyView = 'geteilt' | 'dateien';
@@ -91,6 +92,8 @@ const PrivacyTab = () => {
 
   const aiConsentAt = useAuthStore((s) => s.user?.ai_consent_at ?? null);
   const setAiConsent = useAuthStore((s) => s.setAiConsent);
+  const sharepicQualityConsent = useAuthStore((s) => s.user?.sharepic_quality_consent === true);
+  const setSharepicQualityConsent = useAuthStore((s) => s.setSharepicQualityConsent);
 
   const [view, setView] = useState<PrivacyView | null>(null);
   const manageButtons = useRef<Partial<Record<PrivacyView, HTMLButtonElement | null>>>({});
@@ -139,13 +142,16 @@ const PrivacyTab = () => {
   return (
     <div className="flex flex-col gap-8">
       <SettingsSection title="Einwilligungen">
-        <SettingsRow id="datenschutz.reichweitenmessung">
-          <Switch
-            checked={analyticsConsent}
-            onCheckedChange={toggleAnalytics}
-            aria-label="Reichweitenmessung mit Umami erlauben"
-          />
-        </SettingsRow>
+        {/* Die Desktop-App lädt Umami nie (index.html), der Schalter wäre ohne Wirkung. */}
+        {!isDesktopApp() && (
+          <SettingsRow id="datenschutz.reichweitenmessung">
+            <Switch
+              checked={analyticsConsent}
+              onCheckedChange={toggleAnalytics}
+              aria-label="Reichweitenmessung mit Umami erlauben"
+            />
+          </SettingsRow>
+        )}
 
         <SettingsRow id="datenschutz.ki-einwilligung">
           <Switch
@@ -177,6 +183,18 @@ const PrivacyTab = () => {
             .
           </p>
         </div>
+
+        <SettingsRow id="datenschutz.sharepic-qualitaet">
+          <Switch
+            checked={sharepicQualityConsent}
+            onCheckedChange={(checked) =>
+              void setSharepicQualityConsent(checked).then((ok) => {
+                if (ok && !checked) toast.success('Alle gespeicherten Kopien sind gelöscht.');
+              })
+            }
+            aria-label="Sharepics zur Qualitätskontrolle speichern"
+          />
+        </SettingsRow>
       </SettingsSection>
 
       <SettingsSection title="Deine Daten">

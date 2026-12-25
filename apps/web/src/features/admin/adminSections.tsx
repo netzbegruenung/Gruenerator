@@ -3,13 +3,16 @@ import { isToolOfferedIn } from '@gruenerator/shared/instances';
 import { type ComponentType, lazy } from 'react';
 import { type IconType } from 'react-icons';
 import {
+  FiActivity,
   FiBarChart2,
   FiBookOpen,
   FiCpu,
   FiFilm,
   FiFlag,
+  FiGift,
   FiGlobe,
   FiGrid,
+  FiImage,
   FiInbox,
   FiKey,
   FiLayers,
@@ -21,7 +24,9 @@ import {
   FiServer,
   FiSmartphone,
   FiUserCheck,
+  FiUserX,
   FiUsers,
+  FiZap,
 } from 'react-icons/fi';
 
 import { type CURRENT_INSTANCE } from '../../config/instance';
@@ -136,10 +141,20 @@ export const ADMIN_SECTIONS = [
     group: 'menschen',
     label: 'Landesverbände',
     icon: FiMap,
-    title: 'Landesverband-Admins',
-    description: 'Lege fest, wer welchen Landesverband administrieren darf.',
+    title: 'Landesverbände',
+    description: 'Verwalte Profilrollen und Adminrechte für die Landesverbände.',
     available: hasLandesverbaende,
     ...lazySection(() => import('./landesverband-assignment/LandesverbandAssignmentTab')),
+  },
+  {
+    id: 'offboarding',
+    group: 'menschen',
+    label: 'Offboarding',
+    icon: FiUserX,
+    title: 'Offboarding',
+    description:
+      'Konten von Personen löschen, die das Grüne Netz verlassen haben. Die Grüne-API meldet sie, du prüfst die Vorschau und startest den Lauf.',
+    ...lazySection(() => import('./tabs/OffboardingTab')),
   },
   {
     id: 'rezepte',
@@ -192,6 +207,36 @@ export const ADMIN_SECTIONS = [
     ...lazySection(() => import('./tabs/StatisticsTab')),
   },
   {
+    id: 'energie',
+    group: 'daten',
+    label: 'Energie je Turn',
+    icon: FiZap,
+    title: 'Energie je Turn',
+    description:
+      'Was eine Chat-Frage an Strom und CO₂ kostet, wie viele Modellaufrufe sie auslöst und wie viel vom Prompt aus dem Cache kommt. Nur Summen, keine Personen.',
+    ...lazySection(() => import('./tabs/EnergyTab')),
+  },
+  {
+    id: 'sharepic-qualitaet',
+    group: 'daten',
+    label: 'Sharepic-Qualität',
+    icon: FiImage,
+    title: 'Sharepic-Qualität',
+    description:
+      'Chat-Sharepics, die Personen zur Qualitätskontrolle freigegeben haben. Ohne Namen, ohne Gesichter, höchstens 90 Tage.',
+    ...lazySection(() => import('./tabs/SharepicQualityTab')),
+  },
+  {
+    id: 'friends',
+    group: 'daten',
+    label: 'Friends',
+    icon: FiUsers,
+    title: 'Friends',
+    description:
+      'Wie oft auf Vorschläge des Social-Friends reagiert wird, nach Art und Thema. Nur Summen ab 5 Personen.',
+    ...lazySection(() => import('./tabs/FriendsInsightsTab')),
+  },
+  {
     id: 'app-updates',
     group: 'daten',
     label: 'App-Updates',
@@ -218,11 +263,32 @@ export const ADMIN_SECTIONS = [
     icon: FiRefreshCw,
     title: 'Content-Sync',
     description:
-      'Die letzten 200 Läufe der Scraper: was neu kam, was fehlschlug. Die stündlichen Landesverband-Läufe stehen einzeln drin, aufbewahrt werden 90 Tage.',
+      'Was beim Einlesen der Quellen gerade schiefläuft: abgebrochene Läufe, Fehler, Quellen, die nichts mehr finden oder nichts Neues mehr speichern. Darunter der Verlauf aller Läufe der letzten 90 Tage.',
     // Der Sync läuft dort, wo Landesverbands-Inhalte geführt werden; die
     // stündlichen Läufe sind Landesverbands-Läufe.
     available: hasLandesverbaende,
     ...lazySection(() => import('./tabs/ContentSyncTab')),
+  },
+  {
+    id: 'speicher',
+    group: 'daten',
+    label: 'Speicher',
+    icon: FiActivity,
+    title: 'Arbeitsspeicher der API',
+    description:
+      'Wie viel Arbeitsspeicher jeder API-Worker belegt, minütlich gemessen und 14 Tage aufgehoben. Content-Syncs und Neustarts sind markiert.',
+    ...lazySection(() => import('./tabs/ServerMemoryTab')),
+  },
+  {
+    id: 'wrapped',
+    group: 'daten',
+    label: 'Wrapped',
+    icon: FiGift,
+    title: 'Grünerator Wrapped',
+    description:
+      'Die Stories der Ausgabe prüfen, rechnen und veröffentlichen: Plattform und je Landesverband. „Dein Jahr“ rechnet live und erscheint hier nicht.',
+    available: (instanceId) => isToolOfferedIn('wrapped', instanceId),
+    ...lazySection(() => import('./tabs/WrappedTab')),
   },
   {
     id: 'chunks',

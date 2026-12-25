@@ -177,6 +177,7 @@ describe('delete — the Papierkorb for chat threads', () => {
   function givenDb(opts: {
     owner?: string | null;
     docId?: string | null;
+    siteId?: string | null;
     temporary?: boolean;
     hasMessages?: boolean;
     deleted?: unknown[];
@@ -187,13 +188,14 @@ describe('delete — the Papierkorb for chat threads', () => {
     queryMock.mockImplementation((sql: string) => {
       const s = sql.replace(/\s+/g, ' ').trim();
       effects.push(s);
-      if (s.startsWith('SELECT user_id, doc_id, is_temporary FROM chat_threads')) {
+      if (s.startsWith('SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads')) {
         return Promise.resolve(
           opts.owner
             ? [
                 {
                   user_id: opts.owner,
                   doc_id: opts.docId ?? null,
+                  site_id: opts.siteId ?? null,
                   is_temporary: opts.temporary === true,
                 },
               ]
@@ -254,7 +256,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: true } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1',
       'UPDATE chat_threads SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING deleted_at',
       'delete recall point',
@@ -272,7 +274,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
@@ -291,7 +293,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 409 });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'BEGIN',
       'SELECT id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
@@ -308,7 +310,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'BEGIN',
       'SELECT id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
@@ -339,13 +341,25 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
       'delete attachment vectors',
       'delete recall point',
     ]);
     expect(effects.some((e) => e.startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('hard-deletes the sidebar chat of a website even with messages — no Papierkorb', async () => {
+    givenDb({ owner: OWNER, siteId: 'site-1', hasMessages: true, deleted: [{ id: THREAD_ID }] });
+
+    const res = await remove();
+
+    expect(res).toMatchObject({ status: 200, body: { trashed: false } });
+    expect(effects.some((e) => e.startsWith('UPDATE'))).toBe(false);
+    expect(effects).toContain(
+      'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id'
+    );
   });
 
   it('hard-deletes a temporary chat even with messages — no Papierkorb', async () => {
@@ -355,7 +369,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
       'delete attachment vectors',
@@ -528,7 +542,9 @@ describe('quickEditSharepic', () => {
     });
     const res = await call();
     expect(res.status).toBe(200);
-    expect(quickEdit).toHaveBeenCalledWith(THREAD_ID, 'v1', { texts: [{ item: 0, text: 'Neu' }] });
+    expect(quickEdit).toHaveBeenCalledWith(THREAD_ID, 'v1', OWNER, {
+      texts: [{ item: 0, text: 'Neu' }],
+    });
   });
 
   it('refuses a reader with 403 and writes nothing', async () => {
@@ -559,5 +575,44 @@ describe('quickEditSharepic', () => {
     accessLevel.mockResolvedValue('owner');
     quickEdit.mockResolvedValue({ ok: false, reason: 'not_found' });
     expect((await call()).status).toBe(404);
+  });
+});
+
+describe('keep — „Chat behalten"', () => {
+  const keep = () =>
+    threadsContractRouter.keep({ req, params: { threadId: THREAD_ID } } as never) as Promise<{
+      status: number;
+      body: Record<string, unknown>;
+    }>;
+
+  it('refuses a chat the person does not own without touching it', async () => {
+    accessLevel.mockResolvedValue('write');
+    expect((await keep()).status).toBe(403);
+    accessLevel.mockResolvedValue('none');
+    expect((await keep()).status).toBe(404);
+    expect(queryMock).not.toHaveBeenCalled();
+  });
+
+  it('clears the flag in one conditional UPDATE and answers with the title', async () => {
+    accessLevel.mockResolvedValue('owner');
+    queryMock
+      .mockResolvedValueOnce([{ title: 'Mein Name' }])
+      .mockResolvedValueOnce([{ question: null, answer: null }]);
+    expect(await keep()).toEqual({
+      status: 200,
+      body: { threadId: THREAD_ID, title: 'Mein Name' },
+    });
+    const sql = String(queryMock.mock.calls[0]![0]);
+    expect(sql).toMatch(/UPDATE chat_threads/);
+    expect(sql).toMatch(/is_temporary = true AND deleted_at IS NULL/);
+  });
+
+  it('says the chat is gone when the sweeper was faster', async () => {
+    accessLevel.mockResolvedValue('owner');
+    queryMock.mockResolvedValue([]);
+    expect(await keep()).toEqual({
+      status: 404,
+      body: { error: 'Dieser temporäre Chat wurde bereits gelöscht.' },
+    });
   });
 });

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../test-utils';
 
-import { NotebookTile, ProjekteNotebooksSection } from './ProjekteNotebooksSection';
+import { NotebookCard, ProjekteNotebooksSection } from './ProjekteNotebooksSection';
 
 import type { NotebookCollection } from '@/types/notebook';
 
@@ -42,11 +42,15 @@ vi.mock('@gruenerator/chat', async (importOriginal) => ({
   useUserLandesverbaende: () => ({ lvIds: lv.ids }),
 }));
 
-vi.mock('../../auth/hooks/useProfileData', () => ({
+vi.mock('../../profile/hooks/useProfileData', () => ({
   useNotebookCollections: () => ({ query: { data: own, isLoading: false, isError: false } }),
 }));
 vi.mock('../../notebook/hooks/useSharedNotebookCollections', () => ({
   useSharedNotebookCollections: () => ({ data: [] }),
+}));
+// The section waits for the usage order; without a backend it would stay loading.
+vi.mock('../../usage/useItemUsage', () => ({
+  useItemUsage: () => ({ data: {}, isLoading: false }),
 }));
 vi.mock('@gruenerator/shared/marketplace', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -67,7 +71,7 @@ describe('ProjekteNotebooksSection', () => {
   it('adds the Landesverband notebook of a matching role, once', () => {
     lv.ids = ['berlin'];
     renderWithProviders(<ProjekteNotebooksSection />);
-    expect(screen.getAllByText('Dein Landesverband')).toHaveLength(1);
+    expect(screen.getAllByText(/^Dein Landesverband/)).toHaveLength(1);
     // The saved copy of the same notebook would carry a bare „Gemerkt".
     expect(screen.queryByText('Gemerkt')).not.toBeInTheDocument();
     lv.ids = null;
@@ -76,7 +80,7 @@ describe('ProjekteNotebooksSection', () => {
   it('adds no Landesverband notebook without a matching role', () => {
     lv.ids = [];
     renderWithProviders(<ProjekteNotebooksSection />);
-    expect(screen.queryByText('Dein Landesverband')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Dein Landesverband/)).not.toBeInTheDocument();
     lv.ids = null;
   });
 
@@ -97,23 +101,27 @@ const shared = {
   shared_via_groups: ['Grüne NRW'],
 } as unknown as NotebookCollection;
 
-describe('NotebookTile', () => {
+describe('NotebookCard', () => {
   it('offers favourites on a shared notebook, without the owner actions', async () => {
-    const { user } = renderWithProviders(<NotebookTile collection={shared} isOwn={false} />);
+    const { user } = renderWithProviders(<NotebookCard collection={shared} isOwn={false} />);
     await user.click(screen.getByRole('button', { name: 'Aktionen' }));
     expect(await screen.findByRole('menuitem', { name: /Zu Favoriten/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Löschen/ })).not.toBeInTheDocument();
   });
 
   it('puts the notebook into the sidebar favourites', async () => {
-    const { user } = renderWithProviders(<NotebookTile collection={shared} isOwn={false} />);
+    const { user } = renderWithProviders(<NotebookCard collection={shared} isOwn={false} />);
     await user.click(screen.getByRole('button', { name: 'Aktionen' }));
     await user.click(await screen.findByRole('menuitem', { name: /Zu Favoriten/ }));
     expect(useSidebarFavouritesStore.getState().favouriteIds).toContain('notebook:nb-1');
   });
 
   it('has no axe violations', async () => {
-    const { container } = renderWithProviders(<NotebookTile collection={shared} isOwn={false} />);
+    const { container } = renderWithProviders(
+      <ul>
+        <NotebookCard collection={shared} isOwn={false} />
+      </ul>
+    );
     expect(await axe(container)).toHaveNoViolations();
   });
 });

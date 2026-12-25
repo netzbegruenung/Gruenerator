@@ -12,6 +12,7 @@ import { useSharepicThumbnail } from '../../hooks/useSharepicThumbnail';
 import { cn } from '../../lib/utils';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 
+import { SharepicSizeChip } from './SharepicSizeChip';
 import { SharepicVariantCard } from './SharepicVariantCard';
 import { SliderDeckCard } from './SliderDeckCard';
 
@@ -59,12 +60,15 @@ export function SharepicVariantStack({ data, bloomAnchor = null }: SharepicVaria
       <div className="mb-3 space-y-3">
         {variants.map((variant) =>
           variant.pages && variant.pages.length > 0 ? (
-            <SliderDeckCard key={variant.id} variant={variant} />
+            <SliderDeckCard key={variant.id} variant={variant} bloomAnchor={bloomAnchor} />
           ) : (
             <SharepicVariantCard key={variant.id} variant={variant} bloomAnchor={bloomAnchor} />
           )
         )}
-        <SharepicAlternatives forms={variants.at(-1)?.alternativen ?? []} />
+        <div className="flex flex-wrap gap-2">
+          {variants.length === 1 && variants[0] && <SharepicSizeChip variant={variants[0]} />}
+          <SharepicAlternatives forms={variants.at(-1)?.alternativen ?? []} />
+        </div>
       </div>
     );
   }
@@ -89,6 +93,7 @@ export function SharepicVariantStack({ data, bloomAnchor = null }: SharepicVaria
           />
         ))}
       </div>
+      <SharepicSizeChip key={`size:${selected.id}`} variant={selected} />
     </div>
   );
 }

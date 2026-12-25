@@ -87,7 +87,8 @@ describe('DeckVorlagenPicker', () => {
   it('shows the catalogue with the active style pressed', async () => {
     const { view } = setup(async () => CATALOGUE, 'band');
     const section = await screen.findByRole('region', { name: 'Vorlage für alle Folien' });
-    expect(within(section).getAllByRole('button')).toHaveLength(3);
+    // The section is there at once, with „Offiziell“ alone until the catalogue has loaded.
+    await waitFor(() => expect(within(section).getAllByRole('button')).toHaveLength(3));
     expect(within(section).getByRole('button', { name: /Band/ })).toHaveAttribute(
       'aria-pressed',
       'true'

@@ -11,6 +11,7 @@ import { type PoolClient } from 'pg';
 
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { createLogger } from '../../utils/logger.js';
 import { closeCollabRooms } from '../collab/hocuspocusInternal.js';
 import {
   deleteTrashedRow,
@@ -26,6 +27,8 @@ import { type TrashCursor, trashKeysetWhere, trashOrderBy } from '../trash/trash
 import { requireSiteRole } from './siteAccess.js';
 import { siteRoom } from './siteDraftDoc.js';
 
+const log = createLogger('userSiteTrash');
+
 /** Advisory-lock keys that serialise count and insert of live sites (create and restore). */
 export const siteAccountLockKey = (userId: string) => `user_sites:${userId}`;
 export const siteGroupLockKey = (groupId: string) => `user_sites_group:${groupId}`;
@@ -38,6 +41,28 @@ export const USER_SITE_TRASH: OwnedTrashTable = {
 /** Drop every open editor connection to these Websites' draft rooms (never throws). */
 export async function closeSiteRooms(siteIds: string[]): Promise<void> {
   await closeCollabRooms(siteIds.map(siteRoom));
+}
+
+/**
+ * The sidebar chats of purged Websites (`chat_threads.site_id`, no FK): one per person, removed
+ * with their attachment vectors and recall points. Best effort, after the site row is gone.
+ */
+export async function purgeSiteChatThreads(siteIds: string[]): Promise<void> {
+  if (siteIds.length === 0) return;
+  const db = getPostgresInstance();
+  const threads = await db.query<{ id: string }>(
+    'SELECT id FROM chat_threads WHERE site_id = ANY($1::uuid[])',
+    [siteIds]
+  );
+  if (threads.length === 0) return;
+  const { purgeDocThread } = await import('../../routes/chat/services/threadTrashService.js');
+  for (const { id } of threads) {
+    try {
+      await purgeDocThread(id);
+    } catch (error) {
+      log.warn(`Purging the site chat thread ${id} failed:`, error);
+    }
+  }
 }
 
 /**
@@ -69,7 +94,7 @@ interface TrashedSiteAccess {
  * to; `moderation = 'removed'` caps it, as there. One expression for restore, list and get —
  * `site` is the `user_sites` alias, `user` the placeholder holding the person's id.
  */
-const siteAdminExpr = (site: string, user: string) => `
+export const siteAdminExpr = (site: string, user: string) => `
        ${site}.moderation <> 'removed' AND (
          EXISTS (SELECT 1 FROM site_members sm
                   WHERE sm.site_id = ${site}.id AND sm.user_id = ${user} AND sm.role = 'admin')
@@ -193,10 +218,18 @@ export async function removeSiteSideStores(query: SiteQuery, id: string): Promis
  * site keeps its draft.
  */
 export async function purgeUserSite(id: string, cutoff: Date | null): Promise<boolean> {
+  // The Chatbot row goes with the site (FK cascade); its sources notebook would stay behind.
+  const { chatbotForSite } = await import('./chatbot/siteChatbots.js');
+  const chatbot = await chatbotForSite(id);
   if ((await deleteTrashedRow(USER_SITE_TRASH, id, cutoff)) === null) return false;
+  if (chatbot) {
+    const { removeChatbotSources } = await import('./chatbot/botSources.js');
+    await removeChatbotSources(chatbot);
+  }
   await closeSiteRooms([id]);
   const db = getPostgresInstance();
   await removeSiteSideStores((text, params) => db.query(text, params), id);
+  await purgeSiteChatThreads([id]);
   return true;
 }
 

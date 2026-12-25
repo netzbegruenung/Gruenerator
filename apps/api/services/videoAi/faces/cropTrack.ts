@@ -32,6 +32,14 @@ export const REVERSAL_GAP = 0.8;
 export const MIN_SEGMENT = 1.2;
 /** A window fraction at or above this means no crop is needed. */
 export const NO_CROP_FRACTION = 0.98;
+/**
+ * Share of a shot's samples that must name a crop target before the shot crops. A wide shot
+ * (hall, audience) shows a single small face only now and then; those few votes used to frame
+ * the whole shot (#6341). Measured on the local test set: 0.14 to 0.39 fixes that miss without
+ * losing a hit; from 0.4 a conference stream is lost whose speaker is found in just under 40 %
+ * of the samples.
+ */
+export const MIN_CROP_SHARE = 0.25;
 /** Crop height / source height for zoom `nah`. */
 export const ZOOM_NAH_SCALE = 0.8;
 
@@ -225,7 +233,13 @@ function buildShot(samples: FaceSample[], start: number, end: number, fraction: 
       y: verdict.face.cy,
     });
   }
-  if (votes.length === 0 || fitVotes > samples.length / 2) return { start, end, points: null };
+  if (
+    votes.length === 0 ||
+    fitVotes > samples.length / 2 ||
+    votes.length < samples.length * MIN_CROP_SHARE
+  ) {
+    return { start, end, points: null };
+  }
   const points = steady(absorbShort(segmentTrack(votes, start), start, end));
   return { start, end, points };
 }
