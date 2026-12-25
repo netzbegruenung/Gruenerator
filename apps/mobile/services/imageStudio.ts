@@ -5,28 +5,12 @@
 
 import { stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import { File, Paths } from 'expo-file-system';
-import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
 import { Alert, Linking } from 'react-native';
 
 import { getErrorMessage } from '../utils/errors';
 
 import { alertSavedToGallery } from './gallery';
-
-/**
- * Request camera permissions
- */
-export async function requestCameraPermission(): Promise<boolean> {
-  const { status } = await ImagePicker.requestCameraPermissionsAsync();
-  if (status !== 'granted') {
-    Alert.alert(
-      'Kamera-Berechtigung',
-      'Bitte erlaube den Zugriff auf die Kamera, um Fotos aufzunehmen.'
-    );
-    return false;
-  }
-  return true;
-}
 
 /**
  * Convert base64 to file URI for sharing/saving

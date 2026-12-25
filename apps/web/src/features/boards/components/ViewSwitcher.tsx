@@ -1,17 +1,9 @@
 import { PillMenuItem, PillMenuSeparator } from '@gruenerator/shared/components/EditorChrome';
 import { DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger } from '@gruenerator/ui';
 import { memo } from 'react';
-import { FiBarChart2, FiCalendar, FiCheck, FiColumns, FiGrid, FiList } from 'react-icons/fi';
+import { FiCheck } from 'react-icons/fi';
 
 import type { BoardView, ViewLayout } from '../types';
-
-export const VIEW_ICONS: Record<ViewLayout, typeof FiColumns> = {
-  kanban: FiColumns,
-  table: FiGrid,
-  list: FiList,
-  calendar: FiCalendar,
-  gantt: FiBarChart2,
-};
 
 export const VIEW_LABELS: Record<ViewLayout, string> = {
   kanban: 'Kanban',

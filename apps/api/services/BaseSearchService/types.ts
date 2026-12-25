@@ -193,18 +193,6 @@ export interface EnhancedScore {
   qualityAvg?: number | undefined;
 }
 
-export interface ScoringConfig {
-  maxSimilarityWeight?: number | undefined;
-  avgSimilarityWeight?: number | undefined;
-  positionWeight?: number | undefined;
-  minPositionWeight?: number | undefined;
-  positionDecayRate?: number | undefined;
-  maxDiversityBonus: number;
-  diversityBonusRate: number;
-  maxFinalScore?: number | undefined;
-  [key: string]: unknown;
-}
-
 // ============ Document Results ============
 
 export interface HybridMetadata {
@@ -429,11 +417,6 @@ export interface Cache {
 }
 
 // ============ Error Handler ============
-
-export interface ErrorHandlerOptions {
-  enableTelemetry?: boolean | undefined;
-  logLevel?: string | undefined;
-}
 
 /**
  * ErrorHandler interface compatible with the class from utils/errors/handlers

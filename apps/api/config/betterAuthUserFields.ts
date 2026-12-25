@@ -102,6 +102,3 @@ export const USER_ADDITIONAL_FIELDS = {
     defaultValue: false,
   },
 } as const;
-
-/** Feldname → deklarierter Better-Auth-Typ (`'string' | 'boolean' | 'number' | 'date'`). */
-export type UserAdditionalFieldName = keyof typeof USER_ADDITIONAL_FIELDS;

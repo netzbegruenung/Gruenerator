@@ -62,8 +62,6 @@ export const jiraCommentListResponseSchema = z.object({
   total: z.number().optional(),
 });
 
-export type JiraSearchResponse = z.infer<typeof jiraSearchResponseSchema>;
-
 // ── Confluence ────────────────────────────────────────────────────────────────
 
 export const confluenceSpaceSchema = z.object({
@@ -106,26 +104,8 @@ export const confluenceSpaceListResponseSchema = z.object({
   results: z.array(confluenceSpaceSchema),
 });
 
-export type ConfluenceSpaceListResponse = z.infer<typeof confluenceSpaceListResponseSchema>;
-
-export const confluencePageListResponseSchema = z.object({
-  results: z.array(confluencePageSchema),
-});
-
-export type ConfluencePageListResponse = z.infer<typeof confluencePageListResponseSchema>;
-
 // ── Confluence search (/wiki/api/v2/search) ───────────────────────────────────
 // The `content` property is a ConfluencePage; other envelope fields are optional.
-
-export const confluenceSearchResultItemSchema = z.object({
-  content: confluencePageSchema,
-});
-
-export const confluenceSearchResponseSchema = z.object({
-  results: z.array(confluenceSearchResultItemSchema).optional(),
-});
-
-export type ConfluenceSearchResponse = z.infer<typeof confluenceSearchResponseSchema>;
 
 // ── Confluence CQL search (v1 GET /wiki/rest/api/search) ─────────────────────
 // https://developer.atlassian.com/cloud/confluence/rest/v1/api-group-search/

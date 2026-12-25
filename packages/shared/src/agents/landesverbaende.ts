@@ -294,12 +294,6 @@ export type LandesverbandId = (typeof LANDESVERBAENDE)[number]['id'];
  */
 export const LANDESVERBAND_ENTRIES: readonly LandesverbandEntry[] = LANDESVERBAENDE;
 
-/** notebookId for a given PR agent id — drives the derived `defaultNotebookIds`
- *  pin on the hand-tuned Öffentlichkeitsarbeit agents. */
-export const LV_NOTEBOOK_BY_PR_AGENT_ID: ReadonlyMap<string, NotebookId> = new Map(
-  LANDESVERBAENDE.map((lv) => [lv.prAgentId, lv.notebookId])
-);
-
 /** Splits a comma-separated `themes` string into individual topics, ignoring
  *  commas inside parentheses (e.g. Hessen's "Naturschutz (Wald, Wasser)") and
  *  stripping the parentheticals so the topics read cleanly inside a prompt.

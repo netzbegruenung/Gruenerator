@@ -764,12 +764,6 @@ export const useAuth = (options: AuthOptions = {}) => {
  * Convenience hooks for different use cases
  */
 
-// Für öffentliche Seiten - komplett ohne Auth
-export const usePublicAuth = () => useAuth({ skipAuth: true });
-
-// Für Seiten die ohne Auth funktionieren aber erweiterte Features mit Auth haben
-export const useLazyAuth = () => useAuth({ lazy: true });
-
 // Für Seiten die sofort Auth brauchen aber cached state nutzen können
 export const useInstantAuth = () => useAuth({ instant: true });
 

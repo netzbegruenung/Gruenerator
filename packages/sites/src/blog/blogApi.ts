@@ -11,7 +11,6 @@ import {
   type SitePost,
   type SitePostListItem,
   type SitePostStatus,
-  type SiteTermKind,
   type UpdateSitePostBody,
   emptyArticleDoc,
 } from '@gruenerator/contracts';
@@ -140,21 +139,6 @@ export function useSitePostActions(siteId: string) {
     },
   });
   return { create, update, publish, trash };
-}
-
-export function useCreateSiteTerm(siteId: string) {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async (body: { kind: SiteTermKind; name: string }) => {
-      const res = await getContractsClient().siteBlog.createSiteTerm({
-        params: { id: siteId },
-        body,
-      });
-      if (res.status !== 201) throw new BlogApiError(res);
-      await queryClient.invalidateQueries({ queryKey: blogKey(siteId) });
-      return res.body;
-    },
-  });
 }
 
 /**

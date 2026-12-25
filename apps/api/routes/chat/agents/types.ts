@@ -86,30 +86,3 @@ export interface AgentConfig {
    */
   defaultRecipeId?: string | undefined;
 }
-
-export interface Thread {
-  id: string;
-  user_id: string;
-  agent_id: string;
-  title: string | null;
-  created_at: Date;
-  updated_at: Date;
-}
-
-export interface Message {
-  id: string;
-  thread_id: string;
-  role: 'user' | 'assistant' | 'system' | 'tool';
-  content: string | null;
-  tool_calls: unknown | null;
-  tool_results: unknown | null;
-  created_at: Date;
-}
-
-export interface ThreadWithLastMessage extends Thread {
-  lastMessage?: {
-    content: string;
-    role: string;
-    created_at: Date;
-  } | null;
-}

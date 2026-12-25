@@ -27,8 +27,8 @@ import { useSettingsDialogStore } from '../settingsDialogStore';
 import { useOnboarding } from '../useOnboarding';
 
 import useDarkMode, { type ThemePreference } from '@/components/hooks/useDarkMode';
-import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
+import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
+import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
 import { resetAllTours } from '@/features/tours/tourState';
 import { useSetUserDefault } from '@/features/user-defaults/userDefaultsQueries';
 import { useAuthStore, type SupportedLocale } from '@/stores/authStore';

@@ -18,7 +18,7 @@ const updateAvatar = vi.fn<(id: number) => Promise<unknown>>().mockResolvedValue
 let shareLinks: unknown[] = [];
 let avatarRobotId: number | null = 1;
 
-vi.mock('@/features/auth/hooks/useProfileData', () => ({
+vi.mock('@/features/profile/hooks/useProfileData', () => ({
   QUERY_KEYS: { profile: (id: string) => ['profileData', id] },
   useProfile: () => ({ data: { avatar_robot_id: avatarRobotId } }),
 }));
@@ -29,7 +29,7 @@ vi.mock('@gruenerator/wolke', () => ({
   wolkeKeys: { shareLinks: () => ['wolke', 'shareLinks'] },
 }));
 
-vi.mock('@/features/auth/services/profileApiService', () => ({
+vi.mock('@/features/profile/services/profileApiService', () => ({
   profileApiService: { updateAvatar: (id: number) => updateAvatar(id), getProfile: vi.fn() },
 }));
 

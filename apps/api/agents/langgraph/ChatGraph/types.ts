@@ -1592,32 +1592,6 @@ export interface ChatGraphState {
 }
 
 /**
- * Output from the ChatGraph after completion.
- * This is what the controller receives after graph execution.
- */
-export interface ChatGraphOutput {
-  success: boolean;
-  threadId: string | null;
-  responseText: string;
-  citations: Citation[];
-  generatedImage?: GeneratedImageResult | null | undefined;
-  metadata: {
-    intent: SearchIntent;
-    searchCount: number;
-    totalTimeMs: number;
-    classificationTimeMs: number;
-    searchTimeMs: number;
-    rerankTimeMs?: number | undefined;
-    searchedCollections?: string[] | undefined;
-    appliedFilters?: SubcategoryFilters | null | undefined;
-    imageTimeMs?: number | undefined;
-    memoryRetrieveTimeMs?: number | undefined;
-    responseTimeMs: number;
-  };
-  error?: string | undefined;
-}
-
-/**
  * Gather sources for compound queries.
  * When a user combines a data source (@notebook) with a skill (@pressemitteilung),
  * the classifier returns which sources to gather context from before response generation.

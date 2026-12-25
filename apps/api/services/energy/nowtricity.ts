@@ -64,8 +64,3 @@ export async function currentGridIntensity(country: NowtricityCountry): Promise<
   cache.set(country, { at: Date.now(), value });
   return value;
 }
-
-/** Nur für Tests. */
-export function resetNowtricityCache(): void {
-  cache.clear();
-}

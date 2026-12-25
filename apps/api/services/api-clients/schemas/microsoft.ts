@@ -30,8 +30,6 @@ export const graphDriveItemListResponseSchema = z.object({
   '@odata.nextLink': z.string().optional(),
 });
 
-export type GraphDriveItemListResponse = z.infer<typeof graphDriveItemListResponseSchema>;
-
 // ── Teams (/me/joinedTeams, /teams/:id/channels, …/filesFolder) ──────────────
 
 export const microsoftTeamSchema = z.object({

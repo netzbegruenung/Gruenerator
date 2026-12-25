@@ -355,8 +355,6 @@ export const DEFERRABLE_GROUPS = [
   },
 ] as const satisfies readonly DeferrableGroup[];
 
-export type DeferrableGroupId = (typeof DEFERRABLE_GROUPS)[number]['id'];
-
 /** Der Ausschnitt eines abgeschlossenen Schritts, den der Umfang liest. */
 export interface ToolScopeStep {
   content: ReadonlyArray<{ type: string; toolName?: string }>;

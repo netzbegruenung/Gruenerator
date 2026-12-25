@@ -23,15 +23,11 @@ export {
   buildFluxPrompt,
   buildIllustrationPrompt,
   flattenPromptToString,
-  getVariants,
-  getAspectRatios,
   VARIANTS,
   ASPECT_RATIOS,
-  BRAND_COLORS,
 } from './FluxPromptBuilder.js';
 
 export type {
-  BrandColors,
   AspectRatioConfig,
   AspectRatioKey,
   VariantConfig,
@@ -39,7 +35,6 @@ export type {
   PromptData,
   BuildFluxPromptOptions,
   BuildFluxPromptResult,
-  VariantInfo,
 } from './FluxPromptBuilder.js';
 
 export { buildGreenEditPrompt } from './greenEditPrompt.js';

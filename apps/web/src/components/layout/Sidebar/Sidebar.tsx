@@ -18,10 +18,10 @@ import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { getFavouriteItemsById, getMoreMenuItems } from '../../../config/sidebarFavouritesConfig';
 import { useCanSeeSites } from '../../../config/sitesGate';
 import { useUserAgents } from '../../../features/agents/api';
-import { useNotebookCollections } from '../../../features/auth/hooks/useProfileData';
 import { useTrafficLights } from '../../../features/desktop/hooks/useTrafficLights';
 import { useGroups } from '../../../features/groups/hooks/useGroups';
 import { useSharedNotebookCollections } from '../../../features/notebook/hooks/useSharedNotebookCollections';
+import { useNotebookCollections } from '../../../features/profile/hooks/useProfileData';
 import { useItemUsage } from '../../../features/usage/useItemUsage';
 import { useStartLayout } from '../../../hooks/useStartLayout';
 import useAgentFavoritesStore from '../../../stores/agentFavoritesStore';
@@ -449,7 +449,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
       <nav
         aria-label="Hauptnavigation"
-        data-tour="sidebar-nav"
         className="min-h-0 shrink overflow-x-hidden overflow-y-auto pt-1 pb-sm"
       >
         {startItems.length > 0 && (
@@ -497,7 +496,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
       {/* Scroll region: chat threads */}
       <div
-        data-tour="sidebar-chats"
         className={cn(
           'flex-1 min-h-0 overflow-y-auto scrollbar-thin',
           !sidebarExpanded && 'hidden'
@@ -589,7 +587,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
       {(!isMobile || isDesktop) && (
         <aside
           ref={asideRef}
-          data-tour="app-sidebar"
           className={cn(
             'sidebar fixed top-0 left-0 h-dvh z-[1001] flex flex-col overflow-hidden transition-[width] duration-200',
             // Desktop (non-Tauri) — frosted glass. The 56px collapsed rail on

@@ -1,5 +1,4 @@
-import { Alert, AlertDescription, Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
-import { type ReactNode } from 'react';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { PiArrowLeft } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
@@ -38,43 +37,6 @@ export function ToolBackLink({ to, label }: { to: string; label: string }) {
         <PiArrowLeft aria-hidden="true" className="size-5" />
       </Link>
     </Button>
-  );
-}
-
-export function ToolUpload({
-  icon,
-  title,
-  subtitle,
-  error,
-  onFile,
-  onError,
-}: {
-  icon: ReactNode;
-  title: string;
-  subtitle: string;
-  error: string | null;
-  onFile: (file: File) => void;
-  onError: (message: string) => void;
-}) {
-  useAnnouncement(error ?? '', 'assertive');
-  return (
-    <>
-      <UploadZone
-        accept={IMAGE_ACCEPT}
-        maxSizeMB={10}
-        icon={icon}
-        title={title}
-        subtitle={subtitle}
-        className="min-h-[320px] max-md:min-h-[240px]"
-        onFileSelected={onFile}
-        onError={onError}
-      />
-      {error ? (
-        <Alert variant="destructive" role="none">
-          <AlertDescription>{error}</AlertDescription>
-        </Alert>
-      ) : null}
-    </>
   );
 }
 

@@ -7,20 +7,6 @@
  * No negative prompts - describe what you want, not what you don't want
  */
 
-export interface BrandColors {
-  TANNE: string;
-  KLEE: string;
-  SAND: string;
-  WHITE: string;
-}
-
-export const BRAND_COLORS: BrandColors = {
-  TANNE: '#005538',
-  KLEE: '#008939',
-  SAND: '#F5F1E9',
-  WHITE: '#FFFFFF',
-};
-
 export interface AspectRatioConfig {
   ratio: string;
   width: number;
@@ -294,37 +280,4 @@ export function buildFluxPrompt(options: BuildFluxPromptOptions): BuildFluxPromp
       ratio: aspectConfig.ratio,
     },
   };
-}
-
-export interface VariantInfo {
-  id: string;
-  name: string;
-  aspectRatio: string;
-  dimensions: string;
-  useCase: string;
-}
-
-/**
- * Get available variants with their configurations
- */
-export function getVariants(): VariantInfo[] {
-  return Object.keys(VARIANTS).map((key) => {
-    const variantKey = key as VariantKey;
-    const config = VARIANTS[variantKey];
-    const aspect = ASPECT_RATIOS[config.aspectRatio];
-    return {
-      id: key,
-      name: config.name,
-      aspectRatio: aspect.ratio,
-      dimensions: `${aspect.width}x${aspect.height}`,
-      useCase: aspect.useCase,
-    };
-  });
-}
-
-/**
- * Get aspect ratio configurations
- */
-export function getAspectRatios(): Record<AspectRatioKey, AspectRatioConfig> {
-  return ASPECT_RATIOS;
 }

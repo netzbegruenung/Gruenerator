@@ -3,59 +3,6 @@
  */
 
 /**
- * Message role types
- */
-export type MessageRole = 'user' | 'assistant' | 'system';
-
-/**
- * Individual conversation message
- */
-export interface ConversationMessage {
-  role: MessageRole;
-  content: string;
-  timestamp: number;
-  agent?: string | undefined;
-}
-
-/**
- * Pending information request details
- */
-export interface PendingRequest {
-  type: string;
-  timestamp: number;
-  [key: string]: unknown;
-}
-
-/**
- * Conversation metadata
- */
-export interface ConversationMetadata {
-  lastAgent?: string | undefined;
-  lastUpdated?: number | undefined;
-  messageCount?: number | undefined;
-  pendingRequest?: PendingRequest | undefined;
-}
-
-/**
- * Complete conversation object
- */
-export interface Conversation {
-  messages: ConversationMessage[];
-  metadata: ConversationMetadata;
-}
-
-/**
- * Conversation statistics for debugging
- */
-export interface ConversationStats {
-  userId: string;
-  messageCount: number;
-  lastAgent: string | null;
-  lastUpdated: number | null;
-  expiresIn: number | null;
-}
-
-/**
  * Recent form value record
  */
 export interface RecentValue {

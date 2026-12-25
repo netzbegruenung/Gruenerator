@@ -13,16 +13,7 @@ export { MistralEmbeddingClient } from './MistralEmbeddingClient.js';
 export type { MistralEmbeddingOptions, RetryableError } from './MistralEmbeddingClient.js';
 
 // Re-export all type definitions
-export type {
-  ModelInfo,
-  EmbeddingOptions,
-  EmbeddingResult,
-  BatchEmbeddingResult,
-  CacheConfig,
-  CacheStats,
-  RedisClient,
-  ServiceState,
-} from './types.js';
+export type { ModelInfo, CacheStats, RedisClient } from './types.js';
 
 // Export validation utilities and embedding operations (if needed externally)
 export {

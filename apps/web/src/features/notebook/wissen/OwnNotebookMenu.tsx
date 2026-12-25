@@ -26,8 +26,8 @@ import {
 import { useNavigate } from 'react-router-dom';
 
 import { getPublicAppOrigin } from '../../../utils/platform';
-import { useNotebookCollections } from '../../auth/hooks/useProfileData';
 import { useGroups } from '../../groups/hooks/useGroups';
+import { useNotebookCollections } from '../../profile/hooks/useProfileData';
 import { useTrashUndoToast } from '../../trash/trashUndoToast';
 import { useNotebookGroupShares } from '../hooks/useNotebookSharing';
 

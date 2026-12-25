@@ -23,7 +23,7 @@ import { type LandtagFindResult } from './berlin/find.js';
 import { LANDTAGE, type LandtagMeta } from './registry.js';
 import { topicOf } from './wording.js';
 
-export { LANDTAGE, landtageFor, landtagMeta } from './registry.js';
+export { LANDTAGE, landtageFor } from './registry.js';
 export type { LandtagFindResult } from './berlin/find.js';
 
 async function getRedis(): Promise<TextCache | null> {
