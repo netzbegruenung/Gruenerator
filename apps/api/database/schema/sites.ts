@@ -259,6 +259,7 @@ export const siteDomainOrders = pgTable('site_domain_orders', {
   checkout_url: text('checkout_url'),
   error_detail: text('error_detail'),
   expires_at: timestamp('expires_at', { withTimezone: true }),
+  registration_started_at: timestamp('registration_started_at', { withTimezone: true }),
   refunded_at: timestamp('refunded_at', { withTimezone: true }),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),

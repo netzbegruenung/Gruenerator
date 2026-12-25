@@ -16,6 +16,9 @@ CREATE TABLE IF NOT EXISTS site_domain_orders (
     checkout_url        TEXT,
     error_detail        TEXT,
     expires_at          TIMESTAMPTZ,
+    -- Lease für die Registrierung: nur wer diesen Zeitstempel atomar setzt, ruft AutoDNS auf
+    -- (doppelte Webhooks). Nach Prozessabsturz läuft die Lease ab und der nächste Lauf übernimmt.
+    registration_started_at TIMESTAMPTZ,
     -- Gesetzt, sobald eine gescheiterte Bestellung erstattet ist; bis dahin versucht es der Lauf neu.
     refunded_at         TIMESTAMPTZ,
     created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
@@ -28,6 +31,10 @@ CREATE UNIQUE INDEX IF NOT EXISTS site_domain_orders_payment_unique
 -- Ein Name kann nur einmal gleichzeitig in Arbeit sein.
 CREATE UNIQUE INDEX IF NOT EXISTS site_domain_orders_open_domain_unique
     ON site_domain_orders (domain) WHERE status IN ('awaiting_payment', 'paid', 'registering');
+-- Ebenso eine Website: egal welcher Name, höchstens eine Bestellung in Arbeit (site_id NULL
+-- zählt nicht, Postgres behandelt NULLs als verschieden).
+CREATE UNIQUE INDEX IF NOT EXISTS site_domain_orders_open_site_unique
+    ON site_domain_orders (site_id) WHERE status IN ('awaiting_payment', 'paid', 'registering');
 
 -- Verlängerung je Jahr: eine Zeile je Periode (period_end = expires_at der Bestellung, als sie
 -- fällig wurde). Den Mollie-Link legt erst der Klick auf „Verlängern“ an; jeder neue Versuch

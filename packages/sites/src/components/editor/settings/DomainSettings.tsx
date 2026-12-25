@@ -181,11 +181,17 @@ function ConnectedDomain({
         Der TXT-Eintrag muss bleiben, solange die Domain verbunden ist.
       </p>
 
-      <div className="flex flex-wrap gap-xs">
+      <div className="flex flex-wrap items-center gap-xs">
         <Button type="button" variant="outline" onClick={onCheck} disabled={busy}>
           Jetzt prüfen
         </Button>
-        {confirming ? (
+        {managed ? (
+          <p className="text-sm text-grey-600 dark:text-grey-400">
+            Diese Domain wurde über uns gekauft und wird von uns verwaltet, deshalb kann sie hier
+            nicht getrennt werden. Zum Umzug zu einem anderen Anbieter nutze den Umzugscode im
+            Domain-Kauf-Bereich oben.
+          </p>
+        ) : confirming ? (
           <>
             <Button type="button" variant="destructive" onClick={onDisconnect} disabled={busy}>
               Wirklich trennen

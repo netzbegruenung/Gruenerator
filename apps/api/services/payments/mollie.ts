@@ -56,6 +56,11 @@ export interface MollieClient {
     /** Omitted when unreachable from outside (localhost); the background sync covers it then. */
     webhookUrl: string | null;
     metadata: Record<string, string>;
+    /**
+     * Stable key for this logical payment (e.g. `site-domain-order:<id>`): a retry or a parallel
+     * request with the same key gets the same payment back instead of creating a second one.
+     */
+    idempotencyKey?: string;
   }): Promise<MolliePayment>;
   getPayment(id: string): Promise<MolliePayment>;
   refund(id: string, amountCents: number, description: string): Promise<void>;
@@ -76,7 +81,12 @@ export function createMollieClient(
 ): MollieClient {
   if (!apiKey) throw new Error('MOLLIE_API_KEY is not set');
 
-  async function call(method: 'GET' | 'POST', path: string, body?: unknown): Promise<unknown> {
+  async function call(
+    method: 'GET' | 'POST',
+    path: string,
+    body?: unknown,
+    extraHeaders?: Record<string, string>
+  ): Promise<unknown> {
     let res: Response;
     try {
       res = await fetcher(`${API}${path}`, {
@@ -85,6 +95,7 @@ export function createMollieClient(
           Authorization: `Bearer ${apiKey}`,
           'Content-Type': 'application/json',
           Accept: 'application/json',
+          ...extraHeaders,
         },
         ...(body === undefined ? {} : { body: JSON.stringify(body) }),
         signal: AbortSignal.timeout(15_000),
@@ -115,13 +126,18 @@ export function createMollieClient(
   return {
     async createPayment(input) {
       return toPayment(
-        await call('POST', '/payments', {
-          amount: mollieAmount(input.amountCents),
-          description: input.description,
-          redirectUrl: input.redirectUrl,
-          ...(input.webhookUrl ? { webhookUrl: input.webhookUrl } : {}),
-          metadata: input.metadata,
-        })
+        await call(
+          'POST',
+          '/payments',
+          {
+            amount: mollieAmount(input.amountCents),
+            description: input.description,
+            redirectUrl: input.redirectUrl,
+            ...(input.webhookUrl ? { webhookUrl: input.webhookUrl } : {}),
+            metadata: input.metadata,
+          },
+          input.idempotencyKey ? { 'Idempotency-Key': input.idempotencyKey } : undefined
+        )
       );
     },
     async getPayment(id) {
