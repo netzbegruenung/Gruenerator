@@ -1,5 +1,6 @@
 import { formatPollDay, pollDayParts } from '@gruenerator/shared/utils';
-import { Button, Calendar, Input } from '@gruenerator/ui';
+import { Button, Calendar, cn, Input } from '@gruenerator/ui';
+import { type Dispatch, memo, type SetStateAction } from 'react';
 import { PiPlus, PiX } from 'react-icons/pi';
 
 import { useAuthStore } from '../../../stores/authStore';
@@ -19,10 +20,49 @@ import {
   toggleDay,
   withStart,
 } from './slots';
-import { textButton } from './styles';
+import { field, textButton } from './styles';
 
-const timeField =
-  'h-11 w-28 min-w-0 shrink px-3 text-base max-[699px]:px-2 max-[699px]:[&::-webkit-calendar-picker-indicator]:hidden';
+const timeField = cn(
+  field,
+  'w-28 min-w-0 shrink px-3 max-[699px]:px-2 max-[699px]:[&::-webkit-calendar-picker-indicator]:hidden'
+);
+
+const PollCalendar = memo(function PollCalendar({
+  days,
+  duration,
+  shown,
+  onShow,
+  onChange,
+}: {
+  /** The chosen days as one text, so a changed time leaves the calendar alone. */
+  days: string;
+  duration: Duration;
+  shown: Date;
+  onShow: (date: Date) => void;
+  onChange: Dispatch<SetStateAction<SlotRow[]>>;
+}) {
+  return (
+    <Calendar
+      mode="multiple"
+      selected={days ? days.split(',').map(dateOf) : []}
+      month={shown}
+      onMonthChange={onShow}
+      disabled={{ before: new Date() }}
+      onSelect={(_selected, date) => {
+        onChange((rows) => toggleDay(rows, dayOf(date), duration));
+        onShow(date);
+      }}
+      // Square cells: the default gap between weeks makes the grid taller than wide.
+      classNames={{
+        root: 'w-full',
+        week: 'flex w-full',
+        caption_label: 'text-widget-title select-none',
+        weekday: 'flex-1 text-sm font-normal text-muted-foreground select-none',
+      }}
+      className="bg-transparent p-0 lg:[&_td]:p-0.5 [&_button]:text-widget [&_button]:text-foreground [--cell-size:--spacing(9)] min-[360px]:[--cell-size:--spacing(10)] lg:[--cell-size:--spacing(11)]"
+    />
+  );
+});
 
 export function MonthEditor({
   rows,
@@ -38,7 +78,7 @@ export function MonthEditor({
   shown: Date;
   answers: ReadonlyMap<string, number>;
   onShow: (date: Date) => void;
-  onChange: (rows: SlotRow[]) => void;
+  onChange: Dispatch<SetStateAction<SlotRow[]>>;
 }) {
   const locale = useAuthStore((s) => s.locale);
   const days = [...new Set(rows.map((row) => row.day))].sort();
@@ -48,24 +88,18 @@ export function MonthEditor({
 
   return (
     <div className="grid min-[700px]:grid-cols-[316px_minmax(0,1fr)] lg:grid-cols-[400px_minmax(0,1fr)]">
-      <div className="border-0 border-solid border-grey-200 px-3 py-4 max-[699px]:border-b min-[700px]:border-r min-[700px]:px-4 lg:p-6 dark:border-grey-700">
-        <Calendar
-          mode="multiple"
-          selected={days.map(dateOf)}
-          month={shown}
-          onMonthChange={onShow}
-          disabled={{ before: new Date() }}
-          onSelect={(_selected, date) => {
-            onChange(toggleDay(rows, dayOf(date), duration));
-            onShow(date);
-          }}
-          classNames={{ root: 'w-full' }}
-          className="p-0 [--cell-size:--spacing(9)] min-[360px]:[--cell-size:--spacing(10)] lg:[--cell-size:--spacing(12)]"
+      <div className="border-0 border-solid border-grey-100 px-3 py-4 max-[699px]:border-b min-[700px]:border-r min-[700px]:px-4 lg:p-6 dark:border-grey-800">
+        <PollCalendar
+          days={days.join()}
+          duration={duration}
+          shown={shown}
+          onShow={onShow}
+          onChange={onChange}
         />
       </div>
-      <div className="min-w-0 px-3 py-1 min-[700px]:px-4 lg:px-6 lg:py-3">
+      <div className="min-w-0 px-4 py-1 lg:px-6 lg:py-3">
         {rows.length === 0 ? (
-          <p className="m-0 py-6 text-muted-foreground">
+          <p className="mx-0 my-3 flex min-h-12 items-center text-widget text-muted-foreground">
             Wähle im Kalender die Tage aus, die infrage kommen.
           </p>
         ) : (
@@ -78,13 +112,13 @@ export function MonthEditor({
               return (
                 <li
                   key={day}
-                  className="flex gap-3.5 border-0 border-t border-solid border-grey-200 py-4 first:border-t-0 lg:gap-5 dark:border-grey-700"
+                  className="flex gap-3.5 border-0 border-t border-solid border-grey-100 py-4 first:border-t-0 lg:gap-5 dark:border-grey-800"
                 >
                   <div className="w-11 shrink-0 text-center leading-tight lg:w-14">
                     <span className="sr-only">{name}</span>
                     <span aria-hidden>
                       <span className="block text-sm text-muted-foreground">{parts.weekday}</span>
-                      <span className="block text-[26px] font-bold">{parts.date}</span>
+                      <span className="block text-xl">{parts.date}</span>
                       <span className="block text-sm text-muted-foreground">{parts.month}</span>
                     </span>
                   </div>
@@ -120,7 +154,7 @@ export function MonthEditor({
                                 />
                               </>
                             ) : (
-                              <strong>Ganztägig</strong>
+                              <span>Ganztägig</span>
                             )}
                             <Button
                               type="button"

@@ -15,9 +15,7 @@ function NewPollPage() {
   const create = useCreatePoll();
   return (
     <PageContainer bgClassName="bg-background" className={formPage}>
-      <h1 className="mt-0 mb-6 text-[32px] leading-tight font-bold max-md:text-[28px]">
-        Neue Terminumfrage
-      </h1>
+      <h1 className="mt-0 mb-6 text-[28px] leading-tight font-medium">Neue Terminumfrage</h1>
       <PollForm
         initialFields={EMPTY_FIELDS}
         initialRows={[]}

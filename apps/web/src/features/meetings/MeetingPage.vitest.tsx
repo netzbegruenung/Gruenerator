@@ -93,17 +93,17 @@ describe('the list', () => {
       '/meetings/fraktionssitzung-abcd23'
     );
     expect(screen.getByText('Noch nicht geprüft')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /AG Mobilität\s*Wird erstellt/ })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: /AG Mobilität.*Wird erstellt/ })).toHaveAttribute(
       'href',
       '/meetings/auswertung/r2'
     );
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('shows the duration once somebody has reviewed it, and to those it is shared with', async () => {
+  it('shows when it was, and no mark once reviewed or for those it is shared with', async () => {
     list([{ isReviewed: true }, { id: 'b', slugSuffix: 'b', title: 'AG', isOwner: false }]);
     await mount('/meetings');
-    expect(await screen.findAllByText(/1 Std\. 32 Min\./)).toHaveLength(2);
+    expect(await screen.findAllByText(/22\. Dez\..*, \d\d:\d\d Uhr/)).toHaveLength(2);
     expect(screen.queryByText('Noch nicht geprüft')).not.toBeInTheDocument();
   });
 
