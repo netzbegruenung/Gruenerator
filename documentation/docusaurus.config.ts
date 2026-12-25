@@ -2,6 +2,7 @@ import { themes as prismThemes } from 'prism-react-renderer';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
 import { SECTIONS, ABOUT_LINKS, EXTRA_LINKS } from './src/nav/sections';
+import { menuTopics } from './src/nav/menuTopics';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
@@ -811,14 +812,16 @@ const config: Config = {
         srcDark: 'img/gruenerator_logo_weiss.svg',
       },
       items: [
-        // The startpage has no sidebar, so its mobile menu needs a way in.
-        // Hidden in the bar itself (custom.css).
-        {
-          to: '/docs/guides',
-          label: 'Alle Guides',
-          position: 'left',
+        // The topics fill the mobile main menu only; custom.css hides them in
+        // the bar itself.
+        ...menuTopics(__dirname).map(({ label, to }) => ({
+          to,
+          label,
+          position: 'left' as const,
           className: 'navbar-menu-only',
-        },
+          // Exact match: /docs/guides would otherwise be active on every guide.
+          activeBaseRegex: `^${to}/?$`,
+        })),
         {
           href: 'https://gruenerator.eu',
           label: 'Zum Grünerator',

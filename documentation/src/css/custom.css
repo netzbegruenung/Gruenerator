@@ -306,6 +306,25 @@
   display: none;
 }
 
+/* Mobile menu: groups collapse (src/theme/DocSidebar/Mobile), so they get
+   their caret back, tap-sized rows and an indent for the open group. */
+.navbar-sidebar .menu__link {
+  font-size: 0.9375rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.navbar-sidebar .menu__list-item:not(:first-child) > .menu__list-item-collapsible {
+  margin-top: 0;
+}
+
+.navbar-sidebar .menu__list .menu__list {
+  padding-left: 0.75rem;
+}
+
+.navbar-sidebar .menu__link--sublist-caret::after {
+  display: block;
+}
+
 /* ============================================
    DOC PAGE TYPOGRAPHY
    ============================================ */
