@@ -6,14 +6,6 @@
 import { announce } from '@gruenerator/ui';
 
 /**
- * Element with optional label for ARIA enhancement
- */
-interface LabelledElement {
-  element: HTMLElement | null;
-  label: string;
-}
-
-/**
  * Options for enhanced keyboard navigation setup
  */
 interface EnhancedKeyboardOptions {
@@ -40,25 +32,6 @@ export const setFocus = (elementId: string): void => {
   if (element) {
     element.focus();
   }
-};
-
-/**
- * Passive ARIA labeling - only add labels when no accessible name exists
- */
-export const addAriaLabelsToElements = (labelledElements: LabelledElement[]): void => {
-  labelledElements.forEach(({ element, label }) => {
-    if (element) {
-      const inputElement = element as HTMLInputElement;
-      const hasAccessibleName =
-        element.getAttribute('aria-label') ||
-        element.getAttribute('aria-labelledby') ||
-        (inputElement.labels && inputElement.labels.length > 0);
-
-      if (!hasAccessibleName) {
-        element.setAttribute('aria-label', label);
-      }
-    }
-  });
 };
 
 /**
@@ -90,42 +63,6 @@ export const setupEnhancedKeyboardNavigation = (
   return () => {
     formElement.removeEventListener('keydown', handleKeyDown);
   };
-};
-
-/**
- * Get all focusable elements in a container
- */
-export const getFocusableElements = (container: HTMLElement): HTMLElement[] => {
-  const focusableSelectors = [
-    'input:not([disabled]):not([hidden])',
-    'select:not([disabled]):not([hidden])',
-    'textarea:not([disabled]):not([hidden])',
-    'button:not([disabled]):not([hidden])',
-    'a[href]:not([disabled]):not([hidden])',
-    '[tabindex]:not([tabindex="-1"]):not([disabled]):not([hidden])',
-  ].join(',');
-
-  return Array.from(container.querySelectorAll<HTMLElement>(focusableSelectors)).filter(
-    (element) => element.offsetParent !== null
-  );
-};
-
-/**
- * Find previous card in the form
- */
-export const findPreviousCard = (currentCard: Element): Element | null => {
-  const allCards = document.querySelectorAll('.form-card, .card-container');
-  const currentIndex = Array.from(allCards).indexOf(currentCard);
-  return currentIndex > 0 ? allCards[currentIndex - 1] : null;
-};
-
-/**
- * Find next card in the form
- */
-export const findNextCard = (currentCard: Element): Element | null => {
-  const allCards = document.querySelectorAll('.form-card, .card-container');
-  const currentIndex = Array.from(allCards).indexOf(currentCard);
-  return currentIndex < allCards.length - 1 ? allCards[currentIndex + 1] : null;
 };
 
 /**

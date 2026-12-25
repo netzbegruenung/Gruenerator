@@ -17,7 +17,7 @@ import { toast } from 'sonner';
 import { grueneratorCanvasId } from '../hooks/useGrueneratorVorlage';
 import { type Template } from '../types';
 
-import { useUserTemplates } from '@/features/auth/hooks/useProfileData';
+import { useUserTemplates } from '@/features/profile/hooks/useProfileData';
 import { useDocumentSharing } from '@/hooks/useDocumentSharing';
 import { canShare, shareContent } from '@/utils/shareUtils';
 

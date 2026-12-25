@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { bahnPayloadSchema } from './bahn.js';
 import { canvasTemplateTypeSchema } from './canvasTemplateDescriptors.js';
+import { mcpElicitationResolvedSchema, mcpElicitationSchema } from './mcpElicitation.js';
 import { mcpToolGrantSchema } from './mcpServers.js';
 import { notebookCitationSchema } from './notebook.js';
 import {
@@ -1037,6 +1038,10 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
   // Drifted tools of a connected server waiting for a decision in this thread:
   // the client renders a grant card (Ablehnen / Nur dieses Gespräch / Immer).
   mcp_tool_grant: mcpToolGrantSchema.passthrough(),
+  // A connected server asks for input while its call is open; only sent to
+  // clients that declared `mcpElicitation`.
+  mcp_elicitation: mcpElicitationSchema,
+  mcp_elicitation_resolved: mcpElicitationResolvedSchema.passthrough(),
   document_created: documentCreatedEventSchema.passthrough(),
   editor_operations: editorOperationsEventSchema,
   document_indexed: z.object({ documentId: z.string() }).passthrough(),

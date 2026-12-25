@@ -49,11 +49,6 @@ import {
 } from './personalDataTools.js';
 import { SITE_REF, editorPath, targetSite } from './siteTools.js';
 
-export const BLOG_READ_TOOL = 'blog_lesen';
-export const BLOG_WRITE_TOOL = 'blog_artikel_schreiben';
-export const BLOG_PUBLISH_TOOL = 'blog_artikel_veroeffentlichen';
-export const BLOG_DELETE_TOOL = 'blog_artikel_loeschen';
-
 type Site = { id: string; subdomain: string };
 
 const ARTICLE_REF = z

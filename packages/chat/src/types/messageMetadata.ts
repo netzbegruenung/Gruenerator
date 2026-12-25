@@ -10,6 +10,7 @@ import type {
   SearchImage,
   StreamMetadata,
 } from '../hooks/useChatGraphStream';
+import type { ElicitationCard } from '../lib/mcpElicitation';
 import type { Citation as RawCitation, Source, LinkConfig } from '../runtime/NotebookModelAdapter';
 import type { CodeArtifact } from '../stores/artifactLiveStore';
 import type {
@@ -83,6 +84,8 @@ export type ChatMessageMetadata = {
   followUpSuggestions?: string[];
   /** All confirm cards of the answer, in arrival order (one per actionId). */
   confirmActions?: ConfirmActionData[];
+  /** Questions of connected servers in this answer, open or settled. Not persisted. */
+  elicitations?: ElicitationCard[];
   createdDocument?: DocumentCreatedData;
   /** Turn was interrupted mid-stream (row still status='streaming' on reload);
    *  the partial text renders normally plus a subtle marker. */

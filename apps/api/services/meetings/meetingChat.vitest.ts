@@ -11,19 +11,28 @@ const { answerMeetingQuestion, buildMeetingPrompt, CHAT_TRANSCRIPT_CHARS } =
 const segment = (speaker: string, text: string, start = 0): MeetingSegment => ({
   start,
   end: start + 1,
+  voice: speaker,
   speaker,
   text,
 });
 const meeting = (transcript: MeetingSegment[]) => ({
   title: 'Fraktion Mitte',
   started_at: new Date('2026-12-24T14:30:00Z'),
-  notes: 'Jonas wirkte genervt',
   transcript,
   analysis: {
     summary: 'Es ging um den Radweg.',
     topics: ['Radweg'],
-    decisions: [{ text: 'Der Antrag geht in den Ausschuss.' }],
-    tasks: [{ text: 'Unfallzahlen anfragen', person: 'Tarik' }],
+    decisions: [{ id: 'd', text: 'Der Antrag geht in den Ausschuss.', at: 1 }],
+    tasks: [
+      {
+        id: 't',
+        text: 'Unfallzahlen anfragen',
+        voice: 'Tarik',
+        person: 'Tarik',
+        unsure: false,
+        at: 1,
+      },
+    ],
   },
 });
 const short = meeting([segment('Mira', 'Guten Tag.')]);
@@ -33,13 +42,12 @@ beforeEach(() => {
 });
 
 describe('buildMeetingPrompt', () => {
-  it('carries the whole meeting and who is asking, but never the notes', () => {
+  it('carries the whole meeting and who is asking', () => {
     const { system, partial } = buildMeetingPrompt(short, 'Tarik Demir', 'Und?');
     for (const part of ['Mira: Guten Tag.', 'Ausschuss', 'Tarik: Unfallzahlen', 'Tarik Demir']) {
       expect(system).toContain(part);
     }
     expect(partial).toBe(false);
-    expect(system).not.toContain('genervt');
   });
 
   it('takes the passages that fit the question from a long meeting, and says so', () => {

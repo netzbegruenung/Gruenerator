@@ -612,9 +612,3 @@ export function getDeepLService(): DeepLService | null {
   }
   return _instance;
 }
-
-/** Test-only: reset the singleton. */
-export function _resetDeepLServiceForTests(): void {
-  _instance = null;
-  deeplCircuit.reset();
-}

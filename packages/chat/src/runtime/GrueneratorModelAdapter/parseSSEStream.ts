@@ -9,6 +9,8 @@ import {
   type ChatErrorEventPayload,
   type SocialPostPayload,
   type BahnPayload,
+  type McpElicitation,
+  type McpElicitationResolved,
   type SharepicChatReview,
   type SharepicUpdatedEvent,
   type SharepicVorlagenSuggestions,
@@ -18,6 +20,7 @@ import {
 import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
 
 import { coerceSharepicVariants } from '../../hooks/useChatGraphStream';
+import { type ElicitationCard } from '../../lib/mcpElicitation';
 import { notifyError, notifyWarning } from '../../lib/notify';
 import { pickStageLabels } from '../../lib/progressLabels';
 import { parseSSELine } from '../../lib/sseParser';
@@ -295,6 +298,7 @@ async function* parseStream(
   // Every card of the answer, one per actionId. A single slot let each card
   // overwrite the previous one (live 10.12.2026: 13 proposed, 1 confirmable).
   const receivedConfirmActions: ConfirmActionData[] = [];
+  const elicitationsById = new Map<string, ElicitationCard>();
   let receivedCreatedDocument: DocumentCreatedData | null = null;
   // The session as this message carries it (persisted shape). Kept apart from
   // the store: the panel only opens where it can dock, the message always gets it.
@@ -447,6 +451,7 @@ async function* parseStream(
     if (receivedFollowUpSuggestions.length > 0)
       custom.followUpSuggestions = receivedFollowUpSuggestions;
     if (receivedConfirmActions.length > 0) custom.confirmActions = [...receivedConfirmActions];
+    if (elicitationsById.size > 0) custom.elicitations = [...elicitationsById.values()];
     if (receivedCreatedDocument) custom.createdDocument = receivedCreatedDocument;
     if (receivedBrowserSession) custom.browserSession = receivedBrowserSession;
     if (evidenceWeakAccum) custom.evidenceWeak = evidenceWeakAccum;
@@ -1320,6 +1325,23 @@ async function* parseStream(
               break;
             }
             if (message) toastWarning(message);
+            break;
+          }
+
+          case 'mcp_elicitation': {
+            const question = data as McpElicitation;
+            elicitationsById.set(question.elicitationId, question);
+            yield buildResult();
+            break;
+          }
+
+          case 'mcp_elicitation_resolved': {
+            const { elicitationId, outcome: elicitationOutcome } = data as McpElicitationResolved;
+            const question = elicitationsById.get(elicitationId);
+            if (question) {
+              elicitationsById.set(elicitationId, { ...question, outcome: elicitationOutcome });
+              yield buildResult();
+            }
             break;
           }
 

@@ -71,25 +71,3 @@ export interface RateLimitMiddlewareOptions {
   autoIncrement?: boolean | undefined;
   soft?: boolean | undefined;
 }
-
-/**
- * Database health status
- * Compatible with HealthStatus from PostgresService
- */
-export interface DatabaseHealth {
-  status: 'connecting' | 'schema_sync' | 'initializing' | 'ready' | 'error' | 'healthy';
-  isHealthy: boolean;
-  isInitialized: boolean;
-  lastError: string | null;
-  pool?: {
-    total?: number | undefined;
-    idle?: number | undefined;
-    waiting?: number | undefined;
-    active?: number | undefined;
-    maxConnections?: number | undefined;
-    totalCount?: number | undefined;
-    idleCount?: number | undefined;
-    waitingCount?: number | undefined;
-    initialized?: boolean | undefined;
-  } | null;
-}

@@ -20,7 +20,6 @@ export type {
   UpdateResult,
   DeleteResult,
   AlterStatement,
-  TransactionQuery,
   DatabaseStats,
   TableStat,
   RouteUsageStat,

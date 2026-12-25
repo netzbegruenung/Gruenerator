@@ -11,7 +11,7 @@
  * genauso benutzt. Das ist der Punkt: Vorschau und Export brechen an derselben
  * Stelle um, statt zwei Verfahren zu fahren, die auseinanderdriften.
  */
-import { layoutTextBlock, wrapLines, type LayoutedLine } from '@gruenerator/contracts';
+import { wrapLines, type LayoutedLine } from '@gruenerator/contracts';
 
 /**
  * Nur das, was gebraucht wird — so passt sowohl der `CanvasRenderingContext2D`
@@ -34,20 +34,6 @@ export const measureWith =
  */
 export function wrapTextLines(ctx: MeasuringContext, text: string, maxWidth: number): string[] {
   return wrapLines(text, maxWidth, measureWith(ctx));
-}
-
-/**
- * Wie {@link wrapTextLines}, liefert aber zusätzlich Marker und Einzug je
- * Zeile. Wer das zeichnet, addiert `indent` auf sein `x` und setzt `marker`
- * am linken Rand — so steht eine umbrechende Aufzählung mit hängendem Einzug
- * statt auf Spalte 0 zurückzuspringen.
- */
-export function layoutTextLines(
-  ctx: MeasuringContext,
-  text: string,
-  maxWidth: number
-): LayoutedLine[] {
-  return layoutTextBlock(text, maxWidth, measureWith(ctx));
 }
 
 export type { LayoutedLine };

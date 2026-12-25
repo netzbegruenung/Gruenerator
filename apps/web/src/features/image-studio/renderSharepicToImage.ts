@@ -29,6 +29,7 @@ import { createElement } from 'react';
 import { createRoot } from 'react-dom/client';
 
 import { composeCreatorSharepic, sharepicPhotoSrc } from './freitext/composeForRender';
+import { markAiExport } from './markAiExport';
 import { createSerialQueue } from './serialRenderQueue';
 import { webCanvasImageUrls } from './webCanvasImageUrls';
 
@@ -426,7 +427,11 @@ export function renderSharepicToImage(
     return renderCreatorSlide(parsed.data, quality);
   }
   const formatId = options?.formatId ?? storedSize(initialProps);
-  return queue.run(keyFor(canvasType, initialProps, quality, formatId, transparent, strict), () =>
-    runRender(canvasType, initialProps, quality, formatId, transparent, strict)
+  const rendered = queue.run(
+    keyFor(canvasType, initialProps, quality, formatId, transparent, strict),
+    () => runRender(canvasType, initialProps, quality, formatId, transparent, strict)
   );
+  // A preview is only looked at; the other two are handed out as files.
+  if (quality === 'preview') return rendered;
+  return rendered.then((dataUrl) => dataUrl && markAiExport(dataUrl, { state: initialProps }));
 }

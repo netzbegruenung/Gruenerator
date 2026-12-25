@@ -25,7 +25,6 @@ import { useQueryClient } from '@tanstack/react-query';
 import React, { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
-import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
 import ErrorBoundary from '../../../components/ErrorBoundary';
 import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
@@ -634,12 +633,6 @@ const NotebookPage = ({ configId }: NotebookPageProps): React.ReactElement => {
   return <NotebookPageContent config={config} />;
 };
 
-export const createNotebookPage = (configId: string) => {
-  const config = getNotebookConfig(configId) as NotebookConfig;
-  const Page = () => <NotebookPageContent config={config} />;
-  return withAuthRequired(Page, { title: config.authTitle });
-};
-
 interface DynamicNotebookPageProps {
   /**
    * Optional explicit collection id. When omitted, falls back to the
@@ -713,9 +706,5 @@ export const DynamicNotebookPage = ({ id: idProp }: DynamicNotebookPageProps = {
     </>
   );
 };
-
-export const DynamicNotebook = withAuthRequired(DynamicNotebookPage, {
-  title: 'Q&A Notebook',
-});
 
 export default NotebookPage;

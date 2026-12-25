@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
+import { createPersonWait } from '../../../services/chat/personWait.js';
 import { DraftFailedError } from '../../../services/sharepicCreator/draftFailure.js';
 
 import { runChatGraphResume } from './resumePipeline.js';
@@ -76,6 +77,7 @@ describe('runChatGraphResume — sharepic resume', () => {
     const sse = {
       send: (type: string, data: Record<string, unknown>) => events.push({ type, data }),
       end: vi.fn(),
+      personWait: createPersonWait(),
     };
 
     await runChatGraphResume({

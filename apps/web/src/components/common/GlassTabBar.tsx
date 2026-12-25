@@ -13,7 +13,6 @@ interface GlassTabBarProps<Id extends string> {
   tabs: ReadonlyArray<GlassTab<Id>>;
   active: Id;
   ariaLabel: string;
-  dataTour?: string;
 }
 
 // Segmented switch centred at the top, modelled on chatgpt.com's „Chat | Work":
@@ -25,12 +24,7 @@ interface GlassTabBarProps<Id extends string> {
 // switch is a history entry, so Back, reload and bookmarks keep the tab.
 // Navigation links, not ARIA tabs — the current one carries `aria-current`
 // (WAI-ARIA APG).
-function GlassTabBarInner<Id extends string>({
-  tabs,
-  active,
-  ariaLabel,
-  dataTour,
-}: GlassTabBarProps<Id>) {
+function GlassTabBarInner<Id extends string>({ tabs, active, ariaLabel }: GlassTabBarProps<Id>) {
   const activeIndex = Math.max(
     0,
     tabs.findIndex((tab) => tab.id === active)
@@ -41,7 +35,6 @@ function GlassTabBarInner<Id extends string>({
       className="pointer-events-none fixed left-0 right-0 top-0 z-40 flex h-12 items-center justify-center"
     >
       <div
-        data-tour={dataTour}
         className={cn(
           'pointer-events-auto relative grid h-9 auto-cols-fr grid-flow-col rounded-full',
           'bg-[rgba(243,243,243,.85)] backdrop-blur-md dark:bg-[rgba(255,255,255,.07)]'

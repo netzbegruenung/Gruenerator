@@ -65,7 +65,9 @@ test.describe('Sites: Zugang und Anlegen', () => {
     // sidebar and the search, and both hide it without the gate.
     await page.goto('/start/arbeiten');
     // Cold first navigation can take longer than the default 5 s expect timeout.
-    await expect(page.locator('[data-tour="arbeiten-tools"]')).toBeVisible({ timeout: 15_000 });
+    await expect(
+      page.getByRole('region', { name: 'Mehr Produktivität mit dem Grünerator' })
+    ).toBeVisible({ timeout: 15_000 });
 
     await page.keyboard.press('Control+k');
     const input = page.getByPlaceholder('Suchen …');

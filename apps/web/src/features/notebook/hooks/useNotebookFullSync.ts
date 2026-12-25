@@ -8,7 +8,7 @@ import { useMutation } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
 import { useDocumentsStore } from '../../../stores/documentsStore';
-import { useNotebookCollections } from '../../auth/hooks/useProfileData';
+import { useNotebookCollections } from '../../profile/hooks/useProfileData';
 
 import { syncLinkedDoc, type LinkedDocSyncResult } from './syncLinkedDoc';
 import { syncWolkeFolder, type WolkeFolderSyncResult } from './syncWolkeFolder';

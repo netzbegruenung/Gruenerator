@@ -14,11 +14,6 @@ export interface CorsValidatorResult {
   reason?: string;
 }
 
-export interface CorsValidatorContext {
-  'x-forwarded-host'?: string;
-  'x-forwarded-proto'?: string;
-}
-
 /**
  * Validate if an origin is allowed for CORS
  * Handles nginx proxy scenarios where Origin header may be stripped

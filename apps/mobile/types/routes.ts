@@ -154,13 +154,3 @@ export function routeWithParams<T extends keyof ModalRouteParams>(
 ): Href {
   return { pathname, params } as unknown as Href;
 }
-
-/**
- * Feature route configuration type
- */
-export interface FeatureRouteConfig {
-  id: string;
-  label: string;
-  icon: string;
-  route: AppRoute;
-}

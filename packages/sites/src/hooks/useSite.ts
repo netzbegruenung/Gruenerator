@@ -7,7 +7,6 @@ import {
   type SitePublishIssue,
   type SupportedLocale,
   type UpdateSiteBody,
-  type WebsiteContent,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -20,13 +19,6 @@ import { SitesApiError } from '../utils/errorHandler';
 export type { GeneratedSiteData };
 
 export type SiteData = Site;
-
-/**
- * Die vom Server erzeugten Landing-Page-Inhalte. Abgeleitet aus dem
- * Zod-Schema in @gruenerator/contracts, nicht mehr hier nachgebaut — die
- * frühere Handkopie war eine zweite Wahrheit über dieselbe Antwort.
- */
-export type AiGeneratedContent = WebsiteContent;
 
 export function toApiError(res: { status: number; body: unknown }): SitesApiError {
   const message =

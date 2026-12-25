@@ -13,11 +13,11 @@ import SettingsRow from './SettingsRow';
 
 import TextInput from '@/components/common/Form/Input/TextInput';
 import Spinner from '@/components/common/Spinner';
-import { useProfile } from '@/features/auth/hooks/useProfileData';
+import { useProfile } from '@/features/profile/hooks/useProfileData';
 import {
   initializeProfileFormFields,
   type Profile,
-} from '@/features/auth/services/profileApiService';
+} from '@/features/profile/services/profileApiService';
 import { useOptimizedAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
 

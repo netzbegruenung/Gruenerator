@@ -954,3 +954,31 @@ describe('parseSSEStream — sharepicPending', () => {
     expect(steps.slice(0, 3).map((s) => s.pending)).toEqual([false, true, false]);
   });
 });
+
+describe('parseSSEStream MCP elicitation', () => {
+  it('shows the question of a connected server and then how it ended', async () => {
+    const question = {
+      elicitationId: '7b1f5a53-6f0e-4b5e-9f5e-0f6f3f1f2a11',
+      serverName: 'Demo',
+      message: 'Weiter?',
+      timeoutSeconds: 180,
+      mode: 'url',
+      url: 'https://demo.example/',
+    };
+    const states: unknown[] = [];
+    const events = [
+      { event: 'mcp_elicitation', data: question },
+      {
+        event: 'mcp_elicitation_resolved',
+        data: { elicitationId: question.elicitationId, outcome: 'timeout' },
+      },
+      { event: 'text_delta', data: { text: 'Fertig' } },
+    ];
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    for await (const result of parseSSEStream(sseResponse(events), callbacks, outcome)) {
+      states.push(result.metadata?.custom?.elicitations);
+    }
+    expect(states.find(Boolean)).toEqual([question]);
+    expect(states.at(-1)).toEqual([{ ...question, outcome: 'timeout' }]);
+  });
+});

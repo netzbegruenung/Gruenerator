@@ -63,13 +63,6 @@ export interface UploadedFile {
 }
 
 /**
- * OCR extraction result
- */
-export interface OcrExtractionResult {
-  text: string;
-}
-
-/**
  * Minimal interface for PostgresDocumentService used by processing functions
  */
 export interface PostgresDocumentServiceLike {

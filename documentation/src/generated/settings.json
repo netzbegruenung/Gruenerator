@@ -592,6 +592,18 @@
         "group": "system"
       },
       {
+        "key": "meeting_ready",
+        "label": "Meeting ausgewertet",
+        "description": "Wenn die Auswertung deines Meetings fertig ist",
+        "group": "system"
+      },
+      {
+        "key": "meeting_failed",
+        "label": "Meeting-Auswertung fehlgeschlagen",
+        "description": "Wenn ein Meeting nicht ausgewertet werden konnte",
+        "group": "system"
+      },
+      {
         "key": "support_message",
         "label": "Support (Admin)",
         "description": "Wenn jemand dem Support schreibt",

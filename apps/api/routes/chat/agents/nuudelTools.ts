@@ -43,11 +43,6 @@ import {
 
 const log = createLogger('nuudelTools');
 
-export const NUUDEL_CREATE_TOOL = 'nuudel_umfrage_anlegen';
-export const NUUDEL_READ_TOOL = 'nuudel_umfrage_lesen';
-export const NUUDEL_EDIT_TOOL = 'nuudel_umfrage_bearbeiten';
-export const NUUDEL_DELETE_TOOL = 'nuudel_umfrage_loeschen';
-
 /**
  * Hin und zurück statt nur `Date.parse`: das nimmt „2026-02-30" an und macht
  * daraus den 2. März, und nuudel rollt einen unmöglichen Tag ebenso still

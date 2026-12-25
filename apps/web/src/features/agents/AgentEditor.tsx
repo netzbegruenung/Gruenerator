@@ -30,8 +30,8 @@ import { OptionToggle } from './OptionToggle';
 
 import PageContainer from '@/components/common/PageContainer';
 import { UnderlineTabs } from '@/components/common/UnderlineTabs';
-import { useNotebookCollections } from '@/features/auth/hooks/useProfileData';
 import { SYSTEM_NOTEBOOKS } from '@/features/notebook/config/notebooksConfig';
+import { useNotebookCollections } from '@/features/profile/hooks/useProfileData';
 
 // The same model set the chat composer offers, single-sourced from the catalog.
 const MODEL_OPTIONS = TEXT_MODELS.filter((m) => isModelEnabledByDefault(m.id));

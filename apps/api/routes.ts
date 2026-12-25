@@ -99,6 +99,7 @@ import { mountMcpServersContractRouter } from './routes/mcp/mcpServersContractRo
 import { createMcpAppsRouter } from './routes/mcp-apps/mcpAppsRouter.js';
 import mcpServerRouter from './routes/mcp-server/index.js';
 import { mountMediaImportContractRouter } from './routes/media/mediaImportContractRouter.js';
+import meetingAudioRouter from './routes/meetings/meetingAudioController.js';
 import meetingChatRouter from './routes/meetings/meetingChatController.js';
 import { mountMeetingsContractRouter } from './routes/meetings/meetingsContractRouter.js';
 import { mountMemoryContractRouter } from './routes/memory/memoryContractRouter.js';
@@ -715,6 +716,7 @@ export async function setupRoutes(app: Application): Promise<void> {
     (_req, _res, next) => next()
   );
   mountMeetingsContractRouter(app);
+  app.use('/api/meetings', meetingAudioRouter);
   app.use('/api/meetings', meetingChatRouter);
   // KI-Schnitt: queued here, analysed and cut by services/videoAi/videoAiWorker.ts.
   // Instance admins only for now (test phase); the web hides it via adminToolsGate.
@@ -793,6 +795,7 @@ export async function setupRoutes(app: Application): Promise<void> {
   // Resumable chat streams (reattach / cancel): auth, but no AI consent gate
   // and no generation limiter — a reconnect starts no new generation.
   app.use('/api/chat-service/streams', requireAuth, authenticatedReadLimiter);
+  app.use('/api/chat-service/elicitations', requireAuth, authenticatedReadLimiter);
   // Art.-9-Einwilligung, direkt hinter requireAuth: die Middleware liest
   // req.user und lässt anonyme Aufrufe durch (die 401 gehört requireAuth).
   app.use('/api/chat-graph', requireAiConsent);

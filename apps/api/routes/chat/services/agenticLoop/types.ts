@@ -7,6 +7,7 @@
  */
 import type { ChatGraphState } from '../../../../agents/langgraph/ChatGraph/types.js';
 import type { McpResultImage } from '../../../../services/mcp/UserMCPClient.js';
+import type { PersistedConfirmAction } from '@gruenerator/contracts';
 
 /**
  * One executed tool step, persisted on the assistant message as `toolCalls` and
@@ -33,6 +34,9 @@ export interface PersistedStep {
    *  Absent on legacy messages, split-mode turns (#5441), and after a
    *  citation clamp rewrote the text (offset drift protection). */
   textOffset?: number;
+  /** The confirm cards of the answer this step ran in. Added by `toToolSteps`
+   *  when a thread is read back, never persisted. */
+  turnCards?: Pick<PersistedConfirmAction, 'actionId' | 'status'>[];
 }
 
 /** Herkunft eines Konnektor-Werkzeugs, soweit die Freigabe sie unterscheidet. */
@@ -168,15 +172,6 @@ export interface LoopBudget {
   hardCapMs: number;
   /** Per tool-call execution timeout. */
   perCallTimeoutMs: number;
-}
-
-/** Per-turn counters for observability / cost telemetry. */
-export interface LoopTelemetry {
-  steps: number;
-  toolCalls: number;
-  failures: number;
-  /** True when the step/wall-clock budget forced the final answer. */
-  budgetHit: boolean;
 }
 
 export const DEFAULT_LOOP_BUDGET: LoopBudget = {

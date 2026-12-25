@@ -1,19 +1,4 @@
-import {
-  PiDotsThreeOutline,
-  PiFileText,
-  PiGlobe,
-  PiMagnifyingGlass,
-  PiMapPin,
-  PiMegaphone,
-  PiShareNetwork,
-  PiSparkle,
-  PiStar,
-  PiStarFill,
-  PiStorefront,
-} from 'react-icons/pi';
-
-import type { AgenturaCategoryKey, SkillCategory } from '@gruenerator/shared/agents';
-import type { IconType } from 'react-icons';
+import type { AgenturaCategoryKey } from '@gruenerator/shared/agents';
 
 /**
  * Web's icon layer over the shared shelf registry.
@@ -39,33 +24,3 @@ export {
   type AgenturaSort,
   type AgenturaType,
 } from '@gruenerator/shared/agents';
-
-/** Aisle sign icon per skill category. */
-export const SKILL_CATEGORY_ICONS: Record<SkillCategory, IconType> = {
-  presse: PiMegaphone,
-  social: PiShareNetwork,
-  dokumente: PiFileText,
-  recherche: PiMagnifyingGlass,
-  sonstiges: PiDotsThreeOutline,
-};
-
-/** Shelf sign icon per category. A `Record`, not a lookup with a fallback: a new
- *  shelf in the shared registry then fails to compile here until it has an icon. */
-export const AGENTURA_CATEGORY_ICONS: Record<AgenturaCategoryKey, IconType> = {
-  // `empfohlen` ist mobil-only (siehe Registry) und im Web nur ein Abschnitt.
-  // Der Eintrag bleibt trotzdem: der Record ist auf die Schlüssel-Union
-  // getippt, nicht auf die Plattform.
-  empfohlen: PiStar,
-  meine: PiSparkle,
-  landesverband: PiMapPin,
-  community: PiGlobe,
-  gruenerator: PiStorefront,
-  favoriten: PiStarFill,
-};
-
-/** Icon for a shelf's empty state — only the shelves that stay visible when
- *  empty carry `emptyText`, so the others never reach this map. */
-export const AGENTURA_EMPTY_ICONS: Partial<Record<AgenturaCategoryKey, IconType>> = {
-  meine: PiSparkle,
-  community: PiGlobe,
-};
