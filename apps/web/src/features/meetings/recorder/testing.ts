@@ -35,6 +35,12 @@ export class FakeMediaRecorder {
   start() {
     this.state = 'recording';
   }
+  pause() {
+    this.state = 'paused';
+  }
+  resume() {
+    this.state = 'recording';
+  }
   emit(text: string) {
     this.ondataavailable?.({ data: { size: text.length, text } });
   }
@@ -47,11 +53,12 @@ export class FakeMediaRecorder {
   }
 }
 
-let track = { live: false, onended: null as (() => void) | null };
+let track = { live: false, enabled: true, onended: null as (() => void) | null };
 let permission: Promise<void> = Promise.resolve();
 
 export const microphone = {
   isOn: () => track.live,
+  hears: () => track.live && track.enabled,
   unplug: () => {
     track.live = false;
     track.onended?.();
@@ -73,7 +80,7 @@ export function installFakeMicrophone(error: DOMException | null = null): void {
       getUserMedia: async () => {
         await permission;
         if (error) throw error;
-        const mine = { live: true, onended: null, stop: () => (mine.live = false) };
+        const mine = { live: true, enabled: true, onended: null, stop: () => (mine.live = false) };
         track = mine;
         return { getTracks: () => [mine], getAudioTracks: () => [mine] };
       },

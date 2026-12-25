@@ -1,8 +1,10 @@
 import { Button, ProgressBar, useConfirm } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { type ReactNode } from 'react';
+import { useNavigate } from 'react-router-dom';
 
-import { formatElapsed } from '../../transkription/hooks/useElapsedTime';
+import { formatPosition } from '../formatMeeting';
+import { evaluationPath } from '../paths';
 import { discardLocalCopy, type LocalRecording } from '../recorder/localRecordings';
 import {
   forgetSubmission,
@@ -61,6 +63,7 @@ function Row({
 /** What is still on this device: uploads on their way and recordings nobody evaluated yet. */
 export function PendingRecordings() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const confirm = useConfirm();
   const submissions = useSubmissions((store) => store.byId);
   const { data: meetings, isPending } = useMeetings('');
@@ -109,9 +112,10 @@ export function PendingRecordings() {
             key={submission.id}
             name={submission.file?.name}
             submission={submission}
-            onSend={() =>
-              submission.file && void submitUpload(queryClient, submission.file, submission.id)
-            }
+            onSend={() => {
+              if (submission.file) void submitUpload(queryClient, submission.id, submission.file);
+              void navigate(evaluationPath(submission.id));
+            }}
             // The file itself stays where the person has it.
             onDelete={() => forgetSubmission(submission.id)}
           />
@@ -119,13 +123,14 @@ export function PendingRecordings() {
         {recordings.map((recording) => (
           <Row
             key={recording.id}
-            name={`${formatStart(recording.startedAt)}, ${formatElapsed(Math.floor(recording.seconds))}`}
+            name={`${formatStart(recording.startedAt)}, ${formatPosition(recording.seconds)}`}
             submission={submissions[recording.id]}
-            onSend={() =>
-              void submitRecording(queryClient, recording).finally(() =>
+            onSend={() => {
+              void submitRecording(queryClient, recording.id, async () => recording).finally(() =>
                 queryClient.invalidateQueries({ queryKey: LOCAL_RECORDINGS_KEY })
-              )
-            }
+              );
+              void navigate(evaluationPath(recording.id));
+            }}
             onDelete={() => void remove(recording)}
           />
         ))}

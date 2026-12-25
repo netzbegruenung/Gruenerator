@@ -62,9 +62,9 @@ describe('discardMeetingsBeforeSignOut', () => {
     onDisk = ['a'];
     running = 'r';
     ask.mockResolvedValue(false);
-    useMeetingStore.setState({ finishedId: 'b', isSigningOut: false });
+    useMeetingStore.setState({ finishedId: 'b', isDiscarding: false });
     expect(await discardMeetingsBeforeSignOut()).toBe(false);
-    expect(useMeetingStore.getState()).toMatchObject({ finishedId: 'b', isSigningOut: false });
+    expect(useMeetingStore.getState()).toMatchObject({ finishedId: 'b', isDiscarding: false });
     expect(running).toBe('r');
     expect(discarded()).toEqual([]);
   });
@@ -73,8 +73,8 @@ describe('discardMeetingsBeforeSignOut', () => {
     running = 'r';
     useMeetingStore.setState({ phase: 'recording', id: 'r' });
     const evaluated: unknown[] = [];
-    const unsubscribe = useMeetingStore.subscribe(({ finishedId, isSigningOut }) => {
-      if (finishedId && !isSigningOut) evaluated.push(finishedId);
+    const unsubscribe = useMeetingStore.subscribe(({ finishedId, isDiscarding }) => {
+      if (finishedId && !isDiscarding) evaluated.push(finishedId);
     });
     // The page hears of the stop while the recording is being deleted.
     const native = invoke.getMockImplementation()!;

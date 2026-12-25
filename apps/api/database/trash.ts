@@ -26,6 +26,7 @@ import { customPrompts } from './schema/generators.js';
 import { groups } from './schema/groups.js';
 import { userKnowledge } from './schema/knowledge.js';
 import { sharedMedia } from './schema/media.js';
+import { meetings } from './schema/meetings.js';
 import { podcasts } from './schema/podcasts.js';
 import { recurring_tasks } from './schema/recurringTasks.js';
 import { reisekostenAbrechnungen } from './schema/reisekosten.js';
@@ -57,6 +58,7 @@ export const TRASHABLE_TABLES = {
   reisekosten_abrechnungen: reisekostenAbrechnungen,
   explainables,
   podcasts,
+  meetings,
   studio_assets: studioAssets,
 } as const;
 

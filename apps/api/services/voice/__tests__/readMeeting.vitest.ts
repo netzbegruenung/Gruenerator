@@ -6,13 +6,20 @@ import { type AiObjectCall } from '../../ai/generate.js';
 const aiObject = vi.hoisted(() => vi.fn());
 vi.mock('../../ai/generate.js', () => ({ aiObject, aiText: vi.fn() }));
 
-const { readMeeting, splitTranscript } = await import('../transcriptReader.js');
+const { readMeeting } = await import('../transcriptReader.js');
 const { AI_LANES } = await import('../../ai/lanes.js');
 const { TRANSCRIPTION_CHAIN } = await import('../../transcription/providerPolicy.js');
 
 type Call = AiObjectCall<unknown>;
 const isSection = (call: Call) => call.prompt?.includes('<abschnitt>') ?? false;
-const text = 'Karin Albers: Das sehe ich genauso.\n\n'.repeat(450);
+const said = (count: number) =>
+  Array.from({ length: count }, (_, i) => ({
+    start: i * 5,
+    speaker: 'Karin Albers',
+    text: 'Das sehe ich genauso.',
+  }));
+/** Two sections. */
+const long = said(400);
 
 /** Answers like the model would: through the call's own validator. */
 function answer(section: (n: number) => unknown, total: unknown = overall) {
@@ -43,23 +50,28 @@ beforeEach(() => {
 describe('readMeeting', () => {
   it('marks every call as confidential, so rejected answers stay out of the log', async () => {
     answer(() => section({}));
-    await readMeeting(text);
+    await readMeeting(long);
     expect(aiObject.mock.calls.length).toBeGreaterThan(1);
     for (const [call] of aiObject.mock.calls) expect(call.isConfidential).toBe(true);
   });
 
   it('collects decisions and tasks of every section in order', async () => {
-    expect(splitTranscript(text)).toHaveLength(2);
     answer((n) =>
       section({
         verlauf: `- Verlauf ${n}`,
-        beschluesse: [`Beschluss ${n}`],
-        aufgaben: [{ text: `Aufgabe ${n}`, person: 'Jonas' }],
+        beschluesse: [{ text: `Beschluss ${n}`, stelle: n }],
+        aufgaben: [{ text: `Aufgabe ${n}`, person: 'Jonas', sicher: n === 1, stelle: n * 100 }],
       })
     );
-    const result = await readMeeting(text);
-    expect(result.decisions).toEqual([{ text: 'Beschluss 1' }, { text: 'Beschluss 2' }]);
-    expect(result.tasks.map((t) => t.text)).toEqual(['Aufgabe 1', 'Aufgabe 2']);
+    const result = await readMeeting(long);
+    expect(result.decisions).toEqual([
+      { text: 'Beschluss 1', at: 0 },
+      { text: 'Beschluss 2', at: 5 },
+    ]);
+    expect(result.tasks).toEqual([
+      { text: 'Aufgabe 1', person: 'Jonas', unsure: false, at: 495 },
+      { text: 'Aufgabe 2', person: 'Jonas', unsure: true, at: 995 },
+    ]);
     expect(result).toMatchObject({
       title: 'Fraktion',
       summary: 'Es ging um den Haushalt.',
@@ -73,14 +85,14 @@ describe('readMeeting', () => {
   it('lists a task repeated in two sections once', async () => {
     answer(() =>
       section({
-        beschluesse: ['Antrag angenommen'],
+        beschluesse: [{ text: 'Antrag angenommen', stelle: 1 }],
         aufgaben: [
           { text: 'Raum buchen', person: 'Mira' },
           { text: 'Raum buchen', person: 'Jonas' },
         ],
       })
     );
-    const { tasks, decisions } = await readMeeting(text);
+    const { tasks, decisions } = await readMeeting(long);
     expect(tasks.map((t) => t.person)).toEqual(['Mira', 'Jonas']);
     expect(decisions).toHaveLength(1);
   });
@@ -91,10 +103,27 @@ describe('readMeeting', () => {
         aufgaben: [{ text: 'A', person: ' ' }, { text: 'B' }, { text: ' ', person: 'Mira' }],
       })
     );
-    expect((await readMeeting('kurz')).tasks).toEqual([
+    expect((await readMeeting(said(3))).tasks).toMatchObject([
       { text: 'A', person: null },
       { text: 'B', person: null },
     ]);
+  });
+
+  it('has no spot where the model names a contribution that does not exist', async () => {
+    answer(() =>
+      section({
+        beschluesse: [{ text: 'A', stelle: 99 }, { text: 'B', stelle: 0 }, { text: 'C' }],
+      })
+    );
+    expect((await readMeeting(said(3))).decisions.map((d) => d.at)).toEqual([null, null, null]);
+  });
+
+  it('numbers the contributions for the model', async () => {
+    answer(() => section({}));
+    await readMeeting(said(2));
+    expect((aiObject.mock.calls[0]?.[0] as Call).prompt).toContain(
+      '[2] Karin Albers: Das sehe ich genauso.'
+    );
   });
 
   it('stops at what one board export can write', async () => {
@@ -103,12 +132,12 @@ describe('readMeeting', () => {
         aufgaben: Array.from({ length: 130 }, (_, i) => ({ text: `A${i}`, person: null })),
       })
     );
-    expect((await readMeeting('kurz')).tasks).toHaveLength(MEETING_TASKS_MAX);
+    expect((await readMeeting(said(3))).tasks).toHaveLength(MEETING_TASKS_MAX);
   });
 
   it('fails as a whole when one section cannot be read', async () => {
     answer((n) => (n === 2 ? 'kein Objekt' : section({})));
-    await expect(readMeeting(text)).rejects.toThrow();
+    await expect(readMeeting(long)).rejects.toThrow();
   });
 });
 

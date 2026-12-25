@@ -1,4 +1,4 @@
-import { type ExportMeetingBody } from '@gruenerator/contracts';
+import { type ExportMeetingBody, type Meeting } from '@gruenerator/contracts';
 import {
   announce,
   Button,
@@ -14,18 +14,19 @@ import { messageOf, useExportBoards, useExportTasks } from '../useMeetings';
 
 import { plainButton, primaryButton } from './buttons';
 import { ErrorText } from './ErrorText';
+import { UnreviewedHint } from './UnreviewedHint';
 
 export function ExportDialog({
-  meetingId,
+  meeting,
   count,
   onClose,
 }: {
-  meetingId: string;
+  meeting: Meeting;
   count: number;
   onClose: () => void;
 }) {
-  const boards = useExportBoards(meetingId);
-  const exporting = useExportTasks(meetingId);
+  const boards = useExportBoards(meeting.id);
+  const exporting = useExportTasks(meeting.id);
   const { data: result, variables: last, isPending, error } = exporting;
   const run = (body: ExportMeetingBody) =>
     exporting.mutate(body, {
@@ -50,6 +51,7 @@ export function ExportDialog({
         description="Aus jeder Aufgabe wird eine Karte."
         className="sm:max-w-[440px]"
       >
+        <UnreviewedHint meeting={meeting} />
         {isPending ? (
           <WidgetNote>Aufgaben werden exportiert …</WidgetNote>
         ) : last && question ? (

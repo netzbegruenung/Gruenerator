@@ -1,26 +1,26 @@
 import { Dialog, DialogFrame } from '@gruenerator/ui';
 import { useRef } from 'react';
+import { Navigate } from 'react-router-dom';
 
-import { useMeetingStore } from '../../desktop/stores/meetingStore';
-import { useBrowserRecorder } from '../recorder/browserRecorder';
+import { RECORDING_PATH } from '../paths';
 import { useMacRecorder } from '../recorder/useLocalRecordings';
+import { useRunningRecording } from '../recorder/useRunningRecording';
 
 import { BrowserRecordPanel } from './BrowserRecordPanel';
 import { MacRecordPanel } from './MacRecordPanel';
 
-/** Mounted anew for every opening, so the consent is never still ticked. Closing it stops nothing. */
+/** Mounted anew for every opening, so the consent is never still ticked. */
 export function RecordDialog({ onClose }: { onClose: () => void }) {
   const consentRef = useRef<HTMLButtonElement>(null);
   const hasMacRecorder = useMacRecorder();
-  const isMacIdle = useMeetingStore((store) => store.phase === 'idle');
-  const isBrowserIdle = useBrowserRecorder((store) => store.phase !== 'recording');
+  const isRunning = useRunningRecording() !== null;
+  if (isRunning) return <Navigate to={RECORDING_PATH} replace />;
   if (hasMacRecorder === null) return null;
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogFrame
         title="Meeting aufnehmen"
         description="Danach bekommst du Zusammenfassung, Beschlüsse und Aufgaben."
-        hideDescription={!isMacIdle || !isBrowserIdle}
         className="sm:max-w-[440px]"
         initialFocus={consentRef}
       >

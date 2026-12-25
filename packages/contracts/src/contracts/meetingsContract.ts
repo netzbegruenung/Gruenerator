@@ -14,6 +14,8 @@ import {
   meetingErrorSchema,
   meetingListItemSchema,
   meetingProtokollBodySchema,
+  meetingReviewChangeSchema,
+  meetingReviewStateSchema,
   meetingSchema,
   meetingShareKindSchema,
   meetingSharesSchema,
@@ -59,7 +61,7 @@ export const meetingsContract = c.router(
       responses: { 200: z.object({ title: z.string() }), 404: meetingErrorSchema },
       summary: 'Rename an own meeting',
     },
-    /** Only for a failed analysis: a failed transcription needs the audio again. */
+    /** Needs the transcript or audio that is still there. */
     retry: {
       method: 'POST',
       path: '/api/meetings/:id/retry',
@@ -70,7 +72,28 @@ export const meetingsContract = c.router(
         404: meetingErrorSchema,
         409: meetingErrorSchema,
       },
-      summary: 'Repeat a failed analysis',
+      summary: 'Repeat a failed evaluation',
+    },
+    review: {
+      method: 'PATCH',
+      path: '/api/meetings/:id/review',
+      pathParams: idParams,
+      body: meetingReviewChangeSchema,
+      responses: {
+        200: meetingReviewStateSchema,
+        404: meetingErrorSchema,
+        409: meetingErrorSchema,
+      },
+      summary: 'Correct one thing in an own evaluation',
+    },
+    /** Ends the review and deletes the audio. */
+    accept: {
+      method: 'POST',
+      path: '/api/meetings/:id/accept',
+      pathParams: idParams,
+      body: c.noBody(),
+      responses: { 200: z.object({ success: z.literal(true) }), 404: meetingErrorSchema },
+      summary: 'Mark an own meeting as reviewed',
     },
     remove: {
       method: 'DELETE',
