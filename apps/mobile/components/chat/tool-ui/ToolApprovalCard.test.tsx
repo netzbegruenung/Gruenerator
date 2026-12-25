@@ -15,6 +15,10 @@ jest.mock('@gruenerator/chat', () => ({
         ? 'Immer erlaubt'
         : 'Erlaubt',
   formatNamespacedToolLabel: () => 'Datei teilen',
+  internalApprovalDisplay: (toolName: string) =>
+    toolName === 'terminumfrage_teilen'
+      ? { title: 'Terminumfrage teilen', description: 'Alle mit dem Link können antworten.' }
+      : null,
   isApprovalDecided: (approval: { approved?: boolean; resolution?: string }) =>
     approval.approved !== undefined || approval.resolution !== undefined,
   TOOL_APPROVAL_OPTIONS: [
@@ -48,6 +52,21 @@ const renderCard = async (
 };
 
 describe('ToolApprovalCard', () => {
+  it('names an own tool and says what it does', async () => {
+    await render(
+      <ToolApprovalCard
+        toolName="terminumfrage_teilen"
+        args={{}}
+        approval={{ id: 'call-1' }}
+        respondToApproval={jest.fn()}
+        theme={lightTheme}
+      />
+    );
+
+    expect(screen.getByText('Terminumfrage teilen ausführen?')).toBeTruthy();
+    expect(screen.getByText('Alle mit dem Link können antworten.')).toBeTruthy();
+  });
+
   it('shows the service warning, all decisions, and expandable arguments', async () => {
     await renderCard();
 
