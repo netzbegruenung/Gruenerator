@@ -66,7 +66,9 @@ export async function markAiExport(
   { state }: { state: Record<string, unknown> }
 ): Promise<string> {
   const images = new Set<string>();
-  collectImages(state, images);
+  // On a colour background the freeform page keeps its photo in state, hidden.
+  const hidesPhoto = state.backgroundMode === 'color';
+  collectImages(hidesPhoto ? { ...state, currentImageSrc: null } : state, images);
   if (images.size === 0) return dataUrl;
   try {
     const marked = await Promise.all([...images].map(carriesAiMarker));

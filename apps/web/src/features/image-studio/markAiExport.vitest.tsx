@@ -68,6 +68,14 @@ describe('markAiExport', () => {
     expect(await markAiExport(EXPORT, { state })).toBe(EXPORT);
   });
 
+  it('ignores the photo a colour background hides', async () => {
+    originals.set('/api/share/painted3/preview', PAINTED);
+    const state = { backgroundMode: 'color', currentImageSrc: share('painted3') };
+    expect(await markAiExport(EXPORT, { state })).toBe(EXPORT);
+    const shown = await markAiExport(EXPORT, { state: { ...state, backgroundMode: 'image' } });
+    expect(hasAiMarker(decode(shown))).toBe(true);
+  });
+
   it('exports unmarked when the original is not readable, and asks again next time', async () => {
     const state = { imageSrc: share('late1') };
     expect(await markAiExport(EXPORT, { state })).toBe(EXPORT);
