@@ -18,7 +18,7 @@ import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.j
 import type { NotebookCollection } from '../../../database/services/NotebookQdrantHelper.js';
 import type { DocumentChunkItem } from '../../../services/document-services/DocumentSearchService/types.js';
 import type { StatsNlp } from '../../../services/notebook/sourceStats.js';
-import type { NotebookAccess } from '../../notebook/notebookAccess.js';
+import type { NotebookAccess } from '../../../services/notebook/notebookAccess.js';
 import type { SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
 import type { SSEWriter } from '../services/sseHelpers.js';
 

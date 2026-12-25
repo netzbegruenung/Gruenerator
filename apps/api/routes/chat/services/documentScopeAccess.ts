@@ -18,9 +18,9 @@
 import { type NotebookQdrantHelper } from '../../../database/services/NotebookQdrantHelper.js';
 import { type PostgresService } from '../../../database/services/PostgresService.js';
 import { projectSharedContentIdsSql } from '../../../services/groups/projectSharedContent.js';
+import { type NotebookAccess } from '../../../services/notebook/notebookAccess.js';
 import { resolveSourceInNotebook } from '../../../services/notebook/notebookSources.js';
 import { createLogger } from '../../../utils/logger.js';
-import { type NotebookAccess } from '../../notebook/notebookAccess.js';
 
 const log = createLogger('DocumentScopeAccess');
 
@@ -51,7 +51,7 @@ async function defaultDeps(): Promise<DocumentScopeAccessDeps> {
     await Promise.all([
       import('../../../database/services/PostgresService.js'),
       import('../../../database/services/NotebookQdrantHelper.js'),
-      import('../../notebook/notebookAccess.js'),
+      import('../../../services/notebook/notebookAccess.js'),
     ]);
   return {
     db: getPostgresInstance(),

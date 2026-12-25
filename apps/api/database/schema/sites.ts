@@ -4,6 +4,9 @@ import {
   type SiteImageFocus,
   type SitePostStatus,
   type SiteTermKind,
+  type SiteDomainOrderProblem,
+  type SiteDomainRenewalStatus,
+  type SiteDomainOrderStatus,
   type SiteDomainProblem,
   type SiteDomainStatus,
   type SiteLanguageVersionStatus,
@@ -247,6 +250,44 @@ export const chatbotUsageDaily = pgTable(
     index('chatbot_usage_owner_day').on(t.owner_user_id, t.day),
   ]
 );
+
+/** Domain kaufen: eine Zeile je Kauf (`services/sites/domainOrders.ts`). */
+export const siteDomainOrders = pgTable('site_domain_orders', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  site_id: uuid('site_id'),
+  profile_id: uuid('profile_id'),
+  domain: text('domain').notNull(),
+  status: text('status').$type<SiteDomainOrderStatus>().notNull().default('awaiting_payment'),
+  problem: text('problem').$type<SiteDomainOrderProblem>(),
+  price_cents: integer('price_cents').notNull(),
+  autodns_contact_id: text('autodns_contact_id').notNull(),
+  mollie_payment_id: text('mollie_payment_id'),
+  checkout_url: text('checkout_url'),
+  error_detail: text('error_detail'),
+  expires_at: timestamp('expires_at', { withTimezone: true }),
+  registration_started_at: timestamp('registration_started_at', { withTimezone: true }),
+  refunded_at: timestamp('refunded_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type SiteDomainOrderRow = InferSelectModel<typeof siteDomainOrders>;
+
+export const siteDomainRenewals = pgTable('site_domain_renewals', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  order_id: uuid('order_id').notNull(),
+  period_end: timestamp('period_end', { withTimezone: true }).notNull(),
+  pay_until: timestamp('pay_until', { withTimezone: true }).notNull(),
+  status: text('status').$type<SiteDomainRenewalStatus>().notNull().default('due'),
+  price_cents: integer('price_cents').notNull(),
+  mollie_payment_id: text('mollie_payment_id'),
+  reminded_at: timestamp('reminded_at', { withTimezone: true }),
+  refunded_at: timestamp('refunded_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export type SiteDomainRenewalRow = InferSelectModel<typeof siteDomainRenewals>;
 
 /** `{ <hash of the German text>: … }`; `manual` marks a correction by a person. */
 export type SiteTranslations = Record<string, { text: string; manual: boolean }>;

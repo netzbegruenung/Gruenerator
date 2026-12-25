@@ -101,6 +101,7 @@ import {
   startCustomHostRefresh,
 } from './services/sites/customDomainHosts.js';
 import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
+import { startDomainOrderSync } from './services/sites/domainOrders.js';
 import { publicSiteLanguages } from './services/sites/languages/languageVersions.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
 import { loadSitePreview } from './services/sites/sitePreview.js';
@@ -161,6 +162,7 @@ if (skipCluster) {
   startSharepicQualitySweeper();
   startPushDeviceSweeper();
   startCustomDomainCheck();
+  startDomainOrderSync();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();
@@ -250,6 +252,7 @@ if (skipCluster) {
   startSharepicQualitySweeper();
   startPushDeviceSweeper();
   startCustomDomainCheck();
+  startDomainOrderSync();
   startNotificationCleanup();
   startDeepResearchCleanup();
   startModelLatencyCleanup();

@@ -30,6 +30,7 @@ import {
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { getQdrantDocumentService } from '../../services/document-services/DocumentSearchService/index.js';
+import { checkNotebookAccess } from '../../services/notebook/notebookAccess.js';
 import {
   filterNotebookDocs,
   loadNotebookDocs,
@@ -55,7 +56,6 @@ import { priorityBoost } from '../../services/search/priority.js';
 import { isoDateAtPrecision } from '../../services/search/recency.js';
 import { collapseAliasDuplicates } from '../chat/agents/directSearchExecutors.js';
 import { formatRelevance } from '../chat/agents/searchFormatting.js';
-import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import type { QdrantFilter } from '../../database/services/QdrantService/types.js';
 

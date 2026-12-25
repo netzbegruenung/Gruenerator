@@ -149,6 +149,7 @@ import { mountSharepicMailContractRouter } from './routes/sharepicMail/sharepicM
 import { mountSheetsContractRouter } from './routes/sheets/sheetsContractRouter.js';
 import { mountChatbotsContractRouter } from './routes/sites/chatbotsContractRouter.js';
 import { mountSiteBlogContractRouter } from './routes/sites/siteBlogContractRouter.js';
+import { molliePaymentWebhookHandler } from './routes/sites/public/molliePaymentWebhook.js';
 import { mountSitesContractRouter } from './routes/sites/sitesContractRouter.js';
 import { mountSkillPromptContractRouter } from './routes/skills/skillPromptContractRouter.js';
 import { mountSkillVisibilityContractRouter } from './routes/skills/skillVisibilityContractRouter.js';
@@ -200,6 +201,7 @@ import { mountWrappedContractRouter } from './routes/wrapped/wrappedContractRout
 import { runWithLazyModelCostPolicy } from './services/ai/modelCostPolicy.js';
 import { parseAppBundle, recordAppBundleUse } from './services/appBundles/appBundleUsage.js';
 import { SCHEDULE_POLLS_ADMIN_ONLY } from './services/schedulePolls/adminOnlyGate.js';
+import { MOLLIE_WEBHOOK_PATH } from './services/sites/domainOrders.js';
 import * as tusServiceModule from './services/subtitler/tusService.js';
 import { requireSitesAccess } from './services/user/sitesEntitlement.js';
 import { WRAPPED_ADMIN_ONLY } from './services/wrapped/adminOnlyGate.js';
@@ -1337,6 +1339,8 @@ export async function setupRoutes(app: Application): Promise<void> {
   // The Chatbots of a person; each route gates itself (`mayUseChatbots`, 404 without).
   app.use('/api/chatbots', standardMutationLimiter, requireAuth);
   mountChatbotsContractRouter(app);
+  // Mollie reports domain payments here; no auth, the state is read back from Mollie.
+  app.post(MOLLIE_WEBHOOK_PATH, publicReadLimiter, molliePaymentWebhookHandler);
   app.use('/api/flux/green-edit', aiGenerationLimiter, fluxImageEditingRoute);
   // ts-rest contract router for image editing (multi-reference). requireAuth +
   // limiter run at the prefix because createExpressEndpoints registers

@@ -21,6 +21,7 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { aiText } from '../../services/ai/generate.js';
 import { ECO_ROUTE } from '../../services/ai/tierRoutes.js';
+import { checkBoardAccess } from '../../services/boards/boardAccess.js';
 import {
   BOARD_GENERATION_PROMPT,
   createBoardDocument,
@@ -46,8 +47,6 @@ import { logContractValidationError } from '../../utils/contractValidationLogger
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 import { ensureDocChatThread } from '../chat/services/threadPersistenceService.js';
-
-import { checkBoardAccess } from './boardAccess.js';
 
 import type { Application } from 'express';
 

@@ -5,10 +5,7 @@
  */
 import { type SiteChatbotVoice } from '@gruenerator/contracts';
 
-import {
-  embedUntrusted,
-  withInstructionHierarchy,
-} from '../../../routes/chat/services/untrustedContent.js';
+import { embedUntrusted, withInstructionHierarchy } from '../../ai/untrustedContent.js';
 
 export interface BotPersona {
   botName: string;

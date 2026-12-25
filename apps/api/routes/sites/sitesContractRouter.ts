@@ -18,6 +18,7 @@
  *   GET    /api/sites/:id/members, PUT|DELETE /api/sites/:id/members/:userId
  *   GET    /api/sites/:id/groups, PUT|DELETE /api/sites/:id/groups/:groupId
  *   GET|PUT|DELETE /api/sites/:id/domain, POST /api/sites/:id/domain/check
+ *   GET /api/sites/:id/domain/purchase, POST /api/sites/:id/domain/offers|order
  *   POST   /api/sites/generate (SSE, see siteGenerationRoute.ts)
  *
  * Authentication: routes.ts applies requireAuth for /api/sites before this
@@ -27,6 +28,8 @@
 import {
   checkSiteHandle,
   SITE_DOMAIN_MESSAGES,
+  SITE_DOMAIN_ORDER_MESSAGES,
+  splitDomainLabel,
   SITES_PER_ACCOUNT_MAX,
   type SiteRole,
   sitesContract,
@@ -57,6 +60,14 @@ import {
   removeSiteDomain,
   setSiteDomain,
 } from '../../services/sites/customDomains.js';
+import {
+  domainAuthCode,
+  getDomainPurchase,
+  offerDomains,
+  placeDomainOrder,
+  renewDomain,
+  siteHandle,
+} from '../../services/sites/domainOrders.js';
 import {
   listSiteLanguages,
   refreshSiteTranslations,
@@ -937,6 +948,25 @@ export const sitesContractRouter = s.router(sitesContract, {
       if (!userId) return UNAUTHENTICATED;
       const access = await requireSiteRole(params.id, userId, 'admin');
       if (typeof access === 'string') return denied(access);
+      // A domain bought through us is managed by us (we own the zone): disconnecting it would
+      // leave a new verification token behind that the zone never gets. Move it away with the
+      // auth code instead.
+      const current = await getSiteDomain(params.id);
+      const purchase = await getDomainPurchase(params.id, userId);
+      const managed =
+        current.domain !== null &&
+        purchase.order !== null &&
+        ['paid', 'registering', 'active'].includes(purchase.order.status) &&
+        purchase.order.domain === current.domain.hostname;
+      if (managed) {
+        return {
+          status: 409 as const,
+          body: {
+            error:
+              'Diese Domain wurde über uns gekauft und wird von uns verwaltet. Zum Umzug zu einem anderen Anbieter nutze den Umzugscode.',
+          },
+        };
+      }
       if (!(await removeSiteDomain(params.id))) {
         return { status: 404 as const, body: { error: 'Keine Domain verbunden' } };
       }
@@ -991,6 +1021,115 @@ export const sitesContractRouter = s.router(sitesContract, {
     } catch (error) {
       log.error('Error removing site chatbot:', error);
       return { status: 500 as const, body: { error: 'Fehler beim Entfernen des Chatbots' } };
+    }
+  },
+
+  getSiteDomainPurchase: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      return { status: 200 as const, body: await getDomainPurchase(params.id, userId) };
+    } catch (error) {
+      log.error('Error loading domain purchase:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Laden der Bestellung' } };
+    }
+  },
+
+  searchSiteDomainOffers: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const label = splitDomainLabel(body.name);
+      if (!label) {
+        return { status: 400 as const, body: { error: SITE_DOMAIN_ORDER_MESSAGES.invalid } };
+      }
+      const result = await offerDomains(userId, label, await resolvePublishLocale(access));
+      if (result.ok) return { status: 200 as const, body: { offers: result.offers } };
+      const error = SITE_DOMAIN_ORDER_MESSAGES[result.reason];
+      if (result.reason === 'invalid') return { status: 400 as const, body: { error } };
+      return { status: 503 as const, body: { error } };
+    } catch (error) {
+      log.error('Error searching domains:', error);
+      return { status: 500 as const, body: { error: 'Fehler bei der Domainsuche' } };
+    }
+  },
+
+  orderSiteDomain: async ({ req, params, body }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const handle = await siteHandle(params.id);
+      if (!handle) return denied('not_found');
+      const result = await placeDomainOrder({
+        siteId: params.id,
+        siteHandle: handle,
+        userId,
+        domain: body.domain,
+        owner: body.owner,
+      });
+      if (result.ok) {
+        return {
+          status: 200 as const,
+          body: { order: result.order, checkout_url: result.checkoutUrl },
+        };
+      }
+      const error = SITE_DOMAIN_ORDER_MESSAGES[result.reason];
+      if (result.reason === 'invalid' || result.reason === 'own') {
+        return { status: 400 as const, body: { error } };
+      }
+      if (
+        result.reason === 'disabled' ||
+        result.reason === 'registrar_unavailable' ||
+        result.reason === 'payment_unavailable'
+      ) {
+        return { status: 503 as const, body: { error } };
+      }
+      return { status: 409 as const, body: { error } };
+    } catch (error) {
+      log.error('Error ordering domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Bestellen der Domain' } };
+    }
+  },
+
+  renewSiteDomain: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const result = await renewDomain(params.id);
+      if (result.ok) return { status: 200 as const, body: { checkout_url: result.checkoutUrl } };
+      const error = SITE_DOMAIN_ORDER_MESSAGES[result.reason];
+      if (result.reason === 'disabled' || result.reason === 'payment_unavailable') {
+        return { status: 503 as const, body: { error } };
+      }
+      return { status: 409 as const, body: { error } };
+    } catch (error) {
+      log.error('Error renewing domain:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Verlängern der Domain' } };
+    }
+  },
+
+  getSiteDomainAuthCode: async ({ req, params }) => {
+    try {
+      const userId = getUserId(req);
+      if (!userId) return UNAUTHENTICATED;
+      const access = await requireSiteRole(params.id, userId, 'admin');
+      if (typeof access === 'string') return denied(access);
+      const result = await domainAuthCode(params.id);
+      if (result.ok) return { status: 200 as const, body: { auth_code: result.authCode } };
+      const error = SITE_DOMAIN_ORDER_MESSAGES[result.reason];
+      if (result.reason === 'no_domain') return { status: 409 as const, body: { error } };
+      return { status: 503 as const, body: { error } };
+    } catch (error) {
+      log.error('Error creating domain auth code:', error);
+      return { status: 500 as const, body: { error: 'Fehler beim Abrufen des Umzugscodes' } };
     }
   },
 });

@@ -17,7 +17,7 @@ export function MeetingsTabs({ current }: { current: string }) {
       tabs={TABS}
       value={current}
       onChange={(path) => void navigate(path)}
-      className="mb-4"
+      className="mb-6 overflow-y-hidden [&>button]:min-h-11 [&>button]:pb-0 [&>button]:text-widget [&>button]:font-normal"
     />
   );
 }
