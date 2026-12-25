@@ -281,7 +281,7 @@ describe('the list', () => {
     server.use(http.get(API, () => HttpResponse.json({ polls: [row] })));
     const { container } = await mount('/meetings/termine');
     expect(
-      await screen.findByRole('link', { name: /Vorstand im Januar.*1 Antwort/ })
+      await screen.findByRole('link', { name: /Vorstand im Januar.*1\sAntwort/ })
     ).toHaveAttribute('href', `/termine/${TOKEN}`);
     expect(screen.getByRole('link', { name: 'Neue Terminumfrage' })).toHaveAttribute(
       'href',
