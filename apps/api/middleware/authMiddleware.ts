@@ -30,6 +30,7 @@ import { isAdminByEmail } from '../utils/adminEmails.js';
 import { BRAND } from '../utils/domainUtils.js';
 import { createLogger } from '../utils/logger.js';
 import { captureAuthIssue } from '../utils/observability/captureAuthIssue.js';
+import { redactLinkTokens } from '../utils/redactLinkTokens.js';
 import { UserId, type UserId as UserIdBrand } from '../utils/types/branded.js';
 
 import { type AuthenticatedRequest } from './types.js';
@@ -631,7 +632,11 @@ function maybeLogOptionalDegraded(req: Request, tokenPrefix?: string): void {
   const last = lastResolveNullLogAt.get(`opt:${key}`) ?? 0;
   if (now - last < RESOLVE_NULL_DEBOUNCE_MS) return;
   lastResolveNullLogAt.set(`opt:${key}`, now);
-  log.info('[Session] optional-auth-degraded path=%s token=%s', path, tokenPrefix ?? '-');
+  log.info(
+    '[Session] optional-auth-degraded path=%s token=%s',
+    redactLinkTokens(path),
+    tokenPrefix ?? '-'
+  );
   const cutoff = now - RESOLVE_NULL_DEBOUNCE_MS * 2;
   for (const [k, t] of lastResolveNullLogAt) {
     if (t < cutoff) lastResolveNullLogAt.delete(k);

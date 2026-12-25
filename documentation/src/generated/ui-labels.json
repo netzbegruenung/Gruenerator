@@ -273,6 +273,11 @@
     "subtitle": "Recherche im Netz",
     "path": "/suche"
   },
+  "catalog.tool-terminumfragen": {
+    "title": "Terminumfragen",
+    "subtitle": "Termine vorschlagen und herausfinden, wann alle können",
+    "path": "/meetings/termine"
+  },
   "catalog.tool-transkription": {
     "title": "Transkription",
     "subtitle": "Audio mit KI verschriftlichen",

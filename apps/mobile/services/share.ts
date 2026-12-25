@@ -73,6 +73,7 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   xlsx: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
   xls: 'application/vnd.ms-excel',
   csv: 'text/csv',
+  ics: 'text/calendar',
   json: 'application/json',
   txt: 'text/plain',
   md: 'text/markdown',
@@ -95,6 +96,7 @@ const UTI_BY_MIME: Record<string, string> = {
   'image/jpeg': 'public.jpeg',
   'application/pdf': 'com.adobe.pdf',
   'application/zip': 'public.zip-archive',
+  'text/calendar': 'com.apple.ical.ics',
   'video/mp4': 'public.mpeg-4',
 };
 

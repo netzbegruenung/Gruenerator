@@ -656,6 +656,29 @@ const Datenschutz = () => {
         Seite, bis Du es dort austrägst. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
+      <h3 id="terminumfragen">Terminumfragen</h3>
+      <p>
+        Legst Du eine Terminumfrage an, speichert der GRÜNERATOR auf eigenen Servern Titel, Termine,
+        Ort und Notiz sowie die Antworten der Eingeladenen. Wer mit Konto antwortet, erscheint mit
+        dem Profilnamen; alle, die die Umfrage mit einem Konto öffnen, sehen, wer wann kann.
+        Erlaubst Du Antworten ohne Konto, geben Gäste einen Namen an. Gäste sehen Deinen Namen und
+        Zahlen, aber nicht, wer geantwortet hat.
+      </p>
+      <p>
+        Damit Gäste ihre Antwort später ändern können, setzt der GRÜNERATOR nach dem Antworten ein
+        technisch notwendiges Cookie („gruenerator_poll_answer“) mit einem zufälligen Schlüssel. Es
+        gilt nur für diese Umfrage, bis sie gelöscht wird, höchstens ein Jahr. Der GRÜNERATOR
+        speichert dazu nur eine Prüfsumme des Schlüssels.
+      </p>
+      <p>
+        Eine Umfrage wird samt allen Antworten 90 Tage nach dem letzten vorgeschlagenen Termin
+        endgültig gelöscht. Vorher kann die Person, die sie angelegt hat, die Umfrage oder einzelne
+        Antworten löschen; mit Deinem Konto werden auch Deine Umfragen und Antworten gelöscht. Lässt
+        Du Dir eine Umfrage im Chat zeigen, bleibt diese Antwort samt den Namen darin gespeichert,
+        bis Du den Chat löschst. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO, bei Gästen Art. 6
+        Abs. 1 lit. f DSGVO (Terminabsprache auf Einladung).
+      </p>
+
       <h3 id="nuudel">nuudel-Umfragen (experimentell)</h3>
       <p>
         Auf Deinen Wunsch und erst nach Deiner Freigabe im Chat legt der GRÜNERATOR eine Umfrage auf

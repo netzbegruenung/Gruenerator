@@ -59,7 +59,10 @@ afterAll(() => {
   env.ANTRAGSGRUEN_BOT_PASSWORD = agBotPassword;
 });
 
-function buildFor(userText: string, { sitesEntitled = false, siteCreate = false } = {}): ToolSet {
+function buildFor(
+  userText: string,
+  { sitesEntitled = false, schedulePollsEntitled = false, siteCreate = false } = {}
+): ToolSet {
   const state = {
     userLocale: 'de-DE',
     intent: 'agentic',
@@ -70,6 +73,7 @@ function buildFor(userText: string, { sitesEntitled = false, siteCreate = false 
     sitesEntitled,
     // Die `chatbot_*`-Werkzeuge der Gruppe kommen mit der Chatbot-Freischaltung dazu.
     chatbotsEntitled: sitesEntitled,
+    schedulePollsEntitled,
     // `site_skizze` gibt es nur im Website-Creator.
     siteCreate,
   } as unknown as ChatGraphState;
@@ -101,7 +105,11 @@ function tokensOf(tools: ToolSet, names: readonly string[]): number {
 
 describe('Werkzeugkatalog — Budget je Aufruf', () => {
   it('montiert jedes Werkzeug, das die zurückgestellte Gruppe nennt', () => {
-    const tools = buildFor(RECHERCHE_TURN, { sitesEntitled: true, siteCreate: true });
+    const tools = buildFor(RECHERCHE_TURN, {
+      sitesEntitled: true,
+      schedulePollsEntitled: true,
+      siteCreate: true,
+    });
     for (const group of DEFERRABLE_GROUPS) {
       for (const name of group.tools) {
         // Schlägt fehl, sobald ein Werkzeug umbenannt oder ausgebaut wurde —
@@ -149,7 +157,7 @@ describe('Werkzeugkatalog — Budget je Aufruf', () => {
   });
 
   it('kostet jeder Lader weniger als 250 Tokens', () => {
-    const tools = buildFor(RECHERCHE_TURN, { sitesEntitled: true });
+    const tools = buildFor(RECHERCHE_TURN, { sitesEntitled: true, schedulePollsEntitled: true });
     const loaders = createToolScope({
       toolNames: Object.keys(tools),
       userText: RECHERCHE_TURN,

@@ -34,6 +34,7 @@ import {
 } from '../entityLikes/EntityLikesService.js';
 import { deleteAudioOfUser } from '../meetings/meetingAudio.js';
 import { qdrantMemoryVectors } from '../memory/memoryStore.js';
+import { purgeSchedulePoll, SCHEDULE_POLL_TRASH } from '../schedulePolls/pollRepository.js';
 import {
   closeSiteRooms,
   purgeSiteChatThreads,
@@ -141,6 +142,8 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
 
   const agents = await purgeAllOwnedRows(USER_AGENT_TRASH, userId, purgeUserAgent);
   const recipes = await purgeAllOwnedRows(TEXT_FORM_TRASH, userId, purgeTextForm);
+  // The rows would cascade, their shares into projects would not.
+  const polls = await purgeAllOwnedRows(SCHEDULE_POLL_TRASH, userId, purgeSchedulePoll);
 
   // Not best-effort: the profile DELETE cascades `user_sites.user_id`, so a failed handover
   // must stop the deletion rather than take shared sites along.
@@ -179,6 +182,6 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
   }
 
   log.info(
-    `Removed ${docs} sole-owned documents, ${notebooks} notebooks, ${agents} agents, ${recipes} recipes, ${sites} websites (sole-admin, no one left) and ${connections} connections of ${userId}`
+    `Removed ${docs} sole-owned documents, ${notebooks} notebooks, ${agents} agents, ${recipes} recipes, ${polls} polls, ${sites} websites (sole-admin, no one left) and ${connections} connections of ${userId}`
   );
 }

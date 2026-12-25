@@ -52,6 +52,8 @@ export {
   publicBoardsContract,
   explainablesContract,
   publicExplainablesContract,
+  schedulePollsContract,
+  publicSchedulePollsContract,
   podcastsContract,
   meetingsContract,
   pdfEditorContract,
@@ -153,6 +155,7 @@ export * from './schemas/roleRef.js';
 export * from './schemas/threads.js';
 export * from './schemas/chatThreadSharing.js';
 export * from './schemas/explainables.js';
+export * from './schemas/schedulePolls.js';
 export * from './schemas/podcasts.js';
 export * from './schemas/meetings.js';
 export * from './schemas/meetingReview.js';

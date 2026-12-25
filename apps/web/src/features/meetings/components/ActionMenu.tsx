@@ -19,6 +19,7 @@ export function ActionMenu({ children, actions }: { children: ReactNode; actions
       <DropdownMenuTrigger asChild>{children}</DropdownMenuTrigger>
       <PillMenuContent
         sideOffset={6}
+        collisionPadding={16}
         onCloseAutoFocus={() => {
           waiting.current?.();
           waiting.current = null;

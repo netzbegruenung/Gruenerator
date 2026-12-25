@@ -149,10 +149,14 @@ const describePoll = (p: OwnPoll) => ({
 
 export function makeNuudelCreateTool(ctx: PersonalToolCtx): Tool {
   const { state, sourceRegistry } = ctx;
+  // Mit eigenen Terminumfragen ist nuudel nur noch für das da, was die nicht können.
+  const when = state.schedulePollsEntitled
+    ? "NUTZE NUR, wenn die Person ausdrücklich nuudel nennt oder über Optionen OHNE Termine abstimmen lassen will. Für Terminfindungen ist 'terminumfrage_anlegen' da. NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen')."
+    : "NUTZE, wenn die Person für eine Gruppe eine Terminabstimmung (wie Doodle) oder eine eigene Abstimmung erstellt haben will. NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen').";
   return tool({
     description: `Legt eine Umfrage auf nuudel.digitalcourage.de an (Dienst von Digitalcourage e.V., wie Doodle ohne Tracking): eine Terminfindung („Wann können alle?") oder eine Auswahl zwischen Optionen. Die Person wird mit Name und E-Mail-Adresse ihres Kontos als Ersteller*in eingetragen; nuudel schickt ihr Teilnahme- und Admin-Link.
 
-NUTZE, wenn die Person für eine Gruppe eine Terminabstimmung (wie Doodle) oder eine eigene Abstimmung erstellt haben will. NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen'). Termine immer als „YYYY-MM-DD" (heute ist ${berlinDay(new Date())}); relative Angaben („nächster Dienstag") rechnest du selbst um.
+${when} Termine immer als „YYYY-MM-DD" (heute ist ${berlinDay(new Date())}); relative Angaben („nächster Dienstag") rechnest du selbst um.
 
 REGELN:
 - Den Titel schlägst du selbst vor, frag nie danach. Fehlen nur die Termine bzw. Optionen, frag in EINER kurzen Frage genau danach, ohne Liste weiterer Angaben.

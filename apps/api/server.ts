@@ -67,6 +67,7 @@ import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
 import { isRenderServiceAssetRequest } from './services/canvasRender/assetToken.js';
 import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
+import { startSchedulePollSweeper } from './services/cleanup/schedulePollSweeper.js';
 import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
 import { startCollabSearchIndexWorker } from './services/docs/collabSearchIndex.js';
@@ -114,6 +115,7 @@ import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker
 import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
+import { redactLinkTokens } from './utils/redactLinkTokens.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
 import {
   createMasterShutdownHandler,
@@ -169,6 +171,7 @@ if (skipCluster) {
   startJob('notebookLinkCleanup', startNotebookLinkCleanup);
   startJob('trashPurge', startTrashPurge);
   startJob('temporaryThreadSweeper', startTemporaryThreadSweeper);
+  startJob('schedulePollSweeper', startSchedulePollSweeper);
   startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
   startJob('pushDeviceSweeper', startPushDeviceSweeper);
   startJob('customDomainCheck', startCustomDomainCheck);
@@ -257,6 +260,7 @@ if (skipCluster) {
   startJob('notebookLinkCleanup', startNotebookLinkCleanup);
   startJob('trashPurge', startTrashPurge);
   startJob('temporaryThreadSweeper', startTemporaryThreadSweeper);
+  startJob('schedulePollSweeper', startSchedulePollSweeper);
   startJob('sharepicQualitySweeper', startSharepicQualitySweeper);
   startJob('pushDeviceSweeper', startPushDeviceSweeper);
   startJob('customDomainCheck', startCustomDomainCheck);
@@ -752,7 +756,7 @@ async function startWorker(): Promise<void> {
   app.use(
     morgan('combined', {
       skip: (_req: Request, res: Response) => res.statusCode < 400,
-      stream: { write: (message: string) => log.warn(message.trim()) },
+      stream: { write: (message: string) => log.warn(redactLinkTokens(message.trim())) },
     })
   );
 

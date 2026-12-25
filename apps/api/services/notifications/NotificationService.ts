@@ -479,6 +479,29 @@ export async function markGroupAsRead(groupKey: string, userId: string): Promise
     );
 }
 
+/** Whether this user still has an unread notification of one group (`group_key`). */
+export async function hasUnreadInGroup(groupKey: string, userId: string): Promise<boolean> {
+  const rows = await getDrizzleInstance()
+    .select({ id: notifications.id })
+    .from(notifications)
+    .where(
+      and(
+        eq(notifications.user_id, userId),
+        eq(notifications.group_key, groupKey),
+        eq(notifications.is_read, false)
+      )
+    )
+    .limit(1);
+  return rows.length > 0;
+}
+
+/** Delete the notifications of these groups for everybody, when what they point to is gone. */
+export async function deleteNotificationGroups(groupKeys: string[]): Promise<void> {
+  await getDrizzleInstance()
+    .delete(notifications)
+    .where(inArray(notifications.group_key, groupKeys));
+}
+
 /** Delete every notification of one group (`group_key`) of this user. */
 export async function dismissGroup(groupKey: string, userId: string): Promise<void> {
   const db = getDrizzleInstance();

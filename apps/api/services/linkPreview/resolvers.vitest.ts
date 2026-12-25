@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
   template: vi.fn(),
   doc: vi.fn(),
   query: vi.fn(),
+  poll: vi.fn(),
 }));
 
 vi.mock('../explainables/explainableRepository.js', () => ({
@@ -34,6 +35,9 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query: mocks.query }),
 }));
 
+vi.mock('../schedulePolls/pollService.js', () => ({ openPoll: mocks.poll }));
+
+const { PollError } = await import('../schedulePolls/pollError.js');
 const { matchSharePage } = await import('./resolvers.js');
 
 const req = {} as Request;
@@ -200,5 +204,19 @@ describe('board, Vorlage and document', () => {
       expect(await preview(path)).toEqual({ title: 'Antrag', description: 'Text', image: null });
     mocks.doc.mockResolvedValue(null);
     expect(await preview(`/office/${UUID}`)).toBeNull();
+  });
+});
+
+describe('Terminumfrage', () => {
+  it('shows the title only of a poll that guests may open', async () => {
+    mocks.poll.mockResolvedValue({ title: 'Vorstand im Januar' });
+    expect(await preview(`/termine/${TOKEN}`)).toMatchObject({ title: 'Vorstand im Januar' });
+    expect(mocks.poll).toHaveBeenCalledWith(TOKEN, { userId: null, guestSecret: null });
+
+    for (const code of ['LOGIN_REQUIRED', 'NOT_FOUND'] as const) {
+      mocks.poll.mockRejectedValue(new PollError(code));
+      expect(await preview(`/termine/${TOKEN}`)).toBeNull();
+    }
+    expect(matchSharePage(`/termine/${TOKEN}/bearbeiten`)).toBeNull();
   });
 });

@@ -12,6 +12,7 @@ import { MeetingRow } from './components/MeetingRow';
 import { PendingRecordings } from './components/PendingRecordings';
 import { RecordDialog } from './components/RecordDialog';
 import { UploadDialog } from './components/UploadDialog';
+import { MeetingsTabs } from './termine/MeetingsTabs';
 import { messageOf, useMeetings } from './useMeetings';
 
 function MeetingsPage() {
@@ -63,6 +64,8 @@ function MeetingsPage() {
           Aufnehmen
         </button>
       </header>
+
+      <MeetingsTabs current="/meetings" />
 
       <div
         role="search"

@@ -447,6 +447,7 @@ export {
   REJECT_REASON_PLACEHOLDER,
   TOOL_APPROVAL_OPTIONS,
   approvalDecidedLabel,
+  internalApprovalDisplay,
   isApprovalDecided,
   type ToolApprovalOptionId,
   type ToolApprovalState,
@@ -642,3 +643,4 @@ export {
   connectorMentionables,
   connectorId,
 } from './lib/plusMenu';
+export { parseSchedulePoll, type SchedulePollCardView } from './lib/schedulePoll';

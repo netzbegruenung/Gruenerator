@@ -17,6 +17,7 @@ import { McpToolUI } from './McpToolUI';
 import { PressemitteilungExamplesToolRender } from './PressemitteilungExamplesToolRender';
 import { ResearchToolRender } from './ResearchToolRender';
 import { RunPythonToolUI } from './RunPythonToolUI';
+import { SchedulePollToolUI } from './SchedulePollToolUI';
 import { SharepicToolRender } from './SharepicToolRender';
 import { SiteCreateToolUI, SiteSketchToolUI } from './SiteCreatorToolUI';
 import { SiteEditToolUI } from './SiteEditToolUI';
@@ -113,6 +114,13 @@ const DEDICATED_RENDERS: Partial<Record<UiToolName, (props: ToolRenderProps) => 
     <TabelleAuswertenToolUI args={args ?? {}} result={result} />
   ),
   mcp_tool: ({ args, result }) => <McpToolUI args={args ?? {}} result={result} />,
+  terminumfragen_lesen: SchedulePollToolUI,
+  terminumfrage_anlegen: SchedulePollToolUI,
+  terminumfrage_bearbeiten: SchedulePollToolUI,
+  terminumfrage_antworten: SchedulePollToolUI,
+  terminumfrage_teilen: SchedulePollToolUI,
+  terminumfrage_festlegen: SchedulePollToolUI,
+  terminumfrage_loeschen: SchedulePollToolUI,
   site_skizze: ({ args }) => <SiteSketchToolUI args={args ?? {}} />,
   site_anlegen: ({ toolName, args, result }) => (
     <SiteCreateToolUI toolName={toolName} args={args ?? {}} result={result} />

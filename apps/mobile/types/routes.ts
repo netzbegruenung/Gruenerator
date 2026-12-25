@@ -23,6 +23,7 @@ export type AppRoute =
   // Tools
   | '/(focused)/reel'
   | '/(focused)/parteitage'
+  | '/(focused)/terminumfragen'
   | '/(focused)/sites'
   | '/(focused)/sites/[id]'
   | '/(fullscreen)/video-editor'

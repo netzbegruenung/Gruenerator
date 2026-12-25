@@ -208,6 +208,24 @@ export const GEMESSEN: GemesseneRoute[] = [
     admin: true,
   },
   {
+    muster: '/meetings/termine',
+    url: '/meetings/termine',
+    inhalt: 'Prüf-Terminumfrage',
+    admin: true,
+  },
+  { muster: '/meetings/termine/neu', url: '/meetings/termine/neu', admin: true },
+  {
+    muster: '/termine/:token',
+    url: '/termine/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
+    inhalt: 'Passt am besten',
+  },
+  {
+    muster: '/termine/:token/bearbeiten',
+    url: '/termine/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa/bearbeiten',
+    inhalt: 'Terminumfrage bearbeiten',
+    admin: true,
+  },
+  {
     muster: '/parteitage/:slug',
     url: '/parteitage/pruef-parteitag',
     inhalt: 'Landesdelegiertenkonferenz Prüf-Land',

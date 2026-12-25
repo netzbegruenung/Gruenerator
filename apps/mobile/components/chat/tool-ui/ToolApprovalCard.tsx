@@ -4,6 +4,7 @@ import {
   TOOL_APPROVAL_OPTIONS,
   approvalDecidedLabel,
   formatNamespacedToolLabel,
+  internalApprovalDisplay,
   isApprovalDecided,
   type ToolApprovalState,
 } from '@gruenerator/chat';
@@ -41,7 +42,8 @@ export function ToolApprovalCard({
   const [showArgs, setShowArgs] = useState(false);
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
-  const label = title ?? formatNamespacedToolLabel(toolName, serverName);
+  const internal = internalApprovalDisplay(toolName);
+  const label = title ?? internal?.title ?? formatNamespacedToolLabel(toolName, serverName);
   const hasArgs = Object.keys(args).length > 0;
 
   if (isApprovalDecided(approval)) {
@@ -80,7 +82,7 @@ export function ToolApprovalCard({
           <Text style={[styles.meta, { color: theme.textSecondary }]}>
             {serverName
               ? `${serverName} ist ein verbundener Dienst — der Aufruf verlässt den Grünerator.`
-              : 'Dieses Werkzeug wirkt über die Antwort hinaus.'}
+              : (internal?.description ?? 'Dieses Werkzeug wirkt über die Antwort hinaus.')}
           </Text>
         </View>
       </View>
