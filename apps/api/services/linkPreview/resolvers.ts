@@ -10,10 +10,10 @@ import { type Request } from 'express';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { canRead } from '../../routes/explainables/explainableAccess.js';
 import { moderationAccess, shareLinkExpired } from '../../routes/share/shareFileRouter.js';
-import { getSharedMediaService } from '../../routes/share/shareServices.js';
 import { getExplainableByShareToken } from '../explainables/explainableRepository.js';
 import { PollError } from '../schedulePolls/pollError.js';
 import { openPoll } from '../schedulePolls/pollService.js';
+import { getSharedMediaService } from '../share/shareServices.js';
 import { getSubtitlerShareService } from '../subtitler/shareService.js';
 import { loadSharedTemplate } from '../templates/sharedTemplateLoader.js';
 

@@ -16,9 +16,9 @@ import {
   buildThumbnailTileUrl,
   versionFromShareRow,
 } from '../../services/media/thumbnailUrl.js';
+import { getSharedMediaService } from '../../services/share/shareServices.js';
 import { USER_VISIBLE_SHARE_STATUSES } from '../../services/sharedMediaFilters.js';
 import { createLogger } from '../../utils/logger.js';
-import { getSharedMediaService } from '../share/shareServices.js';
 
 import type { AuthenticatedRequest } from '../../middleware/types.js';
 

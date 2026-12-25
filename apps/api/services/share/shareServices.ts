@@ -11,13 +11,13 @@
  * without the compiler noticing, so there is one copy now.
  */
 
+import type { SharedMediaRow, ShareResult } from '../../types/media.js';
 import type {
   ReapedShare,
   ShareTrashRefusal,
   ShareTrashResult,
   UploadSource,
-} from '../../services/sharedMediaService.js';
-import type { SharedMediaRow, ShareResult } from '../../types/media.js';
+} from '../sharedMediaService.js';
 import type { ReopenEditor, ShareStatus, StoredMediaType } from '@gruenerator/contracts';
 
 export interface CreateImageShareParams {
@@ -123,8 +123,7 @@ let sharedMediaService: SharedMediaService | null = null;
 
 export async function getSharedMediaService(): Promise<SharedMediaService> {
   if (!sharedMediaService) {
-    const { getSharedMediaService: getService } =
-      await import('../../services/sharedMediaService.js');
+    const { getSharedMediaService: getService } = await import('../sharedMediaService.js');
     sharedMediaService = getService() as unknown as SharedMediaService;
     await sharedMediaService.ensureInitialized();
   }
