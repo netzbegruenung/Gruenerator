@@ -1,40 +1,12 @@
 /**
- * Topic taxonomy for the notebook StatisticsSection. Data-only port of web's
+ * Topic names for the notebook overview. Data-only port of web's
  * `apps/web/src/features/monitor/topicConfig.ts` (mobile can't use the lucide
- * icons / Tailwind class strings) — the hex colours and German labels must stay
- * in sync with web so the topic-distribution chart matches across platforms.
+ * icons / Tailwind class strings) — the German labels must stay in sync with web.
  */
 
-export type TopicCategory =
-  | 'migration'
-  | 'klima'
-  | 'wirtschaft'
-  | 'soziales'
-  | 'sicherheit'
-  | 'gesundheit'
-  | 'europa'
-  | 'digital'
-  | 'bildung'
-  | 'finanzen'
-  | 'justiz'
-  | 'arbeit'
-  | 'mobilitaet';
+import { type TopicCategory } from '@gruenerator/contracts';
 
-export const TOPIC_COLORS: Record<TopicCategory, string> = {
-  migration: '#f59e0b',
-  klima: '#22c55e',
-  wirtschaft: '#3b82f6',
-  soziales: '#ec4899',
-  sicherheit: '#6366f1',
-  gesundheit: '#14b8a6',
-  europa: '#8b5cf6',
-  digital: '#06b6d4',
-  bildung: '#f97316',
-  finanzen: '#eab308',
-  justiz: '#78716c',
-  arbeit: '#84cc16',
-  mobilitaet: '#0ea5e9',
-};
+export type { TopicCategory };
 
 export const TOPIC_LABELS: Record<TopicCategory, string> = {
   migration: 'Migration',
@@ -50,6 +22,12 @@ export const TOPIC_LABELS: Record<TopicCategory, string> = {
   justiz: 'Justiz/Recht',
   arbeit: 'Arbeit',
   mobilitaet: 'Mobilität',
+  wohnen: 'Wohnen & Bauen',
+  landwirtschaft: 'Landwirtschaft & Ernährung',
+  tierschutz: 'Tierschutz',
+  gleichstellung: 'Gleichstellung & Vielfalt',
+  demokratie: 'Demokratie',
+  kultur: 'Kultur & Sport',
+  kommunales: 'Kommunales',
+  partei: 'Partei intern',
 };
-
-export const isTopicCategory = (topic: string): topic is TopicCategory => topic in TOPIC_LABELS;

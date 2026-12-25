@@ -15,6 +15,8 @@ interface ChipGroupProps<T extends string> {
   onSelect: (value: T | T[]) => void;
   multiSelect?: boolean;
   icons?: Record<string, IoniconsIconName>;
+  /** Fill of a selected chip; the app green by default. White sits on it. */
+  accentColor?: string;
 }
 
 export function ChipGroup<T extends string>({
@@ -23,6 +25,7 @@ export function ChipGroup<T extends string>({
   onSelect,
   multiSelect = false,
   icons,
+  accentColor = colors.primary[600],
 }: ChipGroupProps<T>) {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
@@ -56,20 +59,27 @@ export function ChipGroup<T extends string>({
           <Pressable
             key={option.id}
             onPress={() => handlePress(option.id as T)}
-            style={[
-              styles.chip,
-              {
-                borderColor: active ? colors.primary[600] : theme.border,
-                backgroundColor: active ? colors.primary[600] : 'transparent',
-              },
-            ]}
+            style={styles.target}
             accessibilityRole={multiSelect ? 'checkbox' : 'radio'}
             accessibilityState={{ checked: active }}
           >
-            {icon && <Ionicons name={icon} size={14} color={active ? '#fff' : theme.text} />}
-            <Text style={[styles.chipText, { color: active ? '#fff' : theme.text }]}>
-              {option.label}
-            </Text>
+            {({ pressed }) => (
+              <View
+                style={[
+                  styles.chip,
+                  {
+                    borderColor: active ? accentColor : theme.border,
+                    backgroundColor: active ? accentColor : 'transparent',
+                    opacity: pressed ? 0.7 : 1,
+                  },
+                ]}
+              >
+                {icon && <Ionicons name={icon} size={16} color={active ? '#fff' : theme.text} />}
+                <Text style={[styles.chipText, { color: active ? '#fff' : theme.text }]}>
+                  {option.label}
+                </Text>
+              </View>
+            )}
           </Pressable>
         );
       })}
@@ -77,24 +87,33 @@ export function ChipGroup<T extends string>({
   );
 }
 
+// Material 3 filter chips: the pill is drawn 36 high, but the pressable around
+// it is 48 (Android's minimum touch target; iOS asks for 44). hitSlop would not
+// do: Android drops touches outside a horizontal ScrollView as tall as the chip.
+// The target's own 6 above and below already part wrapped rows, so rows need
+// no gap of their own; chips stay 8 apart side by side.
 const styles = StyleSheet.create({
   container: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    gap: spacing.xsmall,
+    columnGap: spacing.xsmall,
+  },
+  target: {
+    minHeight: 48,
+    justifyContent: 'center',
   },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    paddingVertical: 6,
-    paddingHorizontal: 10,
+    gap: 6,
+    minHeight: 36,
+    paddingHorizontal: 14,
     borderRadius: borderRadius.full,
     borderWidth: 1,
   },
   chipText: {
     fontFamily: BODY_FONT,
-    fontSize: 12,
+    fontSize: 14,
     fontWeight: '500',
   },
 });

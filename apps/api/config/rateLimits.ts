@@ -8,6 +8,10 @@
  * - docs_ai: AI document editing (BlockNote xl-ai)
  * - pdf_export: PDF document export
  * - gruen_o_mat: Public Gruen-O-Mat chat (IP-based)
+ * - browser_agent: `website_erkunden` runs (a real browser, ~1 min each)
+ * - bundestag_qa: `/api/bundestag/answer` (liest bis zu 12 Dokumente, viele Modellaufrufe)
+ * - bundestag_plan: `/api/bundestag/plan` (ein Modellaufruf plus bis zu ~40 DIP-Anfragen)
+ * - sharepic_mail: `/api/sharepic-mail` (ein Chromium-Renderauftrag plus eine Mail)
  *
  * User Tiers:
  * - anonymous: Unauthenticated users (session/IP-based)
@@ -43,8 +47,10 @@ export interface RateLimitConfig {
     docs_ai: ResourceConfig;
     pdf_export: ResourceConfig;
     gruen_o_mat: ResourceConfig;
-    canvas_ai: ResourceConfig;
-    canvas_chat_edit: ResourceConfig;
+    browser_agent: ResourceConfig;
+    bundestag_qa: ResourceConfig;
+    bundestag_plan: ResourceConfig;
+    sharepic_mail: ResourceConfig;
   };
   anonymousIdentifierStrategy: ('sessionID' | 'ip')[];
   enableAnalytics: boolean;
@@ -93,22 +99,39 @@ const rateLimitConfig: RateLimitConfig = {
       premium: { limit: Infinity, window: 'daily' },
     },
 
-    // Canvas AI suggestions (sidebar prompt → operations)
-    // Tighter than text generation because each request is short and
-    // template-scoped, but cheap enough to allow generous authenticated use.
-    canvas_ai: {
-      anonymous: { limit: 5, window: 'daily' },
-      authenticated: { limit: 100, window: 'daily' },
-      premium: { limit: Infinity, window: 'daily' },
+    // Website-Erkundung im Chat: jeder Lauf hält einen Chromium bis zu 170 s
+    // und viele Modellaufrufe — 10 pro Stunde und Person.
+    browser_agent: {
+      anonymous: { limit: 0, window: 'hourly' },
+      authenticated: { limit: 10, window: 'hourly' },
+      premium: { limit: 10, window: 'hourly' },
     },
 
-    // Canvas chat-edit (streaming research + tail canvas-AI-suggest).
-    // Each request triggers two LLM calls (chat-graph respond + canvas-suggest),
-    // so the bucket is tighter than canvas_ai despite the shared downstream.
-    canvas_chat_edit: {
+    // Bundestag-Q&A: eine Antwort liest bis zu 12 Drucksachen mit mehreren
+    // Modellaufrufen.
+    bundestag_qa: {
       anonymous: { limit: 0, window: 'daily' },
-      authenticated: { limit: 60, window: 'daily' },
-      premium: { limit: Infinity, window: 'daily' },
+      authenticated: { limit: 30, window: 'daily' },
+      premium: { limit: 100, window: 'daily' },
+    },
+
+    // Der Plan liest kein Dokument, ruft aber das Planmodell und fächert über den
+    // gemeinsamen, getakteten DIP-Client auf (~20–40 Anfragen): ohne Grenze
+    // verstopft ein Skript die Warteschlange, hinter der der Chat wartet. Eigener
+    // Schlüssel statt `bundestag_qa`, damit Planen die Antworten nicht aufzehrt.
+    bundestag_plan: {
+      anonymous: { limit: 0, window: 'daily' },
+      authenticated: { limit: 120, window: 'daily' },
+      premium: { limit: 300, window: 'daily' },
+    },
+
+    // „Per Mail senden“: jeder Versand belegt den einen Chromium des
+    // Render-Dienstes (eine Warteschlange für alle) und schickt eine Mail mit
+    // bis zu 15 MB Anhang über unser SMTP-Konto — 10 pro Stunde und Person.
+    sharepic_mail: {
+      anonymous: { limit: 0, window: 'hourly' },
+      authenticated: { limit: 10, window: 'hourly' },
+      premium: { limit: 10, window: 'hourly' },
     },
   },
 

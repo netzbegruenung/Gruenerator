@@ -1,22 +1,13 @@
 /**
  * Agent configuration types for the AI chat service.
  *
- * `ToolRestrictions` is now sourced from `@gruenerator/shared/agents` so the
- * API and the shared package can't drift. Re-exported here so existing
+ * `ToolRestrictions` and `AgentDefaultFilter` are sourced from
+ * `@gruenerator/shared/agents` so the API and the shared package can't drift. Re-exported here so existing
  * `import { ToolRestrictions } from '.../routes/chat/agents/types'` callers
  * keep compiling without touching their import paths.
  */
-import type { ToolRestrictions } from '@gruenerator/shared/agents';
-export type { ToolRestrictions } from '@gruenerator/shared/agents';
-
-/**
- * Hard-pinned filters merged into tool calls (Qdrant / examples service).
- * Invisible to the LLM — applied server-side in directSearchExecutors.
- */
-export interface AgentDefaultFilter {
-  /** Landesverband shortName(s), e.g. 'BE' or ['BE', 'BE-F']. */
-  landesverband?: readonly string[] | string | undefined;
-}
+import { type AgentDefaultFilter, type ToolRestrictions } from '@gruenerator/shared/agents';
+export type { AgentDefaultFilter, ToolRestrictions } from '@gruenerator/shared/agents';
 
 export interface FewShotExample {
   input: string;
@@ -25,6 +16,8 @@ export interface FewShotExample {
 }
 
 export interface AgentConfig {
+  /** Row uuid of a user agent; absent on registry agents. */
+  id?: string | undefined;
   identifier: string;
   title: string;
   description: string;
@@ -34,7 +27,10 @@ export interface AgentConfig {
   tags: string[];
   model: string;
   defaultModel?: string | undefined;
-  provider: 'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'greenpt';
+  // 'regolo' is legacy (F0): removed 2026-09-30, kept because stored agent rows and the
+  // contract enum still carry it; `resolveModel` retires it to Cortecs.
+  provider:
+    'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
   params: {
     max_tokens: number;
     temperature: number;
@@ -60,6 +56,14 @@ export interface AgentConfig {
   fewShotExamples?: FewShotExample[] | undefined;
   /** Runtime-only: set by controller, not by agent YAML files */
   userId?: string | undefined;
+  /**
+   * Runtime-only, gesetzt in `agentLoader.getAgentForUser`: der Agent kommt
+   * aus `user_agents` (eigener oder in ein Projekt geteilter), nicht aus der
+   * Registry. Das Werkzeug `user_agents` montiert darauf — ein Thread mit
+   * einem eigenen Agenten soll „ändere deine Rolle" ohne Stichwort verstehen.
+   * Kein anderes Feld unterscheidet die beiden: `userId` trägt jede Config.
+   */
+  isUserAgent?: boolean | undefined;
   /** Backend dispatch target. 'search' routes turns to /api/search-graph/stream. */
   routeTo?: 'chat' | 'search' | undefined;
   /** Server-side default filter merged into tool calls (e.g. LV scoping). */
@@ -70,31 +74,15 @@ export interface AgentConfig {
    * emails). Read by the ChatGraph respond node. Default off.
    */
   inlineSourceLinks?: boolean | undefined;
-}
-
-export interface Thread {
-  id: string;
-  user_id: string;
-  agent_id: string;
-  title: string | null;
-  created_at: Date;
-  updated_at: Date;
-}
-
-export interface Message {
-  id: string;
-  thread_id: string;
-  role: 'user' | 'assistant' | 'system' | 'tool';
-  content: string | null;
-  tool_calls: unknown | null;
-  tool_results: unknown | null;
-  created_at: Date;
-}
-
-export interface ThreadWithLastMessage extends Thread {
-  lastMessage?: {
-    content: string;
-    role: string;
-    created_at: Date;
-  } | null;
+  /**
+   * Recipe mention the single-pass respond path auto-loads when the user picked
+   * none — the agent's core text form. See `Agent.defaultRecipeMention`.
+   */
+  defaultRecipeMention?: string | undefined;
+  /**
+   * Row id of that recipe, when the agent pins one. The stable key: renaming a
+   * mention no longer swaps the agent's text form silently. Beats
+   * `defaultRecipeMention` when both are set. See `Agent.defaultRecipeId`.
+   */
+  defaultRecipeId?: string | undefined;
 }

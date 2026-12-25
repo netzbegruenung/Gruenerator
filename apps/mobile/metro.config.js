@@ -58,6 +58,26 @@ config.resolver.nodeModulesPaths = [
 // from source since Metro transforms TS directly.
 config.resolver.unstable_conditionNames = ['development', 'require', 'react-native'];
 
+const sentryReactNativeEntry = require.resolve('@sentry/react-native', { paths: [projectRoot] });
+
+const mathjaxCjsPackageJson = require.resolve('@mathjax/src/cjs/package.json', {
+  paths: [projectRoot],
+});
+const mathjaxCjsDir = path.dirname(mathjaxCjsPackageJson) + path.sep;
+const mathjaxCjsImports = {
+  ...require(mathjaxCjsPackageJson).imports,
+  // The app renders with the TeX font (components/chat/math/mathjaxSvg.ts).
+  // MathJax's default font would otherwise be bundled unused (~960 kB).
+  '#default-font/*': '@mathjax/mathjax-tex-font/cjs/*',
+};
+
+const IONICONS_WRAPPER = path.resolve(projectRoot, 'components/icons/Ionicons.tsx');
+const ZOD_LOCALES_SHIM = path.resolve(projectRoot, 'shims/zod-locales.js');
+const MISTRAL_VOICE_COMPONENTS_SHIM = path.resolve(
+  projectRoot,
+  'shims/mistral-voice-components.js'
+);
+
 // Custom resolver for various edge cases
 config.resolver.resolveRequest = (context, moduleName, platform) => {
   // Dedupe React to a single physical copy for the whole bundle.
@@ -83,6 +103,16 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
     );
   }
 
+  // Every Ionicons import in the app gets the decorative-by-default wrapper
+  // (components/icons/Ionicons.tsx). The wrapper itself imports the real package,
+  // so requests from that file go through untouched.
+  if (
+    moduleName === '@react-native-vector-icons/ionicons' &&
+    context.originModulePath !== IONICONS_WRAPPER
+  ) {
+    return { type: 'sourceFile', filePath: IONICONS_WRAPPER };
+  }
+
   // Dedupe @tanstack/react-query (+ query-core) to a single physical copy, for
   // the same reason as React above. A within-range deps bump moved the shared
   // packages to react-query 5.101.0 while apps/mobile stayed at 5.100.9, so
@@ -103,6 +133,56 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       moduleName,
       platform
     );
+  }
+
+  // Dedupe @sentry/core inside the Sentry SDK to the copy @sentry/react-native
+  // itself uses. The SDK family pins one exact core version (10.75.2 for RN
+  // 8.28), but web/api hoist a newer @sentry/core to the root, so the hoisted
+  // linker nests a private copy under each of the seven bundled Sentry
+  // packages — and Metro bundled all seven: ~5.8 MB of identical code, a
+  // quarter of the bundle, measured with Expo Atlas. Only requests from Sentry
+  // packages are redirected; they are the ones bound to that pinned version.
+  // @sentry/conventions nests the same way (root 0.38 for the API, 0.16 for
+  // the RN SDK family): four identical copies, ~1.2 MB of source.
+  if (
+    /^@sentry\/(core|conventions)(\/|$)/.test(moduleName) &&
+    /[/\\]node_modules[/\\]@sentry(-internal)?[/\\]/.test(context.originModulePath)
+  ) {
+    return context.resolveRequest(
+      { ...context, originModulePath: sentryReactNativeEntry },
+      moduleName,
+      platform
+    );
+  }
+
+  // zod ships an ESM and a CJS build, and Metro picks per importer (`import`
+  // → index.js, `require` → index.cjs), so both landed in the bundle (~1.8 MB
+  // of source). Every .cjs file has an .js twin: always take that one.
+  // Its locale index re-exports ~50 locales Metro cannot tree-shake; the shim
+  // keeps `en` (zod's default) and `de`.
+  if (
+    /[/\\]node_modules[/\\]zod[/\\]/.test(context.originModulePath) &&
+    /^\.\.\/locales\/index\.c?js$/.test(moduleName)
+  ) {
+    return { type: 'sourceFile', filePath: ZOD_LOCALES_SHIM };
+  }
+  if (moduleName === 'zod' || moduleName.startsWith('zod/')) {
+    const resolved = context.resolveRequest(context, moduleName, platform);
+    if (resolved.type === 'sourceFile' && resolved.filePath.endsWith('.cjs')) {
+      return { type: 'sourceFile', filePath: resolved.filePath.replace(/\.cjs$/, '.js') };
+    }
+    return resolved;
+  }
+
+  // The Mistral SDK's voice agent imports a dozen schemas from the models
+  // barrel, which re-exports every model of the SDK (~1.25 MB of source).
+  if (
+    moduleName === '../../models/components/index.js' &&
+    /[/\\]@mistralai[/\\]mistralai[/\\]esm[/\\]extra[/\\]voice-agents[/\\]/.test(
+      context.originModulePath
+    )
+  ) {
+    return { type: 'sourceFile', filePath: MISTRAL_VOICE_COMPONENTS_SHIM };
   }
 
   // Fix 'use dom' component resolution in monorepo.
@@ -135,6 +215,24 @@ config.resolver.resolveRequest = (context, moduleName, platform) => {
       'node_modules/markdown-it/node_modules/entities/lib/maps/entities.json'
     );
     return { type: 'sourceFile', filePath: entitiesPath };
+  }
+
+  // MathJax 4's CommonJS build maps `#…` subpath imports to other packages
+  // (`"#mhchem/*": "mhchemparser/dist/*"`). Node allows such bare targets;
+  // Metro joins every target onto the package directory, so it cannot resolve
+  // them. Rewrite the specifier with MathJax's own map and resolve that.
+  // `#default-font` points at the TeX font instead (see `mathjaxCjsImports`).
+  if (moduleName.startsWith('#') && context.originModulePath.startsWith(mathjaxCjsDir)) {
+    for (const [key, target] of Object.entries(mathjaxCjsImports)) {
+      const prefix = key.slice(0, -1); // '#mhchem/*' → '#mhchem/'
+      if (moduleName.startsWith(prefix)) {
+        return context.resolveRequest(
+          context,
+          target.slice(0, -1) + moduleName.slice(prefix.length),
+          platform
+        );
+      }
+    }
   }
 
   // Resolve .js imports to .ts files (for ESM-style imports in shared package)

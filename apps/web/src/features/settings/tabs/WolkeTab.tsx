@@ -1,21 +1,17 @@
 import { toast } from '@gruenerator/ui';
-import {
-  fetchShareLinks,
-  useShareLinks,
-  useSharedWithMeLinks,
-  wolkeKeys,
-} from '@gruenerator/wolke';
+import { fetchShareLinks, useSharedWithMeLinks, wolkeKeys } from '@gruenerator/wolke';
 import { type QueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
 
-import { SettingsCardsSkeleton } from '../components/SettingsSkeleton';
+import { SettingsList } from '../components/SettingsListRow';
+import SettingsSection from '../components/SettingsSection';
+import { antragsgruenSitesQuery, useAntragsgruenSites } from '../hooks/useAntragsgruenSites';
+import { nuudelPollsQuery, useNuudelPolls } from '../hooks/useNuudelPolls';
 
-import AutoBackupSection from '@/features/wolke/components/AutoBackupSection';
-import CloudButton from '@/features/wolke/components/CloudButton';
+import AntragsgruenTab from './AntragsgruenTab';
+import NuudelTab from './NuudelTab';
+
 import SharedWolkeConnectionCard from '@/features/wolke/components/SharedWolkeConnectionCard';
-import WolkeAddForm from '@/features/wolke/components/WolkeAddForm';
-import WolkeConnectionCard from '@/features/wolke/components/WolkeConnectionCard';
-import WolkeSetupWizard from '@/features/wolke/components/WolkeSetupWizard';
+import WolkeFolders from '@/features/wolke/components/WolkeFolders';
 
 const onSuccess = (message: string) => toast.success(message);
 const onError = (message: string) => toast.error(message);
@@ -28,73 +24,36 @@ export const prefetch = (queryClient: QueryClient) => {
     queryFn: () => fetchShareLinks(),
     staleTime: 30_000,
   });
+  void queryClient.prefetchQuery(antragsgruenSitesQuery);
+  void queryClient.prefetchQuery(nuudelPollsQuery);
 };
 
 const WolkeTab = () => {
-  const { data: shareLinks = [], isLoading } = useShareLinks();
   const { data: sharedWithMe = [] } = useSharedWithMeLinks();
-  const [showWizard, setShowWizard] = useState(false);
-  const [showManualForm, setShowManualForm] = useState(false);
-
-  const hasLinks = !isLoading && shareLinks.length > 0;
+  // Antragsgrün und Umfragen erscheinen nur, wo der Dienst eingerichtet ist
+  // oder die Person dort schon etwas hat (Antragsgrün: experimentell, nur de-DE).
+  const { data: antragsgruen } = useAntragsgruenSites();
+  const { data: nuudel } = useNuudelPolls();
+  const showAntragsgruen =
+    !!antragsgruen && (antragsgruen.enabled || antragsgruen.sites.length > 0);
+  const showNuudel = !!nuudel && (nuudel.enabled || nuudel.polls.length > 0);
   const hasSharedWithMe = sharedWithMe.length > 0;
 
-  const handleWizardSuccess = useCallback((message: string) => {
-    setShowWizard(false);
-    setShowManualForm(false);
-    onSuccess(message);
-  }, []);
-
   return (
-    <div className="flex flex-col gap-xl">
-      {(hasLinks || showManualForm) && <WolkeAddForm onSuccess={onSuccess} onError={onError} />}
-
-      {isLoading && <SettingsCardsSkeleton cards={2} />}
-
-      {hasLinks && (
-        <div className="flex flex-col gap-sm">
-          <h3 className="m-0 text-sm font-medium uppercase tracking-wide text-grey-600 dark:text-grey-300">
-            Verbindungen ({shareLinks.length})
-          </h3>
-          {shareLinks.map((link) => (
-            <WolkeConnectionCard
-              key={link.id}
-              shareLink={link}
-              onSuccess={onSuccess}
-              onError={onError}
-            />
-          ))}
-        </div>
-      )}
-
-      {!isLoading && shareLinks.length === 0 && !showManualForm && !showWizard && (
-        <div className="flex flex-col items-center gap-sm py-lg">
-          <CloudButton onClick={() => setShowWizard(true)} />
-          <button
-            type="button"
-            onClick={() => setShowManualForm(true)}
-            className="mt-sm text-xs text-grey-400 transition-colors hover:text-foreground hover:underline"
-          >
-            oder manuell einrichten
-          </button>
-        </div>
-      )}
-
-      {!isLoading && shareLinks.length === 0 && showWizard && (
-        <WolkeSetupWizard
-          onSuccess={handleWizardSuccess}
-          onError={onError}
-          onCancel={() => setShowWizard(false)}
-        />
-      )}
+    <div className="mx-auto flex w-full max-w-[700px] flex-col gap-11">
+      <WolkeFolders />
 
       {hasSharedWithMe && (
-        <>
-          <hr className="border-grey-200 dark:border-grey-700" />
-          <div className="flex flex-col gap-sm">
-            <h3 className="m-0 text-sm font-medium uppercase tracking-wide text-grey-600 dark:text-grey-300">
-              Mit mir geteilte Wolke-Links ({sharedWithMe.length})
-            </h3>
+        <SettingsSection
+          title="Mit mir geteilt"
+          large
+          aside={
+            <span className="text-sm tabular-nums text-grey-600 dark:text-grey-400">
+              {sharedWithMe.length}
+            </span>
+          }
+        >
+          <SettingsList>
             {sharedWithMe.map((entry) => (
               <SharedWolkeConnectionCard
                 key={`${entry.groupId}:${entry.link.id}`}
@@ -103,16 +62,12 @@ const WolkeTab = () => {
                 onError={onError}
               />
             ))}
-          </div>
-        </>
+          </SettingsList>
+        </SettingsSection>
       )}
 
-      {hasLinks && (
-        <>
-          <hr className="border-grey-200 dark:border-grey-700" />
-          <AutoBackupSection />
-        </>
-      )}
+      {showAntragsgruen && <AntragsgruenTab />}
+      {showNuudel && <NuudelTab />}
     </div>
   );
 };

@@ -1,5 +1,4 @@
-export type LoginProviderId =
-  'gruenes-netz' | 'gruene-oesterreich' | 'netzbegruenung' | 'gruenerator';
+export type LoginProviderId = 'gruenes-netz' | 'gruene-oesterreich' | 'gruenerator';
 
 export interface LoginProvider {
   id: LoginProviderId;
@@ -24,7 +23,10 @@ export const LOGIN_PROVIDERS: LoginProvider[] = [
     source: 'gruenes-netz-login',
     betterAuthProviderId: 'keycloak-gruenes-netz',
     title: 'Grünes Netz Login',
-    description: 'Mit deinem Grünes Netz Account anmelden',
+    // Das Land gehört sichtbar ins Label: die Anbieternamen allein sagen niemandem,
+    // welcher Knopf der österreichische ist, und die Wahl legt hinterher Ansprache,
+    // Notebook-Sammlungen und Parteinamen fest.
+    description: 'Für Deutschland — mit deinem Grünes-Netz-Account anmelden',
     className: 'gruenes-netz',
     logoPath: '/images/Sonnenblume_RGB_gelb.png',
     logoAlt: 'Grünes Netz',
@@ -35,24 +37,11 @@ export const LOGIN_PROVIDERS: LoginProvider[] = [
     source: 'gruene-oesterreich-login',
     betterAuthProviderId: 'keycloak-gruene-at',
     title: 'Die Grünen – Die Grüne Alternative',
-    description: 'Mit deinem Groupware Account (Zimbra) anmelden',
+    description: 'Für Österreich — mit deinem Groupware-Account (Zimbra) anmelden',
     className: 'gruene-oesterreich',
     logoPath: '/images/Grüne_at_Logo.svg.png',
     logoAlt: 'Die Grünen – Die Grüne Alternative',
     enabledByDefault: true,
-  },
-  {
-    id: 'netzbegruenung',
-    source: 'netzbegruenung-login',
-    betterAuthProviderId: 'keycloak-netzbegruenung',
-    title: 'Netzbegrünung Login',
-    description: 'Mit deinem Netzbegrünung Account anmelden',
-    className: 'netzbegruenung',
-    logoPath: '/images/nb_icon.png',
-    logoAlt: 'Netzbegrünung',
-    // Only reachable via the special link (?provider=netzbegruenung); hidden
-    // from the default provider set on both the start page and /login.
-    enabledByDefault: false,
   },
   {
     id: 'gruenerator',
@@ -63,6 +52,9 @@ export const LOGIN_PROVIDERS: LoginProvider[] = [
     className: 'gruenerator',
     logoPath: null,
     logoAlt: 'Grünerator',
+    // Not offered anywhere in the web frontend, reachable
+    // only via the deep link /login?login=gruenerator (which makes it the
+    // primary provider and re-adds it to the expanded list).
     enabledByDefault: false,
   },
 ];
@@ -96,10 +88,58 @@ export function rememberProvider(id: LoginProviderId): void {
   }
 }
 
-/** Guess the member's country provider from the browser language (AT → Österreich, else Deutschland). */
-export function detectCountryProviderId(): CountryProviderId {
-  const lang = (typeof navigator !== 'undefined' ? navigator.language : 'de-DE') || 'de-DE';
-  return lang.toLowerCase().includes('at') ? 'gruene-oesterreich' : 'gruenes-netz';
+/**
+ * Ländererkennung vor dem Login — die Zeitzone trägt sie, nicht die Sprache.
+ *
+ * Vorher entschied `navigator.language.includes('at')`. Österreich spricht
+ * Deutsch, und österreichische Geräte melden ganz überwiegend `de-DE` oder
+ * schlicht `de`: die Sprache unterscheidet die beiden Länder praktisch nie, und
+ * jede Anmeldung landete auf dem deutschen IdP. `Europe/Vienna` dagegen steht
+ * auf einem in Österreich eingerichteten Gerät, ist ohne Nachfrage lesbar und
+ * hängt nicht daran, welche Sprache jemand eingestellt hat.
+ *
+ * Rückgabe `null` heißt „unsicher" und ist eine echte Antwort: die Login-Seite
+ * zeigt dann beide Länder gleichrangig, statt eines stillschweigend zu wählen.
+ * Zeitzonen außerhalb von DE/AT (Reise, VPN, Server-Rendering) sind genau der
+ * Fall, in dem Raten schadet.
+ */
+export function detectCountry(): 'de' | 'at' | null {
+  const timeZone = (() => {
+    try {
+      return Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    } catch {
+      return '';
+    }
+  })();
+
+  const languages =
+    typeof navigator !== 'undefined'
+      ? navigator.languages?.length
+        ? navigator.languages
+        : [navigator.language]
+      : [];
+  const speaksAt = languages.some((l) => l?.toLowerCase().startsWith('de-at'));
+
+  // Ein ausdrückliches de-AT ist selten, aber wenn es dasteht, ist es eindeutig —
+  // es schlägt deshalb auch eine abweichende Zeitzone (AT-Gerät auf Reisen).
+  if (timeZone === 'Europe/Vienna' || speaksAt) return 'at';
+  if (timeZone === 'Europe/Berlin' || timeZone === 'Europe/Busingen') return 'de';
+  return null;
+}
+
+const COUNTRY_PROVIDER: Record<'de' | 'at', CountryProviderId> = {
+  de: 'gruenes-netz',
+  at: 'gruene-oesterreich',
+};
+
+/**
+ * Der vorzuschlagende Länder-Anbieter, oder `null`, wenn das Land unklar ist.
+ * Aufrufer müssen `null` behandeln, indem sie fragen — nicht, indem sie einen
+ * Standard einsetzen.
+ */
+export function detectCountryProviderId(): CountryProviderId | null {
+  const country = detectCountry();
+  return country === null ? null : COUNTRY_PROVIDER[country];
 }
 
 /** @deprecated Use signInWithProvider() for Better Auth flow */
@@ -120,21 +160,54 @@ export function buildProviderAuthUrl(
 }
 
 /**
+ * Die signierten Parameter, mit denen `/oauth2/authorize` auf Login- und
+ * Zustimmungsseite umleitet, als `oauth_query` für den nächsten POST — oder
+ * `null`, wenn die Seite nicht aus einem OAuth-Flow kommt.
+ *
+ * Ohne diesen Wert verliert better-auth 1.7 den Flow: der Login landet auf der
+ * Startseite statt zurück bei `authorize`, und `/oauth2/consent` antwortet
+ * `missing oauth query`. Das Client-Plugin `oauthProviderClient()` hängt ihn an
+ * jeden POST an, deckt aber unseren direkten `fetch` nicht ab. Die Auswahl ist
+ * die aus seinem `buildSignedOAuthQuery`, das die Bibliothek nicht exportiert:
+ * die Signatur deckt genau die in `ba_param` genannten Parameter, jeder weitere
+ * Parameter auf der Seite würde sie brechen.
+ */
+export function signedOAuthQuery(search: string): string | null {
+  const params = new URLSearchParams(search);
+  const signedNames = new Set(params.getAll('ba_param'));
+  if (!params.has('sig') || signedNames.size === 0) return null;
+  const signed = new URLSearchParams();
+  for (const [key, value] of params) {
+    if (key === 'sig' || key === 'ba_param' || signedNames.has(key)) signed.append(key, value);
+  }
+  return signed.toString();
+}
+
+/**
  * Initiate Better Auth OAuth sign-in.
- * POSTs to /api/auth/v2/sign-in/oauth2, gets { url }, and redirects.
+ * POSTs to /api/auth/v2/sign-in/social, gets { url }, and redirects.
+ *
+ * Der Endpunkt hat sich mit better-auth 1.7 geaendert (`/sign-in/oauth2` ist
+ * weg, das Feld heisst `provider` statt `providerId`). Das ist unkritisch,
+ * weil dieser Pfad nur der Browser geht und Frontend und Backend zusammen
+ * ausgeliefert werden — Mobile und Desktop gehen ueber `/api/auth/login`.
  */
 export async function signInWithProvider(
   provider: LoginProvider,
   callbackURL: string,
   apiBaseUrl = '/api'
 ): Promise<void> {
-  const response = await fetch(`${apiBaseUrl}/auth/v2/sign-in/oauth2`, {
+  // Kommt der Login aus einem OAuth-Flow (MCP-Konnektor, Excel-Add-in), setzt
+  // better-auth ihn nach dem Keycloak-Rückweg bei `authorize` fort.
+  const oauthQuery = signedOAuthQuery(window.location.search);
+  const response = await fetch(`${apiBaseUrl}/auth/v2/sign-in/social`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     credentials: 'include',
     body: JSON.stringify({
-      providerId: provider.betterAuthProviderId,
+      provider: provider.betterAuthProviderId,
       callbackURL,
+      ...(oauthQuery ? { oauth_query: oauthQuery } : {}),
     }),
   });
 

@@ -1,4 +1,5 @@
 import { toolIconKey, type ToolIconKey } from '@gruenerator/shared/icons';
+import { DOKU_URL, NEWSLETTER_SIGNUP_URL } from '@gruenerator/shared/links';
 
 import { type AppRoute } from '../../types/routes';
 
@@ -12,78 +13,127 @@ export interface ToolDef {
   route: AppRoute;
 }
 
+/** A tool that is a public page outside the app, opened in the in-app browser. */
+export interface LinkToolDef {
+  id: string;
+  title: string;
+  description: string;
+  icon: ToolIconKey;
+  href: string;
+}
+
+export type WorkplaceTool = ToolDef | LinkToolDef;
+
+export const isLinkTool = (tool: WorkplaceTool): tool is LinkToolDef => 'href' in tool;
+
+/** Agents, Rezepte, Vorlagen, Sticker und Hintergründe zum Holen (web: `tool-marktplatz`). */
+const MARKTPLATZ: ToolDef = {
+  id: 'marktplatz',
+  title: 'Marktplatz',
+  description: 'Agents, Rezepte, Vorlagen & Sticker',
+  icon: toolIconKey('marktplatz'),
+  route: '/(focused)/marktplatz',
+};
+
 /**
- * Tools that are NOT one of the four bottom tabs. Chat, Arbeiten, Studio and
- * Wissen are everyday surfaces and live in the tab bar; what is left reaches the
- * user through the drawer and the profile menu instead. The drawer renders this
- * list, so a tool is defined once and favorited by `id` via
- * `useToolFavoritesStore`.
- *
- * Ids are F1 frozen: the favourites store persists them, so they keep their
- * spelling even where the title changed (`agents` is titled "Agentura" now, and
- * `ki-bildgenerierung` is web's `canvas-ki`).
+ * The Studio tool that is not a format: the Workplace lists it after its
+ * format strip (Sticker & Hintergründe). Reel (Auto-Untertitel), the Video-Editor
+ * and Profilbild are format tiles there. Tools keeps only what the Workplace
+ * does not start: Parteitage, for admins.
  */
-export const TOOLS: ToolDef[] = [
+export const WORKPLACE_TOOLS: ToolDef[] = [
   {
-    id: 'agents',
-    title: 'Agentura',
-    description: 'Grüneratoren & Rezepte',
-    icon: toolIconKey('agents'),
-    route: '/(focused)/agents',
+    id: 'sticker',
+    title: 'Sticker & Hintergründe',
+    description: 'Sticker erstellen & teilen',
+    icon: toolIconKey('sticker'),
+    route: '/(focused)/sticker',
   },
+];
+
+/**
+ * Speeches of a party convention (web: `parteitage`). Admin-only like on web,
+ * so it is not in the static list: `useStudioTools` adds it.
+ */
+/**
+ * Projekte and the Workplace as Tools tiles: they are tabs by default, and a
+ * person who pins a tool in their place still finds them here.
+ */
+export const PLACE_TILES: ToolDef[] = [
   {
     id: 'projekte',
     title: 'Projekte',
-    description: 'Chats & Inhalte bündeln',
+    description: 'Projekte, Notebooks & Rezepte',
     icon: toolIconKey('projekte'),
-    route: '/(focused)/projekte',
+    route: '/projekte',
   },
   {
-    id: 'scanner',
-    title: 'Scanner',
-    description: 'Fotos zu Text',
-    icon: toolIconKey('scanner'),
-    route: '/(tabs)/(tools)/scanner',
+    id: 'studio',
+    title: 'Workplace',
+    description: 'Designs, Dokumente & Videos',
+    icon: toolIconKey('studio'),
+    route: '/studio',
   },
-  // Websuche is parked: `/(tabs)/(recherche)/research` is reachable from the
-  // Wissen tab, and a second entry point earned its own tile only on web.
-  // {
-  //   id: 'suche',
-  //   title: 'Websuche',
-  //   description: 'Recherche im Netz',
-  //   icon: 'search',
-  //   route: '/(tabs)/(recherche)/research',
-  // },
 ];
+
+export const PARTEITAGE_TOOL: ToolDef = {
+  id: 'parteitage',
+  title: 'Parteitage',
+  description: 'Reden ansehen und schneiden',
+  icon: toolIconKey('parteitage'),
+  route: '/(focused)/parteitage',
+};
 
 /**
- * The Studio tab's own tools, mirroring web's /studio landing strip. Separate
- * from `TOOLS` because Studio is a tab: these are what its screen shows, not
- * drawer entries.
+ * The Tools tab's „Werkzeuge" and „Mehr": the Marktplatz and the Übersetzer, then the Doku and the newsletter as links, like web's Weitere
+ * menu. Projekte and the Workplace are tabs of their own. There is no
+ * Grüneratoren tile: Projekte is the one place to work in; the
+ * `/(focused)/agents` screen stays for the links that open it (all recipes in
+ * the composer, all tasks of a project). The Scanner is gone (12/2026), and
+ * Wissen too: its notebooks live on Projekte.
+ *
+ * Ids are F1 frozen: the favourites store persists them, so they keep their
+ * spelling even where the title changed.
  */
-export const STUDIO_TOOLS: ToolDef[] = [
+export const TOOL_TILES: WorkplaceTool[] = [
+  MARKTPLATZ,
   {
-    id: 'vorlagen',
-    title: 'Vorlagen',
-    description: 'Design-Vorlagen',
-    icon: toolIconKey('vorlagen'),
-    route: '/(tabs)/(tools)/vorlagen',
+    id: 'uebersetzer',
+    title: 'Übersetzer',
+    description: 'Texte & Dokumente übersetzen',
+    icon: toolIconKey('uebersetzer'),
+    route: '/(focused)/uebersetzer',
   },
   {
-    id: 'ki-bildgenerierung',
-    title: 'KI-Bild',
-    description: 'KI-Bilder erstellen',
-    icon: toolIconKey('ki-bildgenerierung'),
-    route: '/(focused)/bild-editor',
+    id: 'doku',
+    title: 'Doku',
+    description: 'Anleitungen & Hilfe',
+    icon: toolIconKey('doku'),
+    href: DOKU_URL,
   },
   {
-    id: 'reel',
-    title: 'Reel',
-    description: 'Untertitel für Clips',
-    icon: toolIconKey('reel'),
-    route: '/(tabs)/(tools)/reel',
+    id: 'newsletter',
+    title: 'Newsletter',
+    description: 'Updates abonnieren',
+    icon: toolIconKey('newsletter'),
+    href: NEWSLETTER_SIGNUP_URL,
   },
 ];
 
-/** Every tool a favourite can point at — drawer entries plus the Studio tab. */
-export const ALL_TOOLS: ToolDef[] = [...TOOLS, ...STUDIO_TOOLS];
+/** Sites, the candidate-site builder: the web editor in the web viewer. */
+const SITES_TILE: ToolDef = {
+  id: 'sites',
+  title: 'Sites',
+  description: 'Website für deine Kandidatur',
+  icon: toolIconKey('sites'),
+  route: '/(focused)/sites',
+};
+
+/**
+ * The tool tiles this person sees. Sites only for instance admins, like
+ * KI-Schnitt; the server decides access (`requireSitesAccess`).
+ */
+export function toolTiles(options: { isAdmin: boolean }): WorkplaceTool[] {
+  if (!options.isAdmin) return TOOL_TILES;
+  return TOOL_TILES.flatMap((tile) => (tile.id === 'doku' ? [SITES_TILE, tile] : [tile]));
+}

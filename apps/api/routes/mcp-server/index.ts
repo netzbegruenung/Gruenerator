@@ -9,9 +9,12 @@
  * Stateless streamable HTTP JSON, fresh McpServer per POST — claude.ai/ChatGPT
  * don't carry an mcp-session-id, and per-user/per-scope registration needs it.
  */
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
-import { type Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
-import { ErrorCode } from '@modelcontextprotocol/sdk/types.js';
+import {
+  createMcpHandler,
+  ProtocolErrorCode,
+  type McpHttpHandler,
+  type McpRequestContext,
+} from '@modelcontextprotocol/server';
 import { Router, type NextFunction, type Request, type Response } from 'express';
 import rateLimit, { ipKeyGenerator } from 'express-rate-limit';
 
@@ -22,6 +25,10 @@ import {
   API_KEY_DEFAULT_RATE_LIMIT,
   consumeApiKeyRateLimit,
 } from '../../middleware/apiKeyRateLimitMiddleware.js';
+import { hasAiConsent } from '../../middleware/requireAiConsent.js';
+import { profileMayUseChatbots } from '../../services/sites/chatbot/botAccess.js';
+import { getProfileService } from '../../services/user/ProfileService.js';
+import { profileHasSites } from '../../services/user/sitesEntitlement.js';
 import { createLogger } from '../../utils/logger.js';
 
 import { resolveMcpAuth } from './mcpAuth.js';
@@ -32,33 +39,33 @@ const log = createLogger('McpServer');
 // Spec 2026-07-28 partitions the JSON-RPC server-error range: -32000..-32019
 // stays implementation-defined, -32020..-32099 is reserved for the spec. Both
 // codes below sit in the implementation-defined window. (Was -32029.)
-// Rationale in CLAUDE-mcp.md; standard codes come from the SDK's ErrorCode.
+// Rationale in CLAUDE-mcp.md; standard codes come from the SDK's ProtocolErrorCode.
 const JSONRPC_UNAUTHORIZED = -32000;
 const JSONRPC_METHOD_NOT_ALLOWED = -32000;
 const JSONRPC_RATE_LIMITED = -32003;
+const JSONRPC_CONSENT_REQUIRED = -32004;
 
 const resourceUrl = new URL(MCP_RESOURCE_URL);
 const PROTECTED_RESOURCE_METADATA_URL = `${resourceUrl.origin}/.well-known/oauth-protected-resource${
   resourceUrl.pathname === '/' ? '' : resourceUrl.pathname
 }`;
 
-const limiter =
-  process.env.DISABLE_RATE_LIMITS === 'true'
-    ? (_req: Request, _res: Response, next: NextFunction) => next()
-    : rateLimit({
-        windowMs: 60 * 1000,
-        max: env.MCP_SERVER_RATE_LIMIT,
-        standardHeaders: true,
-        legacyHeaders: false,
-        // IP-keyed on purpose: bucketing by the (attacker-controlled)
-        // Authorization header would give every token guess a fresh window.
-        keyGenerator: (req: Request) => (req.ip ? ipKeyGenerator(req.ip) : 'anonymous'),
-        message: {
-          jsonrpc: '2.0',
-          error: { code: JSONRPC_RATE_LIMITED, message: 'Zu viele Anfragen – bitte kurz warten.' },
-          id: null,
-        },
-      });
+const limiter = env.DISABLE_RATE_LIMITS
+  ? (_req: Request, _res: Response, next: NextFunction) => next()
+  : rateLimit({
+      windowMs: 60 * 1000,
+      max: env.MCP_SERVER_RATE_LIMIT,
+      standardHeaders: true,
+      legacyHeaders: false,
+      // IP-keyed on purpose: bucketing by the (attacker-controlled)
+      // Authorization header would give every token guess a fresh window.
+      keyGenerator: (req: Request) => (req.ip ? ipKeyGenerator(req.ip) : 'anonymous'),
+      message: {
+        jsonrpc: '2.0',
+        error: { code: JSONRPC_RATE_LIMITED, message: 'Zu viele Anfragen – bitte kurz warten.' },
+        id: null,
+      },
+    });
 
 function unauthorized(res: Response): void {
   res
@@ -70,6 +77,28 @@ function unauthorized(res: Response): void {
       error: { code: JSONRPC_UNAUTHORIZED, message: 'Unauthorized: Authentication required' },
       id: null,
     });
+}
+
+/** Express hat den Body schon gelesen; die Web-Anfrage trägt ihn als JSON neu. */
+function toWebRequest(req: Request): globalThis.Request {
+  const headers = new Headers();
+  for (const [name, value] of Object.entries(req.headers)) {
+    if (value === undefined || name === 'content-length' || name === 'transfer-encoding') continue;
+    if (Array.isArray(value)) value.forEach((v) => headers.append(name, v));
+    else headers.set(name, value);
+  }
+  const url = `${req.protocol}://${req.get('host') ?? 'localhost'}${req.originalUrl}`;
+  return new globalThis.Request(url, {
+    method: req.method,
+    headers,
+    body: req.body === undefined ? null : JSON.stringify(req.body),
+  });
+}
+
+async function sendWebResponse(webResponse: globalThis.Response, res: Response): Promise<void> {
+  res.status(webResponse.status);
+  webResponse.headers.forEach((value, name) => res.setHeader(name, value));
+  res.send(Buffer.from(await webResponse.arrayBuffer()));
 }
 
 // Body parsing happens in the global JSON middleware (server.ts) before this
@@ -109,36 +138,69 @@ router.post('/', async (req, res) => {
     }
   }
 
-  // aiWorkerPool's privacy counter reads only req.user.id — no need for a
+  // Art.-9-Einwilligung. Der MCP-Pfad braucht die Prüfung eigens: er löst seine
+  // Tokens selbst auf, sieht `requireAuth` nie und belegt `req.user` nur mit
+  // der ID. Wer hier ein Token hält, hat die Einwilligung beim Anmelden im Web
+  // erteilt — ein Widerruf dort erreicht den Konnektor sonst aber nie, und
+  // genau das wäre die Lücke. Kein `WWW-Authenticate`: die Anmeldung stimmt,
+  // eine erneute OAuth-Runde änderte nichts.
+  if (!(await hasAiConsent(authCtx.userId))) {
+    res.status(403).json({
+      jsonrpc: '2.0',
+      error: {
+        code: JSONRPC_CONSENT_REQUIRED,
+        message:
+          'Für die KI-Funktionen fehlt die ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO. Bitte einmal im Grünerator anmelden und einwilligen.',
+      },
+      id: null,
+    });
+    return;
+  }
+
+  // Der Privatsphäre-Zähler liest nur req.user.id — no need for a
   // full profile load per call (the augmentation types req.user as UserProfile).
   const reqWithUser = req as unknown as { user?: { id: string } };
   reqWithUser.user ??= { id: authCtx.userId };
 
   try {
-    const server = buildAuthenticatedMcpServer({
-      userId: authCtx.userId,
-      scopes: authCtx.scopes,
-      ...(authCtx.apiKey ? { apiKey: authCtx.apiKey } : {}),
-      req,
-    });
-    // No sessionIdGenerator → stateless mode (exactOptionalPropertyTypes
-    // forbids the explicit `sessionIdGenerator: undefined` the SDK docs show).
-    const transport = new StreamableHTTPServerTransport({
-      enableJsonResponse: true,
-    });
-    res.on('close', () => {
-      void transport.close();
-      void server.close();
-    });
-    await server.connect(transport as unknown as Transport);
-    await transport.handleRequest(req, res, req.body);
+    // Web und Mobile lesen die Locale in streamContext aus dem Profil; der
+    // MCP-Pfad muss es selbst tun, sonst gibt collectionsForLocale jedem
+    // Konnektor die de-DE-Sammlungen.
+    const profile = await getProfileService().getProfileById(authCtx.userId);
+    const userLocale = profile?.locale === 'de-AT' ? 'de-AT' : 'de-DE';
+    // Der Handler baut je Anfrage einen frischen Server (zustandslos, ohne
+    // Session-ID), für 2026-07-28 wie für 2025er-Clients (`legacy: 'stateless'`).
+    const handler: McpHttpHandler = createMcpHandler(
+      (_ctx: McpRequestContext) =>
+        buildAuthenticatedMcpServer({
+          userId: authCtx.userId,
+          scopes: authCtx.scopes,
+          ...(authCtx.apiKey ? { apiKey: authCtx.apiKey } : {}),
+          userLocale,
+          sitesEntitled: profileHasSites(profile),
+          chatbotsEntitled: profileMayUseChatbots(profile),
+          req,
+        }),
+      {
+        legacy: 'stateless',
+        // Unsere Tools senden keine Zwischenmeldungen; reines JSON wie bisher.
+        responseMode: 'json',
+        onerror: (error) => log.warn('MCP handler error:', error),
+      }
+    );
+    try {
+      const webResponse = await handler.fetch(toWebRequest(req), { parsedBody: req.body });
+      await sendWebResponse(webResponse, res);
+    } finally {
+      void handler.close();
+    }
   } catch (err) {
     log.error('handleRequest failed:', err);
     Sentry.captureException(err, { tags: { mcp_endpoint: 'POST /api/mcp-server' } });
     if (!res.headersSent) {
       res.status(500).json({
         jsonrpc: '2.0',
-        error: { code: ErrorCode.InternalError, message: 'Interner Serverfehler' },
+        error: { code: ProtocolErrorCode.InternalError, message: 'Interner Serverfehler' },
         id: null,
       });
     }

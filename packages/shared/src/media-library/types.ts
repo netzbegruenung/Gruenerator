@@ -3,50 +3,19 @@
  * Platform-agnostic types for unified media gallery
  */
 
-import { type UPLOAD_SOURCES } from './constants.js';
+import {
+  type MediaImageMetadata,
+  type MediaItem,
+  type MediaType,
+  type UploadSource,
+} from '@gruenerator/contracts';
 
-export type MediaType = 'image' | 'video';
+// Moved to @gruenerator/contracts so the canvas editor can read them without this package.
+export type { MediaImageMetadata, MediaItem, MediaType, UploadSource };
 
 export type MediaStatus = 'processing' | 'ready' | 'failed';
 
-export type UploadSource = (typeof UPLOAD_SOURCES)[number];
-
 export type SortOrder = 'newest' | 'oldest';
-
-/**
- * Media item from the library
- */
-export interface MediaItem {
-  id: string;
-  shareToken: string;
-  mediaType: MediaType;
-  title: string | null;
-  thumbnailUrl: string | null;
-  mediaUrl?: string;
-  fileSize: number;
-  mimeType: string;
-  duration?: number;
-  imageType?: string;
-  imageMetadata?: MediaImageMetadata;
-  altText: string | null;
-  uploadSource: UploadSource;
-  originalFilename: string | null;
-  downloadCount: number;
-  viewCount: number;
-  createdAt: string;
-}
-
-export interface MediaImageMetadata {
-  width?: number;
-  height?: number;
-  hasOriginalImage?: boolean;
-  originalImageFilename?: string;
-  generatedAt?: string;
-  /** Compact BlurHash for an instant placeholder; set once variants are generated. */
-  blurhash?: string;
-  /** Widths (px) of the pre-generated responsive WebP/AVIF variants. */
-  variants?: number[];
-}
 
 /**
  * Filters for media library queries
@@ -100,28 +69,6 @@ export interface MediaUpdateParams {
 }
 
 /**
- * Media library store state
- */
-export interface MediaLibraryState {
-  items: MediaItem[];
-  selectedItem: MediaItem | null;
-  filters: MediaFilters;
-  pagination: MediaPagination;
-  isLoading: boolean;
-  error: string | null;
-}
-
-/**
- * Media library store actions
- */
-export interface MediaLibraryActions {
-  setFilters: (filters: Partial<MediaFilters>) => void;
-  setSelectedItem: (item: MediaItem | null) => void;
-  clearError: () => void;
-  reset: () => void;
-}
-
-/**
  * Media picker store state (for modal/sheet)
  */
 export interface MediaPickerState {
@@ -168,8 +115,11 @@ export interface MediaItemResponse {
 
 export interface MediaUploadResponse {
   success: boolean;
-  data: MediaUploadResult;
+  /** Absent when the upload was refused (validation). */
+  data?: MediaUploadResult;
   error?: string;
+  /** Machine-readable reason for a refusal, when the server sends one. */
+  code?: string;
 }
 
 export interface MediaUpdateResponse {

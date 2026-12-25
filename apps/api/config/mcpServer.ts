@@ -13,8 +13,6 @@ export const MCP_SCOPES = [
   'media:write',
 ] as const;
 
-export type McpScope = (typeof MCP_SCOPES)[number];
-
 /**
  * Modellzugriff über `/api/v1/chat/completions` (Excel-Add-in).
  *
@@ -34,13 +32,16 @@ export const MCP_OAUTH_SCOPES_SUPPORTED = [
 ];
 
 /**
- * Clients that send no `scope` param (claude.ai often omits it) get everything.
+ * Was ein Client bekommt, der an `/oauth2/authorize` keinen `scope` schickt
+ * (claude.ai lässt ihn oft weg). Eingesetzt von `oauthRequestDefaults`, nicht
+ * von better-auth: dessen Vorgabe wäre `client.scopes`, und das enthält seit
+ * 1.7 bei jedem dynamisch registrierten Client auch `chat:completions` (#3668).
  *
  * `chat:completions` steht hier absichtlich **nicht** drin: „ohne Angabe alles"
  * würde sonst jedem MCP-Konnektor Modellzugriff mitgeben, den niemand
- * angefordert hat. Das Add-in fragt den Scope ausdrücklich an.
+ * angefordert hat. Das Excel-Add-in fragt den Scope ausdrücklich an.
  */
-export const MCP_DEFAULT_SCOPE = [...OAUTH_BASE_SCOPES, ...MCP_SCOPES].join(' ');
+export const MCP_CLIENT_REGISTRATION_SCOPES = [...OAUTH_BASE_SCOPES, ...MCP_SCOPES];
 
 /**
  * Public URL of the MCP endpoint — the OAuth "resource".

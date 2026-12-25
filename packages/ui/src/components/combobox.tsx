@@ -96,7 +96,24 @@ function ComboboxContent({
         align={align}
         alignOffset={alignOffset}
         anchor={anchor}
-        className="isolate z-50"
+        // Die Combobox ist die einzige Base-UI-Komponente in einem sonst
+        // Radix-basierten Paket, und ihr Popup landet per Portal als eigenes
+        // <body>-Kind. Steht sie in einem Radix-Dialog, setzt dessen
+        // DismissableLayer `body { pointer-events: none }` und hebt es nur im
+        // Dialog-Zweig wieder auf — das Popup bleibt sichtbar, aber jeder Klick
+        // geht ins Leere. Genau daran war der Bundesland-Schritt unter
+        // Einstellungen › Personalisierung › Rollen nicht bedienbar.
+        //
+        // Inline und nicht als Utility-Klasse, aus zwei Gründen: `pointer-events`
+        // ist hier nicht Aussehen, sondern die Bedienbarkeit selbst, und nur
+        // inline lässt es sich in der jsdom-Lane nachmessen, in der kein Tailwind
+        // kompiliert. Ohne Dialog drumherum ist es folgenlos.
+        //
+        // Gegen das Schließen des Dialogs beim Klick ins Popup braucht es hier
+        // nichts: React-Portale leiten Events durch den React-Baum, der Dialog
+        // zählt den Klick also ohnehin als „innen" (nachgemessen).
+        style={{ pointerEvents: 'auto' }}
+        className="isolate z-[1020]"
       >
         <ComboboxPrimitive.Popup
           data-slot="combobox-content"
@@ -202,7 +219,7 @@ function ComboboxChips({
     <ComboboxPrimitive.Chips
       data-slot="combobox-chips"
       className={cn(
-        'flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent bg-clip-padding px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring/50 has-aria-invalid:border-destructive has-aria-invalid:ring-[3px] has-aria-invalid:ring-destructive/20 has-data-[slot=combobox-chip]:px-1.5 dark:bg-input/30 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40',
+        'flex min-h-9 flex-wrap items-center gap-1.5 rounded-md border border-input bg-transparent bg-clip-padding px-2.5 py-1.5 text-sm shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-[3px] focus-within:ring-ring has-aria-invalid:border-destructive has-aria-invalid:ring-[3px] has-aria-invalid:ring-destructive/20 has-data-[slot=combobox-chip]:px-1.5 dark:bg-input/30 dark:has-aria-invalid:border-destructive/50 dark:has-aria-invalid:ring-destructive/40',
         className
       )}
       {...props}
@@ -231,7 +248,7 @@ function ComboboxChip({
       {showRemove && (
         <ComboboxPrimitive.ChipRemove
           render={<Button variant="ghost" size="icon-xs" />}
-          className="-ml-1 opacity-50 hover:opacity-100"
+          className="-ml-1 opacity-70 hover:opacity-100"
           data-slot="combobox-chip-remove"
         >
           <XIcon className="pointer-events-none" />

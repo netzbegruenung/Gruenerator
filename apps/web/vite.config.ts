@@ -6,6 +6,11 @@ import tailwindcss from '@tailwindcss/vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
 
+import { desktopPublicFilesPlugin } from './desktopPublicFilesPlugin';
+import { vorlagenMockPlugin } from './devMocks/vorlagenMock';
+import { wissenMockPlugin } from './devMocks/wissenMock';
+import { precompressPlugin } from './precompressPlugin';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 // Detect Tauri build environment - set by Tauri CLI during builds
@@ -25,20 +30,19 @@ const tauriPackages = [
   '@tauri-apps/plugin-shell',
   '@tauri-apps/plugin-updater',
   '@tauri-apps/plugin-process',
-  '@tauri-apps/plugin-store',
 ];
 
 // Build-only plugin: inject <link rel="preload"> for the fonts on the
 // LCP critical path so the browser starts fetching them in parallel with
 // CSS parsing instead of after it. Chrome DevTools traces showed
-// Raleway-Regular (heading font, where the LCP text element renders) was
+// Raleway-SemiBold (heading font, where the LCP text element renders) was
 // the last node in the critical chain at ~3.3s. Asset filenames are
 // content-hashed, so the plugin resolves the actual emitted filename from
 // the build bundle at HTML-emit time rather than hardcoding a hash.
 function preloadFontsPlugin(): Plugin {
   const TARGETS = [
-    { pattern: /^assets\/fonts\/Raleway-Regular\..+\.woff2$/, type: 'font/woff2' },
-    { pattern: /^assets\/fonts\/PTSans-Regular\..+\.woff2$/, type: 'font/woff2' },
+    { pattern: /^assets\/fonts\/Raleway-SemiBold-.+\.woff2$/, type: 'font/woff2' },
+    { pattern: /^assets\/fonts\/PTSans-Regular-.+\.woff2$/, type: 'font/woff2' },
   ];
   return {
     name: 'preload-critical-fonts',
@@ -56,6 +60,44 @@ function preloadFontsPlugin(): Plugin {
         }
         if (tags.length === 0) return html;
         return html.replace('</head>', `    ${tags.join('\n    ')}\n  </head>`);
+      },
+    },
+  };
+}
+
+// The global stylesheet must not block the first paint (#5891): index.html
+// carries a static app shell and the terms banner, both styled inline, which
+// can paint as soon as the HTML arrives. A render-blocking <link> held them
+// back until the 600 KB stylesheet had downloaded, and on Slow 4G it competes
+// with the entry chunks for bandwidth. So the entry stylesheet becomes
+// preload (high priority) + media="print" (non-blocking), and src/index.tsx
+// waits for it and switches it to media="all" BEFORE React renders. The app
+// itself therefore never paints unstyled, exactly as before.
+// The data-app-css attribute is the contract between this plugin and
+// src/index.tsx.
+function nonBlockingEntryCssPlugin(): Plugin {
+  const STYLESHEET = /<link rel="stylesheet"[^>]*href="(\/assets\/css\/[^"]+\.css)"[^>]*>/g;
+  return {
+    name: 'non-blocking-entry-css',
+    apply: 'build',
+    transformIndexHtml: {
+      order: 'post',
+      handler(html) {
+        // One stylesheet per CSS-carrying chunk of the static closure: one
+        // with the merged boot chunks, three with natural splitting.
+        let found = 0;
+        const out = html.replace(STYLESHEET, (_link, href: string) => {
+          found += 1;
+          return [
+            `<link rel="preload" as="style" crossorigin href="${href}">`,
+            `<link rel="stylesheet" crossorigin href="${href}" media="print" data-app-css>`,
+            `<noscript><link rel="stylesheet" crossorigin href="${href}"></noscript>`,
+          ].join('\n    ');
+        });
+        if (found === 0) {
+          throw new Error('non-blocking-entry-css: no entry stylesheet found in index.html');
+        }
+        return out;
       },
     },
   };
@@ -81,10 +123,44 @@ export const getVersion = () => Promise.resolve("web");
 export const relaunch = () => Promise.resolve();
 export const invoke = () => Promise.resolve(null);
 export const listen = () => Promise.resolve(() => {});
+export const addPluginListener = () => Promise.resolve({ unregister: () => Promise.resolve() });
 export class Resource { close() {} }
+export const writeFile = () => Promise.resolve();
 `;
       }
       return null;
+    },
+  };
+}
+
+/**
+ * The MCP sharepic widget (`src/mcp-widget/sharepicWidget.ts`) is built in a
+ * second pass (`MCP_WIDGET_BUILD=1`, see the `build` script; the desktop app runs
+ * `build:app` without it) into the same `build/`, not as a second input of the app build: the `$initial` chunk groups
+ * below take every entry's static closure, so a second entry would land in
+ * `boot-app` — next to `src/index.tsx` — and loading it would boot the whole
+ * app inside the MCP host's sandbox.
+ *
+ * Its hashed file name is unknown to the API's `ui://` shell, so the pass writes
+ * `mcp/sharepic-widget.json` (`{ "entry": "/assets/js/…" }`), which nginx serves
+ * uncached with CORS for the MCP sandboxes (apps/web/Dockerfile).
+ */
+const isMcpWidgetBuild = process.env.MCP_WIDGET_BUILD === '1';
+const MCP_WIDGET_ENTRY = 'mcp-sharepic';
+function mcpWidgetManifestPlugin(): Plugin {
+  return {
+    name: 'mcp-widget-manifest',
+    apply: 'build',
+    generateBundle(_options, bundle) {
+      const entry = Object.values(bundle).find(
+        (file) => file.type === 'chunk' && file.isEntry && file.name === MCP_WIDGET_ENTRY
+      );
+      if (!entry) this.error(`entry "${MCP_WIDGET_ENTRY}" missing from the bundle`);
+      this.emitFile({
+        type: 'asset',
+        fileName: 'mcp/sharepic-widget.json',
+        source: JSON.stringify({ entry: `/${entry.fileName}` }),
+      });
     },
   };
 }
@@ -102,9 +178,15 @@ export default defineConfig(({ command }) => ({
     // Only use Tauri stub plugin when NOT in Tauri context
     ...(!isTauri ? [tauriStubPlugin()] : []),
     preloadFontsPlugin(),
+    nonBlockingEntryCssPlugin(),
+    ...(isMcpWidgetBuild ? [mcpWidgetManifestPlugin()] : []),
+    ...(isNativeBuild ? [desktopPublicFilesPlugin()] : []),
+    precompressPlugin({ disabled: isNativeBuild || process.env.VITE_PRECOMPRESS === '0' }),
     react({ jsxRuntime: 'automatic' }),
     ...(command === 'build' ? [babel({ presets: [reactCompilerPreset()] })] : []),
     tailwindcss(),
+    ...(process.env.DEV_MOCK_VORLAGEN === 'true' ? [vorlagenMockPlugin()] : []),
+    ...(process.env.DEV_MOCK_WISSEN === 'true' ? [wissenMockPlugin()] : []),
   ],
   resolve: {
     alias: {
@@ -143,6 +225,30 @@ export default defineConfig(({ command }) => ({
         __dirname,
         '../../packages/contracts/src/richtext/slideBody.ts'
       ),
+      '@gruenerator/contracts/presentations-ops': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/richtext/presentationDoc.ts'
+      ),
+      '@gruenerator/contracts/site-markdown': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/richtext/siteMarkdown.ts'
+      ),
+      '@gruenerator/contracts/site-ydoc': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/richtext/siteDoc.ts'
+      ),
+      '@gruenerator/contracts/brand': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/brand/grueneBrand.ts'
+      ),
+      '@gruenerator/contracts/slides': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/slides/index.ts'
+      ),
+      '@gruenerator/contracts/pdf-editor-ydoc': path.resolve(
+        __dirname,
+        '../../packages/contracts/src/pdfEditorYdoc.ts'
+      ),
       '@gruenerator/contracts': path.resolve(__dirname, '../../packages/contracts/src'),
       // @gruenerator/core is imported transitively from the @gruenerator/shared
       // alias (shared/avatar + shared/models re-export from @gruenerator/core).
@@ -176,6 +282,29 @@ export default defineConfig(({ command }) => ({
     // to TWO physical instances of the same version, so the React context set by
     // one is invisible to the other — "requires an AuiProvider" on /workplace
     // even though the provider is mounted above the consumer.
+    //
+    // Same class of bug for radix-ui: apps/web, packages/ui and packages/chat
+    // import the unified `radix-ui` meta-package, while other consumers import
+    // the individual `@radix-ui/react-*` packages directly. `radix-ui`
+    // re-exports those same packages rather than bundling them, but Rolldown
+    // still treats the two import specifiers as separate module-graph entries
+    // and can link two physical copies — so a `<Tooltip.Root>` created via one
+    // copy is invisible to a `<Tooltip.Trigger>` rendered via the other
+    // ("`TooltipTrigger` must be used within `Tooltip`" crashing the docs
+    // editor's selection toolbar, #2385).
+    //
+    // The individual `@radix-ui/react-*` entries that fixed #2385 are gone on
+    // purpose: BlockNote no longer imports radix, and dedupe resolves a package
+    // from the root, i.e. whatever copy the linker hoisted there. The Docker
+    // build (isolated + shamefully-hoist) hoisted an older react-popover pulled
+    // in by another dependency (Excalidraw; @univerjs/design pulls one too), so `radix-ui`'s Popover ran on a second DismissableLayer
+    // that the Sheet's modal layer stack doesn't know — every popover inside a
+    // Sheet (the board card's date picker) inherited `pointer-events: none`.
+    //
+    // @base-ui/react carries the same hazard as of BlockNote 0.53.0, which
+    // rebuilt @blocknote/shadcn on base-ui instead of radix: packages/ui and
+    // @blocknote/shadcn now both pull it, and a split context would break the
+    // docs editor's toolbar the same way.
     dedupe: [
       'react',
       'react-dom',
@@ -185,6 +314,8 @@ export default defineConfig(({ command }) => ({
       '@assistant-ui/react',
       '@assistant-ui/tap',
       '@assistant-ui/core',
+      'radix-ui',
+      '@base-ui/react',
     ],
   },
   optimizeDeps: {
@@ -212,15 +343,8 @@ export default defineConfig(({ command }) => ({
       'lucide-react',
     ],
     // Keep heavy/native-binary deps out of prebundling — they handle their
-    // own ESM and break esbuild's transformer (onnxruntime ships .wasm,
-    // imgly ships ONNX models, browser-image-compression uses dynamic
-    // workers).
-    exclude: [
-      'browser-image-compression',
-      '@imgly/background-removal',
-      'onnxruntime-web',
-      'pyodide',
-    ],
+    // own ESM and break esbuild's transformer.
+    exclude: ['pyodide'],
     rolldownOptions: {
       transform: {
         define: {},
@@ -242,7 +366,7 @@ export default defineConfig(({ command }) => ({
     // CSS IS code-split per chunk. Combined with the natural JS splitting below
     // (only `vendor-react` is forced), each lazy route's CSS rides with its own
     // async chunk — the homepage eager-links ONLY the global `index.css`, not
-    // the excalidraw/blocknote/editor CSS it never uses.
+    // the blocknote/editor CSS it never uses.
     //
     // This was unsafe before because canvas-editor had an internal sidebar↔configs
     // module-init cycle that crashed under natural splitting; that cycle is now
@@ -253,32 +377,23 @@ export default defineConfig(({ command }) => ({
     chunkSizeWarningLimit: 300,
     outDir: 'build',
     reportCompressedSize: false,
-    // Vite's default modulePreload eagerly emits <link rel="modulepreload">
-    // for every chunk reachable from the entry's static graph — including
-    // the heavy named chunks declared in `advancedChunks.groups` below.
-    // That defeats code-splitting: a 7 MB `vendor-blocknote-export` chunk
-    // only used by the docs editor's Export action would be preloaded on
-    // /login. Filter the preload list to drop those named lazy chunks; they
-    // still load on-demand when their consuming route or action triggers
-    // the dynamic import.
-    //
-    // EXCEPTION: `vendor-react` (the React runtime + react-query) is eager
-    // core — it loads on every page — so it must STAY preloaded. The negative
-    // lookahead keeps it while still dropping every other `vendor-*` leaf.
-    // The catch-all core chunk is named `vendor` (no hyphen) so it is never
-    // matched here and stays preloaded too.
-    modulePreload: {
-      polyfill: true,
-      resolveDependencies: (_filename, deps) =>
-        deps.filter((d) => {
-          const base = d.split('/').pop() ?? '';
-          return !/^(vendor-(?!react\.)|pkg-canvas-editor)/.test(base);
-        }),
-    },
+    // Vite's default modulePreload emits <link rel="modulepreload"> for the
+    // entry's STATIC graph only; dynamic imports are never preloaded, so lazy
+    // vendor chunks (blocknote export, canvas editor, ...) stay on demand and no
+    // filtering is needed. (A `resolveDependencies` filter on `vendor-*` /
+    // `pkg-canvas-editor` used to sit here; those chunk names no longer exist.)
+    modulePreload: { polyfill: true },
     cssMinify: true,
-    emptyOutDir: true,
+    // The widget pass adds to the app build; it must neither wipe nor re-copy it.
+    emptyOutDir: !isMcpWidgetBuild,
+    copyPublicDir: !isMcpWidgetBuild,
     rolldownOptions: {
       treeshake: true,
+      ...(isMcpWidgetBuild && {
+        input: {
+          [MCP_WIDGET_ENTRY]: path.resolve(__dirname, 'src/mcp-widget/sharepicWidget.ts'),
+        },
+      }),
       output: {
         // Filenames are `<sanitized-name>-[hash]` — a HYPHEN before the hash and
         // NO dots in the name part. Reason: the system nginx security filter
@@ -314,11 +429,12 @@ export default defineConfig(({ command }) => ({
           }
           return `assets/${base}-[hash][extname]`;
         },
-        // NATURAL code-splitting: the ONLY forced group is `vendor-react`.
+        // NATURAL code-splitting plus three groups: `vendor-react` and, for the
+        // entry's static closure, `boot-vendor` / `boot-app` (see below).
         // Everything else (app code, workspace packages, node_modules) is split
         // by Rolldown's own reachability analysis, so a library reached only via
         // a lazy() route lands in that route's async chunk — and so does its CSS
-        // (cssCodeSplit:true above). This is what keeps excalidraw/blocknote/etc.
+        // (cssCodeSplit:true above). This is what keeps blocknote/etc.
         // CSS off the homepage's eager path.
         //
         // Why only `vendor-react`: the historical prod crashes were a cross-chunk
@@ -326,9 +442,20 @@ export default defineConfig(({ command }) => ({
         // chunk holding React-DOM/react-query, so `React` was null → "Cannot read
         // properties of null (reading 'useEffect')". Pinning the ENTIRE React
         // runtime — react, react-dom, scheduler, use-sync-external-store AND
-        // @tanstack/react-query/-table — into one eager chunk means no async
-        // chunk can ever see a half-initialized React. react-query/-table MUST
-        // stay here.
+        // @tanstack/react-query — into one eager chunk means no async
+        // chunk can ever see a half-initialized React. react-query MUST stay
+        // here. (@tanstack/react-table is NOT pinned: its only importer is the
+        // admin users tab, so it follows that lazy route.)
+        //
+        // `boot-vendor` / `boot-app` collapse the entry's static closure (the
+        // `$initial` tag: modules reachable from the entry through static
+        // imports only) into a few files instead of ~270 tiny ones — every file
+        // before first paint costs a request, a compression context and parse
+        // overhead. Lazy-only modules are never tagged `$initial`, so nothing
+        // heavy moves into the boot path. `boot-app` takes the entry module too: Rolldown then
+        // emits one chunk named after the entry (`index-*.js`) that keeps
+        // `isEntry` in the manifest. Excluding src/index.tsx would add a fifth
+        // boot file for the same bytes (measured, #5891).
         //
         // The previous design ALSO used a catch-all `vendor` chunk + named heavy
         // leaf groups to tame the auto-splitter. That was only needed because
@@ -341,19 +468,36 @@ export default defineConfig(({ command }) => ({
         // Validate any change with a browser smoke test (load the app + each
         // heavy route, force-import the lazy chunks, assert no console init
         // error). Rollback: `VITE_SINGLE_BUNDLE=1` ships one bundle.
-        ...(process.env.VITE_SINGLE_BUNDLE === '1'
-          ? { codeSplitting: false }
-          : {
-              advancedChunks: {
-                groups: [
-                  {
-                    name: 'vendor-react',
-                    test: /[\\/]node_modules[\\/](react|react-dom|scheduler|use-sync-external-store|@tanstack[\\/](react-query|query-core|react-table))[\\/]/,
-                    priority: 100,
-                  },
-                ],
-              },
-            }),
+        // The widget pass has no boot path to collapse: natural splitting only.
+        ...(isMcpWidgetBuild
+          ? {}
+          : process.env.VITE_SINGLE_BUNDLE === '1'
+            ? { codeSplitting: false }
+            : {
+                advancedChunks: {
+                  groups: [
+                    {
+                      name: 'vendor-react',
+                      // react-dom/server is excluded: it's a leaf only reached via a
+                      // dynamic import (canvas IllustrationPrimitive), so pinning it
+                      // here would ship it eagerly on every page.
+                      test: /[\\/]node_modules[\\/](react|react-dom(?![\\/](server|cjs[\\/]react-dom-server))|scheduler|use-sync-external-store|@tanstack[\\/](react-query|query-core))[\\/]/,
+                      priority: 100,
+                    },
+                    {
+                      name: 'boot-vendor',
+                      tags: ['$initial'],
+                      test: /[\\/]node_modules[\\/]/,
+                      priority: 50,
+                    },
+                    {
+                      name: 'boot-app',
+                      tags: ['$initial'],
+                      priority: 40,
+                    },
+                  ],
+                },
+              }),
       },
     },
   },
@@ -399,8 +543,38 @@ export default defineConfig(({ command }) => ({
                 proxyReq.setHeader('origin', 'http://localhost:3000');
               }
             });
+            // `/api/voice/realtime` is an upgrade, which `resolveUpgradeAuth`
+            // authenticates by query parameter only — the header above never
+            // reaches it.
+            proxy.on('proxyReqWs', (proxyReq) => {
+              const token = encodeURIComponent(process.env.VITE_DEV_AUTH_BYPASS_TOKEN || '');
+              proxyReq.path += `${proxyReq.path.includes('?') ? '&' : '?'}dev_auth_token=${token}`;
+            });
           },
         }),
+      },
+      // Hocuspocus, mirroring nginx's `/ws` in prod. With the bypass on, the
+      // upgrade carries the same header as `/api` so the bypass user can open
+      // its own private documents.
+      '/ws': {
+        target: process.env.VITE_DEV_HOCUSPOCUS || 'ws://localhost:1240',
+        ws: true,
+        rewrite: (path) => path.replace(/^\/ws/, '') || '/',
+        ...(process.env.VITE_E2E_AUTH_BYPASS === 'true' && {
+          configure: (proxy) => {
+            proxy.on('proxyReqWs', (proxyReq) => {
+              proxyReq.setHeader('x-dev-auth-bypass', process.env.VITE_DEV_AUTH_BYPASS_TOKEN || '');
+            });
+          },
+        }),
+      },
+      // Video editor (/studio/videoeditor), mirroring nginx's
+      // `/videoeditor/app/` in prod. The app lives in the private
+      // gruenerator-videoeditor repo; run its dev server (`npm run dev`, :3020)
+      // next to this one. `ws` carries its HMR socket through.
+      '/videoeditor/app': {
+        target: process.env.VITE_DEV_VIDEOEDITOR || 'http://localhost:3020',
+        ws: true,
       },
     },
   },
@@ -425,6 +599,19 @@ export default defineConfig(({ command }) => ({
             proxy.on('proxyReq', (proxyReq) => {
               proxyReq.setHeader('x-dev-auth-bypass', process.env.VITE_DEV_AUTH_BYPASS_TOKEN || '');
               proxyReq.setHeader('origin', 'http://localhost:3000');
+            });
+          },
+        }),
+      },
+      // Same /ws entry as the dev server, otherwise a preview loses collab.
+      '/ws': {
+        target: process.env.VITE_DEV_HOCUSPOCUS || 'ws://localhost:1240',
+        ws: true,
+        rewrite: (path) => path.replace(/^\/ws/, '') || '/',
+        ...(process.env.VITE_E2E_AUTH_BYPASS === 'true' && {
+          configure: (proxy) => {
+            proxy.on('proxyReqWs', (proxyReq) => {
+              proxyReq.setHeader('x-dev-auth-bypass', process.env.VITE_DEV_AUTH_BYPASS_TOKEN || '');
             });
           },
         }),

@@ -24,6 +24,9 @@ export interface DocumentMetadata {
   sourceUrl?: string | null | undefined;
   /** Extracted plain text, kept so the source never has to be fetched again. */
   markdownContent?: string | null | undefined;
+  pageCount?: number | undefined;
+  /** SHA-256 of the uploaded bytes, for duplicate detection within a notebook. */
+  fileHash?: string | null | undefined;
   additionalMetadata?: Record<string, unknown> | null | undefined;
 }
 
@@ -60,6 +63,11 @@ export interface DocumentUpdateData {
   lastSyncedAt?: string | undefined;
   /** Extracted plain text, kept so the source never has to be fetched again. */
   markdownContent?: string | null | undefined;
+  pageCount?: number | undefined;
+  /** Relative path of the kept original (`documentOriginals.ts`). */
+  filePath?: string | null | undefined;
+  /** Setzt den Absturzschutz des Ingest-Workers zurück (`documentIngestWorker.ts`). */
+  processingAttempts?: number | undefined;
   additionalMetadata?: Record<string, unknown> | undefined;
 }
 
@@ -91,15 +99,6 @@ export interface DocumentStats {
 }
 
 /**
- * Bulk delete result
- */
-export interface BulkDeleteResult {
-  success: boolean;
-  deletedCount: number;
-  deletedIds: string[];
-}
-
-/**
  * User document mode result
  */
 export interface UserDocumentModeResult {
@@ -113,11 +112,4 @@ export interface UserDocumentModeResult {
 export interface DeleteResult {
   success: boolean;
   deletedId: string;
-}
-
-/**
- * Document with text
- */
-export interface DocumentWithText extends DocumentRecord {
-  text?: string | undefined;
 }

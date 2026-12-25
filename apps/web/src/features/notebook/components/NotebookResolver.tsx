@@ -1,29 +1,31 @@
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { useParams } from 'react-router-dom';
+import { Navigate, useLocation, useParams } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
-import { getNotebookConfigBySlug } from '../config/notebookPagesConfig';
-import { useNotebookResolver } from '../hooks/useNotebookResolver';
+import { useRecordItemUsage } from '../../usage/useItemUsage';
+import { getNotebookPath, getSystemNotebookConfig } from '../config/notebookPagesConfig';
+import { getNotebookById, getNotebookByPath } from '../config/notebooksConfig';
 
 import { DynamicNotebookPage, NotebookPageContent } from './NotebookPage';
+import { NotebookTabs } from './NotebookTabs';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 function NotebookResolverPage() {
   const { idOrSlug } = useParams<{ idOrSlug: string }>();
+  const location = useLocation();
 
   // System-notebook lookup runs synchronously off a hardcoded config — covers
   // `/notebooks/bayern`, `/notebooks/grundsatz`, etc. with zero latency.
-  const slugConfig = idOrSlug ? getNotebookConfigBySlug(idOrSlug) : null;
+  const slugConfig = idOrSlug ? (getSystemNotebookConfig(idOrSlug) ?? null) : null;
   const isUuid = !!idOrSlug && UUID_RE.test(idOrSlug);
   const hasSlugSuffix = !!idOrSlug && extractSlugSuffix(idOrSlug) !== null;
-
-  // Only hit the backend resolver for inputs that look like a user-notebook
-  // slug AND aren't already a known system slug or a raw UUID. Anything else
-  // is either handled locally or genuinely unknown.
-  const resolverQuery = useNotebookResolver(
-    idOrSlug ?? '',
-    !!idOrSlug && !slugConfig && !isUuid && hasSlugSuffix
+  // Öffnen zählt als Nutzung („Zuletzt" auf /projekte) — unter der Registry-Id
+  // (`bayern-notebook`), mit der auch der Chat ein System-Notebook verbucht.
+  // Eigene Notebooks zählt `DynamicNotebookPage`, sobald die UUID feststeht.
+  useRecordItemUsage(
+    'notebook',
+    slugConfig ? (getNotebookByPath(getNotebookPath(slugConfig))?.id ?? null) : null
   );
 
   if (!idOrSlug) {
@@ -34,42 +36,32 @@ function NotebookResolverPage() {
     );
   }
 
+  // Projekt-Feed, „Zuletzt" und Chat führen ein System-Notebook unter seiner
+  // Registry-Id (`hessen-notebook`) — weiter auf die kanonische Seite, mit
+  // `?thread=` und Hash.
+  const registryPath = slugConfig ? null : (getNotebookById(idOrSlug)?.path ?? null);
+  if (registryPath) {
+    return (
+      <Navigate
+        to={{ pathname: registryPath, search: location.search, hash: location.hash }}
+        replace
+      />
+    );
+  }
+
   if (slugConfig) {
-    return <NotebookPageContent config={slugConfig} />;
+    return (
+      <NotebookPageContent
+        config={slugConfig}
+        tabBar={<NotebookTabs config={slugConfig} active="chat" />}
+      />
+    );
   }
 
-  if (isUuid) {
+  // `getCollection` resolves a slug itself — no separate resolve round trip
+  // before the page can start loading.
+  if (isUuid || hasSlugSuffix) {
     return <DynamicNotebookPage id={idOrSlug} />;
-  }
-
-  if (hasSlugSuffix) {
-    if (resolverQuery.isPending) {
-      return (
-        <div className="flex flex-1 items-center justify-center p-md text-foreground-muted">
-          <p>Notebook wird geladen…</p>
-        </div>
-      );
-    }
-    // The resolver returns null for a definitive 404 and throws for anything
-    // else (network error, 5xx) — only the latter lands here. Don't show
-    // "nicht gefunden" for a notebook that may well exist.
-    if (resolverQuery.isError) {
-      return (
-        <div className="flex flex-1 flex-col items-center justify-center gap-sm p-md text-foreground-muted">
-          <p>Notebook konnte nicht geladen werden.</p>
-          <button
-            type="button"
-            className="text-primary underline underline-offset-2"
-            onClick={() => void resolverQuery.refetch()}
-          >
-            Erneut versuchen
-          </button>
-        </div>
-      );
-    }
-    if (resolverQuery.data) {
-      return <DynamicNotebookPage id={resolverQuery.data.id} />;
-    }
   }
 
   return (

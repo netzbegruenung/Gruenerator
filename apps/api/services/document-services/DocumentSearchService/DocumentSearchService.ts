@@ -12,14 +12,25 @@
  * - User statistics and management
  */
 
-import { isSystemQdrantCollection } from '../../../config/systemCollectionsConfig.js';
+import {
+  getSystemCollectionConfig,
+  getSystemConfigByQdrantCollection,
+  isRemoteCollection,
+  isSystemQdrantCollection,
+} from '../../../config/systemCollectionsConfig.js';
 import { vectorConfig } from '../../../config/vectorConfig.js';
-import { QdrantOperations } from '../../../database/services/QdrantOperations.js';
+import { type QdrantOperations } from '../../../database/services/QdrantOperations.js';
 import { getQdrantInstance } from '../../../database/services/QdrantService.js';
+import { SearchError } from '../../../utils/errors/classes.js';
 import { InputValidator } from '../../../utils/validation/index.js';
 import { BaseSearchService } from '../../BaseSearchService/index.js';
 import { mistralEmbeddingService } from '../../mistral/index.js';
+import { type RemoteSourceId } from '../../notebook/remoteSources/ids.js';
+import { getRemoteSource } from '../../notebook/remoteSources/registry.js';
+import { toStoredWolkeUrl } from '../../scrapers/utils/wolkeShareSecrets.js';
+import { trashedDocumentIds } from '../trashedDocuments.js';
 
+import { expandDependents } from './dependentExpansion.js';
 import * as docRetrieval from './documentRetrieval.js';
 import * as scoring from './scoring.js';
 import * as searchOps from './searchOperations.js';
@@ -38,6 +49,8 @@ import type {
   UserVectorStats,
   DocumentFullTextResult,
   DocumentChunksResult,
+  ChunkWithContextResult,
+  InspectDocumentChunksResult,
   BulkDocumentResult,
   FirstChunksResult,
   BundestagSearchOptions,
@@ -53,12 +66,8 @@ import type {
 import type { QdrantFilter as QdrantServiceFilter } from '../../../database/services/QdrantService/types.js';
 import type { QdrantService } from '../../../database/services/QdrantService.js';
 import type { SearchParamsInput } from '../../../utils/validation/types.js';
-import type {
-  SearchParams,
-  SearchResponse,
-  HybridMetadata,
-  DocumentData,
-} from '../../BaseSearchService/types.js';
+import type { SearchParams, SearchResponse, DocumentData } from '../../BaseSearchService/types.js';
+import type { SparseVector } from '../../text/index.js';
 
 /**
  * Main DocumentSearchService class
@@ -75,6 +84,11 @@ const SYSTEM_COLLECTION_MAP: Record<string, string> = {
   'kommunalwiki-system': 'kommunalwiki_documents',
   'gruene-at-system': 'gruene_at_documents',
   'boell-stiftung-system': 'boell_stiftung_documents',
+  'landtag-nrw-system': 'landtag_nrw_documents',
+  'landtag-berlin-system': 'landtag_berlin_documents',
+  'landtag-bayern-system': 'landtag_bayern_documents',
+  'parteitage-system': 'landesverbaende_documents',
+  'wahlpruefsteine-system': 'wahlpruefstein_examples',
   'satzungen-system': 'satzungen_documents',
   'hamburg-system': 'landesverbaende_documents',
   wahlprogramm: 'wahlprogramm_documents',
@@ -84,10 +98,89 @@ const SYSTEM_COLLECTION_MAP: Record<string, string> = {
   gruene_de: 'gruene_de_documents',
 };
 
+/**
+ * `queryVector` über die Validierung tragen.
+ *
+ * `validateSearchParams` baut seine Options-Objekte als Positivliste — was
+ * nicht ausdrücklich übernommen wird, fällt weg. Ein Aufrufer, der eine fertige
+ * Anfrage-Einbettung mitgibt, bekäme sonst still eine `mistral-embed`-Einbettung
+ * gegen eine fremd eingebettete Sammlung, und das Ergebnis sähe bloss nach
+ * schlechtem Retrieval aus. Deshalb steht das in ALLEN drei Zweigen und nicht
+ * nur in dem, den der Bake-off heute nimmt.
+ */
+function carriedQueryVector(source: Record<string, unknown> | undefined): {
+  queryVector?: number[];
+} {
+  const value = source?.queryVector;
+  return Array.isArray(value) && value.length > 0 ? { queryVector: value as number[] } : {};
+}
+
+/**
+ * `lexicalTerms` über die Validierung tragen — dieselbe Positivliste wie bei
+ * `queryVector`: fiele das Feld weg, liefe die Suche ohne Fehler mit dem
+ * ganzen Fragesatz als Suchbegriff weiter, und der Fix wäre still wirkungslos.
+ */
+function carriedLexicalTerms(source: Record<string, unknown> | undefined): {
+  lexicalTerms?: string[];
+} {
+  const value = source?.lexicalTerms;
+  if (!Array.isArray(value)) return {};
+  const terms = value.filter((t): t is string => typeof t === 'string' && t.trim().length > 0);
+  return terms.length > 0 ? { lexicalTerms: terms } : {};
+}
+
+/**
+ * `sparseQueryVector` über die Validierung tragen — dieselbe Falle, dieselbe
+ * Stelle, andere Lane.
+ *
+ * Der Stemmer-Vergleich (#3188) fiel beim ersten Anlauf genau hier hinein: die
+ * Wegwerf-Sammlung war Snowball-gehasht, die Anfrage kam als CISTEM durch, und
+ * der Lauf meldete Hit@1 14,3 % statt 50 % — kein Fehler, keine leere
+ * Trefferliste, nur ein Ergebnis, das wie ein vernichtender Stemmer-Befund
+ * aussah. Ein Sparse-Vektor ist noch anfälliger dafür als eine Einbettung:
+ * fällt er weg, rechnet `hybridSearchServerSide` klaglos einen neuen aus dem
+ * Anfragetext — mit dem Produktions-Stemmer.
+ */
+function carriedSparseQueryVector(source: Record<string, unknown> | undefined): {
+  sparseQueryVector?: SparseVector;
+} {
+  const value = source?.sparseQueryVector as SparseVector | undefined;
+  return value && Array.isArray(value.indices) && value.indices.length > 0
+    ? { sparseQueryVector: value }
+    : {};
+}
+
+/** Drop hits whose document is in the Papierkorb (see `trashedDocuments.ts`). */
+async function hideTrashedDocuments(response: SearchResponse): Promise<SearchResponse> {
+  if (!response.results?.length) return response;
+  const trashed = await trashedDocumentIds(response.results.map((r) => r.document_id));
+  if (trashed.size === 0) return response;
+  return { ...response, results: response.results.filter((r) => !trashed.has(r.document_id)) };
+}
+
+/**
+ * Keep the owner pin on a `documentIds`-scoped search of `documents`.
+ *
+ * `searchOperations` drops its `user_id` pin once `documentIds` scope a
+ * search, because notebook callers pass ids they authorized for other owners.
+ * `textSearch`/`hybridSearch` have no such caller — they serve only the
+ * "my documents" search (`POST /api/documents/search`) — so an id that slipped
+ * past the route check must still find nothing the caller does not own.
+ */
+function ownerPinnedFilter(userId: string, options: DocumentSearchOptions): QdrantFilter | null {
+  const scoped = Array.isArray(options.documentIds) && options.documentIds.length > 0;
+  const collection = (options.searchCollection as string | undefined) ?? 'documents';
+  if (!scoped || collection !== 'documents') return null;
+  const existing = options.additionalFilter as QdrantFilter | undefined;
+  return {
+    ...existing,
+    must: [...(existing?.must ?? []), { key: 'user_id', match: { value: userId } }],
+  };
+}
+
 export class DocumentSearchService extends BaseSearchService {
   private qdrant: QdrantService;
   private qdrantOps: QdrantOperations | null;
-  private initialized: boolean;
   private qdrantAvailable: boolean;
   private hybridConfig: HybridConfig;
 
@@ -100,7 +193,6 @@ export class DocumentSearchService extends BaseSearchService {
 
     this.qdrant = getQdrantInstance();
     this.qdrantOps = null;
-    this.initialized = false;
     this.qdrantAvailable = false;
     this.hybridConfig = vectorConfig.get('hybrid');
   }
@@ -112,19 +204,14 @@ export class DocumentSearchService extends BaseSearchService {
    * Called automatically before search operations.
    */
   async ensureInitialized(): Promise<void> {
-    if (!this.initialized) {
-      await this.qdrant.init();
-      this.qdrantAvailable = !!this.qdrant?.client && !!this.qdrant?.isConnected;
+    // QdrantService throttles reconnects, so asking again on every call is cheap.
+    if (this.qdrantOps) return;
 
-      if (this.qdrantAvailable && this.qdrant.client) {
-        this.qdrantOps = new QdrantOperations(this.qdrant.client);
-      } else {
-        console.warn(
-          '[DocumentSearchService] Qdrant not available; vector searches will be skipped'
-        );
-        this.qdrantOps = null;
-      }
-      this.initialized = true;
+    await this.qdrant.init();
+    this.qdrantAvailable = !!this.qdrant?.operations && !!this.qdrant?.isConnected;
+
+    if (this.qdrantAvailable) {
+      this.qdrantOps = this.qdrant.operations;
     }
   }
 
@@ -145,8 +232,11 @@ export class DocumentSearchService extends BaseSearchService {
       const query = InputValidator.validateSearchQuery(p.query);
       const searchCollection = (pFilters?.searchCollection || pOptions?.searchCollection) as
         string | undefined;
+      const remoteSource = (pFilters?.remoteSource || pOptions?.remoteSource) as
+        RemoteSourceId | undefined;
       const isSystemSearch =
-        typeof searchCollection === 'string' && isSystemQdrantCollection(searchCollection);
+        remoteSource !== undefined ||
+        (typeof searchCollection === 'string' && isSystemQdrantCollection(searchCollection));
       const userId =
         isSystemSearch && (p.userId === null || p.userId === undefined)
           ? null
@@ -186,6 +276,10 @@ export class DocumentSearchService extends BaseSearchService {
         rrfK: pOptions?.rrfK as number | undefined,
         qualityMin: typeof pOptions?.qualityMin === 'number' ? pOptions.qualityMin : undefined,
         ...(typeof pOptions?.recallLimit === 'number' ? { recallLimit: pOptions.recallLimit } : {}),
+        ...(pOptions?.rerankChunks === true && { rerankChunks: true }),
+        ...carriedQueryVector(pOptions),
+        ...carriedSparseQueryVector(pOptions),
+        ...carriedLexicalTerms(pOptions),
       };
 
       return {
@@ -196,6 +290,7 @@ export class DocumentSearchService extends BaseSearchService {
           sourceType,
           group_id,
           searchCollection,
+          ...(remoteSource && { remoteSource }),
           titleFilter,
           additionalFilter,
         },
@@ -258,6 +353,9 @@ export class DocumentSearchService extends BaseSearchService {
           ...(typeof textWeightOpt === 'number' && { textWeight: textWeightOpt }),
           ...(typeof p.qualityMin === 'number' ? { qualityMin: p.qualityMin } : {}),
           ...(typeof p.recallLimit === 'number' ? { recallLimit: p.recallLimit } : {}),
+          ...carriedQueryVector(p),
+          ...carriedSparseQueryVector(p),
+          ...carriedLexicalTerms(p),
         },
       };
     }
@@ -301,6 +399,9 @@ export class DocumentSearchService extends BaseSearchService {
         ...(typeof textWeightOpt === 'number' && { textWeight: textWeightOpt }),
         ...(typeof p.qualityMin === 'number' ? { qualityMin: p.qualityMin } : {}),
         ...(typeof p.recallLimit === 'number' ? { recallLimit: p.recallLimit } : {}),
+        ...carriedQueryVector(p),
+        ...carriedSparseQueryVector(p),
+        ...carriedLexicalTerms(p),
       },
     };
   }
@@ -322,18 +423,40 @@ export class DocumentSearchService extends BaseSearchService {
 
       const validated = this.validateSearchParams(searchParams);
       const mode = validated.options?.mode || 'vector';
+      const searchCollection = validated.filters?.searchCollection;
+      const remote = validated.filters?.remoteSource !== undefined;
+      const system =
+        remote ||
+        (typeof searchCollection === 'string' && isSystemQdrantCollection(searchCollection));
 
+      let response: SearchResponse;
       if (mode === 'hybrid') {
         console.log('[DocumentSearchService] Executing hybrid search mode');
-        return await this.performHybridSearch(validated as SearchParams);
-      }
-
-      if (mode === 'text' || mode === 'keyword') {
+        response = await this.performHybridSearch(validated as SearchParams);
+      } else if (mode === 'text' || mode === 'keyword') {
         console.log('[DocumentSearchService] Executing full-text search mode');
-        return await this.performTextOnlySearch(validated as SearchParams);
+        response = await this.performTextOnlySearch(validated as SearchParams);
+      } else {
+        response = await this.performSimilaritySearch(validated as SearchParams);
       }
+      // System collections have no `documents` rows, hence nothing trashed.
+      if (!system) return await hideTrashedDocuments(response);
+      if (remote || searchCollection === undefined) return response;
 
-      return await this.performSimilaritySearch(validated as SearchParams);
+      const dependentDocTypes =
+        getSystemConfigByQdrantCollection(searchCollection)?.dependentDocTypes;
+      if (!response.success || !dependentDocTypes || !this.qdrantOps) return response;
+      return {
+        ...response,
+        results: await expandDependents(
+          this.qdrantOps,
+          searchCollection,
+          dependentDocTypes,
+          response.results,
+          (validated.filters.additionalFilter as QdrantFilter | undefined) ?? null,
+          validated.options.limit
+        ),
+      };
     } catch (error) {
       const _errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[DocumentSearchService] Search error:', error);
@@ -352,6 +475,14 @@ export class DocumentSearchService extends BaseSearchService {
   private async performTextOnlySearch(params: SearchParams): Promise<SearchResponse> {
     const validated = this.validateSearchParams(params);
     const { query, userId, filters, options } = validated;
+
+    if (filters.remoteSource) {
+      throw new SearchError(
+        'Die Volltextsuche ist für dieses Notebook nicht verfügbar.',
+        'NOT_IMPLEMENTED',
+        { searchType: 'text' }
+      );
+    }
 
     if (!this.qdrantOps) {
       throw new Error('Qdrant not available');
@@ -393,13 +524,16 @@ export class DocumentSearchService extends BaseSearchService {
         throw new Error('Qdrant not available');
       }
 
-      return await searchOps.performTextSearch(
-        this.qdrantOps,
-        query,
-        userId,
-        options,
-        this.chunkMultiplier,
-        this.groupAndRankHybridResults.bind(this)
+      const additionalFilter = ownerPinnedFilter(userId, options);
+      return await hideTrashedDocuments(
+        await searchOps.performTextSearch(
+          this.qdrantOps,
+          query,
+          userId,
+          additionalFilter ? { ...options, additionalFilter } : options,
+          this.chunkMultiplier,
+          this.groupAndRankHybridResults.bind(this)
+        )
       );
     } catch (error) {
       const _errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -430,13 +564,15 @@ export class DocumentSearchService extends BaseSearchService {
         );
       }
 
-      return await this.performHybridSearch({
+      const additionalFilter = ownerPinnedFilter(userId, options);
+      const response = await this.performHybridSearch({
         query,
         userId,
         filters: {
           documentIds: options.documentIds,
           sourceType: options.sourceType,
           searchCollection: options.searchCollection,
+          ...(additionalFilter && { additionalFilter }),
         },
         options: {
           limit: options.limit || this.defaultLimit,
@@ -449,6 +585,7 @@ export class DocumentSearchService extends BaseSearchService {
           hybridConfig: this.hybridConfig,
         },
       });
+      return await hideTrashedDocuments(response);
     } catch (error) {
       const _errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[DocumentSearchService] Hybrid search error:', error);
@@ -504,6 +641,26 @@ export class DocumentSearchService extends BaseSearchService {
     return await vectorOps.deleteDocumentVectors(this.qdrantOps, documentId, userId);
   }
 
+  async setDocumentVectorsDeletedAt(
+    documentId: string,
+    userId: string,
+    deletedAt: string | null
+  ): Promise<void> {
+    await this.ensureInitialized();
+    if (!this.qdrantOps) {
+      throw new Error('Qdrant not available');
+    }
+    await vectorOps.setDocumentVectorsDeletedAt(this.qdrantOps, documentId, userId, deletedAt);
+  }
+
+  async countVectorsByDocument(documentIds: readonly string[]): Promise<Map<string, number>> {
+    await this.ensureInitialized();
+    if (!this.qdrantOps) {
+      throw new Error('Qdrant not available');
+    }
+    return await vectorOps.countVectorsByDocument(this.qdrantOps, documentIds);
+  }
+
   async deleteUserDocuments(userId: string): Promise<DeleteResult> {
     await this.ensureInitialized();
     if (!this.qdrantOps) {
@@ -542,6 +699,24 @@ export class DocumentSearchService extends BaseSearchService {
     return await docRetrieval.getDocumentChunks(this.qdrantOps, userId, documentId, options);
   }
 
+  /** Admin-Inspektor: alle Felder aus dem Punkt, ohne Eigentümerbindung. */
+  async inspectDocumentChunks(
+    documentId: string,
+    qdrantCollection: string,
+    options: { offset: number; limit: number }
+  ): Promise<InspectDocumentChunksResult> {
+    await this.ensureInitialized();
+    if (!this.qdrantOps) {
+      throw new Error('Qdrant not available');
+    }
+    return await docRetrieval.inspectDocumentChunks(
+      this.qdrantOps,
+      documentId,
+      qdrantCollection,
+      options
+    );
+  }
+
   async getMultipleDocumentsFullText(
     userId: string,
     documentIds: string[]
@@ -556,7 +731,8 @@ export class DocumentSearchService extends BaseSearchService {
   async getDocumentFirstChunks(userId: string, documentIds: string[]): Promise<FirstChunksResult> {
     await this.ensureInitialized();
     if (!this.qdrantOps) {
-      throw new Error('Qdrant not available');
+      // Only list previews depend on this; the lists themselves come from Postgres.
+      return { success: false, chunks: {}, foundCount: 0, error: 'Qdrant not available' };
     }
     return await docRetrieval.getDocumentFirstChunks(this.qdrantOps, userId, documentIds);
   }
@@ -570,9 +746,11 @@ export class DocumentSearchService extends BaseSearchService {
    */
   async getSystemDocumentFullTextByUrl(
     qdrantCollection: string,
-    sourceUrl: string,
+    url: string,
     defaultFilter?: QdrantServiceFilter
-  ): Promise<DocumentFullTextResult & { title?: string }> {
+  ): Promise<DocumentFullTextResult & { title?: string; payload?: Record<string, unknown> }> {
+    // Clients carry the resolved Wolke link; the payload stores `wolke://…`.
+    const sourceUrl = toStoredWolkeUrl(url);
     await this.ensureInitialized();
     if (!this.qdrantOps) {
       return { success: false, fullText: '', chunkCount: 0, error: 'Qdrant not available' };
@@ -602,6 +780,7 @@ export class DocumentSearchService extends BaseSearchService {
             success: true,
             fullText,
             chunkCount: 1,
+            payload,
             ...(typeof payload.title === 'string' && { title: payload.title }),
           };
         }
@@ -638,6 +817,7 @@ export class DocumentSearchService extends BaseSearchService {
         success: true,
         fullText: sorted.join('\n\n'),
         chunkCount: sorted.length,
+        payload: allChunks[0].payload,
         ...(title && { title }),
       };
     } catch (error) {
@@ -661,73 +841,18 @@ export class DocumentSearchService extends BaseSearchService {
     documentId: string,
     chunkIndex: number,
     options: { window?: number } = {}
-  ): Promise<{
-    success: boolean;
-    centerChunk?: { text: string; chunkIndex: number };
-    contextChunks?: Array<{ text: string; chunkIndex: number; isCenter: boolean }>;
-    error?: string;
-  }> {
+  ): Promise<ChunkWithContextResult> {
     await this.ensureInitialized();
     if (!this.qdrantOps) {
       return { success: false, error: 'Qdrant not available' };
     }
-
-    const collectionName = `user_${userId}_documents`;
-    const windowSize = options.window ?? 2;
-
-    try {
-      // First, find the point by document_id and chunk_index
-      const filter = {
-        must: [
-          { key: 'document_id', match: { value: documentId } },
-          { key: 'chunk_index', match: { value: chunkIndex } },
-        ],
-      };
-
-      const scrollResult = await this.qdrantOps.scrollDocuments(collectionName, filter, {
-        limit: 1,
-        withPayload: true,
-      });
-
-      if (!scrollResult || scrollResult.length === 0) {
-        return { success: false, error: 'Chunk not found' };
-      }
-
-      const centerPoint = scrollResult[0];
-
-      // Get context using existing method
-      const contextResult = await this.qdrantOps.getChunkWithContext(
-        collectionName,
-        { id: centerPoint.id, payload: centerPoint.payload },
-        { window: windowSize }
-      );
-
-      if (!contextResult.center) {
-        return { success: false, error: 'Failed to retrieve context' };
-      }
-
-      // Format the response
-      const centerChunk = {
-        text: (contextResult.center.payload.chunk_text as string) || '',
-        chunkIndex: (contextResult.center.payload.chunk_index as number) ?? chunkIndex,
-      };
-
-      const contextChunks = contextResult.context.map((chunk) => ({
-        text: (chunk.payload.chunk_text as string) || '',
-        chunkIndex: (chunk.payload.chunk_index as number) ?? 0,
-        isCenter: chunk.id === contextResult.center?.id,
-      }));
-
-      return {
-        success: true,
-        centerChunk,
-        contextChunks,
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`[DocumentSearchService] getChunkWithContext error: ${message}`);
-      return { success: false, error: message };
-    }
+    return await docRetrieval.getChunkWithContext(
+      this.qdrantOps,
+      userId,
+      documentId,
+      chunkIndex,
+      options
+    );
   }
 
   /**
@@ -744,87 +869,35 @@ export class DocumentSearchService extends BaseSearchService {
     documentId: string,
     chunkIndex: number,
     options: { window?: number } = {}
-  ): Promise<{
-    success: boolean;
-    centerChunk?: { text: string; chunkIndex: number };
-    contextChunks?: Array<{ text: string; chunkIndex: number; isCenter: boolean }>;
-    error?: string;
-  }> {
+  ): Promise<ChunkWithContextResult> {
+    // Der Client schickt die System-Id (`citation.collection_id`); die Config
+    // ist die Quelle der Wahrheit, die Karte unten nur der Rückfall für Altnamen.
+    const config = getSystemCollectionConfig(collectionType);
+    if (config && isRemoteCollection(config)) {
+      return await docRetrieval.getRemoteChunkWithContext(
+        getRemoteSource(config.remote),
+        documentId,
+        chunkIndex,
+        options
+      );
+    }
+
     await this.ensureInitialized();
     if (!this.qdrantOps) {
       return { success: false, error: 'Qdrant not available' };
     }
 
-    const collectionName = SYSTEM_COLLECTION_MAP[collectionType] || `${collectionType}_documents`;
-    const windowSize = options.window ?? 2;
-
-    try {
-      // Find the point by document_id (or title for some collections) and chunk_index
-      const filter = {
-        must: [
-          { key: 'document_id', match: { value: documentId } },
-          { key: 'chunk_index', match: { value: chunkIndex } },
-        ],
-      };
-
-      let scrollResult = await this.qdrantOps.scrollDocuments(collectionName, filter, {
-        limit: 1,
-        withPayload: true,
-      });
-
-      // If not found by document_id, try with title field
-      if (!scrollResult || scrollResult.length === 0) {
-        const titleFilter = {
-          must: [
-            { key: 'title', match: { value: documentId } },
-            { key: 'chunk_index', match: { value: chunkIndex } },
-          ],
-        };
-
-        scrollResult = await this.qdrantOps.scrollDocuments(collectionName, titleFilter, {
-          limit: 1,
-          withPayload: true,
-        });
-
-        if (!scrollResult || scrollResult.length === 0) {
-          return { success: false, error: 'Chunk not found in collection' };
-        }
-      }
-
-      const centerPoint = scrollResult[0];
-
-      // Get context using existing method
-      const contextResult = await this.qdrantOps.getChunkWithContext(
-        collectionName,
-        { id: centerPoint.id, payload: centerPoint.payload },
-        { window: windowSize }
-      );
-
-      if (!contextResult.center) {
-        return { success: false, error: 'Failed to retrieve context' };
-      }
-
-      const centerChunk = {
-        text: (contextResult.center.payload.chunk_text as string) || '',
-        chunkIndex: (contextResult.center.payload.chunk_index as number) ?? chunkIndex,
-      };
-
-      const contextChunks = contextResult.context.map((chunk) => ({
-        text: (chunk.payload.chunk_text as string) || '',
-        chunkIndex: (chunk.payload.chunk_index as number) ?? 0,
-        isCenter: chunk.id === contextResult.center?.id,
-      }));
-
-      return {
-        success: true,
-        centerChunk,
-        contextChunks,
-      };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      console.error(`[DocumentSearchService] getSystemChunkWithContext error: ${message}`);
-      return { success: false, error: message };
-    }
+    const collectionName =
+      config?.qdrantCollection ||
+      SYSTEM_COLLECTION_MAP[collectionType] ||
+      `${collectionType}_documents`;
+    return await docRetrieval.getSystemChunkWithContext(
+      this.qdrantOps,
+      collectionName,
+      documentId,
+      chunkIndex,
+      options
+    );
   }
 
   /**
@@ -847,32 +920,7 @@ export class DocumentSearchService extends BaseSearchService {
       }
     }
 
-    for (const { type, collection } of systemCollections) {
-      try {
-        const filter = {
-          should: [
-            { key: 'document_id', match: { value: documentId } },
-            { key: 'title', match: { value: documentId } },
-          ],
-        };
-
-        const result = await this.qdrantOps.scrollDocuments(collection, filter, {
-          limit: 1,
-          withPayload: false,
-        });
-
-        if (result && result.length > 0) {
-          console.log(
-            `[DocumentSearchService] Found document '${documentId}' in collection '${collection}'`
-          );
-          return type;
-        }
-      } catch {
-        // Collection might not exist, continue to next
-      }
-    }
-
-    return 'user';
+    return await docRetrieval.detectSystemCollection(this.qdrantOps, systemCollections, documentId);
   }
 
   // ========== Bundestag Search ==========
@@ -895,28 +943,23 @@ export class DocumentSearchService extends BaseSearchService {
   override async findSimilarChunks(
     params: FindSimilarChunksParams
   ): Promise<DocumentTransformedChunk[]> {
+    const { remoteSource } = params.filters;
+    if (remoteSource)
+      return await searchOps.findRemoteChunks(getRemoteSource(remoteSource), params);
     return await searchOps.findSimilarChunks(this.qdrantOps, this.qdrantAvailable, params);
   }
 
   override async findHybridChunks(
     params: FindHybridChunksParams
   ): Promise<DocumentTransformedChunk[]> {
+    const { remoteSource } = params.filters;
+    if (remoteSource)
+      return await searchOps.findRemoteChunks(getRemoteSource(remoteSource), params);
     return await searchOps.findHybridChunks(this.qdrantOps, this.qdrantAvailable, params);
   }
 
   override extractChunkData(chunk: DocumentRawChunk): DocumentChunkData {
     return scoring.extractChunkData(chunk);
-  }
-
-  calculateEnhancedDocumentScore(chunks: DocumentChunkData[]): DocumentEnhancedScore {
-    return scoring.calculateEnhancedDocumentScore(chunks);
-  }
-
-  calculateHybridDocumentScore(
-    chunks: DocumentChunkData[],
-    hybridMetadata?: HybridMetadata
-  ): DocumentEnhancedScore {
-    return scoring.calculateHybridDocumentScore(chunks, hybridMetadata);
   }
 
   override buildRelevanceInfo(doc: DocumentData, enhancedScore: DocumentEnhancedScore): string {

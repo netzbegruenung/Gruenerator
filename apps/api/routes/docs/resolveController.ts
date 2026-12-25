@@ -1,14 +1,37 @@
 import { Router, type Request, type Response } from 'express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { getParam } from '../../utils/params.js';
+import { getParam, isUuid } from '../../utils/params.js';
 
 import { DOCS_SUBTYPES } from './constants.js';
-import { checkDocumentAccess, autoGrantSharePermission } from './documentAccess.js';
+import {
+  checkDocumentAccess,
+  autoGrantSharePermission,
+  canWriteDocument,
+  redactDocumentForReader,
+  type DocumentWriteSubject,
+} from './documentAccess.js';
 import { type CollaborativeDocument } from './types.js';
 
 const router = Router();
 const db = getPostgresInstance();
+
+// A malformed id cannot name a document: answer 404 instead of letting the uuid cast fail as a 500.
+router.param('id', (_req, res, next, id: string) => {
+  if (!isUuid(id)) {
+    res.status(404).json({ error: 'Document not found' });
+    return;
+  }
+  next();
+});
+
+function writeSubject(document: CollaborativeDocument): DocumentWriteSubject {
+  return {
+    ...document,
+    share_mode: document.share_mode ?? null,
+    share_permission: document.share_permission ?? null,
+  };
+}
 
 /**
  * @route   GET /api/docs/resolve/:id
@@ -48,8 +71,12 @@ router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
         return res.status(403).json({ error: 'Access denied' });
       }
 
+      // can_edit is the editors' only source for write access: the same rule
+      // the collab connection enforces, so the UI never offers edits the
+      // connection drops, nor hides edits it allows (#4893).
+      const can_edit = await canWriteDocument(writeSubject(document), userId);
       autoGrantSharePermission(document, userId);
-      return res.json(document);
+      return res.json({ ...redactDocumentForReader(document, userId), can_edit });
     }
 
     if (document.share_mode === 'private' && !document.is_public) {
@@ -60,7 +87,8 @@ router.get('/:id', async (req: Request<{ id: string }>, res: Response) => {
       return res.json({ id: document.id, share_mode: 'authenticated', title: document.title });
     }
 
-    return res.json(document);
+    const can_edit = await canWriteDocument(writeSubject(document), null);
+    return res.json({ ...redactDocumentForReader(document, null), can_edit });
   } catch (error: unknown) {
     const message = error instanceof Error ? error.message : String(error);
     console.error('[Docs] Error resolving document:', error);

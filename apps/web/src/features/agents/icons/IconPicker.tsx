@@ -1,3 +1,4 @@
+import { loadPhosphorModule } from '@gruenerator/chat';
 import { SUGGESTED_AGENT_ICONS } from '@gruenerator/shared/agents';
 import {
   Dialog,
@@ -10,7 +11,7 @@ import {
 import { useEffect, useMemo, useState } from 'react';
 
 import { AgentAvatar } from './AgentAvatar';
-import { loadPhosphorModule, PhosphorIcon } from './PhosphorIcon';
+import { PhosphorIcon } from './PhosphorIcon';
 
 import { cn } from '@/utils/cn';
 
@@ -65,7 +66,7 @@ export function IconPicker({ value, onChange, backgroundColor, compact }: IconPi
             type="button"
             title="Icon ändern"
             aria-label="Icon ändern"
-            className="rounded-full transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+            className="rounded-full transition hover:opacity-90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <AgentAvatar iconKey={value} backgroundColor={backgroundColor} size="md" />
           </button>
@@ -89,6 +90,7 @@ export function IconPicker({ value, onChange, backgroundColor, compact }: IconPi
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Icons durchsuchen… (englisch, z.B. tree, chat, leaf)"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- search in a dialog the user opened
           autoFocus
         />
         <div className="grid max-h-[320px] grid-cols-8 gap-xs overflow-y-auto py-sm max-md:grid-cols-6">

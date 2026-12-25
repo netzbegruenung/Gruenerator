@@ -14,6 +14,7 @@ import {
 import { useNotifications, type AppNotification } from '../../hooks/useNotifications';
 import { colors, spacing, lightTheme, darkTheme, BODY_FONT } from '../../theme';
 import { actionUrlToRoute } from '../../utils/actionUrl';
+import { SkeletonRows } from '../common/Skeleton';
 
 const TYPE_ICONS: Record<string, IoniconsIconName> = {
   document_shared: 'document-text-outline',
@@ -21,9 +22,19 @@ const TYPE_ICONS: Record<string, IoniconsIconName> = {
   document_access_revoked: 'lock-closed-outline',
   board_updates: 'grid-outline',
   group_member_joined: 'person-add-outline',
+  group_member_left: 'person-remove-outline',
   group_role_changed: 'swap-horizontal-outline',
   group_content_shared: 'share-outline',
+  group_comment_added: 'chatbubble-outline',
+  group_chat_message: 'chatbubbles-outline',
+  group_post_created: 'newspaper-outline',
+  group_user_mentioned: 'at-outline',
+  group_mention_all: 'megaphone-outline',
   group_deleted: 'trash-outline',
+  group_join_requested: 'person-add-outline',
+  group_join_approved: 'checkmark-circle-outline',
+  group_join_denied: 'close-circle-outline',
+  group_content_reported: 'flag-outline',
   pushed_content: 'phone-portrait-outline',
 };
 
@@ -58,8 +69,8 @@ export function NotificationList({ onNavigate }: Props) {
     refresh,
     loadMore,
     markAsRead,
-    markAllAsRead,
     dismiss,
+    dismissAll,
   } = useNotifications();
 
   const handlePress = useCallback(
@@ -120,9 +131,8 @@ export function NotificationList({ onNavigate }: Props) {
             </Text>
           </View>
           <Pressable
-            onPress={() => dismiss(item.id)}
-            hitSlop={8}
-            style={styles.dismissBtn}
+            onPress={() => void dismiss(item.id)}
+            style={({ pressed }) => [styles.dismissBtn, pressed && { opacity: 0.5 }]}
             accessibilityLabel="Benachrichtigung schließen"
             accessibilityRole="button"
           >
@@ -133,8 +143,6 @@ export function NotificationList({ onNavigate }: Props) {
     },
     [isDark, theme, handlePress, dismiss]
   );
-
-  const hasUnread = notifications.some((n) => !n.is_read);
 
   // Nothing to report means nothing to show. A heading over the words "Keine
   // Benachrichtigungen" is two lines spent saying there is no news, in a menu
@@ -149,17 +157,20 @@ export function NotificationList({ onNavigate }: Props) {
         <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>
           Benachrichtigungen
         </Text>
-        {hasUnread && (
-          <Pressable onPress={markAllAsRead} hitSlop={8} accessibilityRole="button">
-            <Text style={[styles.readAll, { color: colors.primary[600] }]}>Alle gelesen</Text>
-          </Pressable>
-        )}
+        <Pressable
+          onPress={() => void dismissAll()}
+          style={({ pressed }) => [styles.readAllBtn, pressed && { opacity: 0.5 }]}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.readAll, { color: colors.primary[600] }]}>Alle erledigt</Text>
+        </Pressable>
       </View>
 
       {isLoading && notifications.length === 0 ? (
-        <View style={styles.centered}>
-          <ActivityIndicator size="small" color={colors.primary[600]} />
-        </View>
+        // The rows below: a 32-dp icon circle, a line of text and a timestamp.
+        // The footer spinner on `onEndReached` stays a spinner — that one is
+        // paging, not a surface arriving.
+        <SkeletonRows count={5} leading={32} />
       ) : (
         <FlatList
           data={notifications}
@@ -174,7 +185,7 @@ export function NotificationList({ onNavigate }: Props) {
               <View style={styles.footer}>
                 <ActivityIndicator size="small" color={colors.primary[600]} />
               </View>
-            ) : null
+            ) : undefined
           }
           keyboardShouldPersistTaps="handled"
         />
@@ -212,9 +223,16 @@ const styles = StyleSheet.create({
     fontSize: 12,
     fontWeight: '600',
   },
-  centered: {
-    paddingVertical: spacing.large,
-    alignItems: 'center',
+  // 44pt to hit, pulled into the header's padding so the label keeps its place.
+  // `hitSlop` alone did not help: Android only honours it inside the parent's
+  // bounds, and this header is about 20dp tall — a near miss landed on the
+  // panel behind it and the button did nothing.
+  readAllBtn: {
+    minHeight: 44,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.small,
+    marginVertical: -spacing.small,
+    marginRight: -spacing.small,
   },
   emptyText: {
     fontFamily: BODY_FONT,
@@ -240,6 +258,15 @@ const styles = StyleSheet.create({
   itemTitle: { fontFamily: BODY_FONT, fontSize: 13, fontWeight: '600' },
   itemBody: { fontFamily: BODY_FONT, fontSize: 12, lineHeight: 17 },
   itemTime: { fontFamily: BODY_FONT, fontSize: 10, marginTop: 2 },
-  dismissBtn: { paddingTop: 4 },
+  // 44pt to hit, pulled into the row's padding so the × keeps its place: a near
+  // miss landed on the row and opened the notification instead.
+  dismissBtn: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: -spacing.small,
+    marginRight: -spacing.small,
+  },
   footer: { paddingVertical: spacing.medium, alignItems: 'center' },
 });

@@ -1,4 +1,4 @@
-import { getContractsClient } from '@gruenerator/shared/api';
+import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import apiClient from '../../components/utils/apiClient';
@@ -20,15 +20,29 @@ export type {
 
 export const USER_DEFAULTS_QUERY_KEY = ['user-defaults'] as const;
 
+/** Query-Payload: der user-defaults-Blob plus serverseitige Konto-Flags. */
+export interface UserDefaultsQueryData {
+  userDefaults: UserDefaultsBlob;
+  /**
+   * Serverseitig ermittelte DE-Modellkosten-Regel (Plan
+   * 2026-12-15-de-modellkosten.md) — autoritativ für den clientseitigen
+   * Ultra-One-Shot-Reset, unabhängig von der UI-Locale.
+   */
+  modelCostRestricted?: boolean;
+}
+
 /** Shared by the hook and the Personalisierung tab's preload. */
 export const userDefaultsQuery = {
   queryKey: USER_DEFAULTS_QUERY_KEY,
-  queryFn: async (): Promise<UserDefaultsBlob> => {
-    const response = await apiClient.get<{ userDefaults?: UserDefaultsBlob }>(
-      '/auth/profile/user-defaults',
-      { skipAuthRedirect: true }
-    );
-    return response.data.userDefaults ?? {};
+  queryFn: async (): Promise<UserDefaultsQueryData> => {
+    const response = await apiClient.get<{
+      userDefaults?: UserDefaultsBlob;
+      modelCostRestricted?: boolean;
+    }>('/auth/profile/user-defaults', { skipAuthRedirect: true });
+    return {
+      userDefaults: response.data.userDefaults ?? {},
+      modelCostRestricted: response.data.modelCostRestricted,
+    };
   },
   staleTime: 5 * 60 * 1000,
 };
@@ -44,15 +58,16 @@ export function useUserDefault<G extends UserDefaultsGenerator, K extends UserDe
   key: K
 ) {
   const query = useUserDefaultsQuery();
-  // Indexing query.data?.[generator] distributes UserDefaultsBlob over the
-  // generator union, so K (valid only for this G) can't index the result
-  // directly. Narrow the bucket to a string-indexable record at the boundary,
-  // then re-assert the precise value type — K is a string by construction.
-  const bucket = query.data?.[generator] as Record<string, unknown> | undefined;
+  // Indexing query.data?.userDefaults?.[generator] distributes UserDefaultsBlob
+  // over the generator union, so K (valid only for this G) can't index the
+  // result directly. Narrow the bucket to a string-indexable record at the
+  // boundary, then re-assert the precise value type — K is a string by construction.
+  const bucket = query.data?.userDefaults?.[generator] as Record<string, unknown> | undefined;
   const value = bucket?.[key] as UserDefaultsValue<G, K> | undefined;
   return {
     value,
-    isPending: query.isPending,
+    /** Daten liegen vor — auch dann noch, wenn ein späteres Nachladen scheitert. */
+    isLoaded: query.data !== undefined,
     isError: query.isError,
     isFetching: query.isFetching,
   };
@@ -73,17 +88,25 @@ export function useSetUserDefault<G extends UserDefaultsGenerator, K extends Use
         body: { generator, key, value },
       });
       if (res.status !== 200) {
-        throw new Error(`Failed to save user default (HTTP ${res.status})`);
+        throw new ApiError(res.status, `Failed to save user default (HTTP ${res.status})`);
       }
     },
     onMutate: async ({ generator, key, value }) => {
       await queryClient.cancelQueries({ queryKey: USER_DEFAULTS_QUERY_KEY });
-      const previous = queryClient.getQueryData<UserDefaultsBlob>(USER_DEFAULTS_QUERY_KEY);
-      queryClient.setQueryData<UserDefaultsBlob>(USER_DEFAULTS_QUERY_KEY, (current) => {
-        const next: UserDefaultsBlob = { ...(current ?? {}) };
-        const generatorBlob = { ...(next[generator] ?? {}) } as Record<string, unknown>;
+      const previous = queryClient.getQueryData<UserDefaultsQueryData>(USER_DEFAULTS_QUERY_KEY);
+      queryClient.setQueryData<UserDefaultsQueryData>(USER_DEFAULTS_QUERY_KEY, (current) => {
+        // The cache holds the whole query payload: the blob under `userDefaults` plus the
+        // server-side account flags (modelCostRestricted) — keep both, update only the blob.
+        const next: UserDefaultsQueryData = {
+          ...(current ?? {}),
+          userDefaults: { ...(current?.userDefaults ?? {}) },
+        };
+        const generatorBlob = { ...(next.userDefaults[generator] ?? {}) } as Record<
+          string,
+          unknown
+        >;
         generatorBlob[key as string] = value;
-        next[generator] = generatorBlob as UserDefaultsBlob[G];
+        next.userDefaults[generator] = generatorBlob as UserDefaultsBlob[G];
         return next;
       });
       return { previous };

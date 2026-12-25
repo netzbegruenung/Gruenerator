@@ -15,7 +15,9 @@
  */
 import { z } from 'zod';
 
+import { canvasAiOperationSchema } from './canvasAi.js';
 import { canvasTemplateTypeSchema } from './canvasTemplateDescriptors.js';
+import { sharepicFormatSchema } from './sharepicCreator.js';
 
 // ── Shared shapes ──────────────────────────────────────────────────────────
 
@@ -27,7 +29,7 @@ export const canvasPermissionEntrySchema = z.object({
 });
 
 /** Mirrors `DocumentPermissions`: a map keyed by userId. */
-export const canvasPermissionsSchema = z.record(canvasPermissionEntrySchema);
+export const canvasPermissionsSchema = z.record(z.string(), canvasPermissionEntrySchema);
 
 /** The canvas document as returned by list / get / create. */
 export const canvasDocumentSchema = z.object({
@@ -43,9 +45,11 @@ export const canvasDocumentSchema = z.object({
   base_template_id: z.string().nullable(),
   thumbnail_url: z.string().nullable(),
   page_count: z.number().int(),
-  initial_state: z.record(z.unknown()),
+  initial_state: z.record(z.string(), z.unknown()),
   format: z.string(),
   creator_name: z.string().nullable().optional(),
+  /** Whether the reader may write; set by the single read, from the same rule the collab connection enforces. */
+  can_edit: z.boolean().optional(),
 });
 
 export type CanvasDocument = z.infer<typeof canvasDocumentSchema>;
@@ -65,9 +69,12 @@ export const createCanvasBodySchema = z.object({
   title: z.string().optional(),
   template_type: z.string(),
   base_template_id: z.string().optional(),
-  initial_state: z.record(z.unknown()).optional(),
+  initial_state: z.record(z.string(), z.unknown()).optional(),
   page_count: z.number().int().positive().optional(),
+  // Free string by design (see NOTE above); the server checks `print-*` ids against its format registry.
   format: z.string().optional(),
+  /** Gleich ins Projekt legen (Freigabe mit Schreibrecht, in derselben Transaktion). */
+  groupId: z.string().uuid().optional(),
 });
 
 export type CreateCanvasBody = z.infer<typeof createCanvasBodySchema>;
@@ -77,16 +84,32 @@ export type CreateCanvasBody = z.infer<typeof createCanvasBodySchema>;
  * sharepic variant. The server seeds the Yjs formState from the FULL
  * `initial_props` (lossless, unlike the old client mint), binds it to the
  * thread/variant (idempotent — a re-open or a later chat edit reuse the same
- * canvas), and returns the canvasId to open at `/studio/canvas/:id`.
+ * canvas), and returns the canvasId to open at `/studio/canvas/:id`. Only a
+ * caller who may write the thread binds, and only a variant the thread holds;
+ * a read-only viewer gets an unbound canvas of their own, no access is a 404.
  */
 export const canvasFromVariantBodySchema = z.object({
   canvasType: canvasTemplateTypeSchema,
   initialProps: z.record(z.string(), z.unknown()),
   threadId: z.string(),
   variantId: z.string(),
+  // Canvas format of composed freeform pages (creator sharepics); legacy templates omit it.
+  format: sharepicFormatSchema.optional(),
+  // Canvas title the client derived (creator headline); without it the server derives one.
+  title: z.string().trim().min(1).max(120).optional(),
 });
 
 export type CanvasFromVariantBody = z.infer<typeof canvasFromVariantBodySchema>;
+
+/**
+ * POST /api/canvas/generate-deck — a presentation from a prompt, as a canvas
+ * deck (`slide-16-9`, CD layouts). The "KI-Präsentation" button of the docs page.
+ */
+export const generateCanvasDeckBodySchema = z.object({
+  prompt: z.string().trim().min(3).max(20_000),
+});
+
+export type GenerateCanvasDeckBody = z.infer<typeof generateCanvasDeckBodySchema>;
 
 export const canvasFromVariantResponseSchema = z.object({
   canvasId: z.string(),
@@ -100,6 +123,23 @@ export const updateCanvasBodySchema = z.object({
 });
 
 export type UpdateCanvasBody = z.infer<typeof updateCanvasBodySchema>;
+
+/** One page of a canvas as the editor holds it: its id, its template and that template's state. */
+export const canvasPageDefSchema = z.object({
+  id: z.string(),
+  configId: z.string(),
+  state: z.record(z.string(), z.unknown()),
+});
+
+export type CanvasPageDef = z.infer<typeof canvasPageDefSchema>;
+
+/** PUT /api/canvas/:id/pages — replaces the whole page set of a canvas (autosave of a draft). */
+export const replaceCanvasPagesBodySchema = z.object({
+  pages: z.array(canvasPageDefSchema).min(1),
+  format: z.string().optional(),
+});
+
+export type ReplaceCanvasPagesBody = z.infer<typeof replaceCanvasPagesBodySchema>;
 
 export const resizeCanvasBodySchema = z.object({
   formatId: z.string(),
@@ -127,10 +167,22 @@ export const canvasCloneResponseSchema = z.object({
   accessMethod: z.string().optional(),
 });
 
-/** Error body shared by all canvas endpoints: `{ error, details? }`. */
+/**
+ * Why the collab service refused a canvas write on purpose (retrying changes nothing):
+ * `CANVAS_DOCUMENT_NEWER` (409) — the document was saved by a newer editor than the server can
+ * write (or, for a read, read), `CANVAS_STATE_UNWRITABLE` (400) — a value the canvas cannot store.
+ */
+export const canvasWriteRefusalCodeSchema = z.enum([
+  'CANVAS_DOCUMENT_NEWER',
+  'CANVAS_STATE_UNWRITABLE',
+]);
+export type CanvasWriteRefusalCode = z.infer<typeof canvasWriteRefusalCodeSchema>;
+
+/** Error body shared by all canvas endpoints: `{ error, details?, code? }`. */
 export const canvasErrorResponseSchema = z.object({
   error: z.string(),
   details: z.string().optional(),
+  code: canvasWriteRefusalCodeSchema.optional(),
 });
 
 // ── Live state & chat-edit version history ─────────────────────────────────
@@ -142,11 +194,22 @@ export const canvasErrorResponseSchema = z.object({
  * version number, null when the canvas has no version rows.
  */
 export const canvasStateResponseSchema = z.object({
-  state: z.record(z.unknown()),
+  state: z.record(z.string(), z.unknown()),
   source: z.enum(['yjs', 'initial_state']),
   version: z.number().int().nullable(),
   /** Per-slide states for multi-page (deck) canvases, in page order. */
-  pages: z.array(z.record(z.unknown())).nullish(),
+  pages: z.array(z.record(z.string(), z.unknown())).nullish(),
+  /**
+   * Every page with its template, in page order — only when asked for with
+   * `?pages=defs`. A canvas without a page list comes as one page of its
+   * `template_type`. `pages` above drops the templates and, outside decks, the
+   * other pages; whoever copies a design's pages reads this.
+   */
+  pageDefs: z.array(canvasPageDefSchema).nullish(),
+});
+
+export const canvasStateQuerySchema = z.object({
+  pages: z.literal('defs').optional(),
 });
 
 export type CanvasStateResponse = z.infer<typeof canvasStateResponseSchema>;
@@ -166,12 +229,25 @@ export const canvasVersionListResponseSchema = z.object({
 
 export const canvasVersionResponseSchema = z.object({
   version: z.number().int(),
-  state: z.record(z.unknown()),
+  state: z.record(z.string(), z.unknown()),
   summary: z.string().nullable(),
 });
 
 /** restore → the snapshot re-applied as a NEW version. */
 export const canvasRestoreResponseSchema = z.object({
   version: z.number().int(),
-  state: z.record(z.unknown()),
+  state: z.record(z.string(), z.unknown()),
 });
+
+/**
+ * POST /api/canvas/:id/sharepic-ops — panel quick edit. The operations are the
+ * chat edit's own vocabulary, applied through the same server door; the 200
+ * body is the `sharepic_updated` payload without `variantId`
+ * (`sharepicOpsResponseSchema`) — the caller applies it to the variant it holds.
+ */
+export const canvasSharepicOpsBodySchema = z.object({
+  canvasType: canvasTemplateTypeSchema,
+  operations: z.array(canvasAiOperationSchema).min(1).max(20),
+});
+
+export type CanvasSharepicOpsBody = z.infer<typeof canvasSharepicOpsBodySchema>;

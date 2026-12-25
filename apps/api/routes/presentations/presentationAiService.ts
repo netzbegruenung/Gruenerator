@@ -6,7 +6,14 @@
  * CLIENT-SIDE by the presentations editor against the deck's Y.Doc — this
  * service only plans them.
  *
- * Mirrors sheets/sheetAiService.ts (plan-then-apply, plain JSON, no streaming).
+ * Mirrors sheets/sheetAiService.ts (plan-then-apply, plain JSON, no streaming),
+ * routed through the facade (lane `editor_ops_presentation`) rather than
+ * calling the AI SDK directly — see services/ai/generate.ts. The forced
+ * single tool call lives in services/ai/forcedToolCall.ts, shared with
+ * boardAiService.ts. As with the sheet lane, a lane
+ * always carries the facade's generic fallback chain: an unavailable Mistral
+ * now falls back to cortecs/melious instead of the previous pinned,
+ * chain-less "fail loudly" (#3426).
  */
 
 import {
@@ -14,20 +21,12 @@ import {
   presentationOperationSchema,
   type PresentationOperation,
 } from '@gruenerator/contracts';
-import { generateText, tool } from 'ai';
 import { z } from 'zod';
 
+import { runForcedToolCall } from '../../services/ai/forcedToolCall.js';
 import { createLogger } from '../../utils/logger.js';
-import { getModel, isProviderConfigured } from '../chat/agents/providers.js';
 
 const log = createLogger('PresentationAI');
-
-// Deck planning ALWAYS uses Mistral Medium 3.5 — the op-planner needs a strong
-// model. Pinned with no provider chain: if Mistral is unavailable we fail
-// loudly rather than silently downgrade. `mistral-medium-2604` === "Mistral
-// Medium 3.5" (see services/ai/modelDiscovery.ts).
-const PRESENTATION_AI_PROVIDER = 'mistral';
-const PRESENTATION_AI_MODEL = 'mistral-medium-2604';
 
 const buildStrictPrompt = (brand?: string | null): string => {
   const theme = getPresentationBrandTheme(brand);
@@ -42,7 +41,7 @@ Erlaubte Operationstypen (jedes Objekt braucht ein "type"-Feld):
 - { "type": "add_slide", "layout": "title|content|split|quote|image|code", "title": "…", "body": "Markdown …", "notes"?: "…", "at"?: 3, "fontSize"?: "l" }
     // Fügt eine neue Folie hinzu. "at" ist die 1-basierte Einfügeposition; ohne "at" wird ans Ende angehängt.
     // "body" ist Markdown — nutze "- " für Aufzählungen. Halte Folien knapp (Stichpunkte, kein Fließtext).
-- { "type": "update_slide", "slide": 2, "title"?: "…", "body"?: "…", "notes"?: "…", "layout"?: "content", "variant"?: 0, "fontSize"?: "l", "transition"?: "fade", "fragments"?: true, "autoAnimate"?: true, "hidden"?: false, "background"?: "#316049", "codeLanguage"?: "typescript" }
+- { "type": "update_slide", "slide": 2, "title"?: "…", "body"?: "…", "notes"?: "…", "layout"?: "content", "variant"?: 0, "fontSize"?: "l", "textAlign"?: "center", "transition"?: "fade", "fragments"?: true, "autoAnimate"?: true, "hidden"?: false, "background"?: "#316049", "codeLanguage"?: "typescript" }
     // Ändert NUR die angegebenen Felder von Folie "slide". Weggelassene Felder bleiben unverändert.
     // "variant": Design-Variante innerhalb des Layouts (0–2). title: 0 Klassisch / 1 Geteilt / 2 Sand;
     //   content: 0 Liste / 1 Karten / 2 Nummeriert; quote: 0 Grün / 1 Sand; image: 0 Groß / 1 Geteilt.
@@ -51,6 +50,8 @@ Erlaubte Operationstypen (jedes Objekt braucht ein "type"-Feld):
     // "hidden": Folie in der Präsentation überspringen (nicht löschen). "codeLanguage": nur für layout "code".
     // "fontSize": Schriftgröße der Folie: "auto" (Standard: automatisch einpassen) | "xs" | "s" | "m" | "l" | "xl".
     //   Bei Wünschen wie "Text größer/kleiner" nutzen; "auto" setzt auf automatische Anpassung zurück.
+    // "textAlign": Textausrichtung, NUR für layout "title" und "quote": "auto" (Standard der Variante) | "left" | "center" | "right".
+    //   Bei Wünschen wie "zentrieren" oder "rechtsbündig" nutzen; "auto" übergibt die Ausrichtung wieder der Variante.
 - { "type": "delete_slide", "slide": 4 }
 - { "type": "move_slide", "from": 5, "to": 2 }
 - { "type": "set_deck_option", "defaultTransition"?: "none|fade|slide|convex|concave|zoom", "autoSlide"?: 0, "loop"?: false, "slideNumber"?: false, "accentColor"?: "${theme.defaultAccent}" }
@@ -59,6 +60,8 @@ Erlaubte Operationstypen (jedes Objekt braucht ein "type"-Feld):
 
 REGELN:
 - Layouts: "title" = Titelfolie (Deckblatt), "content" = Titel + Aufzählung, "split" = zweispaltig, "quote" = Zitat, "image" = Bildfolie, "code" = Quellcode (body = Code, codeLanguage setzen).
+- Markdown-Tabellen ("| Spalte | Spalte |") sind erlaubt, höchstens 4 Spalten — für Gegenüberstellungen mit gleichartigen Feldern. Fließende Aussagen bleiben eine Aufzählung.
+- Bilder als "![Beschreibung](URL)" im body, NUR mit einer URL, die bereits in der Präsentation oder in der Anfrage steht. Niemals eine URL erfinden — eine geratene Adresse landet als kaputtes Bild auf der Folie. Die Beschreibung ist der Alternativtext und darf nicht leer sein.
 - Für mathematische Formeln LaTeX zwischen $…$ direkt im Markdown-body verwenden.
 - Die erste Folie einer Präsentation sollte layout "title" haben.
 - Formuliere Inhalte auf Deutsch mit geschlechtergerechter Sprache (Genderstern *).
@@ -68,6 +71,9 @@ REGELN:
 BEISPIEL — die Person sagt "Füge am Ende eine Folie mit den drei wichtigsten Argumenten hinzu":
 { "operations": [ { "type": "add_slide", "layout": "content", "title": "Die drei wichtigsten Argumente", "body": "- Argument 1\\n- Argument 2\\n- Argument 3" } ] }`;
 };
+
+const TOOL_NAME = 'applyPresentationOperations';
+const OPERATIONS_SCHEMA = z.object({ operations: z.array(z.unknown()).max(40) });
 
 /**
  * Plan presentation operations for a user request. Returns a validated
@@ -83,42 +89,27 @@ export async function generatePresentationOperations(opts: {
 }): Promise<PresentationOperation[]> {
   const { userPrompt, presentationContext, referenceContent, brand } = opts;
 
-  if (!isProviderConfigured(PRESENTATION_AI_PROVIDER)) {
-    throw new Error(
-      'Presentation AI requires Mistral Medium 3.5, but the Mistral provider is not configured (MISTRAL_API_KEY missing)'
-    );
-  }
-  const model = getModel(PRESENTATION_AI_PROVIDER, PRESENTATION_AI_MODEL);
-  log.info(`[PresentationAI] Using Mistral Medium 3.5 (${PRESENTATION_AI_MODEL})`);
-
   const referenceSection = referenceContent?.trim()
     ? `\n\nRECHERCHIERTE QUELLEN (Faktenbasis für die Bearbeitung — übernimm konkrete Zahlen, Namen und Fakten WÖRTLICH aus diesen Quellen; erfinde keine Beispielwerte):\n<recherchierte_quellen>\n${referenceContent.trim().slice(0, 8000)}\n</recherchierte_quellen>`
     : '';
 
   const system = `${buildStrictPrompt(brand)}\n\nAKTUELLER FOLIEN-ZUSTAND:\n${presentationContext.slice(0, 24_000)}${referenceSection}`;
 
-  const result = await generateText({
-    model,
+  const toolInput = await runForcedToolCall({
+    lane: 'editor_ops_presentation',
     system,
     prompt: userPrompt,
-    tools: {
-      applyPresentationOperations: tool({
-        description:
-          'Apply a batch of presentation operations. Each item is one operation object with a "type" field (one of the operation types documented in the system prompt).',
-        // Deliberately lenient: accept the raw array so a single malformed op
-        // does not make the SDK reject the WHOLE tool call. We validate each op
-        // ourselves below against presentationOperationSchema and keep the good
-        // ones.
-        inputSchema: z.object({ operations: z.array(z.unknown()).max(40) }),
-      }),
-    },
-    toolChoice: 'required',
-    maxRetries: 1,
+    toolName: TOOL_NAME,
+    // Deliberately lenient (`z.unknown()` items): a single malformed op must
+    // not make the whole tool call unusable. We validate each op ourselves
+    // below against presentationOperationSchema and keep the good ones.
+    toolDescription:
+      'Apply a batch of presentation operations. Each item is one operation object with a "type" field (one of the operation types documented in the system prompt).',
+    inputSchema: OPERATIONS_SCHEMA,
     temperature: 0.2,
   });
 
-  const toolCall = result.toolCalls.find((tc) => tc.toolName === 'applyPresentationOperations');
-  const rawOps = toolCall ? (toolCall.input as { operations?: unknown[] }).operations : undefined;
+  const rawOps = toolInput ? (toolInput as { operations?: unknown[] }).operations : undefined;
 
   // Per-op validation: keep every valid operation, drop (and log) only the
   // malformed ones — one bad op must never silently discard a whole batch.
@@ -138,12 +129,13 @@ export async function generatePresentationOperations(opts: {
       `[PresentationAI] Dropped ${dropped.length} malformed operation(s): ${dropped.join(' | ')}`
     );
   }
+  // `runForcedToolCall` already logs each failed attempt's stop_reason as it
+  // happens; this summarizes what reached the validation step.
   if (captured.length === 0) {
     log.warn(
-      `[PresentationAI] 0 operations for prompt "${userPrompt}" — finish=${result.finishReason}, ` +
-        `toolCall=${toolCall ? 'yes' : 'no'}, rawOpsCount=${Array.isArray(rawOps) ? rawOps.length : 'n/a'}, ` +
-        `dropped=${dropped.length}, contextChars=${presentationContext.length}, ` +
-        `modelText=${JSON.stringify(result.text.slice(0, 200))}`
+      `[PresentationAI] 0 operations for prompt "${userPrompt}" — toolCall=${toolInput ? 'yes' : 'no'}, ` +
+        `rawOpsCount=${Array.isArray(rawOps) ? rawOps.length : 'n/a'}, dropped=${dropped.length}, ` +
+        `contextChars=${presentationContext.length}`
     );
   }
 

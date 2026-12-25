@@ -18,6 +18,7 @@ import multer from 'multer';
 import { z } from 'zod';
 
 import authMiddleware from '../../middleware/authMiddleware.js';
+import { requireAiConsent } from '../../middleware/requireAiConsent.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { ocrService } from '../../services/OcrService/index.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
@@ -31,6 +32,7 @@ const MAX_FILE_SIZE = 50 * 1024 * 1024; // 50MB
 const MAX_PAGES = 20;
 
 const upload = multer({
+  defParamCharset: 'utf8',
   storage: multer.memoryStorage(),
   limits: {
     fileSize: MAX_FILE_SIZE,
@@ -55,6 +57,7 @@ const scannerBodySchema = z.object({
 router.post(
   '/extract',
   authMiddleware.requireAuth,
+  requireAiConsent,
   upload.single('file'),
   validateBody(scannerBodySchema) as RequestHandler,
   async (
@@ -99,6 +102,28 @@ router.post(
         return;
       }
       const provider = req.body.provider ?? queryProvider.data.provider;
+
+      // A scanned PDF goes to a provider billed per page. Count first, so an
+      // oversized scan is rejected before it is paid for (#3617). A PDF that
+      // pdf.js cannot open still goes to extraction, which tolerates it; the
+      // check after extraction covers that case and the other formats.
+      if (ext === '.pdf') {
+        const pdfPageCount = await ocrService
+          .getPDFInfo(tempFilePath)
+          .then((info) => info.pageCount)
+          .catch(() => null);
+        if (pdfPageCount !== null && pdfPageCount > MAX_PAGES) {
+          log.warn(
+            `Page limit exceeded before extraction: ${pdfPageCount} pages (max ${MAX_PAGES})`
+          );
+          res.status(400).json({
+            success: false,
+            error: `Seitenlimit überschritten: Die Datei hat ${pdfPageCount} Seiten (maximal ${MAX_PAGES} erlaubt).`,
+          });
+          return;
+        }
+      }
+
       const result = await ocrService.extractTextFromDocument(tempFilePath, provider);
       const processingTime = Date.now() - startTime;
 

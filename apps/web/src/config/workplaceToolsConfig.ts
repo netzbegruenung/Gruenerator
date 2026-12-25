@@ -8,14 +8,20 @@
  * registry id, and toolRegistry.vitest.ts asserts each array deep-equals its
  * registry-derived counterpart.
  */
-import { isChannelVisibleIn, type InstanceChannel } from '@gruenerator/shared/instances';
-import { RiSpyLine } from 'react-icons/ri';
+import {
+  isChannelVisibleIn,
+  isToolOfferedIn,
+  type InstanceChannel,
+} from '@gruenerator/shared/instances';
 
 import { getIcon } from './icons';
 import { CURRENT_INSTANCE } from './instance';
+import { MCP_GUIDE_URL, NEWSLETTER_SIGNUP_URL } from './newsletter';
 
 import type { IconType } from './icons';
-import type { OfficeCreateKind, OfficeSuiteActionId, ToolId } from './toolRegistry';
+import type { OfficeCreateKind, OfficeSuiteActionId, ToolAudience, ToolId } from './toolRegistry';
+
+import { PiGlobe } from '@/config/shellIcons.generated';
 
 export { type OfficeCreateKind } from './toolRegistry';
 
@@ -35,12 +41,15 @@ export interface WorkplaceToolItem {
   path?: string;
   /** External URL (rendered as a new-tab anchor). Mutually exclusive with `path`. */
   href?: string;
+  audience?: ToolAudience;
   icon: IconType;
   channel?: InstanceChannel;
+  /** Small label top-right on the tile, e.g. „Neu". */
+  badge?: string;
 }
 
 /** A single entry inside a dropdown tool card. Rendered as a tool-card row. */
-export interface WorkplaceToolMenuItem {
+interface WorkplaceToolMenuItem {
   id: string;
   title: string;
   description: string;
@@ -52,7 +61,7 @@ export interface WorkplaceToolMenuItem {
 }
 
 /** A tool card that opens a dropdown of related tools instead of navigating. */
-export interface WorkplaceToolMenu {
+interface WorkplaceToolMenu {
   id: string;
   title: string;
   description: string;
@@ -60,37 +69,28 @@ export interface WorkplaceToolMenu {
   items: WorkplaceToolMenuItem[];
 }
 
-// The office suite, now bundled behind a single "Office" group tile on the
-// Arbeiten tab (mirroring how "Bilder & Videos" fronts the /studio sub-tools).
-// The four apps live in OFFICE_SUITE_TOOLS and are surfaced on the /office
-// landing page.
+// The Workplace (Studio and Office on one page since 12/2026) and the Notebooks,
+// the areas on the Arbeiten tab.
 export const OFFICE_TOOLS: WorkplaceToolItem[] = [
   {
-    id: 'office',
-    title: 'Office',
-    description: 'Dokumente, Boards, Tabellen & Slides',
-    path: '/office',
-    icon: getIcon('navigation', 'desk')!,
-  },
-  {
     id: 'canvas',
-    title: 'Studio',
-    description: 'KI-Bilder, Sharepics & Reels',
-    path: '/studio',
-    icon: getIcon('navigation', 'sharepic')!,
+    title: 'Workplace',
+    description: 'Designs, Dokumente, Boards & Videos',
+    path: '/workplace',
+    icon: getIcon('navigation', 'workplace')!,
   },
   {
     id: 'wissen',
-    title: 'Wissen',
-    description: 'Recherche & Notebooks',
-    path: '/wissen',
+    title: 'Notebooks',
+    description: 'Programme & Beschlüsse befragen',
+    path: '/marktplatz?art=notebooks',
     icon: getIcon('navigation', 'notebooks')!,
   },
 ] satisfies RegisteredTile[];
 
-/** An action tile on the /office landing page. Unlike WorkplaceToolItem these
- * don't navigate to a page — they create an empty resource (or open the template
- * gallery) in place. `id` doubles as the toolTheme key so each keeps its colour. */
+/** An office kind to create. Unlike WorkplaceToolItem these don't navigate to a
+ * page — they create an empty resource (or open the template gallery) in place.
+ * `id` doubles as the toolTheme key so each keeps its colour. */
 export interface OfficeSuiteTool {
   id: string;
   title: string;
@@ -99,10 +99,9 @@ export interface OfficeSuiteTool {
   create: OfficeCreateKind;
 }
 
-// The office action tiles on the /office landing page: "Vorlagen" opens the
-// template gallery; the rest create an empty document/board/sheet/presentation
-// and open its editor directly (see DocumentsContent's officeToolStrip). `id`
-// matches the toolTheme key so each tile keeps its colour.
+// The office kinds an instance offers: the „Neu erstellen" menu of the Arbeiten
+// tab lists them, and the Workplace's strip shows a tile only for an offered id
+// (`toolId` in STUDIO_FORMATS). `id` matches the toolTheme key.
 export const OFFICE_SUITE_TOOLS: OfficeSuiteTool[] = [
   {
     id: 'vorlagen',
@@ -141,52 +140,44 @@ export const OFFICE_SUITE_TOOLS: OfficeSuiteTool[] = [
   },
 ] satisfies RegisteredSuiteTool[];
 
-// Tools surfaced on the /studio (Bilder & Videos) landing page. KI-Bilder now
-// lives in the unified Bild-Editor; Reels moved here from the Arbeiten tab.
+// The action cards of the /studio page (Studio design 11/2026). The first card
+// opens a blank canvas with the Vorlagen tab open (F1 id of the former chat card).
 export const CANVAS_TOOLS: WorkplaceToolItem[] = [
   {
-    id: 'canvas-vorlagen',
-    title: 'Vorlagen',
-    description: 'Design-Vorlagen',
-    path: '/vorlagen',
-    icon: getIcon('navigation', 'vorlagen')!,
-  },
-  {
     id: 'canvas-ki',
-    title: 'KI-Bilder',
-    description: 'Erstellen & bearbeiten',
-    path: '/bild-editor',
-    icon: getIcon('navigation', 'imagine')!,
-  },
-  {
-    id: 'canvas-sharepics',
-    title: 'Sharepics',
-    description: 'Grafiken gestalten',
-    path: '/studio/templates',
+    title: 'Neues Sharepic',
+    description: 'Mit Vorlage oder leerer Seite starten',
+    path: '/studio/sharepic/neu',
     icon: getIcon('navigation', 'sharepic')!,
   },
   {
+    id: 'studio-videoeditor',
+    title: 'Video-Editor',
+    description: 'Reels mit Schnitt, Text & Musik',
+    path: '/studio/videoeditor',
+    icon: getIcon('navigation', 'videoEditor')!,
+    badge: 'Neu',
+  },
+  {
     id: 'reels-untertitel',
-    title: 'Reels',
-    description: 'Untertitel für Clips',
+    title: 'Auto-Untertitel',
+    description: 'Videos automatisch untertiteln',
     path: '/studio/video',
     icon: getIcon('navigation', 'reel')!,
   },
 ] satisfies RegisteredTile[];
-
-const NEWSLETTER_URL =
-  'https://896ca129.sibforms.com/serve/MUIFAFnH3lov98jrw3d75u_DFByChA39XRS6JkBKqjTsN9gx0MxCvDn1FMnkvHLgzxEh1JBcEOiyHEkyzRC-XUO2DffKsVccZ4r7CCaYiugoiLf1a-yoTxDwoctxuzCsmDuodwrVwEwnofr7K42jQc-saIKeVuB_8UxrwS18QIaahZml1qMExNno2sEC7HyMy9Nz4f2f8-UJ4QmW';
 
 // Creation tools that join the colored "Office" strip on the Arbeiten tab.
 // (Reels moved to the /studio "Bilder & Videos" landing; "Bilder & Videos"
 // covers KI-Bilder, Sharepics and Reels now.)
 export const WORKPLACE_TOOLS: WorkplaceToolItem[] = [
   {
-    id: 'agents',
-    title: 'Agentura',
-    description: 'Grüneratoren & Rezepte',
-    path: '/agentura',
-    icon: RiSpyLine,
+    id: 'marktplatz',
+    title: 'Marktplatz',
+    description: 'Agents, Rezepte & Vorlagen entdecken',
+    path: '/marktplatz',
+    icon: getIcon('navigation', 'marktplatz')!,
+    badge: 'Neu',
   },
   {
     id: 'projekte',
@@ -194,6 +185,14 @@ export const WORKPLACE_TOOLS: WorkplaceToolItem[] = [
     description: 'Chats & Inhalte bündeln',
     path: '/projekte',
     icon: getIcon('navigation', 'projekte')!,
+  },
+  {
+    id: 'sites',
+    title: 'Sites',
+    description: 'Website für deine Kandidatur',
+    path: '/sites',
+    icon: PiGlobe,
+    badge: 'Neu',
   },
 ] satisfies RegisteredTile[];
 
@@ -206,6 +205,27 @@ export const TOOL_MENUS: WorkplaceToolMenu[] = [
     description: 'Mehr Werkzeuge',
     icon: getIcon('navigation', 'tools')!,
     items: [
+      {
+        id: 'uebersetzer',
+        title: 'Übersetzer',
+        description: 'Texte & Dokumente übersetzen',
+        path: '/uebersetzer',
+        icon: getIcon('navigation', 'uebersetzer')!,
+      },
+      {
+        id: 'mcp',
+        title: 'MCP-Server',
+        description: 'ChatGPT & Co verbinden',
+        href: MCP_GUIDE_URL,
+        icon: getIcon('actions', 'link')!,
+      },
+      {
+        id: 'transkription',
+        title: 'Transkription',
+        description: 'Audio zu Text',
+        path: '/transkription',
+        icon: getIcon('navigation', 'transkription')!,
+      },
       {
         id: 'scanner',
         title: 'Scanner',
@@ -221,32 +241,44 @@ export const TOOL_MENUS: WorkplaceToolMenu[] = [
         icon: getIcon('navigation', 'zeichenzaehler')!,
       },
       {
-        id: 'transkription',
-        title: 'Transkription',
-        description: 'Audio zu Text',
-        path: '/transkription',
-        icon: getIcon('navigation', 'transkription')!,
-      },
-      {
         id: 'newsletter',
         title: 'Newsletter',
         description: 'Updates abonnieren',
-        href: NEWSLETTER_URL,
+        href: NEWSLETTER_SIGNUP_URL,
         icon: getIcon('navigation', 'presse-social')!,
       },
       {
-        id: 'mcp',
-        title: 'MCP',
-        description: 'ChatGPT & Co verbinden',
-        path: '/apps',
-        icon: getIcon('actions', 'link')!,
+        id: 'transparenz',
+        title: 'Transparenz',
+        description: 'Verbrauch & CO₂ des Grünerators',
+        path: '/transparenz',
+        icon: getIcon('navigation', 'transparenz')!,
+      },
+      {
+        id: 'wrapped',
+        title: 'Grünerator Wrapped',
+        description: 'Dein Jahr 2026 und das der Landesverbände',
+        path: '/wrapped',
+        icon: getIcon('navigation', 'wrapped')!,
       },
     ],
   },
 ] satisfies RegisteredMenu[];
 
-export function filterWorkplaceTools(tools: WorkplaceToolItem[]): WorkplaceToolItem[] {
-  return tools.filter((tool) => isChannelVisibleIn(tool.channel, CURRENT_INSTANCE));
+/**
+ * Channel visibility (maturity) plus the instance's `hide.toolIds` (per-instance
+ * curation, e.g. bgst hiding Vorlagen/Reels) — both no-ops for instances that
+ * don't set them. Generic so it also covers `OFFICE_SUITE_TOOLS`, whose items
+ * share the `id` shape but aren't `WorkplaceToolItem`s.
+ */
+export function filterWorkplaceTools<T extends { id: string; channel?: InstanceChannel }>(
+  tools: T[]
+): T[] {
+  return tools.filter(
+    (tool) =>
+      isChannelVisibleIn(tool.channel, CURRENT_INSTANCE) &&
+      isToolOfferedIn(tool.id, CURRENT_INSTANCE)
+  );
 }
 
 /** A tool can be pinned to the sidebar only if it has an internal route. */
@@ -254,23 +286,4 @@ export function isFavouritableTool(tool: WorkplaceToolItem): tool is WorkplaceTo
   path: string;
 } {
   return Boolean(tool.path) && !tool.href;
-}
-
-/**
- * Favourited tools float to the front, ordered by when they were pinned; the
- * rest keep their curated order. Stable within each group.
- */
-export function sortToolsByFavourites<T extends { id: string }>(
-  tools: T[],
-  favouriteIds: string[]
-): T[] {
-  const favRank = new Map(favouriteIds.map((id, index) => [id, index]));
-  return tools
-    .map((tool, index) => ({ tool, index }))
-    .sort((a, b) => {
-      const aFav = favRank.get(a.tool.id) ?? Infinity;
-      const bFav = favRank.get(b.tool.id) ?? Infinity;
-      return aFav - bFav || a.index - b.index;
-    })
-    .map((entry) => entry.tool);
 }

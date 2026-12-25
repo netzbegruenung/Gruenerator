@@ -2,7 +2,9 @@
  * Type definitions for Notebook QA Service
  */
 
-import type { AIWorkerPool } from '../../workers/types.js';
+import { type RemoteSourceId } from './remoteSources/ids.js';
+
+import type { NotebookDepthProfile } from '../../config/notebookDepthProfiles.js';
 import type { QdrantFilter } from '../QueryIntentService/types.js';
 import type {
   ExpandedChunkResult,
@@ -10,7 +12,11 @@ import type {
   SourcesByCollection as SearchSourcesByCollection,
   ReferencesMap,
 } from '../search/types.js';
-import type { NotebookCitation, NotebookDepth } from '@gruenerator/contracts';
+import type {
+  NotebookCitation,
+  NotebookSearchDepth,
+  NotebookSourceTier,
+} from '@gruenerator/contracts';
 
 /**
  * Request filters for search
@@ -54,11 +60,12 @@ export interface SingleCollectionMetadata {
   fast_mode?: boolean | undefined;
   // Set on empty-result responses for user collections so callers (and the
   // chat respondNode) can distinguish "still indexing" / "failed" / "ready".
-  corpus_state?: 'indexing' | 'failed' | 'ready' | undefined;
+  corpus_state?: 'indexing' | 'stale' | 'failed' | 'ready' | undefined;
   corpus_state_detail?:
     | {
         indexing_count: number;
         failed_count: number;
+        stale_count: number;
         ready_count: number;
         total_count: number;
       }
@@ -109,7 +116,6 @@ export interface QAMultiCollectionParams {
   question: string;
   collectionIds?: string[] | undefined;
   requestFilters?: RequestFilters | undefined;
-  aiWorkerPool: AIWorkerPool;
   fastMode?: boolean | undefined;
 }
 
@@ -121,7 +127,6 @@ export interface QASingleCollectionParams {
   question: string;
   userId: string;
   requestFilters?: RequestFilters | undefined;
-  aiWorkerPool: AIWorkerPool;
   getCollectionFn?: (
     collectionId: string
   ) => Promise<{ name: string; user_id: string | null } | null>;
@@ -147,12 +152,14 @@ export interface SearchParams {
  */
 export interface InternalSearchOptions {
   query: string;
-  searchCollection: string;
+  /** `systemSearchTarget(config)` oder `{ searchCollection: 'documents' }`. */
+  target: { searchCollection: string } | { remoteSource: RemoteSourceId };
   userId: string | null;
   documentIds?: string[] | undefined;
-  titleFilter?: string | undefined;
   additionalFilter?: QdrantFilter | undefined;
   searchParams: SearchParams;
+  /** See `GetSearchContextParams.lexicalTerms`. */
+  lexicalTerms?: string[] | undefined;
 }
 
 /**
@@ -162,7 +169,8 @@ export interface DocumentScope {
   detectedPhrase?: string | undefined;
   collections: string[];
   subcategoryFilters: Record<string, string | string[] | undefined>;
-  documentTitleFilter?: string | undefined;
+  /** `primary_category` des gemeinten Programms — siehe `withProgramFilter`. */
+  documentCategoryFilter?: string | undefined;
 }
 
 /**
@@ -172,6 +180,17 @@ export interface DocumentScope {
 export interface SearchContext {
   referencesMap: ReferencesMap;
   sortedResults: ExpandedChunkResult[];
+  /**
+   * Der dichte Spitzenwert der Kandidatenliste, gebildet BEVOR ein Rerank sie
+   * anfasst: `max(dense_similarity ?? similarity)`. Nach dem Rerank ist die
+   * Zahl nicht mehr rekonstruierbar — `rerankNotebookResults` schreibt den
+   * Cross-Encoder-Wert auf `similarity` zurück. `null` nur bei leerer Liste.
+   *
+   * Absichtlich PFLICHT: beide Rückgabestellen von `getSearchContext` sollen
+   * vom Compiler erwischt werden, nicht eine von beiden still `undefined`
+   * liefern.
+   */
+  evidenceTop: number | null;
   systemPrompt: string;
   contextSummary: string;
   collectionName?: string | undefined;
@@ -179,6 +198,11 @@ export interface SearchContext {
   effectiveCollectionIds?: string[] | undefined;
   documentScope?: DocumentScope | undefined;
   effectiveFilters?: RequestFilters | undefined;
+  /**
+   * Meldungen der Remote-Quellen, die bei einer Mehrfach-Suche ausgefallen sind
+   * („Bundestag-Quelle gerade nicht erreichbar"). Die Antwort entstand ohne sie.
+   */
+  unavailableSources?: string[] | undefined;
 }
 
 /**
@@ -191,15 +215,42 @@ export interface GetSearchContextParams {
   userId?: string | undefined;
   requestFilters?: RequestFilters | undefined;
   /** Retrieval depth; omitted means the thorough tier (see notebookStreamCore). */
-  depth?: NotebookDepth | undefined;
+  depth?: NotebookSearchDepth | undefined;
+  /**
+   * Ein fertiges Budget statt einer Stufe — für serverseitige Aufrufer ohne
+   * Tiefen-Regler (`getLoopToolProfile`). Schlägt `depth`.
+   */
+  profile?: NotebookDepthProfile | undefined;
+  /** Quellen-Ampel (#4307); fehlt ⇒ `equal`. */
+  sourceTier?: NotebookSourceTier | undefined;
   /**
    * Formulations to search in parallel, results unioned. Defaults to
    * `[question]`; the caller expands it (QueryExpansionService) because it owns
    * both the worker pool and the progress channel.
    */
   queries?: string[] | undefined;
+  /**
+   * The question's subject terms as a source would spell them (#5341). They
+   * replace the sentence in the lexical half of the hybrid search and decide
+   * which chunk of a document counts as a term hit; the dense half keeps
+   * reading the question. Applied to the paraphrase group only — sub-questions
+   * are other questions and keep their own wording.
+   */
+  lexicalTerms?: string[] | undefined;
   getCollectionFn?: (
     collectionId: string
   ) => Promise<{ name: string; user_id: string | null } | null>;
   getDocumentIdsFn?: (collectionId: string) => Promise<string[]>;
+  /**
+   * Eigene Notebooks, deren Quellen EINE Suche unter `collectionId` gemeinsam durchsucht (der
+   * Chatbot einer Website, bis zu drei). Jedes geht durch dieselbe Zugriffsprüfung; Stufen werden
+   * zusammengeführt, Hoch vor Niedrig. Fehlt ⇒ nur `collectionId`.
+   */
+  scopeCollectionIds?: string[] | undefined;
+  /**
+   * Systemsammlungen, die die Suche unter `collectionId` (ein eigenes Notebook) zusätzlich
+   * durchsucht — die vom Inhaber*in freigegebenen System-Notebooks eines Chatbots. Der Aufrufer
+   * prüft Freigabe und Zielgruppe; hier wird genau diese Liste gesucht und sonst nichts.
+   */
+  scopeSystemCollectionIds?: string[] | undefined;
 }

@@ -4,12 +4,15 @@
  */
 
 import { getPlatformShareUrl, type SharePlatform } from '@gruenerator/shared';
+import { stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import * as Clipboard from 'expo-clipboard';
-import { File, Paths } from 'expo-file-system';
 import * as Sharing from 'expo-sharing';
+import * as WebBrowser from 'expo-web-browser';
 import { Share as RNShare, Linking, Platform } from 'react-native';
 
 import { getErrorMessage } from '../utils/errors';
+
+import { writeShareFile } from './shareCache';
 
 /**
  * Check if native sharing is available on this device
@@ -28,6 +31,8 @@ export async function shareFile(
   options?: {
     mimeType?: string;
     dialogTitle?: string;
+    /** The file's UTI. iOS routes the document by this one, not by `mimeType`. */
+    uti?: string;
   }
 ): Promise<void> {
   const isAvailable = await Sharing.isAvailableAsync();
@@ -38,7 +43,7 @@ export async function shareFile(
   await Sharing.shareAsync(fileUri, {
     mimeType: options?.mimeType || 'video/mp4',
     dialogTitle: options?.dialogTitle || 'Teilen',
-    UTI: Platform.OS === 'ios' ? 'public.movie' : undefined,
+    UTI: Platform.OS === 'ios' ? (options?.uti ?? 'public.movie') : undefined,
   });
 }
 
@@ -49,24 +54,16 @@ export async function shareFile(
  * @param message - Optional message
  */
 /**
- * Share a base64-encoded image via the native share sheet: writes it to a
- * cache file, shares, and cleans up. (Pattern shared by chat's generated
- * images and the sharepic result view.)
+ * Share a base64-encoded image via the native share sheet. (Pattern shared by
+ * chat's generated images and the sharepic result view.)
  */
 export async function shareBase64Image(base64: string, dialogTitle = 'Bild teilen'): Promise<void> {
-  const data = base64.replace(/^data:image\/\w+;base64,/, '');
-  const file = new File(Paths.cache, `share_${Date.now()}.png`);
-  const binaryString = atob(data);
-  const bytes = new Uint8Array(binaryString.length);
-  for (let i = 0; i < binaryString.length; i++) {
-    bytes[i] = binaryString.charCodeAt(i);
-  }
-  file.write(bytes);
-  try {
-    await shareFile(file.uri, { mimeType: 'image/png', dialogTitle });
-  } finally {
-    file.delete();
-  }
+  await shareBytesAsFile(
+    base64ToBytes(base64),
+    `share_${Date.now()}.png`,
+    dialogTitle,
+    'image/png'
+  );
 }
 
 /** Extension → mime, for sharing a compute export (a filled form, a CSV). iOS
@@ -80,6 +77,25 @@ const MIME_BY_EXTENSION: Record<string, string> = {
   txt: 'text/plain',
   md: 'text/markdown',
   png: 'image/png',
+  // The exports an embedded editor produces: canvas ZIPs, presentation decks,
+  // document exports. Without an entry each fell back to
+  // application/octet-stream, which iOS cannot route to any app.
+  zip: 'application/zip',
+  pptx: 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
+  docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+  odt: 'application/vnd.oasis.opendocument.text',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  webp: 'image/webp',
+};
+
+/** iOS routes a shared document by its UTI, not by its MIME type. */
+const UTI_BY_MIME: Record<string, string> = {
+  'image/png': 'public.png',
+  'image/jpeg': 'public.jpeg',
+  'application/pdf': 'com.adobe.pdf',
+  'application/zip': 'public.zip-archive',
+  'video/mp4': 'public.mpeg-4',
 };
 
 export function mimeFromFileName(name: string): string {
@@ -95,19 +111,25 @@ export function mimeFromFileName(name: string): string {
 export async function shareBytesAsFile(
   bytes: Uint8Array,
   fileName: string,
-  dialogTitle = 'Datei teilen'
+  dialogTitle = 'Datei teilen',
+  /**
+   * Overrides the extension-derived type. The WebView bridge carries the real
+   * MIME from the page, which beats guessing from a name the page also chose.
+   */
+  mimeType?: string
 ): Promise<void> {
-  const file = new File(Paths.cache, fileName);
-  file.write(bytes);
-  try {
-    await shareFile(file.uri, { mimeType: mimeFromFileName(fileName), dialogTitle });
-  } finally {
-    file.delete();
-  }
+  const type = mimeType ?? mimeFromFileName(fileName);
+  const file = writeShareFile(bytes, fileName);
+  await shareLocalFile(file.uri, type, dialogTitle);
+}
+
+/** Shares a file that is already on disk, typed for iOS by its MIME. */
+export async function shareLocalFile(uri: string, mimeType: string, dialogTitle: string) {
+  await shareFile(uri, { mimeType, dialogTitle, uti: UTI_BY_MIME[mimeType] ?? 'public.data' });
 }
 
 export function base64ToBytes(base64: string): Uint8Array {
-  const binary = atob(base64.replace(/^data:[^;]+;base64,/, ''));
+  const binary = atob(stripDataUrlPrefix(base64));
   const bytes = new Uint8Array(binary.length);
   for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
   return bytes;
@@ -205,13 +227,23 @@ export async function canOpenUrl(url: string): Promise<boolean> {
 }
 
 /**
- * Open a URL in the default browser
+ * Open a URL in the default browser. iOS can refuse that hand-off
+ * (`Unable to open URL`, GlitchTip #669); a web link then opens in the
+ * in-app browser instead of doing nothing.
  */
 export async function openUrl(url: string): Promise<boolean> {
   try {
     await Linking.openURL(url);
     return true;
   } catch (error: unknown) {
+    if (/^https?:\/\//i.test(url)) {
+      try {
+        await WebBrowser.openBrowserAsync(url);
+        return true;
+      } catch {
+        // fall through to the log below
+      }
+    }
     console.error('[ShareService] openUrl error:', getErrorMessage(error));
     return false;
   }

@@ -2,8 +2,8 @@
  * Voxtral's two request-shape rules, pinned at the boundary that sends them.
  *
  * Found 2026-07-31 by running a 45-minute recording through the protokoll path:
- * the request came back HTTP 422, the chain then handed the file to Regolo,
- * Regolo gave up after five minutes, and `identifySpeakers` got no
+ * the request came back HTTP 422, the chain then handed the file to the
+ * fallback provider, which gave up after five minutes, and `identifySpeakers` got no
  * `[speaker_N]` marker at all. Speaker identification was simply dead.
  *
  * The service is a default-exported singleton whose methods call the network,
@@ -13,11 +13,17 @@
 
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const complete = vi.fn().mockResolvedValue({ text: 'ok', segments: [] });
+const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+vi.mock('../../../utils/logger.js', () => ({ createLogger: () => log }));
 
-vi.mock('../../../workers/mistralClient.js', () => ({
-  default: { audio: { transcriptions: { complete } } },
+const complete = vi.fn().mockResolvedValue({ text: 'ok', segments: [] });
+const stream = vi.fn().mockResolvedValue((async function* () {})());
+
+vi.mock('../../ai/mistralClient.js', () => ({
+  default: { audio: { transcriptions: { complete, stream } } },
 }));
+
+const { buildContextBias } = await import('../../transcription/transcriptionBias.js');
 
 const { default: mistralVoiceService } = await import('../mistralVoiceService.js');
 
@@ -28,6 +34,7 @@ function lastPayload(): Record<string, unknown> {
 
 beforeEach(() => {
   complete.mockClear();
+  stream.mockClear();
 });
 
 describe('diarization implies segment timestamps', () => {
@@ -59,13 +66,6 @@ describe('diarization implies segment timestamps', () => {
     expect(lastPayload().timestampGranularities).toBeUndefined();
     expect(lastPayload().diarize).toBeUndefined();
   });
-
-  it('applies to the URL entry point too', async () => {
-    // Two entry points, one rule — the duplication is how the first bug got in.
-    await mistralVoiceService.transcribeFromUrl('https://example.org/a.mp3', { diarize: true });
-
-    expect(lastPayload().timestampGranularities).toEqual(['segment']);
-  });
 });
 
 describe('caller-supplied context bias is normalized', () => {
@@ -86,5 +86,86 @@ describe('caller-supplied context bias is normalized', () => {
 
     // An empty array is not the same as "no bias" to a strict validator.
     expect(lastPayload().contextBias).toBeUndefined();
+  });
+});
+
+describe('locale vocabulary is the default bias (#4081)', () => {
+  it('applies the AT list when the caller sent none', async () => {
+    await mistralVoiceService.transcribeFromBuffer(Buffer.from('x'), 'a.mp3', {
+      locale: 'de-AT',
+    });
+
+    expect(lastPayload().contextBias).toEqual(buildContextBias('de-AT'));
+    expect(lastPayload().contextBias).toContain('Jänner');
+  });
+
+  it('lets a caller-supplied bias replace the locale list', async () => {
+    await mistralVoiceService.transcribeFromBuffer(Buffer.from('x'), 'a.mp3', {
+      locale: 'de-AT',
+      contextBias: ['Gewessler'],
+    });
+
+    expect(lastPayload().contextBias).toEqual(['Gewessler']);
+  });
+
+  it('applies to the streaming entry point too', async () => {
+    for await (const _ of mistralVoiceService.transcribeFromBufferStream(
+      Buffer.from('x'),
+      'a.mp3',
+      { language: 'de', locale: 'de-AT' }
+    )) {
+      // drain
+    }
+
+    const payload = stream.mock.calls.at(-1)?.[0] as Record<string, unknown>;
+    expect(payload.contextBias).toEqual(buildContextBias('de-AT'));
+  });
+
+  it('reads the streamed text from the SDK event envelope', async () => {
+    // Shape recorded live against the Mistral API (SDK 2.7.0 and 3.4.0).
+    stream.mockResolvedValueOnce(
+      (async function* () {
+        yield {
+          event: 'transcription.text.delta',
+          data: { type: 'transcription.text.delta', text: 'Hallo ' },
+        };
+        yield {
+          event: 'transcription.text.delta',
+          data: { type: 'transcription.text.delta', text: 'Welt' },
+        };
+        yield { event: 'transcription.done', data: { type: 'transcription.done', text: '' } };
+      })()
+    );
+
+    const events = [];
+    for await (const event of mistralVoiceService.transcribeFromBufferStream(
+      Buffer.from('x'),
+      'a.mp3'
+    )) {
+      events.push(event);
+    }
+
+    expect(events).toEqual([
+      { type: 'text.delta', text: 'Hallo ' },
+      { type: 'text.delta', text: 'Welt' },
+      { type: 'done', text: 'Hallo Welt' },
+    ]);
+  });
+});
+
+describe('a failed transcription in the log', () => {
+  const failWith = async (statusCode: number) => {
+    const body = 'Geheimes Wort';
+    complete.mockRejectedValueOnce(Object.assign(new Error('failed'), { statusCode, body }));
+    log.error.mockClear();
+    await expect(
+      mistralVoiceService.transcribeFromBuffer(Buffer.from('x'), 'a.mp3', {})
+    ).rejects.toThrow('failed');
+    return JSON.stringify(log.error.mock.calls);
+  };
+
+  it('carries the refusal of the provider, never the body of a successful answer', async () => {
+    expect(await failWith(422)).toContain('Geheimes');
+    expect(await failWith(200)).not.toContain('Geheimes');
   });
 });

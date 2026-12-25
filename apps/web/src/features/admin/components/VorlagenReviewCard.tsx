@@ -1,8 +1,11 @@
-import { Badge } from '@gruenerator/ui';
+import { resolveStoredImageUrl } from '@gruenerator/shared/media-library/shareUrl';
+import { Badge, Button } from '@gruenerator/ui';
 import { useState } from 'react';
-import { HiCheck, HiX, HiExternalLink } from 'react-icons/hi';
+import { HiCheck, HiX, HiExternalLink, HiChevronLeft, HiChevronRight } from 'react-icons/hi';
 
 import type { AdminVorlage } from '../hooks/useAdminVorlagen';
+
+import { resolveApiAssetUrl } from '@/utils/platform';
 
 const dateFormat: Intl.DateTimeFormatOptions = { day: '2-digit', month: 'short', year: 'numeric' };
 
@@ -28,23 +31,43 @@ const VorlagenReviewCard = ({
   isRejecting,
 }: VorlagenReviewCardProps) => {
   const [imageError, setImageError] = useState(false);
+  const [page, setPage] = useState(0);
 
-  const thumbnailUrl =
-    vorlage.thumbnail_url && vorlage.thumbnail_url.startsWith('http')
-      ? vorlage.thumbnail_url
-      : null;
+  // Selbst hochgeladene Bilder stehen als `/share/<token>` in der Datenbank.
+  // Das `startsWith('http')`-Gitter hat sie hier komplett verworfen — die
+  // Freigabe-Warteschlange zeigte für sie nur das Platzhalter-Emoji (#2845).
+  const sources = [
+    ...(Array.isArray(vorlage.images) ? vorlage.images : [])
+      .map((img) => img as { url?: string; display_order?: number })
+      .sort((a, b) => (a.display_order ?? 0) - (b.display_order ?? 0))
+      .map((img) => img.url),
+  ].filter((url): url is string => !!url);
+  // Mehrseitige Vorlagen führen jede Seite in `images`; ältere Einträge nur das Cover.
+  if (sources.length === 0 && vorlage.thumbnail_url) sources.push(vorlage.thumbnail_url);
+  const pageCount = sources.length;
+  const current = Math.min(page, Math.max(pageCount - 1, 0));
+  const thumbnailUrl = resolveApiAssetUrl(resolveStoredImageUrl(sources[current]) ?? undefined);
+
+  const goTo = (next: number) => {
+    setImageError(false);
+    setPage((next + pageCount) % pageCount);
+  };
 
   const typeLabel = TEMPLATE_TYPE_LABELS[vorlage.template_type] || vorlage.template_type;
   const rejectionReason = vorlage.metadata?.rejection_reason as string | undefined;
 
   return (
-    <div className="flex flex-col bg-background border border-grey-200 dark:border-grey-700 rounded-md overflow-hidden">
-      <div className="flex items-center justify-center bg-white dark:bg-grey-800 aspect-[4/3]">
+    <div className="flex flex-col bg-background border border-grey-200 dark:border-grey-800 rounded-xl overflow-hidden">
+      <div className="relative flex items-center justify-center bg-white dark:bg-grey-800 aspect-[4/3]">
         {thumbnailUrl && !imageError ? (
           // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onError ist ein technischer Ladefehler-Fallback, keine Bedienung
           <img
             src={thumbnailUrl}
-            alt={vorlage.title}
+            alt={
+              pageCount > 1
+                ? `${vorlage.title}, Seite ${current + 1} von ${pageCount}`
+                : vorlage.title
+            }
             loading="lazy"
             className="w-full h-full object-cover"
             onError={() => setImageError(true)}
@@ -52,11 +75,34 @@ const VorlagenReviewCard = ({
         ) : (
           <span className="text-4xl select-none">📋</span>
         )}
+        {pageCount > 1 && (
+          <>
+            <button
+              type="button"
+              onClick={() => goTo(current - 1)}
+              aria-label="Vorherige Seite"
+              className="absolute left-xs top-1/2 -translate-y-1/2 flex items-center justify-center size-8 rounded-full bg-black/60 text-white border-none cursor-pointer hover:bg-black/80"
+            >
+              <HiChevronLeft size={18} />
+            </button>
+            <button
+              type="button"
+              onClick={() => goTo(current + 1)}
+              aria-label="Nächste Seite"
+              className="absolute right-xs top-1/2 -translate-y-1/2 flex items-center justify-center size-8 rounded-full bg-black/60 text-white border-none cursor-pointer hover:bg-black/80"
+            >
+              <HiChevronRight size={18} />
+            </button>
+            <span className="absolute bottom-xs right-xs rounded-full bg-black/60 px-sm py-0.5 text-xs text-white">
+              {current + 1} / {pageCount}
+            </span>
+          </>
+        )}
       </div>
 
-      <div className="border-t border-grey-100 dark:border-grey-700 p-md flex flex-col gap-sm">
+      <div className="border-t border-grey-200 dark:border-grey-800 p-md flex flex-col gap-sm flex-1">
         <div className="flex items-start justify-between gap-xs">
-          <h3 className="text-sm font-semibold text-foreground-heading m-0 truncate flex-1">
+          <h3 className="text-sm font-[Raleway] font-bold text-foreground-heading m-0 truncate flex-1">
             {vorlage.title}
           </h3>
           <Badge variant="secondary" className="text-xs shrink-0">
@@ -65,12 +111,12 @@ const VorlagenReviewCard = ({
         </div>
 
         {vorlage.description && (
-          <p className="text-xs text-grey-500 dark:text-grey-400 m-0 line-clamp-2">
+          <p className="text-xs text-grey-600 dark:text-grey-400 m-0 line-clamp-2">
             {vorlage.description}
           </p>
         )}
 
-        <div className="flex items-center gap-xs text-xs text-grey-400">
+        <div className="flex items-center gap-xs text-xs text-grey-600 dark:text-grey-400">
           <span>{vorlage.creator_name || 'Unbekannt'}</span>
           <span>·</span>
           <span>{new Date(vorlage.created_at).toLocaleDateString('de-DE', dateFormat)}</span>
@@ -81,7 +127,7 @@ const VorlagenReviewCard = ({
             href={vorlage.external_url}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-xs text-xs text-primary-600 hover:text-primary-500 no-underline"
+            className="flex items-center gap-xs text-xs text-primary-700 hover:underline dark:text-primary-400"
             onClick={(e) => e.stopPropagation()}
           >
             <HiExternalLink size={12} />
@@ -98,25 +144,29 @@ const VorlagenReviewCard = ({
         )}
 
         {vorlage.status === 'pending_review' && (
-          <div className="flex gap-sm mt-xs">
-            <button
+          <div className="mt-auto flex gap-sm border-t border-grey-200 pt-sm dark:border-grey-800">
+            <Button
               type="button"
+              variant="brand"
+              size="brand-sm"
+              className="flex-1"
               onClick={() => onApprove(vorlage.id)}
               disabled={isApproving || isRejecting}
-              className="flex-1 flex items-center justify-center gap-xs px-md py-xs rounded-md text-sm font-medium bg-green-600 text-white hover:bg-green-700 disabled:opacity-50 cursor-pointer border-none transition-colors"
             >
               <HiCheck size={14} />
               {isApproving ? 'Wird freigegeben...' : 'Freigeben'}
-            </button>
-            <button
+            </Button>
+            <Button
               type="button"
+              variant="brand-danger"
+              size="brand-sm"
+              className="flex-1"
               onClick={() => onReject(vorlage.id)}
               disabled={isApproving || isRejecting}
-              className="flex-1 flex items-center justify-center gap-xs px-md py-xs rounded-md text-sm font-medium bg-red-600 text-white hover:bg-red-700 disabled:opacity-50 cursor-pointer border-none transition-colors"
             >
               <HiX size={14} />
               {isRejecting ? 'Wird abgelehnt...' : 'Ablehnen'}
-            </button>
+            </Button>
           </div>
         )}
       </div>

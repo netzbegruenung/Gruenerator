@@ -1,13 +1,16 @@
 {
   "intents": [
+    "abgeordnetenhaus",
     "abgeordnetenwatch",
     "agentic",
+    "antragsgruen",
     "artifact",
     "bundestag",
     "chart",
     "chat_history",
     "compare",
     "compute",
+    "create_explainable",
     "create_pdf",
     "create_presentation",
     "create_recurring_task",
@@ -15,12 +18,12 @@
     "direct",
     "edit_current_board",
     "edit_current_doc",
+    "edit_sheet",
     "examples",
     "greeting",
     "hilfe",
     "image",
     "image_edit",
-    "mcp",
     "modify_board",
     "modify_doc",
     "pressemitteilung_examples",
@@ -31,22 +34,28 @@
     "search",
     "share_doc",
     "sharepic",
-    "social_post",
     "summary",
     "umfragen",
     "web"
   ],
-  "experimentalIntents": [
-    "create_recurring_task",
-    "mcp",
-    "social_post",
-    "umfragen"
-  ],
+  "experimentalIntents": [],
   "mentionables": {
+    "abgeordnetenhaus": {
+      "title": "Abgeordnetenhaus Berlin",
+      "description": "Anfragen, Anträge und Debatten im Berliner Landesparlament, live aus PARDOK",
+      "mention": "@abgeordnetenhaus",
+      "audience": "de-DE"
+    },
     "abgeordnetenwatch": {
       "title": "Abgeordnetenwatch",
       "description": "Abstimmungen & Nebentätigkeiten von Abgeordneten",
       "mention": "@abgeordnetenwatch",
+      "audience": "de-DE"
+    },
+    "antragsgruen": {
+      "title": "Antragsgrün NRW",
+      "description": "Anträge, Änderungsanträge und Beschlüsse der Parteitage der GRÜNEN NRW",
+      "mention": "@antragsgruennrw",
       "audience": "de-DE"
     },
     "board-erstellen": {
@@ -56,14 +65,9 @@
     },
     "bundestag": {
       "title": "Bundestag",
-      "description": "Drucksachen, Reden & Gesetzgebung aus dem Bundestag",
+      "description": "Drucksachen, Beschlüsse und Debatten finden und belegt auswerten",
       "mention": "@bundestag",
       "audience": "de-DE"
-    },
-    "canva-trigger": {
-      "title": "Canva",
-      "description": "Eigene Canva-Designs einfügen",
-      "mention": "@canva"
     },
     "chart": {
       "title": "Diagramm",
@@ -85,14 +89,19 @@
       "description": "Dateien aus verbundenen Diensten einfügen",
       "mention": "@connect"
     },
+    "create_recurring_task": {
+      "title": "Wiederkehrende Aufgabe",
+      "description": "Einen Grünerator regelmäßig von selbst laufen lassen",
+      "mention": "@wiederkehrend"
+    },
     "deepresearch": {
       "title": "Tiefenrecherche",
-      "description": "Ausführliches Dossier mit Quellen — 1× pro Tag",
+      "description": "Gründliche Recherche mit Quellen — als Bericht, wenige pro Tag",
       "mention": "@deepresearch"
     },
     "docs-picker-trigger": {
       "title": "Dokument einfügen",
-      "description": "Dokumente, Dateien & Notizbuch-Inhalte als Kontext hinzufügen",
+      "description": "Dokumente, Dateien & Notebook-Inhalte als Kontext hinzufügen",
       "mention": "@docs"
     },
     "dokument-erstellen": {
@@ -104,6 +113,11 @@
       "title": "Beispiele",
       "description": "Echte Social-Media-Posts als Vorlage und Inspiration",
       "mention": "@beispiele"
+    },
+    "explainable-erstellen": {
+      "title": "Explainable erstellen",
+      "description": "Thema einfach erklärt, mit Erklärbildern",
+      "mention": "@explainable-erstellen"
     },
     "hilfe": {
       "title": "Hilfe & Anleitungen",
@@ -160,11 +174,6 @@
       "description": "Erstellt eine Tabelle (Spreadsheet) aus dem Chatverlauf",
       "mention": "@tabelle-erstellen"
     },
-    "social_post": {
-      "title": "Social Post",
-      "description": "Post-Text mit passendem Sharepic in einem Zug",
-      "mention": "@social"
-    },
     "summary": {
       "title": "Zusammenfassung",
       "description": "Dokument(e) zusammenfassen",
@@ -176,14 +185,14 @@
       "mention": "@umfragen"
     },
     "vorlagen-trigger": {
-      "title": "Vorlagen",
-      "description": "Passende Vorlagen per Vektorsuche einfügen",
-      "mention": "@vorlagen"
+      "title": "Sharepic-Vorlage",
+      "description": "Sharepic nach einer Grünerator-Vorlage erstellen",
+      "mention": "@vorlage"
     },
     "webpage-trigger": {
-      "title": "Webseite",
+      "title": "Link",
       "description": "Inhalt einer Webseite per URL anhängen",
-      "mention": "@web"
+      "mention": "@link"
     },
     "wolke-trigger": {
       "title": "Wolke",
@@ -192,6 +201,14 @@
     }
   },
   "userTools": {
+    "atlassian": {
+      "label": "Jira & Confluence",
+      "description": "Sucht und liest Jira-Issues und Confluence-Seiten aus den verbundenen Atlassian-Konten — ausschließlich lesend."
+    },
+    "cloud_files": {
+      "label": "Dateiablagen",
+      "description": "Durchsucht die verbundenen Ablagen (Wolke, OneDrive, Google Drive) nach Dateinamen und Stichwörtern im Inhalt, listet Dateien auf und liest sie. In Wolke-Ordnern mit Erlaubnis auch ablegen, umbenennen und verschieben, nie löschen."
+    },
     "examples": {
       "label": "Social-Media-Beispiele",
       "description": "Findet passende Beispiel-Posts aus dem Grünerator-Fundus."
@@ -224,16 +241,28 @@
       "label": "Frühere Chats",
       "description": "Durchsucht frühere Unterhaltungen — im aktuellen Projekt oder über alle Chats hinweg."
     },
+    "text_uebersetzen": {
+      "label": "Übersetzung",
+      "description": "Übersetzt Texte mit DeepL, inklusive Grünen-Glossar."
+    },
     "user_content": {
       "label": "Eigene Inhalte",
       "description": "Durchsucht die eigenen gespeicherten Texte und Dokumente."
+    },
+    "vertonen": {
+      "label": "Vertonen",
+      "description": "Macht aus einem Text eine Audiodatei zum Herunterladen – Ansage, Vorlesefassung oder Audiodeskription. Die Datei landet in der Mediathek."
     },
     "vision": {
       "label": "Bildanalyse",
       "description": "Beschreibt und analysiert hochgeladene Bilder."
     },
+    "vorlagen": {
+      "label": "Sharepic-Vorlagen",
+      "description": "Schlägt zu einem Beitrag passende Sharepic-Vorlagen vor; per Klick wird daraus ein Sharepic mit dem Text."
+    },
     "web": {
-      "label": "Recherche",
+      "label": "Websuche & Recherche",
       "description": "Sucht im Web und führt bei Bedarf eine tiefere Mehrquellen-Recherche mit Quellenangaben durch. Die Suchtiefe wird automatisch gewählt."
     }
   },
@@ -258,11 +287,941 @@
       "capability": "Nachrichten: aktuelle tagesschau-Meldungen (gesamt, nach Ressort oder Bundesland) und Artikelsuche.",
       "env": "SYSTEM_MCP_ARD_URL"
     },
+    "rateo": {
+      "name": "Rateo (BVV Berlin)",
+      "capability": "Rateo: Drucksachen der Berliner Bezirksverordnetenversammlungen (11 Bezirke, ohne Spandau) suchen, einzelne Vorgänge mit Belegen und Beratungsfolge abrufen und Fraktionsbilanzen je Bezirk auswerten.",
+      "env": "SYSTEM_MCP_RATEO_URL"
+    },
     "wetter": {
       "name": "Wetter (DWD)",
       "capability": "Wetter: Vorhersagen (Open-Meteo/DWD ICON), aktuelles Wetter, Luftqualität und historische Wetterdaten — Orte zuerst per geocoding auflösen.",
       "env": "SYSTEM_MCP_WEATHER_URL"
     }
   },
-  "systemIntentSources": {}
+  "systemIntentSources": {},
+  "skills": [
+    {
+      "command": "@presse",
+      "title": "Pressemitteilung",
+      "description": "Pressemitteilungen mit Headline, Vorspann, Zitat und Hintergrund. Nutzen, wenn eine Pressemitteilung geschrieben werden soll und kein Landesverband vorgegeben ist.",
+      "avatar": "📰",
+      "category": "presse"
+    },
+    {
+      "command": "@instagram",
+      "title": "Instagram",
+      "description": "Instagram-Posts und Captions mit Hook, Text und Hashtags. Nutzen, wenn ein Beitrag oder eine Bildunterschrift für Instagram geschrieben werden soll.",
+      "avatar": "📸",
+      "category": "social"
+    },
+    {
+      "command": "@facebook",
+      "title": "Facebook",
+      "description": "Facebook-Posts mit Haltung, kurzem Einstieg und Handlungsaufforderung. Nutzen, wenn ein Beitrag für eine Facebook-Seite oder -Gruppe geschrieben werden soll.",
+      "avatar": "👍",
+      "category": "social"
+    },
+    {
+      "command": "@twitter",
+      "title": "Twitter / X",
+      "description": "Tweets und Threads für X mit starkem Einstieg und passender Länge. Nutzen, wenn ein Beitrag für Twitter/X geschrieben oder ein Text zum Thread umgebaut werden soll.",
+      "avatar": "🐦",
+      "category": "social"
+    },
+    {
+      "command": "@linkedin",
+      "title": "LinkedIn",
+      "description": "LinkedIn-Posts und Artikel in sachlich-professionellem Ton. Nutzen, wenn ein Beitrag für LinkedIn oder ein Fachpublikum im Netz geschrieben werden soll.",
+      "avatar": "💼",
+      "category": "social"
+    },
+    {
+      "command": "@reel",
+      "title": "Reel / TikTok",
+      "description": "Skripte für Reels und TikToks mit Hook, Szenen und Schlusssatz. Nutzen, wenn ein kurzes Video für Instagram oder TikTok geplant werden soll.",
+      "avatar": "🎬",
+      "category": "social"
+    },
+    {
+      "command": "@aktion",
+      "title": "Aktionsideen",
+      "description": "Kreative, umsetzbare Ideen für Straßenaktionen, Infostände und Kampagnenmomente. Nutzen, wenn eine Gruppe Ideen für eine Aktion oder ein Event sucht – auch mit wenig Budget.",
+      "avatar": "💡",
+      "category": "sonstiges"
+    },
+    {
+      "command": "@wahlpruefstein",
+      "title": "Wahlprüfsteine",
+      "description": "Beantwortet Fragenkataloge Frage für Frage aus Programm und Beschlüssen. Nutzen, wenn ein Fragenkatalog oder Fragebogen eines Verbands, einer Initiative oder Zeitung an die Partei geht, auch ohne Wort Wahlprüfstein.",
+      "avatar": "📋",
+      "category": "dokumente"
+    },
+    {
+      "command": "@buergermail",
+      "title": "Bürger*innen-Mail",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage, sachlich und zugewandt. Nutzen, wenn eine Zuschrift von Bürger*innen beantwortet werden soll und kein Landesverband vorgegeben ist.",
+      "avatar": "✉️",
+      "category": "dokumente"
+    },
+    {
+      "command": "@antrag",
+      "title": "Antrag für Stadt- oder Gemeinderat",
+      "description": "Antrag für Stadtrat, Gemeinderat oder Kreistag mit Beschlusstext und Begründung. Nutzen, wenn ein kommunaler Antrag oder eine Anfrage für die Fraktion formuliert werden soll.",
+      "avatar": "🏛️",
+      "category": "dokumente"
+    },
+    {
+      "command": "@rede",
+      "title": "Rede",
+      "description": "Politische Rede mit Einstiegsideen, Kernargumenten, Schlussideen und Tipps für die*den Redner*in. Nutzen, wenn eine Rede für Parteitag, Rat, Kundgebung oder Veranstaltung geschrieben werden soll.",
+      "avatar": "🎤",
+      "category": "dokumente"
+    },
+    {
+      "command": "@bundestagsrecherche",
+      "title": "Bundestag-Recherche",
+      "description": "Findet Drucksachen und Plenardebatten des Bundestags, liest sie und belegt Aussagen mit Fundstellen. Nutzen, wenn eine Antwort auf Bundestagsdokumenten beruhen soll.",
+      "avatar": "🏛️",
+      "category": "recherche",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@visuelle-bausteine",
+      "title": "Diagramme & Grafiken",
+      "description": "Zeichnet Diagramme in die Antwort: Balken-, Linien-, Kreis- bzw. Tortendiagramme, Kennzahlen, Zeitleisten, Vergleiche, Tabellen. Nutzen, wenn jemand eine Grafik oder ein Diagramm möchte oder Zahlen als Bild klarer sind.",
+      "avatar": "📊",
+      "category": "sonstiges"
+    },
+    {
+      "command": "@sharepic-gestalten",
+      "title": "Sharepic gestalten",
+      "description": "Wie man im Chat beeinflusst, wie ein Sharepic aussieht: Form, Farben, Fotos, Vorlagen, Änderungen, Studio. Nutzen, wenn jemand fragt, wie ein Sharepic anders aussehen kann oder warum sie sich ähneln.",
+      "avatar": "🎨",
+      "category": "sonstiges"
+    },
+    {
+      "command": "@tabellen",
+      "title": "Mit Tabellen arbeiten",
+      "description": "Welches Werkzeug bei Tabellen was kann: Excel-/CSV-Datei als Tabelle übernehmen, ändern, lesen, auswerten. Nutzen, wenn eine angehängte Tabellendatei in eine Tabelle soll oder eine Tabelle bearbeitet wird.",
+      "avatar": "📊",
+      "category": "dokumente"
+    },
+    {
+      "command": "@presse-berlin-partei",
+      "title": "PM Berlin (Partei)",
+      "description": "Pressemitteilung der Berliner GRÜNEN. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Berlin geschrieben wird.",
+      "avatar": "🐻",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-berlin-fraktion",
+      "title": "PM Berlin (Fraktion)",
+      "description": "Pressemitteilung der Grünen Fraktion Berlin. Nutzen statt der allgemeinen Pressemitteilung, wenn für die Fraktion im Abgeordnetenhaus Berlin geschrieben wird.",
+      "avatar": "🐻",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-berlin",
+      "title": "Insta Berlin",
+      "description": "Instagram-Post im Stil der Grünen Berlin. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Berlin geschrieben wird.",
+      "avatar": "🐻",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-mv-partei",
+      "title": "PM MV (Partei)",
+      "description": "Pressemitteilung der GRÜNEN Mecklenburg-Vorpommern. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Mecklenburg-Vorpommern geschrieben wird.",
+      "avatar": "🌊",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-mv-fraktion",
+      "title": "PM MV (Fraktion)",
+      "description": "Pressemitteilung der GRÜNEN Landtagsfraktion Mecklenburg-Vorpommern. Nutzen statt der allgemeinen Pressemitteilung, wenn für die Landtagsfraktion Mecklenburg-Vorpommern geschrieben wird.",
+      "avatar": "🌊",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-mv",
+      "title": "Insta MV",
+      "description": "Instagram-Post im Stil der Grünen Mecklenburg-Vorpommern. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Mecklenburg-Vorpommern geschrieben wird.",
+      "avatar": "🌊",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-thueringen",
+      "title": "PM Thüringen",
+      "description": "Pressemitteilung im Stil der Grünen Thüringen. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Thüringen geschrieben wird.",
+      "avatar": "🌲",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-thueringen",
+      "title": "Insta Thüringen",
+      "description": "Instagram-Post im Stil der Grünen Thüringen. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Thüringen geschrieben wird.",
+      "avatar": "🌲",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-brandenburg",
+      "title": "PM Brandenburg",
+      "description": "Pressemitteilung im Stil der Grünen Brandenburg. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Brandenburg geschrieben wird.",
+      "avatar": "🌻",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-brandenburg",
+      "title": "Insta Brandenburg",
+      "description": "Instagram-Post im Stil der Grünen Brandenburg. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Brandenburg geschrieben wird.",
+      "avatar": "🌻",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-bayern-partei",
+      "title": "PM Bayern (Partei)",
+      "description": "Pressemitteilung der bayerischen GRÜNEN. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Bayern geschrieben wird.",
+      "avatar": "🦁",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-bayern-fraktion",
+      "title": "PM Bayern (Fraktion)",
+      "description": "Pressemitteilung der Landtags-Grünen Bayern. Nutzen statt der allgemeinen Pressemitteilung, wenn für die Landtagsfraktion Bayern geschrieben wird.",
+      "avatar": "🦁",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-hessen-partei",
+      "title": "PM Hessen (Partei)",
+      "description": "Pressemitteilung des Landesverbands Hessen. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Hessen geschrieben wird.",
+      "avatar": "🌳",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-hessen-fraktion",
+      "title": "PM Hessen (Fraktion)",
+      "description": "Pressemitteilung der GRÜNEN Landtagsfraktion Hessen. Nutzen statt der allgemeinen Pressemitteilung, wenn für die Landtagsfraktion Hessen geschrieben wird.",
+      "avatar": "🌳",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-at",
+      "title": "Aussendung (AT)",
+      "description": "Aussendung im Stil der Grünen Österreich mit Zitat und Kontaktblock. Nutzen statt der allgemeinen Pressemitteilung, wenn eine Aussendung für Österreich geschrieben wird.",
+      "avatar": "📢",
+      "category": "presse",
+      "audience": "de-AT"
+    },
+    {
+      "command": "@presse-nrw",
+      "title": "PM NRW",
+      "description": "Pressemitteilung im Namen der Grünen NRW. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband NRW geschrieben wird.",
+      "avatar": "📰",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-saarland",
+      "title": "PM Saarland",
+      "description": "Pressemitteilung im Stil der Grünen Saarland. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Saarland geschrieben wird.",
+      "avatar": "⚒️",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-sachsen",
+      "title": "PM Sachsen",
+      "description": "Pressemitteilung im Namen der Grünen Sachsen. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Sachsen geschrieben wird.",
+      "avatar": "📰",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-sachsen-anhalt-partei",
+      "title": "PM Sachsen-Anhalt (Partei)",
+      "description": "Pressemitteilung von BÜNDNIS 90/DIE GRÜNEN Sachsen-Anhalt. Nutzen statt der allgemeinen Pressemitteilung, wenn für den Landesverband Sachsen-Anhalt geschrieben wird.",
+      "avatar": "🌾",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@presse-sachsen-anhalt-fraktion",
+      "title": "PM Sachsen-Anhalt (Fraktion)",
+      "description": "Pressemitteilung der grünen Landtagsfraktion Sachsen-Anhalt. Nutzen statt der allgemeinen Pressemitteilung, wenn für die Landtagsfraktion Sachsen-Anhalt geschrieben wird.",
+      "avatar": "🌾",
+      "category": "presse",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-nrw",
+      "title": "Insta NRW",
+      "description": "Instagram-Post im Namen der Grünen NRW. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband NRW geschrieben wird.",
+      "avatar": "📸",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-saarland",
+      "title": "Insta Saarland",
+      "description": "Instagram-Post im Stil der Grünen Saarland. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Saarland geschrieben wird.",
+      "avatar": "⚒️",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-sachsen",
+      "title": "Insta Sachsen",
+      "description": "Instagram-Post im Namen der Grünen Sachsen. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Sachsen geschrieben wird.",
+      "avatar": "📸",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-bayern",
+      "title": "Insta Bayern",
+      "description": "Instagram-Post im Stil der Grünen Bayern. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Bayern geschrieben wird.",
+      "avatar": "🦁",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-hessen",
+      "title": "Insta Hessen",
+      "description": "Instagram-Post im Stil der Grünen Hessen. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Hessen geschrieben wird.",
+      "avatar": "🌳",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-sachsen-anhalt",
+      "title": "Insta Sachsen-Anhalt",
+      "description": "Instagram-Post im Stil der Grünen Sachsen-Anhalt. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für den Landesverband Sachsen-Anhalt geschrieben wird.",
+      "avatar": "🌾",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@insta-at",
+      "title": "Insta Österreich",
+      "description": "Instagram-Post im Stil der Grünen Österreich. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für die Grünen in Österreich geschrieben wird.",
+      "avatar": "🇦🇹",
+      "category": "social",
+      "audience": "de-AT"
+    },
+    {
+      "command": "@buerger-at",
+      "title": "Bürger*innen-Mail Österreich",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Österreich. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für die Grünen in Österreich geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-AT"
+    },
+    {
+      "command": "@buerger-bayern",
+      "title": "Bürger*innen-Mail Bayern",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Bayern. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Bayern geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-berlin",
+      "title": "Bürger*innen-Mail Berlin",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Berlin. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Berlin geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-brandenburg",
+      "title": "Bürger*innen-Mail Brandenburg",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Brandenburg. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Brandenburg geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-hamburg",
+      "title": "Bürger*innen-Mail Hamburg",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Hamburg. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Hamburg geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-hessen",
+      "title": "Bürger*innen-Mail Hessen",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Hessen. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Hessen geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-mv",
+      "title": "Bürger*innen-Mail Mecklenburg-Vorpommern",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Mecklenburg-Vorpommern. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Mecklenburg-Vorpommern geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-nrw",
+      "title": "Bürger*innen-Mail NRW",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen NRW. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für die Grünen NRW geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-saarland",
+      "title": "Bürger*innen-Mail Saarland",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Saarland. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Saarland geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-sachsen",
+      "title": "Bürger*innen-Mail Sachsen",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Sachsen. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für die Grünen Sachsen geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-sachsen-anhalt",
+      "title": "Bürger*innen-Mail Sachsen-Anhalt",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Sachsen-Anhalt. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Sachsen-Anhalt geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-schleswig-holstein",
+      "title": "Bürger*innen-Mail Schleswig-Holstein",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Schleswig-Holstein. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Schleswig-Holstein geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@buerger-thueringen",
+      "title": "Bürger*innen-Mail Thüringen",
+      "description": "Antwort-E-Mail auf eine Bürger*innenanfrage im Namen der Grünen Thüringen. Nutzen statt der allgemeinen Bürger*innen-Mail, wenn für den Landesverband Thüringen geantwortet wird.",
+      "avatar": "✉️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@gj-insta",
+      "title": "Insta GRÜNE JUGEND",
+      "description": "Instagram-Post im Stil der GRÜNEN JUGEND, direkt und jugendlich. Nutzen statt des allgemeinen Instagram-Rezepts, wenn für die GRÜNE JUGEND geschrieben wird.",
+      "avatar": "✊",
+      "category": "social",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@gj-insta-at",
+      "title": "Insta Grüne Jugend",
+      "description": "Instagram-Post im Stil der Grünen Jugend Österreich, direkt und jugendlich. Nutzen statt des Insta-Österreich-Rezepts, wenn für die Grüne Jugend in Österreich geschrieben wird.",
+      "avatar": "🍃",
+      "category": "social",
+      "audience": "de-AT"
+    },
+    {
+      "command": "@wahlpruefstein-at",
+      "title": "Wahlprüfsteine Österreich",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Österreich. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für die Grünen Österreich geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-AT"
+    },
+    {
+      "command": "@wahlpruefstein-bayern",
+      "title": "Wahlprüfsteine Bayern",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Bayern. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Bayern geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-berlin",
+      "title": "Wahlprüfsteine Berlin",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Berlin. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Berlin geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-brandenburg",
+      "title": "Wahlprüfsteine Brandenburg",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Brandenburg. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Brandenburg geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-hamburg",
+      "title": "Wahlprüfsteine Hamburg",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Hamburg. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Hamburg geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-hessen",
+      "title": "Wahlprüfsteine Hessen",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Hessen. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Hessen geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-mv",
+      "title": "Wahlprüfsteine Mecklenburg-Vorpommern",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Mecklenburg-Vorpommern. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Mecklenburg-Vorpommern geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-nrw",
+      "title": "Wahlprüfsteine NRW",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen NRW. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband NRW geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-saarland",
+      "title": "Wahlprüfsteine Saarland",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Saarland. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Saarland geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-sachsen",
+      "title": "Wahlprüfsteine Sachsen",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Sachsen. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Sachsen geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-sachsen-anhalt",
+      "title": "Wahlprüfsteine Sachsen-Anhalt",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Sachsen-Anhalt. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Sachsen-Anhalt geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-schleswig-holstein",
+      "title": "Wahlprüfsteine Schleswig-Holstein",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Schleswig-Holstein. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Schleswig-Holstein geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlpruefstein-thueringen",
+      "title": "Wahlprüfsteine Thüringen",
+      "description": "Beantwortet Fragenkataloge von Verbänden Frage für Frage für die Grünen Thüringen. Nutzen statt der allgemeinen Wahlprüfsteine, wenn für den Landesverband Thüringen geantwortet wird.",
+      "avatar": "📋",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-bayern",
+      "title": "Beschlussantrag Bayern",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Bayern. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Bayern geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-berlin",
+      "title": "Beschlussantrag Berlin",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Berlin. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Berlin geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-brandenburg",
+      "title": "Beschlussantrag Brandenburg",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Brandenburg. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Brandenburg geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-hessen",
+      "title": "Beschlussantrag Hessen",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Hessen. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Hessen geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-mv",
+      "title": "Beschlussantrag Mecklenburg-Vorpommern",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Mecklenburg-Vorpommern. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Mecklenburg-Vorpommern geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-nrw",
+      "title": "Beschlussantrag NRW",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen NRW. Nutzen statt des Leitantrags, wenn ein Antrag für die Grünen NRW geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-saarland",
+      "title": "Beschlussantrag Saarland",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Saarland. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Saarland geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-sachsen",
+      "title": "Beschlussantrag Sachsen",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Sachsen. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Sachsen geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-sachsen-anhalt",
+      "title": "Beschlussantrag Sachsen-Anhalt",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Sachsen-Anhalt. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Sachsen-Anhalt geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@beschluss-thueringen",
+      "title": "Beschlussantrag Thüringen",
+      "description": "Beschlussantrag in der Beschlusssprache der Grünen Thüringen. Nutzen statt des Leitantrags, wenn ein Antrag für den Landesverband Thüringen geschrieben wird.",
+      "avatar": "📜",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlprogramm-bayern",
+      "title": "Wahlprogramm Bayern",
+      "description": "Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Bayern. Nutzen, wenn gefragt wird, was das Programm in Bayern zu einem Thema sagt.",
+      "avatar": "📘",
+      "category": "recherche",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlprogramm-berlin",
+      "title": "Wahlprogramm Berlin",
+      "description": "Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Berlin. Nutzen, wenn gefragt wird, was das Programm in Berlin zu einem Thema sagt.",
+      "avatar": "📘",
+      "category": "recherche",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlprogramm-brandenburg",
+      "title": "Wahlprogramm Brandenburg",
+      "description": "Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Brandenburg. Nutzen, wenn gefragt wird, was das Programm in Brandenburg zu einem Thema sagt.",
+      "avatar": "📘",
+      "category": "recherche",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlprogramm-sachsen",
+      "title": "Wahlprogramm Sachsen",
+      "description": "Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Sachsen. Nutzen, wenn gefragt wird, was das Programm in Sachsen zu einem Thema sagt.",
+      "avatar": "📘",
+      "category": "recherche",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlprogramm-sachsen-anhalt",
+      "title": "Wahlprogramm Sachsen-Anhalt",
+      "description": "Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Sachsen-Anhalt. Nutzen, wenn gefragt wird, was das Programm in Sachsen-Anhalt zu einem Thema sagt.",
+      "avatar": "📘",
+      "category": "recherche",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@wahlprogramm-thueringen",
+      "title": "Wahlprogramm Thüringen",
+      "description": "Fundstellen und Wortlaut aus dem Wahlprogramm der Grünen Thüringen. Nutzen, wenn gefragt wird, was das Programm in Thüringen zu einem Thema sagt.",
+      "avatar": "📘",
+      "category": "recherche",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@reisekosten-nrw",
+      "title": "Reisekosten NRW (Beta)",
+      "description": "Reisekostenabrechnung aus Belegen nach dem Formular des Landesverbands NRW (Beta). Nutzen, wenn eine Reise abgerechnet wird, die der LV NRW erstattet.",
+      "avatar": "🧾",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@reisekosten-nrw-vorbereiten",
+      "title": "Reise vorbereiten NRW (Beta)",
+      "description": "Checkliste, was vor einer Reise im Auftrag des Landesverbands NRW zu klären ist (Beta). Nutzen, wenn eine Reise geplant wird, die der LV NRW erstattet.",
+      "avatar": "🧳",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@antragsgruen-seite",
+      "title": "Antragsgrün-Seite anlegen (Experimentell)",
+      "description": "Legt für eine Versammlung eine eigene Antragsgrün-Seite auf antragsgruen.de an und trägt dich als Seiten-Admin ein. Nutzen, wenn für einen Parteitag, eine KMV oder MV ein Antragstool gebraucht wird (experimentell).",
+      "avatar": "🗳️",
+      "category": "dokumente",
+      "audience": "de-DE"
+    },
+    {
+      "command": "@nuudel",
+      "title": "Terminumfrage mit nuudel (Experimentell)",
+      "description": "Terminumfrage (wie Doodle) oder Abstimmung auf nuudel.digitalcourage.de anlegen, auswerten, ändern und löschen. Nutzen, wenn eine Gruppe einen gemeinsamen Termin finden oder zwischen Vorschlägen wählen soll.",
+      "avatar": "📅",
+      "category": "sonstiges"
+    },
+    {
+      "command": "@einfache-sprache",
+      "title": "Einfache Sprache",
+      "description": "Überträgt einen vorhandenen Text vollständig in Einfache Sprache (B1) und prüft die Fassung in getrennten Schritten nach. Nutzen, wenn ein Beschluss, Antrag oder Pressetext verständlicher werden soll.",
+      "avatar": "📖",
+      "category": "dokumente"
+    },
+    {
+      "command": "@leichte-sprache",
+      "title": "Leichte Sprache",
+      "description": "Überträgt einen vorhandenen Text in Leichte Sprache nach den Regeln des Netzwerks Leichte Sprache und prüft die Fassung nach. Nutzen, wenn Menschen den Text verstehen sollen, die nicht gut lesen können.",
+      "avatar": "🗣️",
+      "category": "dokumente"
+    },
+    {
+      "command": "@wolke-ablage",
+      "title": "Wolke-Ablage",
+      "description": "Nextcloud-Ordner durchsuchen, aufräumen und befüllen: Ordner anlegen, umbenennen, verschieben, Dokumente und Sharepics ablegen. Nutzen, wenn jemand in der verbundenen Wolke etwas finden, ablegen oder ordnen will.",
+      "avatar": "🗂️",
+      "category": "sonstiges"
+    }
+  ],
+  "skillCategoryLabels": {
+    "presse": "Presse & Kommunikation",
+    "social": "Social Media",
+    "dokumente": "Dokumente & Texte",
+    "recherche": "Recherche & Analyse",
+    "sonstiges": "Sonstiges"
+  },
+  "notebookSources": [
+    {
+      "id": "gruenerator-notebook",
+      "mention": "@alle",
+      "title": "Alle Quellen",
+      "description": "Durchsucht mehrere Quellen parallel",
+      "avatar": "🔍",
+      "category": "bundesebene"
+    },
+    {
+      "id": "gruene-notebook",
+      "mention": "@grundsatz",
+      "title": "Grundsatzprogramm",
+      "description": "Grundsatzprogramme von Bündnis 90/Die Grünen",
+      "avatar": "📗",
+      "category": "bundesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "bundestagsfraktion-notebook",
+      "mention": "@bundestagsfraktion",
+      "title": "Bundestagsfraktion",
+      "description": "Inhalte von gruene-bundestag.de",
+      "avatar": "🏛️",
+      "category": "parlamente",
+      "audience": "de-DE"
+    },
+    {
+      "id": "oesterreich-notebook",
+      "mention": "@at",
+      "title": "Grüne Österreich",
+      "description": "Programme von Die Grünen Österreich",
+      "avatar": "🇦🇹",
+      "category": "oesterreich",
+      "audience": "de-AT"
+    },
+    {
+      "id": "wahlpruefsteine-notebook",
+      "mention": "@wahlpruefsteine",
+      "title": "Wahlprüfsteine",
+      "description": "Antworten der Grünen auf Wahlprüfsteine (Bund, Europa)",
+      "avatar": "📋",
+      "category": "bundesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "thueringen-notebook",
+      "mention": "@thüringen",
+      "title": "Grüne Thüringen",
+      "description": "Beschlüsse und Wahlprogramme Thüringen",
+      "avatar": "🏔️",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "kommunalwiki-notebook",
+      "mention": "@kommunalwiki",
+      "title": "KommunalWiki",
+      "description": "Fachwissen zur Kommunalpolitik",
+      "avatar": "📚",
+      "category": "weitere",
+      "audience": "de-DE"
+    },
+    {
+      "id": "bundestag-dip-notebook",
+      "mention": "@plenum",
+      "title": "Bundestag: Reden & Drucksachen",
+      "description": "Plenarreden und Drucksachen aus dem DIP",
+      "avatar": "🏛️",
+      "category": "parlamente",
+      "audience": "de-DE"
+    },
+    {
+      "id": "berlin-notebook",
+      "mention": "@berlin",
+      "title": "Grüne Berlin",
+      "description": "Wahlprogramm 2026, Pressemitteilungen, Beschlüsse und Wahlprüfsteine Berlin",
+      "avatar": "🐻",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "gruenblog-notebook",
+      "mention": "@gruenblog",
+      "title": "Grünblog",
+      "description": "Onlinemagazin der Grünen",
+      "avatar": "📰",
+      "category": "weitere",
+      "audience": "de-DE"
+    },
+    {
+      "id": "abgeordnetenwatch-notebook",
+      "mention": "@transparenz",
+      "title": "Abgeordnetenwatch",
+      "description": "Abstimmungen & Nebentätigkeiten von Abgeordneten",
+      "avatar": "🗳️",
+      "category": "parlamente",
+      "audience": "de-DE"
+    },
+    {
+      "id": "mecklenburg-vorpommern-notebook",
+      "mention": "@mv",
+      "title": "Grüne Mecklenburg-Vorpommern",
+      "description": "Presse und Parteitagsbeschlüsse MV",
+      "avatar": "🦅",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "brandenburg-notebook",
+      "mention": "@brandenburg",
+      "title": "Grüne Brandenburg",
+      "description": "Presse, Beschlüsse und Landtagswahlprogramm 2024 Brandenburg",
+      "avatar": "🦅",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "bayern-notebook",
+      "mention": "@bayern",
+      "title": "Grüne Bayern",
+      "description": "Pressemitteilungen, Beschlüsse und Regierungsprogramm Bayern",
+      "avatar": "🦁",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "sachsen-anhalt-notebook",
+      "mention": "@sachsen-anhalt",
+      "title": "Grüne Sachsen-Anhalt",
+      "description": "Presse, Beschlüsse und Landtagswahlprogramm 2026 Sachsen-Anhalt",
+      "avatar": "🌾",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "hessen-notebook",
+      "mention": "@hessen",
+      "title": "Grüne Hessen",
+      "description": "Presse und Beschlüsse Hessen",
+      "avatar": "🦁",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "saarland-notebook",
+      "mention": "@saar",
+      "title": "Grüne Saarland",
+      "description": "Presse, Artikel und Parteitagsbeschlüsse Saarland",
+      "avatar": "🏭",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "sachsen-notebook",
+      "mention": "@sachsen",
+      "title": "Grüne Sachsen",
+      "description": "Presse, Beschlüsse und Landtagswahlprogramm 2024 Sachsen",
+      "avatar": "🌳",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "nordrhein-westfalen-notebook",
+      "mention": "@nrw",
+      "title": "Grüne NRW",
+      "description": "Presse und Beschlüsse NRW (Landesverband & Fraktion)",
+      "avatar": "🌻",
+      "category": "landesebene",
+      "audience": "de-DE"
+    },
+    {
+      "id": "landtag-nrw-notebook",
+      "mention": "@landtagnrw",
+      "title": "Landtag NRW",
+      "description": "Drucksachen und Protokolle des Landtags NRW",
+      "avatar": "🏛️",
+      "category": "parlamente",
+      "audience": "de-DE"
+    },
+    {
+      "id": "landtag-berlin-notebook",
+      "mention": "@agh",
+      "title": "Abgeordnetenhaus Berlin",
+      "description": "Drucksachen und Protokolle des Abgeordnetenhauses",
+      "avatar": "🏛️",
+      "category": "parlamente",
+      "audience": "de-DE"
+    }
+  ]
 }

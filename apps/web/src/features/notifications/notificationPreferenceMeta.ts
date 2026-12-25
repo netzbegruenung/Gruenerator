@@ -15,16 +15,20 @@
  */
 import {
   AtSign,
-  Bell,
-  BellOff,
-  BellRing,
   CloudDownload,
   FileText,
+  Flag,
   Heart,
   LayoutDashboard,
+  LifeBuoy,
+  Megaphone,
+  Mic,
+  TriangleAlert,
   MessageSquare,
+  Newspaper,
   Share2,
   Sparkles,
+  Sun,
   UserPlus,
   Users,
 } from 'lucide-react';
@@ -117,59 +121,93 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     icon: LayoutDashboard,
     group: 'board',
   },
+  // Eigene Gruppe statt „Board": wer Board-Lärm abstellte, verlor sonst die
+  // Ergebnisse seiner selbstlaufenden Aufgaben gleich mit — die laufen aber
+  // auch ganz ohne Board.
   agent_task_completed: {
-    label: 'Agent-Aufgabe fertig',
-    description: 'Wenn der Grünerator eine an ihn delegierte Aufgabe erledigt hat',
+    label: 'Lauf erledigt',
+    description: 'Wenn eine wiederkehrende Aufgabe oder ein Board-Zeitplan fertig ist',
     icon: Sparkles,
-    group: 'board',
+    group: 'automations',
   },
   agent_task_failed: {
-    label: 'Agent-Aufgabe fehlgeschlagen',
-    description: 'Wenn der Grünerator eine delegierte Aufgabe nicht erledigen konnte',
+    label: 'Lauf fehlgeschlagen',
+    description: 'Wenn ein geplanter Lauf nicht ausgeführt werden konnte',
     icon: Sparkles,
-    group: 'board',
+    group: 'automations',
   },
   agent_task_awaiting_review: {
-    label: 'Agent-Aufgabe zur Prüfung',
+    label: 'Lauf wartet auf Freigabe',
     description: 'Wenn ein geplanter Lauf auf deine Freigabe wartet',
     icon: Sparkles,
-    group: 'board',
+    group: 'automations',
   },
 
   // Gruppen
   group_member_joined: {
     label: 'Mitglied tritt bei',
-    description: 'Wenn ein Mitglied einer deiner Gruppen beitritt',
+    description: 'Wenn ein Mitglied einem deiner Projekte beitritt',
     icon: Users,
     group: 'groups',
   },
   group_member_left: {
     label: 'Mitglied tritt aus',
-    description: 'Wenn ein Mitglied eine deiner Gruppen verlässt',
+    description: 'Wenn ein Mitglied eines deiner Projekte verlässt',
     icon: Users,
     group: 'groups',
   },
   group_role_changed: {
     label: 'Rollenänderung',
-    description: 'Wenn sich eine Rolle in der Gruppe ändert',
+    description: 'Wenn sich eine Rolle in dem Projekt ändert',
     icon: Users,
     group: 'groups',
   },
   group_content_shared: {
     label: 'Geteilte Inhalte',
-    description: 'Wenn Inhalte in einer deiner Gruppen geteilt werden',
+    description: 'Wenn Inhalte in einem deiner Projekte geteilt werden',
     icon: Share2,
     group: 'groups',
   },
+  group_comment_added: {
+    label: 'Kommentare in Projekten',
+    description:
+      'Wenn jemand deinen geteilten Inhalt oder einen Beitrag kommentiert, den du kommentiert hast',
+    icon: MessageSquare,
+    group: 'groups',
+  },
+  group_post_created: {
+    label: 'Neue Beiträge',
+    description: 'Wenn jemand in einem deiner Projekte einen Beitrag schreibt',
+    icon: Newspaper,
+    group: 'groups',
+  },
+  group_chat_message: {
+    label: 'Team-Chats',
+    description: 'Wenn jemand in einem Team-Chat schreibt, an dem du beteiligt bist',
+    icon: MessageSquare,
+    group: 'groups',
+  },
+  group_user_mentioned: {
+    label: 'Erwähnungen',
+    description: 'Wenn dich jemand in einem Projekt mit @Name erwähnt',
+    icon: AtSign,
+    group: 'groups',
+  },
+  group_mention_all: {
+    label: '@alle',
+    description: 'Wenn jemand in einem deiner Projekte alle mit @alle anspricht',
+    icon: Megaphone,
+    group: 'groups',
+  },
   group_deleted: {
-    label: 'Gruppe aufgelöst',
-    description: 'Wenn eine deiner Gruppen aufgelöst wird',
+    label: 'Projekt aufgelöst',
+    description: 'Wenn eines deiner Projekte aufgelöst wird',
     icon: Users,
     group: 'groups',
   },
   group_join_requested: {
     label: 'Beitrittsanfragen',
-    description: 'Wenn jemand deiner öffentlichen Gruppe beitreten möchte',
+    description: 'Wenn jemand deinem öffentlichen Projekt beitreten möchte',
     icon: UserPlus,
     group: 'groups',
   },
@@ -185,6 +223,12 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     icon: UserPlus,
     group: 'groups',
   },
+  group_content_reported: {
+    label: 'Gemeldete Inhalte',
+    description: 'Wenn jemand einen Inhalt in einem Projekt meldet, das du verwaltest',
+    icon: Flag,
+    group: 'groups',
+  },
 
   // System
   transfer_downloaded: {
@@ -194,8 +238,8 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     group: 'system',
   },
   notebook_liked: {
-    label: 'Notizbuch-Likes',
-    description: 'Wenn jemand dein öffentliches Notizbuch mag',
+    label: 'Notebook-Likes',
+    description: 'Wenn jemand dein öffentliches Notebook mag',
     icon: Heart,
     group: 'system',
   },
@@ -219,8 +263,69 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
   },
   wolke_new_files: {
     label: 'Neue Wolke-Dateien',
-    description: 'Neue Dateien in den Wolke-Ordnern deiner Notizbücher',
+    description: 'Neue Dateien in den Wolke-Ordnern deiner Notebooks',
     icon: CloudDownload,
+    group: 'system',
+  },
+  daily_briefing: {
+    label: 'Tagesbriefing',
+    description: 'Wenn Groala dir dein Briefing für den Tag schreibt',
+    icon: Sun,
+    group: 'system',
+  },
+  friend_message: {
+    label: 'Friends',
+    description: 'Wenn dir ein Friend von sich aus schreibt',
+    icon: Megaphone,
+    group: 'system',
+  },
+  friend_attention: {
+    label: 'Friends: braucht dich',
+    description: 'Wenn ein Friend nach Fehlern pausiert und du ihn wieder einschalten musst',
+    icon: TriangleAlert,
+    group: 'attention',
+  },
+  chatbot_attention: {
+    label: 'Chatbot braucht dich',
+    description:
+      'Wenn ein Chatbot sein Tageslimit erreicht oder viele Antworten nicht geholfen haben',
+    icon: TriangleAlert,
+    group: 'attention',
+  },
+  video_ai_ready: {
+    label: 'KI-Schnitt fertig',
+    description: 'Wenn dein KI-Schnitt zur Vorschau bereitsteht',
+    icon: Sparkles,
+    group: 'system',
+  },
+  video_ai_failed: {
+    label: 'KI-Schnitt fehlgeschlagen',
+    description: 'Wenn ein KI-Schnitt nicht erstellt werden konnte',
+    icon: Sparkles,
+    group: 'system',
+  },
+  meeting_ready: {
+    label: 'Meeting ausgewertet',
+    description: 'Wenn die Auswertung deines Meetings fertig ist',
+    icon: Mic,
+    group: 'system',
+  },
+  meeting_failed: {
+    label: 'Meeting-Auswertung fehlgeschlagen',
+    description: 'Wenn ein Meeting nicht ausgewertet werden konnte',
+    icon: Mic,
+    group: 'system',
+  },
+  support_message: {
+    label: 'Support (Admin)',
+    description: 'Wenn jemand dem Support schreibt',
+    icon: LifeBuoy,
+    group: 'system',
+  },
+  support_reply: {
+    label: 'Antworten vom Support',
+    description: 'Wenn der Support auf dein Anliegen antwortet',
+    icon: LifeBuoy,
     group: 'system',
   },
   new_avatars: {
@@ -236,7 +341,12 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
  * types (e.g. new_avatars) have no meaningful per-user toggle — they fire once
  * and toggling them afterwards does nothing — so we keep them out of the UI.
  */
-const HIDDEN_FROM_PREFS: ReadonlySet<NotificationType> = new Set<NotificationType>(['new_avatars']);
+const HIDDEN_FROM_PREFS: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  'new_avatars',
+  'daily_briefing',
+  'friend_message',
+  'friend_attention',
+]);
 
 /** Raw types grouped by category, in group order, for the expert table. */
 export function getRawTypesByGroup(): {
@@ -260,31 +370,3 @@ export function getRawTypesByGroup(): {
     }))
     .filter((g) => g.types.length > 0);
 }
-
-export interface LevelOption {
-  value: 'low' | 'medium' | 'high';
-  label: string;
-  description: string;
-  icon: ComponentType<{ className?: string }>;
-}
-
-export const LEVEL_OPTIONS: LevelOption[] = [
-  {
-    value: 'low',
-    label: 'Wenig',
-    description: 'Nur kritische & persönliche Benachrichtigungen',
-    icon: BellOff,
-  },
-  {
-    value: 'medium',
-    label: 'Mittel',
-    description: 'Empfohlen – wichtige Ereignisse',
-    icon: Bell,
-  },
-  {
-    value: 'high',
-    label: 'Viele',
-    description: 'Alle Benachrichtigungen',
-    icon: BellRing,
-  },
-];

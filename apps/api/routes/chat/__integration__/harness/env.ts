@@ -4,7 +4,7 @@ import { vi } from 'vitest';
  * `apps/api/vitest.config.ts` calls `dotenvConfig()`, so the developer's `.env`
  * is loaded into every test run — and several of these variables are read at
  * CALL time, not at import time (e.g. `getSystemMcpSources` in
- * services/mcp/systemMcpServers.ts). A `SYSTEM_MCP_*_URL` on one machine flips
+ * services/mcp/connectorAdapters.ts). A `SYSTEM_MCP_*_URL` on one machine flips
  * `isSystemIntentAvailable` → `isMcpTurn` → `runAgentic`, so the same test
  * reaches a different verdict locally than in CI.
  *
@@ -15,11 +15,9 @@ import { vi } from 'vitest';
  * machine-dependent, which is the worst failure mode a test can have.
  */
 const PINNED: Record<string, string> = {
-  // Loop gates — decideRunAgentic / decideEditToolLoop / replay injection
+  // Loop gates — decideRunAgentic / replay injection
   CHAT_AGENT_LOOP: 'true',
   CHAT_MCP_REPLAY: 'false',
-  CHAT_TOOL_LOOP: 'false',
-  CHAT_RECALL_LOOP: 'false',
 
   // System MCP sources: any URL set here mounts a system intent and changes
   // isMcpTurn. Empty string = not configured.
@@ -31,11 +29,11 @@ const PINNED: Record<string, string> = {
   // others: leaving it to the ambient env would make a run's connector list
   // depend on the developer's .env.
   SYSTEM_MCP_LAW_URL: '',
+  SYSTEM_MCP_RATEO_URL: '',
   SYSTEM_MCP_INTENTS: '',
 
   // Provider keys decide which lane the loop picks (isProviderConfigured).
   MISTRAL_API_KEY: '',
-  REGOLO_API_KEY: '',
   GREENPT_API_KEY: '',
   LITELLM_API_KEY: '',
 
@@ -46,8 +44,8 @@ const PINNED: Record<string, string> = {
 
   // Compaction thresholds are read per turn; the defaults differ from the
   // dev-only overrides the eval README recommends.
-  CHAT_COMPACTION_THRESHOLD: '',
-  CHAT_COMPACTION_KEEP_RECENT: '',
+  CHAT_COMPACTION_TOKEN_THRESHOLD: '',
+  CHAT_COMPACTION_TAIL_TOKENS: '',
   CHAT_COMPACTION_COOLDOWN_MS: '',
 
   // Never reached once Postgres/Redis are mocked, but an unmocked path must

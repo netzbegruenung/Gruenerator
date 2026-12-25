@@ -1,17 +1,22 @@
-import { ActionBarPrimitive, useAui } from '@assistant-ui/react-native';
+import { ActionBarPrimitive, useAui, useAuiState } from '@assistant-ui/react-native';
 import { type ChatMessageMetadata } from '@gruenerator/chat';
+import { replaceVisualBlocksWithText } from '@gruenerator/contracts';
+import { sourceLinksToCitations } from '@gruenerator/shared/utils';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { memo, useCallback, useMemo, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { View, Pressable, StyleSheet } from 'react-native';
 
 import { useMessageActions } from '../../../hooks/useMessageActions';
 import { useNativeTTS } from '../../../hooks/useNativeTTS';
 import { copyToClipboard } from '../../../services/share';
 import { colors, spacing } from '../../../theme';
+import { ReportSheet } from '../../common/ReportSheet';
+import { SHEET_HANDOFF_MS } from '../../common/sheetHandoff';
 import { asMessageMenuId, buildMessageMenuActions } from '../menuActions';
 import { MenuActionSheet } from '../MenuActionSheet';
 
 import { flagRegenerate } from './threadRunSignals';
+import { useMayReplaceTurn } from './useMayReplaceTurn';
 
 import type { Theme } from '../../../theme/colors';
 
@@ -25,7 +30,7 @@ const HIT_SIZE = 40;
  * resolve — otherwise the checkmark would lie.
  */
 async function writeToClipboard(text: string): Promise<void> {
-  const ok = await copyToClipboard(text);
+  const ok = await copyToClipboard(replaceVisualBlocksWithText(sourceLinksToCitations(text)));
   if (!ok) throw new Error('Clipboard write failed');
 }
 
@@ -33,8 +38,9 @@ async function writeToClipboard(text: string): Promise<void> {
  * The icon row under each assistant reply.
  *
  * Shaped after ChatGPT: bare glyphs on the page rather than filled pills, and
- * only the three actions one reaches for mid-conversation — copy, read aloud,
- * regenerate. Everything that leaves the chat (Word export, editor handoff)
+ * only the actions one reaches for mid-conversation — copy, read aloud and
+ * regenerate.
+ * Everything that leaves the chat (Word export, editor handoff)
  * sits behind the "⋮".
  *
  * That "⋮" opens the platform's own menu, not a bottom sheet. A full-width sheet
@@ -44,13 +50,16 @@ async function writeToClipboard(text: string): Promise<void> {
  */
 export const AssistantActionBar = memo(function AssistantActionBar({
   theme,
-  messageText,
+  messageText: rawText,
   metadata,
 }: {
   theme: Theme;
   messageText: string;
   metadata: ChatMessageMetadata;
 }) {
+  // Every outlet here (copy, export, editor, TTS) is plain text: a source link
+  // `[Titel](quelle:N)` leaves the chat as `Titel [N]`, as on web.
+  const messageText = sourceLinksToCitations(rawText);
   const aui = useAui();
   const { state: ttsState, play, stop } = useNativeTTS();
   const target = useMemo(
@@ -60,15 +69,29 @@ export const AssistantActionBar = memo(function AssistantActionBar({
         : null,
     [messageText, metadata]
   );
-  const { exporting, exportDocx, openInDocs } = useMessageActions(target);
+  const { exporting, exportDocx, openInDocs, saveAsRecipe } = useMessageActions(target);
   const [moreOpen, setMoreOpen] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
+  // A teammate's turn in a team chat is not ours to regenerate (server: `not_your_message`).
+  const mayReplace = useMayReplaceTurn();
+  const messageId = useAuiState((s) => s.message.id);
+  const threadId = useAuiState((s) => s.threadListItem.remoteId);
+  const running = useAuiState((s) => s.message.status?.type === 'running');
+  const reportable = !!messageId && !!threadId && !running;
+  const reportTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(
+    () => () => {
+      if (reportTimer.current) clearTimeout(reportTimer.current);
+    },
+    []
+  );
 
   // Same shape as the edit composer's Send: the run has to be flagged as a
   // regenerate before it starts, and ActionBarPrimitive.Reload takes no
-  // `onPress`, so this calls the `aui.message().reload()` the primitive wraps.
+  // `onPress`, so this calls the `aui.message.reload()` the primitive wraps.
   const handleReload = useCallback(() => {
     flagRegenerate();
-    aui.message().reload();
+    aui.message.reload();
   }, [aui]);
 
   const handleTTS = useCallback(() => {
@@ -79,15 +102,23 @@ export const AssistantActionBar = memo(function AssistantActionBar({
     }
   }, [ttsState, messageText, play, stop]);
 
-  const menuActions = useMemo(() => buildMessageMenuActions(!!exporting), [exporting]);
+  const menuActions = useMemo(
+    () => buildMessageMenuActions(!!exporting, reportable),
+    [exporting, reportable]
+  );
 
   const handleMenuAction = useCallback(
     (event: string) => {
       const id = asMessageMenuId(event);
       if (id === 'export-docx') void exportDocx();
       else if (id === 'open-in-docs') void openInDocs();
+      else if (id === 'save-as-recipe') void saveAsRecipe();
+      else if (id === 'report') {
+        // The menu sheet is still leaving; iOS refuses a second modal in the same tick.
+        reportTimer.current = setTimeout(() => setReportOpen(true), SHEET_HANDOFF_MS);
+      }
     },
-    [exportDocx, openInDocs]
+    [exportDocx, openInDocs, saveAsRecipe]
   );
 
   return (
@@ -115,14 +146,16 @@ export const AssistantActionBar = memo(function AssistantActionBar({
           color={ttsState === 'playing' ? colors.primary[500] : theme.textSecondary}
         />
       </Pressable>
-      <Pressable
-        onPress={handleReload}
-        testID="chat-message-reload"
-        style={styles.button}
-        accessibilityLabel="Neu generieren"
-      >
-        <Ionicons name="refresh-outline" size={ICON_SIZE} color={theme.textSecondary} />
-      </Pressable>
+      {mayReplace ? (
+        <Pressable
+          onPress={handleReload}
+          testID="chat-message-reload"
+          style={styles.button}
+          accessibilityLabel="Neu generieren"
+        >
+          <Ionicons name="refresh-outline" size={ICON_SIZE} color={theme.textSecondary} />
+        </Pressable>
+      ) : null}
       {messageText ? (
         <Pressable
           onPress={() => setMoreOpen(true)}
@@ -145,6 +178,19 @@ export const AssistantActionBar = memo(function AssistantActionBar({
         actions={menuActions}
         onSelect={handleMenuAction}
         onClose={() => setMoreOpen(false)}
+      />
+      <ReportSheet
+        target={
+          reportOpen && reportable && threadId
+            ? {
+                kind: 'chat_message',
+                targetId: messageId,
+                threadId,
+                excerpt: messageText.slice(0, 2000),
+              }
+            : null
+        }
+        onClose={() => setReportOpen(false)}
       />
     </View>
   );

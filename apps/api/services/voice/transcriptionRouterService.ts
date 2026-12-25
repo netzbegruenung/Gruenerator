@@ -11,9 +11,13 @@ import fs from 'fs';
 import os from 'os';
 import path from 'path';
 
+import { MAX_AUDIO_MINUTES } from '@gruenerator/contracts';
+
 import { env } from '../../config/env.js';
 import { createLogger } from '../../utils/logger.js';
-import { extractAudio, cleanupFiles } from '../subtitler/videoUploadService.js';
+import { type Locale } from '../localization/types.js';
+import { extractAudio, cleanupFiles, getDuration } from '../subtitler/videoUploadService.js';
+import { splitAudioIntoChunks } from '../transcription/audioSplitter.js';
 import {
   GREENPT_STT_MODEL,
   groupGreenptWords,
@@ -48,6 +52,8 @@ export interface TranscriptionSegment {
   start: number;
   end: number;
   text: string;
+  /** `speaker_N`, the same id as the `[speaker_N]` marker in the text. */
+  speakerId?: string | null;
 }
 
 export interface TranscriptionResult {
@@ -62,31 +68,36 @@ export interface TranscriptionOptions {
   timestamp_granularities?: 'segment'[];
   diarize?: boolean;
   contextBias?: string[];
+  locale?: Locale;
+  /** Öko-Modus — see ProviderChoiceInput.eco. */
+  eco?: boolean;
 }
 
 export interface ExtractOptions {
   onProgress?: (percent: number, timemark: string) => void;
 }
 
-export async function extractAudioFromVideo(
-  videoBuffer: Buffer,
+/**
+ * Extracts the audio track of a TUS-uploaded video in place: ffmpeg reads the
+ * file where it already sits instead of round-tripping an up to
+ * MAX_VIDEO_UPLOAD_BYTES-sized Buffer per concurrent request.
+ */
+export async function extractAudioFromVideoPath(
+  videoPath: string,
   originalname: string,
   options?: ExtractOptions
-): Promise<{ buffer: Buffer; filename: string }> {
+): Promise<{ buffer: Buffer; filename: string; durationSeconds: number | null }> {
   const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'voice-video-'));
-  const ext = path.extname(originalname) || '.mp4';
-  const videoPath = path.join(tmpDir, `input${ext}`);
   const audioPath = path.join(tmpDir, 'extracted.mp3');
 
   try {
-    await fs.promises.writeFile(videoPath, videoBuffer);
     const extractOptions = options?.onProgress != null ? { onProgress: options.onProgress } : {};
-    await extractAudio(videoPath, audioPath, extractOptions);
+    const { durationSeconds } = await extractAudio(videoPath, audioPath, extractOptions);
     const audioBuffer = await fs.promises.readFile(audioPath);
     const audioFilename = originalname.replace(/\.[^.]+$/, '.mp3');
-    return { buffer: audioBuffer, filename: audioFilename };
+    return { buffer: audioBuffer, filename: audioFilename, durationSeconds };
   } finally {
-    await cleanupFiles(videoPath, audioPath);
+    await cleanupFiles(audioPath);
     await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
   }
 }
@@ -110,7 +121,7 @@ async function transcribeWithVoxtral(
  * that `identifySpeakers` keys off are assembled here. Same marker format as
  * Voxtral's — the protocol layer must not be able to tell which provider ran.
  */
-async function transcribeWithGreenpt(
+export async function transcribeWithGreenpt(
   audioBuffer: Buffer,
   filename: string,
   options: TranscriptionOptions
@@ -128,7 +139,12 @@ async function transcribeWithGreenpt(
 
   return {
     text: hasSpeakers ? segments.map((s) => `[speaker_${s.speaker}] ${s.text}`).join('\n') : text,
-    segments: segments.map((s) => ({ start: s.start, end: s.end, text: s.text })),
+    segments: segments.map((s) => ({
+      start: s.start,
+      end: s.end,
+      text: s.text,
+      ...(s.speaker !== null && { speakerId: `speaker_${s.speaker}` }),
+    })),
     hasTimestamps: true,
   };
 }
@@ -161,7 +177,7 @@ const RUNNERS: Record<
  * Every provider the policy did not pick stays in the chain as failover.
  *
  */
-export async function transcribeBuffer(
+async function transcribeSingleBuffer(
   audioBuffer: Buffer,
   filename: string,
   options: TranscriptionOptions = {}
@@ -169,12 +185,16 @@ export async function transcribeBuffer(
   const { provider, reason, chain } = chooseProvider({
     ...(options.diarize !== undefined && { diarize: options.diarize }),
     ...(options.contextBias !== undefined && { requestedContextBias: options.contextBias }),
+    ...(options.eco !== undefined && { eco: options.eco }),
     override: env.TRANSCRIPTION_PROVIDER,
   });
 
   log.info(`[Voice] provider=${provider} (${reason}) chain=${chain.join('→')}`);
 
   let lastError: Error | null = null;
+  let isSilent = false;
+  let hasHeardWords = false;
+  const wantsTimestamps = !!options.timestamp_granularities?.length || !!options.diarize;
 
   for (const attempt of chain) {
     const runner = RUNNERS[attempt];
@@ -182,6 +202,17 @@ export async function transcribeBuffer(
 
     try {
       const result = await runner.run(audioBuffer, filename, options);
+      // When timestamps were requested, an answer without them is a failure,
+      // not a success — accepting it would let a chunked transcription merge
+      // timestamped and timestampless chunks from different providers.
+      if (wantsTimestamps && !result.hasTimestamps) {
+        // No text either: nobody spoke, unless another provider hears something.
+        if (result.text.trim()) hasHeardWords = true;
+        else isSilent = true;
+        lastError = new Error(`${attempt} returned no timestamps although they were requested`);
+        log.warn(`[Voice] ${lastError.message} — trying next provider`);
+        continue;
+      }
       if (runner.usage) recordOperation({ unit: 'transcriptions', ...runner.usage });
       return result;
     } catch (error) {
@@ -190,10 +221,170 @@ export async function transcribeBuffer(
     }
   }
 
+  if (isSilent && !hasHeardWords) return { text: '', segments: [], hasTimestamps: true };
+
   throw (
     lastError ??
     new Error(
       'No transcription provider configured. Set MISTRAL_API_KEY (Voxtral) or GREENPT_API_KEY (green-s-pro).'
     )
   );
+}
+
+export function offsetResult(
+  result: TranscriptionResult,
+  offsetSeconds: number
+): TranscriptionResult {
+  if (offsetSeconds === 0 || !result.segments?.length) return result;
+  return {
+    ...result,
+    segments: result.segments.map((s) => ({
+      ...s,
+      start: s.start + offsetSeconds,
+      end: s.end + offsetSeconds,
+    })),
+  };
+}
+
+export function mergeResults(results: TranscriptionResult[]): TranscriptionResult {
+  const first = results[0];
+  if (!first) {
+    throw new Error('Cannot merge an empty transcription result set');
+  }
+  if (results.length === 1) return first;
+
+  // `every`, not `some`: per-chunk failover means chunks can come from
+  // different providers, and a merged timeline with silent holes is worse
+  // than an honest hasTimestamps: false.
+  const hasTimestamps = results.every((r) => r.hasTimestamps);
+
+  return {
+    text: results.map((r) => r.text).join('\n'),
+    ...(hasTimestamps && { segments: results.flatMap((r) => r.segments ?? []) }),
+    hasTimestamps,
+  };
+}
+
+/**
+ * Each chunk transcription numbers its speakers from 0 independently, so
+ * chunk 2's `[speaker_0]` may be a different person than chunk 1's. Shift a
+ * chunk's labels by a running offset so they are globally unique across the
+ * merged transcript — downstream `identifySpeakers` then maps the union.
+ * Sparse ids are kept sparse; the offset advances past the highest id seen.
+ */
+export function remapChunkSpeakers(
+  result: TranscriptionResult,
+  idOffset: number
+): { result: TranscriptionResult; maxIdSeen: number } {
+  let maxIdSeen = -1;
+  const shift = (digits: string) => {
+    const id = Number(digits);
+    if (id > maxIdSeen) maxIdSeen = id;
+    return `speaker_${id + idOffset}`;
+  };
+  const text = result.text.replace(
+    /\[speaker_(\d+)\]/g,
+    (_match, digits: string) => `[${shift(digits)}]`
+  );
+  const segments = result.segments?.map((s) => {
+    const digits = /^speaker_(\d+)$/.exec(s.speakerId ?? '')?.[1];
+    return digits ? { ...s, speakerId: shift(digits) } : s;
+  });
+  return { result: { ...result, text, ...(segments && { segments }) }, maxIdSeen };
+}
+
+/**
+ * Below ~8 kbit/s even MAX_AUDIO_MINUTES of audio stays under this size, so a
+ * smaller buffer cannot exceed the chunk threshold and the duration probe
+ * (temp-file write + ffprobe) is skipped entirely. Real speech encodings sit
+ * well above 8 kbit/s — the video-extraction path emits mono 16 kHz mp3 at
+ * roughly 4× that.
+ */
+const PROBE_SKIP_BYTES = (8_000 / 8) * MAX_AUDIO_MINUTES * 60;
+
+export function mayExceedChunkLimit(audioBuffer: Buffer): boolean {
+  return audioBuffer.length >= PROBE_SKIP_BYTES;
+}
+
+/** Measure a buffer's media duration via ffprobe (temp-file round trip). */
+export async function probeBufferDurationSeconds(
+  audioBuffer: Buffer,
+  filename: string
+): Promise<number | null> {
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'voice-probe-'));
+  const probePath = path.join(tmpDir, `input${path.extname(filename) || '.mp3'}`);
+  try {
+    await fs.promises.writeFile(probePath, audioBuffer);
+    return await getDuration(probePath);
+  } finally {
+    await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+/**
+ * MAX_AUDIO_MINUTES is a per-provider-call ceiling, not a hard rejection limit:
+ * anything longer is split into ≤MAX_AUDIO_MINUTES chunks here, transcribed one
+ * chunk at a time (sequential, to keep memory/rate-limit exposure bounded the
+ * same way a single 500MB buffer already does), and the chunk transcripts are
+ * merged back into one continuous result with offset segment timestamps.
+ *
+ * `knownDurationSeconds` lets callers that already measured the duration (the
+ * video-extraction path — extractAudio ffprobes its input anyway) skip the
+ * probe here.
+ */
+export async function transcribeBuffer(
+  audioBuffer: Buffer,
+  filename: string,
+  options: TranscriptionOptions = {},
+  knownDurationSeconds?: number | null
+): Promise<TranscriptionResult> {
+  const limitSeconds = MAX_AUDIO_MINUTES * 60;
+
+  if (
+    (knownDurationSeconds == null && !mayExceedChunkLimit(audioBuffer)) ||
+    (knownDurationSeconds != null && knownDurationSeconds <= limitSeconds)
+  ) {
+    return transcribeSingleBuffer(audioBuffer, filename, options);
+  }
+
+  const tmpDir = await fs.promises.mkdtemp(path.join(os.tmpdir(), 'voice-probe-'));
+  const probePath = path.join(tmpDir, `input${path.extname(filename) || '.mp3'}`);
+
+  try {
+    await fs.promises.writeFile(probePath, audioBuffer);
+    const duration = knownDurationSeconds ?? (await getDuration(probePath));
+
+    if (duration == null || duration <= limitSeconds) {
+      return await transcribeSingleBuffer(audioBuffer, filename, options);
+    }
+
+    log.info(
+      `[Voice] audio duration ${Math.round(duration)}s exceeds ${limitSeconds}s — splitting into chunks`
+    );
+    const { chunks, tmpDir: splitDir } = await splitAudioIntoChunks(
+      probePath,
+      limitSeconds,
+      duration
+    );
+
+    try {
+      const results: TranscriptionResult[] = [];
+      let speakerIdOffset = 0;
+      for (const chunk of chunks) {
+        const chunkBuffer = await fs.promises.readFile(chunk.path);
+        let chunkResult = await transcribeSingleBuffer(chunkBuffer, 'chunk.mp3', options);
+        if (options.diarize) {
+          const remapped = remapChunkSpeakers(chunkResult, speakerIdOffset);
+          chunkResult = remapped.result;
+          speakerIdOffset += remapped.maxIdSeen + 1;
+        }
+        results.push(offsetResult(chunkResult, chunk.startSeconds));
+      }
+      return mergeResults(results);
+    } finally {
+      await fs.promises.rm(splitDir, { recursive: true, force: true }).catch(() => {});
+    }
+  } finally {
+    await fs.promises.rm(tmpDir, { recursive: true, force: true }).catch(() => {});
+  }
 }

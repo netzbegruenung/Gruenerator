@@ -53,6 +53,40 @@ describe('chooseProvider', () => {
     expect(choice.reason).toBe('override');
   });
 
+  it('puts GreenPT first in Öko-Modus, with Voxtral as failover', () => {
+    expect(chooseProvider({ eco: true })).toEqual({
+      provider: 'greenpt',
+      reason: 'eco',
+      chain: ['greenpt', 'voxtral'],
+    });
+  });
+
+  it('keeps Öko-Modus on GreenPT for diarized requests, which it can serve', () => {
+    expect(chooseProvider({ eco: true, diarize: true }).provider).toBe('greenpt');
+  });
+
+  it('leaves Öko-Modus to Voxtral when a context bias rules GreenPT out', () => {
+    const choice = chooseProvider({ eco: true, requestedContextBias: ['Gewessler'] });
+    expect(choice.provider).toBe('voxtral');
+    expect(choice.chain).toEqual(['voxtral']);
+  });
+
+  it('lets the env override beat Öko-Modus', () => {
+    expect(chooseProvider({ eco: true, override: 'voxtral' }).provider).toBe('voxtral');
+  });
+
+  it('puts GreenPT first for word timestamps, which Voxtral 3 no longer measures', () => {
+    expect(chooseProvider({ wordTimestamps: true })).toEqual({
+      provider: 'greenpt',
+      reason: 'word-timestamps',
+      chain: ['greenpt', 'voxtral'],
+    });
+  });
+
+  it('lets the env override beat the word-timestamp preference', () => {
+    expect(chooseProvider({ wordTimestamps: true, override: 'voxtral' }).provider).toBe('voxtral');
+  });
+
   it("treats 'auto' as no override", () => {
     expect(chooseProvider({ override: 'auto' }).reason).toBe('default');
   });
@@ -67,8 +101,8 @@ describe('chooseProvider', () => {
 
 describe('toTranscriptionLanguage', () => {
   it('maps both locales to the ISO-639-1 code', () => {
-    // Measured against Regolo 2026-07-29: 'de-AT', 'at' and 'de_AT' all return
-    // HTTP 422 listing the 100 accepted Whisper codes — 'de' is the only German.
+    // Whisper-style endpoints reject 'de-AT', 'at' and 'de_AT' with HTTP 422
+    // (measured 2026-07-29) — 'de' is the only German code.
     expect(toTranscriptionLanguage('de-DE')).toBe('de');
     expect(toTranscriptionLanguage('de-AT')).toBe('de');
   });

@@ -7,16 +7,18 @@
  * result the contract handler maps onto a `{ status, body }` response.
  */
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { type ExportRequest, type ProcessRequest } from '@gruenerator/contracts';
 import { v4 as uuidv4 } from 'uuid';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { toJobError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
 import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
+import { brandFontPath } from '../fonts/brandFonts.js';
+import { type Locale } from '../localization/types.js';
 
 import AssSubtitleService, { type TextOverlay as AssTextOverlay } from './assSubtitleService.js';
 import { processVideoExportInBackground } from './backgroundExportService.js';
@@ -29,14 +31,13 @@ import {
   markUploadAsProcessed,
   scheduleImmediateCleanup,
   getOriginalFilename,
+  isUploadOwnedBy,
 } from './tusService.js';
 import { getVideoMetadata } from './videoUploadService.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 const fsPromises = fs.promises;
 const log = createLogger('subtitler-processing-job');
-const FONT_PATH = path.resolve(__dirname, '../../public/fonts/GrueneTypeNeue-Regular.ttf');
+const FONT_PATH = brandFontPath('GrueneTypeNeue-Regular.ttf');
 const assService = new AssSubtitleService();
 
 /**
@@ -69,7 +70,7 @@ export type StartTranscriptionResult = { ok: true } | { ok: false; code: 404 | 5
  */
 export async function startTranscriptionJob(
   body: ProcessRequest,
-  aiWorkerPool: unknown
+  locale: Locale
 ): Promise<StartTranscriptionResult> {
   const {
     uploadId,
@@ -100,11 +101,7 @@ export async function startTranscriptionJob(
       return { ok: false, code: 404, error: 'Video nicht gefunden' };
     }
 
-    transcribeVideo(
-      videoPath,
-      subtitlePreference,
-      aiWorkerPool as Parameters<typeof transcribeVideo>[2]
-    )
+    transcribeVideo(videoPath, uploadId, subtitlePreference, locale)
       .then(async (subtitles) => {
         if (!subtitles) throw new Error('Keine Untertitel generiert');
         markUploadAsProcessed(uploadId);
@@ -184,6 +181,8 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
   const exportToken = uuidv4();
   let inputPath: string | null = null;
   let originalFilename = 'video.mp4';
+  // Names the job's caches and temp files.
+  let jobUploadId = uploadId;
 
   try {
     // Try project first
@@ -194,8 +193,12 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
         await ps.ensureInitialized();
         const proj = await ps.getProject(userId, projectId);
         if (proj?.video_path) {
-          inputPath = ps.getVideoPath(proj.video_path);
+          // System-storage sources (parteitag) resolve via the owner-scoped lookup.
+          const source = await ps.getVideoSource(userId, projectId);
+          inputPath = source?.path ?? null;
           originalFilename = proj.video_filename || 'video.mp4';
+          // The sent uploadId was not checked here, so it names nothing.
+          if (inputPath) jobUploadId = projectId;
         }
       } catch {
         /* ignored */
@@ -203,6 +206,9 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
     }
     if (!inputPath && uploadId) {
       inputPath = getFilePathFromUploadId(uploadId);
+      if (!(await isUploadOwnedBy(uploadId, userId))) {
+        return { ok: false, code: 404, error: 'Video nicht gefunden' };
+      }
       originalFilename = await getOriginalFilename(uploadId);
     }
     if (!inputPath) {
@@ -215,7 +221,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
     await checkFont();
     const metadata = await getVideoMetadata(inputPath);
     const fileStats = await fsPromises.stat(inputPath);
-    const outputDir = path.join(__dirname, '../../uploads/exports');
+    const outputDir = uploadsPath('exports');
     await fsPromises.mkdir(outputDir, { recursive: true });
     const outputPath = path.join(
       outputDir,
@@ -245,7 +251,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
     let assFilePath: string | null = null,
       tempFontPath: string | null = null;
     try {
-      const cacheKey = `${uploadId}_${subtitlePreference}_${stylePreference}_${heightPreference}_${locale}_${metadata.width}x${metadata.height}`;
+      const cacheKey = `${jobUploadId}_${subtitlePreference}_${stylePreference}_${heightPreference}_${locale}_${metadata.width}x${metadata.height}`;
       let assContent = await assService.getCachedAssContent(cacheKey);
       if (!assContent) {
         const opts = {
@@ -279,7 +285,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
         ).content;
         await assService.cacheAssContent(cacheKey, assContent);
       }
-      assFilePath = await assService.createTempAssFile(assContent, uploadId || 'temp');
+      assFilePath = await assService.createTempAssFile(assContent, jobUploadId || 'temp');
       const effStyle = assService.mapStyleForLocale(stylePreference, locale);
       const srcFont = assService.getFontPathForStyle(effStyle);
       tempFontPath = path.join(path.dirname(assFilePath), path.basename(srcFont));
@@ -321,7 +327,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
       locale,
       maxResolution,
       finalFontSize,
-      uploadId: uploadId || '',
+      uploadId: jobUploadId || '',
       originalFilename,
       assFilePath,
       tempFontPath,
@@ -333,7 +339,7 @@ export async function startSubtitledVideoExport(body: ExportRequest): Promise<St
         reportBackgroundError(e, {
           job: 'subtitler-export',
           exportToken,
-          uploadId: uploadId || '',
+          uploadId: jobUploadId || '',
         })
       )
       .catch((handlerError: unknown) =>

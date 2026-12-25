@@ -1,10 +1,19 @@
 export { Button } from './Button';
 export { ChipGroup, type ChipOption } from './ChipGroup';
 export { TextInput } from './TextInput';
-export { ImagePicker } from './ImagePicker';
 export { ProfileAvatar } from './ProfileAvatar';
 export { PulseLoader } from './PulseLoader';
-export { MicButton } from './MicButton';
+export {
+  SkeletonGroup,
+  SkeletonBar,
+  SkeletonCircle,
+  SkeletonLines,
+  SkeletonRows,
+  SkeletonTiles,
+  useSkeletonPulse,
+  useSkeletonColor,
+  type SkeletonSurface,
+} from './Skeleton';
 export { Composer, useComposerEdge, type ComposerAccessory } from './Composer';
 export { ComposerShell, type ComposerVariant } from './ComposerShell';
 export { BottomSheet } from './BottomSheet';

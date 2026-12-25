@@ -1,3 +1,5 @@
+import { BOARD_COLUMN_COLORS, BOARD_LABEL_COLORS } from '@gruenerator/shared/utils';
+
 import { FIELD_IDS } from '../types';
 
 import { RECURRENCE_OPTIONS } from './recurrence';
@@ -6,35 +8,14 @@ import type { Field, Row, BoardView, SelectOption } from '../types';
 
 /** Well-known status option ids used for recurrence (move-to-done → respawn in todo). */
 export const TODO_STATUS_ID = 'status-todo';
-export const DONE_STATUS_ID = 'status-done';
+export const COLUMN_COLORS: readonly string[] = BOARD_COLUMN_COLORS;
 
-export const COLUMN_COLORS = [
-  'transparent',
-  '#7c9885',
-  '#c9a0a0',
-  '#b4a0c9',
-  '#c4b08b',
-  '#8da4bf',
-  '#d4a07a',
-  '#a0c9a8',
-  '#c9b0c0',
-];
-
-export const LABEL_COLORS = [
-  '#7c9885',
-  '#c9a0a0',
-  '#b4a0c9',
-  '#c4b08b',
-  '#d4a07a',
-  '#8da4bf',
-  '#a0c9a8',
-  '#c9b0c0',
-];
+export const LABEL_COLORS: readonly string[] = BOARD_LABEL_COLORS;
 
 export const DEFAULT_STATUS_OPTIONS: SelectOption[] = [
   { id: 'status-todo', name: 'Zu erledigen', color: '#8da4bf' },
   { id: 'status-in-progress', name: 'In Arbeit', color: '#c4b08b' },
-  { id: 'status-done', name: 'Erledigt', color: '#7c9885' },
+  { id: 'status-done', name: 'Erledigt', color: '#7c9885', isDone: true },
 ];
 
 export const DEFAULT_FIELDS: Field[] = [

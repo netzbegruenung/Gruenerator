@@ -34,6 +34,54 @@ describe('stripOutOfRangeCitations', () => {
     expect(r.text).toBe('Behauptung ohne Quelle.');
   });
 
+  it('keeps an in-range source link, numeric label included', () => {
+    const t = 'Siehe [2024](quelle:3) und [Wahlprogramm](quelle:1).';
+    expect(stripOutOfRangeCitations(t, 3)).toEqual({ text: t, changed: false });
+  });
+
+  it('reduces a source link to an unknown id to its title', () => {
+    const r = stripOutOfRangeCitations('- [Kohleausstieg](quelle:9)\n- [Tagebau](quelle:2)', 3);
+    expect(r.changed).toBe(true);
+    expect(r.text).toBe('- Kohleausstieg\n- [Tagebau](quelle:2)');
+  });
+
+  it('writes a translated `source:` link back as `quelle:` (#5315)', () => {
+    const r = stripOutOfRangeCitations('* [PersVG](source:3) vom 11.08.2026 und [9](source:9)', 3);
+    expect(r).toEqual({ text: '* [PersVG](quelle:3) vom 11.08.2026 und 9', changed: true });
+  });
+
+  it('rewrites only the scheme, leaving the rest of the answer byte for byte', () => {
+    const t = '  Siehe [Titel](source:1).\n\n```python\ndef f():\n    x = 1\n```\n';
+    expect(stripOutOfRangeCitations(t, 1)).toEqual({
+      text: t.replace('source:1', 'quelle:1'),
+      changed: true,
+    });
+  });
+
+  it('tidies only around a dropped marker, leaving code and spacing elsewhere intact (#5336)', () => {
+    const t =
+      'Kurz gesagt [4].\n\n```python\ndef f():\n    x = 1  # a  b\n```\n\n- Liste\n    - eingerückt  mit  Abstand ( ok )\n';
+    expect(stripOutOfRangeCitations(t, 1)).toEqual({
+      text: t.replace(' [4]', ''),
+      changed: true,
+    });
+  });
+
+  it('closes the gaps a dropped marker leaves in prose', () => {
+    const cases: Array<[string, string]> = [
+      ['Text [4].', 'Text.'],
+      ['Text [4] [5], weiter', 'Text, weiter'],
+      ['Text ([4]) weiter', 'Text weiter'],
+      ['Text [4]\nNeue Zeile [5]', 'Text\nNeue Zeile'],
+      ['[4] Am Anfang', 'Am Anfang'],
+      ['  - [4] Punkt', '  - Punkt'],
+      ['Text[4] weiter', 'Text weiter'],
+    ];
+    for (const [input, expected] of cases) {
+      expect(stripOutOfRangeCitations(input, 3).text).toBe(expected);
+    }
+  });
+
   it('does not touch non-citation brackets', () => {
     const t = 'Der Zeitraum [2020-2024] war entscheidend.';
     expect(stripOutOfRangeCitations(t, 3).changed).toBe(false);

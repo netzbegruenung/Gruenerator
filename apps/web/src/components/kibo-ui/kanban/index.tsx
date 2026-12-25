@@ -27,7 +27,6 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
-import tunnel from 'tunnel-rat';
 
 import type {
   Announcements,
@@ -35,14 +34,13 @@ import type {
   DndContextProps,
   DraggableAttributes,
   DraggableSyntheticListeners,
+  DragCancelEvent,
   DragEndEvent,
   DragOverEvent,
   DragStartEvent,
 } from '@dnd-kit/core';
 
 import { cn } from '@/utils/cn';
-
-const t = tunnel();
 
 export type { DragEndEvent } from '@dnd-kit/core';
 
@@ -63,15 +61,15 @@ type KanbanContextProps<
 > = {
   columns: C[];
   data: T[];
-  activeCardId: string | null;
   cardsByColumn: Map<string, T[]>;
+  disabled: boolean;
 };
 
 const KanbanContext = createContext<KanbanContextProps>({
   columns: [],
   data: [],
-  activeCardId: null,
   cardsByColumn: new Map(),
+  disabled: false,
 });
 
 // Exposes the column's drag-handle props to a `<KanbanColumnDragHandle>` rendered
@@ -122,7 +120,14 @@ export type KanbanBoardProps = {
   draggable?: boolean;
 };
 
-export const KanbanBoard = ({ id, children, className, draggable = false }: KanbanBoardProps) => {
+export const KanbanBoard = ({
+  id,
+  children,
+  className,
+  draggable: canDrag = false,
+}: KanbanBoardProps) => {
+  const { disabled } = useContext(KanbanContext);
+  const draggable = canDrag && !disabled;
   const { attributes, listeners, setNodeRef, transform, transition, isOver, isDragging } =
     useSortable({
       id,
@@ -145,13 +150,14 @@ export const KanbanBoard = ({ id, children, className, draggable = false }: Kanb
     <KanbanColumnHandleContext.Provider value={handle}>
       <div
         className={cn(
-          'flex w-[260px] sm:w-[300px] shrink-0 h-fit flex-col overflow-hidden rounded-xl bg-grey-100 dark:bg-[#1e1e1e] pb-1 text-xs ring-2 transition-all',
+          'flex w-[min(calc(100vw-56px),400px)] sm:w-[300px] max-sm:snap-start shrink-0 h-fit flex-col overflow-hidden rounded-xl bg-grey-100 dark:bg-[#1e1e1e] pb-1 text-xs ring-2 transition-all',
           isOver ? 'ring-primary-500' : 'ring-transparent',
           isDragging && 'opacity-60 z-10',
           className
         )}
         style={style}
         ref={setNodeRef}
+        data-kanban-column={id}
       >
         {children}
       </div>
@@ -170,13 +176,14 @@ const KanbanCardInner = <T extends KanbanItemProps = KanbanItemProps>({
   children,
   className,
 }: KanbanCardProps<T>) => {
+  const { disabled } = useContext(KanbanContext);
   const { attributes, listeners, setNodeRef, transition, transform, isDragging } = useSortable({
     id,
+    disabled,
     // dnd-kits Vorgabe ist das englische „sortable"; der Screenreader liest es
     // mitten in einer deutschen Oberfläche vor.
     attributes: { roleDescription: 'Aufgabenkarte' },
   });
-  const { activeCardId } = useContext(KanbanContext) as KanbanContextProps;
 
   const style = useMemo(
     () => ({ transition, transform: CSS.Transform.toString(transform) }),
@@ -199,41 +206,26 @@ const KanbanCardInner = <T extends KanbanItemProps = KanbanItemProps>({
   );
 
   return (
-    <>
-      <div style={style} {...pointerListeners} ref={setNodeRef}>
-        <div
-          className={cn(
-            'group/kanban-card relative cursor-grab rounded-[6px] bg-background-pure dark:bg-[#282828] border border-grey-200 dark:border-[#333] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none transition-shadow hover:shadow-[0_2px_8px_rgba(0,0,0,0.08)] dark:hover:shadow-none',
-            isDragging && 'pointer-events-none cursor-grabbing opacity-30',
-            className
-          )}
+    <div style={style} {...pointerListeners} ref={setNodeRef}>
+      <div
+        className={cn(
+          'group/kanban-card relative cursor-grab rounded-[6px] bg-background-pure dark:bg-[#282828] border border-grey-200 dark:border-[#333] shadow-[0_1px_3px_rgba(0,0,0,0.04)] dark:shadow-none transition-shadow hover:shadow-[0_2px_8px_rgba(0,0,0,0.08)] dark:hover:shadow-none',
+          isDragging && 'pointer-events-none cursor-grabbing opacity-30',
+          className
+        )}
+      >
+        <button
+          type="button"
+          aria-label={`Karte „${name}" verschieben`}
+          className="absolute right-0.5 top-0.5 z-20 cursor-grab touch-none rounded border-none bg-transparent p-0.5 text-grey-400 opacity-0 transition-opacity hover:bg-grey-200 hover:text-foreground focus-visible:opacity-100 group-hover/kanban-card:opacity-100 dark:hover:bg-grey-800"
+          {...attributes}
+          {...listeners}
         >
-          <button
-            type="button"
-            aria-label={`Karte „${name}" verschieben`}
-            className="absolute right-0.5 top-0.5 z-20 cursor-grab touch-none rounded border-none bg-transparent p-0.5 text-grey-400 opacity-0 transition-opacity hover:bg-grey-200 hover:text-foreground focus-visible:opacity-100 group-hover/kanban-card:opacity-100 dark:hover:bg-grey-800"
-            {...attributes}
-            {...listeners}
-          >
-            <DragGrip />
-          </button>
-          {children ?? <p className="m-0 font-medium text-sm">{name}</p>}
-        </div>
+          <DragGrip />
+        </button>
+        {children ?? <p className="m-0 font-medium text-sm">{name}</p>}
       </div>
-      {activeCardId === id && (
-        <t.In>
-          <div
-            className={cn(
-              'cursor-grab rounded-[6px] bg-background-pure dark:bg-[#282828] shadow-lg ring-2 ring-primary-500 border border-grey-200 dark:border-[#333]',
-              isDragging && 'cursor-grabbing',
-              className
-            )}
-          >
-            {children ?? <p className="m-0 font-medium text-sm">{name}</p>}
-          </div>
-        </t.In>
-      )}
-    </>
+    </div>
   );
 };
 
@@ -257,7 +249,10 @@ export const KanbanCards = <T extends KanbanItemProps = KanbanItemProps>({
   const items = useMemo(() => columnCards.map((item) => item.id), [columnCards]);
 
   return (
-    <ScrollArea className="overflow-hidden">
+    // Radix legt um den Inhalt ein `display: table`-Div, das mit dem längsten
+    // unbrechbaren Wort mitwächst — eine lange URL im Kartentitel machte sonst
+    // jede Karte der Spalte breiter als die Spalte. Gescrollt wird nur vertikal.
+    <ScrollArea className="overflow-hidden [&_[data-slot=scroll-area-viewport]>div]:!block">
       <SortableContext items={items}>
         <div className={cn('flex flex-grow flex-col gap-2 px-2 pb-2 pt-1', className)} {...props}>
           {columnCards.map(children)}
@@ -288,6 +283,14 @@ export type KanbanProviderProps<
   onDragStart?: (event: DragStartEvent) => void;
   onDragEnd?: (event: DragEndEvent) => void;
   onDragOver?: (event: DragOverEvent) => void;
+  onDragCancel?: (event: DragCancelEvent) => void;
+  /** Keine Karte und keine Spalte lässt sich ziehen (z. B. Board nur zur Ansicht). */
+  disabled?: boolean;
+  /**
+   * Inhalt der Karte im DragOverlay. Ohne diese Funktion zeigt das Overlay
+   * nur den Kartennamen.
+   */
+  renderOverlay?: (item: T) => ReactNode;
 };
 
 export const KanbanProvider = <
@@ -298,12 +301,15 @@ export const KanbanProvider = <
   onDragStart,
   onDragEnd,
   onDragOver,
+  onDragCancel,
+  renderOverlay,
   className,
   columns,
   data,
   after,
   onDataChange,
   onColumnReorder,
+  disabled = false,
   ...props
 }: KanbanProviderProps<T, C>) => {
   const [activeCardId, setActiveCardId] = useState<string | null>(null);
@@ -315,24 +321,51 @@ export const KanbanProvider = <
   );
 
   const itemById = useMemo(() => new Map(data.map((item) => [item.id, item])), [data]);
+  const activeItem = activeCardId === null ? null : (itemById.get(activeCardId) ?? null);
   const itemIndexById = useMemo(() => new Map(data.map((item, i) => [item.id, i])), [data]);
   const columnById = useMemo(() => new Map(columns.map((col) => [col.id, col])), [columns]);
   const columnIds = useMemo(() => columns.map((col) => col.id), [columns]);
 
   // While dragging a column, only collide with other columns — otherwise cards
   // (which sit inside columns) would win closestCenter and the column wouldn't
-  // find a sibling drop target. Card drags keep the default behaviour.
-  const collisionDetection = useCallback<CollisionDetection>((args) => {
-    if (args.active.data.current?.type === 'column') {
+  // find a sibling drop target.
+  //
+  // A card first finds its column by horizontal position alone, then the closest
+  // target inside it. A card moves into the hovered column right away, which
+  // resizes both columns. Comparing centres across columns could then pick the old
+  // column again, and the card bounced until React aborted (#185, GlitchTip 742).
+  // Columns never move sideways when a card changes column.
+  const collisionDetection = useCallback<CollisionDetection>(
+    (args) => {
+      const { active, collisionRect, droppableContainers, droppableRects, pointerCoordinates } =
+        args;
+      const columnContainers = droppableContainers.filter((c) => c.data.current?.type === 'column');
+      if (active.data.current?.type === 'column') {
+        return closestCenter({ ...args, droppableContainers: columnContainers });
+      }
+
+      // Keyboard drags have no pointer.
+      const x = pointerCoordinates?.x ?? collisionRect.left + collisionRect.width / 2;
+      let columnId: string | null = null;
+      let closest = Infinity;
+      for (const { id } of columnContainers) {
+        const rect = droppableRects.get(id);
+        if (!rect) continue;
+        const distance = Math.max(rect.left - x, x - rect.right, 0);
+        if (distance < closest) {
+          closest = distance;
+          columnId = String(id);
+        }
+      }
       return closestCenter({
         ...args,
-        droppableContainers: args.droppableContainers.filter(
-          (c) => c.data.current?.type === 'column'
+        droppableContainers: droppableContainers.filter(
+          ({ id }) => id === columnId || itemById.get(String(id))?.column === columnId
         ),
       });
-    }
-    return closestCenter(args);
-  }, []);
+    },
+    [itemById]
+  );
 
   const cardsByColumn = useMemo(() => {
     const map = new Map<string, T[]>();
@@ -428,6 +461,18 @@ export const KanbanProvider = <
     [columnById, itemById, columns, onColumnReorder, itemIndexById, data, onDataChange, onDragEnd]
   );
 
+  // dnd-kit bricht ein Ziehen auch von sich aus ab — Escape, `visibilitychange`
+  // (Tab in den Hintergrund, Rechner in den Ruhezustand). Ohne diesen Zweig
+  // bliebe `activeCardId` bis zum nächsten Ziehen stehen und das Overlay
+  // zeigte die Karte weiter.
+  const handleDragCancel = useCallback(
+    (event: DragCancelEvent) => {
+      setActiveCardId(null);
+      onDragCancel?.(event);
+    },
+    [onDragCancel]
+  );
+
   const announcements: Announcements = useMemo(
     () => ({
       onDragStart({ active }) {
@@ -453,8 +498,8 @@ export const KanbanProvider = <
   );
 
   const contextValue = useMemo(
-    () => ({ columns, data, activeCardId, cardsByColumn }),
-    [columns, data, activeCardId, cardsByColumn]
+    () => ({ columns, data, cardsByColumn, disabled }),
+    [columns, data, cardsByColumn, disabled]
   );
 
   return (
@@ -462,22 +507,37 @@ export const KanbanProvider = <
       <DndContext
         accessibility={{ announcements }}
         collisionDetection={collisionDetection}
+        onDragCancel={handleDragCancel}
         onDragEnd={handleDragEnd}
         onDragOver={handleDragOver}
         onDragStart={handleDragStart}
         sensors={sensors}
         {...props}
       >
-        <div className={cn('flex gap-5', className)}>
+        <div className={cn('flex gap-3 sm:gap-5', className)}>
           <SortableContext items={columnIds} strategy={horizontalListSortingStrategy}>
             {columns.map((column) => children(column))}
           </SortableContext>
           {after}
         </div>
+        {/* Das Overlay wird hier direkt aus der aktiven Karte gebaut, nicht wie
+            in der kibo-ui-Vorlage per tunnel-rat aus dem Kartenbaum
+            herausgereicht. Der Tunnel schrieb in einem Layout-Effekt der Karte
+            in einen externen Store, den das Overlay per useSyncExternalStore
+            las — eine Kette aus lauter Layout-Phase-Updates, an deren Ende
+            React #185 (GlitchTip 540/471, Issue #3214) auslöste. */}
         {typeof window !== 'undefined' &&
           createPortal(
             <DragOverlay>
-              <t.Out />
+              {activeItem && (
+                <div className="cursor-grabbing rounded-[6px] border border-grey-200 bg-background-pure shadow-lg ring-2 ring-primary-500 dark:border-[#333] dark:bg-[#282828]">
+                  {renderOverlay ? (
+                    renderOverlay(activeItem)
+                  ) : (
+                    <p className="m-0 font-medium text-sm">{activeItem.name}</p>
+                  )}
+                </div>
+              )}
             </DragOverlay>,
             document.body
           )}

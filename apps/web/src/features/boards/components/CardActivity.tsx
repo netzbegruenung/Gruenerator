@@ -20,6 +20,8 @@ const VERB: Record<ActivityType, string> = {
   due_changed: 'hat die Fälligkeit geändert',
   card_archived: 'hat die Karte archiviert',
   card_restored: 'hat die Karte wiederhergestellt',
+  card_completed: 'hat die Aufgabe erledigt',
+  card_reopened: 'hat die Aufgabe wieder geöffnet',
   comment_added: 'hat kommentiert',
   attachment_added: 'hat einen Anhang hinzugefügt',
   board_renamed: 'hat das Board umbenannt',
@@ -48,6 +50,7 @@ export const CardActivity = memo(function CardActivity({ boardId, cardId }: Card
             <div key={e.id} className="flex items-center gap-2 text-xs">
               <RobotAvatar
                 robotId={e.author_avatar_robot_id ?? 1}
+                userId={e.user_id}
                 displayName={e.author_name ?? ''}
                 sizePx={18}
                 className="w-[18px] h-[18px] shrink-0"

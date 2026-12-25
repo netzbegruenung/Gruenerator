@@ -2,10 +2,11 @@
  * Document Picker Service
  *
  * Reusable file picking and upload utilities for the mobile app.
- * Used by scanner, chat document browser, and content picker.
+ * Used by the chat document browser, the content picker and the Übersetzer.
  */
 
 import { FILE_LIMITS, isSupportedFileType, isImageMimeType } from '@gruenerator/chat';
+import { type UploadOnlyResponse } from '@gruenerator/contracts';
 import * as DocumentPicker from 'expo-document-picker';
 import { File as ExpoFile } from 'expo-file-system';
 import * as ImageManipulator from 'expo-image-manipulator';
@@ -39,16 +40,6 @@ const DOCUMENT_TYPES = [
   'application/vnd.oasis.opendocument.text',
 ];
 
-const SCANNER_TYPES = [
-  'application/pdf',
-  'image/png',
-  'image/jpeg',
-  'image/gif',
-  'image/webp',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-];
-
 /**
  * Pick a document using the native file picker.
  * @param types - MIME types to allow (defaults to chat-compatible types)
@@ -74,10 +65,21 @@ export async function pickDocument(
 }
 
 /**
- * Pick a document using the scanner-compatible type list (includes GIF).
+ * Pick several documents at once. Returns an empty list if cancelled.
  */
-export async function pickDocumentForScanner(): Promise<PickedDocument | null> {
-  return pickDocument(SCANNER_TYPES);
+export async function pickDocuments(types: string[] = DOCUMENT_TYPES): Promise<PickedDocument[]> {
+  const result = await DocumentPicker.getDocumentAsync({
+    type: types,
+    copyToCacheDirectory: true,
+    multiple: true,
+  });
+  if (result.canceled) return [];
+  return result.assets.map((asset) => ({
+    uri: asset.uri,
+    name: asset.name,
+    mimeType: asset.mimeType || 'application/octet-stream',
+    size: asset.size || 0,
+  }));
 }
 
 /**
@@ -207,46 +209,43 @@ export async function uploadDocumentToChat(doc: PickedDocument): Promise<Uploade
 }
 
 /**
- * Upload a file to disk only (no OCR/vectorization).
- * POSTs multipart/form-data to /documents/upload-only.
- * Used for notebook collection creation — processing is deferred.
+ * POSTs the file to /documents/upload-only and throws on failure. With `groupId`
+ * the server shares the document into that project in the same step (403 and a
+ * server message if the person may not).
  */
-export async function uploadDocumentOnly(doc: PickedDocument): Promise<UploadedDocument | null> {
-  try {
-    const apiClient = getGlobalApiClient();
-    const formData = new FormData();
+export async function postDocumentOnly(
+  doc: PickedDocument,
+  groupId: string | null = null
+): Promise<UploadedDocument> {
+  const apiClient = getGlobalApiClient();
+  const formData = new FormData();
 
-    formData.append('document', {
-      uri: doc.uri,
-      name: doc.name,
-      type: doc.mimeType,
-    } as unknown as Blob);
+  formData.append('document', {
+    uri: doc.uri,
+    name: doc.name,
+    type: doc.mimeType,
+  } as unknown as Blob);
 
-    formData.append('title', doc.name);
+  formData.append('title', doc.name);
+  if (groupId) formData.append('groupId', groupId);
 
-    interface UploadOnlyResponse {
-      success: boolean;
-      data: { id: string; title?: string };
-      message?: string;
-    }
-    const response = await apiClient.post<UploadOnlyResponse>('/documents/upload-only', formData, {
-      headers: { 'Content-Type': 'multipart/form-data' },
-      timeout: 120000,
-    });
+  // The route stays multipart and therefore outside ts-rest, but its answer is
+  // `uploadOnlyResponseSchema` — derived here rather than transcribed, which
+  // is how this copy came to declare `title` optional while the web copy had
+  // it required.
+  const response = await apiClient.post<UploadOnlyResponse>('/documents/upload-only', formData, {
+    headers: { 'Content-Type': 'multipart/form-data' },
+    timeout: 120000,
+  });
 
-    if (response.data.success) {
-      return {
-        id: response.data.data.id,
-        title: response.data.data.title || doc.name,
-      };
-    }
-
-    throw new Error(response.data.message || 'Upload fehlgeschlagen');
-  } catch (err) {
-    const message = err instanceof Error ? err.message : 'Fehler beim Hochladen';
-    Alert.alert('Upload fehlgeschlagen', message);
-    return null;
+  if (response.data.success) {
+    return {
+      id: response.data.data.id,
+      title: response.data.data.title || doc.name,
+    };
   }
+
+  throw new Error(response.data.message || 'Upload fehlgeschlagen');
 }
 
 /**

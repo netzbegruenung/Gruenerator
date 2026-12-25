@@ -10,7 +10,11 @@ interface NotebookFilterState {
 
   setNotebook: (notebookId: string) => void;
   toggleValue: (field: string, value: string) => void;
+  /** Replaces every keyword facet with this one value; the source selection stays. */
+  selectOnlyValue: (field: string, value: string) => void;
   toggleCollection: (id: string, available: string[]) => void;
+  /** Back to all of the notebook's sources; the keyword facets stay. */
+  clearCollections: () => void;
   reset: () => void;
 }
 
@@ -49,6 +53,8 @@ export const useNotebookFilterStore = create<NotebookFilterState>((set, get) => 
       return { keywordFilters: { ...state.keywordFilters, [field]: updated } };
     }),
 
+  selectOnlyValue: (field, value) => set({ keywordFilters: { [field]: [value] } }),
+
   toggleCollection: (id, available) =>
     set((state) => {
       const current = state.collectionIds ?? available;
@@ -59,23 +65,7 @@ export const useNotebookFilterStore = create<NotebookFilterState>((set, get) => 
       return { collectionIds: isAll ? null : updated };
     }),
 
+  clearCollections: () => set({ collectionIds: null }),
+
   reset: () => set({ keywordFilters: {}, collectionIds: null }),
 }));
-
-/**
- * The filters to send for `notebookId` — empty unless the stored selection
- * belongs to that notebook, so a stale selection can't leak into another one.
- */
-export function notebookFiltersFor(notebookId: string | undefined): {
-  keywordFilters: Record<string, string[]>;
-  collectionIds: string[] | null;
-} {
-  const state = useNotebookFilterStore.getState();
-  if (!notebookId || state.notebookId !== notebookId) {
-    return { keywordFilters: {}, collectionIds: null };
-  }
-  return {
-    keywordFilters: state.keywordFilters,
-    collectionIds: state.collectionIds,
-  };
-}

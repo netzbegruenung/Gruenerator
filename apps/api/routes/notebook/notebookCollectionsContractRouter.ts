@@ -16,6 +16,7 @@ import {
   NOTEBOOK_MAX_DOCUMENTS,
   notebookCollectionsContract,
   type LinkedDocRef,
+  type NotebookSourcePriority,
   type WolkeFolderRef,
   type WordpressSiteRef,
 } from '@gruenerator/contracts';
@@ -24,6 +25,9 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { isQdrantUnavailableError } from '../../database/services/QdrantService/operations/batchOperations.js';
+import { reindexDocument } from '../../services/document-services/DocumentProcessingService/reindex.js';
+import { isReindexable } from '../../services/document-services/DocumentProcessingService/reindexOrigin.js';
 import { getQdrantDocumentService } from '../../services/document-services/DocumentSearchService/index.js';
 import {
   getLikeCountsForEntities,
@@ -31,26 +35,37 @@ import {
   likeEntity,
   unlikeEntity,
 } from '../../services/entityLikes/EntityLikesService.js';
+import { extractLocaleFromRequest } from '../../services/localization/index.js';
+import { summarizeDocumentRows } from '../../services/notebook/corpusState.js';
+import { listGroupSharedNotebooksForUser } from '../../services/notebook/groupSharedNotebookListing.js';
+import { fetchDocumentMetadata } from '../../services/notebook/notebookSources.js';
+import { planNotebookVisibility } from '../../services/notebook/notebookVisibility.js';
+import { attachWolkeFolderToNotebook } from '../../services/notebook/notebookWolkeAttach.js';
+import { listPublicNotebooksForViewer } from '../../services/notebook/publicNotebookListing.js';
 import { createNotification } from '../../services/notifications/NotificationService.js';
 import { getUsageMap } from '../../services/usage/ItemUsageService.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
+import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { fromParam, type DocumentId, type NotebookId } from '../../utils/types/branded.js';
 
 import {
-  checkNotebookAccess,
+  readNotebookWithAccess,
   requireNotebookEdit,
   requireNotebookOwner,
   requireNotebookRead,
 } from './notebookAccess.js';
 
-import type { DocumentRecord, WolkeShareLink } from './types.js';
 import type { UserProfile } from '../../services/user/types.js';
+import type { DocumentRecord, WolkeShareLink } from './types.js';
 import type { Application, Request } from 'express';
 
 const log = createLogger('notebookCollectionsContractRouter');
+
+const AI_CONSENT_MISSING = 'Für die KI-Verarbeitung fehlt die Einwilligung nach Art. 9 DSGVO.';
+
 const notebookHelper = new NotebookQdrantHelper();
 
 /**
@@ -72,12 +87,11 @@ function getUserId(req: Request): string {
 
 /**
  * Resolve the calling user's locale for audience-filter decisions.
- * Falls back to 'de-DE' when the column is unset (matches the database
- * default in apps/api/database/schema/core.ts).
+ * Profile first; when the column is unset, the X-User-Locale header decides,
+ * then 'de-DE'.
  */
 function getUserLocale(req: Request): 'de-DE' | 'de-AT' {
-  const user = req.user as UserProfile | undefined;
-  return user?.locale === 'de-AT' ? 'de-AT' : 'de-DE';
+  return extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : 'de-DE';
 }
 
 // ── Helpers copied from collectionsController ──────────────────────────────
@@ -96,6 +110,7 @@ async function resolveWolkeLinksToDocuments(
       SELECT id, title, page_count, created_at, source_type, wolke_share_link_id
       FROM documents
       WHERE user_id = $1
+      AND deleted_at IS NULL
       AND source_type = 'wolke'
       AND wolke_share_link_id = ANY($2)
       AND status = 'completed'
@@ -151,6 +166,46 @@ type NotebookCollectionFromQdrantRaw = {
 };
 
 /**
+ * The notebook↔document links, whether or not the caller loaded them.
+ *
+ * Only the list getters (`getUserNotebookCollections`, `getNotebookCollectionsByIds`)
+ * attach `notebook_collection_documents`; `getNotebookCollection` and
+ * `getPublicNotebookCollections` hand back the bare payload, where the field is
+ * simply absent. Treating that absence as "no documents" made every
+ * single-notebook response report `document_count: 0` and an `empty` readiness
+ * — a fully indexed notebook greeted its owner with "hat noch keine Quellen".
+ *
+ * `undefined` means "not loaded" and is looked up one notebook at a time; an
+ * empty array means the caller already looked and found none, and is taken at
+ * face value. Callers enriching MANY collections must therefore pre-resolve in
+ * bulk (`getCollectionDocumentsForCollections`) rather than leave the field
+ * unset — otherwise this fallback fires once per notebook. listCollections
+ * gets the field for free from `getUserNotebookCollections`;
+ * listPublicCollections pre-loads it; only the single-notebook getCollection
+ * actually lands in the lookup below.
+ *
+ * `null` is the third answer: the lookup itself failed. The helper's own
+ * fallback is an empty array, which downstream reads as a notebook that HAS no
+ * sources — the same false "hat noch keine Quellen" the fix above removed, just
+ * triggered by a Qdrant outage instead of a missing field. Callers must not
+ * fold it back into `[]`.
+ */
+type DocumentLink = { document_id: string; priority?: NotebookSourcePriority | null };
+
+async function resolveCollectionDocumentLinks(collection: {
+  id: string;
+  notebook_collection_documents?: Array<DocumentLink>;
+}): Promise<Array<DocumentLink> | null> {
+  if (collection.notebook_collection_documents) return collection.notebook_collection_documents;
+  try {
+    return await notebookHelper.getCollectionDocuments(collection.id, { rethrow: true });
+  } catch {
+    // Already logged by the helper.
+    return null;
+  }
+}
+
+/**
  * Enrich a raw Qdrant notebook collection with the derived fields the API
  * contract response expects (documents, wolke_share_links, labels parsed
  * out of settings, etc.). Caller picks `accessSource` based on how the
@@ -163,16 +218,44 @@ async function enrichNotebookCollection(
   accessSource: 'owned' | 'shared' | 'authenticated'
 ) {
   const postgres = getPostgresInstance();
-  const documentIds = (collection.notebook_collection_documents || []).map(
-    (qcd) => qcd.document_id
-  );
+  const links = await resolveCollectionDocumentLinks(collection);
+  const documentIds = (links ?? []).map((qcd) => qcd.document_id);
+  const priorities = new Map((links ?? []).map((qcd) => [qcd.document_id, qcd.priority ?? null]));
 
   let documents: DocumentRecord[] = [];
+  let vectorCounts = new Map<string, number | null>();
   if (documentIds.length > 0) {
-    documents = await postgres.query<DocumentRecord>(
-      'SELECT id, title, page_count, created_at, source_type, wolke_share_link_id FROM documents WHERE id = ANY($1)',
-      [documentIds]
-    );
+    // `status` and the failure reason ride along so the editor can mark
+    // unreadable documents on open. `metadata` is read here but never returned:
+    // it also holds the on-disk filePath, which has no business leaving the
+    // server.
+    const rows = await fetchDocumentMetadata(postgres, documentIds);
+    // `vector_count` never reaches the client — it only feeds the readiness
+    // derivation below, where a `completed` document without vectors has to
+    // count as failed rather than ready.
+    vectorCounts = new Map(rows.map((row) => [row.id, row.vector_count ?? null]));
+    // The shared query reads more columns than this response carries (the
+    // chat's source list needs them). Pick the response fields explicitly, in
+    // their old order, so the wire shape stays exactly what it was.
+    documents = rows.map((row) => {
+      const meta = (
+        typeof row.metadata === 'string'
+          ? (JSON.parse(row.metadata) as Record<string, unknown>)
+          : ((row.metadata ?? {}) as Record<string, unknown>)
+      ) as { processing_error?: unknown };
+      return {
+        id: row.id,
+        title: row.title,
+        page_count: row.page_count,
+        created_at: row.created_at,
+        source_type: row.source_type,
+        wolke_share_link_id: row.wolke_share_link_id,
+        status: row.status,
+        processing_error: typeof meta.processing_error === 'string' ? meta.processing_error : null,
+        reindexable: isReindexable({ ...row, metadata: meta }),
+        priority: priorities.get(row.id) ?? null,
+      } as DocumentRecord & { processing_error: string | null; reindexable: boolean };
+    });
   }
 
   let wolke_share_links: WolkeShareLink[] = [];
@@ -196,10 +279,31 @@ async function enrichNotebookCollection(
     ? (settings.wordpress_sites as WordpressSiteRef[])
     : [];
 
+  // Readiness is derived, never stored: a persisted field would have to travel
+  // through updateNotebookCollection's read-modify-write and would drift the
+  // way document_count did. The rows are already loaded, so this costs nothing.
+  //
+  // A failed link lookup (`links === null`) yields null rather than a readiness
+  // computed over zero rows: the contract marks the field nullish precisely so
+  // "unknown" is sayable, and the client stays quiet instead of telling people
+  // their sources are gone.
+  const readiness = links
+    ? summarizeDocumentRows(
+        documents.map((doc) => ({
+          id: doc.id,
+          title: doc.title ?? null,
+          status: doc.status ?? 'completed',
+          vector_count: vectorCounts.get(doc.id) ?? null,
+        }))
+      )
+    : null;
+
   return {
     ...collection,
     documents,
     document_count: documents.length,
+    indexing_state: readiness?.state ?? null,
+    indexing_counts: readiness?.counts ?? null,
     selection_mode: collection.selection_mode || 'documents',
     wolke_share_links,
     has_wolke_sources: wolke_share_links.length > 0,
@@ -216,11 +320,72 @@ async function enrichNotebookCollection(
   };
 }
 
+/**
+ * The caller's "Eigene" list, as `listCollections` returns it. `/auth/init`
+ * seeds the web list cache from this too — a second enrichment there drifted
+ * (no `indexing_state`, no document `status`) under the same query key (#4146).
+ *
+ * Strictly the caller's OWN notebooks. Notebooks shared with the user — via a
+ * group (share_mode='groups') or link-readable (share_mode='authenticated') —
+ * are intentionally NOT listed. They stay reachable by direct link and, when
+ * is_public, via the public „Öffentlich" listing (listPublicCollections).
+ * Merging shared buckets in let another user's authenticated-shared notebook
+ * surface in everyone's "Eigene" list — a privacy leak. Access on direct URL is
+ * still governed by checkNotebookAccess, so this only changes discovery.
+ */
+export async function listOwnedNotebookCollections(userId: string) {
+  // The list getter attaches the document links, so enrichment costs one
+  // metadata query per notebook and no per-notebook link lookup.
+  const owned = (await notebookHelper.getUserNotebookCollections(
+    userId
+  )) as NotebookCollectionFromQdrantRaw[];
+
+  const transformedData = await Promise.all(
+    owned.map((collection) => enrichNotebookCollection(collection, 'owned'))
+  );
+
+  // Favourites-first: float most-recently/most-used notebooks to the top,
+  // never-used keep their incoming order.
+  const usageMap = await getUsageMap(userId, 'notebook');
+  return sortByUsage(transformedData, (c) => c.id, usageMap);
+}
+
 // ── Contract router ────────────────────────────────────────────────────────
 
 const s = initServer();
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * A notebook URL segment (UUID, or pretty slug whose 6-char tail is resolved
+ * via the payload index) → the collection, read once, if `userId` may read it.
+ * Anything else — a system-notebook slug, noise — is a 404.
+ */
+async function loadReadableCollection(input: string, userId: string | null) {
+  const notFound = { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
+  let collectionId: string | null = null;
+  let bySlug: Awaited<ReturnType<typeof notebookHelper.getNotebookCollectionBySlugSuffix>> = null;
+  if (UUID_RE.test(input)) {
+    collectionId = input;
+  } else {
+    const suffix = extractSlugSuffix(input);
+    if (suffix) {
+      bySlug = await notebookHelper.getNotebookCollectionBySlugSuffix(suffix);
+      collectionId = bySlug?.id ?? null;
+    }
+  }
+  if (!collectionId) return { ok: false as const, denied: notFound };
+
+  const { access, collection } = await readNotebookWithAccess(collectionId, userId, bySlug);
+  if (!access.exists || !collection) return { ok: false as const, denied: notFound };
+  if (!access.canRead) {
+    return {
+      ok: false as const,
+      denied: { status: 403 as const, body: { error: 'Keine Berechtigung' } },
+    };
+  }
+  return { ok: true as const, access, collection };
+}
 
 export const notebookCollectionsContractRouter = s.router(notebookCollectionsContract, {
   resolveCollection: async (args) => {
@@ -228,37 +393,9 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       const userId = getUserId(args.req);
       const input = args.params.slugOrId;
 
-      // UUID branch: legacy URL or direct ID — look up by canonical id.
-      // Slug branch: pretty URL, dig the 6-char tail out and resolve via the
-      // payload index. If neither matches, the user typed a system-notebook
-      // slug or pure noise; let the frontend resolver handle the not-found UI.
-      let collectionId: string | null = null;
-      if (UUID_RE.test(input)) {
-        collectionId = input;
-      } else {
-        const suffix = extractSlugSuffix(input);
-        if (suffix) {
-          const bySlug = await notebookHelper.getNotebookCollectionBySlugSuffix(suffix);
-          collectionId = bySlug?.id ?? null;
-        }
-      }
-
-      if (!collectionId) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
-
-      const access = await checkNotebookAccess(collectionId, userId);
-      if (!access.exists) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
-      if (!access.canRead) {
-        return { status: 403 as const, body: { error: 'Keine Berechtigung' } };
-      }
-
-      const collection = await notebookHelper.getNotebookCollection(collectionId);
-      if (!collection) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
+      const found = await loadReadableCollection(input, userId);
+      if (!found.ok) return found.denied;
+      const { collection } = found;
 
       return {
         status: 200 as const,
@@ -277,29 +414,7 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
 
   listCollections: async (args) => {
     try {
-      const userId = getUserId(args.req);
-
-      // Personal list is strictly the caller's OWN notebooks. Notebooks shared
-      // with the user — whether via a group (share_mode='groups') or as
-      // link-readable authenticated notebooks (share_mode='authenticated') — are
-      // intentionally NOT listed here. They stay reachable by direct link and,
-      // when is_public, via the public "Von der Basis" listing
-      // (listPublicCollections). Merging shared buckets into this list let
-      // another user's authenticated-shared notebook surface in everyone's
-      // "Eigene" list — a privacy leak. Access on direct URL is still governed
-      // by checkNotebookAccess, so this only changes discovery/listing.
-      const owned = (await notebookHelper.getUserNotebookCollections(
-        userId
-      )) as NotebookCollectionFromQdrantRaw[];
-
-      const transformedData = await Promise.all(
-        owned.map((collection) => enrichNotebookCollection(collection, 'owned'))
-      );
-
-      // Favourites-first: float most-recently/most-used notebooks to the top,
-      // never-used keep their incoming order.
-      const usageMap = await getUsageMap(userId, 'notebook');
-      const sortedData = sortByUsage(transformedData, (c) => c.id, usageMap);
+      const sortedData = await listOwnedNotebookCollections(getUserId(args.req));
 
       const totalWolkeFolders = sortedData.reduce((acc, c) => acc + c.wolke_folders.length, 0);
       log.debug(
@@ -313,6 +428,9 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       };
     } catch (error) {
       log.error('[notebookCollectionsContract.listCollections] Error:', error);
+      if (isQdrantUnavailableError(error)) {
+        return { status: 503 as const, body: { error: 'vector_store_unavailable' } };
+      }
       return { status: 500 as const, body: { error: 'Internal server error' } };
     }
   },
@@ -339,16 +457,26 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       };
 
       const postgres = getPostgresInstance();
-      // Audience-filter the public listing so a DE-targeted notebook never
-      // surfaces in an AT viewer's "Von der Basis" (and vice versa) — same
-      // exact-match rule the authenticated-share listing uses above.
+      // Selection (is_public + audience) is shared with the `notebooks` chat
+      // tool's scope='basis' — see services/notebook/publicNotebookListing.ts.
+      // Only the enrichment below is specific to this contract response.
       const viewerLocale = getUserLocale(args.req);
-      const collections = (
-        (await notebookHelper.getPublicNotebookCollections()) as NotebookCollectionFromQdrantRaw[]
-      ).filter((c) => c.audience === viewerLocale);
+      const collections = (await listPublicNotebooksForViewer(
+        viewerLocale
+      )) as NotebookCollectionFromQdrantRaw[];
 
       const likeCounts = await getLikeCountsForEntities(
         'notebook',
+        collections.map((c) => c.id)
+      );
+
+      // `getPublicNotebookCollections` returns the bare payload, so none of
+      // these carry their document links. Resolving them per entry would put
+      // one Qdrant scroll per listed notebook (up to 200) on every page load;
+      // one bulk scroll costs a round trip regardless of the page size.
+      // Notebooks with no links are absent from the map — `?? []` is the
+      // "looked up, found none" answer resolveCollectionDocumentLinks expects.
+      const linksByCollection = await notebookHelper.getCollectionDocumentsForCollections(
         collections.map((c) => c.id)
       );
 
@@ -357,25 +485,30 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
         ? await postgres.query<{
             id: string;
             display_name: string | null;
-            email: string | null;
-          }>('SELECT id::text AS id, display_name, email FROM profiles WHERE id::text = ANY($1)', [
+          }>('SELECT id::text AS id, display_name FROM profiles WHERE id::text = ANY($1)', [
             userIds,
           ])
         : [];
-      const nameByUserId = new Map(
-        profileRows.map((p) => [p.id, p.display_name ?? p.email?.split('@')[0] ?? null] as const)
-      );
+      const nameByUserId = new Map(profileRows.map((p) => [p.id, p.display_name] as const));
 
       const transformedData = await Promise.all(
         collections.map(async (collection) => {
-          const documentIds = (collection.notebook_collection_documents || []).map(
-            (qcd) => qcd.document_id
-          );
+          // The bulk pre-load always supplies an array here, so the lookup
+          // branch — and with it the null answer — is unreachable on this path.
+          const documentIds = (
+            (await resolveCollectionDocumentLinks({
+              ...collection,
+              notebook_collection_documents:
+                collection.notebook_collection_documents ??
+                linksByCollection.get(collection.id) ??
+                [],
+            })) ?? []
+          ).map((qcd) => qcd.document_id);
 
           let documents: DocumentRecord[] = [];
           if (documentIds.length > 0) {
             documents = await postgres.query<DocumentRecord>(
-              'SELECT id, title, page_count, created_at, source_type, wolke_share_link_id FROM documents WHERE id = ANY($1)',
+              'SELECT id, title, page_count, created_at, source_type, wolke_share_link_id FROM documents WHERE id = ANY($1) AND deleted_at IS NULL',
               [documentIds]
             );
           }
@@ -420,6 +553,25 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       };
     } catch (error) {
       log.error('[notebookCollectionsContract.listPublicCollections] Error:', error);
+      return { status: 500 as const, body: { error: 'Internal server error' } };
+    }
+  },
+
+  listSharedCollections: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const shared = await listGroupSharedNotebooksForUser(userId);
+      // getNotebookCollectionsByIds attaches the document links, so the
+      // enrichment below never falls into its per-notebook lookup.
+      const collections = await Promise.all(
+        shared.map(async (c) => ({
+          ...(await enrichNotebookCollection(c as NotebookCollectionFromQdrantRaw, 'shared')),
+          shared_via_groups: c.shared_via_groups,
+        }))
+      );
+      return { status: 200 as const, body: { success: true, collections } };
+    } catch (error) {
+      log.error('[notebookCollectionsContract.listSharedCollections] Error:', error);
       return { status: 500 as const, body: { error: 'Internal server error' } };
     }
   },
@@ -475,7 +627,7 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       // 'private' in storeNotebookCollection). A notebook can only be public
       // once it is share_mode='authenticated', which is set afterwards via the
       // share modal (PUT /share). Creating straight to is_public=true would
-      // mint an orphan — listed in "Von der Basis" but access-denied for
+      // mint an orphan — listed in „Öffentlich" but access-denied for
       // non-owners — the same invariant setShareMode enforces when stepping
       // share_mode down. So reject is_public at create time.
       if (is_public === true) {
@@ -520,15 +672,10 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
           };
         }
       } else {
-        if (document_ids.length === 0) {
-          return {
-            status: 400 as const,
-            body: { error: 'At least one document must be selected' },
-          };
-        }
-
+        // Ein leeres Notebook ist erlaubt: der Hub legt es beim Klick auf
+        // „Neu" an, die Quellen kommen danach über addDocuments/attachWolke.
         const userDocuments = (await postgres.query(
-          'SELECT id FROM documents WHERE user_id = $1 AND id = ANY($2)',
+          'SELECT id FROM documents WHERE user_id = $1 AND id = ANY($2) AND deleted_at IS NULL',
           [userId, document_ids]
         )) as Array<{ id: string }>;
 
@@ -570,7 +717,9 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       const collectionId = result.collection_id;
 
       try {
-        await notebookHelper.addDocumentsToCollection(collectionId, allDocumentIds, userId);
+        if (allDocumentIds.length > 0) {
+          await notebookHelper.addDocumentsToCollection(collectionId, allDocumentIds, userId);
+        }
       } catch (docError) {
         log.error(
           '[notebookCollectionsContract.createCollection] Error adding documents:',
@@ -587,6 +736,9 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
           collection: {
             id: collectionId,
             ...collectionData,
+            // Minted inside storeNotebookCollection — without passing it back the
+            // client has no slug and falls back to the raw UUID URL.
+            slug_suffix: result.slug_suffix,
             document_count: allDocumentIds.length,
             documents_from_wolke: selection_mode === 'wolke' ? wolkeDocuments.length : 0,
             wolke_share_links: selection_mode === 'wolke' ? wolke_share_link_ids : [],
@@ -643,15 +795,6 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
         };
       }
 
-      if (is_public === true && !public_ownership) {
-        return {
-          status: 400 as const,
-          body: {
-            error: 'public_ownership is required when is_public is true (owner | public_data)',
-          },
-        };
-      }
-
       const guard = await requireNotebookEdit(collectionId, userId);
       if (guard) return guard;
 
@@ -661,6 +804,17 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       }
 
       const isOwner = existingCollection.user_id === userId;
+      // Keep legacy metadata/full-sync clients on the same listing rules as
+      // the sharing routes, and validate before any metadata or document write.
+      const visibilityPlan = planNotebookVisibility(
+        existingCollection,
+        isOwner && typeof is_public === 'boolean'
+          ? { is_public, public_ownership: public_ownership ?? null }
+          : {}
+      );
+      if (!visibilityPlan.ok) {
+        return { status: 400 as const, body: { error: visibilityPlan.error } };
+      }
 
       let allDocumentIds: string[] = [];
       let wolkeDocuments: DocumentRecord[] = [];
@@ -694,15 +848,8 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
           };
         }
       } else if (documentsProvided) {
-        if (document_ids.length === 0) {
-          return {
-            status: 400 as const,
-            body: { error: 'At least one document must be selected' },
-          };
-        }
-
         const userDocuments = (await postgres.query(
-          'SELECT id FROM documents WHERE user_id = $1 AND id = ANY($2)',
+          'SELECT id FROM documents WHERE user_id = $1 AND id = ANY($2) AND deleted_at IS NULL',
           [userId, document_ids]
         )) as Array<{ id: string }>;
 
@@ -774,10 +921,7 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
         updateData.remove_missing_on_sync = false;
       }
 
-      if (isOwner && typeof is_public === 'boolean') {
-        updateData.is_public = is_public;
-        updateData.public_ownership = is_public ? (public_ownership ?? null) : null;
-      }
+      Object.assign(updateData, visibilityPlan.updates);
 
       await notebookHelper.updateNotebookCollection(collectionId, updateData);
 
@@ -789,7 +933,16 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
           await notebookHelper.removeDocumentsFromCollection(collectionId, existingDocIds);
         }
 
-        await notebookHelper.addDocumentsToCollection(collectionId, allDocumentIds, userId);
+        if (allDocumentIds.length > 0) {
+          await notebookHelper.addDocumentsToCollection(collectionId, allDocumentIds, userId);
+          // Löschen und Neuanlegen wirft die Prioritäten weg; was bleibt, bekommt sie zurück.
+          const kept = new Set(allDocumentIds);
+          for (const doc of existingDocuments) {
+            if (doc.priority && kept.has(doc.document_id)) {
+              await notebookHelper.setDocumentPriority(collectionId, doc.document_id, doc.priority);
+            }
+          }
+        }
       }
 
       return {
@@ -994,7 +1147,13 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       const guard = await requireNotebookOwner(collectionId, userId);
       if (guard) return guard;
 
-      await notebookHelper.deleteNotebookCollection(collectionId);
+      const result = await notebookHelper.trashNotebookCollection(collectionId);
+      if (result === 'not_found') {
+        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
+      }
+      if (result === 'forbidden') {
+        return { status: 403 as const, body: { error: 'Nur Eigentümer*in erlaubt' } };
+      }
 
       return {
         status: 200 as const,
@@ -1037,6 +1196,157 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
     }
   },
 
+  setDocumentPriority: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const collectionId = fromParam<NotebookId>(args.params.id);
+      const documentId = fromParam<DocumentId>(args.params.documentId);
+
+      const guard = await requireNotebookEdit(collectionId, userId);
+      if (guard) return guard;
+
+      if (!(await notebookHelper.isDocumentInCollection(collectionId, documentId))) {
+        return { status: 404 as const, body: { error: 'Document not in this notebook' } };
+      }
+
+      await notebookHelper.setDocumentPriority(collectionId, documentId, args.body.priority);
+      return { status: 200 as const, body: { success: true, message: 'Priority updated' } };
+    } catch (error) {
+      log.error('[notebookCollectionsContract.setDocumentPriority] Error:', error);
+      return { status: 500 as const, body: { error: 'Internal server error' } };
+    }
+  },
+
+  addDocuments: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const collectionId = fromParam<NotebookId>(args.params.id);
+      const { document_ids, linked_docs } = args.body;
+
+      const guard = await requireNotebookEdit(collectionId, userId);
+      if (guard) return guard;
+
+      const collection = await notebookHelper.getNotebookCollection(collectionId);
+      if (!collection) {
+        return { status: 404 as const, body: { error: 'Notebook collection not found' } };
+      }
+
+      const requested = [...new Set(document_ids)];
+      const owned = (await getPostgresInstance().query(
+        'SELECT id FROM documents WHERE user_id = $1 AND id = ANY($2) AND deleted_at IS NULL',
+        [userId, requested]
+      )) as Array<{ id: string }>;
+      if (owned.length !== requested.length) {
+        return { status: 403 as const, body: { error: 'Access denied to one or more documents' } };
+      }
+
+      const existing = new Set(
+        (await notebookHelper.getCollectionDocuments(collectionId)).map((d) => d.document_id)
+      );
+      const toAdd = requested.filter((id) => !existing.has(id));
+      if (existing.size + toAdd.length > NOTEBOOK_MAX_DOCUMENTS) {
+        return {
+          status: 400 as const,
+          body: { error: `A notebook can contain at most ${NOTEBOOK_MAX_DOCUMENTS} documents` },
+        };
+      }
+      if (toAdd.length > 0) {
+        await notebookHelper.addDocumentsToCollection(collectionId, toAdd, userId);
+      }
+
+      const documentCount = existing.size + toAdd.length;
+      const update: Record<string, unknown> = { document_count: documentCount };
+      if (linked_docs && linked_docs.length > 0) {
+        const settings = { ...((collection.settings as Record<string, unknown>) || {}) };
+        const current = Array.isArray(settings.linked_docs)
+          ? (settings.linked_docs as LinkedDocRef[])
+          : [];
+        const incoming = new Map(linked_docs.map((d) => [d.docId, d]));
+        settings.linked_docs = [
+          ...current.filter((d) => !incoming.has(d.docId)),
+          ...incoming.values(),
+        ];
+        update.settings = settings;
+      }
+      await notebookHelper.updateNotebookCollection(collectionId, update);
+
+      return {
+        status: 200 as const,
+        body: { success: true as const, added: toAdd.length, document_count: documentCount },
+      };
+    } catch (error) {
+      log.error('[notebookCollectionsContract.addDocuments] Error:', error);
+      return { status: 500 as const, body: { error: 'Internal server error' } };
+    }
+  },
+
+  attachWolke: async (args) => {
+    const userId = getUserId(args.req);
+    const collectionId = fromParam<NotebookId>(args.params.id);
+
+    const guard = await requireNotebookEdit(collectionId, userId);
+    if (guard) return guard;
+
+    const body = args.body;
+    let shareLinkId: string;
+    let folderPath: string;
+    try {
+      if ('url' in body) {
+        shareLinkId = (await NextcloudShareManager.findOrSaveShareLink(userId, body.url)).id;
+        folderPath = '/';
+      } else {
+        shareLinkId = body.shareLinkId;
+        folderPath = body.folderPath;
+      }
+    } catch {
+      return {
+        status: 400 as const,
+        body: { error: 'Das sieht nicht nach einem Nextcloud-Freigabelink aus (…/s/…).' },
+      };
+    }
+
+    try {
+      const result = await attachWolkeFolderToNotebook({
+        userId,
+        collectionId,
+        shareLinkId,
+        folderPath,
+        includeSubfolders: body.includeSubfolders,
+      });
+      return { status: 200 as const, body: { success: true as const, shareLinkId, ...result } };
+    } catch (error) {
+      log.error('[notebookCollectionsContract.attachWolke] Error:', error);
+      return { status: 500 as const, body: { error: toUserFacingMessage(error) } };
+    }
+  },
+
+  reindexDocument: async (args) => {
+    try {
+      const userId = getUserId(args.req);
+      const collectionId = fromParam<NotebookId>(args.params.id);
+      const documentId = fromParam<DocumentId>(args.params.documentId);
+
+      const result = await reindexDocument(documentId, userId, { notebookId: collectionId });
+      switch (result.status) {
+        case 'not_found':
+          return { status: 404 as const, body: { error: 'Quelle nicht gefunden' } };
+        case 'forbidden':
+          return { status: 403 as const, body: { error: 'Keine Berechtigung' } };
+        case 'consent_missing':
+          return { status: 403 as const, body: { error: AI_CONSENT_MISSING } };
+        case 'queued':
+        case 'unavailable':
+          return {
+            status: 200 as const,
+            body: { success: true as const, status: result.status, message: result.message },
+          };
+      }
+    } catch (error) {
+      log.error('[notebookCollectionsContract.reindexDocument] Error:', error);
+      return { status: 500 as const, body: { error: 'Internal server error' } };
+    }
+  },
+
   listMyLikedCollections: async (args) => {
     try {
       const userId = getUserId(args.req);
@@ -1069,7 +1379,7 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
         createNotification({
           userId: collection.user_id,
           type: 'notebook_liked',
-          title: `${likerName} mag dein Notizbuch`,
+          title: `${likerName} mag dein Notebook`,
           body: collection.name ?? null,
           metadata: {
             notebookId: collectionId,
@@ -1121,35 +1431,10 @@ export const notebookCollectionsContractRouter = s.router(notebookCollectionsCon
       const userId = getUserId(args.req);
       const input = args.params.slugOrId;
 
-      let collectionId: string | null = null;
-      if (UUID_RE.test(input)) {
-        collectionId = input;
-      } else {
-        const suffix = extractSlugSuffix(input);
-        if (suffix) {
-          const bySlug = await notebookHelper.getNotebookCollectionBySlugSuffix(suffix);
-          collectionId = bySlug?.id ?? null;
-        }
-      }
-
-      if (!collectionId) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
-
-      const access = await checkNotebookAccess(collectionId, userId);
-      if (!access.exists) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
-      if (!access.canRead) {
-        return { status: 403 as const, body: { error: 'Keine Berechtigung' } };
-      }
-
-      const collection = (await notebookHelper.getNotebookCollection(
-        collectionId
-      )) as NotebookCollectionFromQdrantRaw | null;
-      if (!collection) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
+      const found = await loadReadableCollection(input, userId);
+      if (!found.ok) return found.denied;
+      const { access } = found;
+      const collection = found.collection as NotebookCollectionFromQdrantRaw;
 
       const accessSource: 'owned' | 'shared' | 'authenticated' = access.isOwner
         ? 'owned'

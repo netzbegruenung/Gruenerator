@@ -4,7 +4,11 @@
   "private": true,
   "type": "module",
   "sideEffects": [
-    "**/*.css"
+    "**/*.css",
+    "./src/index.ts",
+    "./src/templates/registry.ts",
+    "./src/whiteboard/registerWhiteboard.ts",
+    "./src/components/CanvasEditor/grueneratorEditorShell.tsx"
   ],
   "main": "./src/index.ts",
   "types": "./src/index.ts",
@@ -25,52 +29,127 @@
       "require": "./src/formats/index.ts",
       "types": "./src/formats/index.ts"
     },
-    "./configs/*": "./src/configs/*"
+    "./composer": {
+      "import": "./src/composer/index.ts",
+      "require": "./src/composer/index.ts",
+      "types": "./src/composer/index.ts"
+    },
+    "./configs/*": "./src/configs/*",
+    "./slides": {
+      "import": "./src/slides/slideLayouts.ts",
+      "require": "./src/slides/slideLayouts.ts",
+      "types": "./src/slides/slideLayouts.ts"
+    },
+    "./zip": {
+      "import": "./src/utils/zipPageImages.ts",
+      "require": "./src/utils/zipPageImages.ts",
+      "types": "./src/utils/zipPageImages.ts"
+    },
+    "./pixelHitArea": {
+      "import": "./src/utils/pixelHitArea.ts",
+      "require": "./src/utils/pixelHitArea.ts",
+      "types": "./src/utils/pixelHitArea.ts"
+    },
+    "./stickerElements": {
+      "import": "./src/utils/stickerElements.ts",
+      "require": "./src/utils/stickerElements.ts",
+      "types": "./src/utils/stickerElements.ts"
+    },
+    "./grueneAssetCatalog": {
+      "import": "./src/brand/grueneAssetCatalog.ts",
+      "require": "./src/brand/grueneAssetCatalog.ts",
+      "types": "./src/brand/grueneAssetCatalog.ts"
+    },
+    "./grueneBrandPacks": {
+      "import": "./src/brand/grueneBrandPacks.ts",
+      "require": "./src/brand/grueneBrandPacks.ts",
+      "types": "./src/brand/grueneBrandPacks.ts"
+    },
+    "./grueneFormats": {
+      "import": "./src/brand/grueneFormats.ts",
+      "require": "./src/brand/grueneFormats.ts",
+      "types": "./src/brand/grueneFormats.ts"
+    },
+    "./grueneHostSeams": {
+      "import": "./src/brand/grueneHostSeams.ts",
+      "require": "./src/brand/grueneHostSeams.ts",
+      "types": "./src/brand/grueneHostSeams.ts"
+    },
+    "./profilbildStickers": {
+      "import": "./src/utils/profilbildStickerInstances.ts",
+      "require": "./src/utils/profilbildStickerInstances.ts",
+      "types": "./src/utils/profilbildStickerInstances.ts"
+    },
+    "./whiteboard": {
+      "import": "./src/whiteboard/WhiteboardEditor.tsx",
+      "require": "./src/whiteboard/WhiteboardEditor.tsx",
+      "types": "./src/whiteboard/WhiteboardEditor.tsx"
+    },
+    "./skeleton": {
+      "import": "./src/skeleton.ts",
+      "require": "./src/skeleton.ts",
+      "types": "./src/skeleton.ts"
+    },
+    "./config-loader": {
+      "import": "./src/templates/builtinConfigLoader.ts",
+      "require": "./src/templates/builtinConfigLoader.ts",
+      "types": "./src/templates/builtinConfigLoader.ts"
+    }
   },
   "scripts": {
     "build:css": "tailwindcss -i ./src/styles/tailwind-input.css -o ./dist/styles/canvas-editor-bundle.css --minify",
     "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
     "test": "vitest run"
   },
   "dependencies": {
-    "@gruenerator/collab": "workspace:*",
+    "@cantoo/pdf-lib": "^2.11.1",
+    "@ggraphic/core": "0.1.0-alpha.9",
+    "@ggraphic/editor": "0.1.0-alpha.40",
+    "@ggraphic/schema": "0.1.0-alpha.7",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/shared": "workspace:*",
     "@gruenerator/ui": "workspace:*",
-    "@hocuspocus/provider": "^4.4.0",
-    "@iconify-json/bi": "^1.2.7",
-    "@iconify-json/flowbite": "^1.2.7",
-    "@iconify-json/heroicons": "^1.2.3",
-    "@iconify-json/iconoir": "^1.2.11",
-    "@iconify-json/lucide": "^1.2.120",
-    "@iconify-json/ri": "^1.2.10",
-    "@iconify-json/tabler": "^1.2.35",
-    "@iconify/react": "^6.0.2",
-    "@iconify/utils": "^3.1.4",
-    "@tanstack/react-query": "^5.101.4",
-    "clsx": "^2.1.1",
-    "immer": "^11.1.15",
-    "konva": "^10.3.0",
-    "pptxgenjs": "^4.0.1",
+    "@hocuspocus/provider": "^4.11.0",
+    "@iconify-json/tabler": "^1.2.53",
+    "@iconify/react": "^6.0.5",
+    "@tanstack/react-query": "^5.108.9",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-document": "^3.35.3",
+    "@tiptap/extension-paragraph": "^3.35.3",
+    "@tiptap/extension-text": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "fflate": "^0.8.4",
+    "immer": "^11.2.15",
+    "konva": "^10.14.0",
     "qrcode.react": "^4.2.0",
-    "radix-ui": "^1.6.6",
     "react-icons": "^5.7.0",
-    "react-konva": "^19.2.5",
-    "recharts": "3.10.1",
-    "tailwind-merge": "^3.6.0",
+    "react-konva": "^19.3.2",
+    "recharts": "3.11.3",
     "use-image": "^1.1.4",
-    "yjs": "^13.6.31",
-    "zustand": "^5.0.14"
+    "uuid": "^14.0.3",
+    "yjs": "^13.6.33",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
-    "@tailwindcss/cli": "^4.3.2",
-    "@types/react": "19.2.17",
-    "@types/react-dom": "^19.2.3",
+    "@gruenerator/eslint-config": "workspace:*",
+    "@napi-rs/canvas": "^1.2.1",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@tailwindcss/cli": "^4.3.5",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.15",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "eslint": "^9.39.5",
+    "jsdom": "31.3.0",
     "typescript": "^6.0.3",
-    "vitest": "^4.1.10"
+    "vitest": "^5.1.2",
+    "vitest-axe": "^0.1.0"
   },
   "peerDependencies": {
-    "@tanstack/react-query": "^5.0.0",
+    "@tanstack/react-query": "^5.104.1",
     "react": "^19.0.0",
     "react-dom": "^19.0.0"
   }

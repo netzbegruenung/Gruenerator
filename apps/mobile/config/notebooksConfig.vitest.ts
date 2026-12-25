@@ -1,12 +1,14 @@
-import { DEFAULT_INSTANCE_ID } from '@gruenerator/shared/instances';
 import { NOTEBOOK_REGISTRY, isNotebookOfferedIn } from '@gruenerator/shared/notebooks';
+import { findNamedRegion, parseResearchIntent } from '@gruenerator/shared/utils';
 import { describe, expect, it } from 'vitest';
 
+import { CURRENT_INSTANCE } from './instance';
 import {
   getMobileNotebooksByCategory,
   getNotebookConfig,
   getNotebookConfigByNotebookId,
   getResearchCollectionIds,
+  getResearchRegions,
   getVisibleNotebooks,
   HIDDEN_NOTEBOOK_IDS,
   MOBILE_SYSTEM_NOTEBOOKS,
@@ -20,9 +22,9 @@ import {
  */
 
 describe('MOBILE_SYSTEM_NOTEBOOKS', () => {
-  it('excludes notebooks the default instance does not offer', () => {
+  it('excludes notebooks this instance does not offer', () => {
     const excluded = NOTEBOOK_REGISTRY.filter(
-      (nb) => !isNotebookOfferedIn(nb.id, DEFAULT_INSTANCE_ID)
+      (nb) => !isNotebookOfferedIn(nb.id, CURRENT_INSTANCE)
     );
     const ids = MOBILE_SYSTEM_NOTEBOOKS.map((nb) => nb.id);
 
@@ -57,7 +59,7 @@ describe('getVisibleNotebooks', () => {
 
   it('shows notebooks marked for all audiences to both locales', () => {
     const shared = NOTEBOOK_REGISTRY.filter(
-      (nb) => (nb.audience ?? 'all') === 'all' && isNotebookOfferedIn(nb.id, DEFAULT_INSTANCE_ID)
+      (nb) => (nb.audience ?? 'all') === 'all' && isNotebookOfferedIn(nb.id, CURRENT_INSTANCE)
     ).filter((nb) => !HIDDEN_NOTEBOOK_IDS.includes(nb.id));
 
     const de = getVisibleNotebooks('de-DE').map((nb) => nb.id);
@@ -146,5 +148,28 @@ describe('getNotebookConfig', () => {
     // Unlike getNotebookConfigByNotebookId, this one is a "give me something
     // renderable" accessor and deliberately never returns null.
     expect(getNotebookConfig('nope').id).toBe('gruenerator');
+  });
+});
+
+describe('getResearchRegions', () => {
+  const regions = getResearchRegions('de-DE');
+
+  it('never offers the aggregate as a region', () => {
+    expect(regions.map((r) => r.notebookId)).not.toContain('gruenerator-notebook');
+  });
+
+  it('scopes a named Landesverband to its system collection', () => {
+    const parsed = parseResearchIntent('was hat berlin seit 2023 zu klima beschlossen', {
+      regions,
+      filterFields: {},
+    });
+    expect(parsed.collectionIds).toEqual(getResearchCollectionIds('berlin-notebook'));
+    expect(parsed.matched.region).toBe('Berlin');
+  });
+
+  it('knows the registry aliases, not just titles', () => {
+    expect(findNamedRegion('Was plant MV zur Windkraft?', regions)?.notebookId).toBe(
+      'mecklenburg-vorpommern-notebook'
+    );
   });
 });

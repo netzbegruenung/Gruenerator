@@ -51,7 +51,7 @@ async function getMembershipsForUserInGroups(
     `SELECT gm.role, (g.created_by = gm.user_id) AS is_creator
        FROM group_memberships gm
        INNER JOIN groups g ON g.id = gm.group_id
-       WHERE gm.user_id = $1 AND gm.group_id = ANY($2)`,
+       WHERE gm.user_id = $1 AND gm.group_id = ANY($2) AND g.deleted_at IS NULL`,
     [userId, groupIds]
   )) as MembershipRow[];
 }
@@ -79,9 +79,33 @@ export async function checkNotebookAccess(
   notebookId: string,
   userId: string | null
 ): Promise<NotebookAccess> {
-  const collection = await helper.getNotebookCollection(notebookId);
-  if (!collection) return DENIED;
+  return (await readNotebookWithAccess(notebookId, userId)).access;
+}
 
+type StoredNotebook = NonNullable<
+  Awaited<ReturnType<NotebookQdrantHelper['getNotebookCollection']>>
+>;
+
+/**
+ * `checkNotebookAccess` plus the collection it had to read anyway — for
+ * handlers that go on to use it. `preloaded` skips the read when the caller
+ * already holds the row (a slug lookup returns the full collection).
+ */
+export async function readNotebookWithAccess(
+  notebookId: string,
+  userId: string | null,
+  preloaded: StoredNotebook | null = null
+): Promise<{ access: NotebookAccess; collection: StoredNotebook | null }> {
+  const collection = preloaded ?? (await helper.getNotebookCollection(notebookId));
+  if (!collection) return { access: DENIED, collection: null };
+  return { access: await accessFor(collection, notebookId, userId), collection };
+}
+
+async function accessFor(
+  collection: StoredNotebook,
+  notebookId: string,
+  userId: string | null
+): Promise<NotebookAccess> {
   const isOwner = userId !== null && collection.user_id === userId;
   if (isOwner) {
     return { exists: true, isOwner: true, canRead: true, canEdit: true };
@@ -90,12 +114,15 @@ export async function checkNotebookAccess(
   const shareMode = collection.share_mode;
   const editPolicy = collection.edit_policy;
 
-  if (shareMode === 'authenticated') {
+  // A notebook a report removed stays with its owner and its projects; the
+  // open door for every logged-in user closes, as for user agents.
+  const removed = collection.moderation === 'removed';
+  if (shareMode === 'authenticated' && !removed) {
     if (!userId) return { exists: true, isOwner: false, canRead: false, canEdit: false };
     return { exists: true, isOwner: false, canRead: true, canEdit: false };
   }
 
-  if (shareMode === 'groups') {
+  if (shareMode === 'groups' || shareMode === 'authenticated') {
     if (!userId) return { exists: true, isOwner: false, canRead: false, canEdit: false };
     const sharedGroupIds = await getSharedGroupIds(notebookId);
     if (sharedGroupIds.length === 0) {

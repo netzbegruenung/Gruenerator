@@ -4,18 +4,30 @@
    that move. Sorted alphabetically (after `@gruenerator/*`) the factory blows up
    with "Cannot read properties of undefined (reading 'jest')". */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { confirmChatAction } from '@gruenerator/chat';
+import { useConfirmActionStore } from '@gruenerator/chat';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { ActivityIndicator } from 'react-native';
 
 import { lightTheme } from '../../theme/colors';
 
-import { ConfirmActionCard } from './ConfirmActionCard';
+import { ConfirmActionList } from './ConfirmActionCard';
 
 import type { ConfirmActionData, ConfirmActionOutcome } from '@gruenerator/chat';
+import { hostsOfType } from '../../test/hostElements';
+import { confirmChatAction } from '../../../../packages/chat/src/lib/confirmAction';
 
-jest.mock('@gruenerator/chat', () => ({ confirmChatAction: jest.fn() }));
+// The card state lives in the shared store (one entry per actionId). The test
+// runs the real store and replaces only the POST it calls; the whole package
+// would pull the chat runtime into jest.
+jest.mock('../../../../packages/chat/src/lib/confirmAction', () => ({
+  confirmChatAction: jest.fn(),
+}));
+const mockRequestFriendVisitNow = jest.fn();
+jest.mock('@gruenerator/chat', () => ({
+  ...jest.requireActual<object>('../../../../packages/chat/src/stores/confirmActionStore'),
+  requestFriendVisitNow: () => mockRequestFriendVisitNow(),
+}));
 
 const mockConfirm = confirmChatAction as jest.MockedFunction<typeof confirmChatAction>;
 
@@ -38,8 +50,18 @@ const ACTION: ConfirmActionData = {
   threadId: 't1',
 };
 
-const renderCard = (action: ConfirmActionData = ACTION) =>
-  render(<ConfirmActionCard action={action} theme={lightTheme} />);
+// Die Karte invalidiert nach einem bestätigten `create_group`/`join_group` die
+// Projektliste und braucht dafür denselben QueryClient, den `app/_layout.tsx`
+// um die App legt.
+const renderCards = async (actions: ConfirmActionData[]) =>
+  await render(
+    <QueryClientProvider
+      client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}
+    >
+      <ConfirmActionList actions={actions} theme={lightTheme} />
+    </QueryClientProvider>
+  );
+const renderCard = async (action: ConfirmActionData = ACTION) => await renderCards([action]);
 
 /**
  * Settle the confirmChatAction promise and let React commit the state it sets.
@@ -69,11 +91,12 @@ beforeEach(() => {
   // queues an outcome without consuming it would then hand that outcome to the
   // next test, and the failure would surface several tests later.
   jest.resetAllMocks();
+  useConfirmActionStore.setState({ cards: {} });
 });
 
 describe('idle state', () => {
-  it('renders the title, description, metadata and both labels', () => {
-    renderCard();
+  it('renders the title, description, metadata and both labels', async () => {
+    await renderCard();
 
     expect(screen.getByText('Als Dokument speichern')).toBeTruthy();
     expect(screen.getByText('Der Text wird in deinen Dokumenten abgelegt.')).toBeTruthy();
@@ -82,14 +105,14 @@ describe('idle state', () => {
     expect(screen.getByText('Abbrechen')).toBeTruthy();
   });
 
-  it('omits the description when there is none', () => {
-    renderCard({ ...ACTION, description: '' });
+  it('omits the description when there is none', async () => {
+    await renderCard({ ...ACTION, description: '' });
 
     expect(screen.queryByText('Der Text wird in deinen Dokumenten abgelegt.')).toBeNull();
   });
 
-  it('renders without a metadata row when metadata is empty', () => {
-    renderCard({ ...ACTION, metadata: [] });
+  it('renders without a metadata row when metadata is empty', async () => {
+    await renderCard({ ...ACTION, metadata: [] });
 
     expect(screen.queryByText('Kampagnenplan')).toBeNull();
     expect(screen.getByText('Als Dokument speichern')).toBeTruthy();
@@ -102,17 +125,17 @@ describe('idle state', () => {
     'share_doc',
     'create_group',
     'join_group',
-  ] as const)('renders every action type without a missing-icon crash: %s', (type) => {
-    expect(() => renderCard({ ...ACTION, type })).not.toThrow();
+  ] as const)('renders every action type without a missing-icon crash: %s', async (type) => {
+    await expect(renderCard({ ...ACTION, type })).resolves.not.toThrow();
   });
 });
 
 describe('confirming', () => {
   it('posts confirmed=true and shows the title as a badge', async () => {
     mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: null });
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
 
     await settle();
 
@@ -123,41 +146,81 @@ describe('confirming', () => {
 
   it('offers "Dokument öffnen" only when the result URL resolves to a document', async () => {
     mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/document/abc123' });
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
 
     expect(await screen.findByText('Dokument öffnen')).toBeTruthy();
   });
 
-  it('offers no open link when the result URL is not a document route', async () => {
+  it('opens a project result in the projects screen', async () => {
     mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/gruppen/42' });
-    renderCard();
+    await renderCard({ ...ACTION, type: 'share_notebook' });
 
-    fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(await screen.findByText('Projekt öffnen'));
 
-    await settle();
-
-    expect(screen.queryByText('Speichern')).toBeNull();
-    expect(screen.queryByText('Dokument öffnen')).toBeNull();
-    expect(screen.queryByText('Gruppe öffnen')).toBeNull();
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(focused)/projekte/[id]',
+      params: { id: '42' },
+    });
   });
 
-  it('labels the link per action type', async () => {
-    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/document/abc123' });
-    renderCard({ ...ACTION, type: 'modify_board' });
+  it('offers no link for a target that is neither native nor embeddable', async () => {
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/settings/wolke' });
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
+    await settle();
+
+    expect(screen.getByText('Als Dokument speichern')).toBeTruthy();
+    expect(screen.queryByText('Öffnen')).toBeNull();
+  });
+
+  it('opens an embeddable path in the web viewer', async () => {
+    mockConfirm.mockResolvedValueOnce({
+      status: 'confirmed',
+      url: '/notebooks/mein-notebook-a1b2c3',
+    });
+    await renderCard();
+
+    await fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(await screen.findByText('Notebook öffnen'));
+
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/notebooks/mein-notebook-a1b2c3' },
+    });
+  });
+
+  it('opens a created agent in the native agent detail', async () => {
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/agents/mein-agent-a1b2c3' });
+    await renderCard({ ...ACTION, type: 'create_user_agent' });
+
+    await fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(await screen.findByText('Agent öffnen'));
+
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(focused)/grueneratoren/agent/[slug]',
+      params: { slug: 'mein-agent-a1b2c3' },
+    });
+  });
+
+  it('labels the link per target', async () => {
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/boards/b1' });
+    await renderCard({ ...ACTION, type: 'modify_board' });
+
+    await fireEvent.press(screen.getByText('Speichern'));
 
     expect(await screen.findByText('Board öffnen')).toBeTruthy();
   });
 
   it('navigates to the doc editor with the extracted id', async () => {
     mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: '/office/abc123?tab=chat' });
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
-    fireEvent.press(await screen.findByText('Dokument öffnen'));
+    await fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(await screen.findByText('Dokument öffnen'));
 
     expect(router.push).toHaveBeenCalledWith({
       pathname: '/(fullscreen)/doc-editor',
@@ -169,9 +232,9 @@ describe('confirming', () => {
 describe('rejecting and expiry', () => {
   it('posts confirmed=false and shows "Abgebrochen"', async () => {
     mockConfirm.mockResolvedValueOnce({ status: 'rejected' });
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Abbrechen'));
+    await fireEvent.press(screen.getByText('Abbrechen'));
 
     expect(await screen.findByText('Abgebrochen')).toBeTruthy();
     expect(mockConfirm).toHaveBeenCalledWith(ACTION, false);
@@ -179,9 +242,9 @@ describe('rejecting and expiry', () => {
 
   it('shows "Aktion abgelaufen" when the backend reports expiry', async () => {
     mockConfirm.mockResolvedValueOnce({ status: 'expired' });
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
 
     expect(await screen.findByText('Aktion abgelaufen')).toBeTruthy();
   });
@@ -190,9 +253,9 @@ describe('rejecting and expiry', () => {
 describe('error state', () => {
   it('surfaces the backend message and offers a retry', async () => {
     mockConfirm.mockResolvedValueOnce({ status: 'error', message: 'Speichern fehlgeschlagen' });
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
 
     expect(await screen.findByText('Speichern fehlgeschlagen')).toBeTruthy();
     expect(screen.getByText('Erneut versuchen')).toBeTruthy();
@@ -200,46 +263,46 @@ describe('error state', () => {
 
   it('retry returns to idle and allows a second attempt', async () => {
     mockConfirm.mockResolvedValueOnce({ status: 'error', message: 'Netzwerkfehler' });
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
-    fireEvent.press(await screen.findByText('Erneut versuchen'));
+    await fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(await screen.findByText('Erneut versuchen'));
 
     expect(screen.getByText('Speichern')).toBeTruthy();
     expect(screen.queryByText('Netzwerkfehler')).toBeNull();
 
     mockConfirm.mockResolvedValueOnce({ status: 'confirmed', url: null });
-    fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
 
     await waitFor(() => expect(mockConfirm).toHaveBeenCalledTimes(2));
   });
 
   it('never shows a spinner and an error at the same time', async () => {
     const { resolve } = deferOutcome();
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
 
     // Mid-flight: spinner is up, no error text yet.
-    expect(screen.UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(1);
+    expect(hostsOfType('ActivityIndicator')).toHaveLength(1);
     expect(screen.queryByText('Netzwerkfehler')).toBeNull();
 
     resolve({ status: 'error', message: 'Netzwerkfehler' });
 
     // Settled: error is up, spinner is gone.
     expect(await screen.findByText('Netzwerkfehler')).toBeTruthy();
-    expect(screen.UNSAFE_queryAllByType(ActivityIndicator)).toHaveLength(0);
+    expect(hostsOfType('ActivityIndicator')).toHaveLength(0);
   });
 });
 
 describe('double submission', () => {
   it('ignores further presses while the request is in flight', async () => {
     const { resolve } = deferOutcome();
-    renderCard();
+    await renderCard();
 
-    fireEvent.press(screen.getByText('Speichern'));
-    fireEvent.press(screen.getByText('Speichern'));
-    fireEvent.press(screen.getByText('Abbrechen'));
+    await fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Speichern'));
+    await fireEvent.press(screen.getByText('Abbrechen'));
 
     expect(mockConfirm).toHaveBeenCalledTimes(1);
 
@@ -247,5 +310,49 @@ describe('double submission', () => {
     await settle();
 
     expect(screen.queryByText('Speichern')).toBeNull();
+  });
+});
+
+describe('several cards in one answer', () => {
+  // Live 10.12.2026: 13 board cards proposed, only the last one was visible.
+  const board = (n: number): ConfirmActionData => ({
+    ...ACTION,
+    actionId: `card-${n}`,
+    type: 'modify_board',
+    title: `Karte ${n}`,
+  });
+
+  it('renders every card and confirms all open ones in order', async () => {
+    mockConfirm.mockResolvedValue({ status: 'confirmed', url: '/boards/b1' });
+    await renderCards([board(1), board(2), board(3)]);
+
+    expect(screen.getAllByText('Speichern')).toHaveLength(3);
+    await fireEvent.press(screen.getByText('Alle bestätigen (3)'));
+    await settle();
+
+    expect(mockConfirm.mock.calls.map(([a, confirmed]) => [a.actionId, confirmed])).toEqual([
+      ['card-1', true],
+      ['card-2', true],
+      ['card-3', true],
+    ]);
+    expect(screen.getAllByText('Board öffnen')).toHaveLength(3);
+    expect(screen.queryByText(/Alle bestätigen/)).toBeNull();
+  });
+
+  it('shows no confirm-all button for a single card', async () => {
+    await renderCards([board(1)]);
+    expect(screen.queryByText(/Alle bestätigen/)).toBeNull();
+  });
+});
+
+describe('eine bestätigte Änderung an einem Friend', () => {
+  it('fragt ihn gleich nach seiner ersten Nachricht', async () => {
+    useConfirmActionStore.setState({ cards: {} });
+    mockRequestFriendVisitNow.mockClear();
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed' } as ConfirmActionOutcome);
+    await renderCard({ ...ACTION, actionId: 'a-friend', type: 'change_friend_settings' });
+    await fireEvent.press(screen.getByText('Speichern'));
+    await settle();
+    expect(mockRequestFriendVisitNow).toHaveBeenCalledTimes(1);
   });
 });

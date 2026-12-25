@@ -2,12 +2,14 @@
  * Template enrichment - fire-and-forget background pass run after a user
  * submits/edits a Vorlage (template).
  *
- * Two jobs, both best-effort (never throw to the caller):
- *   1. If the template has no description yet but has a preview image
+ * Three jobs, all best-effort (never throw to the caller):
+ *   1. Measure the thumbnail once (`metadata.thumbnail_size`) so the gallery
+ *      card can show the real aspect ratio — see thumbnailSize.ts.
+ *   2. If the template has no description yet but has a preview image
  *      (thumbnail_url, pulled from Canva), run the existing vision service to
  *      generate a German, gallery-oriented description and store it. The user's
  *      own text, if present, is never overwritten.
- *   2. Embed `title + description + tags` via Mistral and upsert a single point
+ *   3. Embed `title + description + tags` via Mistral and upsert a single point
  *      into the `user_templates` Qdrant collection for later semantic search.
  *
  * Triggered via `void enrichTemplate(id).catch(...)` from the template routers,
@@ -24,6 +26,8 @@ import {
 import { getQdrantInstance } from '../../database/services/QdrantService.js';
 import { createLogger } from '../../utils/logger.js';
 import { mistralEmbeddingService } from '../mistral/index.js';
+
+import { ensureThumbnailSize } from './thumbnailSize.js';
 
 const log = createLogger('templateEnrichment');
 
@@ -45,6 +49,7 @@ interface TemplateRow {
   status: string | null;
   is_private: boolean | null;
   tags: unknown;
+  metadata: unknown;
 }
 
 function toTags(value: unknown): string[] {
@@ -61,8 +66,8 @@ export async function enrichTemplate(templateId: string): Promise<void> {
     await postgres.ensureInitialized();
 
     const row = await postgres.queryOne<TemplateRow>(
-      `SELECT id, user_id, title, description, thumbnail_url, template_type, status, is_private, tags
-       FROM user_templates WHERE id = $1`,
+      `SELECT id, user_id, title, description, thumbnail_url, template_type, status, is_private, tags, metadata
+       FROM user_templates WHERE id = $1 AND deleted_at IS NULL`,
       [templateId],
       { table: 'user_templates' }
     );
@@ -70,6 +75,12 @@ export async function enrichTemplate(templateId: string): Promise<void> {
     if (!row) {
       log.warn(`Template ${templateId} not found for enrichment`);
       return;
+    }
+
+    try {
+      await ensureThumbnailSize(templateId, row.thumbnail_url, row.metadata);
+    } catch (error) {
+      log.warn(`Thumbnail measurement failed for template ${templateId}:`, error);
     }
 
     // Descriptions are now authored by the user (optionally via the on-demand
@@ -82,18 +93,24 @@ export async function enrichTemplate(templateId: string): Promise<void> {
     // Embedding + Qdrant upsert (skipped gracefully if Qdrant is down).
     const qdrant = getQdrantInstance();
     let indexed = false;
-    if (qdrant.isAvailableSync() && qdrant.client) {
+    if (qdrant.isAvailableSync()) {
       try {
         const embedText = `${title}\n\n${description ?? ''}\n\n${tags.join(', ')}`.trim();
         const embedding = await mistralEmbeddingService.generateEmbedding(embedText);
-        await indexUserTemplate(qdrant.client, COLLECTION_NAME, templateId, embedding, {
-          user_id: row.user_id,
-          template_type: row.template_type ?? 'template',
-          status: row.status ?? 'published',
-          is_private: row.is_private ?? false,
-          tags,
-          title,
-        });
+        await indexUserTemplate(
+          qdrant.writeClient(COLLECTION_NAME),
+          COLLECTION_NAME,
+          templateId,
+          embedding,
+          {
+            user_id: row.user_id,
+            template_type: row.template_type ?? 'template',
+            status: row.status ?? 'published',
+            is_private: row.is_private ?? false,
+            tags,
+            title,
+          }
+        );
         indexed = true;
       } catch (error) {
         log.warn(`Embedding/upsert failed for template ${templateId}:`, error);
@@ -137,11 +154,11 @@ export async function searchTemplates(query: string, limit = 15): Promise<Templa
   try {
     const trimmed = query.trim();
     const qdrant = getQdrantInstance();
-    if (!trimmed || !qdrant.isAvailableSync() || !qdrant.client) return [];
+    if (!trimmed || !qdrant.isAvailableSync()) return [];
 
     const queryEmbedding = await mistralEmbeddingService.generateEmbedding(trimmed);
-    const searchResult = await qdrant.client.search(COLLECTION_NAME, {
-      vector: queryEmbedding,
+    const searchResult = await qdrant.readClient(COLLECTION_NAME).query(COLLECTION_NAME, {
+      query: queryEmbedding,
       filter: {
         must: [
           { key: 'status', match: { value: 'published' } },
@@ -153,7 +170,7 @@ export async function searchTemplates(query: string, limit = 15): Promise<Templa
       with_payload: true,
     });
 
-    const hits = searchResult as unknown as Array<{
+    const hits = searchResult.points as unknown as Array<{
       score: number;
       payload?: { template_id?: string };
     }>;
@@ -174,7 +191,8 @@ export async function searchTemplates(query: string, limit = 15): Promise<Templa
     }>(
       `SELECT id, title, description, thumbnail_url, external_url
        FROM user_templates
-       WHERE status = 'published' AND is_private = false AND id = ANY($1)`,
+       WHERE status = 'published' AND is_private = false AND moderation = 'ok'
+         AND id = ANY($1) AND deleted_at IS NULL`,
       [ids],
       { table: 'user_templates' }
     );
@@ -196,16 +214,14 @@ export async function searchTemplates(query: string, limit = 15): Promise<Templa
   }
 }
 
-/**
- * Remove a template's vector from Qdrant. Best-effort.
- */
+/** Remove a purged template's point. Throws — the purge reports it as a side store. */
 export async function deleteTemplateVector(templateId: string): Promise<void> {
-  try {
-    const qdrant = getQdrantInstance();
-    if (qdrant.isAvailableSync() && qdrant.client) {
-      await deleteUserTemplateVectors(qdrant.client, COLLECTION_NAME, templateId);
-    }
-  } catch (error) {
-    log.warn(`Failed to delete vector for template ${templateId}:`, error);
+  const qdrant = getQdrantInstance();
+  if (qdrant.isAvailableSync()) {
+    await deleteUserTemplateVectors(
+      qdrant.writeClient(COLLECTION_NAME),
+      COLLECTION_NAME,
+      templateId
+    );
   }
 }

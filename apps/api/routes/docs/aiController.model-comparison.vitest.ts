@@ -147,11 +147,11 @@ interface ModelConfig {
   skip?: () => boolean;
 }
 
-function litellmProvider() {
+function cortecsProvider() {
   return createOpenAI({
-    baseURL: `${process.env.LITELLM_BASE_URL}/v1`,
-    apiKey: process.env.LITELLM_API_KEY || '',
-    name: 'litellm',
+    baseURL: process.env.CORTECS_BASE_URL || 'https://api.cortecs.ai/v1',
+    apiKey: process.env.CORTECS_API_KEY || '',
+    name: 'cortecs',
   });
 }
 
@@ -164,15 +164,17 @@ function regoloProvider() {
 }
 
 function mistralProvider() {
-  return createMistral({ apiKey: process.env.MISTRAL_API_KEY });
+  return createMistral({ apiKey: process.env.MISTRAL_API_KEY ?? '' });
 }
 
 const MODELS: ModelConfig[] = [
   {
-    name: 'GPT-OSS 120B (LiteLLM)',
-    provider: litellmProvider,
-    modelId: 'verdigado-pro',
-    skip: () => !process.env.LITELLM_BASE_URL || !process.env.LITELLM_API_KEY,
+    // War `verdigado-pro` (GPT-OSS 120B) am LiteLLM-Proxy, bis der am
+    // 29.08.2026 stillgelegt wurde — services/ai/litellmRetired.ts.
+    name: 'Mistral Small 3.2 24B (Cortecs)',
+    provider: cortecsProvider,
+    modelId: 'mistral-small-3.2-24b-instruct-2506',
+    skip: () => !process.env.CORTECS_API_KEY,
   },
   {
     name: 'Gemma 4 31B (Regolo)',
@@ -237,11 +239,11 @@ async function runModelTest(modelConfig: ModelConfig, prompt: string): Promise<T
       tools: {
         applyDocumentOperations: tool({
           description: 'Apply operations to the document',
-          parameters: jsonSchema(TOOL_SCHEMA),
+          inputSchema: jsonSchema(TOOL_SCHEMA),
         }),
       },
       toolChoice: 'required',
-      maxTokens: 2048,
+      maxOutputTokens: 2048,
       temperature: 0.3,
     });
 
@@ -277,7 +279,7 @@ async function runModelTest(modelConfig: ModelConfig, prompt: string): Promise<T
       error: null,
       latencyMs,
       tokens: result.usage
-        ? { input: result.usage.promptTokens, output: result.usage.completionTokens }
+        ? { input: result.usage.inputTokens ?? 0, output: result.usage.outputTokens ?? 0 }
         : null,
     };
   } catch (err) {

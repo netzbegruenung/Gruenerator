@@ -17,7 +17,8 @@
  * directly instead of the annotation-derived type.
  */
 
-import { resolveSkillMention } from '@gruenerator/shared/agents';
+import { resolveSharepicSizes } from '@gruenerator/contracts';
+import { LANDESVERBAENDE, resolveSkillMention } from '@gruenerator/shared/agents';
 
 import {
   isNotebookImplicitlySearchable,
@@ -30,6 +31,11 @@ import {
   getAgentForUser,
   getDefaultAgentId,
 } from '../../../routes/chat/agents/agentLoader.js';
+import {
+  applyAgentToolWhitelist,
+  shouldApplyAgentToolWhitelist,
+} from '../../../routes/chat/agents/agentToolWhitelist.js';
+import { recipePipelineAgentId } from '../../../routes/chat/agents/pipelines/index.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import type { ChatGraphInput, ChatGraphState, SearchIntent } from './types.js';
@@ -49,6 +55,19 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     throw new Error(`Agent not found: ${input.agentId}`);
   }
 
+  // A transfer recipe (Einfache/Leichte Sprache) brings its whole agent: its
+  // turn is a chain of steps with separate contexts (`pipelines/`), which no
+  // recipe text can express. Routing, model choice, persona and the chain all
+  // key on the agent identifier, so taking the agent over is what makes the
+  // pinned recipe behave exactly like the agent did. Same gate as the scoping
+  // below: an explicitly selected non-default agent always wins.
+  const pipelineAgentId = recipePipelineAgentId(agentId, input.activeSkillMention);
+  const pipelineAgent = pipelineAgentId ? await getAgent(pipelineAgentId) : undefined;
+  if (pipelineAgent) {
+    agentConfig = pipelineAgent;
+    log.info(`[ChatGraph] Rezept ${input.activeSkillMention} übernimmt Agent ${pipelineAgentId}`);
+  }
+
   // Skill mentions carry the identifier of their owning agent (e.g.
   // /presse-berlin → gruenerator-oeffentlichkeitsarbeit-berlin). On the
   // default agent, adopt that agent's scoping (defaultFilter +
@@ -56,6 +75,13 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
   // pinned to the matching Landesverband. The skill body carries the voice;
   // model, provider and systemRole of the active agent stay untouched, and an
   // explicitly selected non-default agent always wins.
+  //
+  // The recipe also brings its owner's notebooks: since 11/2026 recipes stand
+  // in front of their agents (LV recipes in #6005, the rest in #6122), and
+  // without them `@presse-bayern-partei` on the universal agent searched
+  // `deutschland` while the Bayern agent searched Bayern, and `@wahlpruefstein`
+  // lost the federal programme notebooks.
+  const scopeNotebookIds: string[] = [];
   if (input.activeSkillMention && agentId === getDefaultAgentId()) {
     const skillAgentId = resolveSkillMention(input.activeSkillMention);
     if (skillAgentId && skillAgentId !== agentConfig.identifier) {
@@ -72,8 +98,19 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
           `[ChatGraph] Skill ${input.activeSkillMention} adopted scoping from agent ${skillAgentId}`
         );
       }
+      if (skillAgent) scopeNotebookIds.push(...(skillAgent.defaultNotebookIds ?? []));
     }
   }
+
+  // The Landesverband the project is set up for (`groups.landesverband`) binds
+  // its notebook like an LV agent does — a project "für den LV Bayern" searches
+  // Bayern without an @. The example scope follows from the notebook
+  // (`resolveExamplesLvScope`'s collection fallback), the recipe variant from
+  // `preferredLvRecipeMention`.
+  const projectLv = input.projectLandesverband
+    ? LANDESVERBAENDE.find((lv) => lv.id === input.projectLandesverband)
+    : undefined;
+  if (projectLv) scopeNotebookIds.push(projectLv.notebookId);
 
   // [agent-trace] Prove what the backend actually resolved for this turn — the
   // running shared package can be stale (dist vs source), so log the resolved
@@ -95,7 +132,15 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
   // having asked, so they go through the implicit gate. A notebook this instance
   // hides therefore never becomes an ambient source — only an explicit @mention
   // (see `streamContext.ts`) can still reach it.
-  const agentNotebookIds = agentConfig.defaultNotebookIds ?? [];
+  // The notebooks shared into the thread's project are bound the same way as an
+  // agent's: same gate for system slugs, same access check for user notebooks.
+  const agentNotebookIds = [
+    ...new Set([
+      ...(agentConfig.defaultNotebookIds ?? []),
+      ...scopeNotebookIds,
+      ...(input.projectNotebookIds ?? []),
+    ]),
+  ];
   const defaultNotebookSlugs = [
     ...agentNotebookIds.filter(isNotebookImplicitlySearchable),
     ...(input.defaultNotebookId && isNotebookImplicitlySearchable(input.defaultNotebookId)
@@ -103,36 +148,54 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
       : []),
   ];
   const agentUserNotebookUuids = agentNotebookIds.filter(isUserNotebookId);
-  const agentNotebookDocumentIds =
+  const { documentIds: agentNotebookDocumentIds, documentNotebookIds: agentDocumentNotebookIds } =
     agentUserNotebookUuids.length > 0 && input.userId
-      ? (await resolveUserNotebookDocumentIds(input.userId, agentUserNotebookUuids)).documentIds
-      : [];
+      ? await resolveUserNotebookDocumentIds(input.userId, agentUserNotebookUuids)
+      : { documentIds: [], documentNotebookIds: {} };
+
+  // The request record carries the composer toggles; a user-created agent's
+  // `enabledTools` array narrows it here (explicit `false` per unchosen picker
+  // key — the gates read `!== false`). Computed AFTER the skill-mention block
+  // so it sees the final agentConfig. See agentToolWhitelist.ts / #3299.
+  const requestedTools = input.enabledTools || {
+    search: true,
+    web: true,
+    person: true,
+    examples: true,
+    research: true,
+    image: true,
+  };
+  const enabledTools = shouldApplyAgentToolWhitelist(agentConfig)
+    ? applyAgentToolWhitelist(agentConfig, requestedTools)
+    : requestedTools;
 
   return {
     // Input
     messages: input.messages,
     threadId: input.threadId || null,
     agentConfig,
-    enabledTools: input.enabledTools || {
-      search: true,
-      web: true,
-      person: true,
-      examples: true,
-      research: true,
-      image: true,
-    },
-    aiWorkerPool: input.aiWorkerPool,
+    enabledTools,
     userLocale: input.userLocale || 'de-DE',
     clientPlatform: input.clientPlatform || 'web',
+    visualBlocks: input.visualBlocks ?? [],
+    sharepicSizes: input.sharepicSizes ?? resolveSharepicSizes(null),
     lastToolContext: null,
 
     // Attachment context
     attachmentContext: input.attachmentContext || null,
+    turnMaterial: input.turnMaterial ?? [],
     imageAttachments: input.imageAttachments || [],
     threadAttachments: input.threadAttachments || [],
     hasTabularAttachment: input.hasTabularAttachment ?? false,
+    hasSheetFile: input.hasSheetFile ?? false,
+    cloudConnectionCount: input.cloudConnectionCount ?? 0,
+    atlassianConnections: input.atlassianConnections ?? { jira: false, confluence: false },
     pdfFormAttachments: input.pdfFormAttachments || [],
+    turnTabularTexts: input.turnTabularTexts ?? [],
     clientCanRunPython: input.clientCanRunPython ?? false,
+    clientCanUseTabularTool: input.clientCanUseTabularTool ?? false,
+    clientCanRenderSharepic: input.clientCanRenderSharepic ?? false,
+    computerUse: input.computerUse,
 
     // Notebook scoping
     notebookIds: input.notebookIds || [],
@@ -144,12 +207,14 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     defaultNotebookDocumentIds: [
       ...new Set([...(input.defaultNotebookDocumentIds ?? []), ...agentNotebookDocumentIds]),
     ],
+    documentNotebookIds: { ...agentDocumentNotebookIds, ...input.documentNotebookIds },
 
     // Document scoping (from @datei mentions)
     documentIds: input.documentIds || [],
 
     // Document chat scoping (from @dokumentchat multi-select)
     documentChatIds: input.documentChatIds || [],
+    documentChatLabels: input.documentChatLabels ?? {},
 
     // Board context (from @board mentions, populated by controller)
     boardIds: input.boardIds || [],
@@ -158,18 +223,28 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     // Sheet context (from @sheet mentions, populated by controller)
     sheetIds: input.sheetIds || [],
     sheetContext: null,
+    sheetEditId: null,
 
     // Collaborative document context (from @doc mentions, populated by controller)
     docMentionIds: input.docMentionIds || [],
     documentMentionContext: null,
+
+    // Vom Router gesetzt, wenn dieser Turn einem Pipeline-Agenten gehört.
+    pipelineSourceText: null,
 
     // Wolke (Nextcloud) file refs (from @wolke mentionable, validated by controller)
     wolkeFiles: input.wolkeFiles || [],
 
     // Connected-account (Nango) file refs (from @connect mentionable)
     connectFiles: input.connectFiles || [],
+    cloudFilesCarriedOnly: input.cloudFilesCarriedOnly ?? false,
 
-    // URLs attached via @web mentionable (unioned into detectedUrls by classifier)
+    // Notebook documents from the reader (authorized by streamContext)
+    notebookSources: input.notebookSources ?? [],
+    notebookSourcesCarriedOnly: input.notebookSourcesCarriedOnly ?? false,
+    carriedWebpageUrls: input.carriedWebpageUrls ?? [],
+
+    // URLs attached via @link mentionable (unioned into detectedUrls by classifier)
     attachedWebpageUrls: input.attachedWebpageUrls || [],
 
     // Current open document (docs editor surface)
@@ -178,17 +253,43 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     // Live board (boards editor surface)
     currentBoard: input.currentBoard || null,
 
+    // Live canvas (sharepic studio sidebar)
+    currentCanvas: input.currentCanvas || null,
+
+    // Open chat sharepic card (Sharepic-Modus)
+    currentSharepic: input.currentSharepic || null,
+    sharepicVorlageId: input.sharepicVorlageId || null,
+
     // Custom system prompt (from thread or user settings)
     customSystemPrompt: input.customSystemPrompt || null,
+    roleBausteinActive: input.roleBausteinActive === true,
+    userRoles: input.userRoles ?? [],
+    activeRole: input.activeRole ?? null,
+    projectLandesverband: input.projectLandesverband ?? null,
 
     // Active skill (drives platform-specific prompt fragment in respondNode)
     activeSkillMention: input.activeSkillMention || null,
+    reasoningPreference: input.reasoningPreference ?? null,
+    methodSkillMentions: input.methodSkillMentions ?? [],
+    // Die Zeile dazu, falls die Oberfläche eine id mitschickt — sie schlägt die
+    // Mention im Nachschlag (`resolveRecipeBody`).
+    activeRecipeId: input.activeRecipeId || null,
 
     // User profile instructions (from profiles.custom_prompt)
     userInstructions: input.userInstructions || null,
+    projectInstructions: input.projectInstructions ?? null,
+    projectDocs: input.projectDocs ?? null,
+    projectTaskBoard: input.projectTaskBoard ?? null,
+    friendContext: input.friendContext ?? null,
+    project: input.project ?? null,
+    projectRecipeIds: input.projectRecipeIds ?? [],
+    projectRecipesExclusive: input.projectRecipesExclusive === true,
 
     // Memory context (will be set by controller before graph execution)
     memoryContext: null,
+    memories: null,
+    memoryEnabled: false,
+    scheduledTasksEnabled: false,
     memoryRetrieveTimeMs: 0,
 
     // Chat history context (will be set by controller when classifier detects past conversation reference)
@@ -226,7 +327,6 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     clarificationQuestion: null,
     clarificationOptions: null,
     detectedFilters: null,
-    platform: null,
 
     // Research brief (will be set by briefGenerator node for complex research)
     researchBrief: null,
@@ -260,9 +360,6 @@ export async function initializeChatState(input: ChatGraphInput): Promise<ChatGr
     // Document summarization (will be set by summarizeNode)
     summaryContext: null,
     summaryTimeMs: 0,
-
-    // Combined social post (set by the execution stage for social_post)
-    socialPostResult: null,
 
     // Chart generation (will be set by chart node)
     chartData: null,

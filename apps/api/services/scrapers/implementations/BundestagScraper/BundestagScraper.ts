@@ -5,12 +5,14 @@ import { getAllUrls } from '../../../../database/services/QdrantService/facets.j
 import { getQdrantInstance } from '../../../../database/services/QdrantService/index.js';
 import { type QdrantService } from '../../../../database/services/QdrantService/index.js';
 import { indexBundestagContent } from '../../../../database/services/QdrantService/indexing.js';
+import { setPayload } from '../../../../database/services/QdrantService/operations/batchOperations.js';
 import { BRAND } from '../../../../utils/domainUtils.js';
 import { createLogger } from '../../../../utils/logger.js';
 import BundestagContentProcessor from '../../../bundestag/BundestagContentProcessor.js';
 import { chunkQualityService } from '../../../ChunkQualityService/index.js';
 import { mistralEmbeddingService } from '../../../mistral/index.js';
 import { recordSyncEvent, toExcerpt } from '../../syncEventRecorder.js';
+import { htmlToStructuredText } from '../../utils/htmlCleaner.js';
 import { WebsiteCrawler } from '../WebsiteCrawler.js';
 
 import {
@@ -23,7 +25,7 @@ import {
   BUNDESTAG_SOURCES,
   getMdBDetailUrls,
 } from './bundestagConfig.js';
-import { NOISE_SELECTOR, extractPublishedAt } from './bundestagMarkup.js';
+import { NOISE_SELECTOR, extractPublishedAt, extractTitle } from './bundestagMarkup.js';
 
 import type {
   BundestagSourceConfig,
@@ -80,16 +82,16 @@ export class BundestagScraper {
     }
 
     log.info(`Fetching existing URLs from Qdrant collection "${COLLECTION_NAME}"...`);
-    const existingUrlRecords = await getAllUrls(this.qdrant.client!, COLLECTION_NAME, [
-      'source_url',
-      'content_hash',
-      'chunk_index',
-      'published_at',
-    ]);
+    const existingUrlRecords = await getAllUrls(
+      this.qdrant.readClient(COLLECTION_NAME),
+      COLLECTION_NAME,
+      ['source_url', 'content_hash', 'chunk_index', 'published_at', 'title']
+    );
     const existingUrls = new Map(existingUrlRecords.map((r) => [r.source_url, r.content_hash]));
     const existingDates = new Map(
       existingUrlRecords.map((r) => [r.source_url, r.published_at ?? null])
     );
+    const existingTitles = new Map(existingUrlRecords.map((r) => [r.source_url, r.title ?? null]));
     log.info(`Found ${existingUrls.size} existing URLs in collection`);
 
     for (const source of sources) {
@@ -104,6 +106,7 @@ export class BundestagScraper {
         skipped: 0,
         errors: 0,
       };
+      let titlesRefreshed = 0;
 
       try {
         const crawledPages =
@@ -133,6 +136,19 @@ export class BundestagScraper {
               existingHash &&
               existingHash === page.content_hash
             ) {
+              // A title fix (site-name suffix) leaves `content_hash` untouched
+              // too; rewrite the payload, the vectors stay valid.
+              if (page.title && page.title !== existingTitles.get(page.source_url)) {
+                await setPayload(
+                  this.qdrant.writeClient(COLLECTION_NAME),
+                  COLLECTION_NAME,
+                  { title: page.title },
+                  {
+                    must: [{ key: 'source_url', match: { value: page.source_url } }],
+                  }
+                );
+                titlesRefreshed++;
+              }
               sourceResult.skipped++;
               continue;
             }
@@ -168,6 +184,10 @@ export class BundestagScraper {
                 embedding: c.embedding!,
                 token_count: c.token_count,
                 tokens: c.token_count,
+                // Ohne diese Zeile fällt der Überschriftenpfad hier auf den
+                // Boden, und `structurePayload` schriebe für jeden Punkt
+                // dieser Sammlung `null`.
+                metadata: c.metadata,
               }));
 
             if (chunks.length === 0) {
@@ -177,14 +197,14 @@ export class BundestagScraper {
 
             if (existingHash) {
               await deleteBundestagContentByUrl(
-                this.qdrant.client!,
+                this.qdrant.writeClient(COLLECTION_NAME),
                 COLLECTION_NAME,
                 page.source_url
               );
             }
 
             await indexBundestagContent(
-              this.qdrant.client!,
+              this.qdrant.writeClient(COLLECTION_NAME),
               COLLECTION_NAME,
               page.source_url,
               chunks,
@@ -237,7 +257,7 @@ export class BundestagScraper {
       log.info(
         `Source ${source.name}: ${sourceResult.pages} pages, ` +
           `${sourceResult.stored} stored, ${sourceResult.updated} updated, ` +
-          `${sourceResult.skipped} skipped, ${sourceResult.errors} errors`
+          `${sourceResult.skipped} skipped (${titlesRefreshed} titles refreshed), ${sourceResult.errors} errors`
       );
     }
 
@@ -374,22 +394,23 @@ export class BundestagScraper {
 
     $(NOISE_SELECTOR).remove();
 
-    // Try TYPO3 search markers first, fall back to <main> if too short
+    // Try TYPO3 search markers first, fall back to <main> if too short.
+    // Blockgrenzen erhalten (#3163): `text` wird unten `full_text` (:200) UND
+    // die Eingabe des Chunkers. Der TYPO3-Zweig bekommt das rohe Fragment —
+    // `htmlToStructuredText` lädt selbst, und damit greift die
+    // NOISE_SELECTOR-Entfernung auf `$` hier weiterhin bewusst NICHT.
     const typo3Match = html.match(/<!--TYPO3SEARCH_begin-->([\s\S]*?)<!--TYPO3SEARCH_end-->/);
     let text = '';
     if (typo3Match) {
-      const $inner = cheerio.load(typo3Match[1]);
-      text = $inner.text().replace(/\s+/g, ' ').trim();
+      text = htmlToStructuredText(typo3Match[1]);
     }
     if (text.length < 200) {
-      text = $('main, article, .content, #content, body')
-        .first()
-        .text()
-        .replace(/\s+/g, ' ')
-        .trim();
+      text = htmlToStructuredText(
+        $('main, article, .content, #content, body').first().html() ?? ''
+      );
     }
 
-    const title = $('h1').first().text().trim() || $('title').text().trim();
+    const title = extractTitle($);
 
     if (text.length < 100) return null;
 

@@ -1,11 +1,14 @@
 // Store factory and provider
-export { createCanvasEditorStore, defaultCanvasEditorStore } from './createCanvasEditorStore';
+export {
+  createCanvasEditorStore,
+  defaultCanvasEditorStore,
+} from '@ggraphic/editor/internal/stores/createCanvasEditorStore';
 export type {
   CanvasEditorStoreApi,
   CanvasEditorStoreState,
   CanvasEditorState,
   CanvasEditorActions,
-} from './createCanvasEditorStore';
+} from '@ggraphic/editor/internal/stores/createCanvasEditorStore';
 
 export {
   CanvasStoreProvider,
@@ -13,10 +16,7 @@ export {
   useCanvasStoreSelector,
   useCanvasStoreShallow,
   useIsElementSelected,
-} from './CanvasStoreProvider';
-
-// Ref registry
-export { canvasRefRegistry } from './canvasRefRegistry';
+} from '@ggraphic/editor/store';
 
 // Auto-save store
 export {
@@ -24,11 +24,11 @@ export {
   useAutoSaveStore,
   useAutoSaveStoreApi,
   useAutoSaveStoreShallow,
-} from './useAutoSaveStore';
+} from '@ggraphic/editor/store';
 export type {
   AutoSaveStore,
   AutoSaveStoreApi,
   AutoSaveState,
   AutoSaveActions,
   AutoSaveStatus,
-} from './useAutoSaveStore';
+} from '@ggraphic/editor/store';

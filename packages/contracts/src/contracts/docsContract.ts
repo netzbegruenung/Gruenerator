@@ -60,7 +60,7 @@ export const docsContract = c.router(
     /**
      * PUT /api/docs/:id
      * Update a collaborative document's metadata (title/folder) or editor state
-     * (content/wolke_live_sync). Requires edit access (owner / direct editor /
+     * (content). Requires edit access (owner / direct editor /
      * group-write). Scoped server-side to document subtypes (NOT boards/canvas).
      */
     updateDocument: {
@@ -260,6 +260,7 @@ export const docsContract = c.router(
       responses: {
         201: collaborativeDocumentSchema,
         401: docsErrorSchema,
+        403: docsErrorSchema,
         500: docsErrorWithDetailsSchema,
       },
       summary: 'Create a new collaborative document',
@@ -329,6 +330,7 @@ export const docsContract = c.router(
       body: c.noBody(),
       responses: {
         200: shareSettingsSchema,
+        400: docsErrorSchema,
         401: docsErrorSchema,
         403: docsErrorSchema,
         404: docsErrorSchema,
@@ -370,6 +372,7 @@ export const docsContract = c.router(
       body: shareModeBodySchema,
       responses: {
         200: shareSettingsSchema,
+        400: docsErrorSchema,
         401: docsErrorSchema,
         403: docsErrorSchema,
         404: docsErrorSchema,

@@ -3,6 +3,18 @@ export { RetroGrid } from './components/retro-grid';
 export { ImageComparisonSlider } from './components/ui/image-comparison-slider-horizontal';
 export { cn } from './lib/cn';
 export { useIsMobile } from './hooks/use-mobile';
+export { useIsNarrowerThan, useContainerWidth } from './hooks/use-container-width';
+export {
+  useScreenCornerReservation,
+  useMeasuredCornerReservation,
+  useCornerClearance,
+  cornerInsetStyle,
+  SCREEN_CORNERS,
+  type ScreenCorner,
+  type CornerClearance,
+  type CornerReservation,
+  type MeasuredCornerReservation,
+} from './hooks/use-screen-corner';
 export {
   ResponsiveMenu,
   ResponsiveMenuSection,
@@ -10,6 +22,12 @@ export {
   ResponsiveMenuToggle,
 } from './components/responsive-menu';
 export { useAutoAdvance } from './hooks/use-auto-advance';
+export { useDismissibleHover } from './hooks/use-dismissible-hover';
+export {
+  registerFeedbackRequestHandler,
+  canRequestFeedback,
+  requestFeedback,
+} from './feedbackRequest';
 export { DotIndicators } from './components/dot-indicators';
 export { DocumentCard, type DocumentCardProps } from './components/document-card';
 export { TweetCard, TweetXIcon, type TweetCardProps } from './components/tweet-card';
@@ -53,6 +71,7 @@ export {
 export { Badge, badgeVariants } from './components/badge';
 export { Button, buttonVariants } from './components/button';
 export { CopyLinkRow } from './components/copy-link-row';
+export { IconSwap } from './components/icon-swap';
 export { Fab, type FabProps } from './components/fab';
 export { Checkbox } from './components/checkbox';
 export {
@@ -72,6 +91,7 @@ export {
   ComboboxContent,
   ComboboxList,
   ComboboxItem,
+  ComboboxCollection,
   ComboboxGroup,
   ComboboxLabel,
   ComboboxEmpty,
@@ -113,6 +133,7 @@ export {
   IconButtonRow,
   iconButtonRowVariants,
 } from './components/icon-button';
+export { FieldError } from './components/field-error';
 export { Input } from './components/input';
 export { Label } from './components/label';
 export { Popover, PopoverContent, PopoverTrigger, PopoverAnchor } from './components/popover';
@@ -195,16 +216,6 @@ export {
   ListCardMeta,
   ListCardActions,
 } from './components/list-card';
-export {
-  ChartContainer,
-  ChartTooltip,
-  ChartTooltipContent,
-  ChartLegend,
-  ChartLegendContent,
-  ChartStyle,
-  type ChartConfig,
-} from './components/chart';
-export { ChatChart, type ChatChartData } from './components/ChatChart';
 export { LoadingSection } from './components/loading-section';
 export { ArticleCard, type ArticleCardProps } from './components/article-card';
 export { CollapsibleSection, type CollapsibleSectionProps } from './components/collapsible-section';
@@ -216,10 +227,11 @@ export {
   type StepProps,
 } from './components/multi-step-form';
 export { SelectCard, type SelectCardProps } from './components/select-card';
-export { SmartInput, type SmartInputOption, type SmartInputProps } from './components/smart-input';
 export { LiteTooltip, type LiteTooltipProps } from './components/lite-tooltip';
+export { Announcer, announce, useAnnouncement } from './components/announcer';
 export { Toaster } from './components/sonner';
 export { toast } from 'sonner';
+export { isToastEvent } from './lib/toastEvent';
 export {
   NotificationBell,
   type NotificationBellProps,
@@ -243,6 +255,48 @@ export { ProcessingState, type ProcessingStateProps } from './components/process
 export { PreviewImage, type PreviewImageProps } from './components/preview-image';
 export { FeatureCard, type FeatureCardProps } from './components/feature-card';
 export { InteractiveCard, interactiveCardControl } from './components/interactive-card';
+export {
+  WidgetCard,
+  WidgetCardHeader,
+  WidgetListRow,
+  WidgetNote,
+  WidgetPlacementContext,
+  WidgetRow,
+  WidgetSummaryRow,
+  widgetAction,
+  widgetFrame,
+  widgetListFrame,
+  widgetPadding,
+  widgetRowVariants,
+  widgetTitle,
+  type WidgetPlacement,
+} from './components/widget-card';
+export {
+  OverviewCard,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  overviewAction,
+  type OverviewCardProps,
+} from './components/overview-card';
+export { DialogFrame } from './components/dialog-frame';
+export { AdvancedSettings, SettingRow } from './components/setting-row';
+export {
+  ShowcaseCard,
+  ShowcaseCardIcons,
+  ShowcaseCardImage,
+  ShowcaseCardPoster,
+  ShowcaseMedia,
+  ShowcasePhotoCard,
+  type ShowcaseCardIconsProps,
+  type ShowcaseCardPosterProps,
+  type ShowcaseCardImageProps,
+  type ShowcaseCardProps,
+  type ShowcaseCredit,
+  type ShowcaseMediaProps,
+  type ShowcasePhotoCardProps,
+  type ShowcaseTone,
+} from './components/showcase-card';
 
 export {
   PillGroup,

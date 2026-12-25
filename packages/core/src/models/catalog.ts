@@ -1,5 +1,7 @@
-export type TextProvider = 'mistral' | 'litellm' | 'regolo' | 'greenpt';
-export type ImageBackend = 'hosted' | 'regolo';
+import { TIER_ROUTES } from './routes.js';
+
+export type TextProvider = 'mistral' | 'litellm' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
+export type ImageBackend = 'hosted' | 'melious';
 
 export type Provider = TextProvider;
 
@@ -11,12 +13,18 @@ export type Provider = TextProvider;
  * `apps/api/services/ai/modelGateway.ts`) den Erweiterungen anbietet, damit
  * Web, Mobile und die Add-ins dieselbe Auswahl zeigen. Der Name ist geteilt,
  * das Backend dahinter nicht: hier hängt die Lane an `AVAILABLE_MODELS` im
- * Chat-Stack (Verdigado-Overflow, Fallback-Ketten, Reasoning), dort direkt an
- * einem Scaleway-Upstream. Genau dafür ist ein Lane-Name da — er lässt sich je
+ * Chat-Stack (Verdigado-Overflow, Fallback-Ketten, Reasoning), dort an der
+ * Gateway-Konfiguration. Genau dafür ist ein Lane-Name da — er lässt sich je
  * Oberfläche umhängen, ein Vendormodell im Bundle nicht.
  */
 export type TextModelId =
-  'gruenerator-small' | 'gruenerator-medium' | 'gruenerator-ultra' | 'greenpt';
+  | 'gruenerator-small'
+  | 'gruenerator-medium'
+  | 'gruenerator-speed'
+  | 'gruenerator-ultra'
+  | 'gruenerator-panda'
+  | 'gruenerator-test'
+  | 'greenpt';
 
 /**
  * Die Vendor-IDs, unter denen dieselben Lanes vorher liefen.
@@ -53,7 +61,10 @@ export interface TextModelOption extends BaseModelOption {
   offByDefault?: boolean;
 }
 
-export type ImageFamilyId = 'flux' | 'regolo';
+export type ImageFamilyId = 'flux' | 'melious';
+
+/** Pixel-area tiers of BFL's `/v1/flux-3-image` (`resolution` field). */
+export type Flux3Resolution = '768sq' | '1k' | '1.5k' | '2k' | '4k';
 
 export interface ImageModelOption extends BaseModelOption {
   modality: 'image';
@@ -61,13 +72,15 @@ export interface ImageModelOption extends BaseModelOption {
   family: ImageFamilyId;
   backend: ImageBackend;
   modelPath?: string;
+  /** Only for `modelPath: FLUX3_MODEL_PATH` — Pro and Max share the route and differ here. */
+  resolution?: Flux3Resolution;
   costMultiplier: number;
   /** Max reference images per edit (FLUX.2 multi-reference). Absent = 1. */
   maxReferenceImages?: number;
   /**
    * Whether generation honors free width/height (format presets, custom px).
    * Absent = false: the backend snaps to the sizes the provider supports
-   * (e.g. Regolo/Qwen-Image only renders 256/512/1024 squares).
+   * when the selected provider only exposes fixed dimensions.
    */
   supportsCustomDimensions?: boolean;
 }
@@ -81,14 +94,19 @@ export interface ImageFamilyOption {
 
 export type ModelOption = TextModelOption | ImageModelOption;
 
+export const FLUX3_MODEL_PATH = '/v1/flux-3-image';
+
 export const MODEL_OPTIONS: ModelOption[] = [
   {
     modality: 'text',
     id: 'gruenerator-small',
-    name: 'Klein',
-    description: 'Am schnellsten, für kurze Aufgaben',
-    model: 'verdigado-pro',
-    provider: 'litellm',
+    name: 'Supergrün',
+    description: 'Spart Strom',
+    // Seit 07.11.2026 Gemma 4 31B über Melious `:eco` (berget/SE), vorher
+    // `mistral-small-3.2` auf Cortecs, bis 29.08.2026 gpt-oss 120B (#3064).
+    // Begründung und Messung: `SMALL_ANSWER_LANE` in apps/api.
+    model: TIER_ROUTES['gruenerator-small'].model,
+    provider: TIER_ROUTES['gruenerator-small'].provider,
     icon: 'zap',
     region: 'self-hosted',
   },
@@ -96,9 +114,12 @@ export const MODEL_OPTIONS: ModelOption[] = [
     modality: 'text',
     id: 'gruenerator-medium',
     name: 'Mittel',
-    description: 'Gute Mischung aus Tempo und Qualität',
-    model: 'gemma4-31b',
-    provider: 'regolo',
+    description: 'Ausgewogen, für den Alltag',
+    // Modell und Anbieter kommen aus der Route. Bis 19.12.2026 stand hier
+    // Cortecs `gemma-4-31b-it`, die API fuhr „Mittel" aber schon auf Melious
+    // `:balanced`; der alte Wert steht in `formerModels` (gespeicherte Agents).
+    model: TIER_ROUTES['gruenerator-medium'].model,
+    provider: TIER_ROUTES['gruenerator-medium'].provider,
     icon: 'server',
     region: 'self-hosted',
   },
@@ -106,11 +127,53 @@ export const MODEL_OPTIONS: ModelOption[] = [
     modality: 'text',
     id: 'gruenerator-ultra',
     name: 'Ultra',
-    description: 'Beste Qualität, für Recherche und lange Aufgaben',
-    model: 'mistral-medium-2604',
-    provider: 'mistral',
+    description: 'Denkt gründlich',
+    // Seit 18.12.2026 Mistral 5 Flash, vorher Mistral Large 4.
+    model: TIER_ROUTES['gruenerator-ultra'].model,
+    provider: TIER_ROUTES['gruenerator-ultra'].provider,
     icon: 'sparkles',
     region: 'eu',
+  },
+  {
+    modality: 'text',
+    id: 'gruenerator-speed',
+    name: 'Speed',
+    description: 'Antwortet sofort',
+    model: TIER_ROUTES['gruenerator-speed'].model,
+    provider: TIER_ROUTES['gruenerator-speed'].provider,
+    icon: 'zap',
+    region: 'eu',
+  },
+  {
+    modality: 'text',
+    id: 'gruenerator-panda',
+    name: 'Panda',
+    description: 'Für sehr anspruchsvolle Aufgaben',
+    // DeepSeek — die einzige Lane, die die China-Sperre in
+    // apps/api/services/ai/textModelPolicy.ts ausnimmt. Sichtbar nur für
+    // Accounts, die ein Admin nach der Schulung freigeschaltet hat (auf der
+    // Instanz `bgst` standardmäßig); `offByDefault` hält sie aus dem
+    // Agent-Editor und aus den Standard-Präferenzen.
+    model: TIER_ROUTES['gruenerator-panda'].model,
+    provider: TIER_ROUTES['gruenerator-panda'].provider,
+    icon: 'brain',
+    region: 'eu',
+    offByDefault: true,
+  },
+  {
+    modality: 'text',
+    id: 'gruenerator-test',
+    name: 'Test',
+    description: 'Testroute für neue Modelle',
+    // Zum Ausprobieren neuer Modelle im echten Chat, sichtbar nur für
+    // Instanz-Admins und den Dev-Bypass (apps/api/services/user/testLaneEntitlement.ts).
+    // Seit 19.12.2026 Bienenelfe 1 (Aleph Alpha) bei Hetzner. Das Modell
+    // dahinter wechselt mit dem Test; die Kennung bleibt.
+    model: TIER_ROUTES['gruenerator-test'].model,
+    provider: TIER_ROUTES['gruenerator-test'].provider,
+    icon: 'server',
+    region: 'eu',
+    offByDefault: true,
   },
   {
     modality: 'text',
@@ -126,15 +189,16 @@ export const MODEL_OPTIONS: ModelOption[] = [
   },
   {
     modality: 'image',
+    // F1: the ids `flux-pro`/`flux-max` stay; since 10/2026 both are FLUX 3.
     id: 'flux-pro',
     family: 'flux',
-    name: '⭐ Flux Pro',
+    name: 'FLUX 3',
     description: 'Ausgewogener Standard (1 Bild)',
     backend: 'hosted',
-    modelPath: '/v1/flux-2-pro',
+    modelPath: FLUX3_MODEL_PATH,
+    resolution: '1k',
     costMultiplier: 1,
-    maxReferenceImages: 8,
-    supportsCustomDimensions: true,
+    maxReferenceImages: 10,
     icon: 'sparkles',
     region: 'eu',
   },
@@ -142,7 +206,7 @@ export const MODEL_OPTIONS: ModelOption[] = [
     modality: 'image',
     id: 'flux-klein',
     family: 'flux',
-    name: '⭐ Flux Klein',
+    name: 'Flux Klein',
     description: 'Schnell & günstig (½ Bild)',
     backend: 'hosted',
     modelPath: '/v1/flux-2-klein-9b',
@@ -156,36 +220,38 @@ export const MODEL_OPTIONS: ModelOption[] = [
     modality: 'image',
     id: 'flux-max',
     family: 'flux',
-    name: '⭐ Flux Max',
-    description: 'Höchste Qualität (2 Bilder)',
+    name: 'FLUX 3 (2K)',
+    description: 'Höchste Auflösung (2 Bilder)',
     backend: 'hosted',
-    modelPath: '/v1/flux-2-max',
+    modelPath: FLUX3_MODEL_PATH,
+    resolution: '2k',
     costMultiplier: 2,
-    maxReferenceImages: 8,
-    supportsCustomDimensions: true,
+    maxReferenceImages: 10,
     icon: 'brain',
     region: 'eu',
   },
   {
     modality: 'image',
+    // F0: the historic `regolo-image` preference stays readable (Regolo removed
+    // 2026-09-30). The ID resolves to Melious.
     id: 'regolo-image',
-    family: 'regolo',
-    name: '🌳 Qwen-Image',
-    description: 'Selbst gehostet, eigener Stil',
-    backend: 'regolo',
+    family: 'melious',
+    name: 'FLUX.2 [klein]',
+    description: 'Melious-Fallback für Bilder',
+    backend: 'melious',
     costMultiplier: 1,
     icon: 'server',
-    region: 'self-hosted',
+    region: 'eu',
   },
 ];
 
 export const IMAGE_FAMILIES: ImageFamilyOption[] = [
-  { id: 'flux', name: '⭐ Flux', description: 'Black Forest Labs (EU)', region: 'eu' },
+  { id: 'flux', name: 'Flux', description: 'Black Forest Labs (EU)', region: 'eu' },
   {
-    id: 'regolo',
-    name: '🌳 Qwen-Image',
-    description: 'Selbst gehostet, klimaneutral',
-    region: 'self-hosted',
+    id: 'melious',
+    name: '🌿 Melious',
+    description: 'FLUX.2 [klein], europäisch geroutet',
+    region: 'eu',
   },
 ];
 
@@ -197,7 +263,7 @@ export function getImageFamily(id: ImageModelId): ImageFamilyId {
 }
 
 export function getDefaultModelForFamily(family: ImageFamilyId): ImageModelId {
-  if (family === 'regolo') return 'regolo-image';
+  if (family === 'melious') return 'regolo-image';
   return DEFAULT_FLUX_MODEL_ID;
 }
 
@@ -244,9 +310,10 @@ export function isModelEnabledByDefault(id: TextModelId): boolean {
 }
 
 /**
- * Wohin eine abgelegte Vendor-ID heute zeigt. Die Zuordnung ist die Lane, die
- * dasselbe Modell fährt — `AVAILABLE_MODELS` im Chat-Stack löst die alten IDs
- * auf dieselben Konfigurationen auf.
+ * Wohin eine abgelegte Vendor-ID heute zeigt: die Lane derselben Stufe.
+ * `mistral-medium-3.5` war die Ultra-Stufe und folgt ihr seit 06.10.2026 auf
+ * Mistral Large 4; im Chat-Stack löst `AVAILABLE_MODELS` die alte ID weiter
+ * auf Medium 3.5 auf (persistierte Threads).
  */
 export const LEGACY_TEXT_MODEL_ALIASES: Readonly<Record<LegacyTextModelId, TextModelId>> = {
   litellm: 'gruenerator-small',

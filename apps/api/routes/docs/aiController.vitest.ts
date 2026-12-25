@@ -10,6 +10,8 @@ const mockConvertToModelMessages = vi.fn();
 vi.mock('ai', () => ({
   streamText: mockStreamText,
   convertToModelMessages: mockConvertToModelMessages,
+  pipeUIMessageStreamToResponse: vi.fn(),
+  parsePartialJson: vi.fn(),
   UIMessage: {},
 }));
 
@@ -55,7 +57,10 @@ vi.mock('../../utils/keycloak/index.js', async () => {
   return { createAuthenticatedRouter: () => Router() };
 });
 
+const mockIncrementRateLimit = vi.fn();
+
 vi.mock('../../middleware/rateLimitMiddleware.js', () => ({
+  incrementRateLimit: mockIncrementRateLimit,
   rateLimitMiddleware: () => (_req: unknown, _res: unknown, next: () => void) => next(),
 }));
 
@@ -128,7 +133,7 @@ function createMockReadableStream(chunks: string[] = ['data: test\n\n']) {
 function setupHappyPath() {
   mockCheckDocumentWriteAccess.mockResolvedValue(true);
   mockIsProviderConfigured.mockReturnValue(true);
-  mockGetModel.mockReturnValue({ modelId: 'verdigado-pro' });
+  mockGetModel.mockReturnValue({ modelId: 'gemma-4-31b-it' });
   mockInjectDocumentStateMessages.mockImplementation((msgs: unknown[]) => [...msgs]);
   mockToolDefinitionsToToolSet.mockReturnValue({ applyDocumentOperations: {} });
   mockConvertToModelMessages.mockResolvedValue([{ role: 'user', content: 'test' }]);
@@ -249,6 +254,34 @@ describe('aiController – POST /api/docs/ai', () => {
 
   // ── Provider configuration ────────────────────────────────
 
+  // The answer is streamed, so the middleware's autoIncrement (it wraps
+  // res.json) never counted — the handler has to (#6848).
+  describe('Daily limit', () => {
+    const body = { messages: sampleMessages, toolDefinitions: sampleToolDefinitions };
+
+    it('counts a streamed answer once', async () => {
+      setupHappyPath();
+      const req = createMockReq(body);
+      await handleAiRequest(req, createMockRes().res);
+      expect(mockIncrementRateLimit).toHaveBeenCalledTimes(1);
+      expect(mockIncrementRateLimit).toHaveBeenCalledWith(req);
+    });
+
+    it('does not count a request without write access', async () => {
+      setupHappyPath();
+      mockCheckDocumentWriteAccess.mockResolvedValue(false);
+      await handleAiRequest(createMockReq(body), createMockRes().res);
+      expect(mockIncrementRateLimit).not.toHaveBeenCalled();
+    });
+
+    it('does not count when no provider is configured', async () => {
+      setupHappyPath();
+      mockIsProviderConfigured.mockReturnValue(false);
+      await handleAiRequest(createMockReq(body), createMockRes().res);
+      expect(mockIncrementRateLimit).not.toHaveBeenCalled();
+    });
+  });
+
   describe('Provider configuration', () => {
     it('returns 500 when no provider is configured', async () => {
       mockIsProviderConfigured.mockReturnValue(false);
@@ -275,11 +308,11 @@ describe('aiController – POST /api/docs/ai', () => {
       await handleAiRequest(req, res);
 
       expect(mockLogError).toHaveBeenCalledWith(
-        '[DocsAI] No AI provider configured (tried: mistral, regolo, litellm)'
+        '[DocsAI] No AI provider configured (tried: mistral, melious, cortecs)'
       );
     });
 
-    it('tries providers in order: mistral → regolo → litellm', async () => {
+    it('tries providers in order: mistral → melious → cortecs', async () => {
       mockIsProviderConfigured.mockReturnValue(false);
       const { res } = createMockRes();
       const req = createMockReq({
@@ -289,8 +322,8 @@ describe('aiController – POST /api/docs/ai', () => {
 
       await handleAiRequest(req, res);
 
-      expect(mockIsProviderConfigured).toHaveBeenCalledWith('litellm');
-      expect(mockIsProviderConfigured).toHaveBeenCalledWith('regolo');
+      expect(mockIsProviderConfigured).toHaveBeenCalledWith('cortecs');
+      expect(mockIsProviderConfigured).toHaveBeenCalledWith('melious');
       expect(mockIsProviderConfigured).toHaveBeenCalledWith('mistral');
     });
 
@@ -305,12 +338,12 @@ describe('aiController – POST /api/docs/ai', () => {
 
       await handleAiRequest(req, res);
 
-      expect(mockGetModel).toHaveBeenCalledWith('mistral', 'mistral-medium-2604');
+      expect(mockGetModel).toHaveBeenCalledWith('mistral', 'mistral-5-nano');
     });
 
-    it('falls back to regolo when mistral is not configured', async () => {
+    it('falls back to melious when mistral is not configured', async () => {
       setupHappyPath();
-      mockIsProviderConfigured.mockImplementation((p: string) => p === 'regolo');
+      mockIsProviderConfigured.mockImplementation((p: string) => p === 'melious');
       const { res } = createMockRes();
       const req = createMockReq({
         messages: sampleMessages,
@@ -319,12 +352,12 @@ describe('aiController – POST /api/docs/ai', () => {
 
       await handleAiRequest(req, res);
 
-      expect(mockGetModel).toHaveBeenCalledWith('regolo', 'mistral-small-4-119b');
+      expect(mockGetModel).toHaveBeenCalledWith('melious', 'gemma-4-31b:balanced');
     });
 
-    it('falls back to litellm when mistral and regolo are not configured', async () => {
+    it('falls back to cortecs when mistral and melious are not configured', async () => {
       setupHappyPath();
-      mockIsProviderConfigured.mockImplementation((p: string) => p === 'litellm');
+      mockIsProviderConfigured.mockImplementation((p: string) => p === 'cortecs');
       const { res } = createMockRes();
       const req = createMockReq({
         messages: sampleMessages,
@@ -333,7 +366,7 @@ describe('aiController – POST /api/docs/ai', () => {
 
       await handleAiRequest(req, res);
 
-      expect(mockGetModel).toHaveBeenCalledWith('litellm', 'verdigado-pro');
+      expect(mockGetModel).toHaveBeenCalledWith('cortecs', 'gemma-4-31b-it');
     });
   });
 
@@ -393,7 +426,7 @@ describe('aiController – POST /api/docs/ai', () => {
 
       expect(mockStreamText).toHaveBeenCalledOnce();
       const opts = mockStreamText.mock.calls[0][0];
-      expect(opts.model).toEqual({ modelId: 'verdigado-pro' });
+      expect(opts.model).toEqual({ modelId: 'gemma-4-31b-it' });
       expect(opts.system).toContain('You are a document editor.');
       expect(opts.system).toContain('VALID SHAPES');
       expect(opts.toolChoice).toBe('auto');

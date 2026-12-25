@@ -5,6 +5,8 @@
  * Uses createColorTwoTextCanvas factory + Phase A/B helpers.
  */
 
+import { SYSTEM_ASSETS } from '../brand/grueneAssets';
+import { zitatShareMetadata } from '../brand/grueneShareMetadata';
 import { ZITAT_PURE_CONFIG, calculateZitatPureLayout } from '../utils/zitatPureLayout';
 
 import {
@@ -18,8 +20,8 @@ import {
   type ColorTwoTextState,
 } from './factory';
 
-import type { ImageElementConfig, LayoutResult } from './types';
-import type { BackgroundColorOption } from '../sidebar/types';
+import type { ImageElementConfig, LayoutResult } from '@ggraphic/editor/config';
+import type { BackgroundColorOption } from '@ggraphic/editor/internal/sidebar/types';
 
 const BACKGROUND_COLORS: BackgroundColorOption[] = [
   { id: 'green', label: 'Grün', color: '#6CCD87' },
@@ -87,6 +89,10 @@ const sunflowerElement: ImageElementConfig<ZitatPureState> = {
   draggable: true,
   constrainToBounds: false,
   opacity: () => ZITAT_PURE_CONFIG.sunflower.opacity,
+  opacityStateKey: 'sunflowerOpacity',
+  // Offset, nicht absolute Position: die Basis ist eine Konstante, kein
+  // Layoutwert, und das Anfuehrungszeichen daneben haelt es genauso.
+  offsetKey: 'sunflowerOffset',
 };
 
 const quoteMarkElement: ImageElementConfig<ZitatPureState> = {
@@ -97,7 +103,15 @@ const quoteMarkElement: ImageElementConfig<ZitatPureState> = {
   order: 2,
   width: ZITAT_PURE_CONFIG.quotationMark.size,
   height: ZITAT_PURE_CONFIG.quotationMark.size,
-  src: ZITAT_PURE_CONFIG.quotationMark.src,
+  // The drawn mark is Tanne. On a freely picked background it would vanish on
+  // dark tones, so it follows the font colour there; the RGB filter scales by
+  // the source's brightness, hence the white mark as the base.
+  src: (state) =>
+    FONT_COLORS[state.backgroundColor]
+      ? ZITAT_PURE_CONFIG.quotationMark.src
+      : SYSTEM_ASSETS.quote.white.src,
+  fill: (state, layout) =>
+    FONT_COLORS[state.backgroundColor] ? '' : (metaFontColor(state, layout) ?? ''),
   listening: true,
   draggable: true,
   offsetKey: 'quoteMarkOffset',
@@ -138,27 +152,36 @@ const nameTextElement = createSecondaryText<ZitatPureState>({
   },
 });
 
-const baseZitatPureConfig = createColorTwoTextCanvas({
-  id: 'zitat-pure',
-  canvas: {
-    width: ZITAT_PURE_CONFIG.canvas.width,
-    height: ZITAT_PURE_CONFIG.canvas.height,
-  },
-  primaryField: { key: 'quote', label: 'Zitat' },
-  secondaryField: { key: 'name', label: 'Name' },
-  backgroundColors: BACKGROUND_COLORS,
-  defaultBackgroundColor: ZITAT_PURE_CONFIG.background.color,
-  textColorMap: FONT_COLORS,
-  calculateLayout,
-  passthroughStateKeys: ['namePosition', 'quoteMarkOffset', 'quoteMarkOpacity'],
-  elements: [sunflowerElement, quoteMarkElement, quoteTextElement, nameTextElement],
-  features: { icons: true, shapes: true, illustrations: true },
-  getCanvasText: (state) => {
-    const quote = state.quote || '';
-    const name = state.name || '';
-    return `„${quote}"\n— ${name}`.trim();
-  },
-});
+const baseZitatPureConfig = {
+  ...createColorTwoTextCanvas({
+    id: 'zitat-pure',
+    canvas: {
+      width: ZITAT_PURE_CONFIG.canvas.width,
+      height: ZITAT_PURE_CONFIG.canvas.height,
+    },
+    primaryField: { key: 'quote', label: 'Zitat' },
+    secondaryField: { key: 'name', label: 'Name' },
+    backgroundColors: BACKGROUND_COLORS,
+    defaultBackgroundColor: ZITAT_PURE_CONFIG.background.color,
+    textColorMap: FONT_COLORS,
+    calculateLayout,
+    passthroughStateKeys: [
+      'namePosition',
+      'quoteMarkOffset',
+      'quoteMarkOpacity',
+      'sunflowerOpacity',
+      'sunflowerOffset',
+    ],
+    elements: [sunflowerElement, quoteMarkElement, quoteTextElement, nameTextElement],
+    features: { icons: true, shapes: true, illustrations: true },
+    getCanvasText: (state) => {
+      const quote = state.quote || '';
+      const name = state.name || '';
+      return `„${quote}"\n— ${name}`.trim();
+    },
+  }),
+  shareMetadata: zitatShareMetadata,
+};
 
 const zitatPureAiCapabilities = createAiCapabilities<ZitatPureState, ColorTwoTextActions>({
   id: 'zitat-pure',

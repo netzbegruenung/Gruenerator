@@ -16,10 +16,8 @@ export type {
   DocumentUpdateData,
   UserTextDocument,
   DocumentStats,
-  BulkDeleteResult,
   UserDocumentModeResult,
   DeleteResult,
-  DocumentWithText,
 } from './types.js';
 
 // Re-export module functions (for direct use if needed)
@@ -29,7 +27,6 @@ export {
   getDocumentsBySourceType,
   getDocumentById,
   deleteDocument,
-  bulkDeleteDocuments,
 } from './metadataOperations.js';
 
 export { storeDocumentText, getDocumentText, createDocumentWithText } from './textOperations.js';

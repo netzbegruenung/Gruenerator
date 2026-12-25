@@ -5,6 +5,10 @@
  * Supports images for vision analysis and documents for text extraction.
  */
 
+import { fileToBase64 } from '@gruenerator/shared/utils/fileToBase64';
+
+export { fileToBase64 };
+
 export type AllowedMimeType =
   | 'application/pdf'
   | 'image/jpeg'
@@ -72,39 +76,17 @@ const ALLOWED_FILE_TYPES: Record<AllowedMimeType, string> = {
 
 const IMAGE_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
-/**
- * Videos take the reel path: TUS upload to the subtitler endpoint instead of
- * base64 into the request body, so they get their own (much larger) size cap
- * matching the TUS server limit. NOTE: `video/mp2t` must never appear here —
- * browsers report TypeScript files as video/mp2t (see TEXT_EXTENSION_OVERRIDES).
- */
-const VIDEO_MIME_TYPES = new Set(['video/mp4', 'video/quicktime', 'video/webm']);
-
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_TOTAL_SIZE = 30 * 1024 * 1024;
 const MAX_FILES = 10;
-const MAX_VIDEO_FILE_SIZE = 500 * 1024 * 1024;
 
 export function isImageMimeType(mimeType: string): boolean {
   return IMAGE_MIME_TYPES.has(mimeType);
 }
 
-export function isVideoMimeType(mimeType: string): boolean {
-  return VIDEO_MIME_TYPES.has(mimeType);
-}
-
 export function validateFile(file: File): void {
   if (!file) {
     throw new Error('Keine Datei ausgewählt');
-  }
-
-  if (isVideoMimeType(file.type)) {
-    if (file.size > MAX_VIDEO_FILE_SIZE) {
-      const sizeMB = Math.round(file.size / (1024 * 1024));
-      const maxSizeMB = Math.round(MAX_VIDEO_FILE_SIZE / (1024 * 1024));
-      throw new Error(`Video zu groß: ${file.name} (${sizeMB}MB). Maximum: ${maxSizeMB}MB`);
-    }
-    return;
   }
 
   if (!isSupportedFileType(file.type, file.name)) {
@@ -134,81 +116,12 @@ export function validateFiles(files: File[]): void {
     validateFile(file);
   }
 
-  // Videos upload via TUS (never base64 into the request), so they don't
-  // count against the base64 payload budget.
-  const totalSize = files
-    .filter((file) => !isVideoMimeType(file.type))
-    .reduce((sum, file) => sum + file.size, 0);
+  const totalSize = files.reduce((sum, file) => sum + file.size, 0);
   if (totalSize > MAX_TOTAL_SIZE) {
     const totalSizeMB = Math.round(totalSize / (1024 * 1024));
     const maxTotalSizeMB = Math.round(MAX_TOTAL_SIZE / (1024 * 1024));
     throw new Error(`Gesamtgröße zu groß: ${totalSizeMB}MB. Maximum: ${maxTotalSizeMB}MB`);
   }
-}
-
-/**
- * Maps a FileReader DOMException to an actionable, user-ready German message.
- * NotReadableError/SecurityError almost always mean the OS refused the read — on
- * Windows that's typically a .docx still open in Word (exclusive lock) or an
- * un-hydrated OneDrive "Files On-Demand" placeholder. The `[<name>]` suffix keeps
- * the cause diagnosable in telemetry (the bare "Fehler beim Lesen" gave neither
- * the user guidance nor us a reason).
- */
-export function describeFileReadError(fileName: string, error: DOMException): Error {
-  if (error.name === 'NotReadableError' || error.name === 'SecurityError') {
-    return new Error(
-      `Die Datei „${fileName}" konnte nicht gelesen werden — sie ist vermutlich in einem ` +
-        `anderen Programm geöffnet (z. B. Word) oder noch nicht fertig synchronisiert. Bitte ` +
-        `schließe sie (oder speichere eine Kopie) und versuche es erneut. [${error.name}]`
-    );
-  }
-  return new Error(`Fehler beim Lesen: ${fileName} [${error.name}]`);
-}
-
-function delay(ms: number): Promise<void> {
-  return new Promise((resolve) => setTimeout(resolve, ms));
-}
-
-/**
- * Single FileReader pass. Rejects with the raw DOMException (reader.error) so the
- * caller can inspect the cause and decide whether to retry.
- */
-function readFileAsBase64(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-
-    reader.onload = () => {
-      const result = reader.result;
-      if (typeof result !== 'string' || !result.includes(',')) {
-        reject(new Error(`Fehler beim Konvertieren: ${file.name}`));
-        return;
-      }
-      resolve(result.split(',')[1]);
-    };
-
-    reader.onerror = () => {
-      reject(reader.error ?? new Error(`Fehler beim Lesen: ${file.name}`));
-    };
-
-    reader.readAsDataURL(file);
-  });
-}
-
-export function fileToBase64(file: File): Promise<string> {
-  return readFileAsBase64(file)
-    .catch((error: unknown) => {
-      // NotReadableError is often transient when the OS is still hydrating a
-      // cloud placeholder (OneDrive "Files On-Demand"). Retry once; a real file
-      // lock (open in Word) won't recover and falls through to the message below.
-      if (error instanceof DOMException && error.name === 'NotReadableError') {
-        return delay(200).then(() => readFileAsBase64(file));
-      }
-      throw error;
-    })
-    .catch((error: unknown) => {
-      if (error instanceof DOMException) throw describeFileReadError(file.name, error);
-      throw error instanceof Error ? error : new Error(`Fehler beim Lesen: ${file.name}`);
-    });
 }
 
 export function formatFileSize(bytes: number): string {
@@ -324,7 +237,7 @@ export function createFilesSummary(processedFiles: ProcessedFile[]): FileSummary
 export function getAcceptedFileTypes(): string {
   const mimeTypes = Object.keys(ALLOWED_FILE_TYPES);
   const extensions = [...TEXT_EXTENSION_OVERRIDES];
-  return [...mimeTypes, ...VIDEO_MIME_TYPES, ...extensions].join(',');
+  return [...mimeTypes, ...extensions].join(',');
 }
 
 export const FILE_LIMITS = {

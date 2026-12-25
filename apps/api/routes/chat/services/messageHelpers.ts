@@ -41,39 +41,21 @@ const MIN_PRUNING_BUDGET = 8000;
  * The former 40k ceiling halved what long threads could carry on the 128k
  * Mistral lanes; the 32k lanes are bounded by their own window via the share.
  */
-export function getPruningBudget(contextWindowTokens?: number): number {
+export function getPruningBudget(contextWindowTokens?: number, systemTokens = 0): number {
   if (!contextWindowTokens) return CONTEXT_CONFIG.MAX_CONTEXT_TOKENS;
 
   const modelBudget =
     Math.floor(contextWindowTokens * PRUNING_WINDOW_SHARE) - CONTEXT_CONFIG.RESPONSE_RESERVE;
+  // The share leaves 30 % for the system message. A larger one — notebook
+  // sources, document material — takes it out of the history instead of out
+  // of the window (#4204).
+  const fitsBesideSystem = contextWindowTokens - CONTEXT_CONFIG.RESPONSE_RESERVE - systemTokens;
 
-  return Math.max(MIN_PRUNING_BUDGET, modelBudget);
+  return Math.max(MIN_PRUNING_BUDGET, Math.min(modelBudget, fitsBesideSystem));
 }
 
 /** Rough chars-per-token for German prose plus JSON scaffolding. */
-const CHARS_PER_TOKEN = 3.5;
-
-/**
- * Size estimate for a whole request, used for LANE ROUTING (not for pruning).
- *
- * Deliberately serialises the entire message — unlike {@link extractTextContent}
- * and the TokenCounter, which read only `type: 'text'` parts and therefore score
- * replayed tool results, images and reasoning traces as zero. For "is this
- * request too big for the small lane?" an over-estimate is the safe direction:
- * it routes to the bigger window, which is never wrong, only occasionally
- * generous.
- */
-export function estimateRequestTokens(systemMessage: string, messages: readonly unknown[]): number {
-  let chars = systemMessage.length;
-  for (const m of messages) {
-    try {
-      chars += JSON.stringify(m)?.length ?? 0;
-    } catch {
-      // Unserialisable message (circular ref) — skip rather than fail routing.
-    }
-  }
-  return Math.ceil(chars / CHARS_PER_TOKEN);
-}
+export const CHARS_PER_TOKEN = 3.5;
 
 /**
  * Share of the model's window that retrieved material (search results,
@@ -106,6 +88,19 @@ export function getRetrievalBudget(
 }
 
 /**
+ * Split a fixed budget evenly across N items, with a floor so no item is
+ * starved to zero when N grows. Deliberately no ceiling on the total: with
+ * many items the sum can exceed `total` — the same soft-floor tradeoff
+ * {@link getRetrievalBudget} makes, accepted so that every item (chunk slot,
+ * attachment, source) keeps a guaranteed minimum share instead of the first
+ * ones consuming the whole budget and starving the rest.
+ */
+export function fairShare(total: number, floorPerItem: number, itemCount: number): number {
+  if (itemCount <= 0) return floorPerItem;
+  return Math.max(floorPerItem, Math.floor(total / itemCount));
+}
+
+/**
  * Extract text content from a ModelMessage content field.
  * Handles both string content and AI SDK v6 parts array format.
  */
@@ -120,6 +115,12 @@ export function extractTextContent(content: ModelMessage['content']): string {
     )
     .map((part) => part.text)
     .join('');
+}
+
+/** Text of the last user message, or `null` when there is none. */
+export function lastUserText(messages: readonly ModelMessage[]): string | null {
+  const last = [...messages].reverse().find((m) => m.role === 'user');
+  return last ? extractTextContent(last.content) : null;
 }
 
 /**
@@ -186,6 +187,72 @@ export function filterEmptyAssistantMessages(messages: ModelMessage[]): ModelMes
     }
     return true;
   });
+}
+
+/**
+ * Give content-only wire messages (`{ role, content }`, what voice surfaces send)
+ * the `parts` array every reader of the chat stream expects. `chatWireMessageSchema`
+ * accepts both shapes, but `convertToModelMessages` reads `message.parts` and throws
+ * on a message without it (#6487). Only text survives: a ModelMessage image/file
+ * part has no UIMessage counterpart without a `url`, and no client sends one here.
+ */
+export function contentToUIParts<T extends { parts?: unknown; content?: unknown }>(
+  messages: readonly T[]
+): T[] {
+  return messages.map((message) => {
+    if (message.parts != null || message.content == null) return message;
+    const texts =
+      typeof message.content === 'string'
+        ? [message.content]
+        : Array.isArray(message.content)
+          ? (message.content as unknown[]).flatMap((part) => {
+              const p = part as { type?: unknown; text?: unknown } | null;
+              return p && p.type === 'text' && typeof p.text === 'string' ? [p.text] : [];
+            })
+          : [];
+    const { content: _content, ...rest } = message;
+    return { ...rest, parts: texts.map((text) => ({ type: 'text', text })) } as unknown as T;
+  });
+}
+
+/**
+ * Drop UI file parts that carry no resolvable `url` BEFORE convertToModelMessages().
+ *
+ * The SDK maps every `type:'file'`/`'reasoning-file'` part through `new URL(part.url)`,
+ * so a part shaped `{type:'file', name, mimeType, data}` (what the composer merges in
+ * for attachments) throws `TypeError: Invalid URL` and kills the whole turn — most
+ * visibly when pasting long text, which the composer turns into a text attachment.
+ *
+ * Nothing is lost: file parts are dropped again after conversion by
+ * sanitizeContentPartsForModel(), and the file content reaches the model through
+ * processAttachments() → attachmentContext.
+ */
+export function sanitizeUIFileParts<T extends { parts?: unknown }>(
+  messages: readonly T[]
+): {
+  messages: T[];
+  droppedFileParts: number;
+} {
+  let droppedFileParts = 0;
+
+  const sanitized = messages.map((message) => {
+    if (!Array.isArray(message.parts)) return message;
+
+    const parts = message.parts as Array<Record<string, unknown> | null>;
+    const kept = parts.filter((part) => {
+      if (!part || typeof part !== 'object') return true;
+      if (part.type !== 'file' && part.type !== 'reasoning-file') return true;
+      if (part.providerReference != null) return true;
+      if (typeof part.url === 'string' && part.url.length > 0) return true;
+      droppedFileParts++;
+      return false;
+    });
+
+    if (kept.length === parts.length) return message;
+    return { ...message, parts: kept } as T;
+  });
+
+  return { messages: sanitized, droppedFileParts };
 }
 
 /**

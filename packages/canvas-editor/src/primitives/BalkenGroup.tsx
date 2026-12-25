@@ -5,38 +5,46 @@
  * Uses the same layout calculations as calculateDreizeilenLayout.
  */
 
+import { useFontGeneration } from '@ggraphic/editor/internal/hooks/useFontGeneration';
+import { boxFrame, createBoxFrame } from '@ggraphic/editor/internal/utils/snapping';
+import { stageCssScale } from '@ggraphic/editor/internal/utils/stageCssScale';
+import {
+  LOCKED_TRANSFORMER,
+  useIsItemLocked,
+  useSnapScheduler,
+  followStage,
+  isGroupDrag,
+  ELEMENT_TRANSFORMER,
+  normalizeRotation,
+  snapByBounds,
+  useTextEditorOpener,
+  captureFocusOrigin,
+  returnFocus,
+  type FocusOrigin,
+  type SnapTarget,
+} from '@ggraphic/editor/kinds';
 import { useRef, useCallback, useMemo, useEffect, useState, memo } from 'react';
 import { Group, Line, Text, Rect, Transformer } from 'react-konva';
 
+import { calculateBalkenLayouts } from '../utils/balkenBounds';
 import {
   DREIZEILEN_CONFIG,
   getColorScheme,
   calculateParallelogramPoints,
   flattenPoints,
-  measureTextWidth,
 } from '../utils/dreizeilenLayout';
-import { useSnapScheduler } from '../hooks/useSnapScheduler';
-import { calculateElementSnapPosition } from '../utils/snapping';
 
-import type { SnapTarget } from '../utils/snapping';
+import type { BalkenInstance, BalkenMode } from '../utils/balkenUtils';
 import type Konva from 'konva';
 
-export type BalkenMode = 'single' | 'triple';
+// Rahmen für Snap und Geometrie-Meldung, pro Aufruf neu beschrieben (synchron, ohne Allokation).
+const dragFrame = createBoxFrame();
 
-export interface BalkenInstance {
-  id: string;
-  mode: BalkenMode;
-  colorSchemeId: string;
-  widthScale: number;
-  offset: { x: number; y: number };
-  scale: number;
-  texts: string[];
-  rotation: number;
-  opacity?: number;
-  barOffsets?: [number, number, number];
-}
+export type { BalkenInstance, BalkenMode };
 
 export interface BalkenGroupProps {
+  /** Id des Elements — unter ihr öffnet „Text bearbeiten“ die erste Zeile. */
+  id: string;
   /** Mode: 'single' for 1 bar, 'triple' for 3 bars */
   mode: BalkenMode;
   /** Color scheme ID from dreizeilenLayout */
@@ -76,110 +84,12 @@ export interface BalkenGroupProps {
   barOffsets?: [number, number, number];
 }
 
-interface BalkenLayout {
-  x: number;
-  y: number;
-  width: number;
-  height: number;
-  colorIndex: number;
-  text: string;
-}
-
-/**
- * Calculate bar layouts matching DreizeilenCanvas exactly
- * Uses same logic as calculateDreizeilenLayout in dreizeilenLayout.ts
- */
-function calculateBalkenLayouts(
-  mode: BalkenMode,
-  widthScale: number,
-  texts: string[],
-  stageWidth: number,
-  stageHeight: number,
-  barOffsets?: [number, number, number]
-): {
-  balkens: BalkenLayout[];
-  bounds: { left: number; top: number; width: number; height: number };
-} {
-  const config = DREIZEILEN_CONFIG;
-  const fontSize = config.text.defaultFontSize; // 75
-  const balkenHeight = fontSize * config.balken.heightFactor; // 75 * 1.6 = 120
-  const padding = fontSize * config.balken.paddingFactor; // 75 * 0.3 = 22.5
-
-  // Use provided offsets or fall back to defaults
-  const balkenOffset: [number, number, number] = barOffsets ?? config.defaults.balkenOffset;
-
-  if (mode === 'single') {
-    const text = texts[0] || 'GRÜNE';
-    const textWidth = measureTextWidth(text, fontSize);
-    const baseWidth = textWidth + padding * 2 + 20;
-    const rectWidth = Math.min(baseWidth * widthScale, stageWidth - 20);
-
-    // Center the single bar
-    const x = (stageWidth - rectWidth) / 2;
-    const y = (stageHeight - balkenHeight) / 2;
-
-    return {
-      balkens: [{ x, y, width: rectWidth, height: balkenHeight, colorIndex: 0, text }],
-      bounds: { left: x, top: y, width: rectWidth, height: balkenHeight },
-    };
-  }
-
-  // Triple mode - exactly like DreizeilenCanvas with 3 lines
-  // Default texts if custom texts are empty
-  const lines: [string, string, string] = [
-    texts[0] || 'DIE',
-    texts[1] || 'GRÜNEN',
-    texts[2] || 'SIND DA',
-  ];
-
-  // Calculate total height (no gaps - bars stack tightly)
-  const totalHeight = balkenHeight * 3;
-  const startY = (stageHeight - totalHeight) / 2;
-
-  // Map which uses staggered layout logic
-  const balkens: BalkenLayout[] = lines.map((text, index) => {
-    const textWidth = measureTextWidth(text, fontSize);
-    const baseWidth = textWidth + padding * 2 + 20;
-    const rectWidth = Math.min(baseWidth * widthScale, stageWidth - 20);
-
-    // X position: centered + per-line offset (matching DreizeilenCanvas)
-    const x = Math.max(
-      10,
-      Math.min(stageWidth - rectWidth - 10, (stageWidth - rectWidth) / 2 + balkenOffset[index])
-    );
-
-    const y = startY + balkenHeight * index;
-
-    return {
-      x,
-      y,
-      width: rectWidth,
-      height: balkenHeight,
-      colorIndex: index,
-      text,
-    };
-  });
-
-  // Calculate bounds
-  const minX = Math.min(...balkens.map((b) => b.x));
-  const maxX = Math.max(...balkens.map((b) => b.x + b.width));
-
-  return {
-    balkens,
-    bounds: {
-      left: minX,
-      top: startY,
-      width: maxX - minX,
-      height: totalHeight,
-    },
-  };
-}
-
 /**
  * BalkenGroupInner - Internal component implementation
  * Wrapped with memo() below for performance optimization
  */
 function BalkenGroupInner({
+  id,
   mode,
   colorSchemeId,
   texts,
@@ -200,35 +110,25 @@ function BalkenGroupInner({
   opacity = 1,
   barOffsets,
 }: BalkenGroupProps) {
+  const locked = useIsItemLocked();
   const groupRef = useRef<Konva.Group>(null);
   const transformerRef = useRef<Konva.Transformer>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
+  const stopFollowingRef = useRef<(() => void) | null>(null);
+  const placeEditorRef = useRef<() => void>(() => {});
+  const textNodesRef = useRef<(Konva.Text | null)[]>([]);
+  const startEditingRef = useRef<(index: number, from?: FocusOrigin | null) => void>(() => {});
   const [editingIndex, setEditingIndex] = useState<number | null>(null);
   const [liveText, setLiveText] = useState<{ index: number; text: string } | null>(null);
 
   const config = DREIZEILEN_CONFIG;
 
-  // Font readiness tracking to ensure text measurements use the correct font
-  const fontSpec = `${config.text.defaultFontSize}px ${config.text.fontFamily}`;
-  const [fontReady, setFontReady] = useState(
-    () => typeof document !== 'undefined' && document.fonts?.check(fontSpec)
-  );
-
-  useEffect(() => {
-    // Already loaded
-    if (fontReady) return;
-
-    // Check if now available
-    if (document.fonts?.check(fontSpec)) {
-      setFontReady(true);
-      return;
-    }
-
-    // Wait for fonts to finish loading
-    void document.fonts?.ready.then(() => {
-      setFontReady(true);
-    });
-  }, [fontSpec]);
+  // Die Balkenbreite ist eine React-seitige Messung gegen GrueneTypeNeue. Beim
+  // ersten Öffnen ist die Schrift noch nicht da (ein Konva-Paint fordert sie
+  // nicht an), also misst der erste Durchlauf Arial. Ohne diese Abhängigkeit
+  // bliebe die zu breite Ersatzschrift-Breite bis zum nächsten Regler-Griff
+  // stehen — siehe `useFontGeneration`.
+  const fontGeneration = useFontGeneration();
 
   const fontSize = config.text.defaultFontSize;
   const colorScheme = useMemo(() => getColorScheme(colorSchemeId), [colorSchemeId]);
@@ -251,8 +151,16 @@ function BalkenGroupInner({
 
   const { balkens, bounds } = useMemo(
     () =>
-      calculateBalkenLayouts(mode, widthScale, displayTexts, stageWidth, stageHeight, barOffsets),
-    [mode, widthScale, displayTexts, stageWidth, stageHeight, barOffsets, fontReady]
+      calculateBalkenLayouts(
+        mode,
+        widthScale,
+        displayTexts,
+        stageWidth,
+        stageHeight,
+        barOffsets,
+        fontGeneration
+      ),
+    [mode, widthScale, displayTexts, stageWidth, stageHeight, barOffsets, fontGeneration]
   );
 
   // Attach transformer when selected
@@ -266,14 +174,17 @@ function BalkenGroupInner({
   // Cleanup input on unmount
   useEffect(() => {
     return () => {
+      stopFollowingRef.current?.();
+      stopFollowingRef.current = null;
       if (inputRef.current && document.body.contains(inputRef.current)) {
         document.body.removeChild(inputRef.current);
       }
     };
   }, []);
 
-  // Update input position when layout changes (e.g. typing causes grow)
-  useEffect(() => {
+  // Lage des Felds aus Gruppe und Bühne, wie sie jetzt liegen: bei Layoutwechsel
+  // (etwa wächst die Zeile beim Tippen) und wenn die Bühne wandert (`followStage`).
+  const placeEditor = useCallback(() => {
     if (editingIndex === null || !inputRef.current || !groupRef.current) return;
 
     const stage = groupRef.current.getStage();
@@ -294,14 +205,13 @@ function BalkenGroupInner({
     const localX = balken.x + skewOffset / 2;
     const localY = balken.y;
 
-    const pos = transform.point({ x: localX, y: localY });
-
     const stageBox = stage.container().getBoundingClientRect();
     const scrollX = window.scrollX || window.pageXOffset;
     const scrollY = window.scrollY || window.pageYOffset;
 
-    const scaleX = groupNode.getAbsoluteScale().x;
-    const scaleY = groupNode.getAbsoluteScale().y;
+    const cssScale = stageCssScale(stage, stageBox);
+    const scaleX = groupNode.getAbsoluteScale().x * cssScale;
+    const scaleY = groupNode.getAbsoluteScale().y * cssScale;
 
     const input = inputRef.current;
 
@@ -312,38 +222,50 @@ function BalkenGroupInner({
     const textHeight = fontSize * lineHeight;
     const verticalOffset = (balken.height - textHeight) / 2;
 
-    input.style.top = `${stageBox.top + scrollY + pos.y + verticalOffset * scaleY}px`;
-    input.style.left = `${stageBox.left + scrollX + pos.x}px`;
+    // Die Ecke des Felds liegt auf der gedrehten Zeile; um sie dreht das Feld.
+    const pos = transform.point({ x: localX, y: localY + verticalOffset });
+    input.style.top = `${stageBox.top + scrollY + pos.y * cssScale}px`;
+    input.style.left = `${stageBox.left + scrollX + pos.x * cssScale}px`;
+    input.style.transform = `rotate(${normalizeRotation(groupNode.getAbsoluteRotation())}deg)`;
     input.style.width = `${balken.width * scaleX}px`;
     input.style.height = `${textHeight * scaleY}px`;
     input.style.lineHeight = String(lineHeight);
-  }, [balkens, editingIndex, stageWidth, stageHeight, fontSize]); // Added fontSize dep
+  }, [balkens, editingIndex, fontSize, config.balken.skewAngle]);
+
+  useEffect(() => {
+    placeEditorRef.current = placeEditor;
+    placeEditor();
+  }, [placeEditor, stageWidth, stageHeight]);
 
   const snap = useSnapScheduler({ onSnapChange, onSnapLinesChange });
 
   const handleDragMove = useCallback(
     (e: Konva.KonvaEventObject<DragEvent>) => {
-      const node = e.target as Konva.Group;
+      const node = e.currentTarget as Konva.Group;
+      if (isGroupDrag(node)) return;
       const scaleX = node.scaleX();
       const scaleY = node.scaleY();
 
       const contentWidth = bounds.width * scaleX;
       const contentHeight = bounds.height * scaleY;
-      const currentAbsX = node.x() - contentWidth / 2;
-      const currentAbsY = node.y() - contentHeight / 2;
 
-      const result = calculateElementSnapPosition(
-        currentAbsX,
-        currentAbsY,
-        contentWidth,
-        contentHeight,
+      const result = snapByBounds(
+        boxFrame(
+          dragFrame,
+          node.x(),
+          node.y(),
+          contentWidth,
+          contentHeight,
+          node.rotation(),
+          'centre'
+        ),
         getSnapTargets('balken-group'),
         stageWidth,
         stageHeight,
         snap.hysteresis
       );
 
-      node.position({ x: result.x + contentWidth / 2, y: result.y + contentHeight / 2 });
+      node.position({ x: result.x, y: result.y });
 
       snap.scheduleSnap(result.snapH, result.snapV, result.snapLines);
     },
@@ -380,28 +302,32 @@ function BalkenGroupInner({
     onTransformEnd(newOffset.x, newOffset.y, newScale, newRotation);
   }, [onTransformEnd, scale, rotation, bounds]);
 
-  const handleDblClick = useCallback(
-    (index: number, e: Konva.KonvaEventObject<Event>) => {
-      const textNode = e.target as Konva.Text;
-      const stage = textNode.getStage();
-      if (!stage) return;
+  // Die Zeile `index` zum Bearbeiten öffnen. `from` reicht beim Weiterspringen
+  // mit Tab den Ursprung der ersten Zeile durch — dorthin geht der Fokus am Ende.
+  const startEditing = useCallback(
+    (index: number, from: FocusOrigin | null = null) => {
+      const textNode = textNodesRef.current[index];
+      const stage = textNode?.getStage();
+      if (!textNode || !stage) return;
 
+      // Woher die Bearbeitung kam (Ebenen-Eintrag oder Seite) — dorthin geht der Fokus danach.
+      const origin = from ?? captureFocusOrigin(stage.container());
       setEditingIndex(index);
       setLiveText({ index, text: textNode.text() });
 
       const stageBox = stage.container().getBoundingClientRect();
-      const textPosition = textNode.getAbsolutePosition();
+      const cssScale = stageCssScale(stage, stageBox);
 
       const absScale = textNode.getAbsoluteScale();
-      const scaleX = absScale.x;
-      const scaleY = absScale.y;
+      const scaleX = absScale.x * cssScale;
+      const scaleY = absScale.y * cssScale;
 
-      let input = inputRef.current;
-      if (!input) {
-        input = document.createElement('input');
-        document.body.appendChild(input);
-        inputRef.current = input;
-      }
+      // Je Zeile ein eigenes Feld: beim Weiterspringen steht das neue, bevor das
+      // alte beim Blur übernimmt und abräumt — der Fokus fällt nie auf <body>.
+      const input = document.createElement('input');
+      document.body.appendChild(input);
+      inputRef.current = input;
+      const isCurrent = () => inputRef.current === input;
 
       const scrollX = window.scrollX || window.pageXOffset;
       const scrollY = window.scrollY || window.pageYOffset;
@@ -412,11 +338,15 @@ function BalkenGroupInner({
       const textH = fontSz * lineHeight;
       const nodeH = textNode.height(); // Full bar height
       const verticalOffset = (nodeH - textH) / 2;
+      // Die Ecke des Felds liegt auf der gedrehten Zeile (Textknoten-Ursprung,
+      // um die Leerhöhe eingerückt); um sie dreht das Feld mit.
+      const corner = textNode.getAbsoluteTransform().point({ x: 0, y: verticalOffset });
 
       input.value = textNode.text();
+      input.setAttribute('aria-label', `Zeile ${index + 1} bearbeiten`);
       input.style.position = 'absolute';
-      input.style.top = `${stageBox.top + scrollY + textPosition.y + verticalOffset * scaleY}px`;
-      input.style.left = `${stageBox.left + scrollX + textPosition.x}px`;
+      input.style.top = `${stageBox.top + scrollY + corner.y * cssScale}px`;
+      input.style.left = `${stageBox.left + scrollX + corner.x * cssScale}px`;
       input.style.width = `${textNode.width() * scaleX}px`;
       input.style.height = `${textH * scaleY}px`; // Match text height
 
@@ -433,54 +363,66 @@ function BalkenGroupInner({
       input.style.outline = '2px solid #0088cc';
       input.style.zIndex = '10000';
       input.style.transformOrigin = 'left top';
+      input.style.transform = `rotate(${normalizeRotation(textNode.getAbsoluteRotation())}deg)`;
 
       input.focus();
       input.select();
 
+      stopFollowingRef.current?.();
+      stopFollowingRef.current = followStage(stage, () => placeEditorRef.current());
+
+      let closed = false;
       const removeInput = () => {
-        if (!inputRef.current) return;
+        if (closed) return;
+        closed = true;
+        // Jede Zeile ist ein eigener Verlaufsschritt, wie beim Klick.
+        onTextChange?.(index, input.value);
+        if (document.body.contains(input)) document.body.removeChild(input);
+        // Schon an die nächste Zeile weitergereicht: die gehört jetzt ihr.
+        if (!isCurrent()) return;
 
-        const newText = inputRef.current.value;
-        // Only update via prop if changed, otherwise just closing edit mode
-        // We use displayTexts[index] as "previous value" might be stale from closure?
-        // Safer to just emit current value of input.
-        // But props.texts might not be up to date with liveText?
-        // Actually liveText is what we see.
-        if (onTextChange) {
-          // We don't check inequality vs initial, we just emit.
-          // Or we can check vs props.texts[index].
-          onTextChange(index, newText);
-        }
-
+        stopFollowingRef.current?.();
+        stopFollowingRef.current = null;
         setEditingIndex(null);
         setLiveText(null);
-
-        if (document.body.contains(inputRef.current)) {
-          document.body.removeChild(inputRef.current);
-        }
         inputRef.current = null;
+        returnFocus(origin);
       };
 
       const onInput = () => {
-        if (inputRef.current) {
-          setLiveText({ index, text: inputRef.current.value });
-        }
+        setLiveText({ index, text: input.value });
       };
 
       input.addEventListener('input', onInput);
       input.addEventListener('blur', removeInput);
       input.addEventListener('keydown', (e) => {
         if (e.key === 'Escape') {
-          input?.blur();
+          input.blur();
         }
         if (e.key === 'Enter' && !e.shiftKey) {
           e.preventDefault();
-          input?.blur();
+          input.blur();
+        }
+        // Das Feld hängt am Ende von <body>: Tab führte von dort ins Nirgendwo.
+        // Also springt Tab zur nächsten Zeile (Umschalt+Tab zur vorigen) und
+        // schliesst erst hinter der letzten bzw. vor der ersten.
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const next = index + (e.shiftKey ? -1 : 1);
+          if (textNodesRef.current[next]) startEditingRef.current(next, origin);
+          else input.blur();
         }
       });
     },
     [onTextChange]
   );
+
+  useEffect(() => {
+    startEditingRef.current = startEditing;
+  }, [startEditing]);
+
+  // „Text bearbeiten“ (F2, Enter in der Ebenen-Liste, Kontextmenü) beginnt mit Zeile 1.
+  useTextEditorOpener(id, () => startEditingRef.current(0));
 
   const skewAngle = config.balken.skewAngle;
 
@@ -501,13 +443,13 @@ function BalkenGroupInner({
         scaleY={scale}
         rotation={rotation}
         opacity={opacity}
-        draggable={editingIndex === null} // Disable drag while editing
+        draggable={editingIndex === null && !locked} // Disable drag while editing
         onDragStart={snap.onDragStart}
         onDragMove={handleDragMove}
         onDragEnd={handleDragEnd}
         onTransformEnd={handleTransformEnd}
-        onClick={onSelect}
-        onTap={onSelect}
+        onMouseDown={onSelect}
+        onTouchStart={onSelect}
       >
         {balkens.map((balken, index) => {
           const colorPair = colorScheme.colors[balken.colorIndex % colorScheme.colors.length];
@@ -525,6 +467,7 @@ function BalkenGroupInner({
           const isEditingThis = editingIndex === index;
 
           return (
+            // eslint-disable-next-line react/no-array-index-key -- bars are fixed slots edited by index; order is the identity
             <Group key={index}>
               <Line points={flattenPoints(points)} closed fill={colorPair.background} />
               <Text
@@ -533,14 +476,18 @@ function BalkenGroupInner({
                 y={balken.y}
                 width={balken.width}
                 height={balken.height}
+                wrap="none"
                 fontSize={fontSize}
                 fontFamily={`${config.text.fontFamily}, Arial, sans-serif`}
                 fill={colorPair.text}
                 align="center"
                 verticalAlign="middle"
                 listening={true} // Must listen for events
-                onDblClick={(e) => handleDblClick(index, e)}
-                onDblTap={(e) => handleDblClick(index, e)}
+                ref={(node) => {
+                  textNodesRef.current[index] = node;
+                }}
+                onDblClick={() => startEditing(index)}
+                onDblTap={() => startEditing(index)}
                 visible={!isEditingThis} // Hide text while editing
               />
             </Group>
@@ -575,6 +522,9 @@ function BalkenGroupInner({
             if (newBox.width > maxSize || newBox.height > maxSize) return oldBox;
             return newBox;
           }}
+          rotateEnabled={true}
+          {...ELEMENT_TRANSFORMER}
+          {...(locked ? LOCKED_TRANSFORMER : {})}
         />
       )}
     </>
@@ -589,6 +539,7 @@ function BalkenGroupInner({
  */
 export const BalkenGroup = memo(BalkenGroupInner, (prevProps, nextProps) => {
   // Compare data props - if any change, re-render
+  if (prevProps.id !== nextProps.id) return false;
   if (prevProps.mode !== nextProps.mode) return false;
   if (prevProps.colorSchemeId !== nextProps.colorSchemeId) return false;
   if (prevProps.widthScale !== nextProps.widthScale) return false;

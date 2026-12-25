@@ -1,5 +1,4 @@
 import {
-  type ComponentProps,
   useCallback,
   useEffect,
   useMemo,
@@ -9,13 +8,7 @@ import {
   memo,
 } from 'react';
 import { createPortal } from 'react-dom';
-import {
-  BlockNoteEditor as BlockNoteEditorCore,
-  BlockNoteSchema,
-  defaultBlockSpecs,
-  defaultInlineContentSpecs,
-  defaultStyleSpecs,
-} from '@blocknote/core';
+import { type BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
 import { CommentsExtension } from '@blocknote/core/comments';
 import { de } from '@blocknote/core/locales';
 import {
@@ -24,12 +17,26 @@ import {
   FormattingToolbarController,
   SuggestionMenuController,
   getDefaultReactSlashMenuItems,
-  getFormattingToolbarItems,
   ThreadsSidebar,
+  BlockTypeSelect,
+  TableCellMergeButton,
+  FileCaptionButton,
+  FileReplaceButton,
+  FileRenameButton,
+  FileDeleteButton,
+  FileDownloadButton,
+  BasicTextStyleButton,
+  TextAlignButton,
+  ColorStyleButton,
+  NestBlockButton,
+  UnnestBlockButton,
+  CreateLinkButton,
+  AddCommentButton,
 } from '@blocknote/react';
 import { filterSuggestionItems } from '@blocknote/core/extensions';
-import { ForkYDocExtension, withCollaboration } from '@blocknote/core/yjs';
-import { BlockNoteView, ShadCNDefaultComponents } from '@blocknote/shadcn';
+import { ForkYDocExtension, withCollaboration, YjsVersioningExtension } from '@blocknote/core/yjs';
+import { VersioningSidebar } from '@blocknote/react/versioning';
+import { BlockNoteView } from '@blocknote/shadcn';
 import {
   AIExtension,
   AIMenuController,
@@ -42,23 +49,30 @@ import { DefaultChatTransport } from 'ai';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/shadcn/style.css';
 import '@blocknote/xl-ai/style.css';
-import { Tooltip as TooltipPrimitive } from 'radix-ui';
-import * as Y from 'yjs';
-import { HocuspocusProvider } from '@hocuspocus/provider';
+import type * as Y from 'yjs';
+import { type HocuspocusProvider } from '@hocuspocus/provider';
 
 import { useEditorStore } from '../../stores/editorStore';
 import { useBlockNoteComments } from '../../hooks/useBlockNoteComments';
 import { useResolveUsers } from '../../hooks/useResolveUsers';
 import { useMentionUsers } from '../../hooks/useMentionUsers';
 import { useDocsAdapter } from '../../context/DocsContext';
-import { useIsTouchDevice, useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
+import { useIsTouchDevice } from '@gruenerator/shared/hooks';
 import { useEditorPreferencesStore } from '../../stores/editorPreferencesStore';
 import { ErrorBoundary } from '../common/ErrorBoundary';
-import { Mention } from './Mention';
+import { docsEditorSchema } from './schema';
 import { EditorDictationButton } from './EditorDictationButton';
 import { SuggestionPopover } from './SuggestionPopover';
 import { isDocAIForked } from '../../lib/aiExtension';
+import { createSnapshotVersionStorage } from '../../lib/snapshotVersionStorage';
+import { disableGcOnAIFork } from '../../lib/forkedDocGc';
+import { guardDocUndoAcrossAIFork } from '../../lib/undoAcrossAIFork';
+import { carryUndoAcrossEditorRecreate } from '../../lib/undoAcrossRecreate';
+import { type UndoableEditor } from '../../hooks/useDocUndoState';
 import { SuggestChangesExtension } from '../../lib/suggestChangesExtension';
+import { withStructuralUpdateFallback } from '../../lib/structuralUpdateFallback';
+import { HoldTableFixesExtension } from '../../lib/holdTableFixes';
+import { isDocAIInvocationInFlight, noteDocAIResponse } from '../../lib/invokeDocumentAI';
 import { useSuggestionMode } from '../../hooks/useSuggestionMode';
 import './BlockNoteEditor.css';
 
@@ -69,6 +83,9 @@ export interface BlockNoteEditorProps {
   editable?: boolean;
   showComments?: boolean;
   commentsPortalTarget?: HTMLElement | null;
+  /** Where the version history sidebar renders; collaborative editors only. */
+  versionsPortalTarget?: HTMLElement | null;
+  onCloseVersions?: () => void;
   ydoc?: Y.Doc;
   provider?: HocuspocusProvider | null;
   isSynced?: boolean;
@@ -102,6 +119,36 @@ interface CollaborationUser {
   color: string;
 }
 
+/**
+ * Same DOM as BlockNote's default cursor (its CSS and activity logic hang on
+ * these classes), but hidden from assistive technology: the caret sits inside
+ * the text, so a screen reader read "Hallo Welt Anna Beispiel" in the middle of
+ * a paragraph (WCAG 4.1.2). Who is editing is in the avatars of the top bar.
+ */
+export function renderCollaborationCursor(user: { name: string; color: string }): HTMLElement {
+  const hex = user.color.replace('#', '').slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const channel = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const textColor = 0.2126 * r + 0.7152 * g + 0.0722 * b <= 0.179 ? 'white' : 'black';
+  const style = `background-color: ${user.color}; color: ${textColor}`;
+
+  const base = document.createElement('span');
+  base.classList.add('bn-collaboration-cursor__base');
+  base.setAttribute('aria-hidden', 'true');
+  const caret = document.createElement('span');
+  caret.classList.add('bn-collaboration-cursor__caret');
+  caret.setAttribute('style', style);
+  const label = document.createElement('span');
+  label.classList.add('bn-collaboration-cursor__label');
+  label.setAttribute('style', style);
+  label.textContent = user.name;
+  caret.append(label);
+  base.append('\u2060', caret, '\u2060');
+  return base;
+}
+
 function isCollaborationUser(value: unknown): value is CollaborationUser {
   if (typeof value !== 'object' || value === null) return false;
   const u = value as Record<string, unknown>;
@@ -123,27 +170,16 @@ function useDocumentTheme(): 'light' | 'dark' {
 }
 
 const EDITOR_DOM_ATTRIBUTES = {
-  editor: { class: 'blocknote-editor-content' },
+  // The contenteditable is a `role="textbox"` and needs a name (axe
+  // `aria-input-field-name`); BlockNote spreads these onto that element.
+  editor: { class: 'blocknote-editor-content', 'aria-label': 'Dokumentinhalt' },
 } as const;
 
-const schema = BlockNoteSchema.create({
-  blockSpecs: defaultBlockSpecs,
-  inlineContentSpecs: {
-    ...defaultInlineContentSpecs,
-    mention: Mention,
-  },
-  styleSpecs: defaultStyleSpecs,
-});
-
-// BlockNote's shadcn Tooltip wraps each instance in its own TooltipProvider,
-// creating triple-nested providers inside the Toolbar. This override removes
-// the redundant inner provider — the Toolbar already provides one.
-function ToolbarTooltip(props: ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
-}
-
-const shadCNComponentOverrides = {
-  Tooltip: { ...ShadCNDefaultComponents.Tooltip, Tooltip: ToolbarTooltip },
+// BlockNote sets ProseMirror's `scrollMargin` (where to scroll the caret) to
+// 72px top and bottom, but leaves `scrollThreshold` (when to scroll) at 0, so a
+// caret under the mobile toolbar still counts as visible. Match the bottom.
+const EDITOR_TIPTAP_OPTIONS = {
+  editorProps: { scrollThreshold: { top: 0, left: 0, right: 0, bottom: 72 } },
 };
 
 const BlockNoteEditorInner = ({
@@ -153,6 +189,8 @@ const BlockNoteEditorInner = ({
   editable = true,
   showComments = true,
   commentsPortalTarget,
+  versionsPortalTarget,
+  onCloseVersions,
   ydoc,
   provider,
   isSynced = false,
@@ -167,67 +205,19 @@ const BlockNoteEditorInner = ({
   const isTouchDevice = useIsTouchDevice();
   const toolbarMode = useEditorPreferencesStore((s) => s.toolbarMode);
   const theme = useDocumentTheme();
-  const staticToolbar = useStaticFormattingToolbar || isTouchDevice || toolbarMode === 'fixed';
+  // Touch devices get BlockNote's own mobile toolbar, which only the controller renders.
+  const staticToolbar = useStaticFormattingToolbar || (!isTouchDevice && toolbarMode === 'fixed');
   const getMentionMenuItems = useMentionUsers(provider ?? null);
   const hasInitialized = useRef(false);
   const [isReady, setIsReady] = useState(false);
-  const wrapperRef = useRef<HTMLDivElement>(null);
   // Read live in the attribution closure so identity resolving after mount still
   // applies, without churning the editor.
   const localUserRef = useRef(localUser);
   localUserRef.current = localUser;
-
-  const scrollSelectionIntoView = useCallback(() => {
-    const sel = window.getSelection();
-    if (!sel || sel.rangeCount === 0) return;
-
-    const anchorNode = sel.anchorNode;
-    const anchorEl =
-      anchorNode?.nodeType === Node.ELEMENT_NODE
-        ? (anchorNode as Element)
-        : (anchorNode?.parentElement ?? null);
-    const blockEl = anchorEl?.closest('[data-id], .bn-block-content') ?? anchorEl;
-    if (!blockEl) return;
-
-    const rect = sel.getRangeAt(0).getBoundingClientRect();
-    const vp = window.visualViewport;
-    const toolbarHeight =
-      wrapperRef.current?.querySelector('.bn-formatting-toolbar')?.getBoundingClientRect().height ||
-      44;
-    const visibleBottom = vp ? vp.offsetTop + vp.height - toolbarHeight : window.innerHeight;
-    const visibleTop = vp?.offsetTop ?? 0;
-
-    if (rect.bottom > visibleBottom || rect.top < visibleTop) {
-      blockEl.scrollIntoView({ block: 'center', behavior: 'smooth' });
-    }
-  }, []);
-
-  useMobileKeyboardOffset(wrapperRef, { onOffsetChange: scrollSelectionIntoView });
-
-  // Editor-specific: toggle selection class + scroll selection into view on text select
-  useEffect(() => {
-    if (!isTouchDevice) return;
-
-    const updateSelectionClass = () => {
-      const sel = window.getSelection();
-      const hasSelection = !!sel && !sel.isCollapsed && sel.toString().length > 0;
-      wrapperRef.current?.classList.toggle('has-selection', hasSelection);
-    };
-
-    let scrollTimer: ReturnType<typeof setTimeout>;
-
-    const onSelectionChange = () => {
-      updateSelectionClass();
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(scrollSelectionIntoView, 100);
-    };
-
-    document.addEventListener('selectionchange', onSelectionChange);
-    return () => {
-      document.removeEventListener('selectionchange', onSelectionChange);
-      clearTimeout(scrollTimer);
-    };
-  }, [isTouchDevice, scrollSelectionIntoView]);
+  // Same for edit rights: the version history hides its write actions without
+  // recreating the editor when `editable` flips.
+  const editableRef = useRef(editable);
+  editableRef.current = editable;
 
   const collaborationUser = useMemo(() => {
     if (!provider?.awareness) return null;
@@ -256,6 +246,7 @@ const BlockNoteEditorInner = ({
         color: collaborationUser.color,
       },
       showCursorLabels: 'activity' as const,
+      renderCursor: renderCollaborationCursor,
     };
   }, [provider, fragment, collaborationUser]);
 
@@ -292,7 +283,18 @@ const BlockNoteEditorInner = ({
           // Route through the DocsAdapter's fetch so the mobile DOM WebView reaches
           // the API via the native proxy (CORS/auth). On web this is platformFetch
           // — identical to the default — so web behavior is unchanged.
-          fetch: (input, init) => adapter.fetch(String(input), init),
+          // The outcome is noted for invokeDocumentAI, which cannot read it
+          // from xl-ai while the AI menu is closed.
+          fetch: async (input, init) => {
+            try {
+              const res = await adapter.fetch(String(input), init);
+              noteDocAIResponse(documentId, res.status);
+              return res;
+            } catch (err) {
+              noteDocAIResponse(documentId, 'network');
+              throw err;
+            }
+          },
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
         }) as any,
         // Markdown format avoids xl-ai's HTML rebase-tool throw on docs that
@@ -301,10 +303,25 @@ const BlockNoteEditorInner = ({
         // through markdown (lossy by design, the offending spans drop out).
         // See `_experimental_markdown` in @blocknote/xl-ai for the format
         // definition; backend `aiController.ts` uses the matching system prompt.
-        streamToolsProvider: aiDocumentFormats._experimental_markdown.getStreamToolsProvider(),
+        // The wrapper rescues structural block updates (tables) the stock
+        // update tool cannot apply — see structuralUpdateFallback.ts.
+        streamToolsProvider: withStructuralUpdateFallback(),
         documentStateBuilder: aiDocumentFormats._experimental_markdown.defaultDocumentStateBuilder,
       }),
+      // Chat-triggered edits keep the AI menu closed, which turns off xl-ai's
+      // own fixTables hold — without this, inserting a table fails mid-stream.
+      HoldTableFixesExtension({ isAIWriting: () => isDocAIInvocationInFlight(documentId) }),
     ];
+
+    if (collaborationOptions) {
+      exts.push(
+        YjsVersioningExtension({
+          storage: createSnapshotVersionStorage(documentId, () => editableRef.current),
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any
+          resolveUsers: resolveUsers as any,
+        })
+      );
+    }
 
     if (showComments && threadStore) {
       exts.push(
@@ -367,7 +384,7 @@ const BlockNoteEditorInner = ({
   ]);
 
   const baseEditorOptions = {
-    schema,
+    schema: docsEditorSchema,
     tables: {
       splitCells: true,
       cellBackgroundColor: true,
@@ -381,6 +398,7 @@ const BlockNoteEditorInner = ({
     } as any,
     extensions,
     domAttributes: EDITOR_DOM_ATTRIBUTES,
+    _tiptapOptions: EDITOR_TIPTAP_OPTIONS,
   };
 
   const editor = useCreateBlockNote(
@@ -425,6 +443,28 @@ const BlockNoteEditorInner = ({
       );
     }
 
+    // The AI fork is a fresh Y.Doc with Yjs' default GC on, which breaks the
+    // positions xl-ai tracks across streamed chunks. See disableGcOnAIFork.
+    const stopForkGcGuard = disableGcOnAIFork(editor, {
+      syncedYdoc: ydoc ?? null,
+      isCollaborative: Boolean(collaborationOptions),
+    });
+
+    // BlockNote does not record the accepted AI merge on the undo stack; the
+    // guard makes it one undo step (#3261). See guardDocUndoAcrossAIFork.
+    const stopUndoGuard = guardDocUndoAcrossAIFork(editor as unknown as UndoableEditor, {
+      isCollaborative: Boolean(collaborationOptions),
+      fragment: fragment ?? null,
+    });
+
+    // useCreateBlockNote recreates the editor when its deps change identity
+    // (threadStore flip, provider remount) — carry the undo history onto the
+    // next incarnation instead of silently resetting it (#3262).
+    const stopUndoCarry = carryUndoAcrossEditorRecreate(
+      editor as unknown as UndoableEditor,
+      fragment ?? null
+    );
+
     // Fix checkbox multi-click: intercept click on checkbox inputs and
     // toggle the block directly via editor API, bypassing ProseMirror's
     // slow event pipeline that drops native change events.
@@ -454,12 +494,17 @@ const BlockNoteEditorInner = ({
     return () => {
       editorDom?.removeEventListener('click', handleCheckboxClick);
       clearTimeout(timeoutId);
+      // Park the history first, while the undo plugin state is still intact.
+      stopUndoCarry();
+      stopForkGcGuard();
+      stopUndoGuard();
       removeEditor(documentId);
     };
   }, [
     editor,
     documentId,
     ydoc,
+    fragment,
     provider,
     collaborationOptions,
     setEditorInStore,
@@ -507,16 +552,47 @@ const BlockNoteEditorInner = ({
     return '/images/tiptap-ui-placeholder-image.jpg';
   }, []);
 
-  const toolbarItems = useMemo(() => getFormattingToolbarItems(), []);
+  // BlockNote's default items, grouped with dividers: block type, file/table
+  // context buttons, inline styles, alignment, colour and indent, link and
+  // comment. The AI button follows in the same group as link and comment.
+  const toolbarItems = useMemo(
+    () => [
+      <BlockTypeSelect key="blockTypeSelect" />,
+      <TableCellMergeButton key="tableCellMergeButton" />,
+      <FileCaptionButton key="fileCaptionButton" />,
+      <FileReplaceButton key="replaceFileButton" />,
+      <FileRenameButton key="fileRenameButton" />,
+      <FileDeleteButton key="fileDeleteButton" />,
+      <FileDownloadButton key="fileDownloadButton" />,
+      <span key="div-1" aria-hidden="true" className="docs-toolbar-divider" />,
+      <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="underline" key="underlineStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="strike" key="strikeStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />,
+      <span key="div-2" aria-hidden="true" className="docs-toolbar-divider" />,
+      <TextAlignButton textAlignment="left" key="textAlignLeftButton" />,
+      <TextAlignButton textAlignment="center" key="textAlignCenterButton" />,
+      <TextAlignButton textAlignment="right" key="textAlignRightButton" />,
+      <span key="div-3" aria-hidden="true" className="docs-toolbar-divider" />,
+      <ColorStyleButton key="colorStyleButton" />,
+      <NestBlockButton key="nestBlockButton" />,
+      <UnnestBlockButton key="unnestBlockButton" />,
+      <span key="div-4" aria-hidden="true" className="docs-toolbar-divider" />,
+      <CreateLinkButton key="createLinkButton" />,
+      <AddCommentButton key="addCommentButton" />,
+    ],
+    []
+  );
 
   const formattingToolbar = useCallback(
     () => (
       <FormattingToolbar>
         {toolbarItems}
-        {!suggestionModeEnabled && <AIToolbarButton />}
+        {!isTouchDevice && !suggestionModeEnabled && <AIToolbarButton />}
       </FormattingToolbar>
     ),
-    [toolbarItems, suggestionModeEnabled]
+    [toolbarItems, isTouchDevice, suggestionModeEnabled]
   );
 
   if (!editor) {
@@ -525,7 +601,6 @@ const BlockNoteEditorInner = ({
 
   return (
     <div
-      ref={wrapperRef}
       className={`blocknote-wrapper relative${staticToolbar ? ' blocknote-static-toolbar' : ''}`}
     >
       <ErrorBoundary>
@@ -534,7 +609,6 @@ const BlockNoteEditorInner = ({
           editor={editor}
           theme={theme}
           editable={editable}
-          shadCNComponents={shadCNComponentOverrides}
           formattingToolbar={false}
           slashMenu={false}
           sideMenu={false}
@@ -584,6 +658,17 @@ const BlockNoteEditorInner = ({
                 <ThreadsSidebar filter="all" />
               </ErrorBoundary>,
               commentsPortalTarget
+            )}
+          {versionsPortalTarget &&
+            collaborationOptions &&
+            createPortal(
+              <ErrorBoundary
+                fallback={null}
+                onError={(err) => console.warn('[Versions] sidebar render failed:', err)}
+              >
+                <VersioningSidebar onClose={onCloseVersions} />
+              </ErrorBoundary>,
+              versionsPortalTarget
             )}
         </BlockNoteView>
       </ErrorBoundary>

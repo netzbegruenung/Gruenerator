@@ -1,30 +1,59 @@
-import { buildGroupPath } from '@gruenerator/shared/groups';
+import {
+  buildGroupPath,
+  groupContentKey,
+  sortGroups,
+  splitArchivedGroups,
+  type GroupSort,
+} from '@gruenerator/shared/groups';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { SectionHeader, StatusBanner } from '@gruenerator/ui';
-import { useState, useCallback, useRef } from 'react';
-import { HiUser, HiUserGroup } from 'react-icons/hi';
-import { useNavigate, useParams } from 'react-router-dom';
+import {
+  Button,
+  ConfirmDialogProvider,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  overviewAction,
+  OverviewGrid,
+  OverviewSection,
+  StatusBanner,
+  WidgetNote,
+} from '@gruenerator/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import { useState, useCallback, useEffect, useMemo, useRef } from 'react';
+import { PiPlus, PiSortAscending } from 'react-icons/pi';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
-import { getToolGradient } from '../../../config/toolTheme';
 import { useFirstName } from '../../../hooks/useFirstName';
-import {
-  OFFICE_SCROLL_ITEM,
-  OFFICE_SCROLL_ROW,
-  OfficeActionTile,
-  officeStripStyle,
-} from '../../workplace/components/ToolsSection';
+import { useDocumentsStore } from '../../../stores/documentsStore';
+import { useItemUsage, useRecordItemUsage } from '../../usage/useItemUsage';
 import { WorkplaceHero } from '../../workplace/components/WorkplaceHero';
 import GroupDetailSection from '../components/GroupDetailSection';
-import GroupsCreateSection from '../components/GroupsCreateSection';
+import GroupsCreateSection, { type CreateGroupExtras } from '../components/GroupsCreateSection';
+import { ProjectNotice } from '../components/project/ProjectNotice';
+import { ProjektCard } from '../components/ProjektCard';
 import { ProjekteComposer } from '../components/ProjekteComposer';
-import { ProjektTile } from '../components/ProjektTile';
+import { ProjekteNotebooksSection } from '../components/ProjekteNotebooksSection';
+import { ProjekteRecentSection } from '../components/ProjekteRecentSection';
+import { ProjekteRecipesSection } from '../components/ProjekteRecipesSection';
 import PublicGroupsSection from '../components/PublicGroupsSection';
 import { useGroupResolver } from '../hooks/useGroupResolver';
 import { useGroups, useInviteToGroup, type GroupSummary } from '../hooks/useGroups';
+import { serverMessage } from '../serverMessage';
 
-type ProjektType = 'personal' | 'standard';
+const SORT_LABELS: Record<GroupSort, string> = {
+  recommended: 'Empfohlen',
+  recent: 'Zuletzt genutzt',
+  activity: 'Zuletzt aktiv',
+  name: 'Name',
+  newest: 'Neueste',
+};
+
+/** Vier Reihen; der Rest auf Wunsch. */
+const PROJECTS_SHOWN = 8;
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -40,16 +69,35 @@ const ProjektePage = () => {
     !!idOrSlug && !isUuid && extractSlugSuffix(idOrSlug) !== null
   );
   const resolvedGroupId = isUuid ? idOrSlug : (groupResolver.data?.id ?? null);
-  const [createDialogOpen, setCreateDialogOpen] = useState(false);
-  const [createType, setCreateType] = useState<ProjektType>('personal');
+  // „Neues Projekt" aus der Projektwahl unter dem Start-Composer: `?neu=1`.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [createDialogOpen, setCreateDialogOpen] = useState(() => searchParams.get('neu') === '1');
+  const [createName, setCreateName] = useState('');
+  const queryClient = useQueryClient();
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   const successTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const { userGroups, createGroup, isCreatingGroup, isCreateGroupError, createGroupError } =
-    useGroups({ isActive: true });
+  const {
+    userGroups,
+    isLoadingGroups,
+    isErrorGroups,
+    refetchGroups,
+    createGroup,
+    isCreatingGroup,
+    isCreateGroupError,
+    createGroupError,
+  } = useGroups({ isActive: true });
   const inviteToGroup = useInviteToGroup();
+  // Öffnen der Projektseite zählt als Nutzung (Chats im Projekt zählt der Server).
+  useRecordItemUsage('project', idOrSlug ? resolvedGroupId : null);
+  const { data: projectUsage, isLoading: usageLoading } = useItemUsage('project');
+  const [sort, setSort] = useState<GroupSort>('recommended');
+  const { active: activeGroups, archived: archivedGroups } = useMemo(() => {
+    const split = splitArchivedGroups(userGroups ?? []);
+    return { active: sortGroups(split.active, sort, projectUsage ?? {}), archived: split.archived };
+  }, [userGroups, sort, projectUsage]);
 
   const showSuccess = useCallback((msg: string) => {
     if (successTimer.current) clearTimeout(successTimer.current);
@@ -63,29 +111,70 @@ const ProjektePage = () => {
     errorTimer.current = setTimeout(() => setErrorMessage(''), 7000);
   }, []);
 
-  const openCreate = useCallback((type: ProjektType) => {
-    setCreateType(type);
+  const openCreate = useCallback((name = '') => {
+    setCreateName(name);
     setCreateDialogOpen(true);
     setSuccessMessage('');
     setErrorMessage('');
   }, []);
 
+  // Den Parameter nach dem Öffnen aus der Adresse nehmen, damit Zurück und
+  // Neuladen den Dialog nicht erneut öffnen.
+  useEffect(() => {
+    if (searchParams.get('neu') !== '1') return;
+    setSearchParams(
+      (params) => {
+        params.delete('neu');
+        return params;
+      },
+      { replace: true }
+    );
+  }, [searchParams, setSearchParams]);
+
+  // Nach dem Anlegen, im Hintergrund: dieselbe Tür wie „Datei hinzufügen" im
+  // Projekt (Hochladen und im selben Zug ins Projekt teilen).
+  const uploadFiles = useCallback(
+    async (groupId: string, files: File[]) => {
+      const upload = useDocumentsStore.getState().uploadFileOnly;
+      let added = 0;
+      let lastError: string | null = null;
+      for (const file of files) {
+        try {
+          await upload(file, undefined, undefined, groupId);
+          added += 1;
+        } catch (err) {
+          lastError = serverMessage(err, 'Datei konnte nicht hinzugefügt werden.');
+        }
+      }
+      if (added > 0) {
+        void queryClient.invalidateQueries({ queryKey: groupContentKey(groupId) });
+        showSuccess(`${added} ${added === 1 ? 'Datei' : 'Dateien'} zum Projekt hinzugefügt.`);
+      }
+      if (lastError) showError(lastError);
+    },
+    [queryClient, showSuccess, showError]
+  );
+
   const handleCreateGroup = useCallback(
-    (groupName: string, groupType: ProjektType, inviteEmails: string[] = []) => {
+    (
+      groupName: string,
+      inviteEmails: string[] = [],
+      extras: CreateGroupExtras = { description: '', files: [] }
+    ) => {
       if (isCreatingGroup) return;
       const name = groupName.trim();
-      const noun = groupType === 'standard' ? 'Gruppe' : 'Projekt';
       setSuccessMessage('');
       setErrorMessage('');
       createGroup(name, {
-        groupType,
+        description: extras.description,
         onSuccess: (newGroup: GroupSummary) => {
           setCreateDialogOpen(false);
           // Navigate to the new group immediately; the target is the same
           // ProjektePage (detail view), so the banner still updates once the
           // invites resolve in the background.
-          showSuccess(`${noun} „${name}" erfolgreich erstellt!`);
+          showSuccess(`Projekt „${name}" erfolgreich erstellt!`);
           void navigate(buildGroupPath(newGroup));
+          if (extras.files.length > 0) void uploadFiles(newGroup.id, extras.files);
           if (inviteEmails.length > 0) {
             inviteToGroup.mutate(
               { groupId: newGroup.id, emails: inviteEmails },
@@ -101,11 +190,11 @@ const ProjektePage = () => {
           }
         },
         onError: (error: Error | null) => {
-          showError(error?.message || `${noun} konnte nicht erstellt werden.`);
+          showError(error?.message || 'Projekt konnte nicht erstellt werden.');
         },
       });
     },
-    [isCreatingGroup, createGroup, inviteToGroup, navigate, showSuccess, showError]
+    [isCreatingGroup, createGroup, inviteToGroup, navigate, showSuccess, showError, uploadFiles]
   );
 
   const banners = (successMessage || errorMessage) && (
@@ -123,15 +212,20 @@ const ProjektePage = () => {
       isCreatingGroup={isCreatingGroup}
       isCreateGroupError={isCreateGroupError}
       createGroupError={createGroupError}
-      initialProjektType={createType}
+      initialName={createName}
     />
   );
 
-  // Detail view — unchanged compact shell.
+  // Detail view — the project page fills the window and brings its own header.
   if (idOrSlug) {
     return (
-      <PageContainer maxWidth="sm">
-        {banners}
+      <div className="min-h-dvh bg-background">
+        {banners && (
+          // Floats under the header: the page may be scrolled when a message arrives.
+          <div className="fixed inset-x-4 top-20 z-40 mx-auto max-w-xl rounded-md bg-background shadow-lg *:mb-0">
+            {banners}
+          </div>
+        )}
         {resolvedGroupId ? (
           <GroupDetailSection
             key={resolvedGroupId}
@@ -139,69 +233,122 @@ const ProjektePage = () => {
             onSuccessMessage={showSuccess}
             onErrorMessage={showError}
           />
-        ) : groupResolver.isLoading ? (
-          <p className="text-sm text-grey-500 dark:text-grey-400 py-lg text-center">
-            Projekt wird geladen…
-          </p>
         ) : (
-          <p className="text-sm text-grey-500 dark:text-grey-400 py-lg text-center">
-            Projekt „{idOrSlug}" nicht gefunden.
-          </p>
+          <ProjectNotice>
+            <p className="m-0 text-center text-muted-foreground">
+              {groupResolver.isLoading
+                ? 'Projekt wird geladen…'
+                : `Projekt „${idOrSlug}“ nicht gefunden.`}
+            </p>
+          </ProjectNotice>
         )}
         {createDialog}
-      </PageContainer>
+      </div>
     );
   }
 
-  // Overview — Office/Studio landing recipe: tinted gradient shell, hero greeting,
-  // a create-or-search composer, the two create "tools", then the project grids.
+  const projectActions = (
+    <div className="-mr-2 flex items-center">
+      {activeGroups.length > 1 && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              className={overviewAction}
+              aria-label={`Projekte sortieren: ${SORT_LABELS[sort]}`}
+              title={`Sortieren: ${SORT_LABELS[sort]}`}
+            >
+              <PiSortAscending aria-hidden className="size-[18px]" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuRadioGroup value={sort} onValueChange={(v) => setSort(v as GroupSort)}>
+              {(Object.keys(SORT_LABELS) as GroupSort[]).map((key) => (
+                <DropdownMenuRadioItem key={key} value={key}>
+                  {SORT_LABELS[key]}
+                </DropdownMenuRadioItem>
+              ))}
+            </DropdownMenuRadioGroup>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+      <Button
+        variant="ghost"
+        size="icon-sm"
+        className={overviewAction}
+        aria-label="Neues Projekt"
+        title="Neues Projekt"
+        onClick={() => openCreate()}
+      >
+        <PiPlus aria-hidden className="size-[18px]" />
+      </Button>
+    </div>
+  );
+
+  // Übersicht: Eingabe oben, dann „Zuletzt“, Projekte, Notebooks und Rezepte
+  // untereinander, jeweils als Raster mit zwei Spalten.
   return (
-    <PageContainer maxWidth="lg" noPadTop bgClassName={getToolGradient('projekte')}>
+    <PageContainer maxWidth="lg" noPadTop bgClassName="bg-background">
       {banners}
 
-      <WorkplaceHero title={firstName ? `Deine Projekte, ${firstName}` : 'Deine Projekte'}>
+      <WorkplaceHero
+        titleClassName="font-medium"
+        title={firstName ? `Deine Projekte, ${firstName}` : 'Deine Projekte'}
+      >
         <ProjekteComposer
-          projekte={userGroups}
+          projekte={activeGroups}
           isCreating={isCreatingGroup}
-          onCreate={handleCreateGroup}
+          onCreate={openCreate}
         />
       </WorkplaceHero>
 
-      <section className="mb-xl mt-md">
-        <div className={OFFICE_SCROLL_ROW} style={officeStripStyle(2, { maxTilePx: 200 })}>
-          <div className={OFFICE_SCROLL_ITEM}>
-            <OfficeActionTile
-              styleKey="projekte"
-              icon={HiUser}
-              title="Projekt erstellen"
-              description="Nur für dich — organisiere deine Chats & Inhalte."
-              onClick={() => openCreate('personal')}
-            />
-          </div>
-          <div className={OFFICE_SCROLL_ITEM}>
-            <OfficeActionTile
-              styleKey="projekte"
-              icon={HiUserGroup}
-              title="Gruppe erstellen"
-              description="Mit Team — Mitglieder, geteilte Inhalte & Beitritt."
-              onClick={() => openCreate('standard')}
-            />
-          </div>
-        </div>
-      </section>
+      <ProjekteRecentSection projekte={activeGroups} />
 
-      <SectionHeader title="Deine Projekte" />
-      {userGroups && userGroups.length === 0 ? (
-        <p className="text-sm text-grey-500 dark:text-grey-400 py-lg text-center">
-          Noch keine Projekte vorhanden. Erstelle dein erstes Projekt über das Feld oben.
-        </p>
-      ) : (
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(150px,200px))] gap-3 sm:gap-4">
-          {(userGroups || []).map((g) => (
-            <ProjektTile key={g.id} projekt={g} />
-          ))}
-        </div>
-      )}
+      <OverviewSection title="Projekte" actions={projectActions}>
+        {/* „Noch keine Projekte" ist die härteste Aussage dieser Fläche und darf
+                nur aus einer bestätigt leeren Liste kommen. `userGroups` ist
+                `query.data ?? []`, also auch dann leer, wenn noch geladen wird oder
+                der Abruf gescheitert ist — ein Fehler bliebe hier sonst als „du hast
+                nichts" stehen, weil `refetchOnWindowFocus` aus ist und der Toast bei
+                401 unterdrückt wird. Warum `isLoadingGroups` genau der richtige
+                Ladezustand ist, steht am Hook. */}
+        {/* Auch die Nutzung abwarten, sonst springt die Reihenfolge nach dem ersten Bild. */}
+        {isLoadingGroups || usageLoading ? (
+          <WidgetNote>Projekte werden geladen…</WidgetNote>
+        ) : isErrorGroups ? (
+          <div className="flex flex-col items-start gap-sm">
+            <WidgetNote>Deine Projekte konnten nicht geladen werden.</WidgetNote>
+            <Button variant="outline" size="sm" onClick={() => void refetchGroups()}>
+              Erneut versuchen
+            </Button>
+          </div>
+        ) : activeGroups.length === 0 && archivedGroups.length === 0 ? (
+          <WidgetNote>
+            Noch keine Projekte vorhanden. Erstelle dein erstes Projekt über das Feld oben.
+          </WidgetNote>
+        ) : (
+          <OverviewGrid limit={PROJECTS_SHOWN}>
+            {activeGroups.map((g) => (
+              <ProjektCard key={g.id} projekt={g} />
+            ))}
+          </OverviewGrid>
+        )}
+        {archivedGroups.length > 0 && (
+          <details className="mt-1">
+            <summary className="flex min-h-11 cursor-pointer items-center text-sm text-muted-foreground hover:text-foreground">
+              Archiviert ({archivedGroups.length})
+            </summary>
+            <OverviewGrid>
+              {archivedGroups.map((g) => (
+                <ProjektCard key={g.id} projekt={g} />
+              ))}
+            </OverviewGrid>
+          </details>
+        )}
+      </OverviewSection>
+      <ProjekteNotebooksSection />
+      <ProjekteRecipesSection />
       <PublicGroupsSection onSuccessMessage={showSuccess} onErrorMessage={showError} />
 
       {createDialog}
@@ -209,4 +356,13 @@ const ProjektePage = () => {
   );
 };
 
-export default withAuthRequired(ProjektePage, { title: 'Projekte' });
+/** Löschen eines Rezepts fragt per AlertDialog nach, nicht per `window.confirm`. */
+function ProjekteRoute() {
+  return (
+    <ConfirmDialogProvider>
+      <ProjektePage />
+    </ConfirmDialogProvider>
+  );
+}
+
+export default withAuthRequired(ProjekteRoute, { title: 'Projekte' });

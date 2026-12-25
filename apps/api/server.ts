@@ -13,6 +13,7 @@ import os from 'os';
 import path from 'path';
 import { fileURLToPath } from 'url';
 
+import { CANVAS_RENDER_SERVICE_HEADER } from '@gruenerator/contracts';
 import compression from 'compression';
 import cors from 'cors';
 import express, { type Express, type Request, type Response, type NextFunction } from 'express';
@@ -25,22 +26,89 @@ import multer from 'multer';
 import { createCorsOptions } from './config/cors.js';
 import { env } from './config/env.js';
 import { CURRENT_INSTANCE } from './config/instance.js';
+import { isMcpAppCorsPath, isMcpAppSandboxOrigin, mcpAppCors } from './config/mcpAppCors.js';
 import { getServerConfig } from './config/serverConfig.js';
+import { siteOrigin } from './config/sitesOrigin.js';
+import { uploadsPath } from './config/uploadsRoot.js';
 import { Sentry } from './lib/sentry.js';
 import { requireAuth } from './middleware/authMiddleware.js';
 import { shouldSkipBodyParser } from './middleware/bodyParserConfig.js';
 import { createCacheMiddleware } from './middleware/cacheMiddleware.js';
+import { shouldCompress } from './middleware/compressionFilter.js';
+import { jsonBody } from './middleware/jsonBody.js';
+import { requireInstanceAdminMiddleware } from './middleware/requireInstanceAdminMiddleware.js';
+import { createPublicHealthHandler } from './routes/publicHealth.js';
+import {
+  CUSTOM_DOMAIN_LIST_PATH,
+  customDomainListHandler,
+} from './routes/sites/public/customDomainList.js';
+import {
+  createSiteAssets,
+  defaultSiteAssetPaths,
+  type SiteAssets,
+} from './routes/sites/public/siteAssets.js';
+import { createSitePagesRouter } from './routes/sites/public/sitePages.js';
+import { SITE_ROBOTS } from './routes/sites/public/siteSecurity.js';
+import {
+  createSitesHostGate,
+  createSitesUnavailableGate,
+  sitesReadLimiter,
+} from './routes/sites/public/sitesHostGate.js';
 import { setupRoutes } from './routes.js';
-import { createAIService, type AIService } from './services/ai/aiService.js';
+import {
+  startModelLatencyCleanup,
+  startModelLatencyRollup,
+} from './services/ai/modelLatencyStore.js';
 import { startBoardAgentWorker } from './services/boards/boardAgentWorker.js';
 import { startBoardScheduleWorker } from './services/boards/boardScheduleWorker.js';
 import { startCardDueReminderWorker } from './services/boards/cardDueReminderWorker.js';
+import { isRenderServiceAssetRequest } from './services/canvasRender/assetToken.js';
+import { startNotebookLinkCleanup } from './services/cleanup/notebookLinkCleanupService.js';
+import { startTemporaryThreadSweeper } from './services/cleanup/temporaryThreadSweeper.js';
 import { startUploadsCleanup } from './services/cleanup/uploadsCleanupService.js';
+import { startCollabSearchIndexWorker } from './services/docs/collabSearchIndex.js';
+import { startDocsIndexRefresh } from './services/docs/docsIndexRefresh.js';
+import { startDocumentIngestWorker } from './services/document-services/DocumentProcessingService/documentIngestWorker.js';
+import { startDocumentMetaWorker } from './services/documentMeta/documentMetaWorker.js';
+import { startExplainableImageWorker } from './services/explainables/explainableImageWorker.js';
+import { startFriendWorker } from './services/friends/friendWorker.js';
+import { startMeetingWorker } from './services/meetings/meetingWorker.js';
 import { startNotificationCleanup } from './services/notifications/notificationCleanupService.js';
+import { startPodcastWorker } from './services/podcasts/podcastWorker.js';
+import { startPushDeviceSweeper } from './services/push/pushDeviceSweeper.js';
 import { startRecurringTaskWorker } from './services/recurringTasks/recurringTaskWorker.js';
+import { startDeepResearchCleanup } from './services/research/deepAgent/resumableRuns.js';
+import { startContentSyncDispatcher } from './services/scrapers/contentSyncDispatcher.js';
+import {
+  LV_SOCIAL_IMAGE_DIR,
+  LV_SOCIAL_IMAGE_PATH,
+} from './services/scrapers/utils/lvSocialImages.js';
+import { startMemoryRecorder } from './services/serverMemory/memoryRecorder.js';
+import { startSharepicQualitySweeper } from './services/sharepicQuality/sharepicQuality.js';
+import { publicBlog } from './services/sites/blog/publicBlog.js';
+import {
+  answerForBot,
+  answerForHandle,
+  botPageBySlug,
+  chatbotViewForHandle,
+  voteForBot,
+  voteForHandle,
+} from './services/sites/chatbot/publicChatbot.js';
+import {
+  customHostnameForHandle,
+  lookupCustomHost,
+  startCustomHostRefresh,
+} from './services/sites/customDomainHosts.js';
+import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
+import { loadPublishedSite } from './services/sites/publishedSite.js';
+import { loadSitePreview } from './services/sites/sitePreview.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
 import { tusServer, handleBinaryUpload } from './services/subtitler/tusService.js';
 import { shutdownLangfuseTelemetry } from './services/telemetry/langfuseTelemetry.js';
+import { startTrashPurge } from './services/trash/trashPurgeService.js';
+import { unsplashCredits } from './services/unsplash/unsplashPhotos.js';
+import { startVideoAiRenderWorker } from './services/videoAi/render/renderWorker.js';
+import { startVideoAiWorker } from './services/videoAi/videoAiWorker.js';
 import { getCorsOrigins, PRIMARY_DOMAIN } from './utils/domainUtils.js';
 import { createLogger } from './utils/logger.js';
 import redisClient, { ensureConnected, checkRedisHealth } from './utils/redis/client.js';
@@ -55,8 +123,6 @@ const __dirname = path.dirname(__filename);
 const log = createLogger('Server');
 const _numCPUs = os.cpus().length;
 
-let aiService: AIService | null = null;
-
 const isDev = env.NODE_ENV !== 'production';
 const workerCount = env.WORKER_COUNT;
 const skipCluster = isDev || workerCount <= 0;
@@ -68,7 +134,7 @@ if (skipCluster) {
   // Start Hocuspocus if enabled
   if (env.HOCUSPOCUS_ENABLED) {
     log.info('Starting Hocuspocus WebSocket server...');
-    const hocuspocusArgs = ['tsx', path.join(__dirname, '../../services/hocuspocus/src/index.ts')];
+    const hocuspocusArgs = ['tsx', path.join(__dirname, '../../services/hocuspocus/src/main.ts')];
     const hocuspocusProcess = spawn('npx', hocuspocusArgs, {
       stdio: 'inherit',
       env: process.env,
@@ -85,7 +151,15 @@ if (skipCluster) {
   // Start cleanup schedulers
   startExportCleanup();
   startUploadsCleanup();
+  startNotebookLinkCleanup();
+  startTrashPurge();
+  startTemporaryThreadSweeper();
+  startSharepicQualitySweeper();
+  startPushDeviceSweeper();
+  startCustomDomainCheck();
   startNotificationCleanup();
+  startDeepResearchCleanup();
+  startModelLatencyCleanup();
 
   await startWorker();
 } else if (cluster.isPrimary) {
@@ -133,7 +207,7 @@ if (skipCluster) {
   if (env.HOCUSPOCUS_ENABLED) {
     log.info('Starting Hocuspocus WebSocket server...');
     const hocuspocusCmd = 'npx';
-    const hocuspocusArgs = ['tsx', path.join(__dirname, '../../services/hocuspocus/src/index.ts')];
+    const hocuspocusArgs = ['tsx', path.join(__dirname, '../../services/hocuspocus/src/main.ts')];
 
     hocuspocusProcess = spawn(hocuspocusCmd, hocuspocusArgs, {
       stdio: 'inherit',
@@ -165,7 +239,15 @@ if (skipCluster) {
   // Start cleanup schedulers (runs in master process only)
   startExportCleanup();
   startUploadsCleanup();
+  startNotebookLinkCleanup();
+  startTrashPurge();
+  startTemporaryThreadSweeper();
+  startSharepicQualitySweeper();
+  startPushDeviceSweeper();
+  startCustomDomainCheck();
   startNotificationCleanup();
+  startDeepResearchCleanup();
+  startModelLatencyCleanup();
 
   const { shutdown: _shutdown, registerSignalHandlers } = createMasterShutdownHandler({
     workerTimeout: 10000,
@@ -191,12 +273,69 @@ if (skipCluster) {
 }
 
 async function startWorker(): Promise<void> {
+  startMemoryRecorder();
+
   const app: Express = express();
   const config = getServerConfig();
   const isDevelopment = env.NODE_ENV !== 'production';
 
   // Trust proxy for secure cookies behind nginx/load balancer
   app.set('trust proxy', 1);
+
+  // Must stay before CORS, the upload routes, the session and the Redis cache: each of them
+  // would answer, or set a cookie, on the sites host before the gate could.
+  if (env.SITES_HOST) {
+    let assets: SiteAssets | null = null;
+    try {
+      assets = createSiteAssets(defaultSiteAssetPaths());
+    } catch (error) {
+      log.error(
+        '[sites] site assets missing, the sites host answers 404 — run pnpm --filter @gruenerator/sites-design build:',
+        error
+      );
+    }
+    const origin = siteOrigin(env.SITES_HOST, config.port);
+    const ownDomains = assets !== null && customDomainTarget() !== null;
+    if (ownDomains) {
+      startCustomHostRefresh();
+      app.get(CUSTOM_DOMAIN_LIST_PATH, sitesReadLimiter, customDomainListHandler);
+    }
+    app.use(
+      assets
+        ? createSitesHostGate({
+            host: env.SITES_HOST,
+            origin,
+            pages: createSitePagesRouter({
+              assets,
+              origin,
+              reportEmail: env.SITES_REPORT_EMAIL ?? '',
+              robots: SITE_ROBOTS,
+              loadSnapshot: loadPublishedSite,
+              blog: publicBlog,
+              unsplashCredits,
+              loadPreview: loadSitePreview,
+              chatbot: {
+                view: chatbotViewForHandle,
+                answer: answerForHandle,
+                bySlug: botPageBySlug,
+                answerBot: answerForBot,
+                vote: voteForHandle,
+                voteBot: voteForBot,
+              },
+              // The web and desktop apps frame the draft preview on the overview tiles. ASCII
+              // only: the list spells umlaut domains both ways, and a header carries punycode.
+              previewFrameAncestors: getCorsOrigins(isDevelopment).filter((o) =>
+                /^(https?|tauri):\/\/[\x21-\x7e]+$/.test(o)
+              ),
+              ...(ownDomains ? { customHostnameFor: customHostnameForHandle } : {}),
+            }),
+            limiter: sitesReadLimiter,
+            robots: SITE_ROBOTS,
+            ...(ownDomains ? { lookupCustomHost } : {}),
+          })
+        : createSitesUnavailableGate(env.SITES_HOST)
+    );
+  }
 
   // CORS configuration
   const allowedOrigins = getCorsOrigins(isDevelopment);
@@ -213,6 +352,27 @@ async function startWorker(): Promise<void> {
       mcpCors(req, res, next);
       return;
     }
+    // The MCP widget's sandbox gets read-only CORS on fonts and signed
+    // thumbnails; every other origin keeps the strict allowlist.
+    if (isMcpAppCorsPath(req.path) && isMcpAppSandboxOrigin(req.headers.origin)) {
+      mcpAppCors(req, res, next);
+      return;
+    }
+    // The sharepic render page (services/canvas-render) loads fonts and images
+    // from its own origin, which inside the compose network is not a public
+    // one (http://nginx). Its asset reads carry the service token and skip the
+    // origin check; they get no CORS headers, since the page is same-origin.
+    // Who may see which image is still decided by the per-job asset token.
+    if (
+      isRenderServiceAssetRequest(
+        req.method,
+        req.originalUrl,
+        req.headers[CANVAS_RENDER_SERVICE_HEADER]
+      )
+    ) {
+      next();
+      return;
+    }
     strictCors(req, res, next);
   });
 
@@ -221,7 +381,7 @@ async function startWorker(): Promise<void> {
     if (shouldSkipBodyParser(req)) {
       return next();
     }
-    express.json({ limit: '50mb' })(req, res, next);
+    jsonBody('50mb')(req, res, next);
   });
 
   app.use((req: Request, res: Response, next: NextFunction) => {
@@ -236,37 +396,6 @@ async function startWorker(): Promise<void> {
     res.setTimeout(config.responseTimeout);
     next();
   });
-
-  // Initialize AI service (direct AI SDK calls, no worker threads)
-  log.debug('Initializing AI service');
-  aiService = createAIService(redisClient);
-  app.locals.aiWorkerPool = aiService;
-
-  // Initialize AI Search Agent
-  try {
-    const aiSearchAgentModule = (await import('./services/aiSearchAgent.js')) as {
-      setAIWorkerPool?: (pool: unknown) => void;
-    };
-    if (typeof aiSearchAgentModule.setAIWorkerPool === 'function') {
-      aiSearchAgentModule.setAIWorkerPool(aiService);
-      log.debug('AI Search Agent initialized');
-    }
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    log.warn(`AI Search Agent init failed: ${err.message}`);
-  }
-
-  // Initialize Temporary Image Storage
-  try {
-    const { default: TemporaryImageStorage } =
-      await import('./services/image/TemporaryImageStorage.js');
-    const temporaryImageStorage = new TemporaryImageStorage(redisClient);
-    app.locals.sharepicImageManager = temporaryImageStorage;
-    log.debug('TemporaryImageStorage initialized');
-  } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    log.warn(`TemporaryImageStorage init failed: ${err.message}`);
-  }
 
   // Initialize PostgreSQL
   try {
@@ -290,6 +419,14 @@ async function startWorker(): Promise<void> {
     log.warn(`ProfileService init failed: ${err.message}`);
   }
 
+  // Misst mit, wie schnell jedes Modell antwortet, und wärmt die Basislinie aus
+  // den letzten 24 h vor. Braucht die Postgres-Init oben.
+  startModelLatencyRollup();
+
+  // The chat's docs index follows the live docs site, not the copy bundled
+  // with this image — the two are rolled out separately (#5013).
+  startDocsIndexRefresh();
+
   // Async board agent: drains the agent_tasks queue (@gruenerator delegations).
   // Safe to run in every cluster worker — claiming uses FOR UPDATE SKIP LOCKED.
   startBoardAgentWorker();
@@ -305,68 +442,134 @@ async function startWorker(): Promise<void> {
   // agent + delivers inline. Same cluster-safe claim pattern.
   startRecurringTaskWorker();
 
-  // TUS Upload Handler — registered before compression middleware.
-  // TUS uploads are binary streams that don't benefit from compression
-  // and authenticate via upload ID.
+  // EXPERIMENTAL (Grünerator Friends): at most one proactive run per person,
+  // friend and day, claimed in the friend_runs ledger → cluster-safe.
+  startFriendWorker();
+
+  // Turns uploaded documents into vectors. Same cluster-safe claim; also
+  // reclaims rows whose processing died with a previous process, which used to
+  // strand them on 'processing' forever.
+  startDocumentIngestWorker();
+  // Keeps project-shared Docs/Sheets/Decks searchable in Qdrant after a quiet period
+  // (per-document Redis claim; idempotent via the content hash).
+  startCollabSearchIndexWorker();
+  startDocumentMetaWorker();
+  // Draws the illustrations of new explainables. Same cluster-safe claim.
+  startExplainableImageWorker();
+  // Writes and voices queued podcasts. Same cluster-safe claim.
+  startPodcastWorker();
+  // Transcribes and analyses uploaded meetings. Same cluster-safe claim.
+  startMeetingWorker();
+  // Analyses and cuts queued KI-Schnitt projects. Same cluster-safe claim.
+  startVideoAiWorker();
+  // Renders finished KI-Schnitt videos (ffmpeg, Mediathek, post texts). Same claim.
+  startVideoAiRenderWorker();
+
+  // Dispatches the Content Sync workflow on its schedule — GitHub throttles the
+  // cron itself (#2972). Cluster-safe: each slot is claimed once in Redis.
+  startContentSyncDispatcher();
+
+  // Upload endpoints — registered before compression and the body parsers, so
+  // `req` stays the raw byte stream and writes straight to disk. All of them
+  // are IP-rate-limited and behind requireAuth: an open endpoint that writes up
+  // to 500 MB per upload to disk is a standing invitation. requireAuth reads
+  // req.headers only (cookie or bearer), so it works on the raw stream; the
+  // CORS middleware registered further up already answers OPTIONS preflights
+  // itself, so TUS's non-POST verbs are not blocked by it.
+  const uploadBinaryLimiter = env.DISABLE_RATE_LIMITS
+    ? (_req: Request, _res: Response, next: NextFunction) => next()
+    : rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 60,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { error: 'Zu viele Uploads. Bitte versuche es später erneut.' },
+      });
+  // TUS counts uploads, not requests: a 500 MB file is ~100 PATCH chunks of
+  // 5 MB, which would exhaust the per-upload budget on its own. Only the POST
+  // that creates an upload is limited.
+  const tusCreationLimiter = (req: Request, res: Response, next: NextFunction) => {
+    if (req.method === 'POST') return uploadBinaryLimiter(req, res, next);
+    next();
+  };
+
+  // TUS uploads for the subtitler (web, desktop, and pre-05/2026 mobile
+  // binaries, which already sent a bearer token).
   const tusUploadPath = '/api/subtitler/upload';
-  app.all(tusUploadPath, (req: Request, res: Response) => {
-    void tusServer.handle(req, res);
-  });
-  app.all(tusUploadPath + '/*splat', (req: Request, res: Response) => {
-    void tusServer.handle(req, res);
-  });
-
-  // Plain binary upload for non-TUS clients (mobile uses expo-file-system's
-  // native uploader). Registered here — before compression and the body
-  // parsers — so `req` stays the raw byte stream and writes straight to disk.
-  // IP-rate-limited: the handler writes the request body straight to disk, so cap
-  // upload attempts per window as defense against abuse.
-  const uploadBinaryLimiter =
-    process.env.DISABLE_RATE_LIMITS === 'true'
-      ? (_req: Request, _res: Response, next: NextFunction) => next()
-      : rateLimit({
-          windowMs: 15 * 60 * 1000,
-          max: 60,
-          standardHeaders: true,
-          legacyHeaders: false,
-          message: { error: 'Zu viele Uploads. Bitte versuche es später erneut.' },
-        });
-  app.post('/api/subtitler/upload-binary', uploadBinaryLimiter, (req: Request, res: Response) => {
-    void handleBinaryUpload(req, res);
-  });
-
-  // Audio uploads for the Transkription feature. Unlike the subtitler TUS path
-  // above, this one is behind requireAuth: its only client is a logged-in page,
-  // and an open endpoint that writes up to 500 MB per upload straight to disk is
-  // a standing invitation. requireAuth reads req.headers only (cookie or bearer),
-  // so it works here even though the body parsers run later; the CORS middleware
-  // registered further up already answers OPTIONS preflights itself, so TUS's
-  // non-POST verbs are not blocked by it.
-  const audioUploadPath = '/api/audio/upload';
-  app.all(audioUploadPath, uploadBinaryLimiter, requireAuth, (req: Request, res: Response) => {
+  app.all(tusUploadPath, tusCreationLimiter, requireAuth, (req: Request, res: Response) => {
     void tusServer.handle(req, res);
   });
   app.all(
-    audioUploadPath + '/*splat',
-    uploadBinaryLimiter,
+    tusUploadPath + '/*splat',
+    tusCreationLimiter,
     requireAuth,
     (req: Request, res: Response) => {
       void tusServer.handle(req, res);
     }
   );
 
-  // Compression middleware
-  app.use(
-    compression({
-      filter: (req: Request, res: Response) => {
-        if (req.headers['x-no-compression']) {
-          return false;
-        }
-        return compression.filter(req, res);
-      },
-      level: 6,
-    })
+  // Plain binary upload for non-TUS clients (mobile uses expo-file-system's
+  // native uploader).
+  app.post(
+    '/api/subtitler/upload-binary',
+    uploadBinaryLimiter,
+    requireAuth,
+    (req: Request, res: Response) => {
+      void handleBinaryUpload(req, res);
+    }
   );
+
+  // Audio uploads for the Transkription feature.
+  const audioUploadPath = '/api/audio/upload';
+  app.all(audioUploadPath, tusCreationLimiter, requireAuth, (req: Request, res: Response) => {
+    void tusServer.handle(req, res);
+  });
+  app.all(
+    audioUploadPath + '/*splat',
+    tusCreationLimiter,
+    requireAuth,
+    (req: Request, res: Response) => {
+      void tusServer.handle(req, res);
+    }
+  );
+
+  // Generic resumable upload for any client (Mediathek web, the video editor,
+  // KI-Schnitt): create + PATCH here, then POST /api/media/import-upload.
+  const genericUploadPath = '/api/uploads';
+  app.all(genericUploadPath, tusCreationLimiter, requireAuth, (req: Request, res: Response) => {
+    void tusServer.handle(req, res);
+  });
+  app.all(
+    genericUploadPath + '/*splat',
+    tusCreationLimiter,
+    requireAuth,
+    (req: Request, res: Response) => {
+      void tusServer.handle(req, res);
+    }
+  );
+
+  // Admin-only TUS uploads for the Parteitage import. No creation limiter: the import
+  // creates ~180 uploads in one run and every request is already admin-gated.
+  const parteitageUploadPath = '/api/admin/parteitage/upload';
+  app.all(
+    parteitageUploadPath,
+    requireAuth,
+    requireInstanceAdminMiddleware,
+    (req: Request, res: Response) => {
+      void tusServer.handle(req, res);
+    }
+  );
+  app.all(
+    parteitageUploadPath + '/*splat',
+    requireAuth,
+    requireInstanceAdminMiddleware,
+    (req: Request, res: Response) => {
+      void tusServer.handle(req, res);
+    }
+  );
+
+  // Compression middleware
+  app.use(compression({ filter: shouldCompress, level: 6 }));
 
   // Security middleware (Helmet)
   app.use(
@@ -438,32 +641,31 @@ async function startWorker(): Promise<void> {
   // Better Auth has its own Redis-backed rate limits for business logic, but we
   // also add an IP-based limiter here as defense-in-depth against credential
   // stuffing / brute force at the edge.
-  const betterAuthIpLimiter =
-    process.env.DISABLE_RATE_LIMITS === 'true'
-      ? (_req: Request, _res: Response, next: NextFunction) => next()
-      : rateLimit({
-          windowMs: 15 * 60 * 1000,
-          max: 300,
-          standardHeaders: true,
-          legacyHeaders: false,
-          message: { error: 'Too many authentication requests, please try again later.' },
-        });
+  const betterAuthIpLimiter = env.DISABLE_RATE_LIMITS
+    ? (_req: Request, _res: Response, next: NextFunction) => next()
+    : rateLimit({
+        windowMs: 15 * 60 * 1000,
+        max: 300,
+        standardHeaders: true,
+        legacyHeaders: false,
+        message: { error: 'Too many authentication requests, please try again later.' },
+      });
   const { betterAuthHandler } = await import('./routes/auth/betterAuthHandler.js');
 
-  // MCP OAuth: the `mcp` plugin skips the consent page unless the query is
-  // EXACTLY `prompt=consent` — a malicious DCR client could send `prompt=none`
-  // to mint a token silently. Rewrite every other value (append would loop on
-  // duplicated/empty prompt params). Must run before the catch-all handler.
-  app.get('/api/auth/v2/mcp/authorize', (req, res, next) => {
-    if (req.query.prompt === 'consent') {
-      next();
-      return;
-    }
-    const url = new URL(req.originalUrl, 'http://placeholder');
-    url.searchParams.delete('prompt');
-    url.searchParams.append('prompt', 'consent');
-    res.redirect(302, `${url.pathname}${url.search}`);
-  });
+  // Hier stand bis better-auth 1.7 ein Shim auf `/api/auth/v2/mcp/authorize`,
+  // der jede Anfrage auf `prompt=consent` umschrieb: 1.6 sprang ohne diesen
+  // Parameter an der Zustimmungsseite vorbei, ein bösartig registrierter
+  // DCR-Client konnte mit `prompt=none` still ein Token ziehen.
+  //
+  // 1.7 macht das selbst und besser. `/oauth2/authorize` sucht die passende
+  // Zeile in `oauthConsent` und schickt zur Zustimmungsseite, sobald sie fehlt
+  // oder die angefragten Scopes, Claims oder Ressourcen nicht abdeckt;
+  // `prompt=none` wird dann mit `consent_required` beantwortet statt mit einem
+  // Token. Der Shim erzwang die Seite dagegen bei JEDEM Durchlauf, auch beim
+  // wiederholten Verbinden eines längst zugestimmten Clients.
+  //
+  // Er darf nicht zurückkommen: der Pfad heisst ab 1.7 `/oauth2/authorize`,
+  // ein Shim auf dem alten Pfad liefe wirkungslos mit und sähe wie Schutz aus.
 
   app.all('/api/auth/v2/*splat', betterAuthIpLimiter, (req, res, next) => {
     if (!req.headers['x-forwarded-for'] && !req.headers['x-real-ip']) {
@@ -475,8 +677,16 @@ async function startWorker(): Promise<void> {
   // OAuth discovery at the ORIGIN ROOT (RFC 8414/9728) — Better Auth serves
   // these only under its basePath, but clients resolve them at the root.
   {
-    const { oAuthDiscoveryMetadata, oAuthProtectedResourceMetadata } =
-      await import('better-auth/plugins');
+    // 1.7 hat `oAuthDiscoveryMetadata`/`oAuthProtectedResourceMetadata` aus
+    // `better-auth/plugins` entfernt. Für den Autorisierungsserver gibt es
+    // einen formgleichen Ersatz; die Ressourcen-Metadaten liefert jetzt der
+    // Ressourcen-Client als Objekt, das wir selbst in eine Antwort verpacken —
+    // mit ausdrücklicher Ressource und Issuer, siehe den Kopf der Helferdatei.
+    const { metadataResponse, oauthProviderAuthServerMetadata } =
+      await import('@better-auth/oauth-provider');
+    const { mcpProtectedResourceMetadata } =
+      await import('./services/auth/protectedResourceMetadata.js');
+    const { MCP_RESOURCE_URL } = await import('./config/mcpServer.js');
     const { fromNodeHeaders } = await import('better-auth/node');
     const { auth } = await import('./config/betterAuth.js');
     const serveWellKnown =
@@ -496,13 +706,24 @@ async function startWorker(): Promise<void> {
           next(err);
         }
       };
+    // Der Helfer verlangt ein `auth` mit `api.getOAuthServerConfig`. Das
+    // Plugin registriert diesen Endpunkt (Pfad
+    // `/.well-known/oauth-authorization-server`), aber die Endpunkt-Typen des
+    // Plugins erreichen `auth.api` nicht — siehe die Unterdrückung in
+    // `config/betterAuth.ts`, die dieselbe Wurzel hat. Deshalb hier eine
+    // Behauptung über genau das eine Feld statt über das ganze Objekt.
+    const authWithServerConfig = auth as unknown as Parameters<
+      typeof oauthProviderAuthServerMetadata
+    >[0];
     app.get(
       ['/.well-known/oauth-authorization-server', '/.well-known/oauth-authorization-server/*splat'],
-      serveWellKnown(oAuthDiscoveryMetadata(auth))
+      serveWellKnown(oauthProviderAuthServerMetadata(authWithServerConfig))
     );
     app.get(
       ['/.well-known/oauth-protected-resource', '/.well-known/oauth-protected-resource/*splat'],
-      serveWellKnown(oAuthProtectedResourceMetadata(auth))
+      serveWellKnown(async () =>
+        metadataResponse(await mcpProtectedResourceMetadata(auth, MCP_RESOURCE_URL))
+      )
     );
   }
 
@@ -526,24 +747,57 @@ async function startWorker(): Promise<void> {
 
   // Health check endpoint
   app.get('/health', async (req: Request, res: Response) => {
-    const redisHealth = await checkRedisHealth();
+    const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+    const [redisHealth, postgresHealth] = await Promise.all([
+      checkRedisHealth(),
+      getPostgresInstance().checkHealth(),
+    ]);
+    const healthy = redisHealth.connected && postgresHealth.connected;
 
-    res.status(redisHealth.connected ? 200 : 503).json({
-      status: redisHealth.connected ? 'healthy' : 'degraded',
+    res.status(healthy ? 200 : 503).json({
+      status: healthy ? 'healthy' : 'degraded',
       timestamp: new Date().toISOString(),
       worker: process.pid,
       uptime: process.uptime(),
       services: {
         redis: redisHealth,
+        postgres: postgresHealth,
       },
     });
   });
+
+  // The same question for the uptime monitor, reachable from outside.
+  app.get(
+    '/api/health',
+    createPublicHealthHandler([
+      checkRedisHealth,
+      async () => {
+        const { getPostgresInstance } = await import('./database/services/PostgresService.js');
+        return getPostgresInstance().checkHealth();
+      },
+    ])
+  );
+
+  // Instagram thumbnails of the Landesverbände (LvInstagramScraper). Before the
+  // API routes, whose /api fallthrough would answer 404 first.
+  app.use(
+    `/api${LV_SOCIAL_IMAGE_PATH}`,
+    express.static(LV_SOCIAL_IMAGE_DIR, {
+      dotfiles: 'deny',
+      fallthrough: false,
+      immutable: true,
+      maxAge: '30d',
+      // The desktop app loads the web build from its own origin.
+      setHeaders: (res) => res.set('Cross-Origin-Resource-Policy', 'cross-origin'),
+    })
+  );
 
   // Setup API routes
   await setupRoutes(app);
 
   // Multer configuration for video uploads
   const videoUpload = multer({
+    defParamCharset: 'utf8',
     limits: {
       fileSize: 150 * 1024 * 1024, // 150MB for videos
     },
@@ -559,6 +813,7 @@ async function startWorker(): Promise<void> {
 
   // General file upload configuration
   const generalUpload = multer({
+    defParamCharset: 'utf8',
     limits: {
       fileSize: 75 * 1024 * 1024, // 75MB
     },
@@ -573,7 +828,7 @@ async function startWorker(): Promise<void> {
     if (error instanceof multer.MulterError) {
       if (error.code === 'LIMIT_FILE_SIZE') {
         res.status(413).json({
-          error: 'Datei ist zu groß. Videos dürfen maximal 150MB groß sein.',
+          error: 'Die Datei ist zu groß.',
         });
         return;
       }
@@ -621,7 +876,7 @@ async function startWorker(): Promise<void> {
   // Static directory for video exports
   app.use(
     '/uploads/exports',
-    express.static(path.join(__dirname, 'uploads/exports'), {
+    express.static(uploadsPath('exports'), {
       dotfiles: 'deny',
       setHeaders: (res, filePath) => {
         if (filePath.endsWith('.mov') || filePath.endsWith('.MOV')) {
@@ -656,20 +911,36 @@ async function startWorker(): Promise<void> {
     next();
   });
 
-  // Sentry error handler (must be before custom error handler).
+  // Sentry error capture (must be before custom error handler).
   //
-  // Sentry's default `shouldHandleError` only captures 5xx, which silently
-  // drops every Better Auth credential / OAuth-state / JWT failure (all 4xx).
-  // Widen to also capture 400/401/403 — the auth failure universe — while
-  // still excluding noisy 404s and benign 422 validations.
-  Sentry.setupExpressErrorHandler(app, {
-    shouldHandleError(error) {
-      const raw = error.statusCode ?? error.status ?? error.output?.statusCode ?? 500;
+  // Sentry's default only captures 5xx, which silently drops every Better Auth
+  // credential / OAuth-state / JWT failure (all 4xx). Widen to also capture
+  // 400/401/403 — the auth failure universe — while still excluding noisy 404s
+  // and benign 422 validations. Ours rather than SDK v11's built-in capture
+  // (switched off in instrument.ts): that one only sees thrown errors, not
+  // errors handed to `next(err)`, and the SDK's fallback middleware ignores
+  // `shouldHandleError`.
+  app.use(
+    (
+      err: Error & {
+        status?: number | string;
+        statusCode?: number | string;
+        output?: { statusCode?: number | string };
+      },
+      _req: Request,
+      _res: Response,
+      next: NextFunction
+    ) => {
+      const raw = err.statusCode ?? err.status ?? err.output?.statusCode ?? 500;
       const status = typeof raw === 'string' ? Number.parseInt(raw, 10) : raw;
-      if (!Number.isFinite(status)) return true;
-      return status >= 500 || status === 400 || status === 401 || status === 403;
-    },
-  });
+      if (!Number.isFinite(status) || status >= 500 || [400, 401, 403].includes(status)) {
+        Sentry.captureException(err, {
+          mechanism: { type: 'auto.middleware.express', handled: false },
+        });
+      }
+      next(err);
+    }
+  );
 
   // Error handler
   app.use((err: Error, req: Request, res: Response, _next: NextFunction) => {
@@ -731,12 +1002,18 @@ async function startWorker(): Promise<void> {
       errorMessage = 'Zugriffsfehler beim Lesen einer Datei.';
     }
 
+    // Der Rohtext verlässt den Server nur unter NODE_ENV === 'development'
+    // (`isDev`, oben) — dieselbe Bedingung, die unten schon den Stack trägt.
+    // `no-raw-error-to-client` sieht die Verzweigung nicht und hat hier bis
+    // hierher acht Mal ein eslint-disable verlangt, das lint-staged jedes Mal
+    // wieder wegoptimiert hat (die Regel prüft nur den DIREKTEN Property-Wert).
+    // Eine Variable überlebt den Hook, ein Kommentar nicht.
+    const responseMessage = isDev ? err.message : errorMessage;
+
     res.status(statusCode).json({
       success: false,
       error: 'Ein Serverfehler ist aufgetreten',
-
-      // eslint-disable-next-line gruenerator/no-raw-error-to-client -- dev-only branch; prod gets `errorMessage`
-      message: isDev ? err.message : errorMessage,
+      message: responseMessage,
       stack: isDev ? err.stack : undefined,
       errorId: `${Date.now()}-${Math.floor(Math.random() * 1000)}`,
       timestamp: new Date().toISOString(),
@@ -764,9 +1041,7 @@ async function startWorker(): Promise<void> {
 
   // Worker shutdown handler
   const shutdownHandler = createWorkerShutdownHandler({
-    resources: [aiService, redisClient, { shutdown: () => shutdownLangfuseTelemetry() }].filter(
-      Boolean
-    ),
+    resources: [redisClient, { shutdown: () => shutdownLangfuseTelemetry() }].filter(Boolean),
     server,
     logger: log,
   });

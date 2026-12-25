@@ -1,5 +1,6 @@
 'use client';
 
+import { isToastEvent } from '@gruenerator/ui';
 import { Tag, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { type KeyboardEvent, memo, useEffect, useState } from 'react';
@@ -98,11 +99,16 @@ export const EditTagsDialog = memo(function EditTagsDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <DialogPrimitive.Content className="fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[24rem] overflow-y-auto rounded-xl border border-grey-200 dark:border-grey-700 bg-background-pure p-6 shadow-xl">
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[1010] bg-black/40" />
+        <DialogPrimitive.Content
+          className="fixed inset-0 z-[1010] m-auto h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[24rem] overflow-y-auto rounded-xl border border-grey-200 dark:border-grey-700 bg-background-pure p-6 shadow-xl"
+          onInteractOutside={(event) => {
+            if (isToastEvent(event)) event.preventDefault();
+          }}
+        >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Tag className="h-5 w-5 text-primary-600" />
+              <Tag className="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
                 Tags bearbeiten
               </DialogPrimitive.Title>
@@ -136,6 +142,7 @@ export const EditTagsDialog = memo(function EditTagsDialog({
             onChange={(e) => setDraft(e.target.value)}
             onKeyDown={handleKeyDown}
             placeholder="Tag eingeben, Enter zum Hinzufügen"
+            aria-label="Neuer Tag"
             className="w-full rounded-lg border border-grey-200 dark:border-grey-700 bg-transparent px-3 py-2 text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500/50 focus:outline-none"
           />
 

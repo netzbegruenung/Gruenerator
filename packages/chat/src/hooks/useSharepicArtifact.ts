@@ -1,9 +1,12 @@
+import { getSharepicVariantLabel, isMintableCanvasType } from '@gruenerator/contracts';
+import { downloadDataUrl } from '@gruenerator/shared';
 import { useState, useCallback, useEffect, useRef } from 'react';
 
-import { notifyError } from '../lib/notify';
+import { notifyError, notifyWarning } from '../lib/notify';
 import { useChatConfigStore } from '../stores/chatConfigStore';
 import { useAgentStore } from '../stores/chatStore';
 import { useSharepicLiveStore } from '../stores/sharepicLiveStore';
+import { useSharepicReviewStore } from '../stores/sharepicReviewStore';
 
 import { getCachedSharepicRender, seedThumbnailCache } from './useSharepicThumbnail';
 
@@ -14,19 +17,15 @@ export interface SharepicVersionEntry {
   summary: string | null;
 }
 
-const FALLBACK_LABELS: Record<string, string> = {
-  dreizeilen: 'Dreizeiler',
-  'zitat-pure': 'Zitat',
-  zitat: 'Zitat',
-  info: 'Info',
-  simple: 'Sharepic',
-  veranstaltung: 'Veranstaltung',
-  slider: 'Slider',
-  freeform: 'Freeform',
-};
-
+/**
+ * The server sends `label` with every variant; the fallback covers old threads
+ * persisted before it did, and now reads the same table the server labels from.
+ */
 export function sharepicLabel(variant: Pick<SharepicVariant, 'label' | 'canvasType'>): string {
-  return variant.label ?? FALLBACK_LABELS[variant.canvasType] ?? 'Sharepic';
+  if (variant.label) return variant.label;
+  return isMintableCanvasType(variant.canvasType)
+    ? getSharepicVariantLabel(variant.canvasType)
+    : 'Sharepic';
 }
 
 /**
@@ -61,6 +60,10 @@ export function maybeUploadThumbnail(
 export function useSharepicArtifact(variant: SharepicVariant) {
   const live = useSharepicLiveStore((s) => s.entries[variant.id]);
   const isActiveForChat = useSharepicLiveStore((s) => s.activeVariant?.variantId === variant.id);
+  const reviewedProps = useSharepicReviewStore((s) => s.reviewed[variant.id]);
+  const isReviewing = useSharepicReviewStore((s) => s.checking[variant.id] === true);
+  // The review's correction, until the variant is a canvas (then its state rules).
+  const initialProps = reviewedProps ?? variant.initialProps;
 
   // Cache-first initial paint: the version-keyed render cache (shared with the
   // thumbnail strip) already holds the full-res head render, so a remount —
@@ -77,9 +80,13 @@ export function useSharepicArtifact(variant: SharepicVariant) {
   const versionStateCache = useRef(new Map<number, Record<string, unknown>>());
   const hydratedRef = useRef(false);
 
-  const canvasId = live?.canvasId ?? variant.canvasId ?? null;
+  // A quick edit let go of the variant's canvas (`editorChangesDropped`): the
+  // message still names it, and reading it would rehydrate the state before the edit.
+  const detached = reviewedProps?.editorChangesDropped === true;
+  const canvasId = live?.canvasId ?? (detached ? null : variant.canvasId) ?? null;
+  const thumbnailPending = live?.thumbnailDirty === true && live?.canvasId != null;
   const headVersion = live?.version ?? null;
-  const renderInput = viewState ?? live?.state ?? variant.initialProps;
+  const renderInput = viewState ?? live?.state ?? initialProps;
 
   // Render (and re-render after each chat edit / version step). renderInput
   // is the full flat state — StandaloneCanvas's createInitialState accepts it
@@ -98,6 +105,9 @@ export function useSharepicArtifact(variant: SharepicVariant) {
         setImageBase64(cached);
         setRenderError(false);
         setIsRendering(false);
+        // The canvas id can land after the first render: the cached head still
+        // becomes the canvas thumbnail.
+        maybeUploadThumbnail(variant.id, cached, false);
         return undefined;
       }
     }
@@ -109,7 +119,7 @@ export function useSharepicArtifact(variant: SharepicVariant) {
       return undefined;
     }
     setIsRendering(true);
-    renderFn(variant.canvasType, renderInput)
+    renderFn(variant.canvasType, renderInput, { quality: 'preview' })
       .then((dataUrl) => {
         if (cancelled) return;
         if (dataUrl) {
@@ -131,7 +141,7 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     return () => {
       cancelled = true;
     };
-  }, [variant.canvasType, variant.id, renderInput, viewState, headVersion]);
+  }, [variant.canvasType, variant.id, renderInput, viewState, headVersion, thumbnailPending]);
 
   // Thread-reload rehydration: a minted variant renders its CURRENT state
   // (which may have changed in the studio), not the stale initialProps.
@@ -233,48 +243,74 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     }
   }, [canvasId, viewVersion, variant.id, variant.canvasType]);
 
-  const toggleActive = useCallback(() => {
-    const store = useSharepicLiveStore.getState();
-    if (store.activeVariant?.variantId === variant.id) {
-      store.setActiveVariant(null);
-    } else {
-      store.setActiveVariant({
-        variantId: variant.id,
-        canvasId,
-        canvasType: variant.canvasType,
-        initialProps: variant.initialProps,
-        ...(variant.label ? { label: variant.label } : {}),
-      });
-    }
-  }, [variant.id, variant.canvasType, variant.initialProps, variant.label, canvasId]);
+  /** Makes this variant the chat's active one, which opens the side panel. */
+  const activate = useCallback(() => {
+    useSharepicLiveStore.getState().setActiveVariant({
+      variantId: variant.id,
+      canvasId,
+      canvasType: variant.canvasType,
+      initialProps,
+      ...(variant.label ? { label: variant.label } : {}),
+      ...(variant.altText ? { altText: variant.altText } : {}),
+      ...(variant.confirmedAlts ? { confirmedAlts: variant.confirmedAlts } : {}),
+    });
+  }, [
+    variant.id,
+    variant.canvasType,
+    initialProps,
+    variant.label,
+    variant.altText,
+    variant.confirmedAlts,
+    canvasId,
+  ]);
 
-  const download = useCallback(() => {
-    if (!imageBase64) return;
-    const link = document.createElement('a');
-    link.href = imageBase64;
-    link.download = `sharepic-${variant.canvasType}.png`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-  }, [imageBase64, variant.canvasType]);
+  const toggleActive = useCallback(() => {
+    if (useSharepicLiveStore.getState().activeVariant?.variantId === variant.id) {
+      useSharepicLiveStore.getState().setActiveVariant(null);
+    } else {
+      activate();
+    }
+  }, [variant.id, activate]);
+
+  /**
+   * Re-renders at export resolution before saving. What the card shows is a
+   * preview — sized for a 420px slot, not for posting — so handing that file
+   * to the user would quietly ship them a downscaled sharepic. Falls back to
+   * the preview only if the full render fails, since a smaller file still
+   * beats a dead button.
+   */
+  const download = useCallback(async () => {
+    const renderFn = useChatConfigStore.getState().renderSharepic;
+    const full = renderFn
+      ? await renderFn(variant.canvasType, renderInput, { quality: 'full' }).catch(() => {
+          notifyWarning('Sharepic wird in Vorschau-Auflösung geladen');
+          return null;
+        })
+      : null;
+    const href = full ?? imageBase64;
+    if (!href) return false;
+    await downloadDataUrl(href, `sharepic-${variant.canvasType}.png`);
+    return true;
+  }, [imageBase64, variant.canvasType, renderInput]);
 
   const openInStudio = useCallback(() => {
     const threadId = useAgentStore.getState().currentThreadId;
     useChatConfigStore.getState().onEditSharepic?.(
       {
         ...variant,
-        initialProps: live?.state ?? variant.initialProps,
+        initialProps: live?.state ?? initialProps,
         ...(canvasId ? { canvasId } : {}),
       },
       { threadId }
     );
-  }, [variant, live?.state, canvasId]);
+  }, [variant, live?.state, initialProps, canvasId]);
 
   const showStepper = canvasId != null && headVersion != null && headVersion > 1;
 
   return {
     imageBase64,
     isRendering,
+    isReviewing,
     renderError,
     canvasId,
     headVersion,
@@ -284,6 +320,7 @@ export function useSharepicArtifact(variant: SharepicVariant) {
     label: sharepicLabel(variant),
     stepToVersion,
     restoreViewVersion,
+    activate,
     toggleActive,
     download,
     openInStudio,

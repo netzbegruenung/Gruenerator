@@ -13,6 +13,12 @@
  * `blocksToMarkdownLossy` (drops those spans naturally) and *absorbs*
  * round-trip drift into the transaction instead of rejecting it, so the
  * failure mode disappears.
+ *
+ * Stays a direct AI SDK caller rather than moving onto services/ai/generate.ts
+ * (see CLAUDE.md "Ein Weg zum Modell"): it streams UIMessage chunks straight to
+ * BlockNote's transport via `pipeUIMessageStreamToResponse`, which the facade
+ * does not provide — a documented exception, see
+ * docs/chat-architecture-evaluation.md:34.
  */
 
 import { type ServerResponse } from 'node:http';
@@ -22,18 +28,30 @@ import {
   injectDocumentStateMessages,
   toolDefinitionsToToolSet,
 } from '@blocknote/xl-ai/server';
-import { streamText, convertToModelMessages, type ToolSet } from 'ai';
+import {
+  streamText,
+  convertToModelMessages,
+  pipeUIMessageStreamToResponse,
+  type ToolSet,
+} from 'ai';
 import { type Response } from 'express';
 import { z } from 'zod';
 
-import { rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
+import { incrementRateLimit, rateLimitMiddleware } from '../../middleware/rateLimitMiddleware.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS } from '../../services/ai/gemmaHosts.js';
+import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from '../../services/ai/models.js';
+import { SPEED_ROUTE } from '../../services/ai/tierRoutes.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { getModel, isProviderConfigured } from '../chat/agents/providers.js';
 import { type AgentConfig } from '../chat/agents/types.js';
 
 import { checkDocumentWriteAccess } from './documentAccess.js';
+import {
+  documentOperationTypes,
+  sanitizeDocumentOperations,
+} from './sanitizeDocumentOperations.js';
 
 const log = createLogger('DocsAI');
 const router = createAuthenticatedRouter();
@@ -78,7 +96,7 @@ export const aiRequestBodySchema = z.object({
   // The document being edited. Auth middleware only proves *who* the caller
   // is — this id is what lets the handler check they may *edit* the document
   // (and ties the AI call to a doc for the telemetry log).
-  documentId: z.string().uuid(),
+  documentId: z.string().guid(),
   messages: z.array(z.unknown()),
   toolDefinitions: z.record(z.string(), z.unknown()),
   // Optional: when the docs-chat panel forwards an edit request, the prior
@@ -93,15 +111,23 @@ export const aiRequestBodySchema = z.object({
 export type AiRequestBody = z.infer<typeof aiRequestBodySchema>;
 
 // Per-provider model map. Model IDs are not portable across providers — LiteLLM's
-// verdigado proxy has no Mistral models, and Regolo's gpt-oss endpoint leaks
+// verdigado proxy has no Mistral models, and gpt-oss endpoints leak
 // reasoning into content (verified failure for tool calls). Each entry below was
 // probed against a tool-call request and confirmed to return finish_reason:tool_calls.
 const DOCS_AI_MODELS: Record<AgentConfig['provider'], string> = {
-  litellm: 'verdigado-pro',
-  regolo: 'mistral-small-4-119b',
-  mistral: 'mistral-medium-2604',
-  anthropic: 'mistral-medium-2604',
-  greenpt: 'mistral-medium-3.5-128b',
+  // Der Name wird noch gelesen (Agenten-Konfigurationen sind F0), bedient aber
+  // Cortecs — services/ai/litellmRetired.ts biegt ihn in `getModel` um. Der
+  // Eintrag nennt deshalb das Modell, das dort tatsächlich antwortet.
+  litellm: GEMMA_31B_ON_CORTECS.model,
+  // F0: gespeicherter Name eines abgeschalteten Hosts; bedient wird Cortecs (services/ai/litellmRetired.ts).
+  regolo: GEMMA_31B_ON_CORTECS.model,
+  melious: GEMMA_31B_ON_MELIOUS.model,
+  // Die Route Speed (Mistral 5 Nano) seit 19.12.2026, vorher Large 4.
+  mistral: SPEED_ROUTE.model,
+  anthropic: SPEED_ROUTE.model,
+  greenpt: GREENPT_MISTRAL_MEDIUM.model,
+  cortecs: GEMMA_31B_ON_CORTECS.model,
+  hetzner: HETZNER_BIENENELFE.model,
 };
 
 /**
@@ -128,13 +154,16 @@ export async function handleAiRequest(req: TypedRequest<AiRequestBody>, res: Res
 
     log.info(`[DocsAI] Tool definitions received: ${Object.keys(toolDefinitions).join(', ')}`);
 
-    // Order: mistral first (mistral-medium-2604 / Medium 3.5), then regolo
-    // (mistral-small-4-119b), litellm last (gpt-oss).
-    const providerChain: AgentConfig['provider'][] = ['mistral', 'regolo', 'litellm'];
+    // Order: mistral first (Route Speed, Mistral 5 Nano), then melious
+    // (Gemma 4 31B), cortecs last (Gemma 4 31B). `litellm` stand hier
+    // bis zum 29.08.2026 und war der schlechteste denkbare letzte Halt: es
+    // beantwortet einen erzwungenen Tool-Call mit Prosa, und dieser Endpunkt
+    // tut nichts anderes als Tools aufzurufen.
+    const providerChain: AgentConfig['provider'][] = ['mistral', 'melious', 'cortecs'];
     const provider = providerChain.find((p) => isProviderConfigured(p));
 
     if (!provider) {
-      log.error('[DocsAI] No AI provider configured (tried: mistral, regolo, litellm)');
+      log.error('[DocsAI] No AI provider configured (tried: mistral, melious, cortecs)');
       return res.status(500).json({ error: 'AI provider not configured' });
     }
 
@@ -184,6 +213,9 @@ ${referenceContent.trim()}
 </reference_content>`
       : '';
 
+    // Erst hier zählen: abgelehnte Anfragen (401/403/500) kosten kein Modell.
+    await incrementRateLimit(req);
+
     const result = streamText({
       model,
       system:
@@ -224,7 +256,7 @@ ${referenceContent.trim()}
       },
     });
 
-    pipeUiStreamToExpress(result, res);
+    pipeUiStreamToExpress(result, res, documentOperationTypes(toolDefinitions));
   } catch (error) {
     log.error('[DocsAI] Error processing AI request:', error);
     return res.status(500).json({
@@ -236,7 +268,9 @@ ${referenceContent.trim()}
 
 router.post(
   '/ai',
-  rateLimitMiddleware('docs_ai', { autoIncrement: true }),
+  // Kein autoIncrement: der Endpunkt streamt und ruft nie res.json, die
+  // Middleware zählte deshalb nie (#6848). Gezählt wird im Handler.
+  rateLimitMiddleware('docs_ai'),
   validateBody(aiRequestBodySchema),
   handleAiRequest
 );
@@ -254,13 +288,19 @@ router.post(
  *    DefaultChatTransport's EventSourceParserStream expects on the frontend.
  *  - Gives a single grep target if we ever need to swap the underlying writer.
  */
-function pipeUiStreamToExpress(result: ReturnType<typeof streamText>, res: Response): void {
-  // v7: this (deprecated) result method now returns a Promise that resolves when
-  // the stream finishes. We pipe fire-and-forget — Express owns the response
-  // lifecycle — so the settle is intentionally not awaited. Kept over the
-  // standalone helper to preserve the exact SSE wire format the frontend's
-  // DefaultChatTransport parses (see wire-contract note above).
-  void result.pipeUIMessageStreamToResponse(res as unknown as ServerResponse);
+function pipeUiStreamToExpress(
+  result: ReturnType<typeof streamText>,
+  res: Response,
+  operationTypes: ReadonlySet<string>
+): void {
+  // The standalone helper is what `result.pipeUIMessageStreamToResponse(res)`
+  // calls internally, so the SSE wire format is unchanged; using it directly
+  // lets the stream pass through `sanitizeDocumentOperations` first. Piped
+  // fire-and-forget — Express owns the response lifecycle.
+  void pipeUIMessageStreamToResponse({
+    response: res as unknown as ServerResponse,
+    stream: result.toUIMessageStream().pipeThrough(sanitizeDocumentOperations(operationTypes)),
+  });
 }
 
 export default router;

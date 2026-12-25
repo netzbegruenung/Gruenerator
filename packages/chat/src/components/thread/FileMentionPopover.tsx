@@ -1,5 +1,6 @@
 'use client';
 
+import { type NotebookIndexingState } from '@gruenerator/contracts';
 import {
   Badge,
   Command,
@@ -11,11 +12,12 @@ import {
   ScrollArea,
   Skeleton,
 } from '@gruenerator/ui';
+import { Cloud, Upload } from 'lucide-react';
 import { useState, useEffect, useCallback } from 'react';
 
 import { useFileMentionData } from '../../hooks/useFileMentionData';
-import { useDocMentionables } from '../../hooks/useMentionablesQuery';
-import { documentToSlug } from '../../lib/documentMentionables';
+import { useConnectProvidersQuery, useDocMentionables } from '../../hooks/useMentionablesQuery';
+import { documentToSlug, splitByOrigin } from '../../lib/documentMentionables';
 
 import { MentionFloatingPanel } from './MentionFloatingPanel';
 
@@ -25,8 +27,40 @@ import type {
   NotebookCollectionItem,
   DocumentSearchResult,
 } from '../../lib/documentMentionables';
+import type { CloudSourceHint } from './CloudFileBrowser';
 
 type Level = 'root' | 'documents';
+
+/**
+ * Marks a notebook whose sources cannot answer a question yet.
+ *
+ * Mentioning one is worse than mentioning nothing: the notebook is attached, the
+ * search runs, and it finds nothing — which reads as "there is nothing about
+ * this in there" rather than "this is not ready". `ready`/`empty` render
+ * nothing; an empty notebook already shows its `0` count next to this.
+ * Deliberately the same wording as the web notebook cards' badge.
+ */
+function MentionIndexingHint({ state }: { state: NotebookIndexingState | null }) {
+  if (state !== 'indexing' && state !== 'partial' && state !== 'failed') return null;
+
+  const label =
+    state === 'indexing'
+      ? 'Wird indexiert'
+      : state === 'failed'
+        ? 'Nicht durchsuchbar'
+        : 'Teilweise indexiert';
+
+  return (
+    <span
+      title={label}
+      className={
+        state === 'indexing' ? 'text-xs text-foreground-muted' : 'text-xs text-destructive'
+      }
+    >
+      {label}
+    </span>
+  );
+}
 
 export type FileMentionSelection =
   { kind: 'document'; doc: DocumentMention } | { kind: 'collab'; doc: CollabDocSelection };
@@ -35,18 +69,50 @@ interface FileMentionPopoverProps {
   visible: boolean;
   onSelect: (selection: FileMentionSelection) => void;
   onDismiss: () => void;
+  /** Opens the OS file picker. The "+" menu offers one "Datei hinzufügen" row
+   * and lands here, so the local upload has to be reachable from inside. */
+  onUploadFile?: () => void;
+  /** Opens the cloud browser on one source. Wolke is always offered (the
+   * browser explains how to connect it); a drive only once it is connected. */
+  onOpenCloud?: (source: CloudSourceHint) => void;
 }
 
-export function FileMentionPopover({ visible, onSelect, onDismiss }: FileMentionPopoverProps) {
+const DRIVE_ROWS = [
+  { provider: 'microsoft', label: 'OneDrive' },
+  { provider: 'google', label: 'Google Drive' },
+  { provider: 'microsoft-teams', label: 'Teams' },
+  { provider: 'google-mail', label: 'Gmail' },
+  { provider: 'microsoft-mail', label: 'Outlook' },
+] as const;
+
+export function FileMentionPopover({
+  visible,
+  onSelect,
+  onDismiss,
+  onUploadFile,
+  onOpenCloud,
+}: FileMentionPopoverProps) {
   const [level, setLevel] = useState<Level>('root');
   const [selectedCollection, setSelectedCollection] = useState<NotebookCollectionItem | null>(null);
   const [searchResults, setSearchResults] = useState<DocumentSearchResult[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
 
-  const { collections, documents, texts, loadingCollections, loadingContent, searchInCollection } =
-    useFileMentionData(visible);
+  const {
+    collections,
+    documents,
+    texts,
+    loadingCollections,
+    loadingContent,
+    collectionsFailed,
+    contentFailed,
+    searchInCollection,
+  } = useFileMentionData(visible);
+  const ownDocs = splitByOrigin(documents);
+  const ownTexts = splitByOrigin(texts);
+  const sharedItems = [...ownDocs.shared, ...ownTexts.shared];
 
   const collabDocs = useDocMentionables();
+  const { data: connectedDrives } = useConnectProvidersQuery(visible && !!onOpenCloud);
 
   useEffect(() => {
     if (visible) {
@@ -197,14 +263,63 @@ export function FileMentionPopover({ visible, onSelect, onDismiss }: FileMention
             <ScrollArea className="h-full">
               {isRootLevel ? (
                 <>
+                  {/* Section 0: local upload — the "+" menu's single file row
+                      lands here, so the OS picker has to be one click away. */}
+                  {onUploadFile ? (
+                    <CommandGroup>
+                      <CommandItem
+                        value="Hochladen Foto Datei Gerät"
+                        onSelect={() => {
+                          onDismiss();
+                          onUploadFile();
+                        }}
+                        className="flex items-center gap-2"
+                      >
+                        <Upload className="h-4 w-4 flex-shrink-0" />
+                        <span className="truncate text-sm">Fotos &amp; Dateien hochladen</span>
+                      </CommandItem>
+                    </CommandGroup>
+                  ) : null}
+
+                  {/* Section 0b: cloud storage — read at send time, never stored. */}
+                  {onOpenCloud ? (
+                    <CommandGroup heading="Cloud">
+                      <CommandItem
+                        value="Wolke Nextcloud Cloud"
+                        onSelect={() => onOpenCloud('wolke')}
+                        className="flex items-center gap-2"
+                      >
+                        <Cloud className="h-4 w-4 flex-shrink-0" />
+                        <span className="truncate text-sm">Wolke</span>
+                      </CommandItem>
+                      {DRIVE_ROWS.filter((d) =>
+                        connectedDrives?.some((c) => c.provider === d.provider)
+                      ).map((d) => (
+                        <CommandItem
+                          key={d.provider}
+                          value={`${d.label} Cloud`}
+                          onSelect={() => onOpenCloud(d.provider)}
+                          className="flex items-center gap-2"
+                        >
+                          <Cloud className="h-4 w-4 flex-shrink-0" />
+                          <span className="truncate text-sm">{d.label}</span>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  ) : null}
+
                   {/* Section 1: Notebooks */}
                   {loadingCollections ? (
                     <div className="space-y-2 p-3">
                       <Skeleton className="h-8 w-full" />
                       <Skeleton className="h-8 w-full" />
                     </div>
+                  ) : collectionsFailed ? (
+                    <p className="p-3 text-sm text-destructive">
+                      Notebooks konnten nicht geladen werden.
+                    </p>
                   ) : collections.length > 0 ? (
-                    <CommandGroup heading="Notizbücher">
+                    <CommandGroup heading="Notebooks">
                       {collections.map((collection) => (
                         <CommandItem
                           key={collection.id}
@@ -216,9 +331,12 @@ export function FileMentionPopover({ visible, onSelect, onDismiss }: FileMention
                             <span className="text-base flex-shrink-0">📓</span>
                             <span className="truncate text-sm">{collection.name}</span>
                           </div>
-                          <Badge variant="secondary" className="flex-shrink-0 text-xs">
-                            {collection.documentCount}
-                          </Badge>
+                          <div className="flex flex-shrink-0 items-center gap-1.5">
+                            <MentionIndexingHint state={collection.indexingState} />
+                            <Badge variant="secondary" className="text-xs">
+                              {collection.documentCount}
+                            </Badge>
+                          </div>
                         </CommandItem>
                       ))}
                     </CommandGroup>
@@ -230,9 +348,13 @@ export function FileMentionPopover({ visible, onSelect, onDismiss }: FileMention
                       <Skeleton className="h-8 w-full" />
                       <Skeleton className="h-8 w-full" />
                     </div>
-                  ) : documents.length > 0 ? (
+                  ) : contentFailed ? (
+                    <p className="p-3 text-sm text-destructive">
+                      Dokumente konnten nicht geladen werden.
+                    </p>
+                  ) : ownDocs.own.length > 0 ? (
                     <CommandGroup heading="Letzte Dokumente">
-                      {documents.slice(0, 10).map((doc) => (
+                      {ownDocs.own.slice(0, 10).map((doc) => (
                         <CommandItem
                           key={doc.id}
                           value={doc.title}
@@ -246,10 +368,11 @@ export function FileMentionPopover({ visible, onSelect, onDismiss }: FileMention
                     </CommandGroup>
                   ) : null}
 
-                  {/* Section 3: Saved Texts */}
-                  {loadingContent ? null : texts.length > 0 ? (
+                  {/* Section 3: Saved Texts — same query as section 2, so its
+                      failure is already reported there; no second error row. */}
+                  {loadingContent || contentFailed ? null : ownTexts.own.length > 0 ? (
                     <CommandGroup heading="Gespeicherte Texte">
-                      {texts.slice(0, 10).map((text) => (
+                      {ownTexts.own.slice(0, 10).map((text) => (
                         <CommandItem
                           key={text.id}
                           value={text.title}
@@ -262,6 +385,36 @@ export function FileMentionPopover({ visible, onSelect, onDismiss }: FileMention
                             <Badge variant="secondary" className="flex-shrink-0 text-xs">
                               {text.documentType}
                             </Badge>
+                          </div>
+                        </CommandItem>
+                      ))}
+                    </CommandGroup>
+                  ) : null}
+
+                  {/* Section 3b: files and texts others shared into the user's
+                      Projekte — a group of their own, so the long own list
+                      cannot push them out of the cut. */}
+                  {loadingContent || contentFailed ? null : sharedItems.length > 0 ? (
+                    <CommandGroup heading="Aus deinen Projekten">
+                      {sharedItems.slice(0, 10).map((item) => (
+                        <CommandItem
+                          key={item.id}
+                          value={item.title}
+                          onSelect={() =>
+                            'documentType' in item
+                              ? handleUserTextSelect(item.id, item.title)
+                              : handleUserDocumentSelect(item.id, item.title)
+                          }
+                          className="flex items-center gap-2"
+                        >
+                          <span className="text-base flex-shrink-0">
+                            {'documentType' in item ? '📝' : '📄'}
+                          </span>
+                          <div className="flex min-w-0 flex-col">
+                            <span className="truncate text-sm">{item.title}</span>
+                            <span className="truncate text-xs text-muted-foreground">
+                              {item.sharedViaGroups?.join(', ')}
+                            </span>
                           </div>
                         </CommandItem>
                       ))}

@@ -3,13 +3,22 @@
  * Handles public template gallery, examples, and vorlagen browsing
  */
 
+import { sharepicCreatorLocaleSchema } from '@gruenerator/contracts';
 import express, { type Router, type Response } from 'express';
 import { z } from 'zod';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import authMiddlewareModule from '../../../middleware/authMiddleware.js';
 import { validateBody, type TypedRequest } from '../../../middleware/validateBody.js';
+import { getFavoritedEntityIdsForUser } from '../../../services/entityFavorites/EntityFavoritesService.js';
 import { getLikeCountsForEntities } from '../../../services/entityLikes/EntityLikesService.js';
+import { buildStoredImageTileUrl } from '../../../services/media/thumbnailUrl.js';
+import { resolveVorlagenLocale } from '../../../services/sharepicVorlagen/vorlagenLocale.js';
+import { isUserTemplateId } from '../../../services/templateInteractions/templateTarget.js';
+import {
+  listGalleryTemplates,
+  type GalleryFilters,
+} from '../../../services/templates/galleryTemplates.js';
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
 import { createLogger } from '../../../utils/logger.js';
 
@@ -30,118 +39,33 @@ const router: Router = express.Router();
 // Shared gallery builder
 // ============================================================================
 
-export interface GalleryFilters {
-  searchTerm?: string;
-  searchMode?: string;
-  templateType?: string;
-  tags?: string;
-  /**
-   * When set, restrict the gallery to templates targeted at this locale plus
-   * the locale-agnostic 'all'. Omit to return templates for every audience
-   * (used by the favorites lookup, and when the user turns the locale filter off).
-   */
-  audience?: 'de-DE' | 'de-AT';
-}
-
 /**
  * Build the published Vorlagen gallery list from user-submitted templates,
- * applying the search/type/tag/audience filters used by GET /vorlagen.
- * Extracted so the template-interactions favorites endpoint can resolve
- * favorited ids back to full gallery objects without duplicating the query.
+ * applying the search/type/tag/audience filters used by GET /vorlagen. The
+ * query lives in `listGalleryTemplates`; this keeps the snake_case shape the
+ * legacy endpoints (and shipped mobile binaries) read.
  */
 export async function buildGalleryTemplates(
   filters: GalleryFilters = {}
 ): Promise<Array<Record<string, unknown>>> {
-  const { searchTerm = '', searchMode = 'title', templateType, tags, audience } = filters;
-
-  const postgres = getPostgresInstance();
-  await postgres.ensureInitialized();
-
-  const conditions = ['is_private = $1', 'status = $2'];
-  const params: unknown[] = [false, 'published'];
-  let paramIndex = 3;
-
-  if (audience) {
-    // Include locale-agnostic ('all') templates alongside the viewer's locale.
-    conditions.push(`audience IN ($${paramIndex}, 'all')`);
-    params.push(audience);
-    paramIndex++;
-  }
-
-  if (templateType && templateType !== 'all') {
-    conditions.push(`template_type = $${paramIndex++}`);
-    params.push(templateType);
-  }
-
-  if (tags) {
-    try {
-      const tagsArray = JSON.parse(tags) as unknown[];
-      if (Array.isArray(tagsArray) && tagsArray.length > 0) {
-        conditions.push(`tags @> $${paramIndex++}::jsonb`);
-        params.push(JSON.stringify(tagsArray));
-      }
-    } catch {
-      log.warn('[Vorlagen Gallery] Invalid tags JSON:', tags);
-    }
-  }
-
-  if (searchTerm && String(searchTerm).trim().length > 0) {
-    const term = `%${String(searchTerm).trim()}%`;
-    if (searchMode === 'fulltext') {
-      conditions.push(`(title ILIKE $${paramIndex} OR description ILIKE $${paramIndex})`);
-      params.push(term);
-    } else {
-      conditions.push(`title ILIKE $${paramIndex}`);
-      params.push(term);
-    }
-  }
-
-  const query = `
-      SELECT id, title, description, template_type, thumbnail_url, external_url,
-             images, categories, tags, content_data, metadata, audience, created_at, updated_at
-      FROM user_templates
-      WHERE ${conditions.join(' AND ')}
-      ORDER BY created_at DESC
-      LIMIT 100
-    `;
-
-  const data = await postgres.query(query, params, { table: 'user_templates' });
-
-  const userVorlagen = (
-    (data || []) as Array<{
-      id: string;
-      title: string;
-      description: string;
-      template_type: string;
-      thumbnail_url: string;
-      external_url: string;
-      images: unknown[];
-      categories: string[];
-      tags: string[];
-      content_data: unknown;
-      metadata: unknown;
-      audience: string;
-      created_at: string;
-      updated_at: string;
-    }>
-  ).map((item) => ({
+  const rows = await listGalleryTemplates(filters);
+  return rows.map((item) => ({
     id: item.id,
     title: item.title,
     description: item.description,
-    template_type: item.template_type,
-    thumbnail_url: item.thumbnail_url,
-    external_url: item.external_url,
-    images: item.images || [],
-    categories: item.categories || [],
-    tags: item.tags || [],
-    content_data: item.content_data || {},
-    metadata: item.metadata || {},
-    audience: item.audience || 'all',
-    created_at: item.created_at,
-    updated_at: item.updated_at,
+    template_type: item.templateType,
+    thumbnail_url: item.thumbnailUrl,
+    thumbnail_tile_url: buildStoredImageTileUrl('template', item.id, item.thumbnailUrl),
+    external_url: item.externalUrl,
+    images: item.images,
+    categories: item.categories,
+    tags: item.tags,
+    content_data: item.contentData,
+    metadata: item.metadata,
+    audience: item.audience,
+    created_at: item.createdAt,
+    updated_at: item.updatedAt,
   }));
-
-  return userVorlagen as Array<Record<string, unknown>>;
 }
 
 /**
@@ -177,7 +101,7 @@ router.get(
       // Build query for examples
       let sql = `SELECT id, title, description, content_data, metadata, categories, tags, thumbnail_url, external_url, type, created_at, updated_at
                FROM user_templates
-               WHERE is_example = $1 AND status = $2`;
+               WHERE is_example = $1 AND status = $2 AND deleted_at IS NULL`;
       const params: unknown[] = [true, 'published'];
 
       // Filter by type if specified
@@ -285,7 +209,8 @@ router.post(
         // Fallback to text search
         let fallbackSql = `SELECT id, title, description, content_data, metadata, categories, tags, thumbnail_url, external_url, type, created_at, updated_at
                          FROM user_templates
-                         WHERE is_example = $1 AND status = $2 AND title ILIKE $3`;
+                         WHERE is_example = $1 AND status = $2 AND title ILIKE $3
+                           AND deleted_at IS NULL`;
         const fallbackParams: unknown[] = [true, 'published', `%${String(query).trim()}%`];
 
         if (type) {
@@ -316,7 +241,7 @@ router.post(
         const rows = await postgres.query(
           `SELECT id, title, description, content_data, metadata, categories, tags, thumbnail_url, external_url, type, created_at, updated_at
          FROM user_templates
-         WHERE is_example = $1 AND status = $2 AND id = ANY($3)`,
+         WHERE is_example = $1 AND status = $2 AND id = ANY($3) AND deleted_at IS NULL`,
           [true, 'published', ids],
           { table: 'user_templates' }
         );
@@ -387,6 +312,7 @@ router.get(
         `SELECT DISTINCT template_type
        FROM user_templates
        WHERE is_private = $1 AND status = $2 AND template_type IS NOT NULL
+         AND moderation = 'ok' AND deleted_at IS NULL
        ORDER BY template_type ASC`,
         [false, 'published'],
         { table: 'user_templates' }
@@ -420,19 +346,36 @@ router.get(
   async (req: AuthRequest, res: Response): Promise<void> => {
     log.debug('>>> /vorlagen endpoint HIT <<<');
     try {
-      const { searchTerm, searchMode, templateType, tags, localeFilter } = req.query;
+      const { searchTerm, searchMode, templateType, tags, favorites, land } = req.query;
 
-      // Scope the gallery to the viewer's locale by default; the client can turn
-      // this off via ?localeFilter=false to browse templates from all audiences.
-      const applyLocaleFilter = localeFilter !== 'false';
-      const viewerLocale = req.user?.locale;
+      // Die Galerie zeigt immer nur Vorlagen für das eigene Land.
+      // Ohne Land im Profil zählt, was der Client meldet — sonst sähe eine
+      // österreichische Person bis zur Länderwahl auch alle deutschen Vorlagen.
+      // Instanz-Admins dürfen per `land` das andere Land ansehen.
+      const viewerLocale = await resolveVorlagenLocale(
+        req,
+        sharepicCreatorLocaleSchema.safeParse(land).data
+      );
+
+      // "Nur gemerkte": resolve the bookmarks on the server, not within a loaded page.
+      const favoriteIds =
+        favorites === '1'
+          ? (
+              await getFavoritedEntityIdsForUser({ userId: req.user!.id, entityType: 'template' })
+            ).filter(isUserTemplateId)
+          : null;
+      if (favoriteIds?.length === 0) {
+        res.json({ success: true, vorlagen: [] });
+        return;
+      }
 
       const vorlagen = await buildGalleryTemplates({
+        ...(favoriteIds && { ids: favoriteIds, limit: favoriteIds.length }),
         ...(searchTerm !== undefined && { searchTerm: searchTerm as string }),
         ...(searchMode !== undefined && { searchMode: searchMode as string }),
         ...(templateType !== undefined && { templateType: templateType as string }),
         ...(tags !== undefined && { tags: tags as string }),
-        ...(applyLocaleFilter && viewerLocale ? { audience: viewerLocale } : {}),
+        audience: viewerLocale,
       });
 
       await attachLikeCounts(vorlagen);

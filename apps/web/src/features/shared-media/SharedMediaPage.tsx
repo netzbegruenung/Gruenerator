@@ -1,44 +1,72 @@
 import { Button } from '@gruenerator/ui';
-import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
 import { lazy, Suspense, useState, useEffect, useCallback } from 'react';
 import { FaInstagram } from 'react-icons/fa';
 import { useParams } from 'react-router-dom';
 
+import AudioPlayer from '../../components/common/AudioPlayer';
 import LoginRequired from '../../components/common/LoginRequired/LoginRequired';
 import Spinner from '../../components/common/Spinner';
 import apiClient from '../../components/utils/apiClient';
 import { buildUrl } from '../../config/domains';
+import { useCaptionsUrl } from '../../hooks/useCaptionsUrl';
 import { useAuthStore } from '../../stores/authStore';
 import { cn } from '../../utils/cn';
+import { downloadBlob } from '../../utils/downloadFile';
 import { getPublicAppOrigin } from '../../utils/platform';
 import { canShare, shareContent, copyToClipboard } from '../../utils/shareUtils';
+
+import { GenerateCaptionsButton } from './GenerateCaptionsButton';
+import { type ShareData, useShareInfo } from './useShareInfo';
 
 const TransferDownloadPage = lazy(() => import('../transfer/components/TransferDownloadPage'));
 
 const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
-interface TransferFields {
-  fileName: string | null;
-  fileSize: number | null;
-  mimeType: string | null;
-  isPasswordProtected: boolean;
-  expiresAt: string | null;
-  transferMessage: string | null;
-  transferFiles: Array<{ name: string; size: number; mimeType: string }> | null;
+/** German copy per kind; images are the fallback for anything unknown. */
+const KIND_WORDS = {
+  video: {
+    ein: 'ein Video',
+    dieses: 'dieses Video',
+    geteilt: 'Geteiltes Video',
+    noun: 'Video',
+    solche: 'solche Videos',
+    toolPath: '/subtitler',
+    toolPitch: 'Reels mit automatischen Untertiteln und grünem Design',
+  },
+  audio: {
+    ein: 'eine Audiodatei',
+    dieses: 'diese Audiodatei',
+    geteilt: 'Geteilte Audiodatei',
+    noun: 'Audio',
+    solche: 'solche Audiodateien',
+    toolPath: '/voice',
+    toolPitch: 'Ansagen, Vorlesefassungen und Audiodeskriptionen',
+  },
+  image: {
+    ein: 'ein Bild',
+    dieses: 'dieses Bild',
+    geteilt: 'Geteiltes Bild',
+    noun: 'Bild',
+    solche: 'solche Bilder',
+    toolPath: '/workplace',
+    toolPitch: 'Sharepics und Bilder mit grünem Design',
+  },
+} as const;
+
+function kindWords(shareData: ShareData | null) {
+  const mediaType = shareData?.mediaType;
+  return mediaType === 'video' || mediaType === 'audio' ? KIND_WORDS[mediaType] : KIND_WORDS.image;
 }
 
-interface ShareData extends Partial<TransferFields> {
-  title: string;
-  mediaType: 'video' | 'image' | 'transfer';
-  sharerName: string;
-  status: 'processing' | 'ready' | 'failed';
-  downloadCount?: number;
-}
-
-interface ShareApiResponse {
-  success: boolean;
-  share?: ShareData;
+/** What the bytes behind /download or /stream are, for the file we hand over. */
+function fileMeta(shareData: ShareData | null): { mimeType: string; extension: string } {
+  if (shareData?.mediaType === 'video') return { mimeType: 'video/mp4', extension: 'mp4' };
+  if (shareData?.mediaType === 'audio') {
+    const mimeType = shareData.mimeType ?? 'audio/mpeg';
+    return { mimeType, extension: mimeType === 'audio/wav' ? 'wav' : 'mp3' };
+  }
+  return { mimeType: 'image/png', extension: 'png' };
 }
 
 const SharedMediaPage = () => {
@@ -74,20 +102,10 @@ const SharedMediaPage = () => {
     void checkShareCapability();
   }, []);
 
-  const shareQuery = useQuery<ShareData | null, Error>({
-    queryKey: ['share', shareToken],
-    queryFn: async () => {
-      const response = await apiClient.get<ShareApiResponse>(`/share/${shareToken}`, {
-        skipAuthRedirect: true,
-      });
-      return response.data.success ? (response.data.share ?? null) : null;
-    },
-    enabled: Boolean(shareToken),
-    retry: false,
-    refetchInterval: (query) => (query.state.data?.status === 'processing' ? 5000 : false),
-  });
+  const shareQuery = useShareInfo(shareToken);
 
   const shareData = shareQuery.data ?? null;
+  const captionsUrl = useCaptionsUrl(shareData?.captions);
   const loading = shareQuery.isLoading;
   const isProcessing = shareData?.status === 'processing';
 
@@ -117,24 +135,15 @@ const SharedMediaPage = () => {
         responseType: 'blob',
       });
 
-      const mimeType = shareData?.mediaType === 'video' ? 'video/mp4' : 'image/png';
-      const extension = shareData?.mediaType === 'video' ? 'mp4' : 'png';
+      const { mimeType, extension } = fileMeta(shareData);
 
       const blob = new Blob([response.data as BlobPart], { type: mimeType });
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-
       const filename = `${shareData?.title || 'media'}_gruenerator.${extension}`.replace(
         /[^a-zA-Z0-9_.-]/g,
         '_'
       );
-      link.download = filename;
 
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.URL.revokeObjectURL(url);
+      await downloadBlob(blob, filename);
 
       setDownloadSuccess(true);
       setTimeout(() => setDownloadSuccess(false), 3000);
@@ -158,7 +167,7 @@ const SharedMediaPage = () => {
       try {
         await shareContent({
           title: shareTitle,
-          text: `Schau dir ${shareData?.mediaType === 'video' ? 'dieses Video' : 'dieses Bild'} an: ${shareTitle}`,
+          text: `Schau dir ${kindWords(shareData).dieses} an: ${shareTitle}`,
           url: shareUrl,
         });
       } catch {
@@ -176,12 +185,15 @@ const SharedMediaPage = () => {
   const handleShareToInstagram = useCallback(async () => {
     setIsSharing(true);
     try {
-      const response = await apiClient.get<Blob>(`/share/${shareToken}/preview`, {
-        responseType: 'blob',
-      });
+      // Video and image now have separate routes; /preview is images only for
+      // new consumers.
+      const path =
+        shareData?.mediaType === 'video' || shareData?.mediaType === 'audio'
+          ? `/share/${shareToken}/stream`
+          : `/share/${shareToken}/preview`;
+      const response = await apiClient.get<Blob>(path, { responseType: 'blob' });
       const blob = response.data as Blob;
-      const mimeType = shareData?.mediaType === 'video' ? 'video/mp4' : 'image/png';
-      const extension = shareData?.mediaType === 'video' ? 'mp4' : 'png';
+      const { mimeType, extension } = fileMeta(shareData);
       const file = new File([blob], `gruenerator_media.${extension}`, { type: mimeType });
 
       await navigator.share({
@@ -205,7 +217,7 @@ const SharedMediaPage = () => {
         <div className="bg-background rounded-xl shadow-lg max-w-[500px] w-full overflow-hidden border border-grey-200 dark:border-grey-700">
           <div className="p-2xl text-center">
             <div className="size-12 border-4 border-grey-200 border-t-secondary-600 rounded-full animate-spin mx-auto mb-md" />
-            <p className="text-grey-400 m-0">Medium wird geladen...</p>
+            <p className="text-muted-foreground m-0">Medium wird geladen...</p>
           </div>
         </div>
       </div>
@@ -252,7 +264,7 @@ const SharedMediaPage = () => {
             <p className="text-grey-400 m-0">
               Das Medium wird gerade vorbereitet. Dies kann einige Minuten dauern.
             </p>
-            <p className="text-sm mt-md text-grey-400 opacity-70">
+            <p className="text-sm mt-md text-muted-foreground">
               Diese Seite aktualisiert sich automatisch.
             </p>
           </div>
@@ -290,6 +302,8 @@ const SharedMediaPage = () => {
   }
 
   const isVideo = shareData?.mediaType === 'video';
+  const isAudio = shareData?.mediaType === 'audio';
+  const words = kindWords(shareData);
 
   return (
     <div className="min-h-dvh flex items-center justify-center p-lg max-md:p-md max-md:items-start bg-background-alt">
@@ -298,11 +312,13 @@ const SharedMediaPage = () => {
           className="absolute top-md right-md z-10 bg-none border-none p-0 cursor-pointer transition-transform duration-200 hover:scale-105 max-md:hidden"
           onClick={handleShare}
           title={copied ? 'Link kopiert!' : 'Klicken zum Teilen'}
+          aria-label={copied ? 'Link kopiert' : 'Link zum Teilen kopieren'}
         >
           <QRCodeSVG
             value={`${getPublicAppOrigin()}${window.location.pathname}${window.location.search}`}
             size={64}
             level="M"
+            aria-hidden
           />
           {copied && (
             <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 bg-primary-600 text-white px-sm py-xxs rounded-sm text-xs whitespace-nowrap">
@@ -312,15 +328,38 @@ const SharedMediaPage = () => {
         </button>
         <div className="shrink-0 flex items-center justify-center bg-background-alt">
           {isVideo ? (
-            <video
-              className="block max-h-[80vh] max-md:max-h-[50vh] max-md:w-full"
-              controls
-              preload="metadata"
-              playsInline
-            >
-              <source src={`${baseURL}/share/${shareToken}/preview`} type="video/mp4" />
-              Dein Browser unterstützt keine Video-Wiedergabe.
-            </video>
+            <div className="flex flex-col items-center">
+              {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn ein Transkript vorliegt (kein leerer Platzhalter), sonst Hinweis, siehe #6269 */}
+              <video
+                className="block max-h-[80vh] max-md:max-h-[50vh] max-md:w-full"
+                controls
+                preload="metadata"
+                playsInline
+              >
+                <source src={`${baseURL}/share/${shareToken}/stream`} type="video/mp4" />
+                {captionsUrl && (
+                  <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+                )}
+                Dein Browser unterstützt keine Video-Wiedergabe.
+              </video>
+              {!captionsUrl && (
+                <div className="flex flex-col gap-sm px-md py-xs">
+                  <p className="m-0 text-xs text-foreground-muted">
+                    Zu diesem Video liegt kein Transkript vor, daher gibt es keine Untertitelspur.
+                  </p>
+                  {shareData?.isOwner && shareToken && (
+                    <GenerateCaptionsButton shareToken={shareToken} title={shareData.title} />
+                  )}
+                </div>
+              )}
+            </div>
+          ) : isAudio ? (
+            <div className="w-[min(90vw,32rem)] p-lg">
+              <AudioPlayer
+                src={`${baseURL}/share/${shareToken}/stream`}
+                title={shareData?.title || words.geteilt}
+              />
+            </div>
           ) : (
             <picture>
               {/* Detail view: a large WebP/AVIF variant is plenty for an 80vh
@@ -347,22 +386,21 @@ const SharedMediaPage = () => {
         <div className="flex flex-col p-lg min-w-[280px] max-md:text-center max-md:min-w-0">
           <div className="flex-1">
             <p className="m-0 mb-sm text-base text-foreground">
-              <strong>{shareData?.sharerName || 'Jemand'}</strong> hat{' '}
-              {isVideo ? 'ein Video' : 'ein Bild'} mit dir geteilt
+              <strong>{shareData?.sharerName || 'Jemand'}</strong> hat {words.ein} mit dir geteilt
             </p>
             <h1 className="m-0 mb-sm text-[1.75rem] text-foreground-heading">
-              {shareData?.title || (isVideo ? 'Geteiltes Video' : 'Geteiltes Bild')}
+              {shareData?.title || words.geteilt}
             </h1>
 
             <div className="mt-xl">
               {!isAuthenticated ? (
                 <LoginRequired
                   variant="inline"
-                  title={isVideo ? 'Video herunterladen' : 'Bild herunterladen'}
-                  message={`Melde dich an, um ${isVideo ? 'dieses Video' : 'dieses Bild'} herunterzuladen.`}
+                  title={`${words.noun} herunterladen`}
+                  message={`Melde dich an, um ${words.dieses} herunterzuladen.`}
                 />
               ) : downloadSuccess ? (
-                <div className="flex items-center gap-sm p-md bg-background rounded-sm text-secondary-600 border border-grey-200 dark:border-grey-700">
+                <div className="flex items-center gap-sm p-md bg-background rounded-sm text-secondary-600 dark:text-secondary-400 border border-grey-200 dark:border-grey-700">
                   <svg
                     className="shrink-0"
                     width="24"
@@ -386,11 +424,7 @@ const SharedMediaPage = () => {
                       onClick={handleDownload}
                       disabled={isDownloading}
                     >
-                      {isDownloading
-                        ? 'Wird geladen...'
-                        : isVideo
-                          ? 'Video herunterladen'
-                          : 'Bild herunterladen'}
+                      {isDownloading ? 'Wird geladen...' : `${words.noun} herunterladen`}
                     </Button>
                     <Button variant="brand" size="brand" onClick={handleShare}>
                       {copied ? 'Link kopiert!' : 'Link teilen'}
@@ -418,20 +452,16 @@ const SharedMediaPage = () => {
 
             <div className="mt-lg pt-md border-t border-grey-200 dark:border-grey-700">
               <p className="m-0 text-sm text-grey-400">
-                Willst du auch {isVideo ? 'solche Videos' : 'solche Bilder'} erstellen? Mit dem{' '}
+                Willst du auch {words.solche} erstellen? Mit dem{' '}
                 <a
-                  href={buildUrl(isVideo ? '/subtitler' : '/studio')}
+                  href={buildUrl(words.toolPath)}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-secondary-600 no-underline hover:underline"
+                  className="text-secondary-600 dark:text-secondary-400 underline"
                 >
                   Grünerator
                 </a>{' '}
-                kannst du{' '}
-                {isVideo
-                  ? 'Reels mit automatischen Untertiteln und grünem Design'
-                  : 'Sharepics und Bilder mit grünem Design'}{' '}
-                erstellen!
+                kannst du {words.toolPitch} erstellen!
               </p>
             </div>
           </div>

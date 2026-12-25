@@ -7,6 +7,7 @@
 import { recurringTasksContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { getProjectTaskTarget } from '../../services/groups/projectRunContext.js';
 import { runRecurringTask } from '../../services/recurringTasks/recurringTaskRunner.js';
 import {
   createRecurringTask,
@@ -17,6 +18,7 @@ import {
   listRecurringTasks,
   toApiTask,
   updateRecurringTask,
+  startManualRecurringRun,
 } from '../../services/recurringTasks/recurringTasksRepository.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
@@ -31,6 +33,29 @@ const notFound = {
   status: 404 as const,
   body: { success: false, message: 'Aufgabe nicht gefunden.' },
 };
+
+const notProjectMember = {
+  status: 400 as const,
+  body: { success: false, message: 'Du bist in diesem Projekt nicht Mitglied.' },
+};
+
+const projectArchived = {
+  status: 400 as const,
+  body: {
+    success: false,
+    message:
+      'Das Projekt ist archiviert — seine Aufgaben ruhen. Stell es zuerst wieder her, um hier Aufgaben anzulegen.',
+  },
+};
+
+/** `null` = Ziel in Ordnung, sonst die Antwort für den Client. */
+async function projectTargetRefusal(groupId: string | null | undefined, userId: string) {
+  if (!groupId) return null;
+  const target = await getProjectTaskTarget(groupId, userId);
+  if (target === 'not_member') return notProjectMember;
+  if (target === 'archived') return projectArchived;
+  return null;
+}
 
 const s = initServer();
 
@@ -50,6 +75,8 @@ export const recurringTasksContractRouter = s.router(recurringTasksContract, {
   create: async (args) => {
     try {
       const userId = getAuthedUser(args.req).id;
+      const refusal = await projectTargetRefusal(args.body.groupId, userId);
+      if (refusal) return refusal;
       const task = await createRecurringTask(userId, args.body);
       return { status: 201 as const, body: { success: true, task } };
     } catch (error) {
@@ -75,6 +102,8 @@ export const recurringTasksContractRouter = s.router(recurringTasksContract, {
   update: async (args) => {
     try {
       const userId = getAuthedUser(args.req).id;
+      const refusal = await projectTargetRefusal(args.body.groupId, userId);
+      if (refusal) return refusal;
       const task = await updateRecurringTask(userId, args.params.id, args.body);
       if (!task) return notFound;
       return { status: 200 as const, body: { success: true, task } };
@@ -104,9 +133,19 @@ export const recurringTasksContractRouter = s.router(recurringTasksContract, {
       const row = await getRecurringTaskRow(userId, args.params.id);
       if (!row) return notFound;
       // Run once immediately, regardless of paused state, WITHOUT touching the
-      // schedule (next_run_at) or enabled flag. The runner records the run and
+      // schedule (next_run_at) or enabled flag. The runner finishes the run and
       // notifies; fire-and-forget so the request returns fast.
-      void runRecurringTask(row);
+      //
+      // Der Lauf wird ZUERST angelegt: das ist zugleich die Sperre gegen einen
+      // Handlauf, der einen laufenden Worker-Lauf derselben Aufgabe überlappt.
+      const runId = await startManualRecurringRun(row.id);
+      if (!runId) {
+        return {
+          status: 409 as const,
+          body: { success: false, message: 'Für diese Aufgabe läuft bereits ein Lauf.' },
+        };
+      }
+      void runRecurringTask(row, runId);
       return { status: 202 as const, body: { success: true, task: toApiTask(row) } };
     } catch (error) {
       const err = error as Error;

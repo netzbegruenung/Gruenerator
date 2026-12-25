@@ -16,6 +16,7 @@ import { z } from 'zod';
 
 import { jobErrorCodeSchema } from './jobErrors.js';
 import { localeSchema } from './userProfile.js';
+import { videoAspectRatioSchema } from './videoProjects.js';
 
 // ── Subtitle preference vocabularies ────────────────────────────────────────
 
@@ -169,19 +170,78 @@ export const subtitlerProjectSchema = z.object({
   // JSONB columns — modelled as records to match Drizzle's `.$type<>`.
   video_metadata: videoMetadataLooseSchema.nullish(),
   thumbnail_path: z.string().nullish(),
+  // Signed `/api/thumbs/reel/…` tile, set on list responses only. Renders
+  // without auth, unlike `/api/subtitler/projects/:id/thumbnail`.
+  thumbnail_url: z.string().nullish(),
   subtitled_video_path: z.string().nullish(),
   subtitles: z.string().nullish(),
   style_preference: z.string().nullish(),
   height_preference: z.string().nullish(),
   mode_preference: z.string().nullish(),
   style_settings: z.record(z.string(), z.unknown()).nullish(),
-  created_at: z.union([z.string(), z.date()]).nullish(),
-  updated_at: z.union([z.string(), z.date()]).nullish(),
-  last_edited_at: z.union([z.string(), z.date()]).nullish(),
+  // Strings, not `z.union([z.string(), z.date()])`. A `Date` cannot survive
+  // JSON, so the Date half never described anything that actually arrived — it
+  // only widened the type, and that is precisely the tolerance that let a
+  // mangled timestamp through on the shares path. The API serialises these
+  // explicitly (`toIsoProjectDates` in subtitlerContractRouter) instead of
+  // leaning on Express's implicit `JSON.stringify`.
+  created_at: z.string().nullish(),
+  updated_at: z.string().nullish(),
+  last_edited_at: z.string().nullish(),
   export_count: z.number().nullish(),
 });
 
 export type SubtitlerProject = z.infer<typeof subtitlerProjectSchema>;
+
+// ── Hand-off to the video editor ────────────────────────────────────────────
+
+/**
+ * What the video editor needs to open a subtitler project as its own project
+ * (`/studio/videoeditor?untertitel=<projectId>`): the original video, copied
+ * once into the Mediathek so the editor project outlives the subtitler
+ * project, and the word timings in seconds from the start of that video. The
+ * editor splits the words into captions itself, with the same function its
+ * own caption button uses.
+ */
+/**
+ * The editor caption templates a subtitler look can become. Deliberately not
+ * `videoAiCaptionTemplateSchema`: that enum is what the KI-Schnitt model may
+ * choose. The `at-*` ones use Gotham Narrow Ultra like the burned-in AT looks.
+ */
+export const subtitlerEditorCaptionTemplateSchema = z.enum([
+  'schlagschatten',
+  'weiss',
+  'balken-tanne',
+  'balken-schwarz',
+  'at-schlagschatten',
+  'at-weiss',
+  'at-balken-gruen',
+  'at-balken-schwarz',
+]);
+export type SubtitlerEditorCaptionTemplate = z.infer<typeof subtitlerEditorCaptionTemplateSchema>;
+
+export const subtitlerEditorSeedSchema = z.object({
+  title: z.string(),
+  video: z.object({
+    shareToken: z.string(),
+    duration: z.number(),
+    width: z.number().nullable(),
+    height: z.number().nullable(),
+    /**
+     * Start of each joined part in seconds (`[0, 12.4, …]`) when the reel was
+     * made from several videos; the editor turns each part into its own clip.
+     * A single video has `[0]`.
+     */
+    clipStarts: z.array(z.number()),
+  }),
+  aspectRatio: videoAspectRatioSchema,
+  captionTemplate: subtitlerEditorCaptionTemplateSchema,
+  /** Where the burned-in captions sat: `tief` centred at 80 % of the frame, `standard` at 67 %. */
+  heightPreference: heightPreferenceSchema,
+  words: z.array(subtitleWordSchema),
+});
+
+export type SubtitlerEditorSeed = z.infer<typeof subtitlerEditorSeedSchema>;
 
 // ── Processing: cleanup ─────────────────────────────────────────────────────
 
@@ -251,6 +311,8 @@ export const exportRequestSchema = z.object({
   locale: localeSchema.optional(),
   maxResolution: z.number().nullable().optional(),
   projectId: z.string().nullable().optional(),
+  // F0: shipped mobile builds send it. The server ignores it — the owner is
+  // always the session user.
   userId: z.string().nullable().optional(),
   // textOverlays uses `unknown` because the ASS-renderer's internal
   // TextOverlay shape (xPosition/yPosition) diverges from any wire shape
@@ -319,12 +381,44 @@ export const exportSegmentsResponseSchema = z.object({
 
 export const autoProcessRequestSchema = z.object({
   uploadId: z.string(),
+  /**
+   * Further uploads, in the order the person sorted them on /video: joined
+   * after `uploadId` into one reel before subtitling. Additive, so shipped
+   * clients that send only `uploadId` are unaffected.
+   */
+  appendUploadIds: z.array(z.string()).max(19).optional(),
   locale: localeSchema.optional(),
   maxResolution: z.number().nullable().optional(),
+  // F0, ignored server-side like `exportRequestSchema.userId`.
   userId: z.string().nullable().optional(),
 });
 
 export type AutoProcessRequest = z.infer<typeof autoProcessRequestSchema>;
+
+/** POST /process-parteitag — subtitle a stored parteitag speech from its word timings. */
+export const parteitagProcessRequestSchema = z.object({
+  speechId: z.string().min(1),
+  maxResolution: z.number().nullable().optional(),
+});
+
+export const parteitagProcessStartResponseSchema = z.object({
+  uploadId: z.string(),
+});
+
+export const parteitagProcessErrorCodeSchema = z.enum([
+  'ai_consent_required',
+  'NOT_FOUND',
+  'LOCKED',
+  'SOURCE_GONE',
+  'STORAGE_REMOTE',
+  'INTERNAL',
+]);
+
+export const parteitagProcessErrorResponseSchema = z.object({
+  error: z.string(),
+  code: parteitagProcessErrorCodeSchema,
+  message: z.string().optional(),
+});
 
 export const autoProcessStartResponseSchema = z.object({
   status: z.literal('processing'),
@@ -513,6 +607,8 @@ export const sharePublicSchema = z.object({
   downloadCount: z.number(),
   sharerName: z.string().nullish(),
   status: z.string(),
+  /** The transcript the video was subtitled with; absent when the share has none (#6269). */
+  captions: z.array(subtitleSegmentSchema).nullish(),
 });
 
 export const sharePublicResponseSchema = z.object({

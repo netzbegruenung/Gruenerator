@@ -49,7 +49,7 @@ is **not** relaxed for tests. The `e2e-test` profile produces a release APK, so
 
 | Flow                | Needs a session? | Restarts the app? | Status                                    |
 | ------------------- | ---------------- | ----------------- | ----------------------------------------- |
-| `smoke-tabs`        | yes              | no                | ✅ verified green locally (debug build)   |
+| `smoke-tabs`        | yes              | no                | ⏳ rewritten for the tab bar, unrun       |
 | `boot-to-login`     | no               | yes (clearState)  | ⏳ written for the EAS release APK, unrun |
 | `login-persists`    | yes              | yes               | ⏳ blocked locally, see below             |
 | `composer-keyboard` | yes              | no                | ⏳ unrun                                  |
@@ -83,10 +83,10 @@ The testIDs the flows rely on:
 
 | testID                                                    | Where                                                                                                            |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| `tab-<id>`                                                | [components/navigation/AppTabBar.tsx](../components/navigation/AppTabBar.tsx) — one per bottom tab               |
 | `onboarding-skip`                                         | [app/(auth)/onboarding.tsx](<../app/(auth)/onboarding.tsx>) — skips the carousel                                 |
 | `login-open`                                              | [app/(auth)/login.tsx](<../app/(auth)/login.tsx>) — opens the source picker                                      |
 | `login-source-detected` / `login-source-other`            | locale-based login source (DE/AT)                                                                                |
-| `login-source-netzbegruenung`                             | Netzbegrünung login                                                                                              |
 | `chat-composer-input`                                     | [components/common/Composer.tsx](../components/common/Composer.tsx)                                              |
 | `chat-composer-send`                                      | send button (only mounted once the input has text)                                                               |
 | `chat-message-edit`                                       | [components/chat/message/UserMessage.tsx](../components/chat/message/UserMessage.tsx) — pencil on an own message |
@@ -101,14 +101,13 @@ visible German labels, or on the effect. Which entries each menu contains is
 covered in the Vitest lane instead
 ([components/chat/menuActions.vitest.ts](../components/chat/menuActions.vitest.ts)).
 
-Tab bar items are selected by their visible labels — those come from
-`Tabs.Screen` `title` props in
-[components/navigation/ClassicTabLayout.tsx](../components/navigation/ClassicTabLayout.tsx)
-and are stable navigation anchors rather than body copy.
-
-There are exactly **three**: `Chat`, `Arbeiten`, `Wissen`. `profile` is also
-registered as a `Tabs.Screen` but with `href: null`, so it never appears in the
-tab bar — it opens from the avatar. Reading the layout file alone suggests four.
+Home is a bottom tab bar ([components/navigation/AppTabBar.tsx](../components/navigation/AppTabBar.tsx)):
+Start, two slots that default to Projekte and Workplace, and Tools. The bar is
+icon-only, so each tab carries `testID="tab-<id>"` (`tab-start`, `tab-projekte`,
+`tab-studio`, `tab-tools`; a pinned tool gets its own id, e.g. `tab-marktplatz`).
+The slots live in [stores/tabBarStore.ts](../stores/tabBarStore.ts), and a long
+press on a Tools tile changes them. Tools that are not in the bar open on a
+stack with a back arrow labelled `Zurück`.
 
 ## Adding a flow
 

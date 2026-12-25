@@ -14,17 +14,38 @@ export const globalSearchItemSchema = z.object({
   url: z.string(),
   thumbnailUrl: z.string().nullable(),
   updatedAt: z.string().nullable(),
+  /**
+   * Set on chat hits the user has archived — the only category that can be.
+   * The row says so in text: a hit that silently opened an archived chat would
+   * be worse than no hit. Optional so every other category stays untouched.
+   */
+  archived: z.boolean().optional(),
 });
 
 export type GlobalSearchItem = z.infer<typeof globalSearchItemSchema>;
 
 /**
- * Only `q`. The per-category cap is a server constant — a coerced numeric query
- * param would widen the ts-rest request type past Express's `ParsedQs`.
+ * Upper bound for `q`. Exported so callers can clamp (or skip) *before* firing —
+ * the composer input doubles as a prompt field, and a pasted prompt would
+ * otherwise send a multi-KB query per keystroke that can only be rejected.
+ */
+export const GLOBAL_SEARCH_MAX_QUERY_LENGTH = 200;
+
+export const GLOBAL_SEARCH_MIN_QUERY_LENGTH = 2;
+
+/**
+ * `q`, plus an optional `type` that narrows the search to one category (the
+ * app's filter chips) and raises its cap; the other arrays then come back
+ * empty. The caps are server constants — a coerced numeric query param would
+ * widen the ts-rest request type past Express's `ParsedQs`.
  */
 export const globalSearchQuerySchema = z.object({
-  q: z.string().min(2).max(200),
+  q: z.string().min(GLOBAL_SEARCH_MIN_QUERY_LENGTH).max(GLOBAL_SEARCH_MAX_QUERY_LENGTH),
+  type: globalSearchTypeSchema.optional(),
 });
+
+/** The office search has no categories to narrow: `q` only. */
+export const officeSearchQuerySchema = globalSearchQuerySchema.pick({ q: true });
 
 export const globalSearchResultsSchema = z.object({
   chats: z.array(globalSearchItemSchema),

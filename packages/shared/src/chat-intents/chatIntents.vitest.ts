@@ -9,6 +9,12 @@ import {
   isIntentAllowedForLocale,
   degradeTargetForLocale,
   intentToolNames,
+  intentsWithDisposition,
+  loopToolsFor,
+  RESEARCH_LOOP_TOOLS,
+  pinnedToolForMention,
+  skillForMention,
+  isSkillAbsorbedByMention,
   type ChatIntentId,
 } from './index.js';
 
@@ -31,6 +37,8 @@ const CLIENT_INTENT_TO_TOOL_BEFORE: Record<string, string> = {
   pressemitteilung_examples: 'gruenerator_pressemitteilung_examples',
   bundestag: 'bundestag',
   chat_history: 'search_chat_history',
+  // 11/2026, mit Absicht: `@abgeordnetenhaus` zeigt die Karte des Landtags-Werkzeugs.
+  abgeordnetenhaus: 'landtag',
 };
 
 /** `apps/api/.../postResponseService.ts` before the registry: shared 7 + 5. */
@@ -72,13 +80,26 @@ const TOOL_MENTIONS_ADDED: Array<[string, string, string | undefined]> = [
   ['beispiele', 'examples', undefined],
   ['pressemitteilungen', 'pressemitteilung_examples', undefined],
   ['verlauf', 'chat_history', undefined],
-  ['social', 'social_post', undefined],
+  // `['social', 'social_post']` stand hier, bis der Intent 08/2026 stillgelegt
+  // wurde. Er ist der einzige, dessen Erwähnung ERSATZLOS fällt: `@umfragen`
+  // und `@pressemitteilungen` zeigen weiter auf ein Werkzeug, ein Social-Post
+  // ist dagegen eine Textsorte — und die haben mit `/instagram`, `/facebook`,
+  // `/twitter`, `/linkedin` schon genauere Einträge im Composer.
   ['diagramm', 'chart', undefined],
   ['rechnen', 'compute', undefined],
   // Variant mention of `research`: the only token that authorises Linkup's paid
   // dossier endpoint (1× per user per day). A variant rather than an intent of its
   // own, so `searchIntentSchema` is untouched.
   ['deepresearch', 'deepresearch', undefined],
+  // `create_recurring_task` ist stillgelegt und hat `forcedTool: null`, also
+  // fällt `forcedToolFor` auf die Intent-ID zurück — das Werkzeug zurrt die
+  // Erwähnung über `pinsTool` fest, nicht über `forcedTool`.
+  ['wiederkehrend', 'create_recurring_task', undefined],
+  ['explainable-erstellen', 'explainable-erstellen', undefined],
+  // 11/2026: das Abgeordnetenhaus war über `landtag` schon erreichbar, nur kein `@` führte hin.
+  ['abgeordnetenhaus', 'abgeordnetenhaus', 'de-DE'],
+  // 11/2026: Antragsgrün GRÜNE NRW, heftet `antragsgruen` an (Index + Live-Status).
+  ['antragsgruennrw', 'antragsgruen', 'de-DE'],
 ];
 
 describe('registry totality', () => {
@@ -183,17 +204,56 @@ describe('locale rules', () => {
     }
   });
 
-  it('no retired intent still offers a mention', () => {
+  it('a retired intent keeps a mention only if that mention pins something else', () => {
     // The picker filters on this too, but the registry is where the mistake
-    // would be made: leaving a `mention` on a retired entry puts a token on the
-    // wire that the router no longer resolves.
+    // would be made: leaving a plain `mention` on a retired entry puts a token
+    // on the wire that the router no longer resolves. Two exceptions, and
+    // neither is a loophole: `pinsTool` resolves to a LOOP TOOL (`@umfragen`),
+    // `activatesSkill` to a RECIPE (`@pressemitteilungen`) — both instead of
+    // the dead verdict.
     for (const intent of ALL_CHAT_INTENTS) {
       if (intent.availability !== 'retired') continue;
       // `ChatIntentDefinition` declares `mention` only on the variant that has
       // one, so the narrowing has to happen here — same `'mention' in i` idiom
       // as `allIntentMentions()`.
-      expect('mention' in intent, `${intent.id} is retired but still has a mention`).toBe(false);
+      const mention = 'mention' in intent ? intent.mention : null;
+      if (!mention) continue;
+      expect(
+        mention.pinsTool ?? mention.activatesSkill,
+        `${intent.id} is retired and its mention pins nothing — the token would resolve to nowhere`
+      ).toBeTruthy();
     }
+  });
+});
+
+describe('skillForMention', () => {
+  // Der Draht-Token, nicht die Intent-Kennung: `@pressemitteilungen` emittiert
+  // weiterhin `pressemitteilung_examples` (F0, so steht es in alten Threads),
+  // während der gleichnamige Intent stillgelegt ist.
+  it('löst den persistierten PM-Token auf das Presse-Rezept auf', () => {
+    expect(skillForMention('pressemitteilung_examples')).toBe('presse');
+  });
+
+  it('gibt null für eine Erwähnung ohne Rezept — und das heisst NICHT „lösche"', () => {
+    expect(skillForMention('umfragen')).toBe(null);
+  });
+
+  it('@bundestag lädt das Rezept bundestagsrecherche und listet es nicht einzeln', () => {
+    expect(skillForMention('bundestag')).toBe('bundestagsrecherche');
+    expect(pinnedToolForMention('bundestag')).toBe('bundestag');
+    expect(isSkillAbsorbedByMention('bundestagsrecherche')).toBe(true);
+    // `/presse` bleibt ein eigener Einstieg, auch wenn @pressemitteilungen es lädt.
+    expect(isSkillAbsorbedByMention('presse')).toBe(false);
+  });
+
+  // Die beiden Achsen kreuzen sich genau einmal, und das ist die Aussage von
+  // Phase L: eine Erwähnung kann Werkzeug UND Textsorte tragen, ohne dass ein
+  // Intent dazwischensteht.
+  it('trägt für @pressemitteilungen beides', () => {
+    expect(pinnedToolForMention('pressemitteilung_examples')).toBe(
+      'gruenerator_pressemitteilung_examples'
+    );
+    expect(skillForMention('pressemitteilung_examples')).toBe('presse');
   });
 });
 
@@ -219,7 +279,47 @@ describe('artifact intents', () => {
     expect(byId.create_sheet).toBe('sheet-erstellen');
     expect(byId.create_presentation).toBe('praesentation-erstellen');
     expect(byId.create_pdf).toBe('pdf-erstellen');
+    expect(byId.create_explainable).toBe('explainable-erstellen');
     // Deliberately none: reached by classification only.
     expect(byId.create_recurring_task).toBeNull();
+  });
+});
+
+describe('loopTools', () => {
+  it('every loop-disposition intent except agentic names its loop tools', () => {
+    for (const id of intentsWithDisposition('loop')) {
+      if (id === 'agentic') continue;
+      expect(loopToolsFor(id).length, id).toBeGreaterThan(0);
+    }
+  });
+
+  it('a mention pin on a retrieval intent is one of its loop tools', () => {
+    for (const intent of ALL_CHAT_INTENTS) {
+      if (intent.category !== 'retrieval' || !intent.mention?.pinsTool) continue;
+      expect(loopToolsFor(intent.id), intent.id).toContain(intent.mention.pinsTool);
+    }
+  });
+
+  it('the research family is exactly the retrieval loop tools without chat_history', () => {
+    expect(RESEARCH_LOOP_TOOLS).toEqual(
+      new Set([
+        'web_search',
+        'gruenerator_search',
+        'scrape_url',
+        'gruenerator_examples_search',
+        'vorlagen_vorschlagen',
+        'gruenerator_pressemitteilung_examples',
+        'abgeordnetenwatch',
+        'bundestag',
+        'landtag',
+        'umfragen',
+        'gruenerator_docs_search',
+      ])
+    );
+  });
+
+  it('non-retrieval intents have none', () => {
+    expect(loopToolsFor('agentic')).toEqual([]);
+    expect(loopToolsFor('summary')).toEqual([]);
   });
 });

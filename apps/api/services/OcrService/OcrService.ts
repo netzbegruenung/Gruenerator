@@ -4,6 +4,7 @@
  * Handles document processing, embedding generation, and database updates
  */
 
+import { promises as fs } from 'fs';
 import { createRequire } from 'module';
 import path from 'path';
 
@@ -26,15 +27,26 @@ import {
 import {
   extractTextWithDocling as extractDocling,
   extractBase64WithDocling as extractBase64Docling,
+  extractPagesWithDocling,
   isDoclingAvailable as checkDocling,
 } from './doclingIntegration.js';
 import {
   extractTextWithMistralOCR as extractMistral,
   extractBase64WithMistralOCR,
+  extractPagesWithMistralOCR,
+  type MistralOcrOptions,
 } from './mistralIntegration.js';
 import {
+  joinPagesWithMarkers,
+  replaceMarkedPages,
+  stripPageMarkers,
+  type PageMarkerOptions,
+} from './pageMarkers.js';
+import {
   getPdfJs as loadPdfJs,
+  type PdfJsModule,
   openPdfDocument as openPdf,
+  openPdfFromBase64 as openPdfBase64,
   getPDFInfo as getPdfInfo,
   canExtractTextDirectly as checkParseability,
   extractTextDirectlyFromPDF as extractDirect,
@@ -78,12 +90,28 @@ interface QdrantClient {
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PdfjsLib = any;
 
+/**
+ * Mehr Tabellenseiten als das, und die ganze Datei geht an Mistral OCR — dann
+ * ist es ein tabellenlastiges Dokument, und die pdfjs-Seiten dazwischen lohnen
+ * das Zusammensetzen nicht. Gilt nur für Mistral: Docling bekommt auch dann
+ * nur die Tabellenseiten, es kostet nichts je Seite.
+ */
+const MAX_MISTRAL_TABLE_PAGES = 20;
+
+type PdfProvider =
+  | 'pdfjs-direct'
+  | 'pdfjs-direct+mistral-tables'
+  | 'pdfjs-direct+docling-tables'
+  | 'pdfjs-direct+tables-failed'
+  | 'mistral-ocr'
+  | 'docling';
+
 export class OCRService {
   private isProcessing: Map<string, boolean>;
   private maxPages: number;
   private postgres: PostgresClient;
   private qdrant: QdrantClient;
-  private _pdfjsLib: PdfjsLib | null;
+  private _pdfjsLib: PdfJsModule | null;
 
   constructor() {
     this.isProcessing = new Map();
@@ -96,20 +124,17 @@ export class OCRService {
   /**
    * Get PDF.js library (lazy loading with caching)
    */
-  async getPdfJs(): Promise<PdfjsLib> {
+  async getPdfJs(): Promise<PdfJsModule> {
     if (this._pdfjsLib) return this._pdfjsLib;
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const pdfjsLib = await loadPdfJs();
 
     // Configure worker path — use createRequire to resolve from the actual
     // installed location, which may be hoisted to the monorepo root.
     const require = createRequire(import.meta.url);
     const workerPath = require.resolve('pdfjs-dist/legacy/build/pdf.worker.mjs');
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-member-access
     pdfjsLib.GlobalWorkerOptions.workerSrc = `file://${workerPath}`;
 
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     this._pdfjsLib = pdfjsLib;
     return pdfjsLib;
   }
@@ -118,9 +143,16 @@ export class OCRService {
    * Open PDF document with PDF.js
    */
   async openPdfDocument(pdfPath: string): Promise<PdfjsLib> {
-    // eslint-disable-next-line @typescript-eslint/no-unsafe-assignment
     const pdfjsLib = await this.getPdfJs();
     return await openPdf(pdfPath, pdfjsLib);
+  }
+
+  /**
+   * Open base64-encoded PDF with PDF.js
+   */
+  async openPdfFromBase64(base64Data: string): Promise<PdfjsLib> {
+    const pdfjsLib = await this.getPdfJs();
+    return await openPdfBase64(base64Data, pdfjsLib);
   }
 
   /**
@@ -186,14 +218,27 @@ export class OCRService {
    * Extract text from documents using the configured OCR provider.
    * Provider is controlled by OCR_PROVIDER env var: 'mistral' (default) or 'docling'.
    * When set to 'docling', falls back to Mistral if the Docling sidecar is unreachable.
+   *
+   * `pageMarkers` setzt `## Seite N` vor jede Seite (Mistral, PDF.js; Docling
+   * liefert keine Seiten). Nur der Dokument-Ingest will das — siehe
+   * `pageMarkers.ts`, warum alle anderen Aufrufer es NICHT dürfen. Mit Marken
+   * gehen erkannte Tabellenseiten zusätzlich an Mistral OCR
+   * (`applyTablePages`).
    */
   async extractTextFromDocument(
     filePath: string,
-    preferredProvider?: OcrProvider
+    preferredProvider?: OcrProvider,
+    options: PageMarkerOptions = {}
   ): Promise<DocumentExtractionResult> {
     const startTime = Date.now();
     const fileExtension = path.extname(filePath).toLowerCase();
     const configuredProvider = (preferredProvider || env.OCR_PROVIDER || 'mistral').toLowerCase();
+    // Tabellenseiten und Seiten ohne Text folgen nur einer AUSDRÜCKLICHEN Wahl
+    // (Scraper, Scanner). Der Env-Default ist in Produktion Docling und galt
+    // immer nur für Dateien ohne Textschicht — ginge er hier mit ein, liefen
+    // auch die Tabellenseiten der Chat-Anhänge still über GreenPT.
+    const requestedProvider = preferredProvider?.toLowerCase() ?? 'mistral';
+    const pageWiseDocling = requestedProvider === 'docling';
     console.log(
       `[OCRService] Starting document text extraction (provider=${configuredProvider}): ${filePath} (${fileExtension})`
     );
@@ -232,49 +277,52 @@ export class OCRService {
           `[OCRService] PDF is text-native (confidence=${(parseCheck.confidence * 100).toFixed(0)}%), using direct extraction`
         );
         try {
-          result = await this.extractTextDirectlyFromPDF(filePath);
-          // Verify extraction produced meaningful text, fall through to OCR if not
-          if (result.text && result.text.length >= 50) {
-            usedProvider = 'pdfjs-direct';
+          result = await this.extractTextDirectlyFromPDF(filePath, options);
+          // Verify extraction produced meaningful text, fall through to OCR if not.
+          // Marken zählen nicht mit — sonst trüge ein Scan mit einer Ziffer je
+          // Seite die Mindestlänge allein über seine `## Seite N`-Zeilen.
+          const body = options.pageMarkers ? stripPageMarkers(result.text ?? '') : result.text;
+          if (body && body.length >= 50) {
+            const direct: ExtractionResult = result;
+            ({ result, provider: usedProvider } = await this.applyTablePages(
+              direct,
+              async () => (await fs.readFile(filePath)).toString('base64'),
+              () => this.extractTextWithMistralOCR(filePath, options),
+              { provider: requestedProvider, fileName: path.basename(filePath) }
+            ));
           } else {
             console.log(
               `[OCRService] Direct extraction yielded insufficient text (${result.text?.length ?? 0} chars), falling back to OCR`
             );
-            result = await this.extractTextWithMistralOCR(filePath);
-            usedProvider = 'mistral-ocr';
+            ({ result, provider: usedProvider } = await this.ocrWholeDocument(
+              filePath,
+              fileExtension,
+              requestedProvider,
+              options,
+              pageWiseDocling
+            ));
           }
         } catch (directError) {
           console.warn(
             `[OCRService] Direct PDF extraction failed, falling back to OCR:`,
             (directError as Error).message
           );
-          result = await this.extractTextWithMistralOCR(filePath);
-          usedProvider = 'mistral-ocr';
-        }
-      } else if (configuredProvider === 'docling') {
-        // Try Docling first, fall back to Mistral if unavailable or on error
-        const doclingReady = await checkDocling();
-        if (doclingReady) {
-          try {
-            console.log(`[OCRService] Using Docling for ${fileExtension} document`);
-            result = await this.extractTextWithDocling(filePath);
-            usedProvider = 'docling';
-          } catch (doclingError) {
-            console.warn(`[OCRService] Docling failed, falling back to Mistral OCR:`, doclingError);
-            result = await this.extractTextWithMistralOCR(filePath);
-            usedProvider = 'mistral-ocr';
-          }
-        } else {
-          console.log(
-            `[OCRService] Docling unavailable, falling back to Mistral OCR for ${fileExtension} document`
-          );
-          result = await this.extractTextWithMistralOCR(filePath);
-          usedProvider = 'mistral-ocr';
+          ({ result, provider: usedProvider } = await this.ocrWholeDocument(
+            filePath,
+            fileExtension,
+            requestedProvider,
+            options,
+            pageWiseDocling
+          ));
         }
       } else {
-        console.log(`[OCRService] Using Mistral OCR for ${fileExtension} document`);
-        result = await this.extractTextWithMistralOCR(filePath);
-        usedProvider = 'mistral-ocr';
+        ({ result, provider: usedProvider } = await this.ocrWholeDocument(
+          filePath,
+          fileExtension,
+          configuredProvider,
+          options,
+          pageWiseDocling
+        ));
       }
 
       const totalTime = Date.now() - startTime;
@@ -295,10 +343,148 @@ export class OCRService {
   }
 
   /**
+   * Die ganze Datei per OCR — für Scans und PDFs, deren Textschicht nichts
+   * hergibt. Mit `docling` liest GreenPT; scheitert das, springt Mistral ein
+   * (wie bisher im Docling-Zweig). `pageWise` (nur auf ausdrücklichen Wunsch)
+   * wandelt mit Seitenmarken Seite für Seite, damit die Marken stimmen — ohne
+   * sie verlöre der Ingest `page_number`.
+   */
+  private async ocrWholeDocument(
+    filePath: string,
+    fileExtension: string,
+    provider: string,
+    options: PageMarkerOptions,
+    pageWise: boolean
+  ): Promise<{ result: ExtractionResult; provider: PdfProvider }> {
+    if (provider === 'docling') {
+      if (await checkDocling()) {
+        try {
+          console.log(`[OCRService] Using Docling for ${fileExtension} document`);
+          const result =
+            pageWise && options.pageMarkers && fileExtension === '.pdf'
+              ? await this.extractMarkedPdfWithDocling(filePath)
+              : await this.extractTextWithDocling(filePath);
+          return { result, provider: 'docling' };
+        } catch (doclingError) {
+          console.warn(`[OCRService] Docling failed, falling back to Mistral OCR:`, doclingError);
+        }
+      } else {
+        console.log(
+          `[OCRService] Docling unavailable, falling back to Mistral OCR for ${fileExtension} document`
+        );
+      }
+    } else {
+      console.log(`[OCRService] Using Mistral OCR for ${fileExtension} document`);
+    }
+    return {
+      result: await this.extractTextWithMistralOCR(filePath, options),
+      provider: 'mistral-ocr',
+    };
+  }
+
+  /** Alle Seiten über Docling, mit `## Seite N` je Seite. */
+  private async extractMarkedPdfWithDocling(filePath: string): Promise<ExtractionResult> {
+    const startTime = Date.now();
+    const { pageCount } = await this.getPDFInfo(filePath);
+    const pages = Array.from({ length: pageCount }, (_, i) => i + 1);
+    const byPage = await extractPagesWithDocling(
+      await fs.readFile(filePath),
+      path.basename(filePath),
+      pages
+    );
+    const text = joinPagesWithMarkers(
+      [...byPage].map(([page, pageText]) => ({ page, text: pageText }))
+    );
+    if (!stripPageMarkers(text)) throw new Error('Docling returned no text for any page');
+    return {
+      text,
+      pageCount,
+      method: 'docling',
+      confidence: 0.9,
+      stats: {
+        pages: pageCount,
+        successfulPages: byPage.size,
+        processingTimeMs: Date.now() - startTime,
+        method: 'greenpt-docling',
+      },
+    };
+  }
+
+  /**
+   * Tabellenseiten, die pdfjs erkannt hat (`result.tablePages`, nur mit
+   * `pageMarkers`), durch das Markdown eines OCR-Dienstes ersetzen — nur diese
+   * Seiten gehen an die API. Mistral liest bei mehr als
+   * `MAX_MISTRAL_TABLE_PAGES` die ganze Datei; Docling bekommt immer nur die
+   * Tabellenseiten. Scheitert der Dienst, bleibt der pdfjs-Text: eine Tabelle
+   * als Fliesstext ist besser als kein Dokument.
+   */
+  private async applyTablePages(
+    result: ExtractionResult,
+    readBase64: () => Promise<string>,
+    ocrWholeFile: () => Promise<ExtractionResult>,
+    ocr: { provider: string; fileName: string } = { provider: 'mistral', fileName: 'document.pdf' }
+  ): Promise<{ result: ExtractionResult; provider: PdfProvider }> {
+    const tablePages = result.tablePages ?? [];
+    if (tablePages.length === 0) return { result, provider: 'pdfjs-direct' };
+
+    if (ocr.provider === 'docling') {
+      try {
+        console.log(`[OCRService] Table pages ${tablePages.join(', ')} → Docling`);
+        const byPage = await extractPagesWithDocling(
+          Buffer.from(await readBase64(), 'base64'),
+          ocr.fileName,
+          tablePages
+        );
+        if (byPage.size === 0) return { result, provider: 'pdfjs-direct' };
+        return {
+          result: { ...result, text: replaceMarkedPages(result.text, byPage) },
+          provider: 'pdfjs-direct+docling-tables',
+        };
+      } catch (error) {
+        console.warn(
+          `[OCRService] Docling for table pages failed, keeping PDF.js text:`,
+          (error as Error).message
+        );
+        // Eigenes Etikett, damit ein Aufrufer, der lieber später erneut liest
+        // (Backfill), das von einem PDF ohne Tabellen unterscheiden kann.
+        return { result, provider: 'pdfjs-direct+tables-failed' };
+      }
+    }
+
+    try {
+      if (tablePages.length > MAX_MISTRAL_TABLE_PAGES) {
+        console.log(
+          `[OCRService] ${tablePages.length} table pages (> ${MAX_MISTRAL_TABLE_PAGES}), using Mistral OCR for the whole file`
+        );
+        return { result: await ocrWholeFile(), provider: 'mistral-ocr' };
+      }
+      console.log(`[OCRService] Table pages ${tablePages.join(', ')} → Mistral OCR`);
+      const markdown = await extractPagesWithMistralOCR(
+        await readBase64(),
+        'application/pdf',
+        tablePages
+      );
+      return {
+        result: { ...result, text: replaceMarkedPages(result.text, markdown) },
+        provider: 'pdfjs-direct+mistral-tables',
+      };
+    } catch (error) {
+      console.warn(
+        `[OCRService] Mistral OCR for table pages failed, keeping PDF.js text:`,
+        (error as Error).message
+      );
+      return { result, provider: 'pdfjs-direct' };
+    }
+  }
+
+  /**
    * Use Mistral OCR to extract text as markdown
    */
-  async extractTextWithMistralOCR(filePath: string): Promise<ExtractionResult> {
-    return await extractMistral(filePath, getMediaType);
+  async extractTextWithMistralOCR(
+    filePath: string,
+    options: MistralOcrOptions = {}
+  ): Promise<ExtractionResult> {
+    return await extractMistral(filePath, getMediaType, options);
   }
 
   /**
@@ -318,12 +504,16 @@ export class OCRService {
   /**
    * Extract text directly from PDF using PDF.js
    */
-  async extractTextDirectlyFromPDF(pdfPath: string): Promise<ExtractionResult> {
+  async extractTextDirectlyFromPDF(
+    pdfPath: string,
+    options: PageMarkerOptions = {}
+  ): Promise<ExtractionResult> {
     return await extractDirect(
       pdfPath,
       this.openPdfDocument.bind(this),
       this.applyMarkdownFormatting.bind(this),
-      this.maxPages
+      this.maxPages,
+      options
     );
   }
 
@@ -346,9 +536,80 @@ export class OCRService {
    */
   async extractTextFromBase64PDF(
     base64Data: string,
-    filename: string = 'unknown.pdf'
+    filename: string = 'unknown.pdf',
+    options: PageMarkerOptions = {}
   ): Promise<ExtractionResult> {
-    return await extractBase64(base64Data, filename, this.getPdfJs.bind(this));
+    return await extractBase64(base64Data, filename, this.getPdfJs.bind(this), options);
+  }
+
+  /**
+   * Base64-PDF mit Seitenmarken: derselbe Weg wie `extractTextFromDocument` —
+   * text-native PDFs über pdfjs (Tabellenseiten über Mistral), Scans über
+   * Mistral OCR. Docling liefert keine Seiten und springt nur ein, wenn Mistral
+   * ausfällt — ein Text ohne Marken ist besser als ein leerer Scan.
+   */
+  private async extractMarkedPdfFromBase64(
+    base64Data: string,
+    filename: string,
+    options: PageMarkerOptions
+  ): Promise<ExtractionResult> {
+    const safeFilename = sanitizeFilename(filename, 'unknown');
+    let parseCheck: ParseabilityCheck | null = null;
+    try {
+      parseCheck = await checkParseability(base64Data, this.openPdfFromBase64.bind(this));
+    } catch {
+      // Non-fatal: Mistral OCR can still read PDFs pdfjs cannot open
+    }
+
+    if (parseCheck?.isParseable && parseCheck.confidence >= 0.8) {
+      try {
+        const direct = await this.extractTextFromBase64PDF(base64Data, filename, options);
+        if (stripPageMarkers(direct.text ?? '').length >= 50) {
+          const { result, provider } = await this.applyTablePages(
+            direct,
+            () => Promise.resolve(base64Data),
+            () => extractBase64WithMistralOCR(base64Data, filename, 'application/pdf', options)
+          );
+          return { ...result, stats: { ...result.stats, method: provider } };
+        }
+        console.log(
+          '[OCRService] Direct extraction of %s yielded insufficient text, falling back to OCR',
+          safeFilename
+        );
+      } catch (directError) {
+        console.warn(
+          '[OCRService] Direct PDF extraction failed for %s, falling back to OCR: %s',
+          safeFilename,
+          (directError as Error).message
+        );
+      }
+    }
+
+    try {
+      return await extractBase64WithMistralOCR(base64Data, filename, 'application/pdf', options);
+    } catch (mistralError) {
+      console.warn(
+        '[OCRService] Mistral OCR failed for %s: %s',
+        safeFilename,
+        (mistralError as Error).message
+      );
+    }
+
+    if (await checkDocling()) {
+      try {
+        console.log('[OCRService] Using Docling (no page markers) for: %s', safeFilename);
+        return await extractBase64Docling(base64Data, filename);
+      } catch (doclingError) {
+        console.warn(
+          '[OCRService] Docling failed for %s: %s',
+          safeFilename,
+          (doclingError as Error).message
+        );
+      }
+    }
+
+    console.warn('[OCRService] Trying PDF.js as last resort for: %s', safeFilename);
+    return this.extractTextFromBase64PDF(base64Data, filename, options);
   }
 
   /**
@@ -420,12 +681,15 @@ export class OCRService {
    * Extract text from any base64-encoded attachment.
    * Routes by MIME type:
    * - text-decodable (text/*, code, markdown, CSV, JSON, etc.) → direct UTF-8 decode
-   * - all documents → Docling (primary) → Mistral OCR (fallback) → PDF.js (PDF-only last resort)
+   * - PDFs (MIME type or `.pdf` name) with `pageMarkers` → `extractMarkedPdfFromBase64`
+   *   (pdfjs / Mistral; Docling only when Mistral fails)
+   * - all other documents → Docling (primary) → Mistral OCR (fallback) → PDF.js (PDF-only last resort)
    */
   async extractTextFromBase64(
     base64Data: string,
     filename: string,
-    mimeType: string
+    mimeType: string,
+    options: PageMarkerOptions = {}
   ): Promise<ExtractionResult> {
     filename = sanitizeFilename(filename, 'attachment');
     if (this.isTextDecodable(mimeType, filename)) {
@@ -437,6 +701,12 @@ export class OCRService {
         confidence: 1.0,
         stats: { pages: 1, successfulPages: 1, method: 'utf8-decode' },
       };
+    }
+
+    // Browser schicken PDFs gelegentlich als application/octet-stream.
+    const isPdf = mimeType === 'application/pdf' || filename.toLowerCase().endsWith('.pdf');
+    if (options.pageMarkers && isPdf) {
+      return this.extractMarkedPdfFromBase64(base64Data, filename, options);
     }
 
     const safeFilename = sanitizeFilename(filename, 'unknown');

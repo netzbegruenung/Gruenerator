@@ -17,68 +17,17 @@
  */
 
 import {
-  threadsContract,
-  exportsContract,
-  recentValuesContract,
-  recentActivityContract,
-  contentContract,
-  itemUsageContract,
-  userUsageContract,
-  searchContract,
-  globalSearchContract,
-  researchContract,
-  boardsContract,
-  sheetsContract,
-  presentationsContract,
-  boardCommentsContract,
-  boardAgentContract,
-  boardActivityContract,
-  boardSubscriptionsContract,
-  boardSchedulesContract,
-  boardAttachmentsContract,
-  boardCardDocumentsContract,
-  publicBoardsContract,
-  notebookContract,
-  notebookCollectionsContract,
-  wolkePendingContract,
-  notebookWordpressContract,
-  userWebsitesContract,
-  letterheadsContract,
-  notebookSharingContract,
-  transferContract,
-  notificationsContract,
-  emailContract,
-  feedbackContract,
-  modelPreferencesContract,
-  imageModelPreferenceContract,
-  mcpServersContract,
-  imageEditContract,
-  adminVorlagenContract,
-  userTemplatesContract,
-  templateInteractionsContract,
-  userAgentsContract,
-  userAgentsSharingContract,
-  skillPromptContract,
-  userTextFormsContract,
-  recurringTasksContract,
-  docsContract,
-  documentsContract,
-  groupsContract,
-  userProfileContract,
-  canvasContract,
-  canvasAiContract,
-  monitorContract,
-  sitesContract,
-  subtitlerContract,
-  reisekostenContract,
-  imagePickerContract,
-  sharesReadContract,
-  promptsContract,
-} from '@gruenerator/contracts';
-import { initClient } from '@ts-rest/core';
+  initClient,
+  isZodType,
+  type AppRoute,
+  type AppRouter,
+  type InitClientArgs,
+} from '@ts-rest/core';
 import { isAxiosError } from 'axios';
 
 import { getGlobalApiClient } from './client.js';
+
+import type * as ContractsModule from '@gruenerator/contracts';
 
 // ── Axios-backed fetch adapter ───────────────────────────────────────────────
 
@@ -88,7 +37,11 @@ import { getGlobalApiClient } from './client.js';
  * set manually and pass responseType:'blob' to axios for matches. Without
  * this, axios would try to JSON-parse the binary body and corrupt it.
  */
-const BINARY_RESPONSE_PATHS = new Set<string>(['/api/exports/docx', '/api/exports/pdf']);
+const BINARY_RESPONSE_PATHS = new Set<string>([
+  '/api/exports/docx',
+  '/api/exports/pdf',
+  '/api/privacy/export',
+]);
 
 /**
  * Strip the leading `/api` from a contract path so it's relative to the
@@ -108,9 +61,28 @@ const BINARY_RESPONSE_PATHS = new Set<string>(['/api/exports/docx', '/api/export
  * production. Dev happened to work because `baseURL` was `''`
  * there (no VITE_API_BASE_URL set), which masked the issue through
  * 4 sessions of contract migration.
+ *
+ * Exported because the same reconciliation is needed anywhere a path written
+ * for a base-less client is handed to an axios client whose `baseURL` already
+ * ends in `/api` — mobile's mentionable sync is the second such bridge.
  */
-function stripApiPrefix(path: string): string {
+export function stripApiPrefix(path: string): string {
   return path.startsWith('/api/') ? path.slice(4) : path;
+}
+
+/**
+ * For endpoints that do real work server-side: model calls, crawls, imports.
+ * Deliberately just *above* nginx's 300s cut, so the server's own 504 wins the
+ * race and the user gets "Der Server reagiert nicht" instead of a client-side
+ * abort carrying no status. Anything slower than this was already unreachable
+ * through nginx, so this is not a restriction — it is the real ceiling, named.
+ */
+export const SERVER_TASK_TIMEOUT_MS = 310_000;
+
+/** A contract route that declares `metadata: { serverTask: true }` gets {@link SERVER_TASK_TIMEOUT_MS}. */
+function isServerTask(route: AppRoute): boolean {
+  const metadata = route.metadata as { serverTask?: unknown } | undefined;
+  return metadata?.serverTask === true;
 }
 
 /**
@@ -123,11 +95,15 @@ async function axiosFetcher({
   method,
   headers,
   body,
+  route,
+  validateResponse,
 }: {
   path: string;
   method: string;
   headers: Record<string, string>;
   body: unknown;
+  route: AppRoute;
+  validateResponse?: boolean | undefined;
 }): Promise<{ status: number; body: unknown; headers: Headers }> {
   const axios = getGlobalApiClient();
   const isBinary = BINARY_RESPONSE_PATHS.has(path);
@@ -152,6 +128,7 @@ async function axiosFetcher({
       // authenticated shell ("half logged in").
       validateStatus: (status) => status !== 401,
       ...(isBinary && { responseType: 'blob' as const }),
+      ...(isServerTask(route) && { timeout: SERVER_TASK_TIMEOUT_MS }),
     })
     .catch((error: unknown) => {
       // The error interceptor has already run (session probe, possible
@@ -168,6 +145,26 @@ async function axiosFetcher({
     if (value !== undefined) nativeHeaders.set(key, String(value));
   }
 
+  // ts-rest only applies `validateResponse` inside its own `tsRestFetchApi`.
+  // Handing it a custom `api` — which is the whole point of this bridge — skips
+  // that step, so setting the flag on a client did exactly nothing until this
+  // block existed. Verified by `contractsClientValidation.vitest.ts`, whose
+  // regression case passed happily while the flag was set but inert.
+  // `route.validateResponseOnClient` is ts-rest's deprecated per-route opt-in.
+  // Nothing in this repo sets it, but honouring it here costs one `??` and
+  // avoids re-creating exactly the trap above: a flag that type-checks, reads
+  // as enabled, and is silently ignored by this bridge.
+  if (validateResponse ?? route.validateResponseOnClient) {
+    const responseSchema = route.responses[response.status];
+    if (isZodType(responseSchema)) {
+      return {
+        status: response.status,
+        body: responseSchema.parse(response.data),
+        headers: nativeHeaders,
+      };
+    }
+  }
+
   return {
     status: response.status,
     body: response.data,
@@ -182,124 +179,268 @@ const CLIENT_OPTS = {
   api: axiosFetcher,
 } as const;
 
-// Infer types directly from initClient — avoids importing InitClientReturn
-// which may not be exported in all @ts-rest/core minor versions.
-const _threadsClient = () => initClient(threadsContract, CLIENT_OPTS);
-const _exportsClient = () => initClient(exportsContract, CLIENT_OPTS);
-const _recentValuesClient = () => initClient(recentValuesContract, CLIENT_OPTS);
-const _recentActivityClient = () => initClient(recentActivityContract, CLIENT_OPTS);
-const _contentClient = () => initClient(contentContract, CLIENT_OPTS);
-const _itemUsageClient = () => initClient(itemUsageContract, CLIENT_OPTS);
-const _userUsageClient = () => initClient(userUsageContract, CLIENT_OPTS);
-const _searchClient = () => initClient(searchContract, CLIENT_OPTS);
-const _globalSearchClient = () => initClient(globalSearchContract, CLIENT_OPTS);
-const _researchClient = () => initClient(researchContract, CLIENT_OPTS);
-const _boardsClient = () => initClient(boardsContract, CLIENT_OPTS);
-const _sheetsClient = () => initClient(sheetsContract, CLIENT_OPTS);
-const _presentationsClient = () => initClient(presentationsContract, CLIENT_OPTS);
-const _boardCommentsClient = () => initClient(boardCommentsContract, CLIENT_OPTS);
-const _boardAgentClient = () => initClient(boardAgentContract, CLIENT_OPTS);
-const _boardActivityClient = () => initClient(boardActivityContract, CLIENT_OPTS);
-const _boardSubscriptionsClient = () => initClient(boardSubscriptionsContract, CLIENT_OPTS);
-const _boardSchedulesClient = () => initClient(boardSchedulesContract, CLIENT_OPTS);
-const _boardAttachmentsClient = () => initClient(boardAttachmentsContract, CLIENT_OPTS);
-const _boardCardDocumentsClient = () => initClient(boardCardDocumentsContract, CLIENT_OPTS);
-const _publicBoardsClient = () => initClient(publicBoardsContract, CLIENT_OPTS);
-const _notebookClient = () => initClient(notebookContract, CLIENT_OPTS);
-const _notebookCollectionsClient = () => initClient(notebookCollectionsContract, CLIENT_OPTS);
-const _wolkePendingClient = () => initClient(wolkePendingContract, CLIENT_OPTS);
-const _notebookWordpressClient = () => initClient(notebookWordpressContract, CLIENT_OPTS);
-const _userWebsitesClient = () => initClient(userWebsitesContract, CLIENT_OPTS);
-const _letterheadsClient = () => initClient(letterheadsContract, CLIENT_OPTS);
-const _notebookSharingClient = () => initClient(notebookSharingContract, CLIENT_OPTS);
-const _transferClient = () => initClient(transferContract, CLIENT_OPTS);
-const _notificationsClient = () => initClient(notificationsContract, CLIENT_OPTS);
-const _emailClient = () => initClient(emailContract, CLIENT_OPTS);
-const _feedbackClient = () => initClient(feedbackContract, CLIENT_OPTS);
-const _modelPreferencesClient = () => initClient(modelPreferencesContract, CLIENT_OPTS);
-const _imageModelPreferenceClient = () => initClient(imageModelPreferenceContract, CLIENT_OPTS);
-const _mcpServersClient = () => initClient(mcpServersContract, CLIENT_OPTS);
-const _imageEditClient = () => initClient(imageEditContract, CLIENT_OPTS);
-const _adminVorlagenClient = () => initClient(adminVorlagenContract, CLIENT_OPTS);
-const _userTemplatesClient = () => initClient(userTemplatesContract, CLIENT_OPTS);
-const _templateInteractionsClient = () => initClient(templateInteractionsContract, CLIENT_OPTS);
-const _userAgentsClient = () => initClient(userAgentsContract, CLIENT_OPTS);
-const _userAgentsSharingClient = () => initClient(userAgentsSharingContract, CLIENT_OPTS);
-const _skillPromptClient = () => initClient(skillPromptContract, CLIENT_OPTS);
-const _userTextFormsClient = () => initClient(userTextFormsContract, CLIENT_OPTS);
-const _recurringTasksClient = () => initClient(recurringTasksContract, CLIENT_OPTS);
-const _docsClient = () => initClient(docsContract, CLIENT_OPTS);
-const _documentsClient = () => initClient(documentsContract, CLIENT_OPTS);
-const _groupsClient = () => initClient(groupsContract, CLIENT_OPTS);
-const _userProfileClient = () => initClient(userProfileContract, CLIENT_OPTS);
-const _canvasClient = () => initClient(canvasContract, CLIENT_OPTS);
-const _canvasAiClient = () => initClient(canvasAiContract, CLIENT_OPTS);
-const _monitorClient = () => initClient(monitorContract, CLIENT_OPTS);
-const _sitesClient = () => initClient(sitesContract, CLIENT_OPTS);
-const _subtitlerClient = () => initClient(subtitlerContract, CLIENT_OPTS);
-const _reisekostenClient = () => initClient(reisekostenContract, CLIENT_OPTS);
-const _imagePickerClient = () => initClient(imagePickerContract, CLIENT_OPTS);
-const _sharesReadClient = () => initClient(sharesReadContract, CLIENT_OPTS);
-const _promptsClient = () => initClient(promptsContract, CLIENT_OPTS);
+/**
+ * Same client, but the 200 body is parsed against the contract's Zod schema
+ * before it is handed back — a mismatch throws a `ZodError` naming the field.
+ *
+ * The reason is the mobile Studio tab: it once died with `undefined is not a
+ * function` deep inside a render because `/share/recent` shipped `createdAt: {}`
+ * and nothing between the response and the sort had any opinion about the shape.
+ * Validation is that missing opinion.
+ *
+ * The *effect* is wider than that reason, and deliberately so. These are
+ * process-wide singletons, so switching them on validates every caller of the
+ * three contracts — `canvas` also serves the collab canvas editor, chat sharepic
+ * minting and the template gallery; `subtitler` serves the whole web subtitler
+ * pipeline; `sharesRead` also serves share renaming. Those
+ * response builders serialize their dates through the same `toIso` pattern, so
+ * none of them throws today, but none was audited or covered by a test here
+ * either. A drift in one of them now fails loudly instead of silently — which is
+ * the point, but it will surface in the web app, not only in the Studio tab.
+ *
+ * Not switched on globally: every other contract would start throwing on
+ * mismatches nobody has audited yet. Widening this is a deliberate, separate
+ * step — see the contract-adoption backlog.
+ */
+const VALIDATED_CLIENT_OPTS = {
+  ...CLIENT_OPTS,
+  validateResponse: true,
+} as const;
 
-export interface ContractsClient {
-  threads: ReturnType<typeof _threadsClient>;
-  exports: ReturnType<typeof _exportsClient>;
-  recentValues: ReturnType<typeof _recentValuesClient>;
-  recentActivity: ReturnType<typeof _recentActivityClient>;
-  content: ReturnType<typeof _contentClient>;
-  itemUsage: ReturnType<typeof _itemUsageClient>;
-  userUsage: ReturnType<typeof _userUsageClient>;
-  search: ReturnType<typeof _searchClient>;
-  globalSearch: ReturnType<typeof _globalSearchClient>;
-  research: ReturnType<typeof _researchClient>;
-  boards: ReturnType<typeof _boardsClient>;
-  sheets: ReturnType<typeof _sheetsClient>;
-  presentations: ReturnType<typeof _presentationsClient>;
-  boardComments: ReturnType<typeof _boardCommentsClient>;
-  boardAgent: ReturnType<typeof _boardAgentClient>;
-  boardActivity: ReturnType<typeof _boardActivityClient>;
-  boardSubscriptions: ReturnType<typeof _boardSubscriptionsClient>;
-  boardSchedules: ReturnType<typeof _boardSchedulesClient>;
-  boardAttachments: ReturnType<typeof _boardAttachmentsClient>;
-  boardCardDocuments: ReturnType<typeof _boardCardDocumentsClient>;
-  publicBoards: ReturnType<typeof _publicBoardsClient>;
-  notebook: ReturnType<typeof _notebookClient>;
-  notebookCollections: ReturnType<typeof _notebookCollectionsClient>;
-  wolkePending: ReturnType<typeof _wolkePendingClient>;
-  notebookWordpress: ReturnType<typeof _notebookWordpressClient>;
-  userWebsites: ReturnType<typeof _userWebsitesClient>;
-  letterheads: ReturnType<typeof _letterheadsClient>;
-  notebookSharing: ReturnType<typeof _notebookSharingClient>;
-  transfer: ReturnType<typeof _transferClient>;
-  notifications: ReturnType<typeof _notificationsClient>;
-  email: ReturnType<typeof _emailClient>;
-  feedback: ReturnType<typeof _feedbackClient>;
-  modelPreferences: ReturnType<typeof _modelPreferencesClient>;
-  imageModelPreference: ReturnType<typeof _imageModelPreferenceClient>;
-  mcpServers: ReturnType<typeof _mcpServersClient>;
-  imageEdit: ReturnType<typeof _imageEditClient>;
-  adminVorlagen: ReturnType<typeof _adminVorlagenClient>;
-  userTemplates: ReturnType<typeof _userTemplatesClient>;
-  templateInteractions: ReturnType<typeof _templateInteractionsClient>;
-  userAgents: ReturnType<typeof _userAgentsClient>;
-  userAgentsSharing: ReturnType<typeof _userAgentsSharingClient>;
-  skillPrompt: ReturnType<typeof _skillPromptClient>;
-  userTextForms: ReturnType<typeof _userTextFormsClient>;
-  recurringTasks: ReturnType<typeof _recurringTasksClient>;
-  docs: ReturnType<typeof _docsClient>;
-  documents: ReturnType<typeof _documentsClient>;
-  groups: ReturnType<typeof _groupsClient>;
-  userProfile: ReturnType<typeof _userProfileClient>;
-  canvas: ReturnType<typeof _canvasClient>;
-  canvasAi: ReturnType<typeof _canvasAiClient>;
-  monitor: ReturnType<typeof _monitorClient>;
-  sites: ReturnType<typeof _sitesClient>;
-  subtitler: ReturnType<typeof _subtitlerClient>;
-  reisekosten: ReturnType<typeof _reisekostenClient>;
-  imagePicker: ReturnType<typeof _imagePickerClient>;
-  sharesRead: ReturnType<typeof _sharesReadClient>;
-  prompts: ReturnType<typeof _promptsClient>;
+// ── Lazy per-namespace clients ───────────────────────────────────────────────
+//
+// `@gruenerator/contracts` (every contract plus its Zod schemas) is large, and
+// almost every namespace is only used by a lazy route. A static import here
+// put all of it into the web entry's closure, and the first
+// `getContractsClient()` ran ~96 `initClient` factories on top. So the contract
+// *values* are now loaded with a dynamic `import()` on the first route call of
+// a namespace. That costs nothing at the call sites: every ts-rest route call
+// already returns a Promise, so `client.ns.route(args)` just resolves a tick
+// later the first time. The type of `ContractsClient` is derived from the
+// contract TYPES below (type-only, erased at build time) and is unchanged.
+//
+// The contract values come from `./contractsRegistry.ts`, one lazy chunk for
+// all namespaces (contracts that boot-path modules import by name stay in the
+// entry anyway). It is out of the boot closure.
+
+type ContractModule = typeof ContractsModule;
+
+type PlainClient<T extends AppRouter> = ReturnType<typeof initClient<T, typeof CLIENT_OPTS>>;
+type ValidatedClient<T extends AppRouter> = ReturnType<
+  typeof initClient<T, typeof VALIDATED_CLIENT_OPTS>
+>;
+
+/**
+ * namespace → contract export + client options. `validated` namespaces parse
+ * the 200 body against the contract's Zod schema — see VALIDATED_CLIENT_OPTS
+ * (`canvas`, `subtitler`, `sharesRead`).
+ */
+const NAMESPACES = {
+  threads: { contract: 'threadsContract', opts: 'plain' },
+  exports: { contract: 'exportsContract', opts: 'plain' },
+  speech: { contract: 'speechContract', opts: 'plain' },
+  recentValues: { contract: 'recentValuesContract', opts: 'plain' },
+  recentActivity: { contract: 'recentActivityContract', opts: 'plain' },
+  workplace: { contract: 'workplaceContract', opts: 'plain' },
+  content: { contract: 'contentContract', opts: 'plain' },
+  trash: { contract: 'trashContract', opts: 'plain' },
+  itemUsage: { contract: 'itemUsageContract', opts: 'plain' },
+  userLibrary: { contract: 'userLibraryContract', opts: 'plain' },
+  userUsage: { contract: 'userUsageContract', opts: 'plain' },
+  trees: { contract: 'treesContract', opts: 'plain' },
+  transparency: { contract: 'transparencyContract', opts: 'plain' },
+  globalSearch: { contract: 'globalSearchContract', opts: 'plain' },
+  research: { contract: 'researchContract', opts: 'plain' },
+  boards: { contract: 'boardsContract', opts: 'plain' },
+  sheets: { contract: 'sheetsContract', opts: 'plain' },
+  presentations: { contract: 'presentationsContract', opts: 'plain' },
+  boardComments: { contract: 'boardCommentsContract', opts: 'plain' },
+  entityReactions: { contract: 'entityReactionsContract', opts: 'plain' },
+  entityComments: { contract: 'entityCommentsContract', opts: 'plain' },
+  boardAgent: { contract: 'boardAgentContract', opts: 'plain' },
+  boardActivity: { contract: 'boardActivityContract', opts: 'plain' },
+  boardSubscriptions: { contract: 'boardSubscriptionsContract', opts: 'plain' },
+  boardSchedules: { contract: 'boardSchedulesContract', opts: 'plain' },
+  boardAttachments: { contract: 'boardAttachmentsContract', opts: 'plain' },
+  boardCardDocuments: { contract: 'boardCardDocumentsContract', opts: 'plain' },
+  publicBoards: { contract: 'publicBoardsContract', opts: 'plain' },
+  notebook: { contract: 'notebookContract', opts: 'plain' },
+  notebookCollections: { contract: 'notebookCollectionsContract', opts: 'plain' },
+  wolkePending: { contract: 'wolkePendingContract', opts: 'plain' },
+  notebookWordpress: { contract: 'notebookWordpressContract', opts: 'plain' },
+  userWebsites: { contract: 'userWebsitesContract', opts: 'plain' },
+  antragsgruenSites: { contract: 'antragsgruenSitesContract', opts: 'plain' },
+  nuudelPolls: { contract: 'nuudelPollsContract', opts: 'plain' },
+  letterheads: { contract: 'letterheadsContract', opts: 'plain' },
+  notebookSharing: { contract: 'notebookSharingContract', opts: 'plain' },
+  chatThreadSharing: { contract: 'chatThreadSharingContract', opts: 'plain' },
+  notifications: { contract: 'notificationsContract', opts: 'plain' },
+  memory: { contract: 'memoryContract', opts: 'plain' },
+  privacy: { contract: 'privacyContract', opts: 'plain' },
+  email: { contract: 'emailContract', opts: 'plain' },
+  feedback: { contract: 'feedbackContract', opts: 'plain' },
+  sharepicMail: { contract: 'sharepicMailContract', opts: 'plain' },
+  newsletter: { contract: 'newsletterContract', opts: 'plain' },
+  contentReports: { contract: 'contentReportContract', opts: 'plain' },
+  adminReports: { contract: 'adminReportsContract', opts: 'plain' },
+  adminRenderBenchmark: { contract: 'adminRenderBenchmarkContract', opts: 'plain' },
+  adminServerMemory: { contract: 'adminServerMemoryContract', opts: 'plain' },
+  adminSharepicQuality: { contract: 'adminSharepicQualityContract', opts: 'plain' },
+  support: { contract: 'supportContract', opts: 'plain' },
+  adminSupport: { contract: 'adminSupportContract', opts: 'plain' },
+  adminContentSync: { contract: 'adminContentSyncContract', opts: 'plain' },
+  adminWrapped: { contract: 'adminWrappedContract', opts: 'plain' },
+  adminOffboarding: { contract: 'adminOffboardingContract', opts: 'plain' },
+  translation: { contract: 'translationContract', opts: 'plain' },
+  modelPreferences: { contract: 'modelPreferencesContract', opts: 'plain' },
+  imageModelPreference: { contract: 'imageModelPreferenceContract', opts: 'plain' },
+  mcpServers: { contract: 'mcpServersContract', opts: 'plain' },
+  chatToolApprovals: { contract: 'chatToolApprovalsContract', opts: 'plain' },
+  imageEdit: { contract: 'imageEditContract', opts: 'plain' },
+  sharepicCreator: { contract: 'sharepicCreatorContract', opts: 'plain' },
+  sharepicVorlagen: { contract: 'sharepicVorlagenContract', opts: 'plain' },
+  adminVorlagen: { contract: 'adminVorlagenContract', opts: 'plain' },
+  userTemplates: { contract: 'userTemplatesContract', opts: 'plain' },
+  sharedTemplate: { contract: 'sharedTemplateContract', opts: 'plain' },
+  templateInteractions: { contract: 'templateInteractionsContract', opts: 'plain' },
+  studioAssets: { contract: 'studioAssetsContract', opts: 'plain' },
+  marketplace: { contract: 'marketplaceContract', opts: 'plain' },
+  parteitage: { contract: 'parteitageContract', opts: 'plain' },
+  parteitageAdmin: { contract: 'parteitageAdminContract', opts: 'plain' },
+  userAgents: { contract: 'userAgentsContract', opts: 'plain' },
+  userAgentsSharing: { contract: 'userAgentsSharingContract', opts: 'plain' },
+  skillPrompt: { contract: 'skillPromptContract', opts: 'plain' },
+  agentVisibility: { contract: 'agentVisibilityContract', opts: 'plain' },
+  chunkInspector: { contract: 'chunkInspectorContract', opts: 'plain' },
+  tableRepair: { contract: 'tableRepairContract', opts: 'plain' },
+  bundestagQa: { contract: 'bundestagQaContract', opts: 'plain' },
+  connectorTest: { contract: 'connectorTestContract', opts: 'plain' },
+  connections: { contract: 'connectionsContract', opts: 'plain' },
+  skillVisibility: { contract: 'skillVisibilityContract', opts: 'plain' },
+  instanceAdminOverview: { contract: 'instanceAdminOverviewContract', opts: 'plain' },
+  adminStats: { contract: 'adminStatsContract', opts: 'plain' },
+  appRelease: { contract: 'appReleaseContract', opts: 'plain' },
+  lvAdminAssignment: { contract: 'lvAdminAssignmentContract', opts: 'plain' },
+  landesverbandAdmin: { contract: 'landesverbandAdminContract', opts: 'plain' },
+  userTextForms: { contract: 'userTextFormsContract', opts: 'plain' },
+  recurringTasks: { contract: 'recurringTasksContract', opts: 'plain' },
+  docs: { contract: 'docsContract', opts: 'plain' },
+  docSnapshots: { contract: 'docSnapshotsContract', opts: 'plain' },
+  documents: { contract: 'documentsContract', opts: 'plain' },
+  groups: { contract: 'groupsContract', opts: 'plain' },
+  userProfile: { contract: 'userProfileContract', opts: 'plain' },
+  canvas: { contract: 'canvasContract', opts: 'validated' },
+  videoProjects: { contract: 'videoProjectsContract', opts: 'validated' },
+  monitor: { contract: 'monitorContract', opts: 'plain' },
+  wrapped: { contract: 'wrappedContract', opts: 'plain' },
+  sites: { contract: 'sitesContract', opts: 'plain' },
+  siteBlog: { contract: 'siteBlogContract', opts: 'plain' },
+  chatbots: { contract: 'chatbotsContract', opts: 'plain' },
+  unsplash: { contract: 'unsplashContract', opts: 'plain' },
+  texte: { contract: 'texteContract', opts: 'plain' },
+  subtitler: { contract: 'subtitlerContract', opts: 'validated' },
+  reisekosten: { contract: 'reisekostenContract', opts: 'plain' },
+  imagePicker: { contract: 'imagePickerContract', opts: 'plain' },
+  sharesRead: { contract: 'sharesReadContract', opts: 'validated' },
+  prompts: { contract: 'promptsContract', opts: 'plain' },
+  explainables: { contract: 'explainablesContract', opts: 'plain' },
+  publicExplainables: { contract: 'publicExplainablesContract', opts: 'plain' },
+  pdfEditor: { contract: 'pdfEditorContract', opts: 'plain' },
+  podcasts: { contract: 'podcastsContract', opts: 'plain' },
+  meetings: { contract: 'meetingsContract', opts: 'plain' },
+  videoAi: { contract: 'videoAiContract', opts: 'plain' },
+  mediaImport: { contract: 'mediaImportContract', opts: 'plain' },
+  briefing: { contract: 'briefingContract', opts: 'plain' },
+  startSuggestions: { contract: 'startSuggestionsContract', opts: 'plain' },
+  friends: { contract: 'friendsContract', opts: 'plain' },
+  push: { contract: 'pushContract', opts: 'plain' },
+} as const satisfies Record<
+  string,
+  { contract: keyof ContractModule; opts: 'plain' | 'validated' }
+>;
+
+type Namespaces = typeof NAMESPACES;
+type NamespaceName = keyof Namespaces;
+
+export type ContractsClient = {
+  [N in NamespaceName]: ContractModule[Namespaces[N]['contract']] extends infer T extends AppRouter
+    ? Namespaces[N]['opts'] extends 'validated'
+      ? ValidatedClient<T>
+      : PlainClient<T>
+    : never;
+};
+
+type NamespaceClient = Record<string, unknown>;
+
+type ContractRegistry = Pick<ContractModule, Namespaces[NamespaceName]['contract']>;
+
+let contractsModule: Promise<ContractRegistry> | null = null;
+const namespaceClients = new Map<NamespaceName, Promise<NamespaceClient>>();
+
+function loadContracts(): Promise<ContractRegistry> {
+  if (!contractsModule) {
+    // Not `import('@gruenerator/contracts')`: see contractsRegistry.ts.
+    const pending: Promise<ContractRegistry> = import('./contractsRegistry.js').then(
+      (m) => m.CONTRACTS
+    );
+    contractsModule = pending;
+    // A failed chunk load (offline, stale deploy) must not be cached forever.
+    pending.catch(() => {
+      if (contractsModule === pending) contractsModule = null;
+    });
+  }
+  return contractsModule;
+}
+
+function loadNamespace(name: NamespaceName): Promise<NamespaceClient> {
+  const cached = namespaceClients.get(name);
+  if (cached) return cached;
+
+  const spec = NAMESPACES[name];
+  const pending = loadContracts().then((contracts) => {
+    // Boundary cast: the table pins `spec.contract` to a contract export, which
+    // `ContractsClient` already types precisely. Here it is only handed on.
+    const contract = contracts[spec.contract] as AppRouter;
+    const opts: InitClientArgs = spec.opts === 'validated' ? VALIDATED_CLIENT_OPTS : CLIENT_OPTS;
+    return initClient(contract, opts) as NamespaceClient;
+  });
+  namespaceClients.set(name, pending);
+  pending.catch(() => {
+    if (namespaceClients.get(name) === pending) namespaceClients.delete(name);
+  });
+  return pending;
+}
+
+/**
+ * A callable stand-in for `client[namespace](.sub)*.route`. Property access
+ * extends the path; calling it loads the namespace, walks the path on the real
+ * client and invokes the real route function. `then` and symbols answer
+ * `undefined` so a proxy is never mistaken for a thenable (`await client.ns`,
+ * `return client.ns` from an async function) or an iterable.
+ */
+function createRouteProxy(name: NamespaceName, path: readonly string[]): unknown {
+  const children = new Map<string, unknown>();
+  return new Proxy(function lazyRoute() {}, {
+    get(_target, prop) {
+      if (typeof prop === 'symbol' || prop === 'then') return undefined;
+      let child = children.get(prop);
+      if (child === undefined) {
+        child = createRouteProxy(name, [...path, prop]);
+        children.set(prop, child);
+      }
+      return child;
+    },
+    apply(_target, _thisArg, args: unknown[]) {
+      return loadNamespace(name).then((client) => {
+        let target: unknown = client;
+        for (const key of path) target = (target as Record<string, unknown>)[key];
+        if (typeof target !== 'function') {
+          throw new TypeError(`contracts client: ${[name, ...path].join('.')} is not a route`);
+        }
+        return (target as (...a: unknown[]) => unknown)(...args);
+      });
+    },
+  });
 }
 
 // ── Lazy singleton ────────────────────────────────────────────────────────────
@@ -318,66 +459,12 @@ let _client: ContractsClient | null = null;
 export function getContractsClient(): ContractsClient {
   if (_client) return _client;
 
-  _client = {
-    threads: _threadsClient(),
-    exports: _exportsClient(),
-    recentValues: _recentValuesClient(),
-    recentActivity: _recentActivityClient(),
-    content: _contentClient(),
-    itemUsage: _itemUsageClient(),
-    userUsage: _userUsageClient(),
-    search: _searchClient(),
-    globalSearch: _globalSearchClient(),
-    research: _researchClient(),
-    boards: _boardsClient(),
-    sheets: _sheetsClient(),
-    presentations: _presentationsClient(),
-    boardComments: _boardCommentsClient(),
-    boardAgent: _boardAgentClient(),
-    boardActivity: _boardActivityClient(),
-    boardSubscriptions: _boardSubscriptionsClient(),
-    boardSchedules: _boardSchedulesClient(),
-    boardAttachments: _boardAttachmentsClient(),
-    boardCardDocuments: _boardCardDocumentsClient(),
-    publicBoards: _publicBoardsClient(),
-    notebook: _notebookClient(),
-    notebookCollections: _notebookCollectionsClient(),
-    wolkePending: _wolkePendingClient(),
-    notebookWordpress: _notebookWordpressClient(),
-    userWebsites: _userWebsitesClient(),
-    letterheads: _letterheadsClient(),
-    notebookSharing: _notebookSharingClient(),
-    transfer: _transferClient(),
-    notifications: _notificationsClient(),
-    email: _emailClient(),
-    feedback: _feedbackClient(),
-    modelPreferences: _modelPreferencesClient(),
-    imageModelPreference: _imageModelPreferenceClient(),
-    mcpServers: _mcpServersClient(),
-    imageEdit: _imageEditClient(),
-    adminVorlagen: _adminVorlagenClient(),
-    userTemplates: _userTemplatesClient(),
-    templateInteractions: _templateInteractionsClient(),
-    userAgents: _userAgentsClient(),
-    userAgentsSharing: _userAgentsSharingClient(),
-    skillPrompt: _skillPromptClient(),
-    userTextForms: _userTextFormsClient(),
-    recurringTasks: _recurringTasksClient(),
-    docs: _docsClient(),
-    documents: _documentsClient(),
-    groups: _groupsClient(),
-    userProfile: _userProfileClient(),
-    canvas: _canvasClient(),
-    canvasAi: _canvasAiClient(),
-    monitor: _monitorClient(),
-    sites: _sitesClient(),
-    subtitler: _subtitlerClient(),
-    reisekosten: _reisekostenClient(),
-    imagePicker: _imagePickerClient(),
-    sharesRead: _sharesReadClient(),
-    prompts: _promptsClient(),
-  };
-
+  const entries = (Object.keys(NAMESPACES) as NamespaceName[]).map(
+    (name) => [name, createRouteProxy(name, [])] as const
+  );
+  // Boundary cast: the proxies are untyped by construction; `ContractsClient`
+  // is the contract-derived type they stand in for.
+  _client = Object.fromEntries(entries) as unknown as ContractsClient;
   return _client;
 }
 
@@ -387,4 +474,5 @@ export function getContractsClient(): ContractsClient {
  */
 export function resetContractsClient(): void {
   _client = null;
+  namespaceClients.clear();
 }

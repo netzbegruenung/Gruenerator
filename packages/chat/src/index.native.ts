@@ -13,6 +13,49 @@ export {
 
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
+export {
+  countOpenConfirmCards,
+  useConfirmActionStore,
+  useConfirmCard,
+  type ConfirmCardStatus,
+  type ConfirmOutcomeHandler,
+} from './stores/confirmActionStore';
+
+// Sharepic variants. The app cannot draw one — it borrows the web renderer
+// through a hidden WebView (`services/sharepicRender.ts`) — but the data and
+// the live edit state are plain stores, so both platforms read the same ones.
+export { type SharepicData, type SharepicVariant } from './hooks/useChatGraphStream';
+export {
+  useSharepicLiveStore,
+  type SharepicLiveEntry,
+  type ActiveSharepic,
+} from './stores/sharepicLiveStore';
+// Alt text of one carousel slide, transcribed from its page state.
+export { slideAltText } from './lib/slideAltText';
+// The sharepic placeholder bloom as data (strokes, lengths, timing, colours);
+// web and app each draw it with their own SVG stack.
+export {
+  BLOOM_COLORS,
+  BLOOM_FLOWERS,
+  BLOOM_TINT,
+  BLOOM_VIEWBOX,
+  DRAW_BEZIER,
+  TINT_DELAY_S,
+  TINT_DURATION_S,
+  TINT_OPACITY,
+  WILT_S,
+  bloomElapsedMs,
+  type BloomFlower,
+} from './lib/sharepicBloom';
+
+// Live Deep-Research-Log (`research_log_*`). Web zeigt ihn im ArtifactPanel,
+// die App unter der Statuszeile der laufenden Antwort.
+export {
+  useArtifactLiveStore,
+  useArtifactPanelExpanded,
+  type ResearchLogArtifact,
+  type ResearchLogStep,
+} from './stores/artifactLiveStore';
 
 // Context & API Client
 export {
@@ -27,25 +70,57 @@ export {
   useChatConfigStore,
   useChatFetch,
   useChatEndpoints,
+  type ArtifactShareTarget,
   type ChatConfig,
+  type ChatVoice,
+  type ChatVoiceThread,
   type ResolvedEndpoints,
   type ChatRequestContext,
+  type ChatRequestContextProvider,
+  type DocumentEditTriggerPayload,
+  type DocumentEditTriggerHandler,
+  type NotifyKind,
 } from './stores/chatConfigStore';
 
 // Runtime Adapters (platform-agnostic — no web deps)
 export { GrueneratorAttachmentAdapter } from './runtime/GrueneratorAttachmentAdapter';
 export {
   createGrueneratorModelAdapter,
+  resumeChatTurn,
   type GrueneratorMessageMetadata,
   type GrueneratorAdapterConfig,
   type GrueneratorAdapterCallbacks,
 } from './runtime/GrueneratorModelAdapter';
 export {
+  applyToolStepResult,
+  buildToolStepCard,
+  toolStepResultMessage,
+  toolStepTitle,
+  type ToolStepResultData,
+  type ToolStepStartData,
+} from './runtime/GrueneratorModelAdapter/toolStepCards';
+export {
   createGrueneratorThreadListAdapter,
   getThreadType,
-  getNotebookCollectionId,
+  getNotebookCollectionIds,
+  getThreadSlugSuffix,
+  getThreadAgentId,
+  getThreadAccessType,
+  isThreadReadOnly,
+  isThreadTeamChat,
+  isThreadCollaborative,
+  isThreadTemporary,
+  markThreadKept,
+  markThreadTeamShared,
+  setThreadGroupId,
+  subscribeThreadTags,
+  resolveThreadBySlugSuffix,
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';
+export { requestThreadListReload, subscribeThreadListReload } from './runtime/threadListReload';
+export { mayReplaceTurn } from './hooks/mayReplaceTurn';
+export { useFriendOpened } from './hooks/useFriendOpened';
+export { requestFriendVisit, requestFriendVisitNow, useFriendVisit } from './hooks/useFriendVisit';
 
 // External Thread Context
 export { ExternalThreadProvider, useExternalThread } from './context/ExternalThreadContext';
@@ -56,7 +131,19 @@ export {
   type NotebookAdapterConfig,
   type NotebookMessageMetadata,
   type NotebookAdapterCallbacks,
+  type NotebookRecipeChoice,
+  type SharepicContextConfig,
 } from './runtime/NotebookModelAdapter';
+export {
+  useNotebookChatAdapter,
+  type NotebookChatAdapterOptions,
+} from './runtime/useNotebookChatAdapter';
+export { convertNotebookLoadedMessages } from './runtime/threadMessageConversion';
+export {
+  insertSavedMessage,
+  reloadSavedThread,
+  type VoiceSyncThread,
+} from './runtime/voiceThreadSync';
 
 // Types (from useChatGraphStream)
 export {
@@ -82,10 +169,14 @@ export { normalizeMathDelimiters, normalizeUnicodeMath } from './lib/normalizeMa
 export { splitMathSegments, type MathSegment } from './lib/mathSegments';
 
 // Compute results (run_python stdout → ComputeData entries; shared with web)
-export { parseComputeResult } from './lib/computeResult';
+export { parseComputeResult } from '@gruenerator/shared/python';
+// Audio among a compute payload's file assets. Native needs it for the same
+// reason web does: its ComputeCard must not call a recording a calculation.
+export { audioAssetsOf, type ComputeFileAsset } from './lib/computeAssets';
 
 // Stores
 export {
+  hasPendingHandoff,
   useAgentStore,
   MODEL_OPTIONS,
   PROVIDER_OPTIONS,
@@ -109,12 +200,20 @@ export {
   type SelectedModel,
 } from './lib/resolveAutoModel';
 
+// DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md) — plattformfrei:
+// Mobile braucht denselben Ultra-One-Shot-Reset wie Web (Review #6639 Runde 4:
+// Metro löst über index.native.ts auf, der Export darf hier nicht fehlen).
+
 // Composer controls — shared source of truth for the chat composer's modes/tools/labels/icons
 export {
   COMPOSER_MODES,
+  COMPOSER_MODES_TITLE,
   COMPOSER_TOOLS,
+  composerModeDef,
+  enabledModelIdsFromPreferences,
   SEARCH_DEPTHS,
   showsSearchDepth,
+  visibleComposerModels,
   type ComposerModeDef,
   type ComposerIconKey,
   type ComposerToolDef,
@@ -122,17 +221,49 @@ export {
   type SearchDepthDef,
   type SearchDepthIconKey,
 } from './lib/composerControls';
+export {
+  MODEL_ANIMALS,
+  animalForModel,
+  animalSvgXml,
+  visibleModelAnimals,
+  type ModelAnimal,
+  type ModelAnimalFigure,
+  type ModelAnimalId,
+} from './lib/modelAnimals';
+export {
+  reasoningForModel,
+  type ReasoningLevel,
+  type SavedModelSettings,
+} from './lib/reasoningLevels';
 
 // Notebook retrieval depth — shared registry for the notebook page's tier control
 export {
   NOTEBOOK_DEPTHS,
   DEFAULT_NOTEBOOK_DEPTH,
   notebookDepthDef,
+  visibleNotebookDepths,
   type NotebookDepthDef,
   type NotebookDepthIconKey,
 } from './lib/notebookDepth';
 
+// Notebook composer modes — Magic Search and Manuell on the start pages
+export {
+  DEFAULT_NOTEBOOK_COMPOSER_MODE,
+  NOTEBOOK_COMPOSER_MODES,
+  notebookComposerModeDef,
+  detectMagicIntent,
+  composerSubmitAction,
+  type MagicIntent,
+  type NotebookComposerMode,
+  type NotebookComposerModeDef,
+} from './lib/notebookAnswerMode';
+
 export { useDocumentChatStore } from './stores/documentChatStore';
+export {
+  findRegistryAgent,
+  useUserAgentsRegistry,
+  type RegistryAgent,
+} from './stores/userAgentsRegistry';
 export { useSkillFavoritesStore } from './stores/skillFavoritesStore';
 
 // Live head of the combined social post's text half. The shared SSE parser
@@ -152,59 +283,80 @@ export { computeMentionInsertion, type MentionInsertionResult } from './lib/ment
 // File mention data hook
 export { useFileMentionData } from './hooks/useFileMentionData';
 
-// Group-level thread sharing. RN-safe: react-query plus `notify`, which imports
-// sonner dynamically and falls back to the console line in hosts that do not
-// ship it (mobile).
+// Admin-curated Rezepte visibility — see index.ts for the full comment.
+export { useHiddenAgentIdentifiers, useHiddenSkillMentions } from './hooks/useMentionablesQuery';
+
+// Die Landesverbands-Zuteilung aus den Profilrollen. RN-sicher: liest nur den
+// zustand-Store, kein Netz, kein DOM. Mobil erst nutzbar, seit die App den
+// Profil-Store überhaupt hydratisiert (#2931) — vorher lieferte der Hook
+// unverändert `null` und alle Filter ließen alles durch.
+export { useUserLandesverbaende, type UserLandesverbaende } from './hooks/useUserLandesverbaende';
+
+// Group-level thread sharing. RN-safe: react-query plus `notify`, which the app
+// routes to its own NoticeToast via `ChatConfig.notify`.
 export { useThreadSharing } from './hooks/useThreadSharing';
 
 // Data sources for the typed-mention pickers (Nextcloud share links, connected
-// accounts, Canva). RN-safe: react-query over the configured chat fetch.
+// accounts). RN-safe: react-query over the configured chat fetch.
 export {
   useUserShareLinksQuery,
   useWolkeBrowseQuery,
   useConnectProvidersQuery,
+  useConnectedProvidersQuery,
   useConnectBrowseQuery,
-  useCanvaDesignsQuery,
+  MCP_SERVER_MENTIONS_QUERY_KEY,
   type ChatShareLink,
   type ChatWolkeFile,
   type ChatConnectProvider,
   type ChatConnectFile,
-  type ChatCanvaDesign,
 } from './hooks/useMentionablesQuery';
-export {
-  type WolkeFileToken,
-  type ConnectFileToken,
-  type CanvaDesignToken,
-} from './lib/mentionables';
+export { type WolkeFileToken, type ConnectFileToken } from './lib/mentionables';
 
-// Typed-mention attachments (Wolke / Connect / web page) and the Canva draft
+// Typed-mention attachments (Wolke / Connect / web page) and draft
 // insertion. Shared so the recognition triple the backend keys on cannot drift
 // between platforms — see lib/mentionAttachments.ts.
 export {
   buildWolkeAttachment,
   buildConnectAttachment,
   buildWebpageAttachment,
-  canvaDesignsMarkdown,
-  appendToDraft,
+  normalizeWebpageUrl,
   type MentionAttachment,
 } from './lib/mentionAttachments';
 export { joinWolkePath, wolkeParentPath, isWolkeRoot } from './lib/wolkePath';
 
-// useMessageTTS excluded — imports @gruenerator/voice (web-only)
+// useMessageTTS excluded — imports @gruenerator/voice (web-only). The text
+// preparation is pure and shared, so both platforms read the same words.
+export { stripForSpeech } from './lib/speechText';
+
+// Day-separator labels. Pure calendar logic (no React, no DOM) so mobile draws
+// the same rule web does — "Heute"/"Gestern"/date, and only where the calendar
+// day actually changes — instead of re-deriving it and drifting.
+export {
+  buildDaySeparatorLabels,
+  dayLabel,
+  type DatedEntry,
+} from './components/message-parts/messageTimestampLabels';
 
 // Citation Utils
 export { mapRawCitationsToChat, resolveCitations } from './lib/citationUtils';
 
-// Full-text loader for citation detail views. RN-safe (only react +
+// Citation context for detail views. RN-safe (only react +
 // useChatConfigStore.fetch, which mobile configures via configureMobileChat) —
-// the same hook web uses, so the source fetch stays shared, not duplicated.
-export { useFetchFullText, type FetchFullTextFn } from './context/CitationContext';
+// the same module web uses, so the source fetch stays shared, not duplicated.
+export {
+  CitationProvider,
+  useCitations,
+  useCitationContext,
+  useFetchFullText,
+  type CitationContextValue,
+  type FetchFullTextFn,
+} from './context/CitationContext';
 
 // SSE Parsing
 export { parseSSELine, type SSECurrentEvent, type SSEParseResult } from './lib/sseParser';
 
 // Narration view-logic + label pacing (shared web + mobile)
-export { selectNarration, type PartLike } from './lib/narrationView';
+export { selectNarration, selectApprovalLabels, type PartLike } from './lib/narrationView';
 export { usePacedLabel } from './hooks/usePacedLabel';
 
 // The streaming status line's two decisions — which element, which sentence.
@@ -220,7 +372,12 @@ export {
 // Contiguous tool-call runs. Web gets the boundaries from assistant-ui's
 // ToolGroup slot; @assistant-ui/react-native has none, so mobile derives them
 // here and both then feed the same computeToolGroupView.
-export { selectToolRun, type ToolRunView } from './lib/toolRunGrouping';
+export {
+  chatPartGroupBy,
+  selectToolRunState,
+  toolRunView,
+  type GroupablePart,
+} from './lib/toolRunGrouping';
 export { type ToolGroupView, type ToolGroupMode } from './lib/narrationView';
 
 // Which tool calls live in the shimmering status line instead of drawing a card.
@@ -230,8 +387,10 @@ export {
   selectReasoningText,
   selectSearchSources,
   selectSearchStatusLabel,
+  selectStepAfterText,
   type StatusPartLike,
 } from './lib/toolStatusLine';
+export { selectRunActivity, type RunActivityView } from './lib/runActivityView';
 
 // URL Utilities
 export { domainHue, domainInitial, extractDomain, getHostname } from './lib/urlUtils';
@@ -261,7 +420,13 @@ export {
   parsePressemitteilungExamples,
   pressemitteilungLvLabel,
   formatGermanDate,
+  getToolResultCount,
+  toolResultSummary,
+  toolOutcome,
+  toolErrorMessage,
   type ToolIconKey,
+  type ToolAccent,
+  type ToolOutcome,
   type ToolMeta,
   type ResearchCitation,
   type ResearchConfidence,
@@ -273,6 +438,33 @@ export {
   type PressemitteilungExample,
   type ParsedPressemitteilungExamples,
 } from './lib/toolResults';
+
+// Werkzeug-Freigabe: die plattformneutrale Hälfte. Web rendert sie als Karte,
+// Native als Karte im eigenen Idiom — beide lesen dieselben Optionen und
+// dieselben Beschriftungen, damit die Entscheidung überall gleich heisst.
+export {
+  REJECT_REASON_MAX_LENGTH,
+  REJECT_REASON_PLACEHOLDER,
+  TOOL_APPROVAL_OPTIONS,
+  approvalDecidedLabel,
+  isApprovalDecided,
+  type ToolApprovalOptionId,
+  type ToolApprovalState,
+} from './lib/toolApproval';
+
+// Freigabe-Karte für neue/geänderte Konnektor-Werkzeuge: Web rendert sie im
+// Toolkit, Native in ToolCallPart — beide aus denselben Texten und demselben POST.
+export {
+  TOOL_GRANT_OPTIONS,
+  TOOL_GRANT_TOOL_NAME,
+  answerToolGrant,
+  toolGrantResolvedLabel,
+  toolGrantSubtitle,
+  toolGrantTitle,
+  toolGrantTools,
+  type McpToolGrant,
+  type McpToolGrantScope,
+} from './lib/toolGrant';
 
 // Tool view-models & registry (platform-neutral; each platform maps kind → component)
 export {
@@ -300,16 +492,21 @@ export {
   type ToolRegistryEntry,
 } from './lib/toolRegistry';
 
-// SerializableCitation type (Zod-derived, JSON-safe — RN-safe as a type)
-export { type SerializableCitation } from './components/tool-ui/citation/schema';
+// Zod-derived, JSON-safe citation shape and its parser — RN-safe, no DOM.
+export {
+  safeParseSerializableCitation,
+  type SerializableCitation,
+} from './components/tool-ui/citation/schema';
 
 // Grünerator loading-icon geometry (shared shapes; each platform animates them)
 export * as grueneratorHomeIconGeometry from './components/icons/grueneratorHomeIconGeometry';
 
 // Lib
 export { chatSuggestions } from './lib/suggestions';
+export { resolveSkillIcon } from './lib/skillIcons';
 export {
   agentsList,
+  listedAgentsList,
   getDefaultAgent,
   getPinnedAgents,
   resolveAgentMention,
@@ -338,9 +535,15 @@ export {
   setMentionInstance,
   setMentionLocale,
   getMentionLocale,
+  setMentionLandesverbaende,
+  setScheduledTasksEnabled,
+  setHiddenSkillMentions,
   setCustomAgents,
   getCustomAgentMentionables,
   customAgentToMentionable,
+  setUserAgentMentionables,
+  getUserAgentMentionables,
+  userAgentToMentionable,
   setBoardMentionables,
   getBoardMentionables,
   boardToolMentionables,
@@ -355,6 +558,7 @@ export {
   type MentionableType,
   type MentionableCategory,
   type CustomAgentMentionable,
+  type UserAgentMentionable,
   type BoardMentionable,
   type DocMentionable,
 } from './lib/mentionables';
@@ -366,10 +570,23 @@ export {
   syncMcpServers,
   syncSheets,
   syncTextforms,
+  syncUserAgents,
   syncUserNotebooks,
   type MentionableFetch,
 } from './lib/mentionableSync';
-export { INTENT_TO_TOOL, DEEP_TOOL_MAP } from './lib/toolMappings';
+export {
+  splitRecipesByOrigin,
+  RECIPE_ORIGIN_SUBLABELS,
+  RECIPE_ORIGIN_SECTION_TITLES,
+  type RecipeOrigin,
+} from './lib/mentionSections';
+export {
+  INTENT_TO_TOOL,
+  DEEP_TOOL_MAP,
+  // Benennt Konnektor-Werkzeuge (`m<key>__<tool>`) lesbar; die
+  // Freigabe-Karten beider Plattformen brauchen denselben Namen.
+  formatNamespacedToolLabel,
+} from './lib/toolMappings';
 
 // Thread History Adapter (shared between drawer + provider on mobile)
 export {
@@ -387,9 +604,12 @@ export {
   registerDocumentSlug,
   buildDocumentMentionAttachment,
   buildCollabDocAttachment,
+  buildNotebookSourceAttachment,
+  NOTEBOOK_SOURCE_CONTENT_TYPE,
   resolveDocumentSlug,
   clearDocumentSlugs,
   documentToSlug,
+  splitByOrigin,
   type DocumentMention,
   type DocumentSourceType,
   type NotebookCollectionItem,

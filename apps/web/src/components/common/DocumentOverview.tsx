@@ -1,4 +1,4 @@
-import { getContractsClient } from '@gruenerator/shared/api';
+import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
   Input,
 } from '@gruenerator/ui';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { FaFileWord, FaFilePdf } from 'react-icons/fa6';
 import {
   HiOutlineTrash,
@@ -37,6 +37,7 @@ import {
   getSortValueFactory,
   normalizeRemoteResults,
   formatDate,
+  stripPageMarkerLines,
 } from '../utils/documentOverviewUtils';
 
 import BulkDeleteConfirmModal from './BulkDeleteConfirmModal';
@@ -45,6 +46,8 @@ import EnhancedSelect from './EnhancedSelect/EnhancedSelect';
 import { getActionItems } from './ItemActionBuilder';
 import SelectAllCheckbox from './SelectAllCheckbox';
 import Spinner from './Spinner';
+
+import type React from 'react';
 
 // Define default values outside component to prevent re-creation on every render.
 // Stable empty arrays matter for props used in effect dependency arrays (e.g.
@@ -516,7 +519,7 @@ const DocumentOverview = ({
     try {
       const res = await getContractsClient().documents.getContent({ params: { id: item.id } });
       if (res.status !== 200) {
-        throw new Error('Dokument-Inhalt konnte nicht geladen werden');
+        throw new ApiError(res.status, 'Dokument-Inhalt konnte nicht geladen werden');
       }
       const enhancedItem: DocumentItem = {
         ...item,
@@ -540,13 +543,13 @@ const DocumentOverview = ({
 
   const getDocumentContent = async (item: DocumentItem): Promise<string> => {
     const existing = item.markdown_content || item.full_content || item.ocr_text;
-    if (existing) return existing;
+    if (existing) return stripPageMarkerLines(existing);
 
     const res = await getContractsClient().documents.getContent({ params: { id: item.id } });
     if (res.status !== 200) {
-      throw new Error('Dokument-Inhalt konnte nicht geladen werden');
+      throw new ApiError(res.status, 'Dokument-Inhalt konnte nicht geladen werden');
     }
-    return res.body.data.ocr_text ?? '';
+    return stripPageMarkerLines(res.body.data.ocr_text ?? '');
   };
 
   const handleExportDOCX = async (item: DocumentItem) => {
@@ -634,6 +637,7 @@ const DocumentOverview = ({
                   if (e.key === 'Escape') handleTitleCancel();
                 }}
                 onClick={(e: React.MouseEvent) => e.stopPropagation()}
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- inline title edit opened by the user
                 autoFocus
               />
               <div className="flex gap-xs">
@@ -725,7 +729,7 @@ const DocumentOverview = ({
               )}
               {item.custom_prompt && (
                 <div className="mt-sm p-sm bg-grey-50 dark:bg-grey-800 rounded-lg border-l-[3px] border-l-primary-600 dark:border-l-primary-400">
-                  <strong className="block text-primary-600 text-[0.75rem] uppercase tracking-wide mb-xs">
+                  <strong className="block text-primary-600 dark:text-primary-400 text-[0.75rem] uppercase tracking-wide mb-xs">
                     Anweisungen:
                   </strong>
                   <p className="m-0 text-foreground text-sm leading-normal italic">

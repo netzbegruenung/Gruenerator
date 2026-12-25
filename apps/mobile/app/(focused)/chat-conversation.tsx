@@ -1,79 +1,148 @@
-import { useAui } from '@assistant-ui/react-native';
-import { useAgentStore } from '@gruenerator/chat';
+import { useAui, useAuiState } from '@assistant-ui/react-native';
+import { findRegistryAgent, getUserAgentMentionables, useFriendOpened } from '@gruenerator/chat';
 import {
   getSystemAgent,
   isAgentVisibleForPlatform,
   localizeAgent,
+  resolveAgentSlug,
+  type Agent,
 } from '@gruenerator/shared/agents';
-import { useAuth } from '@gruenerator/shared/hooks';
-import { useLocalSearchParams } from 'expo-router';
-import { useEffect, useMemo } from 'react';
-import { StyleSheet, View, useColorScheme } from 'react-native';
+import { usePublicUserAgents, useUserAgents } from '@gruenerator/shared/grueneratoren';
+import { useAuth, useFriends } from '@gruenerator/shared/hooks';
+import { Redirect, useIsFocused, useLocalSearchParams } from 'expo-router';
+import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
+import { AppState, useColorScheme } from 'react-native';
 
 import { AssistantThread, type ThreadWelcome } from '../../components/chat';
-import { MeshSurface } from '../../components/common/MeshSurface';
+import { ChatBackdrop } from '../../components/chat/ChatBackdrop';
+import { InitialTurnSender } from '../../components/chat/InitialTurnSender';
 import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
-import { useUserAgents } from '../../hooks/agents/useUserAgents';
+import { VOICE_DOCK_INSET, VoiceCallBar, VoiceCallOverlay } from '../../components/voice/VoiceCall';
+import { WaveformIcon } from '../../components/voice/WaveformIcon';
+import { useChatAgentSelection } from '../../hooks/useChatAgentSelection';
+import { useLinkedThreadId } from '../../hooks/useLinkedThreadId';
 import { MobileChatProvider } from '../../providers/MobileChatProvider';
-import { usePendingAttachmentStore } from '../../stores/pendingAttachmentStore';
-import { lightTheme, darkTheme, typeScale } from '../../theme';
-import { COMPOSER_GLOW, COMPOSER_GLOW_HEIGHT } from '../../theme/chatBackgrounds';
+import { runProjectChatHandoff } from '../../services/projectChatThread';
+import { lightTheme, darkTheme } from '../../theme';
+import { routeWithParams } from '../../types/routes';
 
-const AT_DEFAULT_NOTEBOOK_ID = 'oesterreich-notebook';
-
-/**
- * Drains anything the start screen queued (a file or a document reference picked
- * before this thread existed), then sends the message it was opened with.
- *
- * One component for both because the order matters: `addAttachment` is async,
- * and a send that fires first would leave the attachment behind on a thread the
- * user has already moved past.
- */
-function InitialTurnSender({ message }: { message: string }) {
-  const aui = useAui();
-
-  useEffect(() => {
-    void (async () => {
-      for (const attachment of usePendingAttachmentStore.getState().drain()) {
-        await aui.composer().addAttachment(attachment);
-      }
-      if (message) {
-        aui.composer().setText(message);
-        aui.composer().send();
-      }
-    })();
-    // Only run once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  return null;
-}
+import type { Theme } from '../../theme/colors';
 
 // Pre-fills the composer without sending (e.g. a `/skill ` or `@tool ` mention
 // dropped in from the drawer), so the user can keep typing before submitting.
 function ComposerPrefiller({ text }: { text: string }) {
   const aui = useAui();
 
+  const prefill = useEffectEvent(() => {
+    if (text) aui.composer.setText(text);
+  });
+
   useEffect(() => {
-    if (text) {
-      aui.composer().setText(text);
-    }
-    // Only run once on mount
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    prefill();
   }, []);
 
   return null;
 }
 
+/**
+ * The chat with its voice call: the call button sits beside Send whenever the
+ * runtime offers a call, and a running call lays its blob over this very chat
+ * and takes the composer's place — there is no second screen to come back from.
+ */
+function ConversationThread({
+  theme,
+  welcome,
+  startInCall,
+}: {
+  theme: Theme;
+  welcome: ThreadWelcome | undefined;
+  startInCall: boolean;
+}) {
+  const canCall = useAuiState((s) => s.thread.capabilities.voice);
+  const [inCall, setInCall] = useState(startInCall);
+  const startCall = useCallback(() => setInCall(true), []);
+  const endCall = useCallback(() => setInCall(false), []);
+  const callAccessory = useMemo(
+    () => ({
+      icon: WaveformIcon,
+      onPress: startCall,
+      accessibilityLabel: 'Sprachgespräch starten',
+    }),
+    [startCall]
+  );
+  const calling = canCall && inCall;
+
+  return (
+    <AssistantThread
+      theme={theme}
+      welcome={welcome}
+      transparent
+      {...(canCall && { composerAccessory: callAccessory, composerAccessoryBesideAction: true })}
+      listOverlay={calling ? <VoiceCallOverlay /> : null}
+      dock={calling ? <VoiceCallBar onEnd={endCall} /> : null}
+      listBottomInset={calling ? VOICE_DOCK_INSET : 0}
+      followLatest={calling}
+    />
+  );
+}
+
+/** A friend chat on screen counts as opened: app in front and this screen focused. */
+function useMarkFriendOpened(threadId: string | null) {
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  const friend = useFriends().data?.find((f) => f.threadId !== null && f.threadId === threadId);
+  useFriendOpened(friend?.id ?? null, focused && active);
+}
+
+type ChatConversationParams = {
+  threadId: string;
+  initialMessage?: string;
+  /** @deprecated Notebook questions open the notebook chat; kept so older
+   *  links still land there instead of in an agent chat. */
+  notebookId?: string;
+  agentId?: string;
+  initialComposerText?: string;
+  /** `1` opens the chat in a voice call (the start page's call button). */
+  voice?: string;
+  /** New chat filed in this Projekt (the Projekt page's composer). */
+  groupId?: string;
+  /** `1`: a team chat — every member of the Projekt may write in it. */
+  teamShared?: string;
+  /** Unique per start from the Projekt page: a remount must not start it twice. */
+  handoff?: string;
+};
+
 export default function ChatConversationScreen() {
-  const { threadId, initialMessage, notebookId, agentId, initialComposerText } =
-    useLocalSearchParams<{
-      threadId: string;
-      initialMessage?: string;
-      notebookId?: string;
-      agentId?: string;
-      initialComposerText?: string;
-    }>();
+  const params = useLocalSearchParams<ChatConversationParams>();
+  if (params.notebookId && !params.agentId) {
+    return (
+      <Redirect
+        href={routeWithParams('/notebook/[id]/chat', {
+          id: params.notebookId,
+          ...(params.threadId && params.threadId !== 'new' && { threadId: params.threadId }),
+          ...(params.initialMessage && { initialMessage: params.initialMessage }),
+        })}
+        withAnchor
+      />
+    );
+  }
+  return <ChatConversation {...params} />;
+}
+
+function ChatConversation({
+  threadId,
+  initialMessage,
+  agentId,
+  initialComposerText,
+  voice,
+  groupId,
+  teamShared,
+  handoff,
+}: ChatConversationParams) {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
   const { locale } = useAuth();
@@ -88,16 +157,21 @@ export default function ChatConversationScreen() {
   // must name the agent the chat actually runs, not the one the link asked for.
   const resolvedAgentId = useMemo(() => {
     if (!agentId) return null;
-    const linked = getSystemAgent(agentId);
+    // The Marktplatz and web links name an agent by its URL slug (`presse`);
+    // the registry, the header and the request need its identifier.
+    const canonical = resolveAgentSlug(agentId);
+    const linked = getSystemAgent(canonical);
     return linked && !isAgentVisibleForPlatform(linked, 'mobile')
       ? 'gruenerator-universal'
-      : agentId;
+      : canonical;
   }, [agentId]);
 
-  // Only user agents need this list; a system agent resolves from the bundled
+  // Only user agents need these lists; a system agent resolves from the bundled
   // registry with no request at all.
   const isSystemAgent = Boolean(resolvedAgentId && getSystemAgent(resolvedAgentId));
-  const { data: userAgents = [] } = useUserAgents(Boolean(resolvedAgentId) && !isSystemAgent);
+  const needsUserAgents = Boolean(resolvedAgentId) && !isSystemAgent;
+  const { data: userAgents = [] } = useUserAgents(needsUserAgents);
+  const { data: publicAgents = [] } = usePublicUserAgents(needsUserAgents);
 
   /**
    * Who the user is talking to, for the header and the empty state.
@@ -106,13 +180,26 @@ export default function ChatConversationScreen() {
    * matter which Grünerator was selected — the choice was invisible the moment
    * it was made, and the agent's own opening question went unused.
    */
-  const activeAgent = useMemo(() => {
+  const activeAgent = useMemo((): Pick<
+    Agent,
+    'title' | 'description' | 'welcomeQuestion' | 'openingQuestions'
+  > | null => {
     if (!resolvedAgentId) return null;
     const system = getSystemAgent(resolvedAgentId);
     if (system) return localizeAgent(system, locale ?? 'de-DE');
     // User agents carry no locale variants — they are written by their owner.
-    return userAgents.find((a) => a.identifier === resolvedAgentId) ?? null;
-  }, [resolvedAgentId, locale, userAgents]);
+    // Own first: an identifier names the caller's own agent, a colleague's
+    // public one arrives as its row uuid.
+    const userAgent = findRegistryAgent([...userAgents, ...publicAgents], resolvedAgentId);
+    if (userAgent) return userAgent;
+    // A colleague's agent shared into a project (opened by uuid from the project
+    // feed) is only in the mention catalogue `useMentionablesSync` fills: it
+    // names itself, but carries no opening questions.
+    const shared = getUserAgentMentionables().find((m) => m.identifier === resolvedAgentId);
+    return shared
+      ? { title: shared.title, description: shared.description, openingQuestions: [] }
+      : null;
+  }, [resolvedAgentId, locale, userAgents, publicAgents]);
 
   const welcome: ThreadWelcome | undefined = activeAgent
     ? {
@@ -122,92 +209,41 @@ export default function ChatConversationScreen() {
       }
     : undefined;
 
-  // Mirror web's ChatPage: the route param is the source of truth, this screen
-  // writes the global agent store (which `useMobileChatRuntime` reads to build
-  // the request). When an agent is selected, auto-pair its FIRST bound notebook
-  // into the composer chip the same way web does — the agent's own
-  // `defaultNotebookIds[0]`, else the Österreich notebook for AT users. The
-  // agent's full notebook set scopes search server-side regardless. An explicit
-  // `notebookId` param (notebook picker) takes the simple path.
-  useEffect(() => {
-    const store = useAgentStore.getState();
-    if (resolvedAgentId) {
-      store.setSelectedAgent(resolvedAgentId);
-      const defaultNotebookId = getSystemAgent(resolvedAgentId)?.defaultNotebookIds?.[0];
-      if (defaultNotebookId) {
-        store.setSelectedNotebook(defaultNotebookId);
-      } else if (locale === 'de-AT') {
-        store.setSelectedNotebook(AT_DEFAULT_NOTEBOOK_ID);
-      }
-    } else if (notebookId) {
-      // Entering from a notebook → run the specialized notebook RAG (citations +
-      // sources), not the general agent chat. Switch to notebook mode so the
-      // runtime hits /notebook/stream scoped to this notebook's collections.
-      store.setSelectedNotebook(notebookId);
-      store.setThreadMode('notebook');
-    }
-    return () => {
-      const store = useAgentStore.getState();
-      store.setSelectedNotebook('gruenerator-notebook');
-      store.setThreadMode('chat');
-    };
-  }, [notebookId, resolvedAgentId, locale]);
+  useChatAgentSelection(resolvedAgentId, locale);
 
   const isNewChat = threadId === 'new';
+  // Links carry a slug (Tagesbriefing, Meldungen); the history needs the row id.
+  const linkedThreadId = useLinkedThreadId(isNewChat ? null : threadId);
+  useMarkFriendOpened(linkedThreadId ?? null);
 
   return (
     // The same chrome as every tab — drawer button, centred title, profile menu —
-    // instead of a header of the chat's own. Vanilla, not the tab's sunrise: the
-    // gold glow read as yellow behind a wall of message bubbles.
+    // instead of a header of the chat's own.
     <ScreenScaffold
       title={activeAgent?.title ?? 'Chat'}
-      backdrop={
-        <>
-          <View
-            pointerEvents="none"
-            style={[
-              StyleSheet.absoluteFill,
-              { backgroundColor: colorScheme === 'dark' ? theme.background : CHAT_VANILLA },
-            ]}
-          />
-          <MeshSurface
-            mesh={COMPOSER_GLOW}
-            id="composer-glow"
-            style={styles.composerGlow}
-            followsKeyboard
-            hideInDark
-          />
-        </>
-      }
+      backdrop={<ChatBackdrop />}
       // No "+" and no profile menu: both are a tap away in the drawer, and the
       // bar is needed for the agent's name — they run to 45 characters.
       headerRight={null}
     >
-      <MobileChatProvider threadId={isNewChat ? null : threadId}>
-        <AssistantThread theme={theme} welcome={welcome} transparent />
-        {isNewChat && <InitialTurnSender message={initialMessage ?? ''} />}
-        {isNewChat && initialComposerText && <ComposerPrefiller text={initialComposerText} />}
-      </MobileChatProvider>
+      {linkedThreadId !== undefined && (
+        <MobileChatProvider threadId={linkedThreadId}>
+          <ConversationThread theme={theme} welcome={welcome} startInCall={voice === '1'} />
+          {isNewChat && (
+            <InitialTurnSender
+              message={initialMessage ?? ''}
+              {...(groupId && {
+                beforeSend: () =>
+                  runProjectChatHandoff(`${groupId}:${handoff ?? ''}`, {
+                    groupId,
+                    teamShared: teamShared === '1',
+                  }),
+              })}
+            />
+          )}
+          {isNewChat && initialComposerText && <ComposerPrefiller text={initialComposerText} />}
+        </MobileChatProvider>
+      )}
     </ScreenScaffold>
   );
 }
-
-/** The sunrise's cream base without its gold glow — the chat page tint. */
-const CHAT_VANILLA = '#FEFCF5';
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-  },
-  // Bottom-anchored band rather than the whole screen: the glow belongs to the
-  // composer, and behind a wall of message bubbles the same colour costs
-  // legibility. A `StyleSheet` entry and not an inline object — `MeshSurface` is
-  // memoized, and a fresh object each render would defeat that.
-  composerGlow: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    height: typeScale(COMPOSER_GLOW_HEIGHT),
-  },
-});

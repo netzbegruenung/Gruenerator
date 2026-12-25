@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
+  "sideEffects": false,
   "main": "./dist/index.js",
   "types": "./src/index.ts",
   "exports": {
@@ -23,37 +24,92 @@
       "types": "./src/richtext/slideBody.ts",
       "import": "./dist/richtext/slideBody.js",
       "default": "./dist/richtext/slideBody.js"
+    },
+    "./presentations-ops": {
+      "development": "./src/richtext/presentationDoc.ts",
+      "types": "./src/richtext/presentationDoc.ts",
+      "import": "./dist/richtext/presentationDoc.js",
+      "default": "./dist/richtext/presentationDoc.js"
+    },
+    "./site-markdown": {
+      "development": "./src/richtext/siteMarkdown.ts",
+      "types": "./src/richtext/siteMarkdown.ts",
+      "import": "./dist/richtext/siteMarkdown.js",
+      "default": "./dist/richtext/siteMarkdown.js"
+    },
+    "./site-ydoc": {
+      "development": "./src/richtext/siteDoc.ts",
+      "types": "./src/richtext/siteDoc.ts",
+      "import": "./dist/richtext/siteDoc.js",
+      "default": "./dist/richtext/siteDoc.js"
+    },
+    "./brand": {
+      "development": "./src/brand/grueneBrand.ts",
+      "types": "./src/brand/grueneBrand.ts",
+      "import": "./dist/brand/grueneBrand.js",
+      "default": "./dist/brand/grueneBrand.js"
+    },
+    "./collab-auth": {
+      "development": "./src/collabAuth.ts",
+      "types": "./src/collabAuth.ts",
+      "import": "./dist/collabAuth.js",
+      "default": "./dist/collabAuth.js"
+    },
+    "./canvas-host-keys": {
+      "development": "./src/canvasHostKeys.ts",
+      "types": "./src/canvasHostKeys.ts",
+      "import": "./dist/canvasHostKeys.js",
+      "default": "./dist/canvasHostKeys.js"
+    },
+    "./pdf-editor-ydoc": {
+      "development": "./src/pdfEditorYdoc.ts",
+      "types": "./src/pdfEditorYdoc.ts",
+      "import": "./dist/pdfEditorYdoc.js",
+      "default": "./dist/pdfEditorYdoc.js"
+    },
+    "./slides": {
+      "development": "./src/slides/index.ts",
+      "types": "./src/slides/index.ts",
+      "import": "./dist/slides/index.js",
+      "default": "./dist/slides/index.js"
     }
   },
   "scripts": {
-    "build": "tsc --project tsconfig.json",
+    "build": "tsc --project tsconfig.build.json",
     "typecheck": "tsc --noEmit",
+    "test": "vitest run",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"
   },
   "dependencies": {
+    "@ggraphic/core": "0.1.0-alpha.9",
+    "@ggraphic/schema": "0.1.0-alpha.7",
     "@gruenerator/core": "workspace:*",
-    "@tiptap/core": "3.29.0",
-    "@tiptap/extension-bold": "3.29.0",
-    "@tiptap/extension-document": "3.29.0",
-    "@tiptap/extension-hard-break": "3.29.0",
-    "@tiptap/extension-heading": "3.29.0",
-    "@tiptap/extension-italic": "3.29.0",
-    "@tiptap/extension-list": "3.29.0",
-    "@tiptap/extension-paragraph": "3.29.0",
-    "@tiptap/extension-text": "3.29.0",
-    "@tiptap/extension-underline": "3.29.0",
-    "@tiptap/pm": "3.29.0",
-    "@tiptap/static-renderer": "3.29.0",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/extension-bold": "^3.35.3",
+    "@tiptap/extension-document": "^3.35.3",
+    "@tiptap/extension-hard-break": "^3.35.3",
+    "@tiptap/extension-heading": "^3.35.3",
+    "@tiptap/extension-image": "^3.35.3",
+    "@tiptap/extension-italic": "^3.35.3",
+    "@tiptap/extension-link": "^3.35.3",
+    "@tiptap/extension-list": "^3.35.3",
+    "@tiptap/extension-paragraph": "^3.35.3",
+    "@tiptap/extension-table": "^3.35.3",
+    "@tiptap/extension-text": "^3.35.3",
+    "@tiptap/extension-underline": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/static-renderer": "^3.35.3",
     "@ts-rest/core": "^3.52.1",
-    "marked": "^18.0.7",
+    "marked": "^18.4.2",
     "y-prosemirror": "^1.3.7",
-    "yjs": "^13.6.31",
-    "zod": "^3.25.76"
+    "yjs": "^13.6.33",
+    "zod": "^4.6.6"
   },
   "devDependencies": {
     "@gruenerator/eslint-config": "workspace:*",
     "eslint": "^9.39.5",
-    "typescript": "^6.0.3"
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   }
 }

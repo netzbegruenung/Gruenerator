@@ -1,7 +1,21 @@
 import { describe, it, expect, vi } from 'vitest';
 
+/**
+ * Der Klassifikator ruft das Modell über `executeProvider` — nicht mehr über
+ * einen `aiClient` im Zustand. Die Attrappe muss deshalb an dieser Tür stehen;
+ * eine im Zustand hinterlegte wäre eine, die nichts abfängt: der echte Provider
+ * würde versucht, am fehlenden API-Key scheitern und die Entscheidung in eine
+ * heuristische Stufe zurückfallen lassen — grün gemeldet, nichts geprüft.
+ *
+ * `keine` heisst bei jedem der kleinen Auflöser „ich entscheide hier nichts".
+ */
+const executeProvider = vi.fn(async (..._args: unknown[]) => ({ content: 'keine' }));
+vi.mock('../../../../services/ai/execution/index.js', () => ({
+  executeProvider: (...args: unknown[]) => executeProvider(...args),
+}));
+
 import { isAmbiguousGraphicRequest } from './classifierHeuristics.js';
-import { classifierNode } from './classifierNode.js';
+const { classifierNode } = await import('./classifierNode.js');
 
 import type { ChatGraphState, SearchIntent } from '../types.js';
 
@@ -30,23 +44,12 @@ const STUB_AGENT_CONFIG = {
   isSystemDefault: true,
 };
 
-/** The LLM tier must never be reached by these cases — a call means the
- *  deterministic gate missed, which is itself the failure. */
-function makeWorkerPool() {
-  return {
-    processRequest: vi.fn(async () => ({
-      content: JSON.stringify({ intent: 'direct', reasoning: 'stub', searchQuery: null }),
-    })),
-  };
-}
-
 function buildState(userMessage: string, overrides: Partial<ChatGraphState> = {}): ChatGraphState {
   return {
     messages: [{ role: 'user' as const, content: userMessage }],
     threadId: null,
     agentConfig: STUB_AGENT_CONFIG,
     enabledTools: { search: true, web: true, image: true, sharepic: true },
-    aiWorkerPool: makeWorkerPool(),
     userLocale: 'de-DE',
     attachmentContext: null,
     imageAttachments: [],
@@ -98,6 +101,16 @@ describe('isAmbiguousGraphicRequest', () => {
     expect(isAmbiguousGraphicRequest('Sie schrieb: „Erstell eine Grafik dazu"')).toBe(false);
   });
 
+  it('reads "Kacheln" in a deck order as the deck template', () => {
+    for (const t of [
+      'Erstelle eine Präsentation mit 4 Folien zum Klimaschutz, als Kacheln',
+      'Mach mir einen Foliensatz zur Verkehrswende in Kacheln',
+      'Erstelle Slides zum Radverkehr im Kachel-Stil',
+    ]) {
+      expect(isAmbiguousGraphicRequest(t), t).toBe(false);
+    }
+  });
+
   it('needs a creation ask, not a passing mention', () => {
     expect(isAmbiguousGraphicRequest('In der Grafik sieht man den Rückgang deutlich')).toBe(false);
   });
@@ -129,9 +142,28 @@ describe('classifierNode — Rückfrage statt Raten bei "Grafik"', () => {
   it('does not interrupt with an image attached — that is an edit', async () => {
     const result = await classifierNode(
       buildState('Mach eine Grafik daraus', {
-        imageAttachments: [{ mimeType: 'image/png', data: 'x' }],
-      } as Partial<ChatGraphState>)
+        imageAttachments: [{ name: 'bild.png', type: 'image/png', data: 'x' }],
+      })
     );
     expect(result.needsClarification).not.toBe(true);
+  });
+});
+
+// Beta-Audit 30.09.2026: der Tippfehler-Fänger lieferte `image@0.65` auf das
+// Nomen allein, und fiel der Generierungs-Auflöser aus, blieb das Residual dabei.
+describe('classifierNode — ein erwähntes Bild-Nomen ohne Auftrag', () => {
+  it.each([
+    'Die Grafik im Bericht zeigt einen Anstieg – was bedeutet das?',
+    'Die Grafik aus dem letzten Bericht gefällt mir sehr.',
+  ])('bleibt kein Bild, auch wenn der Auflöser ausfällt: %s', async (text) => {
+    executeProvider.mockImplementation(async () => {
+      throw new Error('timeout');
+    });
+    try {
+      const result = await classifierNode(buildState(text));
+      expect(result.intent).not.toBe('image');
+    } finally {
+      executeProvider.mockImplementation(async () => ({ content: 'keine' }));
+    }
   });
 });

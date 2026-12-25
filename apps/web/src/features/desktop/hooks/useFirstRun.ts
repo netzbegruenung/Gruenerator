@@ -1,14 +1,12 @@
 import { useState, useEffect, useCallback } from 'react';
 
 const FIRST_RUN_CONFIG = {
-  REQUIRE_LOGIN: false,
   STORAGE_KEY: 'gruenerator_desktop_first_run_completed',
   VERSION_KEY: 'gruenerator_desktop_version',
 };
 
 interface UseFirstRunReturn {
   isFirstRun: boolean;
-  requireLogin: boolean;
   completeFirstRun: () => void;
   resetFirstRun: () => void;
 }
@@ -40,12 +38,6 @@ export function useFirstRun(): UseFirstRunReturn {
     localStorage.setItem(FIRST_RUN_CONFIG.STORAGE_KEY, 'true');
     localStorage.setItem(FIRST_RUN_CONFIG.VERSION_KEY, '1.0.0');
     setIsFirstRun(false);
-
-    if (typeof window !== 'undefined' && '__TAURI__' in window) {
-      void import('@tauri-apps/api/core').then(({ invoke }) => {
-        invoke('close_splashscreen').catch(console.error);
-      });
-    }
   }, []);
 
   const resetFirstRun = useCallback(() => {
@@ -56,7 +48,6 @@ export function useFirstRun(): UseFirstRunReturn {
 
   return {
     isFirstRun,
-    requireLogin: FIRST_RUN_CONFIG.REQUIRE_LOGIN,
     completeFirstRun,
     resetFirstRun,
   };

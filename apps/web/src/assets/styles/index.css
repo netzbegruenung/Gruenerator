@@ -41,7 +41,10 @@
 @import url('./pages/Impressum_datenschutz.css') layer(legacy);
 
 /* ── Full Tailwind (preflight + base + utilities) ── */
-@import "tailwindcss";
+@import 'tailwindcss';
+/* animate-in/-out, fade/zoom/slide-*, accordion-/collapsible-down: the
+   enter/exit utilities the Radix primitives in packages/ui are written against. */
+@import 'tw-animate-css';
 
 /* Override Tailwind's dark: variant to use the site's data-theme attribute
    instead of prefers-color-scheme (OS-level). This ensures dark: utilities
@@ -76,7 +79,7 @@
 }
 
 /* ── Chat package component styles (merges into Tailwind's components layer) ── */
-@import "../../../../../packages/chat/src/styles/chat-embedded.css" layer(components);
+@import '../../../../../packages/chat/src/styles/chat-embedded.css' layer(components);
 
 /* ── Docs package default variables + BlockNote theme overrides ──
    Imported into layer(legacy) so its :where(:root) defaults don't
@@ -84,13 +87,23 @@
    layer(legacy) regardless of selector specificity. BlockNote
    component-level overrides still work because they target specific
    .bn-* selectors with higher specificity than the :where() defaults. */
-@import "../../../../../packages/docs/src/styles/docs.css" layer(legacy);
+@import '../../../../../packages/docs/src/styles/docs.css' layer(legacy);
 
 /*
  * Source paths for Tailwind class detection
  */
 @source "../../**/*.{js,ts,jsx,tsx}";
 @source "../../../../../packages/chat/src/**/*.{js,ts,jsx,tsx}";
+
+/*
+ * Streamdown ships Tailwind utility classes in its dist (built-in controls,
+ * code and table chrome). Tailwind v4 does not scan node_modules, so register
+ * the hoisted (node-linker=hoisted) workspace-root copies explicitly — without
+ * these any Streamdown chrome renders unstyled. Only installed plugins need a
+ * line.
+ */
+@source "../../../../../node_modules/streamdown/dist/*.js";
+@source "../../../../../node_modules/@streamdown/math/dist/*.js";
 @source "../../../../../packages/ui/src/**/*.{js,ts,jsx,tsx}";
 @source "../../../../../packages/docs/src/**/*.{js,ts,jsx,tsx}";
 @source "../../../../../packages/slides/src/**/*.{js,ts,jsx,tsx}";
@@ -98,8 +111,10 @@
 @source "../../../../../packages/wolke/src/**/*.{js,ts,jsx,tsx}";
 @source "../../../../../packages/collab/src/**/*.{js,ts,jsx,tsx}";
 @source "../../../../../packages/canvas-editor/src/**/*.{js,ts,jsx,tsx}";
+@source "../../../../../node_modules/@ggraphic/editor/dist/**/*.js";
+@source "../../../../../node_modules/@ggraphic/editor-chrome/dist/**/*.js";
 @source "../../../../../packages/sites/src/**/*.{js,ts,jsx,tsx}";
-@source "../../../../../packages/sites-design/src/**/*.{js,ts,jsx,tsx}";
+@source "../../../../../packages/shared/src/media-library/ui/**/*.{js,ts,jsx,tsx}";
 
 /* BlockNote ships shadcn components with raw Tailwind classes (e.g. w-[300px] on
    the FloatingComposer card). They aren't precompiled into @blocknote/shadcn/style.css,
@@ -124,7 +139,9 @@
     color: var(--background-color);
     pointer-events: none;
     opacity: 0;
-    transition: opacity 0.15s, transform 0.15s;
+    transition:
+      opacity 0.15s,
+      transform 0.15s;
     z-index: 50;
     /* Default: bottom */
     bottom: -2rem;
@@ -259,6 +276,8 @@
   /* Canva-Layout Editor Surfaces (sand palette) */
   --color-editor-bg: var(--editor-bg);
   --color-editor-canvas-bg: var(--editor-canvas-bg);
+  --color-editor-board-ground: var(--editor-board-ground);
+  --color-editor-board-grid: var(--editor-board-grid);
   --color-editor-surface: var(--editor-surface);
   --color-editor-surface-hover: var(--editor-surface-hover);
   --color-editor-inset: var(--editor-inset);
@@ -275,7 +294,22 @@
   --color-editor-accent: var(--editor-accent);
   --color-editor-active-fg: var(--editor-active-fg);
   --color-editor-active-bg: var(--editor-active-bg);
+  --color-editor-switch-off: var(--editor-switch-off);
+  --color-editor-switch-thumb-on: var(--editor-switch-thumb-on);
+  --color-editor-switch-thumb-off: var(--editor-switch-thumb-off);
   --color-editor-active-soft: var(--editor-active-soft);
+  --color-editor-stack-back: var(--editor-stack-back);
+  --color-editor-stack-mid: var(--editor-stack-mid);
+  --color-editor-secondary-fg: var(--editor-secondary-fg);
+  --color-editor-danger-fg: var(--editor-danger-fg);
+  --color-editor-danger-bg: var(--editor-danger-bg);
+  --color-editor-primary-preview: var(--editor-primary-preview);
+  --color-editor-control-border: var(--editor-control-border);
+  --color-editor-control-bg: var(--editor-control-bg);
+  --color-editor-control-bg-hover: var(--editor-control-bg-hover);
+  --color-editor-icon-button-bg: var(--editor-icon-button-bg);
+  --color-editor-icon-button-bg-hover: var(--editor-icon-button-bg-hover);
+  --color-editor-icon-button-fg: var(--editor-icon-button-fg);
 
   /* Spacing System */
   --spacing-xxs: var(--spacing-xxsmall);
@@ -301,12 +335,14 @@
   --max-width-xl: 36rem;
   --max-width-2xl: 42rem;
 
-  /* Shadows — inlined to avoid circular var() references */
+  /* Shadows. The theme layer beats `legacy`, and Tailwind inlines these values into
+     the `shadow-*` utilities, so only the colour can follow the theme: light and dark
+     values are `--shadow-*-color` in variables.css. */
   --shadow-xs: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
-  --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
-  --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-  --shadow-lg: 0 6px 16px rgba(0, 0, 0, 0.12);
-  --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.15);
+  --shadow-sm: 0 2px 8px var(--shadow-sm-color);
+  --shadow-md: 0 4px 12px var(--shadow-md-color);
+  --shadow-lg: 0 6px 16px var(--shadow-lg-color);
+  --shadow-xl: 0 8px 24px var(--shadow-xl-color);
 
   /* Card Shadows */
   --shadow-card-subtle: var(--card-shadow-subtle);
@@ -318,6 +354,14 @@
   --radius-sm: var(--card-border-radius-small);
   --radius-md: var(--card-border-radius-medium);
   --radius-lg: var(--card-border-radius-large);
+
+  /* Widget cards (`@gruenerator/ui` widget-card, overview-card, dialog-frame).
+     New names here also belong into `lib/cn.ts` of @gruenerator/ui and `utils/cn.ts`. */
+  --radius-widget: 24px;
+  --radius-control: 14px;
+  --text-widget: 15px;
+  --text-widget-title: 17px;
+  --font-body: 'PT Sans', Arial, sans-serif;
 
   /* Layout Dimensions */
   --spacing-header: var(--header-height);
@@ -434,6 +478,11 @@
   /* Canvas Editor Layout */
   --image-studio-tab-bar-width: 76px;
   --mobile-tab-bar-height: 60px;
+  /* Desktop-rail width of the open SidebarPanel, in px. 0 when closed/mobile —
+     see SidebarPanel.tsx, which sets/clears this on document.documentElement.
+     Twin of the same line in packages/canvas-editor/src/styles/tailwind-input.css;
+     the two bundles compile separately, so both need it. */
+  --canvas-panel-width: 0px;
 
   /* Custom Breakpoints (xl: 1280px is Tailwind default) */
   --breakpoint-canvas-mobile: 900px;
@@ -469,100 +518,252 @@
   --color-destructive-foreground: var(--color-destructive-foreground-val);
   --color-input: var(--color-input-val);
   --color-ring: var(--color-ring-val);
+  /* Streamdown draws its code-block container on `bg-sidebar` (shadcn surface). */
+  --color-sidebar: var(--color-background-secondary);
 }
 
 /* ── Keyframe animations for BaseForm components ── */
 @keyframes streaming-pulse {
-  0%, 100% { opacity: 0.4; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1); }
+  0%,
+  100% {
+    opacity: 0.4;
+    transform: scale(0.8);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes streaming-cursor-blink {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0; }
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0;
+  }
 }
 
 @keyframes bounce-gentle {
-  from { transform: translateY(0); }
-  to { transform: translateY(-8px); }
+  from {
+    transform: translateY(0);
+  }
+  to {
+    transform: translateY(-8px);
+  }
 }
 
 @keyframes spin-slow {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes breathe {
-  0%, 100% { transform: scale(1); }
-  50% { transform: scale(1.08); }
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.08);
+  }
 }
 
 @keyframes ripple {
-  0%, 100% { transform: translate(-50%, -50%) scale(1); }
-  50% { transform: translate(-50%, -50%) scale(0.9); }
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(0.9);
+  }
 }
 
 @keyframes equalizer {
-  0%, 100% { transform: scaleY(0.3); }
-  25% { transform: scaleY(1); }
-  50% { transform: scaleY(0.5); }
-  75% { transform: scaleY(0.8); }
+  0%,
+  100% {
+    transform: scaleY(0.3);
+  }
+  25% {
+    transform: scaleY(1);
+  }
+  50% {
+    transform: scaleY(0.5);
+  }
+  75% {
+    transform: scaleY(0.8);
+  }
 }
 
 /* ── Canvas Editor Keyframe Animations ── */
 
 @keyframes slideDownFade {
-  from { opacity: 0; transform: translateY(-8px) scale(0.96); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 @keyframes scaleIn {
-  from { opacity: 0; transform: scale(0.8); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 @keyframes expandWidth {
-  from { opacity: 0; transform: translateX(-10px); }
-  to { opacity: 1; transform: translateX(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
 }
 
 @keyframes canvas-slide {
-  0% { transform: translateX(-100%); }
-  100% { transform: translateX(400%); }
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(400%);
+  }
 }
 
 @keyframes canvas-pulse {
-  0%, 100% { opacity: 0.4; }
-  50% { opacity: 0.7; }
+  0%,
+  100% {
+    opacity: 0.4;
+  }
+  50% {
+    opacity: 0.7;
+  }
 }
 
 @keyframes auto-save-spin {
-  to { transform: rotate(360deg); }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 @keyframes auto-save-check-in {
-  from { opacity: 0; transform: scale(0.5); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.5);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+/* Elemente-Katalog: Einblenden beim Öffnen, je Kachel um 30 ms versetzt (max. 8 Kacheln, Index 0–7).
+   Zwilling von packages/canvas-editor/src/styles/tailwind-input.css — motionTwins.vitest.ts hält beide gleich. */
+@utility element-enter {
+  animation:
+    elementFade 0.2s var(--editor-ease-out) both,
+    elementRise 0.25s var(--editor-ease-out) both;
+  animation-delay: calc(min(var(--i, 0), 7) * 30ms);
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Elemente-Katalog: gestaffeltes Einblenden (Opazität und Lage getrennt getaktet) */
+@keyframes elementFade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes elementRise {
+  from {
+    transform: var(--enter-from, none);
+  }
 }
 
 @keyframes subsectionFadeIn {
-  from { opacity: 0; transform: translateY(4px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 @keyframes sidebar-hint-popup-in {
-  from { opacity: 0; transform: translateX(-50%) translateY(8px); }
-  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0);
+  }
 }
 
 @keyframes flyout-enter {
-  from { opacity: 0; transform: translateY(8px); }
-  to { opacity: 1; transform: translateY(0); }
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Reduced motion: these entrances keep their fade and drop the movement.
+   Zwilling von packages/canvas-editor/src/styles/tailwind-input.css. */
+@media (prefers-reduced-motion: reduce) {
+  @keyframes subsectionFadeIn {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes slideDownFade {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
+
+  @keyframes flyout-enter {
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
+  }
 }
 
 /* ── ProgressBar lightsaber glow animation ── */
 @keyframes lightsaber-glow {
-  0%, 100% {
+  0%,
+  100% {
     box-shadow:
       0 -2px 8px var(--primary),
       0 -4px 16px var(--primary),
@@ -580,55 +781,31 @@
 
 /* ── FilterPopover fade-in animation ── */
 @keyframes filterPopoverFadeIn {
-  from { opacity: 0; transform: translateY(-8px) scale(0.95); }
-  to { opacity: 1; transform: translateY(0) scale(1); }
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
 }
 
 /* ── SharepicShareModal fade-in animation ── */
 @keyframes sharepicModalFadeIn {
-  from { opacity: 0; transform: scale(0.95); }
-  to { opacity: 1; transform: scale(1); }
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
-/* ── MediaLibrary skeleton loading animation ── */
-@keyframes skeleton-loading {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
-}
-
-/* ── FirstRunWizard animations ── */
-@keyframes wizardFadeIn {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
-}
-
-@keyframes wizardFadeOut {
-  from { opacity: 1; transform: translateY(0); }
-  to { opacity: 0; transform: translateY(-20px); }
-}
-
-@keyframes logoFloat {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-8px); }
-}
-
-@keyframes checkmarkPop {
-  0% { transform: scale(0); opacity: 0; }
-  50% { transform: scale(1.2); }
-  100% { transform: scale(1); opacity: 1; }
-}
-
-@keyframes checkmarkDraw {
-  to { stroke-dashoffset: 0; }
-}
-
-/* ── ImageGallery animations ── */
-@keyframes galleryFadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
-}
-
-@keyframes galleryShimmer {
-  0% { background-position: 200% 0; }
-  100% { background-position: -200% 0; }
+/* Unlayered on purpose: must beat the launcher's `flex` utility.
+   Surfaces with a full-width bottom bar (mobile canvas editor) offer feedback
+   in their own menu — the floating launcher would cover their controls. */
+body:has([data-suppress-feedback-launcher]) .feedback-widget-fab {
+  display: none;
 }

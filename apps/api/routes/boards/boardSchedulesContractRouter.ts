@@ -19,6 +19,7 @@ import {
   redoRun,
   updateSchedule,
 } from '../../services/boards/boardScheduleService.js';
+import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { isConfigured as isApifyConfigured } from '../../services/monitor/ApifyService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -26,7 +27,7 @@ import { createLogger } from '../../utils/logger.js';
 
 import { checkBoardAccess } from './boardAccess.js';
 
-import type { AgentTaskStatus } from '../../database/schema/agentTasks.js';
+import type { AgentTask, AgentTaskStatus } from '../../database/schema/agentTasks.js';
 import type { Application } from 'express';
 
 const log = createLogger('boardSchedulesContract');
@@ -42,6 +43,7 @@ interface RunRow {
   status: AgentTaskStatus;
   result_document_id: string | null;
   error: string | null;
+  verdict: AgentTask['verdict'];
   created_at: Date;
   completed_at: Date | null;
 }
@@ -55,6 +57,7 @@ function toRunRecord(row: RunRow): BoardAgentRunRecord {
     status: row.status,
     resultDocumentId: row.result_document_id,
     error: row.error,
+    reviewHint: row.verdict?.ok === false ? (row.verdict.hint ?? null) : null,
     createdAt: row.created_at.toISOString(),
     completedAt: row.completed_at ? row.completed_at.toISOString() : null,
   };
@@ -96,7 +99,7 @@ export const boardSchedulesContractRouter = s.router(boardSchedulesContract, {
         boardId,
         cardId,
         userId,
-        localeRows[0]?.locale ?? 'de-DE',
+        localeRows[0]?.locale ?? extractLocaleFromRequest(args.req),
         args.body
       );
       return { status: 201 as const, body: schedule };
@@ -113,7 +116,7 @@ export const boardSchedulesContractRouter = s.router(boardSchedulesContract, {
       const { canEdit } = await checkBoardAccess(boardId, userId);
       if (!canEdit) return { status: 403 as const, body: { error: 'Kein Schreibzugriff' } };
 
-      const updated = await updateSchedule(boardId, scheduleId, args.body);
+      const updated = await updateSchedule(boardId, scheduleId, args.body, userId);
       if (!updated) return { status: 404 as const, body: { error: 'Zeitplan nicht gefunden' } };
       return { status: 200 as const, body: updated };
     } catch (error) {
@@ -145,7 +148,7 @@ export const boardSchedulesContractRouter = s.router(boardSchedulesContract, {
       const { canEdit } = await checkBoardAccess(boardId, userId);
       if (!canEdit) return { status: 403 as const, body: { error: 'Kein Schreibzugriff' } };
 
-      const taskId = await enqueueScheduleRun(boardId, scheduleId);
+      const taskId = await enqueueScheduleRun(boardId, scheduleId, userId);
       if (!taskId) return { status: 404 as const, body: { error: 'Zeitplan nicht gefunden' } };
       return { status: 202 as const, body: { taskId } };
     } catch (error) {
@@ -161,7 +164,7 @@ export const boardSchedulesContractRouter = s.router(boardSchedulesContract, {
       const { canEdit } = await checkBoardAccess(boardId, userId);
       if (!canEdit) return { status: 403 as const, body: { error: 'Kein Schreibzugriff' } };
 
-      const ok = await acceptReviewTask(taskId);
+      const ok = await acceptReviewTask(taskId, boardId);
       if (!ok) return { status: 404 as const, body: { error: 'Lauf nicht gefunden' } };
       return { status: 200 as const, body: { success: true as const } };
     } catch (error) {
@@ -177,7 +180,7 @@ export const boardSchedulesContractRouter = s.router(boardSchedulesContract, {
       const { canEdit } = await checkBoardAccess(boardId, userId);
       if (!canEdit) return { status: 403 as const, body: { error: 'Kein Schreibzugriff' } };
 
-      const newTaskId = await redoRun(boardId, taskId, args.body.instruction);
+      const newTaskId = await redoRun(boardId, taskId, userId, args.body.instruction);
       if (!newTaskId) return { status: 404 as const, body: { error: 'Lauf nicht gefunden' } };
       return { status: 202 as const, body: { taskId: newTaskId } };
     } catch (error) {
@@ -206,7 +209,7 @@ export const boardSchedulesContractRouter = s.router(boardSchedulesContract, {
       }
 
       const rows = await db.query<RunRow>(
-        `SELECT id, board_id, card_id, schedule_id, status, result_document_id, error, created_at, completed_at
+        `SELECT id, board_id, card_id, schedule_id, status, result_document_id, error, verdict, created_at, completed_at
            FROM agent_tasks
           WHERE ${conditions.join(' AND ')}
           ORDER BY created_at DESC

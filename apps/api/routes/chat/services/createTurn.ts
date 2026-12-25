@@ -30,21 +30,22 @@ import { applyContextCap } from '../../../utils/contextCap.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { renderSourceLines, withResearchedSources } from './agenticLoop/sourceRegistry.js';
-import { failCreation, rememberArtifact } from './createTurnHelpers.js';
+import { CreateRefusedError } from './artifactGeneration.js';
+import { failCreation, rememberArtifact, streamTextInChunks } from './createTurnHelpers.js';
 import { extractTextContent } from './messageHelpers.js';
+import { threadImageInLibrary } from './sharepicTurnPhotos.js';
 import { createMessage, getRecentThreadSources, touchThread } from './threadPersistenceService.js';
+import { embedUntrusted } from './untrustedContent.js';
 
-import type { SSEWriter } from './sseHelpers.js';
 import type {
   ChatGraphState,
   CreatedDocument,
+  SearchResult,
   ThreadToolContext,
 } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { SSEWriter } from './sseHelpers.js';
 
 const log = createLogger('ChatGraphController');
-
-/** Text is streamed in fixed-size slices, matching the previous handlers. */
-const TEXT_CHUNK = 20;
 
 /**
  * How much conversation a create turn is handed.
@@ -62,8 +63,6 @@ const TEXT_CHUNK = 20;
  * prompt or the generation itself.
  */
 const CONTEXT_CHARS = 24_000;
-/** Per-message cap, so one pasted wall of text cannot eat the whole budget. */
-const PER_MESSAGE_CHARS = 4_000;
 
 /**
  * What a sharepic gets. A document generator turns a whole conversation into
@@ -99,12 +98,11 @@ export function buildCreateTurnContext(
     if (!message) continue;
     const text = extractTextContent(message.content).trim();
     if (!text) continue;
-    const clipped = applyContextCap(
-      text,
-      Math.min(PER_MESSAGE_CHARS, budget),
-      'createTurn:context',
-      false
-    );
+    // No per-message cap: the newest message is almost always the one the
+    // brief refers to ("mach daraus ein Dokument"), and a 4,000-char cap per
+    // message handed the generator half of an 8,541-char answer (#5843). The
+    // walk is newest-first, so a long message only crowds out OLDER ones.
+    const clipped = applyContextCap(text, budget, 'createTurn:context', false);
     lines.unshift(`${message.role}: ${clipped}`);
     budget -= clipped.length;
   }
@@ -134,19 +132,40 @@ const SELF_AUDIT_BRIEF_RE =
  * a generator is a SEPARATE model call with no access to the chat's system
  * prompt, so whatever is not threaded through here is structurally invisible to
  * it — see `makeCreateDocTool` in `agents/domainTools.ts`.
+ *
+ * `material` is what the person brought along WITH the order — a paste chip, an
+ * attached file. It is part of the brief, not of the transcript: the file parts
+ * are dropped before the messages are converted (their text rides in
+ * `attachmentContext`), so without it „erstelle ein Sharepic aus dieser PM"
+ * reached the generator as exactly that sentence (live 15.10.2026).
  */
-export function withConversationContext(brief: string, transcript: string): string {
-  if (!transcript.trim()) return brief;
+export function withConversationContext(brief: string, transcript: string, material = ''): string {
+  const materialBlock = material ? `${material}\n\n` : '';
+  if (!transcript.trim()) return materialBlock ? `${materialBlock}AUFTRAG:\n${brief}` : brief;
   const frame = SELF_AUDIT_BRIEF_RE.test(brief)
     ? 'BISHERIGES GESPRÄCH (PRÜFGEGENSTAND — bewerte ausschließlich, was hier TATSÄCHLICH steht. Eine Aufgabe ohne Antwort ist nicht bestanden, auch wenn du sie jetzt lösen könntest; trage keine nachträglich richtige Lösung in die Bewertung ein):'
     : 'BISHERIGES GESPRÄCH (Hintergrund — ein Auftrag wie „mach ein PDF daraus" bezieht sich auf den letzten Beitrag darin):';
-  return `${frame}\n${transcript}\n\nAUFTRAG:\n${brief}`;
+  return `${frame}\n${transcript}\n\n${materialBlock}AUFTRAG:\n${brief}`;
+}
+
+/**
+ * The material this turn brought (`attachmentContext`), framed as data for a
+ * generator — or '' when there is none. Capped like a transcript, so one large
+ * file cannot crowd out the artifact prompt.
+ */
+export function turnMaterialBlock(
+  attachmentContext: string | null | undefined,
+  maxChars: number = CONTEXT_CHARS
+): string {
+  const text = attachmentContext?.trim();
+  if (!text) return '';
+  const clipped = applyContextCap(text, maxChars, 'createTurn:material', false);
+  return `MATERIAL ZUM AUFTRAG (von der Person in diesem Turn mitgebracht — daraus entsteht das Artefakt):\n${embedUntrusted('anhang', clipped)}`;
 }
 
 export interface CreateTurnOpts {
   sse: SSEWriter;
   classifiedState: ChatGraphState;
-  aiWorkerPool: ChatGraphState['aiWorkerPool'];
   req: Express.Request;
   actualThreadId?: string;
   userId: string;
@@ -158,11 +177,20 @@ export interface CreateTurnOpts {
 
 /** What the generator needs; deliberately narrower than the turn options. */
 interface GenerateContext {
-  aiWorkerPool: ChatGraphState['aiWorkerPool'];
   req: Express.Request;
   userId: string;
   userContent: string;
+  /** The person's message alone — `userContent` carries the transcript and
+   *  research on top, which is no basis for "is this an edit?". */
+  ask: string;
   userLocale?: 'de-DE' | 'de-AT';
+  /** The thread's carried research, in the order `userContent` numbered it.
+   *  Only a generator that stores its sources (explainable) reads it. */
+  threadSources?: SearchResult[];
+  threadId?: string | null;
+  /** The thread's generated image the turn means, as a Mediathek URL
+   *  (`threadImageInLibrary`). Only document and deck generators place it. */
+  image?: string | null;
 }
 
 export interface ArtifactSpec<T> {
@@ -195,6 +223,23 @@ export interface ArtifactSpec<T> {
   ref(result: T): { ref: string; label: string };
   /** Human-readable kind for the log line ('Sheet', 'PDF', …). */
   logLabel: string;
+  /** The generator places the thread image (`GenerateContext.image`): document, deck. */
+  takesImage?: boolean;
+}
+
+/**
+ * Emit what the chat SHOWS for a finished artifact: the confirmation text, then
+ * the card. Shared with save_as_doc, which contributes both to a turn somebody
+ * else owns and so cannot reuse the whole choreography.
+ *
+ * Returns the text, because both callers persist or log it afterwards.
+ */
+export function emitArtifactResult<T>(sse: SSEWriter, spec: ArtifactSpec<T>, result: T): string {
+  const responseText = spec.successText(result);
+  streamTextInChunks(sse, responseText);
+  const card = spec.card?.(result);
+  if (card) sse.send('document_created', card);
+  return responseText;
 }
 
 /**
@@ -207,7 +252,7 @@ export async function runCreateTurn<T>(
   spec: ArtifactSpec<T>,
   opts: CreateTurnOpts
 ): Promise<boolean> {
-  const { sse, classifiedState, aiWorkerPool, req, actualThreadId, userId, userContent } = opts;
+  const { sse, classifiedState, req, actualThreadId, userId, userContent } = opts;
 
   let streamOpened = false;
   const openStream = (): void => {
@@ -228,11 +273,14 @@ export async function runCreateTurn<T>(
   //     der Recherche" gets real sources instead of placeholders.
   let enrichedContent = withConversationContext(
     userContent,
-    buildCreateTurnContext(classifiedState.messages ?? [])
+    buildCreateTurnContext(classifiedState.messages ?? []),
+    turnMaterialBlock(classifiedState.attachmentContext)
   );
+  let threadSources: SearchResult[] = [];
   if (actualThreadId) {
     try {
       const carried = await getRecentThreadSources(actualThreadId);
+      threadSources = carried;
       if (carried.length > 0) {
         enrichedContent = withResearchedSources(enrichedContent, renderSourceLines(carried));
         log.info(`[${spec.logLabel}] briefed with ${carried.length} prior source(s)`);
@@ -244,14 +292,27 @@ export async function runCreateTurn<T>(
     }
   }
 
+  // Only document and deck place an image; for any other kind it would be an upload for nothing.
+  const image = spec.takesImage
+    ? await threadImageInLibrary(classifiedState).catch((err: unknown) => {
+        log.warn(
+          `[${spec.logLabel}] thread image skipped: ${err instanceof Error ? err.message : err}`
+        );
+        return null;
+      })
+    : null;
+
   try {
     const result = await spec.generate(
       {
-        aiWorkerPool,
         req,
         userId,
         userContent: enrichedContent,
+        ask: userContent,
         ...(opts.userLocale != null && { userLocale: opts.userLocale }),
+        threadSources,
+        threadId: actualThreadId ?? null,
+        image,
       },
       openStream
     );
@@ -261,13 +322,7 @@ export async function runCreateTurn<T>(
       return failCreation(sse, actualThreadId, spec.intent, spec.failureText);
     }
 
-    const responseText = spec.successText(result);
-    for (let i = 0; i < responseText.length; i += TEXT_CHUNK) {
-      sse.send('text_delta', { text: responseText.slice(i, i + TEXT_CHUNK) });
-    }
-
-    const card = spec.card?.(result);
-    if (card) sse.send('document_created', card);
+    const responseText = emitArtifactResult(sse, spec, result);
 
     const { ref, label } = spec.ref(result);
     log.info(`[ChatGraph] ${spec.logLabel} created: "${label}" (${ref})`);
@@ -286,12 +341,13 @@ export async function runCreateTurn<T>(
     });
 
     if (actualThreadId) {
-      await createMessage(
+      const messageId = await createMessage(
         actualThreadId,
         'assistant',
         responseText,
         spec.persistMetadata?.(result)
       );
+      sse.send('message_saved', { messageId });
       await touchThread(actualThreadId);
       const contextKind =
         typeof spec.contextKind === 'function' ? spec.contextKind(result) : spec.contextKind;
@@ -305,6 +361,7 @@ export async function runCreateTurn<T>(
       `[ChatGraph] ${spec.logLabel} creation failed: ${err instanceof Error ? err.message : String(err)}`
     );
     openStream();
-    return failCreation(sse, actualThreadId, spec.intent, spec.errorText);
+    const text = err instanceof CreateRefusedError ? err.message : spec.errorText;
+    return failCreation(sse, actualThreadId, spec.intent, text);
   }
 }

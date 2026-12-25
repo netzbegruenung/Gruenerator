@@ -19,7 +19,7 @@
  * No code outside this module decides citation eligibility or numbering.
  */
 
-import { SOURCE_PREFIX, type SearchResult, type DocumentSourceKind } from '../types.js';
+import { SOURCE_PREFIX, type SearchResult } from '../types.js';
 
 /** UI/grouping discriminator. Inferred from `SearchResult.source` prefix. */
 export type CitableSourceKind =
@@ -86,32 +86,6 @@ export function inferSourceKind(source: string | undefined): CitableSourceKind {
     return 'examples';
   }
   return 'other';
-}
-
-/** Optional mapping from a `DocumentSource.kind` to the matching CitableSourceKind. */
-export function docKindToCitableKind(kind: DocumentSourceKind): CitableSourceKind {
-  switch (kind) {
-    case 'wolke':
-      return 'wolke';
-    case 'notebook':
-      return 'notebook';
-    case 'document':
-      return 'document';
-    case 'document_chat':
-      return 'document_chat';
-    case 'doc_mention':
-      return 'doc_mention';
-    case 'attachment':
-      return 'attachment';
-    case 'current_doc':
-      return 'document';
-    case 'connect':
-      // Connect (Nango) file sources have no public URL; group as 'other',
-      // matching inferSourceKind's fallback for the `connect:` source prefix.
-      return 'other';
-    default:
-      return 'other';
-  }
 }
 
 /**

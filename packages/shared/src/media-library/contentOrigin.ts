@@ -15,7 +15,10 @@
  * classification.
  */
 
-export type ContentOrigin = 'ki' | 'sharepic' | 'upload' | 'unknown';
+// Lives in @gruenerator/contracts with the media item that carries it.
+import { type ContentOrigin } from '@gruenerator/contracts';
+
+export type { ContentOrigin };
 
 /** What a client may declare when creating a share. */
 export type DeclarableContentOrigin = 'ki' | 'sharepic';
@@ -68,6 +71,8 @@ const TEMPLATE_IMAGE_TYPES: ReadonlySet<string> = new Set([
   'DreizeilenOverlayAt',
   'InfoAt',
   'FreeformAt',
+  'FreeformGj',
+  'FreeformGjAt',
   // canvas config ids
   'dreizeilen',
   'zitat',
@@ -85,6 +90,9 @@ const TEMPLATE_IMAGE_TYPES: ReadonlySet<string> = new Set([
   'dreizeilen-overlay-at',
   'info-at',
   'freeform-at',
+  'freeform-gj',
+  'freeform-gj-at',
+  'slider-at',
 ]);
 
 /**

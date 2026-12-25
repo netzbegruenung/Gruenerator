@@ -1,24 +1,43 @@
 import { useChatConfigStore, createChatApiClient, type ChatApiClient } from '@gruenerator/chat';
 import { router } from 'expo-router';
+import { AppState } from 'react-native';
 
+import { useNoticeStore } from '../stores/noticeStore';
 import { getErrorMessage } from '../utils/errors';
 
+import { resolveChatUrl } from './chatApiUrl';
+import { devBypassHeaders } from './devAuth';
 import { secureStorage } from './storage';
-
-const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://gruenerator.eu';
+import { WEB_ORIGIN } from './webOrigin';
 
 let cachedApiClient: ChatApiClient | null = null;
 
 async function mobileFetch(url: string, options?: RequestInit): Promise<Response> {
   const token = await secureStorage.getToken();
-  const absoluteUrl = url.startsWith('http') ? url : `${API_BASE_URL}${url}`;
+  const absoluteUrl = resolveChatUrl(url);
 
   return fetch(absoluteUrl, {
     ...options,
     headers: {
       ...options?.headers,
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...devBypassHeaders(),
     },
+  });
+}
+
+/** Resolves once the app is active (or the signal aborts). */
+function waitUntilForeground(signal?: AbortSignal): Promise<void> {
+  if (AppState.currentState === 'active' || signal?.aborted) return Promise.resolve();
+  return new Promise((resolve) => {
+    const done = () => {
+      sub.remove();
+      resolve();
+    };
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') done();
+    });
+    signal?.addEventListener('abort', done, { once: true });
   });
 }
 
@@ -69,11 +88,11 @@ async function mobileEditInDocs(
 let configured = false;
 
 /**
- * Idempotent, and called once at module load (bottom of this file) rather than
- * from a component: `configure` writes the chat config store, and a store write
- * during render notifies every live subscriber — including the drawer runtime's
- * `_RuntimeBinder`, which React then reports as "cannot update a component while
- * rendering a different component".
+ * Idempotent, and called at module scope of the root layout (`app/_layout.tsx`)
+ * rather than from a component: `configure` writes the chat config store, and a
+ * store write during render notifies every live subscriber — including the
+ * drawer runtime's `_RuntimeBinder`, which React then reports as "cannot update
+ * a component while rendering a different component".
  */
 export function configureMobileChat(): void {
   if (configured) return;
@@ -81,9 +100,12 @@ export function configureMobileChat(): void {
   useChatConfigStore.getState().configure({
     fetch: mobileFetch,
     onUnauthorized: mobileOnUnauthorized,
-    docsBaseUrl: 'https://gruenerator.eu',
+    docsBaseUrl: WEB_ORIGIN,
     onEditInDocs: mobileEditInDocs,
     platform: 'app',
+    waitUntilForeground,
+    notify: (kind, message, description) =>
+      useNoticeStore.getState().show(kind, message, description),
   });
   cachedApiClient = null;
 }
@@ -95,5 +117,3 @@ export function getMobileChatApiClient(): ChatApiClient {
   }
   return cachedApiClient;
 }
-
-configureMobileChat();

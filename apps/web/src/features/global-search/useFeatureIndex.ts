@@ -1,6 +1,10 @@
+import { useHiddenAgentIdentifiers } from '@gruenerator/chat';
 import { type Agent } from '@gruenerator/shared/agents';
 import { useMemo } from 'react';
 
+import { useCanSeeAdminTools } from '../../config/adminToolsGate';
+import { useCanSeeSites } from '../../config/sitesGate';
+import { useAuthBootstrap } from '../../hooks/useAuthBootstrapped';
 import { useUserAgents } from '../agents/api';
 
 import { buildFeatureIndex, type FeatureHit } from './featureIndex';
@@ -17,9 +21,25 @@ const NO_AGENTS: Agent[] = [];
  */
 export function useFeatureIndex(): FeatureHit[] {
   const locale = useAuthStore((state) => state.locale);
+  const canSeeAdminTools = useCanSeeAdminTools();
+  const canSeeSites = useCanSeeSites();
+  const { isAuthenticated } = useAuthBootstrap();
   const { data: userAgents = NO_AGENTS } = useUserAgents();
+  // Die Suche ist auch auf öffentlichen Seiten offen; der Endpunkt verlangt
+  // Login, und ein Gast bekäme nur einen 401 (GlitchTip 673).
+  const hiddenAgentIdentifiers = useHiddenAgentIdentifiers(isAuthenticated);
+  const hiddenKey = hiddenAgentIdentifiers.join(',');
   return useMemo(
-    () => buildFeatureIndex({ isAustrian: locale === 'de-AT', locale, userAgents }),
-    [locale, userAgents]
+    () =>
+      buildFeatureIndex({
+        isAustrian: locale === 'de-AT',
+        locale,
+        userAgents,
+        hiddenAgentIdentifiers,
+        canSeeAdminTools,
+        canSeeSites,
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- die Array-Identität wechselt bei jedem Abruf; `hiddenKey` ist die stabile Abhängigkeit
+    [locale, userAgents, hiddenKey, canSeeAdminTools, canSeeSites]
   );
 }

@@ -1,12 +1,27 @@
+import {
+  confirmActionTypeSchema,
+  EDITOR_EDIT_TOOL_KEYS,
+  sharepicSizeSchema,
+  VISUAL_BLOCK_KINDS,
+} from '@gruenerator/contracts';
+
+import { rendersElicitation } from '../../lib/mcpElicitation';
 import { DEFAULT_NOTEBOOK_DEPTH } from '../../lib/notebookDepth';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { useComputerUseStore } from '../../stores/computerUseStore';
 import { useLastComputeStore } from '../../stores/lastComputeStore';
 import { getAvailableClientTools } from '../clientTools';
 
-import type { GrueneratorAdapterConfig } from './types';
 import type { parseAllMentions } from '../../lib/mentionParser';
 import type { ThreadMode } from '../../stores/chatStore';
-import type { CurrentBoard } from '@gruenerator/contracts';
+import type { GrueneratorAdapterConfig } from './types';
+import type {
+  CurrentBoard,
+  CurrentCanvas,
+  CurrentSite,
+  NotebookSourceRef,
+  SharepicRegion,
+} from '@gruenerator/contracts';
 
 export type FormattedMessagePart =
   | { type: 'text'; text: string }
@@ -39,6 +54,9 @@ export interface BuildRequestBodyParams {
   formattedMessages: FormattedMessage[];
   config: GrueneratorAdapterConfig;
   effectiveAgentId: string | null;
+  /** Skill/Rezept mention typed in the message text (`/presse`, `@presse`) —
+   *  wins over the store's ambient `config.activeSkillMention`. */
+  typedSkillMention: string | null;
   safeCustomEnabledTools: Record<string, boolean> | null | undefined;
   extractedAttachments: ExtractedAttachment[];
   notebookIds: string[];
@@ -50,8 +68,10 @@ export interface BuildRequestBodyParams {
   docMentionIds: string[];
   wolkeFiles: ReturnType<typeof parseAllMentions>['wolkeFiles'];
   connectFiles: ReturnType<typeof parseAllMentions>['connectFiles'];
-  /** URLs attached via the @web mention (crawled through the scrape_url path). */
+  /** URLs attached via the @link mention (crawled through the scrape_url path). */
   webpageUrls: string[];
+  /** Documents handed over from the notebook reader. */
+  notebookSourceRefs: NotebookSourceRef[];
   /** Regenerate the last assistant turn (backend replaces instead of appends). */
   regenerate: boolean;
   /** DB id of the user message an edit-resubmit starts from, if any. */
@@ -61,20 +81,29 @@ export interface BuildRequestBodyParams {
   injectedCurrentDocument: InjectedCurrentDocument | undefined;
   /** Live board state (boards-editor surface), serialized from Yjs each request. */
   injectedCurrentBoard: CurrentBoard | undefined;
+  /** Live sharepic state (studio sidebar), read from the canvas bridge each request. */
+  injectedCurrentCanvas: CurrentCanvas | undefined;
+  /** The Website open in the Sites editor (KI-Seitenleiste), by id. */
+  injectedCurrentSite?: CurrentSite;
+  /** The site creator's thread (/sites/erstellen). */
+  injectedSiteCreate?: boolean;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
+  /** A „Temporärer Chat": set on the first send of a temporary draft and on
+   *  every turn of a temporary thread. The server reads it only when it mints
+   *  the thread (no `threadId` yet, or a reaped thread re-created); otherwise
+   *  the row is the truth. */
+  temporary?: boolean;
   /** Variant marked "active for chat editing" on a sharepic card, if any. */
   currentSharepic: {
     variantId: string;
     canvasId: string | null;
     canvasType: string;
+    /** „Bereich markieren“ for this turn only. */
+    region?: SharepicRegion | null;
   } | null;
   /** Social post marked "active for chat editing" (combined post card), if any. */
   currentSocialPost: { postId: string } | null;
-  /** Subtitler project marked active for chat subtitle editing, if any. */
-  currentReel: { projectId: string } | null;
-  /** Composer-attached video, already TUS-uploaded (reel transcription). */
-  reelUpload: { uploadId: string; filename: string } | null;
 }
 
 const lastUserText = (formattedMessages: FormattedMessage[]): string =>
@@ -88,9 +117,41 @@ const lastUserText = (formattedMessages: FormattedMessage[]): string =>
   '';
 
 /**
+ * Flatten to the `{ role, content }` wire shape (`ModelMessage`) that the
+ * notebook endpoint takes. Non-text parts are dropped — notebook RAG asks a
+ * question of a collection and has no attachment path.
+ */
+const toContentMessages = (
+  formattedMessages: FormattedMessage[]
+): Array<{ role: string; content: string }> =>
+  formattedMessages.map((m) => ({
+    role: m.role,
+    content: m.parts
+      .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
+      .map((p) => p.text)
+      .join(''),
+  }));
+
+const EDITOR_EDIT_TOOL_KEY_SET: ReadonlySet<string> = new Set(EDITOR_EDIT_TOOL_KEYS);
+
+/**
+ * Surface edit hooks (one per editor sidebar) belong to the surface, not the
+ * agent. SearchGraph cannot run them, so a search-route agent picked inside a
+ * sidebar must not carry any of them (#3435). Everything else (`summary`,
+ * `save_as_doc`) is harmless and stays.
+ */
+export function stripEditorEditTools(tools: Record<string, boolean>): Record<string, boolean> {
+  return Object.fromEntries(
+    Object.entries(tools).filter(([k]) => !EDITOR_EDIT_TOOL_KEY_SET.has(k))
+  );
+}
+
+/**
  * Assemble the mode-aware request body for the chat backend. Each mode
  * (search / notebook / eigener / chat) ships a different field set; the shared
- * chat/eigener payload differs only in agentId + customSystemPrompt/roleName.
+ * chat/eigener payload differs only in `agentId` plus dem Rollen-Dreiklang
+ * `customSystemPrompt`/`roleName`/`roleRef`, der ausschliesslich im
+ * `eigener`-Zweig steht.
  */
 /**
  * assistant-ui reports its INTERNAL thread ids through `unstable_threadId`:
@@ -137,6 +198,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     formattedMessages,
     config,
     effectiveAgentId,
+    typedSkillMention,
     safeCustomEnabledTools,
     extractedAttachments,
     notebookIds,
@@ -149,18 +211,21 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     wolkeFiles,
     connectFiles,
     webpageUrls,
+    notebookSourceRefs,
     regenerate,
     replaceFromMessageId,
     mergedDocChatIds,
     hasDocumentChat,
     injectedCurrentDocument,
     injectedCurrentBoard,
+    injectedCurrentCanvas,
+    injectedCurrentSite,
+    injectedSiteCreate,
     injectedAttachmentContext,
     seededInitialAssistantMessage,
+    temporary,
     currentSharepic,
     currentSocialPost,
-    currentReel,
-    reelUpload,
   } = params;
 
   if (effectiveMode === 'search') {
@@ -182,7 +247,14 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     const collectionIds = config.selectedNotebookCollectionIds;
     const notebookFilters = config.notebookFilters;
     return {
-      messages: formattedMessages,
+      // `content` as a plain string, NOT the `parts` shape the chat endpoint
+      // takes: /notebook/stream reads `ModelMessage[]` and rejects anything
+      // whose last user message has no string `content`
+      // ("Die Anfrage enthielt keine Nutzernachricht.", notebookStreamCore.ts).
+      // Sending `parts` here made every notebook answer on mobile come back
+      // empty — web never hit it because its notebook surfaces run through
+      // NotebookModelAdapter, which always sent a string.
+      messages: toContentMessages(formattedMessages),
       ...(collectionIds && collectionIds.length > 0
         ? { collectionIds }
         : { collectionId: config.selectedNotebookId || 'gruenerator-notebook' }),
@@ -193,6 +265,12 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
         : {}),
       mode: config.notebookMode || DEFAULT_NOTEBOOK_DEPTH,
       threadId: config.threadId,
+      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): das
+      // Notebook-Endpoint liest `model`/`modelSelectionSource` — ohne Quelle
+      // gäbe es serverseitig keine Ultra-Freigabe (Mobile-Notebook-Zweig,
+      // Review #6639 Runde 4).
+      model: config.modelId,
+      modelSelectionSource: config.modelSelectionSource,
     };
   }
 
@@ -203,6 +281,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       ? { ...config.enabledTools, ...safeCustomEnabledTools }
       : config.enabledTools,
     modelId: config.modelId,
+    modelSelectionSource: config.modelSelectionSource,
     attachments: extractedAttachments.length > 0 ? extractedAttachments : undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     forcedTools: forcedTools.length > 0 ? forcedTools : undefined,
@@ -214,16 +293,18 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     wolkeFiles: wolkeFiles.length > 0 ? wolkeFiles : undefined,
     connectFiles: connectFiles.length > 0 ? connectFiles : undefined,
     webpageUrls: webpageUrls.length > 0 ? webpageUrls : undefined,
+    notebookSourceRefs: notebookSourceRefs.length > 0 ? notebookSourceRefs : undefined,
     regenerate: regenerate || undefined,
     replaceFromMessageId: replaceFromMessageId || undefined,
     documentChatIds: mergedDocChatIds.length > 0 ? mergedDocChatIds : undefined,
     documentChatMode: hasDocumentChat || mergedDocChatIds.length > 0 || undefined,
     currentDocument: injectedCurrentDocument,
     currentBoard: injectedCurrentBoard,
+    currentCanvas: injectedCurrentCanvas,
+    currentSite: injectedCurrentSite,
+    siteCreate: injectedSiteCreate || undefined,
     currentSharepic: currentSharepic ?? undefined,
     currentSocialPost: currentSocialPost ?? undefined,
-    currentReel: currentReel ?? undefined,
-    reelUpload: reelUpload ?? undefined,
     attachmentContext: injectedAttachmentContext,
     // Forward the last browser-computed spreadsheet result so the backend can
     // give it to the model as ground truth (formatComputedResultContext) — the
@@ -243,19 +324,66 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       const available = getAvailableClientTools();
       return available.length > 0 ? available : undefined;
     })(),
+    computerUse: useComputerUseStore.getState().requestFor(config.threadId),
     platform: useChatConfigStore.getState().platform,
+    // Every client of this adapter (web, editor sidebars, mobile) draws all of
+    // them; see VisualBlock.tsx and the app's visual-blocks renderers.
+    visualBlocks: [...VISUAL_BLOCK_KINDS],
+    // The card types this bundle's stream parser accepts — exactly the enum it
+    // was built with. A type missing here would be dropped at the parser, so
+    // the server must not promise a card for it (see `confirmActions`).
+    confirmActions: [...confirmActionTypeSchema.options],
+    // Web and app draw every card of an answer (`custom.confirmActions`), so
+    // the server may propose several actions in one turn.
+    confirmActionList: true,
+    mcpElicitation: rendersElicitation(),
+    // The sizes this bundle's creator spec parser accepts (the enum it was built with).
+    sharepicSizes: [...sharepicSizeSchema.options],
     defaultNotebookId: config.selectedNotebookId || undefined,
-    customSystemPrompt: config.customSystemPrompt || undefined,
     initialAssistantMessage: seededInitialAssistantMessage,
-    activeSkillMention: config.activeSkillMention || undefined,
+    temporary: temporary || undefined,
+    // Typed mention first: the store's value is ambient (set on popover select,
+    // may still carry an earlier turn's choice) — what the user wrote in THIS
+    // message is the explicit order. The backend prefers the durable
+    // `skill:`-token anyway; this field is the compat carrier.
+    activeSkillMention: typedSkillMention ?? (config.activeSkillMention || undefined),
+    // Der Composer-Chip, wenn die Nachricht zusätzlich ein Rezept nennt: der
+    // Server legt ein Methoden-Rezept (Bundestag-Recherche, Rechtsstand) dann
+    // NEBEN die Textsorte, statt dass die getippte Wahl den Chip still
+    // verdrängt. Zwei Textsorten entscheidet weiter der Server (getippt gewinnt).
+    ambientSkillMention:
+      typedSkillMention &&
+      config.activeSkillMention &&
+      config.activeSkillMention !== typedSkillMention
+        ? config.activeSkillMention
+        : undefined,
+    // Only carried alongside the ambient (popover-selected) mention: a typed
+    // `/mention` in the message text resolves its own skill server-side and
+    // has no id at this layer. Set only when the active text form is a user
+    // recipe (own, group-shared or public) rather than a system skill.
+    activeRecipeId: typedSkillMention ? undefined : config.activeRecipeId || undefined,
   };
 
   if (effectiveMode === 'eigener') {
-    // Eigener Chat mode: like chat but with custom prompt, no stale agentId
+    // Eigener Chat mode: like chat but with custom prompt, no stale agentId.
+    //
+    // `customSystemPrompt` steht hier und NICHT im gemeinsamen Rumpf, obwohl es
+    // ein Feld wie jedes andere ist: nur so heißt „Modus chat" auch auf der
+    // Leitung „keine Persona". Im Rumpf reiste der Prompttext einer frei
+    // getippten Rolle nach dem Wechsel zurück auf „Chat" weiter mit —
+    // `roleRef` blieb dabei zurück, weil es schon immer hier stand. Diese
+    // Kombination (Prompt ohne Referenz) lässt serverseitig
+    // `roleBausteinActive` auf false und legte damit die Rezept-Automatik
+    // still (#2929 zusammen mit #2928). Ein Feld, das nur in einem Modus gilt,
+    // gehört in dessen Zweig — dann kann der Zustand daneben gar nicht mehr
+    // auseinanderlaufen, und bestehende Threads mit gespeichertem Rest heilen
+    // ohne Migration.
     return {
       ...sharedChatBody,
       agentId: null,
+      customSystemPrompt: config.customSystemPrompt || undefined,
       roleName: config.customRoleName || undefined,
+      roleRef: config.customRoleRef || undefined,
     };
   }
 

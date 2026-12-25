@@ -3,153 +3,14 @@
  * Platform-agnostic configuration for image-studio types
  */
 
+import { type ImageFormatId } from '@gruenerator/contracts';
+
 import type {
-  ImageStudioTemplateType,
-  ImageStudioTypeConfig,
-  TemplateFieldConfig,
-  InputFieldConfig,
-  NormalizedTextResult,
   ImageStudioKiType,
   KiTypeConfig,
   KiStyleVariant,
   GreenEditInfrastructure,
-  DreizeilenResponse,
-  QuoteResponse,
-  InfoResponse,
-  VeranstaltungResponse,
-  SimpleResponse,
 } from './types.js';
-
-// ============================================================================
-// API RESPONSE TYPES (raw shapes returned by backend endpoints)
-// ============================================================================
-
-/** Raw veranstaltung API response — event data may be wrapped in mainEvent */
-interface VeranstaltungApiResponse {
-  mainEvent?: VeranstaltungResponse;
-  eventTitle?: string;
-  beschreibung?: string;
-  weekday?: string;
-  date?: string;
-  time?: string;
-  locationName?: string;
-  address?: string;
-  alternatives?: Array<{
-    eventTitle?: string;
-    beschreibung?: string;
-    weekday?: string;
-    date?: string;
-    time?: string;
-    locationName?: string;
-    address?: string;
-  }>;
-  searchTerms?: string[];
-}
-
-/** Union of all raw text generation API responses */
-type TextApiResponse =
-  DreizeilenResponse | QuoteResponse | InfoResponse | VeranstaltungApiResponse | SimpleResponse;
-
-// ============================================================================
-// TYPE CONFIGURATIONS
-// ============================================================================
-
-/**
- * Configuration for all template types (platform-agnostic, no icons)
- */
-export const IMAGE_STUDIO_TYPE_CONFIGS: Record<ImageStudioTemplateType, ImageStudioTypeConfig> = {
-  dreizeilen: {
-    id: 'dreizeilen',
-    label: 'Standard-Sharepic',
-    description: 'Drei Textzeilen mit Hintergrundbild',
-    requiresImage: true,
-    hasTextGeneration: true,
-    inputBeforeImage: true,
-    parallelPreload: true,
-    endpoints: {
-      text: '/sharepic/text/dreizeilen',
-      canvas: '/dreizeilen_canvas',
-    },
-    legacyType: 'Dreizeilen',
-  },
-
-  zitat: {
-    id: 'zitat',
-    label: 'Zitat mit Bild',
-    description: 'Zitat mit Hintergrundbild',
-    requiresImage: true,
-    hasTextGeneration: true,
-    endpoints: {
-      text: '/sharepic/text/zitat',
-      canvas: '/zitat_canvas',
-    },
-    legacyType: 'Zitat',
-  },
-
-  'zitat-pure': {
-    id: 'zitat-pure',
-    label: 'Zitat (Text)',
-    description: 'Reines Text-Zitat ohne Bild',
-    requiresImage: false,
-    hasTextGeneration: true,
-    endpoints: {
-      text: '/sharepic/text/zitat_pure',
-      canvas: '/zitat_pure_canvas',
-    },
-    legacyType: 'Zitat_Pure',
-  },
-
-  info: {
-    id: 'info',
-    label: 'Info-Sharepic',
-    description: 'Strukturierte Info mit Header und Body',
-    requiresImage: false,
-    hasTextGeneration: true,
-    endpoints: {
-      text: '/sharepic/text/info',
-      canvas: '/info_canvas',
-    },
-    legacyType: 'Info',
-  },
-
-  veranstaltung: {
-    id: 'veranstaltung',
-    label: 'Veranstaltung',
-    description: 'Event-Ankündigung mit Datum, Ort und Beschreibung',
-    requiresImage: true,
-    hasTextGeneration: true,
-    endpoints: {
-      text: '/sharepic/text/veranstaltung',
-      canvas: '/veranstaltung_canvas',
-    },
-    legacyType: 'Veranstaltung',
-  },
-
-  profilbild: {
-    id: 'profilbild',
-    label: 'Profilbild',
-    description: 'Porträt mit grünem Hintergrund',
-    requiresImage: true,
-    hasTextGeneration: false,
-    endpoints: {
-      canvas: '/profilbild_canvas',
-    },
-    legacyType: 'Profilbild',
-  },
-
-  simple: {
-    id: 'simple',
-    label: 'Text auf Bild',
-    description: 'Einfaches Sharepic mit Headline und Subtext',
-    requiresImage: true,
-    hasTextGeneration: true,
-    endpoints: {
-      text: '/sharepic/text/simple',
-      canvas: '/simple_canvas',
-    },
-    legacyType: 'Simple',
-  },
-};
 
 // ============================================================================
 // KI TYPE CONFIGURATIONS
@@ -214,14 +75,14 @@ export interface StyleVariantConfig {
  */
 export const STYLE_VARIANTS: StyleVariantConfig[] = [
   {
-    id: 'illustration-pure',
-    label: 'Illustration',
-    description: 'Weicher, künstlerischer Stil',
-  },
-  {
     id: 'realistic-pure',
     label: 'Realistisch',
     description: 'Fotorealistischer Stil',
+  },
+  {
+    id: 'illustration-pure',
+    label: 'Illustration',
+    description: 'Weicher, künstlerischer Stil',
   },
   {
     id: 'pixel-pure',
@@ -236,9 +97,43 @@ export const STYLE_VARIANTS: StyleVariantConfig[] = [
 ];
 
 /**
- * Default style variant
+ * Default style variant. Not the watercolor illustration: it turned every
+ * subject into soft woodland kitsch — only on request.
  */
-export const DEFAULT_STYLE_VARIANT: KiStyleVariant = 'illustration-pure';
+export const DEFAULT_STYLE_VARIANT: KiStyleVariant = 'realistic-pure';
+
+// ============================================================================
+// IMAGE FORMATS
+// ============================================================================
+
+/**
+ * Output formats offered in the Bild-Editor — both for a freshly created image
+ * (sent to `/imagine/pure` as explicit dimensions) and as the target of the
+ * „Vergrößern" outpaint (sent to `/imagine/outpaint` as the preset id).
+ *
+ * Every entry is an exact ratio whose sides are multiples of 16 and whose area
+ * stays under FLUX's 4 MP cap — the two limits `/imagine/pure` enforces.
+ */
+export const IMAGE_FORMATS = [
+  { id: '4:5', width: 1088, height: 1360 },
+  { id: '1:1', width: 1216, height: 1216 },
+  { id: '4:3', width: 1408, height: 1056 },
+  { id: '3:4', width: 1056, height: 1408 },
+  { id: '16:9', width: 1792, height: 1008 },
+  { id: '9:16', width: 1008, height: 1792 },
+] as const satisfies ReadonlyArray<{ id: ImageFormatId; width: number; height: number }>;
+
+export { type ImageFormatId };
+
+export const IMAGE_FORMAT_IDS: ImageFormatId[] = IMAGE_FORMATS.map((f) => f.id);
+
+/** Matches the dimensions every pure-create variant used before formats existed. */
+export const DEFAULT_IMAGE_FORMAT: ImageFormatId = '4:5';
+
+export function getImageFormat(id: ImageFormatId): { width: number; height: number } {
+  const found = IMAGE_FORMATS.find((f) => f.id === id);
+  return found ?? IMAGE_FORMATS[0];
+}
 
 // ============================================================================
 // GREEN-EDIT INFRASTRUCTURE OPTIONS
@@ -347,446 +242,4 @@ export function getInfrastructureOption(
   optionId: GreenEditInfrastructure
 ): InfrastructureOptionConfig | null {
   return INFRASTRUCTURE_OPTIONS.find((o) => o.id === optionId) || null;
-}
-
-// ============================================================================
-// FIELD CONFIGURATIONS
-// ============================================================================
-
-/**
- * Field configurations for each template type
- */
-export const TEMPLATE_FIELD_CONFIGS: Record<ImageStudioTemplateType, TemplateFieldConfig> = {
-  dreizeilen: {
-    inputFields: [
-      {
-        name: 'thema',
-        type: 'textarea',
-        label: 'Thema & Details',
-        placeholder:
-          'Beschreibe dein Thema, z.B. Klimaschutz mit Fokus auf erneuerbare Energien...',
-        required: true,
-        minLength: 3,
-      },
-    ],
-    previewFields: [
-      { name: 'line1', type: 'text', label: 'Zeile 1', required: false },
-      { name: 'line2', type: 'text', label: 'Zeile 2', required: false },
-      { name: 'line3', type: 'text', label: 'Zeile 3', required: false },
-    ],
-    resultFields: ['line1', 'line2', 'line3'],
-    showImageUpload: true,
-    showColorControls: true,
-    showFontSizeControl: true,
-    showAdvancedEditing: true,
-    showCredit: true,
-    showAlternatives: true,
-    alternativesButtonText: 'Anderer Slogan',
-    showEditPanel: true,
-    minimalLayout: false,
-  },
-
-  zitat: {
-    inputFields: [
-      {
-        name: 'thema',
-        type: 'textarea',
-        label: 'Thema & Details',
-        placeholder:
-          'Beschreibe dein Thema, z.B. Klimaschutz mit Fokus auf erneuerbare Energien...',
-        required: true,
-        minLength: 3,
-      },
-      {
-        name: 'name',
-        type: 'text',
-        label: 'Zitiert wird',
-        placeholder: 'Maxi Mustermensch',
-        required: true,
-      },
-    ],
-    previewFields: [{ name: 'quote', type: 'textarea', label: 'Zitat', required: false }],
-    resultFields: ['quote'],
-    showImageUpload: true,
-    showColorControls: false,
-    showFontSizeControl: true,
-    showAdvancedEditing: false,
-    showCredit: false,
-    showAlternatives: true,
-    alternativesButtonText: 'Andere Zitate',
-    showEditPanel: true,
-    minimalLayout: false,
-  },
-
-  'zitat-pure': {
-    inputFields: [
-      {
-        name: 'thema',
-        type: 'textarea',
-        label: 'Thema & Details',
-        placeholder:
-          'Beschreibe dein Thema, z.B. Klimaschutz mit Fokus auf erneuerbare Energien...',
-        required: true,
-        minLength: 3,
-      },
-      {
-        name: 'name',
-        type: 'text',
-        label: 'Zitiert wird',
-        placeholder: 'Maxi Mustermensch',
-        required: true,
-      },
-    ],
-    previewFields: [{ name: 'quote', type: 'textarea', label: 'Zitat', required: false }],
-    resultFields: ['quote'],
-    showImageUpload: false,
-    showColorControls: false,
-    showFontSizeControl: true,
-    showAdvancedEditing: false,
-    showCredit: false,
-    showAlternatives: true,
-    alternativesButtonText: 'Andere Zitate',
-    showEditPanel: true,
-    minimalLayout: false,
-  },
-
-  info: {
-    inputFields: [
-      {
-        name: 'thema',
-        type: 'textarea',
-        label: 'Thema & Details',
-        placeholder:
-          'Beschreibe dein Thema, z.B. Klimaschutz mit Fokus auf erneuerbare Energien...',
-        required: true,
-        minLength: 3,
-      },
-    ],
-    previewFields: [
-      { name: 'header', type: 'text', label: 'Header', required: false },
-      { name: 'subheader', type: 'text', label: 'Subheader', required: false },
-      { name: 'body', type: 'textarea', label: 'Body', required: false },
-    ],
-    resultFields: ['header', 'subheader', 'body'],
-    showImageUpload: false,
-    showColorControls: false,
-    showFontSizeControl: false,
-    showAdvancedEditing: false,
-    showCredit: false,
-    showAlternatives: true,
-    alternativesButtonText: 'Andere Varianten',
-    showEditPanel: true,
-    minimalLayout: false,
-  },
-
-  veranstaltung: {
-    inputFields: [
-      {
-        name: 'thema',
-        type: 'textarea',
-        label: 'Event-Beschreibung',
-        placeholder:
-          'z.B. Klimaschutz-Diskussion am 15. Januar 2025 um 19 Uhr im Rathaus Musterstadt, Hauptstraße 1',
-        required: true,
-        rows: 3,
-      },
-    ],
-    previewFields: [
-      {
-        name: 'eventTitle',
-        type: 'text',
-        label: 'Event-Titel',
-        placeholder: 'z.B. DISKUSSION',
-        required: false,
-      },
-      {
-        name: 'beschreibung',
-        type: 'textarea',
-        label: 'Beschreibung',
-        placeholder: 'z.B. Gemeinsam für mehr Klimaschutz in unserer Stadt!',
-        rows: 2,
-        required: false,
-      },
-      {
-        name: 'weekday',
-        type: 'text',
-        label: 'Wochentag (im Kreis)',
-        placeholder: 'z.B. MI',
-        required: false,
-      },
-      {
-        name: 'date',
-        type: 'text',
-        label: 'Datum (im Kreis)',
-        placeholder: 'z.B. 15.01.',
-        required: false,
-      },
-      {
-        name: 'time',
-        type: 'text',
-        label: 'Uhrzeit (im Kreis)',
-        placeholder: 'z.B. 19 UHR',
-        required: false,
-      },
-      {
-        name: 'locationName',
-        type: 'text',
-        label: 'Veranstaltungsort',
-        placeholder: 'z.B. Rathaus Musterstadt',
-        required: false,
-      },
-      {
-        name: 'address',
-        type: 'text',
-        label: 'Adresse',
-        placeholder: 'z.B. Hauptstraße 1, 12345 Musterstadt',
-        required: false,
-      },
-    ],
-    showPreviewLabels: true,
-    resultFields: [
-      'eventTitle',
-      'beschreibung',
-      'weekday',
-      'date',
-      'time',
-      'locationName',
-      'address',
-    ],
-    showImageUpload: true,
-    showColorControls: false,
-    showFontSizeControl: true,
-    showGroupedFontSizeControl: true,
-    showAdvancedEditing: false,
-    showCredit: false,
-    showAlternatives: true,
-    showEditPanel: true,
-    minimalLayout: false,
-  },
-
-  profilbild: {
-    inputFields: [],
-    previewFields: [],
-    resultFields: [],
-    showImageUpload: true,
-    showColorControls: false,
-    showFontSizeControl: false,
-    showAdvancedEditing: false,
-    showCredit: false,
-    showAlternatives: false,
-    showEditPanel: false,
-    minimalLayout: true,
-  },
-
-  simple: {
-    inputFields: [
-      {
-        name: 'thema',
-        type: 'textarea',
-        label: 'Thema & Details',
-        placeholder: 'Beschreibe dein Thema, z.B. Mitgliederwerbung, Klimaschutz-Aktion...',
-        required: true,
-        minLength: 3,
-      },
-    ],
-    previewFields: [
-      { name: 'headline', type: 'text', label: 'Headline', required: false },
-      { name: 'subtext', type: 'text', label: 'Subtext', required: false },
-    ],
-    resultFields: ['headline', 'subtext'],
-    showImageUpload: true,
-    showColorControls: false,
-    showFontSizeControl: true,
-    showAdvancedEditing: false,
-    showCredit: false,
-    showAlternatives: false,
-    showEditPanel: true,
-    minimalLayout: false,
-  },
-};
-
-// ============================================================================
-// RESPONSE MAPPING FUNCTIONS
-// ============================================================================
-
-/**
- * Maps API response to normalized result based on type
- */
-export function mapTextResponse(
-  type: ImageStudioTemplateType,
-  response: TextApiResponse
-): NormalizedTextResult {
-  switch (type) {
-    case 'dreizeilen': {
-      const r = response as DreizeilenResponse;
-      return {
-        fields: {
-          line1: r.mainSlogan?.line1 || '',
-          line2: r.mainSlogan?.line2 || '',
-          line3: r.mainSlogan?.line3 || '',
-        },
-        alternatives: (r.alternatives || []).map((alt) => ({
-          line1: alt.line1 || '',
-          line2: alt.line2 || '',
-          line3: alt.line3 || '',
-        })),
-        searchTerms: r.searchTerms || [],
-      };
-    }
-
-    case 'zitat':
-    case 'zitat-pure': {
-      const r = response as QuoteResponse;
-      return {
-        fields: {
-          quote: r.quote || '',
-          name: r.name || '',
-        },
-        alternatives: (r.alternatives || []).map((alt) => ({
-          quote: alt.quote || '',
-        })),
-      };
-    }
-
-    case 'info': {
-      const r = response as InfoResponse;
-      return {
-        fields: {
-          header: r.header || '',
-          subheader: r.subheader || '',
-          body: r.body || '',
-        },
-        alternatives: (r.alternatives || []).map((alt) => ({
-          header: alt.header || '',
-          subheader: alt.subheader || '',
-          body: alt.body || '',
-        })),
-        searchTerms: r.searchTerms || [],
-      };
-    }
-
-    case 'veranstaltung': {
-      const r = response as VeranstaltungApiResponse;
-      const mainEvent = r.mainEvent ?? r;
-      return {
-        fields: {
-          eventTitle: mainEvent.eventTitle || '',
-          beschreibung: mainEvent.beschreibung || '',
-          weekday: mainEvent.weekday || '',
-          date: mainEvent.date || '',
-          time: mainEvent.time || '',
-          locationName: mainEvent.locationName || '',
-          address: mainEvent.address || '',
-        },
-        alternatives: (r.alternatives || []).map((alt) => ({
-          eventTitle: alt.eventTitle || '',
-          beschreibung: alt.beschreibung || '',
-          weekday: alt.weekday || '',
-          date: alt.date || '',
-          time: alt.time || '',
-          locationName: alt.locationName || '',
-          address: alt.address || '',
-        })),
-        searchTerms: r.searchTerms || [],
-      };
-    }
-
-    case 'simple': {
-      const r = response as SimpleResponse;
-      return {
-        fields: {
-          headline: r.headline || '',
-          subtext: r.subtext || '',
-        },
-        alternatives: [],
-      };
-    }
-
-    case 'profilbild':
-      return {
-        fields: {},
-        alternatives: [],
-      };
-  }
-}
-
-// ============================================================================
-// HELPER FUNCTIONS
-// ============================================================================
-
-/**
- * Get type configuration by ID
- */
-export function getTypeConfig(typeId: ImageStudioTemplateType): ImageStudioTypeConfig | null {
-  return IMAGE_STUDIO_TYPE_CONFIGS[typeId] || null;
-}
-
-/**
- * Get field configuration by type ID
- */
-export function getFieldConfig(typeId: ImageStudioTemplateType): TemplateFieldConfig | null {
-  return TEMPLATE_FIELD_CONFIGS[typeId] || null;
-}
-
-/**
- * Get all template types as array
- */
-export function getAllTemplateTypes(): ImageStudioTypeConfig[] {
-  return Object.values(IMAGE_STUDIO_TYPE_CONFIGS);
-}
-
-/**
- * Get types that require image upload
- */
-export function getTypesRequiringImage(): ImageStudioTypeConfig[] {
-  return Object.values(IMAGE_STUDIO_TYPE_CONFIGS).filter((t) => t.requiresImage);
-}
-
-/**
- * Get types with text generation
- */
-export function getTypesWithTextGeneration(): ImageStudioTypeConfig[] {
-  return Object.values(IMAGE_STUDIO_TYPE_CONFIGS).filter((t) => t.hasTextGeneration);
-}
-
-/**
- * Check if a type requires image upload
- */
-export function typeRequiresImage(typeId: ImageStudioTemplateType): boolean {
-  return IMAGE_STUDIO_TYPE_CONFIGS[typeId]?.requiresImage ?? false;
-}
-
-/**
- * Check if a type has text generation
- */
-export function typeHasTextGeneration(typeId: ImageStudioTemplateType): boolean {
-  return IMAGE_STUDIO_TYPE_CONFIGS[typeId]?.hasTextGeneration ?? false;
-}
-
-/**
- * Get the text endpoint for a type
- */
-export function getTextEndpoint(typeId: ImageStudioTemplateType): string | null {
-  return IMAGE_STUDIO_TYPE_CONFIGS[typeId]?.endpoints.text || null;
-}
-
-/**
- * Get the canvas endpoint for a type
- */
-export function getCanvasEndpoint(typeId: ImageStudioTemplateType): string | null {
-  return IMAGE_STUDIO_TYPE_CONFIGS[typeId]?.endpoints.canvas || null;
-}
-
-/**
- * Get input fields for a type
- */
-export function getInputFields(typeId: ImageStudioTemplateType): InputFieldConfig[] {
-  return TEMPLATE_FIELD_CONFIGS[typeId]?.inputFields || [];
-}
-
-/**
- * Get preview fields for a type
- */
-export function getPreviewFields(typeId: ImageStudioTemplateType): InputFieldConfig[] {
-  return TEMPLATE_FIELD_CONFIGS[typeId]?.previewFields || [];
 }

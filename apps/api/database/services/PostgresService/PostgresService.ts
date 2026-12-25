@@ -20,6 +20,7 @@ import {
   transactionQuery,
   transactionQueryOne,
   transactionExec,
+  toLoggableDbError,
 } from './queries.js';
 import {
   parseSchemaFile,
@@ -28,6 +29,7 @@ import {
   loadSchemaCache,
   validateTableName as schemaValidateTableName,
   validateColumnNames as schemaValidateColumnNames,
+  assertSafeSqlIdentifier,
   generateAlterStatements,
   sanitizeBackupPath,
 } from './schema.js';
@@ -74,6 +76,12 @@ export class PostgresService {
       this.healthStatus = 'connecting';
 
       this.pool = new Pool(this.config);
+      // Ohne Listener wirft pg den Fehler einer ruhenden Verbindung (Postgres-
+      // Neustart, abgerissene Leitung) als uncaught — das beendet jeden Worker.
+      // Der Pool verwirft die Verbindung selbst; die nächste Abfrage öffnet eine neue.
+      this.pool.on('error', (error) => {
+        console.error('[PostgresService] Idle client error:', toLoggableDbError(error));
+      });
       await this.testConnection();
 
       this.isInitialized = true;
@@ -84,7 +92,7 @@ export class PostgresService {
       // Run pending migrations (non-critical — log internally)
       let migrationsOk = true;
       try {
-        await runMigrations(this.pool);
+        migrationsOk = await runMigrations(this.pool);
       } catch (error) {
         migrationsOk = false;
         console.warn(
@@ -105,6 +113,17 @@ export class PostgresService {
       } catch (error) {
         console.warn(
           '[PostgresService] ⚠️ Notebook slug backfill skipped:',
+          (error as Error).message
+        );
+      }
+
+      try {
+        const { encryptWolkeShareLinks } =
+          await import('../../../services/migrations/encryptWolkeShareLinks.js');
+        await encryptWolkeShareLinks();
+      } catch (error) {
+        console.warn(
+          '[PostgresService] ⚠️ Wolke share link encryption skipped:',
           (error as Error).message
         );
       }
@@ -146,6 +165,35 @@ export class PostgresService {
       } catch (error) {
         console.warn(
           '[PostgresService] ⚠️ Notebook group share-mode backfill skipped:',
+          (error as Error).message
+        );
+      }
+
+      try {
+        const { backfillLandesverbandAssignment } =
+          await import('../../../services/migrations/backfillLandesverbandAssignment.js');
+        await backfillLandesverbandAssignment();
+      } catch (error) {
+        console.warn(
+          '[PostgresService] ⚠️ Landesverband assignment backfill skipped:',
+          (error as Error).message
+        );
+      }
+
+      try {
+        const { ensureSystemGroup } = await import('../../../services/groups/systemGroup.js');
+        await ensureSystemGroup();
+      } catch (error) {
+        console.warn('[PostgresService] ⚠️ System group setup skipped:', (error as Error).message);
+      }
+
+      try {
+        const { ensureLandesverbandProjects } =
+          await import('../../../services/groups/landesverbandProjects.js');
+        await ensureLandesverbandProjects();
+      } catch (error) {
+        console.warn(
+          '[PostgresService] ⚠️ Landesverband projects skipped:',
           (error as Error).message
         );
       }
@@ -203,6 +251,11 @@ export class PostgresService {
   }
 
   validateTableName(tableName: string): void {
+    // Always-on structural guard: identifiers are interpolated raw into SQL by
+    // the query builders, so an unsafe name must never pass even when the schema
+    // whitelist below is unavailable (fail-closed). The whitelist is an
+    // additional, stricter layer.
+    assertSafeSqlIdentifier(tableName, 'table');
     if (!this.schemaValidationEnabled) return;
     if (!this.schemaCache) {
       this.initSchemaValidation();
@@ -211,11 +264,40 @@ export class PostgresService {
   }
 
   validateColumnNames(tableName: string, columnNames: string[]): void {
+    assertSafeSqlIdentifier(tableName, 'table');
+    for (const column of columnNames) {
+      assertSafeSqlIdentifier(column, 'column');
+    }
     if (!this.schemaValidationEnabled) return;
     if (!this.schemaCache) {
       this.initSchemaValidation();
     }
     schemaValidateColumnNames(this.schemaCache, tableName, columnNames);
+  }
+
+  /**
+   * Live-Probe für `/health`. `isHealthy` stammt aus `init()` und kippt nicht,
+   * wenn Postgres später wegfällt — darum hier ein echtes `SELECT 1`. Ohne
+   * Logging, weil der Docker-Healthcheck das alle 30 s aufruft.
+   */
+  async checkHealth(timeoutMs = 3000): Promise<{ connected: boolean; error?: string }> {
+    if (!this.pool) {
+      return { connected: false, error: this.lastError ?? 'not initialized' };
+    }
+    let timer: NodeJS.Timeout | null = null;
+    try {
+      await Promise.race([
+        this.pool.query('SELECT 1'),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error(`timeout after ${timeoutMs}ms`)), timeoutMs);
+        }),
+      ]);
+      return { connected: true };
+    } catch (error) {
+      return { connected: false, error: (error as Error).message };
+    } finally {
+      if (timer) clearTimeout(timer);
+    }
   }
 
   getHealth(): HealthStatus {
@@ -466,7 +548,9 @@ export class PostgresService {
       const result = await client.query(sql, params);
       return result.rows as T[];
     } catch (error) {
-      console.error('[PostgresService] Query error:', error, { sql, params });
+      // Never log `params` — they carry user data, password hashes, tokens and
+      // OAuth secrets. The parameterized SQL text ($1/$2…) is safe to log.
+      console.error('[PostgresService] Query error:', { ...toLoggableDbError(error), sql });
 
       const err = error as { code?: string; message: string };
       if (err.code === 'ECONNREFUSED') {
@@ -501,7 +585,7 @@ export class PostgresService {
       const result = await client.query<{ id: string }>(sql, params);
       return { changes: result.rowCount || 0, lastID: result.rows[0]?.id };
     } catch (error) {
-      console.error('[PostgresService] Exec error:', error, { sql, params });
+      console.error('[PostgresService] Exec error:', { ...toLoggableDbError(error), sql });
       throw new Error(`SQL execution failed: ${(error as Error).message}`);
     } finally {
       client.release();
@@ -519,7 +603,7 @@ export class PostgresService {
       const result = await this.query(sql, values);
       return result[0];
     } catch (error) {
-      console.error('[PostgresService] Insert error:', error, { table, data });
+      console.error('[PostgresService] Insert error:', { ...toLoggableDbError(error), table });
       throw new Error(`Insert failed: ${(error as Error).message}`);
     }
   }
@@ -540,7 +624,7 @@ export class PostgresService {
       const result = await this.query(sql, values);
       return { changes: result.length, data: result };
     } catch (error) {
-      console.error('[PostgresService] Update error:', error, { table, data, whereConditions });
+      console.error('[PostgresService] Update error:', { ...toLoggableDbError(error), table });
       throw new Error(`Update failed: ${(error as Error).message}`);
     }
   }
@@ -556,7 +640,7 @@ export class PostgresService {
       const result = await this.query(sql, values);
       return { changes: result.length, data: result };
     } catch (error) {
-      console.error('[PostgresService] Delete error:', error, { table, whereConditions });
+      console.error('[PostgresService] Delete error:', { ...toLoggableDbError(error), table });
       throw new Error(`Delete failed: ${(error as Error).message}`);
     }
   }
@@ -576,7 +660,7 @@ export class PostgresService {
       const result = await this.query(sql, values);
       return result[0];
     } catch (error) {
-      console.error('[PostgresService] Upsert error:', error, { table, data });
+      console.error('[PostgresService] Upsert error:', { ...toLoggableDbError(error), table });
       throw new Error(`Upsert failed: ${(error as Error).message}`);
     }
   }
@@ -596,7 +680,8 @@ export class PostgresService {
     try {
       return await this.query(sql, values);
     } catch (error) {
-      console.error('[PostgresService] Bulk insert error:', error, {
+      console.error('[PostgresService] Bulk insert error:', {
+        ...toLoggableDbError(error),
         table,
         count: records.length,
       });
@@ -615,7 +700,9 @@ export class PostgresService {
       return result;
     } catch (error) {
       await client.query('ROLLBACK');
-      console.error('[PostgresService] Transaction rolled back:', error);
+      // Redact: a pg error from a raw client.query inside the callback carries
+      // bound values in error.detail (same leak class as the other catch blocks).
+      console.error('[PostgresService] Transaction rolled back:', toLoggableDbError(error));
       throw error;
     } finally {
       client.release();
@@ -692,7 +779,7 @@ export class PostgresService {
       const stats = await this.query<DatabaseStats['tables'][number]>(`
         SELECT
           schemaname,
-          tablename,
+          relname AS tablename,
           n_tup_ins as inserts,
           n_tup_upd as updates,
           n_tup_del as deletes,

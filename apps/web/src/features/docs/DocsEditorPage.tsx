@@ -1,32 +1,63 @@
 import {
-  useCollaboration,
+  CLOUD_EXPORT_LABELS,
+  CONNECTOR_SEND_LABELS,
+  ConnectorTargetDialog,
+  EditorChatPanel,
+  notifyCloudExportResult,
+  notifyConnectorSendResult,
+  sendToConnector,
+  uploadToCloud,
+  useConnectedProvidersQuery,
+} from '@gruenerator/chat';
+import {
+  CollabUnavailable,
   useCollaborators,
   useDelayedConnectionStatus,
-  useSyncGate,
   getAuthErrorMessage,
 } from '@gruenerator/collab';
+import {
+  type CloudExportProvider,
+  type ConnectorTargetProvider,
+  cloudExportProviderSchema,
+  connectorTargetProviderSchema,
+} from '@gruenerator/contracts';
 import {
   DocsProvider,
   useDocumentChat,
   BlockNoteEditor as BlockNoteEditorComponent,
-  VersionHistory,
   SuggestionsSidebar,
   usePendingDocAI,
   useDocUndoState,
   useSuggestionMode,
   hasPendingSuggestions,
   useVersionHistoryShortcut,
-  useDocsAdapter,
-  createDocsApiClient,
   useUpdateDocument,
+  useDuplicateDocument,
   lazyWithRetry,
+  highlightPassages,
   ErrorBoundary,
-  type Document,
 } from '@gruenerator/docs';
-import { EditorTopBar } from '@gruenerator/shared/components/EditorTopBar';
-import { useMediaQuery } from '@gruenerator/shared/hooks';
-import { Skeleton } from '@gruenerator/ui';
-import { WolkeSaveModal, uploadToWolke, useShareLinks } from '@gruenerator/wolke';
+import {
+  FloatingEditorHeader,
+  FloatingPill,
+  PillButton,
+  PillMenuContent,
+  PillMenuItem,
+  PillMenuSeparator,
+  PillTitle,
+} from '@gruenerator/shared/components/EditorChrome';
+import { useIsTouchDevice, useMediaQuery } from '@gruenerator/shared/hooks';
+import { hasNativeHost } from '@gruenerator/shared/platform';
+import { markdownToPlainText } from '@gruenerator/shared/utils';
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  Fab,
+  useIsMobile,
+  useScreenCornerReservation,
+  useAnnouncement,
+} from '@gruenerator/ui';
+import { useVoxtralDictation } from '@gruenerator/voice';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Suspense,
@@ -38,45 +69,48 @@ import {
   useSyncExternalStore,
   memo,
 } from 'react';
-import { createPortal } from 'react-dom';
 import {
-  FiCheck,
-  FiChevronDown,
+  FiArrowLeft,
+  FiCheckSquare,
   FiClock,
-  FiCloud,
-  FiCornerUpLeft,
-  FiCornerUpRight,
   FiDownload,
   FiEdit3,
-  FiList,
-  FiMessageCircle,
+  FiMic,
+  FiSquare,
   FiMessageSquare,
-  FiMoreVertical,
   FiShare2,
   FiSidebar,
   FiX,
 } from 'react-icons/fi';
-import { PiSun, PiMoon, PiDesktop } from 'react-icons/pi';
 import { useBeforeUnload, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
-import useDarkMode from '../../components/hooks/useDarkMode';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { useCanSeeSites } from '../../config/sitesGate';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
+import { useHideOnScroll } from '../../hooks/useHideOnScroll';
+import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { useNativeDictation } from '../../hooks/useNativeDictation';
+import { useNativeEditorBar } from '../../hooks/useNativeEditorBar';
 import { useExportStore, type PdfExportOptions } from '../../stores/core/exportStore';
-import { isDesktopApp } from '../../utils/platform';
+import { downloadBlob } from '../../utils/downloadFile';
+import { isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
+import { useArtifactPanelExportCommand } from '../chat/useArtifactPanelExportCommand';
 import { letterheadApi, LETTERHEADS_QUERY_KEY } from '../settings/letterheadApi';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
 import { DocAiReviewBar } from './DocAiReviewBar';
+import { documentQueryOptions } from './docQuery';
 import { webAppDocsAdapter } from './docsAdapter';
+import { DocLinesSkeleton, DocsEditorSkeleton } from './DocsEditorSkeleton';
 import { GuestBadge, GUEST_ANIMALS } from './GuestBadge';
 import { getOrCreateGuestIdentity } from './guestIdentity';
 import { blockLines, detectRecipient, stripDetectedBlocks } from './letterDetection';
 import { PdfExportDialog, type PdfExportSubmit } from './PdfExportDialog';
-import { useDocsLiveWolkeSync } from './useDocsLiveWolkeSync';
+import { type BlogArticleDraft, PublishToBlogDialog } from './PublishToBlogDialog';
+import { useDocSession } from './useDocSession';
 
 import type { LetterheadChoice } from './LetterheadChooser';
 import type { Block, BlockNoteEditor } from '@blocknote/core';
@@ -103,6 +137,67 @@ const SIDEBAR_TITLES: Record<SidebarPanel, string> = {
   suggestions: 'Änderungen',
 };
 
+// Die Seitenleiste (Chat/Kommentare/Versionen/Änderungen) ist `w-80` und reicht
+// bis zum rechten Viewport-Rand; unter `md` deckt sie ihn ganz. Als eigene
+// Komponente, weil `effectivePanel` erst hinter den Lade- und Fehler-Rückgaben
+// von `EditorContent` feststeht — ein Hook dort verletzte die Rules of Hooks.
+const SIDEBAR_CORNERS = ['top-right', 'bottom-right'] as const;
+
+function SidebarCornerReservation() {
+  const isMobile = useIsMobile();
+  useScreenCornerReservation({
+    corner: SIDEBAR_CORNERS,
+    horizontal: '20rem',
+    blocked: isMobile,
+  });
+  return null;
+}
+
+// The chat toggle sits in the bottom-left corner; floating neighbours (the
+// feedback launcher) move out of its way.
+/** Dictation as a pill button next to export; text goes in at the cursor. */
+function DictationPill({ dictating, onToggle }: { dictating: boolean; onToggle: () => void }) {
+  const label = dictating ? 'Diktat stoppen' : 'Diktat starten';
+  return (
+    <PillButton aria-label={label} aria-pressed={dictating} onClick={onToggle}>
+      {dictating ? <FiSquare /> : <FiMic />}
+    </PillButton>
+  );
+}
+
+/** In the browser: Voxtral over the page's own microphone. */
+function BrowserDictationPill({ editor }: { editor: BlockNoteEditor }) {
+  const handleDelta = useCallback(
+    (delta: string) => {
+      if (delta) editor.insertInlineContent(delta);
+    },
+    [editor]
+  );
+  const { isDictating, toggle } = useVoxtralDictation({ onDelta: handleDelta });
+  return <DictationPill dictating={isDictating} onToggle={toggle} />;
+}
+
+function ChatToggleCornerReservation() {
+  useScreenCornerReservation({ corner: 'bottom-left', vertical: '4.5rem' });
+  return null;
+}
+
+/**
+ * Mobile: the tool pill sits in the bottom-right corner, and the open chat card
+ * spans the full width above it — floating neighbours move up or step aside.
+ */
+function MobileToolsCornerReservation({ chatOpen }: { chatOpen: boolean }) {
+  useScreenCornerReservation({ corner: 'bottom-right', vertical: '4.5rem', blocked: chatOpen });
+  return null;
+}
+
+const CONNECTION_LABELS = {
+  connected: 'Gespeichert',
+  syncing: 'Speichert …',
+  disconnected: 'Offline',
+  'offline-cached': 'Lokal gespeichert',
+} as const;
+
 function EditorFAB({
   showDisconnected,
   sidebarOpen,
@@ -113,26 +208,25 @@ function EditorFAB({
   onToggleSidebar: () => void;
 }) {
   return (
-    <button
-      className={`fixed bottom-6 right-6 w-12 h-12 rounded-full flex items-center justify-center bg-white/85 dark:bg-grey-900/85 backdrop-blur-xl border border-black/8 dark:border-white/10 shadow-lg cursor-pointer z-[150] transition-all hover:bg-white/95 dark:hover:bg-grey-800/95 hover:shadow-xl active:scale-95 [&_svg]:w-[22px] [&_svg]:h-[22px] [&_svg]:text-grey-700 dark:[&_svg]:text-grey-300 ${sidebarOpen ? 'bg-secondary-100 dark:bg-secondary-600/25 border-secondary-400 dark:border-secondary-600 z-[250] [&_svg]:text-secondary-700 dark:[&_svg]:text-secondary-400' : ''}`}
+    <Fab
+      icon={<FiSidebar />}
+      active={sidebarOpen}
+      showDot={showDisconnected}
+      dotLabel="Verbindung getrennt"
       onClick={onToggleSidebar}
       aria-label="Seitenleiste ein-/ausblenden"
-    >
-      <FiSidebar />
-      {showDisconnected && (
-        <span className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full border-[1.5px] border-white/90 dark:border-grey-900/90 bg-red-500" />
-      )}
-    </button>
+    />
   );
 }
 
 function EditorContent() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
-  const [searchParams] = useSearchParams();
-  const isEmbedded = searchParams.get('embedded') === 'true';
-  const adapter = useDocsAdapter();
-  const apiClient = useMemo(() => createDocsApiClient(adapter), [adapter]);
+  const handleBack = useHostAwareBack('/workplace');
+  const [searchParams, setSearchParams] = useSearchParams();
+  // The chat panel's docked preview iframe (ArtifactPanel). Distinct from
+  // `isEmbedded()` in utils/platform, which is the mobile WebView host and
+  // uses `embedded=1` on the same query key.
+  const isInlineEmbed = searchParams.get('embedded') === 'true';
   const { user, isAuthResolved } = useAuth({ lazy: true });
   // Drives both the menu's availability hint and the chooser's options.
   const { data: letterheads = [] } = useQuery({
@@ -142,7 +236,6 @@ function EditorContent() {
     staleTime: 5 * 60 * 1000,
   });
   const isGuest = Boolean(isAuthResolved) && !user;
-  const [, , themePreference, cycleTheme] = useDarkMode();
 
   const guestIdentity = useMemo(() => (isGuest ? getOrCreateGuestIdentity() : null), [isGuest]);
 
@@ -166,32 +259,13 @@ function EditorContent() {
     return null;
   }, [user, guestIdentity]);
 
-  const API_BASE = useMemo(() => adapter.getApiBaseUrl(), [adapter]);
-
-  const { data: docData, isLoading: docIsLoading } = useQuery<Document | null>({
-    queryKey: ['document', id],
-    queryFn: async () => {
-      const res = await platformFetch(`${API_BASE}/docs/resolve/${id}`, {
-        credentials: 'include',
-      });
-      if (!res.ok) return null;
-      return (await res.json()) as Document;
-    },
-    enabled: !!id,
-    retry: false,
-    staleTime: 30_000,
-  });
+  const { data: docData, isLoading: docIsLoading } = useQuery(documentQueryOptions(id));
 
   useDocumentTitle(docData?.title);
 
-  const canEdit = useMemo(() => {
-    if (!docData) return false;
-    if (isGuest) return docData.share_permission !== 'viewer';
-    if (docData.created_by === user?.id) return true;
-    const perm = docData.permissions?.[user?.id ?? ''];
-    if (perm) return ['owner', 'editor'].includes(perm.level);
-    return docData.share_permission !== 'viewer';
-  }, [docData, isGuest, user]);
+  // Write access comes from the server, from the rule the collab connection
+  // enforces; a missing field reads as read-only (#4893).
+  const canEdit = docData?.can_edit === true;
 
   const queryClient = useQueryClient();
   const { mutateAsync: updateDocument } = useUpdateDocument();
@@ -216,14 +290,29 @@ function EditorContent() {
     [id, queryClient, updateDocument]
   );
 
+  const navigate = useNavigate();
+  const { mutateAsync: duplicateDocument } = useDuplicateDocument();
+  const handleDuplicate = useCallback(async () => {
+    if (!id) return;
+    const { toast } = await import('sonner');
+    try {
+      const copy = await duplicateDocument(id);
+      toast.success('Kopie angelegt');
+      void navigate(`/office/${copy.id}`);
+    } catch {
+      toast.error('Duplizieren fehlgeschlagen');
+    }
+  }, [id, duplicateDocument, navigate]);
+
   const [showShareModal, setShowShareModal] = useState(false);
-  const [showWolkeModal, setShowWolkeModal] = useState(false);
-  const [showActionsMenu, setShowActionsMenu] = useState(false);
-  const [showExportSubmenu, setShowExportSubmenu] = useState(false);
+  // Also gates the connected-providers query: only fetched once export opens.
+  const [exportMenuOpen, setExportMenuOpen] = useState(false);
   // The old export was local and instant; the server round-trip takes seconds,
   // so a second click has to be blocked rather than queueing another render.
   const [isExportingPdf, setIsExportingPdf] = useState(false);
   const [showPdfDialog, setShowPdfDialog] = useState(false);
+  const [blogDraft, setBlogDraft] = useState<BlogArticleDraft | null>(null);
+  const canSeeSites = useCanSeeSites();
   const [activeSidebar, setActiveSidebar] = useState<SidebarPanel | null>(null);
   // Sticky: once the chat panel is opened, DocsChatPanel stays mounted to
   // preserve its runtime + Hocuspocus connection across close/reopen. Avoids
@@ -232,24 +321,19 @@ function EditorContent() {
   useEffect(() => {
     // Sticky latch: flips once when chat first opens, then settles (guarded by
     // !hasOpenedChat). Keeps DocsChatPanel mounted across close/reopen.
-    // eslint-disable-next-line react-hooks/set-state-in-effect
+
     if (activeSidebar === 'chat' && !hasOpenedChat) setHasOpenedChat(true);
   }, [activeSidebar, hasOpenedChat]);
   const [editor, setEditor] = useState<BlockNoteEditor | null>(null);
 
-  const { data: shareLinks } = useShareLinks('personal', null, { enabled: !isGuest });
-  const wolkeConnected = (shareLinks?.length ?? 0) > 0;
-
-  const actionsMenuRef = useRef<HTMLDivElement>(null);
-  const actionsButtonRef = useRef<HTMLButtonElement>(null);
-  const [actionsMenuRect, setActionsMenuRect] = useState<{ top: number; right: number } | null>(
-    null
-  );
+  const chatToggleRef = useRef<HTMLButtonElement>(null);
   const commentsPortalRef = useRef<HTMLDivElement>(null);
   const [commentsPortalTarget, setCommentsPortalTarget] = useState<HTMLElement | null>(null);
+  const versionsPortalRef = useRef<HTMLDivElement>(null);
+  const [versionsPortalTarget, setVersionsPortalTarget] = useState<HTMLElement | null>(null);
 
   const collabConfig = useCollaborationConfig();
-  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError } = useCollaboration({
+  const session = useDocSession({
     documentId: isAuthResolved ? id || '' : '',
     user: isGuest
       ? null
@@ -261,13 +345,16 @@ function EditorContent() {
     guestId: guestIdentity?.guestId,
     guestName: guestIdentity?.guestName,
   });
+  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError, syncGate } = session;
   const collaborators = useCollaborators(provider);
   // Gate the editor mount until the initial Yjs sync completes (or times out).
   // Binding the y-prosemirror view to a not-yet-synced doc crashes with
   // "nodeSize undefined" when the first server state restructures the doc.
-  const editorReady = useSyncGate(provider, isSynced);
+  const editorReady = syncGate === 'ready';
 
-  useTourAutostart('docs', editorReady && !!docData && !isGuest, () => {
+  // Not embedded: the tour paints a full-viewport overlay with its own controls
+  // over a WebView the user cannot navigate away from.
+  useTourAutostart('docs', editorReady && !!docData && !isGuest && !isEmbedded(), () => {
     void import('../tours/docsTour').then((m) => m.startDocsTour());
   });
 
@@ -291,6 +378,15 @@ function EditorContent() {
   );
   // Tailwind max-md boundary — below it the sidebar is a full-screen overlay.
   const isMobile = useMediaQuery('(max-width: 767px)');
+  // On a phone the floating pills cover a good part of the text: out of the way while reading.
+  const { hidden: chromeHidden, onScroll: onSurfaceScroll } = useHideOnScroll(
+    isMobile && activeSidebar === null
+  );
+  // BlockNote pins `bn-scroll-container` to the visual viewport, so the keyboard
+  // shrinks the page instead of panning it, and the mobile toolbar stays on the
+  // keyboard. Touch only: on desktop it would pin the page to a pinch zoom. Not
+  // in the chat's embed iframe, whose viewport the keyboard doesn't resize.
+  const pinToVisualViewport = useIsTouchDevice() && !isInlineEmbed;
   // Mode and panel are independent: on desktop enabling still auto-opens the
   // sidebar for review, but on mobile the panel is a full-screen overlay that
   // would trap the user, so it only opens via "Änderungen prüfen".
@@ -349,23 +445,6 @@ function EditorContent() {
     )
   );
 
-  useEffect(() => {
-    if (!showActionsMenu) {
-      // Collapse the submenu when its parent menu closes; this effect also owns
-      // the click-outside listener below, so the reset lives here.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setShowExportSubmenu(false);
-      return;
-    }
-    const handleClickOutside = (e: MouseEvent) => {
-      if (actionsMenuRef.current && !actionsMenuRef.current.contains(e.target as Node)) {
-        setShowActionsMenu(false);
-      }
-    };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, [showActionsMenu]);
-
   // Exporters render suggestion marks as normal text (deletions would leak,
   // insertions lose their pending status), so block export while any are open.
   // The message is actionable only for editors; viewers (who can't resolve
@@ -384,17 +463,10 @@ function EditorContent() {
     if (!docData || !editor) return;
     if (exportBlockedBySuggestions()) return;
     try {
-      const { DOCXExporter, docxDefaultSchemaMappings } =
-        await import('@blocknote/xl-docx-exporter');
-      const exporter = new DOCXExporter(editor.schema, docxDefaultSchemaMappings);
+      const { createDocxExporter } = await import('./documentExporters');
+      const exporter = createDocxExporter();
       const blob = await exporter.toBlob(editor.document);
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${docData.title || 'Dokument'}.docx`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-      setShowActionsMenu(false);
+      await downloadBlob(blob, `${docData.title || 'Dokument'}.docx`);
     } catch (error) {
       console.error('Export failed:', error);
       void import('sonner').then(({ toast }) => toast.error('Export fehlgeschlagen'));
@@ -418,7 +490,6 @@ function EditorContent() {
       if (isExportingPdf) return;
       const { toast } = await import('sonner');
       setIsExportingPdf(true);
-      setShowActionsMenu(false);
       const pending = toast.loading('PDF wird erstellt …');
       try {
         const { blocksToHTML } = await import('@gruenerator/docs');
@@ -446,6 +517,104 @@ function EditorContent() {
   );
 
   const handleExportPDF = useCallback(() => void runPdfExport(), [runPdfExport]);
+
+  const handleExportODT = useCallback(async () => {
+    if (!docData || !editor) return;
+    if (exportBlockedBySuggestions()) return;
+    try {
+      const { createOdtExporter } = await import('./documentExporters');
+      const exporter = createOdtExporter();
+      const blob = await exporter.toODTDocument(editor.document);
+      await downloadBlob(blob, `${docData.title || 'Dokument'}.odt`);
+    } catch (error) {
+      console.error('ODT export failed:', error);
+      void import('sonner').then(({ toast }) => toast.error('ODT-Export fehlgeschlagen'));
+    }
+  }, [docData, editor, exportBlockedBySuggestions]);
+
+  /**
+   * Markdown is BlockNote's own serialisation (the one Slack already gets);
+   * text is that Markdown without its markup, the same conversion the chat's
+   * answer menu uses.
+   */
+  const handleExportText = useCallback(
+    async (format: 'md' | 'txt') => {
+      if (!docData || !editor) return;
+      if (exportBlockedBySuggestions()) return;
+      try {
+        const markdown = editor.blocksToMarkdownLossy(editor.document);
+        const body = format === 'md' ? markdown : markdownToPlainText(markdown);
+        const type = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+        await downloadBlob(new Blob([body], { type }), `${docData.title || 'Dokument'}.${format}`);
+      } catch (error) {
+        console.error(`${format} export failed:`, error);
+        void import('sonner').then(({ toast }) => toast.error('Export fehlgeschlagen'));
+      }
+    },
+    [docData, editor, exportBlockedBySuggestions]
+  );
+
+  /** The live editor's Markdown as a blog article draft; the dialog picks the Website. */
+  const handleExportToBlog = useCallback(async () => {
+    if (!docData || !editor) return;
+    if (exportBlockedBySuggestions()) return;
+    const [{ docMarkdownToArticle }, { isArticleDocEmpty }] = await Promise.all([
+      import('@gruenerator/contracts/site-markdown'),
+      import('@gruenerator/contracts'),
+    ]);
+    const title = docData.title?.trim() || 'Ohne Titel';
+    const article = docMarkdownToArticle(editor.blocksToMarkdownLossy(editor.document), title);
+    if (isArticleDocEmpty(article.body)) {
+      void import('sonner').then(({ toast }) => toast.error('Das Dokument ist leer.'));
+      return;
+    }
+    setBlogDraft({ title, ...article });
+  }, [docData, editor, exportBlockedBySuggestions]);
+
+  // Docked in the chat panel: its „Exportieren“ menu commands this editor, since
+  // docx/pdf are built from the live editor, not by the server. runPdfExport
+  // needs no user gesture, so the command can call it directly.
+  const editorReadyForExport = !!docData && !!editor;
+  // `?export=docx|pdf` is the order of a Workplace card's „Herunterladen": run it
+  // once the content has synced (an earlier run would export an empty document),
+  // then drop it so a reload does not download again.
+  const exportOrder = searchParams.get('export');
+  const exportOrderDone = useRef(false);
+  useEffect(() => {
+    if (exportOrderDone.current || !editorReady || !editorReadyForExport) return;
+    if (exportOrder !== 'docx' && exportOrder !== 'pdf') return;
+    exportOrderDone.current = true;
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('export');
+        return next;
+      },
+      { replace: true }
+    );
+    if (exportOrder === 'docx') void handleExport();
+    else void runPdfExport();
+  }, [editorReady, editorReadyForExport, exportOrder, handleExport, runPdfExport, setSearchParams]);
+  const stopHighlightRef = useRef<() => void>(() => {});
+  // Unmount ends the highlight at once (listeners and timers), not after its 8 s.
+  useEffect(() => () => stopHighlightRef.current(), []);
+  useArtifactPanelExportCommand(
+    isInlineEmbed,
+    {
+      docx: editorReadyForExport ? handleExport : null,
+      pdf: editorReadyForExport ? () => runPdfExport() : null,
+      odt: editorReadyForExport ? handleExportODT : null,
+      md: editorReadyForExport ? () => handleExportText('md') : null,
+      txt: editorReadyForExport ? () => handleExportText('txt') : null,
+    },
+    () => void queryClient.invalidateQueries({ queryKey: ['document', id] }),
+    (passages) => {
+      // Marker only (a decoration in this view): never written to the document.
+      if (!editor) return;
+      stopHighlightRef.current();
+      stopHighlightRef.current = highlightPassages(editor, passages);
+    }
+  );
 
   /**
    * Run an export from a chooser result, saving the Absender first when the
@@ -497,98 +666,182 @@ function EditorContent() {
     [runWithChoice]
   );
 
-  const handleExportODT = useCallback(async () => {
-    if (!docData || !editor) return;
-    if (exportBlockedBySuggestions()) return;
-    try {
-      const { ODTExporter, odtDefaultSchemaMappings } = await import('@blocknote/xl-odt-exporter');
-      const exporter = new ODTExporter(editor.schema, odtDefaultSchemaMappings);
-      const blob = await exporter.toODTDocument(editor.document);
-      const url = window.URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = `${docData.title || 'Dokument'}.odt`;
-      link.click();
-      window.URL.revokeObjectURL(url);
-      setShowActionsMenu(false);
-    } catch (error) {
-      console.error('ODT export failed:', error);
-      void import('sonner').then(({ toast }) => toast.error('ODT-Export fehlgeschlagen'));
-    }
-  }, [docData, editor, exportBlockedBySuggestions]);
-
-  const handleSaveToWolke = useCallback(
-    async (shareLinkId: string, folderPath: string | undefined, liveSync: boolean) => {
-      if (!docData || !editor) throw new Error('Editor not ready');
-      const view = editor.prosemirrorView;
-      if (view && hasPendingSuggestions(view.state.doc)) {
-        throw new Error(
-          'Das Dokument enthält offene Änderungsvorschläge. Bitte zuerst alle annehmen oder ablehnen.'
-        );
-      }
-      const { DOCXExporter, docxDefaultSchemaMappings } =
-        await import('@blocknote/xl-docx-exporter');
-      const exporter = new DOCXExporter(editor.schema, docxDefaultSchemaMappings);
-      const blob = await exporter.toBlob(editor.document);
-      const arrayBuffer = await blob.arrayBuffer();
-      const bytes = new Uint8Array(arrayBuffer);
-      let binary = '';
-      for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i]);
-      }
-      const base64Content = btoa(binary);
-      const filename = `${docData.title || 'Dokument'}.docx`;
-      await uploadToWolke(shareLinkId, base64Content, filename, {
-        ...(folderPath ? { folderPath } : {}),
-        documentId: docData.id,
-        enableLiveSync: liveSync,
-      });
-      await queryClient.invalidateQueries({ queryKey: ['document', id] });
-    },
-    [docData, editor, queryClient, id]
+  // Fetched when the export submenu opens: a drive connected in the settings
+  // since the page loaded shows up without a reload.
+  const connectedProviders = useConnectedProvidersQuery(exportMenuOpen);
+  const cloudTargets = (connectedProviders.data ?? []).filter(
+    (p): p is CloudExportProvider => cloudExportProviderSchema.safeParse(p).success
+  );
+  const sendTargets = (connectedProviders.data ?? []).filter(
+    (p): p is ConnectorTargetProvider => connectorTargetProviderSchema.safeParse(p).success
+  );
+  const [sendProvider, setSendProvider] = useState<ConnectorTargetProvider | null>(null);
+  const authedFetch = useCallback(
+    (url: string, init?: RequestInit) => platformFetch(url, { ...init, credentials: 'include' }),
+    []
   );
 
-  useDocsLiveWolkeSync({ editor, docData, canEdit });
+  /** The same Word file as „Als Word (.docx)“, saved into a connected drive. */
+  const handleExportToCloud = useCallback(
+    async (provider: CloudExportProvider) => {
+      if (!docData || !editor) return;
+      if (exportBlockedBySuggestions()) return;
+      const { toast } = await import('sonner');
+      const pending = toast.loading('Wird gespeichert …');
+      try {
+        const { createDocxExporter } = await import('./documentExporters');
+        const blob = await createDocxExporter().toBlob(editor.document);
+        const result = await uploadToCloud(
+          authedFetch,
+          provider,
+          blob,
+          `${docData.title || 'Dokument'}.docx`
+        );
+        toast.dismiss(pending);
+        notifyCloudExportResult(provider, { ok: true, result });
+      } catch (error) {
+        toast.dismiss(pending);
+        notifyCloudExportResult(provider, { ok: false, error });
+      }
+    },
+    [docData, editor, exportBlockedBySuggestions, authedFetch]
+  );
+
+  /** Teams takes the Word file, Slack the document as markdown. */
+  const handleSendToConnector = useCallback(
+    async (provider: ConnectorTargetProvider, target: { id: string; name: string }) => {
+      if (!docData || !editor) return;
+      if (exportBlockedBySuggestions()) return;
+      const { toast } = await import('sonner');
+      const pending = toast.loading('Wird gesendet …');
+      try {
+        const title = docData.title || 'Dokument';
+        let input: Parameters<typeof sendToConnector>[2];
+        if (provider === 'microsoft-teams') {
+          const { createDocxExporter } = await import('./documentExporters');
+          const blob = await createDocxExporter().toBlob(editor.document);
+          input = { targetId: target.id, title, docx: { blob, filename: `${title}.docx` } };
+        } else {
+          const text = editor.blocksToMarkdownLossy(editor.document);
+          input = { targetId: target.id, title, text };
+        }
+        const result = await sendToConnector(authedFetch, provider, input);
+        toast.dismiss(pending);
+        notifyConnectorSendResult(provider, { ok: true, result });
+      } catch (error) {
+        toast.dismiss(pending);
+        notifyConnectorSendResult(provider, { ok: false, error });
+      }
+    },
+    [docData, editor, exportBlockedBySuggestions, authedFetch]
+  );
 
   const togglePanel = useCallback((panel: SidebarPanel) => {
     setActiveSidebar((prev) => (prev === panel ? null : panel));
   }, []);
 
+  // Closing the floating chat hands focus back to its toggle.
+  const closeChat = useCallback(() => {
+    setActiveSidebar(null);
+    chatToggleRef.current?.focus();
+  }, []);
+
   useVersionHistoryShortcut(
     activeSidebar !== null,
     activeSidebar ?? 'chat',
-    (open) => setActiveSidebar(open ? 'versions' : null),
+    // Opening the history forks the doc; during an AI review that fork is
+    // taken, and closing the history would discard the review.
+    (open) => setActiveSidebar(open && !hasPendingAIChanges ? 'versions' : null),
     (tab) => setActiveSidebar(tab)
   );
 
   useEffect(() => {
     setCommentsPortalTarget(activeSidebar === 'comments' ? commentsPortalRef.current : null);
+    setVersionsPortalTarget(activeSidebar === 'versions' ? versionsPortalRef.current : null);
   }, [activeSidebar]);
+
+  const nativeDictation = useNativeDictation(
+    isEditable && editor ? (text) => editor.insertInlineContent(text) : null
+  );
+  // Whether this page shows its own header; the error screens below have none.
+  const pageHeader = (() => {
+    if (docIsLoading || !isAuthResolved) return 'loading';
+    if (!docData || isGuest) return !!docData && !authError;
+    // Until the text itself stands there; without a connection its notice counts as that.
+    return !authError && syncGate !== 'unavailable' && !editor ? 'loading' : true;
+  })();
+  // The app's native bar: the same actions as the bar below and its menu.
+  const nativeBar = useNativeEditorBar({
+    ownChrome: pageHeader,
+    title: docData?.title ?? null,
+    canEdit: isEditable,
+    onRename: (title) => void handleTitleChange(title),
+    history: { canUndo, canRedo, undo, redo },
+    onShare: !isGuest && canEdit ? () => setShowShareModal(true) : undefined,
+    onInsertText: editor ? (text) => editor.insertInlineContent(text) : undefined,
+    // The chat has its own floating pill, in the app too.
+    actions: [
+      ...(!isGuest
+        ? [{ id: 'duplicate', label: 'Duplizieren', run: () => void handleDuplicate() }]
+        : []),
+      ...(!isGuest && commentCount > 0
+        ? [{ id: 'comments', label: 'Kommentare', run: () => togglePanel('comments') }]
+        : []),
+      ...(isGuest || hasPendingAIChanges
+        ? []
+        : [{ id: 'versions', label: 'Versionshistorie', run: () => togglePanel('versions') }]),
+      ...(!isGuest && canEdit && !hasPendingAIChanges
+        ? [
+            {
+              id: 'track-changes',
+              label: 'Änderungen nachverfolgen',
+              checked: suggestionModeEnabled,
+              run: toggleSuggestions,
+            },
+          ]
+        : []),
+      ...(!isGuest && canEdit && suggestionModeEnabled
+        ? [{ id: 'review', label: 'Änderungen prüfen', run: () => togglePanel('suggestions') }]
+        : []),
+      { id: 'export-docx', label: 'Als Word herunterladen', run: () => void handleExport() },
+      ...(isExportingPdf
+        ? []
+        : [
+            { id: 'export-pdf', label: 'Als PDF herunterladen', run: handleExportPDF },
+            {
+              id: 'export-letter',
+              label: 'Als PDF mit Briefkopf oder Brief …',
+              run: () => setShowPdfDialog(true),
+            },
+          ]),
+      { id: 'export-odt', label: 'Als ODT herunterladen', run: () => void handleExportODT() },
+      {
+        id: 'export-md',
+        label: 'Als Markdown herunterladen',
+        run: () => void handleExportText('md'),
+      },
+      {
+        id: 'export-txt',
+        label: 'Als Text herunterladen',
+        run: () => void handleExportText('txt'),
+      },
+    ],
+  });
+
+  const closeVersions = useCallback(() => setActiveSidebar(null), []);
 
   const initialContent = useMemo(() => docData?.content || '', [docData?.content]);
 
   const connectionStatus = useDelayedConnectionStatus(isConnected, isLocalLoaded);
+  useAnnouncement(connectionStatus ? CONNECTION_LABELS[connectionStatus] : '');
   const showDisconnected = connectionStatus !== undefined;
 
   if (docIsLoading || !isAuthResolved) {
     return (
-      <div className="flex flex-col h-full">
-        <div className="flex items-center gap-sm px-md py-xs border-b border-grey-200 dark:border-grey-700">
-          <Skeleton className="h-5 w-48" />
-          <div className="ml-auto flex gap-xs">
-            <Skeleton className="h-8 w-8 rounded-md" />
-            <Skeleton className="h-8 w-8 rounded-md" />
-          </div>
-        </div>
-        <div className="flex-1 max-w-[720px] mx-auto w-full px-md py-lg">
-          <Skeleton className="h-8 w-3/4 mb-md" />
-          <Skeleton className="h-4 w-full mb-sm" />
-          <Skeleton className="h-4 w-5/6 mb-sm" />
-          <Skeleton className="h-4 w-4/6 mb-md" />
-          <Skeleton className="h-4 w-full mb-sm" />
-          <Skeleton className="h-4 w-3/5" />
-        </div>
-      </div>
+      <DocsEditorSkeleton
+        header={!isInlineEmbed && !nativeBar}
+        onBack={isMobile || isEmbedded() ? handleBack : undefined}
+      />
     );
   }
 
@@ -614,7 +867,7 @@ function EditorContent() {
         {isGuest && (
           <a
             href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-            className="text-secondary-600 underline"
+            className="text-secondary-600 dark:text-secondary-400 underline"
           >
             Anmelden
           </a>
@@ -629,13 +882,16 @@ function EditorContent() {
         <span>{getAuthErrorMessage(authError) || 'Verbindung zum Dokument fehlgeschlagen.'}</span>
         <a
           href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-          className="text-secondary-600 underline"
+          className="text-secondary-600 dark:text-secondary-400 underline"
         >
           Anmelden
         </a>
       </div>
     );
   }
+
+  // The app's native bar and the chat's preview iframe bring their own chrome.
+  const showChrome = !isInlineEmbed && !nativeBar;
 
   const localUser = getLocalUser();
 
@@ -647,416 +903,334 @@ function EditorContent() {
         ? null
         : activeSidebar;
 
+  // Undo ⌄ (history and panels), export, track changes. Desktop: in the top
+  // right pill; phone: in the pill at the bottom right.
+  // Clock button whose menu holds undo, redo, version history and comments — a pill of its own.
+  const historyTools = (
+    <>
+      {(isEditable || !isGuest) && (
+        <DropdownMenu>
+          {/* One clock button; the menu holds undo, redo and the version history. */}
+          <DropdownMenuTrigger asChild>
+            <PillButton aria-label="Versionshistorie">
+              <FiClock />
+            </PillButton>
+          </DropdownMenuTrigger>
+          <PillMenuContent side={isMobile ? 'top' : 'bottom'}>
+            {isEditable && (
+              <>
+                <PillMenuItem disabled={!canUndo} onSelect={undo}>
+                  Rückgängig
+                </PillMenuItem>
+                <PillMenuItem disabled={!canRedo} onSelect={redo}>
+                  Wiederholen
+                </PillMenuItem>
+                {!isGuest && <PillMenuSeparator />}
+              </>
+            )}
+            {!isGuest && (
+              <PillMenuItem
+                disabled={hasPendingAIChanges}
+                title={
+                  hasPendingAIChanges ? 'Während einer KI-Überprüfung nicht verfügbar' : undefined
+                }
+                onSelect={() => togglePanel('versions')}
+              >
+                Versionshistorie
+              </PillMenuItem>
+            )}
+            {!isGuest && commentCount > 0 && (
+              <PillMenuItem onSelect={() => togglePanel('comments')}>Kommentare</PillMenuItem>
+            )}
+          </PillMenuContent>
+        </DropdownMenu>
+      )}
+    </>
+  );
+
+  // Dictation, track changes and their review, export.
+  const documentTools = (
+    <>
+      {/* The app's WebView grants no microphone: there the app listens (`nativeDictation`). */}
+      {isEditable && editor && nativeDictation && (
+        <DictationPill dictating={nativeDictation.listening} onToggle={nativeDictation.toggle} />
+      )}
+      {isEditable && editor && !nativeDictation && !hasNativeHost() && (
+        <BrowserDictationPill editor={editor} />
+      )}
+      {!isGuest && canEdit && (
+        <PillButton
+          aria-label="Änderungen nachverfolgen (Experimentell)"
+          aria-pressed={suggestionModeEnabled}
+          disabled={hasPendingAIChanges}
+          onClick={toggleSuggestions}
+        >
+          <FiEdit3 />
+        </PillButton>
+      )}
+      {!isGuest && canEdit && suggestionModeEnabled && (
+        <PillButton
+          aria-label="Änderungen prüfen"
+          aria-expanded={effectivePanel === 'suggestions'}
+          onClick={() => togglePanel('suggestions')}
+        >
+          <FiCheckSquare />
+        </PillButton>
+      )}
+      <DropdownMenu open={exportMenuOpen} onOpenChange={setExportMenuOpen}>
+        <DropdownMenuTrigger asChild>
+          <PillButton aria-label="Exportieren">
+            <FiDownload />
+          </PillButton>
+        </DropdownMenuTrigger>
+        <PillMenuContent side={isMobile ? 'top' : 'bottom'} className="w-[310px]">
+          <PillMenuItem onSelect={() => void handleExport()}>Als Word (.docx)</PillMenuItem>
+          <PillMenuItem disabled={isExportingPdf} onSelect={handleExportPDF}>
+            Als PDF (.pdf)
+          </PillMenuItem>
+          {/* One entry for both: the dialog decides between document and DIN
+              letter from the recipient. Two entries let the shorter route
+              quietly win. */}
+          <PillMenuItem disabled={isExportingPdf} onSelect={() => setShowPdfDialog(true)}>
+            Als PDF mit Briefkopf oder Brief …
+          </PillMenuItem>
+          <PillMenuItem onSelect={() => void handleExportODT()}>Als ODT (.odt)</PillMenuItem>
+          <PillMenuItem onSelect={() => void handleExportText('md')}>
+            Als Markdown (.md)
+          </PillMenuItem>
+          <PillMenuItem onSelect={() => void handleExportText('txt')}>Als Text (.txt)</PillMenuItem>
+          {((canSeeSites && !isGuest) || cloudTargets.length > 0 || sendTargets.length > 0) && (
+            <PillMenuSeparator />
+          )}
+          {canSeeSites && !isGuest && (
+            <PillMenuItem onSelect={() => void handleExportToBlog()}>
+              Als Blogbeitrag auf Website …
+            </PillMenuItem>
+          )}
+          {cloudTargets.map((provider) => (
+            <PillMenuItem key={provider} onSelect={() => void handleExportToCloud(provider)}>
+              {CLOUD_EXPORT_LABELS[provider]}
+            </PillMenuItem>
+          ))}
+          {sendTargets.map((provider) => (
+            <PillMenuItem key={provider} onSelect={() => setSendProvider(provider)}>
+              {CONNECTOR_SEND_LABELS[provider]}
+            </PillMenuItem>
+          ))}
+        </PillMenuContent>
+      </DropdownMenu>
+    </>
+  );
+
   return (
-    <div className="h-full flex flex-col relative">
-      {isEmbedded ? (
+    <div
+      className={`h-full flex flex-col relative${pinToVisualViewport ? ' bn-scroll-container' : ''}`}
+    >
+      {isInlineEmbed && (
         <EditorFAB
           showDisconnected={showDisconnected}
           sidebarOpen={activeSidebar !== null}
           onToggleSidebar={() => setActiveSidebar((prev) => (prev ? null : 'chat'))}
         />
-      ) : (
-        <EditorTopBar
-          dataTour="docs-topbar"
-          title={docData.title}
-          connectionStatus={connectionStatus}
-          onBack={isGuest ? undefined : () => navigate('/office')}
-          editable={isEditable}
-          onTitleChange={handleTitleChange}
-          rightActions={
-            <>
-              {!isGuest && docData.wolke_live_sync && docData.wolke_share_link_id && (
-                <button
-                  type="button"
-                  onClick={() => setShowWolkeModal(true)}
-                  // Hidden below sm: its "Live" label only appears on hover, so
-                  // on touch it is a mute icon competing for scarce bar width.
-                  // "In Wolke speichern" in the actions menu covers the same ground.
-                  className="group relative hidden sm:flex items-center gap-1.5 py-1 px-2 text-[0.75rem] rounded-full text-secondary-700 dark:text-secondary-300 transition-all duration-200 ease-out hover:bg-secondary-100/80 dark:hover:bg-secondary-900/50 hover:scale-105 hover:shadow-[0_0_0_3px_rgba(34,197,94,0.15)] dark:hover:shadow-[0_0_0_3px_rgba(34,197,94,0.25)]"
-                  title={
-                    docData.wolke_file_path
-                      ? `Live mit Wolke synchronisiert: ${docData.wolke_file_path}`
-                      : 'Live mit Wolke synchronisiert'
-                  }
-                  aria-label="Wolke-Live-Sync aktiv"
-                >
-                  <span className="relative flex items-center justify-center">
-                    <span className="absolute inline-flex h-full w-full rounded-full bg-secondary-400/40 opacity-0 group-hover:opacity-100 group-hover:animate-ping" />
-                    <FiCloud className="relative h-3.5 w-3.5 transition-transform duration-200 group-hover:scale-110" />
-                  </span>
-                  <span className="max-w-0 overflow-hidden whitespace-nowrap opacity-0 transition-all duration-200 group-hover:max-w-[3rem] group-hover:opacity-100">
-                    Live
-                  </span>
-                </button>
-              )}
-              {isGuest && guestIdentity && (
-                <GuestBadge
-                  guestName={guestIdentity.guestName}
-                  guestColor={guestIdentity.guestColor}
-                  guestIcon={GUEST_ANIMALS[guestIdentity.guestAnimalIndex].icon}
-                  loginUrl={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-                />
-              )}
-              {!isGuest && !canEdit && docData && (
-                <div className="flex items-center py-1 px-2.5 text-[0.75rem] rounded-full bg-grey-100/60 dark:bg-grey-800/40 text-grey-600 dark:text-grey-400 border border-grey-200/50 dark:border-grey-700/50">
-                  Lesezugriff
-                </div>
-              )}
-              {/* Presence is informational — on a phone the width is better
-                  spent on the actions themselves. */}
-              <span className="max-sm:hidden">
-                <CollaboratorAvatars collaborators={collaborators} />
-              </span>
+      )}
 
-              {/* Undo/redo move into the actions menu below sm; keeping five
-                  icon buttons plus the title overflowed a 390px bar. */}
-              {isEditable && (
-                <span className="flex items-center gap-1 max-sm:hidden">
-                  <button
-                    className="glass-btn"
-                    onClick={undo}
-                    disabled={!canUndo}
-                    aria-label="Rückgängig"
-                    title="Rückgängig (Strg+Z)"
-                  >
-                    <FiCornerUpLeft />
-                  </button>
-                  <button
-                    className="glass-btn"
-                    onClick={redo}
-                    disabled={!canRedo}
-                    aria-label="Wiederholen"
-                    title="Wiederholen (Strg+Umschalt+Z)"
-                  >
-                    <FiCornerUpRight />
-                  </button>
-                </span>
-              )}
-
-              <button
-                className={`glass-btn ${effectivePanel === 'chat' || effectivePanel === 'legacy-chat' ? 'active' : ''}`}
-                onClick={() => togglePanel('chat')}
-                aria-label="Chat"
-                title="Chat"
-                data-tour="docs-chat-toggle"
-              >
-                <FiMessageSquare />
-              </button>
-
-              {!isGuest && commentCount > 0 && (
-                <button
-                  className={`glass-btn ${effectivePanel === 'comments' ? 'active' : ''}`}
-                  onClick={() => togglePanel('comments')}
-                  aria-label="Kommentare"
-                  title="Kommentare"
-                >
-                  <FiMessageCircle />
-                </button>
-              )}
-
-              <button
-                ref={actionsButtonRef}
-                className="glass-btn"
-                onClick={() => {
-                  if (showActionsMenu) {
-                    setShowActionsMenu(false);
-                    return;
-                  }
-                  const rect = actionsButtonRef.current?.getBoundingClientRect();
-                  if (rect) {
-                    setActionsMenuRect({
-                      top: rect.bottom + 8,
-                      right: window.innerWidth - rect.right,
-                    });
-                  }
-                  setShowActionsMenu(true);
-                }}
-                aria-label="Mehr Aktionen"
-                title="Mehr"
-              >
-                <FiMoreVertical />
-              </button>
-              {showActionsMenu &&
-                actionsMenuRect &&
-                createPortal(
-                  <div
-                    ref={actionsMenuRef}
-                    // max-h/overflow so a long menu stays reachable on a short
-                    // phone viewport instead of running off the bottom.
-                    className="fixed min-w-[200px] max-h-[70dvh] overflow-y-auto p-1.5 bg-white/90 dark:bg-grey-900/90 backdrop-blur-xl border border-white/30 dark:border-white/10 rounded-xl shadow-[0_4px_24px_rgba(0,0,0,0.08),0_1px_2px_rgba(0,0,0,0.04)] z-[1000]"
-                    style={{ top: actionsMenuRect.top, right: actionsMenuRect.right }}
-                  >
-                    {/* Mirrors the top-bar buttons that are hidden below sm. */}
-                    {isEditable && (
-                      <div className="sm:hidden">
-                        <button
-                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                          disabled={!canUndo}
-                          onClick={() => {
-                            setShowActionsMenu(false);
-                            undo();
-                          }}
-                        >
-                          <FiCornerUpLeft />
-                          Rückgängig
-                        </button>
-                        <button
-                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                          disabled={!canRedo}
-                          onClick={() => {
-                            setShowActionsMenu(false);
-                            redo();
-                          }}
-                        >
-                          <FiCornerUpRight />
-                          Wiederholen
-                        </button>
-                        <div className="my-1 h-px bg-black/5 dark:bg-white/10" />
-                      </div>
-                    )}
-                    {!isGuest && (
-                      <>
-                        {canEdit && (
-                          <button
-                            className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                            onClick={() => {
-                              setShowActionsMenu(false);
-                              setShowShareModal(true);
-                            }}
-                          >
-                            <FiShare2 />
-                            Teilen
-                          </button>
-                        )}
-                        <button
-                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                          onClick={() => {
-                            setShowActionsMenu(false);
-                            togglePanel('versions');
-                          }}
-                        >
-                          <FiClock />
-                          Versionshistorie
-                        </button>
-                        {canEdit && (
-                          <button
-                            className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 disabled:opacity-50 disabled:cursor-not-allowed [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                            disabled={hasPendingAIChanges}
-                            title={
-                              hasPendingAIChanges
-                                ? 'Während einer KI-Überprüfung nicht verfügbar'
-                                : undefined
-                            }
-                            onClick={() => {
-                              setShowActionsMenu(false);
-                              toggleSuggestions();
-                            }}
-                          >
-                            <FiEdit3 />
-                            <span className="flex-1">Änderungen nachverfolgen (Experimentell)</span>
-                            {suggestionModeEnabled && (
-                              <FiCheck className="!h-4 !w-4 text-primary-600" />
-                            )}
-                          </button>
-                        )}
-                        {canEdit && suggestionModeEnabled && (
-                          <button
-                            className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                            onClick={() => {
-                              setShowActionsMenu(false);
-                              togglePanel('suggestions');
-                            }}
-                          >
-                            <FiList />
-                            Änderungen prüfen
-                          </button>
-                        )}
-                        {wolkeConnected && (
-                          <button
-                            className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                            onClick={() => {
-                              setShowActionsMenu(false);
-                              setShowWolkeModal(true);
-                            }}
-                            title={docData.wolke_file_path ?? undefined}
-                          >
-                            <FiCloud />
-                            <span className="flex-1">In Wolke speichern</span>
-                            {docData.wolke_live_sync && (
-                              <span className="text-[0.6875rem] text-secondary-600 dark:text-secondary-400 font-medium">
-                                Live
-                              </span>
-                            )}
-                          </button>
-                        )}
-                        <div className="my-1 h-px bg-black/5 dark:bg-white/10" />
-                      </>
-                    )}
-                    <button
-                      className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                      onClick={() => {
-                        // Cycle Hell → Dunkel → System; keep the menu open to click through.
-                        cycleTheme();
-                      }}
-                    >
-                      {themePreference === 'light' ? (
-                        <PiSun />
-                      ) : themePreference === 'dark' ? (
-                        <PiMoon />
-                      ) : (
-                        <PiDesktop />
-                      )}
-                      {themePreference === 'light'
-                        ? 'Heller Modus'
-                        : themePreference === 'dark'
-                          ? 'Dunkler Modus'
-                          : 'System'}
-                    </button>
-                    <button
-                      className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                      onClick={() => setShowExportSubmenu((v) => !v)}
-                      aria-expanded={showExportSubmenu}
-                    >
-                      <FiDownload />
-                      <span className="flex-1">Exportieren</span>
-                      <FiChevronDown
-                        className={`!h-3.5 !w-3.5 transition-transform ${showExportSubmenu ? 'rotate-180' : ''}`}
-                      />
-                    </button>
-                    {showExportSubmenu && (
-                      <div className="flex flex-col pl-4">
-                        <button
-                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                          onClick={handleExport}
-                        >
-                          Als Word (.docx)
-                        </button>
-                        <button
-                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500 disabled:opacity-50"
-                          onClick={handleExportPDF}
-                          disabled={isExportingPdf}
-                        >
-                          Als PDF (.pdf)
-                        </button>
-                        {/* One entry for both: the dialog decides between
-                            document and DIN letter from the recipient. Two
-                            entries let the shorter route quietly win. */}
-                        <button
-                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500 disabled:opacity-50 aria-disabled:opacity-50"
-                          onClick={() => {
-                            setShowActionsMenu(false);
-                            setShowPdfDialog(true);
-                          }}
-                          disabled={isExportingPdf}
-                        >
-                          Als PDF mit Briefkopf oder Brief …
-                        </button>
-                        <button
-                          className="flex items-center gap-2.5 w-full py-2 max-sm:min-h-11 px-3 text-[0.8125rem] text-foreground bg-transparent border-none rounded-lg cursor-pointer text-left transition-colors hover:bg-black/5 dark:hover:bg-white/10 [&_svg]:w-4 [&_svg]:h-4 [&_svg]:text-grey-500"
-                          onClick={handleExportODT}
-                        >
-                          Als ODT (.odt)
-                        </button>
-                      </div>
-                    )}
-                  </div>,
-                  document.body
-                )}
-            </>
-          }
+      {sendProvider && (
+        <ConnectorTargetDialog
+          provider={sendProvider}
+          open
+          fetchFn={authedFetch}
+          onOpenChange={(next) => {
+            if (!next) setSendProvider(null);
+          }}
+          onPick={(target) => void handleSendToConnector(sendProvider, target)}
         />
       )}
 
       <div className="flex-1 flex flex-row overflow-hidden max-md:flex-col">
-        <div
-          data-tour="docs-surface"
-          className={`flex-1 min-w-0 overflow-y-auto scrollbar-thin py-4 px-6 max-sm:px-0 max-sm:pt-0 max-sm:pb-[var(--mobile-keyboard-offset,0px)] ${
-            isDesktopApp()
-              ? // Desktop app only: match the editor backdrop to the top bar so
-                // there's no white-bar-over-gray seam. The `docs-editor-desktop`
-                // class (App.css) adds a subtle border so the page still reads as
-                // a page on the matching backdrop. Web keeps its gray backdrop.
-                'docs-editor-desktop bg-background'
-              : 'bg-grey-100 dark:bg-grey-900 max-sm:bg-background dark:max-sm:bg-background'
-          }`}
-        >
-          {editorReady ? (
-            <MemoizedBlockNoteEditor
-              documentId={id!}
-              initialContent={initialContent}
-              documentSubtype={docData.document_subtype}
-              ydoc={ydoc}
-              provider={provider}
-              isSynced={isSynced}
-              editable={isEditable}
-              commentsPortalTarget={commentsPortalTarget}
-              onEditorReady={handleEditorReady}
-              localUser={suggestionAuthor}
+        <div className="relative flex-1 min-w-0 min-h-0 flex flex-col">
+          {showChrome && (
+            <FloatingEditorHeader
+              dataTour="docs-topbar"
+              hidden={chromeHidden}
+              start={
+                <>
+                  <FloatingPill className="min-w-0">
+                    {(isMobile || isEmbedded()) && !isGuest && (
+                      <PillButton aria-label="Zurück" onClick={handleBack}>
+                        <FiArrowLeft />
+                      </PillButton>
+                    )}
+                    <PillTitle
+                      title={docData.title}
+                      editable={isEditable}
+                      onTitleChange={handleTitleChange}
+                      {...(!isGuest ? { onDuplicate: () => void handleDuplicate() } : {})}
+                    />
+                  </FloatingPill>
+                  {connectionStatus && (
+                    <span className="ec-status max-md:hidden">
+                      {CONNECTION_LABELS[connectionStatus]}
+                    </span>
+                  )}
+                </>
+              }
+              end={
+                <>
+                  {!isMobile && (isEditable || !isGuest) && (
+                    <FloatingPill>{historyTools}</FloatingPill>
+                  )}
+                  {!isMobile && <FloatingPill>{documentTools}</FloatingPill>}
+                  <FloatingPill className="ec-pill--people max-md:shrink-0">
+                    {isGuest && guestIdentity && (
+                      <GuestBadge
+                        guestName={guestIdentity.guestName}
+                        guestColor={guestIdentity.guestColor}
+                        guestIcon={GUEST_ANIMALS[guestIdentity.guestAnimalIndex].icon}
+                        loginUrl={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
+                      />
+                    )}
+                    {!isGuest && !canEdit && (
+                      <span className="px-2 text-sm text-grey-600 dark:text-grey-400">
+                        Lesezugriff
+                      </span>
+                    )}
+                    <CollaboratorAvatars collaborators={collaborators} />
+                    {!isGuest &&
+                      canEdit &&
+                      (isMobile ? (
+                        <PillButton aria-label="Teilen" onClick={() => setShowShareModal(true)}>
+                          <FiShare2 />
+                        </PillButton>
+                      ) : (
+                        <PillButton variant="primary" onClick={() => setShowShareModal(true)}>
+                          Teilen
+                        </PillButton>
+                      ))}
+                  </FloatingPill>
+                </>
+              }
             />
-          ) : (
-            <div className="flex items-center justify-center h-[200px] text-grey-500 text-sm">
-              Verbinde mit Server...
-            </div>
           )}
-          <div className="sticky bottom-4 z-[150] flex justify-center pointer-events-none [&>*]:pointer-events-auto">
-            <DocAiReviewBar documentId={id!} editor={editor} />
+
+          <div
+            data-tour="docs-surface"
+            onScroll={onSurfaceScroll}
+            className={`docs-page-flat flex-1 min-h-0 overflow-y-auto scrollbar-thin bg-background ${
+              showChrome ? 'pt-[88px] pb-[180px]' : 'pt-4 pb-24'
+            }`}
+          >
+            {editorReady ? (
+              <MemoizedBlockNoteEditor
+                documentId={id!}
+                initialContent={initialContent}
+                documentSubtype={docData.document_subtype}
+                ydoc={ydoc}
+                provider={provider}
+                isSynced={isSynced}
+                editable={isEditable}
+                commentsPortalTarget={commentsPortalTarget}
+                versionsPortalTarget={versionsPortalTarget}
+                onCloseVersions={closeVersions}
+                onEditorReady={handleEditorReady}
+                localUser={suggestionAuthor}
+                // Dictation sits in the header pill, next to export.
+                showDictationButton={false}
+              />
+            ) : syncGate === 'unavailable' ? (
+              <CollabUnavailable provider={provider} />
+            ) : (
+              <DocLinesSkeleton />
+            )}
+            <div className="sticky bottom-6 max-md:bottom-20 z-[150] flex justify-center px-6 pointer-events-none [&>*]:pointer-events-auto">
+              <DocAiReviewBar documentId={id!} editor={editor} />
+            </div>
           </div>
+
+          {showChrome && isMobile && (
+            <>
+              <MobileToolsCornerReservation chatOpen={effectivePanel === 'chat'} />
+              <div
+                data-hidden={chromeHidden}
+                className="ec-autohide absolute z-20 right-3 bottom-4 flex gap-2 max-[359px]:right-1 max-[359px]:gap-0.5"
+              >
+                {(isEditable || !isGuest) && (
+                  <FloatingPill className="px-0.5">{historyTools}</FloatingPill>
+                )}
+                <FloatingPill className="px-0.5">{documentTools}</FloatingPill>
+              </div>
+            </>
+          )}
+
+          {/* Not part of the chrome: the app's native bar has no chat button. */}
+          {!isInlineEmbed && (
+            <>
+              <ChatToggleCornerReservation />
+              <PillButton
+                ref={chatToggleRef}
+                data-hidden={chromeHidden}
+                className="ec-pill ec-fab ec-autohide absolute z-20 left-4 bottom-3 max-md:left-3 max-md:bottom-4"
+                aria-label="Chat"
+                aria-expanded={effectivePanel === 'chat' || effectivePanel === 'legacy-chat'}
+                onClick={() => togglePanel('chat')}
+                data-tour="docs-chat-toggle"
+              >
+                <FiMessageSquare />
+                <span className="max-md:hidden">Chat</span>
+              </PillButton>
+            </>
+          )}
+
+          {hasOpenedChat && id && (
+            // Mount the chat infra (runtime, Hocuspocus, thread query) outside
+            // the conditional so closing/reopening the panel preserves messages
+            // and in-flight streams. The card is hidden via CSS while closed.
+            <EditorChatPanel
+              open={effectivePanel === 'chat'}
+              onClose={closeChat}
+              closeLabel="Chat schließen"
+              placement="floating"
+              dataTour="docs-chat"
+            >
+              <Suspense fallback={null}>
+                <DocsChatPanel
+                  documentId={id}
+                  userId={user ? String(user.id) : null}
+                  userName={user?.display_name ?? null}
+                  documentTitle={docData?.title ?? null}
+                  isOpen={effectivePanel === 'chat'}
+                />
+              </Suspense>
+            </EditorChatPanel>
+          )}
         </div>
 
-        {hasOpenedChat && id && (
-          // Mount the chat infra (runtime, Hocuspocus, thread query) outside
-          // the conditional so closing/reopening the panel preserves messages
-          // and in-flight streams. The aside is hidden via CSS when the chat
-          // panel isn't the active sidebar.
-          <aside
-            data-tour="docs-chat"
-            className={
-              effectivePanel === 'chat'
-                ? 'w-80 min-w-80 max-w-80 flex flex-col border-l border-grey-200 dark:border-grey-700 bg-background dark:bg-grey-900 overflow-hidden max-md:fixed max-md:inset-0 max-md:w-full max-md:min-w-full max-md:max-w-full max-md:border-l-0 max-md:z-[200] max-md:pb-[var(--mobile-keyboard-offset,0px)]'
-                : 'hidden'
-            }
-          >
-            <Suspense fallback={null}>
-              <DocsChatPanel
-                documentId={id}
-                userId={user ? String(user.id) : null}
-                userName={user?.display_name ?? null}
-                documentTitle={docData?.title ?? null}
-                isOpen={effectivePanel === 'chat'}
-              />
-            </Suspense>
-            <button
-              onClick={() => setActiveSidebar(null)}
-              className="hidden max-md:flex absolute top-2 right-2 z-10 h-9 w-9 items-center justify-center rounded-lg bg-background/90 dark:bg-grey-900/90 text-grey-600 hover:bg-grey-100 hover:text-foreground dark:text-grey-300 dark:hover:bg-grey-700 shadow-sm border border-grey-200 dark:border-grey-700"
-              aria-label="KI-Chat schließen"
-            >
-              <FiX size={18} />
-            </button>
-          </aside>
-        )}
+        {effectivePanel && effectivePanel !== 'chat' && <SidebarCornerReservation />}
 
         {effectivePanel && effectivePanel !== 'chat' && (
           <aside className="w-80 min-w-80 max-w-80 flex flex-col border-l border-grey-200 dark:border-grey-700 bg-background dark:bg-grey-900 overflow-hidden max-md:fixed max-md:inset-0 max-md:w-full max-md:min-w-full max-md:max-w-full max-md:border-l-0 max-md:z-[200]">
-            <div className="py-2 px-3 border-b border-grey-200 dark:border-grey-700 shrink-0 flex items-center gap-2">
-              <span className="text-sm font-medium text-foreground flex-1">
-                {SIDEBAR_TITLES[effectivePanel]}
-              </span>
-              {effectivePanel === 'legacy-chat' && (
+            {/* BlockNote's history sidebar brings its own header (title, close, filter). */}
+            {effectivePanel !== 'versions' && (
+              <div className="py-2 px-3 border-b border-grey-200 dark:border-grey-700 shrink-0 flex items-center gap-2">
+                <span className="text-sm font-medium text-foreground flex-1">
+                  {SIDEBAR_TITLES[effectivePanel]}
+                </span>
+                {effectivePanel === 'legacy-chat' && (
+                  <button
+                    onClick={() => setActiveSidebar('chat')}
+                    className="text-xs text-grey-500 hover:text-foreground underline"
+                  >
+                    KI-Chat
+                  </button>
+                )}
                 <button
-                  onClick={() => setActiveSidebar('chat')}
-                  className="text-xs text-grey-500 hover:text-foreground underline"
+                  onClick={() => setActiveSidebar(null)}
+                  className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg text-grey-500 hover:bg-grey-100 hover:text-foreground dark:hover:bg-grey-700"
+                  aria-label="Seitenleiste schließen"
                 >
-                  KI-Chat
+                  <FiX size={18} />
                 </button>
-              )}
-              <button
-                onClick={() => setActiveSidebar(null)}
-                className="h-8 w-8 shrink-0 flex items-center justify-center rounded-lg text-grey-500 hover:bg-grey-100 hover:text-foreground dark:hover:bg-grey-700"
-                aria-label="Seitenleiste schließen"
-              >
-                <FiX size={18} />
-              </button>
-            </div>
+              </div>
+            )}
 
             {effectivePanel === 'legacy-chat' && hasLegacyMessages && (
               <div className="flex flex-1 flex-col overflow-hidden">
@@ -1085,19 +1259,8 @@ function EditorContent() {
               </div>
             )}
 
-            {effectivePanel === 'versions' && id && (
-              <VersionHistory
-                documentId={id}
-                apiClient={apiClient}
-                canEdit={canEdit}
-                onRestore={(html) => {
-                  if (!editor) return;
-                  const blocks = editor.tryParseHTMLToBlocks(html);
-                  if (blocks && blocks.length > 0) {
-                    editor.replaceBlocks(editor.document, blocks);
-                  }
-                }}
-              />
+            {effectivePanel === 'versions' && (
+              <div className="flex-1 overflow-y-auto" ref={versionsPortalRef} />
             )}
 
             {effectivePanel === 'suggestions' && editor && (
@@ -1117,15 +1280,6 @@ function EditorContent() {
         </Suspense>
       )}
 
-      {!isGuest && (
-        <WolkeSaveModal
-          open={showWolkeModal}
-          onOpenChange={setShowWolkeModal}
-          onSave={handleSaveToWolke}
-          initialLiveSync={!!docData.wolke_live_sync}
-        />
-      )}
-
       {showPdfDialog && editor && (
         <PdfExportDialog
           documentTitle={docData?.title || 'Dokument'}
@@ -1137,6 +1291,8 @@ function EditorContent() {
           onSubmit={handlePdfExportSubmit}
         />
       )}
+
+      {blogDraft && <PublishToBlogDialog draft={blogDraft} onClose={() => setBlogDraft(null)} />}
     </div>
   );
 }

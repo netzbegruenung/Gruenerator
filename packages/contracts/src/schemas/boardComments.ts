@@ -4,6 +4,8 @@
  */
 import { z } from 'zod';
 
+import { reactionSummariesSchema } from './entityReactions.js';
+
 // ── Building blocks ───────────────────────────────────────────────────────────
 
 export const commentBlockSchema = z.object({
@@ -39,10 +41,13 @@ export const boardCommentRowSchema = z.object({
 });
 
 // A reply: row + author + reactions (replies never nest further, no reply_count).
+// `reactions` is the legacy per-user row list; `reactionSummaries` the viewer-specific
+// aggregate (additive — defaults to [] against an older backend).
 export const boardCommentReplySchema = boardCommentRowSchema.extend({
   author_name: z.string().nullable(),
   author_avatar_robot_id: z.number().nullable(),
   reactions: z.array(commentReactionSchema),
+  reactionSummaries: reactionSummariesSchema.default([]),
 });
 
 // A top-level comment: reply shape + reply_count + nested replies.
@@ -57,10 +62,9 @@ export const createCommentBodySchema = z.object({
   blocks: z.array(commentBlockSchema),
   parentId: z.string().optional(),
   /**
-   * Delegate this comment to a specific agent (own / group-shared / system).
-   * Set when the comment @-mentions a chosen agent; the mention block still uses
-   * the bot user id so the existing bot-detection enqueue fires. An identifier
-   * slug (open set) → plain string, not an enum.
+   * F0: clients before 11/2026 sent the agent picked in the @-menu. Boards offer
+   * no agents since then (#6122); the server accepts and ignores it — a bot
+   * mention runs the default agent.
    */
   agentId: z.string().optional(),
 });
@@ -79,6 +83,11 @@ export const commentListResponseSchema = z.array(boardCommentSchema);
 
 export const commentCountResponseSchema = z.object({
   count: z.number(),
+});
+
+/** Comment count per `card_id` on one board (a whiteboard element id counts as a card id). */
+export const commentCountsResponseSchema = z.object({
+  counts: z.record(z.string(), z.number()),
 });
 
 export const reactionAlreadyExistsResponseSchema = z.object({

@@ -58,11 +58,14 @@ Configs: [jest.config.js](jest.config.js), [babel.config.js](babel.config.js),
 
 Four things that will cost you an afternoon if you change them without reading:
 
-1. **Do not set `transformIgnorePatterns`.** jest-expo's preset already ships a
-   correct one that allowlists every `expo-*` / `react-native-*` package *and*
-   excludes `react-native-reanimated/plugin` and `@react-native/babel-preset`,
-   which must not be transformed. Overriding it silently drops those exclusions
-   and dies on the first `expo-modules-core` import.
+1. **Never hand-roll `transformIgnorePatterns`.** jest-expo's preset already
+   ships a correct one that allowlists every `expo-*` / `react-native-*` package
+   *and* excludes `react-native-reanimated/plugin` and
+   `@react-native/babel-preset`, which must not be transformed. Overriding it
+   silently drops those exclusions and dies on the first `expo-modules-core`
+   import. `jest.config.js` therefore derives it from the preset and only adds
+   names to its allowlist (today `@ggraphic/`, an ESM-only package from npm).
+   Another ESM-only package goes in the same place.
 
 2. **`moduleNameMapper` pins react to `apps/mobile/node_modules`.** Three React
    copies exist on disk under `node-linker=hoisted` — the root one, the
@@ -71,10 +74,14 @@ Four things that will cost you an afternoon if you change them without reading:
    error: `renderHook` returns an undefined `result.current`. Same dedupe
    [metro.config.js](metro.config.js) applies to the real bundle.
 
-3. **`@testing-library/react-native` stays on v13.** v14 moved to the standalone
-   `test-renderer` package and returns an empty object from `renderHook` under
-   the RN environment. v13 uses `react-test-renderer`, which jest-expo already
-   ships pinned to exactly the React version RN's bundled renderer requires.
+3. **`@testing-library/react-native` v14: `render`, `renderHook`, `fireEvent`,
+   `act`, `rerender` and `unmount` are async** (expo-router's `renderRouter`
+   with them). v14 moved to the standalone `test-renderer` package, which
+   jest-expo 58 ships instead of `react-test-renderer`. Every call must be
+   awaited: an un-awaited `renderHook(...)` is a Promise, so `.result` is
+   `undefined` — that is the "`renderHook` returns an empty object" symptom
+   that kept us on v13 under SDK 57. The legacy `UNSAFE_*` queries are removed.
+   Upstream guide: `node_modules/@testing-library/react-native/docs/guides/migration-v14.md`.
 
 4. **Import `jest` — do not use the global.** `@types/jest` declares
    `namespace jest` plus `describe`/`it`/`expect`, but no `jest` *value*, so the

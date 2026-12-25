@@ -10,11 +10,16 @@
  */
 
 import {
+  boardToolMentionables,
+  docToolMentionables,
   getAgentMentionables,
   getCustomAgentMentionables,
   getMcpServerMentionables,
   getTextformMentionables,
+  presentationToolMentionables,
+  sheetToolMentionables,
   visibleToolMentionables,
+  type ConnectorStatus,
   type Mentionable,
 } from './mentionables';
 
@@ -22,7 +27,7 @@ import {
  * The recipes worth showing without a search: every system default, plus the
  * ones the user starred, plus their own saved agents and learned text forms.
  *
- * @param favorites lowercased mentions from `useSkillFavoritesStore`.
+ * @param favorites lowercased refs of the saved library recipes (`useRecipeLibrary`).
  */
 export function quickSkillMentionables(favorites: readonly string[]): Mentionable[] {
   const agents = getAgentMentionables().filter(
@@ -40,6 +45,22 @@ export function quickSkillMentionables(favorites: readonly string[]): Mentionabl
 }
 
 /**
+ * Saved library recipes (`kind: 'recipe'`) as mentionables, in library order.
+ * A ref is a system recipe's mention or a text form's row id (`AddToLibraryButton`);
+ * a ref that resolves to neither (hidden, other locale, deleted) is dropped.
+ */
+export function libraryRecipeMentionables(refs: readonly string[]): Mentionable[] {
+  const agents = getAgentMentionables();
+  const forms = getTextformMentionables();
+  return refs.flatMap((ref) => {
+    const found =
+      agents.find((a) => a.mention.toLowerCase() === ref.toLowerCase()) ??
+      forms.find((f) => f.identifier === ref);
+    return found ? [found] : [];
+  });
+}
+
+/**
  * Built-in chat functions (`@recherche`, `@bildgenerieren`, …), filtered for the
  * current locale like the recipes are — `@abgeordnetenwatch` and `@bundestag`
  * are `audience: 'de-DE'` and have no meaning for an Austrian user.
@@ -53,6 +74,75 @@ export function quickSkillMentionables(favorites: readonly string[]): Mentionabl
 export function functionMentionables(): Mentionable[] {
   return visibleToolMentionables();
 }
+
+/**
+ * Intent categories the "Erstellen" submenu offers: everything whose result is
+ * a new artefact.
+ *
+ * `retrieval` is deliberately absent. Looking something up (`@bundestag`,
+ * `@umfragen`, `@verlauf`, `@doku`) is not an action a user picks from a menu of
+ * verbs — it is a source, and sources reach the composer by typing `@`. Keeping
+ * them here is what made the old "Funktionen" list read as an unsorted pile of
+ * nineteen unrelated things.
+ *
+ * `surface-edit` and `internal` never carry a mention, so they cannot appear.
+ */
+const CREATION_INTENT_CATEGORIES: readonly string[] = ['generation', 'artifact', 'processing'];
+
+/**
+ * The "Erstellen" submenu: locale-filtered generation intents plus the four
+ * create-a-surface entries that live outside the intent registry.
+ *
+ * Those four (`@dokument-erstellen`, `@tabelle-erstellen`,
+ * `@praesentation-erstellen`, `@board-erstellen`) were reachable ONLY by typing
+ * before — they are `type: 'doc' | 'sheet' | 'presentation' | 'board'`, and the
+ * menu only ever rendered `type: 'tool'`. Same act as generating an image, so
+ * same list.
+ */
+export function creationMentionables(): Mentionable[] {
+  return [
+    ...visibleToolMentionables().filter(
+      (m) => m.intentCategory != null && CREATION_INTENT_CATEGORIES.includes(m.intentCategory)
+    ),
+    ...docToolMentionables.filter((m) => m.identifier === 'dokument-erstellen'),
+    ...sheetToolMentionables,
+    ...presentationToolMentionables,
+    ...boardToolMentionables,
+  ];
+}
+
+/**
+ * The creation entries shown flat at the menu's top level instead of behind
+ * „Erstellen ▸" — the visual products a chat is least likely to be asked for
+ * by typing. Entries missing on this surface (Sharepic is web-only) are skipped.
+ */
+const FEATURED_CREATION_MENTIONS: readonly string[] = ['sharepic', 'bildgenerieren'];
+
+export function featuredCreationMentionables(): Mentionable[] {
+  const all = creationMentionables();
+  return FEATURED_CREATION_MENTIONS.flatMap((m) => all.find((x) => x.mention === m) ?? []);
+}
+
+/**
+ * The rest of „Erstellen", in two groups: things that make something new, and
+ * `processing` intents (Zusammenfassung, Rechnen) that work over what is
+ * already there — they used to sit unsorted between Sharepic and PDF.
+ */
+export function moreCreationGroups(): { create: Mentionable[]; analyse: Mentionable[] } {
+  const rest = creationMentionables().filter(
+    (m) => !FEATURED_CREATION_MENTIONS.includes(m.mention)
+  );
+  return {
+    create: rest.filter((m) => m.intentCategory !== 'processing'),
+    analyse: rest.filter((m) => m.intentCategory === 'processing'),
+  };
+}
+
+/** What a connector row says when the server needs something first. */
+export const CONNECTOR_STATUS_LABEL: Record<ConnectorStatus, string> = {
+  needs_approval: 'Freigabe nötig',
+  needs_login: 'Anmeldung nötig',
+};
 
 /** Connected MCP servers, pinnable to hold their scope across follow-ups. */
 export function connectorMentionables(): Mentionable[] {

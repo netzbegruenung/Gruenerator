@@ -38,12 +38,18 @@ export interface SubtitlerProject extends Omit<
 /**
  * Project list item — the subset returned by `getUserProjects()`. Field
  * names mirror the Drizzle select projection (no subtitles blob, no
- * video_path, no user_id, no style_settings); `status` stays wide
+ * video_path, no user_id, no style_settings, no deleted_at); `status` stays wide
  * (`string`) because the projection drops Drizzle's text() to plain string.
  */
 export type SubtitlerProjectListItem = Omit<
   SubtitlerProjectRow,
-  'subtitles' | 'video_path' | 'user_id' | 'style_settings'
+  | 'subtitles'
+  | 'words'
+  | 'video_path'
+  | 'source_system_media_id'
+  | 'user_id'
+  | 'style_settings'
+  | 'deleted_at'
 >;
 
 /**
@@ -61,8 +67,11 @@ export interface CreateProjectData {
   modePreference?: string | null | undefined;
   videoMetadata?: Record<string, unknown> | undefined;
   videoFilename?: string | undefined;
-  videoSize?: number | undefined;
   videoSourcePath?: string | undefined;
+  /** Source lives in system storage: the project references it, the file is not copied. */
+  sourceSystemMediaId?: string | undefined;
+  /** Provider word timings in seconds; handed to the video editor on „Bearbeiten“. */
+  words?: { word: string; start: number; end: number }[] | undefined;
 }
 
 /**
@@ -70,7 +79,3 @@ export interface CreateProjectData {
  * `validateBody`-typed request body flows in without a cast.
  */
 export type UpdateProjectData = UpdateProjectBody;
-
-export interface DeleteProjectResult {
-  success: boolean;
-}

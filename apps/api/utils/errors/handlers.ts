@@ -11,7 +11,7 @@ import {
   SearchError,
   EmbeddingError,
   DatabaseError,
-  AIWorkerError,
+  AiClientError,
   CacheError,
   TimeoutError,
   ResourceError,
@@ -91,7 +91,7 @@ export class ErrorHandler {
     }
 
     if (message.includes('AI') || message.includes('worker') || context.operation === 'ai_worker') {
-      return new AIWorkerError(message, 'AI_WORKER_ERROR', {
+      return new AiClientError(message, 'AI_WORKER_ERROR', {
         provider: context.provider,
         model: context.model,
       });
@@ -186,35 +186,10 @@ export function createErrorHandler(
 }
 
 /**
- * Wrap async functions with error handling
- */
-export function withErrorHandling<T extends (...args: unknown[]) => Promise<unknown>>(
-  fn: T,
-  errorHandler: ErrorHandler,
-  context: ErrorContext = {}
-): T {
-  return (async (...args: Parameters<T>): Promise<unknown> => {
-    try {
-      return await fn(...args);
-    } catch (error) {
-      const response = errorHandler.handle(error as Error, context);
-
-      // For API responses, return the error response
-      // For internal operations, re-throw with standardized error
-      if (context.returnResponse) {
-        return response;
-      } else {
-        throw errorHandler.standardizeError(error as Error, context);
-      }
-    }
-  }) as T;
-}
-
-/**
  * Safely extract error message from unknown catch variable
  * Use this in catch blocks when useUnknownInCatchVariables is enabled
  */
-export function getErrorMessage(error: unknown): string {
+function getErrorMessage(error: unknown): string {
   if (error instanceof Error) return error.message;
   if (typeof error === 'string') return error;
   if (error && typeof error === 'object' && 'message' in error) {

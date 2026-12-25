@@ -1,6 +1,20 @@
 import { describe, it, expect, vi } from 'vitest';
 
-import { classifierNode } from './classifierNode.js';
+/**
+ * Der Klassifikator ruft das Modell über `executeProvider` — nicht mehr über
+ * einen `aiClient` im Zustand. Die Attrappe muss deshalb an dieser Tür stehen;
+ * eine im Zustand hinterlegte wäre eine, die nichts abfängt: der echte Provider
+ * würde versucht, am fehlenden API-Key scheitern und die Entscheidung in eine
+ * heuristische Stufe zurückfallen lassen — grün gemeldet, nichts geprüft.
+ *
+ * `keine` heisst bei jedem der kleinen Auflöser „ich entscheide hier nichts".
+ */
+const executeProvider = vi.fn(async (..._args: unknown[]) => ({ content: 'keine' }));
+vi.mock('../../../../services/ai/execution/index.js', () => ({
+  executeProvider: (...args: unknown[]) => executeProvider(...args),
+}));
+
+const { classifierNode } = await import('./classifierNode.js');
 
 import type { ChatGraphState, SearchIntent } from '../types.js';
 
@@ -37,17 +51,6 @@ const STUB_AGENT_CONFIG = {
   isSystemDefault: true,
 };
 
-/**
- * Ein Pool, der auf jede Frage neutral antwortet — und mitzählt, ob überhaupt
- * gefragt wurde. Genau das ist hier die Aussage: diese Turns dürfen kein Modell
- * kosten.
- */
-function makeWorkerPool() {
-  return {
-    processRequest: vi.fn(async () => ({ content: 'keine' })),
-  };
-}
-
 function buildState(overrides: Partial<ChatGraphState> & { userMessage: string }): ChatGraphState {
   const { userMessage, ...rest } = overrides;
   return {
@@ -55,7 +58,6 @@ function buildState(overrides: Partial<ChatGraphState> & { userMessage: string }
     threadId: null,
     agentConfig: STUB_AGENT_CONFIG,
     enabledTools: { search: true, web: true, image: true, image_edit: true },
-    aiWorkerPool: makeWorkerPool(),
     userLocale: 'de-DE',
     attachmentContext: null,
     imageAttachments: [],
@@ -92,29 +94,27 @@ describe('classifierNode — Sharepic-Folgeauftrag vs. image_edit', () => {
   const ADD_INSTRUCTION = 'Und jetzt noch die Uhrzeit 15 Uhr ergänzen';
 
   it('beansprucht auch einen ERGÄNZENDEN Folgeauftrag, ohne das Modell zu fragen', async () => {
-    const pool = makeWorkerPool();
     const result = await classifierNode(
       buildState({
         userMessage: ADD_INSTRUCTION,
         lastToolContext: afterSharepic,
-        aiWorkerPool: pool as unknown as ChatGraphState['aiWorkerPool'],
+        lastTurnEditables: ['sharepic'],
       })
     );
     expect(result.intent).toBe('sharepic');
-    expect(pool.processRequest).not.toHaveBeenCalled();
+    expect(executeProvider).not.toHaveBeenCalled();
   });
 
   it('beantwortet den Standard-Folgeauftrag deterministisch, ohne das Modell zu fragen', async () => {
-    const pool = makeWorkerPool();
     const result = await classifierNode(
       buildState({
         userMessage: 'Mach den Text größer',
         lastToolContext: afterSharepic,
-        aiWorkerPool: pool as unknown as ChatGraphState['aiWorkerPool'],
+        lastTurnEditables: ['sharepic'],
       })
     );
     expect(result.intent).toBe('sharepic');
-    expect(pool.processRequest).not.toHaveBeenCalled();
+    expect(executeProvider).not.toHaveBeenCalled();
   });
 
   it('beansprucht mit angehängtem Bild NICHT auf sharepic', async () => {
@@ -123,8 +123,9 @@ describe('classifierNode — Sharepic-Folgeauftrag vs. image_edit', () => {
     const result = await classifierNode(
       buildState({
         userMessage: 'Mach den Text größer',
-        imageAttachments: [{ mimeType: 'image/png', data: 'x' }],
+        imageAttachments: [{ name: 'bild.png', type: 'image/png', data: 'x' }],
         lastToolContext: afterSharepic,
+        lastTurnEditables: ['sharepic'],
       })
     );
     expect(result.intent).not.toBe('sharepic');
@@ -137,7 +138,11 @@ describe('classifierNode — Sharepic-Folgeauftrag vs. image_edit', () => {
     // des Sharepics ist. Die ausdrücklichen Formulierungen („bearbeite das
     // Bild") beansprucht weiterhin Tier 1, eine Stufe früher.
     const result = await classifierNode(
-      buildState({ userMessage: 'Mach das Foto heller', lastToolContext: afterSharepic })
+      buildState({
+        userMessage: 'Mach das Foto heller',
+        lastToolContext: afterSharepic,
+        lastTurnEditables: ['sharepic'],
+      })
     );
     expect(result.intent).toBe('sharepic');
   });
@@ -152,6 +157,7 @@ describe('classifierNode — Sharepic-Folgeauftrag vs. image_edit', () => {
       buildState({
         userMessage: 'Mach den Text größer',
         lastToolContext: { kind: 'image', ref: 'img-1', label: 'Bild' },
+        lastTurnEditables: ['image'],
       })
     );
     expect(result.intent).toBe('image_edit');
@@ -168,5 +174,78 @@ describe('classifierNode — Sharepic-Folgeauftrag vs. image_edit', () => {
     // `sharepic`.
     const result = await classifierNode(buildState({ userMessage: 'Mach den Text größer' }));
     expect(result.intent).not.toBe('sharepic');
+  });
+});
+
+// Beta 30.09.2026 (C1/C2): „kürzer bitte" UNTER einem eingefügten Newsletter
+// meint den Newsletter, nicht das Sharepic davor — dieselbe Regel wie die
+// Edit-Weiche im Router (`orderMayMeanArtifact`).
+describe('classifierNode — Sharepic-Folgeauftrag mit mitgebrachtem Stoff', () => {
+  const afterSharepic = { kind: 'sharepic' as const, ref: 'canvas-1', label: 'Sharepic' };
+  const NEWSLETTER =
+    'Im September hat der Kreisverband zwei neue Werkzeuge vorgestellt: Der Untertitler versieht Reels automatish mit Untertiteln, und die neue Suche findet Beschlüsse aus den letzten zehn Jahren. Beim Sommerfest kamen über 80 Menschen, und unsere Sharepics zur Kommunalwahl wurden mehr als 2.000 Mal geteilt. Schreibt uns eure Rückmeldungne bis zum 15. Oktober!';
+
+  it('beansprucht Newsletter + „mach es kürzer" nicht für das Sharepic', async () => {
+    const result = await classifierNode(
+      buildState({
+        userMessage: `${NEWSLETTER}\n\nmach es kürzer`,
+        lastToolContext: afterSharepic,
+        lastTurnEditables: ['sharepic'],
+      })
+    );
+    expect(result.intent).not.toBe('sharepic');
+  });
+
+  it('beansprucht den Stoff, wenn der Auftrag das Sharepic nennt', async () => {
+    const result = await classifierNode(
+      buildState({
+        userMessage: `${NEWSLETTER}\n\nmach den Text auf dem Sharepic kürzer`,
+        lastToolContext: afterSharepic,
+        lastTurnEditables: ['sharepic'],
+      })
+    );
+    expect(result.intent).toBe('sharepic');
+  });
+});
+
+// Beta-Audit 30.09.2026: `last_tool_context` bleibt „sharepic", bis das NÄCHSTE
+// Artefakt es überschreibt — über beliebig viele Frage-Turns hinweg. Ohne
+// Adressaten wurde so Tage später jeder Satz mit „mach … Liste/Text" zur
+// Sharepic-Bearbeitung.
+describe('classifierNode — Sharepic-Folgeauftrag braucht einen Adressaten', () => {
+  const staleSharepic = { kind: 'sharepic' as const, ref: null, label: 'Sharepic' };
+
+  it.each([
+    'Verbesser den Antrag',
+    'Mach mir eine Liste der Argumente',
+    'Ist das im Wahlprogramm anders?',
+    'Zeig mir den Text des Beschlusses',
+  ])('beansprucht „%s" Turns nach dem Sharepic nicht', async (text) => {
+    const result = await classifierNode(
+      buildState({ userMessage: text, lastToolContext: staleSharepic, lastTurnEditables: [] })
+    );
+    expect(result.intent).not.toBe('sharepic');
+  });
+
+  it('beansprucht weiter, wenn der Auftrag das Sharepic nennt', async () => {
+    const result = await classifierNode(
+      buildState({
+        userMessage: 'mach den Text auf dem Sharepic kürzer',
+        lastToolContext: staleSharepic,
+        lastTurnEditables: [],
+      })
+    );
+    expect(result.intent).toBe('sharepic');
+  });
+
+  it('beansprucht direkt nach dem Sharepic wie bisher', async () => {
+    const result = await classifierNode(
+      buildState({
+        userMessage: 'Mach die Liste kürzer',
+        lastToolContext: staleSharepic,
+        lastTurnEditables: ['sharepic'],
+      })
+    );
+    expect(result.intent).toBe('sharepic');
   });
 });

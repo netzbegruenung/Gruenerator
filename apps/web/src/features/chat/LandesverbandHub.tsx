@@ -1,13 +1,11 @@
-import {
-  getAgentSlug,
-  getSystemAgent,
-  localizeAgent,
-  type LvHub,
-} from '@gruenerator/shared/agents';
+import { type LvHub } from '@gruenerator/shared/agents';
+import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
 import { NOTEBOOK_ICONS } from '@gruenerator/shared/notebook-icons';
 import { SelectCard } from '@gruenerator/ui';
 import { PiArrowRight } from 'react-icons/pi';
 
+import { CURRENT_INSTANCE } from '@/config/instance';
+import { landesverbandHubGroups } from '@/features/chat/landesverbandHubCards';
 import { getNotebookById } from '@/features/notebook/config/notebooksConfig';
 
 interface LandesverbandHubProps {
@@ -18,26 +16,17 @@ interface LandesverbandHubProps {
 
 /**
  * Landing for a Landesverband's branded link (`/agents/gruene-berlin`). The LV
- * runs two specialist agents — a creative Öffentlichkeitsarbeit agent and a
- * factual Bürger*innenanfragen agent — that stay separate so neither voice is
- * diluted. This hub offers both behind the one link the LV shares, then drops
- * into the chosen agent's chat via its derived slug.
+ * has up to five families — Öffentlichkeitsarbeit, Bürger*innenanfragen,
+ * Wahlprüfsteine, and where the collection holds them Beschlussanträge and
+ * Wahlprogramm. Since 11/2026 the hub offers their recipes, not the agents: a
+ * card opens the chat with `@<rezept>`, and the recipe brings the LV's notebook
+ * and filters along (`ChatGraph.ts`). The agents stay resolvable for old links.
  */
 export function LandesverbandHub({ hub, onNavigate, userLocale }: LandesverbandHubProps) {
   const HubIcon = NOTEBOOK_ICONS[hub.notebookId];
   const notebookPath = getNotebookById(hub.notebookId)?.path;
 
-  const cards = (
-    [
-      { agentId: hub.prAgentId, role: 'Öffentlichkeitsarbeit' },
-      { agentId: hub.buergerAgentId, role: 'Bürger*innenservice' },
-    ] as const
-  ).flatMap(({ agentId, role }) => {
-    const agent = getSystemAgent(agentId);
-    if (!agent) return [];
-    const localized = localizeAgent(agent, userLocale);
-    return [{ agentId, role, agent: localized }];
-  });
+  const groups = landesverbandHubGroups(hub, CURRENT_INSTANCE);
 
   return (
     <div className="mx-auto flex w-full max-w-2xl flex-col gap-lg px-md py-xl">
@@ -48,29 +37,45 @@ export function LandesverbandHub({ hub, onNavigate, userLocale }: LandesverbandH
         <div className="min-w-0">
           <h1 className="text-xl font-semibold text-foreground">{hub.name}</h1>
           <p className="text-sm text-grey-500">
-            Wähle, womit du starten möchtest — beide Agents kennen die Inhalte des Landesverbands.
+            Wähle ein Rezept — jedes kennt die Inhalte des Landesverbands.
           </p>
         </div>
       </header>
 
-      <div className="flex flex-col gap-sm">
-        {cards.map(({ agentId, role, agent }) => (
-          <SelectCard
-            key={agentId}
-            label={role}
-            description={agent.description}
-            icon={
-              <span
-                className="flex h-9 w-9 items-center justify-center rounded-full text-base"
-                style={{ backgroundColor: agent.backgroundColor }}
-              >
-                {agent.avatar}
-              </span>
-            }
-            onClick={() => onNavigate(`/agents/${getAgentSlug(agentId)}`)}
-          />
-        ))}
-      </div>
+      {groups.map(({ agentId, role, recipes }) => (
+        <section key={agentId} className="flex flex-col gap-sm" aria-label={role}>
+          <h2 className="text-sm font-semibold text-grey-500">{role}</h2>
+          {recipes.map((recipe) => (
+            <SelectCard
+              key={recipe.mention}
+              label={recipe.title}
+              description={recipe.description}
+              icon={
+                <span
+                  className="flex h-9 w-9 items-center justify-center rounded-full text-base"
+                  style={{ backgroundColor: recipe.backgroundColor }}
+                >
+                  {recipe.avatar}
+                </span>
+              }
+              onClick={() => onNavigate(recipe.path)}
+            />
+          ))}
+        </section>
+      ))}
+
+      {/* Die Seite im Marktplatz führt das Land wie der Marktplatz selbst — der
+          Link erscheint nur, wo sie für diese Person auch aufgeht. */}
+      {hub.audience === userLocale && (
+        <button
+          type="button"
+          onClick={() => onNavigate(landesverbandHubHref(hub.slug))}
+          className="inline-flex items-center gap-1 self-start text-sm text-primary-600 hover:underline dark:text-primary-400"
+        >
+          Im Marktplatz ansehen
+          <PiArrowRight aria-hidden="true" className="h-4 w-4" />
+        </button>
+      )}
 
       {notebookPath && (
         <button

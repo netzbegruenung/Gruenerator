@@ -15,7 +15,7 @@ export const COLLECTION_STYLES: Record<string, { color: string; bg: string; labe
   bundestag: {
     color: 'var(--color-collection-bundestag)',
     bg: 'var(--color-collection-bundestag-bg)',
-    label: 'Bundestag Wrapped',
+    label: 'Bundestag',
   },
   'gruene-de': {
     color: 'var(--color-collection-gruene-de)',
@@ -97,11 +97,4 @@ export function getCollectionKey(source: string): string {
 export function getCollectionStyle(source: string) {
   const key = getCollectionKey(source);
   return COLLECTION_STYLES[key] || { ...DEFAULT_STYLE, label: source };
-}
-
-export function getRelevanceColor(relevance: number | undefined): string {
-  if (relevance == null) return 'var(--color-foreground-muted)';
-  if (relevance >= 0.7) return 'var(--color-relevance-high)';
-  if (relevance >= 0.4) return 'var(--color-relevance-medium)';
-  return 'var(--color-relevance-low)';
 }

@@ -2,21 +2,32 @@
  * TemplatePickerFlyout - Flyout for selecting a template when adding a new page
  */
 
-import React, { useCallback, useState, useRef, useEffect, memo } from 'react';
+import { cn } from '@ggraphic/editor/internal/utils/cn';
+import { getCanvasFormatOrDefault, isSlideFormat } from '@ggraphic/editor/templates';
+import type React from 'react';
+import { useCallback, useState, useRef, useEffect, memo } from 'react';
 import { createPortal } from 'react-dom';
-import { HiOutlineDuplicate, HiX, HiPlus, HiTemplate, HiBookOpen, HiStop } from 'react-icons/hi';
+import {
+  HiOutlineDuplicate,
+  HiX,
+  HiTemplate,
+  HiBookOpen,
+  HiStop,
+  HiSparkles,
+} from 'react-icons/hi';
 
+import { type BrandLocale } from '../brand/theme';
+import { SlideLayoutPicker } from '../slides/SlideLayoutPicker';
+import { type SlideLayoutId } from '../slides/slideLayouts';
 import {
   getTemplatesForLocale,
   TEMPLATE_REGISTRY,
+  templateFitsFormat,
   type TemplateCategory,
   type TemplateInfo,
 } from '../utils/templateRegistry';
 
-import { type BrandLocale } from '../brand/theme';
-import type { CanvasConfigId } from '../configs/types';
-
-import { cn } from '../utils/cn';
+import type { CanvasConfigId } from '../templates/registry';
 
 interface TemplatePickerFlyoutProps {
   onSelectTemplate: (configId: CanvasConfigId) => void;
@@ -28,26 +39,43 @@ interface TemplatePickerFlyoutProps {
   onAddSliderVariant?: (variant: 'cover' | 'content' | 'last') => void;
   /** Restrict shown templates to one category (e.g. 'sharepic'). Undefined shows all. */
   templateFilter?: TemplateCategory;
+  /** The document's format: only templates that fit it are offered. */
+  formatId?: string;
   /**
    * 'add' (default) adds a new page; 'replace' converts an existing page —
    * different title, no duplicate entry, no slider variants.
    */
   mode?: 'add' | 'replace';
+  /** Präsentationen: eine Seite mit diesem Folienlayout anhängen. Nur bei Folienformaten gezeigt. */
+  onAddSlideLayout?: (layoutId: SlideLayoutId) => void;
+  /** The host's fitting Vorlagen, shown first. */
+  suggestions?: React.ReactNode;
+  /** „Mit KI hinzufügen", beside the duplicate; the picker stays open while it runs. */
+  onAddWithAi?: () => void;
+  /** What the AI page is doing while it is written; null when it is not. */
+  aiStatus?: string | null;
+  /** Something the host runs is not done: nothing else can be picked meanwhile. */
+  busy?: boolean;
 }
 
 interface TemplateCardProps {
   template: TemplateInfo;
   onSelect: (configId: CanvasConfigId) => void;
   isCurrent: boolean;
+  disabled: boolean;
 }
 
-const templateCardBase =
+const footerButton =
+  'flex items-center justify-center gap-2 w-full py-2.5 px-3 bg-background-alt border border-border rounded-lg cursor-pointer text-[13px] font-medium text-foreground transition-[background-color,border-color] duration-150 hover:bg-hover-alt hover:border-editor-border-strong disabled:cursor-wait disabled:opacity-60 [&>svg]:size-[18px] [&>svg]:text-foreground-muted';
+
+export const templateCardBase =
   'flex flex-col items-center p-1.5 bg-background-alt border-2 border-transparent rounded-md cursor-pointer transition-[border-color,transform,box-shadow] duration-150 hover:border-primary-600 hover:-translate-y-0.5 hover:shadow-[0_4px_12px_rgba(70,150,43,0.15)]';
 
 const TemplateCard = memo(function TemplateCard({
   template,
   onSelect,
   isCurrent,
+  disabled,
 }: TemplateCardProps) {
   const handleClick = useCallback(() => {
     onSelect(template.id);
@@ -55,8 +83,13 @@ const TemplateCard = memo(function TemplateCard({
 
   return (
     <button
-      className={cn(templateCardBase, isCurrent && 'border-primary-600 bg-primary-50')}
+      className={cn(
+        templateCardBase,
+        isCurrent && 'border-primary-600 bg-primary-50',
+        'disabled:cursor-wait disabled:opacity-60'
+      )}
       onClick={handleClick}
+      disabled={disabled}
       type="button"
     >
       <div className="w-full aspect-square rounded overflow-hidden mb-1">
@@ -90,9 +123,20 @@ export function TemplatePickerFlyout({
   anchorRef,
   onAddSliderVariant,
   templateFilter,
+  formatId,
   mode = 'add',
+  onAddSlideLayout,
+  suggestions,
+  onAddWithAi,
+  aiStatus = null,
+  busy = false,
 }: TemplatePickerFlyoutProps) {
   const isReplace = mode === 'replace';
+  const showSlideLayouts =
+    !!onAddSlideLayout &&
+    !isReplace &&
+    !!formatId &&
+    isSlideFormat(getCanvasFormatOrDefault(formatId));
   const flyoutRef = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState<{ top: number; left: number; maxHeight?: number }>({
     top: 0,
@@ -106,10 +150,16 @@ export function TemplatePickerFlyout({
     ? (TEMPLATE_REGISTRY[currentTemplateId]?.audience ?? 'de-DE')
     : 'de-DE';
   const locale: BrandLocale = currentAudience === 'de-AT' ? 'de-AT' : 'de-DE';
-  // 'freeform' is reachable via "Aktuelle Seite duplizieren" — hide it as a
-  // distinct picker option so users don't get a redundant entry.
+  // New pages are freeform only: the retired template types stay editable on
+  // the pages that already use them, but are no longer offered. Layouts come
+  // from the Grünerator-Vorlagen and the Sharepic-Creator instead.
+  // A GRÜNE-JUGEND page offers its own blank page instead of the party's.
+  const blankIds: readonly string[] =
+    currentTemplateId === 'freeform-gj' || currentTemplateId === 'freeform-gj-at'
+      ? [currentTemplateId]
+      : ['freeform', 'freeform-at'];
   const allTemplates = getTemplatesForLocale(locale).filter(
-    (t) => t.id !== 'freeform' && t.id !== 'freeform-at'
+    (t) => blankIds.includes(t.id) && templateFitsFormat(t.id, formatId)
   );
   const templates = templateFilter
     ? allTemplates.filter((t) => t.category === templateFilter)
@@ -192,6 +242,14 @@ export function TemplatePickerFlyout({
     [onSelectTemplate, onClose]
   );
 
+  const handleSlideLayout = useCallback(
+    (layoutId: SlideLayoutId) => {
+      onAddSlideLayout?.(layoutId);
+      onClose();
+    },
+    [onAddSlideLayout, onClose]
+  );
+
   const handleDuplicate = useCallback(() => {
     onDuplicateCurrent?.();
     onClose();
@@ -244,6 +302,16 @@ export function TemplatePickerFlyout({
         </button>
       </div>
 
+      {suggestions}
+
+      {showSlideLayouts && <SlideLayoutPicker locale={locale} onSelect={handleSlideLayout} />}
+
+      {templates.length === 0 && !(onAddSliderVariant && !isReplace) && (
+        <p className="m-0 mb-3 text-[13px] text-foreground-muted">
+          Für dieses Format gibt es keine weiteren Vorlagen.
+        </p>
+      )}
+
       <div className="grid grid-cols-4 gap-1.5 mb-3 max-[480px]:grid-cols-3 max-[480px]:gap-2">
         {templates.map((template) => (
           <TemplateCard
@@ -251,6 +319,7 @@ export function TemplatePickerFlyout({
             template={template}
             onSelect={handleTemplateSelect}
             isCurrent={template.id === currentTemplateId}
+            disabled={busy}
           />
         ))}
 
@@ -290,70 +359,51 @@ export function TemplatePickerFlyout({
         )}
       </div>
 
-      {!isReplace && onDuplicateCurrent && (
+      {!isReplace && (onDuplicateCurrent || onAddWithAi) && (
         <>
           <div className="h-px bg-border my-3" />
 
-          <button
-            className="flex items-center justify-center gap-2 w-full py-2.5 px-3 bg-background-alt border border-border rounded-lg cursor-pointer text-[13px] font-medium text-foreground transition-[background-color,border-color] duration-150 hover:bg-hover-alt hover:border-grey-400 dark:hover:border-grey-500 [&>svg]:size-[18px] [&>svg]:text-foreground-muted"
-            onClick={handleDuplicate}
-            type="button"
+          <div
+            className={cn(
+              'grid gap-2',
+              onDuplicateCurrent && onAddWithAi && 'grid-cols-2 max-[480px]:grid-cols-1'
+            )}
           >
-            <HiOutlineDuplicate />
-            <span>Aktuelle Seite duplizieren</span>
-          </button>
+            {onDuplicateCurrent && (
+              <button
+                className={footerButton}
+                onClick={handleDuplicate}
+                disabled={busy}
+                type="button"
+              >
+                <HiOutlineDuplicate />
+                <span>Aktuelle Seite duplizieren</span>
+              </button>
+            )}
+            {onAddWithAi && (
+              <button
+                className={footerButton}
+                onClick={onAddWithAi}
+                disabled={busy}
+                aria-busy={aiStatus !== null}
+                type="button"
+              >
+                {aiStatus !== null ? (
+                  <span
+                    aria-hidden="true"
+                    className="size-4 shrink-0 animate-spin rounded-full border-2 border-current border-t-transparent"
+                  />
+                ) : (
+                  <HiSparkles />
+                )}
+                <span>{aiStatus ?? 'Mit KI hinzufügen'}</span>
+              </button>
+            )}
+          </div>
         </>
       )}
     </div>,
     document.body
-  );
-}
-
-interface AddPageButtonProps {
-  onSelectTemplate: (configId: CanvasConfigId) => void;
-  onDuplicateCurrent: () => void;
-  currentTemplateId?: CanvasConfigId;
-  disabled?: boolean;
-  onAddSliderVariant?: (variant: 'cover' | 'content' | 'last') => void;
-  templateFilter?: TemplateCategory;
-}
-
-export function AddPageButton({
-  onSelectTemplate,
-  onDuplicateCurrent,
-  currentTemplateId,
-  disabled = false,
-  onAddSliderVariant,
-  templateFilter,
-}: AddPageButtonProps) {
-  const [isOpen, setIsOpen] = useState(false);
-  const buttonRef = useRef<HTMLButtonElement>(null);
-
-  return (
-    <>
-      <button
-        ref={buttonRef}
-        className="w-full h-11 rounded-[10px] border border-[var(--editor-border-strong)] bg-[var(--editor-surface)] text-[var(--editor-text)] font-semibold text-sm cursor-pointer flex items-center justify-center gap-2 transition-[background-color,border-color] duration-200 hover:bg-[var(--editor-surface-hover)] hover:border-[var(--editor-accent)] active:scale-[0.99] disabled:opacity-40 disabled:cursor-not-allowed"
-        onClick={() => setIsOpen(!isOpen)}
-        disabled={disabled}
-        type="button"
-        title="Neue Seite hinzufügen"
-      >
-        <HiPlus />
-        <span>Seite hinzufügen</span>
-      </button>
-
-      <TemplatePickerFlyout
-        isOpen={isOpen}
-        anchorRef={buttonRef}
-        onSelectTemplate={onSelectTemplate}
-        onDuplicateCurrent={onDuplicateCurrent}
-        onClose={() => setIsOpen(false)}
-        currentTemplateId={currentTemplateId}
-        onAddSliderVariant={onAddSliderVariant}
-        templateFilter={templateFilter}
-      />
-    </>
   );
 }
 

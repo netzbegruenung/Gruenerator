@@ -2,13 +2,12 @@
  * Mounts the first-party MANAGED connectors (Deutsche Bahn, Open-Meteo/DWD,
  * ARD-Tagesschau, trivago, Bundesrecht) as agentic-loop tools — the built-in
  * counterpart to mcpCatalog's per-user connectors. Fixed env configs
- * (systemMcpServers.ts), no registry, no snapshot writes.
+ * (connectorAdapters.ts), no registry, no snapshot writes.
  *
- * SELECTION used to be by INTENT (`a bahn turn mounts the Bahn tools`). It is
- * now by KEY, and the keys come from either the vocabulary trigger
- * (`managedSourceTrigger`) or an explicit `@mention` scope. That is what lets a
- * single turn mount train AND hotel tools — the case the `reise` umbrella intent
- * existed for, back when the answer had to be one intent.
+ * SELECTION used to be by INTENT (`a bahn turn mounts the Bahn tools`), then by
+ * vocabulary (`Zug nach Berlin` mounted Bahn). It is now the turn's scope: an
+ * `@mention`, the pinned connector, or the thread's sticky connector. Never the
+ * name in prose — "Wetter" and "Gesetze" are ordinary words.
  *
  * ── LAZY CONNECT ────────────────────────────────────────────────────────────
  *
@@ -40,42 +39,46 @@ import { bahnPayloadSchema, type BahnEntry, type BahnPayload } from '@gruenerato
 import { dynamicTool, jsonSchema, type ToolSet } from 'ai';
 
 import { type SearchResult } from '../../../agents/langgraph/ChatGraph/types.js';
-import { McpServerRegistry } from '../../../services/mcp/McpServerRegistry.js';
 import {
   getManagedConnectors,
   toSystemConnectionConfig,
   type SystemMcpKey,
   type SystemMcpSource,
-} from '../../../services/mcp/systemMcpServers.js';
-import { UserMCPClient, type McpToolDescriptor } from '../../../services/mcp/UserMCPClient.js';
+} from '../../../services/mcp/connectorAdapters.js';
+import {
+  type McpElicitationHandler,
+  UserMCPClient,
+  type McpConnectionConfig,
+  type McpToolDescriptor,
+} from '../../../services/mcp/UserMCPClient.js';
 import { createLogger } from '../../../utils/logger.js';
 import { type SourceRegistry } from '../services/agenticLoop/sourceRegistry.js';
+import { type ToolLabel } from '../services/agenticLoop/types.js';
 import { type SSEWriter } from '../services/sseHelpers.js';
 
+import { type McpCatalog } from './mcpCatalog.js';
+import { sanitizeMcpSchema } from './mcpSchemaSanitizer.js';
 import {
   createSerializer,
   requiredParams,
   requiredParamsAnnotation,
   sanitizeToolName,
-  type McpCatalog,
-} from './mcpCatalog.js';
-import { sanitizeMcpSchema } from './mcpSchemaSanitizer.js';
+} from './mcpToolHelpers.js';
 
 const log = createLogger('managedMcpCatalog');
 
 /** Oversized results are condensed here, not clipped mid-JSON by the client. */
 const RAW_RESULT_MAX_CHARS = 400_000;
 /**
- * Every value postProcess returns must stay UNDER the loop's model budget
- * (wrapTools truncateResultForModel, 6000 chars): once an object exceeds it,
- * deepTruncate slices each string LEAF to ~750 chars — which would shred the
- * bahn board mid-JSON and clip the news [N]-citation block. Staying below the
- * threshold means the model always sees the complete, untruncated result.
+ * Every value postProcess returns is bounded by this. The loop's model budget
+ * for managed connectors is derived from it (`toolResultBudgets.ts` imports it),
+ * so the complete result reaches the model — without that entry the generic
+ * 6000-char net would cut `content` and shred e.g. the bahn board mid-JSON.
  */
 // Raised with the retrieval caps: 5k truncated a news or timetable payload
 // mid-list. The numbered source block is protected separately below, so this
 // only bounds the raw remainder.
-const MODEL_RESULT_MAX_CHARS = 25_000;
+export const MODEL_RESULT_MAX_CHARS = 25_000;
 const ERROR_MAX_CHARS = 2_000;
 // ~15 entries ≈ 3-4k chars serialized — complete for the model AND more than
 // the card renders (8 rows + "+N weitere").
@@ -268,7 +271,10 @@ interface LazyConnection {
   close: () => Promise<void>;
 }
 
-function createLazyConnection(source: SystemMcpSource): LazyConnection {
+function createLazyConnection(
+  source: SystemMcpSource,
+  elicitation: McpElicitationHandler | null
+): LazyConnection {
   let opened: Promise<{
     client: UserMCPClient;
     serialize: ReturnType<typeof createSerializer>;
@@ -279,7 +285,7 @@ function createLazyConnection(source: SystemMcpSource): LazyConnection {
     get() {
       if (!opened) {
         opened = (async () => {
-          const client = new UserMCPClient(toSystemConnectionConfig(source));
+          const client = new UserMCPClient(toSystemConnectionConfig(source), elicitation);
           await client.connect();
           openedClient = client;
           log.info(`[managedMcpCatalog] "${source.key}" connected on first call`);
@@ -314,56 +320,42 @@ function createLazyConnection(source: SystemMcpSource): LazyConnection {
 }
 
 /**
- * Load the managed connector(s) named by `keys` as loop tools.
+ * Load the known connector the turn is scoped to as loop tools.
  *
- * `keys` come from the vocabulary trigger or an explicit `@mention` scope;
- * several may mount together. Sources resolve in parallel, and one that cannot
- * be listed is skipped — never fatal, the loop then answers honestly or falls
- * back to web search.
+ * Reached only through `loadMcpCatalog`, with the config the registry already
+ * resolved: that the person connected this connector (their row with
+ * `registry_key`, switched on) was decided there. This loader adds what is
+ * specific to the server behind the key — the shared tool cache, the
+ * allowlist, result shaping, widgets and the prompt hint.
  *
- * Connectors the user switched off are dropped, and so are those whose data does
- * not cover their country. Both filters are applied here rather than at the call
- * site so no caller can forget one.
+ * A source that is not configured in this deployment reports
+ * `scopedServerMissing`, one whose tools cannot be listed
+ * `scopedServerUnreachable` — the same honesty signals a user's own server
+ * gives.
  */
 export async function loadManagedMcpCatalog(params: {
-  keys: readonly SystemMcpKey[];
+  config: McpConnectionConfig;
   sse: SSEWriter;
   sourceRegistry: SourceRegistry;
-  /** Needed for the per-user opt-out; null (no session) keeps every connector. */
-  userId: string | null;
-  /** Drops sources that do not cover this user's country (see SOURCE_AUDIENCE). */
-  userLocale?: string | null;
+  elicitation: McpElicitationHandler | null;
 }): Promise<McpCatalog> {
-  if (params.keys.length === 0) return EMPTY;
-  const available = getManagedConnectors(params.userLocale);
-  const disabled = params.userId
-    ? await McpServerRegistry.getDisabledManagedKeys(params.userId).catch((err: unknown) => {
-        // Opposite default to the settings list: there, showing a row is the
-        // safe direction; here, mounting a connector somebody switched off is
-        // the unsafe one. Skip them all rather than override a decision.
-        log.warn(`[managedMcpCatalog] prefs unavailable, skipping managed mounts: ${err}`);
-        return null;
-      })
-    : new Set<string>();
-  if (!disabled) return EMPTY;
-  const sources = params.keys
-    .map((key) => available.find((c) => c.key === key))
-    .filter((s): s is (typeof available)[number] => s != null && !disabled.has(s.key));
-  if (sources.length === 0) return EMPTY;
+  const key = params.config.registryKey ?? null;
+  const sources = getManagedConnectors().filter((s) => s.key === key);
+  if (sources.length === 0) return { ...EMPTY, scopedServerMissing: true };
 
   const connections: LazyConnection[] = [];
   const tools: ToolSet = {};
-  const labels = new Map<string, { serverName: string; toolName: string }>();
+  const labels = new Map<string, ToolLabel>();
   const mountedKeys = new Set<string>();
   // Keyed by source.key for stable ordering (Promise.all resolves out of order).
   const catalogByServer = new Map<string, string>();
 
   await Promise.all(
     sources.map(async (source) => {
-      const lazy = createLazyConnection(source);
+      const lazy = createLazyConnection(source, params.elicitation);
       connections.push(lazy);
       try {
-        const listed = await listToolsCached(source, lazy);
+        const listed = await listToolsCached(source, lazy, params.elicitation);
         mountedKeys.add(source.key);
         const allowed = source.toolAllowlist
           ? listed.filter((t) => source.toolAllowlist?.includes(t.name))
@@ -373,7 +365,16 @@ export async function loadManagedMcpCatalog(params: {
         for (const t of allowed) {
           const providerName = `${source.key}__${sanitizeToolName(t.name)}`.slice(0, 64);
           if (tools[providerName]) continue;
-          labels.set(providerName, { serverName: source.name, toolName: t.name });
+          labels.set(providerName, {
+            serverName: source.name,
+            toolName: t.name,
+            origin: {
+              kind: 'managed',
+              serverId: source.key,
+              remoteToolName: t.name,
+              ...(t.readOnlyHint != null ? { readOnlyHint: t.readOnlyHint } : {}),
+            },
+          });
           const sanitized = sanitizeMcpSchema(t.inputSchema);
           const required = requiredParams(sanitized);
           toolEntries.push(`${t.name} ${requiredParamsAnnotation(required)}`);
@@ -408,6 +409,7 @@ export async function loadManagedMcpCatalog(params: {
                 };
               }
               const shaped = postProcess(source, t.name, result.content, params);
+              if (result.images) shaped.modelImages = result.images;
               // Managed-only widget detection: attach a lightweight pointer when
               // the tool ships an MCP-Apps / OpenAI-Apps-SDK `ui://` widget. This
               // file is first-party connectors only, so producing a pointer here
@@ -455,8 +457,9 @@ export async function loadManagedMcpCatalog(params: {
     labels,
     catalogSummary,
     scopedServerMissing: false,
-    scopedServerUnreachable: false,
+    scopedServerUnreachable: labels.size === 0,
     systemSourceKeys: mountedKeys,
+    resolvedServerId: params.config.id,
     promptHints: sources.filter((s) => mountedKeys.has(s.key)).map((s) => s.promptHint),
     /** Closes only what was actually opened — a mount without a call is a no-op. */
     close: async () => {
@@ -476,11 +479,12 @@ export async function loadManagedMcpCatalog(params: {
  */
 async function listToolsCached(
   source: SystemMcpSource,
-  lazy: LazyConnection
+  lazy: LazyConnection,
+  elicitation: McpElicitationHandler | null
 ): Promise<McpToolDescriptor[]> {
   const cached = toolListCache.get(source.key);
   if (cached && Date.now() - cached.at < TOOL_LIST_TTL_MS) return cached.tools;
-  const client = new UserMCPClient(toSystemConnectionConfig(source));
+  const client = new UserMCPClient(toSystemConnectionConfig(source), elicitation);
   await client.connect();
   const tools = await client.listTools();
   toolListCache.set(source.key, { at: Date.now(), tools });

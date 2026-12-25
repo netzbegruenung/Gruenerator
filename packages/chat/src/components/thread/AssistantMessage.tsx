@@ -1,56 +1,59 @@
 'use client';
 
-import { MessagePrimitive, useMessage } from '@assistant-ui/react';
-import { type SkillIcon } from '@gruenerator/shared/agents';
+import { MessagePrimitive, useAuiState } from '@assistant-ui/react';
+import { FRIEND_PROACTIVE_INTENT } from '@gruenerator/contracts';
+import { friendForAgent, type SkillIcon } from '@gruenerator/shared/agents';
 import { memo, useCallback, useMemo, useState } from 'react';
 
 import { CitationProvider, useFetchFullText } from '../../context/CitationContext';
 import { agentsList, getDefaultAgent } from '../../lib/agents';
 import { resolveCitations } from '../../lib/citationUtils';
+import { SOURCE_TIER_LABEL } from '../../lib/notebookSourceTier';
 import { phosphorAgentIcon } from '../../lib/phosphorAgentIcon';
+import { selectRunActivity } from '../../lib/runActivityView';
+import { lastSharepicToolCallId, selectSharepicPreamble } from '../../lib/sharepicPlacement';
+import { chatPartGroupBy } from '../../lib/toolRunGrouping';
 import {
   selectReasoningText,
   selectSearchSources,
   selectSearchStatusLabel,
+  selectStepAfterText,
   type StatusPartLike,
 } from '../../lib/toolStatusLine';
-import { useUserAgentsRegistry } from '../../stores/userAgentsRegistry';
-import { HiddenReasoning, HiddenReasoningGroup } from '../assistant-ui/reasoning';
-import { GrueneratorHomeIconLoading } from '../icons';
+import { cn } from '../../lib/utils';
+import { findRegistryAgent, useUserAgentsRegistry } from '../../stores/userAgentsRegistry';
+import { FriendLoadingIcon, GrueneratorHomeIconLoading } from '../icons';
 import { ArtifactCard } from '../message-parts/ArtifactCard';
 import { BahnCard } from '../message-parts/BahnCard';
-import { ChatChart } from '../message-parts/ChatChart';
 import { CitationMarkdownText } from '../message-parts/CitationMarkdownText';
 import { ComputeCard } from '../message-parts/ComputeCard';
+import { FollowUpSuggestions } from '../message-parts/FollowUpSuggestions';
 import { GeneratedImageDisplay } from '../message-parts/GeneratedImageDisplay';
-import { MemoryIndicator } from '../message-parts/MemoryIndicator';
+import { ImageGenerationFrame } from '../message-parts/ImageGenerationFrame';
 import { MessageActions } from '../message-parts/MessageActions';
 import { MessageErrorBanner } from '../message-parts/MessageErrorBanner';
-import { MessageStreamingProvider } from '../message-parts/messageStreamingContext';
-import { ProgressIndicator } from '../message-parts/ProgressIndicator';
+import { MessageDaySeparator } from '../message-parts/MessageTimestamp';
+import { RunActivitySummary } from '../message-parts/RunActivitySummary';
 import { SearchImagesSection } from '../message-parts/SearchImagesSection';
 import { SearchResultsSection, type AdditionalSource } from '../message-parts/SearchResultsSection';
+import { SharepicBloom } from '../message-parts/SharepicBloom';
 import { SharepicVariantStack } from '../message-parts/SharepicVariantStack';
 import { SkillBadge } from '../message-parts/SkillBadge';
 import { SocialPostCard } from '../message-parts/SocialPostCard';
 import { StreamingStatusLine } from '../message-parts/StreamingStatusLine';
 import { ToolCallGroup } from '../message-parts/ToolCallGroup';
-import { TypingIndicator } from '../message-parts/TypingIndicator';
-import { ConfirmActionCard } from '../tool-ui/ConfirmActionCard';
+import { VorlagenSuggestionsSection } from '../message-parts/VorlagenSuggestionsSection';
+import { ConfirmActionList } from '../tool-ui/ConfirmActionCard';
 import { DocumentCreatedCard } from '../tool-ui/DocumentCreatedCard';
-import { ProgressTracker } from '../tool-ui/progress-tracker/ProgressTracker';
-import { ReelPickerCard } from '../tool-ui/ReelPickerCard';
-import { ReelProcessingCard } from '../tool-ui/ReelProcessingCard';
+import { ElicitationCard } from '../tool-ui/ElicitationCard';
+import { GrueneratorToolFallback } from '../tool-ui/GrueneratorToolUIs';
 
-import { useChatDensity } from './chatDensityContext';
+import { useChatDensity, useChatMessageActions } from './chatDensityContext';
 
 import type { ChatMessageMetadata } from '../../types/messageMetadata';
 
 function AssistantMessageTextPart() {
   const isCompact = useChatDensity() === 'compact';
-  // Expose streaming state to descendants (ChatCodeBlock auto-runs a spreadsheet
-  // block only once the message has finished streaming).
-  const isStreaming = useMessage().status?.type === 'running';
   return (
     <div
       className={
@@ -59,24 +62,54 @@ function AssistantMessageTextPart() {
           : 'prose prose-sm max-w-none min-w-0 break-words'
       }
     >
-      <MessageStreamingProvider value={isStreaming}>
-        <CitationMarkdownText />
-      </MessageStreamingProvider>
+      <CitationMarkdownText />
     </div>
   );
 }
 
-// Reasoning renders NOTHING in document order: the thinking hangs under the
-// status line's chevron instead (StatusLineDetails), and retires with it.
-const partComponents = {
-  Text: AssistantMessageTextPart,
-  Reasoning: HiddenReasoning,
-  ReasoningGroup: HiddenReasoningGroup,
-  ToolGroup: ToolCallGroup,
-};
+/**
+ * `foldBefore`: text runs that end before this part index are the sharepic
+ * preamble of a finished turn — they now live in the „Gearbeitet für …" row.
+ */
+function AssistantMessageParts({ foldBefore }: { foldBefore: number | null }) {
+  return (
+    // `indicator="never"`: the old `Parts` rendered an empty text part at the
+    // end of a running turn without text. It drew nothing; the running turn is
+    // announced by the status line.
+    <MessagePrimitive.GroupedParts groupBy={chatPartGroupBy} indicator="never">
+      {({ part, children }) => {
+        switch (part.type) {
+          case 'group-tool':
+            return <ToolCallGroup indices={part.indices}>{children}</ToolCallGroup>;
+          case 'group-text':
+            return foldBefore != null && part.indices.every((i) => i < foldBefore) ? (
+              <></>
+            ) : (
+              <>{children}</>
+            );
+          case 'text':
+            return <AssistantMessageTextPart />;
+          case 'reasoning':
+            // Reasoning renders NOTHING in document order: the thinking hangs
+            // under the status line's chevron instead (StatusLineDetails), and
+            // retires with it.
+            return <></>;
+          case 'tool-call':
+            // Konnektor-Werkzeuge tragen erst zur Laufzeit gebildete Namen und
+            // stehen deshalb in keiner Toolkit-Registry. Ohne Fallback rendern
+            // sie nichts — auch keine Freigabe-Karte.
+            return part.toolUI ?? <GrueneratorToolFallback {...part} />;
+          default:
+            // `null` keeps registered data renderers (assistant-ui's default).
+            return null;
+        }
+      }}
+    </MessagePrimitive.GroupedParts>
+  );
+}
 
 export const AssistantMessage = memo(function AssistantMessage() {
-  const message = useMessage();
+  const message = useAuiState((s) => s.message);
   const density = useChatDensity();
   const isCompact = density === 'compact';
   const custom = message.metadata?.custom as ChatMessageMetadata | undefined;
@@ -88,6 +121,11 @@ export const AssistantMessage = memo(function AssistantMessage() {
   // (notebook QA, eigener chat) leave it unset → no agent avatar/badge. We do
   // NOT fall back to the currently-selected agent: selection is ambient UI state,
   // not message provenance, and leaks the wrong agent into notebook answers.
+  // In lokale Variablen gezogen, damit die useMemo-Deps exakt den gelesenen
+  // Werten entsprechen — optional-gechainte Deps (`custom?.agentId`) kann der
+  // React Compiler nicht erhalten und überspringt sonst die ganze Komponente.
+  const agentMention = custom?.agentMention ?? null;
+  const agentId = custom?.agentId ?? null;
   const messageAgent = useMemo<
     | {
         identifier: string;
@@ -98,10 +136,10 @@ export const AssistantMessage = memo(function AssistantMessage() {
       }
     | undefined
   >(() => {
-    const skill = custom?.agentMention
-      ? agentsList.find((a) => a.mention === custom.agentMention)
-      : custom?.agentId
-        ? agentsList.find((a) => a.identifier === custom.agentId)
+    const skill = agentMention
+      ? agentsList.find((a) => a.mention === agentMention)
+      : agentId
+        ? agentsList.find((a) => a.identifier === agentId)
         : undefined;
     if (skill) {
       return {
@@ -112,10 +150,11 @@ export const AssistantMessage = memo(function AssistantMessage() {
         title: skill.title,
       };
     }
-    // User agents aren't in the skills catalog — resolve from the registry and
-    // map their Phosphor `iconKey` through the dynamic resolver.
-    if (custom?.agentId) {
-      const ua = userAgents.find((a) => a.identifier === custom.agentId);
+    // User agents aren't in the skills catalog — resolve from the registry (a
+    // colleague's agent by row uuid) and map their Phosphor `iconKey` through
+    // the dynamic resolver.
+    if (agentId) {
+      const ua = findRegistryAgent(userAgents, agentId);
       if (ua) {
         return {
           identifier: ua.identifier,
@@ -127,7 +166,7 @@ export const AssistantMessage = memo(function AssistantMessage() {
       }
     }
     return undefined;
-  }, [custom?.agentMention, custom?.agentId, userAgents]);
+  }, [agentMention, agentId, userAgents]);
 
   const isNonDefaultAgent = messageAgent != null && messageAgent.identifier !== getDefaultAgent();
   const fetchFullText = useFetchFullText();
@@ -147,9 +186,26 @@ export const AssistantMessage = memo(function AssistantMessage() {
   const hasOwnDetail =
     message.content.some((p) => p.type === 'tool-call') ||
     message.content.some((p) => p.type === 'reasoning');
+  // …except on an agentic turn, which keeps working after its first sentence.
+  const stepAfterText = selectStepAfterText(statusParts);
   const toolStatus = selectSearchStatusLabel(statusParts);
   const reasoningText = selectReasoningText(statusParts);
   const statusSources = useMemo(() => selectSearchSources(statusParts), [statusParts]);
+  // The trace the turn keeps after the line is gone — only for turns that worked.
+  const turnDurationMs = custom?.turnDurationMs ?? null;
+  // A loop sharepic draws at its tool call (SharepicToolRender), in document
+  // order; only sharepics without one (social post, single pass) keep the slot
+  // above the parts. Its opening sentence folds into the row once it is done.
+  const hasSharepicCall = lastSharepicToolCallId(statusParts) != null;
+  const sharepicPreamble = useMemo(
+    () => selectSharepicPreamble(statusParts, isStreaming),
+    [statusParts, isStreaming]
+  );
+  const preambleText = sharepicPreamble?.text ?? null;
+  const runActivity = useMemo(
+    () => selectRunActivity(statusParts, turnDurationMs, isStreaming, preambleText),
+    [statusParts, turnDurationMs, isStreaming, preambleText]
+  );
 
   const citations = useMemo(
     () => resolveCitations(custom as Record<string, unknown> | undefined),
@@ -157,17 +213,25 @@ export const AssistantMessage = memo(function AssistantMessage() {
   );
   const additionalSources = custom?.additionalSources as AdditionalSource[] | undefined;
   const searchImages = custom?.searchImages;
+  // Rezept-Attribution: dezente Zeile unter der Antwort, damit nachvollziehbar
+  // ist, welche Schreibvorgabe galt (z.B. das LV-Presserezept statt des
+  // generischen). Kommt live über `done.metadata.recipesUsed` und auf Reload
+  // aus der persistierten Nachricht (threadMessageConversion).
+  const recipesUsed = custom?.streamMetadata?.recipesUsed;
 
+  // `citations` resolved, not `custom.citations`: the Word export renders its
+  // "Verwendete Quellen" appendix from this list, and a notebook answer restored
+  // from an older stored message carries its sources only as `rawCitations`.
   const actionsMetadata = useMemo(() => {
     if (!custom) return undefined;
     return {
-      citations: custom.citations,
+      citations,
       searchResults: custom.searchResults,
       intent: custom.streamMetadata?.intent,
       searchCount: custom.streamMetadata?.searchCount,
       generatedImage: custom.generatedImage,
     };
-  }, [custom]);
+  }, [custom, citations]);
 
   const showSearchResults = !isStreaming && citations.length > 0;
 
@@ -193,124 +257,219 @@ export const AssistantMessage = memo(function AssistantMessage() {
 
   // A text-less turn (image only) renders no action row, so the trigger has
   // nowhere to live — the list falls back to carrying its own.
-  const showActions = !isStreaming && textContent.length > 0;
+  const showActions = useChatMessageActions() && !isStreaming && textContent.length > 0;
+  // Persisted `intent` also carries values outside the classifier enum, such as
+  // a Friend's own message; read it as a plain string.
+  const persistedIntent: string | undefined = custom?.streamMetadata?.intent;
+
+  // A friend's chat waits with the friend's animal instead of the cog.
+  const friend = friendForAgent(agentId);
+  const loadingIconProps = {
+    loading: isStreaming,
+    width: isCompact ? 24 : 32,
+    height: isCompact ? 24 : 32,
+    className: 'flex-shrink-0',
+    style: { opacity: isStreaming ? 1 : 0, transition: 'opacity 0.3s ease' },
+    'aria-hidden': !isStreaming,
+  };
 
   return (
-    <MessagePrimitive.Root
-      className={
-        isCompact
-          ? 'group mx-auto flex w-full min-w-0 items-start gap-2'
-          : 'group mx-auto flex w-full min-w-0 max-w-3xl items-start gap-4'
-      }
-    >
-      {messageAgent ? (
-        <div
-          className={
-            isCompact
-              ? 'flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-white'
-              : 'flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-white'
-          }
-          style={{ backgroundColor: messageAgent.backgroundColor }}
-        >
-          <messageAgent.icon className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'} aria-hidden />
-        </div>
-      ) : (
-        <GrueneratorHomeIconLoading
-          loading={isStreaming}
-          width={isCompact ? 24 : 32}
-          height={isCompact ? 24 : 32}
-          className="flex-shrink-0"
-        />
-      )}
-      <div className="min-w-0 flex-1">
-        {isNonDefaultAgent && messageAgent && (
-          <SkillBadge
-            avatar={messageAgent.avatar}
-            icon={messageAgent.icon}
-            title={messageAgent.title}
-            backgroundColor={messageAgent.backgroundColor}
+    <>
+      <MessageDaySeparator />
+      <MessagePrimitive.Root
+        // No `gap` on the row: the icon column carries its own right margin so it
+        // can collapse to nothing together with its width (a flex gap survives a
+        // zero-width item and would leave the indent half in place).
+        className={
+          isCompact
+            ? 'group mx-auto flex w-full min-w-0 items-start [content-visibility:auto] [contain-intrinsic-size:auto_200px]'
+            : 'group mx-auto flex w-full min-w-0 max-w-3xl items-start [content-visibility:auto] [contain-intrinsic-size:auto_200px]'
+        }
+      >
+        {messageAgent ? (
+          <div
+            className={
+              isCompact
+                ? 'mr-2 flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-full text-white'
+                : 'mr-4 flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-full text-white'
+            }
+            style={{ backgroundColor: messageAgent.backgroundColor }}
+          >
+            <messageAgent.icon className={isCompact ? 'h-3.5 w-3.5' : 'h-4 w-4'} aria-hidden />
+          </div>
+        ) : (
+          // Stays mounted (rather than swapping to a placeholder) so the
+          // built-in bar/dot fade in GrueneratorHomeIconLoading keeps running,
+          // and fades its own opacity out once streaming ends — an unmount
+          // would cut that transition short.
+          //
+          // On a phone the faded-out icon must also give up its FOOTPRINT: a
+          // 32px column plus a 16px gap left every finished answer indented by
+          // 48px against 16px of right padding, which reads as a broken margin.
+          // The column collapses in step with the opacity fade; from `sm` up it
+          // stays put, where it lines the answer up with agent-avatar turns.
+          <div
+            className={cn(
+              'flex-shrink-0 overflow-hidden transition-[width,margin] duration-300 ease-out',
+              isCompact ? 'mr-2 w-6' : isStreaming ? 'mr-4 w-8' : 'mr-0 w-0 sm:mr-4 sm:w-8'
+            )}
+          >
+            {friend ? (
+              <FriendLoadingIcon friendId={friend.id} {...loadingIconProps} />
+            ) : (
+              <GrueneratorHomeIconLoading {...loadingIconProps} />
+            )}
+          </div>
+        )}
+        {/* `relative`: `sr-only` ist `position: absolute`. Ohne positionierten
+            Elternteil INNERHALB des Scrollbereichs ist der Enthaltenden-Block der
+            Thread-Root oberhalb des Viewports — die Viewport-Kappung greift dann
+            nicht, und die statische Position der Marke (weit unten im Verlauf)
+            verlängert das Dokument um tausende Pixel. */}
+        <div className="relative min-w-0 flex-1">
+          {/* Offenlegung der KI-Interaktion (Art. 50 Abs. 1 KI-VO). Sichtbar
+            trägt das Icon die Zuordnung, es ist aber aria-hidden — ohne diese
+            Zeile sagt der Screenreader nicht, wer hier spricht. */}
+          <span className="sr-only">KI-generierte Antwort:</span>
+          {isNonDefaultAgent && messageAgent && (
+            <SkillBadge
+              avatar={messageAgent.avatar}
+              icon={messageAgent.icon}
+              title={messageAgent.title}
+              backgroundColor={messageAgent.backgroundColor}
+            />
+          )}
+          {custom?.sourceTier === 'documents-first' && (
+            <div className="mb-1.5 inline-flex items-center rounded-full bg-primary/5 px-2.5 py-1 text-xs text-foreground-muted">
+              {SOURCE_TIER_LABEL}
+            </div>
+          )}
+
+          <StreamingStatusLine
+            isStreaming={isStreaming}
+            hasOwnDetail={hasOwnDetail}
+            stepAfterText={stepAfterText}
+            textContent={textContent}
+            custom={custom}
+            toolStatus={toolStatus}
+            reasoningText={reasoningText}
+            sources={statusSources}
           />
-        )}
+          {runActivity && <RunActivitySummary view={runActivity} />}
 
-        <StreamingStatusLine
-          isStreaming={isStreaming}
-          hasOwnDetail={hasOwnDetail}
-          textContent={textContent}
-          custom={custom}
-          toolStatus={toolStatus}
-          reasoningText={reasoningText}
-          sources={statusSources}
-        />
+          {custom?.socialPostData && (
+            <SocialPostCard
+              post={custom.socialPostData}
+              {...(custom.sharepicData ? { sharepicData: custom.sharepicData } : {})}
+            />
+          )}
+          {custom?.sharepicData &&
+            !hasSharepicCall &&
+            !custom?.generatedImage &&
+            !custom?.socialPostData && (
+              <SharepicVariantStack data={custom.sharepicData} bloomAnchor={message.id} />
+            )}
+          {custom?.generatedImage && <GeneratedImageDisplay image={custom.generatedImage} />}
 
-        {custom?.socialPostData && (
-          <SocialPostCard
-            post={custom.socialPostData}
-            {...(custom.sharepicData ? { sharepicData: custom.sharepicData } : {})}
-          />
-        )}
-        {custom?.sharepicData && !custom?.generatedImage && !custom?.socialPostData && (
-          <SharepicVariantStack data={custom.sharepicData} />
-        )}
-        {custom?.generatedImage && <GeneratedImageDisplay image={custom.generatedImage} />}
+          {/* Platzhalter-Rahmen, solange das KI-Bild noch generiert wird — für
+              die Bild-Intents (Generierung + Bearbeitung). Sharepics blühen
+              unter den Parts; Social Posts rendern ihre eigene Karte. Beide
+              teilen bloß dieselbe progress-Stage. */}
+          {isStreaming &&
+            !custom?.generatedImage &&
+            custom?.progress?.stage === 'generating_image' &&
+            (custom.progress.intent === 'image' || custom.progress.intent === 'image_edit') && (
+              <ImageGenerationFrame />
+            )}
 
-        {/* Above the answer, not under it: on a turn that found pictures they are
+          {/* Above the answer, not under it: on a turn that found pictures they are
             the first thing the reader looks at, and a gallery that follows a
             1000-word text is a gallery nobody scrolls to. */}
-        {showSearchImages && searchImages && <SearchImagesSection images={searchImages} />}
+          {showSearchImages && searchImages && <SearchImagesSection images={searchImages} />}
 
-        <CitationProvider citations={citations} fetchFullText={fetchFullText}>
-          <MessagePrimitive.Parts components={partComponents} />
-        </CitationProvider>
+          <CitationProvider citations={citations} fetchFullText={fetchFullText}>
+            <AssistantMessageParts foldBefore={sharepicPreamble?.beforeIndex ?? null} />
+          </CitationProvider>
 
-        <MessageErrorBanner />
+          {/* Under the parts, where the `sharepic` call will stand: the turn's
+              sentence appears above the drawing, and the call takes it over in
+              place (SharepicToolRender, same clock). */}
+          {isStreaming &&
+            custom?.progress?.sharepicPending &&
+            !custom.sharepicData &&
+            !hasSharepicCall && (
+              <SharepicBloom
+                anchor={message.id}
+                className="mb-3 aspect-[4/5] w-[min(100%,300px)] rounded-2xl"
+              />
+            )}
 
-        {custom?.interrupted && (
-          <p className="text-xs text-foreground-muted italic">Antwort wurde unterbrochen</p>
-        )}
+          {custom?.vorlagenSuggestions && (
+            <VorlagenSuggestionsSection data={custom.vorlagenSuggestions} />
+          )}
 
-        {!isStreaming && custom?.chartData && <ChatChart data={custom.chartData} />}
+          <MessageErrorBanner />
 
-        {!isStreaming && custom?.artifactData && <ArtifactCard artifact={custom.artifactData} />}
-        {!isStreaming && custom?.computeData && <ComputeCard data={custom.computeData} />}
-        {!isStreaming && custom?.bahnData && <BahnCard data={custom.bahnData} />}
+          {custom?.interrupted && (
+            <p className="text-xs text-foreground-muted italic">Antwort wurde unterbrochen</p>
+          )}
 
-        {!isStreaming && custom?.confirmAction && (
-          <ConfirmActionCard action={custom.confirmAction} />
-        )}
+          {!isStreaming && custom?.evidenceWeak && (
+            <p className="text-xs text-foreground-muted italic">{custom.evidenceWeak}</p>
+          )}
 
-        {!isStreaming && custom?.createdDocument && (
-          <DocumentCreatedCard document={custom.createdDocument} />
-        )}
+          {!isStreaming && custom?.artifactData && <ArtifactCard artifact={custom.artifactData} />}
+          {!isStreaming && custom?.computeData && <ComputeCard data={custom.computeData} />}
+          {!isStreaming && custom?.bahnData && <BahnCard data={custom.bahnData} />}
 
-        {!isStreaming && custom?.reelProcessing && (
-          <ReelProcessingCard data={custom.reelProcessing} />
-        )}
+          {/* While streaming: the server's call waits for this answer. */}
+          {custom?.elicitations?.map((elicitation) => (
+            <ElicitationCard
+              key={elicitation.elicitationId}
+              elicitation={elicitation}
+              isRunning={isStreaming}
+            />
+          ))}
 
-        {!isStreaming && custom?.reelPicker && <ReelPickerCard data={custom.reelPicker} />}
+          {!isStreaming && custom?.confirmActions && custom.confirmActions.length > 0 && (
+            <ConfirmActionList actions={custom.confirmActions} />
+          )}
 
-        {showActions && (
-          <MessageActions
-            content={textContent}
-            metadata={actionsMetadata}
-            showFeedback={custom?.streamMetadata?.traceId != null}
-            {...(showSearchResults
-              ? { sources: citations, sourcesOpen, onToggleSources: toggleSources }
-              : {})}
-          />
-        )}
+          {!isStreaming && custom?.createdDocument && (
+            <DocumentCreatedCard document={custom.createdDocument} />
+          )}
 
-        {showSearchResults && (
-          <SearchResultsSection
-            citations={citations}
-            additionalSources={additionalSources}
-            {...(showActions ? { open: sourcesOpen, onOpenChange: setSourcesOpen } : {})}
-          />
-        )}
+          {showActions && (
+            <MessageActions
+              content={textContent}
+              metadata={actionsMetadata}
+              showFeedback={
+                custom?.streamMetadata?.traceId != null ||
+                persistedIntent === FRIEND_PROACTIVE_INTENT
+              }
+              {...(showSearchResults
+                ? { sources: citations, sourcesOpen, onToggleSources: toggleSources }
+                : {})}
+            />
+          )}
 
-        {!isStreaming && custom?.progress?.memoryContext && (
-          <MemoryIndicator memoryContext={custom.progress.memoryContext} />
-        )}
-      </div>
-    </MessagePrimitive.Root>
+          {!isStreaming && <FollowUpSuggestions />}
+
+          {showSearchResults && (
+            <SearchResultsSection
+              citations={citations}
+              additionalSources={additionalSources}
+              {...(showActions ? { open: sourcesOpen, onOpenChange: setSourcesOpen } : {})}
+            />
+          )}
+
+          {!isStreaming && recipesUsed && recipesUsed.length > 0 && (
+            <p className="mt-1 text-xs text-foreground-muted">
+              Rezept: {recipesUsed.map((r) => r.title).join(' · ')}
+            </p>
+          )}
+        </div>
+      </MessagePrimitive.Root>
+    </>
   );
 });

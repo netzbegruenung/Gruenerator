@@ -6,13 +6,15 @@
 // einzigen Stelle würde dagegen genau dort landen, wo ein Angreifer den Namen
 // belegen kann. `private: true` ist die zweite Hälfte: es macht ein
 // versehentliches `npm publish` unmöglich, das denselben Namensraum aufmachen
-// würde.
+// würde. `@ggraphic/*` ist seit #5212 kein Workspace-Paket mehr, sondern eine
+// echte Registry-Abhängigkeit aus dem ggraphic-Repo; dort gilt stattdessen:
+// exakte Version, kein Range (siehe EXTERNAL_PINNED).
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const ROOT = new URL('..', import.meta.url).pathname;
 // Spiegelt pnpm-workspace.yaml.
-const GLOBS = ['apps/*', 'packages/*', 'services/hocuspocus', 'services/mcp', 'documentation'];
+const GLOBS = ['apps/*', 'packages/*', 'services/hocuspocus', 'documentation'];
 
 const manifests = [];
 for (const glob of GLOBS) {
@@ -31,6 +33,9 @@ for (const glob of GLOBS) {
 }
 
 const DEP_FIELDS = ['dependencies', 'devDependencies', 'peerDependencies', 'optionalDependencies'];
+const INTERNAL_SCOPE = /^@gruenerator\//;
+const EXTERNAL_PINNED = /^@ggraphic\//;
+const EXACT_VERSION = /^\d+\.\d+\.\d+(-[0-9A-Za-z.-]+)?$/;
 const errors = [];
 
 for (const { dir, pkg } of manifests) {
@@ -39,7 +44,13 @@ for (const { dir, pkg } of manifests) {
   }
   for (const field of DEP_FIELDS) {
     for (const [name, spec] of Object.entries(pkg[field] ?? {})) {
-      if (!name.startsWith('@gruenerator/')) continue;
+      if (EXTERNAL_PINNED.test(name) && field !== 'peerDependencies') {
+        if (!EXACT_VERSION.test(String(spec))) {
+          errors.push(`${dir}/package.json → ${field}.${name}: "${spec}" ist keine exakte Version`);
+        }
+        continue;
+      }
+      if (!INTERNAL_SCOPE.test(name)) continue;
       // peerDependencies werden nicht installiert, sondern nur deklariert —
       // dort ist ein Range korrekt und erreicht keine Registry.
       if (field === 'peerDependencies') continue;

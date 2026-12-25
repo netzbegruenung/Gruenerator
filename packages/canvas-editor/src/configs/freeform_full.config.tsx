@@ -8,51 +8,55 @@
  * balkens, badges, frames — all features the config system offers.
  */
 
-import { CANVAS_COLORS } from '@gruenerator/shared/canvas-editor';
-import { HiPhotograph, HiSparkles } from 'react-icons/hi';
+import { contrastRatio, type BrandPack } from '@ggraphic/core';
+import { describeCanvasElements, buildIllustrationCapability } from '@ggraphic/editor/ai';
+import { activeBrand } from '@ggraphic/editor/brand';
+import {
+  carryInstanceState,
+  makeSectionDefiner,
+  injectFeatureProps,
+  createShareSection,
+  type BaseCanvasState,
+  type ImageBackgroundState,
+  type ColorBackgroundState,
+  type FullCanvasConfig,
+  type LayoutResult,
+  type AdditionalText,
+} from '@ggraphic/editor/config';
+import {
+  zoomBackground,
+  COMPOSER_PLANE_IDS,
+  photoStripBeside,
+  straightenResetFor,
+  type StockImageAttribution,
+  type ShapeInstance,
+} from '@ggraphic/editor/elements';
+import { type CanvasFormat } from '@ggraphic/editor/host';
+import { FrameSettingsSection, CombinedTextSection } from '@ggraphic/editor/sidebar';
+import { insertScaleFor, isSlideFormat } from '@ggraphic/editor/templates';
+import { CANVAS_COLORS } from '@gruenerator/contracts';
 import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi';
 
 import { buildAssetCapability } from '../ai/assetCapability';
-import { createAiSectionRegistration } from '../ai/createAiSectionRegistration';
-import { buildIllustrationCapability } from '../ai/illustrationCapability';
-import { AssetsSection, BackgroundSection } from '../sidebar';
-import { FrameSettingsSection } from '../sidebar/sections/FrameSettingsSection';
-import { CombinedTextSection } from '../sidebar/sections/CombinedTextSection';
-
-import { CANVAS_RECOMMENDED_ASSETS } from '../utils/canvasAssets';
+import { CANVAS_RECOMMENDED_ASSETS } from '../brand/grueneAssets';
+import { withCardFollowingText } from '../composer/cardFollowsText';
+import { SHAREPIC_COLOR_HEX } from '../composer/composeSharepic';
+import { type LiftedBlock } from '../composer/liftBlock';
+import { AssetsSection } from '../sidebar';
 
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
-import { createBaseActions } from './factory/actionFactories';
-import { makeSectionDefiner } from './factory/defineSection';
-import { injectFeatureProps } from './featureInjector';
-import { createShareSection } from './shareSection';
+import { createBaseActions } from './factory/baseActions';
+import { carryPhotoAlt, PHOTO_ALT_KEY, type PhotoAltState } from './photoAlt';
 
-import type { TemplateAiCapabilities } from '../ai/types';
-import type {
-  BaseCanvasState,
-  ImageBackgroundState,
-  ColorBackgroundState,
-} from './factory/baseTypes';
-import type { FullCanvasConfig, LayoutResult, AdditionalText } from './types';
-import type { BackgroundColorOption } from '../sidebar/types';
-import type { StockImageAttribution } from '../common/imageSourceTypes';
+import type { SharepicAiCapabilities } from './aiCapabilities';
+import type { BackgroundColorOption } from '@ggraphic/editor/internal/sidebar/types';
 import type { CanvasAiSnapshot } from '@gruenerator/contracts';
-
-// ============================================================================
-// CONSTANTS
-// ============================================================================
-
-// Instagram-Hochformat 4:5 wie alle übrigen Sharepic-Sujets. Freeform war als
-// einziges Gestaltungs-Sujet quadratisch geblieben und fiel damit aus der Reihe;
-// `profilbild` bleibt bewusst 1:1, weil ein Profilbild quadratisch ist.
-const CANVAS_WIDTH = 1080;
-const CANVAS_HEIGHT = 1350;
 
 // ============================================================================
 // STATE TYPE
 // ============================================================================
 
-export interface FreeformState extends BaseCanvasState, ColorBackgroundState {
+export interface FreeformState extends BaseCanvasState, ColorBackgroundState, PhotoAltState {
   backgroundMode: 'color' | 'image';
   // Image background fields (only used when backgroundMode === 'image')
   currentImageSrc?: string;
@@ -62,16 +66,44 @@ export interface FreeformState extends BaseCanvasState, ColorBackgroundState {
   hasBackgroundImage: boolean;
   backgroundImageOpacity: number;
   imageAttribution: StockImageAttribution | null;
+  // Composer planes a colour background took off, with their layer index:
+  // the photo look (strip panel, scrim) returns with the photo.
+  stashedComposerPlanes: StashedPlane[];
   // Layer ordering
   layerOrder: string[];
+  // Sprechernotizen der Folie (nur Präsentationen); Schlüssel ist F0 (PPTX-Export liest ihn).
+  notes?: string;
+}
+
+interface StashedPlane {
+  shape: ShapeInstance;
+  index: number;
 }
 
 // ============================================================================
-// ACTIONS TYPE — uses 'any' for flexibility with createBaseActions return type
+// ACTIONS TYPE
 // ============================================================================
 
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export type FreeformActions = Record<string, any>;
+type BaseActions = ReturnType<typeof createBaseActions<FreeformState>>;
+
+export interface FreeformActions extends BaseActions {
+  updateAdditionalText: (id: string, partial: Partial<AdditionalText>) => void;
+  addAdditionalTextElement: (text: AdditionalText) => void;
+  insertBlock: (block: LiftedBlock) => void;
+  setBackgroundMode: (mode: 'color' | 'image') => void;
+  setBackgroundColor: (color: string) => void;
+  setCurrentImageSrc: (
+    file: File | null,
+    objectUrl?: string,
+    attribution?: StockImageAttribution | null
+  ) => void;
+  setImageScale: (scale: number) => void;
+  handleBackgroundImageDragEnd: (x: number, y: number) => void;
+  moveLayerUp: (itemId: string) => void;
+  moveLayerDown: (itemId: string) => void;
+  bringToFront: (itemId: string) => void;
+  sendToBack: (itemId: string) => void;
+}
 
 // ============================================================================
 // LAYOUT CALCULATOR (no-op for freeform — no computed positions)
@@ -83,7 +115,10 @@ const calculateLayout = (_state: FreeformState): LayoutResult => ({});
 // AI CAPABILITY
 // ============================================================================
 
-const freeformAiCapabilities: TemplateAiCapabilities<FreeformState, FreeformActions> = {
+const createFreeformAiCapabilities = (
+  width: number,
+  height: number
+): SharepicAiCapabilities<FreeformState, FreeformActions> => ({
   supportedOperations: [
     'set-text',
     'set-background-color',
@@ -117,45 +152,145 @@ const freeformAiCapabilities: TemplateAiCapabilities<FreeformState, FreeformActi
       ],
       currentBackgroundColor:
         state.backgroundMode === 'color' ? (state.backgroundColor as `#${string}`) : undefined,
-      elementsSummary: (state.additionalTexts ?? []).map((t) => ({
-        id: t.id,
-        kind: 'text' as const,
-        label: t.text.slice(0, 40),
-      })),
+      canvasSize: { width, height },
+      elementsSummary: describeCanvasElements(state),
     };
   },
   // Default applier handles `set-text` (additionalText id lookup or new-body),
-  // `set-background-color` (actions.setBackgroundColor), and `remove-element`
-  // (tries each remove action). No overrides needed.
-};
+  // `set-background-color` (actions.setBackgroundColor), `remove-element` and
+  // `update-element` (by the collection the id lives in). No overrides needed.
+});
 
 // ============================================================================
 // SECTIONS
 // ============================================================================
 
+// The composer's colours first (a creator sharepic is seeded with one of
+// them, so it has to show as selected), then the classic ones.
 const BACKGROUND_COLORS: BackgroundColorOption[] = [
-  { id: 'tanne', label: 'Tanne', color: CANVAS_COLORS.TANNE },
+  { id: 'tanne', label: 'Tanne', color: SHAREPIC_COLOR_HEX.tanne },
+  { id: 'dunkeltanne', label: 'Dunkeltanne', color: SHAREPIC_COLOR_HEX.dunkeltanne },
+  { id: 'grasgruen', label: 'Grasgrün', color: SHAREPIC_COLOR_HEX.grasgruen },
+  { id: 'mint', label: 'Mint', color: SHAREPIC_COLOR_HEX.mint },
+  { id: 'hellgrau', label: 'Hellgrau', color: SHAREPIC_COLOR_HEX.hellgrau },
+  { id: 'creme', label: 'Creme', color: SHAREPIC_COLOR_HEX.creme },
+  { id: 'aubergine', label: 'Aubergine', color: SHAREPIC_COLOR_HEX.aubergine },
+  // Themed grounds (Frauen, Pride, Europa); `pride` is the middle of its gradient.
+  { id: 'lila', label: 'Lila', color: SHAREPIC_COLOR_HEX.lila },
+  { id: 'flieder', label: 'Flieder', color: SHAREPIC_COLOR_HEX.flieder },
+  { id: 'violett', label: 'Violett', color: SHAREPIC_COLOR_HEX.violett },
+  { id: 'pride', label: 'Pride', color: SHAREPIC_COLOR_HEX.pride },
+  { id: 'europablau', label: 'Europablau', color: SHAREPIC_COLOR_HEX.europablau },
+  { id: 'himmelblau', label: 'Himmelblau', color: SHAREPIC_COLOR_HEX.himmelblau },
   { id: 'klee', label: 'Klee', color: CANVAS_COLORS.KLEE },
   { id: 'sonne', label: 'Sonne', color: CANVAS_COLORS.SONNE },
   { id: 'himmel', label: 'Himmel', color: CANVAS_COLORS.HIMMEL },
   { id: 'sand', label: 'Sand', color: CANVAS_COLORS.SAND },
-  { id: 'weiss', label: 'Weiß', color: CANVAS_COLORS.WHITE },
+  { id: 'weiss', label: 'Weiß', color: SHAREPIC_COLOR_HEX.weiss },
   { id: 'schwarz', label: 'Schwarz', color: CANVAS_COLORS.BLACK },
 ];
 
 const section = makeSectionDefiner<FreeformState, FreeformActions>();
 
+/**
+ * The sharepic composer's planes belong to the composed look. A colour
+ * background takes them all off: the gradient and the strip panel would hide
+ * the chosen colour, the scrim and the AT tint would darken or tint a photo
+ * that is no longer shown. They are stashed, not deleted — bringing a photo
+ * back restores the look it was composed with. A photo background drops only
+ * the opaque gradient `sc-bg`, which would cover it; panel, tint and scrim
+ * frame the photo and keep the text readable on it.
+ */
+function composerPlanesFor(
+  s: FreeformState,
+  mode: 'color' | 'image'
+): Pick<FreeformState, 'shapeInstances' | 'layerOrder' | 'stashedComposerPlanes'> {
+  let { shapeInstances, layerOrder } = s;
+  let stash = s.stashedComposerPlanes;
+  if (mode === 'image' && stash.length > 0) {
+    shapeInstances = [...shapeInstances];
+    layerOrder = [...layerOrder];
+    // Indices are from the order the planes left; skipped ones shift the rest.
+    let skipped = 0;
+    for (const { shape, index } of stash) {
+      if (shape.id === 'sc-bg' || layerOrder.includes(shape.id)) {
+        skipped += 1;
+        continue;
+      }
+      shapeInstances.push(shape);
+      layerOrder.splice(Math.min(index - skipped, layerOrder.length), 0, shape.id);
+    }
+    stash = [];
+  }
+  const drop = mode === 'color' ? COMPOSER_PLANE_IDS : ['sc-bg'];
+  if (!shapeInstances.some((shape) => drop.includes(shape.id))) {
+    return { shapeInstances, layerOrder, stashedComposerPlanes: stash };
+  }
+  if (mode === 'color') {
+    stash = [
+      ...stash,
+      ...shapeInstances
+        .filter((shape) => drop.includes(shape.id))
+        .map((shape) => ({ shape, index: Math.max(0, layerOrder.indexOf(shape.id)) })),
+    ].sort((a, b) => a.index - b.index);
+  }
+  return {
+    shapeInstances: shapeInstances.filter((shape) => !drop.includes(shape.id)),
+    layerOrder: layerOrder.filter((id) => !drop.includes(id)),
+    stashedComposerPlanes: stash,
+  };
+}
+
 // ============================================================================
 // FULL CONFIG
 // ============================================================================
 
-export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions> = {
+/** The brand's text colour that reads best on the page's colour; white on a photo. */
+function inkOnGround(state: FreeformState, brand: BrandPack): string {
+  if (state.backgroundMode !== 'color') return '#FFFFFF';
+  const { textOnDark, textOnLight } = brand.colors;
+  const contrast = (ink: string) => contrastRatio(state.backgroundColor, ink) ?? 0;
+  return contrast(textOnLight) > contrast(textOnDark) ? textOnLight : textOnDark;
+}
+
+export const SHEET_MAX_PAGES = 10;
+export const SLIDE_MAX_PAGES = 60;
+
+// Freeform hat kein Layout, das an einem Seitenverhältnis hängt: es nimmt das
+// Format der Leinwand (4:5 oder 3:4) als eigenes Blatt, statt es zu strecken.
+export const createFreeformFullConfig = (
+  format: CanvasFormat,
+  {
+    /** Fixed colour of newly added text and icons; absent = the brand's ink for the page's ground. */
+    fontColor,
+    /** The page's brand: fonts, colours and chart series of new elements; absent = the active brand's. */
+    brand,
+  }: { fontColor?: string; brand?: BrandPack } = {}
+): FullCanvasConfig<FreeformState, FreeformActions> =>
+  withFreeformAi(
+    createFreeformAiCapabilities(format.width, format.height),
+    format.width,
+    format.height,
+    fontColor ?? null,
+    brand,
+    isSlideFormat(format) ? SLIDE_MAX_PAGES : SHEET_MAX_PAGES,
+    insertScaleFor(format)
+  );
+
+const withFreeformAi = (
+  ai: SharepicAiCapabilities<FreeformState, FreeformActions>,
+  width: number,
+  height: number,
+  fontColor: string | null,
+  brand: BrandPack | undefined,
+  maxPages: number,
+  insertScale: number
+): FullCanvasConfig<FreeformState, FreeformActions> => ({
   id: 'freeform',
 
-  canvas: {
-    width: CANVAS_WIDTH,
-    height: CANVAS_HEIGHT,
-  },
+  ...(brand ? { brand } : {}),
+
+  canvas: { width, height },
 
   features: {
     icons: true,
@@ -165,7 +300,7 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
 
   multiPage: {
     enabled: true,
-    maxPages: 10,
+    maxPages,
     heterogeneous: true,
   },
 
@@ -175,20 +310,14 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
     requireFontLoad: true,
   },
 
-  ai: freeformAiCapabilities,
+  ai,
 
   tabs: [
-    {
-      id: 'background',
-      icon: HiPhotograph,
-      label: 'Hintergrund',
-      ariaLabel: 'Hintergrund anpassen',
-    },
     {
       id: 'text',
       icon: PiTextAa,
       label: 'Text',
-      ariaLabel: 'Texte hinzufügen',
+      ariaLabel: 'Text hinzufügen',
     },
     {
       id: 'elements',
@@ -204,53 +333,40 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
     },
     toolsTab,
     uploadsTab,
-    {
-      id: 'ai',
-      icon: HiSparkles,
-      label: 'KI',
-      ariaLabel: 'KI-Vorschläge',
-    },
     chatTab,
   ],
 
-  // 'ai' tab kept registered but hidden — Chat tab now drives canvas-AI suggestions.
-  // 'background' tab kept registered but hidden — opened via getAutoSwitchTab when
-  // the canvas background is clicked.
   getVisibleTabs: () => ['text', 'elements', 'tools', 'uploads', 'chat'],
 
   getAutoSwitchTab: (selectedElement) => {
-    if (selectedElement === 'background') return 'background';
+    if (selectedElement?.startsWith('balken-')) return 'settings';
     if (selectedElement?.startsWith('chart-')) return 'chart-settings';
     if (selectedElement?.startsWith('frame-')) return 'frame-settings';
     return null;
   },
 
-  sections: {
-    // BackgroundSection drives both color (palette) and image (Unsplash search)
-    // via its own internal subsection tabs; mode-switching happens inside the
-    // callbacks below. Image scale/offset are edited on-canvas (the
-    // `background-image` element is `transformable`), so no scale props here.
-    background: section({
-      component: BackgroundSection,
-      propsFactory: (state, actions) => ({
-        colors: BACKGROUND_COLORS,
-        currentColor: state.backgroundMode === 'color' ? state.backgroundColor : '#005538',
-        onColorChange: (color: string) => {
-          actions.setBackgroundColor(color);
-          if (state.backgroundMode !== 'color') actions.setBackgroundMode('color');
-        },
-        currentImageSrc: state.currentImageSrc,
-        onImageChange: (
-          file: File | null,
-          objectUrl?: string,
-          attribution?: StockImageAttribution | null
-        ) => {
-          actions.setCurrentImageSrc(file, objectUrl, attribution);
-          if (file) actions.setBackgroundMode('image');
-        },
-      }),
-    }),
+  // Freeform shows EITHER the photo or the colour plane, so each pick also sets
+  // the mode. A colour pick keeps the photo in state, hidden.
+  background: (state, actions) => {
+    const isImage = state.backgroundMode === 'image';
+    return {
+      colors: BACKGROUND_COLORS,
+      currentColor: isImage ? '' : state.backgroundColor,
+      onColorChange: actions.setBackgroundColor,
+      colorReplacesImage: true,
+      currentImageSrc: isImage && state.hasBackgroundImage ? state.currentImageSrc : undefined,
+      imageAttribution: isImage ? state.imageAttribution : null,
+      onImageChange: actions.setCurrentImageSrc,
+      // Brings it back with its offset, zoom and credit.
+      onRestoreImage:
+        !isImage && state.hasBackgroundImage ? () => actions.setBackgroundMode('image') : undefined,
+      // Zoom only means something while the photo is shown.
+      scale: isImage ? state.imageScale : undefined,
+      onScaleChange: isImage ? actions.setImageScale : undefined,
+    };
+  },
 
+  sections: {
     text: section({
       component: CombinedTextSection,
       propsFactory: (state, actions) => ({
@@ -267,6 +383,7 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
       component: AssetsSection,
       propsFactory: (state, actions, context) => ({
         onAddAsset: actions.addAsset,
+        onAddStickerAsset: actions.addStickerAsset,
         recommendedAssetIds: CANVAS_RECOMMENDED_ASSETS['dreizeilen'],
         ...injectFeatureProps(state, actions, context),
       }),
@@ -288,11 +405,9 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
       },
     }),
 
-    ...createCommonSectionEntries('freeform', freeformAiCapabilities),
+    ...createCommonSectionEntries('freeform', ai),
 
     share: createShareSection<FreeformState>('freeform', () => ''),
-
-    ai: createAiSectionRegistration('freeform', freeformAiCapabilities),
   },
 
   elements: [
@@ -303,8 +418,8 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
       x: 0,
       y: 0,
       order: -2,
-      width: CANVAS_WIDTH,
-      height: CANVAS_HEIGHT,
+      width,
+      height,
       fillStateKey: 'backgroundColor',
       visible: (state: FreeformState) => state.backgroundMode === 'color',
     },
@@ -315,14 +430,16 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
       x: 0,
       y: 0,
       order: -1,
-      width: CANVAS_WIDTH,
-      height: CANVAS_HEIGHT,
+      width,
+      height,
       srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
       offsetKey: 'imageOffset',
       scaleKey: 'imageScale',
       draggable: true,
       transformable: true,
       coverFit: true,
+      frame: (state: FreeformState) => photoStripBeside(state.shapeInstances, { width, height }),
       visible: (state: FreeformState) =>
         state.backgroundMode === 'image' && state.hasBackgroundImage,
       opacity: (state: FreeformState) => state.backgroundImageOpacity,
@@ -337,57 +454,142 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
     backgroundMode: (props.backgroundMode as 'color' | 'image' | undefined) ?? 'color',
     backgroundColor: (props.backgroundColor as string | undefined) ?? '#005538',
     currentImageSrc: props.currentImageSrc as string | undefined,
+    ...carryPhotoAlt(props),
     backgroundImageFile: null,
     imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
     imageScale: (props.imageScale as number | undefined) ?? 1,
     hasBackgroundImage: !!props.currentImageSrc,
     backgroundImageOpacity: (props.backgroundImageOpacity as number | undefined) ?? 1,
     imageAttribution: (props.imageAttribution as StockImageAttribution | null | undefined) ?? null,
+    stashedComposerPlanes: (props.stashedComposerPlanes as StashedPlane[] | undefined) ?? [],
 
-    // Empty element arrays
-    assetInstances: [],
-    selectedIcons: [],
-    iconStates: {},
-    shapeInstances: [],
-    illustrationInstances: [],
-    additionalTexts: [],
-    pillBadgeInstances: [],
-    circleBadgeInstances: [],
-    balkenInstances: [],
-    frameInstances: [],
-    chartInstances: [],
-    userImageInstances: [],
+    // Alles selbst Hinzugefuegte. Stand hier hart auf `[]`, und weil
+    // Karten-Render und Chat-Bearbeitung durch diese Funktion neu setzen,
+    // war die ganze freie Flaeche danach leer.
+    ...carryInstanceState(props),
 
     // Layer ordering
-    layerOrder: [],
+    layerOrder: (props.layerOrder as string[] | undefined) ?? [],
 
     // UI state
     isDesktop: typeof window !== 'undefined' && window.innerWidth >= 900,
   }),
 
-  createActions: (getState, setState, saveToHistory, debouncedSaveToHistory) => {
-    const baseActions = createBaseActions(
-      getState,
-      setState,
-      saveToHistory,
-      debouncedSaveToHistory,
-      CANVAS_WIDTH,
-      CANVAS_HEIGHT,
-      '#FFFFFF'
-    );
+  createActions: (
+    getState,
+    setState,
+    saveToHistory,
+    debouncedSaveToHistory,
+    _callbacks,
+    history
+  ) => {
+    const actionsInInk = (ink: string) =>
+      createBaseActions(
+        getState,
+        setState,
+        saveToHistory,
+        debouncedSaveToHistory,
+        width,
+        height,
+        ink,
+        brand,
+        insertScale,
+        history
+      );
+    const baseActions = actionsInInk(fontColor ?? '#FFFFFF');
+    // The ink is read when the element is added: one fixed colour vanished as
+    // soon as the ground was light (white on the GRÜNE JUGEND Limette).
+    const inGroundInk = () =>
+      actionsInInk(fontColor ?? inkOnGround(getState(), brand ?? activeBrand()));
 
     return {
       ...baseActions,
 
-      // === Background Actions ===
-      setBackgroundMode: (mode: 'color' | 'image') => {
-        setState((prev) => ({ ...prev, backgroundMode: mode }));
-        saveToHistory({ ...getState(), backgroundMode: mode });
+      addHeader: () => inGroundInk().addHeader(),
+      addSubheader: () => inGroundInk().addSubheader(),
+      addText: () => inGroundInk().addText(),
+      addBodyTextWithContent: (content: string) => inGroundInk().addBodyTextWithContent(content),
+      toggleIcon: (...args: Parameters<typeof baseActions.toggleIcon>) =>
+        inGroundInk().toggleIcon(...args),
+
+      updateAdditionalText: (id: string, partial: Partial<AdditionalText>) => {
+        const change = (s: FreeformState): FreeformState => {
+          const next = withCardFollowingText(s, id, partial);
+          return {
+            ...next,
+            additionalTexts: next.additionalTexts.map((t) =>
+              t.id === id ? { ...t, ...partial } : t
+            ),
+          };
+        };
+        setState(change);
+        debouncedSaveToHistory(change(getState()));
       },
 
+      /** Adds a finished text element (the poster's re-added impressum) as one history entry. */
+      addAdditionalTextElement: (text: AdditionalText) => {
+        const change = (s: FreeformState): FreeformState => ({
+          ...s,
+          additionalTexts: [...s.additionalTexts, text],
+          layerOrder: s.layerOrder.includes(text.id) ? s.layerOrder : [...s.layerOrder, text.id],
+        });
+        setState(change);
+        saveToHistory(change(getState()));
+      },
+
+      /**
+       * Adds a composed block (`liftBlock`) on top of the page as one history
+       * entry: every element in its collection, icons with their states.
+       */
+      insertBlock: (block: LiftedBlock) => {
+        const change = (s: FreeformState): FreeformState => ({
+          ...s,
+          additionalTexts: [...s.additionalTexts, ...block.additionalTexts],
+          shapeInstances: [...s.shapeInstances, ...block.shapeInstances],
+          assetInstances: [...s.assetInstances, ...block.assetInstances],
+          chartInstances: [...s.chartInstances, ...block.chartInstances],
+          userImageInstances: [...s.userImageInstances, ...block.userImageInstances],
+          pillBadgeInstances: [...s.pillBadgeInstances, ...block.pillBadgeInstances],
+          circleBadgeInstances: [...s.circleBadgeInstances, ...block.circleBadgeInstances],
+          selectedIcons: [...s.selectedIcons, ...block.selectedIcons],
+          iconStates: { ...s.iconStates, ...block.iconStates },
+          layerOrder: [...s.layerOrder, ...block.layerOrder],
+        });
+        setState(change);
+        saveToHistory(change(getState()));
+      },
+
+      // === Background Actions ===
+      // Each is one user intent: it sets the mode with its content and records
+      // ONE history entry. `getState` is the render-time state, so two actions
+      // in one handler would each snapshot it without the other's change.
+      setBackgroundMode: (mode: 'color' | 'image') => {
+        const change = (s: FreeformState): FreeformState => ({
+          ...s,
+          backgroundMode: mode,
+          ...composerPlanesFor(s, mode),
+        });
+        setState(change);
+        saveToHistory(change(getState()));
+      },
+
+      // Also the AI's `set-background-color`: a colour asked for is a colour shown.
       setBackgroundColor: (color: string) => {
-        setState((prev) => ({ ...prev, backgroundColor: color }));
-        debouncedSaveToHistory({ ...getState(), backgroundColor: color });
+        const change = (s: FreeformState): FreeformState => ({
+          ...s,
+          backgroundColor: color,
+          backgroundMode: 'color',
+          ...composerPlanesFor(s, 'color'),
+        });
+        const before = getState();
+        const after = change(before);
+        setState(change);
+        // Only a plain colour-to-colour swap may coalesce with its neighbours.
+        if (before.backgroundMode === 'color' && after.shapeInstances === before.shapeInstances) {
+          debouncedSaveToHistory(after);
+        } else {
+          saveToHistory(after);
+        }
       },
 
       setCurrentImageSrc: (
@@ -396,25 +598,33 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
         attribution?: StockImageAttribution | null
       ) => {
         const src = file ? objectUrl : undefined;
-        setState((prev) => ({
-          ...prev,
+        // Without a photo the image element is not drawn: image mode would be blank.
+        const mode = src ? 'image' : 'color';
+        const change = (s: FreeformState): FreeformState => ({
+          ...s,
           currentImageSrc: src,
           backgroundImageFile: file,
           imageAttribution: attribution ?? null,
           hasBackgroundImage: !!src,
-        }));
-        saveToHistory({
-          ...getState(),
-          currentImageSrc: src,
-          backgroundImageFile: file,
-          imageAttribution: attribution ?? null,
-          hasBackgroundImage: !!src,
+          backgroundMode: mode,
+          ...composerPlanesFor(s, mode),
+          ...straightenResetFor(s),
         });
+        setState(change);
+        saveToHistory(change(getState()));
       },
 
       setImageScale: (scale: number) => {
-        setState((prev) => ({ ...prev, imageScale: scale }));
-        debouncedSaveToHistory({ ...getState(), imageScale: scale });
+        const state = getState();
+        const zoom = zoomBackground(
+          state,
+          scale,
+          { width, height },
+          false,
+          photoStripBeside(state.shapeInstances, { width, height })
+        );
+        setState((prev) => ({ ...prev, ...zoom }));
+        debouncedSaveToHistory({ ...getState(), ...zoom });
       },
 
       handleBackgroundImageDragEnd: (x: number, y: number) => {
@@ -468,4 +678,4 @@ export const freeformFullConfig: FullCanvasConfig<FreeformState, FreeformActions
       },
     };
   },
-};
+});

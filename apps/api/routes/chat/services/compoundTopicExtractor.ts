@@ -20,6 +20,11 @@ const NOTEBOOK_DISPLAY_NAMES: Record<string, string> = {
   'brandenburg-notebook': 'Brandenburg',
   'kommunalwiki-notebook': 'Kommunalwiki',
   'boell-stiftung-notebook': 'Böll-Stiftung',
+  'landtag-nrw-notebook': 'Landtag NRW',
+  'landtag-berlin-notebook': 'Abgeordnetenhaus Berlin',
+  'landtag-bayern-notebook': 'Bayerischer Landtag',
+  'parteitage-notebook': 'Parteitage',
+  'wahlpruefsteine-notebook': 'Wahlprüfsteine',
   'gruenblog-notebook': 'Grüner Blog',
 };
 

@@ -1,3 +1,5 @@
+import { type CollabAuthFailureCode } from '@gruenerator/contracts/collab-auth';
+
 import type { AuthService } from './auth.js';
 import type { PostgresPersistence } from './persistence.js';
 
@@ -11,7 +13,6 @@ export interface RedisLike {
 export interface AuthConfig {
   db: DbQueryFn;
   redis: RedisLike;
-  sessionSecret: string;
 }
 
 export interface AuthenticationData {
@@ -21,17 +22,20 @@ export interface AuthenticationData {
   token?: string;
 }
 
-export interface AuthenticationResult {
-  authenticated: boolean;
-  userId?: string;
-  userName?: string;
-  readOnly?: boolean;
-  reason?: string;
-}
+export type AuthenticationResult =
+  | { authenticated: true; userId: string; userName: string; readOnly: boolean }
+  | {
+      authenticated: false;
+      /** Sent to the client as the refusal reason. */
+      code: CollabAuthFailureCode;
+      /** For the log only. */
+      reason: string;
+    };
 
 export interface HocuspocusConfig {
   port: number;
   host: string;
   persistence: PostgresPersistence;
   auth: AuthService;
+  db: DbQueryFn;
 }

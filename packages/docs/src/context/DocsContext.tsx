@@ -1,6 +1,11 @@
 'use client';
 
-import { UnauthorizedError } from '@gruenerator/shared/api';
+import {
+  ApiError,
+  UnauthorizedError,
+  unauthorizedInfoFromResponse,
+  type UnauthorizedInfo,
+} from '@gruenerator/shared/api';
 import { createContext, useContext, type ReactNode } from 'react';
 
 /**
@@ -24,8 +29,11 @@ export interface DocsAdapter {
    * Called on 401. A truthy (Promise-)return means "the session was probed and
    * is alive — retry the request once" (web routes this through the shared
    * handleUnauthorized authority); void/false means redirect / don't retry.
+   * `info` carries the 401's code/requestId so the handler can report WHICH
+   * failure tore the session down; every field is optional, so a zero-arg
+   * implementation stays assignable.
    */
-  onUnauthorized(): void | boolean | Promise<boolean | void>;
+  onUnauthorized(info?: UnauthorizedInfo): void | boolean | Promise<boolean | void>;
   /** Navigate to a document (platform-specific routing) */
   navigateToDocument(documentId: string): void;
   /** Navigate to document list */
@@ -96,7 +104,9 @@ export function createDocsApiClient(adapter: DocsAdapter): DocsApiClient {
       // A truthy return means "probe says the session is alive — retry once".
       // Otherwise throw a typed error so the query fails fast (the web app's
       // retry predicate skips 401) instead of rendering a stale partial list.
-      const shouldRetry = await adapter.onUnauthorized();
+      const shouldRetry = await adapter.onUnauthorized(
+        await unauthorizedInfoFromResponse(response, url)
+      );
       if (shouldRetry && !retried) {
         return request<T>(endpoint, options, docsOptions, true);
       }
@@ -118,7 +128,12 @@ export function createDocsApiClient(adapter: DocsAdapter): DocsApiClient {
           errorData
         );
       }
-      throw new Error(errorData.message || errorData.error || 'Request failed');
+      // Keeps the status so the web app's retry predicate and toastApiError
+      // can classify a 5xx instead of reporting it as an unclassified error.
+      throw new ApiError(
+        response.status,
+        String(errorData.message || errorData.error || 'Request failed')
+      );
     }
 
     const contentType = response.headers.get('content-type');
@@ -160,6 +175,11 @@ const DocsAdapterContext = createContext<DocsAdapter | null>(null);
 
 export function DocsProvider({ adapter, children }: { adapter: DocsAdapter; children: ReactNode }) {
   return <DocsAdapterContext.Provider value={adapter}>{children}</DocsAdapterContext.Provider>;
+}
+
+/** Like `useDocsAdapter`, for components that also render outside a `DocsProvider`. */
+export function useOptionalDocsAdapter(): DocsAdapter | null {
+  return useContext(DocsAdapterContext);
 }
 
 export function useDocsAdapter(): DocsAdapter {

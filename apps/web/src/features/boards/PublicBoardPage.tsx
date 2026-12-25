@@ -1,5 +1,6 @@
+import { CollabUnavailable, getAuthErrorMessage, useSyncGate } from '@gruenerator/collab';
 import { DocsProvider } from '@gruenerator/docs';
-import { lazy, Suspense, useState } from 'react';
+import { useState } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { DottedBackground } from '../../components/common/DottedBackground';
@@ -7,6 +8,8 @@ import ErrorBoundary from '../../components/ErrorBoundary';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 
 import { PlannerKanban } from './components/PlannerKanban';
+import { WhiteboardView } from './components/WhiteboardView';
+import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { useBoardCollaboration } from './hooks/useBoardCollaboration';
 import { useBoardState } from './hooks/useBoardState';
 import { usePublicBoard } from './hooks/usePublicBoard';
@@ -16,17 +19,23 @@ import { getBoardType } from './types';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Doc } from 'yjs';
 
-const LazyExcalidrawBoard = lazy(() =>
-  import('./components/ExcalidrawBoard').then((m) => ({ default: m.ExcalidrawBoard }))
-);
-
 function PublicBoardContent() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
 
   const { data: board, isLoading, error } = usePublicBoard(id);
 
-  const { ydoc, provider, isSynced } = useBoardCollaboration(id || '');
+  const {
+    ydoc,
+    provider,
+    isSynced,
+    isLocalLoaded,
+    authError,
+    isReadOnly: isReadOnlyConnection,
+  } = useBoardCollaboration(id || '');
+  // useBoardState shows nothing before a server sync, cached copy or not.
+  const syncGate = useSyncGate(provider, isSynced, ydoc, isLocalLoaded);
+  const offline = syncGate !== 'waiting' && !isSynced;
 
   if (isLoading) {
     return (
@@ -59,6 +68,26 @@ function PublicBoardContent() {
     );
   }
 
+  if (authError) {
+    return (
+      <div className="relative flex items-center justify-center h-dvh bg-background">
+        <DottedBackground />
+        <div className="z-10 text-center">
+          <h2 className="text-xl font-semibold text-foreground-heading mb-sm">{board.title}</h2>
+          <p className="text-grey-500 mb-md">
+            {getAuthErrorMessage(authError) || 'Dieses Board ist nicht mehr zugänglich.'}
+          </p>
+          <button
+            onClick={() => navigate('/')}
+            className="px-4 py-2 text-sm font-medium rounded-lg bg-primary-600 text-white hover:bg-primary-700 border-none cursor-pointer transition-colors"
+          >
+            Zur Startseite
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   if (board.share_mode === 'authenticated') {
     return (
       <div className="relative flex items-center justify-center h-dvh bg-background">
@@ -79,7 +108,8 @@ function PublicBoardContent() {
 
   const boardType = getBoardType(board);
   const isWhiteboard = boardType === 'whiteboard';
-  const isReadOnly = board.share_permission === 'viewer';
+  // The server's verdict wins; `share_permission` covers the moments before it arrives.
+  const isReadOnly = isReadOnlyConnection || board.share_permission === 'viewer';
 
   return (
     <div className="relative flex flex-col h-dvh bg-background">
@@ -96,42 +126,45 @@ function PublicBoardContent() {
           )}
         </div>
       </div>
-      {isWhiteboard ? (
-        <Suspense
-          fallback={
-            <div className="flex-1 flex items-center justify-center">
-              <div className="size-6 animate-spin rounded-full border-2 border-grey-200 border-t-primary-500" />
-            </div>
-          }
-        >
-          <LazyExcalidrawBoard ydoc={ydoc} provider={provider} isSynced={isSynced} />
-        </Suspense>
-      ) : (
-        <PublicKanbanContent
+      {offline ? (
+        <CollabUnavailable provider={provider} />
+      ) : isWhiteboard ? (
+        <WhiteboardView
           ydoc={ydoc}
-          isSynced={isSynced}
           provider={provider}
-          boardTitle={board.title}
+          isSynced={isSynced}
+          readOnly={isReadOnly}
+          title={board.title}
         />
+      ) : (
+        <BoardReadOnlyContext.Provider value={isReadOnly}>
+          <PublicKanbanContent
+            ydoc={ydoc}
+            isSynced={isSynced}
+            isLocked={isReadOnly}
+            provider={provider}
+            boardTitle={board.title}
+          />
+        </BoardReadOnlyContext.Provider>
       )}
     </div>
   );
 }
 
-const noop = () => {};
-
 function PublicKanbanContent({
   ydoc,
   isSynced,
+  isLocked,
   provider,
   boardTitle,
 }: {
   ydoc: Doc;
   isSynced: boolean;
+  isLocked: boolean;
   provider: HocuspocusProvider | null;
   boardTitle: string;
 }) {
-  const boardState = useBoardState(ydoc, isSynced, null);
+  const boardState = useBoardState(ydoc, isSynced, null, isLocked);
   const [activeViewId] = useState('view-kanban-default');
 
   const { activeView, fields, groups } = useViewData({
@@ -146,14 +179,15 @@ function PublicKanbanContent({
       fields={fields}
       groups={groups}
       activeView={activeView}
-      onDragReorder={noop}
-      addRow={noop}
-      updateRow={noop}
-      updateRowCell={noop}
-      deleteRow={noop}
-      duplicateRow={() => null}
-      updateField={noop}
-      removeField={noop}
+      onDragReorder={boardState.onDragReorder}
+      addRow={boardState.addRow}
+      updateRow={boardState.updateRow}
+      updateRowCell={boardState.updateRowCell}
+      deleteRow={boardState.deleteRow}
+      duplicateRow={boardState.duplicateRow}
+      updateField={boardState.updateField}
+      removeField={boardState.removeField}
+      onUpdateView={boardState.updateView}
       currentUserId=""
       boardTitle={boardTitle}
       provider={provider}

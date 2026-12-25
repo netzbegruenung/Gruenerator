@@ -1,19 +1,27 @@
+import { parseDataUrl, stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import { generateText } from 'ai';
 
 import { env } from '../../config/env.js';
 import { createLogger } from '../../utils/logger.js';
+import { GEMMA_31B_PRIMARY } from '../ai/gemmaHosts.js';
 import { getModel, type ProviderName } from '../ai/providers.js';
+
+import {
+  SLIDE_ALT_TEXT_PROMPT,
+  buildSlideAltTextUserPrompt,
+  cleanSlideAltText,
+} from './slideAltText.js';
 
 import type { ExtractionResult } from '../OcrService/types.js';
 
 const log = createLogger('VisionService');
 
-const DEFAULT_VISION_PROVIDER: ProviderName = 'regolo';
-const DEFAULT_VISION_MODEL = env.VISION_DEFAULT_MODEL || 'gemma4-31b';
+// Dasselbe Modell wie VISION_MODEL in routes/chat/agents/providers.ts: Gemma 4
+// 31B sieht (gemessen 07.10.2026, services/ai/modelDiscovery.ts).
+export const DEFAULT_VISION_PROVIDER: ProviderName = GEMMA_31B_PRIMARY.provider;
+export const DEFAULT_VISION_MODEL = env.VISION_DEFAULT_MODEL || GEMMA_31B_PRIMARY.model;
 
 export interface VisionOptions {
-  provider?: ProviderName | undefined;
-  model?: string | undefined;
   maxTokens?: number | undefined;
   temperature?: number | undefined;
 }
@@ -65,25 +73,19 @@ function resolveImageContent(
   return { type: 'image', image: `data:image/jpeg;base64,${imageSource}` };
 }
 
-function resolveVisionModel(options?: VisionOptions) {
-  const provider = options?.provider ?? DEFAULT_VISION_PROVIDER;
-  const modelId = options?.model ?? DEFAULT_VISION_MODEL;
+function resolveVisionModel() {
+  const provider = DEFAULT_VISION_PROVIDER;
+  const modelId = DEFAULT_VISION_MODEL;
   return { model: getModel(provider, modelId), provider, modelId };
 }
 
 function stripBase64Prefix(imageSource: string): string {
-  if (imageSource.startsWith('data:')) {
-    return imageSource.replace(/^data:image\/[^;]+;base64,/, '');
-  }
-  return imageSource;
+  return stripDataUrlPrefix(imageSource);
 }
 
 function guessMimeType(imageSource: string): string {
-  if (imageSource.startsWith('data:')) {
-    const match = imageSource.match(/^data:(image\/[^;]+);base64,/);
-    if (match) return match[1];
-  }
-  return 'image/jpeg';
+  const parsed = parseDataUrl(imageSource);
+  return parsed?.mediaType.startsWith('image/') ? parsed.mediaType : 'image/jpeg';
 }
 
 export class VisionService {
@@ -92,7 +94,7 @@ export class VisionService {
     instruction: string,
     options?: VisionOptions
   ): Promise<string> {
-    const { model, provider, modelId } = resolveVisionModel(options);
+    const { model, provider, modelId } = resolveVisionModel();
     const imageContent = resolveImageContent(imageSource);
 
     log.info(
@@ -108,7 +110,7 @@ export class VisionService {
           content: [{ type: 'text', text: instruction }, imageContent],
         },
       ],
-      maxOutputTokens: options?.maxTokens ?? 2000,
+      maxOutputTokens: options?.maxTokens ?? 8000,
       temperature: options?.temperature ?? 0.3,
     });
 
@@ -126,11 +128,8 @@ export class VisionService {
     );
   }
 
-  async detectTextContent(
-    imageSource: string,
-    options?: VisionOptions
-  ): Promise<TextDetectionResult> {
-    const { model, provider, modelId } = resolveVisionModel(options);
+  async detectTextContent(imageSource: string): Promise<TextDetectionResult> {
+    const { model, provider, modelId } = resolveVisionModel();
     const imageContent = resolveImageContent(imageSource);
 
     log.info(`[Vision] Detecting text content (${provider}/${modelId})`);
@@ -144,7 +143,7 @@ export class VisionService {
           content: [{ type: 'text', text: TEXT_DETECTION_PROMPT }, imageContent],
         },
       ],
-      maxOutputTokens: 200,
+      maxOutputTokens: 8000,
       temperature: 0.1,
     });
 
@@ -173,7 +172,7 @@ export class VisionService {
     instruction?: string,
     options?: VisionOptions
   ): Promise<VisionAnalysisResult> {
-    const textDetection = await this.detectTextContent(imageSource, options);
+    const textDetection = await this.detectTextContent(imageSource);
 
     const defaultInstruction =
       instruction || 'Beschreibe dieses Bild detailliert. Was ist darauf zu sehen?';
@@ -220,7 +219,7 @@ export class VisionService {
     context?: string,
     options?: VisionOptions
   ): Promise<string> {
-    const { model, provider, modelId } = resolveVisionModel(options);
+    const { model, provider, modelId } = resolveVisionModel();
     const imageContent = resolveImageContent(imageSource);
 
     let userPrompt =
@@ -242,7 +241,7 @@ export class VisionService {
           content: [imageContent, { type: 'text', text: userPrompt }],
         },
       ],
-      maxOutputTokens: options?.maxTokens ?? 2000,
+      maxOutputTokens: options?.maxTokens ?? 8000,
       temperature: options?.temperature ?? 0.3,
     });
 
@@ -250,6 +249,42 @@ export class VisionService {
 
     const match = result.text.match(/<alt_text>(.*?)<\/alt_text>/s);
     return match ? match[1].trim() : result.text;
+  }
+
+  /** Alt-Text für eine Sharepic-Seite; `texts` sind die Texte der Seite aus dem Editor. */
+  async generateSlideAltText(
+    imageSource: string,
+    slide: { texts: readonly string[]; index: number; total: number },
+    options?: VisionOptions
+  ): Promise<string> {
+    const { model, provider, modelId } = resolveVisionModel();
+    const startTime = Date.now();
+
+    const result = await generateText({
+      model,
+      system: SLIDE_ALT_TEXT_PROMPT,
+      messages: [
+        {
+          role: 'user',
+          content: [
+            resolveImageContent(imageSource),
+            {
+              type: 'text',
+              text: buildSlideAltTextUserPrompt(slide.texts, slide.index, slide.total),
+            },
+          ],
+        },
+      ],
+      maxOutputTokens: options?.maxTokens ?? 8000,
+      temperature: options?.temperature ?? 0.2,
+    });
+
+    log.info(
+      `[Vision] Slide alt text ${slide.index}/${slide.total} (${provider}/${modelId}, ${Date.now() - startTime}ms)`
+    );
+    const altText = cleanSlideAltText(result.text);
+    if (!altText) throw new Error('Leerer Alt-Text');
+    return altText;
   }
 }
 

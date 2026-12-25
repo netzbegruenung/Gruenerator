@@ -1,15 +1,20 @@
 import { UPLOAD_SOURCES } from '@gruenerator/shared/media-library/constants';
-import express, { type Request, type Response, type Router } from 'express';
+import express, { type NextFunction, type Request, type Response, type Router } from 'express';
 import multer, { type FileFilterCallback } from 'multer';
 import { z } from 'zod';
 
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { getSharedMediaService } from '../../services/sharedMediaService.js';
+import { STUDIO_ASSET_SHARE_DELETE_MESSAGE } from '../../services/studioAssets/studioAssetShare.js';
+import { buildMediaEditorSeed } from '../../services/subtitler/editorSeed.js';
 
-import type { AllowedMimeType, SharedMediaRow } from '../../types/media.js';
+import { transformMediaItem } from './mediaItemTransform.js';
+
+import type { AllowedMimeType } from '../../types/media.js';
 
 interface MediaListQuery {
-  type?: 'image' | 'video' | 'all';
+  type?: 'image' | 'video' | 'audio' | 'all';
   search?: string;
   limit?: string;
   offset?: string;
@@ -18,7 +23,7 @@ interface MediaListQuery {
 
 interface MediaSearchQuery {
   q?: string;
-  type?: 'image' | 'video' | 'all';
+  type?: 'image' | 'video' | 'audio' | 'all';
   limit?: string;
 }
 
@@ -52,10 +57,13 @@ const ALLOWED_MIME_TYPES: AllowedMimeType[] = [
   'video/quicktime',
 ];
 
+const MAX_MULTIPART_MB = 50;
+
 const upload = multer({
+  defParamCharset: 'utf8',
   storage: multer.memoryStorage(),
   limits: {
-    fileSize: 50 * 1024 * 1024, // 50MB limit
+    fileSize: MAX_MULTIPART_MB * 1024 * 1024,
   },
   fileFilter: (_req: Request, file: Express.Multer.File, cb: FileFilterCallback): void => {
     if (ALLOWED_MIME_TYPES.includes(file.mimetype as AllowedMimeType)) {
@@ -66,30 +74,22 @@ const upload = multer({
   },
 });
 
-/**
- * Transform database row to API response format
- */
-function transformMediaItem(item: SharedMediaRow) {
-  return {
-    id: item.id,
-    shareToken: item.share_token,
-    mediaType: item.media_type,
-    title: item.title,
-    thumbnailUrl: item.thumbnail_path ? `/api/share/${item.share_token}/preview` : null,
-    fileSize: item.file_size,
-    mimeType: item.mime_type,
-    duration: item.duration,
-    imageType: item.image_type,
-    imageMetadata: item.image_metadata,
-    altText: item.alt_text,
-    uploadSource: item.upload_source,
-    contentOrigin: item.content_origin,
-    originalFilename: item.original_filename,
-    status: item.status,
-    downloadCount: item.download_count,
-    viewCount: item.view_count,
-    createdAt: item.created_at,
-  };
+/** Not the global multer handler: its text would name another route's limit (#5863). */
+function receiveFile(req: Request, res: Response, next: NextFunction): void {
+  upload.single('file')(req, res, (err: unknown) => {
+    if (err instanceof multer.MulterError && err.code === 'LIMIT_FILE_SIZE') {
+      res.status(413).json({
+        success: false,
+        error: `Die Datei ist zu groß. Dieser Upload nimmt höchstens ${MAX_MULTIPART_MB} MB; größere Videos und Audio werden in Teilen hochgeladen (/api/uploads, danach /api/media/import-upload).`,
+      });
+      return;
+    }
+    if (err) {
+      next(err);
+      return;
+    }
+    next();
+  });
 }
 
 /**
@@ -219,12 +219,44 @@ router.get('/:id', async (req: Request<{ id: string }>, res: Response): Promise<
 });
 
 /**
+ * POST /api/media/:id/editor-seed
+ * A Mediathek video for the video editor (`?mediathek=<id>`), in the shape of
+ * a Reel's seed (`subtitlerEditorSeedSchema`, no words). POST like the Reel's:
+ * the editor asks once, for an empty project.
+ */
+router.post(
+  '/:id/editor-seed',
+  async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const item = await getSharedMediaService().getMediaById(userId, req.params.id);
+      if (!item || item.media_type !== 'video') {
+        res.status(404).json({ error: 'Video nicht gefunden' });
+        return;
+      }
+      if (item.status !== 'ready') {
+        res.status(409).json({ error: 'Das Video wird noch verarbeitet.' });
+        return;
+      }
+      res.json(buildMediaEditorSeed(item, extractLocaleFromRequest(req)));
+    } catch (error) {
+      console.error('[MediaController] POST /media/:id/editor-seed error:', error);
+      res.status(500).json({ error: 'Das Video konnte nicht für den Editor vorbereitet werden' });
+    }
+  }
+);
+
+/**
  * POST /api/media/upload
  * Upload new media file
  */
 router.post(
   '/upload',
-  upload.single('file'),
+  receiveFile,
   validateBody(mediaUploadSchema),
   async (req: TypedRequest<MediaUploadBody>, res: Response): Promise<void> => {
     try {
@@ -319,7 +351,7 @@ router.put(
 
 /**
  * DELETE /api/media/:id
- * Delete media item
+ * Move a media item to the Papierkorb
  */
 router.delete('/:id', async (req: Request<{ id: string }>, res: Response): Promise<void> => {
   try {
@@ -339,7 +371,15 @@ router.delete('/:id', async (req: Request<{ id: string }>, res: Response): Promi
       return;
     }
 
-    await mediaService.deleteShare(userId, item.share_token);
+    const trashed = await mediaService.trashShare(userId, item.share_token);
+    if (trashed === 'studio_asset') {
+      res.status(409).json({ error: STUDIO_ASSET_SHARE_DELETE_MESSAGE });
+      return;
+    }
+    if (trashed !== 'ok') {
+      res.status(404).json({ error: 'Media not found' });
+      return;
+    }
 
     res.json({
       success: true,

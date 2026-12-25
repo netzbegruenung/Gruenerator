@@ -22,16 +22,20 @@ import { z } from 'zod';
 
 import { assertScope } from '../../middleware/apiKeyMiddleware.js';
 import { apiKeyRateLimit } from '../../middleware/apiKeyRateLimitMiddleware.js';
+import { requireApiKeyAiConsent } from '../../middleware/requireAiConsent.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import {
   forwardChatCompletion,
+  createUsageSniffer,
   estimatePromptTokens,
-  isAllowedModel,
+  parseUsage,
+  recordPassthroughUsage,
+  resolveRequestedModel,
   ALLOWED_MODELS,
   DEFAULT_MODEL,
   MODEL_LABELS,
   MAX_PROMPT_TOKENS,
-} from '../../services/ai/litellmPassthrough.js';
+} from '../../services/ai/addinModelPassthrough.js';
 import { createLogger } from '../../utils/logger.js';
 
 import { requireAddinAuth } from './addinAuth.js';
@@ -42,6 +46,7 @@ const router: Router = Router();
 
 router.use(requireAddinAuth);
 router.use(apiKeyRateLimit('chat-completions'));
+router.use(requireApiKeyAiConsent);
 
 const REQUIRED_SCOPE = 'chat:completions';
 
@@ -75,14 +80,18 @@ router.post(
     }
 
     const body = req.body as Record<string, unknown>;
-    const model = typeof body.model === 'string' ? body.model : DEFAULT_MODEL;
-    if (!isAllowedModel(model)) {
+    const requested = typeof body.model === 'string' ? body.model : DEFAULT_MODEL;
+    // Legacy-Kennungen werden umgeschrieben, nicht abgelehnt: ein installiertes
+    // Add-in hat die Modellliste gecacht — siehe `resolveRequestedModel`.
+    const model = resolveRequestedModel(requested);
+    if (!model) {
       res.status(400).json({
-        error: `Model '${model}' is not available on this endpoint`,
+        error: `Model '${requested}' is not available on this endpoint`,
         allowedModels: [...ALLOWED_MODELS],
       });
       return;
     }
+    if (model !== requested) body.model = model;
 
     const estimatedTokens = estimatePromptTokens(body);
     if (estimatedTokens > MAX_PROMPT_TOKENS) {
@@ -120,6 +129,11 @@ router.post(
         res.status(502).json({ error: 'Upstream returned a malformed response' });
         return;
       }
+      recordPassthroughUsage(
+        model,
+        parseUsage((data as { usage?: unknown }).usage),
+        result.response
+      );
       res.json(data);
       return;
     }
@@ -133,10 +147,12 @@ router.post(
     res.flushHeaders();
 
     const reader = result.response.body!.getReader();
+    const sniffer = createUsageSniffer();
     try {
       for (;;) {
         const { done, value } = await reader.read();
         if (done) break;
+        sniffer.push(value);
         if (res.writableEnded) break;
         if (!res.write(Buffer.from(value))) await once(res, 'drain');
       }
@@ -145,6 +161,8 @@ router.post(
         log.warn('[v1.chatCompletions] stream aborted:', err);
       }
     } finally {
+      // Auch ein abgebrochener Stream hat Tokens verbraucht, soweit gemeldet.
+      recordPassthroughUsage(model, sniffer.usage(), result.response);
       reader.releaseLock();
       if (!res.writableEnded) res.end();
     }
@@ -159,8 +177,9 @@ export default router;
  * OpenAI-compatible clients probe `${baseUrl}/models` to learn what they may
  * ask for, and they cache the answer. Without this route a client keeps
  * whatever it discovered against an earlier base URL — which is how a stale
- * `gemma` (picked up from LiteLLM's own list) ends up being sent here and
- * rejected. Serving the allowlist is what lets that self-correct.
+ * `gemma` (picked up from the upstream's own list) ends up being sent here.
+ * Serving the allowlist is what lets that self-correct; bis es so weit ist,
+ * schreibt `resolveRequestedModel` die alten Kennungen um.
  */
 export const modelsRouter: Router = Router();
 

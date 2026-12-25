@@ -1,18 +1,13 @@
-import { Badge, InteractiveCard, interactiveCardControl } from '@gruenerator/ui';
-import { memo, type JSX, type ReactNode } from 'react';
-import {
-  HiHeart,
-  HiOutlineExternalLink,
-  HiOutlineHeart,
-  HiOutlineLink,
-  HiOutlinePhotograph,
-} from 'react-icons/hi';
-import { HiOutlineArrowDownTray } from 'react-icons/hi2';
+import { resolveStoredImageUrl } from '@gruenerator/shared/media-library/shareUrl';
+import { InteractiveCard } from '@gruenerator/ui';
+import { Bookmark, ExternalLink, Heart, Image as ImageIcon } from 'lucide-react';
+import { memo, useState, type JSX, type ReactNode } from 'react';
 
-import { getTemplateFormat } from './templateFormat';
+import { cardName, galleryCard, overlayAction, overlayRow } from './parts';
+import { getTemplateFormat, ratioLabelFromSize } from './templateFormat';
 
-import { CanvaLogo } from '@/features/canva/components/CanvaLogo';
 import { cn } from '@/utils/cn';
+import { resolveApiAssetUrl } from '@/utils/platform';
 
 interface VorlagenCardItem {
   id: string | number;
@@ -20,9 +15,12 @@ interface VorlagenCardItem {
   template_type?: string;
   tags?: string[];
   thumbnail_url?: string;
+  /** Signed, resized tile of `thumbnail_url` (`/api/thumbs/template/…`) when the API could mint one. */
+  thumbnail_tile_url?: string | null;
   external_url?: string | null;
   download_url?: string;
   content_data?: { originalUrl?: string } | Record<string, unknown>;
+  metadata?: unknown;
   likes_count?: number;
 }
 
@@ -33,32 +31,40 @@ export interface VorlagenCardProps {
   /** Top-right overlay actions menu (e.g. the 3-dot dropdown on "Meine Vorlagen"). */
   menu?: ReactNode;
   onOpen: () => void;
-  /** Opens the external/source URL directly (hover action). Omitted when none exists. */
+  /** Every page's preview in order, for a multi-page Vorlage: moving the pointer across the stage shows them. */
+  pages?: string[];
+  /** Opens the external/source URL directly (overlay action). Omitted when none exists. */
   onOpenExternal?: () => void;
-  /** Copies a shareable link to the clipboard (hover action). */
-  onCopyLink?: () => void;
   /** Whether the current user has liked this template. */
   liked?: boolean;
-  /** Toggles the like (hover action). Rendered only when provided. */
+  /** Toggles the like (overlay action). Rendered only when provided. */
   onToggleLike?: () => void;
   /** Disables the like button while a toggle is in flight. */
   likeToggling?: boolean;
+  /** Whether the current user has bookmarked („gemerkt") this Vorlage. */
+  favorited?: boolean;
+  /** Toggles the bookmark (overlay action). Rendered only when provided. */
+  onToggleFavorite?: () => void;
+  favoriteToggling?: boolean;
 }
 
-const ToolIcon = ({ tool }: { tool: ReturnType<typeof getTemplateFormat>['tool'] }) => {
-  if (tool === 'Canva') return <CanvaLogo size={14} className="shrink-0" />;
-  if (tool === 'Grünerator')
-    return <HiOutlinePhotograph className="size-3.5 shrink-0" aria-hidden="true" />;
-  if (tool === 'Download')
-    return <HiOutlineArrowDownTray className="size-3.5 shrink-0" aria-hidden="true" />;
-  return <HiOutlineLink className="size-3.5 shrink-0" aria-hidden="true" />;
+// Rückfall für Vorlagen, die der Server noch nicht vermessen hat
+// (`metadata.thumbnail_size`): pro Thumbnail-URL einmal im Browser gemessen.
+const measuredRatios = new Map<string, string>();
+
+const storedRatio = (item: VorlagenCardItem): string | null => {
+  const size = (
+    item.metadata as { thumbnail_size?: { url?: string; width?: number; height?: number } } | null
+  )?.thumbnail_size;
+  if (!size || size.url !== item.thumbnail_url) return null;
+  return ratioLabelFromSize(size.width ?? 0, size.height ?? 0);
 };
 
 /**
- * Gallery card for the Vorlagen-Datenbank. Unlike the generic IndexCard it
- * renders each template's real format proportioned on a uniform neutral
- * "stage" (no dead grey margins), badges the format, and exposes a compact
- * meta row plus hover actions.
+ * Gallery card for the Vorlagen-Datenbank. The thumbnail sits contained on a
+ * square neutral stage — its own proportions carry the format, so nothing is
+ * cropped and no synthetic aspect box is needed — with title, source tool and
+ * format below.
  */
 const VorlagenCard = memo(
   ({
@@ -66,84 +72,98 @@ const VorlagenCard = memo(
     badge,
     menu,
     onOpen,
+    pages,
     onOpenExternal,
-    onCopyLink,
     liked = false,
     onToggleLike,
     likeToggling = false,
+    favorited = false,
+    onToggleFavorite,
+    favoriteToggling = false,
   }: VorlagenCardProps): JSX.Element => {
-    const format = getTemplateFormat(item);
+    // Die signierte Kachel zuerst; sonst die gespeicherte URL. Selbst
+    // hochgeladene Vorlagenbilder liegen als `/share/<token>` in der Datenbank —
+    // die Seiten-URL, nicht die Datei. Ungefiltert liefert der SPA-Fallback dafür
+    // HTML und die Kachel bleibt leer (#2845).
+    const thumbnailUrl = resolveApiAssetUrl(
+      (item.thumbnail_tile_url || resolveStoredImageUrl(item.thumbnail_url)) ?? undefined
+    );
+    const stored = storedRatio(item);
+    const [measured, setMeasured] = useState(() =>
+      thumbnailUrl ? measuredRatios.get(thumbnailUrl) : undefined
+    );
+    // A thumbnail that fails to load shows the neutral placeholder, not a broken image.
+    const [failedUrl, setFailedUrl] = useState<string | null>(null);
+    const showThumbnail = Boolean(thumbnailUrl) && failedUrl !== thumbnailUrl;
+    // Shown page, chosen with the dots.
+    const [page, setPage] = useState(0);
+    const pageCount = pages && pages.length > 1 ? pages.length : 0;
+    const shownUrl = (page > 0 && resolveApiAssetUrl(pages?.[page])) || thumbnailUrl;
+    const format = getTemplateFormat(item, stored ?? measured);
     const title = item.title || 'Unbenannte Vorlage';
     const likesCount = typeof item.likes_count === 'number' ? item.likes_count : 0;
-
-    // The stage is a 4:5 box. Fit the proportioned template inside *both* axes
-    // (contain, never crop): wide formats (e.g. 16:9, 3:1) are constrained by
-    // width, tall/square ones by height. Pinning only the height clipped wide
-    // templates horizontally.
-    const STAGE_RATIO = 4 / 5;
-    const [ratioW, ratioH] = format.aspectRatio.split('/').map((n) => parseFloat(n));
-    const isWiderThanStage = ratioW / ratioH > STAGE_RATIO;
+    const hasOverlay = Boolean(badge || menu || onToggleLike || onToggleFavorite || onOpenExternal);
 
     const stop = (e: React.MouseEvent) => e.stopPropagation();
 
     return (
-      <InteractiveCard
-        label={title}
-        onActivate={onOpen}
-        className={cn(
-          'group flex flex-col overflow-hidden rounded-lg border border-grey-200 bg-background text-left',
-          'shadow-card-subtle transition-all duration-200 dark:border-grey-700',
-          'cursor-pointer hover:-translate-y-0.5 hover:border-primary-500 hover:shadow-md'
-        )}
-      >
-        {/* Neutral stage — the real format sits centered and proportioned. */}
-        <div className="relative flex aspect-[4/5] w-full items-center justify-center overflow-hidden bg-background-alt p-3">
-          <div
-            className="flex max-h-full max-w-full items-center justify-center overflow-hidden rounded-sm bg-background shadow-sm ring-1 ring-black/5"
-            style={{
-              aspectRatio: format.aspectRatio,
-              // Constrain the dominant axis so the template always fits the stage
-              // fully (contain, never crop): width for landscape formats, height
-              // for portrait/square. Pinning height alone clipped wide formats.
-              ...(isWiderThanStage ? { width: '100%' } : { height: '100%' }),
-            }}
-          >
-            {item.thumbnail_url ? (
-              <img
-                src={item.thumbnail_url}
-                alt={title}
-                loading="lazy"
-                className="h-full w-full object-cover"
-              />
-            ) : (
-              <HiOutlinePhotograph className="size-8 text-grey-400" aria-hidden="true" />
-            )}
-          </div>
+      <InteractiveCard label={title} onActivate={onOpen} className={galleryCard}>
+        {/* Square neutral stage — the thumbnail is contained, never cropped. */}
+        <div className="relative flex aspect-square w-full items-center justify-center overflow-hidden bg-background-alt">
+          {thumbnailUrl && shownUrl && showThumbnail ? (
+            // eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onLoad misst nur die Bildmaße, keine Bedienung
+            <img
+              src={shownUrl}
+              alt={title}
+              loading="lazy"
+              onLoad={(e) => {
+                if (shownUrl !== thumbnailUrl) return;
+                if (stored || measuredRatios.has(thumbnailUrl)) return;
+                const { naturalWidth, naturalHeight } = e.currentTarget;
+                const label = ratioLabelFromSize(naturalWidth, naturalHeight);
+                if (!label) return;
+                measuredRatios.set(thumbnailUrl, label);
+                setMeasured(label);
+              }}
+              onError={() => setFailedUrl(thumbnailUrl)}
+              className="max-h-[88%] max-w-[88%] rounded-sm object-contain"
+            />
+          ) : (
+            <ImageIcon className="size-8 text-grey-400" aria-hidden="true" />
+          )}
 
-          <Badge
-            variant="secondary"
-            className="pointer-events-none absolute left-2 top-2 bg-background/90 text-foreground shadow-sm backdrop-blur-sm"
-          >
-            {format.typeLabel}
-          </Badge>
-          {(badge != null || menu != null) && (
-            <div className="absolute right-2 top-2 flex items-center gap-1.5">
-              {badge != null && <span className="pointer-events-none">{badge}</span>}
-              {menu != null && <span className={interactiveCardControl}>{menu}</span>}
+          {/* Always there, so the card says it has pages before anyone points at it. */}
+          {pageCount > 0 && (
+            <div className="absolute inset-x-0 bottom-1 z-[2] flex justify-center">
+              {pages?.map((_, i) => (
+                <button
+                  // eslint-disable-next-line react/no-array-index-key -- pages have no id; order is the identity
+                  key={i}
+                  type="button"
+                  aria-label={`Seite ${i + 1} von ${pageCount} zeigen`}
+                  aria-current={i === page}
+                  onClick={(e) => {
+                    stop(e);
+                    setPage(i);
+                  }}
+                  className="group/dot flex size-6 items-center justify-center"
+                >
+                  <span
+                    className={cn(
+                      'size-2 rounded-full transition-colors',
+                      i === page
+                        ? 'bg-grey-700 dark:bg-grey-200'
+                        : 'bg-grey-300 group-hover/dot:bg-grey-500 dark:bg-grey-600'
+                    )}
+                  />
+                </button>
+              ))}
             </div>
           )}
 
-          {(onToggleLike || onOpenExternal || onCopyLink) && (
-            <div
-              className={cn(
-                'absolute inset-x-0 bottom-0 flex items-center justify-end gap-1.5 p-2',
-                'translate-y-1 opacity-0 transition-all duration-200',
-                'group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100',
-                // Keep the bar (filled heart) visible so a like reads at a glance.
-                liked && 'translate-y-0 opacity-100',
-                interactiveCardControl
-              )}
-            >
+          {hasOverlay && (
+            <div className={overlayRow}>
+              {badge != null && <span className="pointer-events-none">{badge}</span>}
               {onToggleLike && (
                 <button
                   type="button"
@@ -152,19 +172,38 @@ const VorlagenCard = memo(
                     onToggleLike();
                   }}
                   disabled={likeToggling}
-                  className={cn(
-                    'flex size-8 items-center justify-center rounded-full bg-background/95 shadow-sm transition-colors hover:bg-red-500 hover:text-white disabled:opacity-60',
-                    liked ? 'text-red-500' : 'text-foreground'
-                  )}
+                  className={cn(overlayAction, liked && 'bg-primary-600')}
                   aria-label={liked ? 'Gefällt mir nicht mehr' : 'Gefällt mir'}
                   aria-pressed={liked}
                   title={liked ? 'Gefällt mir nicht mehr' : 'Gefällt mir'}
                 >
-                  {liked ? (
-                    <HiHeart className="size-4" aria-hidden="true" />
-                  ) : (
-                    <HiOutlineHeart className="size-4" aria-hidden="true" />
-                  )}
+                  <Heart
+                    className="size-4"
+                    fill={liked ? 'currentColor' : 'none'}
+                    stroke={liked ? 'none' : 'currentColor'}
+                    aria-hidden="true"
+                  />
+                </button>
+              )}
+              {onToggleFavorite && (
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    stop(e);
+                    onToggleFavorite();
+                  }}
+                  disabled={favoriteToggling}
+                  className={cn(overlayAction, favorited && 'bg-primary-600')}
+                  aria-label="Merken"
+                  aria-pressed={favorited}
+                  title={favorited ? 'Gemerkt' : 'Merken'}
+                >
+                  <Bookmark
+                    className="size-4"
+                    fill={favorited ? 'currentColor' : 'none'}
+                    stroke={favorited ? 'none' : 'currentColor'}
+                    aria-hidden="true"
+                  />
                 </button>
               )}
               {onOpenExternal && (
@@ -174,47 +213,35 @@ const VorlagenCard = memo(
                     stop(e);
                     onOpenExternal();
                   }}
-                  className="flex size-8 items-center justify-center rounded-full bg-background/95 text-foreground shadow-sm transition-colors hover:bg-primary-500 hover:text-white"
+                  className={cn(overlayAction, 'hover:bg-[#0f1210]/85')}
                   aria-label="Vorlage öffnen"
                   title="Öffnen"
                 >
-                  <HiOutlineExternalLink className="size-4" />
+                  <ExternalLink className="size-4" aria-hidden="true" />
                 </button>
               )}
-              {onCopyLink && (
-                <button
-                  type="button"
-                  onClick={(e) => {
-                    stop(e);
-                    onCopyLink();
-                  }}
-                  className="flex size-8 items-center justify-center rounded-full bg-background/95 text-foreground shadow-sm transition-colors hover:bg-primary-500 hover:text-white"
-                  aria-label="Link kopieren"
-                  title="Link kopieren"
-                >
-                  <HiOutlineLink className="size-4" />
-                </button>
-              )}
+              {menu}
             </div>
           )}
         </div>
 
-        {/* Meta row: name + tool + format label. */}
-        <div className="flex flex-col gap-1 px-3 py-2.5">
-          <h3 className="truncate text-sm font-semibold text-foreground-heading" title={title}>
+        {/* Meta row: name, then source tool + format in one line. */}
+        <div className="flex flex-col gap-2.5 px-4 pb-4 pt-3.5">
+          <h3 className={cardName} title={title}>
             {title}
           </h3>
-          <div className="flex items-center gap-1.5 text-xs text-grey-600 dark:text-grey-400">
-            <ToolIcon tool={format.tool} />
-            <span>{format.tool}</span>
-            <span aria-hidden="true">·</span>
-            <span className="font-medium">{format.ratioLabel}</span>
+          <div className="flex min-w-0 items-center gap-2 text-[13px] text-grey-600 dark:text-grey-400">
+            {/* Plain text like the media cards; a phone card drops the source and keeps the format. */}
+            <span className="min-w-0 truncate">
+              <span className="max-sm:hidden">{format.tool} · </span>
+              {format.formatLabel}
+            </span>
             {likesCount > 0 && (
               <span
                 className="ml-auto flex items-center gap-1 font-medium"
                 title={`${likesCount} mal geliked`}
               >
-                <HiOutlineHeart className="size-3.5 shrink-0" aria-hidden="true" />
+                <Heart className="size-3.5 shrink-0" aria-hidden="true" />
                 {likesCount}
               </span>
             )}

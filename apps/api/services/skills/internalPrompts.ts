@@ -18,6 +18,7 @@
  * Layout — one file per id, no frontmatter, body only:
  *   <INTERN_CONTENT_DIR>/skills/presse-berlin.md      (keyed by skill mention)
  *   <INTERN_CONTENT_DIR>/agents/gruenerator-antrag.md (keyed by agent identifier)
+ *   <INTERN_CONTENT_DIR>/rollen/mdb-buero.md          (keyed by role baustein key)
  *
  * A missing directory is a no-op, not a crash — see the two callers for what
  * each degrades to. That keeps forks and fresh clones runnable, so the warning
@@ -27,9 +28,13 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { SKILLS } from '@gruenerator/shared/agents';
+
 import { env } from '../../config/env.js';
 import { toError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
+
+import { CODE_RECIPE_BODIES } from './codeRecipes.js';
 
 const log = createLogger('internalPrompts');
 
@@ -38,16 +43,53 @@ const __dirname = dirname(fileURLToPath(import.meta.url));
 /** Gitignored sibling checkout used in development when the env var is unset. */
 const DEV_FALLBACK_DIR = resolve(__dirname, '../../../../.external/gruenerator-intern');
 
+/** Root of the private content checkout. Also read by `wolkeShareSecrets.ts`. */
+export function internContentRoot(): string {
+  return env.INTERN_CONTENT_DIR ?? DEV_FALLBACK_DIR;
+}
+
 /** Strips an accidental YAML frontmatter block — the private files carry none. */
 const FRONTMATTER = /^---\r?\n[\s\S]*?\r?\n---\r?\n/;
 
-type Kind = 'skills' | 'agents';
+/**
+ * A `{{base:<id>}}` marker in a recipe body, replaced with `skills/_base/<id>.md`.
+ *
+ * The craft rules that hold for *every* Grünen press release stood copied into
+ * each of the ten `presse-*` recipes, and had already drifted: the same
+ * "Textsorten-Konstanten" heading carried between 1.1 and 3.1 KB of differing
+ * text. One shared file, composed in here, is the fix — the per-Landesverband
+ * recipe then only carries what is actually specific to it.
+ */
+const BASE_REF = /\{\{base:([a-z0-9-]+)\}\}\n?/g;
+
+/** `{{recipe:<mention>}}` — see {@link resolveRecipeRefs}. */
+const RECIPE_REF = /\{\{recipe:([a-z0-9-]+)\}\}\n?/g;
+
+type Kind = 'skills' | 'agents' | 'rollen' | 'friends' | 'skills/_base';
 
 const caches = new Map<Kind, Map<string, string>>();
 
+/**
+ * Files are keyed by mention, so a rename on either side silently leaves a
+ * public recipe without a body (#5585: `antrag` vs `kommunalantrag.md`). CI cannot
+ * see the private repo, so the load is the only place to notice.
+ */
+function warnOnRecipesWithoutBody(prompts: Map<string, string>): void {
+  if (prompts.size === 0) return; // directory not rolled out — already warned
+  // A code recipe (`codeRecipes.ts`) has its body here, not in the intern repo.
+  const missing = SKILLS.filter(
+    (s) => !prompts.has(s.mention) && !(s.mention in CODE_RECIPE_BODIES)
+  ).map((s) => s.mention);
+  if (missing.length > 0) {
+    log.warn(
+      `${missing.length} public recipe(s) have no internal body: ${missing.join(', ')} — ` +
+        `check skills/<mention>.md in the intern repo`
+    );
+  }
+}
+
 function load(kind: Kind): Map<string, string> {
-  const root = env.INTERN_CONTENT_DIR ?? DEV_FALLBACK_DIR;
-  const dir = resolve(root, kind);
+  const dir = resolve(internContentRoot(), kind);
   const prompts = new Map<string, string>();
 
   let files: string[];
@@ -72,6 +114,7 @@ function load(kind: Kind): Map<string, string> {
   }
 
   log.info(`Loaded ${prompts.size} internal ${kind} prompt(s) from ${dir}`);
+  if (kind === 'skills') warnOnRecipesWithoutBody(prompts);
   return prompts;
 }
 
@@ -94,7 +137,46 @@ function get(kind: Kind, id: string): string | null {
  * so a changed prompt needs a restart, same as the codegen-backed metadata.
  */
 export function getInternalSkillPrompt(mention: string): string | null {
-  return get('skills', mention);
+  const body = get('skills', mention);
+  if (!body) return null;
+  return resolveBaseRefs(mention, resolveRecipeRefs(mention, body)).trim();
+}
+
+function resolveBaseRefs(mention: string, body: string): string {
+  return body.replace(BASE_REF, (_match, id: string) => {
+    const base = get('skills/_base', id);
+    if (base) return `${base}\n`;
+    // Dropping the marker beats shipping it: the model would otherwise be told
+    // about a block it cannot see. The recipe still works, minus the shared
+    // craft rules — same degradation as a missing directory.
+    log.error(`Recipe ${mention} references missing base block "${id}"`);
+    return '';
+  });
+}
+
+/**
+ * Bindet ein ganzes anderes Rezept ein (`{{recipe:<mention>}}`), samt dessen
+ * `{{base:…}}`-Blöcken. Eine Landesverbands-Variante ohne eigenen Korpus
+ * (`wahlpruefstein-berlin`, `presse-nrw`) ist so ihr LV-Kopf plus das
+ * allgemeine Rezept, ohne dessen Text zu kopieren. Nur eine Ebene tief: ein
+ * eingebundenes Rezept, das selbst ein Rezept einbindet, verliert diesen
+ * Marker (geloggt) — so kann keine Schleife entstehen.
+ */
+function resolveRecipeRefs(mention: string, body: string): string {
+  return body.replace(RECIPE_REF, (_match, id: string) => {
+    const included = id === mention ? null : get('skills', id);
+    if (included) {
+      return `${resolveBaseRefs(
+        id,
+        included.replace(RECIPE_REF, (_m, nested: string) => {
+          log.error(`Recipe ${id} (included by ${mention}) nests recipe "${nested}" — dropped`);
+          return '';
+        })
+      )}\n`;
+    }
+    log.error(`Recipe ${mention} references missing recipe "${id}"`);
+    return '';
+  });
 }
 
 /**
@@ -107,6 +189,29 @@ export function getInternalSkillPrompt(mention: string): string | null {
  */
 export function getInternalAgentPrompt(identifier: string): string | null {
   return get('agents', identifier);
+}
+
+/**
+ * Der Auftrag zu einem Rollen-Baustein (`roleBausteinKey` aus
+ * `@gruenerator/shared/roles`), oder null, wenn er nie ausgerollt wurde.
+ *
+ * Null degradiert wie ein Rezept: der Rollen-Chat fällt auf den Basis-Agenten
+ * zurück und antwortet ohne Rollenzuschnitt. Der Aufrufer
+ * (`services/roles/roleSystemPrompt.ts`) loggt das — anders als bei einem
+ * Rezept ist es hier die einzige Wirkung, die die Rolle überhaupt hat.
+ */
+export function getInternalRolePrompt(key: string): string | null {
+  return get('rollen', key);
+}
+
+/**
+ * Ein Auftrag für Grünerator Friends außerhalb des Chats, etwa der proaktive
+ * Lauf (`friends/<friendId>-proaktiv.md`). Null heißt: nicht ausgerollt — der
+ * Aufrufer (`services/friends/social/composeSocial.ts`) lässt den Lauf dann aus, statt
+ * mit einem leeren Auftrag zu schreiben.
+ */
+export function getInternalFriendPrompt(key: string): string | null {
+  return get('friends', key);
 }
 
 /** How many bodies are loaded. Boot diagnostics and the prompt endpoint use it. */

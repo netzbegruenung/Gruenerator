@@ -1,6 +1,10 @@
 import { describe, it, expect } from 'vitest';
 
-import { buildCreateTurnContext, withConversationContext } from './createTurn.js';
+import {
+  buildCreateTurnContext,
+  turnMaterialBlock,
+  withConversationContext,
+} from './createTurn.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 
@@ -50,15 +54,28 @@ describe('buildCreateTurnContext', () => {
     expect(context).toContain('Die entscheidende Passage');
   });
 
-  it('caps a single huge message so it cannot eat the whole budget', () => {
+  it('carries a long answer whole — it is what "mach daraus ein Dokument" means (#5843)', () => {
+    // Live 19.11.2026: a 4,000-char cap per message handed the generator half
+    // of an 8,541-char guest article, and the document came out at half length.
+    const article = `Anfang. ${'Radverkehr wächst. '.repeat(450)}SCHLUSSABSATZ.`;
+    const context = buildCreateTurnContext([
+      msg('user', 'Schreib einen Gastbeitrag'),
+      msg('assistant', article),
+      msg('user', 'mach daraus ein Dokument'),
+    ]);
+    expect(article.length).toBeGreaterThan(8_000);
+    expect(context).toContain('SCHLUSSABSATZ.');
+  });
+
+  it('stays within the total budget; a huge message crowds out only OLDER ones', () => {
     const wall = 'x'.repeat(50_000);
     const context = buildCreateTurnContext([
-      msg('assistant', 'Kurzer wichtiger Satz.'),
+      msg('assistant', 'Älterer Satz.'),
       msg('assistant', wall),
       msg('user', 'mach ein PDF draus'),
     ]);
     expect(context.length).toBeLessThan(30_000);
-    expect(context).toContain('Kurzer wichtiger Satz');
+    expect(context).not.toContain('Älterer Satz.');
   });
 
   it('keeps roles so the model can tell instruction from answer', () => {
@@ -103,5 +120,38 @@ describe('withConversationContext', () => {
     expect(withConversationContext('Prüfe deine bisherigen Angaben', '')).toBe(
       'Prüfe deine bisherigen Angaben'
     );
+  });
+});
+
+// Live 15.10.2026: „erstelle ein Sharepic aus dieser PM" mit Paste-Chip — die
+// Datei-Teile werden vor der Umwandlung verworfen, der Generator sah den Satz
+// allein. Das Material gehört zum Auftrag, nicht zum Verlauf.
+describe('turnMaterialBlock', () => {
+  it('rahmt das Material als Daten und steht vor dem Auftrag', () => {
+    const material = turnMaterialBlock('Die Kreisumlage steigt um einen Prozentpunkt.');
+    const brief = withConversationContext('erstelle ein Sharepic aus dieser PM', '', material);
+    expect(brief).toContain('Kreisumlage');
+    expect(brief.indexOf('Kreisumlage')).toBeLessThan(brief.indexOf('AUFTRAG:'));
+    expect(brief).toMatch(/<[^>]*type="anhang"/);
+  });
+
+  it('steht zwischen Verlauf und Auftrag', () => {
+    const brief = withConversationContext(
+      'mach daraus eine Präsentation',
+      'assistant: Gern.',
+      turnMaterialBlock('Kreisumlage')
+    );
+    expect(brief.indexOf('BISHERIGES GESPRÄCH')).toBeLessThan(brief.indexOf('Kreisumlage'));
+    expect(brief.indexOf('Kreisumlage')).toBeLessThan(brief.indexOf('AUFTRAG:'));
+  });
+
+  it('ohne Material bleibt alles wie vorher', () => {
+    expect(turnMaterialBlock(null)).toBe('');
+    expect(turnMaterialBlock('   ')).toBe('');
+    expect(withConversationContext('Auftrag', '', turnMaterialBlock(undefined))).toBe('Auftrag');
+  });
+
+  it('kappt grosses Material', () => {
+    expect(turnMaterialBlock('x'.repeat(5000), 1000).length).toBeLessThan(1500);
   });
 });

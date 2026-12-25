@@ -101,3 +101,61 @@ describe('shouldShowAgentBadge', () => {
     expect(shouldShowAgentBadge(null, 'gruenerator-chat')).toBe(false);
   });
 });
+
+/**
+ * A teammate's agent now routes by its row uuid, which is the mentionable's
+ * `identifier`. Threads started before that carry the readable identifier,
+ * which is the mentionable's `mention`.
+ */
+describe('resolveMessageAgent — shared user agents', () => {
+  const shared = mentionable({
+    type: 'useragent',
+    identifier: '44444444-4444-4444-8444-444444444444',
+    title: 'Wahlkampf',
+    mention: 'wahlkampf-xy',
+  });
+
+  it('resolves by row uuid', () => {
+    expect(resolveMessageAgent({ agentId: shared.identifier }, SYSTEM, [shared])?.title).toBe(
+      'Wahlkampf'
+    );
+  });
+
+  it('resolves an older thread by the readable identifier', () => {
+    expect(resolveMessageAgent({ agentId: 'wahlkampf-xy' }, SYSTEM, [shared])?.title).toBe(
+      'Wahlkampf'
+    );
+  });
+
+  it('does not match a recipe by its mention', () => {
+    expect(resolveMessageAgent({ agentId: 'mein-rezept' }, SYSTEM, CUSTOM)).toBeNull();
+  });
+});
+
+describe('resolveMessageAgent for a public agent', () => {
+  const PUBLIC = [
+    {
+      id: '33333333-3333-4333-8333-333333333333',
+      title: 'Kims Pressestelle',
+      avatar: '🌻',
+      backgroundColor: '#005437',
+    },
+  ];
+
+  it('names a public agent that is in no mention catalogue by its row uuid', () => {
+    const agent = resolveMessageAgent(
+      { agentId: '33333333-3333-4333-8333-333333333333' },
+      SYSTEM,
+      CUSTOM,
+      PUBLIC
+    );
+
+    expect(agent?.title).toBe('Kims Pressestelle');
+  });
+
+  it('prefers the catalogues over the public list', () => {
+    expect(resolveMessageAgent({ agentId: 'ua-1' }, SYSTEM, CUSTOM, PUBLIC)?.title).toBe(
+      'Mein Rezept'
+    );
+  });
+});

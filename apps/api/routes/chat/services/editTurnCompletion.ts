@@ -1,11 +1,10 @@
 /**
  * Shared terminal step for the edit/loop turn services.
  *
- * sharepicEditService, reelEditService, socialPostEditService,
- * sharepicAgenticService and recallToolLoopService each ended a turn the same
- * way: emit the reply, emit `done`, persist the assistant message with one
- * retry, touch the thread, warn on a failed persist, close the stream. Five
- * copies of a sequence whose retry policy and warning behaviour must not drift
+ * sharepicEditService and socialPostEditService each ended a
+ * turn the same way: emit the reply, emit `done`, persist the assistant message
+ * with one retry, touch the thread, warn on a failed persist, close the stream.
+ * Copies of a sequence whose retry policy and warning behaviour must not drift
  * — a silent persist failure lets state and history diverge.
  */
 
@@ -24,14 +23,14 @@ export interface FinishEditTurnParams {
   text: string;
   /**
    * Persisted + wire intent. A plain string, not SearchIntent: the edit
-   * services use pseudo-intents (`sharepic_edit`, `reel_edit`,
+   * services use pseudo-intents (`sharepic_edit`,
    * `social_post_edit`) that are deliberately absent from the contract enum,
    * which is why `done` goes out via sendRaw here.
    */
   intent: string;
-  /** withRetry label, e.g. 'reelEdit:persist'. */
+  /** withRetry label, e.g. 'socialPostEdit:persist'. */
   persistLabel: string;
-  /** Log prefix for a failed persist, e.g. '[ReelEdit]'. */
+  /** Log prefix for a failed persist, e.g. '[SocialPostEdit]'. */
   logPrefix: string;
   startTime: number;
   classificationTimeMs?: number;
@@ -73,7 +72,7 @@ export async function finishEditTurn({
 
   if (threadId) {
     try {
-      await withRetry(
+      const messageId = await withRetry(
         () =>
           createMessage(threadId, 'assistant', text, {
             intent,
@@ -81,6 +80,7 @@ export async function finishEditTurn({
           }),
         { maxRetries: 1, delayMs: 300, isRecoverable: () => true, label: persistLabel }
       );
+      sse.send('message_saved', { messageId });
       await touchThread(threadId);
     } catch (err) {
       // Retry + Warnung: ein stiller Persist-Fehler lässt State und History divergieren.

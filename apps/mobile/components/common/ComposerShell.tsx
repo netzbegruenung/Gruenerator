@@ -3,6 +3,8 @@ import { View, StyleSheet, useColorScheme, Platform } from 'react-native';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, borderRadius, chatType } from '../../theme';
 
+import { GlassSurface } from './GlassSurface';
+
 import type { Theme } from '../../theme/colors';
 import type { StyleProp, ViewStyle, TextStyle } from 'react-native';
 
@@ -100,6 +102,9 @@ interface ComposerShellProps {
   theme?: Theme;
   /** `card` only. Height of the box at rest; defaults to `COMPOSER_CARD_MIN_HEIGHT`. */
   minHeight?: number;
+  /** `bar` only. `floating`: the bar lies over scrolling content on a white page —
+   *  Liquid Glass on iOS, a raised white field on Android. */
+  surface?: 'plate' | 'floating';
   /**
    * Style for the wrapper around the box. The shell deliberately adds no outer
    * padding or background of its own: a composer embedded in a padded column
@@ -115,6 +120,8 @@ interface ComposerShellProps {
   leading?: React.ReactNode;
   /** Beside `leading`, still left-aligned — e.g. the notebook filter accessory. */
   toolbarExtra?: React.ReactNode;
+  /** Right before `action` — e.g. the notebook answer-mode chip. */
+  beforeAction?: React.ReactNode;
   /** Far-right control — the merged mic / send / cancel button. */
   action: React.ReactNode;
 }
@@ -123,11 +130,13 @@ export function ComposerShell({
   variant = 'card',
   theme: themeProp,
   minHeight = COMPOSER_CARD_MIN_HEIGHT,
+  surface = 'plate',
   style,
   aboveBox,
   input,
   leading,
   toolbarExtra,
+  beforeAction,
   action,
 }: ComposerShellProps) {
   const resolvedTheme = useTheme();
@@ -136,7 +145,8 @@ export function ComposerShell({
   // The composer is the plate, not another shade of the page: white on light,
   // the card tone on dark. Both surfaces it sits on (chat vanilla, notebook
   // magenta) are tinted, so `theme.surface` washed into them.
-  const fill = useColorScheme() === 'dark' ? theme.card : colors.white;
+  const dark = useColorScheme() === 'dark';
+  const fill = dark ? theme.card : colors.white;
 
   return (
     <View style={style}>
@@ -144,12 +154,23 @@ export function ComposerShell({
       {isBar ? (
         // No border and no shadow: the bar sits on the sunrise gradient, and the
         // surface fill alone carries enough contrast to read as a distinct surface.
-        <View style={[styles.bar, { backgroundColor: fill }]}>
-          {leading}
-          {toolbarExtra}
-          {input}
-          {action}
-        </View>
+        surface === 'floating' ? (
+          <GlassSurface style={styles.bar}>
+            {leading}
+            {toolbarExtra}
+            {input}
+            {beforeAction}
+            {action}
+          </GlassSurface>
+        ) : (
+          <View style={[styles.bar, { backgroundColor: fill }]}>
+            {leading}
+            {toolbarExtra}
+            {input}
+            {beforeAction}
+            {action}
+          </View>
+        )
       ) : (
         <View style={[styles.card, { backgroundColor: fill, minHeight }]}>
           {input}
@@ -157,6 +178,7 @@ export function ComposerShell({
             {leading}
             {toolbarExtra}
             <View style={styles.spacer} />
+            {beforeAction}
             {action}
           </View>
         </View>
@@ -224,12 +246,19 @@ export function composerIconSize(variant: ComposerVariant): number {
 /** Fill for the send/cancel button in its active (primary) state. */
 export const COMPOSER_ACTION_FILL = colors.primary[600];
 
+/**
+ * Pressed state for the composer's buttons. Applied on press-in, so the button
+ * answers when the finger lands rather than when it lifts; the scale is what
+ * makes it read as a physical press on a filled circle, the dim covers the
+ * plain glyphs.
+ */
+export const COMPOSER_PRESSED: ViewStyle = { opacity: 0.7, transform: [{ scale: 0.94 }] };
+
 const inputStyles = StyleSheet.create({
   card: {
     flex: 1,
     ...chatType.chatBody,
     minHeight: 40,
-    maxHeight: LINE_HEIGHT * CARD_MAX_LINES,
     paddingVertical: 0,
     textAlignVertical: 'top',
   },
@@ -239,16 +268,25 @@ const inputStyles = StyleSheet.create({
   bar: {
     flex: 1,
     ...chatType.chatBody,
-    maxHeight: LINE_HEIGHT * BAR_MAX_LINES + BAR_INPUT_PADDING_V * 2,
     paddingTop: BAR_INPUT_PADDING_V - IOS_TEXT_BOX_DROP,
     paddingBottom: BAR_INPUT_PADDING_V + IOS_TEXT_BOX_DROP,
     paddingLeft: spacing.xxsmall,
   },
 });
 
-/** Typography + growth bounds for the input, so both controllers size it alike. */
-export function composerInputStyle(variant: ComposerVariant): TextStyle {
-  return variant === 'bar' ? inputStyles.bar : inputStyles.card;
+/**
+ * Typography + growth bounds for the input, so both controllers size it alike.
+ *
+ * The cap counts lines at the system text size (`fontScale`, from
+ * `useWindowDimensions`): iOS scales the line height with the text, and a cap in
+ * unscaled points held two lines at 200 % — the placeholder's second line was not
+ * drawn at all, because UILabel drops a line that does not fit whole (#6271).
+ */
+export function composerInputStyle(variant: ComposerVariant, fontScale: number): TextStyle {
+  const line = LINE_HEIGHT * fontScale;
+  return variant === 'bar'
+    ? { ...inputStyles.bar, maxHeight: line * BAR_MAX_LINES + BAR_INPUT_PADDING_V * 2 }
+    : { ...inputStyles.card, maxHeight: line * CARD_MAX_LINES };
 }
 
 const styles = StyleSheet.create({
@@ -256,16 +294,21 @@ const styles = StyleSheet.create({
   // hero's page background, the chat thread's message list. The in-thread
   // composer had none before this shell and now picks it up.
   // No border, no shadow — the fill alone separates it from the page.
+  // 12dp to the edge and 8dp between the controls (measured on the emulator:
+  // it was 18 outside and 4.6 between, so the row read as loose at the edges
+  // and cramped in the middle).
   card: {
     borderRadius: borderRadius.xlarge,
-    paddingHorizontal: spacing.medium,
+    paddingHorizontal: 12,
     paddingTop: spacing.small,
-    paddingBottom: spacing.xsmall,
+    // 12 like the other three sides; at 8 the button row sat visibly closer
+    // to the bottom edge than to the sides (re-measured on the emulator).
+    paddingBottom: spacing.small,
   },
   toolbar: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xxsmall,
+    gap: spacing.xsmall,
     marginTop: spacing.xsmall,
   },
   spacer: {

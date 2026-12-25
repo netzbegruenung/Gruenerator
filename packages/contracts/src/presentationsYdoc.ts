@@ -9,7 +9,13 @@
  * (`Y.Array<Y.Map>`), so the Y.Doc IS the state.
  */
 
-import { type Slide, type SlideFontSize } from './schemas/presentations.js';
+import {
+  type Slide,
+  type SlideFontSize,
+  type SlideLayout,
+  type SlideTextAlign,
+  TEXT_ALIGN_LAYOUTS,
+} from './schemas/presentations.js';
 
 /** Y keys of a presentation document's shared Y.Doc. */
 export const PRESENTATION_YDOC_KEYS = {
@@ -40,7 +46,13 @@ export const PRESENTATION_META_KEYS = {
   showLogo: 'showLogo',
 } as const;
 
-export const PRESENTATION_SCHEMA_VERSION = 1;
+/**
+ * 2 — the slide-body ProseMirror schema gained table and image nodes
+ * (`richtext/slideBody.ts`). Purely additive: a version-1 body is valid under
+ * the version-2 schema, so there is no migration. The number is what tells a
+ * client whether a document may contain nodes it cannot map.
+ */
+export const PRESENTATION_SCHEMA_VERSION = 2;
 
 /**
  * Multiplier each font-size preset applies to the deck's base type scale
@@ -78,6 +90,33 @@ export function fitScaleForRatio(ratio: number): number {
   return PRESENTATION_SCALE_LADDER.find((s) => s <= ratio) ?? PRESENTATION_MIN_SCALE;
 }
 
+/** Whether a slide's `textAlign` applies to this layout (title and quote only). */
+export function supportsTextAlign(layout: SlideLayout): boolean {
+  return (TEXT_ALIGN_LAYOUTS as readonly SlideLayout[]).includes(layout);
+}
+
+/**
+ * The alignment a slide's text is actually set in: the explicit `textAlign`
+ * where the layout takes one, else the variant default (title Klassisch and
+ * quote Sand centre, everything else is left). The web renderer gets the
+ * defaults from the variant CSS; the PPTX export reads them here.
+ */
+export function effectiveSlideTextAlign(
+  slide: Pick<Slide, 'layout' | 'variant' | 'textAlign'>
+): SlideTextAlign {
+  if (slide.textAlign && supportsTextAlign(slide.layout)) return slide.textAlign;
+  const variant = slide.variant ?? 0;
+  if (slide.layout === 'title') return variant === 0 ? 'center' : 'left';
+  if (slide.layout === 'quote') return variant === 1 ? 'center' : 'left';
+  return 'left';
+}
+
+const TEXT_ALIGN_TAG: Record<SlideTextAlign, string> = {
+  left: 'links',
+  center: 'zentriert',
+  right: 'rechts',
+};
+
 /** Max characters the markdown-outline renderer emits (AI context cap). */
 export const PRESENTATION_CONTEXT_MAX = 20_000;
 
@@ -94,7 +133,11 @@ export function formatSlidesAsMarkdown(slides: readonly Slide[], title: string):
   slides.forEach((slide, i) => {
     const num = i + 1;
     const fontTag = slide.fontSize ? ` [Schriftgröße: ${slide.fontSize.toUpperCase()}]` : '';
-    let block = `\n## Folie ${num} (Layout: ${slide.layout})${fontTag}: ${slide.title || '(ohne Titel)'}`;
+    const alignTag =
+      slide.textAlign && supportsTextAlign(slide.layout)
+        ? ` [Ausrichtung: ${TEXT_ALIGN_TAG[slide.textAlign]}]`
+        : '';
+    let block = `\n## Folie ${num} (Layout: ${slide.layout})${fontTag}${alignTag}: ${slide.title || '(ohne Titel)'}`;
     if (slide.body.trim()) block += `\n${slide.body.trim()}`;
     if (slide.notes.trim()) block += `\nNotizen: ${slide.notes.trim()}`;
     parts.push(block);

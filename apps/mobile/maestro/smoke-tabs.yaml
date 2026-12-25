@@ -19,22 +19,34 @@ appId: de.gruenerator.app
 # the bundle from Metro on first launch (~10s), and the splash only hands over
 # once fonts and the rehydrated onboarding flag both settle.
 - extendedWaitUntil:
-    visible: 'Chat'
+    visible:
+      id: 'tab-start'
     timeout: 60000
 
-# Three tabs, not four: `profile` is registered in ClassicTabLayout with
-# href: null, so it is reachable from the avatar, not the tab bar.
-- tapOn: 'Arbeiten'
-- assertVisible: 'Arbeiten'
+# The bottom bar is icon-only, so tabs are addressed by testID. The two middle
+# slots are the defaults (Projekte, Workplace); a person can pin others there.
+- tapOn:
+    id: 'tab-projekte'
+- assertVisible: 'Projekte'
 - assertNotVisible:
     text: '.*No QueryClient set.*'
     optional: true
 
-- tapOn: 'Wissen'
-- assertVisible: 'Wissen'
+- tapOn:
+    id: 'tab-studio'
+- assertVisible: 'Workplace'
 - assertNotVisible:
     text: '.*No QueryClient set.*'
     optional: true
 
-- tapOn: 'Chat'
-- assertVisible: 'Chat'
+- tapOn:
+    id: 'tab-tools'
+- assertVisible: 'Tools'
+- assertNotVisible:
+    text: '.*No QueryClient set.*'
+    optional: true
+
+- tapOn:
+    id: 'tab-start'
+- assertVisible:
+    id: 'chat-composer-input'

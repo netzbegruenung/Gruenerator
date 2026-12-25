@@ -6,7 +6,6 @@
 
 import { getVideoUrl, getProject } from '@gruenerator/shared';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useFocusEffect, useRouter } from 'expo-router';
 import { useVideoPlayer } from 'expo-video';
 import { useRef, useEffect, useCallback, useState, lazy, Suspense } from 'react';
 import {
@@ -18,11 +17,8 @@ import {
   useColorScheme,
   useWindowDimensions,
   ActivityIndicator,
-  Platform,
-  Keyboard,
-  Modal,
 } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
+import { KeyboardAvoidingView, KeyboardEvents } from 'react-native-keyboard-controller';
 import { useSafeAreaInsets, SafeAreaView } from 'react-native-safe-area-context';
 
 import { SUBTITLE_CATEGORIES, type SubtitleEditCategory } from '../../config/subtitleEditorConfig';
@@ -30,9 +26,21 @@ import { useSubtitleEditor } from '../../hooks/useSubtitleEditor';
 import { useSubtitleExport } from '../../hooks/useSubtitleExport';
 import { secureStorage } from '../../services/storage';
 import { useSubtitleEditorStore } from '../../stores/subtitleEditorStore';
-import { colors, spacing, borderRadius, lightTheme, darkTheme, BODY_FONT } from '../../theme';
+import {
+  colors,
+  spacing,
+  borderRadius,
+  lightTheme,
+  darkTheme,
+  BODY_FONT,
+  HEADING_FONT_BOLD,
+  HEADING_FONT_SEMIBOLD,
+} from '../../theme';
+import { goHome } from '../../utils/navigation';
+import { BottomSheet } from '../common/BottomSheet';
 import { DraggableSplitView } from '../common/DraggableSplitView';
 import { CategoryBar, InlineBar } from '../common/editor-toolbar';
+import { SkeletonBar, SkeletonGroup, SkeletonRows } from '../common/Skeleton';
 
 import { StyleControl, PositionControl } from './controls';
 import { SubtitleTimeline } from './SubtitleTimeline';
@@ -49,6 +57,8 @@ import type {
   SubtitleStylePreference,
   SubtitleHeightPreference,
 } from '@gruenerator/shared/subtitle-editor';
+
+import { useDiscardGuard } from '../../hooks/useDiscardGuard';
 
 interface SubtitleEditorScreenProps {
   project: Project;
@@ -69,7 +79,6 @@ export function SubtitleEditorScreen({
 }: SubtitleEditorScreenProps) {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
-  const router = useRouter();
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
   const timelineRef = useRef<FlatList<SubtitleSegment>>(null);
@@ -78,17 +87,22 @@ export function SubtitleEditorScreen({
   const [isLoadingProject, setIsLoadingProject] = useState(false);
   const [splitRatio, setSplitRatio] = useState(0.4);
   const [isKeyboardVisible, setIsKeyboardVisible] = useState(false);
+  // Gemessene Höhe für die geteilte Ansicht. Aus Fenster- und Leistenhöhe
+  // gerechnet, schrumpfte sie nicht mit dem Keyboard-Ausweichen: die Liste
+  // lief unter die Tastatur, und beim Öffnen sprang das Layout zweimal.
+  const [splitHeight, setSplitHeight] = useState<number | null>(null);
   const [inlineCategory, setInlineCategory] = useState<SubtitleEditCategory | null>(null);
   const [showShareModal, setShowShareModal] = useState(initialShowShare);
 
+  // keyboard-controller meldet „will" auf beiden Plattformen vor der Animation;
+  // RNs keyboardDidShow kam auf Android erst danach und blendete die Leiste
+  // einen Schritt zu spät aus.
   useEffect(() => {
-    const showSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow',
-      () => setIsKeyboardVisible(true)
+    const showSub = KeyboardEvents.addListener('keyboardWillShow', () =>
+      setIsKeyboardVisible(true)
     );
-    const hideSub = Keyboard.addListener(
-      Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide',
-      () => setIsKeyboardVisible(false)
+    const hideSub = KeyboardEvents.addListener('keyboardWillHide', () =>
+      setIsKeyboardVisible(false)
     );
     return () => {
       showSub.remove();
@@ -110,14 +124,15 @@ export function SubtitleEditorScreen({
     const loadFullProjectData = async () => {
       if (!isTempProject && !initialProject.subtitles) {
         setIsLoadingProject(true);
-        try {
+        const load = async () => {
           const loaded = await getProject(initialProject.id);
           setFullProject(loaded);
-        } catch (error) {
-          console.error('[SubtitleEditorScreen] Failed to load full project:', error);
-        } finally {
-          setIsLoadingProject(false);
-        }
+        };
+        await load()
+          .catch((error) => {
+            console.error('[SubtitleEditorScreen] Failed to load full project:', error);
+          })
+          .finally(() => setIsLoadingProject(false));
       }
     };
 
@@ -188,22 +203,19 @@ export function SubtitleEditorScreen({
     confirmDiscardChanges,
   } = useSubtitleEditor({ player, timelineRef });
 
-  useFocusEffect(
-    useCallback(() => {
-      return () => {
-        if (hasUnsavedChanges) {
-          void confirmDiscardChanges();
-        }
-      };
-    }, [hasUnsavedChanges, confirmDiscardChanges])
-  );
+  // Hardware back and the vertical dismiss gesture go through the same
+  // confirmation as the close button; `release` lets a confirmed or saved
+  // exit pass. Replaces the old blur-time prompt, which asked a second time
+  // after the user had already discarded.
+  const release = useDiscardGuard(hasUnsavedChanges, confirmDiscardChanges);
 
   const handleSave = useCallback(async () => {
     const success = await saveChanges();
     if (success && onSaved) {
+      release();
       onSaved();
     }
-  }, [saveChanges, onSaved]);
+  }, [saveChanges, onSaved, release]);
 
   const exportHook = useSubtitleExport(saveChanges);
   const { startExport, reset: resetExport } = exportHook;
@@ -216,25 +228,25 @@ export function SubtitleEditorScreen({
     resetExport();
   }, [resetExport]);
 
-  const handleGoHome = useCallback(() => {
-    void router.replace('/(tabs)/start');
-  }, [router]);
+  const handleGoHome = useCallback(() => goHome(), []);
 
   const handleBack = useCallback(async () => {
     if (hasUnsavedChanges) {
       const shouldDiscard = await confirmDiscardChanges();
       if (!shouldDiscard) return;
     }
+    release();
     onBack();
-  }, [hasUnsavedChanges, confirmDiscardChanges, onBack]);
+  }, [hasUnsavedChanges, confirmDiscardChanges, onBack, release]);
 
   const handleShareSave = useCallback(async () => {
     setShowShareModal(false);
     const success = await saveChanges();
     if (success) {
+      release();
       onBack();
     }
-  }, [saveChanges, onBack]);
+  }, [saveChanges, onBack, release]);
 
   const handleShareExport = useCallback(() => {
     setShowShareModal(false);
@@ -265,13 +277,27 @@ export function SubtitleEditorScreen({
   }, []);
 
   if (isLoadingProject) {
+    // The split the editor opens in: the 9:16 preview above, the subtitle
+    // timeline below. Both halves are laid out before the project arrives.
     return (
-      <View
-        style={[styles.container, styles.loadingContainer, { backgroundColor: theme.background }]}
+      <SafeAreaView
+        style={[styles.container, { backgroundColor: theme.background }]}
+        edges={['top']}
       >
-        <ActivityIndicator size="large" color={colors.primary[600]} />
-        <Text style={[styles.loadingText, { color: theme.text }]}>Projekt wird geladen...</Text>
-      </View>
+        <View style={styles.previewSection}>
+          <SkeletonGroup style={styles.previewSkeleton}>
+            <SkeletonBar width="100%" height="100%" radius={borderRadius.large} />
+          </SkeletonGroup>
+        </View>
+        <View style={styles.timelineSection}>
+          <View style={[styles.timelineHeader, { borderBottomColor: theme.border }]}>
+            <SkeletonGroup>
+              <SkeletonBar width={140} height={15} />
+            </SkeletonGroup>
+          </View>
+          <SkeletonRows count={5} leading={0} />
+        </View>
+      </SafeAreaView>
     );
   }
 
@@ -281,6 +307,9 @@ export function SubtitleEditorScreen({
         style={[styles.container, { backgroundColor: theme.background }]}
         edges={['top']}
       >
+        {/* Deliberately still a spinner: what loads behind it is the export
+            progress screen, and an export is an operation with its own progress
+            bar, not a surface whose layout could be promised. */}
         <Suspense
           fallback={
             <View style={[styles.container, styles.loadingContainer]}>
@@ -312,58 +341,64 @@ export function SubtitleEditorScreen({
           </View>
         )}
 
-        <DraggableSplitView
-          containerHeight={
-            windowHeight -
-            insets.top -
-            insets.bottom -
-            (isKeyboardVisible ? 0 : TOOLBAR_HEIGHT) -
-            (error ? ERROR_BANNER_HEIGHT : 0)
-          }
-          initialRatio={splitRatio}
-          minTopRatio={0.25}
-          maxTopRatio={0.65}
-          onRatioChange={setSplitRatio}
-          topContent={
-            <View style={styles.previewSection}>
-              <VideoPreviewWithSubtitle
-                videoUri={videoUri}
-                isRemoteVideo={true}
-                requiresAuth={!isTempProject}
-                segments={segments}
-                currentTime={currentTime}
-                stylePreference={stylePreference}
-                heightPreference={heightPreference}
-                onTogglePlayback={togglePlayback}
-                isPlaying={isPlaying}
-              />
-            </View>
-          }
-          bottomContent={
-            <View style={styles.timelineSection}>
-              <View style={[styles.timelineHeader, { borderBottomColor: theme.border }]}>
-                <Text style={[styles.timelineTitle, { color: theme.text }]}>
-                  Untertitel ({segments.length})
-                </Text>
-                {hasUnsavedChanges && (
-                  <View style={styles.unsavedBadge}>
-                    <Text style={styles.unsavedBadgeText}>Ungespeichert</Text>
-                  </View>
-                )}
+        <View
+          style={styles.container}
+          onLayout={(e) => setSplitHeight(e.nativeEvent.layout.height)}
+        >
+          <DraggableSplitView
+            containerHeight={
+              splitHeight ??
+              windowHeight -
+                insets.top -
+                insets.bottom -
+                (isKeyboardVisible ? 0 : TOOLBAR_HEIGHT) -
+                (error ? ERROR_BANNER_HEIGHT : 0)
+            }
+            initialRatio={splitRatio}
+            minTopRatio={0.25}
+            maxTopRatio={0.65}
+            onRatioChange={setSplitRatio}
+            topContent={
+              <View style={styles.previewSection}>
+                <VideoPreviewWithSubtitle
+                  videoUri={videoUri}
+                  isRemoteVideo={true}
+                  requiresAuth={!isTempProject}
+                  segments={segments}
+                  currentTime={currentTime}
+                  stylePreference={stylePreference}
+                  heightPreference={heightPreference}
+                  onTogglePlayback={togglePlayback}
+                  isPlaying={isPlaying}
+                />
               </View>
-              <SubtitleTimeline
-                ref={timelineRef}
-                segments={segments}
-                activeSegmentId={activeSegmentId}
-                selectedSegmentId={selectedSegmentId}
-                editingSegmentId={editingSegmentId}
-                onSegmentTap={handleSegmentTap}
-                onTextChange={handleTextChange}
-                onEditComplete={handleEditComplete}
-              />
-            </View>
-          }
-        />
+            }
+            bottomContent={
+              <View style={styles.timelineSection}>
+                <View style={[styles.timelineHeader, { borderBottomColor: theme.border }]}>
+                  <Text style={[styles.timelineTitle, { color: theme.text }]}>
+                    Untertitel ({segments.length})
+                  </Text>
+                  {hasUnsavedChanges && (
+                    <View style={styles.unsavedBadge}>
+                      <Text style={styles.unsavedBadgeText}>Ungespeichert</Text>
+                    </View>
+                  )}
+                </View>
+                <SubtitleTimeline
+                  ref={timelineRef}
+                  segments={segments}
+                  activeSegmentId={activeSegmentId}
+                  selectedSegmentId={selectedSegmentId}
+                  editingSegmentId={editingSegmentId}
+                  onSegmentTap={handleSegmentTap}
+                  onTextChange={handleTextChange}
+                  onEditComplete={handleEditComplete}
+                />
+              </View>
+            }
+          />
+        </View>
 
         {!isKeyboardVisible &&
           (inlineCategory ? (
@@ -389,56 +424,56 @@ export function SubtitleEditorScreen({
           ))}
       </KeyboardAvoidingView>
 
-      <Modal
-        visible={showShareModal}
-        transparent
-        animationType="fade"
-        onRequestClose={() => setShowShareModal(false)}
-      >
-        <Pressable
-          style={styles.modalOverlay}
-          onPress={() => setShowShareModal(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Menü schließen"
-        >
-          <View style={[styles.modalContent, { backgroundColor: theme.card }]}>
-            <Pressable
-              style={[styles.modalOption, { borderBottomColor: theme.border }]}
-              onPress={handleShareSave}
-              disabled={isSaving}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isSaving }}
-            >
-              {isSaving ? (
+      <BottomSheet visible={showShareModal} onClose={() => setShowShareModal(false)} padded>
+        <Text accessibilityRole="header" style={[styles.sheetTitle, { color: theme.text }]}>
+          Teilen
+        </Text>
+        {[
+          {
+            key: 'save',
+            title: 'Speichern',
+            desc: 'Änderungen sichern und zurück',
+            icon: 'checkmark-circle-outline' as const,
+            onPress: handleShareSave,
+            disabled: isSaving,
+            busy: isSaving,
+          },
+          {
+            key: 'export',
+            title: 'Exportieren',
+            desc: 'Video mit Untertiteln erstellen',
+            icon: 'download-outline' as const,
+            onPress: handleShareExport,
+            disabled: isSaving || exportHook.status !== 'idle',
+            busy: false,
+          },
+        ].map((row) => (
+          <Pressable
+            key={row.key}
+            onPress={row.onPress}
+            disabled={row.disabled}
+            accessibilityRole="button"
+            accessibilityState={{ disabled: row.disabled }}
+            style={({ pressed }) => [
+              styles.sheetRow,
+              { backgroundColor: pressed ? theme.surface : 'transparent' },
+              row.disabled && !row.busy && styles.sheetRowOff,
+            ]}
+          >
+            <View style={[styles.sheetIcon, { backgroundColor: colors.primary[50] }]}>
+              {row.busy ? (
                 <ActivityIndicator size="small" color={colors.primary[600]} />
               ) : (
-                <Ionicons name="checkmark-circle-outline" size={24} color={colors.primary[600]} />
+                <Ionicons name={row.icon} size={22} color={colors.primary[600]} />
               )}
-              <View style={styles.modalOptionText}>
-                <Text style={[styles.modalOptionTitle, { color: theme.text }]}>Speichern</Text>
-                <Text style={[styles.modalOptionDesc, { color: theme.textSecondary }]}>
-                  Änderungen sichern und zurück
-                </Text>
-              </View>
-            </Pressable>
-            <Pressable
-              style={styles.modalOption}
-              onPress={handleShareExport}
-              disabled={isSaving || exportHook.status !== 'idle'}
-              accessibilityRole="button"
-              accessibilityState={{ disabled: isSaving || exportHook.status !== 'idle' }}
-            >
-              <Ionicons name="download-outline" size={24} color={colors.primary[600]} />
-              <View style={styles.modalOptionText}>
-                <Text style={[styles.modalOptionTitle, { color: theme.text }]}>Exportieren</Text>
-                <Text style={[styles.modalOptionDesc, { color: theme.textSecondary }]}>
-                  Video mit Untertiteln erstellen
-                </Text>
-              </View>
-            </Pressable>
-          </View>
-        </Pressable>
-      </Modal>
+            </View>
+            <View style={styles.sheetText}>
+              <Text style={[styles.sheetRowTitle, { color: theme.text }]}>{row.title}</Text>
+              <Text style={[styles.sheetRowDesc, { color: theme.textSecondary }]}>{row.desc}</Text>
+            </View>
+          </Pressable>
+        ))}
+      </BottomSheet>
     </SafeAreaView>
   );
 }
@@ -451,11 +486,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     gap: spacing.medium,
-  },
-  loadingText: {
-    fontFamily: BODY_FONT,
-    fontSize: 16,
-    fontWeight: '500',
   },
   errorBanner: {
     flexDirection: 'row',
@@ -470,6 +500,13 @@ const styles = StyleSheet.create({
     fontFamily: BODY_FONT,
     fontSize: 13,
     flex: 1,
+  },
+  // Mirrors `VideoPreviewWithSubtitle`'s own container, which is what will
+  // stand here once the project has loaded.
+  previewSkeleton: {
+    width: '100%',
+    aspectRatio: 9 / 16,
+    maxHeight: 280,
   },
   previewSection: {
     flex: 1,
@@ -518,38 +555,24 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontWeight: '500',
   },
-  modalOverlay: {
-    flex: 1,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
-    justifyContent: 'center',
-    alignItems: 'center',
-    padding: spacing.xlarge,
-  },
-  modalContent: {
-    width: '100%',
-    maxWidth: 320,
-    borderRadius: borderRadius.large,
-    overflow: 'hidden',
-  },
-  modalOption: {
+  sheetTitle: { fontFamily: HEADING_FONT_BOLD, fontSize: 18, paddingBottom: spacing.small },
+  sheetRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.medium,
-    padding: spacing.large,
-    borderBottomWidth: 1,
-    borderBottomColor: 'transparent',
+    gap: spacing.small,
+    paddingVertical: spacing.small,
+    paddingHorizontal: spacing.xsmall,
+    borderRadius: borderRadius.medium,
   },
-  modalOptionText: {
-    flex: 1,
+  sheetRowOff: { opacity: 0.4 },
+  sheetIcon: {
+    width: 44,
+    height: 44,
+    borderRadius: borderRadius.medium,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  modalOptionTitle: {
-    fontFamily: BODY_FONT,
-    fontSize: 16,
-    fontWeight: '600',
-  },
-  modalOptionDesc: {
-    fontFamily: BODY_FONT,
-    fontSize: 13,
-    marginTop: 2,
-  },
+  sheetText: { flex: 1 },
+  sheetRowTitle: { fontFamily: HEADING_FONT_SEMIBOLD, fontSize: 16 },
+  sheetRowDesc: { fontFamily: BODY_FONT, fontSize: 13, marginTop: 1 },
 });

@@ -3,9 +3,6 @@
  * Handles AI-powered image selection from stock catalog
  */
 
-import { dirname, join, basename } from 'path';
-import { fileURLToPath } from 'url';
-
 import express, { type Response, type Router } from 'express';
 import { z } from 'zod';
 
@@ -14,8 +11,10 @@ import ImageSelectionService from '../../services/image/ImageSelectionService.js
 import { enhanceWithAttribution } from '../../services/image/index.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
-import { safeFetch } from '../../utils/validation/urlSecurity.js';
 
+import { stockImageHandler } from './stockImage.js';
+
+import type { ImageCatalogEntry } from '../../services/image/types.js';
 import type {
   AuthenticatedRequest,
   ImageSelectRequestBody,
@@ -27,9 +26,7 @@ import type {
   ImageValidateResponse,
   StockCatalogResponse,
   StockCatalogQuery,
-  StockImageQuery,
 } from './types.js';
-import type { ImageCatalogEntry } from '../../services/image/types.js';
 
 const selectBodySchema = z.object({
   text: z.string(),
@@ -41,14 +38,6 @@ const selectBodySchema = z.object({
 const validateBodySchema = z.object({
   filename: z.string(),
 });
-
-const downloadTrackBodySchema = z.object({
-  filename: z.string(),
-  downloadLocation: z.string().optional(),
-});
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('imagePicker');
 const router: Router = express.Router();
@@ -90,12 +79,7 @@ router.post(
         `[ImagePicker API] Request for text: "${text.substring(0, 50)}..." (type: ${type || 'not specified'})`
       );
 
-      const result = await imagePickerService.selectBestImage(
-        text,
-        req.app.locals.aiWorkerPool,
-        options,
-        req
-      );
+      const result = await imagePickerService.selectBestImage(text, options);
 
       const response: ImageSelectResponse = {
         success: true,
@@ -311,74 +295,6 @@ router.get(
   }
 );
 
-/**
- * POST /download-track
- * Track Unsplash image download (required by Unsplash API guidelines)
- * Called when user selects an image for use in canvas
- */
-router.post(
-  '/download-track',
-  validateBody(downloadTrackBodySchema),
-  async (req: TypedRequest<{ filename: string; downloadLocation?: string }>, res: Response) => {
-    try {
-      const { filename, downloadLocation } = req.body;
-
-      // Only track if downloadLocation exists (real Unsplash images)
-      // Local stock images won't have this field
-      if (downloadLocation) {
-        try {
-          await safeFetch(downloadLocation, {}, { allowedHosts: ['api.unsplash.com'] });
-          log.debug(`[ImagePicker API] Download tracked for ${filename}`);
-        } catch (error) {
-          log.warn(`[ImagePicker API] Failed to track download for ${filename}:`, error);
-        }
-      }
-
-      return res.json({
-        success: true,
-        tracked: !!downloadLocation,
-        timestamp: new Date().toISOString(),
-      });
-    } catch (error) {
-      log.error('[ImagePicker API] Download track error:', error);
-
-      return res.status(500).json({
-        success: false,
-        error: 'Failed to track download',
-        code: 'DOWNLOAD_TRACK_ERROR',
-      });
-    }
-  }
-);
-
-/**
- * GET /stock-image/:filename
- * Serves a stock image file directly (used for dev proxy compatibility)
- * Query params: ?size=thumb for 400px thumbnail
- */
-router.get(
-  '/stock-image/:filename',
-  (req: AuthenticatedRequest<{ filename: string }>, res: Response) => {
-    const { filename } = req.params;
-    const { size } = req.query as StockImageQuery;
-    const sanitizedFilename = basename(filename);
-
-    let imagePath: string;
-    if (size === 'thumb') {
-      const thumbName = sanitizedFilename.replace(/\.\w+$/, '.jpg');
-      imagePath = join(__dirname, '../../public/sharepic_example_bg/thumbs', thumbName);
-    } else {
-      imagePath = join(__dirname, '../../public/sharepic_example_bg', sanitizedFilename);
-    }
-
-    res.set('Cache-Control', 'public, max-age=86400');
-    res.sendFile(imagePath, (err) => {
-      if (err) {
-        log.error('[ImagePicker API] Stock image serve error:', err);
-        res.status(404).json({ error: 'Image not found' });
-      }
-    });
-  }
-);
+router.get('/stock-image/:filename', stockImageHandler({ allowLive: true }));
 
 export default router;

@@ -11,6 +11,11 @@ Diese Dokumentation wurde mit [Docusaurus](https://docusaurus.io/) erstellt und 
 - **Grüne Wolke Tutorial**: Schritt-für-Schritt Anleitung zur Einrichtung der Grünen Wolke für die nahtlose Integration mit dem Grünerator
 - Weitere Tutorials und Anleitungen folgen...
 
+## 🧭 Redaktion
+
+- Der [Schreibguide](redaktion/schreibguide.md) beschreibt Aufbau, Sprache, Beispiele und technische Konventionen für die Produktdoku.
+- Das [Reviewverfahren](redaktion/reviewverfahren.md) erklärt, wie wir Bedienabläufe, Produktbehauptungen und die gerenderte Doku im Pull Request prüfen.
+
 ## 🛠️ Entwicklung
 
 Diese Dokumentation ist Teil des [Grünerator Monorepos](https://github.com/netzbegruenung/Gruenerator).

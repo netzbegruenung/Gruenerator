@@ -2,7 +2,7 @@
  * Die Grünerator-Agenten als MCP-Prompts.
  *
  * Ein Prompt ist reiner Text und gibt nichts frei — deshalb hängen sie an
- * keinem Scope, genauso wie `recherche` und `notizbuch-antwort`.
+ * keinem Scope, genauso wie `recherche` und `notebook-antwort`.
  *
  * Gegenüber dem alten Server entfällt der Codegen: der las
  * `packages/shared/src/agents/mcpProjection.ts` und schrieb eine 167-KB-Datei
@@ -17,9 +17,10 @@ import { MCP_AGENTS, MCP_SOCIAL_MEDIA_VARIANTS, type McpAgent } from '@gruenerat
 import { z } from 'zod';
 
 import { localizePlaceholders } from '../../services/localization/index.js';
+import { resolveSystemRole } from '../chat/agents/agentLoader.js';
 
 import type { PromptMessage } from './methodPrompts.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 
 /**
  * Die Systemprompts nennen interne Werkzeugnamen. Ein MCP-Client sieht andere —
@@ -48,6 +49,9 @@ function toolHints(enabledTools?: readonly string[]): string {
 function buildAgentMessages(agent: McpAgent, message: string, country: Country): PromptMessage[] {
   const locale = LOCALE_BY_COUNTRY[country];
   const localize = (text: string) => localizePlaceholders(text, locale);
+  // The registry carries `systemRole: ''` for system agents — the persona
+  // lives in the intern repo and is resolved the same way the chat does.
+  const systemRole = resolveSystemRole(agent.identifier, agent.systemRole) ?? '';
 
   const messages: PromptMessage[] = [
     {
@@ -56,7 +60,7 @@ function buildAgentMessages(agent: McpAgent, message: string, country: Country):
       role: 'user',
       content: {
         type: 'text',
-        text: `# Systemprompt: ${agent.title}\n\n${localize(agent.systemRole)}${toolHints(agent.enabledTools)}\n\n---\n*Bitte antworte ab jetzt im Charakter dieses Assistenten.*`,
+        text: `# Systemprompt: ${agent.title}\n\n${localize(systemRole)}${toolHints(agent.enabledTools)}\n\n---\n*Bitte antworte ab jetzt im Charakter dieses Assistenten.*`,
       },
     },
     { role: 'assistant', content: { type: 'text', text: localize(agent.openingMessage) } },

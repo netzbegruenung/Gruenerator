@@ -1,8 +1,8 @@
 name: Report CI Failures
 
 # Watches the unattended/scheduled workflows (nobody is looking at a 2 AM cron)
-# and opens ONE tracking issue when one fails. PR/push CI is deliberately excluded —
-# the author already sees those, so auto-issuing them would be spam.
+# and opens ONE tracking issue when one fails. The CI workflow (PR/push) is not
+# watched here — `test-failure-issues.yml` reports it per failing test instead.
 #
 # Dedup: at most one OPEN issue per workflow (label `ci-failure` + exact title match).
 # While that issue is open, further failures of the same workflow are ignored — so an
@@ -13,14 +13,14 @@ on:
   workflow_run:
     workflows:
       - Content Sync
+      - Content Sync Watchdog
       - Weekly Desktop Release
       - Docs Freshness Check
       - Monitor Refresh
-      - Monthly Notebook Keyword Snapshots
       - Nightly Notebook NLP Enrichment
-      - Daily Offboarding
       - Social Media Sync
       - Hourly Wolke Watch
+      - Barrierefreiheit
     types: [completed]
 
 permissions:
@@ -36,7 +36,10 @@ concurrency:
 
 jobs:
   report:
-    if: github.event.workflow_run.conclusion == 'failure'
+    # `Barrierefreiheit` also runs on pull requests; those have an author watching.
+    if: >-
+      github.event.workflow_run.conclusion == 'failure' &&
+      github.event.workflow_run.event != 'pull_request'
     runs-on: ubuntu-latest
     steps:
       - name: Open a tracking issue (once) for the failed workflow

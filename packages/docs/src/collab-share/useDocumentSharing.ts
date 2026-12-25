@@ -1,4 +1,7 @@
+import { shareErrorText } from '@gruenerator/shared/api';
+import { groupContentKey } from '@gruenerator/shared/groups';
 import { useQuery, useMutation, useQueryClient, type QueryKey } from '@tanstack/react-query';
+import { useState } from 'react';
 
 import {
   type CollabShareApiClient,
@@ -29,6 +32,11 @@ export const useDocumentSharing = (
   { namespace, apiClient, extraInvalidationKeys = [] }: UseDocumentSharingOptions
 ) => {
   const queryClient = useQueryClient();
+  // Der Satz zum letzten gescheiterten Schritt — wie auf der Projektseite der des
+  // Servers (kein Recht im Projekt, schon im Projekt …). Vorher scheiterte jeder
+  // Schritt still, und das Auswahlfeld sprang kommentarlos zurück.
+  const [error, setError] = useState<string | null>(null);
+  const fail = (err: Error) => setError(shareErrorText(err));
   const permKey = [namespace, documentId, 'permissions'];
   const shareKey = [namespace, documentId, 'share'];
   const groupsKey = [namespace, documentId, 'groups'];
@@ -56,6 +64,11 @@ export const useDocumentSharing = (
     enabled: !!documentId,
   });
 
+  /** Die Projektseite zeigt Inhalt und Rolle; ohne das stünde dort der alte Stand. */
+  const invalidateProject = (groupId: string) => {
+    void queryClient.invalidateQueries({ queryKey: groupContentKey(groupId) });
+  };
+
   const invalidateAll = () => {
     void queryClient.invalidateQueries({ queryKey: permKey });
     void queryClient.invalidateQueries({ queryKey: shareKey });
@@ -65,18 +78,49 @@ export const useDocumentSharing = (
     }
   };
 
+  /**
+   * The share controls are controlled <select>s bound to the cached server
+   * rows. Without writing the cache first, a new choice snaps back to the old
+   * value until the refetch lands — it reads as "the select won't take my
+   * choice". Write optimistically, roll back on error, refetch either way.
+   */
+  const optimistic = <TCache, TVars>(
+    key: QueryKey,
+    patch: (old: TCache, vars: TVars) => TCache
+  ) => ({
+    onMutate: async (vars: TVars) => {
+      setError(null);
+      await queryClient.cancelQueries({ queryKey: key });
+      const previous = queryClient.getQueryData<TCache>(key);
+      if (previous) queryClient.setQueryData<TCache>(key, patch(previous, vars));
+      return { previous };
+    },
+    onError: (err: Error, _vars: TVars, ctx?: { previous?: TCache }) => {
+      if (ctx?.previous) queryClient.setQueryData<TCache>(key, ctx.previous);
+      fail(err);
+    },
+    onSettled: invalidateAll,
+  });
+
   const setShareMode = useMutation({
     mutationFn: async (mode: ShareMode) => {
       await apiClient.put(`/docs/${documentId}/share/mode`, { mode });
     },
-    onSuccess: invalidateAll,
+    ...optimistic<SharingShareSettings, ShareMode>(shareKey, (old, mode) => ({
+      ...old,
+      share_mode: mode,
+      is_public: mode === 'public',
+    })),
   });
 
   const setSharePermission = useMutation({
     mutationFn: async (permission: 'viewer' | 'editor') => {
       await apiClient.put(`/docs/${documentId}/share/permission`, { permission });
     },
-    onSuccess: invalidateAll,
+    ...optimistic<SharingShareSettings, 'viewer' | 'editor'>(shareKey, (old, permission) => ({
+      ...old,
+      share_permission: permission,
+    })),
   });
 
   const grantAccess = useMutation({
@@ -92,6 +136,8 @@ export const useDocumentSharing = (
         permission_level: permissionLevel,
       });
     },
+    onMutate: () => setError(null),
+    onError: fail,
     onSuccess: invalidateAll,
   });
 
@@ -101,19 +147,25 @@ export const useDocumentSharing = (
       permissionLevel,
     }: {
       userId: string;
-      permissionLevel: string;
+      permissionLevel: 'viewer' | 'editor';
     }) => {
       await apiClient.put(`/docs/${documentId}/permissions/${userId}`, {
         permission_level: permissionLevel,
       });
     },
-    onSuccess: invalidateAll,
+    ...optimistic<SharingCollaborator[], { userId: string; permissionLevel: 'viewer' | 'editor' }>(
+      permKey,
+      (old, { userId, permissionLevel }) =>
+        old.map((c) => (c.user_id === userId ? { ...c, permission_level: permissionLevel } : c))
+    ),
   });
 
   const revokeAccess = useMutation({
     mutationFn: async (userId: string) => {
       await apiClient.delete(`/docs/${documentId}/permissions/${userId}`);
     },
+    onMutate: () => setError(null),
+    onError: fail,
     onSuccess: invalidateAll,
   });
 
@@ -130,7 +182,12 @@ export const useDocumentSharing = (
         permission_level: permissionLevel,
       });
     },
-    onSuccess: invalidateAll,
+    onMutate: () => setError(null),
+    onError: fail,
+    onSuccess: (_data, { groupId }) => {
+      invalidateAll();
+      invalidateProject(groupId);
+    },
   });
 
   const updateGroupPermission = useMutation({
@@ -139,20 +196,30 @@ export const useDocumentSharing = (
       permissionLevel,
     }: {
       groupId: string;
-      permissionLevel: string;
+      permissionLevel: 'viewer' | 'editor';
     }) => {
       await apiClient.put(`/docs/${documentId}/groups/${groupId}`, {
         permission_level: permissionLevel,
       });
     },
-    onSuccess: invalidateAll,
+    ...optimistic<SharingGroupShare[], { groupId: string; permissionLevel: 'viewer' | 'editor' }>(
+      groupsKey,
+      (old, { groupId, permissionLevel }) =>
+        old.map((g) => (g.group_id === groupId ? { ...g, permission_level: permissionLevel } : g))
+    ),
+    onSuccess: (_data, { groupId }) => invalidateProject(groupId),
   });
 
   const unshareFromGroup = useMutation({
     mutationFn: async (groupId: string) => {
       await apiClient.delete(`/docs/${documentId}/groups/${groupId}`);
     },
-    onSuccess: invalidateAll,
+    onMutate: () => setError(null),
+    onError: fail,
+    onSuccess: (_data, groupId) => {
+      invalidateAll();
+      invalidateProject(groupId);
+    },
   });
 
   return {
@@ -161,6 +228,8 @@ export const useDocumentSharing = (
     userGroups: userGroups.data ?? [],
     documentGroups: documentGroups.data ?? [],
     isLoading: collaborators.isLoading || shareSettings.isLoading,
+    /** Satz zum letzten gescheiterten Schritt; null, solange nichts schiefging. */
+    error,
     setShareMode,
     setSharePermission,
     grantAccess,

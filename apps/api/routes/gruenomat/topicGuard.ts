@@ -103,12 +103,17 @@ const LEAKAGE_MARKERS = [
   'ZITATIONS-PROTOKOLL',
   'ANTWORT-STIL',
   '## VERBOTEN',
+  // Chatbot einer Website (services/sites/chatbot/botPrompt.ts).
+  'HINWEISE DER INHABER',
   'systemPromptOverride',
   'handleNotebookStream',
   'user_question>',
   'retrieved_sources>',
   'notebookStreamCore',
 ];
+
+/** Length of the longest marker: text that far behind the end can still turn into one. */
+export const LEAKAGE_MARKER_MAX_LENGTH = Math.max(...LEAKAGE_MARKERS.map((m) => m.length));
 
 /**
  * Check if a generated response contains fragments of the system prompt

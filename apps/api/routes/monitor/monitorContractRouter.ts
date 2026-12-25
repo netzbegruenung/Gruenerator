@@ -9,24 +9,21 @@
  *   - /api/monitor/*          → requireAuth + publicReadLimiter
  *   - /api/internal/monitor/* → requireAdminToken
  */
-import {
-  monitorContract,
-  type MonitorHotTopicAnalysis,
-  type PollData,
-} from '@gruenerator/contracts';
+import { monitorContract, type PollData } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { getBlueskyFeed } from '../../services/monitor/BlueskyFeedService.js';
 import {
   getWhatHappened,
-  getWhatHappenedDaySummary,
   upsertSyncEvents,
 } from '../../services/monitor/ContentSyncEventsService.js';
 import { getEuGreenProfile } from '../../services/monitor/EuGreenProfileService.js';
-import { getHotTopicAnalysis } from '../../services/monitor/HotTopicPipeline.js';
+import { getLandBriefing } from '../../services/monitor/landBriefing.js';
 import { getMeinungsbild } from '../../services/monitor/MeinungsbildService.js';
 import {
   getLatestSnapshot,
   getHistory,
+  getKeywordArticles,
   getTopicArticles,
   searchArticles,
   searchArticlesByKeywords,
@@ -39,12 +36,15 @@ import {
   getEuGreensHistory,
   getPolitProHistory,
   getPolitProPolls,
+  getPollsOverview,
   POLITPRO_PARLIAMENTS,
 } from '../../services/monitor/PolitProService.js';
 import { getStateElections } from '../../services/monitor/StateElectionsService.js';
 import { WATCHER_ENTITIES, getEntity } from '../../services/monitor/watcherEntities.js';
+import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toError } from '../../utils/errors/index.js';
+import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { Application, Response } from 'express';
@@ -53,15 +53,6 @@ const log = createLogger('monitorContractRouter');
 
 function cache(res: Response, value: string): void {
   res.setHeader('Cache-Control', value);
-}
-
-function toBriefingBody(analysis: MonitorHotTopicAnalysis) {
-  return {
-    briefing: analysis.briefing,
-    tweets: analysis.tweets,
-    generatedAt: analysis.generatedAt,
-    citations: analysis.citations,
-  };
 }
 
 const s = initServer();
@@ -117,66 +108,31 @@ export const monitorContractRouter = s.router(monitorContract, {
     }
   },
 
-  keywordInsights: async ({ query, res }) => {
+  keywordArticles: async ({ query, res }) => {
     try {
-      const locale = query.locale ?? 'de';
-      const snapshot = await getLatestSnapshot(locale);
-      if (!snapshot) {
-        return { status: 404 as const, body: { error: 'No monitor data available' } };
-      }
-      const analysis = await getHotTopicAnalysis(locale, snapshot);
-      cache(res, 'private, max-age=1800, stale-while-revalidate=3600');
-      return {
-        status: 200 as const,
-        body: {
-          text: analysis.positionsText,
-          dominantTopic: analysis.dominantTopic,
-          secondaryTopics: analysis.secondaryTopics,
-          citations: analysis.citations,
-          confidence: analysis.confidence,
-          generatedAt: analysis.generatedAt,
-        },
-      };
+      const result = await getKeywordArticles(query.locale ?? 'de');
+      cache(res, 'private, max-age=300, stale-while-revalidate=600');
+      return { status: 200 as const, body: result };
     } catch (error) {
-      log.error(`GET /keyword-insights failed: ${toError(error).message}`);
-      return { status: 500 as const, body: { error: 'Failed to generate keyword insights' } };
-    }
-  },
-
-  briefing: async ({ query, res }) => {
-    try {
-      const locale = query.locale ?? 'de';
-      const snapshot = await getLatestSnapshot(locale);
-      if (!snapshot) {
-        return { status: 404 as const, body: { error: 'No monitor data available' } };
-      }
-      const analysis = await getHotTopicAnalysis(locale, snapshot);
-      cache(res, 'private, max-age=1800, stale-while-revalidate=3600');
-      return { status: 200 as const, body: toBriefingBody(analysis) };
-    } catch (error) {
-      log.error(`GET /briefing failed: ${toError(error).message}`);
-      return { status: 500 as const, body: { error: 'Failed to generate briefing' } };
-    }
-  },
-
-  refreshBriefing: async ({ query }) => {
-    try {
-      const locale = query.locale ?? 'de';
-      const snapshot = await getLatestSnapshot(locale);
-      if (!snapshot) {
-        return { status: 404 as const, body: { error: 'No monitor data available' } };
-      }
-      const analysis = await getHotTopicAnalysis(locale, snapshot, { forceRefresh: true });
-      return { status: 200 as const, body: toBriefingBody(analysis) };
-    } catch (error) {
-      log.error(`POST /briefing/refresh failed: ${toError(error).message}`);
-      return { status: 500 as const, body: { error: 'Failed to regenerate briefing' } };
+      log.error(`GET /keyword-articles failed: ${toError(error).message}`);
+      return { status: 500 as const, body: { error: 'Failed to fetch keyword articles' } };
     }
   },
 
   pollParliaments: async ({ res }) => {
     cache(res, 'private, max-age=86400');
     return { status: 200 as const, body: [...POLITPRO_PARLIAMENTS] };
+  },
+
+  pollsOverview: async ({ query, res }) => {
+    try {
+      const data = await getPollsOverview(query.country ?? 'DE');
+      cache(res, 'private, max-age=21600, stale-while-revalidate=86400');
+      return { status: 200 as const, body: data };
+    } catch (error) {
+      log.error(`GET /polls/overview failed: ${toError(error).message}`);
+      return { status: 500 as const, body: { error: 'Failed to fetch poll overview' } };
+    }
   },
 
   euGreensHistory: async ({ res }) => {
@@ -213,7 +169,7 @@ export const monitorContractRouter = s.router(monitorContract, {
       if (!data) {
         return { status: 503 as const, body: { error: 'EU greens data unavailable' } };
       }
-      cache(res, 'private, max-age=3600, stale-while-revalidate=7200');
+      cache(res, 'private, max-age=21600, stale-while-revalidate=86400');
       return { status: 200 as const, body: data };
     } catch (error) {
       log.error(`GET /polls/eu-greens failed: ${toError(error).message}`);
@@ -284,20 +240,6 @@ export const monitorContractRouter = s.router(monitorContract, {
     }
   },
 
-  whatHappenedSummary: async ({ query, res }) => {
-    try {
-      const result = await getWhatHappenedDaySummary(query.date, query.locale ?? 'de');
-      if (!result) {
-        return { status: 404 as const, body: { error: 'No articles for this date' } };
-      }
-      cache(res, 'private, max-age=600, stale-while-revalidate=1800');
-      return { status: 200 as const, body: result };
-    } catch (error) {
-      log.error(`GET /what-happened/summary failed: ${toError(error).message}`);
-      return { status: 500 as const, body: { error: 'Failed to generate digest' } };
-    }
-  },
-
   whatHappened: async ({ query, res }) => {
     try {
       const result = await getWhatHappened(query);
@@ -306,6 +248,28 @@ export const monitorContractRouter = s.router(monitorContract, {
     } catch (error) {
       log.error(`GET /what-happened failed: ${toError(error).message}`);
       return { status: 500 as const, body: { error: 'Failed to fetch sync articles' } };
+    }
+  },
+
+  bluesky: async ({ query, res }) => {
+    try {
+      const posts = await getBlueskyFeed(query.locale ?? 'de');
+      cache(res, 'private, max-age=300');
+      return { status: 200 as const, body: posts };
+    } catch (error) {
+      log.error(`GET /bluesky failed: ${toError(error).message}`);
+      return { status: 502 as const, body: { error: 'Bluesky-Beiträge nicht erreichbar' } };
+    }
+  },
+
+  landBriefing: async ({ params, res }) => {
+    try {
+      const body = await getLandBriefing(params.land);
+      cache(res, 'private, max-age=300, stale-while-revalidate=600');
+      return { status: 200 as const, body };
+    } catch (error) {
+      log.error(`GET /land/:land failed: ${toError(error).message}`);
+      return { status: 500 as const, body: { error: 'Land-Briefing konnte nicht geladen werden' } };
     }
   },
 
@@ -378,9 +342,13 @@ export const monitorContractRouter = s.router(monitorContract, {
     }
   },
 
-  refresh: async () => {
+  refresh: async ({ req }) => {
     try {
-      log.info('Monitor refresh triggered by user');
+      const user = getAuthedUser(req);
+      if (!(await requireInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { error: 'Forbidden' } };
+      }
+      log.info('Monitor refresh triggered by instance admin');
       const snapshot = await refreshMonitor();
       return {
         status: 200 as const,

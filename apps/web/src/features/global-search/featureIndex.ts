@@ -6,11 +6,18 @@
  * Ordered so the curated tool catalog (with synonyms) wins the dedup over the
  * plainer nav-derived entries pointing at the same path.
  */
-import { getAgentSlug, getVisibleSystemAgentsForLocale } from '@gruenerator/shared/agents';
+import {
+  getAgentSlug,
+  getVisibleSystemAgentsForLocale,
+  isAdminVisibleAgent,
+} from '@gruenerator/shared/agents';
 import { foldUmlauts } from '@gruenerator/shared/utils';
 
 import { getDirectMenuItems, getFooterLinks } from '../../components/layout/Header/menuData';
+import { isAdminOnlyPath } from '../../config/adminToolsGate';
+import { CURRENT_INSTANCE } from '../../config/instance';
 import FAVOURITE_ITEMS from '../../config/sidebarFavouritesConfig';
+import { isSitesPath } from '../../config/sitesGate';
 
 import { getToolCatalog } from './toolCatalog';
 
@@ -43,6 +50,11 @@ export interface BuildFeatureIndexArgs {
   isAustrian: boolean;
   locale: string;
   userAgents: Agent[];
+  /** Vom Admin ausgeblendete System-Agenten. Weglassen = nichts ausgeblendet. */
+  hiddenAgentIdentifiers?: readonly string[];
+  /** Tools in `adminToolsGate` are instance-admin only for now; omitted = hidden. */
+  canSeeAdminTools?: boolean;
+  canSeeSites?: boolean;
 }
 
 interface FeatureSource {
@@ -58,11 +70,16 @@ export function buildFeatureIndex({
   isAustrian,
   locale,
   userAgents,
+  hiddenAgentIdentifiers = [],
+  canSeeAdminTools = false,
+  canSeeSites = false,
 }: BuildFeatureIndexArgs): FeatureHit[] {
   const hits: FeatureHit[] = [];
   const seen = new Set<string>();
 
   const push = (source: FeatureSource) => {
+    if (!canSeeAdminTools && isAdminOnlyPath(source.path)) return;
+    if (!canSeeSites && isSitesPath(source.path)) return;
     const key = `${source.id}:${source.path}`;
     if (seen.has(key)) return;
     seen.add(key);
@@ -82,7 +99,7 @@ export function buildFeatureIndex({
     push(tool);
   }
 
-  for (const item of Object.values(getDirectMenuItems({ isAustrian }))) {
+  for (const item of Object.values(getDirectMenuItems({ isAustrian, canSeeSites }))) {
     if (!item.path) continue;
     push({
       id: item.id,
@@ -107,7 +124,8 @@ export function buildFeatureIndex({
     });
   }
 
-  for (const agent of getVisibleSystemAgentsForLocale(locale)) {
+  for (const agent of getVisibleSystemAgentsForLocale(locale, CURRENT_INSTANCE)) {
+    if (!isAdminVisibleAgent(agent.identifier, hiddenAgentIdentifiers)) continue;
     push({
       id: `agent-${agent.identifier}`,
       title: agent.title,

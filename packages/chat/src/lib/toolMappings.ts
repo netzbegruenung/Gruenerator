@@ -25,12 +25,13 @@ import { intentToolNames } from '@gruenerator/shared/chat-intents';
  */
 export const INTENT_TO_TOOL: Record<string, string> = intentToolNames().ui;
 
-/** System MCP source prefixes → display names (mirrors apps/api systemMcpServers). */
+/** System MCP source prefixes → display names (mirrors apps/api connectorAdapters). */
 const SYSTEM_TOOL_PREFIXES: Record<string, string> = {
   bahn: 'Deutsche Bahn',
   wetter: 'Wetter (DWD)',
   news: 'tagesschau',
   hotel: 'trivago',
+  rateo: 'Rateo',
 };
 
 /**
@@ -42,7 +43,10 @@ const SYSTEM_TOOL_PREFIXES: Record<string, string> = {
  * serverName). Internal tools pass through unchanged.
  */
 export function formatNamespacedToolLabel(toolName: string, serverName?: string): string {
-  const match = /^s\d+__(.+)$/.exec(toolName);
+  // `m<serverKey>__` ist die heutige Form (serverKey = die ersten 8 Zeichen der
+  // mcp_servers.id, also Hex); `s<idx>__` war die frühere und steht noch in
+  // älteren Threads.
+  const match = /^(?:s\d+|m[0-9a-f]{4,8})__(.+)$/.exec(toolName);
   if (match) return serverName ? `${serverName} · ${match[1]}` : (match[1] ?? toolName);
   const system = /^([a-z]+)__(.+)$/.exec(toolName);
   const systemName = system?.[1] ? SYSTEM_TOOL_PREFIXES[system[1]] : undefined;
@@ -58,10 +62,27 @@ const TOOL_COUNT_LABELS: Record<string, readonly [singular: string, plural: stri
   scrape_url: ['Webseite gelesen', 'Webseiten gelesen'],
   sharepic: ['Sharepic', 'Sharepics'],
   generate_image: ['Bild', 'Bilder'],
+  edit_image: ['Bildbearbeitung', 'Bildbearbeitungen'],
   create_presentation: ['Präsentation', 'Präsentationen'],
   create_sheet: ['Tabelle', 'Tabellen'],
   create_document: ['Dokument', 'Dokumente'],
   save_as_doc: ['Dokument', 'Dokumente'],
+  rezept_laden: ['Rezept geladen', 'Rezepte geladen'],
+  methode_laden: ['Methode geladen', 'Methoden geladen'],
+  text_uebersetzen: ['Übersetzung', 'Übersetzungen'],
+  create_pdf: ['PDF', 'PDFs'],
+  create_explainable: ['Explainable', 'Explainables'],
+  create_board: ['Board', 'Boards'],
+  umfragen: ['Umfrage', 'Umfragen'],
+  memory: ['Erinnerung', 'Erinnerungen'],
+  notebooks: ['Notebook-Zugriff', 'Notebook-Zugriffe'],
+  notebook_quellen: ['Quellen-Zugriff', 'Quellen-Zugriffe'],
+  groups: ['Projekt-Zugriff', 'Projekt-Zugriffe'],
+  recurring_tasks: ['Aufgaben-Zugriff', 'Aufgaben-Zugriffe'],
+  user_agents: ['Agenten-Zugriff', 'Agenten-Zugriffe'],
+  recipes: ['Rezept-Zugriff', 'Rezept-Zugriffe'],
+  vertonen: ['Vertonung', 'Vertonungen'],
+  rechnen: ['Berechnung', 'Berechnungen'],
 };
 
 /**
@@ -104,6 +125,7 @@ export const DEEP_TOOL_MAP: Record<string, string> = {
  */
 export const ARTIFACT_STAGE_INTENTS: ReadonlySet<string> = new Set([
   'create_pdf',
+  'create_explainable',
   'create_presentation',
   'create_sheet',
   'create_board',
@@ -120,6 +142,7 @@ export const ARTIFACT_STAGE_INTENTS: ReadonlySet<string> = new Set([
  */
 export const ARTIFACT_TOOL_NAMES: ReadonlySet<string> = new Set([
   'create_pdf',
+  'create_explainable',
   'create_presentation',
   'create_sheet',
   'create_document',

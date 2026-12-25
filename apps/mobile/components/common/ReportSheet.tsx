@@ -1,0 +1,195 @@
+import { type ContentReportReason } from '@gruenerator/contracts';
+import {
+  CONTENT_REPORT_REASON_LABELS as REASON_LABELS,
+  CONTENT_REPORT_REASONS as REASONS,
+} from '@gruenerator/shared/utils';
+import { useState } from 'react';
+import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+
+import { useTheme } from '../../hooks/useTheme';
+import { BODY_FONT, HEADING_FONT_BOLD, borderRadius, colors, spacing } from '../../theme';
+
+import { BottomSheet } from './BottomSheet';
+import { submitReport, type ReportTarget } from './submitReport';
+
+export type { ReportTarget };
+
+interface ReportSheetProps {
+  /** null = geschlossen. */
+  target: ReportTarget | null;
+  onClose: () => void;
+  /** After the report went through — e.g. to drop an item auto-hidden by it. */
+  onReported?: () => void;
+}
+
+export function ReportSheet({ target, onClose, onReported }: ReportSheetProps) {
+  return (
+    <BottomSheet visible={!!target} onClose={onClose} padded keyboardAvoiding>
+      {target ? (
+        <ReportForm target={target} onClose={onClose} onReported={onReported ?? null} />
+      ) : null}
+    </BottomSheet>
+  );
+}
+
+/** Mounted only while the sheet is open, so every report starts with a clean form. */
+function ReportForm({
+  target,
+  onClose,
+  onReported,
+}: {
+  target: ReportTarget;
+  onClose: () => void;
+  onReported: (() => void) | null;
+}) {
+  const theme = useTheme();
+  const [reason, setReason] = useState<ContentReportReason | null>(null);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [done, setDone] = useState(false);
+
+  const submit = async () => {
+    if (!reason || busy) return;
+    setBusy(true);
+    setError(null);
+    const outcome = await submitReport(target, reason, note);
+    setBusy(false);
+    if (outcome === 'done') {
+      setDone(true);
+      onReported?.();
+    } else setError(outcome);
+  };
+
+  return (
+    <View style={styles.root}>
+      <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+        Inhalt melden
+      </Text>
+      {done ? (
+        <>
+          <Text style={[styles.text, { color: theme.text }]} accessibilityRole="alert">
+            Danke, wir sehen uns das an.
+          </Text>
+          <Pressable
+            onPress={onClose}
+            accessibilityRole="button"
+            accessibilityLabel="Schließen"
+            style={styles.button}
+          >
+            <Text style={styles.buttonText}>Schließen</Text>
+          </Pressable>
+        </>
+      ) : (
+        <>
+          {target.kind === 'chat_message' ? (
+            <Text style={[styles.text, { color: theme.textSecondary }]}>
+              Der Text der Antwort wird mit der Meldung übermittelt.
+            </Text>
+          ) : null}
+          <View accessibilityRole="radiogroup" style={styles.reasons}>
+            {REASONS.map((r) => {
+              const selected = reason === r;
+              return (
+                <Pressable
+                  key={r}
+                  onPress={() => setReason(r)}
+                  disabled={busy}
+                  accessibilityRole="radio"
+                  accessibilityLabel={REASON_LABELS[r]}
+                  accessibilityState={{ selected, checked: selected, disabled: busy }}
+                  style={[
+                    styles.reason,
+                    { borderColor: selected ? colors.primary[600] : theme.border },
+                  ]}
+                >
+                  <View
+                    style={[
+                      styles.radio,
+                      { borderColor: selected ? colors.primary[600] : theme.textSecondary },
+                    ]}
+                  >
+                    {selected ? <View style={styles.radioDot} /> : null}
+                  </View>
+                  <Text style={[styles.text, { color: theme.text }]}>{REASON_LABELS[r]}</Text>
+                </Pressable>
+              );
+            })}
+          </View>
+          <TextInput
+            value={note}
+            onChangeText={setNote}
+            editable={!busy}
+            multiline
+            maxLength={2000}
+            placeholder="Anmerkung (optional)"
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel="Anmerkung (optional)"
+            style={[styles.input, { color: theme.text, borderColor: theme.border }]}
+          />
+          {error ? (
+            <Text style={[styles.text, { color: colors.error[600] }]} accessibilityRole="alert">
+              {error}
+            </Text>
+          ) : null}
+          <Pressable
+            onPress={() => void submit()}
+            disabled={!reason || busy}
+            accessibilityRole="button"
+            accessibilityLabel="Melden"
+            accessibilityState={{ disabled: !reason || busy, busy }}
+            style={[styles.button, { opacity: reason || busy ? 1 : 0.4 }]}
+          >
+            {busy ? (
+              <ActivityIndicator color={colors.white} />
+            ) : (
+              <Text style={styles.buttonText}>Melden</Text>
+            )}
+          </Pressable>
+        </>
+      )}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  root: { gap: spacing.small, paddingTop: spacing.xsmall },
+  title: { fontFamily: HEADING_FONT_BOLD, fontSize: 18 },
+  text: { fontFamily: BODY_FONT, fontSize: 15, lineHeight: 21, flexShrink: 1 },
+  reasons: { gap: spacing.xsmall },
+  reason: {
+    minHeight: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.small,
+    paddingHorizontal: spacing.small,
+    borderWidth: 1,
+    borderRadius: borderRadius.medium,
+  },
+  radio: {
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    borderWidth: 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary[600] },
+  input: {
+    minHeight: 72,
+    borderWidth: 1,
+    borderRadius: borderRadius.medium,
+    padding: spacing.small,
+    fontFamily: BODY_FONT,
+    fontSize: 15,
+    textAlignVertical: 'top',
+  },
+  button: {
+    minHeight: 48,
+    borderRadius: borderRadius.medium,
+    backgroundColor: colors.primary[600],
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  buttonText: { fontFamily: BODY_FONT, fontSize: 16, fontWeight: '700', color: colors.white },
+});

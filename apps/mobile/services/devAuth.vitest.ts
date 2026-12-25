@@ -4,9 +4,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 // at this very file, so it is the same module instance the code under test sees —
 // but tsc resolves a bare 'react-native' to the real types, where a partial
 // `constants` object does not typecheck.
+import { nativeModules } from '../test/stubs/expo';
 import { Platform } from '../test/stubs/react-native';
 
-import { DEV_AUTH_BYPASS, isEmulator } from './devAuth';
+import { DEV_AUTH_BYPASS, DEV_BYPASS_USER, devBypassHeaders, isEmulator } from './devAuth';
 
 /**
  * The dev login bypass must never run anywhere but a throwaway emulator. Two
@@ -28,6 +29,7 @@ function standOn(fingerprint: string, model: string, brand: string, os = 'androi
 afterEach(() => {
   Platform.OS = 'android';
   Platform.constants = {};
+  delete nativeModules.ExpoDevice;
 });
 
 describe('isEmulator', () => {
@@ -60,7 +62,21 @@ describe('isEmulator', () => {
     expect(isEmulator()).toBe(false);
   });
 
-  it('is false on iOS — RN exposes no simulator marker, so we do not guess', () => {
+  it('recognises the iOS simulator through expo-device', () => {
+    standOn('', '', '', 'ios');
+    nativeModules.ExpoDevice = { isDevice: false };
+    expect(isEmulator()).toBe(true);
+  });
+
+  it('does not mistake a real iPhone for one', () => {
+    standOn('', '', '', 'ios');
+    nativeModules.ExpoDevice = { isDevice: true };
+    expect(isEmulator()).toBe(false);
+  });
+
+  it('treats an iOS binary without expo-device as real hardware', () => {
+    // Every binary up to 1.7.6 lacks the module; an OTA update must not crash
+    // there, nor guess. Android fingerprints do not count on iOS either.
     standOn(EMULATOR, 'sdk_gphone64_arm64', 'google', 'ios');
     expect(isEmulator()).toBe(false);
   });
@@ -73,5 +89,18 @@ describe('DEV_AUTH_BYPASS', () => {
     // asserts the shipped value — the gate that survives a stray .env on a build
     // machine.
     expect(DEV_AUTH_BYPASS).toBe(false);
+  });
+
+  it('sends no bypass header in a release bundle, even with a token set', () => {
+    process.env.EXPO_PUBLIC_DEV_AUTH_BYPASS_TOKEN = 'leaked-token';
+    expect(devBypassHeaders()).toEqual({});
+  });
+});
+
+describe('DEV_BYPASS_USER', () => {
+  it('arrives already consented, so the bypass is not stuck behind AiConsentGate', () => {
+    // Granting consent writes through the backend, which does not know this
+    // synthetic user — without a timestamp the modal gate cannot be passed (#3466).
+    expect(DEV_BYPASS_USER.ai_consent_at).toEqual(expect.any(String));
   });
 });

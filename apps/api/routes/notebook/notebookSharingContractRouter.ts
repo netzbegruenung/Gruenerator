@@ -15,6 +15,13 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { listShareTargetGroups } from '../../services/groups/groupMembership.js';
+import {
+  addGroupShare,
+  GroupShareForbiddenError,
+  removeGroupShare,
+} from '../../services/groups/groupShareWriter.js';
+import { applyNotebookVisibility } from '../../services/notebook/notebookVisibility.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -34,13 +41,6 @@ function getUserId(req: Request): string {
   return user.id;
 }
 
-interface UserGroupRow {
-  id: string;
-  name: string;
-  role: string;
-  [key: string]: unknown;
-}
-
 interface GroupShareJoinRow {
   group_id: string;
   group_name: string;
@@ -48,35 +48,26 @@ interface GroupShareJoinRow {
   [key: string]: unknown;
 }
 
-interface MembershipRow {
-  user_id: string;
-  [key: string]: unknown;
-}
-
-interface ExistingShareRow {
-  id: string;
-  [key: string]: unknown;
-}
-
 const s = initServer();
+
+/**
+ * Die Regeln (Owner-Gate, Abstufung löscht die Listung, Listung braucht
+ * 'authenticated' + public_ownership) leben in `notebookVisibility.ts`, weil
+ * die Chat-Karte dieselben braucht. Hier bleibt nur die Übersetzung in die
+ * Statuscodes des Contracts.
+ */
+function visibilityFailure<S extends 400 | 403 | 404>(failed: {
+  status: S;
+  error: string;
+}): { status: S; body: { error: string } } {
+  return { status: failed.status, body: { error: failed.error } };
+}
 
 export const notebookSharingContractRouter = s.router(notebookSharingContract, {
   listMyGroups: async (args) => {
     try {
       const userId = getUserId(args.req);
-      const postgres = getPostgresInstance();
-      const groups = (await postgres.query(
-        `SELECT g.id, g.name, gm.role
-           FROM groups g
-           INNER JOIN group_memberships gm ON gm.group_id = g.id
-           WHERE gm.user_id = $1
-           ORDER BY g.name ASC`,
-        [userId]
-      )) as UserGroupRow[];
-      return {
-        status: 200 as const,
-        body: groups.map((g) => ({ id: g.id, name: g.name, role: g.role })),
-      };
+      return { status: 200 as const, body: await listShareTargetGroups(userId) };
     } catch (error) {
       log.error('[notebookSharingContract.listMyGroups] Error:', error);
       return { status: 500 as const, body: { error: 'Failed to fetch user groups' } };
@@ -116,29 +107,14 @@ export const notebookSharingContractRouter = s.router(notebookSharingContract, {
   setShareMode: async (args) => {
     try {
       const userId = getUserId(args.req);
-      const collection = await notebookHelper.getNotebookCollection(args.params.id);
-      if (!collection) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
-      if (collection.user_id !== userId) {
-        return { status: 403 as const, body: { error: 'Nur Eigentümer*in erlaubt' } };
-      }
-      // Invariant: Von-der-Basis discovery only makes sense atop
-      // share_mode='authenticated'. Stepping down to 'private'/'groups'
-      // clears the discovery flag so the listing query and the access
-      // check stay in lockstep (the original orphan-listing bug).
-      const updates: {
-        share_mode: typeof args.body.mode;
-        is_public?: boolean;
-        public_ownership?: null;
-      } = {
+      const applied = await applyNotebookVisibility(args.params.id, userId, {
         share_mode: args.body.mode,
-      };
-      if (args.body.mode !== 'authenticated' && collection.is_public === true) {
-        updates.is_public = false;
-        updates.public_ownership = null;
+      });
+      if (!applied.ok) {
+        // Ein 400 entsteht nur aus `is_public`; dieser Contract kennt ihn nicht.
+        if (applied.status === 400) throw new Error(applied.error);
+        return visibilityFailure(applied);
       }
-      await notebookHelper.updateNotebookCollection(args.params.id, updates);
       return {
         status: 200 as const,
         body: { success: true, message: 'Sichtbarkeit aktualisiert' },
@@ -152,40 +128,17 @@ export const notebookSharingContractRouter = s.router(notebookSharingContract, {
   setIsPublic: async (args) => {
     try {
       const userId = getUserId(args.req);
-      const collection = await notebookHelper.getNotebookCollection(args.params.id);
-      if (!collection) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
-      if (collection.user_id !== userId) {
-        return { status: 403 as const, body: { error: 'Nur Eigentümer*in erlaubt' } };
-      }
       const { is_public, public_ownership } = args.body;
-      if (is_public) {
-        if (!public_ownership) {
-          return {
-            status: 400 as const,
-            body: { error: 'Bitte bestätige die Quelle der Inhalte (Eigentum oder öffentlich).' },
-          };
-        }
-        if (collection.share_mode !== 'authenticated') {
-          return {
-            status: 400 as const,
-            body: {
-              error:
-                'Bitte zuerst Sichtbarkeit auf „Mit Anmeldung" setzen, dann auf Von der Basis listen.',
-            },
-          };
-        }
-      }
-      await notebookHelper.updateNotebookCollection(args.params.id, {
+      const applied = await applyNotebookVisibility(args.params.id, userId, {
         is_public,
-        public_ownership: is_public ? public_ownership : null,
+        public_ownership: public_ownership ?? null,
       });
+      if (!applied.ok) return visibilityFailure(applied);
       return {
         status: 200 as const,
         body: {
           success: true,
-          message: is_public ? 'Notebook auf Von der Basis gelistet' : 'Listung entfernt',
+          message: is_public ? 'Notebook auf „Öffentlich" gelistet' : 'Listung entfernt',
         },
       };
     } catch (error) {
@@ -197,16 +150,14 @@ export const notebookSharingContractRouter = s.router(notebookSharingContract, {
   setEditPolicy: async (args) => {
     try {
       const userId = getUserId(args.req);
-      const collection = await notebookHelper.getNotebookCollection(args.params.id);
-      if (!collection) {
-        return { status: 404 as const, body: { error: 'Notebook nicht gefunden' } };
-      }
-      if (collection.user_id !== userId) {
-        return { status: 403 as const, body: { error: 'Nur Eigentümer*in erlaubt' } };
-      }
-      await notebookHelper.updateNotebookCollection(args.params.id, {
+      const applied = await applyNotebookVisibility(args.params.id, userId, {
         edit_policy: args.body.policy,
       });
+      if (!applied.ok) {
+        // Ein 400 entsteht nur aus `is_public`; dieser Contract kennt ihn nicht.
+        if (applied.status === 400) throw new Error(applied.error);
+        return visibilityFailure(applied);
+      }
       return {
         status: 200 as const,
         body: { success: true, message: 'Bearbeitungsrechte aktualisiert' },
@@ -254,7 +205,7 @@ export const notebookSharingContractRouter = s.router(notebookSharingContract, {
       const shares = (await postgres.query(
         `SELECT gcs.group_id, g.name AS group_name, gcs.shared_at
            FROM group_content_shares gcs
-           INNER JOIN groups g ON g.id = gcs.group_id
+           INNER JOIN groups g ON g.id = gcs.group_id AND g.deleted_at IS NULL
            WHERE gcs.content_type = 'notebook_collections' AND gcs.content_id = $1
            ORDER BY gcs.shared_at DESC`,
         [args.params.id]
@@ -287,54 +238,39 @@ export const notebookSharingContractRouter = s.router(notebookSharingContract, {
       if (collection.user_id !== userId) {
         return {
           status: 403 as const,
-          body: { error: 'Nur Eigentümer*in kann Gruppen hinzufügen' },
+          body: { error: 'Nur wem das Notebook gehört, kann es in Projekte teilen.' },
         };
       }
 
-      // checkNotebookAccess gates group reads on share_mode='groups'. The share
-      // modal sets it before reaching here, but enforce it server-side too so
-      // the invariant holds regardless of the caller (mirrors the generic
-      // groups.shareContent path). 'authenticated' is left alone — members
-      // already have read access and demoting would narrow visibility.
-      if (collection.share_mode !== 'groups' && collection.share_mode !== 'authenticated') {
-        await notebookHelper.updateNotebookCollection(notebookId, { share_mode: 'groups' });
-      }
-
-      const postgres = getPostgresInstance();
-      const membership = (await postgres.query(
-        'SELECT user_id FROM group_memberships WHERE group_id = $1 AND user_id = $2',
-        [group_id, userId]
-      )) as MembershipRow[];
-      if (membership.length === 0) {
+      // checkNotebookAccess gates group reads on share_mode='groups'; the writer
+      // promotes a private notebook — only after the project gate, so a foreign
+      // group id no longer flips the owner's visibility.
+      let created: boolean;
+      try {
+        ({ created } = await addGroupShare({
+          userId,
+          groupId: group_id,
+          contentType: 'notebook_collections',
+          contentId: notebookId,
+          permissions: { read: true, write: false },
+        }));
+      } catch (error) {
+        if (!(error instanceof GroupShareForbiddenError)) throw error;
         return {
           status: 403 as const,
-          body: { error: 'Du musst Mitglied der Gruppe sein, um zu teilen' },
+          body: { error: 'Du kannst in diesem Projekt nichts teilen.' },
         };
       }
-
-      const existing = (await postgres.query(
-        `SELECT id FROM group_content_shares
-           WHERE content_type = 'notebook_collections' AND content_id = $1 AND group_id = $2`,
-        [notebookId, group_id]
-      )) as ExistingShareRow[];
-      if (existing.length > 0) {
+      if (!created) {
         return {
           status: 409 as const,
-          body: { error: 'Notebook ist bereits mit dieser Gruppe geteilt' },
+          body: { error: 'Das Notebook liegt schon in diesem Projekt.' },
         };
       }
-
-      const permissions = { read: true, write: false };
-      await postgres.query(
-        `INSERT INTO group_content_shares
-            (content_type, content_id, group_id, shared_by_user_id, permissions)
-          VALUES ('notebook_collections', $1, $2, $3, $4)`,
-        [notebookId, group_id, userId, JSON.stringify(permissions)]
-      );
 
       return {
         status: 201 as const,
-        body: { success: true, message: 'Notebook mit Gruppe geteilt' },
+        body: { success: true, message: 'Notebook mit Projekt geteilt' },
       };
     } catch (error) {
       log.error('[notebookSharingContract.addGroupShare] Error:', error);
@@ -355,14 +291,12 @@ export const notebookSharingContractRouter = s.router(notebookSharingContract, {
           body: { error: 'Nur Eigentümer*in kann Freigaben entfernen' },
         };
       }
-      const postgres = getPostgresInstance();
-      const result = (await postgres.query(
-        `DELETE FROM group_content_shares
-           WHERE content_type = 'notebook_collections' AND content_id = $1 AND group_id = $2
-           RETURNING id`,
-        [args.params.id, args.params.groupId]
-      )) as ExistingShareRow[];
-      if (result.length === 0) {
+      const removed = await removeGroupShare({
+        groupId: args.params.groupId,
+        contentType: 'notebook_collections',
+        contentId: args.params.id,
+      });
+      if (!removed) {
         return { status: 404 as const, body: { error: 'Freigabe nicht gefunden' } };
       }
       return { status: 200 as const, body: { success: true, message: 'Freigabe entfernt' } };

@@ -14,7 +14,22 @@ export interface ChunkMetadata {
   quality_score?: number | undefined;
   chapterTitle?: string | undefined;
   sectionTitle?: string | undefined;
+  /**
+   * `'text'` oder `'table'` auf dem Struktur-Pfad. Der tote hierarchische
+   * Chunker schreibt in dasselbe Feld sechs andere Werte
+   * (`detectChunkType`, structureAwareChunking.ts:275) — deshalb bleibt der
+   * Typ breit; die Verengung auf zwei Werte passiert in `structurePayload`.
+   */
   chunkType?: string | undefined;
+  /** Überschriftenpfad des Abschnitts, z. B. `['Kapitel 3', '3.1 Förderung']`. */
+  headingPath?: string[] | null | undefined;
+  /** Letztes Element von `headingPath`, denormalisiert für Anzeige und Filter. */
+  heading?: string | null | undefined;
+  /**
+   * Laufende Nummer des Abschnitts je Seite — `chunkStructured` läuft je
+   * Seitenmarker, der Zähler beginnt auf jeder Seite neu.
+   */
+  sectionIndex?: number | null | undefined;
   isCompleteSentence?: boolean | undefined;
   hasOverlap?: boolean | undefined;
   prevChunkId?: string | undefined;
@@ -55,15 +70,6 @@ export interface SentenceSegment {
 }
 
 /**
- * Text window for sliding window chunking
- */
-export interface TextWindow {
-  text: string;
-  start: number;
-  end: number;
-}
-
-/**
  * Page marker information
  */
 export interface PageMarker {
@@ -93,8 +99,6 @@ export interface PageWithText {
  * Chunking options
  */
 export interface ChunkingOptions {
-  maxTokens?: number | undefined;
-  overlapTokens?: number | undefined;
   chunkSize?: number | undefined;
   chunkOverlap?: number | undefined;
   preserveSentences?: boolean | undefined;
@@ -103,39 +107,11 @@ export interface ChunkingOptions {
 }
 
 /**
- * LangChain chunker options
+ * Paragraph chunker options
  */
-export interface LangChainChunkerOptions {
+export interface ParagraphChunkerOptions {
   chunkSize?: number | undefined;
   chunkOverlap?: number | undefined;
-}
-
-/**
- * Semantic boundary from structure detector
- */
-export interface SemanticBoundary {
-  position: number;
-  type: string;
-  level: number;
-  title?: string | undefined;
-  importance?: number | undefined;
-}
-
-/**
- * Document structure from structure detector
- */
-export interface DocumentStructure {
-  chapters: SemanticBoundary[];
-  sections: SemanticBoundary[];
-  lists: SemanticBoundary[];
-  tables: SemanticBoundary[];
-  hierarchy: SemanticBoundary[];
-  metadata: {
-    documentType: string;
-    hasChapters: boolean;
-    hasSections: boolean;
-    complexity: number;
-  };
 }
 
 /**

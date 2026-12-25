@@ -25,6 +25,12 @@ import {
   listMyLikedCollectionsResponseSchema,
   resolveCollectionResponseSchema,
   getCollectionResponseSchema,
+  reindexDocumentResponseSchema,
+  addDocumentsBodySchema,
+  addDocumentsResponseSchema,
+  attachWolkeBodySchema,
+  attachWolkeResponseSchema,
+  notebookSourcePrioritySchema,
 } from '../schemas/notebookCollections.js';
 
 const c = initContract();
@@ -68,6 +74,7 @@ export const notebookCollectionsContract = c.router(
         200: collectionsListResponseSchema,
         401: notebookErrorResponseSchema,
         500: notebookErrorResponseSchema,
+        503: notebookErrorResponseSchema,
       },
       summary: 'List user notebook collections',
     },
@@ -75,7 +82,7 @@ export const notebookCollectionsContract = c.router(
     /**
      * GET /api/auth/notebook-collections/public
      * List all notebook collections marked is_public=true across all users.
-     * Powers the "Von der Basis" section on /notebooks.
+     * Powers the „Öffentlich" section on /notebooks.
      */
     listPublicCollections: {
       method: 'GET',
@@ -86,6 +93,22 @@ export const notebookCollectionsContract = c.router(
         500: notebookErrorResponseSchema,
       },
       summary: 'List publicly published notebook collections',
+    },
+
+    /**
+     * GET /api/auth/notebook-collections/shared
+     * Notebooks others shared into a Projekt the caller is a member of.
+     * Powers the „Mit dir geteilt" section on /wissen and the chat mention picker.
+     */
+    listSharedCollections: {
+      method: 'GET',
+      path: '/api/auth/notebook-collections/shared',
+      responses: {
+        200: collectionsListResponseSchema,
+        401: notebookErrorResponseSchema,
+        500: notebookErrorResponseSchema,
+      },
+      summary: 'List notebook collections shared with the caller via groups',
     },
 
     /**
@@ -223,6 +246,88 @@ export const notebookCollectionsContract = c.router(
         500: notebookErrorResponseSchema,
       },
       summary: 'Remove a document from a notebook collection',
+    },
+
+    /**
+     * PUT /api/auth/notebook-collections/:id/documents/:documentId/priority
+     * Set how authoritative a source is in this notebook (Hoch/Normal/Niedrig).
+     */
+    setDocumentPriority: {
+      method: 'PUT',
+      path: '/api/auth/notebook-collections/:id/documents/:documentId/priority',
+      pathParams: z.object({ id: z.string(), documentId: z.string() }),
+      body: z.object({ priority: notebookSourcePrioritySchema }),
+      responses: {
+        200: simpleSuccessMessageSchema,
+        401: notebookErrorResponseSchema,
+        403: notebookErrorResponseSchema,
+        404: notebookErrorResponseSchema,
+        500: notebookErrorResponseSchema,
+      },
+      summary: 'Set the priority of a document within a notebook collection',
+    },
+
+    /**
+     * POST /api/auth/notebook-collections/:id/documents
+     * Append documents to a collection without replacing the existing set.
+     */
+    addDocuments: {
+      method: 'POST',
+      path: '/api/auth/notebook-collections/:id/documents',
+      pathParams: z.object({ id: z.string() }),
+      body: addDocumentsBodySchema,
+      responses: {
+        200: addDocumentsResponseSchema,
+        400: notebookErrorResponseSchema,
+        401: notebookErrorResponseSchema,
+        403: notebookErrorResponseSchema,
+        404: notebookErrorResponseSchema,
+        500: notebookErrorResponseSchema,
+      },
+      summary: 'Append documents to a notebook collection',
+    },
+
+    /**
+     * POST /api/auth/notebook-collections/:id/wolke
+     * Attach a Wolke folder by share link (or re-sync an attached one) and
+     * import a capped first batch right away; the rest is queued as pending.
+     */
+    attachWolke: {
+      method: 'POST',
+      path: '/api/auth/notebook-collections/:id/wolke',
+      pathParams: z.object({ id: z.string() }),
+      body: attachWolkeBodySchema,
+      responses: {
+        200: attachWolkeResponseSchema,
+        400: notebookErrorResponseSchema,
+        401: notebookErrorResponseSchema,
+        403: notebookErrorResponseSchema,
+        404: notebookErrorResponseSchema,
+        500: notebookErrorResponseSchema,
+      },
+      summary: 'Attach or re-sync a Wolke folder on a notebook',
+    },
+
+    /**
+     * POST /api/auth/notebook-collections/:id/documents/:documentId/reindex
+     * Re-read one source's original (a Wolke file, or a failed upload
+     * whose file is still on disk) and index it again under the same
+     * document id. 200 with status
+     * `unavailable` when no original is reachable.
+     */
+    reindexDocument: {
+      method: 'POST',
+      path: '/api/auth/notebook-collections/:id/documents/:documentId/reindex',
+      pathParams: z.object({ id: z.string(), documentId: z.string() }),
+      body: c.noBody(),
+      responses: {
+        200: reindexDocumentResponseSchema,
+        401: notebookErrorResponseSchema,
+        403: notebookErrorResponseSchema,
+        404: notebookErrorResponseSchema,
+        500: notebookErrorResponseSchema,
+      },
+      summary: 'Re-index one notebook source from its original',
     },
 
     /**

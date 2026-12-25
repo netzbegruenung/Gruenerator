@@ -8,6 +8,8 @@ import {
 import { getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
 import { Paths, File as ExpoFile, DownloadTask, UploadType } from 'expo-file-system';
 
+import { transferPercent } from '../utils/transferProgress';
+
 import { secureStorage } from './storage';
 
 /**
@@ -85,9 +87,8 @@ export async function uploadVideo(
       'X-Filename': fileName,
     },
     onProgress: ({ bytesSent, totalBytes }) => {
-      if (totalBytes > 0) {
-        onProgress((bytesSent / totalBytes) * 100);
-      }
+      const percent = transferPercent(bytesSent, totalBytes);
+      if (percent !== null) onProgress(percent);
     },
     ...(signal ? { signal } : {}),
   });
@@ -181,9 +182,8 @@ export async function downloadVideo(
       headers: token ? { Authorization: `Bearer ${token}` } : undefined,
       onProgress: onProgress
         ? ({ bytesWritten, totalBytes }) => {
-            if (totalBytes > 0) {
-              onProgress(Math.min(100, Math.round((bytesWritten / totalBytes) * 100)));
-            }
+            const percent = transferPercent(bytesWritten, totalBytes);
+            if (percent !== null) onProgress(Math.round(percent));
           }
         : undefined,
     }
@@ -297,11 +297,19 @@ export async function pollExportProgress(exportToken: string): Promise<ExportPro
  */
 export async function downloadExportedVideo(exportToken: string): Promise<string> {
   const destination = new ExpoFile(Paths.cache, `export_${exportToken}.mp4`);
+  // The native downloader sends no headers of its own, so it arrived at the API
+  // as an anonymous request and got 401 `no_session_cookie` — the export token in
+  // the path is not what the route authenticates on. Mobile authenticates by
+  // bearer token; the upload above already carries it the same way.
+  const token = await secureStorage.getToken();
 
   const file = await ExpoFile.downloadFileAsync(
     `${binaryBaseUrl()}/subtitler/export-download/${exportToken}`,
     destination,
-    { idempotent: true }
+    {
+      idempotent: true,
+      ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+    }
   );
 
   return file.uri;

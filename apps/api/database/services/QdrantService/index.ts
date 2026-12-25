@@ -6,33 +6,28 @@
  */
 
 // Main service class and singleton
-export { QdrantService, getQdrantInstance, default } from './QdrantService.js';
+export {
+  QdrantService,
+  getQdrantInstance,
+  useQdrantConnectOnly,
+  ContentStoreReadOnlyError,
+  default,
+} from './QdrantService.js';
 
 // Types
 export type {
   CollectionNames,
   CollectionKey,
   CollectionStats,
-  QdrantConfig,
-  SearchOptions,
-  SearchResult,
   IndexResult,
   ContentExampleMetadata,
-  SocialMediaMetadata,
-  PointPayload,
-  ScrollResult,
   QdrantFilter,
   FilterCondition,
   ChunkData,
 } from './types.js';
 
 // Connection utilities
-export {
-  createQdrantClient,
-  testConnection,
-  testConnectionWithRetry,
-  checkConnectionHealth,
-} from './connection.js';
+export { createQdrantClient, testConnection } from './connection.js';
 
 // Collection management
 export {
@@ -91,7 +86,6 @@ export {
   getFieldValueCounts,
   getDateRange,
   getAllUrls,
-  deleteByUrl,
   type FieldValueCount,
   type DateRange,
 } from './facets.js';
@@ -105,7 +99,7 @@ export {
 } from './random.js';
 
 // Operations (high-level search algorithms)
-export { QdrantOperations } from './operations/index.js';
+export { QdrantOperations, type QdrantClientResolver } from './operations/index.js';
 
 // Utility functions
 export { stringToNumericId, chunkToNumericId } from './utils.js';

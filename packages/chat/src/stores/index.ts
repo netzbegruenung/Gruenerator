@@ -10,7 +10,7 @@
 // the primitives stay in lazy chunks. Keep this file free of any component or
 // assistant-ui import.
 export { useUserProfileStore, type UserRole } from './userProfileStore';
-export { useAgentStore } from './chatStore';
+export { applyDefaultModel, hasPendingHandoff, useAgentStore } from './chatStore';
 export { setThreadListSlot, useThreadListSlot } from './threadListSlotStore';
 export {
   useChatConfigStore,
@@ -21,3 +21,5 @@ export {
   type RunPythonOptions,
 } from './chatConfigStore';
 export { usePythonFileStore } from './pythonFileStore';
+// Ungesendete Chat-Entwürfe: beim Abmelden leert die Auth-Schicht sie (kein Komponenten-Import).
+export { clearAllDrafts } from '../lib/composerDrafts';

@@ -12,36 +12,12 @@
 export type { ProviderName } from '../ai/providers.js';
 import type { ProviderName } from '../ai/providers.js';
 
-export type ModelName = string;
-
 export interface ProviderOptions {
   provider?: ProviderName | undefined;
-  model?: ModelName | undefined;
+  model?: string | undefined;
   explicitProvider?: ProviderName | undefined;
 }
 
 export interface RequestMetadata {
-  [key: string]: unknown;
-}
-
-export interface ProviderResult {
-  provider: ProviderName;
-  model: ModelName;
-}
-
-export interface FallbackProviderData {
-  type?: string | undefined;
-  options: ProviderOptions;
-  [key: string]: unknown;
-}
-
-export type ProviderExecutor = (
-  providerName: ProviderName,
-  data: FallbackProviderData
-) => Promise<ExecutionResponse>;
-
-export interface ExecutionResponse {
-  content?: unknown | undefined;
-  stop_reason?: string | undefined;
   [key: string]: unknown;
 }

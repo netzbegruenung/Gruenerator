@@ -3,9 +3,10 @@
 // mobile DocPreview so all surfaces show the same legible excerpt instead of a
 // shrunken raw render. We have a real DOM here, so removing the heading node
 // before reading textContent keeps the body from repeating the title.
+import { parseInertHtml } from './parseInertHtml';
+
 export const parseDocPreview = (html: string): { heading: string | null; body: string } => {
-  const tmp = document.createElement('div');
-  tmp.innerHTML = html;
+  const tmp = parseInertHtml(html);
   const norm = (s: string | null | undefined) => (s ?? '').replace(/\s+/g, ' ').trim();
 
   // Prefer a semantic heading (h1–h6). Many docs — notably AI-generated press

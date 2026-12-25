@@ -1,6 +1,20 @@
 import { describe, it, expect, vi } from 'vitest';
 
-import { classifierNode } from './classifierNode.js';
+/**
+ * Der Klassifikator ruft das Modell über `executeProvider` — nicht mehr über
+ * einen `aiClient` im Zustand. Die Attrappe muss deshalb an dieser Tür stehen;
+ * eine im Zustand hinterlegte wäre eine, die nichts abfängt: der echte Provider
+ * würde versucht, am fehlenden API-Key scheitern und die Entscheidung in eine
+ * heuristische Stufe zurückfallen lassen — grün gemeldet, nichts geprüft.
+ *
+ * `keine` heisst bei jedem der kleinen Auflöser „ich entscheide hier nichts".
+ */
+const executeProvider = vi.fn(async (..._args: unknown[]) => ({ content: 'keine' }));
+vi.mock('../../../../services/ai/execution/index.js', () => ({
+  executeProvider: (...args: unknown[]) => executeProvider(...args),
+}));
+
+const { classifierNode } = await import('./classifierNode.js');
 
 import type { ChatGraphState, SearchIntent } from '../types.js';
 
@@ -34,19 +48,12 @@ const STUB_AGENT_CONFIG = {
   isSystemDefault: true,
 };
 
-/** Neutrale Auflöser-Antwort, damit jedes Dokument-Routing unten nur aus den
- *  deterministischen Stufen stammen kann, um die es hier geht. */
-function makeWorkerPool() {
-  return { processRequest: vi.fn(async () => ({ content: 'keine' })) };
-}
-
 function buildState(userMessage: string, overrides: Partial<ChatGraphState> = {}): ChatGraphState {
   return {
     messages: [{ role: 'user' as const, content: userMessage }],
     threadId: 'thread-1',
     agentConfig: STUB_AGENT_CONFIG,
     enabledTools: { search: true, web: true },
-    aiWorkerPool: makeWorkerPool(),
     userLocale: 'de-DE',
     attachmentContext: null,
     imageAttachments: [],
@@ -73,9 +80,12 @@ describe('Tier 2.7 — Folgeauftrag auf das letzte Dokument', () => {
     // The control case. Without it a broken guard would look like a passing
     // suite: everything stands down, nothing routes, all assertions green.
     const result = await classifierNode(
-      buildState('Kürze die Begründung auf die Hälfte', { lastToolContext: AFTER_DOC })
+      buildState('Kürze die Begründung auf die Hälfte', {
+        lastToolContext: AFTER_DOC,
+        lastTurnEditables: ['document'],
+      })
     );
-    expect(result.intent).toBe('modify_doc');
+    expect(result.intent).toBe('agentic');
     expect(result.docMentionIds).toEqual(['doc-1']);
   });
 
@@ -85,7 +95,9 @@ describe('Tier 2.7 — Folgeauftrag auf das letzte Dokument', () => {
       'Überarbeite den Text nur im Chat, nichts speichern',
       'Aktualisiere die Zielgruppe — das Dokument unverändert lassen',
     ]) {
-      const result = await classifierNode(buildState(msg, { lastToolContext: AFTER_DOC }));
+      const result = await classifierNode(
+        buildState(msg, { lastToolContext: AFTER_DOC, lastTurnEditables: ['document'] })
+      );
       expect(result.intent, msg).not.toBe('modify_doc');
     }
   });

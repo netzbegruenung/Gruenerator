@@ -8,6 +8,13 @@
  * reachable from the chat at all — `pnpm docs:index` regenerates it and CI fails
  * any PR that edits the docs without rerunning it.
  *
+ * That committed module is only the FALLBACK. The API image and the doku image
+ * are rolled out separately, so an index bundled with the API drifts from the
+ * live site: the chat cited pages the site did not have (#5013). The docs
+ * build therefore also runs `--json build/docs-index.json`, and the API loads
+ * that file from the live site at runtime (services/docs/docsIndex.ts):
+ * the index the chat searches is the one built from the pages actually served.
+ *
  * Emitted as a .ts data module (not .json) to match the repo's other generated
  * data — `packages/shared/src/agents/definitions/index.generated.ts`,
  * `services/mcp/src/prompts/agents.generated.ts` — so it compiles into dist/
@@ -36,20 +43,29 @@ const OUT_FILE = path.join(REPO_ROOT, 'apps', 'api', 'services', 'docs', 'docsIn
  */
 const EXCLUDED_TOP_FOLDERS = new Set(['intern', 'experimente']);
 
+/**
+ * Individual pages temporarily out of the docs (docs.exclude in
+ * documentation/docusaurus.config.ts) — same reason as EXCLUDED_TOP_FOLDERS.
+ */
+const EXCLUDED_FILES = new Set([
+  'basics/finetuning',
+  'basics/welches-ki-tool-wofuer',
+  'integrationen/chrome-erweiterung',
+  'basics/tools',
+  'guides/texte-dokumente/kandidatur-website-veroeffentlichen',
+]);
+
 /** Human labels per top-level folder — becomes the page-map grouping. */
 const CATEGORY_LABELS = {
-  'ueber-den-gruenerator': 'Über den Grünerator',
-  chat: 'Chat',
-  office: 'Office',
-  wissen: 'Wissen',
-  grueneratoren: 'Grüneratoren',
-  konto: 'Konto & Projekte',
-  integrationen: 'Integrationen',
-  grundlagen: 'Grundlagen',
-  archiv: 'Archiv',
+  basics: 'Basics',
+  guides: 'Guides',
+  sonstiges: 'Sonstiges',
 };
 
 const LEAD_MAX_CHARS = 200;
+// Chunk size, not a cut: longer sections are split by `chunkSection`. Keeping
+// chunks this small also keeps expanded components from inflating the BM25
+// length statistics — raising it once flipped a borderline ranking.
 const SECTION_MAX_CHARS = 1200;
 
 function walk(dir, relBase = '') {
@@ -61,6 +77,7 @@ function walk(dir, relBase = '') {
       if (!relBase && EXCLUDED_TOP_FOLDERS.has(name)) continue;
       out.push(...walk(abs, rel));
     } else if (name.endsWith('.md') || name.endsWith('.mdx')) {
+      if (EXCLUDED_FILES.has(rel.replace(/\.mdx?$/, ''))) continue;
       out.push(rel);
     }
   }
@@ -89,7 +106,9 @@ function parseFrontmatter(raw) {
  * live sitemap serves `/docs/newsletter/2025-03-gruugo`. `assertUrlsResolve`
  * below guards this assumption against future files.
  */
-function toUrl(relPath) {
+function toUrl(relPath, slug) {
+  // An absolute `slug:` frontmatter replaces the path below /docs.
+  if (typeof slug === 'string' && slug.startsWith('/')) return `/docs${slug}`;
   const withoutExt = relPath.replace(/\.mdx?$/, '');
   if (withoutExt.endsWith('/index')) return `/docs/${withoutExt.slice(0, -'/index'.length)}/`;
   return `/docs/${withoutExt}`;
@@ -116,6 +135,171 @@ function slugifyHeading(text) {
 
 /** An MDX ESM statement (`import UiLabel from '@site/...'`) — never prose. */
 const MDX_ESM_RE = /^\s*(import|export)\s/;
+
+/**
+ * A generated manifest under `documentation/src/generated/`, read once. Loaded
+ * lazily so the index generator keeps working (minus the expansions) if a
+ * file is ever absent.
+ */
+const manifestCache = new Map();
+function loadManifest(name) {
+  if (!manifestCache.has(name)) {
+    const file = path.join(REPO_ROOT, 'documentation/src/generated', name);
+    manifestCache.set(name, existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null);
+  }
+  return manifestCache.get(name);
+}
+
+/**
+ * The hand-written halves of the generated components (tab notes, tool notes,
+ * example questions). They are TypeScript data modules; Node 22 strips the
+ * types on import. Missing or broken → that expansion degrades to the
+ * manifest alone, never fails the build.
+ */
+async function loadNotes(rel, exportName) {
+  try {
+    const mod = await import(path.join(REPO_ROOT, 'documentation/src/components', rel));
+    return mod[exportName] ?? null;
+  } catch {
+    return null;
+  }
+}
+const NOTES = {
+  tabNotes: await loadNotes('SettingsOverview/tabNotes.ts', 'TAB_NOTES'),
+  toolNotes: await loadNotes('ToolOverview/toolNotes.ts', 'TOOL_NOTES'),
+  examples: await loadNotes('ChatCapabilities/examples.ts', 'EXAMPLES'),
+};
+
+/**
+ * `stripInline` drops every JSX tag, so a table rendered by a React component
+ * would vanish from the BM25 corpus — the chat's `gruenerator_docs_search`
+ * could then no longer answer "welche Rezepte gibt es?" from the very page
+ * that lists them. For components whose content IS a generated manifest, we
+ * can do better: expand them to flat prose before stripping. One entry per
+ * component, naming the manifest it renders; an unknown component still
+ * strips to nothing, as before.
+ *
+ * Deliberately compact — command/mention + title, no descriptions. The full
+ * rows tripled some section lengths, which shifted the BM25 corpus statistics
+ * enough to flip borderline rankings on unrelated pages (docsIndex.vitest.ts
+ * caught one). The identifiers and titles are the terms people search for; the
+ * descriptions live on the page, not in the index.
+ *
+ * `ModelHosts` sits inside a sentence ("laufen derzeit bei <ModelHosts />"),
+ * so stripping it would leave the chat a sentence with a hole where the
+ * answer to "bei welchen Anbietern?" belongs.
+ */
+const COMPONENT_EXPANSIONS = {
+  RecipeTables: {
+    manifest: 'chat-capabilities.json',
+    expand: (m) => m.skills.map((s) => `${s.command} ${s.title}`).join('\n'),
+  },
+  SourceTable: {
+    manifest: 'chat-capabilities.json',
+    expand: (m) => m.notebookSources.map((s) => `${s.mention} ${s.title}`).join('\n'),
+  },
+  ToolMentionTable: {
+    manifest: 'chat-capabilities.json',
+    expand: (m) =>
+      Object.values(m.mentionables)
+        .filter((t) => t.mention)
+        .map((t) => `${t.mention} ${t.title}`)
+        .join('\n'),
+  },
+  ModelHosts: {
+    manifest: 'models.json',
+    inline: true,
+    expand: (m) => m.hosts.join(', '),
+  },
+  // The three below join a manifest with the component's hand-written notes
+  // (NOTES), exactly as the component does. Without them the chat could not
+  // find what only these components say — „Konto löschen" lives in
+  // SettingsOverview alone (live 27.10.2026: the chat sent people to support).
+  // Long expansions are chunked by `chunkSection`, not truncated.
+  SettingsOverview: {
+    manifest: 'settings.json',
+    expand: (m) =>
+      m.tabs
+        .map((tab) => {
+          const note = NOTES.tabNotes?.find((n) => n.tab === tab.value);
+          const rows = Object.values(m.rows)
+            .filter((r) => r.tab === tab.value)
+            .map((r) => `${r.title}: ${r.description}`);
+          // Same tab-specific extras the component renders.
+          const choices =
+            tab.value === 'allgemein'
+              ? [
+                  ['Aussehen', m.choices.theme],
+                  ['Sprache & Region', m.choices.locale],
+                  ['Startseite', m.choices.startPage],
+                ].map(([title, items]) => `${title}: ${items.map((c) => c.label).join(', ')}`)
+              : [];
+          const notifications =
+            tab.value === 'benachrichtigungen'
+              ? [
+                  ...m.notifications.levels.map((l) => `${l.label}: ${l.description}`),
+                  ...m.notifications.types.map((t) => `${t.label}: ${t.description}`),
+                ]
+              : [];
+          return [
+            `${tab.label}.`,
+            note?.intro,
+            ...rows,
+            ...choices,
+            ...notifications,
+            ...(note?.extras ?? []),
+          ]
+            .filter(Boolean)
+            .join(' ');
+        })
+        .join('\n\n'),
+  },
+  ToolOverview: {
+    manifest: 'tools.json',
+    expand: (m) =>
+      m.groups
+        .map((group) =>
+          [
+            `${group.title}.`,
+            ...group.tools.map(
+              (t) => `${t.title}: ${NOTES.toolNotes?.[t.id]?.note ?? t.description}`
+            ),
+          ].join(' ')
+        )
+        .join('\n\n'),
+  },
+  ToolOverviewCount: {
+    manifest: 'tools.json',
+    inline: true,
+    expand: (m) => String(m.groups.reduce((n, g) => n + g.tools.length, 0)),
+  },
+  ChatCapabilities: {
+    manifest: 'chat-capabilities.json',
+    // Only intents the code still has — the component filters the same way,
+    // so a retired capability drops out of the page AND the index.
+    expand: (m) =>
+      (NOTES.examples ?? [])
+        .filter((e) => m.intents.includes(e.intent))
+        .map((e) => `${e.label}${e.hint ? ` — ${e.hint}` : ''}: ${e.questions.join(' ')}`)
+        .join('\n\n'),
+  },
+};
+
+function expandGeneratedComponents(body) {
+  const withLabels = body.replace(/<UiLabel\s+([^>]*?)\/>/g, (match, attributes) => {
+    const id = /\bid=(['"])([^'"]+)\1/.exec(attributes)?.[2];
+    const labels = loadManifest('ui-labels.json');
+    return (id && labels?.[id]?.title) || match;
+  });
+
+  return withLabels.replace(/<(\w+)\s*\/>/g, (match, name) => {
+    const entry = COMPONENT_EXPANSIONS[name];
+    const manifest = entry && loadManifest(entry.manifest);
+    if (!manifest) return match;
+    const text = entry.expand(manifest);
+    return entry.inline ? text : `\n${text}\n`;
+  });
+}
 
 /**
  * Strip markdown/MDX syntax down to readable prose (for leads, snippets, BM25).
@@ -187,6 +371,28 @@ function firstParagraph(body) {
   return candidates.length > 0 ? truncateLead(candidates[0]) : '';
 }
 
+/**
+ * Split a long section into chunks of at most SECTION_MAX_CHARS, at a sentence
+ * end where possible, else at a word boundary. It used to be truncated: the
+ * tail of every long section — the Öko-Modus in „Unsere europäischen Partner",
+ * 33 of 59 recipes — was simply not searchable. Each chunk keeps the section's
+ * heading and anchor, so a hit still deep-links to the right place.
+ */
+function chunkSection(text) {
+  const chunks = [];
+  let rest = text;
+  while (rest.length > SECTION_MAX_CHARS) {
+    const window = rest.slice(0, SECTION_MAX_CHARS);
+    const sentenceEnd = Math.max(window.lastIndexOf('. '), window.lastIndexOf('? '));
+    const cut = sentenceEnd > SECTION_MAX_CHARS / 2 ? sentenceEnd + 1 : window.lastIndexOf(' ');
+    const at = cut > 0 ? cut : SECTION_MAX_CHARS;
+    chunks.push(rest.slice(0, at).trim());
+    rest = rest.slice(at).trim();
+  }
+  if (rest) chunks.push(rest);
+  return chunks;
+}
+
 function truncateLead(text) {
   return text.length > LEAD_MAX_CHARS ? `${text.slice(0, LEAD_MAX_CHARS - 1).trimEnd()}…` : text;
 }
@@ -215,26 +421,33 @@ function build() {
 
   for (const rel of walk(DOCS_DIR)) {
     const raw = readFileSync(path.join(DOCS_DIR, rel), 'utf8');
-    const { data, body } = parseFrontmatter(raw);
+    const { data, body: rawBody } = parseFrontmatter(raw);
+    const body = expandGeneratedComponents(rawBody);
     const h1 = /^#\s+(.+?)\s*$/m.exec(body);
     const title = data.title || (h1 ? stripHeading(h1[1]) : path.basename(rel, path.extname(rel)));
     const topFolder = rel.includes('/') ? rel.slice(0, rel.indexOf('/')) : '';
-    const category = CATEGORY_LABELS[topFolder] ?? 'Allgemein';
-    const url = toUrl(rel);
+    // The archive is nested below Sonstiges in the navigation, but remains a
+    // separate search category so dated announcements keep their lower prior.
+    const category = rel.startsWith('sonstiges/archiv/')
+      ? 'Archiv'
+      : (CATEGORY_LABELS[topFolder] ?? 'Allgemein');
+    const url = toUrl(rel, data.slug);
 
     pages.push({ url, title, category, lead: firstParagraph(body) });
 
     for (const section of splitSections(body, title)) {
       const text = stripMarkdown(section.lines.join('\n'));
       if (text.length < 40) continue;
-      sections.push({
-        url,
-        pageTitle: title,
-        heading: section.heading,
-        anchor: section.anchor,
-        category,
-        text: text.length > SECTION_MAX_CHARS ? text.slice(0, SECTION_MAX_CHARS) : text,
-      });
+      for (const chunk of chunkSection(text)) {
+        sections.push({
+          url,
+          pageTitle: title,
+          heading: section.heading,
+          anchor: section.anchor,
+          category,
+          text: chunk,
+        });
+      }
     }
   }
 
@@ -251,7 +464,7 @@ function build() {
 
 /**
  * Guards the two URL assumptions in `toUrl` that a future doc file could break:
- * a `slug:`/`id:` frontmatter override (which would move the page), and a
+ * a relative `slug:` or an `id:` frontmatter override (absolute slugs are honoured) (which would move the page), and a
  * non-date number prefix (which Docusaurus WOULD strip, unlike the newsletter
  * dates). Either one silently produces 404 citation links, so fail loudly.
  */
@@ -259,8 +472,9 @@ function assertUrlsResolve() {
   const problems = [];
   for (const rel of walk(DOCS_DIR)) {
     const { data } = parseFrontmatter(readFileSync(path.join(DOCS_DIR, rel), 'utf8'));
-    if (data.slug || data.id) {
-      problems.push(`${rel}: frontmatter slug/id override — toUrl() does not honour it`);
+    const relativeSlug = data.slug && !(typeof data.slug === 'string' && data.slug.startsWith('/'));
+    if (relativeSlug || data.id) {
+      problems.push(`${rel}: relative slug or id override — toUrl() does not honour it`);
     }
     const base = path.basename(rel);
     if (/^\d+[-_.]/.test(base) && !/^\d{4}-/.test(base)) {
@@ -285,7 +499,7 @@ function emit(index) {
  */
 
 export interface DocPage {
-  /** Site-relative URL path, e.g. \`/docs/chat/ki-chat\`. */
+  /** Site-relative URL path, e.g. \`/docs/guides/chat/texte-im-chat-schreiben\`. */
   url: string;
   title: string;
   category: string;
@@ -325,7 +539,24 @@ const summary =
 // `--check` is the CI mode: the generated module is committed, so a docs edit
 // without a regenerate would silently ship a stale index — the chat would cite
 // pages that no longer exist and miss ones that do.
-if (process.argv.includes('--check')) {
+const jsonArg = process.argv.indexOf('--json');
+if (jsonArg !== -1) {
+  // The runtime copy served next to the site. `version` is the wire format the
+  // API accepts (services/docs/docsIndex.ts) — bump it on any shape change, the
+  // API then keeps its last good index instead of misreading the new one.
+  if (!process.argv[jsonArg + 1]) {
+    console.error('Usage: generate-docs-index.mjs --json <output path>');
+    process.exit(1);
+  }
+  const jsonFile = path.resolve(process.argv[jsonArg + 1]);
+  mkdirSync(path.dirname(jsonFile), { recursive: true });
+  writeFileSync(
+    jsonFile,
+    JSON.stringify({ version: 1, pages: index.pages, sections: index.sections }),
+    'utf8'
+  );
+  console.log(`docs index: ${summary} → ${jsonFile}`);
+} else if (process.argv.includes('--check')) {
   const current = existsSync(OUT_FILE) ? readFileSync(OUT_FILE, 'utf8') : null;
   if (current !== output) {
     console.error(

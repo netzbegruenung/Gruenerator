@@ -9,19 +9,30 @@
  * leaf (a dependency-free `node:async_hooks` store), so recording here keeps
  * this module's unit-testability intact.
  */
-import { type ChatIntentId } from '@gruenerator/shared/chat-intents';
+import { EDITOR_EDIT_TOOL_KEYS, type EditorEditToolKey } from '@gruenerator/contracts';
+import { type ChatIntentId, isGroundableProse } from '@gruenerator/shared/chat-intents';
 
 import {
   ARTIFACT_NOUN_BY_KIND,
+  asksForSharepic,
   CREATION_VERB_RE,
-  creationOrderPattern,
-  dictatesInlineTableColumns,
   forbidsPersistentAction,
   hasExplicitSharepicWord,
+  isMetaQuestionAbout,
   isNegatedArtifactRequest,
-  type ForbiddableArtifact,
+  POST_NOUN_PATTERN,
+  refersToExistingSharepic,
+  stripQuotedSpans,
 } from '../../../../agents/langgraph/ChatGraph/nodes/fastPathGuards.js';
+import { looksLikeMemoryRequest } from '../../../../services/memory/memoryRequest.js';
 import { recordDecision } from '../../../../utils/decisionJournal.js';
+import {
+  ARTIFACT_KINDS,
+  ARTIFACT_NAMING_INTENTS,
+  artifactKind,
+  type ArtifactKindId,
+} from '../artifactKindRegistry.js';
+import { orderText } from '../orderText.js';
 
 /**
  * The classifier can still drop a factual question into a no-tool verdict —
@@ -36,18 +47,16 @@ import { recordDecision } from '../../../../utils/decisionJournal.js';
  * door: what the classifier cannot place now goes to `agentic` directly (prompt
  * rule 12), which is in AGENTIC_INTENTS. They still matter for the no-tool
  * verdicts the model DID commit to and got wrong.
+ *
+ * WHICH verdicts the rescues may touch is `isGroundableProse` — the `prose`
+ * disposition without `greeting`, derived in `@gruenerator/shared/chat-intents`.
+ * The exclusion is the whole statement and is argued there: since #2269 a
+ * greeting carries its own intent so that no phrasing and no self-contradiction
+ * of the classifier can pull it into the loop; deriving from `prose` alone would
+ * give that up. Until now the same two ids sat here as a literal
+ * (`NO_TOOL_VERDICTS`) alongside two more copies under two more names.
+ * `dispositionSets.vitest.ts` still pins the difference from the `prose` group.
  */
-// NICHT aus der `prose`-Disposition abgeleitet, obwohl es fast dieselbe Menge
-// ist — und die Differenz ist der Grund. Die Disposition beantwortet „braucht
-// dieser Intent ein Werkzeug?" (ein Gruss: nein). Diese Menge beantwortet
-// „welche Verdikte dürfen die drei Rettungen unten überhaupt anfassen?", und
-// `greeting` steht bewusst NICHT darin: seit #2269 trägt ein Gruss einen eigenen
-// Intent, damit ihn keine Formulierung und kein Selbstwiderspruch des
-// Klassifikators mehr in den Loop ziehen kann. Das ist eine strukturelle
-// Garantie und stärker als jede Wortprüfung — eine Ableitung würde sie
-// aufgeben. `dispositionSets.vitest.ts` hält den Unterschied fest, damit er
-// beim nächsten Mal nicht still verschwindet.
-const NO_TOOL_VERDICTS: ReadonlySet<string> = new Set(['produktion', 'direct']);
 
 // Question words. Includes the wo-compounds (worüber/woran/womit/…) that the
 // original list missed — live failure: "worüber hat X im Bundestag gesprochen"
@@ -75,8 +84,36 @@ const CHITCHAT_RE = /^(wer bist du|was (kannst|bist) du|wie geht|wie heißt du|h
 // personal-content noun ("meine Boards") slips both the question-word and
 // verb-first nets. Route them into the loop so the personal-data resource tools
 // (find_content/documents/boards_tasks/notebooks) are reachable.
+//
+// `notizb[üu]cher` stays next to `notebooks?`: the product word is Notebook
+// since 27.08.2026, but this net reads what people TYPE, and they kept typing
+// the old German one. Detectors over user input are not part of the rename.
+//
+// `wolke` came in with the cloud_files tool: „meine Wolke-Dateien“ carries
+// neither a question word nor a leading verb and must still reach the loop.
+// `erinnerung(en)` likewise with recurring_tasks: „meine Erinnerungen bitte“.
+// `agent(en)` with user_agents: „meine Agenten“, „meine Grünerator-Agenten“ —
+// the trailing `\b` keeps „meine Agentur“ out. `rezepte`/`textformen` with
+// the recipes tool: „meine Textformen“, „meine Rezepte“. `quellen?`/`notiz(en)`
+// with notebook_quellen: „sortier meine Quellen“; `notizb[üu]ch\w*` covers the
+// singular. The dative `meinem` only counts before a notebook noun, with at
+// most two words between („aus meinem geteilten Notebook“) — as a general
+// possessive it would pull „schreib eine Rede zu meinem Projekt“ into the loop.
+// `(?:white)?boards?`: „meine Whiteboards“ — `\bboards?` alone needs a word
+// boundary before „board“, which the compound never has.
 const PERSONAL_DATA_RE =
-  /\b(mein|meine|meiner|meinen)\b[\s\wäöüß]*\b(dokumente?|boards?|aufgaben?|tasks?|notizb[üu]cher|sammlung\w*|reels?|sharepics?|gruppen?|inhalte?)\b/i;
+  /\b(mein|meine|meiner|meinen)\b[\s\wäöüß]*\b(dokumente?|(?:white)?boards?|aufgaben?|tasks?|notebooks?|notizb[üu]ch\w*|quellen?|notiz(?:en)?|sammlung\w*|reels?|sharepics?|gruppen?|projekte?|inhalte?|wolke|erinnerung(?:en)?|(?:gr[üu]nerator-)?agent(?:en|innen|in)?|rezepte?|textform(?:en)?)\b|\bmeinem\s+(?:[\wäöüß-]+\s+){0,2}(?:notebooks?|notizb[üu]ch\w*)\b/i;
+
+/**
+ * The whole turn (after stripping a leading greeting) is assistant-directed
+ * chit-chat — identity/help/test asks like "was kannst du?" or "hilfe". These
+ * run single-pass but end up with an ordinary non-neutral intent (`produktion`
+ * via the residual), so callers that key behavior on "this is a write turn"
+ * (e.g. the default-recipe autoload in respondNode) must exclude them.
+ */
+export function looksLikeChitchatTurn(raw: string): boolean {
+  return CHITCHAT_RE.test((raw ?? '').trim().replace(GREETING_PREFIX_RE, ''));
+}
 
 export function looksLikeToolableQuestion(raw: string): boolean {
   const t = (raw ?? '').trim().replace(GREETING_PREFIX_RE, '');
@@ -100,17 +137,18 @@ export function looksLikeToolableQuestion(raw: string): boolean {
 // ungrounded (any writing order), and where it did fire it fired by accident as
 // often as by design — "er ist doch kein MdB mehr" matched on the negation
 // particle "mehr", which the list meant as the expansion word in "erzähl mehr".
-/**
- * Nothing but pasted link(s) — see `looksLikeSelfContainedTurn`.
- *
- * The separator is `\s+`, not `\s*`: with `\s*` the repeated group could split a
- * single run of non-space characters in more than one way, which is exponential
- * backtracking on a message the user fully controls (CodeQL js/redos).
- */
-const BARE_URL_ONLY_RE = /^\s*https?:\/\/\S+(?:\s+https?:\/\/\S+)*\s*$/i;
-
-const CHITCHAT_ONLY_RE =
-  /^(danke\w*|dank\s+dir|thx|ok(ay)?|alles\s+klar|super|top|passt|perfekt|prima|cool|ja|nein|gut)\b[\s,.!?–—-]*$/i;
+// A run of pleasantry words, not just one: „super, danke!", „ok, danke dir",
+// „Perfekt, vielen Dank!" (#3715). The words after the thanks (dir, schön,
+// vielen …) are only harmless because every word must come from this list.
+// `(?!\p{L})` instead of `\b`, which is ASCII-only and never fires after „schön".
+// The separator is `+`, so each word can be split off only one way (CodeQL
+// js/redos, as with BARE_URL_ONLY_RE).
+const PLEASANTRY_WORD =
+  '(?:dank\\p{L}*|dir|euch|ihnen|daf[üu]r|sch[öo]n|sehr|vielen|herzlich\\p{L}*|thx|thanks|ok(?:ay)?|alles\\s+klar|super|top|passt|perfekt|prima|cool|ja|nein|gut)(?!\\p{L})';
+const CHITCHAT_ONLY_RE = new RegExp(
+  `^${PLEASANTRY_WORD}(?:[\\s,.!?–—-]+${PLEASANTRY_WORD})*[\\s,.!?–—-]*$`,
+  'iu'
+);
 
 /**
  * "Does this turn need the thread's research behind it?"
@@ -155,7 +193,77 @@ const CHITCHAT_ONLY_RE =
 export function rewritesSuppliedText(raw: string): boolean {
   const t = (raw ?? '').trim().replace(GREETING_PREFIX_RE, '');
   if (t.length === 0) return false;
-  return REWRITE_TARGET_RE.test(t) || REGENERATE_RE.test(t) || CREATIVE_FORM_RE.test(t);
+  return hasRewriteTarget(t) || REGENERATE_RE.test(t) || CREATIVE_FORM_RE.test(t);
+}
+
+const asksForRework = (t: string): boolean => hasRewriteTarget(t) || REGENERATE_RE.test(t);
+
+/** „prüf die Fakten und korrigiere falsche Angaben" korrigiert nur, was es
+ *  vorher nachgeschlagen hat — kein reines Überarbeiten. Umlaut-Grenze per
+ *  Lookbehind, `\b` vor „ü" greift ohne `u` nicht. */
+const FACT_CHECK_RE =
+  /(?<!\p{L})(?:[üu]berpr[üu]f|pr[üu]f|verifizier|check)\p{L}*[^.?!]*?(?<!\p{L})(?:fakten|zahlen|angaben|daten|behauptung|aussage|stimm|richtig|korrekt|aktuell)/iu;
+
+/** „Antworte auf diese Mail", „Beantworte die Anfrage" — the job a notebook exists for. */
+const ANSWER_ORDER_RE = /\b(be)?antwort/i;
+
+/**
+ * The order is pure text work on material the turn brought along — correct,
+ * translate, shorten, rephrase it — and needs nothing looked up.
+ *
+ * Narrower than {@link rewritesSuppliedText} on purpose, because it switches
+ * retrieval OFF rather than just skipping a carry: creative forms are out (a
+ * slogan for a Landesverband still wants its positions), and so is anything
+ * that merely NAMES a rewrite word inside a writing, answering or research
+ * order — `k[üu]rze…` also matches the adjective in „schreib eine kurze
+ * Antwort auf diese Bürgeranfrage", which is exactly the turn a notebook-bound
+ * agent must search for.
+ */
+export function reworksSuppliedText(raw: string): boolean {
+  const t = (raw ?? '').trim().replace(GREETING_PREFIX_RE, '');
+  if (t.length === 0) return false;
+  // Der Auftrag, nicht der eingefügte Stoff (#3903) — siehe `orderText`.
+  const order = orderText(t);
+  if (!asksForRework(order)) return false;
+  return !(
+    WRITING_ORDER_RE.test(order) ||
+    ANSWER_ORDER_RE.test(order) ||
+    FACT_CHECK_RE.test(order) ||
+    looksLikeExplicitResearchOrder(order)
+  );
+}
+
+/**
+ * Eine Anschlussfrage, die den Gegenstand des VORIGEN Turns weiterträgt statt
+ * ein eigenes Thema zu eröffnen — „Und die FDP?", „Was ist mit Bayern?".
+ *
+ * Gemessen am Klassifikator (20.08.2026, Zwei-Turn-Sonde auf `classifierNode`):
+ * so ein Turn bekommt `direct@0.25` und wird nach `agentic` demotiert —
+ * das Abruf-Verdikt (damals `loopDemotedFromRetrieval: false`) stand im Turn
+ * DAVOR, nicht in diesem. Der Text allein kann das nicht wissen; deshalb ist diese
+ * Prüfung allein nicht, ob der Turn nachschlagen muss — das entscheidet seit
+ * dem 09.11.2026 das Modell mit dem Verlauf. Gelesen wird sie für
+ * die Fortsetzung eines Werkzeug-Turns im Klassifikator (`continuesToolTurn`).
+ *
+ * Die Wortgrenze ist dieselbe wie die des Klassifikators für `isVagueFollowup`
+ * (≤ 8 Wörter): darüber nennt ein Turn sein Thema selbst und braucht diesen Weg
+ * nicht — sein eigenes Verdikt trägt ihn.
+ *
+ * Was hier ausdrücklich NICHT durchkommt, ist die Meta-Anweisung über die vorige
+ * ANTWORT: „fasse das kürzer" ist ebenso rückbezüglich, ebenso kurz und steht
+ * ebenso hinter einem Abruf-Turn — nur ist sie in dem Text gegründet, an dem sie
+ * arbeitet. `rewritesSuppliedText` ist genau dieses Urteil, und es fällt hier
+ * zum zweiten Mal (der Loop fragt es schon für die mitgeführten Quellen).
+ * Höflichkeiten ebenso: ein „Danke!" nach einer Bundestags-Frage darf keine
+ * Nachschlage auslösen.
+ */
+export function isReferentialFollowup(raw: string): boolean {
+  const t = (raw ?? '').trim().replace(GREETING_PREFIX_RE, '');
+  if (t.length === 0) return false;
+  if (CHITCHAT_ONLY_RE.test(t) || CHITCHAT_RE.test(t)) return false;
+  if (rewritesSuppliedText(t)) return false;
+  if (CREATION_VERB_RE.test(t)) return false;
+  return t.split(/\s+/).filter(Boolean).length <= 8;
 }
 
 export function needsThreadGrounding(raw: string): boolean {
@@ -210,8 +318,24 @@ const CREATIVE_FORM_RE =
 const REGENERATE_RE =
   /\b(nochmal|noch\s+einmal|erneut|nochmals)\b[^.?!]*\b(auf\s+(englisch|deutsch|franz[öo]sisch|spanisch|italienisch|t[üu]rkisch)|k[üu]rzer|l[äa]nger|anders|f[öo]rmlicher|freundlicher|einfacher|in\s+stichpunkten)\b/i;
 
+// The bare imperatives („kürz das", „verkürz", „straff das") are the usual chat
+// form and were missing (#5476). Bound by `\b` right after the ASCII stem end,
+// so „kürzlich" stays out. The bare `kürz` needs the umlaut (or „ue"): with a
+// plain `u` it is the adverb „kurz" („Erkläre mir kurz …", „kurz gesagt"),
+// which would skip the forced notebook search for a plain question.
 const REWRITE_TARGET_RE =
-  /\b(k[üu]rze|k[üu]rzer|straffe|verk[üu]rze|umformulier|umschreib|[üu]berarbeit|korrigier|lektorier|vereinfach|versch[äa]rfe|gendere|[üu]bersetze?)[a-zäöüß]*\b|\b(diese[nrsm]?|obige[nrsm]?|folgende[nrsm]?)\s+(text|entwurf|abschnitt|absatz|fassung|version)\b|\b(das|es)\s+(k[üu]rzer|l[äa]nger|freundlicher|f[öo]rmlicher|einfacher)\b/i;
+  /\b(k[üu]rze|k[üu]rzer|straffe|verk[üu]rze|umformulier|umschreib|korrigier|lektorier|vereinfach|versch[äa]rfe|gendere)[a-zäöüß]*\b|\b(?:verk[üu]rz|k(?:ü|ue)rz|straff)\b|\b(diese[nrsm]?|obige[nrsm]?|folgende[nrsm]?)\s+(text|entwurf|abschnitt|absatz|fassung|version)\b|\b(das|es)\s+(k[üu]rzer|l[äa]nger|freundlicher|f[öo]rmlicher|einfacher)\b/i;
+
+// The umlaut-initial rewrite verbs, split out of REWRITE_TARGET_RE because they
+// were DEAD there: `\b` before `ü` is no word boundary without the `u` flag (the
+// note above documents the trap the group itself still carried). "Übersetze
+// diesen Text" therefore never counted as a rewrite, was never self-contained,
+// and demoted into the loop — the 2026-08 QA run's broken translations. Fix
+// idiom per classifierParsing/parseScope: lookbehind + `\p{L}` under `u`.
+const REWRITE_TARGET_UMLAUT_RE = /(?<!\p{L})[üu](?:berarbeit|bersetz)\p{L}*/iu;
+
+const hasRewriteTarget = (t: string): boolean =>
+  REWRITE_TARGET_RE.test(t) || REWRITE_TARGET_UMLAUT_RE.test(t);
 
 /**
  * A writing order whose SUBSTANCE the user did not supply.
@@ -232,7 +356,7 @@ export function looksLikeUnsourcedWritingOrder(
   const t = (raw ?? '').trim();
   if (t.length === 0) return false;
   if (CREATIVE_FORM_RE.test(t)) return false;
-  if (REWRITE_TARGET_RE.test(t)) return false;
+  if (hasRewriteTarget(t)) return false;
   // The verb can belong to a PROHIBITION instead of an order: "Halte das fest,
   // aber erstelle diesmal kein Dokument" is the exact sentence fastPathGuards
   // was written for. Reading its "erstelle" as a writing order sent the turn to
@@ -241,72 +365,6 @@ export function looksLikeUnsourcedWritingOrder(
   // skipped by the very phrasing it exists for.
   if (isNegatedArtifactRequest(t, WRITING_ORDER_RE)) return false;
   return WRITING_ORDER_RE.test(t);
-}
-
-/**
- * "Can this turn be answered from what is already on the table?"
- *
- * The inversion of the old default, and the reason it exists: a no-tool verdict
- * used to be the RESIDUAL — anything the heuristics could not name became
- * `direct`, and three separate rescue predicates (`looksLikeToolableQuestion`,
- * `classifierContradictedResearch`, `looksLikeUnsourcedWritingOrder`) were bolted
- * on over time to pull specific shapes back out of it. Each rescue was written
- * after a live failure, which is the tell: the residual was answering questions
- * it had never been asked. A bare topic ("Windkraft Bayern"), a statement to
- * check, an imperative with no question word — none of them carried a signal any
- * of the three looked for, so all of them were answered from parametric memory.
- *
- * So the burden of proof moves. A turn stays off the loop only when it POSITIVELY
- * shows it needs nothing fetched:
- *  - pleasantries, which want no answer at all;
- *  - pure creative form — a poem needs no sources and must never carry [N];
- *  - a rewrite or a regenerate, definitionally grounded in the text it acts on;
- *  - a turn carrying its own material (long paste, attachment, open document),
- *    where a planner would go looking for what the user already supplied.
- *
- * Everything else defaults into the loop, where the planner decides whether to
- * call a tool. That is the cheap direction to be wrong in: an unnecessary loop
- * costs latency, an unnecessary `direct` costs a confidently wrong answer.
- *
- * Same predicate on both sides of the wire on purpose — the classifier's
- * demotion gate and the router's `decideRunAgentic` implement one rule, and two
- * hand-maintained copies of one rule is the drift shape this whole series is
- * unwinding.
- */
-export function looksLikeSelfContainedTurn(
-  raw: string,
-  opts: { hasOwnMaterial: boolean }
-): boolean {
-  const t = (raw ?? '').trim().replace(GREETING_PREFIX_RE, '');
-  if (t.length === 0) return true;
-  // Under three words nothing can be demonstrated either way — "Und nun?",
-  // "mach weiter", "und Bayern?" are whatever the THREAD says they are, and this
-  // predicate cannot see the thread. Same floor `looksLikeToolableQuestion` uses,
-  // for the same reason: a default must not fire on absent evidence. The
-  // classifier applies a wider version of this exemption (it CAN see the thread,
-  // via the vague-follow-up penalty and `lastToolContext`); here it stays at the
-  // floor so the router never contradicts a decision the classifier made with
-  // more information.
-  if (t.split(/\s+/).filter(Boolean).length < 3) return true;
-  if (CHITCHAT_ONLY_RE.test(t) || CHITCHAT_RE.test(t)) return true;
-  // A message that is nothing but pasted link(s) names its own subject — the
-  // page IS the material. It already has a deterministic single-pass route
-  // (the classifier's URL wrapper takes the `scrape_url` slot outright), and
-  // looping it would buy a planner call to arrive at the same one tool. A link
-  // WITH prose around it is a different turn and still loops.
-  if (BARE_URL_ONLY_RE.test(t)) return true;
-  if (CREATIVE_FORM_RE.test(t)) return true;
-  if (REWRITE_TARGET_RE.test(t) || REGENERATE_RE.test(t)) return true;
-  // A PROHIBITION is not a request, and it must not reach a planner. "Halte die
-  // Ergebnisse fest, aber erstelle diesmal kein Dokument" is honoured by exactly
-  // one thing — the router's persistent-action gate — and that gate only ever
-  // sees ARTIFACT intents. Demoting this turn to `agentic` would hand the
-  // forbidden tool to a model that never saw the gate, which is the same hole
-  // `looksLikeUnsourcedWritingOrder` documents one function up; the default
-  // inversion would have re-opened it from the other side.
-  if (isNegatedArtifactRequest(t, WRITING_ORDER_RE)) return true;
-  if (opts.hasOwnMaterial) return true;
-  return false;
 }
 
 /**
@@ -319,12 +377,11 @@ export function looksLikeSelfContainedTurn(
 // renamed intent fails the build — it used to compile and silently never match.
 // The Set stays `ReadonlySet<string>` because `decideRunAgentic` takes a plain
 // `intent: string`; narrowing that is a separate change.
-export const COMPOUND_GENERATION_INTENTS: ReadonlySet<string> = new Set([
-  'sharepic',
-  'create_presentation',
-  'create_sheet',
-  'create_pdf',
-] as const satisfies readonly ChatIntentId[]);
+// Abgeleitet aus der Artefakt-Registry (die Einträge mit einem `intent`), statt
+// die vier Namen ein zweites Mal hinzuschreiben. Der `satisfies`-Schutz, den die
+// Literalliste hier trug, sitzt jetzt am Registry-Feld: es ist `ChatIntentId |
+// null` typisiert, ein Tippfehler kompiliert also dort nicht mehr.
+export const COMPOUND_GENERATION_INTENTS: ReadonlySet<ChatIntentId> = ARTIFACT_NAMING_INTENTS;
 
 /**
  * Compound research+generation detector (Phase 3n): a generation turn (sharepic,
@@ -340,7 +397,7 @@ export const COMPOUND_GENERATION_INTENTS: ReadonlySet<string> = new Set([
 // or a tile at least as often, and this pair was the quiet door through which
 // "recherchiere X und mach eine Grafik" forced a sharepic nobody asked for.
 const GENERATION_NOUN_RE =
-  /\b(pr[äa]sentation|presentation|folien?|slides?|tabelle|kalkulation|spreadsheet|sheet|dokument|schriftst[üu]ck|textdokument|entwurf|board|kanban|aufgabenboard|taskboard|pdf|briefkopf|antragsformular|anmeldeformular|fragebogen)\b/i;
+  /\b(pr[äa]sentation|presentation|folien?|slides?|tabelle|kalkulation|spreadsheet|sheet|dokument|schriftst[üu]ck|textdokument|entwurf|board|kanban|aufgabenboard|taskboard|pdf|briefkopf|antragsformular|anmeldeformular|fragebogen|explainables?|erkl[äa]r-?seiten?|erkl[äa]rst[üu]ck(?:e|en)?)\b/i;
 // `recherch\w*` (not `recherchier\w*`) so the NOUN "Recherche" counts too — a
 // follow-up like "erstelle ein PDF mit den Originalquellen aus der Recherche"
 // carries an unmistakable research signal but no research VERB, and used to
@@ -354,11 +411,23 @@ export function looksLikeCompoundGeneration(raw: string): boolean {
   return (GENERATION_NOUN_RE.test(t) || hasExplicitSharepicWord(t)) && RESEARCH_SIGNAL_RE.test(t);
 }
 
+const PIXEL_INTENTS: ReadonlySet<string> = new Set(['image', 'image_edit']);
+
+/**
+ * An image turn whose intent works on the pixels themselves (generate from or
+ * edit the attachment): the classifier already decided, and the single-pass
+ * image nodes run it. Every other image turn goes to the loop, which reads the
+ * image via `bild_ansehen` and changes it via `edit_image`.
+ */
+export function isPixelTurn(hasImageAttachments: boolean, intent: string): boolean {
+  return hasImageAttachments && PIXEL_INTENTS.has(intent);
+}
+
 // An instruction to MODIFY the open document/board (editor sidebars). Catches
 // the edit verbs and "als/ins <artifact-part>" targets. Used with a research
 // signal to detect a compound "recherchiere X UND bau es ins Dokument ein" turn.
 const EDIT_SIGNAL_RE =
-  /\b(einf[üu]g\w*|hinzuf[üu]g\w*|erg[äa]nz\w*|[üu]berarbeit\w*|aktualisier\w*|einarbeit\w*|einbau\w*|einpfleg\w*)\b|\bf[üu]g\w*\b[^.?!]*\b(hinzu|ein)\b|\b(als|ins?|in die|in der|in den)\s+(folie|abschnitt|dokument|tabelle|pr[äa]sentation|kapitel|spalte|zeile|karte|liste)\b/i;
+  /\b(einf[üu]g\w*|hinzuf[üu]g\w*|erg[äa]nz\w*|aktualisier\w*|einarbeit\w*|einbau\w*|einpfleg\w*)\b|(?<!\p{L})[üu]berarbeit\p{L}*|\bf[üu]g\w*\b[^.?!]*\b(hinzu|ein)\b|\b(als|ins?|in die|in der|in den)\s+(folie|abschnitt|dokument|tabelle|pr[äa]sentation|kapitel|spalte|zeile|karte|liste)\b/iu;
 
 // An EXPLICIT research verb (not the broad RESEARCH_SIGNAL_RE, whose content
 // nouns "aktuell/programm/position/daten" are everyday words in a pure edit like
@@ -369,8 +438,7 @@ const RESEARCH_VERB_RE = /\b(recherchier\w*|such\w*|finde|informier\w*|nachschla
 /**
  * The user explicitly told the assistant to look something up in THIS turn.
  *
- * Why this exists: `forceFirstToolCall` was scoped to `intent === 'mcp'`, while
- * the classifier's loop demotion routes search/web asks into `agentic`, where
+ * Why this exists: the classifier's loop demotion routes search/web asks into `agentic`, where
  * the planner is free to call nothing at all. Live result: "Recherchiere bitte
  * mit Quellen" answered "Ich habe keinen Zugriff auf eine Live-Datenbank …
  * soll ich das für Dich übernehmen?" with steps=0 — after the assistant had
@@ -409,41 +477,105 @@ export function looksLikeCompoundEdit(raw: string): boolean {
  * layers agree on "this sidebar edits the open artifact and must never spawn a
  * NEW one". Keyed on an edit_current_* tool being enabled.
  */
-export function isEditorSurface(enabledTools: Record<string, boolean> | undefined): boolean {
-  return (
-    enabledTools?.['edit_current_doc'] === true || enabledTools?.['edit_current_board'] === true
-  );
+export function isEditorSurface(enabledTools: Record<string, boolean> | null | undefined): boolean {
+  return isEditToolEnabled(enabledTools);
 }
 
-export type CompoundGenerationKind =
-  'sharepic' | 'presentation' | 'sheet' | 'document' | 'board' | 'pdf';
+/**
+ * Is the surface's AI-edit toggle ON for this turn?
+ *
+ * Reads THE list of edit_current_* keys ({@link EDITOR_EDIT_TOOL_KEYS} in
+ * `@gruenerator/contracts`, one key per surface since #3438 — they are wire
+ * values, so the registry sits next to the request schema). The reason this is
+ * a function: the list existed three times by hand — here, in `decideTurnPlan`
+ * (`editToolEnabled`) and in `buildArtifactNotes`, where it is read NEGATED. A key added to two of the
+ * three made the third silently claim the toggle was off: with `canvas` added
+ * to the first two only, every studio turn got the "KI-Bearbeitung ist
+ * ausgeschaltet — behaupte NIEMALS, etwas geändert zu haben" note, directly
+ * contradicting the edit the same prompt announced one note earlier.
+ *
+ * {@link isEditorSurface} is the same question asked for a different purpose
+ * ("is this an editor sidebar at all") and delegates here: a surface whose
+ * toggle is off still must not spawn a NEW artifact.
+ */
+export function isEditToolEnabled(
+  enabledTools: Record<string, boolean> | null | undefined
+): boolean {
+  return EDITOR_EDIT_TOOL_KEYS.some((key) => enabledTools?.[key] === true);
+}
 
-// `sharepic` is absent on purpose: hasExplicitSharepicWord already refuses a
-// negated ask, so it needs no second guard here.
-const FORBIDDABLE_BY_KIND: Partial<Record<CompoundGenerationKind, ForbiddableArtifact>> = {
-  presentation: 'presentation',
-  sheet: 'sheet',
-  board: 'board',
-  pdf: 'pdf',
-  document: 'document',
+/** Which surface each sidebar's edit key stands for. Total over the enum. */
+const SURFACE_BY_EDIT_TOOL_KEY: Readonly<Record<EditorEditToolKey, EditorSurfaceKind>> = {
+  edit_current_doc: 'doc',
+  edit_current_sheet: 'sheet',
+  edit_current_presentation: 'presentation',
+  edit_current_board: 'board',
+  edit_current_canvas: 'canvas',
+  edit_current_pdf: 'pdf',
 };
 
-// Per-artifact nouns, used to recover the generation KIND from the text when the
-// intent no longer names it (a demoted `agentic` turn, or a `direct` misroute).
-// Paired with a creation verb via creationOrderPattern — the SAME builder the
-// classifier fast paths use, so both word orders are recognised here too and the
-// two layers cannot drift apart on phrasing again.
-const PRESENTATION_CREATE_RE = creationOrderPattern('pr[äa]sentation|presentation|folien?|slides?');
-const SHEET_CREATE_RE = creationOrderPattern('tabelle|kalkulation|spreadsheet|sheet');
-const BOARD_CREATE_RE = creationOrderPattern('board|kanban|aufgabenboard|taskboard');
-const PDF_CREATE_RE = creationOrderPattern(
-  'pdf|briefkopf|antragsformular|anmeldeformular|fragebogen' +
-    '|(?:ausf(?:ü|ue)llbar)[a-zäöü]*\\s+(?:formular|vorlage)',
-  { extraVerbs: 'schreib', forward: 60 }
-);
-const DOCUMENT_CREATE_RE = creationOrderPattern('dokument|schriftst[üu]ck|textdokument|entwurf', {
-  extraVerbs: 'schreib|anleg',
-});
+/**
+ * The four surfaces that carry their open target in `currentDocument`. The
+ * turn plan's edit target and the classifier's doc fast path both key on
+ * "any of these", never on `edit_current_doc` alone (#3438).
+ */
+export const DOCUMENT_CONTEXT_EDIT_KEYS = [
+  'edit_current_doc',
+  'edit_current_sheet',
+  'edit_current_presentation',
+  'edit_current_pdf',
+] as const satisfies readonly EditorEditToolKey[];
+
+export function hasDocumentContextEditTool(
+  enabledTools: Record<string, boolean> | null | undefined
+): boolean {
+  return DOCUMENT_CONTEXT_EDIT_KEYS.some((key) => enabledTools?.[key] === true);
+}
+
+/** The sidebar toggle is OFF when its key is explicitly false; an absent key
+ *  (main chat with a referenced document) does not block. */
+export function isDocumentContextEditAllowed(
+  enabledTools: Record<string, boolean> | null | undefined
+): boolean {
+  return !DOCUMENT_CONTEXT_EDIT_KEYS.some((key) => enabledTools?.[key] === false);
+}
+
+/**
+ * Which artifact a compound turn is about. The set, the per-kind nouns and the
+ * negation family all live in `artifactKindRegistry` now — see the note there on
+ * why the five hand-written tables became one, and why detection ORDER is a
+ * property of the registry array rather than of the ternary this used to be.
+ */
+export type CompoundGenerationKind = ArtifactKindId;
+
+/**
+ * The generation KIND recovered from the TEXT, in registry (specificity) order.
+ *
+ * `sharepic` is the one kind with no `createPattern`: its vocabulary is
+ * `SHAREPIC_WORD_RE`, and `asksForSharepic` carries the order, negation and
+ * quote guards that a bare noun regex would lose. It sits first in the registry,
+ * which is where it was in the ternary.
+ *
+ * A kind whose pattern matches but whose `extraGuard` fails keeps LOOKING —
+ * `continue`, not `return null`. That is what the ternary did (a sheet ask that
+ * dictates its columns inline falls through to board/pdf/document), and it is
+ * the one place where the rewrite could quietly have changed an answer.
+ */
+function recoverKindFromText(text: string): ArtifactKindId | null {
+  for (const kind of ARTIFACT_KINDS) {
+    const named = kind.createPattern
+      ? kind.createPattern.test(text)
+      : // Dasselbe Prädikat wie die Klassifikator-Regel, samt Post-Vorfahrt: mit
+        // „Erstell-Verb irgendwo" garantierte die Verbund-Garantie für „Erstelle
+        // einen Post mit Sharepic" ein Sharepic, das der Klassifikator dem
+        // Schreibzweig gegeben hatte (Beta-Audit 30.09.2026).
+        asksForSharepic(text) && !POST_NOUN_PATTERN.test(text);
+    if (!named) continue;
+    if (kind.extraGuard && !kind.extraGuard(text)) continue;
+    return kind.id;
+  }
+  return null;
+}
 
 /**
  * The generation KIND a compound turn should mount a fat tool for. Prefers the
@@ -453,19 +585,45 @@ const DOCUMENT_CREATE_RE = creationOrderPattern('dokument|schriftst[üu]ck|textd
  * still creates a sheet even though the classifier only reached `direct@0.50`
  * (→ demoted to `agentic`), not `create_sheet`.
  */
-export function compoundGenerationKind(intent: string, raw: string): CompoundGenerationKind | null {
-  const t = (raw ?? '').trim();
-  // A NAMED generation intent has a single-pass dispatcher of its own, so only a
-  // turn that ALSO carries a research signal is lifted into the loop; without it
-  // `null` means "the dispatcher builds it", which is correct and faster.
-  if (COMPOUND_GENERATION_INTENTS.has(intent)) {
-    if (!looksLikeCompoundGeneration(t)) return null;
-    if (intent === 'sharepic') return 'sharepic';
-    if (intent === 'create_presentation') return 'presentation';
-    if (intent === 'create_sheet') return 'sheet';
-    if (intent === 'create_pdf') return 'pdf';
-  }
-  if (intent === 'agentic' || intent === 'produktion' || intent === 'direct') {
+/**
+ * Membership-Test, der ein unverengtes `string` annimmt — dieselbe Bauart und
+ * derselbe Grund wie `isGroundableProse`: der Intent kommt hier aus
+ * `AgenticDecisionInput`, das ihn bewusst als `string` führt (die Testfixtures
+ * konstruieren ihn im Objektliteral). Der Cast steht damit EINMAL neben der
+ * Menge statt an jeder Aufrufstelle; ein Nicht-Mitglied liefert `false`.
+ */
+function isCompoundGenerationIntent(intent: string): boolean {
+  return COMPOUND_GENERATION_INTENTS.has(intent as ChatIntentId);
+}
+
+export function compoundGenerationKind(
+  intent: string,
+  raw: string,
+  /**
+   * Die von einer `@…-erstellen`-Erwähnung festgezurrte Art. Schlägt beide
+   * Ableitungen — den Intent und das Substantiv —, weil sie eine WAHL ist und
+   * die beiden anderen nur Indizien sind. Was sie NICHT verschiebt, sind die
+   * Gitter darum: ob der Turn überhaupt ein Verbund ist, entscheidet weiterhin
+   * das Recherchesignal (benannter Intent) bzw. der Erstell-Auftrag und das
+   * Verbot (demotierter Turn).
+   */
+  pinnedKind: ArtifactKindId | null = null
+): CompoundGenerationKind | null {
+  // Nur der Auftrag: die Art GARANTIERT ein Artefakt (`forceCompoundGeneration`),
+  // und „die neue Suche findet …" oder „Sharepics" in einem eingefügten
+  // Newsletter hat so ein Sharepic unter jede Korrektur gesetzt (Beta 30.09.2026).
+  const t = orderText(raw ?? '');
+  // A NAMED generation intent with a research signal is a compound turn of its
+  // kind. Without the signal it is a pure order: it takes the same order test as
+  // the prose intents below and runs in the loop (#5456), where the model calls
+  // the tool and `ensureOwedTools` builds it after the stream if it did not
+  // (#6169). Its single-pass dispatcher stays the door while the loop is off
+  // (`loop_disabled`).
+  const named = isCompoundGenerationIntent(intent)
+    ? (ARTIFACT_KINDS.find((k) => k.intent === intent)?.id ?? null)
+    : null;
+  if (named != null && looksLikeCompoundGeneration(t)) return pinnedKind ?? named;
+  if (named != null || intent === 'agentic' || intent === 'produktion' || intent === 'direct') {
     // No research gate on this branch, and the asymmetry is the whole point:
     // none of these three has a dispatcher behind it. Here `null` means the loop
     // runs with no generation tool mounted at all — which is how "das bitte
@@ -480,34 +638,102 @@ export function compoundGenerationKind(intent: string, raw: string): CompoundGen
     // does not just mount the tool — forceCompoundGeneration GUARANTEES the
     // artifact when the planner skips it.
     //
-    // Order = specificity: the concrete products first, the generic "Dokument"
-    // last (it's the fallback artifact when nothing more specific matches).
-    // pdf before document: "PDF-Dokument" names both nouns but means a PDF.
-    const kind =
-      hasExplicitSharepicWord(t) && CREATION_VERB_RE.test(t)
-        ? 'sharepic'
-        : PRESENTATION_CREATE_RE.test(t)
-          ? 'presentation'
-          : SHEET_CREATE_RE.test(t) && !dictatesInlineTableColumns(t)
-            ? 'sheet'
-            : BOARD_CREATE_RE.test(t)
-              ? 'board'
-              : PDF_CREATE_RE.test(t)
-                ? 'pdf'
-                : DOCUMENT_CREATE_RE.test(t)
-                  ? 'document'
-                  : null;
+    // Order = specificity, and it is the registry's array order — see
+    // `recoverKindFromText`.
+    // Ohne Zitate: „Mein Kollege schrieb: ‚mach ein PDF mit Briefkopf' – was
+    // hältst du davon?" bestellt nichts. Die Klassifikator-Regeln lesen
+    // ebenfalls nur `stripped`.
+    const kind = pinnedKind ?? recoverKindFromText(stripQuotedSpans(t));
     if (kind == null) return null;
+    // Die Erwähnung liefert das SUBSTANTIV, das dem Text fehlt — aber nicht den
+    // Auftrag. `looksLikeCompoundGeneration` verlangt beides (Substantiv UND
+    // Recherchesignal); mit Pin ist die Substantiv-Hälfte schon beantwortet, die
+    // andere bleibt. Sonst garantierte ein `@pdf-erstellen` auf „Was steht im
+    // PDF?" ein PDF — `forceCompoundGeneration` baut die Art, die hier steht.
+    if (pinnedKind && !RESEARCH_SIGNAL_RE.test(t) && recoverKindFromText(t) == null) return null;
     // The router's negative-action gate keys on the classified INTENT, so a kind
     // recovered from the TEXT never passes under it — "erstelle diesmal kein
     // Dokument" on a demoted turn would mount the doc tool, and
     // forceCompoundGeneration would then guarantee the very artifact the user
     // forbade. Re-checked here because this is where the kind first exists.
-    const family = FORBIDDABLE_BY_KIND[kind];
+    const family = artifactKind(kind).forbiddableFamily;
     if (family && forbidsPersistentAction(t, ARTIFACT_NOUN_BY_KIND[family])) return null;
+    // Eine Frage ÜBER das Artefakt ist kein Auftrag: „Wie erstelle ich ein PDF
+    // mit Briefkopf?" bekam über diese Garantie ein PDF, obwohl die
+    // Klassifikator-Regel mit ihrem Wächter schon Text daraus machte.
+    if (!pinnedKind && family && isMetaQuestionAbout(t, ARTIFACT_NOUN_BY_KIND[family])) return null;
+    // A pure order of a named intent builds only the kind the intent names.
+    if (named != null && kind !== named) return null;
     return kind;
   }
   return null;
+}
+
+/** Die Intents ohne eigenen Dispatcher, auf denen ein genanntes Sharepic sein Werkzeug montiert. */
+export const SHAREPIC_NAMING_INTENTS: ReadonlySet<string> = new Set([
+  'agentic',
+  'produktion',
+  'direct',
+]);
+
+/**
+ * Der Auftrag NENNT ein Sharepic, bestellt es aber nicht in einer Form, die
+ * `asksForSharepic` erkennt — „wandle unsere Forderungen zur Kitafinanzierung in
+ * einen Sharepic-Slider um" (Verb und Nomen zu weit auseinander), aber auch
+ * „Dazu passt später ein Sharepic." (blosse Erwähnung).
+ *
+ * Das Nomen ist die Freigabe, die Entscheidung trifft das Modell: der Turn
+ * bekommt das Sharepic-Werkzeug montiert, aber NICHT erzwungen
+ * (`compoundGenerationOrdered: false`), und der Planer ruft es, wenn der
+ * Auftrag eines meint. Die Verb-Regex entscheidet nur noch über den Zwang. Bis
+ * 15.10.2026 war sie ein hartes Veto, und jedes fehlende Verb kostete den Turn.
+ *
+ * Nur das Sharepic-Vokabular: es ist spezifisch. „Dokument", „PDF" und
+ * „Tabelle" meinen meist vorhandenes Material („was steht im PDF?"), dort bleibt
+ * das Verb die Bedingung fürs Montieren. Verneinung, Zitat und Meta-Frage fängt
+ * `hasExplicitSharepicWord` ab, die Post-Vorfahrt gilt wie bei der Bestellung.
+ */
+export function namesSharepicWithoutOrder(
+  intent: string,
+  raw: string,
+  /** The thread holds a sharepic. Without one, „das Sharepic" cannot mean an existing one. */
+  threadHasSharepic = true
+): boolean {
+  if (!SHAREPIC_NAMING_INTENTS.has(intent)) return false;
+  const t = stripQuotedSpans(orderText(raw ?? ''));
+  if (!hasExplicitSharepicWord(t) || asksForSharepic(t) || POST_NOUN_PATTERN.test(t)) return false;
+  // „Danke, das Sharepic sieht super aus", „der Slider hakt": ein vorhandenes,
+  // kein neues — dafür gibt es die Bearbeitungswege, kein Erstell-Werkzeug.
+  // Nur, wenn es eins gibt: „nimm das bild im anhang für das sharepic" nach
+  // einem gescheiterten Entwurf bekam sonst kein Werkzeug (live 06.11.2026).
+  if (threadHasSharepic && refersToExistingSharepic(t)) return false;
+  // „Slider" allein ist auch ein Bedienelement („einen Slider auf der Website").
+  // Ohne ein zweites Sharepic-Wort reicht es nur für eine Bestellung.
+  return hasExplicitSharepicWord(t.replace(/(?<!\p{L})slider[ns]?(?!\p{L})/giu, ' '));
+}
+
+/**
+ * Ein früherer Turn dieses Threads hat ein Sharepic genannt oder bestellt, und
+ * es gibt noch keins: der Thread arbeitet daran. „denk dir daten dafür aus" oder
+ * „ja" nach einer Rückfrage tragen kein Sharepic-Wort, meinen aber genau dieses
+ * (live 06.11.2026: kein Werkzeug, der Planer konnte nur nachfragen). Gelesen
+ * werden die letzten {@link EARLIER_SHAREPIC_TURNS} Nachrichten der Person vor
+ * dieser; eine Frage oder ein Post-Auftrag in DIESER Nachricht ist ein neues
+ * Thema. Montiert wird nur, nicht erzwungen — der Planer entscheidet.
+ */
+export const EARLIER_SHAREPIC_TURNS = 3;
+export function threadWorksOnSharepic(
+  earlierUserTexts: readonly string[],
+  threadHasSharepic: boolean,
+  /** Die Nachricht dieses Turns: eine Frage oder ein Post-Auftrag ist ein neues Thema (Review #5393). */
+  currentText: string
+): boolean {
+  if (threadHasSharepic) return false;
+  const current = stripQuotedSpans(orderText(currentText)).trim();
+  if (current.endsWith('?') || POST_NOUN_PATTERN.test(current)) return false;
+  return earlierUserTexts
+    .slice(-EARLIER_SHAREPIC_TURNS)
+    .some((text) => hasExplicitSharepicWord(stripQuotedSpans(orderText(text))));
 }
 
 /**
@@ -515,7 +741,29 @@ export function compoundGenerationKind(intent: string, raw: string): CompoundGen
  * the OPEN artifact inside the agentic loop (see editorTools). Distinct from
  * {@link CompoundGenerationKind} (which is about spawning a NEW artifact).
  */
-export type EditorSurfaceKind = 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas';
+export type EditorSurfaceKind = 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf';
+
+/**
+ * The German noun each surface's artefact is called, with its gender — every
+ * message that names it declines accordingly ("kein Sharepic" vs. "keine
+ * Tabelle", "am Board" vs. "an der Tabelle").
+ *
+ * One table, because two places name the same thing: the edit tool's own
+ * messages (EDIT_SURFACE_SPECS) and the synth note that has to tell the model
+ * this turn cannot edit. A surface's noun is a property of the surface, so it
+ * lives with {@link EditorSurfaceKind} rather than in the tool that happens to
+ * have needed it first. Total over the union, because both readers are.
+ */
+export const EDITOR_SURFACE_NOUNS: Readonly<
+  Record<EditorSurfaceKind, { readonly noun: string; readonly gender: 'f' | 'n' }>
+> = {
+  doc: { noun: 'Dokument', gender: 'n' },
+  sheet: { noun: 'Tabelle', gender: 'f' },
+  presentation: { noun: 'Präsentation', gender: 'f' },
+  board: { noun: 'Board', gender: 'n' },
+  canvas: { noun: 'Sharepic', gender: 'n' },
+  pdf: { noun: 'PDF', gender: 'n' },
+};
 
 const EDITOR_AGENT_KIND: ReadonlyArray<readonly [string, EditorSurfaceKind]> = [
   ['gruenerator-sheets-editor', 'sheet'],
@@ -523,40 +771,56 @@ const EDITOR_AGENT_KIND: ReadonlyArray<readonly [string, EditorSurfaceKind]> = [
   ['gruenerator-boards-editor', 'board'],
   ['gruenerator-sharepic-editor', 'canvas'],
   ['gruenerator-docs-editor', 'doc'],
+  ['gruenerator-pdf-editor', 'pdf'],
 ];
 
 /**
  * Resolves which editor surface (if any) a turn belongs to. Prefers the dedicated
  * editor agent's identifier; falls back to the enabled edit_current_* tool so a
- * turn on a custom agent inside an editor sidebar still resolves. Returns null for
+ * turn on a custom agent inside an editor sidebar still resolves. That fallback is
+ * TOTAL over {@link EDITOR_EDIT_TOOL_KEYS} — one key per surface, so a sheets or
+ * presentations sidebar no longer has to borrow the doc key (#3438). It takes the
+ * FIRST enabled key, and the registry is ordered specific-before-`doc` precisely
+ * for that: during the compatibility window those two sidebars send their own key
+ * alongside `edit_current_doc`, and doc-first would undo the fix. Returns null for
  * every non-editor turn (the common case), so the caller can early-out cheaply.
  */
 export function resolveEditorSurfaceKind(
-  agentIdentifier: string | undefined,
-  enabledTools: Record<string, boolean> | undefined
+  agentIdentifier: string | null | undefined,
+  enabledTools: Record<string, boolean> | null | undefined
 ): EditorSurfaceKind | null {
   if (agentIdentifier) {
     for (const [id, kind] of EDITOR_AGENT_KIND) {
       if (agentIdentifier === id) return kind;
     }
   }
-  if (enabledTools?.['edit_current_board'] === true) return 'board';
-  if (enabledTools?.['edit_current_doc'] === true) return 'doc';
+  for (const key of EDITOR_EDIT_TOOL_KEYS) {
+    if (enabledTools?.[key] === true) return SURFACE_BY_EDIT_TOOL_KEY[key];
+  }
   return null;
 }
 
 /**
- * Editor surfaces with a tool-based edit path implemented — the loop plans ops
- * and streams `editor_operations` instead of the client round-trip. These are
- * NOT live yet, so there is no legacy behaviour to protect and no rollout flag:
- * the tool path is simply the default for them. The still-live surfaces
- * (`doc`, `board`, `canvas`) are absent here and keep the trigger_doc_edit path.
- * Add a surface once its editorTools branch AND client ops handler are wired.
+ * Editor surfaces whose edit runs through the loop's `edit_document` tool —
+ * i.e. all five since #3428. The MODEL decides and writes the instruction; what
+ * differs is only how the change reaches the artefact (see editorTools): four
+ * surfaces plan ops server-side and stream `editor_operations` (`board` since
+ * #1735, `canvas` since #3427), `doc` dispatches `trigger_doc_edit` and lets
+ * BlockNote compose the change client-side.
+ *
+ * The set is therefore no longer "which surfaces have a tool" — it is the total
+ * over {@link EditorSurfaceKind}. It stays a set rather than becoming `true`
+ * because it is also what `buildArtifactNotes` asks to decide whether a turn
+ * WITHOUT the tool has any edit path left at all; a sixth surface added without
+ * an edit path must be able to say so.
  */
 export const TOOL_EDIT_SURFACES: ReadonlySet<EditorSurfaceKind> = new Set([
+  'doc',
   'sheet',
   'presentation',
   'board',
+  'canvas',
+  'pdf',
 ]);
 
 export interface EditToolLoopInput {
@@ -564,9 +828,9 @@ export interface EditToolLoopInput {
   loopEnabled: boolean;
   /** Surface resolved via {@link resolveEditorSurfaceKind}. */
   surfaceKind: EditorSurfaceKind | null;
-  /** The AI-edit toggle is ON (edit_current_doc/board enabled). When OFF, the
-   *  tool must NOT mount — otherwise the model "edits" and claims success while
-   *  the client (which also gates on the toggle) refuses to apply. */
+  /** The AI-edit toggle is ON (any {@link EDITOR_EDIT_TOOL_KEYS} entry enabled).
+   *  When OFF, the tool must NOT mount — otherwise the model "edits" and claims
+   *  success while the client (which also gates on the toggle) refuses to apply. */
   editToolEnabled: boolean;
   /** A current document/board is actually open (rawCurrentDocument/Board id present). */
   hasEditTarget: boolean;
@@ -575,6 +839,8 @@ export interface EditToolLoopInput {
   /** The turn carries a selected notebook. See {@link AgenticDecisionInput}. */
   hasSelectedNotebook: boolean;
   hasImageAttachments: boolean;
+  /** The classifier's proposal — only read to keep the pixel intents out. */
+  intent: string;
   secondaryIntent: string | null;
 }
 
@@ -587,8 +853,10 @@ export interface EditToolLoopInput {
  * `edit_current_*` intent: it routinely mislabels edit asks as `direct`
  * ("trag es in die Tabelle ein") and drops short follow-ups ("ja ab a1") into a
  * single-pass `direct` turn, both of which must still be able to edit. The same
- * single-pass kill-switches as {@link decideRunAgentic} still apply. A surface
- * without a tool path (doc/board/canvas) returns false → legacy trigger path.
+ * single-pass kill-switches as {@link decideRunAgentic} still apply — and on a
+ * doc surface a turn they hold back now has NO edit path at all (the classifier
+ * stage that used to emit `trigger_doc_edit` is gone), which is why
+ * `buildArtifactNotes` makes the model say so.
  */
 export function decideEditToolLoop(p: EditToolLoopInput): boolean {
   if (!p.loopEnabled) return false;
@@ -599,7 +867,10 @@ export function decideEditToolLoop(p: EditToolLoopInput): boolean {
     !p.forcedTool &&
     !p.isCompound &&
     !p.hasSelectedNotebook &&
-    !p.hasImageAttachments &&
+    // Only the pixel intents: every other image turn reads the image through
+    // `bild_ansehen`, so "trag die Zahlen vom Foto in die Tabelle ein" can edit
+    // (#3841). No image-only-question rule here — a sidebar loops every turn.
+    !isPixelTurn(p.hasImageAttachments, p.intent) &&
     p.secondaryIntent == null
   );
 }
@@ -615,38 +886,38 @@ export interface AgenticDecisionInput {
   lastUserText: string;
   /** An @tool mention pinned a deterministic single-pass tool. */
   forcedTool: boolean;
-  /** `mcp` turns are "forced" via @<server> but still belong in the loop. */
-  isMcpTurn: boolean;
   /**
-   * The vocabulary trigger named at least one first-party connector for this
-   * turn (`managedSourceTrigger`).
-   *
-   * This replaced the five system-MCP intents in `agenticIntents`, which is what
-   * used to guarantee those turns a loop.
-   *
-   * Much of what it covers would be rescued anyway — a `direct` turn with no own
-   * material already enters via `!selfContained`. Where it is the ONLY thing
-   * holding the turn is the pairing of a telegram-style ask ("Wetter Köln
-   * morgen", "§ 823 BGB": no question mark, no interrogative, no leading
-   * auxiliary) with either supplied material or a verdict in neither set. Those
-   * are the cases routing.vitest.ts pins, and they are exactly the ones that
-   * would otherwise be answered from parametric memory with a live source one
-   * step away.
+   * Dieser Intent hat GAR KEINEN Einzeldurchlauf-Executor —
+   * `executeIntentPipeline` hat für ihn keinen Zweig (`SYSTEM_TOOL_INTENTS`,
+   * ein Werkzeug-Pin oder ein Konnektor-Scope an `agentic`). Ein Turn, den ein Notausschalter draussen hielte,
+   * hätte niemanden, der ihn ausführt; deshalb öffnet dieses Flag das Gate
+   * bedingungslos und hebt auch die Notebook-Sperre auf.
    */
-  hasManagedSources?: boolean;
-  /** Notebook gather pipeline — stays single-pass. */
+  mustLoop: boolean;
+  /**
+   * Der Intent trägt `forcedLane: 'loop'` — ein Zwang auf ihn gehört in die
+   * Schleife, nicht in den Einzeldurchlauf.
+   *
+   * Getrennt von {@link mustLoop}, weil das zwei verschiedene Tatsachen sind
+   * und sie ab dem ersten Flip auseinanderfallen: `bundestag` HAT einen
+   * Einzeldurchlauf-Executor (er bleibt der Weg für Prosa-Turns mit
+   * ausgeschalteter Schleife), aber eine @-Erwähnung ist dort schlechter
+   * bedient. Zusammengelegt bekäme so ein Intent still auch das
+   * bedingungslose Gate und die Notebook-Ausnahme — und eine gewählte
+   * Wissenssammlung bliebe ungelesen.
+   */
+  forcedLoop: boolean;
+  /** Notebook gather pipeline — stays single-pass. Except a table turn
+   *  (`isTabularAnalysisTurn`): the pipeline has no `tabelle_auswerten`
+   *  and answered from the excerpt, while the loop seeds the notebook itself
+   *  and keeps the named agent's role (#5063). */
   isCompound: boolean;
   /** The turn carries a selected notebook (`notebookIds`), whatever the agent.
-   *  Stays single-pass because `searchNode` is the ONLY place that retrieves
-   *  notebook content: `gruenerator_search` takes `collection` as a closed
-   *  `z.enum(ALL_COLLECTIONS)` (searchTools.ts) — eight fixed party corpora, no
-   *  parameter that could address a user or Landesverband notebook. In the loop
-   *  the classifier's `gatherSources: ['notebook-search']` is read by nobody and
-   *  the chosen notebook is silently answered around.
-   *  `isCompound` covered only the NAMED-agent half of this; the universal agent
-   *  reached the loop unguarded. Separate flag rather than a widened
-   *  `isCompound`, because that name means "gather-then-apply pipeline" and
-   *  drives topic extraction and a progress event that this does not. */
+   *  Since phase 7 (measured 08.11.2026, 30 cases, blind judge) such a turn runs
+   *  in the loop: `seedTurnMaterial` reads the notebook through the same fan-out
+   *  `searchNode` uses, before the model's first step. Loop vs single-pass:
+   *  9 wins, 6 ties, 7 losses; p50 14.0 s vs 33.7 s; 16.3 vs 11.6 citations per
+   *  answer; invented sources 1 vs 2. Kept as a decision input only. */
   hasSelectedNotebook: boolean;
   /** A generation secondaryIntent (search + image/chart/...): single-pass
    *  fan-out — entering the loop would silently drop the secondary. Exception:
@@ -654,11 +925,27 @@ export interface AgenticDecisionInput {
   secondaryIntent: string | null;
   /** Compound research+generation sharepic turn (fat tool mounted). */
   compoundGeneration: boolean;
-  /** image_edit / vision turns stay single-pass. */
+  /** The turn carries image attachments. The loop reads them through
+   *  `bild_ansehen` and edits them through `edit_image`; only a pixel intent
+   *  (`isPixelTurn`) keeps an image turn single-pass. */
   hasImageAttachments: boolean;
-  /** A fill ask ("füll das aus") on a thread that has a PDF. Precomputed by the
-   *  caller (isSheetFillRequest) so this module stays import-free. */
+  /** A fill ask ("füll das aus") on a thread that has a REACHABLE form — a PDF
+   *  whose bytes were kept because `isFillablePdf` accepted it. Precomputed by
+   *  the caller (isSheetFillRequest + hasReachableForm) so this module stays
+   *  import-free. */
   isPdfFillRequest: boolean;
+  /** A Reisekosten turn (`isReisekostenTurn`: pinned recipe or keyword). The
+   *  tool exists only in the loop, and "Mach meine Abrechnung, Belege anbei"
+   *  otherwise reads as a self-contained writing order. */
+  isReisekostenTurn?: boolean;
+  /** A spreadsheet is attached and the client can run Python (`hasTabularAttachment
+   *  && clientCanRunPython`). Decided by the table's presence, never by the
+   *  wording of the question: `tabelle_auswerten` exists only in the loop, and a
+   *  tabular question is often classified `compute`, which is single-pass. */
+  isTabularAnalysisTurn?: boolean;
+  /** „Computer bedienen“ is on for this chat (`isComputerUseTurn`): the person
+   *  switched it on, and `browser_action` exists only in the loop. */
+  isComputerUseTurn?: boolean;
   /** The classifier answered `needsResearch: true` and then picked `direct`.
    *  Rescues the turn into the loop even when it isn't shaped like a question —
    *  the `direct` rescue below keys on phrasing, and the failing turns were
@@ -669,87 +956,140 @@ export interface AgenticDecisionInput {
    *  document. Feeds `looksLikeUnsourcedWritingOrder`: a writing order WITH
    *  material stays single-pass, without it the loop decides whether to search. */
   hasOwnMaterial?: boolean;
+  /** Eine `@…-erstellen`-Erwähnung hat die Artefaktart festgezurrt
+   *  (`mentionPinnedArtifactKind`). Ohne Verbund (Recherche + Erzeugung) gehört der
+   *  Turn der direkten Erstellroute, die auf einem Loop-Turn übersprungen wird. */
+  pinnedArtifactCreate?: boolean;
 }
 
 /**
- * Single source of truth for the runAgentic gate. Note there is NO
- * tool-capability check: with the planner/executor split (see loopEngine), a
- * fixed fast planner does every tool call, so ANY selected model can drive the
- * loop — the model choice only decides unified-vs-split MODE inside the loop.
+ * Die Gründe, aus denen ein Prosa-Turn im Einzeldurchlauf bleibt. Jeder ist ein
+ * ZUSTAND des Turns oder des Threads — kein Wortzähler, keine Wortliste bestimmt
+ * mehr, ob eine Anschlussfrage („kürzer", „und in Bayern?") den Loop erreicht.
+ */
+export type SinglePassReason =
+  | 'greeting'
+  | 'loop_disabled'
+  | 'pinned_tool_without_loop'
+  | 'compound'
+  | 'secondary_intent'
+  | 'pixel_turn'
+  | 'reworks_own_material';
+
+/** Alles, was einen Turn UNABHÄNGIG vom Intent in die Schleife hebt. */
+function hasExplicitLoopReason(p: AgenticDecisionInput): boolean {
+  return (
+    p.mustLoop ||
+    (p.forcedTool && p.forcedLoop) ||
+    p.isPdfFillRequest ||
+    p.isTabularAnalysisTurn === true ||
+    p.isComputerUseTurn === true ||
+    looksLikeMemoryRequest(p.lastUserText)
+  );
+}
+
+/**
+ * Der eine Ort, an dem ein Prosa-Turn im Einzeldurchlauf BLEIBT. `null` heisst:
+ * nichts hält ihn draussen, ein Prosa-Intent geht in den Loop. Zwei Vetos fallen
+ * schon vorher in `decideTurnPlan`, bevor das Gate gefragt wird: ein
+ * Pipeline-Agent (eigene Kette) und das „ja" auf ein Artefakt-Angebot.
+ *
+ * Gegründet auf Zustand: Intent, Schalter, Anhänge, Pins, gewähltes Notebook.
+ * Textgegründet ist nur noch
+ * `reworks_own_material` (`reworksSuppliedText`) — schon vorher so erkannt und
+ * hier unverändert übernommen.
+ */
+export function keepsSinglePass(p: AgenticDecisionInput): SinglePassReason | null {
+  const tabular = p.isTabularAnalysisTurn === true;
+  if (p.intent === 'greeting' && !hasExplicitLoopReason(p)) return 'greeting';
+  if (!p.loopEnabled && !p.mustLoop) return 'loop_disabled';
+  if (p.forcedTool && !p.forcedLoop) return 'pinned_tool_without_loop';
+  const compoundGen =
+    p.compoundGeneration && (isCompoundGenerationIntent(p.intent) || isGroundableProse(p.intent));
+  if (p.pinnedArtifactCreate === true && !compoundGen && isGroundableProse(p.intent)) {
+    return 'pinned_tool_without_loop';
+  }
+  if (p.isCompound && !tabular) return 'compound';
+  if (!(p.secondaryIntent == null || (compoundGen && p.secondaryIntent === 'scrape_url'))) {
+    return 'secondary_intent';
+  }
+  if (isPixelTurn(p.hasImageAttachments, p.intent)) return 'pixel_turn';
+  // Kein `image_only_ask` mehr (20.11.2026): die Wortweiche hielt jeden
+  // Foto-Turn mit „Bild" und ohne Recherche-Wort für eine Frage an das Foto.
+  // „erstelle aus diesem Bild ein winterliches Bild" blieb so im
+  // Einzeldurchlauf, der kein Bild bauen kann: die Antwort fragte „Soll ich?",
+  // und das „Ja" danach fand das Foto nicht mehr (es überlebt den Turn
+  // serverseitig nicht). Eine reine Bildfrage kostet im Loop einen
+  // `bild_ansehen`-Schritt mehr — der Preis für eine Weiche weniger.
+  // Nur wenn nichts anderes den Turn in die Schleife hebt: eine mitgenannte Art
+  // („Dazu passt später ein Sharepic") montiert ihr Werkzeug auch an einer
+  // Umarbeitung des eigenen Materials.
+  if (
+    isGroundableProse(p.intent) &&
+    p.hasOwnMaterial === true &&
+    !compoundGen &&
+    p.isReisekostenTurn !== true &&
+    !hasExplicitLoopReason(p) &&
+    reworksSuppliedText(p.lastUserText)
+  ) {
+    return 'reworks_own_material';
+  }
+  return null;
+}
+
+/**
+ * Single source of truth for the runAgentic gate. There is NO tool-capability
+ * check: every chat lane passed the tool probe and drives the loop itself
+ * (#5441).
  */
 export function decideRunAgentic(p: AgenticDecisionInput): boolean {
-  const compoundGen = COMPOUND_GENERATION_INTENTS.has(p.intent) && p.compoundGeneration;
-  // "Füll mir das Formular aus" is an imperative with no question word, so
-  // looksLikeToolableQuestion rejects it by design (content imperatives are
-  // creative generation). With a PDF attached it is exactly a tool turn — and
-  // the PDF form tools only exist inside the loop.
-  // A writing order with no supplied substance is the THIRD `direct` rescue.
-  // The first two both key on the turn looking like a question (`looksLike-
-  // ToolableQuestion`) or on the classifier having contradicted itself — and
-  // `classifierContradictedResearch` is only ever set in the LLM tier, so every
-  // turn that short-circuits earlier could never reach it. A "schreib eine
-  // Pressemitteilung zu X" carries neither signal and used to answer from
-  // parametric memory with no way in.
-  const unsourcedWriting = looksLikeUnsourcedWritingOrder(p.lastUserText, {
-    hasOwnMaterial: p.hasOwnMaterial === true,
-  });
-  // The three rescues above are now the SUBSET of a default: `looksLike-
-  // SelfContainedTurn` says which turns provably need nothing fetched, and
-  // everything else loops. They stay named in the journal because each one
-  // records a live failure, and losing the names would lose the reason.
-  const selfContained = looksLikeSelfContainedTurn(p.lastUserText, {
-    hasOwnMaterial: p.hasOwnMaterial === true,
-  });
+  // Eine zurückgewonnene Art hebt den Turn in die Schleife, wo ihr Werkzeug
+  // hängt — auch einen Prosa-Turn mit eigenem Material.
+  const compoundGen =
+    p.compoundGeneration && (isCompoundGenerationIntent(p.intent) || isGroundableProse(p.intent));
+  // „Merk dir, dass …" ist ein Imperativ ohne Fragewort; nur der Loop hat das
+  // `memory`-Werkzeug. Einzeldurchlauf bestätigte ein Speichern, das nie lief.
+  const memoryRequest = looksLikeMemoryRequest(p.lastUserText);
+  // Ein Prosa-Turn geht in den Loop; was ihn draussen hält, steht in
+  // `keepsSinglePass`. Die Textheuristiken, die früher darüber entschieden
+  // (`looksLikeSelfContainedTurn`, `looksLikeUnsourcedWritingOrder`,
+  // `looksLikeToolableQuestion` als Rettung), sind aus dem Gate entfernt.
   const inLoopSet =
     p.agenticIntents.has(p.intent) ||
-    // A named first-party connector puts the turn in the loop whatever the
-    // intent says. Deliberately NOT folded into the `NO_TOOL_VERDICTS` branch
-    // below: the asks this covers ("Wetter Köln morgen", "§ 823 BGB") are
-    // telegram-style and fail every one of `looksLikeToolableQuestion`'s four
-    // shapes, and they can arrive under any verdict, not just a no-tool one.
-    p.hasManagedSources === true ||
-    (NO_TOOL_VERDICTS.has(p.intent) &&
-      (looksLikeToolableQuestion(p.lastUserText) ||
-        p.classifierContradictedResearch === true ||
-        unsourcedWriting ||
-        !selfContained)) ||
+    isGroundableProse(p.intent) ||
     p.isPdfFillRequest ||
-    compoundGen;
-  const secondaryAllowed =
-    p.secondaryIntent == null || (compoundGen && p.secondaryIntent === 'scrape_url');
-  // `mcp` is the ONLY executor for its turns (the legacy mcpToolNode was removed),
-  // so it always enters the loop — independent of CHAT_AGENT_LOOP and of inLoopSet.
-  // The single-pass kill-switches below (compound / image / secondary) still apply.
-  const gateOpen = p.isMcpTurn || (p.loopEnabled && inLoopSet);
-  // The MCP exception is the same one `forcedTool` gets, and for the same
-  // reason: no turn in the `isMcpTurn` set has a single-pass executor —
-  // intentExecutionService has no branch for `mcp`, `umfragen` or `hilfe` — so
-  // keeping one out of the loop would leave it with nobody to run it. An
-  // unsearched notebook is the lesser loss against a turn that does nothing.
-  const runAgentic =
-    gateOpen &&
-    (!p.forcedTool || p.isMcpTurn) &&
-    !p.isCompound &&
-    (!p.hasSelectedNotebook || p.isMcpTurn) &&
-    secondaryAllowed &&
-    !p.hasImageAttachments;
+    p.isReisekostenTurn === true ||
+    p.isTabularAnalysisTurn === true ||
+    p.isComputerUseTurn === true ||
+    compoundGen ||
+    memoryRequest;
+  const gateOpen = p.mustLoop || (p.loopEnabled && inLoopSet);
+  const keptReason = keepsSinglePass(p);
+  const runAgentic = gateOpen && keptReason === null;
   recordDecision('router.run_agentic', runAgentic ? 'loop' : 'single_pass', {
     inputs: {
       intent: p.intent,
       loopEnabled: p.loopEnabled,
       inLoopSet,
       gateOpen,
-      isMcpTurn: p.isMcpTurn,
-      hasManagedSources: p.hasManagedSources === true,
+      mustLoop: p.mustLoop,
+      forcedLoop: p.forcedLoop,
       isCompound: p.isCompound,
       hasSelectedNotebook: p.hasSelectedNotebook,
       forcedTool: p.forcedTool,
-      secondaryAllowed,
+      secondaryAllowed: keptReason !== 'secondary_intent',
       hasImageAttachments: p.hasImageAttachments,
       isPdfFillRequest: p.isPdfFillRequest,
-      unsourcedWriting,
-      selfContained,
+      ...(p.isReisekostenTurn === true && { isReisekostenTurn: true }),
+      ...(p.isTabularAnalysisTurn === true && { isTabularAnalysisTurn: true }),
+      ...(p.isComputerUseTurn === true && { isComputerUseTurn: true }),
+      memoryRequest,
       hasOwnMaterial: p.hasOwnMaterial === true,
+      ...(keptReason != null && { singlePassReason: keptReason }),
+      // Only on image turns, so the imageless decision maps keep their columns.
+      ...(p.hasImageAttachments && {
+        imageStaysSinglePass: keptReason === 'pixel_turn',
+      }),
     },
   });
   return runAgentic;

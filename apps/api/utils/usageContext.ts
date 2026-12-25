@@ -14,7 +14,7 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 
 export interface UsageContext {
-  req: { user?: { id?: string } | undefined };
+  req: { user?: { id?: string } | undefined; apiKey?: { userId?: string } | undefined };
   feature: string;
 }
 
@@ -29,9 +29,14 @@ export function getUsageFeature(): string | null {
   return store.getStore()?.feature ?? null;
 }
 
-/** Current user id, or null when unauthenticated or outside a request. */
+/**
+ * Current user id, or null when unauthenticated or outside a request. API-key
+ * and OAuth bearer routes (`/api/v1/*`) never set `req.user`; their owner is
+ * `req.apiKey.userId`, so usage on those routes is attributed to the key's owner.
+ */
 export function getUsageUserId(): string | null {
-  return store.getStore()?.req.user?.id ?? null;
+  const req = store.getStore()?.req;
+  return req?.user?.id ?? req?.apiKey?.userId ?? null;
 }
 
 /**
@@ -46,11 +51,16 @@ export const USAGE_FEATURES = [
   'boards',
   'sharepic',
   'subtitler',
+  'transkription',
   'search',
   'monitor',
   'sites',
   'texte',
   'notebook',
+  'voice',
+  'briefing',
+  'friends',
+  'video_ai',
   'other',
 ] as const;
 
@@ -66,7 +76,13 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     ['/api/chat-service', 'chat'],
     ['/api/chat-graph', 'chat'],
     ['/api/threads', 'chat'],
-    ['/api/mem0', 'chat'],
+    ['/api/memory', 'chat'],
+    // Agent-Entwurf, „Jetzt ausführen" einer wiederkehrenden Aufgabe (der
+    // Worker bucht denselben Lauf ebenfalls unter chat) und der MCP-Server als
+    // externer Chat-Anschluss.
+    ['/api/user-agents', 'chat'],
+    ['/api/recurring-tasks', 'chat'],
+    ['/api/mcp-server', 'chat'],
 
     ['/api/docs', 'docs'],
     ['/api/documents', 'docs'],
@@ -86,7 +102,6 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
 
     ['/api/sharepic', 'sharepic'],
     ['/api/canvas', 'sharepic'],
-    ['/api/canva', 'sharepic'],
     ['/api/flux', 'sharepic'],
     ['/api/imagine', 'sharepic'],
     ['/api/image-edit', 'sharepic'],
@@ -97,16 +112,35 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     ['/api/background-removal', 'sharepic'],
     ['/api/unsplash', 'sharepic'],
     ['/api/campaign_canvas', 'sharepic'],
+    // Bildbeschreibung beim Anlegen einer Sharepic-Vorlage.
+    ['/api/auth/user-templates', 'sharepic'],
+    ['/api/imagine_label_canvas', 'sharepic'],
 
     ['/api/subtitler', 'subtitler'],
     ['/api/video', 'subtitler'],
-    ['/api/voice', 'subtitler'],
-    ['/api/protokoll', 'subtitler'],
+    // Read-aloud and the voice agent are chat surfaces, so speech synthesis, the
+    // agent's session calls and its push-to-talk (`/transcribe`) are booked under
+    // chat. These win over the '/api/voice' line below because the list is
+    // matched longest-first; /api/voice/realtime is a chat surface too, but it
+    // upgrades to a WebSocket that this middleware never sees.
+    ['/api/voice/tts', 'chat'],
+    ['/api/voice/agent-session', 'chat'],
+    ['/api/voice/transcribe', 'chat'],
+    // Grünerator Voice (text → audio file); longer than '/api/voice', so it wins.
+    ['/api/voice/speech', 'voice'],
+    ['/api/podcasts', 'voice'],
+    ['/api/video-ai', 'video_ai'],
+    // The rest of /api/voice is the /transkription page (upload transcription,
+    // protocol, to-do list). It has its own slug so the transparency page can
+    // tell it apart from Reels; the upload line must outrank '/transcribe' above,
+    // which is its prefix. Rows before 06.11.2026 carry 'subtitler' for both.
+    ['/api/voice/transcribe-upload', 'transkription'],
+    ['/api/voice', 'transkription'],
+    ['/api/meetings', 'transkription'],
     ['/api/process', 'subtitler'],
 
-    ['/api/search', 'search'],
     ['/api/search-graph', 'search'],
-    ['/api/web-search', 'search'],
+    ['/api/search-image', 'search'],
     ['/api/global-search', 'search'],
     ['/api/research', 'search'],
     ['/api/crawl-url', 'search'],
@@ -114,38 +148,36 @@ const FEATURE_BY_PREFIX: ReadonlyArray<readonly [string, UsageFeature]> = (
     ['/api/monitor', 'monitor'],
 
     ['/api/sites', 'sites'],
+    ['/api/chatbots', 'sites'],
     ['/api/gruen-o-mat', 'sites'],
 
     ['/api/texte', 'texte'],
-    ['/api/antraege', 'texte'],
+    ['/api/translation', 'texte'],
     ['/api/claude', 'texte'],
-    ['/api/leichte_sprache', 'texte'],
     ['/api/campaign_generate', 'texte'],
     ['/api/generate-content-title', 'texte'],
     ['/api/text-forms', 'texte'],
-    ['/api/vision', 'texte'],
-    ['/api/analyze', 'texte'],
     ['/api/scanner', 'texte'],
     ['/api/email', 'texte'],
     ['/api/reisekosten', 'texte'],
+    ['/api/auth/custom_prompts', 'texte'],
+    ['/api/auth/saved_prompts', 'texte'],
 
     ['/api/notebook', 'notebook'],
     ['/api/auth/notebook', 'notebook'],
+    ['/api/v1/chat', 'chat'],
     ['/api/v1/notebooks', 'notebook'],
     ['/api/v1/collections', 'notebook'],
+    ['/api/explainables', 'notebook'],
   ] as ReadonlyArray<readonly [string, UsageFeature]>
 )
   .slice()
   .sort((a, b) => b[0].length - a[0].length);
-
-/** The sharepic generators each mount their own `<name>_canvas` prefix. */
-const CANVAS_ROUTE = /^\/api\/[a-z0-9_]+_canvas(\/|$)/;
 
 /** Map a request path to a stable feature slug for the usage breakdown. */
 export function featureFromPath(path: string): UsageFeature {
   for (const [prefix, feature] of FEATURE_BY_PREFIX) {
     if (path.startsWith(prefix)) return feature;
   }
-  if (CANVAS_ROUTE.test(path)) return 'sharepic';
   return 'other';
 }

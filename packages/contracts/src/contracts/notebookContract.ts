@@ -22,6 +22,7 @@ import {
   notebookResearchSearchBodySchema,
   notebookResearchSearchResponseSchema,
   notebookStatsResponseSchema,
+  notebookOverviewResponseSchema,
 } from '../schemas/notebook.js';
 
 const c = initContract();
@@ -42,43 +43,6 @@ export const notebookContract = c.router(
         500: notebookErrorResponseSchema,
       },
       summary: 'Get filter values for a notebook collection',
-    },
-
-    /**
-     * POST /api/auth/notebook/multi/ask
-     * Ask a question across multiple system collections.
-     * Requires authentication (req.user).
-     */
-    askMulti: {
-      method: 'POST',
-      path: '/api/auth/notebook/multi/ask',
-      body: askQuestionBodySchema,
-      responses: {
-        200: notebookQAResponseSchema,
-        400: notebookErrorResponseSchema,
-        401: notebookErrorResponseSchema,
-        500: notebookErrorResponseSchema,
-      },
-      summary: 'Ask a question across multiple collections',
-    },
-
-    /**
-     * POST /api/auth/notebook/:id/ask
-     * Ask a question of a single collection owned by the user.
-     * Requires authentication.
-     */
-    askSingle: {
-      method: 'POST',
-      path: '/api/auth/notebook/:id/ask',
-      pathParams: z.object({ id: z.string() }),
-      body: askQuestionBodySchema,
-      responses: {
-        200: notebookQAResponseSchema,
-        400: notebookErrorResponseSchema,
-        401: notebookErrorResponseSchema,
-        500: notebookErrorResponseSchema,
-      },
-      summary: 'Ask a question of a single collection',
     },
 
     /**
@@ -165,6 +129,24 @@ export const notebookContract = c.router(
         500: notebookErrorResponseSchema,
       },
       summary: 'Statistics across notebook collections',
+    },
+
+    /**
+     * GET /api/auth/notebook/collections/:id/overview
+     * Exact statistics for the Übersicht page of a single system notebook
+     * (12h server cache). No auth required (system-collection data only).
+     */
+    getCollectionOverview: {
+      method: 'GET',
+      path: '/api/auth/notebook/collections/:id/overview',
+      pathParams: z.object({ id: z.string() }),
+      query: z.object({ refresh: z.string().nullish() }),
+      responses: {
+        200: notebookOverviewResponseSchema,
+        404: notebookErrorResponseSchema,
+        500: notebookErrorResponseSchema,
+      },
+      summary: 'Overview statistics for a system notebook',
     },
 
     /**

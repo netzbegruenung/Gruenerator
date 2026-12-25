@@ -1,8 +1,22 @@
+import { EditorChatPanel } from '@gruenerator/chat';
+import { CollabUnavailable, getAuthErrorMessage, useSyncGate } from '@gruenerator/collab';
 import { DocsProvider } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { ConfirmDialogProvider, Fab } from '@gruenerator/ui';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
-import { FiMessageSquare, FiX } from 'react-icons/fi';
+import { PillButton } from '@gruenerator/shared/components/EditorChrome';
+import { slugifyName } from '@gruenerator/shared/utils';
+import { ConfirmDialogProvider, useScreenCornerReservation, Skeleton } from '@gruenerator/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import { FiMessageSquare } from 'react-icons/fi';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
 import { DottedBackground } from '../../components/common/DottedBackground';
@@ -10,26 +24,33 @@ import withAuthRequired from '../../components/common/LoginRequired/withAuthRequ
 import ErrorBoundary from '../../components/ErrorBoundary';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
-import useUserDefaults from '../../hooks/useUserDefaults';
+import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useAuthStore } from '../../stores/authStore';
+import { downloadBlob, downloadFile } from '../../utils/downloadFile';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
+import { useTrashUndoToast } from '../trash/trashUndoToast';
 
 import { BoardActivitySheet } from './components/board-overview/BoardActivitySheet';
-import { BoardQuickBar } from './components/board-overview/BoardQuickBar';
-import { BoardSettingsSheet } from './components/board-overview/BoardSettingsSheet';
 import {
-  BoardSettingsOverlay,
-  type BoardSettingsSection,
-} from './components/board-overview/settings/BoardSettingsOverlay';
+  BoardActiveFilters,
+  BoardFilterControl,
+  BoardSearchControl,
+} from './components/board-overview/BoardQuickBar';
+import { BoardFieldsDialog } from './components/board-overview/settings/BoardFieldsDialog';
 import { BoardCalendarView } from './components/BoardCalendarView';
 import { BoardGanttView } from './components/BoardGanttView';
 import { BoardInlineHeader } from './components/BoardInlineHeader';
 import { BoardListView } from './components/BoardListView';
 import { BoardTableView } from './components/BoardTableView';
+import { CardContextMenu, type ColumnOrder } from './components/CardContextMenu';
 import { CardDetailPanel } from './components/CardDetailPanel';
 import { PlannerKanban } from './components/PlannerKanban';
 import { ViewSwitcher } from './components/ViewSwitcher';
 import { ViewToolbar } from './components/ViewToolbar';
+import { WhiteboardView } from './components/WhiteboardView';
+import { BoardEmbedContext } from './context/BoardEmbedContext';
+import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
+import { TaskDoneProvider, type TaskDoneValue } from './context/TaskDoneContext';
 import { useBoardActivityFeed } from './hooks/useBoardActivityFeed';
 import { useBoardCollaboration } from './hooks/useBoardCollaboration';
 import { useBoardCommentSignal } from './hooks/useBoardCommentSignal';
@@ -37,32 +58,49 @@ import { useBoardDetail } from './hooks/useBoardDetail';
 import { useBoardState } from './hooks/useBoardState';
 import { useDuplicateBoard } from './hooks/useDuplicateBoard';
 import { useViewData } from './hooks/useViewData';
+import {
+  boardToDeckCsv,
+  boardToDeckJson,
+  encodeUtf16le,
+  readBoardSnapshot,
+  type DeckExportFormat,
+} from './transfer/exportDeck';
 import { FIELD_IDS, getBoardType, isBoardArchived } from './types';
+import { moveWithinColumn } from './utils/columnOrder';
+import { getDoneStatusId } from './utils/taskDone';
 
-import type { BoardInitialStructure } from './hooks/useBoardState';
+import type { BoardInitialStructure, RecurringSpawn, StatusChange } from './hooks/useBoardState';
 import type { QuickFilter } from './hooks/useViewData';
-import type { Row, ViewLayout } from './types';
+import type { CellValue, Row, ViewLayout } from './types';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Doc } from 'yjs';
 
-const LazyExcalidrawBoard = lazy(() =>
-  import('./components/ExcalidrawBoard').then((m) => ({ default: m.ExcalidrawBoard }))
-);
+import { cn } from '@/utils/cn';
+import { startTabLink } from '@/utils/startpage';
 
 const LazyBoardAssistantPanel = lazy(() =>
   import('./BoardAssistantPanel').then((m) => ({ default: m.BoardAssistantPanel }))
 );
 
-function BoardContent() {
-  const { id } = useParams<{ id: string }>();
+interface EmbeddedBoardProps {
+  boardId: string;
+  onLeave: () => void;
+  /** Hier zeigt das Board Suche, Filter und Menü; null, bis das Element steht. */
+  toolsSlot: HTMLElement | null;
+}
+
+interface BoardContentProps {
+  /** Eingebettet in eine andere Seite: das Board füllt deren Fläche statt des Fensters. */
+  embedded?: EmbeddedBoardProps;
+}
+
+function BoardContent({ embedded }: BoardContentProps) {
+  const params = useParams<{ id: string }>();
+  const id = embedded?.boardId ?? params.id;
+  const height = embedded ? 'h-full' : 'h-dvh';
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const location = useLocation();
-  const { get: getBoardsDefault, set: setBoardsDefault } = useUserDefaults<boolean>('boards');
-  const expertMode = getBoardsDefault('expertMode', false);
-  const handleExpertModeToggle = useCallback(() => {
-    void setBoardsDefault('expertMode', !expertMode);
-  }, [expertMode, setBoardsDefault]);
 
   const generatedStructure =
     (location.state as { generatedStructure?: BoardInitialStructure } | null)?.generatedStructure ??
@@ -70,7 +108,7 @@ function BoardContent() {
 
   const { data: board, isLoading } = useBoardDetail(id);
 
-  useDocumentTitle(board?.title);
+  useDocumentTitle(embedded ? null : board?.title);
 
   // useBoardsTyped mutations invalidate ['boards'], which prefix-matches and refreshes
   // this board's detail query (['boards', id]) too.
@@ -80,21 +118,25 @@ function BoardContent() {
   const { recordBoardEvent } = useBoardActivityFeed(id, false);
   const duplicateBoard = useDuplicateBoard(id);
 
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [fullSettings, setFullSettings] = useState<{
-    open: boolean;
-    section: BoardSettingsSection;
-  }>({ open: false, section: 'general' });
-  const openFullSettings = useCallback(
-    (section: BoardSettingsSection = 'general') => setFullSettings({ open: true, section }),
-    []
-  );
 
+  // Deleting the board we are looking at has to leave this page, and where
+  // "away" is depends on the host: in the app's WebView `/workplace` is not a
+  // way out but a chrome-less dead end (`RouteComponent` forces `noChrome`
+  // while embedded), reachable only via the host's own close button.
+  const leavePage = useHostAwareBack(startTabLink('arbeiten'));
+  const leaveBoard = embedded?.onLeave ?? leavePage;
+  const showTrashUndo = useTrashUndoToast();
   const handleDelete = useCallback(() => {
     if (!id) return;
-    deleteBoard.mutate(id, { onSuccess: () => void navigate('/workplace') });
-  }, [deleteBoard, id, navigate]);
+    const title = board?.title ?? null;
+    deleteBoard.mutate(id, {
+      onSuccess: () => {
+        leaveBoard();
+        showTrashUndo({ kind: 'collaborative_document', id, title });
+      },
+    });
+  }, [deleteBoard, id, leaveBoard, board?.title, showTrashUndo]);
   const handleArchiveToggle = useCallback(() => {
     if (!id) return;
     const willArchive = !board || !isBoardArchived(board);
@@ -127,20 +169,51 @@ function BoardContent() {
     });
   }, [duplicateBoard, navigate]);
 
-  const { ydoc, provider, isConnected, isSynced } = useBoardCollaboration(id || '');
+  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError, isReadOnly } =
+    useBoardCollaboration(id || '');
+  // useBoardState shows nothing before a server sync, cached copy or not.
+  const syncGate = useSyncGate(provider, isSynced, ydoc, isLocalLoaded);
+  const offline = syncGate !== 'waiting' && !isSynced;
   // Live comments: refetch a card's thread when the backend signals a change.
   useBoardCommentSignal(ydoc, id);
 
+  // Export in Decks Formaten, gelesen direkt aus dem Yjs-Dokument wie beim Whiteboard-Export.
+  const boardTitle = board?.title ?? 'Board';
+  const handleExport = useCallback(
+    (format: DeckExportFormat) => {
+      const snapshot = readBoardSnapshot(ydoc);
+      const name = slugifyName(boardTitle, 'board');
+      if (format === 'json') {
+        const json = JSON.stringify(boardToDeckJson(snapshot, boardTitle), null, 2);
+        void downloadFile(json, `${name}.json`, 'application/json');
+      } else {
+        const blob = new Blob([encodeUtf16le(boardToDeckCsv(snapshot))], {
+          type: 'text/csv;charset=UTF-16LE',
+        });
+        void downloadBlob(blob, `${name}.csv`);
+      }
+    },
+    [ydoc, boardTitle]
+  );
+
+  useEffect(() => {
+    if (!authError) return;
+    const message = getAuthErrorMessage(authError);
+    if (message) {
+      void import('sonner').then(({ toast }) => toast.error(message));
+    }
+  }, [authError]);
+
   if (isLoading) {
     return (
-      <div className="relative flex flex-col h-dvh bg-background">
-        <DottedBackground />
+      <div className={cn('relative flex flex-col bg-background', height)}>
+        {!embedded && <DottedBackground />}
         <div className="z-10 p-md sm:p-lg">
-          <div className="h-8 w-48 animate-pulse rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
+          <Skeleton className="h-8 w-48 rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
           <div className="flex gap-5">
-            <div className="h-[400px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
-            <div className="h-[250px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
-            <div className="h-[320px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[400px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[250px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[320px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
           </div>
         </div>
       </div>
@@ -149,8 +222,8 @@ function BoardContent() {
 
   if (!board) {
     return (
-      <div className="relative flex items-center justify-center h-dvh bg-background">
-        <DottedBackground />
+      <div className={cn('relative flex items-center justify-center bg-background', height)}>
+        {!embedded && <DottedBackground />}
         <span className="z-10 text-grey-500">Board nicht gefunden</span>
       </div>
     );
@@ -159,41 +232,57 @@ function BoardContent() {
   const boardType = getBoardType(board);
   const isWhiteboard = boardType === 'whiteboard';
 
+  const headerProps = {
+    title: board.title,
+    boardId: board.id,
+    isConnected: isConnected,
+    isSynced: isSynced,
+    isArchived: isBoardArchived(board),
+    readOnly: isReadOnly,
+    provider: provider,
+    onDelete: handleDelete,
+    onArchiveToggle: handleArchiveToggle,
+    onRename: handleRename,
+    onOpenActivity: isWhiteboard ? undefined : () => setActivityOpen(true),
+    onDuplicate: handleDuplicate,
+    onExport: isWhiteboard ? undefined : handleExport,
+    description: board.description ?? '',
+    onSaveDescription: isWhiteboard ? undefined : handleSaveDescription,
+    ...(embedded && { toolsSlot: embedded.toolsSlot }),
+  };
+
   return (
-    <div className="relative flex flex-col h-dvh bg-background">
-      {!isWhiteboard && <DottedBackground />}
-      <BoardInlineHeader
-        title={board.title}
-        boardId={board.id}
-        isConnected={isConnected}
-        isSynced={isSynced}
-        isArchived={isBoardArchived(board)}
-        expertMode={expertMode}
-        provider={provider}
-        onDelete={handleDelete}
-        onArchiveToggle={handleArchiveToggle}
-        onExpertModeToggle={handleExpertModeToggle}
-        onRename={handleRename}
-        onOpenSettings={isWhiteboard ? undefined : () => setSettingsOpen(true)}
-        onOpenActivity={isWhiteboard ? undefined : () => setActivityOpen(true)}
-        onDuplicate={isWhiteboard ? undefined : handleDuplicate}
-        onOpenFullSettings={isWhiteboard ? undefined : openFullSettings}
-        compact={isWhiteboard}
-      />
-      {isWhiteboard ? (
-        <Suspense
-          fallback={
-            <div className="flex-1 flex items-center justify-center">
-              <div className="size-6 animate-spin rounded-full border-2 border-grey-200 border-t-primary-500" />
-            </div>
+    <div className={cn('relative flex flex-col bg-background', height)}>
+      {!isWhiteboard && !embedded && <DottedBackground />}
+      {(offline || isWhiteboard) && <BoardInlineHeader {...headerProps} floating={isWhiteboard} />}
+      {offline ? (
+        <CollabUnavailable provider={provider} />
+      ) : isWhiteboard ? (
+        <WhiteboardView
+          ydoc={ydoc}
+          provider={provider}
+          isSynced={isSynced}
+          readOnly={isReadOnly}
+          title={board.title}
+          comments={
+            user?.id
+              ? {
+                  boardId: board.id,
+                  user: {
+                    id: String(user.id),
+                    name: user.display_name ?? '',
+                    avatarRobotId: Number(user.avatar_robot_id) || 1,
+                  },
+                }
+              : undefined
           }
-        >
-          <LazyExcalidrawBoard ydoc={ydoc} provider={provider} isSynced={isSynced} />
-        </Suspense>
+        />
       ) : (
         <BoardViewContent
           ydoc={ydoc}
           isSynced={isSynced}
+          isLocked={!!authError || isReadOnly}
+          readOnly={isReadOnly}
           provider={provider}
           generatedStructure={generatedStructure}
           currentUserId={String(user?.id || '')}
@@ -201,29 +290,26 @@ function BoardContent() {
           userName={user?.display_name ?? null}
           boardId={board.id}
           boardTitle={board.title}
-          boardDescription={board.description ?? ''}
-          expertMode={expertMode}
-          settingsOpen={settingsOpen}
-          onSettingsOpenChange={setSettingsOpen}
           activityOpen={activityOpen}
           onActivityOpenChange={setActivityOpen}
-          onSaveDescription={handleSaveDescription}
-          isArchived={isBoardArchived(board)}
-          fullSettings={fullSettings}
-          onFullSettingsChange={setFullSettings}
-          onRename={handleRename}
-          onArchiveToggle={handleArchiveToggle}
-          onDelete={handleDelete}
-          onDuplicate={handleDuplicate}
+          renderHeader={(slots) => <BoardInlineHeader {...headerProps} {...slots} />}
         />
       )}
     </div>
   );
 }
 
+/** The chat pill sits in the bottom-left corner; floating neighbours move up. */
+function ChatToggleCornerReservation() {
+  useScreenCornerReservation({ corner: 'bottom-left', vertical: '4.5rem' });
+  return null;
+}
+
 function BoardViewContent({
   ydoc,
   isSynced,
+  isLocked,
+  readOnly,
   provider,
   generatedStructure,
   currentUserId,
@@ -231,23 +317,14 @@ function BoardViewContent({
   userName,
   boardId,
   boardTitle,
-  boardDescription,
-  expertMode,
-  settingsOpen,
-  onSettingsOpenChange,
   activityOpen,
   onActivityOpenChange,
-  onSaveDescription,
-  isArchived,
-  fullSettings,
-  onFullSettingsChange,
-  onRename,
-  onArchiveToggle,
-  onDelete,
-  onDuplicate,
+  renderHeader,
 }: {
   ydoc: Doc;
   isSynced: boolean;
+  isLocked: boolean;
+  readOnly: boolean;
   provider: HocuspocusProvider | null;
   generatedStructure: BoardInitialStructure | null;
   currentUserId: string;
@@ -255,30 +332,29 @@ function BoardViewContent({
   userName: string | null;
   boardId: string;
   boardTitle: string;
-  boardDescription: string;
-  expertMode: boolean;
-  settingsOpen: boolean;
-  onSettingsOpenChange: (open: boolean) => void;
   activityOpen: boolean;
   onActivityOpenChange: (open: boolean) => void;
-  onSaveDescription: (value: string) => void;
-  isArchived: boolean;
-  fullSettings: { open: boolean; section: BoardSettingsSection };
-  onFullSettingsChange: (next: { open: boolean; section: BoardSettingsSection }) => void;
-  onRename: (title: string) => void;
-  onArchiveToggle: () => void;
-  onDelete: () => void;
-  onDuplicate: () => void;
+  /** The page's header, with this view's switcher and search/filter in its slots. */
+  renderHeader: (slots: {
+    viewMenu?: (entriesOnly: boolean) => ReactNode;
+    viewTools?: ReactNode;
+  }) => ReactNode;
 }) {
-  const boardState = useBoardState(ydoc, isSynced, generatedStructure);
+  const boardState = useBoardState(ydoc, isSynced, generatedStructure, isLocked);
   const [activeViewId, setActiveViewId] = useState('view-kanban-default');
   const [selectedRow, setSelectedRow] = useState<Row | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [quickFilters, setQuickFilters] = useState<QuickFilter[]>([]);
   const [includeArchived, setIncludeArchived] = useState(false);
+  const chatToggleRef = useRef<HTMLButtonElement>(null);
+  const closeAssistant = useCallback(() => {
+    setAssistantOpen(false);
+    chatToggleRef.current?.focus();
+  }, []);
 
   // Deep-link to a specific card via `?card=<rowId>` (e.g. from an assignment /
   // comment notification). Resolve against ALL rows so quick-filters/archived
@@ -318,11 +394,22 @@ function BoardViewContent({
     currentUserName: userName ?? undefined,
   });
 
-  // Drag handler that also mirrors a recurring follow-up card's due date into the
-  // relational table the reminder worker scans (Yjs cells aren't queryable in SQL).
-  const handleDragReorder = useCallback(
-    (rows: Row[], groupByFieldId: string) => {
-      const spawned = boardState.onDragReorder(rows, groupByFieldId);
+  const quickFilterState = {
+    search: searchQuery,
+    onSearchChange: setSearchQuery,
+    quickFilters,
+    onToggleQuickFilter: toggleQuickFilter,
+    hasUser: Boolean(currentUserId || userName),
+    includeArchived,
+    onToggleArchived: () => setIncludeArchived((v) => !v),
+  };
+  // Counted outside expert mode too: the rules still filter the board there.
+  const ruleCount = activeView?.filters.length ?? 0;
+
+  // Mirror a recurring follow-up card's due date into the relational table the
+  // reminder worker scans (Yjs cells aren't queryable in SQL).
+  const recordSpawns = useCallback(
+    (spawned: RecurringSpawn[]) => {
       for (const card of spawned) {
         void getContractsClient()
           .boardActivity.recordActivity({
@@ -332,7 +419,91 @@ function BoardViewContent({
           .catch(() => {});
       }
     },
-    [boardState, boardId]
+    [boardId]
+  );
+
+  const handleDragReorder = useCallback(
+    (rows: Row[], groupByFieldId: string) => {
+      recordSpawns(boardState.onDragReorder(rows, groupByFieldId));
+    },
+    [boardState, recordSpawns]
+  );
+
+  // Single-pointer alternative to dragging a card within its column (WCAG 2.5.7):
+  // swaps two neighbours in the displayed order and persists it via the same
+  // path as the drag reorder. Only where that order is the stored order.
+  const columnOrder = useMemo<ColumnOrder | null>(() => {
+    const groupBy = activeView?.groupByFieldId;
+    const ordered =
+      !!groupBy &&
+      !swimlanes &&
+      (activeView?.layout === 'kanban' || activeView?.layout === 'list') &&
+      (activeView?.sorts.length ?? 0) === 0;
+    if (!ordered) return null;
+    const locate = (row: Row) => {
+      const group = groups.find((g) => g.rows.some((r) => r.id === row.id));
+      return group ? { group, index: group.rows.findIndex((r) => r.id === row.id) } : null;
+    };
+    return {
+      position: (row) => {
+        const hit = locate(row);
+        return hit
+          ? { index: hit.index, count: hit.group.rows.length, columnName: hit.group.groupName }
+          : null;
+      },
+      move: (row, direction) => {
+        const rows = moveWithinColumn(groups, row.id, direction);
+        if (rows) handleDragReorder(rows, groupBy);
+      },
+    };
+  }, [activeView, swimlanes, groups, handleDragReorder]);
+
+  const queryClient = useQueryClient();
+  const { setRowStatus, setRowDone, updateRowCell } = boardState;
+  const recordStatusChange = useCallback(
+    (rowId: string, change: StatusChange | null) => {
+      if (!change) return;
+      recordSpawns(change.spawned);
+      if (!change.completed && !change.reopened) return;
+      void getContractsClient()
+        .boardActivity.recordActivity({
+          params: { boardId, cardId: rowId },
+          body: { type: change.completed ? 'card_completed' : 'card_reopened' },
+        })
+        .then(() => queryClient.invalidateQueries({ queryKey: ['board-activity', boardId, rowId] }))
+        .catch(() => {});
+    },
+    [recordSpawns, boardId, queryClient]
+  );
+
+  const setDone = useCallback(
+    (rowId: string, done: boolean) => recordStatusChange(rowId, setRowDone(rowId, done)),
+    [recordStatusChange, setRowDone]
+  );
+
+  // Status writes go through setRowStatus so every path (panel "Karte verschieben",
+  // list drag) keeps the done bookkeeping, recurrence and activity log in sync.
+  const handleUpdateCell = useCallback(
+    (rowId: string, fieldId: string, value: CellValue) => {
+      if (fieldId === FIELD_IDS.STATUS && typeof value === 'string' && value) {
+        recordStatusChange(rowId, setRowStatus(rowId, value));
+        return;
+      }
+      updateRowCell(rowId, fieldId, value);
+    },
+    [recordStatusChange, setRowStatus, updateRowCell]
+  );
+
+  const doneStatusId = useMemo(() => getDoneStatusId(boardState.fields), [boardState.fields]);
+  const taskDone = useMemo<TaskDoneValue | null>(
+    () => (doneStatusId && !isLocked ? { doneStatusId, setDone } : null),
+    [doneStatusId, isLocked, setDone]
+  );
+
+  const liveSelectedRow = useMemo(
+    () =>
+      selectedRow ? (boardState.rows.find((r) => r.id === selectedRow.id) ?? selectedRow) : null,
+    [boardState.rows, selectedRow]
   );
 
   const handleAddView = useCallback(
@@ -372,6 +543,11 @@ function BoardViewContent({
     [boardState, activeViewId]
   );
 
+  const handleDuplicateRow = useCallback(
+    (rowId: string) => boardState.duplicateRow(rowId, currentUserId),
+    [boardState, currentUserId]
+  );
+
   const handleRowClick = useCallback((row: Row) => {
     setSelectedRow(row);
     setDetailOpen(true);
@@ -397,216 +573,212 @@ function BoardViewContent({
   }, [layout, deepLinkRow, consumeDeepLink]);
 
   return (
-    <>
-      <BoardQuickBar
-        search={searchQuery}
-        onSearchChange={setSearchQuery}
-        quickFilters={quickFilters}
-        onToggleQuickFilter={toggleQuickFilter}
-        hasUser={Boolean(currentUserId || userName)}
-        includeArchived={includeArchived}
-        onToggleArchived={() => setIncludeArchived((v) => !v)}
-      />
-
-      <BoardSettingsSheet
-        boardId={boardId}
-        boardTitle={boardTitle}
-        open={settingsOpen}
-        onOpenChange={onSettingsOpenChange}
-        description={boardDescription}
-        onSaveDescription={onSaveDescription}
-        fields={boardState.fields}
-        rows={filteredRows}
-        onOpenFullSettings={() => onFullSettingsChange({ open: true, section: 'general' })}
-      />
-
-      <BoardSettingsOverlay
-        open={fullSettings.open}
-        onOpenChange={(open) => onFullSettingsChange({ ...fullSettings, open })}
-        section={fullSettings.section}
-        onSectionChange={(section) => onFullSettingsChange({ ...fullSettings, section })}
-        boardId={boardId}
-        boardTitle={boardTitle}
-        description={boardDescription}
-        isArchived={isArchived}
-        fields={boardState.fields}
-        views={boardState.views}
-        addField={boardState.addField}
-        updateField={boardState.updateField}
-        removeField={boardState.removeField}
-        onAddView={handleAddView}
-        onRemoveView={handleDeleteView}
-        onRename={onRename}
-        onSaveDescription={onSaveDescription}
-        onArchiveToggle={onArchiveToggle}
-        onDuplicate={onDuplicate}
-        onDelete={onDelete}
-      />
-
-      <BoardActivitySheet
-        boardId={boardId}
-        open={activityOpen}
-        onOpenChange={onActivityOpenChange}
-      />
-
-      {expertMode && boardState.views.length > 0 && (
-        <>
-          <ViewSwitcher
-            views={boardState.views}
-            activeViewId={activeViewId}
-            onViewChange={setActiveViewId}
-            onAddView={handleAddView}
-            onDeleteView={handleDeleteView}
-          />
-          <ViewToolbar
-            fields={fields}
-            activeView={activeView}
-            onUpdateView={boardState.updateView}
-          />
-        </>
-      )}
-
-      {layout === 'kanban' && (
-        <PlannerKanban
-          fields={fields}
-          groups={groups}
-          swimlanes={swimlanes}
-          activeView={activeView}
-          onDragReorder={handleDragReorder}
-          addRow={boardState.addRow}
-          updateRow={boardState.updateRow}
-          updateRowCell={boardState.updateRowCell}
-          deleteRow={boardState.deleteRow}
-          duplicateRow={boardState.duplicateRow}
-          updateField={boardState.updateField}
-          removeField={boardState.removeField}
-          onUpdateView={boardState.updateView}
-          currentUserId={currentUserId}
+    <BoardReadOnlyContext.Provider value={readOnly}>
+      <TaskDoneProvider value={taskDone}>
+        <CardContextMenu
           boardId={boardId}
-          boardTitle={boardTitle}
-          provider={provider}
-          expertMode={expertMode}
-          deepLinkRow={layout === 'kanban' ? deepLinkRow : null}
-          onDeepLinkConsumed={consumeDeepLink}
-        />
-      )}
-
-      {layout === 'table' && (
-        <BoardTableView
           fields={fields}
-          rows={filteredRows}
-          onRowClick={handleRowClick}
-          onCellUpdate={boardState.updateRowCell}
-        />
-      )}
-
-      {layout === 'list' && (
-        <BoardListView
-          fields={fields}
-          groups={groups}
-          onRowClick={handleRowClick}
-          onCellUpdate={boardState.updateRowCell}
-        />
-      )}
-
-      {layout === 'calendar' && (
-        <BoardCalendarView
-          fields={fields}
-          rows={filteredRows}
-          activeView={activeView}
-          onRowClick={handleRowClick}
-          boardId={boardId}
-        />
-      )}
-
-      {layout === 'gantt' && (
-        <BoardGanttView
-          fields={fields}
-          rows={filteredRows}
-          activeView={activeView}
-          onRowClick={handleRowClick}
-          onCellUpdate={boardState.updateRowCell}
-        />
-      )}
-
-      {layout !== 'kanban' && (
-        <CardDetailPanel
-          row={selectedRow}
-          fields={fields}
-          open={detailOpen}
-          onOpenChange={handleDetailClose}
-          onUpdateCell={boardState.updateRowCell}
+          enabled={!isLocked}
+          onUpdateCell={handleUpdateCell}
           onUpdateRow={boardState.updateRow}
           onDelete={boardState.deleteRow}
-          onDuplicate={(rowId) => boardState.duplicateRow(rowId, currentUserId)}
-          onUpdateField={boardState.updateField}
-          boardId={boardId}
-          boardTitle={boardTitle}
-          currentUserId={currentUserId}
-          expertMode={expertMode}
-        />
-      )}
+          onDuplicate={handleDuplicateRow}
+          columnOrder={columnOrder}
+        >
+          {renderHeader({
+            viewMenu: (entriesOnly) => (
+              <ViewSwitcher
+                views={boardState.views}
+                activeViewId={activeViewId}
+                onViewChange={setActiveViewId}
+                onAddView={handleAddView}
+                onDeleteView={handleDeleteView}
+                onEditFields={readOnly ? undefined : () => setFieldsOpen(true)}
+                entriesOnly={entriesOnly}
+              />
+            ),
+            viewTools: (
+              <>
+                <BoardSearchControl search={searchQuery} onSearchChange={setSearchQuery} />
+                <BoardFilterControl
+                  {...quickFilterState}
+                  ruleCount={ruleCount}
+                  viewRules={
+                    activeView ? (
+                      <ViewToolbar
+                        fields={fields}
+                        activeView={activeView}
+                        onUpdateView={boardState.updateView}
+                      />
+                    ) : undefined
+                  }
+                />
+              </>
+            ),
+          })}
+          <BoardActiveFilters
+            {...quickFilterState}
+            ruleCount={ruleCount}
+            onClearRules={() => {
+              if (activeView) boardState.updateView(activeView.id, { filters: [] });
+            }}
+          />
 
-      {/* AI assistant — expert-only, and only once the board state is synced and a user is present. */}
-      {isSynced && userId && expertMode && (
-        <>
-          {/* Hidden while the panel is open — the fixed panel overlays the FAB's
-              corner (composer/send button), and the panel has its own close button. */}
-          {!assistantOpen && (
-            <Fab
-              icon={<FiMessageSquare />}
-              aria-label="KI-Board-Assistent öffnen"
-              title="KI-Board-Assistent"
-              onClick={() => {
-                setAssistantMounted(true);
-                setAssistantOpen(true);
-              }}
+          <BoardFieldsDialog
+            open={fieldsOpen}
+            onOpenChange={setFieldsOpen}
+            fields={boardState.fields}
+            addField={boardState.addField}
+            updateField={boardState.updateField}
+            removeField={boardState.removeField}
+          />
+
+          <BoardActivitySheet
+            boardId={boardId}
+            open={activityOpen}
+            onOpenChange={onActivityOpenChange}
+          />
+
+          {layout === 'kanban' && (
+            <PlannerKanban
+              fields={fields}
+              groups={groups}
+              swimlanes={swimlanes}
+              activeView={activeView}
+              onDragReorder={handleDragReorder}
+              addRow={boardState.addRow}
+              updateRow={boardState.updateRow}
+              updateRowCell={handleUpdateCell}
+              deleteRow={boardState.deleteRow}
+              duplicateRow={boardState.duplicateRow}
+              updateField={boardState.updateField}
+              removeField={boardState.removeField}
+              onUpdateView={boardState.updateView}
+              currentUserId={currentUserId}
+              boardId={boardId}
+              boardTitle={boardTitle}
+              provider={provider}
+              deepLinkRow={layout === 'kanban' ? deepLinkRow : null}
+              onDeepLinkConsumed={consumeDeepLink}
             />
           )}
-          {assistantMounted && (
-            <aside
-              className={
-                assistantOpen
-                  ? 'fixed top-0 right-0 bottom-0 w-80 min-w-80 max-w-80 z-[200] flex flex-col border-l border-grey-200 dark:border-grey-700 bg-background dark:bg-grey-900 overflow-hidden shadow-xl max-md:w-full max-md:min-w-full max-md:max-w-full max-md:border-l-0'
-                  : 'hidden'
-              }
-            >
-              <div className="flex items-center justify-end p-2 border-b border-grey-200 dark:border-grey-700 shrink-0">
-                <button
-                  onClick={() => setAssistantOpen(false)}
-                  className="flex h-8 w-8 items-center justify-center rounded-lg text-grey-600 hover:bg-grey-100 hover:text-foreground dark:text-grey-300 dark:hover:bg-grey-700"
-                  aria-label="Assistent schließen"
-                >
-                  <FiX size={18} />
-                </button>
-              </div>
-              <div className="flex-1 min-h-0">
-                <Suspense fallback={null}>
-                  <LazyBoardAssistantPanel
-                    boardId={boardId}
-                    userId={userId}
-                    userName={userName}
-                    boardTitle={boardTitle}
-                    boardState={boardState}
-                    groupByFieldId={activeView?.groupByFieldId ?? FIELD_IDS.STATUS}
-                    isOpen={assistantOpen}
-                  />
-                </Suspense>
-              </div>
-            </aside>
+
+          {layout === 'table' && (
+            <BoardTableView
+              fields={fields}
+              rows={filteredRows}
+              onRowClick={handleRowClick}
+              onCellUpdate={handleUpdateCell}
+            />
           )}
-        </>
-      )}
-    </>
+
+          {layout === 'list' && (
+            <BoardListView
+              fields={fields}
+              groups={groups}
+              onRowClick={handleRowClick}
+              onCellUpdate={handleUpdateCell}
+            />
+          )}
+
+          {layout === 'calendar' && (
+            <BoardCalendarView
+              fields={fields}
+              rows={filteredRows}
+              activeView={activeView}
+              onRowClick={handleRowClick}
+              boardId={boardId}
+            />
+          )}
+
+          {layout === 'gantt' && (
+            <BoardGanttView
+              fields={fields}
+              rows={filteredRows}
+              activeView={activeView}
+              onRowClick={handleRowClick}
+              onCellUpdate={readOnly ? undefined : handleUpdateCell}
+            />
+          )}
+
+          {layout !== 'kanban' && (
+            <CardDetailPanel
+              row={liveSelectedRow}
+              fields={fields}
+              open={detailOpen}
+              onOpenChange={handleDetailClose}
+              onUpdateCell={handleUpdateCell}
+              onUpdateRow={boardState.updateRow}
+              onDelete={boardState.deleteRow}
+              onDuplicate={handleDuplicateRow}
+              onUpdateField={boardState.updateField}
+              boardId={boardId}
+              boardTitle={boardTitle}
+              currentUserId={currentUserId}
+              showEndDate={boardState.views.some((v) => v.layout === 'gantt')}
+            />
+          )}
+
+          {/* Chat — for everyone who may edit, once the board state is synced. */}
+          {isSynced && userId && !readOnly && (
+            <>
+              <ChatToggleCornerReservation />
+              <PillButton
+                ref={chatToggleRef}
+                className="ec-pill ec-fab absolute z-20 left-4 bottom-3 max-md:left-3 max-md:bottom-4"
+                aria-label="Chat"
+                aria-expanded={assistantOpen}
+                onClick={() => {
+                  setAssistantMounted(true);
+                  setAssistantOpen((open) => !open);
+                }}
+              >
+                <FiMessageSquare />
+                <span className="max-md:hidden">Chat</span>
+              </PillButton>
+              {assistantMounted && (
+                <EditorChatPanel
+                  open={assistantOpen}
+                  onClose={closeAssistant}
+                  closeLabel="Chat schließen"
+                  placement="floating"
+                >
+                  <Suspense fallback={null}>
+                    <LazyBoardAssistantPanel
+                      boardId={boardId}
+                      userId={userId}
+                      userName={userName}
+                      boardTitle={boardTitle}
+                      boardState={boardState}
+                      groupByFieldId={activeView?.groupByFieldId ?? FIELD_IDS.STATUS}
+                      isOpen={assistantOpen}
+                    />
+                  </Suspense>
+                </EditorChatPanel>
+              )}
+            </>
+          )}
+        </CardContextMenu>
+      </TaskDoneProvider>
+    </BoardReadOnlyContext.Provider>
   );
 }
 
-function BoardPage() {
+/** Das Board als Teil einer anderen Seite (Projekt → Aufgaben); die Höhe gibt der Rahmen vor. */
+export function EmbeddedBoard(embedded: EmbeddedBoardProps) {
+  return (
+    <BoardEmbedContext value={true}>
+      <BoardPage embedded={embedded} />
+    </BoardEmbedContext>
+  );
+}
+
+function BoardPage({ embedded }: BoardContentProps) {
   return (
     <DocsProvider adapter={webAppDocsAdapter}>
       <ErrorBoundary>
         <ConfirmDialogProvider>
-          <BoardContent />
+          <BoardContent {...(embedded && { embedded })} />
         </ConfirmDialogProvider>
       </ErrorBoundary>
     </DocsProvider>

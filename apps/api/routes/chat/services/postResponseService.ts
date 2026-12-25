@@ -6,24 +6,26 @@
  * - Touch thread timestamp
  * - Trigger async thread title generation for new threads
  * - Save attachment metadata
- * - Save conversation to mem0 memory
  */
 
 import { intentToolNames } from '@gruenerator/shared/chat-intents';
 
 import { renumberAnswerCitations } from '../../../agents/langgraph/ChatGraph/nodes/citationUtils.js';
 import { upsertThreadRecallPoint } from '../../../services/chat/threadRecallEmbeddingService.js';
-import { generateThreadTags } from '../../../services/chat/threadTagService.js';
-import { generateThreadTitle } from '../../../services/chat/threadTitleService.js';
-import { shouldExtractMemories } from '../../../services/mem0/gatekeeperService.js';
-import { getMem0Instance } from '../../../services/mem0/index.js';
-import { maybeRecompilePersona } from '../../../services/mem0/personaService.js';
+import {
+  generateThreadTitle,
+  threadNeedsTitle,
+} from '../../../services/chat/threadTitleService.js';
+import { notifyTeamChatTurn } from '../../../services/notifications/groupChatNotifications.js';
 import { withRetry } from '../../../services/search/searchRetryStrategy.js';
 import { createLogger } from '../../../utils/logger.js';
 import { reportBackgroundError } from '../../../utils/reportBackgroundError.js';
-import { type AIWorkerPool } from '../../../workers/types.js';
+import { withoutPageContent } from '../agents/computerUseClientTool.js';
 
 import { MAX_SOURCES } from './agenticLoop/loopGuards.js';
+import { documentContextKind } from './artifactGeneration.js';
+import { type ArtifactKindId } from './artifactKindRegistry.js';
+import { offerToRecord } from './artifactOffer.js';
 import {
   embedThreadAttachmentForRag,
   RAG_ATTACHMENT_THRESHOLD_CHARS,
@@ -34,13 +36,11 @@ import { extractTextContent } from './messageHelpers.js';
 import {
   createMessage,
   finalizeAssistantMessage,
+  isThreadTemporary,
   setThreadToolContext,
   touchThread,
 } from './threadPersistenceService.js';
 
-import type { PersistedStep } from './agenticLoop/types.js';
-import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
-import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type {
   ChatGraphState,
   CreatedDocument,
@@ -50,7 +50,11 @@ import type {
   SearchSource,
   ThreadToolContext,
 } from '../../../agents/langgraph/ChatGraph/types.js';
-import type { SocialPostPayload, SocialPostToolResult } from '@gruenerator/contracts';
+import type { PersistedStep } from './agenticLoop/types.js';
+import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
+import type { StoredRequestContext } from './pipelineStateStore.js';
+import type { SharepicVariant } from './sharepicVariantHelpers.js';
+import type { PersistedConfirmAction, SocialPostToolResult } from '@gruenerator/contracts';
 import type { ModelMessage } from 'ai';
 
 const log = createLogger('PostResponse');
@@ -62,7 +66,7 @@ const log = createLogger('PostResponse');
  * from — the two cannot drift any more.
  *
  * This map is a superset of the client's on purpose: artefact intents
- * (`image`, `sharepic`, `social_post`, …) persist a tool call, but the live
+ * (`image`, `sharepic`, …) persist a tool call, but the live
  * client renders them from their own SSE events (`sharepic_complete`,
  * `image_complete`, …) and has no use for the mapping. The registry expresses
  * that as a `persistTool` without a `uiTool`.
@@ -176,49 +180,10 @@ function buildToolCalls(
   classifiedState: ChatGraphState,
   finalState: ChatGraphState,
   generatedImage: GeneratedImageResult | null,
-  sharepicVariants: SharepicVariant[],
-  socialPost: SocialPostPayload | null = null
+  sharepicVariants: SharepicVariant[]
 ): PersistedToolCall[] | undefined {
   const toolName = INTENT_TO_TOOL[finalState.intent];
   if (!toolName) return undefined;
-
-  // Combined post (EXPERIMENTAL): TWO tool calls. The plain `sharepic` call
-  // keeps threadMessageConversion rehydration and sharepicEditService target
-  // resolution working unchanged; the `social_post` call carries the text
-  // head + version history for the SocialPostCard.
-  if (toolName === 'social_post') {
-    const calls: PersistedToolCall[] = [];
-    const query = classifiedState.searchQuery || '';
-    if (sharepicVariants.length > 0) {
-      calls.push({
-        toolCallId: `tc_${Date.now()}_sharepic`,
-        toolName: 'sharepic',
-        args: { query },
-        result: { variants: sharepicVariants },
-      });
-    }
-    if (socialPost) {
-      calls.push({
-        toolCallId: `tc_${Date.now()}_social_post`,
-        toolName: 'social_post',
-        args: { query },
-        result: {
-          ...socialPost,
-          versions: [
-            {
-              text: socialPost.text,
-              hashtags: socialPost.hashtags,
-              charCount: socialPost.charCount,
-              version: socialPost.version,
-              summary: 'Erstellt',
-              createdAt: new Date().toISOString(),
-            },
-          ],
-        },
-      });
-    }
-    return calls.length > 0 ? calls : undefined;
-  }
 
   // scrape_url renders a link-preview card per crawled page. The frontend parser
   // reads `args.url` + `result.content`, so emit one tool call per result rather
@@ -276,18 +241,13 @@ export interface PersistParams {
   classifiedState: ChatGraphState;
   generatedImage: GeneratedImageResult | null;
   sharepicVariants: SharepicVariant[];
-  /** Text half of the EXPERIMENTAL social_post intent; null otherwise. */
-  socialPost?: SocialPostPayload | null;
   /** Presentation/sheet created by a compound loop turn — persisted as message
    *  metadata so the document card rehydrates on reload. */
   createdDocument?: CreatedDocument | null;
   isNewThread: boolean;
   lastUserMessage: ModelMessage;
   processedMeta: ProcessedAttachmentMeta[];
-  aiWorkerPool: AIWorkerPool;
   requestId: string;
-  /** Whether the user has the memory beta feature enabled (profiles.memory_enabled). */
-  memoryEnabled: boolean;
   /** Effective agent that produced this response; persisted so the agent
    *  avatar/badge rehydrates on thread reload. Null/omitted for the default
    *  universal chat (no badge). */
@@ -303,6 +263,16 @@ export interface PersistParams {
    *  final content+metadata are written by flipping THIS row to 'complete'
    *  instead of inserting a new one. Null/omitted → insert as before. */
   pendingMessageId?: string | null;
+  /** Current persisted user row; links this turn's attachments to its bubble. */
+  userMessageId?: string | null;
+  /** Nur bei einer fortgesetzten Loop-Pause: die aufgelöste Pause
+   *  (`pendingClarification` bzw. `pendingApproval` mit `resolved`), aus der
+   *  der Client nach dem Reload die entschiedene Karte rendert. */
+  resolvedPause?: Record<string, unknown>;
+  /** Die Bestätigungskarten des Turns (SSE-Wire-Form + `status: 'open'`),
+   *  damit sie einen Reload überleben (#6838). Die Entscheidung schreibt
+   *  confirmController später in dieselbe Liste nach. */
+  confirmActions?: PersistedConfirmAction[];
 }
 
 /**
@@ -322,22 +292,21 @@ function deriveToolContext(p: {
   if (p.generatedImage) return { kind: 'image' };
   if (p.sharepicVariants.length > 0) return { kind: 'sharepic' };
   if (p.createdDocument) {
-    const sub = p.createdDocument.subtype;
-    // 'pdf' must be matched BEFORE the 'document' default. Without it a created
-    // PDF was stored as {kind:'document', ref:'<uuid>.pdf'}, and the classifier's
-    // Tier-2.7 doc-edit gate then emitted modify_doc carrying an asset FILE NAME
-    // where a collaborative-document UUID was expected.
-    const kind = sub.startsWith('presentation')
-      ? 'presentation'
-      : sub.startsWith('sheet')
-        ? 'sheet'
-        : sub.startsWith('pdf')
-          ? 'pdf'
-          : 'document';
-    return { kind, ref: p.createdDocument.documentId, label: p.createdDocument.title };
+    return {
+      kind: documentContextKind(p.createdDocument.subtype),
+      ref: p.createdDocument.documentId,
+      label: p.createdDocument.title,
+    };
   }
+  // A loop board turn — the single-pass door points here too (BOARD_SPEC).
+  const board = p.finalState.createdBoard;
+  if (board) return { kind: 'board', ref: board.boardId, label: board.title };
   const mcpStep = p.agenticSteps?.find((s) => s.serverName);
-  if (p.finalState.intent === 'mcp' || mcpStep) {
+  // Hier stand `intent === 'mcp'`. Seit #4043 ist ein Konnektor-Turn `agentic`
+  // mit `mcpServerScope`; nur an `agentic`, weil `@notion @beispiele` als
+  // `examples` mit Scope endet und dort nichts montiert.
+  const connectorTurn = p.finalState.intent === 'agentic' && p.finalState.mcpServerScope != null;
+  if (connectorTurn || mcpStep) {
     return {
       kind: 'mcp',
       ref: p.finalState.mcpServerScope ?? null,
@@ -358,9 +327,19 @@ function deriveToolContext(p: {
  * Outcome of a persistence attempt. `ok: false` means the user's turn is NOT
  * in the database — the caller must tell the user (the answer looked fine
  * live, but it is gone on reload).
+ *
+ * `discarded: true` is a distinct, expected case within `ok: true`: the
+ * pending row was deleted by a concurrent regenerate/edit before this turn's
+ * generation finished, so it's intentionally not persisted (re-inserting
+ * would resurrect a turn the user already discarded) — but the caller still
+ * needs to tell the client, or a fully-generated turn leaves the UI stuck on
+ * a loading state with no explanation.
  */
 export interface PersistOutcome {
   ok: boolean;
+  discarded?: boolean;
+  /** The assistant row the turn was saved as. */
+  messageId?: string;
 }
 
 /**
@@ -379,6 +358,87 @@ async function withMessageWriteRetry<T>(fn: () => Promise<T>, label: string): Pr
   });
 }
 
+/**
+ * Name a thread that has no title yet, from its first finished exchange.
+ *
+ * `isNewThread` alone is the wrong gate: it is only true when the client sent
+ * NO threadId, and the web client creates the thread up front via
+ * `initialize()` (POST /threads, title NULL). The title then hung entirely on
+ * the client's own generate-title call, which silently does not happen when
+ * the first message carries no text of its own (pasted text travels as an
+ * attachment) — or when the first turn paused on ask_human / a tool approval,
+ * so the call arrived while the assistant row was still a placeholder (#3794).
+ * Ask the row instead: every path that finishes a turn calls this, and an
+ * unnamed thread gets a title no matter which client or path wrote it.
+ * A failed lookup must not take the turn down with it: the message is already
+ * persisted at this point, and a missing title is a cosmetic loss.
+ */
+export async function seedThreadTitleIfUnnamed(params: {
+  threadId: string;
+  userText: string | null;
+  fullText: string;
+  isNewThread?: boolean;
+  imageGenerated?: boolean;
+}): Promise<void> {
+  const { threadId, userText, fullText, isNewThread = false, imageGenerated = false } = params;
+  // A „Temporärer Chat" keeps its fixed title and gets no tags and no recall
+  // point. A failed lookup skips too: a lost title is cosmetic, a temporary
+  // chat in the recall index is a leak.
+  const temporary = await isThreadTemporary(threadId).catch((err) => {
+    log.warn('[ChatGraph] is_temporary lookup failed, skipping title/tags/recall:', err);
+    return true;
+  });
+  if (temporary) return;
+  const needsSeeding =
+    isNewThread ||
+    (await threadNeedsTitle(threadId).catch((err) => {
+      log.warn('[ChatGraph] Title-needed lookup failed, falling back to isNewThread:', err);
+      return false;
+    }));
+  log.info(
+    `[ChatGraph] Title generation check: isNewThread=${isNewThread}, needsSeeding=${needsSeeding}, hasUserMessage=${userText !== null}, threadId=${threadId}`
+  );
+  if (!needsSeeding) {
+    log.info(`[ChatGraph] Skipping title generation — already named (threadId=${threadId})`);
+    return;
+  }
+  if (userText === null) {
+    log.warn(`[ChatGraph] Skipping title generation — no user message (threadId=${threadId})`);
+    return;
+  }
+  log.info(`[ChatGraph] Triggering title generation for ${threadId}`, {
+    userTextLen: userText.length,
+    userTextPreview: userText.slice(0, 100),
+    fullTextLen: fullText.length,
+    fullTextPreview: fullText.slice(0, 100),
+    imageGenerated,
+  });
+  // One model call names the thread AND tags it (threadTitleService). Embed
+  // the thread for semantic recall AFTER both land, so the recall point
+  // carries them. Fire-and-forget: recall is best-effort.
+  generateThreadTitle(threadId, userText, fullText, { imageGenerated, waitForAi: true })
+    .catch((err) => log.warn('[ChatGraph] Thread title generation failed:', err))
+    .then(() => upsertThreadRecallPoint(threadId))
+    .catch((err) => log.warn('[ChatGraph] Thread recall embedding failed:', err));
+}
+
+/** `metadata.offer`, wenn die Antwort ein Erstell-Angebot wirklich stellt —
+ *  der nächste Turn liest es als `lastTurnOffer`. */
+function recordedOffer(
+  finalState: ChatGraphState,
+  text: string,
+  producedArtifact: boolean
+): { offer: { kind: ArtifactKindId } } | Record<string, never> {
+  const offer = offerToRecord({
+    recipeMentions: (finalState.usedRecipes ?? []).map((r) => r.mention),
+    text,
+    producedArtifact,
+    pendingOffer: finalState.lastTurnOffer ?? null,
+    threadKinds: (finalState.threadArtifacts ?? []).map((a) => a.kind),
+  });
+  return offer ? { offer } : {};
+}
+
 export async function persistAssistantResponse(params: PersistParams): Promise<PersistOutcome> {
   const {
     threadId,
@@ -388,23 +448,26 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     classifiedState,
     generatedImage,
     sharepicVariants,
-    socialPost,
     createdDocument,
     isNewThread,
     lastUserMessage,
     processedMeta,
-    aiWorkerPool,
-    requestId,
-    memoryEnabled,
     agentId,
     agenticSteps,
     traceId,
     pendingMessageId,
+    userMessageId,
+    resolvedPause,
+    confirmActions,
   } = params;
 
   if (
     !threadId ||
-    (!fullText && !generatedImage && sharepicVariants.length === 0 && !createdDocument)
+    (!fullText &&
+      !generatedImage &&
+      sharepicVariants.length === 0 &&
+      !createdDocument &&
+      !finalState.createdBoard)
   )
     return { ok: true };
 
@@ -423,14 +486,8 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
     // instead of fabricating tool calls from the intent.
     const toolCalls =
       agenticSteps && agenticSteps.length > 0
-        ? agenticSteps
-        : buildToolCalls(
-            classifiedState,
-            finalState,
-            generatedImage,
-            sharepicVariants,
-            socialPost ?? null
-          );
+        ? withoutPageContent(agenticSteps)
+        : buildToolCalls(classifiedState, finalState, generatedImage, sharepicVariants);
     const metadata: Record<string, unknown> = {
       intent: finalState.intent,
       searchCount: finalState.searchCount,
@@ -442,12 +499,16 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       ...(agentId && agentId !== 'gruenerator-universal' ? { agentId } : {}),
       citations: persistedCitations,
       searchResults: finalState.searchResults?.slice(0, MAX_SOURCES).map(forPersistence) || [],
-      // Image hits, so a reloaded turn still shows what it found. Stored BARE —
-      // the `proxyUrl` handle is deliberately NOT persisted: it is a signed 24h
-      // capability and a database row outlives it. The load path mints a fresh
-      // one (messagesController), which also keeps the "signed at the moment of
-      // handing out" rule true on reload.
-      ...(finalState.webImageResults?.length ? { searchImages: finalState.webImageResults } : {}),
+      // The browser session of a `website_erkunden` call — asset URLs only, so
+      // the session view survives a reload without base64 in the row.
+      // A session still `running` when the turn is persisted never got its end
+      // (turn cut mid-run) — stored as `failed`, or a reload shows an endless run.
+      ...(finalState.browserSession != null && {
+        browserSession:
+          finalState.browserSession.status === 'running'
+            ? { ...finalState.browserSession, status: 'failed' as const }
+            : finalState.browserSession,
+      }),
       generatedImage: generatedImage
         ? {
             url: generatedImage.url,
@@ -460,6 +521,10 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       // Presentation/sheet from a compound loop turn — same metadata shape the
       // single-pass handlers persist, so the document card rehydrates on reload.
       ...(createdDocument && { createdDocument }),
+      // The spec a `create_pdf` tool call rendered from. PDF_SPEC persists the
+      // same key on the single-pass path; both doors must store it, or a later
+      // "ändere das PDF" finds nothing to build on (see loadLastPdfSpec).
+      ...(finalState.createdPdfSpec != null && { pdfSpec: finalState.createdPdfSpec }),
       // Deterministic calculation (computeNode / run_python) incl. base64
       // figures/files (capped) so the Berechnung card survives reloads. Gated
       // on computedResultFresh: clients forward the LAST result with every
@@ -467,14 +532,28 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       // thread would persist a stale copy of the card.
       ...(finalState.computedResult != null &&
         finalState.computedResultFresh && { computeData: finalState.computedResult }),
+      // Rezept-Attribution, damit die dezente Ausweisung („Rezept: PM Hessen")
+      // einen Reload überlebt — gleiche Daten wie auf dem `done`-Event.
+      ...(finalState.usedRecipes?.length && { recipesUsed: finalState.usedRecipes }),
+      ...(finalState.toolGrants?.length && { toolGrants: finalState.toolGrants }),
+      ...recordedOffer(
+        finalState,
+        fullText,
+        !!generatedImage || sharepicVariants.length > 0 || !!createdDocument
+      ),
+      ...resolvedPause,
+      // Bestätigungskarten des Turns — Reload-Hälfte der Live-Karten (#6838).
+      ...(confirmActions?.length ? { confirmActions } : {}),
       toolCalls,
     };
 
+    let messageId: string;
     if (pendingMessageId) {
       // Finalize the placeholder row minted before streaming. A miss means the
       // row is gone (e.g. a regenerate from another tab deleted it) — do NOT
-      // re-insert (that would resurrect a turn the user discarded); just warn
-      // and skip all post-persist side effects for this turn.
+      // re-insert (that would resurrect a turn the user discarded); tell the
+      // caller via `discarded` so it can signal the client instead of leaving
+      // it waiting on a turn that will never arrive.
       const matched = await withMessageWriteRetry(
         () => finalizeAssistantMessage(pendingMessageId, persistedText || null, metadata),
         'finalizeAssistantMessage'
@@ -483,10 +562,11 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
         log.warn(
           `[ChatGraph] Pending assistant row ${pendingMessageId} vanished before finalize — response discarded (thread ${threadId})`
         );
-        return { ok: true };
+        return { ok: true, discarded: true };
       }
+      messageId = pendingMessageId;
     } else {
-      await withMessageWriteRetry(
+      messageId = await withMessageWriteRetry(
         () => createMessage(threadId, 'assistant', persistedText || null, metadata),
         'createMessage'
       );
@@ -510,90 +590,39 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
       createdDocument: createdDocument ?? null,
       agenticSteps,
     });
+    // Awaited like `rememberArtifact`: the next turn's classifier reads this
+    // pointer, so it must land before the stream closes.
     if (toolContext) {
-      void setThreadToolContext(threadId, toolContext).catch((err) =>
+      await setThreadToolContext(threadId, toolContext).catch((err) =>
         log.warn('[ChatGraph] Failed to persist thread tool context:', err)
       );
     }
 
     await touchThread(threadId);
 
-    log.info(
-      `[ChatGraph] Title generation check: isNewThread=${isNewThread}, hasLastUserMessage=${!!lastUserMessage}, threadId=${threadId}`
-    );
-    if (isNewThread && lastUserMessage) {
-      const userText = extractTextContent(lastUserMessage.content);
-      log.info(`[ChatGraph] Triggering title generation for ${threadId}`, {
-        userTextLen: userText?.length ?? 0,
-        userTextPreview: userText?.slice(0, 100),
-        fullTextLen: fullText?.length ?? 0,
-        fullTextPreview: fullText?.slice(0, 100),
-        imageGenerated: !!generatedImage,
-      });
-      const titlePromise = generateThreadTitle(threadId, userText, fullText, aiWorkerPool, {
-        imageGenerated: !!generatedImage,
-      }).catch((err) => log.warn('[ChatGraph] Thread title generation failed:', err));
-      // Auto-tag from the same first exchange. Triggered here (not only via the
-      // client generate-title endpoint) so every flow — web, mobile, resumed —
-      // gets tags; saveTagsIfEmpty keeps it idempotent and non-clobbering.
-      const tagsPromise = generateThreadTags(threadId, userText, fullText).catch((err) =>
-        log.warn('[ChatGraph] Thread tag generation failed:', err)
-      );
-      // Embed the thread for semantic recall AFTER title + tags land, so the
-      // recall point carries them. Fire-and-forget: recall is best-effort.
-      Promise.allSettled([titlePromise, tagsPromise])
-        .then(() => upsertThreadRecallPoint(threadId))
-        .catch((err) => log.warn('[ChatGraph] Thread recall embedding failed:', err));
-    } else if (!isNewThread) {
-      log.info(`[ChatGraph] Skipping title generation — not a new thread (threadId=${threadId})`);
-    } else if (!lastUserMessage) {
-      log.warn(`[ChatGraph] Skipping title generation — no lastUserMessage (threadId=${threadId})`);
-    }
+    await seedThreadTitleIfUnnamed({
+      threadId,
+      userText: lastUserMessage ? extractTextContent(lastUserMessage.content) : null,
+      fullText,
+      isNewThread,
+      imageGenerated: !!generatedImage,
+    });
+
+    // A human message was written this turn (regenerate keeps the old row and
+    // has no `userMessageId`): tell the team chat's other participants. Fire
+    // and forget — the helper swallows its own errors.
+    if (userMessageId && userId) void notifyTeamChatTurn({ threadId, senderId: userId });
 
     log.info(`[ChatGraph] Message persisted for thread ${threadId}`);
 
-    const attachmentsOk = await saveThreadAttachmentsFromMeta(threadId, userId, processedMeta);
+    const attachmentsOk = await saveThreadAttachmentsFromMeta(
+      threadId,
+      userId,
+      processedMeta,
+      userMessageId ?? null
+    );
 
-    const mem0 = getMem0Instance();
-    if (mem0 && lastUserMessage && fullText && memoryEnabled) {
-      const userText = extractTextContent(lastUserMessage.content);
-
-      // Gatekeeper: check if this conversation contains memorizable info
-      shouldExtractMemories(userText, fullText)
-        .then((decision) => {
-          if (!decision.shouldExtract) {
-            log.info(
-              `[${requestId}] Gatekeeper: skipping memory extraction (${decision.durationMs}ms)`
-            );
-            return;
-          }
-
-          log.info(
-            `[${requestId}] Gatekeeper: extracting [${decision.categories.join(', ')}] (${decision.durationMs}ms)`
-          );
-
-          return mem0
-            .addMemories(
-              [
-                { role: 'user', content: userText },
-                { role: 'assistant', content: fullText },
-              ],
-              userId,
-              { threadId, categories: decision.categories }
-            )
-            .then(() => {
-              // Async persona recompilation (fire-and-forget)
-              maybeRecompilePersona(userId).catch((e) =>
-                log.warn(`[${requestId}] Persona recompilation failed:`, e)
-              );
-            });
-        })
-        .catch((memError) => {
-          reportBackgroundError(memError, { job: 'chat-memory-save', requestId, userId });
-        });
-    }
-
-    return { ok: attachmentsOk };
+    return { ok: attachmentsOk, messageId };
   } catch (error) {
     // The turn is NOT in the database. Report it so the caller can tell the
     // user before the stream closes — a silently lost turn looks perfect live
@@ -614,7 +643,8 @@ export async function persistAssistantResponse(params: PersistParams): Promise<P
 async function saveThreadAttachmentsFromMeta(
   threadId: string,
   userId: string,
-  processedMeta: ProcessedAttachmentMeta[]
+  processedMeta: ProcessedAttachmentMeta[],
+  messageId: string | null
 ): Promise<boolean> {
   if (processedMeta.length === 0) return true;
   let saved = 0;
@@ -624,15 +654,18 @@ async function saveThreadAttachmentsFromMeta(
         () =>
           saveThreadAttachment({
             threadId,
-            messageId: null,
+            messageId,
             userId,
             name: meta.name,
             mimeType: meta.mimeType,
             sizeBytes: meta.sizeBytes,
             isImage: meta.isImage,
             extractedText: meta.extractedText,
+            ...(meta.pageCount != null && { pageCount: meta.pageCount }),
             ...(meta.imageData != null && { imageData: meta.imageData }),
             ...(meta.fileData != null && { fileData: meta.fileData }),
+            ...(meta.pdfFillable === true && { pdfFillable: true }),
+            ...(meta.documentId != null && { documentId: meta.documentId }),
           }),
         `saveThreadAttachment:${meta.name}`
       );
@@ -641,8 +674,24 @@ async function saveThreadAttachmentsFromMeta(
       // Large prose documents (not images, not tabular) get chunked+embedded
       // in the background so follow-up turns retrieve them via RAG instead of
       // re-injecting truncated full text. Small docs stay full-context.
+      //
+      // Unless `enrichContext` already did it this turn: then the id is on the
+      // meta, it went into the row above, and embedding again would only mint a
+      // second Qdrant id for bytes that are already there. That was the state
+      // until 13.08.2026 — two writers, no handshake, one new document id each
+      // per turn. Retrieval then split its budget across the copies and
+      // `getThreadAttachments` handed the model the same file five times.
+      //
+      // This branch stays as the FALLBACK for the paths enrichContext doesn't
+      // cover (notably the resume path, which persists after an interrupt).
+      // Its threshold is deliberately not the same number as
+      // SMALL_DOC_VECTORIZATION_THRESHOLD (12k, and load-bearing for a
+      // different question — see the comment there); between 12k and 20k a
+      // resumed turn therefore keeps full-text re-injection where a normal turn
+      // moves to RAG. Known, narrow, and not worth a behaviour change here.
       const isTabular = isTabularAttachment(meta.name, meta.mimeType);
       if (
+        meta.documentId == null &&
         !meta.isImage &&
         !isTabular &&
         meta.extractedText &&
@@ -668,7 +717,37 @@ async function saveThreadAttachmentsFromMeta(
 }
 
 /**
- * Persist a resumed response (simpler — no title gen, no mem0). Attachments
+ * Save a SUSPENDING turn's uploads before it hands the client anything to do —
+ * shared by every pause (tool approval, loop client tool, loop ask_human, the
+ * pre-loop `suspendTurn`).
+ *
+ * The end of the turn saves them too, but a paused turn has no end yet. The
+ * browser meanwhile cleared its Pyodide file store on the draft → thread switch
+ * and can only refill it from `/threads/:id/tabular-files`, which reads these
+ * rows: without this, `tabelle_auswerten` ran its pandas code with no `df`
+ * (live 27.10.2026), and a reload during an open approval lost the file.
+ * The later end-of-turn save is a no-op per file (ON CONFLICT on
+ * thread_id + content_hash in `saveThreadAttachment`). Never throws.
+ *
+ * A paused turn that is never resumed keeps its rows on purpose, exactly like a
+ * finished turn: the table stays computable for later turns in the thread and
+ * leaves with the thread (ON DELETE CASCADE). Only the approval card expires.
+ */
+export async function persistSuspendedTurnAttachments(
+  threadId: string,
+  ctx: Pick<StoredRequestContext, 'userId' | 'processedMeta' | 'userMessageId'>
+): Promise<void> {
+  await saveThreadAttachmentsFromMeta(
+    threadId,
+    ctx.userId,
+    ctx.processedMeta,
+    ctx.userMessageId ?? null
+  );
+}
+
+/**
+ * Persist a resumed response. It seeds the title like the normal path: a
+ * thread whose FIRST turn paused on an interrupt is still unnamed here. Attachments
  * ARE saved here when the caller passes the stored request context: the
  * original turn ended in an interrupt, so this is the first (and only) chance
  * to persist the files uploaded with it.
@@ -680,10 +759,8 @@ export async function persistResumedResponse(params: {
   classifiedState: ChatGraphState;
   userId?: string;
   processedMeta?: ProcessedAttachmentMeta[];
-  /** Sharepic variants generated on the resumed turn (sharepic/social_post). */
+  /** Sharepic variants generated on the resumed turn. */
   sharepicVariants?: SharepicVariant[];
-  /** Text half of a resumed social_post turn. */
-  socialPost?: SocialPostPayload | null;
   /** Langfuse trace id — persisted so the thumbs feedback button survives reload. */
   traceId?: string;
   /** Artifact created on the resumed turn. Without it the DocumentCreatedCard
@@ -695,6 +772,14 @@ export async function persistResumedResponse(params: {
    *  inserting a new one; a vanished row is NOT re-inserted (the turn was
    *  discarded), matching persistAssistantResponse. Null/omitted → insert. */
   pendingMessageId?: string | null;
+  userMessageId?: string | null;
+  /** The paused turn's user text — seeds the title if the thread is unnamed. */
+  userText?: string | null;
+  /** Bestätigungskarten des fortgesetzten Turns (#6838) — dieselbe Form wie
+   *  im Normalweg. Karten von VOR der Pause stehen schon in der Zeile und
+   *  überlebt das finalize durch die confirmActions-Merge in
+   *  `finalizeAssistantMessage`. */
+  confirmActions?: PersistedConfirmAction[];
 }): Promise<PersistOutcome> {
   const {
     threadId,
@@ -705,6 +790,7 @@ export async function persistResumedResponse(params: {
     processedMeta,
     traceId,
     pendingMessageId,
+    userMessageId,
   } = params;
 
   if (!threadId || !fullText) return { ok: true };
@@ -721,8 +807,7 @@ export async function persistResumedResponse(params: {
       classifiedState,
       finalState,
       null,
-      params.sharepicVariants ?? [],
-      params.socialPost ?? null
+      params.sharepicVariants ?? []
     );
     const metadata: Record<string, unknown> = {
       intent: finalState.intent,
@@ -739,6 +824,14 @@ export async function persistResumedResponse(params: {
       // stamp a stale card onto an unrelated resumed message.
       ...(finalState.computedResult != null &&
         finalState.computedResultFresh && { computeData: finalState.computedResult }),
+      ...(finalState.usedRecipes?.length && { recipesUsed: finalState.usedRecipes }),
+      ...(finalState.toolGrants?.length && { toolGrants: finalState.toolGrants }),
+      ...(params.confirmActions?.length ? { confirmActions: params.confirmActions } : {}),
+      ...recordedOffer(
+        finalState,
+        fullText,
+        (params.sharepicVariants?.length ?? 0) > 0 || !!params.createdDocument
+      ),
       toolCalls,
     };
 
@@ -754,7 +847,7 @@ export async function persistResumedResponse(params: {
         log.warn(
           `[ChatGraph:Resume] Pending assistant row ${pendingMessageId} vanished before finalize — response discarded (thread ${threadId})`
         );
-        return { ok: true };
+        return { ok: true, discarded: true };
       }
     } else {
       await withMessageWriteRetry(
@@ -773,16 +866,25 @@ export async function persistResumedResponse(params: {
       sharepicVariants: params.sharepicVariants ?? [],
       createdDocument: params.createdDocument ?? null,
     });
+    // Awaited like `rememberArtifact`: the next turn's classifier reads this
+    // pointer, so it must land before the stream closes.
     if (toolContext) {
-      void setThreadToolContext(threadId, toolContext).catch((err) =>
+      await setThreadToolContext(threadId, toolContext).catch((err) =>
         log.warn('[ChatGraph:Resume] Failed to persist thread tool context:', err)
       );
     }
 
     let attachmentsOk = true;
     if (userId && processedMeta?.length) {
-      attachmentsOk = await saveThreadAttachmentsFromMeta(threadId, userId, processedMeta);
+      attachmentsOk = await saveThreadAttachmentsFromMeta(
+        threadId,
+        userId,
+        processedMeta,
+        userMessageId ?? null
+      );
     }
+    await seedThreadTitleIfUnnamed({ threadId, userText: params.userText ?? null, fullText });
+
     log.info(`[ChatGraph:Resume] Message persisted for thread ${threadId}`);
     return { ok: attachmentsOk };
   } catch (error) {

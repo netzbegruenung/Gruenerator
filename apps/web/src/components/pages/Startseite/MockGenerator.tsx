@@ -10,7 +10,11 @@ const CHAR_INTERVAL_MS = 18;
 
 const SunflowerIcon = memo(function SunflowerIcon() {
   return (
-    <svg viewBox="0 0 24 24" fill="none" className="w-5 h-5 text-secondary-600">
+    <svg
+      viewBox="0 0 24 24"
+      fill="none"
+      className="w-5 h-5 text-secondary-600 dark:text-secondary-400"
+    >
       <circle cx="12" cy="12" r="4" fill="currentColor" />
       {[0, 45, 90, 135, 180, 225, 270, 315].map((angle) => (
         <ellipse

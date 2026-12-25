@@ -2,7 +2,10 @@ name: Social Media Sync
 
 on:
   schedule:
-    - cron: '0 3 * * 1' # Weekly Monday 04:00 CET (03:00 UTC)
+    # Daily 03:00 UTC; window = last 2 days, <=10 posts/account, <=190 results/run
+    # (MAX_RESULTS_PER_RUN). Worst case ~0.77 USD/run, ~23 USD/month against the
+    # Apify account cap of 30 USD/month.
+    - cron: '0 3 * * *'
   workflow_dispatch:
     inputs:
       dry_run:
@@ -29,12 +32,13 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v7
-      - uses: pnpm/action-setup@v6
+      # No pnpm install: the sync runs on the server, and wrap-sync-result.ts
+      # needs nothing but Node 22 (type stripping). See content-sync.yml (#5452).
       - uses: actions/setup-node@v7
         with:
-          node-version: '22'
-          cache: 'pnpm'
-      - run: pnpm install --frozen-lockfile --filter @gruenerator/api...
+          # A floor, not '22': type stripping is on by default only from
+          # 22.18, and a cached older 22.x would otherwise be picked silently.
+          node-version: '>=22.18.0 <23'
 
       - name: Run social media sync
         id: sync
@@ -48,19 +52,17 @@ jobs:
           BODY=$(jq -nc --argjson force $FORCE --argjson dryRun $DRY_RUN \
             '{forceUpdate: $force, dryRun: $dryRun}')
 
-          echo "POST $CONTENT_SYNC_API_URL/api/internal/content-sync/source/social-media ($BODY)"
-          RESPONSE=$(curl -s -w '\n%{http_code}' -X POST \
-            "$CONTENT_SYNC_API_URL/api/internal/content-sync/source/social-media" \
-            -H "x-admin-token: $ADMIN_TOKEN" -H "Content-Type: application/json" \
-            -d "$BODY" --max-time 3300)
-          HTTP_CODE=$(echo "$RESPONSE" | tail -n1)
-          RESPONSE_BODY=$(echo "$RESPONSE" | sed '$d')
+          # Trigger as a background job and poll — scraping every account via
+          # Apify outlives the reverse proxy's ~5 min timeout, so a synchronous
+          # call 504s while the sync keeps running server-side (#4488).
+          HTTP_CODE=$(.github/scripts/content-sync-request.sh social-media "$BODY" /tmp/sync-response.json)
+          RESPONSE_BODY=$(cat /tmp/sync-response.json)
           echo "$RESPONSE_BODY" | jq . 2>/dev/null || echo "$RESPONSE_BODY"
 
           WRAP_FLAGS="--id social-media --http-code $HTTP_CODE"
           if [ "$DRY_RUN" = "true" ]; then WRAP_FLAGS="$WRAP_FLAGS --dry-run"; fi
           if [ "$FORCE" = "true" ]; then WRAP_FLAGS="$WRAP_FLAGS --force"; fi
-          echo "$RESPONSE_BODY" | pnpm --silent --filter @gruenerator/api run sync:wrap-result -- $WRAP_FLAGS \
+          echo "$RESPONSE_BODY" | node apps/api/wrap-sync-result.ts $WRAP_FLAGS \
             > "$GITHUB_WORKSPACE/sync-summary.json"
 
           if [ "$HTTP_CODE" != "200" ]; then
@@ -112,28 +114,6 @@ jobs:
             echo "**Date:** $(date -d "$TIMESTAMP" '+%d.%m.%Y %H:%M UTC' 2>/dev/null || echo "$TIMESTAMP")"
             echo "**Duration:** ${DURATION}s | **New:** +${STORED} | **Errors:** ${ERRORS}"
           } >> $GITHUB_STEP_SUMMARY
-
-      - name: Update content stats page
-        if: always()
-        run: |
-          curl -sfS -H "x-admin-token: $ADMIN_TOKEN" \
-            "$CONTENT_SYNC_API_URL/api/internal/content-sync/stats" \
-            | jq -r '.markdown' > documentation/docs/ueber-den-gruenerator/inhaltsdatenbank.md
-        env:
-          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
-          CONTENT_SYNC_API_URL: ${{ vars.NOTEBOOK_API_URL || 'https://gruenerator.eu' }}
-
-      - name: Create PR for stats page update
-        if: always()
-        uses: peter-evans/create-pull-request@v8
-        with:
-          commit-message: 'docs: update content stats after social media sync [skip ci]'
-          title: 'docs: update content stats'
-          body: 'Automated content stats update from Social Media Sync workflow.'
-          branch: automated/content-stats-update
-          add-paths: documentation/docs/ueber-den-gruenerator/inhaltsdatenbank.md
-          delete-branch: true
-          labels: automated
 
       - name: Fail if sync had errors
         if: steps.sync.outcome == 'failure'

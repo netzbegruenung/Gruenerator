@@ -28,7 +28,7 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 
 /** Matched segments quoted per reel — enough to judge relevance, not a transcript dump. */
 const MAX_SNIPPET_SEGMENTS = 3;
-/** Full-transcript cap, mirroring reelEditService's MAX_PROMPT_SEGMENTS. */
+/** Full-transcript cap for one reel's transcript in the recall answer. */
 const MAX_TRANSCRIPT_SEGMENTS = 150;
 
 interface ReelSearchRow {
@@ -103,7 +103,7 @@ export async function searchReels(userId: string, query: string, limit = 5): Pro
     const rows = (await db.query(
       `SELECT id, title, status, thumbnail_path, subtitled_video_path, subtitles, last_edited_at
        FROM subtitler_projects
-       WHERE user_id = $1
+       WHERE user_id = $1 AND deleted_at IS NULL
          AND (title ILIKE $2 OR subtitles ILIKE $2)
        ORDER BY last_edited_at DESC NULLS LAST
        LIMIT $3`,
@@ -143,7 +143,7 @@ export async function getReelTranscript(
     const rows = (await db.query(
       `SELECT id, title, status, thumbnail_path, subtitled_video_path, subtitles, last_edited_at
        FROM subtitler_projects
-       WHERE user_id = $1 AND id = $2
+       WHERE user_id = $1 AND id = $2 AND deleted_at IS NULL
        LIMIT 1`,
       [userId, projectId]
     )) as ReelSearchRow[];

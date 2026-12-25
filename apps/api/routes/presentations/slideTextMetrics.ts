@@ -24,6 +24,7 @@ import { fileURLToPath } from 'url';
 
 import { type PresentationBrand } from '@gruenerator/contracts';
 
+import { brandFontPath } from '../../services/fonts/brandFonts.js';
 import { createLogger } from '../../utils/logger.js';
 
 const log = createLogger('slideTextMetrics');
@@ -32,13 +33,13 @@ const FONT_DIR = path.join(path.dirname(fileURLToPath(import.meta.url)), '../../
 
 /** Alias → font file, mirroring the `--deck-*-font` stacks in gruene-deck.css. */
 const FACE_FILES: Record<string, string> = {
-  'Deck-DE-Head': 'GrueneTypeNeue-Regular.ttf',
-  'Deck-DE-Body': 'PTSans-Regular.ttf',
-  'Deck-DE-BodyBold': 'PTSans-Bold.ttf',
-  'Deck-AT-Head': 'GothamNarrow-Ultra.ttf',
-  'Deck-AT-Body': 'GothamNarrow-Book.otf',
-  'Deck-AT-BodyBold': 'GothamNarrow-Bold.otf',
-  'Deck-Quote': 'Vollkorn-BoldItalic.ttf',
+  'Deck-DE-Head': brandFontPath('GrueneTypeNeue-Regular.ttf'),
+  'Deck-DE-Body': path.join(FONT_DIR, 'PTSans-Regular.ttf'),
+  'Deck-DE-BodyBold': path.join(FONT_DIR, 'PTSans-Bold.ttf'),
+  'Deck-AT-Head': brandFontPath('GothamNarrow-Ultra.ttf'),
+  'Deck-AT-Body': brandFontPath('GothamNarrow-Book.otf'),
+  'Deck-AT-BodyBold': brandFontPath('GothamNarrow-Bold.otf'),
+  'Deck-Quote': path.join(FONT_DIR, 'Vollkorn-BoldItalic.ttf'),
 };
 
 /** The four roles a measured run can take, as registered alias names. */
@@ -76,6 +77,13 @@ export function deckFaces(brand: PresentationBrand): DeckFaces {
  */
 type Measurer = { measure: (text: string, font: string) => number };
 let cached: Measurer | null | undefined;
+/** Aliases whose font file actually loaded. */
+const registered = new Set<string>();
+
+/** Whether the alias was measured in its own face rather than a fallback. */
+export function faceRegistered(alias: string): boolean {
+  return registered.has(alias);
+}
 
 async function getMeasurer(): Promise<Measurer | null> {
   if (cached !== undefined) return cached;
@@ -84,8 +92,12 @@ async function getMeasurer(): Promise<Measurer | null> {
     for (const [alias, file] of Object.entries(FACE_FILES)) {
       // A missing/unreadable file returns falsy rather than throwing — without
       // the check the alias silently measures in the fallback face.
-      if (!GlobalFonts.registerFromPath(path.join(FONT_DIR, file), alias)) {
-        log.warn(`Deck-Schrift ${alias} nicht registriert (${file}) — Maße werden geschätzt`);
+      if (GlobalFonts.registerFromPath(file, alias)) {
+        registered.add(alias);
+      } else {
+        log.warn(
+          `Deck-Schrift ${alias} nicht registriert (${path.basename(file)}) — Maße werden geschätzt`
+        );
       }
     }
     const ctx = createCanvas(8, 8).getContext('2d');
@@ -151,7 +163,27 @@ function shorthand(run: MeasureRun, opts: WrapOpts): string {
 export async function countLines(runs: MeasureRun[], opts: WrapOpts): Promise<number> {
   const m = await getMeasurer();
   if (!m) return 1;
+  return wrapLineCount(m, runs, opts);
+}
 
+/**
+ * The same walk for callers that cannot await (a `validate` callback). Needs
+ * `metricsReady()` to have resolved once beforehand; returns null while the
+ * measurer is unavailable, so the caller can fall back to its budgets.
+ */
+export function countLinesSync(runs: MeasureRun[], opts: WrapOpts): number | null {
+  return cached ? wrapLineCount(cached, runs, opts) : null;
+}
+
+/**
+ * Width of one unbroken string in the face `opts` picks, or null while the
+ * measurer is unavailable. For callers that must know whether a word fits a line.
+ */
+export function textWidthSync(text: string, opts: WrapOpts): number | null {
+  return cached ? cached.measure(text, shorthand({ text }, opts)) : null;
+}
+
+function wrapLineCount(m: Measurer, runs: MeasureRun[], opts: WrapOpts): number {
   let lines = 1;
   let x = 0;
   for (const run of runs) {
@@ -179,13 +211,4 @@ export async function countLines(runs: MeasureRun[], opts: WrapOpts): Promise<nu
     }
   }
   return lines;
-}
-
-/** Wrapped height in slide px, i.e. line count × the CSS line box. */
-export async function blockHeight(
-  runs: MeasureRun[],
-  opts: WrapOpts & { lineHeight: number }
-): Promise<number> {
-  const lines = await countLines(runs, opts);
-  return lines * opts.fontPx * opts.lineHeight;
 }

@@ -64,7 +64,8 @@
 }
 
 .disabledCard {
-  opacity: 0.72;
+  /* No opacity: it would drop the card's text below 4.5:1. The dashed border
+     and the badge say "not available". */
   border-style: dashed;
 }
 

@@ -5,35 +5,85 @@
  * with the same grounded tool set. Both run them on-demand
  * (`toolChoice: 'auto'`) — a turn that needs no tool simply answers.
  */
+import { LANDESVERBAND_CONTENT_TYPES } from '@gruenerator/shared/search';
 import { tool, type ToolSet } from 'ai';
 import { z } from 'zod';
 
+import { NOTEBOOK_GATE } from '../../../config/notebookCollectionMap.js';
+import {
+  getCanonicalByKey,
+  getMcpExposedCollections,
+} from '../../../config/systemCollectionsConfig.js';
 import { normalizeDomainList } from '../../../services/search/domainFilters.js';
-import { resolveSearchTier, SEARCH_TIERS } from '../../../services/search/searchDepth.js';
+import { createDeepTierBudget, SEARCH_TIERS } from '../../../services/search/searchDepth.js';
 import { createLogger } from '../../../utils/logger.js';
 
+import { agentAllowsTool } from './agentToolWhitelist.js';
 import {
-  executeDirectSearch,
   executeDirectExamplesSearch,
   executeDirectPressemitteilungExamples,
+  executeDirectWahlpruefsteinExamples,
   executeDirectWebSearch,
 } from './directSearch.js';
-import { resolveExamplesLvScope } from './lvScope.js';
+import {
+  lvEbeneForMentions,
+  lvScopeForRecipeMentions,
+  narrowLvScopeToEbene,
+  resolveExamplesLvScope,
+} from './lvScope.js';
+import { searchCollectionAsNotebook } from './notebookCollectionSearch.js';
+import { type FehlerArt, leeresErgebnis, werkzeugFehler } from './toolFailure.js';
 
+import type { DirectSearchResult } from './directSearch.js';
 import type { AgentConfig } from './types.js';
 
 const log = createLogger('searchTools');
 
-export const ALL_COLLECTIONS = [
-  'deutschland',
-  'oesterreich',
-  'bundestagsfraktion',
-  'kommunalwiki',
-  'examples',
-  'gruene-de',
-  'gruene-at',
-  'boell-stiftung',
-] as const;
+/**
+ * Every system collection the loop may search — derived from the canonical
+ * config, not hand-maintained.
+ *
+ * It used to be eight literals, and the eight were the whole problem: every
+ * Landesverband was missing, so an agent BOUND to one ("Öffentlichkeitsarbeit
+ * Hessen", `defaultNotebookIds: ['hessen-notebook']` → collection `hessen`)
+ * could not reach its own corpus from inside the loop. `searchNode` resolves
+ * that binding via `defaultNotebookCollectionIds`; the loop never sees it, and
+ * `collection` here is a closed enum with no key to name. Measured live: a
+ * "Pressemitteilung im Stil Grüne Hessen" searched `gruene-de` instead — the
+ * gruene.de website scrape — and the Hessen documents were only ever consulted
+ * as press-release STYLE examples via `gruenerator_pressemitteilung_examples`.
+ *
+ * The MCP server hit the identical wall and fixed it the same way (see
+ * SEARCH_COLLECTIONS in routes/mcp-server/serverFactory.ts: using this list
+ * there "silently hid twelve mcpExposed collections, every Landesverband among
+ * them"). This is the other half of that finding.
+ *
+ * `mcpExposed` is the right filter, not `agentOnly`: it already excludes the
+ * dormant corpora (`satzungen`, whose scraper is gone) and the deliberately
+ * hidden Landesverband (`sachsen`), which a bare "not agent-only" test would
+ * have let back in. `dropHiddenCollections` then applies the INSTANCE policy —
+ * Qdrant is shared across instances, so a notebook this instance does not offer
+ * must not become an ambient source just because the model can name its key
+ * (`isNotebookOfferedUnder` is documented as exactly this gate).
+ *
+ * That gate REMOVES one collection the eight literals used to allow:
+ * `boell-stiftung`, whose notebook is `channel: 'internal'` while production
+ * serves only `stable`. So on production the loop could cite Böll sources for a
+ * notebook the instance does not serve — the literal list had no way to know.
+ * Losing it there is the policy being applied, not a regression; on an instance
+ * that serves `internal` the collection is present as before.
+ *
+ * `examples` is excluded outright: the social-media templates are not a
+ * research corpus and have their own tools (`gruenerator_examples_search`,
+ * `gruenerator_pressemitteilung_examples`) with their own country and
+ * Landesverband scoping. The MCP catalog drops it from its search enum for the
+ * same reason.
+ */
+export const ALL_COLLECTIONS: readonly string[] = NOTEBOOK_GATE.dropHiddenCollections(
+  getMcpExposedCollections()
+    .map((c) => c.key)
+    .filter((key) => key !== 'examples')
+);
 
 /** Austria is a first-class audience, not a toggle on a German default. */
 const LOCALE_DEFAULT_COLLECTION: Record<string, string> = {
@@ -41,42 +91,124 @@ const LOCALE_DEFAULT_COLLECTION: Record<string, string> = {
   'de-DE': 'deutschland',
 };
 
+const LOCALE_COUNTRY: Record<string, 'DE' | 'AT'> = {
+  'de-AT': 'AT',
+  'de-DE': 'DE',
+};
+
+/**
+ * Collection keys that stand for MORE than one corpus.
+ *
+ * Austria is one audience with two scrapes behind it — `oesterreich`
+ * (`oesterreich_gruene_documents`: the programmes) and `gruene-at`
+ * (`gruene_at_documents`: the website). The single-pass path has always
+ * searched both together (`getSupplementaryCollectionsForLocale` in searchNode
+ * returns `['gruene-at']` next to the `oesterreich` locale default), and an AT
+ * user has exactly ONE notebook. Making the model choose between the two would
+ * be a distinction it has no basis to make — and choosing wrong costs the whole
+ * corpus. So AT is a single key here, and the fan-out happens on execution.
+ *
+ * Members other than the head are hidden from the enum: `gruene-at` is reached
+ * only through `oesterreich`.
+ */
+const COLLECTION_BUNDLES: Record<string, readonly string[]> = {
+  oesterreich: ['oesterreich', 'gruene-at'],
+};
+
+const BUNDLED_MEMBERS: ReadonlySet<string> = new Set(
+  Object.entries(COLLECTION_BUNDLES).flatMap(([head, members]) => members.filter((m) => m !== head))
+);
+
+/**
+ * The collections a turn may search, narrowed to the user's country.
+ *
+ * Austria is a first-class audience, not a toggle: an AT user has no business
+ * being offered twelve German Landesverbände, and a DE user none of the
+ * Austrian corpora. This is the rule the single-pass path has always applied
+ * (`getSupplementaryCollectionsForLocale`); the loop simply never had it,
+ * because its list was eight hard-coded keys with both countries mixed in.
+ *
+ * A collection with NO declared `country` shows in both locales. That is the
+ * deliberate direction to be wrong in: an over-offered collection costs one
+ * irrelevant search, while a silently dropped one is unnameable and therefore
+ * invisible — which is the exact failure this whole change is undoing.
+ */
+export function collectionsForLocale(locale: string | null | undefined): readonly string[] {
+  const country = LOCALE_COUNTRY[locale ?? 'de-DE'] ?? 'DE';
+  return ALL_COLLECTIONS.filter((key) => {
+    if (BUNDLED_MEMBERS.has(key)) return false;
+    const declared = getCanonicalByKey(key)?.country;
+    return declared === undefined || declared === country;
+  });
+}
+
+/**
+ * One `key: what is in it` line per collection, for the `collection` enum's
+ * description. The texts are the canonical ones from SYSTEM_COLLECTIONS — the
+ * same strings the notebook UI and the MCP catalog show — so there is exactly
+ * one place to fix a wrong one.
+ *
+ * A key with no canonical entry cannot occur through ALL_COLLECTIONS (it is
+ * derived from that very config), only through a hand-written per-agent
+ * `allowedCollections`. Such a key degrades to its bare name rather than
+ * disappearing: it is still a valid enum value, and hiding it from the
+ * description would make it unreachable in practice.
+ */
+function describeCollections(keys: readonly string[]): string {
+  return keys
+    .map((key) => {
+      const description = getCanonicalByKey(key)?.description;
+      return description ? `- ${key}: ${description}` : `- ${key}`;
+    })
+    .join('\n');
+}
+
 export interface CreateSearchToolsOptions {
   /**
-   * Whose collections to search when the model names none. Without it every
-   * turn defaulted to `deutschland` — an AT user asking about Austria searched
-   * the German corpus and got 0 hits (observed live). An explicit
-   * `toolRestrictions.defaultCollection` still wins: that is a deliberate
-   * per-agent decision, this is only the fallback.
+   * Whose collections these tools may search, and which one they default to.
+   * An explicit `toolRestrictions.defaultCollection` still wins: that is a
+   * deliberate per-agent decision, this is only the fallback.
+   *
+   * REQUIRED, though it accepts `null` — a caller with genuinely no locale has
+   * to write `userLocale: null` and mean it. Optional, it was forgotten exactly
+   * once and the omission was invisible: the board agent never passed one, and
+   * while the collection list mixed both countries that only cost an AT board
+   * task the right DEFAULT. The moment the list became locale-filtered, the
+   * same omission would have removed the Austrian corpora from it altogether.
+   * "Forgotten" and "deliberately absent" must not look the same.
    */
-  userLocale?: string | null;
+  userLocale: string | null;
+  /**
+   * The collections this turn is already scoped to: an @mentioned notebook,
+   * else the agent's bound notebooks plus the composer pick
+   * (`defaultNotebookCollectionIds`). The first one this turn may search
+   * becomes the DEFAULT when the model names no collection.
+   *
+   * Without it the loop ignored the binding the single-pass `searchNode` has
+   * always honoured: "Bürger*innenanfragen (Saarland)" (`saarland-notebook`)
+   * ran `gruenerator_search` without a collection, landed on the locale default
+   * `deutschland`, and answered from the federal programme — while its persona
+   * promised a search "automatisch auf den Landesverband gefiltert". It stays a
+   * default, not a restriction: the model may still add `deutschland`.
+   */
+  scopedCollections?: readonly string[];
   /**
    * When set, restrict the returned search tools to the agent's user-selected
    * capabilities (USER_SELECTABLE_TOOLS keys: `search` → gruenerator_search,
    * `examples` → examples/pressemitteilung, `web`/`research` → web_search).
+   * Raw tool names count as their picker key (`gruenerator_search` → `search`),
+   * because the editor agents declare those — see `agentAllowsTool`.
    * Undefined leaves the full set (chat + board defaults unchanged).
    */
   enabledToolKeys?: readonly string[];
   /**
    * Did the user ask for a thorough research in so many words? Only then may a
-   * `tiefe: 'tiefenrecherche'` tool call actually reach Linkup's deep engine;
+   * `tiefe: 'tiefenrecherche'` tool call actually reach the engine's deep setting;
    * otherwise it is clamped one step down. The tier the model names is a REQUEST,
    * not authority — "nutze sie sparsam" in a tool description is documentation,
    * not enforcement, and a paid engine setting needs enforcement.
    */
   explicitDeepRequest?: boolean;
-  /**
-   * Does this turn get image hits? The CLASSIFIER decides, not the planner —
-   * either because the user asked for pictures in so many words, or because it
-   * judged the subject to be something you can look at (`bilder` in its JSON).
-   *
-   * The model has no argument for this any more. It used to (`bilder: true`), and
-   * that made an explicit image request depend on the planner remembering a flag
-   * one node after the question had already been answered. Briefly it was
-   * unconditional instead, which put stock photos under every question about a
-   * paragraph of law.
-   */
-  wantsImages?: boolean;
   /**
    * The user's own last message, mention tokens removed. Same role as
    * `explicitDeepRequest`: it is what a narrowing tool argument is checked
@@ -86,6 +218,29 @@ export interface CreateSearchToolsOptions {
    * check is skipped.
    */
   userText?: string | null;
+  /**
+   * Die Rezepte, die in diesem Turn gelten — als Thunk, nicht als Wert: der
+   * Werkzeugsatz wird einmal zu Turn-Beginn gebaut, das Rezept wählt der Loop
+   * aber erst mitten im Turn über `rezept_laden`. Ein Wert wäre zum
+   * Bauzeitpunkt immer leer.
+   *
+   * Gelesen wird nur die Landesverbands-Ebene daraus, und nur von der
+   * PM-Beispielsuche. Ohne den Thunk bliebe der Ebenen-Zuschnitt auf den
+   * einstufigen Pfad beschränkt.
+   */
+  activeRecipeMentions?: () => readonly (string | null | undefined)[];
+  /**
+   * Sollen die Dokumentsuchen dieses Turns ihre Chunks VOR der Gruppierung vom
+   * Cross-Encoder bewerten lassen? Gesetzt ausschliesslich vom Werkzeugkatalog
+   * des agentischen Loops und nur bei LOOP_RERANK_ENABLED=true. Der zweite
+   * Aufrufer dieser Fabrik — der Board-Agent
+   * (`services/boards/agentFlow/generate.ts:167`) — setzt es nicht und bleibt
+   * unberührt.
+   *
+   * Der Name weicht bewusst vom durchgereichten `rerankChunks` ab: hier ist es
+   * eine Aussage über den TURN, eine Ebene tiefer über den AUFRUF.
+   */
+  rerankSearchChunks?: boolean;
 }
 
 /**
@@ -167,6 +322,52 @@ function institutionNamed(host: string, haystack: string): boolean {
 }
 
 /**
+ * Run one search, fanning a bundle key out over its members.
+ *
+ * Both go through the notebook retrieval (`searchCollectionAsNotebook` →
+ * `getSearchContext`), the same one the notebook page uses, so an agent bound
+ * to a Landesverband sees what its notebook would show — several passages per
+ * source instead of one excerpt. A bundle (`oesterreich`) is searched as one
+ * multi-collection notebook: the pipeline ranks across the members by score,
+ * so the model sees one collection and one ranked list — the fact that
+ * Austria's material sits in two Qdrant collections is ours to know, not the
+ * planner's.
+ */
+export function searchCollectionOrBundle(params: {
+  query: string;
+  collection: string;
+  limit: number;
+  rerankChunks?: boolean;
+  lvContentType?: readonly string[];
+}): Promise<DirectSearchResult> {
+  return searchCollectionAsNotebook({
+    ...params,
+    members: COLLECTION_BUNDLES[params.collection] ?? [params.collection],
+  });
+}
+
+/**
+ * Der Executor meldet einen Ausfall als `error: true` + `message` (so liest ihn
+ * `searchNode`). Dem Modell reicht das nicht: ein Boolean sagt weder Ursache
+ * noch, was zu tun ist. Hier, an der Werkzeug-Grenze, wird daraus die einheitliche
+ * Fehlerform; die Executor-Form selbst bleibt unangetastet.
+ */
+function ausfallFuersModell<T extends { error?: boolean; message?: string }>(
+  result: T,
+  naechsterSchritt: string
+): Omit<T, 'error'> & { error?: string; fehlerArt?: FehlerArt } {
+  if (result.error !== true) return result as Omit<T, 'error'>;
+  return {
+    ...result,
+    ...werkzeugFehler({
+      art: 'anbieter_ausfall',
+      ursache: result.message ?? 'Die Suche ist ausgefallen',
+      naechsterSchritt,
+    }),
+  };
+}
+
+/**
  * Creates search tools dynamically based on agent configuration.
  * This enables per-agent restrictions on collections (e.g., Austrian agent
  * can only search Austrian collections).
@@ -174,21 +375,58 @@ function institutionNamed(host: string, haystack: string): boolean {
  * Note: Returns ToolSet; type safety is maintained through runtime validation in
  * execute functions (Zod version conflicts in the monorepo prevent tighter types).
  */
+/**
+ * May this agent reach the open web at all?
+ *
+ * Two vocabularies share the `enabledTools` array and both have to be honoured:
+ * the USER_SELECTABLE_TOOLS keys (`web`, plus the persisted legacy `research`)
+ * that the agent picker writes, and the raw TOOL NAMES (`web_search`) that the
+ * editor agents declare in their frontmatter. Reading only the first set would
+ * silently cut the editor agents off the web.
+ *
+ * An agent that declares no `enabledTools` at all keeps everything — absence is
+ * "not configured", not "nothing allowed"; user-created agents and the universal
+ * agent rely on that.
+ *
+ * Unlike {@link SearchToolOptions.enabledToolKeys} (which gates the whole search
+ * family for recurring/board runs) this answers the single web question, so the
+ * chat catalog can drop `web_search`/`scrape_url` while keeping
+ * `gruenerator_search` and the example corpora mounted.
+ */
+export function agentAllowsWebSearch(agentConfig: Pick<AgentConfig, 'enabledTools'>): boolean {
+  // One reading of the array for every gate — see agentToolWhitelist.ts.
+  return agentAllowsTool(agentConfig, 'web');
+}
+
 export function createSearchTools(
   agentConfig: AgentConfig,
-  options: CreateSearchToolsOptions = {}
+  options: CreateSearchToolsOptions
 ): ToolSet {
   const restrictions = agentConfig.toolRestrictions;
 
+  // One allowance per factory call, and the factory runs once per turn
+  // (`buildChatToolCatalog`). Holding it here rather than inside `execute` is
+  // what makes it a per-TURN budget: a per-call counter would reset on every
+  // search and grant the deep engine unboundedly.
+  const deepBudget = createDeepTierBudget();
+
+  // An explicit per-agent list is a deliberate decision and is taken verbatim;
+  // otherwise the turn gets what its LOCALE can use. Not `ALL_COLLECTIONS`,
+  // which mixes both countries: offering an AT user twelve German
+  // Landesverbände is noise, and offering a DE user the Austrian corpora is the
+  // mirror image of the AT-as-a-toggle bug `LOCALE_DEFAULT_COLLECTION` exists
+  // to prevent.
   const allowedCollections: readonly string[] = restrictions?.allowedCollections?.length
     ? restrictions.allowedCollections
-    : ALL_COLLECTIONS;
+    : collectionsForLocale(options.userLocale);
 
   const localeDefault = options.userLocale
     ? LOCALE_DEFAULT_COLLECTION[options.userLocale]
     : undefined;
+  const scopedDefault = options.scopedCollections?.find((key) => allowedCollections.includes(key));
   const defaultCollection =
     restrictions?.defaultCollection ||
+    scopedDefault ||
     (localeDefault && allowedCollections.includes(localeDefault)
       ? localeDefault
       : allowedCollections[0]);
@@ -197,56 +435,148 @@ export function createSearchTools(
   // AT user grounds in Austrian examples. Without this an AT user on a generic
   // agent got German social/press posts as style templates on the loop path
   // while the single-pass path got it right — `gruene_at_documents` exists.
-  // Callers that pass no locale (e.g. the board agent) keep `undefined`.
+  // A caller that passes no locale keeps `undefined`. Both real callers now do
+  // pass one — the board agent was the exception until the collection list
+  // became locale-filtered and its omission stopped being survivable.
   const examplesCountry =
     restrictions?.examplesCountry ?? (options.userLocale === 'de-AT' ? 'AT' : undefined);
   // Landesverband scope for example searches — derived from the agent so an LV
   // agent only grounds in its own LV's social/press examples. Without this the
   // press tool pulls PMs from all LVs and mimics the wrong one (e.g. a
   // Brandenburg agent producing a Hessen press release).
-  const examplesLvScope = resolveExamplesLvScope(agentConfig);
+  // Mit dem Notebook-Rückfall wie im Suchknoten: ein Rezept- oder Projekt-Turn
+  // auf dem Universal-Agenten trägt den Landesverband nur über sein Notebook.
+  const examplesLvScope = resolveExamplesLvScope(agentConfig, {
+    defaultNotebookCollectionIds: options.scopedCollections ?? [],
+  });
+  /**
+   * Derselbe Ausschnitt, zugeschnitten auf die Ebene des aktiven Rezepts —
+   * erst beim Aufruf ausgewertet, weil das Rezept mitten im Turn dazukommen
+   * kann. Nur die PM-Suche nutzt ihn: Social-Beispiele liegen in einer
+   * Sammlung ohne `landesverband`-Feld.
+   */
+  const pressLvScope = (): string | readonly string[] | undefined => {
+    const mentions = options.activeRecipeMentions?.() ?? [];
+    return narrowLvScopeToEbene(
+      examplesLvScope ?? lvScopeForRecipeMentions(mentions),
+      lvEbeneForMentions(mentions)
+    );
+  };
 
   log.debug(
     `[Tools] Creating tools for ${agentConfig.identifier}: collections=${allowedCollections.join(',')}, default=${defaultCollection}, personSearch=disabled, examplesCountry=${examplesCountry || 'all'}`
   );
 
+  const pinnedContentType = agentConfig.defaultFilter?.content_type?.length
+    ? agentConfig.defaultFilter.content_type
+    : undefined;
+
+  // Die Parlamentsdaten liegen auch als Sammlungen im Korpus (`bundestag-dip`,
+  // `abgeordnetenwatch`), haben aber eigene Werkzeuge mit Filtern und Fundstellen.
+  // Bis die Sammlungen aus dem Enum fallen, zieht die Beschreibung die Grenze —
+  // je Land mit den Werkzeugen, die dort montiert sind.
+  const parlamentGrenze =
+    options.userLocale === 'de-AT'
+      ? 'Gegenstände und Debatten des Nationalrats (dafür nationalrat)'
+      : 'Drucksachen, Plenarreden und Abstimmungsverhalten im Bundestag (dafür bundestag, bundestag_reden, abgeordnetenwatch); Drucksachen, Anfragen und Senatsantworten eines Landesparlaments, auch Abgeordnetenhaus Berlin (dafür landtag)';
+
   const tools: ToolSet = {};
 
   tools.gruenerator_search = tool({
-    description: `Durchsuche grüne Parteiprogramme, Positionen und Beschlüsse.
+    description: `Durchsuche grüne Parteiprogramme, Positionen und Beschlüsse — bundesweit sowie je Landesverband.
 
 NUTZE WENN:
 - Fragen zu grünen Positionen ("Was sagen die Grünen zu...")
 - Politische Standpunkte oder Beschlüsse benötigt
 - Zitate aus Parteiprogrammen gewünscht
 - Grüne Politik/Programmatik gefragt
+- Inhalte eines bestimmten Landesverbands gebraucht werden (eigene Sammlung je LV)
+- Es um Kommunalpolitik geht — Gemeinderat, Stadtrat, Kreistag, kommunaler Haushalt, Gemeindeordnung: dafür ist \`kommunalwiki\` die einschlägige Sammlung
 
-NICHT FÜR: Aktuelle Nachrichten, Personen-Infos, allgemeine Web-Suche`,
+Geht es um einen konkreten Landesverband, durchsuche dessen Sammlung UND die bundesweite Programmatik (\`deutschland\`) — erst danach, wenn beide nichts haben, web_search.
+
+NICHT FÜR: Aktuelle Nachrichten, Personen-Infos, allgemeine Web-Suche (dafür web_search); ${parlamentGrenze}`,
     inputSchema: z.object({
       query: z.string().describe('Suchanfrage in deutscher Sprache'),
       collection: z
         .enum(allowedCollections as [string, ...string[]])
         .optional()
         .default(defaultCollection)
-        .describe(`Sammlung: ${allowedCollections.join(', ')}`),
-      limit: z.number().optional().default(5).describe('Maximale Anzahl Ergebnisse'),
+        // The bare key list this used to be ("Sammlung: deutschland, …,
+        // gruene-de, …") carried no semantics, and the keys mislead on their
+        // own: `gruene-de` reads like "die Grünen (DE)" but is the gruene.de
+        // WEBSITE scrape, while the programmes live under `deutschland`. A
+        // planner asked for "Grüne Hessen" duly picked `gruene-de` and cited
+        // five web pages. The descriptions already exist in SYSTEM_COLLECTIONS.
+        .describe(`Sammlung — wähle nach Inhalt:\n${describeCollections(allowedCollections)}`),
+      limit: z
+        .number()
+        .optional()
+        .default(8)
+        .describe('Maximale Anzahl Quellen — jede mit bis zu drei passenden Passagen'),
+      content_type: z
+        .enum(LANDESVERBAND_CONTENT_TYPES)
+        .optional()
+        .describe(
+          'Nur für Landesverbands-Sammlungen: auf einen Inhaltstyp beschränken, z. B. `beschluss` für die Beschlusslage oder `wahlprogramm`'
+        ),
     }),
-    execute: async ({ query, collection, limit }) => {
+    execute: async ({ query, collection, limit, content_type }) => {
       try {
         if (!allowedCollections.includes(collection)) {
           log.warn(`[Tools] Collection "${collection}" not allowed for ${agentConfig.identifier}`);
           return {
-            error: 'Sammlung nicht verfügbar',
+            ...werkzeugFehler({
+              art: 'nicht_verfuegbar',
+              ursache: `Die Sammlung „${collection}“ steht hier nicht zur Verfügung`,
+              befund: `Verfügbar sind: ${allowedCollections.join(', ')}`,
+              naechsterSchritt: 'Wähle eine davon',
+            }),
             results: [],
             collection,
             query,
           };
         }
-        const results = await executeDirectSearch({ query, collection, limit });
-        return results;
+        // Der Pin des Agenten schlägt die Wahl des Modells: ein Beschluss-Agent
+        // bleibt bei Beschlüssen, auch wenn das Modell `presse` verlangt.
+        const lvContentType = pinnedContentType ?? (content_type ? [content_type] : undefined);
+        const found = await searchCollectionOrBundle({
+          query,
+          collection,
+          limit,
+          ...(options.rerankSearchChunks === true && { rerankChunks: true }),
+          ...(lvContentType && { lvContentType }),
+        });
+        if (found.error === true) {
+          return ausfallFuersModell(
+            found,
+            'Das heißt nicht, dass es dazu keine Inhalte gibt; versuche es höchstens einmal erneut und sag sonst offen, dass die Suche nicht lief'
+          );
+        }
+        if (found.resultsCount === 0) {
+          // Echtes Leer: sagen, welche Eingrenzungen gegriffen haben, damit das
+          // Modell weiß, was es lockern kann.
+          const leer = leeresErgebnis({
+            filter: `Sammlung ${collection}${lvContentType ? `, Inhaltstyp ${lvContentType.join('/')}` : ''}`,
+            hinweis: 'Formuliere die Anfrage mit anderen Begriffen oder prüfe eine andere Sammlung',
+          });
+          return { ...found, message: leer.hinweis };
+        }
+        return found;
       } catch (error) {
         log.error('Direct search error:', error);
-        return { error: 'Suche fehlgeschlagen', results: [], collection, query };
+        return {
+          ...werkzeugFehler({
+            art: 'anbieter_ausfall',
+            ursache: 'Die Suche ist abgebrochen',
+            befund: error instanceof Error ? error.message : null,
+            naechsterSchritt:
+              'Das heißt nicht, dass es keine Treffer gibt; versuche es höchstens einmal erneut',
+          }),
+          results: [],
+          collection,
+          query,
+        };
       }
     },
   });
@@ -259,7 +589,7 @@ NUTZE WENN:
 - Vorlagen für Instagram oder Facebook benötigt
 - Inspiration für grüne Social-Media-Kommunikation
 
-NICHT FÜR: Allgemeine Informationssuche, Fakten, Nachrichten`,
+NICHT FÜR: Allgemeine Informationssuche, Fakten, Nachrichten; Pressemitteilungen (nutze gruenerator_pressemitteilung_examples)`,
     inputSchema: z.object({
       query: z.string().describe('Thema oder Stichwort'),
       platform: z.enum(['instagram', 'facebook']).optional().describe('Plattform filtern'),
@@ -294,9 +624,10 @@ NICHT FÜR: Social-Media-Posts (nutze gruenerator_examples_search), allgemeine R
     }),
     execute: async ({ query }) => {
       try {
+        const lvScope = pressLvScope();
         const results = await executeDirectPressemitteilungExamples({
           query,
-          ...(examplesLvScope !== undefined && { lvScope: examplesLvScope }),
+          ...(lvScope !== undefined && { lvScope }),
           ...(examplesCountry && { country: examplesCountry }),
         });
         return results;
@@ -304,6 +635,36 @@ NICHT FÜR: Social-Media-Posts (nutze gruenerator_examples_search), allgemeine R
         log.error('Direct pressemitteilung examples error:', error);
         return {
           error: 'Pressemitteilung-Suche fehlgeschlagen',
+          examples: [],
+          resultsCount: 0,
+        };
+      }
+    },
+  });
+
+  tools.gruenerator_wahlpruefstein_examples = tool({
+    description: `Suche nach echten Antworten von BÜNDNIS 90/DIE GRÜNEN auf Wahlprüfsteine früherer Bundestags- und Europawahlen (2021, 2024, 2025) — je Treffer eine Verbandsfrage mit der Antwort der Bundespartei.
+
+NUTZE WENN:
+- Ein Wahlprüfstein-Katalog beantwortet wird und du sehen willst, wie eine ähnliche Frage früher beantwortet wurde (Ton, Länge, Aufbau)
+
+Suche mit dem Sachbegriff der Frage (z. B. "Mietpreisbremse Verlängerung"), eine Suche je Themenblock. Die Antworten sind Vorlagen für die Form; ob eine Position heute noch gilt, klärt gruenerator_search.
+
+NICHT FÜR: Positionsrecherche (nutze gruenerator_search), Pressemitteilungen (nutze gruenerator_pressemitteilung_examples).`,
+    inputSchema: z.object({
+      query: z.string().describe('Sachbegriff der Frage'),
+      ebene: z
+        .enum(['bund', 'europa'])
+        .optional()
+        .describe('Nur Antworten zu Bundestags- (bund) oder Europawahlen (europa)'),
+    }),
+    execute: async ({ query, ebene }) => {
+      try {
+        return await executeDirectWahlpruefsteinExamples({ query, ...(ebene && { ebene }) });
+      } catch (error) {
+        log.error('Direct wahlpruefstein examples error:', error);
+        return {
+          error: 'Wahlprüfstein-Beispielsuche fehlgeschlagen',
           examples: [],
           resultsCount: 0,
         };
@@ -323,15 +684,15 @@ NUTZE WENN:
 
 WÄHLE DIE STUFE NACH AUFWAND, NICHT NACH WORTLAUT:
 - gruendlich: DER NORMALFALL, lass tiefe einfach weg. 10 Quellen.
-- tiefenrecherche: nur wenn der Benutzer ausdrücklich eine gründliche Recherche verlangt hat. Dauert 15–30 Sekunden.
+- tiefenrecherche: 20 Quellen, die Top-Treffer werden im Volltext gelesen. Dauert 15–30 Sekunden. Nimm sie, wenn der Benutzer ausdrücklich gründlich recherchiert haben will ODER wenn die Frage sie sachlich braucht (viele Teilaspekte, strittige Faktenlage, eine gründliche Suche kam eben dünn zurück). Du hast dafür EINEN Aufruf pro Antwort, den der Benutzer nicht verlangt haben muss — gib ihn der Frage, die ihn am nötigsten hat, nicht der ersten.
 
-EINE SUCHE ZUR ZEIT: Starte eine Suche, lies das Ergebnis, und suche erst dann weiter, wenn wirklich etwas fehlt. Höchstens zwei Suchen gleichzeitig. War ein Ergebnis schwach, formuliere die Anfrage EINMAL anders (notfalls englisch) — schicke keine Varianten auf Vorrat los.
+NACHEINANDER SUCHEN: Starte eine Suche, lies das Ergebnis, und suche erst dann weiter, wenn wirklich etwas fehlt. Höchstens zwei Suchen gleichzeitig. War ein Ergebnis schwach, formuliere die Anfrage EINMAL anders (notfalls englisch) — schicke keine Varianten auf Vorrat los.
 
 SCOPE GEHÖRT IN DIE PARAMETER, NICHT IN DIE ANFRAGE: Nennt der Benutzer Seiten ("such auf zeit.de und orf.at"), setze seiten; nennt er einen Zeitraum ("seit Januar", "letzte Woche"), setze zeitraum. Schreibe beides NICHT in query — dort werden es bloß Suchwörter, und die Suchmaschine filtert nichts.
 
 BILDER: Ob eine Suche Bild-Treffer mitliefert, ist vorher entschieden — du hast dafür kein Argument. Kommen welche, sieht der Benutzer sie über deiner Antwort. Es ist Recherchematerial zum Anschauen, KEIN verwendbares Bildmaterial: verwende es nie für Sharepics oder Social-Posts, und behaupte nicht, es sei frei nutzbar. Will der Benutzer ein NEUES Bild erstellt haben, ist die Websuche das falsche Tool.
 
-NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search)`,
+NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search); den Überblick über die Lage des Tages, Themen, X-Trends und Presse über die Grünen aus dem Monitor (nutze briefing_lesen)`,
     inputSchema: z.object({
       query: z.string().describe('Suchanfrage in deutscher Sprache'),
       searchType: z
@@ -339,14 +700,11 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search)`,
         .optional()
         .default('general')
         // F0: persisted in tool-call arguments, so the name stays. Its function
-        // moved to `zeitraum` — on the Linkup path it only ever set a SearXNG
-        // category, i.e. nothing at all. It now buys a 30-day window.
+        // moved to `zeitraum`; it buys a 30-day window.
         .describe('Suchtyp: general (allgemein) oder news (nur die letzten 30 Tage)'),
-      // Default `gruendlich`, not `standard`. Both use Linkup's SAME engine depth
-      // and the SAME single paid call — `gruendlich` only raises maxResults 5→10
-      // and asks for the adjacent-keyword fan-out inside that call. Measured on
-      // three queries: 1978ms → 2986ms, i.e. one second for twice the material.
-      // `standard` as the default meant an open question ("wer war X") was
+      // Default `gruendlich`, not `standard`. Both use the SAME engine depth —
+      // `gruendlich` only raises maxResults 5→10 and picks them from a second
+      // result page. `standard` as the default meant an open question ("wer war X") was
       // answered from five snippets, which is not enough for a complete answer
       // and read to users as the product being thin.
       // The enum keeps all three tiers even though only two are offered above:
@@ -358,7 +716,7 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search)`,
         .optional()
         .default('gruendlich')
         .describe(
-          'Rechercheaufwand: gruendlich (Normalfall, 10 Quellen) oder tiefenrecherche (nur auf ausdrücklichen Wunsch, langsam)'
+          'Rechercheaufwand: gruendlich (Normalfall, 10 Quellen) oder tiefenrecherche (20 Quellen + Volltext, langsam, einmal pro Antwort ohne ausdrücklichen Wunsch)'
         ),
       zeitraum: z
         .enum(['anytime', 'day', 'week', 'month', 'year'])
@@ -376,10 +734,6 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search)`,
         .array(z.string())
         .optional()
         .describe('Diese Domains überspringen, z.B. ["reddit.com"]. Reine Hostnamen.'),
-      // No `bilder`: the classifier decides (see `wantsImages` in the options).
-      // As a tool argument it made an explicit image request depend on the
-      // planner remembering a flag — one node after the classifier had already
-      // read the question and answered exactly that.
       // No `maxResults`: the tier owns the source count. Offered to the model it
       // became a second, unlabelled way to under-buy — measured live, a
       // `tiefe: gruendlich` call arrived with `maxResults: 5` and undid the tier.
@@ -388,17 +742,26 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search)`,
     }),
     execute: async ({ query, searchType, tiefe, zeitraum, seiten, seitenAusschliessen }) => {
       try {
-        // The model's tier is a request in both directions; `resolveSearchTier`
-        // clamps it up to the normal case and down to what the user actually
-        // consented to. Without this the deep engine is one hallucinated
-        // argument away, and a five-snippet answer one skipped instruction away.
-        const tier = resolveSearchTier({
-          intent: 'web',
-          requestedTier: tiefe,
-          explicitDeep: options.explicitDeepRequest ?? false,
-        });
+        // The model's tier is a request in both directions: clamped UP to the
+        // normal case (a five-snippet answer must not be one skipped instruction
+        // away) and, upward, metered rather than forbidden.
+        //
+        // The deep engine used to be reachable only through
+        // `isExplicitDeepRequest`, a regex over the user's phrasing. That guard
+        // cannot see what a search returned, so a model staring at ten thin hits
+        // had no way to escalate and no way to say so. `deepBudget` gives it one
+        // deep call per turn on its own judgement — the budget lives on the
+        // factory, which runs once per turn, so it is a per-turn allowance and
+        // not a per-call permission.
+        const explicitDeep = options.explicitDeepRequest ?? false;
+        const before = deepBudget.remaining;
+        const tier = deepBudget.resolve({ intent: 'web', requestedTier: tiefe, explicitDeep });
         if (tier !== tiefe) {
           log.info(`[Tools] web_search tier clamped: ${tiefe} → ${tier}`);
+        } else if (deepBudget.remaining < before) {
+          log.info(
+            `[Tools] web_search: modellinitiierte Tiefenrecherche gewährt (Rest ${deepBudget.remaining})`
+          );
         }
         // Hostnames are normalised here rather than trusted: the model reliably
         // writes "https://zeit.de/" or "www.zeit.de" when the user did, and the
@@ -420,32 +783,71 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search)`,
           );
         }
         const excludeDomains = normalizeDomainList(seitenAusschliessen);
-        return await executeDirectWebSearch({
+        const web = await executeDirectWebSearch({
           query,
           searchType,
           tier,
           ...(zeitraum && zeitraum !== 'anytime' ? { timeRange: zeitraum } : {}),
           ...(includeDomains.length > 0 ? { includeDomains } : {}),
           ...(excludeDomains.length > 0 ? { excludeDomains } : {}),
-          // The classifier's verdict, passed through — see `wantsImages`. The
-          // `maxResults` headroom keeps the images from eating the text hits, and
-          // the client shows three of them, so the proxy serves three files.
-          ...(options.wantsImages === true ? { includeImages: true } : {}),
+          ...(options.userLocale === 'de-AT' ? { locale: 'de-AT' as const } : {}),
         });
+        // Was wirklich gegriffen hat, steht im Ergebnis: eine verworfene
+        // Seitenvorgabe ließ das Modell sonst glauben, die Suche sei eingegrenzt gelaufen.
+        const angewandt = [
+          zeitraum && zeitraum !== 'anytime' ? `Zeitraum ${zeitraum}` : null,
+          includeDomains.length > 0 ? `nur auf ${includeDomains.join(', ')}` : null,
+          excludeDomains.length > 0 ? `ohne ${excludeDomains.join(', ')}` : null,
+        ].filter(Boolean);
+        const verworfen =
+          invented.length > 0
+            ? `Die Seitenvorgabe ${invented.join(', ')} wurde nicht angewandt, weil die Person sie nicht genannt hat; die Suche lief über das ganze Web.`
+            : null;
+        if (web.error === true) {
+          return {
+            ...ausfallFuersModell(
+              web,
+              'Das heißt nicht, dass es keine Treffer gibt; versuche es höchstens einmal erneut'
+            ),
+            ...(verworfen ? { hinweis: verworfen } : {}),
+          };
+        }
+        if (web.resultsCount === 0) {
+          const leer = leeresErgebnis({
+            filter: angewandt.length > 0 ? angewandt.join(', ') : null,
+            hinweis:
+              angewandt.length > 0
+                ? 'Lockere zuerst Zeitraum oder Seitenvorgabe, bevor du die Anfrage umformulierst'
+                : 'Formuliere die Anfrage mit anderen Begriffen',
+          });
+          return {
+            ...web,
+            message: [leer.hinweis, verworfen].filter(Boolean).join(' '),
+          };
+        }
+        return verworfen ? { ...web, hinweis: verworfen } : web;
       } catch (error) {
         log.error('Direct web search error:', error);
-        return { error: 'Websuche fehlgeschlagen', results: [], resultsCount: 0, query };
+        return {
+          ...werkzeugFehler({
+            art: 'anbieter_ausfall',
+            ursache: 'Die Websuche ist abgebrochen',
+            befund: error instanceof Error ? error.message : null,
+            naechsterSchritt:
+              'Das heißt nicht, dass es keine Treffer gibt; versuche es höchstens einmal erneut',
+          }),
+          results: [],
+          resultsCount: 0,
+          query,
+        };
       }
     },
   });
 
   // The separate `research` tool is gone: it was a second door into a different
-  // engine (Linkup depth=deep + sourcedAnswer, i.e. LINKUP wrote the answer)
-  // reachable by the word "recherchiere" alone, and it exposed a `depth` choice
-  // that `executeResearch` discarded before Linkup ever saw it. Recherche is now
-  // the upper two tiers of `web_search`, so the answer — and every [N] in it —
-  // stays ours. `executeResearch` itself lives on for the Monitor's daily
-  // briefing (HotTopicPipeline), which genuinely wants a ready-made report.
+  // engine, one that wrote the answer itself, reachable by the word
+  // "recherchiere" alone. Recherche is now the upper two
+  // tiers of `web_search`, so the answer — and every [N] in it — stays ours.
 
   // `direct_response` used to be mounted here behind an `includeDirectResponse`
   // flag: a router escape hatch from the days of `toolChoice: 'required'`, where
@@ -456,17 +858,23 @@ NICHT FÜR: Grüne Parteiprogramme (nutze gruenerator_search)`,
 
   // Optional per-agent gating: recurring agents honor their picker selection.
   // Undefined → keep everything (board/chat behavior unchanged).
+  //
+  // Read through `agentAllowsTool` rather than against a raw key set, so this
+  // list speaks the same two vocabularies as every other gate: the picker keys
+  // AND the raw tool names the editor agents declare in frontmatter. The board
+  // flow passes its agent's `enabledTools` straight in (agentFlow/generate.ts),
+  // so an editor agent declaring `gruenerator_search` used to lose the very
+  // corpus it had asked for (#3307). `web`/`research` stay one capability —
+  // that group now lives in the helper instead of in this `||`.
   if (options.enabledToolKeys) {
-    const keys = new Set(options.enabledToolKeys);
-    if (!keys.has('search')) delete tools.gruenerator_search;
-    if (!keys.has('examples')) {
+    const declared = { enabledTools: [...options.enabledToolKeys] };
+    if (!agentAllowsTool(declared, 'search')) delete tools.gruenerator_search;
+    if (!agentAllowsTool(declared, 'examples')) {
       delete tools.gruenerator_examples_search;
       delete tools.gruenerator_pressemitteilung_examples;
+      delete tools.gruenerator_wahlpruefstein_examples;
     }
-    // `research` is still accepted as a key: it is persisted in agent configs
-    // (F0), and an agent that was given "Recherche" must keep its web access
-    // now that recherche IS the web tool at a deeper tier.
-    if (!keys.has('web') && !keys.has('research')) {
+    if (!agentAllowsTool(declared, 'web')) {
       delete tools.web_search;
     }
   }

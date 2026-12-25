@@ -1,8 +1,3 @@
-import { DEFAULT_INSTANCE_ID, type InstanceId } from '../instances/index.js';
-
-import { getLvAgentIdsHiddenIn } from './landesverbandHubs.js';
-import { SYSTEM_AGENTS, VISIBLE_SYSTEM_AGENTS } from './system.js';
-
 import type { Agent } from './types.js';
 
 /**
@@ -16,7 +11,7 @@ const PARTY_NAMES_BY_LOCALE: Record<'de-DE' | 'de-AT', string> = {
   'de-AT': 'Die Grünen – Die Grüne Alternative',
 };
 
-function substitutePartyName(text: string, locale: 'de-DE' | 'de-AT'): string {
+export function substitutePartyName(text: string, locale: 'de-DE' | 'de-AT'): string {
   return text.replace(/\{\{partyName\}\}/g, PARTY_NAMES_BY_LOCALE[locale]);
 }
 
@@ -31,9 +26,30 @@ function substitutePartyName(text: string, locale: 'de-DE' | 'de-AT'): string {
  * agents the user discovers through the UI. Direct URL/legacy thread access
  * still resolves any registry agent.
  */
-export function isAgentVisibleForLocale(agent: Agent, userLocale: string): boolean {
+export function isAgentVisibleForLocale(
+  agent: Pick<Agent, 'audience'>,
+  userLocale: string
+): boolean {
   if (agent.audience === undefined || agent.audience === 'all') return true;
   return agent.audience === userLocale;
+}
+
+/**
+ * The same gate for a RECIPE (`Skill.audience`), which is a bare tag rather
+ * than an `Agent`.
+ *
+ * Two differences from {@link isAgentVisibleForLocale}, both load-bearing for
+ * its callers: the locale may be `null` ("not known yet" on the backend, where
+ * it arrives from the request) and then means `'de-DE'`, and `audience` is
+ * matched as a string because the recipe frontmatter is not typed to the
+ * audience union. Behaviour for the values that overlap is identical.
+ */
+export function matchesRecipeAudience(
+  audience: string | undefined,
+  userLocale: string | null
+): boolean {
+  if (!audience || audience === 'all') return true;
+  return audience === (userLocale || 'de-DE');
 }
 
 /**
@@ -80,36 +96,4 @@ export function localizeAgent(agent: Agent, userLocale: string): Agent {
     }),
     openingQuestions: merged.openingQuestions.map((q) => substitutePartyName(q, locale)),
   };
-}
-
-/**
- * Convenience: filtered + localized view of every system agent for a user.
- * Mirrors `SYSTEM_AGENTS` but per-locale. Includes inventory-hidden agents
- * — callers that need the public list should compose with `VISIBLE_SYSTEM_AGENTS`.
- */
-export function getSystemAgentsForLocale(userLocale: string): readonly Agent[] {
-  return SYSTEM_AGENTS.filter((a) => isAgentVisibleForLocale(a, userLocale)).map((a) =>
-    localizeAgent(a, userLocale)
-  );
-}
-
-/**
- * Convenience: the public, locale-filtered, localized inventory list for one
- * instance. The right starting point for sidebar / picker UIs that want a clean
- * per-user view of available agents.
- *
- * The instance gate only removes Landesverband specialists whose notebook the
- * instance does not offer — the hub owns that relation, so nothing here names
- * an agent. Resolution by identifier stays untouched (`getSystemAgent`), so
- * existing threads and direct links keep working exactly as with the locale
- * filter above.
- */
-export function getVisibleSystemAgentsForLocale(
-  userLocale: string,
-  instanceId: InstanceId = DEFAULT_INSTANCE_ID
-): readonly Agent[] {
-  const hiddenLvAgents = getLvAgentIdsHiddenIn(instanceId);
-  return VISIBLE_SYSTEM_AGENTS.filter(
-    (a) => !hiddenLvAgents.has(a.identifier) && isAgentVisibleForLocale(a, userLocale)
-  ).map((a) => localizeAgent(a, userLocale));
 }

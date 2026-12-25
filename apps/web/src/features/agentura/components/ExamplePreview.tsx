@@ -1,10 +1,11 @@
-import { type Agent } from '@gruenerator/shared/agents';
 import { type ReactNode } from 'react';
+
+import { type ForeignAgent } from '../../agents/api';
 
 import { Markdown } from '@/components/common/Markdown';
 
 interface ExamplePreviewProps {
-  agent: Agent;
+  agent: ForeignAgent;
 }
 
 function Bubble({ speaker, children }: { speaker: 'assistant' | 'user'; children: ReactNode }) {
@@ -46,7 +47,7 @@ export function ExamplePreview({ agent }: ExamplePreviewProps) {
           {agent.openingQuestions.map((q) => (
             <span
               key={q}
-              className="rounded-full border border-grey-200 bg-background px-sm py-1 text-xs text-foreground-muted dark:border-grey-700 dark:bg-grey-800"
+              className="rounded-full border border-grey-200 bg-background px-sm py-1 text-xs text-foreground-muted dark:border-grey-700 dark:bg-grey-800 dark:text-grey-300"
             >
               {q}
             </span>

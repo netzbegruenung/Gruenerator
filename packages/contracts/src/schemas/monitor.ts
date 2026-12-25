@@ -17,7 +17,20 @@ import { contentSyncSourceSchema } from './contentSync.js';
 export const monitorLocaleSchema = z.enum(['de', 'at']);
 export type MonitorLocale = z.infer<typeof monitorLocaleSchema>;
 
-/** The 13 fixed topic buckets. Matches `TopicCategory` in the API. */
+/**
+ * Bundesländer with their own /briefing view (`?land=`). The ids are the
+ * PolitPro parliament ids, so polls, `LANDESVERBAENDE` and
+ * `profiles.landesverband_id` share them. F0: stored in
+ * `monitor_articles.lands` — add, never rename.
+ */
+export const monitorLandSchema = z.enum(['hessen', 'nordrhein-westfalen', 'steiermark']);
+export type MonitorLand = z.infer<typeof monitorLandSchema>;
+
+/**
+ * The fixed topic buckets the NLP service tags with (`TopicCategory` in
+ * services/nlp lexicons.py). F0: values are stored in Qdrant `themes` /
+ * `primary_topic` — add, never rename. The last eight came with #5670.
+ */
 export const topicCategorySchema = z.enum([
   'migration',
   'klima',
@@ -32,6 +45,14 @@ export const topicCategorySchema = z.enum([
   'justiz',
   'arbeit',
   'mobilitaet',
+  'wohnen',
+  'landwirtschaft',
+  'tierschutz',
+  'gleichstellung',
+  'demokratie',
+  'kultur',
+  'kommunales',
+  'partei',
 ]);
 export type TopicCategory = z.infer<typeof topicCategorySchema>;
 
@@ -51,7 +72,7 @@ export const monitorArticleSchema = z.object({
   excerpt: z.string(),
   locale: monitorLocaleSchema,
   /** Topic relevance scores; only matched topics are present. */
-  topics: z.record(topicCategorySchema, z.number()),
+  topics: z.partialRecord(topicCategorySchema, z.number()),
   primaryTopic: topicCategorySchema.nullable(),
   topNouns: z.array(nounCountSchema).optional(),
 });
@@ -117,65 +138,18 @@ export const monitorSearchResponseSchema = z.object({
   articles: z.array(monitorArticleSchema),
 });
 
-// ── Hot-topic analysis (shared briefing + positions pipeline) ────────────────
+// ── Keyword articles (articles dense in the current top keywords, no LLM) ────
 
-export const monitorConfidenceSchema = z.enum(['high', 'medium', 'low']);
-export type MonitorConfidence = z.infer<typeof monitorConfidenceSchema>;
-
-export const monitorCitationSchema = z.object({
-  id: z.string(),
-  title: z.string(),
-  url: z.string(),
-  snippet: z.string(),
-});
-export type MonitorCitation = z.infer<typeof monitorCitationSchema>;
-
-export const monitorTweetSchema = z.object({
-  text: z.string(),
-  topic: z.string(),
-  hashtags: z.array(z.string()),
+export const keywordArticleSchema = monitorArticleSchema.extend({
+  /** Top keywords found in this article's nouns, most frequent first. */
+  matchedKeywords: z.array(z.string()),
 });
 
-/**
- * Combined result of the hot-topic pipeline (one research run feeding the
- * briefing, the tweets and the positions card). This is the redis-cached
- * shape; the briefing and keyword-insights endpoints each return a slice.
- */
-export const monitorHotTopicAnalysisSchema = z.object({
-  dominantTopic: z.string(),
-  secondaryTopics: z.array(z.string()),
-  briefing: z.string(),
-  tweets: z.array(monitorTweetSchema),
-  /** Positions prose with [cite:N] markers for CitationTextRenderer. */
-  positionsText: z.string(),
-  citations: z.array(monitorCitationSchema),
-  confidence: monitorConfidenceSchema,
-  generatedAt: z.string(),
-  /** Identity of the source snapshot (topic bucket + top article URLs); a cache hit is only valid while it matches. */
-  sourceFingerprint: z.string(),
+export const keywordArticlesResponseSchema = z.object({
+  keywords: z.array(z.string()),
+  articles: z.array(keywordArticleSchema),
 });
-export type MonitorHotTopicAnalysis = z.infer<typeof monitorHotTopicAnalysisSchema>;
-
-// ── Keyword insights (positions slice of the hot-topic analysis) ─────────────
-
-export const keywordInsightsResponseSchema = z.object({
-  text: z.string(),
-  dominantTopic: z.string(),
-  secondaryTopics: z.array(z.string()),
-  citations: z.array(monitorCitationSchema),
-  confidence: monitorConfidenceSchema,
-  generatedAt: z.string(),
-});
-
-// ── AI briefing (briefing slice of the hot-topic analysis) ───────────────────
-
-export const monitorBriefingResponseSchema = z.object({
-  briefing: z.string(),
-  tweets: z.array(monitorTweetSchema),
-  generatedAt: z.string(),
-  // Optional for backward compatibility with cached pre-pipeline responses.
-  citations: z.array(monitorCitationSchema).optional(),
-});
+export type KeywordArticlesResult = z.infer<typeof keywordArticlesResponseSchema>;
 
 // ── Polls ──────────────────────────────────────────────────────────────────
 
@@ -217,6 +191,36 @@ export const pollParliamentSchema = z.object({
 });
 
 export const pollParliamentsResponseSchema = z.array(pollParliamentSchema);
+
+/**
+ * One map-sized answer per parliament, for the Bundesland choropleth.
+ *
+ * The map needs two numbers per state, not a full poll record — and asking for
+ * the full record 16 times in parallel is what put us ~96× over PolitPro's
+ * 30 req/min budget on 20.08.2026. Server-side this is fetched paced; the shape
+ * stays deliberately narrow so it remains a single cheap request.
+ */
+export const pollsOverviewEntrySchema = z.object({
+  /** PolitPro parliament id, e.g. 'bayern'. */
+  parliament: z.string(),
+  /** Green share in the weighted average; null when the parliament has no data. */
+  gruene: z.number().nullable(),
+  /**
+   * End date of the most recent institute poll. Null when only the weighted
+   * trend was available — the map then hides the date, matching the
+   * `polls.length > 1` rule the per-parliament view already uses.
+   */
+  latestPollDate: z.string().nullable(),
+});
+
+export const pollsOverviewResponseSchema = z.object({
+  entries: z.array(pollsOverviewEntrySchema),
+  fetchedAt: z.string(),
+});
+
+export const pollsOverviewQuerySchema = z.object({
+  country: z.enum(['DE', 'AT']).optional(),
+});
 
 // ── EU greens (green-party trend across European parliaments) ────────────────
 
@@ -388,8 +392,11 @@ export const monitorInstagramRefreshResponseSchema = z.object({
 
 // ── "Was ist passiert" (content-sync article feed) ───────────────────────────
 
-/** Source groups that feed notebook collections; social-media is not recorded. */
-export const syncArticleSourceGroupSchema = contentSyncSourceSchema.exclude(['social-media']);
+/** Source groups that feed notebook collections; the social sources are not recorded. */
+export const syncArticleSourceGroupSchema = contentSyncSourceSchema.exclude([
+  'social-media',
+  'lv-instagram',
+]);
 export type SyncArticleSourceGroup = z.infer<typeof syncArticleSourceGroupSchema>;
 
 export const syncArticleEventTypeSchema = z.enum(['stored', 'updated']);
@@ -458,16 +465,58 @@ export const internalSyncEventsResponseSchema = z.object({
   upserted: z.number(),
 });
 
-/** Lazy per-day AI digest of the sync feed (generated on demand, Redis-cached). */
-export const whatHappenedSummaryResponseSchema = z.object({
-  /** ISO date 'YYYY-MM-DD' (UTC). */
-  date: z.string(),
-  /** Markdown with deterministic source links. */
-  summary: z.string(),
-  articleCount: z.number(),
-  generatedAt: z.string(),
+// ── Bluesky feed ─────────────────────────────────────────────────────────────
+
+export const blueskyPostSchema = z.object({
+  uri: z.string(),
+  url: z.string(),
+  text: z.string(),
+  createdAt: z.string().nullable(),
+  authorName: z.string(),
+  authorHandle: z.string(),
+  avatarUrl: z.string().nullable(),
+  /** Display name of the reposting account when the feed item is a repost. */
+  repostedBy: z.string().nullable(),
 });
-export type WhatHappenedSummaryResult = z.infer<typeof whatHappenedSummaryResponseSchema>;
+export type BlueskyPost = z.infer<typeof blueskyPostSchema>;
+
+export const blueskyFeedResponseSchema = z.array(blueskyPostSchema);
+
+// ── Land-Briefing (/briefing?land=) ──────────────────────────────────────────
+
+export const landtagDocumentSchema = z.object({
+  title: z.string(),
+  url: z.string(),
+  /** Dokumenttyp des Landtags, z. B. „Antrag auf Aktuelle Stunde". */
+  docType: z.string(),
+  parties: z.array(z.string()),
+  documentNumber: z.string().nullable(),
+  publishedAt: z.string().nullable(),
+});
+export type LandtagDocument = z.infer<typeof landtagDocumentSchema>;
+
+/**
+ * Everything one Land view of /briefing shows, in one response. Articles are
+ * the monitor's last 25 hours that carry the Land (`monitor_articles.lands`),
+ * sport excluded. `landesverband` / `landtag` are null where no source exists,
+ * which hides the card instead of showing it empty.
+ */
+export const landBriefingResponseSchema = z.object({
+  land: monitorLandSchema,
+  createdAt: z.string(),
+  totalArticles: z.number(),
+  /** How many of `totalArticles` the NLP service gave a topic. */
+  classifiedArticles: z.number(),
+  sources: z.array(z.string()),
+  topics: z.array(topicScoreSchema),
+  keywords: z.array(monitorKeywordEntrySchema),
+  important: z.array(monitorArticleSchema),
+  greens: z.array(monitorArticleSchema),
+  poll: pollDataSchema.nullable(),
+  landesverband: z.array(whatHappenedArticleSchema).nullable(),
+  landtag: z.array(landtagDocumentSchema).nullable(),
+});
+export type LandBriefing = z.infer<typeof landBriefingResponseSchema>;
 
 // ── Errors ───────────────────────────────────────────────────────────────────
 
@@ -495,6 +544,10 @@ export const monitorSearchQuerySchema = z.object({
   locale: monitorLocaleSchema.optional(),
 });
 
+export const keywordArticlesQuerySchema = z.object({
+  locale: monitorLocaleSchema.optional(),
+});
+
 export const pollsQuerySchema = z.object({
   parliament: z.string().optional(),
 });
@@ -512,19 +565,14 @@ export const whatHappenedQuerySchema = z.object({
 });
 export type WhatHappenedQuery = z.infer<typeof whatHappenedQuerySchema>;
 
-export const whatHappenedSummaryQuerySchema = z.object({
-  date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'Expected YYYY-MM-DD'),
-  locale: monitorLocaleSchema.optional(),
-});
-
 // ── Inferred response types (consumed by the frontend hooks) ─────────────────
 
 export type MonitorSearchResult = z.infer<typeof monitorSearchResponseSchema>;
-export type KeywordInsightsResult = z.infer<typeof keywordInsightsResponseSchema>;
-export type MonitorBriefingResult = z.infer<typeof monitorBriefingResponseSchema>;
 export type PollResult = z.infer<typeof pollResultSchema>;
 export type PollData = z.infer<typeof pollDataSchema>;
 export type PollParliament = z.infer<typeof pollParliamentSchema>;
+export type PollsOverviewEntry = z.infer<typeof pollsOverviewEntrySchema>;
+export type PollsOverviewResponse = z.infer<typeof pollsOverviewResponseSchema>;
 export type EuGreenResult = z.infer<typeof euGreenResultSchema>;
 export type EuGreensData = z.infer<typeof euGreensResponseSchema>;
 export type EuGreensHistoryData = z.infer<typeof euGreensHistoryResponseSchema>;

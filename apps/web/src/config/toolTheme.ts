@@ -60,13 +60,14 @@ export const TOOL_THEME = {
     gradient:
       'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#FBF0E6_0%,#FDF8F2_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#221A12_0%,#17120C_55%,#0F0C08_100%)]',
   },
+  // The Studio wears the brand green of the Studio design (11/2026), no longer violet.
   canvas: {
-    tile: 'bg-[#E9E7F2] dark:bg-[#1F1B2E]',
-    icon: 'text-[#3E3663] dark:text-[#A99ED1]',
-    title: 'text-[#332B54] dark:text-[#C6BCE4]',
-    desc: 'text-[#5F587E] dark:text-[#8E86AB]',
+    tile: 'bg-[#E1EFE5] dark:bg-[#14271D]',
+    icon: 'text-[#24412B] dark:text-[#8FC9A9]',
+    title: 'text-[#24412B] dark:text-[#B5DEC6]',
+    desc: 'text-[#335A3C] dark:text-[#7CA890]',
     gradient:
-      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#F3F2F9_0%,#F9F8FC_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#191622_0%,#110F17_55%,#0B0A0F_100%)]',
+      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#E9F5EE_0%,#F5FBF7_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#142219_0%,#0F1812_55%,#0A0F0C_100%)]',
   },
   // Studio landing sub-tools — distinct hues so the strip reads as colourful as
   // the Arbeiten tools (teal / violet / orange / pink for reels).
@@ -86,14 +87,6 @@ export const TOOL_THEME = {
     gradient:
       'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#F3F2F9_0%,#F9F8FC_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#191622_0%,#110F17_55%,#0B0A0F_100%)]',
   },
-  'canvas-sharepics': {
-    tile: 'bg-[#F6E5D4] dark:bg-[#2B1D12]',
-    icon: 'text-[#7A4A1F] dark:text-[#CB9A6A]',
-    title: 'text-[#5E3915] dark:text-[#E4C0A0]',
-    desc: 'text-[#81613B] dark:text-[#AB8864]',
-    gradient:
-      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#FBF0E6_0%,#FDF8F2_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#221A12_0%,#17120C_55%,#0F0C08_100%)]',
-  },
   'reels-untertitel': {
     tile: 'bg-[#F5DEE6] dark:bg-[#2B1620]',
     icon: 'text-[#8A3E5C] dark:text-[#CB8AA6]',
@@ -102,8 +95,34 @@ export const TOOL_THEME = {
     gradient:
       'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#FBEDF2_0%,#FDF7FA_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#22141A_0%,#170E12_55%,#0F090C_100%)]',
   },
+  'studio-videoeditor': {
+    tile: 'bg-[#F5DEE6] dark:bg-[#2B1620]',
+    icon: 'text-[#8A3E5C] dark:text-[#CB8AA6]',
+    title: 'text-[#6E2E48] dark:text-[#E4B0C6]',
+    desc: 'text-[#85576A] dark:text-[#AB7E94]',
+    gradient:
+      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#FBEDF2_0%,#FDF7FA_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#22141A_0%,#170E12_55%,#0F090C_100%)]',
+  },
+  // Studio "Weitere Tools" menu — green / coral / blue / violet, distinct from the strip above.
+  profilbild: {
+    tile: 'bg-[#DFEBD9] dark:bg-[#1A2B16]',
+    icon: 'text-[#3D6130] dark:text-[#8FC27E]',
+    title: 'text-[#2F4D25] dark:text-[#B3DAA5]',
+    desc: 'text-[#5E7A53] dark:text-[#7FA672]',
+    gradient:
+      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#EDF5E9_0%,#F6FAF4_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#161F13_0%,#10170E_55%,#0A0F08_100%)]',
+  },
   // Agentura reads as a chat/companion tool, so it wears a soft yellow — kept in
   // the same pale, desaturated register as the other tiles (not a strong yellow).
+  // Coral (formerly Bild erweitern's, which lives in the canvas editor now).
+  voice: {
+    tile: 'bg-[#F8E1D8] dark:bg-[#2E1B14]',
+    icon: 'text-[#9A4A30] dark:text-[#D69A82]',
+    title: 'text-[#7A3820] dark:text-[#EBBBA8]',
+    desc: 'text-[#8E6252] dark:text-[#B08272]',
+    gradient:
+      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#FCEFEA_0%,#FEF7F4_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#251912_0%,#19110C_55%,#100B08_100%)]',
+  },
   agents: {
     tile: 'bg-[#F5EFC9] dark:bg-[#26220F]',
     icon: 'text-[#7C6A1E] dark:text-[#CDBB72]',
@@ -112,15 +131,23 @@ export const TOOL_THEME = {
     gradient:
       'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#FBF7DF_0%,#FDFBF1_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#201D0E_0%,#16130A_55%,#0E0C07_100%)]',
   },
-  // Projekte — a soft blue (the calm, "bündeln/organisieren" hue), distinct from
-  // sheets' teal and the warm office/agentura tones.
-  projekte: {
-    tile: 'bg-[#DCE6F2] dark:bg-[#14202E]',
-    icon: 'text-[#2E4E7A] dark:text-[#7CA2CB]',
-    title: 'text-[#1E3A5E] dark:text-[#A2C0E4]',
-    desc: 'text-[#4F6784] dark:text-[#6E88AB]',
+  // Marktplatz — a soft terracotta, the warm "shop" hue next to Agentura's yellow.
+  marktplatz: {
+    tile: 'bg-[#F4E2D8] dark:bg-[#2A1B14]',
+    icon: 'text-[#8A4A2B] dark:text-[#D9A285]',
+    title: 'text-[#6A3418] dark:text-[#EBC4AF]',
+    desc: 'text-[#7F5643] dark:text-[#B48D7A]',
     gradient:
-      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#ECF2F9_0%,#F6F9FC_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#131C26_0%,#0E1319_55%,#090D10_100%)]',
+      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#FAEFE9_0%,#FCF7F4_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#22160F_0%,#170F0A_55%,#0E0906_100%)]',
+  },
+  // Projekte — the Tanne tone of the project palette (GROUP_COLOR_STYLES.tanne).
+  projekte: {
+    tile: 'bg-[#D6EBE8] dark:bg-[#112423]',
+    icon: 'text-[#12504A] dark:text-[#9AD6CF]',
+    title: 'text-[#12504A] dark:text-[#9AD6CF]',
+    desc: 'text-[#34706A] dark:text-[#74B0A9]',
+    gradient:
+      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#E8F4F2_0%,#F4FAF9_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#10201F_0%,#0B1716_55%,#070E0D_100%)]',
   },
   weitere: {
     tile: 'bg-[#E7EAE6] dark:bg-[#1C211D]',
@@ -151,20 +178,7 @@ export const TOOL_THEME = {
     gradient:
       'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#F3EFF9_0%,#F9F7FC_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#191324_0%,#120E19_55%,#0B0910_100%)]',
   },
-  // "Office" group tile + /office landing page — a clean eucalyptus green (the
-  // workplace's brand green), a cooler/fresher green than boards' olive so the two
-  // stay distinguishable.
-  office: {
-    tile: 'bg-[#DCEFE3] dark:bg-[#14271D]',
-    icon: 'text-[#2E6B49] dark:text-[#8FC9A9]',
-    title: 'text-[#1F4F35] dark:text-[#B5DEC6]',
-    desc: 'text-[#486C59] dark:text-[#7CA890]',
-    gradient:
-      'bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#E9F5EE_0%,#F5FBF7_55%,#FFFFFF_100%)] dark:bg-[image:radial-gradient(ellipse_55%_45%_at_50%_50%,#142219_0%,#0F1812_55%,#0A0F0C_100%)]',
-  },
 } satisfies Record<ToolThemeId, ToolTheme>;
-
-export type ToolThemeKey = keyof typeof TOOL_THEME;
 
 export const getToolTheme = (key: string): ToolTheme | undefined =>
   (TOOL_THEME as Record<string, ToolTheme>)[key];

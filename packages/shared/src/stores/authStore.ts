@@ -1,5 +1,7 @@
 import { create, type StateCreator } from 'zustand';
 
+import { registerAiConsentRequiredHandler } from '../api/aiConsentSignal.js';
+import { setApiLocale } from '../api/locale.js';
 import { DEFAULT_AUTH_STATE } from '../types/auth.js';
 
 import type { AuthState, AuthActions, AuthStore, User } from '../types/auth.js';
@@ -13,6 +15,8 @@ export interface AuthStoreConfig {
   updateAvatarApi?: (avatarRobotId: string) => Promise<User>;
   updateMessageColorApi?: (color: string) => Promise<void>;
   updateLocaleApi?: (locale: 'de-DE' | 'de-AT') => Promise<void>;
+  /** Antwortet mit dem Zeitstempel, den der Server gesetzt hat (null = widerrufen). */
+  setAiConsentApi?: (granted: boolean) => Promise<string | null>;
   onClearAuth?: () => void;
 }
 
@@ -27,6 +31,9 @@ const createAuthStoreSlice: StateCreator<AuthStore> = (set, get) => ({
 
   setAuthState: (data) => {
     const { user, ...rest } = data;
+    // Wie im Web-authStore: sonst schickte die App bei jeder Anfrage
+    // `X-User-Locale: de-DE`, auch für österreichische Profile.
+    setApiLocale(user.locale || 'de-DE');
     set({
       user,
       isAuthenticated: true,
@@ -46,6 +53,8 @@ const createAuthStoreSlice: StateCreator<AuthStore> = (set, get) => ({
   setLoggingOut: (isLoggingOut) => set({ isLoggingOut }),
 
   clearAuth: () => {
+    // Sonst trüge die nächste (anonyme) Anfrage noch das Land des alten Kontos.
+    setApiLocale(DEFAULT_AUTH_STATE.locale);
     set(DEFAULT_AUTH_STATE);
     storeConfig.onClearAuth?.();
   },
@@ -99,12 +108,29 @@ const createAuthStoreSlice: StateCreator<AuthStore> = (set, get) => ({
     }
   },
 
+  // Nicht optimistisch: eine Einwilligung, die der Server nie angenommen hat,
+  // wäre eine falsche Behauptung genau an der Stelle, an der es auf den Nachweis
+  // ankommt (Art. 7 Abs. 1 DSGVO).
+  setAiConsent: async (granted) => {
+    if (!storeConfig.setAiConsentApi) {
+      throw new Error('setAiConsentApi not configured');
+    }
+
+    const ai_consent_at = await storeConfig.setAiConsentApi(granted);
+
+    const currentUser = get().user;
+    if (currentUser) {
+      set({ user: { ...currentUser, ai_consent_at } });
+    }
+  },
+
   updateLocale: async (locale) => {
     if (!storeConfig.updateLocaleApi) {
       throw new Error('updateLocaleApi not configured');
     }
 
     await storeConfig.updateLocaleApi(locale);
+    setApiLocale(locale);
     set({ locale });
 
     const currentUser = get().user;
@@ -115,6 +141,17 @@ const createAuthStoreSlice: StateCreator<AuthStore> = (set, get) => ({
 });
 
 export const useAuthStore = create<AuthStore>()(createAuthStoreSlice);
+
+// Der Server hat einen KI-Eingang mit „Einwilligung fehlt" abgewiesen. Damit
+// ist der Zeitstempel im Store nachweislich veraltet — auf `null` gezogen
+// erscheint das Einwilligungs-Gate von selbst, statt dass die Nutzer*in vor
+// einem Fehler steht, den sie im Dialog längst ausräumen könnte.
+registerAiConsentRequiredHandler(() => {
+  const { user } = useAuthStore.getState();
+  if (user && user.ai_consent_at != null) {
+    useAuthStore.setState({ user: { ...user, ai_consent_at: null } });
+  }
+});
 
 export const getAuthState = (): AuthState => {
   const { user, isAuthenticated, isLoading, error, isLoggingOut, selectedMessageColor, locale } =

@@ -11,6 +11,11 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../../services/ai/execution/index.js', async () => {
+  const { executeProviderStub } = await import('./harness/providerStub.js');
+  return { executeProvider: executeProviderStub };
+});
+
 vi.mock('../../../database/services/PostgresService.js', async () => {
   const { postgresMock } = await import('./harness/mocks.js');
   return postgresMock();
@@ -46,6 +51,10 @@ vi.mock('../services/sharepicEditService.js', async (orig) => {
   const { sharepicEditMock } = await import('./harness/mocks.js');
   return sharepicEditMock((await orig()) as Record<string, unknown>);
 });
+vi.mock('../services/sharepicVariantHelpers.js', async (orig) => {
+  const { sharepicVariantHelpersMock } = await import('./harness/mocks.js');
+  return sharepicVariantHelpersMock((await orig()) as Record<string, unknown>);
+});
 vi.mock('../services/agenticLoop/agenticRespondService.js', async (orig) => {
   const { fakeStreamAgenticResponse } = await import('./harness/respondScript.js');
   return {
@@ -67,10 +76,10 @@ vi.mock('../services/responseStreamingService.js', async (orig) => {
 const { useChatApp } = await import('./harness/suite.js');
 const { userTurn } = await import('./harness/testApp.js');
 const { runTurn } = await import('./harness/trace.js');
-const { respond } = await import('./harness/respondScript.js');
 const { sharepicControl } = await import('./harness/mocks.js');
-const { NO_SHAREPIC_TO_EDIT_TEXT, APP_REDIRECT_TEXTS } =
-  await import('../services/platformGating.js');
+const { createThread, setLastTurnArtifactsFixture, setLastTurnToolStepsFixture } =
+  await import('./harness/fakeThreadStore.js');
+const { TEST_USER } = await import('./harness/fakeUser.js');
 
 const suite = useChatApp();
 
@@ -88,27 +97,31 @@ function scriptGenerationKind(kind: string): void {
 }
 
 describe('sharepic licence', () => {
-  it('answers normally instead of minting a surprise sharepic', async () => {
-    // An UNLICENSED sharepic intent can essentially only come from the LLM tier
-    // or a secondaryIntent — a phrasing the heuristics read as "sharepic" names
-    // one, and would therefore be licensed. That is the whole reason this gate
-    // exists, so the prompt is deliberately one measured to reach the LLM tier.
+  it('answers instead of refusing when the resolver misreads an edit (#4788)', async () => {
+    // An UNLICENSED sharepic intent can only come from the generation resolver:
+    // a phrasing the heuristics read as "sharepic" names one and is licensed.
+    // Live 21.10.2026 it read „Kürzer bitte und weniger Emojis" under a post
+    // with a „Bildidee" paragraph as sharepic, and the gate ended the turn with
+    // a fixed „kein Sharepic zum Anpassen". Without the word nothing says
+    // sharepic: the turn continues as `produktion`.
     //
-    // Since the default inversion that measurement moved: a bare "bereite die
-    // Kernaussage optisch auf" now loops. And since the LLM tier was deleted,
-    // the only step left that can say "sharepic" without the user saying it is
-    // the generation resolver — so the prompt carries "Entwirf", one of its
-    // trigger words, and still names no sharepic.
+    // The live message itself cannot reach the gate here: „Kürzer bitte" first
+    // passes the social-post edit branch, whose post lookup the Postgres mock
+    // rejects. „Entwirf" is a resolver trigger word and lands on the same gate
+    // input — unlicensed sharepic, no word, no sharepic in the thread. Since the
+    // loop-by-default change a creative-form turn („Entwirf einen Slogan …")
+    // goes to the loop before the resolver; „visualisiere" keeps a non-prose
+    // verdict (image@0.65) that still reaches Tier 3.8.
     scriptGenerationKind('sharepic');
 
     const { trace } = await runTurn(suite.baseUrl(), {
-      messages: [userTurn('Entwirf einen Slogan zur Kernaussage')],
+      messages: [userTurn('Entwirf und visualisiere die Kernaussage')],
     });
     suite.pool.assertScriptsConsumed();
 
-    expect(trace.fullText).toContain(NO_SHAREPIC_TO_EDIT_TEXT.slice(0, 40));
+    expect(trace.intent).toBe('produktion');
+    expect(trace.fullText).not.toContain('kein Sharepic');
     expect(trace.sharepicGenerated).toBe(false);
-    expect(respond.agenticCalls).toHaveLength(0);
   });
 
   it('answers normally when the thread does have a sharepic to edit', async () => {
@@ -119,12 +132,11 @@ describe('sharepic licence', () => {
     scriptGenerationKind('sharepic');
 
     const { trace } = await runTurn(suite.baseUrl(), {
-      messages: [userTurn('Entwirf einen Slogan zur Kernaussage')],
+      messages: [userTurn('Entwirf und visualisiere die Kernaussage')],
     });
     suite.pool.assertScriptsConsumed();
 
     expect(trace.intent).toBe('produktion');
-    expect(trace.fullText).not.toContain(NO_SHAREPIC_TO_EDIT_TEXT.slice(0, 40));
     expect(trace.sharepicGenerated).toBe(false);
   });
 
@@ -133,7 +145,7 @@ describe('sharepic licence', () => {
       messages: [userTurn('Erstelle ein Sharepic zur Windkraft')],
     });
 
-    expect(trace.fullText).not.toContain(NO_SHAREPIC_TO_EDIT_TEXT.slice(0, 40));
+    expect(trace.intent).toBe('sharepic');
   });
 
   it('reads the licence off the mention-free text, not the raw message', async () => {
@@ -144,7 +156,7 @@ describe('sharepic licence', () => {
       messages: [userTurn('@[Recherche](tool:web_search) Erstelle ein Sharepic zur Windkraft')],
     });
 
-    expect(trace.fullText).not.toContain(NO_SHAREPIC_TO_EDIT_TEXT.slice(0, 40));
+    expect(trace.intent).toBe('sharepic');
   });
 
   it('drops an unlicensed sharepic secondaryIntent', async () => {
@@ -154,6 +166,132 @@ describe('sharepic licence', () => {
 
     expect(trace.sharepicGenerated).toBe(false);
     expect(trace.sharepicVariants).toHaveLength(0);
+  });
+});
+
+// Beta-Audit 30.09.2026: „der Thread hat irgendwo ein Sharepic" war die einzige
+// Bedingung beider Bearbeitungs-Weichen im Router. Mit Einzelwort-Mustern wurde
+// so Tage später jeder zweite Satz zur Sharepic-Bearbeitung. Beobachtet wird die
+// Weiche am Ergebnis: die Bearbeitungs-Spur scheitert hier am Postgres-Wächter
+// und meldet `sharepic_edit_error`, die Neufassungs-Spur setzt `sharepic`.
+describe('sharepic edit needs an addressee', () => {
+  const PRIOR = {
+    canvasType: 'dreizeilen',
+    props: { line1: 'Mehr', line2: 'Radwege', line3: 'jetzt' },
+  };
+
+  async function followUp(text: string, lastTurnSharepic: boolean, editLaneOpen = true) {
+    const thread = await createThread(TEST_USER.id, 'gruenerator-universal', 'Sharepic-Thread');
+    // `editLaneOpen: false` lässt die Bearbeitungs-Spur ablehnen (kein Ziel),
+    // damit die Neufassungs-Spur dahinter überhaupt an die Reihe kommt.
+    sharepicControl.threadHasSharepic = editLaneOpen;
+    sharepicControl.lastVariant = PRIOR;
+    setLastTurnArtifactsFixture(
+      thread.id,
+      lastTurnSharepic ? [{ kind: 'sharepic', ref: null, label: 'Mehr Radwege jetzt' }] : []
+    );
+    const { trace, events } = await runTurn(suite.baseUrl(), {
+      threadId: thread.id,
+      messages: [userTurn(text)],
+    });
+    return {
+      trace,
+      editLane: events.some((e) => e.event === 'sharepic_edit_error'),
+    };
+  }
+
+  it.each([
+    'Verbesser den Antrag',
+    'Mach mir eine Liste der Argumente',
+    'Ist das im Wahlprogramm anders?',
+    'Zeig mir den Text des Beschlusses',
+  ])('does not claim „%s" turns after the sharepic', async (text) => {
+    const { trace, editLane } = await followUp(text, false);
+    expect(editLane).toBe(false);
+    expect(trace.intent).not.toBe('sharepic');
+  });
+
+  it('still edits when the order names the sharepic', async () => {
+    const { editLane } = await followUp('mach den Text auf dem Sharepic kürzer', false);
+    expect(editLane).toBe(true);
+  });
+
+  it.each([
+    'Zeile 2 kürzer',
+    'anderes Hintergrundbild',
+    'verlängern',
+    // Lief vorher in die Post-Weiche: die lag vor dem Sharepic, und „Text" +
+    // „mach" reichten ihr auch ohne Post im Turn davor.
+    'mach den Text kürzer',
+    'setz das Datum auf Freitag',
+    'Farbe grüner',
+  ])('edits „%s" right after a sharepic', async (text) => {
+    const { editLane } = await followUp(text, true);
+    expect(editLane).toBe(true);
+  });
+
+  // Der Adressat ist da — also entscheidet, ob der Satz ein Auftrag an das
+  // Sharepic ist (Beta-Audit 30.09.2026).
+  it.each([
+    'Zeig mir den Text des Beschlusses',
+    'Mach mir eine Liste der Argumente für die Wärmepumpe',
+  ])('does not claim „%s" right after a sharepic', async (text) => {
+    const { trace, editLane } = await followUp(text, true);
+    expect(editLane).toBe(false);
+    expect(trace.intent).not.toBe('sharepic');
+  });
+
+  it('refines right after a sharepic when the edit lane declines', async () => {
+    const { trace } = await followUp('verlängern', true, false);
+    expect(trace.intent).toBe('sharepic');
+  });
+
+  it('does not refine turns later when the edit lane declines', async () => {
+    const { trace } = await followUp('Verbesser den Antrag', false, false);
+    expect(trace.intent).not.toBe('sharepic');
+  });
+});
+
+// Beta-Audit 30.09.2026: ohne Karte griff die Post-Weiche auf den neuesten Post
+// im Thread, gleich wie alt. Beobachtet am Ergebnis: die Post-Spur scheitert
+// hier am Postgres-Wächter und meldet `social_post_edit_error`.
+describe('social post text edit needs an addressee', () => {
+  async function postTurn(
+    text: string,
+    lastTurnTools: Parameters<typeof setLastTurnToolStepsFixture>[1]
+  ) {
+    const thread = await createThread(TEST_USER.id, 'gruenerator-universal', 'Post-Thread');
+    setLastTurnToolStepsFixture(thread.id, lastTurnTools);
+    const { events } = await runTurn(suite.baseUrl(), {
+      threadId: thread.id,
+      messages: [userTurn(text)],
+    });
+    return events.some((e) => e.event === 'social_post_edit_error');
+  }
+
+  it.each(['kürzer', 'mach den Text knackiger'])(
+    '„%s" turns after a post reaches no post lane',
+    async (text) => {
+      expect(await postTurn(text, [])).toBe(false);
+    }
+  );
+
+  it.each(['kürzer', 'mach den Text knackiger'])(
+    '„%s" right after a post reaches the post lane',
+    async (text) => {
+      expect(
+        await postTurn(text, [{ toolName: 'social_post', result: { postId: 'p1', text: 'Hallo' } }])
+      ).toBe(true);
+    }
+  );
+
+  // Claude-Review #3940: ein gescheiterter Post-Schritt ist kein Adressat.
+  it('„kürzer" right after a failed post reaches no post lane', async () => {
+    expect(await postTurn('kürzer', [{ toolName: 'social_post', result: {} }])).toBe(false);
+  });
+
+  it('„kürz den Post" names the post and reaches the lane', async () => {
+    expect(await postTurn('kürz den Post', [])).toBe(true);
   });
 });
 
@@ -203,7 +341,7 @@ describe('negative action constraints', () => {
       messages: [userTurn('Halte die Ergebnisse fest, aber erstelle diesmal kein Dokument.')],
     });
     suite.pool.assertScriptsConsumed();
-    expect(forbidden.trace.intent).toBe('produktion');
+    expect(forbidden.trace.intent).toBe('agentic');
     expect(forbidden.trace.documentCreated).toBe(false);
 
     // Der Kontrolllauf braucht seit #2270 kein Skript mehr: "leg sie als
@@ -220,13 +358,22 @@ describe('negative action constraints', () => {
 });
 
 describe('platform gating', () => {
-  it('redirects a sharepic request from the app instead of generating', async () => {
+  // The app used to get a fixed "nur in der Web-Version" text here. The gate is
+  // gone, so what needs guarding is the opposite: that `platform: 'app'` no
+  // longer diverts the turn. Asserted against the identical web turn above,
+  // which lands on `sharepic` — a redirect would show up as any other intent, a
+  // silent drop as a missing licence.
+  //
+  // Says nothing about whether the app can DRAW the result: that is the client's
+  // business, ships on its own clock, and a routing test that claimed to know it
+  // would be wrong for whichever window the two merges leave open.
+  it('lets a sharepic request from the app reach the sharepic path', async () => {
     const { trace } = await runTurn(suite.baseUrl(), {
       messages: [userTurn('Erstelle ein Sharepic zur Windkraft')],
       platform: 'app',
     });
 
-    expect(trace.fullText).toContain(APP_REDIRECT_TEXTS.sharepic.slice(0, 40));
-    expect(trace.sharepicGenerated).toBe(false);
+    expect(trace.intent).toBe('sharepic');
+    expect(trace.fullText).not.toContain('nur in der Web-Version');
   });
 });

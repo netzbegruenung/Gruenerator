@@ -4,16 +4,42 @@ on:
   push:
     branches:
       - master
-      - test-branch
     paths:
       - 'apps/**'
       - 'services/**'
       - 'packages/**'
       - 'documentation/**'
       - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - 'patches/**'
+      - '.dockerignore'
+      - 'tsconfig.base.json'
+      - 'CHANGELOG.md'
       - 'nginx.conf'
       - 'docker-compose.prod.yml'
       - '.github/workflows/build-images.yml'
+  # Build (never push) on PRs that change what an image build does, so an
+  # install break surfaces on the PR instead of on master after the merge
+  # (#3366, #3368 were green on their PRs). Narrower than the push paths on
+  # purpose: app code already has typecheck/test, the image build is the only
+  # check for Dockerfiles and the root install files. Every path here must
+  # also be in a per-image filter below, or the run is green and builds nothing.
+  pull_request:
+    paths:
+      - '**/Dockerfile'
+      - '**/*.dockerignore'
+      - '.dockerignore'
+      - 'pnpm-lock.yaml'
+      - 'pnpm-workspace.yaml'
+      - 'package.json'
+      - 'patches/**'
+      - '.github/workflows/build-images.yml'
+  # Sunday 03:00 UTC: rebuild every image so base-image patches (node:22-*,
+  # python:3.12-slim) reach the registry without waiting for a code push.
+  # Prod rollout stays manual (docs/CLAUDE-deployment.md).
+  schedule:
+    - cron: '0 3 * * 0'
   workflow_dispatch:
     inputs:
       force_all:
@@ -51,6 +77,21 @@ on:
         required: false
         default: 'false'
         type: boolean
+      build_browser_agent:
+        description: 'Build browser-agent image only'
+        required: false
+        default: 'false'
+        type: boolean
+      build_reel_render:
+        description: 'Build reel-render image only'
+        required: false
+        default: 'false'
+        type: boolean
+      build_canvas_render:
+        description: 'Build canvas-render image only'
+        required: false
+        default: 'false'
+        type: boolean
 permissions:
   contents: read
   packages: write
@@ -60,7 +101,7 @@ permissions:
 # `:sha-XXXXXXX` tag, and `:latest` always reflects merge order.
 concurrency:
   group: build-images-${{ github.ref }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   REGISTRY: ghcr.io
@@ -68,7 +109,15 @@ env:
 
 jobs:
   detect-changes:
+    # Fork PRs get neither the Docker Hub secrets nor a writable token.
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      # paths-filter lists a PR's files through the API instead of git.
+      pull-requests: read
+      # diffbase looks up the last successful build of this workflow.
+      actions: read
     outputs:
       web: ${{ steps.filter.outputs.web }}
       api: ${{ steps.filter.outputs.api }}
@@ -76,27 +125,45 @@ jobs:
       doku: ${{ steps.filter.outputs.doku }}
       gruen-o-mat: ${{ steps.filter.outputs.gruen-o-mat }}
       nlp: ${{ steps.filter.outputs.nlp }}
+      browser-agent: ${{ steps.filter.outputs.browser-agent }}
+      reel-render: ${{ steps.filter.outputs.reel-render }}
+      canvas-render: ${{ steps.filter.outputs.canvas-render }}
       shared: ${{ steps.filter.outputs.shared }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 2
 
-      # Resolve the paths-filter base to a REAL commit SHA. Push builds are
-      # unchanged — they keep using the pre-push SHA (github.event.before). Only
-      # the workflow_dispatch case (the beta rebuild kicked off by
-      # sync-test-branch.yml, where `before` is empty) changes: instead of the
+      # Resolve the paths-filter base to a REAL commit SHA. For the
+      # workflow_dispatch case (where `before` is empty): instead of the
       # literal `<sha>^` — which paths-filter can't `git fetch` (fatal: invalid
       # refspec, breaking every dispatch build) — resolve the first parent to a
       # full SHA locally (present at fetch-depth: 2).
+      #
+      # Push builds diff against the head of the last SUCCESSFUL push build on
+      # this branch, not the pre-push SHA. A concurrency group keeps only one
+      # pending run: a third push while one build runs replaces the pending run
+      # without it ever starting, and a pre-push diff would drop that push's
+      # range for good (#5623 — #5609's web change was never built, every later
+      # run green with build-web skipped). Falls back to the pre-push SHA when
+      # there is no such run or it is not an ancestor of HEAD (force push).
       - id: diffbase
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           before='${{ github.event.before }}'
           if [ -n "$before" ]; then
-            # push: identical to before — diff against the pre-push SHA.
-            echo "sha=$before" >> "$GITHUB_OUTPUT"
+            base=$(gh api "repos/${{ github.repository }}/actions/workflows/build-images.yml/runs?branch=${{ github.ref_name }}&event=push&status=success&per_page=1" \
+              --jq '.workflow_runs[0].head_sha // empty' || true)
+            if [ -n "$base" ] && [ "$base" != "${{ github.sha }}" ] \
+              && [ "$(gh api "repos/${{ github.repository }}/compare/${base}...${{ github.sha }}" --jq .status || true)" = "ahead" ]; then
+              echo "Diffing against last successful build $base (pre-push SHA: $before)"
+              echo "sha=$base" >> "$GITHUB_OUTPUT"
+            else
+              echo "sha=$before" >> "$GITHUB_OUTPUT"
+            fi
           else
-            # workflow_dispatch (beta rebuild): resolve the first parent to a full
+            # workflow_dispatch: resolve the first parent to a full
             # SHA instead of the un-fetchable `<sha>^`.
             echo "sha=$(git rev-parse HEAD^)" >> "$GITHUB_OUTPUT"
           fi
@@ -104,15 +171,28 @@ jobs:
       - uses: dorny/paths-filter@v4
         id: filter
         with:
-          # Real pre-push SHA (push) or first-parent SHA (dispatch) — see diffbase.
-          # For a sync merge the first parent is the previous tip, so the whole
-          # incoming master delta is diffed and the right images get built.
+          # Last successful build / pre-push SHA (push) or first-parent SHA (dispatch) — see diffbase.
           base: ${{ steps.diffbase.outputs.sha }}
+          # `install` lists the root files every node image copies before
+          # `pnpm install`; they decide what the install does, so a change to
+          # any of them must rebuild every node image. Keep it in sync with the
+          # push/pull_request `paths:` above — the two layers are independent,
+          # and a path only the trigger knows yields a green run that built
+          # nothing.
           filters: |
+            install: &install
+              - 'pnpm-lock.yaml'
+              - 'pnpm-workspace.yaml'
+              - 'package.json'
+              - 'patches/**'
+              - '.dockerignore'
+              - '.github/workflows/build-images.yml'
+            tsconfig: &tsconfig
+              - 'tsconfig.base.json'
             shared:
               - 'packages/shared/**'
               - 'packages/core/**'
-              - 'pnpm-lock.yaml'
+              - *install
             web:
               - 'apps/web/**'
               - 'packages/shared/**'
@@ -130,21 +210,33 @@ jobs:
               - 'packages/wolke/**'
               - 'packages/sites/**'
               - 'packages/sites-design/**'
-              - 'pnpm-lock.yaml'
+              - 'CHANGELOG.md'
+              - *install
+              - *tsconfig
             api:
               - 'apps/api/**'
+              - 'services/hocuspocus/**'
               - 'packages/shared/**'
               - 'packages/core/**'
               - 'packages/contracts/**'
               - 'packages/query/**'
-              - 'pnpm-lock.yaml'
+              - 'packages/sites-design/**'
+              - 'apps/gruen-o-mat/**'
+              - 'packages/chat/**'
+              - 'packages/voice/**'
+              - 'packages/ui/**'
+              - 'packages/collab/**'
+              - 'apps/web/src/assets/fonts/**'
+              - *install
+              - *tsconfig
             hocuspocus:
               - 'services/hocuspocus/**'
               - 'packages/shared/**'
               - 'packages/core/**'
               - 'packages/contracts/**'
               - 'packages/query/**'
-              - 'pnpm-lock.yaml'
+              - *install
+              - *tsconfig
             gruen-o-mat:
               - 'apps/gruen-o-mat/**'
               - 'packages/chat/**'
@@ -155,17 +247,87 @@ jobs:
               - 'packages/query/**'
               - 'packages/ui/**'
               - 'packages/collab/**'
-              - 'pnpm-lock.yaml'
+              - *install
+              - *tsconfig
             nlp:
               - 'services/nlp/**'
+            browser-agent:
+              - 'services/browser-agent/**'
+            reel-render:
+              - 'services/reel-render/**'
+              - 'packages/contracts/package.json'
+              - 'packages/eslint-config/package.json'
+              - *install
+            canvas-render:
+              - 'services/canvas-render/**'
+              - 'packages/contracts/package.json'
+              - 'packages/eslint-config/package.json'
+              - *install
             doku:
               - 'documentation/**'
-  build-web:
+              - *install
+  # The same frontend as a signed package for the installed desktop app
+  # (apps/web/scripts/pack-desktop-ota.mjs). Its own job, so the signing key never comes
+  # near an image layer. Master only: that is what gets deployed.
+  desktop-ota:
     needs: detect-changes
     if: >
-      needs.detect-changes.outputs.web == 'true' ||
-      github.event.inputs.force_all == 'true' ||
-      github.event.inputs.build_web == 'true'
+      github.ref == 'refs/heads/master' && (
+        needs.detect-changes.outputs.web == 'true' ||
+        github.event.inputs.force_all == 'true' ||
+        github.event_name == 'schedule' ||
+        github.event.inputs.build_web == 'true'
+      )
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --filter @gruenerator/desktop... --filter @gruenerator/web...
+
+      # The build the app itself embeds (beforeBuildCommand in tauri.conf.json).
+      - name: Build the desktop frontend
+        env:
+          TAURI_ENV_PLATFORM: desktop
+          VITE_API_BASE_URL: https://gruenerator.eu/api
+        run: pnpm --filter @gruenerator/web build:app
+
+      # A key of its own: the one of the app updater signs whole apps.
+      - name: Pack and sign
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.DESKTOP_OTA_SIGNING_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.DESKTOP_OTA_SIGNING_KEY_PASSWORD }}
+        run: node apps/web/scripts/pack-desktop-ota.mjs "$RUNNER_TEMP/desktop-ota"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: desktop-ota
+          path: ${{ runner.temp }}/desktop-ota
+          retention-days: 1
+          compression-level: 0
+
+  build-web:
+    needs: [detect-changes, desktop-ota]
+    # Also without a desktop package: a failed one must not hold back the web app.
+    if: >
+      !cancelled() && (
+        needs.detect-changes.outputs.web == 'true' ||
+        github.event.inputs.force_all == 'true' ||
+        github.event_name == 'schedule' ||
+        github.event.inputs.build_web == 'true'
+      )
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -173,8 +335,22 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # Empty on PRs and when the job above failed: the image then carries no
+      # package, and installed apps keep the frontend they have.
+      - name: Prepare the desktop package directory
+        run: mkdir -p "$RUNNER_TEMP/desktop-ota"
+
+      - name: Fetch the desktop package
+        if: needs.desktop-ota.result == 'success'
+        uses: actions/download-artifact@v8
+        with:
+          name: desktop-ota
+          path: ${{ runner.temp }}/desktop-ota
+
       - name: Login to Docker Hub
-        uses: docker/login-action@v4.6.0
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -183,7 +359,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v4.6.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -199,16 +375,57 @@ jobs:
             type=sha,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
 
+      # Load each route of the production bundle once and fail on chunk-init
+      # errors ("s is not a function" from Rolldown chunks initialising in a
+      # cycle, 298ebe2f1). Dev mode never shows them; only the built bundle
+      # does. The push below reuses this build from the builder cache.
+      - name: Build for bundle smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/web/Dockerfile
+          build-contexts: desktop-ota=${{ runner.temp }}/desktop-ota
+          load: true
+          tags: smoke-web:ci
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-web:buildcache
+          build-args: |
+            VITE_API_BASE_URL=/api
+            VITE_APP_ENV=production
+            VITE_SENTRY_DSN=${{ vars.VITE_SENTRY_DSN }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      # Only Playwright, not the workspace: the tests talk to the running
+      # image. The version follows the lockfile; the symlink lets apps/web
+      # resolve `@playwright/test` without a pnpm install.
+      - name: Bundle smoke test
+        env:
+          SMOKE_BASE_URL: http://localhost:8080
+          SMOKE_SKIP_SERVER: '1'
+        run: |
+          docker run -d --name smoke-web -p 8080:80 smoke-web:ci
+          PW_VERSION=$(grep -m1 -oE "^  '@playwright/test@[0-9]+\.[0-9]+\.[0-9]+" pnpm-lock.yaml | grep -oE '[0-9]+\.[0-9]+\.[0-9]+$')
+          mkdir -p "$RUNNER_TEMP/pw"
+          npm install --prefix "$RUNNER_TEMP/pw" --no-save "@playwright/test@$PW_VERSION"
+          ln -s "$RUNNER_TEMP/pw/node_modules" node_modules
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          timeout 30 sh -c 'until curl -sf http://localhost:8080/health; do sleep 1; done'
+          cd apps/web && "$RUNNER_TEMP/pw/node_modules/.bin/playwright" test -c playwright.smoke.config.ts --project=chromium
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/web/Dockerfile
-          push: true
+          build-contexts: desktop-ota=${{ runner.temp }}/desktop-ota
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-web:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE_PREFIX }}-web:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-web:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
           build-args: |
             VITE_API_BASE_URL=/api
             VITE_APP_ENV=production
@@ -219,6 +436,7 @@ jobs:
     if: >
       needs.detect-changes.outputs.api == 'true' ||
       github.event.inputs.force_all == 'true' ||
+      github.event_name == 'schedule' ||
       github.event.inputs.build_api == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -228,7 +446,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v4.6.0
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -237,7 +457,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v4.6.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -253,22 +473,42 @@ jobs:
             type=sha,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
 
+      # Start the image once without services and fail on module-load errors.
+      # tsc compiles against sources, so a dist missing from the production
+      # stage only surfaces when Node resolves imports at startup — on
+      # 30.10.2026 hocuspocus crash-looped on @ggraphic/core and took prod down.
+      # The push below reuses this build from the builder cache.
+      - name: Build for boot smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: apps/api/Dockerfile
+          load: true
+          tags: smoke-api:ci
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-api:buildcache
+
+      - name: Boot smoke test
+        env:
+          SMOKE_DOCKER_ARGS: '-e SITES_HOST=sites.ci.test'
+        run: scripts/smoke-image-boot.sh smoke-api:ci
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           context: .
           file: apps/api/Dockerfile
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-api:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE_PREFIX }}-api:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-api:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
 
   build-hocuspocus:
     needs: detect-changes
     if: >
       needs.detect-changes.outputs.hocuspocus == 'true' ||
       github.event.inputs.force_all == 'true' ||
+      github.event_name == 'schedule' ||
       github.event.inputs.build_hocuspocus == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -278,7 +518,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v4.6.0
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -287,7 +529,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v4.6.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -303,23 +545,45 @@ jobs:
             type=sha,prefix=
             type=raw,value=latest,enable={{is_default_branch}}
 
+      # Start the image once without services and fail on module-load errors.
+      # tsc compiles against sources, so a dist missing from the production
+      # stage only surfaces when Node resolves imports at startup — on
+      # 30.10.2026 hocuspocus crash-looped on @ggraphic/core and took prod down.
+      # The push below reuses this build from the builder cache.
+      - name: Build for boot smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: services/hocuspocus/Dockerfile
+          load: true
+          tags: smoke-hocuspocus:ci
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-hocuspocus:buildcache
+
+      - name: Boot smoke test
+        run: scripts/smoke-image-boot.sh smoke-hocuspocus:ci
+
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
           context: .
           file: services/hocuspocus/Dockerfile
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-hocuspocus:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE_PREFIX }}-hocuspocus:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-hocuspocus:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
 
+  # Paused: gruen-o-mat is switched off for now. To bring it back, set the
+  # repository variable GRUEN_O_MAT_ENABLED to 'true' (Settings → Secrets and
+  # variables → Actions → Variables); no code change needed.
   build-gruen-o-mat:
     needs: detect-changes
     if: >
+      vars.GRUEN_O_MAT_ENABLED == 'true' && (
       needs.detect-changes.outputs.gruen-o-mat == 'true' ||
       github.event.inputs.force_all == 'true' ||
-      github.event.inputs.build_gruen_o_mat == 'true'
+      github.event_name == 'schedule' ||
+      github.event.inputs.build_gruen_o_mat == 'true')
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -328,7 +592,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v4.6.0
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -337,7 +603,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v4.6.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -358,17 +624,18 @@ jobs:
         with:
           context: .
           file: apps/gruen-o-mat/Dockerfile
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-gruen-o-mat:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE_PREFIX }}-gruen-o-mat:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-gruen-o-mat:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
 
   build-nlp:
     needs: detect-changes
     if: >
       needs.detect-changes.outputs.nlp == 'true' ||
       github.event.inputs.force_all == 'true' ||
+      github.event_name == 'schedule' ||
       github.event.inputs.build_nlp == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -378,7 +645,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v4.6.0
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -387,7 +656,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v4.6.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -408,17 +677,208 @@ jobs:
         with:
           context: ./services/nlp
           file: services/nlp/Dockerfile
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-nlp:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE_PREFIX }}-nlp:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-nlp:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+
+  build-browser-agent:
+    needs: detect-changes
+    if: >
+      needs.detect-changes.outputs.browser-agent == 'true' ||
+      github.event.inputs.force_all == 'true' ||
+      github.event_name == 'schedule' ||
+      github.event.inputs.build_browser_agent == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Login to Docker Hub
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-browser-agent
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: ./services/browser-agent
+          file: services/browser-agent/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-browser-agent:buildcache
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-browser-agent:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+
+  build-reel-render:
+    needs: detect-changes
+    if: >
+      needs.detect-changes.outputs.reel-render == 'true' ||
+      github.event.inputs.force_all == 'true' ||
+      github.event_name == 'schedule' ||
+      github.event.inputs.build_reel_render == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Login to Docker Hub
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-reel-render
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # Same boot smoke test as hocuspocus: without Redis the worker exits,
+      # but only after every static import has resolved.
+      - name: Build for boot smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: services/reel-render/Dockerfile
+          load: true
+          tags: smoke-reel-render:ci
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-reel-render:buildcache
+
+      - name: Boot smoke test
+        run: scripts/smoke-image-boot.sh smoke-reel-render:ci
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: services/reel-render/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-reel-render:buildcache
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-reel-render:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
+
+  build-canvas-render:
+    needs: detect-changes
+    if: >
+      needs.detect-changes.outputs.canvas-render == 'true' ||
+      github.event.inputs.force_all == 'true' ||
+      github.event_name == 'schedule' ||
+      github.event.inputs.build_canvas_render == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Login to Docker Hub
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      - name: Log in to Container Registry
+        uses: docker/login-action@v4.8.0
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract metadata
+        id: meta
+        uses: docker/metadata-action@v6
+        with:
+          images: ${{ env.IMAGE_PREFIX }}-canvas-render
+          tags: |
+            type=ref,event=branch
+            type=sha,prefix=
+            type=raw,value=latest,enable={{is_default_branch}}
+
+      # Same boot smoke test as hocuspocus: with a dummy token and an
+      # unreachable web URL Chromium launches and the service exits at the first page load,
+      # but only after every static import has resolved.
+      - name: Build for boot smoke test
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: services/canvas-render/Dockerfile
+          load: true
+          tags: smoke-canvas-render:ci
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-canvas-render:buildcache
+
+      - name: Boot smoke test
+        env:
+          SMOKE_DOCKER_ARGS: -e CANVAS_RENDER_TOKEN=ci-smoke-token -e CANVAS_RENDER_WEB_URL=http://127.0.0.1:59999
+        run: scripts/smoke-image-boot.sh smoke-canvas-render:ci
+
+      - name: Build and push
+        uses: docker/build-push-action@v7
+        with:
+          context: .
+          file: services/canvas-render/Dockerfile
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ${{ steps.meta.outputs.tags }}
+          labels: ${{ steps.meta.outputs.labels }}
+          cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-canvas-render:buildcache
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-canvas-render:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
 
   build-doku:
     needs: detect-changes
     if: >
       needs.detect-changes.outputs.doku == 'true' ||
       github.event.inputs.force_all == 'true' ||
+      github.event_name == 'schedule' ||
       github.event.inputs.build_doku == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -428,7 +888,9 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Login to Docker Hub
-        uses: docker/login-action@v4.6.0
+        # Dependabot PRs see only Dependabot secrets; they pull anonymously.
+        if: github.event.pull_request.user.login != 'dependabot[bot]'
+        uses: docker/login-action@v4.8.0
         with:
           username: ${{ secrets.DOCKERHUB_USERNAME }}
           password: ${{ secrets.DOCKERHUB_TOKEN }}
@@ -437,7 +899,7 @@ jobs:
         uses: docker/setup-buildx-action@v4
 
       - name: Log in to Container Registry
-        uses: docker/login-action@v4.6.0
+        uses: docker/login-action@v4.8.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
@@ -456,9 +918,15 @@ jobs:
       - name: Build and push
         uses: docker/build-push-action@v7
         with:
-          context: ./documentation
+          # Repo root, not ./documentation: the build installs from the
+          # workspace's pnpm-lock.yaml, which only exists here. The narrower
+          # context had no lockfile at all, so npm re-resolved every build.
+          # `documentation/Dockerfile.dockerignore` keeps this context small —
+          # BuildKit prefers it over the root `.dockerignore`, which excludes
+          # `documentation/` and would drop the very source being built.
+          context: .
           file: documentation/Dockerfile
-          push: true
+          push: ${{ github.event_name != 'pull_request' }}
           # Always rebuild the static site from scratch. The Docusaurus output is
           # cheap to build, but the registry buildcache has repeatedly served a
           # stale COPY/build layer (missing newly-merged docs pages), so caching
@@ -468,10 +936,21 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=registry,ref=${{ env.IMAGE_PREFIX }}-doku:buildcache
-          cache-to: type=registry,ref=${{ env.IMAGE_PREFIX }}-doku:buildcache,mode=max,image-manifest=true,oci-mediatypes=true
+          cache-to: ${{ github.event_name != 'pull_request' && format('type=registry,ref={0}-doku:buildcache,mode=max,image-manifest=true,oci-mediatypes=true', env.IMAGE_PREFIX) || '' }}
 
   summary:
-    needs: [build-web, build-api, build-hocuspocus, build-gruen-o-mat, build-nlp, build-doku]
+    needs:
+      [
+        build-web,
+        build-api,
+        build-hocuspocus,
+        build-gruen-o-mat,
+        build-nlp,
+        build-browser-agent,
+        build-reel-render,
+        build-canvas-render,
+        build-doku,
+      ]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -487,4 +966,7 @@ jobs:
           echo "| hocuspocus | ${{ needs.build-hocuspocus.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| gruen-o-mat | ${{ needs.build-gruen-o-mat.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| nlp | ${{ needs.build-nlp.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| browser-agent | ${{ needs.build-browser-agent.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| reel-render | ${{ needs.build-reel-render.result }} |" >> $GITHUB_STEP_SUMMARY
+          echo "| canvas-render | ${{ needs.build-canvas-render.result }} |" >> $GITHUB_STEP_SUMMARY
           echo "| doku | ${{ needs.build-doku.result }} |" >> $GITHUB_STEP_SUMMARY

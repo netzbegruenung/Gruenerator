@@ -1,7 +1,8 @@
-import { getContractsClient } from '@gruenerator/shared/api';
+import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 
+import { shouldRetryQuery } from '../../../components/utils/queryRetry';
 import { useAuthStore } from '../../../stores/authStore';
 
 import type { GalleryTemplate } from '@gruenerator/contracts';
@@ -19,20 +20,20 @@ async function fetchFavorites(entityType: EntityFavoriteType): Promise<Favorites
   if (entityType !== 'template') return { favorite_ids: [], templates: [] };
   const client = getContractsClient();
   const result = await client.templateInteractions.listMyFavoriteTemplates();
-  if (result.status !== 200) throw new Error('Konnte Favoriten nicht laden');
+  if (result.status !== 200) throw new ApiError(result.status, 'Konnte Favoriten nicht laden');
   return { favorite_ids: result.body.favorite_ids, templates: result.body.templates };
 }
 
 async function callFavorite(entityId: string): Promise<void> {
   const client = getContractsClient();
   const result = await client.templateInteractions.favoriteTemplate({ params: { id: entityId } });
-  if (result.status !== 200) throw new Error('Favorit speichern fehlgeschlagen');
+  if (result.status !== 200) throw new ApiError(result.status, 'Favorit speichern fehlgeschlagen');
 }
 
 async function callUnfavorite(entityId: string): Promise<void> {
   const client = getContractsClient();
   const result = await client.templateInteractions.unfavoriteTemplate({ params: { id: entityId } });
-  if (result.status !== 200) throw new Error('Favorit entfernen fehlgeschlagen');
+  if (result.status !== 200) throw new ApiError(result.status, 'Favorit entfernen fehlgeschlagen');
 }
 
 export interface UseEntityFavoritesResult {
@@ -59,7 +60,7 @@ export function useEntityFavorites(entityType: EntityFavoriteType): UseEntityFav
     queryKey: templateFavoritesQueryKey,
     queryFn: () => fetchFavorites(entityType),
     enabled: isAuthenticated,
-    retry: 1,
+    retry: (failureCount, error) => shouldRetryQuery(failureCount, error, 1),
     staleTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
@@ -69,15 +70,14 @@ export function useEntityFavorites(entityType: EntityFavoriteType): UseEntityFav
     [query.data?.favorite_ids]
   );
 
+  // The direction is fixed at click time: onMutate flips the cached ids, and a
+  // re-render before mutationFn runs would otherwise read the flipped state.
   const mutation = useMutation({
-    mutationFn: async (entityId: string) => {
-      const isCurrentlyFavorited = favoritedIds.has(entityId);
-      return isCurrentlyFavorited ? callUnfavorite(entityId) : callFavorite(entityId);
-    },
-    onMutate: async (entityId) => {
+    mutationFn: async ({ entityId, wasFavorited }: { entityId: string; wasFavorited: boolean }) =>
+      wasFavorited ? callUnfavorite(entityId) : callFavorite(entityId),
+    onMutate: async ({ entityId, wasFavorited: isCurrentlyFavorited }) => {
       setPending((prev) => new Set(prev).add(entityId));
       const previous = query.data;
-      const isCurrentlyFavorited = favoritedIds.has(entityId);
 
       qc.setQueryData<FavoritesData | undefined>(templateFavoritesQueryKey, (prev) => {
         if (!prev) return prev;
@@ -92,12 +92,12 @@ export function useEntityFavorites(entityType: EntityFavoriteType): UseEntityFav
 
       return { previous };
     },
-    onError: (_err, _entityId, context) => {
+    onError: (_err, _variables, context) => {
       if (context?.previous) {
         qc.setQueryData(templateFavoritesQueryKey, context.previous);
       }
     },
-    onSettled: (_data, _err, entityId) => {
+    onSettled: (_data, _err, { entityId }) => {
       setPending((prev) => {
         const next = new Set(prev);
         next.delete(entityId);
@@ -111,9 +111,9 @@ export function useEntityFavorites(entityType: EntityFavoriteType): UseEntityFav
   const toggleFavorite = useCallback(
     (entityId: string) => {
       if (!isAuthenticated) return;
-      mutation.mutate(entityId);
+      mutation.mutate({ entityId, wasFavorited: favoritedIds.has(entityId) });
     },
-    [isAuthenticated, mutation]
+    [isAuthenticated, mutation, favoritedIds]
   );
 
   const isToggling = useCallback((entityId: string) => pending.has(entityId), [pending]);

@@ -1,3 +1,6 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -93,5 +96,26 @@ describe('the width caps', () => {
     expect(usable(WINDOWS.ipadLandscape, GRID_MAX_WIDTH)).toBe(
       usable(WINDOWS.ipadPortrait, GRID_MAX_WIDTH)
     );
+  });
+});
+
+/**
+ * Every composer that docks onto the keyboard has to dock onto the *same* seam.
+ * A screen can compute its own seam instead — which is exactly how
+ * `BottomComposerBar` drifted to `spacing.xsmall` and sat 3.5dp tighter than the
+ * thread and the start screen on the same handset.
+ *
+ * Source-level on purpose: a render test pinned to 11.5dp passes just as happily
+ * against a re-inlined literal, and the literal is the thing that drifts.
+ */
+describe('composer seam', () => {
+  const DOCKING_COMPOSERS = [
+    '../components/chat/AssistantThread.tsx',
+    '../components/common/BottomComposerBar.tsx',
+  ];
+
+  it.each(DOCKING_COMPOSERS)('%s docks on COMPOSER_BOTTOM_INSET_RAISED', (file) => {
+    const source = readFileSync(resolve(__dirname, file), 'utf8');
+    expect(source).toContain('COMPOSER_BOTTOM_INSET_RAISED');
   });
 });

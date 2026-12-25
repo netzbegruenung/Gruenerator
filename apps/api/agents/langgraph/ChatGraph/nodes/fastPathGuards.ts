@@ -9,6 +9,7 @@
  * Leaf module (no imports from the classifier) so both callers can share it and
  * it unit-tests in isolation (fastPathGuards.vitest.ts).
  */
+import { orderText } from '../../../../routes/chat/services/orderText.js';
 
 /**
  * Quoted spans are reported speech, not the user's own ask. Straight single
@@ -156,9 +157,38 @@ export function dictatesInlineTableColumns(text: string): boolean {
 const META_QUESTION_START_RE =
   /^\s*(was|wie|wer|warum|wieso|weshalb|welche[rsnm]?|wann|wo|woran|wodurch|gibt\s+es)\b/i;
 
-/** True when the message opens with a question word and mentions the noun. */
+// A question about what the PRODUCT can do: „Kann ich mit dem Grünerator
+// eigentlich auch Sharepics erstellen?" built a four-slide carousel (live
+// 06.11.2026, #5408). The opener alone is no question — „Kann ich ein Sharepic
+// zum Klimageld haben?" is a polite order — so it needs a capability particle
+// too. Addressing the assistant („Kannst du …") stays an order, as do a pointer
+// at the material („daraus", „dazu") and a receiving verb („haben", „bekommen").
+// So does a concrete topic („… ein Sharepic zum Klimageld erstellen?", review
+// of #5411): a question about ability names no subject. „zu" before the verb
+// („Sharepics zu erstellen") is the infinitive, not a topic.
+const CAPABILITY_OPENER_RE =
+  /^\s*(?:(?:kann|könnte|darf)\s+(?:ich|man|wir)|(?:können|könnten|dürfen)\s+wir|(?:kann|könnte)\s+(?:der\s+)?gr[üu]nerator|(?:geht|funktioniert)\s+(?:das|es)|ist\s+es\s+(?:auch\s+)?m[öo]glich|lassen\s+sich)\b/i;
+const CAPABILITY_PARTICLE_RE =
+  /(?<!\p{L})(?:eigentlich|überhaupt|auch|hier|damit|gr[üu]nerator\p{L}*)(?!\p{L})/iu;
+const CAPABILITY_ORDER_HINT_RE =
+  /(?<!\p{L})(?:dazu|daraus|davon|dafür|darüber|haben|bekommen|kriegen|bitte)(?!\p{L})/iu;
+const CAPABILITY_TOPIC_RE = /(?<!\p{L})(?:zum|zur|über|zu(?!\s+\p{L}+n[?.!]?\s*$))\s+\p{L}/iu;
+
+/** True for a question about whether the product can do something („Kann ich hier auch …?"). */
+export function isCapabilityQuestion(text: string): boolean {
+  return (
+    CAPABILITY_OPENER_RE.test(text) &&
+    CAPABILITY_PARTICLE_RE.test(text) &&
+    !CAPABILITY_ORDER_HINT_RE.test(text) &&
+    !CAPABILITY_TOPIC_RE.test(text)
+  );
+}
+
+/** True when the message opens with a question word or asks about ability, and mentions the noun. */
 export function isMetaQuestionAbout(text: string, nounPattern: RegExp): boolean {
-  return META_QUESTION_START_RE.test(text) && nounPattern.test(text);
+  return (
+    (META_QUESTION_START_RE.test(text) || isCapabilityQuestion(text)) && nounPattern.test(text)
+  );
 }
 
 /** The single conjunct a guarded fast path adds: true ⇒ stand down (defer/other). */
@@ -167,12 +197,21 @@ export function negatedOrMeta(text: string, nounPattern: RegExp): boolean {
 }
 
 /**
+ * Die Nomen, die ein Explainable benennen. Bewusst eng: „Erklärbild" ist nur die
+ * einzelne Illustration darin, „Infografik" ist ein Sharepic-Element, und ein
+ * nacktes „erklär…" ist eine Frage („Erklär mir die Schwammstadt"), die eine
+ * normale Antwort bleiben muss.
+ */
+export const EXPLAINABLE_NOUN = 'explainables?|erkl[äa]r-?seiten?|erkl[äa]rst[üu]ck(?:e|en)?';
+
+/**
  * The artifact families a turn can be told NOT to touch. Keyed so the caller
  * passes the family it is about to act on — per-noun on purpose: "Erstelle ein
  * Dokument, aber keine Tabelle" forbids the table and must still write the
  * document.
  */
-export type ForbiddableArtifact = 'document' | 'sheet' | 'presentation' | 'pdf' | 'board' | 'image';
+export type ForbiddableArtifact =
+  'document' | 'sheet' | 'presentation' | 'pdf' | 'explainable' | 'board' | 'image';
 
 export const ARTIFACT_NOUN_BY_KIND: Readonly<Record<ForbiddableArtifact, RegExp>> = {
   document:
@@ -180,9 +219,23 @@ export const ARTIFACT_NOUN_BY_KIND: Readonly<Record<ForbiddableArtifact, RegExp>
   sheet: /\b(tabelle\w*|kalkulation\w*|spreadsheet\w*|sheet\w*)\b/i,
   presentation: /\b(pr[äa]sentation\w*|folien?|slides?)\b/i,
   pdf: /\bpdf\w*\b/i,
+  explainable: new RegExp(`\\b(?:${EXPLAINABLE_NOUN})\\b`, 'i'),
   board: /\b(board\w*|kanban\w*|karten?|aufgaben?|tasks?)\b/i,
   image: /\b(bild\w*|foto\w*|grafik\w*|illustration\w*)\b/i,
 };
+
+/**
+ * Meint dieser Turn das zuletzt im Thread erzeugte Bild? Ja, wenn es im Turn
+ * davor kam, oder wenn der Auftrag ein Bild nennt. `last_tool_context` bleibt
+ * „image", bis das nächste Artefakt kommt — ohne Adressaten würde jeder spätere
+ * Turn das alte Bild meinen. Zwei Leser: der Bild-Folgezweig des Klassifikators
+ * und die Fotos eines Sharepic-Turns (`photosForTurn`).
+ */
+export function addressesThreadImage(text: string, lastTurnProducedImage: boolean): boolean {
+  return (
+    lastTurnProducedImage || ARTIFACT_NOUN_BY_KIND.image.test(stripQuotedSpans(orderText(text)))
+  );
+}
 
 /**
  * An ACTION-LEVEL prohibition: "nichts speichern", "keine Dokumentaktion",
@@ -224,6 +277,33 @@ export function forbidsPersistentAction(text: string, nounPattern?: RegExp): boo
   const t = stripQuotedSpans(text ?? '');
   if (ACTION_PROHIBITION_RE.test(t)) return true;
   return nounPattern ? isNegatedArtifactRequest(t, nounPattern) : false;
+}
+
+/**
+ * A create/give verb ordering a PROSE deliverable — "Erstelle eine
+ * Zusammenfassung in genau zwei Stichpunkten", "gib mir einen Überblick".
+ *
+ * `(?<!\p{L})` instead of `\b`: the noun group starts with umlauts
+ * (Überblick), and `\b` before a non-ASCII letter never matches without the
+ * `u` flag — the silent-death pattern REWRITE_TARGET_RE already hit once.
+ */
+const CHAT_DELIVERABLE_RE =
+  /(?<!\p{L})(?:erstell|schreib|gib|formulier|liefer|verfass|mach)\p{L}*[^.!?\n]{0,60}?(?<!\p{L})(?:zusammenfassung|kurzfassung|stichpunkt|stichw[oö]rter|bulletpoints?|aufz[äa]hlung|[üu]berblick|fazit)\p{L}*/iu;
+
+/**
+ * True when the turn asks for a fresh CHAT deliverable rather than a change to
+ * the artifact. The Tier-2.7 lastToolContext follow-ups are purely
+ * positive-patterned ("aktualisiert" is a modify verb), so after a chat-created
+ * sheet the order "Erstelle eine aktualisierte Zusammenfassung in genau zwei
+ * Stichpunkten" edited the SHEET and the two bullet points never appeared
+ * (QA 08/2026). A summary/overview/fazit order sticks to the artifact only when
+ * the artifact family is actually named ("fasse die Tabelle zusammen …" stays
+ * an edit candidate; pass the family's noun pattern for that check).
+ */
+export function asksForChatDeliverable(text: string, artifactNoun?: RegExp): boolean {
+  const t = stripQuotedSpans(text ?? '');
+  if (!CHAT_DELIVERABLE_RE.test(t)) return false;
+  return artifactNoun ? !artifactNoun.test(t) : true;
 }
 
 /**
@@ -307,11 +387,67 @@ export function forbidsNewResearch(text: string): boolean {
  *
  * Callers build their patterns at MODULE scope: new RegExp compiles per call,
  * unlike a regex literal.
+ *
+ * Umwandeln ist Erzeugen (15.10.2026): „wandle diese PM in einen Sharepic-Slider
+ * um" kam als Textgliederung zurück, weil kein Verb hier passte. Nur Verbformen
+ * (`wandle`, `umwandeln`, `verwandle`, `verwandel`), nicht die Nomen
+ * „Umwandlung"/„Verwandlung" — und kein nacktes `wandel`: „Wandel" ist eines
+ * der häufigsten Nomen in grüner Sprache („die Präsentation zum sozialen
+ * Wandel") und machte jede Erwähnung zur Bestellung.
  */
-export const CREATION_VERB_CORE = 'erstell|erzeug|generier|mach|bau|entwirf|entwerf|gestalte';
+export const CREATION_VERB_CORE =
+  'erstell|erzeug|generier|mach|bau|entwirf|entwerf|gestalte|(?:um|ver)?wandle|(?:um|ver)wandel';
 
 /** Any core creation verb, any inflection, anywhere — "is this an order at all?" */
 export const CREATION_VERB_RE = new RegExp(`\\b(?:${CREATION_VERB_CORE})[a-zäöü]*\\b`, 'i');
+
+/**
+ * Das Nomen hinter einer Zweck- oder Bezugspräposition ist nicht das Bestellte:
+ * „Mach mir Stichpunkte für meine Präsentation morgen", „Schreib mir eine Rede
+ * für die Präsentation", „Erstell eine Zusammenfassung zur Tabelle". Im
+ * 40-Zeichen-Fenster griff bis zum Beta-Audit 30.09.2026 jedes davon als
+ * Präsentations- bzw. Tabellen-Auftrag.
+ *
+ * `zu` und `in` nur mit bestimmtem Artikel oder Possessiv: „mach das zu einer
+ * Tabelle" ist eine Umwandlung und „in einer Tabelle" nennt das Format — beides
+ * bestellt das Artefakt. Negatives Lookbehind statt `\b`, weil `über` mit einem
+ * Umlaut beginnt und das Muster ohne `u`-Flag gebaut wird.
+ *
+ * Zwischen Artikel und Nomen dürfen bis zu zwei Wörter stehen, danach eine
+ * Genitiv-Kette: „Mach Stichpunkte für die geplante morgige Präsentation" und
+ * „Mach mir Vorschläge für den Aufbau unserer Website" (`artifact@0.85`) waren
+ * Bestellungen, weil das Muster nur EIN Wort vor dem Nomen kannte (#3941).
+ * Artikel, Zahlwörter und Füllpartikeln zählen nicht als Füllwort: in „mach aus
+ * der Tabelle eine Präsentation" beginnt mit „eine" das Bestellte.
+ */
+const DEFINITE_DET =
+  '(?:der|die|das|den|dem|des|mein\\w*|dein\\w*|sein\\w*|ihr\\w*|unser\\w*|eu(?:e)?r\\w*|diese?\\w*|jene?\\w*)';
+const GENITIVE_DET =
+  '(?:des|der|eines|einer|(?:mein|dein|sein|ihr|unser|eu(?:e)?r|dies|jen)(?:es|er))';
+// Das zweite Füllwort nur, wenn das erste wie ein Adjektiv aussieht („geplante",
+// „morgige", „nächste"): sonst wäre in „Erstelle für die Kampagne neue Sharepics"
+// die Kampagne das Füllwort und das Bestellte ein Zweck-Nomen.
+const ADJECTIVE_SHAPE = '[a-zäöüß]+(?:ig|isch|lich|bar|sam|haft|los|end|t)e[nmrs]?';
+const NOT_FILLER =
+  '(?:k?ein(?:e[nmrs]?)?|der|die|das|den|dem|des|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|paar|mehrere|einige|bitte|mal|noch|auch|mir|uns|dir|euch)(?![a-zäöüß])';
+const NOT_PURPOSE_OBJECT =
+  '(?<!(?:^|[^a-zäöüß])(?:' +
+  `(?:für|fuer|über|ueber|von|nach|aus)\\s+(?:(?:${DEFINITE_DET}|ein\\w*)\\s+)?` +
+  `|(?:zum|zur|im)\\s+` +
+  `|(?:zu|in)\\s+${DEFINITE_DET}\\s+` +
+  `)(?:${ADJECTIVE_SHAPE}\\s+)?(?:(?!${NOT_FILLER})[a-zäöüß]+\\s+)?(?:${GENITIVE_DET}\\s+)?)`;
+
+/**
+ * Die Lücke zwischen Verb und Nomen bleibt im selben Satz und im Hauptsatz:
+ * kein Satzende, und kein Komma, auf das ein Relativpronomen oder eine
+ * Konjunktion folgt. „Erstelle eine Rede, die das Chart von gestern erwähnt"
+ * bestellt die Rede — das Chart steht im Relativsatz und war `chart@0.88`
+ * (#3941). Ein Relativsatz HINTER dem Nomen („Erstelle ein Chart, das die
+ * Emissionen zeigt") liegt nicht in der Lücke und bleibt eine Bestellung.
+ */
+const CLAUSE_STOP =
+  '(?:[.!?\\n]|,\\s*(?:der|die|das|dem|den|dessen|deren|welche\\w*|wo|weil|dass|damit|wenn|ob)(?![a-zäöüß]))';
+const gapWithinClause = (max: number) => `(?:(?!${CLAUSE_STOP}).){0,${max}}`;
 
 export function creationOrderPattern(
   noun: string,
@@ -327,20 +463,89 @@ export function creationOrderPattern(
   const forward = opts.forward ?? 40;
   const backward = opts.backward ?? forward;
   return new RegExp(
-    `\\b${verbAnyForm}\\b.{0,${forward}}\\b(?:${noun})\\b` +
-      `|\\b(?:${noun})\\b.{0,${backward}}\\b${verbFinalForm}\\b`,
+    `\\b${verbAnyForm}\\b${gapWithinClause(forward)}${NOT_PURPOSE_OBJECT}\\b(?:${noun})\\b` +
+      `|${NOT_PURPOSE_OBJECT}\\b(?:${noun})\\b${gapWithinClause(backward)}\\b${verbFinalForm}\\b`,
     'i'
   );
 }
+
+// Finished PDFs, incl. letterhead and fillable forms. The nouns are deliberately
+// qualified ("als PDF", "ein PDF", "PDF-Dokument") rather than a bare "pdf": a
+// bare noun plus a nearby creation verb also describes work ON an existing file
+// ("erstell eine Zusammenfassung des PDFs").
+const PDF_CREATE_PATTERN = creationOrderPattern(
+  'als\\s+pdf|ein\\s+pdf|pdf[\\s-]?(?:dokument|datei|formular|vorlage|fragebogen)|briefkopf' +
+    '|offiziell[a-zäöü]*\\s+(?:brief|schreiben|anschreiben)' +
+    '|(?:ausfüllbar|ausfuellbar)[a-zäöü]*\\s+(?:formular|vorlage|dokument)' +
+    '|formular\\s+zum\\s+ausfüllen',
+  { extraVerbs: 'schreib', forward: 60 }
+);
+// Die Formular-Nomen sind ein Format nur, wenn sie GEBAUT werden: ohne
+// `schreib` und nicht als Bestimmungswort („Fragebogen-Text"). „Schreib einen
+// Fragebogen-Text für die Umfrage" wurde bis zum Beta-Audit 30.09.2026 mit 0.9
+// zum PDF — bestellt war Text.
+const PDF_FORM_CREATE_PATTERN = creationOrderPattern(
+  '(?:fragebogen|anmeldebogen|antragsformular|anmeldeformular)(?![\\s-]*text)',
+  { forward: 60 }
+);
+/**
+ * Bestellt der Auftrag ein PDF? Die EINE Regel für die Klassifikator-Regel
+ * `create_pdf` und das Artefakt-Register, aus dem die Verbund-Garantie die Art
+ * liest (`recoverKindFromText`). Das Register trug bis zum Beta-Test 30.09.2026
+ * eine eigene Liste mit nacktem `fragebogen` und `schreib` — „Schreib einen
+ * Fragebogen-Text für die Umfrage zur Radverkehrsplanung" war in der Heuristik
+ * schon Text und bekam über die Garantie trotzdem ein PDF.
+ */
+export const PDF_ORDER_PATTERN = new RegExp(
+  `(?:${PDF_CREATE_PATTERN.source})|(?:${PDF_FORM_CREATE_PATTERN.source})`,
+  'i'
+);
+
+/**
+ * Bestellt der Auftrag ein Explainable? Die eine Regel für die
+ * Klassifikator-Regel `create_explainable` und das Artefakt-Register — wie
+ * {@link PDF_ORDER_PATTERN}, damit Heuristik und Verbund-Garantie nicht
+ * auseinanderlaufen.
+ */
+export const EXPLAINABLE_ORDER_PATTERN = creationOrderPattern(EXPLAINABLE_NOUN, {
+  extraVerbs: 'schreib',
+  forward: 60,
+});
 
 /**
  * The ONLY accepted sharepic vocabulary. A sharepic is a branded party template
  * with text on it — "Grafik" and "Kachel" mean a chart or a tile just as often,
  * and inferring one from them is what made sharepics appear unasked-for.
  * Add words HERE; nothing else in the codebase may carry its own sharepic list.
+ * Exported as regex SOURCE so order patterns (`asksForSharepic`) embed this very
+ * list instead of a copy.
+ *
+ * „Karussell"/„Carousel" (04.10.2026): im Grünerator ist ein Karussell ein
+ * Slide-Sharepic für Instagram — Präsentationen heissen Präsentation, Foliensatz
+ * oder Vortrag. Ohne das Wort lief „Instagram-Karussell mit 3 Folien" über
+ * „Folien" in die Präsentationsregel.
+ *
+ * „Infografik" (06.10.2026): der Sharepic-Creator setzt Zahlen als Diagramm,
+ * Icon-Liste oder Vergleich — genau das ist eine Infografik. Ohne das Wort
+ * fiel „Mach eine Infografik zu …" in den agentischen Loop.
+ *
+ * „Slider" (15.10.2026): so heissen die Karussells im Chat und im Creator
+ * (`sharepicCreator/forms.ts`) — „wandle diese PM in einen Sharepic-Slider um"
+ * war der Live-Fall, „mach daraus einen Slider" trug das Wort gar nicht.
+ *
+ * Zusammensetzungen (06.11.2026): „pack es in ein Veranstaltungssharepic" fand
+ * das Wort nicht, weil `\b` davor nur das freistehende Nomen zulässt. Nur für
+ * „Sharepic" selbst — „Kinderkarussell" ist kein Karussell-Sharepic.
  */
-export const SHAREPIC_WORD_RE =
-  /\b(share[\s-]?pics?|sharepics?|spruchbild\w*|zitatbild\w*|drei[\s-]?zeiler\w*)\b/i;
+export const SHAREPIC_NOUN_SRC =
+  '[a-zäöüß]+share[\\s-]?pics?|share[\\s-]?pics?|sharepics?|spruchbild\\w*|zitatbild\\w*|drei[\\s-]?zeiler\\w*' +
+  '|karussell\\w*|carousels?|slider[ns]?|infografik\\w*|infographics?|faktenbild\\w*';
+export const SHAREPIC_WORD_RE = new RegExp(`\\b(${SHAREPIC_NOUN_SRC})\\b`, 'i');
+// Ein Satz, der nur aus dem Nomen besteht („Ein Karussell?", „Instagram-Karussell.").
+const BARE_SHAREPIC_NOUN_RE = new RegExp(
+  `^\\s*(?:(?:ein|einen|eine)\\s+)?(?:insta(?:gram)?[\\s-]?)?(?:${SHAREPIC_NOUN_SRC})\\s*$`,
+  'i'
+);
 
 /**
  * True when the user asked for a sharepic in so many words. Quotes, negation
@@ -357,6 +562,112 @@ export function hasExplicitSharepicWord(text: string): boolean {
   // Mietpreisbremse? Mach ein Sharepic draus" opens with a question about the
   // Mietpreisbremse, not about sharepics; judging the whole message by its
   // first word would refuse a perfectly explicit ask.
-  const firstSentence = t.split(/[.!?]/)[0] ?? t;
+  // A sentence that is nothing but the noun belongs to the question behind it:
+  // „Sharepic? Was ist das?" asks, „Sharepic? Mach eins dazu." orders (#4118).
+  // A lead-in before a colon that does not name the sharepic is skipped:
+  // „Was anderes: Erstelle ein Sharepic …" opens with a topic switch, not a
+  // question about sharepics (live 08.11.2026), while „Kurz vorab: Was macht
+  // ein gutes Sharepic aus?" still asks one — the question sits after the colon.
+  const sentences = t.split(/[.!?]+/);
+  let firstSentence = sentences[0] ?? t;
+  for (let colon = firstSentence.indexOf(':'); colon >= 0; colon = firstSentence.indexOf(':')) {
+    if (SHAREPIC_WORD_RE.test(firstSentence.slice(0, colon))) break;
+    firstSentence = firstSentence.slice(colon + 1);
+  }
+  if (BARE_SHAREPIC_NOUN_RE.test(firstSentence)) {
+    return !META_QUESTION_START_RE.test(sentences[1] ?? '');
+  }
   return !isMetaQuestionAbout(firstSentence, SHAREPIC_WORD_RE);
+}
+
+/**
+ * Der Auftrag nennt ein anderes Artefakt als ein Bild: ein Sharepic, Dokument,
+ * eine Präsentation, ein PDF … „schreib ein Dokument und füge das Bild ein" will
+ * das Bild IN diesem Artefakt, nicht ein neues Bild (live 06.11.2026: daraus
+ * malte FLUX ein „Informationsplakat").
+ */
+export function namesNonImageArtifact(text: string): boolean {
+  if (hasExplicitSharepicWord(text)) return true;
+  const order = stripQuotedSpans(orderText(text));
+  return (Object.keys(ARTIFACT_NOUN_BY_KIND) as ForbiddableArtifact[]).some(
+    (kind) => kind !== 'image' && ARTIFACT_NOUN_BY_KIND[kind].test(order)
+  );
+}
+
+/**
+ * Der Auftrag nennt ein POST-Nomen und nicht nur ein Sharepic ("Post mit
+ * Sharepic"). Er gehört damit dem Schreibzweig, nicht der Sharepic-Route.
+ *
+ * Bis 08/2026 hiess die Begründung „`social_post` trägt die Sharepic-Hälfte
+ * selbst" — das Verdikt ist stillgelegt, die Vorfahrt bleibt: der Text ist
+ * bestellt, die Grafik ist ein eigener Auftrag. Steht hier (Blatt), weil die
+ * Klassifikator-Regel und die Verbund-Garantie im Loop dieselbe Frage stellen.
+ * „Karussell-Post" ist das Karussell selbst, kein Post-Nomen daneben.
+ */
+export const POST_NOUN_PATTERN =
+  /(?<!(?:karussell|carousel|infografik)[\s-]?)\b(post(ing)?|beitrag|tweet|caption)\b/i;
+
+// Erstell-Verben im gewohnten 40-Zeichen-Fenster, beide Wortstellungen.
+const SHAREPIC_CREATE_ORDER = creationOrderPattern(SHAREPIC_NOUN_SRC, {
+  extraVerbs: 'kreier|bastel',
+});
+// Wunsch-Verben und „bitte" nur dicht am Nomen und im selben Satz: im weiten
+// Fenster machte „Ich brauche Infos zur Kampagne – Plakat, Sharepic, Flyer"
+// aus einer Aufzählung eine Bestellung.
+const SHAREPIC_WISH_ORDER = new RegExp(
+  `\\b(?:brauch|will|möcht|hätt|gib|bitte)[a-zäöü]*\\b[^.!?\\n]{0,20}\\b(?:${SHAREPIC_NOUN_SRC})\\b` +
+    `|\\b(?:${SHAREPIC_NOUN_SRC})\\b[^.!?\\n]{0,20}\\bbitte\\b`,
+  'i'
+);
+// Ein bestimmter oder besitzanzeigender Artikel vor dem Nomen: das Sharepic gibt es schon.
+const DEFINITE_SHAREPIC_RE = new RegExp(
+  `\\b(?:das|dem|des|dieses|diesem|unser\\w*|mein\\w*|dein\\w*)\\s+(?:[a-zäöüß-]+\\s+)?(?:${SHAREPIC_NOUN_SRC})\\b`,
+  'i'
+);
+/**
+ * Der Text meint ein VORHANDENES Sharepic: bestimmter oder besitzanzeigender
+ * Artikel am Nomen („das Sharepic ist zu blau", „der Slider hakt", „unser
+ * Karussell"). Breiter als {@link DEFINITE_SHAREPIC_RE}, das nur neben einem
+ * Wunsch-Verb gefragt wird: hier zählen auch der/die/den, weil Slider und
+ * Karussell maskulin bzw. neutral, Infografik feminin sind.
+ */
+export const EXISTING_SHAREPIC_DET_SRC =
+  'der|die|den|das|dem|des|diese[mnrs]?|unser\\w*|mein\\w*|dein\\w*|euer\\w*|eure\\w*';
+const EXISTING_SHAREPIC_RE = new RegExp(
+  `\\b(?:${EXISTING_SHAREPIC_DET_SRC})\\s+(?:[a-zäöüß-]+\\s+)?(?:${SHAREPIC_NOUN_SRC})\\b`,
+  'i'
+);
+export function refersToExistingSharepic(text: string): boolean {
+  return EXISTING_SHAREPIC_RE.test(stripQuotedSpans(text ?? ''));
+}
+
+// Das Nomen eröffnet den Auftrag: „Sharepic zum Klimageld", „ein Zitatbild mit …",
+// auch mit Plattform davor („Insta-Karussell zum Klimaschutz").
+const SHAREPIC_NOMINAL_ORDER = new RegExp(
+  `^\\s*(?:bitte\\s+)?(?:(?:ein|einen|eine)\\s+)?(?:insta(?:gram)?[\\s-]?)?(?:${SHAREPIC_NOUN_SRC})\\b`,
+  'i'
+);
+
+/**
+ * Der Auftrag BESTELLT ein Sharepic — das Wort allein genügt nicht mehr.
+ *
+ * `hasExplicitSharepicWord` fing Zitat, Verneinung und Meta-Frage ab, aber
+ * nicht die blosse Erwähnung: „Schreib eine Pressemitteilung. Dazu passt
+ * später ein Sharepic.", „Letzten Monat haben wir 12 Sharepics gemacht – ist
+ * das viel?" wurden zum Sharepic (Beta-Audit 30.09.2026). Verlangt wird jetzt
+ * zusätzlich ein Bestell-Signal: ein Erstell- oder Wunsch-Verb am Nomen, oder
+ * das Nomen eröffnet den Auftrag.
+ *
+ * Ein Prädikat für alle Türen — Klassifikator-Regel, Sharepic-Lizenz und die
+ * Verbund-Garantie im Loop müssen dieselbe Antwort geben, sonst garantiert die
+ * eine, was die andere abgelehnt hat. Aufrufer übergeben den AUFTRAG
+ * (`orderText`), nicht die ganze Nachricht.
+ */
+export function asksForSharepic(order: string): boolean {
+  if (!hasExplicitSharepicWord(order)) return false;
+  const t = stripQuotedSpans(order);
+  // „bitte" am Nomen mit bestimmtem Artikel meint das VORHANDENE: „Prüf das
+  // Sharepic bitte" baute live 11.10.2026 ein neues neben das geprüfte.
+  const wish = SHAREPIC_WISH_ORDER.test(t) && !DEFINITE_SHAREPIC_RE.test(t);
+  return SHAREPIC_CREATE_ORDER.test(t) || wish || SHAREPIC_NOMINAL_ORDER.test(t);
 }

@@ -9,6 +9,11 @@
  */
 
 import { vectorConfig } from '../../../config/vectorConfig.js';
+import { fieldFiltersFromQdrant } from '../../notebook/remoteSources/filters.js';
+import { type RemoteNotebookSource } from '../../notebook/remoteSources/types.js';
+import { resolveWolkeDisplayUrl } from '../../scrapers/utils/wolkeShareSecrets.js';
+import { parseDatePrecision, type SourceDatePrecision } from '../../search/recency.js';
+import { EXCLUDE_COLLAB_SOURCE } from '../collabSourceType.js';
 
 import type {
   DocumentSearchOptions,
@@ -25,6 +30,22 @@ import type {
 import type { QdrantOperations } from '../../../database/services/QdrantOperations.js';
 import type { QdrantService } from '../../../database/services/QdrantService.js';
 import type { SearchResponse } from '../../BaseSearchService/types.js';
+
+/**
+ * Unscoped searches over `documents` skip points stamped `deleted_at`: the
+ * chunks of a trashed chat thread's attachments (`setDocumentVectorsDeletedAt`).
+ * Scoped searches pass authorized `documentIds` and need no stamp check.
+ */
+const LIVE_ONLY = { is_empty: { key: 'deleted_at' } } as const;
+
+/**
+ * Collab-document chunks (`source_type: 'collab'`) are reached by document id
+ * only, never by an unscoped search of the owner's own documents.
+ */
+function pinOwnerUploads(filter: QdrantFilter, userId: string): void {
+  filter.must!.push({ key: 'user_id', match: { value: userId } }, LIVE_ONLY);
+  filter.must_not = [...(filter.must_not ?? []), EXCLUDE_COLLAB_SOURCE];
+}
 
 /**
  * Payload-derived fields shared by every search-mode chunk mapper.
@@ -47,9 +68,16 @@ export function buildChunkPayloadFields(payload: QdrantResultPayload | undefined
   quality_score: number | null;
   content_type: string | null;
   page_number: number | null;
+  chunk_type: string | null;
+  embedding_model: string | null;
+  char_start: number | null;
+  char_end: number | null;
   created_at: string | undefined;
   published_at: string | null;
+  date_precision: SourceDatePrecision | null;
   source_id: string | null;
+  content_type_label: string | null;
+  source_name: string | null;
   url: string | undefined;
   documents: { id: string; title: string; filename: string; created_at: string | undefined };
 } {
@@ -65,10 +93,26 @@ export function buildChunkPayloadFields(payload: QdrantResultPayload | undefined
     quality_score: (p.quality_score as number) ?? null,
     content_type: (p.content_type as string) ?? null,
     page_number: (p.page_number as number) ?? null,
+    chunk_type: (p.chunk_type as string) ?? null,
+    // `null` heißt hier „vor #3224 geschrieben", nicht „kaputt" — siehe
+    // `embeddingProvenance.ts`.
+    embedding_model: (p.embedding_model as string) ?? null,
+    // `null` heißt „nicht auffindbar" oder „vor #3223 geschrieben" — siehe
+    // `offsetPayload.ts`. Ein halbes Paar kommt hier nie an.
+    char_start: (p.char_start as number) ?? null,
+    char_end: (p.char_end as number) ?? null,
     created_at: p.created_at as string | undefined,
     published_at: (p.published_at as string) ?? (metadata?.published_at as string) ?? null,
+    // Only the scraper's own `published_at` carries a precision; a metadata
+    // date never does, so it stays null there (#5568).
+    date_precision: p.published_at ? parseDatePrecision(p.date_precision) : null,
     source_id: (p.source_id as string) ?? null,
-    url: (p.source_url as string) || (p.url as string) || undefined,
+    // Display labels the Landesverband scraper writes (e.g. „Pressemitteilung“,
+    // „Grüne Fraktion Berlin“); other collections leave them out.
+    content_type_label: (p.content_type_label as string) ?? null,
+    source_name: (p.source_name as string) ?? null,
+    // Anzeige-Link; ein `wolke://`-Schlüssel wird erst hier zum Freigabe-Link.
+    url: resolveWolkeDisplayUrl((p.source_url as string) || (p.url as string) || '') || undefined,
     documents: {
       id: documentId,
       title: (p.title as string) || (metadata?.title as string) || 'Untitled',
@@ -98,7 +142,11 @@ export async function performTextSearch(
   userId: string,
   options: DocumentSearchOptions,
   chunkMultiplier: number,
-  groupAndRank: (chunks: DocumentTransformedChunk[], limit: number) => Promise<unknown[]>
+  groupAndRank: (
+    chunks: DocumentTransformedChunk[],
+    limit: number,
+    query: string
+  ) => Promise<unknown[]>
 ): Promise<SearchResponse> {
   try {
     const limit = options.limit || 5;
@@ -123,7 +171,7 @@ export async function performTextSearch(
     // user_id clause there would return zero hits, which was the original
     // "Volltext changes nothing" symptom on LV notebooks.
     if (searchCollection === 'documents' && !scopedByDocumentIds) {
-      filter.must!.push({ key: 'user_id', match: { value: userId } });
+      pinOwnerUploads(filter, userId);
     }
 
     if (scopedByDocumentIds) {
@@ -171,7 +219,7 @@ export async function performTextSearch(
       };
     }
 
-    const results = await groupAndRank(chunks, limit);
+    const results = await groupAndRank(chunks, limit, query);
 
     return {
       success: true,
@@ -237,7 +285,7 @@ export async function findSimilarChunks(
   // set; adding a user_id filter on top would exclude documents owned by
   // someone who shared their notebook with us, breaking shared-notebook search.
   if (searchCollection === 'documents' && !scopedByDocumentIds) {
-    filter.must!.push({ key: 'user_id', match: { value: userId as string } });
+    pinOwnerUploads(filter, userId as string);
   }
 
   if (scopedByDocumentIds) {
@@ -312,6 +360,40 @@ export async function findSimilarChunks(
 }
 
 /**
+ * Remote-Sammlung (`services/notebook/remoteSources/`): dieselbe Chunk-Form wie
+ * aus Qdrant, damit Gruppierung, MMR und Ranking unverändert greifen. Die
+ * Quelle sucht nur dicht; ihr Kosinus ist `similarity` UND
+ * `denseSimilarityScore`, so liegt der 0,35-Schnitt auf dem Wert, für den er
+ * geschrieben ist. Ausfälle werfen `RemoteSourceUnavailableError` — die Suche
+ * reicht den Code als `SOURCE_UNAVAILABLE` durch, statt „keine Treffer" zu melden.
+ */
+export async function findRemoteChunks(
+  source: RemoteNotebookSource,
+  params: FindSimilarChunksParams | FindHybridChunksParams
+): Promise<DocumentTransformedChunk[]> {
+  const { filters } = params;
+  if (filters.documentIds?.length || filters.sourceType || filters.titleFilter) {
+    throw new Error('Remote-Quelle: documentIds, sourceType und titleFilter gibt es dort nicht');
+  }
+  const hits = await source.search({
+    vector: params.embedding,
+    query: params.query ?? '',
+    filters: fieldFiltersFromQdrant(filters.additionalFilter),
+    limit: params.limit,
+    threshold: params.threshold,
+  });
+  return hits.map((hit) => ({
+    id: hit.id,
+    similarity: hit.score,
+    ...buildChunkPayloadFields(hit.payload as QdrantResultPayload),
+    searchMethod: 'vector',
+    originalVectorScore: hit.score,
+    originalTextScore: null,
+    denseSimilarityScore: hit.score,
+  }));
+}
+
+/**
  * Find hybrid chunks combining vector and text search
  *
  * Performs both semantic (vector) and keyword (text) search,
@@ -346,7 +428,7 @@ export async function findHybridChunks(
   // set; adding a user_id filter on top would exclude documents owned by
   // someone who shared their notebook with us, breaking shared-notebook search.
   if (searchCollection === 'documents' && !scopedByDocumentIds) {
-    filter.must!.push({ key: 'user_id', match: { value: userId as string } });
+    pinOwnerUploads(filter, userId as string);
   }
 
   if (scopedByDocumentIds) {
@@ -384,6 +466,18 @@ export async function findHybridChunks(
     `[SearchOperations] Qdrant hybridSearch returned ${hybridResult.results.length} hits`
   );
 
+  // #3166 Fix-Runde 1: `dense_similarity_score` darf NUR aus dem
+  // server-seitigen Score-Join kommen, nie aus der Alt-Fusion — beide liefern
+  // `originalVectorScore` als echten Kosinus, aber nur auf dem Server-Pfad ist
+  // der Kosinus mit `similarity_score` (dort ein reiner Fusionswert)
+  // unvergleichbar genug, um einen eigenen Schnittwert zu rechtfertigen. Der
+  // Alt-Pfad rechnet Begriffstreffer-/Diversitäts-/Hybrid-Boni auf denselben
+  // Kosinus drauf, bevor er `similarity_score` wird — ein Schnitt gegen den
+  // unboosteten Wert würde dort die Kontrollgruppe verschieben. `fusionMethod`
+  // ist der Diskriminator: `${fusion}-server` NUR aus `hybridSearchServerSide`
+  // (hybridSearch.ts), `'RRF' | 'weighted'` aus der Alt-Fusion.
+  const viaServerScoreJoin = hybridResult.metadata?.fusionMethod?.endsWith('-server') ?? false;
+
   return hybridResult.results.map((result) => ({
     id: result.id,
     similarity: result.score,
@@ -391,6 +485,7 @@ export async function findHybridChunks(
     searchMethod: result.searchMethod || 'hybrid',
     originalVectorScore: result.originalVectorScore ?? null,
     originalTextScore: result.originalTextScore ?? null,
+    denseSimilarityScore: viaServerScoreJoin ? (result.originalVectorScore ?? null) : null,
   }));
 }
 

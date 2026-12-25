@@ -1,4 +1,3 @@
-
 body {
   min-height: 100dvh;
   display: flex;
@@ -11,14 +10,79 @@ main {
 }
 
 /* Desktop app layout (Tauri) */
+
+/* Registered, so the rail, the page beside it and the tab bar move together. */
+@property --desktop-rail-width {
+  syntax: '<length>';
+  inherits: true;
+  initial-value: 72px;
+}
+
 .desktop-layout {
+  transition: --desktop-rail-width 200ms ease;
   min-height: 100vh;
   display: flex;
   flex-direction: column;
+}
+
+.desktop-layout.sidebar-open {
+  --desktop-rail-width: 236px;
+}
+
+.desktop-layout.rail-hidden {
+  --desktop-rail-width: 0px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .desktop-layout {
+    transition: none;
+  }
 }
 
 .desktop-content-area {
   display: flex;
   flex: 1;
   padding-top: var(--titlebar-height);
+  /* The canvas editor and its host pages fill --editor-height; under the
+     titlebar that is the window minus the bar, or the editor's bottom bar
+     ends below the window edge (#5248). */
+  --editor-height: calc(100dvh - var(--titlebar-height));
+}
+
+/* Pages sized to the window end below its edge under the titlebar. */
+.desktop-content-area .h-dvh {
+  height: var(--editor-height);
+}
+
+.desktop-content-area .min-h-dvh {
+  min-height: var(--editor-height);
+}
+
+/* A page's own ground also runs behind the transparent rail and tab bar; the
+   padding keeps the content where it is. */
+.desktop-rail-main > .page-surface {
+  margin-top: calc(-1 * var(--titlebar-height));
+  margin-left: calc(-1 * var(--desktop-rail-width));
+  min-height: 100dvh;
+  padding-top: var(--titlebar-height);
+  padding-left: var(--desktop-rail-width);
+}
+
+/* macOS: the window carries the system's sidebar material beneath the webview. Everything
+   beside the sidebar is painted, up to the window's top edge; the sidebar stays clear. */
+body:has(.desktop-vibrancy) {
+  background-color: transparent;
+}
+
+.desktop-vibrancy .desktop-content-area {
+  background: linear-gradient(
+    to right,
+    transparent var(--desktop-rail-width),
+    var(--background-color) var(--desktop-rail-width)
+  );
+}
+
+.desktop-vibrancy .desktop-rail-main > .page-surface {
+  margin-left: 0;
+  padding-left: 0;
 }

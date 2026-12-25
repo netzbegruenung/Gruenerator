@@ -1,11 +1,15 @@
+import { isAiConsentRequiredBody } from '@gruenerator/contracts';
 import axios, {
+  AxiosError,
   type AxiosInstance,
-  type AxiosError,
   type AxiosRequestConfig,
+  type AxiosResponse,
   type InternalAxiosRequestConfig,
 } from 'axios';
 
+import { notifyAiConsentRequired } from './aiConsentSignal.js';
 import { getApiLocale } from './locale.js';
+import { isGatewayDownResponse, reportGatewayDown } from './serverRestartSignal.js';
 
 import type { ApiConfig } from '../types/auth.js';
 
@@ -17,6 +21,40 @@ export type AuthMode = 'cookie' | 'bearer';
  * `onUnauthorized` so the probe can't re-enter the interceptor and recurse.
  */
 export type AuthRequestConfig = AxiosRequestConfig & { skipAuthRefresh?: boolean };
+
+/**
+ * Both clients default to `Content-Type: application/json`, and with that
+ * header axios serializes a FormData body to JSON — every file becomes `{}`
+ * and multer sees no upload. Dropping the header lets the platform send
+ * multipart with its own boundary. An explicit multipart header from the
+ * caller stays (mobile uploads rely on it). Call from a *request* interceptor.
+ */
+export function sendFormDataAsMultipart(config: InternalAxiosRequestConfig): void {
+  if (typeof FormData === 'undefined' || !(config.data instanceof FormData)) return;
+  if (/json/i.test(String(config.headers.getContentType() ?? ''))) {
+    config.headers.delete('Content-Type');
+  }
+}
+
+/**
+ * A request the browser tore down (page reload/navigation while it was in
+ * flight) ends with status 0. axios `settle()` resolves any response whose
+ * status is falsy without consulting `validateStatus`, so it reaches callers
+ * as a success with `data === ''`. Reject it the way axios itself rejects a
+ * network drop, so the retry predicate and the error dictionary recognise it.
+ * Call from a *success* interceptor — `validateStatus` cannot catch this.
+ */
+export function rejectAbortedResponse<T extends AxiosResponse>(response: T): T {
+  if (response.status === 0) {
+    throw new AxiosError(
+      'Network Error',
+      AxiosError.ERR_NETWORK,
+      response.config,
+      response.request
+    );
+  }
+  return response;
+}
 
 export interface CreateApiClientOptions extends ApiConfig {
   authMode: AuthMode;
@@ -52,6 +90,7 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
   client.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
     // Read per request, not at construction: the locale becomes known at login.
     config.headers['X-User-Locale'] = getApiLocale();
+    sendFormDataAsMultipart(config);
     if (authMode === 'bearer' && getAuthToken) {
       const token = await getAuthToken();
       if (token) {
@@ -64,6 +103,12 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
   // Response interceptor - handle 401 errors with retry after token refresh
   client.interceptors.response.use(
     (response) => {
+      rejectAbortedResponse(response);
+      // Der Contracts-Client löst 5xx als Antwort auf statt als Fehler, also
+      // kommt die nginx-502 eines Neustarts auch hier an.
+      if (isGatewayDownResponse(response.status, response.headers['content-type'])) {
+        reportGatewayDown();
+      }
       // Better Auth's bearer() plugin can return a refreshed session token via
       // the `set-auth-token` response header. Persist it so the stored token
       // never drifts from the server session. No-op on web (no handler passed).
@@ -76,6 +121,19 @@ export function createApiClient(options: CreateApiClientOptions): AxiosInstance 
       return response;
     },
     async (error: AxiosError) => {
+      if (
+        error.response &&
+        isGatewayDownResponse(error.response.status, error.response.headers['content-type'])
+      ) {
+        reportGatewayDown();
+      }
+      // Einwilligung fehlt: kein Anmeldeproblem — der Store hält nur einen
+      // veralteten Zeitstempel. Melden statt toasten, dann zeigt das Gate sich
+      // selbst. Vor dem 401-Zweig, damit kein Refresh-Versuch dazwischenkommt.
+      if (error.response?.status === 403 && isAiConsentRequiredBody(error.response.data)) {
+        notifyAiConsentRequired();
+        return Promise.reject(error);
+      }
       const originalRequest = error.config as
         | (InternalAxiosRequestConfig & { _retried?: boolean; skipAuthRefresh?: boolean })
         | undefined;

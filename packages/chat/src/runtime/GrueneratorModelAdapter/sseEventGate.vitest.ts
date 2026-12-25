@@ -3,9 +3,10 @@ import {
   searchIntentSchema,
   sharepicVariantSchema,
 } from '@gruenerator/contracts';
-import { describe, it, expect } from 'vitest';
+import { beforeEach, describe, it, expect } from 'vitest';
 
 import { coerceSharepicVariants } from '../../hooks/useChatGraphStream';
+import { useArtifactLiveStore, type ResearchLogArtifact } from '../../stores/artifactLiveStore';
 
 import { parseSSEStream } from './parseSSEStream';
 
@@ -145,20 +146,6 @@ describe('chatStreamEventSchemas gate', () => {
       );
     }
   });
-
-  it('reel_updated pins the segment shape', () => {
-    const schema = chatStreamEventSchemas['reel_updated']!;
-    const base = { projectId: 'p', title: 't', summary: 's', changedIndices: [0] };
-    expect(
-      schema.safeParse({
-        ...base,
-        segments: [{ id: 1, startTime: 0, endTime: 2.5, text: 'Hi' }],
-      }).success
-    ).toBe(true);
-    expect(schema.safeParse({ ...base, segments: [{ id: 'x', startTime: 'bad' }] }).success).toBe(
-      false
-    );
-  });
 });
 
 describe('coerceSharepicVariants (schema-based)', () => {
@@ -238,5 +225,191 @@ describe('parseSSEStream gather_narration handling', () => {
       progress: { message: string };
     };
     expect(custom.progress.message).toBe('Suche läuft…');
+  });
+});
+
+/**
+ * The research log is the one artifact the backend keeps writing to after it
+ * opens: one `research_log_start`, then dozens of `research_log_update`s over
+ * several minutes. The parser is what turns those into store state, and a
+ * dropped or misrouted update leaves the panel frozen on a run that is very
+ * much alive — the exact failure the panel exists to prevent.
+ */
+describe('parseSSEStream research_log handling', () => {
+  function sseResponse(events: Array<{ event: string; data: unknown }>): Response {
+    const body = events
+      .map(({ event, data }) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`)
+      .join('');
+    return new Response(body);
+  }
+
+  const callbacks: GrueneratorAdapterCallbacks = {};
+
+  // `onYield` reads the store while the stream is still open: once it ends, a
+  // log without a closing status is settled as `failed`.
+  async function drain(response: Response, onYield?: () => void): Promise<void> {
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    for await (const _ of parseSSEStream(response, callbacks, outcome)) {
+      // The research log lands in the store, not in the yielded result.
+      onYield?.();
+    }
+  }
+
+  function activeLog(): ResearchLogArtifact {
+    const active = useArtifactLiveStore.getState().activeArtifact;
+    if (!active || active.type !== 'research_log') throw new Error('no research log active');
+    return active;
+  }
+
+  beforeEach(() => {
+    useArtifactLiveStore.setState({ activeArtifact: null });
+  });
+
+  it('opens the panel on start, before any progress exists', async () => {
+    const seen: ResearchLogArtifact[] = [];
+    await drain(
+      sseResponse([
+        { event: 'research_log_start', data: { id: 'research-1', title: 'Recherche: Wien' } },
+      ]),
+      () => seen.push(activeLog())
+    );
+
+    const log = seen[0];
+    if (!log) throw new Error('stream yielded nothing');
+    expect(log.id).toBe('research-1');
+    expect(log.title).toBe('Recherche: Wien');
+    expect(log.status).toBe('running');
+    expect(log.plan).toEqual([]);
+  });
+
+  it('merges plan and steps from later updates into the open log', async () => {
+    await drain(
+      sseResponse([
+        { event: 'research_log_start', data: { id: 'research-1', title: 'Recherche: Wien' } },
+        {
+          event: 'research_log_update',
+          data: { id: 'research-1', plan: [{ id: 'p0', label: 'Zahlen', status: 'running' }] },
+        },
+        {
+          event: 'research_log_update',
+          data: { id: 'research-1', steps: [{ id: 's0', label: 'Suche', status: 'running' }] },
+        },
+        {
+          event: 'research_log_update',
+          data: { id: 'research-1', steps: [{ id: 's0', label: 'Suche', status: 'done' }] },
+        },
+      ])
+    );
+
+    const log = activeLog();
+    expect(log.plan.map((p) => p.label)).toEqual(['Zahlen']);
+    // One step, updated in place — not the same step twice.
+    expect(log.steps).toHaveLength(1);
+    expect(log.steps[0]?.status).toBe('done');
+  });
+
+  it('carries the document link through on the closing update', async () => {
+    await drain(
+      sseResponse([
+        { event: 'research_log_start', data: { id: 'research-1', title: 'Recherche' } },
+        {
+          event: 'research_log_update',
+          data: { id: 'research-1', status: 'done', documentUrl: '/office/abc', documentId: 'abc' },
+        },
+      ])
+    );
+
+    const log = activeLog();
+    expect(log.status).toBe('done');
+    expect(log.documentUrl).toBe('/office/abc');
+  });
+
+  it('ignores an update for a different run, so a stale log is never overwritten', async () => {
+    await drain(
+      sseResponse([
+        { event: 'research_log_start', data: { id: 'research-1', title: 'Recherche' } },
+        {
+          event: 'research_log_update',
+          data: { id: 'research-2', status: 'done' },
+        },
+      ])
+    );
+
+    // `failed`, not `done`: the run-2 update was ignored, and run 1 never closed.
+    expect(activeLog().status).toBe('failed');
+  });
+
+  it('settles a log the stream opened but never closed as failed', async () => {
+    await expect(
+      drain(
+        sseResponse([
+          { event: 'research_log_start', data: { id: 'research-1', title: 'Recherche' } },
+          { event: 'error', data: { error: 'abgebrochen' } },
+        ])
+      )
+    ).rejects.toThrow();
+
+    expect(activeLog().status).toBe('failed');
+  });
+
+  it("leaves another stream's running log alone, even one updated meanwhile", async () => {
+    // Thread A's research run is live in the store; thread B's stream (no
+    // research of its own) runs and ends while A's log keeps updating.
+    useArtifactLiveStore.getState().setActiveArtifact({
+      id: 'research-a',
+      type: 'research_log',
+      title: 'Recherche A',
+      plan: [],
+      steps: [],
+      status: 'running',
+    });
+
+    await drain(sseResponse([{ event: 'text_delta', data: { text: 'Hallo' } }]), () =>
+      useArtifactLiveStore.getState().upsertResearchLog('research-a', {
+        steps: [{ id: 's0', label: 'Suche', status: 'running' }],
+      })
+    );
+
+    expect(activeLog().status).toBe('running');
+  });
+
+  it('drops a start event without an id instead of opening an unaddressable panel', async () => {
+    await drain(sseResponse([{ event: 'research_log_start', data: { title: 'Recherche' } }]));
+
+    expect(useArtifactLiveStore.getState().activeArtifact).toBeNull();
+  });
+});
+
+describe('document_created — Panel', () => {
+  function sse(data: Record<string, unknown>): Response {
+    return new Response(`event: document_created\ndata: ${JSON.stringify(data)}\n\n`);
+  }
+
+  async function drain(response: Response): Promise<void> {
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    for await (const _ of parseSSEStream(response, {}, outcome)) {
+      // nur der Store zählt
+    }
+  }
+
+  const DOC = { documentId: 'd1', title: 'Prüfprotokoll: X', subtype: 'blank', url: '/office/d1' };
+
+  beforeEach(() => {
+    useArtifactLiveStore.setState({
+      activeArtifact: null,
+      panelMounted: true,
+      panelDockable: true,
+    });
+  });
+
+  it('dockt ein neues Dokument an', async () => {
+    await drain(sse(DOC));
+    expect(useArtifactLiveStore.getState().activeArtifact).not.toBeNull();
+  });
+
+  it('lässt ein Begleitdokument im Hintergrund', async () => {
+    // Das Prüfprotokoll einer Übertragung: die Antwort ist der Text im Chat.
+    await drain(sse({ ...DOC, background: true }));
+    expect(useArtifactLiveStore.getState().activeArtifact).toBeNull();
   });
 });

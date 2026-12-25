@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from 'express';
 
 import {
   getMcpExposedCollections,
+  isRemoteCollection,
   type FilterableField,
 } from '../../config/systemCollectionsConfig.js';
 
@@ -16,7 +17,8 @@ export interface SerializedFilterableField {
 
 export interface SerializedCollection {
   key: string;
-  qdrantCollection: string;
+  /** `null` für Remote-Sammlungen (`remote` in der Config) — sie liegen nicht in unserem Qdrant. */
+  qdrantCollection: string | null;
   displayName: string;
   description: string;
   country?: 'DE' | 'AT';
@@ -26,10 +28,15 @@ export interface SerializedCollection {
 }
 
 // Strips the -system id, backend tuning fields, and mcpHidden facets.
+//
+// Not filtered by the instance policy: `mcpExposed` is what decides whether a
+// collection reaches MCP at all, and `hide` is curation for the surfaces that
+// *offer* content rather than a gate on one named by an external client. See
+// the note on `SEARCH_COLLECTIONS` in `routes/mcp-server/serverFactory.ts`.
 export function serializeMcpCatalog(): SerializedCollection[] {
   return getMcpExposedCollections().map((c) => ({
     key: c.key,
-    qdrantCollection: c.qdrantCollection,
+    qdrantCollection: isRemoteCollection(c) ? null : c.qdrantCollection,
     displayName: c.name,
     description: c.description,
     ...(c.country ? { country: c.country } : {}),

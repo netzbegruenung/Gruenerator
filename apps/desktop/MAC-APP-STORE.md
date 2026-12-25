@@ -13,7 +13,7 @@ Developer ID files — MAS uses its own overlay so both tracks coexist.
 ## 0. Decide first: which Apple account?
 
 The Developer ID certs are on **Moritz Waechter (Einzelunternehmen, Team `P74W7SGX8R`)**.
-A public App Store listing for "Grünerator" (a netzbegrünung / Die Grünen project) under a
+A public App Store listing for "Grünerator" (a project for Die Grünen) under a
 **personal** account is a trademark/ownership question. Decide whether MAS publishes under
 this personal account or a dedicated organization account **before** issuing distribution
 certs — the certs and the App Store Connect app record are account-bound.
@@ -83,7 +83,7 @@ The sandboxed build must drop two things the App Store rejects. Plan: a Cargo fe
 - [ ] **Cargo.toml**: add `[features] appstore = []`.
 - [ ] **src/lib.rs**: gate the updater + LaunchAgent autostart behind
       `#[cfg(not(feature = "appstore"))]` (updater plugin, autostart plugin, the
-      `check_for_update`/autostart commands). Autostart, if needed in MAS, must be
+      autostart commands). Autostart, if needed in MAS, must be
       reimplemented via `SMAppService` (macOS 13+) — deferred; v1 MAS can ship without it.
 - [ ] **MAS Tauri config overlay** (`tauri.appstore.conf.json`): set
       `bundle.macOS.entitlements = "Entitlements.appstore.plist"`,

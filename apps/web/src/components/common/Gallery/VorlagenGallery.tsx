@@ -1,28 +1,65 @@
-import { GRUENERATOR_TEMPLATE_TYPE } from '@gruenerator/contracts';
-import { Button, Popover, PopoverContent, PopoverTrigger, Switch } from '@gruenerator/ui';
-import { useQuery } from '@tanstack/react-query';
+import {
+  GRUENERATOR_TEMPLATE_TYPE,
+  sharepicCreatorLocaleSchema,
+  type MarketplaceItemOf,
+  type PrintVorlage,
+  type SharepicCreatorLocale,
+} from '@gruenerator/contracts';
+import { useMarketplaceKind } from '@gruenerator/shared/marketplace';
+import {
+  findVorlagenGroup,
+  groupHasForm,
+  PRINT_PRODUCTS,
+  VORLAGEN_GROUPS,
+} from '@gruenerator/shared/studio';
+import { Button } from '@gruenerator/ui';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { Bookmark, Globe, LayoutTemplate } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useState, type JSX } from 'react';
-import { HiPlus } from 'react-icons/hi';
-import { HiOutlineAdjustmentsHorizontal, HiMagnifyingGlass, HiXMark } from 'react-icons/hi2';
-import { Link } from 'react-router-dom';
+import { HiFilter, HiOutlineFilter, HiPlus } from 'react-icons/hi';
+import { PiStorefront } from 'react-icons/pi';
+import { useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { useEntityFavorites } from '../../../features/favorites/hooks/useEntityFavorites';
-import { useEntityLikes } from '../../../features/likes/hooks/useEntityLikes';
+import { MarketplaceDialog } from '../../../features/marketplace/MarketplaceDialog';
+import { SubscribedCollectionSection } from '../../../features/marketplace/SubscribedCollectionSection';
+import { MeineVorlagenPanel } from '../../../features/vorlagen/components/MeineVorlagenPanel';
+import {
+  PRINT_TEMPLATE_TYPE,
+  PrintVorlageCard,
+  PrintVorlageDialog,
+  printMatches,
+} from '../../../features/vorlagen/components/PrintVorlagenSection';
+import {
+  catalogMatches,
+  useSharepicVorlageCards,
+} from '../../../features/vorlagen/components/SharepicVorlagenSection';
 import { useGrueneratorVorlage } from '../../../features/vorlagen/hooks/useGrueneratorVorlage';
-import apiClient from '../../utils/apiClient';
+import { usePrintVorlage } from '../../../features/vorlagen/hooks/usePrintVorlage';
+import {
+  printVorlagenQuery,
+  useSharepicVorlagen,
+} from '../../../features/vorlagen/hooks/useSharepicVorlagen';
+import { useVorlageInteractions } from '../../../features/vorlagen/hooks/useVorlageInteractions';
+import { useAuthStore } from '../../../stores/authStore';
+import ErrorBoundary from '../../ErrorBoundary';
 import AddTemplateModal from '../AddTemplateModal/AddTemplateModal';
+import { PageHero, PageHeroSearch, PageShell } from '../PageHero';
 import TemplatePreviewModal from '../TemplatePreviewModal';
 
+import {
+  FilterChip,
+  FilterMenuButton,
+  GalleryCountRow,
+  GalleryEmptyState,
+  GalleryGrid,
+  GallerySkeleton,
+  GridSizeToggle,
+  useGridSize,
+} from './parts';
 import VorlagenCard from './VorlagenCard';
 
-import { useAuthStore } from '@/stores/authStore';
 import { cn } from '@/utils/cn';
-
-const LOCALE_LABEL: Record<string, string> = {
-  'de-DE': 'Deutschland',
-  'de-AT': 'Österreich',
-};
 
 const DEBOUNCE_DELAY = 500;
 
@@ -32,23 +69,36 @@ interface CategoryItem {
 }
 
 interface VorlageItem {
-  id: string | number;
+  id: string;
   title?: string;
   description?: string;
   template_type?: string;
   tags?: string[];
   thumbnail_url?: string;
   external_url?: string;
-  download_url?: string;
-  content_data?: { originalUrl?: string };
-  metadata?: { author_name?: string; contact_email?: string };
+  images?: Array<{ url: string; title?: string }>;
+  content_data?: { originalUrl?: string; [key: string]: unknown };
+  metadata?: { author_name?: string; contact_email?: string; [key: string]: unknown };
+  created_at?: string;
   likes_count?: number;
   [key: string]: unknown;
 }
 
-/** Resolve the openable/shareable URL for a gallery item, if any. */
-const resolveTemplateUrl = (item: VorlageItem): string | undefined =>
-  item.content_data?.originalUrl || item.external_url || item.download_url || undefined;
+/** A bookmarked public Vorlage, in the shape the card and the preview read. */
+const fromMarketplace = (item: MarketplaceItemOf<'template'>): VorlageItem => ({
+  id: item.ref,
+  title: item.title,
+  description: item.description ?? undefined,
+  template_type: item.template.templateType ?? undefined,
+  tags: item.template.tags,
+  thumbnail_url: item.thumbnailUrl ?? undefined,
+  external_url: item.template.externalUrl ?? undefined,
+  images: item.template.images.map((img) => ({ url: img.url, title: img.title ?? undefined })),
+  content_data: item.template.contentData,
+  metadata: item.template.metadata,
+  created_at: item.createdAt ?? undefined,
+  likes_count: item.likesCount,
+});
 
 const parseSearchQuery = (query: string): { textQuery: string; tags: string[] } => {
   const tags: string[] = [];
@@ -76,89 +126,55 @@ const removeTagFromSearch = (currentSearch: string, tag: string): string =>
     .join(' ')
     .trim();
 
-/** Removable pill summarizing one applied filter (category, tag, or region). */
-const FilterChip = ({ label, onRemove }: { label: string; onRemove: () => void }): JSX.Element => (
-  <button
-    type="button"
-    onClick={onRemove}
-    className="inline-flex items-center gap-1 rounded-full bg-primary-500/10 py-1 pl-3 pr-2 text-xs font-medium text-primary-600 transition-colors hover:bg-primary-500/20 dark:text-primary-400"
-    aria-label={`Filter „${label}“ entfernen`}
-  >
-    {label}
-    <HiXMark className="size-3.5" aria-hidden="true" />
-  </button>
-);
+type EmptyCause = 'search' | 'favorites' | 'category' | 'none';
 
-interface VorlagenResponse {
-  vorlagen: VorlageItem[];
-}
-interface CategoriesResponse {
-  categories: CategoryItem[];
-}
-
-const fetchVorlagen = async ({
-  searchTerm,
-  searchMode,
-  selectedCategory,
-  tags,
-  localeFilter,
-  signal,
-}: {
-  searchTerm: string;
-  searchMode: string;
-  selectedCategory: string;
-  tags: string[];
-  localeFilter: boolean;
-  signal?: AbortSignal;
-}): Promise<VorlageItem[]> => {
-  const params: Record<string, unknown> = {};
-  if (searchTerm) {
-    params.searchTerm = searchTerm;
-    if (searchMode) params.searchMode = searchMode;
-  }
-  if (selectedCategory && selectedCategory !== 'all') {
-    params.templateType = selectedCategory;
-  }
-  if (tags.length > 0) {
-    params.tags = JSON.stringify(tags);
-  }
-  // Locale filtering is on by default server-side; only signal when turned off.
-  if (!localeFilter) {
-    params.localeFilter = 'false';
-  }
-
-  const response = await apiClient.get<VorlagenResponse>('/auth/vorlagen', { params, signal });
-  const data = response.data;
-  return Array.isArray(data?.vorlagen) ? data.vorlagen : [];
+const EMPTY_TEXT: Record<EmptyCause, { title: string; hint?: string }> = {
+  search: { title: 'Keine Vorlagen gefunden', hint: 'Versuche einen anderen Suchbegriff.' },
+  favorites: {
+    title: 'Noch keine gemerkten Vorlagen',
+    hint: 'Tippe an einer Vorlage auf das Lesezeichen, um sie dir zu merken.',
+  },
+  category: { title: 'In dieser Kategorie gibt es noch keine Vorlagen' },
+  none: { title: 'Noch keine Vorlagen' },
 };
 
 /** Pretty labels for known template_type categories; server sends raw ids. */
 const CATEGORY_LABELS: Record<string, string> = {
   canva: 'Canva',
   [GRUENERATOR_TEMPLATE_TYPE]: 'Grünerator',
+  [PRINT_TEMPLATE_TYPE]: 'Print',
 };
 
-const fetchCategories = async (): Promise<CategoryItem[]> => {
-  const response = await apiClient.get<CategoriesResponse>('/auth/vorlagen-categories');
-  const data = response.data;
-  const categories: CategoryItem[] = Array.isArray(data?.categories) ? data.categories : [];
-  const labeled = categories.map((c) => ({ ...c, label: CATEGORY_LABELS[c.id] ?? c.label }));
-  return [{ id: 'all', label: 'Alle Typen' }, ...labeled];
+const LAND_LABEL: Record<SharepicCreatorLocale, string> = {
+  'de-DE': 'Deutschland',
+  'de-AT': 'Österreich',
 };
+
+const ALL_FILTER = 'all';
+const MEINE_FILTER = 'meine';
+
+const FILTERS: CategoryItem[] = [
+  { id: ALL_FILTER, label: 'Alle Vorlagen' },
+  { id: GRUENERATOR_TEMPLATE_TYPE, label: CATEGORY_LABELS[GRUENERATOR_TEMPLATE_TYPE] },
+  { id: PRINT_TEMPLATE_TYPE, label: CATEGORY_LABELS[PRINT_TEMPLATE_TYPE] },
+  { id: MEINE_FILTER, label: 'Meine Vorlagen' },
+];
+
+const ALL_FORMS = 'all';
+
+const MARKET_KINDS = ['template'] as const;
 
 const VorlagenGallery = memo((): JSX.Element => {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const queryClient = useQueryClient();
   const [inputValue, setInputValue] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
-  const [searchMode, setSearchMode] = useState('title');
-  const [selectedCategory, setSelectedCategory] = useState('all');
   const [previewTemplate, setPreviewTemplate] = useState<VorlageItem | null>(null);
+  const [previewPrint, setPreviewPrint] = useState<PrintVorlage | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
-  // Scope the gallery to the user's region by default; the settings popover
-  // lets them turn it off to browse templates from all audiences.
-  const [localeFilter, setLocaleFilter] = useState(true);
-
-  const userLocale = useAuthStore((s) => s.locale) ?? 'de-DE';
-  const localeLabel = LOCALE_LABEL[userLocale] ?? 'meine Region';
+  const [onlyFavorites, setOnlyFavorites] = useState(false);
+  const [showMarket, setShowMarket] = useState(false);
+  const [gridSize, toggleGridSize] = useGridSize('vorlagen-grid-size');
 
   useEffect(() => {
     const handler = setTimeout(() => setSearchTerm(inputValue), DEBOUNCE_DELAY);
@@ -167,42 +183,120 @@ const VorlagenGallery = memo((): JSX.Element => {
 
   const { textQuery, tags } = useMemo(() => parseSearchQuery(searchTerm), [searchTerm]);
 
-  const categoriesQuery = useQuery({
-    queryKey: ['vorlagenCategories'],
-    queryFn: fetchCategories,
+  const catParam = searchParams.get('cat');
+  // An old link to a community category (`?cat=canva`) shows everything: those live in the Marktplatz now.
+  const selectedCategory =
+    catParam && FILTERS.some((f) => f.id === catParam) ? catParam : ALL_FILTER;
+  const isMeine = selectedCategory === MEINE_FILTER;
+  // The print Vorlagen live in the client; the server has nothing for this filter.
+  const isPrint = selectedCategory === PRINT_TEMPLATE_TYPE;
+  const selectFilter = useCallback(
+    (key: string) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (key === ALL_FILTER) next.delete('cat');
+          else next.set('cat', key);
+          return next;
+        },
+        { replace: true }
+      ),
+    [setSearchParams]
+  );
+
+  // Instance admins may look at the other country's Vorlagen (`?land=`); the
+  // server ignores the parameter for everyone else, so it is not even sent.
+  const isAdmin = useAuthStore((s) => s.user?.is_admin === true);
+  const ownLand = useAuthStore((s) => s.locale);
+  const landParam = sharepicCreatorLocaleSchema.safeParse(searchParams.get('land')).data;
+  const land = isAdmin && landParam && landParam !== ownLand ? landParam : null;
+  const shownLand = land ?? ownLand;
+  const selectLand = useCallback(
+    (value: string) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === ownLand) next.delete('land');
+          else next.set('land', value);
+          return next;
+        },
+        { replace: true }
+      ),
+    [setSearchParams, ownLand]
+  );
+
+  // Public Vorlagen live in the Marktplatz; here only the ones the person bookmarked.
+  const showSaved = onlyFavorites && !isMeine && !isPrint;
+  const savedQuery = useMarketplaceKind({
+    kind: 'template',
+    scope: 'saved',
+    origin: null,
+    q: textQuery,
+    sort: 'neu',
+    platform: 'web',
+    enabled: showSaved,
   });
 
-  const dataQuery = useQuery({
-    queryKey: ['vorlagen-gallery', textQuery, searchMode, selectedCategory, tags, localeFilter],
-    staleTime: 30_000,
-    gcTime: 60_000,
-    refetchOnMount: 'always' as const,
-    queryFn: ({ signal }) =>
-      fetchVorlagen({
-        searchTerm: textQuery,
-        searchMode,
-        selectedCategory,
-        tags,
-        localeFilter,
-        signal,
-      }),
-    placeholderData: (prev) => prev,
-  });
-
-  const categories = useMemo(() => categoriesQuery.data ?? [], [categoriesQuery.data]);
-  const items = dataQuery.data ?? [];
-
-  const { likedIds, toggleLike, isToggling: isLikeToggling, canLike } = useEntityLikes('template');
-  const {
-    favoritedIds,
-    toggleFavorite,
-    isToggling: isFavoriteToggling,
-    canFavorite,
-  } = useEntityFavorites('template');
+  const showCatalog =
+    !isMeine &&
+    (selectedCategory === ALL_FILTER || selectedCategory === GRUENERATOR_TEMPLATE_TYPE) &&
+    tags.length === 0;
+  // The build of a Grünerator-Vorlage (Zitat, Termin, Karussell …): only the catalogue has one.
+  const form = showCatalog ? findVorlagenGroup(searchParams.get('form')) : null;
+  const selectForm = useCallback(
+    (value: string) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === ALL_FORMS) next.delete('form');
+          else next.set('form', value);
+          return next;
+        },
+        { replace: true }
+      ),
+    [setSearchParams]
+  );
+  const loadedItems = useMemo(
+    () =>
+      showSaved
+        ? savedQuery.items
+            .flatMap((item) => (item.kind === 'template' ? [fromMarketplace(item)] : []))
+            .filter(
+              (item) =>
+                (selectedCategory === ALL_FILTER || item.template_type === selectedCategory) &&
+                tags.every((tag) => item.tags?.some((t) => t.toLowerCase() === tag.toLowerCase()))
+            )
+        : [],
+    [showSaved, savedQuery.items, selectedCategory, tags]
+  );
+  const catalogQuery = useSharepicVorlagen(land);
+  const itemIds = useMemo(
+    () => [
+      ...loadedItems.map((item) => String(item.id)),
+      ...(showCatalog ? (catalogQuery.data ?? []) : []).map((v) => v.id),
+    ],
+    [loadedItems, showCatalog, catalogQuery.data]
+  );
+  const interactions = useVorlageInteractions(itemIds);
+  const { cardProps, likesCount, favoritedIds } = interactions;
+  // The server already returns only bookmarks; this drops one unbookmarked meanwhile.
+  const items = useMemo(
+    () => (form ? [] : loadedItems.filter((item) => favoritedIds.has(item.id))),
+    [form, loadedItems, favoritedIds]
+  );
+  // Only the forms this country's catalogue holds, in the registry's order.
+  const formOptions = useMemo(() => {
+    const present = new Set((catalogQuery.data ?? []).map((v) => v.form));
+    return [
+      { id: ALL_FORMS, label: 'Alle Formen' },
+      ...VORLAGEN_GROUPS.filter((group) => group.forms.some((id) => present.has(id))).map(
+        (group) => ({ id: group.id, label: group.label })
+      ),
+    ];
+  }, [catalogQuery.data]);
 
   const { openVorlage, usingId } = useGrueneratorVorlage();
-
-  const previewId = previewTemplate ? String(previewTemplate.id) : '';
+  const { openPrintVorlage, openingId } = usePrintVorlage();
 
   const handleTagClick = useCallback((tag: string) => {
     setInputValue((prev) => addTagToSearch(prev, tag));
@@ -214,225 +308,298 @@ const VorlagenGallery = memo((): JSX.Element => {
 
   const resetFilters = useCallback(() => {
     setInputValue('');
-    setSelectedCategory('all');
-    setLocaleFilter(true);
-  }, []);
-
-  const copyLink = useCallback((item: VorlageItem) => {
-    const url = resolveTemplateUrl(item);
-    if (!url) return;
-    void navigator.clipboard
-      ?.writeText(url)
-      .then(() => toast.success('Link kopiert.'))
-      .catch(() => toast.error('Link konnte nicht kopiert werden.'));
-  }, []);
-
-  useEffect(() => {
-    if (categories.length === 0) return;
-    if (!categories.some((c) => c.id === selectedCategory)) {
-      // Reset an invalid selection once categories load; guarded so it is a
-      // one-shot reaction to loaded data, not a render-derived value.
-      // eslint-disable-next-line react-hooks/set-state-in-effect
-      setSelectedCategory('all');
-    }
-  }, [categories, selectedCategory]);
-
-  const showCategoryFilter = categories.length > 0;
+    setOnlyFavorites(false);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('cat');
+        next.delete('form');
+        next.delete('druck');
+        return next;
+      },
+      { replace: true }
+    );
+  }, [setSearchParams]);
 
   // Active filters shown as removable chips below the search bar. Derived from
   // the live input (not the debounced term) so chips track typing immediately.
   const activeTags = useMemo(() => parseSearchQuery(inputValue).tags, [inputValue]);
-  const activeCategory =
-    selectedCategory !== 'all' ? categories.find((c) => c.id === selectedCategory) : undefined;
-  const hasActiveFilters = activeTags.length > 0 || Boolean(activeCategory) || !localeFilter;
+  const activeFilter = FILTERS.find((f) => f.id === selectedCategory) ?? FILTERS[0];
+  const isFiltered = selectedCategory !== ALL_FILTER;
+  const hasActiveFilters =
+    activeTags.length > 0 || (isFiltered && !isMeine) || onlyFavorites || form !== null;
+  const hasSearch = inputValue.trim().length > 0;
+
+  const catalog = useMemo(
+    () =>
+      showCatalog
+        ? (catalogQuery.data ?? []).filter(
+            (v) =>
+              catalogMatches(v, textQuery) &&
+              (!onlyFavorites || favoritedIds.has(v.id)) &&
+              (!form || groupHasForm(form, v.form))
+          )
+        : [],
+    [showCatalog, catalogQuery.data, textQuery, onlyFavorites, favoritedIds, form]
+  );
+  // Print Vorlagen have no likes or bookmarks yet, so „nur gemerkte" hides them.
+  const showPrint =
+    !isMeine &&
+    (selectedCategory === ALL_FILTER || isPrint) &&
+    tags.length === 0 &&
+    !onlyFavorites &&
+    !form;
+  const printQuery = useQuery({ ...printVorlagenQuery(land), enabled: showPrint });
+  // `?druck=visitenkarte`: the Studio's print tiles open the catalogue on one product.
+  const druck = isPrint
+    ? (PRINT_PRODUCTS.find((product) => product.id === searchParams.get('druck')) ?? null)
+    : null;
+  const printVorlagen = useMemo(
+    () =>
+      showPrint
+        ? (printQuery.data ?? []).filter(
+            (v) => printMatches(v, textQuery) && (!druck || druck.formats.test(v.spec.format))
+          )
+        : [],
+    [showPrint, printQuery.data, textQuery, druck]
+  );
+  const total = items.length + catalog.length + printVorlagen.length;
+
+  // Most liked first, like the studio's „Beliebte Vorlagen"; the sort is
+  // stable, so ties keep catalogue before community, newest community first.
+  const sorted = useMemo(() => {
+    const entries = [
+      ...catalog.map((vorlage) => ({ id: vorlage.id, vorlage, item: undefined, print: undefined })),
+      ...printVorlagen.map((print) => ({
+        id: print.id,
+        print,
+        vorlage: undefined,
+        item: undefined,
+      })),
+      ...items.map((item) => ({ id: String(item.id), item, vorlage: undefined, print: undefined })),
+    ];
+    const likes = (e: (typeof entries)[number]) =>
+      e.print ? 0 : likesCount(e.id, e.item?.likes_count);
+    return entries.sort((a, b) => likes(b) - likes(a));
+  }, [catalog, printVorlagen, items, likesCount]);
+  const { renderCard, dialog: catalogDialog } = useSharepicVorlageCards(catalog, interactions);
+  const settled = !(showSaved && savedQuery.isPending) && (!showCatalog || !catalogQuery.isLoading);
+  const emptyCause: EmptyCause =
+    hasSearch || activeTags.length > 0
+      ? 'search'
+      : onlyFavorites
+        ? 'favorites'
+        : isFiltered
+          ? 'category'
+          : 'none';
+
+  const handleAddSuccess = useCallback(() => {
+    void queryClient.invalidateQueries({ queryKey: ['userTemplates'] });
+    if (isMeine) toast.success('Vorlage wurde hinzugefügt.');
+  }, [queryClient, isMeine]);
 
   return (
-    <div className="mx-auto mt-[60px] max-w-[1200px] flex-col px-lg box-border max-md:mt-0 max-md:px-md max-md:py-lg">
-      <div className="text-center">
-        <h1 className="mb-4 text-[2.5rem] font-semibold text-foreground-heading max-md:text-[1.75rem]">
-          Vorlagen-Datenbank
-        </h1>
-        <p className="mx-auto mb-xl max-w-[800px] text-center text-[1.1rem] leading-relaxed text-foreground">
-          Durchsuche hier Design-Vorlagen für Canva, InDesign und mehr.
-        </p>
-
-        <div className="mx-auto mb-xl flex w-full max-w-[760px] flex-wrap items-center justify-center gap-3 px-md box-border max-md:flex-col max-md:items-stretch">
-          {/* Compact, width-limited search field with leading icon. */}
-          <div className="relative h-12 min-w-0 flex-1 max-md:w-full">
-            <HiMagnifyingGlass
-              className="pointer-events-none absolute left-4 top-1/2 size-5 -translate-y-1/2 text-foreground/50"
-              aria-hidden="true"
-            />
-            <input
-              type="text"
-              value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
-              placeholder="Vorlagen durchsuchen..."
-              aria-label="Vorlagen durchsuchen"
-              className="h-full w-full rounded-full border-2 border-background-alt bg-background pl-11 pr-12 text-base text-foreground outline-none transition-colors placeholder:text-foreground/50 focus:border-primary-500"
-            />
-            <Popover>
-              <PopoverTrigger asChild>
-                <button
-                  type="button"
-                  className={cn(
-                    'absolute right-1.5 top-1/2 flex size-9 -translate-y-1/2 items-center justify-center rounded-full border-none bg-transparent text-foreground/60 transition-colors hover:bg-background-alt hover:text-primary-500',
-                    (!localeFilter || selectedCategory !== 'all') &&
-                      'bg-primary-500/10 text-primary-500'
-                  )}
-                  aria-label="Einstellungen"
-                  title="Einstellungen"
-                >
-                  <HiOutlineAdjustmentsHorizontal className="size-5" />
-                </button>
-              </PopoverTrigger>
-              <PopoverContent align="end" sideOffset={8} className="w-[18rem] space-y-4 p-4">
-                <label className="flex items-start justify-between gap-3 text-left">
-                  <span className="min-w-0">
-                    <span className="block text-sm font-medium text-foreground">
-                      Auf {localeLabel} beschränken
-                    </span>
-                    <span className="mt-0.5 block text-xs text-grey-500 dark:text-grey-400">
-                      Zeigt nur Vorlagen für deine Region.
-                    </span>
-                  </span>
-                  <Switch
-                    checked={localeFilter}
-                    onCheckedChange={setLocaleFilter}
-                    aria-label={`Auf ${localeLabel} beschränken`}
-                  />
-                </label>
-
-                {showCategoryFilter && (
-                  <div className="border-t border-grey-200 pt-3 dark:border-grey-700">
-                    <span className="mb-1.5 block text-xs font-medium uppercase tracking-wide text-grey-500 dark:text-grey-400">
-                      Kategorie
-                    </span>
-                    <div className="flex flex-wrap gap-1.5">
-                      {categories.map((category) => (
-                        <button
-                          key={category.id}
-                          type="button"
-                          className={cn(
-                            'rounded-2xl border px-2.5 py-1 text-xs font-medium transition-colors',
-                            selectedCategory === category.id
-                              ? 'border-transparent bg-primary-500 text-white'
-                              : 'border-grey-300 text-grey-700 hover:border-grey-400 dark:border-grey-600 dark:text-grey-300'
-                          )}
-                          onClick={() => setSelectedCategory(category.id)}
-                        >
-                          {category.label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </PopoverContent>
-            </Popover>
-          </div>
-          <Button
-            variant="brand"
-            size="brand-md"
-            className="max-md:w-full"
-            onClick={() => setShowAddModal(true)}
-          >
-            <HiPlus className="size-5" />
-            Vorlage hinzufügen
-          </Button>
-          <Button asChild variant="brand-outline" size="brand-md" className="max-md:w-full">
-            <Link to="/vorlagen/meine">Meine Vorlagen</Link>
-          </Button>
-
-          <AddTemplateModal
-            isOpen={showAddModal}
-            onClose={() => setShowAddModal(false)}
-            onSuccess={() => dataQuery.refetch()}
-          />
-        </div>
-      </div>
-
-      {!dataQuery.isLoading && !dataQuery.error && (
-        <div className="mb-md flex flex-wrap items-center gap-2 text-sm">
-          <span className="text-foreground/60">
-            {items.length} {items.length === 1 ? 'Vorlage' : 'Vorlagen'}
-          </span>
-          {activeCategory && (
-            <FilterChip label={activeCategory.label} onRemove={() => setSelectedCategory('all')} />
-          )}
-          {activeTags.map((tag) => (
-            <FilterChip key={tag} label={`#${tag}`} onRemove={() => removeTag(tag)} />
-          ))}
-          {!localeFilter && (
-            <FilterChip label="Alle Regionen" onRemove={() => setLocaleFilter(true)} />
-          )}
-          {hasActiveFilters && (
-            <button
-              type="button"
-              onClick={resetFilters}
-              className="text-foreground/60 underline-offset-2 transition-colors hover:text-primary-500 hover:underline"
+    <PageShell wide>
+      <PageHero
+        title="Vorlagen-Datenbank"
+        description={
+          <p className="m-0 text-sm leading-relaxed text-pretty text-grey-500 dark:text-grey-400">
+            Sharepic- und Print-Vorlagen vom Grünerator. Was andere teilen, findest du unter
+            „Öffentliche Vorlagen“.
+          </p>
+        }
+        toolbar={
+          <>
+            {!isMeine && (
+              <PageHeroSearch
+                query={inputValue}
+                onQuery={setInputValue}
+                placeholder="Vorlagen durchsuchen…"
+              />
+            )}
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label="Vorlage hinzufügen"
+              title="Vorlage hinzufügen"
+              onClick={() => setShowAddModal(true)}
             >
-              Zurücksetzen
-            </button>
+              <HiPlus aria-hidden className="size-[18px]" />
+            </Button>
+            {!isMeine && (
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label="Nur gemerkte Vorlagen"
+                aria-pressed={onlyFavorites}
+                title="Nur gemerkte Vorlagen"
+                className={cn(onlyFavorites && 'text-primary-600 dark:text-primary-400')}
+                onClick={() => setOnlyFavorites((on) => !on)}
+              >
+                <Bookmark
+                  aria-hidden
+                  className="size-[18px]"
+                  fill={onlyFavorites ? 'currentColor' : 'none'}
+                />
+              </Button>
+            )}
+            <FilterMenuButton
+              label={isFiltered ? `Filter: ${activeFilter.label}` : 'Filter'}
+              menuLabel="Anzeigen"
+              value={selectedCategory}
+              options={FILTERS}
+              onChange={selectFilter}
+              active={isFiltered}
+              icon={
+                isFiltered ? (
+                  <HiFilter aria-hidden className="size-[18px]" />
+                ) : (
+                  <HiOutlineFilter aria-hidden className="size-[18px]" />
+                )
+              }
+            />
+            {showCatalog && formOptions.length > 2 && (
+              <FilterMenuButton
+                label={form ? `Form: ${form.label}` : 'Form'}
+                menuLabel="Form"
+                value={form?.id ?? ALL_FORMS}
+                options={formOptions}
+                onChange={selectForm}
+                active={form !== null}
+                icon={<LayoutTemplate aria-hidden className="size-[18px]" />}
+              />
+            )}
+            {isAdmin && !isMeine && (
+              <FilterMenuButton
+                label={`Land: ${LAND_LABEL[shownLand]}`}
+                menuLabel="Land (nur für Admins)"
+                value={shownLand}
+                options={sharepicCreatorLocaleSchema.options.map((value) => ({
+                  id: value,
+                  label:
+                    value === ownLand ? `${LAND_LABEL[value]} (eigenes Land)` : LAND_LABEL[value],
+                }))}
+                onChange={selectLand}
+                active={Boolean(land)}
+                icon={<Globe aria-hidden className="size-[18px]" />}
+              />
+            )}
+            {!isMeine && <GridSizeToggle gridSize={gridSize} onToggle={toggleGridSize} />}
+            <Button variant="ghost" size="sm" onClick={() => setShowMarket(true)}>
+              <PiStorefront aria-hidden className="size-[18px]" />
+              Öffentliche Vorlagen
+            </Button>
+          </>
+        }
+      />
+      <MarketplaceDialog
+        open={showMarket}
+        onOpenChange={setShowMarket}
+        kinds={MARKET_KINDS}
+        title="Öffentliche Vorlagen"
+      />
+      <AddTemplateModal
+        isOpen={showAddModal}
+        onClose={() => setShowAddModal(false)}
+        onSuccess={handleAddSuccess}
+      />
+
+      <SubscribedCollectionSection show="vorlagen" />
+
+      {isMeine ? (
+        <ErrorBoundary>
+          <MeineVorlagenPanel
+            onAdd={() => setShowAddModal(true)}
+            onBrowse={() => selectFilter(ALL_FILTER)}
+          />
+        </ErrorBoundary>
+      ) : (
+        <>
+          <h2 className="sr-only">{activeFilter.label}</h2>
+          {settled && !savedQuery.error && (
+            <GalleryCountRow
+              count={`${total} ${total === 1 ? 'Vorlage' : 'Vorlagen'}`}
+              onReset={hasActiveFilters ? resetFilters : undefined}
+            >
+              {isFiltered && (
+                <FilterChip label={activeFilter.label} onRemove={() => selectFilter(ALL_FILTER)} />
+              )}
+              {form && <FilterChip label={form.label} onRemove={() => selectForm(ALL_FORMS)} />}
+              {activeTags.map((tag) => (
+                <FilterChip key={tag} label={`#${tag}`} onRemove={() => removeTag(tag)} />
+              ))}
+            </GalleryCountRow>
           )}
-        </div>
+
+          {showSaved && savedQuery.error ? (
+            <p className="text-center text-error">
+              {savedQuery.error.message || 'Fehler beim Laden'}
+            </p>
+          ) : (
+            <>
+              <GalleryGrid size={gridSize}>
+                {!settled && total === 0 ? (
+                  <GallerySkeleton />
+                ) : (
+                  <>
+                    {sorted.map((entry) =>
+                      entry.vorlage ? (
+                        renderCard(entry.vorlage)
+                      ) : entry.print ? (
+                        <PrintVorlageCard
+                          key={entry.id}
+                          vorlage={entry.print}
+                          onOpen={setPreviewPrint}
+                        />
+                      ) : (
+                        <VorlagenCard
+                          key={entry.id}
+                          item={{
+                            ...entry.item,
+                            likes_count: likesCount(entry.id, entry.item.likes_count),
+                          }}
+                          onOpen={() => setPreviewTemplate(entry.item)}
+                          {...cardProps(entry.id)}
+                        />
+                      )
+                    )}
+                    {catalogDialog}
+                  </>
+                )}
+              </GalleryGrid>
+
+              {settled && total === 0 && (
+                <GalleryEmptyState
+                  {...EMPTY_TEXT[emptyCause]}
+                  action={
+                    emptyCause === 'category' ? (
+                      <Button variant="outline" size="sm" onClick={() => selectFilter(ALL_FILTER)}>
+                        Alle Vorlagen anzeigen
+                      </Button>
+                    ) : undefined
+                  }
+                />
+              )}
+            </>
+          )}
+        </>
       )}
 
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(210px,1fr))] gap-5 max-md:grid-cols-[repeat(auto-fill,minmax(165px,1fr))] max-md:gap-3">
-        {dataQuery.isLoading && items.length === 0 ? (
-          Array.from({ length: 12 }).map((_, i) => (
-            <div key={i} className="aspect-[4/5] animate-pulse rounded-lg bg-background-alt" />
-          ))
-        ) : dataQuery.error ? (
-          <p className="col-span-full text-center text-error">
-            {dataQuery.error.message || 'Fehler beim Laden'}
-          </p>
-        ) : items.length === 0 ? (
-          <p className="col-span-full text-center">Keine Vorlagen gefunden.</p>
-        ) : (
-          <>
-            {/* Low-friction add tile, inline in the grid. */}
-            <button
-              type="button"
-              onClick={() => setShowAddModal(true)}
-              className="group flex aspect-[4/5] flex-col items-center justify-center gap-2 rounded-lg border-2 border-dashed border-grey-300 bg-transparent text-grey-500 transition-colors hover:border-primary-500 hover:text-primary-500 dark:border-grey-600"
-            >
-              <HiPlus className="size-7" />
-              <span className="text-sm font-medium">Neue Vorlage</span>
-            </button>
-            {items.map((item) => {
-              const itemId = String(item.id);
-              const hasUrl = Boolean(resolveTemplateUrl(item));
-              return (
-                <VorlagenCard
-                  key={itemId}
-                  item={item}
-                  onOpen={() => setPreviewTemplate(item)}
-                  liked={likedIds.has(itemId)}
-                  onToggleLike={canLike ? () => toggleLike(itemId) : undefined}
-                  likeToggling={isLikeToggling(itemId)}
-                  onCopyLink={hasUrl ? () => copyLink(item) : undefined}
-                />
-              );
-            })}
-          </>
-        )}
-      </div>
+      {previewPrint && (
+        <PrintVorlageDialog
+          vorlage={previewPrint}
+          opening={openingId === previewPrint.id}
+          onEdit={(v) => void openPrintVorlage(v)}
+          onClose={() => setPreviewPrint(null)}
+        />
+      )}
 
       {previewTemplate && (
         <TemplatePreviewModal
-          isOpen={!!previewTemplate}
           onClose={() => setPreviewTemplate(null)}
           template={previewTemplate}
           onTagClick={handleTagClick}
-          liked={likedIds.has(previewId)}
-          likeCount={(previewTemplate.likes_count as number | undefined) ?? 0}
-          onToggleLike={() => toggleLike(previewId)}
-          likeToggling={isLikeToggling(previewId)}
-          canLike={canLike}
-          favorited={favoritedIds.has(previewId)}
-          onToggleFavorite={() => toggleFavorite(previewId)}
-          favoriteToggling={isFavoriteToggling(previewId)}
-          canFavorite={canFavorite}
+          {...cardProps(String(previewTemplate.id))}
           onUseTemplate={
             previewTemplate.template_type === GRUENERATOR_TEMPLATE_TYPE
               ? () =>
@@ -445,7 +612,7 @@ const VorlagenGallery = memo((): JSX.Element => {
           isUsing={usingId === String(previewTemplate.id)}
         />
       )}
-    </div>
+    </PageShell>
   );
 });
 

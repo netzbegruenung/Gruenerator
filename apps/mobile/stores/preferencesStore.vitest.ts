@@ -1,4 +1,4 @@
-import { DEFAULT_NOTEBOOK_DEPTH } from '@gruenerator/chat';
+import { DEFAULT_NOTEBOOK_COMPOSER_MODE, DEFAULT_NOTEBOOK_DEPTH } from '@gruenerator/chat';
 import { notebookDepthSchema } from '@gruenerator/contracts';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { Appearance } from 'react-native';
@@ -21,8 +21,9 @@ beforeEach(() => {
   usePreferencesStore.setState({
     isLoading: true,
     themeMode: 'system',
-    performanceMode: false,
     notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
+    notebookComposerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE,
+    vorlagenGridSize: 'small',
   });
 });
 
@@ -53,22 +54,6 @@ describe('setThemeMode', () => {
   });
 });
 
-describe('setPerformanceMode', () => {
-  it.each([true, false])('persists %s as a string AsyncStorage can round-trip', async (value) => {
-    await usePreferencesStore.getState().setPerformanceMode(value);
-
-    expect(usePreferencesStore.getState().performanceMode).toBe(value);
-    expect(await AsyncStorage.getItem('performanceMode')).toBe(String(value));
-  });
-
-  it('still applies the switch when persisting fails', async () => {
-    vi.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('disk full'));
-
-    await expect(usePreferencesStore.getState().setPerformanceMode(true)).resolves.toBeUndefined();
-    expect(usePreferencesStore.getState().performanceMode).toBe(true);
-  });
-});
-
 describe('loadPreferences', () => {
   it.each(['light', 'dark', 'system'] as const)('restores a stored %s', async (mode) => {
     await AsyncStorage.setItem('themeMode', mode);
@@ -94,36 +79,6 @@ describe('loadPreferences', () => {
 
     expect(usePreferencesStore.getState().themeMode).toBe('system');
     expect(Appearance.setColorScheme).toHaveBeenCalledWith('unspecified');
-  });
-
-  it('restores a stored performance mode', async () => {
-    await AsyncStorage.setItem('performanceMode', 'true');
-
-    await usePreferencesStore.getState().loadPreferences();
-
-    expect(usePreferencesStore.getState().performanceMode).toBe(true);
-  });
-
-  it.each([undefined, 'false', '1', 'yes'])('treats %s as performance mode off', async (stored) => {
-    // Only the exact string 'true' counts. Anything else — nothing stored, an
-    // older build's value, a hand-edited store — must leave the blur on rather
-    // than silently changing how the app looks.
-    if (stored !== undefined) await AsyncStorage.setItem('performanceMode', stored);
-
-    await usePreferencesStore.getState().loadPreferences();
-
-    expect(usePreferencesStore.getState().performanceMode).toBe(false);
-  });
-
-  it('keeps the theme when only the performance key is set', async () => {
-    // The two keys are read together; neither may swallow the other.
-    await AsyncStorage.setItem('themeMode', 'dark');
-    await AsyncStorage.setItem('performanceMode', 'true');
-
-    await usePreferencesStore.getState().loadPreferences();
-
-    expect(usePreferencesStore.getState().themeMode).toBe('dark');
-    expect(usePreferencesStore.getState().performanceMode).toBe(true);
   });
 
   it('always clears the loading flag, even when storage throws', async () => {
@@ -173,5 +128,71 @@ describe('notebookDepth', () => {
 
     await expect(usePreferencesStore.getState().setNotebookDepth('ultra')).resolves.toBeUndefined();
     expect(usePreferencesStore.getState().notebookDepth).toBe('ultra');
+  });
+});
+
+describe('notebookComposerMode', () => {
+  it.each(['auto', 'manuell'] as const)('round-trips %s', async (mode) => {
+    await usePreferencesStore.getState().setNotebookComposerMode(mode);
+    expect(await AsyncStorage.getItem('notebookAnswerMode')).toBe(mode);
+
+    usePreferencesStore.setState({ notebookComposerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE });
+    await usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe(mode);
+  });
+
+  it('starts on auto when nothing was ever chosen', async () => {
+    await usePreferencesStore.getState().loadPreferences();
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe('auto');
+  });
+
+  it('falls back to the default for a mode this build no longer knows', async () => {
+    await AsyncStorage.setItem('notebookAnswerMode', 'turbo');
+
+    await usePreferencesStore.getState().loadPreferences();
+
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe(
+      DEFAULT_NOTEBOOK_COMPOSER_MODE
+    );
+  });
+
+  it.each(['chat', 'praezision'])(
+    'maps the retired stored mode %s to auto and keeps the depth',
+    async (legacy) => {
+      await AsyncStorage.setItem('notebookDepth', 'ultra');
+      await AsyncStorage.setItem('notebookAnswerMode', legacy);
+
+      await usePreferencesStore.getState().loadPreferences();
+
+      expect(usePreferencesStore.getState().notebookDepth).toBe('ultra');
+      expect(usePreferencesStore.getState().notebookComposerMode).toBe('auto');
+    }
+  );
+
+  it('still applies the choice when persisting fails', async () => {
+    vi.spyOn(AsyncStorage, 'setItem').mockRejectedValueOnce(new Error('disk full'));
+
+    await expect(
+      usePreferencesStore.getState().setNotebookComposerMode('manuell')
+    ).resolves.toBeUndefined();
+    expect(usePreferencesStore.getState().notebookComposerMode).toBe('manuell');
+  });
+});
+
+describe('vorlagenGridSize', () => {
+  it('persists the choice and restores it', async () => {
+    await usePreferencesStore.getState().setVorlagenGridSize('large');
+    expect(await AsyncStorage.getItem('vorlagenGridSize')).toBe('large');
+
+    usePreferencesStore.setState({ vorlagenGridSize: 'small' });
+    await usePreferencesStore.getState().loadPreferences();
+    expect(usePreferencesStore.getState().vorlagenGridSize).toBe('large');
+  });
+
+  it('falls back to small cards for an unknown stored value', async () => {
+    await AsyncStorage.setItem('vorlagenGridSize', 'riesig');
+    await usePreferencesStore.getState().loadPreferences();
+    expect(usePreferencesStore.getState().vorlagenGridSize).toBe('small');
   });
 });

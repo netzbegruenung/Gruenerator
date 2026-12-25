@@ -7,6 +7,12 @@ import {
   isProductMetaQuestion,
 } from './productKnowledge.js';
 
+// Ohne diese Attrappe liefe der Block in den Fail-open-Zweig des Dienstes und
+// prüfte damit den Fehlerfall statt des Normalfalls.
+vi.mock('../agents/AdminHiddenAgentsService.js', () => ({
+  getHiddenAgentIdentifiersCached: vi.fn().mockResolvedValue([]),
+}));
+
 vi.mock('../mcp/McpServerRegistry.js', () => ({
   McpServerRegistry: {
     list: vi.fn().mockResolvedValue([
@@ -31,10 +37,13 @@ const ENV_KEYS = [
   'SYSTEM_MCP_ARD_URL',
   'SYSTEM_MCP_TRIVAGO_URL',
   'SYSTEM_MCP_LAW_URL',
+  'SYSTEM_MCP_RATEO_URL',
 ];
 
 beforeEach(() => {
   for (const key of ENV_KEYS) delete process.env[key];
+  // Rateo has a built-in default URL; empty is its explicit "off".
+  process.env.SYSTEM_MCP_RATEO_URL = '';
 });
 
 describe('isProductMetaQuestion', () => {
@@ -51,6 +60,9 @@ describe('isProductMetaQuestion', () => {
     'wobei kannst du mir helfen?',
     'was ist der grünerator',
     'wie funktioniert der grünerator?',
+    'Hilfe',
+    'Hilfe!',
+    'Wer bist du?',
   ])('matches "%s"', (q) => {
     expect(isProductMetaQuestion(q)).toBe(true);
   });
@@ -62,6 +74,8 @@ describe('isProductMetaQuestion', () => {
     'wie erstelle ich einen antrag für die fraktion',
     'Erstelle mit dem Grünerator einen Antrag und erkläre die Funktion des Gesetzes.',
     'hallo, wie geht es dir',
+    'Hilfe bei meiner Rede zum Haushalt',
+    'wer bist du eigentlich, Olaf?',
   ])('does NOT match "%s"', (q) => {
     expect(isProductMetaQuestion(q)).toBe(false);
   });
@@ -92,9 +106,44 @@ describe('buildCompactProductIdentity', () => {
     expect(buildCompactProductIdentity('de-DE')).toContain('von Bündnis 90/Die Grünen');
     expect(buildCompactProductIdentity('de-AT')).toContain('Die Grüne Alternative');
   });
+
+  it('forbids denying that the product makes graphics and other artifacts (#4367)', () => {
+    const identity = buildCompactProductIdentity('de-DE');
+    expect(identity).toContain('Sharepics');
+    expect(identity).toContain('nur ein Textmodell');
+  });
+
+  it('names files from an attached table, so "calendar datei aus tabelle" is not refused', () => {
+    // Live 02.12.2026: „Ich kann keine Dateien zum direkten Download (wie z. B.
+    // eine .ics-Kalenderdatei) schreiben" — on a turn without the CSV attached.
+    const identity = buildCompactProductIdentity('de-DE');
+    expect(identity).toContain('aus einer angehängten Tabelle auch Dateien wie Kalender (.ics)');
+    expect(identity).toContain('fehlt der Anhang, bitte darum');
+  });
+
+  it('compact identity stays under 600 chars', () => {
+    for (const locale of ['de-DE', 'de-AT'] as const) {
+      expect(buildCompactProductIdentity(locale).trim().length).toBeLessThanOrEqual(600);
+    }
+  });
 });
 
 describe('buildProductKnowledgeBlock', () => {
+  it('support routes live in product_knowledge', async () => {
+    for (const locale of ['de-DE', 'de-AT'] as const) {
+      const block = await buildProductKnowledgeBlock({
+        locale,
+        userId: null,
+        question: 'wo melde ich einen Fehler?',
+      });
+      expect(block).toContain('Feedback-Button');
+      expect(block).toContain('gruenerator.eu/support');
+      expect(block).toContain('erfinde keine');
+      // Addresses that do not exist must never be offered as a contact.
+      expect(block).not.toMatch(/@gruenerator\.eu/);
+    }
+  });
+
   it('lists agents, tools and collections; excludes dormant collections', async () => {
     const block = await buildProductKnowledgeBlock({
       locale: 'de-DE',
@@ -104,6 +153,7 @@ describe('buildProductKnowledgeBlock', () => {
     expect(block).toContain('### Grüneratoren');
     expect(block).toContain('### Werkzeuge');
     expect(block).toContain('Sharepics');
+    expect(block).toContain('Grüne Wolke');
     expect(block).toContain('mcp.gruenerator.eu');
     expect(block).not.toContain('Satzungen');
   });
@@ -119,6 +169,17 @@ describe('buildProductKnowledgeBlock', () => {
     // the assistant reads back to a user, and it has to match the settings list.
     expect(block).toContain('Wetter:');
     expect(block).not.toContain('Deutsche Bahn:');
+  });
+
+  it('describes them as directory connectors, not as switches every user already has', async () => {
+    process.env.SYSTEM_MCP_WEATHER_URL = 'https://weather.example';
+    const block = await buildProductKnowledgeBlock({
+      locale: 'de-DE',
+      userId: null,
+      question: 'was kannst du?',
+    });
+    expect(block).toContain('mit einem Klick verbinden');
+    expect(block).not.toContain('standardmäßig aus');
   });
 
   it('says so plainly when the deploy has no connectors configured', async () => {

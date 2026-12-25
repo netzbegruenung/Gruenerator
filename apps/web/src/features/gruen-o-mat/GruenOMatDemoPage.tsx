@@ -1,4 +1,5 @@
 import { GruenOMatDialog, GruenOMatModal, useChatConfigStore } from '@gruenerator/chat';
+import { IconSwap } from '@gruenerator/ui';
 import { Check, Copy } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
@@ -35,7 +36,11 @@ function CopyButton({ text }: { text: string }) {
       className="absolute top-3 right-3 flex h-8 w-8 items-center justify-center rounded-md border border-grey-200 bg-background-pure text-foreground-muted transition-colors hover:text-foreground dark:border-grey-700"
       aria-label="Code kopieren"
     >
-      {copied ? <Check className="size-4" /> : <Copy className="size-4" />}
+      <IconSwap
+        swapped={copied}
+        from={<Copy className="size-4" />}
+        to={<Check className="size-4" />}
+      />
     </button>
   );
 }
@@ -105,7 +110,7 @@ function ConfigPlayground({
               className={cn(
                 'flex-1 rounded-lg border px-3 py-2 text-sm transition-colors',
                 position === p
-                  ? 'border-primary bg-primary/10 text-primary'
+                  ? 'border-primary bg-primary/10 text-primary dark:text-primary-300'
                   : 'border-grey-200 text-foreground hover:bg-surface-hover dark:border-grey-700'
               )}
             >
@@ -216,7 +221,7 @@ function App() {
               Erscheint als schwebender Button unten rechts auf dieser Seite. Klicke darauf, um den
               Chat zu öffnen.
             </p>
-            <span className="inline-block rounded-full bg-primary/10 px-3 py-1 text-xs text-primary">
+            <span className="inline-block rounded-full bg-primary/10 px-3 py-1 text-xs text-primary dark:text-primary-300">
               Aktiv — schau nach unten rechts
             </span>
           </div>
@@ -229,7 +234,7 @@ function App() {
             <button
               type="button"
               onClick={() => setDialogOpen(true)}
-              className="rounded-lg bg-primary px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
+              className="rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
             >
               Modal öffnen
             </button>
@@ -265,7 +270,7 @@ function App() {
                 className={cn(
                   'px-4 py-2.5 text-sm font-medium transition-colors',
                   activeTab === tab.key
-                    ? 'border-b-2 border-primary text-primary'
+                    ? 'border-b-2 border-primary text-primary dark:text-primary-300'
                     : 'text-foreground-muted hover:text-foreground'
                 )}
               >
@@ -298,33 +303,39 @@ function App() {
             </thead>
             <tbody className="divide-y divide-grey-200 dark:divide-grey-700">
               <tr>
-                <td className="px-4 py-3 font-mono text-xs text-primary">
+                <td className="px-4 py-3 font-mono text-xs text-primary dark:text-primary-300">
                   data-collection / collectionId
                 </td>
                 <td className="px-4 py-3 text-foreground-muted">gruene-de-system</td>
                 <td className="px-4 py-3 text-foreground">Quellensammlung für die Antworten</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-mono text-xs text-primary">
+                <td className="px-4 py-3 font-mono text-xs text-primary dark:text-primary-300">
                   data-position / position
                 </td>
                 <td className="px-4 py-3 text-foreground-muted">bottom-right</td>
                 <td className="px-4 py-3 text-foreground">Position des Widget-Buttons</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-mono text-xs text-primary">data-title / title</td>
+                <td className="px-4 py-3 font-mono text-xs text-primary dark:text-primary-300">
+                  data-title / title
+                </td>
                 <td className="px-4 py-3 text-foreground-muted">Grün-O-Mat</td>
                 <td className="px-4 py-3 text-foreground">Titel in der Kopfzeile</td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-mono text-xs text-primary">data-color</td>
+                <td className="px-4 py-3 font-mono text-xs text-primary dark:text-primary-300">
+                  data-color
+                </td>
                 <td className="px-4 py-3 text-foreground-muted">#316049</td>
                 <td className="px-4 py-3 text-foreground">
                   Farbe des Buttons und Headers (nur embed.js)
                 </td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-mono text-xs text-primary">data-mode</td>
+                <td className="px-4 py-3 font-mono text-xs text-primary dark:text-primary-300">
+                  data-mode
+                </td>
                 <td className="px-4 py-3 text-foreground-muted">widget</td>
                 <td className="px-4 py-3 text-foreground">
                   <code className="rounded bg-grey-100 px-1 dark:bg-grey-800">widget</code>{' '}
@@ -335,7 +346,9 @@ function App() {
                 </td>
               </tr>
               <tr>
-                <td className="px-4 py-3 font-mono text-xs text-primary">data-container</td>
+                <td className="px-4 py-3 font-mono text-xs text-primary dark:text-primary-300">
+                  data-container
+                </td>
                 <td className="px-4 py-3 text-foreground-muted">—</td>
                 <td className="px-4 py-3 text-foreground">CSS-Selektor für inline-Modus</td>
               </tr>

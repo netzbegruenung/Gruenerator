@@ -5,12 +5,11 @@
  */
 
 import fs from 'fs/promises';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { env } from '../../config/env.js';
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
-import { type AIWorkerPool } from '../../workers/types.js';
 import { type Locale } from '../localization/types.js';
 import { GREENPT_STT_MODEL } from '../transcription/greenptListen.js';
 import { chooseProvider, type TranscriptionProvider } from '../transcription/providerPolicy.js';
@@ -22,14 +21,17 @@ import { generateManualSubtitles } from './manualSubtitleGeneratorService.js';
 import { extractAudio } from './videoUploadService.js';
 import { transcribeWithVoxtral } from './voxtralTranscriptionService.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
 const log = createLogger('transcription');
+
+interface WordTimestamp {
+  word: string;
+  start: number;
+  end: number;
+}
 
 interface TranscriptionResult {
   text: string;
-  words?: Array<{ word: string; start: number; end: number }>;
+  words?: WordTimestamp[];
 }
 
 /** What each provider needs and how it is billed, so the loop below stays flat. */
@@ -61,6 +63,11 @@ const RUNNERS: Record<
 /**
  * Picks a provider via the shared policy, then works down its chain, skipping
  * providers whose key is unset and retrying the next one on error.
+ *
+ * A result without the requested word timestamps counts as a miss, not a
+ * success: subtitles cannot be cut from it, and GreenPT answers some audio with
+ * text but an empty word list. If no provider yields words (silent audio), the
+ * last result is returned so the subtitle generator reports that itself.
  */
 async function transcribeWithProvider(
   audioPath: string,
@@ -69,12 +76,15 @@ async function transcribeWithProvider(
   locale: Locale = 'de-DE'
 ): Promise<TranscriptionResult> {
   const { provider, reason, chain } = chooseProvider({
+    wordTimestamps: requestWordTimestamps,
     override: env.TRANSCRIPTION_PROVIDER,
   });
 
   // One line per transcription — the only place the provider decision is
   // observable, and infrequent enough not to be noise.
   log.info(`provider=${provider} (${reason}) chain=${chain.join('→')} locale=${locale}`);
+
+  let withoutWords: TranscriptionResult | null = null;
 
   for (const attempt of chain) {
     const runner = RUNNERS[attempt];
@@ -83,6 +93,11 @@ async function transcribeWithProvider(
     try {
       const result = await runner.run(audioPath, requestWordTimestamps, uploadId, locale);
       recordOperation({ unit: 'transcriptions', ...runner.usage });
+      if (requestWordTimestamps && !result.words?.length) {
+        log.warn(`${attempt} returned no word timestamps, trying next provider`);
+        withoutWords = result;
+        continue;
+      }
       return result;
     } catch (error: unknown) {
       log.warn(
@@ -91,27 +106,45 @@ async function transcribeWithProvider(
     }
   }
 
+  if (withoutWords) return withoutWords;
+
   throw new Error(
     'No transcription provider configured. Set MISTRAL_API_KEY (Voxtral) or GREENPT_API_KEY (green-s-pro).'
   );
 }
 
+interface VideoTranscription {
+  /** Segment text block `MM:SS.F - MM:SS.F\nText\n\n…`. */
+  subtitles: string;
+  /** Provider word timings in seconds; empty when the provider gave none. */
+  words: WordTimestamp[];
+}
+
 async function transcribeVideo(
   videoPath: string,
+  uploadId: string,
   subtitlePreference: string = 'manual',
-  aiWorkerPool?: AIWorkerPool,
   locale: Locale = 'de-DE'
 ): Promise<string> {
+  return (await transcribeVideoWithWords(videoPath, uploadId, subtitlePreference, locale))
+    .subtitles;
+}
+
+async function transcribeVideoWithWords(
+  videoPath: string,
+  uploadId: string,
+  subtitlePreference: string = 'manual',
+  locale: Locale = 'de-DE'
+): Promise<VideoTranscription> {
   try {
     log.debug(`Transkription Start - Modus: ${subtitlePreference}`);
 
-    const outputDir = path.join(__dirname, '../../uploads/transcriptions');
+    const outputDir = uploadsPath('transcriptions');
     await fs.mkdir(outputDir, { recursive: true });
     const audioPath = path.join(outputDir, `audio_${Date.now()}.mp3`);
 
     await extractAudio(videoPath, audioPath);
 
-    const uploadId = path.basename(path.dirname(videoPath));
     try {
       startBackgroundCompression(videoPath, uploadId);
       log.debug(`Background compression started for: ${uploadId}`);
@@ -153,7 +186,7 @@ async function transcribeVideo(
     const segments = finalTranscription.split('\n\n');
     log.info(`Finale Segmente: ${segments.length}`);
 
-    return finalTranscription;
+    return { subtitles: finalTranscription, words: transcriptionResult.words || [] };
   } catch (error: unknown) {
     log.error(
       `Fehler (Modus: ${subtitlePreference}): ${error instanceof Error ? error.message : String(error)}`
@@ -162,6 +195,6 @@ async function transcribeVideo(
   }
 }
 
-export { transcribeVideo, transcribeWithProvider };
+export { transcribeVideo, transcribeVideoWithWords, transcribeWithProvider };
+export type { WordTimestamp };
 export type { TranscriptionResult };
-export type { AIWorkerPool } from '../../workers/types.js';

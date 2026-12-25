@@ -1,28 +1,20 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
-import * as Y from 'yjs';
-import { HocuspocusProvider } from '@hocuspocus/provider';
-import { IndexeddbPersistence } from 'y-indexeddb';
+import { useCallback } from 'react';
+import {
+  useCollaboration as useCollaborationSession,
+  type CollaborationConfig,
+  type CollaborationState,
+} from '@ggraphic/collab';
 
 import { generateUserColor } from '../utils';
-import { registerDocAccess, removeDocCache } from '../lib/cacheRegistry';
+import { classifyAuthFailure } from '../lib/authErrors';
+import { GRUENERATOR_DOC_CACHE } from '../lib/cacheRegistry';
 import { isAwarenessOnlyRoom } from '../lib/roomTypes';
 
 import type { CollaborationUser } from '../types';
 
-export interface CollaborationConfig {
-  url: string;
-  getToken: () => Promise<string | null>;
-  getWebSocketPolyfill?: () => (new (...args: unknown[]) => WebSocket) | undefined;
-}
+export type { CollaborationConfig };
 
-interface CollaborationState {
-  ydoc: Y.Doc;
-  provider: HocuspocusProvider | null;
-  isConnected: boolean;
-  isSynced: boolean;
-  isLocalLoaded: boolean;
-  authError: string | null;
-}
+const isCachedRoom = (documentId: string) => !isAwarenessOnlyRoom(documentId);
 
 export interface UseCollaborationOptions {
   documentId: string;
@@ -38,6 +30,23 @@ export interface UseCollaborationOptions {
   guestName?: string;
 }
 
+/** How a signed-in person appears to the others in a document. */
+export function toCollaborationUser(
+  user: NonNullable<UseCollaborationOptions['user']>
+): CollaborationUser {
+  return {
+    id: user.id,
+    name: user.display_name || user.email || 'Anonymous',
+    color: generateUserColor(),
+    avatarRobotId: user.avatar_robot_id ?? 1,
+  };
+}
+
+/**
+ * The Grünerator's collaboration session: the neutral `@ggraphic/collab` hook
+ * with the F0 cache names, the room kinds of `services/hocuspocus` and its
+ * auth reasons, and the guest/user awareness identity.
+ */
 export const useCollaboration = ({
   documentId,
   user,
@@ -45,218 +54,34 @@ export const useCollaboration = ({
   isGuest,
   guestId,
   guestName,
-}: UseCollaborationOptions) => {
-  const [state, setState] = useState<CollaborationState>(() => ({
-    ydoc: new Y.Doc(),
-    provider: null,
-    isConnected: false,
-    isSynced: false,
-    isLocalLoaded: false,
-    authError: null,
-  }));
+}: UseCollaborationOptions): CollaborationState => {
+  const hasUser = !!user;
+  const userId = user?.id;
+  const displayName = user?.display_name;
+  const email = user?.email;
+  const avatarRobotId = user?.avatar_robot_id;
 
-  const providerRef = useRef<HocuspocusProvider | null>(null);
-  const idbProviderRef = useRef<IndexeddbPersistence | null>(null);
-  // Refs for values that should NOT trigger reconnection — only awareness updates
-  const userRef = useRef(user);
-  userRef.current = user;
-  const guestNameRef = useRef(guestName);
-  guestNameRef.current = guestName;
-  const guestIdRef = useRef(guestId);
-  guestIdRef.current = guestId;
-
-  const buildAwarenessUser = useCallback((): CollaborationUser => {
-    const u = userRef.current;
-    const gId = guestIdRef.current;
-    const gName = guestNameRef.current;
-    if (isGuest || !u) {
-      return { id: gId || 'guest', name: gName || 'Gast', color: generateUserColor() };
+  const getAwarenessUser = useCallback((): CollaborationUser => {
+    if (isGuest || !hasUser) {
+      return { id: guestId || 'guest', name: guestName || 'Gast', color: generateUserColor() };
     }
-    return {
-      id: u.id,
-      name: u.display_name || u.email || 'Anonymous',
-      color: generateUserColor(),
-      avatarRobotId: u.avatar_robot_id ?? 1,
-    };
-  }, [isGuest]);
+    return toCollaborationUser({
+      id: userId!,
+      display_name: displayName,
+      email,
+      avatar_robot_id: avatarRobotId,
+    });
+  }, [isGuest, hasUser, userId, displayName, email, avatarRobotId, guestId, guestName]);
 
-  // Connection effect — only reconnects when document/config/auth-mode changes
-  useEffect(() => {
-    if (!documentId) return;
-    if (!isGuest && !userRef.current) return;
-
-    let ignore = false;
-    let idbTimeout: ReturnType<typeof setTimeout> | null = null;
-    const ydoc = new Y.Doc();
-
-    const markLocalLoaded = () =>
-      setState((prev) => (prev.isLocalLoaded ? prev : { ...prev, isLocalLoaded: true }));
-
-    if (!isAwarenessOnlyRoom(documentId)) {
-      try {
-        const dbName = `gruenerator-doc-${documentId}`;
-        const idbProvider = new IndexeddbPersistence(dbName, ydoc);
-        idbProviderRef.current = idbProvider;
-        idbProvider.on('synced', () => {
-          if (ignore) return;
-          markLocalLoaded();
-        });
-        // A slow IDB open is NOT corruption — slow disks/mobile/large docs hit
-        // this regularly, and the cache may be the user's only copy while
-        // offline. On timeout just proceed without the local cache for this
-        // session (server state arrives over the websocket; IDB may still
-        // finish syncing in the background).
-        idbTimeout = setTimeout(() => {
-          if (ignore || idbProvider.synced) return;
-          console.warn(
-            '[Collab] IndexedDB sync timeout — proceeding without local cache | doc:',
-            documentId
-          );
-          markLocalLoaded();
-        }, 10000);
-        idbProvider.whenSynced.then(() => {
-          if (idbTimeout) clearTimeout(idbTimeout);
-        });
-        // Only an actual IDB open error means the cache is unusable — drop it
-        // so the next visit starts clean. (whenSynced never rejects; the
-        // underlying openDB promise is `_db`.)
-        idbProvider._db.catch(() => {
-          if (ignore) return;
-          console.warn('[Collab] IndexedDB error — clearing local cache | doc:', documentId);
-          idbProvider.destroy();
-          idbProviderRef.current = null;
-          try {
-            indexedDB.deleteDatabase(dbName);
-          } catch {
-            /* best-effort */
-          }
-          markLocalLoaded();
-        });
-        registerDocAccess(documentId);
-      } catch (err) {
-        console.warn('[Collab] IndexedDB unavailable, continuing without local cache:', err);
-        markLocalLoaded();
-      }
-    } else {
-      markLocalLoaded();
-    }
-
-    const initProvider = async () => {
-      const token = isGuest ? null : await config.getToken();
-
-      if (ignore) return;
-
-      const WebSocketPolyfill = config.getWebSocketPolyfill?.();
-      const gId = guestIdRef.current;
-      const gName = guestNameRef.current;
-
-      const provider = new HocuspocusProvider({
-        url: config.url,
-        name: documentId,
-        document: ydoc,
-        token: token ?? undefined,
-        ...(WebSocketPolyfill ? { WebSocketPolyfill } : {}),
-        ...(isGuest && gId ? { parameters: { guestId: gId, guestName: gName || 'Gast' } } : {}),
-      } as ConstructorParameters<typeof HocuspocusProvider>[0]);
-
-      // Disconnect immediately to prevent auto-connect race condition.
-      // We reconnect after event listeners are set up.
-      provider.disconnect();
-
-      if (ignore) {
-        provider.destroy();
-        return;
-      }
-
-      providerRef.current = provider;
-      provider.awareness?.setLocalStateField('user', buildAwarenessUser());
-
-      provider.on('status', (event: { status: string }) => {
-        if (ignore) return;
-        const newIsConnected = event.status === 'connected';
-        setState((prev) => {
-          if (prev.isConnected === newIsConnected) return prev;
-          return { ...prev, isConnected: newIsConnected };
-        });
-      });
-
-      provider.on('synced', () => {
-        if (ignore) return;
-        setState((prev) => {
-          if (prev.isSynced) return prev;
-          return { ...prev, isSynced: true };
-        });
-      });
-
-      provider.on('authenticationFailed', (data: { reason: string }) => {
-        console.error('[Collab] Auth FAILED:', data.reason, '| doc:', documentId);
-        if (ignore) return;
-        const reason = data.reason || '';
-        if (reason.includes('deleted') || reason.includes('denied')) {
-          // Tear the live IndexedDB provider down BEFORE deleting its database.
-          // destroy() synchronously detaches the Yjs `update` observer, so no
-          // further write is queued; removeDocCache() can then delete the DB
-          // safely. Skipping this lets a subsequent Yjs write (e.g. a paste)
-          // race the pending deleteDatabase and throw "InvalidStateError: the
-          // database connection is closing".
-          idbProviderRef.current?.destroy();
-          idbProviderRef.current = null;
-          removeDocCache(documentId);
-        }
-        setState((prev) => ({ ...prev, authError: reason }));
-      });
-
-      provider.on('close', (event: { event: CloseEvent }) => {
-        console.warn(
-          '[Collab] Closed | doc:',
-          documentId,
-          '| code:',
-          event.event.code,
-          '| reason:',
-          event.event.reason
-        );
-      });
-
-      provider.on('disconnect', () => {
-        console.warn('[Collab] Disconnected | doc:', documentId);
-      });
-
-      if (ignore) {
-        provider.destroy();
-        return;
-      }
-
-      setState((prev) => ({ ...prev, ydoc, provider, isConnected: false, isSynced: false }));
-      provider.connect();
-    };
-
-    initProvider();
-
-    return () => {
-      ignore = true;
-      if (idbTimeout) clearTimeout(idbTimeout);
-      providerRef.current?.awareness?.setLocalState(null);
-      providerRef.current?.destroy();
-      providerRef.current = null;
-      idbProviderRef.current?.destroy();
-      idbProviderRef.current = null;
-    };
-  }, [documentId, config, isGuest, buildAwarenessUser]);
-
-  // Update awareness when user identity changes — no reconnection needed
-  useEffect(() => {
-    const provider = providerRef.current;
-    if (!provider?.awareness) return;
-    provider.awareness.setLocalStateField('user', buildAwarenessUser());
-  }, [
-    user?.id,
-    user?.display_name,
-    user?.email,
-    user?.avatar_robot_id,
-    guestId,
-    guestName,
-    buildAwarenessUser,
-  ]);
-
-  return state;
+  return useCollaborationSession({
+    documentId,
+    config,
+    anonymous: !!isGuest,
+    canConnect: !!isGuest || hasUser,
+    getAwarenessUser,
+    getParameters: () => (isGuest && guestId ? { guestId, guestName: guestName || 'Gast' } : null),
+    localCache: GRUENERATOR_DOC_CACHE,
+    isCachedRoom,
+    classifyAuthFailure,
+  });
 };

@@ -1,12 +1,19 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import {
-  pandasComputeNode,
-  parseCodegenResponse,
-  truncateTableContext,
-} from './pandasComputeNode.js';
+const executeProvider = vi.fn();
+vi.mock('../../../../services/ai/execution/index.js', () => ({
+  executeProvider: (...args: unknown[]) => executeProvider(...args),
+}));
+
+const { pandasComputeNode, parseCodegenResponse, truncateTableContext } =
+  await import('./pandasComputeNode.js');
 
 import type { ChatGraphState } from '../types.js';
+
+/** The request envelope of call `i`. */
+function requestAt(i: number) {
+  return (executeProvider.mock.calls[i] as [string, string, Record<string, any>])[2];
+}
 
 vi.mock('../../../../utils/logger.js', () => ({
   createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
@@ -19,6 +26,8 @@ vi.mock('../../../../routes/chat/services/attachmentProcessingService.js', () =>
 }));
 
 function makeState(llmContent: string, overrides: Partial<ChatGraphState> = {}): ChatGraphState {
+  executeProvider.mockReset();
+  executeProvider.mockResolvedValue({ content: llmContent, success: true, stop_reason: 'stop' });
   return {
     messages: [{ role: 'user', content: 'wie hoch ist der gesamtgewinn?' }],
     searchQuery: null,
@@ -35,9 +44,7 @@ function makeState(llmContent: string, overrides: Partial<ChatGraphState> = {}):
       },
     ],
     attachmentContext: null,
-    aiWorkerPool: {
-      processRequest: vi.fn().mockResolvedValue({ content: llmContent }),
-    },
+
     ...overrides,
   } as unknown as ChatGraphState;
 }
@@ -107,8 +114,7 @@ describe('pandasComputeNode', () => {
     const { pythonCode } = await pandasComputeNode(state);
     expect(pythonCode).toBe('print("Gesamtgewinn:", 42)');
 
-    const call = (state.aiWorkerPool as unknown as { processRequest: ReturnType<typeof vi.fn> })
-      .processRequest.mock.calls[0][0];
+    const call = requestAt(0);
     expect(call.messages[0].content).toContain('wie hoch ist der gesamtgewinn?');
     expect(call.messages[0].content).toContain('Region | Umsatz | Gewinn');
     expect(call.options.response_format).toEqual({ type: 'json_object' });
@@ -119,8 +125,7 @@ describe('pandasComputeNode', () => {
       searchQuery: 'Grüne Umsatzentwicklung Landesverband Bericht',
     } as Partial<ChatGraphState>);
     await pandasComputeNode(state);
-    const call = (state.aiWorkerPool as unknown as { processRequest: ReturnType<typeof vi.fn> })
-      .processRequest.mock.calls[0][0];
+    const call = requestAt(0);
     expect(call.messages[0].content).toContain('wie hoch ist der gesamtgewinn?');
     expect(call.messages[0].content).not.toContain('Landesverband Bericht');
   });
@@ -131,8 +136,7 @@ describe('pandasComputeNode', () => {
       previousCode: 'print(df["Gewinnn"].sum())',
       previousError: "KeyError: 'Gewinnn'",
     });
-    const call = (state.aiWorkerPool as unknown as { processRequest: ReturnType<typeof vi.fn> })
-      .processRequest.mock.calls[0][0];
+    const call = requestAt(0);
     expect(call.messages[0].content).toContain('FEHLGESCHLAGEN');
     expect(call.messages[0].content).toContain('print(df["Gewinnn"].sum())');
     expect(call.messages[0].content).toContain("KeyError: 'Gewinnn'");
@@ -148,6 +152,20 @@ describe('pandasComputeNode', () => {
     expect(await pandasComputeNode(state)).toEqual({ pythonCode: null, computeFailed: true });
   });
 
+  // Live 01.12.2026: a full survey analysis ran past 2000 chars and was cut
+  // mid-line — a syntax error three times in a row.
+  it('never truncates code: a full analysis runs whole, an oversized one is refused', async () => {
+    const line = 'print("Ortsteil:", df["Ortsteil"].value_counts().to_dict())\n';
+    const long = line.repeat(50); // ~3100 chars
+    const ok = await pandasComputeNode(makeState(JSON.stringify({ related: true, code: long })));
+    expect(ok.pythonCode).toBe(long.trim());
+
+    const huge = line.repeat(200); // ~12400 chars
+    expect(
+      await pandasComputeNode(makeState(JSON.stringify({ related: true, code: huge })))
+    ).toEqual({ pythonCode: null, computeFailed: true });
+  });
+
   it('returns null without table context', async () => {
     const state = makeState('{"related": true, "code": "print(1)"}', {
       threadAttachments: [],
@@ -156,14 +174,78 @@ describe('pandasComputeNode', () => {
     expect(await pandasComputeNode(state)).toEqual({ pythonCode: null });
   });
 
+  it('reads a vectorized first-turn table from turnTabularTexts (standing grant, no thread row yet)', async () => {
+    const state = makeState('{"related": true, "code": "print(1)"}', {
+      threadAttachments: [],
+      attachmentContext: null,
+      turnTabularTexts: [{ name: 'Buchungen.xlsx', text: 'Kostenstelle | Betrag\nKS-Web | 12,50' }],
+    } as Partial<ChatGraphState>);
+    const { pythonCode } = await pandasComputeNode(state, { mode: 'fill' });
+    expect(pythonCode).toBe('print(1)');
+    const { messages } = requestAt(0) as { messages: Array<{ content: string }> };
+    const prompt = messages[0]!.content;
+    expect(prompt).toContain('Kostenstelle | Betrag');
+    expect(prompt).toContain(
+      'Dateiname(n) im Arbeitsverzeichnis (exakt so verwenden): Buchungen.xlsx\n'
+    );
+  });
+
+  it('recovers the exact filename from a labeled first-turn header in fill mode', async () => {
+    // Regression: `### name.xlsx (Volltext-Auszug)` used to fail the tabular
+    // extension check, dropping the file from the fill-mode prompt entirely.
+    // The name now comes from the material item, not from the heading.
+    const state = makeState('{"related": true, "code": "print(1)"}', {
+      threadAttachments: [],
+      attachmentContext: '### Ausgaben.xlsx (Volltext-Auszug)\n\nRegion | Umsatz\nNord | 100',
+      turnMaterial: [
+        {
+          kind: 'upload',
+          name: 'Ausgaben.xlsx',
+          heading: 'Ausgaben.xlsx (Volltext-Auszug)',
+          text: 'Region | Umsatz\nNord | 100',
+        },
+      ],
+    } as Partial<ChatGraphState>);
+    await pandasComputeNode(state, { mode: 'fill' });
+    const call = requestAt(0);
+    expect(call.messages[0].content).toContain(
+      'Dateiname(n) im Arbeitsverzeichnis (exakt so verwenden): Ausgaben.xlsx\n'
+    );
+  });
+
   it('flags a thrown LLM call as a FAILURE, not a skip', async () => {
     // The distinction matters downstream: a skip means "the question wasn't
     // about the table" (answer normally), a failure means the model must NOT
     // compute the number itself.
     const state = makeState('');
-    (
-      state.aiWorkerPool as unknown as { processRequest: ReturnType<typeof vi.fn> }
-    ).processRequest.mockRejectedValue(new Error('provider down'));
+    executeProvider.mockReset();
+    executeProvider.mockRejectedValue(new Error('provider down'));
     expect(await pandasComputeNode(state)).toEqual({ pythonCode: null, computeFailed: true });
+  });
+
+  it('asks for German number and date output in the analysis prompt only (#5043)', async () => {
+    // Pandas prints 2114.23 and 2004-01-31 00:00:00; the card shows stdout
+    // verbatim and the answer copies it.
+    await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'));
+    const analyse = requestAt(0).systemPrompt as string;
+    expect(analyse).toContain('→ 2.114,23');
+    expect(analyse).toContain('strftime("%d.%m.%Y")');
+
+    // Filling writes cells — formatted strings there would break the workbook.
+    await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'), { mode: 'fill' });
+    expect(requestAt(0).systemPrompt as string).not.toContain('→ 2.114,23');
+  });
+
+  it('tells the analysis codegen how to write a calendar file without icalendar', async () => {
+    // Live: „calendar datei aus tabelle erstellen" with a CSV attached — the
+    // export path existed, the format did not.
+    await pandasComputeNode(makeState('{"related": true, "code": "print(1)"}'));
+    const analyse = requestAt(0).systemPrompt as string;
+    expect(analyse).toContain('TZID:Europe/Berlin');
+    expect(analyse).toContain('RRULE:FREQ=YEARLY;BYMONTH=10;BYDAY=-1SU');
+    expect(analyse).toContain('länger als 75 Bytes falten');
+    // String.raw keeps the escapes as Python sees them, not as JS would read them.
+    expect(analyse).toContain(String.raw`"\r\n"`);
+    expect(analyse).toContain('Datei erstellt: termine.ics');
   });
 });

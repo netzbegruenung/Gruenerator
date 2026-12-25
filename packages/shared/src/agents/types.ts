@@ -1,6 +1,15 @@
+import {
+  type SkillRole as ContractSkillRole,
+  type UserAgentShareMode,
+} from '@gruenerator/contracts';
+
+import { type LandesverbandContentType } from '../search/collections/landesverbandSources.js';
+
 import type { ComponentType } from 'react';
 
-export type AgentProvider = 'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'greenpt';
+// 'regolo' is legacy: Regolo removed 2026-09-30, kept so stored rows still parse
+export type AgentProvider =
+  'mistral' | 'anthropic' | 'litellm' | 'regolo' | 'melious' | 'greenpt' | 'cortecs' | 'hetzner';
 
 export type SkillIcon = ComponentType<{ className?: string }>;
 
@@ -52,6 +61,13 @@ export interface ToolRestrictions {
 export interface AgentDefaultFilter {
   /** Landesverband shortName(s), e.g. 'BE' or ['BE', 'BE-F']. */
   landesverband?: readonly string[] | string;
+  /**
+   * Content types an LV agent searches exclusively (e.g. `['beschluss']`).
+   * Pinned onto every search of the Landesverband collection — it overrides
+   * the model's own `content_type` argument, and it leaves other collections
+   * alone (their payload has no such field).
+   */
+  content_type?: readonly LandesverbandContentType[];
 }
 
 /**
@@ -80,7 +96,20 @@ export interface AgentLocalization {
 }
 
 export interface Agent {
+  /**
+   * Row uuid of a user-created agent — its stable handle. Omitted on registry
+   * agents, whose `identifier` is globally unique. A user agent's `identifier`
+   * is unique only per owner, so key and dedupe through `agentKey`.
+   */
+  id?: string;
   identifier: string;
+  /** Share-link key of a user agent (`<name>-<slugSuffix>`, see
+   * `agentSharePath`). Absent on registry agents and on rows from before
+   * the column existed. */
+  slugSuffix?: string;
+  /** Nur Nutzer-Agents: Nachfolger nach dem Umwandeln (Row-Ids von Rezept bzw.
+   * Projekt). Der Agent selbst bleibt dabei unverändert. */
+  migratedTo?: { recipe?: string; project?: string };
   /**
    * Optional URL slug override. When set, `/agents/<slug>` resolves here and
    * link-builders emit this instead of the `gruenerator-`-stripped identifier.
@@ -152,6 +181,9 @@ export interface Agent {
   /** Fire the example search on every content-creation turn. See the frontmatter schema. */
   alwaysSearchesExamples?: boolean;
   /**
+   * @deprecated 2026-09-18 — see defaultRecipeMention. Kept readable so agents
+   * created before the switch keep rendering; not written by new saves.
+   *
    * System skill `mention` strings (e.g. `'presse'`, `'antrag'`) surfaced as
    * clickable quick-starts on this agent's chat landing. Each resolves via
    * `resolveSkillMention` to the skill's `promptTemplate`, which is inserted
@@ -160,12 +192,26 @@ export interface Agent {
    */
   skillMentions?: readonly string[];
   /**
-   * Frontend icon registry key. Maps to a `react-icons` component in
-   * `apps/web/src/components/layout/Sidebar/sidebarAgentConfig.ts::ICON_REGISTRY`.
+   * Platform-neutral icon concept, kebab-case. For system agents the closed set
+   * is `AGENT_ICON_KEYS` (./agentIcons.js); the codegen validates every *.md
+   * against it (`build-agents.ts::detectUnknownIconKeys`), and the three
+   * platform registries map it to their icon system:
+   * `packages/chat/src/lib/agentIcons.ts`,
+   * `apps/web/…/Sidebar/sidebarAgentConfig.ts` (both react-icons/pi) and
+   * `apps/mobile/components/chat/sidebarIcons.ts` (Ionicons).
+   *
+   * Stays `string` here because user-created agents share this type and carry a
+   * Phosphor component name instead (`PiSparkle`, see `SUGGESTED_AGENT_ICONS`).
+   *
    * Per-LV `gruenerator-oeffentlichkeitsarbeit-*` agents inherit the megaphone
    * via prefix special-case, so they need no `iconKey` of their own.
    */
   iconKey?: string;
+  /**
+   * Who can see a user-created agent — only on the owner's own list
+   * (`GET /api/user-agents`); registry agents and other lists leave it out.
+   */
+  shareMode?: UserAgentShareMode;
   /**
    * Surfaces this agent as a pinned entry in the web sidebar (always visible,
    * separate from user favorites). Label and icon come from the agent's
@@ -201,12 +247,29 @@ export interface Agent {
    * chat relies on the `[N]` cards instead. Read by the ChatGraph respond node.
    */
   inlineSourceLinks?: boolean;
+  /**
+   * Recipe (`Skill.mention`) the single-pass respond path loads when the user
+   * picked none — the agent's core text form (e.g. `presse-berlin` for the
+   * Berlin PR agent). Keeps the agent's systemRole down to identity while the
+   * craft rules live in exactly one place, the recipe body. The agentic loop
+   * lets the model pick via `rezept_laden` — except on a Landesverband agent
+   * that owns exactly this one recipe (Bürger*innenanfragen): there it is
+   * loaded up front (`ownedDefaultRecipeMention`). An explicit composer
+   * mention always wins.
+   */
+  defaultRecipeMention?: string;
+  /**
+   * Row id of the default recipe (a user recipe, own/shared/public) — the
+   * stable handle across renames. Wins over `defaultRecipeMention` when both
+   * are set. See `EffectiveRecipeChoice`/`resolveEffectiveRecipeMention`.
+   */
+  defaultRecipeId?: string;
 }
 
 export type AgentCategory = 'gruppen';
 
 export const AGENT_CATEGORY_LABELS: Record<AgentCategory, string> = {
-  gruppen: 'Geteilt mit Gruppen',
+  gruppen: 'Geteilt mit Projekten',
 };
 
 export type SkillCategory = 'presse' | 'social' | 'dokumente' | 'recherche' | 'sonstiges';
@@ -218,6 +281,16 @@ export const SKILL_CATEGORY_LABELS: Record<SkillCategory, string> = {
   recherche: 'Recherche & Analyse',
   sonstiges: 'Sonstiges',
 };
+
+/**
+ * Die Ebene eines Landesverbands, für die ein Rezept geschrieben ist. Partei
+ * meint den Landesverband, Fraktion die Landtagsfraktion — im Korpus getrennt
+ * durch das `-F`-Suffix am LV-Code (`HE` ↔ `HE-F`).
+ */
+export type LvEbene = 'partei' | 'fraktion';
+
+/** Siehe `Skill.rolle`. */
+export type SkillRole = ContractSkillRole;
 
 export interface Skill {
   identifier: string;
@@ -233,6 +306,29 @@ export interface Skill {
   isSystemDefault?: boolean;
   /** Locale visibility, same semantics as `AgentAudience` on agents. Undefined ≈ `'all'`. */
   audience?: AgentAudience;
+  /**
+   * Für welche Ebene eines Landesverbands dieses Rezept schreibt. Schneidet die
+   * PM-Beispielsuche zu — ohne die Angabe erdet sich ein Partei-Rezept
+   * überwiegend in Fraktions-PMs. Siehe `skillFrontmatterSchema`.
+   */
+  lvEbene?: LvEbene;
+  /**
+   * `textsorte` (Vorgabe) gibt die Form vor und ist exklusiv; `methode` regelt
+   * Recherche und Belege und stapelt sich daneben. Siehe `skillFrontmatterSchema`.
+   */
+  rolle?: SkillRole;
+  /** Nur das Modell lädt es; in keiner Nutzerliste. Siehe `skillFrontmatterSchema`, `isUserFacingSkill`. */
+  modelOnly?: boolean;
+  /**
+   * Die Instanzen, auf denen dieses Rezept angeboten wird. Fehlt = überall.
+   * Ausgewertet von `agents/skillInstances.ts`; `build-skills.ts` prüft die
+   * Werte gegen die Instanz-Registry. Siehe `skillFrontmatterSchema`.
+   */
+  instances?: readonly string[];
+  /** Loop-Werkzeuge, die dieses Rezept empfiehlt. Siehe `skillFrontmatterSchema`. */
+  recommendedTools?: readonly string[];
+  /** Lane class under "Automatisch", like the agent field. See `skillFrontmatterSchema`. */
+  autoRoutingHint?: Agent['autoRoutingHint'];
   // NOTE: there is deliberately no `skillSystemPrompt` here. A skill's prompt
   // body is party-internal and lives outside this repo; the API loads it at
   // runtime (apps/api/services/skills/internalPrompts.ts) and serves it to
@@ -240,3 +336,38 @@ export interface Skill {
   // here would publish every prompt — .gitignore cannot help once codegen has
   // read it. Keep the shape metadata-only.
 }
+
+/**
+ * What the app shell reads from an agent while booting (sidebar, role shortcuts,
+ * composer routing). The generated `definitions/slim.generated.ts` carries only
+ * these fields, so the boot path does not pull the full catalogue — with its
+ * opening copy, few-shot examples and tool config — into the entry chunk.
+ * Anything that needs another field reads `SYSTEM_AGENTS` (system.ts).
+ */
+export type AgentSlim = Pick<
+  Agent,
+  | 'identifier'
+  | 'slug'
+  | 'title'
+  | 'iconKey'
+  | 'routeTo'
+  | 'pinnedToSidebar'
+  | 'hiddenFromInventory'
+  | 'webOnly'
+  | 'audience'
+> & {
+  localized?: Partial<Record<'de-DE' | 'de-AT', Pick<AgentLocalization, 'title'>>>;
+};
+
+/** The boot-time view of a system recipe; see {@link AgentSlim}. */
+export type SkillSlim = Pick<
+  Skill,
+  | 'identifier'
+  | 'mention'
+  | 'title'
+  | 'iconKey'
+  | 'skillCategory'
+  | 'audience'
+  | 'modelOnly'
+  | 'instances'
+>;

@@ -1,6 +1,11 @@
 import { describe, it, expect } from 'vitest';
+import { fromThreadMessageLike } from '@assistant-ui/react';
+
+import { ATTACHMENT_META_PART_NAME } from '../lib/attachmentMeta';
+import { PASTED_TEXT_ATTACHMENT_NAME, PASTED_TEXT_PREVIEW_PART_NAME } from '../lib/pastedText';
 
 import {
+  convertNotebookLoadedMessages,
   convertToThreadMessageLike,
   PASSTHROUGH_METADATA_FIELDS,
   type LoadedMessage,
@@ -22,6 +27,7 @@ function customOf(metadata: LoadedMessage['metadata']): Record<string, unknown> 
 // A representative persisted value for every 1:1 passthrough field. Keyed by the
 // field name so the `it.each` below cannot pass unless each key is handled.
 const PASSTHROUGH_SAMPLES: Record<(typeof PASSTHROUGH_METADATA_FIELDS)[number], unknown> = {
+  followUpSuggestions: ['Was steht heute an?'],
   citations: [{ id: 'c1', title: 'Quelle' }],
   searchImages: [
     {
@@ -46,12 +52,141 @@ const PASSTHROUGH_SAMPLES: Record<(typeof PASSTHROUGH_METADATA_FIELDS)[number], 
     summary: 'Gesamtgewinn: 60.0',
     figures: ['aGVsbG8='],
   },
+  browserSession: {
+    id: 'b1',
+    startUrl: 'https://example.test/',
+    status: 'done',
+    steps: [
+      {
+        n: 1,
+        url: 'https://example.test/',
+        title: 'Start',
+        action: 'click',
+        target: 'Suche',
+        xPct: 0.5,
+        yPct: 0.2,
+        thought: null,
+        imageUrl: '/api/chat-service/compute-assets/a.jpg',
+      },
+    ],
+    screenshots: [{ name: 'a.png', url: '/api/chat-service/compute-assets/b.png' }],
+    summary: 'Gefunden.',
+  },
   agentId: 'gruenerator-pressemitteilung',
   roleName: 'Sprecher:in',
   interrupted: true,
+  turnDurationMs: 100_000,
 };
 
 describe('convertToThreadMessageLike — reload reconstruction', () => {
+  it('rehydrates pasted text as a display-only attachment', () => {
+    const [message] = convertToThreadMessageLike([
+      {
+        id: 'm-paste',
+        role: 'user',
+        content: 'Bitte fasse das zusammen.',
+        attachments: [
+          {
+            id: 'a-paste',
+            name: PASTED_TEXT_ATTACHMENT_NAME,
+            contentType: 'text/plain',
+            preview: 'Erster Absatz aus dem eingefügten Text.',
+            truncated: false,
+          },
+        ],
+      },
+    ]);
+
+    const attachments = (
+      message as { attachments?: Array<{ content: Array<{ name?: string; data?: unknown }> }> }
+    ).attachments;
+    expect(attachments).toHaveLength(1);
+    expect(attachments?.[0]?.content[0]).toEqual({
+      type: 'data',
+      name: PASTED_TEXT_PREVIEW_PART_NAME,
+      data: { text: 'Erster Absatz aus dem eingefügten Text.', truncated: false },
+    });
+  });
+
+  it('rehydrates uploaded files as metadata chips (size, page count, preview)', () => {
+    const [message] = convertToThreadMessageLike([
+      {
+        id: 'm-file',
+        role: 'user',
+        content: 'Was steht in dem PDF?',
+        attachments: [
+          {
+            id: 'a-pdf',
+            name: 'migration-0.14.pdf',
+            contentType: 'application/pdf',
+            preview: 'Kapitel 1: Breaking Changes …',
+            truncated: true,
+            size: 1258291,
+            pageCount: 14,
+          },
+          {
+            id: 'a-img',
+            name: 'composer-regression.png',
+            contentType: 'image/png',
+            preview: '',
+            truncated: false,
+            size: 421888,
+          },
+        ],
+      },
+    ]);
+
+    const attachments = (
+      message as {
+        attachments?: Array<{ type: string; content: Array<{ name?: string; data?: unknown }> }>;
+      }
+    ).attachments;
+    expect(attachments).toHaveLength(2);
+    expect(attachments?.[0]?.type).toBe('document');
+    expect(attachments?.[0]?.content[0]).toEqual({
+      type: 'data',
+      name: ATTACHMENT_META_PART_NAME,
+      data: {
+        size: 1258291,
+        pageCount: 14,
+        preview: 'Kapitel 1: Breaking Changes …',
+        truncated: true,
+      },
+    });
+    // Images come back as metadata-only chips too — bytes are not persisted,
+    // and an empty preview must not produce a preview dialog.
+    expect(attachments?.[1]?.type).toBe('image');
+    expect(attachments?.[1]?.content[0]).toEqual({
+      type: 'data',
+      name: ATTACHMENT_META_PART_NAME,
+      data: { size: 421888 },
+    });
+  });
+
+  it('tolerates legacy attachment rows without size/pageCount', () => {
+    const [message] = convertToThreadMessageLike([
+      {
+        id: 'm-legacy',
+        role: 'user',
+        content: 'Alt',
+        attachments: [
+          {
+            id: 'a-old',
+            name: 'alt.docx',
+            contentType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+            preview: '',
+            truncated: false,
+          },
+        ],
+      },
+    ]);
+
+    const attachments = (message as { attachments?: Array<{ content: Array<{ data?: unknown }> }> })
+      .attachments;
+    expect(attachments).toHaveLength(1);
+    expect(attachments?.[0]?.content[0]?.data).toEqual({});
+  });
+
   it.each(PASSTHROUGH_METADATA_FIELDS)(
     'rehydrates the "%s" passthrough field onto custom',
     (field) => {
@@ -64,6 +199,76 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     for (const field of PASSTHROUGH_METADATA_FIELDS) {
       expect(PASSTHROUGH_SAMPLES[field]).toBeDefined();
     }
+  });
+
+  it('does not copy a persisted answerMode into custom', () => {
+    const custom = customOf({
+      answerMode: 'praezision',
+      answerModeReason: 'pregate',
+    } as Parameters<typeof customOf>[0]);
+    expect('answerMode' in custom).toBe(false);
+    expect('answerModeReason' in custom).toBe(false);
+  });
+
+  it('rehydrates the source tier note only for documents-first', () => {
+    expect(customOf({ sourceTier: 'documents-first' }).sourceTier).toBe('documents-first');
+    expect('sourceTier' in customOf({ sourceTier: 'equal' })).toBe(false);
+    expect('sourceTier' in customOf({ intent: 'direct' })).toBe(false);
+  });
+
+  it('rehydrates persisted confirm cards with their decision state (#6838)', () => {
+    const custom = customOf({
+      confirmActions: [
+        {
+          actionId: 'a1',
+          type: 'save_as_doc',
+          title: 'Dokument erstellen',
+          status: 'confirmed',
+          resultUrl: '/document/doc-1',
+          threadId: 't1',
+        },
+        { actionId: 'a2', type: 'modify_board', title: 'Board bearbeiten', status: 'expired' },
+        { actionId: 'a3', type: 'create_group', title: 'Projekt erstellen', status: 'open' },
+      ],
+    });
+    expect(custom.confirmActions).toEqual([
+      {
+        actionId: 'a1',
+        type: 'save_as_doc',
+        title: 'Dokument erstellen',
+        description: '',
+        icon: 'file-text',
+        metadata: [],
+        confirmLabel: 'Bestätigen',
+        cancelLabel: 'Abbrechen',
+        threadId: 't1',
+        status: 'confirmed',
+        resultUrl: '/document/doc-1',
+      },
+      expect.objectContaining({ actionId: 'a2', status: 'expired' }),
+      expect.objectContaining({ actionId: 'a3', status: 'open' }),
+    ]);
+  });
+
+  it('drops invalid persisted confirm cards and unsafe result urls (#6838)', () => {
+    const custom = customOf({
+      confirmActions: [
+        null,
+        { actionId: 42 },
+        {
+          actionId: 'a1',
+          type: 'save_as_doc',
+          title: 'X',
+          status: 'confirmed',
+          resultUrl: 'javascript:alert(1)',
+        },
+        { actionId: 'a2', type: 'save_as_doc', title: 'Y', status: 'bogus' },
+      ],
+    });
+    expect(custom.confirmActions).toEqual([
+      expect.objectContaining({ actionId: 'a1', status: 'confirmed' }),
+    ]);
+    expect((custom.confirmActions as Array<{ resultUrl?: string }>)[0]?.resultUrl).toBeUndefined();
   });
 
   it('drops an interrupted assistant row that has neither text nor tool cards', () => {
@@ -94,6 +299,28 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     });
     expect(custom.sharepicData).toEqual({
       variants: [{ id: 'v1', canvasType: 'dreizeilen', initialProps: {} }],
+    });
+  });
+
+  it('rehydrates the card of an edit_sharepic call and ignores a failed one', () => {
+    const custom = customOf({
+      toolCalls: [
+        {
+          toolCallId: 'tc1',
+          toolName: 'edit_sharepic',
+          args: {},
+          result: { variants: [{ id: 'v2', canvasType: 'freeform', initialProps: {} }] },
+        },
+        {
+          toolCallId: 'tc2',
+          toolName: 'edit_sharepic',
+          args: {},
+          result: { error: 'unverändert', unchanged: true },
+        },
+      ],
+    });
+    expect(custom.sharepicData).toEqual({
+      variants: [{ id: 'v2', canvasType: 'freeform', initialProps: {} }],
     });
   });
 
@@ -279,35 +506,34 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     expect(custom.bahnData).toBeUndefined();
   });
 
-  it('rehydrates reel_processing and reel_picker cards from persisted tool calls', () => {
-    const custom = customOf({
-      toolCalls: [
-        {
-          toolCallId: 'tc1',
-          toolName: 'reel_processing',
-          args: {},
-          result: { uploadId: 'u1', filename: 'clip.mp4' },
-        },
-        {
-          toolCallId: 'tc2',
-          toolName: 'reel_picker',
-          args: {},
-          result: { projects: [{ projectId: 'p1', title: 'Reel' }] },
-        },
-      ],
-    });
-    expect(custom.reelProcessing).toEqual({ uploadId: 'u1', filename: 'clip.mp4' });
-    expect(custom.reelPicker).toEqual({ projects: [{ projectId: 'p1', title: 'Reel' }] });
-  });
-
   it('derives streamMetadata from intent so message actions rehydrate', () => {
     const custom = customOf({ intent: 'research', searchCount: 3 });
     expect(custom.streamMetadata).toEqual({ intent: 'research', searchCount: 3 });
   });
 
-  it('emits no custom metadata for a bare message (nothing to rehydrate)', () => {
-    const [msg] = convertToThreadMessageLike([{ id: 'm1', role: 'assistant', content: 'hi' }]);
-    expect(msg?.metadata).toBeUndefined();
+  it('emits no custom metadata for a bare message but the stored row of an answer', () => {
+    const [question, answer] = convertToThreadMessageLike([
+      { id: 'm0', role: 'user', content: 'hey' },
+      { id: 'm1', role: 'assistant', content: 'hi' },
+    ]);
+    expect(question?.metadata).toBeUndefined();
+    expect(answer?.metadata).toEqual({ custom: { persistedMessageId: 'm1' } });
+  });
+
+  it('carries the persisted timestamp as a Date (day separators need it on reload)', () => {
+    const [msg] = convertToThreadMessageLike([
+      { id: 'm1', role: 'assistant', content: 'hi', createdAt: '2026-08-01T09:30:00.000Z' },
+    ]);
+    expect(msg?.createdAt).toEqual(new Date('2026-08-01T09:30:00.000Z'));
+  });
+
+  it('omits createdAt when the persisted value is missing or unparsable', () => {
+    const [bare, broken] = convertToThreadMessageLike([
+      { id: 'm1', role: 'assistant', content: 'hi' },
+      { id: 'm2', role: 'assistant', content: 'ho', createdAt: 'not-a-date' },
+    ]);
+    expect(bare?.createdAt).toBeUndefined();
+    expect(broken?.createdAt).toBeUndefined();
   });
 });
 
@@ -348,6 +574,49 @@ describe('convertToThreadMessageLike — interleaved reload', () => {
     expect((content[4] as { text: string }).text).toBe('HIJ');
     expect((content[1] as { toolCallId: string }).toolCallId).toBe('t1');
     expect((content[3] as { toolCallId: string }).toolCallId).toBe('t2');
+  });
+
+  it('keeps one card per toolCallId when a persisted turn repeats an id', () => {
+    // assistant-ui throws "Duplicate key toolCallId-…" on a repeat and takes the
+    // whole message down; rows written before the backend fix still carry them.
+    const content = contentOf({
+      toolCalls: [
+        {
+          toolCallId: 'wsnY18LfD',
+          toolName: 'notebook_search',
+          args: {},
+          result: {},
+          textOffset: 0,
+        },
+        { toolCallId: 'wsnY18LfD', toolName: 'artifact_edit', args: {}, result: {}, textOffset: 0 },
+        { toolCallId: 't2', toolName: 'web_search', args: {}, result: {}, textOffset: 5 },
+      ],
+    });
+    const cards = content.filter(
+      (p): p is ContentPart & { toolCallId: string; toolName: string } => p.type === 'tool-call'
+    );
+    expect(cards.map((c) => [c.toolCallId, c.toolName])).toEqual([
+      ['wsnY18LfD', 'notebook_search'],
+      ['t2', 'web_search'],
+    ]);
+  });
+
+  it('gives every id-less step its own fallback id', () => {
+    const idsOf = (content: ContentPart[]) =>
+      content.flatMap((p) => (p.type === 'tool-call' ? [p.toolCallId] : []));
+    const step = { toolCallId: '', toolName: 'web_search', args: {}, result: {} };
+    // Interleaved and legacy (no offsets) layouts build their cards separately.
+    const interleaved = idsOf(
+      contentOf({
+        toolCalls: [
+          { ...step, textOffset: 2 },
+          { ...step, textOffset: 5 },
+        ],
+      })
+    );
+    const legacy = idsOf(contentOf({ toolCalls: [step, step] }));
+    expect(interleaved).toEqual(['tc_m1_0', 'tc_m1_1']);
+    expect(legacy).toEqual(['tc_m1_0', 'tc_m1_1']);
   });
 
   it('sorts tool calls by offset (stable) before slicing', () => {
@@ -468,5 +737,493 @@ describe('convertToThreadMessageLike — interleaved reload', () => {
       (p): p is ContentPart & { narration?: string } => p.type === 'tool-call'
     );
     expect(card?.narration).toBe('Zuerst prüfe ich das Parteiprogramm.');
+  });
+});
+
+// The notebook surface persists its conversations but had no way to read them
+// back, so every older one opened as a blank start page. These guard the shape
+// the notebook renderer expects: mapped citations for the badges, the raw ones
+// for the fallback, the sources for the panel and the Word export, and the
+// question the answer replied to.
+describe('convertNotebookLoadedMessages', () => {
+  const rawCitation = {
+    index: '2',
+    document_title: 'Grundsatzprogramm',
+    source_url: 'https://example.test/gsp',
+    cited_text: 'Klimaneutral bis 2035.',
+    collection_name: 'Grundsatz',
+    document_id: 'doc_9',
+    chunk_index: 4,
+    similarity_score: 0.82,
+    collection_id: 'grundsatz-system',
+  };
+
+  const rows: LoadedMessage[] = [
+    { id: 'u1', role: 'user', content: 'Was steht zum Klima drin?' },
+    {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Das Programm nennt Klimaneutralität [cite:2].',
+      // Cast because the declared `citations` type describes the chat path's
+      // already-mapped records, while the notebook path stores what its
+      // retrieval returned — raw and snake_case, exactly as written here.
+      metadata: {
+        citations: [rawCitation],
+        sources: [{ id: 'doc_9', title: 'Grundsatzprogramm' }],
+      } as unknown as LoadedMessage['metadata'],
+    },
+  ];
+
+  it('brings back the recipe line of an answer, with and without a trace', () => {
+    const recipesUsed = [{ mention: 'wahlpruefstein-nrw', title: 'Wahlprüfsteine NRW' }];
+    const custom = (metadata: Record<string, unknown>) =>
+      (
+        convertNotebookLoadedMessages([
+          { id: 'a3', role: 'assistant', content: 'Antwort', metadata },
+        ])[0]!.metadata as { custom: Record<string, unknown> }
+      ).custom;
+    expect(custom({ recipesUsed }).streamMetadata).toEqual({
+      intent: 'direct',
+      searchCount: 0,
+      recipesUsed,
+    });
+    expect(custom({ recipesUsed, traceId: 't1' }).streamMetadata).toMatchObject({
+      traceId: 't1',
+      recipesUsed,
+    });
+    expect(custom({}).streamMetadata).toBeUndefined();
+  });
+
+  it('keeps one card per toolCallId in a precision answer', () => {
+    const [answer] = convertNotebookLoadedMessages([
+      {
+        id: 'a2',
+        role: 'assistant',
+        content: 'Antwort',
+        metadata: {
+          toolCalls: [
+            { toolCallId: 'x1', toolName: 'notebook_search', args: {}, result: {} },
+            { toolCallId: 'x1', toolName: 'notebook_search', args: {}, result: {} },
+            { toolCallId: '', toolName: 'notebook_search', args: {}, result: {} },
+          ],
+        },
+      },
+    ]);
+    const ids = ((answer?.content ?? []) as ContentPart[]).flatMap((p) =>
+      p.type === 'tool-call' ? [p.toolCallId] : []
+    );
+    expect(ids).toEqual(['x1', 'tc_a2_2']);
+  });
+
+  it('rewrites [cite:N] markers to the [N] form the badge layer matches', () => {
+    const [, answer] = convertNotebookLoadedMessages(rows);
+    expect(answer?.content).toEqual([
+      { type: 'text', text: 'Das Programm nennt Klimaneutralität [2].' },
+    ]);
+  });
+
+  it('maps the stored snake_case citations into the rendered shape', () => {
+    const [, answer] = convertNotebookLoadedMessages(rows);
+    const custom = answer?.metadata?.custom as Record<string, unknown>;
+    expect(custom.citations).toEqual([
+      {
+        id: 2,
+        title: 'Grundsatzprogramm',
+        url: 'https://example.test/gsp',
+        snippet: 'Klimaneutral bis 2035.',
+        citedText: 'Klimaneutral bis 2035.',
+        source: 'Grundsatz',
+        collectionName: 'Grundsatz',
+        documentId: 'doc_9',
+        chunkIndex: 4,
+        similarityScore: 0.82,
+        pageNumber: null,
+        collectionId: 'grundsatz-system',
+      },
+    ]);
+  });
+
+  /**
+   * Der Live-Pfad (`NotebookModelAdapter`) bildet `page_number` ab, der Verlauf
+   * lief lange daran vorbei — „S. 12" stand auf der Quellenkarte bis zum
+   * Reload und war danach weg.
+   */
+  it('carries the page number of a reloaded citation', () => {
+    const [, answer] = convertNotebookLoadedMessages([
+      rows[0]!,
+      {
+        ...rows[1]!,
+        metadata: {
+          citations: [{ ...rawCitation, page_number: 12 }],
+        } as unknown as LoadedMessage['metadata'],
+      },
+    ]);
+    const custom = answer?.metadata?.custom as Record<string, unknown>;
+    expect((custom.citations as { pageNumber: number | null }[])[0]!.pageNumber).toBe(12);
+  });
+
+  it('keeps the raw citations and the sources for the panel and the export', () => {
+    const [, answer] = convertNotebookLoadedMessages(rows);
+    const custom = answer?.metadata?.custom as Record<string, unknown>;
+    expect(custom.rawCitations).toEqual([rawCitation]);
+    expect(custom.sources).toEqual([{ id: 'doc_9', title: 'Grundsatzprogramm' }]);
+  });
+
+  it('recovers the question from the message the answer replied to', () => {
+    const [, answer] = convertNotebookLoadedMessages(rows);
+    const custom = answer?.metadata?.custom as Record<string, unknown>;
+    expect(custom.question).toBe('Was steht zum Klima drin?');
+  });
+
+  // An answer can outlive its question: the two are persisted separately, the
+  // answer is kept when the question's write fails, and no question row is
+  // written at all when the text is empty. Taking the row before blindly would
+  // then caption an answer with the previous answer's text.
+  it('skips a preceding answer when looking for the question', () => {
+    const [, , second] = convertNotebookLoadedMessages([
+      { id: 'u1', role: 'user', content: 'Erste Frage?' },
+      { id: 'a1', role: 'assistant', content: 'Erste Antwort.' },
+      { id: 'a2', role: 'assistant', content: 'Zweite Antwort, deren Frage fehlt.' },
+    ]);
+    const custom = second?.metadata?.custom as Record<string, unknown>;
+    expect(custom.question).toBe('Erste Frage?');
+  });
+
+  it('leaves the question empty when no user message precedes the answer at all', () => {
+    const [answer] = convertNotebookLoadedMessages([
+      { id: 'a1', role: 'assistant', content: 'Antwort ohne jede Frage.' },
+      { id: 'a2', role: 'assistant', content: 'Und noch eine.' },
+    ]);
+    const custom = answer?.metadata?.custom as Record<string, unknown>;
+    expect(custom.question).toBe('');
+  });
+
+  // Thumbs feedback targets the Langfuse trace of the turn, and the buttons
+  // only appear when `custom.streamMetadata.traceId` is there. The live path
+  // builds that in NotebookModelAdapter; reload has to rebuild the same shape
+  // or the thumbs vanish the moment the conversation is reopened.
+  it('rebuilds streamMetadata from the persisted traceId', () => {
+    const traceId = 'a'.repeat(32);
+    const [answer] = convertNotebookLoadedMessages([
+      { id: 'a1', role: 'assistant', content: 'Antwort.', metadata: { traceId } },
+    ]);
+    const custom = answer?.metadata?.custom as Record<string, unknown>;
+    expect(custom.streamMetadata).toEqual({ intent: 'direct', searchCount: 0, traceId });
+  });
+
+  it('leaves streamMetadata off an answer that has no traceId', () => {
+    const [, answer] = convertNotebookLoadedMessages(rows);
+    const custom = answer?.metadata?.custom as Record<string, unknown>;
+    expect(custom.streamMetadata).toBeUndefined();
+  });
+
+  it('reads an answer without citations as an empty list, not a crash', () => {
+    const [answer] = convertNotebookLoadedMessages([
+      { id: 'a1', role: 'assistant', content: 'Dazu finde ich nichts.' },
+    ]);
+    const custom = answer?.metadata?.custom as Record<string, unknown>;
+    expect(custom.citations).toEqual([]);
+    expect(custom.sources).toEqual([]);
+    expect(custom.question).toBe('');
+  });
+
+  describe('persisted precision turns', () => {
+    const precisionRow: LoadedMessage = {
+      id: 'a1',
+      role: 'assistant',
+      content: 'Es sind drei Quellen [1].',
+      metadata: {
+        toolCalls: [
+          {
+            toolCallId: 's1',
+            toolName: 'notebook_quellen',
+            args: { action: 'list' },
+            result: { count: 3 },
+          },
+          {
+            toolCallId: 's2',
+            toolName: 'notebook_quellen',
+            args: { action: 'read' },
+            result: { error: 'nicht gefunden' },
+            ok: false,
+          },
+        ],
+      },
+    };
+
+    it('does not copy answerMode on reload', () => {
+      const [answer] = convertNotebookLoadedMessages([
+        {
+          ...precisionRow,
+          metadata: {
+            ...precisionRow.metadata,
+            answerMode: 'praezision',
+          } as LoadedMessage['metadata'],
+        },
+      ]);
+      const custom = answer?.metadata?.custom as Record<string, unknown>;
+      expect('answerMode' in custom).toBe(false);
+      expect('answerModeReason' in custom).toBe(false);
+    });
+
+    it('rebuilds the loop steps as cards before the text, failures included', () => {
+      const [answer] = convertNotebookLoadedMessages([precisionRow]);
+      expect(answer?.content).toEqual([
+        {
+          type: 'tool-call',
+          toolCallId: 's1',
+          toolName: 'notebook_quellen',
+          args: { query: '' },
+          result: { count: 3 },
+          parentId: 's1',
+        },
+        {
+          type: 'tool-call',
+          toolCallId: 's2',
+          toolName: 'notebook_quellen',
+          args: { query: '' },
+          result: { error: 'nicht gefunden', ok: false },
+          // Same run as the first card, so the group renders as one.
+          parentId: 's1',
+        },
+        { type: 'text', text: 'Es sind drei Quellen [1].' },
+      ]);
+    });
+  });
+});
+
+describe('convertToThreadMessageLike — offene Loop-Rückfrage (#3220)', () => {
+  const pendingClarification = {
+    askTurnId: 'ask-1',
+    toolCallId: 'call_ask',
+    question: 'Welche Anna meinst du?',
+    options: ['Anna Müller', 'Anna Meier'],
+    resolved: false,
+  };
+
+  it('rehydriert die beantwortbare ask_human-Karte samt requires-action', () => {
+    const [msg] = convertToThreadMessageLike([
+      {
+        id: 'm1',
+        role: 'assistant',
+        content: 'Ich habe zwei Kandidatinnen gefunden.',
+        metadata: { pendingClarification },
+      },
+    ]);
+    const parts = msg!.content as unknown as Array<Record<string, unknown>>;
+    const ask = parts.find((p) => p.type === 'tool-call' && p.toolName === 'ask_human');
+    expect(ask).toMatchObject({
+      toolCallId: 'call_ask',
+      args: { question: 'Welche Anna meinst du?', options: ['Anna Müller', 'Anna Meier'] },
+    });
+    expect(ask).not.toHaveProperty('result');
+    expect(msg!.status).toEqual({ type: 'requires-action', reason: 'tool-calls' });
+  });
+
+  it('rehydriert eine BEANTWORTETE Rückfrage als kollabierte Karte (String-Antwort)', () => {
+    const [msg] = convertToThreadMessageLike([
+      {
+        id: 'm1',
+        role: 'assistant',
+        content: 'Anna Müller stimmte dafür.',
+        metadata: {
+          pendingClarification: { ...pendingClarification, resolved: true, answer: 'Anna Müller' },
+          toolCalls: [
+            {
+              toolCallId: 'call_ask',
+              toolName: 'ask_human',
+              args: { question: 'Welche Anna meinst du?' },
+              result: { answer: 'Anna Müller' },
+            },
+          ],
+        },
+      },
+    ]);
+    const parts = msg!.content as unknown as Array<Record<string, unknown>>;
+    const asks = parts.filter((p) => p.type === 'tool-call' && p.toolName === 'ask_human');
+    // Nur die Karte aus toolCalls — keine zweite aus pendingClarification.
+    expect(asks).toHaveLength(1);
+    // Die Karte rendert String(result): die Antwort muss als String ankommen,
+    // sonst steht dort "[object Object]".
+    expect(asks[0]!.result).toBe('Anna Müller');
+    expect(asks[0]!.args).toMatchObject({ question: 'Welche Anna meinst du?' });
+    expect(msg!.status).toBeUndefined();
+  });
+});
+
+describe('convertToThreadMessageLike — entschiedene Freigabe (#5043)', () => {
+  const pendingApproval = {
+    approvalTurnId: 'appr-1',
+    calls: [
+      {
+        toolCallId: 'call_tab',
+        toolName: 'tabelle_auswerten',
+        args: { auftrag: 'Summe der Beträge je Monat' },
+      },
+    ],
+    resolved: true as const,
+    decisions: [{ toolCallId: 'call_tab', approved: true, optionId: 'allow-once' }],
+  };
+  const step = {
+    toolCallId: 'call_tab',
+    toolName: 'tabelle_auswerten',
+    args: { auftrag: 'Summe der Beträge je Monat' },
+    result: { code: 'print(1)', stdout: '1' },
+  };
+
+  it.each([
+    ['ohne Versätze', step],
+    ['mit Versätzen', { ...step, textOffset: 0 }],
+  ])('zeigt Pille und Auftragszeile nach dem Reload (%s)', (_label, persisted) => {
+    const [msg] = convertToThreadMessageLike([
+      {
+        id: 'm1',
+        role: 'assistant',
+        content: 'Die Summe ist 1.',
+        metadata: { pendingApproval, toolCalls: [persisted] },
+      },
+    ]);
+    const parts = (msg!.content as unknown as Array<Record<string, unknown>>).filter(
+      (p) => p.type === 'tool-call'
+    );
+    // Pille zuerst, dann die Karte des ausgeführten Aufrufs — wie live.
+    expect(parts).toHaveLength(2);
+    expect(parts[0]).toMatchObject({
+      toolCallId: 'call_tab__approval',
+      toolName: 'tabelle_auswerten',
+      approval: { approved: true, optionId: 'allow-once' },
+    });
+    expect(parts[1]).toMatchObject({
+      toolCallId: 'call_tab',
+      args: { auftrag: 'Summe der Beträge je Monat' },
+      result: { code: 'print(1)' },
+    });
+    expect(parts[1]).not.toHaveProperty('approval');
+    expect(msg!.status).toBeUndefined();
+  });
+
+  it('zeigt eine abgelehnte Freigabe auch ohne Karte des Aufrufs', () => {
+    const [msg] = convertToThreadMessageLike([
+      {
+        id: 'm1',
+        role: 'assistant',
+        content: 'Dann eben nicht.',
+        metadata: {
+          pendingApproval: {
+            ...pendingApproval,
+            decisions: [{ toolCallId: 'call_tab', approved: false, optionId: 'reject-once' }],
+          },
+        },
+      },
+    ]);
+    const parts = (msg!.content as unknown as Array<Record<string, unknown>>).filter(
+      (p) => p.type === 'tool-call'
+    );
+    expect(parts).toEqual([
+      expect.objectContaining({ approval: expect.objectContaining({ approved: false }) }),
+    ]);
+  });
+
+  // #5051: pausiert die Fortsetzung erneut, trägt `pendingApproval` nur die
+  // letzte Freigabe; die frühere steht in `decidedApprovals`.
+  it('zeigt die Pillen aller Freigaben eines Zuges, jede vor ihrer Karte', () => {
+    const second = {
+      approvalTurnId: 'appr-2',
+      calls: [{ toolCallId: 'call_tab2', toolName: 'tabelle_auswerten', args: {} }],
+      resolved: true as const,
+      decisions: [{ toolCallId: 'call_tab2', approved: true, optionId: 'allow-always' }],
+    };
+    const [msg] = convertToThreadMessageLike([
+      {
+        id: 'm1',
+        role: 'assistant',
+        content: 'Erst 1, dann 2.',
+        metadata: {
+          decidedApprovals: [pendingApproval],
+          pendingApproval: second,
+          toolCalls: [step, { ...step, toolCallId: 'call_tab2' }],
+        },
+      },
+    ]);
+    const ids = (msg!.content as unknown as Array<Record<string, unknown>>)
+      .filter((p) => p.type === 'tool-call')
+      .map((p) => p.toolCallId);
+    expect(ids).toEqual(['call_tab__approval', 'call_tab', 'call_tab2__approval', 'call_tab2']);
+  });
+});
+
+describe('convertToThreadMessageLike — grant cards', () => {
+  it('restores the grant card as a tool-call part with the grant as args', () => {
+    const grant = {
+      serverId: 's1',
+      serverName: 'Demo',
+      added: ['neu'],
+      changed: [],
+      threadId: 't1',
+    };
+    const [msg] = convertToThreadMessageLike([
+      { id: 'm1', role: 'assistant', content: 'Antwort', metadata: { toolGrants: [grant] } },
+    ]);
+    const parts: ReadonlyArray<{ type?: string }> = Array.isArray(msg?.content)
+      ? (msg.content as ReadonlyArray<{ type?: string }>)
+      : [];
+    const card = parts.find((p) => p.type === 'tool-call');
+    expect(card).toMatchObject({
+      toolCallId: 'mcp_tool_grant:s1',
+      toolName: 'mcp_tool_grant',
+      args: grant,
+    });
+  });
+});
+
+// assistant-ui core 0.3.43 (#11433) verwirft beim Einlesen jeden Tool-Aufruf,
+// dessen `approval` nicht exakt die deklarierte Form hat — still, ohne Fehler.
+// Unser Speicherformat muss deshalb durch `fromThreadMessageLike` kommen, sonst
+// verschwindet nach dem Update jede gespeicherte Freigabe-Karte.
+describe('convertToThreadMessageLike — Freigaben überstehen fromThreadMessageLike', () => {
+  const call = {
+    toolCallId: 'call_mail',
+    toolName: 'mail__send',
+    args: { to: 'a@example.test' },
+    title: 'E-Mail senden',
+    serverName: 'Mail',
+  };
+
+  function toolPartsAfterImport(metadata: LoadedMessage['metadata']) {
+    const [like] = convertToThreadMessageLike([
+      { id: 'm1', role: 'assistant', content: 'Darf ich?', ...(metadata ? { metadata } : {}) },
+    ]);
+    const message = fromThreadMessageLike(like!, 'm1', { type: 'complete', reason: 'unknown' });
+    return message.content.filter((p) => p.type === 'tool-call');
+  }
+
+  it('keeps a stored pending tool approval as a valid approval part', () => {
+    const parts = toolPartsAfterImport({
+      pendingApproval: { approvalTurnId: 'appr-1', calls: [call] },
+    });
+    expect(parts).toHaveLength(1);
+    const part = parts[0]!;
+    expect(part.toolCallId).toBe('call_mail');
+    expect(typeof part.approval?.id).toBe('string');
+    expect(part.approval?.id).not.toBe('');
+    expect(part.approval?.approved).toBeUndefined();
+    expect(part.result).toBeUndefined();
+  });
+
+  it('keeps a stored decided approval pill', () => {
+    const parts = toolPartsAfterImport({
+      pendingApproval: {
+        approvalTurnId: 'appr-1',
+        calls: [call],
+        resolved: true,
+        decisions: [{ toolCallId: 'call_mail', approved: false, optionId: 'reject-once' }],
+      },
+    });
+    expect(parts).toEqual([
+      expect.objectContaining({
+        toolCallId: 'call_mail__approval',
+        approval: expect.objectContaining({ approved: false, optionId: 'reject-once' }),
+      }),
+    ]);
   });
 });

@@ -16,6 +16,8 @@ export const activityTypeSchema = z.enum([
   'due_changed',
   'card_archived',
   'card_restored',
+  'card_completed',
+  'card_reopened',
   'comment_added',
   'attachment_added',
   // Board-level events (recorded with a null card_id) — they surface in the
@@ -28,7 +30,7 @@ export const activityTypeSchema = z.enum([
 export type ActivityType = z.infer<typeof activityTypeSchema>;
 
 /** Free-form, type-specific detail (e.g. { from, to } for a move). */
-export const activityPayloadSchema = z.record(z.unknown());
+export const activityPayloadSchema = z.record(z.string(), z.unknown());
 
 /**
  * Typed view of the `assignees_changed` payload. The generic `activityPayloadSchema`
@@ -37,11 +39,14 @@ export const activityPayloadSchema = z.record(z.unknown());
  * delegation fields are validated and strongly typed end-to-end (no loose record reads).
  *
  * `addedAssigneeIds` is `uuid[]` because it is cast to `::uuid[]` server-side and used
- * for user notifications — agent identifier slugs must NEVER appear here. A delegated
- * agent rides in `delegateAgentId` (an identifier slug, open set → plain string).
+ * for user notifications — agent identifier slugs must NEVER appear here.
+ *
+ * `delegateAgentId` is F0: clients before 11/2026 sent the chosen agent's slug. Boards
+ * offer no agents since then (#6122); the server still delegates on it, but to the
+ * default agent. Read, never written.
  */
 export const assigneesChangedPayloadSchema = z.object({
-  addedAssigneeIds: z.array(z.string().uuid()).optional(),
+  addedAssigneeIds: z.array(z.string().guid()).optional(),
   cardTitle: z.string().nullish(),
   cardDescription: z.string().nullish(),
   delegateAgentId: z.string().nullish(),

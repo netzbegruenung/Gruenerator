@@ -1,13 +1,197 @@
 {
-  "catalog.office": {
-    "title": "Office",
-    "subtitle": "Dokumente, Boards, Tabellen & Präsentationen",
-    "path": "/office"
+  "canvas-command.alignBottom": {
+    "title": "Unten"
+  },
+  "canvas-command.alignCenterH": {
+    "title": "Zentriert"
+  },
+  "canvas-command.alignLeft": {
+    "title": "Links"
+  },
+  "canvas-command.alignMiddle": {
+    "title": "Mitte"
+  },
+  "canvas-command.alignRight": {
+    "title": "Rechts"
+  },
+  "canvas-command.alignTop": {
+    "title": "Oben"
+  },
+  "canvas-command.bringForward": {
+    "title": "Nach vorne"
+  },
+  "canvas-command.bringToFront": {
+    "title": "Ganz nach vorne"
+  },
+  "canvas-command.copy": {
+    "title": "Kopieren"
+  },
+  "canvas-command.cropBackground": {
+    "title": "Ausschnitt anpassen"
+  },
+  "canvas-command.cut": {
+    "title": "Ausschneiden"
+  },
+  "canvas-command.delete": {
+    "title": "Löschen"
+  },
+  "canvas-command.deletePage": {
+    "title": "Seite löschen"
+  },
+  "canvas-command.distributeHorizontal": {
+    "title": "Horizontal verteilen"
+  },
+  "canvas-command.distributeVertical": {
+    "title": "Vertikal verteilen"
+  },
+  "canvas-command.duplicate": {
+    "title": "Duplizieren"
+  },
+  "canvas-command.duplicatePage": {
+    "title": "Seite duplizieren"
+  },
+  "canvas-command.editImage": {
+    "title": "Bild bearbeiten"
+  },
+  "canvas-command.editText": {
+    "title": "Text bearbeiten"
+  },
+  "canvas-command.flipHorizontal": {
+    "title": "Horizontal spiegeln"
+  },
+  "canvas-command.flipVertical": {
+    "title": "Vertikal spiegeln"
+  },
+  "canvas-command.group": {
+    "title": "Gruppieren"
+  },
+  "canvas-command.insertFrameImage": {
+    "title": "Bild einsetzen"
+  },
+  "canvas-command.paste": {
+    "title": "Einfügen"
+  },
+  "canvas-command.pasteHere": {
+    "title": "Hier einfügen"
+  },
+  "canvas-command.removeBackground": {
+    "title": "Hintergrundbild entfernen"
+  },
+  "canvas-command.replaceBackground": {
+    "title": "Bild ersetzen …"
+  },
+  "canvas-command.resetRotation": {
+    "title": "Drehung zurücksetzen"
+  },
+  "canvas-command.selectAll": {
+    "title": "Alles auswählen"
+  },
+  "canvas-command.sendBackward": {
+    "title": "Nach hinten"
+  },
+  "canvas-command.sendToBack": {
+    "title": "Ganz nach hinten"
+  },
+  "canvas-command.setAsBackground": {
+    "title": "Als Hintergrund"
+  },
+  "canvas-command.toggleLock": {
+    "title": "Sperren"
+  },
+  "canvas-command.ungroup": {
+    "title": "Gruppe auflösen"
+  },
+  "canvas.aubergine": {
+    "title": "Aubergine"
+  },
+  "canvas.chat": {
+    "title": "Chat"
+  },
+  "canvas.creme": {
+    "title": "Creme"
+  },
+  "canvas.design": {
+    "title": "Design"
+  },
+  "canvas.download": {
+    "title": "Download"
+  },
+  "canvas.dunkeltanne": {
+    "title": "Dunkeltanne"
+  },
+  "canvas.elements": {
+    "title": "Elemente"
+  },
+  "canvas.europablau": {
+    "title": "Europablau"
+  },
+  "canvas.flieder": {
+    "title": "Flieder"
+  },
+  "canvas.frame-settings": {
+    "title": "Rahmen"
+  },
+  "canvas.grasgruen": {
+    "title": "Grasgrün"
+  },
+  "canvas.hellgrau": {
+    "title": "Hellgrau"
+  },
+  "canvas.himmel": {
+    "title": "Himmel"
+  },
+  "canvas.himmelblau": {
+    "title": "Himmelblau"
+  },
+  "canvas.klee": {
+    "title": "Klee"
+  },
+  "canvas.lila": {
+    "title": "Lila"
+  },
+  "canvas.mint": {
+    "title": "Mint"
+  },
+  "canvas.pride": {
+    "title": "Pride"
+  },
+  "canvas.sand": {
+    "title": "Sand"
+  },
+  "canvas.schwarz": {
+    "title": "Schwarz"
+  },
+  "canvas.share": {
+    "title": "Teilen"
+  },
+  "canvas.sonne": {
+    "title": "Sonne"
+  },
+  "canvas.tanne": {
+    "title": "Tanne"
+  },
+  "canvas.text": {
+    "title": "Text"
+  },
+  "canvas.tools": {
+    "title": "Tools"
+  },
+  "canvas.uploads": {
+    "title": "Uploads"
+  },
+  "canvas.violett": {
+    "title": "Violett"
+  },
+  "canvas.vorlagen": {
+    "title": "Vorlagen"
+  },
+  "canvas.weiss": {
+    "title": "Weiß"
   },
   "catalog.tool-agentura": {
-    "title": "Agentura",
-    "subtitle": "KI-Grüneratoren & Rezepte entdecken",
-    "path": "/agentura"
+    "title": "Grüneratoren",
+    "subtitle": "Deine Agents, Rezepte und Aufgaben",
+    "path": "/grueneratoren"
   },
   "catalog.tool-chat": {
     "title": "Chat",
@@ -16,13 +200,43 @@
   },
   "catalog.tool-imagine": {
     "title": "KI-Bild erstellen",
-    "subtitle": "Bilder mit KI erstellen & bearbeiten",
-    "path": "/bild-editor"
+    "subtitle": "Bilder mit KI im Chat erstellen & bearbeiten",
+    "path": "/chat"
+  },
+  "catalog.tool-ki-schnitt": {
+    "title": "KI-Schnitt",
+    "subtitle": "Aus Rohvideos einen fertigen Clip schneiden lassen",
+    "path": "/studio/ki-schnitt"
+  },
+  "catalog.tool-marktplatz": {
+    "title": "Marktplatz",
+    "subtitle": "Agents, Rezepte, Vorlagen und Sticker entdecken",
+    "path": "/marktplatz"
+  },
+  "catalog.tool-mediathek": {
+    "title": "Mediathek",
+    "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios",
+    "path": "/workplace"
+  },
+  "catalog.tool-meetings": {
+    "title": "Meetings",
+    "subtitle": "Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen",
+    "path": "/meetings"
   },
   "catalog.tool-notebooks": {
     "title": "Notebooks",
     "subtitle": "Wissensmanagement & Recherche",
-    "path": "/notebooks"
+    "path": "/marktplatz?art=notebooks"
+  },
+  "catalog.tool-parteitage": {
+    "title": "Parteitage",
+    "subtitle": "Reden vom Parteitag untertiteln und schneiden",
+    "path": "/parteitage"
+  },
+  "catalog.tool-profilbild": {
+    "title": "Profilbild",
+    "subtitle": "Profilbild freistellen und Hintergrund wechseln",
+    "path": "/studio/profilbild"
   },
   "catalog.tool-projekte": {
     "title": "Projekte",
@@ -30,7 +244,7 @@
     "path": "/projekte"
   },
   "catalog.tool-reel": {
-    "title": "Reel",
+    "title": "Untertitel",
     "subtitle": "Social-Clips untertiteln",
     "path": "/studio/video"
   },
@@ -39,29 +253,49 @@
     "subtitle": "Fotos & Scans in Text umwandeln",
     "path": "/scanner"
   },
+  "catalog.tool-sites": {
+    "title": "Sites",
+    "subtitle": "Eigene Website für Kandidat*innen erstellen",
+    "path": "/sites"
+  },
+  "catalog.tool-sticker": {
+    "title": "Sticker & Hintergründe",
+    "subtitle": "Sticker und Hintergründe erstellen, teilen und entdecken",
+    "path": "/studio/sticker"
+  },
   "catalog.tool-studio": {
-    "title": "Studio",
-    "subtitle": "Sharepics, KI-Bilder & Videos",
-    "path": "/studio"
+    "title": "Workplace",
+    "subtitle": "Sharepics, Dokumente, Tabellen, Boards & Videos",
+    "path": "/workplace"
   },
   "catalog.tool-suche": {
     "title": "Websuche",
     "subtitle": "Recherche im Netz",
     "path": "/suche"
   },
-  "catalog.tool-transfer": {
-    "title": "Transfer",
-    "subtitle": "Dateien sicher übertragen",
-    "path": "/transfer"
-  },
   "catalog.tool-transkription": {
     "title": "Transkription",
     "subtitle": "Audio mit KI verschriftlichen",
     "path": "/transkription"
   },
+  "catalog.tool-uebersetzer": {
+    "title": "Übersetzer",
+    "subtitle": "Texte & Dokumente mit DeepL übersetzen",
+    "path": "/uebersetzer"
+  },
+  "catalog.tool-videoeditor": {
+    "title": "Video-Editor",
+    "subtitle": "Videos schneiden, Text & Musik",
+    "path": "/studio/videoeditor"
+  },
+  "catalog.tool-voice": {
+    "title": "Grünerator Voice",
+    "subtitle": "Anrufbeantworter, Vorlesefassung & Audiodeskription",
+    "path": "/voice"
+  },
   "catalog.tool-vorlagen": {
     "title": "Vorlagen",
-    "subtitle": "Fertige Design-Vorlagen",
+    "subtitle": "Fertige Sharepic- und Design-Vorlagen",
     "path": "/vorlagen"
   },
   "catalog.tool-zeichenzaehler": {
@@ -99,6 +333,11 @@
     "notebook": "mecklenburg-vorpommern",
     "agentSlug": "gruene-mv"
   },
+  "lv.nordrhein-westfalen": {
+    "title": "Nordrhein-Westfalen",
+    "notebook": "nordrhein-westfalen",
+    "agentSlug": "gruene-nrw"
+  },
   "lv.oesterreich": {
     "title": "Österreich",
     "notebook": "oesterreich",
@@ -109,6 +348,11 @@
     "notebook": "saarland",
     "agentSlug": "gruene-saarland"
   },
+  "lv.sachsen": {
+    "title": "Sachsen",
+    "notebook": "sachsen",
+    "agentSlug": "gruene-sachsen"
+  },
   "lv.sachsen-anhalt": {
     "title": "Sachsen-Anhalt",
     "notebook": "sachsen-anhalt",
@@ -116,7 +360,8 @@
   },
   "lv.schleswig-holstein": {
     "title": "Schleswig-Holstein",
-    "notebook": "schleswig-holstein"
+    "notebook": "schleswig-holstein",
+    "agentSlug": "gruene-schleswig-holstein"
   },
   "lv.thueringen": {
     "title": "Thüringen",
@@ -124,14 +369,19 @@
     "agentSlug": "gruene-thueringen"
   },
   "menu.apps": {
-    "title": "Apps & Connect",
-    "subtitle": "Apps für deine Geräte & KI-Chat-Integration",
+    "title": "Apps",
+    "subtitle": "Der Grünerator fürs Handy",
     "path": "/apps"
   },
   "menu.grueneratoren": {
     "title": "Grüneratoren",
     "subtitle": "Deine KI-Grüneratoren",
-    "path": "/agentura"
+    "path": "/grueneratoren"
+  },
+  "menu.meetings": {
+    "title": "Meetings",
+    "subtitle": "Gespräche aufnehmen und nachlesen",
+    "path": "/meetings"
   },
   "menu.sites": {
     "title": "Sites",
@@ -139,60 +389,56 @@
     "path": "/sites"
   },
   "menu.startseite": {
-    "title": "Workplace",
-    "subtitle": "Erstellen, Dokumente & Medien",
-    "path": "/"
+    "title": "Chat",
+    "subtitle": "Mit dem Grünerator chatten"
   },
   "menu.support": {
     "title": "Support",
     "path": "/support"
   },
-  "workplace.agents": {
-    "title": "Agentura",
-    "subtitle": "Grüneratoren & Rezepte",
-    "path": "/agentura"
+  "menu.workplace": {
+    "title": "Start",
+    "subtitle": "Begrüßung, Zuletzt & dein Office"
+  },
+  "workplace-create.import": {
+    "title": "Datei importieren …"
+  },
+  "workplace-create.whiteboard": {
+    "title": "Whiteboard"
+  },
+  "workplace-create.wissen": {
+    "title": "Notebook"
   },
   "workplace.boards": {
     "title": "Leeres Board",
     "subtitle": "Leeres Kanban-Board"
   },
   "workplace.canvas": {
-    "title": "Studio",
-    "subtitle": "KI-Bilder, Sharepics & Reels",
-    "path": "/studio"
+    "title": "Workplace",
+    "subtitle": "Designs, Dokumente, Boards & Videos",
+    "path": "/workplace"
   },
   "workplace.canvas-ki": {
-    "title": "KI-Bilder",
-    "subtitle": "Erstellen & bearbeiten",
-    "path": "/bild-editor"
-  },
-  "workplace.canvas-sharepics": {
-    "title": "Sharepics",
-    "subtitle": "Grafiken gestalten",
-    "path": "/studio/templates"
-  },
-  "workplace.canvas-vorlagen": {
-    "title": "Vorlagen",
-    "subtitle": "Design-Vorlagen",
-    "path": "/vorlagen"
+    "title": "Neues Sharepic",
+    "subtitle": "Mit Vorlage oder leerer Seite starten",
+    "path": "/studio/sharepic/neu"
   },
   "workplace.docs": {
     "title": "Leeres Dokument",
     "subtitle": "Leeres Textdokument"
   },
+  "workplace.marktplatz": {
+    "title": "Marktplatz",
+    "subtitle": "Agents, Rezepte & Vorlagen entdecken",
+    "path": "/marktplatz"
+  },
   "workplace.mcp": {
-    "title": "MCP",
-    "subtitle": "ChatGPT & Co verbinden",
-    "path": "/apps"
+    "title": "MCP-Server",
+    "subtitle": "ChatGPT & Co verbinden"
   },
   "workplace.newsletter": {
     "title": "Newsletter",
     "subtitle": "Updates abonnieren"
-  },
-  "workplace.office": {
-    "title": "Office",
-    "subtitle": "Dokumente, Boards, Tabellen & Slides",
-    "path": "/office"
   },
   "workplace.presentations": {
     "title": "Leere Präsentation",
@@ -204,8 +450,8 @@
     "path": "/projekte"
   },
   "workplace.reels-untertitel": {
-    "title": "Reels",
-    "subtitle": "Untertitel für Clips",
+    "title": "Auto-Untertitel",
+    "subtitle": "Videos automatisch untertiteln",
     "path": "/studio/video"
   },
   "workplace.scanner": {
@@ -217,10 +463,30 @@
     "title": "Leere Tabelle",
     "subtitle": "Leere Kalkulationstabelle"
   },
+  "workplace.sites": {
+    "title": "Sites",
+    "subtitle": "Website für deine Kandidatur",
+    "path": "/sites"
+  },
+  "workplace.studio-videoeditor": {
+    "title": "Video-Editor",
+    "subtitle": "Reels mit Schnitt, Text & Musik",
+    "path": "/studio/videoeditor"
+  },
   "workplace.transkription": {
     "title": "Transkription",
     "subtitle": "Audio zu Text",
     "path": "/transkription"
+  },
+  "workplace.transparenz": {
+    "title": "Transparenz",
+    "subtitle": "Verbrauch & CO₂ des Grünerators",
+    "path": "/transparenz"
+  },
+  "workplace.uebersetzer": {
+    "title": "Übersetzer",
+    "subtitle": "Texte & Dokumente übersetzen",
+    "path": "/uebersetzer"
   },
   "workplace.vorlagen": {
     "title": "Vorlagen",
@@ -231,9 +497,14 @@
     "subtitle": "Mehr Werkzeuge"
   },
   "workplace.wissen": {
-    "title": "Wissen",
-    "subtitle": "Recherche & Notebooks",
-    "path": "/wissen"
+    "title": "Notebooks",
+    "subtitle": "Programme & Beschlüsse befragen",
+    "path": "/marktplatz?art=notebooks"
+  },
+  "workplace.wrapped": {
+    "title": "Grünerator Wrapped",
+    "subtitle": "Dein Jahr 2026 und das der Landesverbände",
+    "path": "/wrapped"
   },
   "workplace.zeichenzaehler": {
     "title": "Zeichenzähler",

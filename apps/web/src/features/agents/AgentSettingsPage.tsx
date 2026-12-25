@@ -1,10 +1,9 @@
+import { recurrenceToSchedule, hydrateFormState } from '@gruenerator/shared/grueneratoren';
 import { useParams } from 'react-router-dom';
 
 import { useRecurringTasks } from '../recurring-tasks/api';
-import { recurrenceToSchedule } from '../recurring-tasks/scheduleState';
 
 import AgentEditor from './AgentEditor';
-import { hydrateFormState } from './agentFormState';
 import { useUserAgent } from './api';
 
 import PageContainer from '@/components/common/PageContainer';
@@ -21,7 +20,7 @@ function AgentSettingsPage() {
   const { data: agent, isLoading } = useUserAgent(identifier);
   const { data: recurringTasks = [], isLoading: tasksLoading } = useRecurringTasks();
 
-  useDocumentTitle(agent ? `${agent.title} bearbeiten` : 'Grünerator-Agent bearbeiten');
+  useDocumentTitle(agent ? `${agent.title} bearbeiten` : 'Agent bearbeiten');
 
   // Only the agent gates the editor render — the recurring-task lookup must not
   // block editing a plain agent.
@@ -35,12 +34,12 @@ function AgentSettingsPage() {
   if (!agent) {
     return (
       <PageContainer maxWidth="md">
-        <p>Grünerator-Agent nicht gefunden.</p>
+        <p>Agent nicht gefunden.</p>
       </PageContainer>
     );
   }
 
-  // A recurring agent has exactly one task (the builder creates them 1:1); take
+  // Old recurring agents have one task each (the former builder created them 1:1); take
   // the first match. Undefined while the list is still loading.
   const task = tasksLoading
     ? undefined
@@ -51,11 +50,11 @@ function AgentSettingsPage() {
       // Remount on identifier change, and once the task list resolves, so the
       // schedule seeds without blocking the editor on that fetch.
       key={`${agent.identifier}:${tasksLoading ? 'pending' : 'ready'}`}
-      mode="edit"
       identifier={agent.identifier}
       initialState={hydrateFormState(agent)}
       initialSchedule={task ? recurrenceToSchedule(task) : null}
       recurringTaskId={task?.id}
+      agent={agent}
     />
   );
 }

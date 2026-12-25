@@ -1,22 +1,24 @@
+import { dedupeBoardEntries, removeBoardEntry, replaceBoardEntry } from '@gruenerator/shared/utils';
 import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 
 import { FIELD_IDS } from '../types';
-import {
-  DEFAULT_FIELDS,
-  DEFAULT_KANBAN_VIEW,
-  DEFAULT_ROWS,
-  DONE_STATUS_ID,
-  TODO_STATUS_ID,
-} from '../utils/boardDefaults';
-import { computeNextDueDate, isRecurrencePattern } from '../utils/recurrence';
+import { DEFAULT_FIELDS, DEFAULT_KANBAN_VIEW, DEFAULT_ROWS } from '../utils/boardDefaults';
+import { getDoneStatusId, nextOccurrence, reopenStatusId, withStatus } from '../utils/taskDone';
 
 import type { Field, Row, BoardView, CellValue } from '../types';
 import type * as Y from 'yjs';
 
-/** A recurring card spawned when its predecessor was moved to "done". */
+/** A recurring card spawned when its predecessor was completed. */
 export interface RecurringSpawn {
   rowId: string;
   dueDate: string;
+}
+
+/** Outcome of setRowStatus/setRowDone, for activity logging. */
+export interface StatusChange {
+  spawned: RecurringSpawn[];
+  completed: boolean;
+  reopened: boolean;
 }
 
 interface BoardState {
@@ -34,10 +36,19 @@ export interface BoardInitialStructure {
 export const useBoardState = (
   ydoc: Y.Doc,
   isSynced: boolean,
-  initialStructure?: BoardInitialStructure | null
+  initialStructure?: BoardInitialStructure | null,
+  isLocked = false
 ) => {
   const [state, setState] = useState<BoardState>({ fields: [], rows: [], views: [] });
   const initializedRef = useRef(false);
+  // Ref (not a callback dep) so a durable collab authError can gate every
+  // mutator below without changing their identity — memoized children
+  // (PlannerKanban, BoardTableView, ...) keep stable callback props. Synced
+  // via effect rather than during render (react-hooks/refs).
+  const isLockedRef = useRef(isLocked);
+  useEffect(() => {
+    isLockedRef.current = isLocked;
+  }, [isLocked]);
 
   const yFields = useMemo(() => ydoc.getArray<Field>('fields'), [ydoc]);
   const yRows = useMemo(() => ydoc.getArray<Row>('rows'), [ydoc]);
@@ -60,8 +71,9 @@ export const useBoardState = (
 
     const syncState = () => {
       setState({
-        fields: yFields.toJSON() as Field[],
-        rows: yRows.toJSON() as Row[],
+        // One entry per id: a concurrent replace of the same row leaves two (#6681).
+        fields: dedupeBoardEntries(yFields.toJSON() as Field[]),
+        rows: dedupeBoardEntries(yRows.toJSON() as Row[]),
         views: yViews.toJSON() as BoardView[],
       });
     };
@@ -83,6 +95,7 @@ export const useBoardState = (
 
   const addRow = useCallback(
     (row: Row) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
         yRows.push([row]);
       });
@@ -92,13 +105,10 @@ export const useBoardState = (
 
   const updateRow = useCallback(
     (rowId: string, updates: Partial<Row>) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const rows = yRows.toJSON() as Row[];
-        const index = rows.findIndex((r) => r.id === rowId);
-        if (index !== -1) {
-          yRows.delete(index, 1);
-          yRows.insert(index, [{ ...rows[index], ...updates }]);
-        }
+        const row = (yRows.toJSON() as Row[]).find((r) => r.id === rowId);
+        if (row) replaceBoardEntry(yRows, rowId, { ...row, ...updates });
       });
     },
     [ydoc, yRows]
@@ -106,13 +116,11 @@ export const useBoardState = (
 
   const updateRowCell = useCallback(
     (rowId: string, fieldId: string, value: CellValue) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const rows = yRows.toJSON() as Row[];
-        const index = rows.findIndex((r) => r.id === rowId);
-        if (index !== -1) {
-          const row = rows[index];
-          yRows.delete(index, 1);
-          yRows.insert(index, [{ ...row, cells: { ...row.cells, [fieldId]: value } }]);
+        const row = (yRows.toJSON() as Row[]).find((r) => r.id === rowId);
+        if (row) {
+          replaceBoardEntry(yRows, rowId, { ...row, cells: { ...row.cells, [fieldId]: value } });
         }
       });
     },
@@ -121,10 +129,9 @@ export const useBoardState = (
 
   const deleteRow = useCallback(
     (rowId: string) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const rows = yRows.toJSON() as Row[];
-        const index = rows.findIndex((r) => r.id === rowId);
-        if (index !== -1) yRows.delete(index, 1);
+        removeBoardEntry(yRows, rowId);
       });
     },
     [ydoc, yRows]
@@ -138,6 +145,7 @@ export const useBoardState = (
    */
   const duplicateRow = useCallback(
     (rowId: string, createdBy: string): string | null => {
+      if (isLockedRef.current) return null;
       let newId: string | null = null;
       ydoc.transact(() => {
         const rows = yRows.toJSON() as Row[];
@@ -179,14 +187,21 @@ export const useBoardState = (
    */
   const onDragReorder = useCallback(
     (newRows: Row[], groupByFieldId: string): RecurringSpawn[] => {
+      if (isLockedRef.current) return [];
       const spawned: RecurringSpawn[] = [];
 
       ydoc.transact(() => {
-        const oldRows = yRows.toJSON() as Row[];
+        // Without duplicates (#6681): the full rewrite below then drops them for good.
+        const oldRows = dedupeBoardEntries(yRows.toJSON() as Row[]);
         const oldById = new Map(oldRows.map((r) => [r.id, r]));
         // Only ids that actually exist in the doc — a stray/new id would desync the
         // slot-refill below (fewer slots than newRows entries).
         const subsetIds = new Set(newRows.filter((r) => oldById.has(r.id)).map((r) => r.id));
+
+        // Moves into/out of the done column go through withStatus so the card
+        // remembers its previous column (the "wieder öffnen" target).
+        const fields = yFields.toJSON() as Field[];
+        const doneId = groupByFieldId === FIELD_IDS.STATUS ? getDoneStatusId(fields) : null;
 
         // Refill the dragged slots in their new order; leave every other row in place.
         let ptr = 0;
@@ -198,43 +213,25 @@ export const useBoardState = (
           const current = oldById.get(next.id) ?? next;
           const newGroup = next.cells[groupByFieldId];
           if (current.cells[groupByFieldId] === newGroup) return current;
+          if (groupByFieldId === FIELD_IDS.STATUS && typeof newGroup === 'string') {
+            return withStatus(current, newGroup, doneId);
+          }
           return { ...current, cells: { ...current.cells, [groupByFieldId]: newGroup } };
         });
 
-        // Recurring cards that just entered "done" spawn the next occurrence in todo.
+        // Recurring cards that just entered "done" spawn the next occurrence.
         const clones: Row[] = [];
-        for (const newRow of newRows) {
-          const old = oldById.get(newRow.id);
-          if (!old) continue;
-          const oldGroup = old.cells[groupByFieldId];
-          const newGroup = newRow.cells[groupByFieldId];
-          if (oldGroup === newGroup) continue;
-
-          const recurrence = old.cells[FIELD_IDS.RECURRENCE];
-          if (
-            groupByFieldId === FIELD_IDS.STATUS &&
-            newGroup === DONE_STATUS_ID &&
-            oldGroup !== DONE_STATUS_ID &&
-            isRecurrencePattern(recurrence)
-          ) {
-            const dueDate = computeNextDueDate(old.cells[FIELD_IDS.DUE_DATE], recurrence);
-            const newId = `row-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-            clones.push({
-              id: newId,
-              cells: {
-                ...old.cells,
-                [FIELD_IDS.STATUS]: TODO_STATUS_ID,
-                [FIELD_IDS.DUE_DATE]: dueDate,
-                ...(FIELD_IDS.COMMENTS in old.cells ? { [FIELD_IDS.COMMENTS]: '[]' } : {}),
-              },
-              createdBy: old.createdBy,
-              createdAt: new Date().toISOString(),
-              ...(old.icon ? { icon: old.icon } : {}),
-              ...(old.coverColor ? { coverColor: old.coverColor } : {}),
-              ...(old.coverImageUrl ? { coverImageUrl: old.coverImageUrl } : {}),
-              // archivedAt intentionally omitted (the new occurrence is active).
-            });
-            spawned.push({ rowId: newId, dueDate });
+        if (doneId) {
+          for (const newRow of newRows) {
+            const old = oldById.get(newRow.id);
+            if (!old) continue;
+            const oldGroup = old.cells[groupByFieldId];
+            const newGroup = newRow.cells[groupByFieldId];
+            if (newGroup !== doneId || oldGroup === doneId) continue;
+            const next = nextOccurrence(old, fields, doneId);
+            if (!next) continue;
+            clones.push(next.row);
+            spawned.push({ rowId: next.row.id, dueDate: next.dueDate });
           }
         }
 
@@ -242,7 +239,7 @@ export const useBoardState = (
 
         // Skip the rewrite when nothing moved (only order + group cell can change here).
         const unchanged =
-          finalRows.length === oldRows.length &&
+          finalRows.length === yRows.length &&
           finalRows.every(
             (r, i) =>
               r.id === oldRows[i].id && r.cells[groupByFieldId] === oldRows[i].cells[groupByFieldId]
@@ -255,13 +252,64 @@ export const useBoardState = (
 
       return spawned;
     },
-    [ydoc, yRows]
+    [ydoc, yRows, yFields]
+  );
+
+  /**
+   * The one door for a card's status change outside a drag (detail panel, list
+   * drag, "Karte verschieben"): keeps the done bookkeeping in one place —
+   * statusBeforeDone and the recurring follow-up. Returns null when nothing
+   * changed, else what happened so the caller can log it.
+   */
+  const setRowStatus = useCallback(
+    (rowId: string, statusId: string): StatusChange | null => {
+      if (isLockedRef.current) return null;
+      let change: StatusChange | null = null;
+      ydoc.transact(() => {
+        const fields = yFields.toJSON() as Field[];
+        const doneId = getDoneStatusId(fields);
+        const row = (yRows.toJSON() as Row[]).find((r) => r.id === rowId);
+        if (!row) return;
+        const prev = row.cells[FIELD_IDS.STATUS];
+        if (prev === statusId) return;
+        replaceBoardEntry(yRows, rowId, withStatus(row, statusId, doneId));
+        const completed = !!doneId && statusId === doneId;
+        const spawned: RecurringSpawn[] = [];
+        const next = completed && doneId ? nextOccurrence(row, fields, doneId) : null;
+        if (next) {
+          yRows.push([next.row]);
+          spawned.push({ rowId: next.row.id, dueDate: next.dueDate });
+        }
+        change = { spawned, completed, reopened: !!doneId && prev === doneId };
+      });
+      return change;
+    },
+    [ydoc, yRows, yFields]
+  );
+
+  /**
+   * Check a card off (move it to the done column) or reopen it (back to the column
+   * it came from). Null when nothing changed (no done column, already in that
+   * state, locked).
+   */
+  const setRowDone = useCallback(
+    (rowId: string, done: boolean): StatusChange | null => {
+      const fields = yFields.toJSON() as Field[];
+      const doneId = getDoneStatusId(fields);
+      const row = (yRows.toJSON() as Row[]).find((r) => r.id === rowId);
+      if (!doneId || !row) return null;
+      if ((row.cells[FIELD_IDS.STATUS] === doneId) === done) return null;
+      const target = done ? doneId : reopenStatusId(row, fields, doneId);
+      return target ? setRowStatus(rowId, target) : null;
+    },
+    [yRows, yFields, setRowStatus]
   );
 
   // --- Field CRUD ---
 
   const addField = useCallback(
     (field: Field) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
         yFields.push([field]);
       });
@@ -271,13 +319,10 @@ export const useBoardState = (
 
   const updateField = useCallback(
     (fieldId: string, updates: Partial<Field>) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const fields = yFields.toJSON() as Field[];
-        const index = fields.findIndex((f) => f.id === fieldId);
-        if (index !== -1) {
-          yFields.delete(index, 1);
-          yFields.insert(index, [{ ...fields[index], ...updates }]);
-        }
+        const field = (yFields.toJSON() as Field[]).find((f) => f.id === fieldId);
+        if (field) replaceBoardEntry(yFields, fieldId, { ...field, ...updates });
       });
     },
     [ydoc, yFields]
@@ -285,10 +330,9 @@ export const useBoardState = (
 
   const removeField = useCallback(
     (fieldId: string) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
-        const fields = yFields.toJSON() as Field[];
-        const index = fields.findIndex((f) => f.id === fieldId);
-        if (index !== -1) yFields.delete(index, 1);
+        removeBoardEntry(yFields, fieldId);
       });
     },
     [ydoc, yFields]
@@ -298,6 +342,7 @@ export const useBoardState = (
 
   const addView = useCallback(
     (view: BoardView) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
         yViews.push([view]);
       });
@@ -307,6 +352,7 @@ export const useBoardState = (
 
   const updateView = useCallback(
     (viewId: string, updates: Partial<BoardView>) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
         const views = yViews.toJSON() as BoardView[];
         const index = views.findIndex((v) => v.id === viewId);
@@ -321,6 +367,7 @@ export const useBoardState = (
 
   const removeView = useCallback(
     (viewId: string) => {
+      if (isLockedRef.current) return;
       ydoc.transact(() => {
         const views = yViews.toJSON() as BoardView[];
         const index = views.findIndex((v) => v.id === viewId);
@@ -340,6 +387,8 @@ export const useBoardState = (
     deleteRow,
     duplicateRow,
     onDragReorder,
+    setRowStatus,
+    setRowDone,
     addField,
     updateField,
     removeField,

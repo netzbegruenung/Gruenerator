@@ -1,4 +1,4 @@
-// Single source for the docs' presentation layer: the startpage grid,
+// Single source for the docs' presentation layer: the startpage lists,
 // the navbar and the footer are all built from this file. Every link here
 // ends up in a rendered page, so `onBrokenLinks: 'throw'` turns a stale
 // entry into a build failure — keep ids matching the docs/ folder names
@@ -9,138 +9,76 @@ export type DocSection = {
   /** Matches the folder name under docs/. */
   id: string;
   label: string;
-  icon: string;
   description: string;
-  /** The page a startpage card and the category redirect land on. */
+  /** The page a startpage entry and the category redirect land on. */
   intro: string;
   /** Matches a key in sidebars.ts. */
   sidebarId: string;
-  /** 'direct' = own navbar entry, 'more' = inside the "Mehr" dropdown. */
-  navbar: 'direct' | 'more';
-  topPages: { label: string; to: string }[];
+  /**
+   * Position among the navbar entries, lowest first. Entries without
+   * one keep their array order behind those that have one.
+   *
+   * Separate from the array order on purpose: this list also drives the
+   * startpage and the footer, where the reading order is a different
+   * question from what belongs leftmost in the header.
+   */
+  navbarOrder?: number;
+  /**
+   * Shortcuts into the section, listed under its name in the startpage
+   * directory. The footer's "Verstehen" column also takes Basics' list.
+   * Labels match the pages' sidebar_label where one exists.
+   */
+  topPages?: { label: string; to: string }[];
 };
 
 export const SECTIONS: DocSection[] = [
   {
-    id: 'ueber-den-gruenerator',
+    id: 'basics',
     label: 'Über den Grünerator',
-    icon: '🎯',
     description: 'Was der Grünerator ist, welche Werkzeuge es gibt und worauf er aufbaut.',
-    intro: '/docs/ueber-den-gruenerator/intro',
-    sidebarId: 'ueberSidebar',
-    navbar: 'more',
+    intro: '/docs/basics/intro',
+    sidebarId: 'basicsSidebar',
+    navbarOrder: 2,
     topPages: [
-      { label: 'Einführung', to: '/docs/ueber-den-gruenerator/intro' },
-      { label: 'Alle Werkzeuge', to: '/docs/ueber-den-gruenerator/tools' },
-      {
-        label: 'Wie nachhaltig ist der Grünerator?',
-        to: '/docs/ueber-den-gruenerator/nachhaltigkeit',
-      },
-      { label: 'Deine Daten im Grünerator', to: '/docs/ueber-den-gruenerator/notebook' },
-      { label: 'Barrierefreiheit', to: '/docs/ueber-den-gruenerator/barrierefreiheit' },
+      { label: 'Einführung', to: '/docs/basics/intro' },
+      { label: 'Nachhaltigkeit', to: '/docs/basics/nachhaltigkeit' },
+      { label: 'Barrierefreiheit', to: '/docs/basics/barrierefreiheit' },
     ],
   },
   {
-    id: 'chat',
-    label: 'Chat',
-    icon: '✨',
+    id: 'guides',
+    label: 'Guides',
     description:
-      'Im Gespräch arbeiten: fragen, recherchieren, Dateien mitgeben, Inhalte erstellen.',
-    intro: '/docs/chat/ki-chat',
-    sidebarId: 'chatSidebar',
-    navbar: 'direct',
+      'Kurze Schritt-für-Schritt-Anleitungen für einzelne Aufgaben — sortiert nach dem, was du erledigen willst.',
+    intro: '/docs/guides',
+    sidebarId: 'guidesSidebar',
+    navbarOrder: 1,
     topPages: [
-      { label: 'Was kann ich fragen?', to: '/docs/chat/was-kann-ich-fragen' },
-      { label: 'KI-Modelle', to: '/docs/chat/ki-modelle' },
-      { label: 'Dateien hinzufügen', to: '/docs/chat/dateien-hinzufuegen' },
-    ],
-  },
-  {
-    id: 'office',
-    label: 'Office',
-    icon: '📄',
-    description: 'Dokumente, Tabellen, Präsentationen und Boards — gemeinsam schreiben und planen.',
-    intro: '/docs/office/intro',
-    sidebarId: 'officeSidebar',
-    navbar: 'direct',
-    topPages: [
-      { label: 'Überblick', to: '/docs/office/intro' },
-      { label: 'Tabellen', to: '/docs/office/tabellen' },
-      { label: 'Boards', to: '/docs/office/boards' },
-    ],
-  },
-  {
-    id: 'wissen',
-    label: 'Wissen',
-    icon: '📚',
-    description: 'Eigene Notebooks anlegen und die Inhalte der Landesverbände nutzen.',
-    intro: '/docs/wissen/eigenes-notebook-erstellen',
-    sidebarId: 'wissenSidebar',
-    navbar: 'direct',
-    topPages: [
-      { label: 'Eigenes Notebook erstellen', to: '/docs/wissen/eigenes-notebook-erstellen' },
-      { label: 'Landesverbände', to: '/docs/wissen/landesverbaende' },
-      { label: 'Inhaltsdatenbank', to: '/docs/wissen/inhaltsdatenbank' },
-    ],
-  },
-  {
-    id: 'grueneratoren',
-    label: 'Grüneratoren',
-    icon: '🕵️',
-    description: 'Die Agentura: fertige Grüneratoren nutzen und eigene bauen.',
-    intro: '/docs/grueneratoren/agentura',
-    sidebarId: 'grueneratorenSidebar',
-    navbar: 'direct',
-    topPages: [
-      { label: 'Agentura', to: '/docs/grueneratoren/agentura' },
+      { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
       {
-        label: 'Eigene Grüneratoren erstellen',
-        to: '/docs/grueneratoren/eigene-agentinnen-erstellen',
+        label: 'Texte im Chat schreiben',
+        to: '/docs/guides/chat/texte-im-chat-schreiben',
       },
+      { label: 'Video untertiteln', to: '/docs/guides/bilder-videos/video-untertiteln' },
+      { label: 'Projekt erstellen', to: '/docs/guides/projekte/projekt-erstellen' },
+      { label: 'Grüne Wolke einbinden', to: '/docs/guides/verbinden/gruene-wolke-einbinden' },
     ],
   },
   {
-    id: 'konto',
-    label: 'Konto & Projekte',
-    icon: '👤',
-    description: 'Projekte, Einstellungen und die Anbindung der Grünen Wolke.',
-    intro: '/docs/konto/projekte',
-    sidebarId: 'kontoSidebar',
-    navbar: 'more',
-    topPages: [
-      { label: 'Projekte', to: '/docs/konto/projekte' },
-      { label: 'Einstellungen', to: '/docs/konto/einstellungen' },
-      { label: 'Grüne Wolke', to: '/docs/konto/gruene-wolke' },
-    ],
-  },
-  {
-    id: 'integrationen',
-    label: 'Integrationen',
-    icon: '🔌',
-    description: 'Den Grünerator mit anderen Diensten verbinden — in beide Richtungen.',
-    intro: '/docs/integrationen/konnektoren',
-    sidebarId: 'integrationenSidebar',
-    navbar: 'more',
-    topPages: [
-      { label: 'Konnektoren', to: '/docs/integrationen/konnektoren' },
-      { label: 'KI-Chat einrichten', to: '/docs/integrationen/ki-chat-einrichten' },
-      { label: 'Was kann der MCP-Server?', to: '/docs/integrationen/mcp-was-kann-ich-fragen' },
-      { label: 'Grünerator für Chrome', to: '/docs/integrationen/chrome-erweiterung' },
-    ],
-  },
-  {
-    id: 'grundlagen',
-    label: 'Grundlagen',
-    icon: '🧠',
+    id: 'sonstiges',
+    label: 'Sonstiges',
     description:
-      'Wie KI-Sprachmodelle funktionieren, wo ihre Grenzen liegen, wie man kennzeichnet.',
-    intro: '/docs/grundlagen/wie-llms-funktionieren',
-    sidebarId: 'grundlagenSidebar',
-    navbar: 'direct',
+      'Einstellungen, deine Daten und wie Sprachmodelle funktionieren, wo ihre Grenzen liegen und wie du KI-Inhalte kennzeichnest.',
+    intro: '/docs/sonstiges/einstellungen',
+    sidebarId: 'sonstigesSidebar',
     topPages: [
-      { label: 'Wie LLMs funktionieren', to: '/docs/grundlagen/wie-llms-funktionieren' },
-      { label: 'Risiken & Gefahren', to: '/docs/grundlagen/risiken-und-gefahren-von-llms' },
-      { label: 'Kennzeichnungs-Guide', to: '/docs/grundlagen/Kennzeichnungs-Guide' },
+      { label: 'Einstellungen', to: '/docs/sonstiges/einstellungen' },
+      { label: 'Inhaltsdatenbank', to: '/docs/sonstiges/inhaltsdatenbank' },
+      { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
+      { label: 'Sprachmodelle', to: '/docs/sonstiges/wie-llms-funktionieren' },
+      { label: 'Risiken', to: '/docs/sonstiges/risiken-und-gefahren-von-llms' },
+      { label: 'Kennzeichnung', to: '/docs/sonstiges/Kennzeichnungs-Guide' },
+      { label: 'Wie diese Doku entsteht', to: '/docs/sonstiges/wie-diese-doku-entsteht' },
     ],
   },
 ];
@@ -149,40 +87,53 @@ export type QuickTask = { label: string; description: string; to: string };
 
 export const QUICK_TASKS: QuickTask[] = [
   {
-    label: 'Fragen stellen & Texte schreiben',
+    label: 'Texte im Chat schreiben',
     description: 'Anträge, Reden und Pressemitteilungen direkt im Chat entwerfen.',
-    to: '/docs/chat/was-kann-ich-fragen',
-  },
-  {
-    label: 'Social-Media-Post mit Sharepic',
-    description: 'Text und Bild für Instagram & Co. in einem Schritt erstellen.',
-    to: '/docs/chat/social-media-post',
+    to: '/docs/guides/chat/texte-im-chat-schreiben',
   },
   {
     label: 'Gemeinsam an einem Dokument arbeiten',
     description: 'Texte in Echtzeit zu mehreren schreiben, teilen und versionieren.',
-    to: '/docs/office/dokumente',
+    to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
   },
   {
     label: 'Eine Präsentation bauen',
     description: 'Folien anlegen, gestalten und als PDF oder PPTX exportieren.',
-    to: '/docs/office/praesentationen',
+    to: '/docs/guides/texte-dokumente/praesentation-erstellen',
+  },
+  {
+    label: 'Für deinen Landesverband einrichten',
+    description: 'Einmal die Rolle hinterlegen — danach kennt der Grünerator euren Stil.',
+    to: '/docs/guides/einrichten/landesverband-einrichten',
   },
   {
     label: 'Eigenes Wissen anlegen',
     description: 'Ein Notebook mit euren Dokumenten und Webseiten füttern.',
-    to: '/docs/wissen/eigenes-notebook-erstellen',
+    to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
   },
   {
     label: 'Mit anderen Tools verbinden',
     description: 'Konnektoren einrichten — vom Kalender bis zur Grünen Wolke.',
-    to: '/docs/integrationen/konnektoren',
+    to: '/docs/guides/verbinden/konnektoren-einrichten',
   },
+];
+
+// The chips under the startpage search: what people look for most.
+export const SEARCH_SHORTCUTS: { label: string; to: string }[] = [
+  { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
+  { label: 'Notebook anlegen', to: '/docs/guides/notebooks/eigenes-notebook-erstellen' },
+  {
+    label: 'Antrag schreiben',
+    to: '/docs/guides/chat/texte-im-chat-schreiben#antrag-für-den-gemeinderat-schreiben',
+  },
+  { label: 'Landesverband', to: '/docs/guides/einrichten/landesverband-einrichten' },
+  { label: 'KI-Modelle', to: '/docs/basics/gruenerator-pro-eu' },
+  { label: 'Deine Daten', to: '/docs/sonstiges/notebook' },
 ];
 
 // Small utilities that don't fit the section grid.
 export const EXTRA_LINKS = {
   webinare: { label: 'Webinare', to: '/docs/webinare' },
-  archiv: { label: 'Archiv', to: '/docs/category/newsletter' },
+  archiv: { label: 'Archiv', to: '/docs/category/archiv' },
   bildnachweise: { label: 'Bildnachweise', to: '/docs/bildnachweise' },
 } as const;

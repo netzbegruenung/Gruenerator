@@ -67,6 +67,38 @@ describe('ARTEFAKTE-Block im fertigen Systemprompt', () => {
     expect(prompt).toContain('Bild „Windrad im Sonnenuntergang" — in diesem Turn erstellt');
   });
 
+  it('verbietet auch die Gegenrichtung: kein behaupteter oder angekündigter Edit ohne Werkzeug', async () => {
+    // Live 15.09.2026: „Ich habe die Bullet Points in Variante 3 eingefügt" —
+    // kein Sharepic-Werkzeug lief. Der Block verbot bis dahin nur das Leugnen.
+    const prompt = await buildSystemMessage(
+      state({ threadArtifacts: [{ kind: 'sharepic', ref: null, label: null }] })
+    );
+    expect(prompt).toContain(
+      'Behaupte NIEMALS, eine Aktion oder ein Artefakt sei in diesem Turn erledigt'
+    );
+    expect(prompt).toContain('kündige nichts für „gleich" an');
+    // Live: „als visuelle Karte über oder unter meiner Antwort … von dort speichern".
+    expect(prompt).toContain('Die Oberfläche siehst du NICHT');
+    // …und der eine Hinweis, der stimmt: die Änderung direkt schreiben.
+    expect(prompt).toContain('dass sie greift, wenn die Änderung direkt am Feld genannt wird');
+    // Live 11.10.2026: der Hinweis las sich als Zusage für den Turn selbst.
+    expect(prompt).toContain('Hat in diesem Turn kein Werkzeug ein Sharepic geändert');
+    expect(prompt).toContain('„Headline kürzer" oder „anderes Foto"');
+    expect(prompt).not.toContain('Variante 2');
+  });
+
+  it('empfiehlt nur Formulierungen, die tatsächlich als Sharepic-Änderung geroutet werden', async () => {
+    // „Variante 2: Foto raus" stand hier und lief an beiden Weichen vorbei.
+    const { isSharepicEditInstruction } =
+      await import('../../../../routes/chat/services/sharepicEditHeuristics.js');
+    const { isSharepicRefinement } =
+      await import('../../../../routes/chat/services/sharepicVariantHelpers.js');
+    for (const example of ['Headline kürzer', 'anderes Foto']) {
+      expect(isSharepicEditInstruction(example)).toBe(true);
+      expect(isSharepicRefinement(example)).toBe(true);
+    }
+  });
+
   it('schweigt auf einem Thread ohne Artefakte', async () => {
     // Der Block kostet Kontext. Ein Wissens-Turn darf ihn nicht sehen.
     expect(await buildSystemMessage(state())).not.toContain('ARTEFAKTE IN DIESEM GESPRÄCH');

@@ -1,21 +1,21 @@
+import { loadCanvasConfig } from '@ggraphic/editor/config';
+import { measureTextWidthWithFont } from '@ggraphic/editor/text';
 import { describe, it, expect, beforeAll } from 'vitest';
 
 import { getBrandTheme } from '../../brand/theme';
-import { loadCanvasConfig } from '../configLoader';
+import { INFO_AT_CONFIG, calculateInfoAtLayout } from '../../utils/infoAtLayout';
+import { OVERLAY_AT_CONFIG, calculateOverlayAtLayout } from '../../utils/overlayAtLayout';
 import { getTemplatesForLocale } from '../../utils/templateRegistry';
 import { ZITAT_AT_CONFIG, calculateZitatAtLayout } from '../../utils/zitatAtLayout';
 import { ZITAT_PURE_AT_CONFIG, calculateZitatPureAtLayout } from '../../utils/zitatPureAtLayout';
-import { INFO_AT_CONFIG, calculateInfoAtLayout } from '../../utils/infoAtLayout';
-import { OVERLAY_AT_CONFIG, calculateOverlayAtLayout } from '../../utils/overlayAtLayout';
-import { measureTextWidthWithFont } from '../../utils/textUtils';
 
 const AT_IDS = [
   'zitat-at',
   'zitat-pure-at',
-  'dreizeilen-at',
   'dreizeilen-overlay-at',
   'info-at',
   'freeform-at',
+  'slider-at',
 ] as const;
 
 describe('Österreich (de-AT) canvas configs', () => {
@@ -66,6 +66,41 @@ describe('Österreich (de-AT) canvas configs', () => {
     // 'info' fuer de-DE, 'info-at' fuer de-AT. Keines taucht beim anderen auf.
     expect(at.filter((id) => id.startsWith('info'))).toEqual(['info-at']);
     expect(de.filter((id) => id.startsWith('info'))).toEqual(['info']);
+    expect(at.filter((id) => id.startsWith('slider'))).toEqual(['slider-at']);
+    expect(de.filter((id) => id.startsWith('slider'))).toEqual(['slider']);
+  });
+
+  it('Slider AT: Dunkelgrün, gelbe Pille, Gotham, Logo statt Sonnenblume', async () => {
+    const config = await loadCanvasConfig('slider-at');
+    const state = config.createInitialState({ slideVariant: 'cover', label: 'Wusstest du?' }) as {
+      colorScheme: string;
+      backgroundColor: string;
+      pillBadgeInstances: { backgroundColor: string; textColor: string; fontFamily: string }[];
+    };
+    expect(state.colorScheme).toBe('dunkelgruen');
+    expect(state.backgroundColor).toBe('#257639');
+    expect(state.pillBadgeInstances[0]).toMatchObject({
+      backgroundColor: '#FCEC00',
+      textColor: '#257639',
+      fontFamily: 'GothamNarrow-Ultra',
+    });
+
+    const ids = config.elements.map((e) => e.id);
+    expect(ids).toContain('logo');
+    expect(ids).not.toContain('sunflower');
+    const headline = config.elements.find((e) => e.id === 'headline-text') as {
+      fontFamily: string;
+      lineHeight: number;
+    };
+    expect(headline.fontFamily).toContain('GothamNarrow-Ultra');
+    expect(headline.lineHeight).toBe(0.9);
+
+    // Ein deutsches Schema im Seed (z. B. aus einem Studio-Store) faellt auf
+    // das AT-Standardschema zurueck, nicht auf Sand.
+    const foreign = config.createInitialState({ colorScheme: 'sand-tanne' }) as {
+      colorScheme: string;
+    };
+    expect(foreign.colorScheme).toBe('dunkelgruen');
   });
 
   it('Info AT setzt Introline, Infotext und gelbe Schlusszeile', async () => {
@@ -139,37 +174,51 @@ describe('Österreich (de-AT) canvas configs', () => {
     expect(breite).toBeLessThanOrEqual(INFO_AT_CONFIG.maxWidth);
   });
 
-  it('Fläche traegt kein Logo — die CI setzt sie als reine Typografie', async () => {
-    const flaeche = await loadCanvasConfig('dreizeilen-at');
-    expect(flaeche.elements.find((e) => e.id === 'logo')).toBeUndefined();
-    // Die Overlay-Variante dagegen schon, mittig in der Farbflaeche.
+  it('Dreizeilen-Overlay traegt ein Logo mittig in der Farbflaeche', async () => {
     const overlay = await loadCanvasConfig('dreizeilen-overlay-at');
     expect(overlay.elements.find((e) => e.id === 'logo')).toBeDefined();
     expect(overlay.elements.find((e) => e.id === 'overlay-box')?.type).toBe('rect');
   });
 
+  // Das Bildelement streckt auf die Box; der Server leitet die Höhe aus dem
+  // Asset ab (1410 × 1239). Eine gedrehte Ratio verzerrt nur den Editor (#4078).
+  it.each([
+    ['info-at', INFO_AT_CONFIG.logo],
+    ['dreizeilen-overlay-at', OVERLAY_AT_CONFIG.logo],
+  ])('%s: Logo-Box folgt dem Seitenverhältnis des Assets', (_id, logo) => {
+    expect(logo.height).toBe(Math.round(logo.width * (1239 / 1410)));
+  });
+
   it('Zitat auf Foto folgt der AT-Guideline, nicht der deutschen Geometrie', async () => {
     const zitat = await loadCanvasConfig('zitat-at');
 
-    // Logo rechts oben — das deutsche Zitat traegt keines.
-    const logo = zitat.elements.find((e) => e.id === 'logo');
-    expect(logo).toBeDefined();
-    expect(logo?.x).toBe(ZITAT_AT_CONFIG.canvas.width - 70 - ZITAT_AT_CONFIG.logo.width);
+    // Kein Logo auf Zitaten (CI 2026 S. 77, Gewessler-Posts).
+    expect(zitat.elements.find((e) => e.id === 'logo')).toBeUndefined();
 
-    // Gelbes Anfuehrungszeichen statt des weissen aus der DE-Konfiguration.
+    // Weisses Anfuehrungszeichen in Konturform, wie in den Posts.
     const mark = zitat.elements.find((e) => e.id === 'quote-mark');
-    expect((mark as { src?: string } | undefined)?.src).toBe('/quote-gelb.svg');
+    expect((mark as { src?: string } | undefined)?.src).toBe('/quote-white.svg');
+
+    // Der Name steht weiss, nicht gelb — die Posts schlagen hier die CI.
+    const name = zitat.elements.find((e) => e.id === 'name-text') as
+      { fill?: (state: object, layout: object) => string } | undefined;
+    expect(name?.fill?.({}, {})).toBe('#ffffff');
 
     // Zitat und Name stehen mittig.
     for (const id of ['quote-text', 'name-text']) {
       expect((zitat.elements.find((e) => e.id === id) as { align?: string }).align).toBe('center');
     }
 
-    // Ueber dem Foto liegt nichts — die AT-CI kennt keinen Verlauf, schon gar
-    // keinen gruenen. Das deutsche Zitat setzt dagegen weiterhin einen.
-    expect(zitat.elements.find((e) => e.id === 'gradient-overlay')).toBeUndefined();
+    // Nur ein leichter grauer Schleier — die AT-CI kennt keinen gruenen oder
+    // schwarzen Verlauf. Das deutsche Zitat setzt einen schwarzen Verlauf.
+    const gradient = zitat.elements.find((e) => e.id === 'gradient-overlay') as
+      { fill?: string } | undefined;
+    expect(gradient).toBeDefined();
+    expect(gradient?.fill).toContain('229, 231, 233');
     const de = await loadCanvasConfig('zitat');
-    expect(de.elements.find((e) => e.id === 'gradient-overlay')).toBeDefined();
+    const deGradient = de.elements.find((e) => e.id === 'gradient-overlay') as
+      { fill?: string } | undefined;
+    expect(deGradient?.fill).toContain('0, 0, 0');
   });
 
   it('zentriert den Zitatblock als Gruppe statt ihn am Blattboden zu verankern', () => {
@@ -249,12 +298,6 @@ describe('Österreich (de-AT) canvas configs', () => {
       ?.describeForAi(overlay.createInitialState({}))
       .textFields.map((f) => f.field);
     expect(fields).toEqual(['line1', 'accent', 'line3', 'subline']);
-
-    const flaeche = await loadCanvasConfig('dreizeilen-at');
-    const flaecheFields = flaeche.ai
-      ?.describeForAi(flaeche.createInitialState({}))
-      .textFields.map((f) => f.field);
-    expect(flaecheFields).toEqual(['line1', 'accent', 'line3']);
   });
 
   it('schrumpft das Overlay, bis jede Headline-Zeile auf eine Zeile passt', () => {
@@ -294,5 +337,27 @@ describe('Österreich (de-AT) canvas configs', () => {
       O.headline.fontStyle
     );
     expect(breite).toBeLessThanOrEqual(O.maxWidth);
+  });
+});
+
+describe('Grüne Jugend (DE / AT) canvas configs', () => {
+  beforeAll(async () => {
+    await loadCanvasConfig('freeform-gj');
+  }, 120_000);
+
+  it.each([
+    ['freeform-gj', 'de-DE'],
+    ['freeform-gj-at', 'de-AT'],
+  ] as const)('%s seeds the brand primary as its ground', async (id, locale) => {
+    const config = await loadCanvasConfig(id);
+    expect(config.id).toBe(id);
+    const state = config.createInitialState({}) as { backgroundColor: string };
+    expect(state.backgroundColor).toBe(getBrandTheme(locale, 'gruene-jugend').colors.primary);
+  });
+
+  it('offers only the blank page of its own country, next to the party one', () => {
+    expect(getTemplatesForLocale('de-DE').map((t) => t.id)).toContain('freeform-gj');
+    expect(getTemplatesForLocale('de-AT').map((t) => t.id)).toContain('freeform-gj-at');
+    expect(getTemplatesForLocale('de-DE').map((t) => t.id)).not.toContain('freeform-gj-at');
   });
 });

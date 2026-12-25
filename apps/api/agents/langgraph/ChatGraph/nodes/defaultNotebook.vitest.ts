@@ -14,23 +14,27 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 const mockExecuteDirectSearch = vi.fn();
 const mockExecuteDirectWebSearch = vi.fn();
 const mockExecuteDirectExamplesSearch = vi.fn();
-const mockExecuteResearch = vi.fn();
 
 vi.mock('../../../../routes/chat/agents/directSearch.js', () => ({
   executeDirectSearch: (...args: any[]) => mockExecuteDirectSearch(...args),
   executeDirectWebSearch: (...args: any[]) => mockExecuteDirectWebSearch(...args),
   executeDirectExamplesSearch: (...args: any[]) => mockExecuteDirectExamplesSearch(...args),
-  executeResearch: (...args: any[]) => mockExecuteResearch(...args),
 }));
 
-const mockSelectAndCrawlTopUrls = vi.fn();
+const mockCrawlAndDistill = vi.fn();
 vi.mock('../../../../services/search/CrawlingService.js', () => ({
-  selectAndCrawlTopUrls: (...args: any[]) => mockSelectAndCrawlTopUrls(...args),
+  crawlAndDistill: (...args: any[]) => mockCrawlAndDistill(...args),
 }));
 
 const mockExpandQuery = vi.fn();
 vi.mock('../../../../services/search/QueryExpansionService.js', () => ({
   expandQuery: (...args: any[]) => mockExpandQuery(...args),
+}));
+
+const mockDocumentSearch = vi.fn();
+vi.mock('../../../../services/document-services/DocumentSearchService/index.js', () => ({
+  getQdrantDocumentService: () => ({ search: mockDocumentSearch }),
+  DocumentSearchService: class {},
 }));
 
 vi.mock('../../../../utils/logger.js', () => ({
@@ -89,7 +93,6 @@ function makeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
     threadId: null,
     agentConfig: makeAgentConfig(),
     enabledTools: { search: true },
-    aiWorkerPool: null,
     userLocale: 'de-DE',
     attachmentContext: null,
     imageAttachments: [],
@@ -109,7 +112,6 @@ function makeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
     reasoning: 'test',
     hasTemporal: false,
     complexity: 'simple',
-    platform: null,
     needsClarification: false,
     clarificationQuestion: null,
     clarificationOptions: null,
@@ -119,7 +121,6 @@ function makeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
     searchCount: 0,
     maxSearches: 2,
     researchBrief: null,
-    researchMeta: null,
     qualityScore: 0,
     qualityAssessmentTimeMs: 0,
     imagePrompt: null,
@@ -138,7 +139,7 @@ function makeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
     responseTimeMs: 0,
     error: null,
     ...overrides,
-  };
+  } as ChatGraphState;
 }
 
 /**
@@ -320,6 +321,22 @@ describe('searchNode – collection priority chain (mocked services)', () => {
     expect(result.searchResults!.length).toBeGreaterThan(0);
   });
 
+  it("forwards the agent's content-type pin to every collection search", async () => {
+    await searchNode(
+      makeState({
+        agentConfig: makeAgentConfig({
+          defaultFilter: { landesverband: ['HE', 'HE-F'], content_type: ['beschluss'] },
+        }),
+        defaultNotebookCollectionIds: ['hessen'],
+      })
+    );
+
+    expect(mockExecuteDirectSearch).toHaveBeenCalled();
+    for (const call of mockExecuteDirectSearch.mock.calls) {
+      expect(call[0].lvContentType).toEqual(['beschluss']);
+    }
+  });
+
   it('priority 4: multiple default notebook collections searched in parallel', async () => {
     await searchNode(
       makeState({
@@ -474,6 +491,50 @@ describe('searchNode – collection priority chain (mocked services)', () => {
   });
 });
 
+// ─── searchNode: user-notebook scoped search ─────────────────────────────
+
+describe('searchNode – user-notebook scoped search', () => {
+  const NOTEBOOK = '0f8b6c1e-2d4a-4b8e-9c3f-5a6d7e8f9a0b';
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockDocumentSearch.mockResolvedValue({
+      results: [
+        {
+          document_id: 'doc-collab',
+          title: 'Von B',
+          relevant_content: 'Text',
+          similarity_score: 0.9,
+        },
+        {
+          document_id: 'doc-picked',
+          title: 'Eigen',
+          relevant_content: 'Text',
+          similarity_score: 0.8,
+        },
+      ],
+    });
+  });
+
+  it("cites a collaborator's document through the notebook it was found in", async () => {
+    const result = await searchNode(
+      makeState({
+        agentConfig: makeAgentConfig({ userId: 'owner' } as Partial<AgentConfig>),
+        documentIds: ['doc-picked'],
+        notebookDocumentIds: ['doc-collab'],
+        documentNotebookIds: { 'doc-collab': NOTEBOOK },
+      })
+    );
+
+    const byDoc = new Map(
+      result.citations!.map((c) => [c.readerDocument?.documentId, c.readerDocument])
+    );
+    expect(byDoc.get('doc-collab')).toEqual({ documentId: 'doc-collab', notebookId: NOTEBOOK });
+    // An @datei pick is the caller's own document — no notebook to go through.
+    expect(byDoc.get('doc-picked')).toEqual({ documentId: 'doc-picked', notebookId: null });
+  });
+});
+
 // ─── searchNode: multi-source parallel search ────────────────────────────
 
 describe('searchNode – multi-source with defaultNotebookCollectionIds', () => {
@@ -498,7 +559,7 @@ describe('searchNode – multi-source with defaultNotebookCollectionIds', () => 
     });
 
     mockExpandQuery.mockResolvedValue({ alternatives: [] });
-    mockSelectAndCrawlTopUrls.mockImplementation(async (results: any[]) =>
+    mockCrawlAndDistill.mockImplementation(async (results: any[]) =>
       results.map((r: any) => ({ ...r, crawled: false }))
     );
   });
@@ -567,7 +628,7 @@ describe('searchNode – web intent', () => {
     });
 
     mockExpandQuery.mockResolvedValue({ alternatives: ['Klimapolitik aktuell'] });
-    mockSelectAndCrawlTopUrls.mockImplementation(async (results: any[]) =>
+    mockCrawlAndDistill.mockImplementation(async (results: any[]) =>
       results.map((r: any) => ({ ...r, crawled: false }))
     );
   });

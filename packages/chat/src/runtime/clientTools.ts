@@ -16,13 +16,60 @@
  * an interrupt this client cannot execute (mobile/voice send none).
  */
 
-import { capComputeFiles, capFigures, parseComputeResult } from '../lib/computeResult';
-import { useChatConfigStore } from '../stores/chatConfigStore';
-import { useComputeExportStore } from '../stores/computeExportStore';
-import { useLastComputeStore } from '../stores/lastComputeStore';
-import { usePythonFileStore } from '../stores/pythonFileStore';
+import { capComputeFiles, capFigures, parseComputeResult } from '@gruenerator/shared/python';
 
-export type ClientToolExecutor = (args: Record<string, unknown>) => Promise<unknown>;
+import { createChatApiClient } from '../context/ChatContext';
+import { type PythonFile, useChatConfigStore } from '../stores/chatConfigStore';
+import { useAgentStore } from '../stores/chatStore';
+import { useComputeExportStore } from '../stores/computeExportStore';
+import { useComputerUseStore } from '../stores/computerUseStore';
+import { useLastComputeStore } from '../stores/lastComputeStore';
+import { fetchThreadTabularFiles, usePythonFileStore } from '../stores/pythonFileStore';
+
+/** What the turn knows about where the tool runs. */
+export interface ClientToolContext {
+  threadId: string;
+  /** The held server call — the same id again means the same delivery. */
+  toolCallId?: string;
+  /** Aborted when the person stops the answer or leaves the chat. */
+  signal?: AbortSignal;
+}
+
+export type ClientToolExecutor = (
+  args: Record<string, unknown>,
+  ctx?: ClientToolContext
+) => Promise<unknown>;
+
+/**
+ * The interpreter's spreadsheets, refilled from the thread when the store is
+ * empty. It is empty in the very turn that matters most: the first send of a
+ * new thread puts the file in, the draft → thread switch clears it, and
+ * `ThreadDataSyncEffect` fetched on that switch — before the server had saved
+ * anything. The server now saves a suspending turn's attachments before it asks
+ * the browser to run, so asking again here finds them (live 27.10.2026:
+ * `NameError: name 'df' is not defined` after approving `tabelle_auswerten`).
+ * Best-effort: without files the code still runs and reports its own error.
+ */
+async function pythonFilesFor(ctx: ClientToolContext | undefined): Promise<PythonFile[]> {
+  const stored = usePythonFileStore.getState().files;
+  if (stored.length > 0 || !ctx) return stored;
+  try {
+    const { fetch, onUnauthorized } = useChatConfigStore.getState();
+    const files = await fetchThreadTabularFiles(
+      createChatApiClient(fetch, onUnauthorized),
+      ctx.threadId
+    );
+    // Keep them for the next run — unless the user has left the thread meanwhile.
+    if (useAgentStore.getState().currentThreadId === ctx.threadId) {
+      const fileStore = usePythonFileStore.getState();
+      for (const f of files) fileStore.setFile(f);
+    }
+    return files;
+  } catch (err) {
+    console.warn('[run_python] Tabular file refill failed:', err);
+    return stored;
+  }
+}
 
 interface ClientToolEntry {
   /** Whether the host app injected the tool's runtime dependency. */
@@ -33,12 +80,12 @@ interface ClientToolEntry {
 const CLIENT_TOOLS: Record<string, ClientToolEntry> = {
   run_python: {
     isAvailable: () => !!useChatConfigStore.getState().runPython,
-    execute: async (args) => {
+    execute: async (args, ctx) => {
       const code = typeof args.code === 'string' ? args.code : '';
       const runPython = useChatConfigStore.getState().runPython;
       if (!code || !runPython) return { error: 'run_python ist nicht verfügbar' };
       try {
-        const files = usePythonFileStore.getState().files;
+        const files = await pythonFilesFor(ctx);
         const result = await runPython(code, files);
         const hasFigures = result.ok && result.figures.length > 0;
         const hasFiles = result.ok && result.files.length > 0;
@@ -61,11 +108,34 @@ const CLIENT_TOOLS: Record<string, ClientToolEntry> = {
         // instead of depending on the server asset round-trip.
         if (result.files.length > 0) useComputeExportStore.getState().stash(result.files);
         // Also remember it locally so follow-up turns forward it as
-        // `computedResult` (same path as the legacy auto-run code block).
+        // `computedResult` (same path as the legacy code block's Run button).
         useLastComputeStore.getState().setResult(compute);
         return compute;
       } catch (error) {
         return { error: error instanceof Error ? error.message : String(error) };
+      }
+    },
+  },
+  // One step in the person's Chrome, executed by the desktop app.
+  browser_action: {
+    isAvailable: () => useComputerUseStore.getState().runId != null,
+    execute: (args, ctx) => useComputerUseStore.getState().execute(args, ctx),
+  },
+  // `check_sharepic` des Loops: der Server kann Creator-Sharepics nicht zeichnen,
+  // der Browser liefert das Bild für die Prüfung.
+  render_sharepic: {
+    isAvailable: () => !!useChatConfigStore.getState().renderSharepicSheet,
+    execute: async (args) => {
+      const renderSharepicSheet = useChatConfigStore.getState().renderSharepicSheet;
+      const initialProps = args.initialProps;
+      if (!renderSharepicSheet || typeof initialProps !== 'object' || initialProps === null) {
+        return { image: null };
+      }
+      try {
+        return { image: await renderSharepicSheet(initialProps as Record<string, unknown>) };
+      } catch {
+        // swallow-ok: ein Renderfehler heisst „kein Bild" — die Prüfung meldet das dem Modell
+        return { image: null };
       }
     },
   },
@@ -76,8 +146,16 @@ export function getClientToolExecutor(toolName: string): ClientToolExecutor | nu
   return entry && entry.isAvailable() ? entry.execute : null;
 }
 
+/**
+ * Capability, not an executor: tells the server this client resumes a client
+ * tool after an approval, so it may mount the loop tool `tabelle_auswerten`.
+ * Old bundles send only `run_python` and would stall after „Einmal erlauben".
+ */
+const TABULAR_TOOL_CAPABILITY = 'tabelle_auswerten';
+
 export function getAvailableClientTools(): string[] {
-  return Object.entries(CLIENT_TOOLS)
+  const available = Object.entries(CLIENT_TOOLS)
     .filter(([, entry]) => entry.isAvailable())
     .map(([name]) => name);
+  return available.includes('run_python') ? [...available, TABULAR_TOOL_CAPABILITY] : available;
 }

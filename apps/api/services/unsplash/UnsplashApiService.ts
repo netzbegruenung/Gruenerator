@@ -20,6 +20,7 @@ interface UnsplashUser {
   id: string;
   username: string;
   name: string;
+  instagram_username: string | null;
   links: {
     html: string;
   };
@@ -64,15 +65,24 @@ interface UnsplashSearchResponse {
 export interface StockImage {
   filename: string;
   url: string;
+  /** Original photo size, for placing it at its real aspect ratio. */
+  width: number;
+  height: number;
+  /** Unsplash's 400px rendition, for result grids. */
+  thumb_url: string;
   alt_text: string;
   attribution: UnsplashAttribution;
   category?: string;
 }
 
+export type UnsplashOrientation = 'landscape' | 'portrait' | 'squarish';
+
 export interface SearchResult {
   results: StockImage[];
   total: number;
   total_pages: number;
+  /** Unsplash's `X-Ratelimit-Remaining` for this hour; absent on cache hits. */
+  rateLimitRemaining?: number;
 }
 
 interface CacheEntry<T> {
@@ -86,7 +96,12 @@ interface CacheEntry<T> {
 // ============================================================================
 
 const UNSPLASH_API_BASE = 'https://api.unsplash.com';
-const CACHE_TTL_MS = 5 * 60 * 1000; // 5 minutes
+// Matches the hourly quota window: a repeated query costs nothing for an hour.
+const CACHE_TTL_MS = 60 * 60 * 1000;
+const RATE_LIMIT_WINDOW_MS = 60 * 60 * 1000;
+// A photo's URLs and credit do not change: a draft, its render and its later
+// revisions resolve the same photo without asking Unsplash again.
+const PHOTO_CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const REQUEST_TIMEOUT_MS = 10000; // 10 seconds
 
 // ============================================================================
@@ -128,6 +143,11 @@ class SimpleCache<T> {
 }
 
 const searchCache = new SimpleCache<SearchResult>();
+const photoCache = new SimpleCache<StockImage>();
+
+// One key serves every user. Once Unsplash refuses, further searches would only
+// burn requests on the same refusal, so they are answered locally until the window ends.
+let rateLimitedUntil = 0;
 
 // ============================================================================
 // Error Classes
@@ -145,10 +165,30 @@ export class UnsplashApiError extends Error {
 }
 
 export class UnsplashRateLimitError extends UnsplashApiError {
-  constructor(message: string = 'Unsplash API rate limit exceeded') {
+  constructor(
+    message: string = 'Unsplash API rate limit exceeded',
+    /** Seconds until searches are expected to work again. */
+    public retryAfter: number = RATE_LIMIT_WINDOW_MS / 1000
+  ) {
     super(message, 403);
     this.name = 'UnsplashRateLimitError';
   }
+}
+
+function secondsUntil(timestamp: number): number {
+  return Math.max(1, Math.ceil((timestamp - Date.now()) / 1000));
+}
+
+/** Unsplash answers an exhausted quota with 403 "Rate Limit Exceeded" (and remaining 0). */
+function isRateLimitResponse(response: Response, body: string): boolean {
+  if (response.status === 429) return true;
+  if (response.status !== 403) return false;
+  return response.headers.get('x-ratelimit-remaining') === '0' || /rate limit/i.test(body);
+}
+
+function rateLimitRemaining(response: Response): number | null {
+  const value = Number.parseInt(response.headers.get('x-ratelimit-remaining') ?? '', 10);
+  return Number.isNaN(value) ? null : value;
 }
 
 // ============================================================================
@@ -178,11 +218,15 @@ function createFilename(photo: UnsplashPhoto): string {
  * Transform Unsplash API photo response to StockImage format
  */
 function transformPhotoToStockImage(photo: UnsplashPhoto): StockImage {
-  const photographerName = formatPhotographerName(photo.user.username);
+  const photographerName = photo.user.name.trim() || formatPhotographerName(photo.user.username);
+  const instagramUsername = photo.user.instagram_username?.trim().replace(/^@/, '');
 
   return {
     filename: createFilename(photo),
     url: photo.urls.regular,
+    width: photo.width,
+    height: photo.height,
+    thumb_url: photo.urls.small,
     alt_text: photo.alt_description || photo.description || 'Unsplash photo',
     attribution: {
       photographer: photographerName,
@@ -192,6 +236,7 @@ function transformPhotoToStockImage(photo: UnsplashPhoto): StockImage {
       photoUrl: addUnsplashUTM(photo.links.html),
       downloadLocation: photo.links.download_location,
       license: 'Unsplash License',
+      ...(instagramUsername && { instagramUsername }),
     },
   };
 }
@@ -221,6 +266,17 @@ async function fetchWithTimeout(
     }
     throw error;
   }
+}
+
+export function parseDownloadLocation(downloadLocation: string): URL | null {
+  let url: URL;
+  try {
+    url = new URL(downloadLocation);
+  } catch {
+    return null;
+  }
+  if (url.origin !== UNSPLASH_API_BASE || url.username || url.password) return null;
+  return /^\/photos\/[\w-]+\/download$/.test(url.pathname) ? url : null;
 }
 
 // ============================================================================
@@ -262,8 +318,13 @@ export class UnsplashApiService {
         // If parsing fails, use default message
       }
 
-      if (response.status === 403) {
-        throw new UnsplashRateLimitError(errorMessage);
+      if (isRateLimitResponse(response, errorBody)) {
+        rateLimitedUntil = Date.now() + RATE_LIMIT_WINDOW_MS;
+        // One line per hit, so the logs tell how often the hourly quota runs out.
+        console.warn(
+          `[UnsplashAPI] Rate limit reached (HTTP ${response.status}), searches blocked until ${new Date(rateLimitedUntil).toISOString()}`
+        );
+        throw new UnsplashRateLimitError(errorMessage, secondsUntil(rateLimitedUntil));
       }
 
       throw new UnsplashApiError(errorMessage, response.status, errorBody);
@@ -279,19 +340,30 @@ export class UnsplashApiService {
    * @param query - Search query (e.g., "nature", "green", "politics")
    * @param page - Page number (1-indexed)
    * @param perPage - Results per page (max 30)
+   * @param orientation - Landscape suits the editor's backgrounds; a sharepic is portrait
    * @returns Search results with transformed photos
    */
-  async searchPhotos(query: string, page: number = 1, perPage: number = 20): Promise<SearchResult> {
+  async searchPhotos(
+    query: string,
+    page: number = 1,
+    perPage: number = 20,
+    orientation: UnsplashOrientation = 'landscape',
+    timeoutMs: number = REQUEST_TIMEOUT_MS
+  ): Promise<SearchResult> {
     if (!query || query.trim().length === 0) {
       return { results: [], total: 0, total_pages: 0 };
     }
 
     // Check cache first
-    const cacheKey = `search:${query}:${page}:${perPage}`;
+    const cacheKey = `search:${query}:${page}:${perPage}:${orientation}`;
     const cached = searchCache.get(cacheKey);
     if (cached) {
       console.log(`[UnsplashAPI] Cache hit for: ${cacheKey}`);
       return cached;
+    }
+
+    if (Date.now() < rateLimitedUntil) {
+      throw new UnsplashRateLimitError(undefined, secondsUntil(rateLimitedUntil));
     }
 
     // Build URL with query parameters
@@ -299,15 +371,17 @@ export class UnsplashApiService {
     url.searchParams.set('query', query.trim());
     url.searchParams.set('page', page.toString());
     url.searchParams.set('per_page', Math.min(perPage, 30).toString());
-    url.searchParams.set('orientation', 'landscape'); // Prefer landscape for backgrounds
+    url.searchParams.set('orientation', orientation);
+    url.searchParams.set('content_filter', 'high');
 
     console.log(`[UnsplashAPI] Searching: ${query} (page ${page})`);
 
     try {
-      const response = await fetchWithTimeout(url.toString(), {
-        method: 'GET',
-        headers: this.getHeaders(),
-      });
+      const response = await fetchWithTimeout(
+        url.toString(),
+        { method: 'GET', headers: this.getHeaders() },
+        timeoutMs
+      );
 
       const data = await this.handleResponse<UnsplashSearchResponse>(response);
 
@@ -320,10 +394,15 @@ export class UnsplashApiService {
 
       // Cache the results
       searchCache.set(cacheKey, result);
+      for (const image of result.results) {
+        photoCache.set(image.attribution.photoId, image, PHOTO_CACHE_TTL_MS);
+      }
+
+      const remaining = rateLimitRemaining(response);
 
       console.log(`[UnsplashAPI] Found ${result.results.length} results (${data.total} total)`);
 
-      return result;
+      return remaining === null ? result : { ...result, rateLimitRemaining: remaining };
     } catch (error) {
       if (error instanceof UnsplashApiError) {
         console.error(`[UnsplashAPI] API Error:`, error.message);
@@ -342,7 +421,10 @@ export class UnsplashApiService {
    * @returns Photo details as StockImage
    */
   async getPhoto(photoId: string): Promise<StockImage> {
-    const url = `${UNSPLASH_API_BASE}/photos/${photoId}`;
+    const cached = photoCache.get(photoId);
+    if (cached) return cached;
+
+    const url = `${UNSPLASH_API_BASE}/photos/${encodeURIComponent(photoId)}`;
 
     console.log(`[UnsplashAPI] Fetching photo: ${photoId}`);
 
@@ -352,8 +434,9 @@ export class UnsplashApiService {
         headers: this.getHeaders(),
       });
 
-      const photo = await this.handleResponse<UnsplashPhoto>(response);
-      return transformPhotoToStockImage(photo);
+      const photo = transformPhotoToStockImage(await this.handleResponse<UnsplashPhoto>(response));
+      photoCache.set(photoId, photo, PHOTO_CACHE_TTL_MS);
+      return photo;
     } catch (error) {
       if (error instanceof UnsplashApiError) {
         console.error(`[UnsplashAPI] API Error:`, error.message);
@@ -379,10 +462,17 @@ export class UnsplashApiService {
       return;
     }
 
+    // The URL comes from the client and is fetched with our Client-ID header,
+    // so anything but Unsplash's own download endpoint would leak the key (#4654).
+    const url = parseDownloadLocation(downloadLocation);
+    if (!url) {
+      throw new UnsplashApiError('Invalid Unsplash download location', 400);
+    }
+
     console.log(`[UnsplashAPI] Tracking download`);
 
     try {
-      const response = await fetchWithTimeout(downloadLocation, {
+      const response = await fetchWithTimeout(url.href, {
         method: 'GET',
         headers: this.getHeaders(),
       });
@@ -399,20 +489,13 @@ export class UnsplashApiService {
   }
 
   /**
-   * Clear search cache
+   * Clear search cache and lift a remembered rate-limit block
    */
   clearCache(): void {
     searchCache.clear();
+    photoCache.clear();
+    rateLimitedUntil = 0;
     console.log('[UnsplashAPI] Cache cleared');
-  }
-
-  /**
-   * Get cache statistics
-   */
-  getCacheStats(): { size: number } {
-    return {
-      size: searchCache.size(),
-    };
   }
 }
 
@@ -434,11 +517,4 @@ export function getUnsplashService(accessKey?: string): UnsplashApiService {
     serviceInstance = new UnsplashApiService(key);
   }
   return serviceInstance;
-}
-
-/**
- * Reset service instance (useful for testing)
- */
-export function resetUnsplashService(): void {
-  serviceInstance = null;
 }

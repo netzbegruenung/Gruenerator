@@ -44,21 +44,26 @@ describe('Citation', () => {
     expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
-  // "inline" variant renders through @gruenerator/ui's Popover (Radix Slot);
-  // the workspace currently has a nested react copy under
-  // node_modules/@radix-ui/react-slot/node_modules/react, which trips
-  // "Invalid hook call" for any Radix Slot consumer in this test lane. Skipped
-  // pending a hoisting fix — see BUGS FOUND in the task report.
-  it.skip('renders a compact chip with the accessible name set to the title in "inline" variant', () => {
+  it('renders a compact chip with the accessible name set to the title in "inline" variant', () => {
     render(<Citation {...citation()} variant="inline" />);
     expect(screen.getByRole('button', { name: 'Eine Quelle' })).toBeInTheDocument();
   });
 
-  it.skip('activates onNavigate from the inline chip on click', async () => {
+  it('activates onNavigate from the inline chip on click', async () => {
     const user = userEvent.setup();
     const onNavigate = vi.fn();
     render(<Citation {...citation()} variant="inline" onNavigate={onNavigate} />);
     await user.click(screen.getByRole('button', { name: 'Eine Quelle' }));
     expect(onNavigate).toHaveBeenCalled();
+  });
+
+  it('opens the inline preview on keyboard focus and closes it with Escape (WCAG 1.4.13)', async () => {
+    const user = userEvent.setup();
+    render(<Citation {...citation()} variant="inline" />);
+    await user.tab();
+    expect(screen.getByRole('button', { name: 'Eine Quelle' })).toHaveFocus();
+    expect(await screen.findByText('Ein Auszug')).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText('Ein Auszug')).not.toBeInTheDocument();
   });
 });

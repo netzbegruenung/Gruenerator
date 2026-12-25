@@ -24,7 +24,7 @@ export {
   SearchError,
   EmbeddingError,
   DatabaseError,
-  AIWorkerError,
+  AiClientError,
   CacheError,
   TimeoutError,
   ResourceError,
@@ -34,26 +34,7 @@ export {
 // ============================================================================
 // ERROR HANDLER (Service Layer - Monitoring & Telemetry)
 // ============================================================================
-export {
-  ErrorHandler,
-  createErrorHandler,
-  withErrorHandling,
-  getErrorMessage,
-  toError,
-} from './handlers.js';
-
-// ============================================================================
-// ROUTE ERROR HANDLERS (HTTP Layer)
-// ============================================================================
-export {
-  classifyError,
-  handleRouteError,
-  handleValidationError,
-  handleAttachmentError,
-  handleAIWorkerError,
-  withErrorHandler,
-  addCorrelationId,
-} from './routes.js';
+export { ErrorHandler, createErrorHandler, toError } from './handlers.js';
 
 // ============================================================================
 // USER-FACING MESSAGES (async jobs + response bodies)
@@ -64,11 +45,6 @@ export {
   classifyUserFacingError,
   GENERIC_ERROR_MESSAGE,
 } from './userFacing.js';
-
-// ============================================================================
-// CONSTANTS
-// ============================================================================
-export { ERROR_TYPES } from './constants.js';
 
 // ============================================================================
 // TYPE EXPORTS

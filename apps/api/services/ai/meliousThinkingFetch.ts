@@ -1,0 +1,115 @@
+import { contentAsToolCall, forcedToolAsJsonSchema } from './forcedToolJsonSchema.js';
+import { captureMeliousImpact, meliousModelFromRequest } from './meliousImpact.js';
+
+/**
+ * Der Flavor-Suffix wählt bei Melious den Upstream — und damit das Fenster.
+ * Nadelprobe 23.09.2026, Gemma 4 31B, Prompt + Ausgabe:
+ *
+ *   `:balanced` / `:eco`  Melious' Knoten in FI   44.623 gefunden, ~46k → 400
+ *   `:speed`              infercom/DE             130.574 gefunden, darüber 400
+ *
+ * Nachmessung 19.12.2026: `:balanced`/`:eco` laufen inzwischen auf Melious'
+ * eigenem Knoten in FRANKREICH (`location: 'FR'`), und der nimmt mindestens
+ * 121.651 Tokens an — aber langsam: 44.716 in 45 s, 75.250 in 125 s, 121.651 in
+ * 177 s (`:speed` brauchte für ~123k 27–43 s). Die Grenze unten ist deshalb
+ * keine Fenstergrenze mehr, sondern eine Wartezeitgrenze; sie bleibt, bis
+ * jemand die Planer-Frist (8 s bis zur ersten Antwort) gegen den FR-Knoten misst.
+ * Der Name `FI_NODE_MODELS` ist historisch.
+ *
+ * `:balanced` bleibt der Standard: ein eigener Host neben Cortecs (der ebenfalls
+ * an infercom vermittelt) und bei kurzen Prompts gut doppelt so schnell. Was
+ * auf den FI-Knoten nicht passt, geht auf `:speed` — egal welcher FI-Flavor
+ * eingestellt ist, damit das 128k-Fenster der Lane auch bei einem
+ * `MELIOUS_DEFAULT_MODEL`-Override stimmt. Ein ausdrückliches `:speed` bleibt.
+ *
+ * Getauscht wird nur auf dem Draht. Der logische Name bleibt, auch in der
+ * Messung: `meliousFetch` bucht den gemessenen Verbrauch auf den Namen VOR dem
+ * Tausch, denn die Token-Zeile des SDK (`usageModelMiddleware`) kennt nur
+ * diesen — sonst lägen Tokens und Energie in zwei Zeilen.
+ *
+ * Gezählt wird über Zeichen, nicht Tokens: deutscher Text lag bei ~4,3
+ * Zeichen/Token, Werkzeug-Definitionen bei ~4,2 (03.10.2026, 84 MCP-Werkzeuge,
+ * `usage.prompt_tokens`). 3 Zeichen/Token über den ganzen JSON-Body überschätzt
+ * also — ein Grenzfall landet auf `:speed` statt im 400. Ein „malformed"-400
+ * bei kleinem Prompt ist deshalb kein Überlauf, sondern meist ein ungültiges
+ * Werkzeug-Schema (`mcpSchemaSanitizer.ts`).
+ * Ohne `max_tokens` reserviert die Schätzung 4.096 Ausgabe-Tokens.
+ *
+ * Melious sagt kein Routing zu. Nimmt `:speed` je einen anderen Upstream, kommt
+ * ein lauter 400 und die Fallback-Kette greift.
+ */
+export const MELIOUS_WIDE_MODEL = 'gemma-4-31b:speed';
+const BALANCED_TOKEN_LIMIT = 40_000;
+const CHARS_PER_TOKEN = 3;
+const DEFAULT_OUTPUT_RESERVE = 4_096;
+
+/** Flavors auf Melious' eigenem Knoten (23.09.2026 FI mit ~45k, seit 12/2026 FR, siehe oben). */
+const FI_NODE_MODELS = new Set(['gemma-4-31b', 'gemma-4-31b:balanced', 'gemma-4-31b:eco']);
+
+/**
+ * Ob ein Request dieser Grösse an `modelName` auf dem Draht zu
+ * {@link MELIOUS_WIDE_MODEL} wird. Dieselbe Rechnung wie {@link meliousWireModel},
+ * für Aufrufer, die den Body noch nicht gebaut haben (die Ausweichkette des Loops).
+ */
+export function meliousGoesWide(
+  modelName: string,
+  bodyChars: number,
+  maxTokens: number | null = null
+): boolean {
+  if (!FI_NODE_MODELS.has(modelName)) return false;
+  const output = maxTokens ?? DEFAULT_OUTPUT_RESERVE;
+  return bodyChars / CHARS_PER_TOKEN + output > BALANCED_TOKEN_LIMIT;
+}
+
+export function meliousWireModel(body: Record<string, unknown>): string | null {
+  if (typeof body.model !== 'string') return null;
+  const maxTokens = typeof body.max_tokens === 'number' ? body.max_tokens : null;
+  return meliousGoesWide(body.model, JSON.stringify(body).length, maxTokens)
+    ? MELIOUS_WIDE_MODEL
+    : null;
+}
+
+/**
+ * Modelle, die bei Melious keine Werkzeugaufrufe können. `gemma-4-26b-a4b`
+ * (Scaleway/FR), gemessen 28.10.2026: `tool_choice: 'required'` → HTTP 503
+ * „The model returned an invalid tool call response", ein benanntes
+ * `tool_choice` → Fliesstext ohne Aufruf. `response_format: json_schema` mit
+ * demselben Schema liefert dagegen sauberes JSON. Umbau: `forcedToolJsonSchema.ts`.
+ */
+const NO_TOOL_CALL_MODELS: ReadonlySet<string> = new Set(['gemma-4-26b-a4b']);
+
+/**
+ * Melious' `gemma-4-31b` denkt OHNE Vorgabe (~470 Reasoning-Tokens, erstes
+ * Antwort-Token nach ~4 s statt 0,2 s; Messreihe in openAiReasoningStream.ts).
+ * Das gilt für alle Flavors — sie wählen den Upstream, nicht den Denk-Modus.
+ *
+ * Das Denken kommt als `reasoning_content`, das der Chat-Completions-Parser des
+ * SDK nicht liest — es wäre unsichtbar und zählte trotzdem gegen `max_tokens`.
+ * Deshalb `none`, sofern der Aufrufer nichts anderes verlangt. Wer denken will,
+ * nimmt den Denk-Strom (`openAiReasoningStream.ts`); ein ausdrücklich gesetzter Wert wird hier nicht überschrieben, damit er nicht
+ * still zum No-Op wird.
+ */
+export const meliousFetch: typeof fetch = async (input, init) => {
+  const logicalModel = meliousModelFromRequest(init?.body);
+  let forcedTool: string | null = null;
+  if (init?.body && typeof init.body === 'string') {
+    try {
+      const parsed = JSON.parse(init.body) as Record<string, unknown>;
+      if (parsed.model && parsed.messages) {
+        if (parsed.reasoning_effort == null) parsed.reasoning_effort = 'none';
+        parsed.model = meliousWireModel(parsed) ?? parsed.model;
+        forcedTool = forcedToolAsJsonSchema(parsed, NO_TOOL_CALL_MODELS);
+        init = { ...init, body: JSON.stringify(parsed) };
+      }
+    } catch {
+      // Non-JSON body (e.g. multipart upload), pass through unchanged
+    }
+  }
+  // Die HTTP-Grenze ist der einzige Ort, an dem Melious' Umweltdaten überleben —
+  // nicht-gestreamt im Body, gestreamt im letzten Chunk (seit Oktober 2026; bis
+  // dahin fragte die Werkzeugphase nicht-gestreamt und spielte die Antwort als
+  // Strom vor, nur um gemessen zu werden).
+  const response = captureMeliousImpact(await fetch(input, init), logicalModel, init?.signal);
+  if (forcedTool && response.ok) return contentAsToolCall(response, forcedTool);
+  return response;
+};

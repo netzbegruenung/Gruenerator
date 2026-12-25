@@ -433,7 +433,6 @@
         "glass"
       ]
     },
-
     {
       "filename": "taylor-flowe-NTur2_QKpg0-unsplash.jpg",
       "alt_text": "Classroom scene with student raising hand enthusiastically while teacher stands in background with educational materials",
@@ -512,6 +511,261 @@
         "personal",
         "support"
       ]
+    },
+    {
+      "filename": "julia-kicova-SQ5c4RZUKVE-unsplash.jpg",
+      "alt_text": "A wicker basket filled with red apples standing in an orchard",
+      "category": "agriculture",
+      "tags": ["apples", "fruit", "harvest", "orchard", "food", "agriculture", "farming"]
+    },
+    {
+      "filename": "mark-duffel-VQtBAHVRgvc-unsplash.jpg",
+      "alt_text": "A large pile of orange pumpkins at a farm stand",
+      "category": "agriculture",
+      "tags": ["pumpkins", "vegetables", "harvest", "autumn", "food", "farming", "market"]
+    },
+    {
+      "filename": "inigo-de-la-maza-s285sDw5Ikc-unsplash.jpg",
+      "alt_text": "Crates of fresh vegetables and fruit at a market stall",
+      "category": "agriculture",
+      "tags": ["vegetables", "fruit", "market", "food", "prices", "groceries", "regional"]
+    },
+    {
+      "filename": "igor-karimov-OYzevlXJLds-unsplash.jpg",
+      "alt_text": "A wide dry wheat field under a cloudy sky",
+      "category": "agriculture",
+      "tags": ["field", "wheat", "drought", "harvest", "farming", "heat", "countryside"]
+    },
+    {
+      "filename": "hannah-shedrow-PoisoMav1Jg-unsplash.jpg",
+      "alt_text": "A green tractor pulling a trailer across a ploughed field",
+      "category": "agriculture",
+      "tags": ["tractor", "farming", "field", "agriculture", "countryside", "harvest"]
+    },
+    {
+      "filename": "egor-vikhrev--E6jqIGzgOY-unsplash.jpg",
+      "alt_text": "A forest fire at night with bright orange flames and smoke",
+      "category": "environment",
+      "tags": ["wildfire", "forest-fire", "climate-crisis", "heat", "drought", "disaster"]
+    },
+    {
+      "filename": "wes-warren-eFzH4HGwcv4-unsplash.jpg",
+      "alt_text": "A flooded residential street with a yellow road sign standing in the water",
+      "category": "environment",
+      "tags": ["flood", "flooding", "climate-crisis", "extreme-weather", "disaster", "water"]
+    },
+    {
+      "filename": "immo-wegmann-V2AMRkAUCnA-unsplash.jpg",
+      "alt_text": "A thermometer stuck in sand showing high temperature against a blue sky",
+      "category": "environment",
+      "tags": ["heat", "heatwave", "temperature", "climate-crisis", "summer", "thermometer"]
+    },
+    {
+      "filename": "jesse-gardner-OwWbUOIbhDY-unsplash.jpg",
+      "alt_text": "A stone pool house with a private swimming pool at a luxury villa",
+      "category": "economy",
+      "tags": ["villa", "luxury", "wealth", "rich", "swimming-pool", "inequality", "taxes"]
+    },
+    {
+      "filename": "danilo-capece-Mn5vLHPLTuw-unsplash.jpg",
+      "alt_text": "Close-up of a luxury motor yacht at sea",
+      "category": "economy",
+      "tags": ["yacht", "luxury", "wealth", "rich", "inequality", "taxes"]
+    },
+    {
+      "filename": "ibrahim-boran-r0zrjWheW2g-unsplash.jpg",
+      "alt_text": "A 20-euro banknote lying on fabric",
+      "category": "economy",
+      "tags": ["money", "euro", "banknote", "prices", "wages", "budget", "costs"]
+    },
+    {
+      "filename": "andre-taissin-5OUMf1Mr5pU-unsplash.jpg",
+      "alt_text": "A pink piggy bank on a wooden table",
+      "category": "economy",
+      "tags": ["savings", "piggy-bank", "money", "pension", "budget", "family-budget"]
+    },
+    {
+      "filename": "absolutvision-WYd_PkCa1BY-unsplash.jpg",
+      "alt_text": "Close-up of an article in a business newspaper",
+      "category": "media",
+      "tags": ["newspaper", "press", "journalism", "news", "economy", "media"]
+    },
+    {
+      "filename": "zion-c-p07RGfScf3c-unsplash.jpg",
+      "alt_text": "Two mugs of beer and snacks on a wooden pub table",
+      "category": "social",
+      "tags": ["pub", "beer", "stammtisch", "meeting", "conversation", "local", "inn"]
+    },
+    {
+      "filename": "the-blowup-OUoAr8EPO98-unsplash.jpg",
+      "alt_text": "An empty swing on a green playground lawn",
+      "category": "social",
+      "tags": ["playground", "children", "childcare", "family", "community", "empty"]
+    },
+    {
+      "filename": "gabriele-romano-2CL0bDDWxpE-unsplash.jpg",
+      "alt_text": "A rural bus stop shelter next to a tree among gentle hills",
+      "category": "transport",
+      "tags": ["bus-stop", "bus", "public-transport", "rural", "countryside", "mobility"]
+    },
+    {
+      "filename": "tobias-wilden-4453DIQWtsQ-unsplash.jpg",
+      "alt_text": "A modern apartment building with glass balconies",
+      "category": "housing",
+      "tags": ["housing", "apartment", "building", "rent", "affordable-housing", "balconies"]
+    },
+    {
+      "filename": "tasha-kostyuk-Pk-KuizxQv8-unsplash.jpg",
+      "alt_text": "An empty hospital corridor with benches and doors",
+      "category": "health",
+      "tags": ["hospital", "health", "care", "nursing", "healthcare", "corridor"]
+    },
+    {
+      "filename": "2y-kang-dFohf_GUZJ0-unsplash.jpg",
+      "alt_text": "An empty classroom with wooden desks and windows",
+      "category": "education",
+      "tags": ["school", "classroom", "education", "teachers", "learning", "empty"]
+    },
+    {
+      "filename": "mufid-majnun-f6kLn8GplMQ-unsplash.jpg",
+      "alt_text": "A white megaphone mounted on a wooden pole",
+      "category": "politics",
+      "tags": ["megaphone", "announcement", "protest", "voice", "campaign", "speak-up"]
+    },
+    {
+      "filename": "dikaseva-zvf7cZ0PC20-unsplash.jpg",
+      "alt_text": "Bare dead trees in a dry landscape in sepia tones",
+      "category": "environment",
+      "tags": ["dead-trees", "forest", "drought", "climate-crisis", "forest-dieback", "nature"]
+    },
+    {
+      "filename": "seri-Hj4SaKYI6dU-unsplash.jpg",
+      "alt_text": "An empty asphalt street between concrete buildings in a city",
+      "category": "urban",
+      "tags": ["street", "urban", "heat", "sealing", "concrete", "buildings"]
+    },
+    {
+      "filename": "sara-rampazzo-GyPw0jMAI1I-unsplash.jpg",
+      "alt_text": "Rainbow pride flag waving above old city buildings in a black-and-white street scene",
+      "category": "social",
+      "tags": ["pride", "csd", "lgbtq", "queer", "rainbow", "flag", "city"]
+    },
+    {
+      "filename": "danny-burke-L4qSWsQYLRk-unsplash.jpg",
+      "alt_text": "Close-up of Progress Pride flag fabric with rainbow stripes and a chevron in black, brown, light blue, pink and white",
+      "category": "social",
+      "tags": [
+        "pride",
+        "progress-pride",
+        "flag",
+        "lgbtq",
+        "queer",
+        "trans",
+        "rainbow",
+        "background"
+      ]
+    },
+    {
+      "filename": "t-hwang-Fhn5LmoJF_M-unsplash.jpg",
+      "alt_text": "Rainbow-painted pedestrian crossing on a city street",
+      "category": "social",
+      "tags": ["pride", "rainbow", "crosswalk", "lgbtq", "queer", "visibility", "street"]
+    },
+    {
+      "filename": "eric-prouzet-2ipr7qmxB7o-unsplash.jpg",
+      "alt_text": "Street painted in rainbow colours running through a town centre at dusk",
+      "category": "social",
+      "tags": ["pride", "rainbow", "street", "lgbtq", "queer", "visibility", "town"]
+    },
+    {
+      "filename": "katie-rainbow-qr6hKMhI3ag-unsplash.jpg",
+      "alt_text": "Layers of torn paper in rainbow colours from red to purple, a background texture",
+      "category": "social",
+      "tags": ["rainbow", "pride", "lgbtq", "queer", "paper", "texture", "background"]
+    },
+    {
+      "filename": "tristan-b-72EYDDwn8dE-unsplash.jpg",
+      "alt_text": "Hands holding rainbow flags and balloons at a pride parade in front of a building",
+      "category": "social",
+      "tags": ["pride", "csd", "parade", "lgbtq", "queer", "rainbow", "flag", "celebration"]
+    },
+    {
+      "filename": "raphael-renter-Z0qONlc2J_c-unsplash.jpg",
+      "alt_text": "Crowd at a pride parade on a tree-lined street, a large rainbow flag waving above",
+      "category": "social",
+      "tags": ["pride", "csd", "parade", "crowd", "lgbtq", "queer", "rainbow", "demonstration"]
+    },
+    {
+      "filename": "andrew-slifkin-hl_brnPYihg-unsplash.jpg",
+      "alt_text": "Large crowd walking down a tree-lined city street at a pride parade",
+      "category": "social",
+      "tags": ["pride", "csd", "parade", "crowd", "lgbtq", "queer", "demonstration", "street"]
+    },
+    {
+      "filename": "colin-lloyd-gcfvs__17dw-unsplash.jpg",
+      "alt_text": "Protester with a megaphone seen from behind, raised fists in the crowd of a demonstration",
+      "category": "social",
+      "tags": [
+        "protest",
+        "demonstration",
+        "women",
+        "feminism",
+        "megaphone",
+        "activism",
+        "march",
+        "crowd"
+      ]
+    },
+    {
+      "filename": "elena-rabkina-dLIQQxG5QXc-unsplash.jpg",
+      "alt_text": "Feminist march seen from behind, people walking down a city street with protest signs",
+      "category": "social",
+      "tags": [
+        "women",
+        "feminism",
+        "womens-march",
+        "protest",
+        "demonstration",
+        "march",
+        "crowd",
+        "street"
+      ]
+    },
+    {
+      "filename": "laura-paez-ODgOC0vzdl0-unsplash.jpg",
+      "alt_text": "Dense cluster of purple bellflowers, a background texture",
+      "category": "nature",
+      "tags": ["purple", "flowers", "women", "feminism", "spring", "texture", "background"]
+    },
+    {
+      "filename": "pascal-bullan-Tq509jHzu5Y-unsplash.jpg",
+      "alt_text": "European Union flag waving against a clear turquoise sky",
+      "category": "politics",
+      "tags": ["european-union", "flag", "europe", "sky", "blue"]
+    },
+    {
+      "filename": "oliver-cole-CB55WrgMDP8-unsplash.jpg",
+      "alt_text": "Person seen from behind wearing a blue beret with the EU stars at a pro-European rally, an EU flag in the crowd",
+      "category": "politics",
+      "tags": ["european-union", "europe", "rally", "crowd", "protest", "flag"]
+    },
+    {
+      "filename": "matt-brown-ZrrBdq0VNio-unsplash.jpg",
+      "alt_text": "Large street march with many EU flags and protest signs between city buildings",
+      "category": "politics",
+      "tags": ["european-union", "europe", "march", "crowd", "protest", "demonstration", "flag"]
+    },
+    {
+      "filename": "rafael-garcin-4U92Ctaevck-unsplash.jpg",
+      "alt_text": "European Union flag on a pole between green tree tops",
+      "category": "politics",
+      "tags": ["european-union", "flag", "europe", "nature", "trees", "green"]
+    },
+    {
+      "filename": "lukas-s-R2lfvZtbCsU-unsplash.jpg",
+      "alt_text": "The European Parliament building in Strasbourg by the river under a cloudy sky",
+      "category": "politics",
+      "tags": ["european-union", "europe", "parliament", "strasbourg", "building"]
     }
   ]
 }

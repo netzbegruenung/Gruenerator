@@ -25,18 +25,14 @@ export interface ToolNote {
 }
 
 export const TOOL_NOTES: Record<string, ToolNote> = {
-  // ── Die drei Bereiche ─────────────────────────────────────────────────────
-  office: {
-    note: 'Der Sammelpunkt für alles, woran man schreibt und plant: Dokumente, Boards, Tabellen und Präsentationen. Alle vier liegen im selben System, teilen sich Ordner und Freigaben und lassen sich gemeinsam bearbeiten.',
-    platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Office', href: '/docs/office/intro' },
-  },
+  // ── Die zwei Bereiche ─────────────────────────────────────────────────────
   canvas: {
-    note: 'Alles Visuelle: KI-Bilder, Sharepics aus Vorlagen und untertitelte Reels. Nimm den Bereich, wenn am Ende ein Bild oder ein Video herauskommen soll — für Text und Zahlen ist Office richtig.',
+    note: 'Alles, woran du arbeitest, auf einer Seite: oben die Leiste zum Anlegen — Designs in jeder Größe, Dokumente, Tabellen, Boards, Whiteboards, Videos —, darunter deine Bibliothek mit Designs, Dokumenten, Tabellen, Präsentationen, Boards, Videos, Sharepics, KI-Bildern, Uploads und Audios. Per Ziehen hochladen, filtern, durchsuchen, umbenennen, teilen oder in den Papierkorb verschieben. Sharepics und KI-Bilder entstehen im Chat und landen von selbst hier.',
     platform: ['web', 'desktop', 'mobile'],
+    readMore: { label: 'Dokumente', href: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
   },
   wissen: {
-    note: 'Recherche und Notebooks: eigene Quellensammlungen anlegen, durchsuchen und im Chat als Grundlage verwenden. Hier liegt auch der Monitor mit Themen und Umfragen.',
+    note: 'Quellensammlungen durchsuchen und im Chat als Grundlage verwenden. Die Kachel führt in den Marktplatz, zu den offiziellen wie Programmen und Beschlüssen und zu denen, die andere öffentlich teilen.',
     platform: ['web', 'desktop', 'mobile'],
   },
 
@@ -48,52 +44,66 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
   docs: {
     note: 'Ein Textdokument für Anträge, Pressemitteilungen, Protokolle und Notizen. Mehrere Personen können gleichzeitig schreiben.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Dokumente', href: '/docs/office/dokumente' },
+    readMore: { label: 'Dokumente', href: '/docs/guides/texte-dokumente/dokument-bearbeiten' },
   },
   boards: {
     note: 'Ein Kanban-Board für Aufgaben und Redaktionsplanung. Der Grünerator kann in Karten mitarbeiten und ganze Spalten automatisch befüllen.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Boards', href: '/docs/office/boards' },
+    readMore: { label: 'Boards', href: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen' },
   },
   sheets: {
     note: 'Eine Kalkulationstabelle mit Formeln, Filtern und bedingter Formatierung. Bestehende Excel- und CSV-Dateien lassen sich importieren.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Tabellen', href: '/docs/office/tabellen' },
+    readMore: { label: 'Tabellen', href: '/docs/guides/texte-dokumente/tabellen-bearbeiten' },
   },
   presentations: {
     note: 'Eine Foliensammlung mit Präsentationsmodus. Aus einem Rechercheauftrag im Chat kann direkt ein fertiger Foliensatz entstehen.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Präsentationen', href: '/docs/office/praesentationen' },
+    readMore: {
+      label: 'Präsentationen',
+      href: '/docs/guides/texte-dokumente/praesentation-erstellen',
+    },
   },
 
   // ── Studio ────────────────────────────────────────────────────────────────
-  'canvas-vorlagen': {
-    note: 'Fertige Design-Vorlagen im grünen Erscheinungsbild — Ausgangspunkt für Sharepics, wenn du nicht bei null anfangen willst.',
-    platform: ['web', 'desktop', 'mobile'],
-  },
-  'canvas-ki': {
-    note: 'Bilder mit KI erzeugen und bearbeiten. Gut für Motive, für die es kein passendes Foto gibt.',
-    platform: ['web', 'desktop', 'mobile'],
-  },
-  'canvas-sharepics': {
-    note: 'Grafiken für Social Media gestalten — Text, Bild und Logo in der richtigen Größe für die jeweilige Plattform.',
-    platform: ['web', 'desktop'],
-  },
   'reels-untertitel': {
     note: 'Untertitelt Videoclips automatisch und brennt die Untertitel ein. Gedacht für kurze Social-Clips.',
     platform: ['web', 'desktop', 'mobile'],
   },
+  'canvas-ki': {
+    note: 'Öffnet den Chat mit einem angefangenen Auftrag für ein Sharepic: Thema ergänzen, abschicken, und der Chat baut Entwürfe. Der erste Entwurf landet von selbst im Studio unter „Deine Inhalte“.',
+    platform: ['web', 'desktop'],
+  },
+  'studio-videoeditor': {
+    note: 'Schneidet Clips auf einer Zeitleiste, setzt Texte ins Bild und legt Musik darunter. Nimm ihn, wenn ein Clip mehr braucht als Untertitel. Noch in der Beta.',
+    platform: ['web'],
+  },
 
   // ── Organisieren ──────────────────────────────────────────────────────────
-  agents: {
-    note: 'Die Agentura: eigene Grüneratoren mit festem Auftrag und eigenen Quellen anlegen, dazu Rezepte für wiederkehrende Schreibaufgaben.',
+  marktplatz: {
+    note: 'Offizielle, Landesverbands- und öffentliche Agents, Rezepte, Vorlagen, Sticker und Hintergründe: stöbern, ausprobieren, zu deinen Grüneratoren holen und Eigenes teilen.',
     platform: ['web', 'desktop', 'mobile'],
-    readMore: { label: 'Agentura', href: '/docs/grueneratoren/agentura' },
+    readMore: {
+      label: 'Grüneratoren und Marktplatz',
+      href: '/docs/guides/marktplatz/marktplatz-nutzen',
+    },
   },
   projekte: {
     note: 'Projekte bündeln Chats, Dokumente und Mitglieder zu einem Arbeitszusammenhang — etwa für eine Kampagne oder einen Ortsverband.',
     platform: ['web', 'desktop'],
-    readMore: { label: 'Projekte', href: '/docs/konto/projekte' },
+    readMore: {
+      label: 'Wie erstelle ich ein Projekt und lade andere ein?',
+      href: '/docs/guides/projekte/projekt-erstellen',
+    },
+  },
+
+  sites: {
+    note: 'Eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt: die KI schlägt aus einer kurzen Beschreibung eine fertige Seite vor, im Editor passt du sie an. Pro Konto gibt es eine Website. In der Testphase nur nach Freischaltung.',
+    platform: ['web'],
+    readMore: {
+      label: 'Sites',
+      href: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
+    },
   },
 
   // ── Weitere ───────────────────────────────────────────────────────────────
@@ -105,17 +115,32 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     note: 'Zählt Zeichen und Wörter, mit den Grenzwerten der gängigen Social-Media-Plattformen.',
     platform: ['web', 'desktop', 'mobile'],
   },
+  uebersetzer: {
+    note: 'Übersetzt Texte und ganze Dokumente (DOCX, PPTX, PDF …) mit DeepL — das gepflegte Grünen-Glossar wird automatisch angewendet.',
+    platform: ['web', 'desktop'],
+  },
   transkription: {
     note: 'Verschriftlicht Audioaufnahmen — für Interviews, Sitzungen und Sprachnotizen.',
     platform: ['web', 'desktop', 'mobile'],
+  },
+  transparenz: {
+    note: 'Zeigt, was der Grünerator insgesamt an KI verbraucht — Tokens, Energie und CO₂, mit den Konstanten, mit denen gerechnet wurde. In der Expert*innenübersicht lässt sich nach Bereich (etwa Chat oder Monitor) und nach Eingabe- und Ausgabe-Tokens aufschlüsseln.',
+    platform: ['web', 'desktop'],
   },
   newsletter: {
     note: 'Der Grünerator-Newsletter mit neuen Funktionen und Beispielen. Führt auf ein externes Anmeldeformular.',
     platform: ['web', 'desktop', 'mobile'],
   },
+  wrapped: {
+    note: 'Dein Grünerator-Jahr als Folge kurzer Story-Seiten — was du erstellt hast, dazu der Jahresrückblick der Landesverbände. Noch in der Testphase und vorerst nur für Instanz-Admins sichtbar.',
+    platform: ['web', 'desktop'],
+  },
   mcp: {
     note: 'Verbindet den Grünerator mit ChatGPT, Claude oder Le Chat, sodass du dort auf grüne Programme und Beschlüsse zugreifen kannst.',
     platform: ['web', 'desktop'],
-    readMore: { label: 'Konnektoren', href: '/docs/integrationen/konnektoren' },
+    readMore: {
+      label: 'Wie verbinde ich den Grünerator mit ChatGPT & Co.?',
+      href: '/docs/guides/verbinden/gruenerator-mit-ki-chat-verbinden',
+    },
   },
 };

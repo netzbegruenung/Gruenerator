@@ -4,7 +4,14 @@
  * with German names and tags
  */
 
-import type { SvgDef } from './types';
+import type { SvgDef } from '@ggraphic/editor/elements';
+
+// unDraw is the Grünerator's own set: it makes 'undraw' a valid `SvgSource`.
+declare module '@ggraphic/core' {
+  interface SvgSources {
+    undraw: true;
+  }
+}
 
 export const UNDRAW_FEATURED: SvgDef[] = [
   // Politik & Gemeinschaft

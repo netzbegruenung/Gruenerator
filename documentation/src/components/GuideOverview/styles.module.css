@@ -1,0 +1,20 @@
+.section + .section {
+  margin-top: 2.5rem;
+}
+
+/*
+ * The overview is a markdown page, so the article's prose rules (heading
+ * margin, paragraph spacing and line height) also reach into the cards. The
+ * category pages render the same DocCardList outside that prose, so reset
+ * those rules to the values the cards have there.
+ */
+.section :global(.theme-doc-card-container) h2 {
+  margin-top: 0;
+  margin-bottom: 1rem;
+  line-height: 1.25;
+}
+
+.section :global(.theme-doc-card-container) p {
+  margin-bottom: 0;
+  line-height: 1.5;
+}

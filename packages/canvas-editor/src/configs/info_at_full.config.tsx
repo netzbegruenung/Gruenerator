@@ -14,7 +14,15 @@
  * einen eigenen Setter.
  */
 
-import { getBrandTheme } from '../brand/theme';
+import {
+  getPlaceholder,
+  type FullCanvasConfig,
+  type ImageElementConfig,
+  type LayoutResult,
+  type TextElementConfig,
+} from '@ggraphic/editor/config';
+
+import { getBrandPack, getBrandTheme } from '../brand/theme';
 import { INFO_AT_CONFIG, calculateInfoAtLayout } from '../utils/infoAtLayout';
 
 import {
@@ -27,14 +35,6 @@ import {
   type ColorTwoTextActions,
   type ColorTwoTextState,
 } from './factory';
-import { getPlaceholder } from './placeholders';
-
-import type {
-  FullCanvasConfig,
-  ImageElementConfig,
-  LayoutResult,
-  TextElementConfig,
-} from './types';
 
 const AT = getBrandTheme('de-AT');
 const I = INFO_AT_CONFIG;
@@ -77,6 +77,8 @@ const logoElement: ImageElementConfig<InfoAtState> = {
   height: I.logo.height,
   src: I.logo.src,
   draggable: true,
+  opacityStateKey: 'logoOpacity',
+  offsetKey: 'logoOffset',
 };
 
 const introlineElement = createSecondaryText<InfoAtState>({
@@ -123,6 +125,13 @@ const accentElement: TextElementConfig<InfoAtState> = {
   editable: true,
   draggable: true,
   fill: I.accent.color,
+  // Ohne diese vier Schluessel zeigt die Werkzeugleiste Farbe, Schriftgroesse
+  // und Deckkraft an, ohne dass einer der Regler etwas schreibt, und der Zug
+  // am Element verpufft. Die Fabrik-Texte bekommen sie automatisch.
+  fillStateKey: 'accentColor',
+  fontSizeStateKey: 'customAccentFontSize',
+  opacityStateKey: 'accentOpacity',
+  positionStateKey: 'accentPosition',
 };
 
 const baseInfoAtConfig = createColorTwoTextCanvas({
@@ -134,9 +143,19 @@ const baseInfoAtConfig = createColorTwoTextCanvas({
   defaultBackgroundColor: AT.defaultBackgroundColor,
   textColorMap: AT.textColorMap,
   calculateLayout,
-  passthroughStateKeys: ['accent'],
+  passthroughStateKeys: [
+    'accent',
+    'accentColor',
+    'customAccentFontSize',
+    'accentOpacity',
+    'accentPosition',
+    'logoOpacity',
+    'logoOffset',
+  ],
   elements: [logoElement, introlineElement, textElement, accentElement],
   features: { icons: true, shapes: true, illustrations: true },
+  // Neue Texte, Badges, Rahmen und Formen beginnen im österreichischen Markenpaket.
+  brand: getBrandPack('de-AT'),
   getCanvasText: (state) =>
     [state.introline || '', state.text || '', (state.accent as string) || '']
       .filter(Boolean)
@@ -163,13 +182,21 @@ const infoAtConfig: FullCanvasConfig<InfoAtState, InfoAtFullActions> = {
       accent: getPlaceholder('accent'),
     } as Partial<InfoAtState>,
   },
-  createActions: (getState, setState, saveToHistory, debouncedSaveToHistory, callbacks) => ({
+  createActions: (
+    getState,
+    setState,
+    saveToHistory,
+    debouncedSaveToHistory,
+    callbacks,
+    history
+  ) => ({
     ...baseInfoAtConfig.createActions(
       getState,
       setState,
       saveToHistory,
       debouncedSaveToHistory,
-      callbacks
+      callbacks,
+      history
     ),
     setAccent: (val: string) => {
       setState({ accent: val } as Partial<InfoAtState>);

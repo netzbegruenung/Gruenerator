@@ -8,6 +8,7 @@ export const microsoftDriveItemSchema = z.object({
   size: z.number(),
   lastModifiedDateTime: z.string(),
   webUrl: z.string().nullable().optional(),
+  parentReference: z.object({ path: z.string().nullable().optional() }).optional(),
   file: z
     .object({
       mimeType: z.string(),
@@ -29,30 +30,33 @@ export const graphDriveItemListResponseSchema = z.object({
   '@odata.nextLink': z.string().optional(),
 });
 
-export type GraphDriveItemListResponse = z.infer<typeof graphDriveItemListResponseSchema>;
+// ── Teams (/me/joinedTeams, /teams/:id/channels, …/filesFolder) ──────────────
 
-// ── SharePoint site (/sites?search=*) ────────────────────────────────────────
-
-export const sharePointSiteSchema = z.object({
+export const microsoftTeamSchema = z.object({
   id: z.string(),
   displayName: z.string(),
-  webUrl: z.string(),
+  isArchived: z.boolean().nullable().optional(),
+});
+export type MicrosoftTeam = z.infer<typeof microsoftTeamSchema>;
+
+export const graphTeamListResponseSchema = z.object({
+  value: z.array(microsoftTeamSchema),
 });
 
-export type SharePointSite = z.infer<typeof sharePointSiteSchema>;
+export const microsoftChannelSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  membershipType: z.string().nullable().optional(),
+  isArchived: z.boolean().nullable().optional(),
+});
+export type MicrosoftChannel = z.infer<typeof microsoftChannelSchema>;
 
-// ── SharePoint site list response ─────────────────────────────────────────────
-
-export const sharePointSiteListResponseSchema = z.object({
-  value: z.array(sharePointSiteSchema),
+export const graphChannelListResponseSchema = z.object({
+  value: z.array(microsoftChannelSchema),
 });
 
-export type SharePointSiteListResponse = z.infer<typeof sharePointSiteListResponseSchema>;
-
-// ── Search response (/me/drive/root/search(q='…')) ───────────────────────────
-
-export const graphDriveSearchResponseSchema = z.object({
-  value: z.array(microsoftDriveItemSchema),
+export const graphFilesFolderSchema = z.object({
+  id: z.string(),
+  webUrl: z.string().nullable().optional(),
+  parentReference: z.object({ driveId: z.string() }),
 });
-
-export type GraphDriveSearchResponse = z.infer<typeof graphDriveSearchResponseSchema>;

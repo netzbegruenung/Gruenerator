@@ -1,6 +1,6 @@
 /**
  * Curated catalog of the tools a user searches for by name, each with synonyms
- * so "video" or "untertitel" finds Reel, "ocr" finds the Scanner, etc. Many of
+ * so "video" or "untertitel" finds Untertitel, "ocr" finds the Scanner, etc. Many of
  * these have no sidebar entry, so the nav-derived index alone would never
  * surface them.
  *
@@ -10,13 +10,19 @@
  * ids to the registry and toolRegistry.vitest.ts asserts the entries deep-equal
  * the registry-derived catalog.
  */
-import { isChannelVisibleIn, type InstanceChannel } from '@gruenerator/shared/instances';
+import {
+  isChannelVisibleIn,
+  isToolOfferedIn,
+  type InstanceChannel,
+} from '@gruenerator/shared/instances';
 
 import { getIcon } from '../../config/icons';
 import { CURRENT_INSTANCE } from '../../config/instance';
 
 import type { IconType } from '../../config/icons';
 import type { ToolSearchId } from '../../config/toolRegistry';
+
+import { PiGlobe } from '@/config/shellIcons.generated';
 
 export interface ToolCatalogEntry {
   id: string;
@@ -40,27 +46,122 @@ type RegisteredEntry = ToolCatalogEntry & { id: ToolSearchId };
 export const CATALOG: ToolCatalogEntry[] = [
   {
     id: 'tool-reel',
-    title: 'Reel',
+    title: 'Untertitel',
     subtitle: 'Social-Clips untertiteln',
     path: '/studio/video',
     icon: nav('reel'),
     keywords: ['reel', 'video', 'untertitel', 'subtitle', 'clip', 'social', 'tiktok', 'story'],
   },
   {
+    id: 'tool-videoeditor',
+    title: 'Video-Editor',
+    subtitle: 'Videos schneiden, Text & Musik',
+    path: '/studio/videoeditor',
+    icon: nav('videoEditor'),
+    keywords: ['video editor', 'video', 'editor', 'schneiden', 'timeline', 'reel', 'musik', 'clip'],
+  },
+  {
+    id: 'tool-ki-schnitt',
+    title: 'KI-Schnitt',
+    subtitle: 'Aus Rohvideos einen fertigen Clip schneiden lassen',
+    path: '/studio/ki-schnitt',
+    icon: nav('kiSchnitt'),
+    keywords: ['ki-schnitt', 'ki schnitt', 'schnitt', 'schneiden', 'rohvideo', 'reel', 'video'],
+  },
+  {
+    id: 'tool-parteitage',
+    title: 'Parteitage',
+    subtitle: 'Reden vom Parteitag untertiteln und schneiden',
+    path: '/parteitage',
+    icon: nav('reel'),
+    keywords: ['parteitag', 'ldk', 'bdk', 'rede', 'reel'],
+  },
+  {
     id: 'tool-studio',
-    title: 'Studio',
-    subtitle: 'Sharepics, KI-Bilder & Videos',
-    path: '/studio',
-    icon: nav('sharepic'),
-    keywords: ['studio', 'sharepic', 'bild', 'grafik', 'design', 'poster', 'kachel'],
+    title: 'Workplace',
+    subtitle: 'Sharepics, Dokumente, Tabellen, Boards & Videos',
+    path: '/workplace',
+    icon: nav('workplace'),
+    keywords: [
+      'workplace',
+      'studio',
+      'sharepic',
+      'bild',
+      'grafik',
+      'design',
+      'poster',
+      'kachel',
+      'office',
+      'docs',
+      'dokumente',
+      'dokument',
+      'text',
+      'schreiben',
+      'brief',
+      'antrag',
+      'boards',
+      'board',
+      'kanban',
+      'planen',
+      'aufgaben',
+      'todo',
+      'tabellen',
+      'tabelle',
+      'sheet',
+      'excel',
+      'kalkulation',
+      'budget',
+      'daten',
+      'praesentationen',
+      'praesentation',
+      'praesi',
+      'folien',
+      'slides',
+      'vortrag',
+      'pitch',
+      'deck',
+    ],
   },
   {
     id: 'tool-imagine',
     title: 'KI-Bild erstellen',
-    subtitle: 'Bilder mit KI erstellen & bearbeiten',
-    path: '/bild-editor',
-    icon: nav('imagine'),
+    subtitle: 'Bilder mit KI im Chat erstellen & bearbeiten',
+    path: '/chat',
+    icon: nav('messenger'),
     keywords: ['imagine', 'ki-bild', 'bild', 'image', 'foto', 'generieren', 'flux', 'ai', 'editor'],
+  },
+  {
+    id: 'tool-profilbild',
+    title: 'Profilbild',
+    subtitle: 'Profilbild freistellen und Hintergrund wechseln',
+    path: '/studio/profilbild',
+    icon: nav('profilbild'),
+    keywords: ['profilbild', 'profil', 'portrait', 'avatar', 'foto', 'hintergrund', 'freistellen'],
+  },
+  {
+    id: 'tool-sticker',
+    title: 'Sticker & Hintergründe',
+    subtitle: 'Sticker und Hintergründe erstellen, teilen und entdecken',
+    path: '/studio/sticker',
+    icon: nav('sticker'),
+    keywords: ['sticker', 'aufkleber', 'hintergrund', 'profilbild', 'wahlkampf'],
+  },
+  {
+    id: 'tool-mediathek',
+    title: 'Mediathek',
+    subtitle: 'Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios',
+    path: '/workplace',
+    icon: nav('mediathek'),
+    keywords: [
+      'mediathek',
+      'medien',
+      'bilder',
+      'videos',
+      'audio',
+      'uploads',
+      'hochladen',
+      'galerie',
+    ],
   },
   {
     id: 'tool-scanner',
@@ -87,6 +188,35 @@ export const CATALOG: ToolCatalogEntry[] = [
     ],
   },
   {
+    id: 'tool-meetings',
+    title: 'Meetings',
+    subtitle: 'Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen',
+    path: '/meetings',
+    icon: nav('meetings'),
+    keywords: ['meeting', 'sitzung', 'aufnahme', 'aufnehmen', 'mitschrift', 'protokoll'],
+  },
+  {
+    id: 'tool-voice',
+    title: 'Grünerator Voice',
+    subtitle: 'Anrufbeantworter, Vorlesefassung & Audiodeskription',
+    path: '/voice',
+    icon: nav('voice'),
+    keywords: [
+      'voice',
+      'vertonen',
+      'sprachausgabe',
+      'stimme',
+      'audio',
+      'vorlesen',
+      'anrufbeantworter',
+      'mailbox',
+      'ansage',
+      'audiodeskription',
+      'vorlesefassung',
+      'tts',
+    ],
+  },
+  {
     id: 'tool-zeichenzaehler',
     title: 'Zeichenzähler',
     subtitle: 'Zeichen, Wörter & Social-Limits zählen',
@@ -95,59 +225,26 @@ export const CATALOG: ToolCatalogEntry[] = [
     keywords: ['zeichenzaehler', 'zeichen', 'woerter', 'counter', 'limit', 'laenge'],
   },
   {
+    id: 'tool-uebersetzer',
+    title: 'Übersetzer',
+    subtitle: 'Texte & Dokumente mit DeepL übersetzen',
+    path: '/uebersetzer',
+    icon: nav('uebersetzer'),
+    keywords: ['uebersetzer', 'uebersetzen', 'translate', 'deepl', 'sprache', 'englisch'],
+  },
+  {
     id: 'tool-vorlagen',
     title: 'Vorlagen',
-    subtitle: 'Fertige Design-Vorlagen',
+    subtitle: 'Fertige Sharepic- und Design-Vorlagen',
     path: '/vorlagen',
     icon: nav('vorlagen'),
-    keywords: ['vorlagen', 'vorlage', 'template', 'design'],
-  },
-  // Deliberately a bare id (not tool-office) so featureIndex dedupes it against
-  // the favourites entry — full rationale at the office entry in toolRegistry.
-  {
-    id: 'office',
-    title: 'Office',
-    subtitle: 'Dokumente, Boards, Tabellen & Präsentationen',
-    path: '/office',
-    icon: nav('desk'),
-    keywords: [
-      'office',
-      'docs',
-      'dokumente',
-      'dokument',
-      'text',
-      'schreiben',
-      'brief',
-      'antrag',
-      'boards',
-      'board',
-      'kanban',
-      'planen',
-      'aufgaben',
-      'todo',
-      'whiteboard',
-      'tabellen',
-      'tabelle',
-      'sheet',
-      'excel',
-      'kalkulation',
-      'budget',
-      'daten',
-      'praesentationen',
-      'praesentation',
-      'praesi',
-      'folien',
-      'slides',
-      'vortrag',
-      'pitch',
-      'deck',
-    ],
+    keywords: ['vorlagen', 'vorlage', 'template', 'design', 'sharepic'],
   },
   {
     id: 'tool-notebooks',
     title: 'Notebooks',
     subtitle: 'Wissensmanagement & Recherche',
-    path: '/notebooks',
+    path: '/marktplatz?art=notebooks',
     icon: nav('notebooks'),
     keywords: ['notebooks', 'notebook', 'wissen', 'recherche', 'dokumente'],
   },
@@ -169,11 +266,19 @@ export const CATALOG: ToolCatalogEntry[] = [
   },
   {
     id: 'tool-agentura',
-    title: 'Agentura',
-    subtitle: 'KI-Grüneratoren & Rezepte entdecken',
-    path: '/agentura',
+    title: 'Grüneratoren',
+    subtitle: 'Deine Agents, Rezepte und Aufgaben',
+    path: '/grueneratoren',
     icon: nav('desk'),
-    keywords: ['agentura', 'agent', 'agenten', 'grünerator', 'grueneratoren', 'skills', 'ki'],
+    keywords: ['agent', 'agenten', 'grünerator', 'grueneratoren', 'skills', 'ki'],
+  },
+  {
+    id: 'tool-marktplatz',
+    title: 'Marktplatz',
+    subtitle: 'Agents, Rezepte, Vorlagen und Sticker entdecken',
+    path: '/marktplatz',
+    icon: nav('marktplatz'),
+    keywords: ['marktplatz', 'agentura', 'shop', 'entdecken', 'öffentlich', 'community'],
   },
   {
     id: 'tool-projekte',
@@ -194,16 +299,19 @@ export const CATALOG: ToolCatalogEntry[] = [
     ],
   },
   {
-    id: 'tool-transfer',
-    title: 'Transfer',
-    subtitle: 'Dateien sicher übertragen',
-    path: '/transfer',
-    icon: getIcon('actions', 'upload') ?? null,
-    keywords: ['transfer', 'datei', 'upload', 'senden', 'teilen'],
-    channel: 'internal',
+    id: 'tool-sites',
+    title: 'Sites',
+    subtitle: 'Eigene Website für Kandidat*innen erstellen',
+    path: '/sites',
+    icon: PiGlobe,
+    keywords: ['sites', 'website', 'webseite', 'homepage', 'kandidatur', 'kandidat', 'seite'],
   },
 ] satisfies RegisteredEntry[];
 
 export function getToolCatalog(): ToolCatalogEntry[] {
-  return CATALOG.filter((entry) => isChannelVisibleIn(entry.channel, CURRENT_INSTANCE));
+  return CATALOG.filter(
+    (entry) =>
+      isChannelVisibleIn(entry.channel, CURRENT_INSTANCE) &&
+      isToolOfferedIn(entry.id, CURRENT_INSTANCE)
+  );
 }

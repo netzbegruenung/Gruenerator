@@ -15,8 +15,9 @@ import type { SharepicData } from '../../hooks/useChatGraphStream';
 
 const COLLAPSE_THRESHOLD = 600;
 
-/** Public documentation for the experimental social-post feature. */
-const SOCIAL_POST_DOC_URL = 'https://doku.gruenerator.eu/docs/chat/social-media-post';
+/** How-to guide for social posts — the card itself only appears in old threads. */
+const SOCIAL_POST_DOC_URL =
+  'https://doku.gruenerator.eu/docs/guides/texte-dokumente/social-media-beitrag';
 
 /** Highlight hashtags inside the plain post text (design: primary, bold). */
 function renderPostText(text: string): React.ReactNode[] {
@@ -92,6 +93,8 @@ export function SocialPostCard({
         canvasType: first.canvasType,
         initialProps: first.initialProps,
         ...(first.label ? { label: first.label } : {}),
+        ...(first.altText ? { altText: first.altText } : {}),
+        ...(first.confirmedAlts ? { confirmedAlts: first.confirmedAlts } : {}),
         ...(first.pages ? { pages: first.pages } : {}),
       });
     }

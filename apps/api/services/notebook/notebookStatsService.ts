@@ -1,12 +1,16 @@
+import { type QdrantClient } from '@qdrant/js-client-rest';
+
 import {
   getSystemCollectionConfig,
-  applyDefaultFilter,
+  isRemoteCollection,
+  type SystemCollectionConfig,
 } from '../../config/systemCollectionsConfig.js';
 import { getQdrantInstance } from '../../database/services/QdrantService/index.js';
 import { createLogger } from '../../utils/logger.js';
 import redisClient from '../../utils/redis/client.js';
 
-import { getLatestKeywordSnapshot } from './notebookKeywordSnapshotService.js';
+import { facetValueCounts } from './collectionFacets.js';
+import { getNotebookOverview, headFilter } from './notebookOverviewService.js';
 
 import type { ScrollPoint } from '../../database/services/QdrantService/operations/types.js';
 
@@ -47,6 +51,28 @@ export interface NotebookStats {
   topPersons: Array<{ person: string; count: number }>;
 }
 
+/**
+ * Eine Remote-Quelle liefert nur Facetten: Dokumentzahl und Verteilung nach
+ * `content_type`. Monatsverlauf, Wörter, Themen und Personen brauchen einen
+ * Scroll über die ganze Sammlung und bleiben leer. `null` bei Ausfall — wie
+ * beim nicht erreichbaren Qdrant darf das Ergebnis nicht in den Cache.
+ */
+async function remoteStats(config: SystemCollectionConfig): Promise<NotebookStats | null> {
+  try {
+    const byType = await facetValueCounts(config, 'content_type', CATEGORY_TOP_N);
+    return {
+      ...emptyStats(),
+      totalDocuments: byType.reduce((sum, b) => sum + b.count, 0),
+      categoryDistribution: byType,
+    };
+  } catch (error) {
+    log.warn(
+      `remote stats failed for ${config.id}: ${error instanceof Error ? error.message : error}`
+    );
+    return null;
+  }
+}
+
 function emptyStats(): NotebookStats {
   return {
     totalDocuments: 0,
@@ -68,11 +94,10 @@ function emptyStats(): NotebookStats {
  * in Node — robust regardless of payload index type.
  */
 async function scrollAllForMonthly(
-  client: ReturnType<typeof getQdrantInstance>['client'],
+  client: QdrantClient,
   collection: string,
   filter: Record<string, unknown>
 ): Promise<ScrollPoint[]> {
-  if (!client) return [];
   const hasFilter = Object.keys(filter).length > 0;
   const acc: ScrollPoint[] = [];
   let offset: string | number | null = null;
@@ -170,14 +195,14 @@ function buildMonthlyActivity(points: ScrollPoint[]): MonthBucket[] {
   return Array.from(buckets.entries()).map(([month, count]) => ({ month, count }));
 }
 
-interface SnapshotData {
+interface OverviewFacets {
   topWords: Array<{ word: string; count: number }>;
   topicDistribution: TopicCount[];
   topicSampleSize: number;
   topPersons: Array<{ person: string; count: number }>;
 }
 
-const EMPTY_SNAPSHOT: SnapshotData = {
+const EMPTY_FACETS: OverviewFacets = {
   topWords: [],
   topicDistribution: [],
   topicSampleSize: 0,
@@ -185,73 +210,59 @@ const EMPTY_SNAPSHOT: SnapshotData = {
 };
 
 /**
- * Read the most recent precomputed monthly snapshot for this collection.
- * Snapshots are computed by `refreshAllKeywordSnapshots()` on the 1st of each
- * month via a GitHub Actions cron — never inline on a stats request.
- *
- * Both the keyword cloud and topic ranking come from the same row, so we read
- * once and split the data here.
+ * Terms, topics and persons come from the overview, which counts them exactly
+ * over every document — the same figures the web Übersicht shows. The stats
+ * endpoint only stays for shipped mobile binaries; new clients read the overview.
  */
-async function readSnapshotData(collectionId: string): Promise<SnapshotData> {
+async function readOverviewFacets(collectionId: string): Promise<OverviewFacets> {
   try {
-    const snapshot = await getLatestKeywordSnapshot(collectionId);
-    if (!snapshot) return EMPTY_SNAPSHOT;
-
-    const topWords = snapshot.keywords.map((k) => ({ word: k.keyword, count: k.count }));
-    const topicDistribution: TopicCount[] = Object.entries(snapshot.topicCounts)
-      .filter(([, count]) => typeof count === 'number' && count > 0)
-      .map(([topic, count]) => ({ topic, count: count as number }))
-      .sort((a, b) => b.count - a.count);
-
+    const overview = await getNotebookOverview(collectionId);
+    if (!overview) return EMPTY_FACETS;
     return {
-      topWords,
-      topicDistribution,
-      topicSampleSize: snapshot.sampleSize,
-      topPersons: snapshot.persons.map((p) => ({ person: p.person, count: p.count })),
+      topWords: (overview.terms?.words ?? []).slice(0, TOP_WORDS_LIMIT),
+      topicDistribution: overview.topics.map(({ topic, count }) => ({ topic, count })),
+      topicSampleSize: overview.totals.documents,
+      topPersons: overview.persons
+        .slice(0, TOP_PERSONS_LIMIT)
+        .map(({ person, count }) => ({ person, count })),
     };
   } catch (error) {
     log.warn(
-      `readSnapshotData failed for ${collectionId}: ${error instanceof Error ? error.message : String(error)}`
+      `readOverviewFacets failed for ${collectionId}: ${error instanceof Error ? error.message : String(error)}`
     );
-    return EMPTY_SNAPSHOT;
+    return EMPTY_FACETS;
   }
 }
 
-async function fetchStatsForCollection(collectionId: string): Promise<NotebookStats> {
+/** `null`: der Store war nicht erreichbar — das Ergebnis darf nicht in den Cache. */
+async function fetchStatsForCollection(collectionId: string): Promise<NotebookStats | null> {
   const config = getSystemCollectionConfig(collectionId);
   if (!config) {
     log.debug(`Unknown system collection: ${collectionId}`);
     return emptyStats();
   }
+  if (isRemoteCollection(config)) return await remoteStats(config);
 
   const qdrant = getQdrantInstance();
   await qdrant.init();
-  if (!qdrant.client) {
+  if (!qdrant.isContentAvailable()) {
     log.warn('Qdrant client unavailable');
-    return emptyStats();
+    return null;
   }
 
-  const baseFilter = applyDefaultFilter(collectionId, undefined) ?? {};
-  // Each notebook document is split into multiple Qdrant points (chunks).
-  // For user-facing counts we want UNIQUE DOCUMENTS, so we filter to chunk_index=0
-  // (the first/only "head" chunk per document). chunk_index isn't indexed, so this
-  // does a payload scan — ~3x slower than the indexed path but still <200ms per
-  // call, and the result is cached in Redis for 24h.
-  const baseMustRaw = baseFilter.must;
-  const baseMust = Array.isArray(baseMustRaw) ? (baseMustRaw as unknown[]) : [];
-  const filterRecord: Record<string, unknown> = {
-    ...(baseFilter as unknown as Record<string, unknown>),
-    must: [...baseMust, { key: 'chunk_index', match: { value: 0 } }],
-  };
+  // One point per document (chunk_index=0), and the same exclusions as the
+  // overview — a second copy of this filter already missed the Instagram posts.
+  const filterRecord = headFilter(collectionId);
   const filterForCount = filterRecord;
 
   log.info(
     `[${collectionId}] qdrantCollection=${config.qdrantCollection} filter=${JSON.stringify(filterRecord)}`
   );
 
-  const [totalDocuments, categoryDistribution, sourceDistribution, monthlyPoints, snapshotData] =
+  const [totalDocuments, categoryDistribution, sourceDistribution, monthlyPoints, facets] =
     await Promise.all([
-      qdrant.client
+      qdrant
+        .readClient(config.qdrantCollection)
         .count(config.qdrantCollection, {
           ...(filterForCount && { filter: filterForCount as Record<string, unknown> }),
           exact: true,
@@ -270,15 +281,17 @@ async function fetchStatsForCollection(collectionId: string): Promise<NotebookSt
           );
           return [];
         }),
-      scrollAllForMonthly(qdrant.client, config.qdrantCollection, filterRecord).catch(
-        (err: unknown) => {
-          log.warn(
-            `monthly scroll failed for ${collectionId}: ${err instanceof Error ? err.message : err}`
-          );
-          return [] as ScrollPoint[];
-        }
-      ),
-      readSnapshotData(collectionId),
+      scrollAllForMonthly(
+        qdrant.readClient(config.qdrantCollection),
+        config.qdrantCollection,
+        filterRecord
+      ).catch((err: unknown) => {
+        log.warn(
+          `monthly scroll failed for ${collectionId}: ${err instanceof Error ? err.message : err}`
+        );
+        return [] as ScrollPoint[];
+      }),
+      readOverviewFacets(collectionId),
     ]);
 
   const monthlyActivity = buildMonthlyActivity(monthlyPoints);
@@ -289,7 +302,7 @@ async function fetchStatsForCollection(collectionId: string): Promise<NotebookSt
     `[${collectionId}] total=${totalDocuments} categories=${categoryDistribution.length} ` +
       `sources=${sourceDistribution.length} dateRange=${dateRange.min ?? '–'}..${dateRange.max ?? '–'} ` +
       `monthlyPoints=${monthlyPoints.length} monthlyTotal=${monthlyTotal} ` +
-      `topWords=${snapshotData.topWords.length} topics=${snapshotData.topicDistribution.length}`
+      `topWords=${facets.topWords.length} topics=${facets.topicDistribution.length}`
   );
 
   if (monthlyPoints.length > 0 && monthlyTotal === 0) {
@@ -306,10 +319,10 @@ async function fetchStatsForCollection(collectionId: string): Promise<NotebookSt
     sourceDistribution,
     dateRange,
     monthlyActivity,
-    topWords: snapshotData.topWords,
-    topicDistribution: snapshotData.topicDistribution,
-    topicSampleSize: snapshotData.topicSampleSize,
-    topPersons: snapshotData.topPersons,
+    topWords: facets.topWords,
+    topicDistribution: facets.topicDistribution,
+    topicSampleSize: facets.topicSampleSize,
+    topPersons: facets.topPersons,
   };
 }
 
@@ -429,7 +442,9 @@ export async function getNotebookStats(
 
   log.info(`fetching fresh stats for ${key}`);
   const parts = await Promise.all(collectionIds.map((id) => fetchStatsForCollection(id)));
-  const merged = mergeStats(parts);
-  await writeCache(key, merged);
+  const answered = parts.filter((p): p is NotebookStats => p !== null);
+  const merged = mergeStats(answered);
+  // Ein Content-Ausfall soll nicht 24 h lang als „0 Dokumente" stehen bleiben.
+  if (answered.length === parts.length) await writeCache(key, merged);
   return merged;
 }

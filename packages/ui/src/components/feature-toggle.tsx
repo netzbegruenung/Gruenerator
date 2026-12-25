@@ -58,8 +58,8 @@ function FeatureToggle({
           {Icon && (
             <Icon
               className={cn(
-                'mr-xs text-[1.1rem] text-foreground opacity-70 transition-all',
-                isActive && 'text-secondary-600 opacity-100',
+                'mr-xs text-[1.1rem] text-muted-foreground transition-all',
+                isActive && 'text-secondary-600 dark:text-secondary-400 opacity-100',
                 disabled && 'opacity-40'
               )}
             />

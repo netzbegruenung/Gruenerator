@@ -5,22 +5,17 @@
  * Consumers continue importing from this file unchanged.
  *
  * Implementation is split across:
- * - searchFormatting.ts — utility functions (extractDomain, formatRelevance, truncateText, deduplicateByUrl)
+ * - searchFormatting.ts — utility functions (extractDomainLabel, formatRelevance, truncateText, deduplicateByUrl)
  * - directSearchExecutors.ts — document, examples, and web search executors
- * - researchOrchestrator.ts — Perplexity-style structured research pipeline
  */
 
-export {
-  extractDomain,
-  formatRelevance,
-  truncateText,
-  deduplicateByUrl,
-} from './searchFormatting.js';
+export { extractDomainLabel, formatRelevance, truncateText } from './searchFormatting.js';
 
 export {
   executeDirectSearch,
   executeDirectExamplesSearch,
   executeDirectPressemitteilungExamples,
+  executeDirectWahlpruefsteinExamples,
   executeDirectWebSearch,
 } from './directSearchExecutors.js';
 
@@ -29,9 +24,7 @@ export type {
   DirectExamplesResult,
   DirectPressemitteilungExamplesResult,
   PressemitteilungExample,
+  DirectWahlpruefsteinExamplesResult,
+  WahlpruefsteinExample,
   DirectWebSearchResult,
 } from './directSearchExecutors.js';
-
-export { executeResearch } from './researchOrchestrator.js';
-
-export type { ResearchCitation, ResearchResult } from './researchOrchestrator.js';

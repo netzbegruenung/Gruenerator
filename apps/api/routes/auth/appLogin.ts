@@ -5,6 +5,7 @@
  * with Better Auth equivalents. The flow:
  *
  * 1. GET /auth/login?source=<source>&redirectTo=gruenerator://auth/callback
+ *    (optional: &code_challenge=<S256 challenge>, carried into the login code)
  *    → maps source to Better Auth providerId
  *    → stores redirectTo in Redis
  *    → calls Better Auth to get Keycloak authorization URL
@@ -33,6 +34,11 @@ import { SignJWT } from 'jose';
 
 import { auth } from '../../config/betterAuth.js';
 import { env } from '../../config/env.js';
+import {
+  APP_LOGIN_CODE_REDIS_PREFIX,
+  APP_LOGIN_CODE_TTL_SECONDS,
+} from '../../plugins/mobileTokenExchange.js';
+import { getAuthTokenSecret } from '../../utils/authTokenSecret.js';
 import { forwardBetterAuthCookies } from '../../utils/betterAuthBridge.js';
 import { createLogger } from '../../utils/logger.js';
 import { captureAuthIssue } from '../../utils/observability/captureAuthIssue.js';
@@ -48,7 +54,11 @@ const APP_LOGIN_TTL_SECONDS = 300; // 5 minutes
 
 interface AppLoginState {
   redirectTo: string;
+  /** PKCE (S256) challenge; absent for clients that send none. */
+  codeChallenge?: string;
 }
+
+const CODE_CHALLENGE = /^[A-Za-z0-9_-]{43}$/;
 
 async function storeAppLoginState(nonce: string, state: AppLoginState): Promise<void> {
   await redisClient.setEx(
@@ -78,12 +88,9 @@ const loginLimiter = env.DISABLE_RATE_LIMITS
       message: { error: 'Too many login attempts, please try again later.' },
     });
 
-const JWT_SECRET = new TextEncoder().encode(env.SESSION_SECRET ?? 'fallback-secret-please-change');
-
 const SOURCE_TO_PROVIDER: Record<string, string> = {
   'gruenerator-login': 'keycloak-gruenerator',
   'gruenes-netz-login': 'keycloak-gruenes-netz',
-  'netzbegruenung-login': 'keycloak-netzbegruenung',
   'gruene-oesterreich-login': 'keycloak-gruene-at',
 };
 
@@ -119,14 +126,26 @@ router.get('/login', loginLimiter, async (req: AuthRequest, res: Response): Prom
     return;
   }
 
+  const codeChallenge = req.query.code_challenge;
+  if (
+    codeChallenge !== undefined &&
+    (typeof codeChallenge !== 'string' || !CODE_CHALLENGE.test(codeChallenge))
+  ) {
+    res.status(400).json({ error: 'Invalid code challenge' });
+    return;
+  }
+
   try {
     const stateNonce = randomBytes(16).toString('base64url');
 
     if (redirectTo) {
-      await storeAppLoginState(stateNonce, { redirectTo });
+      await storeAppLoginState(stateNonce, {
+        redirectTo,
+        ...(codeChallenge !== undefined && { codeChallenge }),
+      });
     }
 
-    const callbackURL = redirectTo ? `/api/auth/app-callback?state=${stateNonce}` : '/workplace';
+    const callbackURL = redirectTo ? `/api/auth/app-callback?state=${stateNonce}` : '/start';
 
     log.info(
       '[AppLogin] Initiating OAuth: source=%s, providerId=%s, callbackURL=%s, redirectTo=%s',
@@ -142,8 +161,13 @@ router.get('/login', loginLimiter, async (req: AuthRequest, res: Response): Prom
     // Auth rejects the state as a replay, and the browser gets 302'd to
     // `/?error=please_restart_the_process` — which renders as the marketing
     // homepage and hangs `WebBrowser.openAuthSessionAsync()` forever.
-    const response = await auth.api.signInWithOAuth2({
-      body: { providerId, callbackURL },
+    // 1.7 macht aus jedem genericOAuth-Provider einen echten Social-Provider:
+    // `signInWithOAuth2` und `/sign-in/oauth2` sind ersatzlos weg, der Weg
+    // heisst jetzt `signInSocial` mit `provider` statt `providerId`. Die
+    // Provider-Kennungen bleiben unveraendert, also aendert sich an
+    // `SOURCE_TO_PROVIDER` und an den Zeilen in `ba_accounts` nichts.
+    const response = await auth.api.signInSocial({
+      body: { provider: providerId, callbackURL },
       headers: fromNodeHeaders(req.headers),
       asResponse: true,
     });
@@ -152,7 +176,7 @@ router.get('/login', loginLimiter, async (req: AuthRequest, res: Response): Prom
 
     if (!url) {
       const noUrlErr = new Error(
-        `signInWithOAuth2 returned no URL (provider=${providerId}, callbackURL=${callbackURL})`
+        `signInSocial returned no URL (provider=${providerId}, callbackURL=${callbackURL})`
       );
       noUrlErr.name = 'OAuthInitNoURL';
       log.error('[AppLogin] %s', noUrlErr.message);
@@ -206,7 +230,7 @@ router.get('/app-callback', async (req: AuthRequest, res: Response): Promise<voi
       return;
     }
 
-    const { redirectTo } = loginState;
+    const { redirectTo, codeChallenge } = loginState;
 
     const session = await auth.api.getSession({
       headers: fromNodeHeaders(req.headers),
@@ -234,13 +258,21 @@ router.get('/app-callback', async (req: AuthRequest, res: Response): Promise<voi
       token_use: 'app_login_code',
       sub: session.user.id,
       jti,
+      ...(codeChallenge !== undefined && { code_challenge: codeChallenge }),
     })
       .setProtectedHeader({ alg: 'HS256' })
       .setIssuedAt()
-      .setExpirationTime('60s')
+      .setExpirationTime(`${APP_LOGIN_CODE_TTL_SECONDS}s`)
       .setIssuer('gruenerator-auth')
       .setAudience('gruenerator-app-login-code')
-      .sign(JWT_SECRET);
+      .sign(getAuthTokenSecret());
+
+    // Makes the code single-use: `/token-exchange-code` consumes this entry.
+    await redisClient.setEx(
+      `${APP_LOGIN_CODE_REDIS_PREFIX}${jti}`,
+      APP_LOGIN_CODE_TTL_SECONDS,
+      session.user.id
+    );
 
     log.info('[AppCallback] Login code generated, redirecting to app', {
       userId: session.user.id,

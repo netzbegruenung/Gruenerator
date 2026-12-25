@@ -1,8 +1,7 @@
-export { useCanvasCollaboration } from './useCanvasCollaboration';
-export type { UseCanvasCollaborationOptions } from './useCanvasCollaboration';
-export { useYjsCanvasBinding } from './useYjsCanvasBinding';
-export { bindCanvasStoreToYMap } from './yjsBinding';
-export type { CanvasBinding } from './yjsBinding';
-export { useSelectionAwareness } from './useSelectionAwareness';
-export { useYjsPages } from './useYjsPages';
-export type { YjsPageView, YjsPagesApi } from './useYjsPages';
+export { useYjsCanvasBinding } from '@ggraphic/editor/collab';
+export { bindCanvasStoreToYMap } from '@ggraphic/editor/collab';
+export type { CanvasBinding } from '@ggraphic/editor/collab';
+export { useSelectionAwareness } from '@ggraphic/editor/collab';
+export { useYjsPages } from '@ggraphic/editor/collab';
+export type { YjsPageView, YjsPagesApi } from '@ggraphic/editor/collab';
+export type { ReplaceDeckOps } from '@ggraphic/editor/collab';

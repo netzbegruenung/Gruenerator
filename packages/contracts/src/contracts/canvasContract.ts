@@ -7,8 +7,7 @@
  *
  * Route ordering: `resize` and `clone` are literal sub-paths under `:id`
  * (POST /:id/resize, POST /:id/clone), distinct from `get`/`update`/`remove`
- * which share the `:id` param. The AI-suggest and chat-edit routers are mounted
- * earlier in routes.ts, so `/api/canvas/ai-suggest` matches before `get`.
+ * which share the `:id` param.
  */
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
@@ -21,15 +20,21 @@ import {
   canvasMessageResponseSchema,
   canvasResizeResponseSchema,
   canvasRestoreResponseSchema,
+  canvasSharepicOpsBodySchema,
+  canvasStateQuerySchema,
   canvasStateResponseSchema,
   canvasFromVariantBodySchema,
   canvasFromVariantResponseSchema,
+  generateCanvasDeckBodySchema,
   canvasVersionListResponseSchema,
   canvasVersionResponseSchema,
   createCanvasBodySchema,
+  replaceCanvasPagesBodySchema,
   resizeCanvasBodySchema,
   updateCanvasBodySchema,
 } from '../schemas/canvas.js';
+import { canvasAiCheckBodySchema, canvasAiCheckResponseSchema } from '../schemas/canvasAi.js';
+import { sharepicOpsResponseSchema } from '../schemas/chatStreamEvents.js';
 
 const c = initContract();
 
@@ -54,7 +59,9 @@ export const canvasContract = c.router(
       body: createCanvasBodySchema,
       responses: {
         201: canvasDocumentSchema,
+        400: canvasErrorResponseSchema,
         401: canvasErrorResponseSchema,
+        403: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Create a canvas',
@@ -69,9 +76,38 @@ export const canvasContract = c.router(
         201: canvasFromVariantResponseSchema,
         400: canvasErrorResponseSchema,
         401: canvasErrorResponseSchema,
+        404: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Mint a canvas from an unminted chat sharepic variant',
+    },
+
+    /** POST /api/canvas/generate-deck — AI presentation as a canvas deck. */
+    generateDeck: {
+      method: 'POST',
+      path: '/api/canvas/generate-deck',
+      body: generateCanvasDeckBodySchema,
+      responses: {
+        201: canvasDocumentSchema,
+        400: canvasErrorResponseSchema,
+        401: canvasErrorResponseSchema,
+        500: canvasErrorResponseSchema,
+      },
+      summary: 'Generate a presentation from a prompt as a canvas deck',
+    },
+
+    /** POST /api/canvas/ai-check — vision check of a page after an AI edit (fail-soft). */
+    aiCheck: {
+      method: 'POST',
+      path: '/api/canvas/ai-check',
+      body: canvasAiCheckBodySchema,
+      responses: {
+        200: canvasAiCheckResponseSchema,
+        401: canvasErrorResponseSchema,
+        403: canvasErrorResponseSchema,
+        429: canvasErrorResponseSchema,
+      },
+      summary: 'Vision check of a canvas page after an AI edit',
     },
 
     /** POST /api/canvas/:id/resize — duplicate into a new format. */
@@ -102,6 +138,7 @@ export const canvasContract = c.router(
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
         404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Clone a canvas',
@@ -112,11 +149,13 @@ export const canvasContract = c.router(
       method: 'GET',
       path: '/api/canvas/:id/state',
       pathParams: z.object({ id: z.string() }),
+      query: canvasStateQuerySchema,
       responses: {
         200: canvasStateResponseSchema,
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
         404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Get the current canvas state (live Yjs or initial_state fallback)',
@@ -160,9 +199,11 @@ export const canvasContract = c.router(
       body: z.object({}).optional(),
       responses: {
         200: canvasRestoreResponseSchema,
+        400: canvasErrorResponseSchema,
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
         404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Restore a canvas state version (applied as a new version)',
@@ -191,12 +232,50 @@ export const canvasContract = c.router(
       body: updateCanvasBodySchema,
       responses: {
         200: canvasMessageResponseSchema,
+        400: canvasErrorResponseSchema,
         401: canvasErrorResponseSchema,
         403: canvasErrorResponseSchema,
         404: canvasErrorResponseSchema,
         500: canvasErrorResponseSchema,
       },
       summary: 'Update a canvas',
+    },
+
+    /** PUT /api/canvas/:id/pages — replace every page (the sharepic creator's autosave). */
+    replacePages: {
+      method: 'PUT',
+      path: '/api/canvas/:id/pages',
+      pathParams: z.object({ id: z.string() }),
+      body: replaceCanvasPagesBodySchema,
+      responses: {
+        200: canvasMessageResponseSchema,
+        400: canvasErrorResponseSchema,
+        401: canvasErrorResponseSchema,
+        403: canvasErrorResponseSchema,
+        404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
+        500: canvasErrorResponseSchema,
+      },
+      summary: 'Replace the pages of a canvas',
+    },
+
+    /** POST /api/canvas/:id/sharepic-ops — quick edit: chat-edit operations applied as a new version. */
+    sharepicOps: {
+      method: 'POST',
+      path: '/api/canvas/:id/sharepic-ops',
+      pathParams: z.object({ id: z.string() }),
+      body: canvasSharepicOpsBodySchema,
+      responses: {
+        200: sharepicOpsResponseSchema,
+        400: canvasErrorResponseSchema,
+        401: canvasErrorResponseSchema,
+        403: canvasErrorResponseSchema,
+        404: canvasErrorResponseSchema,
+        409: canvasErrorResponseSchema,
+        422: canvasErrorResponseSchema,
+        500: canvasErrorResponseSchema,
+      },
+      summary: 'Apply sharepic edit operations to a canvas (writes a version)',
     },
 
     /** DELETE /api/canvas/:id — soft-delete (owners only). */

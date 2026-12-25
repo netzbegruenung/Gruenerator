@@ -3,14 +3,29 @@
  * Fetches articles, categories, and metadata from kommunalwiki.boell.de
  */
 
+import { batchUpsert } from '../../../database/services/QdrantService/operations/batchOperations.js';
 import { getQdrantInstance, type QdrantService } from '../../../database/services/QdrantService.js';
 import { chunkQualityService } from '../../ChunkQualityService/index.js';
-import { smartChunkDocument } from '../../document-services/index.js';
+import {
+  smartChunkDocument,
+  buildEmbeddingTextsForChunks,
+  structurePayload,
+  embeddingPayload,
+  offsetPayload,
+} from '../../document-services/index.js';
 import { mistralEmbeddingService } from '../../mistral/index.js';
 import { BaseScraper } from '../base/BaseScraper.js';
 import { recordSyncEvent, toExcerpt } from '../syncEventRecorder.js';
 
 import type { ScraperConfig, ScraperResult, MediaWikiPage } from '../types.js';
+
+/**
+ * Standard-Obergrenze fürs Aufräumen, als Anteil der Punkte in der Sammlung.
+ * Gemessen an der Sammlung vom 16.09.2026 (8.954 Punkte) sind 10 % ≈ 895
+ * Punkte — genug für jede normale Löschwelle im Wiki, zu wenig für einen
+ * Unfall. Der einmalige Grossputz nach #3198 hebt sie bewusst an.
+ */
+const DEFAULT_PRUNE_MAX_SHARE = 0.1;
 
 interface ArticleTitle {
   title: string;
@@ -19,6 +34,12 @@ interface ArticleTitle {
 
 interface CrawlOptions {
   forceUpdate?: boolean;
+  /**
+   * Obergrenze fürs Aufräumen, als Anteil der Punkte in der Sammlung. Greift
+   * sie, wird NICHTS gelöscht: eine Wiki-Antwort, die erfolgreich aussieht und
+   * trotzdem zu wenige Seiten nennt, soll die Sammlung nicht ausräumen können.
+   */
+  pruneMaxShare?: number;
 }
 
 interface ProcessResult {
@@ -51,6 +72,10 @@ interface CrawlResult {
   vectorsStored: number;
   totalVectors: number;
   duration: number;
+  /** Punkte gelöschter Wiki-Seiten, die dieser Lauf entfernt hat. */
+  pruned: number;
+  /** Warum nicht aufgeräumt wurde — `null`, wenn aufgeräumt wurde. */
+  pruneSkippedReason: string | null;
   skipReasons: {
     redirect: SkipReason;
     too_short: SkipReason;
@@ -58,7 +83,18 @@ interface CrawlResult {
     no_revision: SkipReason;
     no_chunks: SkipReason;
     already_exists: SkipReason;
+    anonymous_only: SkipReason;
   };
+}
+
+interface MediaWikiContributorsResponse {
+  query?: {
+    pages?: Record<
+      string,
+      { pageid: number; contributors?: Array<{ name: string }>; anoncontributors?: number }
+    >;
+  };
+  continue?: Record<string, string>;
 }
 
 interface MediaWikiQueryResponse {
@@ -153,6 +189,52 @@ export class KommunalwikiScraper extends BaseScraper {
 
     this.log(`Found ${articles.length} articles`);
     return articles;
+  }
+
+  /**
+   * Seiten, an denen ausschliesslich anonyme IP-Adressen geschrieben haben.
+   *
+   * Im KommunalWiki dürfen Anonyme Seiten anlegen, und Spam-Bots tun das in
+   * Wellen: am 05./06.11.2026 Dutzende türkische „Tron Enerji"-Seiten von
+   * wechselnden IPs, von denen der Nachtlauf sechs einlas, bevor die Wiki-
+   * Redaktion sie löschte (vorher schon #3198). Gemessen am selben Tag: von
+   * 1.665 lebenden Seiten war keine einzige nur von IPs bearbeitet — das
+   * Gatter trifft also nur, was die Redaktion ohnehin löscht.
+   *
+   * `pclimit` gilt für die ganze Anfrage, nicht je Seite: ohne das Folgen von
+   * `pccontinue` fehlte manchen Seiten die Liste, und sie sähen anonym aus.
+   */
+  private async getAnonymousOnlyPageIds(pageids: number[]): Promise<Set<number>> {
+    const registered = new Set<number>();
+    const anonymous = new Set<number>();
+    let cont: Record<string, string> = {};
+
+    do {
+      const params = new URLSearchParams({
+        action: 'query',
+        pageids: pageids.join('|'),
+        prop: 'contributors',
+        pclimit: 'max',
+        format: 'json',
+        ...cont,
+      });
+
+      const response = await this.fetchWithRetry(`${this.apiUrl}?${params}`, {
+        timeout: 30000,
+        maxRetries: 3,
+        headers: { Accept: 'application/json' },
+      });
+      const data = (await response.json()) as MediaWikiContributorsResponse;
+
+      for (const page of Object.values(data.query?.pages ?? {})) {
+        if (page.contributors?.length) registered.add(page.pageid);
+        if ((page.anoncontributors ?? 0) > 0) anonymous.add(page.pageid);
+      }
+
+      cont = data.continue?.pccontinue ? data.continue : {};
+    } while (cont.pccontinue);
+
+    return new Set([...anonymous].filter((id) => !registered.has(id)));
   }
 
   /**
@@ -284,14 +366,17 @@ export class KommunalwikiScraper extends BaseScraper {
    */
   private async articleExists(pageid: number): Promise<string | null> {
     try {
-      const result = await this.qdrant!.client!.scroll(this.config.collectionName, {
-        filter: {
-          must: [{ key: 'pageid', match: { value: pageid } }],
-        },
-        limit: 1,
-        with_payload: ['published_at'],
-        with_vector: false,
-      });
+      const result = await this.qdrant!.readClient(this.config.collectionName).scroll(
+        this.config.collectionName,
+        {
+          filter: {
+            must: [{ key: 'pageid', match: { value: pageid } }],
+          },
+          limit: 1,
+          with_payload: ['published_at'],
+          with_vector: false,
+        }
+      );
 
       if (result.points && result.points.length > 0) {
         return (result.points[0].payload as Record<string, unknown>)?.published_at as string | null;
@@ -306,7 +391,7 @@ export class KommunalwikiScraper extends BaseScraper {
    * Delete article from Qdrant
    */
   private async deleteArticle(pageid: number): Promise<void> {
-    await this.qdrant!.client!.delete(this.config.collectionName, {
+    await this.qdrant!.writeClient(this.config.collectionName).delete(this.config.collectionName, {
       filter: {
         must: [{ key: 'pageid', match: { value: pageid } }],
       },
@@ -341,7 +426,9 @@ export class KommunalwikiScraper extends BaseScraper {
     }
 
     const chunkTexts = chunks.map((c) => c.text);
-    const embeddings = await mistralEmbeddingService.generateBatchEmbeddings(chunkTexts);
+    const embeddings = await mistralEmbeddingService.generateBatchEmbeddings(
+      buildEmbeddingTextsForChunks(chunks, article.title)
+    );
 
     const articleType = this.detectArticleType(article.title, categories);
     const primaryCategory = categories.length > 0 ? categories[0] : null;
@@ -354,6 +441,9 @@ export class KommunalwikiScraper extends BaseScraper {
         pageid: article.pageid,
         chunk_index: index,
         chunk_text: chunkTexts[index],
+        ...structurePayload(chunk),
+        ...embeddingPayload(),
+        ...offsetPayload(chunk),
         quality_score: chunkQualityService.calculateQualityScore(chunkTexts[index]),
         title: article.title,
         primary_category: primaryCategory,
@@ -369,17 +459,91 @@ export class KommunalwikiScraper extends BaseScraper {
     // Store in batches of 10
     for (let i = 0; i < points.length; i += 10) {
       const batch = points.slice(i, i + 10);
-      await this.qdrant!.client!.upsert(this.config.collectionName, { points: batch });
+      await batchUpsert(
+        this.qdrant!.writeClient(this.config.collectionName),
+        this.config.collectionName,
+        batch
+      );
     }
 
     return { stored: true, chunks: chunks.length, vectors: points.length };
   }
 
   /**
+   * Remove points whose wiki page no longer exists.
+   *
+   * Der Crawl sieht nur, was `list=allpages` noch nennt; eine gelöschte Seite
+   * wird nie wieder besucht, und `deleteArticle` feuert ausschliesslich beim
+   * Neuschreiben einer LEBENDEN Seite. Ohne diesen Abgleich bleibt jede
+   * gelöschte Seite dauerhaft in der Sammlung stehen — am 16.09.2026 waren das
+   * 131 gelöschte Spam-Seiten mit 2.137 Chunks, 23,9 % der Sammlung (#3198).
+   *
+   * Zwei Gatter, die verschiedene Ausfälle abdecken: eine leere Seitenliste
+   * (lauter Ausfall) und die Mengenschwelle (leiser Ausfall — eine Antwort,
+   * die erfolgreich aussieht und trotzdem zu wenige Seiten nennt).
+   */
+  private async pruneDeletedArticles(
+    livePageIds: Set<number>,
+    maxShare: number
+  ): Promise<{ pruned: number; skippedReason: string | null }> {
+    if (livePageIds.size === 0) {
+      return { pruned: 0, skippedReason: 'wiki listed no pages — refusing to prune' };
+    }
+
+    const staleIds: Array<string | number> = [];
+    let total = 0;
+    let offset: string | number | Record<string, unknown> | null = null;
+
+    do {
+      const page = await this.qdrant!.readClient(this.config.collectionName).scroll(
+        this.config.collectionName,
+        {
+          limit: 256,
+          ...(offset != null && { offset }),
+          with_payload: ['pageid'],
+          with_vector: false,
+        }
+      );
+
+      for (const point of page.points) {
+        total++;
+        const pageid = (point.payload as { pageid?: number } | null)?.pageid;
+        // Ein Punkt ohne `pageid` ist keiner Seite zuzuordnen — stehen lassen.
+        if (typeof pageid !== 'number') continue;
+        if (!livePageIds.has(pageid)) staleIds.push(point.id);
+      }
+
+      offset = page.next_page_offset ?? null;
+    } while (offset != null);
+
+    if (staleIds.length === 0) return { pruned: 0, skippedReason: null };
+
+    const share = total > 0 ? staleIds.length / total : 0;
+    if (share > maxShare) {
+      const reason =
+        `prune of ${staleIds.length}/${total} points (${(share * 100).toFixed(1)} %) ` +
+        `exceeds the threshold of ${(maxShare * 100).toFixed(1)} % — nothing deleted`;
+      console.error(`[KommunalWiki] ⚠ ${reason}`);
+      return { pruned: 0, skippedReason: reason };
+    }
+
+    for (let i = 0; i < staleIds.length; i += 100) {
+      await this.qdrant!.writeClient(this.config.collectionName).delete(
+        this.config.collectionName,
+        {
+          points: staleIds.slice(i, i + 100),
+        }
+      );
+    }
+
+    return { pruned: staleIds.length, skippedReason: null };
+  }
+
+  /**
    * Full crawl of all Kommunalwiki articles
    */
   async fullCrawl(options: CrawlOptions = {}): Promise<CrawlResult> {
-    const { forceUpdate = false } = options;
+    const { forceUpdate = false, pruneMaxShare = DEFAULT_PRUNE_MAX_SHARE } = options;
     this.initializeSession();
 
     console.log('\n[KommunalWiki] ═══════════════════════════════════════');
@@ -398,6 +562,8 @@ export class KommunalwikiScraper extends BaseScraper {
       skipped: 0,
       updated: 0,
       totalVectors: 0,
+      pruned: 0,
+      pruneSkippedReason: null,
       skipReasons: {
         redirect: { count: 0, examples: [] },
         too_short: { count: 0, examples: [] },
@@ -405,8 +571,12 @@ export class KommunalwikiScraper extends BaseScraper {
         no_revision: { count: 0, examples: [] },
         no_chunks: { count: 0, examples: [] },
         already_exists: { count: 0, examples: [] },
+        anonymous_only: { count: 0, examples: [] },
       },
     };
+    // Anonym-only-Seiten gelten auch fürs Aufräumen als nicht lebend: so
+    // verschwindet eine, die vor diesem Gatter eingelesen wurde, im selben Lauf.
+    const anonymousOnly = new Set<number>();
 
     try {
       const articles = await this.getAllArticleTitles();
@@ -424,6 +594,8 @@ export class KommunalwikiScraper extends BaseScraper {
         const pageids = batch.map((a) => a.pageid);
 
         try {
+          const batchAnonymousOnly = await this.getAnonymousOnlyPageIds(pageids);
+          for (const id of batchAnonymousOnly) anonymousOnly.add(id);
           const contentData = await this.getArticleContent(pageids);
           const pages = contentData.query?.pages || {};
 
@@ -436,6 +608,15 @@ export class KommunalwikiScraper extends BaseScraper {
               result.skipReasons.no_revision.count++;
               if (result.skipReasons.no_revision.examples.length < 10) {
                 result.skipReasons.no_revision.examples.push(article?.title || `pageid:${pageid}`);
+              }
+              continue;
+            }
+
+            if (anonymousOnly.has(article.pageid)) {
+              result.skipped++;
+              result.skipReasons.anonymous_only.count++;
+              if (result.skipReasons.anonymous_only.examples.length < 10) {
+                result.skipReasons.anonymous_only.examples.push(article.title);
               }
               continue;
             }
@@ -548,6 +729,16 @@ export class KommunalwikiScraper extends BaseScraper {
 
         await this.delay(this.crawlDelay);
       }
+
+      // Erst hier ist `articles` vollständig aufgezählt. Wirft
+      // `getAllArticleTitles`, landen wir im catch und räumen nie auf — das
+      // ist Absicht: gegen einen lauten Ausfall hilft nur, nichts zu tun.
+      const prune = await this.pruneDeletedArticles(
+        new Set(articles.map((a) => a.pageid).filter((id) => !anonymousOnly.has(id))),
+        pruneMaxShare
+      );
+      result.pruned = prune.pruned;
+      result.pruneSkippedReason = prune.skippedReason;
     } catch (error) {
       const errorMsg = error instanceof Error ? error.message : String(error);
       console.error('[KommunalWiki] Crawl failed:', errorMsg);
@@ -577,6 +768,12 @@ export class KommunalwikiScraper extends BaseScraper {
     );
     console.log(`[KommunalWiki] Duration: ${Math.round(result.duration / 1000)}s`);
 
+    if (result.pruneSkippedReason) {
+      console.log(`[KommunalWiki] Prune SKIPPED: ${result.pruneSkippedReason}`);
+    } else if (result.pruned > 0) {
+      console.log(`[KommunalWiki] Pruned (deleted upstream): ${result.pruned} points`);
+    }
+
     if (result.skipped > 0) {
       console.log('\n[KommunalWiki] Skip Breakdown:');
       const sr = result.skipReasons;
@@ -597,6 +794,11 @@ export class KommunalwikiScraper extends BaseScraper {
         console.log(`  • No content: ${sr.no_content.count}`);
         if (sr.no_content.examples.length > 0)
           console.log(`    Examples: ${sr.no_content.examples.slice(0, 5).join(', ')}`);
+      }
+      if (sr.anonymous_only.count > 0) {
+        console.log(`  • Anonymous (IP-only) authors: ${sr.anonymous_only.count}`);
+        if (sr.anonymous_only.examples.length > 0)
+          console.log(`    Examples: ${sr.anonymous_only.examples.slice(0, 5).join(', ')}`);
       }
       if (sr.no_revision.count > 0) {
         console.log(`  • No revision data: ${sr.no_revision.count}`);
@@ -638,19 +840,19 @@ export class KommunalwikiScraper extends BaseScraper {
     }
 
     const searchParams = {
-      vector: queryVector,
+      query: queryVector,
       limit: limit * 3,
       score_threshold: threshold,
       with_payload: true as const,
       ...(filter.must.length > 0 ? { filter } : {}),
     };
-    const searchResult = await this.qdrant!.client!.search(
+    const searchResult = await this.qdrant!.readClient(this.config.collectionName).query(
       this.config.collectionName,
       searchParams
     );
 
     const articlesMap = new Map<string, Record<string, unknown>>();
-    for (const hit of searchResult) {
+    for (const hit of searchResult.points) {
       const payload = hit.payload as Record<string, unknown> | null;
       if (!payload) continue;
       const articleId = payload.article_id as string;
@@ -678,7 +880,9 @@ export class KommunalwikiScraper extends BaseScraper {
    */
   async getStats(): Promise<Record<string, unknown>> {
     try {
-      const info = await this.qdrant!.client!.getCollection(this.config.collectionName);
+      const info = await this.qdrant!.readClient(this.config.collectionName).getCollection(
+        this.config.collectionName
+      );
       return {
         collection: this.config.collectionName,
         indexed_vectors_count: info.indexed_vectors_count,
@@ -700,12 +904,15 @@ export class KommunalwikiScraper extends BaseScraper {
       let offset: string | number | Record<string, unknown> | null = null;
 
       do {
-        const result = await this.qdrant!.client!.scroll(this.config.collectionName, {
-          limit: 100,
-          ...(offset != null && { offset }),
-          with_payload: ['subcategories'],
-          with_vector: false,
-        });
+        const result = await this.qdrant!.readClient(this.config.collectionName).scroll(
+          this.config.collectionName,
+          {
+            limit: 100,
+            ...(offset != null && { offset }),
+            with_payload: ['subcategories'],
+            with_vector: false,
+          }
+        );
 
         for (const point of result.points) {
           const subs = (point.payload as Record<string, unknown>)?.subcategories;
@@ -729,22 +936,28 @@ export class KommunalwikiScraper extends BaseScraper {
   async clearCollection(): Promise<void> {
     console.log('[KommunalWiki] Clearing all documents...');
     try {
-      await this.qdrant!.client!.delete(this.config.collectionName, {
-        filter: {
-          must: [{ key: 'pageid', match: { any: [] } }],
-        },
-      });
+      await this.qdrant!.writeClient(this.config.collectionName).delete(
+        this.config.collectionName,
+        {
+          filter: {
+            must: [{ key: 'pageid', match: { any: [] } }],
+          },
+        }
+      );
     } catch {
       const points: Array<string | number> = [];
       let offset: string | number | Record<string, unknown> | null = null;
 
       do {
-        const result = await this.qdrant!.client!.scroll(this.config.collectionName, {
-          limit: 100,
-          ...(offset != null && { offset }),
-          with_payload: false,
-          with_vector: false,
-        });
+        const result = await this.qdrant!.readClient(this.config.collectionName).scroll(
+          this.config.collectionName,
+          {
+            limit: 100,
+            ...(offset != null && { offset }),
+            with_payload: false,
+            with_vector: false,
+          }
+        );
 
         points.push(
           ...result.points
@@ -757,9 +970,12 @@ export class KommunalwikiScraper extends BaseScraper {
       if (points.length > 0) {
         for (let i = 0; i < points.length; i += 100) {
           const batch = points.slice(i, i + 100);
-          await this.qdrant!.client!.delete(this.config.collectionName, {
-            points: batch,
-          });
+          await this.qdrant!.writeClient(this.config.collectionName).delete(
+            this.config.collectionName,
+            {
+              points: batch,
+            }
+          );
         }
       }
     }

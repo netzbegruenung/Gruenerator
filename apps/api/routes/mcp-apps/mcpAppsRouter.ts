@@ -19,7 +19,7 @@ import {
   getSystemMcpSources,
   toSystemConnectionConfig,
   type SystemMcpSource,
-} from '../../services/mcp/systemMcpServers.js';
+} from '../../services/mcp/connectorAdapters.js';
 import { UserMCPClient, type McpResource } from '../../services/mcp/UserMCPClient.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -140,7 +140,9 @@ export function createMcpAppsRouter(): Router {
             res.status(403).json({ error: 'Tool nicht verfügbar' });
             return;
           }
-          res.json(result);
+          // Widgets render from the structured channels, not from `images`.
+          const { images: _images, ...widgetResult } = result;
+          res.json(widgetResult);
           return;
         }
         case 'resources/list': {

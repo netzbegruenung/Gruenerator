@@ -12,7 +12,8 @@ export interface McpOidcConfig {
   tokenEndpoint?: string;
   registrationEndpoint?: string;
   clientId?: string;
-  scheme?: 'dcr' | 'pre_registration';
+  // `cimd`: clientId is our Client ID Metadata Document URL (SEP-991).
+  scheme?: 'dcr' | 'pre_registration' | 'cimd';
   scopes?: string[];
   redirectUri?: string;
   resource?: string;
@@ -57,6 +58,31 @@ export const mcp_servers = pgTable('mcp_servers', {
    */
   tool_fingerprints: jsonb('tool_fingerprints').$type<Record<string, string>>(),
   tools_approved_at: timestamp('tools_approved_at', { withTimezone: true }),
+  /**
+   * Drift the catalog found against `tool_fingerprints` and is waiting for the
+   * user's approval (raw tool names). NULL = nothing pending. `changed` blocks
+   * the server, `added` only withholds the new tools.
+   */
+  /**
+   * Key of a known connector (Bahn, Wetter, Rateo, …, see `services/mcp/connectorAdapters.ts`).
+   * Such a row is a connector from the directory whose server we operate or
+   * know: URL and token come from deploy env and are never stored here (`url`
+   * is ''), name/description come from the code definition, and the key is the
+   * tool prefix (`rateo__…`). NULL = a server the person added themselves.
+   * One row per person and key (partial unique index).
+   */
+  registry_key: text('registry_key'),
+  tools_drift: jsonb('tools_drift').$type<{
+    changed: string[];
+    added: string[];
+    detectedAt: string;
+    /**
+     * Current digests of the drifted tools (raw name → digest), so a grant for
+     * ONE conversation can pin exactly the definition the user looked at.
+     * Server-side only; never in the summary.
+     */
+    fingerprints?: Record<string, string>;
+  }>(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });

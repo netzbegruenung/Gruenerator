@@ -15,13 +15,50 @@
  * re-opening that bug.
  */
 
+import { parseSharepicChatProps, type SharepicVariant } from '@gruenerator/contracts';
+import { berichtSaetze } from '@gruenerator/shared/image-studio';
+
+import {
+  type DraftFailedError,
+  draftFailedText,
+} from '../../../services/sharepicCreator/draftFailure.js';
+
 const variantWord = (n: number): string => (n === 1 ? 'Variante' : 'Varianten');
 
 /**
- * Sharepic turn finished: N variants, or a slider deck with N slides. A zero
- * slide count is not a deck — it reads as the plain variant case, as before.
+ * Sharepic turn finished. A creator sharepic (one variant carrying a spec) says
+ * what was drafted or revised; a legacy turn reports N template variants, or a
+ * slider deck with N slides. A zero slide count is not a deck — it reads as the
+ * plain variant case, as before.
  */
-export function buildSharepicConfirmation(variantCount: number, deckSlides?: number): string {
+export function buildSharepicConfirmation(variants: readonly SharepicVariant[]): string {
+  const first = variants[0];
+  const creator = first ? parseSharepicChatProps(first.initialProps) : null;
+  if (creator) {
+    const bericht = creator.bericht ?? [];
+    const berichtText = berichtSaetze(bericht)
+      .map((satz) => ` ${satz}`)
+      .join('');
+    if (creator.revisionOf) {
+      const editorNote = creator.editorChangesDropped
+        ? ' Falls du es im Editor bearbeitet hast: Diese Änderungen sind hier nicht enthalten, die bearbeitete Fassung bleibt im Editor.'
+        : '';
+      return `Ich habe dir das Sharepic überarbeitet.${editorNote}${berichtText} Sag mir, wenn noch etwas anders sein soll.`;
+    }
+    const slides = creator.creatorSpec.slides.length;
+    // Short on purpose: the full reason (trees, outage) stays on the variant.
+    // A variant with a report says the scene itself (its `gestaltung` entry);
+    // the notice sentence is only for old cards without one.
+    const scene =
+      first?.notice && bericht.length === 0
+        ? ' Den Hintergrund konnte ich nicht malen lassen, er ist eine Markenfarbe.'
+        : '';
+    const tail = 'Sag mir, was ich ändern soll, oder ob du eine ganz andere Variante möchtest.';
+    return slides > 1
+      ? `Ich habe dir ein Karussell mit ${slides} Folien entworfen.${scene}${berichtText} ${tail}`
+      : `Ich habe dir ein Sharepic entworfen.${scene}${berichtText} ${tail}`;
+  }
+  const deckSlides = first?.pages?.length;
   if (deckSlides) {
     return (
       `Ich habe dir ein Slider-Karussell mit ${deckSlides} Folien erstellt. ` +
@@ -29,24 +66,8 @@ export function buildSharepicConfirmation(variantCount: number, deckSlides?: num
     );
   }
   return (
-    `Ich habe dir ${variantCount} Sharepic-${variantWord(variantCount)} erstellt. ` +
+    `Ich habe dir ${variants.length} Sharepic-${variantWord(variants.length)} erstellt. ` +
     `Wähle eine aus oder sag mir, was ich am Text oder Bild anpassen soll.`
-  );
-}
-
-/** Post + graphic both succeeded. */
-export function buildPostWithSharepicsConfirmation(variantCount: number): string {
-  return (
-    `Hier ist dein Post mit ${variantCount} passenden Sharepic-${variantWord(variantCount)}. ` +
-    `Sag mir, was ich am Text oder an der Grafik anpassen soll.`
-  );
-}
-
-/** Graphic succeeded, post text did not. */
-export function buildSharepicsWithoutPostConfirmation(variantCount: number): string {
-  return (
-    `Ich habe dir ${variantCount} Sharepic-${variantWord(variantCount)} erstellt. ` +
-    `Der Post-Text hat leider nicht geklappt — magst du es noch einmal versuchen?`
   );
 }
 
@@ -57,25 +78,52 @@ export function buildSharepicsWithoutPostConfirmation(variantCount: number): str
  */
 export const ARTIFACT_CONFIRMATION_TEXTS = {
   sharepicFailed:
-    `Die Sharepic-Erstellung hat leider nicht geklappt. Magst du es mit einem ` +
-    `anderen Thema noch einmal versuchen?`,
+    `Ich konnte den Entwurf diesmal nicht fertigstellen. Versuch es bitte noch ` +
+    `einmal – gern mit etwas mehr Angaben.`,
+  sharepicRevisionFailed:
+    `Die Überarbeitung hat leider nicht geklappt. Formuliere die Änderung etwas ` +
+    `genauer und versuch es noch einmal.`,
   genericFailed: `Das hat leider nicht geklappt. Magst du es mit einem anderen Thema noch einmal versuchen?`,
-  postRefusedPolicy:
-    `Diese Anfrage kann ich nicht umsetzen: Dabei entstünde ein erfundenes Zitat oder eine ` +
-    `irreführende Aussage im Namen der Partei. Wenn du mir ein echtes Zitat mit Quelle gibst, ` +
-    `gestalte ich dir daraus gern einen Post.`,
-  postRefusedGeneric:
-    `Daraus konnte ich keinen Post erzeugen. Sag mir bitte konkret, worum es gehen soll — ` +
-    `oder, wenn du dich auf einen vorhandenen Post beziehst, was ich damit machen soll.`,
-  /** Resume path only: a post came back, no graphic was part of the turn. */
-  postWithoutSharepic: `Hier ist dein Post. Sag mir, was ich am Text oder an der Grafik anpassen soll.`,
-  postTextOnly:
-    `Hier ist dein Post. Sag mir, was ich am Text anpassen soll — oder ob ich ` +
-    `dir ein Sharepic dazu gestalten soll.`,
-  postSharepicFailed:
-    `Hier ist dein Post. Die Sharepic-Erstellung hat leider nicht geklappt — ` +
-    `sag mir, was ich am Text anpassen soll, oder versuch es für die Grafik noch einmal.`,
+  sharepicUnchanged:
+    `Das Sharepic ist unverändert geblieben – diese Änderung kann der Sharepic-Creator ` +
+    `nicht umsetzen. Formuliere sie anders oder ändere es im Studio.`,
 } as const;
+
+/**
+ * Why a sharepic turn produced no card: a content limit the draft kept
+ * breaking, or a revision whose spec came back identical — live 11.10.2026
+ * „Mach die Schrift weiß" showed a copy labelled „Überarbeitet".
+ */
+export type SharepicTurnFailure = DraftFailedError | 'unchanged';
+
+/**
+ * The text a sharepic turn ends with; a failed revision asks for a clearer
+ * change, a draft that kept breaking a content limit names it.
+ */
+export function sharepicTurnText(
+  variants: readonly SharepicVariant[],
+  revision: boolean,
+  failure: SharepicTurnFailure | null = null
+): string {
+  if (variants.length > 0) return buildSharepicConfirmation(variants);
+  if (failure === 'unchanged') return ARTIFACT_CONFIRMATION_TEXTS.sharepicUnchanged;
+  if (failure) {
+    return revision
+      ? draftFailedText(
+          'Die Überarbeitung hat leider nicht geklappt.',
+          failure,
+          'Formuliere die Änderung etwas genauer und versuch es noch einmal.'
+        )
+      : draftFailedText(
+          'Die Sharepic-Erstellung hat leider nicht geklappt.',
+          failure,
+          'Formuliere den Auftrag etwas genauer und versuch es noch einmal.'
+        );
+  }
+  return revision
+    ? ARTIFACT_CONFIRMATION_TEXTS.sharepicRevisionFailed
+    : ARTIFACT_CONFIRMATION_TEXTS.sharepicFailed;
+}
 
 /**
  * The create_* handlers persist their own templated confirmations
@@ -91,10 +139,10 @@ const CREATION_CONFIRMATION_RE = /\bwurde erstellt\b|\beingerichtet —/;
  * inheritable, and it is far longer than any template here.
  */
 const FIXED_TEXT_OPENING_RE =
-  /^(?:Ich habe dir\b|Hier ist dein Post\b|Daraus konnte ich keinen Post\b|Diese Anfrage kann ich nicht umsetzen\b|Die Sharepic-Erstellung hat leider\b|Das hat leider nicht geklappt\b)/;
+  /^(?:Ich habe dir\b|Ich konnte den Entwurf\b|Hier ist dein Post\b|Daraus konnte ich keinen Post\b|Diese Anfrage kann ich nicht umsetzen\b|Die Sharepic-Erstellung hat leider\b|Die Überarbeitung hat leider\b|Das hat leider nicht geklappt\b|Das Sharepic ist unverändert geblieben\b)/;
 
-/** Longest template above is ~230 chars; the bound leaves room for wording drift. */
-const MAX_FIXED_TEXT_LENGTH = 320;
+/** Longest template above is ~230 chars (form failure with its material ask); the bound leaves room for wording drift. */
+const MAX_FIXED_TEXT_LENGTH = 400;
 
 /** True when the text is one of our own contentless artifact confirmations. */
 export function isArtifactConfirmation(text: string): boolean {

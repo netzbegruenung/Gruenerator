@@ -3,6 +3,7 @@ import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import { closeCollabRooms } from '../../services/collab/hocuspocusInternal.js';
 import { getDocPreview } from '../../services/docs/docPreview.js';
 
 import { DOCS_SUBTYPES } from './constants.js';
@@ -128,6 +129,7 @@ router.get('/:id/permissions', async (req: Request<{ id: string }>, res: Respons
         avatar_robot_id: profile.avatar_robot_id,
         permission_level: permissions[odId].level,
         granted_at: permissions[odId].granted_at,
+        granted_by: permissions[odId].granted_by ?? null,
       };
     });
 
@@ -137,7 +139,7 @@ router.get('/:id/permissions', async (req: Request<{ id: string }>, res: Respons
               gcs.permissions, gcs.shared_at,
               (SELECT COUNT(*)::int FROM group_memberships WHERE group_id = gcs.group_id) AS member_count
        FROM group_content_shares gcs
-       JOIN groups g ON g.id = gcs.group_id
+       JOIN groups g ON g.id = gcs.group_id AND g.deleted_at IS NULL
        WHERE gcs.content_type = 'collaborative_documents' AND gcs.content_id = $1`,
       [id]
     )) as Array<{
@@ -341,6 +343,8 @@ router.put(
         'UPDATE collaborative_documents SET permissions = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
         [JSON.stringify(permissions), id]
       );
+      // The open session keeps the level it connected with; reconnect it.
+      void closeCollabRooms([id], targetUserId);
 
       const LEVEL_LABELS: Record<string, string> = {
         owner: 'Eigentümer*in',
@@ -437,6 +441,7 @@ router.delete(
         'UPDATE collaborative_documents SET permissions = $1, updated_at = CURRENT_TIMESTAMP WHERE id = $2',
         [JSON.stringify(permissions), id]
       );
+      void closeCollabRooms([id], targetUserId);
 
       import('../../services/notifications/index.js')
         .then(({ createNotification }) =>

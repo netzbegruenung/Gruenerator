@@ -255,6 +255,88 @@ describe('createToolLoopGuards — near-duplicate (Jaccard)', () => {
   });
 });
 
+// Die Eingaben sehen aus, wie das AI SDK sie an `execute` gibt: geparst, mit
+// eingesetzten Schema-Defaults. Vorher zählten `general`/`gruendlich` und die
+// Sammlung als Suchwörter, und jedes dieser Paare galt als Duplikat.
+describe('createToolLoopGuards — near-duplicate compares the query within its scope', () => {
+  const web = (query: string, extra: Record<string, unknown> = {}) => ({
+    query,
+    searchType: 'general',
+    tiefe: 'gruendlich',
+    ...extra,
+  });
+
+  it('two web searches sharing one word are different searches', () => {
+    const guards = createToolLoopGuards();
+    expect(guards.checkDuplicate('web_search', web('Tempolimit Unfälle'))).toBeNull();
+    expect(guards.checkDuplicate('web_search', web('Tempolimit Klimawirkung'))).toBeNull();
+  });
+
+  it('a party comparison runs one web search per party', () => {
+    const guards = createToolLoopGuards();
+    expect(guards.checkDuplicate('web_search', web('Mietpreisbremse SPD Position'))).toBeNull();
+    expect(guards.checkDuplicate('web_search', web('Mietpreisbremse CDU Position'))).toBeNull();
+  });
+
+  it('the same web query on other sites is a different search', () => {
+    const guards = createToolLoopGuards();
+    expect(
+      guards.checkDuplicate('web_search', web('Heizungsgesetz Kritik', { seiten: ['zeit.de'] }))
+    ).toBeNull();
+    expect(
+      guards.checkDuplicate('web_search', web('Heizungsgesetz Kritik', { seiten: ['spiegel.de'] }))
+    ).toBeNull();
+  });
+
+  it('the same corpus query in the Landesverband and then in deutschland runs twice', () => {
+    const guards = createToolLoopGuards();
+    const search = (collection: string) =>
+      guards.checkDuplicate('gruenerator_search', {
+        query: 'Vermögensteuer Position Grüne',
+        collection,
+        limit: 5,
+      });
+    expect(search('hessen')).toBeNull();
+    expect(search('deutschland')).toBeNull();
+  });
+
+  it('a re-phrasing in the same scope is still blocked', () => {
+    const guards = createToolLoopGuards();
+    expect(guards.checkDuplicate('web_search', web('Atomkraft Position Grüne'))).toBeNull();
+    expect(guards.checkDuplicate('web_search', web('Position Atomkraft'))?.guard).toBe(
+      'near_duplicate'
+    );
+  });
+
+  it('a higher limit is not a new scope', () => {
+    const guards = createToolLoopGuards();
+    const search = (query: string, limit: number) =>
+      guards.checkDuplicate('gruenerator_search', { query, collection: 'deutschland', limit });
+    expect(search('Vermögensteuer Grüne Abschaffung', 5)).toBeNull();
+    expect(search('Vermögensteuer Grüne', 10)?.guard).toBe('near_duplicate');
+  });
+
+  it('the same person with another topic is a different abgeordnetenwatch lookup', () => {
+    const guards = createToolLoopGuards();
+    const lookup = (thema: string) =>
+      guards.checkDuplicate('abgeordnetenwatch', {
+        query: 'Katrin Uhlig',
+        person: 'Katrin Uhlig',
+        thema,
+      });
+    expect(lookup('Gebäudeenergiegesetz')).toBeNull();
+    expect(lookup('Wärmeplanungsgesetz')).toBeNull();
+  });
+
+  it('inputs without a query still compare all their words', () => {
+    const guards = createToolLoopGuards();
+    expect(guards.checkDuplicate('umfragen', { topic: 'Klimaschutz Bayern Umfrage' })).toBeNull();
+    expect(guards.checkDuplicate('umfragen', { topic: 'Klimaschutz Bayern' })?.guard).toBe(
+      'near_duplicate'
+    );
+  });
+});
+
 describe('createToolLoopGuards — budget rework (multi-topic)', () => {
   const SEARCH = new Set(['gruenerator_search', 'web_search']);
 
@@ -372,56 +454,10 @@ describe('createToolLoopGuards — search budget', () => {
 });
 
 /**
- * The web is not gated behind the internal document search. What is left is a
- * one-way fallback: being ALLOWED to search the web was never enough —
- * permission the planner was free to ignore, and did. The same question was
- * researched properly in one session and answered ungrounded in the next,
- * decided by nothing but sampling.
+ * The web is not gated behind the internal document search: nothing in the
+ * guards may refuse it.
  */
-describe('createToolLoopGuards — internal fallback', () => {
-  const policy = { requiredTool: 'gruenerator_search', fallbackTool: 'web_search' };
-
-  it('forces the web only after the internal search COMPLETED with nothing', () => {
-    const guards = createToolLoopGuards({ internalFallback: policy, getSourceCount: () => 0 });
-    // Never called — nothing to fall back FROM.
-    expect(guards.emptyResultFallback()).toBeNull();
-    guards.noteCall('gruenerator_search');
-    // In flight: the result may still land. Forcing here would race.
-    expect(guards.emptyResultFallback()).toBeNull();
-    guards.noteCompletion('gruenerator_search');
-    expect(guards.emptyResultFallback()).toBe('web_search');
-  });
-
-  it('stays quiet when the internal search actually found something', () => {
-    let sources = 0;
-    const guards = createToolLoopGuards({
-      internalFallback: policy,
-      getSourceCount: () => sources,
-    });
-    guards.noteCall('gruenerator_search');
-    guards.noteCompletion('gruenerator_search');
-    sources = 1;
-    expect(guards.emptyResultFallback()).toBeNull();
-  });
-
-  it('does not force a second time once the web has run', () => {
-    const guards = createToolLoopGuards({ internalFallback: policy, getSourceCount: () => 0 });
-    guards.noteCall('gruenerator_search');
-    guards.noteCompletion('gruenerator_search');
-    expect(guards.emptyResultFallback()).toBe('web_search');
-    guards.noteCall('web_search');
-    // Otherwise an empty web search would be forced over and over until the
-    // step budget ran out.
-    expect(guards.emptyResultFallback()).toBeNull();
-  });
-
-  it('is inert without a policy', () => {
-    const guards = createToolLoopGuards({ getSourceCount: () => 0 });
-    guards.noteCall('gruenerator_search');
-    guards.noteCompletion('gruenerator_search');
-    expect(guards.emptyResultFallback()).toBeNull();
-  });
-
+describe('createToolLoopGuards — web is never gated', () => {
   /**
    * The regression this whole change is about: a general-knowledge question
    * ("wer war marilyn monroe?") must reach the web without an internal party-
@@ -429,7 +465,6 @@ describe('createToolLoopGuards — internal fallback', () => {
    */
   it('never refuses web_search or scrape_url', () => {
     const guards = createToolLoopGuards({
-      internalFallback: policy,
       searchToolNames: new Set(['web_search', 'gruenerator_search', 'scrape_url']),
       getSourceCount: () => 9,
     });
@@ -519,5 +554,32 @@ describe('checkSearchConcurrency', () => {
     guards.noteCall('web_search');
     guards.noteCall('web_search');
     expect(guards.checkSearchConcurrency('web_search')).toBeNull();
+  });
+});
+
+describe('createToolLoopGuards — a failed call does not block its correction', () => {
+  // Live 26.11.2026: `dokumente_lesen` with two modes failed, and the same call
+  // with one mode was refused as "zu ähnlich" — the model then counted by hand.
+  const both = { wortsuche: { phrase: 'von ' }, zaehlen: { nach: 'von ', zeilenanfang: false } };
+  const one = { zaehlen: { nach: 'von ', zeilenanfang: false } };
+
+  it('lets the corrected retry through once the first call failed', () => {
+    const guards = createToolLoopGuards();
+    expect(guards.checkDuplicate('dokumente_lesen', both)).toBeNull();
+    guards.noteFailure('dokumente_lesen', both);
+    expect(guards.checkDuplicate('dokumente_lesen', one)).toBeNull();
+  });
+
+  it('still blocks the near-duplicate of a call that succeeded', () => {
+    const guards = createToolLoopGuards();
+    expect(guards.checkDuplicate('dokumente_lesen', both)).toBeNull();
+    expect(guards.checkDuplicate('dokumente_lesen', one)?.guard).toBe('near_duplicate');
+  });
+
+  it('still blocks the exact repeat of a failed call', () => {
+    const guards = createToolLoopGuards();
+    guards.checkDuplicate('dokumente_lesen', both);
+    guards.noteFailure('dokumente_lesen', both);
+    expect(guards.checkDuplicate('dokumente_lesen', both)?.guard).toBe('duplicate');
   });
 });

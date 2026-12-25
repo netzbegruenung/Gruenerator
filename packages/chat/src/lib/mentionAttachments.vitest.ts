@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  appendToDraft,
   buildConnectAttachment,
   buildWebpageAttachment,
   buildWolkeAttachment,
-  canvaDesignsMarkdown,
+  normalizeWebpageUrl,
 } from './mentionAttachments';
 
 /**
@@ -88,35 +87,31 @@ describe('buildWebpageAttachment', () => {
   });
 });
 
-describe('canvaDesignsMarkdown', () => {
-  it('renders one link per design', () => {
-    const markdown = canvaDesignsMarkdown([
-      { id: '1', title: 'Plakat', viewUrl: 'https://canva.com/1' },
-      { id: '2', title: 'Story', viewUrl: 'https://canva.com/2' },
-    ]);
-
-    expect(markdown).toBe('[🎨 Plakat](https://canva.com/1) [🎨 Story](https://canva.com/2)');
+// ---------------------------------------------------------------------------
+// Zwei Oberflächen tippen jetzt eine URL von Hand ein (Web-Popover, mobiles
+// Sheet). Die Normalisierung liegt deshalb hier und nicht in einer der beiden.
+// ---------------------------------------------------------------------------
+describe('normalizeWebpageUrl', () => {
+  it('completes a missing scheme', () => {
+    expect(normalizeWebpageUrl('tagesschau.de/inland')).toBe('https://tagesschau.de/inland');
   });
 
-  it('is empty for an empty pick, so nothing is appended', () => {
-    expect(canvaDesignsMarkdown([])).toBe('');
-  });
-});
-
-describe('appendToDraft', () => {
-  it('separates from existing text with one space', () => {
-    expect(appendToDraft('Schreib mir', '[x](y)')).toBe('Schreib mir [x](y) ');
+  it('keeps an explicit scheme, http included', () => {
+    expect(normalizeWebpageUrl('http://example.org/a')).toBe('http://example.org/a');
   });
 
-  it('does not double the space when the draft already ends in one', () => {
-    expect(appendToDraft('Schreib mir ', '[x](y)')).toBe('Schreib mir [x](y) ');
+  it('rejects what is not an http(s) address', () => {
+    // Ohne Punkt ist es ein Wort, kein Host — sonst würde „zusammenfassen“ zu
+    // https://zusammenfassen und der Anhang zeigte auf nichts.
+    expect(normalizeWebpageUrl('zusammenfassen')).toBeNull();
+    expect(normalizeWebpageUrl('  ')).toBeNull();
+    expect(normalizeWebpageUrl('javascript:alert(1)')).toBeNull();
+    expect(normalizeWebpageUrl('file:///etc/passwd')).toBeNull();
   });
 
-  it('adds no leading space to an empty draft', () => {
-    expect(appendToDraft('', '[x](y)')).toBe('[x](y) ');
-  });
-
-  it('leaves the draft untouched when there is nothing to add', () => {
-    expect(appendToDraft('Schreib mir', '')).toBe('Schreib mir');
+  it('feeds buildWebpageAttachment a chip named by host', () => {
+    const url = normalizeWebpageUrl('www.tagesschau.de/inland/x');
+    expect(url).not.toBeNull();
+    expect(buildWebpageAttachment(url!).name).toBe('www.tagesschau.de');
   });
 });

@@ -1,3 +1,9 @@
+import { useAui } from '@assistant-ui/react';
+import {
+  sharepicAlternativeRequest,
+  sharepicFormLabel,
+  type SharepicFormId,
+} from '@gruenerator/contracts';
 import { ImageOff, Loader2 } from 'lucide-react';
 import { memo, useEffect, useState } from 'react';
 
@@ -6,6 +12,7 @@ import { useSharepicThumbnail } from '../../hooks/useSharepicThumbnail';
 import { cn } from '../../lib/utils';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 
+import { SharepicSizeChip } from './SharepicSizeChip';
 import { SharepicVariantCard } from './SharepicVariantCard';
 import { SliderDeckCard } from './SliderDeckCard';
 
@@ -13,6 +20,8 @@ import type { SharepicData, SharepicVariant } from '../../hooks/useChatGraphStre
 
 interface SharepicVariantStackProps {
   data: SharepicData;
+  /** Message id, handed to the cards' drawing placeholder. */
+  bloomAnchor?: string | null;
 }
 
 /**
@@ -21,7 +30,7 @@ interface SharepicVariantStackProps {
  * strip to switch it — instead of stacking three full cards (~1300px). Deck
  * variants and single results keep their full cards.
  */
-export function SharepicVariantStack({ data }: SharepicVariantStackProps) {
+export function SharepicVariantStack({ data, bloomAnchor = null }: SharepicVariantStackProps) {
   const variants = data.variants ?? [];
   const isHeroLayout =
     variants.length > 1 && variants.every((v) => !v.pages || v.pages.length === 0);
@@ -51,11 +60,15 @@ export function SharepicVariantStack({ data }: SharepicVariantStackProps) {
       <div className="mb-3 space-y-3">
         {variants.map((variant) =>
           variant.pages && variant.pages.length > 0 ? (
-            <SliderDeckCard key={variant.id} variant={variant} />
+            <SliderDeckCard key={variant.id} variant={variant} bloomAnchor={bloomAnchor} />
           ) : (
-            <SharepicVariantCard key={variant.id} variant={variant} />
+            <SharepicVariantCard key={variant.id} variant={variant} bloomAnchor={bloomAnchor} />
           )
         )}
+        <div className="flex flex-wrap gap-2">
+          {variants.length === 1 && variants[0] && <SharepicSizeChip variant={variants[0]} />}
+          <SharepicAlternatives forms={variants.at(-1)?.alternativen ?? []} />
+        </div>
       </div>
     );
   }
@@ -65,7 +78,7 @@ export function SharepicVariantStack({ data }: SharepicVariantStackProps) {
 
   return (
     <div className="mb-3 space-y-2">
-      <SharepicVariantCard key={selected.id} variant={selected} />
+      <SharepicVariantCard key={selected.id} variant={selected} bloomAnchor={bloomAnchor} />
       <div
         className="flex flex-wrap gap-2"
         role="group"
@@ -76,10 +89,11 @@ export function SharepicVariantStack({ data }: SharepicVariantStackProps) {
             key={variant.id}
             variant={variant}
             isSelected={variant.id === selected.id}
-            onSelect={() => setSelectedId(variant.id)}
+            onSelect={setSelectedId}
           />
         ))}
       </div>
+      <SharepicSizeChip key={`size:${selected.id}`} variant={selected} />
     </div>
   );
 }
@@ -92,7 +106,7 @@ export const SharepicVariantThumb = memo(function SharepicVariantThumb({
 }: {
   variant: SharepicVariant;
   isSelected: boolean;
-  onSelect: () => void;
+  onSelect: (variantId: string) => void;
   className?: string;
 }) {
   const { imageBase64, failed } = useSharepicThumbnail(variant);
@@ -101,7 +115,7 @@ export const SharepicVariantThumb = memo(function SharepicVariantThumb({
   return (
     <button
       type="button"
-      onClick={onSelect}
+      onClick={() => onSelect(variant.id)}
       aria-pressed={isSelected}
       aria-label={`Variante „${label}" anzeigen`}
       className={cn(
@@ -113,7 +127,7 @@ export const SharepicVariantThumb = memo(function SharepicVariantThumb({
       )}
     >
       {imageBase64 ? (
-        <img src={imageBase64} alt={label} className="aspect-[4/5] w-full object-cover" />
+        <img src={imageBase64} alt={label} className="aspect-[4/5] w-full object-contain" />
       ) : (
         <span className="flex aspect-[4/5] w-full items-center justify-center bg-background text-foreground-muted">
           {failed ? <ImageOff className="h-4 w-4" /> : <Loader2 className="h-4 w-4 animate-spin" />}
@@ -125,3 +139,26 @@ export const SharepicVariantThumb = memo(function SharepicVariantThumb({
     </button>
   );
 });
+
+/** The other forms the creator offered: each asks for a fresh draft in that form. */
+function SharepicAlternatives({ forms }: { forms: readonly SharepicFormId[] }) {
+  const aui = useAui();
+  if (forms.length === 0) return null;
+  return (
+    <div className="flex flex-wrap gap-2" role="group" aria-label="Andere Form">
+      {forms.map((form) => {
+        const label = sharepicFormLabel(form);
+        return (
+          <button
+            key={form}
+            type="button"
+            onClick={() => aui.thread().append(sharepicAlternativeRequest(form))}
+            className="rounded-full border border-border px-3 py-1 text-sm text-foreground hover:border-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            Als {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}

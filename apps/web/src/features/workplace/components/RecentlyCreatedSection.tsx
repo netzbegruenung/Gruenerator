@@ -1,6 +1,7 @@
+import { type TrashKind } from '@gruenerator/contracts';
 import {
+  Button,
   CardActionsMenu,
-  CardGrid,
   cn,
   DropdownMenuItem,
   InteractiveCard,
@@ -11,7 +12,10 @@ import {
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { Download, Share2, Trash2 } from 'lucide-react';
-import React, { memo, useCallback, useState, lazy, Suspense } from 'react';
+
+import type React from 'react';
+
+import { memo, useCallback, useId, useState, lazy, Suspense } from 'react';
 import { PiStar, PiStarFill } from 'react-icons/pi';
 import { useNavigate } from 'react-router-dom';
 
@@ -27,25 +31,49 @@ import apiClient from '../../../components/utils/apiClient';
 
 // Collaborative docs/boards share via the full link+group ShareModal (same as
 // the docs/boards overview cards), not the plain copy-link used for other types.
+// The modal reads its API/auth seam from `useDocsAdapter()`, and unlike every
+// other ShareModal call site the Workplace page has no DocsProvider above it —
+// so the provider is bundled into the lazy chunk right here. It must stay
+// *inside* the dynamic import: a static `DocsProvider` import would pull all of
+// @gruenerator/docs into the eagerly-loaded workplace chunk.
 const LazyShareModal = lazy(() =>
-  import('@gruenerator/docs').then((m) => ({ default: m.ShareModal }))
+  import('@gruenerator/docs').then((m) => {
+    const { DocsProvider, ShareModal } = m;
+    const Wrapped = (props: React.ComponentProps<typeof ShareModal>) => (
+      <DocsProvider adapter={webAppDocsAdapter}>
+        <ShareModal {...props} />
+      </DocsProvider>
+    );
+    Wrapped.displayName = 'WorkplaceShareModal';
+    return { default: Wrapped };
+  })
+);
+const LazyShareCanvasDialog = lazy(() =>
+  import('../../image-studio/components/ShareCanvasDialog').then((m) => ({
+    default: m.ShareCanvasDialog,
+  }))
 );
 import { useBoardsTyped } from '../../../hooks/useBoardsTyped';
+import { useGridColumns } from '../../../hooks/useGridColumns';
 import useSidebarFavouritesStore, { useIsFavourite } from '../../../stores/sidebarFavouritesStore';
 import { formatRelativeDate } from '../../../utils/dateFormatter';
+import { downloadBlob } from '../../../utils/downloadFile';
 import { parseDocPreview } from '../../../utils/parseDocPreview';
 import { parseTablePreview } from '../../../utils/parseTablePreview';
-import {
-  getPublicAppOrigin,
-  resolveApiAssetUrl,
-  shareThumbnailPreviewUrl,
-} from '../../../utils/platform';
+import { resolveApiAssetUrl, shareThumbnailPreviewUrl } from '../../../utils/platform';
+import { webAppDocsAdapter } from '../../docs/docsAdapter';
+import { useCanvasEditorPrefetch } from '../../image-studio/canvasEditorPrefetch';
 import { Lightbox } from '../../image-studio/components/Lightbox';
+import { profilbildReopenPath } from '../../studio-tools/profilbildHandoff';
+import { invalidateAfterTrashChange } from '../../trash/invalidateAfterTrashChange';
+import { showTrashUndoToast } from '../../trash/trashUndoToast';
 import {
   type RecentItem,
   type RecentItemType,
   useRecentActivity,
 } from '../hooks/useRecentActivity';
+
+import { ARBEITEN_GRID } from './arbeitenGrid';
 
 // Shared type vocabulary: the footer meta line names each type in one word so a
 // board and a document read as one system. `boardType` disambiguates Kanban vs.
@@ -67,10 +95,15 @@ const isTablePreview = (item: RecentItem): boolean =>
 const isSlidesPreview = (item: RecentItem): boolean =>
   item.type === 'doc' && item.documentType === 'presentations';
 
+// Canvas-Folien (Format slide-16-9) kommen als `canvas` mit dem Format in `documentType`.
+const isSlideCanvas = (item: RecentItem): boolean =>
+  item.type === 'canvas' && item.documentType === 'slide-16-9';
+
 const getTypeLabel = (item: RecentItem): string => {
   if (item.type === 'board' && item.boardType === 'whiteboard') return 'Whiteboard';
   if (isTablePreview(item)) return 'Tabelle';
-  if (isSlidesPreview(item)) return 'Präsentation';
+  if (isSlidesPreview(item) || isSlideCanvas(item)) return 'Präsentation';
+  if (item.editor === 'profilbild') return 'Profilbild';
   return TYPE_LABELS[item.type];
 };
 
@@ -101,9 +134,11 @@ const formatDuration = (seconds?: number): string => {
   return `${mins}:${String(secs).padStart(2, '0')}`;
 };
 
-// The vertical grid shows this many items by default (a couple of rows, like
-// Word's "Recent"); "Mehr anzeigen" reveals the rest of the fetched items.
-const RECENT_COLLAPSE_THRESHOLD = 12;
+// Collapsed, the grid shows one row; „Mehr anzeigen" opens it to three. A phone's
+// two-column grid shows two rows and doubles to four (one row is only two items).
+// Rows, not a fixed count, so the last row is full at every width.
+const collapsedRows = (columns: number) => (columns <= 2 ? 2 : 1);
+const expandedRows = (columns: number) => (columns <= 2 ? 4 : 3);
 
 const FALLBACK_TITLES: Record<RecentItemType, string> = {
   doc: 'Unbenanntes Dokument',
@@ -115,10 +150,46 @@ const FALLBACK_TITLES: Record<RecentItemType, string> = {
 
 // Faint, fixed-height plate every preview sits on (matches the workspace
 // mockup): content lives directly on a tinted surface — no floating paper sheet.
-const PREVIEW_PLATE = 'h-[210px] overflow-hidden bg-grey-50 dark:bg-grey-800/40';
+// Mobile shows two tiles per row, so the plate shrinks with the column width —
+// a 210px preview above a half-width card would read as a tower.
+const PREVIEW_PLATE = 'h-[128px] sm:h-[210px] overflow-hidden bg-grey-50 dark:bg-grey-800/40';
 
 // Schematic preview bodies (placeholder bars, board/table/slides plates) are
 // shared with the Office overview — see components/common/SchematicPreviews.
+
+const ImagePlaceholder = () => (
+  <div
+    className="flex h-[128px] items-center justify-center sm:h-[210px]"
+    style={{
+      background:
+        'repeating-linear-gradient(135deg, var(--color-grey-100) 0 10px, var(--color-grey-200) 10px 20px)',
+    }}
+    aria-hidden
+  >
+    <span className="rounded-md bg-white/80 px-2 py-1 text-[11px] text-grey-500 dark:bg-grey-900/70 dark:text-grey-300">
+      Bild-Vorschau
+    </span>
+  </div>
+);
+
+/** A thumbnail that fails to load falls back to the placeholder, not a broken image (#4732). */
+const ThumbnailOrPlaceholder = ({ src, alt }: { src: string; alt: string }) => {
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  if (failedSrc === src) return <ImagePlaceholder />;
+  return (
+    <div className={PREVIEW_PLATE}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- onError is a load-failure fallback, not an interaction */}
+      <img
+        src={src}
+        alt={alt}
+        className="h-full w-full object-cover"
+        loading="lazy"
+        decoding="async"
+        onError={() => setFailedSrc(src)}
+      />
+    </div>
+  );
+};
 
 // Flat preview surface: media fills the plate (object-cover), documents show
 // their heading + excerpt directly on the tinted plate, boards a schematic, and
@@ -143,31 +214,13 @@ const PreviewArea = memo(({ item }: { item: RecentItem }) => {
     }
     if (item.thumbnailUrl) {
       return (
-        <div className={PREVIEW_PLATE}>
-          <img
-            src={resolveApiAssetUrl(shareThumbnailPreviewUrl(item.thumbnailUrl))}
-            alt={item.title || FALLBACK_TITLES[item.type]}
-            className="h-full w-full object-cover"
-            loading="lazy"
-            decoding="async"
-          />
-        </div>
+        <ThumbnailOrPlaceholder
+          src={resolveApiAssetUrl(shareThumbnailPreviewUrl(item.thumbnailUrl))}
+          alt={item.title || FALLBACK_TITLES[item.type]}
+        />
       );
     }
-    return (
-      <div
-        className="flex h-[210px] items-center justify-center"
-        style={{
-          background:
-            'repeating-linear-gradient(135deg, var(--color-grey-100) 0 10px, var(--color-grey-200) 10px 20px)',
-        }}
-        aria-hidden
-      >
-        <span className="rounded-md bg-white/80 px-2 py-1 text-[11px] text-grey-500 dark:bg-grey-900/70 dark:text-grey-300">
-          Bild-Vorschau
-        </span>
-      </div>
-    );
+    return <ImagePlaceholder />;
   }
 
   // Tables show a few calm Label · Wert rows, centered on the plate.
@@ -187,12 +240,12 @@ const PreviewArea = memo(({ item }: { item: RecentItem }) => {
     body = (
       <div className="flex h-full flex-col justify-center">
         {heading && (
-          <p className="m-0 mb-2 line-clamp-2 text-[15px] font-bold leading-snug text-foreground-heading">
+          <p className="m-0 mb-1 line-clamp-2 text-[13px] font-bold leading-snug text-foreground-heading sm:mb-2 sm:text-[15px]">
             {heading}
           </p>
         )}
         {excerpt && (
-          <p className="m-0 line-clamp-6 text-[14px] leading-relaxed text-grey-500 dark:text-grey-400">
+          <p className="m-0 line-clamp-3 text-[12px] leading-relaxed text-grey-500 dark:text-grey-400 sm:line-clamp-6 sm:text-[14px]">
             {excerpt}
           </p>
         )}
@@ -204,7 +257,7 @@ const PreviewArea = memo(({ item }: { item: RecentItem }) => {
     body = <PlaceholderBars />;
   }
 
-  return <div className={cn(PREVIEW_PLATE, 'p-4 text-left')}>{body}</div>;
+  return <div className={cn(PREVIEW_PLATE, 'p-3 text-left sm:p-4')}>{body}</div>;
 });
 PreviewArea.displayName = 'PreviewArea';
 
@@ -213,7 +266,7 @@ const FavouriteMenuItem = memo(({ id }: { id: string }) => {
   const toggleFavourite = useSidebarFavouritesStore((s) => s.toggleFavourite);
   return (
     <DropdownMenuItem onClick={() => toggleFavourite(id)}>
-      {starred ? <PiStarFill className="text-primary-600" /> : <PiStar />}
+      {starred ? <PiStarFill className="text-primary-600 dark:text-primary-400" /> : <PiStar />}
       {starred ? 'Aus Favoriten entfernen' : 'Zu Favoriten'}
     </DropdownMenuItem>
   );
@@ -241,20 +294,17 @@ const ImageOwnerCard = memo(
         const res = await apiClient.get<Blob>(`/share/${item.id}/download`, {
           responseType: 'blob',
         });
-        const url = window.URL.createObjectURL(res.data as Blob);
-        const link = document.createElement('a');
-        link.href = url;
-        link.download = `${(item.title || 'bild').replace(/[^a-zA-Z0-9_.-]/g, '_')}.png`;
-        document.body.appendChild(link);
-        link.click();
-        document.body.removeChild(link);
-        window.URL.revokeObjectURL(url);
+        await downloadBlob(
+          res.data as Blob,
+          `${(item.title || 'bild').replace(/[^a-zA-Z0-9_.-]/g, '_')}.png`
+        );
       } catch (err) {
         console.warn('[ImageOwnerCard] download failed', err);
       }
     }, [item.id, item.title]);
 
     const actionBtn =
+      // contrast-ok: lightbox action bar, bg-grey-900/80 over bg-black/90, white/90 is above 12:1
       'inline-flex items-center gap-1.5 text-sm text-white/90 hover:text-white px-sm py-xs rounded-full hover:bg-white/10 transition-colors';
 
     return (
@@ -329,6 +379,8 @@ const RecentItemCard = memo(
     onShare: (item: RecentItem) => void;
   }) => {
     const navigate = useNavigate();
+    const prefetchCanvasEditor = useCanvasEditorPrefetch();
+    const onIntent = item.type === 'canvas' ? () => prefetchCanvasEditor(item.id) : undefined;
     const typeLabel = getTypeLabel(item);
     const fallbackTitle = isTablePreview(item) ? 'Unbenannte Tabelle' : FALLBACK_TITLES[item.type];
     const isShared = !!item.accessType && item.accessType !== 'owner';
@@ -361,12 +413,13 @@ const RecentItemCard = memo(
           )}
         </div>
 
-        <div className="flex items-start gap-2 border-t border-grey-100 px-4 pb-4 pt-3.5 dark:border-grey-700/60">
-          <div className="flex min-w-0 flex-1 flex-col gap-1">
-            <h3 className="m-0 min-w-0 truncate text-[16px] font-semibold text-foreground-heading">
+        <div className="flex items-start gap-1.5 border-t border-grey-100 px-3 pb-3 pt-2.5 dark:border-grey-700/60 sm:gap-2 sm:px-4 sm:pb-4 sm:pt-3.5">
+          <div className="flex min-w-0 flex-1 flex-col gap-0.5 sm:gap-1">
+            {/* Phone cards are ~160 px wide: two lines instead of „Neues Dokum…". */}
+            <h3 className="m-0 min-w-0 line-clamp-2 break-words text-[14px] font-semibold leading-snug text-foreground-heading sm:line-clamp-1 sm:text-[16px]">
               {item.title || fallbackTitle}
             </h3>
-            <p className="m-0 min-w-0 truncate text-[13px] text-grey-500 dark:text-grey-400">
+            <p className="m-0 min-w-0 truncate text-xs text-grey-500 dark:text-grey-400 sm:text-[13px]">
               {metaLine}
             </p>
           </div>
@@ -380,7 +433,13 @@ const RecentItemCard = memo(
               interactiveCardControl
             )}
           >
-            <CardActionsMenu onShare={() => onShare(item)} onDelete={() => onDelete(item)}>
+            {/* Someone else's item: only its owner can trash it, and a shared
+                design's sharing settings are the owner's too. */}
+            <CardActionsMenu
+              shareLabel="Teilen"
+              {...(isShared && item.type === 'canvas' ? {} : { onShare: () => onShare(item) })}
+              {...(isShared ? {} : { onDelete: () => onDelete(item) })}
+            >
               {item.type === 'board' && <FavouriteMenuItem id={item.id} />}
             </CardActionsMenu>
           </div>
@@ -388,7 +447,7 @@ const RecentItemCard = memo(
       </>
     );
 
-    if (item.type === 'image') {
+    if (item.type === 'image' && !item.editor) {
       return (
         <ImageOwnerCard
           item={item}
@@ -402,7 +461,11 @@ const RecentItemCard = memo(
     return (
       <InteractiveCard
         label={item.title || fallbackTitle}
-        onActivate={() => navigate(item.href)}
+        onActivate={() =>
+          navigate(item.editor === 'profilbild' ? profilbildReopenPath(item.id) : item.href)
+        }
+        onPointerEnter={onIntent}
+        onFocus={onIntent}
         className={cardClass}
       >
         {cardContent}
@@ -436,6 +499,7 @@ const RecentReelCard = memo(
         overlay={
           <div className="absolute top-1 right-1 max-sm:opacity-100 opacity-0 group-hover:opacity-100 transition-opacity duration-200">
             <CardActionsMenu
+              shareLabel="Teilen"
               onShare={() => onShare(item)}
               onDelete={() => onDelete(item)}
               className="[&_button]:bg-white/80 dark:[&_button]:bg-grey-800/80 [&_button]:backdrop-blur-sm"
@@ -448,28 +512,37 @@ const RecentReelCard = memo(
 );
 RecentReelCard.displayName = 'RecentReelCard';
 
-const RecentlyCreatedSection: React.FC = memo(() => {
+/**
+ * The trash kind each DELETE lands in. `item.id` is already the handle the
+ * trash addresses: the share token for images, the row id for the rest.
+ */
+const TRASH_KIND_BY_TYPE: Record<RecentItemType, TrashKind> = {
+  doc: 'collaborative_document',
+  board: 'collaborative_document',
+  canvas: 'collaborative_document',
+  image: 'shared_media',
+  video: 'subtitler_project',
+};
+
+const RecentlyCreatedSection = memo(({ headerAction }: { headerAction?: React.ReactNode }) => {
   const queryClient = useQueryClient();
 
   const { data: items = [], isLoading, isError, refetch } = useRecentActivity();
 
   const [expanded, setExpanded] = useState(false);
-  const [shareDoc, setShareDoc] = useState<{ id: string; title: string } | null>(null);
+  const [grid, setGrid] = useState<HTMLDivElement | null>(null);
+  const gridId = useId();
+  // Phone layout until the grid is measured (it renders after loading). The
+  // skeleton and the real grid are never mounted together, so one ref serves both.
+  const columns = useGridColumns(grid) || 2;
+  const visibleCount = columns * (expanded ? expandedRows(columns) : collapsedRows(columns));
+  const [sharing, setSharing] = useState<RecentItem | null>(null);
 
-  const { deleteBoard } = useBoardsTyped({ enabled: true });
+  // Only the delete mutation is used here; the board list is not read, so it must not be fetched.
+  const { deleteBoard } = useBoardsTyped({ enabled: false });
 
   const handleDelete = useCallback(
     (item: RecentItem) => {
-      const messages: Record<RecentItemType, string> = {
-        doc: 'Dokument wirklich löschen?',
-        board: 'Board wirklich löschen?',
-        image: 'Bild wirklich löschen?',
-        video: 'Video wirklich löschen?',
-        canvas: 'Sharepic wirklich löschen?',
-      };
-
-      if (!window.confirm(messages[item.type])) return;
-
       // Both delete paths need an explicit `.catch()` — a bare `.then()`
       // escapes rejections to `window.onunhandledrejection`, which Sentry
       // captures as an unhandled error (the earlier DELETE 401 incident
@@ -491,12 +564,16 @@ const RecentlyCreatedSection: React.FC = memo(() => {
         }
       };
 
+      const trashed = { kind: TRASH_KIND_BY_TYPE[item.type], id: item.id, title: item.title };
+      const onDeleted = () => {
+        invalidateAfterTrashChange(queryClient, trashed.kind);
+        showTrashUndoToast(queryClient, trashed);
+      };
+
       if (item.type === 'board') {
         void deleteBoard
           .mutateAsync(item.id)
-          .then(() => {
-            void queryClient.invalidateQueries({ queryKey: ['recent-activity'] });
-          })
+          .then(onDeleted)
           .catch((err: unknown) => onDeleteError(err, `board:${String(item.id)}`));
         return;
       }
@@ -505,24 +582,17 @@ const RecentlyCreatedSection: React.FC = memo(() => {
         const endpoint = item.deleteEndpoint.replace(/^\/api/, '');
         void apiClient
           .delete(endpoint)
-          .then(() => {
-            void queryClient.invalidateQueries({ queryKey: ['recent-activity'] });
-          })
+          .then(onDeleted)
           .catch((err: unknown) => onDeleteError(err, endpoint));
       }
     },
     [deleteBoard, queryClient]
   );
 
-  const handleShare = useCallback((item: RecentItem) => {
-    // Docs & boards are collaborative_documents — open the full ShareModal
-    // (link + group sharing). Everything else keeps the plain copy-link.
-    if (item.type === 'doc' || item.type === 'board') {
-      setShareDoc({ id: item.id, title: item.title });
-      return;
-    }
-    void navigator.clipboard.writeText(`${getPublicAppOrigin()}${item.href}`);
-  }, []);
+  // Every type opens the dialog its own overview uses: a copied editor URL
+  // (`/studio/canvas/…`, `/studio/video?project=…`) only ever opened for its owner.
+  const handleShare = useCallback((item: RecentItem) => setSharing(item), []);
+  const closeSharing = useCallback(() => setSharing(null), []);
 
   // Shared between the collapsed row and the expanded grid so both layouts stay
   // in sync — videos use the reel card, everything else the generic card.
@@ -544,25 +614,25 @@ const RecentlyCreatedSection: React.FC = memo(() => {
     );
 
   return (
-    <section className="mb-xl">
-      <SectionHeader title="Zuletzt" />
+    <section aria-label="Zuletzt" className="flex flex-col">
+      <SectionHeader title="Zuletzt" actions={headerAction} />
 
       {isLoading ? (
-        <CardGrid columns="5" gap="md">
-          {Array.from({ length: 10 }, (_, i) => (
+        <div ref={setGrid} className={ARBEITEN_GRID}>
+          {Array.from({ length: columns * collapsedRows(columns) }, (_, i) => (
             <div
               key={i}
               className="rounded-[14px] border border-grey-200/80 dark:border-grey-700/60 overflow-hidden"
             >
-              <Skeleton className="h-[210px] rounded-none" />
-              <div className="px-4 py-3.5">
+              <Skeleton className="h-[128px] rounded-none sm:h-[210px]" />
+              <div className="px-3 py-2.5 sm:px-4 sm:py-3.5">
                 <Skeleton className="h-4 w-2/5" />
                 <Skeleton className="h-4 w-3/4 mt-1.5" />
                 <Skeleton className="h-3 w-1/2 mt-1.5" />
               </div>
             </div>
           ))}
-        </CardGrid>
+        </div>
       ) : isError ? (
         <div className="flex flex-col items-center gap-2 py-lg text-center">
           <p className="text-sm text-grey-500 dark:text-grey-400">
@@ -582,33 +652,65 @@ const RecentlyCreatedSection: React.FC = memo(() => {
         </p>
       ) : (
         <>
-          {/* Vertical grid that scrolls with the page (like Word's "Recent"),
-              sliced to the threshold; "Mehr anzeigen" reveals the rest. */}
-          <CardGrid columns="5" gap="md">
-            {(expanded ? items : items.slice(0, RECENT_COLLAPSE_THRESHOLD)).map(renderCard)}
-          </CardGrid>
-          {items.length > RECENT_COLLAPSE_THRESHOLD && (
-            <button
-              type="button"
+          <div ref={setGrid} id={gridId} className={ARBEITEN_GRID}>
+            {items.slice(0, visibleCount).map(renderCard)}
+          </div>
+          {items.length > columns * collapsedRows(columns) && (
+            <Button
+              variant="outline"
+              size="sm"
               onClick={() => setExpanded((prev) => !prev)}
-              className="mt-sm text-sm text-primary-600 hover:text-primary-500 dark:text-primary-400 dark:hover:text-primary-300 cursor-pointer bg-transparent border-none transition-colors"
+              aria-expanded={expanded}
+              aria-controls={gridId}
+              className="mt-md self-center rounded-full px-5 max-md:h-11 max-md:w-full max-md:self-stretch max-md:text-base max-md:font-semibold"
             >
-              {expanded
-                ? 'Weniger anzeigen'
-                : `+${items.length - RECENT_COLLAPSE_THRESHOLD} weitere anzeigen`}
-            </button>
+              {expanded ? 'Weniger anzeigen' : 'Mehr anzeigen'}
+            </Button>
           )}
         </>
       )}
 
-      {shareDoc && (
+      {sharing && (sharing.type === 'doc' || sharing.type === 'board') && (
         <Suspense fallback={null}>
           <LazyShareModal
-            documentId={shareDoc.id}
-            documentTitle={shareDoc.title}
-            onClose={() => setShareDoc(null)}
+            documentId={sharing.id}
+            documentTitle={sharing.title}
+            onClose={closeSharing}
           />
         </Suspense>
+      )}
+      {sharing?.type === 'canvas' && (
+        <Suspense fallback={null}>
+          <LazyShareCanvasDialog
+            canvasId={sharing.id}
+            open
+            onOpenChange={(open) => !open && closeSharing()}
+          />
+        </Suspense>
+      )}
+      {sharing?.type === 'video' && (
+        <ShareMediaModal
+          isOpen
+          onClose={closeSharing}
+          mediaType="video"
+          projectId={sharing.id}
+          defaultTitle={sharing.title}
+        />
+      )}
+      {sharing?.type === 'image' && (
+        <ShareMediaModal
+          isOpen
+          onClose={closeSharing}
+          mediaType="image"
+          existingShare={{
+            shareToken: sharing.id,
+            mediaType: 'image',
+            title: sharing.title,
+            status: 'ready',
+            createdAt: sharing.date,
+            thumbnailUrl: sharing.thumbnailUrl,
+          }}
+        />
       )}
     </section>
   );

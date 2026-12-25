@@ -1,38 +1,51 @@
 /**
  * Turns a crawled page into the part of it that answers the question.
  *
- * The stage this replaces was positional: `respondNode` handed the model the
- * first 60% and last 40% of a char budget and deleted everything between, and
- * `rerankNode` decided which pages survived at all by scoring their first 1200
- * chars — i.e. a nav bar and a cookie notice. Nothing anywhere asked whether
- * the kept text had anything to do with the query.
+ * Scope: the crawl path only (`CrawlingService`) — this is the model-backed
+ * variant, worth an LLM because one crawled page can be worth an LLM.
+ *
+ * The two positional cuts this header used to name as untouched
+ * (`respondNode.truncateDocument`'s 60/40 split, `rerankNode` scoring
+ * candidates on their first `RERANK_EXCERPT_CHARS`) now go through
+ * `selectRelevantExcerpt` instead — the lexical sibling of this file, on the
+ * paths where a network round trip per candidate would be paid to decide what
+ * the next round trip may read. Both keep their old cut as the fallback for
+ * when the query carries no usable signal; see #2824.
  *
  * Contract, relied on by every call site: NEVER throws, NEVER returns an empty
  * digest for non-empty input. Every failure degrades to a head cut labelled
  * `passthrough`, so callers need no try/catch and no fallback of their own.
  */
 
-import { intermediateLane } from '../../services/ai/intermediateLanes.js';
+import { aiText } from '../../services/ai/generate.js';
 import { createLogger } from '../../utils/logger.js';
 import { withTimeout } from '../../utils/withTimeout.js';
 
 import { getCachedDistill, setCachedDistill } from './distillCache.js';
 import { isDistillLlmEnabled, isPassageDistillEnabled } from './distillFlags.js';
+import { greenptRerankService } from './greenpt/rerank.js';
 import { scoreTextsLexically } from './lexicalPassageScore.js';
 import { chunkPageForDistill } from './passageChunker.js';
 import { rerankPipeline } from './rerankPipeline.js';
 
 import type { PassageChunk } from './passageChunker.js';
-import type { AIWorkerPool } from '../../workers/types.js';
-
-/** @see services/ai/intermediateLanes.ts — `standard`, nicht `heavy`: `condense`
- *  läuft unter `withTimeout` (7 s / 9 s), und ein Überschreiten degradiert still
- *  auf den lexikalischen Scorer statt zu scheitern. */
-const LANE = intermediateLane('standard');
 
 const log = createLogger('Distill');
 
-export type DistillMode = 'query-focused' | 'faithful';
+/**
+ * `figures` selects like `query-focused`, but a figure-dense passage (a table,
+ * a year-by-year list) goes before any prose. A chart turn needs the series,
+ * and the cross-encoder ranks a column of numbers below the paragraph that
+ * talks about it — live 16.10.2026 it dropped the complete Wikipedia membership
+ * table (1990–2026) and kept the prose around it.
+ */
+export type DistillMode = 'query-focused' | 'faithful' | 'figures';
+
+/** A passage that is mostly numbers: at least 12 of them, one per 25 chars. */
+function isFigureDense(text: string): boolean {
+  const figures = text.match(/(?<![\p{L}\d])\d[\d.,]*/gu)?.length ?? 0;
+  return figures >= 12 && figures * 25 >= text.length;
+}
 
 export type DistillMethod =
   'cross-encoder' | 'lexical' | 'passthrough' | 'llm' | 'disabled' | 'cached';
@@ -51,8 +64,16 @@ export interface DistillArgs {
   targetChars: number;
   /** Cache key. Omit to skip digest caching (the crawl cache is separate). */
   url?: string;
-  /** Present ⇒ LLM condensation is possible; absent ⇒ selection only. */
-  aiWorkerPool?: AIWorkerPool | null;
+  /**
+   * true ⇒ LLM condensation is possible; false/absent ⇒ selection only.
+   *
+   * Was `aiClient?: AiClient | null` (der Typ ist mit Welle 3 weg) and read for its PRESENCE, not its
+   * contents — the DI parameter had quietly become a feature gate. The facade
+   * has no client to pass, so the gate says what it means now; every call site
+   * that used to hand over a client says `condense: true` and every one that
+   * conditionally omitted it keeps that condition.
+   */
+  condense?: boolean;
   /** Force condensation on/off. Defaults to the CHAT_PASSAGE_DISTILL_LLM flag. */
   useLlm?: boolean;
   timeoutMs?: number;
@@ -86,7 +107,7 @@ const DEFAULT_FAITHFUL_TIMEOUT_MS = 9000;
 /** Below this the cross-encoder self-skips without saying so — see selectChunks. */
 const RERANK_SKIP_THRESHOLD = 2;
 const MAX_LLM_CHUNKS = 8;
-const LLM_MAX_TOKENS = 700;
+const LLM_MAX_TOKENS = 8000;
 
 const EXTRACTOR_PROMPT = `Du bist ein Fakten-Extraktor. Du bekommst einen Ausschnitt einer Webseite und die Frage, für die er gelesen wird. Gib die Fakten aus dem Ausschnitt wieder, die zur Beantwortung beitragen.
 
@@ -178,7 +199,7 @@ async function selectChunks(
     return { scores: chunks.map(() => 0), method: 'passthrough' };
   }
 
-  if (!process.env.REGOLO_API_KEY) {
+  if (!greenptRerankService.isAvailable()) {
     return {
       scores: scoreTextsLexically(
         chunks.map((c) => c.text),
@@ -226,38 +247,31 @@ async function selectChunks(
   return { scores: chunks.map((_, i) => result.scores.get(i) ?? 0), method: 'cross-encoder' };
 }
 
-/** Condenses one passage to bullet facts. Returns null on any failure. */
+/**
+ * Condenses one passage to bullet facts. Returns null on any failure.
+ *
+ * Stufe `standard`, nicht `heavy` (services/ai/intermediateLanes.ts): der Aufruf
+ * läuft unter `withTimeout` (7 s / 9 s), und ein Überschreiten degradiert still
+ * auf den lexikalischen Scorer statt zu scheitern.
+ */
 async function condense(
   chunk: PassageChunk,
   query: string,
-  pool: AIWorkerPool,
   timeoutMs: number
 ): Promise<string | null> {
   try {
-    const response = await withTimeout(
-      pool.processRequest(
-        {
-          type: 'chat_passage_extract',
-          provider: LANE.provider,
-          systemPrompt: EXTRACTOR_PROMPT,
-          messages: [
-            {
-              role: 'user',
-              content: `<frage>${query || 'Fasse den Ausschnitt zusammen.'}</frage>\n<ausschnitt>${chunk.text}</ausschnitt>`,
-            },
-          ],
-          options: {
-            model: LANE.model,
-            max_tokens: LLM_MAX_TOKENS,
-            temperature: 0.1,
-          },
-        },
-        null
-      ),
+    const facts = await withTimeout(
+      aiText({
+        lane: 'chat_passage_extract',
+        pinned: 'standard',
+        system: EXTRACTOR_PROMPT,
+        prompt: `<frage>${query || 'Fasse den Ausschnitt zusammen.'}</frage>\n<ausschnitt>${chunk.text}</ausschnitt>`,
+        maxOutputTokens: LLM_MAX_TOKENS,
+        temperature: 0.1,
+      }),
       timeoutMs,
       'PassageDistiller:condense'
     );
-    const facts = (response.content || '').trim();
     // "-" is the prompt's "nothing usable here" signal.
     if (!facts || facts === '-') return null;
     return facts;
@@ -272,7 +286,9 @@ export async function distillPassages(args: DistillArgs): Promise<DistillResult>
   const { text, query, mode, targetChars } = args;
 
   if (!text || !text.trim()) return emptyResult(text?.length ?? 0, 'passthrough', 0);
-  if (!isPassageDistillEnabled()) {
+  // `figures` is not behind the switch: the switch keeps existing crawl paths on
+  // their raw text, and the chart search that uses this mode never had one.
+  if (mode !== 'figures' && !isPassageDistillEnabled()) {
     return { ...passthrough(text, targetChars, startedAt), method: 'disabled' };
   }
   if (text.length <= targetChars) {
@@ -325,12 +341,17 @@ export async function distillPassages(args: DistillArgs): Promise<DistillResult>
     ? { scores: chunks.map(() => 0), method: 'passthrough' as DistillMethod }
     : await selectChunks(chunks, query);
 
+  const figuresFirst = mode === 'figures';
   const ranked = chunks
-    .map((chunk, i) => ({ chunk, score: scores[i] ?? 0 }))
-    .sort((a, b) => b.score - a.score);
+    .map((chunk, i) => ({
+      chunk,
+      score: scores[i] ?? 0,
+      tier: figuresFirst && isFigureDense(chunk.text) ? 1 : 0,
+    }))
+    .sort((a, b) => b.tier - a.tier || b.score - a.score);
 
   const useLlm =
-    (args.useLlm ?? isDistillLlmEnabled()) && args.aiWorkerPool != null && chunks.length > 1;
+    (args.useLlm ?? isDistillLlmEnabled()) && args.condense === true && chunks.length > 1;
 
   // Without condensation the budget is spent on raw text, so only what fits is
   // kept. With it, more passages fit because each shrinks — take a bounded set
@@ -356,11 +377,11 @@ export async function distillPassages(args: DistillArgs): Promise<DistillResult>
   let llmUsed = false;
   let texts = inDocumentOrder.map((e) => e.chunk.text);
 
-  if (useLlm && args.aiWorkerPool) {
+  if (useLlm) {
     const timeoutMs =
       args.timeoutMs ?? (isFaithful ? DEFAULT_FAITHFUL_TIMEOUT_MS : DEFAULT_SELECT_TIMEOUT_MS * 2);
     const condensed = await Promise.all(
-      inDocumentOrder.map((e) => condense(e.chunk, query, args.aiWorkerPool!, timeoutMs))
+      inDocumentOrder.map((e) => condense(e.chunk, query, timeoutMs))
     );
     // Per-passage degradation: a failed call keeps the raw passage rather than
     // losing it. Only claim `llm` if at least one call actually returned facts.

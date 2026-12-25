@@ -1,6 +1,6 @@
 /**
  * Layout constants for Info Sharepic Canvas
- * Mirrors backend: apps/api/routes/sharepic/sharepic_canvas/info_canvas.ts
+ * Values originally taken from the retired server-side Info renderer.
  *
  * Info sharepic has:
  * - Fixed background image (Info_bg_tanne.png or Info_bg_sand.png)
@@ -9,7 +9,7 @@
  * - Body text with first sentence bold
  */
 
-import { SYSTEM_ASSETS } from './canvasAssets';
+import { SYSTEM_ASSETS } from '../brand/grueneAssets';
 
 export const INFO_CONFIG = {
   canvas: {
@@ -42,8 +42,10 @@ export const INFO_CONFIG = {
     leftMargin: 125, // 50 + 60 + 15
     rightMargin: 50,
     maxWidth: 905, // 1080 - 125 - 50
-    firstSentenceFont: 'PTSans-Bold',
-    remainingFont: 'PTSans-Regular',
+    // Die Familie, die das Web deklariert — mit echten Fett- und
+    // Kursivschnitten. `PTSans-Regular` gab es im Browser nie, das lief auf
+    // Arial hinaus. Fett steht als `**…**` im Text (siehe `richText`).
+    fontFamily: 'PT Sans',
     fontSize: 40,
     minFontSize: 30,
     maxFontSize: 60,
@@ -51,9 +53,9 @@ export const INFO_CONFIG = {
     color: '#ffffff',
     y: 0, // Dynamic - calculated from header height
   },
-  // Single sunflower overlay, bottom-right — mirrors the server renderer
-  // (apps/api/routes/sharepic/sharepic_canvas/info_canvas.ts). The background is now a solid
-  // colour (no baked-in flower), so this overlay is the ONLY sunflower.
+  // Single sunflower overlay, bottom-right, as the retired server renderer drew
+  // it. The background is now a solid colour (no baked-in flower), so this
+  // overlay is the ONLY sunflower.
   sunflower: {
     x: 560,
     y: 910,
@@ -113,28 +115,8 @@ export function calculateInfoLayout(
       maxWidth: INFO_CONFIG.body.maxWidth,
       fontSize: bodyFontSize,
       lineHeight: bodyLineHeight,
-      firstFont: INFO_CONFIG.body.firstSentenceFont,
-      regularFont: INFO_CONFIG.body.remainingFont,
+      fontFamily: INFO_CONFIG.body.fontFamily,
       color: INFO_CONFIG.body.color,
     },
-  };
-}
-
-/**
- * Parse body text into first sentence and remaining text
- */
-export function parseBodyText(body: string): { firstSentence: string; remaining: string } {
-  // Split on sentence ending followed by capital letter
-  const match = body.match(/^([^.!?]*[.!?])(?:\s+)(.+)$/s);
-  if (match) {
-    return {
-      firstSentence: match[1].trim(),
-      remaining: match[2].trim(),
-    };
-  }
-  // If no match, treat entire body as first sentence
-  return {
-    firstSentence: body.trim(),
-    remaining: '',
   };
 }

@@ -8,6 +8,7 @@
 import { groupsContract } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../../../database/services/PostgresService.js';
+import { setGroupVisibility } from '../../../../services/groups/groupMutations.js';
 import {
   createNotification,
   notifyGroupAdmins,
@@ -46,7 +47,8 @@ export const discoveryRoutes = {
            FROM groups g
           WHERE g.is_public = TRUE
             AND g.is_active = TRUE
-            AND COALESCE(g.group_type, 'standard') <> 'personal'
+            AND g.deleted_at IS NULL
+            AND NOT g.is_system
             AND g.audience IN ($2, 'all')
             AND NOT EXISTS (
               SELECT 1 FROM group_memberships m2
@@ -83,20 +85,12 @@ export const discoveryRoutes = {
     const { is_public, audience } = args.body;
     try {
       const userId = getUserId(args.req);
-      const { postgres } = await getPostgresAndCheckMembership(groupId, userId, true);
-
-      const updated = (await postgres.queryOne(
-        `UPDATE groups SET is_public = $1, audience = $2, updated_at = CURRENT_TIMESTAMP
-           WHERE id = $3
-         RETURNING is_public, audience`,
-        [is_public, audience, groupId],
-        { table: 'groups' }
-      )) as { is_public: boolean; audience: 'de-DE' | 'de-AT' | 'all' } | null;
+      const updated = await setGroupVisibility(groupId, userId, { is_public, audience });
 
       if (!updated) {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Gruppe nicht gefunden.' },
+          body: { success: false as const, message: 'Projekt nicht gefunden.' },
         };
       }
 
@@ -117,7 +111,7 @@ export const discoveryRoutes = {
       await postgres.ensureInitialized();
 
       const group = (await postgres.queryOne(
-        'SELECT id, name, is_public FROM groups WHERE id = $1 AND is_active = TRUE',
+        'SELECT id, name, is_public FROM groups WHERE id = $1 AND is_active = TRUE AND deleted_at IS NULL',
         [groupId],
         { table: 'groups' }
       )) as { id: string; name: string; is_public: boolean } | null;
@@ -125,13 +119,13 @@ export const discoveryRoutes = {
       if (!group) {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Gruppe nicht gefunden.' },
+          body: { success: false as const, message: 'Projekt nicht gefunden.' },
         };
       }
       if (!group.is_public) {
         return {
           status: 400 as const,
-          body: { success: false as const, message: 'Diese Gruppe ist nicht öffentlich.' },
+          body: { success: false as const, message: 'Dieses Projekt ist nicht öffentlich.' },
         };
       }
 
@@ -143,7 +137,7 @@ export const discoveryRoutes = {
       if (existingMembership) {
         return {
           status: 400 as const,
-          body: { success: false as const, message: 'Du bist bereits Mitglied dieser Gruppe.' },
+          body: { success: false as const, message: 'Du bist bereits Mitglied dieses Projekts.' },
         };
       }
 
@@ -158,7 +152,7 @@ export const discoveryRoutes = {
             status: 409 as const,
             body: {
               success: false as const,
-              message: 'Du hast bereits eine offene Anfrage für diese Gruppe.',
+              message: 'Du hast bereits eine offene Anfrage für dieses Projekt.',
             },
           };
         }
@@ -253,9 +247,11 @@ export const discoveryRoutes = {
         };
       }
 
-      const group = (await postgres.queryOne('SELECT name FROM groups WHERE id = $1', [groupId], {
-        table: 'groups',
-      })) as { name: string } | null;
+      const group = (await postgres.queryOne(
+        'SELECT name FROM groups WHERE id = $1 AND deleted_at IS NULL',
+        [groupId],
+        { table: 'groups' }
+      )) as { name: string } | null;
 
       await postgres.transaction(async (client) => {
         await postgres.transactionExec(
@@ -274,7 +270,7 @@ export const discoveryRoutes = {
         );
       });
 
-      const groupName = group?.name || 'Gruppe';
+      const groupName = group?.name || 'Projekt';
       void createNotification({
         userId: request.user_id,
         type: 'group_join_approved',
@@ -345,10 +341,12 @@ export const discoveryRoutes = {
         [reviewerId, requestId]
       );
 
-      const group = (await postgres.queryOne('SELECT name FROM groups WHERE id = $1', [groupId], {
-        table: 'groups',
-      })) as { name: string } | null;
-      const groupName = group?.name || 'Gruppe';
+      const group = (await postgres.queryOne(
+        'SELECT name FROM groups WHERE id = $1 AND deleted_at IS NULL',
+        [groupId],
+        { table: 'groups' }
+      )) as { name: string } | null;
+      const groupName = group?.name || 'Projekt';
 
       void createNotification({
         userId: request.user_id,

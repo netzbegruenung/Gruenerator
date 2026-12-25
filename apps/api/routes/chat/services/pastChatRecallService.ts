@@ -14,18 +14,29 @@
  *    subtitle content, reusing `searchReels`.
  * `rerankRecall` then cross-ranks all three sources.
  *
- * This is deliberately separate from mem0 fact memory: mem0 stores distilled
- * facts about the user; this returns raw conversation excerpts and document
- * references with titles and dates the model can reference naturally.
+ * This is deliberately separate from the explicit memory (services/memory),
+ * which stores what the user asked to be remembered; this returns raw
+ * conversation excerpts and document references with titles and dates the
+ * model can reference naturally.
  */
 
 import { sanitizeMentionTokens } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 import { searchThreadRecall } from '../../../services/chat/threadRecallEmbeddingService.js';
+import {
+  type GroupContentBuckets,
+  hydrateGroupContent,
+} from '../../../services/groups/groupContent.js';
+import {
+  ownsThreadSql,
+  teamChatMemberSql,
+  teamChatShareExistsSql,
+} from '../../../services/groups/projectThreadScope.js';
 import { rerankPipeline } from '../../../services/search/rerankPipeline.js';
 import { type ReelHit, searchReels } from '../../../services/subtitler/reelSearch.js';
 import { createLogger } from '../../../utils/logger.js';
+import { formatShortGermanDate } from '../../../utils/stringUtils.js';
 import { toIsoOrNull, toIsoString } from '../../../utils/toIsoString.js';
 import {
   officeKindLabel,
@@ -64,8 +75,15 @@ export async function resolveSpaceThreadIds(
   try {
     const rows = (await db.query(
       `SELECT id, title FROM chat_threads
-       WHERE group_id = $1::uuid AND user_id = $2
+       WHERE group_id = $1::uuid AND deleted_at IS NULL
+         AND is_temporary = false
          AND COALESCE(status, 'regular') = 'regular'
+         AND (${ownsThreadSql('chat_threads', '$2')} OR (
+           EXISTS (SELECT 1 FROM group_memberships gm
+                    WHERE gm.group_id = chat_threads.group_id AND gm.user_id = $2::uuid
+                      AND gm.is_active = TRUE)
+           AND ${teamChatShareExistsSql('chat_threads', 'chat_threads.group_id')}
+         ))
        ORDER BY updated_at DESC`,
       [groupId, userId]
     )) as Array<{ id: string; title: string | null }>;
@@ -90,13 +108,21 @@ export async function getSpaceRecallScope(
   const db = getPostgresInstance();
   try {
     const rows = (await db.query(
-      `SELECT g.id, g.name
+      `SELECT g.id, g.name,
+              EXISTS (SELECT 1 FROM group_memberships gm
+                       WHERE gm.group_id = g.id AND gm.user_id = $2 AND gm.is_active = TRUE) AS is_member
        FROM chat_threads t
        JOIN groups g ON g.id = t.group_id
-       WHERE t.id = $1::uuid AND t.user_id = $2 AND COALESCE(g.is_active, TRUE) = TRUE
+       WHERE t.id = $1::uuid AND t.deleted_at IS NULL AND g.deleted_at IS NULL
+         AND COALESCE(g.is_active, TRUE) = TRUE
+         AND (${ownsThreadSql('t', '$2')} OR (
+           EXISTS (SELECT 1 FROM group_memberships gm
+                    WHERE gm.group_id = g.id AND gm.user_id = $2 AND gm.is_active = TRUE)
+           AND ${teamChatShareExistsSql('t', 'g.id')}
+         ))
        LIMIT 1`,
       [threadId, userId]
-    )) as Array<{ id: string; name: string }>;
+    )) as Array<{ id: string; name: string; is_member: boolean }>;
     if (rows.length === 0) return null;
     const space = rows[0];
 
@@ -110,15 +136,92 @@ export async function getSpaceRecallScope(
       siblings.length > 0
         ? siblings.map((s) => `- ${s.title || 'Unbenannter Chat'}`).join('\n')
         : '- (noch keine weiteren Chats)';
+    // Was im Projekt geteilt ist, gehört zum Projekt-Kontext: ohne diese Zeilen
+    // wusste das Modell im Projekt-Chat nur von den anderen Chats und schrieb
+    // eine Projekt-Pressemitteilung ohne eine Zahl aus dem Projektwissen.
+    // Nur für aktive Mitglieder — wer das Projekt verlassen hat, behält den
+    // Chat, aber nicht den Zugriff auf dessen Inhalte.
+    const content = space.is_member
+      ? await hydrateGroupContent(space.id, userId).catch((err: unknown) => {
+          log.warn(`[Recall] space content failed: ${err}`);
+          return null;
+        })
+      : null;
     const rosterBlock =
       `## SPACE: ${space.name}\n` +
       `Dieser Chat liegt im Projekt „${space.name}". Enthaltene weitere Chats:\n${list}\n` +
-      `Du kannst diese gezielt mit dem Tool \`search_threads\` (scope="space") durchsuchen.`;
+      `Du kannst diese gezielt mit dem Tool \`search_threads\` (scope="space") durchsuchen.` +
+      formatSpaceContentBlock(content);
     return { spaceName: space.name, threadIds, rosterBlock };
   } catch (err) {
     log.warn(`[Recall] getSpaceRecallScope failed: ${err}`);
     return null;
   }
+}
+
+const SPACE_CONTENT_MAX = 8;
+
+/**
+ * Notebooks und Rezepte, die im Projekt geteilt sind — mit dem Schlüssel, den
+ * das jeweilige Werkzeug erwartet (Notebook-ID für `notebooks`, Erwähnung für
+ * `rezept_laden`). Leer, wenn nichts davon geteilt ist.
+ */
+export function formatSpaceContentBlock(content: GroupContentBuckets | null): string {
+  if (!content) return '';
+  const str = (item: Record<string, unknown>, key: string): string | null => {
+    const v = item[key];
+    return typeof v === 'string' && v.trim() ? v.trim() : null;
+  };
+  const notebooks = content.notebooks
+    .flatMap((n) => {
+      const id = str(n, 'id');
+      return id ? [`- „${str(n, 'name') ?? 'Notebook'}" (id: ${id})`] : [];
+    })
+    .slice(0, SPACE_CONTENT_MAX);
+  const recipes = [...content.recipes, ...content.system_recipes]
+    .flatMap((r) => {
+      const mention = str(r, 'mention');
+      return mention ? [`- „${str(r, 'title') ?? mention}" (Kennung: ${mention})`] : [];
+    })
+    .slice(0, SPACE_CONTENT_MAX);
+  const files = content.documents
+    .flatMap((d) => {
+      const name = str(d, 'title') ?? str(d, 'filename');
+      if (!name) return [];
+      // Nur fertig eingelesene Dateien kann `dokumente_lesen` abrufen. Eine
+      // gescheiterte Datei wird nie fertig — „wird noch eingelesen" hieße
+      // dort, für immer auf sie zu warten.
+      const status = str(d, 'status');
+      const note =
+        status === 'completed'
+          ? ''
+          : status === 'failed'
+            ? ' (konnte nicht eingelesen werden — bitte erneut hochladen)'
+            : ' (wird noch eingelesen)';
+      return [`- „${name}"${note}`];
+    })
+    .slice(0, SPACE_CONTENT_MAX);
+  const parts: string[] = [];
+  if (notebooks.length > 0) {
+    parts.push(
+      `\nWissen dieses Projekts (Notebooks):\n${notebooks.join('\n')}\n` +
+        `Fragen zum Projekt beantwortest du zuerst hieraus: \`notebooks\` action="search" mit der id.\n` +
+        `Schreibst du einen Text zum Thema des Projekts (Pressemitteilung, Rede, Post, Antrag …), suchst du VOR dem Schreiben dort nach Fakten zum konkreten Anlass und baust Zahlen, Namen und Termine daraus ein — statt sie offenzulassen oder eine „Studie" zu fordern, deren Ergebnis schon im Projekt steht.`
+    );
+  }
+  if (files.length > 0) {
+    parts.push(
+      `\nDateien dieses Projekts:\n${files.join('\n')}\n` +
+        `Sie hängen an jedem Turn dieses Chats. Fragen zu ihrem Inhalt beantwortest du mit \`dokumente_lesen\` (Dateiname als Eingrenzung), nicht aus dem Gedächtnis.`
+    );
+  }
+  if (recipes.length > 0) {
+    parts.push(
+      `\nRezepte dieses Projekts:\n${recipes.join('\n')}\n` +
+        `Passt eines zur Textsorte, lädst du es mit \`rezept_laden\` und der Kennung.`
+    );
+  }
+  return parts.join('\n');
 }
 
 export interface OfficeDocHit {
@@ -283,7 +386,7 @@ export async function recallPastChats(
   if (threadIds && threadIds.length === 0) return [];
 
   // Best-effort like the semantic half below: `searchChatHistory` throws now
-  // (so the /chat/search ENDPOINT can answer 500 instead of "no hits"), but
+  // (so the thread-search ENDPOINT can answer 500 instead of "no hits"), but
   // inside a chat turn a transient DB error must degrade recall, not abort the
   // whole answer. The empty result then reads as "nothing recalled", which the
   // router surfaces via recall_degraded.
@@ -320,6 +423,58 @@ export async function recallPastChats(
 }
 
 /**
+ * The user's most recently active threads, no query needed — backs the
+ * search_threads no-query path ("worüber haben wir zuletzt gechattet"). Same
+ * result shape as recallPastChats; recency replaces relevance as the ranking.
+ */
+export async function listRecentThreads(
+  userId: string,
+  options: { limit?: number; excludeThreadId?: string; threadIds?: string[] } = {}
+): Promise<ChatSearchResult[]> {
+  const { limit = 5, excludeThreadId, threadIds } = options;
+
+  // An empty space scope means "no threads to list" — mirror recallPastChats.
+  if (threadIds && threadIds.length === 0) return [];
+
+  const db = getPostgresInstance();
+  try {
+    const params: unknown[] = [userId];
+    // A scope list comes from `resolveSpaceThreadIds` (own + team chats).
+    const where = [
+      threadIds
+        ? `(${ownsThreadSql('chat_threads', '$1')} OR ${teamChatMemberSql('chat_threads', '$1')})`
+        : ownsThreadSql('chat_threads', '$1'),
+      `COALESCE(status, 'regular') = 'regular'`,
+      'is_temporary = false',
+    ];
+    if (excludeThreadId) {
+      params.push(excludeThreadId);
+      where.push(`id <> $${params.length}::uuid`);
+    }
+    if (threadIds) {
+      params.push(threadIds);
+      where.push(`id = ANY($${params.length}::uuid[])`);
+    }
+    params.push(limit);
+    const rows = (await db.query(
+      `SELECT id FROM chat_threads
+       WHERE deleted_at IS NULL AND ${where.join(' AND ')}
+       ORDER BY updated_at DESC
+       LIMIT $${params.length}`,
+      params
+    )) as Array<{ id: string }>;
+    if (rows.length === 0) return [];
+    return await hydrateThreadsAsResults(
+      userId,
+      rows.map((r) => r.id)
+    );
+  } catch (err) {
+    log.warn(`[Recall] listRecentThreads failed: ${err}`);
+    return [];
+  }
+}
+
+/**
  * Deep-read a single thread for the tool path: its compaction summary if one
  * exists, else the last N user/assistant messages. Ownership is enforced with
  * the same predicate as the owned-only search.
@@ -336,9 +491,11 @@ export async function getThreadRecallContext(
     const threadRows = (await db.query(
       `SELECT title, updated_at, compaction_summary
        FROM chat_threads
-       WHERE id = $1::uuid
-         AND (user_id = $2 OR permissions ? $2::text)
-         AND COALESCE(status, 'regular') = 'regular'`,
+       WHERE id = $1::uuid AND deleted_at IS NULL
+         AND (${ownsThreadSql('chat_threads', '$2')} OR permissions ? $2::text
+              OR ${teamChatMemberSql('chat_threads', '$2')})
+         AND COALESCE(status, 'regular') = 'regular'
+         AND is_temporary = false`,
       [threadId, userId]
     )) as Array<{
       title: string | null;
@@ -403,11 +560,20 @@ export function formatPastChatsBlock(
     'beziehen ("In unserem Gespräch vom 12.03. hatten wir…"), aber nur wenn es zur',
     'aktuellen Anfrage passt. Erfinde keine Details, die über die Auszüge hinausgehen.',
     '',
+    // #5138: ohne diesen Absatz beantwortete das Modell Nachschlage-Fragen mit
+    // „Wie ich dir bereits heute mitgeteilt habe …" — ein alter Befund, als
+    // aktueller ausgegeben, und ohne einen einzigen Werkzeugaufruf.
+    'Was in einem früheren Gespräch NACHGESEHEN wurde — ob es ein Dokument, ein Notebook,',
+    'eine Drucksache oder eine Rede gibt, was darin steht, was eine Suche fand oder nicht',
+    'fand —, ist der Stand von damals. Fragt die aktuelle Anfrage danach, sieh mit dem',
+    'passenden Werkzeug erneut nach, statt den alten Befund zu wiederholen. Ohne Werkzeug',
+    'nenne den Befund nur mit dem Datum des Gesprächs.',
+    '',
   ];
 
   for (const r of results) {
     const title = r.threadTitle?.trim() || 'Unbenannter Chat';
-    const date = formatGermanDate(r.threadUpdatedAt);
+    const date = formatShortGermanDate(r.threadUpdatedAt);
     lines.push(`### „${title}" (Gespräch vom ${date})`);
     lines.push(`[${r.messageRole}] ${r.snippet}`);
     lines.push('');
@@ -439,7 +605,7 @@ export function formatOfficeDocsBlock(docs: OfficeDocHit[]): string {
   ];
   for (const d of docs) {
     const title = d.title?.trim() || 'Unbenanntes Dokument';
-    const meta = d.updatedAt ? `${d.kind}, ${formatGermanDate(d.updatedAt)}` : d.kind;
+    const meta = d.updatedAt ? `${d.kind}, ${formatShortGermanDate(d.updatedAt)}` : d.kind;
     lines.push(`- „${title}" (${meta})`);
   }
   return lines.join('\n').trimEnd();
@@ -465,21 +631,13 @@ export function formatReelsBlock(reels: ReelHit[]): string {
   ];
   for (const r of reels) {
     const meta = r.lastEditedAt
-      ? `Reel, zuletzt bearbeitet ${formatGermanDate(r.lastEditedAt)}`
+      ? `Reel, zuletzt bearbeitet ${formatShortGermanDate(r.lastEditedAt)}`
       : 'Reel';
     lines.push(`### „${r.title}" (${meta})`);
     lines.push(r.snippet || '(keine Untertitel vorhanden)');
     lines.push('');
   }
   return lines.join('\n').trimEnd();
-}
-
-function formatGermanDate(iso: string): string {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return 'unbekannt';
-  const dd = String(d.getDate()).padStart(2, '0');
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  return `${dd}.${mm}.${d.getFullYear()}`;
 }
 
 /**
@@ -508,9 +666,10 @@ async function hydrateThreadsAsResults(
            ORDER BY m.created_at DESC LIMIT 1
          ) AS snippet_content
        FROM chat_threads t
-       WHERE t.id = ANY($1::uuid[])
-         AND (t.user_id = $2 OR t.permissions ? $2::text)
-         AND COALESCE(t.status, 'regular') = 'regular'`,
+       WHERE t.id = ANY($1::uuid[]) AND t.deleted_at IS NULL
+         AND (${ownsThreadSql('t', '$2')} OR t.permissions ? $2::text OR ${teamChatMemberSql('t', '$2')})
+         AND COALESCE(t.status, 'regular') = 'regular'
+         AND t.is_temporary = false`,
       [threadIds, userId]
     )) as Array<{
       thread_id: string;
@@ -540,6 +699,9 @@ async function hydrateThreadsAsResults(
         messageRole: 'assistant' as const,
         matchedAt: toIsoString(r.thread_updated_at),
         threadUpdatedAt: toIsoString(r.thread_updated_at),
+        // Not a guess: the query above filters archived threads out, so every
+        // row that reaches here is regular.
+        threadStatus: 'regular' as const,
       }));
   } catch (err) {
     log.warn(`[Recall] Hydration of semantic hits failed: ${err}`);

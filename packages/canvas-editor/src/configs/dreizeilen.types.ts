@@ -5,18 +5,25 @@
  * These types provide full type safety for the config-based architecture.
  */
 
-import type { AdditionalText } from './types';
-import type { IconState } from './factory/baseTypes';
-import type { BalkenInstance } from '../primitives/BalkenGroup';
-import type { StockImageAttribution } from '../sidebar/types';
-import type { BalkenMode } from '../utils/balkenUtils';
-import type { AssetInstance } from '../utils/canvasAssets';
-import type { ChartInstance } from '../utils/chartUtils';
-import type { CircleBadgeInstance } from '../utils/circleBadgeUtils';
-import type { FrameClipType, FrameInstance } from '../utils/frameUtils';
-import type { IllustrationInstance } from '../utils/illustrations/types';
-import type { PillBadgeInstance } from '../utils/pillBadgeUtils';
-import type { ShapeInstance } from '../utils/shapes';
+import type { BalkenInstance, BalkenMode } from '../utils/balkenUtils';
+import type { BoardListState } from './factory/boardListState';
+import type { IconState, AdditionalText } from '@ggraphic/editor/config';
+import type {
+  StockImageAttribution,
+  AssetInstance,
+  ChartInstance,
+  CircleBadgeInstance,
+  FrameClipType,
+  FrameInstance,
+  IllustrationInstance,
+  PillBadgeInstance,
+  ShapeInstance,
+  ShapeType,
+  ElementPlacement,
+  UserImageInstance,
+  UserImagePlacement,
+} from '@ggraphic/editor/elements';
+import type { StickerRef } from '@gruenerator/contracts';
 
 /**
  * DreizeilenFullState
@@ -24,7 +31,7 @@ import type { ShapeInstance } from '../utils/shapes';
  * Complete state shape for the Dreizeilen canvas.
  * Replaces the 25+ individual useState calls in the original component.
  */
-export interface DreizeilenFullState {
+export interface DreizeilenFullState extends BoardListState {
   // === Text Content ===
   line1: string;
   line2: string;
@@ -41,6 +48,8 @@ export interface DreizeilenFullState {
   balkenOpacity: number;
   balkenScale: number; // Transform scale (from resize)
   balkenRotation: number; // Transform rotation (from rotate)
+  /** Set by a chat edit the server could not bound; cleared by the canvas fit (#4276). */
+  balkenFitPending: boolean;
 
   // === Assets ===
   assetInstances: AssetInstance[];
@@ -51,8 +60,14 @@ export interface DreizeilenFullState {
   sunflowerVisible: boolean;
   sunflowerOpacity: number;
 
+  // === Background Colour ===
+  /** Solid plane under the photo — what the canvas shows before one is picked. */
+  backgroundColor: string;
+
   // === Background Image ===
   currentImageSrc?: string;
+  /** Alt text of the photo (`photoAlt.ts`); blank = decoration. */
+  currentImageAlt?: string;
   backgroundImageFile?: File | Blob | null; // Original file for base64 conversion when saving
   imageOffset: { x: number; y: number };
   imageScale: number;
@@ -89,6 +104,9 @@ export interface DreizeilenFullState {
   // === Frame Instances ===
   frameInstances: FrameInstance[];
 
+  // === Placed Images (Uploads / Tools) ===
+  userImageInstances: UserImageInstance[];
+
   // === Layer Ordering ===
   layerOrder: string[];
 
@@ -111,17 +129,22 @@ export interface DreizeilenFullActions {
   setLine3: (text: string) => void;
   setFontSize: (size: number) => void;
   setColorSchemeId: (id: string) => void;
+  setBackgroundColor: (color: string) => void;
 
   // === Balken Actions ===
   setBalkenWidthScale: (scale: number) => void;
   setBarOffsets: (offsets: [number, number, number]) => void;
   setBalkenOffset: (offset: { x: number; y: number }) => void;
   setBalkenOpacity: (opacity: number) => void;
-  addBalken: (mode: BalkenMode) => void;
+  addBalken: (mode: BalkenMode, options?: ElementPlacement) => void;
   updateBalken: (id: string, partial: Partial<BalkenInstance>) => void;
+  /** Pulls the template's own bar group back inside the canvas (AI edits, #4263). */
+  fitBalkenToCanvas: () => void;
   setBalkenText: (id: string, index: number, text: string) => void;
   removeBalken: (id: string) => void;
   duplicateBalken: (id: string) => void;
+  /** The template's own bar group is derived from the three lines and cannot be deleted. */
+  isTemplateBound: (id: string) => boolean;
 
   // === Pill Badge Actions ===
   addPillBadge: (preset?: string) => void;
@@ -140,7 +163,8 @@ export interface DreizeilenFullActions {
   handleSunflowerTransformEnd: (width: number, height: number) => void;
 
   // === Asset Actions ===
-  addAsset: (assetId: string) => void;
+  addAsset: (assetId: string, options?: ElementPlacement) => void;
+  addStickerAsset: (ref: StickerRef, options?: ElementPlacement) => void;
   updateAsset: (id: string, partial: Partial<AssetInstance>) => void;
   removeAsset: (id: string) => void;
 
@@ -155,17 +179,17 @@ export interface DreizeilenFullActions {
   handleBackgroundImageTransformEnd: (width: number, height: number) => void;
 
   // === Icon Actions ===
-  toggleIcon: (iconId: string, selected: boolean) => void;
+  toggleIcon: (iconId: string, selected: boolean, options?: ElementPlacement) => void;
   updateIcon: (iconId: string, partial: Partial<DreizeilenFullState['iconStates'][string]>) => void;
   handleIconDragEnd: (iconId: string, x: number, y: number) => void;
 
   // === Shape Actions ===
-  addShape: (type: 'rect' | 'circle' | 'triangle' | 'star' | 'arrow' | 'heart' | 'cloud') => void;
+  addShape: (type: ShapeType, color?: string, options?: ElementPlacement) => void;
   updateShape: (shapeId: string, partial: Partial<ShapeInstance>) => void;
   removeShape: (shapeId: string) => void;
 
   // === Illustration Actions ===
-  addIllustration: (id: string) => void;
+  addIllustration: (id: string, options?: ElementPlacement) => void;
   updateIllustration: (illustrationId: string, partial: Partial<IllustrationInstance>) => void;
   removeIllustration: (illustrationId: string) => void;
   duplicateIllustration: (illustrationId: string) => void;
@@ -185,10 +209,17 @@ export interface DreizeilenFullActions {
   removeAdditionalText: (textId: string) => void;
 
   // === Frame Actions ===
-  addFrame: (clipType: FrameClipType) => void;
+  addFrame: (clipType: FrameClipType, options?: ElementPlacement) => void;
   updateFrame: (id: string, partial: Partial<FrameInstance>) => void;
   removeFrame: (id: string) => void;
   setFrameImage: (id: string, file: File, objectUrl: string) => void;
+
+  // === Placed Image Actions (Uploads / Tools) ===
+  addUserImage: (file: File, objectUrl: string) => void;
+  addUserImageFromUrl: (url: string, fileName: string, options?: UserImagePlacement) => void;
+  placeUserImageFromFile: (file: File) => Promise<string>;
+  updateUserImage: (id: string, partial: Partial<UserImageInstance>) => void;
+  removeUserImage: (id: string) => void;
 
   // === Layer Actions ===
   moveLayerUp: (itemId: string) => void;

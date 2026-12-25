@@ -6,19 +6,19 @@
 import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { requireAiConsent } from '../../middleware/requireAiConsent.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
+import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import {
   getCompactionState,
+  getCompactionTokenThreshold,
   getMessageCount,
-  getThreadMessages,
-  generateCompactionSummary,
-  needsCompaction,
-  COMPACTION_THRESHOLD,
-  KEEP_RECENT,
+  getTailTokenBudget,
 } from './services/compactionService.js';
+import { canAccessThread } from './services/threadAccessService.js';
 import { getUser } from './services/threadPersistenceService.js';
 
 const log = createLogger('SummarizeController');
@@ -40,17 +40,18 @@ router.get('/', async (req, res) => {
       return res.status(400).json({ error: 'Thread ID is required' });
     }
 
-    // Verify thread ownership
+    // Verify the thread exists and the user may read it
     const postgres = getPostgresInstance();
-    const threads = await postgres.query(`SELECT user_id FROM chat_threads WHERE id = $1 LIMIT 1`, [
-      threadId,
-    ]);
+    const threads = await postgres.query(
+      `SELECT user_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
+      [threadId]
+    );
 
     if (threads.length === 0) {
       return res.status(404).json({ error: 'Thread not found' });
     }
 
-    if ((threads[0].user_id as string) !== user.id) {
+    if (!(await canAccessThread(ThreadId(threadId), UserId(user.id)))) {
       return res.status(403).json({ error: 'Forbidden' });
     }
 
@@ -80,11 +81,13 @@ router.get('/', async (req, res) => {
         compactedUpToMessageId: compactionState.compactedUpToMessageId,
         compactionUpdatedAt: compactionState.compactionUpdatedAt,
       },
+      // F0 shape for shipped clients; both are token figures now, and the
+      // chat stream decides on its own — no client needs to ask for it.
       config: {
-        threshold: COMPACTION_THRESHOLD,
-        keepRecent: KEEP_RECENT,
+        threshold: getCompactionTokenThreshold(),
+        keepRecent: getTailTokenBudget(),
       },
-      needsCompaction: needsCompaction(messageCount, compactionState.summary),
+      needsCompaction: false,
     });
   } catch (error) {
     log.error('Error fetching compaction state:', error);
@@ -104,6 +107,7 @@ const summarizeSchema = z.object({
  */
 router.post(
   '/',
+  requireAiConsent,
   validateBody(summarizeSchema),
   async (req: TypedRequest<z.infer<typeof summarizeSchema>>, res) => {
     try {
@@ -114,10 +118,10 @@ router.post(
 
       const { threadId } = req.body;
 
-      // Verify thread ownership
+      // Verify the thread exists and the user may read it
       const postgres = getPostgresInstance();
       const threads = await postgres.query(
-        `SELECT user_id FROM chat_threads WHERE id = $1 LIMIT 1`,
+        `SELECT user_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL LIMIT 1`,
         [threadId]
       );
 
@@ -125,51 +129,27 @@ router.post(
         return res.status(404).json({ error: 'Thread not found' });
       }
 
-      if ((threads[0].user_id as string) !== user.id) {
+      if (!(await canAccessThread(ThreadId(threadId), UserId(user.id)))) {
         return res.status(403).json({ error: 'Forbidden' });
       }
 
-      // Check if compaction is needed
+      // Compaction runs inside the chat stream, against the turn's own window.
+      // Shipped clients still call this after 50 messages; they get the state.
       const [existingState, messageCount] = await Promise.all([
         getCompactionState(threadId),
         getMessageCount(threadId),
       ]);
 
-      if (!needsCompaction(messageCount, existingState.summary)) {
-        return res.json({
-          success: true,
-          skipped: true,
-          reason: 'Compaction not needed yet',
-          messageCount,
-          threshold: COMPACTION_THRESHOLD,
-          compactionState: {
-            summary: existingState.summary,
-            compactedUpToMessageId: existingState.compactedUpToMessageId,
-            compactionUpdatedAt: existingState.compactionUpdatedAt,
-          },
-        });
-      }
-
-      log.info(`[Summarize] Starting compaction for thread ${threadId} (${messageCount} messages)`);
-
-      // Get all messages and generate summary
-      const messages = await getThreadMessages(threadId);
-      await generateCompactionSummary(threadId, messages);
-
-      // Get updated state
-      const newState = await getCompactionState(threadId);
-
-      log.info(`[Summarize] Compaction complete for thread ${threadId}`);
-
       res.json({
         success: true,
-        skipped: false,
+        skipped: true,
+        reason: 'Compaction runs with the chat stream',
         messageCount,
-        summarizedCount: messages.length - KEEP_RECENT,
+        threshold: getCompactionTokenThreshold(),
         compactionState: {
-          summary: newState.summary,
-          compactedUpToMessageId: newState.compactedUpToMessageId,
-          compactionUpdatedAt: newState.compactionUpdatedAt,
+          summary: existingState.summary,
+          compactedUpToMessageId: existingState.compactedUpToMessageId,
+          compactionUpdatedAt: existingState.compactionUpdatedAt,
         },
       });
     } catch (error) {

@@ -73,7 +73,8 @@ export const DEFAULT_SHARE_PLATFORMS: SharePlatform[] = [
  * Share limits
  */
 export const SHARE_LIMITS = {
-  MAX_ITEMS_PER_USER: 50,
+  /** Row ceiling of one share-list response; mirrors the API's `USER_SHARES_MAX_LIMIT`. */
+  LIST_PAGE_LIMIT: 100,
   MAX_TITLE_LENGTH: 200,
 } as const;
 

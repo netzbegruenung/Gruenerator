@@ -5,13 +5,27 @@
 
 import { randomUUID } from 'node:crypto';
 
-import { userProfileSchema, type UserProfile } from '@gruenerator/contracts';
+import {
+  CANVAS_RENDER_ASSET_HEADER,
+  userProfileSchema,
+  type UserProfile,
+} from '@gruenerator/contracts';
 import { fromNodeHeaders } from 'better-auth/node';
+import { eq } from 'drizzle-orm';
 import { type Request, type Response, type NextFunction } from 'express';
 
-import { auth, type BetterAuthUser } from '../config/betterAuth.js';
+import { auth, SESSION_COOKIE_PREFIX, type BetterAuthUser } from '../config/betterAuth.js';
+import { DEV_BYPASS_USER_ID, pickDevBypassUserId } from '../config/devAuthBypass.js';
 import { env } from '../config/env.js';
-import { getUserLocale } from '../services/localization/localeCache.js';
+import { ba_sessions } from '../database/schema/auth.js';
+import { profiles } from '../database/schema/core.js';
+import { getDrizzleInstance } from '../database/services/DrizzleService.js';
+import { getLazyBox } from '../services/ai/modelCostPolicy.js';
+import {
+  isRenderAssetRequest,
+  verifyRenderAssetToken,
+} from '../services/canvasRender/assetToken.js';
+import { getUserLocale, LOCALE_UNSET } from '../services/localization/localeCache.js';
 import { isAdminByEmail } from '../utils/adminEmails.js';
 import { BRAND } from '../utils/domainUtils.js';
 import { createLogger } from '../utils/logger.js';
@@ -23,17 +37,23 @@ import { type AuthenticatedRequest } from './types.js';
 const log = createLogger('authMiddleware');
 
 const DEV_BYPASS_USER: Express.User = {
-  id: '00000000-0000-4000-a000-000000000001',
+  id: DEV_BYPASS_USER_ID,
   email: BRAND.devEmail,
   display_name: 'Development User',
   avatar_robot_id: 1,
   beta_features: {},
   user_defaults: {},
   default_startpage: 'chat',
+  start_layout: 'combined',
   feedback_button: 'text',
   reduce_motion: false,
   reduce_transparency: false,
   show_skip_link: true,
+  show_page_elements: false,
+  // Wie im clientseitigen Bypass ein fester Zeitstempel: der Dev-Bypass-Nutzer
+  // hat keine Profilzeile, ein Widerruf oder eine Einwilligung ginge also ins
+  // Leere — mit `null` säße jeder lokale Lauf hinter dem Dialog fest.
+  ai_consent_at: '2026-01-01T00:00:00.000Z',
   groups_enabled: false,
   custom_generators: false,
   database_access: false,
@@ -111,7 +131,7 @@ export function toBetterAuthUser(user: BetterAuthUser): UserProfile {
  *                           returned nothing → expired / revoked / row gone.
  *                           The smoking-gun case (warn-level).
  */
-type ResolveResult =
+export type ResolveResult =
   | { kind: 'user'; user: Express.User }
   | {
       kind: 'none';
@@ -126,14 +146,21 @@ type ResolveResult =
  * production adds (the secure name contains the base name as a substring).
  * Returns the 8-char token prefix — the SAME 8 chars the `session-created`
  * hook logs — so a single `grep token=<8>` reconstructs a session's lifecycle.
+ *
+ * Matches on this instance's SESSION_COOKIE_PREFIX, not on a literal `ba`:
+ * a browser holding sessions for prod AND beta sends the parent-domain cookie
+ * to beta too, and reporting THAT token while Better Auth reads its own makes
+ * the diagnostics blame a "live" session that was never consulted.
  */
 function classifySessionCookies(cookieHeader: string | undefined): {
+  token?: string | undefined;
   hasSessionToken: boolean;
   tokenPrefix?: string | undefined;
   sessionDataPresent: boolean;
 } {
   if (!cookieHeader) return { hasSessionToken: false, sessionDataPresent: false };
   const pairs = cookieHeader.split(';').map((c) => c.trim());
+  let token: string | undefined;
   let tokenPrefix: string | undefined;
   let hasSessionToken = false;
   let sessionDataPresent = false;
@@ -142,18 +169,59 @@ function classifySessionCookies(cookieHeader: string | undefined): {
     if (eq === -1) continue;
     const name = pair.slice(0, eq);
     const value = pair.slice(eq + 1);
-    if (name.includes('ba.session_token')) {
+    if (name.includes(`${SESSION_COOKIE_PREFIX}.session_token`)) {
       hasSessionToken = true;
       try {
-        tokenPrefix = decodeURIComponent(value).split('.')[0]?.slice(0, 8);
+        // Cookie value is `<token>.<signature>`; the DB column stores the
+        // bare token.
+        token = decodeURIComponent(value).split('.')[0];
+        tokenPrefix = token?.slice(0, 8);
       } catch {
-        // Malformed cookie value — leave prefix undefined.
+        // Malformed cookie value — leave token/prefix undefined.
       }
-    } else if (name.includes('ba.session_data')) {
+    } else if (name.includes(`${SESSION_COOKIE_PREFIX}.session_data`)) {
       sessionDataPresent = true;
     }
   }
-  return { hasSessionToken, tokenPrefix, sessionDataPresent };
+  return { token, hasSessionToken, tokenPrefix, sessionDataPresent };
+}
+
+/**
+ * `getSession()` returning null while a token cookie is present has three very
+ * different causes that the Better Auth API collapses into one nullish answer:
+ *
+ *   - `absent`  — the row is gone: signed out, revoked, or purged by the
+ *                 expired-on-read cleanup. Ordinary, expected.
+ *   - `expired` — the row is still there but `expires_at` has passed. Also
+ *                 ordinary (30d `expiresIn`, 24h rolling `updateAge`).
+ *   - `live`    — the row exists AND is unexpired, yet resolution failed
+ *                 anyway. That is never ordinary: it means the cookie
+ *                 signature did not verify (`BETTER_AUTH_SECRET` drift or a
+ *                 secret mismatch across replicas) or the `ba:<token>` value
+ *                 in Redis is corrupt — Better Auth's `findSession` returns
+ *                 null on a JSON parse failure WITHOUT falling back to
+ *                 Postgres. Both log a healthy user out mid-session.
+ *
+ * Without this the frontend's teardown telemetry only ever shows the symptom
+ * ("probe says no user"), which is identical in all three cases.
+ */
+type SessionRowState = 'absent' | 'expired' | 'live' | 'unknown';
+
+async function classifySessionRow(token: string): Promise<SessionRowState> {
+  try {
+    const db = getDrizzleInstance();
+    const rows = await db
+      .select({ expires_at: ba_sessions.expires_at })
+      .from(ba_sessions)
+      .where(eq(ba_sessions.token, token))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return 'absent';
+    return row.expires_at.getTime() <= Date.now() ? 'expired' : 'live';
+  } catch (err) {
+    log.debug('[Session] row-classify failed: %s', (err as Error).message);
+    return 'unknown';
+  }
 }
 
 // Debounce the `[Session] resolve-null-with-token` warn line PER TOKEN PREFIX
@@ -163,23 +231,126 @@ function classifySessionCookies(cookieHeader: string | undefined): {
 const RESOLVE_NULL_DEBOUNCE_MS = 30_000;
 const lastResolveNullLogAt = new Map<string, number>();
 
-function maybeLogResolveNull(tokenPrefix: string, path: string, sessionDataPresent: boolean): void {
+function maybeLogResolveNull(
+  tokenPrefix: string,
+  token: string | undefined,
+  path: string,
+  sessionDataPresent: boolean
+): void {
   const now = Date.now();
   const last = lastResolveNullLogAt.get(tokenPrefix) ?? 0;
   if (now - last < RESOLVE_NULL_DEBOUNCE_MS) return;
   lastResolveNullLogAt.set(tokenPrefix, now);
-  // The smoking gun: a session token was presented but resolved to null →
-  // expired / revoked / row-gone. `session_data_cookie=present` alongside this
-  // flags the cookie-cache-divergence window.
-  log.warn(
-    '[Session] resolve-null-with-token token=%s path=%s session_data_cookie=%s',
-    tokenPrefix,
-    path,
-    sessionDataPresent ? 'present' : 'absent'
-  );
   const cutoff = now - RESOLVE_NULL_DEBOUNCE_MS * 2;
   for (const [k, t] of lastResolveNullLogAt) {
     if (t < cutoff) lastResolveNullLogAt.delete(k);
+  }
+
+  // The row lookup rides the same debounce as the log line, so one browser
+  // firing ten parallel queries at a dead session costs one indexed SELECT
+  // per 30s — not one per request.
+  //
+  // Diagnostics must never take the process down: this is fire-and-forget in a
+  // hot auth path, and `apps/api` installs no global `unhandledRejection`
+  // handler, so an unexpected throw from the logger or the Sentry SDK would
+  // kill the whole cluster worker instead of just losing one log line.
+  void (async () => {
+    try {
+      const rowState = token != null ? await classifySessionRow(token) : 'unknown';
+      // The smoking gun: a session token was presented but resolved to null.
+      // `db=` says which of the three causes it was (see SessionRowState);
+      // `session_data_cookie=present` flags the cookie-cache-divergence window.
+      log.warn(
+        '[Session] resolve-null-with-token token=%s path=%s session_data_cookie=%s db=%s',
+        tokenPrefix,
+        path,
+        sessionDataPresent ? 'present' : 'absent',
+        rowState
+      );
+      if (rowState === 'live') {
+        // A live, unexpired row that will not resolve is a real defect, not a
+        // logged-out user — surface it instead of letting it hide inside the
+        // frontend's session-teardown noise.
+        captureAuthIssue({
+          stage: 'session-resolve',
+          cause: new Error('session row is live but getSession() returned null'),
+          extras: { tokenPrefix, path, sessionDataPresent, rowState },
+        });
+      }
+    } catch {
+      // Nothing to report to — reporting is what just failed.
+    }
+  })();
+}
+
+/** Second dev identity: a real, seeded profile row; null when it is missing. */
+async function loadDevExtraUser(id: string): Promise<Express.User | null> {
+  try {
+    const rows = await getDrizzleInstance()
+      .select({ id: profiles.id, email: profiles.email, display_name: profiles.display_name })
+      .from(profiles)
+      .where(eq(profiles.id, id))
+      .limit(1);
+    const row = rows[0];
+    if (!row) {
+      log.warn('[DevBypass] profile %s not found — run scripts/seed-dev-group-chat.ts', id);
+      return null;
+    }
+    return {
+      ...DEV_BYPASS_USER,
+      id: row.id,
+      email: row.email ?? DEV_BYPASS_USER.email,
+      display_name: row.display_name ?? DEV_BYPASS_USER.display_name,
+    };
+  } catch (err) {
+    log.warn('[DevBypass] profile lookup failed: %s', (err as Error).message);
+    return null;
+  }
+}
+
+/**
+ * The person a sharepic render job runs for, from a render asset token
+ * (`services/canvasRender/assetToken.ts`). Only for GET on the asset paths the
+ * render page loads images from; never an admin, whatever the profile says —
+ * reading the person's images needs no more. Null when the header is absent,
+ * the request is no asset read, or the token does not verify.
+ */
+async function resolveRenderAssetUser(req: Request): Promise<ResolveResult | null> {
+  const header = req.headers[CANVAS_RENDER_ASSET_HEADER];
+  if (typeof header !== 'string' || header.length === 0) return null;
+  const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
+  if (!isRenderAssetRequest(req.method, path)) return null;
+  const userId = verifyRenderAssetToken(header);
+  if (!userId) {
+    log.warn('[RenderAsset] rejected token path=%s', path);
+    return null;
+  }
+  try {
+    const rows = await getDrizzleInstance()
+      .select({
+        id: profiles.id,
+        email: profiles.email,
+        display_name: profiles.display_name,
+        created_at: profiles.created_at,
+        updated_at: profiles.updated_at,
+      })
+      .from(profiles)
+      .where(eq(profiles.id, userId))
+      .limit(1);
+    const row = rows[0];
+    if (!row) return null;
+    const user = userProfileSchema.parse({
+      id: row.id,
+      email: row.email ?? undefined,
+      display_name: row.display_name ?? undefined,
+      created_at: row.created_at ?? new Date(0),
+      updated_at: row.updated_at ?? new Date(0),
+    });
+    user.is_admin = false;
+    return { kind: 'user', user };
+  } catch (err) {
+    captureAuthIssue({ stage: 'session-resolve', cause: err, req });
+    return { kind: 'unavailable' };
   }
 }
 
@@ -199,9 +370,17 @@ async function tryResolveUser(req: Request): Promise<ResolveResult> {
   ) {
     const bypassToken = req.headers['x-dev-auth-bypass'] || req.query.dev_auth_token;
     if (bypassToken && bypassToken === env.DEV_AUTH_BYPASS_TOKEN) {
+      const asUserId = pickDevBypassUserId(req.headers['x-dev-auth-user']);
+      if (asUserId !== DEV_BYPASS_USER_ID) {
+        const extra = await loadDevExtraUser(asUserId);
+        if (extra) return { kind: 'user', user: extra };
+      }
       return { kind: 'user', user: DEV_BYPASS_USER };
     }
   }
+
+  const renderAsset = await resolveRenderAssetUser(req);
+  if (renderAsset) return renderAsset;
 
   const cookies = classifySessionCookies(req.headers.cookie);
   // A bearer token (mobile/desktop) counts as a presented credential too.
@@ -223,15 +402,20 @@ async function tryResolveUser(req: Request): Promise<ResolveResult> {
       // lag the DB. Overlay with the DB-backed, short-TTL cached value so every
       // downstream reader gets the current locale. Best-effort: keep the session
       // value if the lookup fails.
+      // LOCALE_UNSET heißt: das Profil trägt kein Land. Dann muss auch das Feld
+      // leer bleiben — ein Session-Schnappschuss aus der Zeit vor dem Reset
+      // würde sonst weiter 'de-DE' behaupten, und das Nachfrage-Gate im Web
+      // sähe nie einen Grund zu erscheinen.
       const freshLocale = await getUserLocale(user.id);
-      if (freshLocale) user.locale = freshLocale;
+      if (freshLocale === LOCALE_UNSET) delete user.locale;
+      else if (freshLocale) user.locale = freshLocale;
       return { kind: 'user', user };
     }
     const path = req.originalUrl.split('?')[0] ?? req.originalUrl;
     if (hasCredential) {
       // Credential presented but no session resolved → expired / revoked.
       if (cookies.tokenPrefix) {
-        maybeLogResolveNull(cookies.tokenPrefix, path, cookies.sessionDataPresent);
+        maybeLogResolveNull(cookies.tokenPrefix, cookies.token, path, cookies.sessionDataPresent);
       } else {
         // Bearer-only (mobile/desktop): no cookie token prefix to key on.
         log.warn('[Session] resolve-null-with-token token=bearer path=%s', path);
@@ -248,7 +432,7 @@ async function tryResolveUser(req: Request): Promise<ResolveResult> {
     return { kind: 'none', reason: 'no_cookie', sessionDataPresent: cookies.sessionDataPresent };
   } catch (err) {
     // Silent-catch boundary: this never reaches Express's error middleware,
-    // so Sentry's `setupExpressErrorHandler` would never see it. Capture
+    // so the Sentry capture middleware in server.ts never sees it. Capture
     // explicitly to surface session-resolution failures (DB errors, Redis
     // outages, malformed cookies) that would otherwise be invisible.
     captureAuthIssue({ stage: 'session-resolve', cause: err, req });
@@ -301,6 +485,36 @@ function maybeLog401Once(
   }
 }
 
+/**
+ * DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): nach erfolgreicher
+ * Authentifizierung die ModelCostPolicy des Kontos in den Lazy-ALS-Kontext
+ * eintragen (routes.ts spannt ihn für alle /api/*splat-Requests auf). Zentral
+ * HIER und nicht in routes.ts, damit ALLE Auth-Pfade die Regel sehen — auch
+ * Router, die requireAuth direkt aus diesem Modul importieren
+ * (utils/keycloak/authenticatedRouter.ts, Notebook-Stream, Imagine/Flux).
+ *
+ * Dynamischer Import, damit dieser Modul keine Import-Kette zum Resolver
+ * (DB/Redis) aufspannt. Schlägt die Auflösung fehl, bleibt das Konto
+ * unbeschränkt (unknown) — ein DB-Ausfall darf keine Anfragen abschiessen.
+ */
+function nextWithModelCostPolicy(req: Request, next: NextFunction): void {
+  // Ohne Lazy-ALS-Kontext (Unit-Tests, Nicht-API-Mounts) synchron weiter —
+  // sonst würden bestehende Auth-Tests das asynchrone next() nicht sehen.
+  if (!getLazyBox()) {
+    next();
+    return;
+  }
+  void import('../services/ai/modelCostPolicyResolver.js').then(
+    ({ resolveLazyModelCostPolicy }) => {
+      void resolveLazyModelCostPolicy().then(
+        () => next(),
+        () => next()
+      );
+    },
+    () => next()
+  );
+}
+
 async function requireAuth(req: Request, res: Response, next: NextFunction): Promise<void> {
   if (env.NODE_ENV === 'production' && env.ALLOW_DEV_AUTH_BYPASS) {
     console.error(
@@ -331,7 +545,8 @@ async function requireAuth(req: Request, res: Response, next: NextFunction): Pro
   }
   if (resolved.kind === 'user') {
     req.user = resolved.user;
-    return next();
+    // Zentral: ModelCostPolicy für das Konto auflösen (siehe nextWithModelCostPolicy).
+    return nextWithModelCostPolicy(req, next);
   }
 
   // No valid session. `code` distinguishes "never sent a credential"
@@ -382,7 +597,12 @@ async function optionalAuth(req: Request, _res: Response, next: NextFunction): P
     return next();
   }
 
-  if (!req.headers.cookie && !req.headers.authorization && !req.headers['x-dev-auth-bypass']) {
+  if (
+    !req.headers.cookie &&
+    !req.headers.authorization &&
+    !req.headers['x-dev-auth-bypass'] &&
+    !req.headers[CANVAS_RENDER_ASSET_HEADER]
+  ) {
     return next();
   }
 
@@ -392,7 +612,10 @@ async function optionalAuth(req: Request, _res: Response, next: NextFunction): P
   // transiently seeing the guest variant beats a hard 503 on it.
   if (resolved.kind === 'user') {
     req.user = resolved.user;
-  } else if (resolved.kind === 'none' && resolved.reason === 'session_not_found') {
+    // Zentral: ModelCostPolicy für das Konto auflösen (siehe nextWithModelCostPolicy).
+    return nextWithModelCostPolicy(req, next);
+  }
+  if (resolved.kind === 'none' && resolved.reason === 'session_not_found') {
     // A user who presented a (dead) credential is being silently served the
     // guest variant — itself a half-logged-in contributor. Surface it,
     // debounced per token prefix via the same map as the 401 path.
@@ -442,5 +665,10 @@ function getUserId(req: Request): UserIdBrand {
   return UserId(req.user.id);
 }
 
-export { requireAuth, requireAdmin, optionalAuth, getUserId };
+// `tryResolveUser` is exported for ONE caller: the notification SSE channel,
+// which must tell 'no session' from 'auth backend down' itself because it
+// answers in-band instead of with a status code (see routes/notifications/
+// stream.ts). Everything else goes through requireAuth/optionalAuth — a
+// third resolver in a route handler is how auth policy drifts apart.
+export { requireAuth, requireAdmin, optionalAuth, getUserId, tryResolveUser };
 export default { requireAuth, requireAdmin, optionalAuth, getUserId };

@@ -10,6 +10,8 @@
  * the turn still succeeds while the failure stays visible.
  */
 
+import { type WolkeFileRef } from '@gruenerator/contracts';
+
 import NextcloudApiClient from '../../../../services/api-clients/nextcloudApiClient.js';
 import { extractTextFromFile } from '../../../../services/document-services/DocumentProcessingService/textExtraction.js';
 import { NextcloudShareManager } from '../../../../utils/integrations/nextcloud/shareManager.js';
@@ -18,20 +20,16 @@ import { SOURCE_PREFIX, type DocumentSource, type SearchResult } from '../types.
 
 import { chunkText, mimeTypeFromName } from './retrievalChunking.js';
 
-const log = createLogger('WolkeRetrieval');
+import type { NextcloudShareLink } from '../../../../utils/integrations/nextcloud/types.js';
 
-interface ShareLinkRecord {
-  id: string;
-  share_link: string;
-  is_active?: boolean;
-}
+const log = createLogger('WolkeRetrieval');
 
 async function resolveShareLink(
   userId: string,
   shareLinkId: string
-): Promise<ShareLinkRecord | null> {
+): Promise<NextcloudShareLink | null> {
   try {
-    const links = (await NextcloudShareManager.getShareLinks(userId)) as ShareLinkRecord[];
+    const links = await NextcloudShareManager.getShareLinks(userId);
     return links.find((l) => l.id === shareLinkId && l.is_active !== false) ?? null;
   } catch (err) {
     log.warn(`[Wolke] Share-link lookup failed for ${shareLinkId}`, err);
@@ -53,6 +51,40 @@ function errMessage(err: unknown): string {
   return err instanceof Error ? err.message : String(err);
 }
 
+export type WolkeDownload =
+  | { ok: true; buffer: Buffer; mimeType: string | null; size: number }
+  | { ok: false; message: string };
+
+/** Share link → client → download; the shared first half of every Wolke read. */
+export async function downloadWolkeFile(userId: string, ref: WolkeFileRef): Promise<WolkeDownload> {
+  const { shareLinkId, path: filePath, name } = ref;
+
+  const shareLink = await resolveShareLink(userId, shareLinkId);
+  if (!shareLink) {
+    log.warn(`[Wolke] Skip ${name}: share link ${shareLinkId} not available`);
+    return { ok: false, message: `Wolke-Freigabe für "${name}" nicht verfügbar` };
+  }
+
+  let client: NextcloudApiClient;
+  try {
+    client = await NextcloudApiClient.create({
+      shareLink: shareLink.share_link,
+      password: shareLink.password,
+    });
+  } catch (err) {
+    log.warn(`[Wolke] NextcloudApiClient init failed for ${shareLinkId}`, err);
+    return { ok: false, message: `Wolke-Verbindung fehlgeschlagen: ${errMessage(err)}` };
+  }
+
+  try {
+    const download = await client.downloadFile(filePath);
+    return { ok: true, ...download };
+  } catch (err) {
+    log.warn(`[Wolke] downloadFile failed for ${filePath}`, err);
+    return { ok: false, message: `Download von "${name}" fehlgeschlagen: ${errMessage(err)}` };
+  }
+}
+
 export async function retrieveWolkeFile(
   src: DocumentSource,
   perSourceLimit: number,
@@ -61,36 +93,8 @@ export async function retrieveWolkeFile(
   if (src.kind !== 'wolke' || !src.wolke) return { results: [] };
   const { shareLinkId, path: filePath, name } = src.wolke;
 
-  const shareLink = await resolveShareLink(userId, shareLinkId);
-  if (!shareLink) {
-    log.warn(`[Wolke] Skip ${name}: share link ${shareLinkId} not available`);
-    return {
-      results: [],
-      error: { message: `Wolke-Freigabe für "${name}" nicht verfügbar` },
-    };
-  }
-
-  let client: NextcloudApiClient;
-  try {
-    client = await NextcloudApiClient.create(shareLink.share_link);
-  } catch (err) {
-    log.warn(`[Wolke] NextcloudApiClient init failed for ${shareLinkId}`, err);
-    return {
-      results: [],
-      error: { message: `Wolke-Verbindung fehlgeschlagen: ${errMessage(err)}` },
-    };
-  }
-
-  let download: { buffer: Buffer; mimeType: string | null; size: number };
-  try {
-    download = await client.downloadFile(filePath);
-  } catch (err) {
-    log.warn(`[Wolke] downloadFile failed for ${filePath}`, err);
-    return {
-      results: [],
-      error: { message: `Download von "${name}" fehlgeschlagen: ${errMessage(err)}` },
-    };
-  }
+  const download = await downloadWolkeFile(userId, src.wolke);
+  if (!download.ok) return { results: [], error: { message: download.message } };
 
   const mimetype = download.mimeType || mimeTypeFromName(name);
   let text: string;

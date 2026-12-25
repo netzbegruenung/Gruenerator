@@ -1,135 +1,49 @@
-import { createAuthEndpoint } from 'better-auth/api';
-import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { createHash } from 'node:crypto';
 
-import { env } from '../config/env.js';
+import { createAuthEndpoint } from 'better-auth/api';
+import { jwtVerify } from 'jose';
+
+import { getAuthTokenSecret } from '../utils/authTokenSecret.js';
 import { createLogger } from '../utils/logger.js';
 import { captureAuthIssue } from '../utils/observability/captureAuthIssue.js';
+import redisClient from '../utils/redis/client.js';
 
 import type { BetterAuthPlugin } from 'better-auth';
 
-// Matches the signing key used by `appLogin.ts` when it mints the short-lived
-// login-code after a successful OAuth callback. The code is passed through
-// the custom scheme (`gruenerator://auth/callback?code=…`) and exchanged
-// here for a Better Auth session token.
-const LOGIN_CODE_SECRET = new TextEncoder().encode(
-  env.SESSION_SECRET ?? 'fallback-secret-please-change'
-);
+// `appLogin.ts` mints the short-lived login code after a successful OAuth
+// callback (signed with `getAuthTokenSecret`) and stores its `jti` under this
+// prefix. The code is passed through the custom scheme
+// (`gruenerator://auth/callback?code=…`) and exchanged here, once, for a
+// Better Auth session token.
+export const APP_LOGIN_CODE_REDIS_PREFIX = 'app-login:code:';
+export const APP_LOGIN_CODE_TTL_SECONDS = 60;
 
 const log = createLogger('mobileTokenExchange');
 
-interface KeycloakPayload {
-  email?: string;
-  name?: string;
-  preferred_username?: string;
-  email_verified?: boolean;
+interface LoginCodePayload {
   sub?: string;
+  token_use?: string;
+  jti?: string;
+  code_challenge?: string;
 }
 
-const KC_ISSUER = `${env.KEYCLOAK_BASE_URL}/realms/${env.KEYCLOAK_REALM}`;
-const JWKS = createRemoteJWKSet(new URL(`${KC_ISSUER}/protocol/openid-connect/certs`));
-
-const LOCALE_MAP: Record<string, 'de-DE' | 'de-AT'> = {
-  'gruene-oesterreich-login': 'de-AT',
-};
+/**
+ * PKCE (S256). Clients that sent no challenge at the login keep working without a
+ * verifier; a verifier for a code without a challenge means the code belongs to
+ * another login.
+ */
+function verifierMatches(challenge: string | null, verifier: unknown): boolean {
+  if (verifier === undefined) return challenge === null;
+  return (
+    typeof verifier === 'string' &&
+    createHash('sha256').update(verifier).digest('base64url') === challenge
+  );
+}
 
 export const mobileTokenExchange = () => {
   return {
     id: 'mobile-token-exchange',
     endpoints: {
-      tokenExchange: createAuthEndpoint(
-        '/token-exchange',
-        {
-          method: 'POST',
-          requireHeaders: false,
-        },
-        async (ctx) => {
-          const { idToken, authSource } = ctx.body as {
-            idToken: string;
-            authSource?: string;
-          };
-
-          if (!idToken) {
-            log.warn('[TokenExchange] Request missing idToken');
-            throw new Error('idToken is required');
-          }
-
-          let payload: KeycloakPayload;
-          try {
-            const verified = await jwtVerify<KeycloakPayload>(idToken, JWKS, {
-              issuer: KC_ISSUER,
-            });
-            payload = verified.payload;
-          } catch (err) {
-            log.error(
-              '[TokenExchange] JWT verification failed (issuer=%s, authSource=%s): %s',
-              KC_ISSUER,
-              authSource ?? 'unknown',
-              (err as Error).message
-            );
-            captureAuthIssue({
-              stage: 'token-exchange',
-              cause: err,
-              extras: { issuer: KC_ISSUER, authSource: authSource ?? 'unknown', path: 'idToken' },
-            });
-            throw err;
-          }
-
-          const email = payload.email;
-          if (!email) {
-            log.warn(
-              '[TokenExchange] Token missing email claim (sub=%s, authSource=%s)',
-              payload.sub ?? 'none',
-              authSource ?? 'unknown'
-            );
-            throw new Error('Token missing email claim');
-          }
-
-          const locale = LOCALE_MAP[authSource || ''] || 'de-DE';
-          const name = payload.name || payload.preferred_username || email.split('@')[0];
-
-          const existing = await ctx.context.internalAdapter.findUserByEmail(email);
-
-          let userData: { id: string; [key: string]: unknown };
-          if (existing) {
-            log.info(
-              '[TokenExchange] Reusing existing user: email=%s, id=%s',
-              email,
-              existing.user.id
-            );
-            userData = existing.user as typeof userData;
-          } else {
-            log.info(
-              '[TokenExchange] Creating new user via mobile flow: email=%s, authSource=%s, keycloak_sub=%s',
-              email,
-              authSource ?? 'unknown',
-              payload.sub ?? 'none'
-            );
-            const created = await ctx.context.internalAdapter.createUser({
-              email,
-              name,
-              emailVerified: payload.email_verified ?? false,
-              locale,
-              auth_source: authSource || 'mobile',
-              keycloak_id: payload.sub || null,
-            });
-            userData = (created as unknown as { user: typeof userData }).user;
-          }
-
-          const session = await ctx.context.internalAdapter.createSession(userData.id, false);
-          log.info(
-            '[TokenExchange] Session issued: user_id=%s, token_prefix=%s...',
-            userData.id,
-            session.token?.slice(0, 8) ?? 'NONE'
-          );
-
-          return ctx.json({
-            token: session.token,
-            user: userData,
-            expiresAt: session.expiresAt,
-          });
-        }
-      ),
-
       // POST /token-exchange-code
       //
       // Exchanges the short-lived login-code JWT (minted in appLogin.ts after
@@ -149,22 +63,20 @@ export const mobileTokenExchange = () => {
           requireHeaders: false,
         },
         async (ctx) => {
-          const { code } = ctx.body as { code?: string };
+          const { code, codeVerifier } = ctx.body as { code?: string; codeVerifier?: unknown };
           if (!code) {
             log.warn('[TokenExchangeCode] Request missing code');
             throw new Error('code is required');
           }
 
-          let payload: { sub?: string; token_use?: string };
+          // Outside the try: a missing secret is a server fault, not a bad code.
+          const secret = getAuthTokenSecret();
+          let payload: LoginCodePayload;
           try {
-            const verified = await jwtVerify<{ sub?: string; token_use?: string }>(
-              code,
-              LOGIN_CODE_SECRET,
-              {
-                issuer: 'gruenerator-auth',
-                audience: 'gruenerator-app-login-code',
-              }
-            );
+            const verified = await jwtVerify<LoginCodePayload>(code, secret, {
+              issuer: 'gruenerator-auth',
+              audience: 'gruenerator-app-login-code',
+            });
             payload = verified.payload;
           } catch (err) {
             log.warn(
@@ -183,9 +95,39 @@ export const mobileTokenExchange = () => {
             throw new Error('Login code is invalid or expired');
           }
 
-          if (payload.token_use !== 'app_login_code' || !payload.sub) {
-            log.warn('[TokenExchangeCode] Invalid token payload: %o', payload);
+          if (payload.token_use !== 'app_login_code' || !payload.sub || !payload.jti) {
+            log.warn('[TokenExchangeCode] Invalid token payload', {
+              token_use: payload.token_use,
+              hasSub: Boolean(payload.sub),
+              hasJti: Boolean(payload.jti),
+            });
             throw new Error('Invalid token payload');
+          }
+
+          // Before the code is consumed, so a wrong attempt cannot use up a real one.
+          if (!verifierMatches(payload.code_challenge ?? null, codeVerifier)) {
+            log.warn('[TokenExchangeCode] Code verifier does not match');
+            throw new Error('Login code is invalid or expired');
+          }
+
+          // `getDel` is the single-use gate. The signature alone would let the
+          // same code be redeemed repeatedly for its full lifetime.
+          const storedUserId = await redisClient.getDel(
+            `${APP_LOGIN_CODE_REDIS_PREFIX}${payload.jti}`
+          );
+          if (storedUserId == null) {
+            log.warn('[TokenExchangeCode] Login code already used or expired (jti consumed)');
+            throw new Error('Login code is invalid or expired');
+          }
+          if (storedUserId !== payload.sub) {
+            // Signature and store disagree — treat as tampering, not as a stale entry.
+            log.error('[TokenExchangeCode] Login code subject mismatch');
+            captureAuthIssue({
+              stage: 'token-exchange',
+              cause: new Error('login code subject mismatch'),
+              extras: { path: 'login-code' },
+            });
+            throw new Error('Login code is invalid or expired');
           }
 
           const userId = payload.sub;

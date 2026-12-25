@@ -14,6 +14,7 @@ export { initializeChatState } from './ChatGraph.js';
 export {
   classifierNode,
   briefGeneratorNode,
+  wantsResearchBrief,
   searchNode,
   rerankNode,
   imageNode,
@@ -21,9 +22,9 @@ export {
   summarizeNode,
   computeNode,
   pandasComputeNode,
-  computeVerifierNode,
-  respondNode,
   buildSystemMessage,
+  buildTurnPrompt,
+  restoreAttachmentsDroppedWithHistory,
 } from './nodes/index.js';
 export {
   buildCitations,
@@ -33,7 +34,6 @@ export {
 
 export type {
   ChatGraphInput,
-  ChatGraphOutput,
   ChatGraphState,
   SearchIntent,
   SearchSource,

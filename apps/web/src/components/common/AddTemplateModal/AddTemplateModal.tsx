@@ -1,7 +1,7 @@
 import { type UserTemplatePreview } from '@gruenerator/contracts';
-import { getContractsClient } from '@gruenerator/shared/api';
+import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from '@gruenerator/ui';
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { HiArrowLeft, HiOutlineSparkles, HiPhotograph } from 'react-icons/hi';
 
 import { useAuthStore } from '../../../stores/authStore';
@@ -15,6 +15,8 @@ import TemplateImagesEditor, {
   fileToDataUrl,
   resolveTemplateImages,
 } from './TemplateImagesEditor';
+
+import type React from 'react';
 
 const READ_ONLY_PERMISSIONS = { read: true, write: false, collaborative: false };
 
@@ -326,7 +328,8 @@ const AddTemplateModal = ({
           },
         });
         if (result.status !== 201) {
-          throw new Error(
+          throw new ApiError(
+            result.status,
             (result.body as { message?: string })?.message || 'Fehler beim Erstellen der Vorlage.'
           );
         }
@@ -343,7 +346,8 @@ const AddTemplateModal = ({
           },
         });
         if (result.status !== 201) {
-          throw new Error(
+          throw new ApiError(
+            result.status,
             (result.body as { message?: string })?.message || 'Fehler beim Einreichen der Vorlage.'
           );
         }
@@ -362,7 +366,8 @@ const AddTemplateModal = ({
           },
         });
         if (result.status !== 201) {
-          throw new Error(
+          throw new ApiError(
+            result.status,
             (result.body as { message?: string })?.message || 'Fehler beim Erstellen der Vorlage.'
           );
         }
@@ -436,7 +441,7 @@ const AddTemplateModal = ({
           type="button"
           onClick={() => void generateDescription()}
           disabled={images.length === 0 || isDescribing}
-          className="absolute top-2 right-2 z-[2] flex items-center justify-center w-7 h-7 rounded-md text-primary-600 hover:bg-primary-600/10 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer border-none bg-transparent"
+          className="absolute top-2 right-2 z-[2] flex items-center justify-center w-7 h-7 rounded-md text-primary-600 dark:text-primary-400 hover:bg-primary-600/10 disabled:opacity-40 disabled:hover:bg-transparent transition-colors cursor-pointer border-none bg-transparent"
           aria-label="Beschreibung mit KI generieren"
           title="Beschreibung aus Vorschaubild generieren"
         >
@@ -453,6 +458,7 @@ const AddTemplateModal = ({
           value={authorName}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setAuthorName(e.target.value)}
           placeholder="Autor*in"
+          autoComplete="name"
           className={INPUT_CLASS}
         />
         <input
@@ -460,13 +466,14 @@ const AddTemplateModal = ({
           value={contactEmail}
           onChange={(e: React.ChangeEvent<HTMLInputElement>) => setContactEmail(e.target.value)}
           placeholder="Kontakt E-Mail"
+          autoComplete="email"
           className={INPUT_CLASS}
         />
       </div>
     </div>
   );
 
-  const modalTitle = groupId ? 'Vorlage zur Gruppe hinzufügen' : 'Neue Vorlage erstellen';
+  const modalTitle = groupId ? 'Vorlage zum Projekt hinzufügen' : 'Neue Vorlage erstellen';
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
@@ -509,11 +516,12 @@ const AddTemplateModal = ({
                     setTemplateUrl(e.target.value)
                   }
                   placeholder="Canva-Link einfügen..."
+                  // eslint-disable-next-line jsx-a11y/no-autofocus -- inside the modal, opened by the user
                   autoFocus
                   className={cn(INPUT_CLASS, isValidTemplate && 'border-primary-500')}
                 />
                 {isLoadingPreview && (
-                  <span className="text-xs text-primary-600 flex items-center gap-xs">
+                  <span className="text-xs text-primary-600 dark:text-primary-400 flex items-center gap-xs">
                     <span className="inline-block w-3 h-3 border-2 border-primary-600 border-t-transparent rounded-full animate-spin" />
                     Vorschau wird geladen...
                   </span>

@@ -1,13 +1,17 @@
-export { SidebarTabBar } from './SidebarTabBar';
-export { SidebarPanel } from './SidebarPanel';
-export { SubsectionTabBar } from './SubsectionTabBar';
-export type { Subsection, SubsectionTabBarProps } from './SubsectionTabBar';
-export { WebSubsectionBar } from './WebSubsectionBar';
-export type { WebSubsection } from './WebSubsectionBar';
-export {
-  MobileSubsectionBridgeContext,
-  useMobileSubsectionBridge,
-} from './MobileSubsectionBridgeContext';
-export type { MobileSubsectionBridgeValue } from './MobileSubsectionBridgeContext';
+export { SidebarTabBar } from '@ggraphic/editor/sidebar';
+export { SidebarPanel } from '@ggraphic/editor/sidebar';
+export { SubsectionTabBar } from '@ggraphic/editor/sidebar';
+export type { Subsection, SubsectionTabBarProps } from '@ggraphic/editor/sidebar';
 export * from './sections';
-export * from './types';
+export {
+  type BackgroundColorOption,
+  type CoreSidebarTabId,
+  type TextSectionProps,
+  type ImageSectionProps,
+  type GradientSectionProps,
+  type AutoSaveStatus,
+  type SidebarTabBarProps,
+  type SidebarPanelProps,
+} from '@ggraphic/editor/internal/sidebar/types';
+export { type SidebarTab, type SidebarTabId } from '@ggraphic/editor/sidebar';
+export { type StockImageAttribution } from '@ggraphic/editor/elements';

@@ -1,0 +1,156 @@
+/**
+ * Der leise Evidenz-Hinweis unter der Antwort.
+ *
+ * Gemockt wird NUR `@assistant-ui/react` — die Naht zwischen Laufzeit und
+ * Komponente. Alles darunter rendert echt, damit die deutsche Kopie und das
+ * Markup dieser Datei geprüft sind und nicht die einer Attrappe. Die Nachricht
+ * trägt bewusst keine Textteile: dann ist `showActions` falsch und die
+ * Aktionsleiste bleibt aus dem Weg, ohne dass sie mitgemockt werden müsste.
+ *
+ * Die axe-Zusicherung ist die Aussage, dass der Absatz KEIN `role`/`aria-*`
+ * braucht: er ist Fliesstext neben der Antwort, keine Statusmeldung.
+ */
+import { render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { axe } from '../../test-utils';
+
+const h = vi.hoisted(() => ({
+  message: {
+    id: 'm1',
+    role: 'assistant',
+    content: [] as Array<{ type: string }>,
+    status: { type: 'complete' },
+    metadata: { custom: {} as Record<string, unknown> },
+    createdAt: undefined as Date | undefined,
+  },
+  thread: { messages: [] as unknown[], capabilities: { reload: true, edit: true } },
+}));
+
+vi.mock('@assistant-ui/react', () => ({
+  useAuiState: (selector: (s: unknown) => unknown) =>
+    selector({ message: h.message, thread: h.thread }),
+  useAui: () => ({ message: { reload: vi.fn() } }),
+  groupPartByType: () => () => [],
+  MessagePrimitive: {
+    Root: ({ children }: { children?: unknown }) => children ?? null,
+    Parts: () => null,
+    GroupedParts: () => null,
+    Error: () => null,
+  },
+  ErrorPrimitive: { Root: () => null, Message: () => null },
+  ActionBarPrimitive: { Root: () => null },
+}));
+vi.mock('../message-parts/MessageActions', () => ({
+  MessageActions: () => <div data-testid="message-actions" />,
+}));
+
+const { AssistantMessage } = await import('./AssistantMessage');
+const { ChatMessageActionsContext } = await import('./chatDensityContext');
+
+const EVIDENCE_MESSAGE =
+  'Zu dieser Frage habe ich im Notebook wenig Passendes gefunden — bitte die angegebenen Quellen prüfen.';
+
+function renderWith(
+  custom: Record<string, unknown>,
+  status: { type: string } = { type: 'complete' }
+) {
+  h.message.metadata = { custom };
+  h.message.status = status;
+  return render(<AssistantMessage />);
+}
+
+describe('AssistantMessage — evidenceWeak', () => {
+  it('zeigt den Satz, den der Server geschickt hat', () => {
+    renderWith({ evidenceWeak: EVIDENCE_MESSAGE });
+    expect(screen.getByText(EVIDENCE_MESSAGE)).toBeInTheDocument();
+  });
+
+  it('zeigt nichts ohne das Feld', () => {
+    renderWith({});
+    expect(screen.queryByText(EVIDENCE_MESSAGE)).toBeNull();
+  });
+
+  it('zeigt den Satz nicht, solange die Antwort noch streamt', () => {
+    // Der Server schickt `evidence_weak` direkt nach `search_complete`, also
+    // noch vor dem ersten Token — ungegated stünde der Satz allein über einer
+    // leeren Antwort.
+    renderWith({ evidenceWeak: EVIDENCE_MESSAGE }, { type: 'running' });
+    expect(screen.queryByText(EVIDENCE_MESSAGE)).toBeNull();
+  });
+
+  it('beanstandet axe nicht', async () => {
+    const { container } = renderWith({ evidenceWeak: EVIDENCE_MESSAGE });
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('AssistantMessage — action row', () => {
+  const withText = (actions?: boolean) => {
+    h.message.metadata = { custom: {} };
+    h.message.status = { type: 'complete' };
+    h.message.content = [{ type: 'text', text: 'Fertig.' } as { type: string }];
+    const message = <AssistantMessage />;
+    return render(
+      actions === undefined ? (
+        message
+      ) : (
+        <ChatMessageActionsContext.Provider value={actions}>
+          {message}
+        </ChatMessageActionsContext.Provider>
+      )
+    );
+  };
+  afterEach(() => {
+    h.message.content = [];
+  });
+
+  it('shows the actions under a finished answer by default', () => {
+    withText();
+    expect(screen.getByTestId('message-actions')).toBeInTheDocument();
+  });
+
+  it('leaves them out where the surface turns them off', () => {
+    withText(false);
+    expect(screen.queryByTestId('message-actions')).toBeNull();
+  });
+});
+
+describe('AssistantMessage — memory stays out of the chat', () => {
+  afterEach(() => {
+    h.message.metadata = { custom: {} };
+  });
+
+  it('renders nothing about memory, even for an older row that still carries memoryChanges', () => {
+    h.message.metadata = {
+      custom: {
+        memoryChanges: [{ id: 'mem1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' }],
+      },
+    };
+    h.message.status = { type: 'complete' };
+    render(<AssistantMessage />);
+    expect(screen.queryByText(/Ist Stadträtin/)).toBeNull();
+    expect(screen.queryByText(/Gemerkt/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /vergessen/i })).toBeNull();
+  });
+});
+
+describe('AssistantMessage — loading icon', () => {
+  const animal = (root: HTMLElement) => root.querySelector('.friend-loading');
+
+  it("waits with the friend's animal in a friend's chat", () => {
+    const { container } = renderWith({ agentId: 'gruenerator-friend-social' }, { type: 'running' });
+    expect(animal(container)).not.toBeNull();
+  });
+
+  it('stops the animation once the answer is finished', () => {
+    const { container } = renderWith({ agentId: 'gruenerator-friend-social' });
+    expect(container.querySelector('.friend-figure')).not.toBeNull();
+    expect(animal(container)).toBeNull();
+  });
+
+  it('keeps the cog everywhere else', () => {
+    const { container } = renderWith({}, { type: 'running' });
+    expect(container.querySelector('.friend-figure')).toBeNull();
+  });
+});

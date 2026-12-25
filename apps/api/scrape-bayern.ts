@@ -1,3 +1,11 @@
+/**
+ * Bayern Regierungsprogramm Ingestion Script
+ *
+ * The PDF (PDF_URL below) is now also configured as an isPdfArchive +
+ * staticUrls content path on the 'bayern-lv-beschluesse' source in
+ * config/landesverbaendeConfig.ts, so scrapeAllSources picks it up without
+ * running this script (#3579). Kept for manual/dry re-runs.
+ */
 import * as pdfjsLib from 'pdfjs-dist/legacy/build/pdf.mjs';
 
 import { getQdrantInstance } from './database/services/QdrantService/index.js';
@@ -93,8 +101,8 @@ async function main() {
       source_name: 'Grüne Bayern',
       landesverband: 'BY',
       source_type: 'landesverband',
-      content_type: 'beschluss',
-      content_type_label: 'Regierungsprogramm',
+      content_type: 'wahlprogramm',
+      content_type_label: 'Wahlprogramm',
       content_hash: contentHash,
       chunk_index: index,
       chunk_text: chunkTexts[index],
@@ -110,12 +118,12 @@ async function main() {
   // Step 6: Store in Qdrant
   console.log('6. Storing in Qdrant...');
   const qdrant = getQdrantInstance();
-  if (!qdrant.client) {
+  if (!qdrant.hasClientFor(COLLECTION_NAME)) {
     throw new Error('Qdrant client not initialized');
   }
   for (let i = 0; i < points.length; i += BATCH_SIZE) {
     const batch = points.slice(i, i + BATCH_SIZE);
-    await batchUpsert(qdrant.client, COLLECTION_NAME, batch);
+    await batchUpsert(qdrant.writeClient(COLLECTION_NAME), COLLECTION_NAME, batch);
     console.log(
       `   Batch ${Math.floor(i / BATCH_SIZE) + 1}/${Math.ceil(points.length / BATCH_SIZE)} stored`
     );

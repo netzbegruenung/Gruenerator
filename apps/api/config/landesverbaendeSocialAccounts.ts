@@ -25,15 +25,15 @@
  * LV-main accounts only. If example quality proves insufficient,
  * Phase 2 adds Fraktion handles with codes like 'BE-F', 'TH-F'.
  *
- * Federal accounts (`die_gruenen`, `B90DieGruenen`, `diegruenen`,
- * `diegruenen.at`) stay in `SocialMediaExamplesScraper.ts` —
- * they have no `lv` and feed all-Germany / all-Austria contexts.
+ * Federal, Fraktion, Jugend, person and Austrian Landesorganisation
+ * accounts live in `gruenenSocialAccounts.ts` — they have no `lv` code of
+ * this roster and feed all-Germany / all-Austria contexts.
  */
 
 export interface LvSocialAccount {
   /**
    * Landesverband short code matching `landesverband` payload elsewhere.
-   * Canonical codes: 'HH', 'SH', 'TH', 'BY', 'BE', 'MV', 'BB'.
+   * Canonical codes: 'HH', 'SH', 'TH', 'BY', 'BE', 'MV', 'BB', 'NRW', 'HB'.
    */
   lv: string;
   platform: 'instagram' | 'facebook';
@@ -130,19 +130,176 @@ export const LV_SOCIAL_ACCOUNTS: readonly LvSocialAccount[] = [
     verifiedSource: 'https://gruene-brandenburg.de',
   },
 
-  // ─── TODO: Schleswig-Holstein (SH) ────────────────────────────────────
-  // SH has no full scraper config in landesverbaendeConfig.ts (only PDF
-  // sources for wahlprogramm.pdf), so discover-lv-social-handles.ts can't
-  // reach a homepage. To populate: manually visit https://sh-gruene.de
-  // and add IG + FB handles from the footer with verifiedSource set.
-  // Note: PR-SH agent's notebook is currently `enabled: false` in web
-  // anyway — low urgency.
+  // Nachgezogen 2026-08-13 über `scripts/discover-lv-social-handles.ts`, das
+  // inzwischen für alle vier LVs eine Homepage erreicht (Bayern hat seit dem
+  // ersten Seeding eine vollständige Scraper-Config). Jeder Handle stammt aus
+  // dem Footer der jeweiligen LV-Seite — der LV kontrolliert seine Website,
+  // der Footer-Link IST damit die Verifikationsquelle.
 
-  // ─── TODO: Bayern (BY) ────────────────────────────────────────────────
-  // BY has no full scraper config in landesverbaendeConfig.ts (only PDF
-  // sources for regierungsprogramm.pdf), so discover-lv-social-handles.ts
-  // can't reach a homepage. To populate: manually visit
-  // https://www.gruene-bayern.de and add IG + FB handles from the footer
-  // with verifiedSource set. PR-BY is one of the largest LVs by reach —
-  // higher priority gap.
+  // ─── Bayern (BY) ──────────────────────────────────────────────────────
+  {
+    lv: 'BY',
+    platform: 'instagram',
+    handle: 'gruenebayern',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-bayern.de',
+  },
+  {
+    lv: 'BY',
+    platform: 'facebook',
+    handle: 'gruenebayern',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-bayern.de',
+  },
+
+  // ─── Hessen (HE) ──────────────────────────────────────────────────────
+  {
+    lv: 'HE',
+    platform: 'instagram',
+    handle: 'gruenehessen',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-hessen.de',
+  },
+  {
+    lv: 'HE',
+    platform: 'facebook',
+    handle: 'gruenehessen',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-hessen.de',
+  },
+
+  // ─── Sachsen-Anhalt (LSA) ─────────────────────────────────────────────
+  // Der Footer führt zusätzlich `sziborraseidlitz` (Spitzenkandidatin zur
+  // Landtagswahl 2026). Ein Personen-Account ist kein LV-Account — er bleibt
+  // draußen, sonst mischen sich zwei Stimmen im Stilkorpus.
+  {
+    lv: 'LSA',
+    platform: 'instagram',
+    handle: 'gruene_lsa',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-lsa.de',
+  },
+  {
+    lv: 'LSA',
+    platform: 'facebook',
+    handle: 'GRUENELSA',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-lsa.de',
+  },
+
+  // ─── Saarland (SL) ────────────────────────────────────────────────────
+  {
+    lv: 'SL',
+    platform: 'instagram',
+    handle: 'gruene_saar',
+    country: 'DE',
+    verifiedSource: 'https://gruene-saar.de',
+  },
+  {
+    lv: 'SL',
+    platform: 'facebook',
+    handle: 'GrueneSaar',
+    country: 'DE',
+    verifiedSource: 'https://gruene-saar.de',
+  },
+
+  // ─── Sachsen (SN) ─────────────────────────────────────────────────────
+  {
+    lv: 'SN',
+    platform: 'instagram',
+    handle: 'gruene_sachsen',
+    country: 'DE',
+    verifiedSource: 'https://gruene-sachsen.de',
+  },
+  {
+    lv: 'SN',
+    platform: 'facebook',
+    handle: 'gruene.sachsen',
+    country: 'DE',
+    verifiedSource: 'https://gruene-sachsen.de',
+  },
+
+  // ─── Schleswig-Holstein (SH) ──────────────────────────────────────────
+  {
+    lv: 'SH',
+    platform: 'instagram',
+    handle: 'gruenesh',
+    country: 'DE',
+    verifiedSource: 'https://sh-gruene.de',
+  },
+  {
+    lv: 'SH',
+    platform: 'facebook',
+    handle: 'gruenesh',
+    country: 'DE',
+    verifiedSource: 'https://sh-gruene.de',
+  },
+
+  // ─── Nordrhein-Westfalen (NRW) ────────────────────────────────────────
+  {
+    lv: 'NRW',
+    platform: 'instagram',
+    handle: 'gruenenrw',
+    country: 'DE',
+    verifiedSource: 'https://gruene-nrw.de',
+  },
+  {
+    lv: 'NRW',
+    platform: 'facebook',
+    handle: 'gruenenrw',
+    country: 'DE',
+    verifiedSource: 'https://gruene-nrw.de',
+  },
+
+  // ─── Bremen (HB) ──────────────────────────────────────────────────────
+  {
+    lv: 'HB',
+    platform: 'instagram',
+    handle: 'gruenebremen',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-bremen.de',
+  },
+  {
+    lv: 'HB',
+    platform: 'facebook',
+    handle: 'gruenebremen',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-bremen.de',
+  },
+
+  // Nachgezogen 2026-12-08: NI und RP aus dem Footer der LV-Seite. BW fehlt
+  // bewusst: gruene-bw.de verlinkt im Footer keine Partei-Accounts, nur
+  // Personen (gruenebw taucht auf IG/FB auf, ist aber nicht über die LV-Seite belegt).
+
+  // ─── Niedersachsen (NI) ───────────────────────────────────────────────
+  {
+    lv: 'NI',
+    platform: 'instagram',
+    handle: 'gruenends',
+    country: 'DE',
+    verifiedSource: 'https://gruene-niedersachsen.de',
+  },
+  {
+    lv: 'NI',
+    platform: 'facebook',
+    handle: 'GRUENE.Niedersachsen',
+    country: 'DE',
+    verifiedSource: 'https://gruene-niedersachsen.de',
+  },
+
+  // ─── Rheinland-Pfalz (RP) ─────────────────────────────────────────────
+  {
+    lv: 'RP',
+    platform: 'instagram',
+    handle: 'gruene_rlp',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-rlp.de',
+  },
+  {
+    lv: 'RP',
+    platform: 'facebook',
+    handle: 'gruenerlp',
+    country: 'DE',
+    verifiedSource: 'https://www.gruene-rlp.de',
+  },
 ] as const;

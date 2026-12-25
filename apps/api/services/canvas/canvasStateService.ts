@@ -12,6 +12,22 @@
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { createLogger } from '../../utils/logger.js';
 
+import {
+  CanvasDocumentNewerError,
+  CanvasDocumentNewerReadError,
+  CanvasLiveStateUnavailableError,
+  CanvasStateUnwritableError,
+  CanvasWriteRefusedError,
+} from './canvasWriteErrors.js';
+
+export {
+  CanvasDocumentNewerError,
+  CanvasDocumentNewerReadError,
+  CanvasLiveStateUnavailableError,
+  CanvasStateUnwritableError,
+  CanvasWriteRefusedError,
+};
+
 const log = createLogger('canvasStateService');
 
 const INTERNAL_URL = process.env.HOCUSPOCUS_INTERNAL_URL || 'http://localhost:1241';
@@ -20,12 +36,37 @@ const FETCH_TIMEOUT_MS = 5000;
 
 const db = getPostgresInstance();
 
+/** Code the Hocuspocus internal API answers a refused canvas write or read with (HTTP 426). */
+const CANVAS_DOCUMENT_NEWER_CODE = 'CANVAS_DOCUMENT_NEWER';
+/** Code it answers a value the canvas codec cannot store with (HTTP 400). */
+const CANVAS_STATE_UNWRITABLE_CODE = 'CANVAS_STATE_UNWRITABLE';
+
+/** Throws unless the internal write was accepted; a refusal becomes `CanvasDocumentNewerError`. */
+async function assertInternalWriteAccepted(canvasId: string, res: Response): Promise<void> {
+  if (res.ok) return;
+  const text = await res.text().catch(() => '');
+  if (res.status === 426 || res.status === 400) {
+    let code: unknown = null;
+    try {
+      code = (JSON.parse(text) as { code?: unknown }).code;
+    } catch {
+      // not JSON: a plain 426/400 from somewhere else is an ordinary failure below
+    }
+    if (res.status === 426 && code === CANVAS_DOCUMENT_NEWER_CODE) {
+      throw new CanvasDocumentNewerError(canvasId);
+    }
+    if (res.status === 400 && code === CANVAS_STATE_UNWRITABLE_CODE) {
+      throw new CanvasStateUnwritableError(canvasId);
+    }
+  }
+  throw new Error(`internal POST returned ${res.status}: ${text.slice(0, 200)}`);
+}
+
 export interface CanvasPageDef {
   id: string;
   configId: string;
   state: Record<string, unknown>;
-  /** Optional free-element layers/config (serialized deck seeds). */
-  layers?: Array<Record<string, unknown>>;
+  /** Optional config (serialized deck seeds). */
   config?: Record<string, unknown>;
 }
 
@@ -84,18 +125,34 @@ export interface CurrentCanvasState {
   source: 'yjs' | 'initial_state';
 }
 
-export async function getCurrentCanvasState(canvasId: string): Promise<CurrentCanvasState> {
+/**
+ * The live state, or null when Hocuspocus cannot answer and the canvas has no Yjs document
+ * (callers fall back to the mirror, which is the state there).
+ * Throws `CanvasDocumentNewerReadError` when it refuses on purpose: a document newer than the
+ * server is not answered from the mirror either. Throws `CanvasLiveStateUnavailableError` when it
+ * cannot answer for a canvas that has Yjs rows: the mirror may be far behind the editor, the same
+ * probe the write path uses in `applyCanvasStatePatch` (#5775).
+ */
+async function fetchInternalState(canvasId: string): Promise<InternalStateResponse | null> {
   try {
     const res = await internalFetch(`/internal/canvas/${encodeURIComponent(canvasId)}/state`);
-    if (res.ok) {
-      const body = (await res.json()) as InternalStateResponse;
-      if (body.hasYState) return { state: body.state, source: 'yjs' };
-    } else {
-      log.warn(`internal GET state for ${canvasId} returned ${res.status}`);
+    if (res.ok) return (await res.json()) as InternalStateResponse;
+    if (res.status === 426) {
+      const code = ((await res.json().catch(() => null)) as { code?: unknown } | null)?.code;
+      if (code === CANVAS_DOCUMENT_NEWER_CODE) throw new CanvasDocumentNewerReadError(canvasId);
     }
+    log.warn(`internal GET state for ${canvasId} returned ${res.status}`);
   } catch (err) {
+    if (err instanceof CanvasDocumentNewerReadError) throw err;
     log.warn(`internal GET state for ${canvasId} failed: ${err}`);
   }
+  if (await hasYjsRows(canvasId)) throw new CanvasLiveStateUnavailableError(canvasId);
+  return null;
+}
+
+export async function getCurrentCanvasState(canvasId: string): Promise<CurrentCanvasState> {
+  const body = await fetchInternalState(canvasId);
+  if (body?.hasYState) return { state: body.state, source: 'yjs' };
   return { state: (await readInitialState(canvasId)) ?? {}, source: 'initial_state' };
 }
 
@@ -105,6 +162,13 @@ export interface ApplyPatchOptions {
    * the patch). Without it a later studio open would only see the patch keys.
    */
   seedState: Record<string, unknown>;
+  /**
+   * The state the patch was computed from (what the caller read before its work), per patched
+   * key. Sent along so the server merges the patch into the document as it is now instead of
+   * replacing whole collections: an edit a client made in between survives. Without it the
+   * patch is written as given.
+   */
+  base?: Record<string, unknown>;
 }
 
 /**
@@ -123,14 +187,16 @@ export async function applyCanvasStatePatch(
   try {
     const res = await internalFetch(`/internal/canvas/${encodeURIComponent(canvasId)}/state`, {
       method: 'POST',
-      body: JSON.stringify({ patch, seedState: options.seedState }),
+      body: JSON.stringify({
+        patch,
+        seedState: options.seedState,
+        ...(options.base ? { base: options.base } : {}),
+      }),
     });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`internal POST returned ${res.status}: ${text.slice(0, 200)}`);
-    }
+    await assertInternalWriteAccepted(canvasId, res);
     internalOk = true;
   } catch (err) {
+    if (err instanceof CanvasWriteRefusedError) throw err;
     if (await hasYjsRows(canvasId)) {
       throw new Error(
         `Canvas-Status konnte nicht aktualisiert werden (Collab-Dienst nicht erreichbar): ${err}`
@@ -185,11 +251,9 @@ export async function seedCanvasPages(
       method: 'POST',
       body: JSON.stringify({ seedPages: pages }),
     });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`internal POST returned ${res.status}: ${text.slice(0, 200)}`);
-    }
+    await assertInternalWriteAccepted(canvasId, res);
   } catch (err) {
+    if (err instanceof CanvasDocumentNewerError) throw err;
     log.warn(`Page seed for ${canvasId} failed (client seed is the fallback): ${err}`);
   }
 }
@@ -216,22 +280,38 @@ export interface CurrentDeckState {
 }
 
 export async function getCurrentDeckState(canvasId: string): Promise<CurrentDeckState> {
-  try {
-    const res = await internalFetch(`/internal/canvas/${encodeURIComponent(canvasId)}/state`);
-    if (res.ok) {
-      const body = (await res.json()) as InternalStateResponse;
-      if (body.hasYState && isPageDefArray(body.pages) && body.pages.length > 0) {
-        return { pages: body.pages, source: 'yjs' };
-      }
-    } else {
-      log.warn(`internal GET state for ${canvasId} returned ${res.status}`);
-    }
-  } catch (err) {
-    log.warn(`internal GET state for ${canvasId} failed: ${err}`);
+  const body = await fetchInternalState(canvasId);
+  if (body?.hasYState && isPageDefArray(body.pages) && body.pages.length > 0) {
+    return { pages: body.pages, source: 'yjs' };
   }
   const initial = await readInitialState(canvasId);
   const pages = initial?.pages;
   return { pages: isPageDefArray(pages) ? pages : [], source: 'initial_state' };
+}
+
+/**
+ * Everything a frozen copy of a canvas needs: every page (any canvas can hold
+ * several — not only slider decks), with the first page's flat keys beside
+ * `pages` for gallery and thumbnail readers. `pageCount` is null when the
+ * canvas has no page list at all (a flat, never-paged state).
+ */
+export async function getCanvasSnapshotState(
+  canvasId: string
+): Promise<{ state: Record<string, unknown>; pageCount: number | null }> {
+  const body = await fetchInternalState(canvasId);
+  const yjsPages = body?.hasYState ? body.pages : undefined;
+  if (isPageDefArray(yjsPages) && yjsPages.length > 0) {
+    return { state: { ...yjsPages[0]!.state, pages: yjsPages }, pageCount: yjsPages.length };
+  }
+  const initial = await readInitialState(canvasId);
+  const initialPages = initial?.pages;
+  if (isPageDefArray(initialPages) && initialPages.length > 0) {
+    return {
+      state: { ...initialPages[0]!.state, pages: initialPages },
+      pageCount: initialPages.length,
+    };
+  }
+  return { state: body?.hasYState ? body.state : (initial ?? {}), pageCount: null };
 }
 
 export interface DeckChangesInput {
@@ -241,11 +321,18 @@ export interface DeckChangesInput {
    * the retry-seed for decks whose mint happened while Hocuspocus was down.
    */
   seedPages: CanvasPageDef[];
-  pagePatches?: Array<{ pageId: string; patch: Record<string, unknown> }>;
+  pagePatches?: Array<{
+    pageId: string;
+    patch: Record<string, unknown>;
+    /** What the patch was computed from, per patched key; see `ApplyPatchOptions.base`. */
+    base?: Record<string, unknown>;
+  }>;
   pageOps?: Array<
     { op: 'add'; index: number; page: CanvasPageDef } | { op: 'remove'; pageId: string }
   >;
   replacePages?: CanvasPageDef[];
+  /** The new format, written as `meta.format` beside the pages (see hocuspocus `DeckChanges`). */
+  format?: string;
   /** Resulting full deck after the changes — mirrored into canvas_documents. */
   newPages: CanvasPageDef[];
 }
@@ -267,14 +354,13 @@ export async function applyDeckChanges(canvasId: string, changes: DeckChangesInp
         ...(changes.pagePatches ? { pagePatches: changes.pagePatches } : {}),
         ...(changes.pageOps ? { pageOps: changes.pageOps } : {}),
         ...(changes.replacePages ? { replacePages: changes.replacePages } : {}),
+        ...(changes.format !== undefined ? { format: changes.format } : {}),
       }),
     });
-    if (!res.ok) {
-      const text = await res.text().catch(() => '');
-      throw new Error(`internal POST returned ${res.status}: ${text.slice(0, 200)}`);
-    }
+    await assertInternalWriteAccepted(canvasId, res);
     internalOk = true;
   } catch (err) {
+    if (err instanceof CanvasWriteRefusedError) throw err;
     if (await hasYjsRows(canvasId)) {
       throw new Error(
         `Folien konnten nicht aktualisiert werden (Collab-Dienst nicht erreichbar): ${err}`

@@ -1,4 +1,10 @@
-import { getSystemAgent } from '@gruenerator/shared/agents';
+import { getSlimAgent } from '@gruenerator/shared/agents';
+import {
+  isModelEnabledByDefault,
+  TEXT_MODELS,
+  type TextModelId,
+  type TextModelOption,
+} from '@gruenerator/shared/models';
 
 import { type SearchMode, type ThreadMode, type ToolKey } from '../stores/chatStore';
 
@@ -26,34 +32,127 @@ export interface ComposerModeDef {
  * Change a mode here → both platforms follow.
  */
 export const COMPOSER_MODES: ComposerModeDef[] = [
-  { mode: 'chat', label: 'Chat', icon: 'chat' },
-  { mode: 'notebook', label: 'Notebook', icon: 'notebook' },
+  // „Ohne Rolle", nicht „Chat": der Modus ist die Abwesenheit einer Rolle, und so
+  // heißt er auch in Einstellungen und Stores. Web listet unter `eigener` die
+  // einzelnen Rollen; „Eigener Chat" ist nur die Zeile, wenn es keine gibt.
+  { mode: 'chat', label: 'Ohne Rolle', icon: 'chat' },
+  // NOTEBOOK-MODUS — vorerst nicht weiterverfolgt (08/2026).
+  //
+  // Als WÄHLBARER Modus stillgelegt: er stand im Plusmenü gleichrangig neben
+  // Chat und Rolle, obwohl er etwas anderes tut als beide — er schickt den Turn
+  // an einen anderen Endpunkt (`/notebook/stream`, siehe
+  // `buildRequestBody`/`GrueneratorModelAdapter`). Ein Notebook als QUELLE
+  // erreicht man weiterhin per `@mention`; die läuft über `notebookIds` durch
+  // den normalen Chat-Endpunkt und ist von dieser Zeile nicht betroffen.
+  //
+  // `ThreadMode` behält `'notebook'` und der Transportweg bleibt vollständig
+  // intakt: `apps/mobile/app/(focused)/chat-conversation.tsx` setzt den Modus
+  // beim Einstieg aus einem Notebook selbst — Mobile hat, anders als Web
+  // (`NotebookModelAdapter`), keine eigene Notebook-Oberfläche. Diese Zeile
+  // wieder einkommentieren stellt die Auswahl her, mehr braucht es nicht.
+  // { mode: 'notebook', label: 'Notebook', icon: 'notebook' },
   { mode: 'eigener', label: 'Eigener Chat', icon: 'custom' },
 ];
 
-export type ComposerToolIconKey = 'document' | 'globe' | 'idea' | 'newspaper' | 'research';
+/** Überschrift der Modus-Auswahl auf beiden Plattformen. */
+export const COMPOSER_MODES_TITLE = 'Rollen';
 
-export interface ComposerToolDef {
-  key: ToolKey;
-  /** User-facing label (German, du-form). */
-  label: string;
-  icon: ComposerToolIconKey;
+export function composerModeDef(mode: 'chat' | 'eigener'): ComposerModeDef {
+  // Beide Einträge stehen fest in der Liste oben; der Test bewacht das.
+  return COMPOSER_MODES.find((m) => m.mode === mode) as ComposerModeDef;
 }
 
 /**
- * Single source of truth for the per-tool composer toggles, following the
- * COMPOSER_MODES pattern: the tool set, labels, and icon semantics live here
- * so the toggle list can't drift between platforms.
+ * Welche Modelle der Picker anbietet. `enabledModelIds` ist die gespeicherte
+ * Auswahl der Person (`modelPreferences`), `null` solange sie nicht geladen ist
+ * — dann gilt der Katalog-Standard.
+ */
+export function visibleComposerModels(
+  enabledModelIds: ReadonlySet<TextModelId> | null
+): TextModelOption[] {
+  return enabledModelIds
+    ? TEXT_MODELS.filter((m) => enabledModelIds.has(m.id))
+    : TEXT_MODELS.filter((m) => isModelEnabledByDefault(m.id));
+}
+
+/** Antwort von `modelPreferences.getPreferences` → die eingeschalteten IDs. */
+export function enabledModelIdsFromPreferences(
+  preferences: Record<string, { enabled: boolean } | undefined>
+): Set<TextModelId> {
+  const set = new Set<TextModelId>();
+  for (const [id, pref] of Object.entries(preferences)) {
+    if (pref?.enabled) set.add(id as TextModelId);
+  }
+  return set;
+}
+
+export type ComposerToolIconKey = 'document' | 'globe' | 'research';
+
+/**
+ * A row in the plus menu's bottom group. Two kinds, deliberately side by side:
+ *
+ * - `toggle` flips an `enabledTools` key and STAYS set across turns. It renders
+ *   with a check, because that check is the only thing telling a user the state
+ *   outlives this message.
+ * - `once` inserts an @mention and applies to THIS message only. No check.
+ *
+ * Both kinds sat in the old menu as identical click-items, which is how a
+ * one-shot `@recherche` and a sticky search setting became indistinguishable.
+ * Keep the union — do not destructure `kind` at the call site, or the branches
+ * stop narrowing.
+ */
+export type ComposerToolDef =
+  | {
+      kind: 'toggle';
+      key: ToolKey;
+      /** User-facing label (German, du-form). */
+      label: string;
+      /** Grey secondary text; says what the row does, not that it exists. */
+      description: string;
+      icon: ComposerToolIconKey;
+    }
+  | {
+      kind: 'once';
+      /** `mention` slug resolved via `resolveMentionable` at render time. */
+      mention: string;
+      label: string;
+      description: string;
+      icon: ComposerToolIconKey;
+    };
+
+/**
+ * Single source of truth for the composer's switch group, following the
+ * COMPOSER_MODES pattern: the set, labels, and icon semantics live here so the
+ * list can't drift between platforms.
+ *
+ * `research` also gates the internal `web` key (see chatStore `toggleTool`) —
+ * one user-facing switch, two backend gates. The `examples` and
+ * `pressemitteilung_examples` keys keep their defaults and their @mentions but
+ * are no longer switches: they are corpus lookups the classifier picks, not
+ * something a user reaches for per message.
  */
 export const COMPOSER_TOOLS: ComposerToolDef[] = [
-  { key: 'search', label: 'Dokumentensuche', icon: 'document' },
-  // Merged search tool: a single "Recherche" toggle gates both backend search
-  // paths (fast web + deep research). The `web` ToolKey lives on internally as a
-  // gate/back-compat key (see chatStore `toggleTool`), but is no longer a
-  // separate user-facing toggle.
-  { key: 'examples', label: 'Beispiele', icon: 'idea' },
-  { key: 'pressemitteilung_examples', label: 'Pressemitteilungen', icon: 'newspaper' },
-  { key: 'research', label: 'Recherche', icon: 'research' },
+  {
+    kind: 'toggle',
+    key: 'research',
+    label: 'Websuche',
+    description: 'Aktuelles aus dem Web',
+    icon: 'globe',
+  },
+  {
+    kind: 'once',
+    mention: 'deepresearch',
+    label: 'Tiefenrecherche',
+    description: 'Mehrere Suchläufe, langes Dossier',
+    icon: 'research',
+  },
+  {
+    kind: 'toggle',
+    key: 'search',
+    label: 'Dokumentensuche',
+    description: 'Deine Dateien & Notebooks',
+    icon: 'document',
+  },
 ];
 
 export type SearchDepthIconKey = 'fast' | 'deep';
@@ -79,7 +178,7 @@ export interface SearchDepthDef {
  * the notebook page, not to this one (see `NOTEBOOK_DEPTHS` below).
  */
 export function showsSearchDepth(agentId: string | null | undefined): boolean {
-  return (agentId ? getSystemAgent(agentId)?.routeTo : null) === 'search';
+  return (agentId ? getSlimAgent(agentId)?.routeTo : null) === 'search';
 }
 
 /** Search depth (Recherchetiefe) options — shared copy for web + mobile. */

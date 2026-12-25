@@ -15,7 +15,24 @@
  * Keys name the glyph, not the tool, so two tools can share one and the mapping
  * below stays the only place a tool's icon is chosen.
  */
-export type ToolIconKey = 'spy' | 'userGroup' | 'scan' | 'paintBrush' | 'magic' | 'videoCamera';
+export type ToolIconKey =
+  | 'spy'
+  | 'userGroup'
+  | 'scan'
+  | 'paintBrush'
+  | 'magic'
+  | 'imageSquare'
+  | 'videoCamera'
+  | 'filmSlate'
+  | 'book'
+  | 'userCircle'
+  | 'sticker'
+  | 'translate'
+  | 'newspaper'
+  | 'bookOpen'
+  | 'storefront'
+  | 'globe'
+  | 'wrench';
 
 /**
  * Tool id → glyph. Ids are the shared ones (F1-frozen on mobile, where
@@ -23,11 +40,28 @@ export type ToolIconKey = 'spy' | 'userGroup' | 'scan' | 'paintBrush' | 'magic' 
  */
 export const TOOL_ICON_KEYS = {
   agents: 'spy',
+  marktplatz: 'storefront',
   projekte: 'userGroup',
   scanner: 'scan',
   vorlagen: 'paintBrush',
+  // Web's Studio tile wears the Sharepic glyph (`workplaceToolsConfig`, id `canvas`).
+  studio: 'imageSquare',
   'ki-bildgenerierung': 'magic',
+  sharepic: 'imageSquare',
   reel: 'videoCamera',
+  videoeditor: 'filmSlate',
+  // Reden eines Parteitags; web zeigt dasselbe Reel-Symbol.
+  parteitage: 'videoCamera',
+  wissen: 'book',
+  profilbild: 'userCircle',
+  sticker: 'sticker',
+  uebersetzer: 'translate',
+  newsletter: 'newspaper',
+  doku: 'bookOpen',
+  // Web's toolRegistry wears PiGlobe on „Sites“.
+  sites: 'globe',
+  // Not a tool: the „Weitere" tile that opens the rest (web's `navigation.tools`).
+  weitere: 'wrench',
 } as const satisfies Record<string, ToolIconKey>;
 
 export type ToolIconId = keyof typeof TOOL_ICON_KEYS;

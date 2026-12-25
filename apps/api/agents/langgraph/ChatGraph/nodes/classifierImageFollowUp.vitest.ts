@@ -1,6 +1,20 @@
 import { describe, it, expect, vi } from 'vitest';
 
-import { classifierNode } from './classifierNode.js';
+/**
+ * Der Klassifikator ruft das Modell über `executeProvider` — nicht mehr über
+ * einen `aiClient` im Zustand. Die Attrappe muss deshalb an dieser Tür stehen;
+ * eine im Zustand hinterlegte wäre eine, die nichts abfängt: der echte Provider
+ * würde versucht, am fehlenden API-Key scheitern und die Entscheidung in eine
+ * heuristische Stufe zurückfallen lassen — grün gemeldet, nichts geprüft.
+ *
+ * `keine` heisst bei jedem der kleinen Auflöser „ich entscheide hier nichts".
+ */
+const executeProvider = vi.fn(async (..._args: unknown[]) => ({ content: 'keine' }));
+vi.mock('../../../../services/ai/execution/index.js', () => ({
+  executeProvider: (...args: unknown[]) => executeProvider(...args),
+}));
+
+const { classifierNode } = await import('./classifierNode.js');
 
 import type { ChatGraphState, SearchIntent } from '../types.js';
 
@@ -35,23 +49,17 @@ const STUB_AGENT_CONFIG = {
   isSystemDefault: true,
 };
 
-function makeWorkerPool() {
-  return { processRequest: vi.fn(async () => ({ content: 'keine' })) };
-}
-
 function buildState(
   overrides: Partial<ChatGraphState> & {
     userMessage: string;
-    pool?: ReturnType<typeof makeWorkerPool>;
   }
 ): ChatGraphState {
-  const { userMessage, pool, ...rest } = overrides;
+  const { userMessage, ...rest } = overrides;
   return {
     messages: [{ role: 'user' as const, content: userMessage }],
     threadId: null,
     agentConfig: STUB_AGENT_CONFIG,
     enabledTools: { search: true, web: true, image: true, image_edit: true },
-    aiWorkerPool: pool ?? makeWorkerPool(),
     userLocale: 'de-DE',
     attachmentContext: null,
     imageAttachments: [],
@@ -88,12 +96,11 @@ describe('classifierNode — Bild-Folgeauftrag', () => {
     'Nochmal, aber abends',
     'bearbeite das Bild',
   ])('beansprucht "%s" als Bildbearbeitung, ohne das Modell zu fragen', async (text) => {
-    const pool = makeWorkerPool();
     const result = await classifierNode(
-      buildState({ userMessage: text, lastToolContext: afterImage, pool })
+      buildState({ userMessage: text, lastToolContext: afterImage, lastTurnEditables: ['image'] })
     );
     expect(result.intent).toBe('image_edit');
-    expect(pool.processRequest).not.toHaveBeenCalled();
+    expect(executeProvider).not.toHaveBeenCalled();
   });
 
   it('lässt einen NEUEN Bildauftrag durch, statt ihn als Bearbeitung zu nehmen', async () => {
@@ -101,7 +108,11 @@ describe('classifierNode — Bild-Folgeauftrag', () => {
     // unbestimmten Artikel. Ohne diesen Wächter würde FLUX das alte Bild
     // Richtung „ein neues Bild" bearbeiten, also Unsinn erzeugen.
     const result = await classifierNode(
-      buildState({ userMessage: 'Mach mir ein neues Bild', lastToolContext: afterImage })
+      buildState({
+        userMessage: 'Mach mir ein neues Bild',
+        lastToolContext: afterImage,
+        lastTurnEditables: ['image'],
+      })
     );
     expect(result.intent).not.toBe('image_edit');
   });
@@ -111,7 +122,11 @@ describe('classifierNode — Bild-Folgeauftrag', () => {
     // vor dem EINGEFÜGTEN Ding, nicht vor dem Bild. Ein weiter gefasster
     // Wächter hätte genau diese Formulierung mitgenommen.
     const result = await classifierNode(
-      buildState({ userMessage: 'Setz eine Sonnenblume ins Bild', lastToolContext: afterImage })
+      buildState({
+        userMessage: 'Setz eine Sonnenblume ins Bild',
+        lastToolContext: afterImage,
+        lastTurnEditables: ['image'],
+      })
     );
     expect(result.intent).toBe('image_edit');
   });
@@ -123,7 +138,7 @@ describe('classifierNode — Bild-Folgeauftrag', () => {
       // Artefakt. „Poster" bestand die Prüfung vorher nur durch Zufall — das
       // Neu-Würfel-Muster sucht „mach das …er", und Poster endet auf -er.
       const result = await classifierNode(
-        buildState({ userMessage: text, lastToolContext: afterImage })
+        buildState({ userMessage: text, lastToolContext: afterImage, lastTurnEditables: ['image'] })
       );
       expect(result.intent).toBe('image_edit');
     }
@@ -144,7 +159,26 @@ describe('classifierNode — Bild-Folgeauftrag', () => {
     ['Ändere das Bild nicht, sag mir nur was drauf ist', 'ausdrückliches Verbot'],
   ])('lässt "%s" in Ruhe (%s)', async (text) => {
     const result = await classifierNode(
-      buildState({ userMessage: text, lastToolContext: afterImage })
+      buildState({ userMessage: text, lastToolContext: afterImage, lastTurnEditables: ['image'] })
+    );
+    expect(result.intent).not.toBe('image_edit');
+  });
+
+  it.each([
+    // Live 06.11.2026: das Bild ging an FLUX zurück, Gemma schrieb einen
+    // erfundenen dalle-Aufruf als Antwort, und „als sharepic" danach fand kein
+    // Sharepic-Werkzeug. Das Nomen gibt das Sharepic frei; das erzeugte Bild
+    // kommt über `takesThreadImage` als eigenes Foto mit.
+    'nimm dieses bild und pack es in ein veranstaltungssharepic zum thema wolke, musterdaten',
+    'Mach aus dem Bild ein Sharepic',
+    'als sharepic',
+    // Live-Test 06.11.2026: alle drei wurden ein von FLUX gemaltes „Plakat".
+    'schreib ein kurzes dokument über blühwiesen und füge das bild ein',
+    'mach eine präsentation mit 3 folien über blühwiesen und verwende das bild',
+    'erstelle ein PDF mit dem Bild',
+  ])('überlässt "%s" dem Weg des genannten Artefakts', async (text) => {
+    const result = await classifierNode(
+      buildState({ userMessage: text, lastToolContext: afterImage, lastTurnEditables: ['image'] })
     );
     expect(result.intent).not.toBe('image_edit');
   });
@@ -166,10 +200,46 @@ describe('classifierNode — Bild-Folgeauftrag', () => {
     const result = await classifierNode(
       buildState({
         userMessage: 'Mach den Hintergrund dunkler',
-        imageAttachments: [{ mimeType: 'image/png', data: 'x' }],
+        imageAttachments: [{ name: 'bild.png', type: 'image/png', data: 'x' }],
         lastToolContext: afterImage,
+        lastTurnEditables: ['image'],
       })
     );
     expect(result.reasoning).not.toContain('lastToolContext(image)');
+  });
+});
+
+describe('classifierNode — Erstell-Auftrag über einem Bild-Anhang', () => {
+  const image = [{ name: 'foto.jpg', type: 'image/jpeg', data: 'x' }];
+
+  it('„Erstelle mir ein Sharepic …" mit Foto ist ein Sharepic-Turn, kein Vision-Text', async () => {
+    const result = await classifierNode(
+      buildState({
+        userMessage:
+          'Erstelle mir ein lustiges Sharepic für eine Informationsveranstaltung. Auf dem Bild soll ich auf einer grünen Wolke surfen',
+        imageAttachments: image,
+      })
+    );
+    expect(result.intent).toBe('sharepic');
+  });
+
+  it('eine Frage zum Bild bleibt produktion', async () => {
+    const result = await classifierNode(
+      buildState({ userMessage: 'Was ist auf dem Bild?', imageAttachments: image })
+    );
+    expect(result.intent).toBe('produktion');
+  });
+
+  it('„Mach daraus eine Präsentation" liest sich wie beim Datei-Anhang', async () => {
+    const withFile = await classifierNode(
+      buildState({
+        userMessage: 'Mach daraus eine Präsentation',
+        attachmentContext: 'Inhalt der hochgeladenen Datei...',
+      })
+    );
+    const result = await classifierNode(
+      buildState({ userMessage: 'Mach daraus eine Präsentation', imageAttachments: image })
+    );
+    expect(result.intent).toBe(withFile.intent);
   });
 });

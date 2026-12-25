@@ -34,6 +34,8 @@ export interface ExtractionResult {
     processingTimeMs?: number | undefined;
     method?: string | undefined;
   };
+  /** 1-basiert; nur mit `pageMarkers` und nur aus pdfjs — siehe `tableDetection.ts`. */
+  tablePages?: number[];
 }
 
 export interface DocumentExtractionResult extends ExtractionResult {
@@ -47,6 +49,7 @@ export interface PageExtractionResult {
   success: boolean;
   text: string;
   error?: string | undefined;
+  hasTable?: boolean;
 }
 
 export interface PDFInfo {
@@ -56,20 +59,6 @@ export interface PDFInfo {
 export interface EmbeddingGenerationResult {
   chunksProcessed: number;
   embeddings: number;
-}
-
-export interface MistralOCRResponse {
-  pages?: Array<{
-    markdown?: string | undefined;
-    text?: string | undefined;
-  }>;
-  confidence?: number | undefined;
-}
-
-export interface MistralFileUploadResult {
-  id?: string | undefined;
-  file?: { id?: string };
-  data?: { id?: string };
 }
 
 export interface ProcessingMetadata {

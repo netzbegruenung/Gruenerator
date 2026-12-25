@@ -10,13 +10,17 @@ import type {
   SearchImage,
   StreamMetadata,
 } from '../hooks/useChatGraphStream';
+import type { ElicitationCard } from '../lib/mcpElicitation';
 import type { Citation as RawCitation, Source, LinkConfig } from '../runtime/NotebookModelAdapter';
-import type { ActiveArtifact } from '../stores/artifactLiveStore';
+import type { CodeArtifact } from '../stores/artifactLiveStore';
 import type {
   ConfirmActionType,
   DocumentCreatedEvent,
+  NotebookSourceTier,
   SocialPostPayload,
   BahnPayload,
+  SharepicVorlagenSuggestions,
+  BrowserSessionMeta,
 } from '@gruenerator/contracts';
 
 // Wire enum lives in @gruenerator/contracts (chatStreamEvents); the
@@ -34,26 +38,18 @@ export interface ConfirmActionData {
   confirmLabel: string;
   cancelLabel: string;
   threadId: string;
+  /**
+   * Serverseitig persistierter Entscheidungsstand (#6838) — nur auf der
+   * Reload-Hälfte gesetzt (aus `chat_messages.tool_results.confirmActions`),
+   * nie auf der Live-SSE-Karte. Der Session-Store hat Vorrang, solange er
+   * einen Eintrag kennt; danach rendert die Karte aus diesem Feld.
+   */
+  status?: 'open' | 'confirmed' | 'rejected' | 'expired';
+  /** Ergebnis-Link einer bestätigten Karte (Reload-Hälfte, #6838). */
+  resultUrl?: string | null;
 }
 
 export type DocumentCreatedData = DocumentCreatedEvent;
-
-/** A chat-uploaded video being auto-transcribed (ReelProcessingCard). */
-export interface ReelProcessingData {
-  uploadId: string;
-  filename: string;
-}
-
-/** Reel project picker payload (ReelPickerCard). */
-export interface ReelPickerData {
-  projects: Array<{
-    projectId: string;
-    title: string;
-    updatedAt: string;
-    thumbnailUrl: string | null;
-    hasSubtitles: boolean;
-  }>;
-}
 
 export type ChatMessageMetadata = {
   progress?: ChatProgress;
@@ -71,24 +67,41 @@ export type ChatMessageMetadata = {
    * snippet.
    */
   searchImages?: SearchImage[];
+  /** Sharepic-Vorlagen picked for the post (`vorlagen_vorschlagen`), shown as a gallery. */
+  vorlagenSuggestions?: SharepicVorlagenSuggestions;
   generatedImage?: GeneratedImage;
   sharepicData?: SharepicData;
   /** Text half of the EXPERIMENTAL combined social post (SocialPostCard). */
   socialPostData?: SocialPostPayload;
   chartData?: ChartData;
-  artifactData?: ActiveArtifact;
+  artifactData?: CodeArtifact;
   computeData?: ComputeData;
+  /** `website_erkunden`: live/persisted browser session (asset URLs, no base64). */
+  browserSession?: BrowserSessionMeta;
   bahnData?: BahnPayload;
   streamMetadata?: StreamMetadata;
   threadId?: string;
   followUpSuggestions?: string[];
-  confirmAction?: ConfirmActionData;
+  /** All confirm cards of the answer, in arrival order (one per actionId). */
+  confirmActions?: ConfirmActionData[];
+  /** Questions of connected servers in this answer, open or settled. Not persisted. */
+  elicitations?: ElicitationCard[];
   createdDocument?: DocumentCreatedData;
-  reelProcessing?: ReelProcessingData;
-  reelPicker?: ReelPickerData;
   /** Turn was interrupted mid-stream (row still status='streaming' on reload);
    *  the partial text renders normally plus a subtle marker. */
   interrupted?: boolean;
+  /** Wall time of the turn in ms — live from the stream, after a reload from the
+   *  finalized row. Drives `selectRunActivity`; absent on older turns. */
+  turnDurationMs?: number;
+  /**
+   * Das Notebook hat zur Frage wenig Passendes gefunden (`evidence_weak`).
+   * Trägt den SERVER-Text, keinen booleschen Schalter: der Satz lebt in
+   * `CHAT_WARNINGS.evidence_weak.message` und soll genau eine Quelle behalten.
+   *
+   * Bewusst NICHT in PASSTHROUGH_METADATA_FIELDS — der Hinweis ist
+   * zugscheibenlokal, siehe threadMessageConversion.ts.
+   */
+  evidenceWeak?: string;
   // Notebook specific
   rawCitations?: RawCitation[];
   sources?: Source[];
@@ -97,5 +110,7 @@ export type ChatMessageMetadata = {
   answerText?: string;
   linkConfig?: LinkConfig;
   sourcesByCollection?: Record<string, unknown>;
+  /** Set when the turn ran with `documents-first`; live answers only, not persisted. */
+  sourceTier?: NotebookSourceTier;
   [key: string]: unknown;
 };

@@ -12,6 +12,7 @@
 import {
   type MonitorArticle,
   type MonitorKeywordEntry,
+  type MonitorLand,
   type MonitorLocale,
   type NounCount,
   type SocialTrend,
@@ -43,7 +44,12 @@ export const monitorSnapshots = pgTable('monitor_snapshots', {
   // Legacy blob, superseded by the normalized monitor_articles table.
   articles: jsonb('articles').$type<unknown[]>().notNull().default([]),
   keywords: jsonb('keywords').$type<MonitorKeywordEntry[]>().default([]),
+  // German list only. Superseded by social_trends_by_locale; still written so
+  // rows stay readable for anything reading the old column.
   social_trends: jsonb('social_trends').$type<SocialTrend[]>().default([]),
+  social_trends_by_locale: jsonb('social_trends_by_locale')
+    .$type<Partial<Record<MonitorLocale, SocialTrend[]>>>()
+    .default({}),
 });
 export type MonitorSnapshotRow = InferSelectModel<typeof monitorSnapshots>;
 
@@ -63,6 +69,8 @@ export const monitorArticles = pgTable(
     first_seen_at: timestamp('first_seen_at', { withTimezone: true, mode: 'string' }).defaultNow(),
     last_seen_at: timestamp('last_seen_at', { withTimezone: true, mode: 'string' }).defaultNow(),
     top_nouns: jsonb('top_nouns').$type<NounCount[]>().default([]),
+    // Bundesländer the article belongs to (services/monitor/laender.ts). GIN-indexed in the migration.
+    lands: text('lands').array().$type<MonitorLand[]>().notNull().default([]),
   },
   (t) => [
     index('idx_monitor_articles_seen').on(t.last_seen_at),

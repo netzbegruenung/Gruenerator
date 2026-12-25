@@ -7,20 +7,6 @@
  * No negative prompts - describe what you want, not what you don't want
  */
 
-export interface BrandColors {
-  TANNE: string;
-  KLEE: string;
-  SAND: string;
-  WHITE: string;
-}
-
-export const BRAND_COLORS: BrandColors = {
-  TANNE: '#005538',
-  KLEE: '#008939',
-  SAND: '#F5F1E9',
-  WHITE: '#FFFFFF',
-};
-
 export interface AspectRatioConfig {
   ratio: string;
   width: number;
@@ -57,6 +43,8 @@ export interface VariantConfig {
   defaultAction: string;
   isPhoto?: boolean;
   isPixel?: boolean;
+  /** Overrides the brand palette of the illustration branch. */
+  colorPalette?: string[];
 }
 
 export type VariantKey =
@@ -141,8 +129,12 @@ export const VARIANTS: Record<VariantKey, VariantConfig> = {
 
   'illustration-pure': {
     name: 'Illustration (Pure)',
+    // FLUX 3 renders style words literally: "watercolor" became paper and
+    // washes, and the brand palette became the ONLY palette — beige-green
+    // and washed out. This wording reproduces the warm FLUX.2 look (02.10.2026).
     style:
-      'soft painterly illustration with gentle textures, warm atmospheric tones, subtle watercolor quality, soft diffused lighting',
+      'warm hand-painted digital illustration with soft painterly brushwork, rich natural colors, golden afternoon sunlight with soft glow, gentle storybook atmosphere',
+    colorPalette: ['lush greens with warm golden and cream accents'],
     aspectRatio: 'instagram',
     defaultAction: 'depicted in a warm inviting scene',
   },
@@ -223,7 +215,7 @@ export function buildIllustrationPrompt(
     action: action || config.defaultAction,
     style: `${config.style}, soft diffused lighting`,
     ...(config.composition ? { composition: config.composition } : {}),
-    color_palette: ['muted forest green', 'soft sage green', 'warm cream'],
+    color_palette: config.colorPalette ?? ['muted forest green', 'soft sage green', 'warm cream'],
     rendering: 'Pure visual illustration. Wordless artistic scene. Soft edges, gentle atmosphere.',
   };
 }
@@ -288,37 +280,4 @@ export function buildFluxPrompt(options: BuildFluxPromptOptions): BuildFluxPromp
       ratio: aspectConfig.ratio,
     },
   };
-}
-
-export interface VariantInfo {
-  id: string;
-  name: string;
-  aspectRatio: string;
-  dimensions: string;
-  useCase: string;
-}
-
-/**
- * Get available variants with their configurations
- */
-export function getVariants(): VariantInfo[] {
-  return Object.keys(VARIANTS).map((key) => {
-    const variantKey = key as VariantKey;
-    const config = VARIANTS[variantKey];
-    const aspect = ASPECT_RATIOS[config.aspectRatio];
-    return {
-      id: key,
-      name: config.name,
-      aspectRatio: aspect.ratio,
-      dimensions: `${aspect.width}x${aspect.height}`,
-      useCase: aspect.useCase,
-    };
-  });
-}
-
-/**
- * Get aspect ratio configurations
- */
-export function getAspectRatios(): Record<AspectRatioKey, AspectRatioConfig> {
-  return ASPECT_RATIOS;
 }

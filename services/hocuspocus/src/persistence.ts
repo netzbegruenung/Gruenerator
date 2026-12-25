@@ -6,14 +6,17 @@ import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/sha
 import * as Y from 'yjs';
 
 import { blockNoteXmlToHtml } from './blockNoteXmlToHtml.js';
+import { countCanvasPages } from './canvasPageCount.js';
 import {
   boardPreview,
   detectPreviewKind,
+  videoPosterShareToken,
   presentationPreviewHtml,
   sheetPreviewHtml,
   type BoardPreview,
 } from './contentPreviews.js';
 import { createLogger } from './logger.js';
+import { persistenceKey } from './siteRooms.js';
 import { TEMPLATE_CONTENT } from './templateContent.js';
 
 import type { DbQueryFn } from './types.js';
@@ -100,7 +103,8 @@ export class PostgresPersistence {
    * the template and the next store would overwrite the (still recoverable)
    * real bytes in Postgres. Returns null only for genuinely new documents.
    */
-  async loadDocument(documentId: string): Promise<Uint8Array | null> {
+  async loadDocument(room: string): Promise<Uint8Array | null> {
+    const documentId = persistenceKey(room);
     const ydoc = new Y.Doc();
 
     // Walk snapshots newest-first until one decompresses and applies cleanly.
@@ -199,6 +203,18 @@ export class PostgresPersistence {
     return null;
   }
 
+  /** Whether any Yjs row exists for the room, readable or not. */
+  async hasStoredState(room: string): Promise<boolean> {
+    const rows = await this.db(
+      `SELECT 1 FROM yjs_document_updates WHERE document_id = $1
+       UNION ALL
+       SELECT 1 FROM yjs_document_snapshots WHERE document_id = $1
+       LIMIT 1`,
+      [persistenceKey(room)]
+    );
+    return rows.length > 0;
+  }
+
   async initializeWithTemplate(documentId: string, ydoc: Y.Doc): Promise<void> {
     try {
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
@@ -256,7 +272,8 @@ export class PostgresPersistence {
     }
   }
 
-  async storeDocument(documentId: string, state: Uint8Array): Promise<void> {
+  async storeDocument(room: string, state: Uint8Array): Promise<void> {
+    const documentId = persistenceKey(room);
     try {
       const compressed = await gzipAsync(state);
 
@@ -346,6 +363,20 @@ export class PostgresPersistence {
           `[Cleanup] Deleted ${result.length} auto-snapshots older than ${this.SNAPSHOT_RETENTION_DAYS} days`
         );
       }
+      // The pre-0.56 safety copy keeps the same retention as its source
+      // (migration zz_20261029_yjs_backup_pre_blocknote_056.sql). to_regclass
+      // keeps this a no-op where the copy was never made or is already dropped.
+      await this.db(
+        `DO $$ BEGIN
+           IF to_regclass('yjs_document_snapshots_backup_bn056') IS NOT NULL THEN
+             DELETE FROM yjs_document_snapshots_backup_bn056
+             WHERE is_auto_save = true
+               AND label IS NULL
+               AND created_at < CURRENT_TIMESTAMP - interval '${this.SNAPSHOT_RETENTION_DAYS} days';
+           END IF;
+         END $$`,
+        []
+      );
     } catch (error) {
       const err = error instanceof Error ? error : new Error(String(error));
       log.error(`[Cleanup] Error cleaning old snapshots: ${err.message}`);
@@ -364,9 +395,32 @@ export class PostgresPersistence {
     }
   }
 
+  /** Pages live in the Y.Doc; keep the `canvas_documents.page_count` mirror in step. */
+  async updateCanvasPageCount(documentId: string, ydoc: Y.Doc): Promise<void> {
+    const pageCount = countCanvasPages(ydoc);
+    if (pageCount === null) return;
+    try {
+      await this.db(
+        `UPDATE canvas_documents
+         SET page_count = $2
+         WHERE document_id = $1
+           AND page_count IS DISTINCT FROM $2`,
+        [documentId, pageCount]
+      );
+    } catch (error) {
+      log.debug(`[PageCount] Failed to update page_count for ${documentId}: ${error}`);
+    }
+  }
+
   async updateContentPreview(documentId: string, ydoc: Y.Doc): Promise<void> {
     try {
       const kind = detectPreviewKind(ydoc);
+      // PDF-Editor docs hold no prose; their `content` stays untouched.
+      if (kind === 'site' || kind === 'pdf') return;
+      if (kind === 'video') {
+        await this.storeVideoPreview(documentId, ydoc);
+        return;
+      }
 
       if (kind !== 'blocknote') {
         await this.storeTypedPreview(documentId, ydoc, kind);
@@ -400,12 +454,17 @@ export class PostgresPersistence {
 
         const autoTitle = extractAutoTitle(preview);
         if (autoTitle) {
+          // Same subtype scope as the preview write above: the Y.Doc shape alone
+          // does not prove this row is a doc, and a board created from the
+          // Redaktionsplan template carries the default title "Neuer Redaktionsplan".
           const result = await this.db(
             `UPDATE collaborative_documents
              SET title = $2
-             WHERE id = $1 AND title = ANY($3::text[])
+             WHERE id = $1
+               AND title = ANY($3::text[])
+               AND document_subtype = ANY($4::text[])
              RETURNING id`,
-            [documentId, autoTitle, [...DEFAULT_TITLES]]
+            [documentId, autoTitle, [...DEFAULT_TITLES], DOC_SUBTYPES_PARAM]
           );
           if (result.length > 0) {
             log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);
@@ -441,6 +500,25 @@ export class PostgresPersistence {
       [documentId, preview, kind]
     );
     log.debug(`[Preview] Updated ${kind} preview for ${documentId} (${preview.length} chars)`);
+    return preview;
+  }
+
+  /**
+   * Video projects keep `{ posterShareToken }` JSON in `content`: the share
+   * token of the clip the project opens on, whose poster the Studio shows as
+   * the project's tile (`listMediathek`). Nothing else reads that column for
+   * subtype `video`.
+   */
+  private async storeVideoPreview(documentId: string, ydoc: Y.Doc): Promise<string> {
+    const preview = JSON.stringify({ posterShareToken: videoPosterShareToken(ydoc) });
+    await this.db(
+      `UPDATE collaborative_documents
+       SET content = $2
+       WHERE id = $1
+         AND document_subtype = 'video'
+         AND content IS DISTINCT FROM $2`,
+      [documentId, preview]
+    );
     return preview;
   }
 
@@ -487,6 +565,8 @@ export class PostgresPersistence {
       Y.applyUpdate(ydoc, state);
 
       const kind = detectPreviewKind(ydoc);
+      if (kind === 'site' || kind === 'pdf') return null;
+      if (kind === 'video') return await this.storeVideoPreview(documentId, ydoc);
       if (kind !== 'blocknote') {
         return await this.storeTypedPreview(documentId, ydoc, kind);
       }

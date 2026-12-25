@@ -27,6 +27,8 @@ import {
   escapeMarkdownCell,
   isSheetMutationEntry,
   uncoveredEntries,
+  type CreationOrigin,
+  type PendingSheetOps,
   type SnapshotVector,
 } from '@gruenerator/contracts';
 import * as Y from 'yjs';
@@ -204,19 +206,21 @@ export function buildWorkbookSnapshot(documentId: string, structure: SheetStruct
  */
 export async function createSheetDocument(
   structure: SheetStructure,
-  userId: string
+  userId: string,
+  createdVia: CreationOrigin
 ): Promise<{ id: string; title: string }> {
   const db = getPostgresInstance();
   const result = await db.query(
     `INSERT INTO collaborative_documents
-      (title, created_by, last_edited_by, document_subtype, permissions, is_public)
-     VALUES ($1, $2, $2, $3, $4, false)
+      (title, created_by, last_edited_by, document_subtype, permissions, is_public, created_via)
+     VALUES ($1, $2, $2, $3, $4, false, $5)
      RETURNING id, title`,
     [
       structure.title,
       userId,
       SHEETS_SUBTYPE,
       JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
+      createdVia,
     ]
   );
   const id = result[0].id as string;
@@ -253,8 +257,18 @@ export interface LoadedSheetState {
   workbook: {
     name?: string;
     sheetOrder?: string[];
-    sheets?: Record<string, { name?: string; cellData?: Record<string, Record<string, CellData>> }>;
+    sheets?: Record<
+      string,
+      {
+        name?: string;
+        rowCount?: number;
+        columnCount?: number;
+        cellData?: Record<string, Record<string, CellData>>;
+      }
+    >;
   } | null;
+  /** Summaries of queued chat edits no editor has applied yet. */
+  pending?: string[];
 }
 
 function readSnapshotVector(yMeta: Y.Map<unknown>): SnapshotVector {
@@ -326,6 +340,7 @@ export async function loadSheetState(
      AND (created_by = $3::uuid OR permissions ? $3::text
           OR id::text IN (SELECT gcs.content_id FROM group_content_shares gcs
                     INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id = $3::uuid AND gm.is_active = TRUE
+                    INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
                     WHERE gcs.content_type = 'collaborative_documents'))`,
     [sheetId, SHEETS_SUBTYPE, userId]
   );
@@ -395,7 +410,11 @@ export async function loadSheetState(
       );
     }
   }
-  return { id: sheetId, title, workbook };
+  const pending = ydoc
+    .getArray<PendingSheetOps>(SHEET_YDOC_KEYS.pendingOps)
+    .toArray()
+    .map((b) => b.summary || `${b.operations.length} Änderung(en)`);
+  return { id: sheetId, title, workbook, ...(pending.length > 0 && { pending }) };
 }
 
 const MAX_CONTEXT_ROWS = 50;
@@ -404,6 +423,11 @@ const MAX_CONTEXT_COLS = 20;
 /** Render a loaded sheet as markdown tables for LLM context injection. */
 export function formatSheetAsContext(state: LoadedSheetState): string {
   const lines: string[] = [`### Tabelle: ${state.title}`];
+  if (state.pending?.length) {
+    lines.push(
+      `Noch nicht angewendet (erscheinen beim nächsten Öffnen der Tabelle): ${state.pending.join('; ')}`
+    );
+  }
   const wb = state.workbook;
   if (!wb?.sheets || !wb.sheetOrder?.length) {
     lines.push('(Noch keine Inhalte)');

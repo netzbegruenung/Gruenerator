@@ -5,6 +5,13 @@
 
 import * as crypto from 'crypto';
 
+import {
+  type ModerationState,
+  moderationStateSchema,
+  type NotebookSourcePriority,
+  notebookSourcePrioritySchema,
+  type WordpressSiteRef,
+} from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 import { v4 as uuidv4 } from 'uuid';
 
@@ -12,10 +19,11 @@ import { getSystemCollectionConfig } from '../../config/systemCollectionsConfig.
 import { triggerPendingDocProcessing } from '../../services/document-services/DocumentProcessingService/index.js';
 import { mistralEmbeddingService } from '../../services/mistral/index.js';
 import { createLogger } from '../../utils/logger.js';
+import { reportBackgroundError } from '../../utils/reportBackgroundError.js';
 
 import { getPostgresInstance } from './PostgresService.js';
 import { type QdrantService, getQdrantInstance } from './QdrantService/index.js';
-import { QdrantOperations } from './QdrantService/operations/index.js';
+import { type QdrantOperations } from './QdrantService/operations/index.js';
 
 import type { QdrantFilter } from './QdrantService/types.js';
 
@@ -31,6 +39,14 @@ type PublicOwnership = 'owner' | 'public_data';
 const NOTEBOOK_SEARCH_PAGE_SIZE = 200;
 const NOTEBOOK_SEARCH_MAX_PAGES = 10;
 
+/**
+ * Paging for the bulk notebook↔document join. 20 × 1000 links is far above
+ * anything the public listing holds today; the cap only exists so a runaway
+ * scroll cannot spin forever, and hitting it is logged as an error.
+ */
+const COLLECTION_LINK_PAGE_SIZE = 1000;
+const COLLECTION_LINK_MAX_PAGES = 20;
+
 export type NotebookShareMode = 'private' | 'groups' | 'authenticated';
 export type NotebookEditPolicy = 'owner_only' | 'group_admins' | 'all_members';
 export type NotebookAudience = 'de-DE' | 'de-AT';
@@ -42,6 +58,12 @@ const NOTEBOOK_EDIT_POLICIES: readonly NotebookEditPolicy[] = [
   'all_members',
 ];
 const NOTEBOOK_AUDIENCES: readonly NotebookAudience[] = ['de-DE', 'de-AT'];
+
+/** A point without the field predates moderation and was never reported away. */
+function normalizeModeration(raw: unknown): ModerationState {
+  const parsed = moderationStateSchema.safeParse(raw);
+  return parsed.success ? parsed.data : 'ok';
+}
 
 function normalizeShareMode(raw: unknown): NotebookShareMode {
   return NOTEBOOK_SHARE_MODES.includes(raw as NotebookShareMode)
@@ -100,6 +122,8 @@ interface NotebookCollectionData {
    * mints a fresh suffix.
    */
   slug_suffix?: string | null;
+  /** Set by the content reports (Marktplatz); `hidden`/`removed` drop it from public listings. */
+  moderation?: ModerationState;
 }
 
 interface NotebookCollection {
@@ -124,13 +148,29 @@ interface NotebookCollection {
   edit_policy: NotebookEditPolicy;
   audience: NotebookAudience;
   slug_suffix: string | null;
+  moderation: ModerationState;
   notebook_collection_documents?: CollectionDocument[];
 }
+
+type TrashedNotebook = NotebookCollection & { deleted_at: string };
 
 interface CollectionDocument {
   document_id: string;
   added_at: string;
   added_by: string | null;
+  /** Stufe dieser Datei in diesem Notebook; `null` = normal. */
+  priority: NotebookSourcePriority | null;
+}
+
+/** Liest einen Verknüpfungspunkt; eine unbekannte Stufe gilt als normal. */
+function linkFromPayload(payload: Record<string, unknown>): CollectionDocument {
+  const parsed = notebookSourcePrioritySchema.safeParse(payload.priority);
+  return {
+    document_id: payload.document_id as string,
+    added_at: payload.added_at as string,
+    added_by: payload.added_by as string | null,
+    priority: parsed.success && parsed.data !== 'normal' ? parsed.data : null,
+  };
 }
 
 interface PublicAccessData {
@@ -142,13 +182,6 @@ interface PublicAccessData {
   is_active: boolean;
   view_count: number;
   last_accessed_at: string | null;
-}
-
-interface UsageLogMetadata {
-  ip_address?: string | null;
-  user_agent?: string | null;
-  apiKeyId?: string | null;
-  landesverband?: string | null;
 }
 
 interface BulkDeleteResult {
@@ -176,26 +209,51 @@ interface ScrollPoint {
 // NotebookQdrantHelper Class
 // =============================================================================
 
+/**
+ * Hide trashed notebooks: a trashed collection point carries `deleted_at`
+ * (ISO string), a live one has no such field. Every reader of
+ * `notebook_collections` wraps its filter in this, except the Papierkorb's own
+ * list, lookup and purge (`notebookTrash.vitest.ts` checks the source).
+ */
+function liveOnly(filter: QdrantFilter): QdrantFilter {
+  return { ...filter, must: [...(filter.must ?? []), { is_empty: { key: 'deleted_at' } }] };
+}
+
+export type NotebookTrashResult = 'ok' | 'not_found' | 'forbidden';
+
+/**
+ * Notebooks live in Qdrant, where no trigger sees them — the one create path
+ * that feeds `platform_creation_daily` from the app. A failing tally is logged,
+ * never thrown: the notebook is already stored.
+ */
+async function countNotebookCreation(userId: string): Promise<void> {
+  try {
+    await getPostgresInstance().query("SELECT count_platform_creation('notebooks', '', $1)", [
+      userId,
+    ]);
+  } catch (error) {
+    logger.warn(`platform_creation_daily (notebooks): ${(error as Error).message}`);
+  }
+}
+
 class NotebookQdrantHelper {
   private qdrant: QdrantService;
-  private qdrantOps: QdrantOperations | null;
-  private initialized: boolean;
 
   constructor() {
     this.qdrant = getQdrantInstance();
-    this.qdrantOps = null;
-    this.initialized = false;
+  }
+
+  /** Je Zugriff gelesen: nach einem gescheiterten init() ist `operations` noch null. */
+  private get qdrantOps(): QdrantOperations | null {
+    return this.qdrant.operations;
   }
 
   /**
-   * Ensure service is initialized
+   * Ensure service is initialized. init() kehrt sofort zurück, sobald Qdrant
+   * verbunden ist, und versucht es nach einem Fehlschlag gedrosselt erneut.
    */
   async ensureInitialized(): Promise<void> {
-    if (!this.initialized) {
-      await this.qdrant.init();
-      this.qdrantOps = new QdrantOperations(this.qdrant.client!);
-      this.initialized = true;
-    }
+    await this.qdrant.init();
   }
 
   /**
@@ -231,7 +289,7 @@ class NotebookQdrantHelper {
    */
   async storeNotebookCollection(
     collectionData: NotebookCollectionData
-  ): Promise<{ success: boolean; collection_id: string }> {
+  ): Promise<{ success: boolean; collection_id: string; slug_suffix: string }> {
     await this.ensureInitialized();
 
     try {
@@ -273,13 +331,23 @@ class NotebookQdrantHelper {
           edit_policy: normalizeEditPolicy(collectionData.edit_policy),
           audience: normalizeAudience(collectionData.audience),
           slug_suffix: slugSuffix,
+          // The whole payload is rewritten on every update (rename included);
+          // dropping the field here would quietly undo a removal.
+          moderation: normalizeModeration(collectionData.moderation),
         },
       };
 
       await this.qdrantOps!.batchUpsert(this.qdrant.collections.notebook_collections, [point]);
 
+      // Creates arrive without an id; updates and the system collection carry one.
+      if (!collectionData.id) await countNotebookCreation(collectionData.user_id);
+
       logger.info(`Stored Notebook collection: ${collectionId}`);
-      return { success: true, collection_id: collectionId };
+      // The suffix is minted here, so it has to travel back out: the create
+      // handler builds its response from the caller's data, which never had it,
+      // and the frontend fell back to the raw UUID for every freshly created
+      // notebook — the pretty URL was unreachable until the next page load.
+      return { success: true, collection_id: collectionId, slug_suffix: slugSuffix };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       logger.error(`Error storing Notebook collection: ${message}`);
@@ -335,10 +403,12 @@ class NotebookQdrantHelper {
       // the existing semantic embedding intact. A batchUpsert here would
       // require re-supplying the vector and silently overwrite each
       // notebook's embedding with zeros.
-      await this.qdrantOps!.client.setPayload(this.qdrant.collections.notebook_collections, {
-        payload: { slug_suffix: fresh },
-        points: [point.id],
-      });
+      await this.qdrant
+        .writeClient(this.qdrant.collections.notebook_collections)
+        .setPayload(this.qdrant.collections.notebook_collections, {
+          payload: { slug_suffix: fresh },
+          points: [point.id],
+        });
       updated++;
 
       if (updated > 0 && updated % 50 === 0) {
@@ -397,15 +467,52 @@ class NotebookQdrantHelper {
       if (typeof collectionId !== 'string' || !sharedIds.has(collectionId)) continue;
       if (normalizeShareMode(point.payload.share_mode) !== 'private') continue;
 
-      await this.qdrantOps!.client.setPayload(this.qdrant.collections.notebook_collections, {
-        payload: { share_mode: 'groups' },
-        points: [point.id],
-      });
+      await this.qdrant
+        .writeClient(this.qdrant.collections.notebook_collections)
+        .setPayload(this.qdrant.collections.notebook_collections, {
+          payload: { share_mode: 'groups' },
+          points: [point.id],
+        });
       updated++;
     }
 
     logger.info(`[backfillGroupShareModes] Done. scanned=${scanned} updated=${updated}`);
     return { scanned, updated };
+  }
+
+  /**
+   * Ids of `share_mode='private'` notebooks that still have
+   * `group_content_shares` rows — the input of the one-shot cleanup in
+   * `backfillNotebookGroupShareMode` (#5851). share_mode lives in Qdrant, so
+   * that cleanup cannot be plain SQL. Sees trashed points too: a trashed
+   * private notebook's rows are as dead. Rows whose notebook no longer exists
+   * in Qdrant are not returned.
+   */
+  async listPrivateNotebookIdsWithGroupShares(): Promise<string[]> {
+    await this.ensureInitialized();
+
+    const postgres = getPostgresInstance();
+    const shareRows = (await postgres.query(
+      `SELECT DISTINCT content_id FROM group_content_shares
+         WHERE content_type = 'notebook_collections'`
+    )) as Array<{ content_id: string }>;
+    const sharedIds = new Set(shareRows.map((r) => r.content_id));
+    if (sharedIds.size === 0) return [];
+
+    const allResults = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collections,
+      {},
+      { limit: 100_000, withPayload: true }
+    );
+
+    const privateIds: string[] = [];
+    for (const point of allResults) {
+      const collectionId = point.payload.collection_id;
+      if (typeof collectionId !== 'string' || !sharedIds.has(collectionId)) continue;
+      if (normalizeShareMode(point.payload.share_mode) !== 'private') continue;
+      privateIds.push(collectionId);
+    }
+    return privateIds;
   }
 
   /**
@@ -456,10 +563,12 @@ class NotebookQdrantHelper {
 
     for (const target of targets) {
       const newAudience: NotebookAudience = localeByUser.get(target.userId) ?? 'de-DE';
-      await this.qdrantOps!.client.setPayload(this.qdrant.collections.notebook_collections, {
-        payload: { audience: newAudience },
-        points: [target.id],
-      });
+      await this.qdrant
+        .writeClient(this.qdrant.collections.notebook_collections)
+        .setPayload(this.qdrant.collections.notebook_collections, {
+          payload: { audience: newAudience },
+          points: [target.id],
+        });
       updated++;
       if (updated > 0 && updated % 50 === 0) {
         logger.info(`[backfillAudience] Progress: ${updated} rows updated`);
@@ -485,7 +594,7 @@ class NotebookQdrantHelper {
 
       const results = await this.qdrantOps!.scrollDocuments(
         this.qdrant.collections.notebook_collections,
-        filter,
+        liveOnly(filter),
         { limit: 1, withPayload: true }
       );
 
@@ -499,9 +608,13 @@ class NotebookQdrantHelper {
   }
 
   /**
-   * Get Notebook collection by ID
+   * Get Notebook collection by ID. A trashed notebook reads as null unless
+   * `includeTrashed` (Papierkorb lookup and restore only).
    */
-  async getNotebookCollection(collectionId: string): Promise<NotebookCollection | null> {
+  async getNotebookCollection(
+    collectionId: string,
+    { includeTrashed = false }: { includeTrashed?: boolean } = {}
+  ): Promise<NotebookCollection | null> {
     await this.ensureInitialized();
 
     try {
@@ -511,7 +624,7 @@ class NotebookQdrantHelper {
 
       const results = await this.qdrantOps!.scrollDocuments(
         this.qdrant.collections.notebook_collections,
-        filter,
+        includeTrashed ? filter : liveOnly(filter),
         { limit: 1, withPayload: true }
       );
 
@@ -545,7 +658,7 @@ class NotebookQdrantHelper {
 
       const results = await this.qdrantOps!.scrollDocuments(
         this.qdrant.collections.notebook_collections,
-        filter,
+        liveOnly(filter),
         { limit, offset, withPayload: true }
       );
 
@@ -596,7 +709,7 @@ class NotebookQdrantHelper {
       for (let page = 0; page < NOTEBOOK_SEARCH_MAX_PAGES; page++) {
         const points: ScrollPoint[] = await this.qdrantOps!.scrollDocuments(
           this.qdrant.collections.notebook_collections,
-          filter,
+          liveOnly(filter),
           { limit: NOTEBOOK_SEARCH_PAGE_SIZE, offset: cursor, withPayload: true }
         );
 
@@ -653,7 +766,7 @@ class NotebookQdrantHelper {
 
       const results = await this.qdrantOps!.scrollDocuments(
         this.qdrant.collections.notebook_collections,
-        filter,
+        liveOnly(filter),
         { limit, offset, withPayload: true }
       );
 
@@ -663,6 +776,86 @@ class NotebookQdrantHelper {
       logger.error(`Error getting auto_sync Notebook collections: ${message}`);
       throw new Error(`Failed to get auto_sync Notebook collections: ${message}`);
     }
+  }
+
+  /**
+   * Die Notebooks einer Person OHNE die Dokument-Zuordnung.
+   *
+   * `getUserNotebookCollections` holt zu jedem Notebook zusätzlich dessen
+   * Dokumente — also einen Scroll je Notebook. Für einen Chat-Werkzeugaufruf,
+   * der nur `settings.wolke_folders` braucht, wäre das ein N+1 mitten im
+   * Antwortpfad. Deshalb derselbe Zuschnitt wie bei
+   * `getNotebookCollectionsByAutoSync` (das das Fan-out aus demselben Grund
+   * überspringt), nur nach `user_id` gefiltert; `document_count` bleibt der
+   * gespeicherte Payload-Wert.
+   */
+  async getUserNotebookCollectionsLight(
+    userId: string,
+    options: GetCollectionsOptions = {}
+  ): Promise<NotebookCollection[]> {
+    await this.ensureInitialized();
+
+    try {
+      const { limit = 200, offset = 0 } = options;
+
+      const filter: QdrantFilter = {
+        must: [{ key: 'user_id', match: { value: userId } }],
+      };
+
+      const results = await this.qdrantOps!.scrollDocuments(
+        this.qdrant.collections.notebook_collections,
+        liveOnly(filter),
+        { limit, offset, withPayload: true }
+      );
+
+      return results.map((result: ScrollPoint) => this.formatCollectionFromPayload(result.payload));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.error(`Error getting user Notebook collections (light): ${message}`);
+      throw new Error(`Failed to get user Notebook collections: ${message}`);
+    }
+  }
+
+  /** Remove a disconnected website from owned notebooks, including trashed ones. */
+  async removeWordpressSiteReferences(userId: string, websiteId: string): Promise<void> {
+    await this.ensureInitialized();
+    const collection = this.qdrant.collections.notebook_collections;
+    const client = this.qdrant.writeClient(collection);
+    const filter = {
+      must: [
+        { key: 'user_id', match: { value: userId } },
+        { key: 'settings.wordpress_sites[].websiteId', match: { value: websiteId } },
+      ],
+    };
+
+    let offset: string | number | Record<string, unknown> | null = null;
+    do {
+      const page = await client.scroll(collection, {
+        filter,
+        offset,
+        limit: 100,
+        with_payload: ['settings.wordpress_sites'],
+        with_vector: false,
+      });
+
+      for (const point of page.points) {
+        const settings = point.payload?.settings as { wordpress_sites?: unknown } | null;
+        const sites = settings?.wordpress_sites;
+        if (!Array.isArray(sites)) continue;
+
+        await client.setPayload(collection, {
+          points: [point.id],
+          key: 'settings',
+          payload: {
+            wordpress_sites: (sites as WordpressSiteRef[]).filter(
+              (site) => site?.websiteId !== websiteId
+            ),
+          },
+          wait: true,
+        });
+      }
+      offset = page.next_page_offset ?? null;
+    } while (offset !== null);
   }
 
   /**
@@ -699,6 +892,189 @@ class NotebookQdrantHelper {
       logger.error(`Error updating Notebook collection: ${message}`);
       throw new Error(`Failed to update Notebook collection: ${message}`);
     }
+  }
+
+  /**
+   * Move a notebook to the Papierkorb: stamp `deleted_at` on its collection
+   * point via `setPayload` (the embedding stays). Its document links and
+   * public-access tokens stay too — `getPublicAccess` still resolves a token,
+   * but the follow-up `getNotebookCollection` answers null, so a public link is
+   * dead while trashed and alive again after restore. System notebooks
+   * (`user_id = 'SYSTEM'`) are never trashed.
+   */
+  async trashNotebookCollection(collectionId: string): Promise<NotebookTrashResult> {
+    const collection = await this.getNotebookCollection(collectionId);
+    if (!collection) return 'not_found';
+    if (collection.user_id === 'SYSTEM') return 'forbidden';
+
+    await this.qdrant
+      .writeClient(this.qdrant.collections.notebook_collections)
+      .setPayload(this.qdrant.collections.notebook_collections, {
+        payload: { deleted_at: new Date().toISOString() },
+        filter: { must: [{ key: 'collection_id', match: { value: collectionId } }] },
+      });
+    logger.info(`Moved Notebook collection to the Papierkorb: ${collectionId}`);
+    return 'ok';
+  }
+
+  /**
+   * Set the moderation state of one notebook, trashed or not — a report must
+   * reach an item its owner trashed to dodge it. `onlyFrom` limits the write
+   * to that current state. Returns the state after, `null` when it is gone.
+   */
+  async setNotebookModeration(
+    collectionId: string,
+    state: ModerationState,
+    onlyFrom?: ModerationState
+  ): Promise<ModerationState | null> {
+    await this.ensureInitialized();
+    const current = await this.getNotebookCollection(collectionId, { includeTrashed: true });
+    if (!current) return null;
+    if (onlyFrom !== undefined && current.moderation !== onlyFrom) return current.moderation;
+    await this.qdrant
+      .writeClient(this.qdrant.collections.notebook_collections)
+      .setPayload(this.qdrant.collections.notebook_collections, {
+        payload: { moderation: state },
+        filter: { must: [{ key: 'collection_id', match: { value: collectionId } }] },
+      });
+    return state;
+  }
+
+  /** Undo {@link trashNotebookCollection}: drop the `deleted_at` payload key. */
+  async restoreNotebookCollection(collectionId: string): Promise<void> {
+    await this.ensureInitialized();
+    await this.qdrant
+      .writeClient(this.qdrant.collections.notebook_collections)
+      .deletePayload(this.qdrant.collections.notebook_collections, {
+        keys: ['deleted_at'],
+        filter: { must: [{ key: 'collection_id', match: { value: collectionId } }] },
+      });
+  }
+
+  /** Every notebook of `userId`, trashed ones included — for account deletion. */
+  /**
+   * Creation time and owner of every notebook, trashed ones included — the
+   * admin statistics count what was created (services/usage/adminContentStats.ts).
+   * Reads these two payload fields and nothing else.
+   */
+  async listCreationStamps(): Promise<{ createdAt: string; userId: string }[]> {
+    await this.ensureInitialized();
+    const points = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collections,
+      {},
+      { limit: 100_000, withPayload: ['created_at', 'user_id'] }
+    );
+    return points.flatMap((point) => {
+      const { created_at: createdAt, user_id: userId } = point.payload;
+      return typeof createdAt === 'string' && typeof userId === 'string'
+        ? [{ createdAt, userId }]
+        : [];
+    });
+  }
+
+  async listAllNotebookIdsOfUser(userId: string): Promise<string[]> {
+    await this.ensureInitialized();
+    const points = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collections,
+      { must: [{ key: 'user_id', match: { value: userId } }] },
+      { limit: 1000, withPayload: true }
+    );
+    return points.map((point) => point.payload.collection_id as string);
+  }
+
+  /** The user's trashed notebooks, unsorted; the Papierkorb pages them in memory. */
+  async listTrashedNotebookCollections(userId: string): Promise<TrashedNotebook[]> {
+    return this.scrollTrashed({
+      must: [
+        { key: 'user_id', match: { value: userId } },
+        { key: 'deleted_at', range: { gt: '1970-01-01T00:00:00Z' } },
+      ],
+    });
+  }
+
+  /** One trashed notebook, or null when it is live or gone. */
+  async getTrashedNotebookCollection(collectionId: string): Promise<TrashedNotebook | null> {
+    const [found] = await this.scrollTrashed(
+      {
+        must: [
+          { key: 'collection_id', match: { value: collectionId } },
+          { key: 'deleted_at', range: { gt: '1970-01-01T00:00:00Z' } },
+        ],
+      },
+      1
+    );
+    return found ?? null;
+  }
+
+  /** Notebooks trashed before `cutoff`, across all users, for the purge worker. */
+  async listExpiredNotebookCollections(cutoff: Date, limit: number): Promise<TrashedNotebook[]> {
+    return this.scrollTrashed(
+      { must: [{ key: 'deleted_at', range: { lt: cutoff.toISOString() } }] },
+      limit
+    );
+  }
+
+  /**
+   * Hard-delete a trashed notebook: {@link deleteNotebookCollection}, but only
+   * while the notebook is still trashed (before `cutoff`, any time when null).
+   * Qdrant's delete reports no count, so the trash state is checked before the
+   * conditional delete and the point's absence after it; a notebook restored in
+   * between keeps its links. The links and tokens go best-effort afterwards.
+   */
+  async purgeNotebookCollection(collectionId: string, cutoff: Date | null): Promise<boolean> {
+    await this.ensureInitialized();
+    const trashed: QdrantFilter = {
+      must: [
+        { key: 'collection_id', match: { value: collectionId } },
+        {
+          key: 'deleted_at',
+          range: cutoff ? { lt: cutoff.toISOString() } : { gt: '1970-01-01T00:00:00Z' },
+        },
+      ],
+    };
+    const found = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collections,
+      trashed,
+      { limit: 1, withPayload: false }
+    );
+    if (found.length === 0) return false;
+
+    await this.qdrantOps!.batchDelete(this.qdrant.collections.notebook_collections, trashed);
+    if (await this.getNotebookCollection(collectionId, { includeTrashed: true })) return false;
+
+    const byCollection: QdrantFilter = {
+      must: [{ key: 'collection_id', match: { value: collectionId } }],
+    };
+    for (const store of [
+      this.qdrant.collections.notebook_collection_documents,
+      this.qdrant.collections.notebook_public_access,
+    ]) {
+      try {
+        await this.qdrantOps!.batchDelete(store, byCollection);
+      } catch (error) {
+        reportBackgroundError(error, {
+          job: 'trash-purge',
+          kind: 'notebook',
+          id: collectionId,
+          store,
+        });
+      }
+    }
+    logger.info(`Purged Notebook collection: ${collectionId}`);
+    return true;
+  }
+
+  private async scrollTrashed(filter: QdrantFilter, limit = 1000): Promise<TrashedNotebook[]> {
+    await this.ensureInitialized();
+    const points = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collections,
+      filter,
+      { limit, withPayload: true }
+    );
+    return points.map((point) => ({
+      ...this.formatCollectionFromPayload(point.payload),
+      deleted_at: point.payload.deleted_at as string,
+    }));
   }
 
   /**
@@ -761,16 +1137,23 @@ class NotebookQdrantHelper {
     await this.ensureInitialized();
 
     try {
-      const points: QdrantPoint[] = documentIds.map((documentId) => ({
-        id: this.generateNumericId(`${collectionId}_${documentId}`),
-        vector: this.generateDummyVector(),
-        payload: {
-          collection_id: collectionId,
-          document_id: documentId,
-          added_at: new Date().toISOString(),
-          added_by: addedBy,
-        },
-      }));
+      // Ein Upsert ersetzt den ganzen Payload. Ein schon verknüpftes Dokument
+      // würde seine Priorität sonst beim erneuten Hinzufügen still verlieren.
+      const kept = await this.linkPriorities(collectionId, documentIds);
+      const points: QdrantPoint[] = documentIds.map((documentId) => {
+        const priority = kept.get(documentId);
+        return {
+          id: this.generateNumericId(`${collectionId}_${documentId}`),
+          vector: this.generateDummyVector(),
+          payload: {
+            collection_id: collectionId,
+            document_id: documentId,
+            added_at: new Date().toISOString(),
+            added_by: addedBy,
+            ...(priority && { priority }),
+          },
+        };
+      });
 
       await this.qdrantOps!.batchUpsert(
         this.qdrant.collections.notebook_collection_documents,
@@ -794,6 +1177,47 @@ class NotebookQdrantHelper {
       logger.error(`Error adding documents to collection: ${message}`);
       throw new Error(`Failed to add documents to collection: ${message}`);
     }
+  }
+
+  /** Gespeicherte Stufen der genannten Dokumente in einem Notebook (nur high/low). */
+  private async linkPriorities(
+    collectionId: string,
+    documentIds: readonly string[]
+  ): Promise<Map<string, NotebookSourcePriority>> {
+    const out = new Map<string, NotebookSourcePriority>();
+    if (documentIds.length === 0) return out;
+    const points = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collection_documents,
+      {
+        must: [
+          { key: 'collection_id', match: { value: collectionId } },
+          { key: 'document_id', match: { any: [...documentIds] } },
+        ],
+      },
+      { limit: documentIds.length, withPayload: true }
+    );
+    for (const point of points as ScrollPoint[]) {
+      const link = linkFromPayload(point.payload);
+      if (link.priority) out.set(link.document_id, link.priority);
+    }
+    return out;
+  }
+
+  /**
+   * Setzt die Stufe einer Datei in einem Notebook. Payload-Patch am
+   * Verknüpfungspunkt, kein Read-modify-write; `normal` löscht sie.
+   */
+  async setDocumentPriority(
+    collectionId: string,
+    documentId: string,
+    priority: NotebookSourcePriority
+  ): Promise<void> {
+    await this.ensureInitialized();
+    const collection = this.qdrant.collections.notebook_collection_documents;
+    await this.qdrant.writeClient(collection).setPayload(collection, {
+      payload: { priority: priority === 'normal' ? null : priority },
+      points: [this.generateNumericId(`${collectionId}_${documentId}`)],
+    });
   }
 
   /**
@@ -825,6 +1249,83 @@ class NotebookQdrantHelper {
       logger.error(`Error removing documents from collection: ${message}`);
       throw new Error(`Failed to remove documents from collection: ${message}`);
     }
+  }
+
+  /**
+   * Drop a deleted document out of every notebook that referenced it.
+   *
+   * The mirror image of `deleteNotebookCollection`, which clears the join by
+   * `collection_id`; this clears it by `document_id` and belongs on the
+   * document-deletion path. Without it the join points outlive the document:
+   * `getCollectionDocuments` keeps handing back ids with no Postgres row behind
+   * them, those ids reach QA queries as a filter that can never match, and
+   * `findReferencedDocumentIds` reports a long-deleted document as still in use
+   * — which is what stops the WordPress importer from cleaning up after itself.
+   *
+   * Postgres does have a `notebook_collection_documents` table with the right
+   * `ON DELETE CASCADE`, but no query reads or writes it: membership lives only
+   * in Qdrant, so that cascade never fires.
+   *
+   * Best-effort by design. The caller has already deleted the Postgres row by
+   * the time it gets here, and failing the request afterwards would report a
+   * deletion that did happen as an error.
+   */
+  async removeDocumentsFromAllCollections(documentIds: string[]): Promise<void> {
+    if (documentIds.length === 0) return;
+    await this.ensureInitialized();
+
+    try {
+      const filter: QdrantFilter = {
+        must: [{ key: 'document_id', match: { any: documentIds } }],
+      };
+
+      await this.qdrantOps!.batchDelete(
+        this.qdrant.collections.notebook_collection_documents,
+        filter
+      );
+
+      logger.info(`Removed ${documentIds.length} deleted document(s) from all notebooks`);
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.error(`Error removing deleted documents from notebooks: ${message}`);
+    }
+  }
+
+  /**
+   * One page of the notebook↔document join, for the orphan sweep.
+   *
+   * `scrollDocuments` drops Qdrant's `next_page_offset`, so paging is done by
+   * handing back the last point id and asking the caller to pass it as the next
+   * `after`. Qdrant treats that offset as inclusive, so the row it names comes
+   * back a second time and has to go.
+   *
+   * It is dropped by id, not by position. `slice(1)` looked equivalent and is
+   * not: it assumes the offset row is still there to be repeated. A sweep that
+   * deletes as it pages has just removed it, Qdrant then starts at the *next*
+   * id, and the cut takes a real, never-examined row instead.
+   *
+   * Measured twice on production on 2026-08-27: 584 links, page one deleted
+   * 500, page two reported 83 of the remaining 84, and exactly one link
+   * survived each sweep. For a deleting run that is the harmless direction; for
+   * the dry run it silently under-reports one link per page boundary.
+   */
+  async listDocumentLinksPage(
+    pageSize: number,
+    after: string | number | null = null
+  ): Promise<{ documentIds: string[]; last: string | number | null }> {
+    await this.ensureInitialized();
+
+    const points: ScrollPoint[] = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collection_documents,
+      {},
+      { limit: after === null ? pageSize : pageSize + 1, withPayload: true, offset: after }
+    );
+
+    const page = after === null ? points : points.filter((p) => p.id !== after);
+    return {
+      documentIds: page.map((p) => String(p.payload.document_id)),
+      last: page.length > 0 ? (page[page.length - 1]?.id ?? null) : null,
+    };
   }
 
   /**
@@ -864,7 +1365,119 @@ class NotebookQdrantHelper {
     }
   }
 
-  async getCollectionDocuments(collectionId: string): Promise<CollectionDocument[]> {
+  /**
+   * The notebooks each given document is linked to — the reverse of
+   * `getCollectionDocuments`. Documents without a link are absent from the map.
+   *
+   * Errors are rethrown: callers use this to grant access, and a Qdrant hiccup
+   * answered as "linked nowhere" must stay distinguishable from a real absence.
+   */
+  async getCollectionIdsForDocuments(documentIds: string[]): Promise<Map<string, string[]>> {
+    const byDocument = new Map<string, string[]>();
+    if (documentIds.length === 0) return byDocument;
+    await this.ensureInitialized();
+
+    const filter: QdrantFilter = {
+      must: [{ key: 'document_id', match: { any: documentIds } }],
+    };
+    const results: ScrollPoint[] = await this.qdrantOps!.scrollDocuments(
+      this.qdrant.collections.notebook_collection_documents,
+      filter,
+      { limit: 10000, withPayload: true }
+    );
+    for (const result of results) {
+      const documentId = String(result.payload.document_id);
+      const collectionId = String(result.payload.collection_id);
+      const entry = byDocument.get(documentId);
+      if (!entry) byDocument.set(documentId, [collectionId]);
+      else if (!entry.includes(collectionId)) entry.push(collectionId);
+    }
+    return byDocument;
+  }
+
+  /**
+   * The same join for MANY notebooks in one filtered scroll.
+   *
+   * The public „Öffentlich" listing enriches up to 200 notebooks per
+   * request; asking per notebook turns one page load into 200 Qdrant round
+   * trips. `any` on `collection_id` collapses that into a paged scroll whose
+   * cost tracks the number of LINKS, not the number of notebooks.
+   *
+   * Collections without a single link are absent from the map — callers must
+   * treat a missing key as "no documents", not as "not looked up".
+   */
+  async getCollectionDocumentsForCollections(
+    collectionIds: readonly string[]
+  ): Promise<Map<string, CollectionDocument[]>> {
+    const byCollection = new Map<string, CollectionDocument[]>();
+    if (collectionIds.length === 0) return byCollection;
+    await this.ensureInitialized();
+
+    try {
+      const filter: QdrantFilter = {
+        must: [{ key: 'collection_id', match: { any: [...collectionIds] } }],
+      };
+
+      // Paged rather than one huge limit: a silent truncation here would show
+      // up as a notebook that lost half its sources, which is exactly the
+      // failure this whole change is about. `offset` is inclusive, hence the
+      // dropped first row on every page but the first (same idiom as
+      // listDocumentLinksPage).
+      let after: string | number | null = null;
+      let pages = 0;
+      for (; pages < COLLECTION_LINK_MAX_PAGES; pages++) {
+        const points: ScrollPoint[] = await this.qdrantOps!.scrollDocuments(
+          this.qdrant.collections.notebook_collection_documents,
+          filter,
+          {
+            limit: after === null ? COLLECTION_LINK_PAGE_SIZE : COLLECTION_LINK_PAGE_SIZE + 1,
+            withPayload: true,
+            offset: after,
+          }
+        );
+
+        // Annotated: `after` is narrowed from `page`'s last id, so leaving this
+        // to inference makes the two circular (TS7022).
+        const page: ScrollPoint[] = after === null ? points : points.slice(1);
+        for (const point of page) {
+          const collectionId = String(point.payload.collection_id);
+          const entry = byCollection.get(collectionId);
+          const doc = linkFromPayload(point.payload);
+          if (entry) entry.push(doc);
+          else byCollection.set(collectionId, [doc]);
+        }
+
+        if (page.length < COLLECTION_LINK_PAGE_SIZE) return byCollection;
+        after = page[page.length - 1]?.id ?? null;
+        if (after === null) return byCollection;
+      }
+
+      logger.error(
+        `Verknüpfungs-Scroll für ${collectionIds.length} Notebooks nach ${pages} Seiten ` +
+          `(${COLLECTION_LINK_PAGE_SIZE * pages} Verknüpfungen) abgebrochen — ` +
+          `weitere Quellen fehlen in dieser Antwort.`
+      );
+      return byCollection;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.error(`Error getting collection documents in bulk: ${message}`);
+      return byCollection;
+    }
+  }
+
+  /**
+   * The documents linked to one notebook.
+   *
+   * Swallowing the error and answering `[]` suits callers that only iterate the
+   * result, but it lies to anyone who reads the emptiness as a fact about the
+   * notebook: a Qdrant hiccup came out as a confident "dieses Notebook hat
+   * noch keine Quellen". `rethrow` lets those callers tell "looked, found none"
+   * apart from "could not look".
+   */
+  async getCollectionDocuments(
+    collectionId: string,
+    options: { rethrow?: boolean } = {}
+  ): Promise<CollectionDocument[]> {
     await this.ensureInitialized();
 
     try {
@@ -878,15 +1491,45 @@ class NotebookQdrantHelper {
         { limit: 1000, withPayload: true }
       );
 
-      return results.map((result: ScrollPoint) => ({
-        document_id: result.payload.document_id as string,
-        added_at: result.payload.added_at as string,
-        added_by: result.payload.added_by as string | null,
-      }));
+      return results.map((result: ScrollPoint) => linkFromPayload(result.payload));
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
       logger.error(`Error getting collection documents: ${message}`);
+      if (options.rethrow) throw error;
       return [];
+    }
+  }
+
+  /**
+   * Whether `documentId` is linked to `collectionId` — a single-membership
+   * check for callers that must confirm attachment before acting on a
+   * document as if it were part of a given notebook (e.g. before scoping a
+   * search to it). Errors are rethrown rather than answered as "not linked":
+   * silently treating a Qdrant hiccup as a definite miss would look identical
+   * to a real absence to the caller.
+   */
+  async isDocumentInCollection(collectionId: string, documentId: string): Promise<boolean> {
+    await this.ensureInitialized();
+
+    try {
+      const filter: QdrantFilter = {
+        must: [
+          { key: 'collection_id', match: { value: collectionId } },
+          { key: 'document_id', match: { value: documentId } },
+        ],
+      };
+
+      const results = await this.qdrantOps!.scrollDocuments(
+        this.qdrant.collections.notebook_collection_documents,
+        filter,
+        { limit: 1, withPayload: false }
+      );
+
+      return results.length > 0;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      logger.error(`Error checking document-collection membership: ${message}`);
+      throw error;
     }
   }
 
@@ -935,53 +1578,6 @@ class NotebookQdrantHelper {
   }
 
   /**
-   * Log Notebook usage
-   */
-  async logNotebookUsage(
-    collectionId: string,
-    userId: string | null,
-    question: string,
-    answerLength: number,
-    responseTime: number,
-    metadata: UsageLogMetadata = {}
-  ): Promise<{ success: boolean; error?: string }> {
-    await this.ensureInitialized();
-
-    try {
-      // Generate embedding for the question for analytics
-      await mistralEmbeddingService.init();
-      const questionEmbedding = await mistralEmbeddingService.generateEmbedding(question);
-
-      const point: QdrantPoint = {
-        id: this.generateNumericId(uuidv4()),
-        vector: questionEmbedding,
-        payload: {
-          collection_id: collectionId,
-          user_id: userId,
-          question: question,
-          answer_length: answerLength,
-          response_time_ms: responseTime,
-          created_at: new Date().toISOString(),
-          ip_address: metadata.ip_address || null,
-          user_agent: metadata.user_agent || null,
-          api_key_id: metadata.apiKeyId || null,
-          landesverband: metadata.landesverband || null,
-        },
-      };
-
-      await this.qdrantOps!.batchUpsert(this.qdrant.collections.notebook_usage_logs, [point]);
-
-      logger.info(`Logged Notebook usage for collection: ${collectionId}`);
-      return { success: true };
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      logger.error(`Error logging Notebook usage: ${message}`);
-      // Don't throw error for logging failures
-      return { success: false, error: message };
-    }
-  }
-
-  /**
    * Format collection data from Qdrant payload
    */
   formatCollectionFromPayload(payload: Record<string, unknown>): NotebookCollection {
@@ -1014,6 +1610,7 @@ class NotebookQdrantHelper {
         typeof payload.slug_suffix === 'string' && payload.slug_suffix.length > 0
           ? payload.slug_suffix
           : null,
+      moderation: normalizeModeration(payload.moderation),
     };
   }
 
@@ -1032,7 +1629,7 @@ class NotebookQdrantHelper {
 
       const results = await this.qdrantOps!.scrollDocuments(
         this.qdrant.collections.notebook_collections,
-        filter,
+        liveOnly(filter),
         { limit: Math.max(collectionIds.length, 100), withPayload: true }
       );
 
@@ -1074,7 +1671,7 @@ class NotebookQdrantHelper {
 
       const results = await this.qdrantOps!.scrollDocuments(
         this.qdrant.collections.notebook_collections,
-        filter,
+        liveOnly(filter),
         { limit, offset, withPayload: true }
       );
 
@@ -1088,7 +1685,7 @@ class NotebookQdrantHelper {
 
   /**
    * List all notebook collections marked is_public=true across all users.
-   * Powers the "Von der Basis" community section on /notebooks. `is_public`
+   * Powers the „Öffentlich" community section on /notebooks. `is_public`
    * is a discovery flag orthogonal to `share_mode`; access is still governed
    * by `checkNotebookAccess`, which requires share_mode='authenticated' (or
    * group membership) for non-owner reads.
@@ -1107,7 +1704,7 @@ class NotebookQdrantHelper {
 
       const results = await this.qdrantOps!.scrollDocuments(
         this.qdrant.collections.notebook_collections,
-        filter,
+        liveOnly(filter),
         { limit, offset, withPayload: true }
       );
 
@@ -1120,7 +1717,7 @@ class NotebookQdrantHelper {
   }
 
   /**
-   * Bulk delete collections
+   * Bulk delete collections: each owned one moves to the Papierkorb.
    */
   async bulkDeleteCollections(
     collectionIds: string[],
@@ -1140,7 +1737,10 @@ class NotebookQdrantHelper {
             continue;
           }
 
-          await this.deleteNotebookCollection(collectionId);
+          if ((await this.trashNotebookCollection(collectionId)) !== 'ok') {
+            results.failed.push({ id: collectionId, error: 'Not found or access denied' });
+            continue;
+          }
           results.deleted.push(collectionId);
         } catch (error) {
           const message = error instanceof Error ? error.message : String(error);
@@ -1215,7 +1815,7 @@ export type {
   NotebookCollection,
   CollectionDocument,
   PublicAccessData,
-  UsageLogMetadata,
   BulkDeleteResult,
+  TrashedNotebook,
   GetCollectionsOptions,
 };

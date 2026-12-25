@@ -1,8 +1,12 @@
 import {
+  agentKey,
+  agentRef,
   getAgentSlug,
   getVisibleSystemAgentsForLocale,
   type Agent,
 } from '@gruenerator/shared/agents';
+import { agentSharePath } from '@gruenerator/shared/grueneratoren';
+import { useMarketplaceItem } from '@gruenerator/shared/marketplace';
 import { Button, CardGrid } from '@gruenerator/ui';
 import { useMemo, useState } from 'react';
 import {
@@ -16,9 +20,13 @@ import {
 } from 'react-icons/pi';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
+import { CURRENT_INSTANCE } from '../../config/instance';
+import { AgentConversionNotice } from '../agents/AgentDeprecationNotice';
 import { useUserAgents } from '../agents/api';
 import { PhosphorIcon } from '../agents/icons/PhosphorIcon';
+import { MarketplaceDiscussion } from '../marketplace/MarketplaceDiscussion';
 
+import { AddToLibraryButton } from './components/AddToLibraryButton';
 import { AgentCard } from './components/cards';
 import { ExamplePreview } from './components/ExamplePreview';
 import { ShareAgentModal } from './components/ShareAgentModal';
@@ -30,6 +38,7 @@ import { UnderlineTabs } from '@/components/common/UnderlineTabs';
 import { getAgentIcon } from '@/components/layout/Sidebar/sidebarAgentConfig';
 import useAgentFavoritesStore from '@/stores/agentFavoritesStore';
 import { useAuthStore } from '@/stores/authStore';
+import { getPublicAppOrigin } from '@/utils/platform';
 
 type TabKey = 'overview' | 'start' | 'caps' | 'related';
 
@@ -41,7 +50,10 @@ function AgentDetailPage() {
   const navigate = useNavigate();
   const userLocale = useAuthStore((s) => s.locale) ?? 'de-DE';
   const { data: userAgents = [] } = useUserAgents();
-  const { agent, isUserAgent, isLoading } = useAgentBySlug(slug);
+  const { agent, isUserAgent, isOwn: isOwnAgent, isLoading } = useAgentBySlug(slug);
+  // The Marktplatz names a user agent by its row, an official one by its identifier.
+  const itemRef = agent ? (isUserAgent ? (agent.id ?? null) : agent.identifier) : null;
+  const marketItem = useMarketplaceItem(itemRef ? { kind: 'agent', ref: itemRef } : null);
 
   const agentFavorites = useAgentFavoritesStore((s) => s.favoriteIdentifiers);
   const toggleAgentFavorite = useAgentFavoritesStore((s) => s.toggle);
@@ -49,16 +61,14 @@ function AgentDetailPage() {
   const [showInfo, setShowInfo] = useState(false);
   const [tab, setTab] = useState<TabKey>('overview');
 
-  // Ownership: the caller's own agents come from useUserAgents(). Only owners
-  // get the share dialog; everyone else gets a plain copy-link.
-  const isOwnAgent = useMemo(
-    () => userAgents.some((a) => a.identifier === agent?.identifier),
-    [userAgents, agent]
-  );
-
+  // Only owners get the edit button and the share dialog; everyone else gets a
+  // plain copy-link.
   const related = useMemo(() => {
     if (!agent) return [];
-    const pool: Agent[] = [...getVisibleSystemAgentsForLocale(userLocale), ...userAgents];
+    const pool: Agent[] = [
+      ...getVisibleSystemAgentsForLocale(userLocale, CURRENT_INSTANCE),
+      ...userAgents,
+    ];
     return relatedAgents(agent, pool);
   }, [agent, userAgents, userLocale]);
 
@@ -75,7 +85,7 @@ function AgentDetailPage() {
       <PageContainer maxWidth="sm" title="Grünerator-Agent nicht gefunden">
         <div className="text-center">
           <Button asChild variant="brand">
-            <Link to="/agentura">Zurück zur Agentura</Link>
+            <Link to="/marktplatz">Zurück zum Marktplatz</Link>
           </Button>
         </div>
       </PageContainer>
@@ -83,8 +93,9 @@ function AgentDetailPage() {
   }
 
   const Icon = getAgentIcon(agent.identifier);
-  const chatSlug = getAgentSlug(agent.identifier);
-  const isFavorite = agentFavorites.includes(agent.identifier);
+  const ref = agentRef(agent, isOwnAgent);
+  const chatSlug = getAgentSlug(ref);
+  const isFavorite = agentFavorites.includes(ref);
 
   const tools = [...(agent.enabledTools ?? []), ...(agent.plugins ?? [])];
   const knowledge: string[] = [];
@@ -104,7 +115,7 @@ function AgentDetailPage() {
     if (isOwnAgent) {
       setShareOpen(true);
     } else {
-      void navigator.clipboard?.writeText(window.location.href);
+      void navigator.clipboard?.writeText(`${getPublicAppOrigin()}${agentSharePath(agent)}`);
     }
   };
 
@@ -118,11 +129,11 @@ function AgentDetailPage() {
   return (
     <PageContainer maxWidth="sm">
       <Link
-        to="/agentura"
+        to="/marktplatz"
         className="mb-xl inline-flex items-center gap-xs text-sm font-semibold text-foreground-muted transition-colors hover:text-primary-700 dark:hover:text-primary-300"
       >
         <PiArrowLeft className="h-4 w-4" />
-        Agentura
+        Marktplatz
       </Link>
 
       <header className="mb-md flex items-center gap-md">
@@ -134,7 +145,7 @@ function AgentDetailPage() {
           )}
         </span>
         <div className="min-w-0">
-          <h1 className="m-0 text-2xl font-bold leading-tight tracking-tight text-foreground-heading">
+          <h1 className="m-0 text-2xl font-bold leading-tight tracking-tight break-words hyphens-auto text-foreground-heading">
             {agent.title}
           </h1>
           <p className="m-0 mt-1 text-sm text-foreground-muted">
@@ -148,8 +159,9 @@ function AgentDetailPage() {
           <PiChatCircleText />
           Im Chat öffnen
         </Button>
+        {!isOwnAgent && <AddToLibraryButton kind="agent" itemRef={ref} />}
         <div className="mx-1 h-6 w-px bg-grey-200 dark:bg-grey-700" />
-        {isUserAgent && (
+        {isOwnAgent && (
           <button
             type="button"
             className={ICON_BTN}
@@ -163,10 +175,10 @@ function AgentDetailPage() {
           type="button"
           className={ICON_BTN}
           aria-label={isFavorite ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}
-          onClick={() => toggleAgentFavorite(agent.identifier)}
+          onClick={() => toggleAgentFavorite(ref, agent.title)}
         >
           {isFavorite ? (
-            <PiStarFill className="h-[18px] w-[18px] text-secondary-600" />
+            <PiStarFill className="h-[18px] w-[18px] text-secondary-600 dark:text-secondary-400" />
           ) : (
             <PiStar className="h-[18px] w-[18px]" />
           )}
@@ -206,13 +218,9 @@ function AgentDetailPage() {
         </div>
       )}
 
-      {isOwnAgent && (
-        <ShareAgentModal
-          identifier={agent.identifier}
-          open={shareOpen}
-          onOpenChange={setShareOpen}
-        />
-      )}
+      {isOwnAgent && isUserAgent && <AgentConversionNotice agent={agent} className="mb-lg" />}
+
+      {isOwnAgent && <ShareAgentModal agent={agent} open={shareOpen} onOpenChange={setShareOpen} />}
 
       <UnderlineTabs tabs={tabDefs} value={tab} onChange={setTab} className="mb-lg" />
 
@@ -277,16 +285,26 @@ function AgentDetailPage() {
         <CardGrid columns="auto" gap="md">
           {related.map((other) => (
             <AgentCard
-              key={other.identifier}
+              key={agentKey(other)}
               agent={other}
               onSelect={(a) =>
                 navigate(`/agentura/agent/${encodeURIComponent(getAgentSlug(a.identifier))}`)
               }
               isFavorite={agentFavorites.includes(other.identifier)}
-              onToggleFavorite={(a) => toggleAgentFavorite(a.identifier)}
+              onToggleFavorite={(a) => toggleAgentFavorite(a.identifier, a.title)}
             />
           ))}
         </CardGrid>
+      )}
+
+      {itemRef && (
+        <div className="mt-xl">
+          <MarketplaceDiscussion
+            target={{ kind: 'agent', ref: itemRef }}
+            item={marketItem.data ?? null}
+            canModerate={isOwnAgent}
+          />
+        </div>
       )}
     </PageContainer>
   );

@@ -14,7 +14,7 @@
 #     both regenerating the single root pnpm-lock.yaml and conflicting;
 #   - the per-directory `ignore:` rules looked authoritative but did not apply
 #     to the PRs the root entry raised, so bumps we had explicitly ignored for
-#     apps/mobile and apps/wordpress kept reappearing (e.g. #1966-#1969).
+#     apps/mobile and the former apps/wordpress kept reappearing (e.g. #1966-#1969).
 #
 # There is exactly ONE pnpm-lock.yaml, at the repo root, so every npm update in
 # this repo is a root-level change no matter which manifest it edits. The
@@ -69,11 +69,31 @@ updates:
       time: '05:00'
       timezone: 'Europe/Berlin'
     open-pull-requests-limit: 10
+    # Three days between a version's publish date and Dependabot proposing
+    # it: the known npm hijacks (chalk/debug, Shai-Hulud, nx, ua-parser-js,
+    # axios 2026) were pulled within hours to under 48 h. Security updates are
+    # exempt from the cooldown. pnpm enforces the same window at install time
+    # via minimumReleaseAge in pnpm-workspace.yaml, so Dependabot never
+    # proposes what pnpm refuses. Keep both numbers in step.
+    cooldown:
+      default-days: 3
     labels:
       - 'dependencies'
     groups:
       # Toolchain packages must move monorepo-wide in ONE PR — a partial bump
       # desyncs the shared lint/type config across workspaces.
+      #
+      # `typescript-eslint` (the bare meta-package) is listed on its own because
+      # NONE of the other patterns reach it: 'typescript' is an exact match,
+      # 'eslint-*' is a prefix, '@typescript-eslint/*' is scoped. Without the
+      # line it fell into minor-patch and stayed behind while eslint-plugin and
+      # parser moved, which is how #3069 shipped 8.67.0 and 8.68.0 side by side.
+      # Under node-linker=hoisted the older tree nests under
+      # node_modules/typescript-eslint/node_modules/ and picks up the stale
+      # ts-api-utils@1.4.3 that @typescript-eslint/typescript-estree@6.21.0
+      # drags in — the three scoped `>ts-api-utils` overrides do not cover that
+      # copy — so every type-aware rule died with
+      # `tsutils.unionConstituents is not a function`.
       typescript-toolchain:
         patterns:
           - 'typescript'
@@ -82,19 +102,22 @@ updates:
           - '@eslint/*'
           - 'eslint-*'
           - '@typescript-eslint/*'
+          - 'typescript-eslint'
           - 'prettier'
           - 'prettier-*'
       commit-tooling:
         patterns:
           - '@commitlint/*'
           - 'husky'
-      # The Gutenberg toolchain (apps/wordpress) is one coherent unit driven by
-      # wp-scripts' webpack config — never bump a part of it on its own.
-      wordpress-gutenberg:
+      # @ggraphic/* (schema, core, collab, editor, ...) come from npm and are
+      # versioned together, so they move in ONE PR — a partial bump desyncs the
+      # document schema between editor and collab. Pins are EXACT (no caret);
+      # Dependabot keeps an exact pin exact. Listed before minor-patch because
+      # the first matching group wins. Cadence: Dependabot has no per-group
+      # schedule, so this group follows the weekly schedule of this entry.
+      ggraphic:
         patterns:
-          - '@wordpress/*'
-          - 'sass'
-          - 'sass-loader'
+          - '@ggraphic/*'
       minor-patch:
         update-types:
           - 'minor'
@@ -106,13 +129,11 @@ updates:
           - '@eslint/*'
           - 'eslint-*'
           - '@typescript-eslint/*'
+          - 'typescript-eslint'
           - 'prettier'
           - 'prettier-*'
           - '@commitlint/*'
           - 'husky'
-          - '@wordpress/*'
-          - 'sass'
-          - 'sass-loader'
     ignore:
       # --- React: deliberately NOT auto-updated at all ---------------------
       # react/react-dom are decoupled between web and mobile on purpose (see
@@ -135,27 +156,6 @@ updates:
       - dependency-name: '@eslint/js'
         update-types: ['version-update:semver-major']
       - dependency-name: 'typescript'
-        update-types: ['version-update:semver-major']
-      # @wordpress/scripts 33 pulls a typescript-eslint/ts-api-utils combination
-      # that breaks linting monorepo-wide. Drop once the ts-api-utils override
-      # in pnpm.overrides can go (i.e. after the eslint-10 bump above).
-      #
-      # The rest of the Gutenberg stack is gated on the SAME unblock: wp-scripts
-      # owns the webpack/babel/sass pipeline, so @wordpress/components 37,
-      # block-editor 16, base-styles 11 and sass-loader 17 cannot land while
-      # scripts stays on 31 — they would desync the build. Drop ALL of these
-      # together and do the Gutenberg upgrade in ONE deliberate PR.
-      - dependency-name: '@wordpress/*'
-        update-types: ['version-update:semver-major']
-      - dependency-name: 'sass-loader'
-        update-types: ['version-update:semver-major']
-
-      # --- Neutralised by pnpm.overrides -----------------------------------
-      # zod is pinned to ^3.24.1 in pnpm.overrides, so a v4 bump would only
-      # change manifests while v3 stays installed — a lie, not an update.
-      # Drop this ignore as part of the dedicated zod-4 migration (which also
-      # removes the better-auth>zod / knip>zod scoped overrides).
-      - dependency-name: 'zod'
         update-types: ['version-update:semver-major']
 
       # --- Expo SDK owns these versions — ALL update types ------------------
@@ -188,6 +188,184 @@ updates:
       - dependency-name: 'react-native-*'
       - dependency-name: '@react-native/*'
       - dependency-name: '@react-native-*/*'
+
+      # --- License pin --------------------------------------------------------
+      # @iconify-json/ri 1.2.10 is Remix Icon 4.8.0 under Apache-2.0. Remix Icon
+      # 4.9.0 (Jan 2026) moved to the "Remix Icon License v1.0", which forbids
+      # competing icon libraries (3.2) and use as a logo or brand mark (3.3) —
+      # both things a design editor lets people do. The editor pins 1.2.10
+      # exactly; a newer pack needs its license read before anyone bumps it.
+      - dependency-name: '@iconify-json/ri'
+
+  # =============================================================================
+  # PIP - services/nlp (outside the pnpm workspace, own lockfile)
+  # =============================================================================
+  # pyproject.toml only carries `>=` floors; requirements.txt is the pinned
+  # closure (`uv pip compile pyproject.toml -o requirements.txt`) and the file
+  # Dependabot bumps. Without it every image build resolved a different set.
+  - package-ecosystem: 'pip'
+    directory: '/services/nlp'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '05:00'
+      timezone: 'Europe/Berlin'
+    open-pull-requests-limit: 3
+    labels:
+      - 'dependencies'
+      - 'python'
+    groups:
+      python:
+        patterns:
+          - '*'
+    # requirements*.txt is a COMPILED CLOSURE, and Dependabot rewrites single
+    # lines in it instead of recompiling. It therefore proposes transitive
+    # versions the closure's own pins forbid, and the resulting PR cannot
+    # install at all: #3272 and #3305 both carried
+    # `pydantic-core` 2.46.5 -> 2.49.0 while leaving `pydantic==2.13.5`, which
+    # requires `pydantic-core==2.46.5` EXACTLY, so `NLP Service (Python)` died
+    # with `ResolutionImpossible` before it ever reached pytest.
+    #
+    # The two rules below are derived from PyPI metadata for all 57 pinned
+    # packages, not from the two that happened to break (#3303):
+    #   - exactly ONE package is locked to a single version (pydantic-core);
+    #   - 25 of the 57 are upper-capped by a parent (`thinc<8.4.0` from spacy,
+    #     `blis<1.4.0` from thinc, `numpy<3.0.0`, `anyio<5`, ...), so a MAJOR
+    #     bump of any of them cannot resolve on its own.
+    # `httpcore` looks locked too (`httpx` requires `httpcore==1.*`) but that
+    # wildcard admits every 1.x, so it is deliberately NOT ignored here.
+    #
+    # Minor and patch bumps of the other 56 still come through, which is where
+    # the real security value is. A MAJOR — of a transitive or of a direct
+    # dependency (fastapi, spacy, pydantic, uvicorn) — is a deliberate
+    # recompile, not a line edit:
+    #   uv pip compile pyproject.toml -o requirements.txt
+    #   uv pip compile pyproject.toml --extra dev -o requirements-dev.txt
+    # Same shape as the docker entry below, and the same tradeoff: a
+    # major-only security fix would need that recompile by hand. The Dependabot
+    # ALERT still fires either way.
+    #
+    # Do NOT use per-PR `@dependabot ignore` comments for this instead. They are
+    # account/repo state that leaves no trace in this file, and the one used to
+    # close #3272 (`@dependabot ignore pydantic-core`) did not stop #3305 from
+    # proposing the identical impossible bump a week later.
+    ignore:
+      - dependency-name: 'pydantic-core'
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  # =============================================================================
+  # PIP - services/browser-agent (outside the pnpm workspace, own lockfile)
+  # =============================================================================
+  # Same shape as services/nlp above: requirements.txt is the compiled closure
+  # (header of the file has the command) and Dependabot only edits lines.
+  # browser-use pins almost all of its own dependencies EXACTLY (`==`), so a
+  # line bump of any of them cannot resolve — the nlp failure mode (#3303), at
+  # scale. The list below is every package in the closure that some other
+  # pinned package requires with `==`, derived from the installed metadata
+  # (27.10.2026, browser-use 0.13.14: 38 of 106) plus browser-use itself,
+  # whose bump changes those pins and is a recompile:
+  #   uv pip compile pyproject.toml --override overrides.txt --python-version 3.13 \
+  #     --python-platform x86_64-unknown-linux-gnu -o requirements.txt
+  # overrides.txt lifts upstream `==` pins that carry security advisories, so
+  # the closure is installed with `pip install --no-deps`.
+  # Minor and patch bumps of the remaining packages (fastapi, uvicorn,
+  # starlette, certifi, …) still come through. Recompute the list on every
+  # browser-use bump.
+  - package-ecosystem: 'pip'
+    directory: '/services/browser-agent'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '05:00'
+      timezone: 'Europe/Berlin'
+    open-pull-requests-limit: 3
+    labels:
+      - 'dependencies'
+      - 'python'
+    groups:
+      python:
+        patterns:
+          - '*'
+    ignore:
+      - dependency-name: 'aiohttp'
+      - dependency-name: 'anyio'
+      - dependency-name: 'browser-harness'
+      - dependency-name: 'browser-use'
+      - dependency-name: 'bubus'
+      - dependency-name: 'cdp-use'
+      - dependency-name: 'click'
+      - dependency-name: 'cloudpickle'
+      - dependency-name: 'fetch-use'
+      - dependency-name: 'google-api-core'
+      - dependency-name: 'google-api-python-client'
+      - dependency-name: 'google-auth'
+      - dependency-name: 'google-auth-oauthlib'
+      - dependency-name: 'google-genai'
+      - dependency-name: 'groq'
+      - dependency-name: 'httpcore2'
+      - dependency-name: 'httpx'
+      - dependency-name: 'inquirerpy'
+      - dependency-name: 'markdownify'
+      - dependency-name: 'mcp'
+      - dependency-name: 'mcp-types'
+      - dependency-name: 'ollama'
+      - dependency-name: 'pillow'
+      - dependency-name: 'posthog'
+      - dependency-name: 'psutil'
+      - dependency-name: 'pydantic'
+      - dependency-name: 'pydantic-core'
+      - dependency-name: 'pydantic-settings'
+      - dependency-name: 'pyotp'
+      - dependency-name: 'pypdf'
+      - dependency-name: 'python-docx'
+      - dependency-name: 'python-dotenv'
+      - dependency-name: 'reportlab'
+      - dependency-name: 'requests'
+      - dependency-name: 'rich'
+      - dependency-name: 'screeninfo'
+      - dependency-name: 'typing-extensions'
+      - dependency-name: 'uuid7'
+      - dependency-name: 'websockets'
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+
+  # =============================================================================
+  # DOCKER - base images of the seven Dockerfiles we ship
+  # =============================================================================
+  # Only the FROM lines. Majors (node:22 -> 24, python:3.12 -> 3.13) are a
+  # deliberate project, not a bump: node 22 is the version every CI lane and
+  # every base image agree on (see CLAUDE.md › Code Quality, third failure
+  # mode), and reaches end of life on 2027-04-30.
+  - package-ecosystem: 'docker'
+    directories:
+      - '/apps/api'
+      - '/apps/web'
+      - '/apps/gruen-o-mat'
+      - '/services/hocuspocus'
+      - '/services/nlp'
+      - '/services/browser-agent'
+      - '/documentation'
+    schedule:
+      interval: 'weekly'
+      day: 'monday'
+      time: '05:00'
+      timezone: 'Europe/Berlin'
+    open-pull-requests-limit: 2
+    labels:
+      - 'dependencies'
+      - 'docker'
+    groups:
+      base-images:
+        patterns:
+          - '*'
+    ignore:
+      - dependency-name: '*'
+        update-types: ['version-update:semver-major']
+      # services/nlp: the spaCy stack (blis etc.) has no wheels for Python 3.14+ yet
+      # (3.15-slim broke the nlp build: "No matching distribution found for blis==1.3.3")
+      - dependency-name: 'python'
+        versions: ['>=3.14']
 
   # =============================================================================
   # CARGO - Tauri desktop shell (separate workspace, own lockfile)

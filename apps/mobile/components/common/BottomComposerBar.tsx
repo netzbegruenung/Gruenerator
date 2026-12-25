@@ -1,10 +1,13 @@
-import { useEffect, useState } from 'react';
-import { Keyboard, Platform, View } from 'react-native';
-import { KeyboardAvoidingView } from 'react-native-keyboard-controller';
-import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { type ReactNode } from 'react';
+import {
+  KeyboardAvoidingView,
+  useReanimatedKeyboardAnimation,
+} from 'react-native-keyboard-controller';
+import Animated, { useAnimatedStyle } from 'react-native-reanimated';
 
-import { spacing } from '../../theme';
-import { FLOATING_TAB_BAR_HEIGHT } from '../../theme/layout';
+import { useTabBarClearance } from '../../hooks/useTabBarClearance';
+import { spacing, typeScale } from '../../theme';
+import { COMPOSER_BOTTOM_INSET_RAISED } from '../../theme/layout';
 
 import { Composer, useComposerEdge, type ComposerProps } from './Composer';
 
@@ -25,9 +28,23 @@ export function BottomComposerBar({
   autoFocus = false,
   onDismissEmpty,
   onClose,
+  onTextChange,
+  submitAs,
+  showMentions,
+  accessory,
+  accessoryBesideAction,
+  accentColor,
+  header,
+  variant = 'bar',
+  minHeight,
+  toolbarTone,
+  submitOnEnter,
+  surface,
+  footer,
 }: {
   placeholder?: string;
-  onSend: (text: string) => void;
+  /** Return `false` to keep the text in the field (a search, not a send). */
+  onSend: (text: string) => void | false;
   onSettings?: () => void;
   showActionSheet?: boolean;
   onAttach?: ComposerProps['onAttach'];
@@ -35,32 +52,44 @@ export function BottomComposerBar({
   autoFocus?: boolean;
   onDismissEmpty?: () => void;
   onClose?: () => void;
+  onTextChange?: ComposerProps['onTextChange'];
+  submitAs?: ComposerProps['submitAs'];
+  showMentions?: ComposerProps['showMentions'];
+  accessory?: ComposerProps['accessory'];
+  accessoryBesideAction?: ComposerProps['accessoryBesideAction'];
+  accentColor?: ComposerProps['accentColor'];
+  /** `card` stacks the input above its toolbar (two rows); `bar` is one pill. */
+  variant?: ComposerProps['variant'];
+  minHeight?: ComposerProps['minHeight'];
+  toolbarTone?: ComposerProps['toolbarTone'];
+  submitOnEnter?: ComposerProps['submitOnEnter'];
+  /** Rides on top of the composer, up with the keyboard (filter chips, a hint). */
+  header?: ReactNode;
+  surface?: ComposerProps['surface'];
+  /** Between the composer and the keyboard (settings of what is being typed). */
+  footer?: ReactNode;
 }) {
-  const insets = useSafeAreaInsets();
-  const [keyboardVisible, setKeyboardVisible] = useState(false);
   const edge = useComposerEdge();
 
-  useEffect(() => {
-    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const show = Keyboard.addListener(showEvt, () => setKeyboardVisible(true));
-    const hide = Keyboard.addListener(hideEvt, () => setKeyboardVisible(false));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  // iOS: the floating tab bar is already inside insets.bottom, so clearing that inset +
-  // a small gap sits the composer just above it. Android: the capsule tab bar is
-  // absolutely positioned (ClassicTabLayout), so the navigator reserves no space for it
-  // and the composer has to clear it itself. Keyboard open → collapse to a gap (the tab
-  // bar hides) and let KeyboardAvoidingView lift the composer.
-  const idlePadding =
-    Platform.OS === 'ios'
-      ? insets.bottom + spacing.xsmall
-      : insets.bottom + FLOATING_TAB_BAR_HEIGHT + spacing.xsmall;
-  const paddingBottom = keyboardVisible ? spacing.xsmall : idlePadding;
+  // Keyboard open → collapse to the seam and let KeyboardAvoidingView lift the
+  // composer. The seam is `COMPOSER_BOTTOM_INSET_RAISED` — the same number the
+  // thread's composer and the start screen's docking spacer dock onto. This bar
+  // carried its own `spacing.xsmall` from before that constant was measured, which
+  // put it 3.5dp tighter than the other two composers on the same handset.
+  //
+  // `behavior="padding"` lifts the bar until its bottom meets the keyboard, so the
+  // gap above the keyboard IS this padding. It used to switch between the two
+  // numbers on `keyboardWillShow`/`keyboardDidShow` — a React render that dropped
+  // the composer 16dp in one frame (measured on a Pixel 7, 08.11.2026) and threw
+  // it back up on close. Interpolated with the keyboard's own progress on the UI
+  // thread instead, it changes with the keyboard and never in a step. Both ends
+  // are numbers computed here: the worklet must not call `typeScale`.
+  const idlePadding = useTabBarClearance(spacing.xsmall);
+  const raisedPadding = typeScale(COMPOSER_BOTTOM_INSET_RAISED);
+  const keyboard = useReanimatedKeyboardAnimation();
+  const dockPadding = useAnimatedStyle(() => ({
+    paddingBottom: idlePadding + (raisedPadding - idlePadding) * keyboard.progress.get(),
+  }));
 
   return (
     // `automaticOffset`: the bar is nested below the header + inside a flex column,
@@ -72,9 +101,14 @@ export function BottomComposerBar({
       automaticOffset
       keyboardVerticalOffset={keyboardVerticalOffset}
     >
-      <View style={[edge, { paddingBottom }]}>
+      <Animated.View style={[edge, dockPadding]}>
+        {header}
         <Composer
-          variant="bar"
+          variant={variant}
+          minHeight={minHeight}
+          toolbarTone={toolbarTone}
+          submitOnEnter={submitOnEnter}
+          {...(surface && { surface })}
           testIDPrefix="tab-composer"
           placeholder={placeholder}
           onSubmit={onSend}
@@ -84,8 +118,15 @@ export function BottomComposerBar({
           autoFocus={autoFocus}
           onDismissEmpty={onDismissEmpty}
           onClose={onClose}
+          onTextChange={onTextChange}
+          submitAs={submitAs}
+          showMentions={showMentions}
+          accessory={accessory}
+          accessoryBesideAction={accessoryBesideAction}
+          accentColor={accentColor}
         />
-      </View>
+        {footer}
+      </Animated.View>
     </KeyboardAvoidingView>
   );
 }

@@ -1,10 +1,8 @@
 /**
  * Presentation generation service (reveal.js decks, subtype 'presentations').
  *
- * Chat-side lifecycle of a deck: generate a structured deck from a prompt
- * (create_presentation intent / praesentation-erstellen forced tool), create
- * the collaborative_documents row, and seed the Y.Doc so the editor finds the
- * slides on first open. Also the server-side reader that renders a deck's
+ * Chat-side helpers for decks: the structure schema and parser for the
+ * create_presentation tool, and the server-side reader that renders a deck's
  * current state as markdown for @mention context injection.
  *
  * Mirrors sheets/SheetGenerationService.ts. Reveal-free on purpose: the Y.Doc
@@ -14,58 +12,26 @@
  */
 
 import { promisify } from 'util';
-import { gunzip, gzip } from 'zlib';
+import { gunzip } from 'zlib';
 
 import {
   isPresentationBrand,
   type PresentationBrand,
   PRESENTATION_META_KEYS,
-  PRESENTATION_SCHEMA_VERSION,
   PRESENTATION_YDOC_KEYS,
   formatSlidesAsMarkdown,
   slideLayoutSchema,
   type Slide,
   type SlideLayout,
 } from '@gruenerator/contracts';
-import {
-  bodyFragmentKey,
-  fragmentToMarkdown,
-  seedFragmentFromMarkdown,
-} from '@gruenerator/contracts/presentations-richtext';
+import { bodyFragmentKey, fragmentToMarkdown } from '@gruenerator/contracts/presentations-richtext';
 import * as Y from 'yjs';
 
-import { collaborative_documents_init } from '../../database/schema/collaborative.js';
-import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { createLogger } from '../../utils/logger.js';
 
-const gzipAsync = promisify(gzip);
 const gunzipAsync = promisify(gunzip);
-const log = createLogger('PresentationGeneration');
 
 const PRESENTATIONS_SUBTYPE = 'presentations';
-
-export const PRESENTATION_GENERATION_PROMPT = `Du bist ein Präsentations-Assistent für die Grünen. Erstelle eine vollständige Präsentation (Foliensatz) basierend auf der Beschreibung.
-
-Antworte NUR mit einem JSON-Objekt in exakt diesem Format:
-{
-  "title": "Passender Präsentationstitel",
-  "slides": [
-    { "layout": "title", "title": "Titel der Präsentation", "body": "Untertitel oder Anlass", "notes": "" },
-    { "layout": "content", "title": "Ausgangslage", "body": "- Erster Punkt\\n- Zweiter Punkt", "notes": "Kurze Sprechernotiz" }
-  ]
-}
-
-Regeln:
-- 5 bis 12 Folien
-- Die erste Folie hat layout "title" (Deckblatt)
-- Layouts: "title" = Titelfolie, "content" = Titel + Aufzählung, "split" = zweispaltig, "quote" = Zitat, "image" = Bildfolie
-- "body" ist Markdown — nutze "- " für Aufzählungen. Stichpunkte statt Fließtext
-- KEINE Markdown-Tabellen ("| … |"). Eine Folie kennt Absätze und Aufzählungen, keine Tabellen — schreibe eine Gegenüberstellung als Aufzählung ("- Quelle: Rat der EU — Datum: 05.03.2026")
-- "notes" sind optionale Sprechernotizen (können leer sein)
-- Schreibe jede Folie inhaltlich aus. NIEMALS Platzhalter wie "Kernpunkt 1", "Beispieltitel" oder "hier Inhalt einfügen" — wenn der Auftrag zu einem Punkt nichts hergibt, lass die Folie weg statt sie zu füllen
-- Enthält der Auftrag recherchierte Quellen (Zeilen der Form "[1] Titel <URL> — Auszug"), nutze deren Fakten und schließe mit einer Quellenfolie ab, die Titel und vollständige URL je Quelle nennt
-- Schreibe auf Deutsch mit geschlechtergerechter Sprache (Genderstern *)`;
 
 export interface PresentationStructure {
   title: string;
@@ -175,25 +141,6 @@ function isCodeLayout(layout: SlideLayout): boolean {
   return layout === 'code';
 }
 
-/** Build a slide Y.Map (kept local to avoid importing the reveal editor pkg).
- * Non-code bodies are seeded into a fragment separately (see the caller). */
-function buildSlideYMap(slide: Slide): Y.Map<unknown> {
-  const m = new Y.Map<unknown>();
-  m.set('id', slide.id);
-  m.set('layout', slide.layout);
-  m.set('title', slide.title);
-  if (isCodeLayout(slide.layout)) m.set('body', slide.body);
-  m.set('notes', slide.notes);
-  m.set('background', slide.background ?? null);
-  m.set('transition', slide.transition ?? null);
-  m.set('fragments', slide.fragments ?? false);
-  m.set('autoAnimate', slide.autoAnimate ?? false);
-  m.set('hidden', slide.hidden ?? false);
-  m.set('codeLanguage', slide.codeLanguage ?? null);
-  m.set('variant', slide.variant ?? 0);
-  return m;
-}
-
 function readSlideYMap(m: Y.Map<unknown>, ydoc: Y.Doc): Slide {
   const id = String(m.get('id') ?? '');
   const layout = (m.get('layout') as SlideLayout) ?? 'content';
@@ -214,78 +161,6 @@ function readSlideYMap(m: Y.Map<unknown>, ydoc: Y.Doc): Slide {
     codeLanguage: (m.get('codeLanguage') as string | null) ?? null,
     variant: Number(m.get('variant') ?? 0),
   };
-}
-
-function structureToSlides(structure: PresentationStructure): Slide[] {
-  return structure.slides.map((s) => ({
-    id: crypto.randomUUID(),
-    layout: s.layout,
-    title: s.title,
-    body: s.body,
-    notes: s.notes,
-    background: null,
-    transition: null,
-    fragments: false,
-  }));
-}
-
-/**
- * Create the collaborative_documents row and seed the Y.Doc (gzipped into
- * collaborative_documents_init) so the first editor open finds the slides
- * instead of seeding a blank deck.
- */
-export async function createPresentationDocument(
-  structure: PresentationStructure,
-  userId: string,
-  userLocale?: string | null
-): Promise<{ id: string; title: string }> {
-  const db = getPostgresInstance();
-  const result = await db.query(
-    `INSERT INTO collaborative_documents
-      (title, created_by, last_edited_by, document_subtype, permissions, is_public)
-     VALUES ($1, $2, $2, $3, $4, false)
-     RETURNING id, title`,
-    [
-      structure.title,
-      userId,
-      PRESENTATIONS_SUBTYPE,
-      JSON.stringify({ [userId]: { level: 'owner', granted_at: new Date().toISOString() } }),
-    ]
-  );
-  const id = result[0].id as string;
-  const title = result[0].title as string;
-
-  try {
-    const ydoc = new Y.Doc();
-    const slidesArr = ydoc.getArray<Y.Map<unknown>>(PRESENTATION_YDOC_KEYS.slides);
-    const meta = ydoc.getMap<unknown>(PRESENTATION_YDOC_KEYS.meta);
-    const slides = structureToSlides(structure);
-    ydoc.transact(() => {
-      slidesArr.insert(0, slides.map(buildSlideYMap));
-      for (const slide of slides) {
-        if (!isCodeLayout(slide.layout) && slide.body) {
-          seedFragmentFromMarkdown(ydoc.getXmlFragment(bodyFragmentKey(slide.id)), slide.body);
-        }
-      }
-      meta.set(PRESENTATION_META_KEYS.seeded, true);
-      meta.set(PRESENTATION_META_KEYS.schemaVersion, PRESENTATION_SCHEMA_VERSION);
-      if (isPresentationBrand(userLocale)) {
-        meta.set(PRESENTATION_META_KEYS.brand, userLocale);
-      }
-    });
-    const compressed = await gzipAsync(Y.encodeStateAsUpdate(ydoc));
-    await getDrizzleInstance()
-      .insert(collaborative_documents_init)
-      .values({ document_id: id, init_data: compressed })
-      .onConflictDoNothing();
-  } catch (err) {
-    // Seed failure is non-fatal: the editor seeds a blank deck on open.
-    log.warn(
-      `Failed to seed presentation Y.Doc for ${id}: ${err instanceof Error ? err.message : String(err)}`
-    );
-  }
-
-  return { id, title };
 }
 
 export interface LoadedPresentationState {
@@ -318,6 +193,7 @@ export async function loadPresentationState(
      AND (created_by = $3::uuid OR permissions ? $3::text
           OR id::text IN (SELECT gcs.content_id FROM group_content_shares gcs
                     INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id = $3::uuid AND gm.is_active = TRUE
+                    INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
                     WHERE gcs.content_type = 'collaborative_documents'))`,
     [presentationId, PRESENTATIONS_SUBTYPE, userId]
   );

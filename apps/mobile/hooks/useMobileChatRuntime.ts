@@ -2,161 +2,121 @@ import { useLocalRuntime, type LocalRuntimeOptions } from '@assistant-ui/react-n
 import {
   createGrueneratorModelAdapter,
   useAgentStore,
-  useChatConfigStore,
-  createChatApiClient,
+  type GrueneratorAdapterCallbacks,
   type GrueneratorAdapterConfig,
   type StreamMetadata,
 } from '@gruenerator/chat';
-import { useCallback, useEffect, useMemo, useRef } from 'react';
-import { useShallow } from 'zustand/shallow';
+import { useCallback, useMemo } from 'react';
 
 import { getResearchCollectionIds } from '../config/notebooksConfig';
 import { useNotebookFilterStore } from '../stores/notebookFilterStore';
 import { usePreferencesStore } from '../stores/preferencesStore';
 
+import { useResetUnavailableModel } from './useResetUnavailableModel';
+
 interface MobileChatRuntimeOptions {
   adapters?: LocalRuntimeOptions['adapters'];
+  /** Request config read at send time; the main chat's agent-store config by default. */
+  getConfig?: () => GrueneratorAdapterConfig;
+  /** Replaces the main chat's callbacks, which mint drafts and count messages in the
+   *  global agent store (the site creator's own thread must not touch it). */
+  callbacks?: GrueneratorAdapterCallbacks;
 }
 
-export function useMobileChatRuntime(opts?: MobileChatRuntimeOptions) {
-  const {
-    selectedAgentId,
-    selectedModel,
-    enabledTools,
-    selectedNotebookId,
-    threadMode,
-    searchMode,
-    customSystemPrompt,
-    customRoleName,
-    customEnabledTools,
-    pinnedConnector,
-    activeSkillMention,
-  } = useAgentStore(
-    useShallow((s) => ({
-      selectedAgentId: s.selectedAgentId,
-      selectedModel: s.selectedModel,
-      enabledTools: s.enabledTools,
-      selectedNotebookId: s.selectedNotebookId,
-      threadMode: s.threadMode,
-      searchMode: s.searchMode,
-      customSystemPrompt: s.customSystemPrompt,
-      customRoleName: s.customRoleName,
-      customEnabledTools: s.customEnabledTools,
-      pinnedConnector: s.pinnedConnector,
-      activeSkillMention: s.activeSkillMention,
-    }))
-  );
+/**
+ * Builds the request config at send time instead of subscribing to it.
+ *
+ * Two runtimes use this hook — the root drawer runtime (mounted around every
+ * screen) and the per-conversation one. Subscribing to the agent, notebook and
+ * preference stores re-rendered both on every write to any of those fields:
+ * opening a chat writes agent/notebook/mode, every finished turn writes the
+ * message count, every thread switch reloads the compaction state. Each of those
+ * rebuilt the model adapter and re-pushed options into both runtimes — in the
+ * middle of the push animation. The adapter calls `getConfig()` once at the
+ * start of each run, so reading the stores there sends exactly what a
+ * subscription would have, with nothing to re-render in between.
+ */
+export function readAdapterConfig(): GrueneratorAdapterConfig {
+  const agent = useAgentStore.getState();
+  const notebookFilter = useNotebookFilterStore.getState();
+  const { notebookDepth } = usePreferencesStore.getState();
+  const { selectedNotebookId } = agent;
   // Notebook filter selection (facets, sources) — only honoured while it belongs
   // to the notebook being asked, so it can't leak between notebooks. The depth is
   // not scoped that way: it is a standing preference, not a filter.
-  const notebookFilterState = useNotebookFilterStore(
-    useShallow((s) => ({
-      notebookId: s.notebookId,
-      keywordFilters: s.keywordFilters,
-      collectionIds: s.collectionIds,
-    }))
-  );
-  const notebookDepth = usePreferencesStore((s) => s.notebookDepth);
   const notebookScope =
-    selectedNotebookId && notebookFilterState.notebookId === selectedNotebookId
-      ? notebookFilterState
-      : null;
+    selectedNotebookId && notebookFilter.notebookId === selectedNotebookId ? notebookFilter : null;
 
-  const incrementMessageCount = useAgentStore((s) => s.incrementMessageCount);
-  const needsCompaction = useAgentStore((s) => s.needsCompaction);
-  const compactionState = useAgentStore((s) => s.compactionState);
-  const triggerCompaction = useAgentStore((s) => s.triggerCompaction);
+  return {
+    agentId: agent.selectedAgentId,
+    modelId: agent.selectedModel,
+    // DE-Modellkosten-Regel: nur eine ausdrückliche Wahl im Wähler ('user') darf
+    // serverseitig Large 4 freigeben; Persistenz/Auto-Auflösung senden 'auto'.
+    modelSelectionSource: agent.selectedModelSource === 'user' ? 'user' : 'auto',
+    enabledTools: agent.enabledTools,
+    threadId: agent.currentThreadId,
+    selectedNotebookId,
+    // Notebook mode scopes RAG by collection id. System notebooks resolve to
+    // their `*-system` ids via the research map; user notebooks (UUIDs) return
+    // [] there, so pass the UUID itself as the single collection.
+    selectedNotebookCollectionIds: selectedNotebookId
+      ? (notebookScope?.collectionIds ??
+        (getResearchCollectionIds(selectedNotebookId).length > 0
+          ? getResearchCollectionIds(selectedNotebookId)
+          : [selectedNotebookId]))
+      : undefined,
+    notebookFilters: notebookScope?.keywordFilters,
+    notebookMode: notebookDepth,
+    threadMode: agent.threadMode,
+    searchMode: agent.searchMode,
+    customSystemPrompt: agent.customSystemPrompt,
+    customRoleName: agent.customRoleName,
+    customRoleRef: agent.customRoleRef,
+    customEnabledTools: agent.customEnabledTools,
+    // Without this the "+" sheet's Konnektoren section is decoration: the
+    // adapter injects the connector's mention token and its forcedTool from
+    // exactly this field, and mobile never sent it.
+    pinnedConnector: agent.pinnedConnector,
+    // Likewise for recipes: the `/mention` is stripped from the text, so this
+    // is what carries the recipe's prompt fragment and scoping to the server.
+    activeSkillMention: agent.activeSkillMention,
+    // A user recipe is resolved by row id, not by name: two people may own a
+    // recipe called the same thing, and the mention alone cannot tell them
+    // apart. Null for system recipes, which have no row.
+    activeRecipeId: agent.activeRecipeId,
+  };
+}
 
-  const getConfig = useCallback(
-    (): GrueneratorAdapterConfig => ({
-      agentId: selectedAgentId,
-      modelId: selectedModel,
-      // Web search is removed from the mobile app; the shared store may still
-      // carry web: true from web/legacy state, so force it off here.
-      enabledTools: { ...enabledTools, web: false },
-      threadId: useAgentStore.getState().currentThreadId,
-      selectedNotebookId,
-      // Notebook mode scopes RAG by collection id. System notebooks resolve to
-      // their `*-system` ids via the research map; user notebooks (UUIDs) return
-      // [] there, so pass the UUID itself as the single collection.
-      selectedNotebookCollectionIds: selectedNotebookId
-        ? (notebookScope?.collectionIds ??
-          (getResearchCollectionIds(selectedNotebookId).length > 0
-            ? getResearchCollectionIds(selectedNotebookId)
-            : [selectedNotebookId]))
-        : undefined,
-      notebookFilters: notebookScope?.keywordFilters,
-      notebookMode: notebookDepth,
-      threadMode,
-      searchMode,
-      customSystemPrompt,
-      customRoleName,
-      customEnabledTools,
-      // Without this the "+" sheet's Konnektoren section is decoration: the
-      // adapter injects the connector's mention token and its forcedTool from
-      // exactly this field, and mobile never sent it.
-      pinnedConnector,
-      // Likewise for recipes: the `/mention` is stripped from the text, so this
-      // is what carries the recipe's prompt fragment and scoping to the server.
-      activeSkillMention,
-    }),
-    [
-      selectedAgentId,
-      selectedModel,
-      enabledTools,
-      selectedNotebookId,
-      notebookScope,
-      notebookDepth,
-      threadMode,
-      searchMode,
-      customSystemPrompt,
-      customRoleName,
-      customEnabledTools,
-      pinnedConnector,
-      activeSkillMention,
-    ]
-  );
-
+export function useMobileChatRuntime(opts?: MobileChatRuntimeOptions) {
+  // Die Laufzeit sendet `selectedModel` aus dem Store: eine abgeschaltete Lane
+  // fällt hier auf `auto`, bevor der nächste Turn sie verschickt.
+  useResetUnavailableModel();
   const onThreadCreated = useCallback((newThreadId: string) => {
-    useAgentStore.getState().setCurrentThread(newThreadId);
+    useAgentStore.getState().mintThreadFromDraft(newThreadId);
   }, []);
 
-  const fetchFn = useChatConfigStore((s) => s.fetch);
-  const onUnauthorized = useChatConfigStore((s) => s.onUnauthorized);
-  const runtimeApiClient = useMemo(
-    () => createChatApiClient(fetchFn, onUnauthorized),
-    [fetchFn, onUnauthorized]
+  const onComplete = useCallback((_metadata: StreamMetadata) => {
+    const store = useAgentStore.getState();
+    if (store.currentThreadId) {
+      store.incrementMessageCount();
+      store.incrementMessageCount();
+    }
+  }, []);
+
+  const defaultCallbacks = useMemo(
+    () => ({ onThreadCreated, onComplete }),
+    [onThreadCreated, onComplete]
   );
-
-  const needsCompactionRef = useRef(needsCompaction);
-  const compactionSummaryRef = useRef(compactionState.summary);
-  useEffect(() => {
-    needsCompactionRef.current = needsCompaction;
-    compactionSummaryRef.current = compactionState.summary;
-  }, [needsCompaction, compactionState.summary]);
-
-  const onComplete = useCallback(
-    (_metadata: StreamMetadata) => {
-      const tid = useAgentStore.getState().currentThreadId;
-      if (tid) {
-        incrementMessageCount();
-        incrementMessageCount();
-
-        if (needsCompactionRef.current && !compactionSummaryRef.current) {
-          void triggerCompaction(tid, runtimeApiClient);
-        }
-      }
-    },
-    [incrementMessageCount, triggerCompaction, runtimeApiClient]
-  );
-
-  const callbacks = useMemo(() => ({ onThreadCreated, onComplete }), [onThreadCreated, onComplete]);
-  /* eslint-disable react-hooks/refs -- callbacks are only invoked asynchronously, not during render */
+  const callbacks = opts?.callbacks ?? defaultCallbacks;
+  const getConfig = opts?.getConfig ?? readAdapterConfig;
+  // Pinned: every chat screen mounts under the drawer's thread-list runtime
+  // (AppDrawer), so assistant-ui reports the DRAWER's main thread as the run's
+  // thread id. The default 'runtime' binding would prefer that over the screen's
+  // own id and post a new chat into an existing thread (#4477).
   const modelAdapter = useMemo(
-    () => createGrueneratorModelAdapter(getConfig, callbacks),
+    () => createGrueneratorModelAdapter(getConfig, callbacks, { threadBinding: 'pinned' }),
     [getConfig, callbacks]
   );
-  /* eslint-enable react-hooks/refs */
 
   const runtimeOptions: LocalRuntimeOptions = useMemo(
     () => ({

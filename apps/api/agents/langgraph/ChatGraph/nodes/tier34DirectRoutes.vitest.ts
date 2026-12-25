@@ -2,9 +2,11 @@
  * Die beiden Direktrouten aus Tier 3.4 — und was sie NICHT beanspruchen dürfen.
  *
  * Beide sind Präzisionsmuster, keine Gitter, und der Unterschied hat hier
- * Zähne: `create_recurring_task` steht nicht in `AGENTIC_INTENTS`, der
- * Dispatcher legt also OHNE Rückfrage an. Ein Fehlalarm schreibt in die
- * Datenbank und lässt die eigentliche Frage unbeantwortet. `chat_history` läuft
+ * Zähne. Der Dauerauftrag geht seit 09/2026 als `agentic` mit Pin auf das
+ * Werkzeug `recurring_tasks` in die Schleife, und das Anlegen ist dort eine
+ * Karte — ein Fehlalarm schreibt also nicht mehr in die Datenbank, aber er
+ * zwingt den ersten Werkzeugaufruf auf `recurring_tasks` (`pinnedFirstTool`)
+ * und lässt die eigentliche Frage einen Umweg nehmen. `chat_history` läuft
  * mit `excludeThreadId: currentThread`, ein Fehlalarm beantwortet die Nachricht
  * also aus FREMDEN Gesprächen.
  *
@@ -15,7 +17,12 @@
  */
 import { describe, expect, it } from 'vitest';
 
-import { CHAT_HISTORY_DIRECT, looksLikeRecurringOrder } from './classifierSignals.js';
+import {
+  CHAT_HISTORY_DIRECT,
+  looksLikeRecurringOrder,
+  asksOwnNotebookContents,
+  ownContentFirstTool,
+} from './classifierSignals.js';
 
 describe('looksLikeRecurringOrder — beansprucht', () => {
   it.each([
@@ -99,12 +106,27 @@ describe('looksLikeRecurringOrder — satzweise, nicht absatzweise', () => {
 describe('CHAT_HISTORY_DIRECT — die Präzisionshälfte', () => {
   it.each([
     'Was haben wir letztes Mal zur Kampagnenplanung besprochen?',
-    'Finde mein Dokument über Windkraft',
-    'Zeig mir meine Präsentationen',
     'Erinnerst du dich an unseren Chat über den Newsletter?',
-    'In welchem Reel habe ich über Verkehr geredet?',
+    'Was haben wir gestern zum Antrag besprochen?',
   ])('beansprucht: %s', (text) => {
     expect(CHAT_HISTORY_DIRECT.test(text)).toBe(true);
+  });
+
+  // #3913: eigene Inhalte, die `find_content`/`media` durchsuchen, sind keine
+  // Chat-Erinnerung — die Route fand dort 0 Threads und antwortete „kein Zugriff".
+  it.each([
+    'zeig mir meine Reels zum Thema Seilbahn',
+    'In welchem Reel habe ich über Verkehr geredet?',
+    'zeig mir meine Videos',
+    'welches Video habe ich zu Verkehr gemacht',
+    'das Video das ich hochgeladen habe',
+    'Finde mein Dokument über Windkraft',
+    'Zeig mir meine Präsentationen',
+    'zeig mir meine Boards',
+    'die Tabelle die ich gestern gemacht habe',
+    'das Board das ich letzte Woche angelegt habe',
+  ])('lässt eigene Inhalte dem Loop: %s', (text) => {
+    expect(CHAT_HISTORY_DIRECT.test(text)).toBe(false);
   });
 
   it.each([
@@ -117,5 +139,53 @@ describe('CHAT_HISTORY_DIRECT — die Präzisionshälfte', () => {
     'Mach da weiter',
   ])('beansprucht NICHT: %s', (text) => {
     expect(CHAT_HISTORY_DIRECT.test(text)).toBe(false);
+  });
+});
+
+describe('ownContentFirstTool — eigene Notebooks und Dokumente (#5135, #5137)', () => {
+  it.each([
+    ['Was steht in meinem Notebook zur Kommunalwahl?', 'notebooks'],
+    ['Was steht in meinem Notebook „Marskolonie 2099“?', 'notebooks'],
+    ['Durchsuche meine Notebooks nach dem Radentscheid', 'notebooks'],
+    ['Was steht in unserem geteilten Notebook zur Satzung?', 'notebooks'],
+    ['Fass mein Dokument „Lindenstraße“ zusammen', 'find_content'],
+    ['Fasse meine Präsentation zur Verkehrswende zusammen', 'find_content'],
+  ])('%s → %s', (text, tool) => {
+    expect(ownContentFirstTool(text)).toBe(tool);
+  });
+
+  it.each([
+    // Ohne Possessiv ist es ein System-Notebook bzw. ein Auftrag, kein eigener Inhalt.
+    'Was steht im Notebook der Grünen Hessen zur Bildung?',
+    'Erstelle ein Dokument zum Radweg',
+    'Was ist ein Notebook?',
+    // „mein" ohne Inhalts-Nomen.
+    'Was sagen die Grünen zu meinem Thema Mieten?',
+  ])('kein eigener Inhalt: %s', (text) => {
+    expect(ownContentFirstTool(text)).toBeNull();
+  });
+});
+
+describe('asksOwnNotebookContents — Pin nur bei einer Frage an den Inhalt (Review an #5142)', () => {
+  it.each([
+    'Was steht in meinem Notebook zur Kommunalwahl?',
+    'Was steht in unserem geteilten Notebook zur Satzung?',
+    'Durchsuche meine Notebooks nach dem Radentscheid',
+    'Welche Quellen gibt es in meinen Notebooks zum ÖPNV?',
+    'Fass zusammen, was laut meinem Notizbuch zur Kita gilt',
+  ])('Inhaltsfrage: %s', (text) => {
+    expect(asksOwnNotebookContents(text)).toBe(true);
+  });
+
+  it.each([
+    // „Notebook" ist auch der Laptop.
+    'Mein Notebook ist seit dem letzten Update sehr langsam, was kann ich tun?',
+    'Welche SSD steckt in meinem Notebook?',
+    'Wie installiere ich Firefox auf meinem Notebook?',
+    'Was kann ich tun, wenn in meinem Notebook der Lüfter laut ist?',
+    // Kein Possessiv: System-Notebook.
+    'Was steht im Notebook der Grünen Hessen zur Bildung?',
+  ])('kein Pin: %s', (text) => {
+    expect(asksOwnNotebookContents(text)).toBe(false);
   });
 });

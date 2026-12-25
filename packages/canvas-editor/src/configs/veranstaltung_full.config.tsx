@@ -3,16 +3,6 @@
  * Event sharepic with photo, green section, and date circle
  */
 
-import { HiPhotograph, HiSparkles } from 'react-icons/hi';
-import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi';
-
-import { createAiSectionRegistration } from '../ai/createAiSectionRegistration';
-import { AssetsSection, FrameSettingsSection, ImageBackgroundSection } from '../sidebar/sections';
-import { CombinedTextSection } from '../sidebar/sections/CombinedTextSection';
-import { CANVAS_RECOMMENDED_ASSETS, type AssetInstance } from '../utils/canvasAssets';
-import { VERANSTALTUNG_CONFIG, calculateVeranstaltungLayout } from '../utils/veranstaltungLayout';
-
-import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
 import {
   createAssetActions,
   createIconActions,
@@ -20,28 +10,49 @@ import {
   createShapeActions,
   createIllustrationActions,
   createPillBadgeActions,
-  createBalkenActions,
   createCircleBadgeActions,
   createFrameActions,
   createUserImageActions,
-} from './factory/actionFactories';
-import { makeSectionDefiner } from './factory/defineSection';
-import { injectFeatureProps } from './featureInjector';
-import { PLACEHOLDER_TEXT } from './placeholders';
-import { createShareSection } from './shareSection';
+  carryInstanceState,
+  makeSectionDefiner,
+  injectFeatureProps,
+  PLACEHOLDER_TEXT,
+  createShareSection,
+  type FullCanvasConfig,
+  type LayoutResult,
+  type AdditionalText,
+} from '@ggraphic/editor/config';
+import {
+  type AssetInstance,
+  type StockImageAttribution,
+  type CircleBadgeInstance,
+  type CircleBadgeTextLine,
+  type ChartInstance,
+  type FrameClipType,
+  type FrameInstance,
+  type IllustrationInstance,
+  type PillBadgeInstance,
+  type ShapeInstance,
+  type ShapeType,
+  type ElementPlacement,
+  type UserImageInstance,
+  zoomBackground,
+  straightenResetFor,
+} from '@ggraphic/editor/elements';
+import { CombinedTextSection } from '@ggraphic/editor/sidebar';
+import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi';
 
-import type { TemplateAiCapabilities } from '../ai/types';
-import type { StockImageAttribution } from '../common/imageSourceTypes';
-import type { CanvasAiSnapshot } from '@gruenerator/contracts';
-import type { CircleBadgeInstance, CircleBadgeTextLine } from '../primitives';
-import type { FullCanvasConfig, LayoutResult, AdditionalText } from './types';
+import { CANVAS_RECOMMENDED_ASSETS } from '../brand/grueneAssets';
+import { AssetsSection, FrameSettingsSection } from '../sidebar/sections';
+import { VERANSTALTUNG_CONFIG, calculateVeranstaltungLayout } from '../utils/veranstaltungLayout';
+
+import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
+import { createBalkenActions } from './factory/balkenActions';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from './photoAlt';
+
 import type { BalkenInstance, BalkenMode } from '../utils/balkenUtils';
-import type { ChartInstance } from '../utils/chartUtils';
-import type { FrameClipType, FrameInstance } from '../utils/frameUtils';
-import type { IllustrationInstance } from '../utils/illustrations/types';
-import type { PillBadgeInstance } from '../utils/pillBadgeUtils';
-import type { ShapeInstance, ShapeType } from '../utils/shapes';
-import type { UserImageInstance } from '../utils/userImageUtils';
+import type { SharepicAiCapabilities } from './aiCapabilities';
+import type { CanvasAiSnapshot, StickerRef } from '@gruenerator/contracts';
 
 // ============================================================================
 // STATE TYPE
@@ -56,16 +67,20 @@ export interface VeranstaltungFullState {
   locationName: string;
   address: string;
   currentImageSrc: string;
+  /** Alt text of the photo (`photoAlt.ts`); blank = decoration. */
+  currentImageAlt?: string;
   backgroundImageFile?: File | Blob | null;
   imageOffset: { x: number; y: number };
   imageScale: number;
-  isBackgroundLocked: boolean;
+  backgroundImageOpacity?: number;
   customEventTitleFontSize: number | null;
   customBeschreibungFontSize: number | null;
   eventTitleOpacity?: number;
   beschreibungOpacity?: number;
   titleColor?: string;
   beschreibungColor?: string;
+  eventTitlePosition?: { x: number; y: number };
+  beschreibungPosition?: { x: number; y: number };
   assetInstances: AssetInstance[];
   isDesktop: boolean;
   // Icons & Shapes
@@ -88,6 +103,9 @@ export interface VeranstaltungFullState {
   // Frame instances
   frameInstances: FrameInstance[];
   userImageInstances: UserImageInstance[];
+
+  /** z-order of the collections above; carried by `carryInstanceState`. */
+  layerOrder: string[];
   // Attribution
   imageAttribution?: StockImageAttribution | null;
 
@@ -98,6 +116,25 @@ export interface VeranstaltungFullState {
 // ACTIONS TYPE
 // ============================================================================
 
+/**
+ * Uebernimmt die Schluessel, die die Werkzeugleiste an Titel und Beschreibung
+ * schreibt (Deckkraft, Farbe, gezogene Position), aus dem Seed. Fehlende
+ * Schluessel bleiben weg statt als `undefined` im Zustand zu stehen.
+ */
+function carryTextStyling(props: Record<string, unknown>): Partial<VeranstaltungFullState> {
+  const keys = [
+    'eventTitleOpacity',
+    'beschreibungOpacity',
+    'titleColor',
+    'beschreibungColor',
+    'eventTitlePosition',
+    'beschreibungPosition',
+  ];
+  return Object.fromEntries(
+    keys.filter((k) => props[k] != null).map((k) => [k, props[k]])
+  ) as Partial<VeranstaltungFullState>;
+}
+
 export interface VeranstaltungFullActions {
   setEventTitle: (val: string) => void;
   setBeschreibung: (val: string) => void;
@@ -105,12 +142,12 @@ export interface VeranstaltungFullActions {
   handleBeschreibungFontSizeChange: (size: number) => void;
   setCurrentImageSrc: (file: File | null, objectUrl?: string) => void;
   setImageScale: (scale: number) => void;
-  toggleBackgroundLock: () => void;
-  addAsset: (assetId: string) => void;
+  addAsset: (assetId: string, options?: ElementPlacement) => void;
+  addStickerAsset: (ref: StickerRef, options?: ElementPlacement) => void;
   updateAsset: (id: string, partial: Partial<AssetInstance>) => void;
   removeAsset: (id: string) => void;
   // Icons & Shapes
-  toggleIcon: (id: string, selected: boolean) => void;
+  toggleIcon: (id: string, selected: boolean, options?: ElementPlacement) => void;
   updateIcon: (
     id: string,
     partial: {
@@ -122,11 +159,11 @@ export interface VeranstaltungFullActions {
       opacity?: number;
     }
   ) => void;
-  addShape: (type: ShapeType) => void;
+  addShape: (type: ShapeType, color?: string, options?: ElementPlacement) => void;
   updateShape: (id: string, partial: Partial<ShapeInstance>) => void;
   removeShape: (id: string) => void;
   // Illustration actions
-  addIllustration: (id: string) => void;
+  addIllustration: (id: string, options?: ElementPlacement) => void;
   updateIllustration: (id: string, partial: Partial<IllustrationInstance>) => void;
   removeIllustration: (id: string) => void;
   // Additional Text actions
@@ -146,11 +183,11 @@ export interface VeranstaltungFullActions {
   updatePillBadge: (id: string, partial: Partial<PillBadgeInstance>) => void;
   removePillBadge: (id: string) => void;
   // Balken actions
-  addBalken: (mode: BalkenMode) => void;
+  addBalken: (mode: BalkenMode, options?: ElementPlacement) => void;
   updateBalken: (id: string, partial: Partial<BalkenInstance>) => void;
   removeBalken: (id: string) => void;
   // Frame actions
-  addFrame: (clipType: FrameClipType) => void;
+  addFrame: (clipType: FrameClipType, options?: ElementPlacement) => void;
   updateFrame: (id: string, partial: Partial<FrameInstance>) => void;
   removeFrame: (id: string) => void;
   setFrameImage: (id: string, file: File, objectUrl: string) => void;
@@ -239,6 +276,8 @@ function createDateCircleTextLines(
 /**
  * Create initial date circle badge instance
  */
+const DATE_CIRCLE_ID = 'date-circle';
+
 function createInitialDateCircleBadge(
   weekday: string,
   date: string,
@@ -246,7 +285,7 @@ function createInitialDateCircleBadge(
 ): CircleBadgeInstance {
   const circleConfig = VERANSTALTUNG_CONFIG.circle;
   return {
-    id: 'date-circle',
+    id: DATE_CIRCLE_ID,
     x: circleConfig.centerX,
     y: circleConfig.centerY,
     radius: circleConfig.radius,
@@ -259,6 +298,32 @@ function createInitialDateCircleBadge(
   };
 }
 
+/**
+ * Haelt den Datumskreis am Termin, ohne die Bearbeitung wegzuwerfen.
+ *
+ * `createInitialState` baut nicht nur den ersten Zustand: Karten-Render und
+ * Chat-Bearbeitung setzen den vollen alten Zustand hier neu. Ein festes
+ * `[createInitialDateCircleBadge(...)]` verwarf dabei jede Verschiebung, jede
+ * Groessenaenderung und alle selbst hinzugefuegten Kreise. Uebernommen wird
+ * deshalb der bestehende Kreis, ueberschrieben nur die Zeilen aus dem Termin.
+ */
+function carryDateCircleBadges(
+  props: Record<string, unknown>,
+  weekday: string,
+  date: string,
+  time: string
+): CircleBadgeInstance[] {
+  // Am Vorhandensein des Schluessels entschieden, nicht an der Laenge: eine
+  // leere Liste heisst "der Kreis wurde entfernt". Neu angelegte Seiten
+  // bringen den Schluessel gar nicht erst mit.
+  if (!Array.isArray(props.circleBadgeInstances)) {
+    return [createInitialDateCircleBadge(weekday, date, time)];
+  }
+  const carried = props.circleBadgeInstances as CircleBadgeInstance[];
+  const textLines = createDateCircleTextLines(weekday, date, time);
+  return carried.map((badge) => (badge.id === DATE_CIRCLE_ID ? { ...badge, textLines } : badge));
+}
+
 // ============================================================================
 // FULL CONFIG
 // ============================================================================
@@ -267,7 +332,7 @@ function createInitialDateCircleBadge(
 // AI CAPABILITY
 // ============================================================================
 
-const veranstaltungAiCapabilities: TemplateAiCapabilities<
+const veranstaltungAiCapabilities: SharepicAiCapabilities<
   VeranstaltungFullState,
   VeranstaltungFullActions
 > = {
@@ -344,9 +409,8 @@ export const veranstaltungFullConfig: FullCanvasConfig<
   ai: veranstaltungAiCapabilities,
 
   tabs: [
-    { id: 'image', icon: HiPhotograph, label: 'Bild', ariaLabel: 'Bild anpassen' },
-    { id: 'text', icon: PiTextAa, label: 'Text', ariaLabel: 'Texte hinzufügen' },
-    { id: 'assets', icon: PiSquaresFourFill, label: 'Elemente', ariaLabel: 'Dekorative Elemente' },
+    { id: 'text', icon: PiTextAa, label: 'Text', ariaLabel: 'Text hinzufügen' },
+    { id: 'assets', icon: PiSquaresFourFill, label: 'Elemente', ariaLabel: 'Elemente hinzufügen' },
     {
       id: 'frame-settings',
       icon: PiFrameCornersFill,
@@ -355,39 +419,32 @@ export const veranstaltungFullConfig: FullCanvasConfig<
     },
     toolsTab,
     uploadsTab,
-    { id: 'ai', icon: HiSparkles, label: 'KI', ariaLabel: 'KI-Vorschläge' },
     chatTab,
   ],
 
-  // 'ai' tab kept registered but hidden — Chat tab now drives canvas-AI suggestions.
-  getVisibleTabs: () => ['image', 'text', 'assets', 'tools', 'uploads', 'chat'],
+  getVisibleTabs: () => ['text', 'assets', 'tools', 'uploads', 'chat'],
 
   getAutoSwitchTab: (selectedElement) =>
     selectedElement?.startsWith('chart-')
       ? 'chart-settings'
       : selectedElement?.startsWith('frame-')
         ? 'frame-settings'
-        : null,
+        : selectedElement?.startsWith('balken-')
+          ? 'settings'
+          : null,
+
+  background: (state, actions) => ({
+    currentImageSrc: state.currentImageSrc || undefined,
+    imageAttribution: state.imageAttribution ?? null,
+    onImageChange: (file, url, attribution) => {
+      actions.setCurrentImageSrc(file, url);
+      if (attribution !== undefined) actions.setImageAttribution?.(attribution);
+    },
+    scale: state.imageScale,
+    onScaleChange: actions.setImageScale,
+  }),
 
   sections: {
-    image: section({
-      component: ImageBackgroundSection,
-      propsFactory: (state, actions) => ({
-        currentImageSrc: state.currentImageSrc,
-        onImageChange: (
-          file: File | null,
-          objectUrl?: string,
-          attribution?: StockImageAttribution | null
-        ) => {
-          actions.setCurrentImageSrc(file, objectUrl);
-          if (attribution !== undefined) actions.setImageAttribution?.(attribution);
-        },
-        scale: state.imageScale,
-        onScaleChange: actions.setImageScale,
-        isLocked: state.isBackgroundLocked,
-        onToggleLock: actions.toggleBackgroundLock,
-      }),
-    }),
     text: section({
       component: CombinedTextSection,
       propsFactory: (state, actions) => ({
@@ -404,6 +461,7 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       propsFactory: (state, actions, context) => ({
         // Asset instance props
         onAddAsset: actions.addAsset,
+        onAddStickerAsset: actions.addStickerAsset,
         recommendedAssetIds: CANVAS_RECOMMENDED_ASSETS['veranstaltung'],
 
         // Auto-inject all feature props (icons, shapes, illustrations, balken)
@@ -429,12 +487,51 @@ export const veranstaltungFullConfig: FullCanvasConfig<
     share: createShareSection<VeranstaltungFullState>('veranstaltung', (state) =>
       `${state.eventTitle}\n${state.beschreibung}\n${state.weekday} ${state.date} ${state.time}\n${state.locationName}`.trim()
     ),
-    ai: createAiSectionRegistration('veranstaltung', veranstaltungAiCapabilities),
   },
 
-  // Veranstaltung has complex elements (circle with rotated text, clipped photo)
-  // that don't fit the generic element model well. Using simplified elements.
+  // The date circle (rotated text) doesn't fit the generic element model and is
+  // rendered via circleBadgeInstances; the photo band, title and description are
+  // standard elements.
   elements: [
+    // Green plane behind the photo slot (order -1). The band is a partial-height
+    // cover image, so when it is zoomed out (scale < 1) or no photo is picked the
+    // slot is not fully covered — this plane fills the exposed area with the
+    // template green instead of a transparent hole, mirroring the color-backed
+    // photo templates.
+    {
+      id: 'band-background',
+      type: 'rect',
+      x: 0,
+      y: 0,
+      order: -1,
+      width: VERANSTALTUNG_CONFIG.canvas.width,
+      height: VERANSTALTUNG_CONFIG.photo.height,
+      fill: VERANSTALTUNG_CONFIG.greenSection.color,
+      listening: false,
+    },
+    // Photo band at the top (40% of the canvas). coverFit center-crops to 2:1 to
+    // match the backend reference (veranstaltung_canvas.ts). Fixed slot, not
+    // draggable, and centerZoom so the shared 1–3 zoom magnifies about the slot
+    // centre: zoom-in is a centred crop (no top-left bias, no re-centre needed)
+    // and zoom-out shrinks toward the centre over the green plane behind it
+    // instead of leaving a corner gap. order 0 keeps it behind the green section.
+    {
+      id: 'background-image',
+      type: 'image',
+      x: 0,
+      y: 0,
+      order: 0,
+      width: VERANSTALTUNG_CONFIG.canvas.width,
+      height: VERANSTALTUNG_CONFIG.photo.height,
+      srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
+      offsetKey: 'imageOffset',
+      scaleKey: 'imageScale',
+      draggable: false,
+      opacityStateKey: 'backgroundImageOpacity',
+      coverFit: true,
+      centerZoom: true,
+    },
     // Green section background
     {
       id: 'green-section',
@@ -481,6 +578,7 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       opacityStateKey: 'eventTitleOpacity',
       fill: (state: VeranstaltungFullState, _layout: LayoutResult) => state.titleColor ?? '#FFFFFF',
       fillStateKey: 'titleColor',
+      positionStateKey: 'eventTitlePosition',
     },
     // Description
     {
@@ -517,6 +615,7 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       fill: (state: VeranstaltungFullState, _layout: LayoutResult) =>
         state.beschreibungColor ?? '#FFFFFF',
       fillStateKey: 'beschreibungColor',
+      positionStateKey: 'beschreibungPosition',
     },
     // Date circle is now rendered via circleBadgeInstances for text support
   ],
@@ -536,35 +635,43 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       time,
       locationName: (props.locationName as string | undefined) ?? '',
       address: (props.address as string | undefined) ?? '',
-      currentImageSrc: (props.imageSrc as string | undefined) ?? '',
+      currentImageSrc: (props.currentImageSrc as string) || (props.imageSrc as string) || '',
+      ...carryPhotoAlt(props),
       backgroundImageFile: (props.backgroundImageFile as File | Blob | null | undefined) ?? null,
       imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
       imageScale: (props.imageScale as number | undefined) ?? 1,
-      isBackgroundLocked: false,
-      customEventTitleFontSize: null,
-      customBeschreibungFontSize: null,
-      eventTitleOpacity: 1,
-      beschreibungOpacity: 1,
-      assetInstances: [],
+      backgroundImageOpacity: (props.backgroundImageOpacity as number | undefined) ?? 1,
+      // Carried over from props for the same reason as the two-text factories:
+      // card renders and remote-sync re-seeds run through here, so hard-nulling
+      // silently reverted a chat "Schrift größer" edit on the next render.
+      customEventTitleFontSize:
+        (props.customEventTitleFontSize as number | null | undefined) ?? null,
+      customBeschreibungFontSize:
+        (props.customBeschreibungFontSize as number | null | undefined) ?? null,
+      // Aus den Props statt hart auf 1: dieselbe Begruendung wie bei den
+      // Schriftgroessen darueber. Farbe und gezogene Position standen
+      // ueberhaupt nicht hier und fielen bei jedem Re-Seed weg.
+      ...carryTextStyling(props),
+      // Alles selbst Hinzugefuegte statt hart `[]`: sonst raeumt jede
+      // Chat-Bearbeitung Icons, Formen und Zusatztexte ab. Der Datumskreis
+      // ueberschreibt seinen Schluessel gleich darunter.
+      ...carryInstanceState(props),
       isDesktop: typeof window !== 'undefined' && window.innerWidth >= 900,
-      selectedIcons: [],
-      iconStates: {},
-      shapeInstances: [],
       selectedShapeId: null,
-      illustrationInstances: [],
-      additionalTexts: [],
-      circleBadgeInstances: [createInitialDateCircleBadge(weekday, date, time)],
-      pillBadgeInstances: [],
-      balkenInstances: [],
-      frameInstances: [],
-      chartInstances: [],
-      userImageInstances: [],
+      circleBadgeInstances: carryDateCircleBadges(props, weekday, date, time),
       imageAttribution:
         (props.imageAttribution as StockImageAttribution | null | undefined) ?? null,
     };
   },
 
-  createActions: (getState, setState, saveToHistory, debouncedSaveToHistory, callbacks) => {
+  createActions: (
+    getState,
+    setState,
+    saveToHistory,
+    debouncedSaveToHistory,
+    callbacks,
+    history
+  ) => {
     const { width: CANVAS_WIDTH, height: CANVAS_HEIGHT } = VERANSTALTUNG_CONFIG.canvas;
 
     // Use common action creators for shared functionality
@@ -633,7 +740,9 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       getState,
       setState,
       saveToHistory,
-      debouncedSaveToHistory
+      debouncedSaveToHistory,
+      VERANSTALTUNG_CONFIG.canvas.width,
+      VERANSTALTUNG_CONFIG.canvas.height
     );
 
     const frameActions = createFrameActions(
@@ -651,7 +760,8 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       saveToHistory,
       debouncedSaveToHistory,
       CANVAS_WIDTH,
-      CANVAS_HEIGHT
+      CANVAS_HEIGHT,
+      history
     );
 
     return {
@@ -688,19 +798,29 @@ export const veranstaltungFullConfig: FullCanvasConfig<
       // === Image Background Actions ===
       setCurrentImageSrc: (file: File | null, objectUrl?: string) => {
         const src = file ? objectUrl : '';
+        const reset = straightenResetFor(getState());
         setState((prev) => ({
           ...prev,
           currentImageSrc: src ?? '',
           backgroundImageFile: file,
+          ...reset,
         }));
-        saveToHistory({ ...getState(), currentImageSrc: src ?? '', backgroundImageFile: file });
+        saveToHistory({
+          ...getState(),
+          currentImageSrc: src ?? '',
+          backgroundImageFile: file,
+          ...reset,
+        });
       },
       setImageScale: (scale: number) => {
-        setState((prev) => ({ ...prev, imageScale: scale }));
-        debouncedSaveToHistory({ ...getState(), imageScale: scale });
-      },
-      toggleBackgroundLock: () => {
-        setState((prev) => ({ ...prev, isBackgroundLocked: !prev.isBackgroundLocked }));
+        const zoom = zoomBackground(
+          getState(),
+          scale,
+          { width: VERANSTALTUNG_CONFIG.canvas.width, height: VERANSTALTUNG_CONFIG.photo.height },
+          true
+        );
+        setState((prev) => ({ ...prev, ...zoom }));
+        debouncedSaveToHistory({ ...getState(), ...zoom });
       },
       setImageAttribution: (attribution: StockImageAttribution | null) => {
         setState((prev) => ({ ...prev, imageAttribution: attribution }));

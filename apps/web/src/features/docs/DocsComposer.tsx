@@ -1,21 +1,15 @@
-import { TypingAnimation, useIsMobile } from '@gruenerator/ui';
+// The store subpath, not the package root: the composer sits on landing pages
+// that must not pull the chat UI into their chunk.
+import { useAgentStore } from '@gruenerator/chat/stores';
+import { cn, useAnnouncement } from '@gruenerator/ui';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
-import { FiCloud, FiCornerDownLeft, FiGrid, FiSearch, FiUpload } from 'react-icons/fi';
+import { FiCornerDownLeft, FiMessageCircle, FiSearch } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
 import { type FeatureHit, matchFeatures } from '../global-search/featureIndex';
 
-import {
-  DOC_TYPE_META,
-  PROMPT_EXAMPLES,
-  PROMPT_EXAMPLES_SHORT,
-  detectDocType,
-  detectPromptIntent,
-  type DocKind,
-} from './docTypeMeta';
+import { DOC_TYPE_META, detectChatIntent, type DocKind } from './docTypeMeta';
 import { useComposerOfficeSearch } from './useComposerOfficeSearch';
-
-export type ImportKind = 'file' | 'sheet' | 'wolke';
 
 /** An existing document/board the live search can jump to. */
 export interface ComposerItem {
@@ -25,33 +19,24 @@ export interface ComposerItem {
   openPath: string;
 }
 
-/** A starter template the live search can offer. */
-export interface ComposerTemplate {
-  key: string;
-  kind: DocKind;
-  id: string;
-  title: string;
-  description: string;
-}
-
+/** The search field on the Arbeiten tab: finds documents, boards and tools; creating lives elsewhere. */
 interface DocsComposerProps {
   items: ComposerItem[];
-  templates: ComposerTemplate[];
   /** Client-side index of tools/features/agents — powers the "reel → Reel" tool hits. */
   featureIndex: FeatureHit[];
-  isGenerating: boolean;
-  /** Offer sharepic detection/creation (gated: SHOW_SHAREPIC_STUDIO, not de-AT). */
-  sharepicEnabled?: boolean;
-  /** Lock every create to one kind (type-scoped landing pages), bypassing keyword detection. */
-  forcedKind?: DocKind;
-  /** Offer the "… importieren" options (doc/sheet/wolke). Off for sharepic-only surfaces. */
-  allowImports?: boolean;
-  /** Placeholder rotation. Defaults to the office examples; override per surface. */
-  promptExamples?: string[];
-  promptExamplesShort?: string[];
-  onGenerate: (kind: DocKind, prompt: string) => void;
-  onSelectTemplate: (kind: DocKind, id: string) => void;
-  onImport: (kind: ImportKind) => void;
+  /** Replaces the detected-type chip right of the input (e.g. a mode picker). */
+  toolbarSlot?: React.ReactNode | ((query: string) => React.ReactNode);
+  placeholder: string;
+  /** Colours of the submit button (background + hover). Defaults to the Grünerator green. */
+  submitClassName?: string;
+  /** Glyph on the submit button. */
+  submitIcon?: 'arrow' | 'search';
+  /** Merged into the root — lets a host drop the default centring margins. */
+  rootClassName?: string;
+  /** Merged into the input pill — lets a host animate it (e.g. the phone search morph). */
+  pillClassName?: string;
+  /** Where the result list opens. `above` for a field docked at the screen bottom. */
+  resultsPlacement?: 'below' | 'above';
 }
 
 interface Option {
@@ -61,8 +46,9 @@ interface Option {
 }
 
 const MAX_ITEMS = 5;
-const MAX_TEMPLATES = 4;
 const MAX_TOOLS = 4;
+const MAX_FIELD_HEIGHT = 168;
+const SINGLE_LINE_HEIGHT = 44;
 
 function TypeChip({ kind, size = 26 }: { kind: DocKind; size?: number }) {
   const meta = DOC_TYPE_META[kind];
@@ -80,19 +66,16 @@ function TypeChip({ kind, size = 26 }: { kind: DocKind; size?: number }) {
 
 export function DocsComposer({
   items,
-  templates,
   featureIndex,
-  isGenerating,
-  sharepicEnabled = false,
-  forcedKind,
-  promptExamples = PROMPT_EXAMPLES,
-  promptExamplesShort = PROMPT_EXAMPLES_SHORT,
-  onGenerate,
-  onSelectTemplate,
-  onImport,
+  toolbarSlot,
+  placeholder,
+  submitIcon = 'arrow',
+  submitClassName = 'bg-[#4C8A6E] hover:bg-[#3E7A5F]',
+  rootClassName,
+  pillClassName,
+  resultsPlacement = 'below',
 }: DocsComposerProps) {
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
@@ -107,20 +90,31 @@ export function DocsComposer({
     []
   );
 
+  const inputRef = useRef<HTMLTextAreaElement>(null);
+  // The field grows with its text (up to MAX_FIELD_HEIGHT, then it scrolls); the pill's
+  // buttons sit at the bottom edge once it is more than one line.
+  const [multiline, setMultiline] = useState(false);
+  const multilineRef = useRef(false);
+  useEffect(() => {
+    const el = inputRef.current;
+    // Inside a hidden tab panel (Arbeiten pre-mounts behind Chat) scrollHeight is 0;
+    // pinning that as the height clips the text to a sliver once the tab shows.
+    if (!el || el.getClientRects().length === 0) return;
+    el.style.height = 'auto';
+    el.style.height = `${Math.min(el.scrollHeight, MAX_FIELD_HEIGHT)}px`;
+    // Only on a change: a state set per keystroke renders the whole composer twice.
+    const next = el.scrollHeight > SINGLE_LINE_HEIGHT;
+    if (next !== multilineRef.current) {
+      multilineRef.current = next;
+      setMultiline(next);
+    }
+  }, [q]);
+
   const query = q.trim();
-  const detectedKind = forcedKind ?? detectDocType(query, sharepicEnabled);
 
   const lcQuery = query.toLowerCase();
   const matchedItems = lcQuery
     ? items.filter((it) => it.title.toLowerCase().includes(lcQuery)).slice(0, MAX_ITEMS)
-    : [];
-  const matchedTemplates = lcQuery
-    ? templates
-        .filter(
-          (t) =>
-            t.title.toLowerCase().includes(lcQuery) || t.description.toLowerCase().includes(lcQuery)
-        )
-        .slice(0, MAX_TEMPLATES)
     : [];
 
   // Content matches from the backend — documents/boards/sheets/presentations
@@ -134,31 +128,31 @@ export function DocsComposer({
   // sidebar's global search.
   const toolHits = query ? matchFeatures(featureIndex, query, MAX_TOOLS) : [];
 
-  // Tool hits stay out of `hasResults`: matchFeatures matches liberally (a
-  // create term like "plan" can graze a tool's keywords), and they shouldn't
-  // demote the create action or hide the import fallback — they render as an
-  // extra section regardless.
-  const hasResults = matchedItems.length + contentMatches.length + matchedTemplates.length > 0;
-  const promptMode = query.length > 0 && (detectPromptIntent(query) || !hasResults);
+  // A question belongs in the chat, which this field cannot answer.
+  const chatIntent = detectChatIntent(query);
 
-  const runCreate = () => {
-    if (!query || isGenerating) return;
-    onGenerate(detectedKind, query);
+  // Hand the text over as a *draft*, not a sent message: the detection is a
+  // heuristic, so the user gets to read it in the chat composer and press send.
+  const runChatHandoff = () => {
+    if (!query) return;
+    setOpen(false);
+    useAgentStore.getState().setPendingDraft(query);
+    void navigate('/chat');
   };
 
-  const createOption: Option = {
-    key: 'create',
-    onSelect: runCreate,
+  const chatOption: Option = {
+    key: 'chat',
+    onSelect: () => runChatHandoff(),
     render: () => (
       <div className="flex w-full min-w-0 items-center gap-3">
-        <TypeChip kind={detectedKind} />
+        <span className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-lg bg-[#E6F0EA] text-[#3E7A5F] dark:bg-grey-700 dark:text-grey-200">
+          <FiMessageCircle size={15} />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-semibold text-[#22382E] dark:text-foreground">
-            {`„${query}" mit KI erstellen`}
+            Im Chat fragen
           </div>
-          <div className="text-xs text-muted-brand">
-            Als {DOC_TYPE_META[detectedKind].label} generieren
-          </div>
+          <div className="text-xs text-muted-brand">Text wird in den Chat übernommen</div>
         </div>
         <FiCornerDownLeft size={14} className="flex-none text-muted-brand" />
       </div>
@@ -221,94 +215,40 @@ export function DocsComposer({
     ),
   }));
 
-  const templateOptions: Option[] = matchedTemplates.map((t) => ({
-    key: `tpl-${t.key}`,
-    onSelect: () => onSelectTemplate(t.kind, t.id),
-    render: () => (
-      <div className="flex w-full min-w-0 items-center gap-3">
-        <TypeChip kind={t.kind} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium text-[#22382E] dark:text-foreground">
-            {t.title}
-          </div>
-          <div className="truncate text-xs text-muted-brand">Vorlage · {t.description}</div>
-        </div>
-      </div>
-    ),
-  }));
-
-  const importDefs: Array<{ kind: ImportKind; label: string; icon: React.ReactNode }> = [
-    { kind: 'file', label: 'Datei importieren …', icon: <FiUpload size={16} /> },
-    { kind: 'sheet', label: 'Tabelle importieren …', icon: <FiGrid size={16} /> },
-    { kind: 'wolke', label: 'Aus Wolke importieren …', icon: <FiCloud size={16} /> },
-  ];
-  const showImports =
-    query.length > 0 &&
-    (!hasResults || /import|datei|wolke|hochlad|upload|\.(xlsx|csv|docx|pdf)/.test(lcQuery));
-  const importOptions: Option[] = (showImports ? importDefs : []).map((d) => ({
-    key: `import-${d.kind}`,
-    // Close first — the import dialog is modal, and the dropdown would otherwise
-    // stay mounted behind it (the row's onMouseDown keeps the input focused).
-    onSelect: () => {
-      setOpen(false);
-      onImport(d.kind);
-    },
-    render: () => (
-      <div className="flex w-full min-w-0 items-center gap-3 text-[#5C6B63] dark:text-grey-300">
-        <span className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-lg bg-[#F1F4F1] dark:bg-grey-700">
-          {d.icon}
-        </span>
-        <div className="min-w-0 flex-1 truncate text-sm font-medium">{d.label}</div>
-      </div>
-    ),
-  }));
-
-  const resultOptions: Option[] = [
-    ...itemOptions,
-    ...contentOptions,
-    ...templateOptions,
-    ...toolOptions,
-    ...importOptions,
-  ];
-  const options: Option[] = promptMode
-    ? [createOption, ...resultOptions]
-    : [...resultOptions, createOption];
+  const resultOptions: Option[] = [...itemOptions, ...contentOptions, ...toolOptions];
+  const options: Option[] = chatIntent ? [chatOption, ...resultOptions] : resultOptions;
 
   const clampedActive = Math.min(active, Math.max(0, options.length - 1));
-  const showDropdown = open && query.length > 0 && options.length > 0;
+  // An empty result list still opens, to say there was nothing.
+  const showDropdown = open && query.length > 0;
+  // The query itself is left out so typing on does not repeat the announcement.
+  useAnnouncement(showDropdown && options.length === 0 ? 'Keine Treffer' : '', 'polite');
+  const openActive = () => options[clampedActive]?.onSelect();
 
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'ArrowDown') {
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key === 'ArrowDown' && showDropdown) {
       e.preventDefault();
       setActive((a) => Math.min(a + 1, options.length - 1));
-    } else if (e.key === 'ArrowUp') {
+    } else if (e.key === 'ArrowUp' && showDropdown) {
       e.preventDefault();
       setActive((a) => Math.max(a - 1, 0));
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault();
-      const opt = options[clampedActive];
-      if (opt) opt.onSelect();
+      openActive();
     } else if (e.key === 'Escape') {
       setOpen(false);
     }
   };
 
   return (
-    <div className="relative mx-auto mt-10 w-full max-w-[760px]">
-      <div className="flex items-center gap-3 rounded-full border border-[#DFE8E2] bg-white py-[9px] pl-[22px] pr-[9px] shadow-[0_4px_22px_rgba(31,63,51,.07)] transition-colors focus-within:border-grey-400 max-sm:gap-2 max-sm:pl-4 dark:border-grey-700 dark:bg-grey-800 dark:focus-within:border-grey-500">
+    <div className={cn('relative mx-auto mt-10 w-full max-w-[760px]', rootClassName)}>
+      <div
+        className={`${pillClassName ?? ''} flex gap-3 border border-[#DFE8E2] bg-white py-[9px] pr-[9px] pl-[22px] shadow-[0_4px_22px_rgba(31,63,51,.07)] transition-colors focus-within:border-grey-400 max-sm:gap-2 max-sm:pl-4 dark:border-grey-700 dark:bg-grey-800 dark:focus-within:border-grey-500 ${multiline ? 'items-end rounded-[28px]' : 'items-center rounded-full'}`}
+      >
         <div className="relative min-w-0 flex-1">
-          {query.length === 0 && (
-            <TypingAnimation
-              words={isMobile ? promptExamplesShort : promptExamples}
-              loop
-              className="pointer-events-none absolute left-0 top-1/2 -translate-y-1/2 truncate text-base text-muted-brand"
-              typeSpeed={45}
-              deleteSpeed={20}
-              pauseDelay={1400}
-            />
-          )}
-          <input
-            type="text"
+          <textarea
+            ref={inputRef}
+            rows={1}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -320,40 +260,24 @@ export function DocsComposer({
               blurTimer.current = setTimeout(() => setOpen(false), 120);
             }}
             onKeyDown={onKeyDown}
-            aria-label="Erstellen oder suchen"
-            className="w-full min-w-0 border-0 bg-transparent py-[9px] text-base text-[#22382E] outline-none placeholder:text-muted-brand dark:text-foreground"
+            placeholder={placeholder}
+            aria-label="Inhalte und Werkzeuge durchsuchen"
+            className="block w-full min-w-0 resize-none border-0 bg-transparent py-[9px] text-base leading-6 text-[#22382E] outline-none placeholder:text-muted-brand dark:text-foreground"
           />
         </div>
 
-        {query.length > 0 && (
-          <span
-            // Narrow phones: drop the word, keep the coloured type icon — the
-            // label ("Präsentation") otherwise squeezes the input to nothing.
-            className="flex flex-none items-center gap-1.5 rounded-full px-[11px] py-[5px] text-[12.5px] font-bold max-[420px]:px-1.5"
-            style={{
-              background: DOC_TYPE_META[detectedKind].bg,
-              color: DOC_TYPE_META[detectedKind].color,
-            }}
-            aria-label={DOC_TYPE_META[detectedKind].label}
-          >
-            {(() => {
-              const Icon = DOC_TYPE_META[detectedKind].Icon;
-              return <Icon className="h-[13px] w-[13px]" />;
-            })()}
-            <span className="max-[420px]:hidden">{DOC_TYPE_META[detectedKind].label}</span>
-          </span>
-        )}
+        {typeof toolbarSlot === 'function' ? toolbarSlot(query) : toolbarSlot}
 
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={runCreate}
-          disabled={query.length === 0 || isGenerating}
-          aria-label="Erstellen"
-          className="flex h-[42px] w-[42px] flex-none items-center justify-center rounded-full bg-[#4C8A6E] text-white transition-[background,transform] hover:bg-[#3E7A5F] active:scale-95 disabled:opacity-50"
+          onClick={openActive}
+          disabled={options.length === 0}
+          aria-label="Suchen"
+          className={`flex h-[42px] w-[42px] flex-none items-center justify-center rounded-full text-white transition-[background,transform] active:scale-95 disabled:opacity-50 ${submitClassName}`}
         >
-          {isGenerating ? (
-            <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />
+          {submitIcon === 'search' ? (
+            <FiSearch className="h-[17px] w-[17px]" strokeWidth={2.1} />
           ) : (
             <svg
               viewBox="0 0 24 24"
@@ -374,17 +298,20 @@ export function DocsComposer({
       {showDropdown && (
         // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- onMouseDown only preserves focus for the click below; the options themselves are real buttons
         <div
-          className="absolute left-0 right-0 top-full z-20 mt-2 max-h-[360px] overflow-y-auto overflow-x-hidden rounded-2xl border border-[#E1E9E4] bg-white p-1.5 shadow-[0_20px_50px_rgba(31,63,51,.18)] dark:border-grey-700 dark:bg-grey-800"
+          className={`absolute left-0 right-0 z-20 overflow-y-auto ${resultsPlacement === 'above' ? 'bottom-full mb-2 max-h-[min(360px,calc(100dvh-var(--mobile-keyboard-offset,0px)-9rem))]' : 'top-full mt-2 max-h-[360px]'} overflow-x-hidden rounded-2xl border border-[#E1E9E4] bg-white p-1.5 shadow-[0_20px_50px_rgba(31,63,51,.18)] dark:border-grey-700 dark:bg-grey-800`}
           onMouseDown={(e) => {
             // keep focus so the input's blur→close doesn't fire before the click
             e.preventDefault();
             if (blurTimer.current) clearTimeout(blurTimer.current);
           }}
         >
-          {!promptMode && (
+          {options.length > 0 && (
             <div className="flex items-center gap-2 px-3 pb-1 pt-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted-brand">
               <FiSearch size={11} /> Ergebnisse
             </div>
+          )}
+          {options.length === 0 && (
+            <p className="m-0 px-3 py-2.5 text-sm text-muted-brand">Keine Treffer für „{query}“</p>
           )}
           {options.map((opt, i) => (
             <button

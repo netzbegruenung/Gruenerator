@@ -1,3 +1,5 @@
+import type { NotebookIndexingState, NotebookSourceRef } from '@gruenerator/contracts';
+
 export type DocumentSourceType = 'notebook' | 'document' | 'text';
 
 export interface DocumentMention {
@@ -16,6 +18,8 @@ export interface UserDocumentItem {
   sourceType?: string;
   createdAt: string;
   contentPreview?: string;
+  /** Set when someone else shared the file into these Projekte. */
+  sharedViaGroups?: string[];
 }
 
 export interface UserTextItem {
@@ -24,6 +28,22 @@ export interface UserTextItem {
   documentType: string;
   wordCount: number;
   createdAt: string;
+  /** Set when someone else shared the text into these Projekte. */
+  sharedViaGroups?: string[];
+}
+
+/**
+ * Splits picker items into the user's own and those shared via a Projekt.
+ * The pickers list each origin in its own group: the own list is long (and
+ * cut to the newest few), so shared items sorted into it would be unreachable.
+ */
+export function splitByOrigin<T extends { sharedViaGroups?: string[] }>(
+  items: readonly T[]
+): { own: T[]; shared: T[] } {
+  const own: T[] = [];
+  const shared: T[] = [];
+  for (const item of items) (item.sharedViaGroups?.length ? shared : own).push(item);
+  return { own, shared };
 }
 
 export interface NotebookCollectionItem {
@@ -32,13 +52,20 @@ export interface NotebookCollectionItem {
   description: string | null;
   documentCount: number;
   documents: NotebookDocumentItem[];
+  /**
+   * Whether the notebook's sources are searchable yet. Carried this far because
+   * mentioning a notebook that is still indexing produces an answer built on
+   * nothing — indistinguishable, to the reader, from the notebook having no
+   * relevant content. `null` only for a backend predating the field.
+   */
+  indexingState: NotebookIndexingState | null;
 }
 
 export interface NotebookDocumentItem {
   id: string;
   title: string;
-  pageCount?: number;
-  sourceType?: string;
+  pageCount: number | null;
+  sourceType: string | null;
 }
 
 export interface DocumentSearchResult {
@@ -100,6 +127,33 @@ export function buildDocumentMentionAttachment(doc: DocumentMention): MentionAtt
           slug: doc.slug,
           sourceType: doc.sourceType,
         },
+      },
+    ],
+  };
+}
+
+export const NOTEBOOK_SOURCE_CONTENT_TYPE = 'application/x-gruenerator-notebook-source';
+
+/**
+ * A document opened in the notebook reader, handed to the chat. Routed into
+ * `notebookSourceRefs`; the server authorizes the ref with the reader's rules
+ * and keeps it for the whole thread, so the chip only has to travel once.
+ */
+export function buildNotebookSourceAttachment(
+  ref: NotebookSourceRef,
+  title: string
+): MentionAttachment {
+  const key = 'documentId' in ref ? ref.documentId : `${ref.collectionId}:${ref.sourceUrl}`;
+  return {
+    id: `gruenerator-notebook-source-${key}`,
+    type: 'document',
+    name: title,
+    contentType: NOTEBOOK_SOURCE_CONTENT_TYPE,
+    content: [
+      {
+        type: 'data',
+        name: 'gruenerator-mention',
+        data: { kind: 'notebook-source', ref, title },
       },
     ],
   };

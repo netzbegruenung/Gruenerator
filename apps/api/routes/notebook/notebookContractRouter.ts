@@ -7,26 +7,27 @@
  * statisticsController have been removed).
  *
  * ## Mixed authentication
- * Routes have mixed auth: `askMulti`/`askSingle` require auth (both read
+ * Routes have mixed auth: `researchSearch` requires auth (reads
  * `req.user`); `getFilters`, recent/stats and the public token routes do
  * not. Applying `requireAuth` at the prefix would break the public routes,
  * so auth is checked per-handler here via the `requireAuthUser` helper,
  * which returns a typed 401 contract response.
  */
 
-import { notebookContract } from '@gruenerator/contracts';
+import { notebookContract, notebookFiltersResponseSchema } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
+import { type z } from 'zod';
 
 import {
   getSystemCollectionConfig,
   getCollectionFilterableFields,
-  getCollectionDefaultFilter,
-  getDefaultMultiCollectionIds,
+  offersChoice,
 } from '../../config/systemCollectionsConfig.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
-import { getQdrantInstance } from '../../database/services/QdrantService/index.js';
 import { getQdrantDocumentService } from '../../services/document-services/index.js';
+import { facetDateRange, facetValueCounts } from '../../services/notebook/collectionFacets.js';
 import { notebookQAService } from '../../services/notebook/index.js';
+import { getNotebookOverview } from '../../services/notebook/notebookOverviewService.js';
 import {
   byPublishedAtDesc,
   dedupeByUrlOrTitle,
@@ -34,18 +35,18 @@ import {
   normalizeRecentLimit,
 } from '../../services/notebook/notebookRecentService.js';
 import { getNotebookStats } from '../../services/notebook/notebookStatsService.js';
-import { recordItemUsageSafe } from '../../services/usage/ItemUsageService.js';
+import { rankManualSearchResults } from '../../services/search/manualSearchRanking.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
-import { getAIWorkerPool } from '../../utils/getAIWorkerPool.js';
 import { createLogger } from '../../utils/logger.js';
+import { getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
 import { fromParam, type NotebookId } from '../../utils/types/branded.js';
 import { highlightSnippet, truncateSnippet } from '../research/researchController.js';
 
 import { requireNotebookRead } from './notebookAccess.js';
 
-import type { PublicAccessRecord } from './types.js';
 import type { UserProfile } from '../../services/user/types.js';
+import type { PublicAccessRecord } from './types.js';
 import type { Application, Request } from 'express';
 
 const log = createLogger('notebookContractRouter');
@@ -68,9 +69,12 @@ const MODE_WEIGHTS: Record<'hybrid' | 'vector' | 'text', readonly [number, numbe
   text: [0.0, 1.0],
 };
 
+/** Documents below this aggregated score never reach the result list. */
+const USER_NOTEBOOK_MIN_SCORE = 0.3;
+
 /**
  * Extract the authenticated user id or return a 401 contract response.
- * Used by `askMulti` / `askSingle` where req.user is required.
+ * Used by handlers where req.user is required.
  *
  * Returns either `{ ok: true, userId }` or `{ ok: false, response }`.
  * Callers should early-return the response on failure.
@@ -104,189 +108,76 @@ export const notebookContractRouter = s.router(notebookContract, {
         };
       }
 
-      const filterableFields = getCollectionFilterableFields(collectionId);
-      if (!filterableFields || filterableFields.length === 0) {
+      // `researchOnly` facets (persons) belong to the manual research surface,
+      // which reads them from `research.filters`. This endpoint only feeds the
+      // notebook chat.
+      const filterableFields = getCollectionFilterableFields(collectionId).filter(
+        (field) => !field.researchOnly
+      );
+      if (filterableFields.length === 0) {
         return {
           status: 200 as const,
           body: { collectionId, collectionName: systemConfig.name, filters: {} },
         };
       }
 
-      const qdrant = getQdrantInstance();
-      await qdrant.init();
+      // System collections change only through the content sync; one facet
+      // pass per field per hour is plenty.
+      const cacheKey = `notebook:filters:v2:${collectionId}`;
+      const cached = await getCachedJson(cacheKey, notebookFiltersResponseSchema);
+      if (cached) return { status: 200 as const, body: cached };
 
-      const defaultFilter = getCollectionDefaultFilter(collectionId);
-      const baseFilter = defaultFilter
-        ? {
-            must: [
+      type FilterField = z.infer<typeof notebookFiltersResponseSchema>['filters'][string];
+      let complete = true;
+      // Independent facet queries — one round trip's worth of wait, not one per field.
+      const entries = await Promise.all(
+        filterableFields.map(async (field): Promise<[string, FilterField]> => {
+          try {
+            const fieldType = field.type as string;
+            if (fieldType === 'date_range') {
+              const { min, max } = await facetDateRange(systemConfig, field.field);
+              return [
+                field.field,
+                {
+                  label: field.label,
+                  type: fieldType,
+                  ...(min != null && { min }),
+                  ...(max != null && { max }),
+                },
+              ];
+            }
+            const valuesWithCounts = await facetValueCounts(systemConfig, field.field);
+            return [
+              field.field,
               {
-                key: defaultFilter.field,
-                match: Array.isArray(defaultFilter.value)
-                  ? { any: defaultFilter.value }
-                  : { value: defaultFilter.value },
+                label: field.label,
+                type: fieldType,
+                values: valuesWithCounts,
+                ...(field.valueLabels ? { valueLabels: field.valueLabels } : {}),
+                ...(field.collapsed ? { collapsed: true } : {}),
               },
-            ],
+            ];
+          } catch (fieldError) {
+            const err = fieldError as Error;
+            log.warn(`[notebookContract.getFilters] Failed for ${field.field}:`, err.message);
+            complete = false;
+            return [field.field, { label: field.label, type: field.type, values: [] }];
           }
-        : null;
+        })
+      );
+      const filters = Object.fromEntries(
+        entries.filter(([, entry]) => entry.type === 'date_range' || offersChoice(entry.values))
+      );
+      const body = { collectionId, collectionName: systemConfig.name, filters };
+      // A field that failed would sit empty for the whole TTL — don't keep it.
+      if (complete) await setCachedJson(cacheKey, body, 60 * 60);
 
-      const filters: Record<
-        string,
-        {
-          label: string;
-          type: string;
-          values?: Array<{ value: string; count: number }>;
-          valueLabels?: Record<string, string>;
-          min?: string;
-          max?: string;
-        }
-      > = {};
-
-      for (const field of filterableFields) {
-        try {
-          const fieldType = field.type as string;
-          if (fieldType === 'date_range') {
-            const { min, max } = await qdrant.getDateRange(
-              systemConfig.qdrantCollection,
-              field.field,
-              baseFilter
-            );
-            filters[field.field] = {
-              label: field.label,
-              type: fieldType,
-              ...(min != null && { min }),
-              ...(max != null && { max }),
-            };
-          } else {
-            const valuesWithCounts = await qdrant.getFieldValueCounts(
-              systemConfig.qdrantCollection,
-              field.field,
-              50,
-              baseFilter
-            );
-            filters[field.field] = {
-              label: field.label,
-              type: fieldType,
-              values: valuesWithCounts,
-              ...(field.valueLabels ? { valueLabels: field.valueLabels } : {}),
-            };
-          }
-        } catch (fieldError) {
-          const err = fieldError as Error;
-          log.warn(`[notebookContract.getFilters] Failed for ${field.field}:`, err.message);
-          filters[field.field] = { label: field.label, type: field.type, values: [] };
-        }
-      }
-
-      return {
-        status: 200 as const,
-        body: { collectionId, collectionName: systemConfig.name, filters },
-      };
+      return { status: 200 as const, body };
     } catch (error) {
       log.error('[notebookContract.getFilters] Error:', error);
       return {
         status: 500 as const,
         body: { error: 'Failed to get collection filters' },
-      };
-    }
-  },
-
-  askMulti: async (args) => {
-    try {
-      const auth = requireAuthUser(args.req);
-      if (!auth.ok) return auth.response;
-
-      const question = args.body.question;
-      const collectionIds = args.body.collectionIds ?? undefined;
-      const filters = args.body.filters ?? undefined;
-      const fastMode = args.body.fastMode ?? false;
-
-      if (!question.trim()) {
-        return { status: 400 as const, body: { error: 'Question is required' } };
-      }
-
-      const result = await notebookQAService.askMultiCollection({
-        question,
-        collectionIds: collectionIds || getDefaultMultiCollectionIds(),
-        requestFilters: filters,
-        aiWorkerPool: getAIWorkerPool(args.req),
-        fastMode,
-      });
-
-      // Track usage only for explicitly-selected collections (fire-and-forget);
-      // recording the default set would pollute every user's ordering.
-      if (collectionIds) {
-        for (const id of collectionIds) {
-          recordItemUsageSafe(auth.userId, 'notebook', id as string);
-        }
-      }
-
-      return { status: 200 as const, body: result };
-    } catch (error) {
-      log.error('[notebookContract.askMulti] Error:', error);
-      const err = error as Error;
-      return {
-        status: 500 as const,
-        body: { error: toUserFacingMessage(err) || 'Internal server error' },
-      };
-    }
-  },
-
-  askSingle: async (args) => {
-    const startTime = Date.now();
-    try {
-      const auth = requireAuthUser(args.req);
-      if (!auth.ok) return auth.response;
-      const userId = auth.userId;
-
-      const collectionId = fromParam<NotebookId>(args.params.id);
-      const question = args.body.question;
-      const filters = args.body.filters ?? undefined;
-      const fastMode = args.body.fastMode ?? false;
-
-      if (!question.trim()) {
-        return { status: 400 as const, body: { error: 'Question is required' } };
-      }
-
-      const result = await notebookQAService.askSingleCollection({
-        collectionId,
-        question,
-        userId,
-        requestFilters: filters,
-        aiWorkerPool: getAIWorkerPool(args.req),
-        getCollectionFn: async (id: string) => {
-          const systemConfig = getSystemCollectionConfig(id);
-          if (systemConfig) return null;
-          return await notebookHelper.getNotebookCollection(id);
-        },
-        getDocumentIdsFn: async (id: string) => {
-          const docs = await notebookHelper.getCollectionDocuments(id);
-          return docs.map((d) => d.document_id);
-        },
-        fastMode,
-      });
-
-      try {
-        await notebookHelper.logNotebookUsage(
-          collectionId,
-          userId,
-          question.trim(),
-          (result.answer || '').length,
-          Date.now() - startTime
-        );
-      } catch (logError) {
-        log.error('[notebookContract.askSingle] Error logging usage:', logError);
-      }
-
-      // Track usage for "favourites first" ordering (fire-and-forget).
-      recordItemUsageSafe(userId, 'notebook', collectionId as string);
-
-      return { status: 200 as const, body: result };
-    } catch (error) {
-      log.error('[notebookContract.askSingle] Error:', error);
-      const err = error as Error;
-      return {
-        status: 500 as const,
-        body: { error: toUserFacingMessage(err) || 'Internal server error' },
       };
     }
   },
@@ -369,35 +260,12 @@ export const notebookContractRouter = s.router(notebookContract, {
         published_at: doc.published_at ?? null,
       }));
 
-      const dedupMap = new Map<string, (typeof tagged)[number]>();
-      for (const r of tagged) {
-        const key = r.source_url || r.document_id;
-        const existing = dedupMap.get(key);
-        if (!existing || r.similarity_score > existing.similarity_score) {
-          dedupMap.set(key, r);
-        }
-      }
-
-      let deduped = Array.from(dedupMap.values()).filter((r) => r.similarity_score >= 0.3);
-
-      if (effectiveSort === 'date_desc') {
-        deduped.sort((a, b) => {
-          const dateA = a.published_at || '';
-          const dateB = b.published_at || '';
-          if (dateB !== dateA) return dateB.localeCompare(dateA);
-          return b.similarity_score - a.similarity_score;
-        });
-      } else if (effectiveSort === 'date_asc') {
-        deduped.sort((a, b) => {
-          const dateA = a.published_at || '';
-          const dateB = b.published_at || '';
-          if (dateA !== dateB) return dateA.localeCompare(dateB);
-          return b.similarity_score - a.similarity_score;
-        });
-      } else {
-        deduped.sort((a, b) => b.similarity_score - a.similarity_score);
-      }
-      deduped = deduped.slice(0, effectiveLimit);
+      const deduped = rankManualSearchResults({
+        results: tagged,
+        sortBy: effectiveSort,
+        limit: effectiveLimit,
+        minScore: USER_NOTEBOOK_MIN_SCORE,
+      });
 
       const truncated = deduped.map((r) => ({
         document_id: r.document_id,
@@ -406,6 +274,7 @@ export const notebookContractRouter = s.router(notebookContract, {
         relevant_content: highlightSnippet(r.relevant_content, trimmed),
         similarity_score: r.similarity_score,
         chunk_count: r.chunk_count,
+        term_chunk_count: r.term_chunk_count,
         top_chunks: (r.top_chunks ?? []).map((c) => ({
           preview: truncateSnippet(c.preview, 200),
           chunk_index: c.chunk_index,
@@ -492,6 +361,19 @@ export const notebookContractRouter = s.router(notebookContract, {
     }
   },
 
+  getCollectionOverview: async (args) => {
+    const collectionId = args.params.id;
+    const refresh = args.query.refresh === '1' || args.query.refresh === 'true';
+    try {
+      const overview = await getNotebookOverview(collectionId, { refresh });
+      if (!overview) return { status: 404 as const, body: { error: 'unknown_collection' } };
+      return { status: 200 as const, body: overview };
+    } catch (error) {
+      log.error(`[notebookContract.getCollectionOverview] failed for ${collectionId}:`, error);
+      return { status: 500 as const, body: { error: 'overview_failed' } };
+    }
+  },
+
   getPublic: async (args) => {
     try {
       const accessToken = args.params.token;
@@ -538,7 +420,6 @@ export const notebookContractRouter = s.router(notebookContract, {
   },
 
   askPublic: async (args) => {
-    const startTime = Date.now();
     try {
       const accessToken = args.params.token;
       const question = args.body.question;
@@ -578,7 +459,6 @@ export const notebookContractRouter = s.router(notebookContract, {
         question,
         userId: collection.user_id,
         requestFilters: filters,
-        aiWorkerPool: getAIWorkerPool(args.req),
         getCollectionFn: async () => collection,
         getDocumentIdsFn: async (id: string) => {
           const docs = await notebookHelper.getCollectionDocuments(id);
@@ -586,18 +466,6 @@ export const notebookContractRouter = s.router(notebookContract, {
         },
         fastMode,
       });
-
-      try {
-        await notebookHelper.logNotebookUsage(
-          collection.id,
-          null,
-          question.trim(),
-          (result.answer || '').length,
-          Date.now() - startTime
-        );
-      } catch (logError) {
-        log.error('[notebookContract.askPublic] Error logging usage:', logError);
-      }
 
       return {
         status: 200 as const,

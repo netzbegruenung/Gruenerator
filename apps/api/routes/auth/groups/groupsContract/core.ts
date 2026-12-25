@@ -5,23 +5,36 @@
  */
 
 import crypto from 'crypto';
-import fs from 'fs';
-import path from 'path';
 
 import { groupsContract } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
 
 import { PRIMARY_URL } from '../../../../config/domains.js';
 import { getPostgresInstance } from '../../../../database/services/PostgresService.js';
+import { closeGroupCollabRooms } from '../../../../services/collab/collabRooms.js';
 import { sendGroupInviteEmail } from '../../../../services/email/index.js';
+import {
+  getProjectInstructions,
+  setProjectInstructions,
+} from '../../../../services/groups/groupInstructions.js';
 import {
   createGroupForUser,
   joinGroupByToken,
+  regenerateJoinToken,
+  removeGroupMember,
+  setGroupArchived,
+  updateGroupInfo,
 } from '../../../../services/groups/groupMutations.js';
+import { trashGroup } from '../../../../services/groups/groupTrash.js';
+import { markGroupSeen, setGroupViewPrefs } from '../../../../services/groups/projectMemberView.js';
+import { teamChatShareExistsSql } from '../../../../services/groups/projectThreadScope.js';
+import { SYSTEM_GROUP_FORBIDDEN } from '../../../../services/groups/systemGroup.js';
+import { forgetProjectMemories } from '../../../../services/memory/index.js';
 import {
   createNotification,
   notifyGroupMembers,
 } from '../../../../services/notifications/index.js';
+import { isInstanceAdmin } from '../../../../utils/adminAuthz.js';
 import { getPostgresAndCheckMembership } from '../groupCore.js';
 
 import {
@@ -30,12 +43,56 @@ import {
   getUserId,
   toIsoOrNull,
   groupErrorResponse,
-  AVATAR_UPLOAD_DIR,
   type StoredGroupLink,
 } from './shared.js';
 
 import type { UserProfile } from '../../../../services/user/types.js';
-import type { GroupLinkBody } from '@gruenerator/contracts';
+import type {
+  GroupColor,
+  GroupEmailNotifications,
+  GroupLinkBody,
+  GroupSharePolicy,
+  LandesverbandId,
+} from '@gruenerator/contracts';
+import type { Request } from 'express';
+
+/**
+ * Write the caller's own project email setting. `notifications_muted` is the F0
+ * mirror of 'none', kept in sync for shipped mobile binaries that still read it.
+ */
+async function writeGroupEmailSetting(
+  args: { req: Request; params: { groupId: string } },
+  level: GroupEmailNotifications
+) {
+  try {
+    const userId = getUserId(args.req);
+    const postgres = getPostgresInstance();
+    await postgres.ensureInitialized();
+
+    const result = await postgres.exec(
+      `UPDATE group_memberships SET email_notifications = $1, notifications_muted = ($1 = 'none')
+        WHERE group_id = $2 AND user_id = $3`,
+      [level, args.params.groupId, userId]
+    );
+
+    if (result.changes === 0) {
+      return {
+        status: 404 as const,
+        body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
+      };
+    }
+    return { status: 200 as const };
+  } catch (error) {
+    log.error('[groupsContract.writeGroupEmailSetting] Error:', error);
+    return {
+      status: 500 as const,
+      body: {
+        success: false as const,
+        message: 'Fehler beim Aktualisieren der Benachrichtigungen.',
+      },
+    };
+  }
+}
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -59,10 +116,22 @@ export const coreRoutes = {
       const groupIds = memberships.map((m) => m.group_id);
       const groupsData = (await postgres.query(
         `SELECT g.id, g.name, g.description, g.created_at, g.created_by, g.join_token, g.settings,
-                g.avatar_url, g.links, g.slug_suffix, g.group_type,
-                (SELECT COUNT(*)::int FROM group_memberships gm WHERE gm.group_id = g.id) AS member_count
-           FROM groups g WHERE g.id = ANY($1)`,
-        [groupIds],
+                g.avatar_url, g.links, g.slug_suffix, g.group_type, g.is_system, g.archived_at, g.color,
+                (SELECT COUNT(*)::int FROM group_memberships gm WHERE gm.group_id = g.id) AS member_count,
+                GREATEST(
+                  g.created_at,
+                  (SELECT MAX(gp.created_at) FROM group_posts gp WHERE gp.group_id = g.id),
+                  (SELECT MAX(gcs.shared_at) FROM group_content_shares gcs WHERE gcs.group_id = g.id),
+                  (SELECT MAX(gsc.created_at) FROM group_share_comments gsc WHERE gsc.group_id = g.id),
+                  -- Friend threads are listed under „Friends“, not in the project,
+                  -- and their daily message would lift the project every day.
+                  (SELECT MAX(ct.updated_at) FROM chat_threads ct
+                    WHERE ct.group_id = g.id AND ct.deleted_at IS NULL AND ct.friend_id IS NULL
+                      AND (ct.user_id::text = $2::text OR ${teamChatShareExistsSql('ct', 'g.id')}))
+                ) AS last_activity_at
+           FROM groups g WHERE g.id = ANY($1) AND g.deleted_at IS NULL
+          ORDER BY last_activity_at DESC, g.created_at DESC`, // zuletzt aktives Projekt zuerst
+        [groupIds, userId],
         { table: 'groups' }
       )) as Array<{
         id: string;
@@ -76,29 +145,48 @@ export const coreRoutes = {
         links: StoredGroupLink[] | null;
         slug_suffix: string | null;
         group_type: 'standard' | 'personal' | null;
+        is_system: boolean | null;
+        archived_at: string | Date | null;
+        color: GroupColor | null;
         member_count: number;
+        last_activity_at: string | Date | null;
       }>;
+
+      // The system group has no group admins; only instance admins act there.
+      const instanceAdmin = groupsData.some((g) => g.is_system)
+        ? await isInstanceAdmin(userId)
+        : false;
 
       const byId = new Map(memberships.map((m) => [m.group_id, m]));
       const groups = (groupsData || []).map((group) => {
         const m = byId.get(group.id);
         const role = m?.role || 'member';
+        const isSystem = Boolean(group.is_system);
         return {
           id: group.id,
           name: group.name,
           description: group.description ?? null,
           created_at: toIsoOrNull(group.created_at),
           created_by: group.created_by ?? null,
-          join_token: group.join_token ?? null,
+          // Der Link ist ein Beitritts-Geheimnis: nur Admins bekommen ihn.
+          join_token:
+            !isSystem && (group.created_by === userId || role === 'admin')
+              ? (group.join_token ?? null)
+              : null,
           settings: group.settings ?? null,
           avatar_url: group.avatar_url ?? null,
           links: group.links ?? null,
           role,
           joined_at: toIsoOrNull(m?.joined_at),
-          isAdmin: group.created_by === userId || role === 'admin',
+          isAdmin: isSystem ? instanceAdmin : group.created_by === userId || role === 'admin',
           group_type: group.group_type ?? 'standard',
-          member_count: group.member_count,
+          is_system: isSystem,
+          // No member info in the system group — everyone is in it.
+          member_count: isSystem ? 0 : group.member_count,
           slug_suffix: group.slug_suffix ?? null,
+          archived_at: toIsoOrNull(group.archived_at),
+          color: group.color ?? null,
+          last_activity_at: toIsoOrNull(group.last_activity_at),
         };
       });
 
@@ -107,7 +195,7 @@ export const coreRoutes = {
       log.error('[groupsContract.listUserGroups] Error:', error);
       return {
         status: 500 as const,
-        body: { success: false as const, message: 'Fehler beim Laden der Gruppen.' },
+        body: { success: false as const, message: 'Fehler beim Laden der Projekte.' },
       };
     }
   }),
@@ -124,14 +212,14 @@ export const coreRoutes = {
       if (!suffix && !UUID_RE.test(input)) {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Gruppe nicht gefunden.' },
+          body: { success: false as const, message: 'Projekt nicht gefunden.' },
         };
       }
 
       const row = (await postgres.queryOne(
         suffix
-          ? 'SELECT id FROM groups WHERE slug_suffix = $1'
-          : 'SELECT id FROM groups WHERE id = $1',
+          ? 'SELECT id FROM groups WHERE slug_suffix = $1 AND deleted_at IS NULL'
+          : 'SELECT id FROM groups WHERE id = $1 AND deleted_at IS NULL',
         [suffix ?? input],
         { table: 'groups' }
       )) as { id: string } | null;
@@ -139,7 +227,7 @@ export const coreRoutes = {
       if (!row) {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Gruppe nicht gefunden.' },
+          body: { success: false as const, message: 'Projekt nicht gefunden.' },
         };
       }
 
@@ -148,7 +236,7 @@ export const coreRoutes = {
       log.error('[groupsContract.resolveGroup] Error:', error);
       return {
         status: 500 as const,
-        body: { success: false as const, message: 'Fehler beim Auflösen der Gruppe.' },
+        body: { success: false as const, message: 'Fehler beim Auflösen des Projekts.' },
       };
     }
   }),
@@ -180,7 +268,7 @@ export const coreRoutes = {
       log.error('[groupsContract.createGroup] Error:', error);
       return {
         status: 500 as const,
-        body: { success: false as const, message: 'Fehler beim Erstellen der Gruppe.' },
+        body: { success: false as const, message: 'Fehler beim Erstellen des Projekts.' },
       };
     }
   }),
@@ -189,84 +277,39 @@ export const coreRoutes = {
     const { groupId } = args.params;
     try {
       const userId = getUserId(args.req);
-      const postgres = getPostgresInstance();
-      await postgres.ensureInitialized();
+      const result = await trashGroup(userId, groupId);
 
-      const groupData = (await postgres.queryOne(
-        'SELECT name, created_by, avatar_url FROM groups WHERE id = $1',
-        [groupId],
-        { table: 'groups' }
-      )) as { name: string; created_by: string; avatar_url?: string | null } | null;
-
-      if (!groupData) {
+      if (result === 'not_found') {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Gruppe nicht gefunden.' },
+          body: { success: false as const, message: 'Projekt nicht gefunden.' },
         };
       }
-
-      if (groupData.created_by !== userId) {
-        const membership = (await postgres.queryOne(
-          'SELECT role FROM group_memberships WHERE group_id = $1 AND user_id = $2',
-          [groupId, userId],
-          { table: 'group_memberships' }
-        )) as { role: string } | null;
-        if (!membership || membership.role !== 'admin') {
-          return {
-            status: 403 as const,
-            body: {
-              success: false as const,
-              message: 'Keine Berechtigung zum Löschen dieser Gruppe.',
-            },
-          };
-        }
+      if (result === 'system') {
+        return {
+          status: 403 as const,
+          body: { success: false as const, message: SYSTEM_GROUP_FORBIDDEN },
+        };
       }
-
-      await notifyGroupMembers({
-        groupId,
-        excludeUserId: userId,
-        type: 'group_deleted',
-        title: 'Gruppe aufgelöst',
-        body: `„${groupData.name}" wurde aufgelöst`,
-        actionUrl: '/gruppen',
-      });
-
-      await postgres.transaction(async (client) => {
-        await postgres.transactionExec(
-          client,
-          'DELETE FROM group_instructions WHERE group_id = $1',
-          [groupId]
-        );
-        await postgres.transactionExec(
-          client,
-          'DELETE FROM group_content_shares WHERE group_id = $1',
-          [groupId]
-        );
-        await postgres.transactionExec(
-          client,
-          'DELETE FROM group_memberships WHERE group_id = $1',
-          [groupId]
-        );
-        const result = await postgres.transactionExec(client, 'DELETE FROM groups WHERE id = $1', [
-          groupId,
-        ]);
-        if (result.changes === 0) throw new Error('Group not found or already deleted');
-      });
-
-      if (groupData.avatar_url) {
-        const avatarPath = path.join(AVATAR_UPLOAD_DIR, path.basename(groupData.avatar_url));
-        fs.promises.unlink(avatarPath).catch(() => {});
+      if (result === 'forbidden') {
+        return {
+          status: 403 as const,
+          body: {
+            success: false as const,
+            message: 'Keine Berechtigung zum Löschen dieses Projekts.',
+          },
+        };
       }
 
       return {
         status: 200 as const,
-        body: { success: true as const, message: 'Gruppe erfolgreich gelöscht.' },
+        body: { success: true as const, message: 'Projekt erfolgreich gelöscht.' },
       };
     } catch (error) {
       log.error('[groupsContract.deleteGroup] Error:', error);
       return {
         status: 500 as const,
-        body: { success: false as const, message: 'Fehler beim Löschen der Gruppe.' },
+        body: { success: false as const, message: 'Fehler beim Löschen des Projekts.' },
       };
     }
   }),
@@ -279,19 +322,29 @@ export const coreRoutes = {
       await postgres.ensureInitialized();
 
       const row = (await postgres.queryOne(
-        `SELECT gm.role, gm.joined_at, gm.notifications_muted,
+        `SELECT gm.role, gm.joined_at, gm.email_notifications,
+                gm.last_seen_at, gm.hidden_sidebar_cards, gm.widget_order, gm.start_view,
+                gm.show_chats_tab, gm.main_widgets,
                 g.id, g.name, g.description, g.created_at, g.created_by, g.join_token,
                 g.settings, g.avatar_url, g.links, g.is_public, g.audience, g.slug_suffix,
-                g.group_type
+                g.group_type, g.is_system, g.landesverband, g.recipes_exclusive, g.archived_at, g.color,
+                g.chats_shared_default, g.share_policy, g.share_write_default, g.austausch_enabled,
+                g.default_widget_layout
            FROM group_memberships gm
            JOIN groups g ON g.id = gm.group_id
-          WHERE gm.group_id = $1 AND gm.user_id = $2`,
+          WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
         [groupId, userId],
         { table: 'group_memberships' }
       )) as {
         role: string;
         joined_at: string | Date | null;
-        notifications_muted: boolean | null;
+        email_notifications: GroupEmailNotifications;
+        last_seen_at: string | Date | null;
+        hidden_sidebar_cards: string[] | null;
+        widget_order: string[] | null;
+        start_view: string | null;
+        show_chats_tab: boolean | null;
+        main_widgets: string[] | null;
         id: string;
         name: string;
         description: string | null;
@@ -305,16 +358,29 @@ export const coreRoutes = {
         audience: 'de-DE' | 'de-AT' | 'all' | null;
         slug_suffix: string | null;
         group_type: 'standard' | 'personal' | null;
+        is_system: boolean | null;
+        landesverband: LandesverbandId | null;
+        recipes_exclusive: boolean | null;
+        archived_at: string | Date | null;
+        color: GroupColor | null;
+        chats_shared_default: boolean | null;
+        share_policy: GroupSharePolicy | null;
+        share_write_default: boolean | null;
+        austausch_enabled: boolean | null;
+        default_widget_layout: { main: string[]; side: string[] } | null;
       } | null;
 
       if (!row) {
         return {
           status: 403 as const,
-          body: { success: false as const, message: 'Du bist nicht Mitglied dieser Gruppe.' },
+          body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
         };
       }
 
-      const isAdmin = row.role === 'admin' || row.created_by === userId;
+      const isSystem = Boolean(row.is_system);
+      const isAdmin = isSystem
+        ? await isInstanceAdmin(userId)
+        : row.role === 'admin' || row.created_by === userId;
 
       return {
         status: 200 as const,
@@ -326,20 +392,37 @@ export const coreRoutes = {
             description: row.description ?? null,
             created_at: toIsoOrNull(row.created_at),
             created_by: row.created_by ?? null,
-            join_token: row.join_token ?? null,
+            join_token: !isSystem && isAdmin ? (row.join_token ?? null) : null,
             settings: row.settings ?? null,
             avatar_url: row.avatar_url ?? null,
             links: row.links ?? [],
             is_public: row.is_public ?? false,
             audience: row.audience ?? 'all',
             group_type: row.group_type ?? 'standard',
+            is_system: isSystem,
             slug_suffix: row.slug_suffix ?? null,
+            landesverband: row.landesverband ?? null,
+            recipes_exclusive: row.recipes_exclusive ?? false,
+            archived_at: toIsoOrNull(row.archived_at),
+            color: row.color ?? null,
+            chats_shared_default: row.chats_shared_default ?? true,
+            share_policy: row.share_policy ?? 'members',
+            share_write_default: row.share_write_default ?? true,
+            austausch_enabled: row.austausch_enabled ?? true,
+            default_widget_layout: row.default_widget_layout ?? null,
           },
           membership: {
             role: row.role,
             joined_at: toIsoOrNull(row.joined_at),
             isAdmin,
-            notifications_muted: row.notifications_muted ?? false,
+            notifications_muted: row.email_notifications === 'none',
+            email_notifications: row.email_notifications,
+            last_seen_at: toIsoOrNull(row.last_seen_at),
+            hidden_sidebar_cards: row.hidden_sidebar_cards ?? [],
+            widget_order: row.widget_order ?? [],
+            start_view: row.start_view ?? null,
+            show_chats_tab: row.show_chats_tab === true,
+            main_widgets: row.main_widgets ?? ['aktivitaet'],
           },
         },
       };
@@ -347,91 +430,84 @@ export const coreRoutes = {
       log.error('[groupsContract.getDetails] Error:', error);
       return {
         status: 500 as const,
-        body: { success: false as const, message: 'Fehler beim Laden der Gruppendetails.' },
+        body: { success: false as const, message: 'Fehler beim Laden der Projektdetails.' },
       };
     }
   }),
 
   updateInfo: s.route(groupsContract.updateInfo, async (args) => {
     const { groupId } = args.params;
-    const { name, description, settings } = args.body;
+    const { name, description, settings, landesverband, recipesExclusive, color } = args.body;
+    const { chatsSharedDefault, sharePolicy, shareWriteDefault, austauschEnabled } = args.body;
+    const { defaultWidgetLayout } = args.body;
     try {
       const userId = getUserId(args.req);
-      const postgres = getPostgresInstance();
-      await postgres.ensureInitialized();
-
-      const membershipAndGroup = (await postgres.queryOne(
-        `SELECT gm.role, g.created_by
-           FROM group_memberships gm
-           JOIN groups g ON g.id = gm.group_id
-          WHERE gm.group_id = $1 AND gm.user_id = $2`,
-        [groupId, userId],
-        { table: 'group_memberships' }
-      )) as { role: string; created_by: string } | null;
-
-      if (!membershipAndGroup) {
-        return {
-          status: 403 as const,
-          body: { success: false as const, message: 'Du bist nicht Mitglied dieser Gruppe.' },
-        };
-      }
-      if (membershipAndGroup.role !== 'admin' && membershipAndGroup.created_by !== userId) {
-        return {
-          status: 403 as const,
-          body: {
-            success: false as const,
-            message: 'Keine Berechtigung zum Ändern der Gruppendetails.',
-          },
-        };
-      }
-
-      const updateFields: string[] = [];
-      const updateValues: Array<string | null> = [];
-      let paramIndex = 1;
-
-      if (name != null) {
-        if (!name.trim()) {
+      const outcome = await updateGroupInfo(groupId, userId, {
+        ...(name !== undefined ? { name } : {}),
+        ...(description !== undefined ? { description } : {}),
+        ...(settings !== undefined ? { settings } : {}),
+        ...(landesverband !== undefined ? { landesverband } : {}),
+        ...(recipesExclusive !== undefined ? { recipesExclusive } : {}),
+        ...(color !== undefined ? { color } : {}),
+        ...(chatsSharedDefault !== undefined ? { chatsSharedDefault } : {}),
+        ...(sharePolicy !== undefined ? { sharePolicy } : {}),
+        ...(shareWriteDefault !== undefined ? { shareWriteDefault } : {}),
+        ...(austauschEnabled !== undefined ? { austauschEnabled } : {}),
+        ...(defaultWidgetLayout !== undefined ? { defaultWidgetLayout } : {}),
+      });
+      switch (outcome.status) {
+        case 200:
+          return {
+            status: 200 as const,
+            body: { success: true as const, message: outcome.message },
+          };
+        case 400:
           return {
             status: 400 as const,
-            body: { success: false as const, message: 'Gruppenname darf nicht leer sein.' },
+            body: { success: false as const, message: outcome.message },
           };
-        }
-        updateFields.push(`name = $${paramIndex++}`);
-        updateValues.push(name.trim());
+        case 403:
+          return {
+            status: 403 as const,
+            body: { success: false as const, message: outcome.message },
+          };
       }
-      if (description !== undefined) {
-        updateFields.push(`description = $${paramIndex++}`);
-        updateValues.push(description?.trim() || null);
-      }
-      if (settings != null) {
-        updateFields.push(`settings = $${paramIndex++}`);
-        updateValues.push(JSON.stringify(settings));
-      }
-
-      if (updateFields.length === 0) {
-        return {
-          status: 400 as const,
-          body: { success: false as const, message: 'Keine Änderungen angegeben.' },
-        };
-      }
-
-      updateValues.push(groupId);
-      const result = await postgres.exec(
-        `UPDATE groups SET ${updateFields.join(', ')} WHERE id = $${paramIndex}`,
-        updateValues
-      );
-      if (result.changes === 0) throw new Error('Group not found or no changes made');
-
-      return {
-        status: 200 as const,
-        body: { success: true as const, message: 'Gruppendetails erfolgreich aktualisiert.' },
-      };
     } catch (error) {
       log.error('[groupsContract.updateInfo] Error:', error);
       return {
         status: 500 as const,
-        body: { success: false as const, message: 'Fehler beim Aktualisieren der Gruppendetails.' },
+        body: { success: false as const, message: 'Fehler beim Aktualisieren der Projektdetails.' },
       };
+    }
+  }),
+
+  getGroupInstructions: s.route(groupsContract.getGroupInstructions, async (args) => {
+    try {
+      const result = await getProjectInstructions(args.params.groupId, getUserId(args.req));
+      return { status: 200 as const, body: { success: true as const, ...result } };
+    } catch (error) {
+      return groupErrorResponse(
+        'getGroupInstructions',
+        'Fehler beim Laden der Anweisungen.',
+        error
+      );
+    }
+  }),
+
+  setGroupInstructions: s.route(groupsContract.setGroupInstructions, async (args) => {
+    try {
+      const result = await setProjectInstructions(
+        args.params.groupId,
+        getUserId(args.req),
+        args.body.instructions
+      );
+      return { status: 200 as const, body: { success: true as const, ...result } };
+    } catch (error) {
+      return groupErrorResponse(
+        'setGroupInstructions',
+        'Fehler beim Speichern der Anweisungen.',
+        error
+      );
     }
   }),
 
@@ -443,7 +519,7 @@ export const coreRoutes = {
       if (!name?.trim()) {
         return {
           status: 400 as const,
-          body: { success: false as const, message: 'Gruppenname ist erforderlich.' },
+          body: { success: false as const, message: 'Projektname ist erforderlich.' },
         };
       }
       const { postgres } = await getPostgresAndCheckMembership(groupId, userId, true);
@@ -454,12 +530,12 @@ export const coreRoutes = {
       if (result.changes === 0) throw new Error('Group not found or no changes made');
       return {
         status: 200 as const,
-        body: { success: true as const, message: 'Gruppenname erfolgreich aktualisiert.' },
+        body: { success: true as const, message: 'Projektname erfolgreich aktualisiert.' },
       };
     } catch (error) {
       return groupErrorResponse(
         'updateName',
-        'Fehler beim Aktualisieren des Gruppennamens.',
+        'Fehler beim Aktualisieren des Projektnamens.',
         error
       );
     }
@@ -480,7 +556,7 @@ export const coreRoutes = {
       }
 
       const group = (await postgres.queryOne(
-        'SELECT id, name FROM groups WHERE join_token = $1',
+        'SELECT id, name FROM groups WHERE join_token = $1 AND deleted_at IS NULL',
         [joinToken.trim()],
         { table: 'groups' }
       )) as { id: string; name: string } | null;
@@ -539,15 +615,54 @@ export const coreRoutes = {
           group: outcome.group,
           alreadyMember: outcome.alreadyMember,
           message: outcome.alreadyMember
-            ? 'Du bist bereits Mitglied dieser Gruppe.'
-            : `Erfolgreich der Gruppe "${outcome.group.name}" beigetreten.`,
+            ? 'Du bist bereits Mitglied dieses Projekts.'
+            : `Erfolgreich dem Projekt "${outcome.group.name}" beigetreten.`,
         },
       };
     } catch (error) {
       log.error('[groupsContract.joinByToken] Error:', error);
       return {
         status: 500 as const,
-        body: { success: false as const, message: 'Fehler beim Beitritt zur Gruppe.' },
+        body: { success: false as const, message: 'Fehler beim Beitritt zum Projekt.' },
+      };
+    }
+  }),
+
+  regenerateJoinToken: s.route(groupsContract.regenerateJoinToken, async (args) => {
+    const { groupId } = args.params;
+    try {
+      const userId = getUserId(args.req);
+      let isSystem: boolean;
+      try {
+        ({ isSystem } = await getPostgresAndCheckMembership(groupId, userId, true));
+      } catch {
+        return {
+          status: 403 as const,
+          body: {
+            success: false as const,
+            message: 'Nur Admins können den Einladungslink erneuern.',
+          },
+        };
+      }
+      if (isSystem) {
+        return {
+          status: 400 as const,
+          body: { success: false as const, message: SYSTEM_GROUP_FORBIDDEN },
+        };
+      }
+      const token = await regenerateJoinToken(groupId);
+      if (!token) {
+        return {
+          status: 404 as const,
+          body: { success: false as const, message: 'Projekt nicht gefunden.' },
+        };
+      }
+      return { status: 200 as const, body: { success: true as const, join_token: token } };
+    } catch (error) {
+      log.error('[groupsContract.regenerateJoinToken] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false as const, message: 'Fehler beim Erneuern des Einladungslinks.' },
       };
     }
   }),
@@ -566,13 +681,13 @@ export const coreRoutes = {
           status: 403 as const,
           body: {
             success: false as const,
-            message: 'Keine Berechtigung, zu dieser Gruppe einzuladen.',
+            message: 'Keine Berechtigung, zu diesem Projekt einzuladen.',
           },
         };
       }
 
       const group = (await postgres.queryOne(
-        'SELECT name, join_token FROM groups WHERE id = $1',
+        'SELECT name, join_token FROM groups WHERE id = $1 AND deleted_at IS NULL',
         [groupId],
         { table: 'groups' }
       )) as { name: string; join_token: string | null } | null;
@@ -580,7 +695,7 @@ export const coreRoutes = {
       if (!group?.join_token) {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Gruppe nicht gefunden.' },
+          body: { success: false as const, message: 'Projekt nicht gefunden.' },
         };
       }
 
@@ -623,18 +738,29 @@ export const coreRoutes = {
       await postgres.ensureInitialized();
 
       const row = (await postgres.queryOne(
-        `SELECT gm.role, g.created_by, g.name
+        `SELECT gm.role, g.created_by, g.name, g.is_system
            FROM group_memberships gm
            JOIN groups g ON g.id = gm.group_id
-          WHERE gm.group_id = $1 AND gm.user_id = $2`,
+          WHERE gm.group_id = $1 AND gm.user_id = $2 AND g.deleted_at IS NULL`,
         [groupId, userId],
         { table: 'group_memberships' }
-      )) as { role: string; created_by: string; name: string } | null;
+      )) as { role: string; created_by: string; name: string; is_system: boolean | null } | null;
 
       if (!row) {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Du bist nicht Mitglied dieser Gruppe.' },
+          body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
+        };
+      }
+
+      if (row.is_system) {
+        return {
+          status: 400 as const,
+          body: {
+            success: false as const,
+            message:
+              'Das Grünerator-Projekt kann nicht verlassen werden. Du kannst es stummschalten.',
+          },
         };
       }
 
@@ -644,7 +770,7 @@ export const coreRoutes = {
           body: {
             success: false as const,
             message:
-              'Als Gruppenersteller*in kannst du die Gruppe nicht verlassen. Lösche sie stattdessen.',
+              'Als Projektersteller*in kannst du das Projekt nicht verlassen. Lösche es stattdessen.',
           },
         };
       }
@@ -654,6 +780,9 @@ export const coreRoutes = {
         [groupId, userId]
       );
       if (result.changes === 0) throw new Error('Mitgliedschaft konnte nicht entfernt werden.');
+      void closeGroupCollabRooms(groupId, userId);
+      // Projekt-Gedächtnis: entries are bound to the membership.
+      await forgetProjectMemories(userId, groupId);
 
       const leaverName = (args.req.user as UserProfile | undefined)?.display_name || 'Jemand';
       void notifyGroupMembers({
@@ -667,46 +796,67 @@ export const coreRoutes = {
 
       return {
         status: 200 as const,
-        body: { success: true as const, message: 'Gruppe erfolgreich verlassen.' },
+        body: { success: true as const, message: 'Projekt erfolgreich verlassen.' },
       };
     } catch (error) {
       log.error('[groupsContract.leaveGroup] Error:', error);
       return {
         status: 500 as const,
-        body: { success: false as const, message: 'Fehler beim Verlassen der Gruppe.' },
+        body: { success: false as const, message: 'Fehler beim Verlassen des Projekts.' },
       };
     }
   }),
 
+  // F0: shipped mobile binaries still toggle this. Muting maps to 'none',
+  // unmuting to the default 'mentions'.
   setGroupMute: s.route(groupsContract.setGroupMute, async (args) => {
-    const { groupId } = args.params;
     const { muted } = args.body;
+    const result = await writeGroupEmailSetting(args, muted ? 'none' : 'mentions');
+    if (result.status !== 200) return result;
+    return { status: 200 as const, body: { success: true as const, muted } };
+  }),
+
+  setGroupEmailNotifications: s.route(groupsContract.setGroupEmailNotifications, async (args) => {
+    const { level } = args.body;
+    const result = await writeGroupEmailSetting(args, level);
+    if (result.status !== 200) return result;
+    return { status: 200 as const, body: { success: true as const, level } };
+  }),
+
+  markGroupSeen: s.route(groupsContract.markGroupSeen, async (args) => {
     try {
-      const userId = getUserId(args.req);
-      const postgres = getPostgresInstance();
-      await postgres.ensureInitialized();
-
-      const result = await postgres.exec(
-        'UPDATE group_memberships SET notifications_muted = $1 WHERE group_id = $2 AND user_id = $3',
-        [muted, groupId, userId]
-      );
-
-      if (result.changes === 0) {
+      const result = await markGroupSeen(args.params.groupId, getUserId(args.req));
+      if (!result) {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Du bist nicht Mitglied dieser Gruppe.' },
+          body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
         };
       }
-
-      return { status: 200 as const, body: { success: true as const, muted } };
+      return { status: 200 as const, body: { success: true as const, ...result } };
     } catch (error) {
-      log.error('[groupsContract.setGroupMute] Error:', error);
+      log.error('[groupsContract.markGroupSeen] Error:', error);
       return {
         status: 500 as const,
-        body: {
-          success: false as const,
-          message: 'Fehler beim Aktualisieren der Benachrichtigungen.',
-        },
+        body: { success: false as const, message: 'Fehler beim Speichern.' },
+      };
+    }
+  }),
+
+  setGroupViewPrefs: s.route(groupsContract.setGroupViewPrefs, async (args) => {
+    try {
+      const result = await setGroupViewPrefs(args.params.groupId, getUserId(args.req), args.body);
+      if (!result) {
+        return {
+          status: 404 as const,
+          body: { success: false as const, message: 'Du bist nicht Mitglied dieses Projekts.' },
+        };
+      }
+      return { status: 200 as const, body: { success: true as const, ...result } };
+    } catch (error) {
+      log.error('[groupsContract.setGroupViewPrefs] Error:', error);
+      return {
+        status: 500 as const,
+        body: { success: false as const, message: 'Fehler beim Speichern.' },
       };
     }
   }),
@@ -715,7 +865,12 @@ export const coreRoutes = {
     const { groupId } = args.params;
     try {
       const userId = getUserId(args.req);
-      const { postgres } = await getPostgresAndCheckMembership(groupId, userId, false);
+      const { postgres, isSystem } = await getPostgresAndCheckMembership(groupId, userId, false);
+
+      // Everyone is in the system group; its member list is never exposed.
+      if (isSystem) {
+        return { status: 200 as const, body: { success: true as const, members: [] } };
+      }
 
       const members = (await postgres.query(
         `SELECT gm.user_id, gm.role, gm.joined_at, p.first_name, p.display_name, p.avatar_robot_id
@@ -749,7 +904,7 @@ export const coreRoutes = {
         },
       };
     } catch (error) {
-      return groupErrorResponse('listMembers', 'Fehler beim Laden der Gruppenmitglieder.', error);
+      return groupErrorResponse('listMembers', 'Fehler beim Laden der Projektmitglieder.', error);
     }
   }),
 
@@ -765,12 +920,20 @@ export const coreRoutes = {
         };
       }
 
-      const { postgres } = await getPostgresAndCheckMembership(groupId, userId, true);
+      const { postgres, isSystem } = await getPostgresAndCheckMembership(groupId, userId, true);
+      if (isSystem) {
+        return {
+          status: 400 as const,
+          body: { success: false as const, message: SYSTEM_GROUP_FORBIDDEN },
+        };
+      }
 
       const [group, targetMembership] = await Promise.all([
-        postgres.queryOne('SELECT created_by, name FROM groups WHERE id = $1', [groupId], {
-          table: 'groups',
-        }) as Promise<{ created_by: string; name: string } | null>,
+        postgres.queryOne(
+          'SELECT created_by, name FROM groups WHERE id = $1 AND deleted_at IS NULL',
+          [groupId],
+          { table: 'groups' }
+        ) as Promise<{ created_by: string; name: string } | null>,
         postgres.queryOne(
           'SELECT role FROM group_memberships WHERE group_id = $1 AND user_id = $2',
           [groupId, memberId],
@@ -783,7 +946,7 @@ export const coreRoutes = {
           status: 400 as const,
           body: {
             success: false as const,
-            message: 'Die Rolle der Gruppenersteller*in kann nicht geändert werden.',
+            message: 'Die Rolle der Projektersteller*in kann nicht geändert werden.',
           },
         };
       }
@@ -791,7 +954,7 @@ export const coreRoutes = {
       if (!targetMembership) {
         return {
           status: 404 as const,
-          body: { success: false as const, message: 'Mitglied nicht in dieser Gruppe gefunden.' },
+          body: { success: false as const, message: 'Mitglied nicht in diesem Projekt gefunden.' },
         };
       }
 
@@ -804,7 +967,7 @@ export const coreRoutes = {
         userId: memberId,
         type: 'group_role_changed',
         title: 'Rolle geändert',
-        body: `Du bist jetzt ${role === 'admin' ? 'Admin' : 'Mitglied'} in „${group?.name || 'deiner Gruppe'}"`,
+        body: `Du bist jetzt ${role === 'admin' ? 'Admin' : 'Mitglied'} in „${group?.name || 'deinem Projekt'}"`,
         actionUrl: `/gruppen/${groupId}`,
         metadata: { groupId, role },
         groupKey: `group:${groupId}`,
@@ -819,6 +982,56 @@ export const coreRoutes = {
     }
   }),
 
+  setGroupArchived: s.route(groupsContract.setGroupArchived, async (args) => {
+    try {
+      const outcome = await setGroupArchived(
+        args.params.groupId,
+        getUserId(args.req),
+        args.body.archived
+      );
+      if (outcome.status === 400) {
+        return {
+          status: 400 as const,
+          body: { success: false as const, message: outcome.message },
+        };
+      }
+      return { status: 200 as const, body: { success: true as const, message: outcome.message } };
+    } catch (error) {
+      return groupErrorResponse('setGroupArchived', 'Fehler beim Archivieren des Projekts.', error);
+    }
+  }),
+
+  removeMember: s.route(groupsContract.removeMember, async (args) => {
+    const { groupId, memberId } = args.params;
+    try {
+      const outcome = await removeGroupMember(groupId, getUserId(args.req), memberId);
+      switch (outcome.status) {
+        case 200:
+          return {
+            status: 200 as const,
+            body: { success: true as const, message: outcome.message },
+          };
+        case 400:
+          return {
+            status: 400 as const,
+            body: { success: false as const, message: outcome.message },
+          };
+        case 403:
+          return {
+            status: 403 as const,
+            body: { success: false as const, message: outcome.message },
+          };
+        case 404:
+          return {
+            status: 404 as const,
+            body: { success: false as const, message: outcome.message },
+          };
+      }
+    } catch (error) {
+      return groupErrorResponse('removeMember', 'Fehler beim Entfernen des Mitglieds.', error);
+    }
+  }),
+
   addLink: s.route(groupsContract.addLink, async (args) => {
     const { groupId } = args.params;
     const MAX_LINKS = 20;
@@ -827,15 +1040,17 @@ export const coreRoutes = {
       const { postgres } = await getPostgresAndCheckMembership(groupId, userId, true);
       const body: GroupLinkBody = args.body;
 
-      const group = (await postgres.queryOne('SELECT links FROM groups WHERE id = $1', [groupId], {
-        table: 'groups',
-      })) as { links: StoredGroupLink[] | null } | null;
+      const group = (await postgres.queryOne(
+        'SELECT links FROM groups WHERE id = $1 AND deleted_at IS NULL',
+        [groupId],
+        { table: 'groups' }
+      )) as { links: StoredGroupLink[] | null } | null;
 
       const links = group?.links || [];
       if (links.length >= MAX_LINKS) {
         return {
           status: 400 as const,
-          body: { success: false as const, message: `Maximal ${MAX_LINKS} Links pro Gruppe.` },
+          body: { success: false as const, message: `Maximal ${MAX_LINKS} Links pro Projekt.` },
         };
       }
 
@@ -866,9 +1081,11 @@ export const coreRoutes = {
       const { postgres } = await getPostgresAndCheckMembership(groupId, userId, true);
       const body: GroupLinkBody = args.body;
 
-      const group = (await postgres.queryOne('SELECT links FROM groups WHERE id = $1', [groupId], {
-        table: 'groups',
-      })) as { links: StoredGroupLink[] | null } | null;
+      const group = (await postgres.queryOne(
+        'SELECT links FROM groups WHERE id = $1 AND deleted_at IS NULL',
+        [groupId],
+        { table: 'groups' }
+      )) as { links: StoredGroupLink[] | null } | null;
 
       const links = group?.links || [];
       const idx = links.findIndex((l) => l.id === linkId);
@@ -905,9 +1122,11 @@ export const coreRoutes = {
       const userId = getUserId(args.req);
       const { postgres } = await getPostgresAndCheckMembership(groupId, userId, true);
 
-      const group = (await postgres.queryOne('SELECT links FROM groups WHERE id = $1', [groupId], {
-        table: 'groups',
-      })) as { links: StoredGroupLink[] | null } | null;
+      const group = (await postgres.queryOne(
+        'SELECT links FROM groups WHERE id = $1 AND deleted_at IS NULL',
+        [groupId],
+        { table: 'groups' }
+      )) as { links: StoredGroupLink[] | null } | null;
 
       const links = (group?.links || []).filter((l) => l.id !== linkId);
 

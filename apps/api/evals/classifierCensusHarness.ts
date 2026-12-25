@@ -10,6 +10,7 @@ import {
 } from '../utils/decisionJournal.js';
 
 import type { ChatGraphState, ThreadToolContext } from '../agents/langgraph/ChatGraph/types.js';
+import type { EditableArtifact } from '../routes/chat/services/editAddressee.js';
 import type { ChatIntentId } from '@gruenerator/shared/chat-intents';
 import type { ModelMessage } from 'ai';
 
@@ -86,6 +87,7 @@ const ARTIFACT_KIND_BY_INTENT: Partial<Record<ChatIntentId, ThreadToolContext['k
   create_sheet: 'sheet',
   create_presentation: 'presentation',
   create_pdf: 'pdf',
+  create_explainable: 'explainable',
   modify_board: 'board',
   mcp: 'mcp',
   bundestag: 'bundestag',
@@ -105,15 +107,12 @@ const ARTIFACT_KIND_BY_INTENT: Partial<Record<ChatIntentId, ThreadToolContext['k
  *    statt zur Demotion zurückgegeben zu werden. Ein VERBREITERTER
  *    `SYSTEM_MCP_PHRASING` sähe dann wie ein Rückschritt aus, obwohl er in
  *    Produktion das Gegenteil bewirkt.
- *  - Bearbeitungsziel → „0" (keines), damit der Auflöser das Verhalten ohne ihn
- *    nicht verändert.
  *
  * Gespiegelt von `RESOLVER_DEFAULTS` im Integrations-Stub — dieselbe Aufgabe,
  * dieselbe Antwort. Ein NEUER Auflöser braucht seinen Präfix in BEIDEN Listen.
  */
 const RESOLVER_DEFAULTS: ReadonlyArray<{ prefix: string; reply: string }> = [
   { prefix: 'Entscheide, ob diese Anfrage Daten', reply: 'keine' },
-  { prefix: 'Ein Gespräch hat mehrere Artefakte', reply: '0' },
   { prefix: 'Entscheide, ob diese Nachricht ein ARTEFAKT', reply: 'keine' },
 ];
 
@@ -128,22 +127,39 @@ const RESOLVER_DEFAULTS: ReadonlyArray<{ prefix: string; reply: string }> = [
  * einzelnen Konstante abzuhängen: ein wieder wachsender Taxonomie-Prompt fällt
  * auf, egal wie er heisst.
  */
-function makeCountingPool(counts: { calls: number; maxPromptChars: number }) {
-  return {
-    processRequest: async (req: { systemPrompt?: string }) => {
-      counts.calls += 1;
-      counts.maxPromptChars = Math.max(counts.maxPromptChars, req.systemPrompt?.length ?? 0);
-      const resolver = RESOLVER_DEFAULTS.find((r) => req.systemPrompt?.startsWith(r.prefix));
-      return { content: resolver?.reply ?? 'keine' };
-    },
-  };
+export const censusCounts = { calls: 0, maxPromptChars: 0 };
+
+/**
+ * Das Modell, das dieser Zensus stellt.
+ *
+ * Hängt über `vi.mock` an `executeProvider` statt als Client im State: die
+ * Auflöser rufen seit dem Fassaden-Umzug `aiText`, und die Fassade hat keinen
+ * Client, den man hineinlegen könnte. Der Seam ist damit derselbe, den auch die
+ * Knoten-Tests benutzen — eine Ebene tiefer, sonst unverändert.
+ */
+export function censusExecuteProvider(
+  _provider: string,
+  _requestId: string,
+  data: { systemPrompt?: string }
+): Promise<{ content: string; success: true; stop_reason: string }> {
+  censusCounts.calls += 1;
+  censusCounts.maxPromptChars = Math.max(
+    censusCounts.maxPromptChars,
+    data.systemPrompt?.length ?? 0
+  );
+  const resolver = RESOLVER_DEFAULTS.find((r) => data.systemPrompt?.startsWith(r.prefix));
+  return Promise.resolve({
+    content: resolver?.reply ?? 'keine',
+    success: true as const,
+    stop_reason: 'stop',
+  });
 }
 
 function buildState(
   userMessage: string,
   history: ModelMessage[],
   artifacts: ThreadToolContext[],
-  pool: unknown
+  lastTurnEditables: EditableArtifact[]
 ): ChatGraphState {
   return {
     messages: [...history, { role: 'user', content: userMessage }],
@@ -160,12 +176,13 @@ function buildState(
       isSystemDefault: true,
     },
     enabledTools: {},
-    aiWorkerPool: pool,
     userLocale: 'de-DE',
     clientPlatform: 'web',
     ...(artifacts[0] ? { lastToolContext: artifacts[0] } : {}),
     threadArtifacts: artifacts,
+    lastTurnEditables,
     attachmentContext: null,
+    turnMaterial: [],
     imageAttachments: [],
     threadAttachments: [],
     pdfFormAttachments: [],
@@ -229,8 +246,9 @@ export interface CensusRun {
  *     Geraten wird hier nichts, ausgewiesen schon.
  */
 export async function runClassifierCensus(): Promise<CensusRun> {
-  const counts = { calls: 0, maxPromptChars: 0 };
-  const pool = makeCountingPool(counts);
+  const counts = censusCounts;
+  counts.calls = 0;
+  counts.maxPromptChars = 0;
   const turns: CensusTurn[] = [];
 
   for (const entry of loadCorpus()) {
@@ -240,6 +258,10 @@ export async function runClassifierCensus(): Promise<CensusRun> {
         : (entry.turns ?? []);
     const history: ModelMessage[] = [];
     let artifacts: ThreadToolContext[] = [];
+    // Hat der Vorturn ein Sharepic, Bild, Dokument oder eine Tabelle gebaut?
+    // Anders als `artifacts` vergisst das jeder Turn wieder — wie
+    // `lastTurnEditables` im echten Thread.
+    let lastTurnEditables: EditableArtifact[] = [];
     /** Ab hier weiss die Kette nicht mehr, was in ihr entstanden ist. */
     let blind = false;
 
@@ -252,7 +274,7 @@ export async function runClassifierCensus(): Promise<CensusRun> {
       let intent: string;
       try {
         const result = await runWithDecisionJournal(journal, () =>
-          classifierNode(buildState(prompt, history, artifacts, pool))
+          classifierNode(buildState(prompt, history, artifacts, lastTurnEditables))
         );
         intent = String(result.intent ?? '?');
       } catch (err) {
@@ -303,6 +325,10 @@ export async function runClassifierCensus(): Promise<CensusRun> {
       const kind = effectiveIntent
         ? ARTIFACT_KIND_BY_INTENT[effectiveIntent as ChatIntentId]
         : undefined;
+      lastTurnEditables =
+        kind === 'sharepic' || kind === 'image' || kind === 'document' || kind === 'sheet'
+          ? [kind]
+          : [];
       if (kind) {
         artifacts = [
           {

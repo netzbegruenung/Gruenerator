@@ -5,12 +5,17 @@ import {
   useAgentStore,
   useChatConfigStore,
   createChatApiClient,
+  requestFriendVisit,
+  useFriendVisit,
+  subscribeThreadListReload,
   createThreadHistoryAdapter,
   convertToThreadMessageLike,
   transformMessageLike,
+  resumeChatTurn,
 } from '@gruenerator/chat';
 import { isUnauthorizedError } from '@gruenerator/shared/api';
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
+import { AppState } from 'react-native';
 
 import { useMobileChatRuntime } from './useMobileChatRuntime';
 
@@ -30,7 +35,8 @@ function useDrawerRuntimeHook() {
       remoteId,
       apiClient,
       convertToThreadMessageLike,
-      transformMessageLike
+      transformMessageLike,
+      resumeChatTurn
     );
   }, [remoteId, apiClient]);
 
@@ -39,7 +45,19 @@ function useDrawerRuntimeHook() {
   );
 }
 
+// assistant-ui calls this as a hook inside its own runtime component; the
+// compiler only objects to passing a `use*`-named value (#4419).
+const drawerRuntimeHook = useDrawerRuntimeHook;
+
 export function useChatDrawerRuntime() {
+  useFriendVisit();
+  // Die App bleibt tagelang offen: Zurückkommen zählt wie ein Start.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      if (state === 'active') requestFriendVisit();
+    });
+    return () => sub.remove();
+  }, []);
   const fetchFn = useChatConfigStore((s) => s.fetch);
   const onUnauthorized = useChatConfigStore((s) => s.onUnauthorized);
   const apiClient = useMemo(
@@ -72,8 +90,14 @@ export function useChatDrawerRuntime() {
     };
   }, [apiClient]);
 
-  return useRemoteThreadListRuntime({
-    runtimeHook: useDrawerRuntimeHook,
+  const runtime = useRemoteThreadListRuntime({
+    runtimeHook: drawerRuntimeHook,
     adapter,
   });
+
+  // Web mounts ThreadListReloadListener (`@assistant-ui/react`); the drawer
+  // subscribes directly, so a friend thread created after the first list() shows up.
+  useEffect(() => subscribeThreadListReload(() => void runtime.threads.reload()), [runtime]);
+
+  return runtime;
 }

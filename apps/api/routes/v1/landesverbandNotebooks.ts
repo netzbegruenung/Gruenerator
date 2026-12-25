@@ -1,5 +1,5 @@
 /**
- * Die Landesverbands-Notizbücher haben ab jetzt zwei Türen: die REST-API
+ * Die Landesverbands-Notebooks haben ab jetzt zwei Türen: die REST-API
  * `/api/v1/notebooks*` für Partner-Integrationen und die MCP-Werkzeuge
  * `notebooks_*` für Modell-Clients. Beide entscheiden dieselben drei Fragen —
  * darf dieser Schlüssel diesen Landesverband, welche Sammlung ist gemeint,
@@ -10,12 +10,11 @@
  * entfällt der Umweg, die Antwort muss aber dieselbe bleiben.
  */
 import {
-  getCollectionDefaultFilter,
   getCollectionFilterableFields,
   getSystemCollectionConfig,
 } from '../../config/systemCollectionsConfig.js';
-import { getQdrantInstance } from '../../database/services/QdrantService/index.js';
 import { assertLandesverbandScope } from '../../middleware/apiKeyMiddleware.js';
+import { facetDateRange, facetValueCounts } from '../../services/notebook/collectionFacets.js';
 import { notebookQAService } from '../../services/notebook/index.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -63,6 +62,8 @@ export function resolveLandesverband(
   return { ok: true, collectionId };
 }
 
+const LEGACY_RESULT_CAP = 40;
+
 export interface LandesverbandChunk {
   documentId: string;
   title: string;
@@ -95,9 +96,9 @@ export async function searchLandesverbandChunks(params: {
   });
   if (!context) return [];
 
-  const results = params.limit
-    ? context.sortedResults.slice(0, params.limit)
-    : context.sortedResults;
+  // `getSearchContext` läuft auf `deep`, das seit 06.10.2026 100 Treffer
+  // behält. Dieser Endpunkt gibt weiter höchstens die 40 von davor zurück.
+  const results = context.sortedResults.slice(0, params.limit ?? LEGACY_RESULT_CAP);
   return results.map((r) => ({
     documentId: r.document_id,
     title: r.title,
@@ -130,40 +131,15 @@ export async function loadLandesverbandFilters(
   if (!systemConfig) return {};
 
   const filterableFields = getCollectionFilterableFields(collectionId);
-  const defaultFilter = getCollectionDefaultFilter(collectionId);
-  const baseFilter = defaultFilter
-    ? {
-        must: [
-          {
-            key: defaultFilter.field,
-            match: Array.isArray(defaultFilter.value)
-              ? { any: defaultFilter.value }
-              : { value: defaultFilter.value },
-          },
-        ],
-      }
-    : null;
-
-  const qdrant = getQdrantInstance();
-  await qdrant.init();
 
   const filters: Record<string, LandesverbandFilterField> = {};
   for (const field of filterableFields) {
     try {
       if (field.type === 'date_range') {
-        const { min, max } = await qdrant.getDateRange(
-          systemConfig.qdrantCollection,
-          field.field,
-          baseFilter
-        );
+        const { min, max } = await facetDateRange(systemConfig, field.field);
         filters[field.field] = { label: field.label, type: field.type, min, max };
       } else {
-        const values = await qdrant.getFieldValueCounts(
-          systemConfig.qdrantCollection,
-          field.field,
-          50,
-          baseFilter
-        );
+        const values = await facetValueCounts(systemConfig, field.field);
         filters[field.field] = { label: field.label, type: field.type, values };
       }
     } catch (e) {

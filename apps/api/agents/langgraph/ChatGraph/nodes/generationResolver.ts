@@ -34,14 +34,11 @@
  * exists for.
  */
 
+import { aiText } from '../../../../services/ai/generate.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { intermediateLane } from '../llmConfig.js';
+import { withTimeout } from '../../../../utils/withTimeout.js';
 
-import type { AIWorkerPool } from '../../../../workers/types.js';
 import type { ChatIntentId } from '@gruenerator/shared/chat-intents';
-
-/** @see services/ai/intermediateLanes.ts */
-const LANE = intermediateLane('standard');
 
 const log = createLogger('ChatGraph:GenerationScope');
 
@@ -79,11 +76,15 @@ const KIND_TO_INTENT = {
   // Verdikt immer zu verwerfen und den 27k-Prompt trotzdem zu zahlen.
   präsentation: 'create_presentation',
   pdf: 'create_pdf',
+  explainable: 'create_explainable',
   diagramm: 'chart',
-  social: 'social_post',
+  // `social: 'social_post'` stand hier, bis das Verdikt 08/2026 stillgelegt
+  // wurde. Ein Social-Post ist kein ARTEFAKT — er entsteht nicht neben der
+  // Antwort, er IST die Antwort. Das Wort ist deshalb auch aus dem Prompt
+  // unten gestrichen: bliebe es dort, antwortete das Modell weiter „social"
+  // und der Parser verwürfe es als unbekannt — ein bezahlter Aufruf ohne
+  // Ergebnis.
 } as const satisfies Record<string, ChatIntentId>;
-
-export type GenerationKind = keyof typeof KIND_TO_INTENT;
 
 /** A decided "no artifact", as distinct from `null` = nothing was decided. */
 export type GenerationVerdict = { intent: ChatIntentId } | 'keine';
@@ -91,8 +92,7 @@ export type GenerationVerdict = { intent: ChatIntentId } | 'keine';
 /**
  * Does this turn look like it could be about producing something?
  *
- * A GATE, not a classifier — the same division of labour `managedSourceTrigger`
- * spells out. Recall is what matters here: a false positive costs one ~900-
+ * A GATE, not a classifier. Recall is what matters here: a false positive costs one ~900-
  * character call and then lands exactly where it would have landed anyway (the
  * resolver answers `keine`, the turn continues to Tier 4). A false negative
  * costs the 27k prompt. So the verbs are deliberately generous and the nouns
@@ -114,24 +114,24 @@ export type GenerationVerdict = { intent: ChatIntentId } | 'keine';
  *
  * `\p{L}` lookarounds with the `u` flag rather than `\b`: without `u`, "ä" is
  * not `\w`, so every alternative touching an umlaut ("präsentation") would be
- * dead at the boundary. Same trap documented at `managedSourceTrigger`.
+ * dead at the boundary.
  */
 export const GENERATION_SIGNAL =
-  /(?<!\p{L})(erstell\p{L}*|erzeug\p{L}*|generier\p{L}*|entwirf|entwerfe|speicher\p{L}*|hinterleg\p{L}*|export\p{L}*|dokument\p{L}*|sharepic\p{L}*|grafik\p{L}*|kachel\p{L}*|tabelle\p{L}*|spreadsheet|pr[äa]sentation\p{L}*|folien?|slides?|pdf|diagramm\p{L}*|chart|posting|tweet|caption|reel\p{L}*|fass|fasse|zusammenfass\p{L}*|k[üu]rz\p{L}*|straff\p{L}*|pr[üu]f\p{L}*)(?!\p{L})/iu;
+  /(?<!\p{L})(erstell\p{L}*|erzeug\p{L}*|generier\p{L}*|entwirf|entwerfe|speicher\p{L}*|hinterleg\p{L}*|export\p{L}*|dokument\p{L}*|sharepic\p{L}*|grafik\p{L}*|kachel\p{L}*|tabelle\p{L}*|spreadsheet|pr[äa]sentation\p{L}*|folien?|slides?|pdf|explainable\p{L}*|erkl[äa]rseite\p{L}*|diagramm\p{L}*|chart|posting|tweet|caption|reel\p{L}*|fass|fasse|zusammenfass\p{L}*|k[üu]rz\p{L}*|straff\p{L}*|pr[üu]f\p{L}*)(?!\p{L})/iu;
 
 const RESOLVE_PROMPT = `Entscheide, ob diese Nachricht ein ARTEFAKT erzeugen soll — eine Datei, ein Bild oder einen Beitrag, der neben der Antwort entsteht. Antworte mit EINEM Wort:
 
 dokument — ein Text soll als Dokument gespeichert/angelegt werden
-sharepic — ein Bild mit Text darauf, für Social Media
+sharepic — ein Bild mit Text darauf, für Social Media (auch Infografik, Karussell)
 bild — ein reines Bild ohne Textebene, gemalt oder fotorealistisch
 tabelle — eine Tabelle/Kalkulation als Datei
 praesentation — Folien
 pdf — ein PDF
+explainable — eine Erklärseite ("Explainable") mit Erklärbildern, nur wenn ausdrücklich so bestellt
 diagramm — ein Diagramm/Chart aus Zahlen
-social — ein fertiger Social-Media-Beitrag
 keine — alles andere
 
-"keine" ist die richtige Antwort für: zusammenfassen, kürzen, prüfen, erklären, umformulieren, übersetzen, beraten — auch wenn dabei ein langer Text entsteht. Ein Text IN der Antwort ist kein Artefakt.
+"keine" ist die richtige Antwort für: einen Social-Media-Post oder eine Pressemitteilung schreiben, zusammenfassen, kürzen, prüfen, erklären, umformulieren, übersetzen, beraten — auch wenn dabei ein langer Text entsteht. Ein Text IN der Antwort ist kein Artefakt.
 
 "keine" ist auch die richtige Antwort, wenn die Nachricht das Erzeugen VERBIETET ("kein Dokument erstellen", "nichts speichern"). Ein Verbot ist keine Bestellung.
 
@@ -140,7 +140,6 @@ Im Zweifel: keine.`;
 interface ResolveArgs {
   userContent: string;
   conversationContext: string | null;
-  aiWorkerPool: AIWorkerPool;
 }
 
 /**
@@ -151,7 +150,6 @@ interface ResolveArgs {
 export async function resolveGenerationScope({
   userContent,
   conversationContext,
-  aiWorkerPool,
 }: ResolveArgs): Promise<GenerationVerdict | null> {
   const startTime = Date.now();
   const userMessage = conversationContext
@@ -160,20 +158,19 @@ export async function resolveGenerationScope({
 
   try {
     const response = await withTimeout(
-      aiWorkerPool.processRequest(
-        {
-          type: 'chat_intent_classification',
-          provider: LANE.provider,
-          systemPrompt: RESOLVE_PROMPT,
-          messages: [{ role: 'user', content: userMessage }],
-          options: { model: LANE.model, max_tokens: 16, temperature: 0 },
-        },
-        null
-      ),
-      RESOLVE_TIMEOUT_MS
+      aiText({
+        lane: 'chat_intent_classification',
+        pinned: 'standard',
+        system: RESOLVE_PROMPT,
+        prompt: userMessage,
+        maxOutputTokens: 8000,
+        temperature: 0,
+      }),
+      RESOLVE_TIMEOUT_MS,
+      'Generation scope'
     );
 
-    const verdict = parseKind(response.content);
+    const verdict = parseKind(response);
     log.info(
       `[GenerationScope] "${userContent.slice(0, 40)}" → ${
         verdict === null ? 'unlesbar' : verdict === 'keine' ? 'keine' : verdict.intent
@@ -220,20 +217,4 @@ function parseKind(raw: string | undefined | null): GenerationVerdict | null {
   // von `max_tokens: 16`, das ist also keine Randform.
   consider(at('keine?'), 'keine');
   return best === null ? null : (best as { verdict: GenerationVerdict }).verdict;
-}
-
-function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T> {
-  return new Promise<T>((resolve, reject) => {
-    const timer = setTimeout(() => reject(new Error(`Generation scope timeout after ${ms}ms`)), ms);
-    promise.then(
-      (value) => {
-        clearTimeout(timer);
-        resolve(value);
-      },
-      (err) => {
-        clearTimeout(timer);
-        reject(err);
-      }
-    );
-  });
 }

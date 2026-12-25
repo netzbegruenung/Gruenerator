@@ -1,129 +1,136 @@
-import { agentsList, type AgentListItem } from '@gruenerator/chat';
+import { type AgentListItem } from '@gruenerator/chat';
+import { type PublicTextForm, type RecurringTask, type TextForm } from '@gruenerator/contracts';
 import {
+  AGENTURA_TYPE_LABELS,
   SKILL_CATEGORY_LABELS,
-  SKILL_CATEGORY_ORDER,
-  agenturaCategoriesForPlatform,
-  getSystemAgent,
-  getVisibleSystemAgentsForLocale,
-  isAgentVisibleForPlatform,
+  agentKey,
+  agentRef,
+  agenturaMetaLine,
   isLandesverbandIdentifier,
   landesverbandLabel,
-  landesverbandRegion,
   type Agent,
-  type AgenturaCategoryKey,
 } from '@gruenerator/shared/agents';
-import { useAuth } from '@gruenerator/shared/hooks';
-import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useRouter } from 'expo-router';
-import { useCallback, useMemo, useState, type ReactNode } from 'react';
 import {
-  View,
-  Text,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  ActivityIndicator,
-  TextInput,
-  useColorScheme,
-} from 'react-native';
+  describeRecurrence,
+  useDeleteRecipe,
+  useDeleteRecurringTask,
+  useDeleteUserAgent,
+  usePublicUserAgents,
+  useRecurringTasks,
+  useUserAgents,
+} from '@gruenerator/shared/grueneratoren';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Alert, Pressable, View, Text, SectionList, StyleSheet } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { agentIcon } from '../../components/chat/sidebarIcons';
-import { ChipGroup, ListGroup, ListRow } from '../../components/common';
-import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
-import { usePublicUserAgents } from '../../hooks/agents/usePublicUserAgents';
-import { useUserAgents } from '../../hooks/agents/useUserAgents';
-import { colors, spacing, borderRadius, lightTheme, darkTheme, BODY_FONT } from '../../theme';
+import { searchTextOf, type MarketItem } from '../../components/agentura/marketItem';
+import { buildMarketMenuActions, type MarketMenuId } from '../../components/agentura/marketMenu';
+import { MenuActionSheet } from '../../components/chat/MenuActionSheet';
+import { Button, ListGroup, SkeletonRows } from '../../components/common';
+import { Fab } from '../../components/common/Fab';
+import { useNeutralPageColor } from '../../components/common/NeutralBackdrop';
+import { SHEET_HANDOFF_MS } from '../../components/common/sheetHandoff';
+import { MarketCard } from '../../components/marketplace/MarketCard';
+import { MarketplaceSheet } from '../../components/marketplace/MarketplaceSheet';
+import { marketplaceRoute } from '../../components/marketplace/marketplaceTarget';
+import { SubpageScreen } from '../../components/navigation/SubpageScreen';
+import { useAddedRecipes } from '../../hooks/agents/useAddedRecipes';
+import { useAgenturaCatalog } from '../../hooks/agents/useAgenturaCatalog';
+import { useOwnRecipes } from '../../hooks/agents/useOwnRecipes';
+import { useSharedUserAgents } from '../../hooks/agents/useSharedUserAgents';
+import { useUserLibrary } from '../../hooks/agents/useUserLibrary';
+import { useTheme } from '../../hooks/useTheme';
+import { colors, spacing, BODY_FONT, HEADING_FONT_SEMIBOLD } from '../../theme';
+import { CONTENT_MAX_WIDTH } from '../../theme/layout';
 import { routeWithParams } from '../../types/routes';
 
-/** How many agents the "Empfohlen" shelf shows before it stops being a shortcut. */
-const FEATURED_LIMIT = 8;
+const SECTION_KINDS = ['agent', 'recipe', 'task'] as const;
+
+/** Was das Sheet über der Übersicht anbietet — wie im Web. */
+const AGENTURA_KINDS = ['agent', 'recipe'] as const;
+
+// Neue Agents gibt es nicht mehr; wiederkehrende Aufgaben legen ihren Agent
+// vorerst weiter selbst an.
+const CREATE_ACTIONS = [
+  { id: 'recipe', title: 'Rezept' },
+  { id: 'task', title: 'Wiederkehrende Aufgabe' },
+];
 
 /**
- * The Agentura — the market of Grüneratoren, as a full screen in the style of
- * the four tabs.
+ * „Grüneratoren" — womit die Person arbeitet: eigene Agents, Rezepte und
+ * wiederkehrende Aufgaben, aus Projekten geteilte Agents und was sie aus dem
+ * Marktplatz dazugeholt hat, in einer Liste ohne Regale. Der Marktplatz für
+ * Agents und Rezepte ist ein Sheet darüber (`MarketplaceSheet`), wie im Web das
+ * Popup über `/grueneratoren`; das alte `?agentura=1` leitet auf den
+ * Marktplatz-Bildschirm weiter.
  *
- * Read-only by construction: creating, editing, sharing and favouriting all stay
- * on web. What mobile adds over the old flat list is the ability to *find*
- * something — shelves and a search field, since ~30 official Grüneratoren in one
- * ungrouped column is not a list anybody reads.
+ * Ein Tipp öffnet die Detailseite (`(focused)/grueneratoren/…`), wie im Web;
+ * der lange Druck bietet Chat, Bearbeiten, Teilen und Löschen an. Angelegt wird
+ * über „+" oben rechts.
  */
 export default function AgentsScreen() {
-  const colorScheme = useColorScheme();
-  const isDark = colorScheme === 'dark';
-  const theme = isDark ? darkTheme : lightTheme;
+  const theme = useTheme();
+  const pageColor = useNeutralPageColor();
   const router = useRouter();
-  const { locale } = useAuth();
+  const insets = useSafeAreaInsets();
+  const params = useLocalSearchParams<{ agentura?: string }>();
 
-  const [shelf, setShelf] = useState<AgenturaCategoryKey>('empfohlen');
   const [search, setSearch] = useState('');
+  const [shopOpen, setShopOpen] = useState(false);
+  // The sheet is a native modal: left open, it would sit over the next screen.
+  useFocusEffect(useCallback(() => () => setShopOpen(false), []));
+  // `?agentura=1` (alte Links und Binaries) meinte den Shop — der ist heute der Marktplatz.
+  useEffect(() => {
+    if (params.agentura === '1') router.replace(marketplaceRoute({ tab: 'agents' }));
+  }, [params.agentura, router]);
+  const [shopQuery, setShopQuery] = useState('');
   const query = search.trim().toLowerCase();
 
-  const { data: userAgents = [], isLoading, error } = useUserAgents();
+  const { data: userAgents = [], isSuccess: agentsLoaded, isError: agentsFailed } = useUserAgents();
+  const { data: publicAgents = [] } = usePublicUserAgents();
+  const { data: sharedEntries = [] } = useSharedUserAgents();
   const {
-    data: publicAgents = [],
-    isLoading: publicLoading,
-    error: publicError,
-  } = usePublicUserAgents();
+    data: ownRecipes = [],
+    isSuccess: recipesLoaded,
+    isError: recipesFailed,
+  } = useOwnRecipes();
+  // Aufgaben sind ein Zusatz: scheitert ihre Liste, bleiben Agents und Rezepte stehen.
+  const tasks = useRecurringTasks();
+  const library = useUserLibrary();
+  const catalog = useAgenturaCatalog();
+  const added = useAddedRecipes();
+  const deleteAgent = useDeleteUserAgent();
+  const deleteRecipe = useDeleteRecipe();
+  const deleteTask = useDeleteRecurringTask();
 
-  const systemAgents = useMemo(
-    () =>
-      getVisibleSystemAgentsForLocale(locale).filter((a) => isAgentVisibleForPlatform(a, 'mobile')),
-    [locale]
-  );
-  const generalSystemAgents = useMemo(
-    () => systemAgents.filter((a) => !isLandesverbandIdentifier(a.identifier)),
-    [systemAgents]
-  );
-  const lvSystemAgents = useMemo(
-    () => systemAgents.filter((a) => isLandesverbandIdentifier(a.identifier)),
-    [systemAgents]
-  );
+  const [createOpen, setCreateOpen] = useState(false);
+  const [menuItem, setMenuItem] = useState<MarketItem | null>(null);
+  // Navigation und Rückfrage erst, wenn das Menü-Sheet weg ist — iOS zeigt
+  // nichts Neues, solange ein Modal noch hinausgleitet.
+  const handoff = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => () => clearTimeout(handoff.current ?? undefined), []);
+  const afterSheet = (run: () => void) => {
+    handoff.current = setTimeout(run, SHEET_HANDOFF_MS);
+  };
 
-  // "Von der Basis": publicly-listed community agents, minus the ones the user
-  // already owns (those show under "Meine Grüneratoren").
+  const ownAgentKeys = useMemo(() => new Set(userAgents.map(agentKey)), [userAgents]);
+
+  // „Öffentlich": publicly-listed community agents, minus the ones the user
+  // already owns. By `agentKey`: a colleague's agent under one of the user's
+  // identifiers is still theirs.
   const communityAgents = useMemo(
-    () => publicAgents.filter((pa) => !userAgents.some((ua) => ua.identifier === pa.identifier)),
-    [publicAgents, userAgents]
+    () => publicAgents.filter((pa) => !ownAgentKeys.has(agentKey(pa))),
+    [publicAgents, ownAgentKeys]
   );
 
-  const featuredAgents = useMemo(() => {
-    const pinned = generalSystemAgents.filter((a) => a.pinnedToSidebar);
-    const pool = pinned.length > 0 ? pinned : generalSystemAgents;
-    return pool.slice(0, FEATURED_LIMIT);
-  }, [generalSystemAgents]);
-
-  // Recipes ("Rezepte") whose owning agent is hidden on mobile would open a chat
-  // with an agent this app cannot render, so they are filtered the same way the
-  // agents are.
-  const skills = useMemo(
-    () =>
-      agentsList.filter((s) => {
-        if (s.audience !== undefined && s.audience !== 'all' && s.audience !== locale) return false;
-        const owner = getSystemAgent(s.identifier);
-        return !owner || isAgentVisibleForPlatform(owner, 'mobile');
-      }),
-    [locale]
-  );
-  const lvSkills = useMemo(
-    () => skills.filter((s) => isLandesverbandIdentifier(s.identifier)),
-    [skills]
-  );
-  const skillsByCategory = useMemo(() => {
-    const map = new Map<string, AgentListItem[]>();
-    for (const skill of skills) {
-      if (isLandesverbandIdentifier(skill.identifier)) continue;
-      const cat = skill.skillCategory ?? 'sonstiges';
-      map.set(cat, [...(map.get(cat) ?? []), skill]);
-    }
-    return map;
-  }, [skills]);
-
-  const openAgent = useCallback(
-    (agent: Agent) => {
+  const startAgentChat = useCallback(
+    (agent: Agent, own: boolean) => {
       router.push(
         routeWithParams('/(focused)/chat-conversation', {
           threadId: 'new',
-          agentId: agent.identifier,
+          agentId: agentRef(agent, own),
         })
       );
     },
@@ -133,282 +140,408 @@ export default function AgentsScreen() {
   // A recipe is a composer mention, not an agent selection: open a fresh chat
   // with the mention already typed, so the next thing the user does is describe
   // the task rather than remember the syntax.
-  const openSkill = useCallback(
-    (skill: AgentListItem) => {
+  const startRecipeChat = useCallback(
+    (mention: string) => {
       router.push(
         routeWithParams('/(focused)/chat-conversation', {
           threadId: 'new',
-          initialComposerText: `${skill.mention} `,
+          initialComposerText: `@${mention} `,
         })
       );
     },
     [router]
   );
 
-  const shelves = useMemo(() => agenturaCategoriesForPlatform('mobile'), []);
-  const activeShelf = shelves.find((c) => c.key === shelf);
+  const confirmDelete = (title: string, onConfirm: () => void) =>
+    Alert.alert(`„${title}" löschen?`, 'Liegt danach 30 Tage im Papierkorb.', [
+      { text: 'Abbrechen', style: 'cancel' },
+      { text: 'Löschen', style: 'destructive', onPress: onConfirm },
+    ]);
 
-  const matches = (fields: (string | undefined)[]) =>
-    fields.some((f) => f?.toLowerCase().includes(query));
+  const agentItem = (agent: Agent, origin: string | null = null): MarketItem => {
+    const own = ownAgentKeys.has(agentKey(agent));
+    const ref = agentRef(agent, own);
+    const libraryRef = own ? null : { kind: 'agent' as const, ref: agentRef(agent, false) };
+    const openDetail = () =>
+      router.push({ pathname: '/(focused)/grueneratoren/agent/[slug]', params: { slug: ref } });
+    return {
+      key: `a-${agentKey(agent)}`,
+      kind: 'agent',
+      libraryRef,
+      iconKey: agent.iconKey ?? null,
+      title: agent.title,
+      meta: agenturaMetaLine([
+        'Agent',
+        isLandesverbandIdentifier(agent.identifier) && landesverbandLabel(agent.identifier),
+        origin,
+      ]),
+      description: agent.description,
+      searchText: searchTextOf([agent.title, agent.description, agent.identifier]),
+      onOpen: openDetail,
+      actions: buildMarketMenuActions({
+        kind: 'agent',
+        own,
+        inLibrary: libraryRef ? library.has(libraryRef.kind, libraryRef.ref) : false,
+      }),
+      onAction: (id) => {
+        switch (id as MarketMenuId) {
+          case 'chat':
+            return startAgentChat(agent, own);
+          case 'details':
+            return openDetail();
+          case 'edit':
+            return router.push({
+              pathname: '/(focused)/grueneratoren/agent-editor',
+              params: { identifier: agent.identifier },
+            });
+          case 'share':
+            return router.push({
+              pathname: '/(focused)/grueneratoren/agent/[slug]/teilen',
+              params: { slug: ref },
+            });
+          case 'delete':
+            return confirmDelete(agent.title, () => deleteAgent.mutate(agent.identifier));
+          case 'remove':
+            if (libraryRef) library.remove(libraryRef.kind, libraryRef.ref);
+        }
+      },
+    };
+  };
 
-  const agentRow = (agent: Agent, last: boolean): ReactNode => (
-    <ListRow
-      key={agent.identifier}
-      icon={agentIcon(agent.iconKey)}
-      title={agent.title}
-      value={agent.description}
-      valueLines={2}
-      onPress={() => openAgent(agent)}
-      last={last}
-    />
+  const recipeActions = (
+    mention: string,
+    title: string,
+    own: boolean,
+    libraryRef: MarketItem['libraryRef']
+  ): Pick<MarketItem, 'onOpen' | 'actions' | 'onAction'> => {
+    const openDetail = () =>
+      router.push({ pathname: '/(focused)/grueneratoren/rezept/[mention]', params: { mention } });
+    return {
+      onOpen: openDetail,
+      actions: buildMarketMenuActions({
+        kind: 'recipe',
+        own,
+        inLibrary: libraryRef ? library.has(libraryRef.kind, libraryRef.ref) : false,
+      }),
+      onAction: (id) => {
+        switch (id as MarketMenuId) {
+          case 'chat':
+            return startRecipeChat(mention);
+          case 'details':
+            return openDetail();
+          case 'edit':
+            return router.push({
+              pathname: '/(focused)/grueneratoren/rezept-editor',
+              params: { mention },
+            });
+          case 'share':
+            return router.push({
+              pathname: '/(focused)/grueneratoren/rezept/[mention]/teilen',
+              params: { mention },
+            });
+          case 'delete':
+            return confirmDelete(title, () => deleteRecipe.mutate(mention));
+          case 'remove':
+            if (libraryRef) library.remove(libraryRef.kind, libraryRef.ref);
+        }
+      },
+    };
+  };
+
+  const skillItem = (skill: AgentListItem): MarketItem => {
+    const libraryRef = { kind: 'recipe' as const, ref: skill.mention };
+    return {
+      key: `s-${skill.mention}`,
+      kind: 'recipe',
+      libraryRef,
+      iconKey: skill.iconKey ?? null,
+      title: skill.title,
+      meta: agenturaMetaLine([
+        'Rezept',
+        isLandesverbandIdentifier(skill.identifier)
+          ? landesverbandLabel(skill.identifier)
+          : SKILL_CATEGORY_LABELS[skill.skillCategory ?? 'sonstiges'],
+      ]),
+      description: skill.description,
+      searchText: searchTextOf([skill.title, skill.description, skill.mention]),
+      ...recipeActions(skill.mention, skill.title, false, libraryRef),
+    };
+  };
+
+  // Eigene (bearbeitbar) oder aus dem Marktplatz geholte Nutzer-Rezepte; die
+  // geholten tragen ihre Zeilen-id als Bibliotheksverweis.
+  const recipeItem = (recipe: TextForm | PublicTextForm, own = true): MarketItem => {
+    const libraryRef = own ? null : { kind: 'recipe' as const, ref: recipe.id };
+    return {
+      key: `r-${recipe.id}`,
+      kind: 'recipe',
+      libraryRef,
+      iconKey: recipe.iconKey ?? null,
+      title: recipe.title,
+      meta: 'Rezept',
+      description: recipe.description ?? `@${recipe.mention}`,
+      searchText: searchTextOf([recipe.title, recipe.description, recipe.mention]),
+      ...recipeActions(recipe.mention, recipe.title, own, libraryRef),
+    };
+  };
+
+  const taskItem = (task: RecurringTask): MarketItem => {
+    const openDetail = () =>
+      router.push({ pathname: '/(focused)/grueneratoren/aufgabe/[id]', params: { id: task.id } });
+    return {
+      key: `t-${task.id}`,
+      kind: 'task',
+      libraryRef: null,
+      iconKey: 'PiCalendarBlank',
+      title: task.title,
+      meta: agenturaMetaLine([describeRecurrence(task.recurrence), !task.enabled && 'pausiert']),
+      description: task.instruction,
+      searchText: searchTextOf([task.title, task.instruction]),
+      onOpen: openDetail,
+      actions: buildMarketMenuActions({
+        kind: 'task',
+        // Ohne zugehörigen Agent gibt es keinen Editor, der sie öffnen könnte.
+        own: task.agentIdentifier !== null,
+        inLibrary: false,
+      }),
+      onAction: (id) => {
+        switch (id as MarketMenuId) {
+          case 'details':
+            return openDetail();
+          case 'edit':
+            return router.push({
+              pathname: '/(focused)/grueneratoren/agent-editor',
+              params: { identifier: task.agentIdentifier ?? '', taskId: task.id },
+            });
+          case 'delete':
+            return confirmDelete(task.title, () => deleteTask.mutate(task.id));
+          // Bietet `buildMarketMenuActions` Aufgaben nicht an.
+          case 'chat':
+          case 'share':
+          case 'remove':
+            return;
+        }
+      },
+    };
+  };
+
+  // Was der Marktplatz anbietet, nach Verweis — dieselben Verweise wie im Web:
+  // agentRef bei Agents (uuid bei fremden). Landesverbands-Inhalte erst mit
+  // geladenen Rollen, sonst stünden kurz die Inhalte aller Verbände auf der
+  // Übersicht. Rezepte löst `useAddedRecipes` auf.
+  const shopAgents = useMemo(() => {
+    const lv = catalog.rolesLoaded ? catalog.lvSystemAgents : [];
+    const map = new Map<string, Agent>();
+    for (const agent of [...catalog.generalSystemAgents, ...lv, ...communityAgents])
+      map.set(agentRef(agent, false), agent);
+    return map;
+  }, [catalog.generalSystemAgents, catalog.lvSystemAgents, catalog.rolesLoaded, communityAgents]);
+  const addedAgents = library.items.flatMap((i) => {
+    const agent = i.kind === 'agent' ? (shopAgents.get(i.ref) ?? null) : null;
+    return agent && !ownAgentKeys.has(agentKey(agent)) ? [agent] : [];
+  });
+
+  // Aus Projekten geteilt — ohne die eigenen (die stehen schon oben) und ohne
+  // Doppelte mit der Bibliothek.
+  const addedAgentKeys = new Set(addedAgents.map(agentKey));
+  const projectAgents = sharedEntries.filter(
+    (e) => !ownAgentKeys.has(agentKey(e.agent)) && !addedAgentKeys.has(agentKey(e.agent))
   );
 
-  const skillRow = (skill: AgentListItem, last: boolean): ReactNode => (
-    <ListRow
-      key={skill.mention}
-      icon={agentIcon(skill.iconKey)}
-      title={skill.title}
-      value={skill.description}
-      valueLines={2}
-      onPress={() => openSkill(skill)}
-      last={last}
-    />
-  );
+  const allItems: MarketItem[] = [
+    ...userAgents.map((a) => agentItem(a)),
+    ...ownRecipes.map((r) => recipeItem(r)),
+    ...addedAgents.map((a) => agentItem(a)),
+    ...projectAgents.map((e) =>
+      // Fremde Agents tragen ihren Prompt nicht mit (#3781); für Kachel und
+      // Chat-Start reicht, was da ist.
+      agentItem(e.agent as Agent, e.groups[0] ? `aus ${e.groups[0].name}` : null)
+    ),
+    ...added.skills.map(skillItem),
+    ...added.forms.map((f) => recipeItem(f, false)),
+    ...(tasks.data ?? []).map(taskItem),
+  ];
+  const items = query ? allItems.filter((item) => item.searchText.includes(query)) : allItems;
+  const sections = SECTION_KINDS.map((kind) => ({
+    key: kind,
+    title: AGENTURA_TYPE_LABELS[kind],
+    data: items.filter((item) => item.kind === kind),
+  })).filter((section) => section.data.length > 0);
 
-  const group = (nodes: ReactNode[]): ReactNode => <ListGroup>{nodes}</ListGroup>;
+  // „Leer" erst, wenn alles geladen ist — vorher sind die Listen nur leere
+  // Rückfälle, und „Noch nichts hier" wäre eine Behauptung ohne Grundlage.
+  const settled = agentsLoaded && recipesLoaded && library.loaded && !tasks.isLoading;
+  const failed = agentsFailed || recipesFailed || library.failed;
 
-  const agentGroup = (list: readonly Agent[]): ReactNode =>
-    group(list.map((a, i) => agentRow(a, i === list.length - 1)));
+  const openShop = (initialQuery: string) => {
+    setShopQuery(initialQuery);
+    setShopOpen(true);
+  };
 
-  const section = (key: string, heading: string, body: ReactNode): ReactNode => (
-    <View key={key} style={styles.section}>
-      <Text style={[styles.sectionTitle, { color: theme.textSecondary }]}>{heading}</Text>
-      {body}
-    </View>
-  );
-
-  const emptyNote = (text: string): ReactNode => (
+  const note = (text: string, action: ReactNode = null): ReactNode => (
     <View style={styles.empty}>
       <Ionicons name="sparkles-outline" size={40} color={theme.textSecondary} />
       <Text style={[styles.emptyText, { color: theme.textSecondary }]}>{text}</Text>
+      {action}
     </View>
   );
 
-  // --- Body -----------------------------------------------------------------
-  let body: ReactNode;
-
-  if (query) {
-    const foundAgents = [...userAgents, ...communityAgents, ...systemAgents].filter((a) =>
-      matches([a.title, a.description, a.identifier])
-    );
-    const foundSkills = skills.filter((s) => matches([s.title, s.description, s.mention]));
-    body =
-      foundAgents.length + foundSkills.length === 0 ? (
-        emptyNote('Keine Treffer. Versuch ein anderes Stichwort.')
-      ) : (
-        <View style={styles.sections}>
-          {foundAgents.length > 0 && section('s-agents', 'Grüneratoren', agentGroup(foundAgents))}
-          {foundSkills.length > 0 &&
-            section(
-              's-skills',
-              'Rezepte',
-              group(foundSkills.map((s, i) => skillRow(s, i === foundSkills.length - 1)))
-            )}
-        </View>
-      );
-  } else if (shelf === 'empfohlen') {
-    // No loading or error branch here on purpose: "Empfohlen" comes from the
-    // bundled system-agent registry, so it is complete before any request
-    // finishes. Blocking it on the user-agents call put a network error in front
-    // of a shelf that never needed the network.
-    body = agentGroup(featuredAgents);
-  } else if (shelf === 'meine') {
-    body = isLoading ? (
-      <ActivityIndicator color={colors.primary[600]} style={styles.loader} />
-    ) : error ? (
-      emptyNote('Deine Grüneratoren konnten nicht geladen werden.')
-    ) : userAgents.length > 0 ? (
-      agentGroup(userAgents)
-    ) : (
-      emptyNote(
-        'Du hast noch keine eigenen Grüneratoren. Anlegen geht am Rechner — hier findest du sie danach wieder.'
-      )
-    );
-  } else if (shelf === 'community') {
-    body = publicLoading ? (
-      <ActivityIndicator color={colors.primary[600]} style={styles.loader} />
-    ) : publicError ? (
-      emptyNote('Die Grüneratoren von der Basis konnten nicht geladen werden.')
-    ) : communityAgents.length > 0 ? (
-      agentGroup(communityAgents)
-    ) : (
-      // Only says "none yet" once we know: a request still in flight or a failed
-      // one is not an empty shelf.
-      emptyNote('Noch keine öffentlich geteilten Grüneratoren von der Basis.')
-    );
-  } else {
-    // "Offizielle": the flat 30-item list this screen used to be, now split into
-    // the sub-sections web has — general agents, Landesverbände, then recipes.
-    const lvSorted = [
-      ...lvSystemAgents.map((a) => ({
-        region: landesverbandRegion(a.identifier),
-        order: 0,
-        node: a,
-      })),
-    ].sort((a, b) => a.region.localeCompare(b.region));
-
-    body = (
-      <View style={styles.sections}>
-        {generalSystemAgents.length > 0 && agentGroup(generalSystemAgents)}
-        {lvSorted.length > 0 &&
-          section(
-            'lv',
-            'Landesverbände',
-            group(
-              lvSorted.map((e, i) => (
-                <ListRow
-                  key={e.node.identifier}
-                  icon={agentIcon(e.node.iconKey)}
-                  title={e.node.title}
-                  value={landesverbandLabel(e.node.identifier)}
-                  onPress={() => openAgent(e.node)}
-                  last={i === lvSorted.length - 1}
-                />
-              ))
-            )
-          )}
-        {lvSkills.length > 0 &&
-          section(
-            'lv-skills',
-            'Rezepte der Landesverbände',
-            group(lvSkills.map((s, i) => skillRow(s, i === lvSkills.length - 1)))
-          )}
-        {SKILL_CATEGORY_ORDER.map((cat) => {
-          const list = skillsByCategory.get(cat) ?? [];
-          if (list.length === 0) return null;
-          return section(
-            `cat-${cat}`,
-            SKILL_CATEGORY_LABELS[cat],
-            group(list.map((s, i) => skillRow(s, i === list.length - 1)))
-          );
-        })}
-      </View>
-    );
-  }
+  const placeholder: ReactNode = failed ? (
+    note('Deine Grüneratoren konnten nicht geladen werden. Versuch es gleich noch einmal.')
+  ) : !settled ? (
+    <ListGroup>
+      <SkeletonRows count={6} leading={44} on="card" />
+    </ListGroup>
+  ) : allItems.length === 0 ? (
+    note(
+      'Noch nichts hier. Leg über „+“ einen eigenen Agent oder ein Rezept an, oder hol dir welche aus dem Marktplatz.',
+      <Button onPress={() => openShop('')}>Zum Marktplatz</Button>
+    )
+  ) : (
+    note(
+      'Bei deinen Grüneratoren ist nichts dabei — vielleicht im Marktplatz.',
+      <Button variant="outline" onPress={() => openShop(search.trim())}>
+        Im Marktplatz suchen
+      </Button>
+    )
+  );
 
   return (
-    <ScreenScaffold title="Agentura" onBack={() => router.back()}>
-      <View style={styles.controls}>
-        <View
-          style={[
-            styles.searchField,
-            { backgroundColor: theme.surface, borderColor: theme.border },
-          ]}
+    <SubpageScreen
+      title="Grüneratoren"
+      pageColor={pageColor}
+      search={{ placeholder: 'Grüneratoren durchsuchen', onChange: setSearch }}
+      headerRight={
+        <Pressable
+          onPress={() => setCreateOpen(true)}
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel="Neu anlegen"
+          style={({ pressed }) => [styles.headerButton, { opacity: pressed ? 0.6 : 1 }]}
         >
-          <Ionicons name="search" size={18} color={theme.textSecondary} />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Grüneratoren und Rezepte durchsuchen"
-            placeholderTextColor={theme.textSecondary}
-            style={[styles.searchInput, { color: theme.text }]}
-            returnKeyType="search"
-            autoCorrect={false}
-            accessibilityLabel="Grüneratoren und Rezepte durchsuchen"
-          />
-          {search.length > 0 && (
-            <Pressable
-              onPress={() => setSearch('')}
-              hitSlop={8}
-              accessibilityRole="button"
-              accessibilityLabel="Suche zurücksetzen"
-            >
-              <Ionicons name="close-circle" size={18} color={theme.textSecondary} />
-            </Pressable>
-          )}
-        </View>
-
-        {/* Hidden while searching: results already run across every shelf, so a
-            highlighted chip would claim a filter that isn't being applied. */}
-        {!query && (
-          <ChipGroup
-            options={shelves.map((c) => ({ id: c.key, label: c.label }))}
-            selected={shelf}
-            onSelect={(v) => setShelf(v as AgenturaCategoryKey)}
+          <Ionicons name="add" size={26} color={theme.text} />
+        </Pressable>
+      }
+    >
+      <SectionList
+        sections={settled && !failed ? sections : []}
+        keyExtractor={(item) => item.key}
+        // Das Häkchen liest `library` aus dem Abschluss — ohne extraData zeichnet
+        // die Liste nach dem Umschalten nicht neu.
+        extraData={library.items}
+        renderSectionHeader={({ section }) => (
+          <Text style={[styles.sectionTitle, { color: theme.text }]} accessibilityRole="header">
+            {section.title}
+          </Text>
+        )}
+        renderItem={({ item }) => (
+          <MarketCard
+            iconKey={item.iconKey}
+            title={item.title}
+            meta={item.meta}
+            description={item.description}
+            onPress={item.onOpen}
+            onLongPress={item.actions.length > 0 ? () => setMenuItem(item) : undefined}
+            added={item.libraryRef ? library.has(item.libraryRef.kind, item.libraryRef.ref) : null}
+            onToggleAdded={() => {
+              if (item.libraryRef) library.toggle(item.libraryRef.kind, item.libraryRef.ref);
+            }}
           />
         )}
-      </View>
-
-      <ScrollView
+        ItemSeparatorComponent={ListGap}
+        ListEmptyComponent={<>{placeholder}</>}
+        stickySectionHeadersEnabled={false}
+        initialNumToRender={8}
         style={styles.scroll}
-        contentContainerStyle={styles.scrollContent}
+        // The native search lays the header over the page (iOS); the list
+        // insets itself below it instead of starting underneath.
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={[styles.column, styles.scrollContent]}
         showsVerticalScrollIndicator={false}
         keyboardDismissMode="on-drag"
-      >
-        {!query && activeShelf?.description ? (
-          <Text style={[styles.blurb, { color: theme.textSecondary }]}>
-            {activeShelf.description}
-          </Text>
-        ) : null}
-        {body}
-      </ScrollView>
-    </ScreenScaffold>
+      />
+
+      <Fab
+        icon="storefront-outline"
+        label="Marktplatz"
+        accessibilityLabel="Marktplatz öffnen"
+        onPress={() => openShop('')}
+        style={{
+          backgroundColor: colors.secondary[600],
+          bottom: Math.max(insets.bottom, spacing.medium),
+        }}
+      />
+
+      <MarketplaceSheet
+        visible={shopOpen}
+        onClose={() => setShopOpen(false)}
+        kinds={AGENTURA_KINDS}
+        initialQuery={shopQuery}
+        description="Offizielle Agents und Rezepte, die deines Landesverbands und was andere öffentlich teilen."
+      />
+
+      <MenuActionSheet
+        visible={createOpen}
+        theme={theme}
+        heading="Neu anlegen"
+        actions={CREATE_ACTIONS}
+        onClose={() => setCreateOpen(false)}
+        onSelect={(id) =>
+          afterSheet(() => {
+            if (id === 'recipe') router.push('/(focused)/grueneratoren/rezept/neu');
+            else router.push('/(focused)/grueneratoren/aufgabe/neu');
+          })
+        }
+      />
+      <MenuActionSheet
+        visible={menuItem !== null}
+        theme={theme}
+        heading={menuItem?.title}
+        actions={menuItem?.actions ?? []}
+        onClose={() => setMenuItem(null)}
+        onSelect={(id) => {
+          const item = menuItem;
+          if (item) afterSheet(() => item.onAction(id));
+        }}
+      />
+    </SubpageScreen>
   );
 }
 
+function ListGap() {
+  return <View style={styles.gap} />;
+}
+
 const styles = StyleSheet.create({
-  controls: {
-    paddingHorizontal: spacing.medium,
-    paddingTop: spacing.xsmall,
-    paddingBottom: spacing.medium,
-    gap: spacing.small,
-  },
-  searchField: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xsmall,
-    paddingHorizontal: spacing.medium,
-    height: 44,
-    borderRadius: borderRadius.full,
-    borderWidth: StyleSheet.hairlineWidth,
-  },
-  searchInput: {
-    flex: 1,
-    fontFamily: BODY_FONT,
-    fontSize: 15,
-    paddingVertical: 0,
+  // Text cards, so the reading measure: on a tablet a full-width card ran its
+  // description out to well over a hundred characters a line.
+  column: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
   },
   scroll: {
     flex: 1,
   },
   scrollContent: {
     paddingHorizontal: spacing.medium,
-    // Clears the floating tab capsule and leaves the last row room to breathe
-    // rather than ending flush against the bottom edge.
+    // Clears the extended FAB, so the last card is never hidden under it.
     paddingBottom: spacing.xxlarge * 2,
   },
-  blurb: {
-    fontFamily: BODY_FONT,
-    fontSize: 13,
-    lineHeight: 18,
-    paddingBottom: spacing.medium,
-  },
-  sections: {
-    gap: spacing.xlarge,
-  },
-  section: {
-    gap: spacing.small,
-  },
   sectionTitle: {
-    fontFamily: BODY_FONT,
-    fontSize: 12,
-    fontWeight: '700',
-    textTransform: 'uppercase',
-    letterSpacing: 0.6,
-    paddingHorizontal: spacing.xsmall,
+    fontFamily: HEADING_FONT_SEMIBOLD,
+    fontSize: 17,
+    paddingTop: spacing.medium,
+    paddingBottom: spacing.small,
   },
-  loader: {
-    paddingTop: spacing.xlarge,
+  gap: {
+    height: spacing.small,
+  },
+  headerButton: {
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   empty: {
     alignItems: 'center',

@@ -10,12 +10,16 @@
  *   turns like "welche MCP-Server kennst du", model-decided).
  */
 
-import { getVisibleSystemAgentsForLocale } from '@gruenerator/shared/agents';
+import { getVisibleSystemAgentsForLocale, isAdminVisibleAgent } from '@gruenerator/shared/agents';
 
+import { CURRENT_INSTANCE } from '../../config/instance.js';
 import { getMcpExposedCollections } from '../../config/systemCollectionsConfig.js';
+import { getHiddenAgentIdentifiersCached } from '../agents/AdminHiddenAgentsService.js';
 import { localizePlaceholders } from '../localization/index.js';
 import { type Locale } from '../localization/types.js';
-import { getManagedConnectors, isSourceGermanOnly } from '../mcp/systemMcpServers.js';
+import { getManagedConnectors, isSourceGermanOnly } from '../mcp/connectorAdapters.js';
+
+import { formatGlossaryDefinitions } from './productGlossary.js';
 
 // Meta questions are short; longer texts (pasted documents) are never product
 // meta questions, and skipping them keeps the per-turn regex scan bounded.
@@ -33,6 +37,9 @@ const PRODUCT_META_PATTERNS: RegExp[] = [
   /\bwas (kann|bietet|ist) (der |dieser )?gr[üu]nerator\b/i,
   /\bwie funktioniert (der |dieser )?gr[üu]nerator\b/i,
   /\bhilfe (zum|beim|mit dem) gr[üu]nerator\b/i,
+  // The whole message, nothing else: "Hilfe!" / "Wer bist du?" ask about the
+  // product; "Hilfe bei meiner Rede" and "wer bist du eigentlich, Olaf?" do not.
+  /^\s*(hilfe|wer bist du)\s*[?!.]*\s*$/i,
   /\bwelche (funktionen|features|tools|werkzeuge|f[äa]higkeiten|m[öo]glichkeiten|gr[üu]neratoren|agent(en|innen|\*innen)?|mcp[- ]?server)\b/i,
   /\bwie (erstelle|mache|nutze|verwende) (ich|man) (ein|eine|einen|die|das|den)?\s*(sharepic|reel|untertitel|board|tabelle|pr[äa]sentation|notebook|dokument|newsletter|ki-bild)/i,
 ];
@@ -53,6 +60,14 @@ export function isMcpMetaQuestion(text: string): boolean {
 }
 
 /**
+ * Für jeden Turn, der Material mitbringt (eingefügter Text, Anhang): steht an der
+ * Produktidentität, nicht im Wissensblock — der kommt nur auf Produktfragen, die
+ * Verleugnung („ich lege keine Dateien an") fällt aber auf ganz normale Turns.
+ */
+export const PASTE_AS_TEXT_RULE =
+  'Fügt die Person einen längeren Text in den Chat ein, hängt der Grünerator ihn selbst als „Eingefügter Text“ an die Nachricht: Spricht sie von „der Datei“, „dem File“ oder „eingefügt“, meint sie diesen Text. Bestreite nie, dass es ihn gibt, und sag nicht, du legst keine Dateien an.';
+
+/**
  * Always-on identity line: fixes the "MCP gehört nicht zu meinem
  * Kompetenzbereich" refusal class even when the meta regex misses.
  *
@@ -63,13 +78,18 @@ export function isMcpMetaQuestion(text: string): boolean {
  * along on every turn, including "wer war Marilyn Monroe", to prevent a
  * refusal that only needs the first clause. Keep this line SHORT: the moment it
  * grows a list again, it is a second copy of the knowledge block.
+ *
+ * The second sentence is the same fix for artifacts (#4367): without it a model
+ * whose turn mounted no artifact tool answered „Da ich ein textbasiertes
+ * KI-Modell bin, kann ich keine Grafik erstellen" and described a layout
+ * instead. It names the artifact kinds and nothing else.
  */
 export function buildCompactProductIdentity(locale: Locale): string {
   return localizePlaceholders(
     `
 
 ## PRODUKT-KONTEXT: GRÜNERATOR
-Du bist Teil des Grünerator (gruenerator.eu), des KI-Werkzeugkastens für Aktive {{partyNameGenitive}}. Fragen zum Grünerator und zu seinen Funktionen beantwortest du kompetent statt sie als "nicht mein Kompetenzbereich" abzulehnen (Details & Anleitungen: doku.gruenerator.eu); allgemeiner Technik-Support außerhalb des Grünerators bleibt nicht dein Feld.`,
+Du bist Teil des Grünerator (gruenerator.eu), des KI-Werkzeugkastens für Aktive {{partyNameGenitive}}; Fragen zu ihm und seinen Funktionen beantwortest du kompetent, statt sie als „nicht mein Kompetenzbereich“ abzulehnen. Er erstellt Sharepics, KI-Bilder, Präsentationen, Tabellen, Dokumente, PDFs und Explainables, aus einer angehängten Tabelle auch Dateien wie Kalender (.ics) – fehlt der Anhang, bitte darum: Behaupte nie, du seist nur ein Textmodell, und beschreibe kein Layout als Ersatz.`,
     locale
   );
 }
@@ -81,25 +101,34 @@ const STATIC_TOOL_LINES = [
   '- KI-Bilder: Bildgenerierung im grünen Stil',
   '- Sharepics: Social-Media-Grafiken im Studio, Vorlagen im Grünen-Design',
   '- Reels: automatische Video-Untertitel',
-  '- Notebooks & Recherche: eigene Wissenssammlungen plus grüne Inhaltsdatenbank',
-  '- Agentura: spezialisierte Grüneratoren nutzen und eigene Agent*innen erstellen',
-  '- Gruppen/Spaces: gemeinsame Arbeitsbereiche im Team',
+  '- Notebooks & Recherche: eigene Wissenssammlungen plus grüne Inhaltsdatenbank — im Chat lassen sich Notebooks inhaltlich befragen, anlegen, aus einem Wolke-Ordner befüllen, mit Dokumenten ergänzen, in der Sichtbarkeit ändern und mit einem Projekt teilen',
+  '- Notebook-Quellen: im Chat lassen sich die Quellen eines Notebooks auflisten (sortiert und gefiltert), gliedern, seiten- oder abschnittsweise lesen und nach Stellen durchsuchen — Belege mit Seite und Fundstelle',
+  '- Grüne Wolke: eigene Nextcloud-Freigaben verbinden — Dateien lassen sich im Chat durchsuchen und lesen',
+  '- Agents: spezialisierte Grüneratoren nutzen (eigene, geteilte und hinzugefügte unter „Grüneratoren“, weitere im Marktplatz) und eigene Agents bauen — im Chat lassen sich die eigenen und die aus Projekten geteilten Agents auflisten, ansehen, aus einer Beschreibung neu anlegen (die Rolle wird entworfen und als Karte bestätigt), ändern, mit einem Projekt teilen und löschen; die System-Grüneratoren selbst sind nicht änderbar',
+  '- Rezepte (Texte anlernen): Rezepte sind Schreibvorgaben je Textsorte und Plattform, eigene Rezepte ein aus Beispieltexten angelernter Stil — im Chat lassen sich alle Rezepte auflisten, ein eigenes Rezept ansehen, aus Beispielen aus der Nachricht oder einem Anhang anlernen (auch als eigener Stil für ein mitgeliefertes Rezept), um Beispiele ergänzen und löschen; angewendet wird ein Rezept beim Schreiben über @mention oder von selbst',
+  '- Wiederkehrende Aufgaben: ein Agent läuft von selbst täglich, wöchentlich oder monatlich und liefert das Ergebnis als Dokument, Chat oder Benachrichtigung — im Chat lassen sie sich einrichten (mit Bestätigung), auflisten, ändern, pausieren, sofort ausführen und löschen',
+  '- Projekte: Arbeitsbereiche, allein oder gemeinsam mit anderen (Mitglieder lassen sich jederzeit einladen) — im Chat lassen sich Projekte auflisten, ansehen, ihre geteilten Inhalte durchsehen, anlegen, per Einladungslink beitreten, in Name und Beschreibung ändern und öffentlich listen; Mitglieder verwalten geht nur auf der Projektseite',
   '- Scanner, Transkription, Zeichenzähler: Dokumente digitalisieren, Audio verschriftlichen, Textlängen prüfen',
+  '- Übersetzer: Texte und Dokumente (DOCX, PPTX, PDF …) mit DeepL übersetzen, mit dem gepflegten Grünen-Glossar — im Chat übersetzt das Werkzeug text_uebersetzen Texte direkt',
   '- Monitor: Wahlumfragen, Themen und Stimmungsbilder beobachten',
 ];
 
-const agentLinesByLocale = new Map<Locale, string>();
+// Gepuffert nach Locale UND dem Stand der ausgeblendeten Agenten: schaltet ein
+// Admin einen Agenten weg, darf ihn der Systemprompt nicht weiter anpreisen.
+const agentLinesByLocale = new Map<string, string>();
 
-function formatAgentLines(locale: Locale): string {
-  const cached = agentLinesByLocale.get(locale);
+function formatAgentLines(locale: Locale, hiddenIdentifiers: readonly string[]): string {
+  const key = `${locale}|${[...hiddenIdentifiers].sort().join(',')}`;
+  const cached = agentLinesByLocale.get(key);
   if (cached) return cached;
-  const lines = getVisibleSystemAgentsForLocale(locale)
+  const lines = getVisibleSystemAgentsForLocale(locale, CURRENT_INSTANCE)
+    .filter((a) => isAdminVisibleAgent(a.identifier, hiddenIdentifiers))
     .map((a) => {
       const desc = a.description.length > 100 ? `${a.description.slice(0, 97)}…` : a.description;
       return `- ${a.title}: ${desc}`;
     })
     .join('\n');
-  agentLinesByLocale.set(locale, lines);
+  agentLinesByLocale.set(key, lines);
   return lines;
 }
 
@@ -111,12 +140,13 @@ function formatCollectionLine(): string {
 }
 
 /**
- * The first-party MANAGED connectors, with the country caveat where it applies.
+ * The known connectors (Bahn, Wetter, Rateo, …), with the country caveat where
+ * it applies.
  *
- * This block used to list the intent-gated "system MCP sources" and was keyed to
- * `getSystemMcpSources()` directly. Same sources, different door: they are
- * connectors now, on for every user unless switched off, so the heading says
- * what the user actually sees in Einstellungen → Verbindungen.
+ * This block used to list the intent-gated "system MCP sources", later the
+ * managed connectors every user had as a switch. Since 11/2026 they are cards in
+ * the connector directory like any other service — the heading says what the
+ * user actually sees in Einstellungen → Konnektoren.
  *
  * Env still decides existence — an unconfigured connector is absent from
  * `getManagedConnectors()`, so this never advertises a source the deploy lacks.
@@ -138,9 +168,8 @@ async function formatConnectedServerLines(userId: string): Promise<string> {
     // which throws in env-less unit-test contexts (toolCatalog.vitest.ts).
     const { McpServerRegistry } = await import('../mcp/McpServerRegistry.js');
     const servers = (await McpServerRegistry.list(userId)).filter((s) => s.enabled);
-    // `list()` now leads with the managed connectors every user gets. They are
-    // NOT "verbunden" in the sense the empty-state sentence means, so the
-    // invitation to connect one still fires when the user has none of their own.
+    // A connected known connector is listed too (marked below); the empty-state
+    // sentence is about servers the person added themselves.
     const own = servers.filter((s) => !s.managed);
     const lines = servers.map(
       (s) =>
@@ -170,6 +199,8 @@ export async function buildProductKnowledgeBlock(opts: {
 }): Promise<string> {
   const { locale, userId, question } = opts;
 
+  const hiddenAgentIdentifiers = await getHiddenAgentIdentifiersCached();
+
   const mcpSection =
     isMcpMetaQuestion(question) && userId
       ? `\n\n### Verbundene eigene MCP-Server\n${await formatConnectedServerLines(userId)}`
@@ -179,20 +210,33 @@ export async function buildProductKnowledgeBlock(opts: {
 
 ## GRÜNERATOR-WISSEN (Funktionen des Produkts)
 
-### Grüneratoren (spezialisierte Assistenten, Agentura)
-${formatAgentLines(locale)}
+### Grüneratoren (spezialisierte Assistenten)
+${formatAgentLines(locale, hiddenAgentIdentifiers)}
 
 ### Werkzeuge
 ${STATIC_TOOL_LINES.join('\n')}
 
+### Begriffe des Grünerators
+${formatGlossaryDefinitions()}
+
 ### Wissenssammlungen (durchsuchbar in Chat & Notebooks)
 ${formatCollectionLine()}
 
-### Bereitgestellte Dienste (ohne Einrichtung nutzbar, per @-Erwähnung ansprechbar)
+### Bereitgestellte Dienste (ohne Einrichtung; unter Einstellungen → Konnektoren mit einem Klick verbinden, dann per @-Erwähnung ansprechbar)
 ${formatManagedConnectorLines(locale)}${mcpSection}
 
-### Grünerator als MCP-Server für externe KI-Chats
-Über mcp.gruenerator.eu lassen sich in ChatGPT, Claude und anderen MCP-fähigen Chats nutzen: die grünen Wissenssammlungen, Social-Media-Beispiele und Umfragen, die eigenen Grünerator-Inhalte der angemeldeten Person (Dokumente, Boards und Aufgaben, Notizbücher, Projekte, Medien) sowie die Grüneratoren als fertige Prompts. Die Verbindung verlangt eine Anmeldung mit dem Grünerator-Konto; beim Verbinden wird zugestimmt, worauf der Chat zugreifen darf, und die Zustimmung ist jederzeit widerrufbar. Eigene MCP-Server können unter gruenerator.eu/apps verbunden und im Chat per @-Erwähnung genutzt werden. Anleitung: doku.gruenerator.eu.
+### Support
+Fehler im Grünerator lassen sich über den Feedback-Button in der App oder auf gruenerator.eu/support melden (dort steht auch der Support-Kanal im Chat Begrünung): nenne nur diese Wege, erfinde keine E-Mail-Adressen, Formulare oder Kanäle, und behaupte keine Ursache oder Vorgeschichte eines Fehlers im Grünerator, die du nicht sehen kannst. Allgemeiner Technik-Support außerhalb des Grünerators bleibt nicht dein Feld; Details & Anleitungen: doku.gruenerator.eu.
 
-Beantworte Produktfragen aus diesem Block. Erfinde keine Funktionen, die hier nicht stehen; für Schritt-für-Schritt-Anleitungen verweise auf doku.gruenerator.eu.`;
+### Dokumentation gezielt durchsuchen
+Die Anleitungen von doku.gruenerator.eu lassen sich direkt im Chat durchsuchen — zwei Wege:
+- **@doku tippen** (auch @hilfe oder @anleitung): erzwingt die Doku-Suche für diese Nachricht.
+- **Ausdrücklich danach fragen**, und zwar so, dass sowohl die Doku als auch die gemeinte Funktion vorkommen — "Was steht in der Anleitung zu Sharepics?", "Gibt es eine Schritt-für-Schritt-Anleitung für Notebooks?". Ebenso greift eine Wie-Frage zu einer Grünerator-Funktion: "Wie erstelle ich ein Sharepic?", "Wo finde ich den Marktplatz?". Nennt eine Frage nur die Doku, ohne die Funktion zu benennen, wird nicht zwingend nachgeschlagen — dann hilft @doku.
+
+Die Doku deckt nicht jede Funktion ab und ist an manchen Stellen unvollständig oder älter als das Produkt. Findest du dort nichts Passendes, sag das offen, statt eine Anleitung zu erfinden, und verweise auf die Support-Seite gruenerator.eu/support.
+
+### Grünerator als MCP-Server für externe KI-Chats
+Über mcp.gruenerator.eu lassen sich in ChatGPT, Claude und anderen MCP-fähigen Chats nutzen: die grünen Wissenssammlungen, Social-Media-Beispiele und Umfragen, die eigenen Grünerator-Inhalte der angemeldeten Person (Dokumente, Boards und Aufgaben, Notebooks, Projekte, Medien) sowie die Grüneratoren als fertige Prompts. Die Verbindung verlangt eine Anmeldung mit dem Grünerator-Konto; beim Verbinden wird zugestimmt, worauf der Chat zugreifen darf, und die Zustimmung ist jederzeit widerrufbar. Eigene MCP-Server können unter gruenerator.eu/apps verbunden und im Chat per @-Erwähnung genutzt werden. Anleitung: doku.gruenerator.eu.
+
+Beantworte Produktfragen aus diesem Block. Erfinde keine Funktionen, die hier nicht stehen; für Schritt-für-Schritt-Anleitungen verweise auf doku.gruenerator.eu. Wenn jemand fragt, was du kannst oder wobei du hilfst, nenne zum Schluss in einem Satz, dass die Dokumentation direkt im Chat durchsuchbar ist — per @doku oder indem ausdrücklich nach der Anleitung zu einer Funktion gefragt wird.`;
 }

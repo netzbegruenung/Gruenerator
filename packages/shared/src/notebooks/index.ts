@@ -27,7 +27,8 @@ import {
   type InstancePolicyView,
 } from '../instances/index.js';
 
-export type NotebookCategory = 'bundesebene' | 'landesebene' | 'weitere' | 'oesterreich';
+export type NotebookCategory =
+  'bundesebene' | 'landesebene' | 'parlamente' | 'weitere' | 'oesterreich';
 
 export type NotebookAudience = 'de-DE' | 'de-AT' | 'all';
 
@@ -48,13 +49,22 @@ export type NotebookId =
   | 'brandenburg-notebook'
   | 'bayern-notebook'
   | 'sachsen-anhalt-notebook'
+  | 'sachsen-notebook'
   | 'hessen-notebook'
   | 'saarland-notebook'
+  | 'nordrhein-westfalen-notebook'
   | 'oesterreich-notebook'
   | 'kommunalwiki-notebook'
   | 'gruenblog-notebook'
   | 'abgeordnetenwatch-notebook'
-  | 'boell-stiftung-notebook';
+  | 'bundestag-dip-notebook'
+  | 'bundesrat-notebook'
+  | 'boell-stiftung-notebook'
+  | 'landtag-nrw-notebook'
+  | 'landtag-berlin-notebook'
+  | 'landtag-bayern-notebook'
+  | 'parteitage-notebook'
+  | 'wahlpruefsteine-notebook';
 
 export interface NotebookDefinition {
   id: NotebookId;
@@ -92,6 +102,12 @@ export interface NotebookDefinition {
    * still fail at compile time.
    */
   defaultAgent?: string;
+  /**
+   * How a question names this notebook beyond its lowercased title — common
+   * spellings ("MV", "Böll") or the title without filler. Read through
+   * {@link getNotebookQueryAliases}.
+   */
+  queryAliases?: readonly string[];
   /** Chat @-mention picker metadata (copy intentionally differs from the gallery). */
   mention: {
     /** Alias typed after `@`, e.g. 'hamburg', 'at', 'alle'. */
@@ -132,6 +148,7 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'gruene-notebook',
     title: 'Bundesverband',
+    queryAliases: ['bundesverband', 'grundsatzprogramm', 'bundespartei'],
     description: 'Durchsuchbar sind die offiziellen Grundsatzprogramme von Bündnis 90/Die Grünen.',
     meta: '3 Programme',
     tags: ['Grundsatzprogramm', 'EU-Wahl', 'Regierung'],
@@ -149,12 +166,13 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'bundestagsfraktion-notebook',
     title: 'Bundestagsfraktion',
+    queryAliases: ['bundestagsfraktion', 'bundestag'],
     description:
       'Durchsuchbar sind die offiziellen Inhalte von gruene-bundestag.de – Fachtexte, politische Ziele und einfache Erklärungen.',
     meta: '542 Artikel',
     tags: ['Fachtexte', 'Ziele', 'Einfach erklärt'],
     order: 2,
-    category: 'bundesebene',
+    category: 'parlamente',
     audience: 'de-DE',
     mention: {
       // NICHT 'bundestag': diesen Alias beansprucht das DIP-Tool
@@ -174,6 +192,7 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'oesterreich-notebook',
     title: 'Die Grünen Österreich',
+    queryAliases: ['österreich', 'oesterreich'],
     description:
       'Durchsuchbar sind die offiziellen Programme von Die Grünen – Die Grüne Alternative Österreich.',
     meta: '3 Programme',
@@ -215,6 +234,7 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'schleswig-holstein-notebook',
     title: 'Schleswig-Holstein',
+    queryAliases: ['schleswig', 'holstein', 'sh'],
     description:
       'Durchsuchbar ist das Wahlprogramm der Grünen Schleswig-Holstein zur Landtagswahl.',
     meta: '1 Programm',
@@ -235,6 +255,7 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'thueringen-notebook',
     title: 'Thüringen',
+    queryAliases: ['thüringen', 'thueringen'],
     description:
       'Durchsuchbar sind Beschlüsse, Wahlprogramme und Pressemitteilungen der Grünen Thüringen.',
     meta: 'Archiv',
@@ -255,9 +276,9 @@ export const NOTEBOOK_REGISTRY = [
     id: 'berlin-notebook',
     title: 'Berlin',
     description:
-      'Durchsuchbar sind Wahlprogramm 2026, Pressemitteilungen und Beschlüsse der Grünen Berlin.',
+      'Durchsuchbar sind Wahlprogramm 2026, Pressemitteilungen, Beschlüsse und Wahlprüfsteine der Grünen Berlin.',
     meta: 'Archiv',
-    tags: ['Berlin', 'Wahlprogramm', 'Beschlüsse', 'Presse'],
+    tags: ['Berlin', 'Wahlprogramm', 'Beschlüsse', 'Presse', 'Wahlprüfsteine'],
     order: 7,
     category: 'landesebene',
     audience: 'de-DE',
@@ -265,7 +286,7 @@ export const NOTEBOOK_REGISTRY = [
     mention: {
       alias: 'berlin',
       title: 'Grüne Berlin',
-      description: 'Wahlprogramm 2026, Pressemitteilungen und Beschlüsse Berlin',
+      description: 'Wahlprogramm 2026, Pressemitteilungen, Beschlüsse und Wahlprüfsteine Berlin',
       avatar: '🐻',
       backgroundColor: '#316049',
     },
@@ -273,8 +294,9 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'mecklenburg-vorpommern-notebook',
     title: 'Mecklenburg-Vorpommern',
+    queryAliases: ['mecklenburg', 'vorpommern', 'meckpomm', 'meck-pomm', 'mv'],
     description:
-      'Durchsuchbar sind Pressemitteilungen und Parteitagsbeschlüsse der Grünen Mecklenburg-Vorpommern.',
+      'Durchsuchbar sind Pressemitteilungen und Parteitagsbeschlüsse der Grünen Mecklenburg-Vorpommern (Landesverband & Fraktion).',
     meta: 'Archiv',
     tags: ['Mecklenburg-Vorpommern', 'Beschlüsse', 'Presse'],
     order: 8,
@@ -330,6 +352,7 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'sachsen-anhalt-notebook',
     title: 'Sachsen-Anhalt',
+    queryAliases: ['sachsen-anhalt', 'sachsen anhalt'],
     description:
       'Durchsuchbar sind Pressemitteilungen, Beschlüsse und das Landtagswahlprogramm 2026 der Grünen Sachsen-Anhalt.',
     meta: 'Archiv',
@@ -343,6 +366,24 @@ export const NOTEBOOK_REGISTRY = [
       title: 'Grüne Sachsen-Anhalt',
       description: 'Presse, Beschlüsse und Landtagswahlprogramm 2026 Sachsen-Anhalt',
       avatar: '🌾',
+      backgroundColor: '#316049',
+    },
+  },
+  {
+    id: 'sachsen-notebook',
+    title: 'Sachsen',
+    description:
+      'Durchsuchbar sind Pressemitteilungen, Beschlüsse und das Landtagswahlprogramm 2024 der Grünen Sachsen.',
+    meta: 'Archiv',
+    tags: ['Sachsen', 'Presse', 'Beschlüsse', 'Wahlprogramm'],
+    order: 14,
+    category: 'landesebene',
+    audience: 'de-DE',
+    mention: {
+      alias: 'sachsen',
+      title: 'Grüne Sachsen',
+      description: 'Presse, Beschlüsse und Landtagswahlprogramm 2024 Sachsen',
+      avatar: '🌳',
       backgroundColor: '#316049',
     },
   },
@@ -385,6 +426,25 @@ export const NOTEBOOK_REGISTRY = [
     },
   },
   {
+    id: 'nordrhein-westfalen-notebook',
+    title: 'Nordrhein-Westfalen',
+    description:
+      'Durchsuchbar sind Pressemitteilungen und Beschlüsse der Grünen NRW sowie Pressemitteilungen und Publikationen der Grünen Landtagsfraktion NRW.',
+    meta: 'Archiv',
+    tags: ['Nordrhein-Westfalen', 'NRW', 'Presse', 'Beschlüsse'],
+    order: 14,
+    category: 'landesebene',
+    audience: 'de-DE',
+    defaultAgent: 'gruenerator-oeffentlichkeitsarbeit-nordrhein-westfalen',
+    mention: {
+      alias: 'nrw',
+      title: 'Grüne NRW',
+      description: 'Presse und Beschlüsse NRW (Landesverband & Fraktion)',
+      avatar: '🌻',
+      backgroundColor: '#316049',
+    },
+  },
+  {
     id: 'kommunalwiki-notebook',
     title: 'KommunalWiki',
     description:
@@ -405,6 +465,7 @@ export const NOTEBOOK_REGISTRY = [
   {
     id: 'gruenblog-notebook',
     title: 'Grünblog',
+    queryAliases: ['grünblog', 'gruenblog'],
     description: 'Durchsuchbar sind die Artikel des Grünblogs – dem Onlinemagazin der Grünen.',
     meta: 'Magazin',
     tags: ['Grünblog', 'Magazin', 'Wissen', 'Meinen', 'Machen'],
@@ -427,7 +488,7 @@ export const NOTEBOOK_REGISTRY = [
     meta: 'Transparenz',
     tags: ['Abstimmungen', 'Nebentätigkeiten', 'Transparenz', 'Bundestag'],
     order: 7,
-    category: 'weitere',
+    category: 'parlamente',
     audience: 'de-DE',
     mention: {
       alias: 'transparenz',
@@ -438,8 +499,49 @@ export const NOTEBOOK_REGISTRY = [
     },
   },
   {
+    id: 'bundestag-dip-notebook',
+    title: 'Bundestag: Reden & Drucksachen',
+    queryAliases: ['plenum', 'plenarreden', 'drucksachen'],
+    description:
+      'Durchsuchbar sind Plenarreden und der Volltext von Gesetzentwürfen, Anträgen, Anfragen und Beschlussempfehlungen aus der Dokumentation des Bundestags (DIP) – filterbar nach Fraktion, Wahlperiode, Redner*in und Dokumenttyp.',
+    meta: '21. Wahlperiode',
+    tags: ['Reden', 'Gesetzentwürfe', 'Anträge', 'Anfragen', 'Bundestag'],
+    order: 6,
+    category: 'parlamente',
+    audience: 'de-DE',
+    mention: {
+      // 'bundestag' gehört dem DIP-Werkzeug (siehe bundestagsfraktion-notebook).
+      alias: 'plenum',
+      title: 'Bundestag: Reden & Drucksachen',
+      description: 'Plenarreden und Drucksachen aus dem DIP',
+      avatar: '🏛️',
+      backgroundColor: '#4B5563',
+    },
+  },
+  {
+    id: 'bundesrat-notebook',
+    title: 'Bundesrat: Drucksachen',
+    queryAliases: ['bundesrat', 'länderkammer'],
+    description:
+      'Durchsuchbar ist der Volltext von Bundesrats-Drucksachen aus der Dokumentation des Bundestags (DIP): Gesetzentwürfe, Anträge der Länder und Beschlüsse – filterbar nach Dokumenttyp und Urheber.',
+    meta: 'Seit 2025',
+    tags: ['Gesetzentwürfe', 'Anträge', 'Länder', 'Bundesrat'],
+    order: 6,
+    category: 'parlamente',
+    audience: 'de-DE',
+    channel: 'preview',
+    mention: {
+      alias: 'bundesrat',
+      title: 'Bundesrat: Drucksachen',
+      description: 'Drucksachen des Bundesrats aus dem DIP',
+      avatar: '🏛️',
+      backgroundColor: '#4B5563',
+    },
+  },
+  {
     id: 'boell-stiftung-notebook',
     title: 'Heinrich-Böll-Stiftung',
+    queryAliases: ['böll', 'boell', 'böll-stiftung'],
     description: 'Durchsuchbar sind Analysen, Dossiers und Atlanten der Heinrich-Böll-Stiftung.',
     meta: 'Publikationen',
     tags: ['Analysen', 'Dossiers', 'Atlanten'],
@@ -452,6 +554,112 @@ export const NOTEBOOK_REGISTRY = [
       title: 'Heinrich-Böll-Stiftung',
       description: 'Analysen und Dossiers der Böll-Stiftung',
       avatar: '📖',
+      backgroundColor: '#316049',
+    },
+  },
+  {
+    id: 'landtag-nrw-notebook',
+    title: 'Landtag NRW',
+    queryAliases: ['landtag nrw', 'landtag nordrhein-westfalen', 'nrw-landtag'],
+    description:
+      'Durchsuchbar sind Drucksachen, Plenar- und Ausschussprotokolle der laufenden Wahlperiode des Landtags Nordrhein-Westfalen – mit Beschlüssen, Abstimmungsergebnissen und Redner*innen.',
+    meta: 'Parlament',
+    tags: ['Landtag', 'NRW', 'Drucksachen', 'Plenarprotokolle', 'Ausschüsse'],
+    order: 15,
+    category: 'parlamente',
+    audience: 'de-DE',
+    mention: {
+      alias: 'landtagnrw',
+      title: 'Landtag NRW',
+      description: 'Drucksachen und Protokolle des Landtags NRW',
+      avatar: '🏛️',
+      backgroundColor: '#316049',
+    },
+  },
+  {
+    id: 'landtag-berlin-notebook',
+    title: 'Abgeordnetenhaus Berlin',
+    // Nicht „berlin": das ist das Notebook der Berliner Grünen.
+    queryAliases: [
+      'abgeordnetenhaus',
+      'abgeordnetenhaus berlin',
+      'berliner abgeordnetenhaus',
+      'agh',
+    ],
+    description:
+      'Durchsuchbar sind Drucksachen, Plenar- und Ausschussprotokolle der laufenden Wahlperiode des Abgeordnetenhauses von Berlin – Schriftliche Anfragen mit den Antworten des Senats, Debatten je Tagesordnungspunkt, Anträge und Beschlussempfehlungen.',
+    meta: 'Parlament',
+    tags: ['Abgeordnetenhaus', 'Berlin', 'Drucksachen', 'Plenarprotokolle', 'Ausschüsse'],
+    order: 16,
+    category: 'parlamente',
+    audience: 'de-DE',
+    mention: {
+      alias: 'agh',
+      title: 'Abgeordnetenhaus Berlin',
+      description: 'Drucksachen und Protokolle des Abgeordnetenhauses',
+      avatar: '🏛️',
+      backgroundColor: '#316049',
+    },
+  },
+  {
+    id: 'landtag-bayern-notebook',
+    title: 'Bayerischer Landtag',
+    // Nicht „bayern": das ist das Notebook der bayerischen Grünen.
+    queryAliases: ['bayerischer landtag', 'landtag bayern', 'bayern landtag', 'maximilianeum'],
+    description:
+      'Durchsuchbar sind Drucksachen und Plenarprotokolle der laufenden Wahlperiode des Bayerischen Landtags – Schriftliche Anfragen mit den Antworten der Staatsregierung, Anträge, Gesetzentwürfe und Debatten je Tagesordnungspunkt.',
+    meta: 'Parlament',
+    tags: ['Landtag', 'Bayern', 'Drucksachen', 'Plenarprotokolle'],
+    order: 17,
+    category: 'parlamente',
+    audience: 'de-DE',
+    channel: 'preview',
+    mention: {
+      alias: 'landtagbayern',
+      title: 'Bayerischer Landtag',
+      description: 'Drucksachen und Protokolle des Bayerischen Landtags',
+      avatar: '🏛️',
+      backgroundColor: '#316049',
+    },
+  },
+  {
+    id: 'parteitage-notebook',
+    title: 'Parteitage',
+    queryAliases: ['parteitag', 'ldk', 'landesdelegiertenkonferenz', 'antragsgrün', 'antragsgruen'],
+    description:
+      'Durchsuchbar sind Anträge, Änderungsanträge und Beschlüsse grüner Parteitage aus Antragsgrün – mit Status, Antragsteller*innen und dem Votum der Antragskommission, filterbar nach Parteitag. Bisher die Landesdelegiertenkonferenzen und Landesparteiräte der GRÜNEN NRW.',
+    meta: 'Antragsgrün',
+    tags: ['Parteitage', 'Anträge', 'Änderungsanträge', 'Beschlüsse', 'LDK'],
+    order: 4,
+    category: 'bundesebene',
+    audience: 'de-DE',
+    channel: 'preview',
+    mention: {
+      alias: 'parteitage',
+      title: 'Parteitage',
+      description: 'Anträge, Änderungsanträge und Beschlüsse von Parteitagen',
+      avatar: '📋',
+      backgroundColor: '#316049',
+    },
+  },
+  {
+    id: 'wahlpruefsteine-notebook',
+    title: 'Wahlprüfsteine',
+    queryAliases: ['wahlprüfstein', 'wahlpruefsteine', 'wps'],
+    description:
+      'Durchsuchbar sind die Antworten von Bündnis 90/Die Grünen auf Wahlprüfsteine von Verbänden zur Bundestagswahl 2021 und 2025 und zur Europawahl 2024 – Frage für Frage, filterbar nach Wahl und Thema.',
+    meta: '662 Kataloge',
+    tags: ['Wahlprüfsteine', 'Verbände', 'Bundestagswahl', 'Europawahl'],
+    order: 3,
+    category: 'bundesebene',
+    audience: 'de-DE',
+    mention: {
+      // Nicht 'wahlpruefstein': so heißt das Rezept, und Notebooks verdecken
+      // in `rebuildMentionableMap` alles, was nach ihnen kommt.
+      alias: 'wahlpruefsteine',
+      title: 'Wahlprüfsteine',
+      description: 'Antworten der Grünen auf Wahlprüfsteine (Bund, Europa)',
+      avatar: '📋',
       backgroundColor: '#316049',
     },
   },
@@ -573,3 +781,14 @@ export const getNotebooksByCategory = (
   category: NotebookCategory,
   opts: NotebookViewOptions = {}
 ): NotebookDefinition[] => getOrderedNotebooks(opts).filter((nb) => nb.category === category);
+
+/** Lowercased words/phrases that identify a notebook inside a question: its
+ *  title plus its `queryAliases`. */
+export const getNotebookQueryAliases = (nb: { id: string; title: string }): string[] => [
+  nb.title.toLowerCase(),
+  ...(getNotebookDefinition(nb.id)?.queryAliases ?? []),
+];
+
+export * from './overviewFormat.js';
+
+export * from './shelves.js';

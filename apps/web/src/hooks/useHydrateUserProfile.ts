@@ -1,4 +1,4 @@
-import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { applyDefaultModel, useUserProfileStore } from '@gruenerator/chat/stores';
 import { useEffect } from 'react';
 
 import { useUserDefaultsQuery } from '../features/user-defaults/userDefaultsQueries';
@@ -15,11 +15,22 @@ export function useHydrateUserProfile() {
 
   useEffect(() => {
     if (!isSuccess) return;
-    const roles = data?.profile?.roles ?? [];
+    const profile = data?.userDefaults?.profile ?? {};
     useUserProfileStore.getState().hydrate({
-      roles,
+      roles: profile.roles ?? [],
+      // Über `hydrate`, nicht `setActiveRole`: das hier ist der Lesepfad, ein
+      // Zurückschreiben wäre eine überflüssige PATCH-Anfrage bei jedem Start.
+      activeRole: profile.activeRole ?? null,
+      // Das Vorhandensein des Schlüssels IST die Antwort auf „hat je gewählt?".
+      // `activeRole: null` (bewusst ohne Rolle) und ein fehlender Schlüssel
+      // (nie gewählt) lesen sich sonst gleich, und die Vorauswahl bei genau
+      // einer Rolle wäre nicht abwählbar.
+      hasChosenRole: 'activeRole' in profile,
       locale: locale || 'de-DE',
+      // Serverseitige DE-Modellkosten-Regel (autoritativ für den Ultra-Reset).
+      modelCostRestricted: data?.modelCostRestricted ?? null,
       isHydrated: true,
     });
+    applyDefaultModel(data?.userDefaults?.chat?.defaultModel ?? null);
   }, [data, isSuccess, locale]);
 }

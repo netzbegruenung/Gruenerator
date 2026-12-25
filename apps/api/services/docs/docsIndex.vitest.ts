@@ -38,6 +38,15 @@ describe('docs index (generated)', () => {
     }
   });
 
+  it('keeps generated UI labels in the searchable guide text', () => {
+    const section = DOCS_SECTIONS.find(
+      (entry) =>
+        entry.url === '/docs/guides/notebooks/magic-search-in-notebooks-nutzen' &&
+        entry.anchor === '#so-gehts'
+    );
+    expect(section?.text).toContain('Gehe zu Notebooks und öffne das Notebook Berlin.');
+  });
+
   it('anchors are lowercase slugs on the same page as their section', () => {
     for (const section of DOCS_SECTIONS) {
       if (!section.anchor) continue;
@@ -51,7 +60,7 @@ describe('searchDocs', () => {
   it('finds the how-to page for an operating question', () => {
     const hits = searchDocs('wie lege ich ein eigenes notebook an');
     expect(hits.length).toBeGreaterThan(0);
-    expect(hits[0]!.url).toContain('/docs/wissen/eigenes-notebook-erstellen');
+    expect(hits[0]!.url).toContain('/docs/guides/notebooks/eigenes-notebook-erstellen');
   });
 
   it('returns absolute, deep-linked URLs', () => {
@@ -69,29 +78,49 @@ describe('searchDocs', () => {
     // the actual guide — that is what CATEGORY_PRIOR corrects.
     const [top] = searchDocs('wie erstelle ich ein sharepic');
     expect(top).toBeDefined();
-    expect(top!.url).not.toContain('/docs/archiv/newsletter/');
+    expect(top!.url).not.toContain('/docs/sonstiges/archiv/newsletter/');
   });
 
   it('still finds the newsletter when the user asks for it', () => {
     const [top] = searchDocs('was war neu im juli 2026');
-    expect(top?.url).toContain('/docs/archiv/newsletter/');
+    expect(top?.url).toContain('/docs/sonstiges/archiv/newsletter/');
   });
 
   it('prefers the page a query names verbatim over generic heading matches', () => {
     // "wie funktioniert" is a stock heading across the corpus; naming a page is
     // the strongest relevance signal a user can give.
-    const [top] = searchDocs('wie funktioniert der ki-chat');
-    expect(top?.url).toContain('/docs/chat/ki-chat');
+    const [top] = searchDocs('wie untertitele ich ein video automatisch');
+    expect(top?.url).toContain('/docs/guides/bilder-videos/video-untertiteln');
   });
 
   it('does not let one long page fill the whole result list', () => {
     const hits = searchDocs('grünerator', 5);
     const perPage = new Map<string, number>();
     for (const hit of hits) {
-      const page = hit.url.split('#')[0]!;
-      perPage.set(page, (perPage.get(page) ?? 0) + 1);
+      const [page, anchor] = hit.url.split('#');
+      // The page intro is exempt from the cap — it carries the summary facts.
+      if (anchor === undefined) continue;
+      perPage.set(page!, (perPage.get(page!) ?? 0) + 1);
     }
     for (const count of perPage.values()) expect(count).toBeLessThanOrEqual(2);
+  });
+
+  // The questions the chat got wrong live on 27.10.2026 although the answer
+  // was on the website — in a generated component, past the old 1200-char
+  // truncation, or in a page intro the per-page cap dropped.
+  it('keeps a page intro that two subsections of the same page outrank', () => {
+    const hits = searchDocs('gelöschte Dokumente wiederfinden Aufbewahrungsfrist Papierkorb', 5);
+    expect(hits.some((h) => h.snippet.includes('30 Tage'))).toBe(true);
+  });
+
+  it('finds what only a generated component says (SettingsOverview)', () => {
+    const hits = searchDocs('Konto endgültig löschen', 5);
+    expect(hits.some((h) => h.url.includes('/docs/sonstiges/einstellungen'))).toBe(true);
+  });
+
+  it('finds the tail of a long section instead of truncating it', () => {
+    const hits = searchDocs('Transkription GreenPT', 5);
+    expect(hits.some((h) => h.url.includes('/docs/basics/gruenerator-pro-eu'))).toBe(true);
   });
 
   it('returns nothing for an empty or stopword-only query instead of throwing', () => {

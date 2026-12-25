@@ -1,4 +1,6 @@
 :root {
+    --editor-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+    --editor-ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
     /* Tell the browser which scheme native UI (scrollbars, form controls,
        date pickers, spellcheck) should render in. Bound to data-theme so the
        pre-paint script in index.html drives it with zero JS. */
@@ -30,7 +32,7 @@
     --secondary-500: #6A9583;
     /* Eukalyptus, um 4 % Helligkeit abgedunkelt (war #5F8575). Weiß darauf
        erreichte 4,12:1 und verfehlte damit 4,5:1 (WCAG 1.4.3) -- an dieser
-       einen Stufe hingen Brand-Button, Sprung-Link, die Legacy-Buttons und
+       einen Stufe hingen Brand-Button, die Legacy-Buttons und
        jedes bg-secondary-600. Jetzt 4,65:1. Als Textfarbe auf Weiß
        (51x text-secondary-600) gilt derselbe Sprung. */
     --secondary-600: #587C6D;  /* Base "Eucalyptus" color */
@@ -55,13 +57,28 @@
     /* Lesegrau für Text — themeabhängig. Ein fester Grauwert kann WCAG 1.4.3
        (4,5:1) nicht in beiden Modi erfüllen: hell braucht dunkler, dunkel
        heller. Dark-Wert im [data-theme="dark"]-Block. */
-    --grey-text-val: #6d6d6d;
+    --grey-text-val: #616161;
 
     /* Die schwächere Textstufe, an der `text-grey-400` hängt (war --grey-400,
        #989898 = 2,89:1). Die Rampenstufe bleibt, wo sie ist — sie trägt auch
        Deaktiviert-Zustände und Ränder, und die sind von 1.4.3 ausgenommen.
-       Hell 4,54:1, dunkel 5,99:1. */
-    --grey-text-weak-val: #767676;
+       Hell ≥ 4,63:1 auch auf getönten Flächen (#efefef, #e9f2e6; das alte
+       #767676 fiel dort auf 3,95:1, #6424), dunkel 5,99:1. Die reguläre
+       Stufe darüber (#616161) bleibt dunkler, damit beide getrennt bleiben. */
+    --grey-text-weak-val: #6b6b6b;
+
+    /* Dark-mode elevation scale — near-black chrome, progressively lighter
+       floating surfaces (mirrors ChatGPT's sidebar #171717 → card convention).
+       Referenced by both dark blocks below so they stay in sync.
+       0 chrome (sidebar/header) · 1 page background · 2 raised inline surface
+       (tag chips, code blocks, button hover) · 3 floating surface (popover,
+       dropdown, card). */
+    --dark-elevation-0: #171717;
+    --dark-elevation-1: #1a1a1a;
+    --dark-elevation-2: #242424;
+    --dark-elevation-3: #2a2a2a;
+    --dark-border-subtle: rgba(255, 255, 255, 0.10);
+    --dark-hover-overlay: rgba(255, 255, 255, 0.06);
 
     /* Neutral Color System ("Sand") - Backgrounds and subtle hover */
     --neutral-500: #f8f4ec;
@@ -108,10 +125,11 @@
     /* Desktop app bar backgrounds */
     --bar-background: var(--secondary-50);
 
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.05);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.08);
-    --shadow-lg: 0 6px 16px rgba(0, 0, 0, 0.12);
-    --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.15);
+    /* Nur die Farbe: Maße stehen in `@theme` (index.css), dort gewinnt sonst immer Hell. */
+    --shadow-sm-color: rgba(0, 0, 0, 0.05);
+    --shadow-md-color: rgba(0, 0, 0, 0.08);
+    --shadow-lg-color: rgba(0, 0, 0, 0.12);
+    --shadow-xl-color: rgba(0, 0, 0, 0.15);
     --border-subtle: 1px solid rgba(0, 0, 0, 0.1);
 
     /* Overlay variables */
@@ -142,7 +160,7 @@
 
     /* Layout Dimensions */
     --header-height: 48px;
-    --titlebar-height: 48px;
+    --titlebar-height: 40px;
     --sidebar-collapsed-width: 56px;
     --sidebar-expanded-width: 240px;
 
@@ -169,11 +187,22 @@
     --editor-accent: var(--primary-500);
     --editor-active-fg: var(--primary-600);
     --editor-active-bg: var(--primary-100);
+    --editor-switch-off: var(--grey-300);
+    --editor-switch-thumb-on: var(--background-color);
+    --editor-switch-thumb-off: var(--background-color);
     --editor-active-soft: var(--primary-50);
+    --editor-stack-back: var(--primary-300);
+    --editor-stack-mid: var(--primary-200);
     --editor-green-deep: #00553B;                    /* brand deep green — no palette equivalent */
     --editor-menubar-gradient: linear-gradient(90deg, var(--editor-green-deep) 0%, #3E7D63 55%, #6BA88C 100%);
     --editor-topbar-height: 56px;
+    /* Height of the editor's root, against which ggraphic positions its chrome
+       (sidebar, panel, bottom bar) since alpha.2. The editor's default. */
+    --editor-height: 100dvh;
     --editor-canvas-bg: #EFEDE8;
+    /* Whiteboard-Grund und Punktraster: bleiben in beiden Modi hell, weil Element-Farben Dokumentdaten sind. */
+    --editor-board-ground: #fafaf9;
+    --editor-board-grid: rgba(0, 0, 0, 0.18);
     --editor-surface: #FFFFFF;
     --editor-inset: #FAF9F5;
     --editor-tile: #F4F2EC;
@@ -182,11 +211,25 @@
     --editor-border-soft: #E4E2DA;
     --editor-border-strong: #DBD9D0;
     --editor-text-secondary: #4B4A45;
-    /* Warmgrau, um 5 % abgedunkelt (war #84827A). Auf --editor-surface (weiß)
-       erreichte es 3,85:1; der Farbton bleibt, der Wert ist jetzt 4,55:1.
-       Die dunkle Fassung steht auf #1e1e1e schon bei 5,78:1. */
-    --editor-text-muted: #78766E;
+    /* Warmgrau, abgedunkelt (war #84827A, 3,85:1 auf --editor-surface/weiß).
+       Jetzt 5,49:1 auf --editor-surface, mindestens 4,91:1 auf --editor-tile.
+       Die dunkle Fassung (#B5B5B5) steht auf #1e1e1e bei 8,13:1.
+       editorMutedContrast.vitest.ts rechnet nach. */
+    --editor-text-muted: #6B6962;
     --editor-placeholder: #9A988F;
+    /* Eukalyptus-Akzent (Links, Rahmen-Icons) und Fehlerkasten. */
+    --editor-secondary-fg: var(--secondary-600);
+    --editor-danger-fg: var(--error-red);
+    --editor-danger-bg: #FEF2F2;
+    /* Formen-Vorschau in Tanne: auf dunkler Fläche unlesbar, dort Eukalyptus. */
+    --editor-primary-preview: #005538;
+    --editor-control-border: var(--grey-200);
+    --editor-control-bg: transparent;
+    --editor-control-bg-hover: transparent;
+    --editor-icon-button-bg: var(--background-color-pure);
+    --editor-icon-button-bg-hover: var(--grey-50);
+    --editor-icon-button-fg: var(--secondary-600);
+    --editor-icon-button-shadow: var(--shadow-md);
 
     /* Scrollbar variables */
     --scrollbar-track-color: var(--background-color-alt);
@@ -211,7 +254,7 @@
 
     /* Form Input Styles */
     --input-background: var(--grey-100);
-    --input-border: var(--border-subtle);
+    --input-border: 1px solid var(--grey-500);
     --input-border-focus: 2px solid var(--interactive-accent-color);
     --input-border-error: 2px solid var(--error-red);
     --input-text-color: var(--font-color);
@@ -350,23 +393,26 @@
     /* Standard shadcn semantic tokens */
     --color-primary-foreground-val: #ffffff;
     --color-secondary-foreground-val: #ffffff;
-    --color-accent-foreground-val: #1a1a1a;
+    /* Schrift AUF --color-accent, das hier die Interaktionsfarbe trägt: hell
+       Eucalyptus (Weiß darauf 4,65:1), dunkel Weiß (#1a1a1a darauf 17:1). */
+    --color-accent-foreground-val: #ffffff;
     --color-muted-val: #f3f4f6;
     --color-destructive-foreground-val: #ffffff;
-    --color-input-val: #e5e5e5;
+    --color-input-val: #7c7c7c; /* = --grey-500: input borders need 3:1 (1.4.11) */
     --color-ring-val: var(--primary-500);
 }
 
 
 [data-theme="dark"] {
     color-scheme: dark;
-    --background-color: var(--grey-950);
-    --background-color-pure: var(--grey-900);
-    --background-color-alt: var(--grey-800);
-    --background-color-sand: var(--grey-950);
-    --hover-color-alt: var(--grey-700);
+    --background-color: var(--dark-elevation-1);
+    --background-color-pure: var(--dark-elevation-3);
+    --background-color-alt: var(--dark-elevation-2);
+    --background-color-sand: var(--dark-elevation-1);
+    --hover-color-alt: var(--dark-hover-overlay);
     --font-color: var(--neutral-600);
     --font-color-h: var(--neutral-600);
+    --font-color-green: var(--neutral-600);
     --font-color-h3: var(--neutral-600);
     --link-color: var(--neutral-600);
     --button-background-color: var(--secondary-600);
@@ -376,29 +422,34 @@
     --button-hover-color: var(--grey-700);
 
     /* Desktop app bar backgrounds */
-    --bar-background: var(--grey-900);
+    --bar-background: var(--dark-elevation-0);
 
-    --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-    --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-    --shadow-lg: 0 6px 16px rgba(0, 0, 0, 0.5);
-    --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.6);
+    --shadow-sm-color: rgba(0, 0, 0, 0.3);
+    --shadow-md-color: rgba(0, 0, 0, 0.4);
+    --shadow-lg-color: rgba(0, 0, 0, 0.5);
+    --shadow-xl-color: rgba(0, 0, 0, 0.6);
     --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
 
     --interactive-accent-color: var(--white);
-    --grey-text-val: #909090;
+    --grey-text-val: #a4a4a4;
     --grey-text-weak-val: #a3a3a3;
     --font-color-disabled: var(--grey-500);
     /* Hing bis 08/2026 an --grey-400 und erreichte auf --grey-950 nur 3,31:1. */
     --font-color-secondary: var(--grey-text-weak-val);
     --font-color-muted: var(--grey-text-val);
     --border-color-disabled: var(--grey-600);
-    --border-color: var(--grey-700);
+    --border-color: var(--dark-border-subtle);
     --button-primary-color: var(--white);
 
     /* Canva-Layout Editor Surfaces — dark overrides (reused tokens inherit) */
     --editor-active-fg: var(--primary-300);
     --editor-active-bg: var(--primary-900);
+    --editor-switch-off: var(--grey-600);
+    --editor-switch-thumb-on: #ffffff;
+    --editor-switch-thumb-off: var(--font-color);
     --editor-active-soft: var(--primary-950);
+    --editor-stack-back: var(--primary-800);
+    --editor-stack-mid: var(--primary-700);
     --editor-canvas-bg: var(--grey-900);
     --editor-surface: #1e1e1e;
     --editor-inset: var(--grey-800);
@@ -408,8 +459,19 @@
     --editor-border-soft: rgba(255, 255, 255, 0.10);
     --editor-border-strong: var(--grey-600);
     --editor-text-secondary: var(--grey-300);
-    --editor-text-muted: var(--grey-400);
+    --editor-text-muted: #B5B5B5;
     --editor-placeholder: var(--grey-500);
+    --editor-secondary-fg: var(--secondary-300);
+    --editor-danger-fg: #F87171;
+    --editor-danger-bg: #450A0A;
+    --editor-primary-preview: var(--secondary-300);
+    --editor-control-border: var(--grey-700);
+    --editor-control-bg: rgba(55, 65, 81, 0.3);
+    --editor-control-bg-hover: rgba(55, 65, 81, 0.5);
+    --editor-icon-button-bg: var(--grey-700);
+    --editor-icon-button-bg-hover: var(--grey-600);
+    --editor-icon-button-fg: var(--grey-200);
+    --editor-icon-button-shadow: none;
 
     /* Scrollbar variables for dark theme */
     --scrollbar-track-color: var(--background-color-alt);
@@ -436,22 +498,22 @@
     --color-surface-hover-val: rgba(255,255,255,0.1);
     --color-hover-overlay-val: rgba(255,255,255,0.05);
     --color-user-bubble-val: rgba(255,255,255,0.1);
-    --color-background-secondary-val: #242424;
+    --color-background-secondary-val: var(--dark-elevation-1);
 
     /* Text */
-    --color-foreground-muted-val: #999999;
-    --color-muted-foreground-val: #999999;
+    --color-foreground-muted-val: #a8a8a8;
+    --color-muted-foreground-val: #a8a8a8;
     --color-muted-brand-val: #9aa8a1;
 
     /* Borders */
-    --color-border-val: #374151;
+    --color-border-val: var(--dark-border-subtle);
 
     /* Card */
-    --color-card-val: #242424;
+    --color-card-val: var(--dark-elevation-3);
     --color-card-foreground-val: #e5e5e5;
 
     /* Popover (same as card) */
-    --color-popover-val: #242424;
+    --color-popover-val: var(--dark-elevation-3);
     --color-popover-foreground-val: #e5e5e5;
 
     /* Code Blocks — dark-mode override (light-mode value set above) */
@@ -521,10 +583,10 @@
     --color-relevance-low-val: #f87171;
 
     /* Standard shadcn semantic tokens */
-    --color-accent-foreground-val: #e5e5e5;
+    --color-accent-foreground-val: #1a1a1a;
     --color-muted-val: #2a2a2a;
     --color-destructive-val: #f87171;
-    --color-input-val: #374151;
+    --color-input-val: #7c7c7c;
     --color-ring-val: #56a17e;
 }
 
@@ -532,11 +594,11 @@
 @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
         color-scheme: dark;
-        --background-color: var(--grey-950);
-        --background-color-pure: var(--grey-900);
-        --background-color-alt: var(--grey-800);
-        --background-color-sand: var(--secondary-700);
-        --hover-color-alt: var(--grey-700);
+        --background-color: var(--dark-elevation-1);
+        --background-color-pure: var(--dark-elevation-3);
+        --background-color-alt: var(--dark-elevation-2);
+        --background-color-sand: var(--dark-elevation-1);
+        --hover-color-alt: var(--dark-hover-overlay);
         --font-color: var(--neutral-600);
         --font-color-h: var(--neutral-600);
         --font-color-green: var(--neutral-600);
@@ -549,29 +611,34 @@
         --button-hover-color: var(--grey-700);
 
         /* Desktop app bar backgrounds */
-        --bar-background: var(--grey-900);
+        --bar-background: var(--dark-elevation-0);
 
-        --shadow-sm: 0 2px 8px rgba(0, 0, 0, 0.3);
-        --shadow-md: 0 4px 12px rgba(0, 0, 0, 0.4);
-        --shadow-lg: 0 6px 16px rgba(0, 0, 0, 0.5);
-        --shadow-xl: 0 8px 24px rgba(0, 0, 0, 0.6);
+        --shadow-sm-color: rgba(0, 0, 0, 0.3);
+        --shadow-md-color: rgba(0, 0, 0, 0.4);
+        --shadow-lg-color: rgba(0, 0, 0, 0.5);
+        --shadow-xl-color: rgba(0, 0, 0, 0.6);
         --border-subtle: 1px solid rgba(255, 255, 255, 0.1);
 
         --interactive-accent-color: var(--white);
-        --grey-text-val: #909090;
+        --grey-text-val: #a4a4a4;
         --grey-text-weak-val: #a3a3a3;
         --font-color-disabled: var(--grey-500);
         /* Hing bis 08/2026 an --grey-400 und erreichte auf --grey-950 nur 3,31:1. */
         --font-color-secondary: var(--grey-text-weak-val);
         --font-color-muted: var(--grey-text-val);
         --border-color-disabled: var(--grey-600);
-        --border-color: var(--grey-700);
+        --border-color: var(--dark-border-subtle);
         --button-primary-color: var(--white);
 
         /* Canva-Layout Editor Surfaces — dark overrides (reused tokens inherit) */
         --editor-active-fg: var(--primary-300);
         --editor-active-bg: var(--primary-900);
+        --editor-switch-off: var(--grey-600);
+        --editor-switch-thumb-on: #ffffff;
+        --editor-switch-thumb-off: var(--font-color);
         --editor-active-soft: var(--primary-950);
+        --editor-stack-back: var(--primary-800);
+        --editor-stack-mid: var(--primary-700);
         --editor-canvas-bg: var(--grey-900);
         --editor-surface: #1e1e1e;
         --editor-inset: var(--grey-800);
@@ -581,8 +648,19 @@
         --editor-border-soft: rgba(255, 255, 255, 0.10);
         --editor-border-strong: var(--grey-600);
         --editor-text-secondary: var(--grey-300);
-        --editor-text-muted: var(--grey-400);
+        --editor-text-muted: #B5B5B5;
         --editor-placeholder: var(--grey-500);
+        --editor-secondary-fg: var(--secondary-300);
+        --editor-danger-fg: #F87171;
+        --editor-danger-bg: #450A0A;
+        --editor-primary-preview: var(--secondary-300);
+        --editor-control-border: var(--grey-700);
+        --editor-control-bg: rgba(55, 65, 81, 0.3);
+        --editor-control-bg-hover: rgba(55, 65, 81, 0.5);
+        --editor-icon-button-bg: var(--grey-700);
+        --editor-icon-button-bg-hover: var(--grey-600);
+        --editor-icon-button-fg: var(--grey-200);
+        --editor-icon-button-shadow: none;
 
         /* Scrollbar variables for prefers-color-scheme: dark */
         --scrollbar-track-color: var(--background-color-alt);
@@ -602,14 +680,14 @@
         --color-surface-hover-val: rgba(255,255,255,0.1);
         --color-hover-overlay-val: rgba(255,255,255,0.05);
         --color-user-bubble-val: rgba(255,255,255,0.1);
-        --color-background-secondary-val: #242424;
-        --color-foreground-muted-val: #999999;
-        --color-muted-foreground-val: #999999;
+        --color-background-secondary-val: var(--dark-elevation-1);
+        --color-foreground-muted-val: #a8a8a8;
+        --color-muted-foreground-val: #a8a8a8;
         --color-muted-brand-val: #9aa8a1;
-        --color-border-val: #374151;
-        --color-card-val: #242424;
+        --color-border-val: var(--dark-border-subtle);
+        --color-card-val: var(--dark-elevation-3);
         --color-card-foreground-val: #e5e5e5;
-        --color-popover-val: #242424;
+        --color-popover-val: var(--dark-elevation-3);
         --color-popover-foreground-val: #e5e5e5;
         --color-code-block-bg-val: #111827;
         --color-code-block-fg-val: #e5e7eb;
@@ -638,6 +716,8 @@
         --color-collection-grundsatzprogramm-bg-val: rgba(5,150,105,0.25);
         --color-collection-bundestagsfraktion-val: #60a5fa;
         --color-collection-bundestagsfraktion-bg-val: rgba(37,99,235,0.25);
+        --color-collection-bundestag-val: #94a3b8;
+        --color-collection-bundestag-bg-val: rgba(148,163,184,0.22);
         --color-collection-gruene-de-val: #4ade80;
         --color-collection-gruene-de-bg-val: rgba(22,163,74,0.25);
         --color-collection-kommunalwiki-val: #fbbf24;
@@ -657,10 +737,10 @@
         --color-relevance-high-val: #4ade80;
         --color-relevance-medium-val: #facc15;
         --color-relevance-low-val: #f87171;
-        --color-accent-foreground-val: #e5e5e5;
+        --color-accent-foreground-val: #1a1a1a;
         --color-muted-val: #2a2a2a;
         --color-destructive-val: #f87171;
-        --color-input-val: #374151;
+        --color-input-val: #7c7c7c;
         --color-ring-val: #56a17e;
     }
 }

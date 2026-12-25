@@ -3,6 +3,7 @@ import {
   MdDiversity1,
   PiBank,
   PiBooks,
+  PiClipboardText,
   PiCompass,
   PiCrown,
   PiFlag,
@@ -51,11 +52,20 @@ export const NOTEBOOK_ICONS = {
   'kommunalwiki-notebook': PiScales,
   'gruenblog-notebook': PiNewspaper,
   'abgeordnetenwatch-notebook': PiListChecks,
+  'bundestag-dip-notebook': PiBank,
+  'bundesrat-notebook': PiBank,
   'bayern-notebook': PiMapPin,
   'sachsen-anhalt-notebook': PiTree,
+  'sachsen-notebook': PiTree,
   'hessen-notebook': GiRaccoonHead,
   'saarland-notebook': PiMapPin,
+  'nordrhein-westfalen-notebook': PiMapPin,
   'boell-stiftung-notebook': PiLightbulb,
+  'landtag-nrw-notebook': PiBank,
+  'landtag-berlin-notebook': PiBank,
+  'landtag-bayern-notebook': PiBank,
+  'parteitage-notebook': PiClipboardText,
+  'wahlpruefsteine-notebook': PiListChecks,
 } satisfies Record<NotebookId, IconType>;
 
 export type NotebookIconId = keyof typeof NOTEBOOK_ICONS;

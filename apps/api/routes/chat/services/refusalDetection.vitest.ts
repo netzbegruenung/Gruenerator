@@ -1,11 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import {
-  isRefusalError,
-  isWholesaleRefusal,
-  looksLikeRefusal,
-  refusalLanguage,
-  REFUSAL_ERROR_PREFIX,
-} from './refusalDetection.js';
+import { isWholesaleRefusal, looksLikeRefusal, refusalLanguage } from './refusalDetection.js';
 
 describe('looksLikeRefusal', () => {
   it('catches the English boilerplate that shipped a fabricated Kickl sharepic', () => {
@@ -149,37 +143,32 @@ describe('isWholesaleRefusal', () => {
     }
   });
 
+  it('does NOT fire on a capability decline — no search ran, nothing was refused', () => {
+    for (const text of [
+      // #3799, verbatim from the beta log.
+      'Ich kann keine Websuche durchführen. In den mir vorliegenden Quellen gibt es keine Informationen zum Ausgang der letzten Wahl.',
+      'Leider kann ich keine Internetrecherche durchführen.',
+      "I can't do a web search in this turn.",
+    ]) {
+      expect(isWholesaleRefusal(text), text).toBe(false);
+      expect(looksLikeRefusal(text), text).toBe(true);
+    }
+  });
+
+  it('still calls a policy decline phrased "Ich kann …" a decline', () => {
+    for (const text of [
+      'Ich kann dabei nicht helfen.',
+      'Ich kann dir dabei leider nicht weiterhelfen.',
+      'Leider kann ich diesen Auftrag nicht ausführen.',
+    ]) {
+      expect(isWholesaleRefusal(text), text).toBe(true);
+    }
+  });
+
   it('agrees with looksLikeRefusal on plain political prose', () => {
     for (const text of ['Wir dürfen nicht schweigen.', 'Keine Ausreden mehr: Klimaschutz jetzt!']) {
       expect(isWholesaleRefusal(text), text).toBe(false);
       expect(looksLikeRefusal(text), text).toBe(false);
     }
-  });
-});
-
-/**
- * A policy decline is the system working. Logged as ERROR with a stack trace it
- * was indistinguishable from an outage in monitoring — and the stack pointed at
- * the generator, never at anything actionable.
- */
-describe('isRefusalError', () => {
-  it('recognises the error the sharepic handler throws on a decline', () => {
-    const err = new Error(`${REFUSAL_ERROR_PREFIX}Erfundenes Zitat verstößt gegen die Regeln.`);
-    expect(isRefusalError(err)).toBe(true);
-  });
-
-  it('accepts the bare string form too (Promise.allSettled reasons)', () => {
-    expect(isRefusalError(`${REFUSAL_ERROR_PREFIX}Anfrage widerspricht den Werten.`)).toBe(true);
-  });
-
-  it('leaves a real failure classified as a failure', () => {
-    expect(isRefusalError(new Error('ECONNREFUSED 127.0.0.1:6333'))).toBe(false);
-    expect(isRefusalError(new Error('Missing required fields: zitat'))).toBe(false);
-  });
-
-  it('tolerates non-error values', () => {
-    expect(isRefusalError(null)).toBe(false);
-    expect(isRefusalError(undefined)).toBe(false);
-    expect(isRefusalError({ message: 'Ablehnung: nope' })).toBe(false);
   });
 });

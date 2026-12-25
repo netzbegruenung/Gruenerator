@@ -1,4 +1,5 @@
 import { type Slide } from '@gruenerator/contracts';
+import { type Editor } from '@tiptap/react';
 import { useEffect, useRef, useState } from 'react';
 import {
   FiChevronDown,
@@ -8,7 +9,7 @@ import {
   FiEdit3,
   FiGrid,
 } from 'react-icons/fi';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { useSlides } from '../collab/useSlides.js';
 import { buildBlankDeckSlides } from '../lib/blankDeck.js';
@@ -18,7 +19,9 @@ import { useSwipeNavigation } from '../lib/useSwipeNavigation.js';
 
 import { MobileSheet } from './MobileSheet.js';
 import { ScaledSlide } from './ScaledSlide.js';
+import { SlideBodyToolbar } from './SlideBodyToolbar.js';
 import { SlideDesignPanel } from './SlideDesignPanel.js';
+import { SlideImageDialog, type SlideImage } from './SlideImageDialog.js';
 import { SlideSurface } from './SlideSurface.js';
 import { SlideTextSheet } from './SlideTextSheet.js';
 import { SlideThumbnailList } from './SlideThumbnailList.js';
@@ -96,6 +99,11 @@ export function PresentationEditor({
   const touch = useIsCoarsePointer();
   const [gridOpen, setGridOpen] = useState(false);
   const [textField, setTextField] = useState<'title' | 'body' | null>(null);
+  // Non-null only while a slide renders the WYSIWYG body editor — which is
+  // exactly when the insert toolbar has something to act on (never on touch,
+  // never on a code slide).
+  const [bodyEditor, setBodyEditor] = useState<Editor | null>(null);
+  const [imageDialogOpen, setImageDialogOpen] = useState(false);
 
   // Captured once — the seed only applies on first open, so a changing prop
   // identity must not reseed.
@@ -199,7 +207,7 @@ export function PresentationEditor({
           <>
             {/* Slide-position nav header */}
             <div className="flex w-full max-w-[1400px] flex-none items-center gap-2.5 pb-3">
-              <div className="text-[13px] font-bold text-[#6E7E74] dark:text-grey-400">
+              <div className="text-[13px] font-bold text-muted-foreground">
                 Folie {activeIndex + 1} von {slides.length}
               </div>
               <div className="flex-1" />
@@ -229,6 +237,13 @@ export function PresentationEditor({
               </button>
             </div>
 
+            {editable && bodyEditor && (
+              <SlideBodyToolbar
+                editor={bodyEditor}
+                onRequestImage={() => setImageDialogOpen(true)}
+              />
+            )}
+
             {/* Slide — fills the leftover height, capped by the 16:9 ratio. */}
             <div
               className="flex w-full max-w-[1400px] min-h-[120px] flex-1 justify-center"
@@ -247,6 +262,7 @@ export function PresentationEditor({
                   ydoc={ydoc}
                   onChange={(patch) => updateSlide(activeIndex, patch)}
                   onRequestEdit={touch ? (field) => setTextField(field) : undefined}
+                  onBodyEditor={setBodyEditor}
                 />
               </ScaledSlide>
             </div>
@@ -264,7 +280,7 @@ export function PresentationEditor({
                     <span className="font-bold text-[#2F4238] dark:text-grey-200">
                       Sprechernotizen
                     </span>
-                    <span className="flex-1 text-xs text-[#6E7E74] dark:text-grey-400 max-md:hidden">
+                    <span className="flex-1 text-xs text-muted-foreground max-md:hidden">
                       Nur für dich sichtbar – erscheint in der Referent*innenansicht
                     </span>
                     <FiChevronUp size={14} className="text-[#6E7E74]" />
@@ -282,7 +298,7 @@ export function PresentationEditor({
                 <button
                   type="button"
                   onClick={() => setNotesOpen(true)}
-                  className="flex w-full items-center gap-2.5 rounded-[10px] border border-[#E2E8E4] dark:border-grey-700 bg-white dark:bg-grey-900 px-4 py-[11px] max-md:py-3 text-left text-[13.5px] text-[#6E7E74] dark:text-grey-400 hover:bg-[#F4F7F5] dark:hover:bg-grey-800"
+                  className="flex w-full items-center gap-2.5 rounded-[10px] border border-[#E2E8E4] dark:border-grey-700 bg-white dark:bg-grey-900 px-4 py-[11px] max-md:py-3 text-left text-[13.5px] text-muted-foreground hover:bg-[#F4F7F5] dark:hover:bg-grey-800"
                 >
                   <FiEdit3 size={15} className="text-primary-500" />
                   <span className="font-bold text-[#2F4238] dark:text-grey-200">
@@ -346,7 +362,7 @@ export function PresentationEditor({
 
       {compact && gridOpen && (
         <MobileSheet title="Alle Folien" size="full" onClose={() => setGridOpen(false)}>
-          <p className="pb-3 text-xs text-[#6E7E74] dark:text-grey-400">
+          <p className="pb-3 text-xs text-muted-foreground">
             Tippen zum Öffnen, gedrückt halten zum Umsortieren.
           </p>
           <SlideThumbnailList
@@ -358,6 +374,16 @@ export function PresentationEditor({
             }}
           />
         </MobileSheet>
+      )}
+
+      {imageDialogOpen && bodyEditor && (
+        <SlideImageDialog
+          onInsert={(image: SlideImage) => {
+            bodyEditor.chain().focus().setImage({ src: image.src, alt: image.alt }).run();
+            setImageDialogOpen(false);
+          }}
+          onClose={() => setImageDialogOpen(false)}
+        />
       )}
 
       {touch && textField && active && editable && (

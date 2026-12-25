@@ -1,17 +1,19 @@
 export {
   useCollaboration,
+  toCollaborationUser,
   type CollaborationConfig,
   type UseCollaborationOptions,
 } from './hooks/useCollaboration';
 export { useCollaborators } from './hooks/useCollaborators';
-export { useSyncGate } from './hooks/useSyncGate';
+export { useSyncGate, type SyncGate } from './hooks/useSyncGate';
 export { useDelayedConnectionStatus } from './hooks/useDelayedConnectionStatus';
 export { useAwarenessState } from './hooks/useAwarenessState';
 export { PresenceAvatars } from './components/PresenceAvatars';
 export { TypingIndicator } from './components/TypingIndicator';
-export { generateUserColor } from './utils';
+export { CollabUnavailable } from './components/CollabUnavailable';
+export { generateUserColor, readableTextOn, COLLABORATION_COLORS } from './utils';
 export { removeDocCache, clearAllDocCaches } from './lib/cacheRegistry';
-export { getAuthErrorMessage } from './lib/authErrors';
+export { classifyAuthFailure, getAuthErrorMessage } from './lib/authErrors';
 export {
   classifyRoom,
   isAwarenessOnlyRoom,

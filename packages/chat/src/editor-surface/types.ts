@@ -2,8 +2,9 @@ import type { GrueneratorAdapterConfig } from '../runtime/GrueneratorModelAdapte
 import type { ChatRequestContextProvider } from '../stores/chatConfigStore';
 import type { AssistantRuntime } from '@assistant-ui/react';
 
-/** The five embedded editor surfaces that host an agentic chat sidebar. */
-export type EditorSurfaceKind = 'docs' | 'presentation' | 'sheet' | 'board' | 'canvas';
+/** The seven embedded editor surfaces that host an agentic chat sidebar. */
+export type EditorSurfaceKind =
+  'docs' | 'presentation' | 'sheet' | 'board' | 'canvas' | 'pdf' | 'site';
 
 /** Tool availability the surface exposes, as a function of the live AI-edit toggle. */
 export interface EditorToolConfig {
@@ -49,8 +50,9 @@ export interface EditorSurfaceAdapter {
   getTools: (aiEditEnabled: boolean) => EditorToolConfig;
   /**
    * Registers the surface's live-edit handler(s) against the chat config store
-   * (documentEditHandlers for docs/sheets/presentations/canvas, boardActionHandlers
-   * for boards). Returns an unregister function. Called once per resolved thread.
+   * (documentEditHandlers for docs/canvas; editorOpsHandlers for the
+   * tool-based surfaces — sheets, presentations, boards). Returns an
+   * unregister function. Called once per resolved thread.
    */
   registerEditHandler: (ctx: EditorRegistrationCtx) => () => void;
   /** Peer sync + presence. Default true; canvas passes false (draft threads). */

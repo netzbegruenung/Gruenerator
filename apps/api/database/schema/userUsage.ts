@@ -28,6 +28,8 @@ export const userUsageDaily = pgTable(
     requests: integer('requests').notNull().default(0),
     inputTokens: bigint('input_tokens', { mode: 'number' }).notNull().default(0),
     outputTokens: bigint('output_tokens', { mode: 'number' }).notNull().default(0),
+    /** Share of `inputTokens` the provider served from its prompt cache. */
+    cachedInputTokens: bigint('cached_input_tokens', { mode: 'number' }).notNull().default(0),
     ops: integer('ops').notNull().default(0),
     /**
      * MEASURED footprint, in GreenPT's own units (watt-milliseconds, micrograms
@@ -38,6 +40,14 @@ export const userUsageDaily = pgTable(
      */
     energyWms: bigint('energy_wms', { mode: 'number' }).notNull().default(0),
     emissionsUg: bigint('emissions_ug', { mode: 'number' }).notNull().default(0),
+    /**
+     * The share of this row the measured footprint covers. A row mixes calls
+     * that reported an impact with calls that did not (Melious streams never
+     * do); the read path estimates only the remainder.
+     */
+    measuredRequests: integer('measured_requests').notNull().default(0),
+    measuredInputTokens: bigint('measured_input_tokens', { mode: 'number' }).notNull().default(0),
+    measuredOutputTokens: bigint('measured_output_tokens', { mode: 'number' }).notNull().default(0),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

@@ -1,19 +1,87 @@
-import { useState } from 'react';
+import { CHART_PALETTE } from '@gruenerator/contracts';
+import { Fragment, useId, useState } from 'react';
 import { View, Text, StyleSheet } from 'react-native';
-import Svg, { Circle, Line as SvgLine, Path, Rect, Text as SvgText } from 'react-native-svg';
+import Svg, {
+  Circle,
+  Defs,
+  Line as SvgLine,
+  Path,
+  Pattern,
+  Rect,
+  Text as SvgText,
+} from 'react-native-svg';
 
 import { spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 
 import type { Theme } from '../../theme/colors';
 import type { ChartData } from '@gruenerator/chat';
 
-/** Same brand fallback palette as web's ChatChart — used when the backend
- *  payload carries no explicit `colors`. */
-const BRAND_COLORS = ['#005437', '#46962b', '#8abd24', '#c3d117', '#004b76', '#f5a623'];
-
 function colorAt(colors: string[] | undefined, index: number): string {
   if (colors && colors.length > 0) return colors[index % colors.length];
-  return BRAND_COLORS[index % BRAND_COLORS.length];
+  return CHART_PALETTE[index % CHART_PALETTE.length];
+}
+
+/**
+ * Second cue besides colour per series (WCAG 1.4.1), the same as the web chart
+ * (`packages/ui/src/components/chart.tsx`): lines get a dash, bars and areas a
+ * fill pattern. The first series stays plain; the legend shows the same cue.
+ */
+const SERIES_DASHES = [undefined, '6 3', '2 3', '9 3 2 3'] as const;
+
+export function seriesDash(index: number): string | undefined {
+  return SERIES_DASHES[index % SERIES_DASHES.length];
+}
+
+/** 0 = solid (first series only), 1 = hatch, 2 = dots, 3 = cross-hatch. */
+export function patternShape(index: number): number {
+  return index === 0 ? 0 : ((index - 1) % 3) + 1;
+}
+
+/** SVG ids must not carry the colons of `useId`. */
+const patternId = (chartId: string, index: number) =>
+  `${chartId.replace(/[^a-zA-Z0-9_-]/g, '')}-p${index}`;
+
+function seriesFill(chart: ChartData, chartId: string, index: number): string {
+  return patternShape(index) === 0
+    ? colorAt(chart.colors, index)
+    : `url(#${patternId(chartId, index)})`;
+}
+
+function SeriesPatterns({ chart, chartId }: { chart: ChartData; chartId: string }) {
+  return (
+    <Defs>
+      {chart.yKeys.map((key, i) => {
+        const shape = patternShape(i);
+        if (shape === 0) return null;
+        const color = colorAt(chart.colors, i);
+        return (
+          <Pattern
+            key={key}
+            id={patternId(chartId, i)}
+            width={6}
+            height={6}
+            patternUnits="userSpaceOnUse"
+            patternTransform={shape === 1 ? 'rotate(45)' : undefined}
+          >
+            <Rect width={6} height={6} fill={color} fillOpacity={0.25} />
+            {shape === 1 ? (
+              <SvgLine x1={0} y1={0} x2={0} y2={6} stroke={color} strokeWidth={3} />
+            ) : null}
+            {shape === 2 ? <Circle cx={3} cy={3} r={1.6} fill={color} /> : null}
+            {shape === 3 ? (
+              <Path d="M0 3H6M3 0V6" stroke={color} strokeWidth={1.2} fill="none" />
+            ) : null}
+          </Pattern>
+        );
+      })}
+    </Defs>
+  );
+}
+
+/** Direct label per slice, as on the web: the name sits at the slice, not only in the legend. */
+export function sliceLabel(name: string, share: number): string {
+  const short = name.length > 14 ? `${name.slice(0, 13)}…` : name;
+  return `${short} ${Math.round(share * 100)} %`;
 }
 
 function toNumber(value: string | number | undefined): number {
@@ -49,17 +117,31 @@ interface PlotProps {
   chart: ChartData;
   width: number;
   theme: Theme;
+  chartId: string;
 }
 
-function CartesianPlot({ chart, width, theme }: PlotProps) {
-  const rows = chart.data;
+function CartesianPlot({ chart, width, theme, chartId }: PlotProps) {
   const plotW = width - AXIS_LEFT - RIGHT_PAD;
   const plotH = CHART_HEIGHT - AXIS_BOTTOM - TOP_PAD;
-  const maxValue = Math.max(
-    0,
-    ...rows.flatMap((row) => chart.yKeys.map((key) => toNumber(row[key])))
-  );
-  const ticks = niceTicks(maxValue);
+  // Stacking is drawn for bars only; a stacked area falls back to overlaid
+  // areas, which still shows every series.
+  const stacked = chart.type === 'bar' && (chart.stacked === true || chart.percent === true);
+  const percent = stacked && chart.percent === true;
+  // Percent mode normalises each row to shares of 1 before anything is drawn.
+  const rows = percent
+    ? chart.data.map((row) => {
+        const total = chart.yKeys.reduce((sum, key) => sum + toNumber(row[key]), 0);
+        const shares: Record<string, string | number> = { ...row };
+        for (const key of chart.yKeys) shares[key] = total > 0 ? toNumber(row[key]) / total : 0;
+        return shares;
+      })
+    : chart.data;
+  const maxValue = percent
+    ? 1
+    : stacked
+      ? Math.max(0, ...rows.map((row) => chart.yKeys.reduce((s, k) => s + toNumber(row[k]), 0)))
+      : Math.max(0, ...rows.flatMap((row) => chart.yKeys.map((key) => toNumber(row[key]))));
+  const ticks = percent ? [0, 0.25, 0.5, 0.75, 1] : niceTicks(maxValue);
   const yMax = ticks[ticks.length - 1] || 1;
   const yFor = (value: number) => TOP_PAD + plotH - (value / yMax) * plotH;
 
@@ -79,10 +161,11 @@ function CartesianPlot({ chart, width, theme }: PlotProps) {
     return path;
   };
 
-  const barWidth = (groupWidth * 0.7) / chart.yKeys.length;
+  const barWidth = stacked ? groupWidth * 0.6 : (groupWidth * 0.7) / chart.yKeys.length;
 
   return (
     <Svg width={width} height={CHART_HEIGHT}>
+      <SeriesPatterns chart={chart} chartId={chartId} />
       {ticks.map((tick) => (
         <SvgLine
           key={`grid-${tick}`}
@@ -103,7 +186,7 @@ function CartesianPlot({ chart, width, theme }: PlotProps) {
           fill={theme.textSecondary}
           textAnchor="end"
         >
-          {formatTick(tick)}
+          {percent ? `${Math.round(tick * 100)} %` : formatTick(tick)}
         </SvgText>
       ))}
       {rows.map((row, i) =>
@@ -120,7 +203,30 @@ function CartesianPlot({ chart, width, theme }: PlotProps) {
           </SvgText>
         ) : null
       )}
+      {stacked &&
+        rows.map((row, rowIndex) => {
+          let base = 0;
+          return chart.yKeys.map((key, seriesIndex) => {
+            const value = toNumber(row[key]);
+            const top = base + value;
+            const rect = (
+              <Rect
+                key={`stack-${rowIndex}-${key}`}
+                x={centerX(rowIndex) - barWidth / 2}
+                y={yFor(top)}
+                width={barWidth}
+                height={Math.max(0, yFor(base) - yFor(top))}
+                fill={seriesFill(chart, chartId, seriesIndex)}
+                stroke={colorAt(chart.colors, seriesIndex)}
+                strokeWidth={patternShape(seriesIndex) === 0 ? 0 : 1}
+              />
+            );
+            base = top;
+            return rect;
+          });
+        })}
       {chart.type === 'bar' &&
+        !stacked &&
         rows.map((row, rowIndex) =>
           chart.yKeys.map((key, seriesIndex) => {
             const value = toNumber(row[key]);
@@ -134,7 +240,9 @@ function CartesianPlot({ chart, width, theme }: PlotProps) {
                 width={barWidth}
                 height={Math.max(0, yFor(0) - yFor(value))}
                 rx={3}
-                fill={colorAt(chart.colors, seriesIndex)}
+                fill={seriesFill(chart, chartId, seriesIndex)}
+                stroke={colorAt(chart.colors, seriesIndex)}
+                strokeWidth={patternShape(seriesIndex) === 0 ? 0 : 1}
               />
             );
           })
@@ -146,8 +254,9 @@ function CartesianPlot({ chart, width, theme }: PlotProps) {
             d={seriesPath(key, chart.type === 'area')}
             stroke={colorAt(chart.colors, seriesIndex)}
             strokeWidth={2}
-            fill={chart.type === 'area' ? colorAt(chart.colors, seriesIndex) : 'none'}
-            fillOpacity={chart.type === 'area' ? 0.2 : 1}
+            strokeDasharray={seriesDash(seriesIndex)}
+            fill={chart.type === 'area' ? seriesFill(chart, chartId, seriesIndex) : 'none'}
+            fillOpacity={chart.type === 'area' && patternShape(seriesIndex) === 0 ? 0.2 : 1}
           />
         ))}
     </Svg>
@@ -181,7 +290,23 @@ function slicePath(
   );
 }
 
-function PiePlot({ chart, width, theme }: PlotProps) {
+/** Smallest pie that still leaves room for the outside slice labels. */
+const MIN_LABELLED_RADIUS = 30;
+const LABEL_ROOM = 70;
+
+/**
+ * Radius of the pie and whether the outside labels fit. On a narrow card the labels
+ * are dropped instead of shrinking the pie to nothing; the legend still names every slice.
+ */
+export function pieGeometry(width: number): { outerR: number; withLabels: boolean } {
+  const maxR = CHART_HEIGHT / 2 - 24;
+  const labelledR = width / 2 - LABEL_ROOM;
+  if (labelledR >= MIN_LABELLED_RADIUS)
+    return { outerR: Math.min(labelledR, maxR), withLabels: true };
+  return { outerR: Math.max(1, Math.min(width / 2 - 4, maxR)), withLabels: false };
+}
+
+function PiePlot({ chart, width, theme }: Omit<PlotProps, 'chartId'>) {
   const valueKey = chart.yKeys[0];
   const values = chart.data.map((row) => Math.max(0, toNumber(row[valueKey])));
   const total = values.reduce((sum, v) => sum + v, 0);
@@ -189,7 +314,7 @@ function PiePlot({ chart, width, theme }: PlotProps) {
 
   const cx = width / 2;
   const cy = CHART_HEIGHT / 2;
-  const outerR = Math.min(width, CHART_HEIGHT) / 2 - 8;
+  const { outerR, withLabels } = pieGeometry(width);
   const innerR = chart.type === 'donut' ? outerR * 0.55 : 0;
 
   // Cumulative slice angles, precomputed (no render-time mutation). The sweep
@@ -214,26 +339,87 @@ function PiePlot({ chart, width, theme }: PlotProps) {
           />
         )
       )}
+      {slices.map((slice, index) => {
+        if (!withLabels || slice.end - slice.start <= 0) return null;
+        const mid = (slice.start + slice.end) / 2;
+        const edge = { x: cx + outerR * Math.sin(mid), y: cy - outerR * Math.cos(mid) };
+        const out = {
+          x: cx + (outerR + 10) * Math.sin(mid),
+          y: cy - (outerR + 10) * Math.cos(mid),
+        };
+        const right = Math.sin(mid) >= 0;
+        return (
+          <Fragment key={`label-${index}`}>
+            <SvgLine
+              x1={edge.x}
+              y1={edge.y}
+              x2={out.x}
+              y2={out.y}
+              stroke={theme.textSecondary}
+              strokeWidth={StyleSheet.hairlineWidth}
+            />
+            <SvgText
+              x={out.x + (right ? 3 : -3)}
+              y={out.y + 4}
+              fontSize={11}
+              fill={theme.textSecondary}
+              textAnchor={right ? 'start' : 'end'}
+            >
+              {sliceLabel(String(chart.data[index]?.[chart.xKey] ?? ''), values[index] / total)}
+            </SvgText>
+          </Fragment>
+        );
+      })}
     </Svg>
   );
 }
 
-function Legend({ chart, theme }: { chart: ChartData; theme: Theme }) {
+function Legend({ chart, theme, chartId }: { chart: ChartData; theme: Theme; chartId: string }) {
   const isPie = chart.type === 'pie' || chart.type === 'donut';
+  const isLine = chart.type === 'line';
   const items = isPie
     ? chart.data.map((row, i) => ({
         label: String(row[chart.xKey] ?? ''),
         color: colorAt(chart.colors, i),
+        index: -1,
       }))
-    : chart.yKeys.map((key, i) => ({ label: key, color: colorAt(chart.colors, i) }));
+    : chart.yKeys.map((key, i) => ({ label: key, color: colorAt(chart.colors, i), index: i }));
   if (!isPie && items.length < 2) return null;
   return (
     <View style={styles.legend}>
       {items.map((item) => (
         <View key={item.label} style={styles.legendItem}>
-          <Svg width={8} height={8}>
-            <Circle cx={4} cy={4} r={4} fill={item.color} />
-          </Svg>
+          {item.index < 0 ? (
+            <Svg width={8} height={8}>
+              <Circle cx={4} cy={4} r={4} fill={item.color} />
+            </Svg>
+          ) : isLine ? (
+            <Svg width={18} height={8} testID={`legend-dash-${item.index}`}>
+              <SvgLine
+                x1={0}
+                y1={4}
+                x2={18}
+                y2={4}
+                stroke={item.color}
+                strokeWidth={2}
+                strokeDasharray={seriesDash(item.index)}
+              />
+            </Svg>
+          ) : (
+            <Svg width={12} height={12} testID={`legend-fill-${item.index}`}>
+              <SeriesPatterns chart={chart} chartId={`${chartId}-legend`} />
+              <Rect
+                x={0.5}
+                y={0.5}
+                width={11}
+                height={11}
+                rx={2}
+                fill={seriesFill(chart, `${chartId}-legend`, item.index)}
+                stroke={item.color}
+                strokeWidth={1}
+              />
+            </Svg>
+          )}
           <Text style={[styles.legendLabel, { color: theme.textSecondary }]} numberOfLines={1}>
             {item.label}
           </Text>
@@ -252,6 +438,7 @@ function Legend({ chart, theme }: { chart: ChartData; theme: Theme }) {
  */
 export function ChatChartCard({ data, theme }: { data: ChartData; theme: Theme }) {
   const [width, setWidth] = useState(0);
+  const chartId = `chart${useId()}`;
   if (data.data.length === 0 || data.yKeys.length === 0) return null;
   const isPie = data.type === 'pie' || data.type === 'donut';
 
@@ -270,9 +457,9 @@ export function ChatChartCard({ data, theme }: { data: ChartData; theme: Theme }
         (isPie ? (
           <PiePlot chart={data} width={width} theme={theme} />
         ) : (
-          <CartesianPlot chart={data} width={width} theme={theme} />
+          <CartesianPlot chart={data} width={width} theme={theme} chartId={chartId} />
         ))}
-      <Legend chart={data} theme={theme} />
+      <Legend chart={data} theme={theme} chartId={chartId} />
     </View>
   );
 }

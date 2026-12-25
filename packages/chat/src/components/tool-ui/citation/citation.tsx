@@ -1,35 +1,20 @@
 'use client';
 
-import { FileText, Globe, Code2, Newspaper, Database, File, ExternalLink } from 'lucide-react';
-import * as React from 'react';
+import { ExternalLink, Globe } from 'lucide-react';
 
+import { extractDomain } from '../../../lib/urlUtils';
 import { openSafeNavigationHref, sanitizeHref } from '../shared/media';
 
 import { cn, Popover, PopoverContent, PopoverTrigger } from './_adapter';
+import { CitationPreview } from './CitationPreview';
 import { SourceGlyph } from './SourceGlyph';
+import { CITATION_TYPE_ICONS } from './typeIcons';
+import { useHoverPopover } from './useHoverPopover';
 
-import type { SerializableCitation, CitationType, CitationVariant } from './schema';
-import type { LucideIcon } from 'lucide-react';
+import type { SerializableCitation, CitationVariant } from './schema';
+import type * as React from 'react';
 
 const FALLBACK_LOCALE = 'en-US';
-
-const TYPE_ICONS: Record<CitationType, LucideIcon> = {
-  webpage: Globe,
-  document: FileText,
-  article: Newspaper,
-  api: Database,
-  code: Code2,
-  other: File,
-};
-
-function extractDomain(url: string): string | undefined {
-  try {
-    const urlObj = new URL(url);
-    return urlObj.hostname.replace(/^www\./, '');
-  } catch {
-    return undefined;
-  }
-}
 
 function formatDate(isoString: string, locale: string): string {
   try {
@@ -41,29 +26,6 @@ function formatDate(isoString: string, locale: string): string {
   } catch {
     return isoString;
   }
-}
-
-function useHoverPopover(delay = 100) {
-  const [open, setOpen] = React.useState(false);
-  const timeoutRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const handleMouseEnter = React.useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setOpen(true), delay);
-  }, [delay]);
-
-  const handleMouseLeave = React.useCallback(() => {
-    if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    timeoutRef.current = setTimeout(() => setOpen(false), delay);
-  }, [delay]);
-
-  React.useEffect(() => {
-    return () => {
-      if (timeoutRef.current) clearTimeout(timeoutRef.current);
-    };
-  }, []);
-
-  return { open, setOpen, handleMouseEnter, handleMouseLeave };
 }
 
 export interface CitationProps extends SerializableCitation {
@@ -99,7 +61,7 @@ export function Citation(props: CitationProps) {
     locale,
   };
 
-  const TypeIcon = TYPE_ICONS[type] ?? Globe;
+  const TypeIcon = CITATION_TYPE_ICONS[type] ?? Globe;
 
   const handleClick = () => {
     if (!sanitizedHref) return;
@@ -136,9 +98,11 @@ export function Citation(props: CitationProps) {
     <TypeIcon className="size-3.5 shrink-0 opacity-60" aria-hidden="true" />
   );
 
-  const { open, handleMouseEnter, handleMouseLeave } = useHoverPopover();
+  const { open, setOpen, handleMouseEnter, handleMouseLeave, handleFocus, handleBlur } =
+    useHoverPopover();
 
-  // Inline variant: compact chip with hover popover
+  // Inline variant: compact chip with a preview on hover or keyboard focus;
+  // Escape dismisses it without moving focus (WCAG 1.4.13).
   if (variant === 'inline') {
     return (
       <Popover open={open}>
@@ -151,6 +115,8 @@ export function Citation(props: CitationProps) {
             onClick={handleClick}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
+            onFocus={handleFocus}
+            onBlur={handleBlur}
             className={cn(
               'inline-flex cursor-pointer items-center gap-1.5 rounded-md px-2 py-1',
               'bg-muted/60 text-sm outline-none',
@@ -172,19 +138,17 @@ export function Citation(props: CitationProps) {
           onMouseLeave={handleMouseLeave}
           onOpenAutoFocus={(e) => e.preventDefault()}
           onCloseAutoFocus={(e) => e.preventDefault()}
+          onEscapeKeyDown={() => setOpen(false)}
           onClick={handleClick}
         >
-          <div className="hover:bg-muted/50 flex flex-col gap-2 p-3 transition-colors">
-            <div className="flex items-start gap-2">
-              {iconElement}
-              <span className="text-muted-foreground text-xs">{domain}</span>
-            </div>
-            <p className="text-sm leading-snug font-medium">{title}</p>
-            {snippet && (
-              <p className="text-muted-foreground line-clamp-2 text-xs leading-relaxed">
-                {snippet}
-              </p>
-            )}
+          <div className="hover:bg-muted/50 transition-colors">
+            <CitationPreview
+              icon={iconElement}
+              domain={domain}
+              title={title}
+              body={snippet}
+              bodyClassName="line-clamp-2"
+            />
           </div>
         </PopoverContent>
       </Popover>
@@ -222,8 +186,8 @@ export function Citation(props: CitationProps) {
               {iconElement}
               <span className="truncate font-medium">{domain}</span>
               {(author || publishedAt) && (
-                <span className="opacity-70">
-                  <span className="opacity-60"> — </span>
+                <span>
+                  <span> — </span>
                   {author}
                   {author && publishedAt && ', '}
                   {publishedAt && (

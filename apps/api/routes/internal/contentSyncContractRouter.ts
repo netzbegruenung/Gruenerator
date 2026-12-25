@@ -21,18 +21,24 @@ import {
   type ContentSyncJobStatus,
   type ContentSyncResult,
   type ContentSyncSource,
+  type ContentSyncSourceStat,
 } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
-import { loadLandesverbandContacts } from '../../config/landesverbaendeConfig.js';
-import { sendContentSyncEmail } from '../../services/email/emailService.js';
 import { upsertSyncEvents } from '../../services/monitor/ContentSyncEventsService.js';
 import { getContentStatsMarkdown } from '../../services/scrapers/contentStats.js';
+import { mailNewContentSyncFindings } from '../../services/scrapers/contentSyncFindingMail.js';
+import { recordContentSyncRun } from '../../services/scrapers/contentSyncRunLog.js';
+import { drainExtractionStats } from '../../services/scrapers/extractionRecorder.js';
 import { drainSyncEvents } from '../../services/scrapers/syncEventRecorder.js';
+import { recordSyncMemory } from '../../services/serverMemory/memoryRecorder.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toError, toUserFacingMessage } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
+
+import { dryRunCapableSources, supportsDryRun } from './contentSyncDryRun.js';
+import { JOB_HEARTBEAT_INTERVAL_MS, orphanedJobView } from './contentSyncJobHeartbeat.js';
 
 import type { Application } from 'express';
 
@@ -43,7 +49,46 @@ interface SyncResult {
   updated: number;
   skipped: number;
   errors: number;
+  errorSamples?: string[];
+  /** Links upstream still lists but no longer serves — see the contract schema. */
+  deadLinks?: number;
+  deadLinkSamples?: string[];
+  /**
+   * Two shapes meet here: the Landesverband scraper counts plainly, the other
+   * scrapers keep `{ count, examples }` per reason. The wire carries counts
+   * only — see `skipReasonCounts`.
+   */
+  skipReasons?: Record<string, number | { count: number }>;
+  /**
+   * Landesverbände only: Zähler je Datenqualitäts-Defektklasse unter den
+   * gespeicherten/aktualisierten Dokumenten. Plain counts, unlike
+   * `skipReasons` — nur dieser Scraper füllt das Feld.
+   */
+  qualityFlags?: Record<string, number>;
+  /**
+   * KommunalWiki: aufgeräumte Punkte gelöschter Seiten bzw. warum nicht.
+   * `null` statt `undefined`, weil `CrawlResult` den Nicht-Fall ausdrücklich
+   * als `null` führt und der Scraper hier direkt durchgereicht wird.
+   */
+  pruned?: number;
+  pruneSkippedReason?: string | null;
   fetchErrors?: number;
+  /**
+   * Landesverbände: counts per source. Every other source is one entry, built
+   * from the totals. Not `sources`: the Bundestag scraper already returns a
+   * `sources` field of its own shape.
+   */
+  sourceStats?: ContentSyncSourceStat[];
+}
+
+function skipReasonCounts(reasons: SyncResult['skipReasons']): Record<string, number> | undefined {
+  if (!reasons) return undefined;
+  const counts: Record<string, number> = {};
+  for (const [reason, value] of Object.entries(reasons)) {
+    const count = typeof value === 'number' ? value : value.count;
+    if (count > 0) counts[reason] = count;
+  }
+  return Object.keys(counts).length > 0 ? counts : undefined;
 }
 
 interface RunOpts {
@@ -62,6 +107,36 @@ interface SourceConfig {
 const sourceCache: Partial<Record<ContentSyncSource, SourceConfig>> = {};
 const runningSync = new Set<string>();
 
+/**
+ * Scrapers call their capped error sample list `errorMessages`; the contract
+ * calls it `errorSamples`. Without this bridge a source counts its errors
+ * correctly and the report still shows nothing but the number — the job
+ * summary's "Fehler im Einzelnen" section can never fire for it.
+ * `runScopedLandesverband` does the same mapping by hand.
+ */
+function withErrorSamples<T extends { errorMessages: string[] }>(
+  result: T
+): T & { errorSamples: string[] } {
+  return { ...result, errorSamples: result.errorMessages };
+}
+
+/**
+ * Same bridge for the bulk `landesverbaende` run, which additionally carries a
+ * dead-link bucket. This path is the one CI does *not* take (the matrix scopes
+ * every run to one LV via `runScopedLandesverband`), which is why it went so
+ * long dropping `errorMessages` unnoticed: `SyncResult.errorSamples` is
+ * optional, so returning a result without it type-checks silently.
+ */
+function withLandesverbandSamples<
+  T extends { errorMessages: string[]; deadLinkMessages: string[] },
+>(result: T): T & { errorSamples: string[]; deadLinkSamples: string[] } {
+  return {
+    ...result,
+    errorSamples: result.errorMessages,
+    deadLinkSamples: result.deadLinkMessages,
+  };
+}
+
 async function loadSource(sourceId: ContentSyncSource): Promise<SourceConfig> {
   const cached = sourceCache[sourceId];
   if (cached) return cached;
@@ -76,11 +151,13 @@ async function loadSource(sourceId: ContentSyncSource): Promise<SourceConfig> {
         name: 'Landesverbaende',
         timeoutMs: 30 * 60 * 1000,
         init: () => landesverbandScraperService.init(),
-        run: (opts) =>
-          landesverbandScraperService.scrapeAllSources({
-            forceUpdate: opts.forceUpdate,
-            dryRun: opts.dryRun,
-          }),
+        run: async (opts) =>
+          withLandesverbandSamples(
+            await landesverbandScraperService.scrapeAllSources({
+              forceUpdate: opts.forceUpdate,
+              dryRun: opts.dryRun,
+            })
+          ),
       };
       break;
     }
@@ -150,6 +227,17 @@ async function loadSource(sourceId: ContentSyncSource): Promise<SourceConfig> {
       };
       break;
     }
+    case 'lv-instagram': {
+      const { scrapeLvInstagram } =
+        await import('../../services/scrapers/implementations/LvInstagramScraper.js');
+      config = {
+        name: 'LV Instagram',
+        timeoutMs: 30 * 60 * 1000,
+        init: async () => {},
+        run: (opts) => scrapeLvInstagram({ forceUpdate: opts.forceUpdate }),
+      };
+      break;
+    }
     case 'abgeordnetenwatch': {
       const { getAbgeordnetenwatchScraperService } =
         await import('../../services/scrapers/implementations/AbgeordnetenwatchScraper/index.js');
@@ -166,6 +254,154 @@ async function loadSource(sourceId: ContentSyncSource): Promise<SourceConfig> {
             recent: opts.recent,
             dryRun: opts.dryRun,
           }),
+      };
+      break;
+    }
+    case 'landtag-nrw': {
+      const { getLandtagNrwScraper } =
+        await import('../../services/scrapers/implementations/LandtagNrwScraper/index.js');
+      const service = getLandtagNrwScraper();
+      config = {
+        name: 'Landtag NRW',
+        // Inkrementell: je Dokumentart bis zur ersten Seite ohne Neues. Die
+        // Erstbefüllung läuft lokal über scripts/backfill-landtag-nrw.ts.
+        timeoutMs: 30 * 60 * 1000,
+        init: () => service.init(),
+        run: async (opts) => {
+          const result = await service.run({
+            mode: 'incremental',
+            force: opts.forceUpdate,
+            dryRun: opts.dryRun,
+          });
+          return {
+            stored: result.stored,
+            updated: 0,
+            skipped: result.skipped + result.excluded,
+            errors: result.failed,
+            errorSamples: result.errors.slice(0, 20),
+          };
+        },
+      };
+      break;
+    }
+    case 'landtag-berlin': {
+      const { getLandtagBerlinScraper } =
+        await import('../../services/scrapers/implementations/LandtagBerlinScraper/index.js');
+      const service = getLandtagBerlinScraper();
+      config = {
+        name: 'Abgeordnetenhaus Berlin',
+        // Inkrementell: was PARDOK in den letzten zwei Wochen geändert hat. Die
+        // Erstbefüllung läuft lokal über scripts/backfill-landtag-berlin.ts.
+        timeoutMs: 30 * 60 * 1000,
+        init: () => service.init(),
+        run: async (opts) => {
+          const result = await service.run({
+            mode: 'incremental',
+            force: opts.forceUpdate,
+            dryRun: opts.dryRun,
+          });
+          return {
+            stored: result.stored,
+            updated: 0,
+            skipped: result.skipped + result.excluded,
+            errors: result.failed,
+            errorSamples: result.errors.slice(0, 20),
+          };
+        },
+      };
+      break;
+    }
+    case 'landtag-bayern': {
+      const { getLandtagBayernScraper } =
+        await import('../../services/scrapers/implementations/LandtagBayernScraper/index.js');
+      const service = getLandtagBayernScraper();
+      config = {
+        name: 'Bayerischer Landtag',
+        // Inkrementell: neueste Listenseiten bis zum ersten bekannten Dokument.
+        // Die Erstbefüllung läuft lokal über scripts/backfill-landtag-bayern.ts.
+        timeoutMs: 30 * 60 * 1000,
+        init: () => service.init(),
+        run: async (opts) => {
+          const result = await service.run({
+            mode: 'incremental',
+            force: opts.forceUpdate,
+            dryRun: opts.dryRun,
+          });
+          return {
+            stored: result.stored,
+            updated: 0,
+            skipped: result.skipped,
+            errors: result.failed,
+            errorSamples: result.errors.slice(0, 20),
+          };
+        },
+      };
+      break;
+    }
+    case 'parteitage': {
+      const { getParteitageScraper } =
+        await import('../../services/scrapers/implementations/ParteitageScraper/index.js');
+      const service = getParteitageScraper();
+      config = {
+        name: 'Parteitage (Antragsgrün)',
+        // Die Erstbefüllung (rund 3.800 Dokumente für NRW) braucht mehr als
+        // einen Lauf: `stopAt` beendet ihn vor dem Timeout, der nächste macht
+        // bei den noch fehlenden Dokumenten weiter.
+        timeoutMs: 50 * 60 * 1000,
+        init: () => service.init(),
+        run: async (opts) => {
+          const result = await service.run({
+            force: opts.forceUpdate,
+            dryRun: opts.dryRun,
+            stopAt: Date.now() + 40 * 60 * 1000,
+          });
+          return {
+            stored: result.stored,
+            updated: result.updated,
+            skipped: result.skipped,
+            errors: result.failed,
+            errorSamples: result.errors.slice(0, 20),
+          };
+        },
+      };
+      break;
+    }
+    case 'grundsatz': {
+      const { grundsatzPdfScraperService } =
+        await import('../../services/scrapers/implementations/ProgramPdfScraper.js');
+      config = {
+        name: 'Grundsatzprogramme (PDF)',
+        timeoutMs: 30 * 60 * 1000,
+        init: () => grundsatzPdfScraperService.init(),
+        run: async (opts) =>
+          withErrorSamples(
+            await grundsatzPdfScraperService.fullCrawl({ forceUpdate: opts.forceUpdate })
+          ),
+      };
+      break;
+    }
+    case 'oesterreich': {
+      const { oesterreichPdfScraperService } =
+        await import('../../services/scrapers/implementations/ProgramPdfScraper.js');
+      config = {
+        name: 'Die Grünen Österreich – Programme (PDF)',
+        timeoutMs: 30 * 60 * 1000,
+        init: () => oesterreichPdfScraperService.init(),
+        run: async (opts) =>
+          withErrorSamples(
+            await oesterreichPdfScraperService.fullCrawl({ forceUpdate: opts.forceUpdate })
+          ),
+      };
+      break;
+    }
+    case 'gruene-de': {
+      const { grueneDeScraperService } =
+        await import('../../services/scrapers/implementations/GrueneDeScraper.js');
+      config = {
+        name: 'Gruene DE (gruene.de)',
+        timeoutMs: 45 * 60 * 1000,
+        init: () => grueneDeScraperService.init(),
+        run: (opts) => grueneDeScraperService.fullCrawl({ forceUpdate: opts.forceUpdate }),
       };
       break;
     }
@@ -192,16 +428,32 @@ async function persistRecordedEvents(): Promise<void> {
 }
 
 /**
- * Scoped per-LV run — mirrors update-all-content.ts's `--landesverband` CLI
- * path, including its own email notification (recipient from
- * landesverbaendeContacts.json, suppressed when nothing changed).
+ * Drain the extraction counters and log what the run cost. Mandatory even when
+ * nobody reads the numbers: this is a long-lived process, and an undrained
+ * buffer would carry one run's figures into the next run's report.
  */
-async function runScopedLandesverband(
-  landesverband: string,
-  opts: RunOpts,
-  runUrl: string | undefined,
-  fallbackEmail: string | undefined
-): Promise<SyncResult> {
+function drainAndLogExtraction(label: string): ReturnType<typeof drainExtractionStats> {
+  const extraction = drainExtractionStats();
+  const gated =
+    extraction.skipped.not_modified +
+    extraction.skipped.same_bytes +
+    extraction.skipped.freshly_indexed;
+  if (extraction.documents > 0 || gated > 0) {
+    log.info(
+      `Extraction ${label}: read ${extraction.documents} docs / ${extraction.pages} pages ` +
+        `(OCR ${extraction.ocrDocuments}/${extraction.ocrPages}), ` +
+        `${extraction.redundant} for nothing, ${gated} gated`
+    );
+  }
+  return extraction;
+}
+
+/**
+ * Scoped per-LV run — mirrors update-all-content.ts's `--landesverband` CLI
+ * path. It sends no report of its own: what is wrong reaches the admins as a
+ * finding (`mailNewContentSyncFindings`), once, not every hour.
+ */
+async function runScopedLandesverband(landesverband: string, opts: RunOpts): Promise<SyncResult> {
   const { landesverbandScraperService } =
     await import('../../services/scrapers/implementations/LandesverbandScraper/index.js');
 
@@ -213,55 +465,10 @@ async function runScopedLandesverband(
     landesverband,
   });
 
-  const hasChanges = result.stored + result.updated + result.errors > 0;
-  if (!opts.dryRun) {
-    if (!hasChanges) {
-      log.info(
-        `Per-LV run ${landesverband}: no new/updated docs and no hard errors — skipping email`
-      );
-    } else {
-      const { env } = await import('../../config/env.js');
-      const emailTo =
-        loadLandesverbandContacts()[landesverband] ?? fallbackEmail ?? env.CONTENT_SYNC_EMAIL;
-      if (emailTo) {
-        try {
-          const sent = await sendContentSyncEmail(emailTo, {
-            timestamp: new Date().toISOString(),
-            totalDuration: result.duration,
-            sources: [
-              {
-                name: `Landesverband ${landesverband}`,
-                status: result.errors > 0 ? 'failed' : 'success',
-                stored: result.stored,
-                updated: result.updated,
-                skipped: result.skipped,
-                errors: result.errors,
-                duration: result.duration,
-              },
-            ],
-            totals: {
-              sources: 1,
-              succeeded: result.errors > 0 ? 0 : 1,
-              failed: result.errors > 0 ? 1 : 0,
-              stored: result.stored,
-              updated: result.updated,
-              skipped: result.skipped,
-              errors: result.errors,
-            },
-            runUrl,
-            dryRun: opts.dryRun,
-          });
-          log.info(sent ? `LV email sent to ${emailTo}` : 'LV email skipped (SMTP not configured)');
-        } catch (emailErr) {
-          log.warn(`LV email send failed (non-fatal): ${toError(emailErr).message}`);
-        }
-      }
-    }
-  }
-
   // Hard errors stay hard. This used to return `fetchErrors: result.errors,
   // errors: 0` — but the Landesverband scraper reports a single undifferentiated
-  // error count (no `skipReasons`, unlike the gruenblog/böll scrapers), so that
+  // error count (its `skipReasons` count skips, not failures, unlike the
+  // gruenblog/böll scrapers whose `fetch_error` bucket lives there), so that
   // split was invented, not measured. Calling every failure "unreachable" is
   // what let a Landesverband scrape nothing for weeks and still read as a clean
   // run in the GitHub Actions summary.
@@ -271,6 +478,12 @@ async function runScopedLandesverband(
     skipped: result.skipped,
     fetchErrors: 0,
     errors: result.errors,
+    errorSamples: result.errorMessages,
+    deadLinks: result.deadLinks,
+    deadLinkSamples: result.deadLinkMessages,
+    skipReasons: result.skipReasons,
+    qualityFlags: result.qualityFlags,
+    sourceStats: result.sourceStats,
   };
 }
 
@@ -309,9 +522,18 @@ async function executeSyncRun(
   fallbackEmail: string | undefined
 ): Promise<SyncOutcome> {
   const startTime = Date.now();
+  const runIdentity = {
+    sourceId,
+    landesverband: landesverband ?? null,
+    recent: opts.recent,
+    dryRun: opts.dryRun,
+    runUrl: runUrl ?? null,
+    startedAt: new Date(startTime),
+  };
 
   try {
     log.info(`Content sync started: ${lockKey}`);
+    recordSyncMemory('start', lockKey);
 
     let name: string;
     let timeoutMs: number;
@@ -320,7 +542,7 @@ async function executeSyncRun(
     if (sourceId === 'landesverbaende' && landesverband) {
       name = `Landesverband ${landesverband}`;
       timeoutMs = 50 * 60 * 1000;
-      runPromise = runScopedLandesverband(landesverband, opts, runUrl, fallbackEmail);
+      runPromise = runScopedLandesverband(landesverband, opts);
     } else {
       const source = await loadSource(sourceId);
       await source.init();
@@ -341,12 +563,53 @@ async function executeSyncRun(
     clearTimeout(timeoutId!);
 
     await persistRecordedEvents();
+    drainAndLogExtraction(lockKey);
 
     const durationMs = Date.now() - startTime;
 
     log.info(
       `Content sync completed: ${lockKey} — stored=${result.stored} updated=${result.updated} skipped=${result.skipped} errors=${result.errors} (${Math.round(durationMs / 1000)}s)`
     );
+    if (result.errorSamples?.length) {
+      log.warn(`Content sync errors: ${lockKey} — ${result.errorSamples.join(' | ')}`);
+    }
+    if (result.deadLinkSamples?.length) {
+      log.info(`Content sync dead links: ${lockKey} — ${result.deadLinkSamples.join(' | ')}`);
+    }
+    // Warnstufe: ein abgewürgtes Aufräumen sieht in den Zahlen sonst exakt
+    // aus wie ein Lauf, bei dem es nichts aufzuräumen gab.
+    if (result.pruneSkippedReason) {
+      log.warn(`Content sync prune skipped: ${lockKey} — ${result.pruneSkippedReason}`);
+    }
+    const skipReasons = skipReasonCounts(result.skipReasons);
+
+    await recordContentSyncRun({
+      ...runIdentity,
+      name,
+      sources: result.sourceStats ?? [
+        {
+          sourceId,
+          name,
+          stored: result.stored,
+          updated: result.updated,
+          skipped: result.skipped,
+          errors: result.errors,
+          deadLinks: result.deadLinks ?? 0,
+          errorSamples: result.errorSamples ?? [],
+        },
+      ],
+      status: 'success',
+      stored: result.stored,
+      updated: result.updated,
+      skipped: result.skipped,
+      errors: result.errors,
+      deadLinks: result.deadLinks ?? 0,
+      failureMessage: null,
+      errorSamples: result.errorSamples ?? [],
+      deadLinkSamples: result.deadLinkSamples ?? [],
+      durationMs,
+    });
+    if (!opts.dryRun) await mailNewContentSyncFindings(fallbackEmail);
 
     return {
       status: 200,
@@ -358,6 +621,15 @@ async function executeSyncRun(
         updated: result.updated,
         skipped: result.skipped,
         errors: result.errors,
+        ...(result.errorSamples?.length ? { errorSamples: result.errorSamples } : {}),
+        ...(result.deadLinks ? { deadLinks: result.deadLinks } : {}),
+        ...(result.deadLinkSamples?.length ? { deadLinkSamples: result.deadLinkSamples } : {}),
+        ...(skipReasons ? { skipReasons } : {}),
+        ...(result.qualityFlags && Object.keys(result.qualityFlags).length > 0
+          ? { qualityFlags: result.qualityFlags }
+          : {}),
+        ...(result.pruned ? { pruned: result.pruned } : {}),
+        ...(result.pruneSkippedReason ? { pruneSkippedReason: result.pruneSkippedReason } : {}),
         fetchErrors: result.fetchErrors ?? 0,
         durationMs,
       },
@@ -367,12 +639,30 @@ async function executeSyncRun(
     const durationMs = Date.now() - startTime;
     // Articles indexed before the failure are real — keep their events.
     await persistRecordedEvents();
+    drainAndLogExtraction(lockKey);
     log.error(`Content sync failed: ${lockKey} — ${err.message}`);
+    await recordContentSyncRun({
+      ...runIdentity,
+      name: landesverband ? `Landesverband ${landesverband}` : sourceId,
+      status: 'failed',
+      sources: [],
+      stored: 0,
+      updated: 0,
+      skipped: 0,
+      errors: 0,
+      deadLinks: 0,
+      failureMessage: err.message,
+      errorSamples: [],
+      deadLinkSamples: [],
+      durationMs,
+    });
+    if (!opts.dryRun) await mailNewContentSyncFindings(fallbackEmail);
     return {
       status: 500,
       body: { success: false, sourceId, error: toUserFacingMessage(err), durationMs },
     };
   } finally {
+    recordSyncMemory('end', lockKey);
     runningSync.delete(lockKey);
   }
 }
@@ -391,6 +681,20 @@ export const contentSyncContractRouter = s.router(contentSyncContract, {
       runUrl,
       fallbackEmail,
     } = body ?? {};
+
+    // Refuse before the lock: a dry run the source cannot honour would store
+    // for real under a report headed "Dry Run" (#2970). Answering 400 makes the
+    // dispatch that asked for it red, which is the point.
+    if (dryRun && !supportsDryRun(sourceId)) {
+      return {
+        status: 400 as const,
+        body: {
+          error:
+            `Source '${sourceId}' has no dry-run branch — running it with dryRun would store ` +
+            `for real. Dry runs are available for: ${dryRunCapableSources().join(', ')}.`,
+        },
+      };
+    }
 
     // Concurrent per-LV runs (GH Actions' 8-way matrix) must not lock each
     // other out — only collide on the same LV or the same bulk source.
@@ -422,8 +726,22 @@ export const contentSyncContractRouter = s.router(contentSyncContract, {
         };
       }
 
+      // Await the last beat before the final write, or a beat still in
+      // flight could land after it and flip `completed` back to `running`.
+      let lastBeat: Promise<unknown> = Promise.resolve();
+      const heartbeat = setInterval(() => {
+        lastBeat = setCachedJson(
+          jobKey(jobId),
+          { jobId, sourceId, status: 'running', startedAt, heartbeatAt: new Date().toISOString() },
+          JOB_TTL_SECONDS
+        );
+      }, JOB_HEARTBEAT_INTERVAL_MS);
+      heartbeat.unref();
+
       void executeSyncRun(sourceId, lockKey, opts, landesverband, runUrl, fallbackEmail)
         .then(async (outcome) => {
+          clearInterval(heartbeat);
+          await lastBeat;
           const persisted = await persistJobStatus({
             jobId,
             sourceId,
@@ -436,6 +754,7 @@ export const contentSyncContractRouter = s.router(contentSyncContract, {
           }
         })
         .catch((error) => {
+          clearInterval(heartbeat);
           log.error(`Background sync job ${jobId} crashed: ${toError(error).message}`);
         });
 
@@ -450,7 +769,7 @@ export const contentSyncContractRouter = s.router(contentSyncContract, {
     if (!job) {
       return { status: 404 as const, body: { error: `Unknown or expired job: ${params.jobId}` } };
     }
-    return { status: 200 as const, body: job };
+    return { status: 200 as const, body: orphanedJobView(job, Date.now()) ?? job };
   },
 
   listSources: async () => {

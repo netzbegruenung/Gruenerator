@@ -14,7 +14,9 @@
  * matches its own routes first; unmatched paths fall through to the legacy
  * router (which handles GET /stock-image/:filename binary serving).
  *
- * No requireAuth at prefix — image picker routes are public per legacy router.
+ * requireAuth sits on the /api/image-picker prefix in routes.ts, mounted BEFORE
+ * this call — createExpressEndpoints registers handlers directly on `app`, so a
+ * guard added after it would never run for these routes.
  */
 
 import { imagePickerContract } from '@gruenerator/contracts';
@@ -22,11 +24,10 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import ImageSelectionService from '../../services/image/ImageSelectionService.js';
 import { enhanceWithAttribution } from '../../services/image/index.js';
+import { getUnsplashService } from '../../services/unsplash/UnsplashApiService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
-import { getAIWorkerPool } from '../../utils/getAIWorkerPool.js';
 import { createLogger } from '../../utils/logger.js';
-import { safeFetch } from '../../utils/validation/urlSecurity.js';
 
 import type { Application } from 'express';
 
@@ -67,8 +68,7 @@ export const imagePickerContractRouter = s.router(imagePickerContract, {
         options.maxCandidates = maxCandidates;
       }
 
-      const workerPool = getAIWorkerPool(args.req);
-      const result = await imagePickerService.selectBestImage(text, workerPool, options, args.req);
+      const result = await imagePickerService.selectBestImage(text, options);
 
       return {
         status: 200 as const,
@@ -232,6 +232,9 @@ export const imagePickerContractRouter = s.router(imagePickerContract, {
 
       const categories = [...new Set(catalog.images.map((img) => img.category))].sort();
 
+      // `private`: the prefix sits behind requireAuth with a cookie session, and a
+      // shared cache would hand the response to callers that never passed it.
+      args.res.setHeader('Cache-Control', 'private, max-age=3600, stale-while-revalidate=86400');
       return {
         status: 200 as const,
         body: {
@@ -264,7 +267,9 @@ export const imagePickerContractRouter = s.router(imagePickerContract, {
 
       if (downloadLocation) {
         try {
-          await safeFetch(downloadLocation, {}, { allowedHosts: ['api.unsplash.com'] });
+          // Unsplash only counts a download sent with our Client-ID; the service
+          // adds it and refuses any URL but Unsplash's own download endpoint.
+          await getUnsplashService().trackDownload(downloadLocation);
           log.debug(`[imagePickerContract] Download tracked for ${filename}`);
         } catch (error) {
           log.warn(`[imagePickerContract] Failed to track download for ${filename}:`, error);

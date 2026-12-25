@@ -1,23 +1,61 @@
-import { Stack } from 'expo-router';
-import { useColorScheme } from 'react-native';
+import { type NativeStackNavigationOptions, Stack } from 'expo-router';
 
-import { lightTheme, darkTheme } from '../../theme';
+import { useStackScreenOptions } from '../../components/navigation/stackHeader';
 
+/** A sheet with a form: grabber, rests at `detent`, grows to full height. */
+const formSheet = (detent: number): NativeStackNavigationOptions => ({
+  presentation: 'formSheet',
+  sheetAllowedDetents: [detent, 1],
+  sheetGrabberVisible: true,
+  animation: 'default',
+  headerShown: false,
+});
+
+/**
+ * Pushed pages. Every page gets the native header (`useStackScreenOptions`) and
+ * sets its title, here or with `SubpageScreen`. Without a header: the chat
+ * (it has the drawer, like Start), the Sites editor pages (a glass bar over
+ * the site preview), the nested Grüneratoren
+ * stack (its own native header), the search (its field sits at the foot) and
+ * the form sheets (Abbrechen | Speichern).
+ */
 export default function FocusedLayout() {
-  const colorScheme = useColorScheme();
-  const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
+  // A project's pages are opened from Projekte; everything else from Start.
+  const screenOptions = useStackScreenOptions((name) =>
+    name.startsWith('projekte/') ? '/projekte' : '/start'
+  );
 
   return (
-    <Stack
-      screenOptions={{
-        headerShown: false,
-        animation: 'slide_from_right',
-        gestureEnabled: true,
-        gestureDirection: 'horizontal',
-        contentStyle: {
-          backgroundColor: theme.background,
-        },
-      }}
-    />
+    <Stack screenOptions={screenOptions}>
+      <Stack.Screen name="reel" options={{ title: 'Reel' }} />
+      <Stack.Screen name="uebersetzer" options={{ title: 'Übersetzer' }} />
+      <Stack.Screen name="sites/index" options={{ title: 'Sites' }} />
+      <Stack.Screen name="sites/[id]" options={{ headerShown: false, title: 'Website' }} />
+      <Stack.Screen name="sites/blog/[id]" options={{ headerShown: false, title: 'Blog' }} />
+      <Stack.Screen
+        name="sites/artikel/[postId]"
+        options={{ headerShown: false, title: 'Artikel' }}
+      />
+      <Stack.Screen name="vorlagen" options={{ title: 'Vorlagen' }} />
+      <Stack.Screen name="profilbild" options={{ title: 'Profilbild' }} />
+      <Stack.Screen name="sticker" options={{ title: 'Sticker & Hintergründe' }} />
+      <Stack.Screen name="marktplatz" options={{ title: 'Marktplatz' }} />
+      <Stack.Screen name="marktplatz/landesverband/[slug]" options={{ title: 'Marktplatz' }} />
+      <Stack.Screen name="parteitage/index" options={{ title: 'Parteitage' }} />
+      <Stack.Screen name="parteitage/[slug]/index" options={{ title: 'Parteitag' }} />
+      <Stack.Screen name="parteitage/[slug]/rede/[speechId]" options={{ title: 'Rede' }} />
+      <Stack.Screen name="sticker-neu" options={{ title: 'Sticker erstellen' }} />
+      <Stack.Screen name="projekte/[id]/text" options={formSheet(0.6)} />
+      <Stack.Screen name="projekte/[id]/wolke" options={formSheet(0.7)} />
+      <Stack.Screen name="projekte/[id]/beitrag" options={formSheet(0.7)} />
+      <Stack.Screen name="projekte/[id]/bearbeiten" options={formSheet(0.7)} />
+      <Stack.Screen name="projekte/[id]/notiz" options={formSheet(0.45)} />
+      <Stack.Screen name="projekte/[id]/einladen" options={formSheet(0.45)} />
+      <Stack.Screen name="projekte/[id]/anweisungen-bearbeiten" options={formSheet(0.7)} />
+      <Stack.Screen name="chat-conversation" options={{ headerShown: false }} />
+      <Stack.Screen name="sites/erstellen" options={{ headerShown: false }} />
+      <Stack.Screen name="grueneratoren" options={{ headerShown: false }} />
+      <Stack.Screen name="suche" options={{ headerShown: false, title: 'Suche' }} />
+    </Stack>
   );
 }

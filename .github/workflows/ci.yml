@@ -3,8 +3,17 @@ name: CI
 on:
   push:
     branches: [master, main]
+  # BEWUSST OHNE `branches:`-Filter. Der Filter greift auf den BASIS-Branch, ein
+  # gestapelter PR (Basis = ein anderer Feature-Branch) fiel damit komplett aus
+  # dieser Lane heraus — bei einem Stapel also alles ausser dem untersten PR.
+  # Gemessen an #3097 (Basis ein Feature-Branch) gegen #3098 (derselbe Commit,
+  # Basis master): 7 gegen 19 Checks. #3094 wurde so in einen Feature-Branch
+  # gemergt, ohne je getypecheckt oder reviewt worden zu sein (#3100).
+  #
+  # Der Preis dafuer ist gering: von ~400 PRs waren 14 gestapelt, und keiner
+  # zielte je auf einen langlebigen Branch. `push:` bleibt auf master
+  # beschraenkt.
   pull_request:
-    branches: [master, main]
   # Required for the merge queue: GitHub builds each queued PR on a temporary
   # `gh-readonly-queue/*` branch and fires `merge_group`. Without this trigger
   # the required checks never report on the queue and it hangs forever.
@@ -24,8 +33,14 @@ permissions:
 # PRs in a row used to cancel all but the last run, so a break could land
 # unnoticed (it did — see #1988, where 6 of 7 master runs were cancelled and
 # only the last one caught a red format:check).
+#
+# `cancel-in-progress: false` alone does not do that. A group holds one running
+# and ONE pending run; a third push replaces the pending one, which is then
+# cancelled before it has a single job. 13 of 49 master pushes between 10 and
+# 16 Nov 2026 ended that way. So on master the group is the commit itself:
+# nothing shares it, nothing waits, nothing is replaced.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}
+  group: ${{ github.workflow }}-${{ github.ref == 'refs/heads/master' && github.sha || github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
 
 # The Turborepo remote cache belongs in EVERY job that runs a turbo task, not
@@ -40,8 +55,236 @@ concurrency:
 env:
   TURBO_TOKEN: ${{ secrets.TURBO_TOKEN }}
   TURBO_TEAM: ${{ secrets.TURBO_TEAM }}
+  # turbo hashes it for every `test` task (turbo.json), so the plan job has to
+  # see the same value as the test jobs or its hashes never match theirs.
+  MIGRATIONS_TEST_DATABASE_URL: postgresql://gruenerator@localhost:5433/gruenerator
 
 jobs:
+  # A PR whose turbo tasks would all be cache hits still paid for 16 jobs:
+  # checkout, pnpm install (30-50 s) and a Postgres container each, for 2-3 s
+  # of replayed logs (#4820: 22 job-minutes per push for one YAML file). This
+  # job asks turbo first — `--dry=json` needs no node_modules and reports the
+  # remote-cache status per task — and drops every job whose tasks are all
+  # hits. The hashes are the ones the real jobs compute: on 901c6167 all 106
+  # task hashes of typecheck, lint, every test shard and every build matched
+  # the CI logs.
+  #
+  # pull_request skips any job that is all hits. A push to master skips only
+  # typecheck, lint and the builds: they run through the cache there too, so a
+  # hit replayed a log and nothing else (all six did in 20 of 36 master runs,
+  # 10 to 16 Nov 2026, at about 100 s of queue and setup each). The test jobs
+  # on master always run, with --force as before. The merge queue and manual
+  # runs get the full set. A hit means a run with byte-identical inputs
+  # passed; a test reading a file outside its turbo `inputs` is what the
+  # post-merge --force run is for.
+  #
+  # Skipping needs an explicit `false`. Any turbo error leaves the value empty
+  # and the job runs.
+  plan:
+    name: Plan
+    runs-on: ubuntu-latest
+    # No job here had a limit, so the default of six hours applied. One
+    # checkout hung for 31 minutes on master and still passed (run
+    # 43323368063); the longest healthy job of 150 runs took under 12. A
+    # checkout normally takes 10 to 40 s, so that step gets its own limit
+    # and a stall turns into a quick failure that can be re-run.
+    timeout-minutes: 10
+    outputs:
+      typecheck: ${{ steps.plan.outputs.typecheck }}
+      lint: ${{ steps.plan.outputs.lint }}
+      tests: ${{ steps.plan.outputs.tests }}
+      builds: ${{ steps.plan.outputs.builds }}
+      nlp: ${{ steps.plan.outputs.nlp }}
+      browser_agent: ${{ steps.plan.outputs.browser_agent }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+        with:
+          # HEAD^1 of the PR merge ref is the base tip, for the manifest diff.
+          fetch-depth: 2
+
+      # One job per package group, the two big suites sharded. All test tasks
+      # in one job ran concurrently on 4 vCPUs: run 37010012025 spent 12:37 in
+      # `turbo run test`, api (632 s) and web (626 s) fighting chat and canvas
+      # for the same cores, and jsdom tests hit the 5 s default (#4010). `rest`
+      # is every package not named here, so a new package lands in it without
+      # an edit. turbo hashes the pass-through `--shard`, so each shard caches
+      # alone.
+      #
+      # `mobile native` is the app's Jest lane (`test:native`, jest-expo): the
+      # screen and hook tests that need the real RN runtime. `test` there is
+      # only Vitest, so without this entry those suites never ran in CI and a
+      # stale one merged green (#4225).
+      #
+      # chat and `mobile native` share a job: 168 s and 100 s of tests each
+      # paid 70 s of setup and a runner slot of their own, and together they
+      # still finish before a web shard (299 s). A `run` entry names its turbo
+      # tasks itself and gets them one after the other, never side by side on
+      # the same cores; `install` is its pnpm filter. `{0}` stands for the
+      # package scope: GitHub drops a job output that contains the value of a
+      # secret, and with the scope spelled out the whole shard list was dropped
+      # ("Skip output 'tests' since it may contain secret", run 43880339136).
+      - name: Decide which jobs have work
+        id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+          BEFORE: ${{ github.event.before }}
+          SHARDS: >-
+            [
+              {"name": "api 1/3", "pkg": "api", "shard": "1/3"},
+              {"name": "api 2/3", "pkg": "api", "shard": "2/3"},
+              {"name": "api 3/3", "pkg": "api", "shard": "3/3"},
+              {"name": "web 1/2", "pkg": "web", "shard": "1/2"},
+              {"name": "web 2/2", "pkg": "web", "shard": "2/2"},
+              {
+                "name": "chat + mobile native",
+                "run": "{0}chat#test {0}mobile#test:native",
+                "install": "--filter={0}chat... --filter={0}mobile..."
+              },
+              {"name": "rest"}
+            ]
+          # Web builds `build:check`, not `build`: its output is a few hundred
+          # MB, most of it copied from public/, and Vercel rejects that upload
+          # with a 400, so the cache never held it and every PR rebuilt (#4824).
+          # `build:check` caches only the log. Cutting public/ out of the
+          # `build` outputs instead would let a cache hit restore a bundle
+          # without Pyodide or illustrations.
+          APPS: >-
+            [
+              {"app": "web", "task": "build:check"},
+              {"app": "api", "task": "build"},
+              {"app": "docs", "task": "build"}
+            ]
+        run: |
+          TURBO="npx --yes turbo@$(grep -m1 -oE '^  turbo@[0-9.]+' pnpm-lock.yaml | cut -d@ -f2)"
+
+          # Prints true/false: does any task of this run miss the cache?
+          needed() {
+            local dry
+            dry=$($TURBO run --dry=json "$@")
+            jq '[.tasks[] | select(.command != "<NONEXISTENT>" and .cache.status != "HIT")] | length > 0' <<< "$dry"
+          }
+
+          if [ "$EVENT" != pull_request ] && [ "$EVENT" != push ]; then
+            {
+              echo "typecheck=true"
+              echo "lint=true"
+              echo "tests=$(jq -c . <<< "$SHARDS")"
+              echo "builds=$(jq -c . <<< "$APPS")"
+            } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          # What this run changed. pull_request: HEAD is the merge ref, HEAD^1
+          # the base tip. push: the tip before the push, which a push of
+          # several commits leaves deeper than fetch-depth 2.
+          # A file, not a pipe: under pipefail an early `grep -q` exit kills
+          # git diff with SIGPIPE and the condition reads as false. An empty
+          # file means the diff is unknown.
+          if [ "$EVENT" = push ]; then
+            BASE=$BEFORE
+            git fetch --quiet --no-tags --depth=1 origin "$BASE" || BASE=
+          else
+            BASE=HEAD^1
+          fi
+          [ -n "$BASE" ] && git diff --name-only "$BASE" HEAD > "$RUNNER_TEMP/changed.txt" || : > "$RUNNER_TEMP/changed.txt"
+
+          # Prints true/false: did this run change a path matching the pattern?
+          # Prints nothing when the diff is unknown, and nothing means "run".
+          touched() {
+            [ -s "$RUNNER_TEMP/changed.txt" ] || return 0
+            if grep -qE "$1" "$RUNNER_TEMP/changed.txt"; then echo true; else echo false; fi
+          }
+
+          TYPECHECK=$(needed typecheck)
+          # The typecheck job also runs the two checks that read node_modules
+          # against the manifests. A manifest change has to reach them even
+          # when every typecheck task is a hit.
+          if [ "$(touched '(^|/)package\.json$|^pnpm-lock\.yaml$|^pnpm-workspace\.yaml$|^\.npmrc$|^scripts/check-(override-ranges|installed-lockfile-drift)\.mjs$')" != false ]; then
+            TYPECHECK=true
+          fi
+          LINT=$(needed lint)
+
+          TESTS='[]'
+          while read -r entry; do
+            pkg=$(jq -r '.pkg // empty' <<< "$entry")
+            shard=$(jq -r '.shard // empty' <<< "$entry")
+            if [ -n "$pkg" ]; then
+              filters=("--filter=@gruenerator/$pkg")
+            else
+              filters=(--filter=!@gruenerator/api --filter=!@gruenerator/web --filter=!@gruenerator/chat)
+            fi
+            args=(test "${filters[@]}")
+            [ -n "$shard" ] && args+=(-- "--shard=$shard")
+            targets=$(jq -r '.run // empty' <<< "$entry")
+            [ -n "$targets" ] && read -ra args <<< "${targets//'{0}'/@gruenerator/}"
+            # Forced on master, so there is nothing to ask the cache.
+            if [ "$EVENT" = push ]; then run=true; else run=$(needed "${args[@]}"); fi
+            echo "Tests ($(jq -r .name <<< "$entry")): needed=$run"
+            [ "$run" = false ] || TESTS=$(jq -c --argjson e "$entry" '. + [$e]' <<< "$TESTS")
+          done < <(jq -c '.[]' <<< "$SHARDS")
+
+          BUILDS='[]'
+          while read -r entry; do
+            app=$(jq -r .app <<< "$entry")
+            run=$(needed "$(jq -r .task <<< "$entry")" "--filter=@gruenerator/$app")
+            # cross-browser-smoke.yml builds the same bundle for these paths and
+            # stores the result under this task's hash, so a master push still
+            # finds a hit. Keep the pattern equal to that workflow's `paths`.
+            if [ "$app" = web ] && [ "$EVENT" = pull_request ] &&
+              [ "$(touched '^apps/web/|^packages/|^pnpm-lock\.yaml$|^\.github/workflows/cross-browser-smoke\.yml$')" = true ]; then
+              run=false
+            fi
+            # The API build is plain `tsc`; Typecheck runs the same config with
+            # --noEmit, so on a PR it reports the same errors.
+            if [ "$app" = api ] && [ "$EVENT" = pull_request ]; then
+              run=false
+            fi
+            echo "Build $app: needed=$run"
+            [ "$run" = false ] || BUILDS=$(jq -c --argjson e "$entry" '. + [$e]' <<< "$BUILDS")
+          done < <(jq -c '.[]' <<< "$APPS")
+
+          # The two Python services sit outside the pnpm workspace, so turbo
+          # cannot answer for them. Their inputs are their own directory and
+          # this file. Only pull_request asks: they ran on every run for 3 to
+          # 5 s of pytest behind a minute of queue and setup, and master keeps
+          # them as the net for anything this path list misses.
+          NLP=true
+          BROWSER_AGENT=true
+          if [ "$EVENT" = pull_request ]; then
+            NLP=$(touched '^services/nlp/|^\.github/workflows/ci\.yml$')
+            BROWSER_AGENT=$(touched '^services/browser-agent/|^\.github/workflows/ci\.yml$')
+          fi
+
+          echo "Typecheck: needed=$TYPECHECK"
+          echo "ESLint: needed=$LINT"
+          echo "NLP Service: needed=$NLP"
+          echo "Browser Agent: needed=$BROWSER_AGENT"
+          {
+            echo "typecheck=$TYPECHECK"
+            echo "lint=$LINT"
+            echo "tests=$TESTS"
+            echo "builds=$BUILDS"
+            echo "nlp=$NLP"
+            echo "browser_agent=$BROWSER_AGENT"
+          } >> "$GITHUB_OUTPUT"
+
+          {
+            echo "## Plan"
+            echo
+            echo "Jobs whose turbo tasks are all cache hits are skipped."
+            echo
+            echo "| Job | Runs |"
+            echo "|---|---|"
+            echo "| Typecheck | $TYPECHECK |"
+            echo "| ESLint | $LINT |"
+            echo "| Tests | $(jq -r 'map(.name) | join(", ") | if . == "" then "none" else . end' <<< "$TESTS") |"
+            echo "| Build | $(jq -r 'join(", ") | if . == "" then "none" else . end' <<< "$BUILDS") |"
+            echo "| NLP Service | $NLP |"
+            echo "| Browser Agent | $BROWSER_AGENT |"
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Bare-node guards: no pnpm store restore (27s), no install (20s). They cost
   # about a second each and are the cheapest possible signal, so they get their
   # own job and nothing waits on them — a failure here shows up red next to the
@@ -49,14 +292,30 @@ jobs:
   guards:
     name: Guards
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        timeout-minutes: 5
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '22'
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+
+      # Dependabot only alerts on what GitHub's advisory graph maps onto the
+      # lockfile. `pnpm audit` reads the same lockfile against the registry's
+      # advisory database and found brace-expansion 1.x (high) that Dependabot
+      # never flagged (#3185). Production dependencies only, fails on high or
+      # critical, needs no install. Advisories without a usable patch are
+      # listed in package.json `pnpm.auditConfig.ignoreGhsas`; each one has a
+      # dismissed Dependabot alert carrying the reason and a re-check date
+      # (docs/CLAUDE-deps.md › B2/B3).
+      - name: pnpm audit (production deps, high or worse)
+        run: pnpm audit --prod --audit-level high
 
       - name: Singleton dependency versions
         run: node scripts/check-singleton-versions.mjs
@@ -83,24 +342,38 @@ jobs:
       - name: Tour anchors in sync
         run: node scripts/check-tour-anchors.mjs
 
+      # A portalled popup on shadcn's default z-50 lands below the sidebars
+      # (z-[1001]/z-[1005]) and below any open dialog (z-[1010]). It stays
+      # visible but unclickable, which reads as a dead control, not a z-index
+      # bug. Pin every portalled surface to the modal/popup/tooltip scale.
+      - name: Overlay z-index layers
+        run: node scripts/check-overlay-layers.mjs
+
+      # `(?<=…)`/`(?<!…)` need Safari 16.4; apps/web builds for safari15. WebKit
+      # below that throws `Invalid regular expression: invalid group specifier
+      # name` at the pattern and unmounts the React subtree around it. Neither
+      # tsc, ESLint, esbuild nor vitest (V8) sees it — GlitchTip issue 561.
+      - name: No regex lookbehind in browser code
+        run: node scripts/check-browser-lookbehind.mjs
+
       # A swallowed error in the chat stack is invisible: the turn looks
       # successful and the artefact/answer is silently missing. Ratchet against
       # a baseline — the count may fall, never rise.
       - name: No new silent error swallows
         run: node scripts/check-silent-swallows.mjs
 
+      # Only grey-400/500 switch with the colour mode; every other grey step and
+      # the dark greens are fixed colours that fail in one mode (WCAG 1.4.3).
+      # Ratchet per file against a baseline (#6268); the measurement itself is
+      # the axe lane in a11y.yml.
+      - name: No new text colour without a counterpart for the other mode
+        run: node scripts/check-text-contrast.mjs
+
       # This repo is public. Party-internal content (skill prompt bodies, corpus
       # dumps) must stay out of it — and .gitignore alone does not do that for
       # files git already tracks. A push here is irreversible in practice.
       - name: No internal content exposed
         run: node scripts/check-internal-content.mjs
-
-      # `**/*.vitest.ts` is excluded from apps/api/tsconfig.json, so a
-      # `Record<SomeUnion, X>` written in a test is decoration — tsc never
-      # checks it. Such a map has to live in production code or be looped over
-      # the enum at runtime.
-      - name: No unenforced exhaustive maps in tests
-        run: node scripts/check-unenforced-exhaustive-maps.mjs
 
       # Decision-point ids in DECISION_POINTS (apps/api/utils/decisionJournal.ts)
       # land in committed decision-map snapshots, which makes them F1 —
@@ -117,19 +390,45 @@ jobs:
       - name: No orphaned test files
         run: node scripts/check-orphan-tests.mjs
 
-      # A package copied by a Dockerfile but missing from that image's
-      # paths-filter means a change to it builds nothing: the workflow runs
-      # (`packages/**` is in the trigger), every job is skipped, and the merged
-      # change never ships. Nothing turns red — so this does.
+      # The Claude Review gate decides from tool output whether a changed file
+      # was really read. Its rules are easy to loosen by accident; these cases
+      # pin both directions (#4854).
+      - name: Claude Review read gate
+        run: node --test .github/scripts/review-read-gate.test.mjs
+
+      - name: axe lane trigger
+        run: node --test .github/scripts/a11y-scope.test.mjs
+
+      # A file copied by a Dockerfile but missing from that image's
+      # paths-filter means a change to it builds nothing: the workflow runs,
+      # every job is skipped, and the merged change never ships. Nothing turns
+      # red — so this does. Also checks the push/pull_request triggers against
+      # the filters, the second layer that can drift the same way (#3389).
       - name: Image build filters cover their Dockerfiles
         run: node scripts/check-image-build-filters.mjs
 
+      # An image shipping a package's dist must ship the dist of every
+      # workspace package it loads at runtime; otherwise it builds green and
+      # dies on boot with ERR_MODULE_NOT_FOUND (hocuspocus, 30.10.2026).
+      - name: Images ship their runtime workspace deps
+        run: node scripts/check-image-runtime-deps.mjs
+
+      # The routing table is generated; the privacy notice's list of
+      # sub-processors is hand-kept. Cortecs wrote most answers for a month
+      # without being named there (#3517).
+      - name: Privacy notice names every model host
+        run: node scripts/check-privacy-subprocessors.mjs
+
   typecheck:
     name: Typecheck
+    needs: plan
+    if: needs.plan.outputs.typecheck != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        timeout-minutes: 5
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -153,15 +452,32 @@ jobs:
       - name: Overrides erfuellen die deklarierten Bereiche
         run: node scripts/check-override-ranges.mjs
 
+      # Alle anderen Dependency-Checks vergleichen Deklarationen miteinander;
+      # keiner sieht den installierten Baum. `node-linker=hoisted` legt EINEN
+      # flachen Baum an, den sich die Worktrees teilen — ein Install aus einem
+      # fremden Branch schreibt dessen Versionen hinein, und `pnpm install`
+      # meldet danach "Already up to date" (Workspace-State-Cache), auch mit
+      # --force. Sichtbar wird der Bruch erst beim Laden eines Moduls
+      # (17.09.2026: @assistant-ui/core 0.3.18 statt 0.3.16 -> vier
+      # jsdom-Suiten an einem fehlenden assistant-cloud-Export).
+      - name: node_modules deckt sich mit dem Lockfile
+        run: node scripts/check-installed-lockfile-drift.mjs
+
       - name: TypeScript type check
-        run: pnpm typecheck
+        # Not `pnpm typecheck`: the script runs one package at a time to spare
+        # developer machines.
+        run: pnpm turbo run typecheck --concurrency=3
 
   lint:
     name: ESLint
+    needs: plan
+    if: needs.plan.outputs.lint != 'false'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        timeout-minutes: 5
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -176,14 +492,19 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts
 
       - name: ESLint
-        run: pnpm lint
+        # Not `pnpm lint`, same reason as in the typecheck job.
+        # Two at a time: web and api may take 6 GB each. When a shared package changes,
+        # turbo has no cache for either and the runner was killed (exit 137).
+        run: pnpm turbo run lint --concurrency=2
 
   format:
     name: Format & Generated
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        timeout-minutes: 5
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -205,7 +526,8 @@ jobs:
       # path-filtered — so a PR that does not touch documentation/ skips it and
       # can still merge stale. As an always-on required check these catch the
       # cross-branch drift that broke master repeatedly (docs index, UiLabel
-      # manifest, settings catalog).
+      # manifest, settings catalog). docs-build.yml's trigger relies on this
+      # step covering EVERY manifest generator — add new ones here.
       - name: Generated artifacts in sync
         run: |
           pnpm --filter @gruenerator/documentation labels:check
@@ -217,18 +539,71 @@ jobs:
           # deliberately non-blocking in docs-capabilities.yml) — it is the
           # staleness check, which existed in package.json but had no caller.
           pnpm --filter @gruenerator/documentation capabilities:check
+          # The other manifests read from packages/ and apps/api too. Behind
+          # docs-build.yml's path filters they went stale with CI green
+          # whenever a filter named the wrong file (#5014) — ~1 s for all five.
+          pnpm --filter @gruenerator/documentation tools:check
+          pnpm --filter @gruenerator/documentation office:check
+          pnpm --filter @gruenerator/documentation agentura:check
+          pnpm --filter @gruenerator/documentation reference:check
+          pnpm --filter @gruenerator/documentation models:check
+          # Shell icons: per-icon GenIcon copies of what apps/web/src imports from
+          # config/shellIcons.generated, so the entry never pulls a whole react-icons
+          # pack (#5891). Needs react-icons from the install above.
+          node scripts/generate-shell-icons.mjs --check
 
   # No `needs:` on test/build. Gating them behind the quality job bought
   # nothing — Actions minutes are free on a public repo, wall-clock is the
   # scarce resource, and the gate was costing it dearly: on run 30631684791 the
   # tests sat in the queue for 721s and Build web for 1260s, almost all of it
   # waiting for a job whose failure they do not depend on.
-  test:
-    name: Tests
+  #
+  # The shard list and why it looks like this: `SHARDS` in the plan job, which
+  # hands on only the shards that have work.
+  test-shard:
+    name: Tests (${{ matrix.name }})
+    needs: plan
+    if: needs.plan.outputs.tests != '[]'
     runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.tests) }}
+    # An empty database for `migrations.db.vitest.ts`: builds the schema from
+    # zero the way a fresh instance does on first boot (#2895). A grown
+    # database never shows a migration that only works on top of another.
+    # Trust auth on a throwaway container: no password literals, which secret
+    # scanners (GitGuardian) would flag. Port 5433, not 5432: other suites
+    # fall back to localhost:5432/gruenerator when no DB is configured
+    # (authRegressions, deepAgentTurn) and would otherwise run against, and
+    # pre-fill, the database this test needs empty.
+    # Not 55432 either: that sits in Linux's ephemeral range (32768-60999), so
+    # the runner's own outbound connections could hold it and the service
+    # container failed to bind ("address already in use", #3754).
+    #
+    # The web shards and the chat + mobile native shard go without: no test
+    # there opens a database, and the container cost them 14 s each. Every
+    # other shard gets it, `rest` included, so a database test in a new
+    # package has one (services/hocuspocus/src/auth.db.vitest.ts landed in
+    # `rest` the day it was switched off there and failed on master, run
+    # 43885943669). An empty image is how a service is switched off.
+    services:
+      postgres:
+        image: ${{ matrix.pkg != 'web' && !matrix.run && 'postgres:17' || '' }}
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5433:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        timeout-minutes: 5
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -240,21 +615,171 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --frozen-lockfile ${{ matrix.install && format(matrix.install, '@gruenerator/') || matrix.pkg && format('--filter=@gruenerator/{0}...', matrix.pkg) || '' }}
 
+      # The app role owns its database but is no superuser. schema.sql creates
+      # its own extensions, which only works while they stay trusted ones.
+      # CREATEDB is for tests only: trashSchema.db.vitest.ts migrates a database
+      # of its own, because migrations.db.vitest.ts needs this one empty.
+      - name: Create the app role and its empty database
+        if: matrix.pkg != 'web' && !matrix.run
+        run: >-
+          psql postgresql://postgres@localhost:5433/postgres
+          -c "CREATE ROLE gruenerator LOGIN CREATEDB"
+          -c "CREATE DATABASE gruenerator OWNER gruenerator"
+
+      # Only pull_request trusts the cache. The merge queue and master run past
+      # it: a test reading a file its turbo `inputs` do not name (see the
+      # package turbo.json files) would otherwise stay green on a stale hit.
+      #
+      # `rest` runs about 20 test tasks, and turbo's default concurrency is 10
+      # on a 4-vCPU runner, each vitest with forks of its own. On a PR whose
+      # builds are cache hits, they all start at once (under `--force` the
+      # builds stagger them). Twice on #6019 the job then hit its 25 min limit
+      # without running a single post step, and GitHub kept no log (#6027).
+      # The cap keeps the runner responsive. The step limit sits below the job
+      # limit so a hang fails the step while the runner can still upload the
+      # per-task logs below, which name the task that hung.
       - name: Run tests
-        run: pnpm test
+        timeout-minutes: 20
+        run: >-
+          pnpm turbo run ${{ matrix.run && format(matrix.run, '@gruenerator/') || 'test' }}
+          ${{ matrix.run && '--concurrency=1' || matrix.pkg && format('--filter=@gruenerator/{0}', matrix.pkg) || '--filter=!@gruenerator/api --filter=!@gruenerator/web --filter=!@gruenerator/chat --concurrency=2' }}
+          ${{ github.event_name != 'pull_request' && '--force' || '' }}
+          ${{ matrix.shard && format('-- --shard={0}', matrix.shard) || '' }}
 
-  build:
-    name: Build ${{ matrix.app }}
+      - name: Upload turbo task logs
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: turbo-logs-${{ strategy.job-index }}
+          path: |
+            **/.turbo/turbo-*.log
+            !**/node_modules/**
+          retention-days: 7
+
+  # Stable check name for the matrix above (check names are F0). `skipped`
+  # counts only when the plan itself succeeded and found no shard with work.
+  test:
+    name: Tests
+    needs: [plan, test-shard]
+    if: always()
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        app: [web, api, docs, wordpress]
+    timeout-minutes: 5
+    steps:
+      - name: All test shards passed
+        run: >-
+          test "${{ needs.test-shard.result }}" = success ||
+          { test "${{ needs.plan.result }}" = success && test '${{ needs.plan.outputs.tests }}' = '[]'; }
+
+  # The NLP service is Python and sits outside the pnpm workspace, so `pnpm
+  # test` never sees it. Its scoring, filtering and blocklist logic feeds the
+  # `themes`/`persons`/`keywords` payloads in Qdrant,
+  # where a regression surfaces as quietly wrong facets rather than as an error.
+  #
+  # No pnpm, no node_modules. `de_core_news_sm` (~15 MB) instead of the
+  # production `de_core_news_lg` (~610 MB): the model tier checks pipeline
+  # wiring, not model quality, and every other test builds its spaCy Docs by
+  # hand and needs no model at all.
+  nlp:
+    name: NLP Service (Python)
+    needs: plan
+    if: needs.plan.outputs.nlp != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/nlp
     steps:
       - name: Checkout
         uses: actions/checkout@v7
+        timeout-minutes: 5
+
+      # The interpreter is named ONCE, in the Dockerfile's FROM lines, and read
+      # from there. A literal `python-version` here is a second source of truth
+      # that cannot go red: it kept testing 3.12 no matter what the image
+      # shipped, so a base-image bump was verified against the wrong
+      # interpreter (#3304).
+      - name: Read Python version from the Dockerfile
+        id: python-version
+        run: |
+          version=$(grep -m1 -oE '^FROM python:[0-9]+\.[0-9]+' Dockerfile | cut -d: -f2)
+          test -n "$version" || { echo "::error::no 'FROM python:<x.y>' line in services/nlp/Dockerfile"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ steps.python-version.outputs.version }}
+          cache: 'pip'
+          cache-dependency-path: services/nlp/requirements-dev.txt
+
+      # requirements-dev.txt is the pinned closure INCLUDING the [dev] extra
+      # (pytest, httpx); requirements.txt is the runtime-only closure the image
+      # installs. Both come from `uv pip compile pyproject.toml [--extra dev]`.
+      - name: Install dependencies
+        run: pip install -r requirements-dev.txt ".[dev]"
+
+      - name: Install spaCy model
+        run: python -m spacy download de_core_news_sm
+
+      - name: Run tests
+        run: pytest
+
+  # Like the NLP service, the browser agent is Python outside the pnpm
+  # workspace. The tests need neither internet nor Chromium: browser-use is
+  # driven through a fake agent factory and the egress proxy against a local
+  # stub resolver. The image itself is built by browser-agent-image.yml.
+  browser-agent:
+    name: Browser Agent (Python)
+    needs: plan
+    if: needs.plan.outputs.browser_agent != 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: services/browser-agent
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 5
+
+      # Same rule as for nlp: the interpreter is named once, in the Dockerfile.
+      - name: Read Python version from the Dockerfile
+        id: python-version
+        run: |
+          version=$(grep -m1 -oE '^FROM python:[0-9]+\.[0-9]+' Dockerfile | cut -d: -f2)
+          test -n "$version" || { echo "::error::no 'FROM python:<x.y>' line in services/browser-agent/Dockerfile"; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - name: Setup Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ steps.python-version.outputs.version }}
+          cache: 'pip'
+          cache-dependency-path: services/browser-agent/requirements-dev.txt
+
+      - name: Install dependencies
+        # --no-deps: see overrides.txt — the closure overrides exact browser-use pins.
+        run: pip install --no-deps -r requirements-dev.txt
+
+      - name: Run tests
+        run: pytest
+
+  build:
+    name: Build ${{ matrix.app }}
+    needs: plan
+    if: needs.plan.outputs.builds != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.plan.outputs.builds) }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        timeout-minutes: 5
 
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
@@ -269,4 +794,4 @@ jobs:
         run: pnpm install --frozen-lockfile --ignore-scripts --filter @gruenerator/${{ matrix.app }}...
 
       - name: Build ${{ matrix.app }}
-        run: pnpm turbo run build --filter=@gruenerator/${{ matrix.app }}
+        run: pnpm turbo run ${{ matrix.task }} --filter=@gruenerator/${{ matrix.app }}

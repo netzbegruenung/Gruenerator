@@ -9,14 +9,28 @@
  * flag.
  */
 
-import { useQuery } from '@tanstack/react-query';
-import { useMemo } from 'react';
+import {
+  driveBrowseResponseSchema,
+  driveProviderSchema,
+  googlePickerConfigResponseSchema,
+  type DriveProvider,
+  type SharepicVorlage,
+} from '@gruenerator/contracts';
+import { ApiError } from '@gruenerator/shared/api';
+import { MENTION_RECIPES_KEY } from '@gruenerator/shared/grueneratoren';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useEffect, useMemo } from 'react';
 
 import { createChatApiClient } from '../context/ChatContext';
+import { formatFileSize } from '../lib/fileUtils';
+import { pickGoogleFiles, type PickedGoogleFile } from '../lib/googlePicker';
+import { setHiddenAgentIdentifiers } from '../lib/hiddenAgentsState';
 import {
+  setHiddenSkillMentions,
   type Mentionable,
   type CustomAgentMentionable,
   type TextformMentionable,
+  type UserAgentMentionable,
 } from '../lib/mentionables';
 import {
   slugifyMention as slugify,
@@ -26,6 +40,7 @@ import {
   syncMcpServers,
   syncSheets,
   syncTextforms,
+  syncUserAgents,
   syncUserNotebooks,
   type BoardListItem,
   type DocListItem,
@@ -54,13 +69,51 @@ function useMentionableFetch(): MentionableFetch {
   );
 }
 
-export function useCustomAgentsQuery() {
+/**
+ * `mention-docs` and `mention-sheets` read the same `GET /api/docs` list and only
+ * differ in their filter, so both queries ride one request: `fetchQuery` joins a
+ * fetch that is already in flight (default `staleTime` 0 keeps later refetches,
+ * e.g. after a trash invalidation, fresh).
+ */
+function useSharedDocsListFetch(): MentionableFetch {
+  const get = useMentionableFetch();
+  const queryClient = useQueryClient();
+  return useMemo(
+    () =>
+      <T>(path: string) =>
+        path === '/api/docs'
+          ? (queryClient.fetchQuery({
+              queryKey: ['mention-docs-source'],
+              queryFn: () => get<T>(path),
+            }) as Promise<T>)
+          : get<T>(path),
+    [get, queryClient]
+  );
+}
+
+export function useCustomAgentsQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<CustomAgentMentionable[]>({
     queryKey: ['mention-custom-agents'],
     queryFn: () => syncCustomAgents(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
+  });
+}
+
+/**
+ * Grünerator-Agenten (`user_agents`): the user's own plus every agent shared
+ * into one of their groups, the latter carrying their group of origin.
+ */
+export function useUserAgentsQuery(enabled = true) {
+  const get = useMentionableFetch();
+  return useQuery<UserAgentMentionable[]>({
+    queryKey: ['mention-user-agents'],
+    queryFn: () => syncUserAgents(get),
+    staleTime: STALE_TIME,
+    retry: 1,
+    enabled,
   });
 }
 
@@ -69,53 +122,68 @@ export function useCustomAgentsQuery() {
  * Presets ride the existing system-skill mentions, so only custom forms surface
  * here. Anonymous users / no forms resolve to an empty list.
  */
-export function useTextformsQuery() {
+export function useTextformsQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<TextformMentionable[]>({
-    queryKey: ['mention-textforms'],
+    queryKey: MENTION_RECIPES_KEY,
     queryFn: () => syncTextforms(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
-export function useBoardsQuery() {
+export function useBoardsQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<BoardListItem[]>({
     queryKey: ['mention-boards'],
     queryFn: () => syncBoards(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
-export function useSheetsQuery() {
-  const get = useMentionableFetch();
+export function useSheetsQuery(enabled = true) {
+  const get = useSharedDocsListFetch();
   return useQuery<DocListItem[]>({
     queryKey: ['mention-sheets'],
     queryFn: () => syncSheets(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
-export function useDocsQuery() {
-  const get = useMentionableFetch();
+export function useDocsQuery(enabled = true) {
+  const get = useSharedDocsListFetch();
   return useQuery<DocListItem[]>({
     queryKey: ['mention-docs'],
     queryFn: () => syncDocs(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
-export function useUserNotebooksQuery() {
-  const get = useMentionableFetch();
+export function useUserNotebooksQuery(enabled = true) {
+  const fetchViaHost = useChatConfigStore((s) => s.fetchUserNotebooks);
+  const plainGet = useMentionableFetch();
+  // With a host-supplied list the endpoint is read through the host's cache; the
+  // sync layer keeps its 401 → empty handling and registry feed unchanged.
+  const get = useMemo<MentionableFetch>(
+    () =>
+      fetchViaHost
+        ? <T>() => fetchViaHost().then((collections) => ({ collections }) as T)
+        : plainGet,
+    [fetchViaHost, plainGet]
+  );
   return useQuery<UserNotebookListItem[]>({
     queryKey: ['mention-user-notebooks'],
-    queryFn: () => syncUserNotebooks(get),
+    queryFn: () => syncUserNotebooks(get, plainGet),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
@@ -124,13 +192,22 @@ export function useUserNotebooksQuery() {
  * @brevo, …). Only enabled servers become mentions; anonymous users / no
  * servers resolve to an empty list.
  */
-export function useMcpServersQuery() {
+/**
+ * Query key of the @mention server list. Exported so the connector settings can
+ * invalidate it after adding, removing or switching a server: the settings are a
+ * dialog over the chat, so the composer stays mounted and would otherwise keep
+ * the old list until it remounts after `STALE_TIME`.
+ */
+export const MCP_SERVER_MENTIONS_QUERY_KEY = ['mention-mcp-servers'] as const;
+
+export function useMcpServersQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<McpServerListItem[]>({
-    queryKey: ['mention-mcp-servers'],
+    queryKey: MCP_SERVER_MENTIONS_QUERY_KEY,
     queryFn: () => syncMcpServers(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
@@ -228,12 +305,18 @@ export interface ChatConnectFile {
   name: string;
   mimeType?: string;
   isDirectory?: boolean;
+  isSupported?: boolean;
   sizeFormatted?: string;
 }
 
+/** Providers with a folder view; the others (Jira, Confluence) have none. */
+export function isDriveProvider(provider: string): provider is DriveProvider {
+  return driveProviderSchema.safeParse(provider).success;
+}
+
 /**
- * The user's Nango connection status, filtered to connected providers. Used by
- * the @connect picker to render the provider list and an empty-state when the
+ * The user's Nango connection status, filtered to connected drives (the only
+ * providers with a folder view). Used by the @connect picker to render the provider list and an empty-state when the
  * user hasn't connected anything yet. Re-fetches on open (users connect/
  * disconnect via /profile between sessions).
  */
@@ -245,7 +328,7 @@ export function useConnectProvidersQuery(enabled = true) {
       const res = await apiClient.get<{ providers?: ChatConnectProvider[] }>(
         '/api/connections/status'
       );
-      return (res?.providers ?? []).filter((p) => p.connected);
+      return (res?.providers ?? []).filter((p) => p.connected && isDriveProvider(p.provider));
     },
     staleTime: 0,
     refetchOnMount: 'always',
@@ -255,164 +338,179 @@ export function useConnectProvidersQuery(enabled = true) {
 }
 
 /**
- * File/folder listing for a single connected provider. The /files endpoint
- * returns a provider-specific shape (Google `{files}`, Microsoft `{items}`,
- * Jira `{projects}`, Confluence `{spaces}`) — normalize each into a flat
- * ChatConnectFile[] so the picker stays provider-agnostic. Disabled until both
- * `provider` and `enabled` are truthy.
+ * Every connected Nango provider key, not just the drives — the document menu
+ * needs it for the Teams/Slack send targets. Fetched on open for the
+ * same reason as {@link useConnectProvidersQuery}.
+ */
+export function useConnectedProvidersQuery(enabled = true) {
+  const apiClient = useApiClient();
+  return useQuery<string[]>({
+    queryKey: ['connected-providers'],
+    queryFn: async () => {
+      const res = await apiClient.get<{ providers?: ChatConnectProvider[] }>(
+        '/api/connections/status'
+      );
+      return (res?.providers ?? []).filter((p) => p.connected).map((p) => p.provider);
+    },
+    staleTime: 0,
+    refetchOnMount: 'always',
+    enabled,
+    retry: 1,
+  });
+}
+
+/**
+ * One folder of a connected drive (OneDrive, Google Drive), already in one
+ * shape for both providers (`/api/connections/:provider/browse`). Jira and
+ * Confluence have no folder view. A 403 means the grant expired: the picker
+ * offers to reconnect instead of showing a generic error.
  */
 export function useConnectBrowseQuery(
   provider: string | null,
   folderId: string | null,
-  enabled = true
+  enabled = true,
+  /** Suche beim Anbieter (Postfächer). */
+  search: string | null = null
 ) {
   const apiClient = useApiClient();
   return useQuery<ChatConnectFile[]>({
-    queryKey: ['mention-connect-browse', provider, folderId],
+    queryKey: ['mention-connect-browse', provider, folderId, search],
     queryFn: async () => {
-      const qs = folderId ? `?folderId=${encodeURIComponent(folderId)}` : '';
-      const res = await apiClient.get<{
-        files?: Array<{ id: string; name: string; mimeType?: string }>;
-        items?: Array<{
-          id: string;
-          name: string;
-          size?: number;
-          file?: unknown;
-          folder?: unknown;
-        }>;
-        projects?: Array<{ id: string; key: string; name: string }>;
-        spaces?: Array<{ id: string; key: string; name: string }>;
-      }>(`/api/connections/${provider}/files${qs}`);
-
-      if (Array.isArray(res?.files)) {
-        return res.files.map((f) => ({
-          id: f.id,
-          name: f.name,
-          ...(f.mimeType ? { mimeType: f.mimeType } : {}),
-          isDirectory: f.mimeType === 'application/vnd.google-apps.folder',
-        }));
-      }
-      if (Array.isArray(res?.items)) {
-        return res.items.map((i) => ({
-          id: i.id,
-          name: i.name,
-          isDirectory: !!i.folder,
-        }));
-      }
-      if (Array.isArray(res?.projects)) {
-        return res.projects.map((p) => ({ id: p.key, name: p.name }));
-      }
-      if (Array.isArray(res?.spaces)) {
-        return res.spaces.map((s) => ({ id: s.id, name: s.name }));
-      }
-      return [];
+      const params = new URLSearchParams();
+      if (folderId) params.set('folderId', folderId);
+      if (search) params.set('q', search);
+      const qs = params.size > 0 ? `?${params.toString()}` : '';
+      const res = driveBrowseResponseSchema.parse(
+        await apiClient.get<unknown>(`/api/connections/${provider}/browse${qs}`)
+      );
+      return res.entries.map((e) => ({
+        id: e.id,
+        name: e.name,
+        isDirectory: e.isFolder,
+        isSupported: e.isSupported,
+        ...(e.mimeType ? { mimeType: e.mimeType } : {}),
+        ...(e.size !== null ? { sizeFormatted: formatFileSize(e.size) } : {}),
+      }));
     },
-    enabled: !!provider && enabled,
+    enabled: !!provider && isDriveProvider(provider) && enabled,
     staleTime: 15_000,
-    retry: 1,
+    retry: (count, error) => !(error instanceof ApiError && error.status === 403) && count < 1,
   });
 }
 
-// ── @canva (direct Canva Connect API designs) ────────────────────────────────
-//
-// Unlike @connect/@wolke (Nango / Nextcloud), Canva is a direct OAuth
-// integration. The picker lists the user's designs live; selecting designs
-// inserts a markdown link per design into the composer.
-
-export interface ChatCanvaDesign {
-  id: string;
-  title: string;
-  viewUrl: string;
-  editUrl: string;
-  thumbnailUrl: string | null;
-  updatedAt: number | null;
+/**
+ * Opens the Google Picker with the user's own token. Google Drive runs under
+ * the `drive.file` scope: the app only sees files picked here, so Google has
+ * no folder listing in the cloud browser. Resolves to `[]` on cancel; a 403
+ * (`ApiError`) means the grant expired, a 404 that the picker key is missing.
+ */
+export function useOpenGooglePicker(): () => Promise<PickedGoogleFile[]> {
+  const apiClient = useApiClient();
+  return async () => {
+    const config = googlePickerConfigResponseSchema.parse(
+      await apiClient.get<unknown>('/api/connections/google/picker')
+    );
+    return pickGoogleFiles(config);
+  };
 }
 
+// ── @vorlage (Sharepic-Vorlagen catalogue) ───────────────────────────────────
+//
+// The @vorlage picker lists the Grünerator Sharepic-Vorlagen catalogue (already
+// filtered to the viewer's country by the server). The list is small and
+// rarely changes, so it is cached and filtered client-side.
+
 /**
- * The user's Canva designs. Disabled until the picker opens (`enabled`), and
- * re-fetched on open so newly created designs show up. Returns an empty list
- * (not an error) when the user hasn't connected Canva yet — the picker renders
- * an empty-state in that case.
+ * Catalogue for the @vorlage picker. Disabled until the picker opens
+ * (`enabled`); errors surface so the picker can show its error state.
  */
-export function useCanvaDesignsQuery(query: string, enabled = true) {
+export function useSharepicVorlagenQuery(enabled = true) {
   const apiClient = useApiClient();
-  return useQuery<{ designs: ChatCanvaDesign[]; connected: boolean }>({
-    queryKey: ['mention-canva-designs', query],
+  return useQuery<SharepicVorlage[]>({
+    queryKey: ['mention-sharepic-vorlagen'],
     queryFn: async () => {
-      try {
-        const qs = query ? `?query=${encodeURIComponent(query)}` : '';
-        const res = await apiClient.get<{ designs?: ChatCanvaDesign[]; error?: string }>(
-          `/api/canva/designs${qs}`
-        );
-        return { designs: Array.isArray(res?.designs) ? res.designs : [], connected: true };
-      } catch {
-        // 404 (not connected) or any failure → treat as "not connected" so the
-        // picker shows the connect-first empty-state instead of an error.
-        return { designs: [], connected: false };
-      }
+      const res = await apiClient.get<{ vorlagen?: SharepicVorlage[] }>('/api/sharepic-vorlagen');
+      return Array.isArray(res?.vorlagen) ? res.vorlagen : [];
     },
-    staleTime: 0,
-    refetchOnMount: 'always',
+    staleTime: 5 * 60 * 1000,
     enabled,
     retry: 1,
   });
 }
 
-// ── @vorlagen (semantic template search) ─────────────────────────────────────
+// ── Admin-curated Rezepte visibility ──────────────────────────────────────────
 //
-// The @vorlagen picker semantically searches the user's published Vorlagen via
-// the backend vector index. Each query embeds the search term and returns the
-// best matches; selecting templates inserts a markdown link per template.
-
-export interface ChatVorlageTemplate {
-  id: string;
-  title: string;
-  description: string | null;
-  thumbnail_url: string | null;
-  external_url: string | null;
-  score: number;
-}
+// `mention`s an admin hid from discovery on this deployment
+// (admin_hidden_skills). Discovery-only: resolveSkillMention stays
+// unfiltered, so an existing @mention/link keeps resolving. Long staleTime
+// and an empty-array default — visibility rarely changes and a stale/failed
+// fetch must degrade to "show everything", never the reverse.
+//
+// Also mirrors the result into the module-level `setHiddenSkillMentions`
+// (mentionables.ts), same pattern as `setMentionInstance`: the picker's
+// synchronous filter functions (getAgentMentionables) can't read a query
+// result directly, so the hook pushes it into shared module state as a side
+// effect. Components that render a live catalog (Agentura, SkillLibraryModal,
+// PlusMenu) read the returned array directly instead.
 
 /**
- * Semantic search over published Vorlagen for the @vorlagen picker. Disabled
- * until the picker opens (`enabled`); re-fetched per query term. Returns an
- * empty list (not an error) on any failure so the picker renders an empty-state.
+ * Dasselbe für Agenten. Eigener Endpunkt statt eines gemeinsamen, weil die
+ * beiden Listen verschiedene Schlüssel tragen (Rezept-`mention` gegen
+ * Agenten-`identifier`) und getrennt ungültig werden.
+ *
+ * Fällt der Abruf aus, bleibt die Liste leer und alles sichtbar — ein
+ * Netzwerkfehler darf den Katalog nicht leeren.
  */
-export function useVorlagenSearchQuery(query: string, enabled = true) {
+export function useHiddenAgentIdentifiers(enabled = true): readonly string[] {
   const apiClient = useApiClient();
-  return useQuery<{ vorlagen: ChatVorlageTemplate[] }>({
-    queryKey: ['mention-vorlagen-search', query],
-    queryFn: async () => {
-      try {
-        const qs = query ? `?query=${encodeURIComponent(query)}` : '';
-        const res = await apiClient.get<{ vorlagen?: ChatVorlageTemplate[] }>(
-          `/api/vorlagen/search${qs}`
-        );
-        return { vorlagen: Array.isArray(res?.vorlagen) ? res.vorlagen : [] };
-      } catch {
-        return { vorlagen: [] };
-      }
-    },
-    staleTime: 0,
-    refetchOnMount: 'always',
-    enabled,
+  const { data } = useQuery<{ hiddenIdentifiers: string[] }>({
+    queryKey: ['admin-hidden-agents'],
+    queryFn: () => apiClient.get<{ hiddenIdentifiers: string[] }>('/api/agents/visibility'),
+    staleTime: 5 * 60_000,
     retry: 1,
+    enabled,
   });
+  const hiddenIdentifiers = data?.hiddenIdentifiers ?? [];
+  useEffect(() => {
+    setHiddenAgentIdentifiers(hiddenIdentifiers);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- array identity changes every fetch; join() is the stable dependency
+  }, [hiddenIdentifiers.join(',')]);
+  return hiddenIdentifiers;
+}
+
+export function useHiddenSkillMentions(enabled = true): readonly string[] {
+  const apiClient = useApiClient();
+  const { data } = useQuery<{ hiddenMentions: string[] }>({
+    queryKey: ['admin-hidden-skills'],
+    queryFn: () => apiClient.get<{ hiddenMentions: string[] }>('/api/skills/visibility'),
+    staleTime: 5 * 60_000,
+    retry: 1,
+    enabled,
+  });
+  const hiddenMentions = data?.hiddenMentions ?? [];
+  useEffect(() => {
+    setHiddenSkillMentions(hiddenMentions);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- array identity changes every fetch; join() is the stable dependency
+  }, [hiddenMentions.join(',')]);
+  return hiddenMentions;
 }
 
 /**
  * Convenience hook that triggers all dynamic-mentionable queries — call from
  * the chat composer so dynamic mentionables are warm by the time @-popovers
- * open.
+ * open. All of it is account data, so a public surface passes `false` (#6839).
  */
-export function useMentionablesQuery(): void {
-  useCustomAgentsQuery();
-  useTextformsQuery();
-  useBoardsQuery();
-  useDocsQuery();
-  useSheetsQuery();
-  useUserNotebooksQuery();
-  useMcpServersQuery();
+export function useMentionablesQuery(enabled = true): void {
+  useCustomAgentsQuery(enabled);
+  useUserAgentsQuery(enabled);
+  useTextformsQuery(enabled);
+  useBoardsQuery(enabled);
+  useDocsQuery(enabled);
+  useSheetsQuery(enabled);
+  useUserNotebooksQuery(enabled);
+  useMcpServersQuery(enabled);
+  useHiddenSkillMentions(enabled);
+  useHiddenAgentIdentifiers(enabled);
 }
 
 /**

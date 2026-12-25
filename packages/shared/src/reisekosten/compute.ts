@@ -13,7 +13,7 @@ import {
   type VerpflegungTag,
 } from '@gruenerator/contracts';
 
-import { getRate, type RateConfig } from './rateConfig.js';
+import { rateFor, type RateConfig } from './rateConfig.js';
 
 export function round2(n: number): number {
   return Math.round((n + Number.EPSILON) * 100) / 100;
@@ -51,9 +51,9 @@ function dateRange(startKey: string, endKey: string): string[] {
 function computeKfz(kfz: Kfz | null, rate: RateConfig): number {
   if (!kfz) return 0;
   const satz = kfz.fahrzeug === 'motorrad' ? rate.kmSatzMotorrad : rate.kmSatzPkw;
-  // Above the km cap only the DB-Flexpreis is reimbursable (rule 1.3 / e).
-  if (kfz.km > rate.kmObergrenze) return round2(kfz.dbFlexpreis ?? 0);
-  return round2(kfz.km * satz);
+  // Form 1.7.2025, 1.3: up to kmObergrenze km; the Mehr-km only with a Vorstandsbeschluss.
+  const km = kfz.vorstandsbeschluss ? kfz.km : Math.min(kfz.km, rate.kmObergrenze);
+  return round2(km * satz);
 }
 
 function computeFahrtkosten(fahrt: Fahrt, rate: RateConfig): ComputeResult['fahrtkosten'] {
@@ -146,7 +146,7 @@ function computeUebernachtung(u: Uebernachtung | null, rate: RateConfig): number
 }
 
 export function computeReisekosten(state: ReisekostenState): ComputeResult {
-  const rate = getRate(state.rateKey);
+  const rate = rateFor(state);
   const fahrtkosten = computeFahrtkosten(state.fahrt, rate);
 
   const tage = computeVerpflegungDays(

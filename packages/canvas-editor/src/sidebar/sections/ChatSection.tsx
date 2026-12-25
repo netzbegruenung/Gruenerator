@@ -1,7 +1,13 @@
-import { useCanvasEditorServices } from '../../CanvasEditorProvider';
-import { SIDEBAR_HINT } from '../sidebarStyles';
+import { useCanvasEditorServices } from '@ggraphic/editor/host-react';
+import {
+  useAnnounce,
+  type CanvasAiEditBridge,
+  type CanvasSpecEditBridge,
+} from '@ggraphic/editor/shell';
+import { SIDEBAR_HINT } from '@ggraphic/editor/sidebar';
+import { useMemo } from 'react';
 
-import type { CanvasAiEditBridge } from '../../CanvasEditorProvider';
+import { filterAssetOptionsForLocale } from '../../ai/assetCapability';
 
 export interface ChatSectionProps {
   /** Canvas template id (e.g. 'zitat', 'simple'). */
@@ -13,15 +19,54 @@ export interface ChatSectionProps {
   /** Bridge for canvas-AI edit operations. Present only when the template
    *  declares AI capabilities. */
   aiEdit?: CanvasAiEditBridge;
+  specEdit?: CanvasSpecEditBridge;
 }
+
+/** Der Chat setzt das Banner selbst; Screenreader erfahren hier, dass etwas geändert wurde. */
+export const AI_EDIT_APPLIED = 'KI-Änderung angewendet. Behalten oder verwerfen über das Banner.';
 
 export function ChatSection({
   canvasType,
   getSharepicText,
   captureCanvasImage,
   aiEdit,
+  specEdit,
 }: ChatSectionProps) {
-  const { ChatSectionContent } = useCanvasEditorServices();
+  const { ChatSectionContent, userLocale = 'de-DE' } = useCanvasEditorServices();
+  const announce = useAnnounce();
+  // Einmal je Stapel, nur wenn mindestens eine Operation griff.
+  const localeAiEdit = useMemo<CanvasAiEditBridge | undefined>(() => {
+    if (!aiEdit) return aiEdit;
+    const assets = aiEdit.capabilityList.assets;
+    return {
+      ...aiEdit,
+      capabilityList: assets
+        ? {
+            ...aiEdit.capabilityList,
+            assets: filterAssetOptionsForLocale(assets, userLocale),
+          }
+        : aiEdit.capabilityList,
+      applyOperations: (ops) => {
+        const results = aiEdit.applyOperations(ops);
+        if (results.some((result) => result.ok)) announce(AI_EDIT_APPLIED);
+        return results;
+      },
+    };
+  }, [aiEdit, userLocale, announce]);
+  const announcingSpecEdit = useMemo<CanvasSpecEditBridge | undefined>(
+    () =>
+      specEdit && {
+        ...specEdit,
+        replaceDeck: (ops) => {
+          const ids = specEdit.replaceDeck(ops);
+          if (ops.updates.length + ops.inserts.length + ops.removes.length > 0) {
+            announce(AI_EDIT_APPLIED);
+          }
+          return ids;
+        },
+      },
+    [specEdit, announce]
+  );
 
   if (!ChatSectionContent) {
     return (
@@ -32,12 +77,13 @@ export function ChatSection({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col" data-tour="canvas-chat">
+    <div className="flex h-full min-h-0 flex-col max-canvas-mobile:flex-1" data-tour="canvas-chat">
       <ChatSectionContent
         canvasType={canvasType}
-        getSharepicText={getSharepicText}
+        getCanvasText={getSharepicText}
         captureCanvasImage={captureCanvasImage}
-        aiEdit={aiEdit}
+        aiEdit={localeAiEdit}
+        specEdit={announcingSpecEdit}
       />
     </div>
   );

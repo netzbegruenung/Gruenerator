@@ -6,8 +6,10 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildConcisePromptGeneral,
   buildDraftPromptGeneral,
   buildDraftPromptGrundsatz,
+  buildFastModePrompt,
 } from '../../agents/langgraph/prompts.js';
 import { getMcpExposedCollections } from '../../config/systemCollectionsConfig.js';
 
@@ -16,7 +18,7 @@ import {
   buildCorpusMethodText,
   buildMethodDocument,
   buildNotebookMethodText,
-  buildNotizbuchPrompt,
+  buildNotebookPrompt,
   buildRecherchePrompt,
 } from './methodPrompts.js';
 
@@ -42,6 +44,13 @@ describe('answer surfaces in prompts.ts', () => {
     expect(mcp).not.toContain('Referenz-Map');
   });
 
+  it('asks for source links only where the app renders them', () => {
+    expect(buildDraftPromptGrundsatz().system).toContain('(quelle:N)');
+    expect(buildConcisePromptGeneral().system).toContain('(quelle:N)');
+    // An MCP client has no reader to resolve `quelle:N`; it writes `[n] Titel — URL`.
+    expect(buildDraftPromptGrundsatz('X', 'mcp').system).not.toContain('quelle:');
+  });
+
   it('keeps the substance of the protocol identical across surfaces', () => {
     const app = buildDraftPromptGrundsatz('X').system;
     const mcp = buildDraftPromptGrundsatz('X', 'mcp').system;
@@ -51,10 +60,40 @@ describe('answer surfaces in prompts.ts', () => {
       '- Setze [n] NACH dem Satzzeichen (Punkt, Komma): "...Aussage.[1]" NICHT "...Aussage[1]."',
       '- Bei Widersprüchen in Quellen: Benenne sie transparent',
       '- Gendere Personenbezeichnungen mit Genderstern (z.B. Bürger*innen, der*die Sprecher*in)',
-      '- Strukturiere nach INHALTLICHEN Themen, nicht nach Dokumenten',
+      '- Strukturiere Überblicksfragen nach INHALTLICHEN Themen, nicht nach Dokumenten',
+      '## FORM NACH FRAGETYP (Vorrang vor Antwort-Struktur und Stil-Regeln):',
     ]) {
       expect(app).toContain(invariant);
       expect(mcp).toContain(invariant);
+    }
+  });
+
+  it('answers first and lets the question type pick the form (bgst-live-eval-2026-11-04)', () => {
+    const system = buildDraftPromptGrundsatz().system;
+    expect(system).not.toContain('kontextualisierenden Einleitung');
+    expect(system).toContain('Die Antwort steht im ersten Satz');
+    expect(system).toContain('Nenne JEDES einschlägige Dokument einzeln');
+    expect(system).toContain(
+      'Verschmilz unterschiedliche Aussagen verschiedener Quellen nicht zu einer'
+    );
+    expect(system).toContain('nicht dieselbe Zitatgruppe an jeden Satz');
+    expect(system.indexOf('## FORM NACH FRAGETYP')).toBeLessThan(
+      system.indexOf('## ANTWORT-STRUKTUR:')
+    );
+  });
+
+  it('lets a form requested in the question override the default structure', () => {
+    // Measured on bayern-system: without this block the dossier won over
+    // "drei Stichpunkte", "Tabelle" and "Instagram-Post" (6/16 → 16/16).
+    for (const system of [
+      buildDraftPromptGrundsatz().system,
+      buildDraftPromptGrundsatz('X', 'mcp').system,
+      buildConcisePromptGeneral().system,
+      buildFastModePrompt().system,
+    ]) {
+      const precedence = system.indexOf('## ANTWORTFORM:');
+      expect(precedence).toBeGreaterThan(-1);
+      expect(precedence).toBeLessThan(system.search(/## ANTWORT-(STRUKTUR|REGELN):/));
     }
   });
 });
@@ -68,16 +107,31 @@ describe('method texts', () => {
   });
 
   it('derives the notebook method from the general draft prompt', () => {
-    const text = buildNotebookMethodText('Mein Notizbuch');
-    expect(text.startsWith(buildDraftPromptGeneral('Mein Notizbuch', 'mcp').system)).toBe(true);
+    const text = buildNotebookMethodText('Mein Notebook');
+    expect(text.startsWith(buildDraftPromptGeneral('Mein Notebook', 'mcp').system)).toBe(true);
     expect(text).toContain('action="list"');
     expect(text).toContain('action="search"');
+  });
+
+  it('walks the notebook method from list over search, read and cite to the locators', () => {
+    const text = buildNotebookMethodText('Mein Notebook');
+    const order = [
+      '`notebooks` mit `action="list"`',
+      '`gruenerator_search` mit `notebookIds`',
+      '`action="read"`',
+      '`action="cite"`',
+      'Fundstelle belegen',
+    ];
+    const positions = order.map((needle) => text.indexOf(needle));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
+    expect(text).not.toContain('Rerank');
   });
 
   it('tells the client that synthesis is its own job, with the one exception', () => {
     const doc = buildMethodDocument();
     expect(doc).toContain('liefert Belege, keine fertigen Texte');
-    expect(doc).toContain('`notebooks` mit `action="search"` synthetisiert serverseitig');
+    expect(doc).toContain('`notebooks` mit `action="search"` und `answer=true`');
     expect(doc).toContain('gruenerator://sammlungen');
   });
 
@@ -123,7 +177,7 @@ describe('prompt exchanges', () => {
   });
 
   it('asks which notebook is meant when none was named', () => {
-    expect(buildNotizbuchPrompt('Frage')[0].content.text).toContain('Frage die Person');
-    expect(buildNotizbuchPrompt('Frage', 'Verkehr')[0].content.text).toContain('„Verkehr"');
+    expect(buildNotebookPrompt('Frage')[0].content.text).toContain('Frage die Person');
+    expect(buildNotebookPrompt('Frage', 'Verkehr')[0].content.text).toContain('„Verkehr"');
   });
 });

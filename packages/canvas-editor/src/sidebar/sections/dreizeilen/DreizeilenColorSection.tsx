@@ -1,18 +1,17 @@
-import { FaCheck } from 'react-icons/fa';
-
-import { SidebarHint } from '../../components/SidebarHint';
+import { useMessages } from '@ggraphic/editor/i18n';
+import { cn } from '@ggraphic/editor/internal/utils/cn';
 import {
+  SidebarHint,
   CARD_CHECK,
   CARD_GRID,
   CARD_LABEL,
   SELECTABLE_CARD_ACTIVE,
   SELECTABLE_CARD_WITH_LABEL,
   SIDEBAR_SECTION,
-} from '../../sidebarStyles';
+} from '@ggraphic/editor/sidebar';
+import { FaCheck } from 'react-icons/fa';
 
 import type { ColorScheme } from '../../../utils/dreizeilenLayout';
-
-import { cn } from '../../../utils/cn';
 
 export interface DreizeilenColorSectionProps {
   colorSchemes: ColorScheme[];
@@ -25,6 +24,7 @@ export function DreizeilenColorSection({
   activeSchemeId,
   onSchemeChange,
 }: DreizeilenColorSectionProps) {
+  const t = useMessages();
   return (
     <div className={cn(SIDEBAR_SECTION, 'w-full')}>
       <div className={CARD_GRID}>
@@ -61,11 +61,7 @@ export function DreizeilenColorSection({
           );
         })}
       </div>
-      <SidebarHint>
-        Wähle ein Farbschema, das die Lesbarkeit deiner Balken optimiert. Die Vorschau zeigt dir,
-        wie die drei Balken eingefärbt werden. Achte auf guten Kontrast zwischen Balkenfarbe und
-        Text.
-      </SidebarHint>
+      <SidebarHint>{t.sidebar.bars.colorHint}</SidebarHint>
     </div>
   );
 }

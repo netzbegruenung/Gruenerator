@@ -2,7 +2,9 @@ import {
   getPresentationBrandTheme,
   PRESENTATION_FONT_SIZE_SCALE,
   type Slide,
+  supportsTextAlign,
 } from '@gruenerator/contracts';
+import { type Editor } from '@tiptap/react';
 import { type ComponentProps, type CSSProperties } from 'react';
 import Markdown from 'react-markdown';
 import rehypeKatex from 'rehype-katex';
@@ -40,6 +42,8 @@ export interface SlideSurfaceProps {
    * edit in place.
    */
   onRequestEdit?: (field: 'title' | 'body') => void;
+  /** Hands the live body editor up so the chrome can host the insert toolbar. */
+  onBodyEditor?: (editor: Editor | null) => void;
 }
 
 const LAYOUT_CLASS: Record<Slide['layout'], string> = {
@@ -113,6 +117,7 @@ export function SlideSurface({
   onChange,
   presenting,
   onRequestEdit,
+  onBodyEditor,
 }: SlideSurfaceProps) {
   const touchEdit = !!editable && !!onRequestEdit;
   const inlineEdit = !!editable && !touchEdit;
@@ -123,14 +128,21 @@ export function SlideSurface({
   const fragmentClass = presenting && slide.fragments ? 'fragment' : undefined;
   const { style: bgStyle, dark } = resolveBackground(slide, deckAccent);
 
-  const mdComponents: ComponentProps<typeof Markdown>['components'] = presenting
-    ? {
-        ...(fragmentClass
-          ? { li: ({ children }) => <li className={fragmentClass}>{children}</li> }
-          : {}),
-        img: ({ node: _node, ...props }) => <img {...props} data-preview-image="" />,
-      }
-    : undefined;
+  // `th` always carries a scope: a markdown table renders header cells with no
+  // column/row relation of their own, which leaves a screen reader announcing
+  // bare values. Applied outside present mode too — the read-only viewer and
+  // the print/PDF path render through here as well.
+  const mdComponents: ComponentProps<typeof Markdown>['components'] = {
+    th: ({ node: _node, ...props }) => <th scope="col" {...props} />,
+    ...(presenting
+      ? {
+          ...(fragmentClass
+            ? { li: ({ children }) => <li className={fragmentClass}>{children}</li> }
+            : {}),
+          img: ({ node: _node, ...props }) => <img {...props} data-preview-image="" />,
+        }
+      : {}),
+  };
 
   const isCode = slide.layout === 'code';
   const isTitle = slide.layout === 'title';
@@ -145,6 +157,10 @@ export function SlideSurface({
   );
   const fontScale = presetScale ?? autoScale;
 
+  // Explicit alignment only; without it the variant CSS sets the default.
+  const alignClass =
+    slide.textAlign && supportsTextAlign(slide.layout) ? ` text-align-${slide.textAlign}` : '';
+
   // Variant 1 (Geteilt) puts the accent side panel bottom-right where the logo
   // sits, so the logo needs its on-dark variant even on a light surface.
   const logoOnDark = dark || (isTitle && variant === 1);
@@ -152,7 +168,7 @@ export function SlideSurface({
   return (
     <div
       ref={surfaceRef}
-      className={`gruene-slide ${layoutClass} variant-${variant}${dark ? ' is-dark' : ''}${
+      className={`gruene-slide ${layoutClass} variant-${variant}${alignClass}${dark ? ' is-dark' : ''}${
         theme.brand === 'de-AT' ? ' brand-at' : ''
       }`}
       style={
@@ -243,7 +259,7 @@ export function SlideSurface({
           </pre>
         )
       ) : inlineEdit && ydoc ? (
-        <SlideBodyEditor key={slide.id} ydoc={ydoc} slideId={slide.id} />
+        <SlideBodyEditor key={slide.id} ydoc={ydoc} slideId={slide.id} onEditor={onBodyEditor} />
       ) : inlineEdit ? (
         <textarea
           className="gruene-slide__input gruene-slide__body"

@@ -1,8 +1,8 @@
+import { EditorChatPanel } from '@gruenerator/chat';
 import {
-  useCollaboration,
+  CollabUnavailable,
   useCollaborators,
   useDelayedConnectionStatus,
-  useSyncGate,
   getAuthErrorMessage,
 } from '@gruenerator/collab';
 import { type Slide } from '@gruenerator/contracts';
@@ -28,20 +28,24 @@ import {
   FiShare2,
   FiSliders,
 } from 'react-icons/fi';
-import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
 import { CollaboratorAvatars } from '../../components/editor/CollaboratorAvatars';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
 import { useAuth } from '../../hooks/useAuth';
 import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
+import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { useNativeEditorBar } from '../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../stores/authStore';
+import { isDesktopApp, isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { GuestBadge, GUEST_ANIMALS } from '../docs/GuestBadge';
 import { getOrCreateGuestIdentity } from '../docs/guestIdentity';
+import { useDocSession } from '../docs/useDocSession';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
-import { PresentationExportMenu } from './PresentationExportMenu';
+import { PresentationExportMenu, usePresentationExport } from './PresentationExportMenu';
 import { PresentationsChatPanel } from './PresentationsChatPanel';
 
 const ShareModal = lazyWithRetry(() =>
@@ -56,11 +60,11 @@ const PresentMode = lazyWithRetry(() =>
 
 function PresentationsEditorContent() {
   const { id } = useParams<{ id: string }>();
-  const navigate = useNavigate();
+  const handleBack = useHostAwareBack('/workplace');
   const location = useLocation();
   const adapter = useDocsAdapter();
 
-  // Template picked at creation (SPA nav-state from DocsPage). Seeds the fresh
+  // Template picked at creation (SPA nav-state from useOfficeTemplates). Seeds the fresh
   // deck on first open; the `seeded` guard ignores it once the deck has slides,
   // so a reload (state gone) is a no-op.
   const seedSlides = (location.state as { presentationTemplate?: Slide[] } | null)
@@ -94,14 +98,9 @@ function PresentationsEditorContent() {
 
   useDocumentTitle(docData?.title);
 
-  const canEdit = useMemo(() => {
-    if (!docData) return false;
-    if (isGuest) return docData.share_permission !== 'viewer';
-    if (docData.created_by === user?.id) return true;
-    const perm = docData.permissions?.[user?.id ?? ''];
-    if (perm) return ['owner', 'editor'].includes(perm.level);
-    return docData.share_permission !== 'viewer';
-  }, [docData, isGuest, user]);
+  // Write access comes from the server, from the rule the collab connection
+  // enforces; a missing field reads as read-only (#4893).
+  const canEdit = docData?.can_edit === true;
 
   const queryClient = useQueryClient();
   const { mutateAsync: updateDocument } = useUpdateDocument();
@@ -129,6 +128,10 @@ function PresentationsEditorContent() {
   // reached with ?present=1 (the PDF export path adds &print-pdf).
   const autoPresent = searchParams.get('present') === '1';
   const printPdf = searchParams.has('print-pdf');
+  // Set by the chat panel's docked preview iframe (ArtifactPanel) — drops the
+  // topbar there, matching DocsEditorPage's `isInlineEmbed`. Distinct from
+  // `isEmbedded()` in utils/platform (the mobile WebView host, `embedded=1`).
+  const isInlineEmbed = searchParams.get('embedded') === 'true';
   const [presenting, setPresenting] = useState(autoPresent);
   const [scrollView, setScrollView] = useState(false);
   const [designPanelOpen, setDesignPanelOpen] = useState(false);
@@ -145,7 +148,7 @@ function PresentationsEditorContent() {
   }, [chatOpen, hasOpenedChat]);
 
   const collabConfig = useCollaborationConfig();
-  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError } = useCollaboration({
+  const session = useDocSession({
     documentId: isAuthResolved ? id || '' : '',
     user: isGuest
       ? null
@@ -157,13 +160,20 @@ function PresentationsEditorContent() {
     guestId: guestIdentity?.guestId,
     guestName: guestIdentity?.guestName,
   });
+  const { ydoc, provider, isConnected, isLocalLoaded, authError, syncGate } = session;
   const collaborators = useCollaborators(provider);
-  const editorReady = useSyncGate(provider, isSynced);
+  const editorReady = syncGate === 'ready';
   const connectionStatus = useDelayedConnectionStatus(isConnected, isLocalLoaded);
 
-  useTourAutostart('presentations', editorReady && !!editorApi && !isGuest && !presenting, () => {
-    void import('../tours/presentationsTour').then((m) => m.startPresentationsTour());
-  });
+  // Not embedded: the tour paints a full-viewport overlay with its own controls
+  // over a WebView the user cannot navigate away from.
+  useTourAutostart(
+    'presentations',
+    editorReady && !!editorApi && !isGuest && !presenting && !isEmbedded(),
+    () => {
+      void import('../tours/presentationsTour').then((m) => m.startPresentationsTour());
+    }
+  );
 
   useEffect(() => {
     if (!authError) return;
@@ -175,16 +185,60 @@ function PresentationsEditorContent() {
 
   const isEditable = canEdit && !authError;
 
+  const { exportPptx } = usePresentationExport({
+    documentId: id ?? '',
+    title: docData?.title,
+    isGuest,
+  });
+  // The app's native bar: the same actions as the bar below, as menu entries.
+  const nativeBar = useNativeEditorBar({
+    title: docData?.title ?? null,
+    canEdit: isEditable,
+    onRename: (title) => void handleTitleChange(title),
+    history: {
+      canUndo: !!editorApi,
+      canRedo: !!editorApi,
+      undo: () => editorApi?.undo(),
+      redo: () => editorApi?.redo(),
+    },
+    onShare: isGuest ? undefined : () => setShowShareModal(true),
+    actions: [
+      {
+        id: 'present',
+        label: 'Präsentieren',
+        run: () => {
+          setScrollView(false);
+          setPresenting(true);
+        },
+      },
+      {
+        id: 'read',
+        label: 'Lesemodus',
+        run: () => {
+          setScrollView(true);
+          setPresenting(true);
+        },
+      },
+      ...(isEditable
+        ? [{ id: 'design', label: 'Folie gestalten', run: () => setDesignPanelOpen((v) => !v) }]
+        : []),
+      ...(isGuest ? [] : [{ id: 'chat', label: 'Chat', run: () => setChatOpen((v) => !v) }]),
+      ...(exportPptx ? [{ id: 'export-pptx', label: 'Als PowerPoint', run: exportPptx }] : []),
+    ],
+  });
+
   if (docIsLoading || !isAuthResolved) {
     return (
       <div className="flex flex-col h-full">
-        <div className="flex items-center gap-sm px-md py-xs border-b border-grey-200 dark:border-grey-700">
-          <Skeleton className="h-5 w-48" />
-          <div className="ml-auto flex gap-xs">
-            <Skeleton className="h-8 w-8 rounded-md" />
-            <Skeleton className="h-8 w-8 rounded-md" />
+        {!nativeBar && (
+          <div className="flex items-center gap-sm px-md py-xs border-b border-grey-200 dark:border-grey-700">
+            <Skeleton className="h-5 w-48" />
+            <div className="ml-auto flex gap-xs">
+              <Skeleton className="h-8 w-8 rounded-md" />
+              <Skeleton className="h-8 w-8 rounded-md" />
+            </div>
           </div>
-        </div>
+        )}
         <div className="flex-1" />
       </div>
     );
@@ -214,7 +268,7 @@ function PresentationsEditorContent() {
         {isGuest && (
           <a
             href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-            className="text-secondary-600 underline"
+            className="text-secondary-600 dark:text-secondary-400 underline"
           >
             Anmelden
           </a>
@@ -231,7 +285,7 @@ function PresentationsEditorContent() {
         </span>
         <a
           href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-          className="text-secondary-600 underline"
+          className="text-secondary-600 dark:text-secondary-400 underline"
         >
           Anmelden
         </a>
@@ -241,122 +295,125 @@ function PresentationsEditorContent() {
 
   return (
     <div className="h-full flex flex-col relative">
-      <EditorTopBar
-        title={docData.title}
-        connectionStatus={connectionStatus}
-        onBack={isGuest ? undefined : () => navigate('/office')}
-        editable={isEditable}
-        onTitleChange={handleTitleChange}
-        overflowActions={
-          <>
-            {isEditable && editorApi && (
-              <>
+      {!isInlineEmbed && !nativeBar && (
+        <EditorTopBar
+          title={docData.title}
+          connectionStatus={connectionStatus}
+          onBack={isGuest || isDesktopApp() ? undefined : handleBack}
+          editable={isEditable}
+          onTitleChange={handleTitleChange}
+          overflowActions={
+            <>
+              {isEditable && editorApi && (
+                <>
+                  <button
+                    className="glass-btn"
+                    onClick={editorApi.undo}
+                    aria-label="Rückgängig"
+                    title="Rückgängig (Strg+Z)"
+                  >
+                    <FiCornerUpLeft />
+                  </button>
+                  <button
+                    className="glass-btn"
+                    onClick={editorApi.redo}
+                    aria-label="Wiederholen"
+                    title="Wiederholen (Strg+Umschalt+Z)"
+                  >
+                    <FiCornerUpRight />
+                  </button>
+                </>
+              )}
+              <button
+                className="glass-btn"
+                onClick={() => {
+                  setScrollView(true);
+                  setPresenting(true);
+                }}
+                aria-label="Lesemodus"
+                title="Lesemodus (scrollbare Ansicht)"
+              >
+                <FiBookOpen />
+              </button>
+              {!isGuest && (
                 <button
-                  className="glass-btn"
-                  onClick={editorApi.undo}
-                  aria-label="Rückgängig"
-                  title="Rückgängig (Strg+Z)"
+                  onClick={() => setShowShareModal(true)}
+                  aria-label="Teilen"
+                  title="Teilen"
+                  className="flex h-9 items-center gap-[7px] rounded-full border border-[#D4DDD7] dark:border-grey-600 bg-white dark:bg-grey-800 px-3.5 text-sm font-bold text-[#2F4238] dark:text-grey-200 hover:bg-[#F4F7F5] dark:hover:bg-grey-700"
                 >
-                  <FiCornerUpLeft />
+                  <FiShare2 size={14} />
+                  Teilen
                 </button>
+              )}
+              {/* In the overflow so the title keeps room on a phone. */}
+              {!isGuest && (
                 <button
-                  className="glass-btn"
-                  onClick={editorApi.redo}
-                  aria-label="Wiederholen"
-                  title="Wiederholen (Strg+Umschalt+Z)"
+                  className={`glass-btn ${chatOpen ? 'active' : ''}`}
+                  onClick={() => setChatOpen((v) => !v)}
+                  aria-label="Chat"
+                  title="Chat"
+                  data-tour="presentations-chat-toggle"
                 >
-                  <FiCornerUpRight />
+                  <FiMessageSquare />
                 </button>
-              </>
-            )}
-            <button
-              className="glass-btn"
-              onClick={() => {
-                setScrollView(true);
-                setPresenting(true);
-              }}
-              aria-label="Lesemodus"
-              title="Lesemodus (scrollbare Ansicht)"
-            >
-              <FiBookOpen />
-            </button>
-            {!isGuest && (
+              )}
+            </>
+          }
+          rightActions={
+            <>
+              {isGuest && guestIdentity && (
+                <GuestBadge
+                  guestName={guestIdentity.guestName}
+                  guestColor={guestIdentity.guestColor}
+                  guestIcon={GUEST_ANIMALS[guestIdentity.guestAnimalIndex].icon}
+                  loginUrl={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
+                />
+              )}
+              {!isGuest && !canEdit && (
+                <div className="flex items-center py-1 px-2.5 text-[0.75rem] rounded-full bg-grey-100/60 dark:bg-grey-800/40 text-grey-600 dark:text-grey-400 border border-grey-200/50 dark:border-grey-700/50">
+                  Lesezugriff
+                </div>
+              )}
+              <span className="max-sm:hidden">
+                <CollaboratorAvatars collaborators={collaborators} />
+              </span>
+              {id && (
+                <PresentationExportMenu documentId={id} title={docData.title} isGuest={isGuest} />
+              )}
+              {isEditable && (
+                <button
+                  onClick={() => setDesignPanelOpen((v) => !v)}
+                  aria-label="Gestalten"
+                  title="Folie gestalten"
+                  data-tour="presentations-design"
+                  className={`flex h-9 max-sm:h-11 max-sm:w-11 max-sm:justify-center items-center gap-[7px] rounded-full px-3.5 max-sm:px-0 text-sm font-bold text-[#2F4238] dark:text-grey-200 ${
+                    designPanelOpen
+                      ? 'bg-[#DCE7E0] dark:bg-grey-700'
+                      : 'bg-[#EFF3F0] dark:bg-grey-800 hover:bg-[#E4EBE7] dark:hover:bg-grey-700'
+                  }`}
+                >
+                  <FiSliders size={15} />
+                  <span className="max-sm:hidden">Gestalten</span>
+                </button>
+              )}
               <button
-                onClick={() => setShowShareModal(true)}
-                aria-label="Teilen"
-                title="Teilen"
-                className="flex h-9 items-center gap-[7px] rounded-full border border-[#D4DDD7] dark:border-grey-600 bg-white dark:bg-grey-800 px-3.5 text-sm font-bold text-[#2F4238] dark:text-grey-200 hover:bg-[#F4F7F5] dark:hover:bg-grey-700"
+                onClick={() => {
+                  setScrollView(false);
+                  setPresenting(true);
+                }}
+                aria-label="Präsentieren"
+                title="Präsentieren"
+                data-tour="presentations-present"
+                className="flex h-9 max-sm:h-11 items-center gap-2 rounded-full bg-primary-600 px-[18px] max-sm:px-4 text-sm font-bold text-white hover:brightness-110"
               >
-                <FiShare2 size={14} />
-                Teilen
+                <FiPlay size={13} fill="currentColor" />
+                <span className="max-sm:hidden">Präsentieren</span>
               </button>
-            )}
-          </>
-        }
-        rightActions={
-          <>
-            {isGuest && guestIdentity && (
-              <GuestBadge
-                guestName={guestIdentity.guestName}
-                guestColor={guestIdentity.guestColor}
-                guestIcon={GUEST_ANIMALS[guestIdentity.guestAnimalIndex].icon}
-                loginUrl={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-              />
-            )}
-            {!isGuest && !canEdit && (
-              <div className="flex items-center py-1 px-2.5 text-[0.75rem] rounded-full bg-grey-100/60 dark:bg-grey-800/40 text-grey-600 dark:text-grey-400 border border-grey-200/50 dark:border-grey-700/50">
-                Lesezugriff
-              </div>
-            )}
-            <span className="max-sm:hidden">
-              <CollaboratorAvatars collaborators={collaborators} />
-            </span>
-            {id && (
-              <PresentationExportMenu documentId={id} title={docData.title} isGuest={isGuest} />
-            )}
-            {!isGuest && (
-              <button
-                className={`glass-btn ${chatOpen ? 'active' : ''}`}
-                onClick={() => setChatOpen((v) => !v)}
-                aria-label="Chat"
-                title="Chat"
-                data-tour="presentations-chat-toggle"
-              >
-                <FiMessageSquare />
-              </button>
-            )}
-            {isEditable && (
-              <button
-                onClick={() => setDesignPanelOpen((v) => !v)}
-                aria-label="Gestalten"
-                title="Folie gestalten"
-                data-tour="presentations-design"
-                className={`flex h-9 max-sm:h-11 max-sm:w-11 max-sm:justify-center items-center gap-[7px] rounded-full px-3.5 max-sm:px-0 text-sm font-bold text-[#2F4238] dark:text-grey-200 ${
-                  designPanelOpen
-                    ? 'bg-[#DCE7E0] dark:bg-grey-700'
-                    : 'bg-[#EFF3F0] dark:bg-grey-800 hover:bg-[#E4EBE7] dark:hover:bg-grey-700'
-                }`}
-              >
-                <FiSliders size={15} />
-                <span className="max-sm:hidden">Gestalten</span>
-              </button>
-            )}
-            <button
-              onClick={() => {
-                setScrollView(false);
-                setPresenting(true);
-              }}
-              aria-label="Präsentieren"
-              title="Präsentieren"
-              data-tour="presentations-present"
-              className="flex h-9 max-sm:h-11 items-center gap-2 rounded-full bg-primary-600 px-[18px] max-sm:px-4 text-sm font-bold text-white hover:brightness-110"
-            >
-              <FiPlay size={13} fill="currentColor" />
-              <span className="max-sm:hidden">Präsentieren</span>
-            </button>
-          </>
-        }
-      />
+            </>
+          }
+        />
+      )}
 
       <div className="flex-1 min-h-0 flex flex-row overflow-hidden">
         <div className="flex-1 min-w-0 min-h-0 flex flex-col" data-tour="presentations-surface">
@@ -372,6 +429,8 @@ function PresentationsEditorContent() {
               shortcutsDisabled={presenting || showShareModal}
               userLocale={userLocale}
             />
+          ) : syncGate === 'unavailable' ? (
+            <CollabUnavailable provider={provider} />
           ) : (
             <div className="flex-1 flex items-center justify-center text-sm text-grey-500">
               Präsentation wird geladen…
@@ -380,13 +439,12 @@ function PresentationsEditorContent() {
         </div>
 
         {hasOpenedChat && id && (
-          <aside
-            data-tour="presentations-chat"
-            className={
-              chatOpen
-                ? 'w-80 min-w-80 max-w-80 flex flex-col border-l border-grey-200 dark:border-grey-700 bg-background dark:bg-grey-900 overflow-hidden max-md:fixed max-md:inset-0 max-md:w-full max-md:min-w-full max-md:max-w-full max-md:border-l-0 max-md:z-[200] max-md:pb-[var(--mobile-keyboard-offset,0px)]'
-                : 'hidden'
-            }
+          <EditorChatPanel
+            open={chatOpen}
+            onClose={() => setChatOpen(false)}
+            closeLabel="Chat schließen"
+            placement="inline"
+            dataTour="presentations-chat"
           >
             <PresentationsChatPanel
               documentId={id}
@@ -396,14 +454,7 @@ function PresentationsEditorContent() {
               ydoc={ydoc}
               isOpen={chatOpen}
             />
-            <button
-              onClick={() => setChatOpen(false)}
-              className="hidden max-md:flex absolute top-2 right-2 z-10 h-9 w-9 items-center justify-center rounded-lg bg-background/90 dark:bg-grey-900/90 text-grey-600 hover:bg-grey-100 hover:text-foreground dark:text-grey-300 dark:hover:bg-grey-700 shadow-sm border border-grey-200 dark:border-grey-700"
-              aria-label="Chat schließen"
-            >
-              ×
-            </button>
-          </aside>
+          </EditorChatPanel>
         )}
       </div>
 
@@ -421,6 +472,7 @@ function PresentationsEditorContent() {
       {showShareModal && (
         <Suspense fallback={null}>
           <ShareModal
+            heading="Präsentation teilen"
             documentId={id!}
             documentTitle={docData.title}
             onClose={() => setShowShareModal(false)}

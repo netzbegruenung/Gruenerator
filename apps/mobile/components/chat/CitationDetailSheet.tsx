@@ -1,16 +1,17 @@
+import { coverageDetail, coverageLabel } from '@gruenerator/contracts';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   View,
   Text,
   Pressable,
   StyleSheet,
-  Linking,
   ActivityIndicator,
   ScrollView,
   useColorScheme,
 } from 'react-native';
 
+import { openUrl } from '../../services/share';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 import { BottomSheet } from '../common/BottomSheet';
 
@@ -25,6 +26,25 @@ interface Props {
 }
 
 const MAX_DISPLAY_LENGTH = 50_000;
+
+// Outside the component: the React Compiler cannot lower try/catch with
+// conditionals inside and would skip memoizing the whole sheet.
+async function loadFullText(
+  fetchFullText: NonNullable<Props['fetchFullText']>,
+  url: string,
+  collectionId: string
+): Promise<{ text: string } | { error: string }> {
+  try {
+    const text = await fetchFullText(url, collectionId);
+    if (!text) return { error: 'Volltext nicht verfügbar' };
+    return {
+      text:
+        text.length > MAX_DISPLAY_LENGTH ? text.slice(0, MAX_DISPLAY_LENGTH) + '\n\n[...]' : text,
+    };
+  } catch {
+    return { error: 'Fehler beim Laden' };
+  }
+}
 
 /**
  * Citation detail bottom sheet — built on the shared RN-Modal `BottomSheet` (the
@@ -45,25 +65,15 @@ export function CitationDetailSheet({ citation, theme, onClose, fetchFullText }:
     setIsLoading(false);
   }, [citation?.documentId, citation?.url]);
 
-  const handleLoadFullText = useCallback(async () => {
+  const handleLoadFullText = async () => {
     if (!fetchFullText || !citation?.url || !citation?.collectionId) return;
     setIsLoading(true);
     setError(null);
-    try {
-      const text = await fetchFullText(citation.url, citation.collectionId);
-      if (text) {
-        setFullText(
-          text.length > MAX_DISPLAY_LENGTH ? text.slice(0, MAX_DISPLAY_LENGTH) + '\n\n[...]' : text
-        );
-      } else {
-        setError('Volltext nicht verfügbar');
-      }
-    } catch {
-      setError('Fehler beim Laden');
-    } finally {
-      setIsLoading(false);
-    }
-  }, [fetchFullText, citation?.url, citation?.collectionId]);
+    const result = await loadFullText(fetchFullText, citation.url, citation.collectionId);
+    if ('text' in result) setFullText(result.text);
+    else setError(result.error);
+    setIsLoading(false);
+  };
 
   const canLoadFullText = fetchFullText && citation?.url && citation?.collectionId && !fullText;
 
@@ -115,6 +125,12 @@ export function CitationDetailSheet({ citation, theme, onClose, fetchFullText }:
             )}
           </View>
 
+          {citation.coverage && coverageLabel(citation.coverage) && (
+            <Text style={[styles.metaText, { color: theme.textSecondary }]}>
+              Nur zum Teil gelesen. {coverageDetail(citation.coverage)}
+            </Text>
+          )}
+
           <View style={[styles.divider, { backgroundColor: theme.border }]} />
 
           <ScrollView style={styles.scroll}>
@@ -156,7 +172,7 @@ export function CitationDetailSheet({ citation, theme, onClose, fetchFullText }:
                   styles.actionButton,
                   { backgroundColor: theme.surface, opacity: pressed ? 0.7 : 1 },
                 ]}
-                onPress={() => Linking.openURL(citation.url)}
+                onPress={() => void openUrl(citation.url)}
                 accessibilityRole="link"
               >
                 <Ionicons name="open-outline" size={16} color={theme.textSecondary} />

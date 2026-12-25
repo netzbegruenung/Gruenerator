@@ -17,9 +17,6 @@ export {
   containsNormalized,
 } from './normalization.js';
 
-// Type exports
-export type { CleaningOptions, NormalizationOptions } from './types.js';
-
 // Constant exports
 export {
   SUBSCRIPT_MAP,
@@ -28,3 +25,14 @@ export {
   DASH_CHARS,
   SOFT_HYPHEN,
 } from './constants.js';
+
+// BM25 sparse-vector encoding (Qdrant hybrid search)
+export {
+  encodeBm25Document,
+  encodeBm25Query,
+  bm25Terms,
+  cistem,
+  hashTerm,
+  type SparseVector,
+  type Stemmer,
+} from './bm25.js';

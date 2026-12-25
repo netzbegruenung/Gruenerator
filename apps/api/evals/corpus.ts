@@ -26,7 +26,15 @@ export function normalize(line: EvalCase | EvalScenario): EvalScenario {
     category: line.category,
     ...(line.modelId ? { modelId: line.modelId } : {}),
     ...(line.knownFailure ? { knownFailure: true } : {}),
-    turns: [{ prompt: line.prompt, expect: line.expect ?? {} }],
+    ...(line.systemMcpLane ? { systemMcpLane: true } : {}),
+    ...(line.locale ? { locale: line.locale } : {}),
+    turns: [
+      {
+        prompt: line.prompt,
+        expect: line.expect ?? {},
+        ...(line.expectWhenLoopOff ? { expectWhenLoopOff: line.expectWhenLoopOff } : {}),
+      },
+    ],
   };
 }
 
@@ -35,7 +43,11 @@ export function normalize(line: EvalCase | EvalScenario): EvalScenario {
  * number and the offending field path — a corpus typo should be a two-second
  * fix, not a hunt.
  */
-export function parseCorpusText(text: string, fileLabel: string): EvalScenario[] {
+export function parseCorpusText(
+  text: string,
+  fileLabel: string,
+  fixturesDir: string | null = null
+): EvalScenario[] {
   const scenarios: EvalScenario[] = [];
   text.split('\n').forEach((raw, i) => {
     const line = raw.trim();
@@ -68,7 +80,21 @@ export function parseCorpusText(text: string, fileLabel: string): EvalScenario[]
       throw new Error(`${at}${label}: invalid corpus line — ${issues}`);
     }
 
-    scenarios.push(normalize(parsed.data));
+    const scenario = normalize(parsed.data);
+    scenario.turns = scenario.turns.map((turn) => {
+      if (turn.promptFile == null) return turn;
+      const { promptFile, ...rest } = turn;
+      if (fixturesDir == null)
+        throw new Error(`${at}: promptFile "${promptFile}" needs a fixtures dir`);
+      let material: string;
+      try {
+        material = readFileSync(join(fixturesDir, promptFile), 'utf8').trim();
+      } catch {
+        throw new Error(`${at}: promptFile "${promptFile}" not found in ${fixturesDir}`);
+      }
+      return { ...rest, prompt: `${material}\n\n${turn.prompt}` };
+    });
+    scenarios.push(scenario);
   });
   return scenarios;
 }
@@ -79,9 +105,27 @@ export interface CorpusFilter {
   slow: boolean;
   mcp: boolean;
   notebook: boolean;
+  /** Szenarien, die die SYSTEM-MCP-Server brauchen (SYSTEM_MCP_*_URL). */
+  systemMcp: boolean;
+  /** Szenarien, die einen echten `@deepresearch`-Lauf starten. */
+  deepResearch: boolean;
+  /** Szenarien, die den BGSt-Beschlussbestand als Sammlung brauchen. */
+  bgstKorpus: boolean;
+  /** Szenarien, die dem Eval-Konto Erinnerungen anlegen (`memories`). */
+  memory: boolean;
+  /** Szenarien, die ein eigenes Notebook des Eval-Kontos brauchen. */
+  userNotebook: boolean;
+  /** Szenarien, die ein angehängtes mehrseitiges Dokument des Eval-Kontos brauchen. */
+  attachedDoc: boolean;
+  /**
+   * Ein Verzeichnis außerhalb des Repos, dessen `.jsonl`-Dateien dazukommen —
+   * für Szenarien, die nicht in dieses öffentliche Repo dürfen (z. B. die
+   * BGSt-Fragen im internen Repo). Gleiche Prüfung, gleiche Id-Eindeutigkeit.
+   */
+  extraCorpusDir?: string;
 }
 
-/** Glob evals/corpus/*.jsonl plus the legacy single-file corpus, then filter. */
+/** Glob evals/corpus/*.jsonl, the legacy single-file corpus and `extraCorpusDir`, then filter. */
 export function loadCorpus(here: string, opts: CorpusFilter): EvalScenario[] {
   const files: string[] = [];
   const legacy = join(here, 'chat-corpus.jsonl');
@@ -92,11 +136,20 @@ export function loadCorpus(here: string, opts: CorpusFilter): EvalScenario[] {
       if (f.endsWith('.jsonl')) files.push(join(corpusDir, f));
     }
   }
+  if (opts.extraCorpusDir) {
+    for (const f of readdirSync(opts.extraCorpusDir).sort()) {
+      if (f.endsWith('.jsonl')) files.push(join(opts.extraCorpusDir, f));
+    }
+  }
 
   const scenarios: EvalScenario[] = [];
   const seen = new Set<string>();
   for (const file of files) {
-    for (const scenario of parseCorpusText(readFileSync(file, 'utf8'), file)) {
+    for (const scenario of parseCorpusText(
+      readFileSync(file, 'utf8'),
+      file,
+      join(here, 'fixtures')
+    )) {
       if (seen.has(scenario.id)) {
         throw new Error(`Duplicate scenario id "${scenario.id}" (${file})`);
       }
@@ -108,7 +161,13 @@ export function loadCorpus(here: string, opts: CorpusFilter): EvalScenario[] {
   return scenarios.filter((s) => {
     if (s.slow && !opts.slow) return false;
     if (s.mcpLane && !opts.mcp) return false;
+    if (s.systemMcpLane && !opts.systemMcp) return false;
     if (s.notebookLane && !opts.notebook) return false;
+    if (s.deepResearchLane && !opts.deepResearch) return false;
+    if (s.bgstKorpusLane && !opts.bgstKorpus) return false;
+    if (s.userNotebookLane && !opts.userNotebook) return false;
+    if (s.attachedDocLane && !opts.attachedDoc) return false;
+    if (s.memories && !opts.memory) return false;
     if (!opts.filter) return true;
     return opts.filter
       .split(',')

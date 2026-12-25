@@ -1,14 +1,19 @@
 import {
   type BoardContent,
   type BoardPreview,
+  type CanvasContentItem,
   type ContentItem,
   type ContentKind,
+  type VideoContentItem,
 } from '@gruenerator/contracts';
-import { NON_LIBRARY_UPLOAD_SOURCES } from '@gruenerator/shared/media-library/constants';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { CANVAS_SUBTYPE } from '../../services/canvas/canvasRepository.js';
-import { USER_VISIBLE_SHARE_STATUSES } from '../../services/sharedMediaService.js';
+import { CANVAS_SUBTYPE, NOT_VORLAGE_SNAPSHOT } from '../../services/canvas/canvasRepository.js';
+import { canvasThumbnailForClient } from '../../services/media/thumbnailUrl.js';
+import {
+  USER_VISIBLE_SHARE_STATUSES,
+  creationFeedWhere,
+} from '../../services/sharedMediaFilters.js';
 
 import { type ContentCursor, keysetWhere } from './contentCursor.js';
 
@@ -65,6 +70,7 @@ function collabAccessWhere(user: number): string {
       FROM group_content_shares gcs
       INNER JOIN group_memberships gm
         ON gm.group_id = gcs.group_id AND gm.user_id = $${user} AND gm.is_active = TRUE
+      INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
       WHERE gcs.content_type = 'collaborative_documents'
     )
   )`;
@@ -227,16 +233,14 @@ export async function fetchImages(
   limit: number,
   cursor: ContentCursor | null
 ): Promise<ContentItem[]> {
-  const params: unknown[] = [
-    userId,
-    [...NON_LIBRARY_UPLOAD_SOURCES],
-    [...USER_VISIBLE_SHARE_STATUSES],
-  ];
+  const params: unknown[] = [userId];
+  // The same policy `getUserShares` applies, from the same place: this endpoint
+  // is the migration target for the "Zuletzt" strip, so it has to answer the
+  // question identically or the uploads come back the day that migration lands.
   const where = withCursor(
     `user_id = $1
      AND media_type = 'image'
-     AND (upload_source IS NULL OR upload_source != ALL($2))
-     AND status = ANY($3)`,
+     AND ${creationFeedWhere(params, USER_VISIBLE_SHARE_STATUSES)}`,
     'created_at',
     'id',
     'image',
@@ -248,7 +252,7 @@ export async function fetchImages(
   const rows = (await db.query(
     `SELECT id, share_token, title, thumbnail_path, image_metadata, content_origin, created_at
      FROM shared_media
-     WHERE ${where}
+     WHERE deleted_at IS NULL AND ${where}
      ORDER BY created_at DESC, id DESC
      LIMIT $${params.length}`,
     params
@@ -287,16 +291,26 @@ export async function fetchImages(
   }));
 }
 
+const VIDEO_SORT = 'COALESCE(last_edited_at, updated_at, created_at)';
+const VIDEO_COLUMNS = `id, title, thumbnail_path, video_metadata, ${VIDEO_SORT} AS sort_date`;
+
+interface VideoRow {
+  id: string;
+  title: string | null;
+  thumbnail_path: string | null;
+  video_metadata: string | { duration?: number | string } | null;
+  sort_date: Date | string;
+}
+
 export async function fetchVideos(
   userId: string,
   limit: number,
   cursor: ContentCursor | null
 ): Promise<ContentItem[]> {
-  const sortExpr = 'COALESCE(last_edited_at, updated_at, created_at)';
   const params: unknown[] = [userId];
   const where = withCursor(
     `user_id = $1 AND subtitled_video_path IS NOT NULL`,
-    sortExpr,
+    VIDEO_SORT,
     'id',
     'video',
     cursor,
@@ -305,48 +319,55 @@ export async function fetchVideos(
   params.push(limit);
 
   const rows = (await db.query(
-    `SELECT id, title, thumbnail_path, video_metadata,
-            ${sortExpr} AS sort_date
+    `SELECT ${VIDEO_COLUMNS}
      FROM subtitler_projects
-     WHERE ${where}
-     ORDER BY ${sortExpr} DESC, id DESC
+     WHERE deleted_at IS NULL AND ${where}
+     ORDER BY ${VIDEO_SORT} DESC, id DESC
      LIMIT $${params.length}`,
     params
-  )) as Array<{
-    id: string;
-    title: string | null;
-    thumbnail_path: string | null;
-    video_metadata: string | { duration?: number | string } | null;
-    sort_date: Date | string;
-  }>;
+  )) as VideoRow[];
 
-  return rows.map((row) => {
-    let duration: number | null = null;
-    try {
-      const metadata = (
-        typeof row.video_metadata === 'string' ? JSON.parse(row.video_metadata) : row.video_metadata
-      ) as { duration?: number | string } | null;
-      if (metadata?.duration != null) {
-        const seconds = Math.round(Number(metadata.duration));
-        duration = Number.isFinite(seconds) ? seconds : null;
-      }
-    } catch {
-      // Metadata that will not parse costs the badge, not the tile.
+  return rows.map(toVideoItem);
+}
+
+/** The reels among `ids` the user owns, for the Mediathek's second pass. */
+export async function fetchVideosByIds(userId: string, ids: string[]): Promise<VideoContentItem[]> {
+  if (ids.length === 0) return [];
+  const rows = (await db.query(
+    `SELECT ${VIDEO_COLUMNS}
+     FROM subtitler_projects
+     WHERE deleted_at IS NULL AND user_id = $1 AND id::text = ANY($2::text[])`,
+    [userId, ids]
+  )) as VideoRow[];
+  return rows.map(toVideoItem);
+}
+
+function toVideoItem(row: VideoRow): VideoContentItem {
+  let duration: number | null = null;
+  try {
+    const metadata = (
+      typeof row.video_metadata === 'string' ? JSON.parse(row.video_metadata) : row.video_metadata
+    ) as { duration?: number | string } | null;
+    if (metadata?.duration != null) {
+      const seconds = Math.round(Number(metadata.duration));
+      duration = Number.isFinite(seconds) ? seconds : null;
     }
+  } catch {
+    // Metadata that will not parse costs the badge, not the tile.
+  }
 
-    return {
-      kind: 'video' as const,
-      id: row.id,
-      title: row.title || 'Ohne Titel',
-      date: toIso(row.sort_date),
-      href: `/studio/video?project=${row.id}`,
-      deleteEndpoint: `/api/subtitler/projects/${row.id}`,
-      creatorName: null,
-      accessType: 'owner' as const,
-      thumbnailUrl: row.thumbnail_path ? `/api/subtitler/projects/${row.id}/thumbnail` : null,
-      duration,
-    };
-  });
+  return {
+    kind: 'video' as const,
+    id: row.id,
+    title: row.title || 'Ohne Titel',
+    date: toIso(row.sort_date),
+    href: `/studio/video?project=${row.id}`,
+    deleteEndpoint: `/api/subtitler/projects/${row.id}`,
+    creatorName: null,
+    accessType: 'owner' as const,
+    thumbnailUrl: row.thumbnail_path ? `/api/subtitler/projects/${row.id}/thumbnail` : null,
+    duration,
+  };
 }
 
 export async function fetchCanvases(
@@ -358,6 +379,7 @@ export async function fetchCanvases(
   const where = withCursor(
     `cd.document_subtype = $2
      AND cd.is_deleted = false
+     AND ${NOT_VORLAGE_SNAPSHOT}
      AND ${collabAccessWhere(1)}`,
     'cd.updated_at',
     'cd.id',
@@ -368,9 +390,7 @@ export async function fetchCanvases(
   params.push(limit);
 
   const rows = (await db.query(
-    `SELECT cd.id, cd.title, cd.updated_at, cdoc.thumbnail_url,
-            p.display_name AS creator_name,
-            ${collabAccessType(1)} AS access_type
+    `SELECT ${canvasColumns(1)}
      FROM collaborative_documents cd
      INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
      LEFT JOIN profiles p ON cd.created_by = p.id
@@ -378,16 +398,50 @@ export async function fetchCanvases(
      ORDER BY cd.updated_at DESC, cd.id DESC
      LIMIT $${params.length}`,
     params
-  )) as Array<{
-    id: string;
-    title: string | null;
-    updated_at: Date | string;
-    thumbnail_url: string | null;
-    creator_name: string | null;
-    access_type: string | null;
-  }>;
+  )) as CanvasRow[];
 
-  return rows.map((row) => ({
+  return rows.map(toCanvasItem);
+}
+
+/** The canvases among `ids` the user can read, for the Mediathek's second pass. */
+export async function fetchCanvasesByIds(
+  userId: string,
+  ids: string[]
+): Promise<CanvasContentItem[]> {
+  if (ids.length === 0) return [];
+  const rows = (await db.query(
+    `SELECT ${canvasColumns(1)}
+     FROM collaborative_documents cd
+     INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
+     LEFT JOIN profiles p ON cd.created_by = p.id
+     WHERE cd.is_deleted = false
+       AND cd.document_subtype = $3
+       AND cd.id::text = ANY($2::text[])
+       AND ${collabAccessWhere(1)}`,
+    [userId, ids, CANVAS_SUBTYPE]
+  )) as CanvasRow[];
+  return rows.map(toCanvasItem);
+}
+
+function canvasColumns(user: number): string {
+  return `cd.id, cd.title, cd.updated_at, cdoc.thumbnail_url, cdoc.format, cdoc.page_count,
+          p.display_name AS creator_name,
+          ${collabAccessType(user)} AS access_type`;
+}
+
+interface CanvasRow {
+  id: string;
+  title: string | null;
+  updated_at: Date | string;
+  thumbnail_url: string | null;
+  format: string | null;
+  page_count: number | null;
+  creator_name: string | null;
+  access_type: string | null;
+}
+
+function toCanvasItem(row: CanvasRow): CanvasContentItem {
+  return {
     kind: 'canvas' as const,
     id: row.id,
     title: row.title || 'Neuer Canvas',
@@ -396,8 +450,10 @@ export async function fetchCanvases(
     deleteEndpoint: `/api/canvas/${row.id}`,
     creatorName: row.creator_name,
     accessType: toAccessType(row.access_type),
-    thumbnailUrl: row.thumbnail_url,
-  }));
+    thumbnailUrl: canvasThumbnailForClient(row.id, row.thumbnail_url),
+    format: row.format,
+    pageCount: row.page_count,
+  };
 }
 
 export const FETCHERS: Record<

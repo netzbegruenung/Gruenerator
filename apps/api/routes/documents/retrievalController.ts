@@ -11,15 +11,39 @@
  * - DELETE /bulk - Bulk delete documents
  */
 
+import fs from 'fs';
+
 import express, { type Router, type Response } from 'express';
 import { z } from 'zod';
 
-import { getSystemCollectionConfig } from '../../config/systemCollectionsConfig.js';
+import {
+  applyDefaultFilter,
+  getSystemCollectionConfig,
+  isRemoteCollection,
+} from '../../config/systemCollectionsConfig.js';
+import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
+import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import {
+  documentOriginalsDir,
+  originalResponseHeaders,
+  resolveOriginalPath,
+} from '../../services/document-services/documentOriginals.js';
 import { DocumentSearchService } from '../../services/document-services/DocumentSearchService/index.js';
 import { getPostgresDocumentService } from '../../services/document-services/PostgresDocumentService/index.js';
+import { listProjectSharedContent } from '../../services/groups/projectSharedContent.js';
+import { composeSourceText, resolveReaderSource } from '../../services/notebook/notebookSources.js';
+import { notAvailableForRemote } from '../../services/notebook/remoteSources/errors.js';
+import { systemOriginalText } from '../../services/notebook/systemNotebookSources.js';
+import {
+  findSystemPdfSource,
+  loadSystemOriginal,
+  type SystemPdfSource,
+} from '../../services/notebook/systemOriginals.js';
+import { getSystemMediaStorage } from '../../services/systemMedia/storage.js';
 import { createLogger } from '../../utils/logger.js';
 import { fromParam, type DocumentId } from '../../utils/types/branded.js';
+import { checkNotebookAccess } from '../notebook/notebookAccess.js';
 
 import { enrichDocumentWithPreview } from './helpers.js';
 
@@ -31,6 +55,7 @@ const router: Router = express.Router();
 // Initialize services
 const postgresDocumentService = getPostgresDocumentService();
 const documentSearchService = new DocumentSearchService();
+const notebookHelper = new NotebookQdrantHelper();
 
 /**
  * GET /user - Get user documents with enrichment
@@ -147,6 +172,30 @@ router.get('/combined-content', async (req: DocumentRequest, res: Response): Pro
     });
   }
 });
+
+/**
+ * GET /combined-content/shared - Files and saved texts others shared into the
+ * user's Projekte, each with `shared_via_groups`. Separate from
+ * `/combined-content` so the Wissen lists reading that endpoint keep showing
+ * only the user's own content.
+ */
+router.get(
+  '/combined-content/shared',
+  async (req: DocumentRequest, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const data = await listProjectSharedContent(userId, getPostgresInstance());
+      res.json({ success: true, data });
+    } catch (error) {
+      log.error('[GET /combined-content/shared] Error:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch shared content' });
+    }
+  }
+);
 
 /**
  * GET /by-source/:sourceType - Get documents by source type
@@ -289,118 +338,264 @@ router.get(
 );
 
 /**
+ * Kern von GET /chunks und GET /:id/chunks: Chunks eines Dokuments für die
+ * chunkweise Anzeige. Nutzerdokumente und Systemsammlungen (via ?collectionId=).
+ */
+async function respondWithDocumentChunks(
+  req: DocumentRequest,
+  res: Response,
+  rawId: string
+): Promise<void> {
+  try {
+    const id = fromParam<DocumentId>(rawId);
+    const userId = req.user?.id;
+    if (!userId) {
+      res.status(401).json({ error: 'Unauthorized' });
+      return;
+    }
+
+    const collectionId = req.query.collectionId as string | undefined;
+    const systemConfig = collectionId ? getSystemCollectionConfig(collectionId) : null;
+    if (systemConfig && isRemoteCollection(systemConfig)) {
+      res.status(404).json({ success: false, message: notAvailableForRemote(systemConfig.name) });
+      return;
+    }
+
+    let documentTitle = 'Dokument';
+    let ownerUserId = userId;
+    // Manual uploads keep their file (documentOriginals.ts); scraped system
+    // PDFs are fetched on first view (systemOriginals.ts). The panel shows
+    // „PDF öffnen" for both and links to GET /:id/original.
+    let original: { mimetype: string | null } | null = null;
+
+    if (systemConfig) {
+      const pdf = await findSystemPdfSource(systemConfig.qdrantCollection, id).catch(
+        (error: unknown) => {
+          log.warn(`[GET chunks] PDF source lookup failed for ${id}: ${String(error)}`);
+          return null;
+        }
+      );
+      original = pdf ? { mimetype: 'application/pdf' } : null;
+    } else {
+      // Zitate aus geteilten und öffentlichen Notebooks zeigen auf Quellen
+      // fremder Eigentümer*innen — dieselbe Zugriffsregel wie der Reader.
+      const source = await resolveReaderSource(
+        { documentId: id, notebookId: collectionId ?? null, userId },
+        { db: getPostgresInstance(), helper: notebookHelper, access: checkNotebookAccess }
+      );
+      if (!source) {
+        res.status(404).json({ success: false, message: 'Document not found or access denied' });
+        return;
+      }
+      documentTitle = source.title;
+      ownerUserId = source.ownerUserId;
+      original = source.original ? { mimetype: source.original.mimetype } : null;
+    }
+
+    const result = await documentSearchService.getDocumentChunks(
+      ownerUserId,
+      id,
+      systemConfig ? { qdrantCollection: systemConfig.qdrantCollection } : undefined
+    );
+    if (!result.success) {
+      res.status(404).json({ success: false, message: result.error || 'No chunks found' });
+      return;
+    }
+
+    // Die Zitat-Seitenleiste zeigt das ganze Dokument als einen Text: das
+    // gespeicherte Original (Nutzerdokument: `markdown_content`, System:
+    // `full_text` auf Chunk 0), sonst die Verkettung der Chunks. Scheitert der
+    // Abruf des Originals, bleibt die Verkettung — die Chunks liegen schon vor.
+    const storedText = await (
+      systemConfig
+        ? documentSearchService
+            .getSystemDocumentFullTextByUrl(
+              systemConfig.qdrantCollection,
+              id,
+              applyDefaultFilter(systemConfig.id)
+            )
+            .then((full) => systemOriginalText(full, result.chunks))
+        : getPostgresInstance()
+            .query<{ markdown_content: string | null }>(
+              'SELECT markdown_content FROM documents WHERE id = $1 AND deleted_at IS NULL',
+              [id]
+            )
+            .then((rows) => rows[0]?.markdown_content ?? null)
+    ).catch((error: unknown) => {
+      log.warn(`[GET chunks] Stored text lookup failed for ${id}: ${String(error)}`);
+      return null;
+    });
+    const fullText = composeSourceText(storedText, result.chunks);
+
+    res.json({
+      success: true,
+      document_id: id,
+      document_title: documentTitle,
+      chunk_count: result.chunkCount,
+      chunks: result.chunks,
+      full_text: fullText.text,
+      chunk_map: fullText.chunkMap,
+      has_original: original !== null,
+      original_mimetype: original?.mimetype ?? null,
+    });
+  } catch (error) {
+    log.error('[GET chunks] Error:', error);
+    res.status(500).json({
+      success: false,
+      message: (error as Error).message || 'Failed to get document chunks',
+    });
+  }
+}
+
+/**
+ * GET /chunks?documentId=… — derselbe Abruf mit der Dokument-ID im
+ * Query-String. URL-förmige IDs gescrapter Systemsammlungen überleben den
+ * Pfad nicht: der Reverse-Proxy dekodiert %2F und merged Slashes, bevor
+ * Express routet (beta, 03.09.2026); Query-Strings passieren unverändert.
+ */
+router.get('/chunks', async (req: DocumentRequest, res: Response): Promise<void> => {
+  const documentId = req.query.documentId;
+  if (typeof documentId !== 'string' || documentId.length === 0) {
+    res.status(400).json({ success: false, message: 'documentId query parameter is required' });
+    return;
+  }
+  await respondWithDocumentChunks(req, res, documentId);
+});
+
+/**
  * GET /:id/chunks - Get individual document chunks for chunk-level navigation.
  * Supports user documents and system collection documents via ?collectionId= param.
  */
 router.get(
   '/:id/chunks',
   async (req: DocumentRequest<{ id: string }>, res: Response): Promise<void> => {
-    try {
-      const id = fromParam<DocumentId>(req.params.id);
-      const userId = req.user?.id;
-      if (!userId) {
-        res.status(401).json({ error: 'Unauthorized' });
-        return;
-      }
-
-      const collectionId = req.query.collectionId as string | undefined;
-      const systemConfig = collectionId ? getSystemCollectionConfig(collectionId) : null;
-
-      let documentTitle = 'Dokument';
-
-      if (!systemConfig) {
-        const document = await postgresDocumentService.getDocumentById(id, userId);
-        if (!document) {
-          res.status(404).json({ success: false, message: 'Document not found or access denied' });
-          return;
-        }
-        documentTitle = document.title;
-      }
-
-      const result = await documentSearchService.getDocumentChunks(
-        userId,
-        id,
-        systemConfig ? { qdrantCollection: systemConfig.qdrantCollection } : undefined
-      );
-      if (!result.success) {
-        res.status(404).json({ success: false, message: result.error || 'No chunks found' });
-        return;
-      }
-      res.json({
-        success: true,
-        document_id: id,
-        document_title: documentTitle,
-        chunk_count: result.chunkCount,
-        chunks: result.chunks,
-      });
-    } catch (error) {
-      log.error('[GET /:id/chunks] Error:', error);
-      res.status(500).json({
-        success: false,
-        message: (error as Error).message || 'Failed to get document chunks',
-      });
-    }
+    await respondWithDocumentChunks(req, res, req.params.id);
   }
 );
 
 /**
- * DELETE /:id - Delete document (PostgreSQL + Qdrant only)
+ * GET /:id/original?notebookId= - The kept upload behind „Original öffnen".
+ *
+ * Plain Express, not ts-rest: the answer is a file stream and the target of a
+ * link the browser opens itself (cookie auth), like `/api/share/:token/download`.
+ * Same access rule as the reader; anything unreadable is a 404.
  */
-router.delete(
-  '/:id',
+router.get(
+  '/:id/original',
   async (req: DocumentRequest<{ id: string }>, res: Response): Promise<void> => {
+    const notFound = () => void res.status(404).json({ error: 'Document not found.' });
     try {
-      const id = fromParam<DocumentId>(req.params.id);
       const userId = req.user?.id;
       if (!userId) {
         res.status(401).json({ error: 'Unauthorized' });
         return;
       }
-
-      // Delete document metadata from PostgreSQL (includes ownership check)
-      await postgresDocumentService.deleteDocument(id, userId);
-
-      // Delete document vectors from Qdrant
-      try {
-        await documentSearchService.deleteDocumentVectors(id, userId);
-        log.debug(`[DELETE /:id] Successfully deleted vectors for document ${id}`);
-      } catch (vectorError) {
-        log.warn('[DELETE /:id] Vector deletion warning:', vectorError);
-        // Continue even if vector deletion fails - document metadata is already deleted
-      }
-
-      res.json({
-        success: true,
-        message: 'Document deleted successfully',
-      });
-    } catch (error) {
-      log.error('[DELETE /:id] Error:', error);
-
-      if (
-        (error as Error).message.includes('not found') ||
-        (error as Error).message.includes('access denied')
-      ) {
-        res.status(404).json({
-          success: false,
-          message: 'Document not found or access denied',
-        });
+      const notebookId = typeof req.query.notebookId === 'string' ? req.query.notebookId : null;
+      const systemConfig = notebookId ? getSystemCollectionConfig(notebookId) : null;
+      if (systemConfig) {
+        if (isRemoteCollection(systemConfig)) return notFound();
+        const pdf = await findSystemPdfSource(systemConfig.qdrantCollection, req.params.id);
+        if (!pdf) return notFound();
+        await sendSystemOriginal(res, pdf, req.params.id, notFound);
         return;
       }
+      const source = await resolveReaderSource(
+        { documentId: req.params.id, notebookId: notebookId || null, userId },
+        { db: getPostgresInstance(), helper: notebookHelper, access: checkNotebookAccess }
+      );
+      const absolute = source?.original ? resolveOriginalPath(source.original.path) : null;
+      if (!source?.original || !absolute) return notFound();
+      const stat = await fs.promises.stat(absolute).catch(() => null);
+      if (!stat?.isFile()) return notFound();
 
-      res.status(500).json({
-        success: false,
-        message: (error as Error).message || 'Failed to delete document',
-      });
+      res.set(originalResponseHeaders(source.original.filename, source.original.mimetype));
+      // `root` + relative path: `send` rejects any dot segment in the path it
+      // checks, and an absolute path under e.g. `.worktrees/` would 404.
+      res.sendFile(
+        source.original.path,
+        {
+          root: documentOriginalsDir(),
+          cacheControl: false,
+          // A private file: no shared cache may keep it.
+          headers: { 'Cache-Control': 'private, no-cache' },
+        },
+        (err) => {
+          if (!err || res.headersSent) return;
+          log.warn(`[GET /:id/original] sendFile failed for ${req.params.id}: ${err.message}`);
+          res.removeHeader('Content-Disposition');
+          res.type('json');
+          notFound();
+        }
+      );
+    } catch (error) {
+      log.error('[GET /:id/original] Error:', error);
+      res.status(500).json({ error: 'Failed to load the original.' });
     }
   }
 );
+
+function pdfFilename(url: string): string {
+  const last = new URL(url).pathname.split('/').pop() ?? '';
+  let name: string;
+  try {
+    name = decodeURIComponent(last);
+  } catch {
+    name = last;
+  }
+  return /\.pdf$/i.test(name) ? name : 'dokument.pdf';
+}
+
+/**
+ * A scraped system PDF. Same access rule as its chunks (login; the files are
+ * public party documents). Range requests work for the stored copy, so the
+ * viewer loads a long Wahlprogramm page by page.
+ */
+async function sendSystemOriginal(
+  res: Response,
+  pdf: SystemPdfSource,
+  documentId: string,
+  notFound: () => void
+): Promise<void> {
+  const original = await loadSystemOriginal(pdf).catch((error: unknown) => {
+    log.warn(`[GET /:id/original] fetching ${pdf.url} failed: ${String(error)}`);
+    return null;
+  });
+  if (!original) return notFound();
+
+  res.set(originalResponseHeaders(pdfFilename(pdf.url), 'application/pdf'));
+  if (original.kind === 'fresh') {
+    res.set('Cache-Control', 'private, no-cache');
+    res.send(original.bytes);
+    return;
+  }
+  const absolute = getSystemMediaStorage().resolveLocalPath(original.key);
+  if (!absolute) return notFound();
+  res.sendFile(
+    absolute,
+    {
+      // Content-addressed: the bytes behind this key never change.
+      cacheControl: false,
+      headers: { 'Cache-Control': 'private, max-age=86400' },
+      // The key is ours and validated; only a dev checkout under `.worktrees/` has a dot segment.
+      dotfiles: 'allow',
+    },
+    (err) => {
+      if (!err || res.headersSent) return;
+      log.warn(`[GET /:id/original] sendFile failed for ${documentId}: ${err.message}`);
+      res.removeHeader('Content-Disposition');
+      res.type('json');
+      notFound();
+    }
+  );
+}
 
 const bulkDeleteSchema = z.object({
   ids: z.array(z.string()).min(1),
 });
 
 /**
- * DELETE /bulk - Bulk delete documents (PostgreSQL + Qdrant only)
+ * DELETE /bulk - Move documents to the Papierkorb (see DELETE /:id)
+ * Must be registered before DELETE /:id, which would otherwise capture "bulk" as an id.
  */
 router.delete(
   '/bulk',
@@ -426,29 +621,10 @@ router.delete(
       );
       log.debug('[DELETE /bulk] Document IDs to delete:', ids);
 
-      // Delete document metadata from PostgreSQL
-      log.debug('[DELETE /bulk] Starting bulk delete operation...');
-      const deleteResult = await postgresDocumentService.bulkDeleteDocuments(ids, userId);
+      const deletedIds = await postgresDocumentService.trashDocuments(ids, userId);
+      const deleteResult = { deletedCount: deletedIds.length, deletedIds };
 
-      // Delete document vectors from Qdrant
-      const vectorDeletePromises = deleteResult.deletedIds.map(async (documentId) => {
-        try {
-          await documentSearchService.deleteDocumentVectors(documentId, userId);
-          return { documentId, success: true };
-        } catch (error) {
-          log.warn(`[DELETE /bulk] Failed to delete vectors for document ${documentId}:`, error);
-          return { documentId, success: false, error: (error as Error).message };
-        }
-      });
-
-      const vectorDeleteResults = await Promise.allSettled(vectorDeletePromises);
-      const vectorDeleteSuccesses = vectorDeleteResults.filter(
-        (result) => result.status === 'fulfilled' && result.value.success
-      ).length;
-
-      log.debug(
-        `[DELETE /bulk] Bulk delete completed: ${deleteResult.deletedCount} documents deleted, ${vectorDeleteSuccesses} vector collections deleted`
-      );
+      log.debug(`[DELETE /bulk] Moved ${deleteResult.deletedCount} documents to the Papierkorb`);
 
       res.json({
         success: true,
@@ -458,7 +634,8 @@ router.delete(
         total_requested: ids.length,
         deleted_ids: deleteResult.deletedIds,
         vector_cleanup: {
-          vectors_deleted: vectorDeleteSuccesses,
+          // Vectors stay until the purge.
+          vectors_deleted: 0,
           total_documents: deleteResult.deletedIds.length,
         },
       });
@@ -467,6 +644,50 @@ router.delete(
       res.status(500).json({
         success: false,
         message: (error as Error).message || 'Failed to perform bulk delete',
+      });
+    }
+  }
+);
+
+/**
+ * DELETE /:id - Move a document to the Papierkorb. Its vectors and notebook
+ * links stay until the purge; readers hide it meanwhile.
+ */
+router.delete(
+  '/:id',
+  async (req: DocumentRequest<{ id: string }>, res: Response): Promise<void> => {
+    try {
+      const id = fromParam<DocumentId>(req.params.id);
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+
+      // Ownership check included; throws "not found" otherwise.
+      await postgresDocumentService.trashDocument(id, userId);
+
+      res.json({
+        success: true,
+        message: 'Document deleted successfully',
+      });
+    } catch (error) {
+      log.error('[DELETE /:id] Error:', error);
+
+      if (
+        (error as Error).message.includes('not found') ||
+        (error as Error).message.includes('access denied')
+      ) {
+        res.status(404).json({
+          success: false,
+          message: 'Document not found or access denied',
+        });
+        return;
+      }
+
+      res.status(500).json({
+        success: false,
+        message: (error as Error).message || 'Failed to delete document',
       });
     }
   }

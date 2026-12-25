@@ -15,7 +15,13 @@ import {
   chatStreamBodySchema,
   chatResumeBodySchema,
   chatGraphErrorResponseSchema,
+  chatStreamIdParamsSchema,
+  chatStreamWrapUpBodySchema,
 } from '../schemas/chatGraph.js';
+import {
+  mcpElicitationAnswerBodySchema,
+  mcpElicitationIdParamsSchema,
+} from '../schemas/mcpElicitation.js';
 
 const c = initContract();
 
@@ -59,6 +65,84 @@ export const chatGraphContract = c.router(
         500: chatGraphErrorResponseSchema,
       },
       summary: 'Resume an interrupted ChatGraph pipeline',
+    },
+
+    /**
+     * GET /api/chat-service/streams/:streamId
+     * Re-attach to a turn that is still running (reload, dropped connection).
+     * Replays the turn's SSE bytes from the start, then tails it until done.
+     * The stream id is the turn's placeholder assistant message id, announced
+     * by the `stream_started` event. 204 = nothing left to attach to.
+     * Not under /api/chat-graph: a reconnect is no new generation and must not
+     * count against the generation rate limit.
+     */
+    reattachStream: {
+      method: 'GET',
+      path: '/api/chat-service/streams/:streamId',
+      pathParams: chatStreamIdParamsSchema,
+      responses: {
+        200: c.noBody(),
+        204: c.noBody(),
+        401: chatGraphErrorResponseSchema,
+        404: chatGraphErrorResponseSchema,
+      },
+      summary: 'Re-attach to a running chat turn over SSE',
+    },
+
+    /**
+     * POST /api/chat-service/streams/:streamId/cancel
+     * The stop button: ends the turn server-side, on whichever worker runs it.
+     */
+    cancelStream: {
+      method: 'POST',
+      path: '/api/chat-service/streams/:streamId/cancel',
+      pathParams: chatStreamIdParamsSchema,
+      body: c.noBody(),
+      responses: {
+        204: c.noBody(),
+        401: chatGraphErrorResponseSchema,
+        404: chatGraphErrorResponseSchema,
+      },
+      summary: 'Stop a running chat turn',
+    },
+
+    /**
+     * POST /api/chat-service/streams/:streamId/wrap-up
+     * A message is waiting: the turn ends regularly after its current step and
+     * keeps its tool results and artifacts. A single-pass answer ignores it.
+     */
+    wrapUpStream: {
+      method: 'POST',
+      path: '/api/chat-service/streams/:streamId/wrap-up',
+      pathParams: chatStreamIdParamsSchema,
+      body: chatStreamWrapUpBodySchema,
+      responses: {
+        204: c.noBody(),
+        401: chatGraphErrorResponseSchema,
+        404: chatGraphErrorResponseSchema,
+      },
+      summary: 'End a running chat turn after its current step',
+    },
+
+    /**
+     * POST /api/chat-service/elicitations/:elicitationId
+     * The person's answer to a question of a connected MCP server
+     * (`mcp_elicitation`). The call that asked is held open on the worker that
+     * runs the turn. 404 = not this person's question, or no longer waiting.
+     */
+    answerElicitation: {
+      method: 'POST',
+      path: '/api/chat-service/elicitations/:elicitationId',
+      pathParams: mcpElicitationIdParamsSchema,
+      body: mcpElicitationAnswerBodySchema,
+      responses: {
+        204: c.noBody(),
+        400: chatGraphErrorResponseSchema,
+        401: chatGraphErrorResponseSchema,
+        404: chatGraphErrorResponseSchema,
+        503: chatGraphErrorResponseSchema,
+      },
+      summary: 'Answer a question of a connected MCP server',
     },
   },
   { pathPrefix: '' }

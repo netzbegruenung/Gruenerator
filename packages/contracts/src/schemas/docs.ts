@@ -31,6 +31,8 @@ export const COLLAB_SUBTYPE_VALUES = [
   'canvas',
   'sheets',
   'presentations',
+  'video',
+  'pdf',
 ] as const;
 
 export const collabSubtypeSchema = z.enum(COLLAB_SUBTYPE_VALUES);
@@ -42,7 +44,7 @@ export const docsErrorSchema = z.object({ error: z.string() });
 
 export const docsErrorWithDetailsSchema = z.object({
   error: z.string(),
-  details: z.unknown(),
+  details: z.unknown().optional(),
 });
 
 // ── documentController schemas ──────────────────────────────────────────────
@@ -123,6 +125,8 @@ export const userPermissionEntrySchema = z.object({
   avatar_robot_id: z.string().nullable(),
   permission_level: z.enum(['owner', 'editor', 'viewer']),
   granted_at: z.string(),
+  /** Who granted it; `auto:share_link` marks people who joined via the share link. */
+  granted_by: z.string().nullish(),
 });
 
 export const groupPermissionEntrySchema = z.object({
@@ -165,18 +169,21 @@ export const createDocumentBodySchema = z.object({
   title: z.string().nullish(),
   folder_id: z.string().nullish(),
   document_subtype: collabSubtypeSchema.nullish(),
+  /** Gleich ins Projekt legen (Freigabe mit Schreibrecht, in derselben Transaktion). */
+  groupId: z.string().uuid().nullish(),
 });
 
 /**
  * Body for PUT /api/docs/:id (updateDocument). Replaces the legacy raw controller
- * route. `content`/`wolke_live_sync` are kept so this fully covers the old PUT
- * (title/folder rename is the common case; content + live-sync are editor paths).
+ * route. `content` is kept so this fully covers the old PUT (title/folder rename
+ * is the common case; content is the editor path). `wolke_live_sync` was removed
+ * with the write access to Wolke — old clients still sending it get the key
+ * stripped, not a 400.
  */
 export const updateDocumentBodySchema = z.object({
   title: z.string().nullish(),
   folder_id: z.string().nullish(),
   content: z.string().nullish(),
-  wolke_live_sync: z.boolean().nullish(),
 });
 export type UpdateDocumentBody = z.infer<typeof updateDocumentBodySchema>;
 
@@ -199,6 +206,11 @@ export const listDocumentsQuerySchema = z.object({
    * two-line preview per card and was downloading whole documents to do it.
    */
   preview: z.string().optional(),
+  /**
+   * `'pdf'` adds PDF documents to the list. Opt-in so shipped app binaries,
+   * which never send it, keep getting exactly the list they always did.
+   */
+  include: z.enum(['pdf']).optional(),
 });
 
 // ── groupShareController schemas ─────────────────────────────────────────────
@@ -208,6 +220,8 @@ export const userGroupSchema = z.object({
   id: z.string(),
   name: z.string(),
   role: z.string(),
+  /** Team-Projekt: der Teilen-Dialog belegt dort „Bearbeiten“ vor. Fehlt bei alten Servern. */
+  team: z.boolean().optional(),
 });
 export const userGroupsListSchema = z.array(userGroupSchema);
 
@@ -268,7 +282,7 @@ export const exportToDocsBodySchema = z.object({
 });
 
 export const exportToDocsResponseSchema = z.object({
-  documentId: z.string().uuid(),
+  documentId: z.string().guid(),
   url: z.string(),
   success: z.literal(true),
 });
@@ -279,9 +293,11 @@ export type ExportToDocsResponse = z.infer<typeof exportToDocsResponseSchema>;
 // ── chat → docs live-edit bridge ─────────────────────────────────────────────
 
 /**
- * Payload of the `trigger_doc_edit` SSE event. The chat backend (ChatGraph,
- * intent=edit_current_doc) forwards a doc-edit instruction to the docs editor
- * surface, which dispatches it into BlockNote's AIExtension.
+ * Payload of the `trigger_doc_edit` SSE event. The chat backend forwards a
+ * doc-edit instruction to the docs editor surface, which dispatches it into
+ * BlockNote's AIExtension. Since #3428 the sender is the agentic loop's
+ * `edit_document` tool and `userPrompt` is the MODEL's instruction, not the raw
+ * user text a classifier verdict forwarded.
  *
  * `referenceContent` carries prior assistant text the user referenced
  * ("dies/das einfügen"); it IS sent over the wire and so must be in the type —

@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { actionUrlToRoute, documentIdFromUrl } from './actionUrl';
+import {
+  actionUrlIsOpenable,
+  actionUrlLabel,
+  actionUrlToRoute,
+  documentIdFromUrl,
+} from './actionUrl';
 
 /**
  * Backend `action_url`s are web paths. Getting the document ones wrong sends a
@@ -58,7 +63,133 @@ describe('actionUrlToRoute', () => {
     });
   });
 
-  it('passes any other path straight through', () => {
-    expect(actionUrlToRoute('/chat/thread-1')).toBe('/chat/thread-1');
+  it('opens a chat thread in the chat', () => {
+    expect(actionUrlToRoute('/chat/thread-1')).toEqual({
+      pathname: '/(focused)/chat-conversation',
+      params: { threadId: 'thread-1' },
+    });
   });
+
+  it.each(['/vorlagen', '/notebook/berlin-notebook', '/projekte/g1'])(
+    'pushes %s unchanged — the app has a screen at that path',
+    (url) => {
+      expect(actionUrlToRoute(url)).toBe(url);
+    }
+  );
+
+  it.each([
+    '/boards/b1?card=c1',
+    '/notebooks/n1/bearbeiten',
+    '/agents/new',
+    '/agentura/rezept/neu',
+    '/agentura/rezept/presse/bearbeiten',
+    '/projekte/rezept/neu',
+    '/projekte/rezept/neu?projekt=g1',
+    '/projekte/rezept/presse/bearbeiten',
+    '/vorlagen-neu',
+  ])('opens %s in the web viewer instead of an unmatched route', (url) => {
+    expect(actionUrlToRoute(url)).toEqual({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: url },
+    });
+  });
+});
+
+describe('actionUrlToRoute for projects', () => {
+  it('maps legacy /gruppen/<id> links to the project screen', () => {
+    expect(actionUrlToRoute('/gruppen/g1')).toEqual({
+      pathname: '/(focused)/projekte/[id]',
+      params: { id: 'g1' },
+    });
+  });
+
+  it('maps a bare /gruppen to the project list', () => {
+    expect(actionUrlToRoute('/gruppen')).toBe('/projekte');
+  });
+
+  it('pushes /projekte/<id>?beitrag=<share> unchanged so the screen reads beitrag', () => {
+    expect(actionUrlToRoute('/projekte/g1?beitrag=s1')).toBe('/projekte/g1?beitrag=s1');
+  });
+});
+
+describe('actionUrlToRoute for Grüneratoren', () => {
+  it('opens a recurring task notification on the task screen', () => {
+    expect(actionUrlToRoute('/wiederkehrend?task=t1')).toEqual({
+      pathname: '/(focused)/grueneratoren/aufgabe/[id]',
+      params: { id: 't1' },
+    });
+    expect(actionUrlToRoute('/wiederkehrend')).toBe('/(focused)/agents');
+  });
+
+  it('opens agent and recipe detail links natively', () => {
+    expect(actionUrlToRoute('/agentura/agent/pressestelle-ab12cd')).toEqual({
+      pathname: '/(focused)/grueneratoren/agent/[slug]',
+      params: { slug: 'pressestelle-ab12cd' },
+    });
+    expect(actionUrlToRoute('/agentura/skill/presse')).toEqual({
+      pathname: '/(focused)/grueneratoren/rezept/[mention]',
+      params: { mention: 'presse' },
+    });
+  });
+
+  it('opens the overview, and the Agentura as the Marktplatz', () => {
+    expect(actionUrlToRoute('/grueneratoren')).toBe('/(focused)/agents');
+    expect(actionUrlToRoute('/agentura?von=oeffentlich')).toBe('/marktplatz?von=oeffentlich');
+    expect(actionUrlToRoute('/agentura?type=recipe')).toBe('/marktplatz?art=rezepte');
+    // The old overview shelves still mean the overview.
+    expect(actionUrlToRoute('/agentura?cat=meine')).toBe('/(focused)/agents');
+  });
+
+  it('opens the Marktplatz and the old sticker Entdecken natively', () => {
+    expect(actionUrlToRoute('/marktplatz?art=vorlagen')).toBe('/marktplatz?art=vorlagen');
+    // A shared item link opens its detail in the native screen.
+    expect(actionUrlToRoute('/marktplatz?art=agents&item=agent%3Au1')).toBe(
+      '/marktplatz?art=agents&item=agent%3Au1'
+    );
+    expect(actionUrlToRoute('/studio/sticker/entdecken?q=sonne')).toBe(
+      '/marktplatz?art=sticker&q=sonne'
+    );
+  });
+});
+
+describe('actionUrlLabel', () => {
+  it.each([
+    ['/document/abc', 'Dokument öffnen'],
+    ['/gruppen/my-project-a1b2c3', 'Projekt öffnen'],
+    ['/projekte/42', 'Projekt öffnen'],
+    ['/notebooks/mein-notebook-a1b2c3', 'Notebook öffnen'],
+    ['/boards/b1', 'Board öffnen'],
+    ['/agentura/agent/mein-agent', 'Agent öffnen'],
+    ['/agentura/rezept/mein-rezept', 'Rezept öffnen'],
+    ['/grueneratoren', 'Öffnen'],
+    ['/settings/wolke', 'Öffnen'],
+    ['/settings/friends?friend=assistenz', 'Einstellungen öffnen'],
+  ])('%s → %s', (url, label) => {
+    expect(actionUrlLabel(url)).toBe(label);
+  });
+});
+
+describe('actionUrlIsOpenable and agents', () => {
+  it('routes a friend’s settings to the native screen', () => {
+    expect(actionUrlToRoute('/settings/friends?friend=social')).toEqual({
+      pathname: '/einstellungen/friend/[friendId]',
+      params: { friendId: 'social' },
+    });
+  });
+
+  it('routes /agents/<slug> to the native agent detail', () => {
+    expect(actionUrlToRoute('/agents/mein-agent-a1b2c3')).toEqual({
+      pathname: '/(focused)/grueneratoren/agent/[slug]',
+      params: { slug: 'mein-agent-a1b2c3' },
+    });
+  });
+
+  it.each(['/gruppen/42', '/agents/x', '/boards/b1', '/notebooks/n-a1b2c3', '/document/d1'])(
+    'opens %s',
+    (url) => expect(actionUrlIsOpenable(url)).toBe(true)
+  );
+
+  it.each(['/settings/wolke', '/agents/new/x'])('does not open %s', (url) =>
+    expect(actionUrlIsOpenable(url)).toBe(false)
+  );
 });

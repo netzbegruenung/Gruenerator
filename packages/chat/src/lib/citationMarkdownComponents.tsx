@@ -1,9 +1,11 @@
-import { unstable_memoizeMarkdownComponents as memoizeMarkdownComponents } from '@assistant-ui/react-markdown';
+import { memoizeMarkdownComponents } from '@assistant-ui/react-markdown';
 import { type ReactNode } from 'react';
 
 import { ChatCodeBlock } from '../components/message-parts/ChatCodeBlock';
 
 import { processChildren } from './citationProcessing';
+import { MarkdownImage } from './markdownImage';
+import { MarkdownTable, MarkdownTableHeaderCell } from './markdownTable';
 
 import type { Citation } from '../hooks/useChatGraphStream';
 
@@ -11,6 +13,7 @@ export function makeCitationComponents(citationMap: Map<number, Citation>) {
   const withCitations = (children: ReactNode) => processChildren(children, citationMap, true);
 
   return memoizeMarkdownComponents({
+    img: MarkdownImage,
     a: ({ children, href }: { children?: ReactNode; href?: string }) => (
       <a
         href={href}
@@ -43,8 +46,11 @@ export function makeCitationComponents(citationMap: Map<number, Citation>) {
     ul: ({ children }: { children?: ReactNode }) => (
       <ul className="my-2 list-disc space-y-1 pl-4">{children}</ul>
     ),
-    ol: ({ children }: { children?: ReactNode }) => (
-      <ol className="my-2 list-decimal space-y-1 pl-4">{children}</ol>
+    // `start` durchreichen: ohne ihn begann jede Liste bei 1, auch „3. Schritt …".
+    ol: ({ children, start }: { children?: ReactNode; start?: number }) => (
+      <ol start={start} className="my-2 list-decimal space-y-1 pl-4">
+        {children}
+      </ol>
     ),
     li: ({ children }: { children?: ReactNode }) => (
       <li className="leading-relaxed">{withCitations(children)}</li>
@@ -65,14 +71,8 @@ export function makeCitationComponents(citationMap: Map<number, Citation>) {
     blockquote: ({ children }: { children?: ReactNode }) => (
       <blockquote className="my-2 border-l-4 border-primary pl-4 italic">{children}</blockquote>
     ),
-    table: ({ children }: { children?: ReactNode }) => (
-      <div className="my-4 overflow-x-auto">
-        <table className="w-full border-collapse">{children}</table>
-      </div>
-    ),
-    th: ({ children }: { children?: ReactNode }) => (
-      <th className="border border-border px-3 py-2 text-left font-semibold">{children}</th>
-    ),
+    table: MarkdownTable,
+    th: MarkdownTableHeaderCell,
     td: ({ children }: { children?: ReactNode }) => (
       <td className="border border-border px-3 py-2">{withCitations(children)}</td>
     ),

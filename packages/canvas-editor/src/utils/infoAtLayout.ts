@@ -9,16 +9,16 @@
  * Aus der Guideline zurückgerechnet: Satzmaß ~0,76 der Blattbreite, Infotext
  * ~100 px, Introline ~34 px, Blockmitte leicht unterhalb der Blattmitte.
  *
- * Spiegelbild von apps/api/routes/sharepic/sharepic_canvas/at/info_at_canvas.ts.
+ * Übernommen vom inzwischen entfernten serverseitigen Info-AT-Renderer.
  */
 
+import { measureTextWidthWithFont, wrapTextAccurate } from '@ggraphic/editor/text';
+
+import { SYSTEM_ASSETS } from '../brand/grueneAssets';
 import { getBrandTheme } from '../brand/theme';
 
-import { SYSTEM_ASSETS } from './canvasAssets';
-import { measureTextWidthWithFont, wrapTextAccurate } from './textUtils';
-
 const AT = getBrandTheme('de-AT');
-const LOGO_ASPECT = 1410 / 1239;
+const LOGO_ASPECT = 1239 / 1410;
 
 export const INFO_AT_CONFIG = {
   canvas: { width: 1080, height: 1350 },

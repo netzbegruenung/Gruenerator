@@ -13,8 +13,9 @@
  * exportiert.
  */
 
-import { findBestMatch } from '@gruenerator/shared/utils';
+import { findBestMatch, isCloudShareUrl } from '@gruenerator/shared/utils';
 
+import { compoundGenerationKind } from '../../../../routes/chat/services/agenticLoop/routing.js';
 import { escapeRegExp } from '../../../../services/BaseSearchService/textUtils.js';
 import { createLogger } from '../../../../utils/logger.js';
 
@@ -24,14 +25,24 @@ import {
   NOUN_TRIGGER_MAX_LENGTH,
   type AnalyzedMessage,
   type ClassifierRule,
+  type MessageAnalysisOptions,
 } from './analyzedMessage.js';
-import { CLASSIFIER_CONTEXT_MESSAGES, CLASSIFIER_CONTEXT_MAX_CHARS } from './classifierSignals.js';
 import {
+  asksForDesignVorlagen,
+  CLASSIFIER_CONTEXT_MESSAGES,
+  CLASSIFIER_CONTEXT_MAX_CHARS,
+  looksLikeGeltungsfrage,
+} from './classifierSignals.js';
+import {
+  ARTIFACT_NOUN_BY_KIND,
+  asksForSharepic,
   creationOrderPattern,
   dictatesInlineTableColumns,
+  EXPLAINABLE_ORDER_PATTERN,
   hasExplicitSharepicWord,
-  isNegatedArtifactRequest,
   negatedOrMeta,
+  PDF_ORDER_PATTERN,
+  POST_NOUN_PATTERN,
   stripQuotedSpans,
 } from './fastPathGuards.js';
 
@@ -40,20 +51,22 @@ import type { ModelMessage } from 'ai';
 
 // Generation intents reachable via the fuzzy keyword fallback (only `image`,
 // via 'grafik'/'illustration'); negated/meta artifact words must not match them.
-const GENERATION_FUZZY_INTENTS = new Set<SearchIntent>(['image']);
+// Politik dieses Rückfalls, keine Eigenschaft der Intents: welche
+// Generierungs-Intents eine unscharfe Stichwortübereinstimmung überhaupt
+// auslösen darf.
+const GENERATION_FUZZY_INTENTS: ReadonlySet<SearchIntent> = new Set([
+  'image',
+] as const satisfies readonly SearchIntent[]);
 
 const log = createLogger('ChatGraph:Classifier');
 
-// ── Combined social post (EXPERIMENTAL) ─────────────────────────────────────
+// ── Social-Post-Vokabular ───────────────────────────────────────────────────
 // Shared by the heuristic fast-path and the classifier's dedicated branches so
 // escape hatches and platform detection can't drift between tiers.
 
-/**
- * A combined ask names BOTH a sharepic and a post noun ("Post mit Sharepic").
- * Such a turn belongs to `social_post`, which now carries the sharepic half
- * itself — the sharepic-only fast path must stand down for it.
- */
-export const POST_NOUN_PATTERN = /\b(post(ing)?|beitrag|tweet|caption)\b/i;
+// Lebt im Blatt `fastPathGuards`, weil die Verbund-Garantie im Loop dieselbe
+// Vorfahrt braucht; hier nur weitergereicht für die bestehenden Importeure.
+export { POST_NOUN_PATTERN };
 
 /**
  * "Grafik"/"Kachel" name three different products in this app: a branded
@@ -65,6 +78,9 @@ const AMBIGUOUS_GRAPHIC_NOUN = /\b(grafik(en)?|kachel(n)?)\b/i;
 /** Words that already say WHICH kind is meant — no question needed. */
 const GRAPHIC_KIND_DISAMBIGUATOR =
   /\b(diagramm\w*|chart|graph|torte|balken|kreis|kurve|statistik\w*|daten|zahlen|werte|male|mal\s|zeichne\w*|illustrier\w*|foto\w*|bild\w*|logo|karte|infografik\w*)\b/i;
+
+/** A deck order: there "Kacheln" names the deck template, not a graphic. */
+const DECK_NOUN = /(?<!\p{L})(?:pr[äa]sentation(?:en)?|folien(?:satz)?|slides?)(?!\p{L})/iu;
 
 /** Only a CREATION ask needs disambiguating; a question about graphics does not. */
 const GRAPHIC_CREATE_VERB =
@@ -80,13 +96,14 @@ export function isAmbiguousGraphicRequest(text: string): boolean {
   if (!AMBIGUOUS_GRAPHIC_NOUN.test(t)) return false;
   if (hasExplicitSharepicWord(t)) return false;
   if (GRAPHIC_KIND_DISAMBIGUATOR.test(t)) return false;
+  if (DECK_NOUN.test(t)) return false;
   if (!GRAPHIC_CREATE_VERB.test(t)) return false;
   return !negatedOrMeta(t, AMBIGUOUS_GRAPHIC_NOUN);
 }
 
 const INSTAGRAM_PLATFORM_PATTERN = /\b(instagram|insta|reels?|story)\b/i;
 const FACEBOOK_PLATFORM_PATTERN = /\b(facebook|fb|fb-?post|fb-?beitrag)\b/i;
-// Mastodon/Bluesky share Twitter's 280-char budget (see prompts/social.json).
+// Mastodon/Bluesky share Twitter's 280-char budget.
 const TWITTER_PLATFORM_PATTERN = /\b(twitter|tweets?|tweete\w*|x-?post|bluesky|mastodon)\b/i;
 const LINKEDIN_PLATFORM_PATTERN = /\blinked-?in\b/i;
 
@@ -148,6 +165,12 @@ const SOCIAL_TRIGGER_NOUN_PATTERN = /\b(social\s*media|post|tweet|instagram)\b/i
 /**
  * Keywords for fuzzy matching in heuristic fallback.
  * Maps intents to their trigger keywords.
+ *
+ * Der `Exclude<…>`-Schlüsseltyp ist der Wächter, nicht Zierrat: ein neuer
+ * Intent steht nicht in der Ausschlussliste, wird damit zum PFLICHTfeld dieses
+ * Records und bricht den Build (verifiziert: TS2741). Wer keine Stichwörter
+ * geben will, muss den Intent hier ausdrücklich ausschliessen und begründen —
+ * genau das tun die Zeilen unten. Stillschweigend stichwortlos geht nicht.
  */
 export const INTENT_KEYWORDS: Record<
   Exclude<
@@ -155,22 +178,34 @@ export const INTENT_KEYWORDS: Record<
     | 'direct'
     // Decided by GREETING_PREFIX_PATTERN, not by keyword scoring.
     | 'greeting'
+    // Nur per @-Erwähnung: eine Frage nach dem Abgeordnetenhaus erreicht `landtag`
+    // ohnehin (de-DE montiert, `LANDTAG_RE` in domainTools weist hin), und das Wort
+    // ist zugleich `queryAliases` des Abgeordnetenhaus-Notebooks.
+    | 'abgeordnetenhaus'
+    // Nur per @-Erwähnung bzw. über die Werkzeuggruppe (`toolScope.ts`, Stichwörter
+    // wie „LDK" oder „Änderungsantrag"): ein eigenes Verdikt bräuchte es nicht.
+    | 'antragsgruen'
     // Decided by the creative-task branches, not by keyword scoring.
     | 'produktion'
     | 'image_edit'
     | 'sharepic'
     | 'save_as_doc'
     | 'create_sheet'
+    // edit_sheet is decided deterministically by Tier 2.7 (lastToolContext +
+    // modification keywords), never keyword-scored here.
+    | 'edit_sheet'
     | 'create_presentation'
     | 'create_pdf'
-    // create_recurring_task is LLM-classified (needs a schedule); no keyword heuristic.
+    | 'create_explainable'
+    // create_recurring_task is retired (09/2026): Tier 3.4 answers a recurring
+    // order with `agentic` + pin on the `recurring_tasks` tool. Kept in the
+    // union only because the enum value stays.
     | 'create_recurring_task'
     | 'modify_doc'
     | 'edit_current_doc'
     | 'modify_board'
     | 'edit_current_board'
     | 'share_doc'
-    | 'pressemitteilung_examples'
     // scrape_url is detected by URL presence in the message (extractUrls), not keywords.
     | 'scrape_url'
     // artifact is detected by a dedicated pattern (noun + create imperative), not keywords.
@@ -179,18 +214,19 @@ export const INTENT_KEYWORDS: Record<
     | 'compute'
     // agentic is a router disposition (loop demotion), never keyword-matched.
     | 'agentic'
-    // social_post is detected by the dedicated creation-verb + social-noun rule, not keywords.
+    // Stillgelegt (08/2026): ein Social-Post ist eine Textsorte, kein Verdikt.
+    // Die Regel, die einmal hierher zeigte, liefert heute `produktion`.
     | 'social_post'
     // chat_history is detected by the dedicated past-conversation regex, not keywords.
     | 'chat_history'
-    // mcp (EXPERIMENTAL) is gated via the @mcp mention + conservative LLM prose,
+    // mcp is retired (#4043): a connector turn is `agentic` + mcpServerScope,
+    // scoped by @<server>, the server's name or the thread's sticky server —
     // never keyword-classified (would misfire on generic "tool"/"server" words).
     | 'mcp'
     // Retired. These were excluded as "LLM-classified only, because bare
     // keywords like bahn/wetter/news would hijack policy queries (Bahnreform,
     // Klimapolitik)". They are not classified at all now — as managed connectors
-    // they are selected by vocabulary in the router (`managedSourceTrigger`),
-    // which carries exactly that policy-vs-data boundary in its word endings.
+    // they mount only on an @mention or when pinned.
     // The exclusion stays: this Record is total over the union, and a retired
     // intent has no keywords to give it.
     | 'bahn'
@@ -199,6 +235,11 @@ export const INTENT_KEYWORDS: Record<
     | 'wetter'
     | 'news'
     | 'umfragen'
+    // Ebenfalls stillgelegt, aber nie keyword-klassifiziert gewesen: die
+    // PM-Beispiele hingen immer an einer Erwähnung bzw. am Zweig für
+    // Inhalte-Agenten. `@pressemitteilungen` zurrt heute Werkzeug und Rezept
+    // fest (`pinsTool`/`activatesSkill`), das Verdikt gibt es nicht mehr.
+    | 'pressemitteilung_examples'
     // hilfe is detected by the dedicated instructional-question gate
     // (looksLikeDocsHelpQuestion, classifier Tier 2.9). Bare keywords like
     // "hilfe"/"anleitung" would hijack content queries ("hilf mir bei ...").
@@ -215,6 +256,16 @@ export const INTENT_KEYWORDS: Record<
   search: ['wahlprogramm', 'beschluss', 'grundsatzprogramm'],
   examples: ['beispiel', 'vorlage', 'tweet', 'instagram', 'social'],
   abgeordnetenwatch: [
+    // Die Verbform steht neben den Substantiven, weil die natürliche Frageform
+    // sie benutzt: "Wie hat die SPD zum Heizungsgesetz abgestimmt?" traf keines
+    // der Substantive, fiel auf `direct@0.50` und wurde deshalb nicht
+    // demotiert — der Planer rief kein Werkzeug und antwortete mit dem Ehrlichkeitshinweis (Nightly-Eval 18.08.2026,
+    // `followup-bundestag-scope` t0). Der Fuzzy-Abgleich deckt darüber auch
+    // "gestimmt" ab. "Wie stimmte die FDP…" bleibt bewusst ungedeckt: mit
+    // 'stimmte' in der Liste kippten vier harmlose Sätze mit ("Stimmt die
+    // Aussage, dass…", "stimme den Text auf die Zielgruppe ab", "die Stimmung
+    // stimmte nicht") in einen erzwungenen Abruf. Gemessen, nicht geschätzt.
+    'abgestimmt',
     'abstimmungsverhalten',
     'nebentätigkeit',
     'nebentätigkeiten',
@@ -266,7 +317,9 @@ const IMAGE_REGEN_PATTERN =
 
 // "nochmal" can also mean repeat-the-ANSWER — explain/repeat verbs keep the
 // prose path. Question-initial messages ("Was war nochmal der Prompt?") too.
-const ANSWER_REPEAT_PATTERN =
+// Also read by the classifier's failed-tool-turn follow-up: "warum?" after a
+// failed call asks for an explanation, not a retry.
+export const ANSWER_REPEAT_PATTERN =
   /(?:^|\W)(erkl(?:ä|ae)r|erz(?:ä|ae)hl|beschreib|wiederhol|begr(?:ü|ue)nd|zusammenfass|fass\b|antwort|sag\s+(?:mir|es|das)|warum|wieso|weshalb)/i;
 
 /**
@@ -309,8 +362,7 @@ export function mentionsImageNoun(text: string): boolean {
 // Eigenes Vokabular statt Mitbenutzung von `sharepicEditHeuristics`: dessen
 // Nomen beschreiben eine Vorlage (zeile, balken, karussell, folie), nicht ein
 // Foto, und die Bildteile hier (licht, himmel, gesicht, stil) kennt es nicht.
-// Die Geschwister-Module (`socialPostEditHeuristics`, `reelEditHeuristics`)
-// halten es genauso — ein Vokabular pro Artefaktart.
+// Das Geschwister-Modul (`socialPostEditHeuristics`) hält es genauso — ein Vokabular pro Artefaktart.
 //
 // `(?<!\p{L})` statt `\b`, weil JS-`\b` nur ASCII kennt: vor „ä" gibt es keine
 // Wortgrenze, `\bändere` matcht nie.
@@ -368,77 +420,6 @@ export function isImageEditInstruction(text: string): boolean {
   return IMAGE_EDIT_INSTRUCTION_VERB_PATTERN.test(text) && IMAGE_ELEMENT_NOUN_PATTERN.test(text);
 }
 
-// Verbs that ask to SEE something that already exists, as opposed to having it
-// made. Kept separate from SEARCH_LOOKUP_VERB_PATTERN below: that one gates a
-// scope restriction and may under-fire safely, while this one decides whether we
-// pay for image hits, so it lists the showing verbs ("zeig", "hast du") that a
-// search-verb pattern has no reason to know about.
-const IMAGE_LOOKUP_VERB_PATTERN =
-  /\b(?:zeig\w*|find\w*|such\w*|schick\w*|gib\s+mir|hast\s+du|gibt\s+es|gibts|existier\w*|recherchier\w*|google\w*)\b/i;
-
-// Verbs that ask for a NEW image. Their presence vetoes the lookup reading even
-// when a showing verb is also there ("such ein Motiv und erstell daraus ein
-// Bild") — buying stock links for a generation request is the expensive mistake,
-// and the image intent already owns that turn.
-const IMAGE_CREATE_VERB_PATTERN =
-  /\b(?:erstell\w*|generier\w*|erzeug\w*|zeichne\w*|male\w*|mal\s|illustrier\w*|entwirf\w*|entwerf\w*|bau\w*)\b/i;
-
-// "Bilder von der Demo" as a whole message: a bare noun phrase with no verb at
-// all is still unambiguously a request to see them. Anchored at the start so it
-// cannot match the noun buried in prose ("… erklärt das Bild von der Demo").
-const BARE_IMAGE_REQUEST_PATTERN =
-  /^\s*(?:bitte\s+)?(?:bilder|fotos|photos|images|pictures|aufnahmen)\b/i;
-
-// Image nouns INCLUDING their German plurals, for the lookup gate below.
-//
-// Deliberately not `IMAGE_NOUN_PATTERN`/`IMAGE_GEN_NOUN_PATTERN`: both of those
-// stop at "bild" and "foto" and reject "Bilder"/"Fotos", because their alternation
-// is followed by a boundary assertion and "bild" inside "bilder" has none. Those
-// two patterns gate the image-EDIT and image-GENERATION paths, where the singular
-// is what people write ("bearbeite das Foto"), so widening them would change
-// routing that has nothing to do with this feature. Here the plural is the
-// dominant phrasing — nobody asks for "ein Bild von der Demo" when they mean
-// several — so the gate needs its own pattern, and using the SAME one for the
-// presence check and the negation check is what keeps those two from drifting
-// apart (a noun the gate accepts but the negation guard cannot see is a hole).
-const IMAGE_LOOKUP_NOUN_PATTERN =
-  /\b(?:bild(?:er)?|foto(?:s)?|photo(?:s)?|image(?:s)?|picture(?:s)?|aufnahme(?:n)?)\b/i;
-
-/**
- * True when the user wants to SEE existing images from the web, not to have one
- * generated — the only signal that may switch `includeImages` on.
- *
- * This distinction is the whole reason the function exists. "Erstell ein Bild von
- * einem Windrad" and "zeig mir Bilder von Windrädern" share every noun and differ
- * only in the verb, yet they route to entirely different subsystems: one to image
- * generation, the other to the web search. Getting it wrong in the expensive
- * direction means paying for stock links on a generation turn; getting it wrong in
- * the cheap direction means the user sees no images and asks again.
- *
- * Deliberately narrow. Images are never a default (a factual question would pay
- * for pictures nobody looks at), so an under-firing heuristic costs one clarifying
- * turn while an over-firing one costs money on every turn that happens to mention
- * a photo. The `bilder: true` tool argument is the escape hatch for the phrasings
- * this misses — in the loop, the model can say what it wants directly.
- */
-export function wantsImageResults(text: string): boolean {
-  if (!IMAGE_LOOKUP_NOUN_PATTERN.test(text)) return false;
-  // "ohne Bilder" / "keine Fotos" — a refusal must never be read as a request.
-  // Fed the SAME pattern as the gate above: with the singular-only pattern this
-  // guard was a no-op on exactly the phrasings the gate accepts, so "zeig mir
-  // keine Fotos" passed straight through it.
-  //
-  // Only the NEGATION half, not `negatedOrMeta`. The meta-question half stands
-  // every artifact fast path down when the message opens with a question word,
-  // because "Was macht ein gutes Sharepic aus?" must not build a sharepic. For a
-  // LOOKUP that reasoning inverts: "gibt es Fotos von dem Protest?" is the
-  // request, and `gibt es` is literally one of the openings that pattern rejects.
-  if (isNegatedArtifactRequest(text, IMAGE_LOOKUP_NOUN_PATTERN)) return false;
-  if (IMAGE_CREATE_VERB_PATTERN.test(text)) return false;
-  if (hasImageEditVerb(text)) return false;
-  return IMAGE_LOOKUP_VERB_PATTERN.test(text) || BARE_IMAGE_REQUEST_PATTERN.test(text);
-}
-
 // Document mutation verbs — used by classifierNode to route `edit_current_doc`
 // (open doc in editor) and `modify_doc` (collaborative doc mention) intents.
 // Same `(?:^|\W)` anchor reasoning as IMAGE_EDIT_VERB_PATTERN above: JS `\b` is
@@ -456,7 +437,29 @@ export function wantsImageResults(text: string): boolean {
 // the LLM's job. Only add stems for verbs frequent enough to justify
 // bypassing the LLM call.
 export const DOC_MODIFY_PATTERN =
-  /(?:^|\W)(aender|änder|bearbeit|ergaenz|ergänz|aktualisier|ueberarbeit|überarbeit|f(?:ü|ue)g(?:e)?\s+\S.{0,40}?\s+(?:hinzu|ein)|einf(?:ü|ue)g|vereinfach|umschreib|schreib\s+\S.{0,40}?\s+(?:um|neu)|kuerz|kürz|erweiter|verläng|verlaenger|ersetz|umformulier|formulier\s+\S.{0,40}?\s+(?:um|neu)|verbesser|korrigier|anpass|pass\s+\S.{0,40}?\s+an|entfern|loesch|lösch|streich|(?:ü|ue)bersetz|mach\s+\S.{0,40}?\s+(?:k(?:ü|ue)rzer|l(?:ä|ae)nger|pr(?:ä|ae)ziser|kompakter|pr(?:ä|ae)gnanter|knackiger|schlagkr(?:ä|ae)ftiger|verst(?:ä|ae)ndlicher|freundlicher|formeller|pers(?:ö|oe)nlicher))/i;
+  /(?:^|\W)(aender|änder|bearbeit|ergaenz|ergänz|aktualisier|ueberarbeit|überarbeit|f(?:ü|ue)g(?:e)?\s+\S.{0,40}?\s+(?:hinzu|ein)|einf(?:ü|ue)g|vereinfach|umschreib|schreib\s+\S.{0,40}?\s+(?:um|neu)|kuerz|kürz|erweiter|verläng|verlaenger|ersetz|umformulier|formulier\s+\S.{0,40}?\s+(?:um|neu)|verbesser|korrigier|anpass|pass\s+\S.{0,40}?\s+an|entfern|loesch|lösch|streich|(?:sortier|verschieb)(?:e|en)?(?![a-zäöüß])|(?:ü|ue)bersetz|mach\s+\S.{0,40}?\s+(?:k(?:ü|ue)rzer|l(?:ä|ae)nger|pr(?:ä|ae)ziser|kompakter|pr(?:ä|ae)gnanter|knackiger|schlagkr(?:ä|ae)ftiger|verst(?:ä|ae)ndlicher|freundlicher|formeller|pers(?:ö|oe)nlicher|fett|kursiv|unterstrichen|durchgestrichen|gr(?:ö|oe)(?:ss|ß)er|kleiner|farbig|bunt(?:er)?)|(?:fett|kursiv|unterstrichen|durchgestrichen|gr(?:ö|oe)(?:ss|ß)er|kleiner|farbig|bunt(?:er)?)\s+mach)/i;
+
+/**
+ * Board mutation verbs — the boards counterpart of {@link DOC_MODIFY_PATTERN}.
+ *
+ * Imperative edit verbs only. Uses `-e`/`-en` imperative/infinitive endings
+ * (NOT bare stems) so participles/nouns in QUESTIONS don't misfire — e.g.
+ * "was wurde geändert/gelöscht/markiert?", "welche Labels gibt es?",
+ * "wie ist es sortiert?" must NOT route to an edit. Noun keywords (label,
+ * status, …) only count when preceded by an edit verb (füge … hinzu /
+ * erstelle / setze … / weise … zu).
+ * Leading `(?<![\p{L}])` (not `\b`) so umlaut-initial verbs (ändere,
+ * überarbeite) match after a space — `\b` fails there since ä/ü aren't ASCII
+ * word chars. `u` flag enables \p{L}.
+ *
+ * Two readers, and they must agree: the classifier's `edit_current_board`
+ * fast-path, and the loop's edit guarantee (`loopGuarantees.createEnsureOwedTools`),
+ * which forces `edit_document` when the planner skipped it. A copy in the second
+ * place would drift, and the failure is silent — the turn ends with the generic
+ * "keine passende Antwort" instead of the edit the user asked for.
+ */
+export const BOARD_MODIFY_PATTERN =
+  /(?<![\p{L}])(f(?:ü|ue)ge?\s+\S.{0,40}?\s+hinzu|neue[rs]?\s+(karte|aufgabe|spalte|feld|ansicht)|erstelle\s+\S.{0,40}?\s*(aufgabe|karte|spalte|ansicht|feld)|erstelle\s+(aufgabe|karte|spalte|ansicht|feld)|aktualisiere|(?:ä|ae)ndere|erg(?:ä|ae)nze|(?:ü|ue)berarbeite|vereinfache|(?:um)?strukturiere?|l(?:ö|oe)sche?|entferne|verschiebe|sortiere?|kommentiere|markiere|weise\s+\S.{0,40}?\s+zu\b|setze?\s+\S.{0,40}?\s+(?:f(?:ä|ae)llig|frist|status|zust(?:ä|ae)ndig|als|auf|zu\b)|setze?\s+(f(?:ä|ae)llig|frist|status|zust(?:ä|ae)ndig))/iu;
 
 /**
  * Find intent using fuzzy (Levenshtein-based) matching.
@@ -482,9 +485,27 @@ export function fuzzyMatchIntent(word: string, threshold = 0.75): SearchIntent |
 export function extractSearchTopic(query: string): string {
   // Strip leading task verbs + article/filler words + content type nouns + prepositions
   // Note: preposition alternatives are ordered longest-first to prevent partial matches
+  //
+  // Two gaps closed on 20.08.2026, both visible in one live query — the refiner
+  // had failed, and the fallback handed the embedding search
+  // "schreibe darauf basierend einen antrag für mehr hitzeschtutz für alfter",
+  // typo and all, because nothing in the pattern matched:
+  //   1. `darauf basierend` / `auf dieser basis` are fillers of the same kind as
+  //      "bitte" — they point back at material already in the prompt and say
+  //      nothing about the topic;
+  //   2. the noun list is the user's OWN word, so it has to carry the party's
+  //      actual Textsorten. `antrag`, `beschluss` and `resolution` were missing.
+  //      Longest-first, so `antragstext` is not eaten by `antrag`.
+  //
+  // The noun group ends on `(?![a-zäöüß])` because the alternatives are prefixes
+  // of real words: without it `beschluss` matches inside "Beschlussempfehlung"
+  // and the topic starts at "empfehlung". Longest-first only orders the listed
+  // words against each other; it says nothing about words that are NOT listed.
+  // Failing the whole pattern is the better outcome — the untouched query is the
+  // documented fallback, a truncated noun is a silently wrong search.
   const stripped = query
     .replace(
-      /^(schreib|erstell|formulier|verfass|generier|mach|bereite|entwirf|erstelle|schreibe|formuliere|verfasse)[etn]*\s*(mir\s+)?(bitte\s+)?(eine?[nrms]?\s+)?(kurze[nrms]?\s+|lange[nrms]?\s+|ausführliche[nrms]?\s+)?(pressemitteilung|pressemeldung|pm|artikel|beitrag|blogpost|rede|ansprache|statement|argumentation|argumente|faktencheck|analyse|bericht|report|text|entwurf|zusammenfassung|post|tweet)\s*(über das thema|zu dem thema|zum thema|bezüglich|betreffend|über|zum|zur|zu)?\s*/i,
+      /^(schreib|erstell|formulier|verfass|generier|mach|bereite|entwirf|erstelle|schreibe|formuliere|verfasse)[etn]*\s*(mir\s+)?(bitte\s+)?(darauf\s+basierend\s+|auf\s+dieser\s+basis\s+|auf\s+basis\s+(davon|dessen)\s+|daraus\s+)?(mir\s+)?(bitte\s+)?(eine?[nrms]?\s+)?(kurze[nrms]?\s+|lange[nrms]?\s+|ausführliche[nrms]?\s+)?(pressemitteilung|pressemeldung|pm|antragsentwurf|antragstext|antrag|beschlussvorlage|beschluss|resolution|artikel|beitrag|blogpost|rede|ansprache|statement|argumentation|argumente|faktencheck|analyse|bericht|report|text|entwurf|zusammenfassung|post|tweet)(?![a-zäöüß])\s*(über das thema|zu dem thema|zum thema|bezüglich|betreffend|über|für|zum|zur|zu)?\s*/i,
       ''
     )
     .trim();
@@ -552,7 +573,21 @@ export function extractUrls(text: string): string[] {
   return [...seen];
 }
 
-/** Domains to include/exclude when the caller wires them into Linkup's
+/**
+ * URLs, die zum Crawlen taugen.
+ *
+ * Ein Nextcloud-Freigabe-Link (`…/s/<token>`) taugt NICHT: dahinter liegt eine
+ * Single-Page-App, ein GET auf die Adresse liefert deren Hülle und keinen
+ * Ordnerinhalt — der Inhalt kommt nur über WebDAV. Bis hierher landete genau
+ * der Satz „füge diesen Wolke-Link hinzu: https://…/s/…" auf `scrape_url` und
+ * bekam Markup statt Dateien. Das Werkzeug `cloud_files` ist dafür zuständig;
+ * es liest den Link aus dem Nachrichtentext, der unverändert im Kontext steht.
+ */
+export function crawlableUrls(text: string): string[] {
+  return extractUrls(text).filter((url) => !isCloudShareUrl(url));
+}
+
+/** Domains to include/exclude when the caller wires them into the web search's
  *  `includeDomains`/`excludeDomains`. Both keys are always present, possibly empty. */
 export interface DomainScope {
   include: string[];
@@ -707,7 +742,7 @@ function isConnectorOnly(window: string): boolean {
 /**
  * Detect a domain search scope from free text ("such auf zeit.de und
  * spiegel.de nach X" → include zeit.de + spiegel.de), for wiring into
- * Linkup's `includeDomains`/`excludeDomains`.
+ * the web search's `includeDomains`/`excludeDomains`.
  *
  * Two deliberate exclusions, each with its own failure-mode reasoning:
  *
@@ -840,17 +875,8 @@ export function looksMultiTopic(query: string): boolean {
 // boundary is `(?![a-zäöüß0-9])`, not `\b` — JS \b is ASCII-only, so `fuß\b`
 // before a space can never match. Module scope: new RegExp compiles per
 // call, unlike regex literals.
-// Finished PDFs, incl. letterhead and fillable forms. The nouns are deliberately
-// qualified ("als PDF", "ein PDF", "PDF-Dokument") rather than a bare "pdf": a
-// bare noun plus a nearby creation verb also describes work ON an existing file
-// ("erstell eine Zusammenfassung des PDFs").
-const PDF_CREATE_PATTERN = creationOrderPattern(
-  'als\\s+pdf|ein\\s+pdf|pdf[\\s-]?(?:dokument|datei|formular|vorlage)|briefkopf' +
-    '|offiziell[a-zäöü]*\\s+(?:brief|schreiben|anschreiben)' +
-    '|(?:ausfüllbar|ausfuellbar)[a-zäöü]*\\s+(?:formular|vorlage|dokument)' +
-    '|formular\\s+zum\\s+ausfüllen|fragebogen|anmeldebogen|antragsformular|anmeldeformular',
-  { extraVerbs: 'schreib', forward: 60 }
-);
+const PDF_NOUN_PATTERN =
+  /\b(?:pdf\w*|briefkopf\w*|formular\w*|fragebogen\w*|anmeldebogen\w*|antragsformular\w*|anmeldeformular\w*)\b/i;
 
 const PRESENTATION_NOUN_SRC = 'präsentation|foliensatz|folien|slides?|pitch[\\s-]?deck';
 const PRESENTATION_CREATE_PATTERN = creationOrderPattern(PRESENTATION_NOUN_SRC);
@@ -1071,19 +1097,54 @@ const DOC_ARTIFACT_NOUN_PATTERN = /\b(dokument|protokoll|notiz|checkliste)\b/i;
 const SHARE_DOC_TRIGGER_PATTERN =
   /\b(teil[e]?\s+(das\s+)?(mit|an)\s+|share\s+mit|freigeben\s+für|send[e]?\s+an\s+(gruppe|ag\s|kv\s|ov\s))/i;
 
+// „Überblick erstellen" stand hier auch, hinter `\b` — vor einem Umlaut greift
+// `\b` in JS nie, die Alternative hat also nie gematcht (#3879). Bewusst
+// gestrichen statt repariert: sie wäre eine neue Wortweiche ohne Material.
 const SUMMARY_KEYWORDS_PATTERN =
-  /\b(fass[e]?\s+(?:\S[^.!?\n]{0,60}?\s+)?zusammen\b|zusammenfass|zusammenfassung|kurzfassung|überblick\s+erstell)/i;
+  /\b(fass[e]?\s+(?:\S[^.!?\n]{0,60}?\s+)?zusammen\b|zusammenfass|zusammenfassung|kurzfassung)/i;
 
-const CHART_TYPE_NOUN_PATTERN =
-  /\b(diagramm|balkendiagramm|kreisdiagramm|liniendiagramm|tortendiagramm|chart|graph)\b/i;
-const CHART_CREATE_IMPERATIVE_PATTERN =
-  /\b(erstell|generier|mach|bau|baue|visualisier|zeig|zeichn|erzeug|stell)[etn]*\b/i;
+/**
+ * „Fasse das zusammen" — dieselbe Vokabel, die den `summary`-Auflöser auslöst.
+ *
+ * Exportiert, damit der Loop den Zusammenfassungs-Turn erkennen kann, ohne die
+ * Regex ein zweites Mal zu schreiben: eine Kopie wäre genau die Bauform, an der
+ * die Klassifikator-Taxonomie schon einmal auseinandergelaufen ist.
+ */
+export function isSummaryAsk(text: string): boolean {
+  return SUMMARY_KEYWORDS_PATTERN.test(text);
+}
+
+// Diagramm und HTML/SVG verlangten bis zum Beta-Audit 30.09.2026 nur Nomen UND
+// Verb irgendwo in der Nachricht, und `zeig[etn]*` las „zeigt" als Befehl:
+// „Erkläre mir, was das Diagramm zeigt" wurde `chart@0.88`, „Schreib mir einen
+// Text über unsere Website" wurde `artifact@0.85`. Jetzt dieselbe Bestellung wie
+// bei jedem anderen Artefakt — Verb am Nomen, beide Wortstellungen, kein
+// Zweck-Nomen (`creationOrderPattern`).
+const CHART_NOUN_SRC =
+  'diagramm|balkendiagramm|kreisdiagramm|liniendiagramm|tortendiagramm|chart|graph';
+const CHART_TYPE_NOUN_PATTERN = new RegExp(`\\b(${CHART_NOUN_SRC})\\b`, 'i');
+const CHART_CREATE_PATTERN = creationOrderPattern(CHART_NOUN_SRC, {
+  extraVerbs: 'visualisier|zeig|zeichn|stell',
+});
 const DATA_VISUALIZE_PATTERN = /\bvisualisier.{0,15}(daten|statistik|chart|werte|zahlen)\b/i;
 
-const ARTIFACT_NOUN_PATTERN =
-  /\b(html|svg|webseite|website|landingpage|landing-page|mockup|prototyp|vektorgrafik)\b/i;
-const ARTIFACT_CREATE_IMPERATIVE_PATTERN =
-  /\b(erstell|generier|mach|bau|baue|erzeug|schreib|gestalt|entwirf|entwickl)[etn]*\b/i;
+const ARTIFACT_NOUN_SRC =
+  'html|svg|webseite|website|landingpage|landing-page|mockup|prototyp|vektorgrafik';
+const ARTIFACT_NOUN_PATTERN = new RegExp(`\\b(${ARTIFACT_NOUN_SRC})\\b`, 'i');
+const ARTIFACT_CREATE_PATTERN = creationOrderPattern(ARTIFACT_NOUN_SRC, {
+  extraVerbs: 'schreib|entwickl',
+});
+// Mit Sites-Freischaltung ist „Bau mir eine Website" zuerst eine Sites-Bestellung.
+// Die Wortregel darf sie dann nicht in die HTML-Antwort ohne Werkzeuge schicken;
+// der Loop sieht `site_anlegen` neben dem HTML-Artefakt und wählt. Wer HTML oder
+// SVG beim Namen nennt, bekommt weiter das Artefakt. Live 10.12.2026: „Bau mir
+// eine Website bei Sites: …" wurde `artifact@0.85` und schrieb eine HTML-Datei.
+const SITE_ORDER_NOUN_PATTERN = /\b(webseite|website|landingpage|landing-page)\b/i;
+const NAMES_MARKUP_PATTERN = /\b(html|svg)\b/i;
+const isSitesOrder = (m: AnalyzedMessage): boolean =>
+  m.sitesEntitled &&
+  SITE_ORDER_NOUN_PATTERN.test(m.stripped) &&
+  !NAMES_MARKUP_PATTERN.test(m.stripped);
 
 const COUNT_PATTERN =
   /\b(z(?:ä|ae)hl\w*|anzahl|wie\s+viele?|wie\s+lang)\b[\s\S]*\b(zeichen|buchstaben|w(?:ö|oe)rter|worte|wortanzahl|zeilen|vokale|silben|absätze|abs(?:ä|ae)tze)\b/i;
@@ -1100,7 +1161,7 @@ const MATH_PATTERN =
   /(\d+\s*%\s*(von|of)\s*\d+)|\b(rechne|berechne)[nt]?\b|\bwie\s?viel\s+(ist|sind|macht)\b|\bwas\s+(ist|sind|ergibt)\s+\d|\b(erh(?:ö|oe)h|reduzier|senk|k(?:ü|ue)rz|steiger|verringer)\w*\b[^.!?\n]{0,60}?\bum\s+\d+(?:[.,]\d+)?\s*(%|prozent)/i;
 const DATE_MATH_PATTERN = /\b(wie\s+viele?\s+tage|tage\s+(bis|zwischen)|datum\s+in\s+\d)/i;
 
-const EXPLICIT_WEB_SEARCH_PATTERN =
+export const EXPLICIT_WEB_SEARCH_PATTERN =
   /\b(such|suche|durchsuche|finde?)\s*(im|das|den|die|in)?\s*(netz|internet|web|online)\b/i;
 const RESEARCH_NOUN_PATTERN = /\b(recherchiere|recherche|recherchier)\b/i;
 
@@ -1108,6 +1169,13 @@ const QUESTION_WORD_PATTERN =
   /\b(was|wie|welche[rsnm]?|wo|wann|warum|gibt\s+es|haben\s+die|sagen\s+die)\b/i;
 const PARTY_TOPIC_PATTERN =
   /\b(grüne|partei|programm|position|wahlprogramm|beschluss|antrag|grundsatzprogramm)\b/i;
+// „Was sagen die Grünen zu …" ist die häufigste Form der Frage, und `grüne\b`
+// traf sie nie — sie fiel auf `direct@0.5`, lief ohne Abrufzwang in den Loop
+// und wurde 3 von 3 Mal aus dem Modellwissen beantwortet (#5136). Die Partei
+// erkennt man am Originaltext, nicht an `m.lower`: „die grünen Blätter" ist das
+// Adjektiv. Daher großes G, oder klein nur vor einer Präposition/am Satzende.
+const GREENS_PARTY_NAME =
+  /(?<!\p{L})Grünen(?!\p{L})|(?<!\p{L})(?:die|der|den)\s+grünen(?=\s+(?:zu[mr]?|in|im|bei|über|für|gegen|eigentlich|denn|dazu|davon|darüber)(?!\p{L})|\s*[?.!,;:]|\s*$)/u;
 const CURRENT_EVENTS_PATTERN = /\b(aktuell|heute|gestern|news|nachricht|kürzlich)\b/i;
 const PERSON_QUERY_PATTERN = /\bwer (ist|war|sind)\b/i;
 
@@ -1127,23 +1195,85 @@ const FACT_BASED_CONTENT_PATTERN =
 const TOPIC_MARKER_PATTERN = /(?:^|\s)(über|zu|zum|zur|bezüglich|betreffend|thema)(?:\s|$)/i;
 
 /**
+ * „abstimmen" hat im Parteialltag zwei Bedeutungen, und nur eine davon ist ein
+ * Votum: die Fraktion stimmt über ein Gesetz ab — die Pressestelle stimmt einen
+ * Text mit der Fraktion ab. Ohne diese Unterscheidung erzwingt „Haben wir das
+ * Layout schon abgestimmt?" einen Parlaments-Abruf.
+ *
+ * Das Votum fragt nach dem WIE: „Wie hat die SPD … abgestimmt?". Die Absprache
+ * fragt danach, OB etwas erledigt ist („Wurde … abgestimmt?", „Ist … mit der
+ * Fraktion abgestimmt?") — und redet von uns. Deshalb beide Bedingungen:
+ * Frageform `wie hat/haben`, und keine erste Person im Satz.
+ *
+ * Nicht gedeckt bleibt „Wie stimmte die FDP…" — siehe die Stichwortliste oben.
+ */
+const VOTE_VERB_PATTERN = /\b(abgestimmt|gestimmt)\b/i;
+const VOTE_QUESTION_PATTERN = /\bwie\s+(hat|haben)\b[^?]*\b(abgestimmt|gestimmt)\b/i;
+const FIRST_PERSON_PATTERN = /\b(wir|uns|unser\w*)\b/i;
+
+function isVoteQuestion(text: string): boolean {
+  return VOTE_QUESTION_PATTERN.test(text) && !FIRST_PERSON_PATTERN.test(text);
+}
+
+/**
  * Der Tippfehler-Fänger: ein Wort, das einem Intent-Stichwort ähnlich genug
  * sieht. Absichtlich die LETZTE Regel und weit unter der Schwelle — sie rät.
  *
  * Ein verneintes oder gefragtes Artefakt-Wort („keine Grafik", „was ist eine
  * Grafik?") darf nicht auf seinen Generierungs-Intent fuzzy-matchen; deshalb
- * läuft für diese Intents der Wächter über die Stichwortliste selbst.
+ * läuft für diese Intents der Wächter über die Stichwortliste selbst. Für die
+ * Abstimmungs-Verben steht daneben der Bedeutungs-Wächter oben — dieselbe Form
+ * von Fehlgriff, nur aus Wortsinn statt aus Verneinung.
  */
+// Die Bild-Stichworte sind drei Verben und zwei Nomen. Ein Verb ist selbst der
+// Auftrag, aber nur in Befehls- oder Grundform: „zeichnet"/„illustriert" in
+// „Das illustriert das Problem" beschreibt etwas. Ein Nomen braucht ein
+// Erstell-Verb daran. Bis zum Beta-Audit 30.09.2026 genügte das Nomen allein,
+// über die ganze Nachricht: „Die Grafik im Bericht zeigt einen Anstieg – was
+// bedeutet das?" wurde `image@0.65`, und fiel der Auflöser aus, blieb es dabei.
+const IMAGE_FUZZY_VERBS: ReadonlySet<string> = new Set(['visualisiere', 'zeichne', 'illustriere']);
+
+function imageFuzzyOrdered(rawWord: string, order: string): boolean {
+  const word = rawWord.replace(/[^a-zäöüß]/g, '');
+  if (!word) return false;
+  if (!new RegExp(`(?:^|[^a-zäöüß])${escapeRegExp(word)}(?![a-zäöüß])`, 'i').test(order)) {
+    return false;
+  }
+  const keyword = findBestMatch(word, INTENT_KEYWORDS.image, 0.75)?.match;
+  if (keyword && IMAGE_FUZZY_VERBS.has(keyword)) return /e(?:n)?$/.test(word);
+  return creationOrderPattern(escapeRegExp(word), { forward: 20 }).test(order);
+}
+
+function chartFuzzyOrdered(rawWord: string, order: string): boolean {
+  const word = rawWord.replace(/[^a-zäöüß]/g, '');
+  if (!word) return false;
+  return creationOrderPattern(escapeRegExp(word), {
+    extraVerbs: 'visualisier|zeig|zeichn|stell',
+  }).test(order);
+}
+
 function fuzzyHit(m: AnalyzedMessage): SearchIntent | null {
   for (const word of m.lower.split(/\s+/).filter((w) => w.length >= 4)) {
     const fuzzyIntent = fuzzyMatchIntent(word);
     if (!fuzzyIntent) continue;
+    if (fuzzyIntent === 'image' && !imageFuzzyOrdered(word, m.order.stripped)) continue;
+    // Dasselbe für die Diagramm-Nomen: „Erkläre mir, was das Diagramm zeigt"
+    // wurde über diesen Fänger `chart@0.65`, nachdem die Diagramm-Regel oben
+    // es nicht mehr nahm (Beta-Audit 30.09.2026).
+    if (fuzzyIntent === 'chart' && !chartFuzzyOrdered(word, m.order.stripped)) continue;
     if (GENERATION_FUZZY_INTENTS.has(fuzzyIntent)) {
       const kw = INTENT_KEYWORDS[fuzzyIntent as keyof typeof INTENT_KEYWORDS] ?? [];
       if (kw.length > 0) {
         const nounRe = new RegExp(`\\b(?:${kw.map(escapeRegExp).join('|')})`, 'i');
         if (negatedOrMeta(m.stripped, nounRe)) continue;
       }
+    }
+    if (
+      fuzzyIntent === 'abgeordnetenwatch' &&
+      VOTE_VERB_PATTERN.test(word) &&
+      !isVoteQuestion(m.stripped)
+    ) {
+      continue;
     }
     return fuzzyIntent;
   }
@@ -1174,7 +1304,7 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
   {
     id: 'compute.sheet_fill',
     longPaste: 'allow',
-    requiresTabularAttachment: true,
+    requiresSheetFile: true,
     guard: 'none',
     match: (m) => isSheetFillRequest(m.lower),
     result: (m) => ({
@@ -1191,7 +1321,12 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
     longPaste: 'allow',
     requiresTabularAttachment: true,
     guard: 'none',
-    match: (m) => isTabularComputeQuestion(m.lower),
+    // An order to BUILD something from the file („Erstelle daraus eine Tabelle …
+    // pro 10.000 Einwohner") is a creation turn: its measure words made it an
+    // aggregation question, and the order was answered with a table in the
+    // chat (live 08.11.2026). Same predicate as `tier2_attachment_create_order`.
+    match: (m) =>
+      isTabularComputeQuestion(m.lower) && compoundGenerationKind('produktion', m.stripped) == null,
     result: (m) => ({
       intent: 'compute',
       searchQuery: m.raw,
@@ -1200,15 +1335,16 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
     }),
   },
   // Sharepic — eine gebrandete Vorlage mit Text, KEIN freies KI-Bild. Vor der
-  // Bildregel, die es sonst schluckt. "Post MIT Sharepic" ist ein kombinierter
-  // Auftrag und gehört der social_post-Regel, die die Sharepic-Hälfte selbst
-  // trägt. Eigener Wächter: `hasExplicitSharepicWord` prüft Zitat, Negation und
-  // Meta-Frage bereits selbst (und satzweise, nicht über die ganze Nachricht).
+  // Bildregel, die es sonst schluckt. "Post MIT Sharepic" nennt ein Post-Nomen
+  // und gehört deshalb der Schreibregel darunter. Eigener Wächter:
+  // `asksForSharepic` prüft Zitat, Negation und Meta-Frage bereits selbst und
+  // verlangt eine BESTELLUNG — das Nomen allein („Dazu passt später ein
+  // Sharepic.") fiel bis zum Beta-Audit 30.09.2026 mit 0.93 hierher.
   {
     id: 'sharepic',
     longPaste: 'skip',
     guard: 'none',
-    match: (m) => hasExplicitSharepicWord(m.stripped) && !POST_NOUN_PATTERN.test(m.stripped),
+    match: (m) => asksForSharepic(m.stripped) && !POST_NOUN_PATTERN.test(m.stripped),
     result: () => ({
       intent: 'sharepic',
       searchQuery: null,
@@ -1234,15 +1370,35 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
   // Fertiges PDF inkl. Briefkopf und ausfüllbarer Formulare. VOR save_as_doc,
   // damit "mach ein PDF-Dokument daraus" nicht von machDaraus gestohlen wird.
   // Deck-Nomen ausgenommen: "Präsentation als PDF" baut weiterhin einen Foliensatz.
+  // Bis zum Beta-Audit 30.09.2026 ohne Wächter und über `lower` (Zitate
+  // eingeschlossen): „kein PDF, nur Text bitte" und reportierte Rede konnten
+  // das PDF bestellen.
   {
     id: 'create_pdf',
     longPaste: 'skip',
-    guard: 'none',
-    match: (m) => PDF_CREATE_PATTERN.test(m.lower) && !DECK_NOUN_PATTERN.test(m.lower),
+    guard: 'negatedOrMeta',
+    guardNoun: PDF_NOUN_PATTERN,
+    match: (m) => PDF_ORDER_PATTERN.test(m.stripped) && !DECK_NOUN_PATTERN.test(m.stripped),
     result: () => ({
       intent: 'create_pdf',
       searchQuery: null,
       reasoning: 'PDF creation request detected',
+      confidence: 0.9,
+    }),
+  },
+  // Explainable: nur das Produkt-Nomen am Erstell-Verb. „Erklär mir X" ist eine
+  // Frage und bleibt eine normale Antwort; „Erklärbild"/„Infografik" benennen
+  // etwas anderes (siehe `EXPLAINABLE_NOUN`).
+  {
+    id: 'create_explainable',
+    longPaste: 'skip',
+    guard: 'negatedOrMeta',
+    guardNoun: ARTIFACT_NOUN_BY_KIND.explainable,
+    match: (m) => EXPLAINABLE_ORDER_PATTERN.test(m.stripped),
+    result: () => ({
+      intent: 'create_explainable',
+      searchQuery: null,
+      reasoning: 'Explainable creation request detected',
       confidence: 0.9,
     }),
   },
@@ -1321,10 +1477,7 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
     longPaste: 'skip',
     guard: 'negatedOrMeta',
     guardNoun: CHART_TYPE_NOUN_PATTERN,
-    match: (m) =>
-      (CHART_TYPE_NOUN_PATTERN.test(m.stripped) &&
-        CHART_CREATE_IMPERATIVE_PATTERN.test(m.stripped)) ||
-      DATA_VISUALIZE_PATTERN.test(m.stripped),
+    match: (m) => CHART_CREATE_PATTERN.test(m.stripped) || DATA_VISUALIZE_PATTERN.test(m.stripped),
     result: (m) => ({
       intent: 'chart',
       searchQuery: m.raw,
@@ -1357,8 +1510,7 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
     longPaste: 'skip',
     guard: 'negatedOrMeta',
     guardNoun: ARTIFACT_NOUN_PATTERN,
-    match: (m) =>
-      ARTIFACT_NOUN_PATTERN.test(m.stripped) && ARTIFACT_CREATE_IMPERATIVE_PATTERN.test(m.stripped),
+    match: (m) => ARTIFACT_CREATE_PATTERN.test(m.stripped) && !isSitesOrder(m),
     result: (m) => ({
       intent: 'artifact',
       searchQuery: m.raw,
@@ -1422,7 +1574,9 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
     id: 'search.party_position',
     longPaste: 'allow',
     guard: 'none',
-    match: (m) => QUESTION_WORD_PATTERN.test(m.lower) && PARTY_TOPIC_PATTERN.test(m.lower),
+    match: (m) =>
+      QUESTION_WORD_PATTERN.test(m.lower) &&
+      (PARTY_TOPIC_PATTERN.test(m.lower) || GREENS_PARTY_NAME.test(m.raw)),
     result: (m) => ({
       intent: 'search',
       searchQuery: m.raw,
@@ -1443,6 +1597,33 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
       confidence: 0.8,
     }),
   },
+  // Geltungsfragen: „gilt X noch", „ist X in Kraft", „wurde X gekippt".
+  //
+  // Steht hinter `web.current_events`, weil beide dieselbe Sorte Turn bedienen —
+  // eine Auskunft, deren richtige Antwort altert. `CURRENT_EVENTS_PATTERN` sieht
+  // sie nur, wenn das Wort „aktuell" fällt; eine Geltungsfrage kommt ohne aus.
+  //
+  // `web` und nicht `agentic`: das Verdikt steht in `DEMOTABLE_HEURISTIC_INTENTS`,
+  // Tier 3.5 demotiert ihn daraufhin in die Schleife. Ohne den Umweg
+  // bliebe das Verdikt `direct`, der Turn liefe als gewöhnlicher agentischer
+  // Turn, ohne Werkzeug-Anstoss — der Zustand aus #2949: zwei Läufe, `tools=[]`, sechs Sekunden, Antwort aus dem
+  // Modellwissen.
+  //
+  // Liest `stripped`: eine zitierte Passage ist fremde Rede. „Er schrieb: ‚Gilt
+  // das Gesetz noch?'" fragt nicht nach dem Stand, sondern handelt von einem
+  // fremden Satz.
+  {
+    id: 'web.geltungsfrage',
+    longPaste: 'allow',
+    guard: 'none',
+    match: (m) => looksLikeGeltungsfrage(m.stripped),
+    result: (m) => ({
+      intent: 'web',
+      searchQuery: m.raw,
+      reasoning: 'Legal/procedural validity question — the answer is a NOW-state',
+      confidence: 0.8,
+    }),
+  },
   // "Wer ist …" — Personenfragen an die Websuche.
   {
     id: 'web.person',
@@ -1460,6 +1641,13 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
   // Verb und Nomen müssen nah beieinander stehen — "schreibe eine
   // Produktvorstellung … [Paste erwähnt Instagram]" ist kein Post-Auftrag.
   // Browse-Verben gehören der examples-Regel darunter.
+  //
+  // Das Verdikt hiess bis 08/2026 `social_post` und ist mit ihm auf
+  // `produktion` gewechselt: die Textsorte trägt das Rezept, nicht der Intent.
+  // Die REGEL bleibt trotzdem stehen, und zwar wegen der Regel direkt darunter:
+  // `examples` zählt `schreib`/`erstell`/`mach` zu ihren Aktionsverben, würde
+  // einen Schreibauftrag also als Stöberei nehmen. Der Vorrang hier ist das,
+  // was die beiden auseinanderhält.
   {
     id: 'social_post',
     longPaste: 'skip',
@@ -1469,20 +1657,24 @@ const HEURISTIC_RULES: ReadonlyArray<ClassifierRule<HeuristicResult>> = [
       nounNearCreateVerb(m.stripped, SOCIAL_TRIGGER_NOUN_PATTERN) &&
       !EXAMPLE_NOUN_PATTERN.test(m.stripped),
     result: (m) => ({
-      intent: 'social_post',
+      intent: 'produktion',
       searchQuery: m.raw,
       reasoning: 'Social media post creation',
       confidence: 0.8,
     }),
   },
   // Vorlagen/Beispiele ANSEHEN — Plattform-Stichwort plus irgendein Aktionsverb.
+  // Oder eine Designfrage („hast du Designideen?", „welche Vorlage passt?"):
+  // sie braucht kein Verb, und erst über diese Regel kommt der Loop dazu,
+  // `vorlagen_vorschlagen` auch wirklich zu rufen.
   {
     id: 'examples',
     longPaste: 'skip',
     guard: 'none',
     match: (m) =>
-      (EXAMPLE_NOUN_PATTERN.test(m.lower) || SOCIAL_TRIGGER_NOUN_PATTERN.test(m.lower)) &&
-      EXAMPLES_ACTION_VERB_PATTERN.test(m.lower),
+      ((EXAMPLE_NOUN_PATTERN.test(m.lower) || SOCIAL_TRIGGER_NOUN_PATTERN.test(m.lower)) &&
+        EXAMPLES_ACTION_VERB_PATTERN.test(m.lower)) ||
+      asksForDesignVorlagen(m.lower),
     result: (m) => ({
       intent: 'examples',
       searchQuery: m.raw,
@@ -1567,7 +1759,7 @@ const RESIDUAL_RESULT: HeuristicResult = {
 
 export function heuristicClassify(
   userContent: string,
-  opts?: { hasTabularAttachment?: boolean }
+  opts?: MessageAnalysisOptions
 ): HeuristicResult {
   // Der Gruss ist Ablaufsteuerung, keine Regel: er entscheidet nicht nur über
   // sich selbst, sondern kann den Rest der Nachricht ERNEUT zur Klassifikation

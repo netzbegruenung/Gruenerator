@@ -11,6 +11,7 @@ import {
   toolsWithTile,
   type ToolDefinition,
 } from './toolRegistry';
+import { isFavouritableItem } from './sidebarFavouritesConfig';
 import {
   CANVAS_TOOLS,
   OFFICE_SUITE_TOOLS,
@@ -46,7 +47,11 @@ describe('toolRegistry invariants', () => {
   it('favouritable and tiled tools have a rooted path', () => {
     for (const tool of tools) {
       if (tool.favourite || tool.tile) {
-        expect(tool.path?.startsWith('/'), `${tool.id} needs a path starting with '/'`).toBe(true);
+        const rooted = tool.path?.startsWith('/') === true;
+        expect(
+          rooted || (tool.href != null && !tool.favourite),
+          `${tool.id} needs a path starting with '/' (tiles may use an href instead)`
+        ).toBe(true);
       }
       if (tool.menuItem) {
         const rooted = tool.path?.startsWith('/') === true;
@@ -64,6 +69,19 @@ describe('toolRegistry invariants', () => {
       }
     }
   });
+
+  it('studio offers two video paths: Auto-Untertitel and the full video editor', () => {
+    const simple = tools.find((t) => t.id === 'reels-untertitel');
+    expect(simple?.title).toBe('Auto-Untertitel');
+    expect(simple?.path).toBe('/studio/video');
+    expect(simple?.search?.id).toBe('tool-reel');
+
+    const editor = tools.find((t) => t.id === 'studio-videoeditor');
+    expect(editor?.title).toBe('Video-Editor');
+    expect(editor?.path).toBe('/studio/videoeditor');
+    expect(editor?.tile?.group).toBe('studio');
+    expect(editor?.search?.id).toBe('tool-videoeditor');
+  });
 });
 
 // The two AST-parsed config files cannot derive their arrays at runtime (the
@@ -77,6 +95,16 @@ describe('literal mirrors stay in lockstep with the registry', () => {
     expect(CANVAS_TOOLS).toEqual(toolsWithTile('studio'));
     expect(OFFICE_SUITE_TOOLS).toEqual(officeSuiteTools());
     expect(TOOL_MENUS).toEqual(toolMenus());
+  });
+
+  it('every internal-path grid tile resolves as a favourite item', () => {
+    const tiles = (['organisieren', 'studio'] as const).flatMap((g) =>
+      toolsWithTile(g).filter((t) => t.path != null && t.href == null)
+    );
+    expect(tiles.length).toBeGreaterThan(0);
+    for (const tile of tiles) {
+      expect(isFavouritableItem(tile.id), `${tile.id} is not favouritable`).toBe(true);
+    }
   });
 
   it('toolCatalog mirrors the registry search blocks', () => {

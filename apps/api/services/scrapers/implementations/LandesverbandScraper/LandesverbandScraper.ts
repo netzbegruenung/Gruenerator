@@ -8,10 +8,9 @@ import { promises as fs } from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 
-import { type QdrantClient } from '@qdrant/js-client-rest';
-
 import { env } from '../../../../config/env.js';
 import {
+  DEFAULT_MAX_AGE_YEARS,
   getSourceById,
   getSourcesByType,
   getSourcesByLandesverband,
@@ -21,27 +20,70 @@ import {
   type LandesverbandSource,
 } from '../../../../config/landesverbaendeConfig.js';
 import { getDisabledLandesverbandShortNames } from '../../../../config/notebookCollectionMap.js';
-import { getQdrantInstance } from '../../../../database/services/QdrantService/index.js';
+import {
+  getQdrantInstance,
+  type QdrantService,
+} from '../../../../database/services/QdrantService/index.js';
 import {
   scrollDocuments,
   batchDelete,
+  setPayload,
 } from '../../../../database/services/QdrantService/operations/batchOperations.js';
 import { BRAND } from '../../../../utils/domainUtils.js';
 import { parallelLimit } from '../../../../utils/parallelLimit.js';
 import { sendLvSyncNotificationEmail } from '../../../email/emailService.js';
 import { mistralEmbeddingService } from '../../../mistral/index.js';
 import { ocrService } from '../../../OcrService/index.js';
+import { BaseScraper, HttpStatusError, isGoneStatus } from '../../base/BaseScraper.js';
+import {
+  recordExtraction,
+  recordExtractionSkip,
+  recordRedundantExtraction,
+} from '../../extractionRecorder.js';
+import {
+  CACHEABLE_REJECTION_REASON,
+  loadRejectedUrls,
+  rememberRejection,
+} from '../../rejectedUrlGate.js';
+import {
+  conditionalHeaders,
+  fingerprintResponse,
+  isSameFile,
+} from '../../utils/binaryFingerprint.js';
+import { scrubThirdPartyContacts } from '../../utils/contactScrub.js';
+import {
+  allowGoneDeletes,
+  classifyFetch,
+  goneVerdict,
+  type FetchOutcome,
+} from '../../utils/goneState.js';
 import { getPushActiveSourceIds } from '../../../pushIngestion/pushHeartbeat.js';
-import { BaseScraper } from '../../base/BaseScraper.js';
 import { collectWolkeShareFiles, extractWolkeFileText } from '../../utils/wolkeShareHandler.js';
+import {
+  buildLegacyWolkeFileUrl,
+  redactShareTokens,
+  resolveWolkeShareLink,
+} from '../../utils/wolkeShareSecrets.js';
 
+import { staleDocumentsFilter } from './archiveFilter.js';
 import { ContentExtractor } from './extractors/ContentExtractor.js';
 import { DateExtractor } from './extractors/DateExtractor.js';
-import { LinkExtractor } from './extractors/LinkExtractor.js';
-import { WpApiExtractor } from './extractors/WpApiExtractor.js';
+import { isGenericLinkText, LinkExtractor } from './extractors/LinkExtractor.js';
+import { findUnknownWpCategories, WpApiExtractor } from './extractors/WpApiExtractor.js';
 import { SearchOperations } from './operations/SearchOperations.js';
+import { fetchPdfDocument } from './pdfResponse.js';
 import { DocumentProcessor } from './processors/DocumentProcessor.js';
+import { isFreshlyIndexed } from './recheckSchedule.js';
+import {
+  addDeadLinkSamples,
+  addErrorSamples,
+  foldDeadLinksIfNothingWorked,
+  mergeQualityFlags,
+  mergeSkipReasons,
+} from './resultSamples.js';
+import { decideWolkeUrlMigration } from './wolkeUrlMigration.js';
 
+import type { ScraperResult } from '../../types.js';
 import type {
   SourceResult,
   LandesverbandScrapeOptions,
@@ -50,26 +92,6 @@ import type {
   LandesverbandSearchOptions,
   ProcessResult,
 } from './types.js';
-import type { ScraperResult } from '../../types.js';
-
-/**
- * Re-fetch an already-indexed URL once its last indexing is older than this.
- * Living documents (Wahlprogramme, revised Beschlüsse) keep a stable URL but
- * change in place; a permanent "URL exists → skip" gate froze them forever.
- * On a re-fetch the content-hash diff in DocumentProcessor decides whether to
- * actually re-embed, so unchanged pages cost only an HTTP GET, not embeddings.
- */
-const RECHECK_AFTER_MS = 3 * 24 * 60 * 60 * 1000; // 3 days
-
-/**
- * Content published longer ago than this is treated as settled: it no longer
- * changes in place, so once indexed we never re-fetch it. This bounds the
- * per-run re-check set to recent/living content instead of re-walking a
- * multi-year archive every run — the re-fetch cost that pushed big LVs (BE, HH)
- * past the sync timeout. Pages without a parseable published date fall through
- * to the RECHECK_AFTER_MS window, so unknown-age content is still re-checked.
- */
-const RECHECK_MAX_CONTENT_AGE_MS = 2 * 365 * 24 * 60 * 60 * 1000; // ~2 years
 
 /**
  * Cold archive collection for documents past their source's maxAgeYears. Stale
@@ -91,13 +113,15 @@ const LANDESVERBAENDE_ARCHIVE_COLLECTION = 'landesverbaende_archive';
  * worker pool makes meaningless.
  */
 const ARTICLE_CONCURRENCY = 6;
+/** Per-source samples in the run history: enough to read the cause, small over 60 days of rows. */
+const SOURCE_STAT_SAMPLES = 5;
 
 /**
  * Main scraper class - orchestrates all modules
  * Reduced from 1,139 lines to ~400 lines through modularization
  */
 export class LandesverbandScraper extends BaseScraper {
-  private qdrantClient!: QdrantClient; // assigned in init()
+  private qdrant!: QdrantService; // assigned in init()
   private searchOps!: SearchOperations;
   private documentProcessor!: DocumentProcessor;
   private linkExtractor!: LinkExtractor;
@@ -132,12 +156,12 @@ export class LandesverbandScraper extends BaseScraper {
     await mistralEmbeddingService.init();
 
     // Store Qdrant client
-    this.qdrantClient = qdrant.client!;
+    this.qdrant = qdrant;
 
     // Compose operations
     this.searchOps = new SearchOperations(qdrant, this.config.collectionName);
     this.documentProcessor = new DocumentProcessor(
-      this.qdrantClient,
+      this.qdrant,
       this.config.collectionName,
       this.generateHash.bind(this),
       this.#generatePointId.bind(this),
@@ -193,8 +217,12 @@ export class LandesverbandScraper extends BaseScraper {
       updated: 0,
       skipped: 0,
       errors: 0,
+      errorMessages: [],
+      deadLinks: 0,
+      deadLinkMessages: [],
       totalVectors: 0,
       skipReasons: {},
+      qualityFlags: {},
       newArticles: [],
     };
 
@@ -212,18 +240,36 @@ export class LandesverbandScraper extends BaseScraper {
       const pdfLinks = await this.linkExtractor.extractPdfLinks(source, contentPath);
       this.log(`Found ${pdfLinks.length} PDF links`);
 
-      // Extract dates BEFORE expensive OCR (cost optimization)
-      const pdfLinksWithDates = pdfLinks.map((pdf) => ({
-        ...pdf,
-        dateInfo: DateExtractor.extractDateFromPdfInfo(pdf.url, pdf.title, pdf.context),
-      }));
+      const ageLimit = source.maxAgeYears ?? DEFAULT_MAX_AGE_YEARS;
+      const ageExempt = contentPath.ageExempt === true;
 
+      // Extract dates BEFORE expensive OCR (cost optimization)
+      const pdfLinksWithDates = pdfLinks.map((pdf) => {
+        const dateInfo = DateExtractor.extractDateFromPdfInfo(
+          pdf.url,
+          pdf.title,
+          pdf.context,
+          ageLimit
+        );
+        return {
+          ...pdf,
+          dateInfo: ageExempt && dateInfo.isTooOld ? { ...dateInfo, isTooOld: false } : dateInfo,
+        };
+      });
+
+      // No rejectedUrlGate here (unlike the HTML branch): DocumentProcessor's
+      // own too_old check (STEP 2) can never fire for a PDF that reaches it —
+      // it re-evaluates the exact same dateInfo.dateString against the exact
+      // same ageLimit computed above, and an undated PDF passes publishedAt:
+      // null, which skips that check entirely. A pre-filtered too_old PDF is
+      // also rejected here, before any download, so there is nothing to save
+      // by remembering it. See #3576 review round 2.
       const recentPdfs = pdfLinksWithDates.filter((pdf) => pdf.dateInfo.isTooOld === false);
       const oldPdfs = pdfLinksWithDates.filter((pdf) => pdf.dateInfo.isTooOld === true);
       const undatedPdfs = pdfLinksWithDates.filter((pdf) => pdf.dateInfo.isTooOld === null);
 
       if (oldPdfs.length > 0) {
-        this.log(`Skipping ${oldPdfs.length} PDFs older than 10 years`);
+        this.log(`Skipping ${oldPdfs.length} PDFs older than ${ageLimit} years`);
         result.skipped += oldPdfs.length;
         result.skipReasons['too_old'] = (result.skipReasons['too_old'] || 0) + oldPdfs.length;
       }
@@ -249,7 +295,7 @@ export class LandesverbandScraper extends BaseScraper {
         let existingCount = 0;
         for (const pdf of toProcess) {
           const points = await scrollDocuments(
-            this.qdrantClient,
+            this.qdrant.readClient(targetCollection),
             targetCollection,
             { must: [{ key: 'source_url', match: { value: pdf.url } }] },
             { limit: 1, withPayload: false, withVector: false }
@@ -271,14 +317,61 @@ export class LandesverbandScraper extends BaseScraper {
       for (let i = 0; i < toProcess.length; i++) {
         const pdf = toProcess[i];
         try {
-          if (!forceUpdate && (await this.#isFreshlyIndexed(pdf.url, targetCollection))) {
+          const stored = forceUpdate ? null : await this.#storedPayload(pdf.url, targetCollection);
+          // Backfill for points stored before the path was exempt: the gates
+          // below skip an unchanged PDF before it reaches the store, so the
+          // marker would otherwise never land and the archive pass would still
+          // age it out (#3606).
+          if (ageExempt && stored && stored.age_exempt !== true) {
+            await setPayload(
+              this.qdrant.writeClient(targetCollection),
+              targetCollection,
+              { age_exempt: true },
+              { must: [{ key: 'source_url', match: { value: pdf.url } }] }
+            );
+          }
+          if (isFreshlyIndexed(pdf.url, stored, Date.now())) {
             result.skipped++;
+            recordExtractionSkip('freshly_indexed');
             continue;
           }
 
-          const response = await this.#fetchUrl(pdf.url);
-          const arrayBuffer = await response.arrayBuffer();
-          const pdfBuffer = Buffer.from(arrayBuffer);
+          // Layer 2: bedingter GET. Bestätigt der Server den gespeicherten ETag
+          // bzw. Last-Modified mit 304, entfällt schon der Download.
+          const fetched = await fetchPdfDocument(
+            pdf.url,
+            conditionalHeaders(stored),
+            this.#fetchUrl.bind(this)
+          );
+
+          if (fetched.kind === 'not_modified') {
+            result.skipped++;
+            result.skipReasons['unchanged'] = (result.skipReasons['unchanged'] || 0) + 1;
+            recordExtractionSkip('not_modified');
+            continue;
+          }
+
+          if (fetched.kind === 'not_pdf') {
+            result.skipped++;
+            result.skipReasons['not_pdf'] = (result.skipReasons['not_pdf'] || 0) + 1;
+            continue;
+          }
+
+          const { bytes: pdfBuffer, response } = fetched;
+          const title =
+            isGenericLinkText(pdf.title) && fetched.landingTitle ? fetched.landingTitle : pdf.title;
+
+          // Layer 3: Byte-Fingerprint. Server ohne brauchbare Validatoren liefern
+          // die Datei erneut aus; identische Bytes heißen aber, dass Extraktion
+          // (bei gescannten PDFs ein seitenweise abgerechneter OCR-Lauf) und
+          // Einbettung nichts Neues ergeben könnten.
+          const fingerprint = fingerprintResponse(pdfBuffer, response);
+          if (isSameFile(stored, fingerprint)) {
+            result.skipped++;
+            result.skipReasons['unchanged'] = (result.skipReasons['unchanged'] || 0) + 1;
+            recordExtractionSkip('same_bytes');
+            continue;
+          }
 
           const rawFilename =
             new URL(pdf.url).pathname.replace(/\/$/, '').split('/').pop() || 'document';
@@ -292,8 +385,20 @@ export class LandesverbandScraper extends BaseScraper {
             await fs.writeFile(tempPath, pdfBuffer);
             this.log(`Processing PDF with OcrService: ${filename}`);
 
-            const result = await ocrService.extractTextFromDocument(tempPath);
+            // Scans über GreenPTs Docling statt Mistral OCR — wie die Parlamente (`parliament/pdfText.ts`).
+            // Mit Seitenmarken (#6088): die Chunks bekommen `page_number`, Zitate ihr „S. N"
+            // und der PDF-Viewer springt direkt auf die Seite. Unveränderte PDFs halten die
+            // Byte-Gatter oben vor der Extraktion an, die Marken erreichen also nur neue und
+            // geänderte Dateien; der Bestand bleibt ohne Seiten, bis sich eine Datei ändert.
+            const result = await ocrService.extractTextFromDocument(tempPath, 'docling', {
+              pageMarkers: true,
+            });
             text = result.text || '';
+            recordExtraction({
+              method: result.extractionMethod || result.method,
+              pages: result.pageCount,
+              tablePages: result.tablePages,
+            });
 
             this.log(
               `OcrService extracted ${text.length} chars from ${filename} (${result.extractionMethod || 'unknown'})`
@@ -312,29 +417,43 @@ export class LandesverbandScraper extends BaseScraper {
             contentPath.type,
             pdf.url,
             {
-              title: pdf.title,
+              title,
               text,
               publishedAt: pdf.dateInfo.dateString,
               categories: [],
+              bodyFallback: false,
             },
-            targetCollection,
-            source.maxAgeYears
+            {
+              isFile: true, // PDF archive
+              collectionOverride: targetCollection,
+              maxAgeYears: source.maxAgeYears,
+              // date_precision: 'year' heißt, das -06-15 ist geraten (#3575)
+              extraPayload: {
+                ...fingerprint,
+                date_precision: pdf.dateInfo.precision,
+                ...(ageExempt ? { age_exempt: true } : {}),
+              },
+              ignoreMaxAge: ageExempt,
+            }
           );
 
           if (storeResult.stored) {
             if (storeResult.updated) result.updated++;
             else {
               result.stored++;
-              result.newArticles.push({ title: pdf.title, url: pdf.url, type: contentPath.type });
+              result.newArticles.push({ title, url: pdf.url, type: contentPath.type });
             }
             result.totalVectors += storeResult.vectors || 0;
+            mergeQualityFlags(result, storeResult.qualityFlags ?? {});
             this.log(
-              `✓ PDF [${i + 1}/${toProcess.length}] ${pdf.title} (${pdf.dateInfo.dateString || 'no date'})`
+              `✓ PDF [${i + 1}/${toProcess.length}] ${title} (${pdf.dateInfo.dateString || 'no date'})`
             );
           } else {
             result.skipped++;
             result.skipReasons[storeResult.reason || 'unknown'] =
               (result.skipReasons[storeResult.reason || 'unknown'] || 0) + 1;
+            // Ausgelesen und danach doch unverändert — kein Gatter hat gegriffen.
+            if (storeResult.reason === 'unchanged') recordRedundantExtraction();
           }
 
           await this.delay(this.crawlDelay);
@@ -344,44 +463,72 @@ export class LandesverbandScraper extends BaseScraper {
             `[Landesverband] ✗ PDF error in ${source.id} (${pdf.url}): ${errorMessage}`
           );
           result.errors++;
+          addErrorSamples(result, `PDF ${pdf.url}: ${errorMessage}`);
         }
       }
     } else if (contentPath.wolkeShare) {
       // Public Nextcloud "Wolke" share as a content source. etag dedup skips
       // download+OCR for unchanged files (so this stays cheap on re-runs).
-      const { shareLink, recursive = true } = contentPath.wolkeShare;
+      const { shareKey, recursive = true, excludeNames } = contentPath.wolkeShare;
+      const shareLink = resolveWolkeShareLink(shareKey);
+      if (!shareLink) {
+        console.warn(
+          `[Landesverband] Wolke share "${shareKey}" (${source.id}) is missing from ` +
+            `<INTERN_CONTENT_DIR>/wolke-shares.json — skipping`
+        );
+        result.skipReasons.wolke_share_missing = (result.skipReasons.wolke_share_missing ?? 0) + 1;
+        return result;
+      }
       let collected: Awaited<ReturnType<typeof collectWolkeShareFiles>>;
       try {
-        collected = await collectWolkeShareFiles(shareLink, recursive, this.log.bind(this));
+        collected = await collectWolkeShareFiles(
+          shareLink,
+          shareKey,
+          recursive,
+          this.log.bind(this),
+          excludeNames
+        );
       } catch (error) {
         const msg = error instanceof Error ? error.message : 'Unknown error';
         console.error(
-          `[Landesverband] Wolke share list failed for ${source.id} (${shareLink}): ${msg}`
+          `[Landesverband] Wolke share list failed for ${source.id} (${shareKey}): ${msg}`
         );
         result.errors++;
+        addErrorSamples(result, `Wolke-Share ${shareKey}: ${msg}`);
         return result;
       }
 
-      const { client, files } = collected;
+      const { client, files, excludedByName } = collected;
+      if (excludedByName > 0) {
+        result.skipped += excludedByName;
+        result.skipReasons.wolke_excluded_name =
+          (result.skipReasons.wolke_excluded_name ?? 0) + excludedByName;
+      }
       const toProcess = maxDocuments ? files.slice(0, maxDocuments) : files;
 
       // Dry run: report new vs already-stored, don't download/OCR/store.
+      // A file stored only under its legacy url counts as stored — the real
+      // run would migrate it, not read it again.
       if (dryRun) {
         let newCount = 0;
         let existingCount = 0;
+        let wouldMigrate = 0;
         for (const file of toProcess) {
-          const points = await scrollDocuments(
-            this.qdrantClient,
+          const stored = await this.#wolkeStored(
             targetCollection,
-            { must: [{ key: 'source_url', match: { value: file.url } }] },
-            { limit: 1, withPayload: false, withVector: false }
+            file.url,
+            buildLegacyWolkeFileUrl(shareLink, file.rel)
           );
-          if (points.length > 0) existingCount++;
+          if (decideWolkeUrlMigration(stored) === 'migrate') wouldMigrate++;
+          if (stored.newExists || stored.legacyExists) existingCount++;
           else newCount++;
         }
         result.stored = newCount;
         result.skipped += existingCount;
-        this.log(`[DRY RUN] ${newCount} new Wolke files, ${existingCount} already stored`);
+        this.log(
+          `[DRY RUN] ${newCount} new Wolke files, ${existingCount} already stored` +
+            (wouldMigrate > 0 ? ` (${wouldMigrate} under the legacy url, would migrate)` : '')
+        );
         return result;
       }
 
@@ -390,6 +537,26 @@ export class LandesverbandScraper extends BaseScraper {
       for (let i = 0; i < toProcess.length; i++) {
         const file = toProcess[i];
         try {
+          // Before the etag gate: a file still stored under its legacy
+          // (token-bearing) url is moved to the wolke:// url, so the gate
+          // below finds it and skips the download+OCR.
+          const legacyUrl = buildLegacyWolkeFileUrl(shareLink, file.rel);
+          const urlAction = decideWolkeUrlMigration(
+            await this.#wolkeStored(targetCollection, file.url, legacyUrl)
+          );
+          if (urlAction === 'migrate') {
+            await this.qdrant.writeClient(targetCollection).setPayload(targetCollection, {
+              payload: { source_url: file.url },
+              filter: { must: [{ key: 'source_url', match: { value: legacyUrl } }] },
+              wait: true,
+            });
+            result.qualityFlags.wolke_url_migrated =
+              (result.qualityFlags.wolke_url_migrated ?? 0) + 1;
+          } else if (urlAction === 'duplicate') {
+            result.qualityFlags.wolke_url_duplicate =
+              (result.qualityFlags.wolke_url_duplicate ?? 0) + 1;
+          }
+
           // Layer-1 dedup: skip the download+OCR when the stored etag matches.
           // Only applies to files that stored successfully (the etag is persisted
           // on the point). Files that failed to store (OCR error, or <100-char
@@ -399,7 +566,7 @@ export class LandesverbandScraper extends BaseScraper {
           // Files with a null WebDAV etag (rare on Nextcloud) also fall through.
           if (!forceUpdate && file.etag) {
             const existing = await scrollDocuments(
-              this.qdrantClient,
+              this.qdrant.readClient(targetCollection),
               targetCollection,
               { must: [{ key: 'source_url', match: { value: file.url } }] },
               { limit: 1, withPayload: true, withVector: false }
@@ -407,20 +574,50 @@ export class LandesverbandScraper extends BaseScraper {
             if (existing.length > 0 && existing[0].payload?.wolke_etag === file.etag) {
               result.skipped++;
               result.skipReasons['unchanged'] = (result.skipReasons['unchanged'] || 0) + 1;
+              recordExtractionSkip('not_modified');
               continue;
             }
           }
 
-          const text = await extractWolkeFileText(client, file);
+          const extraction = await extractWolkeFileText(client, file);
+          recordExtraction({ method: extraction.method, pages: extraction.pages });
+          // Wolke files carry third-party contact data (e.g. Wahlprüfsteine
+          // respondents' private e-mails/phones) that HTML pages never do —
+          // scrub before storing, not the public web-page path.
+          const { text, redactions } = scrubThirdPartyContacts(extraction.text);
           const title = file.name.replace(/\.[^.]+$/, '');
+          // Der WebDAV-mtime ist kein Veröffentlichungsdatum, aber der
+          // Dateiname trägt oft ein echtes Datum (LPT 08.11.2025 samt
+          // Anhang.pdf, 2026-03-22-…). Nur Tages-Genauigkeit zählt (siehe
+          // DateExtractor.extractWolkeFileNameDate) — alles andere bleibt null
+          // statt geraten (#3564).
+          const dateInfo = DateExtractor.extractWolkeFileNameDate(file.name);
           const storeResult = await this.documentProcessor.processAndStoreDocument(
             source,
             contentPath.type,
             file.url,
-            { title, text, publishedAt: null, categories: [] },
-            targetCollection,
-            source.maxAgeYears,
-            file.etag ? { wolke_etag: file.etag } : undefined
+            { title, text, publishedAt: dateInfo.dateString, categories: [], bodyFallback: false },
+            {
+              isFile: true, // Wolke share
+              collectionOverride: targetCollection,
+              maxAgeYears: source.maxAgeYears,
+              extraPayload: {
+                ...(file.etag ? { wolke_etag: file.etag } : {}),
+                date_precision: dateInfo.precision,
+                // Marks the point for staleDocumentsFilter (#archiveStaleDocuments):
+                // ignoreMaxAge below only protects ingestion, the archive pass runs
+                // later and re-derives staleness from published_at on its own, so
+                // without this marker a dated Wolke point would survive ingestion
+                // and then get archived on the very same scrapeSource run (#3564).
+                // Set unconditionally — not every Wolke file has an etag to key
+                // wolke_etag off, but every Wolke point must carry this.
+                age_exempt: true,
+              },
+              // Wolke shares are curated folders, shared on purpose — the file's
+              // own date must never age it out, same as `publishedAt: null` did
+              // before dating existed (#3564).
+              ignoreMaxAge: true,
+            }
           );
 
           if (storeResult.stored) {
@@ -430,18 +627,26 @@ export class LandesverbandScraper extends BaseScraper {
               result.newArticles.push({ title, url: file.url, type: contentPath.type });
             }
             result.totalVectors += storeResult.vectors || 0;
+            mergeQualityFlags(result, storeResult.qualityFlags ?? {});
+            if (redactions > 0) {
+              result.qualityFlags.pii_redacted = (result.qualityFlags.pii_redacted ?? 0) + 1;
+            }
             this.log(`✓ Wolke [${i + 1}/${toProcess.length}] ${title}`);
           } else {
             result.skipped++;
             result.skipReasons[storeResult.reason || 'unknown'] =
               (result.skipReasons[storeResult.reason || 'unknown'] || 0) + 1;
+            if (storeResult.reason === 'unchanged') recordRedundantExtraction();
           }
 
           await this.delay(this.crawlDelay);
         } catch (error) {
           const msg = error instanceof Error ? error.message : 'Unknown error';
-          console.error(`[Landesverband] ✗ Wolke error in ${source.id} (${file.url}): ${msg}`);
+          console.error(
+            `[Landesverband] ✗ Wolke error in ${source.id} (${redactShareTokens(file.url)}): ${msg}`
+          );
           result.errors++;
+          addErrorSamples(result, `Wolke ${file.url}: ${msg}`);
         }
       }
     } else {
@@ -450,7 +655,11 @@ export class LandesverbandScraper extends BaseScraper {
 
       if (contentPath.staticUrls && contentPath.staticUrls.length > 0) {
         this.log(`Using ${contentPath.staticUrls.length} static URLs for ${contentPath.type}`);
-        articleLinks = contentPath.staticUrls;
+        // { url, title } entries exist for isPdfArchive titles; the HTML branch
+        // derives its own title from the fetched page, so only the url matters here.
+        articleLinks = contentPath.staticUrls.map((entry) =>
+          typeof entry === 'string' ? entry : entry.url
+        );
       } else if (contentPath.wpApi) {
         this.log(
           `Using WordPress REST API discovery (category ${contentPath.wpApi.categoryId}) for ${contentPath.type}`
@@ -461,6 +670,15 @@ export class LandesverbandScraper extends BaseScraper {
           this.log.bind(this),
           modifiedAfter
         );
+        if (!modifiedAfter) {
+          const unknown = await findUnknownWpCategories(
+            source.baseUrl,
+            contentPath.wpApi,
+            this.#fetchUrl.bind(this)
+          );
+          result.errors += unknown.length;
+          addErrorSamples(result, ...unknown);
+        }
       } else if (contentPath.sitemapUrls && contentPath.sitemapUrls.length > 0) {
         this.log(`Using sitemap extraction for ${contentPath.type}`);
         articleLinks = await this.linkExtractor.extractLinksFromSitemaps(
@@ -528,7 +746,7 @@ export class LandesverbandScraper extends BaseScraper {
         let existingCount = 0;
         for (const url of toProcess) {
           const points = await scrollDocuments(
-            this.qdrantClient,
+            this.qdrant.readClient(targetCollection),
             targetCollection,
             { must: [{ key: 'source_url', match: { value: url } }] },
             { limit: 1, withPayload: false, withVector: false }
@@ -545,53 +763,196 @@ export class LandesverbandScraper extends BaseScraper {
         return result;
       }
 
+      // Third gate, and the only one that sits in front of the fetch for a URL
+      // that was never stored. The two gates below key on an existing Qdrant
+      // point, which a rejected document never writes — so without this the
+      // same pages are downloaded and extracted on every walk (#3200). Loaded
+      // once per content path rather than per URL; `forceUpdate` bypasses it
+      // like every other gate.
+      const rejectedUrls = forceUpdate
+        ? new Map<string, string>()
+        : await loadRejectedUrls(source.id);
+
       // Process discovered articles with bounded concurrency (see ARTICLE_CONCURRENCY).
       // Counters mutate from each task — safe under Node's single thread, where the
       // synchronous increments between awaits never interleave. `processed` is the
       // dispatch counter used only for progress logging.
       let processed = 0;
+      // Gone detection (goneState.ts) covers HTML article pages only; the PDF and
+      // Wolke branches above keep their own fetch paths and never delete.
+      const listingPaths = source.contentPaths.map((cp) => cp.path);
+      const goneDeletes: string[] = [];
+      let fetched = 0;
+      // A redirect pair (old URL moved, new URL live) resolves to one storeUrl.
+      // Claimed synchronously (no await between has/add), so under
+      // ARTICLE_CONCURRENCY only the first task stores and embeds it.
+      const claimedStoreUrls = new Set<string>();
       const tasks = toProcess.map((url) => async (): Promise<void> => {
         const n = ++processed;
+        let stored: Record<string, unknown> | null = null;
         try {
-          if (!forceUpdate && (await this.#isFreshlyIndexed(url, targetCollection))) {
+          // Read even under forceUpdate: the gone verdict below needs the stored mark.
+          stored = await this.#storedPayload(url, targetCollection);
+          if (!forceUpdate && isFreshlyIndexed(url, stored, Date.now())) {
             result.skipped++;
             return;
           }
 
-          const content = await ContentExtractor.extractPageContent(
+          // Re-decided against the source's *current* age limit rather than
+          // trusted as a blocklist, so widening maxAgeYears brings these URLs
+          // back on the next run. Counted under its own reason: `too_old` is a
+          // page we paid to fetch, `too_old_gated` is the saving, and folding
+          // them together would hide whether this gate works at all.
+          // The default matters: `maxAgeYears` is optional, and the processor
+          // rejects against DEFAULT_MAX_AGE_YEARS when it is unset. Requiring a
+          // configured value here would write rows for those sources and never
+          // read them back — the gate inert exactly where nothing reveals it,
+          // since `too_old_gated` would simply never increment.
+          const rejectedPublishedAt = rejectedUrls.get(url);
+          if (
+            rejectedPublishedAt &&
+            DateExtractor.isDateTooOld(
+              new Date(rejectedPublishedAt),
+              source.maxAgeYears ?? DEFAULT_MAX_AGE_YEARS
+            )
+          ) {
+            result.skipped++;
+            result.skipReasons['too_old_gated'] = (result.skipReasons['too_old_gated'] || 0) + 1;
+            return;
+          }
+
+          let finalUrl = null as string | null;
+          fetched++;
+          const content = await ContentExtractor.extractPageContent(url, source, async (u) => {
+            const response = await this.#fetchUrl(u);
+            finalUrl = response.url || null;
+            return response;
+          });
+          const outcome = classifyFetch({
+            requestedUrl: url,
+            status: 200,
+            finalUrl,
+            listingPaths,
+          });
+          await this.#applyGoneVerdict(
+            source.id,
             url,
-            source,
-            this.#fetchUrl.bind(this)
-          );
-          const storeResult = await this.documentProcessor.processAndStoreDocument(
-            source,
-            contentPath.type,
-            url,
-            content,
+            stored,
+            outcome,
             targetCollection,
-            source.maxAgeYears
+            result,
+            goneDeletes
           );
+          if (outcome === 'gone') {
+            result.skipped++;
+            result.skipReasons['gone_redirect'] = (result.skipReasons['gone_redirect'] || 0) + 1;
+            return;
+          }
+          // A renamed slug redirects: store under the final URL so the old and
+          // the new URL do not both end up in the index as near-identical twins.
+          const storeUrl =
+            outcome === 'moved' && finalUrl
+              ? (this.#normalizeUrl(finalUrl, source.baseUrl) ?? url)
+              : url;
+          if (claimedStoreUrls.has(storeUrl)) {
+            result.skipped++;
+            result.skipReasons['duplicate_canonical'] =
+              (result.skipReasons['duplicate_canonical'] || 0) + 1;
+            return;
+          }
+          claimedStoreUrls.add(storeUrl);
+          // Release the claim when nothing was stored, so a later task of the
+          // pair may still try. A task already skipped stays skipped; the next
+          // run re-fetches the unstored URL anyway, since it is not fresh.
+          let storeResult: ProcessResult;
+          try {
+            storeResult = await this.documentProcessor.processAndStoreDocument(
+              source,
+              contentPath.type,
+              storeUrl,
+              content,
+              {
+                isFile: false, // HTML article
+                collectionOverride: targetCollection,
+                maxAgeYears: source.maxAgeYears,
+              }
+            );
+          } catch (error) {
+            claimedStoreUrls.delete(storeUrl);
+            throw error;
+          }
+          if (!storeResult.stored) claimedStoreUrls.delete(storeUrl);
 
           if (storeResult.stored) {
             if (storeResult.updated) result.updated++;
             else {
               result.stored++;
-              result.newArticles.push({ title: content.title || url, url, type: contentPath.type });
+              result.newArticles.push({
+                title: content.title || storeUrl,
+                url: storeUrl,
+                type: contentPath.type,
+              });
             }
             result.totalVectors += storeResult.vectors || 0;
-            this.log(`✓ [${n}/${toProcess.length}] ${content.title?.substring(0, 60) || url}`);
+            mergeQualityFlags(result, storeResult.qualityFlags ?? {});
+            this.log(`✓ [${n}/${toProcess.length}] ${content.title?.substring(0, 60) || storeUrl}`);
           } else {
             result.skipped++;
             result.skipReasons[storeResult.reason || 'unknown'] =
               (result.skipReasons[storeResult.reason || 'unknown'] || 0) + 1;
+            // Remember only a rejection that cannot reverse on its own, and only
+            // with the date that justified it — a stub page that is `too_short`
+            // today may be filled in next week, so caching that would make the
+            // update invisible. See rejectedUrlGate.
+            if (storeResult.reason === CACHEABLE_REJECTION_REASON && content.publishedAt) {
+              await rememberRejection({
+                url,
+                sourceId: source.id,
+                reason: storeResult.reason,
+                publishedAt: content.publishedAt,
+              });
+            }
           }
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+          // Only a clean HTTP status reaches classifyFetch; anything else
+          // (timeouts, network, parser errors) is transient and never deletes.
+          if (error instanceof HttpStatusError) {
+            const outcome = classifyFetch({
+              requestedUrl: url,
+              status: error.status,
+              finalUrl: null,
+              listingPaths,
+            });
+            await this.#applyGoneVerdict(
+              source.id,
+              url,
+              stored,
+              outcome,
+              targetCollection,
+              result,
+              goneDeletes
+            );
+          }
+          // A link the listing still advertises but the host refuses to serve is
+          // upstream's stale index, not a failure of this run. Counting it apart
+          // keeps `errors` meaning "something broke"; foldDeadLinksIfNothingWorked
+          // takes it back if the whole source came up empty. Deliberately only
+          // here, on HTML articles: a Beschluss PDF that vanishes from its own
+          // archive page is worth a red number, and no such case was measured.
+          if (error instanceof HttpStatusError && isGoneStatus(error.status)) {
+            console.warn(`[Landesverband] ⚠ Dead link in ${source.id}: ${url} (${errorMessage})`);
+            result.deadLinks++;
+            addDeadLinkSamples(result, `${url}: ${errorMessage}`);
+            return;
+          }
           console.error(`[Landesverband] ✗ Error in ${source.id} (${url}): ${errorMessage}`);
           result.errors++;
+          addErrorSamples(result, `${url}: ${errorMessage}`);
         }
       });
       await parallelLimit(tasks, ARTICLE_CONCURRENCY);
+      await this.#deleteGonePages(source.id, goneDeletes, fetched, targetCollection, result);
     }
 
     return result;
@@ -623,7 +984,12 @@ export class LandesverbandScraper extends BaseScraper {
       updated: 0,
       skipped: 0,
       errors: 0,
+      errorMessages: [],
+      deadLinks: 0,
+      deadLinkMessages: [],
       totalVectors: 0,
+      skipReasons: {},
+      qualityFlags: {},
       contentTypes: {},
       newArticles: [],
     };
@@ -638,7 +1004,12 @@ export class LandesverbandScraper extends BaseScraper {
       result.updated += pathResult.updated;
       result.skipped += pathResult.skipped;
       result.errors += pathResult.errors;
+      addErrorSamples(result, ...pathResult.errorMessages);
+      result.deadLinks += pathResult.deadLinks;
+      addDeadLinkSamples(result, ...pathResult.deadLinkMessages);
       result.totalVectors += pathResult.totalVectors;
+      mergeSkipReasons(result, pathResult.skipReasons);
+      mergeQualityFlags(result, pathResult.qualityFlags);
       // Accumulate into the per-type bucket: a source can have several paths of the
       // same content type (e.g. multiple `beschluss` PDF archives + Wolke shares),
       // so overwriting would report only the last path's counts for that type.
@@ -648,16 +1019,20 @@ export class LandesverbandScraper extends BaseScraper {
         existing.updated += pathResult.updated;
         existing.skipped += pathResult.skipped;
         existing.errors += pathResult.errors;
+        addErrorSamples(existing, ...pathResult.errorMessages);
+        existing.deadLinks += pathResult.deadLinks;
+        addDeadLinkSamples(existing, ...pathResult.deadLinkMessages);
         existing.totalVectors += pathResult.totalVectors;
         existing.newArticles.push(...pathResult.newArticles);
-        for (const [reason, count] of Object.entries(pathResult.skipReasons)) {
-          existing.skipReasons[reason] = (existing.skipReasons[reason] || 0) + count;
-        }
+        mergeSkipReasons(existing, pathResult.skipReasons);
+        mergeQualityFlags(existing, pathResult.qualityFlags);
       } else {
         result.contentTypes[contentPath.type] = pathResult;
       }
       result.newArticles.push(...pathResult.newArticles);
     }
+
+    foldDeadLinksIfNothingWorked(result, this.log.bind(this));
 
     // Enforce the age cap on already-stored documents, not just at ingestion.
     // Skipped on dry runs so a preview never mutates the index.
@@ -751,8 +1126,16 @@ export class LandesverbandScraper extends BaseScraper {
       // Counted as a hard error so the caller's "did anything happen?" gate
       // (`stored + updated + errors > 0`) fires and someone actually gets told.
       errors: lvFilterMatchedNothing ? 1 : 0,
+      errorMessages: lvFilterMatchedNothing
+        ? [`Kein Quelleintrag für landesverband="${landesverband}" in diesem Build`]
+        : [],
+      deadLinks: 0,
+      deadLinkMessages: [],
       totalVectors: 0,
+      skipReasons: {},
+      qualityFlags: {},
       bySource: {},
+      sourceStats: [],
       duration: 0,
     };
 
@@ -798,10 +1181,39 @@ export class LandesverbandScraper extends BaseScraper {
         totalResult.updated += outcome.result.updated;
         totalResult.skipped += outcome.result.skipped;
         totalResult.errors += outcome.result.errors;
+        addErrorSamples(totalResult, ...outcome.result.errorMessages);
+        totalResult.deadLinks += outcome.result.deadLinks;
+        addDeadLinkSamples(totalResult, ...outcome.result.deadLinkMessages);
         totalResult.totalVectors += outcome.result.totalVectors;
+        mergeSkipReasons(totalResult, outcome.result.skipReasons);
+        mergeQualityFlags(totalResult, outcome.result.qualityFlags);
         totalResult.bySource[outcome.sourceId] = outcome.result;
+        totalResult.sourceStats.push({
+          sourceId: outcome.sourceId,
+          name: outcome.result.sourceName,
+          stored: outcome.result.stored,
+          updated: outcome.result.updated,
+          skipped: outcome.result.skipped,
+          errors: outcome.result.errors,
+          deadLinks: outcome.result.deadLinks,
+          errorSamples: outcome.result.errorMessages.slice(0, SOURCE_STAT_SAMPLES),
+        });
       } else {
+        const message = `${outcome.sourceId}: ${outcome.error ?? 'Unknown error'}`;
         totalResult.errors++;
+        addErrorSamples(totalResult, message);
+        const stat = { errorMessages: [] as string[] };
+        addErrorSamples(stat, message);
+        totalResult.sourceStats.push({
+          sourceId: outcome.sourceId,
+          name: sources.find((s) => s.id === outcome.sourceId)?.name ?? outcome.sourceId,
+          stored: 0,
+          updated: 0,
+          skipped: 0,
+          errors: 1,
+          deadLinks: 0,
+          errorSamples: stat.errorMessages,
+        });
       }
     }
 
@@ -867,7 +1279,11 @@ export class LandesverbandScraper extends BaseScraper {
     const filter = {
       must: [{ key: 'source_id', match: { value: sourceId } }],
     };
-    await batchDelete(this.qdrantClient, this.config.collectionName, filter);
+    await batchDelete(
+      this.qdrant.writeClient(this.config.collectionName),
+      this.config.collectionName,
+      filter
+    );
     this.log(`Source ${sourceId} cleared`);
   }
 
@@ -877,7 +1293,11 @@ export class LandesverbandScraper extends BaseScraper {
   async clearCollection(): Promise<void> {
     this.log('Clearing entire collection...');
     // Delete all points by using an empty filter with must_not condition that never matches
-    await batchDelete(this.qdrantClient, this.config.collectionName, {});
+    await batchDelete(
+      this.qdrant.writeClient(this.config.collectionName),
+      this.config.collectionName,
+      {}
+    );
     this.log('Collection cleared');
   }
 
@@ -916,7 +1336,7 @@ export class LandesverbandScraper extends BaseScraper {
     // Check if already stored
     if (!options.forceUpdate) {
       const existing = await scrollDocuments(
-        this.qdrantClient,
+        this.qdrant.readClient(targetCollection),
         targetCollection,
         { must: [{ key: 'source_url', match: { value: pdfUrl } }] },
         { limit: 1, withPayload: false, withVector: false }
@@ -927,8 +1347,10 @@ export class LandesverbandScraper extends BaseScraper {
     }
 
     // Download
-    const response = await this.#fetchUrl(pdfUrl);
-    const buffer = Buffer.from(await response.arrayBuffer());
+    const fetched = await fetchPdfDocument(pdfUrl, {}, this.#fetchUrl.bind(this));
+    if (fetched.kind === 'not_pdf') return { stored: false, reason: 'not_pdf' };
+    if (fetched.kind === 'not_modified') return { stored: false, reason: 'unchanged' };
+    const buffer = fetched.bytes;
 
     // OCR
     const filename = pdfUrl.split('/').pop() || 'document.pdf';
@@ -937,8 +1359,16 @@ export class LandesverbandScraper extends BaseScraper {
 
     try {
       await fs.writeFile(tempPath, buffer);
-      const ocrResult = await ocrService.extractTextFromDocument(tempPath);
+      // Seitenmarken wie im Archivlauf (#6088).
+      const ocrResult = await ocrService.extractTextFromDocument(tempPath, 'docling', {
+        pageMarkers: true,
+      });
       text = ocrResult.text || '';
+      recordExtraction({
+        method: ocrResult.extractionMethod || ocrResult.method,
+        pages: ocrResult.pageCount,
+        tablePages: ocrResult.tablePages,
+      });
     } finally {
       try {
         await fs.unlink(tempPath);
@@ -952,9 +1382,12 @@ export class LandesverbandScraper extends BaseScraper {
       source,
       'beschluss',
       pdfUrl,
-      { title, text, publishedAt, categories: [] },
-      targetCollection,
-      source.maxAgeYears
+      { title, text, publishedAt, categories: [], bodyFallback: false },
+      {
+        isFile: true, // manual PDF ingest
+        collectionOverride: targetCollection,
+        maxAgeYears: source.maxAgeYears,
+      }
     );
   }
 
@@ -965,11 +1398,15 @@ export class LandesverbandScraper extends BaseScraper {
   /**
    * Fetch URL with retry logic and timeout
    */
-  async #fetchUrl(url: string): Promise<Response> {
+  async #fetchUrl(
+    url: string,
+    options: { headers?: Record<string, string>; acceptStatus?: number[] } = {}
+  ): Promise<Response> {
     return this.fetchWithRetry(url, {
       timeout: this.timeout,
       maxRetries: this.maxRetries,
       userAgent: this.userAgent,
+      ...options,
     });
   }
 
@@ -1008,41 +1445,136 @@ export class LandesverbandScraper extends BaseScraper {
     return excludePatterns.some((pattern) => url.includes(pattern));
   }
 
+  /** Whether any point is stored under the wolke:// url and under the legacy link. */
+  async #wolkeStored(
+    collection: string,
+    url: string,
+    legacyUrl: string
+  ): Promise<{ newExists: boolean; legacyExists: boolean }> {
+    const has = async (value: string): Promise<boolean> =>
+      (
+        await scrollDocuments(
+          this.qdrant.readClient(collection),
+          collection,
+          { must: [{ key: 'source_url', match: { value } }] },
+          { limit: 1, withPayload: false, withVector: false }
+        )
+      ).length > 0;
+    return { newExists: await has(url), legacyExists: await has(legacyUrl) };
+  }
+
   /**
-   * Layer-1 freshness gate. Returns true when the caller should skip the fetch.
-   * Skips an already-indexed URL when EITHER:
-   *   - its content was published more than RECHECK_MAX_CONTENT_AGE_MS ago
-   *     (settled history — never re-fetched once indexed), OR
-   *   - it was last indexed within RECHECK_AFTER_MS (recently re-checked).
-   * Missing, timestamp-less (legacy), or stale recent points return false so the
-   * caller re-fetches and lets the DocumentProcessor content-hash diff decide on
-   * re-embed.
+   * Payload of one already-stored chunk for this URL, or null when the URL has
+   * never been indexed. Read once per document and handed to both the freshness
+   * gate and the file-fingerprint gate, so a re-check still costs one scroll.
    */
-  async #isFreshlyIndexed(url: string, targetCollection: string): Promise<boolean> {
+  async #storedPayload(
+    url: string,
+    targetCollection: string
+  ): Promise<Record<string, unknown> | null> {
     const points = await scrollDocuments(
-      this.qdrantClient,
+      this.qdrant.readClient(targetCollection),
       targetCollection,
       { must: [{ key: 'source_url', match: { value: url } }] },
       { limit: 1, withPayload: true, withVector: false }
     );
-    if (points.length === 0) return false;
-    const payload = points[0].payload;
+    return points.length > 0 ? points[0].payload : null;
+  }
 
-    // Settled history (published > 2 years ago) does not change in place, so we
-    // never re-fetch it regardless of when it was last re-checked. This keeps
-    // the per-run re-fetch set bounded to recent/living content.
-    const publishedAt = payload?.published_at as string | undefined;
-    if (publishedAt) {
-      const contentAge = Date.now() - new Date(publishedAt).getTime();
-      if (Number.isFinite(contentAge) && contentAge > RECHECK_MAX_CONTENT_AGE_MS) {
-        return true;
+  #goneFilter(sourceId: string, url: string) {
+    return {
+      must: [
+        { key: 'source_id', match: { value: sourceId } },
+        { key: 'source_url', match: { value: url } },
+      ],
+    };
+  }
+
+  /**
+   * Executes goneVerdict for the requested URL on the collection the path
+   * writes to. Marks and clears run inline; a delete is only collected into
+   * `deleteCandidates` and runs after the walk, behind allowGoneDeletes.
+   * Best-effort like the archive prune: a Qdrant failure is logged and counted
+   * as an error, never thrown into the article task.
+   */
+  async #applyGoneVerdict(
+    sourceId: string,
+    url: string,
+    stored: Record<string, unknown> | null,
+    outcome: FetchOutcome,
+    collection: string,
+    result: ContentPathResult,
+    deleteCandidates: string[]
+  ): Promise<void> {
+    const now = Date.now();
+    const verdict = goneVerdict(outcome, stored && { goneSince: stored.lv_gone_since }, now);
+    if (verdict === 'none') return;
+    if (verdict === 'delete') {
+      deleteCandidates.push(url);
+      return;
+    }
+    const filter = this.#goneFilter(sourceId, url);
+    try {
+      if (verdict === 'mark') {
+        await setPayload(
+          this.qdrant.writeClient(collection),
+          collection,
+          { lv_gone_since: new Date(now).toISOString() },
+          filter
+        );
+        result.skipReasons['gone_marked'] = (result.skipReasons['gone_marked'] || 0) + 1;
+      } else {
+        await this.qdrant.writeClient(collection).deletePayload(collection, {
+          keys: ['lv_gone_since'],
+          filter,
+          wait: true,
+        });
+      }
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      console.error(`[Landesverband] Gone ${verdict} failed for ${url}: ${message}`);
+      result.errors++;
+      addErrorSamples(result, `${url}: gone ${verdict} failed: ${message}`);
+    }
+  }
+
+  /**
+   * Deletes the confirmed gone pages of one content path, unless there are more
+   * than allowGoneDeletes permits — then all are deferred and their marks kept,
+   * so a CMS-wide outage never empties a source unattended.
+   */
+  async #deleteGonePages(
+    sourceId: string,
+    urls: string[],
+    fetched: number,
+    collection: string,
+    result: ContentPathResult
+  ): Promise<void> {
+    if (urls.length === 0) return;
+    if (!allowGoneDeletes({ deletes: urls.length, fetched })) {
+      console.warn(
+        `[Landesverband] ⚠ ${sourceId}: ${urls.length} of ${fetched} fetched pages confirmed gone — above the delete cap, deferred`
+      );
+      result.skipReasons['gone_delete_deferred'] =
+        (result.skipReasons['gone_delete_deferred'] || 0) + urls.length;
+      return;
+    }
+    for (const url of urls) {
+      try {
+        await batchDelete(
+          this.qdrant.writeClient(collection),
+          collection,
+          this.#goneFilter(sourceId, url)
+        );
+        result.skipReasons['gone_deleted'] = (result.skipReasons['gone_deleted'] || 0) + 1;
+        this.log(`Deleted points of gone page ${url}`);
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        console.error(`[Landesverband] Gone delete failed for ${url}: ${message}`);
+        result.errors++;
+        addErrorSamples(result, `${url}: gone delete failed: ${message}`);
       }
     }
-
-    const indexedAt = payload?.indexed_at as string | undefined;
-    if (!indexedAt) return false;
-    const age = Date.now() - new Date(indexedAt).getTime();
-    return Number.isFinite(age) && age >= 0 && age < RECHECK_AFTER_MS;
   }
 
   /**
@@ -1051,11 +1583,12 @@ export class LandesverbandScraper extends BaseScraper {
    *
    * The DocumentProcessor age filter only rejects new content at ingestion.
    * Documents indexed before a source's window was tightened linger forever:
-   * #isFreshlyIndexed never re-fetches settled history (published > 2y ago) and
-   * dedup only ever touches URLs that are re-encountered. Sachsen-Anhalt, for
-   * example, was scraped under the 10-year default before its 5-year cap was
-   * set, so 2016–2020 documents stayed in the live collection and surfaced in
-   * the notebook.
+   * isFreshlyIndexed re-fetches settled history (published > 2y ago) only once
+   * per RECHECK_SPREAD_DAYS, and dedup only ever touches URLs that are
+   * re-encountered — and a re-fetch past the cap ends in `too_old`, it does
+   * not remove the stored point. Sachsen-Anhalt, for example, was scraped
+   * under the 10-year default before its 5-year cap was set, so 2016–2020
+   * documents stayed in the live collection and surfaced in the notebook.
    *
    * Stale points (published_at older than maxAgeYears) are copied — vectors and
    * payload intact — into LANDESVERBAENDE_ARCHIVE_COLLECTION, then deleted from
@@ -1065,11 +1598,17 @@ export class LandesverbandScraper extends BaseScraper {
    *
    * Undated points are kept in the live collection — consistent with the
    * ingestion filter (DocumentProcessor STEP 2), which only rejects dated
-   * content. Sources without a configured cap are left untouched. The copy uses
-   * the same deterministic point ids, so the move is idempotent: a re-run
-   * re-archives the same ids (overwriting in the archive) before deleting. We
-   * archive a batch before deleting it, so a mid-run failure never loses data —
-   * worst case a point is duplicated into the archive and re-deleted next run.
+   * content. Sources without a configured cap are left untouched. `age_exempt:
+   * true` points (Wolke shares, #3564) are excluded from the scroll filter
+   * itself: their dating uses `ignoreMaxAge` at ingestion precisely so a real
+   * old file-name date survives, and this pass has no notion of that flag — it
+   * only re-derives staleness from `published_at` — so without the exclusion a
+   * freshly-dated Wolke point would be archived right back out on the same
+   * `scrapeSource` run that just stored it. The copy uses the same
+   * deterministic point ids, so the move is idempotent: a re-run re-archives
+   * the same ids (overwriting in the archive) before deleting. We archive a
+   * batch before deleting it, so a mid-run failure never loses data — worst
+   * case a point is duplicated into the archive and re-deleted next run.
    *
    * @returns number of points moved to the archive
    */
@@ -1086,8 +1625,8 @@ export class LandesverbandScraper extends BaseScraper {
     try {
       // Phase 1: cheap payload-only scroll to find stale point ids.
       do {
-        const page = await this.qdrantClient.scroll(liveCollection, {
-          filter: { must: [{ key: 'source_id', match: { value: source.id } }] },
+        const page = await this.qdrant.readClient(liveCollection).scroll(liveCollection, {
+          filter: staleDocumentsFilter(source.id),
           with_payload: { include: ['published_at'] },
           with_vector: false,
           limit: 256,
@@ -1117,7 +1656,7 @@ export class LandesverbandScraper extends BaseScraper {
 
       for (let i = 0; i < staleIds.length; i += batchSize) {
         const idBatch = staleIds.slice(i, i + batchSize);
-        const records = await this.qdrantClient.retrieve(liveCollection, {
+        const records = await this.qdrant.readClient(liveCollection).retrieve(liveCollection, {
           ids: idBatch,
           with_payload: true,
           with_vector: true,
@@ -1139,11 +1678,13 @@ export class LandesverbandScraper extends BaseScraper {
 
         if (archivePoints.length === 0) continue;
 
-        await this.qdrantClient.upsert(LANDESVERBAENDE_ARCHIVE_COLLECTION, {
-          wait: true,
-          points: archivePoints,
-        });
-        await this.qdrantClient.delete(liveCollection, {
+        await this.qdrant
+          .writeClient(LANDESVERBAENDE_ARCHIVE_COLLECTION)
+          .upsert(LANDESVERBAENDE_ARCHIVE_COLLECTION, {
+            wait: true,
+            points: archivePoints,
+          });
+        await this.qdrant.writeClient(liveCollection).delete(liveCollection, {
           wait: true,
           points: archivePoints.map((p) => p.id),
         });

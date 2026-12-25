@@ -1,5 +1,6 @@
 import { useCallback, useSyncExternalStore } from 'react';
-import { ForkYDocExtension } from '@blocknote/core/yjs';
+
+import { getDocForkStore, getDocVersioningStore, isAIReviewFork } from '../lib/aiExtension';
 
 /**
  * Reactive view of whether AI suggestions are pending review for an editor.
@@ -14,30 +15,22 @@ import { ForkYDocExtension } from '@blocknote/core/yjs';
  */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type EditorLike = { getExtension?: (factory: any) => unknown } | null | undefined;
-type ForkStore = {
-  store?: {
-    state?: { isForked?: boolean };
-    subscribe?: (listener: () => void) => () => void;
-  };
-};
-
-function getForkStore(editor: EditorLike): ForkStore['store'] | null {
-  if (!editor) return null;
-  const fork = editor.getExtension?.(ForkYDocExtension) as ForkStore | undefined;
-  return fork?.store ?? null;
-}
 
 export function usePendingDocAI(editor: EditorLike): boolean {
   const subscribe = useCallback(
     (onChange: () => void) => {
-      const store = getForkStore(editor);
-      if (!store?.subscribe) return () => {};
-      return store.subscribe(onChange);
+      const unsubs = [getDocForkStore(editor), getDocVersioningStore(editor)].flatMap((store) =>
+        store?.subscribe ? [store.subscribe(onChange)] : []
+      );
+      return () => {
+        for (const unsub of unsubs) unsub();
+      };
     },
     [editor]
   );
 
-  const getSnapshot = useCallback(() => getForkStore(editor)?.state?.isForked ?? false, [editor]);
+  // A version preview is a fork too, but nothing in it is lost on leaving.
+  const getSnapshot = useCallback(() => isAIReviewFork(editor), [editor]);
 
   return useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
 }

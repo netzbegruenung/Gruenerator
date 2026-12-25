@@ -3,6 +3,8 @@
  * Query analysis, intent detection, and filter generation for German/English queries
  */
 
+import { type IsEmptyCondition } from '../../database/services/QdrantService/types.js';
+
 /**
  * Intent types that can be detected from user queries
  */
@@ -81,9 +83,9 @@ export interface FilterCondition {
  */
 export interface QdrantFilter {
   /** Conditions that must all match */
-  must?: FilterCondition[] | undefined;
+  must?: Array<FilterCondition | IsEmptyCondition> | undefined;
   /** Conditions where at least one must match */
-  should?: FilterCondition[] | undefined;
+  should?: Array<FilterCondition | IsEmptyCondition> | undefined;
   /** Conditions that must not match */
   must_not?: FilterCondition[] | undefined;
 }
@@ -107,8 +109,8 @@ export interface SubcategoryFilters {
 export interface DocumentScope {
   /** Collection IDs to search */
   collections: string[];
-  /** Optional document title filter */
-  documentTitleFilter: string | null;
+  /** Programm-Eingrenzung als `primary_category`-Wert, oder `null` */
+  documentCategoryFilter: string | null;
   /** Detected phrase that triggered this scope */
   detectedPhrase: string | null;
   /** Subcategory filters to apply */
@@ -133,6 +135,10 @@ export interface DocumentScopePattern {
   re: RegExp;
   /** Collection IDs to use when matched */
   collections: string[];
-  /** Optional title filter to apply */
-  titleFilter: string | null;
+  /**
+   * `primary_category`-Wert des gemeinten Dokuments, oder `null` für „ganze
+   * Sammlung". Muss einem Wert entsprechen, den der Scraper wirklich schreibt —
+   * bewacht von `documentScope.vitest.ts`.
+   */
+  primaryCategory: string | null;
 }

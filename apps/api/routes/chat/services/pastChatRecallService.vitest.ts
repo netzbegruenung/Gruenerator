@@ -50,6 +50,7 @@ const {
   formatPastChatsBlock,
   formatOfficeDocsBlock,
   formatReelsBlock,
+  formatSpaceContentBlock,
 } = await import('./pastChatRecallService.js');
 
 function makeReel(id: string, title: string) {
@@ -75,6 +76,7 @@ function makeHit(id: string, title: string): ChatSearchResult {
     messageRole: 'assistant',
     matchedAt: '2026-04-01T10:00:00Z',
     threadUpdatedAt: '2026-04-01T10:00:00Z',
+    threadStatus: 'regular',
   };
 }
 
@@ -193,6 +195,12 @@ describe('formatPastChatsBlock', () => {
     expect(block).toContain('NICHT ZITIEREN');
     expect(block).toContain('„Newsletter Planung"');
     expect(block).toContain('Gespräch vom 01.04.2026');
+  });
+
+  it('marks earlier lookups as dated and asks for a fresh check (#5138)', () => {
+    const block = formatPastChatsBlock([makeHit('t-1', 'A')]);
+    expect(block).toContain('ist der Stand von damals');
+    expect(block).toContain('sieh mit dem\npassenden Werkzeug erneut nach');
   });
 
   it('appends the deep-read section only when a transcript is supplied', () => {
@@ -364,5 +372,116 @@ describe('formatReelsBlock', () => {
   it('notes a reel that has no subtitles instead of emitting a blank line', () => {
     const block = formatReelsBlock([{ ...makeReel('r1', 'Stumm'), snippet: '' }]);
     expect(block).toContain('(keine Untertitel vorhanden)');
+  });
+});
+
+describe('formatSpaceContentBlock', () => {
+  const empty = {
+    documents: [],
+    generators: [],
+    notebooks: [],
+    texts: [],
+    templates: [],
+    collaborative_documents: [],
+    system_notebooks: [],
+    system_agents: [],
+    user_agents: [],
+    canvas_templates: [],
+    group_posts: [],
+    recipes: [],
+    system_recipes: [],
+  };
+
+  it('names project notebooks with the id `notebooks` expects', () => {
+    const block = formatSpaceContentBlock({
+      ...empty,
+      notebooks: [{ id: 'nb-1', name: 'Hintergrund Wärmeplanung' }],
+    });
+    expect(block).toContain('„Hintergrund Wärmeplanung" (id: nb-1)');
+    expect(block).toContain('`notebooks` action="search"');
+  });
+
+  it('lists project files and marks the ones still being read in', () => {
+    const block = formatSpaceContentBlock({
+      ...empty,
+      documents: [
+        { id: 'd1', title: 'Förderbescheid.pdf', status: 'completed' },
+        { id: 'd2', title: null, filename: 'Entwurf.docx', status: 'processing' },
+      ],
+    });
+    expect(block).toContain('Dateien dieses Projekts:');
+    expect(block).toContain('- „Förderbescheid.pdf"\n');
+    expect(block).toContain('- „Entwurf.docx" (wird noch eingelesen)');
+    expect(block).toContain('`dokumente_lesen`');
+  });
+
+  it('says a failed file will not arrive, instead of "still being read in"', () => {
+    const block = formatSpaceContentBlock({
+      ...empty,
+      documents: [{ id: 'd3', title: 'Angebot.txt', status: 'failed' }],
+    });
+    expect(block).toContain('- „Angebot.txt" (konnte nicht eingelesen werden');
+    expect(block).not.toContain('wird noch eingelesen');
+  });
+
+  it('adds no file section without project files', () => {
+    expect(formatSpaceContentBlock({ ...empty })).not.toContain('Dateien dieses Projekts');
+  });
+
+  it('names project recipes with the catalog key `rezept_laden` expects', () => {
+    const block = formatSpaceContentBlock({
+      ...empty,
+      recipes: [{ mention: 'pm-waermeplanung', title: 'Pressemitteilung Wärmeplanung' }],
+    });
+    expect(block).toContain('„Pressemitteilung Wärmeplanung" (Kennung: pm-waermeplanung)');
+    expect(block).toContain('`rezept_laden`');
+  });
+
+  it('adds nothing when the project shares neither, or could not be read', () => {
+    expect(formatSpaceContentBlock(empty)).toBe('');
+    expect(formatSpaceContentBlock(null)).toBe('');
+  });
+});
+
+describe('Temporärer Chat never enters recall', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  const sqlOf = (call: number): string => String(mockQuery.mock.calls[call]?.[0] ?? '');
+
+  it('listRecentThreads and the hydration both exclude temporary threads', async () => {
+    const { listRecentThreads } = await import('./pastChatRecallService.js');
+    mockQuery.mockResolvedValueOnce([{ id: 't-1' }]).mockResolvedValueOnce([]);
+
+    await listRecentThreads('user-1');
+
+    expect(sqlOf(0)).toContain('is_temporary = false');
+    expect(sqlOf(1)).toContain('t.is_temporary = false');
+  });
+
+  it('getThreadRecallContext does not deep-read a temporary thread', async () => {
+    mockQuery.mockResolvedValueOnce([]);
+    await getThreadRecallContext('t-1', 'user-1');
+    expect(sqlOf(0)).toContain('is_temporary = false');
+  });
+
+  it('the Space scope lists no temporary thread, but a temporary chat keeps its Projekt scope', async () => {
+    const { resolveSpaceThreadIds, getSpaceRecallScope } =
+      await import('./pastChatRecallService.js');
+    mockQuery.mockResolvedValueOnce([]);
+    await resolveSpaceThreadIds('g-1', 'user-1');
+    expect(sqlOf(0)).toContain('is_temporary = false');
+
+    // getSpaceRecallScope looks up the CURRENT thread's Projekt — a temporary
+    // chat filed in one must still recall inside it, not across all chats.
+    mockQuery.mockReset();
+    mockQuery
+      .mockResolvedValueOnce([{ id: 'g-1', name: 'Kreisverband', is_member: false }])
+      .mockResolvedValue([]);
+    const scope = await getSpaceRecallScope('t-1', 'user-1');
+    expect(sqlOf(0)).not.toContain('is_temporary');
+    expect(scope).not.toBeNull();
+    expect(scope?.spaceName).toBe('Kreisverband');
   });
 });

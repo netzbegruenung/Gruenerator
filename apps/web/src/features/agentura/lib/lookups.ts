@@ -1,43 +1,55 @@
 import { agentsList, type AgentListItem } from '@gruenerator/chat';
 import {
-  getSystemAgent,
   isLandesverbandIdentifier,
   landesverbandLabel,
   landesverbandRegion,
-  resolveAgentSlug,
-  type Agent,
 } from '@gruenerator/shared/agents';
+import {
+  resolveAgentBySlug,
+  useAgentLink,
+  type AgentLookupResult,
+} from '@gruenerator/shared/grueneratoren';
+import { shareLinkKey } from '@gruenerator/shared/utils';
 
-import { useUserAgents } from '../../agents/api';
+import { usePublicUserAgents, useSharedUserAgents, useUserAgents } from '../../agents/api';
 
 // The three LV identifier helpers moved to `@gruenerator/shared/agents` when
 // mobile grew its own Agentura — they are pure string work on identifiers, so
 // there was no reason for web to own the only copy.
 export { isLandesverbandIdentifier, landesverbandLabel, landesverbandRegion };
+export { relatedAgents } from '@gruenerator/shared/grueneratoren';
 
-export interface AgentLookup {
-  agent: Agent | null;
-  isUserAgent: boolean;
+export interface AgentLookup extends AgentLookupResult {
   isLoading: boolean;
 }
 
 /**
- * Resolve an Agentura agent-detail `:slug` to its agent. Checks the system
- * registry first (slug → identifier via {@link resolveAgentSlug}), then falls
- * back to the signed-in user's own agents.
+ * Resolve an Agentura agent-detail `:slug` — see {@link resolveAgentBySlug}.
+ * A share link none of the three lists holds (opened to every signed-in user,
+ * not listed) is asked of the server, and only once the lists have answered.
  */
 export function useAgentBySlug(slug: string | undefined): AgentLookup {
-  const { data: userAgents = [], isLoading } = useUserAgents();
-  if (!slug) return { agent: null, isUserAgent: false, isLoading };
+  const own = useUserAgents();
+  const shared = useSharedUserAgents();
+  const pub = usePublicUserAgents();
+  // A teammate's agent comes from the shared or public list, so a deep link
+  // is only "not found" once all three have answered.
+  const listsLoading = own.isLoading || shared.isLoading || pub.isLoading;
+  const fromLists = slug
+    ? resolveAgentBySlug(slug, {
+        own: own.data ?? [],
+        shared: (shared.data ?? []).map((e) => e.agent),
+        public: pub.data ?? [],
+      })
+    : { agent: null, isUserAgent: false, isOwn: false };
+  const decoded = slug ? decodeURIComponent(slug) : '';
+  const askServer = !listsLoading && !fromLists.agent && shareLinkKey(decoded) !== null;
+  const link = useAgentLink(askServer ? decoded : null);
 
-  const decoded = decodeURIComponent(slug);
-  const identifier = resolveAgentSlug(decoded) ?? decoded;
-
-  const systemAgent = getSystemAgent(identifier);
-  if (systemAgent) return { agent: systemAgent, isUserAgent: false, isLoading };
-
-  const userAgent = userAgents.find((a) => a.identifier === identifier) ?? null;
-  return { agent: userAgent, isUserAgent: Boolean(userAgent), isLoading };
+  if (fromLists.agent || !askServer) return { ...fromLists, isLoading: listsLoading };
+  return link.data
+    ? { agent: link.data, isUserAgent: true, isOwn: false, isLoading: false }
+    : { ...fromLists, isLoading: link.isLoading };
 }
 
 /** Find a skill (with resolved icon) by its `mention`. */
@@ -45,25 +57,6 @@ export function findSkillByMention(mention: string | undefined): AgentListItem |
   if (!mention) return null;
   const decoded = decodeURIComponent(mention).toLowerCase();
   return agentsList.find((s) => s.mention.toLowerCase() === decoded) ?? null;
-}
-
-/** Agents sharing a tag (or the same LV region) with the given one, self excluded. */
-export function relatedAgents(agent: Agent, pool: Agent[], limit = 6): Agent[] {
-  const tags = new Set(agent.tags.map((t) => t.toLowerCase()));
-  const isLv = isLandesverbandIdentifier(agent.identifier);
-  const region = isLv ? landesverbandRegion(agent.identifier) : null;
-
-  return pool
-    .filter((other) => other.identifier !== agent.identifier)
-    .map((other) => {
-      let score = other.tags.reduce((acc, t) => acc + (tags.has(t.toLowerCase()) ? 1 : 0), 0);
-      if (region && landesverbandRegion(other.identifier) === region) score += 2;
-      return { other, score };
-    })
-    .filter((entry) => entry.score > 0)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, limit)
-    .map((entry) => entry.other);
 }
 
 /** Skills in the same category, self excluded. */

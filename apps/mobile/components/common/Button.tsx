@@ -1,4 +1,3 @@
-import * as Haptics from 'expo-haptics';
 import { type ReactNode } from 'react';
 import {
   Pressable,
@@ -39,7 +38,6 @@ export function Button({
 
   const handlePress = () => {
     if (isDisabled) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     onPress();
   };
 

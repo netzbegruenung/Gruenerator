@@ -1,9 +1,10 @@
 import './styles/sites-animations.css';
 
-export { HomePage } from './pages/HomePage';
-export { LoginPage } from './pages/LoginPage';
-export { DemoPage } from './pages/DemoPage';
+export { CreatePreviewPage } from './create/CreatePreviewPage';
+export { ChatbotPage } from './pages/ChatbotPage';
+export { CreateSitePage } from './pages/CreateSitePage';
 export { EditPage } from './pages/EditPage';
+export { SitesOverviewPage } from './pages/SitesOverviewPage';
 
 export { SiteMediaPicker } from './components/media/SiteMediaPicker';
 
@@ -13,4 +14,10 @@ export {
   type SitesUser,
   type SitesContextValue,
   type SitesProviderProps,
+  type SitesAssistant,
+  type SitesAssistantControls,
+  type SitesAssistantSelection,
+  type SitesAssistantTarget,
+  type SitesNativeEditorBar,
+  type SitesNativeEditorBarOptions,
 } from './SitesContext';

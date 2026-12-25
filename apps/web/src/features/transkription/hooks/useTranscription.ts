@@ -1,16 +1,15 @@
 import {
-  type TranscribeResponse,
   type TranscribeStreamEvent,
   type TranscriptionSegment,
   type VoiceErrorResponse,
 } from '@gruenerator/contracts';
+import { announce } from '@gruenerator/ui';
 import { useCallback, useRef, useState } from 'react';
-import * as tus from 'tus-js-client';
 
-import apiClient from '../../../components/utils/apiClient';
-import { getDesktopToken } from '../../../utils/desktopAuth';
-import { isDesktopApp } from '../../../utils/platform';
+import { describeHttpFailure, uploadAudio } from '../../../utils/audioUpload';
+import { useDesktopNotify } from '../../../utils/desktopNotification';
 import { platformFetch } from '../../../utils/platformFetch';
+import { isVideoUpload } from '../utils/mediaType';
 
 // Re-exported so feature code keeps a local import path while the shape stays
 // owned by the contract schema.
@@ -26,11 +25,17 @@ export interface TranscriptionState {
   error: string | null;
 }
 
+export type TranscriptionResult = Pick<
+  TranscriptionState,
+  'text' | 'segments' | 'hasTimestamps' | 'speakerMap'
+>;
+
 export interface TranscriptionOptions {
   diarize: boolean;
   timestamps: boolean;
   language: string;
-  privacyMode?: boolean;
+  /** Öko-Modus: the server transcribes with GreenPT first, Voxtral as failover. */
+  ecoMode: boolean;
 }
 
 const INITIAL_STATE: TranscriptionState = {
@@ -43,7 +48,8 @@ const INITIAL_STATE: TranscriptionState = {
   error: null,
 };
 
-const TUS_UPLOAD_ENDPOINT = `${apiClient.defaults.baseURL}/audio/upload`;
+const CONNECTION_LOST_MESSAGE =
+  'Die Verbindung zum Server ist während der Verarbeitung abgebrochen. Bitte versuche es erneut. Bei sehr langen Aufnahmen hilft es, sie vorher in kürzere Teile zu schneiden.';
 
 interface SSECallbacks {
   onExtractionStart: () => void;
@@ -119,6 +125,8 @@ async function parseSSEStream(response: Response, callbacks: SSECallbacks): Prom
           break;
         case 'error':
           throw new Error(data.text ?? 'Streaming-Fehler');
+        case 'heartbeat':
+          break;
       }
     }
   }
@@ -126,71 +134,23 @@ async function parseSSEStream(response: Response, callbacks: SSECallbacks): Prom
   return sawDone;
 }
 
-/**
- * `/api/audio/upload` is behind requireAuth, so the TUS request has to carry a
- * credential like every other API call: the session cookie on web, and the
- * stored bearer token in the desktop shell, whose `tauri://localhost` origin
- * has no cookie to send. Mirrors what `platformFetch` does for plain fetches.
- */
-async function tusUpload(
-  file: File,
-  onProgress: (percent: number) => void,
-  signal: AbortSignal
-): Promise<string> {
-  const isDesktop = isDesktopApp();
-  const token = isDesktop ? await getDesktopToken() : null;
-
-  return new Promise((resolve, reject) => {
-    const upload = new tus.Upload(file, {
-      endpoint: TUS_UPLOAD_ENDPOINT,
-      retryDelays: [0, 3000, 5000, 10000, 20000],
-      chunkSize: 5 * 1024 * 1024,
-      metadata: { filename: file.name, filetype: file.type },
-      ...(token != null && { headers: { Authorization: `Bearer ${token}` } }),
-      // tus-js-client has no `withCredentials` option; the documented way to
-      // send cookies is to reach the underlying XHR. Bearer auth is
-      // cross-origin on desktop, so there are no cookies to send there.
-      onBeforeRequest: (req) => {
-        if (isDesktop) return;
-        const xhr = req.getUnderlyingObject() as XMLHttpRequest | undefined;
-        if (xhr) xhr.withCredentials = true;
-      },
-      onError: (err) => reject(err),
-      onProgress: (bytesUploaded, bytesTotal) => {
-        onProgress(Math.round((bytesUploaded / bytesTotal) * 100));
-      },
-      onSuccess: () => {
-        const uploadId = upload.url?.split('/').pop() ?? '';
-        resolve(uploadId);
-      },
-    });
-
-    signal.addEventListener('abort', () => {
-      void upload.abort();
-      reject(new DOMException('Upload aborted', 'AbortError'));
-    });
-
-    upload.start();
-  });
-}
-
 export function useTranscription() {
+  const notifyDesktop = useDesktopNotify();
   const [state, setState] = useState<TranscriptionState>(INITIAL_STATE);
   const abortRef = useRef<AbortController | null>(null);
 
   const transcribe = useCallback(
-    async (file: File, options: TranscriptionOptions): Promise<string | null> => {
+    async (file: File, options: TranscriptionOptions): Promise<TranscriptionResult | null> => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
 
-      const isVideo = file.type.startsWith('video/');
-      const useStreamEndpoint = !options.privacyMode;
+      const isVideo = isVideoUpload(file);
 
       try {
         setState({ ...INITIAL_STATE, status: 'uploading' });
 
-        const uploadId = await tusUpload(
+        const uploadId = await uploadAudio(
           file,
           (percent) => setState((s) => ({ ...s, progress: percent })),
           controller.signal
@@ -202,105 +162,81 @@ export function useTranscription() {
           progress: 0,
         }));
 
-        if (useStreamEndpoint) {
-          const response = await platformFetch('/api/voice/transcribe-upload/stream', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              uploadId,
-              language: options.language,
-              diarize: options.diarize,
-              timestamps: options.timestamps,
-            }),
-            credentials: 'include',
-            signal: controller.signal,
-          });
+        const response = await platformFetch('/api/voice/transcribe-upload/stream', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            uploadId,
+            language: options.language,
+            diarize: options.diarize,
+            timestamps: options.timestamps,
+            eco: options.ecoMode,
+          }),
+          credentials: 'include',
+          signal: controller.signal,
+        });
 
-          if (!response.ok) {
-            const err = (await response.json().catch(() => ({}))) as Partial<VoiceErrorResponse>;
-            throw new Error(err.error ?? `HTTP ${response.status}`);
-          }
-
-          let fullText = '';
-
-          const sawDone = await parseSSEStream(response, {
-            onExtractionStart: () => {
-              setState((s) => ({ ...s, status: 'extracting', progress: 0 }));
-            },
-            onExtractionProgress: (percent) => {
-              setState((s) => ({ ...s, status: 'extracting', progress: percent }));
-            },
-            onExtractionComplete: () => {
-              setState((s) => ({ ...s, status: 'transcribing', progress: 0 }));
-            },
-            onTranscriptionStart: () => {
-              setState((s) => ({ ...s, status: 'transcribing', progress: 0 }));
-            },
-            onDelta: (text) => {
-              fullText += text;
-              setState((s) => ({ ...s, text: fullText }));
-            },
-            onDone: (data) => {
-              fullText = data.text || fullText;
-              setState({
-                status: 'done',
-                progress: 100,
-                text: fullText,
-                segments: data.segments ?? [],
-                hasTimestamps: data.hasTimestamps ?? false,
-                speakerMap: data.speakerMap ?? {},
-                error: null,
-              });
-            },
-          });
-
-          // Without this guard a stream that ended early was reported as a
-          // successful, empty transcription: the full result UI over no text.
-          if (!sawDone) {
-            throw new Error('Verbindung abgebrochen — bitte erneut versuchen');
-          }
-          return fullText;
-        } else {
-          const response = await apiClient.post<TranscribeResponse>(
-            '/voice/transcribe-upload',
-            {
-              uploadId,
-              language: options.language,
-              diarize: options.diarize,
-              timestamps: options.timestamps,
-            },
-            {
-              signal: controller.signal,
-              timeout: 900000,
-            }
-          );
-
-          const data = response.data;
-          if (!data.success) throw new Error(data.error ?? 'Transkription fehlgeschlagen');
-
-          const text = data.text ?? '';
-          setState({
-            status: 'done',
-            progress: 100,
-            text,
-            segments: data.segments ?? [],
-            hasTimestamps: data.hasTimestamps ?? false,
-            speakerMap: data.speakerMap ?? {},
-            error: null,
-          });
-          return text;
+        if (!response.ok) {
+          const err = (await response.json().catch(() => ({}))) as Partial<VoiceErrorResponse>;
+          throw new Error(err.error ?? describeHttpFailure(response.status, 'start'));
         }
+
+        let fullText = '';
+        let result: TranscriptionResult | null = null;
+
+        const sawDone = await parseSSEStream(response, {
+          onExtractionStart: () => {
+            setState((s) => ({ ...s, status: 'extracting', progress: 0 }));
+          },
+          onExtractionProgress: (percent) => {
+            setState((s) => ({ ...s, status: 'extracting', progress: percent }));
+          },
+          onExtractionComplete: () => {
+            setState((s) => ({ ...s, status: 'transcribing', progress: 0 }));
+          },
+          onTranscriptionStart: () => {
+            setState((s) => ({ ...s, status: 'transcribing', progress: 0 }));
+          },
+          onDelta: (text) => {
+            fullText += text;
+            setState((s) => ({ ...s, text: fullText }));
+          },
+          onDone: (data) => {
+            fullText = data.text || fullText;
+            result = {
+              text: fullText,
+              segments: data.segments ?? [],
+              hasTimestamps: data.hasTimestamps ?? false,
+              speakerMap: data.speakerMap ?? {},
+            };
+            setState({ ...result, status: 'done', progress: 100, error: null });
+            // Spoken here, not from the page's status: restore() also sets 'done'.
+            announce('Transkription fertig', 'polite');
+          },
+        });
+
+        // Without this guard a stream that ended early was reported as a
+        // successful, empty transcription: the full result UI over no text.
+        if (!sawDone) {
+          throw new Error(CONNECTION_LOST_MESSAGE);
+        }
+        notifyDesktop('transcription');
+        return result;
       } catch (err) {
         if (controller.signal.aborted) return null;
-        setState((s) => ({
-          ...s,
-          status: 'error',
-          error: err instanceof Error ? err.message : 'Unbekannter Fehler',
-        }));
+        // fetch and the stream reader reject with a bare TypeError ("Failed to
+        // fetch", "network error") when the connection drops.
+        const message =
+          err instanceof TypeError
+            ? CONNECTION_LOST_MESSAGE
+            : err instanceof Error
+              ? err.message
+              : 'Unbekannter Fehler';
+        setState((s) => ({ ...s, status: 'error', error: message }));
         return null;
       }
     },
-    []
+    [notifyDesktop]
   );
 
   const reset = useCallback(() => {
@@ -309,13 +245,10 @@ export function useTranscription() {
   }, []);
 
   /** Put a previously persisted result back on screen without re-transcribing. */
-  const restore = useCallback(
-    (value: Pick<TranscriptionState, 'text' | 'segments' | 'hasTimestamps' | 'speakerMap'>) => {
-      abortRef.current?.abort();
-      setState({ ...INITIAL_STATE, ...value, status: 'done', progress: 100 });
-    },
-    []
-  );
+  const restore = useCallback((value: TranscriptionResult) => {
+    abortRef.current?.abort();
+    setState({ ...INITIAL_STATE, ...value, status: 'done', progress: 100 });
+  }, []);
 
   return { state, transcribe, reset, restore };
 }

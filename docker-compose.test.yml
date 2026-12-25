@@ -16,14 +16,21 @@ services:
   api:
     image: gruenerator-api:test
     restart: unless-stopped
+    env_file: .env
     environment:
       - PORT=3001
       - NODE_ENV=production
       - WEB_BASE_URL=https://beta.gruenerator.eu
+      # The internal canvas/docs/boards API lives in the hocuspocus container
+      # on HEALTH_PORT; the code default (localhost:1241) would hit the api
+      # container itself. HOCUSPOCUS_INTERNAL_TOKEN stays in .env — it is a
+      # secret and both containers must read the same value.
+      - HOCUSPOCUS_INTERNAL_URL=http://hocuspocus:1241
       - DATABASE_URL=postgresql://postgres:postgres@host.docker.internal:5432/gruenerator
       - REDIS_URL=redis://host.docker.internal:6379
     volumes:
       - api-uploads:/app/apps/api/uploads
+      - system-media:/app/apps/api/uploads/system-media
       - api-logs:/app/apps/api/logs
     networks:
       - gruenerator
@@ -39,6 +46,7 @@ services:
   hocuspocus:
     image: gruenerator-hocuspocus:test
     restart: unless-stopped
+    env_file: .env
     environment:
       - HOCUSPOCUS_PORT=1240
       - HEALTH_PORT=1241
@@ -55,28 +63,6 @@ services:
       timeout: 10s
       retries: 3
       start_period: 10s
-
-  # Docling-Serve - Self-hosted document OCR/conversion (PDF, DOCX, PPTX, images → Markdown)
-  # Pre-built image from quay.io, no custom build needed
-  ocr:
-    image: quay.io/docling-project/docling-serve-cpu:latest
-    restart: unless-stopped
-    environment:
-      - DOCLING_SERVE_MAX_NUM_PAGES=1000
-      - DOCLING_SERVE_MAX_FILE_SIZE=104857600
-      - DOCLING_NUM_THREADS=4
-      - DOCLING_SERVE_LOAD_MODELS_AT_BOOT=true
-      - DOCLING_SERVE_MAX_SYNC_WAIT=300
-    networks:
-      - gruenerator
-    labels:
-      - 'com.gruenerator.service=ocr'
-    healthcheck:
-      test: ['CMD', 'curl', '-f', 'http://localhost:5001/health']
-      interval: 30s
-      timeout: 10s
-      retries: 3
-      start_period: 120s
 
   doku:
     image: gruenerator-doku:test
@@ -106,6 +92,7 @@ services:
 
 volumes:
   api-uploads:
+  system-media:
   api-logs:
 
 networks:

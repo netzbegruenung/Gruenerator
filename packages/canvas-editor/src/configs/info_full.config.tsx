@@ -5,8 +5,10 @@
  * Uses createColorTwoTextCanvas factory + Phase A/B helpers.
  */
 
+import { wrapTextAccurate } from '@ggraphic/editor/text';
+
+import { infoShareMetadata } from '../brand/grueneShareMetadata';
 import { INFO_CONFIG } from '../utils/infoLayout';
-import { wrapTextAccurate } from '../utils/textUtils';
 
 import {
   createAiCapabilities,
@@ -19,8 +21,8 @@ import {
   type ColorTwoTextState,
 } from './factory';
 
-import type { ImageElementConfig, LayoutResult } from './types';
-import type { BackgroundColorOption } from '../sidebar/types';
+import type { ImageElementConfig, LayoutResult } from '@ggraphic/editor/config';
+import type { BackgroundColorOption } from '@ggraphic/editor/internal/sidebar/types';
 
 const BACKGROUND_COLORS: BackgroundColorOption[] = [
   { id: 'tanne', label: 'Tanne', color: '#005538' },
@@ -60,12 +62,8 @@ const measureInfo = (
     (header ? INFO_CONFIG.header.bottomSpacing : 0);
 
   const bodyLines = body
-    ? wrapTextAccurate(
-        body,
-        INFO_CONFIG.body.maxWidth,
-        bodyFontSize,
-        INFO_CONFIG.body.remainingFont
-      ).length
+    ? wrapTextAccurate(body, INFO_CONFIG.body.maxWidth, bodyFontSize, INFO_CONFIG.body.fontFamily)
+        .length
     : 0;
   const bodyBottom = arrowY + bodyLines * bodyFontSize * INFO_CONFIG.body.lineHeightRatio;
 
@@ -141,6 +139,10 @@ const sunflowerElement: ImageElementConfig<InfoState> = {
   height: INFO_CONFIG.sunflower.size,
   src: INFO_CONFIG.sunflower.src,
   draggable: true,
+  opacityStateKey: 'sunflowerOpacity',
+  // Offset statt absoluter Position: die Basis ist eine Konstante, kein
+  // Layoutwert — dieselbe Wahl wie bei der Sonnenblume der Zitat-Vorlage.
+  offsetKey: 'sunflowerOffset',
 };
 
 const headerTextElement = createPrimaryText<InfoState>({
@@ -170,7 +172,15 @@ const arrowElement: ImageElementConfig<InfoState> = {
   height: INFO_CONFIG.arrow.size,
   src: INFO_CONFIG.arrow.src,
   draggable: true,
+  // Der Pfeil hat keinen Groessenregler in der Seitenleiste — die Ecken des
+  // Transformers sind sein einziger Weg, `arrowSize` zu schreiben.
+  transformable: true,
   opacityStateKey: 'arrowOpacity',
+  // Solange niemand den Pfeil anfasst, folgt er ueber `fromLayout` der Hoehe
+  // der Ueberschrift. Ein Zug schreibt eine absolute Position, die von da an
+  // gewinnt — vorher lebte er nur im Konva-Knoten und war nach dem Neuladen weg.
+  positionStateKey: 'arrowPosition',
+  sizeStateKey: 'arrowSize',
 };
 
 const bodyTextElement = createSecondaryText<InfoState>({
@@ -178,7 +188,8 @@ const bodyTextElement = createSecondaryText<InfoState>({
   textKey: 'body',
   order: 4,
   width: INFO_CONFIG.body.maxWidth,
-  fontFamily: INFO_CONFIG.body.remainingFont,
+  fontFamily: INFO_CONFIG.body.fontFamily,
+  richText: true,
   lineHeight: INFO_CONFIG.body.lineHeightRatio,
   defaultColor: '#ffffff',
   fillFallback: metaFontColor,
@@ -189,27 +200,36 @@ const bodyTextElement = createSecondaryText<InfoState>({
   },
 });
 
-const baseInfoConfig = createColorTwoTextCanvas({
-  id: 'info',
-  canvas: {
-    width: INFO_CONFIG.canvas.width,
-    height: INFO_CONFIG.canvas.height,
-  },
-  primaryField: { key: 'header', label: 'Überschrift' },
-  secondaryField: { key: 'body', label: 'Text' },
-  backgroundColors: BACKGROUND_COLORS,
-  defaultBackgroundColor: '#005538',
-  textColorMap: TEXT_COLORS,
-  calculateLayout,
-  passthroughStateKeys: ['arrowOpacity'],
-  elements: [sunflowerElement, headerTextElement, arrowElement, bodyTextElement],
-  features: { icons: true, shapes: true, illustrations: true },
-  getCanvasText: (state) => {
-    const header = state.header || '';
-    const body = state.body || '';
-    return `${header}\n${body}`.trim();
-  },
-});
+const baseInfoConfig = {
+  ...createColorTwoTextCanvas({
+    id: 'info',
+    canvas: {
+      width: INFO_CONFIG.canvas.width,
+      height: INFO_CONFIG.canvas.height,
+    },
+    primaryField: { key: 'header', label: 'Überschrift' },
+    secondaryField: { key: 'body', label: 'Text' },
+    backgroundColors: BACKGROUND_COLORS,
+    defaultBackgroundColor: '#005538',
+    textColorMap: TEXT_COLORS,
+    calculateLayout,
+    passthroughStateKeys: [
+      'arrowOpacity',
+      'arrowPosition',
+      'arrowSize',
+      'sunflowerOpacity',
+      'sunflowerOffset',
+    ],
+    elements: [sunflowerElement, headerTextElement, arrowElement, bodyTextElement],
+    features: { icons: true, shapes: true, illustrations: true },
+    getCanvasText: (state) => {
+      const header = state.header || '';
+      const body = state.body || '';
+      return `${header}\n${body}`.trim();
+    },
+  }),
+  shareMetadata: infoShareMetadata,
+};
 
 const infoAiCapabilities = createAiCapabilities<InfoState, ColorTwoTextActions>({
   id: 'info',

@@ -1,5 +1,11 @@
-import { type ImageEditReference, type KiLabelMode } from '@gruenerator/contracts';
-import { getContractsClient } from '@gruenerator/shared/api';
+import {
+  isAiConsentRequiredBody,
+  type Flux3BoxEdit,
+  type ImageEditReference,
+  type KiLabelMode,
+} from '@gruenerator/contracts';
+import { ApiError, getContractsClient, getGlobalApiClient } from '@gruenerator/shared/api';
+import { IMAGE_FORMATS, type ImageFormatId } from '@gruenerator/shared/image-studio';
 
 import apiClient from '../../../components/utils/apiClient';
 
@@ -94,12 +100,87 @@ export async function removeImageBackground(
   return { file, objectUrl, base64 };
 }
 
+export async function outpaintImage(
+  file: File,
+  aspectRatio: string,
+  kiLabel: KiLabelMode
+): Promise<string> {
+  const form = new FormData();
+  form.append('image', file);
+  form.append('aspectRatio', aspectRatio);
+  if (kiLabel !== 'full') form.append('kiLabel', kiLabel);
+  const res = await getGlobalApiClient().post<{
+    success: boolean;
+    image?: { base64?: string };
+    error?: string;
+  }>('/imagine/outpaint', form, { headers: { 'Content-Type': 'multipart/form-data' } });
+  if (!res.data.success || !res.data.image?.base64) {
+    throw new Error(res.data.error || 'Vergrößerung fehlgeschlagen');
+  }
+  const raw = res.data.image.base64;
+  return raw.startsWith('data:') ? raw : `data:image/png;base64,${raw}`;
+}
+
+/** What a failed outpaint tells the user: the server's validation text, budget, consent, or a retry hint. */
+export function outpaintErrorMessage(err: unknown): string {
+  const response = (err as { response?: { status?: number; data?: { error?: unknown } } })
+    ?.response;
+  const status = response?.status;
+  if (status === 400 && typeof response?.data?.error === 'string' && response.data.error) {
+    return response.data.error;
+  }
+  if (status === 403 && isAiConsentRequiredBody(response?.data)) {
+    return 'Für die KI-Funktionen fehlt deine Einwilligung.';
+  }
+  if (status === 429) return 'Dein Bild-Budget für heute ist aufgebraucht.';
+  if (status === 503)
+    return 'Das Budget ist gerade nicht abrufbar. Bitte versuche es später erneut.';
+  return 'Erweitern hat nicht geklappt. Bitte versuche es noch einmal.';
+}
+
+/**
+ * The outpaint preset closest to `aspect` (width / height), compared on a log
+ * scale so 2:1 and 1:2 are equally far from 1:1. A preset, not `custom`: only
+ * then does the server scale source and canvas into BFL's budget (#3388).
+ */
+export function nearestOutpaintFormat(aspect: number): ImageFormatId {
+  const target = Math.log(aspect);
+  let best: ImageFormatId = IMAGE_FORMATS[0].id;
+  let bestDistance = Infinity;
+  for (const format of IMAGE_FORMATS) {
+    const distance = Math.abs(Math.log(format.width / format.height) - target);
+    if (distance < bestDistance) {
+      best = format.id;
+      bestDistance = distance;
+    }
+  }
+  return best;
+}
+
+/**
+ * „Erweitern" in the canvas editor: outpaints to the frame's nearest preset.
+ * Carries the full AI label, like every AI image the editor places
+ * (`editAiImage`, `generateAiImage` and the Bild-Editor never pass another).
+ */
+export async function expandCanvasImage(image: File, aspect: number): Promise<File> {
+  let dataUrl: string;
+  try {
+    dataUrl = await outpaintImage(image, nearestOutpaintFormat(aspect), 'full');
+  } catch (err) {
+    // `userFacing`: der Editor zeigt nur so markierte Meldungen (Vertrag von `expandImage`).
+    throw Object.assign(new Error(outpaintErrorMessage(err)), { userFacing: true as const });
+  }
+  const blob = await (await fetch(dataUrl)).blob();
+  const type = blob.type || 'image/jpeg';
+  return new File([blob], `erweitert.${type === 'image/jpeg' ? 'jpg' : 'png'}`, { type });
+}
+
 export async function editAiImage(
   image: File | File[],
   instruction: string,
   editType: ImageEditType = 'universal',
   imageModel?: ImageModelId,
-  options?: { kiLabel?: KiLabelMode }
+  options?: { kiLabel?: KiLabelMode; boxes?: 'auto' | Flux3BoxEdit }
 ): Promise<{ file: File; objectUrl: string; base64: string }> {
   const files = Array.isArray(image) ? image : [image];
   if (files.length === 0) throw new Error('Kein Bild ausgewählt');
@@ -115,6 +196,7 @@ export async function editAiImage(
       precision: true,
       ...(imageModel && { imageModel }),
       ...(options?.kiLabel && options.kiLabel !== 'full' && { kiLabel: options.kiLabel }),
+      ...(options?.boxes && { boxes: options.boxes }),
     },
   });
 
@@ -122,12 +204,13 @@ export async function editAiImage(
     result.status === 400 ||
     result.status === 401 ||
     result.status === 429 ||
-    result.status === 500
+    result.status === 500 ||
+    result.status === 503
   ) {
-    throw new Error(result.body.error);
+    throw new ApiError(result.status, result.body.error);
   }
   if (result.status !== 200) {
-    throw new Error('Bearbeitung fehlgeschlagen');
+    throw new ApiError(result.status, 'Bearbeitung fehlgeschlagen');
   }
 
   const base64 = `data:image/jpeg;base64,${result.body.image.base64}`;

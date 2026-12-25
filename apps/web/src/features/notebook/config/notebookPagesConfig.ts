@@ -1,5 +1,6 @@
 import { type IconType } from 'react-icons';
-import { HiDocumentText, HiInformationCircle, HiCollection } from 'react-icons/hi';
+
+import { HiDocumentText, HiInformationCircle, HiCollection } from '@/config/shellIcons.generated';
 
 const SYSTEM_USER_ID = '00000000-0000-0000-0000-000000000000';
 
@@ -232,6 +233,16 @@ export const NOTEBOOK_CONFIGS: Record<string, NotebookConfig> = {
         description: 'Pressemitteilungen, Artikel und Parteitagsbeschlüsse',
         documentCount: 'Archiv',
         externalUrl: 'https://gruene-saar.de',
+        linkType: 'url',
+        locale: 'de-DE',
+      },
+      {
+        id: 'nordrhein-westfalen-system',
+        name: 'Grüne NRW',
+        icon: HiDocumentText,
+        description: 'Pressemitteilungen und Beschlüsse (Landesverband & Fraktion)',
+        documentCount: 'Archiv',
+        externalUrl: 'https://gruene-nrw.de',
         linkType: 'url',
         locale: 'de-DE',
       },
@@ -470,6 +481,7 @@ export const NOTEBOOK_CONFIGS: Record<string, NotebookConfig> = {
       { title: 'Wahlprogramm 2026', detail: '6 Kapitel' },
       { title: 'Pressemitteilungen', detail: 'Aktuelle Positionen' },
       { title: 'Beschlüsse', detail: 'Parteitagsbeschlüsse' },
+      { title: 'Wahlprüfsteine', detail: 'Antworten an Verbände' },
     ],
     externalUrl: 'https://gruene.berlin',
     persistMessages: true,
@@ -565,6 +577,35 @@ export const NOTEBOOK_CONFIGS: Record<string, NotebookConfig> = {
     useSystemUserId: true,
     systemUserId: SYSTEM_USER_ID,
   },
+  sachsen: {
+    id: 'sachsen',
+    slug: 'sachsen',
+    title: 'Frag Grüne Sachsen',
+    authTitle: 'Frag Grüne Sachsen',
+    collectionType: 'single',
+    collections: [{ id: 'sachsen-system', name: 'Grüne Sachsen' }],
+    startPageTitle: 'Was möchtest du über die Grünen Sachsen wissen?',
+    placeholder: 'Stell deine Frage zu den Grünen Sachsen...',
+    headerIcon: HiInformationCircle,
+    exampleQuestions: [
+      { icon: '🌍', tag: 'Klimaschutz', text: 'Was sagen die Grünen Sachsen zum Klimaschutz?' },
+      { icon: '🗳️', tag: 'Wahlprogramm', text: 'Was steht im Wahlprogramm zur Landtagswahl 2024?' },
+      {
+        icon: '🏛️',
+        tag: 'Demokratie',
+        text: 'Welche Positionen gibt es zum Schutz der Demokratie?',
+      },
+    ],
+    documents: [
+      { title: 'Pressemitteilungen', detail: 'Aktuelle und archivierte PMs' },
+      { title: 'Beschlüsse', detail: 'Beschlüsse von Landesversammlung und Landesparteirat' },
+      { title: 'Landtagswahlprogramm 2024', detail: 'Wahlprogramm zur Landtagswahl' },
+    ],
+    externalUrl: 'https://gruene-sachsen.de',
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
   hessen: {
     id: 'hessen',
     slug: 'hessen',
@@ -632,6 +673,40 @@ export const NOTEBOOK_CONFIGS: Record<string, NotebookConfig> = {
     systemUserId: SYSTEM_USER_ID,
   },
 
+  nordrheinWestfalen: {
+    id: 'nordrheinWestfalen',
+    slug: 'nordrhein-westfalen',
+    title: 'Frag Grüne NRW',
+    authTitle: 'Frag Grüne NRW',
+    collectionType: 'single',
+    collections: [{ id: 'nordrhein-westfalen-system', name: 'Grüne NRW' }],
+    startPageTitle: 'Was möchtest du über die Grünen NRW wissen?',
+    placeholder: 'Stell deine Frage zu den Grünen NRW...',
+    headerIcon: HiInformationCircle,
+    exampleQuestions: [
+      {
+        icon: '🏭',
+        tag: 'Strukturwandel',
+        text: 'Was sagen die Grünen NRW zum Strukturwandel im Rheinischen Revier?',
+      },
+      {
+        icon: '🚲',
+        tag: 'Verkehr',
+        text: 'Was fordert die Grüne Landtagsfraktion zum Radverkehr?',
+      },
+      { icon: '🌡️', tag: 'Klimaanpassung', text: 'Welche Beschlüsse gibt es zum Hitzeschutz?' },
+    ],
+    documents: [
+      { title: 'Pressemitteilungen', detail: 'Landesverband & Landtagsfraktion' },
+      { title: 'Beschlüsse', detail: 'Landesverband' },
+      { title: 'Publikationen', detail: 'Landtagsfraktion' },
+    ],
+    externalUrl: 'https://gruene-nrw.de',
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
+
   kommunalwiki: {
     id: 'kommunalwiki',
     slug: 'kommunalwiki',
@@ -674,6 +749,171 @@ export const NOTEBOOK_CONFIGS: Record<string, NotebookConfig> = {
     systemUserId: SYSTEM_USER_ID,
   },
 
+  landtagNrw: {
+    id: 'landtagNrw',
+    slug: 'landtag-nrw',
+    title: 'Frag den Landtag NRW',
+    authTitle: 'Frag den Landtag NRW',
+    collectionType: 'single',
+    collections: [{ id: 'landtag-nrw-system', name: 'Landtag NRW' }],
+    startPageTitle: 'Was möchtest du über die Arbeit des Landtags NRW wissen?',
+    placeholder: 'Stell deine Frage zum Landtag NRW...',
+    headerIcon: HiDocumentText,
+    exampleQuestions: [
+      { icon: '🏫', tag: 'Schule', text: 'Welche Anträge gab es zuletzt zur Schulpolitik?' },
+      {
+        icon: '🗳️',
+        tag: 'Abstimmung',
+        text: 'Wie wurde über die letzten Anträge zur Energiepolitik abgestimmt?',
+      },
+      {
+        icon: '🏛️',
+        tag: 'Ausschuss',
+        text: 'Was wurde im Ausschuss für Heimat und Kommunales zum GFG 2027 beraten?',
+      },
+    ],
+    externalUrl: 'https://www.landtag.nrw.de',
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
+
+  landtagBerlin: {
+    id: 'landtagBerlin',
+    slug: 'landtag-berlin',
+    title: 'Frag das Abgeordnetenhaus',
+    authTitle: 'Frag das Abgeordnetenhaus',
+    collectionType: 'single',
+    collections: [{ id: 'landtag-berlin-system', name: 'Abgeordnetenhaus Berlin' }],
+    startPageTitle: 'Was möchtest du über die Arbeit des Abgeordnetenhauses wissen?',
+    placeholder: 'Stell deine Frage zum Abgeordnetenhaus...',
+    headerIcon: HiDocumentText,
+    exampleQuestions: [
+      {
+        icon: '🏠',
+        tag: 'Wohnen',
+        text: 'Was hat der Senat zuletzt auf Anfragen zu Mieten und Wohnungsbau geantwortet?',
+      },
+      {
+        icon: '🚲',
+        tag: 'Verkehr',
+        text: 'Wie wurde im Plenum über Radwege und Verkehrssicherheit debattiert?',
+      },
+      {
+        icon: '🏛️',
+        tag: 'Ausschuss',
+        text: 'Was wurde im Hauptausschuss zum Doppelhaushalt beraten?',
+      },
+    ],
+    externalUrl: 'https://www.parlament-berlin.de',
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
+
+  landtagBayern: {
+    id: 'landtagBayern',
+    slug: 'landtag-bayern',
+    title: 'Frag den Bayerischen Landtag',
+    authTitle: 'Frag den Bayerischen Landtag',
+    collectionType: 'single',
+    collections: [{ id: 'landtag-bayern-system', name: 'Bayerischer Landtag' }],
+    startPageTitle: 'Was möchtest du über die Arbeit des Bayerischen Landtags wissen?',
+    placeholder: 'Stell deine Frage zum Landtag Bayern...',
+    headerIcon: HiDocumentText,
+    exampleQuestions: [
+      {
+        icon: '🌲',
+        tag: 'Umwelt',
+        text: 'Was hat die Staatsregierung zuletzt auf Anfragen zum Flächenverbrauch geantwortet?',
+      },
+      {
+        icon: '🚆',
+        tag: 'Verkehr',
+        text: 'Wie wurde im Plenum über den Ausbau des ÖPNV debattiert?',
+      },
+      {
+        icon: '📜',
+        tag: 'Anträge',
+        text: 'Welche Anträge haben die Grünen zur Energiewende gestellt?',
+      },
+    ],
+    externalUrl: 'https://www.bayern.landtag.de',
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
+
+  parteitage: {
+    id: 'parteitage',
+    slug: 'parteitage',
+    title: 'Frag die Parteitage',
+    authTitle: 'Frag die Parteitage',
+    collectionType: 'single',
+    collections: [{ id: 'parteitage-system', name: 'Parteitage' }],
+    startPageTitle: 'Was möchtest du über Anträge und Beschlüsse unserer Parteitage wissen?',
+    placeholder: 'Stell deine Frage zu Anträgen, Änderungsanträgen und Beschlüssen...',
+    headerIcon: HiDocumentText,
+    exampleQuestions: [
+      {
+        icon: '📋',
+        tag: 'Beschlüsse',
+        text: 'Was hat die LDK NRW zur Wärmewende beschlossen?',
+      },
+      {
+        icon: '✏️',
+        tag: 'Änderungsanträge',
+        text: 'Welche Änderungsanträge gibt es zum Wahlprogramm-Kapitel über Mobilität, und wie votiert die Antragskommission?',
+      },
+      {
+        icon: '🗳️',
+        tag: 'Anträge',
+        text: 'Welche Anträge hat die Grüne Jugend NRW 2026 eingebracht?',
+      },
+    ],
+    externalUrl: 'https://gruene-nrw.antragsgruen.de',
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
+
+  wahlpruefsteine: {
+    id: 'wahlpruefsteine',
+    slug: 'wahlpruefsteine',
+    title: 'Frag die Wahlprüfsteine',
+    authTitle: 'Frag die Wahlprüfsteine',
+    collectionType: 'single',
+    collections: [{ id: 'wahlpruefsteine-system', name: 'Wahlprüfsteine' }],
+    startPageTitle: 'Wie haben wir Verbänden auf ihre Wahlprüfsteine geantwortet?',
+    placeholder: 'Stell deine Frage zu den Wahlprüfsteinen...',
+    headerIcon: HiDocumentText,
+    exampleQuestions: [
+      {
+        icon: '🚆',
+        tag: 'Verkehr',
+        text: 'Was haben wir Verbänden zum Ausbau der Schiene geantwortet?',
+      },
+      {
+        icon: '🇪🇺',
+        tag: 'Europawahl',
+        text: 'Wie haben wir 2024 Fragen zur europäischen Agrarpolitik beantwortet?',
+      },
+      {
+        icon: '🏥',
+        tag: 'Gesundheit',
+        text: 'Welche Positionen haben wir zur Pflege in den Wahlprüfsteinen vertreten?',
+      },
+    ],
+    documents: [
+      { title: 'Bundestagswahl 2021', detail: '460 Kataloge' },
+      { title: 'Europawahl 2024', detail: '153 Kataloge' },
+      { title: 'Bundestagswahl 2025', detail: '49 Kataloge' },
+    ],
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
+
   abgeordnetenwatch: {
     id: 'abgeordnetenwatch',
     slug: 'abgeordnetenwatch',
@@ -682,7 +922,7 @@ export const NOTEBOOK_CONFIGS: Record<string, NotebookConfig> = {
     collectionType: 'single',
     collections: [{ id: 'abgeordnetenwatch-system', name: 'Abgeordnetenwatch' }],
     startPageTitle: 'Was möchtest du über Abstimmungen und Nebentätigkeiten wissen?',
-    placeholder: 'Stell deine Frage zu Abgeordneten und Abstimmungen...',
+    placeholder: 'Stell deine Frage zu Abgeordneten...',
     headerIcon: HiDocumentText,
     exampleQuestions: [
       {
@@ -702,6 +942,67 @@ export const NOTEBOOK_CONFIGS: Record<string, NotebookConfig> = {
       },
     ],
     externalUrl: 'https://www.abgeordnetenwatch.de',
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
+
+  'bundestag-dip': {
+    id: 'bundestag-dip',
+    slug: 'bundestag-dip',
+    title: 'Frag den Bundestag',
+    authTitle: 'Frag den Bundestag',
+    collectionType: 'single',
+    collections: [{ id: 'bundestag-dip-system', name: 'Bundestag: Reden & Drucksachen' }],
+    startPageTitle: 'Was möchtest du über Reden und Drucksachen im Bundestag wissen?',
+    placeholder: 'Stell deine Frage zum Bundestag...',
+    headerIcon: HiDocumentText,
+    exampleQuestions: [
+      {
+        icon: '🎤',
+        tag: 'Reden',
+        text: 'Wie argumentiert die Union in Plenardebatten zum Heizungsgesetz?',
+      },
+      {
+        icon: '📄',
+        tag: 'Anträge',
+        text: 'Welche Anträge hat die Grünen-Fraktion zur Mietpreisbremse gestellt?',
+      },
+      {
+        icon: '❓',
+        tag: 'Anfragen',
+        text: 'Welche Kleinen Anfragen gab es zuletzt zur Wasserstoffstrategie?',
+      },
+    ],
+    externalUrl: 'https://dip.bundestag.de',
+    persistMessages: true,
+    useSystemUserId: true,
+    systemUserId: SYSTEM_USER_ID,
+  },
+
+  bundesrat: {
+    id: 'bundesrat',
+    slug: 'bundesrat',
+    title: 'Frag den Bundesrat',
+    authTitle: 'Frag den Bundesrat',
+    collectionType: 'single',
+    collections: [{ id: 'bundesrat-system', name: 'Bundesrat: Drucksachen' }],
+    startPageTitle: 'Was möchtest du über Drucksachen im Bundesrat wissen?',
+    placeholder: 'Stell deine Frage zum Bundesrat...',
+    headerIcon: HiDocumentText,
+    exampleQuestions: [
+      {
+        icon: '📄',
+        tag: 'Gesetzentwürfe',
+        text: 'Welche Gesetzentwürfe hat der Bundesrat zuletzt zum Energierecht eingebracht?',
+      },
+      {
+        icon: '🗺️',
+        tag: 'Länder',
+        text: 'Welche Anträge haben Länder zum GKV-Beitragssatzstabilisierungsgesetz gestellt?',
+      },
+    ],
+    externalUrl: 'https://www.bundesrat.de',
     persistMessages: true,
     useSystemUserId: true,
     systemUserId: SYSTEM_USER_ID,
@@ -736,6 +1037,34 @@ export const getNotebookConfig = (configId: string): NotebookConfig => {
 export const getNotebookConfigBySlug = (slug: string): NotebookConfig | undefined => {
   return Object.values(NOTEBOOK_CONFIGS).find((c) => c.slug === slug);
 };
+
+/**
+ * The page that owns a system collection, e.g. `bayern-system` → the Bayern
+ * notebook. Thread rows know only the collection a conversation ran against,
+ * and for most notebooks the slug happens to be the collection id minus
+ * `-system` — but not for all (`oesterreich-gruene-system` lives at
+ * `/notebooks/oesterreich`), so links must resolve through here rather than
+ * through string surgery.
+ *
+ * Single-collection pages only: a collection that appears solely inside the
+ * multi-source startpage has no page of its own to open.
+ */
+export const getNotebookConfigByCollectionId = (
+  collectionId: string
+): NotebookConfig | undefined => {
+  return Object.values(NOTEBOOK_CONFIGS).find(
+    (c) => c.collectionType === 'single' && c.collections[0]?.id === collectionId
+  );
+};
+
+/**
+ * The system notebook behind a `/notebooks/:idOrSlug` segment. A thread row links
+ * by collection, and for most notebooks that is the slug plus `-system`; where the
+ * two differ (`oesterreich-gruene-system` lives at `/notebooks/oesterreich`) the
+ * second lookup catches it.
+ */
+export const getSystemNotebookConfig = (idOrSlug: string): NotebookConfig | undefined =>
+  getNotebookConfigBySlug(idOrSlug) ?? getNotebookConfigByCollectionId(`${idOrSlug}-system`);
 
 export const getNotebookPath = (config: { slug: string | null }): string => {
   return config.slug === null ? '/notebooks' : `/notebooks/${config.slug}`;

@@ -4,7 +4,7 @@ const Nutzungsbedingungen = () => {
   return (
     <div className="page-container">
       <h1>Nutzungsbedingungen</h1>
-      <p>Stand: 16. Juni 2026</p>
+      <p>Stand: 1. Oktober 2026</p>
 
       <h2>§ 1 Geltungsbereich</h2>
       <p>
@@ -19,8 +19,7 @@ const Nutzungsbedingungen = () => {
       </p>
       <p>
         (3) Der Betreiber stellt die Plattform im Auftrag und in Zusammenarbeit mit der{' '}
-        <a href="https://netzbegruenung.de/">netzbegrünung – Verein für grüne Netzkultur e.V.</a>{' '}
-        bereit.
+        <a href="https://verdigado.com/">verdigado eG</a> bereit.
       </p>
 
       <h2>§ 2 Leistungsbeschreibung</h2>
@@ -56,7 +55,7 @@ const Nutzungsbedingungen = () => {
         <li>
           <strong>Echtzeit-Sprachdialog (Voice Agent):</strong> Bidirektionales, freihändiges
           Gespräch mit der KI mit kontinuierlich aktivem Mikrofon für die Dauer der Sitzung sowie
-          Sprachausgabe der Antworten (Voxtral und Mistral Speech, EU)
+          Sprachausgabe der Antworten (KugelAudio, EU)
         </li>
       </ul>
       <p>
@@ -71,7 +70,7 @@ const Nutzungsbedingungen = () => {
       <h2>§ 3 Registrierung und Benutzerkonto</h2>
       <p>
         (1) Die Nutzung der Plattform setzt eine Registrierung voraus. Die Registrierung erfolgt
-        über den zentralen Anmeldedienst (Keycloak) der netzbegrünung e.V.
+        über den zentralen Anmeldedienst (Keycloak) der verdigado eG.
       </p>
       <p>
         (2) Du bist verpflichtet, bei der Registrierung wahrheitsgemäße und vollständige Angaben zu
@@ -136,17 +135,14 @@ const Nutzungsbedingungen = () => {
         Plattform vorübergehend oder dauerhaft zu sperren.
       </p>
 
-      <h2>§ 5 KI-generierte Inhalte</h2>
+      <h2 id="nutzung-ki-generierter-inhalte">§ 5 Nutzung KI-generierter Inhalte</h2>
       <p>
-        (1) Die Plattform nutzt verschiedene KI-Modelle zur Inhaltserstellung. Du kannst pro Anfrage
-        selbst wählen, welches Modell und damit welcher Anbieter Deine Eingaben verarbeitet. Es
-        kommen ausschließlich Anbieter mit Verarbeitung in der EU zum Einsatz:
+        (1) Die Plattform nutzt verschiedene KI-Modelle zur Inhaltserstellung. Welcher Anbieter
+        Deine Eingaben verarbeitet, richtet sich nach der genutzten Funktion; im Chat kannst Du das
+        Modell selbst wählen. Es kommen ausschließlich Anbieter mit Verarbeitung in der EU zum
+        Einsatz. Welche das sind, steht in der Übersicht der Auftragsverarbeiter in unserer{' '}
+        <a href="/datenschutz">Datenschutzerklärung</a>.
       </p>
-      <ul>
-        <li>Mistral AI (EU-Server, Frankreich)</li>
-        <li>KI-Modelle der netzbegrünung e.V. (eigene Server, EU)</li>
-        <li>Seeweb/Regolo AI (EU-Server, Italien)</li>
-      </ul>
       <p>
         (2){' '}
         <strong>

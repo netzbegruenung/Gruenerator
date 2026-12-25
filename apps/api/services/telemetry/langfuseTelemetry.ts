@@ -4,8 +4,8 @@
  * A dedicated, non-global OpenTelemetry TracerProvider feeds a
  * LangfuseSpanProcessor. We register it via `setLangfuseTracerProvider` so the
  * Langfuse SDK's `startActiveObservation` / `getLangfuseTracer` emit through
- * OUR provider — NOT the global one Sentry installs with a rate-0 sampler
- * (which would silently drop every span in production).
+ * OUR provider, never through a global one. (Sentry SDK 10 installed a global
+ * provider with a 10% sampler; SDK 11 sets up no OpenTelemetry at all.)
  *
  * The whole module is a no-op unless LANGFUSE_PUBLIC_KEY, LANGFUSE_SECRET_KEY
  * and LANGFUSE_BASE_URL are all set — so dev and unconfigured environments pay
@@ -67,19 +67,13 @@ const PHONE_RE = /(?<![\w.])(?:\+\d{1,3}|0)[\d\s/-]{7,18}\d(?![\w.])/g;
  * Redacts contact and payment identifiers from trace payloads. Chat content
  * itself is deliberately NOT masked — quality assurance on prompts and answers
  * is the declared purpose of the tracing; a blanket filter would empty it out.
- *
- * The SDK applies this to Langfuse-namespaced attributes only — trace and
- * observation input/output/metadata. That covers everything we emit, because
- * the Langfuse AI SDK integration writes generations in the Langfuse shape
- * rather than as raw `gen_ai.*` attributes.
  */
+function maskText(data: string): string {
+  return data.replace(EMAIL_RE, '[email]').replace(IBAN_RE, '[iban]').replace(PHONE_RE, '[phone]');
+}
+
 export function maskSensitive(data: unknown): unknown {
-  if (typeof data === 'string') {
-    return data
-      .replace(EMAIL_RE, '[email]')
-      .replace(IBAN_RE, '[iban]')
-      .replace(PHONE_RE, '[phone]');
-  }
+  if (typeof data === 'string') return maskText(data);
   if (Array.isArray(data)) return data.map(maskSensitive);
   if (data !== null && typeof data === 'object') {
     return Object.fromEntries(
@@ -87,6 +81,32 @@ export function maskSensitive(data: unknown): unknown {
     );
   }
   return data;
+}
+
+// @langfuse/vercel-ai-sdk 6.2 delegates to @ai-sdk/otel. Its message and
+// tool payloads bypass the SDK mask, which only sees Langfuse attributes.
+// This provider is private to Langfuse, so redact before batching and media handling.
+class ChatSpanProcessor extends LangfuseSpanProcessor {
+  override onEnd(span: Parameters<LangfuseSpanProcessor['onEnd']>[0]): void {
+    for (const [key, value] of Object.entries(span.attributes)) {
+      if (!key.startsWith('gen_ai.') && key !== 'langfuse.observation.status_message') continue;
+      if (typeof value === 'string') span.attributes[key] = maskText(value);
+      if (Array.isArray(value)) {
+        for (const [index, item] of value.entries()) {
+          if (typeof item === 'string') value[index] = maskText(item);
+        }
+      }
+    }
+    // Provider exceptions also appear outside the observation attributes.
+    if (span.status.message) span.status.message = maskText(span.status.message);
+    for (const event of span.events) {
+      if (!event.attributes) continue;
+      for (const [key, value] of Object.entries(event.attributes)) {
+        if (typeof value === 'string') event.attributes[key] = maskText(value);
+      }
+    }
+    super.onEnd(span);
+  }
 }
 
 function readConfig(): LangfuseConfig | null {
@@ -107,7 +127,7 @@ export function initLangfuseTelemetry(): void {
   // this bare and is --import'ed before server.ts, so any throw here would
   // crash every cluster worker — swallow and stay disabled instead.
   try {
-    const processor = new LangfuseSpanProcessor({
+    const processor = new ChatSpanProcessor({
       publicKey: cfg.publicKey,
       secretKey: cfg.secretKey,
       baseUrl: cfg.baseUrl,
@@ -122,18 +142,13 @@ export function initLangfuseTelemetry(): void {
     // Intentionally NOT created.register() — keep it off the global tracer.
     setLangfuseTracerProvider(created);
 
-    // Span nesting needs a global context manager. Sentry installs an ALS-based
-    // one — but ONLY when it actually inits, i.e. dsn && NODE_ENV==='production'
-    // (see instrument.ts). A DSN set in a non-prod env leaves Sentry disabled
-    // and no context manager, so key off Sentry's real init condition, not just
-    // SENTRY_DSN presence — otherwise context propagation silently no-ops.
-    const sentryActive = !!env.SENTRY_DSN && env.NODE_ENV === 'production';
-    if (!sentryActive) {
-      try {
-        context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
-      } catch {
-        // A context manager already exists — fine, nesting still works.
-      }
+    // Span nesting needs a global context manager, and nobody else installs
+    // one: Sentry SDK 10 did (in production), SDK 11 no longer touches
+    // OpenTelemetry. Without it context propagation silently no-ops.
+    try {
+      context.setGlobalContextManager(new AsyncLocalStorageContextManager().enable());
+    } catch {
+      // A context manager already exists — fine, nesting still works.
     }
 
     provider = created;
@@ -141,18 +156,13 @@ export function initLangfuseTelemetry(): void {
 
     // AI SDK 7 dropped the per-call `tracer` option; the tracer now belongs to a
     // telemetry integration. Built here so it carries OUR tracer (from the
-    // non-global provider above) instead of Sentry's rate-0 global one — and
+    // non-global provider above) instead of whatever is global — and
     // deliberately NOT handed to `registerTelemetry`, which would flip the whole
     // API to opt-out tracing (see the module header). `buildAiTelemetry` passes
     // this one instance per call; it keeps its state keyed by call id, so
     // sharing it across concurrent requests is intended.
     //
-    // Langfuse's own integration rather than the generic `@ai-sdk/otel` one:
-    // that one emits plain OTel spans with `gen_ai.*` attributes, which Langfuse
-    // has to reverse-engineer into generations — and which `mask` above cannot
-    // reach, because it only walks `langfuse.*` attributes. This one writes the
-    // Langfuse shape directly (generation type, model, usage, cost) and links
-    // `langfusePrompt` runtime context to prompt versions.
+    // Retain Langfuse prompt linking alongside the standard gen_ai.* spans.
     aiIntegration = new LangfuseVercelAiSdkIntegration({ tracer: getLangfuseTracer() });
 
     console.info(`[langfuse] telemetry enabled → ${cfg.baseUrl}`);

@@ -1,3 +1,4 @@
+import { requireOptionalNativeModule } from 'expo';
 import { Platform } from 'react-native';
 
 import type { User } from '@gruenerator/shared';
@@ -23,12 +24,16 @@ const ANDROID_EMULATOR = /generic|sdk_gphone|emulator|goldfish|ranchu|vbox|emu\d
  * "a simulator asks you to log in" and never "a real phone silently runs as a
  * fake user".
  *
- * iOS is therefore always false: React Native exposes no simulator marker, and
- * `expo-device` (`Device.isDevice`) is not a dependency here. Installing it is
- * the one-line fix should the iOS simulator ever need the bypass — deliberately
- * left undone rather than papered over with a guess.
+ * iOS: React Native exposes no simulator marker, so this asks `expo-device`'s
+ * native module, which reports `isDevice: false` only in the simulator. It is
+ * read optionally, never imported: binaries built before `expo-device` existed
+ * (≤ 1.7.6) would crash on an import pulled in by an OTA update, while the
+ * optional lookup gives null there — and null counts as real hardware.
  */
 export function isEmulator(): boolean {
+  if (Platform.OS === 'ios') {
+    return requireOptionalNativeModule<{ isDevice?: boolean }>('ExpoDevice')?.isDevice === false;
+  }
   if (Platform.OS !== 'android') return false;
   const constants = Platform.constants as
     { Fingerprint?: string; Model?: string; Brand?: string } | undefined;
@@ -44,7 +49,8 @@ export function isEmulator(): boolean {
  * the app seeds {@link DEV_BYPASS_USER} into the auth store so it renders past the
  * gate in `app/_layout.tsx` without going through Keycloak, and API auth-clearing on
  * 401 is suppressed so data-fetch failures don't bounce back to login. No backend is
- * required — data sections simply render empty. Mirrors the web E2E bypass
+ * required — data sections simply render empty, and the user arrives already
+ * consented so `AiConsentGate` does not stop it. Mirrors the web E2E bypass
  * (`apps/web/src/hooks/useAuth.ts`) and shares the backend's synthetic-user UUID.
  *
  * Three gates, each of which alone is enough to keep it off:
@@ -70,4 +76,24 @@ export const DEV_BYPASS_USER: User = {
   display_name: 'Development User',
   avatar_robot_id: '1',
   locale: 'de-DE',
+  // Fixed timestamp, as on the API and web bypass users: the synthetic user has no
+  // profile row, so granting consent through the backend can only fail and the
+  // modal AiConsentGate would block every bypass session. There is no real
+  // consent record here to falsify — the gates above keep this user off real
+  // hardware and out of release bundles.
+  ai_consent_at: '2026-01-01T00:00:00.000Z',
 };
+
+/**
+ * The header a local API with `ALLOW_DEV_AUTH_BYPASS=true` accepts in place of a
+ * session (`apps/api/middleware/authMiddleware.ts`). The bypass user has no
+ * token, so without it every request that reaches a backend is a 401 and the
+ * bypass stays a UI shell. Empty unless the bypass is on AND
+ * `EXPO_PUBLIC_DEV_AUTH_BYPASS_TOKEN` is set, so it adds nothing to production
+ * requests. Production rejects the header anyway.
+ */
+export function devBypassHeaders(): Record<string, string> {
+  const raw: unknown = process.env.EXPO_PUBLIC_DEV_AUTH_BYPASS_TOKEN;
+  const token = typeof raw === 'string' ? raw : '';
+  return DEV_AUTH_BYPASS && token ? { 'x-dev-auth-bypass': token } : {};
+}

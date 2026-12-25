@@ -50,7 +50,6 @@ export const KNOWN_RSS_FEEDS: Record<string, string> = {
   'rp-online.de': 'https://rp-online.de/feed.rss',
   'merkur.de': 'https://www.merkur.de/welt/rssfeed.rdf',
   'fr.de': 'https://www.fr.de/rssfeed.rdf',
-  'stuttgarter-zeitung.de': 'https://www.stuttgarter-zeitung.de/rss/topthemen.rss.feed',
   'augsburger-allgemeine.de': 'https://www.augsburger-allgemeine.de/rss',
   'hna.de': 'https://www.hna.de/welt/rssfeed.rdf',
   // Austrian
@@ -62,7 +61,6 @@ export const KNOWN_RSS_FEEDS: Record<string, string> = {
   'tt.com': 'https://www.tt.com/rss/news.xml',
   'news.at': 'https://www.news.at/rss/news',
   'meinbezirk.at': 'https://www.meinbezirk.at/rss',
-  'noen.at': 'https://www.noen.at/xml/rss',
   'vienna.at': 'https://www.vienna.at/rss',
   'ots.at': 'https://www.ots.at/rss/index',
   'moment.at': 'https://www.moment.at/rss',
@@ -73,7 +71,6 @@ export const KNOWN_RSS_FEEDS: Record<string, string> = {
   'kurier.at': 'https://kurier.at/xml/rss',
   'profil.at': 'https://www.profil.at/rss.xml',
   // European & specialized
-  'euractiv.de': 'https://www.euractiv.de/feed/',
   'euronews.com': 'https://de.euronews.com/rss',
   'nzz.ch': 'https://www.nzz.ch/recent.rss',
   'correctiv.org': 'https://correctiv.org/feed/',
@@ -86,4 +83,21 @@ export const KNOWN_RSS_FEEDS: Record<string, string> = {
   'eurotopics.net': 'https://www.eurotopics.net/export/de/rss-debatten.xml',
   'gruene-bundestag.de/fachtexte': 'https://www.gruene-bundestag.de/fachtexte-rss-feed.xml',
   'gruene-bundestag.de/presse': 'https://www.gruene-bundestag.de/pressemitteilungen-rss-feed.xml',
+  // Landes-Rubriken for the Land view of /briefing (laender.ts attributes every
+  // item to its Land). The publishers' main feeds above are world feeds.
+  // Verified 2026-11-25.
+  'hna.de/hessen': 'https://www.hna.de/hessen/rssfeed.rdf',
+  'fr.de/rhein-main': 'https://www.fr.de/rhein-main/rssfeed.rdf',
+  'kleinezeitung.at/steiermark': 'https://www.kleinezeitung.at/rss/steiermark',
+};
+
+/**
+ * Outlets without an RSS feed that publish a Google News sitemap instead
+ * (`<news:title>` + `<loc>` + `<news:publication_date>`). Same legal frame as
+ * above: only headline + link are taken. Both RSS feeds answered 404 in
+ * 11/2026 (#5425); the sitemaps were verified 2026-11-07.
+ */
+export const KNOWN_NEWS_SITEMAPS: Record<string, string> = {
+  'stuttgarter-zeitung.de': 'https://www.stuttgarter-zeitung.de/sitemap-news.xml',
+  'noen.at': 'https://www.noen.at/sitemap-news.xml',
 };

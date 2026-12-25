@@ -8,6 +8,11 @@
  */
 import { describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../../services/ai/execution/index.js', async () => {
+  const { executeProviderStub } = await import('./harness/providerStub.js');
+  return { executeProvider: executeProviderStub };
+});
+
 vi.mock('../../../database/services/PostgresService.js', async () => {
   const { postgresMock } = await import('./harness/mocks.js');
   return postgresMock();
@@ -43,6 +48,24 @@ vi.mock('../services/sharepicEditService.js', async (orig) => {
   const { sharepicEditMock } = await import('./harness/mocks.js');
   return sharepicEditMock((await orig()) as Record<string, unknown>);
 });
+// The tree budget lives in Redis. Without it (CI) the reservation fails closed
+// and @deepresearch falls back to a normal search, so the routing test would
+// measure the machine instead of the route: book every run.
+vi.mock('../services/deepResearchQuota.js', async (orig) => ({
+  ...((await orig()) as Record<string, unknown>),
+  reserveDeepResearch: async () => ({
+    ok: true,
+    status: {
+      usedUnits: 0,
+      limitUnits: null,
+      remainingUnits: null,
+      resetsAt: new Date('2026-12-22T00:00:00Z'),
+      newsletterBonus: false,
+      day: '2026-12-21',
+    },
+  }),
+  releaseDeepResearch: async () => {},
+}));
 vi.mock('../services/agenticLoop/agenticRespondService.js', async (orig) => {
   const { fakeStreamAgenticResponse } = await import('./harness/respondScript.js');
   return {
@@ -66,6 +89,8 @@ const { userTurn } = await import('./harness/testApp.js');
 const { runTurn } = await import('./harness/trace.js');
 const { pinChatEnv } = await import('./harness/env.js');
 const { respond } = await import('./harness/respondScript.js');
+const { resolveAutoSelection } = await import('../agents/autoPolicy.js');
+const { DEEP_RESEARCH_UNAVAILABLE_ANSWER } = await import('../services/deepResearchQuota.js');
 
 const suite = useChatApp();
 
@@ -83,6 +108,24 @@ describe('loop entry', () => {
     expect(trace.agentic).toBe(true);
     expect(respond.agenticCalls).toHaveLength(1);
     expect(respond.singlePassCalls).toHaveLength(0);
+  });
+
+  it('keeps the prose reasoning level for a poem that runs in the loop (D8b)', async () => {
+    const { trace } = await runTurn(suite.baseUrl(), {
+      messages: [userTurn('Schreib ein Gedicht über Fahrräder')],
+    });
+
+    expect(trace.agentic).toBe(true);
+    const finalState = respond.agenticCalls[0]?.finalState;
+    expect(finalState?.intent).toBe('agentic');
+    expect(finalState?.loopDemotedFromProse).toBe('produktion');
+    expect(
+      resolveAutoSelection({
+        intent: finalState?.intent,
+        demotedFromProse: finalState?.loopDemotedFromProse,
+        complexity: finalState?.complexity,
+      }).reasoning
+    ).toBe('off');
   });
 
   it('never claims agentic on a turn that took the single-pass branch', async () => {
@@ -113,12 +156,12 @@ describe('loop entry', () => {
   });
 
   /**
-   * The other half, and the reason the change is safe: `@deepresearch` is the
-   * ONLY token authorising Linkup's `sourcedAnswer` dossier, and that dossier is
-   * written on the single-pass path. It sets `forcedTool`, which the gate keeps
-   * out of the loop — so widening the intent set must not reach it.
+   * The other half, and the reason the change is safe: `@deepresearch` hands
+   * the whole turn to the deep agent (`searchBranch.ts` → `runDeepAgentTurn`),
+   * whose text is the answer. It sets `forcedTool`, which the gate keeps out of
+   * the loop — so widening the intent set must not reach it.
    */
-  it('leaves a forced @deepresearch turn on the single-pass dossier path', async () => {
+  it('hands a forced @deepresearch turn to the deep agent, outside the loop', async () => {
     const { trace } = await runTurn(suite.baseUrl(), {
       messages: [userTurn('@[Deep Research](tool:deepresearch) wer war Marilyn Monroe')],
     });
@@ -126,7 +169,10 @@ describe('loop entry', () => {
     expect(trace.intent).toBe('research');
     expect(trace.agentic).toBe(false);
     expect(respond.agenticCalls).toHaveLength(0);
-    expect(respond.singlePassCalls).toHaveLength(1);
+    // The deep agent's text is served verbatim — no second, single-pass answer
+    // over it. The harness runs no agent, so that text is the "unavailable" one.
+    expect(respond.singlePassCalls).toHaveLength(0);
+    expect(trace.fullText).toBe(DEEP_RESEARCH_UNAVAILABLE_ANSWER);
   });
 });
 
@@ -156,6 +202,11 @@ describe('context window', () => {
       )
     );
 
+    // „Und nun?" geht seit dem Loop-Standard in den Loop. Der Loop beschneidet
+    // ebenfalls (`responseAgentic.ts`, gegen `turnContextWindow(modelId)`), aber
+    // die Fenster-Attrappe dieses Harness (`respond.resolution`) treibt nur den
+    // Einzeldurchlauf. Den erzeugt ein Zustand: ausgeschaltete Schleife.
+    pinChatEnv({ CHAT_AGENT_LOOP: 'false' });
     respond.resolution = { contextWindow: 128_000 };
     const wide = await runTurn(suite.baseUrl(), {
       messages: [...history, userTurn('Und nun?', 'mz')],
@@ -176,5 +227,190 @@ describe('context window', () => {
     // The window has to actually reach pruning: a wide lane must keep strictly
     // more history than a narrow one for the same input.
     expect((wideMessages ?? []).length).toBeGreaterThan((narrowMessages ?? []).length);
+    pinChatEnv();
+  });
+});
+
+describe('editor surfaces', () => {
+  /** Minimal live-board projection, the shape the boards sidebar serializes. */
+  const openBoard = {
+    id: 'b1e7c1a4-0000-4000-8000-000000000001',
+    title: 'Kampagne',
+    boardType: 'kanban' as const,
+    fields: [
+      { id: 'title', name: 'Titel', type: 'text' as const, typeOptions: {}, order: 0 },
+      { id: 'status', name: 'Status', type: 'singleSelect' as const, typeOptions: {}, order: 1 },
+    ],
+    rows: [],
+    views: [
+      {
+        id: 'v1',
+        name: 'Kanban',
+        layout: 'kanban' as const,
+        groupByFieldId: 'status',
+        filters: [],
+        sorts: [],
+        fieldSettings: [],
+      },
+    ],
+    groupByFieldId: 'status',
+    statusOptions: [{ id: 'todo', name: 'To-Do', color: 'blue' }],
+    assignableMembers: [],
+  };
+
+  /**
+   * The board sidebar's `currentBoard` has to reach the GRAPH STATE, not just
+   * the raw body. It was read off `args.body` for the legacy trigger path and
+   * never handed to `initializeChatState`, so `state.currentBoard` stayed null:
+   * this fast-path never fired, and the loop's `edit_document` tool aborted
+   * with "Es ist kein Board geöffnet" on every board edit.
+   *
+   * Asserted through the intent rather than the tool because only the
+   * classifier reads `state.currentBoard` this early — a state that carries the
+   * board cannot produce any other intent for this phrasing.
+   */
+  it('carries the open board into the classifier state', async () => {
+    const { trace } = await runTurn(suite.baseUrl(), {
+      messages: [userTurn('Erstelle eine Aufgabe „Plakate bestellen" in To-Do')],
+      agentId: 'gruenerator-boards-editor',
+      enabledTools: { edit_current_board: true },
+      currentBoard: openBoard,
+    });
+
+    expect(trace.intent).toBe('edit_current_board');
+  });
+
+  /** Minimal live-canvas projection, the shape the studio sidebar sends. */
+  const openCanvas = {
+    id: 'canvas-1',
+    template: 'zitat',
+    snapshot: {
+      template: 'zitat',
+      textFields: [{ field: 'quote', label: 'Zitat', value: 'Mehr Tempo beim Ausbau.' }],
+      elementsSummary: [],
+    },
+    capabilities: { supportedOperations: ['set-text', 'set-color-scheme'] },
+    text: 'Zitat: „Mehr Tempo beim Ausbau."',
+  };
+
+  /**
+   * The studio sidebar's counterpart to the board case, and it has to be asked
+   * differently: canvas turns have NO classifier fast-path (they carry no
+   * `currentDocument` any more), so the observable fact is the routing plus the
+   * state the loop is handed. Both halves matter — `editToolSurface` without a
+   * `currentCanvas` in state is exactly the failure the board case documents
+   * ("Es ist kein Sharepic geöffnet" on every edit).
+   */
+  it('routes an open sharepic into the loop with the canvas edit tool and its state', async () => {
+    const { trace } = await runTurn(suite.baseUrl(), {
+      messages: [userTurn('Mach das Zitat schlagkräftiger')],
+      agentId: 'gruenerator-sharepic-editor',
+      enabledTools: { edit_current_canvas: true },
+      currentCanvas: openCanvas,
+    });
+
+    expect(trace.agentic).toBe(true);
+    expect(respond.agenticCalls).toHaveLength(1);
+    const state = respond.agenticCalls[0]!.finalState;
+    expect(state.editToolSurface).toBe('canvas');
+    expect(state.currentCanvas).toEqual(openCanvas);
+  });
+
+  it('leaves the canvas surface without an edit tool when no sharepic is open', async () => {
+    const { trace } = await runTurn(suite.baseUrl(), {
+      messages: [userTurn('Mach das Zitat schlagkräftiger')],
+      agentId: 'gruenerator-sharepic-editor',
+      enabledTools: { edit_current_canvas: true },
+    });
+
+    expect(trace.error).toBeNull();
+    for (const call of respond.agenticCalls) {
+      // Unset, not null: the router only ASSIGNS the field when a surface with
+      // a tool path resolved (routingStage), so "no edit tool" reads as absent.
+      expect(call.finalState.editToolSurface ?? null).toBeNull();
+    }
+  });
+
+  /**
+   * The docs sidebar, which since #3428 is a tool surface like the others: the
+   * classifier stage that emitted `trigger_doc_edit` is gone, so a doc edit
+   * that does not reach the loop with `edit_document` mounted does nothing at
+   * all. Both halves are asserted for the same reason as the canvas case —
+   * `editToolSurface` without a `currentDocument` in state is the failure the
+   * board case documents ("Es ist kein Dokument geöffnet" on every edit).
+   */
+  it('routes an open document into the loop with the doc edit tool and its state', async () => {
+    const { trace } = await runTurn(suite.baseUrl(), {
+      messages: [userTurn('Kürze den ersten Absatz')],
+      agentId: 'gruenerator-docs-editor',
+      enabledTools: { edit_current_doc: true },
+      currentDocument: {
+        id: 'doc-1',
+        title: 'Antrag',
+        markdown: '# Antrag\n\nEin langer erster Absatz über den Ausbau.',
+        selectionText: null,
+      },
+    });
+
+    expect(trace.agentic).toBe(true);
+    expect(respond.agenticCalls).toHaveLength(1);
+    const state = respond.agenticCalls[0]!.finalState;
+    expect(state.editToolSurface).toBe('doc');
+    expect(state.currentDocument?.id).toBe('doc-1');
+  });
+
+  it('keeps the same phrasing off the board path when no board is open', async () => {
+    const { trace } = await runTurn(suite.baseUrl(), {
+      messages: [userTurn('Erstelle eine Aufgabe „Plakate bestellen" in To-Do')],
+      agentId: 'gruenerator-boards-editor',
+      enabledTools: { edit_current_board: true },
+    });
+
+    expect(trace.intent).not.toBe('edit_current_board');
+  });
+});
+
+describe('fallback lane with a smaller window (#4198)', () => {
+  /**
+   * The primary's messages were pruned against the primary's window. A
+   * fallback with a smaller one — mistral-medium-3.5 (262k) → gemma-4 (128k) —
+   * must get the history pruned for ITS window, or Cortecs answers through
+   * berget (first token after 50–80 s) or with a different model.
+   */
+  // Review #5391: der Prosa-Einzeldurchlauf ruft kein Werkzeug, ein behaupteter
+  // Fehlschlag ist dort immer erfunden.
+  it('strips an invented tool failure from a single-pass prose answer', async () => {
+    respond.singlePassText =
+      'Hallo! Der Aufruf zur Bilderstellung ist leider fehlgeschlagen. Wie kann ich dir helfen?';
+    const { trace } = await runTurn(suite.baseUrl(), { messages: [userTurn('Hallo!')] });
+    expect(trace.agentic).toBe(false);
+    expect(trace.fullText).not.toContain('fehlgeschlagen');
+    expect(trace.fullText).toContain('Wie kann ich dir helfen?');
+  });
+
+  it('re-prunes the single-pass history for the fallback lane', async () => {
+    respond.resolution = { contextWindow: 262_144 };
+    respond.singlePassText = null;
+    respond.fallback = { modelName: 'gemma-4-31b-it', contextWindow: 16_000 };
+    const long = 'Lange Antwort. '.repeat(4_000);
+
+    await runTurn(
+      suite.baseUrl(),
+      {
+        messages: [
+          userTurn('Erste Frage', 'm1'),
+          { id: 'm2', role: 'assistant', parts: [{ type: 'text', text: long }] },
+          userTurn('Hallo!', 'm3'),
+        ],
+      },
+      // Both scripted lanes answer empty; the point is what each was SENT.
+      { expectError: true }
+    );
+
+    expect(respond.singlePassCalls).toHaveLength(2);
+    const texts = (i: number) =>
+      JSON.stringify(respond.singlePassCalls[i]!.messages).includes('Lange Antwort.');
+    expect(texts(0)).toBe(true);
+    expect(texts(1)).toBe(false);
   });
 });

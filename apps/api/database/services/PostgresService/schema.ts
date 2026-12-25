@@ -14,6 +14,12 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 /**
+ * Table-level constraint lines inside CREATE TABLE. Postgres allows whitespace before the
+ * parenthesis (`PRIMARY KEY (a, b)`), so match the keyword, not a literal `KEYWORD(`.
+ */
+const TABLE_CONSTRAINT_LINE = /^(CONSTRAINT|UNIQUE|CHECK|PRIMARY\s+KEY|FOREIGN\s+KEY|EXCLUDE)\b/;
+
+/**
  * Parse schema.sql file to extract table definitions and columns
  */
 export function parseSchemaFile(schemaContent: string): SchemaCache {
@@ -41,14 +47,7 @@ export function parseSchemaFile(schemaContent: string): SchemaCache {
       .filter((line) => line);
 
     for (const line of lines) {
-      if (
-        line.startsWith('--') ||
-        line.startsWith('CONSTRAINT') ||
-        line.startsWith('UNIQUE(') ||
-        line.startsWith('CHECK(') ||
-        line.startsWith('PRIMARY KEY(') ||
-        line.startsWith('FOREIGN KEY')
-      ) {
+      if (line.startsWith('--') || TABLE_CONSTRAINT_LINE.test(line)) {
         continue;
       }
 
@@ -174,6 +173,21 @@ export function loadSchemaCache(): SchemaCache | null {
       (error as Error).message
     );
     return null;
+  }
+}
+
+/**
+ * Structural SQL-identifier guard. Table/column names are interpolated raw into
+ * SQL by the query builders, so this MUST hold regardless of whether the schema
+ * whitelist could be loaded (fail-closed). Only unquoted-identifier characters
+ * are allowed: a leading letter/underscore followed by letters, digits, or
+ * underscores. Rejects whitespace, quotes, dots, and every injection metachar.
+ */
+const SAFE_SQL_IDENTIFIER = /^[A-Za-z_][A-Za-z0-9_]*$/;
+
+export function assertSafeSqlIdentifier(name: string, kind: 'table' | 'column' = 'table'): void {
+  if (typeof name !== 'string' || !SAFE_SQL_IDENTIFIER.test(name)) {
+    throw new Error(`Invalid ${kind} identifier: ${JSON.stringify(name)}`);
   }
 }
 

@@ -7,13 +7,18 @@
     "development": {
       "developmentClient": true,
       "distribution": "internal",
-      "channel": "development"
+      "channel": "development",
+      "env": {
+        "pnpm_config_allow_unused_patches": "true"
+      }
     },
     "preview": {
       "distribution": "internal",
       "channel": "preview",
       "env": {
-        "EXPO_PUBLIC_DEV_AUTH_BYPASS": "false"
+        "EXPO_PUBLIC_DEV_AUTH_BYPASS": "false",
+        "pnpm_config_allow_unused_patches": "true",
+        "RELEASE_CHANNEL": "preview"
       }
     },
     "e2e-test": {
@@ -21,25 +26,28 @@
       "ios": { "simulator": true },
       "android": { "buildType": "apk" },
       "env": {
-        "EXPO_PUBLIC_DEV_AUTH_BYPASS": "false"
+        "EXPO_PUBLIC_DEV_AUTH_BYPASS": "false",
+        "pnpm_config_allow_unused_patches": "true"
       }
     },
     "production": {
       "autoIncrement": true,
       "channel": "production",
       "env": {
-        "EXPO_PUBLIC_DEV_AUTH_BYPASS": "false"
+        "EXPO_PUBLIC_DEV_AUTH_BYPASS": "false",
+        "pnpm_config_allow_unused_patches": "true",
+        "RELEASE_CHANNEL": "production"
       },
       "android": {
-        "buildType": "app-bundle"
+        "buildType": "app-bundle",
+        "resourceClass": "large"
       }
     }
   },
   "submit": {
     "production": {
       "android": {
-        "serviceAccountKeyPath": "./google-service-account.json",
-        "track": "internal",
+        "track": "production",
         "releaseStatus": "completed"
       },
       "ios": {
@@ -49,7 +57,6 @@
     },
     "open-testing": {
       "android": {
-        "serviceAccountKeyPath": "./google-service-account.json",
         "track": "beta",
         "releaseStatus": "completed"
       },

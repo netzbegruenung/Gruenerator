@@ -1,8 +1,8 @@
-import { getContractsClient } from '@gruenerator/shared/api';
-import { Button, UploadZone } from '@gruenerator/ui';
-import React, { useState, useCallback, useEffect, useRef } from 'react';
+import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { Button, UploadZone, useAnnouncement } from '@gruenerator/ui';
+import { useState, useCallback, useEffect, useRef } from 'react';
 import { PiVideoCamera } from 'react-icons/pi';
-import { useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import * as tus from 'tus-js-client';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
@@ -13,6 +13,8 @@ import { getToolGradient } from '../../../config/toolTheme';
 import { useAuthStore } from '../../../stores/authStore';
 import { useSubtitlerExportStore } from '../../../stores/subtitlerExportStore';
 import { getPublicAppOrigin } from '../../../utils/platform';
+import { getTusAuthOptions } from '../../../utils/tusAuth';
+import { videoStartFiles } from '../../video/videoStartState';
 import useSocialTextGenerator from '../hooks/useSocialTextGenerator';
 import { parseSubtitleBlocks, formatSubtitleBlocks } from '../utils/subtitleSegmentUtils';
 import { getVideoMetadata, TUS_UPLOAD_ENDPOINT, type VideoMetadata } from '../utils/videoUtils';
@@ -21,14 +23,15 @@ import AutoProcessingScreen from './AutoProcessingScreen';
 import SubtitleEditor from './SubtitleEditor';
 import VideoSuccessScreen from './VideoSuccessScreen';
 
-import type { AutoProcessingResult } from './AutoProcessingScreen';
 import type {
   SubtitlePreference,
   StylePreference,
   HeightPreference,
   SubtitleSegment,
 } from '../types';
+import type { AutoProcessingResult } from './AutoProcessingScreen';
 import type { AxiosError } from 'axios';
+import type React from 'react';
 import type { Accept } from 'react-dropzone';
 
 import { cn } from '@/utils/cn';
@@ -91,6 +94,24 @@ interface LoadedProject {
   created_at: string;
 }
 
+/** One more file to the subtitler's TUS endpoint; resolves with its upload id. */
+async function uploadWithTus(file: File, onProgress: (percent: number) => void): Promise<string> {
+  const authOptions = await getTusAuthOptions();
+  return new Promise((resolve, reject) => {
+    const upload = new tus.Upload(file, {
+      endpoint: TUS_UPLOAD_ENDPOINT,
+      retryDelays: [0, 3000, 5000, 10000, 20000],
+      chunkSize: 5 * 1024 * 1024,
+      metadata: { filename: file.name, filetype: file.type },
+      ...authOptions,
+      onError: reject,
+      onProgress: (sent, total) => onProgress(Math.round((sent / total) * 100)),
+      onSuccess: () => resolve(upload.url?.split('/').pop() ?? ''),
+    });
+    upload.start();
+  });
+}
+
 const SubtitlerPage = (): React.ReactElement => {
   // Lazy initializer writes the first history entry exactly once per
   // mount — replaces a dedicated `useEffect` that did the same. The
@@ -117,6 +138,7 @@ const SubtitlerPage = (): React.ReactElement => {
   // SubtitleEditor on remount.
   const [segments, setSegments] = useState<SubtitleSegment[]>([]);
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   const {
     socialText,
     isGenerating,
@@ -134,6 +156,12 @@ const SubtitlerPage = (): React.ReactElement => {
 
   const { user, locale } = useAuthStore();
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  // Files picked on /video arrive as router state; read once on mount.
+  const [videoStart] = useState(() => videoStartFiles(location.state));
+  const openInEditorRef = useRef(videoStart?.openInEditor === true);
+  const appendUploadIdsRef = useRef<string[]>([]);
 
   // User-initiated step transitions push a new history entry. The
   // popstate listener below bypasses this helper and calls `setStep`
@@ -154,7 +182,8 @@ const SubtitlerPage = (): React.ReactElement => {
     getContractsClient()
       .subtitler.getProject({ params: { projectId } })
       .then((res) => {
-        if (res.status !== 200) throw new Error('Projekt konnte nicht geladen werden.');
+        if (res.status !== 200)
+          throw new ApiError(res.status, 'Projekt konnte nicht geladen werden.');
         // Contract SubtitlerProject is nullability-wide and lacks `upload_id`;
         // LoadedProject is the tight local shape the editor reads off.
         const project = res.body.project as unknown as LoadedProject;
@@ -182,6 +211,41 @@ const SubtitlerPage = (): React.ReactElement => {
         setError('Projekt konnte nicht geladen werden.');
         setSearchParams({}, { replace: true });
       });
+  }, [searchParams, user?.id, setSearchParams, goToStep]);
+
+  // Deep-link from a parteitag speech: ?parteitagRede=<speechId>. The server
+  // subtitles the stored speech from its word timings (no upload, no
+  // transcription); we only follow the usual progress screen.
+  const parteitagStartedRef = useRef(false);
+  useEffect(() => {
+    const speechId = searchParams.get('parteitagRede');
+    if (!speechId || !user?.id || parteitagStartedRef.current) return;
+    parteitagStartedRef.current = true;
+
+    void (async () => {
+      try {
+        const res = await getContractsClient().subtitler.postProcessFromParteitag({
+          body: { speechId },
+        });
+        if (res.status === 202) {
+          setUploadInfo({ uploadId: res.body.uploadId });
+          setError(null);
+          goToStep('auto-processing');
+        } else if (res.status === 410) {
+          setError('Quelle nicht mehr verfügbar');
+        } else {
+          setError(
+            (res.body as { error?: string } | null)?.error ||
+              'Fehler beim Starten der automatischen Verarbeitung.'
+          );
+        }
+      } catch (err) {
+        console.error('[SubtitlerPage] Failed to start parteitag processing:', err);
+        setError('Fehler beim Starten der automatischen Verarbeitung.');
+      } finally {
+        setSearchParams({}, { replace: true });
+      }
+    })();
   }, [searchParams, user?.id, setSearchParams, goToStep]);
 
   // Browser history navigation - handle back button
@@ -225,7 +289,14 @@ const SubtitlerPage = (): React.ReactElement => {
     async (uploadId: string): Promise<void> => {
       try {
         const res = await getContractsClient().subtitler.postProcessAuto({
-          body: { uploadId, locale, userId: user?.id || null },
+          body: {
+            uploadId,
+            locale,
+            userId: user?.id || null,
+            ...(appendUploadIdsRef.current.length > 0 && {
+              appendUploadIds: appendUploadIdsRef.current,
+            }),
+          },
         });
         if (res.status === 202) {
           console.log('[SubtitlerPage] Auto processing started for:', uploadId);
@@ -293,12 +364,14 @@ const SubtitlerPage = (): React.ReactElement => {
         setError(null);
 
         const metadata = await getVideoMetadata(file);
+        const authOptions = await getTusAuthOptions();
 
         const upload = new tus.Upload(file, {
           endpoint: TUS_UPLOAD_ENDPOINT,
           retryDelays: [0, 3000, 5000, 10000, 20000],
           chunkSize: 5 * 1024 * 1024,
           metadata: { filename: file.name, filetype: file.type },
+          ...authOptions,
           onError: (err) => {
             setError('Upload fehlgeschlagen. Bitte versuche es erneut.');
             setIsUploading(false);
@@ -338,6 +411,34 @@ const SubtitlerPage = (): React.ReactElement => {
     },
     [handleUploadComplete]
   );
+
+  // Several videos from /video: the later ones are uploaded first and joined
+  // after the first on the server, in the order the person sorted them.
+  const videoStartHandledRef = useRef(false);
+  const [extraUploadLabel, setExtraUploadLabel] = useState<string | null>(null);
+  useEffect(() => {
+    if (!videoStart || videoStartHandledRef.current) return;
+    videoStartHandledRef.current = true;
+    const [first, ...rest] = videoStart.videoStartFiles;
+    void (async () => {
+      try {
+        setIsUploading(true);
+        const ids: string[] = [];
+        for (const [i, file] of rest.entries()) {
+          setExtraUploadLabel(`Video ${i + 2} von ${rest.length + 1}`);
+          ids.push(await uploadWithTus(file, setUploadProgress));
+        }
+        appendUploadIdsRef.current = ids;
+      } catch {
+        setError('Upload fehlgeschlagen. Bitte versuche es erneut.');
+        setIsUploading(false);
+        return;
+      } finally {
+        setExtraUploadLabel(null);
+      }
+      void handleFileSelected(first);
+    })();
+  }, [videoStart, handleFileSelected]);
 
   const handleExport = useCallback(
     async (receivedExportToken: string) => {
@@ -421,17 +522,26 @@ const SubtitlerPage = (): React.ReactElement => {
       setSegments([]);
       setError(null);
       setAutoSavedProjectId(null);
+      // The next video is a fresh start, not joined with the previous clips.
+      appendUploadIdsRef.current = [];
       resetSocialText();
     }, 300);
   }, [resetSocialText, uploadInfo?.uploadId, resetExport, goToStep]);
 
-  // Function to go back to the editor without resetting everything
+  // „Bearbeiten“ stays in the subtitler's own editor; the video editor is a
+  // separate choice next to it, for a saved project only.
   const handleEditAgain = useCallback(() => {
     // Reset export state so user must re-export after making changes
     // This prevents downloading old video after editing
     resetExport();
     goToStep('edit');
   }, [resetExport, goToStep]);
+
+  const editorProjectId = loadedProject?.id || autoSavedProjectId;
+  const handleOpenInEditor = useCallback(() => {
+    if (!editorProjectId) return;
+    void navigate(`/studio/videoeditor?untertitel=${encodeURIComponent(editorProjectId)}`);
+  }, [editorProjectId, navigate]);
 
   // New handlers for styling step
   const handleStyleSelect = useCallback((style: string) => {
@@ -453,6 +563,12 @@ const SubtitlerPage = (): React.ReactElement => {
       console.log('[SubtitlerPage] Auto processing complete:', result);
       if (result.projectId) {
         setAutoSavedProjectId(result.projectId);
+        // Several clips were joined on the server; the local file is only
+        // the first one. Preview the saved project's (joined) video instead.
+        if (appendUploadIdsRef.current.length > 0) {
+          const videoUrl = `/api/subtitler/projects/${result.projectId}/video`;
+          setUploadInfo((prev) => (prev ? { ...prev, videoUrl } : prev));
+        }
       }
       // Ingest segments into the hoisted state. The contract segment type
       // has no `id`; the local type uses `id` for React keys in Timeline.
@@ -472,9 +588,16 @@ const SubtitlerPage = (): React.ReactElement => {
         // array (older auto-processing responses).
         setSegments(parseSubtitleBlocks(result.subtitles));
       }
+      // Chosen „Video Editor“ on /video: skip the success screen.
+      if (openInEditorRef.current && result.projectId) {
+        void navigate(`/studio/videoeditor?untertitel=${encodeURIComponent(result.projectId)}`, {
+          replace: true,
+        });
+        return;
+      }
       goToStep('success');
     },
-    [goToStep]
+    [goToStep, navigate]
   );
 
   // Handler for automatic processing error
@@ -491,11 +614,12 @@ const SubtitlerPage = (): React.ReactElement => {
     <ErrorBoundary>
       <PageContainer
         gradient={step !== 'edit'}
-        bgClassName={step !== 'edit' ? getToolGradient('reels-untertitel') : undefined}
+        // The Studio's green, like every Studio tool.
+        bgClassName={step !== 'edit' ? getToolGradient('canvas') : undefined}
         className={cn(step === 'edit' && 'max-w-[1600px] 2xl:max-w-[90vw]')}
       >
         {IS_SUBTITLER_UNDER_MAINTENANCE ? (
-          <MaintenanceNotice featureName="Reel" />
+          <MaintenanceNotice featureName="Auto-Untertitel" />
         ) : (
           <>
             {error && (
@@ -512,10 +636,11 @@ const SubtitlerPage = (): React.ReactElement => {
                 <div className="flex flex-col items-center gap-lg pt-xl">
                   <div className="text-center">
                     <h1 className="text-4xl max-md:text-2xl font-semibold text-foreground-heading mb-xs">
-                      Neues Reel
+                      Auto-Untertitel
                     </h1>
                     <p className="text-lg text-grey-500 dark:text-grey-400">
-                      Lade ein Video hoch — Untertitel werden automatisch hinzugefügt.
+                      Lade ein Video hoch. Die Untertitel entstehen automatisch, danach prüfst und
+                      gestaltest du sie.
                     </p>
                   </div>
                   {isUploading ? (
@@ -527,7 +652,7 @@ const SubtitlerPage = (): React.ReactElement => {
                         />
                       </div>
                       <p className="text-sm text-grey-500 tabular-nums">
-                        Video wird hochgeladen... {uploadProgress}%
+                        {extraUploadLabel ?? 'Video'} wird hochgeladen... {uploadProgress}%
                       </p>
                       <Button
                         variant="outline"
@@ -593,6 +718,7 @@ const SubtitlerPage = (): React.ReactElement => {
                 <VideoSuccessScreen
                   onReset={handleReset}
                   onEditAgain={handleEditAgain}
+                  onOpenInEditor={editorProjectId ? handleOpenInEditor : undefined}
                   isLoading={exportStatus === 'starting' || exportStatus === 'exporting'}
                   socialText={socialText}
                   uploadId={exportToken || uploadInfo?.uploadId || undefined}
@@ -602,6 +728,7 @@ const SubtitlerPage = (): React.ReactElement => {
                   projectTitle={
                     loadedProject?.title || (autoSavedProjectId ? 'Auto-Video' : undefined)
                   }
+                  captions={segments}
                   videoUrl={
                     // exportToken wins over auto-download — once the user
                     // has edited subtitles and run an export, that export
@@ -625,6 +752,6 @@ const SubtitlerPage = (): React.ReactElement => {
 };
 
 export default withAuthRequired(SubtitlerPage, {
-  title: 'Reel',
-  message: 'Anmeldung für Reel erforderlich',
+  title: 'Auto-Untertitel',
+  message: 'Melde dich an, um Videos zu untertiteln.',
 });

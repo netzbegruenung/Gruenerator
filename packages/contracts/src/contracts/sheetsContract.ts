@@ -2,8 +2,7 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
 import {
-  generateSheetBodySchema,
-  generateSheetResponseSchema,
+  claimSheetOpsResponseSchema,
   sheetAiRequestBodySchema,
   sheetAiResponseSchema,
   sheetContentResponseSchema,
@@ -15,9 +14,8 @@ const c = initContract();
 /**
  * Sheets (Univer spreadsheets, collaborative_documents subtype 'sheets').
  * CRUD/share/permissions run through the polymorphic /api/docs/* endpoints.
- * Sheet EDITING is tool-based: the agentic loop's edit_document tool plans ops
- * server-side (sheetAiService) and streams them as `editor_operations` — there
- * is no client-called planning route anymore.
+ * Sheet EDITING is tool-based: chat plans ops server-side (sheetAiService) and
+ * queues them on the doc; the open editor claims and applies them.
  * Mirrors apps/api/routes/sheets/sheetsContractRouter.ts.
  */
 export const sheetsContract = c.router({
@@ -58,19 +56,21 @@ export const sheetsContract = c.router({
     summary: 'Generate sheet operations from a natural-language request',
   },
   /**
-   * POST /api/sheets/generate
-   * Direct, non-chat generator: build a full spreadsheet from a description,
-   * create the sheet document and seed its Y.Doc. Returns the new id/title.
+   * POST /api/sheets/:id/pending-ops/claim
+   * Hand the open editor the chat edits queued on this sheet (and drop them
+   * from the queue) so it can apply them through Univer.
    */
-  generate: {
+  claimPendingOps: {
     method: 'POST',
-    path: '/api/sheets/generate',
-    body: generateSheetBodySchema,
+    path: '/api/sheets/:id/pending-ops/claim',
+    pathParams: z.object({ id: z.string() }),
+    body: z.object({}).optional(),
     responses: {
-      201: generateSheetResponseSchema,
-      400: sheetErrorResponseSchema,
+      200: claimSheetOpsResponseSchema,
+      401: sheetErrorResponseSchema,
+      403: sheetErrorResponseSchema,
       500: sheetErrorResponseSchema,
     },
-    summary: 'Generate a complete spreadsheet from a description',
+    summary: 'Claim queued chat edits for the open sheet editor',
   },
 });

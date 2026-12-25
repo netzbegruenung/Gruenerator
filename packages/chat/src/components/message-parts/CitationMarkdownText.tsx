@@ -1,68 +1,68 @@
 'use client';
 
 import { useMessagePartText } from '@assistant-ui/react';
-import { MarkdownTextPrimitive } from '@assistant-ui/react-markdown';
-import { memo, useMemo } from 'react';
-import rehypeKatex from 'rehype-katex';
-import remarkGfm from 'remark-gfm';
-import remarkMath from 'remark-math';
+import { Component, memo, type ErrorInfo, type ReactNode } from 'react';
 
-import { useCitations } from '../../context/CitationContext';
-import { useMarkdownSmooth } from '../../context/MarkdownStreamingContext';
-import { makeCitationComponents } from '../../lib/citationMarkdownComponents';
-import { escapeCitationMarkers } from '../../lib/citationProcessing';
-import { maybeLoadKatexCss } from '../../lib/katexCss';
-import { normalizeMathDelimiters, normalizeUnicodeMath } from '../../lib/normalizeMathDelimiters';
+import { isStreamdownRendererEnabled } from '../../lib/streamdownRenderer';
 
-const remarkPlugins = [remarkGfm, remarkMath];
-// `throwOnError: false` → broken or half-streamed LaTeX renders as raw text
-// instead of throwing (mirrors open-webui's KaTeX config).
-const rehypePlugins: [typeof rehypeKatex, { throwOnError: boolean }][] = [
-  [rehypeKatex, { throwOnError: false }],
-];
-
-// Normalize \( \) / \[ \] math delimiters, then map raw Unicode operators to
-// LaTeX commands inside math spans, BEFORE escaping citation markers
-// (escapeCitationMarkers emits `\[1\]`, which must not be seen as math).
-const preprocess = (text: string) => {
-  maybeLoadKatexCss(text); // lazy-load the KaTeX stylesheet on first math
-  return escapeCitationMarkers(normalizeUnicodeMath(normalizeMathDelimiters(text)));
-};
+import { LegacyCitationMarkdownText } from './LegacyCitationMarkdownText';
+import { StreamdownMarkdownText } from './StreamdownMarkdownText';
 
 /**
- * A `[N]` marker anywhere in the answer disables the typewriter reveal.
- *
- * `useSmooth` only animates while each new text is an extension of the last one
- * — it checks `text.startsWith(displayedText)` and restarts the reveal from zero
- * when that fails. `escapeCitationMarkers` breaks exactly that invariant: a
- * half-streamed marker renders as `… ein [3`, and the next delta rewrites the
- * same span to `… ein \[3\]`, which is not an extension. Every completed marker
- * therefore restarts the reveal, and when the stream finishes while the reveal
- * is still catching up, the animator stops WITHOUT committing the remainder —
- * the answer stands cut mid-word while the UI marks it complete (measured live:
- * 513 chars generated and persisted, 414 on screen).
- *
- * Cited answers stream fine without the animation: the SSE adapter already
- * yields at most every 50ms, which is the perceived streaming. Same trade the
- * notebook thread makes wholesale — see MarkdownStreamingContext.
+ * Tief verschachteltes Markdown (Tausende `>`, `- ` oder `1. `) sprengt den
+ * Stapel des Parsers: Streamdown zerlegt mit `marked`, und dessen Lexer
+ * rekursiert je Ebene. Ohne diese Grenze riss eine solche Nachricht den ganzen
+ * Chat mit. Statt der Formatierung steht dann der Rohtext da.
  */
-const CITATION_MARKER_RE = /\[\d+(?:\s*,\s*\d+)*\]/;
+type BoundaryProps = { text: string; children: ReactNode };
+type BoundaryState = { failed: boolean; failedText: string | null; text: string };
 
+class MarkdownRenderBoundary extends Component<BoundaryProps, BoundaryState> {
+  override state: BoundaryState = { failed: false, failedText: null, text: this.props.text };
+
+  static getDerivedStateFromError(): Partial<BoundaryState> {
+    return { failed: true };
+  }
+
+  // A failure belongs to the text it happened on. A streaming chunk can break
+  // the parser halfway through a table or math block; the next chunk, and the
+  // finished answer, get formatting again.
+  static getDerivedStateFromProps(
+    props: BoundaryProps,
+    state: BoundaryState
+  ): Partial<BoundaryState> {
+    if (state.failed && state.failedText === null) return { failedText: state.text };
+    if (state.failed && props.text !== state.failedText) {
+      return { failed: false, failedText: null, text: props.text };
+    }
+    return { text: props.text };
+  }
+
+  override componentDidCatch(error: Error, info: ErrorInfo): void {
+    console.warn('[CitationMarkdownText] Rendering failed, showing raw text:', error.message, info);
+  }
+
+  override render(): ReactNode {
+    return this.state.failed ? <RawMessageText /> : this.props.children;
+  }
+}
+
+function RawMessageText() {
+  const { text } = useMessagePartText();
+  return <p className="whitespace-pre-wrap break-words">{text}</p>;
+}
+
+/**
+ * Renderer switch for assistant text parts: Streamdown by default, legacy
+ * react-markdown when the localStorage flag opts out.
+ * See streamdownRenderer.ts for how to flip it.
+ */
 function CitationMarkdownTextImpl() {
-  const citations = useCitations();
-  const { text: rawText } = useMessagePartText();
-  const smooth = useMarkdownSmooth() && !CITATION_MARKER_RE.test(rawText);
-  const citationMap = useMemo(() => new Map(citations.map((c) => [c.id, c])), [citations]);
-  const components = useMemo(() => makeCitationComponents(citationMap), [citationMap]);
-
+  const { text } = useMessagePartText();
   return (
-    <MarkdownTextPrimitive
-      remarkPlugins={remarkPlugins}
-      rehypePlugins={rehypePlugins}
-      components={components}
-      preprocess={preprocess}
-      smooth={smooth}
-    />
+    <MarkdownRenderBoundary text={text}>
+      {isStreamdownRendererEnabled() ? <StreamdownMarkdownText /> : <LegacyCitationMarkdownText />}
+    </MarkdownRenderBoundary>
   );
 }
 

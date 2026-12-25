@@ -5,7 +5,9 @@
  * Used by the @stadtbegruenen tool mention for green urban transformation.
  */
 
-import { ImageGenerationCounter } from '../../../../services/counters/index.js';
+import { DEFAULT_FLUX_MODEL_ID, IMAGE_MODEL_BY_ID } from '@gruenerator/shared/models';
+
+import { currentRestrictImageCost } from '../../../../services/ai/modelCostPolicy.js';
 import {
   FluxImageService,
   buildGreenEditPrompt,
@@ -13,16 +15,26 @@ import {
   type GenerateResult,
   type ReferenceImage,
 } from '../../../../services/flux/index.js';
-import { MAX_REFERENCE_IMAGES, fitToBudget } from '../../../../services/flux/referenceImages.js';
+import {
+  MAX_REFERENCE_IMAGES,
+  deImageEditModel,
+  fitToBudget,
+} from '../../../../services/flux/referenceImages.js';
+import {
+  getTreeBudget,
+  treeBudgetSpentMessage,
+  treeCostForImage,
+  TreeBudgetUnavailableError,
+} from '../../../../services/trees/index.js';
 import { visionService } from '../../../../services/vision/VisionService.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { redisClient } from '../../../../utils/redis/index.js';
+
+import { extractMessageText } from './classifierHeuristics.js';
+import { saveGeneratedImageToMediathek } from './imageMediathek.js';
 
 import type { ChatGraphState, GeneratedImageResult, ImageEditStyle, ImageStyle } from '../types.js';
 
 const log = createLogger('ChatGraph:ImageEditNode');
-
-const imageCounter = new ImageGenerationCounter(redisClient);
 
 /**
  * Image edit node implementation.
@@ -36,10 +48,7 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
     const { messages, agentConfig, imageAttachments } = state;
 
     const lastUserMessage = messages.filter((m) => m.role === 'user').pop();
-    const userContent =
-      typeof lastUserMessage?.content === 'string'
-        ? lastUserMessage.content
-        : JSON.stringify(lastUserMessage?.content || '');
+    const userContent = extractMessageText(lastUserMessage?.content);
 
     const userId = agentConfig.userId;
 
@@ -51,20 +60,6 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
         imageStyle: null,
         imageTimeMs: Date.now() - startTime,
         error: 'User authentication required for image editing',
-      };
-    }
-
-    const limitStatus = await imageCounter.checkLimit(userId);
-    if (!limitStatus.canGenerate) {
-      log.info(
-        `[ImageEditNode] User ${userId} has reached daily image limit (${limitStatus.count}/${limitStatus.limit})`
-      );
-      return {
-        generatedImage: null,
-        imagePrompt: userContent,
-        imageStyle: null,
-        imageTimeMs: Date.now() - startTime,
-        error: `Du hast dein tägliches Limit von ${limitStatus.limit} Bildern erreicht. Versuche es morgen wieder.`,
       };
     }
 
@@ -87,10 +82,38 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
       };
     }
 
-    // Multi-reference: all attached images go to FLUX.2 in order; the user can
+    // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md), AUSSCHLIESSLICH
+    // im beschränkten DE-Kontext (BGSt/AT behalten das bisherige Verhalten mit
+    // BFL-Default): die Modellwahl läuft zentral über `deImageEditModel` —
+    // MIT Referenzbildern (Bildbearbeitung, Personenfotos) BFL Flux Klein,
+    // denn Melious lehnt Referenzbilder ab; ein Foto darf nie stillschweigend
+    // zu einem völlig neuen Bild werden. Ausserhalb des DE-Kontexts bleibt es
+    // beim bisherigen FluxImageService-Default (BFL FLUX 3).
+    const deModel = currentRestrictImageCost()
+      ? IMAGE_MODEL_BY_ID[deImageEditModel(imageAttachments.length)]
+      : null;
+    const effectiveModel = deModel ?? IMAGE_MODEL_BY_ID[DEFAULT_FLUX_MODEL_ID];
+    // Validierung: das gewählte Modell begrenzt die Referenzbilder (Flux
+    // Klein max. 4 laut Katalog) — mehr Anhänge sind ein Fehler, kein
+    // stillschweigendes Abschneiden ("Bild 5" würde sonst ins Leere zeigen).
+    const maxRefs = effectiveModel.maxReferenceImages ?? MAX_REFERENCE_IMAGES;
+    if (imageAttachments.length > maxRefs) {
+      log.warn(
+        `[ImageEditNode] ${imageAttachments.length} reference images exceed the ${maxRefs} allowed for ${effectiveModel.id}`
+      );
+      return {
+        generatedImage: null,
+        imagePrompt: userContent,
+        imageStyle: null,
+        imageTimeMs: Date.now() - startTime,
+        error: `Maximal ${maxRefs} Referenzbilder für ${effectiveModel.name} möglich — du hast ${imageAttachments.length} angehängt.`,
+      };
+    }
+
+    // Multi-reference: all attached images go to FLUX in order; the user can
     // reference them as "Bild 1", "Bild 2", … One composited result comes back.
     const references: ReferenceImage[] = imageAttachments
-      .slice(0, MAX_REFERENCE_IMAGES)
+      .slice(0, maxRefs)
       .map((a) => ({ buffer: Buffer.from(a.data, 'base64'), mimeType: a.type }));
     const processed = await fitToBudget(references);
     const mimeType = attachment.type;
@@ -111,19 +134,46 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
       `[ImageEditNode] Built ${editStyle} prompt (${prompt.length} chars, ${references.length} reference image(s))`
     );
 
-    const flux = await FluxImageService.create();
-    const { stored }: GenerateResult = await flux.generateFromImages(prompt, processed, {
-      output_format: 'jpeg',
-      safety_tolerance: 2,
-    });
+    const cost = treeCostForImage(deModel?.costMultiplier ?? 1);
+    const budget = getTreeBudget();
+    const reservation = await budget.reserve(userId, cost);
+    if (!reservation.ok) {
+      if (reservation.reason === 'unavailable') {
+        return {
+          generatedImage: null,
+          imagePrompt: userContent,
+          imageStyle: null,
+          imageTimeMs: Date.now() - startTime,
+          error: new TreeBudgetUnavailableError().message,
+        };
+      }
+      log.info(`[ImageEditNode] User ${userId} has reached the tree budget`);
+      return {
+        generatedImage: null,
+        imagePrompt: userContent,
+        imageStyle: null,
+        imageTimeMs: Date.now() - startTime,
+        error: treeBudgetSpentMessage(reservation.status, cost),
+      };
+    }
 
-    await imageCounter.incrementCount(userId);
-    const updatedStatus = await imageCounter.checkLimit(userId);
+    let generated: GenerateResult;
+    try {
+      const flux = deModel
+        ? await FluxImageService.create(deModel.backend, deModel.modelPath, deModel.resolution)
+        : await FluxImageService.create();
+      generated = await flux.generateFromImages(prompt, processed, {
+        output_format: 'jpeg',
+        safety_tolerance: 2,
+      });
+    } catch (error) {
+      await budget.release(userId, cost, reservation.status.day);
+      throw error;
+    }
+    const { stored } = generated;
 
     const imageTimeMs = Date.now() - startTime;
-    log.info(
-      `[ImageEditNode] Image edited in ${imageTimeMs}ms, user usage: ${updatedStatus.count}/${updatedStatus.limit}`
-    );
+    log.info(`[ImageEditNode] Image edited in ${imageTimeMs}ms`);
 
     const imageUrl = `/uploads/flux/results/${stored.relativePath.split('/').slice(-2).join('/')}`;
 
@@ -131,10 +181,13 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
       base64: `data:image/jpeg;base64,${stored.base64}`,
       url: imageUrl,
       filename: stored.filename,
-      prompt,
+      // Bildunterschrift und Artefakt-Label zeigen den Auftrag, nicht das FLUX-JSON.
+      prompt: userContent,
       style: resultStyle,
       generationTimeMs: imageTimeMs,
     };
+    const shareToken = await saveGeneratedImageToMediathek(userId, stored, userContent);
+    if (shareToken) result.shareToken = shareToken;
 
     // Vision grounding: describe BOTH the original and the edited image so respondNode
     // can narrate the actual change instead of falling back to the model's training prior
@@ -144,7 +197,7 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
     const editedDataUri = result.base64;
     const describe = (uri: string, label: string) =>
       visionService
-        .analyzeImage(uri, groundingInstruction, { maxTokens: 200 })
+        .analyzeImage(uri, groundingInstruction, { maxTokens: 8000 })
         .catch((err: unknown) => {
           log.warn(
             `[ImageEditNode] vision describe(${label}) failed:`,
@@ -162,7 +215,7 @@ export async function imageEditNode(state: ChatGraphState): Promise<Partial<Chat
 
     return {
       generatedImage: result,
-      imagePrompt: prompt,
+      imagePrompt: userContent,
       imageStyle: resultStyle,
       imageTimeMs,
       imageEditDescriptions,

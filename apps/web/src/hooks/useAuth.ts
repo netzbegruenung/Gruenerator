@@ -1,8 +1,9 @@
 import { type UserProfile } from '@gruenerator/contracts';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, queryOptions, useQuery } from '@tanstack/react-query';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import apiClient, { notifyAuthConfirmed } from '../components/utils/apiClient';
+import { type AuthData, getCachedAuthEntry } from '../features/auth/instantAuthCache';
 import {
   INSTANT_AUTH_CACHE,
   LOGIN_INTENT,
@@ -14,6 +15,7 @@ import { captureAuthIssue } from '../lib/observability/captureAuthIssue';
 import { sessionDebug } from '../lib/sessionDebug';
 import { sessionUserToProfile } from '../lib/sessionUserToProfile';
 import { useAuthStore, type User } from '../stores/authStore';
+import { getDevBypassAdmin, getDevBypassUserId } from '../utils/devBypassUser';
 
 /**
  * Hit Better Auth's native session endpoint and adapt the response to the
@@ -77,10 +79,7 @@ interface AuthOptions {
   instant?: boolean;
 }
 
-export interface AuthData {
-  isAuthenticated: boolean;
-  user?: UserProfile;
-}
+export type { AuthData };
 
 interface PartialLogoutState {
   isPartialLogout: boolean;
@@ -314,36 +313,6 @@ const useServerAvailability = (skipCheck = false) => {
   return { isServerAvailable, isChecking };
 };
 
-/**
- * Cache-first auth state loader. Returns the cached payload AND its timestamp
- * so React Query can be seeded via `initialData` + `initialDataUpdatedAt`,
- * keeping `staleTime` math correct (a 4-min-old cache stays fresh; a 6-min-old
- * cache is treated as stale and triggers a background refetch).
- */
-const getCachedAuthEntry = (): { data: AuthData; timestamp: number } | null => {
-  try {
-    const cached = localStorage.getItem(INSTANT_AUTH_CACHE);
-    if (cached) {
-      const parsed = JSON.parse(cached) as { timestamp?: number; data?: AuthData };
-      if (parsed.timestamp && parsed.data) {
-        const ageMs = Date.now() - parsed.timestamp;
-        if (ageMs < 5 * 60 * 1000) {
-          sessionDebug('boot.cache-seed', {
-            hit: true,
-            ageMs,
-            isAuthenticated: parsed.data.isAuthenticated,
-          });
-          return { data: parsed.data, timestamp: parsed.timestamp };
-        }
-        sessionDebug('boot.cache-rejected', { ageMs });
-      }
-    }
-  } catch {
-    // Cache read failed, return null
-  }
-  return null;
-};
-
 const getCachedAuthState = (): AuthData | null => getCachedAuthEntry()?.data ?? null;
 
 /**
@@ -406,7 +375,7 @@ const clearCachedAuthState = () => {
  * while the documented "debug the prod bundle locally via `vite preview`" workflow — served
  * on localhost — still works. `import.meta.env.DEV` alone would break that workflow.
  */
-const isE2EBypassAllowedHost = (): boolean =>
+export const isE2EBypassAllowedHost = (): boolean =>
   typeof window !== 'undefined' &&
   /^(localhost|127\.0\.0\.1|\[::1\])$/.test(window.location.hostname);
 
@@ -418,18 +387,30 @@ const buildE2EBypassAuthData = (): AuthData => {
   return {
     isAuthenticated: true,
     user: {
-      id: '00000000-0000-4000-a000-000000000001',
+      id: getDevBypassUserId() ?? '00000000-0000-4000-a000-000000000001',
       email: 'dev@gruenerator.de',
-      display_name: 'Test User',
+      display_name: getDevBypassUserId() ? 'Lena Hoffmann' : 'Test User',
       avatar_robot_id: 1,
       beta_features: { workplace: true },
       user_defaults: {},
       locale: 'de-DE',
       default_startpage: 'chat',
+      start_layout: 'combined',
+      is_admin: getDevBypassAdmin(),
       feedback_button: 'text',
       reduce_motion: false,
       reduce_transparency: false,
       show_skip_link: true,
+      show_page_elements: false,
+      // Fester Zeitstempel, nicht `null`: sonst stünde vor jedem E2E- und
+      // a11y-Lauf der Art.-9-Dialog, und weil er modal ist, käme `main` in
+      // jedem ARIA-Snapshot leer zurück — die ganze Struktur-Regression würde
+      // dauerhaft nichts mehr prüfen. Das Gate selbst deckt AiConsentGate.vitest
+      // ab, wo die Einwilligung auch wirklich fehlen kann.
+      ai_consent_at: '2026-01-01T00:00:00.000Z',
+      // Aus demselben Grund entschieden statt `null`: sonst stünde nach jedem
+      // Sharepic in E2E-Läufen die Frage nach der Qualitätskontrolle im Weg.
+      sharepic_quality_consent: false,
       groups_enabled: true,
       custom_generators: true,
       database_access: true,
@@ -458,8 +439,12 @@ const buildE2EBypassAuthData = (): AuthData => {
  * that short-circuited the bootstrap signal. Running side effects exactly once
  * per fetch in the queryFn body has no equivalent silent-skip path.
  */
-const applyAuthAnswer = (data: AuthData, queryClient: ReturnType<typeof useQueryClient>) => {
-  const { isAuthenticated: currentIsAuthenticated, user: currentUser } = useAuthStore.getState();
+const applyAuthAnswer = (data: AuthData, queryClient: QueryClient) => {
+  const {
+    isAuthenticated: currentIsAuthenticated,
+    user: currentUser,
+    hasServerConfirmed,
+  } = useAuthStore.getState();
 
   if (data.isAuthenticated && data.user) {
     // Cache ONLY positive answers. A guest answer in INSTANT_AUTH_CACHE acts
@@ -486,7 +471,10 @@ const applyAuthAnswer = (data: AuthData, queryClient: ReturnType<typeof useQuery
       action: 'cache-write+confirm',
       userChanged: authUser?.id !== currentUser?.id,
     });
-    if (authUser?.id !== currentUser?.id) {
+    // `!hasServerConfirmed`: the store may already hold the same user, seeded
+    // optimistically from the instant-auth cache — the first confirmation must
+    // still promote it and run the consolidated init.
+    if (authUser?.id !== currentUser?.id || !hasServerConfirmed) {
       useAuthStore.getState().setAuthState({
         user: authUser ?? null,
         isAuthenticated: data.isAuthenticated,
@@ -527,11 +515,16 @@ const applyAuthAnswer = (data: AuthData, queryClient: ReturnType<typeof useQuery
 
     sessionDebug('authq.apply', {
       isAuthenticated: false,
-      action: currentIsAuthenticated ? 'cache-wipe+clearAuth' : 'cache-wipe+setGuest',
+      action:
+        currentIsAuthenticated && hasServerConfirmed
+          ? 'cache-wipe+clearAuth'
+          : 'cache-wipe+setGuest',
       userChanged: currentIsAuthenticated,
     });
 
-    if (currentIsAuthenticated) {
+    // An unconfirmed cache seed is not a session to tear down — overwriting it
+    // with the guest answer below is enough.
+    if (currentIsAuthenticated && hasServerConfirmed) {
       // Full teardown: clears persisted state, profile store, etc.
       useAuthStore.getState().clearAuth('authq-guest');
     } else {
@@ -541,6 +534,80 @@ const applyAuthAnswer = (data: AuthData, queryClient: ReturnType<typeof useQuery
     }
   }
 };
+
+/**
+ * The one definition of the `authStatus` query. `useAuth` mounts it actively;
+ * `useAuthBootstrap` observes it with `enabled: false`. Both observers must pass
+ * the same options: an observer writes its options onto the shared query on
+ * every render, and one without `queryFn` also logs a dev error (#3500).
+ */
+export const authStatusQueryOptions = queryOptions<AuthData>({
+  queryKey: ['authStatus'],
+  // Background auth-bootstrap probe with its own complete fallbacks (retry
+  // with backoff, keep last-good session, redirect-on-dead-session via the
+  // apiClient interceptor). A transient probe failure is NOT user-actionable,
+  // so opt out of the global error toast (App.tsx QueryCache.onError) —
+  // otherwise it surfaces the generic "Ein unerwarteter Fehler …" toast on
+  // every logged-out page load, same noise `toastApiError` already skips 401 for.
+  meta: { silent: true },
+  queryFn: async ({ client }): Promise<AuthData> => {
+    if (import.meta.env.VITE_E2E_AUTH_BYPASS === 'true' && isE2EBypassAllowedHost()) {
+      const data = buildE2EBypassAuthData();
+      applyAuthAnswer(data, client);
+      return data;
+    }
+
+    const result = await probeAuthStatus();
+    sessionDebug('authq.result', {
+      kind: result.kind,
+      errorStatus:
+        result.kind === 'transient-error'
+          ? ((result.error as { status?: number; response?: { status?: number } })?.status ??
+            (result.error as { response?: { status?: number } })?.response?.status)
+          : undefined,
+      errorName:
+        result.kind === 'transient-error' ? (result.error as { name?: string })?.name : undefined,
+    });
+    if (result.kind === 'transient-error') {
+      // We couldn't reach or trust the server — this is NOT a logout. Leave
+      // the optimistic store state AND the localStorage caches untouched.
+      // Throw so React Query retries and enters its error branch; the
+      // last-good `data` (or `initialData`) survives, so a logged-in user
+      // keeps rendering instead of being torn down to `/login`.
+      throw result.error;
+    }
+
+    const data: AuthData =
+      result.kind === 'authenticated'
+        ? { isAuthenticated: true, user: result.user }
+        : { isAuthenticated: false };
+    // `guest` flows through here too: applyAuthAnswer's else-branch wipes
+    // the cache and clears the store — correct, the server definitively
+    // said there is no session.
+    applyAuthAnswer(data, client);
+    return data;
+  },
+  staleTime: 5 * 60 * 1000, // 5 minutes
+  gcTime: 10 * 60 * 1000, // 10 minutes (formerly cacheTime)
+  // `queryFn` now only throws on transient (transport/server) failures —
+  // a genuine guest answer resolves normally — so every throw is worth
+  // retrying. Backoff rides out a backend deploy / cold-start window.
+  retry: (failureCount) => failureCount < 3,
+  retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
+  // Auth specifically must stay live: sessions can die while a tab sits
+  // idle (Better Auth cookie revalidation against a stale row). On focus
+  // we want the UI to learn about it immediately, rather than waiting for
+  // the next user-triggered API call to 401 and trip the redirect path.
+  refetchOnWindowFocus: true,
+  // 'always' so a fresh page load (Cmd+R, Keycloak callback redirect,
+  // cross-device logout) revalidates against the backend even when the
+  // 5-minute persisted positive cache seeds React Query via `initialData`.
+  // The combination of cache-positive-only + refetchOnMount:'always' gives
+  // us instant /workplace render on the warm path AND prompt correction
+  // when the cached state has gone stale.
+  refetchOnMount: 'always',
+  refetchOnReconnect: true,
+});
 
 export const useAuth = (options: AuthOptions = {}) => {
   const { skipAuth = false, lazy = false, instant = false } = options;
@@ -565,8 +632,6 @@ export const useAuth = (options: AuthOptions = {}) => {
     setLoginIntent,
   } = useAuthStore();
 
-  const queryClient = useQueryClient();
-
   // Read the instant-auth cache once at mount. Used both to seed React Query
   // via `initialData` (so the splash never shows on the warm path) and to
   // skip the dev-only server-health probe.
@@ -584,75 +649,11 @@ export const useAuth = (options: AuthOptions = {}) => {
     isLoading: isQueryLoading,
     error: queryError,
     refetch: refetchAuth,
-  } = useQuery<AuthData>({
-    queryKey: ['authStatus'],
-    // Background auth-bootstrap probe with its own complete fallbacks (retry
-    // with backoff, keep last-good session, redirect-on-dead-session via the
-    // apiClient interceptor). A transient probe failure is NOT user-actionable,
-    // so opt out of the global error toast (App.tsx QueryCache.onError) —
-    // otherwise it surfaces the generic "Ein unerwarteter Fehler …" toast on
-    // every logged-out page load, same noise `toastApiError` already skips 401 for.
-    meta: { silent: true },
-    queryFn: async (): Promise<AuthData> => {
-      if (import.meta.env.VITE_E2E_AUTH_BYPASS === 'true' && isE2EBypassAllowedHost()) {
-        const data = buildE2EBypassAuthData();
-        applyAuthAnswer(data, queryClient);
-        return data;
-      }
-
-      const result = await probeAuthStatus();
-      sessionDebug('authq.result', {
-        kind: result.kind,
-        errorStatus:
-          result.kind === 'transient-error'
-            ? ((result.error as { status?: number; response?: { status?: number } })?.status ??
-              (result.error as { response?: { status?: number } })?.response?.status)
-            : undefined,
-        errorName:
-          result.kind === 'transient-error' ? (result.error as { name?: string })?.name : undefined,
-      });
-      if (result.kind === 'transient-error') {
-        // We couldn't reach or trust the server — this is NOT a logout. Leave
-        // the optimistic store state AND the localStorage caches untouched.
-        // Throw so React Query retries and enters its error branch; the
-        // last-good `data` (or `initialData`) survives, so a logged-in user
-        // keeps rendering instead of being torn down to `/login`.
-        throw result.error;
-      }
-
-      const data: AuthData =
-        result.kind === 'authenticated'
-          ? { isAuthenticated: true, user: result.user }
-          : { isAuthenticated: false };
-      // `guest` flows through here too: applyAuthAnswer's else-branch wipes
-      // the cache and clears the store — correct, the server definitively
-      // said there is no session.
-      applyAuthAnswer(data, queryClient);
-      return data;
-    },
+  } = useQuery({
+    ...authStatusQueryOptions,
     enabled: isServerAvailable && !skipAuth,
     initialData: cachedEntry?.data,
     initialDataUpdatedAt: cachedEntry?.timestamp,
-    staleTime: 5 * 60 * 1000, // 5 minutes
-    gcTime: 10 * 60 * 1000, // 10 minutes (formerly cacheTime)
-    // `queryFn` now only throws on transient (transport/server) failures —
-    // a genuine guest answer resolves normally — so every throw is worth
-    // retrying. Backoff rides out a backend deploy / cold-start window.
-    retry: (failureCount) => failureCount < 3,
-    retryDelay: (attempt) => Math.min(1000 * 2 ** attempt, 8000),
-    // Auth specifically must stay live: sessions can die while a tab sits
-    // idle (Better Auth cookie revalidation against a stale row). On focus
-    // we want the UI to learn about it immediately, rather than waiting for
-    // the next user-triggered API call to 401 and trip the redirect path.
-    refetchOnWindowFocus: true,
-    // 'always' so a fresh page load (Cmd+R, Keycloak callback redirect,
-    // cross-device logout) revalidates against the backend even when the
-    // 5-minute persisted positive cache seeds React Query via `initialData`.
-    // The combination of cache-positive-only + refetchOnMount:'always' gives
-    // us instant /workplace render on the warm path AND prompt correction
-    // when the cached state has gone stale.
-    refetchOnMount: 'always',
-    refetchOnReconnect: true,
   });
 
   // Calculate loading states with optimizations
@@ -762,12 +763,6 @@ export const useAuth = (options: AuthOptions = {}) => {
 /**
  * Convenience hooks for different use cases
  */
-
-// Für öffentliche Seiten - komplett ohne Auth
-export const usePublicAuth = () => useAuth({ skipAuth: true });
-
-// Für Seiten die ohne Auth funktionieren aber erweiterte Features mit Auth haben
-export const useLazyAuth = () => useAuth({ lazy: true });
 
 // Für Seiten die sofort Auth brauchen aber cached state nutzen können
 export const useInstantAuth = () => useAuth({ instant: true });

@@ -6,11 +6,13 @@ import {
   type SubtitlePreference,
   type SupportedLocale,
 } from '@gruenerator/contracts';
-import { getContractsClient } from '@gruenerator/shared/api';
+import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { announce } from '@gruenerator/ui';
 import axios from 'axios';
 import { create } from 'zustand';
 
 import apiClient from '../components/utils/apiClient';
+import { downloadBlob } from '../utils/downloadFile';
 
 // Constants for export states
 export const EXPORT_STATUS = {
@@ -190,6 +192,8 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
       pollingStartTime: Date.now(),
       exportToken: null,
     });
+    // Errors are spoken by JobErrorNotice where they are shown.
+    announce('Video wird exportiert …', 'polite');
 
     try {
       // Call the export API via the ts-rest contract client.
@@ -201,7 +205,10 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
       });
 
       if (res.status !== 202) {
-        throw new Error((res.body as { error?: string })?.error ?? 'Failed to start export');
+        throw new ApiError(
+          res.status,
+          (res.body as { error?: string })?.error ?? 'Failed to start export'
+        );
       }
 
       const exportToken = res.body.exportToken;
@@ -264,7 +271,10 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
           params: { exportToken },
         });
         if (res.status !== 200) {
-          throw new Error((res.body as { error?: string })?.error ?? 'Export progress not found');
+          throw new ApiError(
+            res.status,
+            (res.body as { error?: string })?.error ?? 'Export progress not found'
+          );
         }
         const progressData = res.body;
         console.log('[SubtitlerExportStore] Progress update:', progressData);
@@ -286,6 +296,7 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
             progress: 100,
             projectId: progressData.projectId ?? null,
           });
+          announce('Dein Video ist fertig!', 'polite');
           get().stopPolling();
         } else if (progressData.status === 'error') {
           set({
@@ -436,6 +447,7 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
         status: EXPORT_STATUS.COMPLETE,
         progress: 100,
       });
+      announce('Dein Video ist fertig!', 'polite');
 
       console.log('[SubtitlerExportStore] Streaming download completed successfully');
     } catch (error: unknown) {
@@ -458,22 +470,7 @@ export const useSubtitlerExportStore = create<SubtitlerExportStoreState>((set, g
 
       console.log(`[SubtitlerExportStore] Triggering download: ${filename}`);
 
-      // Create download URL
-      const url = window.URL.createObjectURL(blob);
-
-      // Create and trigger download link
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      link.style.display = 'none';
-
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      // Browsers keep a started download alive after revoke; revoking now
-      // avoids leaking the blob URL if the tab closes before a timer fires.
-      window.URL.revokeObjectURL(url);
+      await downloadBlob(blob, filename);
 
       console.log(`[SubtitlerExportStore] Download triggered successfully: ${filename}`);
     } catch (error) {

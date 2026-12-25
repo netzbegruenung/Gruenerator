@@ -8,7 +8,12 @@
  * and a QueryClientProvider mounted in the consuming app.
  */
 
-import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useQueryClient,
+  type InfiniteData,
+} from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 
 import { mediaApi } from '../api/index.js';
@@ -86,6 +91,9 @@ export function useMediaLibrary(options: UseMediaLibraryOptions = {}): UseMediaL
         ? lastPage.pagination.offset + lastPage.pagination.limit
         : undefined,
     enabled,
+    // A new search or filter keeps showing the last result until the next one
+    // lands, instead of flashing an empty grid on every keystroke.
+    placeholderData: keepPreviousData,
   });
 
   const items = useMemo<MediaItem[]>(

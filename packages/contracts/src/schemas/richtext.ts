@@ -1,14 +1,19 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
 /**
  * Rich-text content for the candidate-site builder, stored as a restricted
  * ProseMirror/Tiptap JSON document. The whitelist below is the single source
- * of truth for what the editor may produce and what the renderers accept;
- * the matching Tiptap extension list lives in `../richtext/index.ts`
- * (subpath export `@gruenerator/contracts/sites-richtext` — tiptap-free here
- * so this module stays safe for the mobile bundle).
+ * of truth for what the site editor may produce and what the renderers accept;
+ * the matching Tiptap extension list lives in `../richtext/index.ts`, apart
+ * from this module, so this one stays tiptap-free and safe for a mobile bundle.
+ *
+ * This is deliberately NOT in `@ggraphic/schema`: what a candidate site may
+ * store (and put into a public page) is a Grünerator decision, while ggraphic
+ * keeps its own generic rich-text types for canvas texts.
  */
 import { z } from 'zod';
 
-export const RICH_TEXT_MARK_TYPES = ['bold', 'italic', 'underline'] as const;
+export const RICH_TEXT_MARK_TYPES = ['bold', 'italic', 'underline', 'link'] as const;
 export const RICH_TEXT_NODE_TYPES = [
   'paragraph',
   'heading',
@@ -19,8 +24,29 @@ export const RICH_TEXT_NODE_TYPES = [
   'hardBreak',
 ] as const;
 
+/** Longest link target a site may store; longer ones are almost always pasted junk. */
+export const RICH_TEXT_LINK_MAX_LENGTH = 2000;
+
+const SAFE_LINK = /^(https?:\/\/[^\s/?#]+|mailto:\S+|tel:[+\d][\d\s()/-]*)/i;
+
+/**
+ * Whether a link target may be written into `href` on a public page: web, mail and phone
+ * links only. `javascript:`, `data:` and relative paths are refused, so stored content can
+ * never run code. Renderers check it again before writing the attribute.
+ */
+export function isSafeLinkHref(href: unknown): href is string {
+  return (
+    typeof href === 'string' &&
+    href.length <= RICH_TEXT_LINK_MAX_LENGTH &&
+    href === href.trim() &&
+    SAFE_LINK.test(href)
+  );
+}
+
 export interface RichTextMark {
   type: (typeof RICH_TEXT_MARK_TYPES)[number];
+  /** Only `link` carries attrs (`href`, plus whatever the editor adds such as `target`). */
+  attrs?: Record<string, unknown> | undefined;
 }
 
 export interface RichTextNode {
@@ -36,9 +62,19 @@ export interface RichTextDoc {
   content?: RichTextNode[] | undefined;
 }
 
-export const richTextMarkSchema: z.ZodType<RichTextMark> = z.object({
-  type: z.enum(RICH_TEXT_MARK_TYPES),
-});
+export const richTextMarkSchema: z.ZodType<RichTextMark> = z
+  .object({
+    type: z.enum(RICH_TEXT_MARK_TYPES),
+    attrs: z.record(z.string(), z.unknown()).optional(),
+  })
+  .superRefine((mark, ctx) => {
+    if (mark.type === 'link' && !isSafeLinkHref(mark.attrs?.['href'])) {
+      ctx.addIssue({
+        code: 'custom',
+        message: 'link href must be an http(s), mailto or tel target',
+      });
+    }
+  });
 
 export const richTextNodeSchema: z.ZodType<RichTextNode> = z.lazy(() =>
   z
@@ -53,10 +89,7 @@ export const richTextNodeSchema: z.ZodType<RichTextNode> = z.lazy(() =>
       if (node.type === 'heading') {
         const level = node.attrs?.['level'];
         if (level !== 2 && level !== 3) {
-          ctx.addIssue({
-            code: z.ZodIssueCode.custom,
-            message: 'heading level must be 2 or 3',
-          });
+          ctx.addIssue({ code: 'custom', message: 'heading level must be 2 or 3' });
         }
       }
     })
@@ -126,7 +159,7 @@ export const boundedRichTextDoc = (maxLength: number) =>
     const length = getRichTextLength(doc);
     if (length > maxLength) {
       ctx.addIssue({
-        code: z.ZodIssueCode.custom,
+        code: 'custom',
         message: `content exceeds ${maxLength} characters (got ${length})`,
       });
     }

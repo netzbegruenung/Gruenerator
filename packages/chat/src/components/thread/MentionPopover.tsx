@@ -2,8 +2,14 @@
 
 import { useEffect, useMemo, useRef } from 'react';
 
-import { filterMentionables, mentionableKey, type Mentionable } from '../../lib/mentionables';
+import { mentionableKey, type Mentionable } from '../../lib/mentionables';
 import { getFilteredMentionables } from '../../lib/mentionDetection';
+import {
+  buildMentionSections,
+  countMentionSectionItems,
+  type MentionSection,
+} from '../../lib/mentionSections';
+import { phosphorAgentIcon } from '../../lib/phosphorAgentIcon';
 
 import { MentionFloatingPanel } from './MentionFloatingPanel';
 
@@ -14,13 +20,9 @@ interface MentionPopoverProps {
   onDismiss: () => void;
   selectedIndex: number;
   anchorRect: { x: number; y: number } | null;
+  /** A surface's own list instead of the combined one (see `mentionSource`). */
+  sections?: MentionSection[];
 }
-
-type MentionSubgroup = { sublabel: string; items: Mentionable[] };
-
-type MentionSection =
-  | { kind: 'flat'; label: string; items: Mentionable[] }
-  | { kind: 'grouped'; label: string; groups: MentionSubgroup[] };
 
 export function MentionPopover({
   query,
@@ -29,81 +31,15 @@ export function MentionPopover({
   onDismiss,
   selectedIndex,
   anchorRect,
+  sections: ownSections,
 }: MentionPopoverProps) {
   const listRef = useRef<HTMLDivElement>(null);
-  const {
-    agents,
-    customAgents,
-    notebooks,
-    userNotebooks,
-    tools,
-    boards,
-    docs,
-    documents,
-    wolke,
-    connect,
-    canva,
-  } = filterMentionables(query);
 
-  const sections: MentionSection[] = useMemo(() => {
-    const notebookGroups: MentionSubgroup[] = [];
-    if (userNotebooks.length > 0) {
-      notebookGroups.push({ sublabel: 'meine', items: userNotebooks });
-    }
-    if (notebooks.length > 0) {
-      notebookGroups.push({ sublabel: 'system', items: notebooks });
-    }
-
-    // Recipes lost their own '/' trigger, so they lead the combined list.
-    // "Aus deinen Gruppen" stays a separate sublabel: a shared recipe is
-    // usable right away, but it should never look like one of your own.
-    const recipeGroups: MentionSubgroup[] = [];
-    const ownRecipes = customAgents.filter((m) => !m.sharedFromGroup);
-    const sharedRecipes = customAgents.filter((m) => m.sharedFromGroup);
-    if (agents.length > 0) recipeGroups.push({ sublabel: 'mitgeliefert', items: agents });
-    if (ownRecipes.length > 0) recipeGroups.push({ sublabel: 'eigene', items: ownRecipes });
-    if (sharedRecipes.length > 0) {
-      recipeGroups.push({ sublabel: 'aus deinen Gruppen', items: sharedRecipes });
-    }
-
-    const all: MentionSection[] = [
-      ...(recipeGroups.length > 0
-        ? [{ kind: 'grouped' as const, label: 'Rezepte', groups: recipeGroups }]
-        : []),
-      { kind: 'flat', label: 'Werkzeuge', items: tools },
-      { kind: 'flat', label: 'Boards', items: boards },
-      { kind: 'flat', label: 'Dokumente', items: docs },
-      { kind: 'flat', label: 'Dateien', items: documents },
-      { kind: 'flat', label: 'Wolke', items: wolke },
-      { kind: 'flat', label: 'Verbundene Accounts', items: connect },
-      { kind: 'flat', label: 'Canva', items: canva },
-      ...(notebookGroups.length > 0
-        ? [{ kind: 'grouped' as const, label: 'Notizbücher', groups: notebookGroups }]
-        : []),
-    ];
-
-    return all.filter((s) =>
-      s.kind === 'flat' ? s.items.length > 0 : s.groups.some((g) => g.items.length > 0)
-    );
-  }, [
-    agents,
-    customAgents,
-    tools,
-    boards,
-    docs,
-    documents,
-    wolke,
-    connect,
-    canva,
-    notebooks,
-    userNotebooks,
-  ]);
-
-  const totalItems = sections.reduce(
-    (sum, s) =>
-      sum + (s.kind === 'flat' ? s.items.length : s.groups.reduce((n, g) => n + g.items.length, 0)),
-    0
-  );
+  // Not memoised on `query` alone: `filterMentionables` reads module-level lists
+  // that `mentionableSync` refills asynchronously, and those writes are what a
+  // re-render is meant to pick up.
+  const sections = ownSections ?? buildMentionSections(query);
+  const totalItems = countMentionSectionItems(sections);
 
   useEffect(() => {
     if (!visible) return;
@@ -115,66 +51,126 @@ export function MentionPopover({
   let itemIndex = 0;
 
   return (
-    <MentionFloatingPanel open={isOpen} onDismiss={onDismiss} width="w-64" role="listbox">
-      <div ref={listRef} className="overflow-y-auto">
-        {sections.map((section) => (
-          <div key={section.label}>
-            <div className="sticky top-0 z-[1] bg-background px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted/60">
-              {section.label}
+    <MentionFloatingPanel
+      open={isOpen}
+      onDismiss={onDismiss}
+      width="w-[min(36rem,var(--radix-popover-trigger-width))]"
+      role="listbox"
+    >
+      <div ref={listRef} className="overflow-y-auto py-1">
+        {sections.map((section) =>
+          section.kind === 'flat' ? (
+            <div key={section.label}>
+              <MentionGroupHeader label={section.label} />
+              {section.items.map((item) => {
+                const idx = itemIndex++;
+                return (
+                  <MentionItem
+                    key={mentionableKey(item)}
+                    mentionable={item}
+                    query={query}
+                    isSelected={idx === selectedIndex}
+                    onSelect={onSelect}
+                  />
+                );
+              })}
             </div>
-            {section.kind === 'flat'
-              ? section.items.map((item) => {
+          ) : (
+            section.groups.map((group) => (
+              <div key={`${section.label}:${group.sublabel}`} data-mention-group>
+                <MentionGroupHeader label={section.label} sublabel={group.sublabel} />
+                {group.items.map((item) => {
                   const idx = itemIndex++;
                   return (
                     <MentionItem
                       key={mentionableKey(item)}
                       mentionable={item}
+                      query={query}
                       isSelected={idx === selectedIndex}
                       onSelect={onSelect}
                     />
                   );
-                })
-              : section.groups.map((group) => (
-                  <div key={group.sublabel}>
-                    <div className="px-3 pt-1 text-[9px] uppercase tracking-wider text-foreground-muted/50">
-                      {group.sublabel}
-                    </div>
-                    {group.items.map((item) => {
-                      const idx = itemIndex++;
-                      return (
-                        <MentionItem
-                          key={mentionableKey(item)}
-                          mentionable={item}
-                          isSelected={idx === selectedIndex}
-                          onSelect={onSelect}
-                        />
-                      );
-                    })}
-                  </div>
-                ))}
-          </div>
-        ))}
+                })}
+              </div>
+            ))
+          )
+        )}
       </div>
     </MentionFloatingPanel>
   );
 }
 
+/** One sticky header line per group: "REZEPTE · EIGENE" instead of two stacked labels. */
+function MentionGroupHeader({ label, sublabel }: { label: string; sublabel?: string }) {
+  return (
+    <div className="sticky top-0 z-[1] flex gap-1 bg-background px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted">
+      <span>{label}</span>
+      {sublabel ? (
+        <>
+          <span aria-hidden="true">·</span>
+          <span>{sublabel}</span>
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+/** Bolds the first case-insensitive occurrence of `query` in `text`. */
+function HighlightedTitle({ text, query }: { text: string; query: string }) {
+  const at = query ? text.toLowerCase().indexOf(query.toLowerCase()) : -1;
+  if (at < 0) return <>{text}</>;
+  return (
+    <>
+      {text.slice(0, at)}
+      <strong className="font-semibold">{text.slice(at, at + query.length)}</strong>
+      {text.slice(at + query.length)}
+    </>
+  );
+}
+
 function MentionItem({
   mentionable,
+  query,
   isSelected,
   onSelect,
 }: {
   mentionable: Mentionable;
+  query: string;
   isSelected: boolean;
   onSelect: (m: Mentionable) => void;
 }) {
+  // Grünerator-Agenten bringen einen vollen Phosphor-Komponentennamen mit statt
+  // einer fertigen Komponente: `mentionables.ts` teilt sich das Mobile-Bündel
+  // und darf das Web-Icon-Paket nicht in dessen Graph ziehen. Hier, wo gerendert
+  // wird, ist der Auflöser am Platz — lazy und nach Name zwischengespeichert.
+  const row = useMemo(
+    () =>
+      mentionable.type === 'useragent' && mentionable.iconKey && !mentionable.icon
+        ? { ...mentionable, icon: phosphorAgentIcon(mentionable.iconKey) }
+        : mentionable,
+    [mentionable]
+  );
+  const handle = `${mentionable.trigger}${mentionable.mention}`;
+  const description =
+    (mentionable.type === 'agent' || mentionable.type === 'textform') && mentionable.description
+      ? mentionable.description
+      : null;
+  // Without a description the handle is the only hint what a row is. With one,
+  // the handle only shows when it alone explains the match (`@insta` → "Insta Hessen"
+  // matches, `@presse-hessen-partei` would not be visible in the title).
+  const q = query.toLowerCase();
+  const matchedOnlyByHandle =
+    q.length > 0 &&
+    !mentionable.title.toLowerCase().includes(q) &&
+    mentionable.mention.toLowerCase().includes(q);
   return (
     <button
       type="button"
       role="option"
       aria-selected={isSelected}
       data-selected={isSelected}
-      className={`flex w-full items-center gap-3 px-3 py-2 text-left transition-colors ${
+      data-mention={handle}
+      className={`flex w-full items-center gap-2.5 px-3 py-1.5 text-left transition-colors ${
         isSelected ? 'bg-primary/10 text-foreground' : 'text-foreground-muted hover:bg-primary/5'
       }`}
       onMouseDown={(e) => {
@@ -182,16 +178,32 @@ function MentionItem({
         onSelect(mentionable);
       }}
     >
-      <span className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md text-secondary-600">
-        {mentionable.icon ? <mentionable.icon className="h-4 w-4" /> : null}
+      <span className="flex h-6 w-6 flex-shrink-0 items-center justify-center rounded-md text-secondary-600 dark:text-secondary-400">
+        {row.icon ? <row.icon className="h-4 w-4" /> : null}
       </span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate text-sm font-medium text-foreground">{mentionable.title}</p>
-        <p className="truncate text-xs text-foreground-muted">
-          {mentionable.trigger}
-          {mentionable.mention}
-        </p>
-      </div>
+      <span
+        data-part="title"
+        className="max-w-[60%] flex-shrink-0 truncate text-sm text-foreground"
+      >
+        <HighlightedTitle text={mentionable.title} query={query} />
+      </span>
+      {description ? (
+        <span
+          data-part="description"
+          className="min-w-0 flex-1 truncate text-xs text-foreground-muted"
+        >
+          {description}
+        </span>
+      ) : (
+        <span data-part="handle" className="min-w-0 flex-1 truncate text-xs text-foreground-muted">
+          {handle}
+        </span>
+      )}
+      {description && matchedOnlyByHandle ? (
+        <span data-part="handle" className="flex-shrink-0 text-xs text-foreground-muted">
+          {handle}
+        </span>
+      ) : null}
     </button>
   );
 }

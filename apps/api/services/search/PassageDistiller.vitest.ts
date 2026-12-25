@@ -1,8 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
-import { distillPassages } from './PassageDistiller.js';
+const executeProvider = vi.fn();
+vi.mock('../ai/execution/index.js', () => ({
+  executeProvider: (...args: unknown[]) => executeProvider(...args),
+}));
 
-import type { AIWorkerPool } from '../../workers/types.js';
+const { distillPassages } = await import('./PassageDistiller.js');
 
 vi.mock('../../utils/logger.js', () => ({
   createLogger: () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }),
@@ -12,6 +15,11 @@ const rerankPipeline = vi.fn();
 vi.mock('./rerankPipeline.js', () => ({
   rerankPipeline: (...args: unknown[]) => rerankPipeline(...args),
   DEFAULT_RELEVANCE: 0.5,
+}));
+
+let rerankAvailable = true;
+vi.mock('./greenpt/rerank.js', () => ({
+  greenptRerankService: { isAvailable: () => rerankAvailable },
 }));
 
 const getCachedDistill = vi.fn();
@@ -42,11 +50,11 @@ function rerankRanking(order: string[]) {
   });
 }
 
-function makePool(content = '- Verdichteter Fakt.'): AIWorkerPool {
-  return {
-    processRequest: vi.fn().mockResolvedValue({ content }),
-    shutdown: vi.fn(),
-  } as unknown as AIWorkerPool;
+/** The condenser answers with `content`. `condense: true` is what switches the
+ *  LLM stage on — it replaced the presence of an injected client. */
+function answering(content = '- Verdichteter Fakt.') {
+  executeProvider.mockResolvedValue({ content, success: true, stop_reason: 'stop' });
+  return { condense: true as const };
 }
 
 const ORIGINAL_ENV = { ...process.env };
@@ -55,7 +63,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   process.env.CHAT_PASSAGE_DISTILL = 'true';
   process.env.CHAT_PASSAGE_DISTILL_LLM = 'false';
-  process.env.REGOLO_API_KEY = 'test-key';
+  rerankAvailable = true;
   getCachedDistill.mockResolvedValue(null);
   setCachedDistill.mockResolvedValue(undefined);
   rerankPipeline.mockImplementation(rerankRanking(['CHARLIE', 'ALPHA', 'DELTA', 'BRAVO']));
@@ -122,6 +130,50 @@ describe('distillPassages', () => {
     });
   });
 
+  describe('figures mode — a chart needs the table, not the prose about it', () => {
+    const TABLE =
+      'TABELLE Jahr Grüne ' +
+      Array.from(
+        { length: 30 },
+        (_, i) => `${1995 + i} ${(46000 + i * 3100).toLocaleString('de-DE')}`
+      ).join(' ');
+    const withTable = `${page(['ALPHA'])}\n\n${TABLE}\n\n${page(['CHARLIE'])}`;
+
+    it('keeps a figure-dense passage ahead of better-scored prose', async () => {
+      // The cross-encoder ranks the table LAST — exactly what it did live with
+      // the Wikipedia membership table (16.10.2026).
+      rerankPipeline.mockImplementation(rerankRanking(['CHARLIE', 'ALPHA', 'TABELLE']));
+      const out = await distillPassages({
+        ...base,
+        mode: 'figures',
+        text: withTable,
+        targetChars: 900,
+      });
+      expect(out.digest).toContain('TABELLE');
+      expect(out.digest).not.toContain('CHARLIE');
+    });
+
+    it('selects even with the kill switch off — the chart search has no raw-text past to keep', async () => {
+      process.env.CHAT_PASSAGE_DISTILL = 'false';
+      rerankPipeline.mockImplementation(rerankRanking(['CHARLIE', 'ALPHA', 'TABELLE']));
+      const out = await distillPassages({
+        ...base,
+        mode: 'figures',
+        text: withTable,
+        targetChars: 900,
+      });
+      expect(out.method).not.toBe('disabled');
+      expect(out.digest).toContain('TABELLE');
+    });
+
+    it('query-focused keeps ranking by relevance alone', async () => {
+      rerankPipeline.mockImplementation(rerankRanking(['CHARLIE', 'ALPHA', 'TABELLE']));
+      const out = await distillPassages({ ...base, text: withTable, targetChars: 900 });
+      expect(out.digest).toContain('CHARLIE');
+      expect(out.digest).not.toContain('TABELLE');
+    });
+  });
+
   describe('degradation is honest', () => {
     it('reports lexical, never cross-encoder, when the pipeline failed', async () => {
       rerankPipeline.mockResolvedValue({
@@ -136,15 +188,15 @@ describe('distillPassages', () => {
       expect(out.digest.length).toBeGreaterThan(0);
     });
 
-    it('never calls the cross-encoder without an API key', async () => {
-      delete process.env.REGOLO_API_KEY;
+    it('never calls the cross-encoder when the reranker is unavailable', async () => {
+      rerankAvailable = false;
       const out = await distillPassages({ ...base, text: FOUR_BLOCKS });
       expect(rerankPipeline).not.toHaveBeenCalled();
       expect(out.method).toBe('lexical');
     });
 
     it('picks the query-bearing passage on the lexical path', async () => {
-      delete process.env.REGOLO_API_KEY;
+      rerankAvailable = false;
       const text = FOUR_BLOCKS.replace(
         'CHARLIE',
         'CHARLIE Der Beitragssatz steigt auf 3,6 Prozent.'
@@ -212,13 +264,12 @@ describe('distillPassages', () => {
 
   describe('LLM condensation', () => {
     it('makes no model call when the flag is off', async () => {
-      const pool = makePool();
-      const out = await distillPassages({ ...base, text: FOUR_BLOCKS, aiWorkerPool: pool });
-      expect(pool.processRequest).not.toHaveBeenCalled();
+      const out = await distillPassages({ ...base, text: FOUR_BLOCKS, ...answering() });
+      expect(executeProvider).not.toHaveBeenCalled();
       expect(out.llmUsed).toBe(false);
     });
 
-    it('makes no model call without a pool, even with the flag on', async () => {
+    it('makes no model call unless the caller asked to condense, flag on or not', async () => {
       process.env.CHAT_PASSAGE_DISTILL_LLM = 'true';
       const out = await distillPassages({ ...base, text: FOUR_BLOCKS });
       expect(out.llmUsed).toBe(false);
@@ -226,32 +277,27 @@ describe('distillPassages', () => {
 
     it('condenses each kept passage when enabled', async () => {
       process.env.CHAT_PASSAGE_DISTILL_LLM = 'true';
-      const pool = makePool('- Beitragssatz 2027: 3,6 %.');
       const out = await distillPassages({
         ...base,
         text: FOUR_BLOCKS,
         targetChars: 2000,
-        aiWorkerPool: pool,
+        ...answering('- Beitragssatz 2027: 3,6 %.'),
       });
-      expect(pool.processRequest).toHaveBeenCalled();
+      expect(executeProvider).toHaveBeenCalled();
       expect(out.llmUsed).toBe(true);
       expect(out.digest).toContain('3,6 %');
     });
 
     it('falls back to the raw passage when a call fails, without throwing', async () => {
       process.env.CHAT_PASSAGE_DISTILL_LLM = 'true';
-      const pool = {
-        processRequest: vi
-          .fn()
-          .mockResolvedValueOnce({ content: '- Fakt.' })
-          .mockRejectedValue(new Error('provider down')),
-        shutdown: vi.fn(),
-      } as unknown as AIWorkerPool;
+      executeProvider
+        .mockResolvedValueOnce({ content: '- Fakt.', success: true, stop_reason: 'stop' })
+        .mockRejectedValue(new Error('provider down'));
       const out = await distillPassages({
         ...base,
         text: FOUR_BLOCKS,
         targetChars: 3000,
-        aiWorkerPool: pool,
+        condense: true,
       });
       expect(out.digest.length).toBeGreaterThan(0);
       expect(out.llmUsed).toBe(true);
@@ -259,14 +305,11 @@ describe('distillPassages', () => {
 
     it('keeps the selection result when every call times out', async () => {
       process.env.CHAT_PASSAGE_DISTILL_LLM = 'true';
-      const pool = {
-        processRequest: vi.fn(() => new Promise(() => {})),
-        shutdown: vi.fn(),
-      } as unknown as AIWorkerPool;
+      executeProvider.mockImplementation(() => new Promise(() => {}));
       const out = await distillPassages({
         ...base,
         text: FOUR_BLOCKS,
-        aiWorkerPool: pool,
+        condense: true,
         timeoutMs: 20,
       });
       expect(out.llmUsed).toBe(false);
@@ -275,8 +318,7 @@ describe('distillPassages', () => {
 
     it('drops a passage the extractor reports as empty', async () => {
       process.env.CHAT_PASSAGE_DISTILL_LLM = 'true';
-      const pool = makePool('-');
-      const out = await distillPassages({ ...base, text: FOUR_BLOCKS, aiWorkerPool: pool });
+      const out = await distillPassages({ ...base, text: FOUR_BLOCKS, ...answering('-') });
       expect(out.llmUsed).toBe(false);
     });
   });
@@ -303,7 +345,7 @@ describe('distillPassages', () => {
         text: FOUR_BLOCKS,
         mode: 'faithful',
         targetChars: 2000,
-        aiWorkerPool: makePool(),
+        ...answering(),
       });
       expect(out.method).toBe('llm');
       expect(out.keptChunks).toBe(out.totalChunks);
@@ -330,17 +372,16 @@ describe('distillPassages', () => {
         method: 'cross-encoder',
         llmUsed: true,
       });
-      const pool = makePool();
       const out = await distillPassages({
         ...base,
         text: FOUR_BLOCKS,
         url: 'https://example.org/a',
-        aiWorkerPool: pool,
+        ...answering(),
       });
       expect(out.cache).toBe('hit');
       expect(out.digest).toBe('zwischengespeichert');
       expect(rerankPipeline).not.toHaveBeenCalled();
-      expect(pool.processRequest).not.toHaveBeenCalled();
+      expect(executeProvider).not.toHaveBeenCalled();
     });
 
     it('writes on a miss', async () => {

@@ -12,6 +12,7 @@
  */
 
 import { type CanvasDocument, type CanvasListItem } from '@gruenerator/contracts';
+import { shareTokenFromDownloadUrl } from '@gruenerator/shared/media-library/shareUrl';
 import { type InferSelectModel } from 'drizzle-orm';
 import { type PoolClient } from 'pg';
 
@@ -19,16 +20,33 @@ import { type canvasDocuments } from '../../database/schema/canvas.js';
 import { type collaborative_documents } from '../../database/schema/collaborative.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import {
+  autoGrantSharePermission,
+  canWriteDocument,
   checkDocumentAccess,
   type DocumentAccessSubject,
+  type DocumentWriteSubject,
 } from '../../routes/docs/documentAccess.js';
 import { type DocumentPermissions } from '../../routes/docs/types.js';
+import { crossesFormatCategory } from '../../routes/exports/pageConstants.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
+import {
+  trashCollaborativeDocument,
+  type QueryRunner,
+} from '../docs/CollaborativeDocumentService.js';
+import { type TxQuery } from '../groups/createInGroup.js';
+import { canvasThumbnailForClient } from '../media/thumbnailUrl.js';
+import { type UploadSource } from '../sharedMediaService.js';
 
 export const CANVAS_SUBTYPE = 'canvas';
+
+/** Folienformat (`slide-16-9`): Canvas-Zeilen darin sind Präsentationen, keine Sharepics. */
+export const slideCanvasExists = (alias: string): string =>
+  `EXISTS (SELECT 1 FROM canvas_documents sc WHERE sc.document_id = ${alias}.id AND sc.format = 'slide-16-9')`;
 const DEFAULT_CANVAS_FORMAT = 'post-portrait';
 
 const db = getPostgresInstance();
+const runQuery: QueryRunner = <T>(sql: string, params?: unknown[]) =>
+  db.query(sql, params) as Promise<T[]>;
 
 type CollabRow = InferSelectModel<typeof collaborative_documents>;
 type SidecarRow = InferSelectModel<typeof canvasDocuments>;
@@ -76,6 +94,23 @@ const CANVAS_LIST_SELECT_COLUMNS = `
 const CANVAS_SELECT_COLUMNS = `${CANVAS_LIST_SELECT_COLUMNS}, cdoc.initial_state`;
 
 /**
+ * Hides the frozen "… (Vorlage)" snapshots that `fromCanvas` creates behind
+ * every Grünerator-Vorlage: they are owned by the creator but are an
+ * implementation detail of the template, not a document anyone edits. Every
+ * list that can contain canvases (aliased `cd`) needs it. Matched via
+ * `content_data->>'canvasId'` (the snapshot) and NOT
+ * `metadata.source_canvas_id`, which points at the still-live original the
+ * user very much does want to see. Single reads (`getCanvas`, `cloneCanvas`)
+ * use their own queries, so using a template stays unaffected.
+ */
+export const NOT_VORLAGE_SNAPSHOT = `NOT EXISTS (
+    SELECT 1 FROM user_templates ut
+    WHERE ut.type = 'template'
+      AND ut.template_type = 'gruenerator'
+      AND ut.content_data->>'canvasId' = cd.id::text
+  )`;
+
+/**
  * Canonical ACL predicate for canvas documents: owned, directly shared, or
  * group-shared. Parameter slots: $1 = document_subtype, $2/$3 = userId.
  * Shared with the workplace recent-activity feed so the two surfaces can't
@@ -92,9 +127,11 @@ export const CANVAS_ACCESS_WHERE = `
       FROM group_content_shares gcs
       INNER JOIN group_memberships gm
         ON gm.group_id = gcs.group_id AND gm.user_id = $2 AND gm.is_active = TRUE
+      INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
       WHERE gcs.content_type = 'collaborative_documents'
     )
   )
+  AND ${NOT_VORLAGE_SNAPSHOT}
 `;
 
 /** node-postgres returns `Date` for timestamptz; the contract serializes ISO strings. */
@@ -141,7 +178,15 @@ function rowToCanvasListItem(row: Omit<CanvasJoinedRow, 'initial_state'>): Canva
     is_public: row.is_public ?? false,
     template_type: row.template_type,
     base_template_id: row.base_template_id,
-    thumbnail_url: row.thumbnail_url,
+    // Read/write asymmetry, deliberate: the COLUMN keeps storing what web
+    // writes (`/api/share/<token>/download`), but reads substitute a signed
+    // thumbs URL. The stored URL requires auth, so clients that render it in an
+    // <img>/<Image> — every mobile surface — got nothing. Keeping the field NAME
+    // means the already-shipped app starts working without a release.
+    //
+    // Full size rather than a tile, because the mobile canvas viewer downloads
+    // exactly this URL into the photo gallery.
+    thumbnail_url: canvasThumbnailForClient(row.id, row.thumbnail_url, {}),
     page_count: row.page_count,
     format: row.format,
     ...(row.share_mode ? { share_mode: row.share_mode as CanvasDocument['share_mode'] } : {}),
@@ -194,26 +239,78 @@ export async function searchCanvases(
   return rows.map(rowToCanvasListItem);
 }
 
+/**
+ * Whether this canvas is the frozen snapshot behind a Grünerator-Vorlage.
+ * Plain sharepics are shared with people only behind a login, never by public
+ * link; a Vorlage's owner may still publish its snapshot (ShareVorlageDialog).
+ */
+export async function isVorlageSnapshotCanvas(id: string): Promise<boolean> {
+  const rows = (await db.query(
+    `SELECT 1 FROM user_templates ut
+     WHERE ut.type = 'template'
+       AND ut.template_type = 'gruenerator'
+       AND ut.content_data->>'canvasId' = $1
+     LIMIT 1`,
+    [id]
+  )) as unknown[];
+  return rows.length > 0;
+}
+
 type GetResult =
   { kind: 'ok'; canvas: CanvasDocument } | { kind: 'not_found' } | { kind: 'forbidden' };
 
-export async function getCanvas(id: string, userId: string): Promise<GetResult> {
+/**
+ * `joinViaLink`: opening the canvas from a shared link ("Mit Anmeldung")
+ * enrolls the visitor as a collaborator, exactly like opening a document does,
+ * so they show up in the owner's share dialog and in their own canvas list.
+ * Only the studio's open read passes it — the many internal access checks
+ * through this function must not enroll anyone. The returned canvas already
+ * carries the new entry, so an editor link is editable on the very first load.
+ * A Vorlage's snapshot is never enrolled into: every logged-in user may read
+ * a gallery Vorlage, and its ACL would otherwise collect each one of them.
+ */
+export async function getCanvas(
+  id: string,
+  userId: string,
+  options: { joinViaLink?: boolean } = {}
+): Promise<GetResult> {
   const rows = (await db.query(
-    `SELECT ${CANVAS_SELECT_COLUMNS}
+    `SELECT ${CANVAS_SELECT_COLUMNS}, cd.share_permission
      FROM collaborative_documents cd
      INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
      LEFT JOIN profiles p ON cd.created_by = p.id
      WHERE cd.id = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false`,
     [id, CANVAS_SUBTYPE]
-  )) as CanvasJoinedRow[];
+  )) as (CanvasJoinedRow & Pick<CollabRow, 'share_permission'>)[];
 
   const row = rows[0];
   if (!row) return { kind: 'not_found' };
 
-  const access = await checkDocumentAccess(toAccessSubject(row), userId);
+  const subject = toAccessSubject(row);
+  const access = await checkDocumentAccess(subject, userId);
   if (!access.hasAccess) return { kind: 'forbidden' };
 
-  return { kind: 'ok', canvas: rowToCanvasDocument(row) };
+  const canvas = rowToCanvasDocument(row);
+  const wouldJoin =
+    options.joinViaLink &&
+    (row.share_mode === 'authenticated' || row.share_mode === 'public') &&
+    row.created_by !== userId &&
+    !subject.permissions?.[userId];
+  if (wouldJoin && !(await isVorlageSnapshotCanvas(id))) {
+    const entry = autoGrantSharePermission(
+      {
+        ...subject,
+        ...(row.share_permission === 'viewer' || row.share_permission === 'editor'
+          ? { share_permission: row.share_permission }
+          : {}),
+      },
+      userId
+    );
+    if (entry) canvas.permissions = { ...(canvas.permissions ?? {}), [userId]: entry };
+  }
+  canvas.can_edit = await canWriteDocument({ ...row, permissions: canvas.permissions }, userId);
+
+  return { kind: 'ok', canvas };
 }
 
 // ── Create ───────────────────────────────────────────────────────────────────
@@ -229,7 +326,9 @@ export interface CreateCanvasInput {
 
 export async function createCanvas(
   userId: string,
-  input: CreateCanvasInput
+  input: CreateCanvasInput,
+  /** Eine offene Transaktion (`createInGroup`); ohne sie der Pool. */
+  query: TxQuery = (text, params) => db.query(text, params)
 ): Promise<CanvasDocument> {
   const {
     title = 'Neuer Canvas',
@@ -240,7 +339,7 @@ export async function createCanvas(
     format = DEFAULT_CANVAS_FORMAT,
   } = input;
 
-  const docRows = (await db.query(
+  const docRows = (await query(
     `INSERT INTO collaborative_documents
        (title, content, created_by, last_edited_by, document_subtype, is_public)
      VALUES ($1, $2, $3, $3, $4, false)
@@ -261,7 +360,7 @@ export async function createCanvas(
   >;
   const doc = docRows[0];
 
-  const sidecarRows = (await db.query(
+  const sidecarRows = (await query(
     `INSERT INTO canvas_documents
        (document_id, template_type, base_template_id, page_count, initial_state, format)
      VALUES ($1, $2, $3, $4, $5, $6)
@@ -286,21 +385,25 @@ export async function createCanvas(
     >
   >;
 
-  return rowToCanvasDocument({ ...doc, ...sidecarRows[0], creator_name: null });
+  // The creator is the owner. Callers seed the studio's ['canvas', id] cache
+  // from this response, so without can_edit the owner would open read-only.
+  return {
+    ...rowToCanvasDocument({ ...doc, ...sidecarRows[0], creator_name: null }),
+    can_edit: true,
+  };
 }
 
 // ── Update / delete (permission-gated) ───────────────────────────────────────
 
 type MutationResult = { kind: 'ok' } | { kind: 'not_found' } | { kind: 'forbidden' };
 
-type CanvasOwnerRow = Pick<CollabRow, 'created_by' | 'permissions'>;
-
-async function loadOwnerRow(id: string): Promise<CanvasOwnerRow | null> {
+async function loadWriteSubject(id: string): Promise<DocumentWriteSubject | null> {
   const rows = (await db.query(
-    `SELECT created_by, permissions FROM collaborative_documents
+    `SELECT id, created_by, permissions, is_public, share_mode, share_permission
+     FROM collaborative_documents
      WHERE id = $1 AND document_subtype = $2 AND is_deleted = false`,
     [id, CANVAS_SUBTYPE]
-  )) as CanvasOwnerRow[];
+  )) as DocumentWriteSubject[];
   return rows[0] ?? null;
 }
 
@@ -311,22 +414,45 @@ export interface UpdateCanvasInput {
   format?: string;
 }
 
+/**
+ * Resolve whether `userId` may WRITE the canvas, independent of the update
+ * payload — the same rule as the collab connection (`canWriteDocument`). Use
+ * this to gate mutating operations that don't go through updateCanvas (e.g.
+ * version restore), so read-only viewers of a shared or public canvas cannot
+ * mutate it.
+ */
+export async function checkCanvasWriteAccess(id: string, userId: string): Promise<MutationResult> {
+  const row = await loadWriteSubject(id);
+  if (!row) return { kind: 'not_found' };
+  if (!(await canWriteDocument(row, userId))) return { kind: 'forbidden' };
+
+  return { kind: 'ok' };
+}
+
+/**
+ * Would setting `format` move this canvas between digital and print? The
+ * same invariant as resize. Caller must have checked write access.
+ */
+export async function formatChangeCrossesCategory(id: string, format: string): Promise<boolean> {
+  const rows = (await db.query('SELECT format FROM canvas_documents WHERE document_id = $1', [
+    id,
+  ])) as Array<{ format: string | null }>;
+  return crossesFormatCategory(rows[0]?.format ?? null, format);
+}
+
 export async function updateCanvas(
   id: string,
   userId: string,
   patch: UpdateCanvasInput
-): Promise<MutationResult> {
-  const row = await loadOwnerRow(id);
-  if (!row) return { kind: 'not_found' };
-
-  const permissions = row.permissions as DocumentPermissions | null;
-  const userPermission = permissions?.[userId];
-  const canEdit =
-    row.created_by === userId ||
-    (userPermission != null && ['owner', 'editor'].includes(userPermission.level));
-  if (!canEdit) return { kind: 'forbidden' };
+): Promise<MutationResult | { kind: 'category_mismatch' }> {
+  const access = await checkCanvasWriteAccess(id, userId);
+  if (access.kind !== 'ok') return access;
 
   const { title, thumbnail_url, page_count, format } = patch;
+
+  if (format !== undefined && (await formatChangeCrossesCategory(id, format))) {
+    return { kind: 'category_mismatch' };
+  }
 
   let replacedThumbnailUrl: string | null = null;
   if (thumbnail_url !== undefined) {
@@ -379,57 +505,52 @@ export async function updateCanvas(
   return { kind: 'ok' };
 }
 
-const SHARE_DOWNLOAD_URL_RE = /^\/api\/share\/([^/?#]+)\/download$/;
+/** What `updateCanvasThumbnail` uploads with; any other share is not a thumbnail of ours. */
+const CANVAS_THUMBNAIL_SOURCES = [
+  'canvas-thumbnail',
+  'canvas-mint-thumbnail',
+  'chat-sharepic-thumbnail',
+] as const satisfies readonly UploadSource[];
 
 /**
  * Thumbnail refreshes mint a new share per render (immutable-cache URLs), so
  * the superseded one must go or internal rows accumulate unbounded — they are
  * exempt from enforceUserLimit. Only internal artifacts (is_library_item =
  * FALSE) are ever deleted; a library image someone set as thumbnail survives.
- * Deletion runs as the share's own uploader — in collab docs the replacer may
- * be a different editor.
+ * The URL is client-written and collaborators refresh it, so no owner check
+ * applies — the upload source is the guard: a gallery item's share set as a
+ * thumbnail must never go with it.
+ * The delete is a purge, not a trash: no listing shows internal rows, so a
+ * Papierkorb entry could never be restored.
  */
-async function deleteReplacedThumbnailShare(url: string): Promise<void> {
-  const match = SHARE_DOWNLOAD_URL_RE.exec(url);
-  if (!match) return;
-  const token = match[1];
-
-  const rows = (await db.query(
-    `SELECT user_id FROM shared_media
-     WHERE share_token = $1 AND COALESCE(is_library_item, TRUE) = FALSE`,
-    [token]
-  )) as Array<{ user_id: string }>;
-  if (!rows[0]) return;
+export async function deleteReplacedThumbnailShare(url: string): Promise<void> {
+  const token = shareTokenFromDownloadUrl(url);
+  if (!token) return;
 
   const { getSharedMediaService } = await import('../../routes/share/shareServices.js');
   const service = await getSharedMediaService();
-  await service.deleteShare(rows[0].user_id, token);
+  await service.purgeInternalShare(token, null, CANVAS_THUMBNAIL_SOURCES);
 }
 
+/** Moves the canvas to the Papierkorb; the purge removes it for good. */
 export async function deleteCanvas(id: string, userId: string): Promise<MutationResult> {
-  const row = await loadOwnerRow(id);
-  if (!row) return { kind: 'not_found' };
-
-  const permissions = row.permissions as DocumentPermissions | null;
-  const userPermission = permissions?.[userId];
-  const isOwner = row.created_by === userId || userPermission?.level === 'owner';
-  if (!isOwner) return { kind: 'forbidden' };
-
-  await db.query(
-    'UPDATE collaborative_documents SET is_deleted = true, updated_at = CURRENT_TIMESTAMP WHERE id = $1',
-    [id]
-  );
-
-  return { kind: 'ok' };
+  const result = await trashCollaborativeDocument(runQuery, id, userId, [CANVAS_SUBTYPE]);
+  return { kind: result.status };
 }
 
 // ── Resize (duplicate-with-format) ───────────────────────────────────────────
 
 type ResizeResult =
-  { kind: 'ok'; newCanvasId: string } | { kind: 'not_found' } | { kind: 'forbidden' };
+  | { kind: 'ok'; newCanvasId: string }
+  | { kind: 'not_found' }
+  | { kind: 'forbidden' }
+  | { kind: 'category_mismatch' };
 
 type CanvasResizeSourceRow = Pick<CollabRow, 'id' | 'title' | 'created_by'> &
-  Pick<SidecarRow, 'template_type' | 'base_template_id' | 'page_count' | 'initial_state'>;
+  Pick<
+    SidecarRow,
+    'template_type' | 'base_template_id' | 'page_count' | 'initial_state' | 'format'
+  >;
 
 /** Caller must validate `formatId` (e.g. `getServerFormat`) before calling. */
 export async function resizeCanvas(
@@ -440,7 +561,8 @@ export async function resizeCanvas(
 ): Promise<ResizeResult> {
   const sourceRows = (await db.query(
     `SELECT cd.id, cd.title, cd.created_by,
-            cdoc.template_type, cdoc.base_template_id, cdoc.page_count, cdoc.initial_state
+            cdoc.template_type, cdoc.base_template_id, cdoc.page_count, cdoc.initial_state,
+            cdoc.format
      FROM collaborative_documents cd
      INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
      WHERE cd.id = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false`,
@@ -459,6 +581,11 @@ export async function resizeCanvas(
     [id, CANVAS_SUBTYPE, userId]
   )) as Array<unknown>;
   if (accessRows.length === 0) return { kind: 'forbidden' };
+
+  // A print sheet is measured in mm with bleed; a digital one is not.
+  if (crossesFormatCategory(source.format, formatId)) {
+    return { kind: 'category_mismatch' };
+  }
 
   const newTitle = titleOverride ?? `${source.title} (${formatId})`;
 
@@ -489,17 +616,23 @@ export async function resizeCanvas(
 }
 
 /**
- * Mark a canvas as a public, read-only gallery template: any authenticated user
- * may read it (so `cloneCanvas` succeeds for the gallery "use" action), but
+ * Mark a canvas as a read-only gallery template: any authenticated user may
+ * read it (so `cloneCanvas` succeeds for the gallery "use" action), but
  * `share_permission='viewer'` denies write access — the frozen snapshot can be
  * cloned but never edited by others (see `checkDocumentWriteAccess`).
+ *
+ * Only lifts a still-private snapshot. A Vorlage's owner can widen the same
+ * snapshot to `share_mode='public'` through the normal document share dialog;
+ * submitting it to the gallery afterwards must not silently narrow that link
+ * back down to "Anmeldung nötig".
  */
 export async function markCanvasAsGalleryTemplate(id: string): Promise<void> {
   await db.query(
     `UPDATE collaborative_documents
      SET share_mode = 'authenticated', share_permission = 'viewer',
          updated_at = CURRENT_TIMESTAMP
-     WHERE id = $1 AND document_subtype = $2`,
+     WHERE id = $1 AND document_subtype = $2
+       AND COALESCE(share_mode, 'private') = 'private'`,
     [id, CANVAS_SUBTYPE]
   );
 }
@@ -507,7 +640,14 @@ export async function markCanvasAsGalleryTemplate(id: string): Promise<void> {
 // ── Clone ─────────────────────────────────────────────────────────────────────
 
 type CloneResult =
-  | { kind: 'ok'; newCanvasId: string; accessMethod?: string }
+  | {
+      kind: 'ok';
+      newCanvasId: string;
+      accessMethod?: string;
+      templateType: string;
+      /** What the copy was built from (live state plus clone metadata), for seeding its Yjs doc. */
+      seededState: Record<string, unknown>;
+    }
   | { kind: 'not_found' }
   | { kind: 'forbidden' };
 
@@ -515,16 +655,26 @@ type CanvasCloneSourceRow = Pick<
   CollabRow,
   'id' | 'title' | 'created_by' | 'permissions' | 'is_public' | 'share_mode'
 > &
-  Pick<
-    SidecarRow,
-    'template_type' | 'base_template_id' | 'page_count' | 'initial_state' | 'format'
-  >;
+  Pick<SidecarRow, 'template_type' | 'base_template_id' | 'page_count' | 'format'>;
 
-export async function cloneCanvas(id: string, userId: string): Promise<CloneResult> {
+/** Reads a canvas's live state (`getCanvasSnapshotState`); injected so the repository stays DB-only. */
+type CanvasLiveStateReader = (
+  canvasId: string
+) => Promise<{ state: Record<string, unknown>; pageCount: number | null }>;
+
+/**
+ * Copies a canvas. The copy carries what the editor holds, read through `readLiveState` once
+ * access is confirmed; the `initial_state` mirror is only what that reader falls back to when no
+ * Yjs document exists. A refusal it throws (document newer than the server) reaches the caller.
+ */
+export async function cloneCanvas(
+  id: string,
+  userId: string,
+  readLiveState: CanvasLiveStateReader
+): Promise<CloneResult> {
   const sourceRows = (await db.query(
     `SELECT cd.id, cd.title, cd.created_by, cd.permissions, cd.is_public, cd.share_mode,
-            cdoc.template_type, cdoc.base_template_id, cdoc.page_count,
-            cdoc.initial_state, cdoc.format
+            cdoc.template_type, cdoc.base_template_id, cdoc.page_count, cdoc.format
      FROM collaborative_documents cd
      INNER JOIN canvas_documents cdoc ON cdoc.document_id = cd.id
      WHERE cd.id = $1 AND cd.document_subtype = $2 AND cd.is_deleted = false`,
@@ -537,11 +687,12 @@ export async function cloneCanvas(id: string, userId: string): Promise<CloneResu
   const access = await checkDocumentAccess(toAccessSubject(source), userId);
   if (!access.hasAccess) return { kind: 'forbidden' };
 
-  const sourceInitialState = source.initial_state ?? {};
+  const live = await readLiveState(id);
+  const sourceState = live.state;
   const seededState: Record<string, unknown> = {
-    ...sourceInitialState,
+    ...sourceState,
     metadata: {
-      ...((sourceInitialState.metadata as Record<string, unknown>) ?? {}),
+      ...((sourceState.metadata as Record<string, unknown>) ?? {}),
       cloned_from_template_id: source.id,
       cloned_at: new Date().toISOString(),
     },
@@ -565,7 +716,7 @@ export async function cloneCanvas(id: string, userId: string): Promise<CloneResu
         newDocumentId,
         source.template_type,
         source.base_template_id,
-        source.page_count,
+        live.pageCount ?? source.page_count,
         JSON.stringify(seededState),
         source.format,
       ]
@@ -574,5 +725,11 @@ export async function cloneCanvas(id: string, userId: string): Promise<CloneResu
     return newDocumentId;
   });
 
-  return { kind: 'ok', newCanvasId, accessMethod: access.accessMethod };
+  return {
+    kind: 'ok',
+    newCanvasId,
+    accessMethod: access.accessMethod,
+    templateType: source.template_type,
+    seededState,
+  };
 }

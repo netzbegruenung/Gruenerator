@@ -5,6 +5,7 @@
  */
 
 import * as cheerio from 'cheerio';
+import { type AnyNode } from 'domhandler';
 
 import { getQdrantInstance } from '../../../database/services/QdrantService/index.js';
 import {
@@ -16,12 +17,24 @@ import {
 import { BRAND } from '../../../utils/domainUtils.js';
 import { generatePointId } from '../../../utils/validation/index.js';
 import { chunkQualityService } from '../../ChunkQualityService/index.js';
-import { smartChunkDocument } from '../../document-services/index.js';
+import {
+  smartChunkDocument,
+  buildEmbeddingTextsForChunks,
+  structurePayload,
+  embeddingPayload,
+  offsetPayload,
+} from '../../document-services/index.js';
 import { mistralEmbeddingService } from '../../mistral/index.js';
 import { BaseScraper } from '../base/BaseScraper.js';
 import { recordSyncEvent, toExcerpt } from '../syncEventRecorder.js';
 import { batchProcess } from '../utils/batchFetch.js';
-import { removeUnwantedElements } from '../utils/htmlCleaner.js';
+import {
+  type DeadLinkTarget,
+  GONE_SINCE_FIELD,
+  GoneTracker,
+  type GoneSkipReasons,
+} from '../utils/goneTracker.js';
+import { htmlToStructuredText, removeUnwantedElements } from '../utils/htmlCleaner.js';
 
 import type { QdrantService } from '../../../database/services/QdrantService/index.js';
 import type { ScraperResult } from '../types.js';
@@ -55,6 +68,7 @@ interface ProcessResult {
  */
 interface ExistingArticle {
   content_hash: string;
+  goneSince: unknown;
   indexed_at: string;
 }
 
@@ -69,12 +83,11 @@ interface SkipReason {
 /**
  * Full crawl result
  */
-export interface GruenblogCrawlResult {
+export interface GruenblogCrawlResult extends DeadLinkTarget {
   totalUrls: number;
   stored: number;
   updated: number;
   skipped: number;
-  errors: number;
   totalVectors: number;
   duration: number;
   skipReasons: {
@@ -82,7 +95,7 @@ export interface GruenblogCrawlResult {
     no_chunks: SkipReason;
     unchanged: SkipReason;
     fetch_error: SkipReason;
-  };
+  } & GoneSkipReasons;
 }
 
 /**
@@ -91,6 +104,143 @@ export interface GruenblogCrawlResult {
 export interface GruenblogCrawlOptions {
   forceUpdate?: boolean;
   maxArticles?: number | null;
+}
+
+/**
+ * Extract content from HTML using Rank Math JSON-LD and .entry-content
+ */
+export function extractGruenblogArticle(html: string): ExtractedContent {
+  const $ = cheerio.load(html);
+
+  let jsonLdData: Record<string, unknown> | null = null;
+  $('script[type="application/ld+json"]').each((_, el) => {
+    try {
+      const raw: unknown = JSON.parse($(el).html() || '');
+      const data = raw as Record<string, unknown>;
+      if (Array.isArray(data['@graph'])) {
+        const nodes = data['@graph'] as Record<string, unknown>[];
+        const found = nodes.find(
+          (node) =>
+            node['@type'] === 'Article' ||
+            node['@type'] === 'BlogPosting' ||
+            node['@type'] === 'NewsArticle'
+        );
+        if (found) jsonLdData = found;
+      } else if (data['@type'] === 'Article' || data['@type'] === 'BlogPosting') {
+        jsonLdData = data;
+      }
+    } catch {
+      // Ignore parse errors
+    }
+  });
+
+  const title =
+    (jsonLdData?.['headline'] as string | undefined) ||
+    $('h1.entry-title').text().trim() ||
+    $('h1').first().text().trim() ||
+    $('title').text().trim() ||
+    '';
+
+  const description =
+    (jsonLdData?.['description'] as string | undefined) ||
+    $('meta[property="og:description"]').attr('content') ||
+    $('meta[name="description"]').attr('content') ||
+    '';
+
+  const publishedAt =
+    (jsonLdData?.['datePublished'] as string | undefined) ||
+    $('meta[property="article:published_time"]').attr('content') ||
+    $('time[datetime]').first().attr('datetime') ||
+    null;
+
+  const authors: string[] = [];
+  if (jsonLdData?.['author']) {
+    const authorRaw = jsonLdData['author'];
+    const authorData = Array.isArray(authorRaw) ? (authorRaw as unknown[]) : [authorRaw];
+    for (const a of authorData) {
+      const name = typeof a === 'string' ? a : (a as Record<string, unknown> | null)?.['name'];
+      if (typeof name === 'string' && name.length > 1) authors.push(name);
+    }
+  }
+  if (authors.length === 0) {
+    $('.author-name, .entry-author a, .author a').each((_, el) => {
+      const name = $(el).text().trim();
+      if (name && name.length > 1 && !authors.includes(name)) {
+        authors.push(name);
+      }
+    });
+  }
+
+  // Extract categories
+  const categories: string[] = [];
+  $('a[rel="category tag"], .cat-links a, .entry-categories a').each((_, el) => {
+    const cat = $(el).text().trim();
+    if (cat && !categories.includes(cat)) categories.push(cat);
+  });
+  const primaryCategory = categories[0] || null;
+  const subcategories = categories.slice(1);
+
+  // Remove unwanted elements before extracting text
+  removeUnwantedElements($, [
+    'script',
+    'style',
+    'noscript',
+    'iframe',
+    'nav',
+    'header',
+    'footer',
+    '.navigation',
+    '.sidebar',
+    '.cookie-banner',
+    '.cookie-notice',
+    '.popup',
+    '.modal',
+    '[role="navigation"]',
+    '[role="banner"]',
+    '[role="contentinfo"]',
+    '.breadcrumb',
+    '.social-share',
+    '.share-buttons',
+    '.related-content',
+    '.author-info',
+    '.author-bio',
+    '.elementor-widget-container .elementor-icon-list',
+    '.elementor-menu-toggle',
+    '.wp-block-separator',
+    '.post-navigation',
+    '.comments-area',
+    // `.entry-content` umschließt hier das ganze Elementor-Template, nicht nur
+    // den Artikel: Merken-Knopf samt Login-Formular, Like-Zähler, Social-Icons
+    // und die drei Teaser fremder Artikel unter „Das könnte dich auch
+    // interessieren" (#4280).
+    '.cbxwpbkmarkwrap',
+    '.oacs-spl-like-button-wrapper',
+    '.elementor-widget-social-icons',
+    '.blog-3col',
+  ]);
+
+  // Extract article body from .entry-content
+  // `.html()` liefert nur das erste Element der Auswahl; `.text()` hatte
+  // alle verkettet. Deshalb über die Auswahl mappen, wie GrueneAtScraper.
+  const structuredTextOf = (selection: cheerio.Cheerio<AnyNode>): string =>
+    htmlToStructuredText(
+      selection
+        .map((_, node) => $(node).html() ?? '')
+        .get()
+        .join('\n')
+    );
+  const contentEl = $('.entry-content');
+  const text = contentEl.length > 0 ? structuredTextOf(contentEl) : structuredTextOf($('article'));
+
+  return {
+    title: title.substring(0, 500),
+    description: (description || '').substring(0, 1000),
+    text,
+    publishedAt,
+    authors: authors.slice(0, 5),
+    primaryCategory,
+    subcategories,
+  };
 }
 
 /**
@@ -152,7 +302,7 @@ export class GruenblogScraper extends BaseScraper {
   /**
    * Fetch page with retry logic
    */
-  async #fetchPage(url: string): Promise<string | null> {
+  async #fetchPage(url: string): Promise<{ html: string; finalUrl: string | null } | null> {
     const response = await this.fetchWithRetry(url, {
       timeout: this.timeout,
       maxRetries: this.maxRetries,
@@ -168,7 +318,7 @@ export class GruenblogScraper extends BaseScraper {
       return null;
     }
 
-    return await response.text();
+    return { html: await response.text(), finalUrl: response.url || null };
   }
 
   /**
@@ -179,7 +329,7 @@ export class GruenblogScraper extends BaseScraper {
     this.log(`Fetching sitemap: ${sitemapUrl}`);
 
     try {
-      const xml = await this.#fetchPage(sitemapUrl);
+      const xml = (await this.#fetchPage(sitemapUrl))?.html;
       if (!xml) {
         this.log('Failed to fetch sitemap');
         return [];
@@ -203,135 +353,12 @@ export class GruenblogScraper extends BaseScraper {
   }
 
   /**
-   * Extract content from HTML using Rank Math JSON-LD and .entry-content
-   */
-  #extractContent(html: string, _url: string): ExtractedContent {
-    const $ = cheerio.load(html);
-
-    let jsonLdData: Record<string, unknown> | null = null;
-    $('script[type="application/ld+json"]').each((_, el) => {
-      try {
-        const raw: unknown = JSON.parse($(el).html() || '');
-        const data = raw as Record<string, unknown>;
-        if (Array.isArray(data['@graph'])) {
-          const nodes = data['@graph'] as Record<string, unknown>[];
-          const found = nodes.find(
-            (node) =>
-              node['@type'] === 'Article' ||
-              node['@type'] === 'BlogPosting' ||
-              node['@type'] === 'NewsArticle'
-          );
-          if (found) jsonLdData = found;
-        } else if (data['@type'] === 'Article' || data['@type'] === 'BlogPosting') {
-          jsonLdData = data;
-        }
-      } catch {
-        // Ignore parse errors
-      }
-    });
-
-    const title =
-      (jsonLdData?.['headline'] as string | undefined) ||
-      $('h1.entry-title').text().trim() ||
-      $('h1').first().text().trim() ||
-      $('title').text().trim() ||
-      '';
-
-    const description =
-      (jsonLdData?.['description'] as string | undefined) ||
-      $('meta[property="og:description"]').attr('content') ||
-      $('meta[name="description"]').attr('content') ||
-      '';
-
-    const publishedAt =
-      (jsonLdData?.['datePublished'] as string | undefined) ||
-      $('meta[property="article:published_time"]').attr('content') ||
-      $('time[datetime]').first().attr('datetime') ||
-      null;
-
-    const authors: string[] = [];
-    if (jsonLdData?.['author']) {
-      const authorRaw = jsonLdData['author'];
-      const authorData = Array.isArray(authorRaw) ? (authorRaw as unknown[]) : [authorRaw];
-      for (const a of authorData) {
-        const name = typeof a === 'string' ? a : (a as Record<string, unknown> | null)?.['name'];
-        if (typeof name === 'string' && name.length > 1) authors.push(name);
-      }
-    }
-    if (authors.length === 0) {
-      $('.author-name, .entry-author a, .author a').each((_, el) => {
-        const name = $(el).text().trim();
-        if (name && name.length > 1 && !authors.includes(name)) {
-          authors.push(name);
-        }
-      });
-    }
-
-    // Extract categories
-    const categories: string[] = [];
-    $('a[rel="category tag"], .cat-links a, .entry-categories a').each((_, el) => {
-      const cat = $(el).text().trim();
-      if (cat && !categories.includes(cat)) categories.push(cat);
-    });
-    const primaryCategory = categories[0] || null;
-    const subcategories = categories.slice(1);
-
-    // Remove unwanted elements before extracting text
-    removeUnwantedElements($, [
-      'script',
-      'style',
-      'noscript',
-      'iframe',
-      'nav',
-      'header',
-      'footer',
-      '.navigation',
-      '.sidebar',
-      '.cookie-banner',
-      '.cookie-notice',
-      '.popup',
-      '.modal',
-      '[role="navigation"]',
-      '[role="banner"]',
-      '[role="contentinfo"]',
-      '.breadcrumb',
-      '.social-share',
-      '.share-buttons',
-      '.related-content',
-      '.author-info',
-      '.author-bio',
-      '.elementor-widget-container .elementor-icon-list',
-      '.elementor-menu-toggle',
-      '.wp-block-separator',
-      '.post-navigation',
-      '.comments-area',
-    ]);
-
-    // Extract article body from .entry-content
-    const contentEl = $('.entry-content');
-    const text =
-      contentEl.length > 0
-        ? contentEl.text().replace(/\s+/g, ' ').trim()
-        : $('article').text().replace(/\s+/g, ' ').trim();
-
-    return {
-      title: title.substring(0, 500),
-      description: (description || '').substring(0, 1000),
-      text,
-      publishedAt,
-      authors: authors.slice(0, 5),
-      primaryCategory,
-      subcategories,
-    };
-  }
-
-  /**
    * Check if article exists in Qdrant
    */
   async #articleExists(url: string): Promise<ExistingArticle | null> {
     try {
       const points = await scrollDocuments(
-        this.qdrant.client!,
+        this.qdrant.readClient(this.config.collectionName),
         this.config.collectionName,
         {
           must: [{ key: 'source_url', match: { value: url } }],
@@ -348,6 +375,7 @@ export class GruenblogScraper extends BaseScraper {
         return {
           content_hash: payload.content_hash as string,
           indexed_at: payload.indexed_at as string,
+          goneSince: payload[GONE_SINCE_FIELD],
         };
       }
       return null;
@@ -360,9 +388,13 @@ export class GruenblogScraper extends BaseScraper {
    * Delete article from Qdrant
    */
   async #deleteArticle(url: string): Promise<void> {
-    await batchDelete(this.qdrant.client!, this.config.collectionName, {
-      must: [{ key: 'source_url', match: { value: url } }],
-    });
+    await batchDelete(
+      this.qdrant.writeClient(this.config.collectionName),
+      this.config.collectionName,
+      {
+        must: [{ key: 'source_url', match: { value: url } }],
+      }
+    );
   }
 
   /**
@@ -397,7 +429,9 @@ export class GruenblogScraper extends BaseScraper {
     }
 
     const chunkTexts = chunks.map((c) => c.text);
-    const embeddings = await mistralEmbeddingService.generateBatchEmbeddings(chunkTexts);
+    const embeddings = await mistralEmbeddingService.generateBatchEmbeddings(
+      buildEmbeddingTextsForChunks(chunks, content.title)
+    );
 
     const points = chunks.map((chunk, index) => ({
       id: generatePointId('gruenblog', url, index),
@@ -408,6 +442,9 @@ export class GruenblogScraper extends BaseScraper {
         content_hash: contentHash,
         chunk_index: index,
         chunk_text: chunkTexts[index],
+        ...structurePayload(chunk),
+        ...embeddingPayload(),
+        ...offsetPayload(chunk),
         quality_score: chunkQualityService.calculateQualityScore(chunkTexts[index]),
         content_type: 'artikel',
         primary_category: content.primaryCategory,
@@ -424,7 +461,11 @@ export class GruenblogScraper extends BaseScraper {
 
     for (let i = 0; i < points.length; i += 10) {
       const batch = points.slice(i, i + 10);
-      await batchUpsert(this.qdrant.client!, this.config.collectionName, batch);
+      await batchUpsert(
+        this.qdrant.writeClient(this.config.collectionName),
+        this.config.collectionName,
+        batch
+      );
     }
 
     recordSyncEvent({
@@ -461,6 +502,8 @@ export class GruenblogScraper extends BaseScraper {
       updated: 0,
       skipped: 0,
       errors: 0,
+      deadLinks: 0,
+      deadLinkSamples: [],
       totalVectors: 0,
       duration: 0,
       skipReasons: {
@@ -486,12 +529,14 @@ export class GruenblogScraper extends BaseScraper {
         concurrency: 5,
         delayMs: this.crawlDelay,
       });
+      const gone = new GoneTracker(this.qdrant, this.config.collectionName);
 
       for (let i = 0; i < fetched.length; i++) {
         const entry = fetched[i];
         const url = entry.item;
 
         if ('error' in entry) {
+          if (await gone.rejected(url, entry.reason)) continue;
           result.errors++;
           result.skipReasons.fetch_error.count++;
           if (result.skipReasons.fetch_error.examples.length < 5) {
@@ -500,18 +545,20 @@ export class GruenblogScraper extends BaseScraper {
           continue;
         }
 
-        const html = entry.result;
-        if (!html) {
+        const page = entry.result;
+        if (!page || !(await gone.answered(url, page.finalUrl))) {
           result.skipped++;
           continue;
         }
+        const { html } = page;
 
         try {
-          const content = this.#extractContent(html, url);
+          const content = extractGruenblogArticle(html);
 
           if (!forceUpdate) {
             const existing = await this.#articleExists(url);
             if (existing) {
+              if (existing.goneSince != null) await gone.clear(url);
               const contentHash = this.generateHash(content.text || '');
               if (existing.content_hash === contentHash) {
                 result.skipped++;
@@ -539,8 +586,10 @@ export class GruenblogScraper extends BaseScraper {
           } else {
             result.skipped++;
             const reason = processResult.reason;
-            if (reason && result.skipReasons[reason as keyof typeof result.skipReasons]) {
-              const skipReason = result.skipReasons[reason as keyof typeof result.skipReasons];
+            const skipReason = reason
+              ? result.skipReasons[reason as keyof typeof result.skipReasons]
+              : null;
+            if (skipReason) {
               skipReason.count++;
               if (skipReason.examples.length < 5) {
                 skipReason.examples.push(url);
@@ -552,6 +601,14 @@ export class GruenblogScraper extends BaseScraper {
           console.error(`[Gruenblog] Error processing ${url}: ${errorMessage}`);
           result.errors++;
         }
+      }
+
+      gone.settle(result, urlsToProcess.length);
+      await gone.flush(urlsToProcess.length);
+      Object.assign(result.skipReasons, gone.skipReasons);
+      for (const failure of gone.failures) {
+        console.error(`[Gruenblog] ${failure}`);
+        result.errors++;
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
@@ -565,7 +622,9 @@ export class GruenblogScraper extends BaseScraper {
     this.log(
       `COMPLETED: ${result.stored} new, ${result.updated} updated (${result.totalVectors} vectors)`
     );
-    this.log(`Skipped: ${result.skipped}, Errors: ${result.errors}`);
+    this.log(
+      `Skipped: ${result.skipped}, Errors: ${result.errors}, Dead links: ${result.deadLinks}`
+    );
     this.log(`Duration: ${result.duration}s`);
 
     if (result.skipped > 0) {
@@ -600,7 +659,10 @@ export class GruenblogScraper extends BaseScraper {
     error?: string;
   }> {
     try {
-      const stats = await getCollectionStats(this.qdrant.client!, this.config.collectionName);
+      const stats = await getCollectionStats(
+        this.qdrant.readClient(this.config.collectionName),
+        this.config.collectionName
+      );
       return {
         collection: this.config.collectionName,
         ...(stats.vectors_count !== undefined && { vectors_count: stats.vectors_count }),

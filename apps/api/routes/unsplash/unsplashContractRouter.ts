@@ -4,13 +4,12 @@
  * Covers:
  *   GET  /api/unsplash/search          — search photos
  *   POST /api/unsplash/track-download  — track a download (API compliance)
+ *   POST /api/unsplash/photos/:id/use  — a photo picked for a website (credit + download)
+ *   POST /api/unsplash/credits         — recorded credits of photos on websites
  *
- * Mount BEFORE the legacy unsplashRouter in routes.ts so ts-rest matches
- * its own routes first; unmatched paths (GET /stats, POST /clear-cache)
- * fall through to the legacy router.
- *
- * Authentication: routes are public — consistent with existing
- * publicReadLimiter-only mount in routes.ts.
+ * Authentication: requireAuth sits on the /api/unsplash prefix in routes.ts,
+ * mounted BEFORE this call — createExpressEndpoints registers handlers directly
+ * on `app`, so a guard added after it would never run for these routes.
  */
 
 import { unsplashContract } from '@gruenerator/contracts';
@@ -21,6 +20,7 @@ import {
   UnsplashApiError,
   UnsplashRateLimitError,
 } from '../../services/unsplash/UnsplashApiService.js';
+import { pickUnsplashPhoto, unsplashCredits } from '../../services/unsplash/unsplashPhotos.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -78,8 +78,8 @@ export const unsplashContractRouter = s.router(unsplashContract, {
           status: 429 as const,
           body: {
             error: 'Rate limit exceeded',
-            message: 'Unsplash API rate limit reached. Please try again later.',
-            retryAfter: 3600,
+            message: 'Das Unsplash-Kontingent ist für diese Stunde aufgebraucht.',
+            retryAfter: error.retryAfter,
           },
         };
       }
@@ -124,11 +124,50 @@ export const unsplashContractRouter = s.router(unsplashContract, {
       };
     }
   },
+
+  usePhoto: async ({ params }) => {
+    try {
+      const picked = await pickUnsplashPhoto(params.photoId);
+      if (!picked) {
+        return {
+          status: 404 as const,
+          body: { error: 'Not usable', message: 'Dieses Foto lässt sich nicht einbinden.' },
+        };
+      }
+      return { status: 200 as const, body: picked };
+    } catch (error) {
+      if (error instanceof UnsplashRateLimitError) {
+        return {
+          status: 429 as const,
+          body: {
+            error: 'Rate limit exceeded',
+            message: 'Das Unsplash-Kontingent ist für diese Stunde aufgebraucht.',
+            retryAfter: error.retryAfter,
+          },
+        };
+      }
+      if (error instanceof UnsplashApiError && error.statusCode === 404) {
+        return {
+          status: 404 as const,
+          body: { error: 'Not found', message: 'Dieses Foto gibt es bei Unsplash nicht mehr.' },
+        };
+      }
+      log.error('[unsplashContract.usePhoto] Error:', error);
+      return {
+        status: 500 as const,
+        body: { error: 'Internal server error', message: 'Das Foto ließ sich nicht übernehmen.' },
+      };
+    }
+  },
+
+  getCredits: async ({ body }) => ({
+    status: 200 as const,
+    body: { credits: await unsplashCredits(body.urls) },
+  }),
 });
 
 /**
  * Mount the Unsplash contract router onto an Express app.
- * Call from routes.ts BEFORE the legacy unsplashRouter.
  */
 export function mountUnsplashContractRouter(app: Application): void {
   createExpressEndpoints(unsplashContract, unsplashContractRouter, app, {

@@ -3,10 +3,12 @@
  *
  * Replaces the legacy Express router in userAgents.ts. Covers:
  *   - GET    /api/user-agents
+ *   - GET    /api/user-agents/mentionable
  *   - POST   /api/user-agents
  *   - GET    /api/user-agents/:identifier
  *   - PATCH  /api/user-agents/:identifier
  *   - DELETE /api/user-agents/:identifier
+ *   - POST   /api/user-agents/:identifier/convert  (→ Rezept oder Projekt, kopierend)
  *
  * requireAuth is applied at the /api/user-agents prefix in routes.ts. System
  * agents stay static (the registry); these rows merge in via
@@ -18,22 +20,27 @@ import { isUserSelectableTool } from '@gruenerator/shared/agents';
 import { sortByUsage } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
-import { getPostgresInstance } from '../../database/services/PostgresService.js';
+import { extractLocaleFromRequest } from '../../services/localization/index.js';
+import { isRecipeUsableForAgent } from '../../services/recipes/recipeMentionAccess.js';
+import { loadUserRoles } from '../../services/roles/userRoles.js';
 import { getUsageMap } from '../../services/usage/ItemUsageService.js';
+import { normalizeTextFormMention } from '../../services/user/textFormKind.js';
+import { convertUserAgent } from '../../services/userAgents/agentConversion.js';
 import { draftAgentSpec } from '../../services/userAgents/agentDraftService.js';
 import {
-  createUserAgent,
   deleteUserAgent,
   getUserAgent,
+  listMentionableUserAgents,
   listUserAgents,
   updateUserAgent,
-  type UserAgentInput,
   type UserAgentPatch,
 } from '../../services/userAgents/userAgentsRepository.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
+import { buildRecipeCatalog } from '../chat/agents/recipeCatalog.js';
+import { AGENT_CREATION_CLOSED } from '../chat/agents/userAgentTools.js';
 
 import type { Application } from 'express';
 
@@ -43,6 +50,64 @@ const log = createLogger('userAgentsContractRouter');
 function invalidTools(tools: readonly string[] | null | undefined): string[] {
   if (!tools) return [];
   return tools.filter((t) => !isUserSelectableTool(t));
+}
+
+/**
+ * Validates a `defaultRecipeMention`/`defaultRecipeId` the body wants to set.
+ * `null`/absent (clearing, or untouched) needs no check — only an actual value
+ * has to resolve in the caller's own catalog, the same test the mention menu
+ * itself uses (`isRecipeUsableForAgent`, Task 5).
+ *
+ * The two fields are checked INDEPENDENTLY, one `isRecipeUsableForAgent` call
+ * per present field, not a single combined call. `isRecipeUsableForAgent`
+ * itself has `recipeId`-wins precedence — a single call with both forwarded
+ * would silently skip the mention check whenever a `recipeId` is also present.
+ * Both are persisted regardless (`defaultRecipeId` wins over
+ * `defaultRecipeMention` only at chat time, in `resolveEffectiveRecipeMention`),
+ * so a later patch that clears `defaultRecipeId` would leave a never-validated
+ * `defaultRecipeMention` as the live pointer.
+ */
+async function validateDefaultRecipe(params: {
+  userId: string;
+  mention: string | null | undefined;
+  recipeId: string | null | undefined;
+  userLocale: string | null;
+}): Promise<string | null> {
+  if (!params.mention && !params.recipeId) return null;
+  const roles = await loadUserRoles(params.userId);
+
+  if (params.mention) {
+    const ok = await isRecipeUsableForAgent({
+      userId: params.userId,
+      mention: params.mention,
+      recipeId: null,
+      userLocale: params.userLocale,
+      roles,
+    });
+    if (!ok) return `„@${params.mention}" ist kein Rezept, das dir zur Verfügung steht.`;
+  }
+
+  if (params.recipeId) {
+    const ok = await isRecipeUsableForAgent({
+      userId: params.userId,
+      mention: null,
+      recipeId: params.recipeId,
+      userLocale: params.userLocale,
+      roles,
+    });
+    if (!ok) return `Rezept-ID ${params.recipeId} ist kein Rezept, das dir zur Verfügung steht.`;
+  }
+
+  return null;
+}
+
+/**
+ * Persist the NORMALIZED mention, not the typed one — `recipeMentionAccess.ts`'s
+ * docblock: a stored "@Presse" would miss the catalog row `resolveRecipeBody`
+ * looks up at chat time.
+ */
+function toStoredRecipeMention(mention: string | null | undefined): string | null {
+  return mention ? normalizeTextFormMention(mention) : null;
 }
 
 /**
@@ -80,126 +145,26 @@ export const userAgentsContractRouter = s.router(userAgentsContract, {
     }
   },
 
-  create: async (args) => {
-    try {
-      const userId = getAuthedUser(args.req).id;
-      const body = args.body;
-
-      if (body.identifier.startsWith('gruenerator-')) {
-        return {
-          status: 400 as const,
-          body: { success: false, message: 'Bezeichner darf nicht mit "gruenerator-" beginnen.' },
-        };
-      }
-
-      const bad = invalidTools(body.enabledTools);
-      if (bad.length > 0) {
-        return {
-          status: 400 as const,
-          body: { success: false, message: `Unbekannte Tools: ${bad.join(', ')}` },
-        };
-      }
-
-      const input: UserAgentInput = {
-        identifier: body.identifier,
-        title: body.title,
-        description: body.description,
-        systemRole: body.systemRole,
-        avatar: body.avatar,
-        backgroundColor: body.backgroundColor,
-        tags: body.tags,
-        model: body.model,
-        provider: body.provider,
-        params: body.params,
-        openingMessage: body.openingMessage,
-        openingQuestions: body.openingQuestions,
-        locale: body.locale,
-        author: body.author,
-        ...(body.iconKey != null ? { iconKey: body.iconKey } : {}),
-        ...(body.defaultModel != null ? { defaultModel: body.defaultModel } : {}),
-        ...(body.defaultNotebookIds != null ? { defaultNotebookIds: body.defaultNotebookIds } : {}),
-        ...(body.plugins != null ? { plugins: body.plugins } : {}),
-        ...(body.enabledTools != null ? { enabledTools: body.enabledTools } : {}),
-        ...(body.skillMentions != null ? { skillMentions: body.skillMentions } : {}),
-        ...(body.fewShotExamples != null
-          ? { fewShotExamples: toFewShot(body.fewShotExamples) }
-          : {}),
-        ...(body.inlineSourceLinks != null ? { inlineSourceLinks: body.inlineSourceLinks } : {}),
-      };
-
-      const agent = await createUserAgent(userId, input);
-      return { status: 201 as const, body: { success: true, agent } };
-    } catch (error) {
-      const err = error as Error;
-      log.error('[userAgentsContract.create] Error:', err);
-      if (err.message.includes('unique')) {
-        return {
-          status: 409 as const,
-          body: {
-            success: false,
-            message: 'Es existiert bereits eine Agent*in mit diesem Bezeichner.',
-          },
-        };
-      }
-      return { status: 500 as const, body: { success: false, message: toUserFacingMessage(err) } };
-    }
-  },
+  // Neue Agents sind geschlossen (wie Chat-Werkzeug und MCP): ausgelieferte
+  // App-Versionen bekommen die Absage, die Aufgaben-Editoren brauchen keinen
+  // Agent mehr (#5939).
+  create: async () => ({
+    status: 410 as const,
+    body: { success: false, message: AGENT_CREATION_CLOSED },
+  }),
 
   draft: async (args) => {
     try {
-      const userId = getAuthedUser(args.req).id;
-      const { threadId, description } = args.body;
-
-      // Guided-assistant path: a one-shot freeform brief. No thread to load —
-      // wrap it as a single user message and synthesize directly.
-      if (description) {
-        const spec = await draftAgentSpec([{ role: 'user', content: description }]);
-        return { status: 200 as const, body: { success: true, spec } };
-      }
-
-      // Conversational path: load the (ownership-checked) thread messages.
-      if (!threadId) {
-        return {
-          status: 400 as const,
-          body: { success: false, message: 'Noch keine Unterhaltung zum Auswerten vorhanden.' },
-        };
-      }
-      const postgres = getPostgresInstance();
-      await postgres.ensureInitialized();
-
-      const threads = await postgres.query<{ user_id: string }>(
-        `SELECT user_id FROM chat_threads WHERE id = $1 LIMIT 1`,
-        [threadId]
+      const user = getAuthedUser(args.req);
+      const recipes = await buildRecipeCatalog({
+        userId: user.id,
+        userLocale: user.locale ?? extractLocaleFromRequest(args.req),
+        roles: await loadUserRoles(user.id),
+      });
+      const spec = await draftAgentSpec(
+        [{ role: 'user', content: args.body.description }],
+        recipes
       );
-      if (threads.length === 0) {
-        return {
-          status: 404 as const,
-          body: { success: false, message: 'Thread nicht gefunden.' },
-        };
-      }
-      if (threads[0].user_id !== userId) {
-        return { status: 403 as const, body: { success: false, message: 'Keine Berechtigung.' } };
-      }
-
-      const rows = await postgres.query<{ role: string; content: unknown }>(
-        `SELECT role, content FROM chat_messages
-         WHERE thread_id = $1 AND role IN ('user', 'assistant')
-         ORDER BY created_at ASC
-         LIMIT 60`,
-        [threadId]
-      );
-      const messages = rows
-        .map((r) => ({ role: r.role, content: String(r.content ?? '').trim() }))
-        .filter((m) => m.content.length > 0);
-
-      if (messages.length === 0) {
-        return {
-          status: 400 as const,
-          body: { success: false, message: 'Noch keine Unterhaltung zum Auswerten vorhanden.' },
-        };
-      }
-
-      const spec = await draftAgentSpec(messages);
       return { status: 200 as const, body: { success: true, spec } };
     } catch (error) {
       const err = error as Error;
@@ -208,6 +173,18 @@ export const userAgentsContractRouter = s.router(userAgentsContract, {
         status: 500 as const,
         body: { success: false, message: 'Entwurf konnte nicht erstellt werden.' },
       };
+    }
+  },
+
+  listMentionable: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const agents = await listMentionableUserAgents(userId);
+      return { status: 200 as const, body: { success: true, agents } };
+    } catch (error) {
+      const err = error as Error;
+      log.error('[userAgentsContract.listMentionable] Error:', err);
+      return { status: 500 as const, body: { success: false, message: toUserFacingMessage(err) } };
     }
   },
 
@@ -231,7 +208,8 @@ export const userAgentsContractRouter = s.router(userAgentsContract, {
 
   update: async (args) => {
     try {
-      const userId = getAuthedUser(args.req).id;
+      const user = getAuthedUser(args.req);
+      const userId = user.id;
       const b = args.body;
 
       const bad = invalidTools(b.enabledTools);
@@ -240,6 +218,16 @@ export const userAgentsContractRouter = s.router(userAgentsContract, {
           status: 400 as const,
           body: { success: false, message: `Unbekannte Tools: ${bad.join(', ')}` },
         };
+      }
+
+      const recipeError = await validateDefaultRecipe({
+        userId,
+        mention: b.defaultRecipeMention,
+        recipeId: b.defaultRecipeId,
+        userLocale: user.locale ?? extractLocaleFromRequest(args.req),
+      });
+      if (recipeError) {
+        return { status: 400 as const, body: { success: false, message: recipeError } };
       }
 
       // Build the patch field-by-field: only keys present on the body mutate a
@@ -265,9 +253,11 @@ export const userAgentsContractRouter = s.router(userAgentsContract, {
       if (b.defaultNotebookIds != null) patch.defaultNotebookIds = b.defaultNotebookIds;
       if (b.plugins != null) patch.plugins = b.plugins;
       if (b.enabledTools != null) patch.enabledTools = b.enabledTools;
-      if (b.skillMentions != null) patch.skillMentions = b.skillMentions;
       if (b.fewShotExamples != null) patch.fewShotExamples = toFewShot(b.fewShotExamples);
       if (b.inlineSourceLinks != null) patch.inlineSourceLinks = b.inlineSourceLinks;
+      if (b.defaultRecipeMention !== undefined)
+        patch.defaultRecipeMention = toStoredRecipeMention(b.defaultRecipeMention);
+      if (b.defaultRecipeId !== undefined) patch.defaultRecipeId = b.defaultRecipeId;
 
       const agent = await updateUserAgent(userId, args.params.identifier, patch);
       if (!agent) {
@@ -298,6 +288,28 @@ export const userAgentsContractRouter = s.router(userAgentsContract, {
     } catch (error) {
       const err = error as Error;
       log.error('[userAgentsContract.remove] Error:', err);
+      return { status: 500 as const, body: { success: false, message: toUserFacingMessage(err) } };
+    }
+  },
+
+  convert: async (args) => {
+    try {
+      const user = getAuthedUser(args.req);
+      const outcome = await convertUserAgent({
+        userId: user.id,
+        sharerName: user.display_name || 'Jemand',
+        handle: args.params.identifier,
+        target: args.body.target,
+        dryRun: args.body.dryRun === true,
+        fresh: args.body.fresh === true,
+      });
+      if (!outcome.ok) {
+        return { status: outcome.status, body: { success: false, message: outcome.message } };
+      }
+      return { status: 200 as const, body: outcome.response };
+    } catch (error) {
+      const err = error as Error;
+      log.error('[userAgentsContract.convert] Error:', err);
       return { status: 500 as const, body: { success: false, message: toUserFacingMessage(err) } };
     }
   },

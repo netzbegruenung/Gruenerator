@@ -10,35 +10,49 @@
  * Used by: Zitat Pure, Info
  */
 
-import { HiPhotograph } from 'react-icons/hi';
+import { type BrandPack, contrastRatio, parseColor } from '@ggraphic/core';
+import {
+  carryInstanceState,
+  makeSectionDefiner,
+  injectFeatureProps,
+  getPlaceholder,
+  createShareSection,
+  type CanvasFeatures,
+  type CanvasDimensions,
+  type IconState,
+  type FullCanvasConfig,
+  type LayoutResult,
+  type CanvasElementConfig,
+  type AdditionalText,
+} from '@ggraphic/editor/config';
+import {
+  zoomBackground,
+  straightenResetFor,
+  type StockImageAttribution,
+  type AssetInstance,
+  type ChartInstance,
+  type CircleBadgeInstance,
+  type FrameClipType,
+  type FrameInstance,
+  type IllustrationInstance,
+  type PillBadgeInstance,
+  type ShapeInstance,
+  type ShapeType,
+  type ElementPlacement,
+  type UserImageInstance,
+} from '@ggraphic/editor/elements';
 import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi';
 
-import {
-  AssetsSection,
-  BackgroundSection,
-  CombinedTextSection,
-  FrameSettingsSection,
-} from '../../sidebar/sections';
+import { AssetsSection, CombinedTextSection, FrameSettingsSection } from '../../sidebar/sections';
 import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from '../commonSections';
-import { injectFeatureProps } from '../featureInjector';
-import { getPlaceholder } from '../placeholders';
-import { createShareSection } from '../shareSection';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from '../photoAlt';
 
-import { createBaseActions } from './actionFactories';
-import { makeSectionDefiner } from './defineSection';
+import { createBaseActions } from './baseActions';
+import { type BoardListState } from './boardListState';
 
-import type { CanvasFeatures, CanvasDimensions, IconState } from './baseTypes';
-import type { BackgroundColorOption } from '../../sidebar/types';
 import type { BalkenInstance, BalkenMode } from '../../utils/balkenUtils';
-import type { AssetInstance } from '../../utils/canvasAssets';
-import type { CircleBadgeInstance } from '../../utils/circleBadgeUtils';
-import type { ChartInstance } from '../../utils/chartUtils';
-import type { FrameClipType, FrameInstance } from '../../utils/frameUtils';
-import type { IllustrationInstance } from '../../utils/illustrations/types';
-import type { PillBadgeInstance } from '../../utils/pillBadgeUtils';
-import type { ShapeInstance, ShapeType } from '../../utils/shapes';
-import type { UserImageInstance } from '../../utils/userImageUtils';
-import type { FullCanvasConfig, LayoutResult, CanvasElementConfig, AdditionalText } from '../types';
+import type { BackgroundColorOption } from '@ggraphic/editor/internal/sidebar/types';
+import type { StickerRef } from '@gruenerator/contracts';
 
 // ============================================================================
 // STATE TYPE
@@ -51,11 +65,22 @@ import type { FullCanvasConfig, LayoutResult, CanvasElementConfig, AdditionalTex
  * index signature is required by the runtime element renderer for
  * dynamic state-key access (e.g. `state[opacityStateKey]`).
  */
-export interface ColorTwoTextStateBase {
+export interface ColorTwoTextStateBase extends BoardListState {
   [key: string]: unknown;
 
   // Color background
   backgroundColor: string;
+
+  // Photo background. Optional throughout: these templates start on colour and
+  // most stay there. A set `currentImageSrc` covers the colour plane whole.
+  currentImageSrc?: string;
+  /** Alt text of the photo (`photoAlt.ts`); blank = decoration. */
+  currentImageAlt?: string;
+  backgroundImageFile?: File | Blob | null;
+  imageOffset?: { x: number; y: number };
+  imageScale?: number;
+  backgroundImageOpacity?: number;
+  imageAttribution?: StockImageAttribution | null;
 
   // Text styling
   customPrimaryFontSize: number | null;
@@ -64,6 +89,8 @@ export interface ColorTwoTextStateBase {
   secondaryOpacity?: number;
   primaryColor?: string;
   secondaryColor?: string;
+  primaryPosition?: { x: number; y: number } | null;
+  secondaryPosition?: { x: number; y: number } | null;
 
   // Base state
   assetInstances: AssetInstance[];
@@ -79,6 +106,9 @@ export interface ColorTwoTextStateBase {
   frameInstances: FrameInstance[];
   userImageInstances: UserImageInstance[];
   chartInstances: ChartInstance[];
+
+  /** z-order of the collections above; carried by `carryInstanceState`. */
+  layerOrder: string[];
 }
 
 /**
@@ -103,16 +133,22 @@ export interface ColorTwoTextActions {
   // Color background
   setBackgroundColor: (color: string) => void;
 
+  // Photo background
+  setCurrentImageSrc: (file: File | null, objectUrl?: string) => void;
+  setImageScale: (scale: number) => void;
+  setImageAttribution: (attribution: StockImageAttribution | null) => void;
+
   // Base actions
-  addAsset: (assetId: string) => void;
+  addAsset: (assetId: string, options?: ElementPlacement) => void;
+  addStickerAsset: (ref: StickerRef, options?: ElementPlacement) => void;
   updateAsset: (id: string, partial: Partial<AssetInstance>) => void;
   removeAsset: (id: string) => void;
-  toggleIcon: (id: string, selected: boolean) => void;
+  toggleIcon: (id: string, selected: boolean, options?: ElementPlacement) => void;
   updateIcon: (id: string, partial: Partial<IconState>) => void;
-  addShape: (type: ShapeType) => void;
+  addShape: (type: ShapeType, color?: string, options?: ElementPlacement) => void;
   updateShape: (id: string, partial: Partial<ShapeInstance>) => void;
   removeShape: (id: string) => void;
-  addIllustration: (id: string) => void;
+  addIllustration: (id: string, options?: ElementPlacement) => void;
   updateIllustration: (id: string, partial: Partial<IllustrationInstance>) => void;
   removeIllustration: (id: string) => void;
   addHeader: () => void;
@@ -125,10 +161,10 @@ export interface ColorTwoTextActions {
   addCircleBadge: (preset?: string) => void;
   updateCircleBadge: (id: string, partial: Partial<CircleBadgeInstance>) => void;
   removeCircleBadge: (id: string) => void;
-  addBalken: (mode: BalkenMode) => void;
+  addBalken: (mode: BalkenMode, options?: ElementPlacement) => void;
   updateBalken: (id: string, partial: Partial<BalkenInstance>) => void;
   removeBalken: (id: string) => void;
-  addFrame: (clipType: FrameClipType) => void;
+  addFrame: (clipType: FrameClipType, options?: ElementPlacement) => void;
   updateFrame: (id: string, partial: Partial<FrameInstance>) => void;
   removeFrame: (id: string) => void;
   setFrameImage: (id: string, file: File, objectUrl: string) => void;
@@ -172,6 +208,13 @@ export interface ColorTwoTextOptions<
   /** Map background color to text color */
   textColorMap: Record<string, string>;
 
+  /**
+   * Optional: opacity of the dark scrim drawn over a chosen photo. Defaults to
+   * the same 0.5 the DE quote uses. Only ever visible with a photo — see the
+   * `gradient-overlay` element.
+   */
+  photoGradientOpacity?: number;
+
   /** Optional: Custom elements to add to the canvas */
   elements?: CanvasElementConfig<ColorTwoTextState<TPrimary | TSecondary>>[];
 
@@ -184,9 +227,6 @@ export interface ColorTwoTextOptions<
   /** Optional: Function to get text for sharing */
   getCanvasText?: (state: ColorTwoTextState<TPrimary | TSecondary>) => string;
 
-  /** Optional: Background image that changes with color */
-  backgroundImageMap?: Record<string, string>;
-
   /**
    * Optional: template-specific state keys that must survive
    * createInitialState (e.g. zitat-pure's `namePosition`). Without this the
@@ -194,11 +234,36 @@ export interface ColorTwoTextOptions<
    * card renders and remote-sync re-seeds lose them.
    */
   passthroughStateKeys?: string[];
+
+  /**
+   * Optional: the brand pack of the page (`FullCanvasConfig.brand`). Text,
+   * badges, frames, shapes and charts the user adds start in its fonts and
+   * colours; absent, in the active brand's.
+   */
+  brand?: BrandPack;
 }
 
 // ============================================================================
 // FACTORY FUNCTION
 // ============================================================================
+
+/**
+ * Copies the text-styling keys `createTextElement` wires into every
+ * primary/secondary text (colour, opacity, dragged position) out of the seed
+ * props. Absent keys are omitted rather than carried as an explicit
+ * `undefined`, so the optional state fields stay unset.
+ */
+function carryTextStyling(props: Record<string, unknown>): Record<string, unknown> {
+  const keys = [
+    'primaryColor',
+    'secondaryColor',
+    'primaryOpacity',
+    'secondaryOpacity',
+    'primaryPosition',
+    'secondaryPosition',
+  ];
+  return Object.fromEntries(keys.filter((k) => props[k] != null).map((k) => [k, props[k]]));
+}
 
 export function createColorTwoTextCanvas<
   const TPrimary extends string,
@@ -216,40 +281,92 @@ export function createColorTwoTextCanvas<
     backgroundColors,
     defaultBackgroundColor,
     textColorMap,
+    photoGradientOpacity = 0.5,
     elements = [],
     features = { icons: true, shapes: true, illustrations: true },
     maxPages = 10,
     getCanvasText,
-    backgroundImageMap,
     passthroughStateKeys = [],
+    brand,
   } = options;
 
-  // Build base elements
-  const baseElements: CanvasElementConfig<State>[] = [];
+  // A palette colour has its font colour; a freely picked one gets whichever of
+  // the template's font colours (or white) reads best on it.
+  const fontColorOn = (background: string): string => {
+    const mapped = textColorMap[background];
+    if (mapped) return mapped;
+    const candidates = [...new Set([...Object.values(textColorMap), '#FFFFFF'])];
+    if (!parseColor(background)) return candidates[0]!;
+    // An unreadable candidate counts as white, as before.
+    const contrastOn = (c: string) =>
+      contrastRatio(background, c) ?? contrastRatio(background, '#FFFFFF') ?? 1;
+    return candidates.reduce((best, c) => (contrastOn(c) > contrastOn(best) ? c : best));
+  };
 
-  // Add background element - either image mapped or solid color
-  if (backgroundImageMap) {
-    baseElements.push({
-      id: 'background-image',
-      type: 'image',
-      x: 0,
-      y: 0,
-      width: canvas.width,
-      height: canvas.height,
-      src: (state) =>
-        backgroundImageMap[state.backgroundColor] || Object.values(backgroundImageMap)[0],
-    });
-  } else {
-    baseElements.push({
+  // The background stack, bottom to top: the solid colour plane, the optional
+  // photo over it, and a scrim that appears with the photo.
+  //
+  // A click on the colour plane selects it (the context bar then shows its
+  // swatches); clicking the grey work area around the artboard deselects.
+  //
+  // The photo needs no mode flag to hide the colour: `CanvasImage` returns null
+  // while `currentImageSrc` is empty, and `coverFit` fills the frame once it is
+  // set. All three carry explicit negative orders so a template's own elements
+  // (which start at 1) stay above them.
+  const baseElements: CanvasElementConfig<State>[] = [
+    {
       id: 'background',
       type: 'background',
+      order: -2,
       x: 0,
       y: 0,
       width: canvas.width,
       height: canvas.height,
       colorKey: 'backgroundColor',
-    });
-  }
+    },
+    {
+      id: 'background-image',
+      type: 'image',
+      order: -1,
+      x: 0,
+      y: 0,
+      width: canvas.width,
+      height: canvas.height,
+      srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
+      offsetKey: 'imageOffset',
+      scaleKey: 'imageScale',
+      draggable: true,
+      opacityStateKey: 'backgroundImageOpacity',
+      coverFit: true,
+    },
+    {
+      // Contrast scrim. These templates derive their font colour from the
+      // background colour and land on dark text for the light options
+      // (zitat-pure puts #005437 on Hellgrün) — over a photograph that is
+      // unreadable. `calculateLayout` below forces white while a photo is set;
+      // this gradient is the other half of that pair, and like the font switch
+      // it comes and goes with the photo.
+      id: 'gradient-overlay',
+      type: 'rect',
+      order: -0.5,
+      x: 0,
+      y: 0,
+      width: canvas.width,
+      height: canvas.height,
+      fill: `rgba(0, 0, 0, ${photoGradientOpacity})`,
+      fillLinearGradientStartPoint: { x: 0, y: 0 },
+      fillLinearGradientEndPoint: { x: 0, y: canvas.height },
+      fillLinearGradientColorStops: [
+        0,
+        'rgba(0, 0, 0, 0)',
+        1,
+        `rgba(0, 0, 0, ${photoGradientOpacity})`,
+      ],
+      listening: false,
+      visible: (state: State) => !!state.currentImageSrc,
+    },
+  ];
 
   // Default getCanvasText if not provided
   const defaultGetCanvasText = (state: State) => {
@@ -264,6 +381,7 @@ export function createColorTwoTextCanvas<
     id,
     canvas,
     features,
+    ...(brand ? { brand } : {}),
 
     multiPage: {
       enabled: true,
@@ -279,12 +397,6 @@ export function createColorTwoTextCanvas<
 
     tabs: [
       {
-        id: 'background',
-        icon: HiPhotograph,
-        label: 'Hintergrund',
-        ariaLabel: 'Hintergrundfarbe wählen',
-      },
-      {
         id: 'text',
         icon: PiTextAa,
         label: 'Text',
@@ -294,7 +406,7 @@ export function createColorTwoTextCanvas<
         id: 'assets',
         icon: PiSquaresFourFill,
         label: 'Elemente',
-        ariaLabel: 'Dekorative Elemente',
+        ariaLabel: 'Elemente hinzufügen',
       },
       {
         id: 'frame-settings',
@@ -307,26 +419,31 @@ export function createColorTwoTextCanvas<
       chatTab,
     ],
 
-    // 'background' tab kept registered but hidden — opened via getAutoSwitchTab when
-    // the canvas background is clicked.
-    getVisibleTabs: () => ['text', 'assets', 'tools', 'uploads', 'chat', 'share'],
+    // 'share' is not in `tabs`, so listing it here filtered to nothing.
+    getVisibleTabs: () => ['text', 'assets', 'tools', 'uploads', 'chat'],
 
     getAutoSwitchTab: (selectedElement) => {
-      if (selectedElement === 'background') return 'background';
+      if (selectedElement?.startsWith('balken-')) return 'settings';
       if (selectedElement?.startsWith('chart-')) return 'chart-settings';
       if (selectedElement?.startsWith('frame-')) return 'frame-settings';
       return null;
     },
 
+    background: (state, actions) => ({
+      colors: backgroundColors,
+      currentColor: state.backgroundColor,
+      onColorChange: actions.setBackgroundColor,
+      currentImageSrc: state.currentImageSrc || undefined,
+      imageAttribution: state.imageAttribution ?? null,
+      onImageChange: (file, url, attribution) => {
+        actions.setCurrentImageSrc(file, url);
+        if (attribution !== undefined) actions.setImageAttribution(attribution);
+      },
+      scale: state.imageScale ?? 1,
+      onScaleChange: actions.setImageScale,
+    }),
+
     sections: {
-      background: section({
-        component: BackgroundSection,
-        propsFactory: (state, actions) => ({
-          currentColor: state.backgroundColor,
-          colors: backgroundColors,
-          onColorChange: actions.setBackgroundColor,
-        }),
-      }),
       text: section({
         component: CombinedTextSection,
         propsFactory: (state, actions) => ({
@@ -342,6 +459,7 @@ export function createColorTwoTextCanvas<
         propsFactory: (state, actions, context) => ({
           assetInstances: state.assetInstances,
           onAddAsset: actions.addAsset,
+          onAddStickerAsset: actions.addStickerAsset,
           onUpdateAsset: actions.updateAsset,
           onRemoveAsset: actions.removeAsset,
           ...injectFeatureProps(state, actions, context),
@@ -373,8 +491,11 @@ export function createColorTwoTextCanvas<
 
     calculateLayout: (state) => {
       const baseLayout = calculateLayout(state);
-      // Inject font color from textColorMap into layout meta
-      const fontColor = textColorMap[state.backgroundColor] || Object.values(textColorMap)[0];
+      // Font colour follows the background colour — EXCEPT over a photo, where
+      // the derived colour is meaningless and often dark (zitat-pure derives
+      // #005437 from Hellgrün). White plus the gradient scrim is the only pair
+      // that holds against an arbitrary photograph.
+      const fontColor = state.currentImageSrc ? '#FFFFFF' : fontColorOn(state.backgroundColor);
       return {
         ...baseLayout,
         _meta: {
@@ -401,31 +522,53 @@ export function createColorTwoTextCanvas<
         // Background color
         backgroundColor: (props.backgroundColor as string) || defaultBackgroundColor,
 
+        // Photo background. Carried, never hard-reset: card renders and
+        // remote-sync re-seeds run through here, and this whitelist drops
+        // whatever it does not name.
+        currentImageSrc: (props.currentImageSrc as string) || '',
+        ...carryPhotoAlt(props),
+        imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
+        imageScale: (props.imageScale as number | undefined) ?? 1,
+        backgroundImageOpacity: (props.backgroundImageOpacity as number | undefined) ?? 1,
+        imageAttribution:
+          (props.imageAttribution as StockImageAttribution | null | undefined) ?? null,
+
+        // Toolbar-written text styling. Rides along for the same reason as
+        // the font sizes above: card renders and remote-sync re-seeds run
+        // through here, and a key that is neither carried nor listed in
+        // `passthroughStateKeys` is dropped — the colour/opacity slider then
+        // applied live and forgot the change on the next render.
+        ...carryTextStyling(props),
+
         // Base state
-        assetInstances: [],
         isDesktop: typeof window !== 'undefined' && window.innerWidth >= 900,
-        selectedIcons: [],
-        iconStates: {},
-        shapeInstances: [],
-        illustrationInstances: [],
-        additionalTexts: [],
-        pillBadgeInstances: [],
-        circleBadgeInstances: [],
-        balkenInstances: [],
-        frameInstances: [],
-        chartInstances: [],
-        userImageInstances: [],
+
+        // Everything the user added to the canvas. These were hard-set to `[]`
+        // here, so a chat edit — which re-seeds through this function with the
+        // full previous state — erased added icons, shapes and texts.
+        ...carryInstanceState(props),
 
         ...Object.fromEntries(
           passthroughStateKeys.filter((k) => k in props).map((k) => [k, props[k]])
         ),
       }) as State,
 
-    createActions: (getState, setState, saveToHistory, debouncedSaveToHistory, callbacks) => {
+    createActions: (
+      getState,
+      setState,
+      saveToHistory,
+      debouncedSaveToHistory,
+      callbacks,
+      history
+    ) => {
       // Get font color for additional text actions
+      // Same rule as calculateLayout: a text the user adds over a photo has to
+      // be white, or it inherits the dark colour derived from the (invisible)
+      // background colour.
       const getFontColor = () => {
         const state = getState();
-        return textColorMap[state.backgroundColor] || Object.values(textColorMap)[0];
+        if (state.currentImageSrc) return '#FFFFFF';
+        return fontColorOn(state.backgroundColor);
       };
 
       const baseActions = createBaseActions(
@@ -435,7 +578,10 @@ export function createColorTwoTextCanvas<
         debouncedSaveToHistory,
         canvas.width,
         canvas.height,
-        getFontColor()
+        getFontColor(),
+        brand,
+        1,
+        history
       );
 
       // Callback keys for external sync
@@ -471,6 +617,22 @@ export function createColorTwoTextCanvas<
         setBackgroundColor: (color: string) => {
           setState({ backgroundColor: color } as Partial<State>);
           saveToHistory(getState());
+        },
+
+        // Photo background
+        setCurrentImageSrc: (file: File | null, objectUrl?: string) => {
+          setState({
+            currentImageSrc: objectUrl || '',
+            backgroundImageFile: file,
+            ...straightenResetFor(getState()),
+          } as Partial<State>);
+          saveToHistory(getState());
+        },
+        setImageScale: (scale: number) => {
+          setState(zoomBackground(getState(), scale, canvas) as Partial<State>);
+        },
+        setImageAttribution: (attribution: StockImageAttribution | null) => {
+          setState({ imageAttribution: attribution } as Partial<State>);
         },
       };
     },

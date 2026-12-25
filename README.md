@@ -7,13 +7,13 @@
 
 [![Node.js](https://img.shields.io/badge/Node.js-22+-339933?style=flat-square&logo=node.js&logoColor=white)](https://nodejs.org/)
 [![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
-[![Expo](https://img.shields.io/badge/Expo-57-000020?style=flat-square&logo=expo&logoColor=white)](https://expo.dev/)
+[![Expo](https://img.shields.io/badge/Expo-58-000020?style=flat-square&logo=expo&logoColor=white)](https://expo.dev/)
 [![PostgreSQL](https://img.shields.io/badge/PostgreSQL-15+-336791?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
 [![Mistral AI](https://img.shields.io/badge/Mistral-AI-FF7000?style=flat-square&logo=mistral&logoColor=white)](https://mistral.ai/)
-[![License](https://img.shields.io/badge/license-Proprietary-blue?style=flat-square)](LICENSE.md)
-[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](CONTRIBUTING.md)
+[![License](https://img.shields.io/badge/license-AGPL--3.0-blue?style=flat-square)](LICENSE)
+[![PRs Welcome](https://img.shields.io/badge/PRs-welcome-brightgreen?style=flat-square)](.github/CONTRIBUTING.md)
 
-[Live Demo](https://gruenerator.de) · [Documentation](https://doku.gruenerator.eu/) · [Report Bug](https://github.com/netzbegruenung/Gruenerator/issues) · [Request Feature](https://github.com/netzbegruenung/Gruenerator/issues)
+[Live Demo](https://gruenerator.eu) · [Documentation](https://doku.gruenerator.eu/) · [Report Bug](https://github.com/netzbegruenung/Gruenerator/issues) · [Request Feature](https://github.com/netzbegruenung/Gruenerator/issues)
 
 </div>
 
@@ -50,12 +50,12 @@ Political organizations need to create compelling, consistent content across mul
 
 Grünerator is built on **100% European infrastructure** with a commitment to digital sovereignty:
 
-| Principle                 | Implementation                                                                               |
-| ------------------------- | -------------------------------------------------------------------------------------------- |
-| **100% EU Hosting**       | All servers located exclusively in the European Union                                        |
-| **European AI Providers** | Mistral AI (France), verdigado & Regolo (EU-hosted open models), Black Forest Labs (Germany) |
-| **Self-hosted AI**        | Green-powered inference hosted by netzbegrünung e.V. and EU partners                         |
-| **75% EU Target**         | Minimum 75% of spending with European companies                                              |
+| Principle                 | Implementation                                                                                                                                                                   |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **100% EU Hosting**       | All servers located exclusively in the European Union                                                                                                                            |
+| **European AI Providers** | Mistral AI (France), Cortecs & Melious (EU-hosted open models), GreenPT (Netherlands, processing in France), Black Forest Labs (Germany), KugelAudio (Germany, speech synthesis) |
+| **Self-hosted AI**        | Infrastructure hosted by verdigado eG and EU partners                                                                                                                            |
+| **75% EU Target**         | Minimum 75% of spending with European companies                                                                                                                                  |
 
 ### Key Features
 
@@ -77,7 +77,7 @@ Grünerator is built on **100% European infrastructure** with a commitment to di
 <p>
   <img src="https://img.shields.io/badge/React-19-61DAFB?style=for-the-badge&logo=react&logoColor=black" alt="React"/>
   <img src="https://img.shields.io/badge/Vite-8-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite"/>
-  <img src="https://img.shields.io/badge/Expo-57-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo"/>
+  <img src="https://img.shields.io/badge/Expo-58-000020?style=for-the-badge&logo=expo&logoColor=white" alt="Expo"/>
   <img src="https://img.shields.io/badge/Tauri-2-FFC131?style=for-the-badge&logo=tauri&logoColor=black" alt="Tauri"/>
   <img src="https://img.shields.io/badge/Node.js-22+-339933?style=for-the-badge&logo=node.js&logoColor=white" alt="Node.js"/>
   <img src="https://img.shields.io/badge/Express-5-000000?style=for-the-badge&logo=express&logoColor=white" alt="Express"/>
@@ -146,7 +146,6 @@ Professional subtitle generation for videos:
 - **User-managed MCP connectors** — connect third-party MCP servers to the chat, with OAuth support
 - **System search sources** — Deutsche Bahn, weather, and news available as chat tools
 - **Grüne Wolke** — Nextcloud integration for file storage and sharing
-- **WordPress Plugin** — candidate sites for Green party WordPress installations
 
 ### Additional Features
 
@@ -167,16 +166,16 @@ Professional subtitle generation for videos:
 ```
 ┌────────────────────────── CLIENTS ───────────────────────────┐
 │  Web (React 19 + Vite)         │  Mobile (Expo / RN)         │
-│  Desktop (Tauri 2)             │  WordPress Plugin           │
+│  Desktop (Tauri 2)             │                             │
 └───────────────────────────┬──────────────────────────────────┘
                             │ REST API (ts-rest) + SSE
 ┌───────────────────────────▼──────────────────────────────────┐
 │                         BACKEND                              │
 │  ┌──────────────┐  ┌──────────────┐  ┌────────────────────┐  │
-│  │  Express 5   │  │   Cluster    │  │   AI Worker Pool   │  │
-│  │   Server     │──│   Workers    │──│ Mistral │ LiteLLM  │  │
-│  └──────────────┘  └──────────────┘  │ Regolo  │ BFL Flux │  │
-│                                      └────────────────────┘  │
+│  │  Express 5   │  │   Cluster    │  │    AI (in-process) │  │
+│  │   Server     │──│   Workers    │──│ Mistral │ GreenPT  │  │
+│  │              │  │              │  │ Melious │ Cortecs  │  │
+│  └──────────────┘  └──────────────┘  └────────────────────┘  │
 │  ┌──────────────┐  ┌──────────────┐  ┌────────────────────┐  │
 │  │  ChatGraph   │  │  Keycloak    │  │    PostgreSQL      │  │
 │  │  Agent Loop  │  │  OIDC SSO    │  │    Database        │  │
@@ -193,9 +192,11 @@ Professional subtitle generation for videos:
 └──────────────────┘
 ```
 
+`litellm` (Verdigado) is a retired alias rather than a backend: stored configs still naming it are read tolerantly and transparently remapped to Cortecs (`apps/api/services/ai/litellmRetired.ts`), so `LITELLM_API_KEY` remains an accepted, optional variable.
+
 ### Key Patterns
 
-- **Cluster-based Workers** — Express servers scaled across CPU cores, AI calls via a dedicated worker pool
+- **Cluster Mode + In-Process AI** — Express 5 runs in Node cluster mode across CPU cores; AI calls execute in-process through `services/ai/generate.ts` (no separate worker pool)
 - **Agentic Chat Pipeline** — ChatGraph (classify → search → respond) with a tool-executing agent loop
 - **RAG Pipeline** — Qdrant vector search with cross-collection dedup and reranking
 - **Typed API Contracts** — ts-rest contracts + Zod schemas in `packages/contracts` as the single source of truth
@@ -206,18 +207,18 @@ Professional subtitle generation for videos:
 
 ## Monorepo Structure
 
-This is a **pnpm + Turborepo** monorepo: 6 apps, 16 packages, and 5 services.
+This is a **pnpm + Turborepo** monorepo: 6 apps, 16 packages, and 7 services.
 
 ### Apps
 
-| Workspace          | Description                          |
-| ------------------ | ------------------------------------ |
-| `apps/web`         | React 19 + Vite frontend             |
-| `apps/api`         | Express 5 backend + ChatGraph agents |
-| `apps/mobile`      | Expo / React Native mobile app       |
-| `apps/desktop`     | Tauri 2 desktop wrapper              |
-| `apps/gruen-o-mat` | Political compass tool               |
-| `apps/wordpress`   | WordPress plugin for candidate sites |
+| Workspace            | Description                               |
+| -------------------- | ----------------------------------------- |
+| `apps/web`           | React 19 + Vite frontend                  |
+| `apps/api`           | Express 5 backend + ChatGraph agents      |
+| `apps/mobile`        | Expo / React Native mobile app            |
+| `apps/desktop`       | Tauri 2 desktop wrapper                   |
+| `apps/gruen-o-mat`   | Political compass tool                    |
+| `apps/ggraphic-demo` | Neutral host page for the ggraphic editor |
 
 ### Packages
 
@@ -242,12 +243,15 @@ This is a **pnpm + Turborepo** monorepo: 6 apps, 16 packages, and 5 services.
 
 ### Services
 
-| Workspace             | Description                                         |
-| --------------------- | --------------------------------------------------- |
-| `services/hocuspocus` | Real-time collaboration server (Yjs)                |
-| `services/nlp`        | Python NLP enrichment for notebook content          |
-| `services/nango`      | Self-hosted OAuth broker for third-party connectors |
-| `services/iconify`    | Self-hosted icon API                                |
+| Workspace                | Description                                                    |
+| ------------------------ | -------------------------------------------------------------- |
+| `services/hocuspocus`    | Real-time collaboration server (Yjs)                           |
+| `services/nlp`           | Python NLP enrichment for notebook content                     |
+| `services/nango`         | Self-hosted OAuth broker for third-party connectors            |
+| `services/ota`           | Self-hosted OTA update server for `apps/mobile` (xprem)        |
+| `services/browser-agent` | Headless Chromium backend for the chat tool „Website erkunden“ |
+| `services/canvas-render` | Server-side PNG rendering for canvas designs                   |
+| `services/reel-render`   | HyperFrames worker for rendering video reels                   |
 
 User documentation lives in `documentation/` (Docusaurus, deployed to [doku.gruenerator.eu](https://doku.gruenerator.eu/)).
 
@@ -257,7 +261,7 @@ User documentation lives in `documentation/` (Docusaurus, deployed to [doku.grue
 
 ### Prerequisites
 
-- **pnpm** >= 10
+- **pnpm** 12 (the version in `packageManager`, via `corepack enable`)
 - **Node.js** >= 22.x
 - **PostgreSQL** >= 15
 - **Redis** >= 7
@@ -292,11 +296,7 @@ User documentation lives in `documentation/` (Docusaurus, deployed to [doku.grue
 
 4. **Initialize database**
 
-   ```bash
-   psql -d gruenerator -f apps/api/database/postgres/schema.sql
-   ```
-
-   Migrations in `apps/api/database/postgres/migrations/` run automatically on backend startup.
+   Create an empty database owned by the app role. On first start the backend loads `apps/api/database/postgres/schema.sql` into it and then runs the migrations in `apps/api/database/postgres/migrations/`; later starts only run new migrations.
 
 5. **Start development servers**
 
@@ -321,9 +321,12 @@ User documentation lives in `documentation/` (Docusaurus, deployed to [doku.grue
 ```bash
 # AI APIs (EU providers)
 MISTRAL_API_KEY=...                    # Primary AI provider (France)
-LITELLM_API_KEY=...                    # EU-hosted open models via LiteLLM (verdigado)
-REGOLO_API_KEY=...                    # EU-hosted open models via Regolo (Italy)
+CORTECS_API_KEY=...                    # EU-hosted open models via Cortecs (serves former LiteLLM/verdigado targets)
+MELIOUS_API_KEY=...                    # EU-hosted open models via Melious (Gemma fallback host, Finland)
+GREENPT_API_KEY=...                    # Text models, transcription, reranking, web search (GreenPT, NL; processing in France)
+LITELLM_API_KEY=...                    # Retired alias — still read for CI/scripts; requests are remapped to Cortecs
 BFL_API_KEY=...                        # Image generation (Black Forest Labs, Germany)
+KUGELAUDIO_API_KEY=...                 # Speech synthesis (KugelAudio, Berlin; EU endpoint)
 
 # Keycloak Authentication
 KEYCLOAK_BASE_URL=https://auth.example.com
@@ -331,8 +334,15 @@ KEYCLOAK_REALM=Gruenerator
 KEYCLOAK_CLIENT_ID=gruenerator
 KEYCLOAK_CLIENT_SECRET=...
 
-# Database
-DATABASE_URL=postgresql://user:pass@localhost:5432/gruenerator
+# Database — either the POSTGRES_* set (as in .env.example) …
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_USER=gruenerator
+POSTGRES_PASSWORD=...
+POSTGRES_DATABASE=gruenerator
+POSTGRES_SSL=false
+# … or DATABASE_URL as a single-string override, which wins over all of them
+# DATABASE_URL=postgresql://user:pass@localhost:5432/gruenerator
 
 # Redis
 REDIS_URL=redis://localhost:6379
@@ -350,7 +360,7 @@ See `.env.example` for the full list.
 ### Frontend Environment Variables
 
 ```bash
-VITE_BACKEND_URL=http://localhost:3001
+VITE_API_BASE_URL=/api                 # API origin; defaults to /api (same-origin via the dev proxy)
 ```
 
 ---
@@ -377,13 +387,13 @@ A native mobile app is available via Expo (`apps/mobile`). The web app can also 
 
 **Android (Chrome)**
 
-1. Open https://gruenerator.de
+1. Open https://gruenerator.eu
 2. Tap menu (...)
 3. Select "Add to Home Screen"
 
 **iOS (Safari)**
 
-1. Open https://gruenerator.de
+1. Open https://gruenerator.eu
 2. Tap Share button
 3. Select "Add to Home Screen"
 
@@ -404,25 +414,17 @@ pnpm run build:documentation   # Build documentation site
 
 ```
 documentation/
-├── docs/           # Main documentation pages
-│   ├── grundlagen/        # Basics and guides
-│   ├── konto/             # Profile and cloud features
-│   ├── chat/              # Content generation features
-│   ├── grueneratoren/     # Specialized generators
-│   ├── wissen/            # Notebooks and knowledge sources
-│   ├── office/            # Docs, boards, sheets, presentations
-│   ├── integrationen/     # MCP and third-party connectors
-│   ├── experimente/       # Monitor and other experimental features
-│   ├── archiv/            # Newsletter and Signal message archive
-│   └── ueber-den-gruenerator/  # About Grünerator
-├── blog/           # News and updates
-├── src/            # Custom pages and components
+├── docs/           # Articles, grouped by section
+├── src/
+│   └── nav/sections.ts   # The sections: startpage grid, navbar, footer
 └── static/         # Images and assets
 ```
 
+The sections under `docs/` are deliberately not listed here: they are defined once in [`documentation/src/nav/sections.ts`](documentation/src/nav/sections.ts), and a copy in this README went stale the last time they were reorganised.
+
 ### Keeping Docs (and this README) Fresh
 
-A weekly CI workflow (`docs-freshness.yml`) runs a read-only AI audit that checks every documentation article — and this README — against the current source code, and files an issue when claims have drifted. PRs that touch related source get the same audit via `docs-freshness-pr.yml`.
+A weekly CI workflow (`docs-freshness.yml`) runs a read-only AI audit that checks every documentation article — and this README — against the current source code, and files an issue when claims have drifted. Adding the `docs-check` label to a PR runs the same audit for the docs it affects (`docs-freshness-pr.yml`).
 
 ---
 
@@ -437,7 +439,7 @@ A weekly CI workflow (`docs-freshness.yml`) runs a read-only AI audit that check
 - [x] Notebooks / RAG knowledge bases
 - [x] Multi-domain support (.de, .at, .eu) with first-class Austrian locale
 - [x] Native mobile apps (Expo)
-- [x] API for third-party integrations (MCP server, WordPress plugin)
+- [x] API for third-party integrations (MCP server)
 - [x] User-managed MCP connectors (OAuth)
 - [x] Accessible (tagged) PDF generation
 - [ ] Plugin system
@@ -449,13 +451,15 @@ See the [CHANGELOG](CHANGELOG.md) for recent updates.
 
 ## Contributing
 
-Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTING.md) for details.
+Contributions are welcome! Please read our [Contributing Guidelines](.github/CONTRIBUTING.md) for details.
 
 1. Fork the repository
 2. Create a feature branch (`git checkout -b feature/amazing-feature`)
 3. Commit your changes using [Conventional Commits](https://www.conventionalcommits.org/) (`feat:`, `fix:`, `chore:`, etc.)
 4. Push to the branch (`git push origin feature/amazing-feature`)
 5. Open a Pull Request
+
+Write everything that lands on GitHub in **English** — commit messages, branch names, pull request titles and descriptions, issues and comments.
 
 ### Development Guidelines
 
@@ -469,15 +473,16 @@ Contributions are welcome! Please read our [Contributing Guidelines](CONTRIBUTIN
 
 ## License
 
-**All Rights Reserved** — See [LICENSE.md](LICENSE.md) for details.
+The Grünerator is licensed under the [GNU Affero General Public License v3.0](LICENSE). Contributors additionally allow the maintainer to publish their contributions under other open-source licences, as described in the [contributing guidelines](.github/CONTRIBUTING.md#lizenz-deines-beitrags); parts of the editor are published that way as [ggraphic](https://www.npmjs.com/package/@ggraphic/editor) (MPL-2.0).
 
 ---
 
 ## Acknowledgments
 
-- [Netzbegrünung e.V.](https://netzbegruenung.de/) — Technical support, hosting, and self-hosted AI infrastructure
+- [verdigado eG](https://verdigado.com/) — Hosting and infrastructure
 - [Mistral AI](https://mistral.ai/) — Primary AI provider (France)
 - [Black Forest Labs](https://blackforestlabs.ai/) — Image generation (Germany)
+- [KugelAudio](https://kugelaudio.com/) — Speech synthesis (Germany)
 - All contributors and supporters of European digital sovereignty
 
 ---

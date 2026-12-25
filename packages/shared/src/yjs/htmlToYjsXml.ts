@@ -9,12 +9,14 @@ import { stripHtmlTags } from '../utils/stripHtmlTags.js';
  *
  * BlockNote format: blockGroup > blockContainer[id] > (heading|paragraph|bulletListItem|numberedListItem)
  *
- * Supports: h1-h3, p, ul/li (with checkbox detection → checkListItem), ol/li, blockquote, hr.
+ * Supports: h1-h3, p, ul/li (with checkbox detection → checkListItem), ol/li, blockquote, hr,
+ * pre (→ codeBlock, line breaks kept), a top-level img[src] (→ image block).
  * Inline marks are PRESERVED — bold (strong/b), italic (em/i), code, underline (u),
  * strike (s/del) and links (a[href]) are written as BlockNote/prosemirror marks on
  * the block's Y.XmlText (see y-prosemirror `yattr2markname`: plain mark-name keys
  * read back as marks, so the editor's runtime hash suffix isn't needed for a seed).
- * Tables are flattened to plain paragraphs; unknown inline tags are unwrapped.
+ * Tables become real BlockNote tables (header cells from <th>); unknown inline
+ * tags are unwrapped.
  */
 export function injectHtmlIntoFragment(fragment: Y.XmlFragment, html: string): void {
   const group = new Y.XmlElement('blockGroup');
@@ -28,7 +30,7 @@ export function injectHtmlIntoFragment(fragment: Y.XmlFragment, html: string): v
   const normalized = html.replace(/>\s+</g, '><').trim();
 
   const blockPattern =
-    /<(h[1-3]|p|blockquote|hr|table)(?:\s[^>]*)?>[\s\S]*?<\/\1>|<(h[1-3]|p|hr)(?:\s[^>]*)?\s*\/?>|<ul>([\s\S]*?)<\/ul>|<ol>([\s\S]*?)<\/ol>/gi;
+    /<(h[1-3]|p|blockquote|hr|table|pre)(?:\s[^>]*)?>[\s\S]*?<\/\1>|<(h[1-3]|p|hr)(?:\s[^>]*)?\s*\/?>|<ul>([\s\S]*?)<\/ul>|<ol>([\s\S]*?)<\/ol>|<img(\s[^>]*?)\/?>/gi;
 
   let match;
   while ((match = blockPattern.exec(normalized)) !== null) {
@@ -56,6 +58,17 @@ export function injectHtmlIntoFragment(fragment: Y.XmlFragment, html: string): v
       continue;
     }
 
+    // The thread image of a generated document (06.11.2026): without this
+    // branch the <img> vanished from the seed and the document opened without it.
+    if (match[5] !== undefined) {
+      // Only our own addresses: the same converter seeds model-written HTML,
+      // and an outside URL would load a third-party image (a tracking pixel)
+      // every time the document opens.
+      const src = attrOf(match[5], 'src');
+      if (/^\/(?!\/)/.test(src)) addImage(group, src, attrOf(match[5], 'alt'));
+      continue;
+    }
+
     const tag = (match[1] || match[2] || '').toLowerCase();
 
     if (tag === 'hr') {
@@ -78,15 +91,28 @@ export function injectHtmlIntoFragment(fragment: Y.XmlFragment, html: string): v
     }
 
     if (tag === 'table') {
-      const rows = fullMatch.match(/<tr>([\s\S]*?)<\/tr>/gi) || [];
-      for (const row of rows) {
-        const cells = (row.match(/<t[dh]>([\s\S]*?)<\/t[dh]>/gi) || [])
-          .map((c) => stripHtmlTags(extractInnerContent(c)))
-          .filter(Boolean);
-        if (cells.length > 0) {
-          addBlock(group, 'paragraph', cells.join(' | '), {});
-        }
-      }
+      const rows = (fullMatch.match(/<tr(?:\s[^>]*)?>([\s\S]*?)<\/tr>/gi) || [])
+        .map((row) =>
+          (row.match(/<t[dh](?:\s[^>]*)?>[\s\S]*?<\/t[dh]>/gi) || []).map((cell) => ({
+            header: /^<th/i.test(cell),
+            html: extractInnerContent(cell),
+          }))
+        )
+        .filter((cells) => cells.length > 0);
+      if (rows.length > 0) addTable(group, rows);
+      continue;
+    }
+
+    // A code block in a chat answer. Without this branch it vanished from the
+    // seeded doc: live 03.11.2026 a whole Antrag sat in one, and „Im Editor
+    // öffnen" kept only the sentence before it and the sources.
+    if (tag === 'pre') {
+      // Only the <code> wrapper goes: stripHtmlTags would collapse the line
+      // breaks, and the code's own `<`/`>` arrive escaped.
+      const code = decodeEntities(
+        extractInnerContent(fullMatch).replace(/<\/?code(?:\s[^>]*)?>/gi, '')
+      ).replace(/\n$/, '');
+      if (code.trim()) addCodeBlock(group, code);
       continue;
     }
 
@@ -133,6 +159,85 @@ function addBlock(
 
   const delta = inlineHtmlToDelta(inlineHtml);
   if (delta.length > 0) xmlText.applyDelta(delta);
+}
+
+/** An attribute of a tag's attribute string, entities decoded; '' when absent. */
+function attrOf(attrs: string, name: string): string {
+  const m = attrs.match(new RegExp(`\\s${name}="([^"]*)"`, 'i'));
+  return m?.[1] ? decodeEntities(m[1]) : '';
+}
+
+/** BlockNote's image block: no content, the address in `url`, the alt text as `name`. */
+function addImage(group: Y.XmlElement, url: string, name: string): void {
+  const container = new Y.XmlElement('blockContainer');
+  container.setAttribute('id', randomUUID());
+  container.setAttribute('backgroundColor', 'default');
+  container.setAttribute('textAlignment', 'left');
+  container.setAttribute('textColor', 'default');
+  const block = new Y.XmlElement('image');
+  block.setAttribute('url', url);
+  block.setAttribute('name', name);
+  block.setAttribute('caption', '');
+  block.setAttribute('backgroundColor', 'default');
+  block.setAttribute('textAlignment', 'left');
+  container.insert(0, [block]);
+  group.push([container]);
+}
+
+/** BlockNote's codeBlock: plain content (no marks), `\n` for line breaks. */
+function addCodeBlock(group: Y.XmlElement, code: string): void {
+  const container = new Y.XmlElement('blockContainer');
+  container.setAttribute('id', randomUUID());
+  container.setAttribute('backgroundColor', 'default');
+  container.setAttribute('textAlignment', 'left');
+  container.setAttribute('textColor', 'default');
+  const block = new Y.XmlElement('codeBlock');
+  block.setAttribute('language', 'text');
+  const xmlText = new Y.XmlText();
+  block.insert(0, [xmlText]);
+  container.insert(0, [block]);
+  group.push([container]);
+  xmlText.insert(0, code);
+}
+
+/**
+ * A BlockNote table: blockContainer > table > tableRow > (tableHeader |
+ * tableCell) > tableParagraph > text — the node names of @blocknote/core's
+ * Table block. Cell attributes (colspan, rowspan, colwidth) are left to their
+ * schema defaults. Rows are padded to the widest row: prosemirror-tables
+ * repairs a ragged table on load, but a seed should not depend on that.
+ */
+function addTable(group: Y.XmlElement, rows: { header: boolean; html: string }[][]): void {
+  const container = new Y.XmlElement('blockContainer');
+  container.setAttribute('id', randomUUID());
+  container.setAttribute('backgroundColor', 'default');
+  container.setAttribute('textAlignment', 'left');
+  container.setAttribute('textColor', 'default');
+  const table = new Y.XmlElement('table');
+  table.setAttribute('textColor', 'default');
+  container.insert(0, [table]);
+  group.push([container]);
+
+  const width = Math.max(...rows.map((cells) => cells.length));
+  for (const cells of rows) {
+    const row = new Y.XmlElement('tableRow');
+    table.push([row]);
+    const padded = [...cells, ...Array.from({ length: width - cells.length }, () => null)];
+    for (const cell of padded) {
+      const cellNode = new Y.XmlElement(cell?.header ? 'tableHeader' : 'tableCell');
+      const paragraph = new Y.XmlElement('tableParagraph');
+      const xmlText = new Y.XmlText();
+      paragraph.insert(0, [xmlText]);
+      cellNode.insert(0, [paragraph]);
+      row.push([cellNode]);
+      // The editor draws header cells like body cells, so the header row
+      // carries its emphasis as bold text.
+      const delta = cell
+        ? inlineHtmlToDelta(cell.header ? `<strong>${cell.html}</strong>` : cell.html)
+        : [];
+      if (delta.length > 0) xmlText.applyDelta(delta);
+    }
+  }
 }
 
 // Inline HTML tag → BlockNote/prosemirror mark name. Bold/italic/code/underline/

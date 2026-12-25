@@ -1,13 +1,21 @@
 import { describe, expect, it } from 'vitest';
 
 import { COLLECTION_MAP } from './collectionMap.js';
+import { LANDESVERBAENDE_CONFIG } from './landesverbaendeConfig.js';
 import {
+  applyDefaultFilter,
   SYSTEM_COLLECTIONS,
+  contentTypeLabel,
   getSystemCollectionConfig,
   getMcpExposedCollections,
   getSearchableSystemCollectionIds,
   getDefaultMultiCollectionIds,
   getCanonicalByKey,
+  getFacetCountFilter,
+  getQdrantSystemCollections,
+  offersChoice,
+  readerCollectionIdFor,
+  systemSearchTarget,
 } from './systemCollectionsConfig.js';
 
 describe('canonical registry invariants', () => {
@@ -21,7 +29,7 @@ describe('canonical registry invariants', () => {
   it('creates examples-system so getSystemCollectionConfig no longer silently falls back', () => {
     const examples = getSystemCollectionConfig('examples-system');
     expect(examples).toBeDefined();
-    expect(examples?.qdrantCollection).toBe('social_media_examples');
+    expect(systemSearchTarget(examples!)).toEqual({ searchCollection: 'social_media_examples' });
     expect(examples?.key).toBe('examples');
   });
 
@@ -30,6 +38,12 @@ describe('canonical registry invariants', () => {
     expect(ricarda).toBeDefined();
     expect(ricarda?.agentOnly).toBe(true);
     expect(ricarda?.mcpExposed).toBe(false);
+  });
+
+  it('exposes the released Landtag notebooks, but not the internal Bayern one', () => {
+    expect(getSystemCollectionConfig('landtag-nrw-system')?.mcpExposed).toBe(true);
+    expect(getSystemCollectionConfig('landtag-berlin-system')?.mcpExposed).toBe(true);
+    expect(getSystemCollectionConfig('landtag-bayern-system')?.mcpExposed).toBe(false);
   });
 
   it('uses the correct bayern default filter (LV + Fraktion)', () => {
@@ -44,10 +58,27 @@ describe('NLP facet injection', () => {
   const fieldNames = (id: string) =>
     (getSystemCollectionConfig(id)?.filterableFields ?? []).map((f) => f.field);
 
+  it('offers Wahl, Ebene and Thema on the Wahlprüfsteine notebook', () => {
+    expect(systemSearchTarget(getSystemCollectionConfig('wahlpruefsteine-system')!)).toEqual({
+      searchCollection: 'wahlpruefstein_examples',
+    });
+    expect(fieldNames('wahlpruefsteine-system')).toEqual(
+      expect.arrayContaining(['wahl', 'ebene', 'themes'])
+    );
+  });
+
   it('appends themes/persons to document collections', () => {
     const names = fieldNames('grundsatz-system');
     expect(names).toContain('themes');
     expect(names).toContain('persons');
+  });
+
+  it('marks persons research-only and themes not', () => {
+    // The split the notebook chat relies on — see
+    // routes/notebook/chatFiltersExcludePersons.vitest.ts for the effect.
+    const fields = getSystemCollectionConfig('grundsatz-system')?.filterableFields ?? [];
+    expect(fields.find((f) => f.field === 'persons')?.researchOnly).toBe(true);
+    expect(fields.find((f) => f.field === 'themes')?.researchOnly).toBeUndefined();
   });
 
   it('excludes examples-system and ricarda from the NLP injection', () => {
@@ -94,6 +125,102 @@ describe('derived COLLECTION_MAP', () => {
     expect(COLLECTION_MAP['ricarda-lang-tweets']).toEqual({
       qdrantCollection: 'ricarda_lang_tweets',
       systemId: 'ricarda-lang-tweets-system',
+    });
+  });
+});
+
+describe('Landesverband notebook filters', () => {
+  it('cover every landesverband code a scraper source writes', () => {
+    const covered = new Set<string>();
+    for (const c of getQdrantSystemCollections()) {
+      if (c.qdrantCollection !== 'landesverbaende_documents') continue;
+      if (c.defaultFilter?.field !== 'landesverband') continue;
+      const v = c.defaultFilter.value;
+      for (const code of Array.isArray(v) ? v : [v]) covered.add(code);
+    }
+    const uncovered = LANDESVERBAENDE_CONFIG.sources
+      .map((s) => s.shortName)
+      .filter((code) => !covered.has(code));
+    expect(uncovered).toEqual([]);
+  });
+});
+
+describe('directly offered facets', () => {
+  // Landtag notebooks carry ten and more facets; the chat settings and the
+  // research toolbar list every one that is not collapsed.
+  it('stay at four keyword facets per notebook', () => {
+    for (const c of Object.values(SYSTEM_COLLECTIONS)) {
+      const direct = c.filterableFields
+        .filter((f) => f.type === 'keyword' && !f.collapsed)
+        .map((f) => f.label);
+      expect(direct.length, `${c.id}: ${direct.join(', ')}`).toBeLessThanOrEqual(4);
+    }
+  });
+
+  it('count every point of an unchunked collection', () => {
+    // social_media_examples has no chunk_index: a head-chunk filter counted 0 (#4269).
+    expect(getFacetCountFilter('examples-system')).toEqual({});
+    expect(getFacetCountFilter('grundsatz-system')).toEqual({
+      must: [{ key: 'chunk_index', match: { value: 0 } }],
+    });
+  });
+
+  it('need at least two values', () => {
+    expect(offersChoice([{ value: '21', count: 30721 }])).toBe(false);
+    expect(offersChoice([])).toBe(false);
+    expect(offersChoice(null)).toBe(false);
+    expect(offersChoice([{ value: 'a' }, { value: 'b' }])).toBe(true);
+  });
+});
+
+describe('readerCollectionIdFor', () => {
+  it('maps a chat key and accepts a system id', () => {
+    expect(readerCollectionIdFor('brandenburg')).toBe('brandenburg-system');
+    expect(readerCollectionIdFor('brandenburg-system')).toBe('brandenburg-system');
+  });
+
+  it('refuses agent-only collections, user notebooks and missing ids', () => {
+    expect(readerCollectionIdFor('ricarda-lang-tweets')).toBeNull();
+    expect(readerCollectionIdFor('ricarda-lang-tweets-system')).toBeNull();
+    expect(readerCollectionIdFor('0f8b6c1e-2d4a-4b8e-9c3f-5a6d7e8f9a0b')).toBeNull();
+    expect(readerCollectionIdFor(undefined)).toBeNull();
+  });
+});
+
+describe('contentTypeLabel', () => {
+  it('names the document type from the content_type facet labels', () => {
+    expect(contentTypeLabel('landtag-nrw-system', 'plenarprotokoll')).toBe('Plenarprotokoll');
+    expect(contentTypeLabel('bundestag-dip-system', 'rede')).toBe('Rede');
+  });
+
+  it('stays empty for unknown values and collections without labels', () => {
+    expect(contentTypeLabel('landtag-nrw-system', 'unbekannt')).toBeNull();
+    expect(contentTypeLabel('bundestag-dip-system', null)).toBeNull();
+    expect(contentTypeLabel('gruene-de-system', 'artikel')).toBeNull();
+  });
+});
+
+describe('applyDefaultFilter — Website-Abschriften von Parteitagsbeschlüssen', () => {
+  const DUPLICATE = { is_empty: { key: 'superseded_by' } };
+
+  it('blendet in der LV-Sammlung markierte Abschriften aus', () => {
+    expect(applyDefaultFilter('nordrhein-westfalen-system')).toEqual({
+      must: [{ key: 'landesverband', match: { any: ['NRW', 'NRW-F'] } }, DUPLICATE],
+    });
+  });
+
+  it('grenzt die Parteitage-Sicht auf die Antragsgrün-Quellen ein', () => {
+    expect(applyDefaultFilter('parteitage-system')).toEqual({
+      must: [{ key: 'source_id', match: { any: ['nrw-antragsgruen'] } }, DUPLICATE],
+    });
+  });
+
+  it('lässt Sammlungen ohne Abschriften unberührt', () => {
+    expect(applyDefaultFilter('landtag-nrw-system')).toBeUndefined();
+    expect(
+      applyDefaultFilter('gruene-de-system', { must: [{ key: 'a', match: { value: 'b' } }] })
+    ).toEqual({
+      must: [{ key: 'a', match: { value: 'b' } }],
     });
   });
 });

@@ -1,5 +1,7 @@
-import { type UserRole } from '@gruenerator/chat';
-import { getContractsClient } from '@gruenerator/shared/api';
+import { type UserRole, useUserLandesverbaende } from '@gruenerator/chat';
+import { isLandesverbandRolle, landesverbandOfferForBundesland } from '@gruenerator/shared/agents';
+import { ApiError, getContractsClient } from '@gruenerator/shared/api';
+import { getInstance } from '@gruenerator/shared/instances';
 import {
   type EbeneConfig,
   DE_EBENEN,
@@ -8,40 +10,67 @@ import {
   AT_ROLLEN,
   DE_BUNDESLAENDER,
   AT_BUNDESLAENDER,
-  NEEDS_BUNDESLAND,
-  NEEDS_LOCAL_NAME,
+  needsBundesland,
+  needsLocalName,
+  ROLLE_FIRST_EBENEN,
   LOCAL_NAME_LABELS,
   LOCAL_NAME_PLACEHOLDERS,
   needsAbgeordneteName,
-  generateProfilePrompt,
-  mergeRoleBlock,
+  needsRolePromptRefresh,
+  roleBausteinKey,
+  buildRoleDescription,
+  stripRoleBlock,
+  ROLE_PROMPT_VERSION,
   searchMdBs,
+  offeredEbenen,
+  offeredRollen,
+  isCustomRolleOffered,
+  autoAssignedRole,
+  suggestedRoleForEmail,
+  landesverbandMailDomains,
 } from '@gruenerator/shared/roles';
 import {
   Button,
   SelectCard,
   Input,
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  SmartInput,
-  type SmartInputOption,
+  Combobox,
+  ComboboxCollection,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  Switch,
+  toast,
 } from '@gruenerator/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useEffect, useMemo, useRef, memo } from 'react';
-import { HiOutlineArrowLeft, HiOutlineTrash, HiPlus } from 'react-icons/hi2';
+import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineTrash, HiPlus } from 'react-icons/hi2';
 
-import { QUERY_KEYS } from '../../../features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '../../../features/auth/services/profileApiService';
+import { roleHasSidebarShortcut } from '../../../components/layout/Sidebar/roleShortcuts';
+import { CURRENT_INSTANCE } from '../../../config/instance';
+import { QUERY_KEYS } from '../../../features/profile/hooks/useProfileData';
+import {
+  profileApiService,
+  type Profile,
+} from '../../../features/profile/services/profileApiService';
 import { useAuthStore } from '../../../stores/authStore';
 import { platformFetch } from '../../../utils/platformFetch';
-import { useSetUserDefault, useUserDefault } from '../../user-defaults/userDefaultsQueries';
+import {
+  useSetUserDefault,
+  useUserDefault,
+  userDefaultsQuery,
+} from '../../user-defaults/userDefaultsQueries';
+import { SettingsList, SettingsListRow } from '../components/SettingsListRow';
+import SettingsSection from '../components/SettingsSection';
+import { useSettingsDialogStore } from '../settingsDialogStore';
 
 import { readCustomPrompt } from './customPromptField';
 
 // ─── Sub-components ──────────────────────────────────────────────────────────
+
+// Wizard steps sit under the section's h2, so they are h3s with the section look.
+const WIZARD_HEADING = 'm-0 font-[Raleway] text-[15px] font-semibold text-foreground-heading';
 
 const MdBSuggestions = memo(function MdBSuggestions({
   query,
@@ -70,44 +99,127 @@ const MdBSuggestions = memo(function MdBSuggestions({
   );
 });
 
+/**
+ * Holt das Rollenprofil, das im Chat als System-Prompt der Rolle mitläuft.
+ * Best effort: schlägt der Aufruf fehl, wird die Rolle trotzdem gespeichert —
+ * nur eben ohne Profil.
+ */
+async function fetchRolePrompt(description: string): Promise<string | null> {
+  try {
+    const response = await platformFetch('/api/chat-service/generate-system-prompt', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      credentials: 'include',
+      body: JSON.stringify({ description }),
+    });
+    if (!response.ok) return null;
+    const data = (await response.json()) as { systemPrompt?: string };
+    return data.systemPrompt?.trim() || null;
+  } catch {
+    return null;
+  }
+}
+
 function RoleCard({
   role,
   ebenen,
   onDelete,
+  onRegenerate,
+  regenerating,
+  fixed,
+  onToggleSidebar,
 }: {
   role: UserRole;
   ebenen: EbeneConfig[];
   onDelete: () => void;
+  onRegenerate: () => void;
+  regenerating: boolean;
+  /** Von der Instanz vergeben: kein Löschknopf, der Server setzt sie wieder. */
+  fixed: boolean;
+  /** Nur für Rollen mit Seitenleisten-Eintrag (Landesverband, Grüne Jugend). */
+  onToggleSidebar: ((show: boolean) => void) | null;
 }) {
   const ebene = ebenen.find((e) => e.id === role.ebene);
   const subtitle = [role.gliederung, role.bundesland].filter(Boolean).join(' · ');
+  // Katalogrollen haben nichts zum Neu-Erzeugen: ihr Auftrag liegt fertig auf
+  // dem Server. Der Knopf erscheint nur bei frei eingetippten Rollen.
+  const canRegenerate = !roleBausteinKey(role.ebene, role.rolle);
+
+  const meta = [
+    subtitle,
+    role.lvAssignmentId ? 'Von der Administration zugewiesen' : null,
+    role.abgeordnete,
+    role.systemPrompt ? `${role.systemPrompt.slice(0, 80)}…` : null,
+  ].filter(Boolean);
 
   return (
-    <div className="group flex items-center gap-sm bg-background border border-grey-200 dark:border-grey-700 rounded-md px-md py-md transition-colors">
-      <span className="text-lg shrink-0">{ebene?.icon || '📌'}</span>
-      <div className="flex-1 min-w-0">
-        <p className="text-sm font-medium text-foreground-heading m-0 truncate">{role.rolle}</p>
-        {subtitle && <p className="text-xs text-grey-500 m-0 truncate">{subtitle}</p>}
-        {role.abgeordnete && (
-          <p className="text-xs text-grey-400 m-0 truncate">{role.abgeordnete}</p>
-        )}
-        {role.systemPrompt && (
-          <p className="text-xs text-grey-400 italic m-0 line-clamp-1">
-            {role.systemPrompt.slice(0, 80)}…
-          </p>
-        )}
-      </div>
-      <button
-        type="button"
-        onClick={onDelete}
-        className="shrink-0 p-1 text-grey-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100 max-sm:opacity-100"
-        aria-label="Rolle entfernen"
-      >
-        <HiOutlineTrash className="size-4" />
-      </button>
-    </div>
+    <SettingsListRow
+      mark={ebene?.icon || '📌'}
+      name={role.rolle}
+      meta={
+        meta.length > 0 ? (
+          <>
+            {meta.map((line) => (
+              <div key={line} className="truncate">
+                {line}
+              </div>
+            ))}
+          </>
+        ) : undefined
+      }
+      actions={
+        <>
+          {onToggleSidebar && (
+            <label className="flex shrink-0 items-center gap-xs text-xs text-grey-600 dark:text-grey-400">
+              <span className="max-sm:sr-only">Seitenleiste</span>
+              <Switch
+                checked={role.showInSidebar !== false}
+                onCheckedChange={onToggleSidebar}
+                aria-label={`${role.rolle} in der Seitenleiste anzeigen`}
+              />
+            </label>
+          )}
+          {canRegenerate && (
+            <button
+              type="button"
+              onClick={onRegenerate}
+              disabled={regenerating}
+              className="shrink-0 p-1 text-grey-500 hover:text-foreground transition-colors disabled:opacity-50"
+              aria-label={`Rollenprofil für ${role.rolle} neu erzeugen`}
+              title="Rollenprofil neu erzeugen"
+            >
+              <HiOutlineArrowPath className={`size-4 ${regenerating ? 'animate-spin' : ''}`} />
+            </button>
+          )}
+          {!fixed && (
+            <button
+              type="button"
+              onClick={onDelete}
+              className="shrink-0 p-1 text-grey-500 hover:text-red-500 transition-colors"
+              aria-label={`Rolle ${role.rolle} entfernen`}
+            >
+              <HiOutlineTrash className="size-4" />
+            </button>
+          )}
+        </>
+      }
+    />
   );
 }
+
+/**
+ * Rollen tragen keine Id. Der Schlüssel kommt deshalb aus dem, was eine Rolle
+ * ausmacht — zwei Karten mit genau denselben Angaben wären dieselbe Rolle.
+ */
+function roleKey(role: UserRole): string {
+  return [role.ebene, role.rolle, role.bundesland, role.gliederung, role.abgeordnete].join('|');
+}
+
+// Eigener Bereich „Rollen“ in den Einstellungen: die Liste liest den
+// User-Defaults-Blob, also den vorwärmen, sobald der Chunk da ist.
+export const prefetch = (queryClient: QueryClient) => {
+  void queryClient.prefetchQuery(userDefaultsQuery);
+};
 
 // ─── Main Component ──────────────────────────────────────────────────────────
 
@@ -117,6 +229,7 @@ export default function RolesSection() {
   const locale = useAuthStore((s) => s.locale);
   const isAustrian = locale === 'de-AT';
   const userId = useAuthStore((s) => s.user?.id);
+  const email = useAuthStore((s) => s.user?.email);
   const queryClient = useQueryClient();
   const { value: serverRoles } = useUserDefault('profile', 'roles');
   const setRolesMutation = useSetUserDefault<'profile', 'roles'>();
@@ -125,15 +238,26 @@ export default function RolesSection() {
   const rollenMap = isAustrian ? AT_ROLLEN : DE_ROLLEN;
   const bundeslaender = isAustrian ? AT_BUNDESLAENDER : DE_BUNDESLAENDER;
 
-  const bundeslandOptions: SmartInputOption[] = useMemo(
-    () =>
-      bundeslaender.map((bl) => ({
-        value: bl.label,
-        label: bl.label,
-        description: bl.notebookId ? '● Notebook' : undefined,
-      })),
-    [bundeslaender]
-  );
+  // Was diese Instanz anbietet — nur für den Assistenten. Die Listen oben
+  // bleiben vollständig, weil die Bestandsrollen ihr Ebenen-Label daraus holen:
+  // eine gefilterte Liste ließe eine Rolle, die vor der Verengung entstand,
+  // ohne Beschriftung dastehen. Angebot ist nicht Zugang (siehe
+  // `instanceRoleOffer.ts`).
+  const wizardEbenen = useMemo(() => offeredEbenen(ebenen, CURRENT_INSTANCE), [ebenen]);
+  const customRolleOffered = isCustomRolleOffered(CURRENT_INSTANCE);
+  // Bei genau einer angebotenen Ebene ist die Frage „Auf welcher Ebene bist du
+  // aktiv?" keine Frage mehr — der Schritt entfällt und darf auch über „Zurück"
+  // nicht erreichbar sein.
+  const ebeneStepOffered = wizardEbenen.length > 1;
+
+  // Die Combobox filtert die Einträge selbst; sie bekommt deshalb die Namen und
+  // nicht die Konfiguration.
+  const bundeslandNamen = useMemo(() => bundeslaender.map((bl) => bl.label), [bundeslaender]);
+
+  // Die Landesverbands-Zuteilung dieser Person — dieselbe Quelle, aus der
+  // Agentur, Bibliothek und Mention-Menü sie lesen.
+  const { lvIds, headings: lvHeadings } = useUserLandesverbaende();
+  const setSettingsTab = useSettingsDialogStore((s) => s.setTab);
 
   const [roles, setRoles] = useState<UserRole[]>(serverRoles ?? []);
   const seededRef = useRef(serverRoles !== undefined);
@@ -149,32 +273,143 @@ export default function RolesSection() {
   const [wizardStep, setWizardStep] = useState<WizardStep>('ebene');
   const [wizEbene, setWizEbene] = useState<string | null>(null);
   const [wizBundesland, setWizBundesland] = useState<string | null>(null);
-  const [wizBundeslandQuery, setWizBundeslandQuery] = useState('');
   const [wizGliederung, setWizGliederung] = useState('');
   const [wizRolle, setWizRolle] = useState<string | null>(null);
   const [wizCustomRolle, setWizCustomRolle] = useState('');
   const [wizAbgeordnete, setWizAbgeordnete] = useState('');
   const [wizInstructions, setWizInstructions] = useState('');
+  const rolleFirst = wizEbene !== null && ROLLE_FIRST_EBENEN.has(wizEbene);
 
-  const [successMessage, setSuccessMessage] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const wizardRollen = useMemo(
+    () => (wizEbene ? offeredRollen(wizEbene, rollenMap[wizEbene] ?? [], CURRENT_INSTANCE) : []),
+    [wizEbene, rollenMap]
+  );
+
+  /**
+   * Was die gewählte Rolle freischaltet — einmal am Ende des Assistenten, nicht
+   * neben jedem Listeneintrag: die Bundesland-Combobox ist eine Auswahl, kein
+   * Ort für Fließtext.
+   *
+   * Nur für die Geschäftsstellen-Rolle: Kreis- und Ortsverbände geben zwar ein
+   * Bundesland an, und auf der Landesebene stehen auch Fraktion und
+   * Abgeordnetenbüro — die Landesverbands-Inhalte bekommt aber allein die
+   * Geschäftsstelle. Ein Hinweis anderswo wäre ein Versprechen, das die Rolle
+   * nicht einlöst. Der Schritt „Rolle" liegt vor diesem, `wizRolle` steht hier
+   * also schon fest.
+   */
+  const wizAngebot = useMemo(() => {
+    if (!wizEbene || !wizBundesland || !wizRolle) return null;
+    if (!isLandesverbandRolle(wizEbene, wizRolle)) return null;
+    const offer = landesverbandOfferForBundesland(isAustrian ? 'Österreich' : wizBundesland);
+    if (!offer) return null;
+
+    const rezepte = offer.skills === 1 ? 'das Rezept' : `die ${offer.skills} Rezepte`;
+    const inhalt = `Darin liegen ${offer.skills > 0 ? `${rezepte} und ` : ''}das Notebook ${offer.title}.`;
+    // Automatisch hinein kommt nur, wessen bestätigte Adresse auf einer Domain des
+    // Landesverbands liegt (apps/api/services/groups/landesverbandProjects.ts);
+    // Österreich hat keine solche Domain.
+    const domains = isAustrian ? [] : landesverbandMailDomains(wizBundesland);
+    const zugang =
+      domains.length > 0
+        ? `Mit einer bestätigten Adresse ${domains.map((d) => `@${d}`).join(' oder ')} kommst du automatisch hinein und kannst es als Admin anpassen. Sonst brauchst du einen Einladungslink aus dem Projekt.`
+        : 'Hinein kommst du mit einem Einladungslink aus dem Projekt.';
+
+    // Gleicher Name wie das Projekt, das der Server anlegt (`landesverbandProjectSeed`).
+    return {
+      title: `Grüne ${offer.title}`,
+      beschreibung: `${inhalt} ${zugang}`,
+    };
+  }, [wizEbene, wizBundesland, wizRolle, isAustrian]);
 
   const [generating, setGenerating] = useState(false);
+  const [regeneratingIndex, setRegeneratingIndex] = useState<number | null>(null);
 
   // ─── Wizard handlers ─────────────────────────────────────────────────────
 
+  // Pre-selects the instance's suggested role (e.g. bgst's "Mitarbeiter*in
+  // Bundesgeschäftsstelle") the first time a user with no roles yet opens the
+  // wizard — only a suggestion, still changeable via the normal SelectCard
+  // flow. Guarded against the ebene/rolle pair matching the active locale's
+  // registry, so a stale instance config can never point at a non-existent
+  // role.
+  const instanceDefaultRole = getInstance(CURRENT_INSTANCE).defaultRole;
+
+  // Vergibt die Instanz ihre eine Rolle selbst, gibt es hier nichts mehr
+  // hinzuzufügen und nichts zu entfernen — der Server schriebe sie beim
+  // nächsten Lesen der User-Defaults ohnehin zurück
+  // (`services/roles/instanceRoleAssignment.ts`).
+  const assignedRole = useMemo(() => autoAssignedRole(CURRENT_INSTANCE), []);
+
   const startAddRole = useCallback(() => {
     setAddingRole(true);
-    setWizardStep('ebene');
-    setWizEbene(null);
-    setWizBundesland(null);
-    setWizBundeslandQuery('');
     setWizGliederung('');
-    setWizRolle(null);
     setWizCustomRolle('');
     setWizAbgeordnete('');
     setWizInstructions('');
-  }, []);
+
+    const suggestDefault =
+      roles.length === 0 &&
+      instanceDefaultRole !== undefined &&
+      (rollenMap[instanceDefaultRole.ebeneId] ?? []).includes(instanceDefaultRole.rolle);
+
+    // Zwei Wege, den Ebene-Schritt zu überspringen, und beide enden gleich: die
+    // Instanz schlägt eine Rolle vor, oder sie bietet ohnehin nur eine Ebene an.
+    const presetEbene = suggestDefault
+      ? instanceDefaultRole.ebeneId
+      : wizardEbenen.length === 1
+        ? wizardEbenen[0].id
+        : null;
+
+    if (presetEbene) {
+      setWizEbene(presetEbene);
+      setWizBundesland(null);
+      setWizRolle(suggestDefault ? instanceDefaultRole.rolle : null);
+      setWizardStep(needsBundesland(presetEbene, null) ? 'bundesland' : 'rolle');
+    } else {
+      setWizardStep('ebene');
+      setWizEbene(null);
+      setWizBundesland(null);
+      setWizRolle(null);
+    }
+  }, [roles.length, instanceDefaultRole, rollenMap, wizardEbenen]);
+
+  // Vorschlag aus der Mailadresse (`gruene-hessen.de` → LGS Hessen). Er
+  // verschwindet, sobald die Rolle gespeichert ist, und erscheint nur, wenn die
+  // Instanz die Rolle überhaupt anbietet. Nur ein Vorschlag: übernommen wird
+  // erst, was die Person im Assistenten bestätigt.
+  const emailRole = useMemo(() => {
+    if (assignedRole) return null;
+    const suggestion = suggestedRoleForEmail(email, locale);
+    if (!suggestion) return null;
+    const offered = offeredRollen(
+      suggestion.ebene,
+      rollenMap[suggestion.ebene] ?? [],
+      CURRENT_INSTANCE
+    );
+    if (!offered.includes(suggestion.rolle)) return null;
+    const known = roles.some(
+      (r) =>
+        r.ebene === suggestion.ebene &&
+        r.rolle === suggestion.rolle &&
+        r.bundesland === suggestion.bundesland
+    );
+    return known ? null : suggestion;
+  }, [assignedRole, email, locale, rollenMap, roles]);
+
+  // Öffnet den Assistenten auf dem Rollen-Schritt, Land und Rolle vorausgewählt —
+  // „Zurück" führt wie gewohnt zum Bundesland, falls der Vorschlag nicht passt.
+  const startSuggestedRole = useCallback(() => {
+    if (!emailRole) return;
+    setAddingRole(true);
+    setWizGliederung('');
+    setWizCustomRolle('');
+    setWizAbgeordnete('');
+    setWizInstructions('');
+    setWizEbene(emailRole.ebene);
+    setWizBundesland(emailRole.bundesland ?? null);
+    setWizRolle(emailRole.rolle);
+    setWizardStep('rolle');
+  }, [emailRole]);
 
   const cancelAddRole = useCallback(() => {
     setAddingRole(false);
@@ -183,12 +418,11 @@ export default function RolesSection() {
   const handleWizEbene = useCallback((ebene: string) => {
     setWizEbene(ebene);
     setWizBundesland(null);
-    setWizBundeslandQuery('');
     setWizGliederung('');
     setWizRolle(null);
     setWizCustomRolle('');
     setWizAbgeordnete('');
-    if (NEEDS_BUNDESLAND.has(ebene)) {
+    if (needsBundesland(ebene, null)) {
       setWizardStep('bundesland');
     } else {
       setWizardStep('rolle');
@@ -198,33 +432,53 @@ export default function RolesSection() {
   const handleWizBundesland = useCallback(
     (bundesland: string) => {
       setWizBundesland(bundesland);
-      setWizBundeslandQuery(bundesland);
-      if (wizEbene && NEEDS_LOCAL_NAME.has(wizEbene)) {
+      if (wizEbene && needsLocalName(wizEbene, wizRolle)) {
         setWizardStep('gliederung');
       } else {
-        setWizardStep('rolle');
+        setWizardStep(rolleFirst ? 'instructions' : 'rolle');
       }
     },
-    [wizEbene]
+    [wizEbene, wizRolle, rolleFirst]
   );
 
   const handleWizGliederungSubmit = useCallback(() => {
-    if (wizGliederung.trim()) setWizardStep('rolle');
-  }, [wizGliederung]);
+    if (wizGliederung.trim()) setWizardStep(rolleFirst ? 'instructions' : 'rolle');
+  }, [wizGliederung, rolleFirst]);
+
+  // Wo die Rolle zuerst kommt (Grüne Jugend), fragt erst sie nach dem Ort.
+  const handleWizRolleNext = useCallback(() => {
+    const askBundesland = rolleFirst && wizEbene !== null && needsBundesland(wizEbene, wizRolle);
+    setWizardStep(askBundesland ? 'bundesland' : 'instructions');
+  }, [rolleFirst, wizEbene, wizRolle]);
+
+  // Der Schritt hinter „Zurück", oder null, wenn es keinen gibt — dann bleibt
+  // der Knopf weg, statt auf einen übersprungenen Ebene-Schritt zu zeigen.
+  const wizardBackStep = useMemo((): WizardStep | null => {
+    const ebeneBack = ebeneStepOffered ? 'ebene' : null;
+    if (rolleFirst && wizEbene) {
+      if (wizardStep === 'instructions') {
+        if (needsLocalName(wizEbene, wizRolle)) return 'gliederung';
+        return needsBundesland(wizEbene, wizRolle) ? 'bundesland' : 'rolle';
+      }
+      if (wizardStep === 'gliederung') return 'bundesland';
+      if (wizardStep === 'bundesland') return 'rolle';
+      if (wizardStep === 'rolle') return ebeneBack;
+      return null;
+    }
+    if (wizardStep === 'instructions') return 'rolle';
+    if (wizardStep === 'rolle') {
+      if (wizEbene && needsLocalName(wizEbene, null)) return 'gliederung';
+      if (wizEbene && needsBundesland(wizEbene, null)) return 'bundesland';
+      return ebeneBack;
+    }
+    if (wizardStep === 'gliederung') return 'bundesland';
+    if (wizardStep === 'bundesland') return ebeneBack;
+    return null;
+  }, [wizardStep, wizEbene, wizRolle, rolleFirst, ebeneStepOffered]);
 
   const handleWizStepBack = useCallback(() => {
-    if (wizardStep === 'instructions') {
-      setWizardStep('rolle');
-    } else if (wizardStep === 'rolle') {
-      if (wizEbene && NEEDS_LOCAL_NAME.has(wizEbene)) setWizardStep('gliederung');
-      else if (wizEbene && NEEDS_BUNDESLAND.has(wizEbene)) setWizardStep('bundesland');
-      else setWizardStep('ebene');
-    } else if (wizardStep === 'gliederung') {
-      setWizardStep('bundesland');
-    } else if (wizardStep === 'bundesland') {
-      setWizardStep('ebene');
-    }
-  }, [wizardStep, wizEbene]);
+    if (wizardBackStep) setWizardStep(wizardBackStep);
+  }, [wizardBackStep]);
 
   const handleWizSelectRolle = useCallback((rolle: string) => {
     setWizRolle(rolle);
@@ -250,32 +504,36 @@ export default function RolesSection() {
           key: 'roles',
           value: nextRoles,
         });
-        // `custom_prompt` is shared with the free-text "Anweisungen" field one
-        // section up in this very tab, so the role part gets spliced between
-        // markers rather than overwriting the column. Read the live value
-        // (cache first, network as fallback) — a snapshot taken at render time
-        // would drop instructions typed in the same sitting.
+        // Aus den Rollen wird nichts mehr in `custom_prompt` abgeleitet — die
+        // Rolle wirkt nur noch dort, wo eine gewählt ist (Rollen-Chat). Was
+        // frühere Fassungen dort hineingeschrieben haben, wird bei dieser
+        // Gelegenheit einmal ausgeräumt; die Spalte gehört sonst allein dem
+        // Freitextfeld „Anweisungen" eine Sektion weiter oben. Live-Wert lesen
+        // (Cache, sonst Netz) — ein Render-Snapshot verlöre in derselben
+        // Sitzung Getipptes.
         const cached = queryClient.getQueryData<Profile>(QUERY_KEYS.profile(userId));
         const existing = readCustomPrompt(cached ?? (await profileApiService.getProfile()));
-        const prompt = mergeRoleBlock(existing, generateProfilePrompt(nextRoles, isAustrian));
-        // Empty prompt clears the field: the backend converts '' -> null. The
-        // contract body types custom_prompt as string, so send '' (not null).
-        const res = await getContractsClient().userProfile.updateProfile({
-          body: { custom_prompt: prompt || '' },
-        });
-        if (res.status !== 200) {
-          throw new Error(`Profil-Update fehlgeschlagen (HTTP ${res.status})`);
+        const cleaned = stripRoleBlock(existing);
+        if (cleaned !== existing.trim()) {
+          // Leerer Wert löscht das Feld: das Backend macht aus '' ein null. Der
+          // Contract typisiert custom_prompt als string, also '' senden.
+          const res = await getContractsClient().userProfile.updateProfile({
+            body: { custom_prompt: cleaned },
+          });
+          if (res.status !== 200) {
+            throw new ApiError(res.status, `Profil-Update fehlgeschlagen (HTTP ${res.status})`);
+          }
+          queryClient.setQueryData<Profile>(QUERY_KEYS.profile(userId), (current) =>
+            current ? { ...current, custom_prompt: cleaned } : current
+          );
         }
-        queryClient.setQueryData<Profile>(QUERY_KEYS.profile(userId), (current) =>
-          current ? { ...current, custom_prompt: prompt } : current
-        );
         return { ok: true };
       } catch (error) {
         const detail = error instanceof Error ? error.message : 'Unbekannter Fehler';
         return { ok: false, detail };
       }
     },
-    [isAustrian, setRolesMutation, queryClient, userId]
+    [setRolesMutation, queryClient, userId]
   );
 
   const handleAddRole = useCallback(async () => {
@@ -289,39 +547,31 @@ export default function RolesSection() {
       ebene: wizEbene,
       rolle,
     };
-    if (wizBundesland) newRole.bundesland = wizBundesland;
-    if (wizGliederung.trim()) newRole.gliederung = wizGliederung.trim();
+    // Nur was die Rolle braucht: wer in der Grünen Jugend nach „vor Ort“ zurück
+    // zum Bundesverband wechselt, trägt sonst Bundesland und Ortsgruppe mit.
+    if (wizBundesland && needsBundesland(wizEbene, rolle)) newRole.bundesland = wizBundesland;
+    if (wizGliederung.trim() && needsLocalName(wizEbene, rolle)) {
+      newRole.gliederung = wizGliederung.trim();
+    }
     if (wizAbgeordnete.trim()) newRole.abgeordnete = wizAbgeordnete.trim();
     if (wizInstructions.trim()) newRole.instructions = wizInstructions.trim();
 
-    // System-prompt enrichment is best-effort. If the chat-service endpoint is
-    // down, the role still gets added and saved without a custom prompt.
-    const lines = [`Ebene: ${ebeneLabel}`, `Rolle: ${rolle}`];
-    if (wizBundesland) lines.push(`Bundesland: ${wizBundesland}`);
-    if (wizGliederung.trim()) lines.push(`${ebeneLabel}: ${wizGliederung.trim()}`);
-    if (wizAbgeordnete.trim()) lines.push(`Abgeordnete*r: ${wizAbgeordnete.trim()}`);
-    if (isAustrian) lines.push('Land: Österreich (Die Grünen – Die Grüne Alternative)');
-    if (wizInstructions.trim()) lines.push(`Zusätzliche Anweisungen: ${wizInstructions.trim()}`);
-
-    setGenerating(true);
-    setErrorMessage(null);
+    // Katalogrollen brauchen hier nichts: ihr Auftrag ist parteiintern, liegt
+    // server-seitig und wird bei jeder Anfrage aus der Referenz aufgelöst. Nur
+    // frei eingetippte Rollen bekommen weiterhin ein KI-erzeugtes Profil — und
+    // das best effort: fällt der Endpunkt aus, wird die Rolle trotzdem
+    // gespeichert.
     let promptGenFailed = false;
-
-    try {
-      const response = await platformFetch('/api/chat-service/generate-system-prompt', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        body: JSON.stringify({ description: lines.join('\n') }),
-      });
-      if (response.ok) {
-        const data = (await response.json()) as { systemPrompt?: string };
-        if (data.systemPrompt) newRole.systemPrompt = data.systemPrompt;
-      } else {
-        promptGenFailed = true;
+    if (!roleBausteinKey(newRole.ebene, newRole.rolle)) {
+      setGenerating(true);
+      const generated = await fetchRolePrompt(
+        buildRoleDescription(newRole, ebeneLabel, isAustrian)
+      );
+      if (generated) {
+        newRole.systemPrompt = generated;
+        newRole.promptVersion = ROLE_PROMPT_VERSION;
       }
-    } catch {
-      promptGenFailed = true;
+      promptGenFailed = !generated;
     }
 
     const nextRoles = [...roles, newRole];
@@ -333,14 +583,11 @@ export default function RolesSection() {
     // role that disappears on reload.
     const result = await persistRoles(nextRoles);
     if (result.ok) {
-      setSuccessMessage(
-        promptGenFailed
-          ? 'Rolle gespeichert (System-Prompt-Generierung fehlgeschlagen)'
-          : 'Rolle gespeichert'
-      );
-      setTimeout(() => setSuccessMessage(null), 3000);
+      if (promptGenFailed) {
+        toast.warning('Rolle gespeichert (System-Prompt-Generierung fehlgeschlagen)');
+      }
     } else {
-      setErrorMessage(
+      toast.error(
         `Rolle wurde hinzugefügt, aber Speichern fehlgeschlagen: ${result.detail}. Bitte neu anlegen — nach dem Neuladen ist sie sonst weg.`
       );
     }
@@ -359,25 +606,127 @@ export default function RolesSection() {
     persistRoles,
   ]);
 
+  // Das Rollenprofil wird einmal beim Anlegen erzeugt und danach bei jeder
+  // Nachricht des Rollen-Chats mitgeschickt. Rollen, die vor einer Änderung am
+  // Meta-Prompt angelegt wurden, tragen deshalb dauerhaft die alte Fassung —
+  // hierüber lässt sie sich ohne Löschen und Neuanlegen erneuern.
+  const handleRegeneratePrompt = useCallback(
+    async (index: number) => {
+      const role = roles[index];
+      if (!role || roleBausteinKey(role.ebene, role.rolle)) return;
+
+      setRegeneratingIndex(index);
+      const ebeneLabel = ebenen.find((e) => e.id === role.ebene)?.label || '';
+      const generated = await fetchRolePrompt(buildRoleDescription(role, ebeneLabel, isAustrian));
+      setRegeneratingIndex(null);
+
+      if (!generated) {
+        toast.error('Rollenprofil konnte nicht neu erzeugt werden. Bitte später erneut.');
+        return;
+      }
+
+      const nextRoles = roles.map((r, i) =>
+        i === index ? { ...r, systemPrompt: generated, promptVersion: ROLE_PROMPT_VERSION } : r
+      );
+      setRoles(nextRoles);
+      const result = await persistRoles(nextRoles);
+      if (!result.ok) {
+        toast.error(`Neues Profil konnte nicht gespeichert werden: ${result.detail}`);
+      }
+    },
+    [roles, ebenen, isAustrian, persistRoles]
+  );
+
+  // Dasselbe automatisch: Rollen aus einer älteren Meta-Prompt-Fassung (oder
+  // ganz ohne Profil, weil die Erzeugung beim Anlegen fehlschlug) erneuern sich
+  // beim Öffnen dieses Tabs von selbst. Nacheinander, nicht parallel — es sind
+  // echte Modellaufrufe. `refreshedRef` verhindert, dass ein Rerender oder ein
+  // fehlgeschlagener Aufruf die Runde ein zweites Mal startet.
+  const refreshedRef = useRef(false);
+  useEffect(() => {
+    if (refreshedRef.current || !seededRef.current || roles.length === 0) return;
+    const stale = roles.filter(
+      (r) => !roleBausteinKey(r.ebene, r.rolle) && needsRolePromptRefresh(r)
+    );
+    if (stale.length === 0) return;
+
+    refreshedRef.current = true;
+    let cancelled = false;
+
+    void (async () => {
+      const refreshed = [...roles];
+      let changed = false;
+
+      for (const [index, role] of refreshed.entries()) {
+        if (cancelled) return;
+        if (roleBausteinKey(role.ebene, role.rolle) || !needsRolePromptRefresh(role)) continue;
+
+        setRegeneratingIndex(index);
+        const ebeneLabel = ebenen.find((e) => e.id === role.ebene)?.label || '';
+        const generated = await fetchRolePrompt(buildRoleDescription(role, ebeneLabel, isAustrian));
+        if (!generated) continue;
+        refreshed[index] = {
+          ...role,
+          systemPrompt: generated,
+          promptVersion: ROLE_PROMPT_VERSION,
+        };
+        changed = true;
+      }
+
+      setRegeneratingIndex(null);
+      if (cancelled || !changed) return;
+      setRoles(refreshed);
+      await persistRoles(refreshed);
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [roles, ebenen, isAustrian, persistRoles]);
+
   const handleDeleteRole = useCallback(
     async (index: number) => {
       const nextRoles = roles.filter((_, i) => i !== index);
       setRoles(nextRoles);
-      setErrorMessage(null);
       const result = await persistRoles(nextRoles);
-      if (result.ok) {
-        setSuccessMessage('Rolle entfernt');
-        setTimeout(() => setSuccessMessage(null), 3000);
-      } else {
-        setErrorMessage(`Löschen konnte nicht gespeichert werden: ${result.detail}`);
+      if (!result.ok) {
+        toast.error(`Löschen konnte nicht gespeichert werden: ${result.detail}`);
       }
     },
     [roles, persistRoles]
   );
 
+  const handleToggleSidebar = useCallback(
+    async (index: number, show: boolean) => {
+      const nextRoles = roles.map((r, i) => {
+        if (i !== index) return r;
+        // Standard ist „anzeigen": dann bleibt das Feld weg statt `true` zu tragen.
+        const { showInSidebar: _previous, ...rest } = r;
+        return show ? rest : { ...rest, showInSidebar: false };
+      });
+      setRoles(nextRoles);
+      const result = await persistRoles(nextRoles);
+      if (!result.ok) {
+        toast.error(`Einstellung konnte nicht gespeichert werden: ${result.detail}`);
+      }
+    },
+    [roles, persistRoles]
+  );
+
+  // Der Assistent setzt den Fokus beim Schrittwechsel auf das Eingabefeld des
+  // neuen Schritts — per Ref statt `autoFocus`, damit nur der Wechsel ihn
+  // bewegt, nicht jedes erneute Einhängen.
+  const gliederungInputRef = useRef<HTMLInputElement>(null);
+  const instructionsRef = useRef<HTMLTextAreaElement>(null);
+  useEffect(() => {
+    if (!addingRole) return;
+    if (wizardStep === 'gliederung') gliederungInputRef.current?.focus();
+    if (wizardStep === 'instructions') instructionsRef.current?.focus();
+  }, [addingRole, wizardStep]);
+
   // ─── Render ────────────────────────────────────────────────────────────────
 
-  const renderWizardBack = (
+  const renderWizardBack = !wizardBackStep ? null : (
     <button
       type="button"
       onClick={handleWizStepBack}
@@ -390,18 +739,6 @@ export default function RolesSection() {
 
   return (
     <div className="flex flex-col gap-lg">
-      {successMessage && (
-        <div className="rounded-lg border border-green-200 bg-green-50 px-lg py-md text-sm text-green-700 dark:border-green-800 dark:bg-green-900/20 dark:text-green-400">
-          {successMessage}
-        </div>
-      )}
-
-      {errorMessage && (
-        <div className="rounded-lg border border-red-200 bg-red-50 px-lg py-md text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
-          {errorMessage}
-        </div>
-      )}
-
       {addingRole ? (
         // ─── Add Role Wizard ───────────────────────────────────────────
         generating ? (
@@ -412,16 +749,14 @@ export default function RolesSection() {
         ) : wizardStep === 'ebene' ? (
           <>
             <div className="flex items-center justify-between">
-              <h2 className="text-lg font-semibold text-foreground-heading m-0">
-                Rolle hinzufügen
-              </h2>
+              <h3 className={WIZARD_HEADING}>Rolle hinzufügen</h3>
               <Button variant="ghost" size="sm" onClick={cancelAddRole}>
                 Abbrechen
               </Button>
             </div>
             <p className="text-sm text-grey-500 -mt-md">Auf welcher Ebene bist du aktiv?</p>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
-              {ebenen.map((e) => (
+              {wizardEbenen.map((e) => (
                 <SelectCard
                   key={e.id}
                   icon={e.icon}
@@ -435,24 +770,35 @@ export default function RolesSection() {
         ) : wizardStep === 'bundesland' ? (
           <>
             {renderWizardBack}
-            <h2 className="text-lg font-semibold text-foreground-heading">
-              In welchem Bundesland?
-            </h2>
-            <SmartInput
-              value={wizBundeslandQuery}
-              onValueChange={(v) => setWizBundeslandQuery(v)}
-              onSelect={(option) => handleWizBundesland(option.label)}
-              options={bundeslandOptions}
-              placeholder="Bundesland eingeben..."
-              autoFocus
-            />
+            <h3 className={WIZARD_HEADING}>In welchem Bundesland?</h3>
+            <Combobox
+              items={bundeslandNamen}
+              value={wizBundesland}
+              onValueChange={(name: string | null) => {
+                if (name) handleWizBundesland(name);
+              }}
+            >
+              <ComboboxInput placeholder="Bundesland eingeben..." autoFocus />
+              <ComboboxContent>
+                <ComboboxList>
+                  <ComboboxEmpty>Kein Bundesland gefunden</ComboboxEmpty>
+                  <ComboboxCollection>
+                    {(name: string) => (
+                      <ComboboxItem key={name} value={name}>
+                        <span>{name}</span>
+                      </ComboboxItem>
+                    )}
+                  </ComboboxCollection>
+                </ComboboxList>
+              </ComboboxContent>
+            </Combobox>
           </>
         ) : wizardStep === 'gliederung' ? (
           <>
             {renderWizardBack}
-            <h2 className="text-lg font-semibold text-foreground-heading">
+            <h3 className={WIZARD_HEADING}>
               {LOCAL_NAME_LABELS[wizEbene || ''] || 'Name deiner Gliederung'}
-            </h2>
+            </h3>
             <p className="text-sm text-grey-500 -mt-md">{wizBundesland}</p>
             <div className="flex gap-sm">
               <Input
@@ -463,7 +809,7 @@ export default function RolesSection() {
                 onKeyDown={(e) => {
                   if (e.key === 'Enter') handleWizGliederungSubmit();
                 }}
-                autoFocus
+                ref={gliederungInputRef}
               />
               <Button
                 onClick={handleWizGliederungSubmit}
@@ -477,7 +823,7 @@ export default function RolesSection() {
         ) : wizardStep === 'rolle' ? (
           <>
             {renderWizardBack}
-            <h2 className="text-lg font-semibold text-foreground-heading">Was ist deine Rolle?</h2>
+            <h3 className={WIZARD_HEADING}>Was ist deine Rolle?</h3>
             {wizEbene && (
               <p className="text-sm text-grey-500 -mt-md">
                 {ebenen.find((e) => e.id === wizEbene)?.label}
@@ -487,21 +833,22 @@ export default function RolesSection() {
             )}
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
-              {wizEbene &&
-                (rollenMap[wizEbene] || []).map((rolle) => (
-                  <SelectCard
-                    key={rolle}
-                    label={rolle}
-                    selected={wizRolle === rolle}
-                    onClick={() => handleWizSelectRolle(rolle)}
-                  />
-                ))}
-              <SelectCard
-                label="Sonstige"
-                description="Eigene Rolle eingeben"
-                selected={wizRolle === 'custom'}
-                onClick={() => setWizRolle('custom')}
-              />
+              {wizardRollen.map((rolle) => (
+                <SelectCard
+                  key={rolle}
+                  label={rolle}
+                  selected={wizRolle === rolle}
+                  onClick={() => handleWizSelectRolle(rolle)}
+                />
+              ))}
+              {customRolleOffered && (
+                <SelectCard
+                  label="Sonstige"
+                  description="Eigene Rolle eingeben"
+                  selected={wizRolle === 'custom'}
+                  onClick={() => setWizRolle('custom')}
+                />
+              )}
             </div>
 
             {wizRolle === 'custom' && (
@@ -537,23 +884,29 @@ export default function RolesSection() {
               </div>
             )}
 
-            {canAddRole && <Button onClick={() => setWizardStep('instructions')}>Weiter</Button>}
+            {canAddRole && <Button onClick={handleWizRolleNext}>Weiter</Button>}
           </>
         ) : wizardStep === 'instructions' ? (
           <>
             {renderWizardBack}
-            <h2 className="text-lg font-semibold text-foreground-heading">
-              Zusätzliche Anweisungen
-            </h2>
+            <h3 className={WIZARD_HEADING}>Zusätzliche Anweisungen</h3>
             <p className="text-sm text-grey-500 -mt-md">Optionale Hinweise für diese Rolle</p>
             <textarea
               value={wizInstructions}
               onChange={(e) => setWizInstructions(e.target.value)}
-              className="w-full rounded-lg border border-grey-200 bg-input-bg p-md text-sm leading-relaxed text-foreground resize-vertical placeholder:text-grey-400 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 dark:border-grey-700"
+              className="w-full rounded-lg border border-grey-500 bg-input-bg p-md text-sm leading-relaxed text-foreground resize-vertical placeholder:text-grey-400 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 dark:border-grey-500"
               rows={4}
               placeholder="z.B. Schreibe Pressemitteilungen immer mit Zitat des Fraktionsvorsitzenden."
-              autoFocus
+              ref={instructionsRef}
             />
+            {wizAngebot && (
+              <div className="rounded-lg border border-grey-200 bg-background-alt/40 p-md dark:border-grey-700">
+                <p className="text-sm font-medium text-foreground-heading">
+                  Projekt „{wizAngebot.title}“
+                </p>
+                <p className="mt-xs text-sm text-foreground-muted">{wizAngebot.beschreibung}</p>
+              </div>
+            )}
             <div className="flex items-center gap-sm">
               <Button onClick={handleAddRole} disabled={generating}>
                 {generating ? 'Speichert…' : 'Rolle speichern'}
@@ -574,45 +927,113 @@ export default function RolesSection() {
       ) : (
         // ─── Role List ──────────────────────────────────────────────────
         <>
-          <Card>
-            <CardHeader>
-              <div className="flex items-center justify-between">
-                <CardTitle>Deine Rollen</CardTitle>
-                {roles.length > 0 && (
-                  <Button variant="ghost" size="sm" onClick={startAddRole}>
-                    <HiPlus className="size-4 mr-1" />
-                    Hinzufügen
-                  </Button>
-                )}
-              </div>
-              <CardDescription>
-                Definiere deine Rollen — der Grünerator passt sich automatisch an.
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              {roles.length === 0 ? (
-                <div className="text-center py-md">
-                  <Button variant="outline" onClick={startAddRole}>
-                    <HiPlus className="size-4 mr-1" />
-                    Erste Rolle hinzufügen
+          <div data-settings-id="personalisierung.rollen" className="scroll-mt-4">
+            <SettingsSection
+              title="Rollen"
+              description={
+                assignedRole
+                  ? 'Diese Instanz führt genau eine Rolle — sie ist gesetzt, der Grünerator schreibt dafür.'
+                  : 'Definiere deine Rollen — der Grünerator passt sich automatisch an.'
+              }
+              aside={
+                roles.length > 0 ? (
+                  <>
+                    <span className="text-sm tabular-nums text-grey-600 dark:text-grey-400">
+                      {roles.length}
+                    </span>
+                    {!assignedRole && (
+                      <Button variant="ghost" size="sm" onClick={startAddRole}>
+                        <HiPlus className="size-4 mr-1" />
+                        Hinzufügen
+                      </Button>
+                    )}
+                  </>
+                ) : undefined
+              }
+            >
+              {emailRole && (
+                <div className="flex flex-wrap items-center gap-sm py-3">
+                  <div className="min-w-0 flex-1">
+                    <p className="m-0 text-sm font-medium text-foreground-heading">
+                      Vorschlag anhand deiner Mailadresse
+                    </p>
+                    <p className="m-0 mt-xs text-sm text-grey-600 dark:text-grey-400">
+                      {emailRole.rolle} · {emailRole.bundesland}
+                    </p>
+                  </div>
+                  <Button size="sm" onClick={startSuggestedRole}>
+                    Übernehmen
                   </Button>
                 </div>
+              )}
+              {roles.length === 0 ? (
+                <div className="py-3">
+                  {assignedRole ? (
+                    // Die Rolle kommt vom Server, beim Lesen der User-Defaults.
+                    // Sie fehlt hier also nur, solange die Abfrage läuft — ein
+                    // Knopf „Erste Rolle hinzufügen" wäre eine Aufforderung zu
+                    // etwas, das gerade von selbst passiert.
+                    <p className="m-0 text-sm text-grey-500 dark:text-grey-400">Wird geladen…</p>
+                  ) : (
+                    <Button variant="outline" onClick={startAddRole}>
+                      <HiPlus className="size-4 mr-1" />
+                      Erste Rolle hinzufügen
+                    </Button>
+                  )}
+                </div>
               ) : (
-                <div className="flex flex-col gap-sm">
+                <SettingsList>
                   {roles.map((role, i) => (
                     <RoleCard
-                      key={`${role.ebene}-${role.rolle}-${i}`}
+                      key={roleKey(role)}
                       role={role}
                       ebenen={ebenen}
+                      fixed={
+                        Boolean(role.lvAssignmentId) ||
+                        (assignedRole?.ebene === role.ebene && assignedRole?.rolle === role.rolle)
+                      }
                       onDelete={() => {
                         void handleDeleteRole(i);
                       }}
+                      onRegenerate={() => {
+                        void handleRegeneratePrompt(i);
+                      }}
+                      regenerating={regeneratingIndex === i}
+                      onToggleSidebar={
+                        roleHasSidebarShortcut(role, locale, CURRENT_INSTANCE)
+                          ? (show) => {
+                              void handleToggleSidebar(i, show);
+                            }
+                          : null
+                      }
                     />
                   ))}
+                </SettingsList>
+              )}
+
+              {/* Die Zuteilung war bisher unsichtbar: man legte eine Rolle an
+          und musste selbst darauf kommen, wo die Inhalte stehen. Seit es den
+          Reiter „Landesverband" gibt (Notebook, Projekt, Rezepte und für
+          LV-Admins die Verwaltung), führt dieser Weg dorthin. */}
+              {lvIds !== null && lvIds.length > 0 && (
+                <div className="py-3">
+                  <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
+                    Über deine Rolle sind dir die Inhalte von <strong>{lvHeadings.agents}</strong>{' '}
+                    zugeteilt.
+                  </p>
+                  <div className="mt-sm flex flex-wrap gap-sm">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSettingsTab('landesverband')}
+                    >
+                      Zu deinem Landesverband
+                    </Button>
+                  </div>
                 </div>
               )}
-            </CardContent>
-          </Card>
+            </SettingsSection>
+          </div>
         </>
       )}
     </div>

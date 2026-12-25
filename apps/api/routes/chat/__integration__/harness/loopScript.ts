@@ -24,7 +24,13 @@
  * real model would have stepped.
  */
 
-import { type LanguageModel, type ToolSet } from 'ai';
+import {
+  type FlexibleSchema,
+  type LanguageModel,
+  type ModelMessage,
+  type SystemModelMessage,
+  type ToolSet,
+} from 'ai';
 
 /** A part as `drain()` reads it. `text-delta` is the only one that reaches the user. */
 export interface ScriptedPart {
@@ -64,7 +70,35 @@ export interface ScriptedResponse {
 export interface StreamTextRecord {
   modelId: string;
   system: string;
+  /** Die Nachrichten, die der Aufruf bekam, als JSON — für „sieht der Schreiber
+   *  das Material?" jenseits des Systemprompts. */
+  messagesJson: string;
   toolNames: string[];
+  /**
+   * Was der erste Schritt vom Planer VERLANGT hat — das Ergebnis des ECHTEN
+   * `prepareStep` (`buildPrepareStep`) für `stepNumber: 0`, hier gerufen, weil
+   * die SDK-Schrittschleife nicht nachgebaut wird.
+   *
+   * Aufgezeichnet, weil der Unterschied zwischen `'required'` (irgendein
+   * Aufruf) und `{type:'tool'}` (dieser hier) sonst nirgends beobachtbar ist:
+   * die Entscheidungskarte zeigt nur, WELCHES Werkzeug lief, und im Skript
+   * stünde das ohnehin.
+   */
+  toolChoice: unknown;
+  /** The model messages this call received (what the model saw as history). */
+  messages: ModelMessage[];
+  /**
+   * Das `activeTools` des ersten Schritts, neben `toolChoice` aufgezeichnet:
+   * der Unterschied zwischen "required über alles" und "required über diese"
+   * ist sonst nirgends beobachtbar. `null` = voller Umfang.
+   */
+  firstStepActiveTools: readonly string[] | null;
+  /**
+   * What `prepareStep` asks for once the scripted calls have run — the step a
+   * real SDK loop would prepare next. Shows a forced follow-up step (an owed
+   * artefact after the research) that the single scripted response cannot run.
+   */
+  afterCallsToolChoice: unknown;
 }
 
 export interface LoopScript {
@@ -89,7 +123,7 @@ export const loopScript: LoopScript = {
    * A queued response nobody consumed means the turn took a different shape
    * than the scenario claims — split vs. unified, or a synth retry that never
    * happened. Without this the scenario pins a path it never took, which is the
-   * exact failure the aiWorkerPool stub already guards against one layer up.
+   * exact failure the provider stub already guards against one layer up.
    */
   assertScriptsConsumed(): void {
     if (queue.length > 0) {
@@ -127,17 +161,40 @@ function partsOf(response: ScriptedResponse): ScriptedPart[] {
  * deterministic (`t<call>-<index>`) because it becomes the SSE `stepId`, and a
  * random one would put a fresh value into every rendered decision map.
  */
+function systemText(system: string | SystemModelMessage[] | undefined): string {
+  if (system == null) return '';
+  return typeof system === 'string' ? system : system.map((m) => m.content).join('\n\n');
+}
+
 export function fakeLoopStreamText(options: {
   model: LanguageModel;
-  system?: string;
+  system?: string | SystemModelMessage[];
+  messages?: ModelMessage[];
   tools?: ToolSet;
+  prepareStep?: (arg: { stepNumber: number }) =>
+    | {
+        toolChoice?: unknown;
+        activeTools?: readonly string[];
+        system?: string | SystemModelMessage[];
+      }
+    | undefined;
 }): { stream: AsyncIterable<ScriptedPart> } {
   const callIndex = loopScript.calls.length;
   const tools = options.tools ?? {};
+  const firstStep = options.prepareStep?.({ stepNumber: 0 });
   loopScript.calls.push({
     modelId: modelIdOf(options.model),
-    system: options.system ?? '',
+    // Was der erste Schritt WIRKLICH sieht: `prepareStep` legt die Rezept-
+    // Registry (Methoden, `rezept_laden`, Agent-Default) auf den Basistext.
+    // Der Loop schickt Prompt und Turn-Teil als zwei System-Nachrichten
+    // (`withTurnContext`); aufgezeichnet wird, was das Modell zusammen liest.
+    system: systemText(firstStep?.system ?? options.system),
+    messagesJson: JSON.stringify(options.messages ?? []),
     toolNames: Object.keys(tools),
+    toolChoice: firstStep?.toolChoice ?? null,
+    messages: options.messages ?? [],
+    firstStepActiveTools: firstStep?.activeTools ?? null,
+    afterCallsToolChoice: null,
   });
 
   const response = queue.shift();
@@ -148,7 +205,9 @@ export function fakeLoopStreamText(options: {
     );
   }
 
-  const runCall = async (call: ScriptedCall, i: number): Promise<void> => {
+  // Validation is async, so it runs as its own phase: a parallel step starts
+  // all its executes in one tick afterwards, as `checkSearchConcurrency` expects.
+  const prepareCall = async (call: ScriptedCall, i: number): Promise<() => Promise<void>> => {
     const entry = (tools as Record<string, { execute?: unknown }>)[call.tool];
     if (!entry || typeof entry.execute !== 'function') {
       throw new Error(
@@ -163,24 +222,41 @@ export function fakeLoopStreamText(options: {
     // before reaching any search. Every guard downstream then saw a failure the
     // product would never have produced — a green map of an invented world,
     // which is the one thing this tier must not produce.
-    const schema = (entry as { inputSchema?: { parse?: (v: unknown) => unknown } }).inputSchema;
-    const input = typeof schema?.parse === 'function' ? schema.parse(call.args) : call.args;
+    // Go through `asSchema` rather than assuming zod: the loop hands the SDK
+    // `jsonSchema(...)` wrappers (`toolsForProvider`), which carry `validate`
+    // but no `.parse`. A schema without `validate` throws instead of falling
+    // back to raw args — raw args are the failure mode described above.
+    // Imported lazily: the test's `vi.mock('ai')` factory loads this module,
+    // so a static value import of `ai` here deadlocks collection.
+    const { asSchema } = await import('ai');
+    const { validate } = asSchema((entry as { inputSchema?: FlexibleSchema<unknown> }).inputSchema);
+    if (!validate) throw new Error(`scripted tool "${call.tool}" has no validating input schema`);
+    const parsed = await validate(call.args);
+    if (!parsed.success) throw parsed.error;
+    const input = parsed.value;
 
     const execute = entry.execute as (
       input: unknown,
       opts: { toolCallId: string; messages: never[] }
     ) => unknown;
-    const result = await execute(input, { toolCallId: `t${callIndex}-${i}`, messages: [] });
-    loopScript.toolCalls.push({ tool: call.tool, result });
+    return async () => {
+      const result = await execute(input, { toolCallId: `t${callIndex}-${i}`, messages: [] });
+      loopScript.toolCalls.push({ tool: call.tool, result });
+    };
   };
 
   return {
     stream: (async function* () {
       const calls = response.calls ?? [];
       if (response.parallel) {
-        await Promise.all(calls.map((call, i) => runCall(call, i)));
+        const runs = await Promise.all(calls.map((call, i) => prepareCall(call, i)));
+        await Promise.all(runs.map((run) => run()));
       } else {
-        for (const [i, call] of calls.entries()) await runCall(call, i);
+        for (const [i, call] of calls.entries()) await (await prepareCall(call, i))();
+      }
+      const record = loopScript.calls[callIndex];
+      if (record && calls.length > 0) {
+        record.afterCallsToolChoice = options.prepareStep?.({ stepNumber: 1 })?.toolChoice ?? null;
       }
       yield* partsOf(response);
     })(),

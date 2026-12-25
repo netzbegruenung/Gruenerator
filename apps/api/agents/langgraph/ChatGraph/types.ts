@@ -2,8 +2,7 @@
  * ChatGraph Type Definitions
  *
  * Defines the state structure and types for the LangGraph-based chat system.
- * This provides explicit control flow for agentic chat, solving the AI SDK
- * toolChoice: 'required' loop trap.
+ * This provides explicit control flow for agentic chat.
  *
  * NOTE: req/res are intentionally NOT part of the graph state.
  * The controller handles HTTP streaming via the @ai-sdk/langchain adapter,
@@ -11,14 +10,27 @@
  */
 
 import type { SubcategoryFilters } from '../../../config/systemCollectionsConfig.js';
+import type {
+  NotebookEditPolicy,
+  NotebookShareMode,
+} from '../../../database/services/NotebookQdrantHelper.js';
 import type { AgentConfig } from '../../../routes/chat/agents/types.js';
-import type { SystemMcpKey } from '../../../services/mcp/systemMcpServers.js';
-import type { AIWorkerPool } from '../../../workers/types.js';
+import type { ArtifactKindId } from '../../../routes/chat/services/artifactKindRegistry.js';
+import type { EditableArtifact } from '../../../routes/chat/services/editAddressee.js';
+import type { CloudWriteOp } from '../../../services/files/nextcloudShareWriter.js';
+import type { FriendChatContext } from '../../../services/friends/friendChatContext.js';
+import type { ProjectCollabDoc } from '../../../services/groups/projectCollabDocs.js';
+import type { ProjectTaskBoard } from '../../../services/groups/projectTaskBoard.js';
+import type { RenderedMemory } from '../../../services/memory/memoryPrompt.js';
+import type { SystemCollection } from '../../../services/notebook/systemNotebookSources.js';
+import type { UserAgentInput } from '../../../services/userAgents/userAgentsRepository.js';
 import type { ForbiddableArtifact } from './nodes/fastPathGuards.js';
 import type {
+  SourceCoverage,
   WolkeFileRef,
   ConnectFileRef,
   CurrentBoard,
+  CurrentCanvas,
   ConfirmActionType,
   ChartPayload,
   ArtifactPayload,
@@ -26,11 +38,36 @@ import type {
   SocialPostPayload,
   SearchIntent,
   ClientPlatform,
+  VisualBlockKind,
+  SharepicSize,
   SharepicVariant,
+  SharepicRegion,
+  PublicOwnership,
+  GroupAudience,
+  CreateRecurringTaskBody,
+  McpToolGrant,
+  FriendId,
+  FriendSettingsBody,
+  BrowserSessionMeta,
+  ReasoningPreference,
+  ComputerUseRequest,
 } from '@gruenerator/contracts';
+import type { SlideDeckOperation } from '@gruenerator/contracts/slides';
+import type { RoleLandesverbandInput } from '@gruenerator/shared/agents';
+import type { ArtifactCreateKind } from '@gruenerator/shared/chat-intents';
+import type { NewBoardCard } from '@gruenerator/shared/utils';
 import type { ModelMessage } from 'ai';
 
-export type { WolkeFileRef, ConnectFileRef, CurrentBoard, SocialPostPayload };
+export type { WolkeFileRef, ConnectFileRef, CurrentBoard, CurrentCanvas, SocialPostPayload };
+
+/** The chat sharepic card marked active for chat editing (request `currentSharepic`). */
+export interface CurrentSharepic {
+  variantId: string;
+  canvasId?: string | null | undefined;
+  canvasType: string;
+  /** „Bereich markieren“: the rectangle drawn for this turn. */
+  region?: SharepicRegion | null | undefined;
+}
 
 /**
  * Retrieval backends the classifier can request for one turn. When several are
@@ -113,6 +150,8 @@ export interface GeneratedImageResult {
   prompt: string;
   style: ImageStyle;
   generationTimeMs: number;
+  /** Mediathek row of the image (`shared_media.share_token`); absent when the write failed or on messages from before 11/2026. */
+  shareToken?: string;
 }
 
 /** A collaborative document (presentation / sheet / text doc) created within a
@@ -126,6 +165,8 @@ export interface CreatedDocument {
   title: string;
   subtype: string;
   url: string;
+  /** Begleitdokument: Karte ja, Panel nicht von selbst — siehe `documentCreatedEventSchema`. */
+  background?: boolean;
 }
 
 /**
@@ -147,6 +188,7 @@ export interface ThreadToolContext {
     | 'sheet'
     | 'document'
     | 'pdf'
+    | 'explainable'
     | 'board';
   /** Kind-specific reference (mcp: serverId, created docs: documentId, pdf: the
    *  stored `<uuid>.pdf` asset FILE NAME — deliberately not a collaborative-
@@ -276,6 +318,27 @@ export interface SearchResult {
   chunkIndex?: number | undefined;
   similarityScore?: number | undefined;
   collectionId?: string | undefined;
+  /** Priorität der Notebook-Quelle; `normal` bzw. fehlend heißt ohne Markierung. */
+  priority?: 'high' | 'normal' | 'low' | null;
+  /** Fundstelle im Dokument (`notebook_quellen`): Seite und Zeichenbereich im Originaltext. */
+  pageNumber?: number | null;
+  /** Letzte Seite, wenn die Fundstelle über einen Seitenwechsel reicht. */
+  pageTo?: number | null;
+  charStart?: number | null;
+  charEnd?: number | null;
+  /** Der belegte Wortlaut, wenn er nicht der Anfang von `content` ist. */
+  citedText?: string;
+  /** Persistiert: die Antwort DES Turns, der die Zeile geschrieben hat, hat
+   *  diese Quelle zitiert. Gesetzt nur von `SourceRegistry.getResults`; die
+   *  Übernahme in spätere Turns (`toSources`) holt zitierte Quellen zuerst. */
+  cited?: true;
+  /** Länge des ganzen Originaltexts, wenn `content` nur ein Teil davon ist und
+   *  der Erzeuger das Ganze kennt (gelesene Seite, Dokument). Daraus rechnet
+   *  `sourceRegistry` die Abdeckung; fehlt das Feld, gilt `content` als Ganzes. */
+  totalChars?: number;
+  /** Der Inhalt ist eine Auswertung über den GANZEN Text (eine Zählung), kein
+   *  Ausschnitt — die Abdeckung ist dann vollständig, so kurz die Zeile ist. */
+  readsWhole?: true;
   [key: string]: unknown;
 }
 
@@ -318,9 +381,16 @@ export interface Citation {
   chunkIndex?: number | undefined;
   similarityScore?: number | undefined;
   collectionId?: string | undefined;
+  /** See `readerCollectionId` in chatCitationBase. */
+  readerCollectionId?: string | undefined;
+  /** See `readerDocument` in chatCitationBase. */
+  readerDocument?: { documentId: string; notebookId: string | null } | undefined;
+  pageNumber?: number | null;
   // Set when this citation came from a fan-out per-document retrieval
   // (multi-document chat). Lets the UI group source cards by referenced doc.
   documentSourceId?: string | undefined;
+  /** Gelesener Anteil der Quelle, gesetzt von `SourceRegistry.getCitations`. */
+  coverage?: SourceCoverage | undefined;
 }
 
 /**
@@ -335,7 +405,24 @@ export type DocumentSourceKind =
   | 'attachment' // threadAttachments (uploaded file context)
   | 'current_doc' // currentDocument (open in docs editor)
   | 'wolke' // wolkeFiles (@wolke mentionable — Nextcloud file picker)
-  | 'connect'; // connectFiles (@connect mentionable — Nango-connected provider file picker)
+  | 'connect' // connectFiles (@connect mentionable — Nango-connected provider file picker)
+  | 'system_document'; // notebookSources (system-collection document handed over from the reader)
+
+/**
+ * A notebook document handed from the document reader to the chat, already
+ * authorized for this turn (`resolveNotebookSources`, the reader's own access
+ * rules). `user`: own, or a collaborator's read through `notebookId`.
+ * `system`: one URL of a system collection, checked under its default filter.
+ */
+export type ResolvedNotebookSource =
+  | {
+      kind: 'user';
+      documentId: string;
+      notebookId: string | null;
+      ownerUserId: string;
+      title: string;
+    }
+  | { kind: 'system'; collection: SystemCollection; sourceUrl: string; title: string };
 
 /**
  * Normalized reference to a single document the user is working with this turn.
@@ -356,6 +443,17 @@ export interface DocumentSource {
   // For `connect` kind: the provider + fileId so searchNode can fetch the file
   // content via the matching Nango provider API client at retrieval time.
   connect?: ConnectFileRef | undefined;
+  // For a `document` handed over from the notebook reader: whose `user_id` its
+  // chunks carry (read with it, not the viewer's) and the notebook it was read
+  // through (null = the viewer's own). Authorized upstream in streamContext.
+  ownerUserId?: string;
+  notebookId?: string | null;
+  // For `system_document` kind: the system collection and the STORED source_url.
+  systemDocument?: { collection: SystemCollection; sourceUrl: string };
+  /** Eine im Chat benannte Webseite, die als Dokument gelesen wird
+   *  (`namedPageDocuments`) — nicht eine hochgeladene Datei. Nur für die
+   *  Benennung gegenüber dem Modell („kommunal.de" (Webseite)). */
+  webpage?: true;
 }
 
 /**
@@ -419,6 +517,23 @@ export interface ExamplesToolResult {
 }
 
 /**
+ * Ein Turn, der das GANZE Material braucht (eine Zusammenfassung). Entschieden
+ * in `routes/chat/services/wholeDocument.ts`, dort steht auch, warum.
+ */
+export interface WholeDocumentTurn {
+  /** `turn`: die Anhänge dieses Turns. `thread`: die früheren des Gesprächs. */
+  origin: 'turn' | 'thread';
+  /** `summary`: der Auftrag fasst zusammen. `paste`: das Material dieses Turns
+   *  ist eingefügter Text und passt ganz ins Budget (#5406). */
+  ask: 'summary' | 'paste';
+  docs: Array<{ name: string; text: string; documentId: string | null }>;
+  chars: number;
+  budgetChars: number;
+  /** Passt der Volltext ins Budget? Dann steht er im Prompt, sonst Map-Reduce. */
+  fits: boolean;
+}
+
+/**
  * Persisted thread attachment with summary for context in subsequent messages.
  */
 export interface ThreadAttachment {
@@ -434,6 +549,11 @@ export interface ThreadAttachment {
    *  retrieve it via RAG instead of re-injecting truncated full text. */
   documentId: string | null;
   summary: string | null;
+  /** Ob die Originalbytes des Anhangs gespeichert sind (`file_data`): jedes PDF
+   *  und Foto bis 8 MB — siehe die DB-seitige ThreadAttachment. */
+  hasFileData: boolean;
+  /** PDFs: beim Upload als ausfüllbares Formular erkannt (`isFillablePdf`). */
+  pdfFillable: boolean;
   createdAt: Date;
 }
 
@@ -457,6 +577,24 @@ export interface CurrentDocument {
   selectionText: string | null;
 }
 
+/**
+ * Ein Stück Material, das dieser Turn mitbringt — der Text, an dem das Modell
+ * arbeiten soll. Die Liste ist die Wahrheit; `attachmentContext` ist ihre
+ * gerenderte Fassung (`renderTurnMaterial`) und wird nur über
+ * `routes/chat/services/materialItems.ts` geschrieben (#5430).
+ *
+ * - `upload` / `paste`: eine Datei bzw. ein eingefügter Text. `heading` ist die
+ *   Abschnittsüberschrift ohne Rauten; bei einer Datei ohne lesbaren Text trägt
+ *   `text` den Platzhalter.
+ * - `reference`: per `@datei` / `@text` gewählte gespeicherte Inhalte.
+ * - `client`: Kontext, den der Client mitschickt (Docs-Editor, Auswahl).
+ * - `sharepic`: der Stand des offenen Sharepics.
+ */
+export type TurnMaterialItem =
+  | { kind: 'upload' | 'paste'; name: string; heading: string; text: string }
+  | { kind: 'reference'; heading: 'REFERENZIERTE DOKUMENTE' | 'REFERENZIERTE TEXTE'; text: string }
+  | { kind: 'client' | 'sharepic'; text: string };
+
 export interface ChatGraphInput {
   messages: ModelMessage[];
   threadId?: string | undefined;
@@ -468,8 +606,9 @@ export interface ChatGraphInput {
    */
   userId?: string | undefined;
   enabledTools: Record<string, boolean>;
-  aiWorkerPool: AIWorkerPool;
   attachmentContext?: string | undefined;
+  /** The items `attachmentContext` was rendered from — see `TurnMaterialItem`. */
+  turnMaterial?: TurnMaterialItem[] | undefined;
   imageAttachments?: ImageAttachment[] | undefined;
   threadAttachments?: ThreadAttachment[] | undefined;
   /**
@@ -478,11 +617,38 @@ export interface ChatGraphInput {
    * pandas interpreter (`df`) instead of doing arithmetic in its head.
    */
   hasTabularAttachment?: boolean | undefined;
+  /**
+   * True when the person attached a spreadsheet of their own (this turn or
+   * earlier) — `hasTabularAttachment` minus the CSVs drawn from a PDF's tables.
+   * Only such a file can be filled in; live 14.12.2026 „IBAN trag ich selbst
+   * ein" next to two train tickets became a spreadsheet fill and the reply
+   * claimed a finished claim without calling the claim tool.
+   */
+  hasSheetFile?: boolean | undefined;
+  /**
+   * Anzahl der aktiven eigenen Wolke-Verbindungen. Das primäre Tor für
+   * `cloud_files` im Werkzeugkatalog — er wird synchron gebaut und kann die
+   * Frage nicht selbst stellen. Gesetzt in `buildStreamContext` aus einem
+   * 60-Sekunden-Cache; `undefined` heißt „nicht ermittelt", nicht „keine".
+   */
+  cloudConnectionCount?: number | undefined;
+  /**
+   * Welche Atlassian-Produkte (Jira/Confluence) das Konto verbunden hat — das
+   * Tor für `atlassian` im Werkzeugkatalog. 60-Sekunden-Cache in
+   * `buildStreamContext`; `undefined` heißt „nicht ermittelt", nicht „keine".
+   */
+  atlassianConnections?: { jira: boolean; confluence: boolean } | undefined;
   /** THIS turn's fillable-PDF attachments (name + base64), for the PDF form
    *  tools. Needed separately from `threadAttachments`, which carries no bytes
    *  and is only written after the turn completes — on the very first turn
    *  ("here is my form, fill it in") the DB has nothing yet. */
   pdfFormAttachments?: Array<{ name: string; data: string }> | undefined;
+  /** THIS turn's tabular attachments (name + extracted text), for the pandas
+   *  codegen. Same reason as `pdfFormAttachments`: `threadAttachments` is only
+   *  written after the turn, and a vectorized table is gone from
+   *  `attachmentContext` — the first-turn codegen had neither. */
+  turnTabularTexts?:
+    Array<{ name: string; text: string; mimeType?: string; data?: string }> | undefined;
   /**
    * True when the requesting client declared the run_python client tool
    * (clientTools includes 'run_python') — i.e. it can execute the pandas code
@@ -490,6 +656,15 @@ export interface ChatGraphInput {
    * so their tabular guidance must not promise code execution.
    */
   clientCanRunPython?: boolean | undefined;
+  /** The client also declared the `tabelle_auswerten` capability: it resumes a
+   *  client tool after an approval. Old clients with only `run_python` cannot. */
+  clientCanUseTabularTool?: boolean | undefined;
+  /** The client declared the `render_sharepic` client tool — it can render a
+   *  chat sharepic to an image for `check_sharepic`. Mobile/voice cannot. */
+  clientCanRenderSharepic?: boolean | undefined;
+  /** „Computer bedienen“ is on for this chat: the desktop app's run, which
+   *  `browser_action` executes against. Absent on every other client. */
+  computerUse?: ComputerUseRequest | undefined;
   /**
    * A spreadsheet result the client already computed in the browser (Pyodide).
    * Injected via formatComputedResultContext so the model treats it as ground
@@ -510,32 +685,91 @@ export interface ChatGraphInput {
    */
   defaultNotebookId?: string | undefined;
   /**
+   * Notebooks shared into the thread's project (system slugs and user-notebook
+   * UUIDs), read by streamContext for active members only. Bound like an
+   * agent's `defaultNotebookIds` in `initializeChatState`: the implicit gate
+   * for slugs, `resolveUserNotebookDocumentIds` (read access) for UUIDs. An
+   * @notebook mention still overrides.
+   */
+  projectNotebookIds?: string[] | undefined;
+  /**
    * Document IDs from a user-owned (UUID) notebook the user picked in the
    * composer, pre-resolved by streamContext (ownership enforced there). Unioned
    * with the agent's own bound user-notebook docs. Scopes search only when the
    * user hasn't explicitly @mentioned a notebook this turn.
    */
   defaultNotebookDocumentIds?: string[] | undefined;
+  /** Notebook each of the above documents came in through (`resolveUserNotebookDocumentIds`). */
+  documentNotebookIds?: Record<string, string> | undefined;
   documentIds?: string[] | undefined;
   textIds?: string[] | undefined;
   documentChatIds?: string[] | undefined;
+  documentChatLabels?: Record<string, string> | undefined;
   boardIds?: string[] | undefined;
   sheetIds?: string[] | undefined;
   docMentionIds?: string[] | undefined;
   wolkeFiles?: WolkeFileRef[] | undefined;
   connectFiles?: ConnectFileRef[] | undefined;
+  /** None of `wolkeFiles`/`connectFiles` was picked this turn — all carried
+   *  from earlier turns (#4112). Material, not a forced route (#4897). */
+  cloudFilesCarriedOnly?: boolean;
+  /** Notebook documents handed over from the reader, authorized this turn. */
+  notebookSources?: ResolvedNotebookSource[];
+  /** None of `notebookSources` was picked this turn — all carried from earlier
+   *  turns. Carried material is available but does not force a route (#4861). */
+  notebookSourcesCarriedOnly?: boolean;
+  /** @link pages picked in earlier turns of the thread (#4861). Unlike
+   *  `attachedWebpageUrls` they are only crawled when the turn retrieves anyway. */
+  carriedWebpageUrls?: string[];
   /**
-   * URLs explicitly attached in the composer via the @web mention. Merged with
+   * URLs explicitly attached in the composer via the @link mention. Merged with
    * the classifier's auto-detected URLs and crawled through the scrape_url path.
    */
   attachedWebpageUrls?: string[] | undefined;
   currentDocument?: CurrentDocument | undefined;
   currentBoard?: CurrentBoard | undefined;
+  currentCanvas?: CurrentCanvas | undefined;
+  currentSharepic?: CurrentSharepic | undefined;
+  /** Katalog-id aus einem `vorlage:`-Token — ungeprüft, der Sharepic-Pfad löst sie auf. */
+  sharepicVorlageId?: string | undefined;
   userLocale?: UserLocale | undefined;
   clientPlatform?: ClientPlatform | undefined;
+  visualBlocks?: VisualBlockKind[] | undefined;
+  /** Sizes the client declared it can show, already resolved (`resolveSharepicSizes`). */
+  sharepicSizes?: SharepicSize[] | undefined;
   customSystemPrompt?: string | undefined;
+  roleBausteinActive?: boolean | undefined;
+  /**
+   * Die Profilrollen der Person. Der Rezept-Katalog leitet daraus ab, welche
+   * Landesverbands-Rezepte das Modell überhaupt kennen darf — dieselbe
+   * Zuteilung, die Agentura und das Mention-Menü anwenden.
+   */
+  userRoles?: readonly RoleLandesverbandInput[] | undefined;
+  /** Die im Turn aktive Rolle (aufgelöste `roleRef`) — Quelle des LV-Rezept-Vorzugs. */
+  activeRole?: RoleLandesverbandInput | null | undefined;
+  /** Ausdrücklicher Landesverband des Projekts, in dem der Chat liegt. Siehe `ChatGraphState.projectLandesverband`. */
+  projectLandesverband?: string | null | undefined;
   activeSkillMention?: string | undefined;
+  /** Siehe `ChatGraphState.reasoningPreference`. */
+  reasoningPreference?: ReasoningPreference | undefined;
+  /** Gewählte Methoden-Rezepte (`skillRole === 'methode'`). Siehe `ChatGraphState.methodSkillMentions`. */
+  methodSkillMentions?: string[] | undefined;
+  /** Zeilen-id der gewählten Textform. Schlägt die Mention beim Nachschlag. */
+  activeRecipeId?: string | undefined;
   userInstructions?: string | undefined;
+  /** Anweisungen des Projekts, in dem der Chat liegt (`group_instructions`). */
+  projectInstructions?: { projectName: string; text: string } | null | undefined;
+  projectDocs?: ProjectCollabDoc[] | null | undefined;
+  /** Aufgaben-Board des Projekts samt offenen Karten. Siehe `ChatGraphState.projectTaskBoard`. */
+  projectTaskBoard?: ProjectTaskBoard | null | undefined;
+  /** Nur im Chat mit einem Friend. Siehe `ChatGraphState.friendContext`. */
+  friendContext?: FriendChatContext | null | undefined;
+  /** Projekt des Threads samt durchsuchbarer Dokument-IDs. Siehe `ChatGraphState.project`. */
+  project?: ChatProject | null | undefined;
+  /** Ins Projekt des Threads geteilte Rezepte (`user_text_forms`-Ids). Siehe `ChatGraphState.projectRecipeIds`. */
+  projectRecipeIds?: string[] | undefined;
+  /** Projekt-Schalter „Nur Projekt-Rezepte verwenden". Siehe `ChatGraphState.projectRecipesExclusive`. */
+  projectRecipesExclusive?: boolean | undefined;
   contextWindowTokens?: number | undefined;
 }
 
@@ -546,6 +780,29 @@ export interface ChatGraphInput {
  * NOTE: Does not include req/res - the graph is decoupled from HTTP.
  * Streaming is handled by the controller via @ai-sdk/langchain adapter.
  */
+/** Ein Nachschlage-Schritt eines früheren Turns, so knapp wie der Schreiber ihn braucht. */
+export interface PriorLookup {
+  toolName: string;
+  /** `query`, ersatzweise `url` des Aufrufs. */
+  query: string | null;
+  resultCount: number | null;
+  failed: boolean;
+}
+
+export interface SiteScope {
+  siteId: string;
+  subdomain: string;
+  title: string;
+  /** Publishing is offered only to admins of the site. */
+  role: 'admin' | 'editor';
+  /** What the person had selected in the editor, by id. */
+  selection: { pageId?: string; blockId?: string; itemId?: string } | null;
+  /** The draft outline at the start of the turn (JSON), or null when too large or unreadable. */
+  outline: string | null;
+  /** The blog article open in the article editor, when the turn comes from there. */
+  article?: { id: string; title: string } | null;
+}
+
 export interface ChatGraphState {
   /**
    * The search query was inherited from a prior turn because this turn's ask was
@@ -563,14 +820,14 @@ export interface ChatGraphState {
   injectionSuspected?: boolean | undefined;
 
   /**
-   * This `agentic` turn reached the loop via Tier-3.5 demotion of a RETRIEVAL
-   * heuristic (web/search/examples/bundestag/…), not because the user asked
-   * for open-ended work. The loop requires a first tool call on such turns —
-   * without it the planner answered "Da ich in diesem Turn keine aktuellen
-   * Recherche-Ergebnisse habe …" to a plain factual question it was supposed
-   * to look up.
+   * Counterpart for PROSE verdicts: this `agentic` turn reached the loop
+   * because the classifier's prose verdict (`produktion`, `direct`, …) goes
+   * through `proseGoesToLoop`. Carries that verdict so the auto policy keeps
+   * the prose lane and reasoning level (`reasoning: 'off'`) — without it a
+   * poem ran with the `agentic` row's `low` (E3 run B, 05.11.2026: 5.5 → 12.9 s).
+   * Only the model lookup reads it; routing and tools still see `agentic`.
    */
-  loopDemotedFromRetrieval?: boolean | undefined;
+  loopDemotedFromProse?: SearchIntent | undefined;
 
   /**
    * The LLM classifier itself said this turn needs research (`needsResearch:
@@ -579,11 +836,8 @@ export interface ChatGraphState {
    * Vorwürfe zu identifizieren" — followed by `intent: direct`, zero searches,
    * and an answer that invented the facts.
    *
-   * Same consequence as {@link loopDemotedFromRetrieval} (a recognised
-   * retrieval need that produces no tool call), different source: that one
-   * comes from the Tier-3.5 heuristic demotion, this one from the model
-   * contradicting itself. Kept as a separate field so the log tells you WHICH
-   * of the two happened.
+   * The turn goes to the loop (`turnPlan`), where the model decides with the
+   * tools at hand whether to look it up.
    */
   classifierContradictedResearch?: boolean | undefined;
 
@@ -592,10 +846,25 @@ export interface ChatGraphState {
   threadId: string | null;
   agentConfig: AgentConfig;
   enabledTools: Record<string, boolean>;
-  aiWorkerPool: AIWorkerPool;
+  /**
+   * Background runs only (recurring tasks with `allow_writes`): create-type
+   * confirm actions (see HEADLESS_DIRECT_WRITE_TYPES) execute directly instead
+   * of being refused for lack of a thread. Deletes/shares/publishes are NOT
+   * in that set and stay refused. Null/absent in interactive chat turns.
+   */
+  headlessAllowWrites?: boolean | undefined;
   userLocale: UserLocale;
   /** Client shell ('web'/'app') — distinct from `platform`, the social-post target. */
   clientPlatform: ClientPlatform;
+  /**
+   * Visual-block kinds the client draws (```bars etc.). Absent or empty for a
+   * client that did not say — the answer prompt then teaches none of them.
+   * Optional because a state saved before the field existed (a resumed
+   * interrupt) does not carry it.
+   */
+  visualBlocks?: VisualBlockKind[];
+  /** Sharepic sizes the client can show; absent on a state saved before the field existed. */
+  sharepicSizes?: SharepicSize[];
   /** Tool family the thread's last substantive turn used (see ThreadToolContext). */
   lastToolContext?: ThreadToolContext | null;
   /**
@@ -607,6 +876,61 @@ export interface ChatGraphState {
    * `listThreadArtifacts`; empty when the thread produced none.
    */
   threadArtifacts?: ThreadToolContext[];
+  /**
+   * The artifact the edit-target resolver (`resolveEditTarget`) picked for THIS
+   * turn among several in the thread; absent when it did not run or picked none.
+   * The early sharepic branches read it: a pick of another artifact keeps them
+   * out, even when the previous turn made a sharepic (#6215).
+   */
+  resolvedEditTarget?: ThreadToolContext | null;
+  /**
+   * The notebook of the thread's last successful `notebook_quellen` call
+   * (`notebookIdFromSteps`). A follow-up tool ask that no longer names the
+   * notebook pins the tool on it; the tool resolves the same id itself.
+   */
+  threadNotebookId?: string | null;
+  /**
+   * The notebook of a successful `notebook_quellen` call in the assistant turn
+   * RIGHT BEFORE this one — null when that turn ran none. A short referential
+   * follow-up („nun die vorletzte") continues that turn's tool work.
+   */
+  lastTurnNotebookId?: string | null;
+  /**
+   * The assistant turn RIGHT BEFORE this one tried to retrieve something and
+   * every retrieval call failed (`priorTurnRetrievalFailed`). A short follow-up
+   * („finde es") is then a retry and runs the loop instead of a tool-less lane.
+   */
+  lastTurnRetrievalFailed?: boolean;
+  /**
+   * Die Nachschlage-Schritte der letzten Turns dieses Threads, älteste zuerst
+   * (`priorLookups`). Der Schreiber sieht sonst nur die Werkzeuge SEINES Turns
+   * und beantwortete „hast du vorhin nachgesehen?" mit „in diesem Turn nicht"
+   * (#3931).
+   */
+  threadLookups?: PriorLookup[];
+  /**
+   * Was der Assistenz-Turn DIREKT vor diesem gebaut oder bearbeitet hat
+   * (Sharepic, Social-Post, Bild, Dokument, Tabelle). `lastToolContext`
+   * taugt dafür nicht: `chat_threads.last_tool_context` überschreibt erst das
+   * NÄCHSTE Artefakt, und
+   * ohne diesen Adressaten wurde Tage später „Verbesser den Antrag" zur
+   * Sharepic-Bearbeitung (Beta-Audit 30.09.2026). Eine Liste statt eines
+   * Schalters je Art, weil jede Bearbeitungs-Weiche dieselbe Frage stellt —
+   * siehe `priorTurnEditables`.
+   */
+  lastTurnEditables?: EditableArtifact[];
+  /**
+   * Das Artefakt, das der Assistenz-Turn DIREKT davor am Ende angeboten hat
+   * („Soll ich daraus eine Präsentation machen?"), gelesen aus
+   * `metadata.offer` (`artifactOffer.ts`). Null ohne Angebot.
+   */
+  lastTurnOffer?: ArtifactKindId | null;
+  /**
+   * Dieser Turn ist das „ja" auf {@link lastTurnOffer}: der Klassifikator hat
+   * ihn dorthin geroutet, und die Erstell- und Lizenz-Tore lassen ihn durch,
+   * obwohl der Text selbst nichts bestellt.
+   */
+  acceptedOfferKind?: ArtifactKindId | null;
   /** Last user text with mention tokens fully REMOVED — for regex heuristics
    *  that would false-positive on labels ("Bild generieren"). The messages on
    *  state carry the label form ("@Label") instead. */
@@ -631,13 +955,29 @@ export interface ChatGraphState {
   onResearchProgress?: ((message: string) => void) | undefined;
 
   // Attachment context
+  /** Rendered from `turnMaterial` — read it, never assemble it by hand. */
   attachmentContext: string | null;
+  turnMaterial: TurnMaterialItem[];
   imageAttachments: ImageAttachment[];
   threadAttachments: ThreadAttachment[];
+  /** Set by `enrichContext` when the turn needs whole documents — see `WholeDocumentTurn`. */
+  wholeDocument?: WholeDocumentTurn | null | undefined;
   hasTabularAttachment: boolean;
+  /** See the input-side field. */
+  hasSheetFile: boolean;
+  /** See the input-side field: the tool-catalog gate for `cloud_files`. */
+  cloudConnectionCount: number;
+  /** See the input-side field: the tool-catalog gate for `atlassian`. */
+  atlassianConnections: { jira: boolean; confluence: boolean };
   /** See the input-side field: this turn's fillable PDFs, name + base64. */
   pdfFormAttachments: Array<{ name: string; data: string }>;
+  /** See `ChatGraphInput.turnTabularTexts`. */
+  turnTabularTexts?:
+    Array<{ name: string; text: string; mimeType?: string; data?: string }> | undefined;
   clientCanRunPython: boolean;
+  clientCanUseTabularTool: boolean;
+  clientCanRenderSharepic: boolean;
+  computerUse?: ComputerUseRequest | undefined;
 
   // Notebook scoping (from @notebook mentions)
   notebookIds: string[];
@@ -653,12 +993,23 @@ export interface ChatGraphState {
   defaultNotebookCollectionIds: string[];
   // Document IDs from a user-owned notebook bound to the agent as its default.
   defaultNotebookDocumentIds: string[];
+  // Notebook each user-notebook document came in through — becomes the hit's
+  // `collectionId`, so the reader can open a collaborator's document.
+  documentNotebookIds?: Record<string, string>;
 
   // Document scoping (from @datei mentions)
   documentIds: string[];
 
   // Document chat scoping (from @dokumentchat multi-select)
   documentChatIds: string[];
+  // Dateiname je vektorisiertem Dokument dieses Turns (documentId → Name).
+  //
+  // Ein Anhang, der in DIESEM Turn hochgeladen wurde, steht noch in keiner
+  // `threadAttachments`-Zeile — die entsteht erst nach der Antwort. Ohne diese
+  // Karte fällt `buildDocumentSources` auf „Dokument 1" zurück, und der Name,
+  // den der*die Nutzer*in gerade hochgeladen hat, taucht weder in den Quellen
+  // noch in `dokumente_lesen` auf.
+  documentChatLabels?: Record<string, string> | undefined;
 
   // Board context (from @board mentions)
   boardIds: string[];
@@ -668,9 +1019,27 @@ export interface ChatGraphState {
   sheetIds: string[];
   sheetContext: string | null;
 
+  // Target sheet for a Tier-2.7 follow-up edit (lastToolContext pickup) — set
+  // only by classifierNode's edit_sheet branch, distinct from sheetIds' @mention
+  // scoping. See ChatGraphState.docMentionIds for the document equivalent.
+  sheetEditId: string | null;
+
   // Collaborative document context (from @doc mentions)
   docMentionIds: string[];
   documentMentionContext: string | null;
+
+  // Der Text, den der Einfache-Sprache-Agent in DIESEM Turn übertragen soll —
+  // vom Router aus `resolveOriginalText` gesetzt, sonst null.
+  //
+  // Er existiert, damit Übertragung und Prüfung nachweislich denselben
+  // Ausgangstext meinen. Ohne ihn liefen beide auseinander: der Antwortschritt
+  // sieht den ganzen Thread (`formatThreadAttachmentsContext` spielt den
+  // Volltext JEDES früheren Anhangs wieder ein), die Prüfkette nur den
+  // aktuellen Turn. Am 13.08.2026 übertrug Schritt 1 deshalb den Artikel aus
+  // dem vorigen Turn, während Schritt 3 gegen das frisch eingefügte Material
+  // prüfte — der Bericht meldete folgerichtig „Halluzination, ABLEHNUNG" für
+  // eine Fassung, die nur am falschen Original gemessen worden war.
+  pipelineSourceText: string | null;
 
   // Wolke (Nextcloud) file refs selected via @wolke mentionable.
   // Downloaded + parsed inline at searchNode time; never persisted.
@@ -679,8 +1048,22 @@ export interface ChatGraphState {
   // Connected-account (Nango) file refs selected via @connect mentionable.
   // Downloaded + parsed inline at searchNode time; never persisted.
   connectFiles: ConnectFileRef[];
+  // True when every cloud file was carried from an earlier turn — same rule
+  // as `notebookSourcesCarriedOnly`.
+  cloudFilesCarriedOnly: boolean;
 
-  // URLs attached via the @web mentionable. The classifier unions these into
+  // Notebook documents handed over from the document reader (own, shared or
+  // system), re-authorized every turn in streamContext and carried per thread
+  // (`chat_threads.notebook_source_refs`). Retrieved like attached documents.
+  notebookSources: ResolvedNotebookSource[];
+  // True when every notebook source was carried from an earlier turn: then they
+  // are material the turn may use, not a reason to force the search route.
+  notebookSourcesCarriedOnly: boolean;
+
+  // @link pages from earlier turns — crawled only when the turn retrieves anyway.
+  carriedWebpageUrls: string[];
+
+  // URLs attached via the @link mentionable. The classifier unions these into
   // `detectedUrls` so the existing scrape_url path crawls them.
   attachedWebpageUrls: string[];
 
@@ -692,18 +1075,150 @@ export interface ChatGraphState {
   // context for board Q&A; presence + edit keywords route to edit_current_board.
   currentBoard: CurrentBoard | null;
 
+  // Live canvas state when chat is embedded in the sharepic studio sidebar.
+  // Primary context for sharepic Q&A (`text` is injected as AKTUELLES DOKUMENT)
+  // and the target of the loop's `edit_document` tool on the canvas surface
+  // (`snapshot`/`capabilities` feed runCanvasSuggest).
+  currentCanvas: CurrentCanvas | null;
+
+  // The chat card in Sharepic-Modus („Im Chat bearbeiten"): the default
+  // target of the loop's sharepic tools. Null when no card is open.
+  currentSharepic: CurrentSharepic | null;
+
+  // Sharepic-Vorlage, die die Person per `@vorlage` gewählt hat (Katalog-id aus
+  // dem Token, noch nicht gegen den Katalog geprüft). Ein frisches Sharepic
+  // füllt dann dieses Layout statt frei zu entwerfen.
+  sharepicVorlageId: string | null;
+
   // Custom system prompt (replaces entire agent system prompt when set)
   customSystemPrompt: string | null;
+
+  // customSystemPrompt is a CATALOGUE role's baustein (server-side persona),
+  // not a user-typed prompt. Keeps the loop's recipe self-loading mounted:
+  // suppressing recipes protects user personas, not our own role bausteine.
+  roleBausteinActive: boolean;
+
+  // Profilrollen der Person. Quelle der Landesverbands-Zuteilung im
+  // Rezept-Katalog: leer heißt „keine Landesgeschäftsstellen-Rolle" und damit
+  // keine LV-Rezepte — dieselbe Regel wie in Agentura und im Mention-Menü.
+  userRoles: readonly RoleLandesverbandInput[];
+
+  // Die im Turn aktive Rolle (aufgelöste `roleRef`), `null` bei „Ohne Rolle".
+  // Quelle des LV-Rezept-Vorzugs (`preferredLvRecipeMention`) — anders als
+  // `userRoles`, das nur die Sichtbarkeit regelt.
+  activeRole: RoleLandesverbandInput | null;
+
+  // Ausdrücklicher Landesverband des Projekts, in dem der Chat liegt
+  // (`groups.landesverband`). Schlägt `activeRole` im LV-Rezept-Vorzug.
+  projectLandesverband?: string | null;
 
   // Mention key of the active skill (e.g. 'instagram'). When set, respondNode
   // appends the skill's `skillSystemPrompt` as an additive section.
   activeSkillMention: string | null;
 
+  // „Nachdenken“ der Person für das Modell dieses Turns (`reasoningPreferenceOf`):
+  // `on` verlangt es, `off` hält es kurz, `auto`/null überlässt es der Regel.
+  // Angewendet in `resolveModel` und in der Loop-Lane.
+  reasoningPreference: ReasoningPreference | null;
+
+  // Methoden-Rezepte des Turns (Bundestag-Recherche, Rechtsstand): sie regeln
+  // Recherche, Belege und Zitierweise und belegen NICHT den exklusiven
+  // Textsorten-Platz `activeSkillMention` — eine Bürgeranfrage mit
+  // Bundestag-Recherche braucht beide. Gesetzt aus der Wahl der Person
+  // (`skill:`-Token/Composer, streamContext) und aus `activatesSkill` einer
+  // Erwähnung wie `@bundestag` (forcedIntentStage). Geladen im Single-Pass von
+  // `buildSystemMessage`, im Loop über die Rezept-Registry (`catalogAssembly`).
+  methodSkillMentions?: string[];
+
+  // Zeilen-id der gewählten angelernten Textform. Sie ist der stabile
+  // Schlüssel: eine Umbenennung der Mention tauscht das Rezept damit nicht
+  // still aus. Gesetzt schlägt sie die Mention im Nachschlag
+  // (`resolveRecipeBody`) und zählt wie diese als ausdrückliche Wahl.
+  activeRecipeId: string | null;
+
+  // Nachvollziehbarkeit: die Rezepte, die diesen Turn tatsächlich geformt
+  // haben. Gesetzt von `buildSystemMessage` (Prompt-Tür: explizite/implizite
+  // Mention oder Agent-Default) bzw. vom Loop aus der Rezept-Registry
+  // (`rezept_laden`). Wandert in die `done`-Metadaten und die persistierte
+  // Nachricht, damit die Oberfläche dezent ausweisen kann, welche
+  // Schreibvorgabe galt.
+  // `id` ist die Zeile, die den Turn getragen hat — vorhanden nur für eine
+  // angelernte Textform, weggelassen (nicht `null`) für einen Systemrumpf und
+  // für die Registry-Einträge des Loops, die keine id führen.
+  /** Loop turns only. Surfaces on the `done` event; the only value since #5441. */
+  loopMode?: 'unified';
+  usedRecipes?: { mention: string; title: string; source: 'system' | 'user'; id?: string }[];
+  // Die Titel der Vorlagen, die `vorlagen_vorschlagen` in diesem Turn als
+  // Galerie gezeigt hat. Der Reparatur-Schreiber erfährt davon nur hierüber
+  // (`buildArtifactNotes`), und `vorlagenOffer` bietet sie nicht noch einmal an.
+  vorlagenShown?: string[];
+  /** Grant cards for drifted connector tools this turn (mcpCatalog), persisted
+   *  as message metadata `toolGrants` so the card survives a reload. */
+  toolGrants?: McpToolGrant[];
+
   // User profile instructions (from profiles.custom_prompt, additive to all modes)
   userInstructions: string | null;
 
-  // Memory context (from mem0 cross-thread memory)
+  // Anweisungen der Projekt-Admins für alle Chats im Projekt (group_instructions).
+  projectInstructions: { projectName: string; text: string } | null;
+  /** Shared docs of the thread's project, titles only (`projectCollabDocs.ts`). */
+  projectDocs: ProjectCollabDoc[] | null;
+  /**
+   * Das Aufgaben-Board des Projekts (`groups.task_board_id`) mit den fälligsten
+   * offenen Karten (`projectTaskBoard.ts`). Der Prompt nennt sie, der Loop hält
+   * `boards_tasks` sichtbar. `null` ohne Projekt oder ohne Board.
+   */
+  projectTaskBoard?: ProjectTaskBoard | null;
+  /**
+   * Nur im Chat mit einem Friend: offene Karten und verbundene Ordner der
+   * Person für den Prompt, dazu ihr fester Konnektor (`friendChatContext.ts`).
+   */
+  friendContext?: FriendChatContext | null;
+  /**
+   * Das Projekt, in dem der Chat liegt (Zugriff wie `projectThreadScopeSql`),
+   * mit den Dokument-IDs seines Suchbereichs (Dateien + indexierte Docs). Der
+   * Loop hält damit die Projekt-Werkzeuge sichtbar (`catalogAssembly`) und
+   * sucht gezielt (`groups` action="search"). `null` außerhalb von Projekten.
+   */
+  project: ChatProject | null;
+
+  // Rezepte, die ins Projekt des Threads geteilt sind: der Loop listet sie im
+  // Katalog als eigenen Block vor den übrigen (`renderRecipeCatalog`).
+  projectRecipeIds?: readonly string[];
+  // Projekt-Schalter `groups.recipes_exclusive`: der Katalog führt an
+  // Textsorten nur die Projekt-Rezepte (`prioritizeProjectRecipes`).
+  projectRecipesExclusive?: boolean;
+
+  // The person's explicit memory for this turn (services/memory). `memoryContext`
+  // is the rendered, numbered text the prompt shows; `memories` is the same
+  // list as data, so the `memory` tool can resolve "Nr. 3" to a row id.
   memoryContext: string | null;
+  memories: RenderedMemory[] | null;
+  memoryEnabled: boolean;
+  /** „Temporärer Chat": the reason `memoryEnabled` is false, named in the
+   *  honesty note when the person asks to be remembered. */
+  temporaryChat?: boolean;
+  /** profiles.scheduled_tasks_enabled — without it no `recurring_tasks` tool and no pin. */
+  scheduledTasksEnabled: boolean;
+  /** Sites unlocked for the person (`isUserSitesEntitled`), read fresh per turn, web only. */
+  sitesEntitled?: boolean;
+  /**
+   * May set up Website Chatbots (`profileMayUseChatbots`: Sites, instance switch and, while
+   * the gate stands, instance admin), read fresh per turn. Mounts the `chatbot_*` tools.
+   */
+  chatbotsEntitled?: boolean;
+  /**
+   * The site open in the Sites editor, when the turn comes from its AI sidebar
+   * (`currentSite` on the request, editor role checked in `streamContext`). The
+   * site tools are mounted directly and bound to it (`routes/chat/agents/siteTools.ts`).
+   */
+  siteScope?: SiteScope | null;
+  /**
+   * The turn comes from the site creator (/sites/erstellen, `siteCreate` on the request,
+   * entitlement checked in `streamContext`): the loop leads through a new Website, sketches it
+   * with `site_skizze` and builds it with `site_anlegen`. Never set next to `siteScope`.
+   */
+  siteCreate?: boolean;
   memoryRetrieveTimeMs: number;
 
   // Chat history context (from past conversation search, injected by controller)
@@ -717,6 +1232,10 @@ export interface ChatGraphState {
   // normalized from documentIds | documentChatIds | docMentionIds | notebookIds |
   // threadAttachments | currentDocument. Source-of-truth for per-doc retrieval.
   documentSources: DocumentSource[];
+  /** Die kurzen benannten Seiten dieses Turns, schon gelesen von
+   *  `ingestNamedPages` (die langen sind Dokumente geworden). Gesetzt heißt:
+   *  `seedAttachedPages` holt nichts mehr selbst. Nur für diesen Turn. */
+  prefetchedPages?: SearchResult[] | undefined;
 
   // Per-source retrieval results, keyed by DocumentSource.id. Populated by
   // searchNode when documentSources.length >= 1; consumed by rerankNode (group
@@ -758,8 +1277,20 @@ export interface ChatGraphState {
   complexity: 'simple' | 'moderate' | 'complex';
 
   /**
+   * Output contract detected on the last user message (`detectTaskShape` in
+   * routes/chat/agents/taskShape.ts): `code` for machine-readable output
+   * (JSON/YAML/code/fences, incl. the sticky edit-follow-up after a code
+   * answer), `strict_format` for explicitly checkable format orders ("genau
+   * drei Sätze", "ohne Einleitung"). Set by the contract router after
+   * classification; consumed by `resolveAutoSelection` as a lane override on
+   * the neutral intents. Orthogonal to `intent` and `complexity` on purpose —
+   * it describes the answer's FORM, not the task.
+   */
+  taskShape?: 'code' | 'strict_format' | null;
+
+  /**
    * The user asked for a thorough/deep research in so many words — the ONLY route
-   * to Linkup's expensive `deep` engine depth (`tiefenrecherche`).
+   * to the engine's expensive `deep` setting (`tiefenrecherche`).
    *
    * Set deterministically in the classifier's post-pass (`isExplicitDeepRequest`),
    * not by the LLM: it gates a paid setting, so it has to be inspectable and
@@ -771,9 +1302,9 @@ export interface ChatGraphState {
   explicitDeepRequest: boolean;
 
   /**
-   * The user typed `@deepresearch`. The ONLY route from the chat to Linkup's
-   * `sourcedAnswer` endpoint, where LINKUP writes the dossier — a synthesis
-   * surcharge on top of the already-expensive deep engine, hence one per day.
+   * The user typed `@deepresearch`. The ONLY route from the chat to the research
+   * agent (`deepAgentTurn`), which runs for minutes and writes a dossier — hence
+   * a daily quota.
    *
    * Not a classifier output and not derivable from the wording: an intent a model
    * inferred cannot be a spending authorisation. Set in the router from the
@@ -784,12 +1315,13 @@ export interface ChatGraphState {
   deepResearchRequested?: boolean;
 
   /**
-   * Linkup's finished dossier, set only when the gated `@deepresearch` path ran.
+   * The finished `@deepresearch` answer — the agent's summary, or the notice that
+   * it could not deliver — set only when the gated path ran.
    *
    * Present means the answer is ALREADY WRITTEN and must be served verbatim: the
    * router streams it as the assistant message and skips synthesis entirely.
-   * Running a model over it would paraphrase a text we already paid for, cost a
-   * second LLM pass, and break the [N]↔source-order coupling this path relies on.
+   * Running a model over it would paraphrase it, cost a second LLM pass, and
+   * break the [N]↔source-order coupling this path relies on.
    */
   deepResearchAnswer?: string | null;
 
@@ -809,37 +1341,12 @@ export interface ChatGraphState {
   webSiteScope?: { include: string[]; exclude: string[] } | null;
 
   /**
-   * The user asked to SEE images from the web this turn ("zeig mir Bilder von der
-   * Demo"), from the deterministic `wantsImageResults` heuristic.
-   *
-   * Never a default. Image hits cost the same call but are useful on a vanishing
-   * minority of turns, so a factual question must not quietly pay for pictures
-   * nobody looks at. The flag has to be EARNED by an explicit ask — either this
-   * heuristic or the loop's `bilder: true` argument.
-   *
-   * Distinct from the `image` intent, which GENERATES a picture. Same nouns,
-   * different verb, different subsystem.
+   * The browser session a `website_erkunden` call ran this turn (steps,
+   * screenshots, summary — asset URLs only, never base64). Set by the tool,
+   * persisted as `metadata.browserSession` so the session view survives a
+   * reload.
    */
-  webWantsImages?: boolean;
-
-  /**
-   * Image hits from this turn's web search — named links, never rendered as
-   * `<img>` (see `WebImageResult`).
-   *
-   * Deliberately its own field rather than entries in `searchResults`: an image
-   * carries no text, so a source registry entry for it would be a numbered
-   * citation with an empty snippet. Keeping the lists apart is also what stops
-   * these from reaching the sharepic/social path, where a web image would be
-   * treated as usable material rather than as research context.
-   */
-  webImageResults?: WebImageResult[];
-
-  // Platform hint for the `examples` / `social_post` intents. Set by the
-  // classifier when the user prompt names a platform; null otherwise. Consumed
-  // by searchNode to filter social examples (instagram/facebook only — the
-  // Qdrant collection has no other platforms) and by socialMediaComposerNode
-  // to pick the platform-specific rubric.
-  platform: SocialTextPlatform | null;
+  browserSession?: BrowserSessionMeta;
 
   // Clarification (HITL interrupt)
   needsClarification: boolean;
@@ -923,25 +1430,88 @@ export interface ChatGraphState {
   // Which generation fat tool to mount — derived from intent OR (for a demoted
   // `agentic` turn) the text noun, so "mach mir eine Tabelle draus" still mounts
   // create_sheet even though the intent is `agentic`, not `create_sheet`.
-  compoundGenerationKind?:
-    'sharepic' | 'presentation' | 'sheet' | 'document' | 'board' | 'pdf' | null;
-  // Compound "research + edit the OPEN doc/board" (editor sidebars): runs the
-  // research loop, then emits trigger_doc_edit/trigger_board_action with the
-  // gathered sources as reference material. Synth writes only a short confirm.
+  // Die Art selbst ist die Registry-Union, nicht ein zweites handgeschriebenes
+  // Literal: dieses Feld war der siebte Schreiber derselben Menge, und ein hier
+  // fehlender Wert hätte im Katalog stumm kein Werkzeug montiert.
+  compoundGenerationKind?: ArtifactKindId | null;
+  // Die Art wurde bestellt, nicht nur genannt. `false` heisst: Werkzeug montiert,
+  // aber `forceCompoundGeneration` holt es nicht nach — der Planer entscheidet.
+  compoundGenerationOrdered?: boolean;
+  // Der Thread arbeitet noch an einem Sharepic (`threadWorksOnSharepic`): die
+  // dafür gewählten, inzwischen mitgeführten Wolke-Fotos gehören zum Auftrag.
+  sharepicInProgress?: boolean;
+  // Der Turn meint das zuletzt im Thread erzeugte Bild (`addressesThreadImage`):
+  // ein Sharepic bekommt es als eigenes Foto, ein Dokument, eine Präsentation
+  // oder ein PDF als Bild im Material („pack dieses Bild in ein Sharepic").
+  takesThreadImage?: boolean;
+  // Picked material with text (not only photos) went to the loop as material
+  // (`classifyPickedMaterial`): an empty up-front seed forces the first planner
+  // step onto its readers, as the forced search used to guarantee.
+  readsPickedMaterial?: boolean;
+  // Compound "research + edit the OPEN artefact" (editor sidebars): runs the
+  // research loop, then feeds the gathered sources to the `edit_document` tool
+  // as reference material. Synth writes only a short confirm.
   compoundEdit?: boolean;
   // Tool-based editor edit: the resolved editor surface whose `edit_document`
-  // tool the loop mounts. Set only for surfaces with a tool path
-  // (routing.TOOL_EDIT_SURFACES); null/undefined keeps the legacy
-  // trigger_doc_edit path for the still-live surfaces.
-  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | null;
+  // tool the loop mounts. Null/undefined means the turn has NO edit path at all
+  // (a kill-switch in `decideEditToolLoop` held it back) — `buildArtifactNotes`
+  // makes the model say so rather than answer as if it had edited.
+  /** Der Klassifikator hat einen Auftrag an ein vorhandenes Artefakt mit
+   *  Loop-Werkzeugen erkannt (Tabelle, Präsentation, Explainable, Dokument) —
+   *  der erste Schritt muss eines davon rufen (`artifact_edit_order`). */
+  artifactEditOrder?: boolean;
+  /** Der Turn davor endete mit einer Werkzeug-Rückfrage (`needsConfirmation`,
+   *  confirmGate) — ein knappes „ja" ist dann die Zustimmung dazu. */
+  lastTurnPendingConfirm?: boolean;
+  /** Werkzeug und Argumente dieser Rückfrage. Ein bestätigter Aufruf nimmt
+   *  sie statt neuer — live 11.10.2026 schickte das Modell auf „ja" die
+   *  Ersetzungen einer älteren Rückfrage. */
+  lastTurnPendingEdit?: { toolName: string; args: Record<string, unknown> } | null;
+  /** Set only by the MCP server (`makeMcpPersonalCtx`): there the client asks the person
+   *  itself, so `confirm=true` is the consent and no chat thread is needed (`confirmGate`).
+   *  Absent = chat. A headless run has neither and stays refused. */
+  confirmMode?: 'mcp';
+  /** Rückfragen der Bearbeitungswerkzeuge in DIESEM Turn (confirmGate) — der
+   *  Schreiber zeigt sie knapp, statt das Artefakt neu auszuschreiben. */
+  chatArtifactQuestions?: string[] | null;
+  editToolSurface?: 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf' | null;
   // Human summary of edits the edit_document tool made THIS turn (set by
   // editorTools). Feeds the synth prompt so the model confirms the change in
   // past tense instead of writing empty text (→ fallback) or a false "I can't".
   editorEditsSummary?: string | null;
+  /** pdf surface: number of `set_field` ops emitted this turn (silent-model fallback wording). */
+  editorFieldFillCount?: number | null;
+  // Set when the sharepic spec edit ran and came back unchanged: the sentence
+  // the writer must relay instead of claiming a change it never saw.
+  editorEditUnchanged?: string | null;
+  // The same outcome for the person: why nothing changed, when it is known.
+  editorEditUnchangedReason?: string | null;
+  // Summaries of chat sharepics `edit_sharepic` revised THIS turn. The repair
+  // writer has no tool returns — without the note it fed, the writer denied
+  // an edit that had landed (live 11.10.2026).
+  chatSharepicEdits?: string[] | null;
+  // What the last `edit_sharepic` call's redraft itself reported it did NOT carry out of
+  // the wish (the draft's `offen`; model text): the writer names it in one sentence instead
+  // of confirming the whole wish. Each call sets or clears it.
+  chatSharepicUnmet?: string | null;
+  /** Erfolgreiche Änderungen der Loop-Werkzeuge an Tabelle, Präsentation,
+   *  Explainable oder Dokument in diesem Turn — die Sätze, die der Schreiber
+   *  bestätigen muss (artifactNotes). Der werkzeuglose Schreiber sieht keine
+   *  Werkzeug-Ergebnisse; ohne sie schrieb er live „kann ich nicht vornehmen". */
+  chatArtifactEdits?: string[] | null;
+  // The `check_sharepic` review of THIS turn (set by the client-tool resume).
+  // Feeds the writer note and answers a repeated call without a second pause
+  // (live 11.10.2026: the resumed loop checked again, and a writer without
+  // tool returns said it had not checked anything).
+  sharepicCheck?: Record<string, unknown> | null;
   sharepicVariants?: SharepicVariant[] | null;
   // Presentation/sheet/text-doc fat tool result (compound turns) — lifted by the
   // router into the persisted assistant message's `createdDocument` metadata.
   createdDocument?: CreatedDocument | null;
+  // The spec the `create_pdf` tool rendered from this turn. A PDF ships as
+  // finished bytes, so this is the only thing a later edit can build on —
+  // lifted by postResponseService into the message's `pdfSpec` metadata.
+  createdPdfSpec?: unknown;
   // Board fat tool result (compound turns) — boards have no `document_created`
   // card path, so this is lifted into the loop's `done` event (boardId +
   // boardGeneratedStructure) the way the single-pass board handler does.
@@ -956,16 +1526,39 @@ export interface ChatGraphState {
   // hint. Null = run over all enabled servers.
   mcpServerScope?: string | null | undefined;
 
-  // The first-party MANAGED connectors this turn mounts (`bahn`, `wetter`,
-  // `gesetze`, …). Set by the vocabulary trigger in the router, or by an
-  // explicit `@gesetze`-style mention. Empty/absent = mount none.
+  // Das WERKZEUG, das eine @-Erwähnung dieses Turns festgezurrt hat. Gesetzt von
+  // `forcedIntentStage` neben `mcpServerScope` und aus demselben Grund: der Loop
+  // muss wissen, was die Person GEWÄHLT hat, und `state.intent` allein sagt das
+  // nicht — ein Klassifikator-Verdikt sieht dort genauso aus.
   //
-  // A LIST, not one value, which is the whole reason these stopped being
-  // intents: "Zug nach Hamburg und ein Hotel" needs two, and an intent can only
-  // ever be one — the `reise` umbrella existed to work around exactly that.
-  // Non-empty also OPENS the loop (see decideRunAgentic); the intent used to
-  // guarantee that, and without it a telegram-style ask stays single-pass.
-  managedSourceKeys?: SystemMcpKey[] | undefined;
+  // Zwei Leser, beide im Loop: das Werkzeug wird dem Modell beim NAMEN
+  // angekündigt (`buildPinnedToolNote`, nicht erzwungen), und der Pin selbst
+  // zwingt den Turn in die Schleife (`turnPlan`) — dort und nur dort gibt es
+  // Werkzeuge. Ein Werkzeugname und keine `ChatIntentId`, damit eine Erwähnung
+  // eine Fähigkeit festzurren kann, deren Intent stillgelegt ist (`@umfragen`).
+  // Null/abwesend = niemand hat gewählt.
+  mentionPinnedTool?: string | null | undefined;
+
+  // Die ARTEFAKTART, die eine `@…-erstellen`-Erwähnung dieses Turns festgezurrt
+  // hat. Zweite Hälfte desselben Gedankens wie `mentionPinnedTool`, für die eine
+  // Erwähnungsfamilie, die kein Werkzeug benennt, sondern eine Art.
+  //
+  // Warum sie nötig ist: keines der fünf Token setzt `forcedTool`, weil ein
+  // Verbund-Turn („recherchiere X und mach eine Tabelle daraus") gerade NICHT
+  // die direkte Erstellroute nehmen soll. Ohne diesen Pin leitet `turnPlan` die
+  // Art dann neu aus dem Substantiv im Text ab — `@sheet-erstellen` ergab eine
+  // Tabelle also nur, solange das Wort „Tabelle" auch dastand.
+  mentionPinnedArtifactKind?: ArtifactCreateKind | null | undefined;
+
+  // Ein Auftrag, ein Rezept oder einen Grünerator-Agenten ANZULEGEN — gesetzt
+  // vom Klassifikator (`tier2_agentura_create`) neben `intent: 'agentic'`.
+  // Gegenstück zu `mentionPinnedTool` ohne dessen zweite Hälfte: der Turn MUSS
+  // in die Schleife (nur dort sind `recipes`/`user_agents` montiert, `agentic`
+  // hat keinen Einzeldurchlauf), auch mit gewähltem Notebook — aber der erste
+  // Aufruf wird NICHT erzwungen. Ein Pin erzwänge ihn, und dann legte ein
+  // Fehlalarm ohne Rückfrage ein Rezept an, bzw. das Rezept entstünde, bevor
+  // das gewählte Notebook gelesen ist.
+  agenturaCreateOrder?: boolean | undefined;
 
   // Deterministic computation (set by computeNode; null when nothing computable)
   computedResult: ComputeData | null;
@@ -975,26 +1568,6 @@ export interface ChatGraphState {
    *  computedResult forwarded from the previous turn (lastComputeStore) leaves
    *  this unset so a new follow-up computation can still emit code. */
   computedResultFresh?: boolean | undefined;
-  /** run_python error-correction loop (OpenWebUI-style, max 1 retry): how many
-   *  corrected code versions were already issued this turn, and the last code
-   *  sent to the client — both survive the Redis round-trip so the resume
-   *  handler can regenerate with the failure in context. */
-  pandasComputeRetries?: number | undefined;
-  pandasLastCode?: string | undefined;
-  /** Which codegen prompt produced `pandasLastCode` — survives the Redis
-   *  round-trip so a correction round regenerates openpyxl fill code for a fill
-   *  request instead of silently falling back to pandas analysis code. */
-  pandasComputeMode?: 'analyze' | 'fill' | undefined;
-  /** Successful result stashed before a verifier-triggered correction round —
-   *  if the "corrected" code then fails, the turn falls back to this instead
-   *  of ending with no computation at all. */
-  pandasComputeFallback?: ComputeData | undefined;
-
-  // Combined social post (EXPERIMENTAL): text half of the `social_post`
-  // intent. Set by generateSocialPostText in the execution stage; persisted
-  // into the `social_post` tool-call result. The sharepic half travels via
-  // the existing sharepic variant machinery.
-  socialPostResult: SocialPostPayload | null;
 
   // Chart generation
   chartData: ChartData | null;
@@ -1014,32 +1587,6 @@ export interface ChatGraphState {
   searchedCollections: string[];
   responseTimeMs: number;
   error: string | null;
-}
-
-/**
- * Output from the ChatGraph after completion.
- * This is what the controller receives after graph execution.
- */
-export interface ChatGraphOutput {
-  success: boolean;
-  threadId: string | null;
-  responseText: string;
-  citations: Citation[];
-  generatedImage?: GeneratedImageResult | null | undefined;
-  metadata: {
-    intent: SearchIntent;
-    searchCount: number;
-    totalTimeMs: number;
-    classificationTimeMs: number;
-    searchTimeMs: number;
-    rerankTimeMs?: number | undefined;
-    searchedCollections?: string[] | undefined;
-    appliedFilters?: SubcategoryFilters | null | undefined;
-    imageTimeMs?: number | undefined;
-    memoryRetrieveTimeMs?: number | undefined;
-    responseTimeMs: number;
-  };
-  error?: string | undefined;
 }
 
 /**
@@ -1068,17 +1615,6 @@ export interface ClassificationResult {
    * ChatGraphState for what that cost.
    */
   needsResearch?: boolean | undefined;
-  /**
-   * Would pictures belong beside this answer? The classifier's judgement — it is
-   * the node that already reads what the turn is about, and a regex cannot tell
-   * "wer war Marilyn Monroe" (a person: yes) from "wie berechne ich die
-   * Grunderwerbsteuer" (a procedure: no).
-   *
-   * Absent whenever no LLM classification ran, which is every tier that
-   * short-circuits earlier. That is why the deterministic "the user asked for
-   * photos" check stays beside it instead of being replaced by it.
-   */
-  wantsImages?: boolean | undefined;
   needsClarification?: boolean | undefined;
   clarificationQuestion?: string | undefined;
   clarificationOptions?: string[] | undefined;
@@ -1131,9 +1667,16 @@ export interface ModifyDocPayload {
   newContent: string;
 }
 
+/** `edit_document_text` behind a confirm card: exactly the replacements the person saw. */
+export interface EditDocTextPayload {
+  documentId: string;
+  ersetzungen: Array<{ alt: string; neu: string }>;
+}
+
 export interface ModifyBoardPayload {
   boardId: string;
-  rows: Array<Record<string, unknown>>;
+  /** Read back from the stored action — `confirmController` re-checks each with `isNewBoardCard`. */
+  rows: NewBoardCard[];
   responseText: string;
 }
 
@@ -1150,9 +1693,185 @@ export interface CreateGroupPayload {
   description: string | null;
 }
 
+/** Projekt des Chats (`ChatGraphState.project`). */
+export interface ChatProject {
+  id: string;
+  /** Name des Projekts — das Werkzeug `memory` nennt ihn dem Modell für die Bestätigung. */
+  name?: string;
+  /** Suchbereich: fertige Dateien + indexierte Docs, nach Zugriff geprüft. */
+  documentIds: string[];
+}
+
+/** Bestätigter Text, den der Chat als Datei ins Projekt legt (`groups` action="add_text"). */
+export interface AddProjectTextPayload {
+  groupId: string;
+  groupName: string;
+  title: string;
+  content: string;
+}
+
+/** Eine Antragsgrün-Seite auf antragsgruen.de (`services/antragsgruen/hosting/`). */
+export interface CreateAntragsgruenSitePayload {
+  title: string;
+  organization: string;
+  subdomain: string;
+  agenda?: AntragsgruenAgendaEntry[] | null;
+}
+
+/** Ein Tagesordnungspunkt, wie ihn `services/antragsgruen/hosting/agenda.ts` setzt. */
+export interface AntragsgruenAgendaEntry {
+  code: string | null;
+  title: string;
+  time: string | null;
+  motions: boolean;
+}
+
+export interface SetAntragsgruenAgendaPayload {
+  subdomain: string;
+  entries: AntragsgruenAgendaEntry[];
+}
+
+/** Ein Antrag auf einer über den Grünerator angelegten Antragsgrün-Seite. */
+export interface CreateAntragsgruenMotionPayload {
+  subdomain: string;
+  title: string;
+  text: string;
+  reason: string | null;
+  organization: string | null;
+  agendaItem?: string | null;
+}
+
 export interface JoinGroupPayload {
   joinToken: string;
   groupName: string;
+}
+
+/**
+ * Eine Wolke-Verbindung anlegen. Der Link IST das Zugangsmittel, deshalb liegt
+ * er bis zur Zustimmung nur im Redis-Pending-Eintrag und nie in einer
+ * Modellantwort.
+ */
+export interface AddCloudConnectionPayload {
+  shareLink: string;
+  label: string | null;
+  host: string;
+  /** Einträge in der Wurzel zum Zeitpunkt der Prüfung — die Karte zeigt sie. */
+  entryCount: number | null;
+}
+
+/**
+ * Umbenennen, Verschieben und Aufräumen in einer Wolke-Verbindung, nach
+ * Bestätigung ausgeführt von `NextcloudShareWriter.reorganize`. Die Schritte
+ * stehen hier, damit die Karte genau das ausführt, was sie gezeigt hat.
+ */
+export interface WolkeReorganizePayload {
+  connectionId: string;
+  connectionLabel: string;
+  operations: CloudWriteOp[];
+}
+
+/**
+ * Einen Wolke-Ordner an ein Notebook hängen und die erste Charge importieren.
+ * `collectionId === null` heißt: das Notebook wird beim Bestätigen erst
+ * angelegt (`create` mit `wolkeFolder`). `audience` kommt aus der Sitzung des
+ * Werkzeugs, weil `executeAction` keinen Request mit Profil-Locale hat.
+ */
+export interface AttachWolkeFolderPayload {
+  collectionId: string | null;
+  notebookName: string;
+  description: string | null;
+  audience: UserLocale;
+  shareLinkId: string;
+  shareLabel: string;
+  folderPath: string;
+  folderName: string;
+  includeSubfolders: boolean;
+  /** Stand der Vorschau — die Karte zeigt sie, der Import zählt selbst neu. */
+  fileCount: number;
+  alreadyImported: number;
+}
+
+/** Der Patch geht unverändert an `applyNotebookVisibility`. */
+export interface SetNotebookVisibilityPayload {
+  collectionId: string;
+  notebookName: string;
+  share_mode?: NotebookShareMode;
+  edit_policy?: NotebookEditPolicy;
+  is_public?: boolean;
+  public_ownership?: PublicOwnership | null;
+}
+
+export interface ShareNotebookPayload {
+  collectionId: string;
+  notebookName: string;
+  groupId: string;
+  groupName: string;
+}
+
+/**
+ * Ein Projekt öffentlich listen oder wieder privat stellen — geht unverändert
+ * an `setGroupVisibility`. Öffentlich heißt: in „Projekte entdecken" sichtbar
+ * und Beitrittsanfragen möglich, deshalb eine Karte.
+ */
+export interface SetGroupVisibilityPayload {
+  groupId: string;
+  groupName: string;
+  is_public: boolean;
+  audience: GroupAudience;
+}
+
+/**
+ * Eine wiederkehrende Aufgabe einrichten — der Body geht unverändert an
+ * `createRecurringTask`. Eine Karte, weil die Aufgabe danach selbstständig
+ * handelt und je Lauf kostet; `agentTitle` ist nur für die Vorschau und die
+ * Bestätigungsmeldung (der Identifier allein sagt der Person nichts).
+ */
+export type CreateRecurringTaskPayload = CreateRecurringTaskBody & { agentTitle: string | null };
+
+/**
+ * Einen eigenen Grünerator-Agent anlegen. Seit 11/2026 entsteht diese Karte
+ * nicht mehr (neue Agents sind geschlossen); der Typ bleibt, damit eine noch
+ * offene, gespeicherte Karte gelesen und beim Bestätigen abgelehnt wird.
+ */
+export interface CreateUserAgentPayload {
+  input: UserAgentInput;
+}
+
+/**
+ * Einen eigenen Grünerator-Agent mit einem Projekt teilen. `agentId` ist die
+ * UUID (der Schlüssel in `group_content_shares`), `identifier` und
+ * `agentTitle` sind für Meldung und Link.
+ */
+export interface ShareUserAgentPayload {
+  identifier: string;
+  agentTitle: string;
+  agentId: string;
+  groupId: string;
+  groupName: string;
+}
+
+/**
+ * Ein eigenes Rezept mit einem Projekt teilen. `mention` ist der Schlüssel,
+ * über den `shareTextFormWithGroup` die Zeile der Eigentümer*in findet;
+ * `title` ist für Meldung und Karte.
+ */
+export interface ShareTextFormPayload {
+  mention: string;
+  title: string;
+  groupId: string;
+  groupName: string;
+}
+
+/**
+ * Bestätigte Folien-Löschung in einem Canvas-Foliensatz. `operations` sind die
+ * geplanten Operationen (Foliennummern gelten für die Reihenfolge `basePageIds`).
+ */
+export interface ApplyCanvasDeckEditPayload {
+  canvasId: string;
+  title: string;
+  summary: string;
+  operations: SlideDeckOperation[];
+  basePageIds: string[];
 }
 
 /**
@@ -1173,6 +1892,26 @@ export type PendingAction = {
   | { type: 'share_doc'; payload: ShareDocPayload }
   | { type: 'create_group'; payload: CreateGroupPayload }
   | { type: 'join_group'; payload: JoinGroupPayload }
+  | { type: 'add_cloud_connection'; payload: AddCloudConnectionPayload }
+  | { type: 'attach_wolke_folder'; payload: AttachWolkeFolderPayload }
+  | { type: 'wolke_reorganize'; payload: WolkeReorganizePayload }
+  | {
+      type: 'change_friend_settings';
+      payload: { friendId: FriendId; patch: FriendSettingsBody };
+    }
+  | { type: 'set_notebook_visibility'; payload: SetNotebookVisibilityPayload }
+  | { type: 'share_notebook'; payload: ShareNotebookPayload }
+  | { type: 'set_group_visibility'; payload: SetGroupVisibilityPayload }
+  | { type: 'add_project_text'; payload: AddProjectTextPayload }
+  | { type: 'create_recurring_task'; payload: CreateRecurringTaskPayload }
+  | { type: 'create_user_agent'; payload: CreateUserAgentPayload }
+  | { type: 'share_user_agent'; payload: ShareUserAgentPayload }
+  | { type: 'share_text_form'; payload: ShareTextFormPayload }
+  | { type: 'apply_canvas_deck_edit'; payload: ApplyCanvasDeckEditPayload }
+  | { type: 'create_antragsgruen_site'; payload: CreateAntragsgruenSitePayload }
+  | { type: 'create_antragsgruen_motion'; payload: CreateAntragsgruenMotionPayload }
+  | { type: 'set_antragsgruen_agenda'; payload: SetAntragsgruenAgendaPayload }
+  | { type: 'edit_doc_text'; payload: EditDocTextPayload }
 );
 
 /**
@@ -1188,4 +1927,11 @@ export interface ChatSearchResult {
   messageRole: 'user' | 'assistant';
   matchedAt: string;
   threadUpdatedAt: string;
+  /**
+   * Archive state of the matched thread. Required, not optional: every producer
+   * has to say it out loud, because a consumer that shows archived hits (the
+   * sidebar search) must be able to mark them, and one that does not must not
+   * silently inherit a default that says "regular" for a thread nobody checked.
+   */
+  threadStatus: 'regular' | 'archived';
 }

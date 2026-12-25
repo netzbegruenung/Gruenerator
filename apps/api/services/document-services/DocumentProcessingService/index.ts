@@ -17,7 +17,6 @@ export type {
   TextProcessingResult,
   UrlProcessingResult,
   UploadedFile,
-  OcrExtractionResult,
 } from './types.js';
 
 // Re-export module functions (for direct use if needed)

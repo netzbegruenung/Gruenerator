@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 
 import { getIcon, type IconCategory } from '../../config/icons';
 

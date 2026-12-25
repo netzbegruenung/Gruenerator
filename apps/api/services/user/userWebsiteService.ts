@@ -17,6 +17,7 @@ import { documents } from '../../database/schema/documents.js';
 import { userWebsites, type UserWebsiteRow } from '../../database/schema/userWebsites.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
+import { notTrashed } from '../../database/trash.js';
 import { createLogger } from '../../utils/logger.js';
 import {
   discoverWordpressSite,
@@ -55,6 +56,7 @@ async function loadDocumentFacts(userId: string, siteUrl: string): Promise<Docum
       and(
         eq(documents.user_id, userId),
         eq(documents.source_type, 'wordpress'),
+        notTrashed(documents),
         sql`${documents.metadata}->>'wp_site' = ${siteUrl}`
       )
     );
@@ -252,9 +254,15 @@ export async function refreshUserWebsite(
  */
 export async function deleteUserWebsite(userId: string, websiteId: string): Promise<boolean> {
   const db = getDrizzleInstance();
+  const ownedWebsite = and(eq(userWebsites.id, websiteId), eq(userWebsites.user_id, userId));
+  const [website] = await db.select({ id: userWebsites.id }).from(userWebsites).where(ownedWebsite);
+  if (!website) return false;
+
+  // Keep the catalogue entry available for retries if a notebook update fails.
+  await new NotebookQdrantHelper().removeWordpressSiteReferences(userId, websiteId);
   const deleted = await db
     .delete(userWebsites)
-    .where(and(eq(userWebsites.id, websiteId), eq(userWebsites.user_id, userId)))
+    .where(ownedWebsite)
     .returning({ id: userWebsites.id });
   return deleted.length > 0;
 }

@@ -44,7 +44,7 @@ export function SocialPostSharepicColumn({ data }: { data: SharepicData }) {
             key={variant.id}
             variant={variant}
             isSelected={variant.id === selected.id}
-            onSelect={() => setSelectedId(variant.id)}
+            onSelect={setSelectedId}
             className="w-full"
           />
         ))}
@@ -79,7 +79,7 @@ function SharepicColumnContent({
   const handleDownload = useCallback(
     (e: React.MouseEvent) => {
       e.stopPropagation();
-      download();
+      void download();
     },
     [download]
   );
@@ -114,7 +114,8 @@ function SharepicColumnContent({
             src={imageBase64}
             alt={`${label}-Sharepic`}
             className={cn(
-              'aspect-[4/5] w-full object-cover transition-opacity',
+              // The picture's own ratio: a 1:1 or 9:16 sharepic is not cropped to 4:5.
+              'block h-auto w-full transition-opacity',
               isRendering ? 'opacity-50' : 'opacity-100'
             )}
           />
@@ -126,7 +127,7 @@ function SharepicColumnContent({
         )}
         {imageBase64 && !isRendering && (
           <span className="pointer-events-none absolute inset-0 flex items-center justify-center bg-black/0 opacity-0 transition-opacity group-hover/hero:bg-black/30 group-hover/hero:opacity-100">
-            <span className="flex items-center gap-1.5 rounded-full bg-primary px-3 py-1.5 text-xs font-medium text-white shadow-lg">
+            <span className="flex items-center gap-1.5 rounded-full bg-primary-600 px-3 py-1.5 text-xs font-medium text-white shadow-lg">
               <ExternalLink className="h-3.5 w-3.5" />
               <span>Im Studio öffnen</span>
             </span>

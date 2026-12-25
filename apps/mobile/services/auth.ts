@@ -1,3 +1,4 @@
+import { useUserProfileStore } from '@gruenerator/chat/stores';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { useAuthStore, setAuthStoreConfig } from '@gruenerator/shared/stores';
 import { isAxiosError } from 'axios';
@@ -7,6 +8,9 @@ import * as WebBrowser from 'expo-web-browser';
 import { getErrorMessage } from '../utils/errors';
 
 import { getGlobalApiClient, API_ENDPOINTS } from './api';
+import { type AuthSource } from './loginProviders';
+import { clearPersistedMonitorQueries } from './monitorCache';
+import { queryClient } from './queryClient';
 import { secureStorage } from './storage';
 
 import type { ProfileUpdateBody } from '@gruenerator/contracts';
@@ -14,10 +18,14 @@ import type { User } from '@gruenerator/shared';
 
 WebBrowser.maybeCompleteAuthSession();
 
+const PROFILE_REFRESH_MS = 24 * 60 * 60 * 1000;
+
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://gruenerator.eu/api';
 
-export type AuthSource =
-  'gruenerator-login' | 'gruenes-netz-login' | 'netzbegruenung-login' | 'gruene-oesterreich-login';
+// Derived from the provider table rather than spelled out again — see
+// `loginProviders.ts` for why it is defined over there. Re-exported so the
+// callers that have always imported it from here keep working.
+export type { AuthSource };
 
 export const REDIRECT_URI = makeRedirectUri({
   scheme: 'gruenerator',
@@ -40,6 +48,18 @@ export function configureAuthStore(): void {
   setAuthStoreConfig({
     onClearAuth: async () => {
       await secureStorage.clearAll();
+      // Das Profil der abgemeldeten Person mit abräumen — sonst hielte der
+      // Store ihre Rollen weiter, `isHydrated` bliebe true, und das nächste
+      // Konto sähe bis zum Eintreffen seiner eigenen Antwort die
+      // Landesverbands-Zuteilung des vorigen. Also genau der Fehler, gegen den
+      // die Zuteilung überhaupt da ist, nur mit vertauschten Konten.
+      //
+      // Beide Speicher, nicht einer: der Query-Cache hält dieselbe Antwort
+      // unter einem kontounabhängigen Schlüssel und würde den Store beim
+      // nächsten Mount sofort wieder damit füllen.
+      queryClient.clear();
+      void clearPersistedMonitorQueries();
+      useUserProfileStore.getState().reset();
     },
 
     // Both go through the contracts client rather than raw axios. Two things
@@ -68,6 +88,17 @@ export function configureAuthStore(): void {
 
     updateMessageColorApi: async (color: string) => {
       await apiClient.patch(API_ENDPOINTS.AUTH_PROFILE_COLOR, { color });
+    },
+
+    // Eigener Weg statt updateProfileApi: `ai_consent` ist kein Profilfeld,
+    // sondern die Anweisung daran, und der Server antwortet mit dem Zeitstempel,
+    // den er gesetzt hat.
+    setAiConsentApi: async (granted: boolean) => {
+      const res = await getContractsClient().userProfile.updateProfile({
+        body: { ai_consent: granted },
+      });
+      if (res.status !== 200) throw new Error('Einwilligung konnte nicht gespeichert werden.');
+      return res.body.profile.ai_consent_at ?? null;
     },
 
     updateLocaleApi: async (locale: 'de-DE' | 'de-AT') => {
@@ -152,6 +183,13 @@ export async function handleAuthCallback(
  * "Grüner" fallback.
  */
 async function hydrateProfile(): Promise<void> {
+  const current = useAuthStore.getState().user;
+  // The name is fetched once per login and then kept until logout; the rest of
+  // the profile is re-read at most once a day. Both keep the launch free of a
+  // request whose answer would almost never differ.
+  const syncedAt = await secureStorage.getProfileSyncedAt();
+  if (current?.display_name && syncedAt && Date.now() - syncedAt < PROFILE_REFRESH_MS) return;
+
   try {
     const apiClient = getGlobalApiClient();
     const response = await apiClient.get<{ success: boolean; user?: User }>(
@@ -159,7 +197,15 @@ async function hydrateProfile(): Promise<void> {
     );
     const profile = response.data?.user;
     if (profile) {
-      const merged = { ...useAuthStore.getState().user, ...profile } as User;
+      const merged = {
+        ...current,
+        ...profile,
+        ...(current?.display_name && { display_name: current.display_name }),
+      } as User;
+      await secureStorage.setProfileSyncedAt(Date.now());
+      // Unchanged since the cached copy: nothing to persist, and a fresh user
+      // object would re-render every `useAuth` consumer for no visible change.
+      if (JSON.stringify(merged) === JSON.stringify(current)) return;
       await secureStorage.setUser(JSON.stringify(merged));
       useAuthStore.getState().setAuthState({ user: merged });
     }
@@ -252,7 +298,11 @@ export async function checkAuthStatus(): Promise<boolean> {
     );
 
     if (response.data && response.data.user) {
-      useAuthStore.getState().setAuthState({ user: response.data.user });
+      // Layered over the cached user, not replacing it: the session only knows
+      // the identity, so a plain swap would drop `display_name` and flash the
+      // „Grüner“ greeting until `hydrateProfile` has answered.
+      const cachedUser = useAuthStore.getState().user;
+      useAuthStore.getState().setAuthState({ user: { ...cachedUser, ...response.data.user } });
       await hydrateProfile();
       return true;
     }
@@ -304,6 +354,28 @@ export async function logout(): Promise<void> {
   }
 }
 
-export async function getStoredToken(): Promise<string | null> {
-  return secureStorage.getToken();
+/** Raised when the server refuses deletion; its message is safe to show. */
+export class DeleteAccountError extends Error {}
+
+/**
+ * Deletes the account on the server, then runs the normal logout cleanup.
+ * The server revokes the session, so logout()'s own POST may fail — it already
+ * tolerates that. Throws (German message) when the server refuses; local state
+ * stays untouched in that case.
+ */
+export async function deleteAccount(): Promise<void> {
+  const res = await getContractsClient().userProfile.deleteAccount({
+    body: { confirm: 'löschen' },
+  });
+  if (res.status !== 200) {
+    const body: unknown = res.body;
+    const message =
+      typeof body === 'object' && body !== null && 'message' in body ? body.message : null;
+    throw new DeleteAccountError(
+      typeof message === 'string' && message
+        ? message
+        : 'Das Konto konnte nicht gelöscht werden. Bitte versuche es erneut.'
+    );
+  }
+  await logout();
 }

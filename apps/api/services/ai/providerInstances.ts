@@ -14,27 +14,32 @@
  *   - model aliasing / `AVAILABLE_MODELS` (chat-facing catalogue),
  *   - context windows (`CTX_FULL`/`CTX_VERDIGADO` — measured, not datasheet),
  *   - overflow lanes and the Verdigado slot,
- *   - loop policy (`isAgenticToolCapable`, `prefersUnifiedLoop`, …).
+ *   - loop policy (`autoPolicy.ts`).
  * Those are genuinely per-surface decisions and stay where they are.
  */
 import { createMistral } from '@ai-sdk/mistral';
 import { createOpenAI } from '@ai-sdk/openai';
+import { wrapLanguageModel } from 'ai';
 
 import { env } from '../../config/env.js';
 import { createLogger } from '../../utils/logger.js';
 
+import { cortecsBaseUrl } from './cortecsEndpoint.js';
+import { cortecsFetchWithPolicy } from './cortecsRequestPolicy.js';
+import { contentAsToolCall, forcedToolAsJsonSchema } from './forcedToolJsonSchema.js';
 import { greenptFetchWithThinkingDisabled } from './greenptThinkingFetch.js';
 import { litellmFetchWithThinkingDisabled } from './litellmThinkingFetch.js';
-import { regoloFetchWithThinkingDisabled } from './regoloThinkingFetch.js';
-import { scalewayBaseUrl } from './scalewayEndpoint.js';
-import { scalewayFetchWithMistralFallback } from './scalewayMistralFallbackFetch.js';
-import { scalewayFetchWithThinkingDisabled } from './scalewayThinkingFetch.js';
+import { meliousFetch } from './meliousThinkingFetch.js';
+import { HETZNER_BIENENELFE } from './models.js';
+
+import type { LanguageModel, LanguageModelMiddleware } from 'ai';
 
 const log = createLogger('providerInstances');
 
 export const LITELLM_DEFAULT_BASE_URL = 'https://litellm.netzbegruenung.verdigado.net';
-export const REGOLO_BASE_URL = 'https://api.regolo.ai/v1';
+export const MELIOUS_BASE_URL = 'https://api.melious.ai/v1';
 export const GREENPT_BASE_URL = 'https://api.greenpt.ai/v1';
+export const HETZNER_DEFAULT_BASE_URL = 'https://inference.hetzner.com/v1';
 
 /**
  * Mistral regional inference.
@@ -50,8 +55,13 @@ export const GREENPT_BASE_URL = 'https://api.greenpt.ai/v1';
  *   vectors to global — no Qdrant re-index needed), /v1/ocr and
  *   /v1/audio/{transcriptions,speech} all work.
  *   404 "no Route matched" on EU: /v1/files, /v1/conversations (Agents) and
- *   /v1/audio/voices. Those three keep using `MISTRAL_GLOBAL_API_URL` — see
- *   `mistralGlobalClient` in `workers/mistralClient.ts` for who and why.
+ *   /v1/audio/voices. The first two keep using `MISTRAL_GLOBAL_API_URL`.
+ *   /v1/audio/voices no longer matters: the speech synthesis moved to
+ *   KugelAudio (`services/voice/ttsService.ts`) and the global client it was
+ *   the sole reason for is gone.
+ *   2026-10-21: EU dropped every embedding model (`Invalid model:
+ *   mistral-embed`); embeddings now use the global endpoint, see
+ *   `mistralEmbeddingClient` in `mistralClient.ts`.
  */
 export const MISTRAL_GLOBAL_API_URL = 'https://api.mistral.ai/v1';
 export const MISTRAL_EU_API_URL = 'https://api.eu.mistral.ai/v1';
@@ -60,10 +70,10 @@ export const MISTRAL_API_URL =
 
 let mistralInstance: ReturnType<typeof createMistral> | null = null;
 let litellmInstance: ReturnType<typeof createOpenAI> | null = null;
-let regoloInstance: ReturnType<typeof createOpenAI> | null = null;
+let meliousInstance: ReturnType<typeof createOpenAI> | null = null;
 let greenptInstance: ReturnType<typeof createOpenAI> | null = null;
-let scalewayInstance: ReturnType<typeof createOpenAI> | null = null;
-let scalewayTextInstance: ReturnType<typeof createOpenAI> | null = null;
+let cortecsInstance: ReturnType<typeof createOpenAI> | null = null;
+let hetznerInstance: ReturnType<typeof createOpenAI> | null = null;
 
 /**
  * Mistral. Does NOT throw on a missing key — `createMistral` reads
@@ -78,9 +88,134 @@ export function getMistralProvider(): ReturnType<typeof createMistral> {
     mistralInstance = createMistral({
       baseURL: MISTRAL_API_URL,
       ...(env.MISTRAL_API_KEY && { apiKey: env.MISTRAL_API_KEY }),
+      fetch: mistralWireFetch,
     });
   }
   return mistralInstance;
+}
+
+/**
+ * Modelle, deren niedrigste angenommene Denkstufe nicht `none` ist. Die Mistral-API
+ * lehnt `reasoning_effort: none` für Large 4 seit 29.10.2026 mit HTTP 400 ab
+ * („supported values: high, low, medium"). Weil Large 4 der Ausweich für zähe
+ * Gemma-Hosts und für Panda ist, scheiterte damit genau der Rückfall, der einen
+ * Ausfall abfangen sollte (live: Planer, Leser und Schreiber im selben Turn).
+ *
+ * Umgeschrieben wird auf dem Draht, weil das SDK (@ai-sdk/mistral 4.0.71) nur
+ * `none` und `high` kennt: eine Stufe `low` übersetzt es in `high`, und
+ * `providerOptions.mistral.reasoningEffort` lässt nur diese beiden Werte zu.
+ * `low` denkt gemessen ~60 Token (1,8 s), ohne Angabe ~160.
+ */
+// Mistral 5 Flash und Nano ebenso (am 18.12.2026 gemessen: `none` → 400 mit
+// derselben Meldung, `low` → 37 bzw. 50 Token für „ok").
+const MISTRAL_LOWEST_REASONING: Readonly<Record<string, string>> = {
+  'mistral-large-4': 'low',
+  'mistral-5-flash': 'low',
+  'mistral-5-nano': 'low',
+};
+
+/**
+ * Mistral 5 legt das Sampling selbst fest: jede Temperatur ausser 1.0, `top_p`
+ * ≠ 1 und jede Penalty lehnt die API mit HTTP 400 ab („temperature is
+ * controlled by reasoning_effort for this model; omit it or use 1.0.", live
+ * 18.12.2026, mit und ohne `reasoning_effort`). Unsere Sampling-Tabelle
+ * (`services/ai/config.ts`) setzt Temperaturen je Lane; ohne diese Bereinigung
+ * fiel jeder Aufruf an Nano oder Flash still auf die Ausweichkette — Speed und
+ * Ultra antworteten dann mit Gemma. Large 4 nimmt alles an.
+ */
+const MISTRAL_FIXED_SAMPLING = new Set(['mistral-5-flash', 'mistral-5-nano']);
+const SAMPLING_FIELDS = ['temperature', 'top_p', 'presence_penalty', 'frequency_penalty'] as const;
+
+/** Beide Draht-Korrekturen für Mistral: niedrigste Denkstufe statt `none`, kein Sampling für Mistral 5. */
+const mistralWireFetch: typeof fetch = async (input, init) => {
+  if (typeof init?.body !== 'string') return fetch(input, init);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(init.body) as Record<string, unknown>;
+  } catch {
+    // Kein JSON-Body: unverändert senden.
+    return fetch(input, init);
+  }
+  const model = typeof body.model === 'string' ? body.model : '';
+  let changed = false;
+  const lowest = MISTRAL_LOWEST_REASONING[model];
+  if (lowest && body.reasoning_effort === 'none') {
+    body.reasoning_effort = lowest;
+    changed = true;
+  }
+  if (MISTRAL_FIXED_SAMPLING.has(model)) {
+    for (const field of SAMPLING_FIELDS) {
+      if (field in body) {
+        delete body[field];
+        changed = true;
+      }
+    }
+  }
+  return changed ? fetch(input, { ...init, body: JSON.stringify(body) }) : fetch(input, init);
+};
+
+/**
+ * Modelle, die ohne `reasoning_effort` von selbst denken. Mistral Large 4 tut
+ * das (live 14.10.2026, #4553: 800 Token Budget ganz im Denken, leere Antwort;
+ * mit `none` 35 Token und die Antwort). Medium 3.5 und Small tun es nicht.
+ * Unser Code liest „nicht gefragt" überall als „nicht denken" — hier wird das
+ * für diese Modelle auf den Draht geschrieben. Ein gesetztes
+ * `providerOptions.mistral.reasoningEffort` gewinnt im SDK weiter.
+ */
+// Mistral 5 Flash und Nano denken ebenfalls ungefragt (18.12.2026: Antwort
+// ohne `reasoning_effort` kommt mit Denk-Teil).
+const MISTRAL_THINKS_BY_DEFAULT = new Set(['mistral-large-4', 'mistral-5-flash', 'mistral-5-nano']);
+
+const reasoningOffUnlessAsked: LanguageModelMiddleware = {
+  transformParams: async ({ params }) =>
+    params.reasoning === undefined || params.reasoning === 'provider-default'
+      ? { ...params, reasoning: 'none' }
+      : params,
+};
+
+/**
+ * Mistral 5 kennt die Stufen `low`, `high` und `max` (live 18.12.2026, `medium`
+ * → HTTP 400). @ai-sdk/mistral 4.0.98 führt die IDs nicht und erlaubt für
+ * unbekannte Modelle nur `none` und `high` — `low` und `medium` gingen dann als
+ * `high` hinaus, und ein Aufruf, der wenig denken wollte, dachte am meisten.
+ * Die Stufe wird deshalb hier übersetzt und als Provider-Option gesetzt, die das
+ * SDK unverändert durchreicht. `none` übernimmt der Draht (`mistralWireFetch`).
+ * Ab @ai-sdk/mistral 4.0.104 stehen beide IDs mit `low`/`high`/`max` in der
+ * Modell-Tabelle des SDK; mit dem Update der AI-SDK-Familie fällt diese
+ * Middleware weg (die Sampling-Bereinigung oben nicht).
+ */
+const MISTRAL_5_EFFORT: Readonly<Record<string, 'low' | 'high' | 'max'>> = {
+  minimal: 'low',
+  low: 'low',
+  medium: 'low',
+  high: 'high',
+  xhigh: 'max',
+  max: 'max',
+};
+const MISTRAL_5 = new Set(['mistral-5-flash', 'mistral-5-nano']);
+
+const mistral5Effort: LanguageModelMiddleware = {
+  transformParams: async ({ params }) => {
+    const effort = typeof params.reasoning === 'string' ? MISTRAL_5_EFFORT[params.reasoning] : null;
+    const options = params.providerOptions?.mistral;
+    if (!effort || options?.reasoningEffort != null) return params;
+    return {
+      ...params,
+      providerOptions: {
+        ...params.providerOptions,
+        mistral: { ...options, reasoningEffort: effort },
+      },
+    };
+  },
+};
+
+export function getMistralChatModel(modelId: string): LanguageModel {
+  const model = getMistralProvider()(modelId);
+  if (!MISTRAL_THINKS_BY_DEFAULT.has(modelId)) return model;
+  const middleware = MISTRAL_5.has(modelId)
+    ? [reasoningOffUnlessAsked, mistral5Effort]
+    : reasoningOffUnlessAsked;
+  return wrapLanguageModel({ model, middleware });
 }
 
 /**
@@ -103,27 +238,31 @@ export function getLiteLLMProvider(): ReturnType<typeof createOpenAI> {
   return litellmInstance;
 }
 
-/** Regolo. Throws without a key — callers that want a fallback must ask for it
- *  explicitly (see `isProviderConfigured`), not receive a different provider
- *  silently. */
-export function getRegoloProvider(): ReturnType<typeof createOpenAI> {
-  if (!regoloInstance) {
-    const apiKey = env.REGOLO_API_KEY;
+/**
+ * Melious. Its chat-completions API is OpenAI-compatible and routes requests
+ * between European inference providers. The model's `:balanced` suffix is part
+ * of the model id (not a provider option), therefore callers can still choose
+ * another documented Melious routing flavor explicitly when needed.
+ */
+export function getMeliousProvider(): ReturnType<typeof createOpenAI> {
+  if (!meliousInstance) {
+    const apiKey = env.MELIOUS_API_KEY;
     if (!apiKey) {
-      throw new Error('REGOLO_API_KEY environment variable is required');
+      throw new Error('MELIOUS_API_KEY environment variable is required');
     }
-    regoloInstance = createOpenAI({
-      baseURL: REGOLO_BASE_URL,
+    meliousInstance = createOpenAI({
+      baseURL: MELIOUS_BASE_URL,
       apiKey,
-      name: 'regolo',
-      fetch: regoloFetchWithThinkingDisabled,
+      name: 'melious',
+      fetch: meliousFetch,
     });
   }
-  return regoloInstance;
+  return meliousInstance;
 }
 
 /**
- * GreenPT. Throws without a key, same reasoning as Regolo.
+ * GreenPT. Throws without a key — callers that want a fallback must ask for it
+ * explicitly (see `isProviderConfigured`), not receive a different provider silently.
  *
  * Model caveat (probed against all 25 servable models, 2026-07-24): the
  * thinking lanes (gemma4, glm-5.2, kimi-*, minimax-m2.5, qwen3.5/3.6, green-r,
@@ -150,150 +289,124 @@ export function getGreenPTProvider(): ReturnType<typeof createOpenAI> {
 }
 
 /**
- * Scaleway Generative APIs (Paris).
+ * Cortecs Sky Inference — der Host der Gemma-Lane seit 21.08.2026.
  *
- * Deliberately NOT a `ProviderName`. Scaleway is the upstream that serves the
- * Mistral lane's model, not a lane of its own: every policy decision in the
- * codebase keys off `provider === 'mistral'` — whether the agentic tool loop is
- * allowed to run (`isAgenticToolCapable`), which context window applies, which
- * fallback chain a request gets — and introducing a sibling provider name would
- * have silently switched all of those OFF for the flagship model. Routing lives
- * one level below the name, in {@link routeMistralModel}.
+ * WAS DIESER UMZUG IST UND WAS NICHT. Cortecs vermittelt `gemma-4-26b-a4b-it`
+ * gemessen an SCALEWAY (Header `x-cortecs-provider`, 21.08.2026) — dieselben
+ * Gewichte auf derselben Hardware, ein Vermittler davor. Der Wechsel betrifft
+ * also den Vertragspartner, nicht den Verarbeitungsort: für
+ * `services/usage/energyFootprint.ts` und die Datenschutzerklärung bleibt
+ * Paris/DC5 die richtige Auskunft, solange der Header das sagt.
  *
- * Throws without a key, same reasoning as Regolo: callers that want the Mistral
- * API instead must be routed there deliberately, not by a silent substitution.
+ * Wer die Modell-Liste erweitert, prüft den Header nach: die Zuordnung
+ * Modell → Unteranbieter ist Cortecs' Entscheidung, nicht unsere. Elf der 25
+ * Katalogmodelle lagen an dem Tag auf Scaleway, andere auf `mistral`,
+ * `infercom` und `ovh`.
+ *
+ * Der `fetch` trägt zweierlei: den modellabhängigen Denk-Pin und die
+ * Souveränitäts-Weisung (nur Unterauftragnehmer mit Zero Data Retention in der
+ * EU/im EWR), samt Nachprüfung am Antwort-Header. Warum beides dort und nicht
+ * bei den Aufrufern steht — und warum der Filter allein nicht trägt — steht in
+ * cortecsRequestPolicy.ts.
+ *
+ * Wirft ohne Schlüssel, aus demselben Grund wie GreenPT: ein
+ * Aufrufer landet nicht durch stille Ersetzung woanders.
  */
-export function getScalewayProvider(): ReturnType<typeof createOpenAI> {
-  if (!scalewayInstance) {
-    const apiKey = env.SCALEWAY_API_KEY;
+export function getCortecsProvider(): ReturnType<typeof createOpenAI> {
+  if (!cortecsInstance) {
+    const apiKey = env.CORTECS_API_KEY;
     if (!apiKey) {
-      throw new Error('SCALEWAY_API_KEY environment variable is required');
+      throw new Error('CORTECS_API_KEY environment variable is required');
     }
-    scalewayInstance = createOpenAI({
-      baseURL: scalewayBaseUrl(),
+    cortecsInstance = createOpenAI({
+      baseURL: cortecsBaseUrl(),
       apiKey,
-      name: 'scaleway',
-      fetch: scalewayFetchWithMistralFallback,
+      name: 'cortecs',
+      fetch: cortecsFetchWithPolicy,
     });
   }
-  return scalewayInstance;
+  return cortecsInstance;
 }
 
 /**
- * Scaleway for models it serves that Mistral does NOT publish — reached via
- * `provider: 'scaleway'` rather than through `routeMistralModel`.
+ * Hetzner AI Inference (vLLM hinter einer OpenAI-kompatiblen Fläche).
  *
- * Two deliberate differences to {@link getScalewayProvider}:
+ * Bienenelfe 1 denkt ungefragt und legt das Denken in `message.reasoning`, ein
+ * Feld, das das AI SDK nicht liest — gemessen 19.12.2026: 199 von 200
+ * `max_tokens` im Denken, `content` leer. `reasoning_effort: 'none'` schaltet es
+ * ab (0 Denk-Tokens, Antwort in 0,26 s); gesetzt wird es nur, wenn der Aufrufer
+ * keine Stufe nennt — dieselbe Regel wie bei Melious.
  *
- *  - `scalewayFetchWithThinkingDisabled` instead of the Mistral-fallback fetch.
- *    Replaying a failed `gemma-4-26b-a4b-it` call against the Mistral API would
- *    ask for a model that does not exist there; the lane's safety net is the
- *    ordinary provider chain (litellm → regolo → mistral), not a same-host
- *    replay.
- *  - it forces `reasoning_effort: 'none'`, without which this lane answers with
- *    empty `content` — see scalewayThinkingFetch.ts for the measurement.
+ * Einen erzwungenen Werkzeugaufruf (`tool_choice: 'required'`, so fragt
+ * `aiObject`) lehnt Hetzner ab: „response_template parsing cannot guarantee
+ * required tool choice without a format-compatible structural grammar"
+ * (19.12.2026, jeder Sharepic-Entwurf). `json_schema` nimmt es an — derselbe
+ * Umweg wie bei Melious (`forcedToolAsJsonSchema`).
+ *
+ * Wirft ohne Schlüssel, wie Cortecs und GreenPT.
  */
-export function getScalewayTextProvider(): ReturnType<typeof createOpenAI> {
-  if (!scalewayTextInstance) {
-    const apiKey = env.SCALEWAY_API_KEY;
-    if (!apiKey) {
-      throw new Error('SCALEWAY_API_KEY environment variable is required');
-    }
-    scalewayTextInstance = createOpenAI({
-      baseURL: scalewayBaseUrl(),
-      apiKey,
-      name: 'scaleway',
-      fetch: scalewayFetchWithThinkingDisabled,
-    });
-  }
-  return scalewayTextInstance;
-}
+// `Aleph-Alpha/Kolibri-1` ist der alte Name desselben Modells (models.ts).
+const HETZNER_NO_FORCED_TOOL = new Set([HETZNER_BIENENELFE.model, 'Aleph-Alpha/Kolibri-1']);
 
-/**
- * The Mistral models Scaleway serves, keyed by the id the codebase already
- * uses. `mistral-medium-2604` IS "Mistral Medium 3.5" (see
- * services/ai/modelDiscovery.ts); Scaleway publishes the same weights as
- * `mistral-medium-3.5-128b`.
- *
- * Only Medium is here. `pixtral-large-latest`, `mistral-small-latest` and the
- * embedding models are not served by this Scaleway project, so they must keep
- * going to the Mistral API — which is why this is a lookup table and not a
- * `startsWith('mistral-')` test.
- *
- * Exported because the reasoning streamer (services/ai/regoloReasoningStream.ts)
- * has to answer the same question — "does Scaleway serve this id, and under what
- * name" — for the thinking lane. Two tables would drift.
- */
-export const SCALEWAY_MISTRAL_MODELS: Readonly<Record<string, string>> = {
-  'mistral-medium-2604': 'mistral-medium-3.5-128b',
-  'mistral-medium-3.5': 'mistral-medium-3.5-128b',
-  'mistral-medium-latest': 'mistral-medium-3.5-128b',
+const HETZNER_FINISH_NOTE =
+  'Rufe jetzt kein Werkzeug auf und schreibe keinen Werkzeugaufruf. Antworte der Person direkt mit dem vorhandenen Material.';
+const hetznerFetch: typeof fetch = async (input, init) => {
+  if (typeof init?.body !== 'string') return fetch(input, init);
+  let body: Record<string, unknown>;
+  try {
+    body = JSON.parse(init.body) as Record<string, unknown>;
+  } catch {
+    return fetch(input, init);
+  }
+  if (!body.messages) return fetch(input, init);
+  if (body.reasoning_effort == null) body.reasoning_effort = 'none';
+  // Bienenelfe schreibt bei `tool_choice: 'none'` den Aufruf, den es nicht
+  // machen darf, als JSON-Text in die Antwort (`{"name": "web_search", …}`),
+  // auch wenn der System-Prompt „Rufe KEINE Tools mehr auf" sagt. Gemessen
+  // 19.12.2026: Anweisung im System-Prompt 5/6 Lecks, als letzte Nachricht 0/6.
+  if (body.tool_choice === 'none' && Array.isArray(body.messages)) {
+    body.messages = [
+      ...(body.messages as unknown[]),
+      { role: 'system', content: HETZNER_FINISH_NOTE },
+    ];
+  }
+  const forcedTool = forcedToolAsJsonSchema(body, HETZNER_NO_FORCED_TOOL);
+  const response = await fetch(input, { ...init, body: JSON.stringify(body) });
+  return forcedTool && response.ok ? contentAsToolCall(response, forcedTool) : response;
 };
 
-export interface RoutedModel {
-  /** Where the request actually goes — used for usage attribution. */
-  upstream: 'mistral' | 'scaleway';
-  /** The model id as the chosen upstream names it. */
-  model: string;
+export function getHetznerProvider(): ReturnType<typeof createOpenAI> {
+  if (!hetznerInstance) {
+    const apiKey = env.HETZNER_API_KEY;
+    if (!apiKey) {
+      throw new Error('HETZNER_API_KEY environment variable is required');
+    }
+    hetznerInstance = createOpenAI({
+      baseURL: env.HETZNER_BASE_URL ?? HETZNER_DEFAULT_BASE_URL,
+      apiKey,
+      name: 'hetzner',
+      fetch: hetznerFetch,
+    });
+  }
+  return hetznerInstance;
 }
 
 export interface RouteOptions {
   /**
-   * The caller intends to ask for thinking (`providerOptions.mistral.
-   * reasoningEffort`). Forces the Mistral API — see {@link routeMistralModel}.
+   * Veto des Aufrufers gegen ein AUSWEICH-Ziel. Greift nur, wenn das Primär als
+   * zäh vermerkt ist und die Kette in `modelSiblings` ein Ersatzpaar sucht —
+   * das Primär selbst wählt der Aufrufer ohnehin. Zweck: eine Slot-Regel, die
+   * eine Ebene höher fällt (z. B. AVOID_AS_SYNTH), gilt auch für den Ausweich.
    */
-  needsReasoning?: boolean;
-}
-
-/**
- * Where a request for a Mistral model should actually go.
- *
- * All Mistral Medium 3.5 traffic runs on Scaleway; the Mistral API is the
- * fallback, applied at three levels:
- *
- *  1. CONFIGURATION (here) — no Scaleway key, every caller stays on Mistral.
- *  2. CAPABILITY (here) — reasoning requests stay on Mistral, see below.
- *  3. REQUEST (`scalewayMistralFallbackFetch`) — a failed Scaleway call is
- *     replayed against Mistral.
- *
- * Callers pass the model id they already had; there is no new id to learn and
- * no call site to migrate. A model Scaleway does not serve falls through
- * untouched.
- *
- * WHY REASONING IS CARVED OUT (measured 2026-07-30). Scaleway serves the same
- * weights, and its `reasoning_effort` even has the same binary `['none','high']`
- * semantics that `mistralReasoningOption` already collapses to. But the lane
- * would be reached through `@ai-sdk/openai` rather than `@ai-sdk/mistral`, and
- * that costs the feature twice over:
- *
- *   - `providerOptions.mistral` never reaches an OpenAI-compat client, so the
- *     effort is dropped in silence — no error, no reasoning, nothing in the
- *     logs. `streamingProcessor.ts` documents this trap in the abstract; this
- *     is it in the concrete.
- *   - forcing `reasoning_effort: high` through anyway returns the chain of
- *     thought in `message.reasoning`, which the SDK does not read, while it
- *     still bills against `max_tokens` — a probe with an 800-token budget came
- *     back with EMPTY `content`. That is the GreenPT failure mode (see
- *     getGreenPTProvider) reproduced on a different host.
- *
- * So a thinking request goes to the Mistral API, where `@ai-sdk/mistral`
- * surfaces reasoning through `fullStream` as the chat UI expects. Everything
- * else — every generator, sheet, presentation, notebook, sharepic and
- * non-thinking chat turn — runs on Scaleway.
- */
-export function routeMistralModel(
-  modelId: string | undefined,
-  options: RouteOptions = {}
-): RoutedModel {
-  const scalewayModel = modelId === undefined ? undefined : SCALEWAY_MISTRAL_MODELS[modelId];
-  if (
-    scalewayModel !== undefined &&
-    options.needsReasoning !== true &&
-    isProviderConfigured('scaleway')
-  ) {
-    return { upstream: 'scaleway', model: scalewayModel };
-  }
-  return { upstream: 'mistral', model: modelId ?? '' };
+  acceptTarget?: (target: { provider: string; model: string }) => boolean;
+  /**
+   * Ohne API-Schlüssel auf einen anderen Anbieter ausweichen statt zu werfen
+   * (Melious ↔ Cortecs bei Gemma, sonst Mistral). Die Chat-Tür setzt das: ein
+   * Zug, der auf einer anderen Lane antwortet, schlägt einen 500. Hintergrund-
+   * und Worker-Pfade lassen es aus und scheitern laut — eine bewusste
+   * Produktentscheidung, keine Drift.
+   */
+  substituteMissingKey?: boolean;
 }
 
 /**
@@ -305,18 +418,18 @@ export function routeMistralModel(
 export function isProviderConfigured(provider: string): boolean {
   switch (provider) {
     case 'mistral':
-      // Either upstream can serve the lane, so the lane is configured if
-      // EITHER key is present — a Scaleway-only deployment is valid.
-      return !!env.MISTRAL_API_KEY || !!env.SCALEWAY_API_KEY;
-    case 'scaleway':
-      return !!env.SCALEWAY_API_KEY;
+      return !!env.MISTRAL_API_KEY;
+    case 'cortecs':
+      return !!env.CORTECS_API_KEY;
     case 'litellm':
       // The base URL has a default, so only the key is a hard requirement.
       return !!env.LITELLM_API_KEY;
-    case 'regolo':
-      return !!env.REGOLO_API_KEY;
+    case 'melious':
+      return !!env.MELIOUS_API_KEY;
     case 'greenpt':
       return !!env.GREENPT_API_KEY;
+    case 'hetzner':
+      return !!env.HETZNER_API_KEY;
     case 'anthropic':
       return false;
     default:
@@ -330,13 +443,8 @@ let logged = false;
 export function logProviderAvailability(): void {
   if (logged) return;
   logged = true;
-  const lanes = ['mistral', 'litellm', 'regolo', 'greenpt', 'scaleway']
+  const lanes = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs', 'hetzner']
     .map((p) => `${p}=${isProviderConfigured(p) ? 'ok' : 'not configured'}`)
     .join(' · ');
   log.info(`Provider availability: ${lanes}`);
-  log.info(
-    isProviderConfigured('scaleway')
-      ? `Mistral Medium 3.5 → Scaleway (fallback: ${env.MISTRAL_API_KEY ? 'Mistral API' : 'NONE — MISTRAL_API_KEY unset'})`
-      : 'Mistral Medium 3.5 → Mistral API (SCALEWAY_API_KEY unset)'
-  );
 }

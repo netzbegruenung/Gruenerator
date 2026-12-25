@@ -79,6 +79,16 @@ function hasUserIdClause(filter: CapturedFilter): boolean {
   );
 }
 
+/** #3848: the chunks of a trashed chat thread's attachments carry `deleted_at`. */
+function skipsTrashedChunks(filter: CapturedFilter): boolean {
+  if (!filter?.must) return false;
+  return filter.must.some(
+    (clause) =>
+      'is_empty' in clause &&
+      (clause as { is_empty: { key: string } }).is_empty.key === 'deleted_at'
+  );
+}
+
 function hasDocumentIdClause(filter: CapturedFilter): boolean {
   if (!filter?.must) return false;
   return filter.must.some(
@@ -107,6 +117,8 @@ describe('searchOperations — document scoping vs. user scoping invariant', () 
 
       expect(hasUserIdClause(captured.filter)).toBe(false);
       expect(hasDocumentIdClause(captured.filter)).toBe(true);
+      expect(skipsTrashedChunks(captured.filter)).toBe(false);
+      expect(captured.filter?.must_not).toBeUndefined();
     });
 
     it('includes user_id filter when no documentIds (personal-library scan)', async () => {
@@ -120,7 +132,12 @@ describe('searchOperations — document scoping vs. user scoping invariant', () 
       });
 
       expect(hasUserIdClause(captured.filter)).toBe(true);
+      expect(skipsTrashedChunks(captured.filter)).toBe(true);
       expect(hasDocumentIdClause(captured.filter)).toBe(false);
+      // Collab-document chunks are reached by document id only.
+      expect(captured.filter?.must_not).toEqual([
+        { key: 'source_type', match: { value: 'collab' } },
+      ]);
     });
 
     it('omits user_id filter for system collections regardless of documentIds', async () => {
@@ -155,6 +172,7 @@ describe('searchOperations — document scoping vs. user scoping invariant', () 
 
       expect(hasUserIdClause(captured.filter)).toBe(false);
       expect(hasDocumentIdClause(captured.filter)).toBe(true);
+      expect(skipsTrashedChunks(captured.filter)).toBe(false);
     });
 
     it('includes user_id filter when no documentIds', async () => {
@@ -170,6 +188,63 @@ describe('searchOperations — document scoping vs. user scoping invariant', () 
       });
 
       expect(hasUserIdClause(captured.filter)).toBe(true);
+      expect(skipsTrashedChunks(captured.filter)).toBe(true);
+    });
+  });
+
+  // #3166 Fix-Runde 1, t3-fix1-review finding 3: the discriminator
+  // (`fusionMethod?.endsWith('-server')`) had zero coverage — the mock above
+  // never returns `metadata`, so only the `?? false` fallback arm ever ran.
+  describe('findHybridChunks — der -server-Diskriminator', () => {
+    function makeHybridResultOps(
+      fusionMethod: string,
+      originalVectorScore: number | null
+    ): QdrantOperations {
+      return {
+        hybridSearch: vi.fn().mockResolvedValue({
+          results: [
+            {
+              id: 'p1',
+              score: 0.9,
+              payload: { document_id: 'doc-1', chunk_text: 'text' },
+              searchMethod: 'hybrid',
+              originalVectorScore,
+              originalTextScore: null,
+            },
+          ],
+          metadata: { fusionMethod },
+        }),
+      } as unknown as QdrantOperations;
+    }
+
+    it('trägt den Kosinus in denseSimilarityScore, wenn fusionMethod auf -server endet', async () => {
+      const ops = makeHybridResultOps('rrf-server', 0.42);
+      const [chunk] = await findHybridChunks(ops, true, {
+        embedding: [0.1, 0.2, 0.3],
+        query: 'q',
+        userId: 'viewer-id',
+        filters: { searchCollection: 'documents' },
+        limit: 10,
+        threshold: 0.35,
+        hybridOptions: {},
+      });
+
+      expect(chunk?.denseSimilarityScore).toBe(0.42);
+    });
+
+    it('bleibt null, wenn fusionMethod von der Alt-Fusion kommt (RRF)', async () => {
+      const ops = makeHybridResultOps('RRF', 0.42);
+      const [chunk] = await findHybridChunks(ops, true, {
+        embedding: [0.1, 0.2, 0.3],
+        query: 'q',
+        userId: 'viewer-id',
+        filters: { searchCollection: 'documents' },
+        limit: 10,
+        threshold: 0.35,
+        hybridOptions: {},
+      });
+
+      expect(chunk?.denseSimilarityScore).toBeNull();
     });
   });
 
@@ -187,6 +262,7 @@ describe('searchOperations — document scoping vs. user scoping invariant', () 
 
       expect(hasUserIdClause(captured.filter)).toBe(false);
       expect(hasDocumentIdClause(captured.filter)).toBe(true);
+      expect(skipsTrashedChunks(captured.filter)).toBe(false);
     });
 
     it('includes user_id filter when no documentIds', async () => {
@@ -194,6 +270,7 @@ describe('searchOperations — document scoping vs. user scoping invariant', () 
       await performTextSearch(ops, 'query', 'viewer-id', { limit: 5 }, 1, async () => []);
 
       expect(hasUserIdClause(captured.filter)).toBe(true);
+      expect(skipsTrashedChunks(captured.filter)).toBe(true);
       expect(hasDocumentIdClause(captured.filter)).toBe(false);
     });
 
@@ -244,6 +321,20 @@ describe('searchOperations — document scoping vs. user scoping invariant', () 
       );
 
       expect(hasClause(captured.filter, 'landesverband')).toBe(true);
+    });
+
+    it('hands the query to the ranking, so term boni and mention counts apply', async () => {
+      // Without it `normQuery` is empty: every Volltext hit — a verbatim match
+      // by construction — reported term_chunk_count 0 and fell under 0.35.
+      const { ops } = makeMockQdrantOps();
+      vi.mocked(ops.performTextSearch).mockResolvedValueOnce([
+        { id: 'p1', score: 0.2, payload: { document_id: 'd1', chunk_text: 'Hitzeschutz jetzt' } },
+      ] as never);
+      const groupAndRank = vi.fn(async () => []);
+
+      await performTextSearch(ops, 'hitze', '', { limit: 5 }, 1, groupAndRank);
+
+      expect(groupAndRank).toHaveBeenCalledWith(expect.any(Array), 5, 'hitze');
     });
   });
 });

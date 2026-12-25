@@ -1,8 +1,8 @@
 'use client';
 
-import { ThreadListPrimitive } from '@assistant-ui/react';
+import { ThreadListPrimitive, useAui, useAuiState } from '@assistant-ui/react';
 import { Archive, ChevronDown, ChevronRight } from 'lucide-react';
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect, useRef, type ComponentType } from 'react';
 
 import { cn } from '../lib/utils';
 
@@ -15,6 +15,69 @@ const threadComponents = { ThreadListItem: GrueneratorThreadListItem };
 const archivedComponents = { ThreadListItem: GrueneratorArchivedThreadListItem };
 
 const THREADS_EXPANDED_KEY = 'sidebar-threads-expanded';
+
+interface PagedThreadItemsProps {
+  archived?: boolean;
+  components: { ThreadListItem: ComponentType };
+}
+
+/**
+ * Renders the threads the runtime has loaded and asks it for the next page
+ * (`loadMore`, THREAD_LIST_PAGE_SIZE rows at a time) whenever the "Mehr
+ * anzeigen" button scrolls into view (or is clicked). The runtime holds only
+ * the pages loaded so far: it scans that list on every composer state change,
+ * so loading everything made typing lag for accounts with thousands of chats
+ * (#5987). The observer uses the viewport as root, which also works inside the
+ * host's own scroll region.
+ */
+function PagedThreadItems({ archived = false, components }: PagedThreadItemsProps) {
+  const aui = useAui();
+  const threadIds = useAuiState((s) =>
+    archived ? s.threads.archivedThreadIds : s.threads.threadIds
+  );
+  const hasMore = useAuiState((s) => s.threads.hasMore);
+  const isLoadingMore = useAuiState((s) => s.threads.isLoadingMore);
+  const showMore = useCallback(() => {
+    void aui.threads.loadMore();
+  }, [aui]);
+
+  const moreRef = useRef<HTMLButtonElement>(null);
+  // `threadIds.length` re-subscribes after each page: an observer only reports
+  // changes, so a button that stays in view after growing would never fire again.
+  useEffect(() => {
+    const node = moreRef.current;
+    if (!hasMore || isLoadingMore || !node || typeof IntersectionObserver === 'undefined') return;
+    const observer = new IntersectionObserver((entries) => {
+      if (entries.some((e) => e.isIntersecting)) showMore();
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMore, isLoadingMore, threadIds.length, showMore]);
+
+  return (
+    <>
+      {threadIds.map((threadId, index) => (
+        <ThreadListPrimitive.ItemByIndex
+          key={threadId}
+          index={index}
+          archived={archived}
+          components={components}
+        />
+      ))}
+      {hasMore && (
+        <button
+          ref={moreRef}
+          type="button"
+          onClick={showMore}
+          disabled={isLoadingMore}
+          className="w-full rounded-md px-3 py-1.5 text-left text-xs text-foreground-muted transition-colors hover:text-foreground"
+        >
+          Mehr anzeigen
+        </button>
+      )}
+    </>
+  );
+}
 
 interface ChatThreadListProps {
   /**
@@ -71,7 +134,7 @@ export function ChatThreadList({ noScroll = false }: ChatThreadListProps = {}) {
 
         {isExpanded && (
           <>
-            <ThreadListPrimitive.Items components={threadComponents} />
+            <PagedThreadItems components={threadComponents} />
 
             <div className="mt-2">
               <button
@@ -88,9 +151,7 @@ export function ChatThreadList({ noScroll = false }: ChatThreadListProps = {}) {
                 />
               </button>
 
-              {showArchived && (
-                <ThreadListPrimitive.Items archived components={archivedComponents} />
-              )}
+              {showArchived && <PagedThreadItems archived components={archivedComponents} />}
             </div>
           </>
         )}

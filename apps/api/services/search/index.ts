@@ -3,10 +3,6 @@
  * Provides unified access to all search-related services and utilities
  */
 
-// Export SearXNG Service (singleton instance)
-export { searxngService, default as SearxngServiceClass } from './SearxngService.js';
-export { type AIWorkerPool as SearxngAIWorkerPool } from './SearxngService.js';
-
 // Export SearchResultProcessor utilities
 export {
   expandResultsToChunks,
@@ -15,20 +11,20 @@ export {
   validateAndInjectCitations,
   renumberCitationsInOrder,
   filterAndSortResults,
+  selectAcrossQueryGroups,
+  reserveBestPassagePerSource,
+  sourceTextForPrompt,
+  toClientSource,
+  PROMPT_SOURCE_MAX_CHARS,
   groupSourcesByCollection,
-  normalizeSearchResult,
-  dedupeAndDiversify,
-  summarizeReferencesForPrompt,
   parseAIJsonResponse,
 } from './SearchResultProcessor.js';
 
+// Export composite-question decomposition
+export { splitCompositeQuestion } from './questionDecomposition.js';
+
 // Export retry strategy and circuit breaker
-export {
-  withRetry,
-  isRecoverableError,
-  CircuitBreaker,
-  searxngCircuit,
-} from './searchRetryStrategy.js';
+export { withRetry, isRecoverableError, CircuitBreaker } from './searchRetryStrategy.js';
 export type { RetryOptions } from './searchRetryStrategy.js';
 
 // Export temporal analyzer
@@ -73,21 +69,8 @@ export type {
   RerankPipelineResult,
 } from './rerankPipeline.js';
 
-// Export citation grounder
-export { validateCitations, stripUngroundedCitations } from './CitationGrounder.js';
-export type { GroundingResult } from './CitationGrounder.js';
-
 // Export all types
 export type {
-  // SearxngService types
-  SearxngSearchOptions,
-  SearchResult,
-  ContentStats,
-  FormattedSearchResults,
-  FormattedSearchResultsWithSummary,
-  SearxngSummary,
-  ServiceStatus,
-
   // SearchResultProcessor types
   SearchResultInput,
   ExpandedChunkResult,
@@ -97,7 +80,6 @@ export type {
   Source,
   ValidationResult,
   FilterOptions,
-  DedupeOptions,
   CollectionConfig,
   CollectionSources,
   SourcesByCollection,

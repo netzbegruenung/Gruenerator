@@ -2,18 +2,16 @@ import { buildGroupPath } from '@gruenerator/shared/groups';
 import { TypingAnimation, useIsMobile } from '@gruenerator/ui';
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
 import { FiCornerDownLeft, FiSearch } from 'react-icons/fi';
-import { HiUser, HiUserGroup } from 'react-icons/hi';
+import { LuFolderCog } from 'react-icons/lu';
 import { useNavigate } from 'react-router-dom';
 
 import { type GroupSummary } from '../hooks/useGroups';
-
-type ProjektType = 'personal' | 'standard';
 
 interface ProjekteComposerProps {
   /** The user's own projects — the corpus the composer searches across. */
   projekte: GroupSummary[];
   isCreating: boolean;
-  onCreate: (name: string, type: ProjektType) => void;
+  onCreate: (name: string) => void;
 }
 
 interface Option {
@@ -24,14 +22,17 @@ interface Option {
 
 const MAX_MATCHES = 6;
 
-const PLACEHOLDERS = ['Neues Projekt erstellen …', 'Projekt suchen …', 'Gruppe anlegen …'];
-const PLACEHOLDERS_SHORT = ['Projekt erstellen …', 'Projekt suchen …', 'Gruppe …'];
+const PLACEHOLDERS = [
+  'Projekt anlegen oder suchen …',
+  'Neues Projekt erstellen …',
+  'Projekt suchen …',
+];
+const PLACEHOLDERS_SHORT = ['Projekt anlegen …', 'Projekt suchen …'];
 
-function TypeIcon({ type }: { type: ProjektType }) {
-  const Icon = type === 'standard' ? HiUserGroup : HiUser;
+function ProjektIcon() {
   return (
-    <span className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-lg bg-[#DCE6F2] text-[#2E4E7A] dark:bg-[#14202E] dark:text-[#7CA2CB]">
-      <Icon className="h-[15px] w-[15px]" />
+    <span className="flex h-[26px] w-[26px] flex-none items-center justify-center rounded-lg bg-[#D6EBE8] text-[#12504A] dark:bg-[#112423] dark:text-[#9AD6CF]">
+      <LuFolderCog className="h-[15px] w-[15px]" />
     </span>
   );
 }
@@ -39,8 +40,7 @@ function TypeIcon({ type }: { type: ProjektType }) {
 /**
  * Create-or-search pill for the Projekte landing — same visual shell as the office
  * `DocsComposer`, pared down to two jobs: filter the user's own projects (jump to
- * one) and create a new one, either as a "Projekt" (personal) or a
- * "Gruppe" (standard/team). No doc kinds, templates, backend search or
+ * one) and create a new one (one kind of project, members can join later). No doc kinds, templates, backend search or
  * imports.
  */
 export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteComposerProps) {
@@ -48,7 +48,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
   const isMobile = useIsMobile();
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
-  const [active, setActive] = useState(0);
+  const [active, setActive] = useState<number | null>(null);
   const blurTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(
@@ -66,9 +66,9 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
   // No name match → the user is naming a new project, so the create actions lead.
   const promptMode = query.length > 0 && matches.length === 0;
 
-  const runCreate = (type: ProjektType) => {
+  const runCreate = () => {
     if (!query || isCreating) return;
-    onCreate(query, type);
+    onCreate(query);
   };
 
   const searchOptions: Option[] = matches.map((s) => ({
@@ -76,7 +76,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
     onSelect: () => navigate(buildGroupPath(s)),
     render: () => (
       <div className="flex w-full min-w-0 items-center gap-3">
-        <TypeIcon type="standard" />
+        <ProjektIcon />
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium text-[#22382E] dark:text-foreground">
             {s.name}
@@ -89,46 +89,46 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
 
   const createOptions: Option[] = query
     ? [
-        { type: 'personal' as const, label: 'als Projekt erstellen' },
-        { type: 'standard' as const, label: 'als Gruppe erstellen' },
-      ].map(({ type, label }) => ({
-        key: `create-${type}`,
-        onSelect: () => runCreate(type),
-        render: () => (
-          <div className="flex w-full min-w-0 items-center gap-3">
-            <TypeIcon type={type} />
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-sm font-semibold text-[#22382E] dark:text-foreground">
-                {`„${query}" ${label}`}
+        {
+          key: 'create',
+          onSelect: runCreate,
+          render: () => (
+            <div className="flex w-full min-w-0 items-center gap-3">
+              <ProjektIcon />
+              <div className="min-w-0 flex-1">
+                <div className="truncate text-sm font-semibold text-[#22382E] dark:text-foreground">
+                  {`„${query}" als Projekt erstellen`}
+                </div>
+                <div className="text-xs text-muted-brand">Allein oder mit anderen</div>
               </div>
-              <div className="text-xs text-muted-brand">
-                {type === 'standard' ? 'Mit Team — Mitglieder & geteilte Inhalte' : 'Nur für dich'}
-              </div>
+              <FiCornerDownLeft size={14} className="flex-none text-muted-brand" />
             </div>
-            <FiCornerDownLeft size={14} className="flex-none text-muted-brand" />
-          </div>
-        ),
-      }))
+          ),
+        },
+      ]
     : [];
 
   const options: Option[] = promptMode
     ? [...createOptions, ...searchOptions]
     : [...searchOptions, ...createOptions];
 
-  const clampedActive = Math.min(active, Math.max(0, options.length - 1));
+  // No match means the text is most likely not a name at all (#3498: a chat prompt became a
+  // Projekt), so nothing is preselected: creating takes a click or an arrow key first.
+  const selected = active === null ? (promptMode ? -1 : 0) : Math.min(active, options.length - 1);
+  const selectedOption = options[selected];
+  const submit = () => selectedOption?.onSelect();
   const showDropdown = open && query.length > 0 && options.length > 0;
 
   const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      setActive((a) => Math.min(a + 1, options.length - 1));
+      setActive(Math.min(selected + 1, options.length - 1));
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      setActive((a) => Math.max(a - 1, 0));
+      setActive(Math.max(selected - 1, 0));
     } else if (e.key === 'Enter') {
       e.preventDefault();
-      const opt = options[clampedActive];
-      if (opt) opt.onSelect();
+      submit();
     } else if (e.key === 'Escape') {
       setOpen(false);
     }
@@ -153,7 +153,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
-              setActive(0);
+              setActive(null);
               setOpen(true);
             }}
             onFocus={() => setOpen(true)}
@@ -169,9 +169,9 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
         <button
           type="button"
           onMouseDown={(e) => e.preventDefault()}
-          onClick={() => runCreate('personal')}
-          disabled={query.length === 0 || isCreating}
-          aria-label="Projekt erstellen"
+          onClick={submit}
+          disabled={!selectedOption || isCreating}
+          aria-label="Auswahl bestätigen"
           className="flex h-[42px] w-[42px] flex-none items-center justify-center rounded-full bg-[#4C8A6E] text-white transition-[background,transform] hover:bg-[#3E7A5F] active:scale-95 disabled:opacity-50"
         >
           {isCreating ? (
@@ -214,7 +214,7 @@ export function ProjekteComposer({ projekte, isCreating, onCreate }: ProjekteCom
               onMouseEnter={() => setActive(i)}
               onClick={opt.onSelect}
               className={`flex w-full min-w-0 items-center rounded-xl px-3 py-2.5 text-left transition-colors ${
-                i === clampedActive
+                i === selected
                   ? 'bg-[#F2F6F3] dark:bg-grey-700/60'
                   : 'hover:bg-[#F2F6F3] dark:hover:bg-grey-700/60'
               }`}

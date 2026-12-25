@@ -11,7 +11,7 @@
  * locks that: listCollections fetches only getUserNotebookCollections(userId)
  * and NEVER reaches for the cross-user helpers
  * (getNotebookCollectionsByShareMode / getNotebookCollectionsByIds). Shared
- * notebooks stay reachable by direct link / the public "Von der Basis" listing.
+ * notebooks stay reachable by direct link / the public „Öffentlich" listing.
  *
  * Run: `pnpm --filter @gruenerator/api test`
  */
@@ -23,6 +23,9 @@ const mockHelper = vi.hoisted(() => ({
   getUserNotebookCollections: vi.fn(),
   getNotebookCollectionsByShareMode: vi.fn(),
   getNotebookCollectionsByIds: vi.fn(),
+  // The enricher looks the document links up itself when a collection arrives
+  // without them; the real getUserNotebookCollections always attaches them.
+  getCollectionDocuments: vi.fn(async () => []),
 }));
 vi.mock('../../database/services/NotebookQdrantHelper.js', () => ({
   // Constructable stub: returning an object from a constructor makes `new`
@@ -60,7 +63,7 @@ vi.mock('../../services/user/ProfileService.js', () => ({
   getProfileService: vi.fn(),
 }));
 vi.mock('./notebookAccess.js', () => ({
-  checkNotebookAccess: vi.fn(),
+  readNotebookWithAccess: vi.fn(),
   requireNotebookEdit: vi.fn(),
   requireNotebookOwner: vi.fn(),
   requireNotebookRead: vi.fn(),
@@ -111,5 +114,30 @@ describe('listCollections — owned-only privacy guarantee', () => {
     // happen here anymore.
     expect(mockHelper.getNotebookCollectionsByShareMode).not.toHaveBeenCalled();
     expect(mockHelper.getNotebookCollectionsByIds).not.toHaveBeenCalled();
+  });
+});
+
+describe('listCollections — Qdrant outage', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('answers 503 vector_store_unavailable when Qdrant is unreachable', async () => {
+    mockHelper.getUserNotebookCollections.mockRejectedValue(
+      new Error('Failed to get user Notebook collections: Scroll operation failed: fetch failed')
+    );
+
+    const res = await callListCollections('user-1');
+
+    expect(res.status).toBe(503);
+    expect(res.body).toEqual({ error: 'vector_store_unavailable' });
+  });
+
+  it('keeps 500 for other failures', async () => {
+    mockHelper.getUserNotebookCollections.mockRejectedValue(new Error('boom'));
+
+    const res = await callListCollections('user-1');
+
+    expect(res.status).toBe(500);
   });
 });

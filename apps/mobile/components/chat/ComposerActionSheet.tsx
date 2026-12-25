@@ -1,30 +1,46 @@
 import {
   useAgentStore,
-  MODEL_OPTIONS,
-  AUTO_MODEL_ID,
-  AUTO_MODEL_OPTION,
+  animalForModel,
+  animalSvgXml,
+  visibleModelAnimals,
   COMPOSER_MODES,
+  COMPOSER_MODES_TITLE,
+  visibleComposerModels,
   SEARCH_DEPTHS,
   showsSearchDepth,
+  reasoningForModel,
   quickSkillMentionables,
   functionMentionables,
   connectorMentionables,
   connectorId,
-  notebookMentionables,
-  useSkillFavoritesStore,
+  COMPOSER_TOOLS,
+  resolveMentionable,
+  // notebookMentionables — Notebook-Modus vorerst nicht weiterverfolgt (08/2026).
   type ComposerIconKey,
+  type ComposerToolIconKey,
   type Mentionable,
   type SearchDepthIconKey,
 } from '@gruenerator/chat';
-import { isModelEnabledByDefault } from '@gruenerator/shared/models';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useRouter } from 'expo-router';
-import { memo, useCallback, useState, type ReactNode } from 'react';
-import { View, Text, Pressable, ScrollView, StyleSheet, useColorScheme } from 'react-native';
+import { memo, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import {
+  View,
+  Text,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Switch,
+  useColorScheme,
+} from 'react-native';
+import { SvgXml } from 'react-native-svg';
 import { useShallow } from 'zustand/shallow';
 
+import { useUserLibrary } from '../../hooks/agents/useUserLibrary';
+import { useEnabledModelIds } from '../../hooks/useEnabledModelIds';
+import { useReasoningSettings } from '../../hooks/useReasoningSettings';
 import { useTheme } from '../../hooks/useTheme';
-import { spacing, borderRadius, chatType } from '../../theme';
+import { spacing, borderRadius, chatType, colors, HEADING_FONT_BOLD } from '../../theme';
 import { route } from '../../types/routes';
 import { BottomSheet } from '../common/BottomSheet';
 import { ListGroup, ListRow, useSurfaceStyles } from '../common/ListRow';
@@ -37,21 +53,27 @@ const MODE_ICONS: Record<ComposerIconKey, IoniconsIconName> = {
   custom: 'settings-outline',
 };
 
+const TOOL_ICONS: Record<ComposerToolIconKey, IoniconsIconName> = {
+  globe: 'globe-outline',
+  research: 'telescope-outline',
+  document: 'document-text-outline',
+};
+
 const DEPTH_ICONS: Record<SearchDepthIconKey, IoniconsIconName> = {
   fast: 'flash-outline',
   deep: 'telescope-outline',
 };
 
 /** Which detail list the sheet is showing; `null` is the root. */
-type Detail = 'mode' | 'notebook' | 'skills' | 'functions' | 'depth' | 'model' | 'connectors';
+type Detail = 'mode' | 'skills' | 'functions' | 'depth' | 'model' | 'reasoning' | 'connectors';
 
 const DETAIL_TITLES: Record<Detail, string> = {
-  mode: 'Modus',
-  notebook: 'Notebook',
+  mode: COMPOSER_MODES_TITLE,
   skills: 'Rezepte',
   functions: 'Funktionen',
   depth: 'Recherchetiefe',
   model: 'Modell',
+  reasoning: 'Nachdenken',
   connectors: 'Konnektoren',
 };
 
@@ -64,6 +86,8 @@ interface Props {
   onPickImage?: () => void;
   onTakePhoto?: () => void;
   onOpenDocBrowser?: () => void;
+  /** Opens the cloud picker (Wolke, OneDrive, Google Drive). */
+  onOpenCloud?: () => void;
   /** Writes a picked recipe/function into the draft as an `@mention`. */
   onInsertMention?: (mentionable: Mentionable) => void;
 }
@@ -75,13 +99,14 @@ interface Props {
  * (`ChatSettingsSheet`) split mode/notebook/model off into a second surface that
  * web never had, and left the model list filtered differently in each.
  *
- * Content follows web section for section. The per-tool switches this sheet used
- * to show ("Dokumentensuche", "Beispiele", …) are gone: `GrueneratorComposer`
- * has no such toggles — web configures `enabledTools` per agent, not per message
- * — so they were mobile-only drift. Recherchetiefe follows the shared
+ * Content follows web section for section, including the switch group: these
+ * toggles were removed here once as "mobile-only drift" because web had none —
+ * the wrong direction, since `enabledTools` was wired end to end the whole time
+ * and simply had no UI on either platform. They render from the shared
+ * `COMPOSER_TOOLS`, so the set cannot diverge again. Recherchetiefe follows the shared
  * `showsSearchDepth` rule instead of being always visible, and the model list
- * web's own `isModelEnabledByDefault` filter, which mobile skipped and so
- * offered models web hides. Konnektoren is the opposite gap: web pins an MCP
+ * follows the shared `visibleComposerModels` rule over the user's saved model
+ * preferences, as web's ModelPicker does. Konnektoren is the opposite gap: web pins an MCP
  * server from this menu, mobile had no way to at all.
  *
  * Layout is the platform convention for a sheet like this: a row of large tiles
@@ -95,6 +120,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
   onPickImage,
   onTakePhoto,
   onOpenDocBrowser,
+  onOpenCloud,
   onInsertMention,
 }: Props) {
   const theme = useTheme();
@@ -107,7 +133,6 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
     selectedModel,
     searchMode,
     threadMode,
-    selectedNotebookId,
     pinnedConnector,
     customSystemPrompt,
   } = useAgentStore(
@@ -116,7 +141,6 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
       selectedModel: s.selectedModel,
       searchMode: s.searchMode,
       threadMode: s.threadMode,
-      selectedNotebookId: s.selectedNotebookId,
       pinnedConnector: s.pinnedConnector,
       customSystemPrompt: s.customSystemPrompt,
     }))
@@ -124,22 +148,30 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
   const setSelectedModel = useAgentStore((s) => s.setSelectedModel);
   const setSearchMode = useAgentStore((s) => s.setSearchMode);
   const setThreadMode = useAgentStore((s) => s.setThreadMode);
-  const setSelectedNotebook = useAgentStore((s) => s.setSelectedNotebook);
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
+  const enabledTools = useAgentStore((s) => s.enabledTools);
+  const toggleTool = useAgentStore((s) => s.toggleTool);
 
   // Module-level list, filled by `useMentionablesSync` on the composer that owns
   // this sheet. Read during the render that opens the sheet, exactly as web's
   // PlusMenu does, so it is current by the time anyone can see it.
   const connectors = connectorMentionables();
-  const favorites = useSkillFavoritesStore((s) => s.favorites);
+  // Saved library recipes (account-side), as in web's PlusMenu.
+  const { items: libraryItems } = useUserLibrary();
+  const favorites = libraryItems.filter((i) => i.kind === 'recipe').map((i) => i.ref.toLowerCase());
   const skills = quickSkillMentionables(favorites);
   const functions = functionMentionables();
 
-  const models = MODEL_OPTIONS.filter((model) => isModelEnabledByDefault(model.id));
-  const activeModel =
-    !selectedModel || selectedModel === AUTO_MODEL_ID
-      ? AUTO_MODEL_OPTION.name
-      : (models.find((m) => m.id === selectedModel)?.name ?? AUTO_MODEL_OPTION.name);
+  // Modellauswahl mit Tieren, wie im Web: ein Tier ist eine Lane.
+  const enabledModelIds = useEnabledModelIds();
+  const animals = useMemo(
+    () =>
+      visibleModelAnimals(new Set<string>(visibleComposerModels(enabledModelIds).map((m) => m.id))),
+    [enabledModelIds]
+  );
+  const activeAnimal = animalForModel(animals, selectedModel);
+  const { settings: reasoningSettings, save: saveReasoning } = useReasoningSettings(visible);
+  const reasoning = reasoningSettings && reasoningForModel(activeAnimal.modelId, reasoningSettings);
   const activeDepth = SEARCH_DEPTHS.find((d) => d.mode === searchMode) ?? SEARCH_DEPTHS[0];
   // Web disables "Eigener Chat" without a custom prompt to fall back on; mobile
   // never populates one (`useUserProfileStore` is hydrated web-only), so the
@@ -148,7 +180,6 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
   // actually carries roles.
   const modes = COMPOSER_MODES.filter((m) => m.mode !== 'eigener' || customSystemPrompt);
   const activeMode = modes.find((m) => m.mode === threadMode) ?? modes[0];
-  const activeNotebook = notebookMentionables.find((nb) => nb.identifier === selectedNotebookId);
 
   // Every way out returns the sheet to its root, so reopening never lands in the
   // detail list the user left behind.
@@ -157,13 +188,24 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
     onClose();
   }, [onClose]);
 
+  // The action runs once the sheet has left the screen, not in the tap: iOS
+  // will not present a picker (or the next sheet) over a Modal that is still
+  // sliding out, and expo-document-picker keeps that lost call pending — the
+  // second "Dateien" tap then failed with "Different document picking in
+  // progress".
+  const pendingAction = useRef<(() => void) | null>(null);
   const runAction = useCallback(
     (action: () => void) => {
+      pendingAction.current = action;
       close();
-      action();
     },
     [close]
   );
+  const runPendingAction = useCallback(() => {
+    const action = pendingAction.current;
+    pendingAction.current = null;
+    action?.();
+  }, []);
 
   const { card: cardStyle, badge: badgeStyle } = useSurfaceStyles();
 
@@ -190,29 +232,33 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
           title={mode.label}
           onPress={() => {
             setThreadMode(mode.mode);
-            setDetail(mode.mode === 'notebook' ? 'notebook' : null);
+            setDetail(null);
           }}
           selected={threadMode === mode.mode}
           last={i === modes.length - 1}
         />
       ));
     }
-    if (detail === 'notebook') {
-      return notebookMentionables.map((notebook, i) => (
-        <ListRow
-          key={notebook.identifier}
-          icon="book-outline"
-          title={notebook.title}
-          onPress={() => {
-            setSelectedNotebook(notebook.identifier);
-            setThreadMode('notebook');
-            setDetail(null);
-          }}
-          selected={selectedNotebookId === notebook.identifier}
-          last={i === notebookMentionables.length - 1}
-        />
-      ));
-    }
+    // NOTEBOOK-MODUS — vorerst nicht weiterverfolgt (08/2026), siehe
+    // `COMPOSER_MODES` in `packages/chat/src/lib/composerControls.ts`. Die
+    // Auswahl ist stillgelegt, der Transportweg nicht: der Einstieg aus einem
+    // Notebook (`chat-conversation.tsx`) setzt den Modus weiterhin selbst.
+    // if (detail === 'notebook') {
+    //   return notebookMentionables.map((notebook, i) => (
+    //     <ListRow
+    //       key={notebook.identifier}
+    //       icon="book-outline"
+    //       title={notebook.title}
+    //       onPress={() => {
+    //         setSelectedNotebook(notebook.identifier);
+    //         setThreadMode('notebook');
+    //         setDetail(null);
+    //       }}
+    //       selected={selectedNotebookId === notebook.identifier}
+    //       last={i === notebookMentionables.length - 1}
+    //     />
+    //   ));
+    // }
     if (detail === 'skills' || detail === 'functions') {
       const list = detail === 'skills' ? skills : functions;
       const rows = list.map((item, i) => (
@@ -229,7 +275,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
       ));
       if (detail === 'functions') return rows;
       // Web closes its recipe submenu with two entries — a search across all
-      // recipes and a link to the library. On mobile the Agentura screen is both,
+      // recipes and a link to the library. On mobile the Grüneratoren screen is both,
       // so it is one row.
       return [
         ...rows,
@@ -237,7 +283,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
           key="all-recipes"
           icon="library-outline"
           title="Alle Rezepte"
-          value="In der Agentura durchsuchen"
+          value="In den Grüneratoren durchsuchen"
           onPress={() => runAction(() => router.push(route('/(focused)/agents')))}
           last
         />,
@@ -260,22 +306,42 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
       ));
     }
     if (detail === 'model') {
-      const options = [AUTO_MODEL_OPTION, ...models];
-      return options.map((model, i) => (
+      return animals.map((animal, i) => (
         <ListRow
-          key={model.id}
-          icon={model.id === AUTO_MODEL_ID ? 'sparkles-outline' : 'hardware-chip-outline'}
-          title={model.name}
-          {...(model.id === AUTO_MODEL_ID && {
-            titleBadge: AUTO_MODEL_OPTION.recommendedLabel,
-          })}
-          value={model.description}
+          key={animal.id}
+          {...(animal.figure
+            ? {
+                leading: (
+                  <View style={styles.animal}>
+                    <SvgXml xml={animalSvgXml(animal.figure)} width={44} height={44} />
+                  </View>
+                ),
+              }
+            : { icon: 'hardware-chip-outline' as const })}
+          title={animal.name}
           onPress={() => {
-            setSelectedModel(model.id);
+            setSelectedModel(animal.modelId);
             setDetail(null);
           }}
-          selected={(selectedModel ?? AUTO_MODEL_ID) === model.id}
-          last={i === options.length - 1}
+          selected={activeAnimal.id === animal.id}
+          last={i === animals.length - 1}
+        />
+      ));
+    }
+    if (detail === 'reasoning' && reasoning) {
+      return reasoning.levels.map((level, i) => (
+        <ListRow
+          key={level.value}
+          icon="bulb-outline"
+          title={level.label}
+          {...(level.recommended ? { titleBadge: 'Empfohlen' } : {})}
+          value={level.description}
+          onPress={() => {
+            saveReasoning(reasoning.key, level.value);
+            setDetail(null);
+          }}
+          selected={reasoning.level?.value === level.value}
+          last={i === reasoning.levels.length - 1}
         />
       ));
     }
@@ -299,12 +365,19 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
     });
   };
 
-  const hasAttachments = !!(onTakePhoto || onPickImage || onPickFile || onOpenDocBrowser);
+  const hasAttachments = !!(
+    onTakePhoto ||
+    onPickImage ||
+    onPickFile ||
+    onOpenDocBrowser ||
+    onOpenCloud
+  );
 
   return (
     <BottomSheet
       visible={visible}
       onClose={close}
+      onDismissed={runPendingAction}
       backgroundColor={isDark ? theme.background : theme.surface}
     >
       <View style={styles.header}>
@@ -312,6 +385,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
           onPress={() => (detail ? setDetail(null) : close())}
           hitSlop={10}
           style={styles.headerButton}
+          accessibilityRole="button"
           accessibilityLabel={detail ? 'Zurück' : 'Schließen'}
         >
           <Ionicons name={detail ? 'chevron-back' : 'close'} size={24} color={theme.text} />
@@ -333,6 +407,7 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
                 {onPickImage && tile('image-outline', 'Fotos', onPickImage)}
                 {onPickFile && tile('document-attach-outline', 'Dateien', onPickFile)}
                 {onOpenDocBrowser && tile('folder-open-outline', 'Dokumente', onOpenDocBrowser)}
+                {onOpenCloud && tile('cloud-outline', 'Cloud', onOpenCloud)}
               </View>
             )}
 
@@ -357,18 +432,20 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
             <ListGroup>
               <ListRow
                 icon={MODE_ICONS[activeMode.icon]}
-                title="Modus"
+                title={COMPOSER_MODES_TITLE}
                 value={activeMode.label}
                 onPress={() => setDetail('mode')}
               />
-              {threadMode === 'notebook' && (
+              {/* NOTEBOOK-MODUS — vorerst nicht weiterverfolgt (08/2026).
+                  Siehe `COMPOSER_MODES`. */}
+              {/* {threadMode === 'notebook' && (
                 <ListRow
                   icon="book-outline"
                   title="Notebook"
                   value={activeNotebook?.title ?? 'Auswählen'}
                   onPress={() => setDetail('notebook')}
                 />
-              )}
+              )} */}
               {showsSearchDepth(selectedAgentId) && (
                 <ListRow
                   icon={DEPTH_ICONS[activeDepth.icon]}
@@ -380,10 +457,20 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
               <ListRow
                 icon="hardware-chip-outline"
                 title="Modell"
-                value={activeModel}
+                value={activeAnimal.name}
                 onPress={() => setDetail('model')}
-                last
+                last={!reasoning}
               />
+              {reasoning && (
+                <ListRow
+                  icon="bulb-outline"
+                  title="Nachdenken"
+                  value={reasoning.level?.label ?? 'Aus'}
+                  disabled={!reasoning.level}
+                  onPress={() => setDetail('reasoning')}
+                  last
+                />
+              )}
             </ListGroup>
 
             {connectors.length > 0 && (
@@ -397,6 +484,50 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
                 />
               </ListGroup>
             )}
+
+            <ListGroup>
+              {COMPOSER_TOOLS.map((tool, i) => {
+                const last = i === COMPOSER_TOOLS.length - 1;
+                if (tool.kind === 'toggle') {
+                  return (
+                    <ListRow
+                      key={tool.key}
+                      icon={TOOL_ICONS[tool.icon]}
+                      title={tool.label}
+                      value={tool.description}
+                      last={last}
+                      // Kein `onPress` auf der Zeile: der Schalter sitzt INNERHALB
+                      // desselben `Pressable` (ListRow), also hätte ein Tipp auf den
+                      // Schalter zwei Wege zu `toggleTool` — und zweimal umlegen sieht
+                      // aus wie ein toter Schalter. Ohne `onPress` schaltet ListRow
+                      // sein Pressable ab (`disabled={disabled || !onPress}`) und die
+                      // Zeile meldet sich nicht mehr als Button, obwohl ihr eigentliches
+                      // Bedienelement ein Schalter ist. Dasselbe Muster wie bei jeder
+                      // Switch-Zeile der Einstellungen (SettingsScreen.tsx).
+                      accessory={
+                        <Switch
+                          value={enabledTools[tool.key] !== false}
+                          onValueChange={() => toggleTool(tool.key)}
+                          trackColor={{ true: colors.primary[600], false: colors.grey[300] }}
+                        />
+                      }
+                    />
+                  );
+                }
+                const mentionable = resolveMentionable(tool.mention);
+                if (!mentionable || !onInsertMention) return null;
+                return (
+                  <ListRow
+                    key={tool.mention}
+                    icon={TOOL_ICONS[tool.icon]}
+                    title={tool.label}
+                    value={tool.description}
+                    last={last}
+                    onPress={() => runAction(() => onInsertMention(mentionable))}
+                  />
+                );
+              })}
+            </ListGroup>
           </>
         )}
       </ScrollView>
@@ -405,6 +536,8 @@ export const ComposerActionSheet = memo(function ComposerActionSheet({
 });
 
 const styles = StyleSheet.create({
+  // Das Tier steht frei im Platz des Badge-Kreises, ohne Grund dahinter.
+  animal: { width: 44, height: 44 },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -418,7 +551,7 @@ const styles = StyleSheet.create({
   headerTitle: {
     flex: 1,
     textAlign: 'center',
-    fontFamily: 'Raleway_700Bold',
+    fontFamily: HEADING_FONT_BOLD,
     fontSize: 22,
   },
   content: {

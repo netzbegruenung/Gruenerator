@@ -1,10 +1,10 @@
 import express, { type Response, type Router } from 'express';
 
-import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { getProfileService } from '../../services/user/ProfileService.js';
 import { createLogger } from '../../utils/logger.js';
+import { listOwnedNotebookCollections } from '../notebook/notebookCollectionsContractRouter.js';
 import { aggregateRecentActivity } from '../workplace/recentActivityController.js';
 
 import type { AuthenticatedRequest } from '../../middleware/types.js';
@@ -38,7 +38,7 @@ router.get('/', requireAuth, async (req: AuthenticatedRequest, res: Response): P
   }
 });
 
-async function fetchGroups(userId: string): Promise<unknown[]> {
+export async function fetchGroups(userId: string): Promise<unknown[]> {
   try {
     const memberships = await db.query(
       'SELECT group_id, role, joined_at FROM group_memberships WHERE user_id = $1',
@@ -49,7 +49,7 @@ async function fetchGroups(userId: string): Promise<unknown[]> {
 
     const groupIds = (memberships as Array<{ group_id: string }>).map((m) => m.group_id);
     const groupsData = await db.query(
-      'SELECT id, name, description, created_at, created_by, join_token, settings, avatar_url, links FROM groups WHERE id = ANY($1)',
+      'SELECT id, name, description, created_at, created_by, join_token, settings, avatar_url, links, is_system FROM groups WHERE id = ANY($1) AND deleted_at IS NULL',
       [groupIds]
     );
 
@@ -67,19 +67,23 @@ async function fetchGroups(userId: string): Promise<unknown[]> {
         description: string;
         created_at: string;
         created_by: string;
-        join_token: string;
+        join_token: string | null;
         settings: unknown;
         avatar_url: string;
         links: unknown;
+        is_system: boolean | null;
       }>
     ).map((group) => {
       const membership = membershipByGroupId.get(group.id);
       const role = membership?.role || 'member';
+      const isAdmin = group.created_by === userId || role === 'admin';
       return {
         ...group,
+        // Der Einladungslink ist ein Beitritts-Geheimnis: nur Admins bekommen ihn.
+        join_token: isAdmin && !group.is_system ? group.join_token : null,
         role,
         joined_at: membership?.joined_at,
-        isAdmin: group.created_by === userId || role === 'admin',
+        isAdmin,
       };
     });
   } catch (error) {
@@ -93,7 +97,7 @@ async function fetchSavedTexts(userId: string): Promise<unknown[]> {
     const data = await db.query(
       `SELECT id as document_id, title, content, document_type, created_at
        FROM user_documents
-       WHERE user_id = $1 AND is_active = true
+       WHERE user_id = $1 AND is_active = true AND deleted_at IS NULL
        ORDER BY created_at DESC
        LIMIT 20`,
       [userId]
@@ -132,51 +136,11 @@ async function fetchSavedTexts(userId: string): Promise<unknown[]> {
   }
 }
 
+// Same list as `listCollections`: the web seeds its list cache from this under
+// the same query key, so a second shape here would flash wrong states (#4146).
 async function fetchNotebookCollections(userId: string): Promise<unknown[]> {
   try {
-    const notebookHelper = new NotebookQdrantHelper();
-    const collections = await notebookHelper.getUserNotebookCollections(userId);
-
-    return await Promise.all(
-      (collections as unknown as Array<Record<string, unknown>>).map(
-        async (collection: Record<string, unknown>) => {
-          const documentIds = (
-            (collection.notebook_collection_documents as Array<{ document_id: string }>) || []
-          ).map((qcd: { document_id: string }) => qcd.document_id);
-
-          let documents: Array<Record<string, unknown>> = [];
-          if (documentIds.length > 0) {
-            documents = await db.query(
-              'SELECT id, title, page_count, created_at, source_type, wolke_share_link_id FROM documents WHERE id = ANY($1)',
-              [documentIds]
-            );
-          }
-
-          let wolke_share_links: Array<{ id: string }> = [];
-          if (collection.wolke_share_link_ids) {
-            wolke_share_links = (collection.wolke_share_link_ids as string[]).map((id: string) => ({
-              id,
-            }));
-          }
-
-          const settings = (collection.settings as Record<string, unknown>) || {};
-          const labels = Array.isArray(settings.labels) ? settings.labels : [];
-
-          return {
-            ...collection,
-            documents,
-            document_count: documents.length,
-            selection_mode: collection.selection_mode || 'documents',
-            wolke_share_links,
-            has_wolke_sources: wolke_share_links.length > 0,
-            documents_from_wolke: documents.filter((doc) => doc.source_type === 'wolke').length,
-            auto_sync: !!collection.auto_sync,
-            remove_missing_on_sync: !!collection.remove_missing_on_sync,
-            labels,
-          };
-        }
-      )
-    );
+    return await listOwnedNotebookCollections(userId);
   } catch (error) {
     log.warn('Notebook collections fetch failed in init:', error);
     return [];

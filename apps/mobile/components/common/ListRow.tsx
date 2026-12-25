@@ -59,7 +59,17 @@ interface ListRowProps {
   destructive?: boolean;
   /** Trailing control (a Switch, say). Replaces the chevron. */
   accessory?: ReactNode;
+  /**
+   * What the row's end promises, as on iOS: `chevron` opens a screen or sheet (the default for a
+   * pressable row), `external` leaves the app (↗), `none` is an action in place (share, confirm).
+   */
+  accessoryType?: 'chevron' | 'external' | 'none';
   disabled?: boolean;
+  /** Text-only row for short pickers (the notebook answer mode): no icon
+   *  badge, a smaller title and value. */
+  dense?: boolean;
+  /** `dense` only: title in normal weight. The body font has no 500, it renders bold. */
+  quiet?: boolean;
 }
 
 export function ListRow({
@@ -69,11 +79,14 @@ export function ListRow({
   titleBadge,
   value,
   valueLines = 1,
+  dense = false,
+  quiet = false,
   onPress,
   selected,
   last,
   destructive,
   accessory,
+  accessoryType = 'chevron',
   disabled,
 }: ListRowProps) {
   const theme = useTheme();
@@ -83,9 +96,14 @@ export function ListRow({
   const trailing = (): ReactNode => {
     if (accessory) return accessory;
     if (selected === undefined) {
-      return onPress ? (
-        <Ionicons name="chevron-forward" size={20} color={theme.textSecondary} />
-      ) : null;
+      if (!onPress || accessoryType === 'none') return null;
+      return (
+        <Ionicons
+          name={accessoryType === 'external' ? 'open-outline' : 'chevron-forward'}
+          size={accessoryType === 'external' ? 18 : 20}
+          color={theme.textSecondary}
+        />
+      );
     }
     return selected ? (
       <Ionicons name="checkmark" size={22} color={colors.primary[600]} />
@@ -100,6 +118,7 @@ export function ListRow({
       disabled={disabled || !onPress}
       style={({ pressed }) => [
         styles.row,
+        dense && styles.rowDense,
         !last && {
           borderBottomColor: theme.border,
           borderBottomWidth: StyleSheet.hairlineWidth,
@@ -109,17 +128,28 @@ export function ListRow({
       ]}
       accessibilityRole="button"
       accessibilityLabel={[title, titleBadge, value].filter(Boolean).join(', ')}
+      {...(selected !== undefined && { accessibilityState: { selected } })}
     >
-      {leading ?? (
-        <View style={[styles.badge, badge]}>
-          {icon ? <Ionicons name={icon} size={22} color={tint} /> : null}
-        </View>
-      )}
+      {dense
+        ? null
+        : (leading ?? (
+            <View style={[styles.badge, badge]}>
+              {icon ? <Ionicons name={icon} size={22} color={tint} /> : null}
+            </View>
+          ))}
       <View style={styles.text}>
         <View style={styles.titleLine}>
           {/* shrink + numberOfLines on the title alone: a long title must give
               way to the badge, not push it off the row. */}
-          <Text style={[styles.title, { color: tint }]} numberOfLines={1}>
+          <Text
+            style={[
+              styles.title,
+              dense && styles.titleDense,
+              quiet && styles.titleQuiet,
+              { color: tint },
+            ]}
+            numberOfLines={1}
+          >
             {title}
           </Text>
           {titleBadge ? (
@@ -131,7 +161,10 @@ export function ListRow({
           ) : null}
         </View>
         {value ? (
-          <Text style={[styles.value, { color: theme.textSecondary }]} numberOfLines={valueLines}>
+          <Text
+            style={[styles.value, dense && styles.valueDense, { color: theme.textSecondary }]}
+            numberOfLines={valueLines}
+          >
             {value}
           </Text>
         ) : null}
@@ -160,6 +193,10 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.small,
     paddingVertical: 12,
   },
+  rowDense: {
+    paddingHorizontal: spacing.medium,
+    paddingVertical: 10,
+  },
   badge: {
     width: 44,
     height: 44,
@@ -180,6 +217,13 @@ const styles = StyleSheet.create({
     fontSize: 17,
     flexShrink: 1,
   },
+  titleDense: {
+    fontSize: 15,
+    fontWeight: '500',
+  },
+  titleQuiet: {
+    fontWeight: '400',
+  },
   titleBadge: {
     paddingHorizontal: 6,
     paddingVertical: 1,
@@ -196,6 +240,21 @@ const styles = StyleSheet.create({
     // lose the font.
     ...chatType.chatSecondary,
     marginTop: 1,
+  },
+  valueDense: {
+    ...chatType.chatLabel,
+    marginTop: 2,
+  },
+  buttonRow: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minHeight: 48,
+    paddingHorizontal: spacing.small,
+    paddingVertical: 12,
+  },
+  buttonRowText: {
+    fontFamily: BODY_FONT,
+    fontSize: 17,
   },
   trailingSpacer: {
     width: 22,

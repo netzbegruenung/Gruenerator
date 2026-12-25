@@ -1,8 +1,10 @@
 import { type useDocsAdapter } from '@gruenerator/docs';
 import { InteractiveCard, cn, interactiveCardControl } from '@gruenerator/ui';
-import { memo } from 'react';
+import { memo, type ReactNode } from 'react';
 import { FiCheck } from 'react-icons/fi';
+import { useNavigate } from 'react-router-dom';
 
+import { cardMeta, cardName } from '../../components/common/Gallery/parts';
 import {
   PlaceholderBars,
   SlidesPreviewBody,
@@ -13,12 +15,14 @@ import { parseDocPreview } from '../../utils/parseDocPreview';
 import { parseTablePreview } from '../../utils/parseTablePreview';
 
 import { CardActionMenu } from './CardActionMenu';
+import { ARTIFACT_TYPE_META } from './docTypeMeta';
 
 // One calm generic label per type for the footer meta line — sheets and
 // presentations read as their own category, everything else is "Dokument".
 const docTypeLabel = (subtype: string): string => {
   if (subtype === 'sheets' || subtype === 'tabelle') return 'Tabelle';
-  if (subtype === 'presentations') return 'Präsentation';
+  if (subtype === 'presentations' || subtype === 'canvas') return 'Präsentation';
+  if (subtype === 'pdf') return 'PDF';
   return 'Dokument';
 };
 
@@ -39,27 +43,37 @@ export const DocumentCard = memo(function DocumentCard({
   onDelete,
   onRename,
   onShare,
+  downloads,
   mode = 'navigate',
   isSelected = false,
   isDisabled = false,
   onSelect,
+  previewClassName = 'h-[210px]',
 }: {
   doc: DocumentCardDoc;
   adapter: ReturnType<typeof useDocsAdapter>;
   onDelete?: (id: string, e: React.MouseEvent) => void;
   onRename?: (doc: { id: string; title: string }, e: React.MouseEvent) => void;
   onShare?: (doc: { id: string; title: string }) => void;
+  /** Download items for the „…" menu; only a text document has them. */
+  downloads?: ReactNode;
   mode?: 'navigate' | 'select';
   isSelected?: boolean;
   isDisabled?: boolean;
   onSelect?: (id: string) => void;
+  /** Size of the preview plate; the Workplace grid makes it square like its media cards. */
+  previewClassName?: string;
 }) {
+  const navigate = useNavigate();
   const hasContent = !!doc.content?.trim();
   const isSelectMode = mode === 'select';
   // Sheets and presentations keep their data in the Y.Doc (no HTML `content`),
   // so they get a type-faithful schematic plate instead of the prose excerpt.
   const isSheet = doc.document_subtype === 'sheets' || doc.document_subtype === 'tabelle';
-  const isSlides = doc.document_subtype === 'presentations';
+  // Die Office-Bibliothek liefert `canvas` nur für Folien (Format slide-16-9); sie öffnen im Canvas-Editor.
+  const isCanvasDeck = doc.document_subtype === 'canvas';
+  const isPdf = doc.document_subtype === 'pdf';
+  const isSlides = doc.document_subtype === 'presentations' || isCanvasDeck;
   const preview = !isSheet && !isSlides && hasContent ? parseDocPreview(doc.content!) : null;
 
   const sheetCols =
@@ -70,7 +84,7 @@ export const DocumentCard = memo(function DocumentCard({
     ? sheetCols > 0
       ? `${sheetCols} Spalten`
       : null
-    : !isSlides && !hasContent
+    : !isSlides && !isPdf && !hasContent
       ? 'Leer'
       : null;
   const sharedSuffix =
@@ -88,6 +102,8 @@ export const DocumentCard = memo(function DocumentCard({
     if (isDisabled) return;
     if (isSelectMode) {
       onSelect?.(doc.id);
+    } else if (isCanvasDeck) {
+      void navigate(`/studio/canvas/${doc.id}`);
     } else {
       adapter.navigateToDocument(doc.id);
     }
@@ -117,8 +133,20 @@ export const DocumentCard = memo(function DocumentCard({
         </div>
       ) : null}
 
-      <div className="relative h-[210px] overflow-hidden border-b border-grey-100 bg-grey-50 dark:border-grey-700/60 dark:bg-grey-800/40">
-        {isSheet ? (
+      <div
+        className={cn(
+          'relative overflow-hidden border-b border-grey-100 bg-grey-50 dark:border-grey-700/60 dark:bg-grey-800/40',
+          previewClassName
+        )}
+      >
+        {isPdf ? (
+          <div
+            className="flex h-full items-center justify-center"
+            style={{ background: ARTIFACT_TYPE_META.pdf.bg, color: ARTIFACT_TYPE_META.pdf.color }}
+          >
+            <ARTIFACT_TYPE_META.pdf.Icon width={56} height={56} aria-hidden />
+          </div>
+        ) : isSheet ? (
           <TablePreviewBody content={doc.content} />
         ) : isSlides ? (
           <div className="h-full p-4">
@@ -146,21 +174,25 @@ export const DocumentCard = memo(function DocumentCard({
 
       <div className="flex items-start gap-2 px-4 pb-4 pt-3.5">
         <div className="flex min-w-0 flex-1 flex-col gap-1">
-          <h3 className="m-0 min-w-0 truncate text-[16px] font-semibold text-foreground-heading">
-            {doc.title}
-          </h3>
-          <p className="m-0 truncate text-[13px] text-grey-500 dark:text-grey-400">{metaLine}</p>
+          <h3 className={cardName}>{doc.title}</h3>
+          <p className={cardMeta}>{metaLine}</p>
         </div>
-        {!isSelectMode && onRename && onDelete && onShare ? (
+        {!isSelectMode ? (
           <CardActionMenu
             className={interactiveCardControl}
             ariaLabel="Dokumentoptionen"
-            onRename={(e) => onRename(doc, e)}
-            onDelete={(e) => onDelete(doc.id, e)}
-            onShare={(e) => {
-              e.stopPropagation();
-              onShare({ id: doc.id, title: doc.title });
-            }}
+            onOpen={handleClick}
+            downloads={downloads}
+            {...(onShare
+              ? {
+                  onShare: (e: React.MouseEvent) => {
+                    e.stopPropagation();
+                    onShare({ id: doc.id, title: doc.title });
+                  },
+                }
+              : {})}
+            {...(onRename ? { onRename: (e: React.MouseEvent) => onRename(doc, e) } : {})}
+            {...(onDelete ? { onDelete: (e: React.MouseEvent) => onDelete(doc.id, e) } : {})}
           />
         ) : null}
       </div>

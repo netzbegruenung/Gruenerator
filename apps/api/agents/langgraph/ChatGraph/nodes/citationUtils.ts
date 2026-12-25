@@ -6,6 +6,8 @@
  * (searchNode imports heavyweight services that break under Vitest).
  */
 
+import { isUserNotebookId } from '../../../../config/notebookCollectionMap.js';
+import { readerCollectionIdFor } from '../../../../config/systemCollectionsConfig.js';
 import { renumberCitationsInOrder } from '../../../../services/search/SearchResultProcessor.js';
 
 import { buildCitableSources, type CitableSource } from './citableSources.js';
@@ -22,9 +24,9 @@ export const COLLECTION_LABELS: Record<string, string> = {
   // crawled gruene-bundestag.de collection above, which is why both need a
   // label. Missing here, every DIP citation reached the renderer with
   // `collectionName: undefined`, and SourceCard/CitationPopover only print the
-  // provenance line when that field is set — so the "Bundestag Wrapped" label
+  // provenance line when that field is set — so the "Bundestag" label
   // that COLLECTION_STYLES already defines was never shown on any of them.
-  bundestag: 'Bundestag Wrapped',
+  bundestag: 'Bundestag',
   'gruene-de': 'gruene.de',
   kommunalwiki: 'Kommunalwiki',
   oesterreich: 'Österreich',
@@ -38,6 +40,11 @@ export const COLLECTION_LABELS: Record<string, string> = {
   thueringen: 'Thüringen',
   bayern: 'Bayern',
   'boell-stiftung': 'Böll-Stiftung',
+  'landtag-nrw': 'Landtag NRW',
+  'landtag-berlin': 'Abgeordnetenhaus Berlin',
+  'landtag-bayern': 'Bayerischer Landtag',
+  parteitage: 'Parteitage',
+  wahlpruefsteine: 'Wahlprüfsteine',
 };
 
 /**
@@ -50,6 +57,9 @@ export const CONTENT_TYPE_LABELS: Record<string, string> = {
   antrag: 'Antrag',
   blog: 'Blogbeitrag',
   wahlprogramm: 'Wahlprogramm',
+  grundsatzprogramm: 'Grundsatzprogramm',
+  regierungsprogramm: 'Regierungsprogramm',
+  wahlpruefstein: 'Wahlprüfstein',
   position: 'Positionspapier',
   rede: 'Rede',
 };
@@ -118,6 +128,27 @@ export function resolveCollectionName(source: string): string | undefined {
 }
 
 /**
+ * A user's own document, opened by `GET /api/documents/:id/reader`. Found in a
+ * user notebook, the citation names that notebook — members of a shared one
+ * read through it — including a `document:` hit from a notebook-scoped search,
+ * which carries its notebook as `collectionId`. The owner's own documents
+ * (`document:`, `documentchat:`) need none.
+ */
+function userReaderDocument(
+  source: CitableSource
+): { documentId: string; notebookId: string | null } | null {
+  const { documentId, collectionId } = source.representative;
+  if (!documentId) return null;
+  if (collectionId && isUserNotebookId(collectionId)) {
+    return { documentId, notebookId: collectionId };
+  }
+  if (source.kind === 'document' || source.kind === 'document_chat') {
+    return { documentId, notebookId: null };
+  }
+  return null;
+}
+
+/**
  * Project a single CitableSource into the Citation shape the renderer
  * consumes. URL is `''` for sources without a public URL (private wolke
  * files, future no-URL types) — existing chip/popover code truthy-checks
@@ -125,12 +156,16 @@ export function resolveCollectionName(source: string): string | undefined {
  */
 export function projectCitation(source: CitableSource): Citation {
   const r = source.representative;
+  // The reader looks documents up by URL, so a citation without one has
+  // nothing to open there even in a readable collection.
+  const readerCollectionId = source.url ? readerCollectionIdFor(r.collectionId) : null;
+  const readerDocument = readerCollectionId ? null : userReaderDocument(source);
   return {
     id: source.id,
     title: source.title || r.title,
     url: source.url ?? '',
     snippet: r.content.slice(0, 200),
-    citedText: r.content.length > 50 ? r.content.slice(0, 1500) : undefined,
+    citedText: r.citedText ?? (r.content.length > 50 ? r.content.slice(0, 1500) : undefined),
     source: r.source,
     collectionName: resolveCollectionName(r.source),
     domain: extractDomain(source.url),
@@ -142,6 +177,9 @@ export function projectCitation(source: CitableSource): Citation {
     chunkIndex: r.chunkIndex,
     similarityScore: r.similarityScore,
     collectionId: r.collectionId,
+    ...(readerCollectionId ? { readerCollectionId } : {}),
+    ...(readerDocument ? { readerDocument } : {}),
+    ...(r.pageNumber != null ? { pageNumber: r.pageNumber } : {}),
     documentSourceId: typeof r.documentSourceId === 'string' ? r.documentSourceId : undefined,
   };
 }

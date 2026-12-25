@@ -1,10 +1,10 @@
 /**
  * `web_search`'s `execute` maps the model's tool-call arguments (`seiten`,
- * `zeitraum`, `bilder`, …) onto `executeDirectWebSearch`'s params before the
+ * `zeitraum`, …) onto `executeDirectWebSearch`'s params before the
  * commission tests in `webSearchCommission.vitest.ts` ever run. This is the
  * other half of the same wiring gap: mocking `executeDirectWebSearch` isolates
- * the mapping itself — host normalisation, the `anytime` no-op, the
- * `bilder` → `includeImages` rename — from the Linkup call it eventually feeds.
+ * the mapping itself — host normalisation, the `anytime` no-op — from the
+ * engine call it eventually feeds.
  *
  * Calling `tool.execute(...)` directly (as this file does) bypasses the AI SDK's
  * zod-schema defaulting, so every test supplies the fields it cares about
@@ -39,8 +39,13 @@ type WebSearchTool = {
   ) => Promise<unknown>;
 };
 
-function webSearchTool(options?: Parameters<typeof createSearchTools>[1]): WebSearchTool {
-  return createSearchTools(AGENT, options).web_search as unknown as WebSearchTool;
+// `userLocale` is required on the factory (see CreateSearchToolsOptions), but
+// nothing in this file is about the locale — these cases only exercise the
+// web_search arguments. So the helper supplies the neutral one and lets a case
+// override it along with anything else.
+function webSearchTool(options?: Partial<Parameters<typeof createSearchTools>[1]>): WebSearchTool {
+  return createSearchTools(AGENT, { userLocale: null, ...options })
+    .web_search as unknown as WebSearchTool;
 }
 
 const TOOL_OPTS = { toolCallId: 'c1', messages: [] };
@@ -87,27 +92,6 @@ describe('web_search tool — argument mapping onto executeDirectWebSearch', () 
     // `anytime` means "no preference", not a window to send — the executor only
     // ever reads `timeRange` when the key is present at all.
     expect(lastArgs()).not.toHaveProperty('timeRange');
-  });
-
-  /**
-   * Images are not something the model asks for any more. The `bilder` argument
-   * is gone: it made an explicit image request depend on the planner remembering
-   * a flag, one node after the classifier had already answered that question.
-   */
-  it('asks for image hits when the classifier said so', async () => {
-    await webSearchTool({ wantsImages: true }).execute(
-      { query: 'Marilyn Monroe', searchType: 'general', tiefe: 'standard' },
-      TOOL_OPTS
-    );
-    expect(lastArgs().includeImages).toBe(true);
-  });
-
-  it('leaves them out otherwise — pictures beside a paragraph of law are noise', async () => {
-    await webSearchTool().execute(
-      { query: 'Grunderwerbsteuer berechnen', searchType: 'general', tiefe: 'standard' },
-      TOOL_OPTS
-    );
-    expect(lastArgs()).not.toHaveProperty('includeImages');
   });
 
   it('ignores a stored `bilder` from a replayed pre-rollout call', async () => {

@@ -10,6 +10,7 @@
         "src/index.tsx",
         "src/config/routes.ts",
         "src/services/*.worker.ts",
+        "src/mcp-widget/sharepicWidget.ts",
         "vite.config.ts",
         "vitest.config.ts",
         "vitest.setup.ts",
@@ -17,9 +18,10 @@
         "src/test/**/*.ts",
         "playwright.config.ts",
         "playwright.smoke.config.ts",
-        "tests/**/*.spec.ts"
+        "tests/**/*.spec.ts",
+        "tests/e2e/harness/*.{ts,tsx}"
       ],
-      "project": ["src/**/*.{ts,tsx}", "tests/**/*.ts"],
+      "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
       "ignoreDependencies": ["vite-bundle-analyzer"]
     },
     "apps/api": {
@@ -34,7 +36,13 @@
       "ignore": ["dist/**"]
     },
     "apps/mobile": {
-      "entry": ["app/**/*.{ts,tsx}", "plugins/**/*.js", "metro.config.js"],
+      "entry": [
+        "app/**/*.{ts,tsx}",
+        "plugins/**/*.js",
+        "config/with*.ts",
+        "metro.config.js",
+        "test/stubs/*.ts"
+      ],
       "project": ["**/*.{ts,tsx}"],
       "ignore": [".expo/**", "android/**", "ios/**"]
     },
@@ -64,7 +72,13 @@
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/sites-design": {
-      "entry": ["src/index.ts"],
+      "entry": [
+        "src/index.ts",
+        "src/server.ts",
+        "src/client/siteConsent.ts",
+        "scripts/*.tsx",
+        "src/**/*.vitest.{ts,tsx}"
+      ],
       "project": ["src/**/*.{ts,tsx}"]
     },
     "packages/eslint-config": {
@@ -72,12 +86,18 @@
       "project": ["*.js"]
     },
     "documentation": {
-      "entry": ["docusaurus.config.ts", "sidebars.ts"],
+      "entry": [
+        "docusaurus.config.ts",
+        "sidebars.ts",
+        "src/theme/**/*.tsx",
+        "src/components/ChatCapabilities/{index.tsx,examples.ts}",
+        "src/components/SignalMessage/index.tsx"
+      ],
       "project": ["src/**/*.{ts,tsx}"]
     }
   },
-  "ignoreDependencies": ["@semantic-release/*", "cross-env", "@gruenerator/*"],
-  "ignoreWorkspaces": ["apps/desktop", "apps/wordpress"],
+  "ignoreDependencies": ["cross-env", "@gruenerator/*"],
+  "ignoreWorkspaces": ["apps/desktop"],
   "rules": {
     "binaries": "off"
   }

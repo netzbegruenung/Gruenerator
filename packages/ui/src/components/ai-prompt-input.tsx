@@ -3,6 +3,8 @@ import React, { useCallback, type ReactNode } from 'react';
 
 import { cn } from '../lib/cn';
 
+import { useAnnouncement } from './announcer';
+
 export interface AIPromptInputExample {
   label: string;
   text: string;
@@ -51,6 +53,8 @@ export interface AIPromptInputProps {
   leading?: ReactNode;
   /** Pill variant: row under the pill (reference chips, size inputs, badges). */
   belowRow?: ReactNode;
+  /** Accessible name of the text field; defaults to the create question. */
+  ariaLabel?: string;
 }
 
 function ActionButton({
@@ -75,7 +79,13 @@ function ActionButton({
 
   if (isLoading) {
     return (
-      <button disabled className={cn(base, 'bg-primary text-primary-foreground cursor-default')}>
+      <button
+        type="button"
+        disabled
+        className={cn(base, 'bg-primary-600 text-primary-foreground cursor-default')}
+        aria-label="Absenden"
+        aria-busy="true"
+      >
         <span className="size-3.5 border-2 border-white/30 border-t-white rounded-full animate-spin" />
       </button>
     );
@@ -91,7 +101,7 @@ function ActionButton({
         className={cn(
           base,
           allowed
-            ? 'bg-primary text-primary-foreground hover:bg-primary/90'
+            ? 'bg-primary-600 text-primary-foreground hover:bg-primary-600/90'
             : 'bg-grey-200 text-grey-400 cursor-not-allowed dark:bg-grey-800 dark:text-grey-600'
         )}
         aria-label="Absenden"
@@ -114,7 +124,8 @@ function ActionButton({
     );
   }
 
-  if (isEmpty) {
+  // `canSubmit` overrides the text gate: an empty field may still be sendable (a photo alone).
+  if (isEmpty && canSubmitOverride !== true) {
     return (
       <button
         type="button"
@@ -132,8 +143,10 @@ function ActionButton({
 
   return (
     <button
+      type="button"
       onClick={onSubmit}
-      className={cn(base, 'bg-primary text-primary-foreground hover:bg-primary/90')}
+      className={cn(base, 'bg-primary-600 text-primary-foreground hover:bg-primary-600/90')}
+      aria-label="Absenden"
     >
       <ArrowRight className="size-3.5" />
     </button>
@@ -165,10 +178,12 @@ export const AIPromptInput = React.memo(function AIPromptInput({
   variant = 'card',
   leading,
   belowRow,
+  ariaLabel = 'Was möchtest du erstellen?',
 }: AIPromptInputProps) {
   const { isDictating, toggle: toggleDictation } = useDictation({
     onTranscript: (text) => onChange(text),
   });
+  useAnnouncement(error ?? '', 'assertive');
 
   const handleKeyDown = useCallback(
     (e: React.KeyboardEvent<HTMLTextAreaElement | HTMLInputElement>) => {
@@ -202,27 +217,32 @@ export const AIPromptInput = React.memo(function AIPromptInput({
       <div className={cn('w-full max-w-[680px] mx-auto', className)}>
         <div
           className={cn(
-            'flex items-center gap-1 pl-2 pr-2 py-1.5 min-h-[3.75rem]',
+            'flex flex-wrap sm:flex-nowrap items-end gap-1 pl-2 pr-2 py-1.5 min-h-[3.75rem]',
             !transparent &&
-              'rounded-full border border-grey-200 dark:border-grey-700 bg-background-pure shadow-md focus-within:shadow-lg transition-shadow'
+              'rounded-[1.875rem] border border-grey-200 dark:border-grey-700 bg-background-pure shadow-md focus-within:shadow-lg transition-shadow'
           )}
         >
-          {leading}
+          {/* Side slots sit in a one-line-high box at the bottom: centred while
+              the prompt is one line, anchored to its last line once it grows.
+              On phones the prompt takes its own row so it is not squeezed into
+              the width the controls leave over. */}
+          {leading && <div className="flex h-12 items-center">{leading}</div>}
           {noTextInput ? (
-            <div className="flex-1 min-w-0 px-1.5">{inputAreaOverride}</div>
+            <div className="flex-1 min-w-0 px-1.5 self-center">{inputAreaOverride}</div>
           ) : (
-            <input
-              type="text"
+            <textarea
               value={value}
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
+              aria-label={ariaLabel}
               disabled={disabled || isLoading}
-              className="flex-1 w-full min-w-0 text-[15px] outline-none placeholder:text-grey-400 bg-transparent border-none px-1.5 py-2"
+              rows={1}
+              className="max-sm:order-first max-sm:basis-full flex-1 w-full min-w-0 max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] overflow-y-auto field-sizing-content resize-none text-[15px] outline-none placeholder:text-grey-400 bg-transparent border-none px-1.5 py-3"
             />
           )}
-          {toolbar}
-          {actionButton}
+          {toolbar && <div className="flex h-12 items-center max-sm:ml-auto">{toolbar}</div>}
+          <div className="flex h-12 items-center">{actionButton}</div>
         </div>
 
         {(belowRow || showInlineExamples) && (
@@ -270,9 +290,13 @@ export const AIPromptInput = React.memo(function AIPromptInput({
               onChange={(e) => onChange(e.target.value)}
               onKeyDown={handleKeyDown}
               placeholder={placeholder}
+              aria-label={ariaLabel}
               rows={rows}
               disabled={disabled || isLoading}
-              className="w-full min-w-0 text-[15px] outline-none resize-none placeholder:text-grey-400 leading-relaxed bg-transparent border-none p-0"
+              // Grows with its content up to 40 % of the visible viewport;
+              // `rows` stays the resting height (field-sizing ignores it).
+              style={{ minHeight: `${rows}lh` }}
+              className="w-full min-w-0 max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] overflow-y-auto field-sizing-content text-[15px] outline-none resize-none placeholder:text-grey-400 leading-relaxed bg-transparent border-none p-0"
             />
           )}
         </div>

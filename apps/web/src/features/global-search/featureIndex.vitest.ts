@@ -36,6 +36,10 @@ describe('matchFeatures — tool search', () => {
     expect(pathsFor('audio')).toContain('/transkription');
   });
 
+  it('finds the video editor for everyone', () => {
+    expect(pathsFor('video editor')).toContain('/studio/videoeditor');
+  });
+
   it('returns nothing for a term no tool relates to', () => {
     expect(matchFeatures(index, 'quantenphysik')).toHaveLength(0);
   });
@@ -49,6 +53,8 @@ describe('matchFeatures — tool search', () => {
     // Both sides fold ä→ae, so the umlaut spelling resolves to the tool.
     expect(pathsFor('zeichenzähler')).toContain('/zeichenzaehler');
     expect(pathsFor('zeichen')).toContain('/zeichenzaehler');
+    expect(pathsFor('übersetzer')).toContain('/uebersetzer');
+    expect(pathsFor('deepl')).toContain('/uebersetzer');
   });
 
   it('respects the limit', () => {
@@ -61,15 +67,27 @@ describe('buildFeatureIndex — invariants', () => {
     const keys = index.map((h) => h.key);
     expect(new Set(keys).size).toBe(keys.length);
   });
+});
 
-  it('precomputes normalized fields for every entry', () => {
-    for (const hit of index) {
-      expect(hit.normalizedTitle).toBe(hit.normalizedTitle.toLowerCase());
-      expect(Array.isArray(hit.normalizedKeywords)).toBe(true);
-    }
+describe('sites entry gate', () => {
+  const hitsFor = (canSeeSites?: boolean) =>
+    matchFeatures(
+      buildFeatureIndex({
+        isAustrian: false,
+        locale: 'de-DE',
+        userAgents: [],
+        ...(canSeeSites === undefined ? {} : { canSeeSites }),
+      }),
+      'website',
+      10
+    ).filter((h) => h.path === '/sites');
+
+  it('hides Sites by default and when not unlocked', () => {
+    expect(hitsFor()).toHaveLength(0);
+    expect(hitsFor(false)).toHaveLength(0);
   });
 
-  it('includes the curated Reel tool with its canonical path', () => {
-    expect(index.some((h) => h.path === '/studio/video')).toBe(true);
+  it('finds Sites via "website" for unlocked accounts', () => {
+    expect(hitsFor(true).length).toBeGreaterThan(0);
   });
 });

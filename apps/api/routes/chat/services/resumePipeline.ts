@@ -6,43 +6,49 @@
  * topic) or by running search + response generation for non-sharepic intents.
  */
 
-import {
-  computePayloadSchema,
-  type ComputePayload,
-  type chatGraphContract,
-} from '@gruenerator/contracts';
+import { randomUUID } from 'node:crypto';
+
+import { type chatGraphContract } from '@gruenerator/contracts';
 import { type ChatIntentId } from '@gruenerator/shared/chat-intents';
 
 import {
-  buildSystemMessage,
+  buildTurnPrompt,
   briefGeneratorNode,
+  wantsResearchBrief,
   classifierNode,
-  pandasComputeNode,
-  computeVerifierNode,
   searchNode,
   rerankNode,
   buildCitations,
+  restoreAttachmentsDroppedWithHistory,
 } from '../../../agents/langgraph/ChatGraph/index.js';
 import { partitionSearchErrors } from '../../../agents/langgraph/ChatGraph/types.js';
+import { promptCacheKeyForThread } from '../../../services/ai/promptCacheKey.js';
+import { startStreamRecorder } from '../../../services/chat/resumableStreams.js';
+import { acquireThreadRun, type ThreadRunLease } from '../../../services/chat/threadRunLock.js';
 import {
   BOTH_LANES_FAILED,
   buildAiTelemetry,
   withLangfuseTrace,
 } from '../../../services/telemetry/langfuseTelemetry.js';
-import { getAIWorkerPool } from '../../../utils/getAIWorkerPool.js';
 import { createLogger } from '../../../utils/logger.js';
+import { ThreadId, UserId } from '../../../utils/types/branded.js';
 import { getContextWindow } from '../agents/providers.js';
 
-import {
-  ARTIFACT_CONFIRMATION_TEXTS,
-  buildPostWithSharepicsConfirmation,
-  buildSharepicConfirmation,
-} from './artifactConfirmations.js';
-import { persistComputeAssets } from './computeAssetStorage.js';
-import { hasBrokenComputeValues } from './computeResultSanity.js';
-import { pruneMessages } from './contextPruningService.js';
+import { runToolApprovalResume } from './agenticLoop/approvalResume.js';
+import { runClarificationLoopResume } from './agenticLoop/clarificationResume.js';
+import { clientToolResumeRejection } from './agenticLoop/clientToolRegistry.js';
+import { runClientToolLoopResume } from './agenticLoop/clientToolResume.js';
+import { sharepicTurnText } from './artifactConfirmations.js';
+import { injectImageAttachments } from './attachmentProcessingService.js';
+import { persistedConfirmCards } from './confirmActionService.js';
+import { applyCompaction, pruneMessages } from './contextPruningService.js';
+import { imageVisibility } from './imageVisibility.js';
 import { executeIntentPipeline, reportUnavailableSources } from './intentExecutionService.js';
-import { extractTextContent } from './messageHelpers.js';
+import { loopClarificationStateStore } from './loopClarificationStateStore.js';
+import { loopClientToolStateStore } from './loopClientToolStateStore.js';
+import { withTurnPaste } from './materialItems.js';
+import { ELICITATION_WAIT_MS } from './mcpElicitationBroker.js';
+import { extractTextContent, lastUserText } from './messageHelpers.js';
 import { createPendingAssistantWriter } from './pendingAssistantWriter.js';
 import { pipelineStateStore } from './pipelineStateStore.js';
 import { persistResumedResponse } from './postResponseService.js';
@@ -62,12 +68,14 @@ import {
   sseFail,
   sseInternalError,
 } from './sseHelpers.js';
+import { canWriteThread } from './threadAccessService.js';
 import {
   createPendingAssistantMessage,
   deleteEmptyStreamingRows,
   discardPendingAssistantIfEmpty,
   getUser,
 } from './threadPersistenceService.js';
+import { turnMaterialChars } from './turnMaterial.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { ServerInferRequest } from '@ts-rest/core';
@@ -89,7 +97,36 @@ const log = createLogger('chatGraphContractRouter');
 type ResumeBody = ServerInferRequest<typeof chatGraphContract.resume>['body'];
 type SSEStream = ReturnType<typeof createSSEStream>;
 
-export async function runChatGraphResume({
+/**
+ * A resume is a turn in its own right (it streams and persists an answer), so
+ * it takes the thread's run lock like a fresh send. Only a person who may write
+ * the thread can take it — an outsider must not be able to hold a team chat's
+ * lock; for them the inner pipeline rejects as before.
+ */
+export async function runChatGraphResume(args: {
+  req: Request;
+  body: ResumeBody;
+  sse: SSEStream;
+}): Promise<{ status: 200; body: undefined }> {
+  const { req, body, sse } = args;
+  const userId = getUser(req)?.id;
+  let lease: ThreadRunLease | null = null;
+  if (userId && body.threadId && (await canWriteThread(ThreadId(body.threadId), UserId(userId)))) {
+    lease = await acquireThreadRun(body.threadId, userId, `resume_${Date.now()}:${randomUUID()}`);
+    if (!lease) {
+      return sseFail(sse, PROGRESS_MESSAGES.threadBusy, { code: 'thread_busy', retryable: true });
+    }
+  }
+  sse.rendersElicitation = body.mcpElicitation === true;
+  sse.personWait.onBegin(() => void lease?.extend(ELICITATION_WAIT_MS));
+  try {
+    return await runChatGraphResumeUnlocked(args);
+  } finally {
+    await lease?.release();
+  }
+}
+
+async function runChatGraphResumeUnlocked({
   req,
   body,
   sse,
@@ -104,8 +141,8 @@ export async function runChatGraphResume({
   // Turn persistence (WP-B) for the resume path: the placeholder assistant row
   // + its streaming writer. Declared in the handler scope (not inside the try)
   // so the outer catch can run cleanupPending too. Assigned only right before
-  // the truly streaming stage — the sharepic fixed-text branch and run_python
-  // correction rounds return earlier and must not stream into the placeholder.
+  // the truly streaming stage — the sharepic fixed-text branch returns earlier
+  // and must not stream into the placeholder.
   let pendingId: string | null = null;
   let pendingWriter: ReturnType<typeof createPendingAssistantWriter> | null = null;
   const cleanupPending = async (discard: boolean): Promise<void> => {
@@ -120,16 +157,93 @@ export async function runChatGraphResume({
     if (!resumeInput) {
       return sseFail(sse, 'Ungültige Resume-Anfrage.', { code: 'invalid_request' });
     }
-    if (resumeInput.kind === 'client_tool' && resumeInput.toolName !== 'run_python') {
-      return sseFail(sse, 'Dieser Tool-Typ wird noch nicht unterstützt.', {
-        code: 'invalid_request',
+    // Werkzeug-Freigabe: eigener Zustand, eigene Fortsetzung. Steht VOR allem
+    // anderen, weil dieser Zweig weder den Klärungs-Zustand noch die
+    // Einzeldurchlauf-Pipeline berührt.
+    if (resumeInput.kind === 'tool_approval') {
+      const approvalUser = getUser(req);
+      if (!approvalUser?.id) {
+        return sseFail(sse, PROGRESS_MESSAGES.unauthorized, { code: 'unauthorized' });
+      }
+      const result = await runToolApprovalResume({
+        req,
+        sse,
+        threadId,
+        userId: approvalUser.id,
+        ...(resumeInput.approvalTurnId != null && { approvalTurnId: resumeInput.approvalTurnId }),
+        decisions: resumeInput.decisions,
+        fail: (message, code) => ({
+          handled: true as const,
+          ...sseFail(sse, message, { code }),
+        }),
       });
+      return { status: result.status, body: result.body };
     }
-    const userAnswer = resumeInput.kind === 'ask_human' ? resumeInput.answer : null;
+    // Browser-Werkzeug eines Loop-Zuges (`LOOP_CLIENT_TOOLS`, z. B.
+    // `check_sharepic` → `render_sharepic`, `tabelle_auswerten` → `run_python`):
+    // eigener Zustand, eigene agentische Fortsetzung — wie die Loop-Rückfrage.
+    // Entschieden am gespeicherten Loop-Zustand. Eine Pre-Loop-Pause für
+    // Browser-Werkzeuge gibt es nicht mehr; ein `run_python` ohne Loop-Zustand
+    // ist abgelaufen.
+    if (resumeInput.kind === 'client_tool') {
+      const storedLoop = (await loopClientToolStateStore.get(threadId)) ?? null;
+      const rejection = clientToolResumeRejection(resumeInput.toolName, storedLoop);
+      if (rejection) return sseFail(sse, rejection.message, { code: rejection.code });
+      const clientToolUser = getUser(req);
+      if (!clientToolUser?.id) {
+        return sseFail(sse, PROGRESS_MESSAGES.unauthorized, { code: 'unauthorized' });
+      }
+      const result = await runClientToolLoopResume({
+        req,
+        sse,
+        threadId,
+        userId: clientToolUser.id,
+        result: resumeInput.result,
+        ...(resumeInput.clientToolTurnId != null && {
+          clientToolTurnId: resumeInput.clientToolTurnId,
+        }),
+        fail: (message, code) => ({
+          handled: true as const,
+          ...sseFail(sse, message, { code }),
+        }),
+      });
+      return { status: result.status, body: result.body };
+    }
+    const userAnswer = resumeInput.answer;
 
     const user = getUser(req);
     if (!user?.id) {
       return sseFail(sse, PROGRESS_MESSAGES.unauthorized, { code: 'unauthorized' });
+    }
+
+    // Eine ask_human-Antwort hat zwei mögliche Absender-Zustände: die
+    // Pre-Loop-Klärung (pipelineStateStore, Single-Pass-Fortsetzung unten) und
+    // die Loop-Rückfrage (#3220, eigener Zustand + agentische Fortsetzung).
+    // Der Wire-Body ist identisch — entschieden wird am gespeicherten Zustand.
+    // Liegen BEIDE vor (Stale-Shadowing: 24 h gegen 10 min TTL), gewinnt der
+    // jüngere.
+    const loopState = await loopClarificationStateStore.get(threadId);
+    if (loopState) {
+      const pipelineState = await pipelineStateStore.get(threadId);
+      if (!pipelineState || loopState.createdAt >= pipelineState.createdAt) {
+        const result = await runClarificationLoopResume({
+          req,
+          sse,
+          threadId,
+          userId: user.id,
+          answer: resumeInput.answer,
+          fail: (message, code) => ({
+            handled: true as const,
+            ...sseFail(sse, message, { code }),
+          }),
+        });
+        return { status: result.status, body: result.body };
+      }
+      // Der jüngere Pre-Loop-Zustand gewinnt — dann ist der ältere
+      // Loop-Zustand überholt und muss WEG: sonst überlebt er (24 h TTL)
+      // den 10-Minuten-Zustand und eine spätere ask_human-Antwort liefe
+      // gegen die falsche, längst überholte Frage.
+      await loopClarificationStateStore.delete(threadId);
     }
 
     const stored = await pipelineStateStore.get(threadId);
@@ -149,174 +263,22 @@ export async function runChatGraphResume({
     // pipelineStateStore strips the PDF bytes before writing to Redis (they are
     // already in processedMeta — storing both would double the payload). Rebuild
     // the field here so the PDF form tools still work on a resumed turn.
+    // `fileData` presence IS the fillability verdict here (only fillable PDFs
+    // get bytes persisted) — with one known gap: a fillable PDF over
+    // MAX_PDF_BYTES_PERSISTED has no bytes anywhere after the original request
+    // ended, so the "oversized form stays usable on its upload turn" guarantee
+    // (#2835) does not survive a resume. Nothing to rebuild it from.
     classifiedState.pdfFormAttachments = requestContext.processedMeta
       .filter((m) => m.mimeType === 'application/pdf' && m.fileData != null)
       .map((m) => ({ name: m.name, data: m.fileData as string }));
 
-    const aiWorkerPool = getAIWorkerPool(req);
-    if (!aiWorkerPool) {
-      return sseFail(sse, PROGRESS_MESSAGES.aiUnavailable, {
-        code: 'provider_unavailable',
-        retryable: true,
-      });
-    }
-
-    log.info(
-      `[ChatGraph:Resume] Thread ${threadId}, ${
-        resumeInput.kind === 'ask_human'
-          ? `answer: "${(userAnswer ?? '').slice(0, 80)}"`
-          : `client tool: ${resumeInput.toolName}`
-      }`
-    );
+    log.info(`[ChatGraph:Resume] Thread ${threadId}, answer: "${userAnswer.slice(0, 80)}"`);
 
     classifiedState.needsClarification = false;
     classifiedState.clarificationQuestion = null;
     classifiedState.clarificationOptions = null;
 
-    if (resumeInput.kind === 'ask_human') {
-      classifiedState.searchQuery = userAnswer;
-    } else {
-      // run_python result: validate the browser-computed payload and seed it as
-      // ground truth for respondNode (formatComputedResultContext). The
-      // `compute` SSE event drives the inline "Berechnung" card.
-      const parsed = computePayloadSchema.safeParse(resumeInput.result);
-      // Asset URLs are SERVER-minted only (they render as <img>/<a> in the
-      // card) — strip anything the client sent, then move the capped base64
-      // figures/exports to uploads/compute-assets so the message metadata
-      // carries small authenticated URLs instead of megabytes of base64.
-      let payload: ComputePayload | null = null;
-      if (parsed.success) {
-        const { figureUrls: _cfu, fileAssets: _cfa, ...clientSafe } = parsed.data;
-        payload = await persistComputeAssets(user.id, clientSafe);
-      }
-      const hasNanValues = payload != null && hasBrokenComputeValues(payload);
-
-      const seedComputedResult = (data: (typeof classifiedState)['computedResult']) => {
-        classifiedState.computedResult = data;
-        classifiedState.computedResultFresh = true;
-        if (data) sse.send('compute', { compute: data });
-      };
-
-      // Correction round (OpenWebUI-style, bounded to 1 retry total): give the
-      // codegen model the failed code + a failure/plausibility hint and pause
-      // the turn again — the client executes the corrected code and resumes.
-      // Returns true when the turn was re-interrupted (caller must return).
-      const tryCorrectionRound = async (errorText: string): Promise<boolean> => {
-        const retries = classifiedState.pandasComputeRetries ?? 0;
-        if (retries >= 1) return false;
-        classifiedState.aiWorkerPool = aiWorkerPool;
-        const { pythonCode, computeFailed } = await pandasComputeNode(classifiedState, {
-          ...(classifiedState.pandasLastCode != null && {
-            previousCode: classifiedState.pandasLastCode,
-          }),
-          ...(classifiedState.pandasComputeMode != null && {
-            mode: classifiedState.pandasComputeMode,
-          }),
-          previousError: errorText,
-        });
-        // This is the path where the user's Python run ALREADY failed once. If
-        // the correction codegen also fails, the turn falls through to respond
-        // — and without this note the model answers the numeric question from
-        // the truncated table text, which is the hallucination this node exists
-        // to prevent.
-        if (computeFailed) {
-          sendChatWarning(sse, 'compute_failed');
-          classifiedState.degradationNotes = [
-            ...(classifiedState.degradationNotes ?? []),
-            {
-              code: 'compute_failed',
-              modelHint:
-                'Die Berechnung auf der Tabelle ist fehlgeschlagen. Rechne NICHT selbst und nenne keine Zahlen aus der Tabelle — sag ehrlich, dass die Auswertung gerade nicht möglich war.',
-            },
-          ];
-        }
-        if (!pythonCode) return false;
-
-        classifiedState.pandasComputeRetries = retries + 1;
-        classifiedState.pandasLastCode = pythonCode;
-        log.info(`[ChatGraph:Resume] run_python correction round (${pythonCode.length} chars)`);
-
-        // State FIRST, then the interrupt: if Redis fails here the client has
-        // not been promised a resume it can never complete.
-        await pipelineStateStore.store(threadId, { classifiedState, requestContext });
-        sse.sendRaw('thinking_step', {
-          stepId: `run_python_retry_${Date.now()}`,
-          toolName: 'run_python',
-          title: 'Korrigiere Berechnung…',
-          status: 'in_progress',
-          args: { code: pythonCode },
-        });
-        sse.send('interrupt', {
-          interruptType: 'client_tool',
-          toolName: 'run_python',
-          args: { code: pythonCode },
-          threadId,
-        });
-        sse.send('done', {
-          threadId,
-          citations: [],
-          interrupted: true,
-          metadata: {
-            intent: classifiedState.intent,
-            searchCount: 0,
-            totalTimeMs: Date.now() - (classifiedState.startTime || Date.now()),
-            searchTimeMs: 0,
-          },
-        });
-        sse.end();
-        return true;
-      };
-
-      if (payload && !hasNanValues) {
-        // Plausibility check (fail-open, once per turn, shares the correction
-        // budget): catches code that RAN fine but answered the wrong question
-        // — beta: doubled totals, wrong column for "höchster Gewinn". Skipped
-        // for fill runs: they answer no question, they produce a file, and the
-        // verifier's "does this number fit?" framing has nothing to judge.
-        if (
-          classifiedState.pandasComputeMode !== 'fill' &&
-          (classifiedState.pandasComputeRetries ?? 0) < 1 &&
-          classifiedState.pandasLastCode
-        ) {
-          classifiedState.aiWorkerPool = aiWorkerPool;
-          const verdict = await computeVerifierNode(classifiedState, payload);
-          if (!verdict.plausible) {
-            const hint =
-              verdict.hint ?? 'Das Ergebnis passt nicht zur Frage — prüfe Spaltenwahl/Gruppierung.';
-            // Stash the SUCCESSFUL result: the verifier is fallible, and if the
-            // corrected code then fails we fall back to this instead of losing
-            // a working computation entirely.
-            classifiedState.pandasComputeFallback = payload;
-            if (await tryCorrectionRound(`Plausibilitätsprüfung fehlgeschlagen: ${hint}`)) {
-              return { status: 200 as const, body: undefined };
-            }
-          }
-        }
-        seedComputedResult(payload);
-      } else {
-        const errorText = payload
-          ? `Der Code lief durch, aber das Ergebnis enthält nan/leere Werte — vermutlich falsche Spaltenwahl oder fehlendes dropna(). Ausgabe: ${payload.summary.slice(0, 300)}`
-          : resumeInput.result != null &&
-              typeof resumeInput.result === 'object' &&
-              'error' in resumeInput.result
-            ? String((resumeInput.result as { error: unknown }).error)
-            : 'invalid payload';
-        log.warn(`[ChatGraph:Resume] run_python failed client-side: ${errorText.slice(0, 200)}`);
-
-        if (await tryCorrectionRound(errorText)) {
-          return { status: 200 as const, body: undefined };
-        }
-        // Correction budget spent or codegen declined: hand the model the best
-        // available result — the valid-but-nan payload, or the stashed result
-        // a fallible verifier sent into a correction round that then failed.
-        if (payload) {
-          seedComputedResult(payload);
-        } else if (classifiedState.pandasComputeFallback) {
-          log.info('[ChatGraph:Resume] correction failed — falling back to the original result');
-          seedComputedResult(classifiedState.pandasComputeFallback);
-        }
-      }
-    }
+    classifiedState.searchQuery = userAnswer;
 
     const startTime = Date.now();
 
@@ -354,8 +316,8 @@ export async function runChatGraphResume({
       );
     }
 
-    // === Sharepic / social_post resume: the answer is the topic — regenerate and finish ===
-    if (classifiedState.intent === 'sharepic' || classifiedState.intent === 'social_post') {
+    // === Sharepic resume: the answer is the topic — regenerate and finish ===
+    if (classifiedState.intent === 'sharepic') {
       const resumedIntent = classifiedState.intent;
       // Combine the original (topic-less) request with the answer so any variant
       // hint ("zitat sharepic") survives and the answer supplies the subject.
@@ -373,33 +335,21 @@ export async function runChatGraphResume({
       const {
         finalState: resumedFinalState,
         sharepicVariants,
-        socialPost,
+        sharepicFailure,
       } = await executeIntentPipeline({
         classifiedState,
         sse,
         forcedTool: requestContext.forcedTool,
         ...(requestContext.enabledTools != null && { enabledTools: requestContext.enabledTools }),
         imageAttachments: requestContext.imageAttachments ?? [],
-        req,
       });
 
-      const n = sharepicVariants.length;
-      const fullText =
-        resumedIntent === 'social_post'
-          ? socialPost != null || n > 0
-            ? n > 0
-              ? buildPostWithSharepicsConfirmation(n)
-              : ARTIFACT_CONFIRMATION_TEXTS.postWithoutSharepic
-            : ARTIFACT_CONFIRMATION_TEXTS.genericFailed
-          : n > 0
-            ? buildSharepicConfirmation(n)
-            : ARTIFACT_CONFIRMATION_TEXTS.sharepicFailed;
+      const fullText = sharepicTurnText(sharepicVariants, false, sharepicFailure);
       sse.send('response_start', { message: PROGRESS_MESSAGES.responseStart });
       sse.send('text_delta', { text: fullText });
 
-      // Persist the artifacts too — without the sharepic/social_post tool
-      // calls the card can't rehydrate on reload and later text edits would
-      // fall through to the sharepic edit branch.
+      // Persist the artifacts too — without the sharepic tool call the card
+      // can't rehydrate on reload.
       const artifactPersist = await persistResumedResponse({
         threadId: requestContext.actualThreadId!,
         fullText,
@@ -407,10 +357,13 @@ export async function runChatGraphResume({
         classifiedState,
         userId: requestContext.userId,
         processedMeta: requestContext.processedMeta,
+        userMessageId: requestContext.userMessageId ?? null,
+        userText: lastUserText(requestContext.validMessages),
         sharepicVariants,
-        socialPost,
+        confirmActions: await persistedConfirmCards(threadId, sse.confirmCards),
       });
-      if (!artifactPersist.ok) sendChatWarning(sse, 'persist_failed');
+      if (artifactPersist.discarded) sendChatWarning(sse, 'turn_discarded');
+      else if (!artifactPersist.ok) sendChatWarning(sse, 'persist_failed');
 
       sse.send('done', {
         ...(requestContext.actualThreadId != null && {
@@ -437,17 +390,14 @@ export async function runChatGraphResume({
     // `create_pdf` or `wetter` turn into a search after a clarification and
     // throw its artefact/tool route away. The old name here — `nonSearchIntents`
     // — is how that trap was laid.
-    if (
-      resumeInput.kind === 'ask_human' &&
-      CLARIFICATION_UPGRADE_INTENTS.has(classifiedState.intent)
-    ) {
+    if (CLARIFICATION_UPGRADE_INTENTS.has(classifiedState.intent)) {
       classifiedState.intent = 'search';
     }
 
     sse.send('intent', {
       intent: classifiedState.intent,
       message: getIntentMessage(classifiedState.intent),
-      reasoning: `Resumed: ${resumeInput.kind === 'ask_human' ? userAnswer : resumeInput.toolName}`,
+      reasoning: `Resumed: ${userAnswer}`,
       ...(classifiedState.searchQuery != null && { searchQuery: classifiedState.searchQuery }),
       ...(classifiedState.subQueries != null && { subQueries: classifiedState.subQueries }),
       ...(classifiedState.searchSources?.length && {
@@ -456,19 +406,20 @@ export async function runChatGraphResume({
     });
 
     // === Search ===
-    // Client-tool resumes (run_python) skip search entirely: the answer needs
-    // only the computed result + the already-injected attachment context.
+    // Only pre-loop clarification answers reach this point: approval and
+    // client-tool resumes returned above.
     let finalState = classifiedState;
     const { enabledTools, modelId, forcedTool } = requestContext;
 
-    if (
-      resumeInput.kind === 'ask_human' &&
-      !CLARIFICATION_UPGRADE_INTENTS.has(classifiedState.intent)
-    ) {
+    if (!CLARIFICATION_UPGRADE_INTENTS.has(classifiedState.intent)) {
       const toolEnabled = forcedTool || enabledTools?.[classifiedState.intent] !== false;
       if (toolEnabled) {
         let searchInputState = classifiedState;
-        if (classifiedState.complexity === 'complex' && classifiedState.intent === 'research') {
+        // Dieselbe Bedingung wie beim ersten Anlauf (`searchBranch`). Sie stand
+        // hier enger (`complex` statt `complex|moderate`), also blieb ein
+        // wiederaufgenommener `moderate`-Recherche-Turn ohne den Brief, den
+        // derselbe Turn ohne Unterbrechung bekommen hätte.
+        if (wantsResearchBrief(classifiedState)) {
           const briefResult = await briefGeneratorNode(classifiedState);
           searchInputState = { ...classifiedState, ...briefResult } as ChatGraphState;
         }
@@ -532,9 +483,9 @@ export async function runChatGraphResume({
 
     // === Turn persistence: mint the placeholder + stream the reply into it ===
     // Only from here does the answer truly stream (streamWithFallback). The
-    // sharepic fixed-text branch and the run_python correction rounds send their
-    // own text and return above this point, so registering the SSE text listener
-    // now keeps their output out of the placeholder. Requires a real thread row;
+    // sharepic fixed-text branch sends its own text and returns above this
+    // point, so registering the SSE text listener now keeps its output out of
+    // the placeholder. Requires a real thread row;
     // without one we degrade to the in-place insert (pendingId stays null), same
     // as the regular router path.
     const persistThreadId = requestContext.actualThreadId;
@@ -548,13 +499,27 @@ export async function runChatGraphResume({
         const activeWriter = pendingWriter;
         sse.setTextListener((kind, text) => activeWriter.onText(kind, text));
       }
+      // Resumable from here on. This path has no turn signal, so a cancel only
+      // stops the recording — the answer still runs to completion.
+      const recorder = pendingId ? await startStreamRecorder(pendingId) : null;
+      if (recorder && pendingId) sse.attachRecorder(recorder, pendingId);
+      else sse.disableRecording();
+    } else {
+      sse.disableRecording();
     }
 
     // === Response ===
     sse.send('response_start', { message: PROGRESS_MESSAGES.responseStart });
 
-    const systemMessage = await buildSystemMessage(finalState);
+    // Der eingefügte Text geht in die Nachricht, nicht in den Prompt (#5431).
+    const { systemMessage, turnPaste } = await buildTurnPrompt(finalState);
+    const sentAlongside = (system: string) => (turnPaste ? `${system}\n\n${turnPaste}` : system);
     const resumeImageAttachments = requestContext.imageAttachments ?? [];
+    // Dieselbe Frage wie im Einzeldurchlauf, dieselbe Antwort: sieht das Modell
+    // die Bilder? Dieser Pfad baute die Nachrichtenliste bisher OHNE sie und
+    // ließ den Systemprompt trotzdem „sind in der Nachricht sichtbar“ sagen
+    // (#3313) — die Bauanleitung für eine erfundene Bildbeschreibung.
+    const resumeImagesVisible = imageVisibility(finalState) === 'visible';
     const agentConfigForResolve2 = {
       provider: finalState.agentConfig.provider as string,
       model: finalState.agentConfig.model,
@@ -564,10 +529,17 @@ export async function runChatGraphResume({
     };
     const resumeRequestId = `resume_contract_${Date.now()}`;
     const resolution2 = await resolveModel(agentConfigForResolve2, modelId, resumeRequestId, {
-      hasImages: resumeImageAttachments.length > 0,
+      hasImages: resumeImagesVisible,
       intent: finalState.intent,
+      ...(finalState.loopDemotedFromProse != null && {
+        demotedFromProse: finalState.loopDemotedFromProse,
+      }),
       agentId: finalState.agentConfig.identifier,
+      recipeMention: finalState.activeSkillMention ?? null,
       ...(finalState.complexity != null && { complexity: finalState.complexity }),
+      ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
+      materialChars: turnMaterialChars(finalState),
+      reasoningPreference: finalState.reasoningPreference ?? null,
     });
     if (resolution2.unknownModelId) {
       sse.send('warning', {
@@ -578,56 +550,87 @@ export async function runChatGraphResume({
     const validMessages = requestContext.validMessages;
     // Recomputed rather than carried in StoredRequestContext: that struct is
     // persisted to Redis, so entries written before this change would arrive
-    // without the field for the whole 10-minute TTL window.
-    const prunedValidMessages = pruneMessages(validMessages, getContextWindow(modelId));
-    const messagesForAI = buildMessagesForAI(systemMessage, prunedValidMessages);
-    const lastUserMsg = [...validMessages].reverse().find((m) => m.role === 'user');
-    const traceInput = lastUserMsg ? extractTextContent(lastUserMsg.content) : '';
+    // without the field for the whole 10-minute TTL window. Against the
+    // RESOLVED lane's window, as on the single-pass path: for `auto`,
+    // getContextWindow(modelId) is the 32k default, which cut a resumed turn's
+    // history to ~20k tokens on a 128k or 262k lane.
+    const resumeWindow = resolution2.contextWindow ?? getContextWindow(modelId);
+    // A resumed turn reads the same summary as the turn it continues — without
+    // it, a thread past its first compaction resumed on the raw history.
+    const { systemMessage: compactedSystemMessage, messages: resumeHistory } =
+      requestContext.actualThreadId
+        ? await applyCompaction(
+            requestContext.actualThreadId,
+            pruneMessages(validMessages, resumeWindow, sentAlongside(systemMessage)),
+            systemMessage,
+            resumeWindow
+          )
+        : { systemMessage, messages: validMessages };
+    const resumeSystemMessage = restoreAttachmentsDroppedWithHistory(
+      finalState,
+      systemMessage,
+      compactedSystemMessage,
+      resumeHistory
+    );
+    const assembleMessages = (contextWindow: number) => {
+      const built = buildMessagesForAI(
+        resumeSystemMessage,
+        pruneMessages(resumeHistory, contextWindow, sentAlongside(resumeSystemMessage))
+      );
+      const withImages = resumeImagesVisible
+        ? injectImageAttachments(
+            built as Parameters<typeof injectImageAttachments>[0],
+            resumeImageAttachments,
+            resumeRequestId
+          )
+        : built;
+      return withTurnPaste(withImages, turnPaste);
+    };
+    const messagesForAI = assembleMessages(resumeWindow);
+    const userText = lastUserText(validMessages);
+    const traceInput = userText ?? '';
 
-    let fullText: string | null;
     let resumeTraceId: string | undefined;
     const resumeTelemetry = buildAiTelemetry('chat-graph.resume');
-    try {
-      // One trace per resumed turn — propagateAttributes sets trace-level
-      // user/session (AI SDK telemetry carries no metadata of its own) and the
-      // traceId feeds the feedback button.
-      fullText = await withLangfuseTrace(
-        {
-          name: 'chat-turn',
-          ...(requestContext.userId && { userId: requestContext.userId }),
-          ...(requestContext.actualThreadId && { sessionId: requestContext.actualThreadId }),
-          metadata: { requestId: resumeRequestId, intent: finalState.intent },
-        },
-        async (trace) => {
-          resumeTraceId = trace.traceId;
-          const text = await streamWithFallback({
-            primary: resolution2,
-            sse,
-            logPrefix: '[ChatGraph:Resume]',
-            buildStream: async (r) =>
-              // No output cap (OpenWebUI-style) — see chatGraphContractRouter.
-              streamForResolution({
-                resolution: r,
-                messages: messagesForAI,
-                temperature: finalState.agentConfig.params.temperature,
-                sse,
-                logPrefix: '[ChatGraph:Resume]',
-                ...(resumeTelemetry && { telemetry: resumeTelemetry }),
-              }),
-          });
-          // Both lanes dead → null, not a throw. Mark it, or the failed resume
-          // reads as a successful turn.
-          trace.update(
-            text === null
-              ? { input: traceInput, level: 'ERROR', statusMessage: BOTH_LANES_FAILED }
-              : { input: traceInput, output: text }
-          );
-          return text;
-        }
-      );
-    } finally {
-      if (resolution2.releaseSlot) await resolution2.releaseSlot();
-    }
+    // One trace per resumed turn — propagateAttributes sets trace-level
+    // user/session (AI SDK telemetry carries no metadata of its own) and the
+    // traceId feeds the feedback button.
+    const fullText: string | null = await withLangfuseTrace(
+      {
+        name: 'chat-turn',
+        ...(requestContext.userId && { userId: requestContext.userId }),
+        ...(requestContext.actualThreadId && { sessionId: requestContext.actualThreadId }),
+        metadata: { requestId: resumeRequestId, intent: finalState.intent },
+      },
+      async (trace) => {
+        resumeTraceId = trace.traceId;
+        const text = await streamWithFallback({
+          primary: resolution2,
+          sse,
+          logPrefix: '[ChatGraph:Resume]',
+          messages: { primary: messagesForAI, window: resumeWindow, rebuild: assembleMessages },
+          buildStream: async (r, messages) =>
+            // No output cap (OpenWebUI-style) — see chatGraphContractRouter.
+            streamForResolution({
+              resolution: r,
+              messages,
+              temperature: finalState.agentConfig.params.temperature,
+              sse,
+              logPrefix: '[ChatGraph:Resume]',
+              ...(resumeTelemetry && { telemetry: resumeTelemetry }),
+              promptCacheKey: promptCacheKeyForThread(requestContext.actualThreadId ?? null),
+            }),
+        });
+        // Both lanes dead → null, not a throw. Mark it, or the failed resume
+        // reads as a successful turn.
+        trace.update(
+          text === null
+            ? { input: traceInput, level: 'ERROR', statusMessage: BOTH_LANES_FAILED }
+            : { input: traceInput, output: text }
+        );
+        return text;
+      }
+    );
 
     if (fullText === null) {
       await cleanupPending(true);
@@ -645,10 +648,14 @@ export async function runChatGraphResume({
       classifiedState,
       userId: requestContext.userId,
       processedMeta: requestContext.processedMeta,
+      userMessageId: requestContext.userMessageId ?? null,
+      userText,
       ...(resumeTraceId != null && { traceId: resumeTraceId }),
       pendingMessageId: pendingId,
+      confirmActions: await persistedConfirmCards(threadId, sse.confirmCards),
     });
-    if (!persistOutcome.ok) sendChatWarning(sse, 'persist_failed');
+    if (persistOutcome.discarded) sendChatWarning(sse, 'turn_discarded');
+    else if (!persistOutcome.ok) sendChatWarning(sse, 'persist_failed');
 
     const totalTimeMs = Date.now() - startTime;
     sse.send('done', {

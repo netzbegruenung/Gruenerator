@@ -16,8 +16,6 @@ export type {
   MediaUploadParams,
   MediaUploadResult,
   MediaUpdateParams,
-  MediaLibraryState,
-  MediaLibraryActions,
   MediaPickerState,
   MediaPickerActions,
   OpenPickerOptions,
@@ -33,7 +31,10 @@ export {
   MEDIA_ENDPOINTS,
   SUPPORTED_IMAGE_TYPES,
   SUPPORTED_VIDEO_TYPES,
+  SUPPORTED_AUDIO_TYPES,
   SUPPORTED_MIME_TYPES,
+  SUPPORTED_MIME_LABEL,
+  acceptForMediaType,
   MAX_FILE_SIZE,
   DEFAULT_PAGINATION,
   MEDIA_LIMITS,
@@ -60,17 +61,55 @@ export {
   type DeclarableContentOrigin,
 } from './contentOrigin.js';
 
+// Gespeicherte Share-URL → ladbare Bild-URL
+export {
+  resolveStoredImageUrl,
+  sharedMediaPreviewUrl,
+  shareTokenFromDownloadUrl,
+  shareTokenFromShareUrl,
+  type SharedMediaPreviewOptions,
+} from './shareUrl.js';
+
 // Responsive thumbnail URL builder
 export {
   buildSharedMediaSrcSet,
+  shareCanvasPreviewUrl,
+  shareThumbnailPreviewUrl,
+  CANVAS_PREVIEW_WIDTH,
   DEFAULT_THUMBNAIL_WIDTHS,
   type SharedMediaSrcSet,
   type SharedMediaSrcSetOptions,
 } from './srcset.js';
 
 // Hooks
-export { useMediaLibrary } from './hooks/useMediaLibrary.js';
-export { useMediaUpload } from './hooks/useMediaUpload.js';
+export { useMediaLibrary, MEDIA_LIBRARY_QUERY_KEY } from './hooks/useMediaLibrary.js';
+export { useMediaUpload, type ResumableUpload } from './hooks/useMediaUpload.js';
+export {
+  useWorkplaceManifest,
+  WORKPLACE_MANIFEST_QUERY_KEY,
+} from './hooks/useWorkplaceManifest.js';
 
 // Stores
 export { useMediaPickerStore, useMediaPicker } from './stores/mediaPickerStore.js';
+
+// Office entries of the Workplace library
+export {
+  isBoardEntry,
+  isDeckEntry,
+  officeBoardMeta,
+  removeOfficeEntry,
+  renameOfficeEntry,
+  type OfficeEntry,
+} from './officeEntries.js';
+
+// „Deine Inhalte": the list and its card actions, the same for web and app
+export {
+  deleteMediathekItem,
+  duplicateMediathekItem,
+  fetchMediathekPage,
+  MEDIATHEK_QUERY_KEY,
+  mediathekQueryKey,
+  renameMediathekItem,
+  type MediathekItemRef,
+  type MediathekQuery,
+} from './mediathek.js';

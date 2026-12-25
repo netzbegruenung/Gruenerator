@@ -3,6 +3,8 @@
  * Higher-level search algorithms and operations
  */
 
+import type { ServerFusion } from '../../../../config/env.js';
+import type { SparseVector } from '../../../../services/text/index.js';
 import type { QdrantFilter, CollectionStats } from '../types.js';
 
 // Search options
@@ -20,6 +22,14 @@ export interface HybridSearchOptions extends VectorSearchOptions {
   useRRF?: boolean | undefined;
   rrfK?: number | undefined;
   recallLimit?: number | undefined;
+  /** Siehe `SearchOptions.sparseQueryVector` — von dort durchgereicht. */
+  sparseQueryVector?: SparseVector | undefined;
+  /**
+   * Begriffe für die Wortsuche statt des Anfragetexts (#5341). Nur die
+   * clientseitige Fusion liest sie; der BM25-Pfad gewichtet seltene Wörter
+   * ohnehin selbst.
+   */
+  lexicalTerms?: string[] | undefined;
 }
 
 export interface ContextOptions {
@@ -52,7 +62,11 @@ export interface HybridSearchResult extends VectorSearchResult {
 export interface HybridSearchMetadata {
   vectorResults: number;
   textResults: number;
-  fusionMethod: 'RRF' | 'weighted';
+  // Zwillinge dieser Union: QdrantService/types.ts (HybridSearchMetadata) und
+  // packages/query/src/vector/types.ts — beide führen noch 'RRF' | 'weighted'.
+  // Kein Typfehler, weil QdrantService.ts:~519 in ein Record<string, unknown>
+  // landet; wer hier etwas ergänzt, zieht die Zwillinge nach.
+  fusionMethod: 'RRF' | 'weighted' | `${ServerFusion}-server`;
   vectorWeight: number;
   textWeight: number;
   dynamicThreshold: number;
@@ -99,7 +113,8 @@ export interface BatchDeleteResult {
 
 export interface ScrollOptions {
   limit?: number | undefined;
-  withPayload?: boolean | undefined;
+  /** `true` für die ganze Payload, sonst nur diese Felder — Chunk 0 trägt oft den Volltext. */
+  withPayload?: boolean | string[] | undefined;
   withVector?: boolean | undefined;
   offset?: string | number | null | undefined;
 }
@@ -121,6 +136,18 @@ export interface HybridConfig {
   enableConfidenceWeighting: boolean;
   confidencePenalty: number;
   confidenceBoost: number;
+  /**
+   * Master switch des server-seitigen Pfads. Diese fünf Felder sind die
+   * Spiegelung von `config/vectorConfig.ts` — `getHybridConfig()`
+   * (`hybridSearch.ts:39–41`) castet zwischen den beiden Interfaces, und ein
+   * Cast merkt ein fehlendes Feld NICHT: es wäre zur Laufzeit `undefined`.
+   * Wer hier etwas ergänzt, ergänzt es dort auch.
+   */
+  serverSideEnabled: boolean;
+  serverFusion: ServerFusion;
+  serverSparseFactor: number;
+  serverRrfWeightDense: number;
+  serverScoreJoin: boolean;
 }
 
 // Quality config interface

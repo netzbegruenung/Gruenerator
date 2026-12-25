@@ -1,34 +1,53 @@
+import { applyOperation, type ApplyResult, type CanvasAiActionsBase } from '@ggraphic/editor/ai';
+import { makeSectionDefiner } from '@ggraphic/editor/config';
+import {
+  backgroundAdjustments,
+  type ChartInstance,
+  type ImageAdjustments,
+  type UserImageInstance,
+  type UserImagePlacement,
+} from '@ggraphic/editor/elements';
+import { BACKGROUND_IMAGE_NODE_ID } from '@ggraphic/editor/internal/utils/printImageInfo';
+import {
+  ChartSettingsSection,
+  ImageAdjustSection,
+  type SidebarTab,
+} from '@ggraphic/editor/sidebar';
 import { HiArrowUpTray, HiChatBubbleLeftRight, HiWrenchScrewdriver } from 'react-icons/hi2';
 
-import { applyOperation, type CanvasAiActionsBase } from '../ai/applyOperation';
 import { ChatSection, ToolsSection, UploadsSection } from '../sidebar/sections';
-import { ChartSettingsSection } from '../sidebar/sections/ChartSettingsSection';
-import { ImageAdjustSection } from '../sidebar/sections/ImageAdjustSection';
-import { buildSharepicText } from './buildSharepicText';
-import { makeSectionDefiner } from './factory/defineSection';
+import { BalkenSettingsSection } from '../sidebar/sections/BalkenSettingsSection';
+import { COLOR_SCHEMES } from '../utils/dreizeilenLayout';
 
-import type { CanvasAiEditBridge } from '../CanvasEditorProvider';
-import type { TemplateAiCapabilities } from '../ai/types';
+import { buildSharepicText } from './buildSharepicText';
+
 import type { ChatSectionProps, ToolsSectionProps, UploadsSectionProps } from '../sidebar/sections';
-import type { SidebarTab } from '../sidebar/types';
-import type { ChartInstance } from '../utils/chartUtils';
-import type { UserImageInstance } from '../utils/userImageUtils';
+import type { BalkenInstance } from '../utils/balkenUtils';
+import type { SharepicAiCapabilities } from './aiCapabilities';
+import type { CanvasAiEditBridge } from '@ggraphic/editor/shell';
 
 interface ActionsWithChart {
   updateChart?: (id: string, partial: Partial<ChartInstance>) => void;
   removeChart?: (id: string) => void;
-  addUserImageFromUrl?: (url: string, fileName: string) => void;
+  addUserImageFromUrl?: (url: string, fileName: string, options?: UserImagePlacement) => void;
+}
+
+interface ActionsWithBalken {
+  updateBalken?: (id: string, partial: Partial<BalkenInstance>) => void;
+  removeBalken?: (id: string) => void;
+  duplicateBalken?: (id: string) => void;
 }
 
 interface ActionsWithUserImage {
   updateUserImage?: (id: string, partial: Partial<UserImageInstance>) => void;
+  updateBackgroundImageAdjustments?: (partial: Partial<ImageAdjustments>) => void;
 }
 
 export const uploadsTab: SidebarTab = {
   id: 'uploads',
   icon: HiArrowUpTray,
   label: 'Uploads',
-  ariaLabel: 'Eigene Bilder hochladen',
+  ariaLabel: 'Uploads: eigene Bilder hochladen',
 };
 
 interface ActionsWithUploads {
@@ -36,6 +55,7 @@ interface ActionsWithUploads {
   placeUserImageFromFile?: (file: File) => Promise<string>;
   updateUserImage?: (id: string, partial: { src?: string }) => void;
   removeUserImage?: (id: string) => void;
+  discardPlacedUserImage?: (id: string) => void;
 }
 
 /**
@@ -59,7 +79,10 @@ export const uploadsSectionEntry = defineCommonSection({
       const update = a.updateUserImage;
       props.onSwapPlacedUrl = (id, url) => update(id, { src: url });
     }
-    if (a.removeUserImage) props.onRemovePlaced = a.removeUserImage;
+    // `onRemovePlaced` takes back a placement whose upload failed: that must also
+    // leave the undo history, which `removeUserImage` (a user's delete) does not.
+    const discard = a.discardPlacedUserImage ?? a.removeUserImage;
+    if (discard) props.onRemovePlaced = discard;
     return props;
   },
 });
@@ -68,16 +91,22 @@ export const toolsTab: SidebarTab = {
   id: 'tools',
   icon: HiWrenchScrewdriver,
   label: 'Tools',
-  ariaLabel: 'KI-Bildwerkzeuge',
+  ariaLabel: 'Tools: KI-Bildwerkzeuge',
 };
 
 export const toolsSectionEntry = defineCommonSection({
   component: ToolsSection,
-  propsFactory: (_state, actions): ToolsSectionProps => {
+  propsFactory: (_state, actions, context): ToolsSectionProps => {
     const a = actions as ActionsWithChart;
     const props: ToolsSectionProps = {};
     // Tools place their generated image straight onto the canvas (durable URL).
     if (a.addUserImageFromUrl) props.onPlaceImageUrl = a.addUserImageFromUrl;
+    if (context?.collectAltTextPages) {
+      props.altTextPages = {
+        collect: context.collectAltTextPages,
+        pageCount: context.pageCount ?? 1,
+      };
+    }
     return props;
   },
 });
@@ -93,13 +122,15 @@ export const chartSettingsSectionEntry = defineCommonSection({
   propsFactory: (state, actions, context) => {
     const s = state as { chartInstances?: ChartInstance[] };
     const a = actions as ActionsWithChart;
-    const selectedId = (context as { selectedElement?: string | null } | undefined)
-      ?.selectedElement;
+    const ctx = context as
+      { selectedElement?: string | null; chartColors?: readonly string[] } | undefined;
+    const selectedId = ctx?.selectedElement;
     const selectedChart = selectedId
       ? (s.chartInstances?.find((c) => c.id === selectedId) ?? null)
       : null;
     return {
       selectedChart,
+      ...(ctx?.chartColors && { palette: ctx.chartColors }),
       onUpdateChart: a.updateChart ?? (() => {}),
       onRemoveChart: a.removeChart ?? (() => {}),
     };
@@ -107,8 +138,36 @@ export const chartSettingsSectionEntry = defineCommonSection({
 });
 
 /**
- * Shared image-adjust ("Bearbeiten") panel. Opened explicitly from the context
- * bar's Bearbeiten button (setActiveTab('image-adjust')), not on selection.
+ * Shared settings panel for a hand-added balken. Rendered when
+ * `activeTab === 'settings'` (configs auto-switch to it on `balken-*`
+ * selection). Dreizeilen overrides it: its primary balken is derived from
+ * template state and gets narrower controls.
+ */
+export const balkenSettingsSectionEntry = defineCommonSection({
+  component: BalkenSettingsSection,
+  propsFactory: (state, actions, context) => {
+    const s = state as { balkenInstances?: BalkenInstance[] };
+    const a = actions as ActionsWithBalken;
+    const selectedId = (context as { selectedElement?: string | null } | undefined)
+      ?.selectedElement;
+    const selectedBalken = selectedId
+      ? (s.balkenInstances?.find((b) => b.id === selectedId) ?? null)
+      : null;
+    return {
+      selectedBalken,
+      onUpdateBalken: a.updateBalken ?? (() => {}),
+      onRemoveBalken: a.removeBalken ?? (() => {}),
+      ...(a.duplicateBalken ? { onDuplicateBalken: a.duplicateBalken } : {}),
+      colorSchemes: COLOR_SCHEMES,
+      isPrimary: false,
+    };
+  },
+});
+
+/**
+ * Shared image-adjust ("Bearbeiten") panel for a free image or the template's
+ * background photo. Opened explicitly from the context bar's Bearbeiten button
+ * (setActiveTab('image-adjust')), not on selection.
  */
 export const imageAdjustSectionEntry = defineCommonSection({
   component: ImageAdjustSection,
@@ -120,9 +179,20 @@ export const imageAdjustSectionEntry = defineCommonSection({
     const selectedImage = selectedId
       ? (s.userImageInstances?.find((u) => u.id === selectedId) ?? null)
       : null;
+    const page = state as Record<string, unknown>;
+    const backgroundPhoto =
+      selectedId === BACKGROUND_IMAGE_NODE_ID &&
+      page.currentImageSrc &&
+      a.updateBackgroundImageAdjustments
+        ? {
+            adjustments: backgroundAdjustments(page) ?? {},
+            onUpdate: a.updateBackgroundImageAdjustments,
+          }
+        : null;
     return {
       selectedImage,
       onUpdateImage: a.updateUserImage ?? (() => {}),
+      backgroundPhoto,
     };
   },
 });
@@ -131,7 +201,7 @@ export const chatTab: SidebarTab = {
   id: 'chat',
   icon: HiChatBubbleLeftRight,
   label: 'Chat',
-  ariaLabel: 'KI-Chat zum aktuellen Sharepic öffnen',
+  ariaLabel: 'Chat: KI-Chat zum aktuellen Sharepic öffnen',
 };
 
 /**
@@ -143,13 +213,14 @@ export const chatTab: SidebarTab = {
  */
 export function createCommonSectionEntries<TState, TActions extends CanvasAiActionsBase>(
   canvasType: string,
-  capabilities?: TemplateAiCapabilities<TState, TActions>
+  capabilities?: SharepicAiCapabilities<TState, TActions>
 ) {
   return {
     tools: toolsSectionEntry,
     uploads: uploadsSectionEntry,
     chat: createChatSection(canvasType, capabilities),
     'chart-settings': chartSettingsSectionEntry,
+    settings: balkenSettingsSectionEntry,
     'image-adjust': imageAdjustSectionEntry,
   };
 }
@@ -160,12 +231,13 @@ export function createCommonSectionEntries<TState, TActions extends CanvasAiActi
  * renders inline inside the sidebar panel.
  *
  * If a template's `TemplateAiCapabilities` is supplied, the section also
- * exposes a `CanvasAiEditBridge` so the host can drive `/api/canvas/ai-suggest`
- * + `applyOperation` without seeing the template's generic state/actions.
+ * exposes a `CanvasAiEditBridge` so the host can drive the chat loop's
+ * `edit_document` tool + `applyOperation` without seeing the template's
+ * generic state/actions.
  */
 export function createChatSection<TState, TActions extends CanvasAiActionsBase>(
   canvasType: string,
-  capabilities?: TemplateAiCapabilities<TState, TActions>
+  capabilities?: SharepicAiCapabilities<TState, TActions>
 ) {
   const defineSection = makeSectionDefiner<TState, TActions>();
   return defineSection({
@@ -180,8 +252,18 @@ export function createChatSection<TState, TActions extends CanvasAiActionsBase>(
               assets: capabilities.assets ?? null,
             },
             getSnapshot: () => capabilities.describeForAi(state),
-            applyOperations: (ops) =>
-              ops.map((op) => applyOperation(op, actions, () => state, capabilities)),
+            applyOperations: (ops) => {
+              let results: ApplyResult[] = [];
+              const apply = () => {
+                results = ops.map((op) =>
+                  applyOperation(op, actions, () => state, capabilities, context?.rotateElement)
+                );
+              };
+              // One batch, one undo step — the banner's "Verwerfen" is a single undo.
+              if (actions.runHistoryBatch) actions.runHistoryBatch(apply);
+              else apply();
+              return results;
+            },
           }
         : undefined;
 
@@ -190,6 +272,7 @@ export function createChatSection<TState, TActions extends CanvasAiActionsBase>(
         getSharepicText: () => buildSharepicText(state as Record<string, unknown>),
         captureCanvasImage: context?.captureCanvasImageForAi ?? context?.captureCanvasImage,
         aiEdit,
+        specEdit: context?.specEdit,
       };
     },
   });

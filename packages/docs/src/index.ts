@@ -10,6 +10,7 @@ export {
 
 // Components — Editor
 export { BlockNoteEditor, type BlockNoteEditorProps } from './components/editor/BlockNoteEditor';
+export { docsEditorSchema } from './components/editor/schema';
 export { PresenceAvatars } from './components/editor/PresenceAvatars';
 
 // Components — Document
@@ -31,7 +32,6 @@ export { ChatComposer } from './components/chat/ChatComposer';
 export { ShareModal } from './components/permissions/ShareModal';
 
 // Components — Version History
-export { VersionHistory } from './components/version/VersionHistory';
 
 // Components — Track Changes (Änderungsmodus)
 export { SuggestionsSidebar } from './components/suggestions/SuggestionsSidebar';
@@ -105,6 +105,7 @@ export {
   type SuggestionKind,
   type SuggestionMeta,
 } from './lib/suggestionMode';
+export { highlightPassages } from './lib/passageHighlight';
 export {
   invokeDocumentAI,
   isDocAIInvocationInFlight,

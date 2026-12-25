@@ -9,6 +9,11 @@
  */
 
 import { chunkToNumericId } from '../../../database/services/QdrantService/utils.js';
+import { EXCLUDE_COLLAB_SOURCE } from '../collabSourceType.js';
+import { embeddingPayload } from '../embeddingProvenance.js';
+import { offsetPayload } from '../offsetPayload.js';
+import { pagePayload } from '../pagePayload.js';
+import { structurePayload } from '../structurePayload.js';
 
 import type {
   ChunkWithMetadata,
@@ -59,6 +64,10 @@ export async function storeDocumentVectors(
       document_id: documentId,
       chunk_index: index,
       chunk_text: chunk.text,
+      ...structurePayload(chunk),
+      ...embeddingPayload(),
+      ...offsetPayload(chunk),
+      ...pagePayload(chunk),
       token_count: chunk.tokens || 0,
       source_type: metadata.sourceType || 'manual',
       wolke_share_link_id: metadata.wolkeShareLinkId || null,
@@ -127,7 +136,11 @@ export async function searchUserDocuments(
       hybridOptions = {},
     } = options;
 
-    const filter: QdrantFilter = { must: [{ key: 'user_id', match: { value: userId } }] };
+    // Collab-document chunks are reached by document id only.
+    const filter: QdrantFilter = {
+      must: [{ key: 'user_id', match: { value: userId } }],
+      must_not: [EXCLUDE_COLLAB_SOURCE],
+    };
 
     if (sourceType) {
       filter.must!.push({ key: 'source_type', match: { value: sourceType } });
@@ -246,6 +259,37 @@ export async function deleteDocumentVectors(
 }
 
 /**
+ * Mark a document's vectors as trashed (`deletedAt` ISO) or live again (null)
+ * without touching the embeddings. Unscoped searches over `documents` skip
+ * points that carry `deleted_at` (see `searchOperations.ts`); used for chat
+ * attachment chunks, which have no `documents` row a search could join on.
+ */
+export async function setDocumentVectorsDeletedAt(
+  qdrantOps: QdrantOperations,
+  documentId: string,
+  userId: string,
+  deletedAt: string | null
+): Promise<void> {
+  const filter = {
+    must: [
+      { key: 'document_id', match: { value: documentId } },
+      { key: 'user_id', match: { value: userId } },
+    ],
+  };
+  if (deletedAt) {
+    await qdrantOps.writeClient('documents').setPayload('documents', {
+      payload: { deleted_at: deletedAt },
+      filter,
+      wait: true,
+    });
+  } else {
+    await qdrantOps
+      .writeClient('documents')
+      .deletePayload('documents', { keys: ['deleted_at'], filter, wait: true });
+  }
+}
+
+/**
  * Delete all vectors for a user
  *
  * Removes all document vectors owned by a specific user.
@@ -270,6 +314,62 @@ export async function deleteUserDocuments(
     console.error('[VectorOperations] Failed to delete user documents:', error);
     throw new Error(`Failed to delete user documents: ${errorMessage}`);
   }
+}
+
+/**
+ * Count the vectors Qdrant actually holds, per document.
+ *
+ * `documents.vector_count` in Postgres records what indexing *reported* once —
+ * nothing rewrites it when the points later go away, so a wiped or partially
+ * restored collection leaves the column looking healthy. Anyone who needs to
+ * tell "the query matched nothing" apart from "there is no index" has to ask
+ * Qdrant itself.
+ *
+ * Documents whose probe fails are left out of the map rather than recorded as
+ * zero — a Qdrant hiccup must not be reported to the user as missing data.
+ *
+ * @param qdrantOps - QdrantOperations instance
+ * @param documentIds - Documents to probe
+ * @returns Map of document id → stored vector count (missing key = probe failed)
+ */
+export async function countVectorsByDocument(
+  qdrantOps: QdrantOperations,
+  documentIds: readonly string[]
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+
+  // Batched rather than sequential: a notebook can hold hundreds of documents,
+  // and one round trip each would add up on a path the user is already waiting
+  // on. Batched rather than one big Promise.all for the same reason — a large
+  // notebook must not open hundreds of concurrent connections to Qdrant.
+  const BATCH_SIZE = 10;
+
+  for (let i = 0; i < documentIds.length; i += BATCH_SIZE) {
+    const batch = documentIds.slice(i, i + BATCH_SIZE);
+    const probed = await Promise.all(
+      batch.map(async (documentId) => {
+        try {
+          const result = await qdrantOps.readClient('documents').count('documents', {
+            filter: { must: [{ key: 'document_id', match: { value: documentId } }] },
+            exact: true,
+          });
+          return { documentId, count: result.count };
+        } catch (error) {
+          const message = error instanceof Error ? error.message : 'Unknown error';
+          console.warn(
+            `[VectorOperations] Vector count probe failed for ${documentId}: ${message}`
+          );
+          return null;
+        }
+      })
+    );
+
+    for (const entry of probed) {
+      if (entry) counts.set(entry.documentId, entry.count);
+    }
+  }
+
+  return counts;
 }
 
 /**

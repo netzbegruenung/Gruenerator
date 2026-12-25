@@ -12,7 +12,8 @@ declare global {
 
   // Umami analytics
   interface UmamiTracker {
-    track: (callback?: (props: Record<string, unknown>) => Record<string, unknown>) => void;
+    track(callback?: (props: Record<string, unknown>) => Record<string, unknown>): void;
+    track(eventName: string, data?: Record<string, string | number>): void;
   }
 
   interface Window {
@@ -28,23 +29,6 @@ declare global {
       [key: `--${string}`]: string | number;
     }
   }
-}
-
-declare module 'react-lazy-load-image-component' {
-  import { type ComponentType } from 'react';
-  export const LazyLoadImage: ComponentType<{
-    src: string;
-    alt?: string;
-    effect?: string;
-    className?: string;
-    width?: number | string;
-    height?: number | string;
-    style?: React.CSSProperties;
-    wrapperClassName?: string;
-    placeholderSrc?: string;
-    threshold?: number;
-    onError?: (e: React.SyntheticEvent<HTMLImageElement>) => void;
-  }>;
 }
 
 export {};

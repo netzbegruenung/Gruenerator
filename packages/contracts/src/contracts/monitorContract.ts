@@ -17,6 +17,7 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
 import {
+  blueskyFeedResponseSchema,
   entityResultsResponseSchema,
   entitySummaryResponseSchema,
   euGreenProfileQuerySchema,
@@ -25,21 +26,25 @@ import {
   euGreensResponseSchema,
   internalSyncEventsBodySchema,
   internalSyncEventsResponseSchema,
-  keywordInsightsResponseSchema,
   meinungsbildResponseSchema,
-  monitorBriefingResponseSchema,
   monitorErrorResponseSchema,
+  monitorLandSchema,
   monitorHistoryQuerySchema,
   monitorHistoryResponseSchema,
   monitorInstagramRefreshResponseSchema,
   monitorLocaleQuerySchema,
   monitorRefreshResponseSchema,
   monitorSearchQuerySchema,
+  keywordArticlesQuerySchema,
+  keywordArticlesResponseSchema,
+  landBriefingResponseSchema,
   monitorSearchResponseSchema,
   monitorSnapshotSchema,
   pollDataSchema,
   pollParliamentsResponseSchema,
   pollsHistoryResponseSchema,
+  pollsOverviewQuerySchema,
+  pollsOverviewResponseSchema,
   pollsQuerySchema,
   stateElectionsResponseSchema,
   topicArticlesQuerySchema,
@@ -48,8 +53,6 @@ import {
   watcherEntitiesResponseSchema,
   whatHappenedQuerySchema,
   whatHappenedResponseSchema,
-  whatHappenedSummaryQuerySchema,
-  whatHappenedSummaryResponseSchema,
 } from '../schemas/monitor.js';
 
 const c = initContract();
@@ -106,44 +109,16 @@ export const monitorContract = c.router(
       summary: 'Search monitor articles',
     },
 
-    /** GET /api/monitor/keyword-insights — RAG insights over keyword cloud. */
-    keywordInsights: {
+    /** GET /api/monitor/keyword-articles — articles where the top keywords cluster. */
+    keywordArticles: {
       method: 'GET',
-      path: '/api/monitor/keyword-insights',
-      query: monitorLocaleQuerySchema,
+      path: '/api/monitor/keyword-articles',
+      query: keywordArticlesQuerySchema,
       responses: {
-        200: keywordInsightsResponseSchema,
-        404: monitorErrorResponseSchema,
+        200: keywordArticlesResponseSchema,
         500: monitorErrorResponseSchema,
       },
-      summary: 'Keyword insights',
-    },
-
-    /** GET /api/monitor/briefing — AI daily briefing. */
-    briefing: {
-      method: 'GET',
-      path: '/api/monitor/briefing',
-      query: monitorLocaleQuerySchema,
-      responses: {
-        200: monitorBriefingResponseSchema,
-        404: monitorErrorResponseSchema,
-        500: monitorErrorResponseSchema,
-      },
-      summary: 'AI monitor briefing',
-    },
-
-    /** POST /api/monitor/briefing/refresh — invalidate cache + regenerate. */
-    refreshBriefing: {
-      method: 'POST',
-      path: '/api/monitor/briefing/refresh',
-      query: monitorLocaleQuerySchema,
-      body: c.noBody(),
-      responses: {
-        200: monitorBriefingResponseSchema,
-        404: monitorErrorResponseSchema,
-        500: monitorErrorResponseSchema,
-      },
-      summary: 'Regenerate the AI briefing',
+      summary: 'Articles matching most of the current top keywords',
     },
 
     /** GET /api/monitor/polls/parliaments — available poll parliaments. */
@@ -154,6 +129,18 @@ export const monitorContract = c.router(
         200: pollParliamentsResponseSchema,
       },
       summary: 'Available poll parliaments',
+    },
+
+    /** GET /api/monitor/polls/overview — one green share per parliament, for the map. */
+    pollsOverview: {
+      method: 'GET',
+      path: '/api/monitor/polls/overview',
+      query: pollsOverviewQuerySchema,
+      responses: {
+        200: pollsOverviewResponseSchema,
+        500: monitorErrorResponseSchema,
+      },
+      summary: 'Green share per parliament (choropleth map)',
     },
 
     /** GET /api/monitor/polls/eu-greens/history — weekly green trend per country. */
@@ -242,19 +229,6 @@ export const monitorContract = c.router(
       summary: 'State election results (Landtagswahlen)',
     },
 
-    /** GET /api/monitor/what-happened/summary — lazy AI digest for one feed day. */
-    whatHappenedSummary: {
-      method: 'GET',
-      path: '/api/monitor/what-happened/summary',
-      query: whatHappenedSummaryQuerySchema,
-      responses: {
-        200: whatHappenedSummaryResponseSchema,
-        404: monitorErrorResponseSchema,
-        500: monitorErrorResponseSchema,
-      },
-      summary: 'AI digest of one day of content-sync additions',
-    },
-
     /** GET /api/monitor/what-happened — content-sync article feed, day-grouped. */
     whatHappened: {
       method: 'GET',
@@ -265,6 +239,30 @@ export const monitorContract = c.router(
         500: monitorErrorResponseSchema,
       },
       summary: 'Articles added to notebooks by the content sync',
+    },
+
+    /** GET /api/monitor/land/:land — one Land view of /briefing (`?land=`). */
+    landBriefing: {
+      method: 'GET',
+      path: '/api/monitor/land/:land',
+      pathParams: z.object({ land: monitorLandSchema }),
+      responses: {
+        200: landBriefingResponseSchema,
+        500: monitorErrorResponseSchema,
+      },
+      summary: 'Briefing for one Bundesland',
+    },
+
+    /** GET /api/monitor/bluesky — recent posts of the party account (server-side proxy). */
+    bluesky: {
+      method: 'GET',
+      path: '/api/monitor/bluesky',
+      query: monitorLocaleQuerySchema,
+      responses: {
+        200: blueskyFeedResponseSchema,
+        502: monitorErrorResponseSchema,
+      },
+      summary: 'Bluesky posts of the locale account',
     },
 
     /** GET /api/monitor/entities — watcher entity list. */
@@ -305,16 +303,17 @@ export const monitorContract = c.router(
       summary: 'Articles for a watcher entity',
     },
 
-    /** POST /api/monitor/refresh — user-triggered snapshot refresh. */
+    /** POST /api/monitor/refresh — snapshot refresh, instance admins only. */
     refresh: {
       method: 'POST',
       path: '/api/monitor/refresh',
       body: c.noBody(),
       responses: {
         200: monitorRefreshResponseSchema,
+        403: monitorErrorResponseSchema,
         500: monitorErrorResponseSchema,
       },
-      summary: 'Trigger a monitor refresh',
+      summary: 'Trigger a monitor refresh (instance admins only)',
     },
 
     /** POST /api/internal/monitor/refresh — cron-triggered snapshot refresh. */

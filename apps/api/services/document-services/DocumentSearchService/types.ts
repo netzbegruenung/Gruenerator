@@ -5,6 +5,8 @@
  * including vector storage, retrieval, and specialized search options.
  */
 
+import { type RemoteSourceId } from '../../notebook/remoteSources/ids.js';
+
 import type { QdrantFilter } from '../../../database/services/QdrantService/types.js';
 import type {
   SearchFilters,
@@ -19,6 +21,7 @@ import type {
   HybridOptions,
   DocumentResult,
 } from '../../BaseSearchService/types.js';
+import type { ChunkMetadata } from '../TextChunker/types.js';
 
 // ============ Qdrant Filter Types ============
 
@@ -38,6 +41,11 @@ export interface DocumentSearchFilters extends SearchFilters {
   group_id?: string | undefined;
   /** Target collection for search (e.g., 'documents', 'grundsatz_documents') */
   searchCollection?: string | undefined;
+  /**
+   * Remote-Sammlung statt Qdrant (`services/notebook/remoteSources/`). Gesetzt
+   * über `systemSearchTarget(config)`, nie zusammen mit `searchCollection`.
+   */
+  remoteSource?: RemoteSourceId | undefined;
   /** Filter by exact title match */
   titleFilter?: string | undefined;
   /** Additional Qdrant filters for custom queries */
@@ -95,6 +103,7 @@ export interface HybridConfig {
 export interface ChunkWithMetadata {
   text: string;
   tokens?: number | undefined;
+  metadata?: ChunkMetadata | undefined;
 }
 
 /**
@@ -223,6 +232,49 @@ export interface DocumentChunkItem {
   text: string;
   tokens: number;
   pageNumber?: number | null | undefined;
+  /** Offsets in `documents.markdown_content`; `null` vor #3223 oder nicht auffindbar. */
+  charStart?: number | null;
+  charEnd?: number | null;
+  headingPath?: string[] | null;
+  heading?: string | null;
+  sectionIndex?: number | null;
+  chunkType?: string | null;
+}
+
+/** Ein Chunk, wie der Inspektor ihn zeigt — nur, was im Punkt liegt. */
+export interface InspectedChunkRow {
+  index: number;
+  page: number | null;
+  text: string;
+  charCount: number;
+  tokenCount: number | null;
+  qualityScore: number | null;
+  hasTable: boolean;
+  embeddingPresent: boolean;
+  sparsePresent: boolean;
+}
+
+/**
+ * Was die Nutzlast über das Dokument als Ganzes sagt. Für Systemsammlungen ist
+ * das die EINZIGE Quelle: dort gibt es keine `documents`-Zeile in Postgres.
+ */
+export interface InspectedPayloadSummary {
+  title: string | null;
+  filename: string | null;
+  sourceUrl: string | null;
+  sourceType: string | null;
+  extractionMethod: string | null;
+  createdAt: string | null;
+  maxPage: number | null;
+}
+
+export interface InspectDocumentChunksResult {
+  success: boolean;
+  chunks: InspectedChunkRow[];
+  chunkCount: number;
+  nextOffset: number | null;
+  payload: InspectedPayloadSummary | null;
+  error: string | null;
 }
 
 /**
@@ -233,6 +285,26 @@ export interface DocumentChunksResult {
   chunks: DocumentChunkItem[];
   chunkCount: number;
   error?: string | undefined;
+}
+
+/** Ein Chunk im Kontext-Fenster; `isCenter` markiert den zitierten. */
+export interface ChunkContextItem {
+  text: string;
+  chunkIndex: number;
+  isCenter: boolean;
+}
+
+/**
+ * Rückgabe von `getChunkWithContext`. Die Form ist F0: qdrantController.ts:406-414
+ * reicht `centerChunk`/`contextChunks` unverändert an den Client weiter.
+ * Optionale Felder werden WEGGELASSEN, nie auf `undefined` gesetzt —
+ * apps/api fährt `exactOptionalPropertyTypes`.
+ */
+export interface ChunkWithContextResult {
+  success: boolean;
+  centerChunk?: { text: string; chunkIndex: number };
+  contextChunks?: ChunkContextItem[];
+  error?: string;
 }
 
 /**
@@ -259,6 +331,11 @@ export interface BulkDocumentError {
 export interface BulkDocumentResult {
   documents: BulkDocumentData[];
   errors: BulkDocumentError[];
+  /**
+   * true, wenn der gemeinsame Punkte-Deckel (documentIds.length * 20) erreicht
+   * wurde — mindestens ein Dokument ist dann unvollständig rekonstruiert.
+   */
+  capped: boolean;
 }
 
 /**
@@ -356,17 +433,6 @@ export interface DocumentTransformedChunk extends TransformedChunk {
 // ============ Scoring Types ============
 
 /**
- * Base score calculation result
- */
-export interface BaseScore {
-  finalScore: number;
-  maxSimilarity: number;
-  avgSimilarity: number;
-  positionScore: number;
-  diversityBonus: number;
-}
-
-/**
  * Enhanced score with quality information
  */
 export interface DocumentEnhancedScore extends EnhancedScore {
@@ -416,6 +482,8 @@ export interface QdrantResultPayload {
   quality_score?: number | undefined;
   content_type?: string | undefined;
   page_number?: number | undefined;
+  /** `'text'` oder `'table'`; fehlt auf Punkten, die vor #3122 geschrieben wurden. */
+  chunk_type?: string | undefined;
   created_at?: string | undefined;
   title?: string | undefined;
   filename?: string | undefined;
@@ -447,35 +515,6 @@ export interface QdrantDocument {
   id: string | number;
   payload: QdrantResultPayload;
   vector?: number[] | null | undefined;
-}
-
-// ============ Hybrid Search Result Types ============
-
-/**
- * Hybrid search result with method tracking
- */
-export interface HybridSearchResult {
-  results: Array<
-    QdrantSearchResult & {
-      searchMethod?: string | undefined;
-      originalVectorScore?: number | null | undefined;
-      originalTextScore?: number | null | undefined;
-    }
-  >;
-  metadata?: {
-    hybridMethod?: string | undefined;
-    [key: string]: unknown;
-  };
-}
-
-// ============ Service State Types ============
-
-/**
- * Internal service initialization state
- */
-export interface ServiceState {
-  initialized: boolean;
-  qdrantAvailable: boolean;
 }
 
 // ============ Re-export commonly used BaseSearchService types ============

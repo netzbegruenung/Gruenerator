@@ -31,14 +31,8 @@ export type FormattedBlock =
     }
   | { kind: 'code'; text: string; lang: string | null }
   | { kind: 'table'; header: FormattedSegment[][]; rows: FormattedSegment[][][] }
-  | { kind: 'divider' };
-
-export interface ParsedElement {
-  content: string;
-  isHeader: boolean;
-  headerLevel: number | null;
-  tag: string;
-}
+  | { kind: 'divider' }
+  | { kind: 'image'; src: string; alt: string };
 
 export interface CitationSegment {
   text: string;

@@ -67,21 +67,25 @@ export const GROUPS: CapabilityGroup[] = [
     intro:
       'Praktische Auskünfte rund um Termine und Reisen. Dahinter stecken externe Dienste, die pro Umgebung eingerichtet werden — ist einer davon gerade nicht angebunden, beantwortet der Grünerator die Frage über die normale Websuche, bei Zugverbindungen dann allerdings ohne Live-Daten.',
   },
-  {
-    id: 'verbunden',
-    title: 'Verbundene Dienste',
-    intro: 'Was du fragen kannst, wenn du eigene Dienste mit dem Grünerator verbunden hast.',
-  },
 ];
 
 /**
  * Intents that exist in code but are never something a user "asks for": routing
  * dispositions of the classifier. Listed here so the drift check stays complete
  * without inventing example questions for them.
+ *
+ * A RETIRED intent does not belong here, even to note that it retired. The
+ * drift audit reads this object as "documented" and the manifest drops retired
+ * intents that kept no mention, so an entry here would report itself as
+ * "dokumentiert, aber im Code nicht mehr vorhanden" on every run, forever. The
+ * five managed connectors set the precedent: they simply left the article. Where
+ * a retired capability still EXISTS under another name, say so in the surviving
+ * intent's line — `produktion` carries the social posts and press releases that
+ * `social_post` and `pressemitteilung_examples` used to.
  */
 export const INTERNAL_INTENTS: Record<string, string> = {
   produktion:
-    'Schreiben, dessen Inhalt du selbst mitlieferst: eingefügter Text, Stichpunkte, ein Anhang — oder das Überarbeiten von vorhandenem Text.',
+    'Schreiben, dessen Inhalt du selbst mitlieferst: eingefügter Text, Stichpunkte, ein Anhang — oder das Überarbeiten von vorhandenem Text. Hier entstehen auch Social-Media-Beiträge und Pressemitteilungen: sie werden nach dem passenden Rezept („Instagram", „Facebook", „X/Twitter", „LinkedIn", „Presse") geschrieben und stehen als normale Antwort im Verlauf.',
   direct:
     'Historischer Standardfall, wird seit 07/2026 nicht mehr neu vergeben. Alte Chats zeigen ihn weiterhin.',
   greeting:
@@ -204,6 +208,17 @@ export const EXAMPLES: CapabilityExample[] = [
     ],
   },
   {
+    intent: 'abgeordnetenhaus',
+    group: 'politik',
+    label: 'Abgeordnetenhaus Berlin',
+    mentionable: 'abgeordnetenhaus',
+    questions: [
+      'Wie viele Anträge haben die Grünen im Abgeordnetenhaus 2026 gestellt?',
+      'Was hat der Senat auf Anfragen zur Elsenbrücke geantwortet?',
+      'Welche Gesetzentwürfe hat der Senat seit September eingebracht?',
+    ],
+  },
+  {
     intent: 'abgeordnetenwatch',
     group: 'politik',
     label: 'Abgeordnetenwatch',
@@ -211,6 +226,16 @@ export const EXAMPLES: CapabilityExample[] = [
     questions: [
       'Wie hat die Union beim Lieferkettengesetz abgestimmt?',
       'Welche Nebentätigkeiten hat diese Abgeordnete gemeldet?',
+    ],
+  },
+  {
+    intent: 'antragsgruen',
+    group: 'politik',
+    label: 'Antragsgrün NRW',
+    mentionable: 'antragsgruen',
+    questions: [
+      'Welche Anträge zur Verkehrswende gab es auf dem letzten Landesparteitag in NRW?',
+      'Was hat der NRW-Parteitag zum Kohleausstieg beschlossen?',
     ],
   },
   {
@@ -251,20 +276,10 @@ export const EXAMPLES: CapabilityExample[] = [
     group: 'erstellen',
     label: 'Sharepic',
     mentionable: 'sharepic',
-    hint: 'Aus einer Kernaussage wird eine fertige Grafik im grünen Design. Nur in der Web-Version.',
+    hint: 'Aus einer Kernaussage wird im Chat eine Grafik im grünen Design. Im Browser kannst du auch `@sharepic` auswählen.',
     questions: [
       'Mach ein Sharepic mit der Aussage „Wärmepumpe statt Gasheizung".',
       'Erstelle ein Sharepic zum Ausbau der Kinderbetreuung.',
-    ],
-  },
-  {
-    intent: 'social_post',
-    group: 'erstellen',
-    label: 'Post mit passendem Sharepic',
-    hint: 'Text und Grafik in einem Schritt — der Grünerator schreibt den Beitrag und gestaltet das passende Bild dazu.',
-    questions: [
-      'Schreib einen Instagram-Post mit Sharepic zur Verkehrswende.',
-      'Mach mir einen Beitrag samt Grafik zum Tag der Artenvielfalt.',
     ],
   },
   {
@@ -310,6 +325,17 @@ export const EXAMPLES: CapabilityExample[] = [
     ],
   },
   {
+    intent: 'create_explainable',
+    group: 'erstellen',
+    label: 'Explainable',
+    mentionable: 'explainable-erstellen',
+    hint: 'Ein Thema einfach erklärt, mit Erklärbildern. Startet über die Erwähnung `@explainable-erstellen`.',
+    questions: [
+      '@explainable-erstellen Wie funktioniert eine Wärmepumpe?',
+      '@explainable-erstellen Erklär das Klimageld so, dass es jede*r versteht.',
+    ],
+  },
+  {
     intent: 'chart',
     group: 'erstellen',
     label: 'Diagramm',
@@ -333,7 +359,10 @@ export const EXAMPLES: CapabilityExample[] = [
     intent: 'create_recurring_task',
     group: 'erstellen',
     label: 'Wiederkehrende Aufgabe',
-    hint: 'Ein Auftrag, den der Grünerator regelmäßig von selbst ausführt.',
+    // Seit die Fähigkeit `@wiederkehrend` trägt, ziehen Titel, Beschreibung und
+    // Mention aus der Registry — der `hint` war die Krücke für genau deren
+    // Fehlen.
+    mentionable: 'create_recurring_task',
     questions: [
       'Schick mir jeden Montag eine Zusammenfassung der Nachrichten zur Klimapolitik.',
       'Erinnere mich monatlich daran, die Umfragewerte zu prüfen.',
@@ -372,6 +401,13 @@ export const EXAMPLES: CapabilityExample[] = [
     ],
   },
   {
+    intent: 'edit_sheet',
+    group: 'bearbeiten',
+    label: 'Eine erstellte Tabelle ändern',
+    hint: 'Direkt nach dem Erstellen weiterschreiben — der Grünerator merkt sich die zuletzt erstellte Tabelle.',
+    questions: ['Mach die erste Zeile fett.', 'Ergänze eine Summenzeile am Ende der Tabelle.'],
+  },
+  {
     intent: 'edit_current_doc',
     group: 'bearbeiten',
     label: 'Das offene Dokument ändern',
@@ -407,18 +443,6 @@ export const EXAMPLES: CapabilityExample[] = [
     questions: [
       'Teil das Dokument mit meiner Kreisverbands-Gruppe.',
       'Gib @Wahlprogramm-Entwurf für die Vorstandsgruppe frei.',
-    ],
-  },
-
-  // ---------------------------------------------------------------- Verbunden
-  {
-    intent: 'mcp',
-    group: 'verbunden',
-    label: 'Eigene verbundene Dienste',
-    hint: 'Hast du unter Integrationen einen Dienst verbunden, kannst du ihn im Chat ansprechen.',
-    questions: [
-      '@tally Wie viele Antworten hat mein Formular bisher?',
-      'Leg in meinem Aufgabenwerkzeug eine Aufgabe für die Vorstandssitzung an.',
     ],
   },
 ];

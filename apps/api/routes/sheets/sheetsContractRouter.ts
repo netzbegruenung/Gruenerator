@@ -3,15 +3,15 @@
  *
  * Sheets are collaborative_documents rows (subtype 'sheets'); CRUD, sharing
  * and permissions run through the polymorphic /api/docs/* endpoints. Sheet
- * EDITING is tool-based (the agentic loop's edit_document tool → sheetAiService
- * → `editor_operations` SSE) — this router only owns the direct generator.
+ * EDITING is tool-based (chat plans ops via sheetAiService and queues them on
+ * the doc) — this router owns content reads, AI ops and the editor's claim.
  */
 
 import { sheetsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { claimSheetOps } from '../../services/sheets/sheetOpsQueueService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
-import { getAIWorkerPool } from '../../utils/getAIWorkerPool.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 import { checkDocumentWriteAccess } from '../docs/documentAccess.js';
@@ -89,44 +89,26 @@ export const sheetsContractRouter = s.router(sheetsContract, {
     }
   },
 
-  generate: async (args) => {
+  claimPendingOps: async (args) => {
     try {
+      const { id } = args.params;
       const userId = getAuthedUser(args.req).id;
-      const description = args.body.description.trim();
-      if (description.length < 3) {
-        return {
-          status: 400 as const,
-          body: { error: 'Description is required (min 3 characters)' },
-        };
+      if (!(await checkDocumentWriteAccess(id, userId))) {
+        return { status: 403 as const, body: { error: 'No write access to this sheet' } };
       }
-
-      const { SHEET_GENERATION_PROMPT, parseSheetStructure, createSheetDocument } =
-        await import('../../services/sheets/SheetGenerationService.js');
-
-      const genResult = await getAIWorkerPool(args.req).processRequest(
-        {
-          type: 'doc_generation',
-          systemPrompt: SHEET_GENERATION_PROMPT,
-          messages: [{ role: 'user', content: description }],
-          options: { temperature: 0.4 },
+      const batches = await claimSheetOps(id);
+      return {
+        status: 200 as const,
+        body: {
+          batches: batches.map((b) => ({ id: b.id, operations: b.operations, summary: b.summary })),
         },
-        args.req
-      );
-
-      const structure =
-        genResult.success && genResult.content ? parseSheetStructure(genResult.content) : null;
-      if (!structure) {
-        return { status: 500 as const, body: { error: 'Failed to generate sheet' } };
-      }
-
-      const sheet = await createSheetDocument(structure, userId);
-      return { status: 201 as const, body: { id: sheet.id, title: sheet.title } };
+      };
     } catch (error) {
-      log.error('[Sheets Contract] Error generating sheet:', error);
+      log.error('[Sheets Contract] Error claiming pending sheet ops:', error);
       return {
         status: 500 as const,
         body: {
-          error: 'Failed to generate sheet',
+          error: 'Failed to claim pending sheet operations',
           details: error instanceof Error ? error.message : String(error),
         },
       };

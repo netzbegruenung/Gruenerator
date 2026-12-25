@@ -1,9 +1,7 @@
 // Types
 export type {
-  WolkeScope,
   ShareLink,
   WolkeFileItem,
-  SyncStatus,
   ConnectionTestResult,
   ConnectionErrorCode,
   ShareLinkValidationResult,
@@ -17,17 +15,20 @@ export {
   fetchShareLinks,
   addShareLink,
   deleteShareLink,
+  restoreShareLink,
+  renewShareLink,
+  renameShareLink,
   testConnection,
-  uploadToWolke,
+  updateShareLinkPassword,
+  setShareLinkMcpEnabled,
+  setShareLinkWriteEnabled,
   browseFolder,
-  fetchSyncStatuses,
-  syncFolder,
-  setAutoSync,
   fetchSharedWithMe,
   fetchLinkGroupShares,
   shareLinkWithGroup,
   unshareLinkFromGroup,
 } from './api/wolkeApiClient';
+export type { ConnectionTestTarget } from './api/wolkeApiClient';
 
 // Validation & utilities
 export {
@@ -37,37 +38,26 @@ export {
   generateDisplayUrl,
 } from './lib/validation';
 export { getFileIcon, buildNextcloudFileUrl, sortFoldersFirst } from './lib/fileUtils';
+export { CONNECTION_ERROR_MESSAGES, connectionErrorMessage } from './lib/connectionErrors';
 
 // React Query hooks
 export {
   wolkeKeys,
   useShareLinks,
-  useSyncStatuses,
-  useWolkeFiles,
   useWolkeBrowse,
   useAddShareLink,
+  useShareLinkStatus,
+  useShareLinkCheck,
   useDeleteShareLink,
+  useRestoreShareLink,
+  useRenewShareLink,
+  useRenameShareLink,
   useTestConnection,
-  useUploadToWolke,
-  useSyncFolder,
-  useSetAutoSync,
+  useUpdateShareLinkPassword,
+  useSetShareLinkMcpEnabled,
+  useSetShareLinkWriteEnabled,
   useSharedWithMeLinks,
   useLinkGroupShares,
   useShareLinkWithGroup,
   useUnshareLinkFromGroup,
 } from './hooks/useWolke';
-
-// Zustand store
-export { default as useWolkePreferencesStore } from './stores/wolkePreferencesStore';
-export type {
-  WolkeFavouriteFolder,
-  WolkeAutoBackupConfig,
-  WolkeTransferFolderConfig,
-  BackupInterval,
-} from './stores/wolkePreferencesStore';
-
-// UI Components
-export { default as WolkeFolderBrowser } from './components/WolkeFolderBrowser';
-export { default as WolkeTreeBrowser } from './components/WolkeTreeBrowser';
-export { default as FolderStarButton } from './components/FolderStarButton';
-export { WolkeSaveModal } from './components/WolkeSaveModal';

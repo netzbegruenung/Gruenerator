@@ -6,32 +6,159 @@
  * and large document vectorization.
  */
 
+import { lastUserText } from '../../../agents/langgraph/ChatGraph/nodes/classifierHeuristics.js';
 import { truncateDocument } from '../../../agents/langgraph/ChatGraph/nodes/respondNode.js';
+import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { loadCanvasAsContext } from '../../../services/canvas/canvasContext.js';
+import {
+  CanvasDocumentNewerReadError,
+  CanvasLiveStateUnavailableError,
+} from '../../../services/canvas/canvasWriteErrors.js';
+import {
+  formatPresentationAsContext,
+  loadPresentationState,
+} from '../../../services/presentations/PresentationGenerationService.js';
 import { createLogger } from '../../../utils/logger.js';
 
+import { isPastedTextAttachment, materialSectionHeading } from './attachmentProcessingService.js';
 import { fetchDocumentContext, fetchTextContext } from './documentContextService.js';
+import { appendTurnMaterial, replaceFileItems, setTurnMaterial } from './materialItems.js';
 import { sendChatWarning } from './sseHelpers.js';
+import { resolveWholeDocumentTurn } from './wholeDocument.js';
 
-import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
-import type { SSEWriter } from './sseHelpers.js';
 import type {
   ChatGraphState,
   ProcessedAttachment,
+  TurnMaterialItem,
 } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { ProcessedAttachmentMeta } from './attachmentProcessingService.js';
+import type { SSEWriter } from './sseHelpers.js';
 
 const log = createLogger('ChatGraphController');
+
+/**
+ * The collaborative documents behind @doc mentions that this user may read —
+ * the one access gate for doc-mention content and for the chips a reload
+ * restores. `content` is only the store hook's preview; see enrichContext.
+ * Boards and sheets are their own mention kinds; presentations are read here,
+ * because the @doc picker offers them (#4895).
+ */
+export async function readMentionedDocs(
+  ids: readonly string[],
+  userId: string
+): Promise<
+  Array<{ id: string; title: string; content: string | null; document_subtype: string | null }>
+> {
+  return getPostgresInstance().query(
+    `SELECT id, title, content, document_subtype FROM collaborative_documents
+     WHERE id = ANY($1::uuid[]) AND is_deleted = false AND document_subtype NOT IN ('boards', 'sheets', 'video')
+     AND (created_by = $2::uuid OR permissions ? $2::text OR is_public = true
+          OR id IN (SELECT gcs.content_id::uuid FROM group_content_shares gcs
+                    INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id = $2::uuid AND gm.is_active = TRUE
+                    INNER JOIN groups lg ON lg.id = gm.group_id AND lg.deleted_at IS NULL
+                    WHERE gcs.content_type = 'collaborative_documents'))`,
+    [ids, userId]
+  );
+}
+
+type MentionedDoc = Awaited<ReturnType<typeof readMentionedDocs>>[number];
+
+/** One referenced collaborative document as a titled text block, cut to `perDocBudget`. */
+async function docContextPart(
+  d: MentionedDoc,
+  userId: string,
+  perDocBudget: number,
+  mentionQuery: string
+): Promise<string | null> {
+  const { getDocumentHtml } = await import('../../../services/docs/docContentService.js');
+  // A deck has no BlockNote HTML; its slides come from its own reader.
+  if (d.document_subtype === 'presentations') {
+    const loaded = await loadPresentationState(d.id, userId);
+    const slidesText = loaded ? formatPresentationAsContext(loaded).trim() : '';
+    if (!slidesText) return null;
+    const truncated = truncateDocument(slidesText, perDocBudget, mentionQuery);
+    log.info(
+      `[ChatGraph] Presentation context loaded: "${d.title}" (${slidesText.length} → ${truncated.length} chars)`
+    );
+    return `### ${d.title}\n\n${truncated}`;
+  }
+  if (d.document_subtype === 'canvas') {
+    let canvasText: string;
+    try {
+      canvasText = ((await loadCanvasAsContext(d.id, userId)) ?? '').trim();
+    } catch (err) {
+      // Without this the whole context build fails. The model gets the reason as the
+      // content instead of a silent gap, so it does not answer about a partial canvas.
+      if (
+        err instanceof CanvasDocumentNewerReadError ||
+        err instanceof CanvasLiveStateUnavailableError
+      ) {
+        log.warn(`[ChatGraph] Canvas ${d.id} not readable: ${err.message}`);
+        return `### ${d.title}\n\n(${err.message})`;
+      }
+      throw err;
+    }
+    if (!canvasText) return null;
+    const truncated = truncateDocument(canvasText, perDocBudget, mentionQuery);
+    log.info(
+      `[ChatGraph] Canvas context loaded: "${d.title}" (${canvasText.length} → ${truncated.length} chars)`
+    );
+    return `### ${d.title}\n\n${truncated}`;
+  }
+  // The SQL above is the access gate; the CONTENT comes from Yjs.
+  // `content` is a 2000-char preview the Hocuspocus store hook
+  // derives — reading it as the document silently truncated every
+  // doc the editor had ever touched, and a modify_doc turn then
+  // rewrote the whole document from that stump. It stays as the
+  // fallback for the one case it is complete: a document created
+  // server-side and never opened.
+  const fromYjs = await getDocumentHtml(d.id).catch((err: unknown) => {
+    log.warn(`[ChatGraph] Yjs read for doc ${d.id} failed: ${String(err)}`);
+    return null;
+  });
+  const raw = fromYjs?.html?.trim() ? fromYjs.html : (d.content ?? '');
+  if (!raw.trim()) return null;
+
+  let plainText = raw;
+  let prevText: string;
+  do {
+    prevText = plainText;
+    plainText = plainText.replace(/<[^>]+>/g, '');
+  } while (plainText !== prevText);
+  plainText = plainText
+    .replace(/&[a-zA-Z]+;/g, ' ')
+    .replace(/&#x?[0-9a-fA-F]+;/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!plainText) return null;
+
+  const truncated = truncateDocument(plainText, perDocBudget, mentionQuery);
+  const origin = fromYjs?.html?.trim() ? `yjs${fromYjs.live ? '/live' : ''}` : 'preview';
+  if (truncated.length < plainText.length) {
+    log.info(
+      `[ChatGraph] Doc context truncated: "${d.title}" (${plainText.length} → ${truncated.length} chars, budget: ${perDocBudget}, ${origin})`
+    );
+  } else {
+    log.info(`[ChatGraph] Doc context loaded: "${d.title}" (${plainText.length} chars, ${origin})`);
+  }
+  return `### ${d.title}\n\n${truncated}`;
+}
 
 export async function enrichContext(opts: {
   initialState: ChatGraphState;
   userId: string;
   rawDocumentIds?: string[];
   rawTextIds?: string[];
+  /** Saved texts picked in earlier turns of the thread (#4861). */
+  carriedTextIds?: string[];
   rawBoardIds?: string[];
   rawSheetIds?: string[];
   rawDocMentionIds?: string[];
   docAttachments: ProcessedAttachment[];
   processedMeta: ProcessedAttachmentMeta[];
   contextWindowTokens: number;
+  /** Documents picked via @dokumentchat in THIS turn (not the carried ones). */
+  turnPicksDocumentChat?: boolean;
   sse: SSEWriter;
 }): Promise<void> {
   const {
@@ -39,12 +166,14 @@ export async function enrichContext(opts: {
     userId,
     rawDocumentIds,
     rawTextIds,
+    carriedTextIds,
     rawBoardIds,
     rawSheetIds,
     rawDocMentionIds,
     docAttachments,
     processedMeta,
     contextWindowTokens,
+    turnPicksDocumentChat,
     sse,
   } = opts;
 
@@ -57,12 +186,15 @@ export async function enrichContext(opts: {
     try {
       const docResult = await fetchDocumentContext(userId, rawDocumentIds);
       if (docResult.text) {
-        initialState.attachmentContext = initialState.attachmentContext
-          ? `${initialState.attachmentContext}\n\n---\n\n## REFERENZIERTE DOKUMENTE\n\n${docResult.text}`
-          : `## REFERENZIERTE DOKUMENTE\n\n${docResult.text}`;
-      } else if (docResult.documents.length > 0) {
-        initialState.documentIds = docResult.documents.map((d) => d.id);
+        appendTurnMaterial(initialState, {
+          kind: 'reference',
+          heading: 'REFERENZIERTE DOKUMENTE',
+          text: docResult.text,
+        });
       }
+      // Too large to inline: the scoped search keeps `initialState.documentIds`
+      // as authorized in buildStreamContext. Narrowing it to the owned subset
+      // here would drop the shared-notebook documents that passed that check.
     } catch (err) {
       log.warn(
         `[ChatGraph] Document context retrieval failed: ${err instanceof Error ? err.message : String(err)}`
@@ -76,9 +208,11 @@ export async function enrichContext(opts: {
     try {
       const textResult = await fetchTextContext(userId, rawTextIds);
       if (textResult.text) {
-        initialState.attachmentContext = initialState.attachmentContext
-          ? `${initialState.attachmentContext}\n\n---\n\n## REFERENZIERTE TEXTE\n\n${textResult.text}`
-          : `## REFERENZIERTE TEXTE\n\n${textResult.text}`;
+        appendTurnMaterial(initialState, {
+          kind: 'reference',
+          heading: 'REFERENZIERTE TEXTE',
+          text: textResult.text,
+        });
         log.info(
           `[ChatGraph] Text context injected: ${textResult.totalChars} chars from ${textResult.count} text(s)`
         );
@@ -171,19 +305,7 @@ export async function enrichContext(opts: {
       `[ChatGraph] Resolving ${rawDocMentionIds.length} doc mention(s): ${rawDocMentionIds.join(', ')} for user ${userId}`
     );
     try {
-      const { getPostgresInstance } =
-        await import('../../../database/services/PostgresService/PostgresService.js');
-      const dbInst = getPostgresInstance();
-
-      const docResults = await dbInst.query(
-        `SELECT id, title, content FROM collaborative_documents
-         WHERE id = ANY($1::uuid[]) AND is_deleted = false AND document_subtype NOT IN ('boards', 'sheets', 'presentations')
-         AND (created_by = $2::uuid OR permissions ? $2::text OR is_public = true
-              OR id IN (SELECT gcs.content_id::uuid FROM group_content_shares gcs
-                        INNER JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id = $2::uuid AND gm.is_active = TRUE
-                        WHERE gcs.content_type = 'collaborative_documents'))`,
-        [rawDocMentionIds, userId]
-      );
+      const docResults = await readMentionedDocs(rawDocMentionIds, userId);
 
       log.info(
         `[ChatGraph] Doc-mention SQL returned ${docResults.length} row(s) for ${rawDocMentionIds.length} requested ID(s)`
@@ -192,32 +314,15 @@ export async function enrichContext(opts: {
       if (docResults.length > 0) {
         // Per-doc budget scales with context window: 8K for 128K models, 2K for 16K models
         const perDocBudget = Math.max(2000, Math.min(8000, Math.floor(contextWindowTokens * 0.25)));
+        // Ein @doc-Mention läuft an der Suche vorbei — was vom Dokument beim
+        // Modell ankommt, entscheidet allein dieser Schnitt. Ohne Frage bleibt
+        // es beim Kopf-und-Schluss.
+        const mentionQuery = lastUserText(initialState);
         const docParts = (
-          docResults as Array<{ id: string; title: string; content: string | null }>
-        )
-          .filter((d) => d.content)
-          .map((d) => {
-            let plainText = d.content || '';
-            let prevText: string;
-            do {
-              prevText = plainText;
-              plainText = plainText.replace(/<[^>]+>/g, '');
-            } while (plainText !== prevText);
-            plainText = plainText
-              .replace(/&[a-zA-Z]+;/g, ' ')
-              .replace(/&#x?[0-9a-fA-F]+;/g, ' ')
-              .replace(/\s+/g, ' ')
-              .trim();
-            const truncated = truncateDocument(plainText, perDocBudget);
-            if (truncated.length < plainText.length) {
-              log.info(
-                `[ChatGraph] Doc context truncated: "${d.title}" (${plainText.length} → ${truncated.length} chars, budget: ${perDocBudget})`
-              );
-            } else {
-              log.info(`[ChatGraph] Doc context loaded: "${d.title}" (${plainText.length} chars)`);
-            }
-            return `### ${d.title}\n\n${truncated}`;
-          });
+          await Promise.all(
+            docResults.map((d) => docContextPart(d, userId, perDocBudget, mentionQuery))
+          )
+        ).filter((part): part is string => part !== null);
 
         if (docParts.length > 0) {
           initialState.documentMentionContext = docParts.join('\n\n---\n\n');
@@ -242,12 +347,73 @@ export async function enrichContext(opts: {
     }
   }
 
-  // Index large document attachments via vector pipeline
-  const SMALL_DOC_VECTORIZATION_THRESHOLD = 4000;
+  // Saved texts carried from earlier turns join the referenced documents, not
+  // `attachmentContext`: an attachment makes the classifier treat the turn as
+  // work on it (`produktion`), and a text picked three turns ago must not claim
+  // every later turn (#4861).
+  if (carriedTextIds?.length) {
+    try {
+      const textResult = await fetchTextContext(userId, carriedTextIds);
+      if (textResult.text) {
+        initialState.documentMentionContext = initialState.documentMentionContext
+          ? `${initialState.documentMentionContext}\n\n---\n\n${textResult.text}`
+          : textResult.text;
+      }
+    } catch (err) {
+      log.warn(
+        `[ChatGraph] Carried text context retrieval failed: ${err instanceof Error ? err.message : String(err)}`
+      );
+    }
+  }
+
+  // Index large document attachments via vector pipeline.
+  //
+  // The threshold is a LOAD-BEARING routing decision, not a tuning knob: below
+  // it the extracted text stays inline in `attachmentContext` (reaches every
+  // executor via buildSystemMessage), above it the text is vectorized and
+  // attachmentContext is NULLED — from that point only an executor that
+  // actually consumes `documentChatIds` can see the content. searchNode does
+  // (document-chat search); the AGENTIC LOOP does not reference documentChatIds
+  // at all. Live 12.08.2026: a 5.8k-char pasted text was vectorized, the
+  // classifier forced search intent, the loop executed the turn with steps=0 /
+  // sources=0, and the model truthfully answered "Du hast mir noch keinen Text
+  // geschickt".
+  //
+  // 12k chars ≈ 3k tokens — comfortably inside the 20k-char attachment budget
+  // FLOOR (ATTACHMENT_LIMITS.TOTAL_BUDGET_CHARS; window-derived above it), so
+  // typical pastes and small uploads take the inline path that works in every
+  // executor.
+  //
+  // Die Loop-Lücke ist seit dem 24.08.2026 zu: `seedAttachedDocuments` ruft die
+  // Anhänge vor dem ersten Zug des Planers ab, `dokumente_lesen` lässt ihn
+  // nachfassen (beides über `agenticLoop/attachedDocuments.ts`). Oberhalb der
+  // Schwelle ist der Text damit kein verlorener Text mehr, sondern ein
+  // abgerufener — die Zahl entscheidet über Kosten, nicht über Verfügbarkeit.
+  //
+  // Was BLEIBT: sie ist geraten und niemand erfährt davon. Die Nachbarn machen
+  // es anders — LobeHub injiziert Chat-Anhänge immer vollständig (gar keine
+  // Schwelle), Open WebUI stellt der Person einen Schalter je Datei daneben
+  // („Using Entire Document" vs. „Using Focused Retrieval"). Ein solcher
+  // Schalter wäre die ehrlichere Antwort als diese Konstante; er braucht UI im
+  // Composer, ein Feld im Contract und eine eigene Budget-Grenze.
+  const SMALL_DOC_VECTORIZATION_THRESHOLD = 12_000;
+
+  // Every attachment claims ITS OWN meta row. A lookup by name alone hands the
+  // first row to every attachment of that name — and the composer names every
+  // large paste „Eingefügter Text.txt", so a second paste was indexed under the
+  // first one's text (its own content never reached the model).
+  const metaOf = new Map<ProcessedAttachment, ProcessedAttachmentMeta>();
+  const claimed = new Set<ProcessedAttachmentMeta>();
+  for (const att of docAttachments) {
+    const meta = processedMeta.find((m) => m.name === att.name && !m.isImage && !claimed.has(m));
+    if (meta) {
+      claimed.add(meta);
+      metaOf.set(att, meta);
+    }
+  }
 
   const largeDocAttachments = docAttachments.filter((att) => {
-    const meta = processedMeta.find((m) => m.name === att.name && !m.isImage);
-    const textLength = meta?.extractedText?.length ?? 0;
+    const textLength = metaOf.get(att)?.extractedText?.length ?? 0;
     return textLength >= SMALL_DOC_VECTORIZATION_THRESHOLD;
   });
 
@@ -266,6 +432,7 @@ export async function enrichContext(opts: {
       for (const att of largeDocAttachments) {
         try {
           const buffer = Buffer.from(att.data, 'base64');
+          const attMeta = metaOf.get(att);
           const result = await processFileUpload(
             pgService,
             qdrantService,
@@ -277,10 +444,30 @@ export async function enrichContext(opts: {
               size: buffer.length,
             },
             att.name,
-            'documentchat'
+            'documentchat',
+            // Der Text von oben, nicht noch einmal extrahiert. Sonst laufen zwei
+            // Ketten über dieselbe Datei und die Zitate stehen auf einer anderen
+            // Fassung als der, die das Modell als Anhang liest.
+            attMeta?.extractedText,
+            attMeta?.pageCount ?? null
           );
 
           initialState.documentChatIds.push(result.id);
+          // Der Dateiname überlebt `processedMeta` nicht — die Karte auf dem
+          // Zustand ist der einzige Weg, auf dem er den Turn übersteht. Ohne sie
+          // heisst der gerade hochgeladene Anhang in Quellen und Werkzeugen
+          // „Dokument 1" (buildDocumentSources, fallbackLabel).
+          initialState.documentChatLabels = {
+            ...(initialState.documentChatLabels ?? {}),
+            [result.id]: att.name,
+          };
+          // Hand the id to the persistence step that runs AFTER the answer.
+          // Without it, `saveThreadAttachmentsFromMeta` embeds the very same
+          // bytes a second time under a second id — measured 13.08.2026: one
+          // 57.215-char .docx produced two "Stored 59 vectors" lines per turn,
+          // eight document ids over four turns, and `documentChatIds` grew by
+          // two per turn because `getThreadAttachments` handed every copy back.
+          if (attMeta) attMeta.documentId = result.id;
           sse.send('document_indexed', {
             documentId: result.id,
             title: result.title,
@@ -301,28 +488,74 @@ export async function enrichContext(opts: {
     }
   }
 
+  // Braucht der Turn das GANZE Material (eine Zusammenfassung)? Nach der
+  // Vektorisierung entschieden, damit die Ids der gerade indizierten Anhänge
+  // feststehen; vor dem Leeren, weil davon abhängt, ob ihr Text im Prompt
+  // bleibt. Begründung in wholeDocument.ts.
+  const wholeDocument = resolveWholeDocumentTurn({
+    userText: lastUserText(initialState),
+    turnDocs: docAttachments.flatMap((att) => {
+      const meta = metaOf.get(att);
+      return meta?.extractedText
+        ? [
+            {
+              name: meta.name,
+              text: meta.extractedText,
+              documentId: meta.documentId ?? null,
+              pasted: isPastedTextAttachment(att.name, att.type),
+            },
+          ]
+        : [];
+    }),
+    threadAttachments: initialState.threadAttachments ?? [],
+    turnReferencesOtherMaterial:
+      (rawDocumentIds?.length ?? 0) > 0 ||
+      (rawTextIds?.length ?? 0) > 0 ||
+      (rawDocMentionIds?.length ?? 0) > 0 ||
+      (initialState.notebookSources?.length ?? 0) > 0 ||
+      turnPicksDocumentChat === true,
+    contextWindowTokens,
+  });
+  initialState.wholeDocument = wholeDocument;
+  if (wholeDocument) {
+    log.info(
+      `[ChatGraph] Whole-document turn: ${wholeDocument.docs.length} doc(s) from ${wholeDocument.origin}, ${wholeDocument.chars}/${wholeDocument.budgetChars} chars — ${wholeDocument.fits ? 'full text in prompt' : 'too large, map-reduce'}`
+    );
+  }
+  const keepWholeTurnText = wholeDocument?.origin === 'turn' && wholeDocument.fits;
+
   // Clear raw attachment text for vectorized docs only.
-  // Small docs (<4K chars) keep their inline attachmentContext.
+  // Docs below SMALL_DOC_VECTORIZATION_THRESHOLD keep their inline
+  // attachmentContext — see the threshold's own comment for why that matters.
   // Gated on docAttachments.length: documentChatIds can arrive without any
   // file attachments (pre-supplied references), in which case attachmentContext
   // is the live inline content and must be preserved.
+  //
+  // Eine Ganzdokument-Aufgabe behält den Text auch großer Anhänge: indiziert
+  // sind sie trotzdem, für die Fragen der Folgeturns.
   if (
+    !keepWholeTurnText &&
     docAttachments.length > 0 &&
     initialState.documentChatIds &&
     initialState.documentChatIds.length > 0
   ) {
-    if (largeDocAttachments.length === docAttachments.length) {
-      initialState.attachmentContext = null;
-    } else {
-      const smallDocNames = new Set(
-        docAttachments.filter((att) => !largeDocAttachments.includes(att)).map((att) => att.name)
-      );
-      const smallDocTexts = processedMeta
-        .filter((m) => !m.isImage && m.extractedText && smallDocNames.has(m.name))
-        .map((m) => `### ${m.name}\n\n${m.extractedText}`);
-      initialState.attachmentContext =
-        smallDocTexts.length > 0 ? smallDocTexts.join('\n\n---\n\n') : null;
-    }
+    // Nur die Datei-Einträge werden ersetzt: Referenzen und Client-Kontext
+    // desselben Turns bleiben stehen. Der Neuaufbau setzte früher den ganzen
+    // Text aus den kleinen Dateien neu zusammen und verlor sie still.
+    const smallFileItems = docAttachments
+      .filter((att) => !largeDocAttachments.includes(att))
+      .map((att) => metaOf.get(att))
+      .filter((m): m is ProcessedAttachmentMeta => !!m && !!m.extractedText)
+      // Label distinguishes this inline full-text path from the vectorized
+      // (RAG-chunked) sibling files in the same turn — see
+      // SMALL_DOC_VECTORIZATION_THRESHOLD above.
+      .map((m): TurnMaterialItem => ({
+        kind: isPastedTextAttachment(m.name, m.mimeType) ? 'paste' : 'upload',
+        name: m.name,
+        heading: materialSectionHeading(m.name, m.mimeType),
+        text: m.extractedText!,
+      }));
+    setTurnMaterial(initialState, replaceFileItems(initialState.turnMaterial, smallFileItems));
     log.info(
       `[ChatGraph] Attachment routing: ${largeDocAttachments.length} vectorized (RAG), ${docAttachments.length - largeDocAttachments.length} inline`
     );

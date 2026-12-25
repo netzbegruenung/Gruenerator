@@ -2,15 +2,17 @@
  * Zitat-AT Layout (Österreich / de-AT)
  *
  * Eigene Geometrie statt der deutschen ZITAT_CONFIG. Die CI 2026 setzt das
- * Zitat mittig statt linksbündig, das Anführungszeichen gelb und mittig über
- * den Text, das Logo rechts oben — und sie ankert den Block nicht am unteren
- * Rand, sondern zentriert ihn als Gruppe im unteren Bilddrittel.
+ * Zitat mittig statt linksbündig, das weiße Anführungszeichen mittig über den
+ * Text, kein Logo (CI 2026 S. 77, Gewessler-Posts) — und sie ankert den Block
+ * nicht am unteren Rand, sondern zentriert ihn als Gruppe im unteren
+ * Bilddrittel.
  *
- * Spiegelbild von apps/api/routes/sharepic/sharepic_canvas/at/zitat_at_canvas.ts.
+ * Übernommen vom inzwischen entfernten serverseitigen Zitat-AT-Renderer.
  */
 
-import { SYSTEM_ASSETS } from './canvasAssets';
-import { wrapTextAccurate } from './textUtils';
+import { wrapTextAccurate } from '@ggraphic/editor/text';
+
+import { SYSTEM_ASSETS } from '../brand/grueneAssets';
 
 export const ZITAT_AT_CONFIG = {
   canvas: { width: 1080, height: 1350 },
@@ -23,7 +25,7 @@ export const ZITAT_AT_CONFIG = {
    */
   groupCenterRatio: 0.48,
   quotationMark: {
-    src: SYSTEM_ASSETS.quote.gelb.src,
+    src: SYSTEM_ASSETS.quote.white.src,
     /** markSize = fontSize * sizeRatio */
     sizeRatio: 1.15,
     gapToText: 22,
@@ -40,15 +42,15 @@ export const ZITAT_AT_CONFIG = {
     /** Abstand über dem Namen = fontSize * gapFromQuoteRatio */
     gapFromQuoteRatio: 0.75,
   },
-  logo: {
-    width: 150,
-    /** Höhe folgt dem nativen Seitenverhältnis des Assets (1239 × 1410). */
-    height: Math.round(150 * (1410 / 1239)),
-    margin: 70,
+  /**
+   * Nur ein leichter grauer Schleier über dem Foto — die österreichische CI
+   * kennt keinen grünen oder schwarzen Verlauf. Der Text trägt seinen
+   * Kontrast über die eigene Farbe (Weiß/Gelb), nicht über abgedunkeltes Foto.
+   */
+  gradient: {
+    color: '229, 231, 233',
+    bottomOpacity: 0.35,
   },
-  // Kein Verlauf über dem Foto — die österreichische CI kennt keinen, schon gar
-  // keinen grünen. Das Foto steht unbehandelt, die Bildauswahl trägt den
-  // Kontrast.
 } as const;
 
 export interface ZitatAtLayoutResult {

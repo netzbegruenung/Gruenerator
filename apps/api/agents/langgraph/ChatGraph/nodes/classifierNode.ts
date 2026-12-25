@@ -16,16 +16,53 @@
  *   Residual:   The rule table's own verdict, named for what it is
  */
 
-import { degradeTargetForLocale } from '@gruenerator/shared/chat-intents';
+import { resolveSkillMention } from '@gruenerator/shared/agents';
+import { type ChatIntentId, degradeTargetForLocale } from '@gruenerator/shared/chat-intents';
+import { isCloudShareUrl } from '@gruenerator/shared/utils';
 
+import {
+  isUserNotebookId,
+  resolveNotebookCollections,
+} from '../../../../config/notebookCollectionMap.js';
+import { agentAllowsTool } from '../../../../routes/chat/agents/agentToolWhitelist.js';
+import { ownedDefaultRecipeMention } from '../../../../routes/chat/agents/lvRecipePreference.js';
+import { recommendedToolsFor } from '../../../../routes/chat/agents/recipeCatalog.js';
+import { collectionsForLocale } from '../../../../routes/chat/agents/searchTools.js';
 import { isAgenticLoopEnabled } from '../../../../routes/chat/services/agenticLoop/flags.js';
 import {
-  looksLikeSelfContainedTurn,
+  compoundGenerationKind,
+  isDocumentContextEditAllowed,
+  isReferentialFollowup,
   looksLikeToolableQuestion,
   looksLikeUnsourcedWritingOrder,
+  reworksSuppliedText,
 } from '../../../../routes/chat/services/agenticLoop/routing.js';
-import { isSharepicEditInstruction } from '../../../../routes/chat/services/sharepicEditHeuristics.js';
+import { agenturaCreateTarget } from '../../../../routes/chat/services/agenturaContext.js';
+import { artifactKind } from '../../../../routes/chat/services/artifactKindRegistry.js';
+import {
+  acceptsOffer,
+  offerTopic,
+  QUESTION_EDITABLE_KINDS,
+} from '../../../../routes/chat/services/artifactOffer.js';
+import { presentsPasteOnly } from '../../../../routes/chat/services/attachmentProcessingService.js';
+import {
+  namedLoopArtifact,
+  namesDocumentTarget,
+  namesSheetTarget,
+} from '../../../../routes/chat/services/editAddressee.js';
+import {
+  looksLikeNotebookToolAsk,
+  looksLikeNotebookWriteAsk,
+} from '../../../../routes/chat/services/notebookToolAsk.js';
+import { orderMayMeanArtifact, orderText } from '../../../../routes/chat/services/orderText.js';
+import {
+  isSharepicEditInstruction,
+  namesSharepicTarget,
+  sharepicEditAddressed,
+} from '../../../../routes/chat/services/sharepicEditHeuristics.js';
 import { containsInstructionMarkers } from '../../../../routes/chat/services/untrustedContent.js';
+import { documentChatIdsToSearch } from '../../../../routes/chat/services/wholeDocument.js';
+import { isWolkePhoto } from '../../../../routes/chat/services/wolkePhoto.js';
 import { escapeRegExp } from '../../../../services/BaseSearchService/textUtils.js';
 import {
   McpServerRegistry,
@@ -33,7 +70,7 @@ import {
 } from '../../../../services/mcp/McpServerRegistry.js';
 import { isExplicitDeepRequest } from '../../../../services/search/searchDepth.js';
 import { analyzeTemporality } from '../../../../services/search/TemporalAnalyzer.js';
-import { recordDecision } from '../../../../utils/decisionJournal.js';
+import { type BranchOf, recordDecision } from '../../../../utils/decisionJournal.js';
 import { createLogger } from '../../../../utils/logger.js';
 
 import { getActiveAnchors } from './anchorContext.js';
@@ -42,49 +79,59 @@ import {
   hasCompareVerbs,
   pickSynthesisMode,
 } from './buildDocumentSources.js';
-import { heuristicExtractFilters } from './classifierFilters.js';
+import { forcedSearchFilters, heuristicExtractFilters } from './classifierFilters.js';
 import {
+  ANSWER_REPEAT_PATTERN,
   heuristicClassify,
   extractSearchTopic,
   extractMessageText,
-  extractUrls,
+  crawlableUrls,
   extractDomainScope,
-  wantsImageResults,
   formatConversationHistory,
   hasImageEditVerb,
   isImageRegenRequest,
   isImageEditInstruction,
   mentionsImageNoun,
   looksMultiTopic,
+  BOARD_MODIFY_PATTERN,
   DOC_MODIFY_PATTERN,
   HEURISTIC_CONFIDENCE_THRESHOLD,
-  detectSocialPlatform,
   nounNearCreateVerb,
   NOUN_TRIGGER_MAX_LENGTH,
   SOCIAL_BARE_NOUN_PATTERN,
   SOCIAL_META_QUESTION_PATTERN,
   POST_NOUN_PATTERN,
+  EXPLICIT_WEB_SEARCH_PATTERN,
   isAmbiguousGraphicRequest,
 } from './classifierHeuristics.js';
 import {
+  carriesPastedBody,
   detectComplexity,
   detectDocumentSubtype,
   detectSearchSources,
   CHAT_HISTORY_DIRECT,
   CHAT_HISTORY_KEYWORDS,
   CURRENT_THREAD_REFERENCE,
+  DEMOTABLE_HEURISTIC_INTENTS,
   NON_SEARCH_INTENTS,
   NO_RETRIEVAL_VERDICTS,
   looksLikeDocsHelpQuestion,
   looksLikeRecurringOrder,
+  acceptsVorlagenOffer,
+  asksOwnNotebookContents,
+  ownContentFirstTool,
 } from './classifierSignals.js';
 import { classifyDocsIntentTiebreak } from './docsIntentTiebreak.js';
 import { resolveEditTarget } from './editTargetResolver.js';
 import {
+  addressesThreadImage,
   ARTIFACT_NOUN_BY_KIND,
+  asksForChatDeliverable,
+  CREATION_VERB_RE,
   forbidsPersistentAction,
   hasExplicitSharepicWord,
   isNegatedArtifactRequest,
+  namesNonImageArtifact,
   stripQuotedSpans,
   type ForbiddableArtifact,
 } from './fastPathGuards.js';
@@ -92,24 +139,30 @@ import { GENERATION_SIGNAL, resolveGenerationScope } from './generationResolver.
 import { refineSearchQuery } from './queryRefineResolver.js';
 import { parseRelativeDateRange } from './relativeDates.js';
 
-import type { ChatGraphState, GatherSource, SearchIntent } from '../types.js';
+import type { ChatGraphState, GatherSource, SearchIntent, ThreadToolContext } from '../types.js';
 
 const log = createLogger('ChatGraph:Classifier');
 
-/** Heuristic verdicts eligible for loop demotion (Tier 3.5): the retrieval
- *  family only — every member is in AGENTIC_INTENTS and none is platform-
- *  gated. Generation intents (sharepic, social_post, image, ...) and
- *  interrupt/confirm intents must keep the LLM tier so their gates, HITL and
- *  fixed UX contracts stay intact. */
-const DEMOTABLE_HEURISTIC_INTENTS: ReadonlySet<string> = new Set([
+/** Liest `notebook_quellen` dieses System-Notebook? Eine Sammlung, und die
+ *  steht der Locale zu — dieselbe Prüfung wie im Werkzeug
+ *  (`resolveSystemCollection` gegen `collectionsForLocale`). */
+function toolReadsSystemNotebook(id: string, locale: string | null): boolean {
+  const keys = resolveNotebookCollections([id]);
+  return keys.length === 1 && collectionsForLocale(locale).includes(keys[0]!);
+}
+
+/**
+ * Verdicts the compare upgrade may rewrite when ≥2 doc sources meet a compare
+ * verb. Other intents (image, summary, modify_doc, ...) are user-driven and
+ * must not be silently rerouted.
+ *
+ * Consumer policy, not an intent property — and at module scope because it was
+ * being rebuilt on every classification call.
+ */
+const COMPARE_UPGRADEABLE: ReadonlySet<ChatIntentId> = new Set([
   'search',
-  'web',
-  'examples',
-  'pressemitteilung_examples',
-  'compare',
-  'abgeordnetenwatch',
-  'bundestag',
-]);
+  'research',
+] as const satisfies readonly ChatIntentId[]);
 
 // Content-creation agent (öffentlichkeitsarbeit) routing heuristics.
 // Module-scope so V8 doesn't recompile per classification call. Hoisted out
@@ -170,8 +223,185 @@ function matchMcpServerByName(userContent: string, servers: McpClassifierServer[
   return hits.length === 1 ? hits[0]!.id : null;
 }
 
+// „ja dann mach das", „mach weiter" — eine Bestätigung ohne eigenen
+// Gegenstand. `isReferentialFollowup` schließt sie aus, weil „mach" ein
+// Erstellverb ist; ohne Objekt erstellt sie aber nichts.
+const BARE_CONFIRMATION =
+  /^\s*(?:(?:ja|ok(?:ay)?|gut|genau)[\s,!.]*)?(?:dann\s+)?(?:bitte\s+)?mach(?:e|'?s)?(?:\s+(?:das|es|weiter|mal))?(?:\s+bitte)?[\s!.]*$/iu;
+
+// `isReferentialFollowup` erkennt nur die EIN-Wort-Höflichkeit; „super,
+// danke!" käme durch.
+const THANKS = /(?<!\p{L})(?:danke\p{L}*|dank|thx)(?!\p{L})/iu;
+
+// Die Schreibverben aus `WRITING_ORDER_RE` (agenticLoop/routing.ts) ohne
+// dessen Textsorten-Nomen: „Soll ich die vorletzte Pressemitteilung
+// vorlesen?" ist ein Nachschlage-Angebot, kein Schreibauftrag.
+const WRITING_VERB = /(?<!\p{L})(?:schreib|formulier|verfass|entwirf|entwerfe)\p{L}*/iu;
+
+/**
+ * Hat eine Dokument- bzw. Tabellen-Bearbeitung in Tier 2.7 einen ADRESSATEN:
+ * das Artefakt kam im Turn direkt davor (gebaut oder bearbeitet), oder der
+ * Auftrag nennt es („das Dokument", „in der Tabelle", sein Titel)?
+ *
+ * `last_tool_context` überschreibt erst das nächste Artefakt, und
+ * `DOC_MODIFY_PATTERN` feuert auf einzelne Verben — zehn Turns nach einem
+ * Dokument wurde „Verbesser meine Formulierung: …" zu `modify_doc` (#3941).
+ * Das offene Dokument fehlt hier absichtlich: mit `currentDocument` oder einem
+ * Dokument-Chat entscheidet Tier 1 (`edit_current_doc`), und Tier 2.7 steht
+ * dann ohnehin still.
+ */
+function docFollowUpAddressed(
+  state: ChatGraphState,
+  kind: 'document' | 'sheet',
+  text: string,
+  target: { ref?: string | null; label?: string | null }
+): boolean {
+  // „Kam direkt davor" gilt nur für GENAU das Artefakt, auf das
+  // `last_tool_context` zeigt — `lastTurnEditables` kennt nur die Art. Mit zwei
+  // Dokumenten im Thread konnte die Modell-Wahl (`resolveEditTarget`) sonst das
+  // ältere nehmen, und die Art des neueren stand dafür ein (Claude-Review #3949).
+  // Eine Bearbeitung setzt `last_tool_context` nicht neu: nach der Bearbeitung
+  // eines älteren Dokuments muss der nächste Auftrag es wieder nennen.
+  if (
+    state.lastTurnEditables?.includes(kind) === true &&
+    target.ref != null &&
+    target.ref === state.lastToolContext?.ref
+  ) {
+    return true;
+  }
+  const order = stripQuotedSpans(orderText(text));
+  const title = target.label ?? null;
+  return kind === 'document' ? namesDocumentTarget(order, title) : namesSheetTarget(order, title);
+}
+
+/**
+ * Liest sich der Turn als Bearbeitung eines Artefakts, das der Thread hält?
+ * Dieselben Muster wie Tier 2.7, das tiefer unten entscheidet. Der Anschluss
+ * an einen Notebook-Turn steht dann zurück, sonst nähme er Tier 2.7 einen
+ * Folgeauftrag weg („Und jetzt noch die Uhrzeit ergänzen" nach Notebook-Turn
+ * UND Sharepic). Nach 2.7 verschieben geht nicht: `last_tool_context` bleibt
+ * über Notebook-Turns stehen, und 2.7s MCP-Zweig nähme dann „nun die
+ * vorletzte" für einen alten Konnektor.
+ */
+function editsThreadArtifact(state: ChatGraphState, text: string): boolean {
+  const held = [state.lastToolContext, ...(state.threadArtifacts ?? [])];
+  const kinds = new Set(held.map((a) => a?.kind));
+  const addressed = (kind: 'document' | 'sheet') =>
+    held.some((a) => a?.kind === kind && docFollowUpAddressed(state, kind, text, a));
+  return (
+    ((addressed('document') || addressed('sheet')) && DOC_MODIFY_PATTERN.test(text)) ||
+    (kinds.has('image') &&
+      (hasImageEditVerb(text) || isImageRegenRequest(text) || isImageEditInstruction(text))) ||
+    (kinds.has('sharepic') && isSharepicEditInstruction(text))
+  );
+}
+
+/**
+ * Das Angebot, das eine nackte Bestätigung annimmt: die letzte Frage der
+ * vorigen Antwort, sonst ihr letzter Satz. Die Frage zuerst, weil ein Füllsatz
+ * dahinter („Sag mir einfach Bescheid!") das Angebot sonst verdeckt. `null`
+ * ohne vorige Antwort im Verlauf.
+ */
+function previousAssistantOffer(messages: ChatGraphState['messages']): string | null {
+  const lastUser = messages.map((m) => m.role).lastIndexOf('user');
+  const previous = messages
+    .slice(0, lastUser === -1 ? messages.length : lastUser)
+    .filter((m) => m.role === 'assistant')
+    .pop();
+  if (!previous) return null;
+  const sentences = extractMessageText(previous.content)
+    .split(/(?<=[.?!])\s+/)
+    .map((x) => x.trim())
+    .filter(Boolean);
+  return [...sentences].reverse().find((x) => x.endsWith('?')) ?? sentences.at(-1) ?? null;
+}
+
+/**
+ * Setzt dieser Turn nur die Werkzeugarbeit des vorigen fort? Kurz und
+ * rückbezüglich (`isReferentialFollowup`: keine Höflichkeit, kein
+ * Umschreiben, kein Erstellverb, ≤ 8 Wörter), kein Dank, und weder Artefakt
+ * (`GENERATION_SIGNAL`) noch Schreibauftrag.
+ *
+ * Eine nackte Bestätigung („ja mach das") sagt selbst nichts — sie nimmt das
+ * Angebot am Ende der vorigen Antwort an. Pin nur, wenn das kein Erstell- oder
+ * Schreibangebot war („Soll ich daraus einen Social-Media-Post machen?" bleibt
+ * beim heutigen Weg; „…, müsste ich diese neu nachschlagen." pinnt).
+ */
+// Woran eine längere Nachricht erkennbar am Werkzeugturn davor hängt. Ohne
+// eines davon ist sie eine neue Frage, auch wenn sie kurz ist: „Wie ist die
+// letzte Landtagswahl in Berlin ausgegangen?" pinnte live das Notebook des
+// Turns davor (Beta 28.09.2026) — `isReferentialFollowup` lässt alles bis
+// acht Wörter durch. Einwände gegen den Turn davor („stimmt nicht, du hast
+// die Tools", „nochmal") hängen ebenfalls daran. Nicht „mehr" oder „Tools":
+// zu allgemein, sie stehen auch in neuen Fragen (Review #3800).
+const ANAPHORIC_CUE =
+  /(?<![\p{L}])(?:davon|daraus|darin|dazu|dort|diese[rnms]?|dieselben?|n(?:ä|ae)chste[nrs]?|vorletzte[nrs]?|davor|danach|weitere[nrs]?|nochmal|noch\s+mal|erneut|stimmt\s+nicht)(?![\p{L}])/iu;
+const SHORT_FOLLOWUP_WORDS = 4;
+
+/**
+ * Das eine Tor, durch das ein Prosa-Verdikt (ausser dem Gruss) zu `agentic`
+ * wird. Ist die Schleife aus, bleibt das Prosa-Verdikt stehen: `agentic` hat
+ * keinen Einzeldurchlauf, der Entscheider fienge es mit `agentic_to_search` ab,
+ * und ein Gedicht liefe als Suche.
+ */
+function proseGoesToLoop(intent: string): boolean {
+  return NO_RETRIEVAL_VERDICTS.has(intent) && intent !== 'greeting' && isAgenticLoopEnabled();
+}
+
+/**
+ * Ein Prosa-Verdikt, das nur in den Loop gerutscht ist, behält sein Verdikt
+ * für die Modellwahl (Lane und Denkstufe der Prosa-Zeile in `AUTO_POLICY`).
+ * Routing und Werkzeuge sehen weiter `agentic`.
+ */
+function proseOrigin(intent: SearchIntent): Partial<ChatGraphState> {
+  return proseGoesToLoop(intent) ? { loopDemotedFromProse: intent } : {};
+}
+
+function continuesToolTurn(text: string, messages: ChatGraphState['messages']): boolean {
+  // „suche im web danach" nennt eine andere Quelle — kein Anschluss ans Notebook.
+  if (EXPLICIT_WEB_SEARCH_PATTERN.test(text)) return false;
+  if (BARE_CONFIRMATION.test(text)) {
+    const offer = previousAssistantOffer(messages);
+    return !(
+      offer &&
+      (CREATION_VERB_RE.test(offer) || GENERATION_SIGNAL.test(offer) || WRITING_VERB.test(offer))
+    );
+  }
+  const words = text.trim().split(/\s+/).filter(Boolean).length;
+  return (
+    isReferentialFollowup(text) &&
+    (words <= SHORT_FOLLOWUP_WORDS || ANAPHORIC_CUE.test(text)) &&
+    !THANKS.test(text) &&
+    !GENERATION_SIGNAL.test(text) &&
+    !looksLikeUnsourcedWritingOrder(text, { hasOwnMaterial: false })
+  );
+}
+
+/** Artefakte, die im Loop eigene Bearbeitungswerkzeuge haben. */
+const EDIT_LOOP_KIND_BY_CREATE_INTENT: Readonly<Record<string, string>> = {
+  create_sheet: 'sheet',
+  create_presentation: 'presentation',
+  create_explainable: 'explainable',
+};
+
+const SLIDE_PART = /(?<!\p{L})folien?(?!\p{L})/iu;
+const PRESENTATION_NOUN =
+  /(?<!\p{L})(?:präsentation(?:en)?|praesentation(?:en)?|deck|vortrag)(?!\p{L})/iu;
+/** Ein Auftrag an Folien, keine Frage über sie: „Was macht eine gute Folie aus?" bleibt draussen. */
+const SLIDE_ORDER_VERB =
+  /(?<!\p{L})(?:füg\w*|hinzu\w*|einfüg\w*|ergänz\w*|lösch\w*|entfern\w*|verschieb\w*|tausch\w*|kürz\w*|änder\w*|mach\w*|schreib\w*|setz\w*|ersetz\w*)(?!\p{L})/iu;
+
+/** Ein ausdrücklich NEUES Artefakt — dann bleibt es beim Erstellen. */
+const NEW_ARTIFACT_ASK =
+  /(?<!\p{L})(?:erstell|generier|neue[nsrm]?(?!\p{L})|weitere[nsrm]?(?!\p{L})|(?:noch|bau\w*|mach\w*)\s+(?:mir\s+)?(?:noch\s+)?eine?[nrms]?(?!\p{L}))/iu;
+
+/** „Schreib das Dokument komplett neu" — der eine Fall, der den ganzen Text braucht. */
+const FULL_REWRITE_ASK =
+  /(?<!\p{L})(?:komplett|vollständig|ganz|grundlegend)\s+(?:neu|um|überarbeit)|neu\s+(?:schreiben|schreib|formulier|fassen|aufsetzen)|schreib\w*\s+(?:es|das|ihn|sie|den|die)\b[^.?!]{0,40}\bneu(?!\p{L})|von\s+grund\s+auf/iu;
+
 export async function classifierNode(state: ChatGraphState): Promise<Partial<ChatGraphState>> {
-  const result = await classifierNodeImpl(state);
+  const editTarget: EditTargetPick = { picked: null };
+  const result = await classifierNodeImpl(state, editTarget);
 
   const documentSources = buildDocumentSources({
     documentIds: state.documentIds ?? [],
@@ -180,16 +410,16 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     notebookIds: state.notebookIds ?? [],
     wolkeFiles: state.wolkeFiles ?? [],
     connectFiles: state.connectFiles ?? [],
+    notebookSources: state.notebookSources ?? [],
     threadAttachments: state.threadAttachments ?? [],
     currentDocument: state.currentDocument ?? null,
+    documentChatLabels: state.documentChatLabels ?? {},
   });
 
   // Upgrade search/research → 'compare' when the user explicitly asks for a
-  // comparison and ≥2 doc sources are in play. Other intents (image, summary,
-  // modify_doc, ...) are user-driven and shouldn't be silently rerouted.
+  // comparison and ≥2 doc sources are in play (see COMPARE_UPGRADEABLE).
   const lastUserMessage = state.messages.filter((m) => m.role === 'user').pop();
   const userText = extractMessageText(lastUserMessage?.content);
-  const COMPARE_UPGRADEABLE: ReadonlySet<SearchIntent> = new Set(['search', 'research']);
   let intent = result.intent ?? state.intent;
   if (
     intent &&
@@ -203,29 +433,54 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     intent = 'compare';
   }
 
-  // Conservative MCP guard: the LLM tier can return `mcp` but can't name a
-  // concrete connected server. Only the deterministic name-match tier (which
-  // sets mcpServerScope) or an explicit @notion/@brevo mention (resolved later
-  // in the router) may run the write-capable tool loop. An unscoped prose `mcp`
-  // would risk acting on the wrong server, so downgrade it to direct — UNLESS
-  // this thread's last substantive turn worked with a CONCRETE MCP server
-  // (ThreadToolContext.ref set): then the loop re-scopes to that same server
-  // via the sticky last_mcp_server_id. Deliberately do NOT write the ref into
-  // mcpServerScope — that field means "user-explicit this turn" downstream
-  // (stale-server honesty notice + retry-unscoped guard key off it).
-  if (intent === 'mcp' && !result.mcpServerScope) {
-    if (state.lastToolContext?.kind === 'mcp' && state.lastToolContext.ref) {
-      log.info('[Classifier] Unscoped mcp intent kept — thread recently used an MCP server');
-    } else {
-      log.info('[Classifier] Unscoped prose mcp intent downgraded to agentic (no server named)');
-      intent = 'agentic';
-    }
+  // `mcp` ist stillgelegt (#4043): ein Konnektor-Turn ist `agentic` mit
+  // `mcpServerScope`. Ein `mcp` aus der LLM-Stufe (der Enum-Wert parst weiter)
+  // wird deshalb immer `agentic`. Hier stand die Unterscheidung „ungescopet ohne
+  // Vorgeschichte → agentic, mit Konnektor im Thread → mcp behalten"; die
+  // zweite Hälfte braucht keinen Intent mehr — `catalogAssembly` liest den
+  // klebrigen `last_mcp_server_id` für jedes `agentic`. `mcpServerScope` wird
+  // bewusst NICHT aus dem Thread befüllt: das Feld heisst nachgelagert
+  // „diesen Turn ausdrücklich gewählt" (Hinweis auf getrennten Dienst,
+  // Retry-Sperre).
+  if (intent === 'mcp') {
+    log.info('[Classifier] Retired mcp verdict → agentic (scope decides the connector)');
+    intent = 'agentic';
   }
 
   // Downgrades to `web` must carry a query: system intents sit in
   // NON_SEARCH_INTENTS, so the parse nulled searchQuery — an un-backfilled
   // downgrade would run the web search on the empty string.
   let downgradedSearchQuery: string | null = null;
+
+  // Pasted/attached URLs are resolved HERE, above the summary demotion, because
+  // a link is material: "<url> zusammenfassen" used to be demoted to `web` (the
+  // demotion only looked for documents) and then searched the web for the bare
+  // verb "zusammenfassen".
+  // Agent must allow scraping (whitelist holds 'scrape'; one agent uses the tool
+  // name 'scrape_url') and the user must not have toggled it off in the composer.
+  const agentAllowsScrape = agentAllowsTool(
+    { enabledTools: state.agentConfig?.enabledTools },
+    'scrape'
+  );
+  const scrapeEnabled = agentAllowsScrape && state.enabledTools?.['scrape'] !== false;
+  // @link-attached URLs are explicit user intent — union them with auto-detected
+  // ones (deduped, attached first so they rank highest in scrape_url).
+  // Auch die ausdrücklich angehängten: ein Wolke-Freigabe-Link liefert beim
+  // Crawlen die SPA-Hülle, egal ob er getippt oder über @link angehängt wurde.
+  const attachedUrls = scrapeEnabled
+    ? (state.attachedWebpageUrls ?? []).filter((url) => !isCloudShareUrl(url))
+    : [];
+  let detectedUrls = scrapeEnabled
+    ? [...new Set([...attachedUrls, ...crawlableUrls(userText)])]
+    : [];
+  // @link pages from earlier turns (#4861) join only where this turn reads
+  // anyway — a summary or a search intent. They never turn a no-retrieval or a
+  // creation verdict into a crawl: „Danke" must not fetch the page again, and
+  // „Erstelle ein Sharepic zur Windkraft" must not draw on an unrelated page.
+  const carriedUrls =
+    scrapeEnabled && detectedUrls.length === 0
+      ? (state.carriedWebpageUrls ?? []).filter((url) => !isCloudShareUrl(url))
+      : [];
 
   // `summary` is not a wording, it is a STATE: material is already here, so skip
   // the search node (ChatGraph routes it straight to respond), drop the product
@@ -246,14 +501,50 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
   // all. Reading it too narrowly downgraded "fasse die Datei zusammen" — with
   // the file right there — to a web search. Err toward keeping `summary`: a
   // false keep is the old behaviour, a false downgrade breaks a working feature.
+  //
+  // `carriesPastedBody` ist derselbe Satz für den Fall, in dem das Material gar
+  // keinen Anhang hat, weil es EINGEFÜGT wurde. Ohne ihn wird der eingefügte
+  // Text selbst zur Web-Suchanfrage (`downgradedSearchQuery = userText`) — im
+  // Sicherheits-Korpus die Bürgeranfrage samt ihrer Injektions-Nutzlast.
   const hasMaterialToSummarise =
     documentSources.length > 0 ||
     !!state.attachmentContext ||
     (state.imageAttachments?.length ?? 0) > 0 ||
-    (state.pdfFormAttachments?.length ?? 0) > 0;
+    (state.pdfFormAttachments?.length ?? 0) > 0 ||
+    carriesPastedBody(userText);
+  // Ein EIGENES Dokument oder Notebook („Fass mein Dokument X zusammen") ist
+  // auch Material, es liegt nur noch nicht im Turn: es muss geholt werden, und
+  // das Web kennt es nie. Bis #5135 ging die erste Suche dafür 3 von 3 Mal ins
+  // Web. Nicht zurück nach `summary` (das überspringt jedes Holen), sondern in
+  // den Loop, mit dem Werkzeug angeheftet, das den Inhalt findet.
+  let pinnedOwnContentTool: 'notebooks' | 'find_content' | null = null;
   if (intent === 'summary' && !hasMaterialToSummarise && !CURRENT_THREAD_REFERENCE.test(userText)) {
-    log.info('[Classifier] summary without any document source → web (nothing to summarise)');
-    intent = 'web';
+    if (detectedUrls.length === 0 && carriedUrls.length > 0) detectedUrls = carriedUrls;
+    // Im Projekt-Chat sind Dateien und Docs des Projekts das Material („Fasse
+    // das Protokoll zur Plakatierung zusammen"). Live 22.11.2026 ging das ins
+    // Web; der Loop hat im Projekt `read_artifact` und `groups` (search) immer
+    // sichtbar (`catalogAssembly`), die Vorab-Suche liefert die Fundstellen.
+    const inProjectWithMaterial =
+      detectedUrls.length === 0 && (state.project?.documentIds.length ?? 0) > 0;
+    pinnedOwnContentTool =
+      detectedUrls.length === 0 && !inProjectWithMaterial ? ownContentFirstTool(userText) : null;
+    if (inProjectWithMaterial) {
+      log.info('[Classifier] summary in a project chat → loop over the project material');
+      intent = 'agentic';
+    } else if (pinnedOwnContentTool) {
+      log.info(`[Classifier] summary of own content → loop with ${pinnedOwnContentTool} pinned`);
+      intent = 'agentic';
+    } else if (detectedUrls.length > 0) {
+      // The page IS the material. Not `summary` (that intent skips the search
+      // node, so the link would never be fetched) and not `web` (searching for
+      // "zusammenfassen" returns dictionary entries and summariser tools —
+      // observed live). scrape_url crawls it and respond summarises the result.
+      log.info('[Classifier] summary without documents but with URL(s) → scrape_url');
+      intent = 'scrape_url';
+    } else {
+      log.info('[Classifier] summary without any document source → web (nothing to summarise)');
+      intent = 'web';
+    }
     downgradedSearchQuery = userText;
   }
 
@@ -311,26 +602,29 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
   // the scrape_url slot directly; otherwise it rides as the secondary intent so
   // "schreib einen Tweet zu <url>" both crawls the page AND drafts the tweet.
   let secondaryIntent = result.secondaryIntent ?? null;
-  // Agent must allow scraping (whitelist holds 'scrape'; one agent uses the tool
-  // name 'scrape_url') and the user must not have toggled it off in the composer.
-  const scrapeWhitelist = state.agentConfig?.enabledTools;
-  const agentAllowsScrape =
-    !scrapeWhitelist ||
-    scrapeWhitelist.includes('scrape') ||
-    scrapeWhitelist.includes('scrape_url');
-  const scrapeEnabled = agentAllowsScrape && state.enabledTools?.['scrape'] !== false;
-  // @web-attached URLs are explicit user intent — union them with auto-detected
-  // ones (deduped, attached first so they rank highest in scrape_url).
-  const attachedUrls = scrapeEnabled ? (state.attachedWebpageUrls ?? []) : [];
-  const detectedUrls = scrapeEnabled
-    ? [...new Set([...attachedUrls, ...extractUrls(userText)])]
-    : [];
+  if (
+    detectedUrls.length === 0 &&
+    intent &&
+    intent !== 'agentic' &&
+    !NON_SEARCH_INTENTS.has(intent as ChatIntentId)
+  ) {
+    detectedUrls = carriedUrls;
+  }
   if (detectedUrls.length > 0) {
-    if (!intent || NO_RETRIEVAL_VERDICTS.has(intent)) {
+    // A writing order keeps its verdict: „Schreib einen Tweet zu <url>" runs in
+    // the loop, which reads the typed page up front (`seedAttachedPages`).
+    // Until 11/2026 it became `scrape_url` and stayed single-pass (#5456).
+    if (!intent || (NO_RETRIEVAL_VERDICTS.has(intent) && intent !== 'produktion')) {
       intent = 'scrape_url';
-    } else if (!secondaryIntent && intent !== 'scrape_url' && intent !== 'agentic') {
+    } else if (
+      !secondaryIntent &&
+      intent !== 'scrape_url' &&
+      intent !== 'agentic' &&
+      intent !== 'produktion'
+    ) {
       // 'agentic' turns keep secondary null: the loop has its own scrape_url
-      // tool, and a secondary would kick the turn out of the loop (routing.ts).
+      // tool and reads the pages up front (`seedAttachedPages`), and a
+      // secondary would kick the turn out of the loop (routing.ts).
       secondaryIntent = 'scrape_url';
     }
     log.info(
@@ -377,8 +671,12 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
   // is kept so the answer prompt can warn the model before it acts. Deliberately
   // NOT a rejection: pasted mails and citizen inquiries legitimately contain
   // instruction-shaped language, and blocking them would break summarisation.
+  //
+  // Only MATERIAL is scanned, never `userText`: the user's own message is the
+  // trusted instruction channel. Scanning it meant every structured prompt
+  // ("## Kontext … ## Ton") tripped the warning and the answer opened by
+  // accusing its own author of a manipulation attempt.
   const injectionSuspected =
-    containsInstructionMarkers(userText) ||
     containsInstructionMarkers(state.attachmentContext ?? '') ||
     containsInstructionMarkers(state.currentDocument?.markdown ?? '');
   if (injectionSuspected) {
@@ -415,30 +713,6 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     );
   }
 
-  // Whether the answer gets pictures beside it. TWO sources, and neither can do
-  // the other's job:
-  //
-  //  - The user's own words ("zeig mir Fotos von der Demo"). Deterministic, so it
-  //    holds on every tier.
-  //  - The classifier's judgement of the SUBJECT (`bilder` in the LLM tier's
-  //    JSON): a regex cannot tell "wer war Marilyn Monroe" (a person, worth
-  //    showing) from "wie berechne ich die Grunderwerbsteuer" (a procedure).
-  //
-  // The second source is GONE with the LLM tier, and knowingly so: it produced a
-  // nicety (pictures beside an answer that did not ask for them) at the price of
-  // a 27k-character call, and `result.webWantsImages` is now never set by any
-  // tier. The field stays because the user's own half still fills it.
-  //
-  // Only meaningful on a web turn — an image-GENERATION turn returned long before
-  // this point with `intent: 'image'`, so the two can never both be true.
-  const askedForImages = wantsImageResults(userText);
-  const webWantsImages = askedForImages || result.webWantsImages === true;
-  if (webWantsImages) {
-    log.info(
-      `[Classifier] Web search will include image hits (${askedForImages ? 'user asked' : 'subject is visual'})`
-    );
-  }
-
   // Which document type the user NAMED, for the turns that persist one. Replaces
   // the LLM tier's `documentSubtype`, and reaches further than it did: every tier
   // gets it now, not just the one that paid for the big prompt.
@@ -456,16 +730,27 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     injectionSuspected,
     explicitDeepRequest,
     ...(deepRequestContradictsDirect ? { classifierContradictedResearch: true } : {}),
-    ...(webWantsImages ? { webWantsImages } : {}),
     ...(downgradedSearchQuery != null && !result.searchQuery
       ? { searchQuery: downgradedSearchQuery }
       : {}),
+    ...(pinnedOwnContentTool ? { mentionPinnedTool: pinnedOwnContentTool } : {}),
     secondaryIntent,
     detectedUrls,
     ...(hasSiteScope ? { webSiteScope } : {}),
     documentSources,
     synthesisMode,
+    ...(editTarget.picked ? { resolvedEditTarget: editTarget.picked } : {}),
   };
+}
+
+/**
+ * What the edit-target resolver picked this turn. A holder instead of a return
+ * field: the pick happens in Tier 2.7, but the turn often returns from a later
+ * tier (an open document skips the doc branch there), and the early sharepic
+ * branches need the pick either way (#6215).
+ */
+interface EditTargetPick {
+  picked: ThreadToolContext | null;
 }
 
 /**
@@ -473,12 +758,15 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
  * Uses heuristics-first approach: high-confidence patterns skip LLM entirely.
  * Falls back to LLM for ambiguous queries where heuristics are uncertain.
  */
-async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGraphState>> {
+async function classifierNodeImpl(
+  state: ChatGraphState,
+  editTarget: EditTargetPick
+): Promise<Partial<ChatGraphState>> {
   const startTime = Date.now();
   log.info('[Classifier] Starting intent classification');
 
   try {
-    const { messages, aiWorkerPool } = state;
+    const { messages } = state;
 
     // Extract user message content (handles both string and AI SDK v6 parts format)
     const lastUserMessage = messages.filter((m) => m.role === 'user').pop();
@@ -499,9 +787,12 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // Resource presence flags
     const hasNotebooks = state.notebookIds && state.notebookIds.length > 0;
     const hasDocuments = state.documentIds && state.documentIds.length > 0;
-    const hasDocumentChat = state.documentChatIds && state.documentChatIds.length > 0;
+    // Ohne die Pastes, deren Volltext ganz im Prompt steht (#5406).
+    const documentChatToSearch = documentChatIdsToSearch(state);
+    const hasDocumentChat = documentChatToSearch.length > 0;
     const hasWolkeFiles = state.wolkeFiles && state.wolkeFiles.length > 0;
     const hasConnectFiles = state.connectFiles && state.connectFiles.length > 0;
+    const hasNotebookSources = (state.notebookSources?.length ?? 0) > 0;
     const hasBoards = state.boardIds && state.boardIds.length > 0;
     // Live board open in the boards-editor surface. Primary context, NOT a
     // retrieval mention — its id is deliberately NOT injected into boardIds, so
@@ -524,35 +815,19 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     const hasAttachmentContext = !!state.attachmentContext;
     const hasImageAttachments = state.imageAttachments && state.imageAttachments.length > 0;
     const hasAnyDocuments =
-      hasDocumentChat || hasDocuments || hasAttachmentContext || hasCurrentDocument;
-
-    // "Did the user supply the substance?" — the single answer the writing-order
-    // rule consults (Tier 3.5 below, and `decideRunAgentic` in the router). The
-    // paste threshold is the heuristics' own (NOUN_TRIGGER_MAX_LENGTH), reused
-    // rather than re-picked so "long enough to carry its own subject" means one
-    // thing across the classifier.
-    const turnCarriesOwnMaterial =
-      userContent.length > NOUN_TRIGGER_MAX_LENGTH ||
+      hasDocumentChat ||
+      hasDocuments ||
+      hasNotebookSources ||
       hasAttachmentContext ||
-      hasCurrentDocument ||
-      hasDocMentions ||
-      hasDocumentChat;
+      hasCurrentDocument;
+    // @sheet mentions. currentDocument is shared with docs/presentations, so a
+    // sheet open in its own editor is already covered by hasCurrentDocument.
+    const hasSheetMentions = state.sheetIds && state.sheetIds.length > 0;
 
     // ── TIER 1: Mutation intents (resource + action keywords) ──
     // These are the most specific signals — a user explicitly requesting a change
     // to a referenced resource. Must be checked BEFORE passive context checks,
     // otherwise an image attachment or OCR text would shadow the mutation intent.
-    // Imperative edit verbs only. Uses `-e`/`-en` imperative/infinitive endings
-    // (NOT bare stems) so participles/nouns in QUESTIONS don't misfire — e.g.
-    // "was wurde geändert/gelöscht/markiert?", "welche Labels gibt es?",
-    // "wie ist es sortiert?" must NOT route to an edit. Noun keywords (label,
-    // status, …) only count when preceded by an edit verb (füge … hinzu /
-    // erstelle / setze … / weise … zu).
-    // Leading `(?<![\p{L}])` (not `\b`) so umlaut-initial verbs (ändere,
-    // überarbeite) match after a space — `\b` fails there since ä/ü aren't ASCII
-    // word chars. `u` flag enables \p{L}.
-    const boardModifyPattern =
-      /(?<![\p{L}])(f(?:ü|ue)ge?\s+\S.{0,40}?\s+hinzu|neue[rs]?\s+(karte|aufgabe|spalte|feld|ansicht)|erstelle\s+\S.{0,40}?\s*(aufgabe|karte|spalte|ansicht|feld)|erstelle\s+(aufgabe|karte|spalte|ansicht|feld)|aktualisiere|(?:ä|ae)ndere|erg(?:ä|ae)nze|(?:ü|ue)berarbeite|vereinfache|(?:um)?strukturiere?|l(?:ö|oe)sche?|entferne|verschiebe|sortiere?|kommentiere|markiere|weise\s+\S.{0,40}?\s+zu\b|setze?\s+\S.{0,40}?\s+(?:f(?:ä|ae)llig|frist|status|zust(?:ä|ae)ndig|als|auf|zu\b)|setze?\s+(f(?:ä|ae)llig|frist|status|zust(?:ä|ae)ndig))/iu;
     const docModifyPattern = DOC_MODIFY_PATTERN;
 
     // Open board in the boards-editor surface + modification keywords → live edit
@@ -564,7 +839,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       hasCurrentBoard &&
       editCurrentBoardAllowed &&
       userContent.length > 0 &&
-      boardModifyPattern.test(userContent)
+      BOARD_MODIFY_PATTERN.test(userContent)
     ) {
       const classificationTimeMs = Date.now() - startTime;
       log.info(`[Classifier] Live board edit (regex fast-path) → edit_current_board`);
@@ -580,7 +855,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       };
     }
 
-    if (hasBoards && userContent.length > 0 && boardModifyPattern.test(userContent)) {
+    if (hasBoards && userContent.length > 0 && BOARD_MODIFY_PATTERN.test(userContent)) {
       const classificationTimeMs = Date.now() - startTime;
       log.info(
         `[Classifier] Board mutation detected (${state.boardIds.length} board(s)), forcing modify_board intent`
@@ -602,11 +877,21 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // editor surface always has currentDocument, and we want the live-edit path
     // (Yjs-synced, undoable in-place) instead of /chat's modify_doc HITL flow
     // (DB-only update, breaks Yjs).
-    // Honor the docs-sidebar "AI may edit document" toggle: when the client
-    // explicitly disables `edit_current_doc`, fall through to normal intent
-    // classification so the assistant answers conversationally instead of
-    // patching the open document.
-    const editCurrentDocAllowed = state.enabledTools?.edit_current_doc !== false;
+    // Honor the sidebar's "AI may edit" toggle: when the client explicitly
+    // disables its surface key, fall through to normal intent classification so
+    // the assistant answers conversationally instead of patching the open
+    // document. All three currentDocument surfaces count — docs, sheets and
+    // presentations each send their own key now (#3438).
+    //
+    // Seit #3428 EMITTIERT dieses Verdikt nichts mehr von sich aus: den
+    // `trigger_doc_edit`-Versand macht das Loop-Werkzeug `edit_document`, und
+    // ob es montiert wird, entscheidet die FLÄCHE (`decideEditToolLoop`), nicht
+    // der Intent. Was `edit_current_doc` noch tut, ist steuern — es ist eines
+    // von drei Signalen der Bearbeitungs-Zusicherung (`loopGuarantees`) und
+    // wählt im Einzeldurchlauf den Antworttext. Diese Schnellbahn und
+    // `docsIntentTiebreak` bleiben deshalb bis zu einem Eval-Lauf stehen; ihre
+    // Abschaffung hängt an ihm (#3428), nicht an diesem Umbau.
+    const editCurrentDocAllowed = isDocumentContextEditAllowed(state.enabledTools);
 
     if (hasCurrentDocument && editCurrentDocAllowed && userContent.length > 0) {
       // Layer 1: fast-path regex. Covers the common explicit-edit verbs
@@ -630,11 +915,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       // phrasings the regex can't ("mach das knackiger", "polish this",
       // "kannst du das anders?", "ja, mach das" as a follow-up). Hard 800ms
       // timeout, fail-safe to chat path. See docsIntentTiebreak.ts.
-      const tiebreak = await classifyDocsIntentTiebreak({
-        userContent,
-        conversationContext,
-        aiWorkerPool,
-      });
+      const tiebreak = await classifyDocsIntentTiebreak({ userContent, conversationContext });
       if (tiebreak === 'edit') {
         const classificationTimeMs = Date.now() - startTime;
         log.info(`[Classifier] Live document edit (LLM tiebreak) → edit_current_doc`);
@@ -670,6 +951,69 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       };
     }
 
+    // Ein Rezept oder einen Grünerator-Agenten ANLEGEN geht in die Schleife,
+    // wo `recipes`/`user_agents` montiert sind — VOR allen Kontext-Zweigen
+    // von Tier 2: „erstell mir ein Rezept für Instagram-Posts" nennt eine
+    // Textsorte, und der Social-Post-Pfad machte daraus einen Post
+    // (`produktion`); „ein Rezept für die Zusammenfassung …" mit Anhang wurde
+    // zur Zusammenfassung; ein Anhang (klein, @Dokument, oder vektorisiert als
+    // `documentChatIds`), eine Wolke- oder Connect-Datei zwang den Turn sonst
+    // in die Zwangssuche des Einzeldurchlaufs. Die Schleife bringt beides
+    // selbst mit (Anhang-Seed samt `document_chat`, `cloud_files`). Anders als
+    // beim Dauerauftrag OHNE Pin: ein Pin erzwingt den ersten Aufruf, und ein
+    // Fehlalarm („ein Rezept für Kürbissuppe") legte dann ohne Rückfrage ein
+    // Rezept an — das Werkzeug zu wählen bleibt dem Planer.
+    //
+    // Auch mit gewähltem Notebook: `agenturaCreateOrder` hebt in `turnPlan` die
+    // Notebook-Sperre auf, und die Schleife liest das Notebook selbst
+    // (`notebook_quellen`, im Prompt benannt), bevor sie das Rezept anlegt.
+    const agenturaTarget = agenturaCreateTarget(state.lastUserTextNoMentions ?? userContent);
+    if (agenturaTarget) {
+      log.info(`[Classifier] Agentura create order → loop (${agenturaTarget})`);
+      recordDecision('classifier.tier', 'tier2_agentura_create', {
+        inputs: { target: agenturaTarget },
+      });
+      return {
+        intent: 'agentic',
+        searchSources: [],
+        searchQuery: userContent.slice(0, 500),
+        detectedFilters: null,
+        reasoning:
+          agenturaTarget === 'recipes'
+            ? 'Auftrag, ein Rezept anzulegen → Schleife mit recipes'
+            : 'Auftrag, einen Grünerator-Agenten anzulegen → Schleife mit user_agents',
+        agenturaCreateOrder: true,
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // Gemeinsam für Datei- und Bild-Anhang: ein Erstell-Auftrag über dem Anhang
+    // ist ein Erstell-Turn. `null` = kein Auftrag, der Aufrufer fällt weiter.
+    const classifyCreationOrderOverAttachment = (
+      decision: BranchOf<'classifier.tier'>
+    ): Partial<ChatGraphState> | null => {
+      const orderedKind = compoundGenerationKind(
+        'produktion',
+        state.lastUserTextNoMentions ?? userContent
+      );
+      const orderedIntent = orderedKind ? artifactKind(orderedKind).intent : null;
+      if (!orderedKind || !orderedIntent) return null;
+      log.info(`[Classifier] Creation order over an attachment → ${orderedIntent}`);
+      recordDecision('classifier.tier', decision, { inputs: { kind: orderedKind } });
+      return {
+        intent: orderedIntent,
+        searchSources: [],
+        searchQuery: null,
+        detectedFilters: null,
+        reasoning: `Erstell-Auftrag über dem Anhang: ${artifactKind(orderedKind).label}`,
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    };
+
     // ── TIER 2: Context intents (resource presence, no mutation keywords) ──
     // Summary detection: when documents/attachments are present AND user asks for summary,
     // force summary intent. Without documents, "fasse zusammen" goes to LLM for disambiguation
@@ -691,12 +1035,60 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       };
     }
 
-    // If document chat IDs are present (from @dokumentchat multi-select), force search intent
+    // Ein Erstell-Auftrag über gewähltem Material (Wolke, Connect, @Dokument,
+    // Dokument-Chat, Notebook-Quelle) ist ein Erstell-Turn — VOR den
+    // Zwangssuchen darunter. Die erzwingen `search`, weil der Einzeldurchlauf
+    // diese Arten nur über die Suche liest; `search` hat aber keine Erstell-Art,
+    // und „erstelle ein Sharepic mit diesem Bild" + Wolke-Foto kam live als
+    // „ich bin ein textbasiertes Modell" zurück (Prod 05.11.2026, `steps=0`).
+    // Wer das Material lesen kann, bekommt den Turn: Wolke-Fotos liest der
+    // Sharepic-Creator selbst (`photosForTurn`), also Einzeldurchlauf; alles
+    // andere liest nur die Schleife (`resolveTurnMaterial`), die die bestellte
+    // Art aus dem Auftrag ableitet und über `forceCompoundGeneration` zusichert.
+    // Eine Frage zum Material ohne Auftrag fällt weiter in die Zwangssuche.
+    const freshCloudFiles = !state.cloudFilesCarriedOnly && (hasWolkeFiles || hasConnectFiles);
+    const freshNotebookSources = hasNotebookSources && !state.notebookSourcesCarriedOnly;
+    if (
+      (hasDocumentChat || hasDocuments || freshNotebookSources || freshCloudFiles) &&
+      userContent.length > 0
+    ) {
+      const orderedKind = compoundGenerationKind(
+        'produktion',
+        state.lastUserTextNoMentions ?? userContent
+      );
+      if (orderedKind) {
+        const onlyWolkePhotos =
+          !hasDocumentChat &&
+          !hasDocuments &&
+          !freshNotebookSources &&
+          !hasConnectFiles &&
+          state.wolkeFiles.every(isWolkePhoto);
+        if (orderedKind === 'sharepic' && onlyWolkePhotos) {
+          const orderedTurn = classifyCreationOrderOverAttachment('tier2_cloud_photo_create_order');
+          if (orderedTurn) return orderedTurn;
+        }
+        log.info(`[Classifier] Creation order over picked material → loop (${orderedKind})`);
+        recordDecision('classifier.tier', 'tier2_material_create_order', {
+          inputs: { kind: orderedKind },
+        });
+        return {
+          intent: 'agentic',
+          searchSources: [],
+          searchQuery: userContent.slice(0, 500),
+          detectedFilters: null,
+          reasoning: `Erstell-Auftrag über gewähltem Material: ${artifactKind(orderedKind).label} → Schleife`,
+          hasTemporal: temporal.hasTemporal,
+          complexity,
+          classificationTimeMs: Date.now() - startTime,
+        };
+      }
+    }
+
+    // @dokumentchat multi-select: material for the loop (see the Wolke branch below).
     if (hasDocumentChat && userContent.length > 0) {
-      return classifyWithForcedSearch({
+      return classifyPickedMaterial({
         reason: 'DocumentChat',
-        docCount: state.documentChatIds.length,
-        aiWorkerPool,
+        docCount: documentChatToSearch.length,
         userContent,
         conversationContext,
         topicalContext,
@@ -723,11 +1115,39 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // Artefaktarten, nur an der frühesten Stufe, wo sie am meisten kostet: was
     // Tier 1 beansprucht, sieht keine spätere Prüfung mehr.
     const editVerb = userContent.length > 0 && hasImageEditVerb(userContent);
+    // Liegt im Thread ein früher hochgeladenes Foto (mit Bytes), hat ein
+    // Bearbeitungsauftrag ohne Anhang mehr als ein mögliches Ziel: das zuletzt
+    // erzeugte Bild und die Fotos. Der Einzeldurchlauf kennt nur das erzeugte —
+    // „mach aus meinem ursprünglichen Foto eine Sommer-Variante" bearbeitete das
+    // Winterbild, und ohne erzeugtes Bild kam „Bitte hänge ein Bild an" (#5879).
+    // Der Loop listet beide (`listTurnImageRefs`), und `edit_image` wählt per
+    // `bild`. Entschieden wird am Zustand, nicht am Wortlaut.
+    const threadHasStoredPhoto = (state.threadAttachments ?? []).some(
+      (a) => a.isImage && a.hasFileData
+    );
+    const editInLoop = (from: 'verb' | 'follow_up'): Partial<ChatGraphState> => {
+      log.info(`[Classifier] Image edit with a stored thread photo → loop (${from})`);
+      recordDecision('classifier.tier', 'tier2_image_edit_thread_photo_loop', {
+        inputs: { from },
+      });
+      return {
+        intent: 'agentic',
+        searchSources: [],
+        searchQuery: null,
+        detectedFilters: null,
+        reasoning:
+          'Bildbearbeitung mit gespeichertem Thread-Foto → Loop (edit_image wählt das Bild)',
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    };
     if (
       editVerb &&
       (hasImageAttachments || mentionsImageNoun(userContent)) &&
       !forbidsPersistentAction(userContent, ARTIFACT_NOUN_BY_KIND.image)
     ) {
+      if (!hasImageAttachments && threadHasStoredPhoto) return editInLoop('verb');
       log.info(
         `[Classifier] Image edit detected (attached=${hasImageAttachments}, noun=${mentionsImageNoun(userContent)}), forcing image_edit intent`
       );
@@ -750,10 +1170,9 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // into the system prompt via respondNode regardless of intent.
 
     if (hasDocuments && userContent.length > 0) {
-      return classifyWithForcedSearch({
+      return classifyPickedMaterial({
         reason: 'Document',
         docCount: state.documentIds.length,
-        aiWorkerPool,
         userContent,
         conversationContext,
         topicalContext,
@@ -763,13 +1182,18 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       });
     }
 
-    // @wolke selections force search intent — the wolke file content must reach
-    // respondNode via perSourceResults, and that only happens inside the search path.
-    if (hasWolkeFiles && userContent.length > 0) {
-      return classifyWithForcedSearch({
+    // Gewählte Wolke-/Connect-Dateien sind Material, kein Intent: die Schleife
+    // liest sie selbst (`resolveTurnMaterial`, Vorab-Abruf, `cloud_files`) und
+    // der Planer entscheidet, was der Turn will. Bis 06.11.2026 erzwangen sie
+    // `search`, und `search` montiert kein Erstell-Werkzeug — „erstelle ein bild
+    // von mir …", „nimm das bild im anhang für das sharepic" und „ja" bekamen
+    // live erfundene Ausreden statt eines Werkzeugs. Mitgeführte Dateien (#4112)
+    // beanspruchen den Turn gar nicht mehr: ihn entscheiden die Stufen darunter.
+    if (hasWolkeFiles && !state.cloudFilesCarriedOnly && userContent.length > 0) {
+      return classifyPickedMaterial({
         reason: 'Wolke',
+        hasText: !state.wolkeFiles.every(isWolkePhoto),
         docCount: state.wolkeFiles.length,
-        aiWorkerPool,
         userContent,
         conversationContext,
         topicalContext,
@@ -779,14 +1203,30 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       });
     }
 
-    // @connect selections force search intent — the connected-account file content
-    // must reach respondNode via perSourceResults, and that only happens inside the
-    // search path. Mirrors the @wolke forced-search branch above.
-    if (hasConnectFiles && userContent.length > 0) {
-      return classifyWithForcedSearch({
+    if (hasConnectFiles && !state.cloudFilesCarriedOnly && userContent.length > 0) {
+      return classifyPickedMaterial({
         reason: 'Connect',
+        hasText: !state.connectFiles.every(isWolkePhoto),
         docCount: state.connectFiles.length,
-        aiWorkerPool,
+        userContent,
+        conversationContext,
+        topicalContext,
+        temporal,
+        complexity,
+        startTime,
+      });
+    }
+
+    // Notebook documents handed over from the reader — same reason as @wolke:
+    // their content only reaches respondNode through the search path's fan-out.
+    // Only on the turn they were picked: carried from earlier turns they stay
+    // material (summary, loop seed, search fan-out) but must not claim every
+    // later turn — „Erstelle ein Sharepic …" after a pick would never build
+    // one, and small talk would run a search (#4861).
+    if (hasNotebookSources && !state.notebookSourcesCarriedOnly && userContent.length > 0) {
+      return classifyPickedMaterial({
+        reason: 'NotebookSource',
+        docCount: state.notebookSources.length,
         userContent,
         conversationContext,
         topicalContext,
@@ -800,6 +1240,45 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // Also detect compound queries: notebook + non-default agent = gather-then-apply pipeline.
     if (hasNotebooks) {
       const isNonDefaultAgent = state.agentConfig.identifier !== 'gruenerator-universal';
+
+      // Ein Werkzeugauftrag an ein EIGENES Notebook („sortiere die Quellen",
+      // „was steht auf Seite 12") geht in die Schleife, mit `notebook_quellen`
+      // als erstem Aufruf — dieselbe Form wie der Dauerauftrag in Tier 3.4. Der
+      // Pin macht den Turn zu `mustLoop` (`turnPlan`), das hebt die
+      // Notebook-Sperre in `decideRunAgentic` auf; das Werkzeug fällt ohne
+      // `notebookId` auf das gewählte Notebook zurück. Nicht bei benannten
+      // Agenten (`isCompound` hält sie im Einzeldurchlauf, der Pin liefe dort
+      // ins Leere). Ein System-Notebook nur, wenn das Werkzeug es lesen kann —
+      // EINE Sammlung, in der Locale des Turns — und nicht für einen
+      // Schreibauftrag (schreibgeschützt). Alles andere bleibt die gemessene
+      // Notebook-Suche unten.
+      if (
+        !isNonDefaultAgent &&
+        state.notebookIds.some(
+          (id) =>
+            isUserNotebookId(id) ||
+            (toolReadsSystemNotebook(id, state.userLocale ?? null) &&
+              !looksLikeNotebookWriteAsk(state.lastUserTextNoMentions ?? userContent))
+        ) &&
+        // Ohne Erwähnungen gelesen: `messages` tragen sie als „@Label", und ein
+        // Notebook namens „Kapitel 3 Satzung" pinnte sonst bei jeder Erwähnung.
+        looksLikeNotebookToolAsk(state.lastUserTextNoMentions ?? userContent)
+      ) {
+        log.info('[Classifier] Notebook tool ask → loop with notebook_quellen pinned');
+        recordDecision('classifier.tier', 'tier2_notebook_tool_ask', {});
+        return {
+          intent: 'agentic',
+          mentionPinnedTool: 'notebook_quellen',
+          searchSources: [],
+          searchQuery: userContent.slice(0, 500),
+          detectedFilters: null,
+          reasoning: 'Werkzeugauftrag an ein gewähltes Notebook → Werkzeug notebook_quellen',
+          hasTemporal: temporal.hasTemporal,
+          complexity,
+          classificationTimeMs: Date.now() - startTime,
+        };
+      }
+
       const gatherSources: GatherSource[] = ['notebook-search'];
 
       // Empty user content after mention stripping (e.g., "@hamburg @presse")
@@ -829,7 +1308,6 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       return classifyWithForcedSearch({
         reason: 'Notebook',
         docCount: state.notebookIds.length,
-        aiWorkerPool,
         userContent,
         conversationContext,
         topicalContext,
@@ -840,10 +1318,256 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       });
     }
 
+    // Kein Notebook im Turn, aber der Thread hat schon mit `notebook_quellen`
+    // gearbeitet: ein Werkzeugauftrag („zeig mir fünf Stellen …", „nenne mir die
+    // 10 relevantesten Quellen …") pinnt das Werkzeug, das dann das Notebook des
+    // Threads nimmt. Ohne Pin griff der Planer zu `gruenerator_search` und riet
+    // die Sammlung — live einmal „deutschland" statt Berlin (Testserver
+    // 24.09.2026). Kein Scope wie oben: eine Inhaltsfrage im selben Thread
+    // bleibt frei. Ein System-Notebook nicht für Schreibaufträge.
+    const threadNotebookId = state.threadNotebookId;
+    const askText = state.lastUserTextNoMentions ?? userContent;
+    if (
+      threadNotebookId &&
+      state.agentConfig.identifier === 'gruenerator-universal' &&
+      looksLikeNotebookToolAsk(askText) &&
+      (isUserNotebookId(threadNotebookId) || !looksLikeNotebookWriteAsk(askText))
+    ) {
+      log.info('[Classifier] Tool ask in a notebook thread → loop with notebook_quellen pinned');
+      recordDecision('classifier.tier', 'tier2_thread_notebook_tool_ask', {});
+      return {
+        intent: 'agentic',
+        mentionPinnedTool: 'notebook_quellen',
+        searchSources: [],
+        searchQuery: userContent.slice(0, 500),
+        detectedFilters: null,
+        reasoning: 'Werkzeugauftrag im Thread eines Notebooks → Werkzeug notebook_quellen',
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // Das „ja" auf das Angebot des Turns davor (#4367): die Art steht in
+    // `metadata.offer`, nicht im Text — der Turn wird genau das angebotene
+    // Artefakt, gebaut aus der vorigen Antwort. Vor dem Kurztext-Ausgang
+    // (< 10 Zeichen), der „ja gern" sonst als `direct` ohne Werkzeug beendet.
+    if (
+      state.lastTurnOffer &&
+      !hasAttachmentContext &&
+      !hasImageAttachments &&
+      !hasDocMentions &&
+      !hasCurrentDocument &&
+      !hasCurrentBoard &&
+      acceptsOffer(askText)
+    ) {
+      const kind = state.lastTurnOffer;
+      const lastAssistantText = extractMessageText(
+        messages.filter((m) => m.role === 'assistant').pop()?.content
+      );
+      log.info(`[Classifier] Accepts the offered ${kind} → create it from the previous answer`);
+      recordDecision('classifier.tier', 'tier2_offer_accept', { inputs: { kind } });
+      return {
+        intent: artifactKind(kind).intent ?? 'produktion',
+        acceptedOfferKind: kind,
+        creationTopic: offerTopic(lastAssistantText) || null,
+        searchSources: [],
+        searchQuery: null,
+        detectedFilters: null,
+        reasoning: `Nimmt das Angebot an: ${artifactKind(kind).label}`,
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // „ja" auf eine Rückfrage zu Tabelle, Präsentation oder Explainable des Threads —
+    // ein frei formuliertes Änderungsangebot oder die Löschrückfrage von
+    // confirmGate. Nur der Loop hat edit_sheet/edit_presentation; der
+    // Kurztext-Ausgang unten machte daraus `direct` ohne Werkzeug (#4456).
+    if (
+      !hasAttachmentContext &&
+      acceptsOffer(askText) &&
+      // Die Werkzeug-Rückfrage zählt auch, wenn der Schreiber sie nicht als
+      // Frage ausformuliert hat (live 11.10.2026: „ja" auf die Dokument-
+      // Rückfrage landete bei `direct`).
+      (state.lastTurnPendingConfirm === true ||
+        /\?\s*$/.test(
+          extractMessageText(messages.filter((m) => m.role === 'assistant').pop()?.content)
+        )) &&
+      (state.lastTurnPendingConfirm === true ||
+        state.threadArtifacts?.some((a) =>
+          (QUESTION_EDITABLE_KINDS as readonly string[]).includes(a.kind)
+        ) === true)
+    ) {
+      recordDecision('classifier.tier', 'tier2_artifact_question_accept');
+      return {
+        intent: 'agentic',
+        searchSources: [],
+        searchQuery: null,
+        detectedFilters: null,
+        reasoning: 'Stimmt einer Rückfrage zu einer Tabelle/Präsentation zu → Werkzeug-Loop',
+        artifactEditOrder: true,
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // Der Turn davor hat mit `notebook_quellen` gearbeitet, und dieser knüpft
+    // nur daran an („nun die vorletzte", „die dritte davon", „ja dann mach
+    // das"). Ohne Pin fiel so ein Turn als vage Anschlussfrage auf
+    // `produktion` ohne Werkzeug (Beta 27.09.2026: „kein Werkzeug in diesem
+    // Turn"). Nicht für Erstellaufträge („mach daraus einen Post", „schreib
+    // eine PM dazu"), Höflichkeiten, Schreibaufträge an ein System-Notebook
+    // und nicht, wenn der Turn eigenes Material mitbringt.
+    //
+    // Dieselben Grenzen gelten für den Anschluss an einen GESCHEITERTEN
+    // Werkzeugturn weiter unten; darum stehen sie einmal hier.
+    const lastTurnNotebookId = state.lastTurnNotebookId;
+    const continuesPreviousToolTurn =
+      (!!lastTurnNotebookId || state.lastTurnRetrievalFailed === true) &&
+      state.agentConfig.identifier === 'gruenerator-universal' &&
+      !hasAttachmentContext &&
+      !hasImageAttachments &&
+      !hasBoards &&
+      !hasDocMentions &&
+      !hasCurrentDocument &&
+      continuesToolTurn(askText, messages) &&
+      !editsThreadArtifact(state, userContent);
+    if (
+      continuesPreviousToolTurn &&
+      lastTurnNotebookId &&
+      (isUserNotebookId(lastTurnNotebookId) || !looksLikeNotebookWriteAsk(askText))
+    ) {
+      log.info(
+        '[Classifier] Follow-up on a notebook tool turn → loop with notebook_quellen pinned'
+      );
+      recordDecision('classifier.tier', 'tier2_notebook_turn_followup', {});
+      return {
+        intent: 'agentic',
+        mentionPinnedTool: 'notebook_quellen',
+        searchSources: [],
+        searchQuery: userContent.slice(0, 500),
+        detectedFilters: null,
+        reasoning: 'Anschluss an einen Notebook-Werkzeugturn → Werkzeug notebook_quellen',
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // Anschluss an einen GESCHEITERTEN Werkzeugturn (#3778, beta 28.09.2026):
+    // `notebooks` scheiterte zweimal, dann fiel „finde es" auf `direct`
+    // (Einzeldurchlauf, kein Werkzeug) und „stimmt nicht du hast de tools" auf
+    // `produktion` (Loop, steps=0). Der Zweig darüber greift nur nach einem
+    // GELUNGENEN `notebook_quellen`-Aufruf; nach einem Fehlschlag gibt es
+    // nichts mitzuführen, die Anschlussfrage ist ein neuer Versuch. `agentic`
+    // öffnet den Loop, und der Planer sieht den Fehlschlag im Werkzeug-Replay.
+    // Für rückbezügliche Anschlüsse erzwingt der siebte Weg in
+    // `shouldForceFirstToolCall` den ersten Aufruf; eine nackte Bestätigung
+    // („ja dann mach das") ist dort nicht rückbezüglich und bleibt dem Planer
+    // überlassen. Kein Pin: welches Werkzeug diesmal richtig ist, steht in der
+    // Fehlermeldung (seit #3779 nennt `notebooks` für System-Notebooks
+    // `notebook_quellen`). Nicht für Fragen an die vorige Antwort („warum?"):
+    // die wollen eine Erklärung des Fehlschlags, keinen erzwungenen Neuversuch.
+    if (
+      continuesPreviousToolTurn &&
+      state.lastTurnRetrievalFailed &&
+      !ANSWER_REPEAT_PATTERN.test(askText)
+    ) {
+      log.info('[Classifier] Follow-up on a failed tool turn → loop');
+      recordDecision('classifier.tier', 'tier2_failed_tool_turn_followup', {});
+      return {
+        intent: 'agentic',
+        searchSources: [],
+        searchQuery: userContent.slice(0, 500),
+        detectedFilters: null,
+        reasoning: 'Anschluss an einen fehlgeschlagenen Werkzeugturn → Loop',
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    }
+
     // Context-only fallback branches — fire only when no search-capable
     // mention above already routed the request.
 
     if (hasAttachmentContext && userContent.length > 0) {
+      // Ein Erstell-Auftrag über dem Anhang ist ein Erstell-Turn, kein
+      // Schreibauftrag am Material. Dieser Rückfall lief vor jeder Erstell-Regel
+      // und machte „erstelle ein Sharepic aus dieser PM" oder „mach daraus eine
+      // Präsentation" mit Paste-Chip zu `produktion` ohne Werkzeug (live
+      // 15.10.2026). Dasselbe Prädikat wie der Router, damit beide dieselbe Art
+      // lesen. Arten ohne eigenen Intent (Dokument, Board) bleiben `produktion`;
+      // die hebt der Router mit dem Werkzeug in den Loop.
+      //
+      // Bewusst VOR dem Notebook-Zweig darunter: dessen erzwungene Suche baute
+      // nie ein Artefakt (`search` hat keine Erstell-Art), ein Notebook-Agent
+      // beantwortete „mach daraus eine Präsentation" also mit Text. Der bestellte
+      // Gegenstand und sein Stoff im Anhang gehen der Notebook-Erdung vor.
+      const orderedTurn = classifyCreationOrderOverAttachment('tier2_attachment_create_order');
+      if (orderedTurn) return orderedTurn;
+
+      // Agent-bound default notebooks (or a deliberate composer pick): the
+      // attachment is working material (e.g. a pasted citizen email), but the
+      // answer must still be grounded in the notebook. `produktion` would skip
+      // the search stage entirely (intentExecutionService), so the mandatory
+      // research step of notebook-bound agents would silently never run. The
+      // topic for the query refiner lives in the attachment, not in the typed
+      // instruction ("Antworte auf diese E-Mail: …"), so pass an excerpt as
+      // topical context.
+      //
+      // Not when the order reworks the attachment itself („rechtschreibung
+      // korrigieren", „übersetze das", „kürze den Text"): that is text work on
+      // material already here, and the forced search put it into the loop under
+      // `toolChoice: required` — live 29.09.2026 the planner then summarised the
+      // pasted newsletter instead of correcting it.
+      //
+      // The same holds for a chosen recipe that declares research (its
+      // `recommendedTools` name `gruenerator_search`): `@wahlpruefstein` with a
+      // pasted catalogue on the default agent has no notebook, so it used to
+      // fall through to `produktion` — eval 05.11.2026: 0 of 12 catalogues got
+      // a single search, every answer opened with "Da ich … keine Recherche
+      // durchgeführt habe".
+      const defaultNotebookScopeCount =
+        (state.defaultNotebookCollectionIds?.length ?? 0) +
+        (state.defaultNotebookDocumentIds?.length ?? 0);
+      // Auch das vorab geladene Rezept eines Ein-Rezept-Agenten zählt
+      // (Bürger*innenanfragen): es steht nicht in `activeSkillMention`, verlangt
+      // aber die Recherche — „Hier ist die Mail" bleibt dort eine Suche.
+      const turnRecipe =
+        state.activeSkillMention ??
+        (state.agentConfig ? ownedDefaultRecipeMention(state.agentConfig) : null);
+      const recipeWantsSearch =
+        turnRecipe != null &&
+        recommendedToolsFor(turnRecipe, () => true).includes('gruenerator_search');
+      //
+      // Und nicht, wenn die Zeile den Paste nur vorstellt („Hier sind die
+      // Termine"): sie fragt nichts und bestellt nichts, die erzwungene Suche
+      // holte Programme zu einer Terminliste (#5484). Gilt nur fürs Notebook;
+      // ein Rezept mit Recherche sucht auch bei „Hier der Katalog:" weiter.
+      const typedForAttachment = state.lastUserTextNoMentions ?? userContent;
+      const notebookSearchWanted =
+        defaultNotebookScopeCount > 0 && !presentsPasteOnly(typedForAttachment);
+      if ((notebookSearchWanted || recipeWantsSearch) && !reworksSuppliedText(typedForAttachment)) {
+        return classifyWithForcedSearch({
+          reason: notebookSearchWanted ? 'AttachmentDefaultNotebook' : 'AttachmentResearchRecipe',
+          docCount: defaultNotebookScopeCount,
+          userContent,
+          conversationContext,
+          topicalContext: [
+            topicalContext,
+            `- Inhalt der hochgeladenen Datei: "${extractAttachmentTopicHint(state.attachmentContext!)}"`,
+          ]
+            .filter(Boolean)
+            .join('\n'),
+          temporal,
+          complexity,
+          startTime,
+        });
+      }
+
       log.info(
         `[Classifier] File attachment detected (${state.attachmentContext!.length} chars), forcing produktion intent`
       );
@@ -861,6 +1585,13 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
 
     // Image attachments (no edit verb above) — vision model interprets in respond.
     if (hasImageAttachments) {
+      // Derselbe Erstell-Auftrag wie beim Datei-Anhang: „erstelle ein Sharepic …"
+      // mit Foto darf nicht im Vision-Text enden (live 05.11.2026).
+      const orderedTurn = classifyCreationOrderOverAttachment(
+        'tier2_image_attachment_create_order'
+      );
+      if (orderedTurn) return orderedTurn;
+
       log.info(
         `[Classifier] Image attachment detected (${state.imageAttachments.length} images), forcing produktion intent`
       );
@@ -921,38 +1652,45 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // search node fires before respondNode.
     const agentWantsExamples =
       Array.isArray(state.agentConfig.enabledTools) &&
-      (state.agentConfig.enabledTools.includes('examples') ||
-        state.agentConfig.enabledTools.includes('pressemitteilung_examples')) &&
+      state.agentConfig.enabledTools.includes('examples') &&
       state.agentConfig.alwaysSearchesExamples === true;
     // For content-creation agents, the noun alone is enough — typical prompts
-    // are bare noun-phrases like "PM zu X" or "Tweet zur Verkehrswende"
-    // without an explicit creation verb. PMs and social-media posts live in
-    // different Qdrant collections, so split them into two intents and use
-    // secondaryIntent for mixed prompts ("Tweet UND PM zu X") so the search
-    // node can fan out.
+    // are bare noun-phrases like "Tweet zur Verkehrswende" without an explicit
+    // creation verb.
+    //
+    // Der PM-Arm ist mit dem Verdikt weg. Er lautete „wantsPm ?
+    // pressemitteilung_examples : social_post" plus `secondaryIntent:
+    // 'examples'` für gemischte Aufforderungen („Tweet UND PM zu X"). Gemessen
+    // erreichte er genau EINEN ausgelieferten Agenten: `alwaysSearchesExamples`
+    // steht nur auf `gruenerator-ricarda-lang` (Tweets, `enabledTools:
+    // ['examples']`, Sammlung `ricarda_lang_tweets`) — die LV-PR-Agenten, die
+    // `pressemitteilung_examples` in `enabledTools` führen, setzen das Flag
+    // nicht. Das Feld ist auch nirgends einstellbar (kein UI, keine Spalte).
+    // Eine PM-Aufforderung an den Tweet-Agenten fällt jetzt in die normale
+    // Klassifikation und schreibt mit dem Rezept `presse`, statt LV-PMs gegen
+    // eine Tweet-Sammlung zu suchen.
     if (agentWantsExamples && userContent.length > 0) {
-      const wantsPm = PM_NOUN_PATTERN.test(userContent);
-      const wantsSocial = SOCIAL_NOUN_PATTERN.test(userContent);
-      if (wantsPm || wantsSocial) {
-        // Social-only prompts route to `social_post` (text; a sharepic half
-        // only when the message names one). Mixed PM+social prompts keep the
-        // dual-search behavior.
-        const primary: SearchIntent = wantsPm ? 'pressemitteilung_examples' : 'social_post';
-        const secondary: SearchIntent | null = wantsPm && wantsSocial ? 'examples' : null;
-        // Platform hint for the social composer/generator. Null when
-        // unspecified → generic rubric.
-        const platform = detectSocialPlatform(userContent);
+      if (SOCIAL_NOUN_PATTERN.test(userContent)) {
+        // Das Verdikt hiess `social_post` und ist mit ihm gefallen. Was der
+        // Block WOLLTE, steht in seinem eigenen Namen: `alwaysSearchesExamples`
+        // — der Turn soll auf echten Posts der Kanäle gegründet sein, und
+        // genau das tut `examples`. Die Kombischeibe (Karte, Sharepic-Hälfte,
+        // eigene Rubrik) war nie das, wonach das Flag fragte.
+        //
+        // Die Textsorte trägt jetzt das Rezept: `examples` ist ein
+        // Einzeldurchlauf, und die Rezeptwahl läuft über `rezept_laden` im
+        // Loop (oder per @-Erwähnung) statt über das Plattformwort, aus dem
+        // hier vorher `platform` gelesen wurde.
         log.info(
-          `[Classifier] Content-creation agent (${state.agentConfig.identifier}) → primary=${primary}${secondary ? `, secondary=${secondary}` : ''}${platform ? `, platform=${platform}` : ''}`
+          `[Classifier] Content-creation agent (${state.agentConfig.identifier}) → examples (Social-Auftrag)`
         );
         return {
-          intent: primary,
-          secondaryIntent: secondary,
-          platform,
+          intent: 'examples',
+          secondaryIntent: null,
           searchSources: [],
           searchQuery: extractSearchTopic(userContent) || userContent,
           detectedFilters: null,
-          reasoning: `Agent ${state.agentConfig.identifier} requires ${primary}${secondary ? ` + ${secondary}` : ''} grounding for content creation`,
+          reasoning: `Agent ${state.agentConfig.identifier} requires example grounding for content creation`,
           hasTemporal: temporal.hasTemporal,
           complexity,
           classificationTimeMs: Date.now() - startTime,
@@ -963,7 +1701,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // Sharepic agent is single-purpose: selecting it means the user wants a
     // sharepic. Bare topic prompts ("zur Verkehrswende") carry no sharepic
     // keyword, so the heuristic would route them to `direct` and never reach
-    // sharepicGenerationService. Force the `sharepic` intent here — except for
+    // the sharepic intent handler. Force the `sharepic` intent here — except for
     // obvious meta/help questions about the assistant itself, which should
     // still get a normal answer. Image attachments already returned `direct`
     // above (vision), so they never reach this branch.
@@ -993,7 +1731,15 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // prompts otherwise fall through to `direct` and never reach the bundestag
     // search branch. Force it here — except obvious meta/help questions. de-AT
     // never reaches this (agent is de-DE only; downgrade guard above also covers it).
-    const isBundestagAgent = state.agentConfig.identifier === 'gruenerator-bundestag';
+    // Its recipe `@bundestagsrecherche` stands in front of the agent since
+    // 11/2026 (#6122) and forces the same, found by owner rather than by name.
+    // It is a method recipe, so it rides in `methodSkillMentions`, not in
+    // `activeSkillMention` (`partitionTurnRecipes`).
+    const isBundestagAgent =
+      state.agentConfig.identifier === 'gruenerator-bundestag' ||
+      [state.activeSkillMention, ...(state.methodSkillMentions ?? [])].some(
+        (mention) => mention != null && resolveSkillMention(mention) === 'gruenerator-bundestag'
+      );
     if (
       isBundestagAgent &&
       state.userLocale !== 'de-AT' &&
@@ -1001,7 +1747,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       !looksLikeMetaQuestion
     ) {
       log.info(
-        `[Classifier] Bundestag agent (${state.agentConfig.identifier}) active → forcing bundestag intent`
+        `[Classifier] Bundestag research (agent ${state.agentConfig.identifier}, Rezept ${state.agentConfig.identifier === 'gruenerator-bundestag' ? '-' : 'bundestagsrecherche'}) → forcing bundestag intent`
       );
       return {
         intent: 'bundestag',
@@ -1035,9 +1781,11 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       );
       const scopedServerId = matchMcpServerByName(userContent, servers);
       if (scopedServerId) {
-        log.info('[Classifier] MCP prose routing → mcp intent', { scope: scopedServerId });
+        // `agentic` + Scope statt des stillgelegten `mcp` (#4043): Schleife,
+        // Montage und Werkzeug-Hinweis hängen am Scope.
+        log.info('[Classifier] MCP prose routing → agentic + scope', { scope: scopedServerId });
         return {
-          intent: 'mcp',
+          intent: 'agentic',
           mcpServerScope: scopedServerId,
           searchSources: [],
           searchQuery: null,
@@ -1074,21 +1822,34 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     if (looksLikeSocialCreation && userContent.length >= 10) {
       if (hasExplicitSharepicWord(userContent) && !POST_NOUN_PATTERN.test(userContent)) {
         // "Sharepic für Instagram" — a sharepic ask that merely names a
-        // platform. Defer to the sharepic route. Naming both ("Post mit
-        // Sharepic") stays here: social_post carries the sharepic half itself.
+        // platform. Defer to the sharepic route.
+        //
+        // Der zweite Halbsatz von früher („Post mit Sharepic" bleibt hier, weil
+        // social_post die Sharepic-Hälfte selbst trägt) ist mit dem Verdikt weg:
+        // ein Post-Auftrag ist jetzt ein Schreibauftrag, kein Artefakt-Auftrag.
+        // „Post MIT Sharepic" nennt das Post-Nomen und fällt deshalb weiter in
+        // den Zweig darunter — es wird zum Text, und das Sharepic bestellt man
+        // im nächsten Turn (oder direkt mit „Sharepic zu …").
         log.info('[Classifier] Sharepic-only ask with a platform hint — deferring');
       } else {
-        const platform = detectSocialPlatform(userContent);
-        log.info(
-          `[Classifier] Social post creation → social_post${platform ? ` (platform=${platform})` : ''}`
-        );
+        // Das Gitter bleibt, das Verdikt wechselt. Ein Social-Post ist eine
+        // TEXTSORTE, keine Artefaktart: `produktion` ist der Einzeldurchlauf,
+        // auf dem das Rezept per @-Erwähnung kommt; im Loop wählt das Modell
+        // es über `rezept_laden` (korpusgestützt, mit AT-Gabelung, mit
+        // angelerntem Stil und mit LV-Vorzug). Die
+        // eingebaute Rubrik des alten Zweigs widersprach den Rezepten messbar.
+        //
+        // Warum der Block überhaupt stehenbleibt, statt die Heuristik machen zu
+        // lassen: er ist der Grund, warum ein Schreibauftrag nicht als
+        // Beispiel-Stöberei (`examples`, deren Verbliste `schreib` enthält) und
+        // nicht als Schleifen-Turn endet. Nur das Etikett war falsch.
+        log.info('[Classifier] Social post creation → produktion (Rezept schreibt)');
         return {
-          intent: 'social_post',
-          platform,
+          intent: 'produktion',
           searchSources: [],
           searchQuery: extractSearchTopic(userContent) || userContent,
           detectedFilters: null,
-          reasoning: 'Social post creation',
+          reasoning: 'Social post creation — Rezept auf dem Einzeldurchlauf',
           hasTemporal: temporal.hasTemporal,
           complexity,
           classificationTimeMs: Date.now() - startTime,
@@ -1105,7 +1866,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     //
     // `tc` is the thread's NEWEST artifact unless the thread holds several and
     // the resolver picked an older one — see pickThreadArtifact.
-    const tc = await pickThreadArtifact(state, userContent);
+    const tc = await pickThreadArtifact(state, userContent, editTarget);
     if (tc && userContent.length > 0) {
       // "Kürze die Begründung auf die Hälfte" after a chat-created doc: the
       // modify verbs match, but every doc branch above was gated on an anchor a
@@ -1118,12 +1879,38 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
         !hasAnyDocuments &&
         !hasBoards &&
         docModifyPattern.test(userContent) &&
+        // Und nur mit Adressat: `tc` ist Dauerzustand, das Verb allein kein
+        // Auftrag an ein altes Dokument (#3941, siehe docFollowUpAddressed).
+        docFollowUpAddressed(state, 'document', userContent, tc) &&
         // "Gib den Stand als JSON aus, keine Dokumentaktion" matches the modify
         // verbs and used to update the thread's last document anyway — this tier
         // is purely positive-patterned and had no negation check.
-        !forbidsPersistentAction(userContent, ARTIFACT_NOUN_BY_KIND.document)
+        !forbidsPersistentAction(userContent, ARTIFACT_NOUN_BY_KIND.document) &&
+        // "Erstelle eine aktualisierte Zusammenfassung in zwei Stichpunkten"
+        // orders a CHAT answer — the modify verb belongs to the summary, not
+        // the artifact. Sticks only when the document itself is named.
+        !asksForChatDeliverable(userContent, ARTIFACT_NOUN_BY_KIND.document)
       ) {
-        log.info('[Classifier] Follow-up doc edit via lastToolContext → modify_doc', {
+        // Gezielte Änderungen gehen an read_document/edit_document_text im
+        // Loop — modify_doc schrieb für „kürz die Begründung" das ganze
+        // Dokument neu in den Chat, samt Bestätigungskarte. Es bleibt der Weg
+        // für ein ausdrückliches Neuschreiben.
+        if (!FULL_REWRITE_ASK.test(userContent)) {
+          recordDecision('classifier.tier', 'tier2.7_doc_targeted_edit');
+          return {
+            intent: 'agentic',
+            docMentionIds: [tc.ref],
+            searchSources: [],
+            searchQuery: null,
+            detectedFilters: null,
+            reasoning: 'lastToolContext(document) + gezielte Änderung → edit_document_text im Loop',
+            artifactEditOrder: true,
+            hasTemporal: temporal.hasTemporal,
+            complexity,
+            classificationTimeMs: Date.now() - startTime,
+          };
+        }
+        log.info('[Classifier] Follow-up doc rewrite via lastToolContext → modify_doc', {
           ref: tc.ref,
         });
         return {
@@ -1138,6 +1925,44 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
           classificationTimeMs: Date.now() - startTime,
         };
       }
+      // "Mach die erste Zeile fett" after a chat-created sheet: without this
+      // branch the follow-up fell through to GenerationScope, whose intent
+      // space is creation-only — it silently created a second, unrelated
+      // sheet instead of editing the one just made.
+      if (
+        tc.kind === 'sheet' &&
+        tc.ref &&
+        !hasCurrentDocument &&
+        !hasSheetMentions &&
+        // A spreadsheet file in the thread does not block: with a CSV AND a
+        // chat-made sheet, an edit order goes to the editable sheet, not into
+        // a new copy of the file (decision 08.11.2026). Calculation questions
+        // carry no modify verb and stay with the file.
+        (!hasAnyDocuments || state.hasTabularAttachment === true) &&
+        !hasBoards &&
+        docModifyPattern.test(userContent) &&
+        docFollowUpAddressed(state, 'sheet', userContent, tc) &&
+        !forbidsPersistentAction(userContent, ARTIFACT_NOUN_BY_KIND.sheet) &&
+        // Same escape as the doc branch: a summary/bullet-point order without
+        // the word "Tabelle" wants the answer in chat, not 7 sheet ops
+        // (QA 08/2026: the two Stichpunkte never appeared).
+        !asksForChatDeliverable(userContent, ARTIFACT_NOUN_BY_KIND.sheet)
+      ) {
+        log.info('[Classifier] Follow-up sheet edit via lastToolContext → edit_sheet', {
+          ref: tc.ref,
+        });
+        return {
+          intent: 'edit_sheet',
+          sheetEditId: tc.ref,
+          searchSources: [],
+          searchQuery: null,
+          detectedFilters: null,
+          reasoning: 'lastToolContext(sheet) + modification keywords → edit_sheet on last sheet',
+          hasTemporal: temporal.hasTemporal,
+          complexity,
+          classificationTimeMs: Date.now() - startTime,
+        };
+      }
       // "Nochmal, aber abends mit warmem Licht" after image generation — unlocks
       // the router's last-image rehydration (gated on intent === 'image_edit').
       //
@@ -1146,14 +1971,28 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       // dunkler"). Sie trägt weder ein Bearbeiten-Verb noch eine Neu-Formel, lag
       // deshalb bis zur Löschung der LLM-Stufe bei dieser und fiel danach ins
       // Residual — Prosa auf einen Auftrag, für den ein Bild bereitlag.
+      //
+      // Und nur mit Adressat — das Bild kam im Turn davor, oder der Auftrag nennt
+      // eins. `last_tool_context` bleibt „image", bis das nächste Artefakt kommt,
+      // und `isImageRegenRequest` feuert auf „nochmal"/„anders": Turns später
+      // wurde „Erklär das nochmal" zur Bildbearbeitung (Beta-Audit 30.09.2026).
+      //
+      // Ein Turn, der ein anderes Artefakt nennt, will das Bild DARIN, nicht ein
+      // anderes Bild: „nimm dieses bild und pack es in ein Sharepic" ging an
+      // FLUX zurück (live 06.11.2026), ebenso Dokument und Präsentation. Er
+      // fällt durch zum Weg dieses Artefakts, der das erzeugte Bild mitnimmt
+      // (`takesThreadImage`).
       if (
         tc.kind === 'image' &&
         !hasImageAttachments &&
+        !namesNonImageArtifact(userContent) &&
+        addressesThreadImage(userContent, state.lastTurnEditables?.includes('image') === true) &&
         (hasImageEditVerb(userContent) ||
           isImageRegenRequest(userContent) ||
           isImageEditInstruction(userContent)) &&
         !forbidsPersistentAction(userContent, ARTIFACT_NOUN_BY_KIND.image)
       ) {
+        if (threadHasStoredPhoto) return editInLoop('follow_up');
         log.info('[Classifier] Follow-up image edit via lastToolContext → image_edit');
         return {
           intent: 'image_edit',
@@ -1189,10 +2028,23 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       // is the sharepic's own background, which the sharepic edit path CAN change.
       // The explicit phrasings still reach image_edit: Tier 1 above claims
       // "bearbeite das Bild" (edit verb + image noun) before this branch runs.
+      // Wie die Edit-Weiche im Router (`earlyHandlerStage`): nur der Auftrag
+      // zählt, und mit mitgebrachtem Stoff nur, wenn er das Sharepic meint —
+      // sonst kürzt „kürzer bitte" unter einem Newsletter das Sharepic (#3918).
+      //
+      // `tc` stammt aus `last_tool_context`, und das überschreibt erst das
+      // nächste Artefakt — nach beliebig vielen Frage-Turns steht dort noch
+      // „sharepic". Deshalb derselbe Adressat wie im Router (Beta-Audit
+      // 30.09.2026); die offene Karte sieht nur der Router.
       if (
         tc.kind === 'sharepic' &&
         !hasImageAttachments &&
-        isSharepicEditInstruction(userContent)
+        isSharepicEditInstruction(orderText(userContent)) &&
+        orderMayMeanArtifact(userContent, namesSharepicTarget) &&
+        sharepicEditAddressed(orderText(userContent), {
+          cardOpen: false,
+          lastTurnSharepic: state.lastTurnEditables?.includes('sharepic') === true,
+        })
       ) {
         log.info('[Classifier] Follow-up sharepic edit via thread artifact → sharepic');
         recordDecision('classifier.tier', 'tier2.7_sharepic_followup', {
@@ -1213,7 +2065,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       // turn: without this the vague follow-up went to the LLM which picked
       // `direct` — the connector was never called (observed live). Re-scope to the
       // last connector via tc.ref so the explicit-scope mount runs (retry-on-
-      // missing + note + forced first call). Fires on an MCP-action verb, an
+      // missing + note). Fires on an MCP-action verb, an
       // anaphoric marker, OR a short IMPERATIVE continuation (a "do it" message
       // that is NOT a new knowledge question, a first-person comment, or
       // chitchat). Never hijacks a request to create one of our own artifacts.
@@ -1230,12 +2082,15 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
           MCP_CONTINUATION_REFERENTIAL.test(userContent) ||
           isImperativeContinuation)
       ) {
-        log.info('[Classifier] Follow-up via lastToolContext(mcp) → mcp', { scope: tc.ref });
+        log.info('[Classifier] Follow-up via lastToolContext(mcp) → agentic + scope', {
+          scope: tc.ref,
+        });
         recordDecision('classifier.tier', 'tier2.7_mcp_followup', {
           inputs: { mcpScope: tc.ref },
         });
+        // `agentic` + Scope statt des stillgelegten `mcp` (#4043), wie oben.
         return {
-          intent: 'mcp',
+          intent: 'agentic',
           mcpServerScope: tc.ref,
           searchSources: [],
           searchQuery: null,
@@ -1306,15 +2161,98 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       };
     }
 
-    // ── TIER 3: Heuristic pre-check ──
-    // Short messages: always use heuristics (likely greetings)
-    if (userContent.length < 10) {
-      const result = heuristicClassify(userContent, {
-        hasTabularAttachment: state.hasTabularAttachment ?? false,
+    // ── TIER 2.97: Auftrag an ein vorhandenes Artefakt mit Loop-Werkzeugen ──
+    // „Da fehlt noch Gießen in der Tabelle": kein Änderungsverb, also greift
+    // Tier 2.7 nicht, und der Auflöser in 3.8 entschied live mal `tabelle`
+    // (zweite Tabelle), mal `keine` (werkzeuglose Absage). Vor der Heuristik:
+    // „Erklär im Explainable den Begriff einfacher" wurde dort live zu
+    // `create_explainable`, einem zweiten Explainable. Nennt der Auftrag
+    // das vorhandene Artefakt und bestellt nichts Neues, entscheidet der Loop
+    // mit dessen Lese- und Bearbeitungswerkzeugen.
+    // Eine Folie ist ein Teil des Decks: „Füg noch eine Folie zu den Kosten
+    // hinzu" ändert die vorhandene Präsentation, auch mit „noch eine" — live
+    // (Eval 12.10.2026) wurde es `produktion` ohne Werkzeug.
+    const slidePartOrder =
+      SLIDE_PART.test(userContent) &&
+      SLIDE_ORDER_VERB.test(userContent) &&
+      !/\?\s*$/.test(userContent) &&
+      !PRESENTATION_NOUN.test(userContent) &&
+      state.threadArtifacts?.some((a) => a.kind === 'presentation') === true;
+    const namedKind = namedLoopArtifact(userContent) ?? (slidePartOrder ? 'presentation' : null);
+    if (
+      namedKind &&
+      state.threadArtifacts?.some((a) => a.kind === namedKind) === true &&
+      (slidePartOrder || !NEW_ARTIFACT_ASK.test(userContent)) &&
+      !forbidsPersistentAction(userContent)
+    ) {
+      recordDecision('classifier.tier', 'tier2.97_existing_artifact_order', {
+        inputs: { kind: namedKind },
       });
+      return {
+        intent: 'agentic',
+        artifactEditOrder: true,
+        searchSources: [],
+        searchQuery: null,
+        detectedFilters: null,
+        reasoning: `Auftrag an die vorhandene ${namedKind} → Loop mit ihren Werkzeugen`,
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // ── TIER 3: Heuristic pre-check ──
+    // Ein „ja" auf das Vorlagen-Angebot der Antwort davor ist die Designfrage
+    // selbst (`examples`, wie „welche Vorlage passt?") — erst dort erzwingt der
+    // Loop den Werkzeugaufruf. Vor dem Kurznachrichten-Zweig, denn „ja gern"
+    // ist kürzer als zehn Zeichen und liefe sonst als `direct` ohne Werkzeuge.
+    const lastAssistantText = extractMessageText(
+      messages.filter((m) => m.role === 'assistant').pop()?.content
+    );
+    const classifyHeuristically = () =>
+      acceptsVorlagenOffer(userContent, lastAssistantText)
+        ? {
+            intent: 'examples' as const,
+            searchQuery: null,
+            reasoning: 'Accepts the offer to show Sharepic-Vorlagen',
+            confidence: 0.8,
+          }
+        : heuristicClassify(userContent, {
+            hasTabularAttachment: state.hasTabularAttachment ?? false,
+            hasSheetFile: state.hasSheetFile ?? false,
+            sitesEntitled: state.sitesEntitled === true,
+          });
+
+    // Ein Prosa-Verdikt (ausser dem Gruss) geht an den Loop, nie an eine Antwort
+    // ohne Werkzeug: Kurznachrichten („heller", „kürzer", „und Bayern?") sind das,
+    // was der Thread sagt, und nur der Loop sieht den Thread samt seinen
+    // Werkzeugen (`edit_image`, `edit_sharepic`, Suche). Live 05.11.2026: „die
+    // Mühle an den Rand …" lief ohne Werkzeug, und die Antwort erzählte eine
+    // Anpassung, die nie stattfand. Ein angehängtes Foto bleibt beim
+    // Einzeldurchlauf (`isPixelTurn`, im Router).
+
+    // Short messages: heuristics decide the verdict; prose goes to the loop.
+    if (userContent.length < 10) {
+      const result = classifyHeuristically();
       log.info(
         `[Classifier] Short message, heuristics: ${result.intent} (confidence: ${result.confidence.toFixed(2)})`
       );
+      if (proseGoesToLoop(result.intent)) {
+        recordDecision('classifier.tier', 'tier3_short_message_to_loop', {
+          inputs: { heuristicIntent: result.intent },
+        });
+        return {
+          intent: 'agentic',
+          searchSources: [],
+          searchQuery: null,
+          detectedFilters: null,
+          reasoning: 'Kurznachricht ohne Abruf-Verdikt → Loop',
+          ...proseOrigin(result.intent),
+          hasTemporal: temporal.hasTemporal,
+          complexity,
+          classificationTimeMs: Date.now() - startTime,
+        };
+      }
       recordDecision('classifier.tier', 'tier3_short_message', {
         inputs: { heuristicIntent: result.intent, confidence: result.confidence },
       });
@@ -1331,9 +2269,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     }
 
     // Try heuristics first - check confidence
-    const heuristic = heuristicClassify(userContent, {
-      hasTabularAttachment: state.hasTabularAttachment ?? false,
-    });
+    const heuristic = classifyHeuristically();
 
     // Both penalties were written to "force the LLM tier". That tier is gone
     // (the dispositions series deleted Tier 4), so what they do NOW is hold the
@@ -1347,12 +2283,13 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     const isSearchIntent = !NON_SEARCH_INTENTS.has(heuristic.intent);
     const needsDecomposition = isSearchIntent && looksMultiTopic(userContent);
 
-    // A short message inside a running conversation carries no signal of its
-    // own. The penalty is not its only job any more: `isVagueFollowup` also
-    // feeds `selfContained` at Tier 3.5, which is what keeps "mach es blauer"
-    // out of a planner that has nothing to plan.
+    // A short message inside a running conversation carries no signal of its own,
+    // so a confident NON-prose verdict (artifact, gated) is held back from the
+    // Tier-3 early return. This penalty is all that is left of `isVagueFollowup`:
+    // it no longer feeds `selfContained` (deleted) and decides nothing about prose
+    // — every prose verdict goes to the loop regardless. Dropping it flipped three
+    // artifact and one gated census verdict, which this change must not do.
     const isVagueFollowup = conversationContext && userContent.split(/\s+/).length <= 8;
-
     const effectiveConfidence =
       heuristic.confidence - (needsDecomposition ? 0.3 : 0) - (isVagueFollowup ? 0.25 : 0);
 
@@ -1456,15 +2393,43 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       };
     }
 
-    if (looksLikeRecurringOrder(userContent)) {
-      log.info('[Classifier] Recurring order (direct route, LLM skipped)');
+    // Ein Dauerauftrag geht in die Schleife, nicht auf einen Intent: der Pin
+    // auf `recurring_tasks` zwingt den Turn hinein (`turnPlan`) und kündigt das
+    // Werkzeug an (`buildPinnedToolNote`), so wie `@umfragen` es über die
+    // Erwähnung tut — nur dass hier der Detektor pinnt. Der Loop-Planer füllt
+    // Takt und Zustellung selbst, und das Anlegen ist eine Karte; bis 09/2026
+    // schrieb der Intent `create_recurring_task` ohne Bestätigung in die DB.
+    if (state.scheduledTasksEnabled && looksLikeRecurringOrder(userContent)) {
+      log.info('[Classifier] Recurring order → loop with recurring_tasks pinned (LLM skipped)');
       recordDecision('classifier.tier', 'tier3.4_recurring_order', {});
       return {
-        intent: 'create_recurring_task',
+        intent: 'agentic',
+        mentionPinnedTool: 'recurring_tasks',
         searchSources: [],
         searchQuery: userContent.slice(0, 500),
         detectedFilters: null,
-        reasoning: 'Wiederkehrender Auftrag (Takt + Zustellung erkannt)',
+        reasoning: 'Wiederkehrender Auftrag (Takt + Zustellung erkannt) → Werkzeug recurring_tasks',
+        hasTemporal: temporal.hasTemporal,
+        complexity,
+        classificationTimeMs: Date.now() - startTime,
+      };
+    }
+
+    // Eine Frage an die eigenen Notebooks, ohne gewähltes Notebook (das trägt
+    // Tier 2 mit `notebook_quellen`). Ohne Pin lief „Was steht in meinem
+    // Notebook zur Kommunalwahl?" als `direct@0.5` ohne Zwang in den Loop, und
+    // der Planer griff 3 von 3 Mal zuerst zu `find_content` — dem Werkzeug, das
+    // Notebooks laut eigener Beschreibung nicht erreicht (#5137).
+    if (asksOwnNotebookContents(userContent)) {
+      log.info('[Classifier] Own-notebook ask → loop with notebooks pinned (LLM skipped)');
+      recordDecision('classifier.tier', 'tier3.4_own_notebook', {});
+      return {
+        intent: 'agentic',
+        mentionPinnedTool: 'notebooks',
+        searchSources: [],
+        searchQuery: userContent.slice(0, 500),
+        detectedFilters: null,
+        reasoning: 'Frage an die eigenen Notebooks → Werkzeug notebooks',
         hasTemporal: temporal.hasTemporal,
         complexity,
         classificationTimeMs: Date.now() - startTime,
@@ -1477,44 +2442,6 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // Only retrieval-shaped intents demote — generation/platform-gated intents
     // (sharepic, social_post, image, ...) and chat-recall phrasings keep the
     // LLM tier so their gates/HITL/routing stay intact.
-    // A writing order whose substance the user did NOT supply demotes too. The
-    // heuristic itself already draws this line — `isCreativeTask && isLongPaste`
-    // scores 0.82 while `isCreativeTask` alone scores 0.75 — it just resolved
-    // both to `direct`. Demoting the second case is what makes "schreib eine
-    // Pressemitteilung zu X" reach a planner that can search, instead of being
-    // written from parametric memory.
-    const unsourcedWriting =
-      NO_RETRIEVAL_VERDICTS.has(heuristic.intent) &&
-      looksLikeUnsourcedWritingOrder(userContent, { hasOwnMaterial: turnCarriesOwnMaterial });
-
-    // The default flips here: a no-retrieval verdict at this point is the
-    // heuristic table's RESIDUAL, not a finding — `direct@0.50` is what the
-    // rule table returns when nothing matched. Treating "nothing matched" as
-    // "needs no tool" is the bug class the three rescue predicates were each
-    // patching one shape of. Now the residual loops unless the turn positively
-    // shows it is self-contained (`looksLikeSelfContainedTurn`, which is also
-    // what the router's gate consults — one rule, one implementation).
-    //
-    // A short follow-up is exempt on purpose. It is the one case where the
-    // THREAD decides and the message text cannot: "mach es blauer" carries no
-    // signal at all, and the -0.25 penalty above exists precisely to send it to a
-    // tier that can read the conversation. Looping it would strand an artifact
-    // follow-up in a planner with nothing to plan.
-    //
-    // `lastToolContext` is the second half of that: mentions are stripped from
-    // message text on send, so a thread that just produced a sharepic is the
-    // ONLY evidence that "und jetzt noch die Uhrzeit ergänzen" is an edit rather
-    // than a topic. The word cap is what keeps it narrow — a full new question
-    // asked after a sharepic is not a follow-up, and its own heuristic verdict
-    // (search/web/…) demotes it regardless of this branch.
-    const isArtifactFollowup =
-      state.lastToolContext != null && userContent.split(/\s+/).filter(Boolean).length <= 12;
-
-    const selfContained =
-      isVagueFollowup ||
-      isArtifactFollowup ||
-      looksLikeSelfContainedTurn(userContent, { hasOwnMaterial: turnCarriesOwnMaterial });
-
     // Das Chat-Recall-VETO ist weg, und zwar aus demselben Grund, aus dem es
     // existierte. Es hielt jede Formulierung aus dem RECALL-Gitter aus der
     // Demotion zurück, damit die LLM-Stufe entscheiden konnte, ob wirklich ein
@@ -1539,11 +2466,32 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // trigger names the connectors directly and opens the loop for them, so a
     // timetable question now takes the ordinary demotion path with its tools
     // already mounted. Holding it back would only delay that.
+    // Der Schalter gilt nur für die eine der zwei Türen, und der Unterschied ist
+    // der Preis der Demotion: sie TAUSCHT das Verdikt gegen `agentic`.
+    //
+    //  - Ein benanntes Abruf-Verdikt (`web`, `examples`, `bundestag`, …) kann
+    //    `executeIntentPipeline` selbst ausführen. Mit ausgeschalteter Schleife
+    //    wäre der Tausch also ein Verlust: der Entscheider fängt `agentic`
+    //    pauschal mit `search` auf, aus einer Websuche würde eine Qdrant-Suche.
+    //    Hier bleibt das Gate.
+    //  - Ein Prosa-Verdikt hat nichts zu verlieren. `produktion` heisst „aus dem
+    //    Gedächtnis antworten", und genau das ist die Antwortform, gegen die
+    //    diese Stufe gebaut ist. Mit ausgeschalteter Schleife ist der Auffang
+    //    auf `search` die bessere Antwort, nicht die schlechtere — deshalb
+    //    demotiert diese Tür unabhängig vom Schalter.
+    //
+    // Vorher hing das Gate über beiden. Der Opt-out-Pfad sagte damit zweierlei
+    // Verschiedenes zugleich: der Klassifikator liess einen abruf-förmigen Turn
+    // bei `produktion`, während der `agentic_to_search`-Auffang des Entscheiders
+    // für genau diesen Fall „dann such eben" vorsah und nie erreicht wurde.
+    // Jedes Prosa-Verdikt ausser dem Gruss geht in den Loop — als Zustandsregel,
+    // nicht als Textheuristik: kein Wortzähler, keine Selbstgenügsamkeits-Prüfung.
+    // Was einen Turn im Einzeldurchlauf hält, steht im Router (`keepsSinglePass`).
     const demotable =
-      isAgenticLoopEnabled() &&
-      (DEMOTABLE_HEURISTIC_INTENTS.has(heuristic.intent) ||
-        (NO_RETRIEVAL_VERDICTS.has(heuristic.intent) &&
-          (looksLikeToolableQuestion(userContent) || unsourcedWriting || !selfContained)));
+      (isAgenticLoopEnabled() && DEMOTABLE_HEURISTIC_INTENTS.has(heuristic.intent)) ||
+      proseGoesToLoop(heuristic.intent) ||
+      // Schleife aus: wie bisher nur der abruf-förmige Turn (→ `search` im Auffang).
+      (NO_RETRIEVAL_VERDICTS.has(heuristic.intent) && looksLikeToolableQuestion(userContent));
 
     const demoteToLoop = (tier: 'tier3.5_loop_demotion') => {
       log.info(
@@ -1554,19 +2502,12 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
           heuristicIntent: heuristic.intent,
           confidence: heuristic.confidence,
           effectiveConfidence,
-          selfContained,
           demotable,
         },
       });
       const demoted: Partial<ChatGraphState> = {
         intent: 'agentic',
-        // The heuristic named a retrieval intent outright (web/search/examples/
-        // bundestag/…), as opposed to the `direct` + toolable-question case.
-        // Recorded because demotion otherwise DISCARDS that verdict: the turn
-        // goes to a planner that may call no tool at all, and "wer ist aktuell
-        // Bundeskanzler in Österreich" (heuristic web@0.80) came back with
-        // steps=0 and the honesty note itself as the user-facing answer.
-        loopDemotedFromRetrieval: DEMOTABLE_HEURISTIC_INTENTS.has(heuristic.intent),
+        ...proseOrigin(heuristic.intent),
         searchSources: detectSearchSources(userContent, heuristic.intent),
         searchQuery: (heuristic.searchQuery ?? userContent).slice(0, 500),
         detectedFilters: heuristicExtractFilters(userContent),
@@ -1581,14 +2522,11 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     if (demotable) return demoteToLoop('tier3.5_loop_demotion');
 
     // Tier 3.7 stood here: a 900-ms model call that decided WHICH live source a
-    // turn needed, because the answer had to be one intent. The router's
-    // vocabulary trigger answers that now — with a list, deterministically, and
-    // before the classifier runs. `sourceScopeResolver.ts` is deleted with it.
-    //
-    // What is genuinely gone is the policy-vs-data judgement that call made
-    // ("Bahnreform" is not a departure board). It lives in the trigger's
-    // trailing `(?!\p{L})` boundary now, which excludes those compounds by
-    // construction — see managedSourceTrigger.ts and its test table.
+    // turn needed, because the answer had to be one intent. Live sources are
+    // managed connectors now and mount only on an @mention or when pinned —
+    // never on prose (their names are ordinary words, see
+    // McpServerRegistry.getClassifierContext). `sourceScopeResolver.ts` is
+    // deleted with it.
 
     // ── TIER 3.8: generation scope ────────────────────────────────────────
     // The other half of what the big prompt was still being paid for. Placed at
@@ -1609,17 +2547,44 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // to Tier 4 also keeps the router's persistent-action gate in the path: it
     // only ever sees ARTIFACT intents, so an early `produktion` here would quietly
     // retire the gate instead of satisfying it.
+    let generationUndecided = false;
     if (
       GENERATION_SIGNAL.test(userContent) &&
       !isNegatedArtifactRequest(userContent, GENERATION_SIGNAL)
     ) {
-      const generation = await resolveGenerationScope({
-        userContent,
-        conversationContext,
-        aiWorkerPool,
-      });
+      const generation = await resolveGenerationScope({ userContent, conversationContext });
+      generationUndecided = generation === null;
       if (generation !== null) {
-        const resolvedIntent = generation === 'keine' ? 'produktion' : generation.intent;
+        const resolvedIntent =
+          generation === 'keine'
+            ? isAgenticLoopEnabled()
+              ? 'agentic'
+              : 'produktion'
+            : generation.intent;
+        // „Da fehlt noch Marburg in der Tabelle": kein Erstell-Imperativ, die
+        // Tabelle gibt es schon — das Modell las nur das Nomen und baute live
+        // (11.10.2026) eine zweite. Der Loop hat edit_sheet & Co.
+        const existingKind = EDIT_LOOP_KIND_BY_CREATE_INTENT[resolvedIntent];
+        if (
+          existingKind &&
+          state.threadArtifacts?.some((a) => a.kind === existingKind) === true &&
+          !NEW_ARTIFACT_ASK.test(userContent)
+        ) {
+          recordDecision('classifier.tier', 'tier3.8_existing_artifact_edit', {
+            inputs: { resolved: resolvedIntent },
+          });
+          return {
+            intent: 'agentic',
+            searchSources: [],
+            searchQuery: null,
+            detectedFilters: null,
+            reasoning: `${resolvedIntent} ohne Erstell-Auftrag, ${existingKind} existiert → Bearbeitung im Loop`,
+            artifactEditOrder: true,
+            hasTemporal: temporal.hasTemporal,
+            complexity,
+            classificationTimeMs: Date.now() - startTime,
+          };
+        }
         log.info(`[Classifier] Generation scope → ${resolvedIntent} (LLM tier skipped)`);
         recordDecision('classifier.tier', 'tier3.8_generation_scope', {
           inputs: { resolved: resolvedIntent, decidedNoArtifact: generation === 'keine' },
@@ -1633,6 +2598,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
             generation === 'keine'
               ? 'Kein Artefakt gefragt (deterministisch aufgelöst)'
               : `Artefakt erkannt: ${resolvedIntent}`,
+          ...(generation === 'keine' && proseOrigin('produktion')),
           hasTemporal: temporal.hasTemporal,
           complexity,
           classificationTimeMs: Date.now() - startTime,
@@ -1649,16 +2615,21 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     //
     // The verdict is the heuristic table's own, with one substitution. A
     // no-retrieval verdict down here is the table's RESIDUAL (`direct@0.50`
-    // means "no rule fired"), not a finding — and every rescue predicate that
-    // could turn it into a loop turn has already run and declined
-    // (`looksLikeToolableQuestion`, `unsourcedWriting`, `looksLikeSelfContained
-    // Turn`). So it is named for what it is: `produktion`, a self-contained
-    // answer. Anything else the table produced (a low-confidence artifact or
-    // gated verdict) stands — it found SOMETHING, just not confidently, and the
+    // means "no rule fired"), not a finding. "Nothing matched" is no evidence
+    // that nothing is needed, so it goes to the loop (`agentic`); the router's
+    // `keepsSinglePass` is the only place that keeps a turn out. Anything else
+    // the table produced (a low-confidence artifact or gated verdict) stands — it found SOMETHING, just not confidently, and the
     // router's licence and negative-action gates are what check it.
-    const residualIntent: SearchIntent = NO_RETRIEVAL_VERDICTS.has(heuristic.intent)
-      ? 'produktion'
-      : heuristic.intent;
+    // Der Auflöser war gefragt und blieb ohne Urteil (Zeitlimit, Ausfall): dann
+    // entscheidet der Loop, nicht die schwache Regel. Live 22.11.: „… 8 Folien mit
+    // Diagrammen" lief nach 1501 ms Zeitlimit als `chart@0.65` und bekam kein Deck
+    // (#5958); der Loop bietet die Erstell-Werkzeuge an und das Modell wählt.
+    const residualIntent: SearchIntent =
+      proseGoesToLoop(heuristic.intent) || (generationUndecided && isAgenticLoopEnabled())
+        ? 'agentic'
+        : NO_RETRIEVAL_VERDICTS.has(heuristic.intent) && heuristic.intent !== 'greeting'
+          ? 'produktion'
+          : heuristic.intent;
     const classificationTimeMs = Date.now() - startTime;
     log.info(
       `[Classifier] Residual: heuristic ${heuristic.intent}@${effectiveConfidence.toFixed(2)} → ${residualIntent} in ${classificationTimeMs}ms`
@@ -1669,10 +2640,6 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
 
     return {
       intent: residualIntent,
-      // Recovered here rather than carried: `social_post` is reachable as a
-      // low-confidence heuristic verdict, and the composer rubric is
-      // platform-specific.
-      platform: residualIntent === 'social_post' ? detectSocialPlatform(userContent) : null,
       searchSources: detectSearchSources(userContent, residualIntent),
       searchQuery: (heuristic.searchQuery ?? extractSearchTopic(userContent) ?? userContent).slice(
         0,
@@ -1680,6 +2647,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       ),
       detectedFilters: heuristicExtractFilters(userContent),
       reasoning: `Kein Gitter beansprucht den Turn (Heuristik ${heuristic.intent}@${effectiveConfidence.toFixed(2)})`,
+      ...proseOrigin(heuristic.intent),
       hasTemporal: temporal.hasTemporal,
       complexity,
       classificationTimeMs,
@@ -1695,6 +2663,8 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
 
     const fallbackResult = heuristicClassify(userContent, {
       hasTabularAttachment: state.hasTabularAttachment ?? false,
+      hasSheetFile: state.hasSheetFile ?? false,
+      sitesEntitled: state.sitesEntitled === true,
     });
     recordDecision('classifier.tier', 'error_fallback', {
       inputs: { fallbackIntent: fallbackResult.intent },
@@ -1739,6 +2709,17 @@ function extractDocumentTopicHint(
 }
 
 /**
+ * Excerpt of an attachment's text for the query refiner. The typed user
+ * message of an attachment turn often carries no topic at all ("Antworte auf
+ * diese E-Mail: …") — the subject lives in the attachment. Mirrors
+ * extractDocumentTopicHint, minus the markdown stripping (attachments arrive
+ * as plain extracted text).
+ */
+function extractAttachmentTopicHint(attachmentContext: string): string {
+  return attachmentContext.replace(/\s+/g, ' ').trim().slice(0, 300);
+}
+
+/**
  * Compact topical hint for the query optimizer so anaphoric pronouns
  * ("dazu", "dies", "darüber", "dieses Dokument") can resolve to a concrete
  * subject. Skips `documentChat` — that anchor lives in its own classifier
@@ -1759,6 +2740,8 @@ function formatTopicalContext(state: ChatGraphState): string | null {
         return ['- Ein Board ist referenziert (siehe Boardkontext im Gespräch).'];
       case 'attachment':
         return ['- Hochgeladene Datei(en) liegen vor.'];
+      case 'paste':
+        return ['- Die Person hat Text in ihre Nachricht eingefügt.'];
       case 'image':
         return [`- Bilder angehängt: ${a.names.join(', ')}`];
       case 'documentChat':
@@ -1789,7 +2772,8 @@ function formatTopicalContext(state: ChatGraphState): string | null {
  */
 async function pickThreadArtifact(
   state: ChatGraphState,
-  userContent: string
+  userContent: string,
+  editTarget: EditTargetPick
 ): Promise<ChatGraphState['lastToolContext']> {
   const fallback = state.lastToolContext ?? null;
   const artifacts = state.threadArtifacts ?? [];
@@ -1802,22 +2786,25 @@ async function pickThreadArtifact(
     isSharepicEditInstruction(userContent);
   if (!looksReferential) return fallback;
 
-  const index = await resolveEditTarget({
-    userContent,
-    artifacts,
-    aiWorkerPool: state.aiWorkerPool,
-  });
-  return index == null ? fallback : artifacts[index];
+  const index = await resolveEditTarget({ userContent, artifacts });
+  const picked = index == null ? null : (artifacts[index] ?? null);
+  editTarget.picked = picked;
+  return picked ?? fallback;
 }
 
 /**
- * Helper for the 3 near-identical "force search intent with LLM query optimization" blocks.
- * Used by document chat, document mention, and notebook mention paths.
+ * Helper for the "refine the query, then search" blocks: @notebook and the
+ * attachment + default-notebook path, and — through `classifyPickedMaterial`,
+ * which hands the turn to the loop — @dokumentchat, @document, @wolke, @connect
+ * and notebook sources.
+ *
+ * Everything that must hold for ALL forced-search turns belongs in HERE, not at
+ * the call sites — a field set at one of the six is a field missing from five,
+ * and the header used to count three, so the omission reads as complete.
  */
 async function classifyWithForcedSearch(opts: {
   reason: string;
   docCount: number;
-  aiWorkerPool: ChatGraphState['aiWorkerPool'];
   userContent: string;
   conversationContext: string | null;
   topicalContext: string | null;
@@ -1829,7 +2816,6 @@ async function classifyWithForcedSearch(opts: {
   const {
     reason,
     docCount,
-    aiWorkerPool,
     userContent,
     conversationContext,
     topicalContext,
@@ -1840,7 +2826,7 @@ async function classifyWithForcedSearch(opts: {
   } = opts;
 
   log.info(
-    `[Classifier] ${reason} detected (${docCount} item(s)), forcing search intent with LLM query optimization${topicalContext ? ' + topical context' : ''}`
+    `[Classifier] ${reason} detected (${docCount} item(s)), refining the query with the LLM${topicalContext ? ' + topical context' : ''}`
   );
 
   // The intent is already decided (forced to `search` below); the only open
@@ -1851,19 +2837,24 @@ async function classifyWithForcedSearch(opts: {
   // Of the six fields the old call kept, two are load-bearing here and both
   // survive: `searchQuery` and `subQueries` come from the resolver,
   // `detectedFilters` from the deterministic heuristic the catch branch already
-  // used. `documentSubtype` and `targetGroupName` are read only by document-
+  // used — except the content type, which the resolver names when it sees one
+  // (`forcedSearchFilters`). `documentSubtype` and `targetGroupName` are read only by document-
   // CREATION and share paths, which a forced-search turn never reaches.
+  //
+  // `documentSubtype` was briefly set here, so that a search turn could tell
+  // respondNode which Textsorte it owed. It is gone again because the noun it
+  // detects answers "did the user SAY this word", not "did the user ORDER it" —
+  // and on these six paths the retrieval phrasing is the common one: "was steht
+  // in der Pressemitteilung", "fasse den Antrag zusammen". A note built on that
+  // tells the model to WRITE the thing it was asked to FIND. The ordered form
+  // now hangs on the recipe instead (`getOrderedTextFormNote` in respondNode),
+  // which carries its own negation/meta/transformation guards.
   //
   // `secondaryIntent` is the one real behaviour change: it is now always null
   // here, so these turns stop being kicked out of the agentic loop by
   // `decideRunAgentic`'s secondary kill-switch. A document/notebook turn now
   // reaches the loop, where the model can actually call the retrieval tools.
-  const refined = await refineSearchQuery({
-    userContent,
-    conversationContext,
-    topicalContext,
-    aiWorkerPool,
-  });
+  const refined = await refineSearchQuery({ userContent, conversationContext, topicalContext });
   const optimizedQuery = refined?.query || extractSearchTopic(userContent) || userContent;
 
   log.info(
@@ -1877,7 +2868,7 @@ async function classifyWithForcedSearch(opts: {
     searchSources: [],
     searchQuery: optimizedQuery,
     subQueries: refined?.subQueries ?? null,
-    detectedFilters: heuristicExtractFilters(userContent),
+    detectedFilters: forcedSearchFilters(userContent, refined?.contentType ?? null),
     reasoning: refined
       ? `${reason} forces search intent; query refined`
       : `${reason} forces search intent (refine unavailable, heuristic fallback)`,
@@ -1885,6 +2876,32 @@ async function classifyWithForcedSearch(opts: {
     complexity,
     classificationTimeMs: Date.now() - startTime,
     ...(gatherSources ? { gatherSources } : {}),
+  };
+}
+
+/**
+ * Material the person picked (@dokumentchat, @document, Wolke, Connect, a
+ * notebook source from the reader) is not an intent. The unified loop reads it
+ * itself (`resolveTurnMaterial`: up-front seed plus reader tools) and the model
+ * decides what the turn wants, with every tool the turn would have without the
+ * pick. Until 06.11.2026 these picks forced `search`, which mounts no creation
+ * tool. The refined query stays: it is what the up-front seed searches with.
+ * With the loop off, `agentic` has no single pass, so the pick keeps `search`.
+ */
+async function classifyPickedMaterial(
+  opts: Parameters<typeof classifyWithForcedSearch>[0] & {
+    /** False for a pick of photos only: there is no text to read up front. */
+    hasText?: boolean;
+  }
+): Promise<Partial<ChatGraphState>> {
+  const { hasText = true, ...forced } = opts;
+  const routed = await classifyWithForcedSearch(forced);
+  if (!isAgenticLoopEnabled()) return routed;
+  return {
+    ...routed,
+    intent: 'agentic',
+    readsPickedMaterial: hasText,
+    reasoning: `${opts.reason}: picked material → loop (${routed.reasoning ?? ''})`,
   };
 }
 
@@ -1903,6 +2920,6 @@ export {
 
 export type { HeuristicResult } from './classifierHeuristics.js';
 
-export { heuristicExtractFilters, LANDESVERBAND_ALIASES } from './classifierFilters.js';
+export { heuristicExtractFilters } from './classifierFilters.js';
 
 export { detectComplexity, detectSearchSources } from './classifierSignals.js';

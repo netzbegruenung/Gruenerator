@@ -17,6 +17,10 @@ import {
   mcpServerErrorResponseSchema,
   mcpRegistryResponseSchema,
   mcpOauthStartResponseSchema,
+  mcpDetectAuthBodySchema,
+  mcpDetectAuthResponseSchema,
+  mcpToolGrantBodySchema,
+  mcpToolGrantResponseSchema,
 } from '../schemas/mcpServers.js';
 
 const c = initContract();
@@ -60,6 +64,22 @@ export const mcpServersContract = c.router(
       summary: 'Add an MCP server',
     },
 
+    // "Verbinden" on a known connector's directory card (Bahn, Wetter, Rateo,
+    // …): creates or switches on the caller's row for that key. Takes no URL —
+    // the endpoint lives in deploy env.
+    connectRegistryConnector: {
+      method: 'POST',
+      path: '/api/mcp/servers/connect/:registryKey',
+      pathParams: z.object({ registryKey: z.string().max(64) }),
+      body: c.noBody(),
+      responses: {
+        200: mcpServerResponseSchema,
+        404: mcpServerErrorResponseSchema,
+        500: mcpServerErrorResponseSchema,
+      },
+      summary: 'Connect a known connector from the directory',
+    },
+
     update: {
       method: 'PATCH',
       path: '/api/mcp/servers/:id',
@@ -98,6 +118,44 @@ export const mcpServersContract = c.router(
         500: mcpServerErrorResponseSchema,
       },
       summary: 'Test connect + list tools for an MCP server',
+    },
+
+    approveTools: {
+      method: 'POST',
+      path: '/api/mcp/servers/:id/approve-tools',
+      pathParams: z.object({ id: z.string() }),
+      body: c.noBody(),
+      responses: {
+        200: mcpServerResponseSchema,
+        404: mcpServerErrorResponseSchema,
+        500: mcpServerErrorResponseSchema,
+      },
+      summary: "Approve an MCP server's current tool definitions after drift",
+    },
+
+    toolGrant: {
+      method: 'POST',
+      path: '/api/mcp/servers/:id/tool-grant',
+      pathParams: z.object({ id: z.string() }),
+      body: mcpToolGrantBodySchema,
+      responses: {
+        200: mcpToolGrantResponseSchema,
+        404: mcpServerErrorResponseSchema,
+        500: mcpServerErrorResponseSchema,
+      },
+      summary: 'Answer a grant card for drifted tools (denied / session / always)',
+    },
+
+    detectAuth: {
+      method: 'POST',
+      path: '/api/mcp/servers/detect-auth',
+      body: mcpDetectAuthBodySchema,
+      responses: {
+        200: mcpDetectAuthResponseSchema,
+        400: mcpServerErrorResponseSchema,
+        500: mcpServerErrorResponseSchema,
+      },
+      summary: 'Probe a server URL and suggest its auth type (none / oauth / bearer)',
     },
 
     oauthStart: {

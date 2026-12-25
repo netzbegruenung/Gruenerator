@@ -15,6 +15,8 @@
 import { type QueryClient } from '@tanstack/react-query';
 import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 
+import { whenIdle } from '../../utils/whenIdle';
+
 import { type SettingsTab } from './settingsDialogStore';
 
 interface SettingsTabModule {
@@ -30,22 +32,31 @@ interface SettingsTabModule {
 const LOADERS: Record<SettingsTab, () => Promise<SettingsTabModule>> = {
   onboarding: () => import('./tabs/OnboardingTab'),
   allgemein: () => import('./tabs/GeneralTab'),
+  konto: () => import('./tabs/AccountTab'),
   hintergrund: () => import('./tabs/BackgroundTab'),
-  personalisierung: () => import('./tabs/PersonalizationTab'),
+  personalisierung: () => import('./tabs/InstructionsTab'),
+  rollen: () => import('./tabs/RolesSection'),
+  landesverband: () => import('./tabs/LandesverbandTab'),
   erinnerungen: () => import('./tabs/MemoriesSection'),
-  'texte-anlernen': () => import('./tabs/TexteAnlernenTab'),
+  modelle: () => import('./tabs/ModelsTab'),
   friends: () => import('./tabs/FriendsTab'),
   benachrichtigungen: () => import('./tabs/NotificationsTab'),
-  briefe: () => import('./tabs/LetterheadsSection'),
+  reisekosten: () => import('./tabs/ReisekostenTab'),
   konnektoren: () => import('./tabs/ConnectorsTab'),
   wolke: () => import('./tabs/WolkeTab'),
-  websites: () => import('./tabs/WebsitesTab'),
-  barrierefreiheit: () => import('./tabs/AccessibilityTab'),
+  datenschutz: () => import('./tabs/PrivacyTab'),
   nutzung: () => import('./tabs/UsageTab'),
   support: () => import('./tabs/SupportTab'),
 };
 
-const SETTINGS_TABS = Object.keys(LOADERS) as SettingsTab[];
+/**
+ * Every canonical tab key, derived from the loader table so it cannot go stale.
+ *
+ * `LOADERS` is a `Record<SettingsTab, …>`, so the compiler forces a new tab to
+ * appear here — which is what lets SettingsRedirect resolve `/settings/:tab`
+ * without a hand-maintained second list of the same names.
+ */
+export const SETTINGS_TABS = Object.keys(LOADERS) as SettingsTab[];
 
 const pendingModules = new Map<SettingsTab, Promise<SettingsTabModule>>();
 const loadedTabs = new Map<SettingsTab, ComponentType>();
@@ -146,17 +157,6 @@ export function loadSettingsShell(): Promise<{ default: ComponentType }> {
     });
   }
   return shellModule;
-}
-
-/** Runs `task` when the browser is idle; returns a cancel function. */
-export function whenIdle(task: () => void, timeout = 2_000): () => void {
-  if (typeof window === 'undefined') return () => {};
-  if (typeof window.requestIdleCallback === 'function') {
-    const handle = window.requestIdleCallback(task, { timeout });
-    return () => window.cancelIdleCallback?.(handle);
-  }
-  const handle = window.setTimeout(task, 300);
-  return () => window.clearTimeout(handle);
 }
 
 /**

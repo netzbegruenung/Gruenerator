@@ -1,5 +1,7 @@
+import { getFriendName, shouldShowRobotAvatar } from '@gruenerator/shared/avatar';
 import {
   Badge,
+  canRequestFeedback,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -8,21 +10,19 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  requestFeedback,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, LogOut } from 'lucide-react';
-import { type MutableRefObject, type ReactNode, memo, useEffect, useState } from 'react';
-import { FaUsers } from 'react-icons/fa';
-import { FiServer, FiSliders } from 'react-icons/fi';
-import { HiCog } from 'react-icons/hi';
+import { Bell, LifeBuoy, LogOut, Search, Trash2 } from 'lucide-react';
+import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
-import { useProfile } from '../../../features/auth/hooks/useProfileData';
-import NotificationList from '../../../features/notifications/components/NotificationList';
 import { useNotifications } from '../../../features/notifications/hooks/useNotifications';
+import { useProfile } from '../../../features/profile/hooks/useProfileData';
 import {
   useSettingsDialogStore,
   type SettingsTab,
@@ -32,14 +32,22 @@ import {
   loadSettingsShell,
   preloadSettingsTabOnHover,
 } from '../../../features/settings/settingsTabs';
+import { useFirstName } from '../../../hooks/useFirstName';
 import { useAuthStore } from '../../../stores/authStore';
 
+import { FiServer, FiSliders, HiCog } from '@/config/shellIcons.generated';
 import { cn } from '@/utils/cn';
+
+// Only rendered inside the open popover; keeps the list and its item
+// components out of the entry's static closure (#5891).
+const NotificationList = lazy(
+  () => import('../../../features/notifications/components/NotificationList')
+);
 
 interface SidebarAccountProps {
   sidebarExpanded: boolean;
-  openRef: MutableRefObject<boolean>;
-  onNavigate: (path: string, title: string) => void;
+  /** Opens the global search; the collapsed rail shows it above the bell. */
+  onSearch?: () => void;
 }
 
 // Defer past the dropdown's close so the closing menu and the opening dialog
@@ -56,8 +64,7 @@ const openSettingsDeferred = (tab?: SettingsTab) => {
 // ChatGPT/Gemini account anchor; replaces the removed top-right ProfileButton.
 const SidebarAccount = memo(function SidebarAccount({
   sidebarExpanded,
-  openRef,
-  onNavigate,
+  onSearch,
 }: SidebarAccountProps) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
@@ -70,6 +77,7 @@ const SidebarAccount = memo(function SidebarAccount({
   const unreadCount = notifData?.pages.flat().length ?? 0;
   const unreadBadgeLabel = hasNextPage || unreadCount > 9 ? '9+' : String(unreadCount);
   const { data: profile } = useProfile(user?.id);
+  const firstName = useFirstName();
   const queryClient = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
@@ -88,19 +96,27 @@ const SidebarAccount = memo(function SidebarAccount({
     preloadSettingsTabOnHover(tab, queryClient);
   };
 
-  // Keep the sidebar from collapsing (hover-leave) while either surface is open.
-  useEffect(() => {
-    openRef.current = menuOpen || notifOpen;
-  }, [menuOpen, notifOpen, openRef]);
-
   if (!user) return null;
 
   const displayName = profile?.display_name || '';
   const avatarRobotId = profile?.avatar_robot_id ?? null;
+  const friendName = shouldShowRobotAvatar(avatarRobotId)
+    ? getFriendName(avatarRobotId)
+    : undefined;
+  // "Vorname + Friend" (z.B. "Moritz + Feuri") statt des vollen Namens. Bei
+  // sehr langen Vornamen bricht das Label auf zwei Zeilen um (line-clamp-2
+  // unten) statt einzeilig abzuschneiden.
+  const accountLabel = firstName
+    ? friendName
+      ? `${firstName} + ${friendName}`
+      : firstName
+    : displayName || 'Profil';
 
   const avatarEl = (
     <RobotAvatar
       robotId={avatarRobotId}
+      userId={profile ? user.id : null}
+      imageVersion={profile?.avatar_image ?? null}
       displayName={displayName}
       email={user.email}
       sizePx={28}
@@ -135,12 +151,12 @@ const SidebarAccount = memo(function SidebarAccount({
         onPointerEnter={() => warmSettingsTab('allgemein')}
         onFocus={() => warmSettingsTab('allgemein')}
         onPointerLeave={cancelSettingsHoverPreload}
-        className="items-center gap-2 py-2"
+        className="items-start gap-2 py-2"
       >
-        <span className="shrink-0">{avatarEl}</span>
+        <span className="mt-0.5 shrink-0">{avatarEl}</span>
         <span className="flex min-w-0 flex-1 flex-col">
-          <span className="truncate text-sm font-semibold text-foreground-heading">
-            {displayName || 'Profil'}
+          <span className="line-clamp-2 break-words text-sm font-semibold text-foreground-heading">
+            {accountLabel}
           </span>
           {user.email && (
             <span className="truncate text-xs font-normal text-grey-500">{user.email}</span>
@@ -148,10 +164,6 @@ const SidebarAccount = memo(function SidebarAccount({
         </span>
       </DropdownMenuItem>
       <DropdownMenuSeparator />
-      <DropdownMenuItem onClick={() => onNavigate('/projekte', 'Projekte')}>
-        <FaUsers className="size-4" />
-        <span>Projekte</span>
-      </DropdownMenuItem>
       {/* Deep links to specific settings tabs; deferred so the closing dropdown
           and the opening dialog don't fight over the Radix body/focus lock. */}
       <DropdownMenuItem
@@ -161,7 +173,7 @@ const SidebarAccount = memo(function SidebarAccount({
         onPointerLeave={cancelSettingsHoverPreload}
       >
         <FiSliders className="size-4" />
-        <span>Personalisierung</span>
+        <span>Anweisungen</span>
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => openSettingsDeferred('konnektoren')}
@@ -172,6 +184,19 @@ const SidebarAccount = memo(function SidebarAccount({
         <FiServer className="size-4" />
         <span>Konnektoren</span>
       </DropdownMenuItem>
+      <DropdownMenuItem asChild>
+        <Link to="/papierkorb">
+          <Trash2 aria-hidden="true" className="size-4" />
+          <span>Papierkorb</span>
+        </Link>
+      </DropdownMenuItem>
+      {canRequestFeedback() && (
+        // Deferred like the settings: the closing menu must not take the dialog's focus.
+        <DropdownMenuItem onSelect={() => setTimeout(requestFeedback, 0)}>
+          <LifeBuoy aria-hidden="true" className="size-4" />
+          <span>Support</span>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => openSettingsDeferred()}
         // No tab argument: this entry reopens whichever tab the store last held.
@@ -214,7 +239,8 @@ const SidebarAccount = memo(function SidebarAccount({
               <button
                 type="button"
                 className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover-alt"
-                aria-label="Benachrichtigungen"
+                // Badge count stays in the name — WCAG 2.5.3 Label in Name.
+                aria-label={`Benachrichtigungen: ${unreadBadgeLabel} ungelesen`}
               >
                 <Bell className="size-[18px]" />
                 {unreadBadge('-top-0.5 -right-0.5')}
@@ -231,7 +257,9 @@ const SidebarAccount = memo(function SidebarAccount({
           sideOffset={8}
           className="w-80 p-0"
         >
-          <NotificationList />
+          <Suspense fallback={null}>
+            <NotificationList />
+          </Suspense>
         </PopoverContent>
       </Popover>
     );
@@ -246,12 +274,12 @@ const SidebarAccount = memo(function SidebarAccount({
               type="button"
               onPointerEnter={warmSettingsShell}
               onFocus={warmSettingsShell}
-              className="flex min-w-0 flex-1 items-center gap-2 rounded-md px-3 py-1 transition-colors hover:bg-hover-alt"
-              aria-label="Konto-Menü öffnen"
+              className="flex min-w-0 flex-1 items-start gap-2 rounded-md px-3 py-1 transition-colors hover:bg-hover-alt"
             >
-              <span className="shrink-0">{avatarEl}</span>
-              <span className="truncate text-sm font-medium text-foreground-heading">
-                {displayName || 'Profil'}
+              <span className="sr-only">Konto-Menü öffnen:</span>{' '}
+              <span className="mt-0.5 shrink-0">{avatarEl}</span>
+              <span className="line-clamp-2 break-words text-left text-sm font-medium text-foreground-heading">
+                {accountLabel}
               </span>
             </button>
           )}
@@ -260,6 +288,22 @@ const SidebarAccount = memo(function SidebarAccount({
       ) : (
         /* Collapsed: bell stacked above the account avatar. */
         <div className="flex flex-col items-center gap-1">
+          {onSearch && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onSearch}
+                  aria-haspopup="dialog"
+                  aria-label="Suche"
+                  className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover-alt"
+                >
+                  <Search className="size-[18px]" aria-hidden="true" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right">Suche</TooltipContent>
+            </Tooltip>
+          )}
           {notificationsBell}
           <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <Tooltip>
@@ -270,13 +314,13 @@ const SidebarAccount = memo(function SidebarAccount({
                     onPointerEnter={warmSettingsShell}
                     onFocus={warmSettingsShell}
                     className="flex size-9 items-center justify-center rounded-full transition-colors hover:bg-hover-alt"
-                    aria-label="Konto-Menü öffnen"
                   >
-                    {avatarEl}
+                    {/* Name from content, not aria-label: the initials are visible text (WCAG 2.5.3). */}
+                    <span className="sr-only">Konto-Menü öffnen:</span> {avatarEl}
                   </button>
                 </DropdownMenuTrigger>
               </TooltipTrigger>
-              <TooltipContent side="right">{displayName || 'Konto'}</TooltipContent>
+              <TooltipContent side="right">{accountLabel}</TooltipContent>
             </Tooltip>
             {actionsMenu}
           </DropdownMenu>

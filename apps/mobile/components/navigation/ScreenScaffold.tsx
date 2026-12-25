@@ -1,16 +1,16 @@
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { BlurTargetView } from 'expo-blur';
-import { LinearGradient } from 'expo-linear-gradient';
-import { type ReactElement, type ReactNode } from 'react';
-import { View, Text, StyleSheet, Pressable, useColorScheme } from 'react-native';
+import { BottomTabBarHeightContext } from 'expo-router/tabs';
+import { type ReactElement, type ReactNode, useContext, useState } from 'react';
+import { View, Text, StyleSheet, Pressable, Platform, useColorScheme } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { useContentColumn } from '../../hooks/useLayout';
-import { colors, spacing, lightTheme, darkTheme } from '../../theme';
+import { colors, spacing, lightTheme, darkTheme, HEADING_FONT_BOLD, BODY_FONT } from '../../theme';
+import { SearchField } from '../agentura/SearchField';
 
+import { BACK_ICON, HEADER_BACK_ICON_SIZE } from './HeaderBackButton';
 import { ProfileMenu } from './ProfileMenu';
 import { SidebarMenuButton } from './SidebarMenuButton';
-import { useRegisterTabBarBlurTarget, useTabBarBlurEnabled } from './TabBarBlurTarget';
 
 /**
  * Shared tab-screen chrome: top-safe area + the app gradient background + the standard
@@ -38,47 +38,113 @@ import { useRegisterTabBarBlurTarget, useTabBarBlurEnabled } from './TabBarBlurT
  * screens (Agentura, Projekte) use: same chrome as the tabs, but the leading
  * control has to lead somewhere — a hamburger on a screen you arrived at by
  * pushing offers the wrong way out.
+ *
+ * `search` makes the page searchable the way iOS 26 and Material 3 both do it
+ * on a page with a tab bar: a magnifier takes the trailing slot (in place of
+ * `headerRight`), and tapped, the bar itself turns into the field — focused,
+ * with „Abbrechen", which clears the search and gives the bar back. The page
+ * filters on `value`; the field never sits in the content.
+ *
+ * `titleNode` replaces the title text in the middle of the bar — the workplace
+ * shell puts its Chat | Arbeiten pills there.
+ *
+ * `pageColor` paints the page in one flat colour instead of the app gradient.
+ * A tab screen that scrolls uses it rather than a `backdrop`: on iOS the native
+ * tab bar finds a tab's scroll view only by following each view's FIRST subview
+ * (react-native-screens `RNSScrollViewFinder`), and shrinking on scroll,
+ * scroll-to-top on a second tap and the inset above the bar all hang on that.
+ * So on iOS the content comes first in the tree and the header after it, laid
+ * out on top by `column-reverse` (VoiceOver reads by position, so the header
+ * still comes first), and nothing may be drawn as a view in front of it — the
+ * gradient and `pageColor` are the container's own background. A `backdrop`
+ * view still has to come first to sit behind, so a screen with one gives that up.
  */
 export function ScreenScaffold({
   title,
+  titleNode,
   children,
   backdrop,
   onBack,
-  headerRight = <ProfileMenu />,
+  headerRight,
+  pageColor,
+  search,
 }: {
   title: string;
+  titleNode?: ReactElement;
   children: ReactNode;
   backdrop?: ReactNode;
   onBack?: () => void;
   headerRight?: ReactElement | null;
+  pageColor?: string;
+  search?: { value: string; placeholder: string; onChange: (query: string) => void };
 }) {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
-  // What the Android tab bar blurs: the whole screen, gradient included. On iOS
-  // `BlurTargetView` is a plain View, so both branches below are the same there.
-  const blurEnabled = useTabBarBlurEnabled();
-  const blurTargetRef = useRegisterTabBarBlurTarget(blurEnabled);
+  const [searching, setSearching] = useState(false);
+  const right = search ? (
+    <Pressable
+      onPress={() => setSearching(true)}
+      hitSlop={8}
+      accessibilityLabel={search.placeholder.replace(/ …$/, '')}
+      accessibilityRole="button"
+      style={styles.backButton}
+    >
+      <Ionicons name="search" size={24} color={theme.text} />
+    </Pressable>
+  ) : headerRight === undefined ? (
+    <ProfileMenu />
+  ) : (
+    headerRight
+  );
   // Same cap as the content below, so the drawer button and the profile menu stop
   // where the page stops. Pinned to the screen edges they sat ~990dp apart on an
   // iPad with the title marooned between them, reading as three unrelated
   // controls rather than as one bar.
   const headerColumn = useContentColumn('grid');
+  // Breite der rechten Bedienelemente, gemessen. Beide Seiten bekommen sie als
+  // Mindestbreite: der Titel bleibt mittig und kürzt sich, statt unter die
+  // Knöpfe zu laufen (Projektseite 22.11.2026: „Live-Test OV Mus…“ unter
+  // „+“ und Personen-Knopf). `minWidth: 40` allein deckte nur EINEN Knopf.
+  const [sideWidth, setSideWidth] = useState(0);
+  const sideStyle = sideWidth > 0 ? { minWidth: Math.max(40, sideWidth) } : null;
+  // On a tab the bar floats over the screen (AppTabBar): the backdrop runs
+  // under it, the content stops above it. A margin, not padding: a child
+  // placed absolutely (a FAB) measures from the padding edge and would land
+  // on the bar. Outside the tabs there is no bar.
+  const tabBarHeight = useContext(BottomTabBarHeightContext) ?? 0;
 
-  const body = (
-    <SafeAreaView style={styles.container} edges={['top', 'left', 'right']}>
-      <LinearGradient
-        colors={
-          colorScheme === 'dark'
-            ? [colors.grey[950], colors.grey[950]]
-            : [colors.white, 'rgba(95, 133, 117, 0.05)']
-        }
-        style={StyleSheet.absoluteFill}
-        start={{ x: 0, y: 0 }}
-        end={{ x: 0, y: 1 }}
-      />
-      {backdrop}
+  const dark = colorScheme === 'dark';
+  const pageBackground = pageColor
+    ? { backgroundColor: pageColor }
+    : dark
+      ? { backgroundColor: colors.grey[950] }
+      : { backgroundImage: `linear-gradient(${colors.white}, rgba(95, 133, 117, 0.05))` };
+
+  const header =
+    search && searching ? (
+      <View style={[headerColumn, styles.header, styles.searchHeader]}>
+        <View style={styles.searchField}>
+          <SearchField
+            value={search.value}
+            onChange={search.onChange}
+            placeholder={search.placeholder}
+            autoFocus
+          />
+        </View>
+        <Pressable
+          onPress={() => {
+            search.onChange('');
+            setSearching(false);
+          }}
+          hitSlop={8}
+          accessibilityRole="button"
+        >
+          <Text style={[styles.cancel, { color: colors.primary[600] }]}>Abbrechen</Text>
+        </Pressable>
+      </View>
+    ) : (
       <View style={[headerColumn, styles.header]}>
-        <View style={styles.headerSide}>
+        <View style={[styles.headerSide, sideStyle]}>
           {onBack ? (
             <Pressable
               onPress={onBack}
@@ -87,51 +153,56 @@ export function ScreenScaffold({
               accessibilityRole="button"
               style={styles.backButton}
             >
-              <Ionicons name="chevron-back" size={26} color={theme.text} />
+              <Ionicons name={BACK_ICON} size={HEADER_BACK_ICON_SIZE} color={theme.text} />
             </Pressable>
           ) : (
             <SidebarMenuButton color={theme.text} size={24} />
           )}
         </View>
         {/* Agent names run longer than the tab titles this header was built
-              for — without this a long one wraps and grows the whole bar. */}
-        <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
-          {title}
-        </Text>
-        <View style={[styles.headerSide, styles.headerSideRight]}>{headerRight}</View>
+            for — without this a long one wraps and grows the whole bar. */}
+        {titleNode ?? (
+          <Text style={[styles.headerTitle, { color: theme.text }]} numberOfLines={1}>
+            {title}
+          </Text>
+        )}
+        <View style={[styles.headerSide, styles.headerSideRight, sideStyle]}>
+          {right ? (
+            <View
+              style={styles.headerRightContent}
+              onLayout={(e) => setSideWidth(Math.ceil(e.nativeEvent.layout.width))}
+            >
+              {right}
+            </View>
+          ) : null}
+        </View>
       </View>
-      {children}
-    </SafeAreaView>
+    );
+  const content = (
+    <View style={[styles.container, { marginBottom: tabBarHeight }]}>{children}</View>
   );
 
-  /**
-   * `BlurTargetView` is not free when nothing blurs it.
-   *
-   * Its Android implementation (`BlurTarget.dispatchDraw`, BlurView 3.1.0) is
-   * unconditional on SDK 31+: every draw records this screen's whole subtree
-   * into a separate `RenderNode` and then draws that node into the parent
-   * canvas. There is no check for whether a `BlurView` is attached, let alone
-   * enabled — so turning the blur off alone still left every tab screen paying
-   * for an extra full-screen render pass on every frame.
-   *
-   * Swapping the element type remounts the subtree, which is why this reads a
-   * value that is settled before the tabs mount rather than one that flips
-   * mid-session. Toggling it in the settings does remount the screen underneath
-   * the sheet; that is a deliberate, rare action.
-   */
-  if (!blurEnabled) {
-    return <View style={styles.container}>{body}</View>;
-  }
-
+  // The background sits on the SafeAreaView itself, not on a wrapping View:
+  // Fabric gives a View with only a background its own native view but still
+  // mounts its children into the parent, so that empty view would come first.
   return (
-    <BlurTargetView ref={blurTargetRef} style={styles.container}>
-      {body}
-    </BlurTargetView>
+    <SafeAreaView
+      style={[styles.container, pageBackground, CONTENT_FIRST && styles.contentFirst]}
+      edges={['top', 'left', 'right']}
+    >
+      {backdrop}
+      {CONTENT_FIRST ? content : header}
+      {CONTENT_FIRST ? header : content}
+    </SafeAreaView>
   );
 }
 
+/** See the doc comment: only iOS's native tab bar looks for the scroll view. */
+const CONTENT_FIRST = Platform.OS === 'ios';
+
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  contentFirst: { flexDirection: 'column-reverse' },
   header: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -148,9 +219,10 @@ const styles = StyleSheet.create({
     gap: spacing.small,
   },
   headerSideRight: { justifyContent: 'flex-end' },
+  headerRightContent: { flexDirection: 'row', alignItems: 'center', flexShrink: 0 },
   // flexShrink lets the title give way to the sides instead of overrunning them.
   headerTitle: {
-    fontFamily: 'Raleway_700Bold',
+    fontFamily: HEADING_FONT_BOLD,
     fontSize: 20,
     textAlign: 'center',
     flexShrink: 1,
@@ -158,4 +230,7 @@ const styles = StyleSheet.create({
   // Same 40x40 hit area as SidebarMenuButton, so swapping the two does not
   // shift the title.
   backButton: { width: 40, height: 40, alignItems: 'center', justifyContent: 'center' },
+  searchHeader: { gap: spacing.small },
+  searchField: { flex: 1 },
+  cancel: { fontFamily: BODY_FONT, fontSize: 16 },
 });

@@ -1,4 +1,4 @@
-import { MAX_AUDIO_MINUTES } from '@gruenerator/contracts';
+import { MAX_AUDIO_BYTES, MAX_AUDIO_MB, MAX_AUDIO_MINUTES } from '@gruenerator/contracts';
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -11,6 +11,7 @@ import {
   Ripple,
   StepBreadcrumb,
   toast,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { HiDocumentText, HiDownload } from 'react-icons/hi';
@@ -35,6 +36,7 @@ import { useTranscription } from './hooks/useTranscription';
 import { useLastTranscriptionStore } from './stores/lastTranscriptionStore';
 import { transcriptToMarkdown } from './utils/formatTranscript';
 import { readMediaDurationSeconds } from './utils/mediaDuration';
+import { isVideoUpload } from './utils/mediaType';
 
 import type { ProtokollTyp } from './hooks/useProtokoll';
 import type { TranscriptionOptions } from './hooks/useTranscription';
@@ -83,7 +85,7 @@ const PROTOKOLL_TYPES: { value: ProtokollTyp; label: string; description: string
   },
 ];
 
-const TranskriptionPage = () => {
+const TranskriptionPage = ({ embedded = false }: { embedded?: boolean }) => {
   const { state, transcribe, reset, restore } = useTranscription();
   const {
     state: protokollState,
@@ -95,9 +97,10 @@ const TranskriptionPage = () => {
     diarize: false,
     timestamps: true,
     language: 'de',
-    privacyMode: true,
+    ecoMode: true,
   });
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  // Written down during a recorded meeting; they guide the Protokoll.
   const [copied, setCopied] = useState(false);
   const [selectedProtokollTyp, setSelectedProtokollTyp] = useState<ProtokollTyp | null>(null);
   // Which of the two results is on screen. Switching used to *discard* the
@@ -110,7 +113,7 @@ const TranskriptionPage = () => {
   // endpoint and no schema — and it rides along on the persist store below.
   const [speakerOverrides, setSpeakerOverrides] = useState<Record<string, string>>({});
   const [recoveryDismissed, setRecoveryDismissed] = useState(false);
-  const isVideo = selectedFile?.type.startsWith('video/') ?? false;
+  const isVideo = selectedFile ? isVideoUpload(selectedFile) : false;
 
   const { last: lastTranscription, save: saveLast, patch: patchLast } = useLastTranscriptionStore();
 
@@ -149,16 +152,28 @@ const TranskriptionPage = () => {
   const { handleOpenInDocs, handleCreateTodoList, handleCreateBoard, actionLoading } =
     useContentActions({ getContent: getActiveContent, getTitle, getDocumentType });
 
-  // Checked here rather than after the upload: discovering the limit inside the
-  // provider SDK costs a full 500 MB transfer (plus audio extraction for video)
-  // before the error appears.
+  // Informational only — anything over MAX_AUDIO_MINUTES is auto-split into
+  // chunks server-side (transcribeBuffer in transcriptionRouterService.ts) and
+  // merged back into one transcript, so this no longer blocks submission.
   const handleFileSelected = useCallback((file: File) => {
+    // UploadZone's dropzone-level maxSizeMB is MAX_VIDEO_UPLOAD_MB (3GB) so
+    // large videos aren't blocked before this runs — but a non-video file that
+    // large would still fail server-side (MAX_AUDIO_BYTES, enforced in
+    // voiceContractRouter.ts/voiceController.ts). Catch it here instead of
+    // after a multi-GB upload completes.
+    if (!isVideoUpload(file) && file.size > MAX_AUDIO_BYTES) {
+      toast.error(
+        `Audiodateien dürfen höchstens ${MAX_AUDIO_MB} MB groß sein. Wandle die Aufnahme vorher in MP3 oder M4A um, dann wird sie deutlich kleiner. Videos dürfen größer sein.`
+      );
+      return;
+    }
     setSelectedFile(file);
     setDurationWarning(null);
     void readMediaDurationSeconds(file).then((seconds) => {
       if (seconds != null && seconds > MAX_AUDIO_MINUTES * 60) {
+        const chunks = Math.ceil(seconds / (MAX_AUDIO_MINUTES * 60));
         setDurationWarning(
-          `Die Aufnahme ist ${Math.round(seconds / 60)} Minuten lang. Verarbeitet werden höchstens ${MAX_AUDIO_MINUTES} Minuten — bitte vorher kürzen.`
+          `Die Aufnahme ist ${Math.round(seconds / 60)} Minuten lang und wird automatisch in ${chunks} Abschnitte à höchstens ${MAX_AUDIO_MINUTES} Minuten aufgeteilt. Das dauert entsprechend länger.`
         );
       }
     });
@@ -166,7 +181,8 @@ const TranskriptionPage = () => {
 
   const handleStart = useCallback(async () => {
     if (!selectedFile) return;
-    const text = await transcribe(selectedFile, options);
+    const result = await transcribe(selectedFile, options);
+    const text = result && transcriptToMarkdown(result.text, result.speakerMap);
     // `text.trim()` rather than `text`: an empty-but-present transcript would
     // otherwise spend an AI call producing a Protokoll of nothing.
     if (text?.trim() && selectedProtokollTyp) {
@@ -178,17 +194,22 @@ const TranskriptionPage = () => {
   // longer fatal. One slot, not a list — the durable archive is Docs.
   useEffect(() => {
     if (state.status !== 'done' || !state.text) return;
-    saveLast({
-      text: state.text,
-      segments: state.segments,
-      hasTimestamps: state.hasTimestamps,
-      speakerMap: state.speakerMap,
-      speakerOverrides,
-      fileName: selectedFile?.name ?? '',
-      protokoll: protokollState.status === 'done' ? protokollState.result : '',
-      protokollTyp: protokollState.status === 'done' ? protokollState.typ : null,
-      savedAt: new Date().toISOString(),
-    });
+    try {
+      saveLast({
+        text: state.text,
+        segments: state.segments,
+        hasTimestamps: state.hasTimestamps,
+        speakerMap: state.speakerMap,
+        speakerOverrides,
+        fileName: selectedFile?.name ?? '',
+        protokoll: protokollState.status === 'done' ? protokollState.result : '',
+        protokollTyp: protokollState.status === 'done' ? protokollState.typ : null,
+        savedAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      // The storage is full. The result stays on screen and can still be exported.
+      console.error('could not keep the transcription', error);
+    }
   }, [
     state.status,
     state.text,
@@ -247,11 +268,11 @@ const TranskriptionPage = () => {
   // `state.text` unconditionally, so downloading a Protokoll handed you the raw
   // transcript — complete with unresolved [speaker_N] markers.
   const handleDownloadMd = useCallback(() => {
-    downloadFile(getActiveContent(), `${getTitle()}.md`, 'text/markdown');
+    void downloadFile(getActiveContent(), `${getTitle()}.md`, 'text/markdown');
   }, [getActiveContent, getTitle]);
 
   const handleDownloadTxt = useCallback(() => {
-    downloadFile(getActiveContent(), `${getTitle()}.txt`, 'text/plain');
+    void downloadFile(getActiveContent(), `${getTitle()}.txt`, 'text/plain');
   }, [getActiveContent, getTitle]);
 
   // .srt is the one export that ignores the toggle: subtitles are timecoded
@@ -263,7 +284,7 @@ const TranskriptionPage = () => {
           `${i + 1}\n${formatSRTTime(seg.start)} --> ${formatSRTTime(seg.end)}\n${seg.text.trim()}\n`
       )
       .join('\n');
-    downloadFile(srt, `${getTitle()}.srt`, 'text/srt');
+    void downloadFile(srt, `${getTitle()}.srt`, 'text/srt');
   }, [state.segments, getTitle]);
 
   // Both server-side generators accept Markdown directly (contentParser detects
@@ -295,9 +316,10 @@ const TranskriptionPage = () => {
   const handleFormatProtokoll = useCallback(
     (typ: ProtokollTyp) => {
       setShowOriginal(false);
-      void formatAsProtokoll(state.text, typ);
+      // With names: long texts are read in sections, and a marker says nothing there.
+      void formatAsProtokoll(transcriptToMarkdown(state.text, effectiveSpeakerMap), typ);
     },
-    [formatAsProtokoll, state.text]
+    [formatAsProtokoll, state.text, effectiveSpeakerMap]
   );
 
   const handleReset = useCallback(() => {
@@ -329,6 +351,29 @@ const TranskriptionPage = () => {
     state.status === 'extracting' ||
     state.status === 'transcribing';
   const elapsed = useElapsedTime(isBusy);
+  // The status label only, once per change: the progress value and the clock tick.
+  useAnnouncement(
+    state.status === 'uploading'
+      ? isVideo
+        ? 'Video wird hochgeladen'
+        : 'Wird hochgeladen'
+      : state.status === 'extracting'
+        ? 'Audio wird extrahiert'
+        : state.status === 'transcribing'
+          ? 'Wird transkribiert …'
+          : '',
+    'polite'
+  );
+  // "Transkription fertig" is spoken by useTranscription: restore() also sets 'done'.
+  useAnnouncement(state.status === 'error' ? (state.error ?? '') : '', 'assertive');
+  useAnnouncement(
+    protokollState.status === 'generating' ? 'Protokoll wird erstellt...' : '',
+    'polite'
+  );
+  useAnnouncement(
+    protokollState.status === 'error' ? (protokollState.error ?? '') : '',
+    'assertive'
+  );
 
   const cancelButton = (
     <button
@@ -347,9 +392,10 @@ const TranskriptionPage = () => {
   return (
     <ErrorBoundary>
       <PageContainer
-        title="Transkription"
-        subtitle="Audio- und Meeting-Aufnahmen automatisch transkribieren."
+        title={embedded ? undefined : 'Transkription'}
+        subtitle={embedded ? undefined : 'Audio- und Meeting-Aufnahmen automatisch transkribieren.'}
         maxWidth="md"
+        embedded={embedded}
       >
         {showRipple && canRecover && (
           <div className="mb-lg rounded-lg border border-grey-300 dark:border-grey-600 bg-background-pure p-md flex flex-wrap items-center justify-between gap-md">
@@ -403,10 +449,10 @@ const TranskriptionPage = () => {
 
             <FeatureToggle
               isActive={options.diarize}
-              onToggle={(v) => setOptions((o) => ({ ...o, diarize: v, privacyMode: !v }))}
+              onToggle={(v) => setOptions((o) => ({ ...o, diarize: v, ecoMode: !v }))}
               label="Sprecher*innen erkennen"
               icon={PiUsersThree}
-              description="Erkennt verschiedene Sprecher*innen im Audio — ideal für Podcasts oder Interviews. Dabei werden die Daten an einen externen Dienst (Mistral) gesendet. Für Protokolle und Einzelaufnahmen ist dies nicht nötig."
+              description="Erkennt verschiedene Sprecher*innen im Audio — ideal für Podcasts oder Interviews. Läuft dann über Mistral statt im Öko-Modus über GreenPT. Für Protokolle und Einzelaufnahmen ist dies nicht nötig."
               noBorder
             />
 
@@ -456,7 +502,8 @@ const TranskriptionPage = () => {
                         <div
                           className={cn(
                             'font-medium',
-                            selectedProtokollTyp === typ.value && 'text-primary-600'
+                            selectedProtokollTyp === typ.value &&
+                              'text-primary-600 dark:text-primary-400'
                           )}
                         >
                           {typ.label}
@@ -484,16 +531,13 @@ const TranskriptionPage = () => {
               onClick={handleStart}
               className="w-full"
               type="button"
-              disabled={!!durationWarning}
             />
           </div>
         )}
 
         {(state.status === 'uploading' || state.status === 'extracting') && (
-          // ProcessingState renders plain markup, so the live region wraps it —
-          // otherwise a screen reader is told nothing at all while a long upload
-          // and extraction run.
-          <div role="status" aria-live="polite">
+          // The status label is announced once above; the progress ticks and is not.
+          <div>
             <ProcessingState
               progress={state.progress}
               label={
@@ -521,7 +565,7 @@ const TranskriptionPage = () => {
           An elapsed clock is what can be shown honestly.
         */}
         {state.status === 'transcribing' && (
-          <div className="flex flex-col items-center gap-lg py-xl" role="status" aria-live="polite">
+          <div className="flex flex-col items-center gap-lg py-xl">
             <AudioVisualizer className="h-12" />
             <div className="flex flex-col items-center gap-xs">
               <p className="text-sm font-medium text-foreground">
@@ -542,9 +586,9 @@ const TranskriptionPage = () => {
               <p className="text-xs text-grey-500 dark:text-grey-400">
                 Lange Aufnahmen brauchen mehrere Minuten.
               </p>
-              {options.privacyMode && (
+              {options.ecoMode && (
                 <p className="text-xs text-emerald-700 dark:text-emerald-400">
-                  (Datenschutz-Modus — kann länger dauern)
+                  (Öko-Modus: läuft über GreenPT mit Ökostrom)
                 </p>
               )}
             </div>

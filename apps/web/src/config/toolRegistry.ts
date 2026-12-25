@@ -18,9 +18,11 @@
  *     typecheck/tests point at every mirror literal still carrying old values.
  */
 import { type InstanceChannel } from '@gruenerator/shared/instances';
-import { RiSpyLine } from 'react-icons/ri';
 
 import { getIcon, type ActionIconName, type IconType, type NavigationIconName } from './icons';
+import { MCP_GUIDE_URL, NEWSLETTER_SIGNUP_URL } from './newsletter';
+
+import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
 
 /** Icon reference resolved through config/icons.ts; `component` is the escape
  * hatch for icons without a registry entry (Agentura's RiSpyLine). */
@@ -32,8 +34,11 @@ export type ToolIconRef =
 export type OfficeCreateKind = 'doc' | 'board' | 'sheet' | 'pres' | 'gallery';
 
 /** Which tile strip a tool's colored tile lives in: the Arbeiten tab's
- * area/organise rows or the /studio landing strip. */
+ * area/organise rows or the /studio landing strip (`studio`). */
 export type WorkplaceTileGroup = 'bereiche' | 'organisieren' | 'studio';
+
+/** Who sees a tool. Omitted means `'all'`. */
+export type ToolAudience = 'de-DE' | 'de-AT' | 'all';
 
 export interface ToolDefinition {
   id: string;
@@ -42,11 +47,17 @@ export interface ToolDefinition {
   path?: string;
   /** External URL (opened in a new tab). Mutually exclusive with `path`. */
   href?: string;
+  /** Restricts the tool to one country's users (matched against the user locale). */
+  audience?: ToolAudience;
   icon: ToolIconRef;
-  /** Colored tile on the Arbeiten tab or the /studio landing page. */
-  tile?: { group: WorkplaceTileGroup; description: string };
+  /** Colored tile on the Arbeiten tab or the /studio landing page; `badge` sits top-right (e.g. „Neu"). */
+  tile?: { group: WorkplaceTileGroup; description: string; badge?: string };
   /** Row inside the "Weitere" dropdown tile (the single menu, `menuRoot` below). */
-  menuItem?: { description: string };
+  menuItem?: {
+    description: string;
+    /** Points elsewhere than `path` (the tool moved); such a row is not pinnable. */
+    path?: string;
+  };
   /** The "Weitere" dropdown tile itself. */
   menuRoot?: { description: string };
   /** Global-search catalog entry. */
@@ -68,24 +79,31 @@ export interface ToolDefinition {
 }
 
 // Within each surface, order follows this array (favourites, tile strips, menu
-// rows all read top to bottom). Only the search catalog needs its own order
-// (SEARCH_ORDER below) because it contradicts the studio tile order.
+// rows all read top to bottom). The search catalog and the "Weitere" menu keep
+// their own order (SEARCH_ORDER / MENU_ORDER below).
 const TOOLS = [
   {
-    id: 'office',
-    title: 'Office',
-    path: '/office',
-    icon: { navigation: 'desk' },
-    tile: { group: 'bereiche', description: 'Dokumente, Boards, Tabellen & Slides' },
-    // Deliberately a bare search id (not tool-office): it mirrors the
-    // favourites entry so featureIndex dedupes the two. The former per-type
-    // entries (docs, boards, sheets, presentations) are gone — their paths were
-    // mere redirects to /office, so a hit sent the user through a visible
-    // detour. Their synonyms live on here so "excel" or "kanban" still finds
-    // Office.
+    // The Workplace: Studio and Office on one page since 12/2026. Id `canvas` and
+    // search id `tool-studio` are F1 (pinned favourites, search history); the
+    // former `office` entry is an alias onto it (LEGACY_TOOL_ID_ALIASES). Its
+    // synonyms live on here so "excel" or "kanban" still finds the page.
+    id: 'canvas',
+    title: 'Workplace',
+    path: '/workplace',
+    icon: { navigation: 'workplace' },
+    tile: { group: 'bereiche', description: 'Designs, Dokumente, Boards & Videos' },
     search: {
-      subtitle: 'Dokumente, Boards, Tabellen & Präsentationen',
+      id: 'tool-studio',
+      subtitle: 'Sharepics, Dokumente, Tabellen, Boards & Videos',
       keywords: [
+        'workplace',
+        'studio',
+        'sharepic',
+        'bild',
+        'grafik',
+        'design',
+        'poster',
+        'kachel',
         'office',
         'docs',
         'dokumente',
@@ -100,7 +118,6 @@ const TOOLS = [
         'planen',
         'aufgaben',
         'todo',
-        'whiteboard',
         'tabellen',
         'tabelle',
         'sheet',
@@ -122,39 +139,44 @@ const TOOLS = [
     theme: true,
   },
   {
-    id: 'canvas',
-    title: 'Studio',
-    path: '/studio',
-    icon: { navigation: 'sharepic' },
-    tile: { group: 'bereiche', description: 'KI-Bilder, Sharepics & Reels' },
-    search: {
-      id: 'tool-studio',
-      subtitle: 'Sharepics, KI-Bilder & Videos',
-      keywords: ['studio', 'sharepic', 'bild', 'grafik', 'design', 'poster', 'kachel'],
-    },
-    favourite: { title: 'Bilder & Videos' },
-    theme: true,
-  },
-  {
+    // Id `wissen` ist F1 (angeheftete Favoriten); die Seite /wissen gibt es
+    // nicht mehr, Notebooks liegen im Marktplatz.
     id: 'wissen',
-    title: 'Wissen',
-    path: '/wissen',
+    title: 'Notebooks',
+    path: '/marktplatz?art=notebooks',
     icon: { navigation: 'notebooks' },
-    tile: { group: 'bereiche', description: 'Recherche & Notebooks' },
+    tile: { group: 'bereiche', description: 'Programme & Beschlüsse befragen' },
     favourite: true,
     theme: true,
   },
   {
     id: 'agents',
-    title: 'Agentura',
-    path: '/agentura',
+    title: 'Grüneratoren',
+    path: '/grueneratoren',
     icon: { component: RiSpyLine },
-    tile: { group: 'organisieren', description: 'Grüneratoren & Rezepte' },
     search: {
+      // F1: the id predates the overview (it named the Agentura); the shop is `tool-marktplatz` now.
       id: 'tool-agentura',
-      subtitle: 'KI-Grüneratoren & Rezepte entdecken',
+      subtitle: 'Deine Agents, Rezepte und Aufgaben',
       icon: { navigation: 'desk' },
-      keywords: ['agentura', 'agent', 'agenten', 'grünerator', 'grueneratoren', 'skills', 'ki'],
+      keywords: ['agent', 'agenten', 'grünerator', 'grueneratoren', 'skills', 'ki'],
+    },
+    theme: true,
+  },
+  {
+    id: 'marktplatz',
+    title: 'Marktplatz',
+    path: '/marktplatz',
+    icon: { navigation: 'marktplatz' },
+    tile: {
+      group: 'organisieren',
+      description: 'Agents, Rezepte & Vorlagen entdecken',
+      badge: 'Neu',
+    },
+    search: {
+      id: 'tool-marktplatz',
+      subtitle: 'Agents, Rezepte, Vorlagen und Sticker entdecken',
+      keywords: ['marktplatz', 'agentura', 'shop', 'entdecken', 'öffentlich', 'community'],
     },
     theme: true,
   },
@@ -181,6 +203,18 @@ const TOOLS = [
     },
     favourite: true,
     theme: true,
+  },
+  {
+    id: 'sites',
+    title: 'Sites',
+    path: '/sites',
+    icon: { component: PiGlobe },
+    tile: { group: 'organisieren', description: 'Website für deine Kandidatur', badge: 'Neu' },
+    search: {
+      id: 'tool-sites',
+      subtitle: 'Eigene Website für Kandidat*innen erstellen',
+      keywords: ['sites', 'website', 'webseite', 'homepage', 'kandidatur', 'kandidat', 'seite'],
+    },
   },
   {
     id: 'suche',
@@ -228,6 +262,18 @@ const TOOLS = [
     },
   },
   {
+    id: 'uebersetzer',
+    title: 'Übersetzer',
+    path: '/uebersetzer',
+    icon: { navigation: 'uebersetzer' },
+    menuItem: { description: 'Texte & Dokumente übersetzen' },
+    search: {
+      id: 'tool-uebersetzer',
+      subtitle: 'Texte & Dokumente mit DeepL übersetzen',
+      keywords: ['uebersetzer', 'uebersetzen', 'translate', 'deepl', 'sprache', 'englisch'],
+    },
+  },
+  {
     id: 'transkription',
     title: 'Transkription',
     path: '/transkription',
@@ -249,42 +295,78 @@ const TOOLS = [
     favourite: true,
   },
   {
+    id: 'voice',
+    title: 'Voice',
+    path: '/voice',
+    icon: { navigation: 'voice' },
+    search: {
+      id: 'tool-voice',
+      title: 'Grünerator Voice',
+      subtitle: 'Anrufbeantworter, Vorlesefassung & Audiodeskription',
+      keywords: [
+        'voice',
+        'vertonen',
+        'sprachausgabe',
+        'stimme',
+        'audio',
+        'vorlesen',
+        'anrufbeantworter',
+        'mailbox',
+        'ansage',
+        'audiodeskription',
+        'vorlesefassung',
+        'tts',
+      ],
+    },
+    theme: true,
+  },
+  {
     id: 'newsletter',
     title: 'Newsletter',
-    href: 'https://896ca129.sibforms.com/serve/MUIFAFnH3lov98jrw3d75u_DFByChA39XRS6JkBKqjTsN9gx0MxCvDn1FMnkvHLgzxEh1JBcEOiyHEkyzRC-XUO2DffKsVccZ4r7CCaYiugoiLf1a-yoTxDwoctxuzCsmDuodwrVwEwnofr7K42jQc-saIKeVuB_8UxrwS18QIaahZml1qMExNno2sEC7HyMy9Nz4f2f8-UJ4QmW',
+    href: NEWSLETTER_SIGNUP_URL,
     icon: { navigation: 'presse-social' },
     menuItem: { description: 'Updates abonnieren' },
   },
   {
     id: 'mcp',
-    title: 'MCP',
-    path: '/apps',
+    title: 'MCP-Server',
+    href: MCP_GUIDE_URL,
     icon: { actions: 'link' },
     menuItem: { description: 'ChatGPT & Co verbinden' },
   },
   {
-    id: 'canvas-vorlagen',
-    title: 'Vorlagen',
-    path: '/vorlagen',
-    icon: { navigation: 'vorlagen' },
-    tile: { group: 'studio', description: 'Design-Vorlagen' },
-    search: {
-      id: 'tool-vorlagen',
-      subtitle: 'Fertige Design-Vorlagen',
-      keywords: ['vorlagen', 'vorlage', 'template', 'design'],
-    },
-    theme: true,
+    id: 'transparenz',
+    title: 'Transparenz',
+    path: '/transparenz',
+    icon: { navigation: 'transparenz' },
+    menuItem: { description: 'Verbrauch & CO₂ des Grünerators' },
   },
   {
+    id: 'wrapped',
+    title: 'Grünerator Wrapped',
+    path: '/wrapped',
+    icon: { navigation: 'wrapped' },
+    menuItem: { description: 'Dein Jahr 2026 und das der Landesverbände' },
+  },
+  // F1: id of the former KI-Bilder tile, later the chat card. The Studio's
+  // first card now opens a blank canvas on its Vorlagen tab.
+  {
     id: 'canvas-ki',
-    title: 'KI-Bilder',
-    path: '/bild-editor',
-    icon: { navigation: 'imagine' },
-    tile: { group: 'studio', description: 'Erstellen & bearbeiten' },
+    title: 'Neues Sharepic',
+    path: '/studio/sharepic/neu',
+    icon: { navigation: 'sharepic' },
+    tile: { group: 'studio', description: 'Mit Vorlage oder leerer Seite starten' },
+    theme: true,
+  },
+  // KI-Bilder are made in the chat: the search hit opens it.
+  {
+    id: 'ki-bild-chat',
+    title: 'KI-Bild erstellen',
+    path: '/chat',
+    icon: { navigation: 'messenger' },
     search: {
       id: 'tool-imagine',
-      title: 'KI-Bild erstellen',
-      subtitle: 'Bilder mit KI erstellen & bearbeiten',
+      subtitle: 'Bilder mit KI im Chat erstellen & bearbeiten',
       keywords: [
         'imagine',
         'ki-bild',
@@ -297,34 +379,147 @@ const TOOLS = [
         'editor',
       ],
     },
-    theme: true,
   },
   {
-    id: 'canvas-sharepics',
-    title: 'Sharepics',
-    path: '/studio/templates',
-    icon: { navigation: 'sharepic' },
-    tile: { group: 'studio', description: 'Grafiken gestalten' },
+    id: 'studio-videoeditor',
+    title: 'Video-Editor',
+    path: '/studio/videoeditor',
+    icon: { navigation: 'videoEditor' },
+    tile: { group: 'studio', description: 'Reels mit Schnitt, Text & Musik', badge: 'Neu' },
+    search: {
+      id: 'tool-videoeditor',
+      title: 'Video-Editor',
+      subtitle: 'Videos schneiden, Text & Musik',
+      keywords: [
+        'video editor',
+        'video',
+        'editor',
+        'schneiden',
+        'timeline',
+        'reel',
+        'musik',
+        'clip',
+      ],
+    },
     theme: true,
   },
   {
     id: 'reels-untertitel',
-    title: 'Reels',
+    title: 'Auto-Untertitel',
     path: '/studio/video',
     icon: { navigation: 'reel' },
-    tile: { group: 'studio', description: 'Untertitel für Clips' },
+    tile: { group: 'studio', description: 'Videos automatisch untertiteln' },
     search: {
       id: 'tool-reel',
-      title: 'Reel',
+      title: 'Untertitel',
       subtitle: 'Social-Clips untertiteln',
       keywords: ['reel', 'video', 'untertitel', 'subtitle', 'clip', 'social', 'tiktok', 'story'],
     },
     theme: true,
   },
   {
+    id: 'canvas-vorlagen',
+    title: 'Vorlagen',
+    path: '/vorlagen',
+    icon: { navigation: 'vorlagen' },
+    search: {
+      id: 'tool-vorlagen',
+      subtitle: 'Fertige Sharepic- und Design-Vorlagen',
+      keywords: ['vorlagen', 'vorlage', 'template', 'design', 'sharepic'],
+    },
+    theme: true,
+  },
+  {
+    id: 'profilbild',
+    title: 'Profilbild',
+    path: '/studio/profilbild',
+    icon: { navigation: 'profilbild' },
+    search: {
+      id: 'tool-profilbild',
+      subtitle: 'Profilbild freistellen und Hintergrund wechseln',
+      keywords: [
+        'profilbild',
+        'profil',
+        'portrait',
+        'avatar',
+        'foto',
+        'hintergrund',
+        'freistellen',
+      ],
+    },
+    theme: true,
+  },
+  {
+    id: 'sticker',
+    title: 'Sticker & Hintergründe',
+    path: '/studio/sticker',
+    icon: { navigation: 'sticker' },
+    search: {
+      id: 'tool-sticker',
+      subtitle: 'Sticker und Hintergründe erstellen, teilen und entdecken',
+      keywords: ['sticker', 'aufkleber', 'hintergrund', 'profilbild', 'wahlkampf'],
+    },
+  },
+  {
+    id: 'studio-ki-schnitt',
+    title: 'KI-Schnitt',
+    path: '/studio/ki-schnitt',
+    icon: { navigation: 'kiSchnitt' },
+    search: {
+      id: 'tool-ki-schnitt',
+      title: 'KI-Schnitt',
+      subtitle: 'Aus Rohvideos einen fertigen Clip schneiden lassen',
+      keywords: ['ki-schnitt', 'ki schnitt', 'schnitt', 'schneiden', 'rohvideo', 'reel', 'video'],
+    },
+  },
+  {
+    id: 'parteitage',
+    title: 'Parteitage',
+    path: '/parteitage',
+    icon: { navigation: 'reel' },
+    search: {
+      id: 'tool-parteitage',
+      title: 'Parteitage',
+      subtitle: 'Reden vom Parteitag untertiteln und schneiden',
+      keywords: ['parteitag', 'ldk', 'bdk', 'rede', 'reel'],
+    },
+  },
+  {
+    id: 'meetings',
+    title: 'Meetings',
+    path: '/meetings',
+    icon: { navigation: 'meetings' },
+    search: {
+      id: 'tool-meetings',
+      subtitle: 'Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen',
+      keywords: ['meeting', 'sitzung', 'aufnahme', 'aufnehmen', 'mitschrift', 'protokoll'],
+    },
+  },
+  // The Mediathek is the Workplace now; kept for its search hit (F1 id).
+  {
+    id: 'mediathek',
+    title: 'Mediathek',
+    path: '/workplace',
+    icon: { navigation: 'mediathek' },
+    search: {
+      id: 'tool-mediathek',
+      subtitle: 'Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios',
+      keywords: [
+        'mediathek',
+        'medien',
+        'bilder',
+        'videos',
+        'audio',
+        'uploads',
+        'hochladen',
+        'galerie',
+      ],
+    },
+  },
+  {
     id: 'tool-notebooks',
     title: 'Notebooks',
-    path: '/notebooks',
+    path: '/marktplatz?art=notebooks',
     icon: { navigation: 'notebooks' },
     search: {
       subtitle: 'Wissensmanagement & Recherche',
@@ -341,17 +536,6 @@ const TOOLS = [
       keywords: ['chat', 'assistent', 'ki', 'gpt', 'frage'],
     },
   },
-  {
-    id: 'tool-transfer',
-    title: 'Transfer',
-    path: '/transfer',
-    icon: { actions: 'upload' },
-    search: {
-      subtitle: 'Dateien sicher übertragen',
-      keywords: ['transfer', 'datei', 'upload', 'senden', 'teilen'],
-      channel: 'internal',
-    },
-  },
 ] as const satisfies readonly ToolDefinition[];
 
 export { TOOLS };
@@ -366,12 +550,12 @@ export interface OfficeSuiteActionDefinition {
   create: OfficeCreateKind;
 }
 
-// The /office create tiles are actions, not navigable tools (no route of their
-// own), so they live outside TOOLS — which also keeps their ids ('docs',
-// 'boards', …) from colliding with ToolId while the same strings serve as
-// legacy favourite aliases below. "Vorlagen" opens the template gallery; the
-// rest create an empty resource and open its editor (see DocsPage's
-// officeToolStrip). The id doubles as the TOOL_THEME key.
+// The office create actions are not navigable tools (no route of their own), so
+// they live outside TOOLS — which also keeps their ids ('docs', 'boards', …) from
+// colliding with ToolId while the same strings serve as legacy favourite aliases
+// below. "Vorlagen" opens the template gallery; the rest create an empty
+// resource and open its editor (see useOfficeCreate and useWorkplaceActions).
+// The id doubles as the TOOL_THEME key.
 const OFFICE_SUITE_ACTIONS = [
   {
     id: 'vorlagen',
@@ -417,6 +601,8 @@ type ThemedToolId = Extract<(typeof TOOLS)[number], { theme: true }>['id'];
 /** Every key TOOL_THEME must define: themed tools plus the office create tiles. */
 export type ToolThemeId = ThemedToolId | OfficeSuiteActionId;
 
+type MenuItemToolId = Extract<(typeof TOOLS)[number], { menuItem: object }>['id'];
+
 type SearchIdOf<T> = T extends { search: { id: infer I extends string } }
   ? I
   : T extends { search: object; id: infer I extends string }
@@ -431,19 +617,27 @@ export type ToolSearchId = SearchIdOf<(typeof TOOLS)[number]>;
 // (office unification; Gruppen → Spaces → Projekte), and
 // LEGACY_FAVOURITE_ITEMS keeps not-yet-migrated pins resolving in the sidebar.
 export const LEGACY_TOOL_ID_ALIASES: Record<string, ToolId> = {
-  docs: 'office',
-  boards: 'office',
-  sheets: 'office',
-  presentations: 'office',
+  // Studio and Office became the Workplace (12/2026), which kept the Studio's id.
+  office: 'canvas',
+  docs: 'canvas',
+  boards: 'canvas',
+  sheets: 'canvas',
+  presentations: 'canvas',
   notebooks: 'wissen',
   gruppen: 'projekte',
   spaces: 'projekte',
+  // „Alte Vorlagen" (the retired template wizard) became Grünerator-Vorlagen.
+  'canvas-sharepics': 'canvas-vorlagen',
+  // „Hintergrund entfernen" lives in the canvas editor now; its tile left the Studio.
+  freisteller: 'canvas',
+  // „Bild erweitern" is the canvas editor's „Erweitern" on a selected image now.
+  'bild-erweitern': 'canvas',
 };
 
 // Legacy ids kept ONLY so already-pinned favourites still resolve — they are
 // part of the sidebar resolution map but never of the visible default set, so
 // the global search never surfaces them (their paths are mere redirects to
-// /office respectively /wissen). Includes the former ids of the /projekte tool
+// the Workplace respectively the Notebooks in the Marktplatz). Includes the former ids of the /projekte tool
 // (Gruppen → Spaces → Projekte renames).
 const LEGACY_FAVOURITE_ITEMS: readonly {
   id: string;
@@ -460,29 +654,84 @@ const LEGACY_FAVOURITE_ITEMS: readonly {
     path: '/presentations',
     icon: { navigation: 'presentations' },
   },
-  { id: 'notebooks', title: 'Wissen', path: '/wissen', icon: { navigation: 'notebooks' } },
+  {
+    id: 'notebooks',
+    title: 'Notebooks',
+    path: '/marktplatz?art=notebooks',
+    icon: { navigation: 'notebooks' },
+  },
   { id: 'gruppen', title: 'Projekte', path: '/projekte', icon: { navigation: 'projekte' } },
   { id: 'spaces', title: 'Projekte', path: '/projekte', icon: { navigation: 'projekte' } },
+  // The Grüneratoren tile left the Arbeiten strip for the Marktplatz (the overview is in the sidebar).
+  { id: 'agents', title: 'Grüneratoren', path: '/grueneratoren', icon: { component: RiSpyLine } },
+  // The Mediathek tile left with the merge into the /studio page (11/2026).
+  { id: 'mediathek', title: 'Mediathek', path: '/workplace', icon: { navigation: 'mediathek' } },
+  // KI-Schnitt and Parteitage left with the Studio's „Weitere Werkzeuge" menu (11/2026).
+  {
+    id: 'studio-ki-schnitt',
+    title: 'KI-Schnitt',
+    path: '/studio/ki-schnitt',
+    icon: { navigation: 'kiSchnitt' },
+  },
+  { id: 'parteitage', title: 'Parteitage', path: '/parteitage', icon: { navigation: 'reel' } },
+  // Voice left with it too; the Arbeiten tab links it (see ArbeitenSections).
+  { id: 'studio-voice', title: 'Voice', path: '/vertonen', icon: { navigation: 'voice' } },
+  // Vorlagen, Profilbild and Sticker left the Studio row (Sticker is a hero icon there now).
+  { id: 'canvas-vorlagen', title: 'Vorlagen', path: '/vorlagen', icon: { navigation: 'vorlagen' } },
+  {
+    id: 'profilbild',
+    title: 'Profilbild',
+    path: '/studio/profilbild',
+    icon: { navigation: 'profilbild' },
+  },
+  {
+    id: 'sticker',
+    title: 'Sticker & Hintergründe',
+    path: '/studio/sticker',
+    icon: { navigation: 'sticker' },
+  },
 ];
+
+// Row order of the "Weitere" menu — reorder the menu here, not in TOOLS. Every
+// `menuItem` tool must be listed; toolMenus() throws on a missing one.
+const MENU_ORDER = [
+  'uebersetzer',
+  'mcp',
+  'transkription',
+  'scanner',
+  'zeichenzaehler',
+  'newsletter',
+  'transparenz',
+  'wrapped',
+] as const satisfies readonly MenuItemToolId[];
 
 // Curated search-catalog order. Deliberately its own list: the catalog wants
 // tool-reel/tool-studio first and tool-imagine before tool-vorlagen, which
 // contradicts the studio tile order — no single TOOLS ordering can serve both.
 const SEARCH_ORDER = [
   'tool-reel',
+  'tool-videoeditor',
+  'tool-ki-schnitt',
+  'tool-parteitage',
   'tool-studio',
   'tool-imagine',
+  'tool-profilbild',
+  'tool-sticker',
+  'tool-mediathek',
   'tool-scanner',
   'tool-transkription',
+  'tool-meetings',
+  'tool-voice',
   'tool-zeichenzaehler',
+  'tool-uebersetzer',
   'tool-vorlagen',
-  'office',
   'tool-notebooks',
   'tool-chat',
   'tool-suche',
   'tool-agentura',
+  'tool-marktplatz',
   'tool-projekte',
-  'tool-transfer',
+  'tool-sites',
 ] as const satisfies readonly ToolSearchId[];
 
 export function resolveToolIcon(ref: ToolIconRef): IconType {
@@ -501,7 +750,23 @@ export interface DerivedTile {
   description: string;
   path?: string;
   href?: string;
+  audience?: ToolAudience;
   icon: IconType;
+  badge?: string;
+}
+
+/** Title, target and icon of one tool, with or without a tile — for cards that pick tools by id. */
+export function toolLink(id: ToolId): Omit<DerivedTile, 'description' | 'badge'> {
+  const tool = ALL_TOOLS.find((t) => t.id === id);
+  if (!tool) throw new Error(`unknown tool id: ${id}`);
+  return {
+    id: tool.id,
+    title: tool.title,
+    ...(tool.path != null ? { path: tool.path } : {}),
+    ...(tool.href != null ? { href: tool.href } : {}),
+    ...(tool.audience != null ? { audience: tool.audience } : {}),
+    icon: resolveToolIcon(tool.icon),
+  };
 }
 
 export function toolsWithTile(group: WorkplaceTileGroup): DerivedTile[] {
@@ -514,7 +779,9 @@ export function toolsWithTile(group: WorkplaceTileGroup): DerivedTile[] {
       description: tool.tile.description,
       ...(tool.path != null ? { path: tool.path } : {}),
       ...(tool.href != null ? { href: tool.href } : {}),
+      ...(tool.audience != null ? { audience: tool.audience } : {}),
       icon: resolveToolIcon(tool.icon),
+      ...(tool.tile.badge != null ? { badge: tool.tile.badge } : {}),
     });
   }
   return out;
@@ -549,18 +816,28 @@ export interface DerivedToolMenu {
 // There is a single menu today, so every `menuItem` tool belongs to the one
 // `menuRoot` tool ("Weitere").
 export function toolMenus(): DerivedToolMenu[] {
-  const items: DerivedTile[] = [];
-  for (const tool of ALL_TOOLS) {
-    if (!tool.menuItem) continue;
-    items.push({
+  const menuTools = ALL_TOOLS.filter((tool) => tool.menuItem);
+  const unordered = menuTools.filter(
+    (tool) => !(MENU_ORDER as readonly string[]).includes(tool.id)
+  );
+  if (unordered.length > 0) {
+    throw new Error(
+      `menuItem tool missing from MENU_ORDER: ${unordered.map((t) => t.id).join(', ')}`
+    );
+  }
+  const items: DerivedTile[] = MENU_ORDER.map((id) => {
+    const tool = menuTools.find((t) => t.id === id)!;
+    return {
       id: tool.id,
       title: tool.title,
-      description: tool.menuItem.description,
-      ...(tool.path != null ? { path: tool.path } : {}),
+      description: tool.menuItem!.description,
+      ...((tool.menuItem!.path ?? tool.path) != null
+        ? { path: tool.menuItem!.path ?? tool.path }
+        : {}),
       ...(tool.href != null ? { href: tool.href } : {}),
       icon: resolveToolIcon(tool.icon),
-    });
-  }
+    };
+  });
   const menus: DerivedToolMenu[] = [];
   for (const tool of ALL_TOOLS) {
     if (!tool.menuRoot) continue;
@@ -656,6 +933,7 @@ export function menuFavouriteItems(): DerivedFavouriteItem[] {
   for (const menu of toolMenus()) {
     for (const item of menu.items) {
       if (item.path == null || item.href != null) continue;
+      if (ALL_TOOLS.find((t) => t.id === item.id)?.menuItem?.path) continue;
       out.push({ id: item.id, title: item.title, path: item.path, icon: item.icon });
     }
   }

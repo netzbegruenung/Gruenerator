@@ -1,3 +1,4 @@
+import { type ContentSyncFinding, describeContentSyncFinding } from '@gruenerator/contracts';
 import { escapeHtml } from '@gruenerator/shared/utils';
 
 import { BRAND, PRIMARY_URL } from '../../config/domains.js';
@@ -35,7 +36,7 @@ export function baseLayout(content: string): string {
           </tr>
           <!-- Footer -->
           <tr>
-            <td style="padding:24px 32px;border-top:1px solid #e5e5e5;text-align:center;color:#888888;font-size:12px;line-height:1.5;">
+            <td style="padding:24px 32px;border-top:1px solid #e5e5e5;text-align:center;color:#666666;font-size:12px;line-height:1.5;">
               <p style="margin:0;">${escapeHtml(BRAND.name)} &mdash; KI-Werkzeuge f&uuml;r Gr&uuml;ne</p>
               <p style="margin:4px 0 0 0;">
                 <a href="${PRIMARY_URL}" style="color:${PRIMARY_COLOR};text-decoration:none;">${PRIMARY_URL.replace('https://', '')}</a>
@@ -74,7 +75,7 @@ function renderCtaBlock(url: string, label: string): string {
         </td>
       </tr>
     </table>
-    <p style="margin:0;font-size:13px;color:#888888;line-height:1.5;">
+    <p style="margin:0;font-size:13px;color:#666666;line-height:1.5;">
       Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br>
       <a href="${escapeHtml(url)}" style="color:${PRIMARY_COLOR};word-break:break-all;">${escapeHtml(url)}</a>
     </p>`;
@@ -188,7 +189,7 @@ export function renderDocumentShareTemplate(params: DocumentShareTemplateParams)
         </td>
       </tr>
     </table>
-    <p style="margin:0;font-size:13px;color:#888888;line-height:1.5;">
+    <p style="margin:0;font-size:13px;color:#666666;line-height:1.5;">
       Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br>
       <a href="${escapeHtml(documentUrl)}" style="color:${PRIMARY_COLOR};word-break:break-all;">${escapeHtml(documentUrl)}</a>
     </p>`;
@@ -242,7 +243,7 @@ export function renderGenericNotificationTemplate(params: GenericNotificationTem
         </td>
       </tr>
     </table>
-    <p style="margin:0;font-size:13px;color:#888888;line-height:1.5;">
+    <p style="margin:0;font-size:13px;color:#666666;line-height:1.5;">
       Falls der Button nicht funktioniert, kopiere diesen Link in deinen Browser:<br>
       <a href="${escapeHtml(actionUrl)}" style="color:${PRIMARY_COLOR};word-break:break-all;">${escapeHtml(actionUrl)}</a>
     </p>`
@@ -285,23 +286,23 @@ export function renderGroupInviteTemplate(params: GroupInviteTemplateParams): {
   const { groupName, inviterName, joinUrl } = params;
 
   const content = `
-    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Einladung zur Gruppe „${escapeHtml(groupName)}"</h1>
+    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Einladung zum Projekt „${escapeHtml(groupName)}"</h1>
     <p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">
-      <strong>${escapeHtml(inviterName)}</strong> hat dich eingeladen, der Gruppe
+      <strong>${escapeHtml(inviterName)}</strong> hat dich eingeladen, dem Projekt
       <strong>${escapeHtml(groupName)}</strong> in Grünerator beizutreten.
     </p>
     <p style="margin:0 0 24px 0;font-size:15px;color:#555555;line-height:1.6;">
-      In einer Gruppe teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort —
+      In einem Projekt teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort —
       ideal für die Zusammenarbeit im Team.
     </p>
-    ${renderCtaBlock(joinUrl, 'Gruppe beitreten')}`;
+    ${renderCtaBlock(joinUrl, 'Projekt beitreten')}`;
 
-  const text = `Einladung zur Gruppe „${groupName}"
+  const text = `Einladung zum Projekt „${groupName}"
 
-${inviterName} hat dich eingeladen, der Gruppe "${groupName}" in Grünerator beizutreten.
-In einer Gruppe teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort.
+${inviterName} hat dich eingeladen, dem Projekt "${groupName}" in Grünerator beizutreten.
+In einem Projekt teilt ihr Chats, Anweisungen und Wissen an einem gemeinsamen Ort.
 
-Gruppe beitreten: ${joinUrl}
+Projekt beitreten: ${joinUrl}
 
 --
 ${BRAND.name} — KI-Werkzeuge für Grüne
@@ -484,6 +485,30 @@ export interface ContentSyncSourceResult {
   updated: number;
   skipped: number;
   errors: number;
+  /**
+   * Stichprobe der Meldungen hinter `errors`, serverseitig gedeckelt. `errors`
+   * bleibt die verbindliche Zahl — sind es mehr als hier stehen, sagt die
+   * Zeile das ausdrücklich, damit die Liste nicht als vollständig gelesen wird.
+   */
+  errorSamples?: string[];
+  /**
+   * Links, die die Quelle selbst noch auflistet, aber nicht mehr ausliefert
+   * (403/404/410). Sie stehen bewusst neben den Fehlern und lösen **keine**
+   * Mail aus: nichts auf unserer Seite bringt sie je auf 0, eine nächtliche
+   * Mail über dieselben vier toten Links wäre genau das Rauschen, gegen das
+   * die Trennung antritt. Wer die Seite betreibt, kann sie aber als Einziger
+   * reparieren — also stehen sie drin, wenn ohnehin eine Mail rausgeht.
+   */
+  deadLinks?: number;
+  deadLinkSamples?: string[];
+  /**
+   * KommunalWiki: Punkte gelöschter Wiki-Seiten, die der Lauf entfernt hat,
+   * und — wenn nicht aufgeräumt wurde — warum nicht. Ohne den Grund ist ein
+   * abgewürgtes Aufräumen von einem Lauf ohne Aufräumbedarf nicht zu
+   * unterscheiden: beide melden schlicht nichts.
+   */
+  pruned?: number;
+  pruneSkippedReason?: string;
   duration: number;
   error?: string;
 }
@@ -501,6 +526,20 @@ export interface ContentSyncTemplateParams {
     skipped: number;
     errors: number;
   };
+  /**
+   * Was das Auslesen gekostet hat. Optional: der in-process-Sync-Router baut
+   * dieselben Params ohne Zähler.
+   */
+  extraction?:
+    | {
+        documents: number;
+        pages: number;
+        ocrDocuments: number;
+        ocrPages: number;
+        redundant: number;
+        skipped: { not_modified: number; same_bytes: number; freshly_indexed: number };
+      }
+    | undefined;
   runUrl?: string | undefined;
   dryRun: boolean;
 }
@@ -509,7 +548,7 @@ export function renderContentSyncTemplate(params: ContentSyncTemplateParams): {
   html: string;
   text: string;
 } {
-  const { sources, totals, totalDuration, runUrl, dryRun } = params;
+  const { sources, totals, totalDuration, runUrl, dryRun, extraction } = params;
 
   const hasFailures = totals.failed > 0 || totals.errors > 0;
   const statusIcon = hasFailures ? '⚠️' : '✅';
@@ -535,13 +574,78 @@ export function renderContentSyncTemplate(params: ContentSyncTemplateParams): {
         <td style="padding:8px 12px;border:1px solid #e5e5e5;text-align:right;">${s.skipped}</td>
         <td style="padding:8px 12px;border:1px solid #e5e5e5;text-align:right;${s.errors > 0 ? 'color:#c00;font-weight:700;' : ''}">${s.errors}</td>
         <td style="padding:8px 12px;border:1px solid #e5e5e5;text-align:right;">${s.duration}s</td>
-      </tr>${s.error ? `<tr style="background-color:#fff5f5;"><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#c00;font-size:13px;">Fehler: ${escapeHtml(s.error)}</td></tr>` : ''}`;
+      </tr>${s.error ? `<tr style="background-color:#fff5f5;"><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#c00;font-size:13px;">Fehler: ${escapeHtml(s.error)}</td></tr>` : ''}${
+        s.errorSamples?.length
+          ? `<tr style="background-color:#fff5f5;"><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#c00;font-size:12px;">${
+              s.errorSamples.length < s.errors
+                ? `${s.errorSamples.length} von ${s.errors} Fehlern:`
+                : 'Fehler:'
+            }<ul style="margin:4px 0 0 0;padding-left:18px;">${s.errorSamples
+              .map((m) => `<li style="margin:2px 0;">${escapeHtml(m)}</li>`)
+              .join('')}</ul></td></tr>`
+          : ''
+      }${
+        s.deadLinkSamples?.length
+          ? `<tr><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#666666;font-size:12px;">${
+              s.deadLinkSamples.length < (s.deadLinks ?? 0)
+                ? `${s.deadLinkSamples.length} von ${s.deadLinks} toten Links (von der Quelle verlinkt, aber nicht mehr abrufbar):`
+                : 'Tote Links (von der Quelle verlinkt, aber nicht mehr abrufbar):'
+            }<ul style="margin:4px 0 0 0;padding-left:18px;">${s.deadLinkSamples
+              .map((m) => `<li style="margin:2px 0;">${escapeHtml(m)}</li>`)
+              .join('')}</ul></td></tr>`
+          : ''
+      }${
+        s.pruneSkippedReason
+          ? `<tr style="background-color:#fffbe6;"><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#7a5f00;font-size:12px;">Nicht aufger&auml;umt: ${escapeHtml(s.pruneSkippedReason)}</td></tr>`
+          : s.pruned
+            ? `<tr><td colspan="6" style="padding:4px 12px;border:1px solid #e5e5e5;color:#666666;font-size:12px;">Aufger&auml;umt: ${s.pruned} Punkte gel&ouml;schter Seiten</td></tr>`
+            : ''
+      }`;
     })
     .join('\n');
 
+  // Dokumente auslesen (PDF.js, bei Scans Mistral-OCR pro Seite) ist der teure
+  // Teil des Syncs, und in stored/updated/skipped ist er unsichtbar: ein vor der
+  // Extraktion übersprungenes Dokument und ein danach übersprungenes zählen dort
+  // gleich, kosten aber sehr verschieden. Deshalb der eigene Block — „Umsonst"
+  // ist die Zahl, an der man sieht, ob die Fingerprint-Gatter greifen.
+  const extractionBlock = extraction
+    ? `
+    <h2 style="margin:0 0 12px 0;font-size:16px;color:#333333;">Ausgelesen</h2>
+    <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin-bottom:24px;font-size:14px;">
+      <tr>
+        <td style="padding:6px 0;color:#555555;">Dokumente ausgelesen</td>
+        <td style="padding:6px 0;color:#333333;font-weight:600;text-align:right;">${extraction.documents} (${extraction.pages} Seiten)</td>
+      </tr>
+      <tr>
+        <td style="padding:6px 0;color:#555555;">davon per OCR (kostenpflichtig)</td>
+        <td style="padding:6px 0;color:#333333;text-align:right;">${extraction.ocrDocuments} (${extraction.ocrPages} Seiten)</td>
+      </tr>
+      <tr>
+        <td style="padding:6px 0;color:#555555;">Umsonst ausgelesen (Text unver&auml;ndert)</td>
+        <td style="padding:6px 0;color:${extraction.redundant > 0 ? '#c60' : '#333333'};font-weight:${extraction.redundant > 0 ? '700' : '400'};text-align:right;">${extraction.redundant}</td>
+      </tr>
+      <tr>
+        <td style="padding:6px 0;color:#555555;">Nicht ausgelesen (Gatter)</td>
+        <td style="padding:6px 0;color:${PRIMARY_COLOR};font-weight:700;text-align:right;">${
+          extraction.skipped.not_modified +
+          extraction.skipped.same_bytes +
+          extraction.skipped.freshly_indexed
+        }</td>
+      </tr>
+      <tr>
+        <td style="padding:2px 0 6px 0;color:#666666;font-size:12px;" colspan="2">
+          304 unver&auml;ndert: ${extraction.skipped.not_modified} &middot;
+          gleiche Bytes: ${extraction.skipped.same_bytes} &middot;
+          frisch indexiert: ${extraction.skipped.freshly_indexed}
+        </td>
+      </tr>
+    </table>`
+    : '';
+
   const content = `
     <h1 style="margin:0 0 8px 0;font-size:20px;color:#333333;">${statusIcon} ${title}</h1>
-    <p style="margin:0 0 24px 0;font-size:14px;color:#888888;">${dateStr} &middot; Dauer: ${totalDuration}s</p>
+    <p style="margin:0 0 24px 0;font-size:14px;color:#666666;">${dateStr} &middot; Dauer: ${totalDuration}s</p>
 
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;margin-bottom:24px;font-size:14px;">
       <tr>
@@ -565,6 +669,8 @@ export function renderContentSyncTemplate(params: ContentSyncTemplateParams): {
         <td style="padding:6px 0;color:${totals.errors > 0 ? '#c00' : '#333333'};font-weight:${totals.errors > 0 ? '700' : '400'};text-align:right;">${totals.errors}</td>
       </tr>
     </table>
+
+    ${extractionBlock}
 
     <h2 style="margin:0 0 12px 0;font-size:16px;color:#333333;">Details pro Quelle</h2>
     <table role="presentation" cellpadding="0" cellspacing="0" style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:24px;">
@@ -606,9 +712,42 @@ export function renderContentSyncTemplate(params: ContentSyncTemplateParams): {
     .map((s) => {
       const icon = s.status === 'success' ? '✓' : '✗';
       const line = `  ${icon} ${s.name}: +${s.stored} neu, ${s.updated} aktualisiert, ${s.skipped} übersprungen, ${s.errors} Fehler (${s.duration}s)`;
-      return s.error ? `${line}\n    Fehler: ${s.error}` : line;
+      const parts = [line];
+      if (s.error) parts.push(`    Fehler: ${s.error}`);
+      if (s.errorSamples?.length) {
+        parts.push(
+          s.errorSamples.length < s.errors
+            ? `    ${s.errorSamples.length} von ${s.errors} Fehlern:`
+            : '    Fehler:',
+          ...s.errorSamples.map((m) => `      - ${m}`)
+        );
+      }
+      if (s.deadLinkSamples?.length) {
+        parts.push(
+          s.deadLinkSamples.length < (s.deadLinks ?? 0)
+            ? `    ${s.deadLinkSamples.length} von ${s.deadLinks} toten Links (von der Quelle verlinkt, aber nicht mehr abrufbar):`
+            : '    Tote Links (von der Quelle verlinkt, aber nicht mehr abrufbar):',
+          ...s.deadLinkSamples.map((m) => `      - ${m}`)
+        );
+      }
+      // Auch hier, nicht nur im HTML: die Text-Fassung ist die, die viele
+      // Clients zeigen — und ein abgewürgtes Aufräumen ist sonst unsichtbar.
+      if (s.pruneSkippedReason) {
+        parts.push(`    WARNUNG nicht aufgeräumt: ${s.pruneSkippedReason}`);
+      } else if (s.pruned) {
+        parts.push(`    Aufgeräumt: ${s.pruned} Punkte gelöschter Seiten`);
+      }
+      return parts.join('\n');
     })
     .join('\n');
+
+  const extractionText = extraction
+    ? `
+Ausgelesen: ${extraction.documents} Dokumente / ${extraction.pages} Seiten (davon OCR: ${extraction.ocrDocuments} / ${extraction.ocrPages})
+Umsonst ausgelesen (Text unverändert): ${extraction.redundant}
+Nicht ausgelesen: ${extraction.skipped.not_modified} (304), ${extraction.skipped.same_bytes} (gleiche Bytes), ${extraction.skipped.freshly_indexed} (frisch)
+`
+    : '';
 
   const text = `${statusIcon} ${title}
 ${dateStr} · Dauer: ${totalDuration}s
@@ -618,7 +757,7 @@ Neue Dokumente: +${totals.stored}
 Aktualisiert: ${totals.updated}
 Übersprungen: ${totals.skipped}
 Fehler: ${totals.errors}
-
+${extractionText}
 Details:
 ${sourceLines}
 ${runUrl ? `\nWorkflow-Log: ${runUrl}` : ''}
@@ -630,6 +769,7 @@ ${PRIMARY_URL}`;
 }
 
 import { type NewArticle } from '../scrapers/implementations/LandesverbandScraper/types.js';
+import { resolveWolkeDisplayUrl } from '../scrapers/utils/wolkeShareSecrets.js';
 
 export interface LvSyncNotificationTemplateParams {
   lvName: string;
@@ -641,7 +781,9 @@ export function renderLvSyncNotificationTemplate(params: LvSyncNotificationTempl
   html: string;
   text: string;
 } {
-  const { lvName, newArticles, syncDate } = params;
+  const { lvName, syncDate } = params;
+  // Wolke-Dateien sind als `wolke://…` gespeichert; die Mail braucht den Freigabe-Link.
+  const newArticles = params.newArticles.map((a) => ({ ...a, url: resolveWolkeDisplayUrl(a.url) }));
 
   const dateStr = new Date(syncDate).toLocaleDateString('de-DE', {
     day: '2-digit',
@@ -667,14 +809,14 @@ export function renderLvSyncNotificationTemplate(params: LvSyncNotificationTempl
           <td style="padding:6px 12px;border:1px solid #e5e5e5;">
             <a href="${escapeHtml(a.url)}" style="color:${PRIMARY_COLOR};text-decoration:none;">${escapeHtml(a.title)}</a>
           </td>
-          <td style="padding:6px 12px;border:1px solid #e5e5e5;text-align:center;font-size:12px;color:#888;">${escapeHtml(typeLabels[a.type] || a.type)}</td>
+          <td style="padding:6px 12px;border:1px solid #e5e5e5;text-align:center;font-size:12px;color:#666666;">${escapeHtml(typeLabels[a.type] || a.type)}</td>
         </tr>`
     )
     .join('\n');
 
   const content = `
     <h1 style="margin:0 0 8px 0;font-size:20px;color:#333333;">Neue Inhalte indexiert</h1>
-    <p style="margin:0 0 24px 0;font-size:14px;color:#888888;">${escapeHtml(lvName)} &middot; ${dateStr}</p>
+    <p style="margin:0 0 24px 0;font-size:14px;color:#666666;">${escapeHtml(lvName)} &middot; ${dateStr}</p>
     <p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">
       Beim letzten Content-Sync wurden <strong>${newArticles.length} neue Artikel</strong> f&uuml;r ${escapeHtml(lvName)} indexiert:
     </p>
@@ -685,7 +827,7 @@ export function renderLvSyncNotificationTemplate(params: LvSyncNotificationTempl
       </tr>
       ${articleRows}
     </table>
-    <p style="margin:0;font-size:13px;color:#888888;">
+    <p style="margin:0;font-size:13px;color:#666666;">
       Diese Artikel sind jetzt im ${escapeHtml(BRAND.name)} durchsuchbar.
     </p>`;
 
@@ -709,51 +851,52 @@ ${PRIMARY_URL}`;
   return { html: baseLayout(content), text };
 }
 
-export interface ContentDeliveryTemplateParams {
-  recipientName?: string;
-  contentTitle: string;
-  contentDescription?: string;
-  hasAttachment: boolean;
+export interface ContentSyncFindingsTemplateParams {
+  findings: ContentSyncFinding[];
 }
 
-export function renderContentDeliveryTemplate(params: ContentDeliveryTemplateParams): {
+/** New findings only; the admin panel has the rest and the history. */
+export function renderContentSyncFindingsTemplate(params: ContentSyncFindingsTemplateParams): {
   html: string;
   text: string;
 } {
-  const { recipientName, contentTitle, contentDescription, hasAttachment } = params;
+  const panelUrl = `${PRIMARY_URL}/admin/content-sync`;
+  const label = (f: ContentSyncFinding) =>
+    f.landesverband && f.kind !== 'systemic' ? `${f.title} (${f.landesverband})` : f.title;
 
-  const greeting = recipientName
-    ? `<p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">Hallo ${escapeHtml(recipientName)},</p>`
-    : '';
-
-  const descBlock = contentDescription
-    ? `<p style="margin:0 0 16px 0;font-size:15px;color:#555555;line-height:1.6;">${escapeHtml(contentDescription)}</p>`
-    : '';
-
-  const attachmentNote = hasAttachment
-    ? `<p style="margin:16px 0 0 0;font-size:13px;color:#888888;line-height:1.5;">Die Datei ist als Anhang beigef&uuml;gt.</p>`
-    : '';
+  const items = params.findings
+    .map(
+      (f) => `<li style="margin:0 0 12px 0;">
+        <strong>${escapeHtml(label(f))}</strong><br />
+        ${escapeHtml(describeContentSyncFinding(f))}
+        ${f.affected.length > 0 ? `<br /><span style="color:#666666;">${escapeHtml(f.affected.join(', '))}</span>` : ''}
+        ${f.samples.map((sample) => `<br /><code style="font-size:12px;color:#666666;word-break:break-all;">${escapeHtml(sample)}</code>`).join('')}
+      </li>`
+    )
+    .join('\n');
 
   const content = `
-    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">${escapeHtml(contentTitle)}</h1>
-    ${greeting}
-    ${descBlock}
-    <p style="margin:0 0 8px 0;font-size:15px;color:#555555;line-height:1.6;">
-      Dein Inhalt aus dem ${escapeHtml(BRAND.name)} ist bereit.
-    </p>
-    ${attachmentNote}`;
+    <h1 style="margin:0 0 16px 0;font-size:20px;color:#333333;">Neue Auff&auml;lligkeiten im Content-Sync</h1>
+    <ul style="margin:0 0 24px 0;padding-left:20px;font-size:14px;color:#333333;line-height:1.5;">
+      ${items}
+    </ul>
+    ${renderCtaBlock(panelUrl, 'Im Admin-Panel ansehen')}`;
 
-  const greetingText = recipientName ? `Hallo ${recipientName},\n\n` : '';
-  const descText = contentDescription ? `${contentDescription}\n\n` : '';
-  const attachText = hasAttachment ? '\nDie Datei ist als Anhang beigefügt.' : '';
+  const lines = params.findings
+    .map((f) =>
+      [
+        `- ${label(f)}: ${describeContentSyncFinding(f)}`,
+        ...(f.affected.length > 0 ? [`  ${f.affected.join(', ')}`] : []),
+        ...f.samples.map((sample) => `  ${sample}`),
+      ].join('\n')
+    )
+    .join('\n');
 
-  const text = `${contentTitle}
+  const text = `Neue Auffälligkeiten im Content-Sync
 
-${greetingText}${descText}Dein Inhalt aus dem ${BRAND.name} ist bereit.${attachText}
+${lines}
 
---
-${BRAND.name} — KI-Werkzeuge für Grüne
-${PRIMARY_URL}`;
+${panelUrl}`;
 
   return { html: baseLayout(content), text };
 }

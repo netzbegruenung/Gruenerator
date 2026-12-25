@@ -57,11 +57,20 @@ export const NOTEBOOK_COLLECTION_MAP: Record<string, string[]> = {
   'mecklenburg-vorpommern-notebook': ['mecklenburg-vorpommern'],
   'brandenburg-notebook': ['brandenburg'],
   'sachsen-anhalt-notebook': ['sachsen-anhalt'],
+  'sachsen-notebook': ['sachsen'],
   'hessen-notebook': ['hessen'],
   'saarland-notebook': ['saarland'],
+  'nordrhein-westfalen-notebook': ['nordrhein-westfalen'],
   'kommunalwiki-notebook': ['kommunalwiki'],
   'abgeordnetenwatch-notebook': ['abgeordnetenwatch'],
+  'bundestag-dip-notebook': ['bundestag-dip'],
+  'bundesrat-notebook': ['bundesrat'],
   'boell-stiftung-notebook': ['boell-stiftung'],
+  'landtag-nrw-notebook': ['landtag-nrw'],
+  'landtag-berlin-notebook': ['landtag-berlin'],
+  'landtag-bayern-notebook': ['landtag-bayern'],
+  'parteitage-notebook': ['parteitage'],
+  'wahlpruefsteine-notebook': ['wahlpruefsteine'],
   'gruenblog-notebook': ['gruenblog'],
   'ricarda-lang-notebook': ['ricarda-lang-tweets'],
 };
@@ -91,7 +100,7 @@ export function isDisabledNotebook(id: string): boolean {
  *
  *   - {@link NotebookGate.isImplicitlySearchable} — may a turn that did **not**
  *     ask for this notebook end up searching it? A hidden notebook must not:
- *     Qdrant is shared across instances (one `QDRANT_URL`), so without this the
+ *     Qdrant is shared across instances (one content store), so without this the
  *     user would never see the notebook yet still get its sources cited.
  *   - {@link NotebookGate.isResolvable} — does a direct link or an explicit
  *     `@mention` still work? For a hidden notebook **yes**, deliberately: a link
@@ -243,8 +252,15 @@ export function isUserNotebookId(id: string): boolean {
 
 /**
  * Resolve user-mentioned notebook UUIDs into the document IDs that scope chat
- * search. Ownership is enforced here — UUIDs not owned by `userId` are
- * silently dropped so a forged or stale ID returns no documents.
+ * search. Read access is enforced here via `checkNotebookAccess` — the same
+ * rule the notebook page applies — so a notebook shared into one of the
+ * user's Projekte resolves, while a forged, stale or unreadable ID is silently
+ * dropped and returns no documents. Downstream search trusts this set: it
+ * filters by document_id only, never by owner.
+ *
+ * `documentNotebookIds` names the notebook each document came in through: a
+ * shared notebook can hold a collaborator's document, and the reader grants
+ * access to that one only through the notebook.
  *
  * Imported lazily inside the function body to avoid a Qdrant-helper boot
  * dependency at module load time (the helper initialises its Qdrant client).
@@ -252,23 +268,34 @@ export function isUserNotebookId(id: string): boolean {
 export async function resolveUserNotebookDocumentIds(
   userId: string,
   notebookIds: string[]
-): Promise<{ documentIds: string[]; resolvedUserNotebookIds: string[] }> {
+): Promise<{
+  documentIds: string[];
+  resolvedUserNotebookIds: string[];
+  documentNotebookIds: Record<string, string>;
+}> {
   const uuids = notebookIds.filter(isUserNotebookId);
   if (uuids.length === 0 || !userId) {
-    return { documentIds: [], resolvedUserNotebookIds: [] };
+    return { documentIds: [], resolvedUserNotebookIds: [], documentNotebookIds: {} };
   }
-  const { NotebookQdrantHelper } = await import('../database/services/NotebookQdrantHelper.js');
+  const [{ NotebookQdrantHelper }, { checkNotebookAccess }] = await Promise.all([
+    import('../database/services/NotebookQdrantHelper.js'),
+    import('../routes/notebook/notebookAccess.js'),
+  ]);
   const helper = new NotebookQdrantHelper();
-  const documentIds = new Set<string>();
+  const documentNotebookIds: Record<string, string> = {};
   const resolved: string[] = [];
   for (const uuid of uuids) {
-    const collection = await helper.getNotebookCollection(uuid);
-    if (!collection || collection.user_id !== userId) continue;
+    const access = await checkNotebookAccess(uuid, userId);
+    if (!access.canRead) continue;
     resolved.push(uuid);
     const docs = await helper.getCollectionDocuments(uuid);
     for (const d of docs) {
-      if (d.document_id) documentIds.add(d.document_id);
+      if (d.document_id) documentNotebookIds[d.document_id] ??= uuid;
     }
   }
-  return { documentIds: [...documentIds], resolvedUserNotebookIds: resolved };
+  return {
+    documentIds: Object.keys(documentNotebookIds),
+    resolvedUserNotebookIds: resolved,
+    documentNotebookIds,
+  };
 }

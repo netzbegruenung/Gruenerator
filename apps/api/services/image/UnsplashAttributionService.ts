@@ -6,7 +6,6 @@
  * Example: benjamin-jopen-2SfssudtyIA-unsplash.jpg
  */
 
-import { env } from '../../config/env.js';
 import { buildUnsplashUrls as buildUrlsWithUTM } from '../../utils/unsplashUtils.js';
 
 import type {
@@ -19,10 +18,11 @@ import type {
 export class UnsplashAttributionService {
   private readonly UNSPLASH_SUFFIX = '-unsplash.jpg';
   private readonly DEFAULT_PHOTOGRAPHER_SEGMENTS = 2;
+  private readonly PHOTO_ID_LENGTH = 11;
 
   /**
    * Parse an Unsplash filename to extract photographer slug and photo ID
-   * Unsplash IDs are alphanumeric only (no hyphens), typically 10-11 chars
+   * Unsplash IDs are 11 characters and may contain hyphens and underscores
    */
   parseFilename(filename: string): UnsplashParsedFilename | null {
     if (!filename || typeof filename !== 'string') {
@@ -34,24 +34,29 @@ export class UnsplashAttributionService {
     }
 
     const baseName = filename.slice(0, -this.UNSPLASH_SUFFIX.length);
+
+    // Length first: segments cannot tell an id head ("katya-azimova-x-L7HGT9P3M")
+    // from a one-letter name part ("zion-c-p07RGfScf3c").
+    const separatorIndex = baseName.length - this.PHOTO_ID_LENGTH - 1;
+    if (separatorIndex > 0 && baseName[separatorIndex] === '-') {
+      return {
+        photographerSlug: baseName.slice(0, separatorIndex),
+        photoId: baseName.slice(separatorIndex + 1),
+      };
+    }
+
     const parts = baseName.split('-');
 
     if (parts.length < 2) {
       return null;
     }
 
-    let photoIdStartIndex = this.DEFAULT_PHOTOGRAPHER_SEGMENTS;
-
-    for (let i = 2; i < parts.length; i++) {
-      const segment = parts[i];
-      const hasUppercase = /[A-Z]/.test(segment);
-      const hasNumber = /[0-9]/.test(segment);
-      const isMixedCase = /[a-z]/.test(segment) && hasUppercase;
-
-      if (hasNumber || hasUppercase || isMixedCase) {
-        photoIdStartIndex = i;
-        break;
-      }
+    // An id may itself start with a hyphen ("--E6jqIGzgOY" leaves an empty segment);
+    // a one-word photographer ("absolutvision-WYd_PkCa1BY") has the id right after it.
+    const looksLikeId = (segment: string) => segment === '' || /[A-Z0-9_]/.test(segment);
+    let photoIdStartIndex = parts.findIndex((segment, i) => i > 0 && looksLikeId(segment));
+    if (photoIdStartIndex === -1) {
+      photoIdStartIndex = Math.min(this.DEFAULT_PHOTOGRAPHER_SEGMENTS, parts.length - 1);
     }
 
     const photoId = parts.slice(photoIdStartIndex).join('-');
@@ -103,7 +108,7 @@ export class UnsplashAttributionService {
       profileUrl: urls.profileUrl,
       photoUrl: urls.photoUrl,
       license: 'Unsplash License',
-      downloadLocation: `https://api.unsplash.com/photos/${photoId}/download?client_id=${env.UNSPLASH_ACCESS_KEY ?? 'demo'}`,
+      downloadLocation: `https://api.unsplash.com/photos/${photoId}/download`,
     };
   }
 

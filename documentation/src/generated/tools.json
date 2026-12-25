@@ -5,22 +5,16 @@
       "title": "Die drei Bereiche",
       "tools": [
         {
-          "id": "office",
-          "title": "Office",
-          "description": "Dokumente, Boards, Tabellen & Slides",
-          "path": "/office"
-        },
-        {
           "id": "canvas",
-          "title": "Studio",
-          "description": "KI-Bilder, Sharepics & Reels",
-          "path": "/studio"
+          "title": "Workplace",
+          "description": "Designs, Dokumente, Boards & Videos",
+          "path": "/workplace"
         },
         {
           "id": "wissen",
-          "title": "Wissen",
-          "description": "Recherche & Notebooks",
-          "path": "/wissen"
+          "title": "Notebooks",
+          "description": "Programme & Beschlüsse befragen",
+          "path": "/marktplatz?art=notebooks"
         }
       ]
     },
@@ -65,27 +59,21 @@
       "title": "Studio — Bilder, Sharepics, Reels",
       "tools": [
         {
-          "id": "canvas-vorlagen",
-          "title": "Vorlagen",
-          "description": "Design-Vorlagen",
-          "path": "/vorlagen"
-        },
-        {
           "id": "canvas-ki",
-          "title": "KI-Bilder",
-          "description": "Erstellen & bearbeiten",
-          "path": "/bild-editor"
+          "title": "Neues Sharepic",
+          "description": "Mit Vorlage oder leerer Seite starten",
+          "path": "/studio/sharepic/neu"
         },
         {
-          "id": "canvas-sharepics",
-          "title": "Sharepics",
-          "description": "Grafiken gestalten",
-          "path": "/studio/templates"
+          "id": "studio-videoeditor",
+          "title": "Video-Editor",
+          "description": "Reels mit Schnitt, Text & Musik",
+          "path": "/studio/videoeditor"
         },
         {
           "id": "reels-untertitel",
-          "title": "Reels",
-          "description": "Untertitel für Clips",
+          "title": "Auto-Untertitel",
+          "description": "Videos automatisch untertiteln",
           "path": "/studio/video"
         }
       ]
@@ -95,16 +83,22 @@
       "title": "Organisieren",
       "tools": [
         {
-          "id": "agents",
-          "title": "Agentura",
-          "description": "Grüneratoren & Rezepte",
-          "path": "/agentura"
+          "id": "marktplatz",
+          "title": "Marktplatz",
+          "description": "Agents, Rezepte & Vorlagen entdecken",
+          "path": "/marktplatz"
         },
         {
           "id": "projekte",
           "title": "Projekte",
           "description": "Chats & Inhalte bündeln",
           "path": "/projekte"
+        },
+        {
+          "id": "sites",
+          "title": "Sites",
+          "description": "Website für deine Kandidatur",
+          "path": "/sites"
         }
       ]
     },
@@ -112,6 +106,23 @@
       "id": "weitere",
       "title": "Weitere Werkzeuge",
       "tools": [
+        {
+          "id": "uebersetzer",
+          "title": "Übersetzer",
+          "description": "Texte & Dokumente übersetzen",
+          "path": "/uebersetzer"
+        },
+        {
+          "id": "mcp",
+          "title": "MCP-Server",
+          "description": "ChatGPT & Co verbinden"
+        },
+        {
+          "id": "transkription",
+          "title": "Transkription",
+          "description": "Audio zu Text",
+          "path": "/transkription"
+        },
         {
           "id": "scanner",
           "title": "Scanner",
@@ -125,35 +136,30 @@
           "path": "/zeichenzaehler"
         },
         {
-          "id": "transkription",
-          "title": "Transkription",
-          "description": "Audio zu Text",
-          "path": "/transkription"
-        },
-        {
           "id": "newsletter",
           "title": "Newsletter",
           "description": "Updates abonnieren"
         },
         {
-          "id": "mcp",
-          "title": "MCP",
-          "description": "ChatGPT & Co verbinden",
-          "path": "/apps"
+          "id": "transparenz",
+          "title": "Transparenz",
+          "description": "Verbrauch & CO₂ des Grünerators",
+          "path": "/transparenz"
+        },
+        {
+          "id": "wrapped",
+          "title": "Grünerator Wrapped",
+          "description": "Dein Jahr 2026 und das der Landesverbände",
+          "path": "/wrapped"
         }
       ]
     }
   ],
   "catalog": {
-    "office": {
-      "title": "Office",
-      "path": "/office",
-      "subtitle": "Dokumente, Boards, Tabellen & Präsentationen"
-    },
     "tool-agentura": {
-      "title": "Agentura",
-      "path": "/agentura",
-      "subtitle": "KI-Grüneratoren & Rezepte entdecken"
+      "title": "Grüneratoren",
+      "path": "/grueneratoren",
+      "subtitle": "Deine Agents, Rezepte und Aufgaben"
     },
     "tool-chat": {
       "title": "Chat",
@@ -162,13 +168,43 @@
     },
     "tool-imagine": {
       "title": "KI-Bild erstellen",
-      "path": "/bild-editor",
-      "subtitle": "Bilder mit KI erstellen & bearbeiten"
+      "path": "/chat",
+      "subtitle": "Bilder mit KI im Chat erstellen & bearbeiten"
+    },
+    "tool-ki-schnitt": {
+      "title": "KI-Schnitt",
+      "path": "/studio/ki-schnitt",
+      "subtitle": "Aus Rohvideos einen fertigen Clip schneiden lassen"
+    },
+    "tool-marktplatz": {
+      "title": "Marktplatz",
+      "path": "/marktplatz",
+      "subtitle": "Agents, Rezepte, Vorlagen und Sticker entdecken"
+    },
+    "tool-mediathek": {
+      "title": "Mediathek",
+      "path": "/workplace",
+      "subtitle": "Alle deine Bilder, Sharepics, KI-Bilder, Videos und Audios"
+    },
+    "tool-meetings": {
+      "title": "Meetings",
+      "path": "/meetings",
+      "subtitle": "Gespräche aufnehmen, zusammenfassen und Aufgaben verteilen"
     },
     "tool-notebooks": {
       "title": "Notebooks",
-      "path": "/notebooks",
+      "path": "/marktplatz?art=notebooks",
       "subtitle": "Wissensmanagement & Recherche"
+    },
+    "tool-parteitage": {
+      "title": "Parteitage",
+      "path": "/parteitage",
+      "subtitle": "Reden vom Parteitag untertiteln und schneiden"
+    },
+    "tool-profilbild": {
+      "title": "Profilbild",
+      "path": "/studio/profilbild",
+      "subtitle": "Profilbild freistellen und Hintergrund wechseln"
     },
     "tool-projekte": {
       "title": "Projekte",
@@ -176,7 +212,7 @@
       "subtitle": "Chats & Inhalte bündeln, Zusammenarbeit im Team"
     },
     "tool-reel": {
-      "title": "Reel",
+      "title": "Untertitel",
       "path": "/studio/video",
       "subtitle": "Social-Clips untertiteln"
     },
@@ -185,10 +221,20 @@
       "path": "/scanner",
       "subtitle": "Fotos & Scans in Text umwandeln"
     },
+    "tool-sites": {
+      "title": "Sites",
+      "path": "/sites",
+      "subtitle": "Eigene Website für Kandidat*innen erstellen"
+    },
+    "tool-sticker": {
+      "title": "Sticker & Hintergründe",
+      "path": "/studio/sticker",
+      "subtitle": "Sticker und Hintergründe erstellen, teilen und entdecken"
+    },
     "tool-studio": {
-      "title": "Studio",
-      "path": "/studio",
-      "subtitle": "Sharepics, KI-Bilder & Videos"
+      "title": "Workplace",
+      "path": "/workplace",
+      "subtitle": "Sharepics, Dokumente, Tabellen, Boards & Videos"
     },
     "tool-suche": {
       "title": "Websuche",
@@ -200,10 +246,25 @@
       "path": "/transkription",
       "subtitle": "Audio mit KI verschriftlichen"
     },
+    "tool-uebersetzer": {
+      "title": "Übersetzer",
+      "path": "/uebersetzer",
+      "subtitle": "Texte & Dokumente mit DeepL übersetzen"
+    },
+    "tool-videoeditor": {
+      "title": "Video-Editor",
+      "path": "/studio/videoeditor",
+      "subtitle": "Videos schneiden, Text & Musik"
+    },
+    "tool-voice": {
+      "title": "Grünerator Voice",
+      "path": "/voice",
+      "subtitle": "Anrufbeantworter, Vorlesefassung & Audiodeskription"
+    },
     "tool-vorlagen": {
       "title": "Vorlagen",
       "path": "/vorlagen",
-      "subtitle": "Fertige Design-Vorlagen"
+      "subtitle": "Fertige Sharepic- und Design-Vorlagen"
     },
     "tool-zeichenzaehler": {
       "title": "Zeichenzähler",
@@ -213,18 +274,25 @@
   },
   "publicRoutes": [
     "/",
+    "/app",
     "/boards/public/:id",
     "/datenschutz",
+    "/docs/:id",
+    "/doku/*",
+    "/e/:token",
     "/impressum",
     "/ki-transparenz",
     "/login",
     "/nutzungsbedingungen",
+    "/office/:id",
     "/register",
+    "/render-host",
     "/share/:shareToken",
     "/sites/login",
     "/startseite",
     "/subtitler/share/:shareToken",
     "/support",
-    "/testsommer"
+    "/testsommer",
+    "/vorlagen/v/:id"
   ]
 }

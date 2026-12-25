@@ -5,68 +5,33 @@
 
 // Types
 export type {
-  // Form data types
-  FormFieldValue,
-  ImageStudioFormData,
   // Core types
   ImageStudioTemplateType,
   ImageStudioKiType,
-  ImageStudioType,
-  ImageStudioCategory,
   KiSubcategory,
-  ImageStudioStep,
-  ImageStudioEndpoints,
-  ImageStudioTypeConfig,
-  InputFieldConfig,
-  TemplateFieldConfig,
-  TextGenerationRequest,
-  DreizeilenResponse,
-  QuoteResponse,
-  InfoResponse,
-  VeranstaltungResponse,
-  TextGenerationResponse,
-  NormalizedTextResult,
   ColorScheme,
   VeranstaltungFontSizes,
   CanvasGenerationRequest,
-  CanvasGenerationResult,
   // KI types
   KiStyleVariant,
   GreenEditInfrastructure,
   KiCreateRequest,
   KiEditRequest,
-  KiGenerationResult,
   KiTypeConfig,
-  KiImageStudioState,
-  // Result types
-  ImageStudioResult,
-  ImageStudioState,
-  UseImageStudioOptions,
-  UseImageStudioReturn,
   UseKiImageGenerationOptions,
   UseKiImageGenerationReturn,
 } from './types.js';
 
 // Constants
 export {
-  IMAGE_STUDIO_TYPE_CONFIGS,
-  TEMPLATE_FIELD_CONFIGS,
-  mapTextResponse,
-  getTypeConfig,
-  getFieldConfig,
-  getAllTemplateTypes,
-  getTypesRequiringImage,
-  getTypesWithTextGeneration,
-  typeRequiresImage,
-  typeHasTextGeneration,
-  getTextEndpoint,
-  getCanvasEndpoint,
-  getInputFields,
-  getPreviewFields,
   // KI constants
   KI_TYPE_CONFIGS,
   STYLE_VARIANTS,
   DEFAULT_STYLE_VARIANT,
+  IMAGE_FORMATS,
+  IMAGE_FORMAT_IDS,
+  DEFAULT_IMAGE_FORMAT,
+  getImageFormat,
   INFRASTRUCTURE_OPTIONS,
   isKiType,
   getKiTypeConfig,
@@ -76,29 +41,16 @@ export {
   getStyleVariant,
   getInfrastructureOption,
 } from './constants.js';
-export type { StyleVariantConfig, InfrastructureOptionConfig } from './constants.js';
+export type { StyleVariantConfig, InfrastructureOptionConfig, ImageFormatId } from './constants.js';
 
-// Validation
-export {
-  ERROR_MESSAGES,
-  validateField,
-  validateInputFields,
-  validateTextGenerationInput,
-  validateCanvasInput,
-  validateFormData,
-  validateTextResponse,
-  validateCanvasResponse,
-} from './utils/validation.js';
-export type { ImageStudioValidationResult } from './utils/validation.js';
+// KI-Transparenz (Art. 50 KI-VO)
+export { AI_IMAGE_TRANSPARENCY } from './ai-transparency.js';
+export { sharepicSourceNote } from './sharepicSourceNote.js';
+export { sharepicRevisionChanges, sharepicRevisionReply } from './sharepicRevisionReply.js';
+export { berichtSaetze } from './sharepicBerichtSaetze.js';
 
 // Hooks
-export { useImageStudio } from './hooks/useImageStudio.js';
-export { useImageStudioCanvas } from './hooks/useImageStudioCanvas.js';
-export { useKiImageGeneration } from './hooks/useKiImageGeneration.js';
-export type {
-  UseImageStudioCanvasOptions,
-  UseImageStudioCanvasReturn,
-} from './hooks/useImageStudioCanvas.js';
+export { useKiImageGeneration, buildPureCreateBody } from './hooks/useKiImageGeneration.js';
 
 // ============================================================================
 // IMAGE SOURCE (stock images, Unsplash)
@@ -116,6 +68,7 @@ export {
   STOCK_CATEGORY_LABELS,
   fetchStockImages,
   searchUnsplashImages,
+  UnsplashLimitError,
   trackUnsplashDownload,
   trackUnsplashDownloadLive,
 } from './image-source-service.js';

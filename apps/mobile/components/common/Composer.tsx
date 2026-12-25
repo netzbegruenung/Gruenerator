@@ -12,15 +12,18 @@ import {
   type Mentionable,
 } from '@gruenerator/chat';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { type ComponentType, useCallback, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
+  Text,
   TextInput,
   Pressable,
   StyleSheet,
   ActivityIndicator,
   Alert,
   Keyboard,
+  useColorScheme,
+  useWindowDimensions,
 } from 'react-native';
 
 import { useContentColumn } from '../../hooks/useLayout';
@@ -35,7 +38,7 @@ import {
   pickedDocumentToAttachment,
   type PickedDocument,
 } from '../../services/documentPicker';
-import { colors, spacing } from '../../theme';
+import { chatType, colors, spacing } from '../../theme';
 import { ComposerAttachmentUI } from '../chat/AttachmentUI';
 import { ComposerActionSheet } from '../chat/ComposerActionSheet';
 import { DocumentBrowserSheet } from '../chat/DocumentBrowserSheet';
@@ -49,16 +52,18 @@ import {
   composerIconSize,
   composerInputStyle,
   COMPOSER_ACTION_FILL,
+  COMPOSER_PRESSED,
   type ComposerVariant,
 } from './ComposerShell';
+import { SettingsTwoIcon } from './SettingsTwoIcon';
 
 /** Module-level so the memoized primitive sees a stable children reference. */
 const renderComposerAttachment = () => <ComposerAttachmentUI />;
 
 import type { Theme } from '../../theme/colors';
 import type {
-  NativeSyntheticEvent,
-  TextInputSelectionChangeEventData,
+  TextInputInstance,
+  TextInputSelectionChangeEvent,
   StyleProp,
   ViewStyle,
 } from 'react-native';
@@ -78,7 +83,7 @@ import type {
  * `binding` exists because the chat runtime is a *single global* one, mounted
  * once in `AppDrawer`. A composer on the Start/Arbeiten/Recherche tab does not
  * send into the chat thread — it routes, or generates a document — so writing
- * its draft into `aui.composer()` would leak that text into the user's actual
+ * its draft into `aui.composer` would leak that text into the user's actual
  * chat draft. Everything else — mentions, dictation, the mic/send merge, the
  * chrome — is shared by both bindings.
  */
@@ -86,10 +91,31 @@ import type {
 /** Optional toolbar button a host can surface in the composer (e.g. a notebook
  *  filter/mode toggle), so its controls live in the composer instead of a chip bar. */
 export interface ComposerAccessory {
-  icon: IoniconsIconName;
+  /** An Ionicons name, or a component for a glyph Ionicons lacks. */
+  icon: IoniconsIconName | ComponentType<{ size: number; color: string }>;
   onPress: () => void;
   active?: boolean;
   accessibilityLabel?: string;
+  /** Renders a compact labelled chip next to Send instead of the left-aligned
+   *  icon button — for a picker whose current value should stay readable
+   *  (the notebook answer mode, like web's picker beside Send). */
+  label?: string;
+}
+
+function AccessoryGlyph({
+  icon: Icon,
+  size,
+  color,
+}: {
+  icon: ComposerAccessory['icon'];
+  size: number;
+  color: string;
+}) {
+  return typeof Icon === 'string' ? (
+    <Ionicons name={Icon} size={size} color={color} />
+  ) : (
+    <Icon size={size} color={color} />
+  );
 }
 
 export interface ComposerProps {
@@ -97,8 +123,15 @@ export interface ComposerProps {
    *  to the surrounding assistant-ui thread. */
   binding?: 'local' | 'runtime';
   /** Receives the finished text. Required for `local`; under `runtime` it
-   *  overrides sending, so the surface can route the text somewhere else. */
-  onSubmit?: (text: string) => void;
+   *  overrides sending, so the surface can route the text somewhere else.
+   *  `local` only: return `false` to keep the draft (a search stays editable). */
+  onSubmit?: (text: string) => void | false;
+  /** `local` only: the draft as it is typed — for a surface that searches
+   *  while the person types. */
+  onTextChange?: (text: string) => void;
+  /** `local` only: what submitting does — a search gets the magnifier and
+   *  is announced as „Suchen". Defaults to sending. */
+  submitAs?: 'send' | 'search';
   variant?: ComposerVariant;
   placeholder?: string;
   /** Overrides `useTheme()` for surfaces that thread their own theme. */
@@ -107,6 +140,8 @@ export interface ComposerProps {
   style?: StyleProp<ViewStyle>;
   /** `card` only. Height of the box at rest. */
   minHeight?: number;
+  /** `bar` only. How the bar sits on its page, see `ComposerShell`. */
+  surface?: 'plate' | 'floating';
   /** `@`-mentions. On by default; off for surfaces where a mention is meaningless. */
   showMentions?: boolean;
   /** Left toolbar "+" button opening `ComposerActionSheet`. Under the `runtime`
@@ -116,9 +151,30 @@ export interface ComposerProps {
   /** Left toolbar button for a caller-owned settings sheet. Ignored when
    *  `showActionSheet` is on — the two share the same slot. */
   onSettings?: () => void;
+  /** Left toolbar „+" for a caller-owned file sheet (a surface whose files do
+   *  not go into a chat thread). With `onSettings` too, the settings button
+   *  sits right beside it. */
+  onAdd?: () => void;
+  /** Left toolbar „+" that only attaches a file to the thread — no tools, mentions or
+   *  cloud sheet (the site creator takes a CV or flyer, nothing else). `runtime` binding. */
+  attachOnly?: boolean;
   /** Second left-aligned button, beside the plus/settings one. */
   accessory?: ComposerAccessory;
-  inputRef?: React.RefObject<TextInput | null>;
+  /** The accessory sits on the right, beside Send, instead of after the
+   *  left-hand buttons — for a switch that decides what sending does, or a
+   *  second way to talk next to the mic. */
+  accessoryBesideAction?: boolean;
+  /** Fill of the send/search button, the active accessory and the cursor.
+   *  The app green by default; the notebook surfaces pass their magenta. */
+  accentColor?: string;
+  /** Plate and glyph colour of the `card` toolbar's controls — a surface's
+   *  pastel/strong pair (the notebook's Wissen tone). Neutral grey otherwise. */
+  toolbarTone?: { background: string; foreground: string; text?: string };
+  /** The keyboard's return key submits instead of breaking the line. Off by
+   *  default: a chat message often spans paragraphs, and the soft keyboard has
+   *  no Shift+Return. A search field (the notebook research panel) sets it. */
+  submitOnEnter?: boolean;
+  inputRef?: React.RefObject<TextInputInstance | null>;
   /** Enables `<prefix>-input` / `<prefix>-send` testIDs for the Maestro flows. */
   testIDPrefix?: string;
   autoFocus?: boolean;
@@ -141,6 +197,11 @@ export interface ComposerProps {
    * when `showActionSheet` or `onSettings` claim that slot.
    */
   onClose?: () => void;
+  /**
+   * `local` only: something is still working on the last submission. The
+   * draft stays editable, but sending is off until it is done.
+   */
+  busy?: boolean;
 }
 
 interface MentionState {
@@ -151,7 +212,11 @@ interface MentionState {
 
 /** The mention types that open a source picker instead of inserting text. */
 function asPickerSource(type: Mentionable['type']): MentionPickerSource | null {
-  return type === 'wolke' || type === 'connect' || type === 'canva' ? type : null;
+  // 'webpage' behaves like the other three (picker instead of inserted text),
+  // but is the only one needing no connected account. Before, it fell through
+  // to the text path: the picker offered @link and selecting it inserted a bare
+  // string that attached nothing.
+  return type === 'wolke' || type === 'connect' || type === 'webpage' ? type : null;
 }
 
 /**
@@ -164,7 +229,15 @@ function asPickerSource(type: Mentionable['type']): MentionPickerSource | null {
  */
 function rememberSkill(mentionable: Mentionable): void {
   if (mentionable.category === 'skill') {
-    useAgentStore.getState().setActiveSkillMention(mentionable.mention);
+    // A textform's `identifier` IS its row id, and a user recipe is resolved by
+    // that id — the mention alone cannot separate two recipes of the same name.
+    // Every other skill (system recipe, custom prompt) has no row, so: null.
+    useAgentStore
+      .getState()
+      .setActiveSkillMention(
+        mentionable.mention,
+        mentionable.type === 'textform' ? mentionable.identifier : null
+      );
   }
 }
 
@@ -179,7 +252,7 @@ function useComposerInput({
   inputRef,
 }: {
   setText: (value: string) => void;
-  inputRef: React.RefObject<TextInput | null>;
+  inputRef: React.RefObject<TextInputInstance | null>;
 }) {
   const textRef = useRef('');
   const selectionRef = useRef(0);
@@ -217,12 +290,9 @@ function useComposerInput({
     [setText]
   );
 
-  const onSelectionChange = useCallback(
-    (e: NativeSyntheticEvent<TextInputSelectionChangeEventData>) => {
-      selectionRef.current = e.nativeEvent.selection.end;
-    },
-    []
-  );
+  const onSelectionChange = useCallback((e: TextInputSelectionChangeEvent) => {
+    selectionRef.current = e.nativeEvent.selection.end;
+  }, []);
 
   const onMentionSelect = useCallback(
     (mentionable: Mentionable) => {
@@ -257,17 +327,6 @@ function useComposerInput({
     [pushText]
   );
 
-  /** Appends to the draft with a separating space (the doc browser's `@datei:`). */
-  const appendText = useCallback(
-    (value: string) => {
-      const current = textRef.current;
-      const separator = current.length > 0 && !current.endsWith(' ') ? ' ' : '';
-      const newText = `${current}${separator}${value}`;
-      pushText(newText, newText.length);
-    },
-    [pushText]
-  );
-
   // Dictation (mirrors web's DictateButton): final transcripts are appended to
   // the draft rather than replacing it.
   const onDictate = useCallback(() => {
@@ -277,14 +336,25 @@ function useComposerInput({
     });
   }, [toggleSpeech, pushText]);
 
+  // `clear()` carries the TextInput's last *rendered* event count, and Android
+  // drops it when native has counted newer keystrokes. Called straight from the
+  // submit event, the TextInput may not have re-rendered after the last keystroke
+  // yet (JS busy, e.g. after a cold start), so the sent text stayed in the field
+  // and leaked into the next message (#4476). Clearing from a layout effect runs
+  // after a render that also flushes the TextInput's pending count.
+  const [clearRequest, setClearRequest] = useState(0);
+  useLayoutEffect(() => {
+    if (clearRequest > 0) inputRef.current?.clear();
+  }, [clearRequest, inputRef]);
+
   /** Reset after the text has been handed off. */
   const reset = useCallback(() => {
-    inputRef.current?.clear();
+    setClearRequest((n) => n + 1);
     textRef.current = '';
     setHasText(false);
     setMention(null);
     selectionRef.current = 0;
-  }, [inputRef]);
+  }, []);
 
   return {
     textRef,
@@ -295,7 +365,6 @@ function useComposerInput({
     onSelectionChange,
     onMentionSelect,
     insertMention,
-    appendText,
     isListening,
     onDictate,
     reset,
@@ -309,6 +378,28 @@ type ComposerInput = ReturnType<typeof useComposerInput>;
  * attachments strip and the send/cancel buttons — and owns everything else, so
  * the two bindings cannot drift.
  */
+/**
+ * Outside the component: the React Compiler cannot lower a try/catch with
+ * conditionals inside a component and would skip memoizing the whole composer.
+ */
+async function attachPickedDocument(
+  pending: Promise<PickedDocument | null>,
+  addAttachment: ((attachment: CreateAttachment) => void) | undefined
+): Promise<void> {
+  // `await pending` inside the try so a native picker/manipulator rejection
+  // (camera unavailable, permission API throwing, HEIC→JPEG failure)
+  // surfaces as an Alert instead of an unhandled promise rejection.
+  try {
+    const doc = await pending;
+    if (!doc) return;
+    if (!validatePickedDocument(doc)) return;
+    addAttachment?.(await pickedDocumentToAttachment(doc));
+  } catch (err) {
+    const msg = err instanceof Error ? err.message : 'Fehler beim Anhängen';
+    Alert.alert('Anhang fehlgeschlagen', msg);
+  }
+}
+
 function ComposerBody({
   props,
   input,
@@ -321,7 +412,7 @@ function ComposerBody({
 }: {
   props: ComposerProps;
   input: ComposerInput;
-  inputRef: React.RefObject<TextInput | null>;
+  inputRef: React.RefObject<TextInputInstance | null>;
   /** Wired to the keyboard's send key, which the `bar` variant surfaces. */
   onSubmitEditing: () => void;
   attachments?: React.ReactNode;
@@ -339,18 +430,19 @@ function ComposerBody({
   const resolvedTheme = useTheme();
   const theme = props.theme ?? resolvedTheme;
   const variant = props.variant ?? 'card';
-  const isBar = variant === 'bar';
+  const { fontScale } = useWindowDimensions();
+  const enterSubmits = props.submitOnEnter ?? false;
   const iconSize = composerIconSize(variant);
   const showMentions = props.showMentions ?? true;
   const [actionSheetVisible, setActionSheetVisible] = useState(false);
   const [docBrowserVisible, setDocBrowserVisible] = useState(false);
   const [pickerSource, setPickerSource] = useState<MentionPickerSource | null>(null);
 
-  // Three mention types are not text to insert but a source to browse. Web
+  // Four mention types are not text to insert but a source to pick from. Web
   // opens a separate floating popover per type; on a phone they are the same
-  // gesture and the same list, so one sheet serves all three. Without an
-  // `addAttachment` there is nothing to attach to, and the mention falls back
-  // to being plain text.
+  // gesture, so one sheet serves all four — three browse lists and, for a link,
+  // a URL field. Without an `addAttachment` there is nothing to attach to, and
+  // the mention falls back to being plain text.
   const handleMentionSelect = useCallback(
     (mentionable: Mentionable) => {
       const source = asPickerSource(mentionable.type);
@@ -365,43 +457,131 @@ function ComposerBody({
   );
 
   const attachPicked = useCallback(
-    async (pending: Promise<PickedDocument | null>) => {
-      // `await pending` inside the try so a native picker/manipulator rejection
-      // (camera unavailable, permission API throwing, HEIC→JPEG failure)
-      // surfaces as an Alert instead of an unhandled promise rejection.
-      try {
-        const doc = await pending;
-        if (!doc) return;
-        if (!validatePickedDocument(doc)) return;
-        addAttachment?.(await pickedDocumentToAttachment(doc));
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Fehler beim Anhängen';
-        Alert.alert('Anhang fehlgeschlagen', msg);
-      }
-    },
+    (pending: Promise<PickedDocument | null>) => attachPickedDocument(pending, addAttachment),
     [addAttachment]
   );
 
   // Mounting the composer warms the dynamic mentionable lists, as on web.
   useMentionablesSync();
 
-  const leading = props.showActionSheet ? (
+  // The card variant's controls sit on a light plate, as in Claude's composer:
+  // tinted with the surface's accent where there is one (the notebook berry),
+  // neutral grey otherwise.
+  const isCard = variant === 'card';
+  const isDark = useColorScheme() === 'dark';
+  const softFill =
+    props.toolbarTone?.background ?? (isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.05)');
+  const toolGlyph = (isCard && props.toolbarTone?.foreground) || theme.textSecondary;
+  const plate = isCard ? { backgroundColor: softFill } : null;
+  const accessoryPill = props.accessory?.label ? (
+    <Pressable
+      onPress={props.accessory.onPress}
+      style={isCard ? [styles.accessoryPill, plate] : styles.accessoryChip}
+      hitSlop={ACCESSORY_CHIP_HIT_SLOP}
+      accessibilityRole="button"
+      accessibilityLabel={props.accessory.accessibilityLabel ?? props.accessory.label}
+    >
+      {/* Plain text: the bar is tight, and a frame, icon and chevron
+          around one word cost more room than they explained. */}
+      <Text
+        style={[
+          styles.accessoryChipText,
+          { color: (isCard && props.toolbarTone?.text) || toolGlyph },
+        ]}
+        numberOfLines={1}
+      >
+        {props.accessory.label}
+      </Text>
+    </Pressable>
+  ) : null;
+
+  const accessoryIcon =
+    props.accessory && !props.accessory.label ? (
+      <Pressable
+        onPress={props.accessory.onPress}
+        style={({ pressed }) => [composerIconButtonStyle(variant), pressed && COMPOSER_PRESSED]}
+        hitSlop={6}
+        accessibilityLabel={props.accessory.accessibilityLabel}
+      >
+        <AccessoryGlyph
+          icon={props.accessory.icon}
+          size={iconSize}
+          color={
+            props.accessory.active
+              ? (props.accentColor ?? COMPOSER_ACTION_FILL)
+              : theme.textSecondary
+          }
+        />
+      </Pressable>
+    ) : null;
+
+  const leading = props.attachOnly ? (
+    <Pressable
+      onPress={() => void attachPicked(pickDocument())}
+      style={({ pressed }) => [
+        composerIconButtonStyle(variant),
+        plate,
+        pressed && COMPOSER_PRESSED,
+      ]}
+      hitSlop={6}
+      accessibilityLabel="Datei anhängen"
+    >
+      <Ionicons name="add" size={iconSize + 2} color={toolGlyph} />
+    </Pressable>
+  ) : props.showActionSheet ? (
     <Pressable
       onPress={() => setActionSheetVisible(true)}
-      style={composerIconButtonStyle(variant)}
+      style={({ pressed }) => [
+        composerIconButtonStyle(variant),
+        plate,
+        pressed && COMPOSER_PRESSED,
+      ]}
       hitSlop={6}
       accessibilityLabel="Anhänge und Werkzeuge"
     >
-      <Ionicons name="add" size={iconSize + 2} color={theme.textSecondary} />
+      <Ionicons name="add" size={iconSize + 2} color={toolGlyph} />
     </Pressable>
+  ) : props.onAdd ? (
+    <View style={styles.leadingPair}>
+      <Pressable
+        onPress={props.onAdd}
+        style={({ pressed }) => [
+          composerIconButtonStyle(variant),
+          plate,
+          pressed && COMPOSER_PRESSED,
+        ]}
+        hitSlop={6}
+        accessibilityLabel="Dateien hinzufügen"
+      >
+        <Ionicons name="add" size={iconSize + 2} color={toolGlyph} />
+      </Pressable>
+      {props.onSettings && (
+        <Pressable
+          onPress={props.onSettings}
+          style={({ pressed }) => [
+            composerIconButtonStyle(variant),
+            plate,
+            pressed && COMPOSER_PRESSED,
+          ]}
+          hitSlop={6}
+          accessibilityLabel="Einstellungen"
+        >
+          <SettingsTwoIcon size={iconSize} color={toolGlyph} />
+        </Pressable>
+      )}
+    </View>
   ) : props.onSettings ? (
     <Pressable
       onPress={props.onSettings}
-      style={composerIconButtonStyle(variant)}
+      style={({ pressed }) => [
+        composerIconButtonStyle(variant),
+        plate,
+        pressed && COMPOSER_PRESSED,
+      ]}
       hitSlop={6}
       accessibilityLabel="Einstellungen"
     >
-      <Ionicons name="options-outline" size={iconSize} color={theme.textSecondary} />
+      <SettingsTwoIcon size={iconSize} color={toolGlyph} />
     </Pressable>
   ) : props.onClose ? (
     <Pressable
@@ -409,7 +589,7 @@ function ComposerBody({
         Keyboard.dismiss();
         props.onClose?.();
       }}
-      style={composerIconButtonStyle(variant)}
+      style={({ pressed }) => [composerIconButtonStyle(variant), pressed && COMPOSER_PRESSED]}
       hitSlop={6}
       accessibilityLabel="Eingabe schließen"
     >
@@ -442,15 +622,21 @@ function ComposerBody({
           <TextInput
             ref={inputRef}
             testID={props.testIDPrefix ? `${props.testIDPrefix}-input` : undefined}
-            style={[composerInputStyle(variant), { color: theme.text }]}
-            placeholder={props.placeholder ?? 'Nachricht eingeben...'}
+            style={[composerInputStyle(variant, fontScale), { color: theme.text }]}
+            placeholder={props.placeholder ?? 'Grünerator schreiben…'}
             placeholderTextColor={theme.textSecondary}
+            {...(props.accentColor && {
+              cursorColor: props.accentColor,
+              selectionColor: props.accentColor,
+            })}
             accessibilityLabel="Nachricht eingeben"
             multiline
             textAlignVertical="top"
-            returnKeyType={isBar ? 'send' : 'default'}
-            blurOnSubmit={isBar}
-            onSubmitEditing={isBar ? onSubmitEditing : undefined}
+            returnKeyType={
+              enterSubmits ? (props.submitAs === 'search' ? 'search' : 'send') : 'default'
+            }
+            blurOnSubmit={enterSubmits}
+            onSubmitEditing={enterSubmits ? onSubmitEditing : undefined}
             onChangeText={input.onChangeText}
             onSelectionChange={input.onSelectionChange}
             autoFocus={props.autoFocus}
@@ -463,22 +649,19 @@ function ComposerBody({
             }
           />
         }
+        {...(props.surface && { surface: props.surface })}
         leading={leading}
         toolbarExtra={
-          props.accessory ? (
-            <Pressable
-              onPress={props.accessory.onPress}
-              style={composerIconButtonStyle(variant)}
-              hitSlop={6}
-              accessibilityLabel={props.accessory.accessibilityLabel}
-            >
-              <Ionicons
-                name={props.accessory.icon}
-                size={iconSize}
-                color={props.accessory.active ? colors.primary[600] : theme.textSecondary}
-              />
-            </Pressable>
-          ) : null
+          isCard && accessoryPill && !props.accessoryBesideAction
+            ? accessoryPill
+            : props.accessoryBesideAction
+              ? null
+              : accessoryIcon
+        }
+        beforeAction={
+          isCard && !props.accessoryBesideAction
+            ? null
+            : (accessoryPill ?? (props.accessoryBesideAction ? accessoryIcon : null))
         }
         // One merged button: cancel while a request runs, mic while empty, send
         // once there is text.
@@ -489,11 +672,12 @@ function ComposerBody({
           ) : (
             <Pressable
               onPress={input.onDictate}
-              style={[
+              style={({ pressed }) => [
                 composerActionButtonStyle(variant),
                 input.isListening
                   ? { backgroundColor: colors.error[500] }
-                  : { backgroundColor: 'transparent' },
+                  : { backgroundColor: isCard ? softFill : 'transparent' },
+                pressed && COMPOSER_PRESSED,
               ]}
               hitSlop={6}
               accessibilityLabel={input.isListening ? 'Diktat beenden' : 'Diktieren'}
@@ -501,7 +685,7 @@ function ComposerBody({
               <Ionicons
                 name={input.isListening ? 'stop' : 'mic'}
                 size={iconSize}
-                color={input.isListening ? colors.white : theme.textSecondary}
+                color={input.isListening ? colors.white : toolGlyph}
               />
             </Pressable>
           ))
@@ -518,6 +702,7 @@ function ComposerBody({
                   onPickImage: () => void attachPicked(pickImageFromLibrary()),
                   onTakePhoto: () => void attachPicked(takePhoto()),
                   onOpenDocBrowser: () => setDocBrowserVisible(true),
+                  onOpenCloud: () => setPickerSource('wolke'),
                 }
               : {})}
             onInsertMention={input.insertMention}
@@ -540,7 +725,6 @@ function ComposerBody({
             theme={theme}
             onClose={() => setPickerSource(null)}
             onAttach={(attachment) => addAttachment?.(attachment)}
-            onInsertText={input.appendText}
           />
         </>
       )}
@@ -550,22 +734,24 @@ function ComposerBody({
 
 /** Draft lives here; the finished text goes to `onSubmit`. No runtime touched. */
 function LocalComposer(props: ComposerProps) {
-  const internalInputRef = useRef<TextInput>(null);
+  const internalInputRef = useRef<TextInputInstance>(null);
   const inputRef = props.inputRef ?? internalInputRef;
 
   // The hook's own `textRef` already holds the current draft, so a local
   // composer has no store to write through to.
   const noop = useCallback(() => {}, []);
-  const input = useComposerInput({ setText: noop, inputRef });
+  const input = useComposerInput({ setText: props.onTextChange ?? noop, inputRef });
   const variant = props.variant ?? 'card';
   const onSubmit = props.onSubmit;
+  const busy = props.busy ?? false;
 
   const handleSubmit = useCallback(() => {
+    if (busy) return;
     const trimmed = input.textRef.current.trim();
     if (!trimmed) return;
-    onSubmit?.(trimmed);
+    if (onSubmit?.(trimmed) === false) return;
     input.reset();
-  }, [onSubmit, input]);
+  }, [onSubmit, input, busy]);
 
   return (
     <ComposerBody
@@ -579,12 +765,26 @@ function LocalComposer(props: ComposerProps) {
       sendButton={
         <Pressable
           testID={props.testIDPrefix ? `${props.testIDPrefix}-send` : undefined}
+          hitSlop={6}
           onPress={handleSubmit}
-          style={[composerActionButtonStyle(variant), { backgroundColor: COMPOSER_ACTION_FILL }]}
-          accessibilityLabel="Senden"
+          disabled={busy}
+          style={({ pressed }) => [
+            composerActionButtonStyle(variant),
+            { backgroundColor: props.accentColor ?? COMPOSER_ACTION_FILL },
+            busy && styles.sendBusy,
+            pressed && COMPOSER_PRESSED,
+          ]}
+          accessibilityLabel={props.submitAs === 'search' ? 'Suchen' : 'Senden'}
+          accessibilityState={{ disabled: busy, busy }}
         >
           <Ionicons
-            name={variant === 'bar' ? 'arrow-up' : 'arrow-forward'}
+            name={
+              props.submitAs === 'search'
+                ? 'search'
+                : variant === 'bar'
+                  ? 'arrow-up'
+                  : 'arrow-forward'
+            }
             size={composerIconSize(variant)}
             color={colors.white}
           />
@@ -599,10 +799,10 @@ function LocalComposer(props: ComposerProps) {
 function RuntimeComposer(props: ComposerProps) {
   const aui = useAui();
   const isRunning = useAuiState((s) => s.thread.isRunning);
-  const internalInputRef = useRef<TextInput>(null);
+  const internalInputRef = useRef<TextInputInstance>(null);
   const inputRef = props.inputRef ?? internalInputRef;
 
-  const setText = useCallback((value: string) => aui.composer().setText(value), [aui]);
+  const setText = useCallback((value: string) => aui.composer.setText(value), [aui]);
   const input = useComposerInput({ setText, inputRef });
   const variant = props.variant ?? 'card';
   const onSubmit = props.onSubmit;
@@ -615,7 +815,7 @@ function RuntimeComposer(props: ComposerProps) {
   const handleIntercept = useCallback(() => {
     const trimmed = input.textRef.current.trim();
     if (!trimmed) return;
-    aui.composer().setText('');
+    aui.composer.setText('');
     input.reset();
     onSubmit?.(trimmed);
   }, [onSubmit, aui, input]);
@@ -634,14 +834,14 @@ function RuntimeComposer(props: ComposerProps) {
    * `onPressIn` fires before `onPress`, so the primitive then read an empty
    * composer and sent nothing. The message simply vanished — no error, no
    * request. The primitive takes no `onPress` (`Omit<PressableProps,"onPress">`),
-   * so this calls the `aui.composer().send()` it wraps, one step later — the same
+   * so this calls the `aui.composer.send()` it wraps, one step later — the same
    * shape `MessageEditComposer` already uses for the same reason.
    */
   const handleSend = useCallback(() => {
     const trimmed = input.textRef.current.trim();
     if (!trimmed) return;
-    aui.composer().setText(trimmed);
-    aui.composer().send();
+    aui.composer.setText(trimmed);
+    aui.composer.send();
     input.reset();
   }, [aui, input]);
 
@@ -651,7 +851,7 @@ function RuntimeComposer(props: ComposerProps) {
       input={input}
       inputRef={inputRef}
       onSubmitEditing={onSubmit ? handleIntercept : handleSend}
-      addAttachment={(attachment) => void aui.composer().addAttachment(attachment)}
+      addAttachment={(attachment) => void aui.composer.addAttachment(attachment)}
       attachments={
         <View style={styles.attachmentsRow}>
           <ComposerPrimitive.Attachments>{renderComposerAttachment}</ComposerPrimitive.Attachments>
@@ -668,8 +868,13 @@ function RuntimeComposer(props: ComposerProps) {
         onSubmit ? (
           <Pressable
             testID={props.testIDPrefix ? `${props.testIDPrefix}-send` : undefined}
+            hitSlop={6}
             onPress={handleIntercept}
-            style={[composerActionButtonStyle(variant), { backgroundColor: COMPOSER_ACTION_FILL }]}
+            style={({ pressed }) => [
+              composerActionButtonStyle(variant),
+              { backgroundColor: props.accentColor ?? COMPOSER_ACTION_FILL },
+              pressed && COMPOSER_PRESSED,
+            ]}
             accessibilityLabel="Senden"
           >
             <Ionicons
@@ -681,8 +886,13 @@ function RuntimeComposer(props: ComposerProps) {
         ) : (
           <Pressable
             testID={props.testIDPrefix ? `${props.testIDPrefix}-send` : undefined}
+            hitSlop={6}
             onPress={handleSend}
-            style={[composerActionButtonStyle(variant), { backgroundColor: COMPOSER_ACTION_FILL }]}
+            style={({ pressed }) => [
+              composerActionButtonStyle(variant),
+              { backgroundColor: props.accentColor ?? COMPOSER_ACTION_FILL },
+              pressed && COMPOSER_PRESSED,
+            ]}
             accessibilityLabel="Senden"
           >
             <Ionicons
@@ -709,7 +919,12 @@ export function Composer(props: ComposerProps) {
   );
 }
 
+// 36 + 2×8 clears the 44pt target vertically; the side slop stays small so the
+// chip's touch area does not reach into Send beside it.
+const ACCESSORY_CHIP_HIT_SLOP = { top: 8, bottom: 8, left: 4, right: 4 };
+
 const styles = StyleSheet.create({
+  sendBusy: { opacity: 0.4 },
   attachmentsRow: {
     flexDirection: 'row',
     flexWrap: 'wrap',
@@ -717,6 +932,26 @@ const styles = StyleSheet.create({
   },
   edge: {
     paddingTop: spacing.xsmall,
+  },
+  leadingPair: { flexDirection: 'row', alignItems: 'center', gap: spacing.xsmall },
+  accessoryChip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    // minHeight, not height: a large font scale must grow the chip, not clip it.
+    minHeight: 36,
+    paddingLeft: 4,
+    // Clear of the send button, which it would otherwise sit against.
+    paddingRight: spacing.xsmall,
+  },
+  accessoryPill: {
+    minHeight: 36,
+    justifyContent: 'center',
+    paddingHorizontal: spacing.small,
+    borderRadius: 18,
+  },
+  accessoryChipText: {
+    ...chatType.chatSecondary,
+    fontWeight: '500',
   },
 });
 

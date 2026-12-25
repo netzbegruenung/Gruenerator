@@ -12,16 +12,29 @@ import {
   batchUpsert,
   batchDelete,
   getCollectionStats,
+  setPayload,
 } from '../../../database/services/QdrantService/operations/batchOperations.js';
 import { BRAND } from '../../../utils/domainUtils.js';
 import { generatePointId } from '../../../utils/validation/index.js';
 import { chunkQualityService } from '../../ChunkQualityService/index.js';
-import { smartChunkDocument } from '../../document-services/index.js';
+import {
+  smartChunkDocument,
+  buildEmbeddingTextsForChunks,
+  structurePayload,
+  embeddingPayload,
+  offsetPayload,
+} from '../../document-services/index.js';
 import { mistralEmbeddingService } from '../../mistral/index.js';
 import { BaseScraper } from '../base/BaseScraper.js';
 import { recordSyncEvent, toExcerpt } from '../syncEventRecorder.js';
 import { batchProcess } from '../utils/batchFetch.js';
 import { extractMainContent, extractDate } from '../utils/contentExtractor.js';
+import {
+  type DeadLinkTarget,
+  GONE_SINCE_FIELD,
+  GoneTracker,
+  type GoneSkipReasons,
+} from '../utils/goneTracker.js';
 import {
   extractTitle,
   extractMetaDescription,
@@ -80,7 +93,18 @@ interface ProcessResult {
  */
 interface ExistingArticle {
   content_hash: string;
+  goneSince: unknown;
   indexed_at: string;
+  published_at: string | null;
+}
+
+/**
+ * boell.de pages carry no date meta tag or `<time>` — only a German text date
+ * („21. Januar 2026“) — but every article URL has `/de/YYYY/MM/DD/`.
+ */
+export function dateFromBoellUrl(url: string): string | null {
+  const match = /\/(?:de|en)\/(\d{4})\/(\d{2})\/(\d{2})\//.exec(url);
+  return match ? `${match[1]}-${match[2]}-${match[3]}` : null;
 }
 
 /**
@@ -104,12 +128,11 @@ interface SkipReason {
 /**
  * Full crawl result
  */
-export interface BoellCrawlResult {
+export interface BoellCrawlResult extends DeadLinkTarget {
   totalUrls: number;
   stored: number;
   updated: number;
   skipped: number;
-  errors: number;
   totalVectors: number;
   duration: number;
   skipReasons: {
@@ -118,7 +141,7 @@ export interface BoellCrawlResult {
     unchanged: SkipReason;
     excluded: SkipReason;
     fetch_error: SkipReason;
-  };
+  } & GoneSkipReasons;
 }
 
 /**
@@ -328,7 +351,7 @@ export class BoellStiftungScraper extends BaseScraper {
   /**
    * Fetch page with retry logic
    */
-  async #fetchPage(url: string): Promise<string | null> {
+  async #fetchPage(url: string): Promise<{ html: string; finalUrl: string | null } | null> {
     const response = await this.fetchWithRetry(url, {
       timeout: this.timeout,
       maxRetries: this.maxRetries,
@@ -340,7 +363,7 @@ export class BoellStiftungScraper extends BaseScraper {
       return null;
     }
 
-    return await response.text();
+    return { html: await response.text(), finalUrl: response.url || null };
   }
 
   /**
@@ -381,7 +404,7 @@ export class BoellStiftungScraper extends BaseScraper {
     // Extract metadata using shared utilities
     const title = extractTitle(html) || '';
     const description = extractMetaDescription(html) || '';
-    const publishedAt = extractDate(html);
+    const publishedAt = dateFromBoellUrl(url) ?? extractDate(html);
 
     // Content extraction selectors (Böll-specific)
     const contentSelectors = [
@@ -554,7 +577,7 @@ export class BoellStiftungScraper extends BaseScraper {
   async #articleExists(url: string): Promise<ExistingArticle | null> {
     try {
       const points = await scrollDocuments(
-        this.qdrant.client!,
+        this.qdrant.readClient(this.config.collectionName),
         this.config.collectionName,
         {
           must: [{ key: 'source_url', match: { value: url } }],
@@ -571,6 +594,8 @@ export class BoellStiftungScraper extends BaseScraper {
         return {
           content_hash: payload.content_hash as string,
           indexed_at: payload.indexed_at as string,
+          published_at: (payload.published_at as string | null | undefined) ?? null,
+          goneSince: payload[GONE_SINCE_FIELD],
         };
       }
       return null;
@@ -580,12 +605,34 @@ export class BoellStiftungScraper extends BaseScraper {
   }
 
   /**
+   * An unchanged text writes no points, so a date the extractor learned later
+   * would never reach the stored article — set it on its points directly.
+   */
+  async #backfillPublishedAt(
+    url: string,
+    existing: ExistingArticle,
+    content: ExtractedContent
+  ): Promise<void> {
+    if (existing.published_at || !content.publishedAt) return;
+    await setPayload(
+      this.qdrant.writeClient(this.config.collectionName),
+      this.config.collectionName,
+      { published_at: content.publishedAt },
+      { must: [{ key: 'source_url', match: { value: url } }] }
+    );
+  }
+
+  /**
    * Delete article from Qdrant
    */
   async #deleteArticle(url: string): Promise<void> {
-    await batchDelete(this.qdrant.client!, this.config.collectionName, {
-      must: [{ key: 'source_url', match: { value: url } }],
-    });
+    await batchDelete(
+      this.qdrant.writeClient(this.config.collectionName),
+      this.config.collectionName,
+      {
+        must: [{ key: 'source_url', match: { value: url } }],
+      }
+    );
   }
 
   /**
@@ -600,6 +647,7 @@ export class BoellStiftungScraper extends BaseScraper {
 
     const existing = await this.#articleExists(url);
     if (existing && existing.content_hash === contentHash) {
+      await this.#backfillPublishedAt(url, existing, content);
       return { stored: false, reason: 'unchanged' };
     }
 
@@ -620,7 +668,9 @@ export class BoellStiftungScraper extends BaseScraper {
     }
 
     const chunkTexts = chunks.map((c) => c.text);
-    const embeddings = await mistralEmbeddingService.generateBatchEmbeddings(chunkTexts);
+    const embeddings = await mistralEmbeddingService.generateBatchEmbeddings(
+      buildEmbeddingTextsForChunks(chunks, content.title)
+    );
 
     const subcategories = [...(content.topics || [])];
     if (content.region && !subcategories.includes(content.region)) {
@@ -636,6 +686,9 @@ export class BoellStiftungScraper extends BaseScraper {
         content_hash: contentHash,
         chunk_index: index,
         chunk_text: chunkTexts[index],
+        ...structurePayload(chunk),
+        ...embeddingPayload(),
+        ...offsetPayload(chunk),
         quality_score: chunkQualityService.calculateQualityScore(chunkTexts[index]),
         content_type: content.contentType,
         primary_category: content.topic,
@@ -652,7 +705,11 @@ export class BoellStiftungScraper extends BaseScraper {
 
     for (let i = 0; i < points.length; i += 10) {
       const batch = points.slice(i, i + 10);
-      await batchUpsert(this.qdrant.client!, this.config.collectionName, batch);
+      await batchUpsert(
+        this.qdrant.writeClient(this.config.collectionName),
+        this.config.collectionName,
+        batch
+      );
     }
 
     recordSyncEvent({
@@ -682,7 +739,7 @@ export class BoellStiftungScraper extends BaseScraper {
       const topicUrl = `${this.baseUrl}/de/themen/${slug}`;
 
       try {
-        const html = await this.#fetchPage(topicUrl);
+        const html = (await this.#fetchPage(topicUrl))?.html;
         if (!html) continue;
 
         const $ = cheerio.load(html);
@@ -721,6 +778,8 @@ export class BoellStiftungScraper extends BaseScraper {
       updated: 0,
       skipped: 0,
       errors: 0,
+      deadLinks: 0,
+      deadLinkSamples: [],
       totalVectors: 0,
       duration: 0,
       skipReasons: {
@@ -752,12 +811,14 @@ export class BoellStiftungScraper extends BaseScraper {
         concurrency: 3,
         delayMs: this.crawlDelay,
       });
+      const gone = new GoneTracker(this.qdrant, this.config.collectionName);
 
       for (let i = 0; i < fetched.length; i++) {
         const entry = fetched[i];
         const url = entry.item;
 
         if ('error' in entry) {
+          if (await gone.rejected(url, entry.reason)) continue;
           result.errors++;
           result.skipReasons.fetch_error.count++;
           if (result.skipReasons.fetch_error.examples.length < 5) {
@@ -766,11 +827,12 @@ export class BoellStiftungScraper extends BaseScraper {
           continue;
         }
 
-        const html = entry.result;
-        if (!html) {
+        const page = entry.result;
+        if (!page || !(await gone.answered(url, page.finalUrl))) {
           result.skipped++;
           continue;
         }
+        const { html } = page;
 
         try {
           const content = this.#extractContent(html, url);
@@ -778,8 +840,10 @@ export class BoellStiftungScraper extends BaseScraper {
           if (!forceUpdate) {
             const existing = await this.#articleExists(url);
             if (existing) {
+              if (existing.goneSince != null) await gone.clear(url);
               const contentHash = this.generateHash(content.text || '');
               if (existing.content_hash === contentHash) {
+                await this.#backfillPublishedAt(url, existing, content);
                 result.skipped++;
                 result.skipReasons.unchanged.count++;
                 if (result.skipReasons.unchanged.examples.length < 5) {
@@ -805,8 +869,10 @@ export class BoellStiftungScraper extends BaseScraper {
           } else {
             result.skipped++;
             const reason = processResult.reason;
-            if (reason && result.skipReasons[reason as keyof typeof result.skipReasons]) {
-              const skipReason = result.skipReasons[reason as keyof typeof result.skipReasons];
+            const skipReason = reason
+              ? result.skipReasons[reason as keyof typeof result.skipReasons]
+              : null;
+            if (skipReason) {
               skipReason.count++;
               if (skipReason.examples.length < 5) {
                 skipReason.examples.push(url);
@@ -825,6 +891,14 @@ export class BoellStiftungScraper extends BaseScraper {
           );
         }
       }
+
+      gone.settle(result, urlsToProcess.length);
+      await gone.flush(urlsToProcess.length);
+      Object.assign(result.skipReasons, gone.skipReasons);
+      for (const failure of gone.failures) {
+        console.error(`[BoellStiftung] ${failure}`);
+        result.errors++;
+      }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';
       console.error('[BoellStiftung] Crawl failed:', errorMessage);
@@ -837,7 +911,9 @@ export class BoellStiftungScraper extends BaseScraper {
     this.log(
       `COMPLETED: ${result.stored} new, ${result.updated} updated (${result.totalVectors} vectors)`
     );
-    this.log(`Skipped: ${result.skipped}, Errors: ${result.errors}`);
+    this.log(
+      `Skipped: ${result.skipped}, Errors: ${result.errors}, Dead links: ${result.deadLinks}`
+    );
     this.log(`Duration: ${result.duration}s`);
 
     if (result.skipped > 0) {
@@ -881,16 +957,18 @@ export class BoellStiftungScraper extends BaseScraper {
       filter.must.push({ key: 'primary_category', match: { value: topic } });
     }
 
-    const searchResult = await this.qdrant.client!.search(this.config.collectionName, {
-      vector: queryVector,
-      ...(filter.must.length > 0 ? { filter } : {}),
-      limit: limit * 3,
-      score_threshold: threshold,
-      with_payload: true,
-    });
+    const searchResult = await this.qdrant
+      .readClient(this.config.collectionName)
+      .query(this.config.collectionName, {
+        query: queryVector,
+        ...(filter.must.length > 0 ? { filter } : {}),
+        limit: limit * 3,
+        score_threshold: threshold,
+        with_payload: true,
+      });
 
     const articlesMap = new Map<string, BoellArticleResult>();
-    for (const hit of searchResult) {
+    for (const hit of searchResult.points) {
       const payload = hit.payload as Record<string, unknown> | null;
       if (!payload) continue;
       const articleId = String(payload.article_id ?? '');
@@ -923,7 +1001,10 @@ export class BoellStiftungScraper extends BaseScraper {
    */
   async getStats(): Promise<BoellStats> {
     try {
-      const stats = await getCollectionStats(this.qdrant.client!, this.config.collectionName);
+      const stats = await getCollectionStats(
+        this.qdrant.readClient(this.config.collectionName),
+        this.config.collectionName
+      );
       return {
         collection: this.config.collectionName,
         ...(stats.vectors_count !== undefined && { vectors_count: stats.vectors_count }),
@@ -944,7 +1025,7 @@ export class BoellStiftungScraper extends BaseScraper {
       const topics = new Set<string>();
 
       const points = await scrollDocuments(
-        this.qdrant.client!,
+        this.qdrant.readClient(this.config.collectionName),
         this.config.collectionName,
         {},
         {
@@ -978,7 +1059,7 @@ export class BoellStiftungScraper extends BaseScraper {
     this.log('Clearing all documents...');
     try {
       const points = await scrollDocuments(
-        this.qdrant.client!,
+        this.qdrant.readClient(this.config.collectionName),
         this.config.collectionName,
         undefined,
         {
@@ -990,7 +1071,9 @@ export class BoellStiftungScraper extends BaseScraper {
 
       if (points.length > 0) {
         const pointIds = points.map((p) => p.id);
-        await this.qdrant.client!.delete(this.config.collectionName, { points: pointIds });
+        await this.qdrant
+          .writeClient(this.config.collectionName)
+          .delete(this.config.collectionName, { points: pointIds });
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Unknown error';

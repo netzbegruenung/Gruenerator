@@ -1,3 +1,4 @@
+import { IconSwap } from '@gruenerator/ui';
 import { useState } from 'react';
 import { IoCopyOutline, IoCheckmarkOutline } from 'react-icons/io5';
 
@@ -65,7 +66,11 @@ const CopyButton = ({
           'data-tooltip-content': isCopied ? 'Kopiert!' : 'In die Zwischenablage kopieren',
         })}
       >
-        {isCopied ? <IoCheckmarkOutline size={16} /> : <IoCopyOutline size={16} />}
+        <IconSwap
+          swapped={isCopied}
+          from={<IoCopyOutline size={16} />}
+          to={<IoCheckmarkOutline size={16} />}
+        />
       </button>
     );
   }
@@ -75,24 +80,20 @@ const CopyButton = ({
       onClick={handleCopy}
       className={cn(
         'inline-flex items-center justify-center gap-2 px-5 py-2.5 border-none rounded-[5px] bg-secondary-600 text-white cursor-pointer text-base no-underline transition-all duration-200 hover:bg-secondary-700',
-        compact && 'p-2 w-9 h-9 rounded bg-transparent text-primary-600 border border-primary-600',
+        compact &&
+          'p-2 w-9 h-9 rounded bg-transparent text-primary-600 dark:text-primary-400 border border-primary-600',
         isCopied && compact && 'bg-primary-600 text-white',
         className
       )}
       aria-label={isCopied ? 'Kopiert!' : 'In die Zwischenablage kopieren'}
       title={isCopied ? 'Kopiert!' : 'In die Zwischenablage kopieren'}
     >
-      {isCopied ? (
-        <>
-          <IoCheckmarkOutline className="copy-icon" />
-          {!compact && <span>Kopiert!</span>}
-        </>
-      ) : (
-        <>
-          <IoCopyOutline className="copy-icon" />
-          {!compact && <span>In die Zwischenablage kopieren</span>}
-        </>
-      )}
+      <IconSwap
+        swapped={isCopied}
+        from={<IoCopyOutline className="copy-icon" />}
+        to={<IoCheckmarkOutline className="copy-icon" />}
+      />
+      {!compact && <span>{isCopied ? 'Kopiert!' : 'In die Zwischenablage kopieren'}</span>}
     </button>
   );
 };

@@ -13,8 +13,8 @@
  * instead of surfacing a fabricated figure.
  */
 
+import { aiText } from '../../../../services/ai/generate.js';
 import { createLogger } from '../../../../utils/logger.js';
-import { intermediateLane } from '../llmConfig.js';
 
 import { extractMessageText, formatConversationHistory } from './classifierHeuristics.js';
 import {
@@ -24,18 +24,23 @@ import {
   computeUnitConvert,
   computeDateDiff,
   computeDateAdd,
+  computeTermCounts,
   type ComputeResult,
+  type TermCount,
 } from './computeEngine.js';
 
 import type { ChatGraphState } from '../types.js';
 
-/** @see services/ai/intermediateLanes.ts */
-const LANE = intermediateLane('compute');
-
 const log = createLogger('ChatGraph:Compute');
 
-type ComputeOperation =
-  'text_metrics' | 'arithmetic' | 'unit_convert' | 'date_diff' | 'date_add' | 'unsupported';
+export type ComputeOperation =
+  | 'text_metrics'
+  | 'count_terms'
+  | 'arithmetic'
+  | 'unit_convert'
+  | 'date_diff'
+  | 'date_add'
+  | 'unsupported';
 
 interface PlanCheck {
   label: string | null;
@@ -58,6 +63,7 @@ interface ComputePlan {
    * that request build a one-element array would be ceremony.
    */
   checks: PlanCheck[] | null;
+  terms: TermCount[] | null;
   value: number | null;
   fromUnit: string | null;
   toUnit: string | null;
@@ -74,6 +80,10 @@ Heutiges Datum (ISO): ${todayISO}
 
 Wähle GENAU EINE operation:
 - "text_metrics": Zeichen/Wörter/Zeilen/Vokale eines Textes zählen. Gib in "text" den EXAKTEN, unveränderten Zieltext an (kopiere ihn wörtlich inkl. Zeilenumbrüche; lasse die Aufforderung wie "zähl die Zeichen von" weg). Der Text kann in der aktuellen Nachricht oder weiter oben im Verlauf stehen.
+- "count_terms": Wie oft Wörter, Namen, Daten oder Wortfolgen im Text vorkommen, auch je Gruppe ("wie oft kommt X vor", "Termine pro Monat"). Trage in "terms" je Begriff bzw. Gruppe {"label","phrase"} ein:
+  · "phrase": eine Zeichenfolge, die WÖRTLICH im Text steht, in seiner Schreibweise — z.B. "01.2027" für Januar, wenn die Daten als "07.01.2027" stehen, "Januar", wenn sie ausgeschrieben sind. Sie muss NUR ihre Gruppe treffen: bei Daten immer Monat UND Jahr, nie eine bloße Zahl wie "01" (die trifft auch Tage, Uhrzeiten, Nummern). Gezählt werden ganze Wörter, Groß/klein egal; den Text NICHT in "text" kopieren.
+  · "label": die Gruppe, z.B. "Januar", oder null
+  Für eine Gesamtzahl nimm eine phrase, die in jedem Eintrag genau einmal steht. Gezählt wird nur Wörtliches: verlangt die Anfrage eine Einordnung nach Bedeutung ("wie viele davon sind Demos"), die kein Wort im Text eindeutig markiert → "unsupported".
 - "arithmetic": Rechenausdruck. Gib in "expression" einen NORMALISIERTEN Ausdruck mit '.' als Dezimaltrennzeichen und nur den Operatoren + - * / % ^ und Klammern an. Wandle Prozente um: "20% von 340" → "0.2 * 340". KEINE Einheiten, keine Wörter.
   Soll ein Text auf RECHNERISCHE WIDERSPRÜCHE geprüft werden ("stimmen die Zahlen", "prüfe die Angaben", "sind die Zahlen konsistent"), dann trage in "checks" JEDE nachrechenbare Behauptung des Textes EINZELN ein — Summen, Differenzen, Anteile, Prozentangaben, Zwischensummen. Pro Eintrag:
   · "expression": wie oben normalisiert, NUR die Operanden aus dem Text
@@ -89,8 +99,11 @@ Setze "label" auf eine kurze deutsche Beschreibung (z.B. "Zeichen zählen", "20%
 Alle nicht zutreffenden Felder auf null.
 
 Antworte NUR mit JSON:
-{"operation":"...","label":"...","text":null,"expression":null,"checks":null,"value":null,"fromUnit":null,"toUnit":null,"dateFrom":null,"dateTo":null,"dateAmount":null,"dateUnit":null}`;
+{"operation":"...","label":"...","text":null,"expression":null,"checks":null,"terms":null,"value":null,"fromUnit":null,"toUnit":null,"dateFrom":null,"dateTo":null,"dateAmount":null,"dateUnit":null}`;
 }
+
+const WHOLE_TEXT_RULE =
+  'WICHTIG: Der Zieltext steht vollständig unter "Text:" und liegt dem Programm bereits vor. Kopiere ihn NICHT: setze "text" immer auf null.';
 
 /** Parse the LLM plan JSON tolerantly (direct parse, then first JSON object). */
 function parsePlan(content: string): ComputePlan | null {
@@ -127,13 +140,32 @@ function relocateOriginal(echo: string, raw: string): string {
   return echo;
 }
 
-function executePlan(plan: ComputePlan, rawUserText: string): ComputeResult | null {
+/** The plan is model output (`parsePlan` only casts): keep the well-formed terms. */
+function planTerms(terms: unknown): TermCount[] {
+  if (!Array.isArray(terms)) return [];
+  return terms.flatMap((t: unknown) => {
+    if (typeof t !== 'object' || t === null) return [];
+    const { phrase, label } = t as Record<string, unknown>;
+    return typeof phrase === 'string'
+      ? [{ phrase, label: typeof label === 'string' ? label : null }]
+      : [];
+  });
+}
+
+function executePlan(
+  plan: ComputePlan,
+  rawUserText: string,
+  wholeText: boolean
+): ComputeResult | null {
   switch (plan.operation) {
     case 'text_metrics': {
-      const target = plan.text ? relocateOriginal(plan.text, rawUserText) : rawUserText;
+      const target =
+        plan.text && !wholeText ? relocateOriginal(plan.text, rawUserText) : rawUserText;
       const result = computeTextMetrics(target);
       return plan.label ? { ...result, operation: plan.label } : result;
     }
+    case 'count_terms':
+      return computeTermCounts(rawUserText, planTerms(plan.terms));
     case 'arithmetic': {
       // A consistency check outranks the single expression: when the model
       // listed the material's claims, THEY are the answer, and `expression`
@@ -163,56 +195,72 @@ function executePlan(plan: ComputePlan, rawUserText: string): ComputeResult | nu
   }
 }
 
+/**
+ * The plan-then-execute core, shared by the single-pass `computeNode` and the
+ * loop tool `rechnen`. The model only reads the request into a plan (lane
+ * `compute`, Mistral Large first — picked by hit rate, because a mistake here
+ * is a WRONG NUMBER); every figure comes from computeEngine.
+ *
+ * `request` is what the plan model reads; `sourceText` is the text the counts
+ * and the echoed target are measured against (the turn's raw text on the
+ * single-pass path, the text the loop model handed over in the tool).
+ * `wholeText` says that `sourceText` IS the target: the plan then names only
+ * the operation, because echoing a 3,900-character text into the plan cost
+ * 20–23 s (measured 18.11.2026) and ran the tool into its timeout.
+ * Throws when the model call fails; returns null when nothing is computable.
+ */
+export async function planAndCompute(
+  request: string,
+  sourceText: string,
+  { wholeText = false }: { wholeText?: boolean } = {}
+): Promise<{ result: ComputeResult | null; operation: ComputeOperation | null }> {
+  const todayISO = new Date().toISOString().slice(0, 10);
+  // Kein `maxOutputTokens`: seit der Plan eine Konsistenzprüfung tragen kann,
+  // hat er keine vorhersagbare Länge mehr — er listet jede nachrechenbare
+  // Angabe des Materials. Ein abgeschnittener Plan wäre ein STILLER Verlust:
+  // das JSON endet einfach, und die weggefallenen Zeilen sehen aus wie Zeilen,
+  // die stimmen. Provider und Kontextfenster sind der Backstop — dieselbe
+  // Regel wie auf allen Antwortpfaden (PR #2002).
+  const content = await aiText({
+    lane: 'chat_intent_classification',
+    pinned: 'compute',
+    system: wholeText
+      ? `${buildExtractionPrompt(todayISO)}\n\n${WHOLE_TEXT_RULE}`
+      : buildExtractionPrompt(todayISO),
+    prompt: request,
+    temperature: 0,
+    json: true,
+  });
+
+  const plan = parsePlan(content);
+  if (!plan) {
+    log.warn('[Compute] Could not parse plan — returning null result');
+    return { result: null, operation: null };
+  }
+  return { result: executePlan(plan, sourceText, wholeText), operation: plan.operation };
+}
+
 export async function computeNode(state: ChatGraphState): Promise<Partial<ChatGraphState>> {
   const startTime = Date.now();
-  const { messages, aiWorkerPool } = state;
+  const { messages } = state;
 
   const lastUserMessage = messages.filter((m) => m.role === 'user').pop();
   const rawUserText = extractMessageText(lastUserMessage?.content);
   const conversationContext = formatConversationHistory(messages);
-  const todayISO = new Date().toISOString().slice(0, 10);
 
   try {
     const userContent = conversationContext
       ? `${conversationContext}\n\nAktuelle Anfrage: "${rawUserText}"`
       : `Anfrage: "${rawUserText}"`;
 
-    const response = await aiWorkerPool.processRequest(
-      {
-        type: 'chat_intent_classification',
-        provider: LANE.provider,
-        systemPrompt: buildExtractionPrompt(todayISO),
-        messages: [{ role: 'user', content: userContent }],
-        options: {
-          model: LANE.model,
-          // Kein `max_tokens`: seit der Plan eine Konsistenzprüfung tragen kann,
-          // hat er keine vorhersagbare Länge mehr — er listet jede
-          // nachrechenbare Angabe des Materials. Ein abgeschnittener Plan wäre
-          // ein STILLER Verlust: das JSON endet einfach, und die weggefallenen
-          // Zeilen sehen aus wie Zeilen, die stimmen. Provider und
-          // Kontextfenster sind der Backstop — dieselbe Regel wie auf allen
-          // Antwortpfaden (PR #2002).
-          temperature: 0,
-          response_format: { type: 'json_object' },
-        },
-      },
-      null
-    );
-
-    const plan = parsePlan(response.content || '');
-    if (!plan) {
-      log.warn('[Compute] Could not parse plan — returning null result');
-      return { computedResult: null, computedResultTimeMs: Date.now() - startTime };
-    }
-
-    const result = executePlan(plan, rawUserText);
+    const { result, operation } = await planAndCompute(userContent, rawUserText);
     const timeMs = Date.now() - startTime;
     if (!result) {
-      log.info(`[Compute] operation=${plan.operation} produced no result in ${timeMs}ms`);
+      log.info(`[Compute] operation=${operation ?? 'none'} produced no result in ${timeMs}ms`);
       return { computedResult: null, computedResultTimeMs: timeMs };
     }
 
-    log.info(`[Compute] ${plan.operation} → "${result.summary}" in ${timeMs}ms`);
+    log.info(`[Compute] ${operation} → "${result.summary}" in ${timeMs}ms`);
     return { computedResult: result, computedResultTimeMs: timeMs };
   } catch (error) {
     log.error(

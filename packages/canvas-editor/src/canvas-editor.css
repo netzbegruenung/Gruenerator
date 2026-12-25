@@ -1,11 +1,17 @@
 /**
- * Canvas Editor — Residual CSS (~70 lines)
+ * Canvas Editor — Grünerator overrides
  *
- * Only styles that cannot be expressed in Tailwind:
- * - ::after pseudo-element for CanvasStage border overlay (parent-controlled)
- * - :has() body-level selectors
- * - .sidebar-section mobile padding override (targets global class)
+ * The brand-neutral rules (layout, mobile sheet, motion, rich text, touch
+ * baseline) live in the core stylesheet
+ * (@ggraphic/editor/styles/editor), imported first so everything below wins
+ * at equal specificity. What stays here names Grünerator palette
+ * tokens (--primary-*, --grey-*, --tanne) or sticker UI.
+ *
+ * Do not import the core's tokens.css or index.css here: apps/web loads this
+ * file unlayered, so the neutral `--editor-*` defaults would beat the
+ * Grünerator values that variables.css declares in layer(legacy).
  */
+@import '@ggraphic/editor/styles/editor';
 
 /* ── CanvasStage border overlay (::after on Konva canvas container) ── */
 .canvas-stage-container::after {
@@ -31,89 +37,27 @@
   transition: border-color 0.15s ease;
 }
 
-.heterogeneous-multipage__page-wrapper:hover:not(.heterogeneous-multipage__page-wrapper--active) .canvas-stage-container::after {
-  border-color: var(--border-color-hover, rgba(0, 0, 0, 0.15));
+@media (hover: hover) and (pointer: fine) {
+  .heterogeneous-multipage__page-wrapper:hover:not(.heterogeneous-multipage__page-wrapper--active)
+    .canvas-stage-container::after {
+    border-color: var(--border-color-hover, rgba(0, 0, 0, 0.15));
+  }
 }
 
 .heterogeneous-multipage__page-wrapper--active .canvas-stage-container::after {
   border-color: var(--tanne, #0a2b1e);
 }
 
-[data-theme="dark"] .heterogeneous-multipage__page-wrapper:hover:not(.heterogeneous-multipage__page-wrapper--active) .canvas-stage-container::after {
-  border-color: rgba(255, 255, 255, 0.2);
+@media (hover: hover) and (pointer: fine) {
+  [data-theme='dark']
+    .heterogeneous-multipage__page-wrapper:hover:not(.heterogeneous-multipage__page-wrapper--active)
+    .canvas-stage-container::after {
+    border-color: rgba(255, 255, 255, 0.2);
+  }
 }
 
-[data-theme="dark"] .heterogeneous-multipage__page-wrapper--active .canvas-stage-container::after {
+[data-theme='dark'] .heterogeneous-multipage__page-wrapper--active .canvas-stage-container::after {
   border-color: var(--tanne-light, #1a5c40);
-}
-
-/* ── :has() body-level selectors ── */
-
-/* Override layout to use natural page scroll instead of nested scroll */
-.canvas-editor-layout:has(.heterogeneous-multipage__pages-container) {
-  height: auto;
-  min-height: 100dvh;
-}
-
-.canvas-editor-layout__main:has(.heterogeneous-multipage__pages-container) {
-  overflow: visible;
-}
-
-.canvas-editor-layout__canvas:has(.heterogeneous-multipage__pages-container) {
-  flex: none;
-  overflow: visible;
-}
-
-/* Keep one-finger scrolling, but route two-finger pinch to the editor zoom
-   (useZoomGestures) instead of the browser's page zoom. */
-.canvas-editor-layout__canvas {
-  touch-action: pan-x pan-y;
-}
-
-/* ── Zoom (CSS scale) on the entire pages container ── */
-.heterogeneous-multipage__pages-container {
-  transform: scale(var(--canvas-zoom, 1));
-  transform-origin: top center;
-  transition: transform 0.12s ease-out;
-}
-
-/* ── Bottom-fixed page navigator: leave clearance so last page can scroll above it ── */
-.heterogeneous-multipage__pages-container.has-page-navigator {
-  padding-bottom: 6.5rem;
-}
-
-@media (max-width: 899px) {
-  .heterogeneous-multipage__pages-container.has-page-navigator {
-    padding-bottom: 0;
-  }
-}
-
-/* Hide drag handle when subsection bar is active */
-body:has(#subsection-bar-portal:not(:empty)) .sidebar-panel__drag-handle {
-  display: none;
-}
-
-/* Hide shadow of main tab bar when subsection bar is present */
-body:has(#subsection-bar-portal:not(:empty)) .sidebar-tab-bar {
-  box-shadow: none;
-}
-
-/* ── Mobile sidebar section padding (overrides global sidebar.css) ── */
-@media (max-width: 899px) {
-  .sidebar-section {
-    padding: 0 var(--spacing-medium) 0 var(--spacing-small);
-  }
-}
-
-/* ── Number input spinner hiding ── */
-input[type="number"].hide-spinner::-webkit-outer-spin-button,
-input[type="number"].hide-spinner::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-input[type="number"].hide-spinner {
-  -moz-appearance: textfield;
 }
 
 /* ── Thin scrollbar (mirrors packages/chat scrollbar-thin) ── */
@@ -136,11 +80,29 @@ input[type="number"].hide-spinner {
   border-radius: 3px;
 }
 
-[data-theme="dark"] .scrollbar-thin {
+[data-theme='dark'] .scrollbar-thin {
   scrollbar-color: var(--grey-600) transparent;
 }
 
-[data-theme="dark"] .scrollbar-thin::-webkit-scrollbar-thumb {
+[data-theme='dark'] .scrollbar-thin::-webkit-scrollbar-thumb {
   background-color: var(--grey-600);
 }
 
+/* Rich-text field outline in Grünerator green (core default: --editor-accent). */
+.canvas-rte__content {
+  outline: 2px solid var(--primary-600);
+  outline-offset: 2px;
+}
+
+/* Sticker: the sheet is transparent — the checkerboard shows what stays see-through.
+   CSS only, so it never reaches the Konva export. */
+.sticker-stage {
+  background-color: #ffffff;
+  background-image:
+    linear-gradient(45deg, #e8e8e8 25%, transparent 25%, transparent 75%, #e8e8e8 75%),
+    linear-gradient(45deg, #e8e8e8 25%, transparent 25%, transparent 75%, #e8e8e8 75%);
+  background-size: 24px 24px;
+  background-position:
+    0 0,
+    12px 12px;
+}

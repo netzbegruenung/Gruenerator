@@ -1,64 +1,147 @@
 /**
- * The lane registry must route exactly as the if/else chain it replaces.
- *
- * This is a parity test, not a specification: it drives every known `type`
- * through both `selectProviderAndModel` (the chain) and `laneTarget` (the
- * registry) and demands they agree. It is the only thing standing between a
- * table rewrite and a silent re-routing of ~66 call sites, and it is meant to
- * be deleted along with `providerSelector` once nothing calls the chain.
+ * The lane registry: which provider and model answer which kind of request.
  */
 import { describe, it, expect } from 'vitest';
 
-import { selectProviderAndModel } from '../../providers/providerSelector.js';
-import { AI_LANES, laneFallback, laneTarget, providerForModel, resolveLane } from '../lanes.js';
+import {
+  GEMMA_31B_ALTERNATE,
+  GEMMA_31B_ON_CORTECS,
+  GEMMA_31B_ON_MELIOUS_ECO,
+  GEMMA_31B_PRIMARY,
+} from '../gemmaHosts.js';
+import {
+  AI_LANES,
+  isLaneId,
+  laneFallback,
+  laneTarget,
+  providerForModel,
+  resolveLane,
+} from '../lanes.js';
 import { getDefaultModel } from '../providers.js';
+import { SPEED_ROUTE } from '../tierRoutes.js';
 
 import type { LaneId } from '../lanes.js';
 
 const LANE_IDS = Object.keys(AI_LANES) as LaneId[];
 
-describe('parity with providerSelector', () => {
-  for (const lane of LANE_IDS) {
-    if (lane === 'default') continue;
+/** What a `type` resolves to, with the provider default filled in. */
+function route(type: string): { provider: string; model: string } {
+  const target = laneTarget(resolveLane(type), {}, {});
+  return { provider: target.provider, model: target.model ?? getDefaultModel(target.provider) };
+}
 
-    it(`${lane} routes the same way in both`, () => {
-      const chain = selectProviderAndModel({ type: lane, env: {} });
-      const registry = laneTarget(lane, {}, {});
+describe('the lane table', () => {
+  // A verdigado alias under the Mistral provider is a 400 on every request:
+  // the provider and the model of a lane have to name the same host.
+  it('routes the structured-creation lanes to the Speed route (Mistral 5 Nano)', () => {
+    for (const type of [
+      'board_generation',
+      'canvas_ai_suggest',
+      'editor_ops_board',
+      'editor_ops_sheet',
+      'editor_ops_presentation',
+      'pdf_field_fill',
+      'reisekosten_formular',
+    ]) {
+      expect(route(type), type).toEqual({ provider: 'mistral', model: SPEED_ROUTE.model });
+      expect(laneFallback(type as LaneId), type).toEqual(SPEED_ROUTE.fallback);
+    }
+  });
 
-      expect(registry.provider).toBe(chain.provider);
-      expect(registry.model ?? getDefaultModel(registry.provider)).toBe(chain.model);
+  // Measured 25.11.2026, see the comment on the row: 10/10 valid on `:eco`, and
+  // it streams the tool arguments, which the live build of the preview needs.
+  it('routes candidate-site content to Gemma 4 on Melious eco', () => {
+    expect(route('website')).toEqual({ provider: 'melious', model: GEMMA_31B_ON_MELIOUS_ECO });
+  });
+
+  // Melious answered flyers without an e-mail address with HTTP 503 (9/9), so
+  // this row names the Cortecs host instead of following GEMMA_31B_ALTERNATE.
+  it('routes the flyer analysis to Gemma 4 on Cortecs, not Melious', () => {
+    expect(route('flyer-analysis')).toEqual({
+      provider: GEMMA_31B_ON_CORTECS.provider,
+      model: GEMMA_31B_ON_CORTECS.model,
     });
-  }
-
-  it('an unrouted type lands where the chain put it', () => {
-    const chain = selectProviderAndModel({ type: 'no_such_type', env: {} });
-    const registry = laneTarget(resolveLane('no_such_type'), {}, {});
-
-    expect(registry.provider).toBe(chain.provider);
-    expect(registry.model).toBe(chain.model);
+    expect(route('flyer-analysis').provider).not.toBe('melious');
   });
 
-  it('a caller-named model wins in both', () => {
-    const chain = selectProviderAndModel({ type: 'qa_draft', options: { model: 'mine' }, env: {} });
-    const registry = laneTarget('qa_draft', { model: 'mine' }, {});
-
-    expect(registry.model).toBe('mine');
-    expect(chain.model).toBe('mine');
+  it('has a row for the flyer analysis', () => {
+    expect(isLaneId('flyer-analysis')).toBe(true);
   });
 
-  it('MAIN_LLM_OVERRIDE wins in both', () => {
-    const env = { MAIN_LLM_OVERRIDE: 'Llama-3.3-70B-Instruct' };
-    const chain = selectProviderAndModel({ type: 'sharepic_zitat', env });
-    const registry = laneTarget('sharepic_zitat', {}, env);
+  // Gemma 4 calls the artefact tools reliably (Mistral Medium wrote them as
+  // prose); since 19.11.2026 on the Gemma primary instead of GreenPT, which ran
+  // out the 60 s budget 3 of 3 times (#5842).
+  // `documentation/scripts/generate-models.mjs` reads this row.
+  it('routes artifact generation to Gemma 4 on its primary host, not GreenPT', () => {
+    expect(route('doc_generation')).toEqual({
+      provider: GEMMA_31B_PRIMARY.provider,
+      model: GEMMA_31B_PRIMARY.model,
+    });
+    expect(route('doc_generation').provider).not.toBe('greenpt');
+  });
 
-    expect(registry).toEqual({ provider: chain.provider, model: chain.model });
-    expect(registry.provider).toBe('regolo');
+  it('routes finished texts to Gemma 4 on its primary host, with the model named', () => {
+    for (const type of [
+      'antrag',
+      'kleine_anfrage',
+      'grosse_anfrage',
+      'universal',
+      'leichte_sprache',
+      'rede',
+      'wahlprogramm',
+      'buergeranfragen',
+      'social_post_edit',
+      'subtitler_social',
+    ]) {
+      expect(route(type), type).toEqual({
+        provider: GEMMA_31B_PRIMARY.provider,
+        model: GEMMA_31B_PRIMARY.model,
+      });
+      expect(route(type).model, type).not.toMatch(/qwen/);
+    }
+  });
+
+  it('leaves non-creation traffic on its own lanes', () => {
+    // Die Helfer-Zeilen fahren die Stufe `standard`, also die Route „Speed" —
+    // dieselbe Route wie die Erstell-Lanes ohne Gemma-Sharepics.
+    expect(route('image_picker')).toEqual({
+      provider: SPEED_ROUTE.provider,
+      model: SPEED_ROUTE.model,
+    });
+    expect(route('image_picker').model).toBe('mistral-5-nano');
+  });
+
+  it('answers types without a row on the default lane', () => {
+    expect(route('text_adjustment').model).toBe('mistral-5-nano');
+    expect(route('chat_quality_gate').model).toBe('mistral-5-nano');
+    expect(route('no_such_type')).toEqual({ provider: 'mistral', model: 'mistral-5-nano' });
+  });
+
+  it('lets a caller-named model win', () => {
+    expect(laneTarget('doc_generation', { model: 'mistral-medium-2604' }, {}).model).toBe(
+      'mistral-medium-2604'
+    );
+  });
+
+  it('lets MAIN_LLM_OVERRIDE win over every row', () => {
+    // Llama hat seit der Regolo-Abschaltung keinen eigenen Host mehr → Standard.
+    expect(
+      laneTarget('board_generation', {}, { MAIN_LLM_OVERRIDE: 'Llama-3.3-70B-Instruct' })
+    ).toEqual({ provider: 'mistral', model: 'Llama-3.3-70B-Instruct' });
+  });
+
+  it('never pairs a model with another host', () => {
+    for (const lane of LANE_IDS) {
+      const { provider, model } = route(lane);
+      if (provider === 'mistral') expect(model, lane).not.toMatch(/verdigado/);
+      if (provider === 'litellm') expect(model, lane).not.toMatch(/^mistral-(medium|large|small)-/);
+    }
   });
 });
 
 describe('resolveLane', () => {
   it('recognises a known type', () => {
-    expect(resolveLane('sharepic_zitat')).toBe('sharepic_zitat');
+    expect(resolveLane('board_generation')).toBe('board_generation');
   });
 
   it('sends an unknown type to the default lane', () => {
@@ -70,36 +153,85 @@ describe('providerForModel', () => {
   it.each([
     ['mistral-medium-2604', 'mistral'],
     ['mistral-large-latest', 'mistral'],
-    ['gpt-oss-120b', 'litellm'],
-    ['Llama-3.3-70B-Instruct', 'regolo'],
-    ['regolo/qwen3.5-122b', 'regolo'],
+    // `litellm` bis zum 29.08.2026 — der Host ist stillgelegt
+    // (services/ai/litellmRetired.ts), MAIN_LLM_OVERRIDE zeigt jetzt auf Cortecs.
+    ['gpt-oss-120b', 'cortecs'],
+    ['gemma-4-31b-it', 'cortecs'],
+    ['gemma-4-26b-a4b-it', 'cortecs'],
+    ['Llama-3.3-70B-Instruct', 'mistral'],
     ['', 'mistral'],
   ])('%s → %s', (model, provider) => {
     expect(providerForModel(model)).toBe(provider);
   });
 });
 
+const providersOf = (chain: readonly { provider: string }[]): string[] =>
+  chain.map((stage) => stage.provider);
+
 describe('laneFallback', () => {
   it('never lists the lane its own primary', () => {
     for (const lane of LANE_IDS) {
-      expect(laneFallback(lane), lane).not.toContain(AI_LANES[lane].provider);
+      const row: { provider: string; model: string | null } = AI_LANES[lane];
+      // A row with its own chain (the routes in tierRoutes.ts) may name another
+      // flavor of the same provider — Balanced runs `:speed` behind `:balanced`
+      // on purpose (other upstream) — but never its own target again.
+      expect(
+        laneFallback(lane).filter((s) => s.provider === row.provider && s.model === row.model),
+        lane
+      ).toEqual([]);
+    }
+  });
+
+  it('keeps the provider filter on the generic chain', () => {
+    for (const lane of LANE_IDS) {
+      if ('fallback' in AI_LANES[lane]) continue;
+      expect(providersOf(laneFallback(lane)), lane).not.toContain(AI_LANES[lane].provider);
     }
   });
 
   it('drops the primary from the chain and keeps the rest in order', () => {
-    // Matches the two chains `providerFallback` runs today: short creative
-    // German is what Mistral is best at, so sharepics try it first.
-    expect(laneFallback('sharepic_zitat')[0]).toBe('litellm'); // mistral is primary, so dropped
-    expect(laneFallback('default')[0]).toBe('litellm'); // mistral is primary, so dropped
-    expect(laneFallback('image_picker')[0]).toBe('litellm'); // regolo is primary, so dropped
+    // mistral is primary, so dropped
+    expect(laneFallback('default')[0]?.provider).toBe(GEMMA_31B_ALTERNATE.provider);
+    // image_picker runs on the `standard` stage, the Speed route since
+    // 18.12.2026 — and carries its chain.
+    expect(laneFallback('image_picker')).toEqual(SPEED_ROUTE.fallback);
   });
 
-  it('makes GPT-OSS the fallback for both creation families, not the primary', () => {
-    // Finished texts run on Gemma 4 (regolo), structured creation on Mistral.
-    // Either way litellm/GPT-OSS is now the first fallback rather than where
-    // these lanes started.
-    expect(laneFallback('antrag')).toEqual(['litellm', 'mistral']);
-    expect(laneFallback('social')).toEqual(['litellm', 'mistral']);
-    expect(laneFallback('doc_generation')).toEqual(['litellm', 'regolo']);
+  it('leaves the creation families the second Gemma host, then Mistral', () => {
+    // Finished texts run on Gemma 4, structured creation on Mistral.
+    //
+    // Der erste Ausweich ist der ZWEITE Host derselben Gewichte
+    // (GEMMA_31B_ALTERNATE, seit 28.10.2026 Cortecs). Der Primär steht in der
+    // Kette, taucht hier aber NICHT auf: `laneFallback` filtert ihn heraus.
+    const chain = [
+      { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
+      { provider: 'mistral', model: 'mistral-5-nano' },
+    ];
+    expect(laneFallback('antrag')).toEqual(chain);
+    expect(laneFallback('rede')).toEqual(chain);
+  });
+
+  it('gives the artefact lane the second Gemma host, then Mistral', () => {
+    // `doc_generation` liegt auf dem Gemma-Primär; der fällt aus der Kette.
+    expect(laneFallback('doc_generation')).toEqual([
+      { provider: GEMMA_31B_ALTERNATE.provider, model: GEMMA_31B_ALTERNATE.model },
+      { provider: 'mistral', model: 'mistral-5-nano' },
+    ]);
+    // Die beiden Hosts sind zwei Vertragspartner, nicht einer zweimal.
+    expect(GEMMA_31B_PRIMARY.provider).not.toBe(GEMMA_31B_ALTERNATE.provider);
+  });
+
+  /**
+   * #3064: ein Ausweichglied antwortete bis 12/2026 auf dem EIGENEN
+   * Standardmodell seines Anbieters (seitdem nennt jede Stufe ihr Modell). Für
+   * `litellm` war das `verdigado-pro` = gpt-oss, ein Denkmodell — jede Lane mit
+   * kleinem Ausgabebudget, die bis dorthin durchfiel, bekam eine Vorrede statt
+   * einer Antwort. Kein Ausweichort darf ein Modell sein, das die Anfrage nicht
+   * beantworten kann.
+   */
+  it('lists no retired host in any chain', () => {
+    for (const lane of LANE_IDS) {
+      expect(providersOf(laneFallback(lane)), lane).not.toContain('litellm');
+    }
   });
 });

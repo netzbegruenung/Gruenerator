@@ -1,0 +1,248 @@
+{
+  "rows": [
+    {
+      "id": "chat",
+      "task": "Chat & Texte (Standard, Ausgewogen)",
+      "models": [
+        {
+          "model": "gemma-4-31b:balanced",
+          "code": "gemma-4-31b:balanced",
+          "label": "Gemma 4 (31 Mrd., Melious Balanced)",
+          "provider": "melious",
+          "host": "Melious",
+          "flag": "🇪🇺",
+          "role": "primary"
+        },
+        {
+          "model": "gemma-4-31b-it",
+          "code": "gemma-4-31b-it",
+          "label": "Gemma 4 (31 Mrd.)",
+          "provider": "cortecs",
+          "host": "Cortecs",
+          "flag": "🇱🇺",
+          "role": "fallback"
+        }
+      ]
+    },
+    {
+      "id": "sparsam",
+      "task": "Stromsparende Antworten (Supergrün)",
+      "models": [
+        {
+          "model": "gemma-4-31b:eco",
+          "code": "gemma-4-31b:eco",
+          "label": "Gemma 4 (31 Mrd., Melious Eco)",
+          "provider": "melious",
+          "host": "Melious",
+          "flag": "🇪🇺",
+          "role": "primary"
+        },
+        {
+          "model": "gemma-4-31b-it",
+          "code": "gemma-4-31b-it",
+          "label": "Gemma 4 (31 Mrd.)",
+          "provider": "cortecs",
+          "host": "Cortecs",
+          "flag": "🇱🇺",
+          "role": "fallback"
+        }
+      ]
+    },
+    {
+      "id": "schnell",
+      "task": "Schnelle Antworten (Speed)",
+      "models": [
+        {
+          "model": "mistral-5-nano",
+          "code": "mistral-5-nano",
+          "label": "Mistral 5 Nano",
+          "provider": "mistral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
+          "role": "primary"
+        },
+        {
+          "model": "gemma-4-31b-it",
+          "code": "gemma-4-31b-it",
+          "label": "Gemma 4 (31 Mrd.)",
+          "provider": "cortecs",
+          "host": "Cortecs",
+          "flag": "🇱🇺",
+          "role": "fallback"
+        }
+      ]
+    },
+    {
+      "id": "gruendlich",
+      "task": "Gründliche Antworten (Ultra)",
+      "models": [
+        {
+          "model": "mistral-5-flash",
+          "code": "mistral-5-flash",
+          "label": "Mistral 5 Flash",
+          "provider": "mistral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
+          "role": "primary"
+        },
+        {
+          "model": "gemma-4-31b:balanced",
+          "code": "gemma-4-31b:balanced",
+          "label": "Gemma 4 (31 Mrd., Melious Balanced)",
+          "provider": "melious",
+          "host": "Melious",
+          "flag": "🇪🇺",
+          "role": "fallback"
+        }
+      ]
+    },
+    {
+      "id": "zusammenfassen",
+      "task": "Lange Dokumente zusammenfassen",
+      "models": [
+        {
+          "model": "gemma-4-31b:balanced",
+          "code": "gemma-4-31b:balanced",
+          "label": "Gemma 4 (31 Mrd., Melious Balanced)",
+          "provider": "melious",
+          "host": "Melious",
+          "flag": "🇪🇺",
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "einordnen",
+      "task": "Anfragen einordnen, Zwischenschritte",
+      "models": [
+        {
+          "model": "mistral-5-nano",
+          "code": "mistral-5-nano",
+          "label": "Mistral 5 Nano",
+          "provider": "mistral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "artefakte",
+      "task": "Dokumente, Präsentationen, PDFs, Tabellen",
+      "models": [
+        {
+          "model": "gemma-4-31b:balanced",
+          "code": "gemma-4-31b:balanced",
+          "label": "Gemma 4 (31 Mrd., Melious Balanced)",
+          "provider": "melious",
+          "host": "Melious",
+          "flag": "🇪🇺",
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "bilder-verstehen",
+      "task": "Bilder verstehen",
+      "models": [
+        {
+          "model": "gemma-4-31b:balanced",
+          "code": "gemma-4-31b:balanced",
+          "label": "Gemma 4 (31 Mrd., Melious Balanced)",
+          "provider": "melious",
+          "host": "Melious",
+          "flag": "🇪🇺",
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "bilder-erzeugen",
+      "task": "Bilder erzeugen & bearbeiten",
+      "models": [
+        {
+          "model": "/v1/flux-3-image",
+          "code": "flux-3-image",
+          "label": "FLUX 3",
+          "provider": "bfl",
+          "host": "Black Forest Labs",
+          "flag": "🇩🇪",
+          "role": "primary"
+        },
+        {
+          "model": "/v1/flux-2-klein-9b",
+          "code": "flux-2-klein-9b",
+          "label": "FLUX 2 Klein",
+          "provider": "bfl",
+          "host": "Black Forest Labs",
+          "flag": "🇩🇪",
+          "role": "primary"
+        },
+        {
+          "model": "/v1/flux-3-image@2k",
+          "code": "flux-3-image@2k",
+          "label": "FLUX 3 (2K)",
+          "provider": "bfl",
+          "host": "Black Forest Labs",
+          "flag": "🇩🇪",
+          "role": "primary"
+        },
+        {
+          "model": "flux-2-klein-9b",
+          "code": "flux-2-klein-9b",
+          "label": "FLUX 2 Klein",
+          "provider": "melious",
+          "host": "Melious",
+          "flag": "🇪🇺",
+          "role": "primary"
+        }
+      ]
+    },
+    {
+      "id": "transkription",
+      "task": "Untertitel & Transkription",
+      "models": [
+        {
+          "model": "voxtral-mini-transcribe-3-1",
+          "code": "voxtral-mini-transcribe-3-1",
+          "label": "Voxtral Mini Transcribe 3.1",
+          "provider": "voxtral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
+          "role": "primary"
+        },
+        {
+          "model": "green-s-pro",
+          "code": "green-s-pro",
+          "label": "Green S Pro",
+          "provider": "greenpt",
+          "host": "GreenPT",
+          "flag": "🇪🇺",
+          "role": "fallback"
+        }
+      ]
+    },
+    {
+      "id": "embeddings",
+      "task": "Suche & Notebooks (Embeddings)",
+      "models": [
+        {
+          "model": "mistral-embed",
+          "code": "mistral-embed",
+          "label": "Mistral Embed",
+          "provider": "mistral",
+          "host": "Mistral AI",
+          "flag": "🇫🇷",
+          "role": "primary"
+        }
+      ]
+    }
+  ],
+  "hosts": [
+    "Black Forest Labs 🇩🇪",
+    "Cortecs 🇱🇺",
+    "GreenPT 🇪🇺",
+    "Melious 🇪🇺",
+    "Mistral AI 🇫🇷"
+  ]
+}

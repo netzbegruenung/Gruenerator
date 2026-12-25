@@ -2,6 +2,10 @@ import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/sha
 import * as Y from 'yjs';
 import { describe, expect, it } from 'vitest';
 
+import { validateAndSanitizeHtml } from '../tiptap/contentConverter.js';
+
+import { ensureHtml } from './contentNormalization.js';
+
 /**
  * The HTML→Yjs seed converter feeds the BlockNote editor. These lock the fidelity
  * that agent-generated documents depend on: inline marks (bold/italic/code) and
@@ -92,5 +96,102 @@ describe('injectHtmlIntoFragment — inline fidelity', () => {
   it('does not seed a group for empty/blank html', () => {
     expect(seedBlocks('').fragmentLength).toBe(0);
     expect(seedBlocks('   ').fragmentLength).toBe(0);
+  });
+});
+
+describe('injectHtmlIntoFragment — tables', () => {
+  it('seeds a real BlockNote table with header cells and inline marks', () => {
+    const doc = new Y.Doc();
+    const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+    injectHtmlIntoFragment(
+      fragment,
+      '<table><thead><tr><th>Partei</th><th>Anteil</th></tr></thead>' +
+        '<tbody><tr><td><strong>Grüne</strong></td><td>11,6 %</td></tr><tr><td>SPD</td></tr></tbody></table>'
+    );
+
+    const table = ((fragment.get(0) as Y.XmlElement).get(0) as Y.XmlElement).get(0) as Y.XmlElement;
+    expect(table.nodeName).toBe('table');
+    const rows = table.toArray() as Y.XmlElement[];
+    expect(rows.map((row) => row.nodeName)).toEqual(['tableRow', 'tableRow', 'tableRow']);
+    const cells = rows.map((row) => row.toArray() as Y.XmlElement[]);
+    expect(cells.map((row) => row.map((cell) => cell.nodeName))).toEqual([
+      ['tableHeader', 'tableHeader'],
+      ['tableCell', 'tableCell'],
+      // A short row is padded to the table width.
+      ['tableCell', 'tableCell'],
+    ]);
+    const text = (cell: Y.XmlElement) =>
+      ((cell.get(0) as Y.XmlElement).get(0) as Y.XmlText).toDelta() as SeededBlock['delta'];
+    expect((cells[0]![0]!.get(0) as Y.XmlElement).nodeName).toBe('tableParagraph');
+    expect(text(cells[0]![0]!)).toEqual([{ insert: 'Partei', attributes: { bold: {} } }]);
+    expect(text(cells[1]![0]!)).toEqual([{ insert: 'Grüne', attributes: { bold: {} } }]);
+    expect(text(cells[2]![1]!)).toEqual([]);
+  });
+});
+
+describe('injectHtmlIntoFragment — code blocks', () => {
+  it('seeds <pre> as a codeBlock and keeps its line breaks and escaped characters', () => {
+    const { blocks } = seedBlocks(
+      '<p>Vorher</p><pre><code class="language-ts">if (a &lt; b) {\n  run();\n}\n</code></pre><p>Nachher</p>'
+    );
+    expect(blocks.map((b) => b.type)).toEqual(['paragraph', 'codeBlock', 'paragraph']);
+    expect(blocks[1].delta).toEqual([{ insert: 'if (a < b) {\n  run();\n}' }]);
+  });
+
+  // Video 03.11.2026: a chat answer with a fenced Antrag, sent to
+  // POST /api/docs/from-export by „Im Editor öffnen". The editor showed the
+  // sentence before the fence and the sources — the Antrag itself was gone.
+  it('keeps a fenced block of a chat answer on the from-export path', () => {
+    const answer =
+      'Hier ist die überarbeitete Fassung:\n\n---\n\n```\n' +
+      'Der Rat der Stadt Meckenheim möge beschließen:\n\n' +
+      '1. Die Verwaltung wird beauftragt, eine Aufstellung vorzulegen\n' +
+      '   - Sämtliche Ist-Kosten des Fuhrparks\n\nBegründung\n```\n\n## Quellen\n\n- [1] Stadtlohn';
+    const { blocks } = seedBlocks(validateAndSanitizeHtml(ensureHtml(answer)));
+    expect(blocks.map((b) => b.type)).toEqual([
+      'paragraph',
+      'paragraph',
+      'codeBlock',
+      'heading',
+      'bulletListItem',
+    ]);
+    expect(blocks[2].delta[0]?.insert).toContain(
+      'möge beschließen:\n\n1. Die Verwaltung wird beauftragt'
+    );
+  });
+});
+
+// Ein Bild aus dem Gespräch im Dokument (06.11.2026): das <img> fiel beim Seed weg,
+// das Dokument öffnete ohne Bild.
+describe('injectHtmlIntoFragment — images', () => {
+  it('seeds a top-level <img> as a BlockNote image block between its neighbours', () => {
+    const doc = new Y.Doc();
+    const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+    injectHtmlIntoFragment(
+      fragment,
+      '<h1>Blühwiesen</h1><img src="/api/share/tok/download" alt="KI-generiertes Bild"><p>Text</p>'
+    );
+    const group = fragment.get(0) as Y.XmlElement;
+    const blocks = Array.from(
+      { length: group.length },
+      (_, i) => (group.get(i) as Y.XmlElement).get(0) as Y.XmlElement
+    );
+    expect(blocks.map((b) => b.nodeName)).toEqual(['heading', 'image', 'paragraph']);
+    expect(blocks[1]!.getAttribute('url')).toBe('/api/share/tok/download');
+    expect(blocks[1]!.getAttribute('name')).toBe('KI-generiertes Bild');
+    expect(blocks[1]!.length).toBe(0);
+  });
+
+  it.each([
+    '<img alt="x"><p>Text</p>',
+    '<img src="https://tracker.example/p.gif"><p>Text</p>',
+    '<img src="//tracker.example/p.gif"><p>Text</p>',
+    '<img src="javascript:alert(1)"><p>Text</p>',
+  ])('seeds no image for %s — only our own addresses', (html) => {
+    const doc = new Y.Doc();
+    const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+    injectHtmlIntoFragment(fragment, html);
+    const group = fragment.get(0) as Y.XmlElement;
+    expect(group.length).toBe(1);
   });
 });

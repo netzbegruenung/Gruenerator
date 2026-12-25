@@ -67,6 +67,8 @@ describe('listenWithGreenpt', () => {
     expect(url.searchParams.get('punctuate')).toBe('true');
     // English-only per the docs, and it corrupts German numerals and casing.
     expect(url.searchParams.get('smart_format')).toBe('false');
+    // Off, GreenPT strips the German preposition "um" as an English filler.
+    expect(url.searchParams.get('filler_words')).toBe('true');
     expect(url.searchParams.get('diarize_model')).toBeNull();
   });
 
@@ -75,6 +77,15 @@ describe('listenWithGreenpt', () => {
     await listenWithGreenpt(Buffer.from('audio'), 'clip.mp3', { diarize: true });
     const url = new URL(fetchMock.mock.calls[0][0] as string);
     expect(url.searchParams.get('diarize_model')).toBe('v2');
+  });
+
+  it('sends each key term as its own keyterm parameter', async () => {
+    respond({ transcript: 'Hallo', words: [] });
+    await listenWithGreenpt(Buffer.from('audio'), 'clip.mp3', {
+      keyterms: ['Wolfsteiner', ' ', 'Sauerlacher Straße'],
+    });
+    const url = new URL(fetchMock.mock.calls[0][0] as string);
+    expect(url.searchParams.getAll('keyterm')).toEqual(['Wolfsteiner', 'Sauerlacher Straße']);
   });
 
   it('converts number words in transcript and words identically', async () => {

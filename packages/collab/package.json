@@ -13,16 +13,20 @@
     }
   },
   "scripts": {
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
-    "@hocuspocus/provider": "^4.4.0",
+    "@ggraphic/collab": "0.1.0-alpha.1",
+    "@gruenerator/contracts": "workspace:*",
+    "@hocuspocus/provider": "^4.11.0",
     "y-indexeddb": "^9.0.12",
-    "yjs": "^13.6.31"
+    "yjs": "^13.6.33"
   },
   "devDependencies": {
-    "@types/react": "19.2.17",
-    "typescript": "^6.0.3"
+    "@types/react": "19.3.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "react": "^19.0.0"

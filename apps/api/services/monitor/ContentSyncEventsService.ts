@@ -16,43 +16,41 @@
  */
 import {
   whatHappenedArticleSchema,
-  whatHappenedSummaryResponseSchema,
-  type MonitorLocale,
   type SyncArticleSourceGroup,
   type SyncEventInput,
   type WhatHappenedArticle,
   type WhatHappenedDay,
   type WhatHappenedQuery,
   type WhatHappenedResult,
-  type WhatHappenedSummaryResult,
 } from '@gruenerator/contracts';
+import { type QdrantClient } from '@qdrant/js-client-rest';
 import { z } from 'zod';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { getQdrantInstance } from '../../database/services/QdrantService/index.js';
 import { toError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
-import { deleteCachedKey, getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
+import { getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
+import { resolveWolkeDisplayUrl } from '../scrapers/utils/wolkeShareSecrets.js';
 
-import { generateDayDigest, type DigestArticle } from './SummaryGraph.js';
+import { buildFeedExcerpt } from './feedExcerpt.js';
 
 const log = createLogger('ContentSyncEvents');
 
 const RETENTION_DAYS = 90;
 const INSERT_CHUNK_SIZE = 500;
-const DIGEST_ARTICLE_LIMIT = 15;
 const EXCERPT_CHARS = 500;
-/** Past days are final; today may still gain articles, so refresh its digest hourly. */
-const SUMMARY_TTL_PAST_SECONDS = 7 * 24 * 3600;
-const SUMMARY_TTL_TODAY_SECONDS = 3600;
 
 /** The feed surfaces at most the last 30 days (the query schema's `days` ceiling). */
 const FEED_WINDOW_DAYS = 30;
-/** The corpus scan is expensive; cache the recent set briefly. */
+/** Short-circuits the two filtered scrolls (one page each) — a convenience, not load-bearing. */
 const RECENT_CACHE_TTL_SECONDS = 15 * 60;
 const SCROLL_PAGE = 1000;
-/** Safety bound per collection (chunk_index=0 points = articles). Warns if hit. */
-const SCROLL_MAX_PER_COLLECTION = 40_000;
+/**
+ * Safety bound per scroll call (chunk_index=0 points = articles). Warns if hit.
+ * loadRecentLvArticles runs two scrolls, so its combined ceiling is twice this.
+ */
+const SCROLL_MAX_PER_SCROLL = 40_000;
 
 /**
  * All Landesverbände share one Qdrant collection, partitioned by the payload
@@ -65,10 +63,6 @@ const LV_SOURCE_GROUP: SyncArticleSourceGroup = 'landesverbaende';
 const LV_FALLBACK_NAME = 'Landesverband';
 
 const recentArticlesSchema = z.array(whatHappenedArticleSchema);
-
-function summaryCacheKey(date: string, locale: MonitorLocale): string {
-  return `monitor:what-happened-summary:${date}:${locale}`;
-}
 
 /** The LV feed is locale-independent (all Landesverbände are German), so one key. */
 const RECENT_CACHE_KEY = 'monitor:what-happened-lv';
@@ -111,10 +105,6 @@ function pickString(payload: Record<string, unknown>, ...keys: string[]): string
     if (typeof v === 'string' && v.trim().length > 0) return v;
   }
   return null;
-}
-
-function localeOfSourceGroup(sourceGroupId: string): MonitorLocale {
-  return sourceGroupId === 'gruene-at' ? 'at' : 'de';
 }
 
 function db() {
@@ -208,16 +198,6 @@ export async function upsertSyncEvents(
     log.warn(`Retention prune failed (non-fatal): ${toError(error).message}`);
   }
 
-  // New events land on today's bucket — drop its cached AI digest per locale.
-  try {
-    const locales = new Set(deduped.map((e) => localeOfSourceGroup(e.sourceGroupId)));
-    await Promise.all(
-      [...locales].map((locale) => deleteCachedKey(summaryCacheKey(utcToday(), locale)))
-    );
-  } catch (error) {
-    log.warn(`Digest cache invalidation failed (non-fatal): ${toError(error).message}`);
-  }
-
   log.info(`Upserted ${upserted} content-sync article events`);
   return upserted;
 }
@@ -235,11 +215,12 @@ function toCorpusArticle(payload: Record<string, unknown>): WhatHappenedArticle 
   const indexedAt = pickString(payload, 'indexed_at', 'indexedAt') ?? publishedAt;
   if (!indexedAt) return null; // no date at all → can't place it on the feed
 
+  const title = pickString(payload, 'title', 'name', 'headline');
   const fullText = pickString(payload, 'full_text', 'chunk_text', 'description', 'summary');
-  const excerpt = fullText ? fullText.replace(/\s+/g, ' ').trim().slice(0, EXCERPT_CHARS) : null;
+  const excerpt = fullText ? buildFeedExcerpt(fullText, title, EXCERPT_CHARS) : null;
 
   return {
-    title: pickString(payload, 'title', 'name', 'headline') ?? 'Ohne Titel',
+    title: title ?? 'Ohne Titel',
     sourceUrl,
     sourceGroupId: LV_SOURCE_GROUP,
     sourceName: pickString(payload, 'source_name') ?? LV_FALLBACK_NAME,
@@ -256,11 +237,56 @@ function toCorpusArticle(payload: Record<string, unknown>): WhatHappenedArticle 
 }
 
 /**
- * Scroll the Landesverband corpus and build the recent-article set (published
- * within FEED_WINDOW_DAYS). published_at is keyword-indexed in Qdrant — its
- * order_by/range returns 400 — so we page the whole collection (chunk_index=0
- * = one point per article) and bucket by date in Node, the same pattern as
- * notebookStatsService. Redis-cached because the full scan is expensive.
+ * One filtered, paginated scroll over the LV corpus, returning the point
+ * payloads. Bounded by SCROLL_MAX_PER_SCROLL (warns if hit).
+ */
+async function scrollLvPayloads(
+  client: QdrantClient,
+  must: Record<string, unknown>[]
+): Promise<Record<string, unknown>[]> {
+  const payloads: Record<string, unknown>[] = [];
+  let offset: string | number | null = null;
+  let scanned = 0;
+  while (scanned < SCROLL_MAX_PER_SCROLL) {
+    const result = await client.scroll(LV_COLLECTION, {
+      // Instagram posts share the corpus but belong to the notebook overview only.
+      // Party-conference amendments are not news either: one Antragsgrün sync put
+      // 1,055 NRW amendments into a single month (measured 2026-11-25).
+      filter: {
+        must,
+        must_not: [{ key: 'content_type', match: { any: ['instagram', 'aenderungsantrag'] } }],
+      },
+      limit: SCROLL_PAGE,
+      with_payload: true,
+      with_vector: false,
+      ...(offset != null && { offset }),
+    });
+    const points = result.points ?? [];
+    for (const p of points) payloads.push((p.payload as Record<string, unknown>) ?? {});
+    scanned += points.length;
+    const next = result.next_page_offset;
+    offset = typeof next === 'string' || typeof next === 'number' ? next : null;
+    if (!offset || points.length === 0) break;
+  }
+  if (scanned >= SCROLL_MAX_PER_SCROLL) {
+    log.warn(
+      `what-happened scan hit the ${SCROLL_MAX_PER_SCROLL}-article cap; some recent LV articles may be omitted`
+    );
+  }
+  return payloads;
+}
+
+/**
+ * Build the recent-article set (published within FEED_WINDOW_DAYS) from the
+ * Landesverband corpus. published_at is keyword-indexed in Qdrant, which rules
+ * out `order_by` (400, see #3190) but not a datetime `range` filter: Qdrant
+ * evaluates that against the raw payload, and both stored formats
+ * ("2025-02-21", "2025-02-17T09:18:18.000Z") parse. Two filtered scrolls
+ * (chunk_index=0 = one point per article) mirror `dayOf`: an article is recent
+ * if its published_at day is in the window, or, lacking published_at, its
+ * indexed_at day is. One page each instead of walking the whole corpus
+ * (~9 000 points, ~1 s). The Node-side day check stays as a cheap guard, the
+ * Redis cache as a short-circuit.
  */
 async function loadRecentLvArticles(): Promise<WhatHappenedArticle[]> {
   const cached = await getCachedJson(RECENT_CACHE_KEY, recentArticlesSchema);
@@ -271,45 +297,32 @@ async function loadRecentLvArticles(): Promise<WhatHappenedArticle[]> {
 
   const qdrant = getQdrantInstance();
   await qdrant.init();
-  const client = qdrant.client;
-  if (!client) {
+  if (!qdrant.isContentAvailable()) {
     log.warn('Qdrant client unavailable for the what-happened feed');
     return [];
   }
 
-  const filter: Record<string, unknown> = {
-    must: [{ key: 'chunk_index', match: { value: 0 } }],
-  };
-  const articles: WhatHappenedArticle[] = [];
-  let offset: string | number | null = null;
-  let scanned = 0;
+  const chunkZero = { key: 'chunk_index', match: { value: 0 } };
+  const publishedInWindow = [chunkZero, { key: 'published_at', range: { gte: cutoffDay } }];
+  const indexedInWindow = [
+    chunkZero,
+    { is_empty: { key: 'published_at' } },
+    { key: 'indexed_at', range: { gte: cutoffDay } },
+  ];
 
+  const articles: WhatHappenedArticle[] = [];
   try {
-    while (scanned < SCROLL_MAX_PER_COLLECTION) {
-      const result = await client.scroll(LV_COLLECTION, {
-        filter,
-        limit: SCROLL_PAGE,
-        with_payload: true,
-        with_vector: false,
-        ...(offset != null && { offset }),
-      });
-      const points = result.points ?? [];
-      for (const p of points) {
-        const article = toCorpusArticle((p.payload as Record<string, unknown>) ?? {});
-        if (!article) continue;
-        const day = dayOf(article);
-        if (!day || day < cutoffDay || day > today) continue;
-        articles.push(article);
-      }
-      scanned += points.length;
-      const next = result.next_page_offset;
-      offset = typeof next === 'string' || typeof next === 'number' ? next : null;
-      if (!offset || points.length === 0) break;
-    }
-    if (scanned >= SCROLL_MAX_PER_COLLECTION) {
-      log.warn(
-        `what-happened scan hit the ${SCROLL_MAX_PER_COLLECTION}-article cap; some recent LV articles may be omitted`
-      );
+    const client = qdrant.readClient(LV_COLLECTION);
+    const payloads = [
+      ...(await scrollLvPayloads(client, publishedInWindow)),
+      ...(await scrollLvPayloads(client, indexedInWindow)),
+    ];
+    for (const payload of payloads) {
+      const article = toCorpusArticle(payload);
+      if (!article) continue;
+      const day = dayOf(article);
+      if (!day || day < cutoffDay || day > today) continue;
+      articles.push(article);
     }
   } catch (error) {
     log.warn(`what-happened corpus scroll failed: ${toError(error).message}`);
@@ -324,6 +337,31 @@ async function loadRecentLvArticles(): Promise<WhatHappenedArticle[]> {
 
   await setCachedJson(RECENT_CACHE_KEY, deduped, RECENT_CACHE_TTL_SECONDS);
   return deduped;
+}
+
+/**
+ * The newest articles of some Landesverband short codes (e.g. `['BY','BY-F']`)
+ * published within the last `days` days, newest first — for the Tagesbriefing.
+ * Reads the same cached corpus scroll as the feed, so it costs no extra Qdrant call.
+ */
+export async function getRecentLvArticlesFor(
+  codes: readonly string[],
+  days: number,
+  limit: number
+): Promise<WhatHappenedArticle[]> {
+  if (codes.length === 0) return [];
+  const wanted = new Set(codes);
+  const recent = await loadRecentLvArticles();
+  const today = utcToday();
+  const cutoffDay = utcDayOffset(today, -(days - 1));
+  return recent
+    .filter((a) => {
+      if (!a.landesverband || !wanted.has(a.landesverband)) return false;
+      const day = dayOf(a);
+      return day !== null && day >= cutoffDay && day <= today;
+    })
+    .slice(0, limit)
+    .map((a) => ({ ...a, sourceUrl: resolveWolkeDisplayUrl(a.sourceUrl) }));
 }
 
 /**
@@ -365,7 +403,8 @@ export async function getWhatHappened(query: WhatHappenedQuery): Promise<WhatHap
       dayBuckets.set(date, bucket);
     }
     bucket.counts.stored += 1;
-    bucket.articles.push(article);
+    // Stored and cached as `wolke://…`; the share link only in the response.
+    bucket.articles.push({ ...article, sourceUrl: resolveWolkeDisplayUrl(article.sourceUrl) });
   }
 
   // Newest day first; articles within a day already arrive newest-first.
@@ -377,40 +416,4 @@ export async function getWhatHappened(query: WhatHappenedQuery): Promise<WhatHap
     sourceGroups: sourceGroups as SyncArticleSourceGroup[],
     landesverbaende,
   };
-}
-
-/**
- * Lazy AI digest of one feed day, drawn from the same recent LV set as the
- * feed. Returns null when the day has no articles (handler → 404).
- */
-export async function getWhatHappenedDaySummary(
-  date: string,
-  locale: MonitorLocale
-): Promise<WhatHappenedSummaryResult | null> {
-  const key = summaryCacheKey(date, locale);
-  const cached = await getCachedJson(key, whatHappenedSummaryResponseSchema);
-  if (cached) return cached;
-
-  const recent = await loadRecentLvArticles();
-  const dayArticles = recent.filter((a) => dayOf(a) === date);
-  if (dayArticles.length === 0) return null;
-
-  const digestArticles: DigestArticle[] = dayArticles.slice(0, DIGEST_ARTICLE_LIMIT).map((a) => ({
-    title: a.title,
-    url: a.sourceUrl,
-    source: a.sourceName,
-    excerpt: a.excerpt ?? '',
-  }));
-  const summary = await generateDayDigest(digestArticles);
-
-  const result: WhatHappenedSummaryResult = {
-    date,
-    summary,
-    articleCount: dayArticles.length,
-    generatedAt: new Date().toISOString(),
-  };
-
-  const ttl = date === utcToday() ? SUMMARY_TTL_TODAY_SECONDS : SUMMARY_TTL_PAST_SECONDS;
-  await setCachedJson(key, result, ttl);
-  return result;
 }

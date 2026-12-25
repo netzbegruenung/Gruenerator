@@ -1,0 +1,98 @@
+---
+sidebar_label: 'Kandidatur-Website veröffentlichen'
+laender: [de, at]
+sidebar_position: 9
+tags: [kommunikation, websites, experimentell]
+description: 'Eine Kandidatur-Website aus einer Beschreibung oder einem Flyer erstellen, prüfen und veröffentlichen.'
+---
+
+# Wie veröffentliche ich eine Website für meine Kandidatur?
+
+Mit Sites baust du dir eine eigene **Website** für deine Kandidatur, dein Mandat oder dein Amt. Du kannst mehrere Websites anlegen, auch für ein Projekt. Du beschreibst kurz, worum es geht, die KI schlägt eine fertige Seite vor, und du passt sie im Editor an.
+
+## Wer Sites nutzen kann
+
+Sites ist in der Testphase nur für Konten verfügbar, die Instanz-Admins freigeschaltet haben, sowie für Instanz-Admins selbst. Ohne Freischaltung siehst du Sites nirgends im Grünerator. Wenn du es ausprobieren möchtest, melde dich beim Support.
+
+## Website erstellen
+
+Beim ersten Öffnen von Sites wählst du, wie du startest:
+
+- **Aus einer kurzen Beschreibung:** Du schreibst, wer du bist und wofür du antrittst; die KI erstellt daraus die Website.
+- **Aus einem Flyer:** Du lädst deinen Flyer als PDF hoch (höchstens 20 MB und 100 Seiten); die KI liest ihn aus und übernimmt Inhalte und Themen.
+
+Beides setzt die **Einwilligung zur KI-Nutzung** voraus, weil dein Text oder Flyer an einen KI-Anbieter geht. Prüfe den Entwurf anschließend, KI-Texte können Fehler enthalten.
+
+## Bearbeiten
+
+Der Editor zeigt links deine Einstellungen und rechts eine **Live-Vorschau**. Ein Klick auf einen Teil der Vorschau öffnet direkt das passende Feld.
+
+Du kannst unter anderem:
+
+- eine **Farbvariante** wählen,
+- Abschnitte **aus- und einblenden**,
+- bei Bildern den **Bildausschnitt** über einen Fokuspunkt festlegen,
+- die **Angaben für das Impressum** eintragen.
+
+### Bausteine einfügen und anordnen
+
+Eine Seite besteht aus **Bausteinen**, die untereinander stehen: Text, Themen, Aktionen, Zitat, Kontakt und andere.
+
+- **Einfügen an jeder Stelle:** Fährst du in der Vorschau über einen Abschnitt, erscheint an seiner Unterkante ein grünes **„+“**. Ein Klick öffnet die Bausteine, und der neue Baustein kommt genau dorthin. Dasselbe geht per Tastatur über **„Baustein darunter einfügen“** in der Werkzeugleiste des ausgewählten Abschnitts.
+- **Reihenfolge ändern:** Im Reiter **Seite** ziehst du einen Baustein am Griff links an seine neue Stelle. Mit der Tastatur geht das ebenfalls: Griff fokussieren, Leertaste, Pfeiltasten, Leertaste. Die Pfeile in der Werkzeugleiste funktionieren weiterhin. Das Profil bleibt immer oben.
+- **Text mit Bild:** Über **Bild** in der Werkzeugleiste bekommt ein Textabschnitt ein Bild. Unter **Bearbeiten** wählst du, ob es links oder rechts neben dem Text steht. Auf dem Handy steht das Bild immer unter dem Text.
+- **Spalten:** Themen, Kernpunkte und Aktionen stehen auf großen Bildschirmen in drei Spalten. Unter **Bearbeiten** lässt sich das auf zwei Spalten umstellen.
+
+### Unterseiten
+
+Eine neue Website ist eine **einzige Seite** (One-Pager), die **Startseite**. Wer mehr Platz braucht, legt unter **Seite → Unterseite hinzufügen** bis zu sieben **Unterseiten** an, etwa „Über mich“ unter `grsites.de/<name>/ueber-mich`. Zur Wahl stehen vier Vorlagen: eine leere Seite mit einem Textabschnitt, „Über mich“, „Themen“ und „Mitmachen“.
+
+- Titel und Pfad änderst du in der Seitenliste. Der Pfad ändert sich beim Umbenennen nicht von selbst, damit geteilte Links weiter funktionieren.
+- Sobald es Unterseiten gibt, steht oben auf der Website eine Navigation (am Handy als Menü) und unten eine Liste aller Seiten.
+- Ein Knopf in **Aktionen** oder im **Aufruf-Band** kann auf eine Unterseite zeigen: unter dem Link-Feld steht dafür „Unterseite: …“.
+- Eine **ausgeblendete** Unterseite ist öffentlich nicht erreichbar. Zeigt noch ein Knopf auf sie, lässt sich die Website erst nach einer Änderung des Links veröffentlichen.
+- Die Startseite lässt sich nicht ausblenden oder löschen; das Profil steht nur dort.
+
+Deine Änderungen sind zunächst nur ein **Entwurf**. Die veröffentlichte Website ändert sich erst, wenn du **Änderungen veröffentlichen** wählst. Der Editor zeigt dir, ob die Website „Nicht veröffentlicht“, „Website veröffentlicht“ oder „Änderungen nicht veröffentlicht“ ist.
+
+## Im Chat
+
+Du kannst deine Websites auch im **Chat** bauen und ändern, etwa „Bau mir eine Website als Kandidatin für den Stadtrat in Musterstadt“ „Schreib den Über-mich-Text meiner Website kürzer“ oder „Leg eine Unterseite ‚Meine Themen‘ an“. Der Chat legt die Website als Entwurf an und ändert den Entwurf direkt; hast du den Editor offen, siehst du die Änderung dort sofort. **Veröffentlichen** fragt immer vorher bei dir nach. Das Impressum trägst du weiterhin selbst im Editor ein.
+
+Über den Grünerator-MCP-Server stehen dieselben Werkzeuge auch anderen KI-Assistenten zur Verfügung. Bilder übernimmt der Chat nur aus deiner Mediathek oder aus den Stockbildern, keine Bilder aus dem Netz.
+
+## Adresse
+
+Deine Website erscheint unter `grsites.de/<name>`. Den Namen wählst du beim Erstellen; in den Einstellungen kannst du ihn bis zum ersten Veröffentlichen noch ändern, danach nicht mehr. **In der Testphase lautet die Adresse `beta.grsites.de/<name>`.**
+
+### Eigene Domain
+
+Hast du eine eigene Domain (etwa `www.dein-name.de`), kann deine Website auch dort erscheinen. Das richtest du in den **Einstellungen** unter **Eigene Domain** ein; das darf, wer die Website verwaltet.
+
+1. Trag die Domain ein, unter der die Website erscheinen soll, am besten mit `www.`.
+2. Der Editor zeigt dir zwei DNS-Einträge: einen **CNAME** (bei einer Domain ohne `www.` stattdessen **A**- und **AAAA**-Einträge) und einen **TXT**-Eintrag mit einem Prüfcode. Trag beide bei dem Anbieter ein, bei dem deine Domain liegt.
+3. Bis die Einträge wirken, kann es einige Minuten bis Stunden dauern. Der Grünerator prüft regelmäßig von selbst; mit **Jetzt prüfen** geht es sofort.
+
+Sobald die Domain verbunden ist, richtet der Grünerator die Verschlüsselung für sie ein; das dauert bis zu zehn Minuten. Danach leitet `grsites.de/<name>` auf sie weiter. Zeigt auch die Schreibweise mit bzw. ohne `www.` auf uns, leitet sie ebenfalls weiter. **Lass den TXT-Eintrag stehen**, solange die Domain verbunden ist: Fehlt er oder zeigt die Domain woanders hin, wird sie getrennt, und die Website ist wieder nur unter `grsites.de/<name>` erreichbar.
+
+## Impressum und Datenschutz
+
+Für Impressum und Datenschutzerklärung legt Sites Vorlagen an. Die Pflichtangaben trägst **du selbst** ein, denn du bist für dein Impressum verantwortlich. Die Vorlagen sind **keine Rechtsberatung**; prüfe sie vor dem Veröffentlichen sorgfältig. Fehlen Angaben, weist dich der Editor darauf hin.
+
+## Deutschland und Österreich
+
+Sites gilt für beide Länder. Das Impressum richtet sich nach dem Land deines Kontos, und die Texte sind entsprechend formuliert: Wer sich mit einem österreichischen Konto anmeldet, bekommt das österreichische Impressum, sonst das deutsche. Auch der Fuß der Website nennt die Partei passend zum Land, und der Link zur Mitgliedschaft führt zur jeweiligen Seite von Die Grünen in Deutschland bzw. Österreich. Prüfe in beiden Fällen, ob alles zu deiner Situation passt.
+
+## Veröffentlichen, zurückziehen, löschen
+
+- **Veröffentlichen:** Beim ersten Mal geht die Website damit online; später übernimmst du mit **Änderungen veröffentlichen** neue Änderungen.
+- **Veröffentlichung zurückziehen:** Die Website ist nicht mehr öffentlich erreichbar, dein Entwurf bleibt erhalten.
+- **Löschen:** Die Website ist sofort offline und liegt **30 Tage im [Papierkorb](../einrichten/inhalte-wiederherstellen.md)**. Stellst du sie wieder her, kommt sie als unveröffentlichter Entwurf zurück.
+
+## Melden
+
+Wer auf einer Website einen Verstoß sieht, kann ihn melden. In der Testphase geschieht das über einen Melde-Link per E-Mail.
+
+## Testphase
+
+Solange Sites in der Testphase ist, sind alle Websites mit `noindex` markiert: Suchmaschinen sollen sie nicht in ihre Ergebnisse aufnehmen.

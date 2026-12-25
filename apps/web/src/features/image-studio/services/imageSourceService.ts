@@ -1,3 +1,4 @@
+import { type TreeBudgetStatus } from '@gruenerator/contracts';
 import {
   fetchStockImages as fetchStockImagesShared,
   searchUnsplashImages as searchUnsplashImagesShared,
@@ -5,7 +6,7 @@ import {
   trackUnsplashDownloadLive as trackUnsplashDownloadLiveShared,
 } from '@gruenerator/shared/image-studio';
 
-import apiClient from '../../../components/utils/apiClient';
+import apiClient, { SERVER_TASK_TIMEOUT_MS } from '../../../components/utils/apiClient';
 
 export type {
   StockImageAttribution,
@@ -50,25 +51,9 @@ export async function trackUnsplashDownloadLive(downloadLocation: string): Promi
   return trackUnsplashDownloadLiveShared(apiClient, downloadLocation);
 }
 
-export async function fetchUnsplashImageAsFile(image: StockImage): Promise<File> {
-  if (!image.url) {
-    throw new Error('Image URL is required');
-  }
-
-  const response = await fetch(image.url);
-
-  if (!response.ok) {
-    throw new Error('Failed to fetch Unsplash image');
-  }
-
-  const blob = await response.blob();
-  const filename = image.filename || 'unsplash-image.jpg';
-  return new File([blob], filename, { type: blob.type || 'image/jpeg' });
-}
-
 interface ImaginePureResponse {
   image: { base64: string; filename?: string };
-  usage?: { remaining?: number };
+  usage?: TreeBudgetStatus;
 }
 
 export async function generateAiImage(
@@ -76,12 +61,16 @@ export async function generateAiImage(
   opts: { variant: 'illustration' | 'realistic' | 'pixel'; width?: number; height?: number }
 ): Promise<{ file: File; remaining: number | null }> {
   const variantValue = `${opts.variant}-pure`;
-  const response = await apiClient.post<ImaginePureResponse>('/imagine/pure', {
-    prompt,
-    variant: variantValue,
-    backend: 'regolo',
-    ...(opts.width && opts.height ? { width: opts.width, height: opts.height } : {}),
-  });
+  const response = await apiClient.post<ImaginePureResponse>(
+    '/imagine/pure',
+    {
+      prompt,
+      variant: variantValue,
+      backend: 'melious',
+      ...(opts.width && opts.height ? { width: opts.width, height: opts.height } : {}),
+    },
+    { timeout: SERVER_TASK_TIMEOUT_MS }
+  );
 
   const base64 = response.data?.image?.base64;
   if (!base64) {

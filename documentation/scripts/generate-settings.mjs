@@ -9,7 +9,7 @@
  *     Shared with apps/mobile, which shows a subset marked by `platforms`.
  *   - the choices          (apps/web … settings/tabs/GeneralTab.tsx) — theme,
  *     locale and start-page options as the user sees them labelled
- *   - writing-style presets (apps/web … settings/tabs/TexteAnlernenTab.tsx)
+ *   - writing-style presets (apps/web … agentura/recipes/recipeKind.ts)
  *   - notification types   (apps/web … notifications/notificationPreferenceMeta.ts,
  *     `RAW_TYPE_META` + `LEVEL_OPTIONS`) and their groups
  *
@@ -50,13 +50,13 @@ const SRC = {
   // Shared with apps/mobile, which renders a subset of the same rows.
   catalog: 'packages/shared/src/settings/catalog.ts',
   general: 'apps/web/src/features/settings/tabs/GeneralTab.tsx',
-  texteAnlernen: 'apps/web/src/features/settings/tabs/TexteAnlernenTab.tsx',
   notificationMeta: 'apps/web/src/features/notifications/notificationPreferenceMeta.ts',
+  notificationLevels: 'packages/shared/src/settings/notificationLevels.ts',
   notificationGroups: 'apps/web/src/features/notifications/types/index.ts',
 };
 
 const EXAMPLES_FILE = 'documentation/src/components/SettingsOverview/tabNotes.ts';
-const ARTICLE = 'documentation/docs/Profil/einstellungen.mdx';
+const ARTICLE = 'documentation/docs/sonstiges/einstellungen.mdx';
 const ISSUE_LABEL = 'docs-freshness';
 const ISSUE_TITLE = 'Docs freshness: Einstellungen ohne Beschreibung';
 const ISSUE_MARKER = '<!-- docs-settings -->';
@@ -158,6 +158,8 @@ function extractRows() {
     const id = stringProp(el, 'id');
     const title = stringProp(el, 'title');
     if (!id || !title) continue;
+    // A friend's rows (experimental features) stay out of the public docs.
+    if (el.properties.some((p) => p.name?.text === 'friend')) continue;
     const entry = { tab: stringProp(el, 'tab') ?? '', title };
     const description = stringProp(el, 'description');
     if (description) entry.description = description;
@@ -177,17 +179,6 @@ function extractChoices() {
     locale: readOptions('LOCALE_OPTIONS'),
     startPage: readOptions('START_PAGE_OPTIONS'),
   };
-}
-
-/** The writing-style presets a user can teach. */
-function extractTextFormPresets() {
-  return requireArray(SRC.texteAnlernen, 'PRESETS')
-    .map((el) => ({
-      textType: stringProp(el, 'textType'),
-      label: stringProp(el, 'label'),
-      hint: stringProp(el, 'hint'),
-    }))
-    .filter((p) => p.textType && p.label);
 }
 
 /** Every notification a user can switch on or off, grouped as the UI groups them. */
@@ -230,7 +221,7 @@ function extractNotifications() {
     });
   }
 
-  const levels = requireArray(SRC.notificationMeta, 'LEVEL_OPTIONS')
+  const levels = requireArray(SRC.notificationLevels, 'NOTIFICATION_LEVEL_OPTIONS')
     .map((el) => ({
       value: stringProp(el, 'value'),
       label: stringProp(el, 'label'),
@@ -250,7 +241,6 @@ function generate() {
     tabs: extractTabs(),
     rows: extractRows(),
     choices: extractChoices(),
-    textFormPresets: extractTextFormPresets(),
     notifications: extractNotifications(),
   };
   return {

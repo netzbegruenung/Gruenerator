@@ -1,13 +1,18 @@
 import {
   DEFAULT_SYSTEM_AGENT_ID,
   SKILLS,
+  isUserFacingSkill,
   getSystemAgent,
   getVisibleSystemAgentsForLocale,
+  isAdminVisibleAgent,
   resolveSkillMention,
   type Skill,
   type SkillIcon,
 } from '@gruenerator/shared/agents';
+import { isSkillAbsorbedByMention } from '@gruenerator/shared/chat-intents';
 
+import { getHiddenAgentIdentifiers } from './hiddenAgentsState';
+import { getMentionInstance } from './instanceState';
 import { resolveSkillIcon } from './skillIcons';
 
 export {
@@ -25,11 +30,21 @@ type ResolvedSkill = Skill & { icon: SkillIcon };
 // Resolution maps in `skills/index.ts` are untouched, so historical `/presse-<lv>`
 // mentions still resolve.
 export const agentsList: ResolvedSkill[] = SKILLS.filter(
-  (skill) => getSystemAgent(skill.identifier)?.hiddenFromInventory !== true
+  (skill) =>
+    isUserFacingSkill(skill) && getSystemAgent(skill.identifier)?.hiddenFromInventory !== true
 ).map((skill) => ({
   ...skill,
   icon: resolveSkillIcon(skill.iconKey),
 }));
+
+/**
+ * `agentsList` ohne Rezepte, die eine Werkzeug-Erwähnung bereits anbietet
+ * (`@bundestag` → `bundestagsrecherche`). Für Listen und Auswahl; Auflösung
+ * (`resolveMentionable`, Detailseiten) bleibt auf `agentsList`.
+ */
+export const listedAgentsList: ResolvedSkill[] = agentsList.filter(
+  (skill) => !isSkillAbsorbedByMention(skill.mention)
+);
 
 export function getDefaultAgent(): string {
   return DEFAULT_SYSTEM_AGENT_ID;
@@ -48,8 +63,10 @@ export interface PinnedAgent {
  * there. Order follows the agent registry.
  */
 export function getPinnedAgents(userLocale: string): PinnedAgent[] {
-  return getVisibleSystemAgentsForLocale(userLocale)
+  const hidden = getHiddenAgentIdentifiers();
+  return getVisibleSystemAgentsForLocale(userLocale, getMentionInstance())
     .filter((agent) => agent.pinnedToSidebar === true)
+    .filter((agent) => isAdminVisibleAgent(agent.identifier, hidden))
     .map((agent) => ({
       identifier: agent.identifier,
       title: agent.title,

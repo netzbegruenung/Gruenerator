@@ -6,7 +6,14 @@
  * use the config store's current values for backwards compatibility.
  */
 
-import { ApiError, UnauthorizedError } from '@gruenerator/shared/api';
+import {
+  ApiError,
+  isGatewayDownResponse,
+  reportGatewayDown,
+  UnauthorizedError,
+  unauthorizedInfoFromResponse,
+  type UnauthorizedInfo,
+} from '@gruenerator/shared/api';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
@@ -19,7 +26,7 @@ export interface ChatApiClient {
 
 export function createChatApiClient(
   fetchFn: (url: string, options?: RequestInit) => Promise<Response>,
-  onUnauthorized: () => void | boolean | Promise<boolean | void>
+  onUnauthorized: (info?: UnauthorizedInfo) => void | boolean | Promise<boolean | void>
 ): ChatApiClient {
   async function request<T>(
     endpoint: string,
@@ -39,7 +46,11 @@ export function createChatApiClient(
       // Otherwise throw a typed error (message stays 'Unauthorized' for the
       // chat runtime's unhandled-rejection suppressor) so callers can tell an
       // auth failure apart from an offline/network error.
-      const shouldRetry = await onUnauthorized();
+      // The body carries `code`/`requestId`; read it before handing the 401 on,
+      // or the teardown this triggers reports `auth.401code: unknown`.
+      const shouldRetry = await onUnauthorized(
+        await unauthorizedInfoFromResponse(response, endpoint)
+      );
       if (shouldRetry && !retried) {
         return request<T>(endpoint, options, true);
       }
@@ -47,6 +58,9 @@ export function createChatApiClient(
     }
 
     if (!response.ok) {
+      if (isGatewayDownResponse(response.status, response.headers.get('content-type'))) {
+        reportGatewayDown();
+      }
       let errorData: { message?: unknown; error?: unknown };
       try {
         errorData = (await response.json()) as { message?: unknown; error?: unknown };
@@ -64,7 +78,19 @@ export function createChatApiClient(
 
     const contentType = response.headers.get('content-type');
     if (contentType?.includes('application/json')) {
-      return (await response.json()) as T;
+      try {
+        return (await response.json()) as T;
+      } catch {
+        // A 2xx whose JSON body is empty or cut off (GlitchTip #718: Firefox,
+        // long-lived tab, `/api` answers carry an ETag and get revalidated
+        // from the HTTP cache). A GET is safe to repeat: once more, past the
+        // cache. Anything else gets a typed error instead of a bare
+        // SyntaxError the toast layer cannot classify.
+        if (options.method === 'GET' && options.cache !== 'no-store') {
+          return request<T>(endpoint, { ...options, cache: 'no-store' }, retried);
+        }
+        throw new ApiError(response.status, 'Invalid JSON response body', 'invalid_response_body');
+      }
     }
 
     return response as unknown as T;

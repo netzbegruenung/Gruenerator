@@ -99,3 +99,163 @@ export function fakeExecuteDirectPressemitteilungExamples(params: {
     ok ? { query: params.query, examples: [] } : { error: 'fehlgeschlagen', examples: [] }
   );
 }
+
+/**
+ * Der DIP-Abruf hinter dem `bundestag`-Werkzeug — dasselbe Prinzip wie oben:
+ * nur das BACKEND wird ersetzt. Werkzeugdefinition, Locale-Gitter am Katalog
+ * und der `searchNode`-Zweig bleiben echt, sonst prüfte ein Flip-Test eine
+ * erfundene Welt statt der Montage, um die es geht.
+ */
+export function fakeBundestagService(): { search: (query: string) => Promise<unknown> } {
+  return {
+    search(query: string): Promise<unknown> {
+      record('bundestagSearch', query);
+      return Promise.resolve({
+        kind: 'topic',
+        topic: {
+          hits: [
+            {
+              docType: 'Drucksache',
+              docId: 'bt-1',
+              entityType: 'Antrag',
+              title: `Antrag zu ${query}`,
+              abstract: `Beratungsstand im DIP zu ${query}.`,
+              dokumentnummer: '21/1234',
+              date: '2026-05-04',
+              wahlperiode: 21,
+              score: 0.9,
+            },
+          ],
+          speeches: [],
+          documents: [],
+          vorgaenge: [],
+        },
+        notes: [],
+        metadata: {
+          query,
+          extractedName: null,
+          matchedDokumentnummer: null,
+          fetchTimeMs: 1,
+        },
+      });
+    },
+  };
+}
+
+/**
+ * Der PolitPro-Abruf hinter dem `umfragen`-Werkzeug — dasselbe Prinzip wie beim
+ * DIP oben: nur das BACKEND wird ersetzt. Werkzeugdefinition, Quellen-Registry
+ * und die Montage im Katalog bleiben echt, sonst prüfte der Pin-Test eine
+ * erfundene Welt statt der Kette, um die es geht.
+ */
+export function fakeLookupUmfragen(
+  topic: string,
+  bundesland?: string,
+  _locale?: string
+): Promise<string | null> {
+  record('umfragenLookup', topic || (bundesland ?? ''));
+  return Promise.resolve(
+    `Sonntagsfrage${bundesland ? ` ${bundesland}` : ''}: Grüne 15 %, SPD 16 %, CDU/CSU 27 %.`
+  );
+}
+
+/**
+ * Der Dokument-Abruf hinter dem Vorab-Seed, `dokumente_lesen` und `summarize`.
+ *
+ * Ohne ihn hat der Integrationsnetz-Lauf gar keinen Dokumentpfad: Qdrant ist in
+ * der gepinnten Umgebung nicht erreichbar, der Seed fängt den Fehler (wie er
+ * soll) und der Turn sähe aus wie einer ganz ohne Anhang — die Kette, um die es
+ * geht, wäre unbeobachtet. Nur das BACKEND wird ersetzt; Fan-out,
+ * Quellen-Registry, Werkzeugmontage und der Werkzeug-Pin bleiben echt.
+ */
+/** The one system-collection document the harness knows (Grundsatzprogramm). */
+export const SYSTEM_DOC = {
+  collectionId: 'grundsatz-system',
+  sourceUrl: 'https://www.gruene.de/grundsatzprogramm',
+  title: 'Grundsatzprogramm 2020',
+  text: 'Wir wollen die Klimakrise entschlossen bekämpfen. Der Radverkehr wird ausgebaut.',
+};
+
+export function fakeQdrantDocumentService(): {
+  search: (args: {
+    query: string;
+    filters?: { documentIds?: string[] };
+    options?: { searchCollection?: string };
+  }) => Promise<unknown>;
+  getMultipleDocumentsFullText: (userId: string, ids: string[]) => Promise<unknown>;
+  getSystemDocumentFullTextByUrl: (collection: string, url: string) => Promise<unknown>;
+  getDocumentChunks: (userId: string, id: string) => Promise<unknown>;
+} {
+  return {
+    search: ({ query, filters, options }) => {
+      record('documentSearch', query);
+      // A system-collection search (`searchSystemDocuments`) names its collection.
+      if (options?.searchCollection) {
+        return Promise.resolve({
+          success: true,
+          results: [
+            {
+              document_id: SYSTEM_DOC.sourceUrl,
+              source_url: SYSTEM_DOC.sourceUrl,
+              title: SYSTEM_DOC.title,
+              similarity_score: 0.8,
+              top_chunks: [{ chunk_index: 0, text: SYSTEM_DOC.text, preview: SYSTEM_DOC.text }],
+            },
+          ],
+        });
+      }
+      return Promise.resolve({
+        results: (filters?.documentIds ?? ['doc-1']).map((id) => ({
+          document_id: id,
+          title: 'Beschlusspapier.pdf',
+          relevant_content: 'Der Radverkehr in Berlin wird bis 2030 ausgebaut.',
+          similarity_score: 0.82,
+        })),
+      });
+    },
+    getMultipleDocumentsFullText: (_userId, ids) => {
+      record('documentFullText', ids.join(','));
+      return Promise.resolve({
+        documents: ids.map((id) => ({
+          id,
+          fullText: 'Moderne Mobilität für Berlin. Der Radverkehr wird bis 2030 ausgebaut.',
+          chunkCount: 1,
+        })),
+      });
+    },
+    getSystemDocumentFullTextByUrl: (_collection, url) => {
+      record('systemFullText', url);
+      return Promise.resolve(
+        url === SYSTEM_DOC.sourceUrl
+          ? { success: true, fullText: SYSTEM_DOC.text, chunkCount: 1, title: SYSTEM_DOC.title }
+          : { success: false, fullText: '', chunkCount: 0, error: 'Document not found' }
+      );
+    },
+    getDocumentChunks: (_userId, id) =>
+      Promise.resolve(
+        id === SYSTEM_DOC.sourceUrl
+          ? {
+              success: true,
+              chunks: [{ index: 0, text: SYSTEM_DOC.text, tokens: 1 }],
+              chunkCount: 1,
+            }
+          : { success: false, chunks: [], chunkCount: 0, error: 'No chunks found' }
+      ),
+  };
+}
+
+/**
+ * The Qdrant scroll behind the reader-ref check (`resolveNotebookSources`):
+ * knows exactly `SYSTEM_DOC`, so a ref to it is authorized and any other URL
+ * is not.
+ */
+export function fakeScrollPage(
+  _collection: string,
+  filter: unknown
+): Promise<{ points: Array<{ payload: Record<string, unknown> }>; nextOffset: null }> {
+  const hit = JSON.stringify(filter).includes(JSON.stringify(SYSTEM_DOC.sourceUrl));
+  return Promise.resolve({
+    points: hit ? [{ payload: { source_url: SYSTEM_DOC.sourceUrl, title: SYSTEM_DOC.title } }] : [],
+    nextOffset: null,
+  });
+}

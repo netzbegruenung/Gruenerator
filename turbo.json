@@ -1,9 +1,14 @@
 {
   "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["tsconfig.base.json"],
   "tasks": {
     "build": {
       "dependsOn": ["^build"],
-      "outputs": ["dist/**", ".next/**", "build/**"]
+      "outputs": ["dist/**", "build/**"]
+    },
+    "@gruenerator/web#build:check": {
+      "dependsOn": ["^build"],
+      "outputs": []
     },
     "typecheck": {
       "dependsOn": ["^typecheck"],
@@ -14,6 +19,10 @@
     },
     "lint:fix": {},
     "test": {
+      "dependsOn": ["^build"],
+      "env": ["MIGRATIONS_TEST_DATABASE_URL"]
+    },
+    "test:native": {
       "dependsOn": ["^build"]
     },
     "dev": {

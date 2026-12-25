@@ -6,9 +6,15 @@ import {
   isMetaQuestionAbout,
   negatedOrMeta,
   hasExplicitSharepicWord,
+  asksForSharepic,
+  POST_NOUN_PATTERN,
   forbidsPersistentAction,
   forbidsNewResearch,
+  asksForChatDeliverable,
   ARTIFACT_NOUN_BY_KIND,
+  creationOrderPattern,
+  SHAREPIC_WORD_RE,
+  isCapabilityQuestion,
 } from './fastPathGuards.js';
 
 const SHAREPIC = /\b(share[\s-]?pics?|sharepics?)\b/i;
@@ -58,6 +64,67 @@ describe('isMetaQuestionAbout', () => {
   });
 });
 
+// Live 06.11.2026 (#5408): die Fähigkeitsfrage baute ein Karussell mit 4 Folien.
+const CAPABILITY_QUESTIONS = [
+  'Kann ich mit dem Grünerator eigentlich auch Sharepics erstellen?',
+  'Kann man hier Sharepics machen?',
+  'Können wir mit dem Grünerator auch Karussells erstellen?',
+  'Ist es möglich, mit dem Grünerator Sharepics zu erstellen?',
+  'Geht das überhaupt, Sharepics zu erstellen?',
+  'Kann der Grünerator auch Sharepics erstellen?',
+];
+// Höfliche Bestellungen: sie bleiben Aufträge.
+const POLITE_ORDERS = [
+  'Kannst du mir ein Sharepic zum Klimageld erstellen?',
+  'Kann ich ein Sharepic zum Klimageld haben?',
+  'Kann ich daraus auch ein Sharepic machen?',
+  'Kann ich auch ein Sharepic dazu bekommen?',
+  'Könntest du bitte ein Sharepic erstellen?',
+  // Review #5411: Partikel ohne Auftragswort, aber mit konkretem Thema.
+  'Kann ich auch ein Sharepic zum Klimageld erstellen?',
+  'Kann ich hier ein Sharepic zu Klimaschutz erstellen?',
+  'Kann man auch ein Karussell über die Verkehrswende machen?',
+];
+
+describe('isMetaQuestionAbout — Fähigkeitsfragen (#5408)', () => {
+  it.each(CAPABILITY_QUESTIONS)('%s ist eine Frage, kein Auftrag', (text) => {
+    expect(isMetaQuestionAbout(text, SHAREPIC_WORD_RE)).toBe(true);
+    expect(asksForSharepic(text)).toBe(false);
+  });
+  it.each(POLITE_ORDERS)('%s wird keine Meta-Frage', (text) => {
+    expect(isMetaQuestionAbout(text, SHAREPIC_WORD_RE)).toBe(false);
+  });
+  it('höfliche Bestellungen mit Erstell-Verb bleiben Bestellungen', () => {
+    for (const text of [
+      'Kannst du mir ein Sharepic zum Klimageld erstellen?',
+      'Kann ich daraus auch ein Sharepic machen?',
+      'Könntest du bitte ein Sharepic erstellen?',
+      'Kann ich auch ein Sharepic zum Klimageld erstellen?',
+      'Kann ich hier ein Sharepic zu Klimaschutz erstellen?',
+    ]) {
+      expect(asksForSharepic(text), text).toBe(true);
+    }
+  });
+  // CodeQL (#5411): die Themen-Erkennung lief über zwei \\s* hintereinander
+  // polynomiell — Nutzertext ist unkontrolliert.
+  it('bleibt linear bei langen Leerraum-Folgen', () => {
+    // Verb auf -n, viele Tabs, dann ein Zeichen, an dem das `$` scheitert:
+    // die alte Fassung brauchte bei 40.000 Tabs über eine Sekunde.
+    const text = `Kann ich auch Sharepics zu machen${'\t'.repeat(40_000)}x`;
+    const t0 = performance.now();
+    isCapabilityQuestion(text);
+    expect(performance.now() - t0).toBeLessThan(200);
+  });
+  it('gilt für jedes Artefakt, nicht nur das Sharepic', () => {
+    expect(
+      isMetaQuestionAbout(
+        'Kann ich mit dem Grünerator auch Präsentationen erstellen?',
+        ARTIFACT_NOUN_BY_KIND.presentation
+      )
+    ).toBe(true);
+  });
+});
+
 describe('negatedOrMeta', () => {
   it('combines both guards', () => {
     expect(negatedOrMeta('Was macht ein gutes Sharepic aus?', SHAREPIC)).toBe(true);
@@ -84,6 +151,9 @@ describe('hasExplicitSharepicWord', () => {
       'Mach mir einen Dreizeiler zum Radverkehr',
       'Info-Sharepic zur Kindergrundsicherung',
       'Zitat-Sharepic: Wir kämpfen für Klimaschutz',
+      // Zusammengesetzt, live 06.11.2026.
+      'pack es in ein Veranstaltungssharepic zum Thema Wolke',
+      'Ein Wahlkampfsharepic bitte',
     ]) {
       expect(hasExplicitSharepicWord(t), t).toBe(true);
     }
@@ -99,6 +169,7 @@ describe('hasExplicitSharepicWord', () => {
       'Mal mir ein Bild dazu',
       'Mach ein Poster',
       'Schreib einen Insta-Post zu Tempo 30',
+      'Wir fahren aufs Kinderkarussell',
     ]) {
       expect(hasExplicitSharepicWord(t), t).toBe(false);
     }
@@ -367,5 +438,265 @@ describe('eine vollständig zitierte Nachricht ist kein Zitat', () => {
     // sie ginge zulasten der echten Zitat-Erkennung, die einen kurzen Rahmen
     // haben darf (siehe der Fall darüber).
     expect(hasExplicitSharepicWord(`„${SHAREPIC_ASK}“ bitte`)).toBe(false);
+  });
+});
+
+describe('asksForChatDeliverable', () => {
+  // QA 08/2026: nach einer chat-erzeugten Tabelle klebte dieser Auftrag am
+  // Sticky-edit_sheet-Zweig ("aktualisiert" ist ein Modify-Verb) — SheetAI
+  // plante 7 Operationen, die zwei Stichpunkte erschienen nie.
+  const QA_ASK =
+    'Neue Information: Der Termin aus Quelle B wurde bestätigt. Erstelle eine aktualisierte Zusammenfassung in genau zwei Stichpunkten.';
+
+  it('erkennt den QA-Auftrag als Chat-Antwort, nicht als Tabellen-Edit', () => {
+    expect(asksForChatDeliverable(QA_ASK, ARTIFACT_NOUN_BY_KIND.sheet)).toBe(true);
+  });
+
+  it('klebt weiter am Artefakt, wenn die Familie benannt ist', () => {
+    expect(
+      asksForChatDeliverable(
+        'Erstelle eine Zusammenfassung als neue Zeile in der Tabelle.',
+        ARTIFACT_NOUN_BY_KIND.sheet
+      )
+    ).toBe(false);
+    expect(
+      asksForChatDeliverable(
+        'Schreib ein Fazit ans Ende des Dokuments.',
+        ARTIFACT_NOUN_BY_KIND.document
+      )
+    ).toBe(false);
+  });
+
+  it('matcht den Umlaut-Anlaut (Überblick) — \\b wäre hier tot', () => {
+    expect(asksForChatDeliverable('Gib mir einen kurzen Überblick.')).toBe(true);
+  });
+
+  it('feuert nicht auf echte Änderungsaufträge ohne Prosa-Deliverable', () => {
+    expect(asksForChatDeliverable('Ändere die dritte Zeile auf 2027.')).toBe(false);
+    expect(asksForChatDeliverable('Mach die erste Zeile fett.')).toBe(false);
+  });
+});
+
+// Beta-Audit 30.09.2026: das Wort allein machte aus Erwähnungen Sharepics.
+const SHAREPIC_ORDERS = [
+  'Erstelle ein Sharepic zur Wärmepumpe',
+  'mach daraus ein Sharepic',
+  'Sharepic zum Klimageld',
+  'ein Zitatbild mit Robert Habeck',
+  'Kannst du mir ein Sharepic zum Tempolimit machen?',
+  'Ich hätte gern ein Sharepic zu Solar',
+  'Dreizeiler zur Mietpreisbremse',
+];
+const SHAREPIC_MENTIONS = [
+  'Schreib eine Pressemitteilung. Dazu passt später ein Sharepic.',
+  "Ich brauche Infos zur Kampagne 'Grün wirkt' – Plakat, Sharepic, Flyer",
+  'Letzten Monat haben wir 12 Sharepics gemacht – ist das viel?',
+  'Was macht ein gutes Sharepic aus?',
+  'Post ohne Sharepic',
+];
+
+// 04.10.2026: „Instagram-Karussell mit 3 Folien" wurde zur Präsentation. Ein
+// Karussell ist im Grünerator ein Slide-Sharepic für Instagram; Präsentationen
+// heissen Präsentation, Foliensatz oder Vortrag.
+describe('Karussell gehört zum Sharepic-Wortschatz', () => {
+  it.each([
+    'Mach ein Instagram-Karussell mit 3 Folien: Mehr Kita-Plätze, damit Eltern Familie und Beruf vereinbaren können.',
+    'Erstell ein Insta-Karussell zum Klimageld',
+    'Mach mir ein Instagram Karussell zur Wärmepumpe',
+    'Bau ein Karussell für Instagram zu Tempo 30',
+    'Erstelle ein Carousel zur Mietpreisbremse',
+    'Mach ein Karussell zu mehr Kita-Plätzen',
+    'Mach einen Karussell-Post zur Verkehrswende',
+    'Karussell zum Klimageld',
+    'Insta-Karussell zum Klimaschutz',
+    'Instagram-Karussell zu Mieten',
+  ])('bestellt: %s', (text) => {
+    expect(asksForSharepic(text)).toBe(true);
+  });
+
+  it.each([
+    'Was ist ein Karussell-Post?',
+    'Mach einen Post ohne Karussell',
+    'Mach eine Präsentation mit 5 Folien zur Verkehrswende',
+    'Erstell einen Foliensatz für den Vortrag',
+    'Wir sind gestern Karussell gefahren – schreib einen Post dazu',
+  ])('kein Sharepic: %s', (text) => {
+    expect(asksForSharepic(text)).toBe(false);
+  });
+
+  it('„Karussell-Post" ist das Karussell selbst, kein Post-Nomen', () => {
+    expect(POST_NOUN_PATTERN.test('Mach einen Karussell-Post zur Verkehrswende')).toBe(false);
+    expect(POST_NOUN_PATTERN.test('Mach einen Carousel Post zur Verkehrswende')).toBe(false);
+    expect(POST_NOUN_PATTERN.test('Mach einen Post mit Karussell')).toBe(true);
+  });
+});
+
+// 15.10.2026: „wandle diese pm in einen sharepic slider um" unter einer
+// eingefügten PM kam als Textgliederung zurück. Umwandeln ist Erzeugen, und
+// „Slider" heissen die Karussells im Chat.
+describe('Umwandeln und Slider bestellen ein Sharepic', () => {
+  it.each([
+    'wandle diese pm in einen sharepic slider um',
+    'Verwandel die Pressemitteilung in ein Sharepic.',
+    'verwandle die PM in ein Karussell',
+    'Bitte die Rede in ein Sharepic umwandeln.',
+    'mach daraus einen Slider',
+    'Erstelle einen Slider zu unseren Kita-Forderungen.',
+  ])('bestellt: %s', (text) => {
+    expect(asksForSharepic(text)).toBe(true);
+  });
+
+  it.each([
+    // Nomen, kein Verb — als Aussagesatz, nicht nur als Frage.
+    'Die Umwandlung der PM in ein Sharepic hat gestern gut geklappt.',
+    'Die Verwandlung in ein Karussell war ihre Idee.',
+    // „Wandel" ist ein Nomen, kein Auftrag.
+    'Das Sharepic zum sozialen Wandel gefällt mir sehr.',
+    'Was ist ein Slider?',
+    'Mach den Post ohne Slider.',
+  ])('kein Auftrag: %s', (text) => {
+    expect(asksForSharepic(text)).toBe(false);
+  });
+
+  it('„Slider" ist Sharepic-Wortschatz', () => {
+    expect(hasExplicitSharepicWord('Der Slider zur Kreisumlage ist fertig.')).toBe(true);
+  });
+});
+
+// 06.10.2026: „Mach eine Infografik zu …" fiel in den agentischen Loop. Der
+// Sharepic-Creator setzt Zahlen als Diagramm — das ist die Infografik.
+describe('Infografik gehört zum Sharepic-Wortschatz', () => {
+  it.each([
+    'Mach eine Infografik zur Kindergrundsicherung',
+    'Erstelle eine Infografik: 38 % mehr Miete in Graz seit 2015',
+    'Bau mir eine Infografik zum Frauenanteil im Bundestag, 1983 vs. heute',
+    'Infografik zu den CO2-Emissionen nach Sektoren',
+    'Ich brauche eine Infografik zum Klimageld',
+    'Mach einen Infografik-Post zur Verkehrswende',
+    'Mach eine Infographic zu den Mieten',
+  ])('bestellt: %s', (text) => {
+    expect(asksForSharepic(text)).toBe(true);
+  });
+
+  it.each([
+    'Was ist eine gute Infografik?',
+    'Mach den Post ohne Infografik',
+    'Die Infografik im Bericht zeigt einen Anstieg – fass ihn zusammen',
+  ])('kein Sharepic: %s', (text) => {
+    expect(asksForSharepic(text)).toBe(false);
+  });
+
+  it('„Infografik-Post" ist die Infografik selbst, kein Post-Nomen', () => {
+    expect(POST_NOUN_PATTERN.test('Mach einen Infografik-Post zur Verkehrswende')).toBe(false);
+    expect(POST_NOUN_PATTERN.test('Schreib einen Post mit Infografik')).toBe(true);
+  });
+});
+
+// #4118: das blosse Nomen als eigener Satz gehört zur Frage dahinter.
+describe('blosses Sharepic-Nomen vor einer Meta-Frage', () => {
+  it.each([
+    'Sharepic? Was ist das?',
+    'Karussell? Was ist das?',
+    'Instagram-Karussell? Was ist das?',
+    'Sharepic. Wie funktioniert das?',
+    'Ein Karussell? Was bringt das?',
+    'Sharepic... was ist das?',
+    'Karussell?! Wieso?',
+  ])('kein Sharepic: %s', (text) => {
+    expect(hasExplicitSharepicWord(text)).toBe(false);
+    expect(asksForSharepic(text)).toBe(false);
+  });
+
+  it.each([
+    'Sharepic? Mach eins zur Kita-Offensive.',
+    'Sharepic!! Mach eins zur Kita-Offensive.',
+    'Was ist unsere Position zur Mietpreisbremse? Mach ein Sharepic draus',
+    'Sharepic zur Verkehrswende',
+    'Insta-Karussell zum Klimaschutz',
+  ])('bestellt: %s', (text) => {
+    expect(hasExplicitSharepicWord(text)).toBe(true);
+    expect(asksForSharepic(text)).toBe(true);
+  });
+});
+
+describe('asksForSharepic', () => {
+  it('reads a lead-in before a colon as a topic switch, not a question (live 08.11.2026)', () => {
+    expect(
+      asksForSharepic('Was anderes: Erstelle ein Sharepic "Mehr Geld für sichere Radwege"')
+    ).toBe(true);
+    expect(asksForSharepic('Was ist ein Sharepic: erklär mir das')).toBe(false);
+    expect(
+      hasExplicitSharepicWord('Was anderes: Erstelle ein Sharepic "Mehr Geld für sichere Radwege"')
+    ).toBe(true);
+    // The question after the lead-in still guards the noun (PR review #5469).
+    expect(
+      hasExplicitSharepicWord('Kurz vorab: Was macht eigentlich ein gutes Sharepic aus?')
+    ).toBe(false);
+    expect(hasExplicitSharepicWord('Was ist ein Sharepic: erklär mir das')).toBe(false);
+  });
+
+  it.each(SHAREPIC_ORDERS)('bestellt: %s', (text) => {
+    expect(asksForSharepic(text)).toBe(true);
+  });
+
+  it.each(SHAREPIC_MENTIONS)('erwähnt nur: %s', (text) => {
+    expect(asksForSharepic(text)).toBe(false);
+  });
+});
+
+// #3941: die Lücke zwischen Verb und Nomen bleibt im Hauptsatz desselben Satzes.
+describe('creationOrderPattern — Satz- und Nebensatzgrenze', () => {
+  const chart = creationOrderPattern('chart|diagramm');
+
+  it.each([
+    'Erstelle eine Rede, die das Chart von gestern erwähnt',
+    'Mach eine Zusammenfassung, weil das Diagramm fehlt',
+    'Mach eine Zusammenfassung. Das Chart hat Anna',
+    'Das Chart ist fertig. Kannst du jetzt eine Rede erstellen',
+  ])('keine Bestellung: %s', (text) => {
+    expect(chart.test(text)).toBe(false);
+  });
+
+  it.each([
+    'Erstelle ein Chart, das die Emissionen seit 1990 zeigt',
+    'Erstelle bitte, falls es geht ein Chart',
+    'das Chart bitte erstellen',
+  ])('bleibt Bestellung: %s', (text) => {
+    expect(chart.test(text)).toBe(true);
+  });
+
+  // Claude-Review #3940: zwischen Artikel und Nomen stand nur EIN Wort.
+  it('zwei Adjektive hinter der Zweck-Präposition', () => {
+    const deck = creationOrderPattern('pr[äa]sentation');
+    expect(deck.test('Mach Stichpunkte für die geplante morgige Präsentation')).toBe(false);
+    expect(deck.test('Erstell Notizen für die nächste wichtige Präsentation')).toBe(false);
+    // Das Zweck-Nomen selbst ist kein Adjektiv — das Bestellte bleibt bestellt.
+    expect(
+      creationOrderPattern('sharepics?').test('Erstelle für die Kampagne neue Sharepics')
+    ).toBe(true);
+    expect(deck.test('mach aus der Tabelle eine Präsentation')).toBe(true);
+  });
+
+  it('Genitiv-Kette hinter der Zweck-Präposition', () => {
+    const site = creationOrderPattern('website');
+    expect(site.test('Mach mir Vorschläge für den Aufbau unserer Website')).toBe(false);
+    expect(site.test('mach mir eine Website für unseren Ortsverband')).toBe(true);
+  });
+});
+
+// Live 11.10.2026: „Prüf das Sharepic bitte" baute ein neues neben das geprüfte.
+describe('asksForSharepic — „bitte" am vorhandenen Sharepic', () => {
+  it('liest den bestimmten Artikel als das vorhandene Sharepic', () => {
+    expect(asksForSharepic('Prüf das Sharepic bitte')).toBe(false);
+    expect(asksForSharepic('Prüf bitte, ob das Sharepic gut lesbar ist und behebe Fehler')).toBe(
+      false
+    );
+    expect(asksForSharepic('Gib mir das Sharepic als PNG')).toBe(false);
+  });
+
+  it('bestellt weiterhin mit unbestimmtem Artikel oder Erstell-Verb', () => {
+    expect(asksForSharepic('Ein Sharepic bitte')).toBe(true);
+    expect(asksForSharepic('Bitte ein Sharepic zum Klimageld')).toBe(true);
+    expect(asksForSharepic('Erstelle das Sharepic für morgen')).toBe(true);
   });
 });

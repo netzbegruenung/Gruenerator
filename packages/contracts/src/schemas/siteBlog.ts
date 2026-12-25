@@ -1,0 +1,400 @@
+// SPDX-License-Identifier: AGPL-3.0-only
+
+/**
+ * Blog of a Website: articles ("Artikel") with categories and tags ("Kategorien", "Schlagwörter").
+ *
+ * Articles live in Postgres (`site_posts`, `site_terms`, `site_post_terms`), not in the site's
+ * Y.Doc: the working copy sits in columns, the public state is frozen in `published` when the
+ * article is published, as the site row keeps `published_snapshot`. Every change carries the
+ * `rev` of the last read; a stale one is refused with `SITE_POST_CHANGED_CODE`, so neither an open
+ * editor tab nor the chat silently overwrites the other.
+ *
+ * Status, term kinds and the article node set are F0 once merged (rows, published jsonb).
+ */
+import { z } from 'zod';
+
+import { slugifyName } from '../slug.js';
+
+import { RICH_TEXT_NODE_TYPES, type RichTextMark, richTextMarkSchema } from './richtext.js';
+import { isSiteImage, siteImageFocusSchema } from './sites.js';
+
+export const SITE_POSTS_MAX = 500;
+export const SITE_POST_TITLE_MAX = 140;
+export const SITE_POST_SLUG_MAX = 80;
+export const SITE_POST_EXCERPT_MAX = 300;
+export const SITE_POST_BODY_MAX = 40_000;
+export const SITE_POST_AUTHOR_MAX = 80;
+export const SITE_POST_META_DESCRIPTION_MAX = 160;
+export const SITE_POST_IMAGE_ALT_MAX = 200;
+export const SITE_POST_IMAGE_CAPTION_MAX = 300;
+export const SITE_POST_IMAGE_CREDIT_MAX = 120;
+export const SITE_POST_QUOTE_CITE_MAX = 160;
+export const SITE_POST_CATEGORIES_MAX = 5;
+export const SITE_POST_TAGS_MAX = 15;
+export const SITE_TERM_NAME_MAX = 40;
+/** Articles on one page of the overview and of an archive. */
+export const SITE_BLOG_PAGE_SIZE = 10;
+/** Entries of the RSS feed. */
+export const SITE_BLOG_FEED_SIZE = 20;
+
+export const SITE_POST_CHANGED_CODE = 'SITE_POST_CHANGED';
+export const SITE_POST_CHANGED_MESSAGE =
+  'Der Artikel wurde inzwischen woanders geändert. Lade ihn neu und versuche es noch einmal.';
+
+export const sitePostStatusSchema = z.enum(['draft', 'published']);
+export type SitePostStatus = z.infer<typeof sitePostStatusSchema>;
+
+export const siteTermKindSchema = z.enum(['category', 'tag']);
+export type SiteTermKind = z.infer<typeof siteTermKindSchema>;
+
+// ── Article text ────────────────────────────────────────────────────────────
+
+/**
+ * The site's closed rich-text set plus the article's own blocks: a quote (`cite`: who said it),
+ * an info box, a divider and a picture (`alt`, `caption`, `credit`, `wide`). A picture takes only
+ * an image a site may show (`isSiteImage`: own media library or stock), never an outside URL.
+ */
+export const ARTICLE_NODE_TYPES = [
+  ...RICH_TEXT_NODE_TYPES,
+  'blockquote',
+  'image',
+  'infoBox',
+  'horizontalRule',
+] as const;
+export type ArticleNodeType = (typeof ARTICLE_NODE_TYPES)[number];
+
+export interface ArticleNode {
+  type: ArticleNodeType;
+  attrs?: Record<string, unknown> | undefined;
+  marks?: RichTextMark[] | undefined;
+  text?: string | undefined;
+  content?: ArticleNode[] | undefined;
+}
+
+export interface ArticleDoc {
+  type: 'doc';
+  content?: ArticleNode[] | undefined;
+}
+
+/** An optional text attribute: absent, null or a string of at most `max` characters. */
+function optionalText(value: unknown, max: number, label: string, ctx: z.RefinementCtx): void {
+  if (value === undefined || value === null) return;
+  if (typeof value !== 'string' || value.length > max) {
+    ctx.addIssue({ code: 'custom', message: `${label} zu lang (höchstens ${max} Zeichen)` });
+  }
+}
+
+export const articleNodeSchema: z.ZodType<ArticleNode> = z.lazy(() =>
+  z
+    .object({
+      type: z.enum(ARTICLE_NODE_TYPES),
+      attrs: z.record(z.string(), z.unknown()).optional(),
+      marks: z.array(richTextMarkSchema).optional(),
+      text: z.string().optional(),
+      content: z.array(articleNodeSchema).optional(),
+    })
+    .superRefine((node, ctx) => {
+      if (node.type === 'heading') {
+        const level = node.attrs?.['level'];
+        if (level !== 2 && level !== 3) {
+          ctx.addIssue({ code: 'custom', message: 'heading level must be 2 or 3' });
+        }
+      }
+      if (node.type === 'image') {
+        const src = node.attrs?.['src'];
+        const alt = node.attrs?.['alt'] ?? '';
+        if (typeof src !== 'string' || src === '' || !isSiteImage(src)) {
+          ctx.addIssue({
+            code: 'custom',
+            message: 'Bilder nur aus der Mediathek, als Stockbild oder von Unsplash',
+          });
+        }
+        if (typeof alt !== 'string' || alt.length > SITE_POST_IMAGE_ALT_MAX) {
+          ctx.addIssue({ code: 'custom', message: 'Bildbeschreibung zu lang' });
+        }
+        optionalText(node.attrs?.['caption'], SITE_POST_IMAGE_CAPTION_MAX, 'Bildunterschrift', ctx);
+        optionalText(node.attrs?.['credit'], SITE_POST_IMAGE_CREDIT_MAX, 'Bildnachweis', ctx);
+        const wide = node.attrs?.['wide'];
+        if (wide !== undefined && typeof wide !== 'boolean') {
+          ctx.addIssue({ code: 'custom', message: 'Bildbreite ungültig' });
+        }
+      }
+      if (node.type === 'blockquote') {
+        optionalText(node.attrs?.['cite'], SITE_POST_QUOTE_CITE_MAX, 'Quelle des Zitats', ctx);
+      }
+    })
+);
+
+/** Plain-text length, as `getRichTextLength` counts it (a picture counts as nothing). */
+export function getArticleTextLength(doc: ArticleDoc): number {
+  const parts: string[] = [];
+  const collect = (nodes: readonly ArticleNode[]) => {
+    for (const node of nodes) {
+      if (node.type === 'text') {
+        if (parts.length === 0) parts.push('');
+        parts[parts.length - 1] += node.text ?? '';
+      } else if (node.type === 'paragraph' || node.type === 'heading') {
+        parts.push('');
+        if (node.content) collect(node.content);
+      } else if (node.content) {
+        collect(node.content);
+      }
+    }
+  };
+  collect(doc.content ?? []);
+  return parts.join(' ').length;
+}
+
+export const articleDocSchema: z.ZodType<ArticleDoc> = z
+  .object({
+    type: z.literal('doc'),
+    content: z.array(articleNodeSchema).optional(),
+  })
+  .superRefine((doc, ctx) => {
+    const length = getArticleTextLength(doc);
+    if (length > SITE_POST_BODY_MAX) {
+      ctx.addIssue({
+        code: 'custom',
+        message: `Der Text ist zu lang (${length} von höchstens ${SITE_POST_BODY_MAX} Zeichen)`,
+      });
+    }
+  });
+
+export function emptyArticleDoc(): ArticleDoc {
+  return { type: 'doc', content: [{ type: 'paragraph' }] };
+}
+
+export const isArticleDocEmpty = (doc: ArticleDoc | null | undefined): boolean =>
+  !doc || (getArticleTextLength(doc) === 0 && !articleImages(doc).length);
+
+/** Every picture of the text, in order. */
+export function articleImages(doc: ArticleDoc): { src: string; alt: string }[] {
+  const out: { src: string; alt: string }[] = [];
+  const walk = (nodes: readonly ArticleNode[]) => {
+    for (const node of nodes) {
+      if (node.type === 'image' && typeof node.attrs?.['src'] === 'string') {
+        const alt = node.attrs['alt'];
+        out.push({ src: node.attrs['src'], alt: typeof alt === 'string' ? alt : '' });
+      }
+      if (node.content) walk(node.content);
+    }
+  };
+  walk(doc.content ?? []);
+  return out;
+}
+
+/**
+ * A picture's credit and width have no Markdown form (`articleDocToMarkdown`). A writer that
+ * reads the text as Markdown and writes it back keeps them from the stored picture with the
+ * same source; a new picture starts without.
+ */
+export function keepPictureDetails(next: ArticleDoc, stored: ArticleDoc | null): ArticleDoc {
+  const details = new Map<string, Record<string, unknown>>();
+  const collect = (nodes: readonly ArticleNode[]) => {
+    for (const node of nodes) {
+      const src = node.attrs?.['src'];
+      if (node.type === 'image' && typeof src === 'string' && !details.has(src)) {
+        details.set(src, {
+          credit: node.attrs?.['credit'] ?? '',
+          wide: node.attrs?.['wide'] ?? false,
+        });
+      }
+      if (node.content) collect(node.content);
+    }
+  };
+  collect(stored?.content ?? []);
+  if (!details.size) return next;
+  const apply = (nodes: readonly ArticleNode[]): ArticleNode[] =>
+    nodes.map((node) => {
+      const src = node.attrs?.['src'];
+      const kept = node.type === 'image' && typeof src === 'string' ? details.get(src) : undefined;
+      if (kept) return { ...node, attrs: { ...kept, ...node.attrs } };
+      return node.content ? { ...node, content: apply(node.content) } : node;
+    });
+  return { ...next, content: apply(next.content ?? []) };
+}
+
+// ── Addresses ───────────────────────────────────────────────────────────────
+
+const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+/** Words an article address may not be: they are archive paths under `/blog`. */
+export const RESERVED_POST_SLUGS: readonly string[] = ['kategorie', 'schlagwort', 'feed.xml'];
+
+/** Why `slug` cannot be an article address; null when it can. Uniqueness is checked by the DB. */
+export function sitePostSlugProblem(slug: string): string | null {
+  if (slug === '') return 'Die Adresse fehlt';
+  if (slug.length > SITE_POST_SLUG_MAX || !SLUG_PATTERN.test(slug)) {
+    return 'Die Adresse darf nur Kleinbuchstaben, Ziffern und Bindestriche enthalten';
+  }
+  if (RESERVED_POST_SLUGS.includes(slug)) return 'Diese Adresse ist für das Blog reserviert';
+  return null;
+}
+
+// ── Terms ───────────────────────────────────────────────────────────────────
+
+export const siteTermSchema = z.object({
+  id: z.string(),
+  kind: siteTermKindSchema,
+  slug: z.string(),
+  name: z.string(),
+  /** Articles of the site that carry the term, drafts included. */
+  postCount: z.number().int(),
+});
+export type SiteTerm = z.infer<typeof siteTermSchema>;
+
+/** A term as an article shows it. */
+export const siteTermRefSchema = z.object({ slug: z.string(), name: z.string() });
+export type SiteTermRef = z.infer<typeof siteTermRefSchema>;
+
+const termName = z
+  .string()
+  .trim()
+  .min(1, 'Der Name fehlt')
+  .max(SITE_TERM_NAME_MAX, `Höchstens ${SITE_TERM_NAME_MAX} Zeichen`)
+  .refine((name) => slugifyName(name, '') !== '', 'Der Name braucht Buchstaben oder Ziffern');
+
+export const createSiteTermBodySchema = z.object({ kind: siteTermKindSchema, name: termName });
+export const updateSiteTermBodySchema = z.object({ name: termName });
+export const siteTermListResponseSchema = z.object({ terms: z.array(siteTermSchema) });
+
+// ── Articles ────────────────────────────────────────────────────────────────
+
+const postImage = z
+  .string()
+  .max(2000)
+  .refine(
+    (value) => isSiteImage(value),
+    'Bilder nur aus der Mediathek, als Stockbild oder von Unsplash'
+  );
+
+/** The working copy of an article, as the editor and the tools read it. */
+export const sitePostSchema = z.object({
+  id: z.string(),
+  siteId: z.string(),
+  rev: z.number().int(),
+  status: sitePostStatusSchema,
+  slug: z.string(),
+  title: z.string(),
+  excerpt: z.string(),
+  body: articleDocSchema,
+  coverImage: z.string(),
+  coverImageFocus: siteImageFocusSchema.nullable(),
+  authorName: z.string(),
+  metaDescription: z.string(),
+  categories: z.array(siteTermRefSchema),
+  tags: z.array(siteTermRefSchema),
+  publishedAt: z.string().nullable(),
+  createdAt: z.string(),
+  updatedAt: z.string(),
+  /** Published, and the working copy differs from what is online. */
+  hasUnpublishedChanges: z.boolean(),
+});
+export type SitePost = z.infer<typeof sitePostSchema>;
+
+export const sitePostListItemSchema = sitePostSchema.pick({
+  id: true,
+  rev: true,
+  status: true,
+  slug: true,
+  title: true,
+  excerpt: true,
+  coverImage: true,
+  categories: true,
+  tags: true,
+  publishedAt: true,
+  updatedAt: true,
+  hasUnpublishedChanges: true,
+});
+export type SitePostListItem = z.infer<typeof sitePostListItemSchema>;
+
+export const sitePostListQuerySchema = z.object({
+  status: sitePostStatusSchema.optional(),
+  q: z.string().max(100).optional(),
+  /** Slug of a category or tag. */
+  term: z.string().max(SITE_POST_SLUG_MAX).optional(),
+});
+
+export const sitePostListResponseSchema = z.object({
+  posts: z.array(sitePostListItemSchema),
+  /** Whether the Website is online: a published article shows only then. */
+  siteIsPublished: z.boolean(),
+});
+
+const termNames = (max: number) => z.array(termName).max(max);
+
+/** Fields an article write may set; absent ones stay as they are. */
+export const sitePostFieldsSchema = z.object({
+  title: z.string().max(SITE_POST_TITLE_MAX),
+  slug: z.string().max(SITE_POST_SLUG_MAX),
+  excerpt: z.string().max(SITE_POST_EXCERPT_MAX),
+  body: articleDocSchema,
+  coverImage: postImage,
+  coverImageFocus: siteImageFocusSchema.nullable(),
+  authorName: z.string().max(SITE_POST_AUTHOR_MAX),
+  metaDescription: z.string().max(SITE_POST_META_DESCRIPTION_MAX),
+  /** Names; a name the site does not have yet becomes a new term. */
+  categories: termNames(SITE_POST_CATEGORIES_MAX),
+  tags: termNames(SITE_POST_TAGS_MAX),
+});
+export type SitePostFields = z.infer<typeof sitePostFieldsSchema>;
+
+export const createSitePostBodySchema = sitePostFieldsSchema.partial();
+export type CreateSitePostBody = z.infer<typeof createSitePostBodySchema>;
+
+export const updateSitePostBodySchema = sitePostFieldsSchema
+  .partial()
+  .extend({ rev: z.number().int() });
+export type UpdateSitePostBody = z.infer<typeof updateSitePostBodySchema>;
+
+export const publishSitePostBodySchema = z.object({
+  /** `publish` puts the working copy online (again); `unpublish` takes the article offline. */
+  action: z.enum(['publish', 'unpublish']),
+  rev: z.number().int(),
+});
+export type PublishSitePostBody = z.infer<typeof publishSitePostBodySchema>;
+
+export const sitePostResponseSchema = z.object({ post: sitePostSchema });
+
+export const siteBlogErrorSchema = z.object({
+  error: z.string(),
+  code: z.string().optional(),
+  /** Field problems of a refused publish. */
+  issues: z.array(z.object({ field: z.string(), message: z.string() })).optional(),
+});
+
+// ── Public state ────────────────────────────────────────────────────────────
+
+/** What `site_posts.published` holds: the article as it went online. */
+export const publishedSitePostSchema = z.object({
+  title: z.string().min(1).max(SITE_POST_TITLE_MAX),
+  excerpt: z.string().max(SITE_POST_EXCERPT_MAX),
+  body: articleDocSchema,
+  coverImage: postImage,
+  coverImageFocus: siteImageFocusSchema.nullable(),
+  authorName: z.string().max(SITE_POST_AUTHOR_MAX),
+  metaDescription: z.string().max(SITE_POST_META_DESCRIPTION_MAX),
+});
+export type PublishedSitePost = z.infer<typeof publishedSitePostSchema>;
+
+/** An article as a public page renders it: the frozen state plus address, date and terms. */
+export interface PublicSitePost extends PublishedSitePost {
+  slug: string;
+  publishedAt: string;
+  updatedAt: string;
+  categories: SiteTermRef[];
+  tags: SiteTermRef[];
+}
+
+/** Problems that keep the working copy from going online, by field. */
+export function sitePostPublishProblems(post: {
+  title: string;
+  slug: string;
+  body: ArticleDoc;
+}): { field: string; message: string }[] {
+  const issues: { field: string; message: string }[] = [];
+  if (post.title.trim() === '') issues.push({ field: 'title', message: 'Der Titel fehlt' });
+  const slug = sitePostSlugProblem(post.slug);
+  if (slug) issues.push({ field: 'slug', message: slug });
+  if (isArticleDocEmpty(post.body)) issues.push({ field: 'body', message: 'Der Text fehlt' });
+  return issues;
+}

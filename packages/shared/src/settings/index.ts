@@ -5,7 +5,7 @@ export {
   type SettingsCatalogEntry,
   type SettingsPlatform,
   type SettingsTab,
-} from './catalog';
+} from './catalog.js';
 export {
   CHAT_BACKGROUND_FAMILIES,
   CHAT_BACKGROUND_PRESETS,
@@ -16,4 +16,22 @@ export {
   type ChatBackgroundFamily,
   type ChatBackgroundPlatform,
   type ChatBackgroundPreset,
-} from './chatBackgrounds';
+} from './chatBackgrounds.js';
+export {
+  DEFAULT_TTS_VOICE_ID,
+  TTS_VOICES,
+  TTS_VOICE_AGE_LABEL,
+  TTS_VOICE_SAMPLE_TEXT,
+  ttsVoiceLabel,
+  ttsVoiceSampleUrl,
+  type TtsVoice,
+  type TtsVoiceAge,
+  type TtsVoiceReading,
+} from './ttsVoices.js';
+export { NOTIFICATION_LEVEL_OPTIONS, type NotificationLevelOption } from './notificationLevels.js';
+export {
+  FRIEND_WEEKDAYS,
+  friendStatus,
+  friendWeekdaysLabel,
+  toggleFriendWeekday,
+} from './friendSettingsText.js';

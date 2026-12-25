@@ -1,17 +1,19 @@
-import { type RichTextDoc } from '@gruenerator/contracts';
+import { isSafeLinkHref } from '@gruenerator/contracts';
 import { siteRichTextExtensions } from '@gruenerator/contracts/sites-richtext';
 import { cn } from '@gruenerator/shared/utils';
+import { Collaboration } from '@tiptap/extension-collaboration';
 import { ListKeymap } from '@tiptap/extension-list';
-import { CharacterCount, Placeholder, UndoRedo } from '@tiptap/extensions';
+import { CharacterCount, Placeholder } from '@tiptap/extensions';
 import { EditorContent, useEditor, useEditorState, type Editor } from '@tiptap/react';
-import { FiBold, FiItalic, FiList, FiUnderline } from 'react-icons/fi';
+import { FiBold, FiItalic, FiLink, FiList, FiUnderline } from 'react-icons/fi';
 import { MdFormatListNumbered } from 'react-icons/md';
+
+import type * as Y from 'yjs';
 
 import '../../../styles/components/rich-text-editor.css';
 
 export interface RichTextEditorProps {
-  value: RichTextDoc;
-  onChange: (doc: RichTextDoc) => void;
+  fragment: Y.XmlFragment;
   onFocus?: () => void;
   onBlur?: () => void;
   placeholder?: string;
@@ -29,7 +31,7 @@ interface ToolbarButtonProps {
   children: React.ReactNode;
 }
 
-function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProps) {
+export function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProps) {
   return (
     <button
       type="button"
@@ -49,20 +51,57 @@ function ToolbarButton({ onClick, isActive, label, children }: ToolbarButtonProp
   );
 }
 
-function Toolbar({ editor }: { editor: Editor }) {
+/** Asks for a target and sets or removes the link on the selection; unsafe targets are refused. */
+function editLink(editor: Editor) {
+  const current = (editor.getAttributes('link')['href'] as string | undefined) ?? '';
+  const input = window.prompt(
+    'Adresse des Links (leer lassen, um den Link zu entfernen)',
+    current || 'https://'
+  );
+  if (input === null) return;
+  const value = input.trim();
+  if (!value) {
+    editor.chain().focus().extendMarkRange('link').unsetLink().run();
+    return;
+  }
+  const href = /^[a-z][a-z\d+.-]*:/i.test(value) ? value : `https://${value}`;
+  if (!isSafeLinkHref(href)) {
+    window.alert(
+      'Dieser Link ist nicht erlaubt. Bitte eine Adresse mit https://, mailto: oder tel: eingeben.'
+    );
+    return;
+  }
+  editor.chain().focus().extendMarkRange('link').setLink({ href }).run();
+}
+
+/**
+ * The formatting bar of site rich text. `leading` and `trailing` add buttons of a richer node
+ * set (headings, quote, picture in blog articles) around the shared ones.
+ */
+export function RichTextToolbar({
+  editor,
+  leading,
+  trailing,
+}: {
+  editor: Editor;
+  leading?: React.ReactNode;
+  trailing?: React.ReactNode;
+}) {
   const state = useEditorState({
     editor,
     selector: ({ editor: e }) => ({
       bold: e.isActive('bold'),
       italic: e.isActive('italic'),
       underline: e.isActive('underline'),
+      link: e.isActive('link'),
       bulletList: e.isActive('bulletList'),
       orderedList: e.isActive('orderedList'),
     }),
   });
 
   return (
-    <div className="flex items-center gap-0.5 py-1 px-1.5 border-b border-grey-200 dark:border-grey-700">
+    <div className="flex flex-wrap items-center gap-0.5 py-1 px-1.5 border-b border-grey-200 dark:border-grey-700">
+      {leading}
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleBold().run()}
         isActive={state.bold}
@@ -84,6 +123,9 @@ function Toolbar({ editor }: { editor: Editor }) {
       >
         <FiUnderline />
       </ToolbarButton>
+      <ToolbarButton onClick={() => editLink(editor)} isActive={state.link} label="Link">
+        <FiLink />
+      </ToolbarButton>
       <ToolbarButton
         onClick={() => editor.chain().focus().toggleBulletList().run()}
         isActive={state.bulletList}
@@ -98,14 +140,18 @@ function Toolbar({ editor }: { editor: Editor }) {
       >
         <MdFormatListNumbered />
       </ToolbarButton>
+      {trailing}
     </div>
   );
 }
 
-function CharCounter({ editor, maxLength }: { editor: Editor; maxLength: number }) {
+export function CharCounter({ editor, maxLength }: { editor: Editor; maxLength: number }) {
   const characters = useEditorState({
     editor,
-    selector: ({ editor: e }) => e.storage.characterCount.characters() as number,
+    // The selector can run against an instance useEditor already destroyed (StrictMode rebuild),
+    // whose extension storage is gone; reading it unguarded took the whole editor down.
+    selector: ({ editor: e }) =>
+      (e.storage.characterCount as { characters(): number } | undefined)?.characters() ?? 0,
   });
 
   return (
@@ -122,12 +168,11 @@ function CharCounter({ editor, maxLength }: { editor: Editor; maxLength: number 
 }
 
 /**
- * Semi-controlled: `value` initializes the document on mount; later external
- * changes are ignored. Reset by remounting (SiteEditor is keyed by site.id).
+ * Bound to a Y.XmlFragment of the site draft through the Collaboration extension: remote edits
+ * and the shared undo history come from Yjs, so there is no `UndoRedo` here.
  */
 export default function RichTextEditor({
-  value,
-  onChange,
+  fragment,
   onFocus,
   onBlur,
   placeholder,
@@ -135,26 +180,28 @@ export default function RichTextEditor({
   minHeight,
   id,
 }: RichTextEditorProps) {
-  const editor = useEditor({
-    extensions: [
-      ...siteRichTextExtensions,
-      ListKeymap,
-      UndoRedo,
-      Placeholder.configure({ placeholder: placeholder ?? '' }),
-      CharacterCount.configure({ limit: maxLength }),
-    ],
-    content: value,
-    editorProps: id ? { attributes: { id } } : undefined,
-    onUpdate: ({ editor: e }) => onChange(e.getJSON() as RichTextDoc),
-    onFocus: () => onFocus?.(),
-    onBlur: () => onBlur?.(),
-  });
+  const editor = useEditor(
+    {
+      extensions: [
+        ...siteRichTextExtensions,
+        ListKeymap,
+        Placeholder.configure({ placeholder: placeholder ?? '' }),
+        CharacterCount.configure({ limit: maxLength }),
+        Collaboration.configure({ fragment }),
+      ],
+      editorProps: { attributes: id ? { id } : {} },
+      immediatelyRender: true,
+      onFocus: () => onFocus?.(),
+      onBlur: () => onBlur?.(),
+    },
+    [fragment]
+  );
 
   if (!editor) return null;
 
   return (
     <div className="rich-text-editor border border-grey-300 dark:border-grey-700 rounded-md bg-background-pure overflow-hidden transition-colors focus-within:border-primary-500 focus-within:ring-[3px] focus-within:ring-primary-500/15">
-      <Toolbar editor={editor} />
+      <RichTextToolbar editor={editor} />
       <EditorContent
         editor={editor}
         style={{ '--rte-min-height': minHeight ?? '120px' } as React.CSSProperties}

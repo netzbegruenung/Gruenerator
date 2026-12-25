@@ -12,10 +12,19 @@
  */
 
 import { userAgentsSharingContract } from '@gruenerator/contracts';
+import { shareLinkKey } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import {
+  addGroupShare,
+  GroupShareForbiddenError,
+  removeGroupShare,
+} from '../../services/groups/groupShareWriter.js';
+import { extractLocaleFromRequest } from '../../services/localization/index.js';
+import {
+  getAccessibleUserAgentById,
+  getAccessibleUserAgentBySlugSuffix,
   getAgentSharing,
   listPublicUserAgents,
   updateAgentSharing,
@@ -35,26 +44,38 @@ interface GroupShareJoinRow {
   [key: string]: unknown;
 }
 
-interface IdRow {
-  id: string;
-  [key: string]: unknown;
-}
-
-interface MembershipRow {
-  user_id: string;
-  [key: string]: unknown;
-}
-
 const s = initServer();
 
 export const userAgentsSharingContractRouter = s.router(userAgentsSharingContract, {
   listPublic: async (args) => {
     try {
       const user = getAuthedUser(args.req);
-      const agents = await listPublicUserAgents(user.locale ?? 'de-DE');
+      const agents = await listPublicUserAgents(
+        user.id,
+        user.locale ?? extractLocaleFromRequest(args.req)
+      );
       return { status: 200 as const, body: { success: true, agents } };
     } catch (error) {
       log.error('[userAgentsSharingContract.listPublic] Error:', error);
+      return { status: 500 as const, body: { error: 'Internal server error' } };
+    }
+  },
+
+  resolveLink: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const key = shareLinkKey(args.params.slug);
+      const agent = !key
+        ? undefined
+        : 'id' in key
+          ? await getAccessibleUserAgentById(key.id, userId)
+          : await getAccessibleUserAgentBySlugSuffix(key.slugSuffix, userId);
+      if (!agent) return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
+      // The prompt is the owner's (#3781) — the owner reads it from their own list.
+      const { systemRole: _systemRole, ...usable } = agent;
+      return { status: 200 as const, body: { success: true as const, agent: usable } };
+    } catch (error) {
+      log.error('[userAgentsSharingContract.resolveLink] Error:', error);
       return { status: 500 as const, body: { error: 'Internal server error' } };
     }
   },
@@ -64,7 +85,7 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
       const userId = getAuthedUser(args.req).id;
       const sharing = await getAgentSharing(userId, args.params.identifier);
       if (!sharing) {
-        return { status: 404 as const, body: { error: 'Agent*in nicht gefunden' } };
+        return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
       }
       return {
         status: 200 as const,
@@ -86,7 +107,7 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
       const userId = getAuthedUser(args.req).id;
       const sharing = await getAgentSharing(userId, args.params.identifier);
       if (!sharing) {
-        return { status: 404 as const, body: { error: 'Agent*in nicht gefunden' } };
+        return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
       }
       // Invariant: Agentura discovery only makes sense atop
       // share_mode='authenticated'. Stepping down clears the discovery flag so
@@ -112,7 +133,7 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
       const userId = getAuthedUser(args.req).id;
       const sharing = await getAgentSharing(userId, args.params.identifier);
       if (!sharing) {
-        return { status: 404 as const, body: { error: 'Agent*in nicht gefunden' } };
+        return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
       }
       await updateAgentSharing(userId, args.params.identifier, { audience: args.body.audience });
       return { status: 200 as const, body: { success: true, message: 'Zielgruppe aktualisiert' } };
@@ -127,9 +148,15 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
       const userId = getAuthedUser(args.req).id;
       const sharing = await getAgentSharing(userId, args.params.identifier);
       if (!sharing) {
-        return { status: 404 as const, body: { error: 'Agent*in nicht gefunden' } };
+        return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
       }
       const { is_public, public_ownership } = args.body;
+      if (is_public && sharing.moderation === 'removed') {
+        return {
+          status: 403 as const,
+          body: { error: 'Dieser Agent wurde entfernt und kann nicht mehr gelistet werden.' },
+        };
+      }
       if (is_public) {
         if (!public_ownership) {
           return {
@@ -142,7 +169,7 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
             status: 400 as const,
             body: {
               error:
-                'Bitte zuerst Sichtbarkeit auf „Mit Anmeldung" setzen, dann in Agentura listen.',
+                'Bitte zuerst Sichtbarkeit auf „Mit Anmeldung" setzen, dann im Marktplatz listen.',
             },
           };
         }
@@ -155,7 +182,7 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
         status: 200 as const,
         body: {
           success: true,
-          message: is_public ? 'Agent*in in Agentura gelistet' : 'Listung entfernt',
+          message: is_public ? 'Agent im Marktplatz gelistet' : 'Listung entfernt',
         },
       };
     } catch (error) {
@@ -169,13 +196,13 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
       const userId = getAuthedUser(args.req).id;
       const sharing = await getAgentSharing(userId, args.params.identifier);
       if (!sharing) {
-        return { status: 404 as const, body: { error: 'Agent*in nicht gefunden' } };
+        return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
       }
       const postgres = getPostgresInstance();
       const shares = (await postgres.query(
         `SELECT gcs.group_id, g.name AS group_name, gcs.shared_at
            FROM group_content_shares gcs
-           INNER JOIN groups g ON g.id = gcs.group_id
+           INNER JOIN groups g ON g.id = gcs.group_id AND g.deleted_at IS NULL
            WHERE gcs.content_type = 'user_agents' AND gcs.content_id = $1
            ORDER BY gcs.shared_at DESC`,
         [sharing.id]
@@ -201,44 +228,36 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
       const { group_id } = args.body;
       const sharing = await getAgentSharing(userId, args.params.identifier);
       if (!sharing) {
-        return { status: 404 as const, body: { error: 'Agent*in nicht gefunden' } };
+        return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
       }
 
-      const postgres = getPostgresInstance();
-      const membership = (await postgres.query(
-        'SELECT user_id FROM group_memberships WHERE group_id = $1 AND user_id = $2',
-        [group_id, userId]
-      )) as MembershipRow[];
-      if (membership.length === 0) {
+      // Heben auf share_mode='groups' und die Benachrichtigung macht der Schreiber.
+      let created: boolean;
+      try {
+        ({ created } = await addGroupShare({
+          userId,
+          groupId: group_id,
+          contentType: 'user_agents',
+          contentId: sharing.id,
+          permissions: { read: true, write: false },
+        }));
+      } catch (error) {
+        if (!(error instanceof GroupShareForbiddenError)) throw error;
         return {
           status: 403 as const,
-          body: { error: 'Du musst Mitglied der Gruppe sein, um zu teilen' },
+          body: { error: 'Mit diesem Projekt darfst du nicht teilen.' },
         };
       }
-
-      const existing = (await postgres.query(
-        `SELECT id FROM group_content_shares
-           WHERE content_type = 'user_agents' AND content_id = $1 AND group_id = $2`,
-        [sharing.id, group_id]
-      )) as IdRow[];
-      if (existing.length > 0) {
+      if (!created) {
         return {
           status: 409 as const,
-          body: { error: 'Agent*in ist bereits mit dieser Gruppe geteilt' },
+          body: { error: 'Der Agent ist bereits mit diesem Projekt geteilt.' },
         };
       }
-
-      const permissions = { read: true, write: false };
-      await postgres.query(
-        `INSERT INTO group_content_shares
-            (content_type, content_id, group_id, shared_by_user_id, permissions)
-          VALUES ('user_agents', $1, $2, $3, $4)`,
-        [sharing.id, group_id, userId, JSON.stringify(permissions)]
-      );
 
       return {
         status: 201 as const,
-        body: { success: true, message: 'Agent*in mit Gruppe geteilt' },
+        body: { success: true, message: 'Agent mit Projekt geteilt' },
       };
     } catch (error) {
       log.error('[userAgentsSharingContract.addGroupShare] Error:', error);
@@ -251,16 +270,14 @@ export const userAgentsSharingContractRouter = s.router(userAgentsSharingContrac
       const userId = getAuthedUser(args.req).id;
       const sharing = await getAgentSharing(userId, args.params.identifier);
       if (!sharing) {
-        return { status: 404 as const, body: { error: 'Agent*in nicht gefunden' } };
+        return { status: 404 as const, body: { error: 'Agent nicht gefunden' } };
       }
-      const postgres = getPostgresInstance();
-      const result = (await postgres.query(
-        `DELETE FROM group_content_shares
-           WHERE content_type = 'user_agents' AND content_id = $1 AND group_id = $2
-           RETURNING id`,
-        [sharing.id, args.params.groupId]
-      )) as IdRow[];
-      if (result.length === 0) {
+      const removed = await removeGroupShare({
+        groupId: args.params.groupId,
+        contentType: 'user_agents',
+        contentId: sharing.id,
+      });
+      if (!removed) {
         return { status: 404 as const, body: { error: 'Freigabe nicht gefunden' } };
       }
       return { status: 200 as const, body: { success: true, message: 'Freigabe entfernt' } };

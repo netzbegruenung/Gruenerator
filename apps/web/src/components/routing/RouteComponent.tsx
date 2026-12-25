@@ -2,9 +2,13 @@ import { type JSX, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { routes } from '../../config/routes';
+import { isEmbedded } from '../../utils/platform';
 import PageLayout from '../common/Layout/PageLayout';
 import AppProviders from '../common/Providers/AppProviders';
 import { type PreloadableComponent, useRouteCache } from '../hooks/useRouteCache';
+
+import HomeRedirect from './HomeRedirect';
+import RequireAuth from './RequireAuth';
 
 import type { LayoutMode } from '../../config/routes';
 
@@ -20,6 +24,8 @@ interface RouteConfig {
   component: React.LazyExoticComponent<React.ComponentType<unknown>>;
   withSharepic?: boolean;
   withForm?: boolean;
+  public?: boolean;
+  fallback?: React.ReactNode;
 }
 
 const RouteComponent = ({
@@ -51,19 +57,36 @@ const RouteComponent = ({
       ? route.component // Bypassing useRouteCache for CollabEditorPage
       : (CachedComponent ?? route.component);
 
-  return (
+  const isPublic = route.public === true;
+
+  const page = (
     <AppProviders
       pathname={location.pathname}
       withSharepic={route.withSharepic}
       withForm={route.withForm}
     >
-      <PageLayout darkMode={darkMode} toggleDarkMode={toggleDarkMode} layoutMode={layoutMode}>
-        <Suspense fallback={<div />}>
+      <PageLayout
+        darkMode={darkMode}
+        toggleDarkMode={toggleDarkMode}
+        // In an embedded host the route's own layout mode is irrelevant — the
+        // host supplies the chrome. `noChrome` is the only mode that renders
+        // nothing but the page; `immersive` still mounts the sidebar.
+        layoutMode={isEmbedded() ? 'noChrome' : layoutMode}
+        // The layout outlives the page. A fresh <main> between public and protected
+        // routes starts at the top and shows the route's own Suspense fallback.
+        mainKey={isPublic ? 'public' : 'protected'}
+      >
+        <Suspense fallback={route.fallback ?? <div />}>
           <ComponentToRender key={path} darkMode={darkMode} />
         </Suspense>
       </PageLayout>
     </AppProviders>
   );
+
+  // The marketing startpage: public, but members are sent on to their start page.
+  if (path === '/' || path === '/startseite') return <HomeRedirect>{page}</HomeRedirect>;
+
+  return <RequireAuth isPublic={isPublic}>{page}</RequireAuth>;
 };
 
 export default RouteComponent;

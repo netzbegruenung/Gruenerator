@@ -17,19 +17,11 @@ import { describe, it, expect } from 'vitest';
 
 import {
   INTENT_MESSAGE_POOLS,
-  PROGRESS_MESSAGES,
   getIntentMessage,
 } from '../../../routes/chat/services/sseHelpers.js';
-import type {
-  SearchIntent,
-  ImageStyle,
-  ChatGraphState,
-  ChartData,
-  ConfirmActionType,
-  PendingAction,
-  ChatSearchResult,
-  SearchSource,
-} from './types.js';
+
+import { INTENT_HANDLER_PATHS } from './intentHandlerPaths.js';
+import type { SearchIntent, ConfirmActionType } from './types.js';
 
 // ============================================================================
 // Helpers
@@ -50,17 +42,6 @@ import type {
  * enforcement there is, which makes where it comes from load-bearing.
  */
 const ALL_INTENTS: SearchIntent[] = [...searchIntentSchema.options];
-
-/**
- * All ImageStyle values that must be supported.
- */
-const ALL_IMAGE_STYLES: ImageStyle[] = [
-  'illustration',
-  'realistic',
-  'pixel',
-  'green-edit',
-  'universal',
-];
 
 // ============================================================================
 // 1. Type-Level Consistency
@@ -101,110 +82,6 @@ describe('SearchIntent type consistency', () => {
   it('getIntentMessage returns fallback for unknown intent', () => {
     const message = getIntentMessage('nonexistent' as SearchIntent);
     expect(message).toBe('Verarbeite Anfrage...');
-  });
-});
-
-// ============================================================================
-// 2. PROGRESS_MESSAGES Completeness
-// ============================================================================
-
-describe('PROGRESS_MESSAGES', () => {
-  it('has image generation messages', () => {
-    expect(PROGRESS_MESSAGES.imageStart).toBeDefined();
-    expect(PROGRESS_MESSAGES.imageComplete).toBeDefined();
-    expect(typeof PROGRESS_MESSAGES.imageError).toBe('function');
-    expect(PROGRESS_MESSAGES.imageError('test')).toContain('test');
-  });
-
-  it('has image edit messages', () => {
-    expect(PROGRESS_MESSAGES.imageEditStart).toBeDefined();
-    expect(PROGRESS_MESSAGES.imageEditComplete).toBeDefined();
-    expect(PROGRESS_MESSAGES.imageEditNoAttachment).toBeDefined();
-    expect(PROGRESS_MESSAGES.imageEditNoAttachment).toContain('Bild');
-  });
-
-  it('has search messages', () => {
-    expect(PROGRESS_MESSAGES.searchStart).toBeDefined();
-    expect(typeof PROGRESS_MESSAGES.searchComplete).toBe('function');
-    expect(PROGRESS_MESSAGES.searchComplete(5)).toContain('5');
-    expect(PROGRESS_MESSAGES.searchComplete(0)).toBeTruthy();
-  });
-
-  it('has response and error messages', () => {
-    expect(PROGRESS_MESSAGES.responseStart).toBeDefined();
-    expect(PROGRESS_MESSAGES.unauthorized).toBeDefined();
-    expect(PROGRESS_MESSAGES.aiUnavailable).toBeDefined();
-    expect(PROGRESS_MESSAGES.messagesRequired).toBeDefined();
-    expect(PROGRESS_MESSAGES.internalError).toBeDefined();
-    expect(PROGRESS_MESSAGES.streamInterrupted).toBeDefined();
-  });
-});
-
-// ============================================================================
-// 3. ChatGraphState Type Shape
-// ============================================================================
-
-describe('ChatGraphState shape', () => {
-  it('intent field accepts all SearchIntent values', () => {
-    for (const intent of ALL_INTENTS) {
-      const partial: Partial<ChatGraphState> = { intent };
-      expect(partial.intent).toBe(intent);
-    }
-  });
-
-  it('imageStyle field accepts all ImageStyle values', () => {
-    for (const style of ALL_IMAGE_STYLES) {
-      const partial: Partial<ChatGraphState> = { imageStyle: style };
-      expect(partial.imageStyle).toBe(style);
-    }
-  });
-
-  it('generatedImage.style accepts all ImageStyle values', () => {
-    for (const style of ALL_IMAGE_STYLES) {
-      const result = {
-        base64: 'data:image/jpeg;base64,abc',
-        url: '/test.jpg',
-        filename: 'test.jpg',
-        prompt: 'test',
-        style,
-        generationTimeMs: 100,
-      };
-      expect(result.style).toBe(style);
-    }
-  });
-});
-
-// ============================================================================
-// 4. Image Edit Node Structure
-// ============================================================================
-
-describe('imageEditNode', () => {
-  it('exports imageEditNode function', async () => {
-    // fs-based check (see sibling test below): direct dynamic import pulls in
-    // the vision/flux pipelines and exceeds vitest's 5s import budget.
-    const fs = await import('fs');
-    const source = fs.readFileSync(
-      new URL('./nodes/imageEditNode.ts', import.meta.url).pathname,
-      'utf-8'
-    );
-    expect(source).toMatch(/export\s+async\s+function\s+imageEditNode\s*\(/);
-  });
-
-  it('is re-exported from nodes barrel', async () => {
-    // Read the barrel file to verify export line exists
-    // (direct import triggers transitive langchain resolution issues in vitest)
-    const fs = await import('fs');
-    const barrelContent = fs.readFileSync(
-      new URL('./nodes/index.ts', import.meta.url).pathname,
-      'utf-8'
-    );
-    expect(barrelContent).toContain("export { imageEditNode } from './imageEditNode.js'");
-  });
-
-  it('is re-exported from ChatGraph barrel', async () => {
-    const fs = await import('fs');
-    const indexContent = fs.readFileSync(new URL('./index.ts', import.meta.url).pathname, 'utf-8');
-    expect(indexContent).toContain('imageEditNode');
   });
 });
 
@@ -274,79 +151,18 @@ describe('INTENT_MESSAGE_POOLS are German user-facing strings', () => {
 
 describe('every SearchIntent has a handler path', () => {
   /**
-   * This test reads the controller source to verify all intents are handled.
-   * We check that the controller references each intent either:
-   * - In the if/else-if chain (image, image_edit, direct)
-   * - In the search fallback (research, search, web, examples)
+   * Die Karte selbst steht in `intentHandlerPaths.ts` und wird dort vom
+   * Compiler geprüft — hier war ihr `Record<SearchIntent, string>` Dekoration,
+   * weil `apps/api/tsconfig.json` `*.vitest.ts` ausschliesst.
+   *
+   * Diese Schleife bleibt trotzdem: sie ist der Ort, an dem die Zusicherung
+   * LESBAR ist, und sie wird wieder scharf, sollte die Karte je auf `Partial`
+   * oder `Record<string, string>` fallen.
    */
-  const CONTROLLER_HANDLED_INTENTS: Record<SearchIntent, string> = {
-    image: 'handled via image branch in controller',
-    image_edit: 'handled via image_edit branch in controller',
-    sharepic: 'handled via sharepic branch in controller (image generation variant)',
-    social_post:
-      'handled via social_post branch in executeIntentPipeline — parallel sharepic generation + examples-grounded text (EXPERIMENTAL combined post), fixed Stage-3 confirmation',
-    produktion:
-      'falls through to response generation — the substance is already in the message (pasted material, an attachment, an open document, existing text to rework, or pure wordcraft). May inherit the thread’s earlier sources via carryThreadSourcesIfNeeded',
-    direct:
-      'DEPRECATED as a verdict — still reachable through the heuristic hint and persisted metadata.intent; treated exactly like produktion everywhere it is read',
-    greeting:
-      'falls through to response generation like direct, but never carries thread sources, never cites and never enters the agentic loop — decided by GREETING_PREFIX_PATTERN before any LLM runs',
-    research: 'handled via search branch (intent !== direct)',
-    compare: 'handled via search branch — multi-document comparison, same path as research',
-    search: 'handled via search branch (intent !== direct)',
-    web: 'handled via search branch (intent !== direct)',
-    examples: 'handled via search branch (intent !== direct)',
-    pressemitteilung_examples:
-      'handled via search branch — landesverbaende press release templates, same path as examples',
-    abgeordnetenwatch:
-      'handled via search branch (intent !== direct) — searchNode case calls EnrichedPoliticianService (Abgeordnetenwatch API)',
-    bundestag:
-      'handled via search branch (intent !== direct) — searchNode case calls BundestagEnrichedService (Bundestag MCP / DIP)',
-    bahn: 'EXPERIMENTAL system MCP source — forces the agentic loop (isMcpTurn in router); systemMcpCatalog mounts the Deutsche-Bahn tools; router degrades a killed loop turn to web',
-    reise:
-      'EXPERIMENTAL umbrella travel intent — forces the agentic loop; systemMcpCatalog mounts bahn + hotel (trivago) + wetter together; router degrades a killed loop turn to web',
-    hotel:
-      'EXPERIMENTAL system MCP source — forces the agentic loop; systemMcpCatalog mounts the trivago hotel-search tools; router degrades a killed loop turn to web',
-    umfragen:
-      'EXPERIMENTAL native domain tool — forces the agentic loop; toolCatalog mounts makeUmfragenTool (PolitPro Sonntagsfrage + Meinungsbild); router degrades a killed loop turn to web',
-    hilfe:
-      'native domain tool — forces the agentic loop (isMcpTurn in router, so an @doku-forced turn still enters it); toolCatalog mounts makeDocsSearchTool (in-process BM25 over the generated docs index) and respondNode injects the docs page map; router degrades a killed loop turn to web',
-    wetter:
-      'EXPERIMENTAL system MCP source — forces the agentic loop; systemMcpCatalog mounts the Open-Meteo/DWD tools; router degrades a killed loop turn to web',
-    news: 'EXPERIMENTAL system MCP source — forces the agentic loop; systemMcpCatalog mounts the ARD/tagesschau tools (citations via sourceRegistry); router degrades a killed loop turn to web',
-    summary: 'handled via summary branch in controller',
-    chart: 'routes to respond, chart data handled by controller post-response',
-    artifact: 'routes to respond, controller extracts HTML/SVG block into an artifact SSE event',
-    compute:
-      'handled via compute branch in controller — computeNode runs plain-JS calc, emits compute SSE + injects verified result into respond',
-    scrape_url: 'handled via search branch — crawls pasted URL(s) as additional context',
-    save_as_doc: 'routes to respond, then confirm_action SSE + pendingActionStore',
-    create_sheet:
-      'handled via handleSheetCreation — generates a spreadsheet, seeds the Y.Doc, emits document_created SSE (subtype sheets); owns the turn on failure (templated error, never falls through)',
-    create_presentation:
-      'handled via handlePresentationCreation — generates a reveal.js deck, seeds the Y.Doc, emits document_created SSE (subtype presentations); owns the turn on failure (templated error, never falls through)',
-    create_pdf:
-      'handled via handlePdfCreation — generates a tagged, CI-styled PDF (document/letter/form), verifies the finished bytes, stores it as a compute asset and emits document_created SSE (subtype pdf); owns the turn on failure (templated error, never falls through)',
-    create_recurring_task:
-      'handled via handleRecurringTaskCreation — parses the schedule, persists a recurring_tasks row, emits confirm SSE (flag-gated EXPERIMENTAL)',
-    modify_doc: 'routes to respond, then confirm_action SSE + pendingActionStore',
-    edit_current_doc:
-      'routes to respond, controller emits trigger_doc_edit SSE for BlockNote AI live edit',
-    edit_current_board:
-      'controller emits trigger_board_action SSE for the boards assistant live edit (client-side executor)',
-    modify_board: 'routes to respond, then confirm_action SSE + pendingActionStore',
-    share_doc: 'short-circuits before LLM — resolves group, emits confirm_action SSE',
-    mcp: "EXPERIMENTAL — always runs the agentic loop (streamAgenticResponse); mcpCatalog mounts the user's connected MCP tools into the same loop",
-    chat_history:
-      'handled via chat_history branch in executeIntentPipeline — recall tool-loop over the own threads (flag-gated), else recallContext injection',
-    agentic:
-      'loop demotion (classifier Tier 3.5) — router routes to streamAgenticResponse; never reaches executeIntentPipeline (safety line degrades a killed loop turn to search)',
-  };
-
   for (const intent of ALL_INTENTS) {
     it(`"${intent}" has a documented handler path`, () => {
       expect(
-        CONTROLLER_HANDLED_INTENTS[intent],
+        INTENT_HANDLER_PATHS[intent],
         `Intent "${intent}" has no documented handler path — add it to the controller`
       ).toBeDefined();
     });
@@ -374,8 +190,11 @@ describe('every create intent declares a failure policy', () => {
     create_sheet: 'typed',
     create_presentation: 'typed',
     create_pdf: 'typed',
-    // EXPERIMENTAL + flag-gated: an unparseable schedule is a normal chat turn
-    // ("jeden zweiten Dienstag?"), not a failed artifact.
+    create_explainable: 'typed',
+    // Retired (09/2026): nothing produces the verdict any more — a recurring
+    // order is `agentic` with the `recurring_tasks` tool pinned. The row stays
+    // because the enum value stays; a stale verdict from an old thread has no
+    // handler and simply hands the turn back.
     create_recurring_task: 'fallthrough',
   };
 
@@ -438,105 +257,5 @@ describe('ConfirmActionType consistency', () => {
     for (const type of ALL_CONFIRM_TYPES) {
       expect(ALL_INTENTS).toContain(type);
     }
-  });
-
-  it('PendingAction type accepts all ConfirmActionType values', () => {
-    const base = {
-      actionId: 'test',
-      threadId: 'thread-1',
-      userId: 'user-1',
-      title: 'Test',
-      preview: 'Preview',
-      createdAt: Date.now(),
-    };
-    const actions: PendingAction[] = [
-      { ...base, type: 'save_as_doc', payload: { content: 'text', title: 'Doc', subtype: 'docs' } },
-      { ...base, type: 'modify_doc', payload: { docId: 'doc-1', newContent: 'new' } },
-      { ...base, type: 'modify_board', payload: { boardId: 'b-1', rows: [], responseText: '' } },
-    ];
-    for (const action of actions) {
-      expect(ALL_CONFIRM_TYPES).toContain(action.type);
-    }
-  });
-});
-
-// ============================================================================
-// 10. ChartData Type Shape
-// ============================================================================
-
-describe('ChartData type shape', () => {
-  const CHART_TYPES: ChartData['type'][] = ['bar', 'line', 'area', 'pie', 'donut'];
-
-  it('accepts all chart types', () => {
-    for (const type of CHART_TYPES) {
-      const chart: ChartData = {
-        type,
-        title: 'Test Chart',
-        data: [{ name: 'A', value: 10 }],
-        xKey: 'name',
-        yKeys: ['value'],
-      };
-      expect(chart.type).toBe(type);
-    }
-  });
-
-  it('chartData field is nullable in ChatGraphState', () => {
-    const partial: Partial<ChatGraphState> = { chartData: null };
-    expect(partial.chartData).toBeNull();
-  });
-
-  it('chartData accepts full ChartData object', () => {
-    const chart: ChartData = {
-      type: 'bar',
-      title: 'Test',
-      data: [{ name: 'Jan', wert: 42 }],
-      xKey: 'name',
-      yKeys: ['wert'],
-      colors: ['#005538'],
-    };
-    const partial: Partial<ChatGraphState> = { chartData: chart };
-    expect(partial.chartData?.title).toBe('Test');
-  });
-});
-
-// ============================================================================
-// 11. SearchSource Expanded Types
-// ============================================================================
-
-describe('SearchSource expanded types', () => {
-  const ALL_SOURCES: SearchSource[] = ['documents', 'web', 'chat_history', 'wolke'];
-
-  it('SearchSource accepts all expected values', () => {
-    for (const source of ALL_SOURCES) {
-      const partial: Partial<ChatGraphState> = { searchSources: [source] };
-      expect(partial.searchSources).toContain(source);
-    }
-  });
-
-  it('ChatSearchResult has required fields', () => {
-    const result: ChatSearchResult = {
-      threadId: 'thread-1',
-      threadTitle: 'Test Thread',
-      agentId: 'gruenerator-universal',
-      snippet: 'test snippet content',
-      messageRole: 'assistant',
-      matchedAt: '2026-04-04T12:00:00Z',
-      threadUpdatedAt: '2026-04-04T12:00:00Z',
-    };
-    expect(result.threadId).toBe('thread-1');
-    expect(result.messageRole).toBe('assistant');
-  });
-
-  it('ChatSearchResult threadTitle is nullable', () => {
-    const result: ChatSearchResult = {
-      threadId: 'thread-1',
-      threadTitle: null,
-      agentId: 'test',
-      snippet: 'test',
-      messageRole: 'user',
-      matchedAt: '2026-04-04T12:00:00Z',
-      threadUpdatedAt: '2026-04-04T12:00:00Z',
-    };
-    expect(result.threadTitle).toBeNull();
   });
 });

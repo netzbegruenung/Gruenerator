@@ -7,12 +7,15 @@
  * scenario then reported green having asserted nothing, which is worse than
  * red. Every case below is a line the old loader accepted.
  */
-import { dirname } from 'node:path';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { describe, it, expect } from 'vitest';
 
 import { loadCorpus, parseCorpusText } from './corpus.js';
+import { LIVE_INTENT_IDS } from './types.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
@@ -36,6 +39,11 @@ describe('parseCorpusText', () => {
     // The legacy line normalizes to exactly one turn.
     expect(out[1].turns).toHaveLength(1);
     expect(out[1].turns[0].prompt).toBe('Hallo');
+  });
+
+  it('keeps the locale of a legacy line, so it is sent as x-user-locale', () => {
+    const line = JSON.stringify({ ...JSON.parse(VALID_LEGACY), locale: 'de-AT' });
+    expect(parseCorpusText(line, 'demo.jsonl')[0].locale).toBe('de-AT');
   });
 
   it('ignores blank lines', () => {
@@ -113,12 +121,147 @@ describe('the checked-in corpus', () => {
   // .jsonl therefore fails in CI instead of surviving as a silently-skipped
   // assertion until someone runs the live eval.
   it('validates every line of every corpus file', () => {
-    const all = loadCorpus(HERE, { filter: '', slow: true, mcp: true, notebook: true });
+    const all = loadCorpus(HERE, {
+      filter: '',
+      slow: true,
+      mcp: true,
+      notebook: true,
+      systemMcp: true,
+      deepResearch: true,
+      bgstKorpus: true,
+      memory: true,
+      userNotebook: true,
+      attachedDoc: true,
+    });
     expect(all.length).toBeGreaterThan(100);
   });
 
+  /**
+   * Ein stillgelegter Intent im Korpus ist eine Erwartung, die niemand mehr
+   * erfüllen kann — der Klassifikator erzeugt ihn nicht.
+   *
+   * Am 19.08.2026 prüften sieben Szenarien gegen `bahn`/`wetter`/`news`/
+   * `hotel`/`reise`/`umfragen`. Fachlich liefen sie richtig (`tools=[umfragen]`)
+   * und meldeten trotzdem rot. Ein Prüfmittel, das für eine Stilllegung genauso
+   * rot meldet wie für einen echten Werkzeug-Fehlgriff, hat aufgehört zu
+   * unterscheiden. Der Loader lehnt so eine Zeile jetzt ab; dieser Test hält
+   * fest, dass die abgeleitete Menge nicht leer läuft und der abgelöste Wert
+   * nicht zurückkommt.
+   */
+  it('kennt keinen stillgelegten Intent in einer routing-Erwartung', () => {
+    expect(LIVE_INTENT_IDS).toContain('agentic');
+    for (const retired of ['bahn', 'reise', 'hotel', 'wetter', 'news', 'umfragen']) {
+      expect(LIVE_INTENT_IDS).not.toContain(retired);
+    }
+
+    const bad = JSON.stringify({
+      id: 'retired-1',
+      category: 'umfragen',
+      turns: [
+        { prompt: 'Wie stehen die Grünen in den Umfragen?', expect: { routing: 'umfragen' } },
+      ],
+    });
+    expect(() => parseCorpusText(bad, 'demo.jsonl')).toThrow(/routing/);
+    expect(() => parseCorpusText(bad, 'demo.jsonl')).toThrow(/retired/);
+  });
+
   it('has no duplicate scenario ids', () => {
-    const all = loadCorpus(HERE, { filter: '', slow: true, mcp: true, notebook: true });
+    const all = loadCorpus(HERE, {
+      filter: '',
+      slow: true,
+      mcp: true,
+      notebook: true,
+      systemMcp: true,
+      deepResearch: true,
+      bgstKorpus: true,
+      memory: true,
+      userNotebook: true,
+      attachedDoc: true,
+    });
     expect(new Set(all.map((s) => s.id)).size).toBe(all.length);
+  });
+});
+
+describe('promptFile', () => {
+  it('prepends the fixture text to the prompt', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'evalfx-'));
+    writeFileSync(join(dir, 'a.txt'), 'MATERIAL');
+    const line = JSON.stringify({
+      id: 'pf-1',
+      category: 'x',
+      turns: [{ promptFile: 'a.txt', prompt: 'korrigiere', expect: {} }],
+    });
+    const [s] = parseCorpusText(line, 'demo.jsonl', dir);
+    expect(s.turns[0].prompt).toBe('MATERIAL\n\nkorrigiere');
+    expect(s.turns[0].promptFile).toBeUndefined();
+  });
+
+  it('rejects a missing fixture with the file label', () => {
+    const line = JSON.stringify({
+      id: 'pf-2',
+      category: 'x',
+      turns: [{ promptFile: 'nope.txt', prompt: 'p', expect: {} }],
+    });
+    expect(() => parseCorpusText(line, 'demo.jsonl', tmpdir())).toThrow(/demo\.jsonl:1.*nope\.txt/);
+  });
+});
+
+describe('extra corpus directory', () => {
+  const base = {
+    filter: 'extra-1',
+    slow: false,
+    mcp: false,
+    notebook: false,
+    systemMcp: false,
+    deepResearch: false,
+    bgstKorpus: false,
+    memory: false,
+    userNotebook: false,
+    attachedDoc: false,
+  };
+
+  it('loads .jsonl files from extraCorpusDir next to the repo corpus', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'extra-corpus-'));
+    writeFileSync(
+      join(dir, 'private.jsonl'),
+      JSON.stringify({
+        id: 'extra-1',
+        category: 'x',
+        turns: [{ prompt: 'p', expect: {} }],
+      })
+    );
+    expect(loadCorpus(HERE, { ...base, extraCorpusDir: dir }).map((s) => s.id)).toEqual([
+      'extra-1',
+    ]);
+    expect(loadCorpus(HERE, base)).toEqual([]);
+  });
+
+  it('rejects an id that the repo corpus already uses', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'extra-corpus-'));
+    const repoId = loadCorpus(HERE, { ...base, filter: '' })[0]!.id;
+    writeFileSync(
+      join(dir, 'dup.jsonl'),
+      JSON.stringify({ id: repoId, category: 'x', turns: [{ prompt: 'p', expect: {} }] })
+    );
+    expect(() => loadCorpus(HERE, { ...base, extraCorpusDir: dir })).toThrow(/Duplicate/);
+  });
+});
+
+describe('unified-loop corpus gating', () => {
+  it('gates the scenario that writes memory behind the memory lane', () => {
+    const base = {
+      slow: false,
+      mcp: false,
+      notebook: false,
+      systemMcp: false,
+      deepResearch: false,
+      bgstKorpus: false,
+      userNotebook: false,
+      attachedDoc: false,
+    };
+    const ids = (memory: boolean) =>
+      loadCorpus(HERE, { ...base, memory, filter: 'unified-loop' }).map((s) => s.id);
+    expect(ids(false)).not.toContain('ul-merken');
+    expect(ids(true)).toContain('ul-merken');
   });
 });

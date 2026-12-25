@@ -60,6 +60,23 @@ export const pdfBlockSchema = z.discriminatedUnion('type', [
       .min(1)
       .max(60),
   }),
+  z.object({
+    type: z.literal('sources'),
+    /** Überschrift des Verzeichnisses; "Quellen", wenn nicht gesetzt. */
+    title: z.string().max(200).optional(),
+    /**
+     * `entries` und NICHT `items` oder `sources`: das flache Draht-Schema führt
+     * pro Eigenschafts-NAMEN genau einen Typ über alle Blockarten (siehe der
+     * Kommentar bei `lines`), und `items` ist dort schon das `string[]` der
+     * Liste. `label` trägt den Quellentitel, `value` die vollständige URL —
+     * dieselbe Gestalt wie bei `keyvalue`, also kein neues Draht-Feld und kein
+     * Modell, das die beiden verwechselt.
+     */
+    entries: z
+      .array(z.object({ label: z.string().min(1).max(300), value: z.string().max(2000) }))
+      .min(1)
+      .max(60),
+  }),
   z.object({ type: z.literal('divider') }),
   z.object({ type: z.literal('pagebreak') }),
   z.object({
@@ -87,6 +104,17 @@ export const pdfBlockSchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('signature'),
     labels: z.array(z.string().max(200)).min(1).max(3),
+  }),
+  /**
+   * An image the caller hands to the renderer (`RenderPdfOptions.images`).
+   * Server-built documents only: not in PDF_DOCUMENT_TOOL_SCHEMA, and
+   * `pdfDocumentFromModelSchema` rejects it.
+   */
+  z.object({
+    type: z.literal('image'),
+    ref: z.string().min(1).max(200),
+    alt: z.string().min(1).max(1000),
+    caption: z.string().max(300).optional(),
   }),
 ]);
 
@@ -181,11 +209,24 @@ function normalizeModelOutput(input: unknown): unknown {
 }
 
 /** The gate for MODEL output. Use `pdfDocumentSchema` for anything we build ourselves. */
-export const pdfDocumentFromModelSchema = z.preprocess(normalizeModelOutput, pdfDocumentSchema);
+export const pdfDocumentFromModelSchema = z.preprocess(
+  normalizeModelOutput,
+  pdfDocumentSchema.superRefine((doc, ctx) => {
+    doc.blocks.forEach((block, i) => {
+      if (block.type === 'image') {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['blocks', i, 'type'],
+          message: 'Bildblöcke sind nicht erlaubt.',
+        });
+      }
+    });
+  })
+);
 
 /**
  * The schema shown to the MODEL for the forced tool call — deliberately NOT
- * `zodToJsonSchema(pdfDocumentSchema)`.
+ * `toolInputJsonSchema(pdfDocumentSchema)`.
  *
  * That would emit an 11-member discriminated union plus a nested
  * string|object union inside list items, i.e. deep `anyOf`. gpt-oss (via
@@ -237,6 +278,7 @@ export const PDF_DOCUMENT_TOOL_SCHEMA: Record<string, unknown> = {
               'quote',
               'note',
               'keyvalue',
+              'sources',
               'divider',
               'pagebreak',
               'field',

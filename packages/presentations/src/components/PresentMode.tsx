@@ -1,4 +1,5 @@
 import { type Slide } from '@gruenerator/contracts';
+import { hasNativeHost, postToNativeHost } from '@gruenerator/shared/platform';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { FiGrid, FiMaximize, FiMessageSquare, FiX } from 'react-icons/fi';
@@ -6,7 +7,7 @@ import Reveal from 'reveal.js';
 import RevealHighlight from 'reveal.js/plugin/highlight';
 import RevealMath from 'reveal.js/plugin/math';
 import RevealNotes from 'reveal.js/plugin/notes';
-import * as Y from 'yjs';
+import type * as Y from 'yjs';
 
 import { useSlides } from '../collab/useSlides.js';
 import { SLIDE_REFIT_EVENT } from '../lib/useAutoFitScale.js';
@@ -104,6 +105,11 @@ export function PresentMode({ ydoc, onClose, printPdf, scroll }: PresentModeProp
       width: 960,
       height: 540,
       margin: 0,
+      // reveal switches to its scroll view by itself below 435px, i.e. on a
+      // phone in portrait, and back when the phone is turned — and that switch
+      // leaves it on slide index NaN with a blank deck. Present mode is a slide
+      // show; the scroll view is opt-in via `scroll` ("Lesemodus").
+      scrollActivationWidth: 0,
       transition: opts.defaultTransition ?? 'slide',
       slideNumber: opts.slideNumber ? 'c/t' : false,
       autoSlide: opts.autoSlide ?? 0,
@@ -253,6 +259,15 @@ export function PresentMode({ ydoc, onClose, printPdf, scroll }: PresentModeProp
     };
   }, [printPdf]);
 
+  // Inside the mobile app the deck is stuck in portrait behind a status-bar
+  // band; this lets the host rotate and go fullscreen while we present. A no-op
+  // outside a WebView.
+  useEffect(() => {
+    if (printPdf) return;
+    postToNativeHost({ type: 'PRESENTING', active: true });
+    return () => postToNativeHost({ type: 'PRESENTING', active: false });
+  }, [printPdf]);
+
   // Auto-hide the toolbar on touch so it stops covering the slide; any tap or
   // slide change brings it back. Never hides for mouse users.
   const [chromeVisible, setChromeVisible] = useState(true);
@@ -274,6 +289,22 @@ export function PresentMode({ ydoc, onClose, printPdf, scroll }: PresentModeProp
       el.removeEventListener('pointerdown', schedule);
     };
   }, [printPdf]);
+
+  // Two of the four buttons cannot work inside the mobile app's WebView, and a
+  // button that does nothing is worse than one that is not there.
+  //
+  // Fullscreen: WKWebView honours the Fullscreen API for `<video>` only, so
+  // `requestFullscreen()` on the deck is a no-op. The present mode is already a
+  // full-viewport overlay in there anyway — there is nothing to gain.
+  //
+  // Speaker view: reveal's notes plugin opens a second window. The host sets
+  // `setSupportMultipleWindows={false}`, so `window.open` returns null and the
+  // plugin quietly gives up.
+  //
+  // `hasNativeHost()` rather than the embedded flag: the question is whether a
+  // native WebView is around us, which is a capability. `/mobile-editor`, the
+  // second host, is not opened with `?embedded=1`.
+  const inNativeHost = hasNativeHost();
 
   const toggleOverview = useCallback(() => revealRef.current?.toggleOverview(), []);
   const toggleFullscreen = useCallback(() => {
@@ -342,15 +373,17 @@ export function PresentMode({ ydoc, onClose, printPdf, scroll }: PresentModeProp
           chromeVisible ? 'opacity-100' : 'pointer-events-none opacity-0'
         }`}
       >
-        <button
-          type="button"
-          onClick={openSpeakerView}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30"
-          aria-label="Referentenansicht"
-          title="Referentenansicht (S)"
-        >
-          <FiMessageSquare />
-        </button>
+        {!inNativeHost && (
+          <button
+            type="button"
+            onClick={openSpeakerView}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30"
+            aria-label="Referentenansicht"
+            title="Referentenansicht (S)"
+          >
+            <FiMessageSquare />
+          </button>
+        )}
         <button
           type="button"
           onClick={toggleOverview}
@@ -360,15 +393,17 @@ export function PresentMode({ ydoc, onClose, printPdf, scroll }: PresentModeProp
         >
           <FiGrid />
         </button>
-        <button
-          type="button"
-          onClick={toggleFullscreen}
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30"
-          aria-label="Vollbild"
-          title="Vollbild (F)"
-        >
-          <FiMaximize />
-        </button>
+        {!inNativeHost && (
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-white/15 text-white hover:bg-white/30"
+            aria-label="Vollbild"
+            title="Vollbild (F)"
+          >
+            <FiMaximize />
+          </button>
+        )}
         <button
           type="button"
           onClick={onClose}

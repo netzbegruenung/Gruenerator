@@ -5,31 +5,31 @@
  */
 
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
 import { type SubtitleSegment } from '@gruenerator/contracts';
 import { type Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
+import { brandFontPath } from '../fonts/brandFonts.js';
 
 import AssSubtitleService from './assSubtitleService.js';
 import { ffmpeg } from './ffmpegWrapper.js';
 import * as hwaccel from './hwaccelUtils.js';
-import { getFilePathFromUploadId, checkFileExists } from './tusService.js';
+import { calculateFontSizing } from './subtitleSizingService.js';
+import { getFilePathFromUploadId, checkFileExists, isUploadOwnedBy } from './tusService.js';
 import { getVideoMetadata, cleanupFiles } from './videoUploadService.js';
 
 const fsPromises = fs.promises;
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('downloadUtils');
 
-const FONT_PATH = path.resolve(__dirname, '../../public/fonts/GrueneTypeNeue-Regular.ttf');
+const FONT_PATH = brandFontPath('GrueneTypeNeue-Regular.ttf');
 
 const assService = new AssSubtitleService();
 
@@ -43,11 +43,6 @@ interface ExportParams {
 
 interface TokenData extends ExportParams {
   createdAt: number;
-}
-
-interface FontSizes {
-  finalFontSize: number;
-  finalSpacing: number;
 }
 
 interface QualitySettings {
@@ -112,6 +107,7 @@ async function processDirectDownload(token: string, res: Response): Promise<void
 async function processChunkedDownload(
   uploadId: string,
   chunkIndex: number,
+  userId: string | null | undefined,
   res: Response
 ): Promise<void> {
   const CHUNK_SIZE = 5 * 1024 * 1024;
@@ -119,7 +115,7 @@ async function processChunkedDownload(
   const videoPath = await getProcessedVideoPath(uploadId);
   const fileExists = await checkFileExists(videoPath);
 
-  if (!fileExists) {
+  if (!fileExists || !(await isUploadOwnedBy(uploadId, userId))) {
     throw new Error('Video-Datei für chunked download nicht gefunden');
   }
 
@@ -188,7 +184,7 @@ async function processVideoExport(exportParams: ExportParams, res: Response): Pr
     log.debug('Starte Video-Export');
     log.debug('Video-Datei:', inputPath);
 
-    const outputDir = path.join(__dirname, '../../uploads/exports');
+    const outputDir = uploadsPath('exports');
     await fsPromises.mkdir(outputDir, { recursive: true });
 
     const outputBaseName = path.basename(originalFilename, path.extname(originalFilename));
@@ -252,9 +248,8 @@ async function processVideoWithSubtitles(
   heightPreference: string,
   exportToken: string
 ): Promise<void> {
-  const { finalFontSize } = calculateFontSizes(subtitles, metadata);
-
   const segments = processSubtitleSegments(subtitles);
+  const { finalFontSize } = calculateFontSizing(metadata, segments);
 
   const { assFilePath, tempFontPath } = await generateAssSubtitles(
     segments,
@@ -294,8 +289,6 @@ async function processVideoWithSubtitles(
       ...(audioBitrate ? ['-b:a', audioBitrate] : []),
       '-movflags',
       '+faststart',
-      '-avoid_negative_ts',
-      'make_zero',
     ];
 
     if (videoCodec === 'libx264') {
@@ -515,112 +508,6 @@ async function checkFont(): Promise<void> {
   }
 }
 
-function calculateFontSizes(subtitles: string, metadata: VideoMetadata): FontSizes {
-  const isVertical = metadata.width < metadata.height;
-  const referenceDimension = isVertical ? metadata.width : metadata.height;
-  const totalPixels = metadata.width * metadata.height;
-
-  let minFontSize: number, maxFontSize: number, basePercentage: number;
-
-  if (referenceDimension >= 2160) {
-    minFontSize = 80;
-    maxFontSize = 180;
-    basePercentage = isVertical ? 0.07 : 0.065;
-  } else if (referenceDimension >= 1440) {
-    minFontSize = 60;
-    maxFontSize = 140;
-    basePercentage = isVertical ? 0.065 : 0.06;
-  } else if (referenceDimension >= 1080) {
-    minFontSize = 45;
-    maxFontSize = 100;
-    basePercentage = isVertical ? 0.06 : 0.055;
-  } else if (referenceDimension >= 720) {
-    minFontSize = 35;
-    maxFontSize = 70;
-    basePercentage = isVertical ? 0.055 : 0.05;
-  } else {
-    minFontSize = 32;
-    maxFontSize = 65;
-    basePercentage = isVertical ? 0.065 : 0.06;
-  }
-
-  const pixelFactor = Math.log10(totalPixels / 2073600) * 0.15 + 1;
-  const adjustedPercentage = basePercentage * Math.min(pixelFactor, 1.4);
-  const fontSize = Math.max(
-    minFontSize,
-    Math.min(maxFontSize, Math.floor(referenceDimension * adjustedPercentage))
-  );
-
-  const minSpacing = 40;
-  const maxSpacing = fontSize * 1.25;
-  const spacing = Math.max(
-    minSpacing,
-    Math.min(maxSpacing, fontSize * (1.5 + (1 - fontSize / 48)))
-  );
-
-  const segments = processSubtitleSegments(subtitles);
-  let totalChars = 0;
-  let totalWords = 0;
-  segments.forEach((segment) => {
-    totalChars += segment.text.length;
-    totalWords += segment.text.split(' ').length;
-  });
-  const avgLength = segments.length > 0 ? totalChars / segments.length : 30;
-  const avgWords = segments.length > 0 ? totalWords / segments.length : 5;
-
-  const scaleFactor = calculateScaleFactor(avgLength, avgWords);
-  const finalFontSize = Math.max(
-    minFontSize,
-    Math.min(maxFontSize, Math.floor(fontSize * scaleFactor))
-  );
-  const scaledMaxSpacing = maxSpacing * (scaleFactor > 1 ? scaleFactor : 1);
-  const finalSpacing = Math.max(
-    minSpacing,
-    Math.min(scaledMaxSpacing, Math.floor(spacing * scaleFactor))
-  );
-
-  log.debug('Font calculation:', {
-    videoDimensionen: `${metadata.width}x${metadata.height}`,
-    avgTextLength: avgLength.toFixed(1),
-    scaleFactor: scaleFactor.toFixed(2),
-    finalFontSize: `${finalFontSize}px`,
-    finalSpacing: `${finalSpacing}px`,
-  });
-
-  return { finalFontSize, finalSpacing };
-}
-
-function calculateScaleFactor(avgChars: number, avgWords: number): number {
-  const shortCharThreshold = 20;
-  const longCharThreshold = 40;
-  const shortWordThreshold = 3;
-  const longWordThreshold = 7;
-
-  let charFactor: number;
-  if (avgChars <= shortCharThreshold) {
-    charFactor = 1.35;
-  } else if (avgChars >= longCharThreshold) {
-    charFactor = 0.95;
-  } else {
-    const range = longCharThreshold - shortCharThreshold;
-    const position = avgChars - shortCharThreshold;
-    charFactor = 1.35 - (1.35 - 0.95) * (position / range);
-  }
-
-  let wordFactor: number;
-  if (avgWords <= shortWordThreshold) {
-    wordFactor = 1.25;
-  } else if (avgWords >= longWordThreshold) {
-    wordFactor = 0.95;
-  } else {
-    const range = longWordThreshold - shortWordThreshold;
-    const position = avgWords - shortWordThreshold;
-    wordFactor = 1.25 - (1.25 - 0.95) * (position / range);
-  }
-
-  return charFactor * 0.7 + wordFactor * 0.3;
-}
-
 function processSubtitleSegments(subtitles: string): SubtitleSegment[] {
   log.debug('[downloadUtils] Raw subtitles input (last 500 chars):', subtitles.slice(-500));
 
@@ -791,4 +678,4 @@ export {
   processSubtitleSegments,
 };
 
-export type { ExportParams, SubtitleSegment, VideoMetadata, FontSizes, QualitySettings };
+export type { ExportParams, SubtitleSegment, VideoMetadata, QualitySettings };

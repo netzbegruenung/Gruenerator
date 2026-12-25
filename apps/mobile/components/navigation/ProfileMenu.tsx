@@ -1,6 +1,5 @@
 import { useAuth } from '@gruenerator/shared/hooks';
-import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
-import { useRouter, type Href } from 'expo-router';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useCallback, useRef, useState } from 'react';
 import {
   View,
@@ -10,34 +9,18 @@ import {
   StyleSheet,
   useColorScheme,
   useWindowDimensions,
+  type ViewInstance,
 } from 'react-native';
 
 import { useUnreadCount } from '../../hooks/useNotifications';
 import { logout } from '../../services/auth';
-import { useSettingsSheetStore } from '../../stores/settingsSheetStore';
 import { lightTheme, darkTheme, colors, spacing, borderRadius, BODY_FONT } from '../../theme';
 import { ProfileAvatar } from '../common';
 import { NotificationList } from '../notifications/NotificationList';
+import { openSettings } from '../settings/openSettings';
 
-interface MenuItem {
-  key: string;
-  label: string;
-  icon: IoniconsIconName;
-  href: Href;
-}
-
-// Projekte and Agentura live here and in the drawer only — the bottom bar is
-// reserved for the four everyday surfaces (Chat, Arbeiten, Studio, Wissen).
-// Einstellungen is not in this list: it is a sheet, not a destination.
-const MENU_ITEMS: MenuItem[] = [
-  {
-    key: 'projekte',
-    label: 'Projekte',
-    icon: 'people-circle-outline',
-    href: '/(focused)/projekte',
-  },
-  { key: 'agentura', label: 'Agentura', icon: 'people-outline', href: '/(focused)/agents' },
-];
+// Projekte and Agentura are tiles on Arbeiten; Einstellungen is a sheet, not a
+// destination. What is left here is about the account.
 
 const getPossessiveForm = (name: string | undefined): string => {
   if (!name) return 'Dein';
@@ -54,16 +37,18 @@ interface Anchor {
 
 const PANEL_WIDTH = 280;
 
+/** The badge sits on a 32 pt avatar; past this scale it would cover it. Its pill grows
+ *  with the text (`minHeight`): at a fixed 16 pt, „9+" was cut off from 200 % on (#6271). */
+export const BADGE_MAX_FONT_SCALE = 1.5;
+
 export function ProfileMenu() {
   const colorScheme = useColorScheme();
   const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
-  const router = useRouter();
   const { width: screenWidth, height: screenHeight } = useWindowDimensions();
   const { user, isLoggingOut } = useAuth();
   const { count: unreadCount } = useUnreadCount();
-  const openSettings = useSettingsSheetStore((s) => s.open);
 
-  const triggerRef = useRef<View>(null);
+  const triggerRef = useRef<ViewInstance>(null);
   const [open, setOpen] = useState(false);
   const [anchor, setAnchor] = useState<Anchor>({ top: 0, right: 0 });
 
@@ -76,14 +61,6 @@ export function ProfileMenu() {
       setOpen(true);
     });
   }, [screenWidth]);
-
-  const navigateTo = useCallback(
-    (href: Href) => {
-      setOpen(false);
-      router.push(href);
-    },
-    [router]
-  );
 
   const handleLogout = useCallback(() => {
     setOpen(false);
@@ -99,18 +76,26 @@ export function ProfileMenu() {
         onPress={handleOpen}
         style={styles.trigger}
         hitSlop={8}
-        accessibilityLabel="Profilmenü öffnen"
+        // The badge sits inside the button, and on iOS an accessible element hides its
+        // children: without the count here, VoiceOver never heard it (#6271).
+        accessibilityLabel={
+          unreadCount > 0
+            ? `Profilmenü öffnen, ${unreadCount} ungelesene Benachrichtigungen`
+            : 'Profilmenü öffnen'
+        }
         accessibilityRole="button"
       >
         <ProfileAvatar
-          avatarRobotId={user?.avatar_robot_id}
+          userId={user?.id}
           displayName={user?.display_name}
           email={user?.email}
           size="small"
         />
         {unreadCount > 0 && (
           <View style={styles.triggerBadge}>
-            <Text style={styles.triggerBadgeText}>{unreadCount > 9 ? '9+' : unreadCount}</Text>
+            <Text maxFontSizeMultiplier={BADGE_MAX_FONT_SCALE} style={styles.triggerBadgeText}>
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </Text>
           </View>
         )}
       </Pressable>
@@ -122,14 +107,17 @@ export function ProfileMenu() {
         onRequestClose={() => setOpen(false)}
         statusBarTranslucent
       >
-        <Pressable
-          style={styles.backdrop}
-          onPress={() => setOpen(false)}
-          accessibilityRole="button"
-          accessibilityLabel="Profilmenü schließen"
-        >
+        {/* Backdrop and panel are siblings: on iOS an accessible element hides everything
+            inside it, so a panel nested in the backdrop button was out of VoiceOver's
+            reach — the tree held only „Profilmenü schließen" (#6271). */}
+        <View style={styles.backdrop}>
           <Pressable
-            onPress={(e) => e.stopPropagation()}
+            style={StyleSheet.absoluteFill}
+            onPress={() => setOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Profilmenü schließen"
+          />
+          <View
             style={[
               styles.panel,
               {
@@ -140,7 +128,6 @@ export function ProfileMenu() {
                 borderColor: theme.border,
               },
             ]}
-            accessibilityRole="none"
           >
             <Pressable
               onPress={() => {
@@ -155,7 +142,7 @@ export function ProfileMenu() {
               accessibilityLabel="Profil und Einstellungen öffnen"
             >
               <ProfileAvatar
-                avatarRobotId={user?.avatar_robot_id}
+                userId={user?.id}
                 displayName={user?.display_name}
                 email={user?.email}
                 size="medium"
@@ -174,21 +161,6 @@ export function ProfileMenu() {
             </Pressable>
 
             <View style={[styles.separator, { backgroundColor: theme.border }]} />
-
-            {MENU_ITEMS.map((item) => (
-              <Pressable
-                key={item.key}
-                onPress={() => navigateTo(item.href)}
-                style={({ pressed }) => [
-                  styles.row,
-                  { backgroundColor: pressed ? theme.surface : 'transparent' },
-                ]}
-                accessibilityRole="button"
-              >
-                <Ionicons name={item.icon} size={20} color={theme.textSecondary} />
-                <Text style={[styles.rowLabel, { color: theme.text }]}>{item.label}</Text>
-              </Pressable>
-            ))}
 
             <Pressable
               onPress={() => {
@@ -229,8 +201,8 @@ export function ProfileMenu() {
                 {isLoggingOut ? 'Wird abgemeldet…' : 'Abmelden'}
               </Text>
             </Pressable>
-          </Pressable>
-        </Pressable>
+          </View>
+        </View>
       </Modal>
     </>
   );
@@ -248,7 +220,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.error[500],
     borderRadius: 9,
     minWidth: 16,
-    height: 16,
+    minHeight: 16,
     alignItems: 'center',
     justifyContent: 'center',
     paddingHorizontal: 3,

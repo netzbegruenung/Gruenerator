@@ -1,62 +1,103 @@
-// Contiguous tool-call runs, derived from the message parts.
+// How an assistant message's parts group into tool runs — one rule for web and
+// mobile, both of which render through assistant-ui's `MessagePrimitive.GroupedParts`.
 //
-// Web gets the run boundaries handed to it by assistant-ui's `ToolGroup` slot
-// (`startIndex`/`endIndex`). `@assistant-ui/react-native` has no such slot, so
-// mobile has to find the run itself — which is all this does, so that both
-// platforms then feed the SAME `computeToolGroupView` and can't disagree about
-// when a run collects under a header or collapses.
+// A run is a maximal stretch of adjacent grouped tool calls; it draws the chrome
+// `computeToolGroupView` decides (live header while streaming, collapsed row once
+// a long run is done). Standalone tool calls stay out of every run, so a finished
+// run can never fold them away.
 
-import { computeToolGroupView, type PartLike, type ToolGroupView } from './narrationView';
+import { computeToolGroupView, type ToolGroupView } from './narrationView';
+import { TOOL_GRANT_TOOL_NAME } from './toolGrant';
 import { visibleToolNames } from './toolStatusLine';
 
-export interface ToolRunView {
-  /** This card opens the run, so it is the one that renders the group chrome. */
-  isRunStart: boolean;
-  /** Stable per-run key (the first card's id) — what expand state is keyed on. */
-  runKey: string;
-  view: ToolGroupView;
+/**
+ * Cards that ask the person something or ARE the result of the turn. They must
+ * stay visible, so they render on their own instead of inside a run.
+ */
+const STANDALONE_TOOL_NAMES: ReadonlySet<string> = new Set([
+  'ask_human',
+  TOOL_GRANT_TOOL_NAME,
+  'sharepic',
+  'research',
+]);
+
+/** The slice of a message part the grouping reads. */
+export interface GroupablePart {
+  readonly type: string;
+  readonly toolName?: string;
+  readonly parentId?: string;
+  readonly approval?: unknown;
 }
 
 /**
- * The run `toolCallId` belongs to, or null if the id isn't among the parts.
- *
- * A run is a maximal stretch of adjacent `tool-call` parts. Retrieval steps stay
- * IN the run (they keep two cards adjacent) but out of the counting — they draw
- * no card, and group chrome describes cards, so counting them would promise
- * "3 Suchen" above a stack that renders two things.
+ * A tool call that renders outside any run: the standalone tools above, and any
+ * call carrying an approval gate. A gated call stays standalone after the
+ * decision too — leaving the run then would remount its card under the reader.
  */
-export function selectToolRun(
-  parts: ReadonlyArray<PartLike>,
-  toolCallId: string,
+export function isStandaloneToolCall(part: GroupablePart): boolean {
+  return (
+    part.type === 'tool-call' &&
+    (part.approval != null || STANDALONE_TOOL_NAMES.has(part.toolName ?? ''))
+  );
+}
+
+/**
+ * `groupBy` for `MessagePrimitive.GroupedParts`. Text runs group too, only so a
+ * run knows its part indices (web folds a sharepic preamble by them). A
+ * module-level function, so its identity is stable and the tree stays memoized.
+ */
+export function chatPartGroupBy(part: GroupablePart): ['group-tool'] | ['group-text'] | [] {
+  if (part.type === 'tool-call') return isStandaloneToolCall(part) ? [] : ['group-tool'];
+  if (part.type === 'text') return ['group-text'];
+  return [];
+}
+
+/** Separator for the joined tool-name key; never occurs in tool names. */
+const NAME_SEPARATOR = '\u0000';
+
+export interface ToolRunState {
+  /** Tool names of the run, joined — a primitive, so selectors can compare it. */
+  readonly toolNamesKey: string;
+  readonly sameParentRun: boolean;
+  /** The run is the tail of a running message. */
+  readonly isStreaming: boolean;
+}
+
+/**
+ * The run at `indices` (a `group-tool` node's part indices, one contiguous
+ * range). Returns only primitives: callers select it through `useShallow`, and
+ * a fresh array per call would loop useSyncExternalStore into React #185.
+ */
+export function selectToolRunState(
+  parts: ReadonlyArray<GroupablePart>,
+  indices: ReadonlyArray<number>,
   isMessageRunning: boolean
-): ToolRunView | null {
-  const index = parts.findIndex((p) => p.type === 'tool-call' && p.toolCallId === toolCallId);
-  if (index < 0) return null;
-
-  let start = index;
-  while (start > 0 && parts[start - 1]?.type === 'tool-call') start--;
-  let end = index;
-  while (end < parts.length - 1 && parts[end + 1]?.type === 'tool-call') end++;
-
-  const run = parts.slice(start, end + 1);
-  const firstParentId = run[0]?.parentId;
-  const sameParentRun =
-    run.length >= 2 && firstParentId != null && run.every((p) => p.parentId === firstParentId);
-  const toolNames = visibleToolNames(run.map((p) => p.toolName ?? 'unknown'));
-
-  // Streaming means the run is still the tail of the message — same test web's
-  // ToolCallGroup makes. Empty text parts are dropped in conversion, so a
-  // running turn genuinely ends on its last card.
+): ToolRunState {
+  const start = indices[0] ?? 0;
+  const end = indices[indices.length - 1] ?? -1;
+  const run = parts.slice(start, end + 1).filter((p) => p.type === 'tool-call');
   const lastIndex = parts.length - 1;
-  const isStreaming = isMessageRunning && lastIndex >= start && lastIndex <= end;
-
+  const firstParentId = run[0]?.parentId;
   return {
-    isRunStart: index === start,
-    runKey: run[0]?.toolCallId ?? toolCallId,
-    view: computeToolGroupView({
-      toolNames,
-      sameParentRun: sameParentRun && toolNames.length >= 2,
-      isStreaming,
-    }),
+    toolNamesKey: run.map((p) => p.toolName ?? 'unknown').join(NAME_SEPARATOR),
+    sameParentRun:
+      run.length >= 2 && firstParentId != null && run.every((p) => p.parentId === firstParentId),
+    isStreaming: isMessageRunning && lastIndex >= start && lastIndex <= end,
   };
+}
+
+/**
+ * The chrome a run draws. Retrieval steps stay in the run but out of the count:
+ * they draw no card, and the header describes cards — counting them would
+ * promise "3 Suchen" above a stack that renders two things.
+ */
+export function toolRunView(state: ToolRunState): ToolGroupView {
+  const toolNames = visibleToolNames(
+    state.toolNamesKey ? state.toolNamesKey.split(NAME_SEPARATOR) : []
+  );
+  return computeToolGroupView({
+    toolNames,
+    sameParentRun: state.sameParentRun && toolNames.length >= 2,
+    isStreaming: state.isStreaming,
+  });
 }

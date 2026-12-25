@@ -6,20 +6,30 @@ import express, { type Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
+import { requireAiConsent } from '../../middleware/requireAiConsent.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
-import { ImageGenerationCounter } from '../../services/counters/index.js';
-import { FluxImageService, buildUniversalPrompt } from '../../services/flux/index.js';
+import {
+  FluxImageService,
+  buildUniversalPrompt,
+  resolveImageEditModel,
+} from '../../services/flux/index.js';
+import {
+  getTreeBudget,
+  toTreeBudgetStatusDto,
+  treeBudgetSpentMessage,
+  treeCostForImage,
+  TreeBudgetUnavailableError,
+} from '../../services/trees/index.js';
 import { getImageModelForUser } from '../../services/user/imageModelPreference.js';
 import { createLogger } from '../../utils/logger.js';
-import { redisClient } from '../../utils/redis/index.js';
-import { addKiLabel } from '../sharepic/sharepic_canvas/imagine_label_canvas.js';
+import { applyKiLabel } from '../sharepic/sharepic_canvas/imagine_label_canvas.js';
 
 const log = createLogger('imageEditing');
 
 const router = express.Router();
-const upload = multer({ storage: multer.memoryStorage() });
-const imageCounter = new ImageGenerationCounter(redisClient);
+const upload = multer({ storage: multer.memoryStorage(), defParamCharset: 'utf8' });
 
 // ============================================================================
 // Type Definitions
@@ -226,6 +236,7 @@ export function buildAllyMakerPrompt(placementText: string, _isPrecision = false
 router.post(
   '/prompt',
   requireAuth,
+  requireAiConsent,
   upload.single('image'),
   validateBody(promptRequestSchema),
   async (req: TypedRequest<PromptRequestBody>, res: Response) => {
@@ -237,23 +248,10 @@ router.post(
         return res.status(401).json({ success: false, error: 'Authentication required' });
       }
 
-      const limitStatus = await imageCounter.checkLimit(userId);
-      if (!limitStatus.canGenerate) {
-        log.debug(
-          `[Image Edit] Request rejected: User ${userId} has reached daily limit (${limitStatus.count}/${limitStatus.limit})`
-        );
-        return res.status(429).json({
-          success: false,
-          error: 'Daily image generation limit reached',
-          data: limitStatus,
-          message: `You have reached your daily limit of ${limitStatus.limit} image generations. Try again tomorrow.`,
-        });
-      }
-
       const userText = req.body.text || req.body.instruction || '';
       const isPrecision = req.body.precision === 'true' || req.body.precision === true;
       log.debug(
-        `[Image Edit] Processing request with instruction: "${userText?.substring(0, 100)}..." (User: ${userId}, Usage: ${limitStatus.count + 1}/${limitStatus.limit}, Precision: ${isPrecision})`
+        `[Image Edit] Processing request with instruction: "${userText?.substring(0, 100)}..." (User: ${userId}, Precision: ${isPrecision})`
       );
 
       if (!userText || userText.trim().length === 0) {
@@ -272,7 +270,7 @@ router.post(
 
       const now = new Date();
       const today = now.toISOString().split('T')[0];
-      const baseDir = path.join(process.cwd(), 'uploads', 'flux', 'edits', today);
+      const baseDir = uploadsPath('flux', 'edits', today);
       if (!fs.existsSync(baseDir)) {
         fs.mkdirSync(baseDir, { recursive: true });
       }
@@ -300,30 +298,59 @@ router.post(
             ? buildUniversalPrompt(userText)
             : buildGreenEditPrompt(userText, isPrecision);
 
-      const userModel = IMAGE_MODEL_BY_ID[await getImageModelForUser(userId)];
-      const flux = await FluxImageService.create(userModel.backend, userModel.modelPath);
+      // Diese Route hat zwingend ein Referenzbild (req.file, siehe 400 oben):
+      // die zentrale referenzabhängige Wahl routet Melious damit auf BFL Flux
+      // Klein — Melious lehnt Referenzbilder ab.
+      const userModel =
+        IMAGE_MODEL_BY_ID[resolveImageEditModel(await getImageModelForUser(userId), 1)];
+      const cost = treeCostForImage(userModel.costMultiplier);
+      const budget = getTreeBudget();
+      const reservation = await budget.reserve(userId, cost);
+      if (!reservation.ok) {
+        if (reservation.reason === 'unavailable') {
+          return res
+            .status(503)
+            .json({ success: false, error: new TreeBudgetUnavailableError().message });
+        }
+        log.debug(`[Image Edit] Request rejected: User ${userId} has reached the tree budget`);
+        const message = treeBudgetSpentMessage(reservation.status, cost);
+        return res.status(429).json({
+          success: false,
+          error: message,
+          data: toTreeBudgetStatusDto(reservation.status),
+          message,
+        });
+      }
+
       log.debug(`[Image Edit] Starting image generation with model ${userModel.id}`);
-      const { request, result, stored } = (await flux.generateFromImage(
-        prompt,
-        req.file.buffer,
-        req.file.mimetype,
-        { output_format: 'jpeg', safety_tolerance: 2 }
-      )) as FluxGenerationResult;
+      let generationResult: FluxGenerationResult;
+      try {
+        // Inside the try: a failing `create()` would otherwise keep the booking.
+        const flux = await FluxImageService.create(
+          userModel.backend,
+          userModel.modelPath,
+          userModel.resolution
+        );
+        generationResult = (await flux.generateFromImage(
+          prompt,
+          req.file.buffer,
+          req.file.mimetype,
+          { output_format: 'jpeg', safety_tolerance: 2 }
+        )) as FluxGenerationResult;
+      } catch (error) {
+        await budget.release(userId, cost, reservation.status.day);
+        throw error;
+      }
+      const { request, result, stored } = generationResult;
 
       log.debug(
         `[Image Edit] Image generation completed successfully, output size: ${Math.round(stored.size / 1024)}KB`
       );
 
       const fluxImageBuffer = Buffer.from(stored.base64, 'base64');
-      const labeledBuffer = await addKiLabel(fluxImageBuffer);
+      const labeledBuffer = await applyKiLabel(fluxImageBuffer);
       const labeledBase64 = labeledBuffer.toString('base64');
       fs.writeFileSync(stored.filePath, labeledBuffer);
-
-      const incrementResult = await imageCounter.incrementCount(
-        userId,
-        Math.round(userModel.costMultiplier * 100)
-      );
-      log.debug(`[Image Edit] Updated usage counter for user ${userId}:`, incrementResult);
 
       return res.json({
         success: true,
@@ -345,6 +372,7 @@ router.post(
           base64: `data:image/jpeg;base64,${labeledBase64}`,
         },
         mode: 'pro',
+        usage: toTreeBudgetStatusDto(reservation.status),
       });
     } catch (error: unknown) {
       const errMsg = error instanceof Error ? error.message : String(error);
@@ -392,6 +420,7 @@ router.post(
 router.post(
   '/generate',
   requireAuth,
+  requireAiConsent,
   upload.single('image'),
   validateBody(promptRequestSchema),
   async (req: TypedRequest<PromptRequestBody>, res: Response) => {
@@ -403,23 +432,10 @@ router.post(
         return res.status(401).json({ success: false, error: 'Authentication required' });
       }
 
-      const limitStatus = await imageCounter.checkLimit(userId);
-      if (!limitStatus.canGenerate) {
-        log.debug(
-          `[Image Edit Generate] Request rejected: User ${userId} has reached daily limit (${limitStatus.count}/${limitStatus.limit})`
-        );
-        return res.status(429).json({
-          success: false,
-          error: 'Daily image generation limit reached',
-          data: limitStatus,
-          message: `You have reached your daily limit of ${limitStatus.limit} image generations. Try again tomorrow.`,
-        });
-      }
-
       const userText = req.body.text || req.body.instruction || '';
       const isPrecision = req.body.precision === 'true' || req.body.precision === true;
       log.debug(
-        `[Image Edit Generate] Processing request with instruction: "${userText?.substring(0, 100)}..." (User: ${userId}, Usage: ${limitStatus.count + 1}/${limitStatus.limit}, Precision: ${isPrecision})`
+        `[Image Edit Generate] Processing request with instruction: "${userText?.substring(0, 100)}..." (User: ${userId}, Precision: ${isPrecision})`
       );
 
       if (!userText || userText.trim().length === 0) {
@@ -432,7 +448,7 @@ router.post(
       let inputPath: string | null = null;
 
       if (req.file) {
-        const inputDir = path.join(process.cwd(), 'uploads', 'flux', 'edits', today);
+        const inputDir = uploadsPath('flux', 'edits', today);
         fs.mkdirSync(inputDir, { recursive: true });
         const originalExt = path.extname(req.file.originalname || '').toLowerCase();
         const guessedExt =
@@ -455,22 +471,59 @@ router.post(
             ? buildUniversalPrompt(userText)
             : buildGreenEditPrompt(userText, isPrecision);
 
-      const userModel = IMAGE_MODEL_BY_ID[await getImageModelForUser(userId)];
-      const flux = await FluxImageService.create(userModel.backend, userModel.modelPath);
+      // req.file ist hier optional: nur MIT Referenzbild wird die zentrale
+      // referenzabhängige Wahl aktiv (Melious → BFL Flux Klein); ohne Bild
+      // bleibt das Text-zu-Bild-Default (im DE-Kontext Melious) stehen.
+      const userModel =
+        IMAGE_MODEL_BY_ID[
+          resolveImageEditModel(await getImageModelForUser(userId), req.file ? 1 : 0)
+        ];
+      const cost = treeCostForImage(userModel.costMultiplier);
+      const budget = getTreeBudget();
+      const reservation = await budget.reserve(userId, cost);
+      if (!reservation.ok) {
+        if (reservation.reason === 'unavailable') {
+          return res
+            .status(503)
+            .json({ success: false, error: new TreeBudgetUnavailableError().message });
+        }
+        log.debug(
+          `[Image Edit Generate] Request rejected: User ${userId} has reached the tree budget`
+        );
+        const message = treeBudgetSpentMessage(reservation.status, cost);
+        return res.status(429).json({
+          success: false,
+          error: message,
+          data: toTreeBudgetStatusDto(reservation.status),
+          message,
+        });
+      }
+
       let generationResult: FluxGenerationResult;
 
-      if (req.file) {
-        generationResult = (await flux.generateFromImage(
-          prompt,
-          req.file.buffer,
-          req.file.mimetype,
-          { output_format: 'jpeg', safety_tolerance: 2 }
-        )) as FluxGenerationResult;
-      } else {
-        generationResult = (await flux.generateFromPrompt(prompt, {
-          output_format: 'jpeg',
-          safety_tolerance: 2,
-        })) as FluxGenerationResult;
+      try {
+        // Inside the try: a failing `create()` would otherwise keep the booking.
+        const flux = await FluxImageService.create(
+          userModel.backend,
+          userModel.modelPath,
+          userModel.resolution
+        );
+        if (req.file) {
+          generationResult = (await flux.generateFromImage(
+            prompt,
+            req.file.buffer,
+            req.file.mimetype,
+            { output_format: 'jpeg', safety_tolerance: 2 }
+          )) as FluxGenerationResult;
+        } else {
+          generationResult = (await flux.generateFromPrompt(prompt, {
+            output_format: 'jpeg',
+            safety_tolerance: 2,
+          })) as FluxGenerationResult;
+        }
+      } catch (error) {
+        await budget.release(userId, cost, reservation.status.day);
+        throw error;
       }
 
       const { request, result, stored } = generationResult;
@@ -480,15 +533,9 @@ router.post(
       );
 
       const fluxImageBuffer = Buffer.from(stored.base64, 'base64');
-      const labeledBuffer = await addKiLabel(fluxImageBuffer);
+      const labeledBuffer = await applyKiLabel(fluxImageBuffer);
       const labeledBase64 = labeledBuffer.toString('base64');
       fs.writeFileSync(stored.filePath, labeledBuffer);
-
-      const incrementResult = await imageCounter.incrementCount(
-        userId,
-        Math.round(userModel.costMultiplier * 100)
-      );
-      log.debug(`[Image Edit Generate] Updated usage counter for user ${userId}:`, incrementResult);
 
       return res.json({
         success: true,
@@ -503,6 +550,7 @@ router.post(
           base64: `data:image/jpeg;base64,${labeledBase64}`,
         },
         mode: 'pro',
+        usage: toTreeBudgetStatusDto(reservation.status),
       });
     } catch (error: unknown) {
       const errMsg = error instanceof Error ? error.message : String(error);

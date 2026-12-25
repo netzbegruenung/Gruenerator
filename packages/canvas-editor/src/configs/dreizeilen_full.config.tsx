@@ -5,26 +5,7 @@
  * Migrated from monolithic 1,107-line DreizeilenCanvas component.
  */
 
-import { HiCog, HiPhotograph, HiSparkles } from 'react-icons/hi';
-import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi';
-
-import { buildAssetCapability } from '../ai/assetCapability';
-import { createAiSectionRegistration } from '../ai/createAiSectionRegistration';
-import { buildIllustrationCapability } from '../ai/illustrationCapability';
-import { AssetsSection, ImageBackgroundSection } from '../sidebar';
-import { CombinedTextSection } from '../sidebar/sections/CombinedTextSection';
-import { BalkenSettingsSection } from '../sidebar/sections/BalkenSettingsSection';
-import { FrameSettingsSection } from '../sidebar/sections/FrameSettingsSection';
-import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
-import { CANVAS_RECOMMENDED_ASSETS, SYSTEM_ASSETS } from '../utils/canvasAssets';
-import {
-  calculateDreizeilenLayout,
-  COLOR_SCHEMES,
-  getColorScheme,
-  DREIZEILEN_CONFIG,
-} from '../utils/dreizeilenLayout';
-
-import { ADDITIONAL_TEXT_DEFAULTS } from './dreizeilen.constants';
+import { describeCanvasElements, buildIllustrationCapability } from '@ggraphic/editor/ai';
 import {
   createAssetActions,
   createIconActions,
@@ -33,29 +14,65 @@ import {
   createIllustrationActions,
   createPillBadgeActions,
   createCircleBadgeActions,
-  createBalkenActions,
   createFrameActions,
-} from './factory/actionFactories';
-import { makeSectionDefiner } from './factory/defineSection';
-import { injectFeatureProps } from './featureInjector';
-import { PLACEHOLDER_TEXT } from './placeholders';
-import { createShareSection } from './shareSection';
+  createUserImageActions,
+  carryBackgroundAdjustments,
+  carryBackgroundRotation,
+  carryTemplateRotations,
+  carryTemplateTextAligns,
+  makeSectionDefiner,
+  injectFeatureProps,
+  PLACEHOLDER_TEXT,
+  createShareSection,
+  type FullCanvasConfig,
+  type LayoutResult as GenericLayoutResult,
+  type AdditionalText,
+} from '@ggraphic/editor/config';
+import {
+  zoomBackground,
+  straightenResetFor,
+  type StockImageAttribution,
+  type AssetInstance,
+  type ChartInstance,
+  type CircleBadgeInstance,
+  type FrameInstance,
+  type IllustrationInstance,
+  type PillBadgeInstance,
+  type ShapeInstance,
+  type UserImageInstance,
+} from '@ggraphic/editor/elements';
+import { CombinedTextSection, FrameSettingsSection } from '@ggraphic/editor/sidebar';
+import {
+  buildSharepicSnapshot,
+  getSharepicTemplateDescriptor,
+  type CanvasAiOperation,
+  type CanvasAiSnapshot,
+} from '@gruenerator/contracts';
+import { HiCog } from 'react-icons/hi';
+import { PiFrameCornersFill, PiSquaresFourFill, PiTextAa } from 'react-icons/pi';
 
-import type { TemplateAiCapabilities } from '../ai/types';
+import { buildAssetCapability } from '../ai/assetCapability';
+import { CANVAS_RECOMMENDED_ASSETS, SYSTEM_ASSETS } from '../brand/grueneAssets';
+import { dreizeilenShareMetadata } from '../brand/grueneShareMetadata';
+import { AssetsSection } from '../sidebar';
+import { BalkenSettingsSection } from '../sidebar/sections/BalkenSettingsSection';
+import { balkenExtent, fitBalkenAfterTextEdit, fitBalkenToCanvas } from '../utils/balkenBounds';
+import {
+  calculateDreizeilenLayout,
+  COLOR_SCHEMES,
+  getColorScheme,
+  DREIZEILEN_CONFIG,
+} from '../utils/dreizeilenLayout';
+
+import { DEFAULT_PHOTO_BACKGROUND_DE, PHOTO_BACKGROUND_COLORS_DE } from './backgroundPalettes';
+import { chatTab, createCommonSectionEntries, toolsTab, uploadsTab } from './commonSections';
+import { ADDITIONAL_TEXT_DEFAULTS } from './dreizeilen.constants';
+import { createBalkenActions } from './factory/balkenActions';
+import { carryPhotoAlt, PHOTO_ALT_KEY } from './photoAlt';
+
+import type { BalkenInstance } from '../utils/balkenUtils';
+import type { SharepicAiCapabilities } from './aiCapabilities';
 import type { DreizeilenFullState, DreizeilenFullActions } from './dreizeilen.types';
-import type { CanvasAiSnapshot } from '@gruenerator/contracts';
-import type {
-  FullCanvasConfig,
-  LayoutResult as GenericLayoutResult,
-  AdditionalText,
-} from './types';
-import type { StockImageAttribution } from '../common/imageSourceTypes';
-import type { BalkenInstance } from '../primitives/BalkenGroup';
-import type { AssetInstance } from '../utils/canvasAssets';
-import type { CircleBadgeInstance } from '../utils/circleBadgeUtils';
-import type { IllustrationInstance } from '../utils/illustrations/types';
-import type { PillBadgeInstance } from '../utils/pillBadgeUtils';
-import type { ShapeInstance } from '../utils/shapes';
 
 // ============================================================================
 // CONSTANTS
@@ -74,13 +91,16 @@ const SUNFLOWER_CONFIG = {
 // HELPER: CREATE BALKEN INSTANCE
 // ============================================================================
 
+/** The one balken this template owns; everything else on the canvas is the user's. */
+const PRIMARY_BALKEN_ID = 'dreizeilen-balken';
+
 /**
  * Creates a single BalkenInstance for the 3-bar Dreizeilen canvas
  * This is computed from state rather than being stored directly
  */
 function createBalkenInstance(state: Partial<DreizeilenFullState>): BalkenInstance {
   return {
-    id: 'dreizeilen-balken',
+    id: PRIMARY_BALKEN_ID,
     mode: 'triple' as const,
     colorSchemeId: state.colorSchemeId ?? 'tanne-sand',
     widthScale: state.balkenWidthScale ?? 1,
@@ -91,6 +111,24 @@ function createBalkenInstance(state: Partial<DreizeilenFullState>): BalkenInstan
     opacity: state.balkenOpacity ?? 1,
     barOffsets: state.barOffsets,
   };
+}
+
+/**
+ * Regenerates the derived primary balken and keeps every hand-added one.
+ *
+ * Both the seed and the edit path go through here so the rule lives once. It
+ * is also what lets `GenericCanvas.handleRemotePageState` hand the collection
+ * straight back in: the primary is fully derived from the scalar state fields
+ * (`balkenOffset`, `balkenScale`, `barOffsets`, the three lines, …), so
+ * rebuilding it is deterministic and never ping-pongs across clients, while
+ * the decorative ones survive a remote text edit (#3421).
+ */
+function reconcileBalkenInstances(
+  state: Partial<DreizeilenFullState>,
+  existing: BalkenInstance[] | undefined
+): BalkenInstance[] {
+  const decorative = (existing ?? []).filter((b) => b.id !== PRIMARY_BALKEN_ID);
+  return [createBalkenInstance(state), ...decorative];
 }
 
 // ============================================================================
@@ -109,6 +147,10 @@ const calculateLayout = (state: DreizeilenFullState): GenericLayoutResult => {
   );
 
   const colorScheme = getColorScheme(state.colorSchemeId);
+
+  // The sunflower sits on the corner of the bars as drawn, not of layoutResult's block (#4289).
+  const group = balkenExtent(createBalkenInstance(state), CANVAS_WIDTH, CANVAS_HEIGHT);
+  const sunflowerSize = layoutResult.sunflowerSize;
 
   return {
     // Balken (bars) layouts
@@ -132,10 +174,10 @@ const calculateLayout = (state: DreizeilenFullState): GenericLayoutResult => {
     },
     // Sunflower default position
     sunflower: {
-      x: layoutResult.sunflowerDefaultPos?.x ?? CANVAS_WIDTH - 150,
-      y: layoutResult.sunflowerDefaultPos?.y ?? CANVAS_HEIGHT - 150,
-      width: layoutResult.sunflowerSize ?? SUNFLOWER_CONFIG.defaultSize,
-      height: layoutResult.sunflowerSize ?? SUNFLOWER_CONFIG.defaultSize,
+      x: Math.max(0, Math.min(CANVAS_WIDTH - sunflowerSize, group.right - sunflowerSize * 0.6)),
+      y: Math.max(0, Math.min(CANVAS_HEIGHT - sunflowerSize, group.bottom - sunflowerSize * 0.6)),
+      width: sunflowerSize,
+      height: sunflowerSize,
     },
     _meta: {
       colorScheme,
@@ -153,10 +195,118 @@ const calculateLayout = (state: DreizeilenFullState): GenericLayoutResult => {
 // AI CAPABILITY
 // ============================================================================
 
-const dreizeilenAiCapabilities: TemplateAiCapabilities<DreizeilenFullState, DreizeilenFullActions> =
+/**
+ * The server descriptor names the template's editable surface (labels, ranges,
+ * font size); the live canvas reads it too, so both paths show the model the
+ * same thing (#4259). Its bar group is `balken`; on the canvas it is
+ * `PRIMARY_BALKEN_ID`, the id a selection carries.
+ */
+const DESCRIPTOR = getSharepicTemplateDescriptor('dreizeilen')!;
+const FONT_SIZE = DESCRIPTOR.textFields[0]!.fontSize!;
+const BALKEN_SCALE = DESCRIPTOR.elements.find((e) => e.id === 'balken')!.scale!;
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
+
+function describeDreizeilen(state: DreizeilenFullState): CanvasAiSnapshot {
+  // Boundary cast: the descriptor reads state keys by name.
+  const snapshot = buildSharepicSnapshot(DESCRIPTOR, state as unknown as Record<string, unknown>);
+  // Here `scale` multiplies the group's size (applyOperation); the shared label reads like a target.
+  const size = `Größe ${Math.round(state.balkenScale * 100) / 100}`;
+  const balken = snapshot.elementsSummary
+    .filter((e) => e.id === 'balken')
+    .map((e) => ({
+      ...e,
+      id: PRIMARY_BALKEN_ID,
+      label: e.label.replace(
+        `${size} (erlaubt: ${BALKEN_SCALE.min}..${BALKEN_SCALE.max})`,
+        `${size} ("scale" ist ein Faktor darauf, z. B. 0.8 = 20 % kleiner; Ergebnis ${BALKEN_SCALE.min}..${BALKEN_SCALE.max})`
+      ),
+    }));
+  return {
+    ...snapshot,
+    elementsSummary: [
+      ...balken,
+      ...describeCanvasElements(state).filter((e) => e.id !== PRIMARY_BALKEN_ID),
+    ],
+  };
+}
+
+/** Room the bar group keeps from the canvas edge after an AI edit. */
+const BALKEN_CANVAS_MARGIN = 20;
+
+/**
+ * After an op that changes the bar group's text, scale or offset, pull the
+ * group back inside the canvas (#4263). The width follows the longest line,
+ * so a later `set-text` can push a scaled-up group off the edge — a clamp on
+ * the scale alone cannot see that. Only the AI path does this: by hand the
+ * user sees the group where it lands, and may want it to bleed off the edge.
+ */
+function keepBalkenOnCanvas(op: CanvasAiOperation, actions: DreizeilenFullActions) {
+  const changesBalken =
+    op.kind === 'set-text' ||
+    op.kind === 'set-font-size' ||
+    (op.kind === 'update-element' && op.elementId === PRIMARY_BALKEN_ID);
+  if (changesBalken) actions.fitBalkenToCanvas();
+}
+
+/**
+ * The state with the primary bar group pulled inside the canvas, or null when
+ * it already fits.
+ */
+function fitPrimaryBalken(state: DreizeilenFullState): DreizeilenFullState | null {
+  const found = state.balkenInstances.find((b) => b.id === PRIMARY_BALKEN_ID);
+  if (!found) return null;
+  // A relative AI scale can leave the template range; bring it back first.
+  const scale = clamp(found.scale, BALKEN_SCALE.min, BALKEN_SCALE.max);
+  const fit =
+    fitBalkenToCanvas(
+      { ...found, scale },
+      CANVAS_WIDTH,
+      CANVAS_HEIGHT,
+      BALKEN_CANVAS_MARGIN,
+      BALKEN_SCALE.min
+    ) ?? (scale !== found.scale ? { scale, offset: found.offset } : null);
+  if (!fit) return null;
+  const next = { ...state, balkenScale: fit.scale, balkenOffset: fit.offset };
+  return { ...next, balkenInstances: reconcileBalkenInstances(next, state.balkenInstances) };
+}
+
+/** The fit a chat edit asked for (`balkenFitPending`), with the marker cleared. */
+function fitPendingBalken(state: DreizeilenFullState): DreizeilenFullState | null {
+  if (!state.balkenFitPending) return null;
+  const cleared = { ...state, balkenFitPending: false };
+  return fitPrimaryBalken(cleared) ?? cleared;
+}
+
+/**
+ * After a hand text edit: fits the bar group back in when the text pushed an
+ * edge that was on the canvas over it. An edge already off the canvas was
+ * dragged or scaled there on purpose and does not count.
+ */
+function fitAfterTextEdit(
+  prev: DreizeilenFullState,
+  next: DreizeilenFullState
+): DreizeilenFullState {
+  const before = prev.balkenInstances.find((b) => b.id === PRIMARY_BALKEN_ID);
+  const after = next.balkenInstances.find((b) => b.id === PRIMARY_BALKEN_ID);
+  if (!before || !after) return next;
+  const fit = fitBalkenAfterTextEdit(
+    before,
+    after,
+    CANVAS_WIDTH,
+    CANVAS_HEIGHT,
+    BALKEN_CANVAS_MARGIN,
+    BALKEN_SCALE.min
+  );
+  if (!fit) return next;
+  const fitted = { ...next, balkenScale: fit.scale, balkenOffset: fit.offset };
+  return { ...fitted, balkenInstances: reconcileBalkenInstances(fitted, fitted.balkenInstances) };
+}
+
+const dreizeilenAiCapabilities: SharepicAiCapabilities<DreizeilenFullState, DreizeilenFullActions> =
   {
     supportedOperations: [
       'set-text',
+      'set-font-size',
       'set-color-scheme',
       'toggle-sunflower',
       'add-asset',
@@ -171,16 +321,9 @@ const dreizeilenAiCapabilities: TemplateAiCapabilities<DreizeilenFullState, Drei
 
     illustrations: buildIllustrationCapability(),
 
-    describeForAi: (state): CanvasAiSnapshot => ({
-      template: 'dreizeilen',
-      textFields: [
-        { field: 'line1', label: 'Erste Zeile', value: state.line1 },
-        { field: 'line2', label: 'Zweite Zeile', value: state.line2 },
-        { field: 'line3', label: 'Dritte Zeile', value: state.line3 },
-      ],
-      currentColorScheme: state.colorSchemeId,
-      elementsSummary: [],
-    }),
+    describeForAi: describeDreizeilen,
+
+    afterApply: keepBalkenOnCanvas,
 
     applyOverrides: {
       'set-text': (op, actions) => {
@@ -208,6 +351,20 @@ const dreizeilenAiCapabilities: TemplateAiCapabilities<DreizeilenFullState, Drei
       'toggle-sunflower': (op, actions) => {
         actions.setSunflowerVisible(op.visible);
       },
+      // The three lines share one size. The bars draw their text at a fixed
+      // size, so what makes it larger on screen is the group's scale.
+      'set-font-size': (op, actions, getState) => {
+        if (!DESCRIPTOR.textFields.some((f) => f.field === op.field)) {
+          throw new Error(`Dreizeilen-Vorlage hat kein Feld "${op.field}"`);
+        }
+        const state = getState();
+        const size = clamp(op.size, FONT_SIZE.min, FONT_SIZE.max);
+        const scale = state.balkenScale * (size / state.fontSize);
+        actions.updateBalken(PRIMARY_BALKEN_ID, {
+          scale: clamp(scale, BALKEN_SCALE.min, BALKEN_SCALE.max),
+        });
+        actions.setFontSize(size);
+      },
     },
   };
 
@@ -215,6 +372,7 @@ const section = makeSectionDefiner<DreizeilenFullState, DreizeilenFullActions>()
 
 export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, DreizeilenFullActions> = {
   id: 'dreizeilen',
+  shareMetadata: dreizeilenShareMetadata,
 
   canvas: {
     width: CANVAS_WIDTH,
@@ -247,32 +405,25 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
   ai: dreizeilenAiCapabilities,
 
   tabs: [
-    {
-      id: 'image-background',
-      icon: HiPhotograph,
-      label: 'Hintergrund',
-      ariaLabel: 'Hintergrundbild ändern',
-    },
-    { id: 'settings', icon: HiCog, label: 'Einstellungen', ariaLabel: 'Balken-Einstellungen' },
+    { id: 'settings', icon: HiCog, label: 'Einstellungen', ariaLabel: 'Einstellungen: Balken' },
     {
       id: 'frame-settings',
       icon: PiFrameCornersFill,
       label: 'Rahmen',
       ariaLabel: 'Rahmen-Einstellungen',
     },
-    { id: 'text', icon: PiTextAa, label: 'Text', ariaLabel: 'Texte hinzufügen' },
+    { id: 'text', icon: PiTextAa, label: 'Text', ariaLabel: 'Text hinzufügen' },
     { id: 'assets', icon: PiSquaresFourFill, label: 'Elemente', ariaLabel: 'Elemente hinzufügen' },
     toolsTab,
     uploadsTab,
-    { id: 'ai', icon: HiSparkles, label: 'KI', ariaLabel: 'KI-Vorschläge' },
     chatTab,
   ],
 
   getVisibleTabs: () => {
-    // 'ai' tab kept registered but hidden — Chat tab now drives canvas-AI suggestions.
     // 'settings' tab kept registered but hidden — opened via getAutoSwitchTab on balken
     // selection so the icon strip doesn't shift when a balken is clicked.
-    return ['image-background', 'text', 'assets', 'tools', 'uploads', 'chat', 'share'];
+    // 'share' is not in `tabs`, so listing it here filtered to nothing.
+    return ['text', 'assets', 'tools', 'uploads', 'chat'];
   },
 
   getAutoSwitchTab: (selectedElement) => {
@@ -282,25 +433,18 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
     return null;
   },
 
-  sections: {
-    settings: section({
-      component: BalkenSettingsSection,
-      propsFactory: (state, actions, context) => {
-        const selectedId = context?.selectedElement ?? null;
-        const selectedBalken = selectedId
-          ? state.balkenInstances.find((b) => b.id === selectedId)
-          : null;
-        return {
-          selectedBalken: selectedBalken ?? createBalkenInstance(state),
-          onUpdateBalken: actions.updateBalken,
-          onRemoveBalken: actions.removeBalken,
-          onDuplicateBalken: actions.duplicateBalken,
-          colorSchemes: COLOR_SCHEMES,
-          isPrimary: (selectedId ?? 'dreizeilen-balken') === 'dreizeilen-balken',
-        };
-      },
-    }),
+  background: (state, actions) => ({
+    currentImageSrc: state.currentImageSrc || undefined,
+    imageAttribution: state.imageAttribution ?? null,
+    onImageChange: (file, url, attribution) => actions.setCurrentImageSrc(file, url, attribution),
+    scale: state.imageScale,
+    onScaleChange: actions.setImageScale,
+    colors: PHOTO_BACKGROUND_COLORS_DE,
+    currentColor: state.backgroundColor,
+    onColorChange: actions.setBackgroundColor,
+  }),
 
+  sections: {
     'frame-settings': section({
       component: FrameSettingsSection,
       propsFactory: (state, actions, context) => {
@@ -315,22 +459,6 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
           onRemoveFrame: actions.removeFrame,
         };
       },
-    }),
-
-    'image-background': section({
-      component: ImageBackgroundSection,
-      propsFactory: (state, actions) => ({
-        currentImageSrc: state.currentImageSrc,
-        onImageChange: (
-          file: File | null,
-          objectUrl?: string,
-          attribution?: StockImageAttribution | null
-        ) => {
-          actions.setCurrentImageSrc(file, objectUrl, attribution);
-        },
-        scale: state.imageScale,
-        onScaleChange: actions.setImageScale,
-      }),
     }),
 
     text: section({
@@ -350,6 +478,7 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       propsFactory: (state, actions, context) => ({
         // Asset instance props
         onAddAsset: actions.addAsset,
+        onAddStickerAsset: actions.addStickerAsset,
         recommendedAssetIds: CANVAS_RECOMMENDED_ASSETS['dreizeilen'],
 
         // Auto-inject all feature props (icons, shapes, illustrations, balken)
@@ -357,9 +486,27 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       }),
     }),
 
-    ai: createAiSectionRegistration('dreizeilen', dreizeilenAiCapabilities),
-
     ...createCommonSectionEntries('dreizeilen', dreizeilenAiCapabilities),
+
+    // After the common entries: overrides the shared balken panel so the
+    // primary balken keeps its narrow width range and cannot be removed.
+    settings: section({
+      component: BalkenSettingsSection,
+      propsFactory: (state, actions, context) => {
+        const selectedId = context?.selectedElement ?? null;
+        const selectedBalken = selectedId
+          ? state.balkenInstances.find((b) => b.id === selectedId)
+          : null;
+        return {
+          selectedBalken: selectedBalken ?? createBalkenInstance(state),
+          onUpdateBalken: actions.updateBalken,
+          onRemoveBalken: actions.removeBalken,
+          onDuplicateBalken: actions.duplicateBalken,
+          colorSchemes: COLOR_SCHEMES,
+          isPrimary: (selectedId ?? PRIMARY_BALKEN_ID) === PRIMARY_BALKEN_ID,
+        };
+      },
+    }),
 
     share: createShareSection<DreizeilenFullState>('dreizeilen', (state) =>
       `${state.line1}\n${state.line2}\n${state.line3}`.trim()
@@ -367,6 +514,22 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
   },
 
   elements: [
+    // Solid plane under the photo. Without it a photo-less Dreizeiler exported
+    // a transparent PNG — the bars floated on nothing. `order: -1` puts it
+    // below the photo (order 0); the photo's `coverFit` hides it completely
+    // once one is chosen, so no mode flag is needed. Not named `background`:
+    // `layerOrder` is persisted as an id array and outranks `order`.
+    {
+      id: 'background-color',
+      type: 'background',
+      order: -1,
+      x: 0,
+      y: 0,
+      width: CANVAS_WIDTH,
+      height: CANVAS_HEIGHT,
+      colorKey: 'backgroundColor',
+    },
+
     // Background Image
     {
       id: 'background-image',
@@ -377,6 +540,7 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       width: CANVAS_WIDTH,
       height: CANVAS_HEIGHT,
       srcKey: 'currentImageSrc',
+      altKey: PHOTO_ALT_KEY,
       offsetKey: 'imageOffset',
       scaleKey: 'imageScale',
       draggable: true,
@@ -434,114 +598,139 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
 
   calculateLayout,
 
-  createInitialState: (props: Record<string, unknown>) => ({
-    // Text Content
-    line1: (props.line1 as string | undefined) ?? '',
-    line2: (props.line2 as string | undefined) ?? '',
-    line3: (props.line3 as string | undefined) ?? '',
+  normalizeLoadedState: fitPendingBalken,
 
-    // Text Formatting
-    colorSchemeId: (props.colorSchemeId as string | undefined) ?? 'tanne-sand',
-    fontSize: (props.fontSize as number | undefined) ?? 60,
-    balkenWidthScale: (props.balkenWidthScale as number | undefined) ?? 1,
-    barOffsets:
-      (props.barOffsets as [number, number, number] | undefined) ??
-      DREIZEILEN_CONFIG.defaults.balkenOffset,
+  createInitialState: (props: Record<string, unknown>) => {
+    const state = {
+      // Text Content
+      line1: (props.line1 as string | undefined) ?? '',
+      line2: (props.line2 as string | undefined) ?? '',
+      line3: (props.line3 as string | undefined) ?? '',
 
-    // Balken Position
-    balkenOffset: (props.balkenOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
-    balkenOpacity: (props.balkenOpacity as number | undefined) ?? 1,
-    balkenScale: (props.balkenScale as number | undefined) ?? 1,
-    balkenRotation: (props.balkenRotation as number | undefined) ?? 0,
+      // Text Formatting
+      colorSchemeId: (props.colorSchemeId as string | undefined) ?? 'tanne-sand',
+      fontSize: (props.fontSize as number | undefined) ?? 60,
+      balkenWidthScale: (props.balkenWidthScale as number | undefined) ?? 1,
+      barOffsets:
+        (props.barOffsets as [number, number, number] | undefined) ??
+        DREIZEILEN_CONFIG.defaults.balkenOffset,
 
-    // Asset Instances
-    assetInstances: (props.assetInstances as AssetInstance[] | undefined) ?? [],
+      // Balken Position
+      balkenOffset: (props.balkenOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
+      balkenOpacity: (props.balkenOpacity as number | undefined) ?? 1,
+      balkenScale: (props.balkenScale as number | undefined) ?? 1,
+      balkenRotation: (props.balkenRotation as number | undefined) ?? 0,
+      balkenFitPending: (props.balkenFitPending as boolean | undefined) ?? false,
 
-    // Sunflower (legacy state maintained for backward compatibility)
-    sunflowerPos: (props.sunflowerPos as { x: number; y: number } | null | undefined) ?? null,
-    sunflowerSize: (props.sunflowerSize as { w: number; h: number } | null | undefined) ?? null,
-    sunflowerVisible: (props.sunflowerVisible as boolean | undefined) ?? true,
-    sunflowerOpacity:
-      (props.sunflowerOpacity as number | undefined) ?? SUNFLOWER_CONFIG.defaultOpacity,
+      // Asset Instances
+      assetInstances: (props.assetInstances as AssetInstance[] | undefined) ?? [],
 
-    // Background Image
-    currentImageSrc: props.currentImageSrc as string | undefined,
-    backgroundImageFile: (props.backgroundImageFile as File | Blob | null | undefined) ?? null,
-    imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
-    imageScale: (props.imageScale as number | undefined) ?? 1,
-    imageAttribution: (props.imageAttribution as StockImageAttribution | null | undefined) ?? null,
-    hasBackgroundImage: !!props.currentImageSrc,
-    bgImageDimensions:
-      (props.bgImageDimensions as { width: number; height: number } | null | undefined) ?? null,
-    backgroundImageOpacity: (props.backgroundImageOpacity as number | undefined) ?? 1,
+      // Sunflower (legacy state maintained for backward compatibility)
+      sunflowerPos: (props.sunflowerPos as { x: number; y: number } | null | undefined) ?? null,
+      sunflowerSize: (props.sunflowerSize as { w: number; h: number } | null | undefined) ?? null,
+      sunflowerVisible: (props.sunflowerVisible as boolean | undefined) ?? true,
+      sunflowerOpacity:
+        (props.sunflowerOpacity as number | undefined) ?? SUNFLOWER_CONFIG.defaultOpacity,
 
-    // Icons & Shapes
-    selectedIcons: (props.selectedIcons as string[] | undefined) ?? [],
-    iconStates:
-      (props.iconStates as
-        | Record<
-            string,
-            {
-              x: number;
-              y: number;
-              scale: number;
-              rotation: number;
-              color?: string;
-              opacity?: number;
-            }
-          >
-        | undefined) ?? {},
-    shapeInstances: (props.shapeInstances as ShapeInstance[] | undefined) ?? [],
-    selectedShapeId: null,
+      // Background Colour — the plane under the photo. Written explicitly (not
+      // via a passthrough) so a fresh mint lands on Tanne instead of
+      // CanvasBackground's white fallback.
+      backgroundColor: (props.backgroundColor as string | undefined) ?? DEFAULT_PHOTO_BACKGROUND_DE,
 
-    // Illustrations
-    illustrationInstances:
-      (props.illustrationInstances as IllustrationInstance[] | undefined) ?? [],
-    selectedIllustrationId: null,
+      // Background Image
+      currentImageSrc: props.currentImageSrc as string | undefined,
+      ...carryPhotoAlt(props),
+      backgroundImageFile: (props.backgroundImageFile as File | Blob | null | undefined) ?? null,
+      imageOffset: (props.imageOffset as { x: number; y: number } | undefined) ?? { x: 0, y: 0 },
+      imageScale: (props.imageScale as number | undefined) ?? 1,
+      imageAttribution:
+        (props.imageAttribution as StockImageAttribution | null | undefined) ?? null,
+      hasBackgroundImage: !!props.currentImageSrc,
+      bgImageDimensions:
+        (props.bgImageDimensions as { width: number; height: number } | null | undefined) ?? null,
+      backgroundImageOpacity: (props.backgroundImageOpacity as number | undefined) ?? 1,
 
-    // Additional Texts
-    additionalTexts: (props.additionalTexts as AdditionalText[] | undefined) ?? [],
+      // Icons & Shapes
+      selectedIcons: (props.selectedIcons as string[] | undefined) ?? [],
+      iconStates:
+        (props.iconStates as
+          | Record<
+              string,
+              {
+                x: number;
+                y: number;
+                scale: number;
+                rotation: number;
+                color?: string;
+                opacity?: number;
+              }
+            >
+          | undefined) ?? {},
+      shapeInstances: (props.shapeInstances as ShapeInstance[] | undefined) ?? [],
+      selectedShapeId: null,
 
-    // Balken Instances (computed from state)
-    balkenInstances: (props.balkenInstances as BalkenInstance[] | undefined) ?? [
-      createBalkenInstance({
-        line1: (props.line1 as string | undefined) ?? '',
-        line2: (props.line2 as string | undefined) ?? '',
-        line3: (props.line3 as string | undefined) ?? '',
-        colorSchemeId: (props.colorSchemeId as string | undefined) ?? 'tanne-sand',
-        balkenWidthScale: (props.balkenWidthScale as number | undefined) ?? 1,
-        balkenOffset: (props.balkenOffset as { x: number; y: number } | undefined) ?? {
-          x: 0,
-          y: 0,
-        },
-        balkenOpacity: (props.balkenOpacity as number | undefined) ?? 1,
-      }),
-    ],
+      // Illustrations
+      illustrationInstances:
+        (props.illustrationInstances as IllustrationInstance[] | undefined) ?? [],
+      selectedIllustrationId: null,
 
-    // Pill Badge & Circle Badge Instances
-    pillBadgeInstances: (props.pillBadgeInstances as PillBadgeInstance[] | undefined) ?? [],
-    circleBadgeInstances: (props.circleBadgeInstances as CircleBadgeInstance[] | undefined) ?? [],
-    frameInstances: [],
-    chartInstances: [],
-    userImageInstances: [],
+      // Whiteboard lists: empty on a template, named by `BaseCanvasState` (see `BoardListState`).
+      stickyNotes: [],
+      penStrokes: [],
+      connectors: [],
+      boardSections: [],
 
-    // Layer Ordering
-    layerOrder: (props.layerOrder as string[] | undefined) ?? [],
+      // Additional Texts
+      additionalTexts: (props.additionalTexts as AdditionalText[] | undefined) ?? [],
 
-    // UI State
-    isDesktop:
-      (props.isDesktop as boolean | undefined) ??
-      (typeof window !== 'undefined' && window.innerWidth >= 900),
-  }),
+      // Pill Badge & Circle Badge Instances
+      pillBadgeInstances: (props.pillBadgeInstances as PillBadgeInstance[] | undefined) ?? [],
+      circleBadgeInstances: (props.circleBadgeInstances as CircleBadgeInstance[] | undefined) ?? [],
+      // Wie die Nachbarn darueber aus den Props: sonst raeumt jede
+      // Chat-Bearbeitung Rahmen, Diagramme und hochgeladene Bilder ab.
+      frameInstances: (props.frameInstances as FrameInstance[] | undefined) ?? [],
+      chartInstances: (props.chartInstances as ChartInstance[] | undefined) ?? [],
+      userImageInstances: (props.userImageInstances as UserImageInstance[] | undefined) ?? [],
 
-  createActions: (getState, setState, saveToHistory, debouncedSaveToHistory, callbacks) => {
-    // Helper: Update balken instances when balken-related state changes
-    // Preserves decorative balkens (added via addBalken) alongside the primary dreizeilen balken
-    const updateBalkenInstances = (state: DreizeilenFullState): BalkenInstance[] => {
-      const primary = createBalkenInstance(state);
-      const decorative = state.balkenInstances.filter((b) => b.id !== 'dreizeilen-balken');
-      return [primary, ...decorative];
+      // Layer Ordering
+      layerOrder: (props.layerOrder as string[] | undefined) ?? [],
+      lockedLayerIds: (props.lockedLayerIds as string[] | undefined) ?? [],
+      templateRotations: carryTemplateRotations(props),
+      templateTextAligns: carryTemplateTextAligns(props),
+      ...carryBackgroundAdjustments(props),
+      ...carryBackgroundRotation(props),
+
+      // UI State
+      isDesktop:
+        (props.isDesktop as boolean | undefined) ??
+        (typeof window !== 'undefined' && window.innerWidth >= 900),
     };
+
+    // `balkenInstances` is not a plain passthrough like its neighbours: the
+    // first entry is this template's own bar, derived from the text and the
+    // scalar balken fields above. Deriving it here — instead of only when a
+    // seed happens to carry none — is what keeps a hand-added balken alive
+    // through a remote edit (#3421).
+    return {
+      ...state,
+      balkenInstances: reconcileBalkenInstances(
+        state,
+        props.balkenInstances as BalkenInstance[] | undefined
+      ),
+    };
+  },
+
+  createActions: (
+    getState,
+    setState,
+    saveToHistory,
+    debouncedSaveToHistory,
+    callbacks,
+    history
+  ) => {
+    // Helper: Update balken instances when balken-related state changes
+    const updateBalkenInstances = (state: DreizeilenFullState): BalkenInstance[] =>
+      reconcileBalkenInstances(state, state.balkenInstances);
 
     // Use common action creators for shared functionality
     const assetActions = createAssetActions(
@@ -609,7 +798,9 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       getState,
       setState,
       saveToHistory,
-      debouncedSaveToHistory
+      debouncedSaveToHistory,
+      CANVAS_WIDTH,
+      CANVAS_HEIGHT
     );
 
     const frameActions = createFrameActions(
@@ -619,6 +810,16 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       debouncedSaveToHistory,
       DREIZEILEN_CONFIG.canvas.width,
       DREIZEILEN_CONFIG.canvas.height
+    );
+
+    const userImageActions = createUserImageActions(
+      getState,
+      setState,
+      saveToHistory,
+      debouncedSaveToHistory,
+      DREIZEILEN_CONFIG.canvas.width,
+      DREIZEILEN_CONFIG.canvas.height,
+      history
     );
 
     return {
@@ -632,12 +833,21 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       ...circleBadgeActions,
       ...genericBalkenActions,
       ...frameActions,
+      ...userImageActions,
+
+      // The primary bar group comes back from the three lines on every edit
+      // and reload (`reconcileBalkenInstances`), so deleting it would only
+      // hide it until then; the sidebar offers no remove button for it either.
+      isTemplateBound: (id: string) => id === PRIMARY_BALKEN_ID,
 
       // === Text Actions ===
       setLine1: (text: string) => {
         setState((prev) => {
           const newState = { ...prev, line1: text };
-          return { ...newState, balkenInstances: updateBalkenInstances(newState) };
+          return fitAfterTextEdit(prev, {
+            ...newState,
+            balkenInstances: updateBalkenInstances(newState),
+          });
         });
         callbacks.onLine1Change?.(text);
         debouncedSaveToHistory(getState());
@@ -646,7 +856,10 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       setLine2: (text: string) => {
         setState((prev) => {
           const newState = { ...prev, line2: text };
-          return { ...newState, balkenInstances: updateBalkenInstances(newState) };
+          return fitAfterTextEdit(prev, {
+            ...newState,
+            balkenInstances: updateBalkenInstances(newState),
+          });
         });
         callbacks.onLine2Change?.(text);
         debouncedSaveToHistory(getState());
@@ -655,7 +868,10 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       setLine3: (text: string) => {
         setState((prev) => {
           const newState = { ...prev, line3: text };
-          return { ...newState, balkenInstances: updateBalkenInstances(newState) };
+          return fitAfterTextEdit(prev, {
+            ...newState,
+            balkenInstances: updateBalkenInstances(newState),
+          });
         });
         callbacks.onLine3Change?.(text);
         debouncedSaveToHistory(getState());
@@ -672,7 +888,12 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
           const newState = { ...prev, colorSchemeId: id };
           return { ...newState, balkenInstances: updateBalkenInstances(newState) };
         });
-        callbacks.onColorSchemeChange?.(id);
+        callbacks.onColorSchemeIdChange?.(id);
+        saveToHistory(getState());
+      },
+
+      setBackgroundColor: (color: string) => {
+        setState((prev) => ({ ...prev, backgroundColor: color }));
         saveToHistory(getState());
       },
 
@@ -710,29 +931,26 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
       },
 
       setBalkenText: (id: string, index: number, text: string) => {
-        if (id === 'dreizeilen-balken') {
+        if (id === PRIMARY_BALKEN_ID) {
           const field = index === 0 ? 'line1' : index === 1 ? 'line2' : 'line3';
           setState((prev) => {
             const newState = { ...prev, [field]: text };
-            return { ...newState, balkenInstances: updateBalkenInstances(newState) };
+            return fitAfterTextEdit(prev, {
+              ...newState,
+              balkenInstances: updateBalkenInstances(newState),
+            });
           });
           if (index === 0) callbacks.onLine1Change?.(text);
           else if (index === 1) callbacks.onLine2Change?.(text);
           else if (index === 2) callbacks.onLine3Change?.(text);
           debouncedSaveToHistory(getState());
         } else {
-          setState((prev) => ({
-            ...prev,
-            balkenInstances: prev.balkenInstances.map((b) =>
-              b.id === id ? { ...b, texts: b.texts.map((t, i) => (i === index ? text : t)) } : b
-            ),
-          }));
-          debouncedSaveToHistory(getState());
+          genericBalkenActions.setBalkenText(id, index, text);
         }
       },
 
       updateBalken: (id: string, partial: Partial<BalkenInstance>) => {
-        if (id === 'dreizeilen-balken') {
+        if (id === PRIMARY_BALKEN_ID) {
           setState((prev) => {
             const updates: Partial<DreizeilenFullState> = {};
             if (partial.offset !== undefined) updates.balkenOffset = partial.offset;
@@ -746,7 +964,7 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
             return { ...newState, balkenInstances: updateBalkenInstances(newState) };
           });
           if (partial.colorSchemeId !== undefined) {
-            callbacks.onColorSchemeChange?.(partial.colorSchemeId);
+            callbacks.onColorSchemeIdChange?.(partial.colorSchemeId);
           }
         } else {
           setState((prev) => ({
@@ -757,6 +975,11 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
           }));
         }
         debouncedSaveToHistory(getState());
+      },
+
+      fitBalkenToCanvas: () => {
+        // An updater, so it sees what the ops before it in a batch left behind.
+        setState((prev) => fitPrimaryBalken(prev) ?? prev);
       },
 
       // === Sunflower Actions ===
@@ -786,12 +1009,14 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
         attribution?: StockImageAttribution | null
       ) => {
         const src = file ? objectUrl : undefined;
+        const reset = straightenResetFor(getState());
         setState((prev) => ({
           ...prev,
           currentImageSrc: src,
           backgroundImageFile: file,
           imageAttribution: attribution ?? null,
           hasBackgroundImage: !!src,
+          ...reset,
         }));
         callbacks.onImageChange?.(file);
         saveToHistory({
@@ -800,12 +1025,17 @@ export const dreizeilenFullConfig: FullCanvasConfig<DreizeilenFullState, Dreizei
           backgroundImageFile: file,
           imageAttribution: attribution ?? null,
           hasBackgroundImage: !!src,
+          ...reset,
         });
       },
 
       setImageScale: (scale: number) => {
-        setState((prev) => ({ ...prev, imageScale: scale }));
-        debouncedSaveToHistory({ ...getState(), imageScale: scale });
+        const zoom = zoomBackground(getState(), scale, {
+          width: CANVAS_WIDTH,
+          height: CANVAS_HEIGHT,
+        });
+        setState((prev) => ({ ...prev, ...zoom }));
+        debouncedSaveToHistory({ ...getState(), ...zoom });
       },
 
       handleBackgroundImageDragEnd: (x: number, y: number) => {

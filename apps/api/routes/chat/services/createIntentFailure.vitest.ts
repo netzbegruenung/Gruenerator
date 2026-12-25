@@ -26,7 +26,15 @@ vi.mock('./threadPersistenceService.js', () => ({
   touchThread,
   setThreadToolContext,
   finalizeAssistantMessage,
+  getRecentThreadSources: vi.fn().mockResolvedValue([]),
 }));
+
+// The model answered, but with something no parser accepts. Without this the
+// handlers reach a REAL provider through aiObject — slow, machine-dependent,
+// and not the failure path these tests name.
+const executeProvider = vi.fn();
+
+vi.mock('../../../services/ai/execution/index.js', () => ({ executeProvider }));
 
 // Parsers return null = "model produced no usable structure", the exact
 // condition that used to trigger the fall-through.
@@ -42,10 +50,9 @@ vi.mock('../../../services/sheets/SheetGenerationService.js', () => ({
   createSheetDocument: vi.fn(),
 }));
 vi.mock('../../../services/presentations/PresentationGenerationService.js', () => ({
-  PRESENTATION_GENERATION_PROMPT: 'presentation',
   PRESENTATION_TOOL_SCHEMA: TOOL_SCHEMA,
   parsePresentationStructure: () => null,
-  createPresentationDocument: vi.fn(),
+  findEmptySlides: () => [],
 }));
 vi.mock('../../../services/pdf/PdfGenerationService.js', () => ({
   PDF_GENERATION_PROMPT: 'pdf',
@@ -61,10 +68,13 @@ vi.mock('../../../services/boards/BoardService.js', () => ({
   parseBoardStructure: () => null,
   createBoardDocument: vi.fn(),
   postProcessBoardStructure: vi.fn(),
+  removeNewBoardDocument: vi.fn(),
+  seedNewBoardStructure: vi.fn(),
 }));
 vi.mock('../../../services/docs/DocGenerationService.js', () => ({
   DOCUMENT_GENERATION_PROMPT: 'document',
   DOCUMENT_TOOL_SCHEMA: TOOL_SCHEMA,
+  GENERATED_DOC_SUBTYPES: ['blank'],
   parseDocumentResponse: () => ({ title: 'Neues Dokument', subtype: 'blank', content: '' }),
   createDocumentWithContent: vi.fn(),
 }));
@@ -75,6 +85,7 @@ const {
   handlePdfCreation,
   handleBoardCreation,
   generateAndCreateDocument,
+  contributeDocumentToOpenTurn,
 } = await import('./intentExecutionService.js');
 
 interface RecordedEvent {
@@ -93,11 +104,6 @@ function makeSse(): { sse: never; events: RecordedEvent[] } {
   return { sse: sse as never, events };
 }
 
-/** The model answered, but with something no parser accepts. */
-const garbageWorkerPool = {
-  processRequest: vi.fn().mockResolvedValue({ success: true, content: 'kein JSON, nur Prosa' }),
-} as never;
-
 const classifiedState = {
   startTime: Date.now(),
   classificationTimeMs: 5,
@@ -108,7 +114,6 @@ const req = {} as never;
 
 const baseOpts = {
   classifiedState,
-  aiWorkerPool: garbageWorkerPool,
   req,
   actualThreadId: 'thread-1',
   userId: 'user-1',
@@ -127,6 +132,7 @@ beforeEach(() => {
   createMessage.mockReset().mockResolvedValue(undefined);
   touchThread.mockReset().mockResolvedValue(undefined);
   setThreadToolContext.mockReset().mockResolvedValue(undefined);
+  executeProvider.mockReset().mockResolvedValue({ success: true, content: 'kein JSON, nur Prosa' });
 });
 
 const cases = [
@@ -170,6 +176,8 @@ describe.each(cases)('$name owns the turn when generation fails', ({ intent, run
     const { sse, events } = makeSse();
 
     await expect(run(sse)).resolves.toBe(true);
+    // The parser-rejection path, not an import error caught by the handler.
+    expect(executeProvider).toHaveBeenCalled();
     expect(countOf(events, 'end')).toBe(1);
   });
 
@@ -221,19 +229,19 @@ describe.each(cases)('$name owns the turn when generation fails', ({ intent, run
 });
 
 describe('save_as_doc keeps its deliberate fall-through', () => {
-  it('returns false without owning the stream when skipTerminate is set', async () => {
+  it('returns null without owning the stream when the contribution fails', async () => {
     const { sse, events } = makeSse();
 
     // save_as_doc shares the turn with its caller — it must NOT terminate.
     await expect(
-      generateAndCreateDocument({
-        ...baseOpts,
+      contributeDocumentToOpenTurn({
         sse,
+        req: baseOpts.req,
+        userId: baseOpts.userId,
         userContent: 'Dokument',
         intent: 'save_as_doc',
-        skipTerminate: true,
       })
-    ).resolves.toBe(false);
+    ).resolves.toBeNull();
 
     expect(countOf(events, 'response_start')).toBe(0);
     expect(countOf(events, 'done')).toBe(0);

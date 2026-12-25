@@ -1,12 +1,12 @@
 /**
  * Deterministic rule checks for the Reisekosten form. Encodes the hard rules
  * from the official NRW form (deadlines, km cap, receipt obligations,
- * completeness). Fuzzy checks (receipt amount vs. entry, Business-Package) run
- * server-side against extracted belege — see the API validate route.
+ * completeness). Checks against the uploaded belege (amount vs. entry,
+ * Business-Package, missing documents) live in `pruefliste.ts`.
  */
 import { type Finding, type ReisekostenState } from '@gruenerator/contracts';
 
-import { getRate } from './rateConfig.js';
+import { rateFor } from './rateConfig.js';
 
 function addMonths(d: Date, months: number): Date {
   const r = new Date(d.getTime());
@@ -27,7 +27,7 @@ function calendarDaysApart(a: string, b: string): number {
  */
 export function validateReisekosten(state: ReisekostenState, now: Date = new Date()): Finding[] {
   const findings: Finding[] = [];
-  const rate = getRate(state.rateKey);
+  const rate = rateFor(state);
   const push = (level: Finding['level'], field: string, message: string) =>
     findings.push({ level, field, message });
 
@@ -102,28 +102,30 @@ export function validateReisekosten(state: ReisekostenState, now: Date = new Dat
         'Für Kfz-Fahrten muss ein Routenplaner-Ausdruck beigefügt werden.'
       );
     }
-    if (kfz.km > rate.kmObergrenze && !(kfz.dbFlexpreis && kfz.dbFlexpreis > 0)) {
+    if (kfz.km > rate.kmObergrenze && !kfz.vorstandsbeschluss) {
       push(
-        'error',
-        'fahrt.kfz.dbFlexpreis',
-        `Ab ${rate.kmObergrenze} km ist nur der DB-Flexpreis (2. Kl.) erstattungsfähig – bitte Flexpreis mit Beleg angeben.`
+        'warn',
+        'fahrt.kfz.vorstandsbeschluss',
+        `Ohne Vorstandsbeschluss sind nur ${rate.kmObergrenze} km erstattungsfähig – die Mehr-km werden nicht angesetzt.`
       );
     }
   }
 
   const miete = state.fahrt.miete;
   if (miete && miete.betrag > 0) {
+    if (!miete.vorstandsbeschluss) {
+      push(
+        'error',
+        'fahrt.miete.vorstandsbeschluss',
+        'Mietwagen/Carsharing ist nur mit Vorstandsbeschluss erstattungsfähig (ist beizufügen).'
+      );
+    }
     if (!miete.belegVorhanden) {
       push(
         'warn',
         'fahrt.miete',
         'Mietwagen/Carsharing nur mit Originalrechnung erstattungsfähig.'
       );
-    }
-    if (!(miete.dbFlexpreis && miete.dbFlexpreis > 0)) {
-      push('warn', 'fahrt.miete.dbFlexpreis', 'DB-Flexpreis-Beleg fehlt (bildet die Obergrenze).');
-    } else if (miete.betrag > miete.dbFlexpreis) {
-      push('warn', 'fahrt.miete.betrag', 'Mietkosten übersteigen den DB-Flexpreis (Obergrenze).');
     }
   }
 
@@ -168,6 +170,14 @@ export function validateReisekosten(state: ReisekostenState, now: Date = new Dat
           'info',
           'verpflegung',
           'Abwesenheit ≤ 8 Std – kein Anspruch auf Verpflegungsmehraufwand.'
+        );
+      }
+      // Without an overnight the allowance is computed as a single day.
+      if (hours > 24) {
+        push(
+          'warn',
+          'uebernachtung',
+          'Die Reise dauert länger als einen Tag, aber unter 3. ist keine Übernachtung gewählt – die Verpflegung wird dann nur für einen Tag berechnet.'
         );
       }
     }

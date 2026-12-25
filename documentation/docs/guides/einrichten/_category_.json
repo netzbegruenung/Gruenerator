@@ -1,0 +1,10 @@
+{
+  "label": "Einstellungen",
+  "position": 5,
+  "collapsible": false,
+  "description": "Den Grünerator auf dich, deinen Landesverband und deine Arbeitsweise einstellen.",
+  "link": {
+    "type": "generated-index",
+    "description": "Den Grünerator auf dich, deinen Landesverband und deine Arbeitsweise einstellen."
+  }
+}

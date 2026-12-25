@@ -5,6 +5,7 @@ import { ThreadPrimitive, SuggestionPrimitive } from '@assistant-ui/react';
 import { cn } from '../../lib/utils';
 
 import { useChatDensity } from './chatDensityContext';
+import { RecipeStarters } from './RecipeStarters';
 
 import type { SkillIcon } from '@gruenerator/shared/agents';
 
@@ -115,8 +116,9 @@ export function WelcomeScreen({
         {questions ? (
           <div
             className={cn(
-              'grid w-full grid-cols-1 md:grid-cols-2',
-              isCompact ? 'mt-3 gap-1.5' : 'mt-6 gap-2'
+              // Compact is a side panel: the viewport breakpoint says nothing about its width.
+              'grid w-full grid-cols-1',
+              isCompact ? 'mt-3 gap-1.5' : 'mt-6 gap-2 md:grid-cols-2'
             )}
           >
             {questions.map((question, index) => (
@@ -136,8 +138,9 @@ export function WelcomeScreen({
         ) : (
           <div
             className={cn(
-              'grid w-full grid-cols-1 md:grid-cols-2',
-              isCompact ? 'mt-3 gap-1.5' : 'mt-6 gap-2'
+              // Compact is a side panel: the viewport breakpoint says nothing about its width.
+              'grid w-full grid-cols-1',
+              isCompact ? 'mt-3 gap-1.5' : 'mt-6 gap-2 md:grid-cols-2'
             )}
           >
             <ThreadPrimitive.Suggestions
@@ -147,6 +150,8 @@ export function WelcomeScreen({
             />
           </div>
         )}
+
+        {!questions && <RecipeStarters />}
       </div>
     </div>
   );

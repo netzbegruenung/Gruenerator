@@ -7,8 +7,12 @@ import {
 } from '@gruenerator/shared/api';
 import { useAuthStore } from '@gruenerator/shared/stores';
 import { isAxiosError } from 'axios';
+import Constants from 'expo-constants';
+import { Platform } from 'react-native';
 
-import { DEV_AUTH_BYPASS } from './devAuth';
+import { appIdentityHeaders } from './appUpdate';
+import { DEV_AUTH_BYPASS, devBypassHeaders } from './devAuth';
+import { Updates } from './expoUpdates';
 import { secureStorage } from './storage';
 
 const API_BASE_URL = process.env.EXPO_PUBLIC_API_URL || 'https://gruenerator.eu/api';
@@ -89,6 +93,23 @@ export function initializeApiClient(): void {
     timeout: 120000,
   });
 
+  // Fixed for the life of the process: a new bundle only runs after a reload,
+  // and a reload re-runs this module.
+  const identity = appIdentityHeaders({
+    platform: Platform.OS,
+    appVersion: Constants.expoConfig?.version ?? 'unknown',
+    isEnabled: Updates?.isEnabled ?? false,
+    isEmbeddedLaunch: Updates?.isEmbeddedLaunch ?? true,
+    updateId: Updates?.updateId ?? null,
+    createdAt: Updates?.createdAt ?? null,
+  });
+  client.interceptors.request.use((config) => {
+    for (const [name, value] of Object.entries({ ...identity, ...devBypassHeaders() })) {
+      config.headers[name] = value;
+    }
+    return config;
+  });
+
   setGlobalApiClient(client);
 }
 
@@ -96,7 +117,6 @@ export { getGlobalApiClient, apiRequest };
 
 /**
  * API endpoints used by the mobile app (auth only).
- * Generator endpoints are imported from @gruenerator/shared/generators.
  */
 export const API_ENDPOINTS = {
   AUTH_LOGIN: '/auth/login',
@@ -107,6 +127,10 @@ export const API_ENDPOINTS = {
   // Better Auth's native session endpoint; works with both cookies (web)
   // and Bearer tokens (mobile, via the `bearer()` plugin).
   AUTH_GET_SESSION: '/auth/v2/get-session',
+  // Mints a 60s single-use token that turns the app's Bearer session into a
+  // real cookie inside an embedded WebView.
+  // See apps/api/plugins/webViewHandoff.ts.
+  AUTH_WEB_HANDOFF_MINT: '/auth/v2/web-handoff/mint',
   AUTH_MOBILE_LOGOUT: '/auth/mobile/logout',
   AUTH_PROFILE: '/auth/profile',
   AUTH_PROFILE_AVATAR: '/auth/profile/avatar',

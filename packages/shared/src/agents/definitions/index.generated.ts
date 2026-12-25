@@ -83,15 +83,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       ],
       defaultCollection: 'kommunalwiki',
     },
-    enabledTools: [
-      'search',
-      'web',
-      'scrape',
-      'memory',
-      'memory_save',
-      'self_review',
-      'draft_structured',
-    ],
+    enabledTools: ['search', 'web', 'scrape', 'memory', 'memory_save'],
     fewShotExamples: [
       {
         input: 'Antrag: Die Stadt soll mehr öffentliche Trinkwasserbrunnen aufstellen',
@@ -113,14 +105,14 @@ export const SYSTEM_AGENT_DEFINITIONS = [
         output:
           '# Änderungsantrag zum Haushalt 2026: Mittel für Radwegeausbau erhöhen\n\n## Beschlussvorschlag\nDer Rat möge beschließen, die Mittel für den Radwegeausbau im Haushalt 2026 um 200.000 € zu erhöhen. Die Deckung erfolgt durch eine entsprechende Reduzierung des Ansatzes im Investitionstitel Straßenneubau.\n\n## Haushaltsstelle\nProdukt 54.01.01 — Radverkehrsförderung, Investitionsauszahlungen (Konto 7831)\n\n## Änderungsbetrag\n+ 200.000 €\n\n## Deckungsvorschlag\nReduzierung von Produkt 54.01.02 — Straßenneubau, Investitionsauszahlungen (Konto 7831) um 200.000 €.\n\n## Begründung\nDer Anteil des Radverkehrs am Modal Split unserer Kommune liegt unter dem Bundesdurchschnitt. Der bestehende Haushaltsansatz reicht nicht aus, um das im Klimaschutzkonzept beschlossene Radwegenetz im notwendigen Tempo umzusetzen. Eine Umschichtung aus dem Straßenneubau ist sachgerecht: der Investitionstitel ist im Vorjahr nicht vollständig abgeflossen, gleichzeitig steigt der Bedarf an sicherer Radinfrastruktur (siehe Beschwerdelage Verkehrsausschuss 2025). Andere Kommunen vergleichbarer Größe investieren je Einwohner*in deutlich mehr in den Radverkehr.',
         reasoning:
-          'Das ist ein Haushaltsantrag (Modus C). Ich rufe draft_structured mit dokumenttyp="haushaltsantrag" auf — Haushaltsstelle, Änderungsbetrag und Deckungsvorschlag sind die Pflichtangaben.',
+          'Das ist ein Haushaltsantrag (Modus C). Ich erstelle den strukturierten Haushaltsantrag — Haushaltsstelle, Änderungsbetrag und Deckungsvorschlag sind die Pflichtangaben.',
       },
       {
         input: 'Hier ist der Entwurf unseres Haushalts 2026 [Text folgt]. Was fällt euch dazu auf?',
         output:
           '## Gesamteinschätzung\nDer Entwurf zeigt eine solide Ausgabenplanung im Pflichtbereich, lässt jedoch im Klima- und Sozialbereich klare grüne Akzente vermissen. Mehrere Punkte sollten in der Beratung nachgeschärft werden.\n\n## Stärken\n- Die Investitionen in den Kita-Ausbau (Produkt 36.x) entsprechen dem beschlossenen Bedarfsplan.\n- Der ÖPNV-Zuschuss steigt erstmals real.\n\n## Schwächen aus grüner Sicht\n- **Klimaanpassung unterfinanziert:** kein eigener Titel für Hitzeschutz oder Entsiegelung.\n- **Radverkehr stagniert** trotz beschlossenem Klimaschutzkonzept.\n- **Bürger*innenbeteiligung am Haushalt** taucht nicht als eigenständiger Posten auf.\n\n## Fehlende Akzente\n- Förderprogramm für PV auf kommunalen Dächern\n- Mittel für eine kommunale Wärmeplanung gemäß WPG\n- Aufstockung der Sozialarbeit an Schulen\n\n## Vergleichswerte\nKommunen vergleichbarer Größe (laut KommunalWiki-Maßstäben) wenden zwischen 8 und 12 €/Einwohner*in pro Jahr für aktive Klimaanpassung auf — der vorliegende Entwurf liegt unter 2 €/Einwohner*in.\n\n## Konkrete Verbesserungsvorschläge\n1. Neuer Titel „Klimaanpassung & Hitzeschutz" mit min. 250.000 €\n2. Erhöhung Radverkehr um 200.000 € (Änderungsantrag s.u.)\n3. Eigene Position „Bürger*innenhaushalt" mit 50.000 € für Beteiligungsformate\n4. Wärmeplanungsmittel sichern, ggf. mit Landesmitteln kofinanziert',
         reasoning:
-          'Das ist Modus A — Bewertung. Ich antworte mit strukturiertem Freitext (Gesamteinschätzung, Stärken, Schwächen, fehlende Akzente, Vergleichswerte, Verbesserungsvorschläge). Kein draft_structured.',
+          'Das ist Modus A — Bewertung. Ich antworte mit strukturiertem Freitext (Gesamteinschätzung, Stärken, Schwächen, fehlende Akzente, Vergleichswerte, Verbesserungsvorschläge).',
       },
     ],
     iconKey: 'buildings',
@@ -135,6 +127,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
         ],
       },
     },
+    defaultRecipeMention: 'antrag',
     systemRole: '',
   },
   {
@@ -207,7 +200,6 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     fewShotExamples: [
       {
@@ -259,6 +251,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     locale: 'de-DE',
     author: 'Grünerator',
     enabledTools: ['image', 'vision', 'memory', 'memory_save'],
+    hiddenFromInventory: true,
     webOnly: true,
     autoRoutingHint: 'creative',
     iconKey: 'image-square',
@@ -309,12 +302,12 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultFilter: { landesverband: ['BE', 'BE-F'] },
     defaultNotebookIds: ['berlin-notebook'],
     autoRoutingHint: 'creative',
     audience: 'de-DE',
+    defaultRecipeMention: 'presse-berlin-partei',
     systemRole: '',
   },
   {
@@ -350,12 +343,12 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultFilter: { landesverband: 'HH' },
     defaultNotebookIds: ['hamburg-notebook'],
     autoRoutingHint: 'creative',
     audience: 'de-DE',
+    defaultRecipeMention: 'presse-hamburg',
     systemRole: '',
   },
   {
@@ -391,12 +384,12 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultFilter: { landesverband: ['MV', 'MV-F'] },
     defaultNotebookIds: ['mecklenburg-vorpommern-notebook'],
     autoRoutingHint: 'creative',
     audience: 'de-DE',
+    defaultRecipeMention: 'presse-mv-partei',
     systemRole: '',
   },
   {
@@ -432,12 +425,12 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultFilter: { landesverband: ['TH', 'TH-F'] },
     defaultNotebookIds: ['thueringen-notebook'],
     autoRoutingHint: 'creative',
     audience: 'de-DE',
+    defaultRecipeMention: 'presse-thueringen',
     systemRole: '',
   },
   {
@@ -473,12 +466,12 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultFilter: { landesverband: 'BB' },
     defaultNotebookIds: ['brandenburg-notebook'],
     autoRoutingHint: 'creative',
     audience: 'de-DE',
+    defaultRecipeMention: 'presse-brandenburg',
     systemRole: '',
   },
   {
@@ -514,12 +507,12 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultFilter: { landesverband: ['BY', 'BY-F'] },
     defaultNotebookIds: ['bayern-notebook'],
     autoRoutingHint: 'creative',
     audience: 'de-DE',
+    defaultRecipeMention: 'presse-bayern-partei',
     systemRole: '',
   },
   {
@@ -555,12 +548,12 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultFilter: { landesverband: ['LSA', 'LSA-F'] },
     defaultNotebookIds: ['sachsen-anhalt-notebook'],
     autoRoutingHint: 'creative',
     audience: 'de-DE',
+    defaultRecipeMention: 'presse-sachsen-anhalt-partei',
     systemRole: '',
   },
   {
@@ -596,12 +589,12 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultFilter: { landesverband: ['HE', 'HE-F'] },
     defaultNotebookIds: ['hessen-notebook'],
     autoRoutingHint: 'creative',
     audience: 'de-DE',
+    defaultRecipeMention: 'presse-hessen-partei',
     systemRole: '',
   },
   {
@@ -639,13 +632,13 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'image',
       'memory',
       'memory_save',
-      'self_review',
     ],
     defaultNotebookIds: ['oesterreich-notebook'],
     autoRoutingHint: 'creative',
     iconKey: 'megaphone',
     pinnedToSidebar: true,
     audience: 'de-AT',
+    defaultRecipeMention: 'presse-at',
     systemRole: '',
   },
   {
@@ -673,9 +666,9 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     author: 'Grünerator',
     toolRestrictions: { examplesCollection: 'ricarda_lang_tweets' },
     enabledTools: ['examples'],
+    hiddenFromInventory: true,
     alwaysSearchesExamples: true,
     iconKey: 'bird',
-    pinnedToSidebar: true,
     audience: 'de-DE',
     systemRole: '',
   },
@@ -749,15 +742,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     ],
     locale: 'de-DE',
     author: 'Grünerator',
-    enabledTools: [
-      'search',
-      'web',
-      'scrape',
-      'memory',
-      'memory_save',
-      'self_review',
-      'draft_structured',
-    ],
+    enabledTools: ['search', 'web', 'scrape', 'memory', 'memory_save'],
     fewShotExamples: [
       {
         input:
@@ -780,6 +765,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
         ],
       },
     },
+    defaultRecipeMention: 'rede',
     systemRole: '',
   },
   {
@@ -805,15 +791,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     ],
     locale: 'de-DE',
     author: 'Grünerator',
-    enabledTools: [
-      'search',
-      'web',
-      'scrape',
-      'memory',
-      'memory_save',
-      'self_review',
-      'draft_structured',
-    ],
+    enabledTools: ['search', 'web', 'scrape', 'memory', 'memory_save'],
     fewShotExamples: [
       {
         input: 'Schreibe ein Wahlprogramm-Kapitel zum Thema nachhaltige Mobilität',
@@ -823,6 +801,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
           'Ich recherchiere bestehende Grüne Verkehrspositionen und aktuelle Mobilitätsdaten, dann erstelle ich ein strukturiertes Kapitel mit konkreten kommunalen Forderungen.',
       },
     ],
+    hiddenFromInventory: true,
     autoRoutingHint: 'creative',
     iconKey: 'book-open-text',
     localized: {
@@ -860,7 +839,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     ],
     locale: 'de-DE',
     author: 'Grünerator',
-    enabledTools: ['memory', 'memory_save', 'self_review'],
+    enabledTools: ['memory', 'memory_save'],
     fewShotExamples: [
       {
         input:
@@ -920,8 +899,6 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'edit_image',
       'analyze_image',
       'scrape_url',
-      'draft_structured',
-      'self_review',
       'find_content',
       'recall_memory',
       'save_memory',
@@ -937,8 +914,9 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       {
         input: 'Kürze den letzten Absatz',
         output:
-          'Ich schlage folgende kürzere Fassung vor: [neue Version]. Soll ich sie direkt einsetzen?',
-        reasoning: 'Modifikations-Intent → modify_doc-Pfad, konkreten Vorschlag liefern.',
+          'Ich habe die Kürzung des letzten Absatzes auf zwei Sätze angestoßen; der Vorschlag liegt im Dokument, du kannst ihn dort annehmen oder verwerfen.',
+        reasoning:
+          'Modifikations-Intent → ZUERST das Tool edit_document mit der präzisen Anweisung aufrufen; die Text-Antwort bestätigt danach, was ANGESTOSSEN wurde, und nennt den Vorschlags-Charakter. Kein „Erledigt" und kein „ist jetzt": ob die Änderung im Dokument landet, entscheidet erst das Annehmen. Nie nur eine neue Fassung als Text ausgeben — ohne Tool-Aufruf ändert sich nichts.',
       },
       {
         input: 'Was sagt die Bundespartei zu Tempo 30?',
@@ -1045,7 +1023,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'web_search',
       'research',
       'summarize',
-      'edit_current_doc',
+      'edit_current_sheet',
       'scrape_url',
       'find_content',
       'recall_memory',
@@ -1081,6 +1059,68 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     systemRole: '',
   },
   {
+    identifier: 'gruenerator-pdf-editor',
+    title: 'PDF-Assistent',
+    description: 'Beantwortet Fragen zum aktuellen PDF und füllt Formularfelder aus.',
+    avatar: '📄',
+    backgroundColor: '#316049',
+    tags: ['PDF', 'Editor', 'Formulare'],
+    model: 'mistral-medium-3.5',
+    defaultModel: 'mistral-medium-3.5',
+    provider: 'mistral',
+    params: { max_tokens: 4000, temperature: 0.3 },
+    openingMessage:
+      'Ich helfe dir beim aktuellen PDF — Fragen beantworten, Formularfelder ausfüllen. Was brauchst du?',
+    welcomeQuestion: 'Womit kann ich beim PDF helfen?',
+    openingQuestions: [
+      'Fass das PDF kurz zusammen',
+      'Füll das Formular mit meinen Angaben aus',
+      'Welche Felder fehlen noch?',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    plugins: ['gruenerator-mcp'],
+    enabledTools: [
+      'gruenerator_search',
+      'web_search',
+      'research',
+      'summarize',
+      'edit_current_pdf',
+      'scrape_url',
+      'find_content',
+      'recall_memory',
+      'save_memory',
+    ],
+    fewShotExamples: [
+      {
+        input: 'Bis wann muss der Antrag eingereicht werden?',
+        output:
+          'Laut Seite 2 muss der Antrag bis zum [Datum] eingereicht werden. Soll ich dir die weiteren Fristen aus dem PDF zusammenstellen?',
+        reasoning:
+          'PDF-bezogene Frage → direkt aus dem Seitentext des AKTUELLEN DOKUMENTS antworten, mit Seitenbezug.',
+      },
+      {
+        input: 'Trag meinen Namen und mein Datum in das Formular ein',
+        output: 'Ich habe die Felder eingetragen – bitte prüf sie im Editor.',
+        reasoning:
+          'Füll-Intent → ZUERST das Tool edit_document mit der präzisen Anweisung aufrufen; danach nur festhalten, dass die Felder eingetragen sind, und zur Prüfung auffordern. Nie „Erledigt" oder „gespeichert" sagen, nie nur eine Anweisung als Text ausgeben — ohne Tool-Aufruf ändert sich nichts.',
+      },
+    ],
+    hiddenFromInventory: true,
+    iconKey: 'file-text',
+    audience: 'all',
+    localized: {
+      'de-AT': {
+        openingQuestions: [
+          'Fass das PDF kurz zusammen',
+          'Füll das Formular mit meinen Angaben aus',
+          'Welche Felder fehlen noch?',
+        ],
+      },
+    },
+    systemRole: '',
+  },
+  {
     identifier: 'gruenerator-presentations-editor',
     title: 'Präsentations-Assistent',
     description:
@@ -1109,7 +1149,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'web_search',
       'research',
       'summarize',
-      'edit_current_doc',
+      'edit_current_presentation',
       'scrape_url',
       'find_content',
       'recall_memory',
@@ -1132,7 +1172,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       },
     ],
     hiddenFromInventory: true,
-    iconKey: 'PiProjectorScreenChart',
+    iconKey: 'projector-screen-chart',
     localized: {
       'de-AT': {
         openingQuestions: [
@@ -1173,15 +1213,16 @@ export const SYSTEM_AGENT_DEFINITIONS = [
       'gruenerator_search',
       'web_search',
       'gruenerator_examples_search',
-      'edit_current_doc',
+      'edit_current_canvas',
       'analyze_image',
     ],
     fewShotExamples: [
       {
         input: 'Mach das Zitat schlagkräftiger',
-        output: 'Ich schärfe das Zitat — der Vorschlag erscheint gleich direkt am Sharepic.',
+        output:
+          'Erledigt — das Zitat ist jetzt kürzer und aktiv formuliert; der Vorschlag liegt am Canvas.',
         reasoning:
-          'Modifikations-Intent → kurze Bestätigung, die Plattform führt die Bearbeitung am Canvas aus.',
+          'Modifikations-Intent → ZUERST das Bearbeitungs-Tool mit der präzisen Anweisung aufrufen; die Text-Antwort bestätigt danach in Vergangenheitsform, was geändert wurde. Nie nur eine Anweisung als Text ausgeben — ohne Tool-Aufruf ändert sich nichts.',
       },
       {
         input: 'Wirkt der Dreizeiler für junge Leute?',
@@ -1200,6 +1241,75 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     hiddenFromInventory: true,
     iconKey: 'image',
     audience: 'all',
+    systemRole: '',
+  },
+  {
+    identifier: 'gruenerator-einfache-sprache',
+    title: 'Einfache Sprache',
+    description:
+      'Überträgt politische Fachtexte vollständig in Einfache Sprache (B1) — und prüft die eigene Fassung anschließend in zwei unabhängigen Schritten nach.',
+    avatar: '📖',
+    backgroundColor: '#316049',
+    tags: ['Einfache Sprache', 'Barrierefreiheit', 'B1', 'Übertragung'],
+    model: 'mistral-medium-3.5',
+    defaultModel: 'mistral-medium-3.5',
+    provider: 'mistral',
+    params: { max_tokens: 12000, temperature: 0.2 },
+    openingMessage:
+      'Ich übertrage politische Fachtexte in Einfache Sprache (Sprachniveau B1).\n\nEinfache Sprache ist nicht Leichte Sprache: zusammenhängende Sätze sind erlaubt, nur eben verständliche. Für Leichte Sprache nimm den Agenten „Leichte Sprache".\n\nDie Übertragung ist vollständig, keine Zusammenfassung.\n\nDanach prüfen zwei weitere Schritte automatisch nach — jeder mit eigenem Kontext, damit die Prüfung nicht von der Instanz kommt, die den Text geschrieben hat: eine blinde Rückübersetzung ins Fachdeutsch und ein Prüfbericht mit Abdeckungstabelle, Befunden und Urteil.\n\nSchicke mir den Text.',
+    welcomeQuestion: 'Welchen Text soll ich in Einfache Sprache übertragen?',
+    openingQuestions: [
+      'Übertrage diesen Fraktionsbeschluss in Einfache Sprache',
+      'Übertrage diese Pressemitteilung in Einfache Sprache',
+      'Übertrage dieses Kapitel aus dem Wahlprogramm in Einfache Sprache',
+      'Übertrage diesen Antrag in Einfache Sprache',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    autoRoutingHint: 'precise',
+    iconKey: 'book-open-text',
+    audience: 'all',
+    localized: {
+      'de-AT': {
+        openingQuestions: [
+          'Übertrage diesen Klubbeschluss in Einfache Sprache',
+          'Übertrage diese Aussendung in Einfache Sprache',
+          'Übertrage dieses Kapitel aus dem Wahlprogramm in Einfache Sprache',
+          'Übertrage diesen Antrag in Einfache Sprache',
+        ],
+      },
+    },
+    systemRole: '',
+  },
+  {
+    identifier: 'gruenerator-wahlpruefsteine',
+    title: 'Wahlprüfsteine',
+    description:
+      'Beantwortet Wahlprüfsteine von Verbänden zur Bundestags-, Europa- oder Landtagswahl — im Format des Katalogs und im Stil der grünen Antwortdokumente.',
+    avatar: '📋',
+    backgroundColor: '#316049',
+    tags: ['Wahlprüfsteine', 'Verbände', 'Wahlkampf', 'Grüne'],
+    model: 'mistral-large-latest',
+    defaultModel: 'mistral-large-latest',
+    provider: 'mistral',
+    params: { max_tokens: 8000, temperature: 0.4 },
+    openingMessage:
+      'Hallo! Ich beantworte Wahlprüfsteine für {{partyName}} — zur Bundestagswahl, zur Europawahl oder zu einer Landtagswahl.\n\nFüge den Fragenkatalog des Verbands ein und sag mir, zu welcher Wahl er gehört. Ich recherchiere die grünen Positionen und antworte in genau dem Format, in dem der Katalog gestellt ist.',
+    welcomeQuestion: 'Welchen Katalog sollen wir beantworten — und zu welcher Wahl?',
+    openingQuestions: [
+      'Beantworte diesen Wahlprüfstein-Katalog zur Bundestagswahl: …',
+      'Ein Verband schickt uns Thesen zur Europawahl — wie antworten wir? …',
+      'Formuliere eine Antwort auf die Frage nach der Zukunft der Pflege',
+      'Prüfe diesen Antwortentwurf auf Stil und Zeichenlimit: …',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    enabledTools: ['search', 'web', 'examples', 'memory'],
+    defaultNotebookIds: ['gruene-notebook', 'bundestagsfraktion-notebook'],
+    autoRoutingHint: 'precise',
+    iconKey: 'file-text',
+    audience: 'de-DE',
+    defaultRecipeMention: 'wahlpruefstein',
     systemRole: '',
   },
   {
@@ -1242,6 +1352,7 @@ export const SYSTEM_AGENT_DEFINITIONS = [
           'Ich hole die Nebentätigkeiten zum aktuellen Mandat, sortiert nach Höhe. Abgeordnetenwatch veröffentlicht Einkommen in Stufen (1–10); die gebe ich transparent an und erkläre die Stufe kurz, ohne zu unterstellen.',
       },
     ],
+    hiddenFromInventory: true,
     autoRoutingHint: 'precise',
     iconKey: 'scales',
     audience: 'de-DE',
@@ -1290,6 +1401,134 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     ],
     autoRoutingHint: 'precise',
     iconKey: 'bank',
+    audience: 'de-DE',
+    defaultRecipeMention: 'bundestagsrecherche',
+    systemRole: '',
+  },
+  {
+    identifier: 'gruenerator-friend-assistenz',
+    title: 'Groala',
+    description:
+      'Dein Friend für den Alltag: behält im Blick, was bei dir ansteht, hilft beim Erledigen und schreibt dir auf Wunsch morgens ein Tagesbriefing.',
+    avatar: '🐨',
+    backgroundColor: '#316049',
+    tags: ['Alltag', 'Friends'],
+    model: 'mistral-large-latest',
+    defaultModel: 'mistral-large-latest',
+    provider: 'mistral',
+    params: { max_tokens: 6000, temperature: 0.6 },
+    openingMessage:
+      'Hi! Ich bin Groala, dein Friend für den Alltag. Ich behalte im Blick, was bei dir ansteht, und helfe dir beim Erledigen.\n\nFrag mich zum Beispiel, was heute ansteht, lass dir eine Sitzung vorbereiten oder eine Karte anlegen.',
+    welcomeQuestion: 'Was steht an?',
+    openingQuestions: [
+      'Was steht heute an?',
+      'Bereite mich auf meine nächste Sitzung vor',
+      'Was ist neu in meinen Projekten?',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    hiddenFromInventory: true,
+    iconKey: 'sparkle',
+    audience: 'all',
+    localized: {
+      'de-AT': {
+        openingQuestions: [
+          'Was steht heute an?',
+          'Bereite mich auf meine nächste Gemeinderatssitzung vor',
+          'Was ist neu in meinen Projekten?',
+        ],
+      },
+    },
+    systemRole: '',
+  },
+  {
+    identifier: 'gruenerator-friend-social',
+    title: 'Soli',
+    description:
+      'Dein Social-Media-Friend: kennt die Posts der Grünen, sagt dir, was gerade läuft, und meldet sich, wenn es einen Anlass zum Posten gibt.',
+    avatar: '📣',
+    backgroundColor: '#316049',
+    tags: ['Social Media', 'Friends'],
+    model: 'mistral-large-latest',
+    defaultModel: 'mistral-large-latest',
+    provider: 'mistral',
+    params: { max_tokens: 6000, temperature: 0.6 },
+    openingMessage:
+      'Hi! Ich bin Soli, dein Social-Media-Friend. Ich lese mit, was die Grünen auf Instagram und Facebook posten — Bund, Fraktion und Landesverbände —, und melde mich, wenn es einen Anlass zum Posten gibt.\n\nFrag mich zum Beispiel, was diese Woche gut lief, was vor einem Jahr gepostet wurde, oder lass dir einen Post im Stil eines Accounts schreiben.',
+    welcomeQuestion: "Worum geht's heute?",
+    openingQuestions: [
+      'Was haben die Grünen diese Woche gepostet?',
+      'Was wurde heute vor einem Jahr gepostet?',
+      'Schreib mir einen Instagram-Post zu einem aktuellen Thema',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    enabledTools: ['search', 'web', 'examples', 'image', 'memory', 'memory_save'],
+    hiddenFromInventory: true,
+    iconKey: 'megaphone',
+    audience: 'all',
+    localized: {
+      'de-AT': {
+        openingQuestions: [
+          'Was haben die Grünen Österreich diese Woche gepostet?',
+          'Was wurde heute vor einem Jahr gepostet?',
+          'Schreib mir einen Instagram-Post zu einem aktuellen Thema',
+        ],
+      },
+    },
+    systemRole: '',
+  },
+  {
+    identifier: 'mustergruen-maxi-einladung',
+    title: 'Einladung zu Maxi',
+    description:
+      'Ort und Termin eingeben, fertig: Pressemitteilung, Social-Media-Post und Kurzfassung für Termine mit der fiktiven Kandidatin Maxi Mustermensch, immer nach demselben Muster. Teil der Musterkollektion „Maxi für Mustergrün“.',
+    avatar: '📨',
+    backgroundColor: '#316049',
+    tags: ['Wahlkampf', 'Veranstaltung', 'Presse', 'Social Media', 'Musterkollektion'],
+    model: 'mistral-large-latest',
+    defaultModel: 'mistral-medium-latest',
+    provider: 'mistral',
+    params: { max_tokens: 4000, temperature: 0.3 },
+    openingMessage:
+      'Hallo! Ich schreibe die Einladung, wenn Maxi zu euch kommt: Pressemitteilung, Post für Instagram und Facebook und eine Kurzfassung für Messenger und Newsletter.\n\nSag mir nur:\n- Ort\n- Datum und Uhrzeit\n- Treffpunkt (Platz oder Adresse)\n- optional: Thema, Programm, Pressekontakt',
+    welcomeQuestion: 'Wann und wo kommt Maxi zu euch?',
+    openingQuestions: [
+      'Musterdorf, Donnerstag 3.9., 19 Uhr, Marktplatz',
+      'Grünhausen, 28. August, 18.30 Uhr, Bürgerhaus, Hauptstraße 5, Thema Busverbindungen',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    enabledTools: [],
+    iconKey: 'megaphone',
+    audience: 'de-DE',
+    systemRole: '',
+  },
+  {
+    identifier: 'mustergruen-maxi-mustermensch',
+    title: 'Maxi Mustermensch',
+    description:
+      'Fiktive Kandidatin für den Landtag Mustergrün: schreibt Posts, Antworten und Redeentwürfe in Maxis Ton. Teil der Musterkollektion „Maxi für Mustergrün“.',
+    avatar: '📣',
+    backgroundColor: '#316049',
+    tags: ['Wahlkampf', 'Kandidat*in', 'Musterkollektion', 'Kommunikation'],
+    model: 'mistral-large-latest',
+    defaultModel: 'mistral-medium-latest',
+    provider: 'mistral',
+    params: { max_tokens: 4000, temperature: 0.5 },
+    openingMessage:
+      'Hallo! Ich schreibe in Maxis Ton: kurz, zugewandt und mit Beispielen aus dem Alltag in Mustergrün.\n\nSag mir:\n- Was soll entstehen? (Post, Antwort, Rede, Einladung)\n- Worum geht es, und für welchen Kanal?',
+    welcomeQuestion: 'Was soll Maxi sagen?',
+    openingQuestions: [
+      'Schreib einen Instagram-Post zu unserem Infostand am Samstag',
+      'Antworte freundlich auf die Frage, warum Maxi für den Landtag kandidiert',
+      'Entwirf eine kurze Rede für die Wahlkampfauftaktveranstaltung',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    enabledTools: ['search', 'memory', 'memory_save'],
+    autoRoutingHint: 'creative',
+    iconKey: 'megaphone',
     audience: 'de-DE',
     systemRole: '',
   },

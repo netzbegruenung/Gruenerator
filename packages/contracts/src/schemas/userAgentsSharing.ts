@@ -6,7 +6,7 @@
  *   - share_mode : who can SEE/USE the agent (private | groups | authenticated)
  *   - is_public  : list the agent in the public Agentura directory, on top of
  *                  share_mode='authenticated' (the agent equivalent of the
- *                  notebooks' "Von der Basis" discovery listing).
+ *                  notebooks' „Öffentlich" discovery listing).
  * Group shares live in the polymorphic `group_content_shares` table with
  * `content_type='user_agents'`. Agents are USED, not co-edited — there is no
  * per-user grant and no edit_policy. The agent's `locale` doubles as the
@@ -15,12 +15,11 @@
 import { z } from 'zod';
 
 import { notebookAudienceSchema, publicOwnershipSchema } from './notebookCollections.js';
-import { userAgentSchema } from './userAgents.js';
+import { userAgentSchema, userAgentShareModeSchema } from './userAgents.js';
 
 // ── Closed sets ──────────────────────────────────────────────────────────────
 
-export const userAgentShareModeSchema = z.enum(['private', 'groups', 'authenticated']);
-export type UserAgentShareMode = z.infer<typeof userAgentShareModeSchema>;
+export { userAgentShareModeSchema, type UserAgentShareMode } from './userAgents.js';
 
 // ── Settings shape ──────────────────────────────────────────────────────────
 
@@ -81,6 +80,15 @@ export const userAgentUserGroupsResponseSchema = z.array(userAgentUserGroupSchem
 export const publicUserAgentsResponseSchema = z.object({
   success: z.boolean(),
   agents: z.array(userAgentSchema),
+});
+
+/** GET /api/user-agents/link/:slug — the agent a share link names. Only when the
+ * caller may use it (own, Projekt, or opened to every signed-in user). Without
+ * `systemRole`: a link lets someone USE an agent, not read its prompt — the
+ * same rule as a Projekt share (#3781). */
+export const userAgentLinkResponseSchema = z.object({
+  success: z.literal(true),
+  agent: userAgentSchema.omit({ systemRole: true }),
 });
 
 export const userAgentShareSimpleSuccessSchema = z.object({

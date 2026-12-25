@@ -1,24 +1,17 @@
-import { useSearchParams } from 'react-router-dom';
-
-import AgentEditor from './AgentEditor';
-import { EMPTY_FORM } from './agentFormState';
-
-import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
+import { Navigate, useSearchParams } from 'react-router-dom';
 
 /**
- * Route wrapper for the manual create entry point (`/agents/new/manual`). Opens
- * the single-page {@link AgentEditor} with an empty form. `?mode=recurring`
- * surfaces the Zeitplan tab so the same builder creates a scheduled agent.
+ * Alter Einstieg (`/agents/new/manual`). Neue Agents gibt es nicht mehr; eine wiederkehrende
+ * Aufgabe baut man im eigenen Editor, alles andere geht zum Rezept-Creator.
  */
 function AgentBuilderPage() {
   const [searchParams] = useSearchParams();
-  const variant = searchParams.get('mode') === 'recurring' ? 'recurring' : 'agent';
-
-  useDocumentTitle(
-    variant === 'recurring' ? 'Neuer wiederkehrender Grünerator-Agent' : 'Neuer Grünerator-Agent'
+  return (
+    <Navigate
+      to={searchParams.get('mode') === 'recurring' ? '/wiederkehrend/neu' : '/projekte/rezept/neu'}
+      replace
+    />
   );
-
-  return <AgentEditor mode="create" initialState={EMPTY_FORM} variant={variant} />;
 }
 
 export default AgentBuilderPage;

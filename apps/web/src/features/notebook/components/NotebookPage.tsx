@@ -1,37 +1,59 @@
-import { ThreadPrimitive } from '@assistant-ui/react';
+import { ThreadPrimitive, AuiIf } from '@assistant-ui/react';
 import {
   AssistantMessage,
   CitationPanelProvider,
   CitationSidePanel,
-  ExtraActionsProvider,
+  DEFAULT_NOTEBOOK_SOURCE_TIER,
   NotebookChatProvider,
   NotebookComposer,
   UserMessage,
+  notebookComposerModeDef,
   notebookDepthDef,
   notebookMentionables,
+  supportsSourceTier,
   useAgentStore,
+  useNotebookRecipeGroups,
   type CategoryFilterConfig,
+  type Mentionable,
+  type CitationOriginalViewer,
   type CategoryFilterField,
-  type ChatMessageMetadata,
-  type ExtraAction,
   type NotebookMessageMetadata,
 } from '@gruenerator/chat';
-import React, { useState, useCallback, useEffect, useMemo, type ReactNode } from 'react';
-import { FaFileWord } from 'react-icons/fa';
+import { type NotebookSourceTier } from '@gruenerator/contracts';
+import { Skeleton } from '@gruenerator/ui';
+import { useQueryClient } from '@tanstack/react-query';
+import React, { useState, useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
 import { useLocation, useParams, useSearchParams } from 'react-router-dom';
 
-import { CitationModal } from '../../../components/common/Citation';
-import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
+import PageContainer from '../../../components/common/PageContainer';
 import ErrorBoundary from '../../../components/ErrorBoundary';
+import { useDocumentTitle } from '../../../components/hooks/useDocumentTitle';
 import { useAuthStore } from '../../../stores/authStore';
-import { useExportStore } from '../../../stores/core/exportStore';
-import { getNotebookConfig } from '../config/notebookPagesConfig';
-import { getNotebookById } from '../config/notebooksConfig';
+import { whenIdle } from '../../../utils/whenIdle';
+import { useModelPreferences } from '../../models/hooks/useModelPreferences';
+import { useRecordItemUsage } from '../../usage/useItemUsage';
+import {
+  buildChatHandoffUrl,
+  createRepeatGuard,
+  readChatHandoff,
+  RECIPE_ID_PARAM,
+  RECIPE_PARAM,
+} from '../chatHandoff';
+import {
+  getNotebookConfig,
+  getNotebookConfigByCollectionId,
+  getNotebookPath,
+} from '../config/notebookPagesConfig';
+import { getNotebookById, getNotebookByPath } from '../config/notebooksConfig';
 import { useNotebookChatBridge } from '../hooks/useNotebookChatBridge';
 import { useNotebookCollection } from '../hooks/useNotebookCollection';
+import { prefetchNotebookOverview } from '../hooks/useNotebookOverview';
+import { NOTEBOOK_COMPOSER_ACCENT, NOTEBOOK_MAGENTA_BG } from '../notebookTheme';
+import { loadNotebookOverview } from '../routeChunks';
 import useNotebookStore from '../stores/notebookStore';
 
 import { NotebookAccessError } from './NotebookAccessError';
+import NotebookIndexingNotice, { resolveIndexingState } from './NotebookIndexingNotice';
 import { NotebookStartpage } from './NotebookStartpage';
 import { PendingQuestionSender } from './PendingQuestionSender';
 
@@ -75,10 +97,6 @@ interface NotebookPageContentProps {
   threadId?: string | null;
   /** Additional content rendered below the startpage sections (e.g. a notebook gallery on the root page). */
   startpageFooter?: ReactNode;
-  /** Disable the Statistiken section (e.g. for small dynamic user notebooks). Defaults to true. */
-  showStats?: boolean;
-  /** Disable the built-in "Zuletzt hinzugefügt" section (caller renders its own). Defaults to true. */
-  showLastAdded?: boolean;
   /** Disable the example-question chip grid below the composer. Defaults to true. */
   showExamples?: boolean;
   /** Disable the manual research tab (dynamic user notebooks have no system collection scope). Defaults to true. */
@@ -91,49 +109,27 @@ interface NotebookPageContentProps {
   hideGlobalChat?: boolean;
   /**
    * When set, the manual research tab scopes to a single user-owned notebook
-   * (ownership-checked, no facet filter UI). Forwarded to `NotebookManualSearch`.
+   * (ownership-checked, no facet filter UI). Scopes the start page's live search.
    */
   manualSearchNotebookId?: string;
-  /** Replace the plain question composer with the omni composer (ask/route/
-   *  open/research in one input). Used by the /notebooks index surface. */
-  omniComposer?: boolean;
   /** Disable the startpage's own page background when embedded in a surface
    *  that paints its own (workplace "Wissen" tab tint). Defaults to true. */
   pageGradient?: boolean;
+  /** The Chat | Übersicht pill, shown on the start page only — a conversation is a page of its own. */
+  tabBar?: ReactNode;
 }
 
 interface NotebookPageProps {
   configId: string;
 }
 
-function useNotebookExtraActionsFactory(): (message: {
-  text: string;
-  metadata?: ChatMessageMetadata;
-}) => ExtraAction[] {
-  const generateNotebookDOCX = useExportStore((state) => state.generateNotebookDOCX);
-
-  return useCallback(
-    ({ text, metadata }) => {
-      if (!metadata?.rawCitations?.length && !metadata?.citations?.length) return [];
-
-      return [
-        {
-          id: 'notebook-docx',
-          label: 'Word mit Quellen',
-          icon: <FaFileWord className="h-4 w-4" />,
-          onClick: () => {
-            void generateNotebookDOCX(
-              text,
-              metadata.question || 'Notebook-Antwort',
-              metadata.rawCitations ?? [],
-              metadata.sources ?? []
-            );
-          },
-        },
-      ];
-    },
-    [generateNotebookDOCX]
-  );
+/** The multi-select filters of a collection; date ranges are left out. */
+function keywordFilters(raw: Record<string, unknown> | undefined): Record<string, string[]> {
+  const filters: Record<string, string[]> = {};
+  for (const [key, val] of Object.entries(raw ?? {})) {
+    if (Array.isArray(val)) filters[key] = val as string[];
+  }
+  return filters;
 }
 
 export const NotebookPageContent = ({
@@ -141,20 +137,21 @@ export const NotebookPageContent = ({
   documentIds,
   threadId: threadIdProp,
   startpageFooter,
-  showStats = true,
-  showLastAdded = true,
   showExamples = true,
   showManualSearch = true,
   hideGlobalChat = false,
   manualSearchNotebookId,
-  omniComposer = false,
   pageGradient = true,
+  tabBar,
 }: NotebookPageContentProps): React.ReactElement => {
   const isMulti = config.collectionType === 'multi';
   const isSingleSystem = !isMulti && config.collections[0]?.id.endsWith('-system');
   const systemCollectionId = isSingleSystem ? config.collections[0].id : null;
   const locale = useAuthStore((state) => state.locale);
-  const extraActionsFactory = useNotebookExtraActionsFactory();
+  useDocumentTitle(config.title);
+  // Die Reihe, die sich Unterhaltung und Quellenleser teilen — das Panel misst
+  // sie, um zwischen Spalte und Sheet zu entscheiden.
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const { getFiltersForCollection, fetchFilterValues, setActiveFilter, clearAllFilters } =
     useNotebookStore();
   const filterValuesCache = useNotebookStore((s) => s.filterValuesCache);
@@ -164,27 +161,107 @@ export const NotebookPageContent = ({
   // mount — including a plain page reload mid-conversation.
   const storedDepth = useAgentStore((s) => s.notebookDepth);
   const setMode = useAgentStore((s) => s.setNotebookDepth);
-  const mode = notebookDepthDef(storedDepth).depth;
+  // A stored Panda choice without the unlock goes out as Ultra (see notebookDepthDef).
+  const { enabledModelIds } = useModelPreferences();
+  const mode = notebookDepthDef(storedDepth, enabledModelIds).depth;
+  // Quellen-Ampel: per notebook, remembered in the browser, offered only where the
+  // collection knows demoted sources (parliament notebooks).
+  const offersSourceTier = supportsSourceTier(config.collections.map((c) => c.id));
+  const storedSourceTier = useAgentStore((s) => s.notebookSourceTiers[config.id]);
+  const setStoredSourceTier = useAgentStore((s) => s.setNotebookSourceTier);
+  const sourceTier = storedSourceTier ?? DEFAULT_NOTEBOOK_SOURCE_TIER;
+  const setSourceTier = useCallback(
+    (tier: NotebookSourceTier) => setStoredSourceTier(config.id, tier),
+    [setStoredSourceTier, config.id]
+  );
+  const storedAnswerMode = useAgentStore((s) => s.notebookAnswerMode);
+  const setAnswerMode = useAgentStore((s) => s.setNotebookAnswerMode);
+  const answerMode = notebookComposerModeDef(storedAnswerMode).mode;
   const [searchParams, setSearchParams] = useSearchParams();
-  const [threadId, setThreadId] = useState<string | null>(threadIdProp ?? null);
-  const handleThreadCreated = useCallback((newThreadId: string) => {
-    setThreadId(newThreadId);
-  }, []);
-
-  // Strip a stale ?thread= query param once on mount: the chat is no longer
-  // restored from the URL, so leaving the param around just confuses bookmarks.
+  // The query string as of the latest render. `setSearchParams(prev => …)`
+  // hands over the `prev` of the render that created the callback, and the
+  // `thread_created` callback can run on an older one: it lands right after
+  // `PendingQuestionSender` dropped `?frage=`, and live (27.11.2026) `prev`
+  // put the question back into the URL, so every reload sent it again.
+  const searchParamsRef = useRef(searchParams);
   useEffect(() => {
-    if (!searchParams.get('thread')) return;
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete('thread');
-        return next;
-      },
-      { replace: true }
+    searchParamsRef.current = searchParams;
+  }, [searchParams]);
+  // A question opened from another tab's start page, with the filters it was
+  // asked under — read once, the sender clears the params after sending.
+  const [handoff] = useState(() => readChatHandoff(searchParams));
+  // `?thread=` names the conversation to open — that is how a thread row in the
+  // sidebar links here, and how a reload finds its way back to what was on
+  // screen. Read once: later edits to the param are this component's own doing.
+  const [urlThreadId] = useState<string | null>(() => searchParams.get('thread'));
+  const [threadId, setThreadId] = useState<string | null>(threadIdProp ?? urlThreadId);
+  const handleThreadCreated = useCallback(
+    (newThreadId: string) => {
+      setThreadId(newThreadId);
+      // Put the fresh conversation in the URL so reloading stays inside it.
+      setSearchParams(
+        () => {
+          const next = new URLSearchParams(searchParamsRef.current);
+          next.set('thread', newThreadId);
+          return next;
+        },
+        { replace: true }
+      );
+    },
+    [setSearchParams]
+  );
+
+  // Das Rezept steht in der URL (`?rezept=`, `?rezeptId=` wie auf /chat): so
+  // überlebt es den Reload und geht mit einer Frage in den neuen Tab. Gesendet
+  // wird, was in der URL steht; die Liste liefert nur Titel und Symbol.
+  const notebookRegistryId = useMemo(() => {
+    const pageConfig = systemCollectionId
+      ? getNotebookConfigByCollectionId(systemCollectionId)
+      : undefined;
+    return pageConfig ? (getNotebookByPath(getNotebookPath(pageConfig))?.id ?? null) : null;
+  }, [systemCollectionId]);
+  const { groups: recipeGroups, find: findRecipe } = useNotebookRecipeGroups(notebookRegistryId);
+  const recipeMention = searchParams.get(RECIPE_PARAM);
+  const recipeId = searchParams.get(RECIPE_ID_PARAM);
+  const recipeChoice = useMemo(
+    () => (recipeMention ? { mention: recipeMention, recipeId } : null),
+    [recipeMention, recipeId]
+  );
+  const recipe = useMemo<Mentionable | null>(() => {
+    if (!recipeMention) return null;
+    return (
+      findRecipe(recipeMention, recipeId) ?? {
+        // Until the list knows it: the short name, under the key the listed
+        // recipe will have, so the settings panel marks it once it loads.
+        type: recipeId ? 'textform' : 'agent',
+        category: 'skill',
+        trigger: '@',
+        identifier: recipeId ?? recipeMention,
+        title: recipeMention,
+        description: '',
+        avatar: '',
+        backgroundColor: '',
+        mention: recipeMention,
+      }
     );
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [recipeMention, recipeId, findRecipe]);
+  const setRecipe = useCallback(
+    (next: Mentionable | null) =>
+      setSearchParams(
+        () => {
+          const params = new URLSearchParams(searchParamsRef.current);
+          params.delete(RECIPE_PARAM);
+          params.delete(RECIPE_ID_PARAM);
+          if (next) {
+            params.set(RECIPE_PARAM, next.mention);
+            if (next.type === 'textform') params.set(RECIPE_ID_PARAM, next.identifier);
+          }
+          return params;
+        },
+        { replace: true }
+      ),
+    [setSearchParams]
+  );
 
   const location = useLocation();
   const navState = location.state as {
@@ -199,9 +276,11 @@ export const NotebookPageContent = ({
     return config.collections.filter((c) => !c.locale || c.locale === locale);
   }, [isMulti, config.collections, locale]);
 
-  const [selectedIds, setSelectedIds] = useState<string[]>(() =>
-    isMulti ? localeCollections.map((c) => c.id) : []
-  );
+  const [selectedIds, setSelectedIds] = useState<string[]>(() => {
+    if (!isMulti) return [];
+    const all = localeCollections.map((c) => c.id);
+    return handoff?.sourceIds ? all.filter((id) => handoff.sourceIds!.includes(id)) : all;
+  });
 
   const selectedCollections = useMemo(() => {
     if (isMulti) {
@@ -241,11 +320,14 @@ export const NotebookPageContent = ({
     return Object.keys(f).length > 0 ? f : undefined;
   }, [isMulti, selectedCollections, getFiltersForCollection]);
 
+  // Two ways to restore a conversation, and they must not both fire: the server
+  // history behind `?thread=` is the complete one, the local cache only knows
+  // what this browser saw. When the URL names a thread, the runtime loads it.
   const { initialMessages, onComplete } = useNotebookChatBridge({
     collections: selectedCollections,
     persistMessages: config.persistMessages,
     freshConversation,
-    resumeFromCache,
+    resumeFromCache: resumeFromCache && !urlThreadId,
   });
 
   const providerCollections = useMemo(
@@ -282,12 +364,66 @@ export const NotebookPageContent = ({
     handleSelectNone,
   ]);
 
+  // Fresh tab, fresh store: the handed-over filters go in before the pending
+  // question is sent (the sender waits a beat after mount).
+  useEffect(() => {
+    if (!systemCollectionId || !handoff) return;
+    const current = useNotebookStore.getState().getFiltersForCollection(systemCollectionId);
+    for (const [field, values] of Object.entries(handoff.filters)) {
+      const active = current[field];
+      for (const value of values) {
+        if (!(Array.isArray(active) && active.includes(value))) {
+          setActiveFilter(systemCollectionId, field, value);
+        }
+      }
+    }
+  }, [systemCollectionId, handoff, setActiveFilter]);
+
+  const [isRepeatSubmit] = useState(() => createRepeatGuard());
+  const openChatTab = useCallback(
+    (question: string) => {
+      if (isRepeatSubmit(question)) return;
+      const url = buildChatHandoffUrl(
+        location.pathname,
+        {
+          question,
+          filters: systemCollectionId ? keywordFilters(activeFiltersStore[systemCollectionId]) : {},
+          sourceIds: isMulti && selectedIds.length < localeCollections.length ? selectedIds : null,
+        },
+        recipeChoice
+      );
+      window.open(url, '_blank', 'noopener');
+    },
+    [
+      isRepeatSubmit,
+      location.pathname,
+      systemCollectionId,
+      activeFiltersStore,
+      isMulti,
+      selectedIds,
+      localeCollections.length,
+      recipeChoice,
+    ]
+  );
+
   // Fetch filter values for single system collections
   useEffect(() => {
     if (systemCollectionId) {
       void fetchFilterValues(systemCollectionId);
     }
   }, [systemCollectionId, fetchFilterValues]);
+
+  // The Übersicht tab sits one click away on a tabbed system notebook — have
+  // its chunk and data ready by the time that click comes.
+  const queryClient = useQueryClient();
+  const hasTabBar = tabBar != null;
+  useEffect(() => {
+    if (!systemCollectionId || !hasTabBar) return;
+    return whenIdle(() => {
+      void loadNotebookOverview().catch(() => {});
+      void prefetchNotebookOverview(queryClient, systemCollectionId);
+    });
+  }, [systemCollectionId, hasTabBar, queryClient]);
 
   const categoryFilters = useMemo((): CategoryFilterConfig | undefined => {
     if (!systemCollectionId) return undefined;
@@ -305,17 +441,12 @@ export const NotebookPageContent = ({
             : { value: v as string }
         ),
         ...(cfg.valueLabels ? { valueLabels: cfg.valueLabels } : {}),
+        ...(cfg.collapsed ? { collapsed: true } : {}),
       }));
 
     if (fields.length === 0) return undefined;
 
-    const rawActive = activeFiltersStore[systemCollectionId] || {};
-    const activeFilters: Record<string, string[]> = {};
-    for (const [key, val] of Object.entries(rawActive)) {
-      if (Array.isArray(val)) {
-        activeFilters[key] = val;
-      }
-    }
+    const activeFilters = keywordFilters(activeFiltersStore[systemCollectionId]);
 
     return {
       fields,
@@ -338,11 +469,6 @@ export const NotebookPageContent = ({
     return entry?.mention ?? null;
   }, [config.id]);
 
-  // Canonical notebook id (matches LV agents' `defaultNotebookIds`). For dynamic
-  // user notebooks `config.id` is a UUID, so this matches no agent and the
-  // agents section self-hides.
-  const notebookId = `${config.id}-notebook`;
-
   const chatContent = (
     <NotebookChatProvider
       collections={providerCollections}
@@ -354,13 +480,22 @@ export const NotebookPageContent = ({
       onThreadCreated={handleThreadCreated}
       threadId={threadId}
       mode={mode}
+      {...(offersSourceTier ? { sourceTier } : {})}
+      recipe={recipeChoice}
       documentIds={documentIds}
+      offerExplainable
     >
       <PendingQuestionSender />
       <CitationPanelProvider>
-        <ExtraActionsProvider factory={extraActionsFactory}>
-          <ThreadPrimitive.Root className="flex h-full min-h-0 flex-col">
-            <ThreadPrimitive.Empty>
+        {/* Der Quellenleser ist eine Geschwisterspalte, kein Overlay: ein Zitat
+            nachzulesen heißt, es mit dem Satz zu vergleichen, der es benutzt. */}
+        <div ref={surfaceRef} className="flex h-full min-h-0 w-full">
+          <ThreadPrimitive.Root className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+            {/* `isLoading` guards the start page while a conversation named by
+              `?thread=` is still being fetched — without it the start page
+              flashes up first and reads as "this conversation is gone". */}
+            <AuiIf condition={(s) => s.thread.isEmpty && !s.thread.isLoading}>
+              {tabBar}
               <div className="flex flex-1 flex-col overflow-y-auto">
                 <NotebookStartpage
                   title={config.startPageTitle}
@@ -370,23 +505,31 @@ export const NotebookPageContent = ({
                   composerCategoryFilters={categoryFilters}
                   mode={mode}
                   onModeChange={setMode}
+                  {...(offersSourceTier ? { sourceTier, onSourceTierChange: setSourceTier } : {})}
+                  answerMode={answerMode}
+                  onAnswerModeChange={setAnswerMode}
                   recentCollectionIds={recentCollectionIds}
-                  showRecentSourceLabel={isMulti}
-                  showStats={showStats}
-                  showLastAdded={showLastAdded}
                   showManualSearch={showManualSearch}
                   hideGlobalChat={hideGlobalChat}
                   manualSearchNotebookId={manualSearchNotebookId}
                   notebookMention={notebookMention}
-                  notebookId={notebookId}
-                  omniComposer={omniComposer}
                   pageGradient={pageGradient}
                   footer={startpageFooter}
+                  onOpenChat={openChatTab}
+                  recipe={recipe}
+                  recipeGroups={recipeGroups}
+                  onRecipeChange={setRecipe}
                 />
               </div>
-            </ThreadPrimitive.Empty>
-            <ThreadPrimitive.If empty={false}>
+            </AuiIf>
+            <AuiIf condition={(s) => s.thread.isEmpty && s.thread.isLoading}>
+              <ThreadLoadingSkeleton />
+            </AuiIf>
+            <AuiIf condition={(s) => !s.thread.isEmpty}>
               <div className="flex min-h-0 h-full flex-col">
+                {/* Die Startseite trägt den Namen als h1; im Gespräch fehlte jede
+                    Überschrift, Screenreader fanden keinen Einstieg. */}
+                <h1 className="sr-only">{config.title}</h1>
                 <ThreadPrimitive.Viewport className="flex flex-1 flex-col overflow-y-auto px-4">
                   <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 py-4">
                     <ThreadPrimitive.Messages
@@ -397,29 +540,81 @@ export const NotebookPageContent = ({
                     />
                   </div>
                 </ThreadPrimitive.Viewport>
-                <NotebookComposer
-                  placeholder={config.placeholder}
-                  sourceFilters={sourceFilters}
-                  categoryFilters={categoryFilters}
-                  mode={mode}
-                  onModeChange={setMode}
-                />
+                <div className={NOTEBOOK_COMPOSER_ACCENT}>
+                  <NotebookComposer
+                    placeholder={config.placeholder}
+                    sourceFilters={sourceFilters}
+                    categoryFilters={categoryFilters}
+                    mode={mode}
+                    onModeChange={setMode}
+                    {...(offersSourceTier ? { sourceTier, onSourceTierChange: setSourceTier } : {})}
+                    settingsClassName={NOTEBOOK_COMPOSER_ACCENT}
+                    recipe={recipe}
+                    recipeGroups={recipeGroups}
+                    onRecipeChange={setRecipe}
+                  />
+                </div>
               </div>
-            </ThreadPrimitive.If>
+            </AuiIf>
           </ThreadPrimitive.Root>
-        </ExtraActionsProvider>
-        <CitationSidePanel />
+          <CitationSidePanel containerRef={surfaceRef} originalViewer={citationPdfViewer} />
+        </div>
       </CitationPanelProvider>
     </NotebookChatProvider>
   );
 
-  return (
-    <ErrorBoundary>
-      <CitationModal />
-      {chatContent}
-    </ErrorBoundary>
-  );
+  return <ErrorBoundary>{chatContent}</ErrorBoundary>;
 };
+
+/**
+ * PDF.js and the viewer load on first use (or when the pointer reaches „PDF"),
+ * never with the notebook page itself.
+ */
+const loadCitationPdfViewer = () => import('../citation-pdf/CitationPdfViewer');
+const citationPdfViewer: CitationOriginalViewer = {
+  component: React.lazy(loadCitationPdfViewer),
+  preload: () => {
+    void loadCitationPdfViewer().then((m) => m.preloadPdfJs());
+  },
+};
+
+/** The conversation named by `?thread=` is on its way: its shape, not a blank page. */
+function ThreadLoadingSkeleton() {
+  return (
+    <div
+      aria-busy="true"
+      aria-label="Unterhaltung wird geladen"
+      className="flex flex-1 flex-col px-4"
+    >
+      <div className="mx-auto flex w-full max-w-3xl flex-col gap-4 py-4">
+        <Skeleton className="ml-auto h-10 w-2/5 rounded-2xl" />
+        <Skeleton className="h-4 w-full" />
+        <Skeleton className="h-4 w-11/12" />
+        <Skeleton className="h-4 w-3/4" />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The start page's frame while a notebook nobody has listed yet is fetched
+ * (direct link, reload): heading and composer in place instead of a bare
+ * loading line. The chat itself needs the collection's real id to run.
+ */
+function NotebookPageShell() {
+  return (
+    <PageContainer maxWidth="xl" noPadTop gradient={false} bgClassName={NOTEBOOK_MAGENTA_BG}>
+      <div
+        aria-busy="true"
+        aria-label="Notebook wird geladen"
+        className="flex flex-col items-center px-6 pt-[max(2.5rem,calc(50dvh-10rem))] max-md:pt-[8vh] md:px-20"
+      >
+        <Skeleton className="mb-8 h-10 w-72 max-w-full rounded-xl" />
+        <Skeleton className="h-[120px] w-full max-w-3xl rounded-3xl" />
+      </div>
+    </PageContainer>
+  );
+}
 
 const NotebookPage = ({ configId }: NotebookPageProps): React.ReactElement => {
   const config = getNotebookConfig(configId) as NotebookConfig;
@@ -436,12 +631,6 @@ const NotebookPage = ({ configId }: NotebookPageProps): React.ReactElement => {
     }
   }, [configId, setSelectedAgent]);
   return <NotebookPageContent config={config} />;
-};
-
-export const createNotebookPage = (configId: string) => {
-  const config = getNotebookConfig(configId) as NotebookConfig;
-  const Page = () => <NotebookPageContent config={config} />;
-  return withAuthRequired(Page, { title: config.authTitle });
 };
 
 interface DynamicNotebookPageProps {
@@ -469,16 +658,16 @@ export const DynamicNotebookPage = ({ id: idProp }: DynamicNotebookPageProps = {
   // Single-collection fetch gated by checkNotebookAccess — works for direct
   // URL access to a `share_mode='authenticated'` notebook regardless of the
   // viewer's locale (audience is a discovery-listing hint, not an access wall).
-  const { data, isLoading, refetch } = useNotebookCollection(id);
+  // Usually the list the notebook was clicked from already holds it, and the
+  // page renders from that entry while this request confirms access.
+  const { data, isLoading, isPlaceholderData, refetch } = useNotebookCollection(id);
   const collection = data?.collection ?? null;
   const fetchError = data?.error ?? null;
+  // Öffnen zählt als Nutzung („Zuletzt" auf /projekte), per UUID wie im Chat —
+  // nicht `id`, das ein Slug sein kann.
+  useRecordItemUsage('notebook', collection?.id ?? null);
 
-  if (isLoading)
-    return (
-      <div className="flex flex-1 items-center justify-center p-md text-foreground-muted">
-        <p>Notebook wird geladen...</p>
-      </div>
-    );
+  if (isLoading) return <NotebookPageShell />;
 
   if (!collection) {
     return <NotebookAccessError variant={fetchError ?? 'unknown'} onRetry={() => void refetch()} />;
@@ -491,25 +680,31 @@ export const DynamicNotebookPage = ({ id: idProp }: DynamicNotebookPageProps = {
     collectionType: 'single',
     collections: [{ id: collection.id, name: collection.name }],
     startPageTitle: collection.name || 'Notebook',
-    placeholder: 'Stellen Sie eine Frage zu den Dokumenten...',
+    placeholder: 'Stell eine Frage zu den Dokumenten …',
     headerIcon: () => null,
     exampleQuestions: [],
     persistMessages: true,
   };
 
+  // A list entry may come from the login seed, which carries no indexing
+  // state — wait for the real answer instead of guessing a banner.
+  const indexingState = isPlaceholderData ? null : resolveIndexingState(collection);
+
   return (
-    <NotebookPageContent
-      config={config}
-      showStats={false}
-      showLastAdded={false}
-      showManualSearch
-      manualSearchNotebookId={collection.id}
-    />
+    <>
+      {/* The chat stays usable while indexing — it can already answer from the
+          sources that finished, and blocking it would punish exactly the
+          freshly created notebook this notice exists for. Saying nothing was
+          the old behaviour: every question came back "nichts gefunden", which
+          reads like a wrong answer instead of an unfinished import. */}
+      <NotebookIndexingNotice state={indexingState} counts={collection.indexing_counts} />
+      <NotebookPageContent
+        config={config}
+        showManualSearch
+        manualSearchNotebookId={collection.id}
+      />
+    </>
   );
 };
-
-export const DynamicNotebook = withAuthRequired(DynamicNotebookPage, {
-  title: 'Q&A Notebook',
-});
 
 export default NotebookPage;

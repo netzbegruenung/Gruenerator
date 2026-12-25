@@ -154,21 +154,23 @@ const MODELS: ModelConfig[] = [
   {
     name: 'mistral-large-latest (Mistral)',
     shortName: 'mistral-large',
-    provider: () => createMistral({ apiKey: process.env.MISTRAL_API_KEY }),
+    provider: () => createMistral({ apiKey: process.env.MISTRAL_API_KEY ?? '' }),
     modelId: 'mistral-large-latest',
     skip: () => !process.env.MISTRAL_API_KEY,
   },
   {
-    name: 'verdigado-pro (LiteLLM)',
-    shortName: 'gpt-oss',
+    // War `verdigado-pro` (GPT-OSS 120B) am LiteLLM-Proxy, bis der am
+    // 29.08.2026 stillgelegt wurde — services/ai/litellmRetired.ts.
+    name: 'gemma-4-31b-it (Cortecs)',
+    shortName: 'gemma-cortecs',
     provider: () =>
       createOpenAI({
-        baseURL: `${process.env.LITELLM_BASE_URL}/v1`,
-        apiKey: process.env.LITELLM_API_KEY ?? '',
-        name: 'litellm',
+        baseURL: process.env.CORTECS_BASE_URL ?? 'https://api.cortecs.ai/v1',
+        apiKey: process.env.CORTECS_API_KEY ?? '',
+        name: 'cortecs',
       }),
-    modelId: 'verdigado-pro',
-    skip: () => !process.env.LITELLM_BASE_URL || !process.env.LITELLM_API_KEY,
+    modelId: 'gemma-4-31b-it',
+    skip: () => !process.env.CORTECS_API_KEY,
   },
 ];
 
@@ -288,11 +290,11 @@ async function runOnce(
         applyDocumentOperations: tool({
           description: 'Apply operations to the document',
           // eslint-disable-next-line @typescript-eslint/no-explicit-any
-          parameters: jsonSchema(TOOL_SCHEMA as any),
+          inputSchema: jsonSchema(TOOL_SCHEMA as any),
         }),
       },
       toolChoice: 'required',
-      maxTokens: 2048,
+      maxOutputTokens: 2048,
       temperature: 0.3,
     });
 
@@ -309,8 +311,8 @@ async function runOnce(
         checks: [],
         totalViolations: 1,
         error: 'no tool call',
-        inputTokens: result.usage?.promptTokens ?? null,
-        outputTokens: result.usage?.completionTokens ?? null,
+        inputTokens: result.usage?.inputTokens ?? null,
+        outputTokens: result.usage?.outputTokens ?? null,
       };
     }
 
@@ -333,8 +335,8 @@ async function runOnce(
       checks,
       totalViolations,
       error: null,
-      inputTokens: result.usage?.promptTokens ?? null,
-      outputTokens: result.usage?.completionTokens ?? null,
+      inputTokens: result.usage?.inputTokens ?? null,
+      outputTokens: result.usage?.outputTokens ?? null,
     };
   } catch (err) {
     return {

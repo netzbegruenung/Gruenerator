@@ -5,10 +5,10 @@
  * Used by chat controllers to provide real-time feedback during AI processing.
  */
 
+import { createPersonWait } from '../../../services/chat/personWait.js';
 import { AiProviderError } from '../../../services/providers/providerErrors.js';
 import { captureSseError } from '../../../utils/observability/captureSseError.js';
 
-import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type {
   SearchIntent,
   SearchSource,
@@ -19,21 +19,30 @@ import type {
   ArtifactData,
   ComputeData,
 } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { StreamRecorder } from '../../../services/chat/resumableStreams.js';
+import type { SharepicVariant } from './sharepicVariantHelpers.js';
 import type {
   CanvasAiSuggestion,
-  ReelPickerProject,
   TriggerDocEdit,
-  TriggerBoardAction,
   ConfirmActionEvent,
+  McpElicitation,
+  McpElicitationResolved,
+  McpToolGrant,
   DocumentCreatedEvent,
   EditorOperationsEvent,
   SearchResultPayload,
   SearchImagePayload,
+  SharepicVorlagenSuggestions,
   ThinkingStepPayload,
   SocialPostPayload,
   BahnPayload,
   ChatErrorCode,
   ChatWarningCode,
+  ResearchLogStart,
+  ResearchLogUpdate,
+  BrowserSessionStart,
+  BrowserSessionUpdate,
+  NotebookAnswerModeEvent,
 } from '@gruenerator/contracts';
 import type { Response } from 'express';
 
@@ -46,11 +55,17 @@ export type { SearchResultPayload, SearchImagePayload, ThinkingStepPayload };
  */
 export type SSEEventType =
   | 'thread_created'
+  // Resumable streams: the id a client re-attaches with (GET /api/chat-graph/stream/:id).
+  | 'stream_started'
+  | 'message_saved'
+  // Notebook page: the answer mode this turn runs in, sent before the answer.
+  | 'answer_mode'
   | 'compound_start'
   | 'intent'
   | 'search_start'
   | 'search_complete'
   | 'search_images'
+  | 'vorlagen_suggestions'
   | 'summary_start'
   | 'summary_complete'
   | 'image_start'
@@ -59,14 +74,8 @@ export type SSEEventType =
   | 'sharepic_minted'
   | 'sharepic_updated'
   | 'sharepic_edit_error'
-  | 'social_post_complete'
   | 'social_post_updated'
   | 'social_post_edit_error'
-  | 'reel_processing'
-  | 'reel_picker'
-  | 'reel_updated'
-  | 'reel_edit_error'
-  | 'mcp_tool_error'
   | 'tool_step_start'
   | 'tool_step_result'
   | 'response_start'
@@ -74,17 +83,27 @@ export type SSEEventType =
   | 'progress_step'
   | 'text_delta'
   | 'reasoning_delta'
-  | 'gather_narration'
   | 'fallback'
   | 'interrupt'
   | 'document_indexed'
   | 'document_created'
   | 'trigger_doc_edit'
-  | 'trigger_board_action'
   | 'editor_operations'
   | 'confirm_action'
+  | 'mcp_tool_grant'
+  // A connected server's question, asked and answered while its call is open.
+  | 'mcp_elicitation'
+  | 'mcp_elicitation_resolved'
   | 'chart_data'
   | 'artifact'
+  // Live progress of a deep research run, rendered in the artifact side panel.
+  // `_start` opens it, every `_update` merges into what is shown.
+  | 'research_log_start'
+  | 'research_log_update'
+  // Live view of a `website_erkunden` run: `_start` opens it, every `_update`
+  // appends a step / screenshot or closes it with status + summary.
+  | 'browser_session_start'
+  | 'browser_session_update'
   | 'compute'
   | 'bahn'
   | 'memory_context'
@@ -123,6 +142,11 @@ export type ProgressStepPayload = ThinkingStepPayload;
  */
 export interface SSEEventPayloads {
   thread_created: { threadId: string };
+  stream_started: { streamId: string };
+  /** Row id of the stored answer, for turns that do not finalize the row
+   *  announced as `stream_started` but write one of their own. */
+  message_saved: { messageId: string };
+  answer_mode: NotebookAnswerModeEvent;
   compound_start: {
     stages: GatherSource[];
     message: string;
@@ -171,6 +195,7 @@ export interface SSEEventPayloads {
    * turn's FULL list every time, so the client replaces rather than merges.
    */
   search_images: { images: SearchImagePayload[] };
+  vorlagen_suggestions: SharepicVorlagenSuggestions;
   summary_start: { message: string; documentCount: number };
   summary_complete: { message: string; summaryLength: number; timeMs: number };
   image_start: { message: string };
@@ -201,38 +226,16 @@ export interface SSEEventPayloads {
     summary: string;
   };
   sharepic_edit_error: { variantId?: string; error: string };
-  // Combined social post (EXPERIMENTAL): text half. Sharepic variants keep
-  // travelling via sharepic_complete so the whole variant machinery
-  // (mint/edit/live store) stays untouched.
-  social_post_complete: {
-    message: string;
-    post?: SocialPostPayload;
-    error?: string;
-  };
+  // Die Bearbeitung eines Posts aus der Zeit VOR der Stilllegung von
+  // `social_post` (08/2026). `social_post_complete` stand hier als drittes
+  // Ereignis und ist mit dem Erzeuger gefallen; die beiden hier sendet
+  // `socialPostEditService`, der weiterläuft.
   social_post_updated: {
     postId: string;
     post: SocialPostPayload;
     summary: string;
   };
   social_post_edit_error: { postId?: string; error: string };
-  // Reel branch (chat subtitle editing of subtitler projects). The frontend
-  // polls GET /subtitler/auto-progress/:uploadId after reel_processing; full
-  // segments travel via reel_updated only (compact tool results in the DB).
-  reel_processing: { uploadId: string; filename: string };
-  reel_picker: { projects: ReelPickerProject[] };
-  reel_updated: {
-    projectId: string;
-    title: string;
-    segments: Array<{ id: number; startTime: number; endTime: number; text: string }>;
-    summary: string;
-    changedIndices: number[];
-  };
-  reel_edit_error: { projectId?: string; error: string };
-  // Connector (user MCP) tool failure — a first-class, user-facing error the
-  // frontend can render as a banner. The generic tool_step_result{ok:false}
-  // card still fires; this names the server and the human-readable error so the
-  // failure isn't only implied by a greyed-out tool card.
-  mcp_tool_error: { toolName: string; serverName: string; error: string };
   // Agentic tool loop: one start/result pair per tool step. Args/summaries are
   // compact display data. `title`/`serverName` label the card (MCP/connector
   // tools); `result` carries the rich per-tool payload the UI cards read
@@ -244,7 +247,6 @@ export interface SSEEventPayloads {
     args?: Record<string, unknown>;
     title?: string;
     serverName?: string;
-    narration?: string;
   };
   tool_step_result: {
     stepId: string;
@@ -258,7 +260,6 @@ export interface SSEEventPayloads {
   progress_step: ProgressStepPayload;
   text_delta: { text: string };
   reasoning_delta: { text: string };
-  gather_narration: { text: string };
   fallback: {
     from: { id: string; name: string };
     to: { id: string; name: string };
@@ -267,21 +268,36 @@ export interface SSEEventPayloads {
   document_indexed: { documentId: string; title: string };
   document_created: DocumentCreatedEvent;
   trigger_doc_edit: TriggerDocEdit;
-  trigger_board_action: TriggerBoardAction;
   editor_operations: EditorOperationsEvent;
   interrupt: {
     // 'clarification' = ask_human (a human answers via UI). 'client_tool' = a
     // client-executed tool (e.g. run_python) whose result the browser produces
     // automatically and posts back to resume the same turn.
-    interruptType: 'clarification' | 'client_tool';
+    // 'tool_approval' = ein Werkzeugaufruf wartet auf die Freigabe der Person.
+    interruptType: 'clarification' | 'client_tool' | 'tool_approval';
     question?: string;
     options?: string[];
     // client_tool only: which tool the client must run + its arguments.
     toolName?: string;
     args?: Record<string, unknown>;
+    // client_tool only: die Pause und der zurückgehaltene Aufruf.
+    clientToolTurnId?: string;
+    toolCallId?: string;
     threadId?: string;
+    // tool_approval only: die zurückgehaltenen Aufrufe dieses Model-Steps.
+    approvalTurnId?: string;
+    calls?: Array<{
+      toolCallId: string;
+      toolName: string;
+      args: Record<string, unknown>;
+      title?: string;
+      serverName?: string;
+    }>;
   };
   confirm_action: ConfirmActionEvent;
+  mcp_tool_grant: McpToolGrant;
+  mcp_elicitation: McpElicitation;
+  mcp_elicitation_resolved: McpElicitationResolved;
   memory_context: {
     memoryCount: number;
     memories: Array<{ content: string; category: string | null }>;
@@ -293,6 +309,10 @@ export interface SSEEventPayloads {
   artifact: {
     artifact: ArtifactData;
   };
+  research_log_start: ResearchLogStart;
+  research_log_update: ResearchLogUpdate;
+  browser_session_start: BrowserSessionStart;
+  browser_session_update: BrowserSessionUpdate;
   compute: {
     compute: ComputeData;
   };
@@ -306,7 +326,9 @@ export interface SSEEventPayloads {
     // as the canonical, citation-renumbered final answer.
     answer?: string;
     text?: string;
-    citations: unknown[];
+    // Optional like the wire schema (chatStreamEvents.ts): the degeneration cut
+    // replaces only the text — an empty array would wipe streamed citations.
+    citations?: unknown[];
     sources?: unknown[];
     allSources?: unknown[];
     sourcesByCollection?: Record<string, unknown>;
@@ -320,6 +342,8 @@ export interface SSEEventPayloads {
     citations?: unknown[];
     generatedImage?: GeneratedImageResult | null;
     interrupted?: boolean;
+    /** Loop turns only. */
+    loopMode?: 'unified';
     metadata?: {
       intent: SearchIntent;
       searchCount: number;
@@ -367,6 +391,16 @@ export const INTENT_MESSAGE_POOLS: Record<SearchIntent, string[]> = {
   pressemitteilung_examples: ['Suche Pressemitteilungen...', 'Blättere...', 'Hole Vorlagen...'],
   abgeordnetenwatch: ['Prüfe Abgeordnetenwatch...', 'Rufe Mandatsdaten ab...', 'Zähle Stimmen...'],
   bundestag: ['Durchsuche das DIP...', 'Blättere Drucksachen...', 'Höre Reden nach...'],
+  antragsgruen: [
+    'Durchsuche Antragsgrün...',
+    'Blättere Änderungsanträge...',
+    'Prüfe Verfahrensvorschläge...',
+  ],
+  abgeordnetenhaus: [
+    'Durchsuche PARDOK...',
+    'Blättere Berliner Drucksachen...',
+    'Lese Senatsantworten...',
+  ],
   bahn: ['Suche Zugverbindungen...', 'Frage den Fahrplan ab...', 'Prüfe Abfahrtszeiten...'],
   reise: ['Plane die Reise...', 'Suche Zug und Unterkunft...', 'Stelle Reiseoptionen zusammen...'],
   hotel: ['Suche Unterkünfte...', 'Vergleiche Hotels...', 'Prüfe Verfügbarkeiten...'],
@@ -377,15 +411,23 @@ export const INTENT_MESSAGE_POOLS: Record<SearchIntent, string[]> = {
   image: ['Generiere...', 'Male...', 'Zeichne...'],
   image_edit: ['Bearbeite...', 'Pinsele...', 'Retuschiere...'],
   sharepic: ['Gestalte...', 'Baue...', 'Erstelle...'],
-  social_post: ['Texte und gestalte...', 'Baue deinen Post...', 'Schreibe und gestalte...'],
+  // Stillgelegt (08/2026) — total über `SearchIntent`, wie bahn/umfragen.
+  social_post: ['Texte deinen Post...', 'Schreibe...', 'Formuliere...'],
   summary: ['Fasse zusammen...', 'Verdichte...', 'Bündele...'],
   chart: ['Zeichne...', 'Plotte...', 'Erstelle...'],
   artifact: ['Baue...', 'Gestalte...', 'Erstelle...'],
   compute: ['Rechne...', 'Zähle...', 'Berechne...'],
   save_as_doc: ['Speichere...', 'Sichere...', 'Archiviere...'],
   create_sheet: ['Erstelle Tabelle...', 'Baue Spreadsheet...', 'Fülle Zellen...'],
+  edit_sheet: ['Bearbeite Tabelle...', 'Passe Zellen an...'],
   create_pdf: ['Baue das PDF...', 'Setze das Dokument...', 'Gestalte die Seiten...'],
+  create_explainable: [
+    'Erstelle Explainable...',
+    'Erkläre in einfacher Sprache...',
+    'Plane die Erklärbilder...',
+  ],
   create_presentation: ['Erstelle Präsentation...', 'Baue Folien...', 'Gestalte Slides...'],
+  // Stillgelegt (09/2026) — total über `SearchIntent`, wie social_post.
   create_recurring_task: [
     'Richte wiederkehrende Aufgabe ein...',
     'Plane den Rhythmus...',
@@ -415,7 +457,7 @@ export const PROGRESS_MESSAGES = {
   compoundStart: (stages: number) => `Mehrstufige Anfrage erkannt (${stages} Quellen)...`,
   compoundGather: (source: string) =>
     source === 'notebook-search'
-      ? 'Recherchiere in Notizbüchern...'
+      ? 'Recherchiere in Notebooks...'
       : source === 'web-search'
         ? 'Suche im Web...'
         : 'Führe Recherche durch...',
@@ -441,6 +483,12 @@ export const PROGRESS_MESSAGES = {
   aiUnavailable:
     'Der KI-Dienst ist gerade nicht erreichbar. Bitte versuche es in einem Moment erneut.',
   messagesRequired: 'Die Anfrage enthielt keine Nachrichten.',
+  // Covers both ways `canWriteThread` says no: the thread is gone (trashed,
+  // expired share) or it is shared with you read-only (review #5492).
+  threadGone:
+    'In dieser Unterhaltung kannst du nicht weiterschreiben: Sie wurde gelöscht oder ist nur zum Lesen mit dir geteilt. Starte eine neue Unterhaltung – gelöschte findest du 30 Tage im Papierkorb.',
+  threadBusy: 'Gerade entsteht schon eine Antwort in diesem Chat. Warte kurz, bis sie fertig ist.',
+  notYourMessage: 'Du kannst nur deine eigenen Nachrichten bearbeiten oder neu beantworten lassen.',
   internalError: 'Es ist ein interner Fehler aufgetreten. Bitte versuche es erneut.',
 };
 
@@ -454,9 +502,86 @@ export class SSEWriter {
   // placeholder DB row can be filled as the answer streams. Registered by the
   // chat-graph handler when a pending row exists; unset otherwise.
   private textListener: ((kind: 'delta' | 'completion', text: string) => void) | undefined;
+  // Resumable-stream tap: every frame also goes to the recorder. Frames sent
+  // before the placeholder row (= stream id) exists are held in `preAttach`
+  // and handed over on attach. null = this writer is not recordable.
+  private recorder: StreamRecorder | null = null;
+  private preAttach: string[] | null;
+  // Die Bestätigungskarten, die der Client an diesem Ende darstellt
+  // (`confirmActions` im Chat-Request, gesetzt in `buildStreamContext`). null =
+  // keine Einschränkung: Leitungen ohne Client (`createNullSSE`) und Wege, die
+  // die Meldung nicht tragen.
+  private confirmActionTypes: ReadonlySet<string> | null = null;
+  // Ob der Client mehrere Karten einer Antwort darstellt (`confirmActionList`).
+  // Ein ausgelieferter Client ohne das Feld behält nur die letzte Karte und
+  // verliert die übrigen still (live 10.12.2026: 13 Karten, eine kam an).
+  private confirmActionList = true;
+  private confirmCardsSent = 0;
+  /** Whether a person at the other end can answer `mcp_elicitation`. False unless
+   *  the client said so: a server must not wait for a card nobody sees. */
+  rendersElicitation = false;
+  /** Time this turn waited for that person; the turn's clocks subtract it. */
+  readonly personWait = createPersonWait();
+  // Die confirm_action-Karten dieses Turns in Sendereihenfolge. Die Persistenz
+  // (persistStage, die Suspend-Stages, resumePipeline) liest sie hier ab und
+  // schreibt sie als `confirmActions` in die Nachrichten-Metadaten, damit die
+  // Karten einen Reload überleben (#6838). Gesammelt wird am einzigen
+  // Emissionspunkt `send`, den sowohl `emitConfirmAction` als auch
+  // `emitToolConfirmAction` durchlaufen.
+  private confirmCardLog: ConfirmActionEvent[] = [];
 
-  constructor(res: Response) {
+  constructor(res: Response, opts: { recordable?: boolean } = {}) {
     this.res = res;
+    this.preAttach = opts.recordable ? [] : null;
+  }
+
+  /**
+   * Start teeing this turn into the resumable-stream store and tell the client
+   * the id. Everything already sent is replayed into the recorder first, so a
+   * resume rebuilds the turn from its very first event.
+   */
+  attachRecorder(recorder: StreamRecorder, streamId: string): void {
+    if (this.ended || this.recorder) return;
+    for (const frame of this.preAttach ?? []) recorder.record(frame);
+    this.preAttach = null;
+    this.recorder = recorder;
+    this.send('stream_started', { streamId });
+  }
+
+  /** This turn won't be recorded (no placeholder, Redis unavailable): stop
+   *  holding its frames for an attach that never comes. */
+  disableRecording(): void {
+    this.preAttach = null;
+  }
+
+  private capture(frame: string): void {
+    if (this.recorder) this.recorder.record(frame);
+    else this.preAttach?.push(frame);
+  }
+
+  /** Which confirm cards the client on this stream renders (see `confirmActions`). */
+  setConfirmActionTypes(types: Iterable<string>): void {
+    this.confirmActionTypes = new Set(types);
+  }
+
+  /** Whether the client renders several confirm cards per answer (see `confirmActionList`). */
+  setConfirmActionList(renders: boolean): void {
+    this.confirmActionList = renders;
+  }
+
+  /** False when the client would replace an earlier card of this answer with this one. */
+  acceptsAnotherConfirmCard(): boolean {
+    return this.confirmActionList || this.confirmCardsSent === 0;
+  }
+
+  /** False when the client would drop this card type unseen. */
+  rendersConfirmAction(type: string): boolean {
+    return this.confirmActionTypes === null || this.confirmActionTypes.has(type);
+  }
+
+  /** Die in diesem Turn gesendeten confirm_action-Karten (für die Persistenz, #6838). */
+  get confirmCards(): readonly ConfirmActionEvent[] {
+    return this.confirmCardLog;
   }
 
   /** Register (or clear) the turn-persistence text tap. */
@@ -494,7 +619,16 @@ export class SSEWriter {
         if (typeof t === 'string') this.textListener('completion', t);
       }
     }
-    if (this.ended || this.res.writableEnded || this.res.destroyed) return;
+    if (event === 'confirm_action') {
+      this.confirmCardsSent += 1;
+      this.confirmCardLog.push(data as ConfirmActionEvent);
+    }
+    if (this.ended) return;
+    const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    // Recorded before the writable guard, like the text tap: a client that
+    // dropped off is exactly the one that will resume from the store.
+    this.capture(frame);
+    if (this.res.writableEnded || this.res.destroyed) return;
     // Mirror every in-band `error` event to Sentry/GlitchTip. These are written
     // onto an already-200 stream, so they never throw and are otherwise
     // invisible to monitoring. Capture only on actual emit (past the writable
@@ -506,7 +640,7 @@ export class SSEWriter {
         ...(payload.code && { code: payload.code }),
       });
     }
-    this.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    this.res.write(frame);
     (this.res as unknown as { flush?: () => void }).flush?.();
   }
 
@@ -514,8 +648,11 @@ export class SSEWriter {
    * Send a raw SSE event (for backwards compatibility).
    */
   sendRaw(event: string, data: unknown): void {
-    if (this.ended || this.res.writableEnded || this.res.destroyed) return;
-    this.res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
+    if (this.ended) return;
+    const frame = `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+    this.capture(frame);
+    if (this.res.writableEnded || this.res.destroyed) return;
+    this.res.write(frame);
     (this.res as unknown as { flush?: () => void }).flush?.();
   }
 
@@ -525,6 +662,9 @@ export class SSEWriter {
   end(): void {
     if (this.ended) return;
     this.ended = true;
+    this.preAttach = null;
+    // swallow-ok: finish() logs its own failures; the response must close regardless
+    this.recorder?.finish().catch(() => {});
     this.res.end();
     // @ts-rest/express's mainReqHandler unconditionally calls
     // res.status(...).json(...) after our handler resolves, which throws
@@ -552,59 +692,33 @@ export function getIntentMessage(intent: SearchIntent): string {
 }
 
 /**
- * Anything that can receive a typed SSE event — the real writer or a buffer.
- * Producers take this instead of `SSEWriter` when their output may need to be
- * held back and reviewed before it reaches the client.
- */
-export interface SSEEmitter {
-  send<T extends SSEEventType>(event: T, data: SSEEventPayloads[T]): void;
-}
-
-/**
- * Buffers events instead of writing them, so a caller can decide AFTER the fact
- * whether they may be sent.
- *
- * Why: the social-post sharepic half and text half run in parallel, and the
- * sharepic half streams `sharepic_complete` itself. A safety gate at the join
- * would arrive after the graphic was already on screen. Buffering keeps both
- * halves parallel (no added latency) while making the emit revocable.
- */
-export interface DeferredSSE extends SSEEmitter {
-  /** Write everything buffered so far to the real stream, then clear. */
-  flush(sse: SSEWriter): void;
-  /** Drop everything buffered — the events must never reach the client. */
-  discard(): void;
-  /** Number of events currently held. */
-  readonly size: number;
-}
-
-export function createDeferredSSE(): DeferredSSE {
-  const buffered: { event: SSEEventType; data: unknown }[] = [];
-  return {
-    send(event, data) {
-      buffered.push({ event, data });
-    },
-    flush(sse) {
-      for (const { event, data } of buffered) {
-        sse.send(event, data as SSEEventPayloads[typeof event]);
-      }
-      buffered.length = 0;
-    },
-    discard() {
-      buffered.length = 0;
-    },
-    get size() {
-      return buffered.length;
-    },
-  };
-}
-
-/**
  * Create an SSE writer with initialized headers.
  */
 export function createSSEStream(res: Response): SSEWriter {
   SSEWriter.initHeaders(res);
-  return new SSEWriter(res);
+  return new SSEWriter(res, { recordable: true });
+}
+
+/**
+ * Ein SSEWriter ohne Leitung — der headless Einstieg in den agentischen Loop
+ * (#3221). Ein ECHTER SSEWriter über einer stummen Response statt eines
+ * eigenen Interfaces: `sse` fließt vom Loop in gut ein Dutzend Tool-Fabriken
+ * weiter, und jede davon auf ein schmaleres Interface umzuschreiben wäre ein
+ * Riesen-Diff für dasselbe Verhalten. Der Writer berührt die Response nur mit
+ * write/end/writableEnded/destroyed — hier alles stumm bedient.
+ * `setTextListener` funktioniert weiter, falls ein headless Aufrufer den
+ * Textstrom doch abgreifen will.
+ */
+export function createNullSSE(): SSEWriter {
+  const noopRes = {
+    write: () => true,
+    end: () => noopRes,
+    writableEnded: false,
+    destroyed: false,
+    json: () => noopRes,
+    send: () => noopRes,
+  } as unknown as Response;
+  return new SSEWriter(noopRes);
 }
 
 /**
@@ -624,31 +738,41 @@ export function sseFail(
 }
 
 /**
- * Heartbeat for a window where the server is working but emits nothing: the
- * wait for a model's first content token. Some lanes spend many seconds there
- * (cold reasoning starts, overflow lanes); without a ping the UI shows
- * `response_start` and then nothing, which is indistinguishable from a hang.
+ * Heartbeat interval shared by the step heartbeat below.
  *
- * Shared by both answer paths — the single-pass streamer and the agentic loop's
- * synth phase, which is silent from the last tool result until the answer
- * begins. Returns the disarm function; call it on the first delta, on abort and
- * on error.
+ * There is deliberately NO heartbeat for the wait on a model's first content
+ * token. One existed (`startResponseHeartbeat`, 27.07.2026) and re-sent a
+ * `thinking_step` named `generating` every 3s — but `thinking_step` is the
+ * TOOL channel: the client's parser turns every one of them into a tool-call
+ * card (`parseSSEStream`, case 'thinking_step'), and this one never got a
+ * matching `completed`, so a plain `direct` turn with a slow first token left a
+ * card „generating — Formuliere Antwort…" spinning for the rest of the turn.
+ * The window needs no event anyway: `response_start` already puts the
+ * `generating` step in the list, and the status line shimmers on its own from
+ * there. Anything that really must narrate this window uses `progress_step`
+ * (see the note on that case in the parser), never `thinking_step`.
  */
 const HEARTBEAT_INTERVAL_MS = 3_000;
 
-export function startResponseHeartbeat(sse: SSEWriter): () => void {
-  const stepId = `generating_${Date.now()}`;
+/**
+ * Derselbe Dienst für ein viel längeres Fenster: die Nachschritte eines
+ * Pipeline-Agenten (`services/agentPipeline.ts`) laufen hinter einer bereits
+ * fertig gestromten Antwort und schwiegen dabei am 14.08.2026 218 Sekunden am
+ * Stück — ein Prüfbericht auf einer ausgelasteten Lane. Auf dem Bildschirm ist
+ * das von einem Absturz nicht zu unterscheiden; die Person schickt den Turn
+ * noch einmal, was dieselbe Lane weiter auslastet.
+ *
+ * Anders als beim Antwort-Heartbeat gibt es hier etwas zu sagen — der Schritt
+ * hat einen Titel. Deshalb wiederholt sich sein EIGENES `progress_step` statt
+ * eines generischen Ersatzes: der Client behandelt das Ereignis idempotent
+ * (es setzt nur den Fortschritt, nie eine Werkzeugkarte), und der Titel bleibt
+ * derselbe, den der Schritt zu Beginn gemeldet hat.
+ */
+export function startStepHeartbeat(sse: SSEWriter, payload: ProgressStepPayload): () => void {
   const handle = setInterval(() => {
     if (sse.isEnded()) return;
-    sse.send('thinking_step', {
-      stepId,
-      toolName: 'generating',
-      title: 'Formuliere Antwort…',
-      status: 'in_progress',
-    });
+    sse.send('progress_step', payload);
   }, HEARTBEAT_INTERVAL_MS);
-  // Don't keep the event loop alive solely on this timer if the response is
-  // aborted at the socket layer.
   if (typeof handle.unref === 'function') handle.unref();
   let cleared = false;
   return () => {
@@ -706,6 +830,16 @@ export const CHAT_WARNINGS = {
     severity: 'warning',
     attribution: 'user',
   },
+  notebook_sources_dropped: {
+    message: 'Ein angehängtes Notebook-Dokument ist nicht mehr verfügbar.',
+    severity: 'warning',
+    attribution: 'user',
+  },
+  notebook_sources_check_failed: {
+    message: 'Angehängte Notebook-Dokumente konnten gerade nicht geprüft werden.',
+    severity: 'warning',
+    attribution: 'provider',
+  },
   // Rug pull: a connected MCP server changed its tool DEFINITIONS since the
   // user approved them, so its tools were withheld from the model. `error`,
   // not `warning` — the user connected that server expecting it to work, and
@@ -731,6 +865,11 @@ export const CHAT_WARNINGS = {
     message:
       'Die Nachricht konnte nicht gespeichert werden — der Verlauf ist möglicherweise unvollständig.',
     severity: 'error',
+    attribution: 'system',
+  },
+  turn_discarded: {
+    message: 'Diese Antwort wurde durch eine neuere Anfrage ersetzt.',
+    severity: 'info',
     attribution: 'system',
   },
   board_creation_failed: {
@@ -792,6 +931,14 @@ export const CHAT_WARNINGS = {
     severity: 'info',
     attribution: 'user',
   },
+  // No longer sent since 17.12.2026 — a failed run now ends the turn with
+  // `DEEP_RESEARCH_UNAVAILABLE_ANSWER`. Kept because the code is F0.
+  deep_agent_failed: {
+    message:
+      'Der Recherche-Agent konnte den Bericht nicht fertigstellen. Dein Kontingent bleibt erhalten.',
+    severity: 'warning',
+    attribution: 'system',
+  },
   classifier_degraded: {
     message:
       'Die Anfrage-Analyse war eingeschränkt — die Antwort nutzt eine vereinfachte Einordnung.',
@@ -829,6 +976,23 @@ export const CHAT_WARNINGS = {
     severity: 'warning',
     attribution: 'provider',
   },
+  mcp_not_consulted: {
+    message: 'Der gewählte Server wurde für diese Anfrage nicht befragt.',
+    severity: 'warning',
+    attribution: 'user',
+  },
+  notebook_praezision_unavailable: {
+    message:
+      'Der Präzisionsmodus kann die Notebooks dieser Seite nicht lesen — die Antwort kommt im Chatmodus.',
+    severity: 'info',
+    attribution: 'system',
+  },
+  notebook_recipe_unavailable: {
+    message: 'Das gewählte Rezept ist nicht verfügbar — die Antwort folgt ohne seine Formvorgaben.',
+    severity: 'warning',
+    attribution: 'system',
+  },
+  // No sender since the pre-loop run_python path is gone; kept as an F0 contract value.
   compute_failed: {
     message: 'Die Berechnung ist fehlgeschlagen — Zahlen in der Antwort sind ungeprüft.',
     severity: 'warning',
@@ -839,6 +1003,26 @@ export const CHAT_WARNINGS = {
       'Der Privacy-Modus konnte nicht angewendet werden — es wurde der Standard-Anbieter genutzt.',
     severity: 'warning',
     attribution: 'provider',
+  },
+  // Das Modell hat eine Quellennummer genannt, die es nicht bekommen hat. Der
+  // Marker bleibt im Text (Löschen würde die Stelle verstecken); dieses Signal
+  // zählt den Fall, den der Notebook-Prompt ausdrücklich verbietet.
+  citation_invalid: {
+    message: 'Eine Quellenangabe in der Antwort verweist auf keine bereitgestellte Quelle.',
+    severity: 'warning',
+    attribution: 'system',
+  },
+  // Der EINZIGE Ort dieses Satzes. Der Client rendert die Zeichenkette von der
+  // Leitung und hält keine eigene Kopie — sonst gäbe es den Text zweimal und
+  // eine Änderung erreichte nur die Hälfte der Flächen.
+  //
+  // `info`, nicht `warning`: es ist nichts ausgefallen. Das Retrieval hat
+  // getan, was es soll, und meldet, dass die Sammlung zur Frage wenig hergibt.
+  evidence_weak: {
+    message:
+      'Zu dieser Frage habe ich im Notebook wenig Passendes gefunden — bitte die angegebenen Quellen prüfen.',
+    severity: 'info',
+    attribution: 'system',
   },
 } satisfies Record<ChatWarningCode, ChatWarningSpec>;
 

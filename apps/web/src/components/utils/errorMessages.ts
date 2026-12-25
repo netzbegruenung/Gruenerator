@@ -69,9 +69,8 @@ const errorMessages: Record<ErrorCode, ErrorMessageInfo> = {
       'Es wurden zu viele Anfragen gestellt. Bitte warten Sie einen Moment und versuchen Sie es dann erneut.',
   },
   500: {
-    title: 'KI-Dienst nicht verfügbar',
-    message:
-      'Ein unerwarteter Fehler ist in der KI aufgetreten. Bitte versuchen Sie es später erneut.',
+    title: 'Serverfehler',
+    message: 'Auf dem Server ist ein Fehler aufgetreten. Bitte versuchen Sie es später erneut.',
   },
   502: {
     title: 'Server nicht erreichbar',
@@ -97,6 +96,11 @@ const errorMessages: Record<ErrorCode, ErrorMessageInfo> = {
     message:
       'Der Anmeldedienst ist vorübergehend nicht erreichbar. Deine Sitzung ist nicht abgelaufen — bitte versuche es gleich erneut.',
   },
+  vector_store_unavailable: {
+    title: 'Wissensdatenbank nicht erreichbar',
+    message:
+      'Eigene Notebooks können vorübergehend nicht geladen oder befragt werden – bitte versuche es später erneut.',
+  },
 
   // Axios Error Codes
   ERR_NETWORK: {
@@ -112,7 +116,16 @@ const errorMessages: Record<ErrorCode, ErrorMessageInfo> = {
     message:
       'Der Server hat eine ungültige Antwort gesendet. Bitte versuchen Sie es später erneut.',
   },
-  ERR_TIMEOUT: {
+  // Axios has no `ERR_TIMEOUT`: its XHR adapter throws `ECONNABORTED` on
+  // timeout, or `ETIMEDOUT` when `transitional.clarifyTimeoutError` is set.
+  // Keyed on the former, every timeout fell through to `default`, which
+  // `toastApiError` treats as unclassified — and therefore reported to
+  // Sentry (GlitchTip issue 613, "timeout of 900000ms exceeded").
+  ECONNABORTED: {
+    title: 'Zeitüberschreitung',
+    message: 'Die Anfrage hat zu lange gedauert. Bitte versuchen Sie es später erneut.',
+  },
+  ETIMEDOUT: {
     title: 'Zeitüberschreitung',
     message: 'Die Anfrage hat zu lange gedauert. Bitte versuchen Sie es später erneut.',
   },
@@ -122,6 +135,24 @@ const errorMessages: Record<ErrorCode, ErrorMessageInfo> = {
     title: 'Unerwarteter Fehler',
     message: 'Ein unerwarteter Fehler ist aufgetreten. Bitte versuchen Sie es später erneut.',
   },
+};
+
+/**
+ * Reference to the fallback entry — callers that only want to toast
+ * *specific* messages (e.g. `toastApiError`) compare against this to skip
+ * the unclassified case rather than surface a vague "Unerwarteter Fehler".
+ */
+export const defaultErrorMessage = errorMessages.default;
+
+/**
+ * Soft fallback for unclassified errors on user-initiated actions (mutations).
+ * Unlike `defaultErrorMessage`, this one IS shown — a save/delete/etc. the
+ * user just triggered must not fail silently — but worded as a plain outcome
+ * rather than an alarming "Unerwarteter Fehler".
+ */
+export const mutationFallbackErrorMessage: ErrorMessageInfo = {
+  title: 'Aktion fehlgeschlagen',
+  message: 'Das hat leider nicht funktioniert. Bitte versuchen Sie es erneut.',
 };
 
 /**

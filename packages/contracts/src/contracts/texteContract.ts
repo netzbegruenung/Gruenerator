@@ -1,0 +1,56 @@
+/**
+ * ts-rest-Vertrag für die Alt-Text-Routen.
+ *
+ * Authentifizierung: `routes.ts` legt `requireAuth` + `requireAiConsent` auf das
+ * Präfix `/api/texte`, bevor dieser Router gemountet wird — `createExpressEndpoints`
+ * registriert direkt auf der App und erbt keine spätere Mount-Middleware.
+ */
+import { initContract } from '@ts-rest/core';
+
+import {
+  altTextBodySchema,
+  altTextResponseSchema,
+  slideAltTextBodySchema,
+  slideAltTextResponseSchema,
+  texteErrorSchema,
+} from '../schemas/texte.js';
+
+const c = initContract();
+
+export const texteContract = c.router({
+  /**
+   * POST /api/texte/alttext
+   * Alt-Text nach den DBSV-Richtlinien aus einem Bild.
+   */
+  generateAltText: {
+    method: 'POST',
+    path: '/api/texte/alttext',
+    body: altTextBodySchema,
+    responses: {
+      200: altTextResponseSchema,
+      400: texteErrorSchema,
+      401: texteErrorSchema,
+      403: texteErrorSchema,
+      500: texteErrorSchema,
+    },
+    summary: 'Alt-Text für ein Bild erzeugen',
+  },
+
+  /**
+   * POST /api/texte/alttext/slides
+   * Je Seite eines Sharepics oder Karussells ein Alt-Text (Canvas-Editor, Tool „Alt-Texte").
+   */
+  generateSlideAltTexts: {
+    method: 'POST',
+    path: '/api/texte/alttext/slides',
+    body: slideAltTextBodySchema,
+    responses: {
+      200: slideAltTextResponseSchema,
+      400: texteErrorSchema,
+      401: texteErrorSchema,
+      403: texteErrorSchema,
+      500: texteErrorSchema,
+    },
+    summary: 'Alt-Texte für die Seiten eines Sharepics erzeugen',
+  },
+});

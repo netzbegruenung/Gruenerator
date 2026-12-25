@@ -4,25 +4,30 @@
  * Presentations are collaborative_documents rows (subtype 'presentations');
  * CRUD, sharing and permissions run through the polymorphic /api/docs/*
  * endpoints. Deck EDITING is tool-based (the agentic loop's edit_document tool →
- * presentationAiService → `editor_operations` SSE) — this router only owns the
- * direct generator.
+ * presentationAiService → `editor_operations` SSE) — this router owns content
+ * reads and AI ops.
  */
 
 import { isPresentationBrand, presentationsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
+import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
-import { getAIWorkerPool } from '../../utils/getAIWorkerPool.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 import { checkDocumentWriteAccess } from '../docs/documentAccess.js';
 
 import { generatePresentationOperations } from './presentationAiService.js';
 
-import type { Application } from 'express';
+import type { Application, Request } from 'express';
 
 const log = createLogger('PresentationsContract');
 const s = initServer();
+
+// Profil zuerst; bei leerem Profil füllt nur ein AT-Header die Marke, sonst bleibt sie offen.
+function requesterBrandLocale(req: Request): string | null {
+  return getAuthedUser(req).locale ?? (extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : null);
+}
 
 export const presentationsContractRouter = s.router(presentationsContract, {
   getContent: async (args) => {
@@ -38,7 +43,7 @@ export const presentationsContractRouter = s.router(presentationsContract, {
       if (!state) {
         return { status: 404 as const, body: { error: 'Presentation not found' } };
       }
-      const requesterLocale = getAuthedUser(args.req).locale;
+      const requesterLocale = requesterBrandLocale(args.req);
 
       return {
         status: 200 as const,
@@ -80,7 +85,7 @@ export const presentationsContractRouter = s.router(presentationsContract, {
         userPrompt,
         presentationContext,
         referenceContent: referenceContent ?? null,
-        brand: brand ?? getAuthedUser(args.req).locale ?? null,
+        brand: brand ?? requesterBrandLocale(args.req),
       });
 
       return { status: 200 as const, body: { operations } };
@@ -90,59 +95,6 @@ export const presentationsContractRouter = s.router(presentationsContract, {
         status: 500 as const,
         body: {
           error: 'Failed to generate presentation operations',
-          details: error instanceof Error ? error.message : String(error),
-        },
-      };
-    }
-  },
-
-  generate: async (args) => {
-    try {
-      const userId = getAuthedUser(args.req).id;
-      const description = args.body.description.trim();
-      if (description.length < 3) {
-        return {
-          status: 400 as const,
-          body: { error: 'Description is required (min 3 characters)' },
-        };
-      }
-
-      const {
-        PRESENTATION_GENERATION_PROMPT,
-        parsePresentationStructure,
-        createPresentationDocument,
-      } = await import('../../services/presentations/PresentationGenerationService.js');
-
-      const genResult = await getAIWorkerPool(args.req).processRequest(
-        {
-          type: 'doc_generation',
-          systemPrompt: PRESENTATION_GENERATION_PROMPT,
-          messages: [{ role: 'user', content: description }],
-          options: { temperature: 0.4 },
-        },
-        args.req
-      );
-
-      const structure =
-        genResult.success && genResult.content
-          ? parsePresentationStructure(genResult.content)
-          : null;
-      if (!structure) {
-        return { status: 500 as const, body: { error: 'Failed to generate presentation' } };
-      }
-
-      const presentation = await createPresentationDocument(
-        structure,
-        userId,
-        getAuthedUser(args.req).locale
-      );
-      return { status: 201 as const, body: { id: presentation.id, title: presentation.title } };
-    } catch (error) {
-      log.error('[Presentations Contract] Error generating presentation:', error);
-      return {
-        status: 500 as const,
-        body: {
-          error: 'Failed to generate presentation',
           details: error instanceof Error ? error.message : String(error),
         },
       };

@@ -7,12 +7,14 @@
  * silently degrade to "take the first K" — the head-cut this whole change set
  * is trying to get rid of, reported as a success.
  *
- * `extractKeyParagraphs` moved here unchanged from
- * `WebSearchGraph/utilities/contentExtractor.ts`; its two callers keep their
- * exact previous behaviour.
+ * `extractKeyParagraphs` serves the `/suche` answer prompt, which picks the
+ * passages of a whole page the deep search brought.
  */
 
-/** Frequent German words that match everywhere and therefore separate nothing. */
+/**
+ * Frequent German words that match everywhere and therefore separate nothing:
+ * articles, pronouns, prepositions, auxiliary and modal verbs, question words.
+ */
 const GERMAN_STOPWORDS = new Set([
   'aber',
   'alle',
@@ -32,6 +34,7 @@ const GERMAN_STOPWORDS = new Set([
   'dabei',
   'damit',
   'dann',
+  'darf',
   'das',
   'dass',
   'dem',
@@ -49,6 +52,7 @@ const GERMAN_STOPWORDS = new Set([
   'doch',
   'dort',
   'durch',
+  'dürfen',
   'ein',
   'eine',
   'einem',
@@ -57,6 +61,12 @@ const GERMAN_STOPWORDS = new Set([
   'eines',
   'für',
   'gegen',
+  'geht',
+  'gibt',
+  'habe',
+  'haben',
+  'habt',
+  'hast',
   'hat',
   'hatte',
   'hier',
@@ -65,8 +75,15 @@ const GERMAN_STOPWORDS = new Set([
   'immer',
   'ist',
   'kann',
+  'können',
+  'könnte',
+  'könnten',
+  'man',
   'mehr',
   'mit',
+  'muss',
+  'musste',
+  'müssen',
   'nach',
   'nicht',
   'noch',
@@ -79,20 +96,44 @@ const GERMAN_STOPWORDS = new Set([
   'sie',
   'sind',
   'über',
+  'soll',
+  'sollen',
+  'sollte',
+  'sollten',
+  'tun',
+  'tut',
   'und',
   'uns',
   'unter',
   'vom',
   'von',
   'vor',
+  'wann',
   'war',
   'waren',
+  'warum',
   'was',
+  'welche',
+  'welchen',
+  'welcher',
+  'welches',
+  'wem',
+  'wen',
   'wenn',
+  'wer',
   'werden',
+  'weshalb',
+  'wessen',
   'wie',
+  'wieso',
+  'wieviel',
+  'will',
   'wir',
   'wird',
+  'woher',
+  'wohin',
+  'wollen',
+  'wozu',
   'wurde',
   'zum',
   'zur',
@@ -145,7 +186,7 @@ export function scoreTextsLexically(texts: readonly string[], query: string): nu
 /**
  * Extract key paragraphs from content based on query relevance.
  *
- * Moved verbatim from WebSearchGraph/utilities/contentExtractor.ts — behaviour
+ * Moved verbatim from the former WebSearchGraph/utilities/contentExtractor.ts — behaviour
  * is deliberately unchanged, including the unnormalized scoring, so its
  * existing callers are unaffected by this move.
  */

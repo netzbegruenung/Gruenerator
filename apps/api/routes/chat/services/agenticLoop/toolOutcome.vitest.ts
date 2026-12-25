@@ -1,6 +1,13 @@
 import { describe, it, expect } from 'vitest';
 
-import { buildMcpOutcomeNote, buildToolFailureNote } from './agenticRespondService.js';
+import {
+  buildMcpOutcomeNote,
+  buildEmptyResultNote,
+  buildToolFailureNote,
+  buildToolPayloadNote,
+  buildWriterNotes,
+  mcpHasFailure,
+} from './toolOutcome.js';
 import { readMcpResult } from './types.js';
 
 import type { PersistedStep } from './types.js';
@@ -132,6 +139,77 @@ describe('buildMcpOutcomeNote', () => {
  * complete. It had opened neither.
  */
 describe('buildToolFailureNote', () => {
+  it('kürzt Ursache+Befund erst bei 600 Zeichen und hängt den nächsten Schritt getrennt an', () => {
+    const lang = `${'U'.repeat(400)} Ende.`;
+    const note = buildToolFailureNote([
+      step({
+        toolName: 'scrape_url',
+        result: { error: lang, naechsterSchritt: 'Prüfe die Adresse.' },
+      }),
+    ]);
+    expect(note).toContain(lang);
+    expect(note).toContain('Nächster Schritt: Prüfe die Adresse.');
+    const lines = buildToolFailureNote([
+      step({ toolName: 'x', result: { error: 'A'.repeat(900) } }),
+    ]);
+    expect(lines).toContain('A'.repeat(600));
+    expect(lines).not.toContain('A'.repeat(601));
+  });
+
+  it('drops a failure that a later call of the same tool made good (#4458)', () => {
+    const note = buildToolFailureNote([
+      step({
+        toolName: 'create_board',
+        args: { prompt: 'Wahlkampf' },
+        result: { error: 'Zeitüberschreitung' },
+      }),
+      step({ toolName: 'create_board', args: { prompt: 'Wahlkampf' }, result: { boardId: 'b1' } }),
+    ]);
+    expect(note).toBe('');
+  });
+
+  it('drops a failed creation that a retry with other wording made good', () => {
+    // Live 05.11.2026 (eval ul-compound): the first sharepic draft failed, the
+    // retry with a shorter text succeeded, and the answer still said the
+    // sharepic could not be created.
+    const note = buildToolFailureNote([
+      step({
+        toolName: 'sharepic',
+        args: { text: 'Wir fordern eine sichere, barrierefreie Infrastruktur …' },
+        result: { error: 'Der Entwurf ist nicht gelungen.' },
+      }),
+      step({ toolName: 'sharepic', args: { text: 'Sichere Radwege für alle!' }, result: {} }),
+    ]);
+    expect(note).not.toMatch(/FEHLGESCHLAGENE WERKZEUGE/);
+    expect(note).toMatch(/sharepic: ein Aufruf schlug fehl \(Der Entwurf ist nicht gelungen\.\)/);
+    expect(note).toMatch(/behaupte nicht, die Erstellung sei gescheitert/);
+  });
+
+  it('still names a failed creation when a different one succeeded later', () => {
+    const note = buildToolFailureNote([
+      step({
+        toolName: 'create_presentation',
+        args: { topic: 'Radwege' },
+        result: { error: 'Zeitüberschreitung' },
+      }),
+      step({ toolName: 'create_presentation', args: { topic: 'Bäume' }, result: {} }),
+    ]);
+    expect(note).toMatch(/create_presentation: ein Aufruf schlug fehl \(Zeitüberschreitung\)/);
+    expect(note).toMatch(/sag konkret, welches davon fehlt/);
+  });
+
+  it('keeps a failure on another target of the same tool', () => {
+    const note = buildToolFailureNote([
+      step({
+        toolName: 'documents',
+        args: { id: 'a' },
+        result: { error: 'Dokument nicht gefunden' },
+      }),
+      step({ toolName: 'documents', args: { id: 'b' }, result: { title: 'B' } }),
+    ]);
+    expect(note).toMatch(/documents: FEHLGESCHLAGEN/);
+  });
+
   it('names the failed native tool and its error', () => {
     const note = buildToolFailureNote([
       step({
@@ -151,6 +229,16 @@ describe('buildToolFailureNote', () => {
     expect(note).toMatch(/Erfinde keine IDs/);
   });
 
+  // Live 23.09.2026: nach „Kein Notebook ausgewählt" schrieb die Antwort, es
+  // gebe keine Funktion, das Notebook zu durchsuchen.
+  it('forbids claiming the capability does not exist', () => {
+    const note = buildToolFailureNote([
+      step({ toolName: 'notebook_quellen', result: { error: 'Kein Notebook ausgewählt' } }),
+    ]);
+    expect(note).toMatch(/Behaupte NIE, dir fehle eine Funktion/);
+    expect(note).toMatch(/fehlgeschlagen ist und warum/);
+  });
+
   it('stays silent on a clean turn', () => {
     expect(buildToolFailureNote([])).toBe('');
     expect(buildToolFailureNote([step({ toolName: 'web_search', result: { results: [] } })])).toBe(
@@ -165,5 +253,250 @@ describe('buildToolFailureNote', () => {
       result: { error: 'no workspace' },
     });
     expect(buildToolFailureNote([mcpFailure])).toBe('');
+  });
+});
+
+describe('buildEmptyResultNote', () => {
+  it('names a native tool that ran fine and returned nothing', () => {
+    // The live shape: `media` answered { resultCount: 0, results: [] } and the
+    // writer reported an edit.
+    const note = buildEmptyResultNote([
+      step({ toolName: 'media', result: { resultCount: 0, results: [] } }),
+    ]);
+    expect(note).toMatch(/media: lieferte KEINE Einträge/);
+  });
+
+  it('stays silent when results exist, on errors, and on connector steps', () => {
+    expect(
+      buildEmptyResultNote([step({ toolName: 'media', result: { resultCount: 1, results: [{}] } })])
+    ).toBe('');
+    // Failures belong to buildToolFailureNote — no double report.
+    expect(buildEmptyResultNote([step({ toolName: 'media', result: { error: 'boom' } })])).toBe('');
+    // A notebook answer with zero citations is an answer, not an empty result.
+    expect(
+      buildEmptyResultNote([
+        step({ toolName: 'notebooks', result: { answer: 'Die Satzung …', resultCount: 0 } }),
+      ])
+    ).toBe('');
+    expect(
+      buildEmptyResultNote([
+        step({ serverName: 'Tally', toolName: 'm1__list', result: { content: '' } }),
+      ])
+    ).toBe('');
+  });
+});
+
+describe('mcpHasFailure', () => {
+  it('is false with no MCP steps or only successful ones', () => {
+    expect(mcpHasFailure([])).toBe(false);
+    expect(mcpHasFailure([step({ toolName: 'gruenerator_search' })])).toBe(false);
+    expect(mcpHasFailure([step({ serverName: 'Sally', result: { content: 'ok' } })])).toBe(false);
+  });
+
+  it('is true when any MCP call failed', () => {
+    expect(mcpHasFailure([step({ serverName: 'Tally', result: { error: 'no workspace' } })])).toBe(
+      true
+    );
+  });
+});
+
+describe('buildToolPayloadNote', () => {
+  it('reicht den Digest von summarize an den Schreiber durch', () => {
+    const note = buildToolPayloadNote([
+      step({ toolName: 'summarize', result: { summary: 'Der Beschluss regelt die KI-Nutzung.' } }),
+    ]);
+    expect(note).toContain('ERGEBNISSE EIGENER WERKZEUGE IN DIESEM TURN:');
+    expect(note).toContain('Der Beschluss regelt die KI-Nutzung.');
+    // Der Satz, der den beobachteten Ausfall benennt: das Modell fragte zurück,
+    // welches Dokument gemeint sei, während der Digest fertig vorlag.
+    expect(note).toContain('Sag NIEMALS, dir liege kein Dokument');
+  });
+
+  it('reicht das berechnete Tabellen-Ergebnis an den Schreiber durch (#5043)', () => {
+    const note = buildToolPayloadNote([
+      step({
+        toolName: 'tabelle_auswerten',
+        result: { ergebnis: 'B-0016 | 25.02.2026 | 2.483,05 EUR', code: 'print(1)' },
+      }),
+    ]);
+    expect(note).toContain('Per Code berechnetes Ergebnis über die Tabelle (tabelle_auswerten)');
+    expect(note).toContain('B-0016 | 25.02.2026 | 2.483,05 EUR');
+    expect(note).not.toContain('print(1)');
+    // Live: ohne Quellen setzte der Schreiber „[Quelle 1], [Quelle 2]" hinter jede Zeile.
+    expect(note).toContain('KEINE nummerierten Quellen');
+  });
+
+  it('gibt dem Schreiber die Antwortregel mit — er sieht das tool-result nicht', () => {
+    const note = buildToolPayloadNote([
+      step({
+        toolName: 'tabelle_auswerten',
+        result: {
+          ergebnis: 'KS-Reise: 47.050,28',
+          antwortregel: 'Schreibe nur, was in `ergebnis` steht.',
+        },
+      }),
+    ]);
+    expect(note).toContain('KS-Reise: 47.050,28\n\nRegel für dieses Ergebnis: Schreibe nur');
+  });
+
+  /**
+   * Eine benannte Liste, keine Pauschalregel. Wer registriert, trägt seine
+   * Nutzlast schon im Quellenblock — eine zweite Kopie verdoppelte sie im
+   * Prompt.
+   */
+  it('schweigt zu Werkzeugen, die ihre Treffer registrieren', () => {
+    expect(
+      buildToolPayloadNote([
+        step({ toolName: 'web_search', result: { resultCount: 3, sources: '[1] …' } }),
+        step({ toolName: 'dokumente_lesen', result: { resultCount: 1, sources: '[2] …' } }),
+      ])
+    ).toBe('');
+  });
+
+  it('überlässt Fehlschläge und Leerlauf dem Fehler-Hinweis', () => {
+    expect(buildToolPayloadNote([])).toBe('');
+    expect(
+      buildToolPayloadNote([step({ toolName: 'summarize', result: { error: 'kein Text' } })])
+    ).toBe('');
+    expect(buildToolPayloadNote([step({ toolName: 'summarize', result: { summary: '  ' } })])).toBe(
+      ''
+    );
+  });
+
+  it('macht aus dem Ergebnis von website_erkunden Prosa für den Schreiber', () => {
+    const note = buildToolPayloadNote([
+      step({
+        toolName: 'website_erkunden',
+        result: {
+          summary: 'Fertig.',
+          screenshots: [{ name: 'start.png', url: '/x.png' }],
+          fehlend: 1,
+          schritte: 3,
+          abgebrochen: false,
+        },
+      }),
+    ]);
+    expect(note).toContain('### Website-Erkundung im Browser (website_erkunden)');
+    expect(note).toContain('1 Screenshot(s) wurden gespeichert');
+    expect(note).toContain('start.png');
+    expect(note).toContain('1 der gewünschten Screenshots fehlen');
+    expect(note).toContain('Bericht des Browsers');
+    // Asset-URLs gehören in die Galerie, nicht in den Prompt.
+    expect(note).not.toContain('/x.png');
+  });
+
+  it('meldet ein Zeitlimit als Teilergebnis, nicht als Erfolg', () => {
+    const note = buildToolPayloadNote([
+      step({
+        toolName: 'website_erkunden',
+        result: {
+          summary: 'Teilergebnis (Zeitlimit erreicht, der Browser wurde vorzeitig gestoppt): Halb.',
+          screenshots: [{ name: 'start.png', url: '/x.png' }],
+          fehlend: 1,
+          schritte: 7,
+          abgebrochen: false,
+          zeitlimit: true,
+        },
+      }),
+    ]);
+    expect(note).toContain('Teilergebnis – Zeitlimit erreicht');
+    expect(note).toContain('nach 7 Schritten vorzeitig gestoppt');
+    expect(note).toContain('Bis zum Stopp gespeichert');
+    expect(note).toContain('start.png');
+    expect(note).toContain('1 der gewünschten Screenshots fehlen');
+    expect(note).not.toContain('erfolgreich');
+    expect(note).not.toContain('Du HAST');
+  });
+
+  it('überlässt einen gescheiterten website_erkunden dem Fehler-Hinweis', () => {
+    expect(
+      buildToolPayloadNote([
+        step({ toolName: 'website_erkunden', result: { error: 'Limit', screenshots: [] } }),
+      ])
+    ).toBe('');
+  });
+
+  it('nennt bei einem gescheiterten Lauf die Screenshots, die es trotzdem gibt', () => {
+    const note = buildToolPayloadNote([
+      step({
+        toolName: 'website_erkunden',
+        result: {
+          error: 'Die Website konnte nicht erkundet werden.',
+          screenshots: [{ name: 'start.png', url: '/x.png' }],
+          fehlend: 2,
+          schritte: 4,
+        },
+      }),
+    ]);
+    expect(note).toContain('### Website-Erkundung im Browser (website_erkunden)');
+    expect(note).toContain('gescheitert: Die Website konnte nicht erkundet werden.');
+    expect(note).toContain('NICHT erledigt');
+    expect(note).toContain('start.png');
+    expect(note).toContain('2 der gewünschten Screenshots fehlen');
+    expect(note).not.toContain('erfolgreich');
+    expect(note).not.toContain('/x.png');
+  });
+
+  it('lässt einen gleichnamigen Konnektor bei buildMcpOutcomeNote', () => {
+    expect(
+      buildToolPayloadNote([
+        step({ serverName: 'Fremd', toolName: 'summarize', result: { summary: 'fremd' } }),
+      ])
+    ).toBe('');
+  });
+
+  /**
+   * Derselbe Deckel wie bei den Konnektor-Inhalten, und aus demselben Grund:
+   * die Regel im Block verlangt, nichts Relevantes wegzulassen. Ein früh
+   * abgeschnittener Digest macht daraus die Anweisung, eine halbe
+   * Zusammenfassung als ganze auszugeben.
+   */
+  it('deckelt eine übergrosse Nutzlast, statt den Prompt zu sprengen', () => {
+    const note = buildToolPayloadNote([
+      step({ toolName: 'summarize', result: { summary: 'x'.repeat(40_000) } }),
+    ]);
+    expect(note.length).toBeLessThan(30_000);
+  });
+
+  it('nimmt mehrere Nutzlast-Werkzeuge desselben Turns mit', () => {
+    const note = buildToolPayloadNote([
+      step({ toolName: 'summarize', result: { summary: 'Digest' } }),
+      step({ toolName: 'product_knowledge', result: { knowledge: 'Der Grünerator kann …' } }),
+    ]);
+    expect(note).toContain('Digest');
+    expect(note).toContain('Der Grünerator kann …');
+  });
+});
+
+describe('buildWriterNotes', () => {
+  it('reicht `fuerSchreiber` eines Werkzeugergebnisses als Anweisung weiter', () => {
+    const note = buildWriterNotes([
+      step({ toolName: 'bundestag', result: { resultCount: 3, fuerSchreiber: 'Nur Bundestag.' } }),
+    ]);
+    expect(note).toContain('Nur Bundestag.');
+  });
+
+  it('lässt `hinweis` aus: das ist Planer-Anweisung, nicht Schreiber-Anweisung', () => {
+    expect(
+      buildWriterNotes([
+        step({ toolName: 'bundestag', result: { hinweis: 'Rufe parlament_lesen auf.' } }),
+      ])
+    ).toBe('');
+  });
+
+  it('nennt dieselbe Notiz nur einmal, auch bei mehreren Aufrufen', () => {
+    const s = step({ toolName: 'bundestag', result: { fuerSchreiber: 'Nur Bundestag.' } });
+    const note = buildWriterNotes([s, s]);
+    expect(note.split('Nur Bundestag.')).toHaveLength(2);
+  });
+
+  it('ignoriert Fehlschläge, leere Notizen und MCP-Schritte', () => {
+    expect(
+      buildWriterNotes([
+        step({ result: { fuerSchreiber: 'x' }, ok: false }),
+        step({ result: { fuerSchreiber: '  ' } }),
+        step({ serverName: 'Notion', result: { fuerSchreiber: 'fremd' } }),
+      ])
+    ).toBe('');
   });
 });

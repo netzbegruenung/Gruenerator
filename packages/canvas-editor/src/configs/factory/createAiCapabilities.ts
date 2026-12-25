@@ -1,12 +1,16 @@
+import {
+  buildIllustrationCapability,
+  type CanvasAiActionsBase,
+  type HostCanvasAiCapabilities,
+  type HostCanvasAiOperation,
+  type HostCanvasAiSnapshot,
+} from '@ggraphic/editor/ai';
+
 import { buildAssetCapability } from '../../ai/assetCapability';
-import { buildIllustrationCapability } from '../../ai/illustrationCapability';
 
-import type { CanvasAiOperationKind, CanvasAiSnapshot } from '@gruenerator/contracts';
-import type { CanvasAiActionsBase } from '../../ai/applyOperation';
-import type { TemplateAiCapabilities } from '../../ai/types';
-import type { CanvasConfigId } from '../types';
+import type { CanvasConfigId } from '../../templates/registry';
 
-const BASE_OPERATIONS: readonly CanvasAiOperationKind[] = [
+const BASE_OPERATIONS: readonly HostCanvasAiOperation['kind'][] = [
   'set-text',
   'add-illustration',
   'add-asset',
@@ -58,10 +62,10 @@ export interface CreateAiCapabilitiesOptions<TState, TActions> {
  */
 export function createAiCapabilities<TState, TActions extends CanvasAiActionsBase>(
   options: CreateAiCapabilitiesOptions<TState, TActions>
-): TemplateAiCapabilities<TState, TActions> {
+): HostCanvasAiCapabilities<TState, TActions> {
   const { id, errorLabel, fields, background } = options;
 
-  const supportedOperations: CanvasAiOperationKind[] = background
+  const supportedOperations: HostCanvasAiOperation['kind'][] = background
     ? [...BASE_OPERATIONS, 'set-background-color']
     : [...BASE_OPERATIONS];
 
@@ -70,7 +74,7 @@ export function createAiCapabilities<TState, TActions extends CanvasAiActionsBas
     illustrations: buildIllustrationCapability(),
     assets: buildAssetCapability(id),
 
-    describeForAi: (state): CanvasAiSnapshot => {
+    describeForAi: (state): HostCanvasAiSnapshot => {
       const textFields = fields.map((f) => ({
         field: f.field,
         label: f.label,

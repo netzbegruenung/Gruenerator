@@ -21,6 +21,8 @@
  *     with evidence in hand instead of guessed alongside it.
  */
 
+import { jaccard } from '../../../../utils/setSimilarity.js';
+
 /** Which guard refused a call. Backend logs and tests only — never user-facing. */
 export type GuardName =
   | 'duplicate'
@@ -100,31 +102,6 @@ export const MAX_SOURCES = 20;
 // Token-overlap at/above which two same-tool searches count as the same query.
 export const NEAR_DUPLICATE_JACCARD = 0.6;
 
-/**
- * What to do when the internal document search comes back EMPTY.
- *
- * This is all that is left of the former "internal-first" policy, which also
- * BLOCKED `web_search`/`scrape_url` until the party-document search had run, and
- * again once that search had yielded enough. The block is gone: it could not
- * tell a party question from a general one, so "wer war marilyn monroe?" was
- * refused the web and answered from model memory — hallucinated film title, not
- * one source. Which retrieval a question needs is the classifier's call, made
- * with the whole message and the thread in hand; a per-tool counter inside the
- * loop cannot second-guess it. The preference for party documents on party
- * questions stays where it works: in the tool descriptions and the planner
- * prompt, which name the topic ("für grüne Positionen, Programme, Beschlüsse").
- *
- * What remains is not a block — it only ever ADDS a search.
- */
-export interface InternalFallbackPolicy {
-  /** The internal document search whose empty result triggers the fallback. */
-  requiredTool: string;
-  /** Which tool to FORCE when the internal search completed with nothing. The
-   *  caller names it (and only when it is actually mounted) so this module keeps
-   *  no tool-catalog knowledge. */
-  fallbackTool: string;
-}
-
 export interface ToolLoopGuardOptions {
   maxFailuresPerTool?: number;
   maxTotalFailures?: number;
@@ -142,7 +119,6 @@ export interface ToolLoopGuardOptions {
   /** Jaccard overlap ≥ this on a same-tool query = a near-duplicate (turn scope
    *  only). 0 disables. */
   nearDuplicateJaccard?: number;
-  internalFallback?: InternalFallbackPolicy;
 }
 
 export interface ToolLoopGuards {
@@ -154,7 +130,14 @@ export interface ToolLoopGuards {
     input: unknown,
     opts?: { skipNearDuplicate?: boolean }
   ): GuardVerdict;
-  noteFailure(toolName: string): void;
+  /** Counts a failed call. With `input`, the call also stops counting as a
+   *  prior query for the near-duplicate check: a call the tool rejected
+   *  (wrong mode mix, bad argument) has no result to be a duplicate of, and
+   *  live 26.11.2026 it blocked its own corrected retry — `dokumente_lesen`
+   *  with `wortsuche`+`zaehlen` failed, the same call with only `zaehlen` was
+   *  then refused as "zu ähnlich", and the model counted by hand. The exact
+   *  repeat stays blocked. */
+  noteFailure(toolName: string, input?: unknown): void;
   /** Non-null once a single tool has failed `maxFailuresPerTool` times. */
   checkFailureCap(toolName: string): GuardVerdict;
   /** Non-null once total failures across all tools hit `maxTotalFailures`. */
@@ -170,22 +153,12 @@ export interface ToolLoopGuards {
   checkSearchConcurrency(toolName: string): GuardVerdict;
   /** Records an executed call (after all guards passed). */
   noteCall(toolName: string): void;
-  /** Records that a call finished (result available). Lets emptyResultFallback
-   *  tell an in-flight internal search from a completed-but-empty one. */
+  /** Records that a call finished (result available). Lets the concurrency
+   *  check tell an in-flight search from a completed one. */
   noteCompletion(toolName: string): void;
   /** Records a model turn that produced neither text nor a tool call; returns the running count. */
   noteEmptyCompletion(): number;
   readonly emptyCompletions: number;
-  /**
-   * The tool the next step must be forced into, or null.
-   *
-   * Non-null exactly when the internal search has COMPLETED and registered
-   * nothing, and the fallback tool has not run yet. Being ALLOWED to search the
-   * web was never enough — permission the planner was free to ignore, and did:
-   * the same question researched properly in one session and answered
-   * ungrounded in the next, decided by nothing but sampling.
-   */
-  emptyResultFallback(): string | null;
 }
 
 /** Normalizes string values so re-phrasings of the same query collide:
@@ -234,11 +207,27 @@ function inputTokens(value: unknown, acc: Set<string> = new Set()): Set<string> 
   return acc;
 }
 
-function jaccard(a: Set<string>, b: Set<string>): number {
-  if (a.size === 0 || b.size === 0) return 0;
-  let inter = 0;
-  for (const t of a) if (b.has(t)) inter += 1;
-  return inter / (a.size + b.size - inter);
+/** What the near-duplicate check compares: the words of a string `query`, and
+ *  only against prior queries of the same SCOPE — every other input field
+ *  (collection, searchType, tiefe, zeitraum, seiten, person, thema …). The AI SDK
+ *  hands `execute` the PARSED input with schema defaults filled in, so counting
+ *  every string made each web_search carry `general`/`gruendlich` and each
+ *  gruenerator_search its collection as words: "Tempolimit Unfälle" →
+ *  "Tempolimit Klimawirkung" crossed the threshold on one shared word, and the
+ *  same question in a Landesverband and then in `deutschland` — what the tool
+ *  description asks for — was blocked. Numbers (`limit`) are an amount, not a
+ *  scope. Inputs without a string `query` compare all their words, as before. */
+function nearDuplicateBasis(input: unknown): { tokens: Set<string>; scope: string } {
+  if (input && typeof input === 'object' && !Array.isArray(input)) {
+    const { query, ...rest } = input as Record<string, unknown>;
+    if (typeof query === 'string') {
+      const scope = Object.fromEntries(
+        Object.entries(rest).filter(([, v]) => typeof v !== 'number')
+      );
+      return { tokens: inputTokens(query), scope: JSON.stringify(normalizeValue(scope)) };
+    }
+  }
+  return { tokens: inputTokens(input), scope: '' };
 }
 
 /** True when the smaller token set (≥2 tokens) is fully contained in the larger
@@ -280,8 +269,9 @@ export function createToolLoopGuards(options: ToolLoopGuardOptions = {}): ToolLo
   const seenKeys = new Set<string>();
   /** toolName → original (un-normalized) input descriptions, for error messages. */
   const priorInputs = new Map<string, string[]>();
-  /** toolName → token sets of prior queries, for near-duplicate detection. */
-  const priorTokens = new Map<string, Set<string>[]>();
+  /** toolName → prior queries (tokens + scope), for near-duplicate detection;
+   *  `key` lets a failed call be taken back out (`noteFailure`). */
+  const priorTokens = new Map<string, { tokens: Set<string>; scope: string; key: string }[]>();
   const callCounts = new Map<string, number>();
   const completedCounts = new Map<string, number>();
   let searchCalls = 0;
@@ -309,8 +299,9 @@ export function createToolLoopGuards(options: ToolLoopGuardOptions = {}): ToolLo
         );
       }
 
-      // Near-duplicate (turn scope): a re-phrasing that shares ≥ threshold tokens
-      // with a prior same-tool search. Catches "Atomkraft Position Grüne" vs
+      // Near-duplicate (turn scope): a re-phrasing that shares ≥ threshold query
+      // tokens with a prior same-tool search in the same scope (see
+      // `nearDuplicateBasis`). Catches "Atomkraft Position Grüne" vs
       // "Position Atomkraft" that the exact-key check above misses.
       //
       // SKIPPED for MCP connector tools (`skipNearDuplicate`): this Jaccard/subset
@@ -320,18 +311,21 @@ export function createToolLoopGuards(options: ToolLoopGuardOptions = {}): ToolLo
       // validation error (e.g. Sally "subject must be ≥3 chars" → retry with a
       // real subject) reads as "too similar" and gets wrongly blocked. Connectors
       // keep only the exact-normalized-duplicate guard above.
-      const tokens = inputTokens(input);
+      const basis = nearDuplicateBasis(input);
+      const { tokens } = basis;
       if (!skipNearDuplicate && nearDuplicateJaccard > 0 && tokens.size > 0) {
         const priorSets = priorTokens.get(toolName) ?? [];
         if (
           priorSets.some(
-            (p) => jaccard(tokens, p) >= nearDuplicateJaccard || isTokenSubset(tokens, p)
+            (p) =>
+              p.scope === basis.scope &&
+              (jaccard(tokens, p.tokens) >= nearDuplicateJaccard || isTokenSubset(tokens, p.tokens))
           )
         ) {
           const prior = priorInputs.get(toolName) ?? [];
           return reject(
             'near_duplicate',
-            `Zu ähnlich zu einer bereits gelaufenen Suche (${prior.join(' | ')}). Wechsle das THEMA oder antworte jetzt mit den vorhandenen Ergebnissen.`
+            `Zu ähnlich zu einer bereits gelaufenen Suche (${prior.join(' | ')}). Suche mit anderen Begriffen (notfalls englisch) oder antworte jetzt mit den vorhandenen Ergebnissen.`
           );
         }
       }
@@ -342,13 +336,21 @@ export function createToolLoopGuards(options: ToolLoopGuardOptions = {}): ToolLo
       prior.push(describeInput(input));
       priorInputs.set(toolName, prior);
       const sets = priorTokens.get(toolName) ?? [];
-      sets.push(tokens);
+      sets.push({ ...basis, key });
       priorTokens.set(toolName, sets);
       return null;
     },
-    noteFailure(toolName) {
+    noteFailure(toolName, input) {
       failures.set(toolName, (failures.get(toolName) ?? 0) + 1);
       totalFailures += 1;
+      if (input === undefined || duplicateScope !== 'turn') return;
+      const key = `${toolName}:${JSON.stringify(normalizeValue(input))}`;
+      const sets = priorTokens.get(toolName) ?? [];
+      const at = sets.findIndex((p) => p.key === key);
+      if (at !== -1) {
+        sets.splice(at, 1);
+        priorInputs.get(toolName)?.splice(at, 1);
+      }
     },
     checkFailureCap(toolName) {
       if ((failures.get(toolName) ?? 0) >= maxPerTool) {
@@ -387,7 +389,7 @@ export function createToolLoopGuards(options: ToolLoopGuardOptions = {}): ToolLo
       // In flight = called but not yet completed. `noteCall` bumps synchronously
       // before the tool is awaited and `noteCompletion` after its result lands,
       // so within one model step the first calls pass and the surplus sees a full
-      // count — the same window `emptyResultFallback` relies on.
+      // count.
       let inFlight = 0;
       for (const name of searchToolNames) {
         inFlight += (callCounts.get(name) ?? 0) - (completedCounts.get(name) ?? 0);
@@ -406,21 +408,6 @@ export function createToolLoopGuards(options: ToolLoopGuardOptions = {}): ToolLo
     },
     noteCompletion(toolName) {
       completedCounts.set(toolName, (completedCounts.get(toolName) ?? 0) + 1);
-    },
-    emptyResultFallback() {
-      const policy = options.internalFallback;
-      if (!policy) return null;
-      // Three states — never called, in flight, completed. Only the third one
-      // can be judged empty: forcing while a result may still land would race.
-      const internalCalls = callCounts.get(policy.requiredTool) ?? 0;
-      const internalCompleted = completedCounts.get(policy.requiredTool) ?? 0;
-      if (internalCalls === 0 || internalCalls > internalCompleted) return null;
-      if ((options.getSourceCount?.() ?? 0) > 0) return null;
-      // Already searched the web on its own — nothing to force. Without this an
-      // empty web search would be forced again every step until the budget ran
-      // out.
-      if ((callCounts.get(policy.fallbackTool) ?? 0) > 0) return null;
-      return policy.fallbackTool;
     },
     noteEmptyCompletion() {
       emptyCompletions += 1;

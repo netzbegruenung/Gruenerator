@@ -11,9 +11,9 @@ import { generateObject, generateText } from 'ai';
 import { z } from 'zod';
 
 import { createLogger } from '../../utils/logger.js';
-import { getModel, getPreferredMonitorProvider } from '../ai/providers.js';
+import { getMonitorModel } from '../ai/providers.js';
 
-import type { MonitorArticle } from './types.js';
+import type { MonitorArticle, MonitorLocale } from './types.js';
 
 const log = createLogger('SummaryGraph');
 
@@ -45,8 +45,34 @@ export const RiskAnalysisSchema = z.object({
   opportunities: z.array(RiskItemSchema).describe('2-3 konkrete Chancen, sortiert nach Potenzial'),
 });
 
-export type RiskItem = z.infer<typeof RiskItemSchema>;
 export type RiskAnalysis = z.infer<typeof RiskAnalysisSchema>;
+
+// ─── Political context per locale ────────────────────────────────────
+
+interface PoliticalContext {
+  party: string;
+  /** Party-programme collection searched for our positions. */
+  positionsCollection: 'deutschland' | 'oesterreich';
+  situation: string;
+  leaders: string;
+}
+
+const POLITICAL_CONTEXT: Record<MonitorLocale, PoliticalContext> = {
+  de: {
+    party: 'Bündnis 90/Die Grünen',
+    positionsCollection: 'deutschland',
+    situation: `- Bundeskanzler: Friedrich Merz (CDU), Koalition: CDU/CSU + SPD
+- Bündnis 90/Die Grünen sind Oppositionspartei im Bundestag`,
+    leaders: '- Grüne Bundesvorsitzende: Felix Banaszak und Franziska Brantner',
+  },
+  at: {
+    party: 'Die Grünen – Die Grüne Alternative (Österreich)',
+    positionsCollection: 'oesterreich',
+    situation: `- Bundeskanzler: Christian Stocker (ÖVP), Koalition: ÖVP + SPÖ + NEOS
+- Die Grünen sind Oppositionspartei im Nationalrat`,
+    leaders: '- Grüne Bundessprecherin: Leonore Gewessler',
+  },
+};
 
 // ─── Step 1: fact extraction (retried via quality gate) ──────────────
 
@@ -62,7 +88,7 @@ async function extractFacts(
 
   try {
     const result = await generateObject({
-      model: getModel(getPreferredMonitorProvider()),
+      model: getMonitorModel(),
       schema: ExtractionResultSchema,
       system: `Du extrahierst Fakten aus deutschsprachigen Nachrichtenartikeln über ${entityLabel}.
 
@@ -94,7 +120,11 @@ function passesQualityGate(facts: ExtractedFact[]): boolean {
 
 // ─── Step 2a: prose synthesis ────────────────────────────────────────
 
-async function synthesize(entityLabel: string, facts: ExtractedFact[]): Promise<string> {
+async function synthesize(
+  entityLabel: string,
+  facts: ExtractedFact[],
+  context: PoliticalContext
+): Promise<string> {
   if (facts.length === 0) {
     return `Keine relevanten Fakten über ${entityLabel} in der aktuellen Berichterstattung gefunden.`;
   }
@@ -105,13 +135,12 @@ async function synthesize(entityLabel: string, facts: ExtractedFact[]): Promise<
 
   try {
     const result = await generateText({
-      model: getModel(getPreferredMonitorProvider()),
+      model: getMonitorModel(),
       system: `Du bist ein*e neutrale*r Medienanalyst*in. Schreibe auf Deutsch mit Genderstern (*).
 
 Politischer Kontext (Stand März 2026):
-- Bundeskanzler: Friedrich Merz (CDU), Koalition: CDU/CSU + SPD
-- Bündnis 90/Die Grünen sind Oppositionspartei im Bundestag
-- Grüne Bundesvorsitzende: Felix Banaszak und Franziska Brantner
+${context.situation}
+${context.leaders}
 
 WICHTIG:
 - Verwende NUR die unten genannten Fakten. Erfinde NICHTS dazu.
@@ -126,9 +155,13 @@ Regeln:
 - Neutral und analytisch, keine Parteinahme
 - Fließtext, keine Aufzählungen oder Überschriften`,
       temperature: 0.3,
-      maxOutputTokens: 2000,
+      maxOutputTokens: 8000,
     });
 
+    // Leerer Text ist kein SDK-Fehler, aber einer für uns: ein Modell, das sein
+    // ganzes Ausgabebudget in einen Denkblock steckt, liefert `''` und käme
+    // sonst still als „Briefing" durch. Der catch unten hat die Heuristik.
+    if (!result.text.trim()) throw new Error('leere Antwort vom Modell');
     log.info(`Synthesize: ${result.text.split(/\s+/).length} words`);
     return result.text;
   } catch (error) {
@@ -180,7 +213,8 @@ interface AttackAnalysis {
 async function analyzeAttacks(
   entityLabel: string,
   facts: ExtractedFact[],
-  articles: MonitorArticle[]
+  articles: MonitorArticle[],
+  context: PoliticalContext
 ): Promise<AttackAnalysis> {
   if (facts.length < 3) {
     return { attackAnalysis: '', riskAnalysis: null };
@@ -201,7 +235,11 @@ async function analyzeAttacks(
   try {
     const { executeDirectSearch } = await import('../../routes/chat/agents/directSearch.js');
     const searchPromises = themes.map((theme) =>
-      executeDirectSearch({ query: theme, collection: 'deutschland', limit: 2 }).catch(() => ({
+      executeDirectSearch({
+        query: theme,
+        collection: context.positionsCollection,
+        limit: 2,
+      }).catch(() => ({
         results: [],
       }))
     );
@@ -222,13 +260,12 @@ async function analyzeAttacks(
 
   try {
     const result = await generateObject({
-      model: getModel(getPreferredMonitorProvider()),
+      model: getMonitorModel(),
       schema: RiskAnalysisSchema,
-      system: `Du bist ein*e politische*r Risikoanalyst*in für Bündnis 90/Die Grünen.
+      system: `Du bist ein*e politische*r Risikoanalyst*in für ${context.party}.
 
 Politischer Kontext (Stand März 2026):
-- Bundeskanzler: Friedrich Merz (CDU), Koalition: CDU/CSU + SPD
-- Bündnis 90/Die Grünen sind Oppositionspartei im Bundestag
+${context.situation}
 
 Schreibe auf Deutsch mit Genderstern (*). Sei direkt und konkret.`,
       prompt: `RISIKO-DATEN:
@@ -244,7 +281,7 @@ Analysiere die Berichterstattung und identifiziere:
 
 Jedes Item braucht: kurze Überschrift, Quelle, Begründung, Dringlichkeit (high/medium/low).`,
       temperature: 0.3,
-      maxOutputTokens: 1500,
+      maxOutputTokens: 8000,
     });
 
     const analysis = result.object;
@@ -304,100 +341,6 @@ function linkPost(summaryText: string, facts: ExtractedFact[]): string {
   return text;
 }
 
-// ─── Day digest (content-sync feed) ──────────────────────────────────
-
-export interface DigestArticle {
-  title: string;
-  url: string;
-  /** Display source, e.g. "Grüne Berlin" or "KommunalWiki". */
-  source: string;
-  excerpt: string;
-}
-
-async function extractDigestFacts(articles: DigestArticle[]): Promise<ExtractedFact[]> {
-  const top = articles.slice(0, 15);
-  const formatted = top
-    .map((a) => `Titel: ${a.title}\nURL: ${a.url}\nQuelle: ${a.source}\n${a.excerpt}`)
-    .join('\n---\n');
-
-  try {
-    const result = await generateObject({
-      model: getModel(getPreferredMonitorProvider()),
-      schema: ExtractionResultSchema,
-      system: `Du extrahierst Kernaussagen aus neuen Inhalten grüner Quellen (Landesverbände, Grünblog, Bundestagsfraktion, KommunalWiki, Böll-Stiftung).
-
-REGELN:
-- Extrahiere NUR Aussagen, die WÖRTLICH im Text stehen
-- "actor" ist die Quelle bzw. der handelnde Verband (z.B. "Grüne Berlin"), oder eine im Text genannte Person — ERFINDE NIEMALS Namen oder Funktionen
-- Jeder Fakt muss eine sourceUrl haben
-- Maximal 10 Fakten, die inhaltlich wichtigsten zuerst`,
-      prompt: `Extrahiere die wichtigsten Aussagen aus diesen ${top.length} neu aufgenommenen Inhalten:\n\n${formatted}`,
-      temperature: 0.1,
-    });
-    log.info(`DigestExtract: ${result.object.facts.length} facts from ${top.length} articles`);
-    return result.object.facts;
-  } catch (error) {
-    log.error(`DigestExtract failed: ${error}`);
-    return [];
-  }
-}
-
-async function synthesizeDigest(facts: ExtractedFact[], articleCount: number): Promise<string> {
-  const factsFormatted = facts
-    .map((f) => `- ${f.actor}: ${f.action} (${f.context}) [${f.sourceName}]`)
-    .join('\n');
-
-  const result = await generateText({
-    model: getModel(getPreferredMonitorProvider()),
-    system: `Du fasst neue Inhalte aus grünen Quellen für Parteimitglieder zusammen. Schreibe auf Deutsch mit Genderstern (*).
-
-WICHTIG:
-- Verwende NUR die unten genannten Fakten. Erfinde NICHTS dazu.
-- Erfinde NIEMALS Vornamen oder Funktionen zu Namen.`,
-    prompt: `Schreibe eine kompakte Tageszusammenfassung der neu in die Wissensdatenbank aufgenommenen Inhalte (${articleCount} Artikel) basierend auf diesen Fakten:
-
-${factsFormatted}
-
-Regeln:
-- Max 150 Wörter, kurze Absätze (2-3 Sätze)
-- Setze wichtige **Quellen/Verbände** und **Schlüsselbegriffe** fett
-- Sachlich-informativ, kein Marketing-Ton
-- Fließtext, keine Aufzählungen oder Überschriften`,
-    temperature: 0.3,
-    maxOutputTokens: 1500,
-  });
-
-  log.info(`DigestSynthesize: ${result.text.split(/\s+/).length} words`);
-  return result.text;
-}
-
-/**
- * Summary of one day's content-sync additions ("Was ist passiert" tab).
- * Same shape as the entity pipeline: extract → synthesize → deterministic
- * source linking; falls back to a plain title list if the LLM steps fail.
- */
-export async function generateDayDigest(articles: DigestArticle[]): Promise<string> {
-  const fallback = () =>
-    articles
-      .slice(0, 8)
-      .map((a) => `- [${a.title}](${a.url}) (${a.source})`)
-      .join('\n');
-
-  try {
-    // Drop placeholder facts (no real action or no resolvable source) — they
-    // produce meta-prose and broken `[x]()` links downstream.
-    const facts = (await extractDigestFacts(articles)).filter(
-      (f) => f.action.length > 5 && f.sourceUrl.startsWith('http')
-    );
-    if (facts.length === 0) return fallback();
-    const text = await synthesizeDigest(facts, articles.length);
-    return linkPost(text, facts) || fallback();
-  } catch (error) {
-    log.error(`DayDigest failed: ${error}`);
-    return fallback();
-  }
-}
-
 // ─── Public API ──────────────────────────────────────────────────────
 
 export interface EntitySummaryGraphResult {
@@ -408,8 +351,10 @@ export interface EntitySummaryGraphResult {
 
 export async function generateEntitySummary(
   entityLabel: string,
-  articles: MonitorArticle[]
+  articles: MonitorArticle[],
+  locale: MonitorLocale
 ): Promise<EntitySummaryGraphResult> {
+  const context = POLITICAL_CONTEXT[locale];
   if (articles.length === 0) {
     return {
       summary: `Keine aktuellen Artikel über ${entityLabel} gefunden.`,
@@ -431,8 +376,8 @@ export async function generateEntitySummary(
 
     // Synthesis and risk analysis only depend on the facts — run them in parallel.
     const [summaryText, attack] = await Promise.all([
-      synthesize(entityLabel, facts),
-      analyzeAttacks(entityLabel, facts, articles),
+      synthesize(entityLabel, facts, context),
+      analyzeAttacks(entityLabel, facts, articles, context),
     ]);
 
     return {

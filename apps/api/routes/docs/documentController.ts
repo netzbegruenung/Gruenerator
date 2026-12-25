@@ -28,7 +28,7 @@ const saveAsTemplateSchema = z.object({
   title: z.string().min(1).max(200),
   description: z.string().max(2000).optional(),
   is_private: z.boolean().optional(),
-  preview: z.record(z.unknown()).optional(),
+  preview: z.record(z.string(), z.unknown()).optional(),
   thumbnail_url: z.string().optional(),
   categories: z.array(z.unknown()).optional(),
   tags: z.array(z.unknown()).optional(),
@@ -74,12 +74,12 @@ router.post('/:id/duplicate', async (req: Request, res: Response) => {
       return res.status(403).json({ error: 'Access denied' });
     }
 
-    const newTitle = `${original.title} (Copy)`;
+    const newTitle = `${original.title} (Kopie)`;
     const duplicatedContent = ensureHtml(original.content || '');
     const newDoc = (await db.query(
       `INSERT INTO collaborative_documents
-        (title, created_by, last_edited_by, document_subtype, permissions, is_public, content)
-       VALUES ($1, $2, $2, $3, $4, false, $5)
+        (title, created_by, last_edited_by, document_subtype, permissions, is_public, content, created_via)
+       VALUES ($1, $2, $2, $3, $4, false, $5, 'copy')
        RETURNING *`,
       [
         newTitle,

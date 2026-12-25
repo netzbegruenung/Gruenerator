@@ -1,20 +1,46 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
-import { NON_LIBRARY_UPLOAD_SOURCES } from '@gruenerator/shared/media-library/constants';
+import { type ReopenEditor, type ShareStatus, type StoredMediaType } from '@gruenerator/contracts';
+import {
+  NON_LIBRARY_UPLOAD_SOURCES,
+  type UPLOAD_SOURCES,
+} from '@gruenerator/shared/media-library/constants';
+import {
+  isProfilbildShare,
+  parseSavedProfilbild,
+  PROFILBILD_IMAGE_TYPE,
+  PROFILBILD_METADATA_KEY,
+  savedBackgroundShareToken,
+} from '@gruenerator/shared/profilbild/saved';
+import { stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import { encode as encodeBlurhash } from 'blurhash';
 import sharp from 'sharp';
 
+import { uploadsPath } from '../config/uploadsRoot.js';
+import { type SharedMedia } from '../database/schema/media.js';
 import { type PostgresService, getPostgresInstance } from '../database/services/PostgresService.js';
+import { linkOrCopyFile } from '../utils/linkOrCopyFile.js';
+import { reportBackgroundError } from '../utils/reportBackgroundError.js';
 import { likeContainsPattern } from '../utils/sqlLike.js';
 
+import {
+  ORPHANED_SHARE_STATUSES,
+  USER_SHARES_MAX_LIMIT,
+  assetPoolWhere,
+  creationFeedWhere,
+} from './sharedMediaFilters.js';
 import { deriveContentOrigin } from './sharedMediaOrigin.js';
+import { ffmpeg } from './subtitler/ffmpegWrapper.js';
+import { probeVideoMetadata } from './subtitler/videoMetadata.js';
+import { type TrashCursor, trashKeysetWhere, trashOrderBy } from './trash/trashCursor.js';
 
 import type {
   SharedMediaRow,
   CreateVideoShareParams,
+  CreateAudioShareParams,
+  AudioShareResult,
   CreatePendingVideoShareParams,
   CreateImageShareParams,
   UpdateImageShareParams,
@@ -29,23 +55,74 @@ import type {
   MimeToExtensionMap,
 } from '../types/media.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const SHARED_MEDIA_PATH = path.join(__dirname, '../uploads/shared-media');
+const SHARED_MEDIA_PATH = uploadsPath('shared-media');
 const SHARED_MEDIA_PATH_RESOLVED = path.resolve(SHARED_MEDIA_PATH);
-const MAX_ITEMS_PER_USER = 50;
 const THUMBNAIL_SIZE = 400;
 
+/** One row removed by {@link SharedMediaService.reapOrphanedShares}. */
+export interface ReapedShare {
+  shareToken: string;
+  status: string;
+  /** `file_size` at deletion time, `0` when the row never got one (a render that
+   * never produced a file). Only an estimate of the bytes freed — variants and
+   * thumbnails in the same directory are not counted in that column. */
+  fileSize: number;
+}
+
+type PurgedShareRow = Pick<SharedMedia, 'id' | 'user_id' | 'image_type' | 'image_metadata'>;
+
+export type TrashedShareRow = Pick<
+  SharedMedia,
+  'share_token' | 'title' | 'original_filename' | 'media_type'
+> & { deleted_at: Date };
+
+export type ShareTrashResult = 'ok' | 'not_found' | 'forbidden';
+
+/** A Sticker/Hintergrund's file: the `studio_assets` row owns it, not the share. */
+export type ShareTrashRefusal = 'studio_asset';
+
+/** Plain strings, not `{ status }` objects: `sharedMediaService.vitest.ts` reads every
+ * `status: '…'` literal in this file as a `shared_media.status` the service writes. */
+export type ShareTrashLookup = TrashedShareRow | Exclude<ShareTrashResult, 'ok'>;
+
 /**
- * Statuses a user sees in their own creation listings (galleries, recent
- * strips). Canvas autosave writes 'draft' and only an explicit publish
- * promotes to 'ready', so user-facing lists must include drafts — a
- * ready-only filter permanently hides autosaved work. Surfaces that
- * intentionally narrow (the curated media library is ready-only) should pass
- * an explicit status instead of duplicating the policy in raw SQL.
+ * How long a new share stays reachable at its public `/share/<token>` page.
+ *
+ * **This expires the link, not the bytes.** Nothing deletes a row or a file
+ * when the date passes: the owner keeps the item in their Mediathek forever and
+ * still opens its share page (`shareFileRouter` exempts them), and every image
+ * path — `/preview`, `/thumbnail`, `/stream`, the signed `/api/thumbs/...`
+ * URLs — ignores `expires_at` entirely. That asymmetry is deliberate and
+ * load-bearing, because those paths are not share links: they are how the
+ * Mediathek, the workplace strip, the Studio galleries, the canvas editor and
+ * the candidate-site builder render every image in the product. Enforcing a
+ * deadline there would blank the product, not close a share.
+ *
+ * Auto-*deleting* media was removed on purpose in #2980, and the Mediathek has
+ * no item cap since; this does not bring either back.
  */
-export const USER_VISIBLE_SHARE_STATUSES = ['ready', 'draft'] as const;
+const SHARE_LINK_MAX_AGE_DAYS = 30;
+
+export type UploadSource = (typeof UPLOAD_SOURCES)[number];
+
+const PROFILBILD_BACKGROUND_SOURCE = 'profilbild-background' satisfies UploadSource;
+const STUDIO_ASSET_UPLOAD_SOURCE = 'studio-asset' satisfies UploadSource;
+/** Sources a model painted: their rows carry `content_origin = 'ki'`. */
+const KI_UPLOAD_SOURCES: readonly string[] = [
+  'ai_generated',
+  'sharepic-illustration',
+] satisfies UploadSource[];
+
+/**
+ * `expires_at` for a freshly created share, as a SQL expression.
+ *
+ * Computed by Postgres rather than in Node so every share is stamped off the
+ * same clock as its own `created_at` — the API runs in cluster mode, and a
+ * skewed worker would otherwise mint deadlines that disagree with the rows
+ * around them. Interpolated rather than bound: the value is the numeric literal
+ * above, never caller input.
+ */
+const SHARE_EXPIRY_SQL = `NOW() + INTERVAL '${SHARE_LINK_MAX_AGE_DAYS} days'`;
 
 // Responsive grid-thumbnail widths pre-generated at upload. Must stay in sync
 // with the widths the frontend requests (`buildSharedMediaSrcSet`) and the
@@ -159,6 +236,31 @@ async function generateMediaVariants(
   return { thumbnailPath, blurhash, width: srcWidth, height: srcHeight, variants: generated };
 }
 
+/**
+ * One frame of an uploaded video as `<shareDir>/poster.jpg`, fitted into
+ * 1080px. Grid tiles show it (via the same variants as an image) instead of
+ * opening the video file just to paint its first frame.
+ */
+async function extractVideoPoster(
+  shareToken: string,
+  videoPath: string,
+  durationSeconds: number
+): Promise<string> {
+  const posterPath = path.join(getSafeShareDir(shareToken), 'poster.jpg');
+  // A second in skips the black lead-in many recordings start with.
+  const at = Math.min(1, durationSeconds / 2);
+  await new Promise<void>((resolve, reject) => {
+    ffmpeg(videoPath)
+      .inputOptions(['-ss', at.toFixed(2)])
+      .videoFilters('scale=1080:1080:force_original_aspect_ratio=decrease')
+      .outputOptions(['-frames:v', '1', '-q:v', '3', '-y'])
+      .on('end', () => resolve())
+      .on('error', reject)
+      .save(posterPath);
+  });
+  return posterPath;
+}
+
 class SharedMediaService {
   private postgres: PostgresService | null = null;
   private initPromise: Promise<void> | null = null;
@@ -226,6 +328,58 @@ class SharedMediaService {
   }
 
   /**
+   * Background worker for an uploaded video: duration, size, a poster frame and
+   * its responsive variants + BlurHash. `thumbnail_path` points at the poster,
+   * which is what `/preview?w=` serves for a video. Fire-and-forget like
+   * {@link processMediaVariants}; until it finishes, tiles fall back to the
+   * video itself. Never throws.
+   */
+  private async processVideoPoster(shareToken: string, videoPath: string): Promise<void> {
+    try {
+      const meta = await probeVideoMetadata(videoPath);
+      // VideoMetadata types `duration` loosely; probeVideoMetadata always yields a number.
+      const duration = Number(meta.duration) || 0;
+      const posterPath = await extractVideoPoster(shareToken, videoPath, duration);
+      const result = await generateMediaVariants(shareToken, posterPath);
+      await this.ensureInitialized();
+      await this.postgres!.query(
+        `UPDATE shared_media
+           SET thumbnail_path = $2,
+               duration = COALESCE(duration, $3),
+               image_metadata = COALESCE(image_metadata, '{}'::jsonb) || $4::jsonb
+         WHERE share_token = $1`,
+        [
+          shareToken,
+          `${shareToken}/poster.jpg`,
+          duration || null,
+          JSON.stringify({
+            blurhash: result.blurhash,
+            // The video's size, not the poster's: placement sizes the clip.
+            width: meta.width,
+            height: meta.height,
+            variants: result.variants,
+          }),
+        ]
+      );
+    } catch (err) {
+      console.error(`[SharedMediaService] Video poster failed for ${shareToken}:`, err);
+    }
+  }
+
+  /** Backfill entry point for videos uploaded before posters existed; see {@link regenerateMediaVariants}. */
+  async regenerateVideoPoster(shareToken: string, relativeFilePath: string): Promise<boolean> {
+    const sourcePath = this.getMediaFilePath(relativeFilePath);
+    if (!sourcePath) return false;
+    try {
+      await fs.access(sourcePath);
+    } catch {
+      return false;
+    }
+    await this.processVideoPoster(shareToken, sourcePath);
+    return true;
+  }
+
+  /**
    * Public entry point for the backfill script: (re)generate variants + BlurHash
    * for an existing image share. Resolves the source from the stored file_path.
    * Awaits completion (unlike the fire-and-forget upload path) so backfill can
@@ -243,58 +397,6 @@ class SharedMediaService {
     return true;
   }
 
-  async enforceUserLimit(userId: string): Promise<number> {
-    await this.ensureInitialized();
-
-    try {
-      // Internal artifacts (canvas/chat thumbnails, template previews —
-      // is_library_item = FALSE) neither count against the user's quota nor
-      // get evicted: they are referenced by canvas_documents.thumbnail_url,
-      // and evicting one silently blanks that document's gallery preview.
-      // Their lifecycle is delete-on-replace in updateCanvas instead.
-      const countQuery = `SELECT COUNT(*) as count FROM shared_media
-                          WHERE user_id = $1 AND COALESCE(is_library_item, TRUE) = TRUE`;
-      const countResult = await this.postgres!.queryOne<{ count: string }>(countQuery, [userId]);
-      const count = parseInt(countResult?.count ?? '0', 10);
-
-      if (count >= MAX_ITEMS_PER_USER) {
-        const excessCount = count - MAX_ITEMS_PER_USER + 1;
-
-        const deleteQuery = `
-                    WITH oldest AS (
-                        SELECT id, share_token, file_path, thumbnail_path
-                        FROM shared_media
-                        WHERE user_id = $1 AND COALESCE(is_library_item, TRUE) = TRUE
-                        ORDER BY created_at ASC
-                        LIMIT $2
-                    )
-                    DELETE FROM shared_media
-                    WHERE id IN (SELECT id FROM oldest)
-                    RETURNING share_token
-                `;
-
-        const deleted = await this.postgres!.query<{ share_token: string }>(deleteQuery, [
-          userId,
-          excessCount,
-        ]);
-
-        for (const item of deleted) {
-          await this.cleanupShareFiles(item.share_token);
-        }
-
-        console.log(
-          `[SharedMediaService] Deleted ${deleted.length} oldest items for user ${userId} (limit enforcement)`
-        );
-        return deleted.length;
-      }
-
-      return 0;
-    } catch (error) {
-      console.error('[SharedMediaService] Failed to enforce user limit:', error);
-      return 0;
-    }
-  }
-
   async cleanupShareFiles(shareToken: string): Promise<void> {
     try {
       const shareDir = getSafeShareDir(shareToken);
@@ -308,16 +410,176 @@ class SharedMediaService {
     }
   }
 
-  async getUserShareCount(userId: string): Promise<number> {
+  /**
+   * Delete `shared_media` rows stuck in {@link ORPHANED_SHARE_STATUSES} past
+   * `olderThanHours`, together with their files on disk.
+   *
+   * **`file_path IS NULL` is a safety interlock, not an optimisation.** A row in
+   * one of these statuses is not supposed to have a file: `finalizeVideoShare`
+   * sets `file_path` and `status = 'ready'` in one UPDATE, so a render that got
+   * as far as producing bytes is never left `processing`. The clause was added
+   * because that invariant did not hold: `cloneTemplate` also inserted
+   * `'processing'`, on a path with no render at all, and `updateImageShare` —
+   * which the canvas editor's autosave calls on that very token — writes
+   * `file_path` and never touches `status`, so a cloned template someone edited
+   * and saved sat at `'processing'` holding a finished sharepic. Without this
+   * clause the reaper would have deleted it, files and all, a day after the
+   * clone (#3009).
+   *
+   * That producer is gone — the `shared_media` template flow was retired and the
+   * rows it stranded were promoted — so the clause now guards the invariant
+   * rather than a live bug, and it stays for two reasons. A file-bearing row in
+   * a dead status is a contradiction, and the safe reading of a contradiction is
+   * to leave it alone. And `countFileBearingOrphans` should now read zero
+   * forever: any later nonzero reading means a new synchronous writer of
+   * `'processing'` has appeared, which is worth knowing before it costs someone
+   * their work. `sharedMediaService.vitest.ts` pins who may write that status.
+   *
+   * These rows are unreachable from every user-facing surface: `getMediaLibrary`
+   * is ready-only, the galleries are `USER_VISIBLE_SHARE_STATUSES`, and the
+   * public share page can only report "failed" to whoever already holds the
+   * link. Nothing offered a delete button, and since #2980 removed the LRU
+   * eviction that used to sweep them along with everything else, nothing removed
+   * them at all — the row and its directory under `uploads/shared-media/<token>/`
+   * stayed forever (#2989).
+   *
+   * The DELETE is the easy half; the bytes are the point. Files go through
+   * {@link cleanupShareFiles} per token, after the row is gone rather than
+   * before: if the process dies in between, the directory is left with no row
+   * behind it and `cleanOrphanedSharedMedia` in the uploads cleaner — which
+   * deletes exactly that — picks it up on the next cycle. The other order would
+   * strand a row pointing at files that are no longer there.
+   *
+   * Returns what it removed so the caller can log it; an empty array means
+   * there was nothing to do.
+   */
+  async reapOrphanedShares(olderThanHours: number): Promise<ReapedShare[]> {
     await this.ensureInitialized();
-    const query = `SELECT COUNT(*) as count FROM shared_media WHERE user_id = $1`;
-    const result = await this.postgres!.queryOne<{ count: string }>(query, [userId]);
+
+    // `make_interval` rather than string concatenation: the age is a number, and
+    // `$2 || ' hours'` would need a cast on every call site to typecheck in PG.
+    const rows = await this.postgres!.query<{
+      share_token: string;
+      status: string;
+      file_size: string | number | null;
+    }>(
+      `DELETE FROM shared_media
+        WHERE status = ANY($1::text[])
+          AND file_path IS NULL
+          AND created_at < NOW() - make_interval(hours => $2::int)
+        RETURNING share_token, status, file_size`,
+      [[...ORPHANED_SHARE_STATUSES], Math.max(0, Math.trunc(olderThanHours))]
+    );
+
+    const reaped: ReapedShare[] = [];
+    for (const row of rows) {
+      await this.cleanupShareFiles(row.share_token);
+      reaped.push({
+        shareToken: row.share_token,
+        status: row.status,
+        fileSize: Number(row.file_size ?? 0),
+      });
+    }
+
+    if (reaped.length > 0) {
+      console.log(
+        `[SharedMediaService] Reaped ${reaped.length} orphaned share(s) older than ${olderThanHours}h`
+      );
+    }
+
+    return reaped;
+  }
+
+  /**
+   * Gallery uploads no gallery item ever claimed (#4555).
+   *
+   * A Studio gallery item is two writes: the client uploads the bytes first
+   * (`upload_source = 'studio-asset'`) and creates the `studio_assets` row
+   * second. When the second call never comes — tab closed, create refused —
+   * the upload is left over, and nothing else would ever remove it: the source
+   * is outside the Mediathek and its quota, its share link never expires, and
+   * `trashShare` refuses it because the gallery row is meant to own the file.
+   *
+   * "Never claimed" is `claimed_at IS NULL`, stamped by `createStudioAsset`.
+   * A missing `studio_assets` row alone is not enough: purging a once-public
+   * asset deletes the row but keeps its file, because other people's designs
+   * still point at the URL. The `NOT EXISTS` (trashed rows included) only
+   * backs the stamp up. The age bound leaves the client its window between
+   * the two calls.
+   * Files go after the row, for the same reason as in {@link reapOrphanedShares}.
+   */
+  async reapUnclaimedStudioAssetUploads(olderThanHours: number): Promise<ReapedShare[]> {
+    await this.ensureInitialized();
+
+    const rows = await this.postgres!.query<{
+      share_token: string;
+      status: string;
+      file_size: string | number | null;
+    }>(
+      `DELETE FROM shared_media sm
+        WHERE sm.upload_source = $1
+          AND sm.created_at < NOW() - make_interval(hours => $2::int)
+          AND sm.claimed_at IS NULL
+          AND NOT EXISTS (SELECT 1 FROM studio_assets sa WHERE sa.media_id = sm.id)
+        RETURNING sm.share_token, sm.status, sm.file_size`,
+      [STUDIO_ASSET_UPLOAD_SOURCE, Math.max(0, Math.trunc(olderThanHours))]
+    );
+
+    const reaped: ReapedShare[] = [];
+    for (const row of rows) {
+      await this.cleanupShareFiles(row.share_token);
+      reaped.push({
+        shareToken: row.share_token,
+        status: row.status,
+        fileSize: Number(row.file_size ?? 0),
+      });
+    }
+    return reaped;
+  }
+
+  /**
+   * How many rows the `file_path IS NULL` interlock in {@link reapOrphanedShares}
+   * is holding back — rows in a dead status that nonetheless carry a file.
+   *
+   * Read-only. Every one of these is a real sharepic wearing the wrong status
+   * (see the interlock's rationale), so the number is a bug counter, not a
+   * cleanup backlog: it should be reported, and it must never be reaped.
+   */
+  async countFileBearingOrphans(): Promise<number> {
+    await this.ensureInitialized();
+
+    const result = await this.postgres!.queryOne<{ count: string }>(
+      `SELECT COUNT(*) as count FROM shared_media
+        WHERE status = ANY($1::text[])
+          AND file_path IS NOT NULL`,
+      [[...ORPHANED_SHARE_STATUSES]]
+    );
     return parseInt(result?.count ?? '0', 10);
+  }
+
+  /**
+   * The Mediathek copy of a subtitler project's video named `fileName`, if one
+   * exists. The video editor hand-off copies the original once and reuses it;
+   * the rendered export of the same project carries another file name.
+   */
+  async findProjectVideoShare(
+    userId: string,
+    projectId: string,
+    fileName: string
+  ): Promise<string | null> {
+    await this.ensureInitialized();
+    const row = await this.postgres!.queryOne<{ share_token: string }>(
+      `SELECT share_token FROM shared_media
+        WHERE user_id = $1 AND project_id = $2 AND file_name = $3
+          AND media_type = 'video' AND deleted_at IS NULL
+        ORDER BY created_at DESC LIMIT 1`,
+      [userId, projectId, fileName]
+    );
+    return row?.share_token ?? null;
   }
 
   async createVideoShare(userId: string, params: CreateVideoShareParams): Promise<ShareResult> {
     await this.ensureInitialized();
-    await this.enforceUserLimit(userId);
 
     const { videoPath, title, thumbnailPath, duration, projectId } = params;
     const shareToken = this.generateShareToken();
@@ -327,7 +589,7 @@ class SharedMediaService {
       await fs.mkdir(shareDir, { recursive: true });
 
       const targetVideoPath = path.join(shareDir, 'media.mp4');
-      await fs.copyFile(videoPath, targetVideoPath);
+      await linkOrCopyFile(videoPath, targetVideoPath);
 
       const stats = await fs.stat(targetVideoPath);
       const videoFilename = path.basename(videoPath);
@@ -348,8 +610,9 @@ class SharedMediaService {
       const query = `
                 INSERT INTO shared_media
                 (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
-                 file_size, mime_type, duration, project_id, status)
-                VALUES ($1, $2, 'video', $3, $4, $5, $6, $7, 'video/mp4', $8, $9, 'ready')
+                 file_size, mime_type, duration, project_id, status, expires_at)
+                VALUES ($1, $2, 'video', $3, $4, $5, $6, $7, 'video/mp4', $8, $9, 'ready',
+                        ${SHARE_EXPIRY_SQL})
                 RETURNING id, share_token, created_at
             `;
 
@@ -389,9 +652,180 @@ class SharedMediaService {
     }
   }
 
+  /**
+   * Generated speech from Grünerator Voice. A creation (`content_origin 'ki'`):
+   * like every creation it is never refused by the Mediathek cap, but it does
+   * count toward it afterwards (one row per format). No thumbnail — the
+   * Mediathek card draws a glyph.
+   */
+  async createAudioShare(
+    userId: string,
+    params: CreateAudioShareParams
+  ): Promise<AudioShareResult> {
+    await this.ensureInitialized();
+
+    const { buffer, mimeType, extension, title, durationSeconds } = params;
+    const shareToken = this.generateShareToken();
+    const shareDir = getSafeShareDir(shareToken);
+
+    try {
+      await fs.mkdir(shareDir, { recursive: true });
+
+      const fileName = `media.${extension}`;
+      await fs.writeFile(path.join(shareDir, fileName), buffer);
+
+      const query = `
+                INSERT INTO shared_media
+                (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
+                 file_size, mime_type, duration, status, is_library_item, upload_source,
+                 content_origin, image_metadata)
+                VALUES ($1, $2, 'audio', $3, $4, $5, NULL, $6, $7, $8, 'ready', TRUE, 'voice', 'ki', '{}')
+                RETURNING id, share_token, created_at
+            `;
+
+      const result = await this.postgres!.queryOne<{
+        id: string;
+        share_token: string;
+        created_at: Date;
+      }>(query, [
+        userId,
+        shareToken,
+        title,
+        `${shareToken}/${fileName}`,
+        fileName,
+        buffer.length,
+        mimeType,
+        durationSeconds,
+      ]);
+
+      console.log(`[SharedMediaService] Created audio share ${shareToken} for user ${userId}`);
+
+      return {
+        id: result!.id,
+        shareToken: result!.share_token,
+        shareUrl: `/share/${shareToken}`,
+        createdAt: result!.created_at,
+      };
+    } catch (error) {
+      await fs.rm(shareDir, { recursive: true, force: true }).catch(() => undefined);
+      console.error('[SharedMediaService] Failed to create audio share:', error);
+      throw new Error(`Failed to create audio share: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * Moves a file into a fresh share directory, not copied — the files here are
+   * hundreds of megabytes up to 3 GB. The caller removes the directory when a
+   * later step fails.
+   */
+  private async moveIntoShare(
+    sourcePath: string,
+    shareToken: string,
+    fileName: string
+  ): Promise<{ target: string; size: number }> {
+    const shareDir = getSafeShareDir(shareToken);
+    await fs.mkdir(shareDir, { recursive: true });
+    const target = path.join(shareDir, fileName);
+    try {
+      await fs.rename(sourcePath, target);
+    } catch {
+      // Another filesystem (tmp on its own mount): copy, then drop the source.
+      await fs.copyFile(sourcePath, target);
+      await fs.rm(sourcePath, { force: true });
+    }
+    const stats = await fs.stat(target);
+    return { target, size: stats.size };
+  }
+
+  /**
+   * The KI-Schnitt's working copy of a clip. Internal (`is_library_item`
+   * false, never in the Mediathek grid) and without a share deadline: the
+   * project and the editor stream it as long as the project lives, and the
+   * project's purge removes it. The file is moved in, not copied — a proxy of
+   * fifteen minutes is hundreds of megabytes.
+   */
+  async createVideoAiProxyShare(
+    userId: string,
+    params: { videoPath: string; title: string; durationSeconds: number }
+  ): Promise<{ id: string; shareToken: string }> {
+    await this.ensureInitialized();
+
+    const shareToken = this.generateShareToken();
+    const shareDir = getSafeShareDir(shareToken);
+    try {
+      const { size } = await this.moveIntoShare(params.videoPath, shareToken, 'media.mp4');
+      const row = await this.postgres!.queryOne<{ id: string; share_token: string }>(
+        `INSERT INTO shared_media
+           (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
+            file_size, mime_type, duration, status, is_library_item, upload_source,
+            content_origin, image_metadata)
+         VALUES ($1, $2, 'video', $3, $4, 'media.mp4', NULL, $5, 'video/mp4', $6, 'ready', FALSE,
+                 'video-ai-proxy', 'upload', '{}')
+         RETURNING id, share_token`,
+        [userId, shareToken, params.title, `${shareToken}/media.mp4`, size, params.durationSeconds]
+      );
+      return { id: row!.id, shareToken: row!.share_token };
+    } catch (error) {
+      await fs.rm(shareDir, { recursive: true, force: true }).catch(() => undefined);
+      throw new Error(`Failed to store KI-Schnitt proxy: ${(error as Error).message}`);
+    }
+  }
+
+  /**
+   * A finished resumable upload as a Mediathek item (video or audio). The file
+   * is moved in, not copied — videos here are up to 3 GB. Like every upload it
+   * is the person's source material (`content_origin 'upload'`).
+   */
+  async importUploadedMedia(
+    userId: string,
+    params: {
+      sourcePath: string;
+      mediaType: 'video' | 'audio';
+      mimeType: string;
+      extension: string;
+      title: string;
+      originalFilename: string;
+      durationSeconds: number;
+    }
+  ): Promise<{ id: string; shareToken: string }> {
+    await this.ensureInitialized();
+
+    const shareToken = this.generateShareToken();
+    const shareDir = getSafeShareDir(shareToken);
+    const fileName = `media.${params.extension}`;
+    try {
+      const { target, size } = await this.moveIntoShare(params.sourcePath, shareToken, fileName);
+      const row = await this.postgres!.queryOne<{ id: string; share_token: string }>(
+        `INSERT INTO shared_media
+           (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
+            file_size, mime_type, duration, status, is_library_item, upload_source,
+            original_filename, content_origin, image_metadata, expires_at)
+         VALUES ($1, $2, $3, $4, $5, $6, NULL, $7, $8, $9, 'ready', TRUE, 'upload', $10,
+                 'upload', '{}', ${SHARE_EXPIRY_SQL})
+         RETURNING id, share_token`,
+        [
+          userId,
+          shareToken,
+          params.mediaType,
+          params.title,
+          `${shareToken}/${fileName}`,
+          fileName,
+          size,
+          params.mimeType,
+          params.durationSeconds,
+          params.originalFilename,
+        ]
+      );
+      if (params.mediaType === 'video') void this.processVideoPoster(shareToken, target);
+      return { id: row!.id, shareToken: row!.share_token };
+    } catch (error) {
+      await fs.rm(shareDir, { recursive: true, force: true }).catch(() => undefined);
+      throw new Error(`Failed to import upload: ${(error as Error).message}`);
+    }
+  }
+
   async createImageShare(userId: string, params: CreateImageShareParams): Promise<ShareResult> {
     await this.ensureInitialized();
-    await this.enforceUserLimit(userId);
 
     const {
       imageBase64,
@@ -417,7 +851,7 @@ class SharedMediaService {
     try {
       await fs.mkdir(shareDir, { recursive: true });
 
-      const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+      const base64Data = stripDataUrlPrefix(imageBase64);
       const imageBuffer = Buffer.from(base64Data, 'base64');
 
       const isPng =
@@ -445,7 +879,7 @@ class SharedMediaService {
 
       let originalImageFilename: string | null = null;
       if (originalImage) {
-        const origBase64Data = originalImage.replace(/^data:image\/\w+;base64,/, '');
+        const origBase64Data = stripDataUrlPrefix(originalImage);
         const origBuffer = Buffer.from(origBase64Data, 'base64');
         const origMimeType = originalImage.startsWith('data:image/jpeg')
           ? 'image/jpeg'
@@ -481,8 +915,10 @@ class SharedMediaService {
       const query = `
                 INSERT INTO shared_media
                 (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
-                 file_size, mime_type, image_type, image_metadata, status, content_origin)
-                VALUES ($1, $2, 'image', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+                 file_size, mime_type, image_type, image_metadata, status, content_origin,
+                 expires_at)
+                VALUES ($1, $2, 'image', $3, $4, $5, $6, $7, $8, $9, $10, $11, $12,
+                        ${SHARE_EXPIRY_SQL})
                 RETURNING id, share_token, created_at
             `;
 
@@ -536,7 +972,6 @@ class SharedMediaService {
     params: CreatePendingVideoShareParams
   ): Promise<ShareResult> {
     await this.ensureInitialized();
-    await this.enforceUserLimit(userId);
 
     const { title, thumbnailPath, duration, projectId } = params;
     const shareToken = this.generateShareToken();
@@ -560,8 +995,9 @@ class SharedMediaService {
       const query = `
                 INSERT INTO shared_media
                 (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
-                 mime_type, duration, project_id, status)
-                VALUES ($1, $2, 'video', $3, NULL, NULL, $4, 'video/mp4', $5, $6, 'processing')
+                 mime_type, duration, project_id, status, expires_at)
+                VALUES ($1, $2, 'video', $3, NULL, NULL, $4, 'video/mp4', $5, $6, 'processing',
+                        ${SHARE_EXPIRY_SQL})
                 RETURNING id, share_token, created_at
             `;
 
@@ -645,13 +1081,13 @@ class SharedMediaService {
                 SELECT sm.id, sm.user_id, sm.share_token, sm.media_type, sm.title,
                        sm.file_path, sm.file_name, sm.thumbnail_path, sm.file_size, sm.mime_type,
                        sm.duration, sm.project_id, sm.image_type, sm.image_metadata,
-                       sm.status, sm.download_count, sm.view_count, sm.created_at,
+                       sm.status, sm.download_count, sm.view_count, sm.created_at, sm.upload_source,
                        sm.wolke_share_link_id, sm.wolke_file_path,
                        sm.expires_at, sm.password_hash, sm.transfer_files, sm.transfer_message,
                        COALESCE(p.first_name, p.display_name, 'Jemand') as sharer_name
                 FROM shared_media sm
                 LEFT JOIN profiles p ON sm.user_id = p.id
-                WHERE sm.share_token = $1
+                WHERE sm.share_token = $1 AND sm.deleted_at IS NULL
             `;
 
       const result = await this.postgres!.queryOne<SharedMediaRow>(query, [shareToken]);
@@ -669,45 +1105,52 @@ class SharedMediaService {
 
   async getUserShares(
     userId: string,
-    mediaType: 'image' | 'video' | null = null,
-    status: string | readonly string[] | null = null,
-    limit: number = 100
+    mediaType: StoredMediaType | null = null,
+    status: ShareStatus | readonly ShareStatus[] | null = null,
+    limit: number = USER_SHARES_MAX_LIMIT,
+    editor: ReopenEditor | null = null
   ): Promise<SharedMediaRow[]> {
     await this.ensureInitialized();
 
     try {
+      // Every caller of this method is a creation feed — the workplace "Zuletzt"
+      // strip, the Studio galleries, the share endpoints, the chat media list —
+      // so both provenance filters come from `creationFeedWhere`, not from a
+      // WHERE clause written out here. The Mediathek asks a different question
+      // and goes through `getMediaLibrary`.
+      const params: unknown[] = [userId];
       let query = `
                 SELECT id, share_token, media_type, title, thumbnail_path, file_size,
                        duration, image_type, image_metadata, status, download_count, created_at,
                        content_origin
                 FROM shared_media
                 WHERE user_id = $1
-                  AND (upload_source IS NULL OR upload_source != ALL($2))
+                  AND deleted_at IS NULL
+                  AND ${creationFeedWhere(params, status, mediaType)}
             `;
-      const params: unknown[] = [userId, [...NON_LIBRARY_UPLOAD_SOURCES]];
-      let paramIndex = 3;
 
-      if (mediaType) {
-        query += ` AND media_type = $${paramIndex}`;
-        params.push(mediaType);
-        paramIndex++;
+      // The image type alone also matches canvas exports of the profilbild
+      // template, which carry no editor state; the metadata key tells them apart.
+      if (editor === 'profilbild') {
+        params.push(PROFILBILD_IMAGE_TYPE);
+        query += ` AND image_type = $${params.length}`;
+        params.push(PROFILBILD_METADATA_KEY);
+        query += ` AND image_metadata ? $${params.length}`;
       }
 
-      if (Array.isArray(status)) {
-        query += ` AND status = ANY($${paramIndex})`;
-        params.push(status);
-        paramIndex++;
-      } else if (status) {
-        query += ` AND status = $${paramIndex}`;
-        params.push(status);
-        paramIndex++;
-      }
-
-      query += ` ORDER BY created_at DESC LIMIT $${paramIndex}`;
-      params.push(Math.min(Math.max(1, Math.trunc(limit)), 100));
+      params.push(Math.min(Math.max(1, Math.trunc(limit)), USER_SHARES_MAX_LIMIT));
+      query += ` ORDER BY created_at DESC LIMIT $${params.length}`;
 
       const results = await this.postgres!.query<SharedMediaRow>(query, params);
-      return results;
+      // SQL only sees that the key exists. Whether the editor can reopen the row
+      // is the parser's call — the same check „Zuletzt“ and mobile use — so a row
+      // with an unreadable state is not offered as a Profilbild. Such a row can
+      // shorten the page below `limit`; today every writer stores a valid state.
+      return editor === 'profilbild'
+        ? results.filter((r) =>
+            isProfilbildShare({ imageType: r.image_type, imageMetadata: r.image_metadata })
+          )
+        : results;
     } catch (error) {
       console.error('[SharedMediaService] Failed to get user shares:', error);
       throw new Error(`Failed to get user shares: ${(error as Error).message}`);
@@ -769,37 +1212,194 @@ class SharedMediaService {
     }
   }
 
-  async deleteShare(userId: string, shareToken: string): Promise<boolean> {
+  /**
+   * Move a share to the Papierkorb: the row and its files stay, only
+   * `deleted_at` is set. Every reader filters it (`trashReaders.vitest.ts`),
+   * so the public `/share/<token>` link is dead until {@link restoreShare}.
+   * Delete rights are the uploader's (`user_id`); restore and purge-now ask
+   * exactly that.
+   */
+  async trashShare(
+    userId: string,
+    shareToken: string
+  ): Promise<ShareTrashResult | ShareTrashRefusal> {
     await this.ensureInitialized();
+    const rows = await this.postgres!.query<Pick<SharedMedia, 'user_id' | 'upload_source'>>(
+      'SELECT user_id, upload_source FROM shared_media WHERE share_token = $1 AND deleted_at IS NULL',
+      [shareToken]
+    );
+    if (rows.length === 0) return 'not_found';
+    if (rows[0].user_id !== userId) return 'forbidden';
+    // Its purge would take the gallery row (FK cascade) past purgeStudioAsset.
+    if (rows[0].upload_source === STUDIO_ASSET_UPLOAD_SOURCE) return 'studio_asset';
+    await this.postgres!.query(
+      'UPDATE shared_media SET deleted_at = now() WHERE share_token = $1 AND deleted_at IS NULL',
+      [shareToken]
+    );
+    return 'ok';
+  }
 
+  /** A trashed share the user may restore or purge. */
+  async getTrashedShare(userId: string, shareToken: string): Promise<ShareTrashLookup> {
+    await this.ensureInitialized();
+    const rows = await this.postgres!.query<TrashedShareRow & Pick<SharedMedia, 'user_id'>>(
+      `SELECT share_token, title, original_filename, media_type, deleted_at, user_id
+       FROM shared_media WHERE share_token = $1 AND deleted_at IS NOT NULL`,
+      [shareToken]
+    );
+    if (rows.length === 0) return 'not_found';
+    const { user_id, ...row } = rows[0];
+    return user_id === userId ? row : 'forbidden';
+  }
+
+  /**
+   * Undo {@link trashShare}. `expires_at` and `password_hash` are untouched,
+   * so the public link works again exactly as before. `share_token` stayed
+   * with the row, so nothing can have taken it meanwhile.
+   */
+  async restoreShare(userId: string, shareToken: string): Promise<ShareTrashResult> {
+    const found = await this.getTrashedShare(userId, shareToken);
+    if (typeof found === 'string') return found;
+    await this.postgres!.query(
+      'UPDATE shared_media SET deleted_at = NULL WHERE share_token = $1 AND deleted_at IS NOT NULL',
+      [shareToken]
+    );
+    return 'ok';
+  }
+
+  async listTrashedShares(
+    userId: string,
+    opts: { limit: number; before: TrashCursor | null }
+  ): Promise<TrashedShareRow[]> {
+    await this.ensureInitialized();
+    const params: unknown[] = [userId];
+    const keyset = trashKeysetWhere('deleted_at', 'share_token', opts.before, params);
+    params.push(opts.limit);
+    return this.postgres!.query<TrashedShareRow>(
+      `SELECT share_token, title, original_filename, media_type, deleted_at FROM shared_media
+       WHERE deleted_at IS NOT NULL AND user_id = $1 AND ${keyset}
+       ORDER BY ${trashOrderBy('deleted_at', 'share_token')}
+       LIMIT $${params.length}`,
+      params
+    );
+  }
+
+  async listExpiredShares(
+    cutoff: Date,
+    limit: number
+  ): Promise<Array<{ id: string; userId: string | null }>> {
+    await this.ensureInitialized();
+    const rows = await this.postgres!.query<Pick<SharedMedia, 'share_token' | 'user_id'>>(
+      `SELECT share_token, user_id FROM shared_media
+       WHERE deleted_at IS NOT NULL AND deleted_at < $1
+       ORDER BY deleted_at LIMIT $2`,
+      [cutoff, limit]
+    );
+    return rows.map((r) => ({ id: r.share_token, userId: r.user_id }));
+  }
+
+  /**
+   * Hard-delete a trashed share and its files. `shared_media_downloads`
+   * cascades with the row. `cutoff` null purges any trashed row (purge-now);
+   * the worker passes its retention cutoff.
+   */
+  async purgeShare(shareToken: string, cutoff: Date | null): Promise<boolean> {
+    const row = await this.removeShare<PurgedShareRow>(
+      shareToken,
+      `DELETE FROM shared_media
+       WHERE share_token = $1 AND deleted_at IS NOT NULL
+         AND ($2::timestamptz IS NULL OR deleted_at < $2)
+       RETURNING id, user_id, image_type, image_metadata`,
+      [shareToken, cutoff]
+    );
+    if (!row) return false;
+    await this.dropProfilbildBackground(row, null);
+    return true;
+  }
+
+  /**
+   * Hard-delete an internal artifact (a superseded canvas thumbnail, or the
+   * thumbnail of a purged canvas), trashed or not. Only rows with
+   * `is_library_item = FALSE` match — a library image someone set as a
+   * thumbnail survives. Internal rows never pass through the Papierkorb: no
+   * listing shows them, so nobody could restore them. `ownerId` limits it to
+   * one user's rows, for tokens that came from client-written metadata;
+   * `uploadSources` limits it to rows of those sources, for client-written
+   * tokens no owner check can cover (a collaborator's canvas thumbnail).
+   */
+  async purgeInternalShare(
+    shareToken: string,
+    ownerId: string | null = null,
+    uploadSources: readonly UploadSource[] | null = null
+  ): Promise<boolean> {
+    const row = await this.removeShare<{ id: string }>(
+      shareToken,
+      `DELETE FROM shared_media
+       WHERE share_token = $1 AND COALESCE(is_library_item, TRUE) = FALSE
+         AND ($2::uuid IS NULL OR user_id = $2)
+         AND ($3::text[] IS NULL OR upload_source = ANY($3))
+       RETURNING id`,
+      [shareToken, ownerId, uploadSources]
+    );
+    return row !== null;
+  }
+
+  /**
+   * A saved Profilbild's own background photo is an internal upload that only
+   * this Profilbild refers to, so it goes once the Profilbild no longer does:
+   * on purge, or when an update replaces it. Best-effort, like the files.
+   * Only its own `profilbild-background` upload qualifies — a background picked
+   * from the Studio gallery is a `studio-asset` share the gallery item owns.
+   */
+  private async dropProfilbildBackground(
+    share: { user_id: string | null; image_type: string | null; image_metadata: unknown },
+    keepToken: string | null
+  ): Promise<void> {
+    if (!share.user_id || share.image_type !== PROFILBILD_IMAGE_TYPE) return;
+    const token = savedBackgroundShareToken(parseSavedProfilbild(share.image_metadata));
+    if (!token || token === keepToken) return;
     try {
-      const query = `
-                SELECT id, file_path, thumbnail_path
-                FROM shared_media
-                WHERE share_token = $1 AND user_id = $2
-            `;
-      const share = await this.postgres!.queryOne<{
-        id: string;
-        file_path: string;
-        thumbnail_path: string;
-      }>(query, [shareToken, userId]);
-
-      if (!share) {
-        throw new Error('Share not found or not owned by user');
-      }
-
-      const deleteQuery = `DELETE FROM shared_media WHERE id = $1`;
-      await this.postgres!.query(deleteQuery, [share.id]);
-
-      await this.cleanupShareFiles(shareToken);
-
-      console.log(`[SharedMediaService] Deleted share ${shareToken}`);
-
-      return true;
+      await this.removeShare<{ id: string }>(
+        token,
+        `DELETE FROM shared_media
+         WHERE share_token = $1 AND COALESCE(is_library_item, TRUE) = FALSE
+           AND user_id = $2 AND upload_source = $3
+         RETURNING id`,
+        [token, share.user_id, PROFILBILD_BACKGROUND_SOURCE]
+      );
     } catch (error) {
-      console.error('[SharedMediaService] Failed to delete share:', error);
-      throw new Error(`Failed to delete share: ${(error as Error).message}`);
+      reportBackgroundError(error, {
+        job: 'profilbild-background-purge',
+        kind: 'shared_media',
+        id: token,
+      });
     }
+  }
+
+  /**
+   * Run the conditional DELETE (0 rows → the files are not touched), then
+   * remove the share directory best-effort — the row cannot come back, so a
+   * failure is reported, never thrown.
+   */
+  private async removeShare<Row extends { id: string }>(
+    shareToken: string,
+    deleteSql: string,
+    params: unknown[]
+  ): Promise<Row | null> {
+    await this.ensureInitialized();
+    const deleted = await this.postgres!.query<Row>(deleteSql, params);
+    if (deleted.length === 0) return null;
+    try {
+      await fs.rm(getSafeShareDir(shareToken), { recursive: true, force: true });
+    } catch (error) {
+      reportBackgroundError(error, {
+        job: 'trash-purge',
+        kind: 'shared_media',
+        id: shareToken,
+        store: 'files',
+      });
+    }
+    return deleted[0]!;
   }
 
   /** Rename a share (title only), owner-scoped. No file work — unlike the
@@ -808,7 +1408,7 @@ class SharedMediaService {
   async renameShare(userId: string, shareToken: string, title: string): Promise<boolean> {
     await this.ensureInitialized();
     const rows = await this.postgres!.query(
-      'UPDATE shared_media SET title = $1 WHERE share_token = $2 AND user_id = $3 RETURNING id',
+      'UPDATE shared_media SET title = $1 WHERE share_token = $2 AND user_id = $3 AND deleted_at IS NULL RETURNING id',
       [title, shareToken, userId]
     );
     if (!rows || (rows as unknown[]).length === 0) {
@@ -876,49 +1476,38 @@ class SharedMediaService {
     const { type = 'all', search = null, limit = 50, offset = 0, sort = 'newest' } = filters;
 
     try {
-      // Intentionally narrower than USER_VISIBLE_SHARE_STATUSES: the media
-      // library is a curated asset pool, drafts stay out until published.
-      let query = `
+      // One predicate for the page and its COUNT — a count that drifts from its
+      // list promises rows the paginator never hands out (#4681).
+      let filters = '';
+      const params: unknown[] = [userId];
+
+      if (type && type !== 'all') {
+        params.push(type);
+        filters += ` AND media_type = $${params.length}`;
+      }
+
+      if (search) {
+        params.push(likeContainsPattern(search));
+        filters += ` AND (title ILIKE $${params.length} OR alt_text ILIKE $${params.length})`;
+      }
+
+      const order = sort === 'oldest' ? 'ORDER BY created_at ASC' : 'ORDER BY created_at DESC';
+      const query = `
                 SELECT id, share_token, media_type, title, thumbnail_path, file_size,
                        mime_type, duration, image_type, image_metadata, status,
                        download_count, view_count, created_at, alt_text, upload_source,
                        original_filename, content_origin
                 FROM shared_media
-                WHERE user_id = $1
-                  AND status = 'ready'
-                  AND COALESCE(is_library_item, TRUE) = TRUE
+                WHERE user_id = $1 AND ${assetPoolWhere()}${filters}
+                ${order}
+                LIMIT $${params.length + 1} OFFSET $${params.length + 2}
             `;
-      const params: unknown[] = [userId];
-      let paramIndex = 2;
 
-      if (type && type !== 'all') {
-        query += ` AND media_type = $${paramIndex}`;
-        params.push(type);
-        paramIndex++;
-      }
+      const results = await this.postgres!.query<SharedMediaRow>(query, [...params, limit, offset]);
 
-      if (search) {
-        query += ` AND (title ILIKE $${paramIndex} OR alt_text ILIKE $${paramIndex})`;
-        params.push(likeContainsPattern(search));
-        paramIndex++;
-      }
-
-      query += sort === 'oldest' ? ` ORDER BY created_at ASC` : ` ORDER BY created_at DESC`;
-
-      query += ` LIMIT $${paramIndex} OFFSET $${paramIndex + 1}`;
-      params.push(limit, offset);
-
-      const results = await this.postgres!.query<SharedMediaRow>(query, params);
-
-      const countQuery = `
-                SELECT COUNT(*) as total
-                FROM shared_media
-                WHERE user_id = $1
-                  AND status = 'ready'
-                  AND COALESCE(is_library_item, TRUE) = TRUE
-                  ${type && type !== 'all' ? 'AND media_type = $2' : ''}
-            `;
-      const countParams = type && type !== 'all' ? [userId, type] : [userId];
+      const countQuery = `SELECT COUNT(*) as total FROM shared_media
+                WHERE user_id = $1 AND ${assetPoolWhere()}${filters}`;
+      const countParams = params;
       const countResult = await this.postgres!.queryOne<{ total: string }>(countQuery, countParams);
 
       return {
@@ -933,6 +1522,23 @@ class SharedMediaService {
     }
   }
 
+  /** A live Mediathek item of this user that came from `uploadSource` with this filename. */
+  async findLibraryShareToken(
+    userId: string,
+    originalFilename: string,
+    uploadSource: string
+  ): Promise<string | null> {
+    await this.ensureInitialized();
+    const row = await this.postgres!.queryOne<{ share_token: string }>(
+      `SELECT share_token FROM shared_media
+       WHERE user_id = $1 AND original_filename = $2 AND upload_source = $3
+         AND ${assetPoolWhere()}
+       ORDER BY created_at DESC LIMIT 1`,
+      [userId, originalFilename, uploadSource]
+    );
+    return row?.share_token ?? null;
+  }
+
   async getMediaById(userId: string, mediaId: string): Promise<SharedMediaRow | null> {
     await this.ensureInitialized();
 
@@ -943,7 +1549,7 @@ class SharedMediaService {
                        image_metadata, status, download_count, view_count, created_at,
                        alt_text, upload_source, original_filename, content_origin
                 FROM shared_media
-                WHERE id = $1 AND user_id = $2
+                WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL
             `;
       const result = await this.postgres!.queryOne<SharedMediaRow>(query, [mediaId, userId]);
       return result;
@@ -988,7 +1594,7 @@ class SharedMediaService {
       const query = `
                 UPDATE shared_media
                 SET ${updates.join(', ')}
-                WHERE id = $${paramIndex} AND user_id = $${paramIndex + 1}
+                WHERE id = $${paramIndex} AND user_id = $${paramIndex + 1} AND deleted_at IS NULL
                 RETURNING id, share_token, title, alt_text
             `;
 
@@ -1008,7 +1614,6 @@ class SharedMediaService {
 
   async uploadMediaFile(userId: string, params: UploadMediaFileParams): Promise<ShareResult> {
     await this.ensureInitialized();
-    await this.enforceUserLimit(userId);
 
     const {
       fileBuffer,
@@ -1018,6 +1623,12 @@ class SharedMediaService {
       altText,
       uploadSource = 'upload',
     } = params;
+
+    // Non-library sources (gallery thumbnails, canvas-element tool output) are
+    // internal artifacts — keep them out of the Mediathek (getMediaLibrary
+    // filters on is_library_item).
+    const isLibraryItem = !(NON_LIBRARY_UPLOAD_SOURCES as readonly string[]).includes(uploadSource);
+
     const shareToken = this.generateShareToken();
     const shareDir = getSafeShareDir(shareToken);
 
@@ -1048,25 +1659,18 @@ class SharedMediaService {
         }
       }
 
-      // Non-library sources (gallery thumbnails, canvas-element tool output) are
-      // internal artifacts — keep them out of the Mediathek (getMediaLibrary
-      // filters on is_library_item).
-      const isLibraryItem = !(NON_LIBRARY_UPLOAD_SOURCES as readonly string[]).includes(
-        uploadSource
-      );
-
       // Everything arriving here is a source image, not a finished creation —
-      // including the canvas editor's background/asset uploads. `ai_generated` is
-      // the one source that would say otherwise; no caller assigns it today, but
-      // handling it means a future one gets the right bucket for free.
-      const contentOrigin = uploadSource === 'ai_generated' ? 'ki' : 'upload';
+      // including the canvas editor's background/asset uploads. Only the
+      // model-painted sources say otherwise.
+      const contentOrigin = KI_UPLOAD_SOURCES.includes(uploadSource) ? 'ki' : 'upload';
 
       const query = `
                 INSERT INTO shared_media
                 (user_id, share_token, media_type, title, file_path, file_name, thumbnail_path,
                  file_size, mime_type, status, is_library_item, alt_text, upload_source, original_filename,
-                 image_metadata, content_origin)
-                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'ready', $10, $11, $12, $13, $14, $15)
+                 image_metadata, content_origin, expires_at)
+                VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'ready', $10, $11, $12, $13, $14, $15,
+                        ${SHARE_EXPIRY_SQL})
                 RETURNING id, share_token, created_at
             `;
 
@@ -1081,7 +1685,7 @@ class SharedMediaService {
         title || originalFilename || 'Uploaded media',
         relativeFilePath,
         `media.${extension}`,
-        null, // thumbnail_path filled by processMediaVariants
+        null, // thumbnail_path filled by processMediaVariants / processVideoPoster
         fileBuffer.length,
         mimeType,
         isLibraryItem,
@@ -1094,6 +1698,8 @@ class SharedMediaService {
 
       if (isImage) {
         void this.processMediaVariants(shareToken, targetPath);
+      } else {
+        void this.processVideoPoster(shareToken, targetPath);
       }
 
       console.log(`[SharedMediaService] Uploaded media ${shareToken} for user ${userId}`);
@@ -1125,6 +1731,8 @@ class SharedMediaService {
       'video/mp4': 'mp4',
       'video/webm': 'webm',
       'video/quicktime': 'mov',
+      'audio/mpeg': 'mp3',
+      'audio/wav': 'wav',
     };
     return mimeToExt[mimeType] || 'bin';
   }
@@ -1142,9 +1750,10 @@ class SharedMediaService {
       const existingShare = await this.postgres!.queryOne<{
         id: string;
         file_path: string;
+        image_type: string | null;
         image_metadata: Record<string, unknown> | null;
       }>(
-        'SELECT id, file_path, image_metadata FROM shared_media WHERE share_token = $1 AND user_id = $2',
+        'SELECT id, file_path, image_type, image_metadata FROM shared_media WHERE share_token = $1 AND user_id = $2 AND deleted_at IS NULL',
         [shareToken, userId]
       );
 
@@ -1155,7 +1764,7 @@ class SharedMediaService {
       const shareDir = getSafeShareDir(shareToken);
       await fs.mkdir(shareDir, { recursive: true });
 
-      const base64Data = imageBase64.replace(/^data:image\/\w+;base64,/, '');
+      const base64Data = stripDataUrlPrefix(imageBase64);
       const imageBuffer = Buffer.from(base64Data, 'base64');
 
       const mimeType = imageBase64.startsWith('data:image/jpeg') ? 'image/jpeg' : 'image/png';
@@ -1168,7 +1777,7 @@ class SharedMediaService {
       const existingMetadata = existingShare.image_metadata || {};
 
       if (originalImage) {
-        const origBase64Data = originalImage.replace(/^data:image\/\w+;base64,/, '');
+        const origBase64Data = stripDataUrlPrefix(originalImage);
         const origBuffer = Buffer.from(origBase64Data, 'base64');
         const origMimeType = originalImage.startsWith('data:image/jpeg')
           ? 'image/jpeg'
@@ -1225,6 +1834,10 @@ class SharedMediaService {
       ]);
 
       void this.processMediaVariants(shareToken, targetImagePath);
+      await this.dropProfilbildBackground(
+        { user_id: userId, ...existingShare },
+        savedBackgroundShareToken(parseSavedProfilbild(metadata))
+      );
 
       console.log(`[SharedMediaService] Updated image share ${shareToken}`);
 
@@ -1239,230 +1852,6 @@ class SharedMediaService {
     } catch (error) {
       console.error('[SharedMediaService] Failed to update image share:', error);
       throw new Error(`Failed to update image share: ${(error as Error).message}`);
-    }
-  }
-
-  /**
-   * Mark existing shared media as a template
-   */
-  async markAsTemplate(
-    userId: string,
-    shareToken: string,
-    title: string,
-    visibility: 'private' | 'unlisted' | 'public',
-    creatorName: string
-  ): Promise<void> {
-    await this.ensureInitialized();
-
-    try {
-      // Verify ownership
-      const checkQuery = `SELECT user_id FROM shared_media WHERE share_token = $1`;
-      const existing = await this.postgres!.queryOne<{ user_id: string }>(checkQuery, [shareToken]);
-
-      if (!existing) {
-        throw new Error('Share not found');
-      }
-
-      if (existing.user_id !== userId) {
-        throw new Error('Not authorized to mark this as template');
-      }
-
-      // Mark as template
-      const updateQuery = `
-                UPDATE shared_media
-                SET is_template = TRUE,
-                    template_visibility = $1,
-                    template_creator_name = $2,
-                    title = $3
-                WHERE share_token = $4
-            `;
-
-      await this.postgres!.query(updateQuery, [visibility, creatorName, title, shareToken]);
-
-      console.log(
-        `[SharedMediaService] Marked ${shareToken} as template with visibility: ${visibility}`
-      );
-    } catch (error) {
-      console.error('[SharedMediaService] Failed to mark as template:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Clone a template to user's gallery
-   */
-  async cloneTemplate(
-    shareToken: string,
-    userId: string,
-    _userDisplayName: string
-  ): Promise<ShareResult> {
-    await this.ensureInitialized();
-    await this.enforceUserLimit(userId);
-
-    try {
-      // 1. Fetch template
-      const templateQuery = `
-                SELECT id, user_id, media_type, image_type, image_metadata, content_origin,
-                       template_visibility, template_creator_name
-                FROM shared_media
-                WHERE share_token = $1 AND is_template = TRUE
-            `;
-      const template = await this.postgres!.queryOne<{
-        id: string;
-        user_id: string;
-        media_type: string;
-        image_type: string | null;
-        image_metadata: Record<string, unknown>;
-        content_origin: string;
-        template_visibility: string;
-        template_creator_name: string | null;
-      }>(templateQuery, [shareToken]);
-
-      if (!template) {
-        throw new Error('Template not found');
-      }
-
-      // 2. Check visibility permissions
-      if (template.template_visibility === 'private' && template.user_id !== userId) {
-        throw new Error('Template not accessible (private)');
-      }
-
-      // 3. Deep copy metadata (all canvas state)
-      const clonedMetadata: Record<string, unknown> = template.image_metadata
-        ? (JSON.parse(JSON.stringify(template.image_metadata)) as Record<string, unknown>)
-        : {};
-
-      // 4. Create new share entry
-      const newShareToken = this.generateShareToken();
-      const insertQuery = `
-                INSERT INTO shared_media
-                (user_id, share_token, media_type, image_type, image_metadata, is_template,
-                 original_template_id, status, content_origin)
-                VALUES ($1, $2, $3, $4, $5, FALSE, $6, 'processing', $7)
-                RETURNING id, share_token, created_at
-            `;
-
-      const result = await this.postgres!.queryOne<{
-        id: string;
-        share_token: string;
-        created_at: Date;
-      }>(insertQuery, [
-        userId,
-        newShareToken,
-        template.media_type,
-        template.image_type,
-        JSON.stringify(clonedMetadata),
-        template.id,
-        // A clone is the same kind of artifact as what it was cloned from.
-        template.content_origin,
-      ]);
-
-      // 5. Increment template use count
-      const incrementQuery = `
-                UPDATE shared_media
-                SET template_use_count = template_use_count + 1
-                WHERE share_token = $1
-            `;
-      await this.postgres!.query(incrementQuery, [shareToken]);
-
-      console.log(
-        `[SharedMediaService] Cloned template ${shareToken} to ${newShareToken} for user ${userId}`
-      );
-
-      return {
-        id: result!.id,
-        shareToken: result!.share_token,
-        shareUrl: `/share/${result!.share_token}`,
-        createdAt: result!.created_at,
-        mediaType: template.media_type as 'image' | 'video',
-      };
-    } catch (error) {
-      console.error('[SharedMediaService] Failed to clone template:', error);
-      throw error;
-    }
-  }
-
-  /**
-   * Get templates (user's + public)
-   */
-  async getTemplates(
-    userId: string,
-    filters?: { type?: string; visibility?: string }
-  ): Promise<SharedMediaRow[]> {
-    await this.ensureInitialized();
-
-    try {
-      let query = `
-                SELECT
-                    id, user_id, share_token, media_type, title, image_type, image_metadata,
-                    thumbnail_path, template_visibility, template_creator_name, template_use_count,
-                    created_at
-                FROM shared_media
-                WHERE is_template = TRUE
-                    AND (user_id = $1 OR template_visibility = 'public')
-            `;
-
-      const params: unknown[] = [userId];
-      let paramIndex = 2;
-
-      if (filters?.type) {
-        query += ` AND image_type = $${paramIndex}`;
-        params.push(filters.type);
-        paramIndex++;
-      }
-
-      if (filters?.visibility && filters.visibility !== 'all') {
-        query += ` AND template_visibility = $${paramIndex}`;
-        params.push(filters.visibility);
-        paramIndex++;
-      }
-
-      query += ` ORDER BY created_at DESC`;
-
-      const templates = await this.postgres!.query<SharedMediaRow>(query, params);
-
-      console.log(
-        `[SharedMediaService] Retrieved ${templates.length} templates for user ${userId}`
-      );
-      return templates;
-    } catch (error) {
-      console.error('[SharedMediaService] Failed to get templates:', error);
-      throw new Error('Failed to retrieve templates');
-    }
-  }
-
-  /**
-   * Get template by shareToken
-   */
-  async getTemplateByToken(shareToken: string, requestingUserId?: string): Promise<SharedMediaRow> {
-    await this.ensureInitialized();
-
-    try {
-      const query = `
-                SELECT
-                    id, user_id, share_token, media_type, title, image_type, image_metadata,
-                    thumbnail_path, template_visibility, template_creator_name, template_use_count,
-                    created_at
-                FROM shared_media
-                WHERE share_token = $1 AND is_template = TRUE
-            `;
-
-      const template = await this.postgres!.queryOne<SharedMediaRow>(query, [shareToken]);
-
-      if (!template) {
-        throw new Error('Template not found');
-      }
-
-      // Check access permissions
-      const visibility = template.template_visibility as string;
-      if (visibility === 'private' && template.user_id !== requestingUserId) {
-        throw new Error('Template not accessible (private)');
-      }
-
-      return template;
-    } catch (error) {
-      console.error('[SharedMediaService] Failed to get template by token:', error);
-      throw error;
     }
   }
 }

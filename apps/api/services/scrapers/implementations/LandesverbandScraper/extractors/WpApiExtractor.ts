@@ -13,6 +13,8 @@
  * optimization can pipe `post.content.rendered` directly into DocumentProcessor.
  */
 
+import { HttpStatusError } from '../../../base/BaseScraper.js';
+
 import type {
   LandesverbandSource,
   ContentPath,
@@ -20,6 +22,49 @@ import type {
 
 interface WpPost {
   link: string;
+}
+
+/** Builds the WP REST API posts URL, incl. optional categories_exclude (WP AND NOT). */
+export function buildWpApiUrl(
+  baseUrl: string,
+  categories: string,
+  page: number,
+  perPage: number,
+  excludeCategoryIds: number[] | undefined,
+  recentQuery: string
+): string {
+  const excludeQuery = excludeCategoryIds?.length
+    ? `&categories_exclude=${excludeCategoryIds.join(',')}`
+    : '';
+  return `${baseUrl}/wp-json/wp/v2/posts?categories=${categories}&per_page=${perPage}&page=${page}&_fields=link${excludeQuery}${recentQuery}`;
+}
+
+/**
+ * One message per configured category the site no longer knows. WordPress answers
+ * a posts query for a deleted category with 200 and an empty list, so a relaunch
+ * that renumbers categories otherwise reads as "nothing new" (#6826). Only for
+ * full runs. Anything but a clean 404 says nothing about the category.
+ */
+export async function findUnknownWpCategories(
+  baseUrl: string,
+  wpApi: NonNullable<ContentPath['wpApi']>,
+  fetchUrl: (url: string) => Promise<Response>
+): Promise<string[]> {
+  const listed = wpApi.categoryIds?.length ? wpApi.categoryIds : [wpApi.categoryId];
+  const ids = new Set([...listed, ...(wpApi.excludeCategoryIds ?? [])]);
+  const messages: string[] = [];
+  for (const id of ids) {
+    if (id === undefined) continue;
+    const url = `${baseUrl}/wp-json/wp/v2/categories/${id}?_fields=id`;
+    try {
+      await fetchUrl(url);
+    } catch (error) {
+      if (error instanceof HttpStatusError && error.status === 404) {
+        messages.push(`WordPress category ${id} does not exist (${url}: HTTP 404)`);
+      }
+    }
+  }
+  return messages;
 }
 
 export class WpApiExtractor {
@@ -36,7 +81,13 @@ export class WpApiExtractor {
   ): Promise<string[]> {
     if (!contentPath.wpApi) return [];
 
-    const { categoryId, categoryIds, maxPages = 50, boundByAge = false } = contentPath.wpApi;
+    const {
+      categoryId,
+      categoryIds,
+      excludeCategoryIds,
+      maxPages = 50,
+      boundByAge = false,
+    } = contentPath.wpApi;
     // Union several categories in one query (comma-separated = WP OR). Falls back
     // to the single categoryId. Dedup by URL still happens downstream in Qdrant.
     const categories = (
@@ -68,7 +119,14 @@ export class WpApiExtractor {
     let page = 1;
 
     while (page <= maxPages) {
-      const url = `${source.baseUrl}/wp-json/wp/v2/posts?categories=${categories}&per_page=${perPage}&page=${page}&_fields=link${recentQuery}`;
+      const url = buildWpApiUrl(
+        source.baseUrl,
+        categories,
+        page,
+        perPage,
+        excludeCategoryIds,
+        recentQuery
+      );
       let response: Response;
       try {
         response = await this.fetchUrl(url);

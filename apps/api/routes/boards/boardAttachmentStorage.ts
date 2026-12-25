@@ -4,41 +4,17 @@
  * random UUID; the DB row keeps the original file name + stored filename.
  */
 import fs from 'fs';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('board-attachments');
 
-export const ATTACHMENT_DIR = path.join(__dirname, '../../uploads/board-attachments');
+export const ATTACHMENT_DIR = uploadsPath('board-attachments');
 export const MAX_ATTACHMENT_SIZE = 25 * 1024 * 1024; // 25 MB
 
-const MIME_MAP: Record<string, string> = {
-  '.png': 'image/png',
-  '.jpg': 'image/jpeg',
-  '.jpeg': 'image/jpeg',
-  '.gif': 'image/gif',
-  '.webp': 'image/webp',
-  '.svg': 'image/svg+xml',
-  '.pdf': 'application/pdf',
-  '.txt': 'text/plain',
-  '.csv': 'text/csv',
-  '.doc': 'application/msword',
-  '.docx': 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  '.xls': 'application/vnd.ms-excel',
-  '.xlsx': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  '.ppt': 'application/vnd.ms-powerpoint',
-  '.pptx': 'application/vnd.openxmlformats-officedocument.presentationml.presentation',
-  '.zip': 'application/zip',
-};
-
-export function lookupMime(filename: string): string {
-  return MIME_MAP[path.extname(filename).toLowerCase()] || 'application/octet-stream';
-}
+export { isSafeToInline, lookupMime } from '../../utils/fileAttachments.js';
 
 void (async () => {
   try {

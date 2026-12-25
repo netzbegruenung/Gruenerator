@@ -1,20 +1,34 @@
-import { useUserProfileStore } from '@gruenerator/chat/stores';
+import { clearAllDrafts, useUserProfileStore } from '@gruenerator/chat/stores';
 import {
   type ChatBackground,
   type FeedbackButtonMode,
+  type StartLayout,
   type StartPage,
   type SupportedLocale,
+  type TtsVoiceId,
   type UserProfile,
 } from '@gruenerator/contracts';
-import { getContractsClient, setApiLocale } from '@gruenerator/shared/api';
+import {
+  ApiError,
+  getContractsClient,
+  registerAiConsentRequiredHandler,
+  setApiLocale,
+} from '@gruenerator/shared/api';
+import { detectCountry } from '@gruenerator/shared/auth/loginProviders';
+import { getPinnedLocale } from '@gruenerator/shared/instances';
 import { toast } from '@gruenerator/ui';
 import { create } from 'zustand';
 
 import apiClient, { setLoggingOutFlag } from '../components/utils/apiClient';
+import { CURRENT_INSTANCE } from '../config/instance';
+import { getCachedAuthEntry } from '../features/auth/instantAuthCache';
 import { INSTANT_AUTH_CACHE, LOGIN_INTENT, LOGOUT_TIMESTAMP } from '../features/auth/storageKeys';
+import { clearCreatorSession } from '../features/image-studio/freitext/creatorSessionStorage';
+import { clearBrowserRecordings } from '../features/meetings/recorder/browserRecorder';
+import { useLastTranscriptionStore } from '../features/transkription/stores/lastTranscriptionStore';
 import { authClient } from '../lib/authClient';
 import { sessionDebug } from '../lib/sessionDebug';
-import { openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
+import { clearDesktopSession, openDesktopLogin, type AuthSource } from '../utils/desktopAuth';
 import { isDesktopApp } from '../utils/platform';
 
 // =============================================================================
@@ -25,11 +39,6 @@ import { isDesktopApp } from '../utils/platform';
 // consumers already import it from this store.
 export type { SupportedLocale };
 
-export interface UserMetadata {
-  chat_color?: string;
-  [key: string]: unknown;
-}
-
 // User is the canonical UserProfile from @gruenerator/contracts — same Zod
 // schema the backend validates at the Better Auth boundary.
 export type User = UserProfile;
@@ -37,6 +46,8 @@ export type User = UserProfile;
 export interface AuthStateData {
   user: User | null;
   isAuthenticated: boolean;
+  /** `false` for a session restored from disk that the server has not confirmed yet. */
+  serverConfirmed?: boolean;
 }
 
 export interface ProfileData {
@@ -89,20 +100,45 @@ export interface AuthStore {
   updateLocale: (newLocale: SupportedLocale) => Promise<boolean>;
   updateChatBackground: (background: ChatBackground) => Promise<boolean>;
   updateStartPage: (page: StartPage) => Promise<boolean>;
+  updateStartLayout: (layout: StartLayout) => Promise<boolean>;
+  updateTtsVoice: (voiceId: TtsVoiceId | null) => Promise<boolean>;
   updateFeedbackButton: (mode: FeedbackButtonMode) => Promise<boolean>;
   updateA11yPreference: (
-    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link',
+    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link' | 'show_page_elements',
     enabled: boolean
   ) => Promise<boolean>;
+  /**
+   * Ausdrückliche Einwilligung nach Art. 9 Abs. 2 lit. a DSGVO in die
+   * Verarbeitung besonderer Kategorien (die Eingaben können politische
+   * Meinungen enthalten). `true` erteilt, `false` widerruft.
+   *
+   * Nicht optimistisch: eine erteilte Einwilligung, die der Server nie
+   * angenommen hat, wäre eine falsche Behauptung genau an der Stelle, an der
+   * es auf den Nachweis ankommt.
+   */
+  setAiConsent: (granted: boolean) => Promise<boolean>;
+  /** Sharepics zur Qualitätskontrolle; `false` deletes every stored copy on the server. */
+  setSharepicQualityConsent: (granted: boolean) => Promise<boolean>;
 }
 
-// Detect browser locale for unauthenticated default
+// Detect browser locale for unauthenticated default. Zeitzone vor Sprache, wie
+// auf der Login-Seite: österreichische Geräte melden fast nie `de-AT`.
 function detectBrowserLocale(): SupportedLocale {
-  const languages = navigator?.languages || [navigator?.language];
-  for (const lang of languages) {
-    if (lang?.startsWith('de-AT')) return 'de-AT';
-  }
-  return 'de-DE';
+  return detectCountry() === 'at' ? 'de-AT' : 'de-DE';
+}
+
+/**
+ * The locale this app actually runs in: the instance's pin if it has one,
+ * otherwise the user's stored preference, otherwise the browser guess.
+ *
+ * The pin outranks the stored value on purpose. An instance that pins its
+ * locale does not deploy the other country's notebooks, agents and recipes, so
+ * honouring a `de-AT` profile there would not translate the app — it would
+ * empty it, and the settings switch that produced the value is gone too, which
+ * would leave no way back. `GeneralTab` hides the switch from the same source.
+ */
+function effectiveLocale(stored?: string | null): SupportedLocale {
+  return getPinnedLocale(CURRENT_INSTANCE) ?? (stored as SupportedLocale) ?? detectBrowserLocale();
 }
 
 // Storage key aliases. The literals live in `features/auth/storageKeys.ts` so every
@@ -137,31 +173,43 @@ const legacyHelpers = {
   },
 };
 
+// Warm start: mirror the same instant-auth cache that seeds React Query's
+// `initialData`, so the store does not report "no user" while RequireAuth
+// already renders the page from that cache. Without this every
+// `withAuthRequired` page showed LoginRequired and held its own requests
+// back for a full /auth/status round-trip. The seed is optimistic only —
+// `hasServerConfirmed` stays false until `applyAuthAnswer` confirms it.
+const seededUser: User | null = (() => {
+  const cached = getCachedAuthEntry()?.data;
+  return cached?.isAuthenticated && cached.user ? cached.user : null;
+})();
+if (seededUser) setApiLocale(effectiveLocale(seededUser.locale));
+
 /**
  * Zustand store for authentication state management
  */
 export const useAuthStore = create<AuthStore>((set, get) => ({
   // Auth state — Zustand no longer persists to localStorage. React Query's
   // instant-auth cache (seeded via `initialData` in useAuth) is the single
-  // source of truth for a warm start; this store is a pure in-memory mirror,
-  // populated by the queryFn's `applyAuthAnswer` → `setAuthState`.
-  user: null,
-  isAuthenticated: false,
+  // source of truth for a warm start; this store is an in-memory mirror,
+  // seeded from that cache above and populated by the queryFn's
+  // `applyAuthAnswer` → `setAuthState`.
+  user: seededUser,
+  isAuthenticated: !!seededUser,
   // Intentionally always false on init — server must reconfirm every load.
   hasServerConfirmed: false,
   isLoading: true,
   error: null,
   isLoggingOut: false, // New state to track logout in progress
 
-  selectedMessageColor: '#008939', // Default Klee
+  selectedMessageColor: seededUser?.chat_color || '#008939', // Default Klee
 
   // Locale/language preference
-  locale: detectBrowserLocale(),
+  locale: effectiveLocale(seededUser?.locale),
 
   // Main actions
   setAuthState: (data: AuthStateData) => {
-    const userLocale: SupportedLocale =
-      (data.user?.locale as SupportedLocale) || detectBrowserLocale();
+    const userLocale: SupportedLocale = effectiveLocale(data.user?.locale);
     // Let every API client advertise the profile locale from here on. Until
     // this point the header carries the browser guess, which is wrong for an
     // AT user on a German-language browser.
@@ -170,11 +218,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     set({
       user: data.user,
       isAuthenticated: data.isAuthenticated,
-      // Any call to setAuthState carries a server-confirmed truth (either
-      // from /auth/status or the login flow). Promotes the cached optimistic
+      // Unless the caller says otherwise, setAuthState carries a server-confirmed
+      // truth (either from /auth/status or the login flow). Promotes the cached optimistic
       // state to the "verified" tier that downstream consumers trust for
       // sensitive decisions.
-      hasServerConfirmed: data.isAuthenticated,
+      hasServerConfirmed: data.isAuthenticated && data.serverConfirmed !== false,
       isLoading: false,
       error: null,
       // Extract color from canonical UserProfile field. The legacy
@@ -202,6 +250,26 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     // Clear the instant-auth cache used by useInstantAuth() / getCachedAuthState()
     // Without this, LoginPage reads stale cached auth and causes redirect loops.
     localStorage.removeItem(INSTANT_AUTH_CACHE);
+
+    // The sharepic creator keeps its chat in localStorage; it must not outlive the account.
+    clearCreatorSession();
+    // Ungesendete Chat-Entwürfe ebenso (geteilte Rechner), aber nur, wenn die
+    // Person geht: läuft bloß die Sitzung ab ('authq-guest'), braucht sie ihren
+    // halben Text nach dem erneuten Anmelden. Fremde Konten sehen ihn nicht,
+    // denn ein Entwurf hängt am Chat, den nur sein Konto öffnen kann.
+    if (
+      source === 'logout' ||
+      source === 'logout-emergency' ||
+      source.startsWith('delete-account')
+    ) {
+      clearAllDrafts();
+      useLastTranscriptionStore.getState().clear();
+      // Only the copies in this browser; the Mac app keeps its own recordings.
+      void clearBrowserRecordings().catch(console.error);
+      // Not for 'authq-guest': that answer may predate a login that has just
+      // stored a new token.
+      void clearDesktopSession();
+    }
 
     // Clear React Query cache to prevent stale auth data
     if (
@@ -231,7 +299,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     // No profile any more — fall back to the browser guess, in the store and on
     // the wire alike, so the next (anonymous) request stops claiming the old
     // user's locale.
-    const browserLocaleOnLogout = detectBrowserLocale();
+    const browserLocaleOnLogout = effectiveLocale();
     setApiLocale(browserLocaleOnLogout);
 
     // Reset store to default state
@@ -265,7 +333,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
 
     const res = await getContractsClient().userProfile.updateProfile({ body });
     if (res.status !== 200) {
-      throw new Error(`Profil-Update fehlgeschlagen (HTTP ${res.status})`);
+      throw new ApiError(res.status, `Profil-Update fehlgeschlagen (HTTP ${res.status})`);
     }
 
     // Update user in store with new profile data
@@ -282,7 +350,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       body: { avatar_robot_id: Number(avatarRobotId) },
     });
     if (res.status !== 200) {
-      throw new Error(`Avatar-Update fehlgeschlagen (HTTP ${res.status})`);
+      throw new ApiError(res.status, `Avatar-Update fehlgeschlagen (HTTP ${res.status})`);
     }
 
     // Update user in store with new avatar
@@ -301,7 +369,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     try {
       const res = await getContractsClient().userProfile.updateMessageColor({ body: { color } });
       if (res.status !== 200) {
-        throw new Error(`Message Color Update fehlgeschlagen (HTTP ${res.status})`);
+        throw new ApiError(res.status, `Message Color Update fehlgeschlagen (HTTP ${res.status})`);
       }
 
       return res.body.messageColor;
@@ -348,6 +416,11 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       // Step 1: Set logging out state immediately for smooth UX
       set({ isLoggingOut: true });
       setLoggingOutFlag(true);
+
+      if (isDesktopApp()) {
+        const { discardMeetingsBeforeSignOut } = await import('../features/desktop/meetingSignOut');
+        if (!(await discardMeetingsBeforeSignOut())) return;
+      }
 
       // Step 2: Call backend logout API FIRST (before clearing local state)
       let backendResponse: Record<string, unknown> | null = null;
@@ -499,7 +572,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       });
 
       if (res.status !== 200) {
-        throw new Error(`Konto-Löschung fehlgeschlagen (HTTP ${res.status})`);
+        throw new ApiError(res.status, `Konto-Löschung fehlgeschlagen (HTTP ${res.status})`);
       }
 
       // Clear local auth state
@@ -645,9 +718,14 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         }
       }
 
-      // Update store
+      // Update store. `user.locale` muss mitziehen: es ist der rohe Profilwert,
+      // an dem das LocaleGate erkennt, ob das Land bekannt ist — bliebe er leer,
+      // stünde der Dialog nach der Wahl sofort wieder da.
       setApiLocale(newLocale);
-      set({ locale: newLocale });
+      set((state) => ({
+        locale: newLocale,
+        ...(state.user && { user: { ...state.user, locale: newLocale } }),
+      }));
 
       return true;
     } catch (error: unknown) {
@@ -671,7 +749,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         body: { background },
       });
       if (result.status !== 200) {
-        throw new Error(`HTTP ${result.status}`);
+        throw new ApiError(result.status, `HTTP ${result.status}`);
       }
       return true;
     } catch (error: unknown) {
@@ -713,6 +791,62 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
     }
   },
 
+  // How `/start` is laid out: Chat and Arbeiten as tabs, or one combined page.
+  updateStartLayout: async (layout: StartLayout): Promise<boolean> => {
+    try {
+      const result = await getContractsClient().userProfile.updateProfile({
+        body: { start_layout: layout },
+      });
+      if (result.status !== 200) {
+        console.error('[AuthStore] Error updating start layout:', result.status);
+        toast.error('Aufbau der Startseite konnte nicht gespeichert werden.');
+        return false;
+      }
+
+      set((state) => ({
+        user: state.user ? { ...state.user, ...result.body.profile } : null,
+      }));
+
+      return true;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[AuthStore] Error updating start layout:', errorMessage);
+      toast.error('Aufbau der Startseite konnte nicht gespeichert werden.');
+      return false;
+    }
+  },
+
+  // Voice for speech output. `null` clears the choice; the server then uses
+  // DEFAULT_TTS_VOICE_ID. Persisted via the profile update contract like the
+  // start page, so the session caches learn about it on the same path.
+  updateTtsVoice: async (voiceId: TtsVoiceId | null): Promise<boolean> => {
+    try {
+      const result = await getContractsClient().userProfile.updateProfile({
+        body: { tts_voice_id: voiceId },
+      });
+      if (result.status !== 200) {
+        console.error('[AuthStore] Error updating voice:', result.status);
+        toast.error('Stimme konnte nicht gespeichert werden.');
+        return false;
+      }
+
+      set((state) => ({
+        // The profile omits the field when cleared; drop the stale value so the
+        // settings row falls back to "Standard" instead of showing the old one.
+        user: state.user
+          ? { ...state.user, tts_voice_id: undefined, ...result.body.profile }
+          : null,
+      }));
+
+      return true;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[AuthStore] Error updating voice:', errorMessage);
+      toast.error('Stimme konnte nicht gespeichert werden.');
+      return false;
+    }
+  },
+
   // Darstellung des schwebenden Feedback-Buttons (Text/Icon/aus). Persisted
   // via the profile update contract.
   updateFeedbackButton: async (mode: FeedbackButtonMode): Promise<boolean> => {
@@ -742,7 +876,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
   // Visual-accessibility preferences (Animationen/Transparenz reduzieren).
   // Optimistic so App.tsx flips the <html> data attribute on the same frame.
   updateA11yPreference: async (
-    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link',
+    field: 'reduce_motion' | 'reduce_transparency' | 'show_skip_link' | 'show_page_elements',
     enabled: boolean
   ): Promise<boolean> => {
     const previous = get().user?.[field] ?? false;
@@ -755,7 +889,7 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
         body: { [field]: enabled },
       });
       if (result.status !== 200) {
-        throw new Error(`HTTP ${result.status}`);
+        throw new ApiError(result.status, `HTTP ${result.status}`);
       }
       return true;
     } catch (error: unknown) {
@@ -768,7 +902,68 @@ export const useAuthStore = create<AuthStore>((set, get) => ({
       return false;
     }
   },
+
+  setAiConsent: async (granted: boolean): Promise<boolean> => {
+    try {
+      const result = await getContractsClient().userProfile.updateProfile({
+        body: { ai_consent: granted },
+      });
+      if (result.status !== 200) {
+        throw new ApiError(result.status, `HTTP ${result.status}`);
+      }
+      const ai_consent_at = result.body.profile?.ai_consent_at ?? null;
+      set((state) => ({
+        user: state.user ? { ...state.user, ai_consent_at } : null,
+      }));
+      return true;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[AuthStore] Error updating AI consent:', errorMessage);
+      toast.error('Einwilligung konnte nicht gespeichert werden.');
+      return false;
+    }
+  },
+
+  setSharepicQualityConsent: async (granted: boolean): Promise<boolean> => {
+    try {
+      const result = await getContractsClient().userProfile.updateProfile({
+        body: { sharepic_quality_consent: granted },
+      });
+      if (result.status !== 200) {
+        throw new ApiError(result.status, `HTTP ${result.status}`);
+      }
+      const profile = result.body.profile;
+      set((state) => ({
+        user: state.user
+          ? {
+              ...state.user,
+              sharepic_quality_consent: profile?.sharepic_quality_consent ?? granted,
+              sharepic_quality_consent_at: profile?.sharepic_quality_consent_at ?? null,
+            }
+          : null,
+      }));
+      return true;
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error('[AuthStore] Error updating sharepic quality consent:', errorMessage);
+      toast.error('Die Einstellung konnte nicht gespeichert werden.');
+      return false;
+    }
+  },
 }));
+
+// Der Server hat einen KI-Eingang mit „Einwilligung fehlt" abgewiesen. Damit
+// ist der Zeitstempel im Store nachweislich veraltet — auf `null` gezogen
+// erscheint AiConsentGate von selbst, statt dass die Nutzer*in vor einem Fehler
+// steht, den sie im Dialog längst ausräumen könnte. Web hält einen eigenen
+// Auth-Store, muss sich also eigens eintragen (Mobile erbt die Registrierung
+// aus dem geteilten Store).
+registerAiConsentRequiredHandler(() => {
+  const { user } = useAuthStore.getState();
+  if (user && user.ai_consent_at != null) {
+    useAuthStore.setState({ user: { ...user, ai_consent_at: null } });
+  }
+});
 
 // Export legacy helpers for backward compatibility
 export { legacyHelpers };

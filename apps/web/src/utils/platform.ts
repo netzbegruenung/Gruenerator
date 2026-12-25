@@ -15,6 +15,42 @@ export const isWebApp = (): boolean => {
   return !isNativeApp();
 };
 
+/**
+ * True when the page runs inside a host that supplies its own chrome — today
+ * the mobile app's in-app WebView, which opens us with `?embedded=1`.
+ *
+ * Read ONCE at module import, deliberately. The flag has to survive
+ * client-side navigation, and React Router drops the query string as soon as
+ * the app navigates; re-reading `location.search` later would silently turn
+ * the chrome back on mid-session. A module constant is also available to code
+ * that runs before React mounts.
+ *
+ * Everything this switches off is a way to navigate *out* of the embedded
+ * page: app chrome, global overlays, and the hard redirect to /login. The
+ * matching server-side allowlist of embeddable paths lives in
+ * `apps/api/plugins/webViewHandoffRedirect.ts`.
+ */
+const EMBEDDED =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('embedded') === '1';
+
+export const isEmbedded = (): boolean => EMBEDDED;
+
+/**
+ * True when the chat's docked artifact panel shows this page in an iframe —
+ * `ArtifactPanel` appends `?embedded=true` to every editor route it docks.
+ * The panel already carries title and close, so the page drops whatever leads
+ * out of it (back buttons, the floating feedback launcher). Read once at
+ * import, for the same reason as `EMBEDDED` above. Kept apart from it:
+ * `embedded=1` also changes auth and login redirects for the mobile WebView,
+ * which a same-origin iframe in the web app must not inherit.
+ */
+const INLINE_EMBED =
+  typeof window !== 'undefined' &&
+  new URLSearchParams(window.location.search).get('embedded') === 'true';
+
+export const isInlineEmbed = (): boolean => INLINE_EMBED;
+
 export type AppContext = 'web' | 'desktop';
 
 export const getAppContext = (): AppContext => {
@@ -26,8 +62,8 @@ export type DesktopOS = 'macos' | 'windows' | 'linux' | 'unknown';
 
 /**
  * Detects the host OS for the desktop (Tauri) shell so the title bar can follow
- * platform conventions: native traffic lights on macOS, custom caption controls
- * on Windows/Linux. Synchronous (UA-based) so it is safe to use during render.
+ * platform conventions: native decorations on macOS and Linux, custom caption
+ * controls on Windows only. Synchronous (UA-based) so it is safe to use during render.
  */
 export const getDesktopOS = (): DesktopOS => {
   if (typeof navigator === 'undefined') return 'unknown';
@@ -39,6 +75,9 @@ export const getDesktopOS = (): DesktopOS => {
 };
 
 export const isMacDesktop = (): boolean => isDesktopApp() && getDesktopOS() === 'macos';
+
+/** Whether the app draws its own row above the page: for tabs, and always on frameless Windows. */
+export const hasDesktopTitlebar = (tabs: boolean): boolean => tabs || getDesktopOS() === 'windows';
 
 export type VisitorDevice = 'ios' | 'android' | null;
 
@@ -56,27 +95,13 @@ export const getVisitorDevice = (): VisitorDevice => {
   return null;
 };
 
-const SHARE_DOWNLOAD_RE = /^\/api\/share\/([^/?#]+)\/download$/;
-
 /**
- * Canvas documents store their thumbnail as `/api/share/<token>/download` —
- * the raw full-resolution render (a multi-MB PNG at pixelRatio 2). For
- * card-sized `<img>`s, rewrite to the resized-variant route (webp, served
- * from the server's thumbs disk cache). Other URLs pass through unchanged.
+ * Re-exported from `@gruenerator/shared/media-library`, where it lives so the
+ * canvas editor's sidebar grids can use the same rewrite instead of carrying a
+ * second copy. Kept exported here because the web app's call sites import it
+ * from this module.
  */
-export function shareThumbnailPreviewUrl(url: string, width?: 200 | 400 | 800): string;
-export function shareThumbnailPreviewUrl(
-  url: string | undefined,
-  width?: 200 | 400 | 800
-): string | undefined;
-export function shareThumbnailPreviewUrl(
-  url: string | undefined,
-  width: 200 | 400 | 800 = 400
-): string | undefined {
-  if (!url) return url;
-  const match = SHARE_DOWNLOAD_RE.exec(url);
-  return match ? `/api/share/${match[1]}/preview?w=${width}&fmt=webp` : url;
-}
+export { shareThumbnailPreviewUrl } from '@gruenerator/shared/media-library';
 
 /**
  * Resolve a (possibly root-relative) API/media URL to one usable by plain
@@ -141,13 +166,13 @@ export function getPublicAppOrigin(): string {
  * Derive the Hocuspocus collaboration WebSocket URL (`wss://<host>/ws`).
  *
  * Deriving from `window.location` breaks in the desktop webview (origin
- * `tauri://localhost` → falls back to `ws://localhost:1240`). Derive the host
+ * `tauri://localhost` → falls back to the local dev socket). Derive the host
  * from the absolute API base instead; web is unchanged (API host == page host).
  */
 export function deriveCollabWsUrl(): string {
   const origin = apiOriginOrNull();
   if (origin) return `${origin.replace(/^http/, 'ws')}/ws`;
-  return typeof window !== 'undefined' && window.location.protocol === 'https:'
-    ? `wss://${window.location.host}/ws`
-    : 'ws://localhost:1240';
+  if (typeof window === 'undefined') return 'ws://localhost:1240';
+  // Dev: the Vite proxy forwards `/ws` to Hocuspocus, as nginx does in prod.
+  return `${window.location.protocol === 'https:' ? 'wss:' : 'ws:'}//${window.location.host}/ws`;
 }

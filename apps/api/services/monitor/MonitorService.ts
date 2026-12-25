@@ -1,6 +1,6 @@
 import { randomUUID } from 'crypto';
 
-import { monitorSnapshotSchema } from '@gruenerator/contracts';
+import { monitorSnapshotSchema, type KeywordArticlesResult } from '@gruenerator/contracts';
 
 import { monitorSnapshots, type MonitorSnapshotRow } from '../../database/schema/monitor.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
@@ -8,20 +8,21 @@ import { getPostgresInstance } from '../../database/services/PostgresService.js'
 import { toError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { deleteCachedKey, getCachedJson, setCachedJson } from '../../utils/redis/jsonCache.js';
+import { refreshLagebild } from '../briefing/lagebild.js';
 import { classifyArticles } from '../nlp/nlpClient.js';
 
-import { getHotTopicAnalysis } from './HotTopicPipeline.js';
 import { collectArticles } from './MonitorCollectorService.js';
 import { getEntitySummary } from './MonitorSummaryService.js';
 import { getPolitProPolls } from './PolitProService.js';
-import { scrapeTwitterTrends } from './TwitterTrendsScraper.js';
-import { TOPIC_CATEGORIES } from './types.js';
-import { WATCHER_ENTITIES } from './watcherEntities.js';
+import { pickTrendsForLocale, scrapeTrendsByLocale } from './TwitterTrendsScraper.js';
+import { MONITOR_LOCALES, TOPIC_CATEGORIES } from './types.js';
+import { WATCHER_ENTITIES, getEntityForLocale } from './watcherEntities.js';
 
 import type {
   KeywordEntry,
   SocialTrend,
   MonitorArticle,
+  MonitorLand,
   MonitorLocale,
   MonitorSnapshot,
   TopicCategory,
@@ -32,8 +33,12 @@ import type {
 const log = createLogger('MonitorService');
 
 const REDIS_TTL_SECONDS = 7200;
+/** Every reader looks at the last 25h; a week of slack, then rows go. */
+const ARTICLE_RETENTION_DAYS = 7;
+const KEYWORD_ARTICLES_TOP_N = 10;
+const KEYWORD_ARTICLES_MIN_MATCHES = 2;
 
-function snapshotCacheKey(locale?: MonitorLocale): string {
+export function snapshotCacheKey(locale?: MonitorLocale): string {
   return locale ? `monitor:latest:${locale}` : 'monitor:latest';
 }
 
@@ -42,6 +47,34 @@ function db() {
 }
 
 // ─── Snapshot building (from classified articles only) ───────────────
+
+/** Score every topic by its articles' primary-topic relevance; unclassified articles are skipped. */
+export function scoreTopics(articles: MonitorArticle[]): TopicScore[] {
+  const topicMap = new Map<TopicCategory, { score: number; articles: MonitorArticle[] }>();
+  for (const cat of TOPIC_CATEGORIES) {
+    topicMap.set(cat, { score: 0, articles: [] });
+  }
+
+  for (const article of articles) {
+    if (!article.primaryTopic) continue;
+    const entry = topicMap.get(article.primaryTopic);
+    if (entry) {
+      entry.score += article.topics[article.primaryTopic] ?? 0;
+      entry.articles.push(article);
+    }
+  }
+
+  return TOPIC_CATEGORIES.map((cat) => {
+    const entry = topicMap.get(cat)!;
+    const sorted = entry.articles.sort((a, b) => (b.topics[cat] ?? 0) - (a.topics[cat] ?? 0));
+    return {
+      topic: cat,
+      score: Math.round(entry.score * 10) / 10,
+      articleCount: entry.articles.length,
+      topArticles: sorted.slice(0, 10),
+    };
+  }).sort((a, b) => b.score - a.score);
+}
 
 function buildSnapshot(
   classifiedArticles: MonitorArticle[],
@@ -55,30 +88,7 @@ function buildSnapshot(
     ? classifiedArticles.filter((a) => a.locale === locale)
     : classifiedArticles;
 
-  const topicMap = new Map<TopicCategory, { score: number; articles: MonitorArticle[] }>();
-  for (const cat of TOPIC_CATEGORIES) {
-    topicMap.set(cat, { score: 0, articles: [] });
-  }
-
-  for (const article of filtered) {
-    if (!article.primaryTopic) continue;
-    const entry = topicMap.get(article.primaryTopic);
-    if (entry) {
-      entry.score += article.topics[article.primaryTopic] ?? 0;
-      entry.articles.push(article);
-    }
-  }
-
-  const topics: TopicScore[] = TOPIC_CATEGORIES.map((cat) => {
-    const entry = topicMap.get(cat)!;
-    const sorted = entry.articles.sort((a, b) => (b.topics[cat] ?? 0) - (a.topics[cat] ?? 0));
-    return {
-      topic: cat,
-      score: Math.round(entry.score * 10) / 10,
-      articleCount: entry.articles.length,
-      topArticles: sorted.slice(0, 10),
-    };
-  }).sort((a, b) => b.score - a.score);
+  const topics = scoreTopics(filtered);
 
   const deCount = classifiedArticles.filter((a) => a.locale === 'de').length;
   const atCount = classifiedArticles.filter((a) => a.locale === 'at').length;
@@ -112,9 +122,9 @@ export async function refreshMonitor(): Promise<MonitorSnapshot> {
     text: item.excerpt,
   }));
 
-  const [classifications, socialTrends] = await Promise.all([
+  const [classifications, trendsByLocale] = await Promise.all([
     classifyArticles<TopicCategory>(nlpInput),
-    scrapeTwitterTrends().catch(() => []),
+    scrapeTrendsByLocale(),
   ]);
   if (classifications.length === 0) {
     throw new Error('NLP service returned no results');
@@ -140,6 +150,7 @@ export async function refreshMonitor(): Promise<MonitorSnapshot> {
       topics: classification?.topics ?? {},
       primaryTopic: classification?.primaryTopic ?? null,
       topNouns: classification?.topNouns ?? [],
+      lands: item.lands,
     };
     allArticles.push(article);
     if (classification?.primaryTopic) {
@@ -163,41 +174,36 @@ export async function refreshMonitor(): Promise<MonitorSnapshot> {
     });
 
   const sources = [...new Set(collected.map((c) => c.source))];
+  // The locale-less snapshot keeps the German trends, as it always did; the
+  // per-locale snapshots below pick their own list out of trendsByLocale.
   const snapshot = buildSnapshot(
     classifiedArticles,
     allArticles.length,
     sources,
     keywords,
-    socialTrends
+    trendsByLocale.de
   );
 
   // Store articles in normalized table + snapshot aggregates
-  await Promise.all([upsertArticles(allArticles), saveSnapshotAggregates(snapshot)]);
+  await Promise.all([
+    upsertArticles(allArticles),
+    saveSnapshotAggregates(snapshot, trendsByLocale),
+  ]);
+
+  // Not awaited: the first run after a long gap may delete a large backlog.
+  void pruneOldArticles();
 
   // Cache snapshot in Redis. Non-fatal: DB still has canonical data, but a
   // failure here means /monitor/latest pays the rebuild cost on every request.
   await setCachedJson(snapshotCacheKey(), snapshot, REDIS_TTL_SECONDS);
 
   // Drop stale per-locale snapshots; the warm tasks below rebuild and re-cache them.
-  await Promise.all((['de', 'at'] as const).map((loc) => deleteCachedKey(snapshotCacheKey(loc))));
+  await Promise.all(MONITOR_LOCALES.map((loc) => deleteCachedKey(snapshotCacheKey(loc))));
 
   const warmTasks: Array<{ name: string; run: () => Promise<unknown> }> = [];
 
   warmTasks.push({ name: 'polls:de', run: () => getPolitProPolls('deutschland') });
   warmTasks.push({ name: 'polls:at', run: () => getPolitProPolls('oesterreich') });
-
-  for (const locale of ['de', 'at'] as const) {
-    warmTasks.push({
-      name: `hot-topic:${locale}`,
-      run: async () => {
-        const snap = await getLatestSnapshot(locale);
-        if (!snap) throw new Error('no snapshot available');
-        // Cache is fingerprinted on the hot topic, so this regenerates exactly
-        // when the dominant story changed.
-        return getHotTopicAnalysis(locale, snap);
-      },
-    });
-  }
 
   for (const entity of WATCHER_ENTITIES) {
     warmTasks.push({
@@ -209,7 +215,19 @@ export async function refreshMonitor(): Promise<MonitorSnapshot> {
           50,
           entity.excludePatterns
         );
-        return getEntitySummary(entity, articles, entity.locale);
+        const summary = await getEntitySummary(entity, articles, entity.locale);
+        // The Tagesbriefing's shared Lagebild rides on the summary just warmed
+        // (no second summary run), and is never built on a login.
+        if (getEntityForLocale(entity.locale).id === entity.id) {
+          const localeSnapshot = await getLatestSnapshot(entity.locale);
+          await refreshLagebild({
+            locale: entity.locale,
+            partySummary: summary.summary || null,
+            partyArticles: articles,
+            topics: localeSnapshot?.topics ?? [],
+          });
+        }
+        return summary;
       },
     });
   }
@@ -290,24 +308,26 @@ async function upsertArticles(articles: MonitorArticle[]): Promise<void> {
       a.primaryTopic,
       JSON.stringify(a.topics),
       JSON.stringify(a.topNouns ?? []),
+      a.lands ?? [],
     ]);
 
     // Build batch VALUES clause
     const placeholders: string[] = [];
     const params: unknown[] = [];
     for (let i = 0; i < values.length; i++) {
-      const offset = i * 9;
+      const offset = i * 10;
       placeholders.push(
-        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}::timestamptz, $${offset + 7}, $${offset + 8}::jsonb, $${offset + 9}::jsonb)`
+        `($${offset + 1}, $${offset + 2}, $${offset + 3}, $${offset + 4}, $${offset + 5}, $${offset + 6}::timestamptz, $${offset + 7}, $${offset + 8}::jsonb, $${offset + 9}::jsonb, $${offset + 10}::text[])`
       );
       params.push(...values[i]);
     }
 
     await db().query(
-      `INSERT INTO monitor_articles (url, title, excerpt, source, locale, published_at, primary_topic, topic_scores, top_nouns)
+      `INSERT INTO monitor_articles (url, title, excerpt, source, locale, published_at, primary_topic, topic_scores, top_nouns, lands)
        VALUES ${placeholders.join(', ')}
        ON CONFLICT (url) DO UPDATE SET
          title = EXCLUDED.title,
+         lands = EXCLUDED.lands,
          excerpt = EXCLUDED.excerpt,
          primary_topic = EXCLUDED.primary_topic,
          topic_scores = EXCLUDED.topic_scores,
@@ -323,7 +343,27 @@ async function upsertArticles(articles: MonitorArticle[]): Promise<void> {
   }
 }
 
-async function saveSnapshotAggregates(snapshot: MonitorSnapshot): Promise<void> {
+export async function pruneOldArticles(): Promise<void> {
+  try {
+    const rows = await db().query(
+      `WITH deleted AS (
+         DELETE FROM monitor_articles
+         WHERE last_seen_at < now() - make_interval(days => $1)
+         RETURNING 1
+       )
+       SELECT count(*)::int AS count FROM deleted`,
+      [ARTICLE_RETENTION_DAYS]
+    );
+    log.info(`Pruned ${Number(rows[0]?.count ?? 0)} monitor articles`);
+  } catch (error) {
+    log.warn(`Article prune failed (non-fatal): ${toError(error).message}`);
+  }
+}
+
+async function saveSnapshotAggregates(
+  snapshot: MonitorSnapshot,
+  trendsByLocale: Record<MonitorLocale, SocialTrend[]>
+): Promise<void> {
   try {
     // Drizzle typed insert: the column set is checked against the schema, so a
     // reference to a non-existent column (the bug that broke this table before)
@@ -336,6 +376,7 @@ async function saveSnapshotAggregates(snapshot: MonitorSnapshot): Promise<void> 
       topic_scores: snapshot.topics,
       keywords: snapshot.keywords,
       social_trends: snapshot.socialTrends,
+      social_trends_by_locale: trendsByLocale,
     });
   } catch (error) {
     log.error(`Failed to save snapshot: ${toError(error).message}`);
@@ -402,7 +443,7 @@ export async function getLatestSnapshot(locale?: MonitorLocale): Promise<Monitor
         articles.length,
         snapshot.sources,
         localeKeywords,
-        snapshot.socialTrends || [],
+        pickTrendsForLocale(row.social_trends_by_locale, row.social_trends, locale),
         locale
       );
       await setCachedJson(snapshotCacheKey(locale), localeSnapshot, REDIS_TTL_SECONDS);
@@ -452,6 +493,48 @@ export async function getKeywordsByLocale(
   }
 }
 
+// ─── Read: articles where the top keywords cluster (no LLM) ──────────
+
+/**
+ * Ranks the last 25h by how many of the locale's top keywords an article's
+ * `top_nouns` contain, then by their summed counts. Counting distinct keywords
+ * first keeps title-only RSS rows competitive with Event Registry bodies.
+ */
+export async function getKeywordArticles(
+  locale: MonitorLocale,
+  limit = 9
+): Promise<KeywordArticlesResult> {
+  const keywords = (await getKeywordsByLocale(locale, KEYWORD_ARTICLES_TOP_N)).map(
+    (k) => k.keyword
+  );
+  if (keywords.length === 0) return { keywords, articles: [] };
+
+  const rows = await db().query(
+    `SELECT a.url, a.title, a.excerpt, a.source, a.locale, a.published_at, a.primary_topic, a.topic_scores,
+            array_agg(noun->>'noun' ORDER BY (noun->>'count')::int DESC) AS matched_keywords
+     FROM monitor_articles a,
+          jsonb_array_elements(a.top_nouns) AS noun
+     WHERE a.locale = $1
+       AND (a.published_at > now() - interval '25 hours' OR (a.published_at IS NULL AND a.last_seen_at > now() - interval '25 hours'))
+       AND noun->>'noun' = ANY($2)
+     GROUP BY a.id
+     HAVING count(DISTINCT noun->>'noun') >= $3
+     ORDER BY count(DISTINCT noun->>'noun') DESC,
+              SUM((noun->>'count')::int) DESC,
+              a.published_at DESC NULLS LAST
+     LIMIT $4`,
+    [locale, keywords, KEYWORD_ARTICLES_MIN_MATCHES, limit]
+  );
+
+  return {
+    keywords,
+    articles: rows.map((r: Record<string, unknown>) => ({
+      ...rowToArticle(r),
+      matchedKeywords: r.matched_keywords as string[],
+    })),
+  };
+}
+
 // ─── Read: history ───────────────────────────────────────────────────
 
 export async function getHistory(days = 7): Promise<Array<{ date: string; topics: TopicScore[] }>> {
@@ -475,6 +558,77 @@ export async function getHistory(days = 7): Promise<Array<{ date: string; topics
   }
 }
 
+// ─── Read: articles by combinable filters ────────────────────────────
+
+/** `monitor_articles` keeps a week; a wider window would promise rows that are gone. */
+export const MAX_ARTICLE_WINDOW_HOURS = ARTICLE_RETENTION_DAYS * 24;
+/** The window every reader used before it became a parameter. */
+const DEFAULT_ARTICLE_WINDOW_HOURS = 25;
+
+function articleWindowSql(ref: string): string {
+  return `(published_at > now() - make_interval(hours => ${ref}) OR (published_at IS NULL AND last_seen_at > now() - make_interval(hours => ${ref})))`;
+}
+
+function articleWindowHours(sinceHours: number | undefined): number {
+  const hours = Math.round(sinceHours ?? DEFAULT_ARTICLE_WINDOW_HOURS);
+  return Math.min(Math.max(hours, 1), MAX_ARTICLE_WINDOW_HOURS);
+}
+
+/** LIKE matches `%`, `_` and the escape character literally: the text may come from a model. */
+function escapeLike(text: string): string {
+  return text.replace(/[\\%_]/g, (c) => `\\${c}`);
+}
+
+export interface ArticleFilter {
+  locale?: MonitorLocale;
+  topic?: TopicCategory;
+  /** Substring of title or excerpt, matched literally. */
+  query?: string;
+  /** Bundesland tagged at ingest (`monitor_articles.lands`, `laender.ts`). */
+  land?: MonitorLand;
+  /** Hours back from now; default 25, capped at the retention (`MAX_ARTICLE_WINDOW_HOURS`). */
+  sinceHours?: number;
+  limit?: number;
+}
+
+/**
+ * The one query behind the topic and search readers and the chat tool
+ * `briefing_lesen`: every filter optional, all of them combinable. With a topic
+ * the strongest articles of that topic come first, otherwise the newest.
+ *
+ * Throws, unlike the HTTP wrappers below: a caller that must not show a failed
+ * read as „no articles" has to see the failure.
+ */
+export async function findArticles(filter: ArticleFilter): Promise<MonitorArticle[]> {
+  const params: unknown[] = [articleWindowHours(filter.sinceHours)];
+  const conditions = [articleWindowSql('$1')];
+  const bind = (value: unknown): string => {
+    params.push(value);
+    return `$${params.length}`;
+  };
+
+  const topicRef = filter.topic ? bind(filter.topic) : null;
+  if (topicRef) conditions.push(`primary_topic = ${topicRef}`);
+  if (filter.query) {
+    const ref = bind(`%${escapeLike(filter.query)}%`);
+    conditions.push(`(title ILIKE ${ref} ESCAPE '\\' OR excerpt ILIKE ${ref} ESCAPE '\\')`);
+  }
+  if (filter.locale) conditions.push(`locale = ${bind(filter.locale)}`);
+  if (filter.land) conditions.push(`${bind(filter.land)} = ANY(lands)`);
+  const limitRef = bind(filter.limit ?? 50);
+  const topicOrder = topicRef ? `(topic_scores->>${topicRef})::float DESC NULLS LAST, ` : '';
+
+  const rows = await db().query(
+    `SELECT url, title, excerpt, source, locale, published_at, primary_topic, topic_scores
+     FROM monitor_articles
+     WHERE ${conditions.join(' AND ')}
+     ORDER BY ${topicOrder}published_at DESC NULLS LAST
+     LIMIT ${limitRef}`,
+    params
+  );
+  return rows.map(rowToArticle);
+}
+
 // ─── Read: topic articles ────────────────────────────────────────────
 
 export async function getTopicArticles(
@@ -483,28 +637,7 @@ export async function getTopicArticles(
   locale?: MonitorLocale
 ): Promise<MonitorArticle[]> {
   try {
-    const conditions = [
-      'primary_topic = $1',
-      "(published_at > now() - interval '25 hours' OR (published_at IS NULL AND last_seen_at > now() - interval '25 hours'))",
-    ];
-    const params: unknown[] = [topic];
-
-    if (locale) {
-      params.push(locale);
-      conditions.push(`locale = $${params.length}`);
-    }
-
-    params.push(limit);
-    const rows = await db().query(
-      `SELECT url, title, excerpt, source, locale, published_at, primary_topic, topic_scores
-       FROM monitor_articles
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY (topic_scores->>$1)::float DESC NULLS LAST
-       LIMIT $${params.length}`,
-      params
-    );
-
-    return rows.map(rowToArticle);
+    return await findArticles({ topic, limit, ...(locale && { locale }) });
   } catch (error) {
     log.error(`Failed to fetch topic articles: ${error}`);
     return [];
@@ -519,29 +652,7 @@ export async function searchArticles(
   limit = 50
 ): Promise<MonitorArticle[]> {
   try {
-    const pattern = `%${query}%`;
-    const conditions = [
-      '(title ILIKE $1 OR excerpt ILIKE $1)',
-      "(published_at > now() - interval '25 hours' OR (published_at IS NULL AND last_seen_at > now() - interval '25 hours'))",
-    ];
-    const params: unknown[] = [pattern];
-
-    if (locale) {
-      params.push(locale);
-      conditions.push(`locale = $${params.length}`);
-    }
-
-    params.push(limit);
-    const rows = await db().query(
-      `SELECT url, title, excerpt, source, locale, published_at, primary_topic, topic_scores
-       FROM monitor_articles
-       WHERE ${conditions.join(' AND ')}
-       ORDER BY published_at DESC NULLS LAST
-       LIMIT $${params.length}`,
-      params
-    );
-
-    return rows.map(rowToArticle);
+    return await findArticles({ query, limit, ...(locale && { locale }) });
   } catch (error) {
     log.error(`Failed to search articles: ${error}`);
     return [];
@@ -554,17 +665,15 @@ export async function searchArticlesByKeywords(
   keywords: string[],
   locale?: MonitorLocale,
   limit = 50,
-  excludePatterns: string[] = []
+  excludePatterns: string[] = [],
+  sinceHours = DEFAULT_ARTICLE_WINDOW_HOURS
 ): Promise<MonitorArticle[]> {
   if (keywords.length === 0) return [];
 
   try {
     const patterns = keywords.map((k) => `%${k}%`);
-    const conditions = [
-      `(title ILIKE ANY($1) OR excerpt ILIKE ANY($1))`,
-      "(published_at > now() - interval '25 hours' OR (published_at IS NULL AND last_seen_at > now() - interval '25 hours'))",
-    ];
-    const params: unknown[] = [patterns];
+    const conditions = [`(title ILIKE ANY($1) OR excerpt ILIKE ANY($1))`, articleWindowSql('$2')];
+    const params: unknown[] = [patterns, articleWindowHours(sinceHours)];
 
     // Exclude false-positive patterns (e.g. "grünes Licht", "grünen Tisch")
     if (excludePatterns.length > 0) {

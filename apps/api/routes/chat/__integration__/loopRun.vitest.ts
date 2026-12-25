@@ -20,12 +20,21 @@ import path from 'node:path';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+vi.mock('../../../services/ai/execution/index.js', async () => {
+  const { executeProviderStub } = await import('./harness/providerStub.js');
+  return { executeProvider: executeProviderStub };
+});
+
 vi.mock('../../../database/services/PostgresService.js', async () => {
   const { postgresMock } = await import('./harness/mocks.js');
   return postgresMock();
 });
 vi.mock('../services/threadPersistenceService.js', async () => {
   return await import('./harness/fakeThreadStore.js');
+});
+vi.mock('../services/documentScopeAccess.js', async () => {
+  const { ownedDocumentScopeMock } = await import('./harness/mocks.js');
+  return ownedDocumentScopeMock();
 });
 vi.mock('../services/threadAccessService.js', async () => {
   const { threadAccessMock } = await import('./harness/mocks.js');
@@ -46,6 +55,18 @@ vi.mock('../services/pastChatRecallService.js', async (orig) => {
 vi.mock('../services/postResponseService.js', async (orig) => {
   const { postResponseMock } = await import('./harness/mocks.js');
   return postResponseMock((await orig()) as Record<string, unknown>);
+});
+vi.mock('../../../services/user/textFormRepository.js', async (orig) => {
+  const { textFormMock } = await import('./harness/mocks.js');
+  return textFormMock((await orig()) as Record<string, unknown>);
+});
+vi.mock('../../../services/skills/internalPrompts.js', async (orig) => {
+  const { internalPromptsMock } = await import('./harness/mocks.js');
+  return internalPromptsMock((await orig()) as Record<string, unknown>);
+});
+vi.mock('../../../services/trees/index.js', async (orig) => {
+  const { treeBudgetMock } = await import('./harness/mocks.js');
+  return treeBudgetMock((await orig()) as Record<string, unknown>);
 });
 vi.mock('../services/pipelineStateStore.js', async () => {
   const { pipelineStateStoreMock } = await import('./harness/mocks.js');
@@ -70,6 +91,10 @@ vi.mock('../agents/directSearch.js', async (orig) => {
     executeDirectPressemitteilungExamples: stub.fakeExecuteDirectPressemitteilungExamples,
   };
 });
+vi.mock('../agents/notebookCollectionSearch.js', async () => {
+  const stub = await import('./harness/searchBackendStub.js');
+  return { searchCollectionAsNotebook: stub.fakeExecuteDirectSearch };
+});
 // NOT mocked here, unlike every sibling file: agenticRespondService. Doubling it
 // is exactly what puts the loop out of reach.
 //
@@ -78,6 +103,46 @@ vi.mock('../agents/directSearch.js', async (orig) => {
 // reads them from there — so this reaches the loop without threading anything
 // through the router. Partial spread: `tool`, `isStepCount`,
 // `convertToModelMessages` and the rest must stay real.
+// Der Bundestag-/Abgeordnetenwatch-Abruf, aus demselben Grund wie
+// `directSearch` oben: nur das BACKEND wird ersetzt. Die Werkzeugdefinition, das
+// Locale-Gitter am Katalog und der `searchNode`-Zweig bleiben echt — sonst
+// prueft der Flip-Test eine erfundene Welt statt der Montage, um die es geht.
+vi.mock('../../../services/bundestag/BundestagEnrichedService.js', async (orig) => {
+  const { fakeBundestagService } = await import('./harness/searchBackendStub.js');
+  return {
+    ...((await orig()) as Record<string, unknown>),
+    getBundestagEnrichedService: fakeBundestagService,
+  };
+});
+// PolitPro hinter dem `umfragen`-Werkzeug, aus demselben Grund. Es ist der
+// Werkzeug-Pin, den `mention-umfragen-loop` prueft: der Intent dahinter ist
+// stillgelegt, die Montage im Katalog bleibt echt.
+vi.mock('../../../services/monitor/UmfragenService.js', async (orig) => {
+  const { fakeLookupUmfragen } = await import('./harness/searchBackendStub.js');
+  return {
+    ...((await orig()) as Record<string, unknown>),
+    lookupUmfragen: fakeLookupUmfragen,
+  };
+});
+
+// Der Dokument-Abruf hinter Seed, `dokumente_lesen` und `summarize` — dieselbe
+// Begründung wie beim DIP und bei PolitPro: nur das Backend, nicht die Kette.
+vi.mock('../../../services/document-services/DocumentSearchService/index.js', async (orig) => {
+  const { fakeQdrantDocumentService } = await import('./harness/searchBackendStub.js');
+  return {
+    ...((await orig()) as Record<string, unknown>),
+    getQdrantDocumentService: fakeQdrantDocumentService,
+  };
+});
+
+// Die Qdrant-Seite der Reader-Verweis-Prüfung (`resolveNotebookSources`). Nur
+// der Export wird ersetzt — `notebook_quellen` selbst ruft seine eigene,
+// modulinterne Bindung und bleibt unberührt.
+vi.mock('../agents/notebookSourceTools.js', async (orig) => {
+  const { fakeScrollPage } = await import('./harness/searchBackendStub.js');
+  return { ...((await orig()) as Record<string, unknown>), qdrantScrollPage: fakeScrollPage };
+});
+
 vi.mock('ai', async (orig) => {
   const { fakeLoopStreamText, fakeLoopGenerateText } = await import('./harness/loopScript.js');
   return {
@@ -99,7 +164,7 @@ vi.mock('../services/responseStreamingService.js', async (orig) => {
 
 const { startChatApp, userTurn } = await import('./harness/testApp.js');
 const { runTurn, installNetworkGuard } = await import('./harness/trace.js');
-const { createAiWorkerPoolStub } = await import('./harness/aiWorkerPoolStub.js');
+const { createProviderStub } = await import('./harness/providerStub.js');
 const { createJournalCapture } = await import('./harness/journalCapture.js');
 const { pinChatEnv } = await import('./harness/env.js');
 const { resetThreadStore } = await import('./harness/fakeThreadStore.js');
@@ -108,21 +173,31 @@ const { respond } = await import('./harness/respondScript.js');
 const { loopScript } = await import('./harness/loopScript.js');
 const { searchBackend } = await import('./harness/searchBackendStub.js');
 const { renderDecisionMap } = await import('../../../evals/renderDecisionMap.js');
-const { LOOP_SCENARIOS } = await import('./loopScenarios.js');
+const { LOOP_SCENARIOS, UNIFIED_LANE } = await import('./loopScenarios.js');
 
 const MAPS_DIR = path.join(import.meta.dirname, 'decisions');
 const UPDATE = process.env.SIM_UPDATE === '1';
 
-const pool = createAiWorkerPoolStub();
+const pool = createProviderStub();
 const capture = createJournalCapture();
 let app: Awaited<ReturnType<typeof startChatApp>>;
 let restoreNetwork: () => void;
 
 beforeAll(async () => {
   restoreNetwork = installNetworkGuard();
-  app = await startChatApp({ aiWorkerPool: pool, decisionJournal: capture.middleware });
+  app = await startChatApp({ decisionJournal: capture.middleware });
   if (UPDATE && !existsSync(MAPS_DIR)) mkdirSync(MAPS_DIR, { recursive: true });
-});
+
+  // Ein Wegwerf-Turn traegt die Einmalkosten des ersten Requests (Lazy-Imports,
+  // Mock-Fabriken, JIT): lokal ~55 ms gegen 3–10 ms fuer jeden weiteren Turn,
+  // egal welches Szenario zuerst laeuft. Im ersten Testfall riss genau das unter
+  // der Last der vollen Suite die 5 s (#3226). `beforeEach` setzt danach alles
+  // zurueck; der Hook haengt an `hookTimeout` (Vorgabe 10 s), daher die eigene Grenze.
+  const [warmup] = LOOP_SCENARIOS;
+  pinChatEnv();
+  loopScript.script(...warmup.streams);
+  await runTurn(app.baseUrl, { messages: [userTurn(warmup.prompt)] });
+}, 60_000);
 
 afterAll(async () => {
   await app.close();
@@ -138,6 +213,9 @@ beforeEach(() => {
   capture.reset();
   loopScript.reset();
   searchBackend.reset();
+  // Ausdrücklich: jede Lane läuft unified, die Vorgabe ist die Produktions-Lane
+  // (Gemma 4 31B auf Melious), kein Zufall des Anbieters `stub`.
+  respond.resolution = UNIFIED_LANE;
 });
 
 describe('loop decision maps', () => {
@@ -147,6 +225,9 @@ describe('loop decision maps', () => {
       `${scenario.id} needs a model-assumption note`
     ).toBeGreaterThan(0);
 
+    // Nach `beforeEach`, damit die Szenario-Werte die Grundmenge übersteuern.
+    if (scenario.env) pinChatEnv(scenario.env);
+
     searchBackend.failNext = scenario.backendFailures ?? 0;
     loopScript.script(...scenario.streams);
 
@@ -154,10 +235,13 @@ describe('loop decision maps', () => {
     // scenario reaches `done` — the loop returns empty and the caller's honest
     // no-answer fallback writes the text — so every scenario here keeps the
     // harness's most important rail (`trace.error === null`) armed.
-    const { trace } = await runTurn(app.baseUrl, { messages: [userTurn(scenario.prompt)] });
+    const { trace } = await runTurn(app.baseUrl, {
+      messages: [userTurn(scenario.prompt)],
+      ...scenario.body,
+    });
 
     // A queued stream nobody consumed means the turn took a different shape than
-    // the scenario claims — unified instead of split, or a retry that never
+    // the scenario claims — one call fewer or more than scripted, or a repair that never
     // happened. Without this the scenario pins a path it never took.
     loopScript.assertScriptsConsumed();
 
@@ -201,6 +285,23 @@ describe('loop decision maps', () => {
       ).toBe(expected.count);
     }
 
+    // Der Loop erzwingt keinen Aufruf mehr: der erste Schritt läuft mit
+    // `toolChoice` unset (auto).
+    // Szenarien, die den Loop gar nicht erreichen (Einzeldurchlauf), haben keinen Aufruf.
+    if (loopScript.calls[0]) {
+      expect(
+        loopScript.calls[0].toolChoice,
+        `${scenario.id}: der erste Schritt des Loop-Aufrufs darf kein toolChoice setzen`
+      ).toBeNull();
+    }
+
+    for (const needle of [scenario.systemIncludes ?? []].flat()) {
+      expect(
+        loopScript.calls[0]?.system ?? '',
+        `${scenario.id}: der Systemtext des Loop-Aufrufs sollte "${needle}" enthalten`
+      ).toContain(needle);
+    }
+
     for (const point of scenario.notReached ?? []) {
       expect(
         journal.entries.filter((e) => e.point === point).map((e) => e.chose),
@@ -218,5 +319,44 @@ describe('loop decision maps', () => {
     expect(rendered, `decision map drifted for "${scenario.id}" — review, then SIM_UPDATE=1`).toBe(
       readFileSync(mapPath, 'utf8')
     );
+  });
+});
+
+describe('unified loop', () => {
+  const MISTRAL = { provider: 'mistral', modelName: 'mistral-large-4' };
+
+  it('runs tools and writes in one streamText call', async () => {
+    respond.resolution = MISTRAL;
+    loopScript.script({
+      calls: [{ tool: 'web_search', args: { query: 'Radwege' } }],
+      text: 'Antwort mit [1].',
+    });
+
+    const { trace } = await runTurn(app.baseUrl, {
+      messages: [userTurn('Was ist die Position der Gruenen zur Windkraft?')],
+    });
+
+    loopScript.assertScriptsConsumed();
+    expect(loopScript.calls).toHaveLength(1);
+    expect(trace.fullText).toContain('Antwort mit');
+  });
+
+  it('runs a compound sharepic turn unified; the post-stream net delivers the owed sharepic', async () => {
+    // No step is forced any more: the step after the research is auto too.
+    respond.resolution = MISTRAL;
+    loopScript.script({
+      calls: [{ tool: 'web_search', args: { query: 'Windkraft' } }],
+      text: 'Hier die Recherche zur Windkraft [1].',
+    });
+
+    const { events } = await runTurn(app.baseUrl, {
+      messages: [userTurn('Recherchiere zur Windkraft und erstelle ein Sharepic dazu')],
+    });
+
+    expect(loopScript.calls).toHaveLength(1);
+    expect(loopScript.calls[0]?.afterCallsToolChoice).toBeNull();
+    // The scripted response ends after the research, so the post-stream net
+    // (ensureOwedTools) still delivers the sharepic.
+    expect(events.map((e) => e.event)).toContain('sharepic_complete');
   });
 });

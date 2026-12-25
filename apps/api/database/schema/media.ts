@@ -1,4 +1,4 @@
-import { type InferSelectModel } from 'drizzle-orm';
+import { type InferSelectModel, sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
@@ -12,40 +12,6 @@ import {
   uuid,
   varchar,
 } from 'drizzle-orm/pg-core';
-
-export const userSharepics = pgTable(
-  'user_sharepics',
-  {
-    id: uuid('id').primaryKey().defaultRandom(),
-    user_id: uuid('user_id'),
-    image_url: text('image_url'),
-    title: text('title'),
-    description: text('description'),
-    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
-  },
-  (t) => [
-    index('idx_user_sharepics_user_id').on(t.user_id),
-    index('idx_user_sharepics_created_at').on(t.created_at),
-  ]
-);
-
-export type UserSharepic = InferSelectModel<typeof userSharepics>;
-
-export const userUploads = pgTable('user_uploads', {
-  id: uuid('id').primaryKey().defaultRandom(),
-  user_id: uuid('user_id'),
-  file_name: text('file_name').notNull(),
-  file_url: text('file_url'),
-  file_path: text('file_path'),
-  file_size: bigint('file_size', { mode: 'number' }),
-  mime_type: text('mime_type'),
-  upload_status: text('upload_status').notNull().default('pending'),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-  metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
-});
-
-export type UserUpload = InferSelectModel<typeof userUploads>;
 
 /**
  * Entry stored in the transfer_files JSONB array
@@ -77,6 +43,8 @@ export const sharedMedia = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     user_id: uuid('user_id'),
     share_token: varchar('share_token', { length: 32 }).notNull().unique(),
+    // CHECK (video | image | transfer | audio) lives in schema.sql / the
+    // migrations; the contract's `storedMediaTypeSchema` mirrors that set.
     media_type: varchar('media_type', { length: 10 }).notNull(),
     title: text('title'),
     file_path: text('file_path'),
@@ -92,10 +60,19 @@ export const sharedMedia = pgTable(
     download_count: integer('download_count').notNull().default(0),
     view_count: integer('view_count').notNull().default(0),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    deleted_at: timestamp('deleted_at', { withTimezone: true }),
     // Columns added via ALTER TABLE migrations
     is_library_item: boolean('is_library_item').notNull().default(true),
     alt_text: text('alt_text'),
     upload_source: text('upload_source').notNull().default('upload'),
+    // When a Studio gallery item first took this upload; never cleared, so the
+    // unclaimed-upload sweep spares files a purged public asset left behind.
+    claimed_at: timestamp('claimed_at', { withTimezone: true }),
+    // Which product made this image ('ki' | 'sharepic' | 'upload' | 'unknown'), set
+    // server-side at insert time. Answers a different question than `upload_source`:
+    // that one says how the bytes arrived and drives library curation, this one says
+    // what the row *is* and keeps source images out of the creation feeds.
+    content_origin: text('content_origin').notNull().default('unknown'),
     original_filename: text('original_filename'),
     is_template: boolean('is_template').notNull().default(false),
     template_visibility: text('template_visibility').notNull().default('private'),
@@ -122,6 +99,12 @@ export const sharedMedia = pgTable(
       t.image_type,
       t.created_at
     ),
+    // Partial, for the orphan reaper (#2989) — it only ever asks for rows in a
+    // status no listing shows. Keep the predicate in step with
+    // ORPHANED_SHARE_STATUSES and the migration of the same name.
+    index('idx_shared_media_orphan_status')
+      .on(t.created_at)
+      .where(sql`status IN ('processing', 'failed')`),
   ]
 );
 

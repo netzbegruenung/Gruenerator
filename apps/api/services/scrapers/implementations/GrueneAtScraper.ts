@@ -14,6 +14,7 @@
  */
 
 import * as cheerio from 'cheerio';
+import { type AnyNode } from 'domhandler';
 
 import { getQdrantInstance } from '../../../database/services/QdrantService/index.js';
 import {
@@ -25,12 +26,24 @@ import {
 import { BRAND } from '../../../utils/domainUtils.js';
 import { generatePointId } from '../../../utils/validation/index.js';
 import { chunkQualityService } from '../../ChunkQualityService/index.js';
-import { smartChunkDocument } from '../../document-services/index.js';
+import {
+  smartChunkDocument,
+  buildEmbeddingTextsForChunks,
+  structurePayload,
+  embeddingPayload,
+  offsetPayload,
+} from '../../document-services/index.js';
 import { mistralEmbeddingService } from '../../mistral/index.js';
 import { BaseScraper } from '../base/BaseScraper.js';
 import { recordSyncEvent, toExcerpt } from '../syncEventRecorder.js';
 import { batchProcess } from '../utils/batchFetch.js';
-import { removeUnwantedElements } from '../utils/htmlCleaner.js';
+import {
+  type DeadLinkTarget,
+  GONE_SINCE_FIELD,
+  GoneTracker,
+  type GoneSkipReasons,
+} from '../utils/goneTracker.js';
+import { htmlToStructuredText, removeUnwantedElements } from '../utils/htmlCleaner.js';
 
 import type { QdrantService } from '../../../database/services/QdrantService/index.js';
 import type { ScraperResult } from '../types.js';
@@ -55,6 +68,7 @@ interface ProcessResult {
 
 interface ExistingArticle {
   content_hash: string;
+  goneSince: unknown;
 }
 
 interface SkipReason {
@@ -62,12 +76,11 @@ interface SkipReason {
   examples: string[];
 }
 
-export interface GrueneAtCrawlResult {
+export interface GrueneAtCrawlResult extends DeadLinkTarget {
   totalUrls: number;
   stored: number;
   updated: number;
   skipped: number;
-  errors: number;
   totalVectors: number;
   duration: number;
   skipReasons: {
@@ -76,7 +89,7 @@ export interface GrueneAtCrawlResult {
     unchanged: SkipReason;
     fetch_error: SkipReason;
     filtered: SkipReason;
-  };
+  } & GoneSkipReasons;
 }
 
 export interface GrueneAtCrawlOptions {
@@ -212,7 +225,7 @@ export class GrueneAtScraper extends BaseScraper {
     };
   }
 
-  async #fetchPage(url: string): Promise<string | null> {
+  async #fetchPage(url: string): Promise<{ html: string; finalUrl: string | null } | null> {
     const response = await this.fetchWithRetry(url, {
       timeout: this.timeout,
       maxRetries: this.maxRetries,
@@ -228,7 +241,7 @@ export class GrueneAtScraper extends BaseScraper {
       return null;
     }
 
-    return await response.text();
+    return { html: await response.text(), finalUrl: response.url || null };
   }
 
   /**
@@ -241,7 +254,7 @@ export class GrueneAtScraper extends BaseScraper {
     for (const source of SITEMAP_SOURCES) {
       this.log(`Fetching sitemap: ${source.url}`);
       try {
-        const xml = await this.#fetchPage(source.url);
+        const xml = (await this.#fetchPage(source.url))?.html;
         if (!xml) continue;
 
         const $ = cheerio.load(xml, { xmlMode: true });
@@ -360,19 +373,25 @@ export class GrueneAtScraper extends BaseScraper {
       '#sb_instagram',
     ]);
 
+    // Blockgrenzen erhalten (#3163). `.text()` verkettet ALLE Treffer einer
+    // Auswahl, `.html()` liefert nur den ersten — deshalb die Verkettung über
+    // `map`, sonst fiele eine Seite mit mehreren `<article>` unter die
+    // 100-Zeichen-Schwelle unten und würde als `too_short` verworfen.
+    const structuredTextOf = (selection: cheerio.Cheerio<AnyNode>): string =>
+      htmlToStructuredText(
+        selection
+          .map((_, node) => $(node).html() ?? '')
+          .get()
+          .join('\n')
+      );
+
     // Extract main content
     const contentEl = $('.entry-content');
-    let text =
-      contentEl.length > 0
-        ? contentEl.text().replace(/\s+/g, ' ').trim()
-        : $('article').text().replace(/\s+/g, ' ').trim();
+    let text = contentEl.length > 0 ? structuredTextOf(contentEl) : structuredTextOf($('article'));
 
     // Fallback: main content area
     if (!text || text.length < 100) {
-      text = $('main, .main-content, .page-content, [role="main"]')
-        .text()
-        .replace(/\s+/g, ' ')
-        .trim();
+      text = structuredTextOf($('main, .main-content, .page-content, [role="main"]'));
     }
 
     return {
@@ -389,14 +408,17 @@ export class GrueneAtScraper extends BaseScraper {
   async #articleExists(url: string): Promise<ExistingArticle | null> {
     try {
       const points = await scrollDocuments(
-        this.qdrant.client!,
+        this.qdrant.readClient(this.config.collectionName),
         this.config.collectionName,
         { must: [{ key: 'source_url', match: { value: url } }] },
         { limit: 1, withPayload: true, withVector: false }
       );
 
       if (points.length > 0) {
-        return { content_hash: points[0].payload.content_hash as string };
+        return {
+          content_hash: points[0].payload.content_hash as string,
+          goneSince: points[0].payload[GONE_SINCE_FIELD],
+        };
       }
       return null;
     } catch {
@@ -405,9 +427,13 @@ export class GrueneAtScraper extends BaseScraper {
   }
 
   async #deleteArticle(url: string): Promise<void> {
-    await batchDelete(this.qdrant.client!, this.config.collectionName, {
-      must: [{ key: 'source_url', match: { value: url } }],
-    });
+    await batchDelete(
+      this.qdrant.writeClient(this.config.collectionName),
+      this.config.collectionName,
+      {
+        must: [{ key: 'source_url', match: { value: url } }],
+      }
+    );
   }
 
   async #processAndStore(url: string, content: ExtractedContent): Promise<ProcessResult> {
@@ -439,7 +465,9 @@ export class GrueneAtScraper extends BaseScraper {
     }
 
     const chunkTexts = chunks.map((c) => c.text);
-    const embeddings = await mistralEmbeddingService.generateBatchEmbeddings(chunkTexts);
+    const embeddings = await mistralEmbeddingService.generateBatchEmbeddings(
+      buildEmbeddingTextsForChunks(chunks, content.title)
+    );
 
     const points = chunks.map((chunk, index) => ({
       id: generatePointId('gruene_at', url, index),
@@ -450,6 +478,9 @@ export class GrueneAtScraper extends BaseScraper {
         content_hash: contentHash,
         chunk_index: index,
         chunk_text: chunkTexts[index],
+        ...structurePayload(chunk),
+        ...embeddingPayload(),
+        ...offsetPayload(chunk),
         quality_score: chunkQualityService.calculateQualityScore(chunkTexts[index]),
         content_type: content.contentType,
         primary_category: content.primaryCategory,
@@ -466,7 +497,11 @@ export class GrueneAtScraper extends BaseScraper {
 
     for (let i = 0; i < points.length; i += 10) {
       const batch = points.slice(i, i + 10);
-      await batchUpsert(this.qdrant.client!, this.config.collectionName, batch);
+      await batchUpsert(
+        this.qdrant.writeClient(this.config.collectionName),
+        this.config.collectionName,
+        batch
+      );
     }
 
     recordSyncEvent({
@@ -500,6 +535,8 @@ export class GrueneAtScraper extends BaseScraper {
       updated: 0,
       skipped: 0,
       errors: 0,
+      deadLinks: 0,
+      deadLinkSamples: [],
       totalVectors: 0,
       duration: 0,
       skipReasons: {
@@ -528,12 +565,14 @@ export class GrueneAtScraper extends BaseScraper {
         concurrency: 5,
         delayMs: this.crawlDelay,
       });
+      const gone = new GoneTracker(this.qdrant, this.config.collectionName);
 
       for (let i = 0; i < fetched.length; i++) {
         const entry = fetched[i];
         const { url, contentType } = entry.item;
 
         if ('error' in entry) {
+          if (await gone.rejected(url, entry.reason)) continue;
           result.errors++;
           result.skipReasons.fetch_error.count++;
           if (result.skipReasons.fetch_error.examples.length < 5) {
@@ -542,11 +581,12 @@ export class GrueneAtScraper extends BaseScraper {
           continue;
         }
 
-        const html = entry.result;
-        if (!html) {
+        const page = entry.result;
+        if (!page || !(await gone.answered(url, page.finalUrl))) {
           result.skipped++;
           continue;
         }
+        const { html } = page;
 
         try {
           const content = this.#extractContent(html, url, contentType);
@@ -554,6 +594,7 @@ export class GrueneAtScraper extends BaseScraper {
           if (!forceUpdate) {
             const existing = await this.#articleExists(url);
             if (existing) {
+              if (existing.goneSince != null) await gone.clear(url);
               const contentHash = this.generateHash(content.text || '');
               if (existing.content_hash === contentHash) {
                 result.skipped++;
@@ -581,8 +622,10 @@ export class GrueneAtScraper extends BaseScraper {
           } else {
             result.skipped++;
             const reason = processResult.reason;
-            if (reason && result.skipReasons[reason as keyof typeof result.skipReasons]) {
-              const sr = result.skipReasons[reason as keyof typeof result.skipReasons];
+            const sr = reason
+              ? result.skipReasons[reason as keyof typeof result.skipReasons]
+              : null;
+            if (sr) {
               sr.count++;
               if (sr.examples.length < 5) sr.examples.push(url);
             }
@@ -592,6 +635,14 @@ export class GrueneAtScraper extends BaseScraper {
           console.error(`[GrueneAt] Error processing ${url}: ${msg}`);
           result.errors++;
         }
+      }
+
+      gone.settle(result, toProcess.length);
+      await gone.flush(toProcess.length);
+      Object.assign(result.skipReasons, gone.skipReasons);
+      for (const failure of gone.failures) {
+        console.error(`[GrueneAt] ${failure}`);
+        result.errors++;
       }
     } catch (error) {
       const msg = error instanceof Error ? error.message : 'Unknown error';
@@ -605,7 +656,9 @@ export class GrueneAtScraper extends BaseScraper {
     this.log(
       `COMPLETED: ${result.stored} new, ${result.updated} updated (${result.totalVectors} vectors)`
     );
-    this.log(`Skipped: ${result.skipped}, Errors: ${result.errors}`);
+    this.log(
+      `Skipped: ${result.skipped}, Errors: ${result.errors}, Dead links: ${result.deadLinks}`
+    );
     this.log(`Duration: ${result.duration}s`);
 
     if (result.skipped > 0) {
@@ -635,7 +688,10 @@ export class GrueneAtScraper extends BaseScraper {
     error?: string;
   }> {
     try {
-      const stats = await getCollectionStats(this.qdrant.client!, this.config.collectionName);
+      const stats = await getCollectionStats(
+        this.qdrant.readClient(this.config.collectionName),
+        this.config.collectionName
+      );
       return {
         collection: this.config.collectionName,
         ...(stats.vectors_count !== undefined && { vectors_count: stats.vectors_count }),

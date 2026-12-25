@@ -1,9 +1,11 @@
 'use client';
 
+import { isToastEvent } from '@gruenerator/ui';
 import { Users, FolderPlus, X } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import { memo, useEffect, useState } from 'react';
 
+import { setThreadGroupId } from '../../runtime/GrueneratorThreadListAdapter';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 
 interface Space {
@@ -17,8 +19,8 @@ interface MoveToSpaceDialogProps {
   onOpenChange: (open: boolean) => void;
 }
 
-/** File a chat into one of the user's Spaces (groups), or remove it from its
- *  Space. Personal or team — a Space is just a group. Fetches via the ChatConfig
+/** File a chat into one of the user's Projekte, or remove it from its
+ *  Projekt. One kind of project, alone or with others. Fetches via the ChatConfig
  *  store's fetch fn and PATCHes chat_threads.group_id. */
 export const MoveToSpaceDialog = memo(function MoveToSpaceDialog({
   threadId,
@@ -30,9 +32,6 @@ export const MoveToSpaceDialog = memo(function MoveToSpaceDialog({
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
   const [newName, setNewName] = useState('');
-  // New Spaces created from a chat default to personal (solo organizing); the
-  // user can opt into a team Space.
-  const [newIsTeam, setNewIsTeam] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
@@ -64,6 +63,7 @@ export const MoveToSpaceDialog = memo(function MoveToSpaceDialog({
         setErrorMsg('Chat konnte nicht verschoben werden.');
         return;
       }
+      if (threadId) setThreadGroupId(threadId, groupId);
       // Let the web Space page / sidebar refresh their filed-chats lists.
       try {
         window.dispatchEvent(new CustomEvent('gruenerator:space-threads-changed'));
@@ -88,7 +88,7 @@ export const MoveToSpaceDialog = memo(function MoveToSpaceDialog({
       const res = await fetchFn('/api/auth/groups', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ name, groupType: newIsTeam ? 'standard' : 'personal' }),
+        body: JSON.stringify({ name }),
       });
       if (!res.ok) {
         console.error('[MoveToSpace] create rejected:', res.status);
@@ -111,11 +111,16 @@ export const MoveToSpaceDialog = memo(function MoveToSpaceDialog({
   return (
     <DialogPrimitive.Root open={open} onOpenChange={onOpenChange}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-black/40" />
-        <DialogPrimitive.Content className="fixed inset-0 z-50 m-auto h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[24rem] overflow-y-auto rounded-xl border border-grey-200 dark:border-grey-700 bg-background-pure p-6 shadow-xl">
+        <DialogPrimitive.Overlay className="fixed inset-0 z-[1010] bg-black/40" />
+        <DialogPrimitive.Content
+          className="fixed inset-0 z-[1010] m-auto h-fit max-h-[calc(100dvh-2rem)] w-full max-w-[24rem] overflow-y-auto rounded-xl border border-grey-200 dark:border-grey-700 bg-background-pure p-6 shadow-xl"
+          onInteractOutside={(event) => {
+            if (isToastEvent(event)) event.preventDefault();
+          }}
+        >
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary-600" />
+              <Users className="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
                 Zu Projekt hinzufügen
               </DialogPrimitive.Title>
@@ -155,6 +160,7 @@ export const MoveToSpaceDialog = memo(function MoveToSpaceDialog({
                   if (e.key === 'Enter') void createAndFile();
                 }}
                 placeholder="Neues Projekt erstellen…"
+                aria-label="Name des neuen Projekts"
                 className="min-w-0 flex-1 rounded-lg border border-grey-200 bg-transparent px-2 py-1.5 text-sm text-foreground placeholder:text-grey-400 focus:border-primary-500/50 focus:outline-none dark:border-grey-700"
               />
               <button
@@ -165,15 +171,6 @@ export const MoveToSpaceDialog = memo(function MoveToSpaceDialog({
                 Anlegen
               </button>
             </div>
-            <label className="mt-1.5 flex cursor-pointer items-center gap-1.5 pl-6 text-xs text-grey-500">
-              <input
-                type="checkbox"
-                checked={newIsTeam}
-                onChange={(e) => setNewIsTeam(e.target.checked)}
-                className="h-3 w-3"
-              />
-              Als Gruppe (mit Team)
-            </label>
           </div>
 
           <p className="mt-3 text-xs text-grey-400">

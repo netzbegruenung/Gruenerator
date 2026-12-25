@@ -9,16 +9,12 @@ import type {
   ChartData,
   ComputeData,
 } from '../../hooks/useChatGraphStream';
-import type { ActiveArtifact } from '../../stores/artifactLiveStore';
+import type { ElicitationCard } from '../../lib/mcpElicitation';
+import type { CodeArtifact } from '../../stores/artifactLiveStore';
 import type { ToolKey, ThreadMode, SearchMode } from '../../stores/chatStore';
-import type {
-  ConfirmActionData,
-  DocumentCreatedData,
-  ReelPickerData,
-  ReelProcessingData,
-} from '../../types/messageMetadata';
-import type { ChatModelRunResult } from '@assistant-ui/react';
-import type { BahnPayload, NotebookDepth } from '@gruenerator/contracts';
+import type { ConfirmActionData, DocumentCreatedData } from '../../types/messageMetadata';
+import type { ChatModelRunResult, ToolCallMessagePart } from '@assistant-ui/react';
+import type { RoleRef, BahnPayload, NotebookDepth } from '@gruenerator/contracts';
 
 export type GrueneratorMessageMetadata = {
   progress?: ChatProgress;
@@ -33,7 +29,7 @@ export type GrueneratorMessageMetadata = {
   generatedImage?: GeneratedImage;
   sharepicData?: SharepicData;
   chartData?: ChartData;
-  artifactData?: ActiveArtifact;
+  artifactData?: CodeArtifact;
   computeData?: ComputeData;
   bahnData?: BahnPayload;
   streamMetadata?: StreamMetadata;
@@ -41,16 +37,35 @@ export type GrueneratorMessageMetadata = {
   followUpSuggestions?: string[];
   agentId?: string;
   agentMention?: string;
-  confirmAction?: ConfirmActionData;
+  /** All confirm cards of the answer, in arrival order (one per actionId). */
+  confirmActions?: ConfirmActionData[];
+  /** Questions of connected servers in this answer, open or settled. Not persisted. */
+  elicitations?: ElicitationCard[];
   createdDocument?: DocumentCreatedData;
-  reelProcessing?: ReelProcessingData;
-  reelPicker?: ReelPickerData;
+  /** Notebook found little relevant to answer with (`evidence_weak`); rendered
+   *  as a quiet note under the answer instead of a toast (AssistantMessage.tsx). */
+  evidenceWeak?: string;
+  /** Wall time of the turn in ms, measured from the first byte to `done`. */
+  turnDurationMs?: number;
+  /** Row id of the finished answer in `chat_messages`, for actions that point
+   *  the server at it (Explainable, „Ab hier neuer Chat"). */
+  persistedMessageId?: string;
+  /** Id of the server stream this turn runs under, set while it is still being
+   *  written (`useQueueWrapUp` asks that stream to finish early). */
+  streamId?: string;
   [key: string]: unknown;
 };
 
 export interface GrueneratorAdapterConfig {
   agentId: string | null;
   modelId: string;
+  /**
+   * Additiv (Plan 2026-12-15-de-modellkosten.md): 'user' = die Modellwahl wurde
+   * AUSDRÜCKLICH für diese Nachricht getroffen, 'auto' = automatisch aufgelöst
+   * (resolveAutoModel, gespeicherte Voreinstellung, Notebook-Tiefe). Der Server
+   * gibt Large 4 für DE-Konten nur bei 'user' frei.
+   */
+  modelSelectionSource?: 'user' | 'auto';
   enabledTools: Record<ToolKey, boolean>;
   threadId: string | null;
   selectedNotebookId?: string;
@@ -70,10 +85,15 @@ export interface GrueneratorAdapterConfig {
   searchMode?: SearchMode;
   customSystemPrompt?: string | null;
   customRoleName?: string | null;
+  /** Verweis auf die gewählte Rolle; der Prompttext bleibt server-seitig. */
+  customRoleRef?: RoleRef | null;
   customEnabledTools?: Record<string, boolean> | null;
   /** Mention key of the active /skill (e.g. 'instagram'). Server appends the
    *  skill's `skillSystemPrompt` to the agent's systemRole when set. */
   activeSkillMention?: string | null;
+  /** Row id of `activeSkillMention` when it names a user recipe rather than a
+   *  system skill — lets the server resolve by id instead of by mention. */
+  activeRecipeId?: string | null;
   /** Pinned MCP connector — while set, the adapter injects its durable
    *  `@[Label](mcp:id)` token into every sent message and forces `mcp:<id>`,
    *  holding the tool scope across follow-ups. Web-only for now; null on other
@@ -84,6 +104,15 @@ export interface GrueneratorAdapterConfig {
 export interface GrueneratorAdapterCallbacks {
   onThreadCreated?: (threadId: string) => void;
   onComplete?: (metadata: StreamMetadata) => void;
+  /** The turn ended on a clarification the user has to answer, so the adapter
+   *  will now refuse every further run on this thread until the answer arrives.
+   *  Fired from the same statement that arms that refusal, which is why it is
+   *  the signal a message queue can trust: anything it sends next would be
+   *  appended to the thread and then aborted. Independent of
+   *  `unstable_humanToolNames` — the runtime only parks a message at
+   *  `requires-action` for surfaces that declare the tool, the adapter refuses
+   *  either way. */
+  onInterrupt?: () => void;
 }
 
 export interface ToolCallPart {
@@ -106,6 +135,16 @@ export interface ToolCallPart {
    *  mode). Rendered as muted text above the card and persisted with the turn;
    *  the durable form of the live `gather_narration` status line. */
   narration?: string;
+  /** Freigabe-Gate von assistant-ui: solange `approved` undefiniert und keine
+   *  `resolution` gesetzt ist, hält die Laufzeit den Zug an und die Karte zeigt
+   *  ihre Knöpfe. */
+  approval?: ToolCallMessagePart['approval'];
+  /** Anzeigename des Werkzeugs und Name des verbundenen Dienstes — nur an
+   *  Freigabe-Karten gesetzt. Wer freigibt, muss lesen können, wohin der Aufruf
+   *  geht; der Katalogname `m<key>__<tool>` sagt das nicht. Reisen wie
+   *  `narration` auf `message.parts` mit (siehe ToolNarration). */
+  title?: string;
+  serverName?: string;
 }
 
 export interface SourcePart {
@@ -130,5 +169,30 @@ export interface StreamOutcome {
    *  reserved for manual human-in-the-loop interrupts (ask_human). threadId is
    *  carried from the interrupt event because brand-new threads have no
    *  config.threadId yet. */
-  clientToolInterrupt?: { toolName: string; args: Record<string, unknown>; threadId?: string };
+  clientToolInterrupt?: {
+    toolName: string;
+    args: Record<string, unknown>;
+    threadId?: string;
+    /** The pause this call belongs to; goes back unchanged with the result. */
+    clientToolTurnId?: string;
+    /** The held call — lets an executor recognise a repeated delivery. */
+    toolCallId?: string;
+  };
+  /** Werkzeug-Freigabe: der Zug pausiert, bis die Person entschieden hat. Die
+   *  Karten stehen als `approval` an den Tool-Parts; hier steht nur, zu welcher
+   *  Pause die Antwort gehört. */
+  toolApprovalPending?: { approvalTurnId: string };
+  /** The research log this stream opened (`research_log_start`). Its owner is
+   *  the stream, not whatever log is active: another thread's stream may own
+   *  that one and still be running. */
+  openedResearchLogId?: string;
+  /** The browser session this stream opened (`browser_session_start`); same
+   *  ownership rule as `openedResearchLogId`. */
+  openedBrowserSessionId?: string;
+  /** Resumable turn id (`stream_started`) — re-attach after a dropped
+   *  connection, cancel on stop. Absent when the server could not record. */
+  streamId?: string;
+  /** Events this stream has dispatched — after a drop, the replay mutes the
+   *  effects of exactly these, because they already ran. */
+  eventsSeen?: number;
 }

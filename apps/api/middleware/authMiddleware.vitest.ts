@@ -20,6 +20,7 @@
  * Run: `pnpm --filter @gruenerator/api test`
  */
 
+import { userProfileSchema } from '@gruenerator/contracts';
 import { type NextFunction, type Request, type Response } from 'express';
 import { beforeEach, describe, it, expect, vi, afterEach } from 'vitest';
 
@@ -32,11 +33,17 @@ const getSessionMock = vi.fn();
 
 vi.mock('../config/betterAuth.js', () => ({
   auth: { api: { getSession: getSessionMock } },
+  SESSION_COOKIE_PREFIX: 'ba',
 }));
 
 // The locale overlay would otherwise hit Redis/Postgres and hang the test.
+// `LOCALE_UNSET` muss mit: fehlt ein benannter Export in der Attrappe, wirft
+// schon der Import — und der Fehler landet im catch von `tryResolveUser`, wo er
+// wie „keine Session" aussieht statt wie ein kaputter Testdoppel.
+const getUserLocaleMock = vi.fn().mockResolvedValue(null);
 vi.mock('../services/localization/localeCache.js', () => ({
-  getUserLocale: vi.fn().mockResolvedValue(null),
+  getUserLocale: getUserLocaleMock,
+  LOCALE_UNSET: 'unset',
 }));
 
 // Default env — individual tests override via `envMock.*` assignment.
@@ -44,6 +51,8 @@ const envMock = {
   NODE_ENV: 'development' as 'development' | 'production' | 'test',
   ALLOW_DEV_AUTH_BYPASS: false,
   DEV_AUTH_BYPASS_TOKEN: null as string | null,
+  CANVAS_RENDER_ASSET_SECRET: 'asset-secret',
+  CANVAS_RENDER_TOKEN: 'service-token',
 };
 
 vi.mock('../config/env.js', () => ({
@@ -52,8 +61,37 @@ vi.mock('../config/env.js', () => ({
   },
 }));
 
+// `session_not_found` classification: the middleware asks Postgres whether the
+// presented token still has a live row, so the three causes Better Auth
+// collapses into one null answer stay distinguishable.
+const sessionRowsMock = vi.fn<() => Promise<{ expires_at: Date }[]>>();
+
+vi.mock('../database/services/DrizzleService.js', () => ({
+  getDrizzleInstance: () => ({
+    select: () => ({
+      from: () => ({
+        where: () => ({
+          limit: () => sessionRowsMock(),
+        }),
+      }),
+    }),
+  }),
+}));
+
+const captureAuthIssueMock = vi.fn<(opts: Record<string, unknown>) => void>();
+
+vi.mock('../utils/observability/captureAuthIssue.js', () => ({
+  captureAuthIssue: (opts: Record<string, unknown>): void => {
+    captureAuthIssueMock(opts);
+  },
+}));
+
 // Import AFTER mocks so the middleware picks up the mocked modules.
 const { requireAuth, optionalAuth, requireAdmin, getUserId } = await import('./authMiddleware.js');
+const { signRenderAssetToken } = await import('../services/canvasRender/assetToken.js');
+// DE-Modellkosten-Regel: Lazy-ALS-Kontext + zentral aufgelöste Policy.
+const { getModelCostPolicy, runWithLazyModelCostPolicy } =
+  await import('../services/ai/modelCostPolicy.js');
 
 // ── Test helpers ──────────────────────────────────────────────────────────
 
@@ -65,6 +103,10 @@ function mockReq(overrides: Partial<Request> = {}): Request {
     method: 'GET',
     ...overrides,
   } as unknown as Request;
+}
+
+function testUser(id: string, email: string): Express.User {
+  return userProfileSchema.parse({ id, email, created_at: '2026-01-01', updated_at: '2026-01-01' });
 }
 
 function mockRes() {
@@ -97,6 +139,9 @@ function mockRes() {
 
 beforeEach(() => {
   getSessionMock.mockReset();
+  sessionRowsMock.mockReset();
+  sessionRowsMock.mockResolvedValue([]);
+  captureAuthIssueMock.mockReset();
   envMock.NODE_ENV = 'development';
   envMock.ALLOW_DEV_AUTH_BYPASS = false;
   envMock.DEV_AUTH_BYPASS_TOKEN = null;
@@ -167,6 +212,69 @@ describe('requireAuth', () => {
     expect(req.user?.is_admin).toBe(true);
   });
 
+  it('löst die ModelCostPolicy zentral auf, sobald ein Lazy-Kontext aktiv ist (DE-Regel)', async () => {
+    getSessionMock.mockResolvedValue({
+      session: { id: 'sess-1', userId: 'user-1' },
+      user: {
+        id: 'user-1',
+        email: 'alice@example.com',
+        name: 'Alice',
+        emailVerified: true,
+        image: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        avatar_robot_id: 3,
+        beta_features: { workplace: true },
+        user_defaults: {},
+        is_admin: true,
+        first_name: 'Alice',
+      },
+    });
+    const req = mockReq();
+    const { res } = mockRes();
+    const next = vi.fn() as NextFunction;
+
+    // Wie routes.ts: Lazy-Box aufspannen, dann Auth — die Policy muss danach
+    // synchron lesbar sein (DB-Resolver schlägt hier fehl → country 'unknown').
+    await runWithLazyModelCostPolicy(req, async () => {
+      await requireAuth(req, res, next);
+      await vi.waitFor(() => expect(next).toHaveBeenCalledTimes(1));
+      const policy = getModelCostPolicy();
+      expect(policy).not.toBeNull();
+      expect(policy?.userId).toBe('user-1');
+      expect(policy?.country).toBe('unknown');
+      expect(policy?.restrictImageCost).toBe(false);
+    });
+  });
+
+  it('ohne Lazy-Kontext bleibt next() synchron (bestehende Verträge)', async () => {
+    getSessionMock.mockResolvedValue({
+      session: { id: 'sess-1', userId: 'user-1' },
+      user: {
+        id: 'user-1',
+        email: 'alice@example.com',
+        name: 'Alice',
+        emailVerified: true,
+        image: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        avatar_robot_id: 3,
+        beta_features: { workplace: true },
+        user_defaults: {},
+        is_admin: true,
+        first_name: 'Alice',
+      },
+    });
+    const req = mockReq();
+    const { res } = mockRes();
+    const next = vi.fn() as NextFunction;
+
+    await requireAuth(req, res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(getModelCostPolicy()).toBeNull();
+  });
+
   it('500s (fail-fast) when ALLOW_DEV_AUTH_BYPASS is true in production', async () => {
     // This is the critical security guarantee the codebase makes:
     // production must NEVER honor the dev bypass even if it's misconfigured.
@@ -203,6 +311,80 @@ describe('requireAuth', () => {
 
     expect(next).toHaveBeenCalledTimes(1);
     expect(req.user?.id).toBe('00000000-0000-4000-a000-000000000001');
+    // Der Bypass-Nutzer hat keine Profilzeile, also auch keine Einwilligung,
+    // die er erteilen könnte. Ohne diesen festen Zeitstempel säße jeder lokale
+    // Lauf hinter dem Einwilligungs-Dialog bzw. hinter `requireAiConsent`.
+    expect(req.user?.ai_consent_at).not.toBeNull();
+    expect(req.user?.ai_consent_at).toBeTruthy();
+  });
+
+  describe('x-dev-auth-user (second dev identity)', () => {
+    const LENA = '00000000-0000-4000-a000-0000000000b2';
+    const bypassHeaders = (extra: Record<string, string> = {}) => ({
+      'x-dev-auth-bypass': 'secret-dev-token',
+      ...extra,
+    });
+
+    beforeEach(() => {
+      envMock.NODE_ENV = 'development';
+      envMock.ALLOW_DEV_AUTH_BYPASS = true;
+      envMock.DEV_AUTH_BYPASS_TOKEN = 'secret-dev-token';
+      getSessionMock.mockResolvedValue(null);
+      sessionRowsMock.mockResolvedValue([
+        { id: LENA, email: 'lena@localhost', display_name: 'Lena Hoffmann' },
+      ] as never);
+    });
+
+    it('switches to an allowlisted dev user via x-dev-auth-user', async () => {
+      const req = mockReq({ headers: bypassHeaders({ 'x-dev-auth-user': LENA }) });
+      const { res } = mockRes();
+      const next = vi.fn() as NextFunction;
+
+      await requireAuth(req, res, next);
+
+      expect(next).toHaveBeenCalledTimes(1);
+      expect(req.user?.id).toBe(LENA);
+      expect(req.user?.display_name).toBe('Lena Hoffmann');
+      expect(req.user?.ai_consent_at).toBeTruthy();
+    });
+
+    it('ignores x-dev-auth-user outside the allowlist', async () => {
+      const req = mockReq({
+        headers: bypassHeaders({ 'x-dev-auth-user': '00000000-0000-4000-a000-0000000000ee' }),
+      });
+      const { res } = mockRes();
+      const next = vi.fn() as NextFunction;
+
+      await requireAuth(req, res, next);
+
+      expect(req.user?.id).toBe('00000000-0000-4000-a000-000000000001');
+    });
+
+    it('ignores x-dev-auth-user without a valid bypass token', async () => {
+      const req = mockReq({
+        headers: { 'x-dev-auth-bypass': 'WRONG', 'x-dev-auth-user': LENA },
+      });
+      const { res, state } = mockRes();
+      const next = vi.fn() as NextFunction;
+
+      await requireAuth(req, res, next);
+
+      expect(state.statusCode).toBe(401);
+      expect(req.user).toBeUndefined();
+    });
+
+    it('ignores x-dev-auth-user when NODE_ENV is production', async () => {
+      envMock.NODE_ENV = 'production';
+      envMock.ALLOW_DEV_AUTH_BYPASS = false;
+      const req = mockReq({ headers: bypassHeaders({ 'x-dev-auth-user': LENA }) });
+      const { res, state } = mockRes();
+      const next = vi.fn() as NextFunction;
+
+      await requireAuth(req, res, next);
+
+      expect(state.statusCode).toBe(401);
+      expect(req.user).toBeUndefined();
+    });
   });
 
   it('rejects dev bypass with wrong token even in development', async () => {
@@ -288,6 +470,134 @@ describe('requireAuth', () => {
   });
 });
 
+// ── session_not_found classification ──────────────────────────────────────
+//
+// A token cookie that resolves to nothing has three causes wearing the same
+// 401. Only one of them is a defect: a row that is present AND unexpired.
+// Without this distinction the frontend's teardown telemetry shows the
+// identical symptom for an ordinary expiry and for a broken cookie signature
+// / corrupt Redis value — which is exactly how the latter stayed invisible.
+
+describe('session_not_found row classification', () => {
+  async function fireResolveNull(token: string) {
+    getSessionMock.mockResolvedValue(null);
+    const req = mockReq({
+      originalUrl: '/api/notifications',
+      headers: { cookie: `__Secure-ba.session_token=${token}.somesignature` },
+    });
+    const { res, state } = mockRes();
+    await requireAuth(req, res, vi.fn() as NextFunction);
+    return state;
+  }
+
+  it('reports a live, unexpired row as an auth issue', async () => {
+    sessionRowsMock.mockResolvedValue([{ expires_at: new Date(Date.now() + 86_400_000) }]);
+
+    const state = await fireResolveNull('livetok1');
+
+    expect(state.statusCode).toBe(401);
+    expect(state.body).toMatchObject({ code: 'session_not_found' });
+    await vi.waitFor(() => expect(captureAuthIssueMock).toHaveBeenCalledTimes(1));
+    expect(captureAuthIssueMock.mock.calls[0]?.[0]).toMatchObject({
+      stage: 'session-resolve',
+      extras: { rowState: 'live', tokenPrefix: 'livetok1' },
+    });
+  });
+
+  it('stays silent for an expired row — the ordinary session expiry', async () => {
+    sessionRowsMock.mockResolvedValue([{ expires_at: new Date(Date.now() - 1000) }]);
+
+    const state = await fireResolveNull('exprdtok');
+
+    expect(state.statusCode).toBe(401);
+    await vi.waitFor(() => expect(sessionRowsMock).toHaveBeenCalled());
+    expect(captureAuthIssueMock).not.toHaveBeenCalled();
+  });
+
+  it('stays silent for a missing row — signed out or revoked', async () => {
+    sessionRowsMock.mockResolvedValue([]);
+
+    await fireResolveNull('gonetok1');
+
+    await vi.waitFor(() => expect(sessionRowsMock).toHaveBeenCalled());
+    expect(captureAuthIssueMock).not.toHaveBeenCalled();
+  });
+
+  it('does not query the row per request — the lookup rides the log debounce', async () => {
+    sessionRowsMock.mockResolvedValue([]);
+
+    await fireResolveNull('debouncd');
+    await vi.waitFor(() => expect(sessionRowsMock).toHaveBeenCalledTimes(1));
+    await fireResolveNull('debouncd');
+    await fireResolveNull('debouncd');
+
+    expect(sessionRowsMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ── render asset token (services/canvas-render) ─────────────────────────
+
+describe('render asset token', () => {
+  const profileRow = {
+    id: 'user-1',
+    email: 'alice@example.com',
+    display_name: 'Alice',
+    created_at: new Date('2026-01-01'),
+    updated_at: new Date('2026-01-01'),
+  };
+
+  function assetReq(originalUrl: string, method = 'GET', token = signRenderAssetToken('user-1')) {
+    return mockReq({
+      originalUrl,
+      method,
+      headers: { 'x-canvas-render-asset-token': token ?? '' },
+    });
+  }
+
+  it('signs the image request in as the person, never as admin', async () => {
+    sessionRowsMock.mockResolvedValueOnce([profileRow] as never);
+    const req = assetReq('/api/image-picker/stock-image/a.jpg?w=2160');
+    const next = vi.fn() as NextFunction;
+
+    await requireAuth(req, mockRes().res, next);
+
+    expect(next).toHaveBeenCalledTimes(1);
+    expect(req.user?.id).toBe('user-1');
+    expect(req.user?.is_admin).toBe(false);
+    expect(getSessionMock).not.toHaveBeenCalled();
+  });
+
+  it('is ignored outside image reads', async () => {
+    getSessionMock.mockResolvedValue(null);
+    for (const [url, method] of [
+      ['/api/auth/profile', 'GET'],
+      ['/api/media/upload', 'POST'],
+    ] as const) {
+      const { res, state } = mockRes();
+      await requireAuth(assetReq(url, method), res, vi.fn() as NextFunction);
+      expect(state.statusCode, url).toBe(401);
+    }
+  });
+
+  it('is ignored when forged', async () => {
+    getSessionMock.mockResolvedValue(null);
+    const { res, state } = mockRes();
+    await requireAuth(
+      assetReq('/api/media/x.jpg', 'GET', 'eyJ1c2VySWQiOiJ1In0.forged'),
+      res,
+      vi.fn() as NextFunction
+    );
+    expect(state.statusCode).toBe(401);
+  });
+
+  it('lets optionalAuth routes see the person too', async () => {
+    sessionRowsMock.mockResolvedValueOnce([profileRow] as never);
+    const req = assetReq('/api/share/abc/preview');
+    await optionalAuth(req, mockRes().res, vi.fn() as NextFunction);
+    expect(req.user?.id).toBe('user-1');
+  });
+});
+
 // ── optionalAuth ──────────────────────────────────────────────────────────
 
 describe('optionalAuth', () => {
@@ -330,6 +640,65 @@ describe('optionalAuth', () => {
     expect(req.user?.id).toBe('user-2');
   });
 
+  // Der Session-Schnappschuss von Better Auth lebt bis zu 300 s in einem Cookie
+  // und kann ein Land behaupten, das im Profil gar nicht (mehr) steht. Sagt der
+  // Cache UNSET, muss das Feld leer werden — sonst zöge das Web weiter die alte
+  // Vermutung heran und das Nachfrage-Gate erschiene nie.
+  it('clears a stale session locale when the profile has none', async () => {
+    getUserLocaleMock.mockResolvedValueOnce('unset');
+    getSessionMock.mockResolvedValue({
+      session: { id: 'sess-3', userId: 'user-3' },
+      user: {
+        id: 'user-3',
+        email: 'franz@example.at',
+        name: 'Franz',
+        emailVerified: true,
+        image: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        avatar_robot_id: 1,
+        beta_features: {},
+        user_defaults: {},
+        locale: 'de-DE',
+      },
+    });
+    const req = mockReq({ headers: { cookie: 'better-auth.session=xyz' } });
+    const { res } = mockRes();
+    const next = vi.fn() as NextFunction;
+
+    await optionalAuth(req, res, next);
+
+    expect(req.user?.id).toBe('user-3');
+    expect(req.user?.locale).toBeUndefined();
+  });
+
+  it('overlays the profile locale over a stale session snapshot', async () => {
+    getUserLocaleMock.mockResolvedValueOnce('de-AT');
+    getSessionMock.mockResolvedValue({
+      session: { id: 'sess-4', userId: 'user-4' },
+      user: {
+        id: 'user-4',
+        email: 'franz@example.at',
+        name: 'Franz',
+        emailVerified: true,
+        image: null,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+        avatar_robot_id: 1,
+        beta_features: {},
+        user_defaults: {},
+        locale: 'de-DE',
+      },
+    });
+    const req = mockReq({ headers: { cookie: 'better-auth.session=xyz' } });
+    const { res } = mockRes();
+    const next = vi.fn() as NextFunction;
+
+    await optionalAuth(req, res, next);
+
+    expect(req.user?.locale).toBe('de-AT');
+  });
+
   it('never 401s — calls next() even when session resolution fails', async () => {
     getSessionMock.mockResolvedValue(null);
     const req = mockReq({ headers: { cookie: 'garbage' } });
@@ -364,8 +733,8 @@ describe('optionalAuth', () => {
 
 describe('requireAdmin', () => {
   it('calls next() when authReq.user is already set', () => {
-    const req = mockReq() as Request & { user?: unknown };
-    req.user = { id: 'admin-1', email: 'a@b.c' };
+    const req = mockReq();
+    req.user = testUser('admin-1', 'a@b.c');
     const { res } = mockRes();
     const next = vi.fn() as NextFunction;
 
@@ -392,11 +761,8 @@ describe('requireAdmin', () => {
 
 describe('getUserId', () => {
   it('returns the branded UserId from an authenticated request', () => {
-    const req = mockReq() as Request & { user?: unknown };
-    req.user = {
-      id: '550e8400-e29b-41d4-a716-446655440000',
-      email: 'alice@example.com',
-    };
+    const req = mockReq();
+    req.user = testUser('550e8400-e29b-41d4-a716-446655440000', 'alice@example.com');
 
     const userId = getUserId(req);
 
@@ -415,8 +781,8 @@ describe('getUserId', () => {
     // `DocumentId` converge), the branding has been broken.
     const { DocumentId } = await import('../utils/types/branded.js');
 
-    const req = mockReq() as Request & { user?: unknown };
-    req.user = { id: 'user-1', email: 'x@y.z' };
+    const req = mockReq();
+    req.user = testUser('user-1', 'x@y.z');
     const userId = getUserId(req);
 
     // @ts-expect-error — UserId must NOT assign to DocumentId

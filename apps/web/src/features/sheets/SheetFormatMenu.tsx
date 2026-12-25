@@ -8,10 +8,10 @@ import {
   DropdownMenuTrigger,
 } from '@gruenerator/ui';
 import { useMemo } from 'react';
-import { FiCrosshair, FiDownload, FiMaximize, FiMoreHorizontal } from 'react-icons/fi';
+import { FiCrosshair, FiDownload, FiMoreHorizontal } from 'react-icons/fi';
 import { toast } from 'sonner';
 
-import { downloadActiveWorkbookAsXlsx } from './exportSheetToXlsx';
+import { downloadActiveWorkbook, type SheetDownloadFormat } from './exportSheetToXlsx';
 import { createSheetMenuActions } from './sheetMenuActions';
 
 interface SheetFormatMenuProps {
@@ -26,18 +26,42 @@ interface SheetFormatMenuProps {
  * Everything else this menu used to carry — filter, sort, data validation,
  * conditional formatting, insert table, find & replace — now lives in the
  * native ribbon's "Daten" tab, so duplicating it here would only be a second,
- * worse entry point. What is left has no ribbon entry: the zen editor is
- * context-menu-only, the crosshair sits in the footer menu (which we hide), and
- * the .xlsx export is ours (Univer Pro's exchange client is not licensed).
+ * worse entry point. What is left has no ribbon entry: the crosshair sits in
+ * the footer menu (which we hide), and the .xlsx export is ours (Univer Pro's
+ * exchange client is not licensed).
  */
-export function SheetFormatMenu({ univerAPI, documentTitle }: SheetFormatMenuProps) {
-  const actions = useMemo(() => createSheetMenuActions(univerAPI), [univerAPI]);
+/**
+ * The menu's two actions, shared with the app's native "…" menu so both run
+ * the same code. `null` until the Univer instance is live.
+ */
+export function useSheetFormatActions(
+  univerAPI: FUniver | null,
+  documentTitle?: string
+): { toggleCrosshair: () => void; exportAs: (format: SheetDownloadFormat) => void } | null {
+  return useMemo(() => {
+    if (!univerAPI) return null;
+    const actions = createSheetMenuActions(univerAPI);
+    return {
+      toggleCrosshair: actions.toggleCrosshair,
+      exportAs: (format: SheetDownloadFormat) => {
+        downloadActiveWorkbook(univerAPI, documentTitle ?? 'Tabelle', format).catch(() =>
+          toast.error('Export fehlgeschlagen.')
+        );
+      },
+    };
+  }, [univerAPI, documentTitle]);
+}
 
-  const handleExport = () => {
-    downloadActiveWorkbookAsXlsx(univerAPI, documentTitle ?? 'Tabelle').catch(() =>
-      toast.error('Export fehlgeschlagen.')
-    );
-  };
+export const SHEET_DOWNLOADS: ReadonlyArray<{ format: SheetDownloadFormat; label: string }> = [
+  { format: 'xlsx', label: 'Als Excel (.xlsx) herunterladen' },
+  { format: 'ods', label: 'Als OpenDocument (.ods) herunterladen' },
+  // One sheet, values only — the label says so, the file cannot.
+  { format: 'csv', label: 'Aktives Blatt als CSV herunterladen' },
+];
+
+export function SheetFormatMenu({ univerAPI, documentTitle }: SheetFormatMenuProps) {
+  const actions = useSheetFormatActions(univerAPI, documentTitle);
+  if (!actions) return null;
 
   return (
     <DropdownMenu>
@@ -48,10 +72,6 @@ export function SheetFormatMenu({ univerAPI, documentTitle }: SheetFormatMenuPro
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-56">
         <DropdownMenuLabel>Ansicht</DropdownMenuLabel>
-        <DropdownMenuItem onClick={actions.openZen}>
-          <FiMaximize className="mr-2 h-4 w-4" />
-          Zen-Modus
-        </DropdownMenuItem>
         <DropdownMenuItem onClick={actions.toggleCrosshair}>
           <FiCrosshair className="mr-2 h-4 w-4" />
           Fadenkreuz
@@ -59,10 +79,12 @@ export function SheetFormatMenu({ univerAPI, documentTitle }: SheetFormatMenuPro
 
         <DropdownMenuSeparator />
         <DropdownMenuLabel>Datei</DropdownMenuLabel>
-        <DropdownMenuItem onClick={handleExport}>
-          <FiDownload className="mr-2 h-4 w-4" />
-          Als Excel (.xlsx) herunterladen
-        </DropdownMenuItem>
+        {SHEET_DOWNLOADS.map(({ format, label }) => (
+          <DropdownMenuItem key={format} onClick={() => actions.exportAs(format)}>
+            <FiDownload className="mr-2 h-4 w-4" />
+            {label}
+          </DropdownMenuItem>
+        ))}
       </DropdownMenuContent>
     </DropdownMenu>
   );

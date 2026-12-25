@@ -15,6 +15,8 @@ export const generateBoardBodySchema = z.object({
 export const createBoardBodySchema = z.object({
   title: z.string().optional(),
   boardType: z.enum(['kanban', 'whiteboard']).optional(),
+  /** Gleich ins Projekt legen (Freigabe mit Schreibrecht, in derselben Transaktion). */
+  groupId: z.string().uuid().optional(),
 });
 
 export const updateBoardBodySchema = z.object({
@@ -58,7 +60,7 @@ export const boardDocumentSchema = z.object({
   last_edited_by: z.string(),
   document_subtype: z.literal('boards'),
   permissions: z
-    .record(z.object({ level: boardPermissionLevelSchema, granted_at: z.string() }))
+    .record(z.string(), z.object({ level: boardPermissionLevelSchema, granted_at: z.string() }))
     .nullable(),
   is_public: z.boolean(),
   is_deleted: z.boolean(),
@@ -72,7 +74,7 @@ export const boardDocumentSchema = z.object({
 
 export const generateBoardResponseSchema = z.object({
   board: boardDocumentSchema,
-  generatedStructure: z.unknown().nullable(),
+  generatedStructure: z.unknown().nullable().optional(),
 });
 
 export const createBoardResponseSchema = boardDocumentSchema;
@@ -145,13 +147,17 @@ export const selectOptionSchema = z.object({
   // Optional WIP limit (max cards) when this option is a kanban column. Empty =
   // no limit. The column header shows `count/limit` and turns red on overflow.
   limit: z.number().int().positive().optional(),
+  // Marks the status option whose column means "erledigt": "Als erledigt markieren" moves
+  // a task here. Absent on every option = fall back to the legacy ids/names
+  // (getDoneStatusId); an explicit `false` opts that option out of the fallback.
+  isDone: z.boolean().optional(),
 });
 
 export const boardFieldSchema = z.object({
   id: z.string(),
   name: z.string(),
   type: fieldTypeSchema,
-  typeOptions: z.record(z.unknown()),
+  typeOptions: z.record(z.string(), z.unknown()),
   order: z.number(),
 });
 
@@ -165,7 +171,7 @@ export const cellValueSchema = z.union([
 
 export const boardRowSchema = z.object({
   id: z.string(),
-  cells: z.record(cellValueSchema),
+  cells: z.record(z.string(), cellValueSchema),
   createdBy: z.string(),
   createdAt: z.string(),
   icon: z.string().optional(),
@@ -175,6 +181,9 @@ export const boardRowSchema = z.object({
   // ISO timestamp set when the card is archived (soft-delete); absent = active.
   // Archived rows are filtered out of every view by default (useViewData).
   archivedAt: z.string().optional(),
+  // Status the card had before it was checked off, so unchecking returns it there.
+  // Cleared when the card leaves the done column.
+  statusBeforeDone: z.string().optional(),
 });
 
 export const viewLayoutSchema = z.enum(['kanban', 'table', 'list', 'calendar', 'gantt']);
@@ -182,7 +191,7 @@ export const viewLayoutSchema = z.enum(['kanban', 'table', 'list', 'calendar', '
 export const filterRuleSchema = z.object({
   fieldId: z.string(),
   operator: z.string(),
-  value: z.unknown(),
+  value: z.unknown().optional(),
 });
 
 export const sortRuleSchema = z.object({
@@ -246,10 +255,10 @@ export type AssignableMember = z.infer<typeof assignableMemberSchema>;
 // ── Board AI assistant ────────────────────────────────────────────────────────
 // Powers the in-board chat assistant (FAB on the boards page). The frontend
 // serializes the LIVE Yjs board state into `currentBoardSchema` and sends it as
-// chat-request context; when the user asks for a change, the chat backend emits
-// the `trigger_board_action` SSE event and the frontend calls POST
-// /api/boards/:id/ai to turn the request into a list of board operations, which
-// a client-side executor applies to the live board.
+// chat-request context; the agentic loop's `edit_document` tool plans board
+// operations server-side (boardAiService) and streams them as an
+// `editor_operations` SSE event, which a client-side executor applies to the
+// live board.
 
 /**
  * Compact projection of the live board sent to the chat/AI backend as context.
@@ -275,11 +284,13 @@ export const currentBoardSchema = z.object({
 export type CurrentBoard = z.infer<typeof currentBoardSchema>;
 
 /**
- * Payload of the `trigger_board_action` SSE event. The chat backend (ChatGraph,
- * intent=edit_current_board) forwards a board-edit instruction to the boards
- * assistant surface, which calls POST /api/boards/:id/ai and applies the result.
- * Mirrors triggerDocEditSchema. `.optional()` (not `.nullish()`): SSE payload
- * field simply omitted when empty, not a request body.
+ * @deprecated 2026-09-17 — no emitter since this PR (fix/dead-board-trigger-fallback).
+ * Board editing is tool-based (#1735): the loop's `edit_document` tool plans
+ * ops server-side and streams `editor_operations` directly. This was the
+ * payload of the `trigger_board_action` SSE event, which the ChatGraph
+ * controller last emitted to have the boards assistant surface call
+ * POST /api/boards/:id/ai. Kept (not deleted) because SSE payload shapes are
+ * F0-frozen wire types; nothing constructs this shape anymore.
  */
 export const triggerBoardActionSchema = z.object({
   targetBoardId: z.string(),

@@ -1,38 +1,45 @@
 /**
- * Per-user registry of external MCP servers (EXPERIMENTAL).
+ * Per-user registry of MCP servers (EXPERIMENTAL).
  *
  * Stores server records in the `mcp_servers` table; access tokens are encrypted
- * at rest with the shared credential helper (same scheme as Canva).
- * The chat `mcp`-intent tool-loop reads {@link getConnectionConfigs} to connect
- * to a user's enabled servers; the settings UI drives the CRUD methods.
+ * at rest with the shared credential helper.
+ * The chat tool-loop reads {@link getConnectionConfigs} to connect to the one
+ * server a turn addresses; the settings UI drives the CRUD methods.
  *
  * Auth: `none`, `bearer` and `oauth` are wired end-to-end; the interactive
  * OAuth (PKCE/DCR) flow lives in McpOAuthService, whose tokens this registry
  * lazy-refreshes in getConnectionConfigs.
  *
- * MANAGED CONNECTORS are unioned in on read. They are first-party servers
- * configured from env (`systemMcpServers.ts`) with no `mcp_servers` row: every
- * user gets them, enabled unless they opted out in `mcp_system_prefs`. They are
- * READ-ONLY here — no create, no delete, no URL/token edit — because there is no
- * per-user record to change, only a switch.
+ * KNOWN CONNECTORS (Bahn, Wetter, tagesschau, trivago, Gesetze, Rateo) are rows
+ * too since 11/2026, marked by `registry_key`. What makes them different stays
+ * out of the row: URL and token come from deploy env (`connectorAdapters.ts`),
+ * name and description from the code definition, and the only thing a person
+ * changes on such a row is `enabled` — or they disconnect it. The former
+ * synthetic id `system-<key>` is still accepted everywhere an id is
+ * ({@link McpServerRegistry.resolveServerId}); persisted pins, sticky thread
+ * scopes and mention tokens carry it. Remove the alias no earlier than
+ * 2027-05-10.
  */
 
 import { type McpServerSummary } from '@gruenerator/contracts';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
+import { type PgUpdateSetSource } from 'drizzle-orm/pg-core';
 
 import { mcp_servers, type McpServer } from '../../database/schema/mcpServers.js';
-import { mcp_system_prefs } from '../../database/schema/mcpSystemPrefs.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { createLogger } from '../../utils/logger.js';
 import { decryptCredential, encryptCredential } from '../../utils/validation/encryption.js';
 
-import { findSeedByUrl } from './McpRegistryService.js';
 import {
-  getManagedConnectorById,
+  asSystemMcpKey,
   getManagedConnectors,
+  MANAGED_ID_PREFIX,
   parseManagedConnectorId,
+  toSystemConnectionConfig,
   type ManagedConnector,
-} from './systemMcpServers.js';
+  type SystemMcpKey,
+} from './connectorAdapters.js';
+import { findSeedByUrl } from './McpRegistryService.js';
 import { type McpConnectionConfig, type McpToolDescriptor } from './UserMCPClient.js';
 
 const log = createLogger('mcp-server-registry');
@@ -82,8 +89,43 @@ export interface McpServerUpdateInput {
   oauthClientSecret?: string | null;
 }
 
+/**
+ * A patch that would change what a known connector connects to. Refused, not
+ * ignored: the row's trust (widgets, read-only auto-approval, the shared tool
+ * cache) belongs to the server behind the key, and a row pointed elsewhere
+ * would carry it to a server nobody vetted.
+ */
+export class RegistryConnectorPatchError extends Error {
+  constructor() {
+    super('A known connector can only be switched on or off.');
+    this.name = 'RegistryConnectorPatchError';
+  }
+}
+
+const LOCKED_ON_KNOWN_CONNECTOR = [
+  'name',
+  'url',
+  'authType',
+  'token',
+  'oauthClientId',
+  'oauthClientSecret',
+] as const satisfies readonly (keyof McpServerUpdateInput)[];
+
+const UUID_SHAPE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** The env-active definition behind a row's key; null for user rows and unset sources. */
+function knownConnector(key: string | null): ManagedConnector | null {
+  if (!key) return null;
+  return getManagedConnectors().find((c) => c.key === key) ?? null;
+}
+
+/**
+ * Row → settings record. A known connector's row shows the definition's name
+ * and description, and `url` stays EMPTY: the endpoint is deploy-env-only and
+ * must not reach any API response.
+ */
 function toSummary(row: McpServer): McpServerSummary {
-  return {
+  const base: McpServerSummary = {
     id: row.id,
     name: row.name,
     url: row.url,
@@ -94,124 +136,129 @@ function toSummary(row: McpServer): McpServerSummary {
     updatedAt: row.updated_at.toISOString(),
     description: findSeedByUrl(row.url)?.description ?? null,
     toolNames: row.tools_snapshot?.map((t) => t.name) ?? null,
+    toolsDrift: row.tools_drift
+      ? { changed: row.tools_drift.changed, added: row.tools_drift.added }
+      : null,
   };
-}
-
-/**
- * A managed connector as the settings UI sees it.
- *
- * `url` is deliberately EMPTY: the endpoint is deploy-env-only and must not
- * reach any API response (see systemMcpServers.ts). Everything the UI needs to
- * render a managed row — title, description, switch — comes from the definition,
- * and there is nothing behind the URL for the user to edit anyway.
- *
- * `createdAt`/`updatedAt` carry the opt-out row's timestamp when there is one;
- * a connector nobody ever toggled has no row and reports the epoch. They exist
- * only to satisfy the shared summary shape — no UI sorts managed rows by date.
- */
-function managedToSummary(connector: ManagedConnector, enabled: boolean, updatedAt: Date | null) {
-  const ts = (updatedAt ?? new Date(0)).toISOString();
+  const connector = knownConnector(row.registry_key);
+  if (!connector) return base;
   return {
-    id: connector.id,
+    ...base,
     name: connector.connector.title,
     url: '',
     authType: connector.authType,
     hasToken: !!connector.token,
-    enabled,
-    createdAt: ts,
-    updatedAt: ts,
     description: connector.connector.description,
     toolNames: connector.toolAllowlist,
-    managed: true as const,
-  } satisfies McpServerSummary;
-}
-
-/**
- * Managed connector → loop connection config. No decryption and no OAuth
- * refresh: the shared bearer comes straight from env. `managed: true` tells the
- * catalog there is no row behind this id (no snapshot write, no fingerprint
- * baseline, no rug-pull check).
- */
-function toManagedConfig(connector: ManagedConnector): McpConnectionConfig {
-  return {
-    id: connector.id,
-    name: connector.connector.title,
-    url: connector.url,
-    authType: connector.authType,
-    token: connector.token,
+    toolsDrift: null,
     managed: true,
+    category: connector.connector.category,
+    registryKey: connector.key,
   };
 }
 
-/** `system_key` → opt-out row, for one user. Absent key = default (enabled). */
-async function loadSystemPrefs(
-  userId: string
-): Promise<Map<string, { enabled: boolean; updatedAt: Date }>> {
-  const db = getDrizzleInstance();
-  const rows = await db.select().from(mcp_system_prefs).where(eq(mcp_system_prefs.user_id, userId));
-  return new Map(rows.map((r) => [r.system_key, { enabled: r.enabled, updatedAt: r.updated_at }]));
+/** A row the settings may show: user rows always, known ones only while their source is active. */
+function isListable(row: McpServer): boolean {
+  return row.registry_key == null || knownConnector(row.registry_key) != null;
 }
 
 export class McpServerRegistry {
   /**
-   * All of a user's servers for the settings UI — managed connectors first,
-   * then their own (enabled + disabled).
-   *
-   * A prefs-table outage must not blank the connector list: managed rows then
-   * render at their default (enabled), which is what they would do with no row
-   * anyway. Logged, not thrown.
+   * All of a user's servers for the settings UI (enabled + disabled). A known
+   * connector the person never connected is not here — it is a card in the
+   * directory (McpRegistryService), like any other service.
    */
   static async list(userId: string): Promise<McpServerSummary[]> {
     const db = getDrizzleInstance();
     const rows = await db.select().from(mcp_servers).where(eq(mcp_servers.user_id, userId));
-    const prefs = await loadSystemPrefs(userId).catch((err: unknown) => {
-      log.warn(`Failed to load managed-connector prefs; defaulting to enabled: ${err}`);
-      return new Map<string, { enabled: boolean; updatedAt: Date }>();
-    });
-    const managed = getManagedConnectors().map((c) => {
-      const pref = prefs.get(c.key);
-      return managedToSummary(c, pref?.enabled ?? true, pref?.updatedAt ?? null);
-    });
-    return [...managed, ...rows.map(toSummary)];
-  }
-
-  /** The managed connectors this user has switched off (`system_key` values). */
-  static async getDisabledManagedKeys(userId: string): Promise<Set<string>> {
-    const prefs = await loadSystemPrefs(userId);
-    return new Set([...prefs].filter(([, p]) => !p.enabled).map(([key]) => key));
+    return rows.filter(isListable).map(toSummary);
   }
 
   /**
-   * Switch a managed connector on/off for one user. Upsert on the composite key:
-   * switching back ON writes `true` rather than deleting the row, so the table
-   * records a decision instead of leaving "never touched" and "explicitly on"
-   * indistinguishable.
-   *
-   * Returns the refreshed summary, or null when the id is not a configured
-   * managed connector (unknown key, or its URL is unset in this deployment).
+   * The row id an id-shaped reference means for this person. A row id passes
+   * through unchanged; the former synthetic `system-<key>` resolves to the
+   * person's row with that key, or null when they have none (never connected,
+   * or disconnected). Every route and the chat scope go through this, so an old
+   * pin or sticky scope keeps working.
    */
-  static async setManagedEnabled(
-    userId: string,
-    id: string,
-    enabled: boolean
-  ): Promise<McpServerSummary | null> {
-    const connector = getManagedConnectorById(id);
-    if (!connector) return null;
+  static async resolveServerId(userId: string, ref: string): Promise<string | null> {
+    // Anything that is neither a known alias nor a row id resolves to nothing —
+    // a retired `system-<key>` or a garbled pin must answer "not found", not
+    // reach the uuid cast as a 500.
+    if (!ref.startsWith(MANAGED_ID_PREFIX)) return UUID_SHAPE.test(ref) ? ref : null;
+    const key = parseManagedConnectorId(ref);
+    if (!key) return null;
     const db = getDrizzleInstance();
-    const updatedAt = new Date();
-    await db
-      .insert(mcp_system_prefs)
-      .values({ user_id: userId, system_key: connector.key, enabled, updated_at: updatedAt })
-      .onConflictDoUpdate({
-        target: [mcp_system_prefs.user_id, mcp_system_prefs.system_key],
-        set: { enabled, updated_at: updatedAt },
-      });
-    return managedToSummary(connector, enabled, updatedAt);
+    const rows = await db
+      .select({ id: mcp_servers.id, registry_key: mcp_servers.registry_key })
+      .from(mcp_servers)
+      .where(and(eq(mcp_servers.user_id, userId), eq(mcp_servers.registry_key, key)));
+    return rows.find((r) => r.registry_key === key)?.id ?? null;
   }
 
-  /** True when the id addresses a managed connector rather than a user row. */
-  static isManagedId(id: string): boolean {
-    return parseManagedConnectorId(id) !== null;
+  /**
+   * True when `ref` is a row id that exists and belongs to someone else. A
+   * missing row, a legacy `system-<key>` alias (always the caller's own) and a
+   * garbled id are not foreign. Used for the thread-sticky scope in team chats.
+   */
+  static async isForeignServer(userId: string, ref: string): Promise<boolean> {
+    if (!UUID_SHAPE.test(ref)) return false;
+    const db = getDrizzleInstance();
+    const [row] = await db
+      .select({ user_id: mcp_servers.user_id })
+      .from(mcp_servers)
+      .where(eq(mcp_servers.id, ref));
+    return row != null && row.user_id !== userId;
+  }
+
+  /** The known-connector key of one of the person's rows; null for own servers and unknown ids. */
+  static async getRegistryKey(userId: string, id: string): Promise<SystemMcpKey | null> {
+    const db = getDrizzleInstance();
+    const [row] = await db
+      .select({ registry_key: mcp_servers.registry_key })
+      .from(mcp_servers)
+      .where(and(eq(mcp_servers.user_id, userId), eq(mcp_servers.id, id)));
+    return row?.registry_key ? asSystemMcpKey(row.registry_key) : null;
+  }
+
+  /**
+   * "Verbinden" on a known connector's directory card: the person's row for
+   * that key, created on first connect and switched on otherwise. Idempotent
+   * through the partial unique index on (user_id, registry_key).
+   *
+   * Null when the key is unknown or its source is not configured here.
+   */
+  static async connectRegistryConnector(
+    userId: string,
+    key: SystemMcpKey
+  ): Promise<McpServerSummary | null> {
+    const connector = knownConnector(key);
+    if (!connector) return null;
+    const db = getDrizzleInstance();
+    const rows = await db
+      .insert(mcp_servers)
+      .values({
+        user_id: userId,
+        // Display name comes from the definition (toSummary). The column is
+        // NOT NULL and UNIQUE per user, so it carries a name nobody types for
+        // a server of their own — the bare key ("news") would collide.
+        name: `registry:${key}`,
+        url: '',
+        auth_type: 'none',
+        registry_key: key,
+        enabled: true,
+      })
+      .onConflictDoUpdate({
+        target: [mcp_servers.user_id, mcp_servers.registry_key],
+        targetWhere: isNotNull(mcp_servers.registry_key),
+        set: { enabled: true, updated_at: new Date() },
+      })
+      .returning();
+    const row = rows[0];
+    classifierCache.delete(userId);
+    if (!row) return null;
+    log.info('Known connector connected', { userId, key });
+    return toSummary(row);
   }
 
   /** Count of enabled servers — used to gate the `mcp` intent per user. */
@@ -225,38 +272,45 @@ export class McpServerRegistry {
   }
 
   /**
-   * Decrypted connection configs for the tool-loop. Skips disabled servers.
-   * Pass `serverId` to scope to a single server (a `@notion`/`@brevo` mention or
-   * a classifier hint) — this also limits the OAuth lazy-refresh to that server.
+   * Decrypted connection config of ONE server — the one a turn or the settings
+   * test addressed (`@notion`, a named server, the thread's sticky server).
+   * Empty when it is gone or disabled.
    *
-   * Managed connectors are unioned in (unless opted out) and short-circuit a
-   * scoped call: a `system-<key>` scope can never match an `mcp_servers` row, and
-   * the id is not a UUID — running the row query on it would raise a column-cast
-   * error rather than return nothing.
+   * Always scoped: nothing mounts every connected server at once. The
+   * unscoped fan-out mounted the managed connectors next to every mentioned
+   * server, and they shared one tool cap — the mentioned server lost its tools
+   * to whichever connected fastest.
+   *
+   * A known connector's config is built from env, never from the row: the row
+   * says only THAT the person connected it. With the source unset in this
+   * deployment (the kill switch) it yields nothing.
    */
-  static async getConnectionConfigs(
-    userId: string,
-    opts?: { serverId?: string }
-  ): Promise<McpConnectionConfig[]> {
-    const managedScope = opts?.serverId ? parseManagedConnectorId(opts.serverId) : null;
-    if (opts?.serverId && managedScope) {
-      const connector = getManagedConnectorById(opts.serverId);
-      if (!connector) return [];
-      const disabled = await this.getDisabledManagedKeys(userId).catch(() => new Set<string>());
-      return disabled.has(connector.key) ? [] : [toManagedConfig(connector)];
-    }
+  static async getConnectionConfigs(userId: string, ref: string): Promise<McpConnectionConfig[]> {
+    const serverId = await this.resolveServerId(userId, ref);
+    if (!serverId) return [];
 
     const db = getDrizzleInstance();
-    const where = opts?.serverId
-      ? and(
+    const rows = await db
+      .select()
+      .from(mcp_servers)
+      .where(
+        and(
           eq(mcp_servers.user_id, userId),
           eq(mcp_servers.enabled, true),
-          eq(mcp_servers.id, opts.serverId)
+          eq(mcp_servers.id, serverId)
         )
-      : and(eq(mcp_servers.user_id, userId), eq(mcp_servers.enabled, true));
-    const rows = await db.select().from(mcp_servers).where(where);
-    const userConfigs: McpConnectionConfig[] = await Promise.all(
-      rows.map(async (row) => {
+      );
+    const configs = await Promise.all(
+      rows.map(async (row): Promise<McpConnectionConfig | null> => {
+        if (row.registry_key != null) {
+          const connector = knownConnector(row.registry_key);
+          if (!connector) return null;
+          return {
+            ...toSystemConnectionConfig(connector),
+            id: row.id,
+            name: connector.connector.title,
+          };
+        }
         let token: string | null = null;
         if (row.auth_type === 'oauth') {
           // Lazy-refresh a valid access token (McpOAuthService owns the crypto +
@@ -280,25 +334,12 @@ export class McpServerRegistry {
           authType: row.auth_type,
           token,
           approvedFingerprints: row.tool_fingerprints,
+          curated: findSeedByUrl(row.url) != null,
         };
       })
     );
 
-    // Managed connectors ride along on an UNSCOPED load: every user has them,
-    // minus their opt-outs. A prefs failure must not silently mount a connector
-    // somebody switched off, so it drops all of them instead of defaulting to on
-    // — the opposite of `list()`, where the safe direction is showing the row.
-    const disabled = await this.getDisabledManagedKeys(userId).catch((err: unknown) => {
-      log.warn(`Managed-connector prefs unavailable; skipping managed mounts: ${err}`);
-      return null;
-    });
-    const managed = disabled
-      ? getManagedConnectors()
-          .filter((c) => !disabled.has(c.key))
-          .map(toManagedConfig)
-      : [];
-
-    return [...userConfigs, ...managed];
+    return configs.filter((c): c is McpConnectionConfig => c != null);
   }
 
   /**
@@ -328,6 +369,72 @@ export class McpServerRegistry {
         error: err instanceof Error ? err.message : String(err),
       });
     }
+  }
+
+  /**
+   * Record tool-definition drift the catalog found, so the settings can show
+   * it and offer the approval (best-effort — never throws).
+   */
+  static async saveToolsDrift(
+    userId: string,
+    serverId: string,
+    drift: { changed: string[]; added: string[]; fingerprints: Record<string, string> }
+  ): Promise<void> {
+    try {
+      const db = getDrizzleInstance();
+      await db
+        .update(mcp_servers)
+        .set({ tools_drift: { ...drift, detectedAt: new Date().toISOString() } })
+        .where(and(eq(mcp_servers.user_id, userId), eq(mcp_servers.id, serverId)));
+    } catch (err) {
+      log.warn('Failed to persist MCP tool drift', {
+        serverId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+    }
+  }
+
+  /** Pending drift of one of the user's own servers, with the server's name. */
+  static async getPendingDrift(
+    userId: string,
+    id: string
+  ): Promise<{ name: string; drift: NonNullable<McpServer['tools_drift']> | null } | undefined> {
+    const db = getDrizzleInstance();
+    const [row] = await db
+      .select({ name: mcp_servers.name, tools_drift: mcp_servers.tools_drift })
+      .from(mcp_servers)
+      .where(and(eq(mcp_servers.user_id, userId), eq(mcp_servers.id, id)));
+    return row ? { name: row.name, drift: row.tools_drift } : undefined;
+  }
+
+  /**
+   * The user approved the server's current tool definitions. Clearing the
+   * baseline lets the next catalog load record it from the live tool set —
+   * the same path a fresh connection takes, so the digests are computed from
+   * exactly the ToolSet the catalog builds.
+   */
+  static async approveTools(
+    userId: string,
+    id: string
+  ): Promise<{ server: McpServerSummary; changed: string[] } | undefined> {
+    const db = getDrizzleInstance();
+    const where = and(eq(mcp_servers.user_id, userId), eq(mcp_servers.id, id));
+    // The pending `changed` list is returned so the caller can revoke the
+    // standing approvals of exactly those tools: an "always allow" was given
+    // for a description that no longer exists.
+    const [before] = await db
+      .select({ tools_drift: mcp_servers.tools_drift })
+      .from(mcp_servers)
+      .where(where);
+    const rows = await db
+      .update(mcp_servers)
+      .set({ tool_fingerprints: null, tools_approved_at: null, tools_drift: null })
+      .where(where)
+      .returning();
+    const row = rows[0];
+    return row
+      ? { server: toSummary(row), changed: before?.tools_drift?.changed ?? [] }
+      : undefined;
   }
 
   /**
@@ -365,17 +472,14 @@ export class McpServerRegistry {
    * conservative prose routing. Short-TTL cached per user to stay off the DB hot
    * path (the classifier runs on every message).
    *
-   * MANAGED CONNECTORS ARE DELIBERATELY ABSENT (this reads `mcp_servers` only).
-   * Prose routing fires on a server NAME plus an action verb, and these names
-   * are ordinary German words: "Gesetze", "Wetter", "Deutsche Bahn". Letting
-   * them in would route "erkläre mir die Gesetze zur Bahnreform" into a tool
-   * loop scoped to a law server.
-   *
-   * They get selected automatically — just not here. `managedSourceTrigger`
-   * does it on vocabulary, with word boundaries that exclude exactly those
-   * compounds, and it mounts tools instead of scoping the whole turn to one
-   * server. Two mechanisms with different failure modes: this one commits the
-   * turn to a service, that one only offers the tools.
+   * KNOWN CONNECTORS ARE DELIBERATELY ABSENT (rows with `registry_key`): they
+   * mount only on an @mention, when pinned or via the sticky thread scope. Prose routing fires on a
+   * server NAME plus an action verb, and their names are ordinary German words —
+   * "Erstelle einen Post: Das Wetter spielt verrückt" would scope a writing
+   * order to the weather API, "Such Gesetze zur Kindergrundsicherung" a policy
+   * question to the federal-law server, and an Austrian user naming "Gesetze"
+   * would get German law. A user's own servers keep it: "Tally", "Brevo" and
+   * "Typeform" name nothing else.
    */
   static async getClassifierContext(userId: string): Promise<McpClassifierServer[]> {
     const cached = classifierCache.get(userId);
@@ -387,10 +491,14 @@ export class McpServerRegistry {
         name: mcp_servers.name,
         url: mcp_servers.url,
         tools_snapshot: mcp_servers.tools_snapshot,
+        registry_key: mcp_servers.registry_key,
       })
       .from(mcp_servers)
       .where(and(eq(mcp_servers.user_id, userId), eq(mcp_servers.enabled, true)));
-    const data: McpClassifierServer[] = rows.map((row) => ({
+    // Known connectors never enter name matching, whatever the SQL returns —
+    // filtered here so the guard is visible next to the reason above.
+    const own = rows.filter((row) => row.registry_key == null);
+    const data: McpClassifierServer[] = own.map((row) => ({
       id: row.id,
       name: row.name,
       description: findSeedByUrl(row.url)?.description ?? null,
@@ -432,9 +540,25 @@ export class McpServerRegistry {
     patch: McpServerUpdateInput
   ): Promise<McpServerSummary | undefined> {
     const db = getDrizzleInstance();
-    const values: Partial<typeof mcp_servers.$inferInsert> = { updated_at: new Date() };
+    if (LOCKED_ON_KNOWN_CONNECTOR.some((field) => patch[field] !== undefined)) {
+      const [target] = await db
+        .select({ registry_key: mcp_servers.registry_key })
+        .from(mcp_servers)
+        .where(and(eq(mcp_servers.user_id, userId), eq(mcp_servers.id, id)));
+      if (target?.registry_key != null) throw new RegistryConnectorPatchError();
+    }
+    const values: PgUpdateSetSource<typeof mcp_servers> = { updated_at: new Date() };
     if (patch.name !== undefined) values.name = patch.name;
-    if (patch.url !== undefined) values.url = patch.url;
+    if (patch.url !== undefined) {
+      values.url = patch.url;
+      // Another URL is another server: its tools were never approved here, and
+      // keeping the old baseline would block it on the first load. Compared in
+      // SQL so re-saving the form with the same URL approves nothing.
+      const sameUrl = sql`${mcp_servers.url} = ${patch.url}`;
+      values.tool_fingerprints = sql`CASE WHEN ${sameUrl} THEN ${mcp_servers.tool_fingerprints} END`;
+      values.tools_approved_at = sql`CASE WHEN ${sameUrl} THEN ${mcp_servers.tools_approved_at} END`;
+      values.tools_drift = sql`CASE WHEN ${sameUrl} THEN ${mcp_servers.tools_drift} END`;
+    }
     if (patch.authType !== undefined) values.auth_type = patch.authType;
     if (patch.enabled !== undefined) values.enabled = patch.enabled;
     if (patch.token !== undefined) {

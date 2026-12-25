@@ -2,37 +2,29 @@ import { useEffect } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { useSettingsDialogStore, type SettingsTab } from './settingsDialogStore';
+import { TAB_ALIASES } from './settingsTabAliases';
+import { SETTINGS_TABS } from './settingsTabs';
 
-// Legacy /profile/* tab names and the canonical /settings/:tab values both
-// resolve here; unknown tabs fall back to Allgemein. Namen, die es mal gab,
-// bleiben als Alias stehen — geteilte Links sollen nicht ins Leere laufen.
-const TAB_MAP: Record<string, SettingsTab> = {
-  // Führt ins Leere, sobald die Einrichtung erledigt ist — der Dialog fällt dann
-  // auf Allgemein zurück, wo die Zeile steht, die sie zurückholt.
-  onboarding: 'onboarding',
-  allgemein: 'allgemein',
-  profil: 'allgemein',
-  konto: 'allgemein',
-  hintergrund: 'hintergrund',
-  friends: 'friends',
-  personalisierung: 'personalisierung',
-  briefe: 'briefe',
-  briefkoepfe: 'briefe',
-  'texte-anlernen': 'texte-anlernen',
-  erinnerungen: 'erinnerungen',
-  benachrichtigungen: 'benachrichtigungen',
-  verbindungen: 'wolke',
-  wolke: 'wolke',
-  konnektoren: 'konnektoren',
-  mcp: 'konnektoren',
-  nutzung: 'nutzung',
-  support: 'support',
+/**
+ * `/settings/:tab` → Bereich. Unbekannte Namen fallen auf Allgemein zurück.
+ *
+ * `onboarding` steht darin, obwohl es aus der Seitenleiste verschwindet, sobald
+ * die Einrichtung erledigt ist — der Dialog fällt dann selbst auf Allgemein
+ * zurück, wo die Zeile steht, die sie zurückholt.
+ */
+export const SETTINGS_TAB_MAP: Record<string, SettingsTab> = {
+  ...Object.fromEntries(SETTINGS_TABS.map((tab) => [tab, tab])),
+  ...TAB_ALIASES,
 };
 
 // Old profile sub-pages that were never settings — keep their redirects alive.
+// `websites` war bis 21.12.2026 ein eigener Bereich; Websites verbindest du
+// seit dem direkt im Notebook, deshalb führt der alte Pfad dorthin.
 const PAGE_REDIRECTS: Record<string, string> = {
   gruppen: '/projekte',
-  grueneratoren: '/agentura',
+  grueneratoren: '/grueneratoren',
+  'texte-anlernen': '/grueneratoren',
+  websites: '/notebooks',
 };
 
 const SettingsRedirect = () => {
@@ -43,14 +35,14 @@ const SettingsRedirect = () => {
     const pageRedirect = tab ? PAGE_REDIRECTS[tab] : null;
     if (!pageRedirect) {
       // Ohne Bereich im Pfad wird auch keiner benannt: Der Store steht bei einem
-      // frisch geladenen Link ohnehin auf Allgemein — das Konto steht dort, und
-      // der eigene Konto-Reiter existiert nicht mehr —, aber eine offene
+      // frisch geladenen Link ohnehin auf Allgemein — das Konto hat seinen
+      // eigenen Reiter, der Standard bleibt Allgemein —, aber eine offene
       // Einrichtung geht vor. Ein Pfad MIT Bereich meint genau den.
       useSettingsDialogStore
         .getState()
-        .openSettings(tab ? (TAB_MAP[tab] ?? 'allgemein') : undefined);
+        .openSettings(tab ? (SETTINGS_TAB_MAP[tab] ?? 'allgemein') : undefined);
     }
-    void navigate(pageRedirect ?? '/workplace', { replace: true });
+    void navigate(pageRedirect ?? '/start', { replace: true });
   }, [tab, navigate]);
 
   return null;

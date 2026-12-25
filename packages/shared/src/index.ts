@@ -19,9 +19,6 @@ export * from './hooks/index.js';
 // Utils
 export * from './utils/index.js';
 
-// Generators
-export * from './generators/index.js';
-
 // Search
 export * from './search/index.js';
 
@@ -36,9 +33,6 @@ export * from './projects/index.js';
 
 // Avatar
 export * from './avatar/index.js';
-
-// Sharepic
-export * from './sharepic/index.js';
 
 // Image Studio
 export * from './image-studio/index.js';

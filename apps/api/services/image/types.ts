@@ -22,6 +22,8 @@ export interface ImageCatalog {
 export interface ImageSelectionOptions {
   sharepicType?: string | undefined;
   maxCandidates?: number | undefined;
+  excludeFilenames?: readonly string[] | undefined;
+  excludeTags?: readonly string[] | undefined;
 }
 
 export interface ImageSelectionResult {
@@ -42,111 +44,6 @@ export interface ImageSelectionServiceStats {
   serviceName: string;
   method: string;
   initialized: boolean;
-}
-
-// ============================================================================
-// TemporaryImageStorage Types
-// ============================================================================
-
-export interface ImageAttachment {
-  type: string;
-  data: string;
-  name?: string | undefined;
-  size?: number | undefined;
-  source?: string | undefined;
-}
-
-/**
- * Structural interface for the temporary image manager stored in app.locals.
- * Implemented by TemporaryImageStorage.
- */
-export interface SharepicImageManager {
-  storeForRequest(
-    requestId: string,
-    userId: string,
-    imageAttachment: ImageAttachment
-  ): Promise<string>;
-  retrieveAndConsume(requestId: string): Promise<ImageAttachment | null>;
-  hasImageForRequest(requestId: string): Promise<boolean>;
-  deleteImageForRequest(requestId: string): Promise<boolean>;
-}
-
-export interface ImageStorageSession {
-  userId: string;
-  timestamp: number;
-  key: string;
-  imageName: string;
-}
-
-export interface ImageStorageStats {
-  totalActiveSessions: number;
-  oldestSession: number | null;
-  sessionsOlderThan1Min: number;
-  sessionsOlderThan2Min: number;
-}
-
-// ============================================================================
-// ImagineCanvasRenderer Types
-// ============================================================================
-
-export interface VariantConfig {
-  name: string;
-  textArea: {
-    y: number;
-    height: number;
-  };
-  defaultTextColor: string;
-}
-
-export type ImagineVariant =
-  | 'light-top'
-  | 'green-bottom'
-  | 'realistic-top'
-  | 'realistic-bottom'
-  | 'pixel-top'
-  | 'pixel-bottom'
-  | 'editorial';
-
-export interface ImagineComposeOptions {
-  title: string;
-  titleColor?: string | undefined;
-  variant?: ImagineVariant | undefined;
-  outputWidth?: number | undefined;
-  outputHeight?: number | undefined;
-}
-
-export interface BrandColors {
-  TANNE: string;
-  SAND: string;
-  WHITE: string;
-  KLEE: string;
-}
-
-export interface GradientConfig {
-  direction: 'top' | 'bottom' | 'center';
-  startY?: number | undefined;
-  endY?: number | undefined;
-  centerY?: number | undefined;
-  spread?: number | undefined;
-  opacity: number;
-}
-
-export interface BarConfig {
-  y: number;
-  height: number;
-  color: string;
-}
-
-export interface TemplateConfig {
-  imageArea?: {
-    y: number;
-    height: number;
-  };
-  textArea: {
-    y: number;
-    height: number;
-  };
-  defaultTextColor: string;
 }
 
 // ============================================================================
@@ -171,6 +68,8 @@ export interface UnsplashAttribution {
   photoUrl: string;
   license: string;
   downloadLocation?: string | undefined;
+  /** Without the `@`; only live API results carry it. */
+  instagramUsername?: string;
 }
 
 export interface ImageWithAttribution {

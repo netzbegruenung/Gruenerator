@@ -128,6 +128,8 @@ export const boardsContract = c.router(
         500: boardErrorResponseSchema,
       },
       summary: 'Generate a board from a description',
+      // The description can be the transcript of a whole meeting: past the 60s default.
+      metadata: { serverTask: true },
     },
 
     /**
@@ -141,6 +143,7 @@ export const boardsContract = c.router(
       responses: {
         201: createBoardResponseSchema,
         401: boardErrorResponseSchema,
+        403: boardErrorResponseSchema,
         500: boardErrorResponseSchema,
       },
       summary: 'Create a new board',

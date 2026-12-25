@@ -46,23 +46,47 @@
       "import": "./dist/icons/index.js",
       "default": "./dist/icons/index.js"
     },
+    "./monitor": {
+      "development": "./src/monitor/index.ts",
+      "types": "./src/monitor/index.ts",
+      "import": "./dist/monitor/index.js",
+      "default": "./dist/monitor/index.js"
+    },
+    "./boards/whiteboardDoc": {
+      "development": "./src/boards/whiteboardDoc.ts",
+      "types": "./src/boards/whiteboardDoc.ts",
+      "import": "./dist/boards/whiteboardDoc.js",
+      "default": "./dist/boards/whiteboardDoc.js"
+    },
     "./utils": {
       "development": "./src/utils/index.ts",
       "types": "./src/utils/index.ts",
       "import": "./dist/utils/index.js",
       "default": "./dist/utils/index.js"
     },
+    "./utils/fileToBase64": {
+      "development": "./src/utils/fileToBase64.ts",
+      "types": "./src/utils/fileToBase64.ts",
+      "import": "./dist/utils/fileToBase64.js",
+      "default": "./dist/utils/fileToBase64.js"
+    },
+    "./utils/leaveWarning": {
+      "development": "./src/utils/leaveWarning.ts",
+      "types": "./src/utils/leaveWarning.ts",
+      "import": "./dist/utils/leaveWarning.js",
+      "default": "./dist/utils/leaveWarning.js"
+    },
+    "./platform": {
+      "development": "./src/platform/index.ts",
+      "types": "./src/platform/index.ts",
+      "import": "./dist/platform/index.js",
+      "default": "./dist/platform/index.js"
+    },
     "./docs": {
       "development": "./src/docs/index.ts",
       "types": "./src/docs/index.ts",
       "import": "./dist/docs/index.js",
       "default": "./dist/docs/index.js"
-    },
-    "./generators": {
-      "development": "./src/generators/index.ts",
-      "types": "./src/generators/index.ts",
-      "import": "./dist/generators/index.js",
-      "default": "./dist/generators/index.js"
     },
     "./search": {
       "development": "./src/search/index.ts",
@@ -94,6 +118,12 @@
       "import": "./dist/auth/index.js",
       "default": "./dist/auth/index.js"
     },
+    "./auth/loginProviders": {
+      "development": "./src/auth/loginProviders.ts",
+      "types": "./src/auth/loginProviders.ts",
+      "import": "./dist/auth/loginProviders.js",
+      "default": "./dist/auth/loginProviders.js"
+    },
     "./avatar": {
       "development": "./src/avatar/index.ts",
       "types": "./src/avatar/index.ts",
@@ -112,17 +142,53 @@
       "import": "./dist/settings/index.js",
       "default": "./dist/settings/index.js"
     },
-    "./sharepic": {
-      "development": "./src/sharepic/index.ts",
-      "types": "./src/sharepic/index.ts",
-      "import": "./dist/sharepic/index.js",
-      "default": "./dist/sharepic/index.js"
+    "./canvas-editor": {
+      "development": "./src/canvas-editor/index.ts",
+      "types": "./src/canvas-editor/index.ts",
+      "import": "./dist/canvas-editor/index.js",
+      "default": "./dist/canvas-editor/index.js"
+    },
+    "./share": {
+      "development": "./src/share/index.ts",
+      "types": "./src/share/index.ts",
+      "import": "./dist/share/index.js",
+      "default": "./dist/share/index.js"
     },
     "./image-studio": {
       "development": "./src/image-studio/index.ts",
       "types": "./src/image-studio/index.ts",
       "import": "./dist/image-studio/index.js",
       "default": "./dist/image-studio/index.js"
+    },
+    "./stickers": {
+      "development": "./src/stickers/index.ts",
+      "types": "./src/stickers/index.ts",
+      "import": "./dist/stickers/index.js",
+      "default": "./dist/stickers/index.js"
+    },
+    "./links": {
+      "development": "./src/links.ts",
+      "types": "./src/links.ts",
+      "import": "./dist/links.js",
+      "default": "./dist/links.js"
+    },
+    "./translation": {
+      "development": "./src/translation/index.ts",
+      "types": "./src/translation/index.ts",
+      "import": "./dist/translation/index.js",
+      "default": "./dist/translation/index.js"
+    },
+    "./profilbild": {
+      "development": "./src/profilbild/index.ts",
+      "types": "./src/profilbild/index.ts",
+      "import": "./dist/profilbild/index.js",
+      "default": "./dist/profilbild/index.js"
+    },
+    "./profilbild/saved": {
+      "development": "./src/profilbild/saved.ts",
+      "types": "./src/profilbild/saved.ts",
+      "import": "./dist/profilbild/saved.js",
+      "default": "./dist/profilbild/saved.js"
     },
     "./subtitle-editor": {
       "development": "./src/subtitle-editor/index.ts",
@@ -136,6 +202,12 @@
       "import": "./dist/media-library/index.js",
       "default": "./dist/media-library/index.js"
     },
+    "./media-library/ui": {
+      "development": "./src/media-library/ui/index.ts",
+      "types": "./src/media-library/ui/index.ts",
+      "import": "./dist/media-library/ui/index.js",
+      "default": "./dist/media-library/ui/index.js"
+    },
     "./media-library/constants": {
       "development": "./src/media-library/constants.ts",
       "types": "./src/media-library/constants.ts",
@@ -148,11 +220,29 @@
       "import": "./dist/media-library/contentOrigin.js",
       "default": "./dist/media-library/contentOrigin.js"
     },
+    "./media-library/shareUrl": {
+      "development": "./src/media-library/shareUrl.ts",
+      "types": "./src/media-library/shareUrl.ts",
+      "import": "./dist/media-library/shareUrl.js",
+      "default": "./dist/media-library/shareUrl.js"
+    },
     "./components/EditorTopBar": {
       "development": "./src/components/EditorTopBar/index.ts",
       "types": "./src/components/EditorTopBar/index.ts",
       "import": "./dist/components/EditorTopBar/index.js",
       "default": "./dist/components/EditorTopBar/index.js"
+    },
+    "./components/EditorChrome": {
+      "development": "./src/components/EditorChrome/index.ts",
+      "types": "./src/components/EditorChrome/index.ts",
+      "import": "./dist/components/EditorChrome/index.js",
+      "default": "./dist/components/EditorChrome/index.js"
+    },
+    "./components/EditorChrome": {
+      "development": "./src/components/EditorChrome/index.ts",
+      "types": "./src/components/EditorChrome/index.ts",
+      "import": "./dist/components/EditorChrome/index.js",
+      "default": "./dist/components/EditorChrome/index.js"
     },
     "./components/EditableTitle": {
       "development": "./src/components/EditableTitle/index.ts",
@@ -165,6 +255,60 @@
       "types": "./src/groups/index.ts",
       "import": "./dist/groups/index.js",
       "default": "./dist/groups/index.js"
+    },
+    "./studio-assets": {
+      "development": "./src/studio-assets/index.ts",
+      "types": "./src/studio-assets/index.ts",
+      "import": "./dist/studio-assets/index.js",
+      "default": "./dist/studio-assets/index.js"
+    },
+    "./studio": {
+      "development": "./src/studio/index.ts",
+      "types": "./src/studio/index.ts",
+      "import": "./dist/studio/index.js",
+      "default": "./dist/studio/index.js"
+    },
+    "./marketplace": {
+      "development": "./src/marketplace/index.ts",
+      "types": "./src/marketplace/index.ts",
+      "import": "./dist/marketplace/index.js",
+      "default": "./dist/marketplace/index.js"
+    },
+    "./marketplace/collection-aliases": {
+      "development": "./src/marketplace/collectionAliases.ts",
+      "types": "./src/marketplace/collectionAliases.ts",
+      "import": "./dist/marketplace/collectionAliases.js",
+      "default": "./dist/marketplace/collectionAliases.js"
+    },
+    "./marketplace/frontpage": {
+      "development": "./src/marketplace/frontpage.ts",
+      "types": "./src/marketplace/frontpage.ts",
+      "import": "./dist/marketplace/frontpage.js",
+      "default": "./dist/marketplace/frontpage.js"
+    },
+    "./reactions": {
+      "development": "./src/reactions/index.ts",
+      "types": "./src/reactions/index.ts",
+      "import": "./dist/reactions/index.js",
+      "default": "./dist/reactions/index.js"
+    },
+    "./comments": {
+      "development": "./src/comments/index.ts",
+      "types": "./src/comments/index.ts",
+      "import": "./dist/comments/index.js",
+      "default": "./dist/comments/index.js"
+    },
+    "./grueneratoren": {
+      "development": "./src/grueneratoren/index.ts",
+      "types": "./src/grueneratoren/index.ts",
+      "import": "./dist/grueneratoren/index.js",
+      "default": "./dist/grueneratoren/index.js"
+    },
+    "./parteitage": {
+      "development": "./src/parteitage/index.ts",
+      "types": "./src/parteitage/index.ts",
+      "import": "./dist/parteitage/index.js",
+      "default": "./dist/parteitage/index.js"
     },
     "./agents": {
       "development": "./src/agents/index.ts",
@@ -202,6 +346,12 @@
       "import": "./dist/chat/index.js",
       "default": "./dist/chat/index.js"
     },
+    "./python": {
+      "development": "./src/python/index.ts",
+      "types": "./src/python/index.ts",
+      "import": "./dist/python/index.js",
+      "default": "./dist/python/index.js"
+    },
     "./models": {
       "development": "./src/models/index.ts",
       "types": "./src/models/index.ts",
@@ -229,31 +379,46 @@
     "test": "cross-env NODE_OPTIONS=--conditions=development npx vitest run"
   },
   "dependencies": {
+    "@ggraphic/core": "0.1.0-alpha.9",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/core": "workspace:*",
     "@gruenerator/query": "workspace:*",
     "@ts-rest/core": "^3.52.1",
-    "axios": "^1.18.1",
+    "axios": "^1.22.0",
     "clsx": "^2.1.1",
-    "nanoid": "^6.0.0",
+    "d3-geo": "^3.1.2",
+    "d3-scale": "^4.0.3",
+    "nanoid": "^6.0.2",
     "react-icons": "^5.7.0",
-    "tailwind-merge": "^3.6.0",
-    "yjs": "^13.6.31",
-    "zustand": "^5.0.14"
+    "tailwind-merge": "^3.7.3",
+    "yjs": "^13.6.33",
+    "zod": "^4.6.6",
+    "zustand": "5.1.0"
   },
   "devDependencies": {
     "@gruenerator/eslint-config": "workspace:*",
-    "@tanstack/react-query": "^5.101.4",
-    "@types/react": "19.2.17",
-    "chokidar": "^5.0.0",
+    "@gruenerator/ui": "workspace:*",
+    "@tanstack/react-query": "^5.108.9",
+    "@types/d3-geo": "^3.1.1",
+    "@types/d3-scale": "^4.0.9",
+    "@types/geojson": "^7946.0.16",
+    "@types/react": "19.3.0",
+    "chokidar": "^6.0.1",
     "cross-env": "^10.1.0",
     "eslint": "^9.39.5",
     "gray-matter": "^4.0.3",
-    "tsx": "^4.23.1",
-    "typescript": "^6.0.3"
+    "tsx": "^4.23.16",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
-    "@tanstack/react-query": "^5.0.0",
+    "@gruenerator/ui": "workspace:*",
+    "@tanstack/react-query": "^5.104.1",
     "react": "^19.0.0"
+  },
+  "peerDependenciesMeta": {
+    "@gruenerator/ui": {
+      "optional": true
+    }
   }
 }

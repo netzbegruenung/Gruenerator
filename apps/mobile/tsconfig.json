@@ -1,5 +1,5 @@
 {
-  "extends": "expo/tsconfig.base",
+  "extends": "expo/tsconfig.base.json",
   "compilerOptions": {
     "strict": true,
     "noUncheckedIndexedAccess": false,
@@ -12,7 +12,13 @@
 
     "paths": {
       "@gruenerator/shared": ["../../packages/shared/src/index.ts"],
-      "@gruenerator/shared/*": ["../../packages/shared/src/*"]
+      "@gruenerator/shared/*": ["../../packages/shared/src/*"],
+      // Einzel-Imports der Agent-Symbole (AgentGlyph): Metro nimmt den
+      // Quelltext-Export, tsc die veröffentlichten Typen — der Quelltext
+      // selbst typcheckt gegen unser react-native-svg nicht.
+      "phosphor-react-native/src/icons/*": [
+        "../../node_modules/phosphor-react-native/lib/typescript/icons/*"
+      ]
     }
   },
   "include": [
@@ -33,11 +39,15 @@
     "types/**/*.ts",
     "types/**/*.d.ts",
     "config/**/*.ts",
+    "scripts/**/*.ts",
     "test/**/*.ts",
+    "test/**/*.tsx",
     ".expo/types/**/*.ts",
     "expo-env.d.ts",
     "eslint.config.js",
-    "vitest.config.ts"
+    "jest.config.js",
+    "vitest.config.ts",
+    "index.ts"
   ],
   "exclude": ["**/node_modules/**"]
 }

@@ -7,7 +7,7 @@
  *   - collections (apps/api … systemCollectionsConfig.ts) — the collections the
  *     MCP server exposes, split into nationwide and Landesverbände,
  *   - connectors  (apps/api … McpRegistryService.ts) — the connector directory,
- *   - managedConnectors (apps/api … systemMcpServers.ts) — the first-party
+ *   - managedConnectors (apps/api … connectorAdapters.ts) — the first-party
  *     connectors every user gets without connecting anything.
  *
  * ── Why one manifest, and why no audit ──────────────────────────────────────
@@ -45,7 +45,7 @@ const SRC = {
   fileUtils: 'packages/chat/src/lib/fileUtils.ts',
   collections: 'apps/api/config/systemCollectionsConfig.ts',
   connectors: 'apps/api/services/mcp/McpRegistryService.ts',
-  managed: 'apps/api/services/mcp/systemMcpServers.ts',
+  managed: 'apps/api/services/mcp/connectorAdapters.ts',
 };
 
 const OUT_FILE = 'documentation/src/generated/reference.json';
@@ -101,14 +101,12 @@ function extractUploads() {
   if (extensions.length === 0) {
     fail(SRC.fileUtils, 'TEXT_EXTENSION_OVERRIDES', 'a `new Set([...])` of extensions');
   }
-  const video = constSetStrings(sf, 'VIDEO_MIME_TYPES');
 
   const mb = (bytes) => (bytes === undefined ? undefined : Math.round(bytes / (1024 * 1024)));
   const limits = {
     maxFileSizeMB: mb(constNumber(sf, 'MAX_FILE_SIZE')),
     maxTotalSizeMB: mb(constNumber(sf, 'MAX_TOTAL_SIZE')),
     maxFiles: constNumber(sf, 'MAX_FILES'),
-    maxVideoFileSizeMB: mb(constNumber(sf, 'MAX_VIDEO_FILE_SIZE')),
   };
   for (const [key, value] of Object.entries(limits)) {
     if (value === undefined) fail(SRC.fileUtils, key, 'a numeric constant like `25 * 1024 * 1024`');
@@ -117,7 +115,6 @@ function extractUploads() {
   return {
     groups: groups.filter((g) => g.labels.length > 0),
     codeExtensions: extensions.slice().sort(),
-    videoFormats: video.map((m) => m.replace(/^video\//, '')).sort(),
     limits,
   };
 }

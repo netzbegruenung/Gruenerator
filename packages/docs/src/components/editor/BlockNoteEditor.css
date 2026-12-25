@@ -109,18 +109,6 @@
   --bn-colors-side-menu: var(--grey-500, #6b7280);
 }
 
-/* Formatting toolbar customization */
-.bn-formatting-toolbar {
-  border-radius: 8px;
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.1);
-  border: 1px solid var(--grey-200, #e5e7eb);
-}
-
-[data-theme='dark'] .bn-formatting-toolbar {
-  border-color: var(--grey-600, #4b5563);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
 /* Side menu customization */
 .bn-side-menu {
   opacity: 0.5;
@@ -163,52 +151,32 @@
   background: var(--grey-900, #111827);
 }
 
-@media (max-width: 767px) {
-  .blocknote-static-toolbar .bn-formatting-toolbar {
-    position: fixed;
-    bottom: 0;
-    left: 0;
-    right: 0;
-    top: auto;
-    margin: 0;
-    padding: 0.375rem 0.75rem;
-    padding-bottom: calc(0.375rem + env(safe-area-inset-bottom, 0));
-    justify-content: flex-start;
-    overflow-x: auto;
-    -webkit-overflow-scrolling: touch;
-    border-top: 1px solid var(--grey-200, #e5e7eb);
-    border-bottom: none;
-    box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.05);
-    border-radius: 0;
-    z-index: 50;
-    background: var(--grey-100, #f3f4f6);
-    transition:
-      opacity 0.15s ease-out,
-      transform 0.15s ease-out;
-    touch-action: pan-x;
-    opacity: 0;
-    transform: translateY(100%);
-    pointer-events: none;
-  }
-
-  .blocknote-static-toolbar.has-selection .bn-formatting-toolbar {
-    opacity: 1;
-    /* Lift above the on-screen keyboard via a compositor transform: iOS WebKit
-       (incl. Chrome for iPad) keeps `position: fixed` anchored to the layout
-       viewport, so `bottom` won't clear the keyboard, but a transform tracks it. */
-    transform: translateY(calc(-1 * var(--mobile-keyboard-offset, 0px)));
-    pointer-events: auto;
-  }
-
-  [data-theme='dark'] .blocknote-static-toolbar .bn-formatting-toolbar {
-    border-top-color: var(--grey-700, #374151);
-    box-shadow: 0 -2px 4px rgba(0, 0, 0, 0.2);
-    background: var(--grey-900, #111827);
-  }
-}
-
 .blocknote-static-toolbar .bn-suggestion-menu {
   max-height: 30dvh;
+}
+
+/* Slash- und @-Menü: BlockNote 0.57 malt die Item-Labels des shadcn-Menüs
+   ausschließlich über rohe Tailwind-Utilities (text-base, text-popover-foreground,
+   aria-selected:*), die das Host-App-Tailwind per @source-Scan aus
+   @blocknote/shadcn/dist emittieren muss. Kommt dabei etwas abhanden, malen
+   die Items nur noch ihren Hintergrund — der markierte Eintrag ein leerer
+   grüner Balken —, während die Gruppen-Labels (geerbter Text) stehen bleiben
+   (#6586). Deshalb Farbe und Schriftgröße der Labels hier zusätzlich über die
+   stabilen bn-Klassen absichern, damit sie nie von der Utility-Emission abhängen. */
+.bn-suggestion-menu {
+  background-color: var(--bn-colors-menu-background, var(--background-color, #ffffff));
+  color: var(--bn-colors-menu-text, var(--font-color, #1f2937));
+}
+
+.bn-suggestion-menu-item {
+  color: inherit;
+  font-size: 1rem;
+  line-height: 1.5;
+}
+
+.bn-suggestion-menu-item[aria-selected='true'] {
+  background-color: var(--bn-colors-selected-background, var(--secondary-100, #d5e1dc));
+  color: var(--bn-colors-menu-text, var(--font-color, #1f2937));
 }
 
 /* Link toolbar */
@@ -607,4 +575,182 @@
   color: var(--suggest-color, #f87171);
   background-color: rgba(248, 113, 113, 0.12);
   text-decoration-color: var(--suggest-color, #f87171);
+}
+
+/* ─────────────────────────────────────────────
+   Flache Seite (Docs-Editor im Web, `.docs-page-flat` am Scrollbereich):
+   kein A4-Blatt, eine ruhige Spalte. Andere Hosts (App-WebView) behalten
+   das Blatt oben.
+   ───────────────────────────────────────────── */
+.docs-page-flat .blocknote-wrapper {
+  /* 720px Text + BlockNotes 54px Seitenrand je Seite für Ziehgriff und Plus. */
+  max-width: 828px;
+  min-height: auto;
+  margin: 0 auto;
+  padding: 0;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+}
+
+.docs-page-flat .bn-editor.bn-default-styles {
+  font-size: 1.125rem;
+}
+
+/* BlockNotes eigener Grund ist im Dunkeln heller als die Seite und zeichnet das Blatt wieder. */
+.docs-page-flat .bn-container .bn-editor {
+  background: transparent;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='paragraph'] {
+  line-height: 1.55;
+}
+
+/* Überschriften relativ zur 18px-Grundschrift: 40 / 24 / 20px. Das Gewicht
+   setzt BlockNote mit (0,5,0) auf 700; Raleway steht hier auf 600. */
+.docs-page-flat .bn-block-content[data-content-type='heading']:not([data-level]),
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='1'] {
+  --level: 2.2222em;
+  letter-spacing: -0.01em;
+  line-height: 1.15;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='2'] {
+  --level: 1.3333em;
+  line-height: 1.25;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='3'] {
+  --level: 1.1111em;
+}
+
+.docs-page-flat .bn-block-outer[data-prev-level='1'] {
+  --prev-level: 2.2222em;
+}
+
+.docs-page-flat .bn-block-outer[data-prev-level='2'] {
+  --prev-level: 1.3333em;
+}
+
+.docs-page-flat .bn-block-outer[data-prev-level='3'] {
+  --prev-level: 1.1111em;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading'] {
+  font-weight: 600 !important;
+}
+
+/* BlockNote legt schon 18px Padding über jede Überschrift. Feste Werte statt
+   1.5em, damit nach einem Absatz sichtbar 48 / 40 / 32px bleiben. */
+.docs-page-flat .bn-block-content[data-content-type='heading'] {
+  margin-top: 2px;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading']:not([data-level]),
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='1'] {
+  margin-top: 18px;
+}
+
+.docs-page-flat .bn-block-content[data-content-type='heading'][data-level='2'] {
+  margin-top: 10px;
+}
+
+/* Zwei Überschriften direkt untereinander gehören zusammen: 16px. Das Minus
+   verrechnet BlockNotes Padding. `:last-child` = keine eingerückten Blöcke dazwischen. */
+.docs-page-flat
+  .bn-block-outer:has(
+    + .bn-block-outer > .bn-block > .bn-block-content[data-content-type='heading']
+  )
+  > .bn-block
+  > .bn-block-content[data-content-type='heading']:last-child {
+  margin-bottom: 0;
+}
+
+.docs-page-flat
+  .bn-block-outer:has(> .bn-block > .bn-block-content[data-content-type='heading']:last-child)
+  + .bn-block-outer
+  > .bn-block
+  > .bn-block-content[data-content-type='heading'] {
+  margin-top: -5px;
+}
+
+/* Der Abstand über einer Überschrift trennt Abschnitte. Über dem ersten Block
+   gibt es nichts zu trennen, dort reicht das Padding des Scrollbereichs.
+   Hängt an BlockNotes DOM-Verschachtelung: ändert ein Update sie, ist der
+   Abstand oben still wieder da. */
+.docs-page-flat
+  .bn-editor
+  > .bn-block-group
+  > .bn-block-outer:first-child
+  > .bn-block
+  > .bn-block-content[data-content-type='heading'] {
+  margin-top: 0;
+}
+
+@media (max-width: 767px) {
+  .docs-page-flat .blocknote-wrapper {
+    padding: 0;
+  }
+
+  .docs-page-flat .bn-editor {
+    padding-inline: 24px;
+  }
+
+  .docs-page-flat .bn-block-content[data-content-type='heading']:not([data-level]),
+  .docs-page-flat .bn-block-content[data-content-type='heading'][data-level='1'] {
+    --level: 1.6667em;
+  }
+}
+
+/* Schwebende Auswahl-Leiste als Pille (nicht die feste Leiste oben). */
+.bn-shadcn .bn-formatting-toolbar {
+  height: 48px;
+  align-items: center;
+  gap: 2px;
+  padding: 0 8px;
+  border: 1px solid rgba(0, 0, 0, 0.08);
+  border-radius: 24px;
+  background: var(--background-color, #ffffff);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.12);
+}
+
+[data-theme='dark'] .bn-shadcn .bn-formatting-toolbar {
+  border-color: rgba(255, 255, 255, 0.1);
+  background: var(--dark-elevation-2, #242424);
+}
+
+.bn-shadcn .bn-formatting-toolbar .bn-toolbar-button {
+  min-width: 36px;
+  height: 36px;
+  border-radius: 12px;
+}
+
+.bn-shadcn .bn-formatting-toolbar .bn-toolbar-button[aria-pressed='true'],
+.bn-shadcn .bn-formatting-toolbar .bn-toolbar-button[data-state='on'] {
+  background: var(--secondary-100, #d5e1dc);
+  color: var(--secondary-900, #1e2a25);
+}
+
+[data-theme='dark'] .bn-shadcn .bn-formatting-toolbar .bn-toolbar-button[aria-pressed='true'],
+[data-theme='dark'] .bn-shadcn .bn-formatting-toolbar .bn-toolbar-button[data-state='on'] {
+  background: var(--secondary-800, #31453c);
+  color: #ffffff;
+}
+
+.bn-formatting-toolbar .docs-toolbar-divider {
+  flex: none;
+  width: 1px;
+  height: 22px;
+  margin: 0 6px;
+  background: var(--grey-200, #dcdcdc);
+}
+
+[data-theme='dark'] .bn-formatting-toolbar .docs-toolbar-divider {
+  background: rgba(255, 255, 255, 0.15);
+}
+
+/* Die feste Leiste (Einstellung „fixed“) bleibt ein Balken. */
+.blocknote-static-toolbar .bn-formatting-toolbar {
+  height: auto;
+  border-radius: 0;
 }

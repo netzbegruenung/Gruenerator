@@ -25,10 +25,8 @@ export interface UrlRecord {
   content_hash: string | null;
   /** Only populated when the caller asks for `published_at` in `payloadFields`. */
   published_at?: string | null;
-}
-
-export interface DeleteResult {
-  success: boolean;
+  /** Only populated when the caller asks for `title` in `payloadFields`. */
+  title?: string | null;
 }
 
 export interface QdrantFilter {
@@ -150,6 +148,13 @@ export async function getFieldValueCounts(
 
 /**
  * Get date range (min/max) for a date field
+ *
+ * Uses `order_by`, which Qdrant only serves from a range-capable index
+ * (integer / float / datetime). On a keyword-indexed field it answers
+ * HTTP 400 — that was every system collection's `published_at` until the
+ * schema declared it `datetime` (#3190). A 400 still yields `{min, max}`
+ * = null so the filter UI degrades to unbounded pickers, but it is logged
+ * so the next index drift shows up in the API log instead of vanishing.
  * @param client - Qdrant client instance
  * @param collectionName - The collection to query
  * @param fieldName - The date field to analyze
@@ -192,11 +197,16 @@ export async function getDateRange(
     return { min: extractDate(minResult), max: extractDate(maxResult) };
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    if (
-      message.includes("doesn't exist") ||
-      message.includes('not found') ||
-      message.includes('Bad Request')
-    ) {
+    if (message.includes("doesn't exist") || message.includes('not found')) {
+      return { min: null, max: null };
+    }
+    if (message.includes('Bad Request')) {
+      // The client's message is only the status text; Qdrant's reason
+      // ("No range index for `order_by` key …") sits in the response body.
+      const detail = (error as { data?: { status?: { error?: string } } }).data?.status?.error;
+      log.warn(
+        `Date range for ${fieldName} in ${collectionName} rejected by Qdrant: ${detail ?? message}`
+      );
       return { min: null, max: null };
     }
     log.error(`Failed to get date range for ${fieldName} in ${collectionName}: ${message}`);
@@ -244,6 +254,9 @@ export async function getAllUrls(
               ...(payloadFields.includes('published_at') && {
                 published_at: (payload.published_at as string | undefined) ?? null,
               }),
+              ...(payloadFields.includes('title') && {
+                title: (payload.title as string | undefined) ?? null,
+              }),
             });
           }
         }
@@ -262,35 +275,5 @@ export async function getAllUrls(
     }
     log.error(`Failed to get URLs from ${collectionName}: ${message}`);
     throw error;
-  }
-}
-
-/**
- * Delete content by URL (generic URL deletion for bundestag, gruene.de, gruene.at)
- * @param client - Qdrant client instance
- * @param collectionName - Name of the collection
- * @param url - URL to delete
- * @param urlFieldName - Name of the URL field in the payload (default: 'source_url')
- * @returns Delete result
- */
-export async function deleteByUrl(
-  client: QdrantClient,
-  collectionName: string,
-  url: string,
-  urlFieldName: string = 'source_url'
-): Promise<DeleteResult> {
-  try {
-    await client.delete(collectionName, {
-      filter: {
-        must: [{ key: urlFieldName, match: { value: url } }],
-      },
-    });
-
-    log.debug(`Deleted content for URL ${url} from ${collectionName}`);
-    return { success: true };
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    log.error(`Failed to delete content by URL from ${collectionName}: ${message}`);
-    throw new Error(`URL deletion failed: ${message}`);
   }
 }

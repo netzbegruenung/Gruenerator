@@ -16,12 +16,13 @@ import {
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { enqueueAgentTask } from '../../services/boards/agentTaskService.js';
-import { buildCardEmailMetadata } from '../../services/boards/BoardService.js';
+import { cardTaskText, enqueueAgentTask } from '../../services/boards/agentTaskService.js';
 import { getBoardSubscribers } from '../../services/boards/boardSubscriptionService.js';
 import { recordCardActivity } from '../../services/boards/cardActivityService.js';
-import { autoSubscribe } from '../../services/boards/cardSubscriptionService.js';
+import { fireAssignmentNotifications } from '../../services/boards/cardAssignmentNotifications.js';
+import { syncCardDueDateMirror } from '../../services/boards/cardDueDateMirror.js';
 import { GRUENERATOR_BOT_USER_ID } from '../../services/boards/grueneratorBot.js';
+import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { createNotification } from '../../services/notifications/NotificationService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -45,110 +46,26 @@ function errMsg(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
-interface AssignmentNotificationParams {
-  boardId: string;
-  cardId: string;
-  actorId: string;
-  addedAssigneeIds: string[];
-  cardTitle: string | null;
-}
-
-/**
- * Notify users who were just assigned to a card (board_card_assigned, tier 1) and
- * auto-subscribe them so they keep getting comment/attachment updates. Mirrors the
- * comment-notification pattern in boardCommentsContractRouter.ts.
- */
-async function fireAssignmentNotifications(params: AssignmentNotificationParams): Promise<void> {
-  const { boardId, cardId, actorId, addedAssigneeIds, cardTitle } = params;
-
-  // Skip self-assignment and the bot; dedupe.
-  const recipients = [...new Set(addedAssigneeIds)].filter(
-    (id) => id && id !== actorId && id !== GRUENERATOR_BOT_USER_ID
-  );
-  if (recipients.length === 0) return;
-
-  const [actorRows, boardRows, knownRows] = await Promise.all([
-    db.query<{ display_name: string }>(`SELECT display_name FROM profiles WHERE id = $1`, [
-      actorId,
-    ]),
-    db.query<{ title: string | null }>(`SELECT title FROM collaborative_documents WHERE id = $1`, [
-      boardId,
-    ]),
-    // Guard against bogus IDs: only notify users that actually exist.
-    db.query<{ id: string }>(`SELECT id FROM profiles WHERE id = ANY($1::uuid[])`, [recipients]),
-  ]);
-
-  const actorName = actorRows[0]?.display_name ?? 'Jemand';
-  const boardTitle = boardRows[0]?.title ?? 'ein Board';
-  const body = cardTitle?.trim() || boardTitle;
-  const actionUrl = `/boards/${boardId}?card=${cardId}`;
-  const knownIds = new Set(knownRows.map((r) => r.id));
-
-  // Read the card snapshot once per event for the rich email (cells live in Yjs).
-  const cardMeta = await buildCardEmailMetadata(boardId, cardId, boardTitle);
-
-  await Promise.allSettled(
-    recipients
-      .filter((id) => knownIds.has(id))
-      .map(async (assigneeId) => {
-        await autoSubscribe(boardId, cardId, assigneeId, 'assignment');
-        await createNotification({
-          userId: assigneeId,
-          type: 'board_card_assigned',
-          title: `${actorName} hat dir eine Aufgabe zugewiesen`,
-          body,
-          actionUrl,
-          metadata: cardMeta,
-          groupKey: `board-assign-${boardId}-${cardId}`,
-        });
-      })
-  );
-}
-
 /**
  * Delegate a card to an agent (or the generic bot) when it's assigned. Unlike the
  * comment @-mention (which carries an explicit user instruction), an assignment has
- * no written ask — so we build a board-anchored instruction from the card's title +
- * description and tell the agent to stay strictly on the card's topic. Without this
- * anchor a strong agent persona drifts and produces something unrelated to the board.
- * The worker additionally injects the full card context (column, comments, documents).
+ * no written ask — `cardTaskText` builds one anchored to the card.
  * Uses the same durable queue + legacy worker path as the comment @-mention.
  */
-function buildAssignmentTask(cardTitle: string | null, cardDescription: string | null): string {
-  const title = cardTitle?.trim();
-  const description = cardDescription?.trim();
-  const cardBody = [
-    title ? `Titel: ${title}` : '',
-    description ? `Beschreibung:\n${description}` : '',
-  ]
-    .filter(Boolean)
-    .join('\n\n');
-
-  return (
-    'Du wurdest einer Aufgabe auf einem Board zugewiesen. Bearbeite die in dieser Karte ' +
-    'beschriebene Aufgabe. Stütze dich ausschließlich auf den Karteninhalt sowie die Kommentare ' +
-    'und verknüpften Dokumente aus dem bereitgestellten Kontext. Bleibe strikt beim Thema der ' +
-    'Karte und erfinde keine fremden Themen.' +
-    (cardBody
-      ? `\n\n${cardBody}`
-      : '\n\n(Die Karte hat noch keinen Titel und keine Beschreibung — orientiere dich an den ' +
-        'Kommentaren und dem Kontext der Karte.)')
-  );
-}
-
 async function delegateCardToAgent(params: {
   boardId: string;
   cardId: string;
   requestedBy: string;
   cardTitle: string | null;
   cardDescription: string | null;
-  agentId: string | null;
+  /** Fallback, wenn das Profil kein Land trägt (X-User-Locale der Anfrage). */
+  requestLocale: string;
 }): Promise<void> {
   const localeRows = await db.query<{ locale: string }>(
     `SELECT locale FROM profiles WHERE id = $1`,
     [params.requestedBy]
   );
-  const taskText = buildAssignmentTask(params.cardTitle, params.cardDescription);
+  const taskText = cardTaskText(params.cardTitle, params.cardDescription);
 
   await enqueueAgentTask({
     boardId: params.boardId,
@@ -156,8 +73,7 @@ async function delegateCardToAgent(params: {
     triggerCommentId: null,
     requestedBy: params.requestedBy,
     taskText,
-    locale: localeRows[0]?.locale ?? 'de-DE',
-    agentId: params.agentId,
+    locale: localeRows[0]?.locale ?? params.requestLocale,
   });
 }
 
@@ -312,20 +228,7 @@ export const boardActivityContractRouter = s.router(boardActivityContract, {
       // scan it (Yjs due-date cells aren't queryable from Postgres).
       if (type === 'due_changed') {
         const dueDate = typeof payload?.dueDate === 'string' ? payload.dueDate : null;
-        if (dueDate) {
-          await db.query(
-            `INSERT INTO board_card_due_dates (board_id, card_id, due_date, reminded_at, updated_at)
-             VALUES ($1, $2, $3, NULL, CURRENT_TIMESTAMP)
-             ON CONFLICT (board_id, card_id)
-             DO UPDATE SET due_date = EXCLUDED.due_date, reminded_at = NULL, updated_at = CURRENT_TIMESTAMP`,
-            [boardId, cardId, dueDate]
-          );
-        } else {
-          await db.query(`DELETE FROM board_card_due_dates WHERE board_id = $1 AND card_id = $2`, [
-            boardId,
-            cardId,
-          ]);
-        }
+        await syncCardDueDateMirror(db, boardId, cardId, dueDate);
       }
 
       // Notify newly-added assignees, and delegate the card to the bot / a specific
@@ -347,19 +250,19 @@ export const boardActivityContractRouter = s.router(boardActivityContract, {
           );
         }
 
-        // Assigning the bot (generic) or a specific agent makes it do the task
-        // described by the card. The legacy worker path gathers full card context,
-        // posts a "working…" comment and replies. Agent slugs never enter
-        // addedAssigneeIds (which is cast to ::uuid[]) — they ride in delegateAgentId.
-        const delegateAgentId = assignPayload.delegateAgentId ?? null;
-        if (delegateAgentId || addedAssigneeIds.includes(GRUENERATOR_BOT_USER_ID)) {
+        // Assigning the bot makes it do the task described by the card. The
+        // legacy worker path gathers full card context, posts a "working…"
+        // comment and replies. Boards offer no agents since 11/2026 (#6122): an
+        // older client's `delegateAgentId` still delegates, but to the default
+        // agent.
+        if (assignPayload.delegateAgentId || addedAssigneeIds.includes(GRUENERATOR_BOT_USER_ID)) {
           void delegateCardToAgent({
             boardId,
             cardId,
             requestedBy: userId,
             cardTitle: assignPayload.cardTitle ?? null,
             cardDescription: assignPayload.cardDescription ?? null,
-            agentId: delegateAgentId,
+            requestLocale: extractLocaleFromRequest(args.req),
           }).catch((err) =>
             log.warn('Failed to enqueue assignment delegation', { error: errMsg(err) })
           );

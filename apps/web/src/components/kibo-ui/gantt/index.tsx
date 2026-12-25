@@ -30,7 +30,7 @@ import {
   startOfDay,
   startOfMonth,
 } from 'date-fns';
-import { atom, useAtom } from 'jotai';
+import { atom, Provider, useAtom } from 'jotai';
 import throttle from 'lodash.throttle';
 import { PlusIcon, TrashIcon } from 'lucide-react';
 import type {
@@ -58,9 +58,13 @@ import {
   ContextMenuContent,
   ContextMenuItem,
   ContextMenuTrigger,
+  useDismissibleHover,
 } from '@gruenerator/ui';
 import { cn } from '@/utils/cn';
 
+// Local change: view state is scoped per provider instance via a jotai <Provider>
+// (upstream uses module-global atoms shared by all instances). Re-pulling from the
+// kibo-ui registry would reintroduce the globals.
 const draggingAtom = atom(false);
 const scrollXAtom = atom(0);
 
@@ -477,7 +481,9 @@ export const GanttSidebarItem: FC<GanttSidebarItemProps> = ({
   };
 
   const handleKeyDown: KeyboardEventHandler<HTMLDivElement> = (event) => {
-    if (event.key === 'Enter') {
+    // role="button" promises both keys; Space would otherwise scroll the page.
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
       // Scroll to the feature in the timeline
       gantt.scrollToFeature?.(feature);
       // Call the original onSelectItem callback
@@ -726,11 +732,16 @@ export const GanttFeatureDragHelper: FC<GanttFeatureDragHelperProps> = ({
   });
 
   const isPressed = Boolean(attributes['aria-pressed']);
+  // The date bubble appears on hover; Escape hides it (WCAG 1.4.13). It is a
+  // child of the handle, so the pointer can rest on it without it vanishing.
+  const { active: hovered, show, hide } = useDismissibleHover<true>();
 
   useEffect(() => setDragging(isPressed), [isPressed, setDragging]);
 
   return (
     <div
+      onPointerEnter={() => show(true)}
+      onPointerLeave={hide}
       className={cn(
         'group -translate-y-1/2 !cursor-col-resize absolute top-1/2 z-[3] h-full w-6 rounded-md outline-none',
         direction === 'left' ? '-left-2.5' : '-right-2.5'
@@ -751,13 +762,8 @@ export const GanttFeatureDragHelper: FC<GanttFeatureDragHelperProps> = ({
           isPressed && 'opacity-100'
         )}
       />
-      {date && (
-        <div
-          className={cn(
-            '-translate-x-1/2 absolute top-10 hidden whitespace-nowrap rounded-lg border border-grey-200/50 dark:border-grey-700/50 bg-background/90 px-2 py-1 text-foreground text-xs backdrop-blur-lg group-hover:block',
-            isPressed && 'block'
-          )}
-        >
+      {date && (hovered || isPressed) && (
+        <div className="-translate-x-1/2 absolute top-10 whitespace-nowrap rounded-lg border border-grey-200/50 dark:border-grey-700/50 bg-background/90 px-2 py-1 text-foreground text-xs backdrop-blur-lg">
           {format(date, 'MMM dd, yyyy')}
         </div>
       )}
@@ -1135,7 +1141,7 @@ export type GanttProviderProps = {
   className?: string;
 };
 
-export const GanttProvider: FC<GanttProviderProps> = ({
+const GanttProviderInner: FC<GanttProviderProps> = ({
   zoom = 100,
   range = 'monthly',
   onAddItem,
@@ -1363,6 +1369,12 @@ export const GanttProvider: FC<GanttProviderProps> = ({
     </GanttContext.Provider>
   );
 };
+
+export const GanttProvider: FC<GanttProviderProps> = (props) => (
+  <Provider>
+    <GanttProviderInner {...props} />
+  </Provider>
+);
 
 export type GanttTimelineProps = {
   children: ReactNode;

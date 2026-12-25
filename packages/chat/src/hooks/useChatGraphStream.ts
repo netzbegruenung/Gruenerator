@@ -102,6 +102,10 @@ export interface ProgressStep {
   label: string;
   status: 'pending' | 'in-progress' | 'completed' | 'failed';
   completedAt?: number;
+  /** Identität des Schritts, wo die Stufe sie nicht trägt: mehrere Schritte
+   *  teilen sich eine Stufe und dürfen sich trotzdem nicht überschreiben.
+   *  Ohne Angabe IST die Stufe die Identität. */
+  key?: string;
 }
 
 export interface MemoryContextInfo {
@@ -129,6 +133,12 @@ export interface ChatProgress {
   reasoning?: string;
   steps?: ProgressStep[];
   memoryContext?: MemoryContextInfo;
+  /**
+   * A sharepic is on its way: from the order (or the tool call) until its
+   * picture arrives or the draft fails. The stage cannot say that — searches
+   * and the turn's own sentence move it — and the placeholder must not blink.
+   */
+  sharepicPending?: boolean;
   /** Live split-gather narration sentences awaiting a tool card to land on.
    *  Rendered as the paced status line until the next `tool_step_start`
    *  associates them with a card. Cleared when synthesis text starts. */
@@ -163,6 +173,9 @@ export interface StreamMetadata {
   searchTimeMs?: number;
   /** Langfuse trace id for this turn — target for thumbs up/down feedback scoring. */
   traceId?: string;
+  /** Rezept-Attribution: welche Schreibvorgabe(n) diesen Turn geformt haben —
+   *  Titel + Mention, dezent unter der Antwort ausgewiesen (AssistantMessage). */
+  recipesUsed?: { mention: string; title: string; source?: 'system' | 'user' }[];
 }
 
 export interface ChatMessage {
