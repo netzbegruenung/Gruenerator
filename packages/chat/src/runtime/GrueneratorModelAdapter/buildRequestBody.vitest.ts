@@ -15,8 +15,9 @@ import { describe, it, expect, vi } from 'vitest';
 
 import { buildRequestBody, type BuildRequestBodyParams } from './buildRequestBody';
 
+const client = vi.hoisted(() => ({ platform: 'web' }));
 vi.mock('../../stores/chatConfigStore', () => ({
-  useChatConfigStore: { getState: () => ({ platform: 'web' }) },
+  useChatConfigStore: { getState: () => ({ platform: client.platform }) },
 }));
 vi.mock('../../stores/lastComputeStore', () => ({
   useLastComputeStore: { getState: () => ({ result: null }) },
@@ -292,5 +293,14 @@ describe('buildRequestBody — Temporärer Chat', () => {
       false
     );
     expect(build({ effectiveMode: 'chat' }).temporary).toBeUndefined();
+  });
+});
+
+describe('buildRequestBody — MCP elicitation', () => {
+  it('offers it only where the card is drawn', () => {
+    expect(build({ effectiveMode: 'chat' }).mcpElicitation).toBe(true);
+    client.platform = 'mobile';
+    expect(build({ effectiveMode: 'chat' }).mcpElicitation).toBe(false);
+    client.platform = 'web';
   });
 });

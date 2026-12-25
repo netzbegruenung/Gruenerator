@@ -46,6 +46,7 @@ import {
   type SystemMcpSource,
 } from '../../../services/mcp/connectorAdapters.js';
 import {
+  type McpElicitationHandler,
   UserMCPClient,
   type McpConnectionConfig,
   type McpToolDescriptor,
@@ -270,7 +271,10 @@ interface LazyConnection {
   close: () => Promise<void>;
 }
 
-function createLazyConnection(source: SystemMcpSource): LazyConnection {
+function createLazyConnection(
+  source: SystemMcpSource,
+  elicitation: McpElicitationHandler | null
+): LazyConnection {
   let opened: Promise<{
     client: UserMCPClient;
     serialize: ReturnType<typeof createSerializer>;
@@ -281,7 +285,7 @@ function createLazyConnection(source: SystemMcpSource): LazyConnection {
     get() {
       if (!opened) {
         opened = (async () => {
-          const client = new UserMCPClient(toSystemConnectionConfig(source));
+          const client = new UserMCPClient(toSystemConnectionConfig(source), elicitation);
           await client.connect();
           openedClient = client;
           log.info(`[managedMcpCatalog] "${source.key}" connected on first call`);
@@ -333,6 +337,7 @@ export async function loadManagedMcpCatalog(params: {
   config: McpConnectionConfig;
   sse: SSEWriter;
   sourceRegistry: SourceRegistry;
+  elicitation: McpElicitationHandler | null;
 }): Promise<McpCatalog> {
   const key = params.config.registryKey ?? null;
   const sources = getManagedConnectors().filter((s) => s.key === key);
@@ -347,10 +352,10 @@ export async function loadManagedMcpCatalog(params: {
 
   await Promise.all(
     sources.map(async (source) => {
-      const lazy = createLazyConnection(source);
+      const lazy = createLazyConnection(source, params.elicitation);
       connections.push(lazy);
       try {
-        const listed = await listToolsCached(source, lazy);
+        const listed = await listToolsCached(source, lazy, params.elicitation);
         mountedKeys.add(source.key);
         const allowed = source.toolAllowlist
           ? listed.filter((t) => source.toolAllowlist?.includes(t.name))
@@ -474,11 +479,12 @@ export async function loadManagedMcpCatalog(params: {
  */
 async function listToolsCached(
   source: SystemMcpSource,
-  lazy: LazyConnection
+  lazy: LazyConnection,
+  elicitation: McpElicitationHandler | null
 ): Promise<McpToolDescriptor[]> {
   const cached = toolListCache.get(source.key);
   if (cached && Date.now() - cached.at < TOOL_LIST_TTL_MS) return cached.tools;
-  const client = new UserMCPClient(toSystemConnectionConfig(source));
+  const client = new UserMCPClient(toSystemConnectionConfig(source), elicitation);
   await client.connect();
   const tools = await client.listTools();
   toolListCache.set(source.key, { at: Date.now(), tools });

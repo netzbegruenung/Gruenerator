@@ -47,6 +47,7 @@ import { executeIntentPipeline, reportUnavailableSources } from './intentExecuti
 import { loopClarificationStateStore } from './loopClarificationStateStore.js';
 import { loopClientToolStateStore } from './loopClientToolStateStore.js';
 import { withTurnPaste } from './materialItems.js';
+import { ELICITATION_WAIT_MS } from './mcpElicitationBroker.js';
 import { extractTextContent, lastUserText } from './messageHelpers.js';
 import { createPendingAssistantWriter } from './pendingAssistantWriter.js';
 import { pipelineStateStore } from './pipelineStateStore.js';
@@ -116,6 +117,8 @@ export async function runChatGraphResume(args: {
       return sseFail(sse, PROGRESS_MESSAGES.threadBusy, { code: 'thread_busy', retryable: true });
     }
   }
+  sse.rendersElicitation = body.mcpElicitation === true;
+  sse.personWait.onBegin(() => void lease?.extend(ELICITATION_WAIT_MS));
   try {
     return await runChatGraphResumeUnlocked(args);
   } finally {

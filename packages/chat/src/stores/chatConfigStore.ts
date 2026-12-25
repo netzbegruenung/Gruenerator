@@ -359,6 +359,8 @@ export interface ResolvedEndpoints {
   mcpServers: string;
   /** Resumable turns: `${streams}/:id` re-attaches, `${streams}/:id/cancel` stops. */
   streams: string;
+  /** Answers to a connected server's question: `${elicitations}/:id`. */
+  elicitations: string;
 }
 
 interface ResolvedChatConfig {
@@ -536,6 +538,7 @@ const DEFAULT_ENDPOINTS: ResolvedEndpoints = {
   mcpApps: '/api/mcp-apps',
   mcpServers: '/api/mcp/servers',
   streams: '/api/chat-service/streams',
+  elicitations: '/api/chat-service/elicitations',
 };
 
 function resolveDocsUrl(configured?: string): string {

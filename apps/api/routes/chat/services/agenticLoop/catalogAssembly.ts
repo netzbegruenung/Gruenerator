@@ -66,6 +66,7 @@ import {
   retrieveAttachedDocuments,
 } from './attachedDocuments.js';
 import { type ClientToolGate } from './clientToolGate.js';
+import { withCurrentCardState } from './confirmCardReplay.js';
 import { isLoopAskHumanEnabled, isMcpReplayEnabled, isToolScopeEnforced } from './flags.js';
 import { createToolLoopGuards } from './loopGuards.js';
 import { ACTION_DIGEST_TOOLS, buildToolObservationReplay } from './mcpReplay.js';
@@ -208,6 +209,8 @@ export async function assembleToolCatalog(
     sourceRegistry: SourceRegistry;
     sse: SSEWriter;
     req?: Request;
+    /** Ends a connector's open question together with the turn. */
+    turnSignal?: AbortSignal;
     /** Headless-Läufe (#3221): keinen Konnektor montieren, auch nicht den
      *  des Scopes. */
     disableMcp?: boolean;
@@ -229,6 +232,7 @@ export async function assembleToolCatalog(
     sourceRegistry,
     sse,
     req,
+    turnSignal,
     disableMcp,
     searchToolKeys,
     threadId,
@@ -301,7 +305,14 @@ export async function assembleToolCatalog(
     if (scope) {
       // One loader for every connector — a known one (Bahn, Wetter, …) is a
       // row like any other, and a legacy `system-<key>` scope resolves to it.
-      mcpCatalog = await deps.loadMcpCatalog({ userId, scope, threadId, sse, sourceRegistry });
+      mcpCatalog = await deps.loadMcpCatalog({
+        userId,
+        scope,
+        threadId,
+        sse,
+        sourceRegistry,
+        ...(turnSignal && { turnSignal }),
+      });
       // A STALE sticky scope (server since deleted) must NOT fake the
       // "mentioned service is disconnected" notice — that honesty signal is
       // only for an EXPLICIT mention; a thread that used a connector long ago
@@ -760,7 +771,10 @@ export async function buildToolReplay(params: {
         !ONE_SHOT_SCAFFOLD_TOOLS.has(s.toolName) &&
         (s.serverName ? isMcpReplayEnabled() : true)
     );
-    return buildToolObservationReplay(replayable, catalogNames);
+    return buildToolObservationReplay(
+      await withCurrentCardState(replayable, params.threadId),
+      catalogNames
+    );
   } catch (err) {
     params.onError(`[Agentic] tool replay skipped: ${err instanceof Error ? err.message : err}`);
     return [];

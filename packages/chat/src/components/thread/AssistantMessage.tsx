@@ -45,6 +45,7 @@ import { ToolCallGroup } from '../message-parts/ToolCallGroup';
 import { VorlagenSuggestionsSection } from '../message-parts/VorlagenSuggestionsSection';
 import { ConfirmActionList } from '../tool-ui/ConfirmActionCard';
 import { DocumentCreatedCard } from '../tool-ui/DocumentCreatedCard';
+import { ElicitationCard } from '../tool-ui/ElicitationCard';
 import { GrueneratorToolFallback } from '../tool-ui/GrueneratorToolUIs';
 
 import { useChatDensity, useChatMessageActions } from './chatDensityContext';
@@ -420,6 +421,15 @@ export const AssistantMessage = memo(function AssistantMessage() {
           {!isStreaming && custom?.artifactData && <ArtifactCard artifact={custom.artifactData} />}
           {!isStreaming && custom?.computeData && <ComputeCard data={custom.computeData} />}
           {!isStreaming && custom?.bahnData && <BahnCard data={custom.bahnData} />}
+
+          {/* While streaming: the server's call waits for this answer. */}
+          {custom?.elicitations?.map((elicitation) => (
+            <ElicitationCard
+              key={elicitation.elicitationId}
+              elicitation={elicitation}
+              isRunning={isStreaming}
+            />
+          ))}
 
           {!isStreaming && custom?.confirmActions && custom.confirmActions.length > 0 && (
             <ConfirmActionList actions={custom.confirmActions} />
