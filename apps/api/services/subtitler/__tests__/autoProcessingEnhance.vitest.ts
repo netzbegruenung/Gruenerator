@@ -14,7 +14,7 @@ const autoSaveProject = vi.fn();
 const redisSet = vi.fn();
 
 vi.mock('../transcriptionService.js', () => ({
-  transcribeVideo: (...a: unknown[]) => transcribeVideo(...a),
+  transcribeVideoWithWords: (...a: unknown[]) => transcribeVideo(...a),
 }));
 vi.mock('../audioEnhance.js', () => ({
   enhanceVideoAudio: (...a: unknown[]) => enhanceVideoAudio(...a),
@@ -79,7 +79,7 @@ function lastProgress(): Record<string, unknown> {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  transcribeVideo.mockResolvedValue('00:00.0 - 00:01.0\nHallo');
+  transcribeVideo.mockResolvedValue({ subtitles: '00:00.0 - 00:01.0\nHallo', words: [] });
   enhanceVideoAudio.mockResolvedValue({ durationSeconds: 10 });
 });
 
