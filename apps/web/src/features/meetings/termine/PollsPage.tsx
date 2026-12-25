@@ -1,6 +1,6 @@
 import { type SchedulePollListItem } from '@gruenerator/contracts';
 import { formatPollDay, formatPollSlot } from '@gruenerator/shared/utils';
-import { Button, WidgetNote } from '@gruenerator/ui';
+import { Button, cn, widgetFrame, WidgetNote } from '@gruenerator/ui';
 import { PiPlus } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
@@ -8,6 +8,7 @@ import withAuthRequired from '../../../components/common/LoginRequired/withAuthR
 import PageContainer from '../../../components/common/PageContainer';
 import { useAuthStore } from '../../../stores/authStore';
 import { primaryButton } from '../components/buttons';
+import { listRow } from '../components/MeetingRow';
 import { messageOf } from '../useMeetings';
 
 import { MeetingsTabs } from './MeetingsTabs';
@@ -24,16 +25,16 @@ function PollRow({ poll }: { poll: SchedulePollListItem }) {
     : [...new Set([poll.firstDay, poll.lastDay])].map(day).join(' bis ');
   const answers = poll.answerCount === 1 ? '1\u00a0Antwort' : `${poll.answerCount}\u00a0Antworten`;
   return (
-    <li>
+    <li className="group/row">
       <Link
         to={pollPath(poll.shareToken)}
-        className="block border-0 border-b border-solid border-grey-200 py-4 text-foreground no-underline hover:bg-hover-alt dark:border-grey-700"
+        className={cn(listRow, 'text-foreground no-underline hover:bg-background-alt')}
       >
         <span className="flex items-baseline justify-between gap-4">
-          <strong className="min-w-0 text-lg break-words max-md:text-[17px]">{poll.title}</strong>
+          <span className="min-w-0 text-widget-title leading-snug break-words">{poll.title}</span>
           <span className="shrink-0 text-sm text-muted-foreground">{STATUS[poll.status]}</span>
         </span>
-        <span className="mt-0.5 block text-muted-foreground">
+        <span className="mt-1 block text-muted-foreground">
           {[dates, answers, !poll.isOwner && `von ${poll.ownerName}`].filter(Boolean).join(' · ')}
         </span>
       </Link>
@@ -45,11 +46,9 @@ function PollsPage() {
   const { data: polls, error, isPending, refetch } = usePolls();
   return (
     <PageContainer maxWidth="md" bgClassName="bg-background" className="max-md:pt-14">
-      <header className="mb-4 flex flex-wrap items-center gap-2">
-        <h1 className="m-0 mr-auto text-[32px] leading-tight font-bold max-md:text-[28px]">
-          Meetings
-        </h1>
-        <Link to={NEW_POLL_PATH} className={`${primaryButton} no-underline md:min-h-11`}>
+      <header className="mb-2 flex flex-wrap items-center gap-2">
+        <h1 className="m-0 mr-auto text-[28px] leading-tight font-medium">Meetings</h1>
+        <Link to={NEW_POLL_PATH} className={`${primaryButton} no-underline`}>
           <PiPlus aria-hidden className="size-5" />
           Neue Terminumfrage
         </Link>
@@ -70,7 +69,7 @@ function PollsPage() {
           Noch keine Terminumfragen. Schlag ein paar Termine vor und schick den Link herum.
         </WidgetNote>
       ) : (
-        <ul className="m-0 list-none p-0">
+        <ul className={cn('m-0 list-none overflow-hidden p-0', widgetFrame)}>
           {polls.map((poll) => (
             <PollRow key={poll.id} poll={poll} />
           ))}

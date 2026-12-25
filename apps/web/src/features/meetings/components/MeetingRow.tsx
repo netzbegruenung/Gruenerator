@@ -7,7 +7,9 @@ import { evaluationPath, meetingPath } from '../paths';
 import { isProcessing, messageOf, useRemoveMeeting } from '../useMeetings';
 import { useTryAgain } from '../useTryAgain';
 
-const row = 'block border-0 border-b border-solid border-grey-200 py-4 dark:border-grey-700';
+/** A row in the card that holds a list; the line sits above every row but the first. */
+export const listRow =
+  'block border-0 border-t border-solid border-grey-100 px-6 py-4 text-widget group-first/row:border-t-0 max-md:px-5 dark:border-grey-800';
 
 function Texts({ meeting, line }: { meeting: MeetingListItem; line: string | null }) {
   const isBusy = isProcessing(meeting);
@@ -15,21 +17,16 @@ function Texts({ meeting, line }: { meeting: MeetingListItem; line: string | nul
   return (
     <>
       <span className="flex items-baseline justify-between gap-4">
-        <strong className="min-w-0 text-lg break-words max-md:text-[17px]">{meeting.title}</strong>
+        <span className="min-w-0 text-widget-title leading-snug break-words">{meeting.title}</span>
         {isBusy ? (
-          <strong className="shrink-0 text-sm text-primary-700 dark:text-primary-200">
-            Wird erstellt
-          </strong>
+          <span className="shrink-0 text-sm text-muted-foreground">Wird erstellt</span>
         ) : (
           <span className="shrink-0 text-sm text-muted-foreground">
             <span className={cn(isWaiting && 'max-md:hidden')}>{formatDay(meeting.startedAt)}</span>
             {isWaiting ? (
-              <>
-                <span className="max-md:hidden">, </span>
-                <strong className="text-primary-700 dark:text-primary-200">
-                  Noch nicht geprüft
-                </strong>
-              </>
+              <span className="rounded-full bg-primary-100 px-2 py-0.5 text-xs font-bold text-primary-700 md:ml-2 dark:bg-primary-900 dark:text-primary-100">
+                Noch nicht geprüft
+              </span>
             ) : (
               meeting.durationSeconds !== null && (
                 <span className="max-md:hidden">, {formatDuration(meeting.durationSeconds)}</span>
@@ -38,7 +35,7 @@ function Texts({ meeting, line }: { meeting: MeetingListItem; line: string | nul
           </span>
         )}
       </span>
-      {line && <span className="mt-0.5 block truncate text-muted-foreground">{line}</span>}
+      {line && <span className="mt-1 block truncate text-muted-foreground">{line}</span>}
     </>
   );
 }
@@ -62,14 +59,18 @@ function FailedActions({
   };
 
   return (
-    <div className="mt-2 flex flex-wrap gap-sm">
-      <Button size="sm" className="min-h-11" disabled={isBusy} onClick={tryAgain}>
+    <div className="mt-3 flex flex-wrap gap-2">
+      <Button
+        variant="brand-outline"
+        className="h-11 px-5 text-widget font-normal"
+        disabled={isBusy}
+        onClick={tryAgain}
+      >
         Nochmal versuchen
       </Button>
       <Button
-        size="sm"
-        variant="outline"
-        className="min-h-11"
+        variant="brand-ghost"
+        className="h-11 px-5 text-widget font-normal"
         disabled={isBusy || remove.isPending}
         onClick={() => void handleDelete()}
       >
@@ -90,10 +91,10 @@ export function MeetingRow({
   const isBusy = isProcessing(meeting);
   if (meeting.status === 'ready' || (isBusy && meeting.recordingId)) {
     return (
-      <li>
+      <li className="group/row">
         <Link
           to={isBusy ? evaluationPath(meeting.recordingId ?? '') : meetingPath(meeting)}
-          className={cn(row, 'text-foreground no-underline hover:bg-hover-alt')}
+          className={cn(listRow, 'text-foreground no-underline hover:bg-background-alt')}
         >
           <Texts
             meeting={meeting}
@@ -104,10 +105,12 @@ export function MeetingRow({
     );
   }
   return (
-    <li className={row}>
-      <Texts meeting={meeting} line={null} />
-      <p className="m-0 mt-0.5 text-red-700 dark:text-red-400">{meeting.error}</p>
-      {meeting.isOwner && <FailedActions meeting={meeting} onUpload={onUpload} />}
+    <li className="group/row">
+      <div className={listRow}>
+        <Texts meeting={meeting} line={null} />
+        <p className="m-0 mt-1 text-red-700 dark:text-red-400">{meeting.error}</p>
+        {meeting.isOwner && <FailedActions meeting={meeting} onUpload={onUpload} />}
+      </div>
     </li>
   );
 }

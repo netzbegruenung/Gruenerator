@@ -159,10 +159,10 @@ export function WeekEditor({
         >
           <PiCaretRight aria-hidden />
         </Button>
-        <strong aria-live="polite" className="ml-2 text-[17px]">
+        <span aria-live="polite" className="ml-2 text-widget-title">
           {range}
-        </strong>
-        <span className="ml-auto text-[15px] text-muted-foreground max-lg:hidden">
+        </span>
+        <span className="ml-auto text-widget text-muted-foreground max-lg:hidden">
           Klick auf eine freie Zeit schlägt sie vor
         </span>
       </div>
@@ -191,7 +191,7 @@ export function WeekEditor({
                   className="border-0 border-l border-solid border-grey-200 pt-1 text-center leading-tight dark:border-grey-700"
                 >
                   <span className="block text-sm text-muted-foreground">{parts.weekday}</span>
-                  <span className="block text-[22px] font-bold">{parts.date}</span>
+                  <span className="block text-xl">{parts.date}</span>
                 </div>
               );
             })}

@@ -18,12 +18,12 @@ export function SaveBar({
   error: string | null;
 }) {
   return (
-    <div className="sticky mt-6 bottom-[max(16px,env(safe-area-inset-bottom))] z-5 rounded-[36px] border border-solid border-grey-200 bg-background p-2 pl-5 shadow-lg min-[700px]:p-3 min-[700px]:pl-6 dark:border-grey-700">
+    <div className="sticky mt-6 bottom-[max(16px,env(safe-area-inset-bottom))] z-5 rounded-[30px] border border-solid border-grey-200 bg-background p-2 pl-5 text-widget shadow-lg min-[700px]:pl-6 dark:border-grey-700">
       {error && <ErrorText className="pr-3 pb-2">{error}</ErrorText>}
       <div className="flex items-center justify-between gap-3">
-        <strong aria-live="polite" className="min-w-0 leading-tight">
+        <span aria-live="polite" className="min-w-0 leading-tight">
           {children}
-        </strong>
+        </span>
         <button
           type="submit"
           disabled={isDisabled || isSaving}

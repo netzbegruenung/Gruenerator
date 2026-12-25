@@ -68,9 +68,7 @@ function EditForm({ poll, id, token }: { poll: SchedulePoll; id: string; token: 
       <Link to={back} className="text-primary-700 dark:text-primary-200">
         Zurück zur Umfrage
       </Link>
-      <h1 className="mt-2 mb-6 text-[32px] leading-tight font-bold max-md:text-[28px]">
-        Terminumfrage bearbeiten
-      </h1>
+      <h1 className="mt-2 mb-6 text-[28px] leading-tight font-medium">Terminumfrage bearbeiten</h1>
       <PollForm
         initialFields={start.fields}
         initialRows={start.options.map(toRow)}

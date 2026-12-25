@@ -42,7 +42,7 @@ import { PollTable } from './PollTable';
 import { isSameVotes, withMyVotes } from './pollVotes';
 import { SaveBar } from './SaveBar';
 import { SharePollDialog } from './SharePollDialog';
-import { clearOfBar, segment, segments, textButton } from './styles';
+import { clearOfBar, field, segment, segments, textButton } from './styles';
 import { type PollChange, useAnswerPoll, useChangePoll, usePoll } from './usePolls';
 import { VoteLegend } from './VoteButtons';
 
@@ -194,9 +194,7 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
     <>
       <header className="mb-6 flex items-start gap-3 max-md:flex-col max-md:gap-4">
         <div className="min-w-0 flex-1">
-          <h1 className="m-0 text-[32px] leading-tight font-bold break-words max-md:text-[28px]">
-            {poll.title}
-          </h1>
+          <h1 className="m-0 text-[28px] leading-tight font-medium break-words">{poll.title}</h1>
           <p className="m-0 mt-1 break-words text-muted-foreground">
             {[
               `Von ${poll.ownerName}`,
@@ -313,10 +311,8 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
         )}
 
         {isAnswering && isGuest && (
-          <div className="mt-6 flex flex-col gap-1">
-            <label htmlFor={`${id}name`} className="font-bold">
-              Dein Name
-            </label>
+          <div className="mt-6 flex flex-col gap-1.5">
+            <label htmlFor={`${id}name`}>Dein Name</label>
             <Input
               id={`${id}name`}
               ref={nameField}
@@ -329,7 +325,7 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
                 setName(event.target.value);
                 setNameMissing(false);
               }}
-              className="h-12 text-base"
+              className={field}
             />
             <div id={`${id}hint`}>
               {isNameMissing && <ErrorText>Trag noch deinen Namen ein.</ErrorText>}
@@ -455,7 +451,7 @@ export default function PollPage() {
   const isGuest = usePoll(token).data?.viewer === 'guest';
   return (
     <ConfirmDialogProvider>
-      <div className="page-surface min-h-dvh bg-background px-md pt-lg pb-2xl md:px-lg">
+      <div className="page-surface min-h-dvh bg-background text-widget px-md pt-lg pb-2xl md:px-lg">
         <div className={cn('mx-auto w-full', isGuest ? 'max-w-[720px]' : 'max-w-[1000px]')}>
           {/* The app's viewer has its own title and close button. */}
           {!isEmbedded() && (
