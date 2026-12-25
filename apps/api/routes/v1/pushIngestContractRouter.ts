@@ -38,6 +38,7 @@ function errorResponse(err: unknown): {
   body: { error: string };
 } {
   if (err instanceof PushIngestError) {
+    // eslint-disable-next-line gruenerator/no-raw-error-to-client -- PushIngestError messages are written for the API client
     return { status: err.status, body: { error: err.message } };
   }
   log.error('[push-ingest] unexpected error:', err);
