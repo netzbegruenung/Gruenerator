@@ -17,6 +17,9 @@ import {
   supportErrorSchema,
   supportIdParamsSchema,
   supportSendResponseSchema,
+  supportGithubIssueSchema,
+  supportIssueCreateBodySchema,
+  supportIssueDraftSchema,
   supportStatusBodySchema,
 } from '../schemas/support.js';
 
@@ -64,6 +67,36 @@ export const adminSupportContract = c.router(
       body: supportStatusBodySchema,
       responses: { 200: adminSupportStatusResponseSchema, 404: supportErrorSchema, ...ERRORS },
       summary: 'Anliegen als erledigt markieren oder wieder öffnen (Admin)',
+    },
+    issueDraft: {
+      method: 'POST',
+      path: '/api/auth/admin/support/threads/:id/issue-draft',
+      pathParams: supportIdParamsSchema,
+      body: c.noBody(),
+      responses: {
+        200: supportIssueDraftSchema,
+        404: supportErrorSchema,
+        502: supportErrorSchema,
+        503: supportErrorSchema,
+        ...ERRORS,
+      },
+      summary: 'Anonymisierten GitHub-Issue-Entwurf aus einem Anliegen erstellen (Admin)',
+    },
+    createIssue: {
+      method: 'POST',
+      path: '/api/auth/admin/support/threads/:id/issue',
+      pathParams: supportIdParamsSchema,
+      body: supportIssueCreateBodySchema,
+      responses: {
+        200: supportGithubIssueSchema,
+        400: supportErrorSchema,
+        404: supportErrorSchema,
+        409: supportErrorSchema,
+        502: supportErrorSchema,
+        503: supportErrorSchema,
+        ...ERRORS,
+      },
+      summary: 'GitHub-Issue aus einem geprüften Entwurf anlegen (Admin)',
     },
     stats: {
       method: 'GET',

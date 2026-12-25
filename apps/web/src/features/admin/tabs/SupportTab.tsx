@@ -15,6 +15,7 @@ import {
   useAdminSupportThreads,
 } from '../../support/supportQueries';
 import { SupportThread } from '../../support/SupportThread';
+import { SupportIssueControl } from '../components/SupportIssueDialog';
 
 import { cn } from '@/utils/cn';
 
@@ -259,6 +260,11 @@ function ThreadPane({ threadId }: { threadId: string }) {
             )}
           </div>
         </div>
+        <SupportIssueControl
+          threadId={threadId}
+          githubIssue={data.thread.githubIssue}
+          enabled={data.issueToolEnabled}
+        />
         <button
           type="button"
           disabled={setStatus.isPending}
