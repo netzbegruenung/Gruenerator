@@ -7,6 +7,8 @@ const { isInstanceAdmin, loadSharepicGallery, loadSharepicTrends } = vi.hoisted(
 }));
 
 vi.mock('../../utils/adminAuthz.js', () => ({ isInstanceAdmin }));
+// Als wäre Soli für alle offen: ohne Zugang käme vorher 404 (friendsAccess.vitest.ts).
+vi.mock('../../services/friends/friendAccess.js', () => ({ canUseFriend: async () => true }));
 vi.mock('../../services/friends/friendSharepicLog.js', () => ({
   loadSharepicGallery,
   loadSharepicTrends,

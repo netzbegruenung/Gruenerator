@@ -12,16 +12,17 @@ describe('PUSH_NOTIFICATION_GROUPS', () => {
   });
 
   it('never pushes likes, member churn or announcements', () => {
-    for (const type of [
-      'notebook_liked',
-      'group_member_joined',
-      'new_avatars',
-      'daily_briefing',
-    ] as const) {
+    for (const type of ['notebook_liked', 'group_member_joined', 'new_avatars'] as const) {
       expect(pushPriorityOf(type)).toBeNull();
     }
     expect(pushPriorityOf('group_user_mentioned')).toBe('high');
     expect(pushPriorityOf('group_post_created')).toBe('normal');
+  });
+
+  it('pusht das Tagesbriefing in einer eigenen Gruppe', () => {
+    const group = PUSH_NOTIFICATION_GROUPS.find((g) => g.id === 'briefing');
+    expect(group).toMatchObject({ label: 'Tagesbriefing', types: ['daily_briefing'] });
+    expect(pushPriorityOf('daily_briefing')).toBe('high');
   });
 });
 

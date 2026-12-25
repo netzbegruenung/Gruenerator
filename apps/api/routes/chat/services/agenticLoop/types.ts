@@ -408,6 +408,8 @@ export const NEAR_DUPLICATE_EXEMPT_TOOLS: ReadonlySet<string> = new Set([
   'briefing_lesen',
   // Dasselbe für Posts: erst die Woche, dann ein Konto oder eine Plattform dazu.
   'social_posts_lesen',
+  // Erst lesen oder eine Uhrzeit, dann eine korrigierte: fast dieselben Argumente.
+  'friend_einstellungen',
   // Ein korrigierter Termin oder eine zweite Umfrage teilt fast alle Argumente.
   'nuudel_umfrage_anlegen',
   // Erst die jüngste, dann eine andere über ihren Titel: ein Argument Unterschied.

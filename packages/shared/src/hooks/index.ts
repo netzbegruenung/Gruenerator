@@ -13,3 +13,10 @@ export {
   type FriendFallbacks,
   type FriendFallbackSource,
 } from './useFriendSettings.js';
+export {
+  FRIEND_WEEKDAYS,
+  friendStatus,
+  friendWeekdaysLabel,
+  toggleFriendWeekday,
+} from '../settings/friendSettingsText.js';
+export { useFriends } from './useFriends.js';

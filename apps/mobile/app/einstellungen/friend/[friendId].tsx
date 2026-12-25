@@ -10,16 +10,18 @@ import {
 } from '../../../components/settings/openSettings';
 import { SettingsScreen } from '../../../components/settings/SettingsScreen';
 
-const PANE_TITLES: Record<FriendSettingsPane, string> = {
-  uhrzeit: getSettingsEntry('friends.social.uhrzeit').title,
-  projekt: getSettingsEntry('friends.social.projekt').title,
-  landesverband: getSettingsEntry('friends.social.landesverband').title,
-  ordner: getSettingsEntry('friends.social.ordner').title,
-  konnektor: getSettingsEntry('friends.social.konnektor').title,
+/** The settings row each picker page belongs to, `friends.<friend>.<pane>`. */
+const PANES: Record<FriendSettingsPane, true> = {
+  uhrzeit: true,
+  wochentage: true,
+  projekt: true,
+  landesverband: true,
+  ordner: true,
+  konnektor: true,
 };
 
 function isPane(value: string | undefined): value is FriendSettingsPane {
-  return value !== undefined && value in PANE_TITLES;
+  return value !== undefined && value in PANES;
 }
 
 /**
@@ -35,7 +37,11 @@ export default function FriendSettingsScreen() {
   if (!friendId) return null;
 
   return (
-    <SettingsScreen title={pane ? PANE_TITLES[pane] : (friend?.title ?? 'Friend')}>
+    <SettingsScreen
+      title={
+        pane ? getSettingsEntry(`friends.${friendId}.${pane}`).title : (friend?.title ?? 'Friend')
+      }
+    >
       <FriendSettingsDetail
         friendId={friendId}
         pane={pane}

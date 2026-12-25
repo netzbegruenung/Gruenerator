@@ -7,7 +7,6 @@
 import { initContract } from '@ts-rest/core';
 
 import {
-  briefingDevRerunBodySchema,
   briefingErrorResponseSchema,
   briefingOkResponseSchema,
   briefingOpenedParamsSchema,
@@ -39,14 +38,6 @@ export const briefingContract = c.router(
       body: c.noBody(),
       responses: { 200: briefingOkResponseSchema, 404: briefingErrorResponseSchema, ...errors },
       summary: 'Mark a briefing as opened',
-    },
-    /** Development only (404 elsewhere): drop today's briefing and build it again. */
-    devRerun: {
-      method: 'POST',
-      path: '/api/dev/briefing/rerun',
-      body: briefingDevRerunBodySchema,
-      responses: { 200: briefingTodayResponseSchema, 404: briefingErrorResponseSchema, ...errors },
-      summary: 'Rebuild the briefing (dev auth bypass only)',
     },
   },
   { pathPrefix: '' }

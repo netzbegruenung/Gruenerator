@@ -40,7 +40,7 @@ export const TAB_NOTES: TabNote[] = [
       '**Animationen reduzieren** und **Transparenz reduzieren** (Gruppe „Bedienungshilfen") schalten dekorative Bewegung bzw. durchscheinende Flächen und Unschärfe ab — hilfreich bei Reizempfindlichkeit oder auf schwächerer Hardware. Sie folgen zunächst den Vorgaben deines Betriebssystems, gelten auf allen Geräten, an denen du angemeldet bist, und greifen sofort.',
       'Der Link **/settings/barrierefreiheit** führt zu **Allgemein**. Dort stehen die Schalter seit dem 17.11.2026 unter **Bedienungshilfen**. Bis zum 28.08.2026 hatten sie einen eigenen Bereich, danach standen sie unter **Datenschutz**.',
 
-      '**Tagesbriefing im Chat** (Gruppe „Funktionen") entscheidet, ob dir der Grünerator beim ersten Besuch des Tages zuerst schreibt. Es ist aus, bis du es einschaltest, und braucht deine Einwilligung in die KI-Verarbeitung. Das Briefing erscheint als neuer Chat in der Seitenleiste; eines, auf das du nicht geantwortet hast, wird am nächsten Tag durch das neue ersetzt. Der Link **/settings/tagesbriefing** führt hierher.',
+      'Das **Tagesbriefing** schreibt dir Groala im eigenen Chat unter **Friends**; eingeschaltet und eingestellt wird es dort. Friends sind noch in der Erprobung und nicht für alle sichtbar. Der alte Link **/settings/tagesbriefing** führt hierher.',
     ],
   },
   {

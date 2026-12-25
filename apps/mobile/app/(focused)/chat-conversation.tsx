@@ -1,5 +1,5 @@
 import { useAui, useAuiState } from '@assistant-ui/react-native';
-import { findRegistryAgent, getUserAgentMentionables } from '@gruenerator/chat';
+import { findRegistryAgent, getUserAgentMentionables, useFriendOpened } from '@gruenerator/chat';
 import {
   getSystemAgent,
   isAgentVisibleForPlatform,
@@ -8,10 +8,10 @@ import {
   type Agent,
 } from '@gruenerator/shared/agents';
 import { usePublicUserAgents, useUserAgents } from '@gruenerator/shared/grueneratoren';
-import { useAuth } from '@gruenerator/shared/hooks';
-import { Redirect, useLocalSearchParams } from 'expo-router';
+import { useAuth, useFriends } from '@gruenerator/shared/hooks';
+import { Redirect, useIsFocused, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useEffectEvent, useMemo, useState } from 'react';
-import { useColorScheme } from 'react-native';
+import { AppState, useColorScheme } from 'react-native';
 
 import { AssistantThread, type ThreadWelcome } from '../../components/chat';
 import { ChatBackdrop } from '../../components/chat/ChatBackdrop';
@@ -84,6 +84,18 @@ function ConversationThread({
       followLatest={calling}
     />
   );
+}
+
+/** A friend chat on screen counts as opened: app in front and this screen focused. */
+function useMarkFriendOpened(threadId: string | null) {
+  const focused = useIsFocused();
+  const [active, setActive] = useState(AppState.currentState === 'active');
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setActive(state === 'active'));
+    return () => sub.remove();
+  }, []);
+  const friend = useFriends().data?.find((f) => f.threadId !== null && f.threadId === threadId);
+  useFriendOpened(friend?.id ?? null, focused && active);
 }
 
 type ChatConversationParams = {
@@ -202,6 +214,7 @@ function ChatConversation({
   const isNewChat = threadId === 'new';
   // Links carry a slug (Tagesbriefing, Meldungen); the history needs the row id.
   const linkedThreadId = useLinkedThreadId(isNewChat ? null : threadId);
+  useMarkFriendOpened(linkedThreadId ?? null);
 
   return (
     // The same chrome as every tab — drawer button, centred title, profile menu —

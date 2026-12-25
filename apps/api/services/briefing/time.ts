@@ -17,6 +17,13 @@ const HOUR_FORMAT = new Intl.DateTimeFormat('en-GB', {
   hourCycle: 'h23',
 });
 
+const CLOCK_FORMAT = new Intl.DateTimeFormat('en-GB', {
+  timeZone: ZONE,
+  hour: '2-digit',
+  minute: '2-digit',
+  hourCycle: 'h23',
+});
+
 /** `YYYY-MM-DD` in Berlin. */
 export function berlinDay(now: Date): string {
   return DAY_FORMAT.format(now);
@@ -25,6 +32,11 @@ export function berlinDay(now: Date): string {
 /** Stunde 0–23 in Berlin. */
 export function berlinHour(now: Date): number {
   return Number(HOUR_FORMAT.format(now));
+}
+
+/** Uhrzeit in Berlin, z. B. „18:00“. */
+export function berlinClock(date: Date): string {
+  return CLOCK_FORMAT.format(date);
 }
 
 /** Einen `YYYY-MM-DD`-Tag um `delta` Tage verschieben (kalendarisch, ohne Zeitzone). */

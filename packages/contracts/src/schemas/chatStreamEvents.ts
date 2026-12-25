@@ -398,6 +398,8 @@ export const confirmActionTypeSchema = z.enum([
   // Karte des `cloud_files`-Werkzeugs (12/2026), additiv: Wolke-Ordner umbenennen,
   // verschieben und aufräumen, als Liste der Schritte. Nur an Clients, die ihn melden.
   'wolke_reorganize',
+  // Einstellungen eines Friends aus seinem Chat (`friend_einstellungen`).
+  'change_friend_settings',
 ]);
 export type ConfirmActionType = z.infer<typeof confirmActionTypeSchema>;
 

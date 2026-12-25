@@ -1406,6 +1406,42 @@ export const SYSTEM_AGENT_DEFINITIONS = [
     systemRole: '',
   },
   {
+    identifier: 'gruenerator-friend-assistenz',
+    title: 'Groala',
+    description:
+      'Dein Friend für den Alltag: behält im Blick, was bei dir ansteht, hilft beim Erledigen und schreibt dir auf Wunsch morgens ein Tagesbriefing.',
+    avatar: '🐨',
+    backgroundColor: '#316049',
+    tags: ['Alltag', 'Friends'],
+    model: 'mistral-large-latest',
+    defaultModel: 'mistral-large-latest',
+    provider: 'mistral',
+    params: { max_tokens: 6000, temperature: 0.6 },
+    openingMessage:
+      'Hi! Ich bin Groala, dein Friend für den Alltag. Ich behalte im Blick, was bei dir ansteht, und helfe dir beim Erledigen.\n\nFrag mich zum Beispiel, was heute ansteht, lass dir eine Sitzung vorbereiten oder eine Karte anlegen.',
+    welcomeQuestion: 'Was steht an?',
+    openingQuestions: [
+      'Was steht heute an?',
+      'Bereite mich auf meine nächste Sitzung vor',
+      'Was ist neu in meinen Projekten?',
+    ],
+    locale: 'de-DE',
+    author: 'Grünerator',
+    hiddenFromInventory: true,
+    iconKey: 'sparkle',
+    audience: 'all',
+    localized: {
+      'de-AT': {
+        openingQuestions: [
+          'Was steht heute an?',
+          'Bereite mich auf meine nächste Gemeinderatssitzung vor',
+          'Was ist neu in meinen Projekten?',
+        ],
+      },
+    },
+    systemRole: '',
+  },
+  {
     identifier: 'gruenerator-friend-social',
     title: 'Soli',
     description:

@@ -1,9 +1,11 @@
+import { FRIENDS } from '@gruenerator/shared/agents';
 import {
   GRUENERATOR_FRIENDS,
   STARTER_FRIENDS,
   getRobotAvatarPath,
   type StarterElement,
 } from '@gruenerator/shared/avatar';
+import { useFriends } from '@gruenerator/shared/hooks';
 import { Button, toast } from '@gruenerator/ui';
 import { fetchShareLinks, useShareLinks, wolkeKeys } from '@gruenerator/wolke';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
@@ -14,7 +16,6 @@ import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
 import { getSettingsEntry } from '../settingsCatalog';
 
-import { useCanSeeAdminTools } from '@/config/adminToolsGate';
 import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
 import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
@@ -54,7 +55,7 @@ const STARTER_STYLE: Record<StarterElement, { ring: string; idle: string; tint: 
   wasser: { ring: 'ring-sky-500', idle: 'ring-sky-500/40', tint: 'bg-sky-500/10' },
 };
 
-// Nur Instanz-Admins laden den Block der Grünerator Friends (`FRIENDS_ADMIN_ONLY` in der API).
+// Nur wer einen Grünerator Friend hat (`GET /api/friends`), lädt diesen Block.
 const GrueneratorFriendsSettings = lazy(() => import('./GrueneratorFriendsSettings'));
 
 const NEUTRAL_STYLE = {
@@ -74,7 +75,8 @@ interface FriendsTabProps {
 
 const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
   const userId = useAuthStore((s) => s.user?.id);
-  const isAdmin = useCanSeeAdminTools();
+  const listed = useFriends().data ?? [];
+  const grueneratorFriends = FRIENDS.filter((f) => listed.some((l) => l.id === f.id));
   const [pickerOpen, setPickerOpen] = useState(false);
   const queryClient = useQueryClient();
   const updateAvatarOptimistic = useProfileStore((s) => s.updateAvatarOptimistic);
@@ -213,14 +215,14 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
           </div>
         )}
       </SettingsSection>
-      {isAdmin && (
+      {grueneratorFriends.some((f) => f.id === getSettingsEntry('friends.lernen').friend) && (
         <SettingsSection title="Transparenz">
           <SettingsRowLayout {...getSettingsEntry('friends.lernen')}>{null}</SettingsRowLayout>
         </SettingsSection>
       )}
-      {isAdmin && (
+      {grueneratorFriends.length > 0 && (
         <Suspense fallback={null}>
-          <GrueneratorFriendsSettings />
+          <GrueneratorFriendsSettings friends={grueneratorFriends} />
         </Suspense>
       )}
     </div>

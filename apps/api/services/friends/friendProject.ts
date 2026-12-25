@@ -18,7 +18,7 @@ import {
   type FriendId,
   type FriendProjectDefaults,
   type FriendProjectOption,
-  type FriendSettingsResponse,
+  type SocialFriendSettingsResponse,
 } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
@@ -27,7 +27,7 @@ import { getActiveProjectName, getProjectTaskTarget } from '../groups/projectRun
 
 import { ensureFriendThread } from './friendThread.js';
 
-export type FriendProjectInfo = NonNullable<FriendSettingsResponse['project']>;
+export type FriendProjectInfo = NonNullable<SocialFriendSettingsResponse['project']>;
 
 const NO_DEFAULTS: FriendProjectDefaults = { postsFor: null, account: null, landesverband: null };
 
