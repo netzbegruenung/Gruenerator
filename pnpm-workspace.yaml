@@ -35,10 +35,11 @@ minimumReleaseAgeExclude:
   # Movm/ggraphic#282) published 2026-12-09 18:19 UTC. Inert from 2026-12-12 18:20 UTC,
   # remove then.
   - '@ggraphic/core@0.1.0-alpha.9'
-  # Editor alpha.39 (undo of „Die Größe dieses Designs anpassen“ restores the previous format,
-  # Movm/ggraphic#302) published 2026-12-20 22:41 UTC. Inert from
-  # 2026-12-23 22:42 UTC, remove then.
-  - '@ggraphic/editor@0.1.0-alpha.39'
+  # Editor alpha.40 (`finishPageImage`, the AI marker in canvas exports, Movm/ggraphic#307)
+  # published 2026-12-25 10:38 UTC, with editor-chrome alpha.1, which it requires, 10:35 UTC.
+  # Inert from 2026-12-28 10:39 UTC, remove then.
+  - '@ggraphic/editor@0.1.0-alpha.40'
+  - '@ggraphic/editor-chrome@0.1.0-alpha.1'
   # GHSA-ghv9-86vm-4v8m (cross-spawn, critical, Windows only) fails the `pnpm audit`
   # gate in Guards on every PR; the floor below needs the fix release. cross-spawn
   # 7.1.2 published 2026-11-29 03:57 UTC by the same maintainer as 7.0.6.
