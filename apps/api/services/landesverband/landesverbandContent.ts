@@ -32,7 +32,7 @@ import {
 } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { embedUntrusted } from '../../routes/chat/services/untrustedContent.js';
+import { embedUntrusted } from '../ai/untrustedContent.js';
 import { isShareableTextForm } from '../user/textFormVisibility.js';
 
 import { renderRecipeSections } from './recipeSections.js';
