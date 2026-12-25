@@ -8,9 +8,10 @@ export type PushIngestErrorStatus = 400 | 403 | 404 | 422 | 500;
 export class PushIngestError extends Error {
   constructor(
     public readonly status: PushIngestErrorStatus,
-    message: string
+    /** Written for the API client; its own field so `no-raw-error-to-client` stays meaningful. */
+    public readonly clientText: string
   ) {
-    super(message);
+    super(clientText);
     this.name = 'PushIngestError';
   }
 }
