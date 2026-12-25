@@ -1,11 +1,15 @@
-import { act, fireEvent, screen } from '@testing-library/react';
+import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { act, fireEvent, screen, waitFor } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../../../stores/authStore';
 import useSidebarFavouritesStore from '../../../stores/sidebarFavouritesStore';
 import { useSidebarStore } from '../../../stores/sidebarStore';
+import { server } from '../../../test/msw-server';
 import { renderWithProviders } from '../../../test-utils';
 
+import { FriendsSidebarSection } from './FriendsSidebarSection';
 import Sidebar from './Sidebar';
 import { HOVER_CLOSE_MS, HOVER_OPEN_MS } from './useSidebarHover';
 
@@ -168,5 +172,48 @@ describe('Sidebar opened by hovering its icon', () => {
     fireEvent.pointerMove(document.body);
     wait(HOVER_CLOSE_MS);
     expect(isOpen()).toBe(true);
+  });
+});
+
+describe('Sidebar friends', () => {
+  beforeEach(() => {
+    setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
+  });
+
+  const serve = (friends: object[]) => {
+    const asked = vi.fn();
+    server.use(
+      http.get('http://localhost/api/friends', ({ request }) => {
+        asked(new URL(request.url).searchParams.get('known'));
+        return HttpResponse.json({ friends });
+      })
+    );
+    return asked;
+  };
+
+  it('draws only the friends the server lists', async () => {
+    const asked = serve([
+      {
+        id: 'social',
+        threadId: null,
+        slugSuffix: null,
+        threadTitle: null,
+        unread: false,
+        lastMessageAt: null,
+      },
+    ]);
+    renderWithProviders(<FriendsSidebarSection onNavigate={vi.fn()} />);
+
+    expect(await screen.findByRole('button', { name: 'Aktivität von Soli' })).toBeInTheDocument();
+    expect(asked).toHaveBeenCalledWith('social,assistenz');
+  });
+
+  it('draws no section when the list is empty', async () => {
+    const asked = serve([]);
+    const { queryClient } = renderWithProviders(<FriendsSidebarSection onNavigate={vi.fn()} />);
+
+    await waitFor(() => expect(queryClient.getQueryState(['friends'])?.status).toBe('success'));
+    expect(asked).toHaveBeenCalled();
+    expect(screen.queryByRole('region', { name: 'Friends' })).not.toBeInTheDocument();
   });
 });

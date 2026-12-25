@@ -58,6 +58,12 @@ export const CONFIRM_ACTION_CONFIG: Record<
     icon: 'pencil',
     confirmLabel: 'Aktualisieren',
   },
+  change_friend_settings: {
+    title: 'Einstellungen ändern',
+    description: 'Gespeichert wird erst, wenn du bestätigst.',
+    icon: 'settings',
+    confirmLabel: 'Speichern',
+  },
   modify_board: {
     title: 'Board bearbeiten',
     description: 'Die Aufgaben werden zum Board hinzugefügt.',

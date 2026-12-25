@@ -27,4 +27,12 @@ describe('loadSuggestionSources', () => {
     expect(docSql).toMatch(/left\(cd\.content, \$\d+\)/);
     expect(docSql).not.toMatch(/,\s*cd\.content\)/);
   });
+
+  it('schlägt keine Friend-Chats als letzte Arbeit vor', async () => {
+    await loadSuggestionSources('u1');
+    const chatSql = query.mock.calls
+      .map(([sql]) => sql as string)
+      .find((sql) => sql.includes('FROM chat_threads'));
+    expect(chatSql).toContain('t.friend_id IS NULL');
+  });
 });

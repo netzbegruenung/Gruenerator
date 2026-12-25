@@ -156,6 +156,8 @@ interface SettingsRowProps {
   value?: string | null;
   /** A second line under the title on both platforms (a radio option's hint). */
   subtitle?: string | null;
+  /** How many lines the subtitle may take before it is cut off. */
+  subtitleLines?: number;
   /** Something small at the trailing edge before the chevron (the avatar thumbnail). */
   trailing?: ReactNode;
   control?: RowControl;
@@ -171,6 +173,7 @@ export function SettingsRow({
   leading,
   value,
   subtitle,
+  subtitleLines = 2,
   trailing,
   control = { kind: 'navigate' },
   onPress,
@@ -323,7 +326,7 @@ export function SettingsRow({
                 IOS ? styles.subtitleIos : styles.subtitleAndroid,
                 { color: theme.textSecondary },
               ]}
-              numberOfLines={2}
+              numberOfLines={subtitleLines}
             >
               {secondLine}
             </Text>

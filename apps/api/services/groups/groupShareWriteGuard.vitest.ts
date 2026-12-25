@@ -43,6 +43,8 @@ const EXEMPT: Record<string, string> = {
   'services/sites/userSiteTrash.ts': 'purge of a trashed Website',
   // Dev-Seed (nur Bypass-Nutzer): `--reset` räumt das Test-LV „Mallorca" samt Projekt ab.
   'scripts/seed-dev-landesverband.ts': 'dev seed reset of the test Landesverband',
+  // Dev-Seed (nur Bypass-Person): ein Beitrag einer Kollegin im Testprojekt für Groalas Briefing.
+  'scripts/seed-dev-groala.ts': 'dev seed of a project post for the briefing',
 };
 
 function shareWriters(): string[] {

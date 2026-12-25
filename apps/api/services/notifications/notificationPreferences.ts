@@ -71,7 +71,8 @@ const TYPE_IMPORTANCE: Record<NotificationType, 1 | 2 | 3> = {
   // admin verdict — always deliver (incl. email) regardless of level.
   template_approved: 1,
   template_rejected: 1,
-  // Tagesbriefing: in-app only (IN_APP_ONLY), its own switch lives in the profile.
+  // Tagesbriefing: bell and push, no email from here (IN_APP_ONLY). Its own
+  // switches live in Groala's friend settings.
   daily_briefing: 2,
   // Grünerator Friends: in-app only (IN_APP_ONLY), at most one per friend and day.
   friend_message: 2,

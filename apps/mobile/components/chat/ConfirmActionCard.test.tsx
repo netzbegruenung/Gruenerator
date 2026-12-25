@@ -23,9 +23,11 @@ import { confirmChatAction } from '../../../../packages/chat/src/lib/confirmActi
 jest.mock('../../../../packages/chat/src/lib/confirmAction', () => ({
   confirmChatAction: jest.fn(),
 }));
-jest.mock('@gruenerator/chat', () =>
-  jest.requireActual('../../../../packages/chat/src/stores/confirmActionStore')
-);
+const mockRequestFriendVisitNow = jest.fn();
+jest.mock('@gruenerator/chat', () => ({
+  ...jest.requireActual<object>('../../../../packages/chat/src/stores/confirmActionStore'),
+  requestFriendVisitNow: () => mockRequestFriendVisitNow(),
+}));
 
 const mockConfirm = confirmChatAction as jest.MockedFunction<typeof confirmChatAction>;
 
@@ -340,5 +342,17 @@ describe('several cards in one answer', () => {
   it('shows no confirm-all button for a single card', async () => {
     await renderCards([board(1)]);
     expect(screen.queryByText(/Alle bestätigen/)).toBeNull();
+  });
+});
+
+describe('eine bestätigte Änderung an einem Friend', () => {
+  it('fragt ihn gleich nach seiner ersten Nachricht', async () => {
+    useConfirmActionStore.setState({ cards: {} });
+    mockRequestFriendVisitNow.mockClear();
+    mockConfirm.mockResolvedValueOnce({ status: 'confirmed' } as ConfirmActionOutcome);
+    await renderCard({ ...ACTION, actionId: 'a-friend', type: 'change_friend_settings' });
+    await fireEvent.press(screen.getByText('Speichern'));
+    await settle();
+    expect(mockRequestFriendVisitNow).toHaveBeenCalledTimes(1);
   });
 });

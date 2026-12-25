@@ -1,12 +1,12 @@
 import { type FriendId } from '@gruenerator/contracts';
 import { FRIENDS, friendSvgXml } from '@gruenerator/shared/agents';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { FRIENDS_LIST_KEY, useFriends } from '@gruenerator/shared/hooks';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Alert, View, Text, Pressable, StyleSheet } from 'react-native';
 import { SvgXml } from 'react-native-svg';
 
-import { FRIENDS_KEY, useFriends } from '../../hooks/useFriends';
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 import { openFriendSettings } from '../settings/openSettings';
 
@@ -19,8 +19,8 @@ export interface FriendTarget {
 }
 
 /**
- * „Friends“ above the chats, as on web. Renders nothing unless `GET /api/friends`
- * succeeds — the endpoint answers non-admins with 404 while `FRIENDS_ADMIN_ONLY` holds.
+ * „Friends“ above the chats, as on web: only the friends `GET /api/friends`
+ * lists, nothing while there are none.
  */
 export function FriendsSection({
   theme,
@@ -39,7 +39,7 @@ export function FriendsSection({
       return res.body;
     },
     onSuccess: (thread, friendId) => {
-      void queryClient.invalidateQueries({ queryKey: FRIENDS_KEY });
+      void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
       const friend = FRIENDS.find((f) => f.id === friendId);
       if (friend) onOpen({ threadId: thread.threadId, agentId: friend.agentId });
     },
@@ -48,18 +48,18 @@ export function FriendsSection({
     },
   });
 
-  if (!friends.data) return null;
-
-  const byId = new Map(friends.data.map((f) => [f.id, f]));
+  const byId = new Map((friends.data ?? []).map((f) => [f.id, f]));
+  const listed = FRIENDS.filter((f) => byId.has(f.id));
+  if (listed.length === 0) return null;
 
   return (
     <View accessibilityLabel="Friends" style={styles.section}>
       <Text style={[styles.heading, { color: theme.textSecondary }]}>Friends</Text>
-      {FRIENDS.map((friend) => {
-        const summary = byId.get(friend.id) ?? null;
-        const unread = summary?.unread ?? false;
+      {listed.map((friend) => {
+        const summary = byId.get(friend.id)!;
+        const unread = summary.unread;
         const paused =
-          summary?.proactive === false
+          summary.proactive === false
             ? summary.pausedReason === 'failures'
               ? 'gestört'
               : 'still'

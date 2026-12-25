@@ -1,4 +1,5 @@
 import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
+import { FRIENDS_LIST_KEY } from '@gruenerator/shared/hooks';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   FileText,
@@ -17,10 +18,12 @@ import {
   X,
   ArrowRight,
   Loader2,
+  Settings,
 } from 'lucide-react';
 import { memo, useCallback } from 'react';
 
 import { useReadonlyMode } from '../../context/ReadonlyModeContext';
+import { requestFriendVisitNow } from '../../hooks/useFriendVisit';
 import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import {
   countOpenConfirmCards,
@@ -54,6 +57,7 @@ const ICON_MAP: Record<ConfirmActionType, typeof FileText> = {
   set_antragsgruen_agenda: ClipboardList,
   edit_doc_text: Pencil,
   wolke_reorganize: FolderInput,
+  change_friend_settings: Settings,
 };
 
 const GROUP_ACTION_TYPES: ReadonlySet<ConfirmActionType> = new Set([
@@ -94,6 +98,11 @@ function useOutcomeHandler(): ConfirmOutcomeHandler {
       // /projekte und die Sidebar das eben angelegte Projekt so lange nicht.
       if (GROUP_LIST_CHANGING_TYPES.has(action.type)) {
         void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+      }
+      // Wie auf der Einstellungsseite: ein eben eingeschalteter Friend schreibt gleich.
+      if (action.type === 'change_friend_settings') {
+        void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
+        requestFriendVisitNow();
       }
       if (outcome.appliedPassages?.length) {
         const docId = outcome.url?.match(/^\/document\/([^/?#]+)/)?.[1];
@@ -189,23 +198,25 @@ export const ConfirmActionCard = memo(function ConfirmActionCard({
                   : {})}
                 className="inline-flex items-center gap-1 text-primary hover:text-primary/80 transition-colors"
               >
-                {action.type === 'modify_board'
-                  ? 'Board öffnen'
-                  : action.type === 'create_antragsgruen_site'
-                    ? 'Seite öffnen'
-                    : action.type === 'create_antragsgruen_motion'
-                      ? 'Antrag öffnen'
-                      : action.type === 'set_antragsgruen_agenda'
-                        ? 'Tagesordnung öffnen'
-                        : action.type === 'create_recurring_task'
-                          ? 'Aufgaben öffnen'
-                          : action.type === 'create_user_agent'
-                            ? 'Grünerator-Agent öffnen'
-                            : GROUP_ACTION_TYPES.has(action.type)
-                              ? 'Projekt öffnen'
-                              : NOTEBOOK_ACTION_TYPES.has(action.type)
-                                ? 'Notebook öffnen'
-                                : 'Dokument öffnen'}
+                {action.type === 'change_friend_settings'
+                  ? 'Einstellungen öffnen'
+                  : action.type === 'modify_board'
+                    ? 'Board öffnen'
+                    : action.type === 'create_antragsgruen_site'
+                      ? 'Seite öffnen'
+                      : action.type === 'create_antragsgruen_motion'
+                        ? 'Antrag öffnen'
+                        : action.type === 'set_antragsgruen_agenda'
+                          ? 'Tagesordnung öffnen'
+                          : action.type === 'create_recurring_task'
+                            ? 'Aufgaben öffnen'
+                            : action.type === 'create_user_agent'
+                              ? 'Grünerator-Agent öffnen'
+                              : GROUP_ACTION_TYPES.has(action.type)
+                                ? 'Projekt öffnen'
+                                : NOTEBOOK_ACTION_TYPES.has(action.type)
+                                  ? 'Notebook öffnen'
+                                  : 'Dokument öffnen'}
                 <ArrowRight className="h-3 w-3" />
               </a>
             </>

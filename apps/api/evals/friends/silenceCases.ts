@@ -7,7 +7,7 @@
  * 2026-12-08, damit „heute vor einem Jahr" der 08.12.2025 ist.
  */
 import { aktionstageOn } from '../../services/friends/aktionstage.js';
-import { type Inputs } from '../../services/friends/proactiveRun.js';
+import { type Inputs } from '../../services/friends/social/composeSocial.js';
 import { type SocialPost } from '../../services/friends/socialPosts.js';
 
 export interface SilenceCase {

@@ -504,6 +504,12 @@ const TOOL_METADATA: Record<string, ToolMeta> = {
     accent: 'retrieval',
     queryKeys: ['konto', 'landesverband', 'plattform', 'von', 'bis'],
   },
+  friend_einstellungen: {
+    label: 'Einstellungen',
+    activeLabel: 'Sehe in die Einstellungen',
+    iconKey: 'user',
+    accent: 'personal',
+  },
   abgeordnetenwatch: {
     label: 'Abgeordnetenwatch',
     activeLabel: 'Frage Abgeordnetenwatch ab',

@@ -113,6 +113,7 @@ import {
 } from './domainTools.js';
 import { makeEditArtifactTool } from './editorTools.js';
 import { makeEditExplainableTool, makeReadExplainableTool } from './explainableLoopTools.js';
+import { makeFriendSettingsTool } from './friendSettingsTool.js';
 import { makeGroupsTool } from './groupTools.js';
 import { makeBildAnsehenTool } from './imageTools.js';
 import { makeLandtagTool, makeNationalratTool } from './landtagTool.js';
@@ -1077,6 +1078,14 @@ NICHT für eine Zusammenfassung des ganzen Dokuments — dafür gibt es \`summar
     // Agent per `agentId` anderswo erzwingt, liest öffentliche Posts, mehr nicht.
     if (friendForAgent(state.agentConfig?.identifier)?.id === 'social') {
       tools.social_posts_lesen = makeSocialPostsTool({ sourceRegistry, state });
+    }
+    // Nur im Thread eines Friends; geteilte, temporäre und kopflose Turns haben keinen.
+    if (state.friendContext) {
+      tools.friend_einstellungen = makeFriendSettingsTool({
+        state,
+        sse: loop.sse,
+        threadId: loop.threadId ?? null,
+      });
     }
     // Documentation search (`hilfe`). Mounted broadly like the other domain
     // tools — the classifier routinely labels an operating question `direct` or

@@ -38,7 +38,8 @@ const EMAIL_HANDLED_ELSEWHERE: ReadonlySet<NotificationType> = new Set<Notificat
 // tier — e.g. one-off product announcements where a mass email/push is unwanted.
 const IN_APP_ONLY: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'new_avatars',
-  // Daily — a daily email would be spam; the sidebar marks it too.
+  // Daily — no email from here: Groala mails the briefing itself, only for those
+  // who switched it on. Push still goes out (group `briefing`).
   'daily_briefing',
   // Grünerator Friends: höchstens eine je Friend und Tag, die Seitenleiste markiert sie.
   'friend_message',

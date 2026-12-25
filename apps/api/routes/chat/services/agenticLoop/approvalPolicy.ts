@@ -92,6 +92,7 @@ export const CONFIRM_ACTION_GATED_TOOLS: ReadonlySet<string> = new Set([
   // `share_to_group` ist eine Karte, `delete` der `confirm=true`-Zweischritt;
   // `create`, `update` und `add_examples` sind privat und umkehrbar.
   'recipes',
+  'friend_einstellungen',
 ]);
 
 export function approvalScopeKey(toolName: string, origin?: ToolOrigin | null): string {
