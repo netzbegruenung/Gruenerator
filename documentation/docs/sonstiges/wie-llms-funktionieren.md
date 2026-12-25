@@ -1,6 +1,5 @@
 ---
-sidebar_custom_props:
-  group: KI verstehen
+displayed_sidebar: docsSidebar
 sidebar_label: Sprachmodelle
 laender: [de, at]
 sidebar_position: 4

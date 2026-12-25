@@ -43,17 +43,17 @@
   --primary-950: #002315;
 
   /* Secondary Color System ("Eucalyptus") */
-  --secondary-50: #F0F4F3;
-  --secondary-100: #D5E1DC;
-  --secondary-200: #BACEC6;
-  --secondary-300: #A0BBB0;
-  --secondary-400: #85A899;
-  --secondary-500: #6A9583;
-  --secondary-600: #587C6D;
-  --secondary-700: #445F54;
-  --secondary-800: #31453C;
-  --secondary-900: #1E2A25;
-  --secondary-950: #0B0F0D;
+  --secondary-50: #f0f4f3;
+  --secondary-100: #d5e1dc;
+  --secondary-200: #bacec6;
+  --secondary-300: #a0bbb0;
+  --secondary-400: #85a899;
+  --secondary-500: #6a9583;
+  --secondary-600: #587c6d;
+  --secondary-700: #445f54;
+  --secondary-800: #31453c;
+  --secondary-900: #1e2a25;
+  --secondary-950: #0b0f0d;
 
   /* Surface & Layout Tokens */
   --surface-background: #fafbfc;
@@ -158,46 +158,13 @@
   background: rgba(22, 27, 34, 0.88);
 }
 
-/* The section links sit centred between logo and search. */
-@media (min-width: 997px) {
-  .navbar__items:not(.navbar__items--right) {
-    flex: 1;
-    gap: 0.2rem;
-  }
-
-  .navbar__brand + .navbar__item {
-    margin-left: auto;
-  }
-
-  .navbar__items:not(.navbar__items--right) > .navbar__item:last-child {
-    margin-right: auto;
-  }
-}
-
 .navbar {
   --ifm-navbar-height: 3.5rem;
 }
 
-/* Section tabs as pills; the active one sits on a grey chip. */
-.navbar__item.navbar__link,
-.navbar__item > .navbar__link {
-  font-weight: 500;
-  font-size: 0.875rem;
-  color: var(--text-muted);
-  padding: 0.4rem 0.85rem;
-  border-radius: 999px;
-  transition: color 0.15s ease, background 0.15s ease;
-}
-
-.navbar__link:hover {
-  color: var(--ifm-font-color-base);
-  background: none;
-}
-
-.navbar__link--active,
-.navbar__link--active:hover {
-  color: var(--ifm-font-color-base);
-  background: var(--surface-chip);
+/* Only shown in the mobile menu, never in the bar. */
+.navbar__items .navbar-menu-only {
+  display: none;
 }
 
 /* Right side: search icon, then the one filled button. */
@@ -218,6 +185,7 @@
   margin: 0;
   font-weight: 600;
   font-size: 0.875rem;
+  transition: background 0.15s ease;
 }
 
 .navbar-cta.navbar__link:hover {
@@ -336,6 +304,25 @@
 .menu__link--sublist-caret::after,
 .menu__caret {
   display: none;
+}
+
+/* Mobile menu: groups collapse (src/theme/DocSidebar/Mobile), so they get
+   their caret back, tap-sized rows and an indent for the open group. */
+.navbar-sidebar .menu__link {
+  font-size: 0.9375rem;
+  padding: 0.6rem 0.75rem;
+}
+
+.navbar-sidebar .menu__list-item:not(:first-child) > .menu__list-item-collapsible {
+  margin-top: 0;
+}
+
+.navbar-sidebar .menu__list .menu__list {
+  padding-left: 0.75rem;
+}
+
+.navbar-sidebar .menu__link--sublist-caret::after {
+  display: block;
 }
 
 /* ============================================

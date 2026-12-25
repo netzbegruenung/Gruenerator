@@ -1,19 +1,13 @@
 import { themes as prismThemes } from 'prism-react-renderer';
 import type { Config } from '@docusaurus/types';
 import type * as Preset from '@docusaurus/preset-classic';
-import { SECTIONS, EXTRA_LINKS } from './src/nav/sections';
-import { groupedSidebarItems } from './src/nav/sidebarGroups';
+import { SECTIONS, ABOUT_LINKS, EXTRA_LINKS } from './src/nav/sections';
+import { menuTopics } from './src/nav/menuTopics';
 
 // This runs in Node.js - Don't use client-side code here (browser APIs, JSX...)
 
-// Navbar, footer and the startpage grid all come from src/nav/sections.ts —
-// edit the structure there, not here.
-function section(id: string) {
-  const found = SECTIONS.find((s) => s.id === id);
-  if (!found) throw new Error(`sections.ts has no section '${id}'`);
-  return found;
-}
-
+// The footer and the startpage grid come from src/nav/sections.ts, the page
+// navigation from sidebars.ts — edit the structure there, not here.
 const config: Config = {
   title: 'Grünerator Doku',
   tagline: 'Dokumentation für den Grünerator',
@@ -99,8 +93,6 @@ const config: Config = {
           // The sidebar already says where a page sits; a breadcrumb row above
           // every title repeated it (quiet layout, 12/2026).
           breadcrumbs: false,
-          // Group headings inside Basics — see src/nav/sidebarGroups.ts. Guides group by folder instead.
-          sidebarItemsGenerator: groupedSidebarItems,
         },
         blog: false,
         theme: {
@@ -708,9 +700,9 @@ const config: Config = {
           // finetuning and welches-ki-tool-wofuer are temporarily out of the
           // docs (see docs.exclude above) — their old addresses land on the
           // Basics intro until the pages come back.
-          { from: '/docs/llm-basics/finetuning', to: section('basics').intro },
-          { from: '/docs/grundlagen/finetuning', to: section('basics').intro },
-          { from: '/docs/grundlagen/welches-ki-tool-wofuer', to: section('basics').intro },
+          { from: '/docs/llm-basics/finetuning', to: '/docs/basics/intro' },
+          { from: '/docs/grundlagen/finetuning', to: '/docs/basics/intro' },
+          { from: '/docs/grundlagen/welches-ki-tool-wofuer', to: '/docs/basics/intro' },
           {
             from: '/docs/llm-sonstiges/risiken-und-gefahren-von-llms',
             to: '/docs/sonstiges/risiken-und-gefahren-von-llms',
@@ -725,10 +717,6 @@ const config: Config = {
           // umlauts and all — so they are spelled out here, not computed.
           // newsletter/ and signal-nachrichten/ keep their category pages
           // inside the archive below Sonstiges and need no rule.
-          {
-            from: '/docs/category/über-den-grünerator',
-            to: section('basics').intro,
-          },
           { from: '/docs/category/chat', to: '/docs/guides/chat' },
           { from: '/docs/category/wissen', to: '/docs/guides/projekte/projekt-erstellen' },
           { from: '/docs/category/grüneratoren', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
@@ -740,7 +728,7 @@ const config: Config = {
             from: '/docs/category/integrationen',
             to: '/docs/guides/verbinden/konnektoren-einrichten',
           },
-          { from: '/docs/category/grundlagen', to: section('basics').intro },
+          { from: '/docs/category/grundlagen', to: '/docs/basics/intro' },
         ],
         // Keep both generations of archive URLs working after moving the
         // archive below Sonstiges.
@@ -827,23 +815,16 @@ const config: Config = {
         srcDark: 'img/gruenerator_logo_weiss.svg',
       },
       items: [
-        // One docSidebar entry per area: it highlights the active area and
-        // swaps the sidebar to it. `navbarOrder` pulls single entries to the
-        // front; the rest keep the order they have in sections.ts, which is
-        // also the startpage's.
-        ...SECTIONS.slice()
-          .sort((a, b) => (a.navbarOrder ?? Infinity) - (b.navbarOrder ?? Infinity))
-          .map((s) => ({
-            type: 'docSidebar' as const,
-            sidebarId: s.sidebarId,
-            label: s.label,
-            position: 'left' as const,
-          })),
-        {
-          to: EXTRA_LINKS.webinare.to,
-          label: EXTRA_LINKS.webinare.label,
-          position: 'left',
-        },
+        // The topics fill the mobile main menu only; custom.css hides them in
+        // the bar itself.
+        ...menuTopics(__dirname).map(({ label, to }) => ({
+          to,
+          label,
+          position: 'left' as const,
+          className: 'navbar-menu-only',
+          // Exact match: /docs/guides would otherwise be active on every guide.
+          activeBaseRegex: `^${to}/?$`,
+        })),
         {
           href: 'https://gruenerator.eu',
           label: 'Zum Grünerator',
@@ -861,7 +842,7 @@ const config: Config = {
         },
         {
           title: 'Verstehen',
-          items: section('basics').topPages ?? [],
+          items: ABOUT_LINKS,
         },
         {
           title: 'Mehr',
