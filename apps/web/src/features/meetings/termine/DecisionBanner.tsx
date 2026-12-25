@@ -9,7 +9,7 @@ import { messageOf } from '../useMeetings';
 import { pollPath } from './paths';
 
 const button =
-  'min-h-12 cursor-pointer rounded-full border-none font-[inherit] text-base font-bold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
+  'min-h-11 cursor-pointer rounded-full border-none font-[inherit] text-widget font-normal focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white';
 
 /** The fixed date, for everybody who opens the link. */
 export function DecisionBanner({

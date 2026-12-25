@@ -16,8 +16,9 @@ const pollKey = (token: string) => [...POLLS_KEY, 'one', token] as const;
 /** Whoever calls these says what went wrong; App.tsx would say it a second time. */
 const SILENT = { silent: true };
 
-export function usePolls() {
+export function usePolls(enabled: boolean) {
   return useQuery({
+    enabled,
     queryKey: [...POLLS_KEY, 'list'],
     staleTime: 0,
     queryFn: async () => {

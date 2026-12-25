@@ -8,6 +8,8 @@ import { PiPlant, PiX } from 'react-icons/pi';
 
 import { messageOf, useMeetingChatHistory } from '../useMeetings';
 
+import { quietButton } from './buttons';
+
 const STARTERS = ['Was sind meine Aufgaben?', 'Was wurde beschlossen?'];
 
 function Welcome() {
@@ -99,7 +101,11 @@ export default function MeetingChat({
       ) : !history.data ? (
         <div className="flex flex-col items-start gap-sm px-4">
           <p className="m-0">Der Verlauf konnte nicht geladen werden. {messageOf(history.error)}</p>
-          <Button variant="outline" size="sm" onClick={() => void history.refetch()}>
+          <Button
+            variant="brand-outline"
+            className={quietButton}
+            onClick={() => void history.refetch()}
+          >
             Nochmal versuchen
           </Button>
         </div>

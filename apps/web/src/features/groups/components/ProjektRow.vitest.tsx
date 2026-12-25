@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { axe, renderWithProviders } from '../../../test-utils';
 
-import { ProjektCard } from './ProjektCard';
+import { ProjektRow } from './ProjektRow';
 
 import type { GroupSummary } from '@gruenerator/shared/groups';
 
@@ -26,9 +26,9 @@ const teamProjekt: GroupSummary = {
   member_count: 3,
 };
 
-describe('ProjektCard', () => {
+describe('ProjektRow', () => {
   it('links to the group path built from the projekt', () => {
-    renderWithProviders(<ProjektCard projekt={personalProjekt} />);
+    renderWithProviders(<ProjektRow projekt={personalProjekt} />);
     expect(screen.getByRole('link', { name: /Mein Projekt/ })).toHaveAttribute(
       'href',
       '/projekte/projekt-1'
@@ -37,7 +37,7 @@ describe('ProjektCard', () => {
 
   it('shows the description but no member count or activity date', () => {
     renderWithProviders(
-      <ProjektCard
+      <ProjektRow
         projekt={{
           ...teamProjekt,
           description: 'Wahlkampf 2027',
@@ -51,31 +51,33 @@ describe('ProjektCard', () => {
   });
 
   it('offers favourites to everyone and archiving only to admins', async () => {
-    const { user, unmount } = renderWithProviders(<ProjektCard projekt={teamProjekt} />);
+    const { user, unmount } = renderWithProviders(<ProjektRow projekt={teamProjekt} />);
     await user.click(screen.getByRole('button', { name: 'Aktionen' }));
     expect(await screen.findByRole('menuitem', { name: /Zu Favoriten/ })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: /Archivieren/ })).not.toBeInTheDocument();
     unmount();
-    renderWithProviders(<ProjektCard projekt={{ ...teamProjekt, isAdmin: true }} />);
+    renderWithProviders(<ProjektRow projekt={{ ...teamProjekt, isAdmin: true }} />);
     await user.click(screen.getByRole('button', { name: 'Aktionen' }));
     expect(await screen.findByRole('menuitem', { name: /Archivieren/ })).toBeInTheDocument();
   });
 
   it('puts the project into the sidebar favourites', async () => {
-    const { user } = renderWithProviders(<ProjektCard projekt={teamProjekt} />);
+    const { user } = renderWithProviders(<ProjektRow projekt={teamProjekt} />);
     await user.click(screen.getByRole('button', { name: 'Aktionen' }));
     await user.click(await screen.findByRole('menuitem', { name: /Zu Favoriten/ }));
     expect(useSidebarFavouritesStore.getState().favouriteIds).toContain('projekt:projekt-2');
   });
 
-  it('renders initials when there is no avatar_url', () => {
-    renderWithProviders(<ProjektCard projekt={personalProjekt} />);
-    expect(screen.getByText('MP')).toBeInTheDocument();
+  it('names its kind only where other kinds stand next to it', () => {
+    const { rerender } = renderWithProviders(<ProjektRow projekt={personalProjekt} />);
+    expect(screen.queryByText('Projekt')).not.toBeInTheDocument();
+    rerender(<ProjektRow projekt={personalProjekt} kind="Projekt" />);
+    expect(screen.getByText('Projekt')).toBeInTheDocument();
   });
 
   it('loads the avatar from the group avatar endpoint, not the stored filename', () => {
     const { container } = renderWithProviders(
-      <ProjektCard projekt={{ ...teamProjekt, avatar_url: 'projekt-2-1700000000000.webp' }} />
+      <ProjektRow projekt={{ ...teamProjekt, avatar_url: 'projekt-2-1700000000000.webp' }} />
     );
     expect(container.querySelector('img')).toHaveAttribute(
       'src',
@@ -86,28 +88,32 @@ describe('ProjektCard', () => {
   it('has no axe violations', async () => {
     const { container } = renderWithProviders(
       <ul>
-        <ProjektCard projekt={teamProjekt} />
+        <ProjektRow projekt={teamProjekt} />
       </ul>
     );
     expect(await axe(container)).toHaveNoViolations();
   });
 
   it('renders a chosen colour through the audited palette variables', () => {
-    renderWithProviders(<ProjektCard projekt={{ ...teamProjekt, color: 'gruen' }} />);
-    const badge = screen.getByText('GN').parentElement!;
+    const { container } = renderWithProviders(
+      <ProjektRow projekt={{ ...teamProjekt, color: 'gruen' }} />
+    );
+    const badge = container.querySelector('svg')!;
     expect(badge.style.getPropertyValue('--tile-bg')).toBe('#DDEFD9');
     expect(badge.style.getPropertyValue('--tile-title-dark')).toBe('#A9D8AC');
   });
 
   it('ignores an unknown colour key and keeps the default tone', () => {
-    renderWithProviders(<ProjektCard projekt={{ ...teamProjekt, color: 'neon' }} />);
-    const badge = screen.getByText('GN').parentElement!;
+    const { container } = renderWithProviders(
+      <ProjektRow projekt={{ ...teamProjekt, color: 'neon' }} />
+    );
+    const badge = container.querySelector('svg')!;
     expect(badge.style.getPropertyValue('--tile-bg')).toBe('');
   });
 
   it('marks an archived projekt in the meta line', () => {
     renderWithProviders(
-      <ProjektCard projekt={{ ...teamProjekt, archived_at: '2026-11-22T10:00:00Z' }} />
+      <ProjektRow projekt={{ ...teamProjekt, archived_at: '2026-11-22T10:00:00Z' }} />
     );
     expect(screen.getByText('Archiviert')).toBeInTheDocument();
   });

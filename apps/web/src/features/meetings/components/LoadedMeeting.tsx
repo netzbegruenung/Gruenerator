@@ -7,6 +7,8 @@ import { Link, useParams } from 'react-router-dom';
 
 import { messageOf, useMeeting } from '../useMeetings';
 
+import { quietButton } from './buttons';
+
 const PAGE = 'page-surface min-h-dvh bg-background';
 
 function Message({ children }: { children: ReactNode }) {
@@ -44,7 +46,9 @@ export function LoadedMeeting({ children }: { children: (meeting: Meeting) => Re
       <Message>
         <div role="alert" className="contents">
           <p className="m-0">{messageOf(error)}</p>
-          <Button onClick={() => void refetch()}>Nochmal versuchen</Button>
+          <Button variant="brand-outline" className={quietButton} onClick={() => void refetch()}>
+            Nochmal versuchen
+          </Button>
         </div>
         {toList}
       </Message>

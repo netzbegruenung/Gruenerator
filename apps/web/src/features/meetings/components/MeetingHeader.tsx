@@ -4,10 +4,9 @@ import { cn, useIsMobile } from '@gruenerator/ui';
 import { PiArrowLeft, PiDotsThree, PiMagnifyingGlass, PiX } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { ActionMenu, type MenuAction } from '../../../components/common/ActionMenu';
 import { formatDay, formatDuration } from '../formatMeeting';
 import { speakerName } from '../people';
-
-import { ActionMenu, type MenuAction } from './ActionMenu';
 
 const PEOPLE_SHOWN = 4;
 const iconButton =

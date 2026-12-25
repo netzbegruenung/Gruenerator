@@ -1,29 +1,21 @@
-import {
-  Input,
-  OverviewGrid,
-  OverviewIcon,
-  OverviewSection,
-  widgetAction,
-  WidgetNote,
-} from '@gruenerator/ui';
-import { memo, useMemo, useState } from 'react';
-import { PiGlobe } from 'react-icons/pi';
+import { EntryList, PeopleThumb, widgetAction } from '@gruenerator/ui';
+import { memo, useId, useMemo, useState } from 'react';
 
-import { OverviewCard } from '../../../components/common/OverviewCard';
+import { EntryRow } from '../../../components/common/EntryRow';
 import { useDiscoverPublicGroups, useRequestToJoin } from '../hooks/useGroupRequests';
 
-const SHOWN = 6;
-
 interface PublicGroupsSectionProps {
+  /** Das Suchwort aus dem Kopf der Seite. */
+  search: string;
   onSuccessMessage: (msg: string) => void;
   onErrorMessage: (msg: string) => void;
 }
 
 const PublicGroupsSection = memo(
-  ({ onSuccessMessage, onErrorMessage }: PublicGroupsSectionProps) => {
+  ({ search, onSuccessMessage, onErrorMessage }: PublicGroupsSectionProps) => {
     const { data: publicGroups } = useDiscoverPublicGroups();
     const requestToJoin = useRequestToJoin();
-    const [search, setSearch] = useState('');
+    const titleId = useId();
     const [pendingId, setPendingId] = useState<string | null>(null);
 
     const filtered = useMemo(() => {
@@ -33,7 +25,7 @@ const PublicGroupsSection = memo(
       return groups.filter((g) => g.name.toLowerCase().includes(q));
     }, [publicGroups, search]);
 
-    if (!publicGroups || publicGroups.length === 0) return null;
+    if (filtered.length === 0) return null;
 
     const handleRequest = (groupId: string) => {
       setPendingId(groupId);
@@ -45,59 +37,42 @@ const PublicGroupsSection = memo(
     };
 
     return (
-      <OverviewSection
-        title="Öffentliche Projekte"
-        actions={
-          publicGroups.length > SHOWN && (
-            <Input
-              type="search"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              aria-label="Öffentliche Projekte durchsuchen"
-              placeholder="Suchen …"
-              className="h-9 w-32 rounded-full sm:w-48"
-            />
-          )
-        }
-      >
-        {filtered.length === 0 ? (
-          <WidgetNote>Keine öffentlichen Projekte gefunden.</WidgetNote>
-        ) : (
-          // Ohne Link: ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann.
-          <OverviewGrid limit={SHOWN}>
-            {filtered.map((group) => {
-              const isSubmitting = pendingId === group.id && requestToJoin.isPending;
-              return (
-                <OverviewCard
-                  key={group.id}
-                  title={group.name}
-                  badge={<OverviewIcon icon={PiGlobe} />}
-                  detail={[
-                    `${group.member_count} Mitglied${group.member_count === 1 ? '' : 'er'}`,
-                    group.description,
-                  ]}
-                  action={
-                    group.request_status === 'pending' ? (
-                      <span className="text-sm text-muted-foreground">Anfrage gesendet</span>
-                    ) : (
-                      <button
-                        type="button"
-                        className={widgetAction}
-                        disabled={isSubmitting}
-                        onClick={() => handleRequest(group.id)}
-                      >
-                        {group.request_status === 'denied'
-                          ? 'Erneut anfragen'
-                          : 'Beitritt anfragen'}
-                      </button>
-                    )
-                  }
-                />
-              );
-            })}
-          </OverviewGrid>
-        )}
-      </OverviewSection>
+      <section aria-labelledby={titleId} className="mt-10">
+        <h2 id={titleId} className="m-0 mb-1 text-widget-title font-bold text-foreground-heading">
+          Öffentliche Projekte
+        </h2>
+        {/* Ohne Link: ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann. */}
+        <EntryList>
+          {filtered.map((group) => {
+            const isSubmitting = pendingId === group.id && requestToJoin.isPending;
+            return (
+              <EntryRow
+                key={group.id}
+                title={group.name}
+                thumb={<PeopleThumb />}
+                detail={[
+                  `${group.member_count} Mitglied${group.member_count === 1 ? '' : 'er'}`,
+                  group.description,
+                ]}
+                action={
+                  group.request_status === 'pending' ? (
+                    <span className="text-sm text-muted-foreground">Anfrage gesendet</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={widgetAction}
+                      disabled={isSubmitting}
+                      onClick={() => handleRequest(group.id)}
+                    >
+                      {group.request_status === 'denied' ? 'Erneut anfragen' : 'Beitritt anfragen'}
+                    </button>
+                  )
+                }
+              />
+            );
+          })}
+        </EntryList>
+      </section>
     );
   }
 );
