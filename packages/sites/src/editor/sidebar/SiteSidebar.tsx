@@ -7,8 +7,10 @@ import { useEffect, useRef, type ReactNode } from 'react';
 import { FiList, FiX } from 'react-icons/fi';
 import { useNavigate } from 'react-router-dom';
 
+import { LanguageSettings } from '../../components/editor/settings/LanguageSettings';
 import { SettingsPanel } from '../../components/editor/settings/SettingsPanel';
 import { useDraft } from '../../draft/SiteDraftContext';
+import { useLanguagesEnabled } from '../../hooks/useSiteLanguages';
 import { useSitesAssistant, useSitesPaths } from '../../SitesContext';
 import { useEditorPrefs } from '../../stores/editorPrefsStore';
 import { useEditorStore } from '../../stores/editorStore';
@@ -41,6 +43,7 @@ export function SiteSidebarTabs({
   const tab = useEditorStore((s) => s.sidebarTab);
   const openTab = useEditorStore((s) => s.openSidebarTab);
   const hasChat = useSitesAssistant() !== null;
+  const hasLanguages = useLanguagesEnabled();
   const paths = useSitesPaths();
   const navigate = useNavigate();
   const isMobile = useIsCanvasMobile();
@@ -57,7 +60,10 @@ export function SiteSidebarTabs({
   const layersOpen = showLayers && menu === 'order';
   // On a desktop the blog is reached from the site menu in the top bar, not from the rail.
   const tabs = SIDEBAR_TABS.filter(
-    (t) => (hasChat || t.id !== 'chat') && (t.id !== 'blog' || (handle !== undefined && isMobile))
+    (t) =>
+      (hasChat || t.id !== 'chat') &&
+      (hasLanguages || t.id !== 'sprachen') &&
+      (t.id !== 'blog' || (handle !== undefined && isMobile))
   );
   const onTabClick = (id: SidebarTabId) => {
     // One menu at a time: a tab replaces the layers.
@@ -177,6 +183,7 @@ export function SiteSidebarPanel() {
           }}
         />
       ),
+      sprachen: <LanguageSettings />,
       einstellungen: <SettingsPanel />,
     }[tab];
   } else if (elementPanel !== null && selection !== null && blockType !== null) {
