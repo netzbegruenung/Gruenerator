@@ -337,6 +337,7 @@ export * from './media/mediaItem.js';
 export * from './media/shareUrl.js';
 export * from './media/srcset.js';
 export * from './media/dataUrl.js';
+export * from './media/aiMarker.js';
 export * from './media/stockImages.js';
 export * from './stickers/catalog.js';
 export * from './stickers/profilbildAssets.js';
