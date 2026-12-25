@@ -11,48 +11,18 @@ import { axe, renderWithProviders, screen } from '../../test-utils';
 
 import MeetingPage from './MeetingPage';
 import MeetingsPage from './MeetingsPage';
+import { MEETING } from './testMeeting';
 
 vi.mock('../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
 }));
 
 const API = 'http://localhost/api/meetings';
-const ID = '11111111-1111-4111-8111-111111111111';
+const ID = MEETING.id;
 const BOARD = '22222222-2222-4222-8222-222222222222';
 const GONE = 'Dieses Meeting gibt es nicht mehr oder es wird nicht mehr mit dir geteilt.';
 
-const MEETING = {
-  id: ID,
-  slugSuffix: 'abcd23',
-  title: 'Fraktionssitzung',
-  preview: 'Tempo 30.',
-  startedAt: '2026-12-22T18:00:00.000Z',
-  durationSeconds: 5520,
-  status: 'ready',
-  errorStep: null,
-  error: null,
-  isOwner: true,
-  recordingId: null,
-  source: 'upload',
-  participants: ['Lena', 'Tarik Yilmaz'],
-  transcript: [
-    { start: 0, end: 4, speaker: 'Lena', text: 'Dann kommen wir zur Schulstraße.' },
-    { start: 65, end: 70, speaker: 'Tarik Yilmaz', text: 'Wir brauchen die Unfallzahlen.' },
-  ],
-  analysis: {
-    summary: 'Die Fraktion bringt den Antrag ein.',
-    topics: [],
-    decisions: [{ text: 'Antrag auf Tempo 30 einbringen' }],
-    tasks: [
-      { text: 'Unfallzahlen anfragen', person: 'Tarik Yilmaz' },
-      { text: 'Haushalt aufbereiten', person: 'Lena' },
-      { text: 'Raum buchen', person: null },
-    ],
-  },
-  lastExport: null as { boardId: string; boardTitle: string } | null,
-};
-
-let meeting: Omit<typeof MEETING, 'lastExport'> & Pick<typeof MEETING, 'lastExport'>;
+let meeting: typeof MEETING;
 let exports: Record<string, unknown>[];
 
 function Path() {
@@ -112,16 +82,29 @@ describe('the list', () => {
       })
     );
 
-  it('opens finished meetings only', async () => {
-    list([{}, { id: 'b', slugSuffix: 'b', title: 'AG Mobilität', status: 'analyzing' }]);
+  it('opens a finished meeting, and the evaluation of one that is being created', async () => {
+    list([
+      {},
+      { id: 'b', slugSuffix: 'b', title: 'AG Mobilität', status: 'analyzing', recordingId: 'r2' },
+    ]);
     const { container } = await mount('/meetings');
     expect(await screen.findByRole('link', { name: /Fraktionssitzung/ })).toHaveAttribute(
       'href',
       '/meetings/fraktionssitzung-abcd23'
     );
-    expect(screen.getByText('Wird erstellt')).toBeInTheDocument();
-    expect(screen.queryByRole('link', { name: /AG Mobilität/ })).not.toBeInTheDocument();
+    expect(screen.getByText('Noch nicht geprüft')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /AG Mobilität\s*Wird erstellt/ })).toHaveAttribute(
+      'href',
+      '/meetings/auswertung/r2'
+    );
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('shows the duration once somebody has reviewed it, and to those it is shared with', async () => {
+    list([{ isReviewed: true }, { id: 'b', slugSuffix: 'b', title: 'AG', isOwner: false }]);
+    await mount('/meetings');
+    expect(await screen.findAllByText(/1 Std\. 32 Min\./)).toHaveLength(2);
+    expect(screen.queryByText('Noch nicht geprüft')).not.toBeInTheDocument();
   });
 
   it('searches on the server and says when nothing is found', async () => {
@@ -186,11 +169,59 @@ describe('the meeting page', () => {
     expect(await screen.findByRole('heading', { level: 1 })).toHaveTextContent('Fraktionssitzung');
     expect(await region('Zusammenfassung')).toHaveTextContent('Die Fraktion bringt');
     expect(await region('Beschlüsse')).toHaveTextContent('Antrag auf Tempo 30');
-    expect(await region('Transkript')).toHaveTextContent('1:05Tarik Yilmaz');
+    expect(await region('Transkript')).toHaveTextContent('1:05Stimme 2');
     const tasks = await region('Aufgaben');
     expect(within(tasks).getAllByRole('listitem')).toHaveLength(3);
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('says that nobody has reviewed it, before sharing and exporting too, and blocks nothing', async () => {
+    const { user } = await mount();
+    await region('Zusammenfassung');
+    expect(screen.getByText('Noch nicht geprüft')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Prüfen' })).toHaveAttribute(
+      'href',
+      '/meetings/fraktionssitzung-abcd23/pruefen'
+    );
+    expect(
+      within(await region('Aufgaben')).getByText(', nicht sicher erkannt')
+    ).toBeInTheDocument();
+    server.use(
+      http.get(`${API}/${ID}/shares`, () =>
+        HttpResponse.json({ people: [], projects: [], candidates: { people: [], projects: [] } })
+      )
+    );
+    await user.click(await button('Teilen'));
+    const share = await screen.findByRole('dialog', { name: 'Meeting teilen' });
+    expect(share).toHaveTextContent(/Noch nicht geprüft/);
+    await user.keyboard('{Escape}');
+    await user.click(await button('Aufgaben: Mehr'));
+    await user.click(await item('3 Aufgaben in Board exportieren'));
+    const dialog = await screen.findByRole('dialog', { name: '3 Aufgaben exportieren' });
+    expect(dialog).toHaveTextContent(/Noch nicht geprüft/);
+    expect(await within(dialog).findByRole('button', { name: 'Fraktion' })).toBeEnabled();
+  });
+
+  it('can be corrected later as well', async () => {
+    meeting.isReviewed = true;
+    const { user } = await mount();
+    await region('Zusammenfassung');
+    expect(screen.queryByText('Noch nicht geprüft')).not.toBeInTheDocument();
+    await user.click(await button('Mehr'));
+    await user.click(await item('Auswertung bearbeiten'));
+    await waitFor(() =>
+      expect(screen.getByTestId('path')).toHaveTextContent(
+        '/meetings/fraktionssitzung-abcd23/pruefen'
+      )
+    );
+  });
+
+  it('calls the owner „Du“', async () => {
+    meeting.voices[1] = { id: 's2', name: 'Moritz', isMe: true };
+    await mount();
+    expect(await region('Aufgaben')).toHaveTextContent('Haushalt aufbereitenDu');
+    expect(await region('Transkript')).toHaveTextContent('1:05Du');
   });
 
   it('says so when there are no tasks and no decisions', async () => {
@@ -208,7 +239,7 @@ describe('the meeting page', () => {
     expect(await screen.findByText('2 Treffer')).toBeInTheDocument();
     expect(screen.getAllByText('Unfallzahlen', { selector: 'mark' })).toHaveLength(2);
     expect(await axe(container)).toHaveNoViolations();
-    await user.click(await button(/Transkript · Tarik/));
+    await user.click(await button(/Transkript · Stimme 2/));
     expect(search).toHaveValue('');
     await waitFor(() => expect(document.activeElement).toHaveTextContent('Wir brauchen die'));
     await user.type(search, 'gibtesnicht');
@@ -362,7 +393,7 @@ describe('exporting tasks', () => {
     await user.click(await button('Aufgaben: Mehr'));
     await user.click(await item('Als Liste kopieren'));
     expect(await navigator.clipboard.readText()).toBe(
-      '- Tarik Yilmaz: Unfallzahlen anfragen\n- Lena: Haushalt aufbereiten\n- Raum buchen'
+      '- Lena: Unfallzahlen anfragen\n- Stimme 2: Haushalt aufbereiten\n- Raum buchen'
     );
   });
 });

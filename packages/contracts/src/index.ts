@@ -155,6 +155,7 @@ export * from './schemas/chatThreadSharing.js';
 export * from './schemas/explainables.js';
 export * from './schemas/podcasts.js';
 export * from './schemas/meetings.js';
+export * from './schemas/meetingReview.js';
 export * from './schemas/artifactPanelMessages.js';
 export * from './schemas/videoAi.js';
 export * from './schemas/studioAssets.js';

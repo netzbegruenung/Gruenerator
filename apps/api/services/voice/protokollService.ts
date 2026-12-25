@@ -75,7 +75,10 @@ function getSpeakerModel() {
   return getProtokollModel();
 }
 
-export async function identifySpeakers(diarizedText: string): Promise<Record<string, string>> {
+export async function identifySpeakers(
+  diarizedText: string,
+  { namesOnly = false }: { namesOnly?: boolean } = {}
+): Promise<Record<string, string>> {
   const speakerIds = [...new Set(diarizedText.match(/\[speaker_\d+\]/g) || [])].map((s) =>
     s.slice(1, -1)
   );
@@ -87,7 +90,11 @@ export async function identifySpeakers(diarizedText: string): Promise<Record<str
     model: getSpeakerModel(),
     system: `Du analysierst Transkriptionen mit Sprecher*innen-Markierungen und identifizierst die Namen der Sprecher*innen anhand von Kontexthinweisen im Text (z.B. "Herr X", "Frau Y", direkte Ansprachen, Namensnennung).
 
-Antworte NUR mit einem JSON-Objekt, das Speaker-IDs auf Namen abbildet. Wenn du einen Namen nicht sicher zuordnen kannst, verwende eine beschreibende Rolle (z.B. "Moderator*in", "Interviewer*in").
+Antworte NUR mit einem JSON-Objekt, das Speaker-IDs auf Namen abbildet. ${
+      namesOnly
+        ? 'Nenne nur Namen, die im Gespräch fallen und klar zu dieser Stimme gehören. Rate nie: Bist du nicht sicher, lass die Speaker-ID weg. Rollen wie "Moderator*in" sind keine Namen.'
+        : 'Wenn du einen Namen nicht sicher zuordnen kannst, verwende eine beschreibende Rolle (z.B. "Moderator*in", "Interviewer*in").'
+    }
 
 Beispiel-Antwort:
 {"speaker_0": "Markus Lanz", "speaker_1": "Eva Dunz", "speaker_2": "Roderich Kiesewetter"}`,
@@ -226,8 +233,7 @@ export async function generateProtokoll({
 export async function writeMinutes({
   inputText,
   protokollTyp,
-  notes,
-}: ProtokollRequest): Promise<string> {
+}: Omit<ProtokollRequest, 'notes'>): Promise<string> {
   const startedAt = Date.now();
   const source =
     inputText.length <= TRANSCRIPT_SECTION_CHARS
@@ -235,7 +241,7 @@ export async function writeMinutes({
       : `folgender Mitschrift:\n\n<mitschrift>\n${(await readTranscript(inputText)).course}\n</mitschrift>`;
   return writeProtokoll(
     protokollTyp,
-    `${source}${notesBlock(notes)}\n\nSchreib keine Abschnitte mit Beschlüssen oder Aufgaben: Beide Listen werden danach vollständig angehängt.`,
+    `${source}\n\nSchreib keine Abschnitte mit Beschlüssen oder Aufgaben: Beide Listen werden danach vollständig angehängt.`,
     PROTOKOLL_BUDGET_MS - (Date.now() - startedAt)
   );
 }

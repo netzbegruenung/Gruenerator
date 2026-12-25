@@ -7,8 +7,8 @@ interface MeetingStore extends MeetingStatus {
   systemHeardAt: number;
   /** The recording that just ended and is to be evaluated. */
   finishedId: string | null;
-  /** The recordings of this Mac are being deleted: one that stops now is not sent off. */
-  isSigningOut: boolean;
+  /** What is being recorded gets deleted: a recording that stops now is not sent off. */
+  isDiscarding: boolean;
   /** Why the keyboard shortcut does not work. */
   shortcutError: string | null;
   /** Takes over the state of the native side. */
@@ -16,6 +16,8 @@ interface MeetingStore extends MeetingStatus {
   start: () => Promise<void>;
   pause: (paused: boolean) => Promise<void>;
   stop: () => Promise<void>;
+  /** Stops the recording and deletes it. */
+  discard: () => Promise<void>;
   /** Hands `finishedId` out once. */
   takeFinished: () => string | null;
 }
@@ -31,7 +33,7 @@ export const useMeetingStore = create<MeetingStore>()((set, get) => ({
   error: null,
   systemHeardAt: 0,
   finishedId: null,
-  isSigningOut: false,
+  isDiscarding: false,
   shortcutError: null,
 
   sync: async () => {
@@ -59,6 +61,16 @@ export const useMeetingStore = create<MeetingStore>()((set, get) => ({
       await meetingBridge.stop();
     } finally {
       await get().sync();
+    }
+  },
+  discard: async () => {
+    const { id, stop } = get();
+    set({ isDiscarding: true });
+    try {
+      await stop();
+      if (id) await meetingBridge.discard(id);
+    } finally {
+      set({ finishedId: null, isDiscarding: false });
     }
   },
   takeFinished: () => {

@@ -65,6 +65,8 @@ export const notificationTypeSchema = z.enum([
   'support_reply',
   // A Chatbot needs its owner: day limit reached, or most visitors found its answers unhelpful.
   'chatbot_attention',
+  'meeting_ready',
+  'meeting_failed',
 ]);
 export type NotificationType = z.infer<typeof notificationTypeSchema>;
 

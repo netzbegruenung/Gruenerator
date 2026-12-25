@@ -27,8 +27,8 @@ export function GlobalBridges() {
   // The project page is full of widgets down to its bottom edge (on phones the composer
   // sits there); Support is in the account menu.
   const onProjectPage = /^\/projekte\/[^/]+\/?$/.test(pathname);
-  // On phones the chat of a meeting ends at the bottom edge, its send button in this corner.
-  const onMeetingPage = /^\/meetings\/[^/]+\/?$/.test(pathname);
+  // On phones a meeting has its chat at the bottom edge, recording and review their buttons.
+  const onMeetingPage = /^\/meetings\/./.test(pathname);
 
   useDesktopMenu();
 

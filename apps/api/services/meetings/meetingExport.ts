@@ -24,7 +24,7 @@ import { getMeetingForWork } from './meetingRepository.js';
 
 const log = createLogger('MeetingExport');
 
-export const cardTitle = (task: MeetingTask): string =>
+export const cardTitle = (task: Pick<MeetingTask, 'text' | 'person'>): string =>
   task.person ? `${task.person}: ${task.text}` : task.text;
 
 export type ExportResult =

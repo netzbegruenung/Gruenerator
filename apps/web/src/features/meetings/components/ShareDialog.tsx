@@ -1,10 +1,11 @@
-import { type MeetingShareKind } from '@gruenerator/contracts';
+import { type Meeting, type MeetingShareKind } from '@gruenerator/contracts';
 import { Button, Dialog, DialogFrame, WidgetNote } from '@gruenerator/ui';
 import { useId, useState } from 'react';
 
 import { messageOf, useMeetingShares } from '../useMeetings';
 
 import { ErrorText } from './ErrorText';
+import { UnreviewedHint } from './UnreviewedHint';
 
 interface Target {
   id: string;
@@ -84,8 +85,8 @@ function ShareSection({
   );
 }
 
-export function ShareDialog({ meetingId, onClose }: { meetingId: string; onClose: () => void }) {
-  const { shares, change } = useMeetingShares(meetingId);
+export function ShareDialog({ meeting, onClose }: { meeting: Meeting; onClose: () => void }) {
+  const { shares, change } = useMeetingShares(meeting.id);
   const set = (kind: MeetingShareKind) => (targetId: string, isShared: boolean) =>
     change.mutate({ kind, targetId, isShared });
   const project = (g: { groupId: string; name: string }) => ({ id: g.groupId, name: g.name });
@@ -101,6 +102,7 @@ export function ShareDialog({ meetingId, onClose }: { meetingId: string; onClose
         description="Wer es sieht, kann lesen, fragen und Aufgaben exportieren, aber nichts ändern. Solange Meetings im Test sind, sehen nur Admins geteilte Meetings."
         className="sm:max-w-[480px]"
       >
+        <UnreviewedHint meeting={meeting} />
         {change.error && <ErrorText>{messageOf(change.error)}</ErrorText>}
         {shares.isPending ? (
           <WidgetNote>Wird geladen …</WidgetNote>

@@ -995,13 +995,33 @@ const pruefMeeting: Meeting = {
   isOwner: true,
   recordingId: null,
   source: 'upload',
-  participants: ['Max Muster', 'Mia Muster'],
-  transcript: [{ start: 65, end: 70, speaker: 'Mia Muster', text: 'Fangen wir an.' }],
+  step: null,
+  isReviewed: false,
+  hasAudio: true,
+  voices: [
+    { id: 's1', name: 'Mia Muster', isMe: false },
+    { id: 's2', name: null, isMe: false },
+  ],
+  transcript: [
+    { start: 65, end: 70, voice: 's1', speaker: 'Mia Muster', text: 'Fangen wir an.' },
+    { start: 70, end: 75, voice: 's2', speaker: 'Stimme 2', text: 'Ich messe die Farben.' },
+  ],
   analysis: {
     summary: 'Wir prüfen den Kontrast.',
     topics: [],
-    decisions: [{ text: 'Die Farben bleiben.' }],
-    tasks: [{ text: 'Farben messen', person: 'Max Muster' }],
+    decisions: [
+      { id: 'ffffffff-ffff-4fff-8fff-ffffffffff21', text: 'Die Farben bleiben.', at: 65 },
+    ],
+    tasks: [
+      {
+        id: 'ffffffff-ffff-4fff-8fff-ffffffffff22',
+        text: 'Farben messen',
+        voice: 's2',
+        person: 'Stimme 2',
+        unsure: true,
+        at: 70,
+      },
+    ],
   },
   lastExport: { boardId: '11111111-1111-4111-8111-111111111111', boardTitle: 'Prüf-Board' },
 };
@@ -1340,7 +1360,18 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
   ],
   '/api/video-ai/projects/pruef-schnitt-abc123': kiSchnittProjekt,
   '/api/parteitage/pruef-parteitag': parteitag,
-  '/api/meetings': { meetings: [pruefMeeting, { ...pruefMeeting, id: 'x', status: 'analyzing' }] },
+  '/api/meetings': {
+    meetings: [
+      pruefMeeting,
+      {
+        ...pruefMeeting,
+        id: 'x',
+        status: 'analyzing',
+        step: 'voices',
+        recordingId: 'pruef-aufnahme',
+      },
+    ],
+  },
   '/api/meetings/abcd23': pruefMeeting,
   [`/api/boards/public/${FIXTURE_BOARD_ID}`]: {
     share_mode: 'public',

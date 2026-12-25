@@ -6,7 +6,9 @@ const repo = vi.hoisted(() => ({
   getMeetingForWork: vi.fn(),
   listMeetings: vi.fn(),
   renameMeeting: vi.fn(),
-  retryAnalysis: vi.fn(),
+  acceptMeeting: vi.fn(),
+  retryMeeting: vi.fn(),
+  reviewMeeting: vi.fn(),
   trashMeeting: vi.fn(),
 }));
 const tus = vi.hoisted(() => ({ getUploadStatus: vi.fn(), getUploadOwner: vi.fn() }));
@@ -17,7 +19,7 @@ import { meetingsContractRouter } from './meetingsContractRouter.js';
 
 type Handler = (args: Record<string, unknown>) => Promise<{ status: number; body: unknown }>;
 const router = meetingsContractRouter as unknown as Record<
-  'create' | 'get' | 'retry' | 'list',
+  'create' | 'get' | 'retry' | 'review',
   Handler
 >;
 const req = { user: { id: 'u1' } };
@@ -56,8 +58,15 @@ describe('get', () => {
 });
 
 it('retry answers 404 for a stranger and 409 when there is nothing to repeat', async () => {
-  repo.retryAnalysis.mockResolvedValue(false);
+  repo.retryMeeting.mockResolvedValue(false);
   repo.getMeeting.mockResolvedValueOnce(null).mockResolvedValueOnce('not_ready');
   expect((await router.retry({ req, params: { id: 'x' } })).status).toBe(404);
   expect((await router.retry({ req, params: { id: 'x' } })).status).toBe(409);
+});
+
+it('review answers 404 for a stranger and 409 for what cannot be saved', async () => {
+  repo.reviewMeeting.mockResolvedValueOnce(null).mockResolvedValueOnce('refused');
+  const change = { kind: 'summary', text: 'Neu' };
+  expect((await router.review({ req, params: { id: 'x' }, body: change })).status).toBe(404);
+  expect((await router.review({ req, params: { id: 'x' }, body: change })).status).toBe(409);
 });

@@ -10,8 +10,8 @@ export function DecisionsCard({ meeting }: { meeting: Meeting }) {
         <WidgetNote>Keine Beschlüsse erkannt.</WidgetNote>
       ) : (
         <ul className="m-0 flex list-none flex-col gap-3 p-0">
-          {decisions.map(({ text }, i) => (
-            <li key={i} className="text-base leading-normal break-words">
+          {decisions.map(({ id, text }) => (
+            <li key={id} className="text-base leading-normal break-words">
               {text}
             </li>
           ))}
