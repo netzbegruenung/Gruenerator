@@ -273,9 +273,9 @@ export function SiteHeader({
         } site:flex site:flex-wrap site:items-center site:justify-between site:gap-x-8 site:gap-y-3`}
       >
         <div
-          className={`site:flex site:min-w-0 site:items-center site:gap-4 site:md:gap-6 ${
+          className={`site:flex site:min-w-0 site:items-center site:gap-4 site:md:gap-6${
             // Beside the language menu a long name wraps instead of pushing the menu down.
-            hasLanguageMenu ? 'site:flex-1 site:md:flex-none' : ''
+            hasLanguageMenu ? ' site:flex-1 site:md:flex-none' : ''
           }`}
         >
           {sunflower &&

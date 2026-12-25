@@ -275,6 +275,9 @@ export function installSitesApi(
       return json(route, { members: options.members ?? [] });
     }
     if (method === 'GET' && action === 'groups') return json(route, { groups: [] });
+    if (method === 'GET' && action === 'languages') {
+      return json(route, { enabled: false, notice: true, blocked: null, versions: [] });
+    }
 
     if (method === 'PUT' && !action) {
       const body = request.postDataJSON() as Partial<Site>;
