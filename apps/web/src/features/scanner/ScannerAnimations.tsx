@@ -6,22 +6,6 @@
 
 import { motion, type Variants } from 'motion/react';
 
-export const resultsVariants: Variants = {
-  hidden: { opacity: 0, y: 40, scale: 0.98 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { type: 'spring', damping: 25, stiffness: 300 },
-  },
-  exit: {
-    opacity: 0,
-    y: -20,
-    scale: 0.98,
-    transition: { duration: 0.2 },
-  },
-};
-
 export const uploadZoneVariants: Variants = {
   idle: {},
   hover: {},

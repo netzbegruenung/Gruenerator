@@ -246,16 +246,6 @@ export function runWithDecisionJournal<T>(journal: DecisionJournal, fn: () => T)
   return store.run(journal, fn);
 }
 
-export function getDecisionJournal(): DecisionJournal | null {
-  return store.getStore() ?? null;
-}
-
-/** True only while a recorder is bound — for the rare site where building
- *  `inputs` would itself cost work. Most sites need no guard. */
-export function isRecordingDecisions(): boolean {
-  return store.getStore() !== undefined;
-}
-
 export function recordDecision<P extends DecisionPointId>(
   point: P,
   chose: BranchOf<P>,

@@ -75,11 +75,6 @@ export interface AlterStatement {
   statement: string;
 }
 
-export interface TransactionQuery {
-  sql: string;
-  params?: unknown[] | undefined;
-}
-
 export interface DatabaseStats {
   tables: TableStat[];
   database_size: string;

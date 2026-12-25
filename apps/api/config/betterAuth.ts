@@ -801,9 +801,6 @@ auth.$context.catch((err: unknown) => {
   log.error('[BetterAuth] initialization failed: %s', err);
 });
 
-export type BetterAuthType = typeof auth;
-export type BetterAuthSession = typeof auth.$Infer.Session;
-
 // Better Auth's `$Infer.Session.user` already includes every column declared
 // in `additionalFields` above — `avatar_robot_id`, `is_admin`, `first_name`,
 // all feature flags etc. are typed as `T | null | undefined` (null because

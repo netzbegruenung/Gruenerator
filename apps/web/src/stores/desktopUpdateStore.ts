@@ -79,6 +79,3 @@ export const useDesktopUpdateStore = create<UpdateState & UpdateActions>()(
 export const useUpdateStatus = () => useDesktopUpdateStore((state) => state.status);
 export const useUpdateInfo = () => useDesktopUpdateStore((state) => state.updateInfo);
 export const useDownloadProgress = () => useDesktopUpdateStore((state) => state.downloadProgress);
-export const useIsUpdateReady = () => useDesktopUpdateStore((state) => state.status === 'ready');
-export const useIsUpdateAvailable = () =>
-  useDesktopUpdateStore((state) => state.status === 'available');

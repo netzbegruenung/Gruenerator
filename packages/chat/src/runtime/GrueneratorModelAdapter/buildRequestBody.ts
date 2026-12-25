@@ -5,6 +5,7 @@ import {
   VISUAL_BLOCK_KINDS,
 } from '@gruenerator/contracts';
 
+import { rendersElicitation } from '../../lib/mcpElicitation';
 import { DEFAULT_NOTEBOOK_DEPTH } from '../../lib/notebookDepth';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useComputerUseStore } from '../../stores/computerUseStore';
@@ -335,6 +336,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     // Web and app draw every card of an answer (`custom.confirmActions`), so
     // the server may propose several actions in one turn.
     confirmActionList: true,
+    mcpElicitation: rendersElicitation(),
     // The sizes this bundle's creator spec parser accepts (the enum it was built with).
     sharepicSizes: [...sharepicSizeSchema.options],
     defaultNotebookId: config.selectedNotebookId || undefined,

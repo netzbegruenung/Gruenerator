@@ -19,7 +19,7 @@ vi.mock('../../groups/hooks/useGroups', () => ({
     ],
   }),
 }));
-vi.mock('../../auth/hooks/useProfileData', () => ({
+vi.mock('../../profile/hooks/useProfileData', () => ({
   useNotebookCollections: () => ({ deleteQACollection: vi.fn() }),
 }));
 vi.mock('../../trash/trashUndoToast', () => ({ useTrashUndoToast: () => vi.fn() }));

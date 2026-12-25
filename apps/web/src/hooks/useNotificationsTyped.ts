@@ -33,15 +33,6 @@ export async function fetchNotificationsPage(limit: number, offset: number) {
   return result.body;
 }
 
-export async function fetchUnreadCount(): Promise<number> {
-  const client = getContractsClient();
-  const result = await client.notifications.getUnreadCount();
-  if (result.status !== 200) {
-    throw httpError(`Failed to fetch unread count (HTTP ${result.status})`, result.status);
-  }
-  return result.body.count;
-}
-
 export async function markNotificationAsRead(notificationId: string): Promise<void> {
   const client = getContractsClient();
   const result = await client.notifications.markAsRead({

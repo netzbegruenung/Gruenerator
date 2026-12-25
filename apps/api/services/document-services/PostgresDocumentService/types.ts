@@ -99,15 +99,6 @@ export interface DocumentStats {
 }
 
 /**
- * Bulk delete result
- */
-export interface BulkDeleteResult {
-  success: boolean;
-  deletedCount: number;
-  deletedIds: string[];
-}
-
-/**
  * User document mode result
  */
 export interface UserDocumentModeResult {
@@ -121,11 +112,4 @@ export interface UserDocumentModeResult {
 export interface DeleteResult {
   success: boolean;
   deletedId: string;
-}
-
-/**
- * Document with text
- */
-export interface DocumentWithText extends DocumentRecord {
-  text?: string | undefined;
 }

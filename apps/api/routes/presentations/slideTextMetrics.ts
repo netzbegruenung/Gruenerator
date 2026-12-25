@@ -219,12 +219,3 @@ function wrapLineCount(m: Measurer, runs: MeasureRun[], opts: WrapOpts): number 
   }
   return lines;
 }
-
-/** Wrapped height in slide px, i.e. line count × the CSS line box. */
-export async function blockHeight(
-  runs: MeasureRun[],
-  opts: WrapOpts & { lineHeight: number }
-): Promise<number> {
-  const lines = await countLines(runs, opts);
-  return lines * opts.fontPx * opts.lineHeight;
-}

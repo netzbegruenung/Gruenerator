@@ -42,7 +42,7 @@ vi.mock('@gruenerator/chat', async (importOriginal) => ({
   useUserLandesverbaende: () => ({ lvIds: lv.ids }),
 }));
 
-vi.mock('../../auth/hooks/useProfileData', () => ({
+vi.mock('../../profile/hooks/useProfileData', () => ({
   useNotebookCollections: () => ({ query: { data: own, isLoading: false, isError: false } }),
 }));
 vi.mock('../../notebook/hooks/useSharedNotebookCollections', () => ({

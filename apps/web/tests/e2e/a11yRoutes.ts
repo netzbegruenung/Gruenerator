@@ -196,6 +196,18 @@ export const GEMESSEN: GemesseneRoute[] = [
     admin: true,
   },
   {
+    muster: '/meetings/:slug/pruefen',
+    url: '/meetings/pruef-meeting-abcd23/pruefen',
+    inhalt: 'Farben messen',
+    admin: true,
+  },
+  {
+    muster: '/meetings/auswertung/:recordingId',
+    url: '/meetings/auswertung/pruef-aufnahme',
+    inhalt: 'Stimmen unterscheiden',
+    admin: true,
+  },
+  {
     muster: '/parteitage/:slug',
     url: '/parteitage/pruef-parteitag',
     inhalt: 'Landesdelegiertenkonferenz Prüf-Land',
@@ -432,6 +444,11 @@ export const AUSGENOMMEN: Record<string, Ausnahme> = {
   '/voice-agent-test/mobil': { art: 'intern', warum: 'Mobile Testfassung des Voice-Agents.' },
 
   // Nicht nachstellbar.
+  '/meetings/aufnahme': {
+    art: 'externe-ressource',
+    warum:
+      'Zeigt nur eine laufende Aufnahme und braucht dafür ein Mikrofon, sonst führt sie zu /meetings. Rollen und Bedienung prüft recording.vitest.tsx mit axe.',
+  },
   '/studio/videoeditor': {
     art: 'externe-ressource',
     warum:

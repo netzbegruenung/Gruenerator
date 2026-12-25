@@ -6,12 +6,7 @@
  * the asset catalogue the app registers (`grueneAssetCatalog.ts`). Ids and
  * files are F0, stored in canvases and templates.
  */
-import {
-  assetMatchesLocale,
-  getAssetById,
-  type AssetAudience,
-  type UniversalAsset,
-} from '@ggraphic/editor/host';
+import { assetMatchesLocale, type AssetAudience, type UniversalAsset } from '@ggraphic/editor/host';
 import { GRUENE_SYSTEM_ASSETS } from '@gruenerator/contracts/brand';
 
 export { GRUENE_SYSTEM_ASSETS };
@@ -179,11 +174,6 @@ export const SYSTEM_ASSETS = {
 } as const;
 
 /**
- * @deprecated Use SYSTEM_ASSETS.sunflower instead
- */
-export const SYSTEM_SUNFLOWER = SYSTEM_ASSETS.sunflower;
-
-/**
  * All available decorative assets that can be used across canvas types
  */
 export const ALL_ASSETS: UniversalAsset[] = [
@@ -263,21 +253,3 @@ export const CANVAS_RECOMMENDED_ASSETS: Record<string, string[]> = {
   dreizeilen: ['sunflower'],
   veranstaltung: [],
 };
-
-/**
- * Get recommended assets for a canvas type
- */
-export function getRecommendedAssets(canvasType: string): UniversalAsset[] {
-  const recommendedIds = CANVAS_RECOMMENDED_ASSETS[canvasType] || [];
-  return recommendedIds
-    .map((id) => getAssetById(id))
-    .filter((asset): asset is UniversalAsset => asset !== undefined);
-}
-
-/**
- * Get non-recommended assets for a canvas type
- */
-export function getOtherAssets(canvasType: string): UniversalAsset[] {
-  const recommendedIds = CANVAS_RECOMMENDED_ASSETS[canvasType] || [];
-  return ALL_ASSETS.filter((asset) => !recommendedIds.includes(asset.id));
-}

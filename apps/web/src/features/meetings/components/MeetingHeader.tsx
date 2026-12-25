@@ -5,6 +5,7 @@ import { PiArrowLeft, PiDotsThree, PiMagnifyingGlass, PiX } from 'react-icons/pi
 import { Link } from 'react-router-dom';
 
 import { formatDay, formatDuration } from '../formatMeeting';
+import { speakerName } from '../people';
 
 import { ActionMenu, type MenuAction } from './ActionMenu';
 
@@ -19,6 +20,7 @@ interface MeetingHeaderProps {
   onRename: () => void;
   onShare: () => void;
   onDelete: () => void;
+  onReview: () => void;
 }
 
 const initials = (name: string) =>
@@ -95,8 +97,16 @@ function People({ names }: { names: string[] }) {
 }
 
 export function MeetingHeader(props: MeetingHeaderProps) {
-  const { meeting, term, onTerm, onRename, onShare, onDelete } = props;
+  const { meeting, term, onTerm, onRename, onShare, onDelete, onReview } = props;
   const isMobile = useIsMobile();
+  // Once each: the parts of a long recording may have a voice of the same person each.
+  const names = [
+    ...new Set(
+      meeting.voices
+        .filter(({ name, isMe }) => name !== null || isMe)
+        .map(({ id }) => speakerName(meeting.voices, id))
+    ),
+  ];
   const when = [
     formatDay(meeting.startedAt),
     meeting.durationSeconds !== null && formatDuration(meeting.durationSeconds),
@@ -105,6 +115,7 @@ export function MeetingHeader(props: MeetingHeaderProps) {
     .join(' · ');
   const actions: MenuAction[] = [
     ...(isMobile ? [{ label: 'Teilen', run: onShare, opensDialog: true } as const] : []),
+    { label: 'Auswertung bearbeiten', run: onReview },
     { label: 'Umbenennen', run: onRename, opensDialog: true },
     { label: 'In Projekt verschieben', run: onShare, opensDialog: true },
     { label: 'Löschen', run: onDelete, opensDialog: true },
@@ -148,9 +159,9 @@ export function MeetingHeader(props: MeetingHeaderProps) {
       <FloatingPill className="h-[52px]! rounded-full! focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-primary-600">
         <SearchField term={term} onTerm={onTerm} />
       </FloatingPill>
-      {(meeting.participants.length > 0 || meeting.isOwner) && (
+      {(names.length > 0 || meeting.isOwner) && (
         <FloatingPill className="h-[52px]! gap-1.5! justify-self-end rounded-full!">
-          <People names={meeting.participants} />
+          <People names={names} />
           {meeting.isOwner && (
             <>
               <PillButton variant="label" className="px-3.5!" onClick={onShare}>

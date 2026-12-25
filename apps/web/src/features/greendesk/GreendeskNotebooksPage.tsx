@@ -12,8 +12,8 @@ import { Link } from 'react-router-dom';
 
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../components/common/PageContainer';
-import { useNotebookCollections } from '../auth/hooks/useProfileData';
 import { useSharedNotebookCollections } from '../notebook/hooks/useSharedNotebookCollections';
+import { useNotebookCollections } from '../profile/hooks/useProfileData';
 
 import type { NotebookCollection } from '../../types/notebook';
 

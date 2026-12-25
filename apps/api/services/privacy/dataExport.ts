@@ -371,7 +371,7 @@ export async function collectExportData(userId: string): Promise<ExportData> {
       titel: meetings.title,
       aufgenommen: meetings.started_at,
       dauerSekunden: meetings.duration_seconds,
-      notizen: meetings.notes,
+      stimmen: meetings.voices,
       transkript: meetings.transcript,
       auswertung: meetings.analysis,
     })

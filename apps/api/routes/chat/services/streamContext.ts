@@ -385,6 +385,7 @@ async function buildStreamContextInner({
     visualBlocks: rawVisualBlocks,
     confirmActions: rawConfirmActions,
     confirmActionList: rawConfirmActionList,
+    mcpElicitation: rawMcpElicitation,
     sharepicSizes: rawSharepicSizes,
     temporary: rawTemporary,
     currentSite: rawCurrentSite,
@@ -396,6 +397,7 @@ async function buildStreamContextInner({
   // `emitToolConfirmAction` instead of being promised to the model.
   sse.setConfirmActionTypes(rawConfirmActions ?? CONFIRM_ACTION_TYPES_APP_1_7_0);
   sse.setConfirmActionList(rawConfirmActionList === true);
+  sse.rendersElicitation = rawMcpElicitation === true;
   // `currentCanvas.sharepic` is read with `.catch(null)`: an invalid spec
   // context silently drops the turn to the op path. Say so here, where the
   // raw body is still at hand.

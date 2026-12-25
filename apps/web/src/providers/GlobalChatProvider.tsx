@@ -33,8 +33,6 @@ import { handleUnauthorized } from '../components/utils/apiClient';
 import { CURRENT_INSTANCE } from '../config/instance';
 import { CURRENT_PRODUCT } from '../config/product';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
-import { QUERY_KEYS } from '../features/auth/hooks/useProfileData';
-import { profileApiService } from '../features/auth/services/profileApiService';
 import {
   ChatPdfLetterheadExportHost,
   requestPdfLetterheadExport,
@@ -46,6 +44,8 @@ import {
   type NotebookChat,
   useNotebookChatStore,
 } from '../features/notebook/stores/notebookChatStore';
+import { QUERY_KEYS } from '../features/profile/hooks/useProfileData';
+import { profileApiService } from '../features/profile/services/profileApiService';
 import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
 import SharepicQualityConsentDialog from '../features/sharepic-quality/SharepicQualityConsentDialog';
 import { promptSharepicQualityConsent } from '../features/sharepic-quality/sharepicQualityPrompt';

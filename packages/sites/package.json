@@ -25,7 +25,7 @@
     "@dnd-kit/modifiers": "^9.0.0",
     "@dnd-kit/sortable": "^10.0.0",
     "@dnd-kit/utilities": "^3.2.2",
-    "@ggraphic/editor-chrome": "0.1.0-alpha.0",
+    "@ggraphic/editor-chrome": "0.1.0-alpha.1",
     "@gruenerator/collab": "workspace:*",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/shared": "workspace:*",
@@ -57,7 +57,6 @@
     "babel-plugin-react-compiler": "1.0.0",
     "eslint": "^9.39.5",
     "jsdom": "31.3.0",
-    "msw": "^3.0.12",
     "typescript": "^6.0.3",
     "vitest": "^5.1.2",
     "vitest-axe": "^0.1.0"

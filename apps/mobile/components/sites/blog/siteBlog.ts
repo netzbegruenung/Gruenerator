@@ -2,7 +2,6 @@ import {
   siteBlogErrorSchema,
   type SiteListItem,
   type SitePostListItem,
-  type SiteStatus,
 } from '@gruenerator/contracts';
 
 import { siteLiveUrl } from '../siteCards';
@@ -23,11 +22,6 @@ export function articleLiveUrl(
   const live = siteLiveUrl(site, publicOrigin);
   if (!live || post.status !== 'published') return null;
   return `${live}/blog/${encodeURIComponent(post.slug)}`;
-}
-
-/** An article's state in the colours of a website's: online or draft. */
-export function articleStatus(post: Pick<SitePostListItem, 'status'>): SiteStatus {
-  return post.status === 'published' ? 'published' : 'draft';
 }
 
 /** „Veröffentlicht am 3. Dez.“, „Änderungen nicht veröffentlicht“ or „Entwurf“. */

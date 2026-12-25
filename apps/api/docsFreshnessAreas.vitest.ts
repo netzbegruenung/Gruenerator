@@ -191,7 +191,7 @@ describe('sourceHintForDoc', () => {
     expect(sourceHintForDoc('guides/texte-dokumente/dokument-bearbeiten.mdx')).toBe(
       AREA_HINTS['guides/texte-dokumente']
     );
-    expect(sourceHintForDoc('touren/workplaceTour.ts')).toBe(AREA_HINTS.touren);
+    expect(sourceHintForDoc('touren/docsTour.ts')).toBe(AREA_HINTS.touren);
     expect(sourceHintForDoc('guides/intro.mdx')).toBeNull();
   });
 });

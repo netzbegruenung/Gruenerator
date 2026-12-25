@@ -36,30 +36,6 @@ export interface TopicInfo {
   dotColor: string;
 }
 
-export const TOPIC_COLORS: Record<string, string> = {
-  migration: '#f59e0b',
-  klima: '#22c55e',
-  wirtschaft: '#3b82f6',
-  soziales: '#ec4899',
-  sicherheit: '#6366f1',
-  gesundheit: '#14b8a6',
-  europa: '#8b5cf6',
-  digital: '#06b6d4',
-  bildung: '#f97316',
-  finanzen: '#eab308',
-  justiz: '#78716c',
-  arbeit: '#84cc16',
-  mobilitaet: '#0ea5e9',
-  wohnen: '#d946ef',
-  landwirtschaft: '#10b981',
-  tierschutz: '#f43f5e',
-  gleichstellung: '#a855f7',
-  demokratie: '#ef4444',
-  kultur: '#be185d',
-  kommunales: '#64748b',
-  partei: '#52525b',
-};
-
 export const TOPIC_CONFIG: Record<TopicCategory, TopicInfo> = {
   migration: {
     name: 'Migration',

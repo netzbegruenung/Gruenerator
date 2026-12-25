@@ -27,7 +27,7 @@ export async function connectRefreshingOnce(
     if (!token) throw err;
     log.info('MCP server answered 401; retrying with a refreshed token', { server: config.name });
     await client.close();
-    const retry = new UserMCPClient({ ...config, token });
+    const retry = new UserMCPClient({ ...config, token }, client.elicitation);
     try {
       await retry.connect();
       return retry;

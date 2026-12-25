@@ -441,6 +441,24 @@ export async function persistedConfirmCards(
   );
 }
 
+/**
+ * Der Stand einer gespeicherten Karte jetzt. `open` in der Zeile heißt nur, dass
+ * niemand entschieden hat; ist der Redis-Eintrag weg, ist sie abgelaufen. Ein
+ * Redis-Aussetzer (getStrict wirft) lässt sie offen, statt sie fälschlich
+ * abzulaufen.
+ */
+export async function currentCardStatus(
+  threadId: string,
+  card: Pick<PersistedConfirmAction, 'actionId' | 'status'>
+): Promise<PersistedConfirmAction['status']> {
+  if (card.status !== 'open') return card.status;
+  try {
+    return (await pendingActionStore.getStrict(threadId, card.actionId)) ? 'open' : 'expired';
+  } catch {
+    return 'open';
+  }
+}
+
 const CONFIRM_CARD_UNSUPPORTED = werkzeugFehler({
   art: 'nicht_verfuegbar',
   ursache: 'Diese Bestätigung kann deine App-Version noch nicht anzeigen',

@@ -22,6 +22,7 @@ import {
   LayoutDashboard,
   LifeBuoy,
   Megaphone,
+  Mic,
   TriangleAlert,
   MessageSquare,
   Newspaper,
@@ -305,6 +306,18 @@ export const RAW_TYPE_META: Record<NotificationType, RawTypeMeta> = {
     label: 'KI-Schnitt fehlgeschlagen',
     description: 'Wenn ein KI-Schnitt nicht erstellt werden konnte',
     icon: Sparkles,
+    group: 'system',
+  },
+  meeting_ready: {
+    label: 'Meeting ausgewertet',
+    description: 'Wenn die Auswertung deines Meetings fertig ist',
+    icon: Mic,
+    group: 'system',
+  },
+  meeting_failed: {
+    label: 'Meeting-Auswertung fehlgeschlagen',
+    description: 'Wenn ein Meeting nicht ausgewertet werden konnte',
+    icon: Mic,
     group: 'system',
   },
   support_message: {

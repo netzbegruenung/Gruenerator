@@ -29,7 +29,7 @@ vi.mock('../../hooks/useAuth', () => ({
 vi.mock('../../components/common/LoginRequired/withAuthRequired', () => ({
   default: <T,>(component: T) => component,
 }));
-vi.mock('../auth/hooks/useProfileData', () => ({
+vi.mock('../profile/hooks/useProfileData', () => ({
   useNotebookCollections: () => ({ query: { data: [], isPending: false, isError: false } }),
 }));
 vi.mock('../notebook/hooks/useSharedNotebookCollections', () => ({

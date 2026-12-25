@@ -8,7 +8,6 @@ const body = {
   source: 'browser',
   startedAt: '2026-12-24T14:30:00.000Z',
   durationSeconds: 60,
-  notes: null,
   consent: true,
 };
 
@@ -23,7 +22,15 @@ describe('createMeetingBodySchema', () => {
 });
 
 it('holds no more tasks than one board export writes', () => {
-  const tasks = (n: number) => Array.from({ length: n }, () => ({ text: 'a', person: null }));
+  const task = {
+    id: '00000000-0000-4000-8000-000000000001',
+    text: 'a',
+    at: null,
+    voice: null,
+    person: null,
+    unsure: false,
+  };
+  const tasks = (n: number) => Array.from({ length: n }, () => task);
   const analysis = (n: number) => ({ summary: '', topics: [], decisions: [], tasks: tasks(n) });
   expect(meetingAnalysisSchema.safeParse(analysis(MEETING_TASKS_MAX)).success).toBe(true);
   expect(meetingAnalysisSchema.safeParse(analysis(MEETING_TASKS_MAX + 1)).success).toBe(false);

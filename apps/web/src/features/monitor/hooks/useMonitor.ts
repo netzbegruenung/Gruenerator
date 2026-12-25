@@ -4,9 +4,7 @@ import {
   pollDataSchema,
   whatHappenedResponseSchema,
   type EntityResult,
-  type EuGreenProfileData,
   type EuGreensData,
-  type EuGreensHistoryData,
   type KeywordArticlesResult,
   type LandBriefing,
   type MeinungsbildData,
@@ -19,7 +17,6 @@ import {
   type MonitorSnapshot,
   type PollData,
   type PollParliament,
-  type PollsHistoryData,
   type PollsOverviewResponse,
   type StateElectionResult,
   type StateElectionsData,
@@ -28,7 +25,7 @@ import {
   type WhatHappenedResult,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 
 import { persistedMonitorQuery } from './persistedMonitorQuery';
 
@@ -174,54 +171,6 @@ export function useEuGreens() {
   });
 }
 
-export function useEuGreensHistory(enabled = true) {
-  return useQuery({
-    queryKey: ['monitor', 'polls', 'eu-greens-history'],
-    queryFn: async (): Promise<EuGreensHistoryData> => {
-      const res = await getContractsClient().monitor.euGreensHistory();
-      if (res.status === 200) return res.body;
-      throw monitorError(res, 'EU-Trenddaten konnten nicht geladen werden.');
-    },
-    enabled,
-    staleTime: 6 * 60 * 60 * 1000,
-    gcTime: 12 * 60 * 60 * 1000,
-    retry: 1,
-  });
-}
-
-export function useEuGreenProfile(countryCode: string | null) {
-  return useQuery({
-    queryKey: ['monitor', 'eu-green-profile', countryCode],
-    queryFn: async (): Promise<EuGreenProfileData> => {
-      if (!countryCode) throw new Error('Kein Land ausgewählt.');
-      const res = await getContractsClient().monitor.euGreenProfile({
-        query: { country: countryCode },
-      });
-      if (res.status === 200) return res.body;
-      throw monitorError(res, 'Partei-Profil konnte nicht geladen werden.');
-    },
-    enabled: !!countryCode,
-    staleTime: 24 * 60 * 60 * 1000,
-    gcTime: 48 * 60 * 60 * 1000,
-    retry: 1,
-  });
-}
-
-export function usePollsHistory(parliament = 'deutschland', enabled = true) {
-  return useQuery({
-    queryKey: ['monitor', 'polls', 'history', parliament],
-    queryFn: async (): Promise<PollsHistoryData> => {
-      const res = await getContractsClient().monitor.pollsHistory({ query: { parliament } });
-      if (res.status === 200) return res.body;
-      throw monitorError(res, 'Trendverlauf konnte nicht geladen werden.');
-    },
-    enabled,
-    staleTime: 6 * 60 * 60 * 1000,
-    gcTime: 12 * 60 * 60 * 1000,
-    retry: 1,
-  });
-}
-
 export function usePollParliaments() {
   return useQuery({
     queryKey: ['monitor', 'polls', 'parliaments'],
@@ -296,71 +245,7 @@ export function useWhatHappened(
   });
 }
 
-export function useMonitorRefresh() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: async () => {
-      const res = await getContractsClient().monitor.refresh();
-      if (res.status === 200) return res.body;
-      throw monitorError(res, 'Aktualisierung fehlgeschlagen.');
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['monitor'] });
-    },
-  });
-}
-
-export function useMeinungsbild() {
-  return useQuery({
-    queryKey: ['monitor', 'meinungsbild'],
-    queryFn: async (): Promise<MeinungsbildData> => {
-      const res = await getContractsClient().monitor.meinungsbild();
-      if (res.status === 200) return res.body;
-      throw monitorError(res, 'Meinungsbild-Daten konnten nicht geladen werden.');
-    },
-    staleTime: 60 * 60 * 1000,
-    gcTime: 120 * 60 * 1000,
-  });
-}
-
-export function useStateElections() {
-  return useQuery({
-    queryKey: ['monitor', 'elections'],
-    queryFn: async (): Promise<StateElectionsData> => {
-      const res = await getContractsClient().monitor.elections();
-      if (res.status === 200) return res.body;
-      throw monitorError(res, 'Wahlergebnisse konnten nicht geladen werden.');
-    },
-    staleTime: 24 * 60 * 60 * 1000,
-    gcTime: 48 * 60 * 60 * 1000,
-  });
-}
-
 // ─── Research-backed topic documents (research contract) ─────────────────────
-
-const TOPIC_DOCUMENT_COLLECTIONS: Record<MonitorLocale, string[]> = {
-  de: ['boell-stiftung-system', 'kommunalwiki-system', 'bundestagsfraktion-system'],
-  at: ['oesterreich-gruene-system', 'gruene-at-system'],
-};
-
-export function useTopicDocuments(keyword?: string, locale: MonitorLocale = 'de') {
-  return useQuery({
-    queryKey: ['monitor', 'topic-documents', keyword, locale],
-    queryFn: async () => {
-      const res = await getContractsClient().research.search({
-        body: {
-          query: keyword!,
-          collectionIds: TOPIC_DOCUMENT_COLLECTIONS[locale],
-          limit: 3,
-        },
-      });
-      if (res.status === 200) return res.body.results;
-      throw monitorError(res, 'Dokumente konnten nicht geladen werden.');
-    },
-    enabled: !!keyword && keyword.length >= 2,
-    staleTime: 30 * 60 * 1000,
-  });
-}
 
 // Re-exported for the monitor components (shapes now derive from the contract).
 export type {

@@ -39,11 +39,6 @@ import { isDesktopApp } from '../utils/platform';
 // consumers already import it from this store.
 export type { SupportedLocale };
 
-export interface UserMetadata {
-  chat_color?: string;
-  [key: string]: unknown;
-}
-
 // User is the canonical UserProfile from @gruenerator/contracts — same Zod
 // schema the backend validates at the Better Auth boundary.
 export type User = UserProfile;

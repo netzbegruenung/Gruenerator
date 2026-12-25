@@ -10,7 +10,7 @@ import SidebarAccount from './SidebarAccount';
 vi.mock('../../../features/notifications/hooks/useNotifications', () => ({
   useNotifications: () => ({ data: { pages: [[{ id: 'n1' }]] }, hasNextPage: false }),
 }));
-vi.mock('../../../features/auth/hooks/useProfileData', () => ({
+vi.mock('../../../features/profile/hooks/useProfileData', () => ({
   useProfile: () => ({ data: null }),
 }));
 vi.mock('../../../features/notifications/components/NotificationList', () => ({

@@ -16,8 +16,8 @@ import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
 import { getSettingsEntry } from '../settingsCatalog';
 
-import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
+import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
+import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
 import { useProfileStore } from '@/stores/profileStore';
 import { cn } from '@/utils/cn';

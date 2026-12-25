@@ -32,6 +32,7 @@ import {
   deleteLikesForEntity,
   deleteLikesOfDeletedUser,
 } from '../entityLikes/EntityLikesService.js';
+import { deleteAudioOfUser } from '../meetings/meetingAudio.js';
 import { qdrantMemoryVectors } from '../memory/memoryStore.js';
 import {
   closeSiteRooms,
@@ -102,6 +103,13 @@ export async function cleanUpBeforeProfileDelete(userId: string): Promise<void> 
     await removeUserOriginals(userId);
   } catch (error) {
     reportBackgroundError(error, { job: 'account-deletion', store: 'document_originals' });
+  }
+
+  // The `meetings` rows cascade, their audio does not.
+  try {
+    await deleteAudioOfUser(userId);
+  } catch (error) {
+    reportBackgroundError(error, { job: 'account-deletion', store: 'meeting_audio' });
   }
 
   // The profile row goes, the uploaded picture file would stay.

@@ -110,13 +110,6 @@ export async function requireApiKey(
   next();
 }
 
-export function assertLandesverbandAllowed(
-  ctx: ApiKeyContext,
-  requested: string
-): { ok: true } | { ok: false; reason: string } {
-  return assertLandesverbandScope(ctx.scopes.landesverbaende, requested);
-}
-
 /**
  * Dieselbe Prüfung ohne `ApiKeyContext` — der MCP-Server baut seinen eigenen
  * Auth-Kontext und hat nur die Liste, nicht die Express-Form drumherum.

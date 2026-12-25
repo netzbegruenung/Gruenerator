@@ -19,11 +19,18 @@ import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { SSEClientTransport } from '@modelcontextprotocol/sdk/client/sse.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { type Transport } from '@modelcontextprotocol/sdk/shared/transport.js';
+import {
+  ElicitRequestSchema,
+  UrlElicitationRequiredError,
+  type ElicitRequestParams,
+  type ElicitResult,
+} from '@modelcontextprotocol/sdk/types.js';
 import { z } from 'zod';
 
 import { CURRENT_PRODUCT } from '../../config/product.js';
 import { createLogger } from '../../utils/logger.js';
 import { guardedFetch } from '../../utils/validation/urlSecurity.js';
+import { startWorkTimer, type PersonWait } from '../chat/personWait.js';
 
 import { type SystemMcpKey } from './connectorAdapters.js';
 import { seedConnectionHints } from './McpRegistryService.js';
@@ -126,6 +133,8 @@ const CONNECT_TIMEOUT_MS = 15_000;
  *  für Konnektor-Werkzeuge davon ab (`toolCallTimeoutMs`), damit nicht sie
  *  einen Aufruf verwirft, auf den der Client noch wartet (#6456). */
 export const CALL_TIMEOUT_MS = 30_000;
+/** Never the one that fires: `callTool` ends a call at `CALL_TIMEOUT_MS` of work. */
+const SDK_TIMEOUT_MS = 30 * 60_000;
 /** Untrusted servers can return huge blobs; cap what we feed back to the model. */
 export const MAX_TOOL_RESULT_CHARS = 20_000;
 
@@ -256,6 +265,16 @@ export interface McpResource {
   meta?: Record<string, unknown>;
 }
 
+/** Asks the person on behalf of a server (mcpElicitationBroker.ts). */
+export interface McpElicitationHandler {
+  ask: (
+    params: ElicitRequestParams,
+    ctx: { serverName: string; signal: AbortSignal | null }
+  ) => Promise<ElicitResult>;
+  /** Stops the call timeout while a question is open. */
+  wait: PersonWait;
+}
+
 export class UserMCPClient {
   private client: Client | null = null;
   private transport: StreamableHTTPClientTransport | SSEClientTransport | null = null;
@@ -264,7 +283,11 @@ export class UserMCPClient {
   private lastSkippedTools = 0;
   private lastTruncatedTools = 0;
 
-  constructor(private readonly config: McpConnectionConfig) {}
+  constructor(
+    private readonly config: McpConnectionConfig,
+    /** Null = nobody can be asked, and the server is told so at the handshake. */
+    readonly elicitation: McpElicitationHandler | null = null
+  ) {}
 
   get id(): string {
     return this.config.id;
@@ -383,8 +406,15 @@ export class UserMCPClient {
       // previous one unusable.
       const client = new Client(
         { name: `${CURRENT_PRODUCT.id}-chat`, version: '1.0.0' },
-        { capabilities: {} }
+        // Both modes by name: an empty `elicitation` object means form only.
+        { capabilities: this.elicitation ? { elicitation: { form: {}, url: {} } } : {} }
       );
+      const { elicitation } = this;
+      if (elicitation) {
+        client.setRequestHandler(ElicitRequestSchema, (request, extra) =>
+          elicitation.ask(request.params, { serverName: this.config.name, signal: extra.signal })
+        );
+      }
       const transport = this.buildTransport(kind);
       try {
         // The SDK's concrete transport types `sessionId` as `string | undefined`,
@@ -503,9 +533,16 @@ export class UserMCPClient {
     opts?: { maxChars?: number }
   ): Promise<McpCallResult> {
     if (!this.client) return { ok: false, content: 'MCP-Client nicht verbunden.' };
+    // The SDK's own timer cannot pause while the person answers a question of
+    // this very call, so ours decides and the SDK's only has to be out of reach.
+    const timedOut = new AbortController();
+    const timer = startWorkTimer(CALL_TIMEOUT_MS, this.elicitation?.wait, () =>
+      timedOut.abort('Request timed out')
+    );
     try {
       const result = await this.client.callTool({ name: toolName, arguments: args }, undefined, {
-        timeout: CALL_TIMEOUT_MS,
+        timeout: SDK_TIMEOUT_MS,
+        signal: timedOut.signal,
       });
       const blocks = Array.isArray(result.content) ? result.content : [];
       const text = blocks
@@ -541,10 +578,42 @@ export class UserMCPClient {
         ...(images.length > 0 ? { images } : {}),
       };
     } catch (err) {
+      if (err instanceof UrlElicitationRequiredError && this.elicitation) {
+        return this.askForUrls(err, this.elicitation);
+      }
       const message = err instanceof Error ? err.message : String(err);
       log.warn('MCP tool call failed', { server: this.config.name, tool: toolName, message });
       return { ok: false, content: `Fehler beim Aufruf von ${toolName}: ${message}` };
+    } finally {
+      timer.clear();
     }
+  }
+
+  /**
+   * The server refused the call until the person has done something on a page of
+   * its own (sign in, pay). We only learn that they opened it, not that they
+   * finished, so the call is not repeated here: the model asks them.
+   */
+  private async askForUrls(
+    err: UrlElicitationRequiredError,
+    elicitation: McpElicitationHandler
+  ): Promise<McpCallResult> {
+    for (const request of err.elicitations) {
+      const { action } = await elicitation.ask(request, {
+        serverName: this.config.name,
+        signal: null,
+      });
+      if (action !== 'accept') {
+        return {
+          ok: false,
+          content: `${this.config.name} braucht dafür einen Schritt auf einer eigenen Seite. Die Person hat sie nicht geöffnet. Nicht erneut aufrufen, sondern das der Person sagen.`,
+        };
+      }
+    }
+    return {
+      ok: false,
+      content: `${this.config.name} braucht dafür einen Schritt auf einer eigenen Seite. Die Person hat sie gerade geöffnet. Bitte sie, sich zu melden, sobald sie dort fertig ist, und rufe das Werkzeug erst dann erneut auf.`,
+    };
   }
 
   /** List the server's resources (`resources/list`). Empty on failure. */

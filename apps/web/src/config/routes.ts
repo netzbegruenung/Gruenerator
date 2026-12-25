@@ -376,6 +376,18 @@ const MeetingsPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/MeetingsPage');
   return { default: withAdminToolGate(Page) };
 });
+const RecordingPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/RecordingPage');
+  return { default: withAdminToolGate(Page) };
+});
+const EvaluationPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/EvaluationPage');
+  return { default: withAdminToolGate(Page) };
+});
+const MeetingReviewPage = lazy(async () => {
+  const { default: Page } = await import('../features/meetings/MeetingReviewPage');
+  return { default: withAdminToolGate(Page) };
+});
 const MeetingPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/MeetingPage');
   return { default: withAdminToolGate(Page) };
@@ -1075,6 +1087,20 @@ const standardRoutes: RouteConfig[] = [
     layoutMode: 'default',
   },
   { path: '/meetings', title: 'Meetings', component: MeetingsPage, layoutMode: 'sidebarOnly' },
+  // Literal segments before /meetings/:slug; a slug always ends in its suffix.
+  {
+    path: '/meetings/aufnahme',
+    title: 'Meeting aufnehmen',
+    component: RecordingPage,
+    layoutMode: 'rail',
+  },
+  {
+    path: '/meetings/auswertung/:recordingId',
+    title: 'Auswertung',
+    component: EvaluationPage,
+    layoutMode: 'rail',
+  },
+  { path: '/meetings/:slug/pruefen', component: MeetingReviewPage, layoutMode: 'rail' },
   { path: '/meetings/:slug', component: MeetingPage, layoutMode: 'rail' },
   { path: '/studio/gallery', title: 'Galerie', component: MediathekRedirect },
   // Collaborative canvas — must come before /studio/:category so the literal

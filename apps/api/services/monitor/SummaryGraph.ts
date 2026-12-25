@@ -45,7 +45,6 @@ export const RiskAnalysisSchema = z.object({
   opportunities: z.array(RiskItemSchema).describe('2-3 konkrete Chancen, sortiert nach Potenzial'),
 });
 
-export type RiskItem = z.infer<typeof RiskItemSchema>;
 export type RiskAnalysis = z.infer<typeof RiskAnalysisSchema>;
 
 // ─── Political context per locale ────────────────────────────────────

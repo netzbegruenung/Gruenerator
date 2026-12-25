@@ -192,11 +192,6 @@ export function useSitesCollaboration(): CollaborationConfig {
   return useSitesContext().collaboration;
 }
 
-export function useSitesActions(): Pick<SitesContextValue, 'login' | 'logout' | 'reportError'> {
-  const { login, logout, reportError } = useSitesContext();
-  return { login, logout, reportError };
-}
-
 /**
  * Combined auth + actions hook. Auth state is injected by the host app via
  * `<SitesProvider auth=...>` — the web host sources it from its React-Query

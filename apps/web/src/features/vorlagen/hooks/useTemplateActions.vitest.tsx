@@ -18,7 +18,7 @@ import { renderWithProviders } from '@/test-utils';
 
 const updateTemplateVisibility = vi.fn(() => Promise.resolve());
 
-vi.mock('@/features/auth/hooks/useProfileData', () => ({
+vi.mock('@/features/profile/hooks/useProfileData', () => ({
   useUserTemplates: () => ({
     query: { data: [], isLoading: false },
     deleteTemplate: vi.fn(),

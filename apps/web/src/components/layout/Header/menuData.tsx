@@ -5,7 +5,7 @@ import { IS_GRUENERATOR, servesPath } from '../../../config/product';
 import { START_PATH, startTabPath } from '../../../utils/startpage';
 
 import type { BadgeType } from '../../common/StatusBadge';
-import type { JSX, ComponentType } from 'react';
+import type { ComponentType } from 'react';
 import type { IconType } from 'react-icons';
 
 import { PiGlobe, RiSpyLine } from '@/config/shellIcons.generated';
@@ -40,13 +40,6 @@ export interface MenuItemType {
    * /chat?agent=Y) — without this, both would highlight on any /chat URL.
    */
   activeQuery?: Record<string, string>;
-}
-
-// Menu section type definition
-export interface MenuSection {
-  title: string;
-  icon?: IconType | ComponentType;
-  items: MenuItemType[];
 }
 
 // Direct menu items result type
@@ -189,54 +182,6 @@ const FOOTER_LINKS: MenuItemType[] = [
   },
 ];
 
-// Gemeinsame Komponente für Menüeinträge
-export interface MenuItemProps {
-  item: {
-    id?: string;
-    path: string;
-    title: string;
-    description: string;
-    icon?: IconType | ComponentType | null;
-  };
-}
-
-export const handleMenuInteraction = (
-  event: React.KeyboardEvent | React.MouseEvent,
-  type: 'keydown' | 'click',
-  callback: () => void
-) => {
-  if (
-    type === 'click' ||
-    (event as React.KeyboardEvent).key === 'Enter' ||
-    (event as React.KeyboardEvent).key === ' '
-  ) {
-    event.preventDefault();
-    callback();
-  }
-};
-
 export const getIconById = (id: string) => {
   return getIconFromRegistry(id);
 };
-
-export const menuStyles = {
-  menuItem: 'menu-item-content',
-  icon: 'menu-item-icon',
-  header: 'menu-item-header',
-  title: 'menu-item-title',
-  description: 'menu-item-description',
-  dropdownContent: {
-    base: 'header-dropdown-content',
-    show: 'show',
-  },
-};
-
-export const MenuItem = ({ item }: MenuItemProps): JSX.Element => (
-  <div className="menu-item-content">
-    <div className="menu-item-icon">{item.icon && <item.icon aria-hidden="true" />}</div>
-    <div className="menu-item-header">
-      <h4 className="menu-item-title">{item.title}</h4>
-      <p className="menu-item-description">{item.description}</p>
-    </div>
-  </div>
-);

@@ -136,7 +136,5 @@ export const TOP_PAD: Record<SharepicBrandId, number> = {
   'gj-de': 100,
   'gj-at': 100,
 };
-/** AT centred text: ~100 px side margins on the argument slides. */
-export const AT_CENTRED_MARGIN = 100;
 /** Date circle on a colour or photo slide: free in the bottom-right corner. */
 export const DATE_CIRCLE = { radius: 170, right: 40, bottom: 50 } as const;
