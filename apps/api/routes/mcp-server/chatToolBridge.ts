@@ -14,7 +14,7 @@ import type { UserLocale } from '../../agents/langgraph/ChatGraph/types.js';
 import type { PersonalToolCtx } from '../chat/agents/personalDataTools.js';
 import type { SourceRegistry } from '../chat/services/agenticLoop/sourceRegistry.js';
 import type { SSEWriter } from '../chat/services/sseHelpers.js';
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import type { Tool } from 'ai';
 
 const noopRegistry: SourceRegistry = {
@@ -48,7 +48,11 @@ const noopSse = {
  */
 export function makeMcpPersonalCtx(userId: string, userLocale: UserLocale): PersonalToolCtx {
   return {
-    state: { agentConfig: { userId }, userLocale } as unknown as PersonalToolCtx['state'],
+    state: {
+      agentConfig: { userId },
+      userLocale,
+      confirmMode: 'mcp',
+    } as unknown as PersonalToolCtx['state'],
     sse: noopSse,
     threadId: null,
     sourceRegistry: noopRegistry,
@@ -68,6 +72,10 @@ interface ResultRowLike {
   snippet?: string;
   type?: string;
   ref?: string;
+  /** `read_artifact`/`edit_artifact` arguments; the chat model reads them off
+   *  the JSON, here they would otherwise be dropped from the markdown. */
+  id?: string;
+  kind?: string;
 }
 
 function formatRows(rows: ResultRowLike[]): string {
@@ -78,6 +86,7 @@ function formatRows(rows: ResultRowLike[]): string {
       if (r.snippet) parts.push(`— ${r.snippet}`);
       if (r.url) parts.push(`— ${absolutizeUrl(r.url)}`);
       if (r.ref) parts.push(`[ref: ${r.ref}]`);
+      if (r.id && r.kind) parts.push(`[kind: ${r.kind}, id: ${r.id}]`);
       return `- ${parts.join(' ')}`;
     })
     .join('\n');
@@ -132,26 +141,35 @@ export function formatToolResult(result: unknown): { text: string; isError: bool
 export interface RegisterAiToolOptions {
   /** MCP-tuned description; defaults to the chat tool's description. */
   description?: string;
-  title?: string;
+  /** Required: directory review rejects tools without a `title` annotation. */
+  title: string;
   /** Narrow (or extend, together with `extraShape`) the `action` enum. */
   actions?: [string, ...string[]];
   /** Additional input fields (e.g. `query` for the notebooks search action). */
-  extraShape?: z.ZodRawShape;
+  extraShape?: Record<string, z.ZodType>;
   /** MCP-native handlers keyed by action — intercepted before the chat tool runs. */
   overrides?: Record<string, (args: Record<string, unknown>) => Promise<unknown>>;
   readOnly?: boolean;
+  /**
+   * Annotation `destructiveHint` for a write tool. Defaults to `!readOnly`;
+   * set `false` for tools that only add (create, append) and never change or
+   * remove what exists.
+   */
+  destructive?: boolean;
+  /** Tool talks to an external service (annotation `openWorldHint`). */
+  openWorld?: boolean;
 }
 
 export function registerAiTool(
   server: McpServer,
   name: string,
   aiTool: Tool,
-  opts: RegisterAiToolOptions = {}
+  opts: RegisterAiToolOptions
 ): void {
   // Zod 4 legt `superRefine` (find_content) in das Objekt selbst, statt es in
   // ZodEffects zu wickeln — die Form steht also direkt an `.shape`.
-  const schema = aiTool.inputSchema as z.ZodObject<z.ZodRawShape>;
-  const shape: Record<string, z.core.$ZodType> = { ...schema.shape, ...(opts.extraShape ?? {}) };
+  const schema = aiTool.inputSchema as z.ZodObject<Record<string, z.ZodType>>;
+  const shape: Record<string, z.ZodType> = { ...schema.shape, ...(opts.extraShape ?? {}) };
   if (opts.actions) {
     // Action lists have no compile-time link to the chat tool's enum — catch
     // drift at registration. Extra actions need an override implementing them.
@@ -170,7 +188,7 @@ export function registerAiTool(
   server.registerTool(
     name,
     {
-      ...(opts.title ? { title: opts.title } : {}),
+      title: opts.title,
       description:
         opts.description ??
         (typeof aiTool.description === 'string' ? aiTool.description : undefined) ??
@@ -178,8 +196,8 @@ export function registerAiTool(
       inputSchema: shape,
       annotations: {
         readOnlyHint: opts.readOnly ?? false,
-        destructiveHint: !(opts.readOnly ?? false),
-        openWorldHint: false,
+        destructiveHint: opts.readOnly ? false : (opts.destructive ?? true),
+        openWorldHint: opts.openWorld ?? false,
       },
     },
     async (args: Record<string, unknown>) => {

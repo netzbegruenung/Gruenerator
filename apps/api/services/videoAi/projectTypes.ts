@@ -10,6 +10,7 @@
 import { type VideoAiEdl, type VideoAiInputRole } from '@gruenerator/contracts';
 
 import { type FrameCell } from './describeFrames.js';
+import { type FaceTrack } from './faces/observeFaces.js';
 import { type ClipAnalysis } from './ffmpegAnalysis.js';
 import {
   buildTranscriptUnits,
@@ -41,6 +42,8 @@ export interface StoredClipAnalysis {
   /** Index of the first word of every unit; missing on rows analysed before 11/2026. */
   unitBreaks?: number[];
   detectors: ClipAnalysis;
+  /** Face track of footage clips; missing = analysed before 12/2026, null = no model or failed. */
+  faces?: FaceTrack | null;
   cells: FrameCell[];
 }
 

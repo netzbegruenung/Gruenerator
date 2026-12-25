@@ -108,6 +108,7 @@ function memory(kind: UserMemoryRow['kind'], text: string): UserMemoryRow {
     text,
     source: 'chat',
     thread_id: null,
+    group_id: null,
     created_at: at,
     updated_at: at,
   };
@@ -120,7 +121,15 @@ function facts(n: number): UserMemoryRow[] {
 /** Die Systemnachricht des n-ten Turns, egal über welchen Pfad er lief. */
 function systemText(turn = 0): string {
   const agentic = respond.agenticCalls[turn];
-  if (agentic) return (agentic as { systemMessage: string }).systemMessage;
+  if (agentic) {
+    // Der Loop trennt den turnunabhängigen Prompt vom Turn-Teil (Prefix-Cache);
+    // das Modell liest beide als System-Nachrichten.
+    const { systemMessage, turnContext } = agentic as {
+      systemMessage: string;
+      turnContext?: string | null;
+    };
+    return turnContext ? `${systemMessage}\n\n${turnContext}` : systemMessage;
+  }
   const call = respond.singlePassCalls[turn];
   if (!call) throw new Error('weder Loop- noch Single-Pass-Aufruf — der Turn antwortete nie');
   const messages = call.messages as Array<{ role: string; content: unknown }>;
@@ -164,6 +173,19 @@ describe('Gedächtnis erreicht das Modell', () => {
     expect(envelope).toContain('MEM-ANW-1');
     expect(envelope).toContain('### Fakten zur Person');
     expect(envelope).toContain('MEM-FAKT-1');
+  });
+
+  it('lässt Projekt-Einträge aus einem Chat ohne Projekt heraus (Projekt-Gedächtnis)', async () => {
+    memoryControl.rows = [
+      memory('anweisung', 'MEM-ANW-1 Immer ohne Gendersternchen schreiben.'),
+      { ...memory('fakt', 'MEM-PROJEKT-1 Kampagne läuft bis März.'), group_id: 'g-other' },
+    ];
+
+    await runTurn(suite.baseUrl(), { messages: [userTurn(GREETING)] });
+
+    const system = systemText();
+    expect(memoryEnvelope(system)).toContain('MEM-ANW-1');
+    expect(system).not.toContain('MEM-PROJEKT-1');
   });
 
   it('trägt denselben Block in den agentischen Loop', async () => {

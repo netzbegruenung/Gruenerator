@@ -1,10 +1,11 @@
 import { type NotificationLevel, type NotificationType } from '@gruenerator/contracts';
-import { Switch } from '@gruenerator/ui';
+import { NOTIFICATION_LEVEL_OPTIONS } from '@gruenerator/shared/settings';
+import { Switch, Skeleton } from '@gruenerator/ui';
 import { Bell, Mail, Smartphone } from 'lucide-react';
 import React from 'react';
 
 import { useNotificationPreferences } from '../hooks/useNotificationPreferences';
-import { LEVEL_OPTIONS, RAW_TYPE_META, getRawTypesByGroup } from '../notificationPreferenceMeta';
+import { RAW_TYPE_META, getRawTypesByGroup } from '../notificationPreferenceMeta';
 import { CHANNEL_ORDER } from '../types/preferences';
 
 import type { NotificationChannel } from '../types/preferences';
@@ -68,11 +69,11 @@ const NotificationPreferences: React.FC<NotificationPreferencesProps> = ({
 
   if (isLoading) {
     return (
-      <div className="animate-pulse space-y-md">
-        <div className="h-5 w-40 rounded bg-grey-100 dark:bg-grey-800" />
+      <div className="space-y-md">
+        <Skeleton className="h-5 w-40 rounded bg-grey-100 dark:bg-grey-800" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-md">
           {[1, 2, 3].map((i) => (
-            <div key={i} className="h-20 rounded-lg bg-grey-100 dark:bg-grey-800" />
+            <Skeleton key={i} className="h-20 rounded-lg bg-grey-100 dark:bg-grey-800" />
           ))}
         </div>
       </div>
@@ -90,7 +91,7 @@ const NotificationPreferences: React.FC<NotificationPreferencesProps> = ({
               onChange={(value) => {
                 if (!isApplyingLevel && value !== 'custom') void handleSelectLevel(value);
               }}
-              options={LEVEL_OPTIONS.map(({ value, label }) => ({ value, label }))}
+              options={NOTIFICATION_LEVEL_OPTIONS.map(({ value, label }) => ({ value, label }))}
             />
           </SettingsRow>
         </SettingsSection>

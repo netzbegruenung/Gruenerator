@@ -331,6 +331,8 @@ export interface DeckChangesInput {
     { op: 'add'; index: number; page: CanvasPageDef } | { op: 'remove'; pageId: string }
   >;
   replacePages?: CanvasPageDef[];
+  /** The new format, written as `meta.format` beside the pages (see hocuspocus `DeckChanges`). */
+  format?: string;
   /** Resulting full deck after the changes — mirrored into canvas_documents. */
   newPages: CanvasPageDef[];
 }
@@ -352,6 +354,7 @@ export async function applyDeckChanges(canvasId: string, changes: DeckChangesInp
         ...(changes.pagePatches ? { pagePatches: changes.pagePatches } : {}),
         ...(changes.pageOps ? { pageOps: changes.pageOps } : {}),
         ...(changes.replacePages ? { replacePages: changes.replacePages } : {}),
+        ...(changes.format !== undefined ? { format: changes.format } : {}),
       }),
     });
     await assertInternalWriteAccepted(canvasId, res);

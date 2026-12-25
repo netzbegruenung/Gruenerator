@@ -7,12 +7,15 @@
  * `/webdav/<user>@<domain>/Files/` — eine Ergänzung bleibt und keine
  * Neuschreibung.
  *
- * **Es gibt keine Schreibmethoden, und das ist die Zusicherung.** Der Zugriff
- * auf fremde Ablagen ist lesend; das steht so in der Datenschutz-Auskunft und in
- * `documentation/docs/guides/fortgeschrittene/gruene-wolke-einbinden.md`. Eine
- * Schreibmethode hier einzuziehen ist deshalb keine Erweiterung, sondern eine
- * Produktentscheidung — der Guard-Test in `nextcloudApiClient.vitest.ts` ist die
- * zweite Schranke, das Fehlen von `write`/`delete`/`mkdir` in diesem Typ die erste.
+ * **Lesen ist der Normalfall, und dieser Typ kann nur lesen.** Schreiben gibt
+ * es seit 12/2026 nur für Wolke-Freigaben, an denen die Person unter
+ * Einstellungen → Wolke „Lesen und ablegen"
+ * eingeschaltet hat (`CloudRoot.writable`), und es läuft über einen eigenen
+ * Typ: `NextcloudShareWriter` in `nextcloudShareWriter.ts`. Der kann Ordner
+ * anlegen, neue Dateien ablegen, umbenennen und verschieben — nie löschen, nie
+ * überschreiben. Der Lese-Client (`nextcloudApiClient.ts`) bleibt verbfrei, sein
+ * Wächter-Test gilt weiter; die Schreibverben stehen nur in
+ * `nextcloudWriteClient.ts`.
  *
  * `CloudRoot` ist bewusst VERBINDUNGS- und nicht token-förmig: heute steckt in
  * `connectionId` eine Share-Link-Id, morgen kann derselbe Träger ein
@@ -39,6 +42,12 @@ export interface CloudRoot {
   host: string;
   origin: CloudRootOrigin;
   isActive: boolean;
+  /**
+   * Darf der Grünerator hier anlegen, umbenennen und verschieben? Nur bei einer
+   * EIGENEN, aktiven Wolke-Freigabe mit eingeschaltetem `write_enabled`. Fehlt
+   * das Feld (OneDrive, Google Drive), heißt das: nein.
+   */
+  writable?: boolean;
   /** Bei `origin: 'group'`: über welche Gruppe, und von wem. */
   sharedVia?: { groupName: string; sharedByName: string | null };
   /**
@@ -47,6 +56,11 @@ export interface CloudRoot {
    * oder ein SSE-Ereignis wandern.
    */
   readonly secret: string;
+  /**
+   * Nur Wolke-Freigaben: das Passwort einer geschützten Freigabe, sonst
+   * `null`. Dieselbe Regel wie `secret` — nie in Antworten oder Ereignisse.
+   */
+  readonly password?: string | null;
 }
 
 export interface CloudEntry {
@@ -66,6 +80,8 @@ export interface CloudListing {
   entries: CloudEntry[];
   /** Unterordner, die der Lauf gesehen hat (nur bei `recursive`). */
   folderCount: number;
+  /** Pfade aller gesehenen Unterordner, auch leerer (nur bei `recursive`, nur Wolke). */
+  folders?: string[];
   /** Der Tiefendeckel hat Unterordner ungesehen gelassen. */
   depthLimited: boolean;
   /** Der Mengendeckel hat die Liste abgeschnitten. */
@@ -90,7 +106,14 @@ export interface CloudDownload {
 }
 
 export type CloudConnectionErrorCode =
-  'invalid_link' | 'not_found' | 'forbidden' | 'file_drop' | 'file_share' | 'unknown';
+  | 'invalid_link'
+  | 'password_required'
+  | 'not_found'
+  | 'forbidden'
+  | 'file_drop'
+  | 'file_share'
+  | 'no_write_permission'
+  | 'unknown';
 
 export interface CloudConnectionTest {
   ok: boolean;
@@ -111,11 +134,13 @@ export interface CloudFindQuery {
   name?: string;
   /** Endungen inklusive Punkt, z. B. `['.pdf']`. */
   extensions?: string[];
+  /** Ordner, ab dem gesucht wird (relativ zur Wurzel); leer = die ganze Verbindung. */
+  path?: string;
   maxDepth?: number;
   maxFiles?: number;
 }
 
-/** Lesender Zugriff auf eine Dateiablage. Absichtlich ohne Schreibpfade. */
+/** Lesender Zugriff auf eine Dateiablage. Schreiben: `NextcloudShareWriter`. */
 export interface CloudFileProvider {
   readonly id: CloudProviderId;
   /** Alle Wurzeln, die diese Person erreichen darf. */

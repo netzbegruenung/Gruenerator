@@ -26,6 +26,14 @@ interface PositionedChunk {
 }
 
 /**
+ * Höchstlänge der Satz-Überlappung zwischen zwei Chunks. Auch der Leser
+ * braucht die Zahl: `joinChunks` (notebookSources) nimmt beim Zusammensetzen
+ * nur so viel als Überlappung heraus, sonst striche er eine echte längere
+ * Wiederholung im Text.
+ */
+export const SENTENCE_OVERLAP_CHARS = 400;
+
+/**
  * Repack chunks into sentence-aligned chunks with proper overlap
  */
 export function sentenceRepack(
@@ -36,7 +44,7 @@ export function sentenceRepack(
     overlapChars?: number;
   } = {}
 ): Chunk[] {
-  const { baseMetadata = {}, targetChars = 1600, overlapChars = 400 } = options;
+  const { baseMetadata = {}, targetChars = 1600, overlapChars = SENTENCE_OVERLAP_CHARS } = options;
 
   if (!Array.isArray(chunks) || chunks.length === 0) return [];
 
@@ -253,41 +261,4 @@ export function enrichChunkWithMetadata(
       quality_score: Number.isFinite(quality) ? quality : 0,
     },
   };
-}
-
-/**
- * Create sliding windows for better context preservation
- */
-export function createSlidingWindows(
-  text: string,
-  windowSize: number = 400,
-  stepSize: number = 300
-): Array<{ text: string; start: number; end: number }> {
-  const words = text.split(/\s+/);
-  const windows: Array<{ text: string; start: number; end: number }> = [];
-
-  // Approximate tokens per word (rough estimate)
-  const tokensPerWord = 1.3;
-  const wordsPerWindow = Math.floor(windowSize / tokensPerWord);
-  const wordsPerStep = Math.floor(stepSize / tokensPerWord);
-
-  for (let i = 0; i < words.length; i += wordsPerStep) {
-    const windowWords = words.slice(i, i + wordsPerWindow);
-
-    if (windowWords.length > 10) {
-      // Minimum meaningful window
-      windows.push({
-        text: windowWords.join(' '),
-        start: i,
-        end: Math.min(i + wordsPerWindow, words.length),
-      });
-    }
-
-    // Stop if we've reached the end
-    if (i + wordsPerWindow >= words.length) {
-      break;
-    }
-  }
-
-  return windows;
 }

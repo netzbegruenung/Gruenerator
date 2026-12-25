@@ -18,25 +18,20 @@ import {
 } from '../../../config/systemCollectionsConfig.js';
 import { DocumentSearchService } from '../../../services/document-services/index.js';
 import { searchExamples } from '../../../services/examples/exampleSearchService.js';
+import { passageExcerpt } from '../../../services/notebook/notebookSources.js';
 import { isSourceUnavailable } from '../../../services/notebook/remoteSources/errors.js';
+import { isoDateAtPrecision } from '../../../services/search/recency.js';
 import { resolveSearchPlan, type SearchTier } from '../../../services/search/searchDepth.js';
-import { webSearch, type WebSearchLocale } from '../../../services/search/webSearch.js';
+import { webSearch, type WebSearchLocale } from '../../../services/search/web/webSearch.js';
 import { createLogger } from '../../../utils/logger.js';
 
 import { extractDomainLabel, formatRelevance, truncateText } from './searchFormatting.js';
 
 import type { QdrantFilter } from '../../../database/services/QdrantService/types.js';
 import type { DocumentResult } from '../../../services/BaseSearchService/types.js';
+import type { NotebookSourcePriority } from '@gruenerator/contracts';
 
 const log = createLogger('DirectSearch');
-
-/**
- * Cap on image hits carried out of a single search. Capped independently of
- * `maxResults` because images are a side panel, not sources: eight named links
- * fill the list without pushing the text results the answer is written from out
- * of the tier's budget.
- */
-const MAX_IMAGE_HITS = 8;
 
 export interface DirectSearchResult {
   collection: string;
@@ -56,7 +51,11 @@ export interface DirectSearchResult {
     score?: number;
     /** Datum der Quelle (Veröffentlichung), wo die Sammlung eines führt. */
     publishedDate?: string;
+    /** Herausgeber (z. B. Landesverband oder Fraktion), wo die Sammlung ihn führt. */
+    publisher?: string;
     collectionId?: string;
+    /** Priorität der Notebook-Quelle (nur `high`/`low`, `normal` fehlt). */
+    priority?: NotebookSourcePriority;
   }>;
   cached?: boolean;
   /**
@@ -117,17 +116,6 @@ export interface DirectWahlpruefsteinExamplesResult {
   message?: string;
 }
 
-/**
- * An image hit from the web search. Carries no `snippet`, because Linkup's image
- * entries carry no `content` — that absence is the whole reason these must not
- * travel with the text results.
- */
-interface WebImageHit {
-  title: string;
-  url: string;
-  domain: string;
-}
-
 export interface DirectWebSearchResult {
   query: string;
   searchType: string;
@@ -154,14 +142,9 @@ export interface DirectWebSearchResult {
     snippet: string;
     domain: string;
     publishedDate?: string | null;
+    /** `tiefenrecherche` only: the whole page, already read by the engine. */
+    fullContent?: string;
   }>;
-  /**
-   * Image hits, kept strictly apart from `results`. Only ever non-empty when the
-   * caller asked for images (`includeImages`) — see the split in
-   * `executeDirectWebSearch` for why they may never be mixed in.
-   */
-  images?: WebImageHit[];
-  suggestions?: string[];
   error?: boolean;
   message?: string;
 }
@@ -176,7 +159,7 @@ const documentSearchService = new DocumentSearchService();
  * misses them. Results arrive relevance-ranked, so first-wins keeps the
  * best-scoring copy. URLs without a node id are never collapsed.
  */
-function collapseAliasDuplicates(results: DocumentResult[]): DocumentResult[] {
+export function collapseAliasDuplicates(results: DocumentResult[]): DocumentResult[] {
   const seen = new Set<string>();
   const out: DocumentResult[] = [];
   for (const result of results) {
@@ -432,26 +415,34 @@ export async function executeDirectSearch(params: {
 
     const formattedResults = collapseAliasDuplicates(response.results)
       .slice(0, limit)
-      .map((result: DocumentResult, index: number) => ({
-        rank: index + 1,
-        relevance: formatRelevance(result.similarity_score || result.max_similarity || 0),
-        source: result.title || 'Unbekannte Quelle',
-        ...(result.source_url ? { url: result.source_url } : {}),
-        excerpt: truncateText(
-          result.relevant_content || result.top_chunks?.[0]?.preview || '',
-          800
-        ),
-        searchMethod: result.search_methods?.[0] || 'hybrid',
-        ...(result.top_chunks?.[0]?.content_type
-          ? { contentType: result.top_chunks[0].content_type }
-          : {}),
-        ...(result.document_id ? { documentId: result.document_id } : {}),
-        ...(result.chunk_index != null || result.top_chunks?.[0]?.chunk_index != null
-          ? { chunkIndex: result.chunk_index ?? result.top_chunks?.[0]?.chunk_index }
-          : {}),
-        ...(result.similarity_score ? { score: result.similarity_score } : {}),
-        collectionId: collection,
-      }));
+      .map((result: DocumentResult, index: number) => {
+        const publishedDate = isoDateAtPrecision(result.published_at, result.date_precision);
+        return {
+          rank: index + 1,
+          relevance: formatRelevance(result.similarity_score || result.max_similarity || 0),
+          source: result.title || 'Unbekannte Quelle',
+          ...(result.source_url ? { url: result.source_url } : {}),
+          excerpt: passageExcerpt(
+            (result.relevant_content || result.top_chunks?.[0]?.preview || '')
+              .replace(/\s+/g, ' ')
+              .trim(),
+            query,
+            800
+          ),
+          searchMethod: result.search_methods?.[0] || 'hybrid',
+          ...(result.top_chunks?.[0]?.content_type
+            ? { contentType: result.top_chunks[0].content_type }
+            : {}),
+          ...(result.document_id ? { documentId: result.document_id } : {}),
+          ...(result.chunk_index != null || result.top_chunks?.[0]?.chunk_index != null
+            ? { chunkIndex: result.chunk_index ?? result.top_chunks?.[0]?.chunk_index }
+            : {}),
+          ...(result.similarity_score ? { score: result.similarity_score } : {}),
+          ...(publishedDate ? { publishedDate } : {}),
+          ...(result.source_name ? { publisher: result.source_name } : {}),
+          collectionId: collection,
+        };
+      });
 
     log.info(`[Direct Search] Found ${formattedResults.length} results for "${query}"`);
 
@@ -615,9 +606,7 @@ export async function executeDirectPressemitteilungExamples(params: {
  * multi-source path used to hard-code `maxResults: 5` and pass no tier at all,
  * which quietly made comparison turns the shallowest ones in the product.
  *
- * The engine is chosen by `webSearch` from `WEB_SEARCH_CHAIN`; SearXNG at the
- * end of that chain has no depth concept, so every tier degrades to one flat
- * search there.
+ * The engine is chosen by `webSearch` from `WEB_SEARCH_CHAIN`.
  */
 export async function executeDirectWebSearch(params: {
   query: string;
@@ -637,12 +626,6 @@ export async function executeDirectWebSearch(params: {
   /** Explicit ISO window (YYYY-MM-DD). Wins over `timeRange`, which is a preset. */
   fromDate?: string;
   toDate?: string;
-  /**
-   * Ask the engine for image hits alongside the text ones. Never a default: on a
-   * factual question the images are paid for and then looked at by nobody, and
-   * they arrive mixed into the same result array (see the split below).
-   */
-  includeImages?: boolean;
 }): Promise<DirectWebSearchResult> {
   const { query, searchType = 'general', tier, timeRange, locale = 'de-DE' } = params;
   const plan = resolveSearchPlan({
@@ -654,14 +637,12 @@ export async function executeDirectWebSearch(params: {
 
   // An include scope and the default block list are not the same kind of
   // statement: naming sites is a positive instruction, so the block list must not
-  // ride along and silently subtract from it. (Linkup applies both if both are
-  // sent, and "search zeit.de but not amazon.de" is a scope nobody asked for.)
+  // ride along and silently subtract from it ("search zeit.de but not amazon.de"
+  // is a scope nobody asked for).
   const includeDomains = params.includeDomains ?? [];
   const excludeDomains = includeDomains.length > 0 ? [] : (params.excludeDomains ?? []);
 
-  // `searchType: 'news'` was a documented parameter that did nothing at all on
-  // the Linkup path — the branch below only ever used it for SearXNG's category.
-  // A news search is a recency constraint, so that is what it now buys.
+  // A news search is a recency constraint, so that is what it buys.
   const NEWS_WINDOW_DAYS = 30;
   const fromDate =
     params.fromDate ??
@@ -670,7 +651,7 @@ export async function executeDirectWebSearch(params: {
   // The deeper tiers exist to give the writing model more to work with; a
   // 300-char snippet would cap that no matter how many sources came back.
   //
-  // Linkup returns the longer text either way — the old flat 300 threw it away
+  // The engines return longer text either way — the old flat 300 threw it away
   // and left `gruendlich` (the DEFAULT tier) writing its answer from 10 x 300 =
   // 3000 chars total. Scaled by result count so a wide search stays inside the
   // registry's SOURCE_BLOCK_CHARS budget instead of triggering its shared
@@ -681,30 +662,6 @@ export async function executeDirectWebSearch(params: {
   // block crosses the 6000-char ceiling and the model gets 750 chars for ALL
   // sources combined — strictly worse than the 300 this replaces.
   const snippetChars = plan.depth === 'deep' ? 1500 : plan.maxResults >= 10 ? 900 : 1200;
-  const includeImages = params.includeImages === true;
-  /**
-   * Extra headroom on `maxResults` when images are requested.
-   *
-   * Image entries arrive INSIDE the same `results` array as the text hits, and
-   * Linkup's reference does not say whether they count toward `maxResults` — it
-   * only promises "the number of results will always be ≤ maxResults". If they do
-   * count, then asking for images silently costs the answer its sources: with
-   * `maxResults: 5` and three images returned, the model gets two text hits and
-   * the tier's promise quietly breaks.
-   *
-   * So the images are asked for ON TOP rather than hoped about. This is free:
-   * Linkup prices a search by `depth` × `outputType` only ($0.005 standard /
-   * $0.05 deep for searchResults, +$0.001 for sourcedAnswer) — `maxResults` is
-   * not a pricing dimension. And it is harmless under either reading of the docs:
-   * if images do NOT count, we merely receive a few more text hits and slice back
-   * down to `maxResults` below.
-   *
-   * An earlier comment here asserted that images "cannot eat into maxResults".
-   * That was true only of OUR OWN capping below; it said nothing about what the
-   * engine returns, which is where the loss would actually happen.
-   */
-  const requestedResults = includeImages ? maxResults + MAX_IMAGE_HITS : maxResults;
-
   // One line carrying the COMPLETE commissioned search. Without it there was no
   // way to tell from the logs what a turn actually asked the engine for — which
   // is how `searchType: 'news'` survived for months as a no-op on this path.
@@ -713,19 +670,17 @@ export async function executeDirectWebSearch(params: {
       includeDomains.length > 0 ? ` include=[${includeDomains.join(',')}]` : ''
     }${excludeDomains.length > 0 ? ` exclude=${excludeDomains.length}` : ''}${
       fromDate ? ` from=${fromDate}` : ''
-    }${params.toDate ? ` to=${params.toDate}` : ''}${timeRange ? ` timeRange=${timeRange}` : ''}${
-      includeImages ? ` images=on(+${MAX_IMAGE_HITS} headroom)` : ''
-    }`
+    }${params.toDate ? ` to=${params.toDate}` : ''}${timeRange ? ` timeRange=${timeRange}` : ''}`
   );
 
   try {
     // Which engine serves this is `WEB_SEARCH_CHAIN`'s decision (webSearch.ts):
     // a search asking for something an engine cannot honour — a time window,
-    // images, a domain scope, `deep` — skips that engine instead of quietly
+    // a domain scope, `deep` — skips that engine instead of quietly
     // coming back narrower than commissioned.
     const res = await webSearch({
       query,
-      maxResults: requestedResults,
+      maxResults,
       depth: plan.depth,
       locale,
       adjacentSearches: plan.adjacentSearches,
@@ -733,8 +688,6 @@ export async function executeDirectWebSearch(params: {
       ...(excludeDomains.length > 0 ? { excludeDomains } : {}),
       ...(fromDate ? { fromDate } : {}),
       ...(params.toDate ? { toDate: params.toDate } : {}),
-      ...(searchType === 'news' ? { news: true } : {}),
-      ...(includeImages ? { includeImages: true } : {}),
     });
     const results = res.hits.slice(0, maxResults).map((r, i) => ({
       rank: i + 1,
@@ -746,11 +699,7 @@ export async function executeDirectWebSearch(params: {
       // Normalised rather than passed through: a value the recency ranking
       // cannot parse is worse than none, because it looks like data.
       publishedDate: normalizePublishedDate(r.date ?? undefined),
-    }));
-    const images = res.images.slice(0, MAX_IMAGE_HITS).map((r) => ({
-      title: decodeHtmlEntities(r.title) || extractDomainLabel(r.url) || 'Bild',
-      url: r.url,
-      domain: extractDomainLabel(r.url),
+      ...(r.fullText ? { fullContent: r.fullText } : {}),
     }));
     return {
       query,
@@ -758,9 +707,7 @@ export async function executeDirectWebSearch(params: {
       tier: plan.tier,
       resultsCount: results.length,
       results,
-      ...(images.length > 0 ? { images } : {}),
       ...(results.length === 0 ? { message: 'Keine Websuche-Ergebnisse gefunden.' } : {}),
-      ...(res.suggestions?.length ? { suggestions: res.suggestions.slice(0, 3) } : {}),
     };
   } catch (error: unknown) {
     const errMsg = error instanceof Error ? error.message : String(error);
@@ -777,10 +724,6 @@ export async function executeDirectWebSearch(params: {
   }
 }
 
-/**
- * Map a SearXNG-style `time_range` ("day"|"week"|"month"|"year") to a Linkup
- * `fromDate` (YYYY-MM-DD). Unknown values yield no constraint.
- */
 /** ISO date (YYYY-MM-DD) `days` in the past. */
 function daysAgoIso(days: number): string {
   const d = new Date();
@@ -789,7 +732,7 @@ function daysAgoIso(days: number): string {
 }
 
 /**
- * Linkup's `date` field as something the recency ranking can use, or `null`.
+ * An engine's `date` field as something the recency ranking can use, or `null`.
  *
  * Returning `null` for anything unparseable is deliberate: a bogus date is worse
  * than a missing one, because the ranking would treat it as a real signal and
@@ -807,6 +750,10 @@ export function normalizePublishedDate(raw: string | undefined): string | null {
   return parsed.toISOString();
 }
 
+/**
+ * Map a preset `time_range` ("day"|"week"|"month"|"year") to a `fromDate`
+ * (YYYY-MM-DD). Unknown values yield no constraint.
+ */
 function timeRangeToFromDate(timeRange: string): string | undefined {
   const days: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
   const offset = days[timeRange.toLowerCase()];

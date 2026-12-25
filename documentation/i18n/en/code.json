@@ -1,0 +1,12 @@
+{
+  "theme.SearchBar.label": {
+    "message": "Suchen",
+    "description": "The ARIA label and placeholder for search button"
+  },
+  "theme.SearchBar.noResultsText": {
+    "message": "Keine Treffer"
+  },
+  "theme.SearchBar.seeAll": {
+    "message": "Alle Treffer anzeigen"
+  }
+}

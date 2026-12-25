@@ -6,17 +6,16 @@ import * as Y from 'yjs';
 import { detectPreviewKind } from './contentPreviews.js';
 import { SITE_DOC_MAX_BYTES } from './siteRooms.js';
 import {
-  BOARD_FIELD_IDS,
-  appendRowsToBoardDoc,
+  appendBoardCards,
   closeRoomConnections,
   parseRoomCloseInput,
+  parseChatTurnSignalInput,
   registerInternalApi,
   appendSheetOps,
   claimSheetOps,
   applyDeckChangesToDoc,
   applyPatchToDoc,
   docBlockCount,
-  isNewBoardRow,
   isSheetOpsBatchInput,
   parsesToBlocks,
   readDocHtml,
@@ -152,6 +151,24 @@ describe('applyDeckChangesToDoc', () => {
     expect(pages[0].state.headline).toBe('Restored');
   });
 
+  it('writes the format into meta beside the pages, and leaves it alone without one', () => {
+    const doc = new Y.Doc();
+    applyDeckChangesToDoc(doc, { seedPages: deckPages() });
+    expect(doc.getMap('meta').get('format')).toBeUndefined();
+
+    let updates = 0;
+    doc.on('update', () => updates++);
+    applyDeckChangesToDoc(doc, {
+      replacePages: [{ id: 'r1', configId: 'freeform', state: { headline: 'Neu' } }],
+      format: 'story-portrait',
+    });
+    expect(updates).toBe(1);
+    expect(doc.getMap('meta').get('format')).toBe('story-portrait');
+
+    applyDeckChangesToDoc(doc, { pagePatches: [{ pageId: 'r1', patch: { headline: 'Mehr' } }] });
+    expect(doc.getMap('meta').get('format')).toBe('story-portrait');
+  });
+
   it('flat-patch regression: applyPatchToDoc still mirrors into every page', () => {
     const doc = new Y.Doc();
     applyDeckChangesToDoc(doc, { seedPages: deckPages() });
@@ -220,75 +237,54 @@ describe('pagesById container', () => {
   });
 });
 
-describe('isNewBoardRow', () => {
-  it('accepts a minimal row and a full row', () => {
-    expect(isNewBoardRow({ title: 'A' })).toBe(true);
-    expect(
-      isNewBoardRow({ title: 'A', status: 's1', description: 'd', dueDate: '2026-01-01' })
-    ).toBe(true);
-    expect(isNewBoardRow({ title: 'A', dueDate: null })).toBe(true);
-    expect(isNewBoardRow({ id: 'row-1', title: 'A' })).toBe(true);
-  });
+describe('appendBoardCards', () => {
+  function boardDoc(): Y.Doc {
+    const doc = new Y.Doc();
+    doc
+      .getArray('fields')
+      .push([{ id: 'field-status', typeOptions: { options: [{ id: 'status-2', name: 'Zwei' }] } }]);
+    return doc;
+  }
 
-  it('rejects a missing/invalid title or wrong field types', () => {
-    expect(isNewBoardRow({})).toBe(false);
-    expect(isNewBoardRow({ title: 42 })).toBe(false);
-    expect(isNewBoardRow({ title: 'A', status: 5 })).toBe(false);
-    expect(isNewBoardRow({ title: 'A', dueDate: 5 })).toBe(false);
-    expect(isNewBoardRow({ id: 7, title: 'A' })).toBe(false);
-    expect(isNewBoardRow({ id: '', title: 'A' })).toBe(false);
-    expect(isNewBoardRow(null)).toBe(false);
-  });
-});
-
-describe('appendRowsToBoardDoc', () => {
   it('keeps a caller-chosen id and generates the rest', () => {
-    const doc = new Y.Doc();
-    appendRowsToBoardDoc(doc, [{ id: 'row-fixed', title: 'A' }, { title: 'B' }], 'user-1');
-    const ids = (doc.getArray('rows').toJSON() as Array<{ id: string }>).map((r) => r.id);
-    expect(ids[0]).toBe('row-fixed');
-    expect(ids[1]).toMatch(/^row-\d+-1-/);
+    const doc = boardDoc();
+    const ids = appendBoardCards(doc, [{ id: 'row-fixed', title: 'A' }, { title: 'B' }], 'user-1');
+    expect(ids?.[0]).toBe('row-fixed');
+    expect(ids?.[1]).toMatch(/^row-\d+-1-/);
+    expect((doc.getArray('rows').toJSON() as Array<{ id: string }>).map((r) => r.id)).toEqual(ids);
   });
 
-  it('appends rows with the well-known cell layout', () => {
-    const doc = new Y.Doc();
-    appendRowsToBoardDoc(
+  it('appends plain rows after the existing ones', () => {
+    const doc = boardDoc();
+    appendBoardCards(doc, [{ title: 'A' }], 'u');
+    appendBoardCards(doc, [{ title: 'B', status: 'Zwei' }], 'u');
+    // Die Form des Webs (`useBoardState`), keine Y.Map — sonst scheitert jede spätere Änderung (#6274).
+    expect(doc.getArray('rows').get(0)).not.toBeInstanceOf(Y.Map);
+    const rows = doc.getArray('rows').toJSON() as Array<{ cells: Record<string, unknown> }>;
+    expect(rows.map((r) => r.cells['field-title'])).toEqual(['A', 'B']);
+    expect(rows[1]?.cells['field-status']).toBe('status-2');
+  });
+
+  it('is idempotent for a caller-chosen id: a retried confirm writes the card once', () => {
+    const doc = boardDoc();
+    appendBoardCards(doc, [{ id: 'row-a', title: 'A' }], 'u');
+    const ids = appendBoardCards(
       doc,
       [
-        { title: 'Erste Aufgabe', status: 'status-2', description: 'Kontext' },
-        { title: 'Zweite', dueDate: '2026-08-01' },
+        { id: 'row-a', title: 'A' },
+        { id: 'row-b', title: 'B' },
       ],
-      'user-1'
+      'u'
     );
-
-    const rows = doc.getArray('rows').toJSON() as Array<{
-      id: string;
-      createdBy: string;
-      cells: Record<string, unknown>;
-    }>;
-    expect(rows).toHaveLength(2);
-
-    const first = rows[0];
-    expect(first.createdBy).toBe('user-1');
-    expect(typeof first.id).toBe('string');
-    expect(first.cells[BOARD_FIELD_IDS.TITLE]).toBe('Erste Aufgabe');
-    expect(first.cells[BOARD_FIELD_IDS.STATUS]).toBe('status-2');
-    expect(first.cells[BOARD_FIELD_IDS.DESCRIPTION]).toBe('Kontext');
-    expect(first.cells[BOARD_FIELD_IDS.DUE_DATE]).toBe(null);
-    expect(first.cells[BOARD_FIELD_IDS.LABELS]).toEqual([]);
-    expect(first.cells[BOARD_FIELD_IDS.LINKED_DOCS]).toBe('[]');
-
-    const second = rows[1];
-    expect(second.cells[BOARD_FIELD_IDS.STATUS]).toBe(''); // no status → uncategorised
-    expect(second.cells[BOARD_FIELD_IDS.DUE_DATE]).toBe('2026-08-01');
+    expect(ids).toEqual(['row-a', 'row-b']);
+    const rows = doc.getArray('rows').toJSON() as Array<{ id: string }>;
+    expect(rows.map((r) => r.id)).toEqual(['row-a', 'row-b']);
   });
 
-  it('appends to an existing rows array without dropping prior rows', () => {
+  it('answers null and writes nothing on a board without fields', () => {
     const doc = new Y.Doc();
-    appendRowsToBoardDoc(doc, [{ title: 'A' }], 'u');
-    appendRowsToBoardDoc(doc, [{ title: 'B' }], 'u');
-    const rows = doc.getArray('rows').toJSON() as Array<{ cells: Record<string, unknown> }>;
-    expect(rows.map((r) => r.cells[BOARD_FIELD_IDS.TITLE])).toEqual(['A', 'B']);
+    expect(appendBoardCards(doc, [{ title: 'A' }], 'u')).toBeNull();
+    expect(doc.getArray('rows').length).toBe(0);
   });
 });
 
@@ -572,7 +568,7 @@ describe('POST /internal/site/:siteId/seed', () => {
     const doc = new Y.Doc();
     doc.getMap('siteMeta').set('title', title);
     // The block order is the seed mark (siteRooms `hasCurrentSeed`).
-    doc.getArray('siteBlockOrder').push([`hero-${title}`]);
+    doc.getArray('sitePageOrder').push([`hero-${title}`]);
     return Buffer.from(Y.encodeStateAsUpdate(doc)).toString('base64');
   };
 
@@ -694,5 +690,88 @@ describe('internal document routes and bare site ids', () => {
     const base = await start();
     expect((await call(`${base}/doc/site-${SITE_ID}/yjs`, 'GET')).status).toBe(404);
     expect((await call(`${base}/doc/${OTHER_ID}/yjs`, 'GET')).status).toBe(404);
+  });
+});
+
+describe('POST /internal/chat/:threadId/turn-signal', () => {
+  const THREAD = '11111111-2222-3333-4444-555555555555';
+  let close: (() => Promise<void>) | null = null;
+
+  afterEach(async () => {
+    await close?.();
+    close = null;
+    vi.unstubAllEnvs();
+  });
+
+  async function start(live: Y.Doc | null): Promise<string> {
+    vi.stubEnv('HOCUSPOCUS_INTERNAL_TOKEN', 'secret');
+    const app = express();
+    const hocuspocus = {
+      documents: new Map(live ? [[`chat-${THREAD}`, { getConnectionsCount: () => 1 }]] : []),
+      openDirectConnection: async () => ({
+        transact: async (fn: (d: Y.Doc) => void) => {
+          live!.transact(() => fn(live!));
+        },
+        disconnect: async () => {},
+      }),
+    };
+    registerInternalApi(app, {
+      db: async () => [],
+      server: { hocuspocus } as unknown as Parameters<typeof registerInternalApi>[1]['server'],
+      persistence: {} as Parameters<typeof registerInternalApi>[1]['persistence'],
+    });
+    const server = app.listen(0, '127.0.0.1');
+    await new Promise<void>((resolve) => server.once('listening', resolve));
+    close = () => new Promise<void>((resolve) => server.close(() => resolve()));
+    const address = server.address();
+    if (!address || typeof address === 'string') throw new Error('no port');
+    return `http://127.0.0.1:${address.port}/internal/chat`;
+  }
+
+  const post = (url: string, body: unknown, token: string | null = 'secret') =>
+    fetch(url, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        ...(token ? { 'x-internal-token': token } : {}),
+      },
+      body: JSON.stringify(body),
+    });
+
+  it('parses the input', () => {
+    expect(parseChatTurnSignalInput({ kind: 'started', by: 'u' })).toEqual({
+      kind: 'started',
+      by: 'u',
+    });
+    expect(parseChatTurnSignalInput({ kind: 'message' })).toEqual({ kind: 'message', by: null });
+    expect(parseChatTurnSignalInput({ kind: 'other' })).toBeNull();
+  });
+
+  it('writes the signal into the live room', async () => {
+    const doc = new Y.Doc();
+    const base = await start(doc);
+    const res = await post(`${base}/${THREAD}/turn-signal`, { kind: 'started', by: 'u1' });
+    expect(await res.json()).toEqual({ ok: true, live: true });
+    expect(doc.getMap('turnSignal').get('signal')).toMatchObject({ kind: 'started', by: 'u1' });
+  });
+
+  it('does not open a room nobody is in', async () => {
+    const base = await start(null);
+    const res = await post(`${base}/${THREAD}/turn-signal`, { kind: 'message', by: null });
+    expect(await res.json()).toEqual({ ok: true, live: false });
+  });
+
+  it('refuses a call without the internal token', async () => {
+    const base = await start(new Y.Doc());
+    const res = await post(`${base}/${THREAD}/turn-signal`, { kind: 'message', by: null }, null);
+    expect(res.status).toBe(401);
+  });
+
+  it('rejects a bad thread id or body', async () => {
+    const base = await start(new Y.Doc());
+    expect((await post(`${base}/nope/turn-signal`, { kind: 'message', by: null })).status).toBe(
+      400
+    );
+    expect((await post(`${base}/${THREAD}/turn-signal`, { kind: 'x' })).status).toBe(400);
   });
 });

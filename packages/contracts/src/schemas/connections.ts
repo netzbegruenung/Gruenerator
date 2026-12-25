@@ -35,12 +35,48 @@ export type CloudExportProvider = z.infer<typeof cloudExportProviderSchema>;
 export const connectorTargetProviderSchema = z.enum(['microsoft-teams', 'slack']);
 export type ConnectorTargetProvider = z.infer<typeof connectorTargetProviderSchema>;
 
+export const calendarProviderSchema = z.enum(['google-calendar', 'microsoft-calendar']);
+export type CalendarProvider = z.infer<typeof calendarProviderSchema>;
+
+export const calendarParamsSchema = z.object({ provider: calendarProviderSchema });
+
+export const calendarQuerySchema = z
+  .object({
+    start: z.iso.datetime(),
+    end: z.iso.datetime(),
+  })
+  .refine(
+    ({ start, end }) => {
+      const duration = Date.parse(end) - Date.parse(start);
+      return duration > 0 && duration <= 31 * 24 * 60 * 60 * 1000;
+    },
+    { message: 'Der Zeitraum muss zwischen 0 und 31 Tagen liegen.' }
+  );
+
+const calendarIntervalSchema = z.object({ start: z.iso.datetime(), end: z.iso.datetime() });
+
+export const calendarResponseSchema = z.object({
+  success: z.literal(true),
+  events: z.array(
+    z.object({
+      id: z.string(),
+      title: z.string(),
+      start: z.union([z.iso.datetime(), z.iso.date()]),
+      end: z.union([z.iso.datetime(), z.iso.date()]),
+      allDay: z.boolean(),
+    })
+  ),
+  free: z.array(calendarIntervalSchema),
+});
+export type CalendarResponse = z.infer<typeof calendarResponseSchema>;
+
 /** Jeder Nango-Konnektor mit Karte im Verzeichnis. */
 export const connectorProviderSchema = z.enum([
   'google',
   'microsoft',
   'microsoft-teams',
   'slack',
+  ...calendarProviderSchema.options,
   'google-mail',
   'microsoft-mail',
 ]);

@@ -11,8 +11,8 @@ import { getPostgresInstance } from '../../database/services/PostgresService/Pos
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { CANVAS_ACCESS_WHERE, CANVAS_SUBTYPE } from '../../services/canvas/canvasRepository.js';
 import {
-  buildCanvasThumbnailUrl,
   buildReelThumbnailUrl,
+  canvasThumbnailForClient,
   buildThumbnailTileUrl,
   versionFromShareRow,
 } from '../../services/media/thumbnailUrl.js';
@@ -388,10 +388,7 @@ export async function fetchRecentCanvases(
     href: `/studio/canvas/${row.id}`,
     // Das Format lässt den Client Folien von Sharepics unterscheiden.
     ...(row.format ? { documentType: row.format } : {}),
-    // The stored URL points at /api/share/<token>/download, which requires
-    // auth — passing it through is why canvas tiles were blank even when a
-    // thumbnail existed.
-    thumbnailUrl: buildCanvasThumbnailUrl(row.id, row.thumbnail_url) ?? undefined,
+    thumbnailUrl: canvasThumbnailForClient(row.id, row.thumbnail_url) ?? undefined,
     creatorName: row.creator_name ?? undefined,
     accessType: row.access_type ?? undefined,
     deleteEndpoint: `/api/canvas/${row.id}`,

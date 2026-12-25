@@ -18,6 +18,7 @@ import {
   upsertSyncEvents,
 } from '../../services/monitor/ContentSyncEventsService.js';
 import { getEuGreenProfile } from '../../services/monitor/EuGreenProfileService.js';
+import { getLandBriefing } from '../../services/monitor/landBriefing.js';
 import { getMeinungsbild } from '../../services/monitor/MeinungsbildService.js';
 import {
   getLatestSnapshot,
@@ -40,8 +41,10 @@ import {
 } from '../../services/monitor/PolitProService.js';
 import { getStateElections } from '../../services/monitor/StateElectionsService.js';
 import { WATCHER_ENTITIES, getEntity } from '../../services/monitor/watcherEntities.js';
+import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { toError } from '../../utils/errors/index.js';
+import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { Application, Response } from 'express';
@@ -259,6 +262,17 @@ export const monitorContractRouter = s.router(monitorContract, {
     }
   },
 
+  landBriefing: async ({ params, res }) => {
+    try {
+      const body = await getLandBriefing(params.land);
+      cache(res, 'private, max-age=300, stale-while-revalidate=600');
+      return { status: 200 as const, body };
+    } catch (error) {
+      log.error(`GET /land/:land failed: ${toError(error).message}`);
+      return { status: 500 as const, body: { error: 'Land-Briefing konnte nicht geladen werden' } };
+    }
+  },
+
   entities: async ({ res }) => {
     cache(res, 'private, max-age=86400');
     return {
@@ -328,9 +342,13 @@ export const monitorContractRouter = s.router(monitorContract, {
     }
   },
 
-  refresh: async () => {
+  refresh: async ({ req }) => {
     try {
-      log.info('Monitor refresh triggered by user');
+      const user = getAuthedUser(req);
+      if (!(await requireInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { error: 'Forbidden' } };
+      }
+      log.info('Monitor refresh triggered by instance admin');
       const snapshot = await refreshMonitor();
       return {
         status: 200 as const,

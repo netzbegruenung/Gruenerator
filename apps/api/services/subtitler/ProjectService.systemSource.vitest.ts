@@ -21,6 +21,10 @@ vi.mock('fs/promises', () => ({
     access: async (p: string) => {
       if (p !== '/srv/system-media/parteitage/s1.mp4') throw new Error('ENOENT');
     },
+    stat: async (p: string) => {
+      if (p !== '/srv/system-media/parteitage/s1.mp4') throw new Error('ENOENT');
+      return { size: 270_000_000 };
+    },
   },
 }));
 vi.mock('../../database/services/PostgresService.js', () => ({
@@ -50,7 +54,7 @@ vi.mock('../systemMedia/storage.js', () => ({
   getSystemMediaStorage: () => ({ resolveLocalPath: (k: string) => `/srv/system-media/${k}` }),
 }));
 vi.mock('../../utils/reportBackgroundError.js', () => ({ reportBackgroundError: vi.fn() }));
-vi.mock('./ffmpegWrapper.js', () => ({ ffmpegPath: '/usr/bin/ffmpeg' }));
+vi.mock('./ffmpegWrapper.js', () => ({ ffmpegPath: '/usr/bin/ffmpeg', spawnFfmpeg: vi.fn() }));
 
 const { SubtitlerProjectService } = await import('./ProjectService.js');
 
@@ -83,6 +87,8 @@ describe('subtitler project from system storage', () => {
       source_system_media_id: 'media-1',
       // a storage key marker, never an absolute server path
       video_path: 'system-media:parteitage/s1.mp4',
+      // read from the file, not from the caller (#6347)
+      video_size: 270_000_000,
     });
   });
 

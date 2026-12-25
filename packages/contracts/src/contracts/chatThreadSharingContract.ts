@@ -17,6 +17,7 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
 import {
+  forkThreadBodySchema,
   forkThreadResponseSchema,
   resolveSharedThreadResponseSchema,
   shareModeResponseSchema,
@@ -126,13 +127,15 @@ export const chatThreadSharingContract = c.router(
       method: 'POST',
       path: '/api/chat-service/threads/:threadId/fork',
       pathParams: z.object({ threadId: z.string() }),
-      body: z.object({}),
+      body: forkThreadBodySchema,
       responses: {
         200: forkThreadResponseSchema,
+        // A „Temporärer Chat" is not copied (additive, 12/2026).
+        403: errorResponseSchema,
         404: errorResponseSchema,
         500: errorResponseSchema,
       },
-      summary: 'Copy a shared thread into an own thread',
+      summary: 'Copy a readable thread, whole or up to a message, into an own thread',
     },
   },
   { pathPrefix: '' }

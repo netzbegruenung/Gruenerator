@@ -1,18 +1,23 @@
+import { FRIENDS } from '@gruenerator/shared/agents';
 import {
   GRUENERATOR_FRIENDS,
   STARTER_FRIENDS,
   getRobotAvatarPath,
   type StarterElement,
 } from '@gruenerator/shared/avatar';
-import { toast } from '@gruenerator/ui';
+import { useFriends } from '@gruenerator/shared/hooks';
+import { Button, toast } from '@gruenerator/ui';
 import { fetchShareLinks, useShareLinks, wolkeKeys } from '@gruenerator/wolke';
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { Check, Lock } from 'lucide-react';
+import { lazy, Suspense, useState } from 'react';
 
+import SettingsRow, { SettingsRowLayout } from '../components/SettingsRow';
 import SettingsSection from '../components/SettingsSection';
+import { getSettingsEntry } from '../settingsCatalog';
 
-import { QUERY_KEYS, useProfile } from '@/features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '@/features/auth/services/profileApiService';
+import { QUERY_KEYS, useProfile } from '@/features/profile/hooks/useProfileData';
+import { profileApiService, type Profile } from '@/features/profile/services/profileApiService';
 import { useAuthStore } from '@/stores/authStore';
 import { useProfileStore } from '@/stores/profileStore';
 import { cn } from '@/utils/cn';
@@ -50,6 +55,9 @@ const STARTER_STYLE: Record<StarterElement, { ring: string; idle: string; tint: 
   wasser: { ring: 'ring-sky-500', idle: 'ring-sky-500/40', tint: 'bg-sky-500/10' },
 };
 
+// Nur wer einen Grünerator Friend hat (`GET /api/friends`), lädt diesen Block.
+const GrueneratorFriendsSettings = lazy(() => import('./GrueneratorFriendsSettings'));
+
 const NEUTRAL_STYLE = {
   ring: 'ring-primary-500',
   idle: 'ring-grey-200 dark:ring-grey-700',
@@ -67,6 +75,9 @@ interface FriendsTabProps {
 
 const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
   const userId = useAuthStore((s) => s.user?.id);
+  const listed = useFriends().data ?? [];
+  const grueneratorFriends = FRIENDS.filter((f) => listed.some((l) => l.id === f.id));
+  const [pickerOpen, setPickerOpen] = useState(false);
   const queryClient = useQueryClient();
   const updateAvatarOptimistic = useProfileStore((s) => s.updateAvatarOptimistic);
   const { data: profileData } = useProfile(userId);
@@ -169,13 +180,52 @@ const FriendsTab = ({ starterOnly = false }: FriendsTabProps) => {
   // Im Einrichtungsschritt trägt der Schritt selbst die Überschrift.
   if (starterOnly) return picker;
 
+  const selected = GRUENERATOR_FRIENDS.find((f) => f.id === selectedId);
+
+  // Der Friend ist eine Zeile; die ganze Truppe klappt erst auf „Ändern"
+  // auf. So steht er neben den Grünerator Friends, ohne mit ihnen verwechselt
+  // zu werden: runde Figur hier, eckiges Zeichen dort. Das Profilbild ist seit
+  // 12/2026 davon getrennt (Konto → Profilbild).
   return (
-    <SettingsSection
-      title="Dein Friend"
-      description="Wähle, wer dich im Grünerator vertritt. Dein Friend erscheint als Profilbild in Chats, Projekten und Kommentaren."
-    >
-      {picker}
-    </SettingsSection>
+    <div className="flex flex-col gap-8">
+      <SettingsSection title="Dein Friend">
+        <SettingsRow id="friends.avatar">
+          <div className="flex items-center gap-sm">
+            <img
+              src={getRobotAvatarPath(selectedId)}
+              alt={selected ? `Aktuell: ${selected.name}` : ''}
+              className="size-9 rounded-full bg-background-alt object-contain p-0.5 ring-2 ring-primary-500"
+              width={36}
+              height={36}
+            />
+            <Button
+              variant="outline"
+              size="sm"
+              aria-expanded={pickerOpen}
+              aria-controls="friends-avatar-picker"
+              onClick={() => setPickerOpen((open) => !open)}
+            >
+              {pickerOpen ? 'Fertig' : 'Ändern'}
+            </Button>
+          </div>
+        </SettingsRow>
+        {pickerOpen && (
+          <div id="friends-avatar-picker" className="py-3">
+            {picker}
+          </div>
+        )}
+      </SettingsSection>
+      {grueneratorFriends.some((f) => f.id === getSettingsEntry('friends.lernen').friend) && (
+        <SettingsSection title="Transparenz">
+          <SettingsRowLayout {...getSettingsEntry('friends.lernen')}>{null}</SettingsRowLayout>
+        </SettingsSection>
+      )}
+      {grueneratorFriends.length > 0 && (
+        <Suspense fallback={null}>
+          <GrueneratorFriendsSettings friends={grueneratorFriends} />
+        </Suspense>
+      )}
+    </div>
   );
 };
 

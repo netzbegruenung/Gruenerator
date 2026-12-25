@@ -1,12 +1,14 @@
 import {
+  BROWSER_ACTION_TOOL,
+  COMPUTER_USE_MAX_CALLS,
   isAiConsentRequiredBody,
-  notebookResolvedAnswerModeSchema,
   notebookSourceRefSchema,
 } from '@gruenerator/contracts';
-import { getSystemAgent } from '@gruenerator/shared/agents';
+import { getSystemAgent, isFriendAgentId } from '@gruenerator/shared/agents';
 import { notifyAiConsentRequired, unauthorizedInfoFromResponse } from '@gruenerator/shared/api';
 import { buildMentionToken } from '@gruenerator/shared/utils';
 
+import { rendersElicitation } from '../../lib/mcpElicitation';
 import { hasExplicitMcpScope, parseAllMentions } from '../../lib/mentionParser';
 import { notifyWarning } from '../../lib/notify';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
@@ -15,6 +17,7 @@ import { useDocumentChatStore } from '../../stores/documentChatStore';
 import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../../stores/socialPostLiveStore';
 import { getClientToolExecutor } from '../clientTools';
+import { getThreadAgentId, isThreadTemporary } from '../GrueneratorThreadListAdapter';
 import {
   cancelStream,
   isNetworkDrop,
@@ -56,7 +59,12 @@ import type {
   ChatModelRunResult,
   CompleteAttachment,
 } from '@assistant-ui/react';
-import type { CurrentBoard, CurrentCanvas, NotebookSourceRef } from '@gruenerator/contracts';
+import type {
+  CurrentBoard,
+  CurrentCanvas,
+  CurrentSite,
+  NotebookSourceRef,
+} from '@gruenerator/contracts';
 
 export type {
   GrueneratorMessageMetadata,
@@ -68,6 +76,9 @@ export type {
 // at most one client_tool interrupt per turn, but a misbehaving server must
 // never be able to keep the browser executing forever.
 const MAX_CLIENT_TOOL_ROUNDS = 3;
+// `browser_action` is one round per step; the desktop app enforces the same cap.
+const maxRoundsFor = (toolName: string): number =>
+  toolName === BROWSER_ACTION_TOOL ? COMPUTER_USE_MAX_CALLS : MAX_CLIENT_TOOL_ROUNDS;
 
 /**
  * Report a failure WITHOUT discarding what was already streamed.
@@ -218,13 +229,25 @@ async function* runClientToolResumes(params: {
   callbacks: GrueneratorAdapterCallbacks;
   agentInfo?: { agentId: string; agentMention?: string } | undefined;
   abortSignal?: AbortSignal | undefined;
+  /** Modellwahl des Zuges (DE-Modellkosten-Regel: Resume trägt sie mit). */
+  modelId?: string | undefined;
+  modelSelectionSource?: 'user' | 'auto' | undefined;
 }): AsyncGenerator<ChatModelRunResult, StreamOutcome, void> {
   let current = params.outcome;
   let rounds = 0;
 
-  while (current.clientToolInterrupt && rounds < MAX_CLIENT_TOOL_ROUNDS) {
+  while (
+    current.clientToolInterrupt &&
+    rounds < maxRoundsFor(current.clientToolInterrupt.toolName)
+  ) {
     rounds++;
-    const { toolName, args, threadId: interruptThreadId } = current.clientToolInterrupt;
+    const {
+      toolName,
+      args,
+      threadId: interruptThreadId,
+      clientToolTurnId,
+      toolCallId,
+    } = current.clientToolInterrupt;
     const threadId = interruptThreadId ?? params.fallbackThreadId;
     const execute = getClientToolExecutor(toolName);
     if (!execute || !threadId) {
@@ -234,7 +257,11 @@ async function* runClientToolResumes(params: {
 
     let result: unknown;
     try {
-      result = await execute(args, { threadId });
+      result = await execute(args, {
+        threadId,
+        ...(toolCallId != null && { toolCallId }),
+        ...(params.abortSignal && { signal: params.abortSignal }),
+      });
     } catch (err) {
       result = { error: err instanceof Error ? err.message : String(err) };
     }
@@ -249,7 +276,17 @@ async function* runClientToolResumes(params: {
     const resumeResponse = await configFetch(endpoints.chatResume, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ threadId, toolName, result }),
+      body: JSON.stringify({
+        threadId,
+        mcpElicitation: rendersElicitation(),
+        toolName,
+        result,
+        ...(clientToolTurnId != null && { clientToolTurnId }),
+        // DE-Modellkosten-Regel: Resume trägt Modellwahl + Quelle mit, damit eine
+        // pausierte Ultra-Nachricht beim Fortsetzen nicht auf Gemma fällt.
+        modelId: params.modelId,
+        modelSelectionSource: params.modelSelectionSource,
+      }),
       signal: params.abortSignal,
     });
     if (!resumeResponse.ok) {
@@ -364,6 +401,7 @@ export function createGrueneratorModelAdapter(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               threadId: config.threadId,
+              mcpElicitation: rendersElicitation(),
               // Nach einem Reload ist der Zug hier nicht bekannt — dann bleibt
               // das Feld weg und das Backend prüft wie bisher nur die IDs.
               ...(approvalTurnId != null && { approvalTurnId }),
@@ -390,7 +428,12 @@ export function createGrueneratorModelAdapter(
             callbacks,
             resumeOutcome,
             config.agentId ? { agentId: config.agentId } : undefined,
-            { knownToolCallIds }
+            {
+              knownToolCallIds,
+              approvedCallIds: new Set(
+                decided.filter((p) => p.approval?.approved === true).map((p) => p.toolCallId)
+              ),
+            }
           );
           // Ein freigegebenes Werkzeug kann im Browser weiterlaufen
           // (`tabelle_auswerten` → `run_python`): ausführen und fortsetzen wie
@@ -402,6 +445,8 @@ export function createGrueneratorModelAdapter(
               callbacks,
               agentInfo: config.agentId ? { agentId: config.agentId } : undefined,
               abortSignal,
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             });
           }
           if (resumeOutcome.interrupted) {
@@ -434,7 +479,11 @@ export function createGrueneratorModelAdapter(
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({
               threadId: config.threadId,
+              mcpElicitation: rendersElicitation(),
               resume: answer,
+              // DE-Modellkosten-Regel: Modellwahl + Quelle mitsenden (siehe oben).
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             }),
             signal: abortSignal,
           });
@@ -461,6 +510,8 @@ export function createGrueneratorModelAdapter(
               callbacks,
               agentInfo: config.agentId ? { agentId: config.agentId } : undefined,
               abortSignal,
+              modelId: config.modelId,
+              modelSelectionSource: config.modelSelectionSource,
             });
           }
           if (resumeOutcome.interrupted) {
@@ -543,18 +594,10 @@ export function createGrueneratorModelAdapter(
           parts.push({ type: 'text', text: '' });
         }
 
-        // Notebook threads only: the auto guard reads the previous answer's
-        // mode to keep a follow-up in it. Other surfaces send what they always did.
-        const answerMode =
-          config.threadMode === 'notebook' && m.role === 'assistant'
-            ? notebookResolvedAnswerModeSchema.safeParse(m.metadata?.custom?.answerMode)
-            : null;
-
         return {
           id: m.id,
           role: m.role,
           parts,
-          ...(answerMode?.success ? { answerMode: answerMode.data } : {}),
         };
       });
 
@@ -802,6 +845,8 @@ export function createGrueneratorModelAdapter(
       let injectedCurrentDocument: InjectedCurrentDocument | undefined;
       let injectedCurrentBoard: CurrentBoard | undefined;
       let injectedCurrentCanvas: CurrentCanvas | undefined;
+      let injectedCurrentSite: CurrentSite | undefined;
+      let injectedSiteCreate = false;
       if (config.threadId) {
         const provider = contextProviders.get(config.threadId);
         if (provider) {
@@ -822,6 +867,8 @@ export function createGrueneratorModelAdapter(
             // edit_document tool has a board to plan ops against — without it
             // the assistant only chats.
             if (ctx.currentBoard) injectedCurrentBoard = ctx.currentBoard;
+            if (ctx.currentSite) injectedCurrentSite = ctx.currentSite;
+            if (ctx.siteCreate) injectedSiteCreate = true;
             // Live sharepic context (studio sidebar). Required for the loop's
             // edit_document tool to have a canvas to plan ops against, and the
             // only carrier of the sharepic text the model reads. `text` gets the
@@ -906,19 +953,36 @@ export function createGrueneratorModelAdapter(
         injectedCurrentDocument,
         injectedCurrentBoard,
         injectedCurrentCanvas,
+        injectedCurrentSite,
+        injectedSiteCreate,
         injectedAttachmentContext,
         seededInitialAssistantMessage,
+        // Every turn of a temporary thread says so: the server only reads it
+        // when it mints the thread — first send, or re-creating a reaped one.
+        temporary: config.threadId
+          ? isThreadTemporary(config.threadId)
+          : useAgentStore.getState().temporaryDraft,
         currentSharepic: (() => {
           const active = useSharepicLiveStore.getState().activeVariant;
           if (!active) return null;
           const { variantId, canvasId, canvasType } = active;
-          return { variantId, canvasId, canvasType };
+          const region = useSharepicLiveStore.getState().markedRegion;
+          return { variantId, canvasId, canvasType, ...(region ? { region } : {}) };
         })(),
         currentSocialPost: (() => {
           const active = useSocialPostLiveStore.getState().activePost;
           return active ? { postId: active.postId } : null;
         })(),
       });
+
+      // A friend's thread always answers as its friend, whatever agent the client
+      // has selected (the server pins it). The waiting icon depends on that, and
+      // the first server event can take seconds, so name the friend right away.
+      const threadAgentId = config.threadId ? getThreadAgentId(config.threadId) : null;
+      const friendAgentId = isFriendAgentId(threadAgentId) ? threadAgentId : null;
+      if (friendAgentId) {
+        yield { metadata: { custom: { agentId: friendAgentId } } };
+      }
 
       let response: Response;
       try {
@@ -947,6 +1011,9 @@ export function createGrueneratorModelAdapter(
         return;
       }
 
+      // The mark rode this request; the next turn starts without it.
+      useSharepicLiveStore.getState().setMarkedRegion(null);
+
       let streamOutcome: StreamOutcome = { interrupted: false, indexedDocumentIds: [] };
       // Stop stops the turn on the server too; leaving the thread (detach)
       // lets it run on, so it can be re-attached later.
@@ -959,7 +1026,7 @@ export function createGrueneratorModelAdapter(
         },
         { once: true }
       );
-      const resolvedAgentId = effectiveAgentId || config.agentId;
+      const resolvedAgentId = friendAgentId || effectiveAgentId || config.agentId;
       const streamAgentInfo = resolvedAgentId
         ? { agentId: resolvedAgentId, agentMention: effectiveAgentMention }
         : undefined;
@@ -982,6 +1049,8 @@ export function createGrueneratorModelAdapter(
             callbacks,
             agentInfo: streamAgentInfo,
             abortSignal,
+            modelId: config.modelId,
+            modelSelectionSource: config.modelSelectionSource,
           });
         }
       } catch (err) {

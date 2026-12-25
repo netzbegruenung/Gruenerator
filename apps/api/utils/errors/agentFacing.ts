@@ -20,23 +20,6 @@ import { createLogger } from '../logger.js';
 const log = createLogger('AgentFacingError');
 
 /**
- * A failure that is communicable to both the user and the model.
- *
- * `code` is monitoring vocabulary (a `ChatWarningCode`/`ChatErrorCode`), never
- * shown verbatim to the user.
- */
-export interface AgentFacingError {
-  code: string;
-  /** German, user-facing. Only rendered when no model is left to explain it. */
-  userMessage: string;
-  /** What was wrong + what would be right. Fed back to the LLM. */
-  modelHint: string;
-  retryable: boolean;
-  /** Valid values, when the violation was an out-of-enum one. */
-  expected?: string[];
-}
-
-/**
  * Build a model-facing hint for an out-of-enum value.
  *
  * Example: `makeInvalidEnumHint('subtype', 'brief', DOC_SUBTYPES)` →

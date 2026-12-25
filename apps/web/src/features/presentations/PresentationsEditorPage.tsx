@@ -1,10 +1,8 @@
 import { EditorChatPanel } from '@gruenerator/chat';
 import {
   CollabUnavailable,
-  useCollaboration,
   useCollaborators,
   useDelayedConnectionStatus,
-  useSyncGate,
   getAuthErrorMessage,
 } from '@gruenerator/collab';
 import { type Slide } from '@gruenerator/contracts';
@@ -39,11 +37,12 @@ import { useCollaborationConfig } from '../../hooks/useCollaborationConfig';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
 import { useNativeEditorBar } from '../../hooks/useNativeEditorBar';
 import { useAuthStore } from '../../stores/authStore';
-import { isEmbedded } from '../../utils/platform';
+import { isDesktopApp, isEmbedded } from '../../utils/platform';
 import { platformFetch } from '../../utils/platformFetch';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { GuestBadge, GUEST_ANIMALS } from '../docs/GuestBadge';
 import { getOrCreateGuestIdentity } from '../docs/guestIdentity';
+import { useDocSession } from '../docs/useDocSession';
 import { useTourAutostart } from '../tours/useTourAutostart';
 
 import { PresentationExportMenu, usePresentationExport } from './PresentationExportMenu';
@@ -61,11 +60,11 @@ const PresentMode = lazyWithRetry(() =>
 
 function PresentationsEditorContent() {
   const { id } = useParams<{ id: string }>();
-  const handleBack = useHostAwareBack('/office');
+  const handleBack = useHostAwareBack('/workplace');
   const location = useLocation();
   const adapter = useDocsAdapter();
 
-  // Template picked at creation (SPA nav-state from DocsPage). Seeds the fresh
+  // Template picked at creation (SPA nav-state from useOfficeTemplates). Seeds the fresh
   // deck on first open; the `seeded` guard ignores it once the deck has slides,
   // so a reload (state gone) is a no-op.
   const seedSlides = (location.state as { presentationTemplate?: Slide[] } | null)
@@ -149,7 +148,7 @@ function PresentationsEditorContent() {
   }, [chatOpen, hasOpenedChat]);
 
   const collabConfig = useCollaborationConfig();
-  const { ydoc, provider, isConnected, isSynced, isLocalLoaded, authError } = useCollaboration({
+  const session = useDocSession({
     documentId: isAuthResolved ? id || '' : '',
     user: isGuest
       ? null
@@ -161,8 +160,8 @@ function PresentationsEditorContent() {
     guestId: guestIdentity?.guestId,
     guestName: guestIdentity?.guestName,
   });
+  const { ydoc, provider, isConnected, isLocalLoaded, authError, syncGate } = session;
   const collaborators = useCollaborators(provider);
-  const syncGate = useSyncGate(provider, isSynced, ydoc, isLocalLoaded);
   const editorReady = syncGate === 'ready';
   const connectionStatus = useDelayedConnectionStatus(isConnected, isLocalLoaded);
 
@@ -269,7 +268,7 @@ function PresentationsEditorContent() {
         {isGuest && (
           <a
             href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-            className="text-secondary-600 underline"
+            className="text-secondary-600 dark:text-secondary-400 underline"
           >
             Anmelden
           </a>
@@ -286,7 +285,7 @@ function PresentationsEditorContent() {
         </span>
         <a
           href={`/login?redirectTo=${encodeURIComponent(`/office/${id}`)}`}
-          className="text-secondary-600 underline"
+          className="text-secondary-600 dark:text-secondary-400 underline"
         >
           Anmelden
         </a>
@@ -300,7 +299,7 @@ function PresentationsEditorContent() {
         <EditorTopBar
           title={docData.title}
           connectionStatus={connectionStatus}
-          onBack={isGuest ? undefined : handleBack}
+          onBack={isGuest || isDesktopApp() ? undefined : handleBack}
           editable={isEditable}
           onTitleChange={handleTitleChange}
           overflowActions={

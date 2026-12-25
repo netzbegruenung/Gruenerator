@@ -202,22 +202,6 @@ export const DECISION_POINTS = {
   'loop.unified_repair': {
     branches: ['empty', 'invalid', 'plan_leak', 'degenerate', 'abnormal_finish'],
   },
-
-  /** Antwortmodus der Notebook-Seite. Das Wire-Event `answer_mode` zeigt nur
-   *  Modus und Grund; ob ein `explicit` Chat oder Präzision war und welches
-   *  Wächter-Verdikt fiel, steht nur hier. */
-  'notebook.answer_mode': {
-    branches: [
-      'explicit_chat',
-      'explicit_praezision',
-      'pregate',
-      'guard_chat',
-      'guard_praezision',
-      'guard_fallback',
-      'ineligible',
-      'default',
-    ],
-  },
 } as const satisfies Record<string, { readonly branches: readonly string[] }>;
 
 export type DecisionPointId = keyof typeof DECISION_POINTS;
@@ -260,16 +244,6 @@ export function createDecisionJournal(): DecisionJournal {
 
 export function runWithDecisionJournal<T>(journal: DecisionJournal, fn: () => T): T {
   return store.run(journal, fn);
-}
-
-export function getDecisionJournal(): DecisionJournal | null {
-  return store.getStore() ?? null;
-}
-
-/** True only while a recorder is bound — for the rare site where building
- *  `inputs` would itself cost work. Most sites need no guard. */
-export function isRecordingDecisions(): boolean {
-  return store.getStore() !== undefined;
 }
 
 export function recordDecision<P extends DecisionPointId>(

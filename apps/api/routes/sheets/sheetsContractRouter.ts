@@ -4,13 +4,12 @@
  * Sheets are collaborative_documents rows (subtype 'sheets'); CRUD, sharing
  * and permissions run through the polymorphic /api/docs/* endpoints. Sheet
  * EDITING is tool-based (chat plans ops via sheetAiService and queues them on
- * the doc) — this router owns the direct generator and the editor's claim.
+ * the doc) — this router owns content reads, AI ops and the editor's claim.
  */
 
 import { sheetsContract } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
-import { aiText } from '../../services/ai/generate.js';
 import { claimSheetOps } from '../../services/sheets/sheetOpsQueueService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
@@ -110,46 +109,6 @@ export const sheetsContractRouter = s.router(sheetsContract, {
         status: 500 as const,
         body: {
           error: 'Failed to claim pending sheet operations',
-          details: error instanceof Error ? error.message : String(error),
-        },
-      };
-    }
-  },
-
-  generate: async (args) => {
-    try {
-      const userId = getAuthedUser(args.req).id;
-      const description = args.body.description.trim();
-      if (description.length < 3) {
-        return {
-          status: 400 as const,
-          body: { error: 'Description is required (min 3 characters)' },
-        };
-      }
-
-      const { SHEET_GENERATION_PROMPT, parseSheetStructure, createSheetDocument } =
-        await import('../../services/sheets/SheetGenerationService.js');
-
-      const generated = await aiText({
-        lane: 'doc_generation',
-        system: SHEET_GENERATION_PROMPT,
-        prompt: description,
-        temperature: 0.4,
-      });
-
-      const structure = generated ? parseSheetStructure(generated) : null;
-      if (!structure) {
-        return { status: 500 as const, body: { error: 'Failed to generate sheet' } };
-      }
-
-      const sheet = await createSheetDocument(structure, userId);
-      return { status: 201 as const, body: { id: sheet.id, title: sheet.title } };
-    } catch (error) {
-      log.error('[Sheets Contract] Error generating sheet:', error);
-      return {
-        status: 500 as const,
-        body: {
-          error: 'Failed to generate sheet',
           details: error instanceof Error ? error.message : String(error),
         },
       };

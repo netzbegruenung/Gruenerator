@@ -350,3 +350,19 @@ describe('convertToThreadMessageLike — grant cards', () => {
     expect(cards[1]).toMatchObject({ args: { serverId: 's2', resolved: 'session' } });
   });
 });
+
+describe('convertToThreadMessageLike — confirm cards', () => {
+  it('restores persisted cards and drops invalid ones', () => {
+    const [message] = convertToThreadMessageLike([
+      assistant({
+        confirmActions: [
+          { actionId: 'a1', type: 'change_friend_settings', title: 'Einstellungen ändern' },
+          { actionId: 42 },
+        ],
+      }),
+    ]);
+    expect(message?.metadata?.custom?.confirmActions).toEqual([
+      expect.objectContaining({ actionId: 'a1', confirmLabel: 'Bestätigen' }),
+    ]);
+  });
+});

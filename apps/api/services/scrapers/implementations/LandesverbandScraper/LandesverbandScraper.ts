@@ -68,7 +68,7 @@ import { staleDocumentsFilter } from './archiveFilter.js';
 import { ContentExtractor } from './extractors/ContentExtractor.js';
 import { DateExtractor } from './extractors/DateExtractor.js';
 import { isGenericLinkText, LinkExtractor } from './extractors/LinkExtractor.js';
-import { WpApiExtractor } from './extractors/WpApiExtractor.js';
+import { findUnknownWpCategories, WpApiExtractor } from './extractors/WpApiExtractor.js';
 import { SearchOperations } from './operations/SearchOperations.js';
 import { fetchPdfDocument } from './pdfResponse.js';
 import { DocumentProcessor } from './processors/DocumentProcessor.js';
@@ -82,6 +82,7 @@ import {
 } from './resultSamples.js';
 import { decideWolkeUrlMigration } from './wolkeUrlMigration.js';
 
+import type { ScraperResult } from '../../types.js';
 import type {
   SourceResult,
   LandesverbandScrapeOptions,
@@ -90,7 +91,6 @@ import type {
   LandesverbandSearchOptions,
   ProcessResult,
 } from './types.js';
-import type { ScraperResult } from '../../types.js';
 
 /**
  * Cold archive collection for documents past their source's maxAgeYears. Stale
@@ -112,6 +112,8 @@ const LANDESVERBAENDE_ARCHIVE_COLLECTION = 'landesverbaende_archive';
  * worker pool makes meaningless.
  */
 const ARTICLE_CONCURRENCY = 6;
+/** Per-source samples in the run history: enough to read the cause, small over 60 days of rows. */
+const SOURCE_STAT_SAMPLES = 5;
 
 /**
  * Main scraper class - orchestrates all modules
@@ -383,7 +385,13 @@ export class LandesverbandScraper extends BaseScraper {
             this.log(`Processing PDF with OcrService: ${filename}`);
 
             // Scans über GreenPTs Docling statt Mistral OCR — wie die Parlamente (`parliament/pdfText.ts`).
-            const result = await ocrService.extractTextFromDocument(tempPath, 'docling');
+            // Mit Seitenmarken (#6088): die Chunks bekommen `page_number`, Zitate ihr „S. N"
+            // und der PDF-Viewer springt direkt auf die Seite. Unveränderte PDFs halten die
+            // Byte-Gatter oben vor der Extraktion an, die Marken erreichen also nur neue und
+            // geänderte Dateien; der Bestand bleibt ohne Seiten, bis sich eine Datei ändert.
+            const result = await ocrService.extractTextFromDocument(tempPath, 'docling', {
+              pageMarkers: true,
+            });
             text = result.text || '';
             recordExtraction({
               method: result.extractionMethod || result.method,
@@ -661,6 +669,15 @@ export class LandesverbandScraper extends BaseScraper {
           this.log.bind(this),
           modifiedAfter
         );
+        if (!modifiedAfter) {
+          const unknown = await findUnknownWpCategories(
+            source.baseUrl,
+            contentPath.wpApi,
+            this.#fetchUrl.bind(this)
+          );
+          result.errors += unknown.length;
+          addErrorSamples(result, ...unknown);
+        }
       } else if (contentPath.sitemapUrls && contentPath.sitemapUrls.length > 0) {
         this.log(`Using sitemap extraction for ${contentPath.type}`);
         articleLinks = await this.linkExtractor.extractLinksFromSitemaps(
@@ -1101,6 +1118,7 @@ export class LandesverbandScraper extends BaseScraper {
       skipReasons: {},
       qualityFlags: {},
       bySource: {},
+      sourceStats: [],
       duration: 0,
     };
 
@@ -1153,9 +1171,32 @@ export class LandesverbandScraper extends BaseScraper {
         mergeSkipReasons(totalResult, outcome.result.skipReasons);
         mergeQualityFlags(totalResult, outcome.result.qualityFlags);
         totalResult.bySource[outcome.sourceId] = outcome.result;
+        totalResult.sourceStats.push({
+          sourceId: outcome.sourceId,
+          name: outcome.result.sourceName,
+          stored: outcome.result.stored,
+          updated: outcome.result.updated,
+          skipped: outcome.result.skipped,
+          errors: outcome.result.errors,
+          deadLinks: outcome.result.deadLinks,
+          errorSamples: outcome.result.errorMessages.slice(0, SOURCE_STAT_SAMPLES),
+        });
       } else {
+        const message = `${outcome.sourceId}: ${outcome.error ?? 'Unknown error'}`;
         totalResult.errors++;
-        addErrorSamples(totalResult, `${outcome.sourceId}: ${outcome.error ?? 'Unknown error'}`);
+        addErrorSamples(totalResult, message);
+        const stat = { errorMessages: [] as string[] };
+        addErrorSamples(stat, message);
+        totalResult.sourceStats.push({
+          sourceId: outcome.sourceId,
+          name: sources.find((s) => s.id === outcome.sourceId)?.name ?? outcome.sourceId,
+          stored: 0,
+          updated: 0,
+          skipped: 0,
+          errors: 1,
+          deadLinks: 0,
+          errorSamples: stat.errorMessages,
+        });
       }
     }
 
@@ -1301,7 +1342,10 @@ export class LandesverbandScraper extends BaseScraper {
 
     try {
       await fs.writeFile(tempPath, buffer);
-      const ocrResult = await ocrService.extractTextFromDocument(tempPath, 'docling');
+      // Seitenmarken wie im Archivlauf (#6088).
+      const ocrResult = await ocrService.extractTextFromDocument(tempPath, 'docling', {
+        pageMarkers: true,
+      });
       text = ocrResult.text || '';
       recordExtraction({
         method: ocrResult.extractionMethod || ocrResult.method,

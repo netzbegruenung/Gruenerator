@@ -52,6 +52,12 @@
       "import": "./dist/monitor/index.js",
       "default": "./dist/monitor/index.js"
     },
+    "./boards/whiteboardDoc": {
+      "development": "./src/boards/whiteboardDoc.ts",
+      "types": "./src/boards/whiteboardDoc.ts",
+      "import": "./dist/boards/whiteboardDoc.js",
+      "default": "./dist/boards/whiteboardDoc.js"
+    },
     "./utils": {
       "development": "./src/utils/index.ts",
       "types": "./src/utils/index.ts",
@@ -64,6 +70,12 @@
       "import": "./dist/utils/fileToBase64.js",
       "default": "./dist/utils/fileToBase64.js"
     },
+    "./utils/leaveWarning": {
+      "development": "./src/utils/leaveWarning.ts",
+      "types": "./src/utils/leaveWarning.ts",
+      "import": "./dist/utils/leaveWarning.js",
+      "default": "./dist/utils/leaveWarning.js"
+    },
     "./platform": {
       "development": "./src/platform/index.ts",
       "types": "./src/platform/index.ts",
@@ -75,12 +87,6 @@
       "types": "./src/docs/index.ts",
       "import": "./dist/docs/index.js",
       "default": "./dist/docs/index.js"
-    },
-    "./generators": {
-      "development": "./src/generators/index.ts",
-      "types": "./src/generators/index.ts",
-      "import": "./dist/generators/index.js",
-      "default": "./dist/generators/index.js"
     },
     "./search": {
       "development": "./src/search/index.ts",
@@ -226,6 +232,18 @@
       "import": "./dist/components/EditorTopBar/index.js",
       "default": "./dist/components/EditorTopBar/index.js"
     },
+    "./components/EditorChrome": {
+      "development": "./src/components/EditorChrome/index.ts",
+      "types": "./src/components/EditorChrome/index.ts",
+      "import": "./dist/components/EditorChrome/index.js",
+      "default": "./dist/components/EditorChrome/index.js"
+    },
+    "./components/EditorChrome": {
+      "development": "./src/components/EditorChrome/index.ts",
+      "types": "./src/components/EditorChrome/index.ts",
+      "import": "./dist/components/EditorChrome/index.js",
+      "default": "./dist/components/EditorChrome/index.js"
+    },
     "./components/EditableTitle": {
       "development": "./src/components/EditableTitle/index.ts",
       "types": "./src/components/EditableTitle/index.ts",
@@ -243,6 +261,12 @@
       "types": "./src/studio-assets/index.ts",
       "import": "./dist/studio-assets/index.js",
       "default": "./dist/studio-assets/index.js"
+    },
+    "./studio": {
+      "development": "./src/studio/index.ts",
+      "types": "./src/studio/index.ts",
+      "import": "./dist/studio/index.js",
+      "default": "./dist/studio/index.js"
     },
     "./marketplace": {
       "development": "./src/marketplace/index.ts",
@@ -280,6 +304,12 @@
       "import": "./dist/grueneratoren/index.js",
       "default": "./dist/grueneratoren/index.js"
     },
+    "./parteitage": {
+      "development": "./src/parteitage/index.ts",
+      "types": "./src/parteitage/index.ts",
+      "import": "./dist/parteitage/index.js",
+      "default": "./dist/parteitage/index.js"
+    },
     "./agents": {
       "development": "./src/agents/index.ts",
       "types": "./src/agents/index.ts",
@@ -316,6 +346,12 @@
       "import": "./dist/chat/index.js",
       "default": "./dist/chat/index.js"
     },
+    "./python": {
+      "development": "./src/python/index.ts",
+      "types": "./src/python/index.ts",
+      "import": "./dist/python/index.js",
+      "default": "./dist/python/index.js"
+    },
     "./models": {
       "development": "./src/models/index.ts",
       "types": "./src/models/index.ts",
@@ -343,17 +379,18 @@
     "test": "cross-env NODE_OPTIONS=--conditions=development npx vitest run"
   },
   "dependencies": {
+    "@ggraphic/core": "0.1.0-alpha.9",
     "@gruenerator/contracts": "workspace:*",
     "@gruenerator/core": "workspace:*",
     "@gruenerator/query": "workspace:*",
     "@ts-rest/core": "^3.52.1",
-    "axios": "^1.21.1",
+    "axios": "^1.22.0",
     "clsx": "^2.1.1",
     "d3-geo": "^3.1.2",
     "d3-scale": "^4.0.3",
     "nanoid": "^6.0.2",
     "react-icons": "^5.7.0",
-    "tailwind-merge": "^3.7.0",
+    "tailwind-merge": "^3.7.3",
     "yjs": "^13.6.33",
     "zod": "^4.6.6",
     "zustand": "5.1.0"
@@ -361,18 +398,18 @@
   "devDependencies": {
     "@gruenerator/eslint-config": "workspace:*",
     "@gruenerator/ui": "workspace:*",
-    "@tanstack/react-query": "^5.107.1",
+    "@tanstack/react-query": "^5.108.9",
     "@types/d3-geo": "^3.1.1",
     "@types/d3-scale": "^4.0.9",
     "@types/geojson": "^7946.0.16",
     "@types/react": "19.3.0",
-    "chokidar": "^6.0.0",
+    "chokidar": "^6.0.1",
     "cross-env": "^10.1.0",
     "eslint": "^9.39.5",
     "gray-matter": "^4.0.3",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "@gruenerator/ui": "workspace:*",

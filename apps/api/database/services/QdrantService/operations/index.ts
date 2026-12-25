@@ -60,10 +60,4 @@ export {
 } from './batchOperations.js';
 
 // Filter utilities
-export {
-  mergeFilters,
-  isEmptyFilter,
-  createMatchFilter,
-  createRangeFilter,
-  createAnyMatchFilter,
-} from './filterUtils.js';
+export { mergeFilters } from './filterUtils.js';

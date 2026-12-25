@@ -5,7 +5,7 @@ import {
   takeDropPlaced,
 } from '@ggraphic/editor/internal/utils/mediaDrop';
 import { createEvent, fireEvent, render } from '@testing-library/react';
-import React from 'react';
+import type React from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { BlockInsertContext, type BlockInsertApi } from '../blockInsert';

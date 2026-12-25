@@ -6,8 +6,15 @@
 // pulled all contracts back into the entry closure (#5891). A missing entry
 // fails tsc: contractsClient.ts types CONTRACTS as a Pick over NAMESPACES.
 import {
+  adminContentSyncContract,
+  adminWrappedContract,
+  adminOffboardingContract,
   adminReportsContract,
+  adminRenderBenchmarkContract,
+  adminServerMemoryContract,
+  adminSharepicQualityContract,
   adminStatsContract,
+  adminSupportContract,
   adminVorlagenContract,
   agentVisibilityContract,
   antragsgruenSitesContract,
@@ -21,6 +28,9 @@ import {
   boardSubscriptionsContract,
   boardsContract,
   briefingContract,
+  startSuggestionsContract,
+  friendsContract,
+  pushContract,
   bundestagQaContract,
   canvasContract,
   chatThreadSharingContract,
@@ -39,6 +49,8 @@ import {
   explainablesContract,
   exportsContract,
   feedbackContract,
+  sharepicMailContract,
+  newsletterContract,
   globalSearchContract,
   groupsContract,
   imageEditContract,
@@ -53,8 +65,10 @@ import {
   mcpServersContract,
   mediaImportContract,
   memoryContract,
+  privacyContract,
   modelPreferencesContract,
   monitorContract,
+  wrappedContract,
   notebookCollectionsContract,
   notebookContract,
   notebookSharingContract,
@@ -63,7 +77,9 @@ import {
   nuudelPollsContract,
   parteitageAdminContract,
   parteitageContract,
+  pdfEditorContract,
   podcastsContract,
+  meetingsContract,
   presentationsContract,
   promptsContract,
   publicBoardsContract,
@@ -75,16 +91,20 @@ import {
   researchContract,
   sharedTemplateContract,
   sharepicCreatorContract,
-  sharepicTextContract,
   sharepicVorlagenContract,
   sharesReadContract,
   sheetsContract,
+  siteBlogContract,
+  chatbotsContract,
+  unsplashContract,
   sitesContract,
   skillPromptContract,
   skillVisibilityContract,
   speechContract,
   studioAssetsContract,
   subtitlerContract,
+  supportContract,
+  tableRepairContract,
   templateInteractionsContract,
   texteContract,
   threadsContract,
@@ -103,14 +123,22 @@ import {
   videoAiContract,
   videoProjectsContract,
   wolkePendingContract,
+  workplaceContract,
 } from '@gruenerator/contracts';
 
 import type * as ContractsModule from '@gruenerator/contracts';
 
 // Explicit type: the inferred object type is too large for declaration emit.
 export type ContractRegistryName =
+  | 'adminContentSyncContract'
+  | 'adminWrappedContract'
+  | 'adminOffboardingContract'
   | 'adminReportsContract'
+  | 'adminRenderBenchmarkContract'
+  | 'adminServerMemoryContract'
+  | 'adminSharepicQualityContract'
   | 'adminStatsContract'
+  | 'adminSupportContract'
   | 'adminVorlagenContract'
   | 'agentVisibilityContract'
   | 'antragsgruenSitesContract'
@@ -124,6 +152,9 @@ export type ContractRegistryName =
   | 'boardSubscriptionsContract'
   | 'boardsContract'
   | 'briefingContract'
+  | 'startSuggestionsContract'
+  | 'friendsContract'
+  | 'pushContract'
   | 'bundestagQaContract'
   | 'canvasContract'
   | 'chatThreadSharingContract'
@@ -142,6 +173,8 @@ export type ContractRegistryName =
   | 'explainablesContract'
   | 'exportsContract'
   | 'feedbackContract'
+  | 'sharepicMailContract'
+  | 'newsletterContract'
   | 'globalSearchContract'
   | 'groupsContract'
   | 'imageEditContract'
@@ -156,8 +189,10 @@ export type ContractRegistryName =
   | 'mcpServersContract'
   | 'mediaImportContract'
   | 'memoryContract'
+  | 'privacyContract'
   | 'modelPreferencesContract'
   | 'monitorContract'
+  | 'wrappedContract'
   | 'notebookCollectionsContract'
   | 'notebookContract'
   | 'notebookSharingContract'
@@ -166,7 +201,9 @@ export type ContractRegistryName =
   | 'nuudelPollsContract'
   | 'parteitageAdminContract'
   | 'parteitageContract'
+  | 'pdfEditorContract'
   | 'podcastsContract'
+  | 'meetingsContract'
   | 'presentationsContract'
   | 'promptsContract'
   | 'publicBoardsContract'
@@ -178,16 +215,20 @@ export type ContractRegistryName =
   | 'researchContract'
   | 'sharedTemplateContract'
   | 'sharepicCreatorContract'
-  | 'sharepicTextContract'
   | 'sharepicVorlagenContract'
   | 'sharesReadContract'
   | 'sheetsContract'
+  | 'siteBlogContract'
+  | 'chatbotsContract'
+  | 'unsplashContract'
   | 'sitesContract'
   | 'skillPromptContract'
   | 'skillVisibilityContract'
   | 'speechContract'
   | 'studioAssetsContract'
   | 'subtitlerContract'
+  | 'supportContract'
+  | 'tableRepairContract'
   | 'templateInteractionsContract'
   | 'texteContract'
   | 'threadsContract'
@@ -205,11 +246,19 @@ export type ContractRegistryName =
   | 'userWebsitesContract'
   | 'videoAiContract'
   | 'videoProjectsContract'
-  | 'wolkePendingContract';
+  | 'wolkePendingContract'
+  | 'workplaceContract';
 
 export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
+  adminContentSyncContract,
+  adminWrappedContract,
+  adminOffboardingContract,
   adminReportsContract,
+  adminRenderBenchmarkContract,
+  adminServerMemoryContract,
+  adminSharepicQualityContract,
   adminStatsContract,
+  adminSupportContract,
   adminVorlagenContract,
   agentVisibilityContract,
   antragsgruenSitesContract,
@@ -223,6 +272,9 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   boardSubscriptionsContract,
   boardsContract,
   briefingContract,
+  startSuggestionsContract,
+  friendsContract,
+  pushContract,
   bundestagQaContract,
   canvasContract,
   chatThreadSharingContract,
@@ -241,6 +293,8 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   explainablesContract,
   exportsContract,
   feedbackContract,
+  sharepicMailContract,
+  newsletterContract,
   globalSearchContract,
   groupsContract,
   imageEditContract,
@@ -255,8 +309,10 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   mcpServersContract,
   mediaImportContract,
   memoryContract,
+  privacyContract,
   modelPreferencesContract,
   monitorContract,
+  wrappedContract,
   notebookCollectionsContract,
   notebookContract,
   notebookSharingContract,
@@ -265,7 +321,9 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   nuudelPollsContract,
   parteitageAdminContract,
   parteitageContract,
+  pdfEditorContract,
   podcastsContract,
+  meetingsContract,
   presentationsContract,
   promptsContract,
   publicBoardsContract,
@@ -277,16 +335,20 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   researchContract,
   sharedTemplateContract,
   sharepicCreatorContract,
-  sharepicTextContract,
   sharepicVorlagenContract,
   sharesReadContract,
   sheetsContract,
+  siteBlogContract,
+  chatbotsContract,
+  unsplashContract,
   sitesContract,
   skillPromptContract,
   skillVisibilityContract,
   speechContract,
   studioAssetsContract,
   subtitlerContract,
+  supportContract,
+  tableRepairContract,
   templateInteractionsContract,
   texteContract,
   threadsContract,
@@ -305,4 +367,5 @@ export const CONTRACTS: Pick<typeof ContractsModule, ContractRegistryName> = {
   videoAiContract,
   videoProjectsContract,
   wolkePendingContract,
+  workplaceContract,
 };

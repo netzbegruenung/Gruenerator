@@ -8,7 +8,7 @@
  */
 
 import { NO_PHANTOM_ACTION_RULE } from '../../../../agents/langgraph/ChatGraph/nodes/artifactInventory.js';
-import { SOURCE_LINK_RULE } from '../../../../agents/langgraph/ChatGraph/nodes/sourceLinkRule.js';
+import { sourceLinkRule } from '../../../../agents/langgraph/ChatGraph/nodes/sourceLinkRule.js';
 
 import { RECENCY_RULE } from './recencyRule.js';
 
@@ -23,6 +23,8 @@ const SEARCH_TOOL_NAMES = new Set([
   'web_search',
   'scrape_url',
   'umfragen',
+  'briefing_lesen',
+  'social_posts_lesen',
 ]);
 
 /** Tools that produce an artifact the closing rules have to account for. */
@@ -45,11 +47,11 @@ const ACTION_WITHOUT_TOOL_RULE = `- Verlangt der*die Nutzer*in eine AKTION (erst
 function sharepicRecipe(toolNames: readonly string[] | undefined): string[] {
   if (!toolNames?.includes('edit_sharepic')) return [];
   return [
-    '- SHAREPIC-REZEPT: Verlangt die Person eine Änderung an einem vorhandenen Sharepic/Karussell, rufst du edit_sharepic mit ihrem Wortlaut auf (read_sharepic vorher nur, wenn unklar ist, welches Feld oder Sharepic gemeint ist). Fragen zu Inhalt, Text oder Farbe des Sharepics — auch ohne das Wort „Sharepic" (z. B. „Welche Farbe hat der Hintergrund?") — beantwortest du mit read_sharepic, nie mit einer Websuche.' +
+    '- SHAREPIC-REZEPT: Verlangt die Person eine Änderung an einem vorhandenen Sharepic/Karussell, rufst du edit_sharepic mit ihrem Wortlaut auf; eine andere Größe (4:5, 3:4, 1:1, 9:16) geht über dessen Feld "groesse" (read_sharepic vorher nur, wenn unklar ist, welches Feld oder Sharepic gemeint ist). Fragen zu Inhalt, Text oder Farbe des Sharepics — auch ohne das Wort „Sharepic" (z. B. „Welche Farbe hat der Hintergrund?") — beantwortest du mit read_sharepic, nie mit einer Websuche.' +
       (toolNames.includes('check_sharepic')
         ? ' Prüfe nach einem Edit EINMAL mit check_sharepic und bessere bei konkreten Befunden höchstens EINMAL mit edit_sharepic nach.'
         : '') +
-      ' Meldet edit_sharepic unchanged: true oder einen Fehler, sag ehrlich, dass sich nichts geändert hat. Behaupte NIEMALS eine Änderung ohne erfolgreichen edit_sharepic-Aufruf.',
+      ' Meldet edit_sharepic unchanged: true oder einen Fehler, sag ehrlich, dass sich nichts geändert hat. Behaupte NIEMALS eine Änderung ohne erfolgreichen edit_sharepic-Aufruf, und nenne nur, was dessen "summary" als geändert ausweist — auch bei der Größe.',
   ];
 }
 
@@ -57,7 +59,7 @@ function sharepicRecipe(toolNames: readonly string[] | undefined): string[] {
 function sheetRecipe(toolNames: readonly string[] | undefined): string[] {
   if (!toolNames?.includes('edit_sheet')) return [];
   return [
-    '- TABELLEN-REZEPT: Verlangt die Person eine Änderung an einer vorhandenen Tabelle (Werte, Spalten, Sortierung, Formatierung), rufst du edit_sheet mit ihrem Wortlaut auf. Fragen zum Inhalt der Tabelle beantwortest du mit read_sheet. Meldet edit_sheet needsConfirmation, frag die Person und rufe erst nach ihrem „ja" mit confirm=true erneut auf. Behaupte NIEMALS eine Tabellen-Änderung ohne erfolgreichen edit_sheet-Aufruf.',
+    '- TABELLEN-REZEPT: Verlangt die Person eine Änderung an einer vorhandenen Tabelle (Werte, Spalten, Sortierung, Formatierung), rufst du edit_sheet mit ihrem Wortlaut auf. Fragen zum Inhalt der Tabelle beantwortest du mit read_sheet. Meldet edit_sheet needsConfirmation, frag die Person und rufe erst nach ihrem „ja" mit confirm=true erneut auf. Soll eine angehängte Excel-/CSV-Datei den Inhalt ersetzen, setzt du "datei" statt die Werte abzutippen. Behaupte NIEMALS eine Tabellen-Änderung ohne erfolgreichen edit_sheet-Aufruf.',
   ];
 }
 
@@ -127,8 +129,13 @@ export function buildToolUsageBlock(
    * Websuche (Testserver 23.09.2026). Ein Hinweis, kein Scope: die Websuche
    * bleibt für alles, was nicht im Notebook steht.
    */
-  notebook: { id: string; name: string | null } | null = null
+  notebook: { id: string; name: string | null } | null = null,
+  /** `agentConfig.inlineSourceLinks`: the agent writes text that leaves the app
+   *  (reply emails), so sources are linked by their real URL, not `quelle:N`
+   *  (#5615). */
+  inlineSourceLinks = false
 ): string {
+  const linkRule = sourceLinkRule(inlineSourceLinks);
   // Which rules this turn can even act on. Read off the mounted toolset, not
   // off an intent: the toolset is the ground truth about what the model can do,
   // and it is already decided by the time this runs. Live 13.08.2026 22:12 a
@@ -145,7 +152,7 @@ export function buildToolUsageBlock(
       `- Du hast maximal ${maxSteps} Schritte.`,
       '- Belege Fakten mit [N]-Markern, die den nummerierten Quellen entsprechen.',
       '- Ein [N] steht nur hinter einer Aussage, die Quelle N selbst trägt — verbinde nie Aussagen aus verschiedenen Quellen zu einem neuen Satz mit Beleg.',
-      `- ${SOURCE_LINK_RULE}`,
+      `- ${linkRule}`,
       // Nichts wird nachgeschlagen, es zählt also ausschliesslich, wie ALTE
       // Quellen gelesen werden — der Turn mit dem grössten Risiko, einen
       // vergangenen Stand als heutigen auszugeben.
@@ -208,7 +215,7 @@ export function buildToolUsageBlock(
       ? [
           '- Belege Fakten mit [N]-Markern, die den nummerierten Quellen im Feld "sources" der Tool-Ergebnisse entsprechen.',
           '- Ein [N] steht nur hinter einer Aussage, die Quelle N selbst trägt — verbinde nie Aussagen aus verschiedenen Quellen zu einem neuen Satz mit Beleg.',
-          `- ${SOURCE_LINK_RULE}`,
+          `- ${linkRule}`,
         ]
       : []),
     ...(hasSearchTools || hasCarriedSources ? [`- ${RECENCY_RULE}`] : []),

@@ -1,4 +1,4 @@
-import { getRate } from '@gruenerator/shared/reisekosten';
+import { rateFor } from '@gruenerator/shared/reisekosten';
 import { useId } from 'react';
 import { PiMagicWand } from 'react-icons/pi';
 
@@ -15,7 +15,7 @@ type Fahrt = ReisekostenState['fahrt'];
 export function FahrtkostenSection({ state, update, computed, belege }: SectionWithTotalsProps) {
   const id = useId();
   const f = state.fahrt;
-  const rate = getRate(state.rateKey);
+  const rate = rateFor(state);
   const set = (patch: Partial<Fahrt>) => update((s) => ({ ...s, fahrt: { ...s.fahrt, ...patch } }));
 
   return (
@@ -92,6 +92,7 @@ export function FahrtkostenSection({ state, update, computed, belege }: SectionW
             }
           />
           <Select
+            ariaLabel="Fahrzeug"
             value={f.kfz?.fahrzeug ?? 'pkw'}
             onChange={(v) =>
               f.kfz && set({ kfz: { ...f.kfz, fahrzeug: v === 'motorrad' ? 'motorrad' : 'pkw' } })

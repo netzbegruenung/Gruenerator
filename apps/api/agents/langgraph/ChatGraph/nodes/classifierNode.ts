@@ -16,6 +16,7 @@
  *   Residual:   The rule table's own verdict, named for what it is
  */
 
+import { resolveSkillMention } from '@gruenerator/shared/agents';
 import { type ChatIntentId, degradeTargetForLocale } from '@gruenerator/shared/chat-intents';
 import { isCloudShareUrl } from '@gruenerator/shared/utils';
 
@@ -78,7 +79,7 @@ import {
   hasCompareVerbs,
   pickSynthesisMode,
 } from './buildDocumentSources.js';
-import { heuristicExtractFilters } from './classifierFilters.js';
+import { forcedSearchFilters, heuristicExtractFilters } from './classifierFilters.js';
 import {
   ANSWER_REPEAT_PATTERN,
   heuristicClassify,
@@ -86,7 +87,6 @@ import {
   extractMessageText,
   crawlableUrls,
   extractDomainScope,
-  wantsImageResults,
   formatConversationHistory,
   hasImageEditVerb,
   isImageRegenRequest,
@@ -139,7 +139,7 @@ import { GENERATION_SIGNAL, resolveGenerationScope } from './generationResolver.
 import { refineSearchQuery } from './queryRefineResolver.js';
 import { parseRelativeDateRange } from './relativeDates.js';
 
-import type { ChatGraphState, GatherSource, SearchIntent } from '../types.js';
+import type { ChatGraphState, GatherSource, SearchIntent, ThreadToolContext } from '../types.js';
 
 const log = createLogger('ChatGraph:Classifier');
 
@@ -400,7 +400,8 @@ const FULL_REWRITE_ASK =
   /(?<!\p{L})(?:komplett|vollständig|ganz|grundlegend)\s+(?:neu|um|überarbeit)|neu\s+(?:schreiben|schreib|formulier|fassen|aufsetzen)|schreib\w*\s+(?:es|das|ihn|sie|den|die)\b[^.?!]{0,40}\bneu(?!\p{L})|von\s+grund\s+auf/iu;
 
 export async function classifierNode(state: ChatGraphState): Promise<Partial<ChatGraphState>> {
-  const result = await classifierNodeImpl(state);
+  const editTarget: EditTargetPick = { picked: null };
+  const result = await classifierNodeImpl(state, editTarget);
 
   const documentSources = buildDocumentSources({
     documentIds: state.documentIds ?? [],
@@ -519,8 +520,18 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
   let pinnedOwnContentTool: 'notebooks' | 'find_content' | null = null;
   if (intent === 'summary' && !hasMaterialToSummarise && !CURRENT_THREAD_REFERENCE.test(userText)) {
     if (detectedUrls.length === 0 && carriedUrls.length > 0) detectedUrls = carriedUrls;
-    pinnedOwnContentTool = detectedUrls.length === 0 ? ownContentFirstTool(userText) : null;
-    if (pinnedOwnContentTool) {
+    // Im Projekt-Chat sind Dateien und Docs des Projekts das Material („Fasse
+    // das Protokoll zur Plakatierung zusammen"). Live 22.11.2026 ging das ins
+    // Web; der Loop hat im Projekt `read_artifact` und `groups` (search) immer
+    // sichtbar (`catalogAssembly`), die Vorab-Suche liefert die Fundstellen.
+    const inProjectWithMaterial =
+      detectedUrls.length === 0 && (state.project?.documentIds.length ?? 0) > 0;
+    pinnedOwnContentTool =
+      detectedUrls.length === 0 && !inProjectWithMaterial ? ownContentFirstTool(userText) : null;
+    if (inProjectWithMaterial) {
+      log.info('[Classifier] summary in a project chat → loop over the project material');
+      intent = 'agentic';
+    } else if (pinnedOwnContentTool) {
       log.info(`[Classifier] summary of own content → loop with ${pinnedOwnContentTool} pinned`);
       intent = 'agentic';
     } else if (detectedUrls.length > 0) {
@@ -702,30 +713,6 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     );
   }
 
-  // Whether the answer gets pictures beside it. TWO sources, and neither can do
-  // the other's job:
-  //
-  //  - The user's own words ("zeig mir Fotos von der Demo"). Deterministic, so it
-  //    holds on every tier.
-  //  - The classifier's judgement of the SUBJECT (`bilder` in the LLM tier's
-  //    JSON): a regex cannot tell "wer war Marilyn Monroe" (a person, worth
-  //    showing) from "wie berechne ich die Grunderwerbsteuer" (a procedure).
-  //
-  // The second source is GONE with the LLM tier, and knowingly so: it produced a
-  // nicety (pictures beside an answer that did not ask for them) at the price of
-  // a 27k-character call, and `result.webWantsImages` is now never set by any
-  // tier. The field stays because the user's own half still fills it.
-  //
-  // Only meaningful on a web turn — an image-GENERATION turn returned long before
-  // this point with `intent: 'image'`, so the two can never both be true.
-  const askedForImages = wantsImageResults(userText);
-  const webWantsImages = askedForImages || result.webWantsImages === true;
-  if (webWantsImages) {
-    log.info(
-      `[Classifier] Web search will include image hits (${askedForImages ? 'user asked' : 'subject is visual'})`
-    );
-  }
-
   // Which document type the user NAMED, for the turns that persist one. Replaces
   // the LLM tier's `documentSubtype`, and reaches further than it did: every tier
   // gets it now, not just the one that paid for the big prompt.
@@ -743,7 +730,6 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     injectionSuspected,
     explicitDeepRequest,
     ...(deepRequestContradictsDirect ? { classifierContradictedResearch: true } : {}),
-    ...(webWantsImages ? { webWantsImages } : {}),
     ...(downgradedSearchQuery != null && !result.searchQuery
       ? { searchQuery: downgradedSearchQuery }
       : {}),
@@ -753,7 +739,18 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
     ...(hasSiteScope ? { webSiteScope } : {}),
     documentSources,
     synthesisMode,
+    ...(editTarget.picked ? { resolvedEditTarget: editTarget.picked } : {}),
   };
+}
+
+/**
+ * What the edit-target resolver picked this turn. A holder instead of a return
+ * field: the pick happens in Tier 2.7, but the turn often returns from a later
+ * tier (an open document skips the doc branch there), and the early sharepic
+ * branches need the pick either way (#6215).
+ */
+interface EditTargetPick {
+  picked: ThreadToolContext | null;
 }
 
 /**
@@ -761,7 +758,10 @@ export async function classifierNode(state: ChatGraphState): Promise<Partial<Cha
  * Uses heuristics-first approach: high-confidence patterns skip LLM entirely.
  * Falls back to LLM for ambiguous queries where heuristics are uncertain.
  */
-async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGraphState>> {
+async function classifierNodeImpl(
+  state: ChatGraphState,
+  editTarget: EditTargetPick
+): Promise<Partial<ChatGraphState>> {
   const startTime = Date.now();
   log.info('[Classifier] Starting intent classification');
 
@@ -1731,7 +1731,15 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // prompts otherwise fall through to `direct` and never reach the bundestag
     // search branch. Force it here — except obvious meta/help questions. de-AT
     // never reaches this (agent is de-DE only; downgrade guard above also covers it).
-    const isBundestagAgent = state.agentConfig.identifier === 'gruenerator-bundestag';
+    // Its recipe `@bundestagsrecherche` stands in front of the agent since
+    // 11/2026 (#6122) and forces the same, found by owner rather than by name.
+    // It is a method recipe, so it rides in `methodSkillMentions`, not in
+    // `activeSkillMention` (`partitionTurnRecipes`).
+    const isBundestagAgent =
+      state.agentConfig.identifier === 'gruenerator-bundestag' ||
+      [state.activeSkillMention, ...(state.methodSkillMentions ?? [])].some(
+        (mention) => mention != null && resolveSkillMention(mention) === 'gruenerator-bundestag'
+      );
     if (
       isBundestagAgent &&
       state.userLocale !== 'de-AT' &&
@@ -1739,7 +1747,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
       !looksLikeMetaQuestion
     ) {
       log.info(
-        `[Classifier] Bundestag agent (${state.agentConfig.identifier}) active → forcing bundestag intent`
+        `[Classifier] Bundestag research (agent ${state.agentConfig.identifier}, Rezept ${state.agentConfig.identifier === 'gruenerator-bundestag' ? '-' : 'bundestagsrecherche'}) → forcing bundestag intent`
       );
       return {
         intent: 'bundestag',
@@ -1858,7 +1866,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     //
     // `tc` is the thread's NEWEST artifact unless the thread holds several and
     // the resolver picked an older one — see pickThreadArtifact.
-    const tc = await pickThreadArtifact(state, userContent);
+    const tc = await pickThreadArtifact(state, userContent, editTarget);
     if (tc && userContent.length > 0) {
       // "Kürze die Begründung auf die Hälfte" after a chat-created doc: the
       // modify verbs match, but every doc branch above was gated on an anchor a
@@ -2211,6 +2219,8 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
           }
         : heuristicClassify(userContent, {
             hasTabularAttachment: state.hasTabularAttachment ?? false,
+            hasSheetFile: state.hasSheetFile ?? false,
+            sitesEntitled: state.sitesEntitled === true,
           });
 
     // Ein Prosa-Verdikt (ausser dem Gruss) geht an den Loop, nie an eine Antwort
@@ -2389,7 +2399,7 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // Erwähnung tut — nur dass hier der Detektor pinnt. Der Loop-Planer füllt
     // Takt und Zustellung selbst, und das Anlegen ist eine Karte; bis 09/2026
     // schrieb der Intent `create_recurring_task` ohne Bestätigung in die DB.
-    if (looksLikeRecurringOrder(userContent)) {
+    if (state.scheduledTasksEnabled && looksLikeRecurringOrder(userContent)) {
       log.info('[Classifier] Recurring order → loop with recurring_tasks pinned (LLM skipped)');
       recordDecision('classifier.tier', 'tier3.4_recurring_order', {});
       return {
@@ -2537,11 +2547,13 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // to Tier 4 also keeps the router's persistent-action gate in the path: it
     // only ever sees ARTIFACT intents, so an early `produktion` here would quietly
     // retire the gate instead of satisfying it.
+    let generationUndecided = false;
     if (
       GENERATION_SIGNAL.test(userContent) &&
       !isNegatedArtifactRequest(userContent, GENERATION_SIGNAL)
     ) {
       const generation = await resolveGenerationScope({ userContent, conversationContext });
+      generationUndecided = generation === null;
       if (generation !== null) {
         const resolvedIntent =
           generation === 'keine'
@@ -2608,11 +2620,16 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
     // `keepsSinglePass` is the only place that keeps a turn out. Anything else
     // the table produced (a low-confidence artifact or gated verdict) stands — it found SOMETHING, just not confidently, and the
     // router's licence and negative-action gates are what check it.
-    const residualIntent: SearchIntent = proseGoesToLoop(heuristic.intent)
-      ? 'agentic'
-      : NO_RETRIEVAL_VERDICTS.has(heuristic.intent) && heuristic.intent !== 'greeting'
-        ? 'produktion'
-        : heuristic.intent;
+    // Der Auflöser war gefragt und blieb ohne Urteil (Zeitlimit, Ausfall): dann
+    // entscheidet der Loop, nicht die schwache Regel. Live 22.11.: „… 8 Folien mit
+    // Diagrammen" lief nach 1501 ms Zeitlimit als `chart@0.65` und bekam kein Deck
+    // (#5958); der Loop bietet die Erstell-Werkzeuge an und das Modell wählt.
+    const residualIntent: SearchIntent =
+      proseGoesToLoop(heuristic.intent) || (generationUndecided && isAgenticLoopEnabled())
+        ? 'agentic'
+        : NO_RETRIEVAL_VERDICTS.has(heuristic.intent) && heuristic.intent !== 'greeting'
+          ? 'produktion'
+          : heuristic.intent;
     const classificationTimeMs = Date.now() - startTime;
     log.info(
       `[Classifier] Residual: heuristic ${heuristic.intent}@${effectiveConfidence.toFixed(2)} → ${residualIntent} in ${classificationTimeMs}ms`
@@ -2646,6 +2663,8 @@ async function classifierNodeImpl(state: ChatGraphState): Promise<Partial<ChatGr
 
     const fallbackResult = heuristicClassify(userContent, {
       hasTabularAttachment: state.hasTabularAttachment ?? false,
+      hasSheetFile: state.hasSheetFile ?? false,
+      sitesEntitled: state.sitesEntitled === true,
     });
     recordDecision('classifier.tier', 'error_fallback', {
       inputs: { fallbackIntent: fallbackResult.intent },
@@ -2753,7 +2772,8 @@ function formatTopicalContext(state: ChatGraphState): string | null {
  */
 async function pickThreadArtifact(
   state: ChatGraphState,
-  userContent: string
+  userContent: string,
+  editTarget: EditTargetPick
 ): Promise<ChatGraphState['lastToolContext']> {
   const fallback = state.lastToolContext ?? null;
   const artifacts = state.threadArtifacts ?? [];
@@ -2767,7 +2787,9 @@ async function pickThreadArtifact(
   if (!looksReferential) return fallback;
 
   const index = await resolveEditTarget({ userContent, artifacts });
-  return index == null ? fallback : artifacts[index];
+  const picked = index == null ? null : (artifacts[index] ?? null);
+  editTarget.picked = picked;
+  return picked ?? fallback;
 }
 
 /**
@@ -2815,7 +2837,8 @@ async function classifyWithForcedSearch(opts: {
   // Of the six fields the old call kept, two are load-bearing here and both
   // survive: `searchQuery` and `subQueries` come from the resolver,
   // `detectedFilters` from the deterministic heuristic the catch branch already
-  // used. `documentSubtype` and `targetGroupName` are read only by document-
+  // used — except the content type, which the resolver names when it sees one
+  // (`forcedSearchFilters`). `documentSubtype` and `targetGroupName` are read only by document-
   // CREATION and share paths, which a forced-search turn never reaches.
   //
   // `documentSubtype` was briefly set here, so that a search turn could tell
@@ -2845,7 +2868,7 @@ async function classifyWithForcedSearch(opts: {
     searchSources: [],
     searchQuery: optimizedQuery,
     subQueries: refined?.subQueries ?? null,
-    detectedFilters: heuristicExtractFilters(userContent),
+    detectedFilters: forcedSearchFilters(userContent, refined?.contentType ?? null),
     reasoning: refined
       ? `${reason} forces search intent; query refined`
       : `${reason} forces search intent (refine unavailable, heuristic fallback)`,

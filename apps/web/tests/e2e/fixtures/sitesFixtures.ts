@@ -18,6 +18,7 @@ import {
   siteDraftFromSite,
   siteDraftToSnapshotSource,
   type PublishedSiteSnapshot,
+  type SiteMember,
   type SiteDraft,
   type SiteSnapshotSource,
   type Site,
@@ -91,53 +92,60 @@ export function makeSite(over: Partial<Site> = {}): Site {
     profile_image: null,
     background_image: null,
     sections: {
-      blocks: [
-        { id: 'hero', type: 'hero' },
+      pages: [
         {
-          id: 'about',
-          type: 'about',
-          title: GENERATED.about.title,
-          content: doc(GENERATED.about.content),
-        },
-        {
-          id: 'banner',
-          type: 'heroImage',
-          imageUrl: '',
-          title: 'Gemeinsam für eine nachhaltige Zukunft!',
-          subtitle: '',
-        },
-        {
-          id: 'themes',
-          type: 'themes',
-          items: GENERATED.themes.map((t, i) => ({
-            id: `theme-${i + 1}`,
-            imageUrl: '',
-            title: t.title,
-            content: doc(t.content),
-          })),
-        },
-        {
-          id: 'actions',
-          type: 'actions',
-          items: GENERATED.actions.map((a, i) => ({
-            id: `action-${i + 1}`,
-            imageUrl: '',
-            text: a.text,
-            link: a.link,
-          })),
-        },
-        {
-          id: 'feed',
-          type: 'socialFeed',
-          title: 'Instagram',
-          instagramUsername: '',
-          hidden: true,
-        },
-        {
-          id: 'contact',
-          type: 'contact',
-          title: GENERATED.contact.title,
-          backgroundImageUrl: '',
+          id: 'home',
+          slug: '',
+          title: '',
+          blocks: [
+            { id: 'hero', type: 'hero' },
+            {
+              id: 'about',
+              type: 'about',
+              title: GENERATED.about.title,
+              content: doc(GENERATED.about.content),
+            },
+            {
+              id: 'banner',
+              type: 'heroImage',
+              imageUrl: '',
+              title: 'Gemeinsam für eine nachhaltige Zukunft!',
+              subtitle: '',
+            },
+            {
+              id: 'themes',
+              type: 'themes',
+              items: GENERATED.themes.map((t, i) => ({
+                id: `theme-${i + 1}`,
+                imageUrl: '',
+                title: t.title,
+                content: doc(t.content),
+              })),
+            },
+            {
+              id: 'actions',
+              type: 'actions',
+              items: GENERATED.actions.map((a, i) => ({
+                id: `action-${i + 1}`,
+                imageUrl: '',
+                text: a.text,
+                link: a.link,
+              })),
+            },
+            {
+              id: 'feed',
+              type: 'socialFeed',
+              title: 'Instagram',
+              instagramUsername: '',
+              hidden: true,
+            },
+            {
+              id: 'contact',
+              type: 'contact',
+              title: GENERATED.contact.title,
+              backgroundImageUrl: '',
+            },
+          ],
         },
       ],
     },
@@ -183,39 +191,25 @@ export function installSitesApi(
     locale?: SupportedLocale;
     /** The live draft, when a room serves one: publish builds the snapshot from it, as the API does. */
     readDraft?: () => SiteDraft | null;
+    /** The caller's role on the site (default `admin`). */
+    role?: 'admin' | 'editor' | 'viewer';
+    /** The project a project site belongs to (default none). */
+    group?: { id: string; name: string } | null;
+    members?: SiteMember[];
   }
 ): { state: SitesStubState } {
   const locale = options.locale ?? 'de-DE';
+  const role = options.role ?? 'admin';
+  const group = options.group ?? null;
   const state: SitesStubState = { site: null, snapshot: null, published: false, createBodies: [] };
 
   if (options.unlocked) {
     // The bypass session is built in the browser and has no `sites_unlocked`;
-    // there is no status request to answer. Patch the store the gate reads, on
-    // every document, as soon as a user is in it.
-    page.on('domcontentloaded', () => {
-      void page
-        .evaluate(async (loc) => {
-          type AuthUser = Record<string, unknown>;
-          interface AuthStoreModule {
-            useAuthStore: {
-              getState: () => { user: AuthUser | null };
-              setState: (state: { user: AuthUser }) => void;
-              subscribe: (listener: () => void) => void;
-            };
-          }
-          const storePath = '/src/stores/authStore.ts';
-          const { useAuthStore } = (await import(storePath)) as AuthStoreModule;
-          const patch = () => {
-            const { user } = useAuthStore.getState();
-            if (user && user.sites_unlocked !== true) {
-              useAuthStore.setState({ user: { ...user, sites_unlocked: true, locale: loc } });
-            }
-          };
-          patch();
-          useAuthStore.subscribe(patch);
-        }, locale)
-        .catch(() => undefined);
-    });
+    // there is no status request to answer. The gate also lets instance admins
+    // through (`useCanSeeSites`), and the bypass already has a switch for that
+    // (`gr.devBypassAdmin`, `getDevBypassAdmin`) — no dev module import, so this
+    // works against the production bundle as well as the dev server.
+    void page.addInitScript(() => sessionStorage.setItem('gr.devBypassAdmin', 'true'));
   }
 
   const isSitesApi = (url: URL) =>
@@ -227,7 +221,9 @@ export function installSitesApi(
     const tail = pathname.replace('/api/sites/', '');
 
     if (method === 'GET' && pathname === '/api/sites') {
-      const sites = state.site ? [state.site] : [];
+      const sites = state.site
+        ? [{ ...state.site, role, group, is_creator: role === 'admin' }]
+        : [];
       return json(route, { sites, public_origin: PUBLIC_ORIGIN, limit: 25 });
     }
     if (method === 'GET' && tail.startsWith('by-handle/')) {
@@ -236,7 +232,7 @@ export function installSitesApi(
       if (!site || (site.subdomain !== handle && site.id !== handle)) {
         return json(route, { error: 'Website nicht gefunden' }, 404);
       }
-      return json(route, { site, public_origin: PUBLIC_ORIGIN });
+      return json(route, { site, role, group, public_origin: PUBLIC_ORIGIN, locale: 'de-DE' });
     }
     if (method === 'GET' && tail === 'my-site') {
       return json(route, { site: state.site, public_origin: PUBLIC_ORIGIN });
@@ -274,6 +270,11 @@ export function installSitesApi(
 
     const [id, action] = tail.split('/');
     if (!state.site || id !== state.site.id) return json(route, { error: 'Not found' }, 404);
+
+    if (method === 'GET' && action === 'members') {
+      return json(route, { members: options.members ?? [] });
+    }
+    if (method === 'GET' && action === 'groups') return json(route, { groups: [] });
 
     if (method === 'PUT' && !action) {
       const body = request.postDataJSON() as Partial<Site>;
@@ -373,10 +374,12 @@ export async function installPublicSite(
           return route.fulfill({ status: 404, contentType: 'text/plain', body: 'not found' });
         }
       }
-      if (pathname === `/${HANDLE}` && state.snapshot) {
+      // The creator picks the address itself; serve whatever was created.
+      const handle = state.site?.subdomain ?? HANDLE;
+      if (pathname === `/${handle}` && state.snapshot) {
         const { html } = renderSitePage({
           snapshot: state.snapshot,
-          handle: HANDLE,
+          handle,
           document: 'home',
           origin: PUBLIC_ORIGIN,
           stylesheetHref: '/_site/site.css',

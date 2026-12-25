@@ -5,15 +5,20 @@
  * Plattform (`kind` + `id` + `slug`).
  */
 import {
+  boardPreviewSchema,
   groupPostItemSchema,
   groupShareMetaSchema,
+  projectSearchStateSchema,
+  type BoardPreview,
   type GroupContentResponse,
   type GroupContentType,
   type GroupShareMeta,
+  type ProjectSearchState,
 } from '@gruenerator/contracts';
 
 import { SYSTEM_AGENTS } from '../agents/index.js';
 import { groupMentionsToPlain } from '../utils/groupMentions.js';
+import { buildVideoProjectSlug } from '../utils/slug.js';
 
 /** Reihenfolge = Reihenfolge der Abschnitte in „Alle". */
 export const GROUP_FEED_KINDS = [
@@ -30,7 +35,10 @@ export const GROUP_FEED_KINDS = [
   { id: 'notebook', label: 'Notebook', plural: 'Notebooks' },
   { id: 'text', label: 'Text', plural: 'Texte' },
   { id: 'template', label: 'Vorlage', plural: 'Vorlagen' },
-  { id: 'document', label: 'Dokument', plural: 'Dokumente' },
+  { id: 'document', label: 'Datei', plural: 'Dateien' },
+  // Appended (F0): PDF- und Video-Projekte waren bis dahin `doc`.
+  { id: 'pdf', label: 'PDF', plural: 'PDFs' },
+  { id: 'video', label: 'Video', plural: 'Videos' },
 ] as const;
 
 export type GroupFeedKind = (typeof GROUP_FEED_KINDS)[number]['id'];
@@ -84,6 +92,17 @@ export interface GroupFeedItem {
    */
   projectWrite: boolean | null;
   post: GroupPostContent | null;
+  /**
+   * Nur Canvas-Dokumente: das Seitenformat (`slide-16-9` = Präsentation, sonst Sharepic
+   * oder Druckformat). Fehlt bei allem anderen und bei älteren Antworten.
+   */
+  format?: string | null;
+  /** Docs, Sheets, Präsentationen: HTML-Auszug für die Kachel-Vorschau. Fehlt sonst. */
+  previewContent?: string | null;
+  /** Boards: Art und Spalten-Abriss für die Kachel-Vorschau. Fehlt sonst. */
+  boardPreview?: { boardType: 'kanban' | 'whiteboard'; preview: BoardPreview | null } | null;
+  /** Dateien und Dokumente: liegt der Eintrag im Suchbereich des Projekts? `null`/fehlt: nicht zutreffend. */
+  searchState?: ProjectSearchState | null;
 }
 
 /** API-Pfad einer Beitragsdatei; nur für Mitglieder lesbar (Cookie bzw. Bearer). */
@@ -131,7 +150,22 @@ function base(row: Row, contentType: GroupFeedContentType, kind: GroupFeedKind, 
   } satisfies GroupFeedItem;
 }
 
+function searchStateOf(row: Row): ProjectSearchState | null {
+  const parsed = projectSearchStateSchema.safeParse(row.search_state);
+  return parsed.success ? parsed.data : null;
+}
+
+function boardPreviewOf(row: Row): NonNullable<GroupFeedItem['boardPreview']> {
+  const parsed = boardPreviewSchema.safeParse(row.board_preview);
+  return {
+    boardType: row.board_type === 'whiteboard' ? 'whiteboard' : 'kanban',
+    preview: parsed.success ? parsed.data : null,
+  };
+}
+
 function collabKind(subtype: unknown): GroupFeedKind {
+  if (subtype === 'pdf') return 'pdf';
+  if (subtype === 'video') return 'video';
   if (subtype === 'boards') return 'board';
   if (subtype === 'canvas') return 'sharepic';
   if (subtype === 'sheets') return 'sheet';
@@ -170,7 +204,18 @@ export function toGroupFeedItems(
   }
   for (const r of rows('collaborative_documents')) {
     const kind = collabKind(r.document_subtype);
-    items.push(base(r, 'collaborative_documents', kind, str(r.title) ?? 'Ohne Titel'));
+    const title = str(r.title) ?? 'Ohne Titel';
+    const videoSuffix = kind === 'video' ? str(r.video_slug_suffix) : null;
+    items.push({
+      ...base(r, 'collaborative_documents', kind, title),
+      slug: videoSuffix ? buildVideoProjectSlug(title, videoSuffix) : null,
+      ...(kind === 'sharepic' ? { format: str(r.format) } : {}),
+      ...(typeof r.preview_content === 'string' && r.preview_content.trim()
+        ? { previewContent: r.preview_content }
+        : {}),
+      ...(kind === 'board' ? { boardPreview: boardPreviewOf(r) } : {}),
+      searchState: searchStateOf(r),
+    });
   }
   for (const r of rows('canvas_templates')) {
     items.push(base(r, 'canvas_template', 'sharepic-template', str(r.title) ?? 'Sharepic-Vorlage'));
@@ -212,6 +257,13 @@ export function toGroupFeedItems(
       slug: str(r.mention),
     });
   }
+  for (const r of rows('system_recipes')) {
+    items.push({
+      ...base(r, 'system_recipes', 'recipe', str(r.title) ?? 'Rezept'),
+      excerpt: str(r.description),
+      slug: str(r.mention),
+    });
+  }
   for (const r of rows('system_agents')) {
     const id = String(r.id);
     const sys = SYSTEM_AGENTS.find((a) => a.identifier === id);
@@ -230,7 +282,10 @@ export function toGroupFeedItems(
     });
   }
   for (const r of rows('documents')) {
-    items.push(base(r, 'documents', 'document', str(r.title) ?? str(r.filename) ?? 'Dokument'));
+    items.push({
+      ...base(r, 'documents', 'document', str(r.title) ?? str(r.filename) ?? 'Dokument'),
+      searchState: searchStateOf(r),
+    });
   }
 
   return sortGroupFeed(items);
@@ -245,6 +300,46 @@ export function sortGroupFeed(items: GroupFeedItem[]): GroupFeedItem[] {
     if (pa || pb) return pb - pa;
     return time(b.sharedAt) - time(a.sharedAt);
   });
+}
+
+/** Folien sind Canvas-Dokumente im Format `slide-16-9`; sie tragen die Art `sharepic`. */
+export const SLIDE_DECK_FORMAT = 'slide-16-9';
+
+export function isSlideDeck(item: Pick<GroupFeedItem, 'kind' | 'format'>): boolean {
+  return item.kind === 'sharepic' && item.format === SLIDE_DECK_FORMAT;
+}
+
+/** Die Art für Anzeige und Filter: eine Folien-Präsentation heißt nicht „Sharepic“. */
+export function feedItemDisplayKind(item: Pick<GroupFeedItem, 'kind' | 'format'>): GroupFeedKind {
+  return isSlideDeck(item) ? 'pres' : item.kind;
+}
+
+/**
+ * Wohin ein Eintrag auf der Projektseite gehört: „Office“ (Docs, Sheets,
+ * Präsentationen, Boards, PDFs), „Studio“ (Sharepics, Videos) oder in den
+ * Kontext für Chats (Dateien, Texte, Vorlagen, Notebooks …). `null`: Beiträge und
+ * Rezepte, die in keinem der drei stehen.
+ */
+export type ProjectArea = 'office' | 'studio' | 'context';
+
+export function projectAreaOf(item: Pick<GroupFeedItem, 'kind' | 'format'>): ProjectArea | null {
+  switch (item.kind) {
+    case 'post':
+    case 'recipe':
+      return null;
+    case 'doc':
+    case 'sheet':
+    case 'pres':
+    case 'board':
+    case 'pdf':
+      return 'office';
+    case 'sharepic':
+      return isSlideDeck(item) ? 'office' : 'studio';
+    case 'video':
+      return 'studio';
+    default:
+      return 'context';
+  }
 }
 
 export function isPinned(item: GroupFeedItem): boolean {
@@ -271,6 +366,11 @@ export function austauschItems(
       (i.share?.reactions.length ?? 0) > 0 ||
       (!!i.share && (discussed.has(i.share.shareId) || i.share.shareId === focusShareId))
   );
+}
+
+/** Gibt es schon Austausch-Inhalt (Beiträge, Notizen, Kommentare …)? Dann bleibt der Reiter auch bei einem einzelnen Mitglied. */
+export function hasAustauschContent(items: GroupFeedItem[]): boolean {
+  return austauschItems(items, new Set(), null).length > 0;
 }
 
 /** „Alle": je Art ein Abschnitt, leere weggelassen, Reihenfolge wie `GROUP_FEED_KINDS`. */

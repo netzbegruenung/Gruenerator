@@ -297,9 +297,33 @@ export const DEFERRABLE_GROUPS = [
     loaderDescription:
       "Schaltet die nuudel-Werkzeuge frei: nuudel_umfrage_anlegen (Terminfindung oder Auswahl auf nuudel.digitalcourage.de anlegen), nuudel_umfrage_lesen (Ergebnis einer eigenen Umfrage: wer kann wann), nuudel_umfrage_bearbeiten (Titel, Beschreibung, Ablauf, Termine einer eigenen Umfrage ändern), nuudel_umfrage_loeschen (eigene Umfrage endgültig löschen).\n\nNUTZE WENN die Person für eine Gruppe eine Terminabstimmung (wie Doodle) oder eine eigene Abstimmung erstellen, auswerten, ändern oder löschen will. NICHT für Wahl- oder Meinungsumfragen (dafür 'umfragen').",
   },
+  {
+    // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und
+    // auch dann für die meisten Turns ohne Belang.
+    id: 'sites',
+    loaderTool: 'sites_werkzeuge_laden',
+    tools: [
+      'sites_lesen',
+      'site_anlegen',
+      'site_skizze',
+      'site_bearbeiten',
+      'site_neu_aufbauen',
+      'site_veroeffentlichen',
+      'blog_lesen',
+      'blog_artikel_schreiben',
+      'blog_artikel_veroeffentlichen',
+      'blog_artikel_loeschen',
+      'chatbot_lesen',
+      'chatbot_einrichten',
+      'chatbot_entfernen',
+    ],
+    // Nur das Produktwort und die eigene Website; ein „Webseite" in einer Recherche meint fast
+    // immer eine fremde Seite (scrape_url, website_erkunden).
+    hint: /\bsites?\b|grsites|(?:meine|eigene|unsere)[nrs]?\s+website|kandidat\w*[- ]?(?:website|seite)|website\s+(?:bauen|erstellen|anlegen|veröffentlichen)|\bblog/i,
+    loaderDescription:
+      'Schaltet die Sites-Werkzeuge frei: sites_lesen (Websites auflisten oder als Gliederung lesen), site_anlegen, site_bearbeiten (Texte, Bilder, Blöcke, Unterseiten), site_neu_aufbauen, site_veroeffentlichen, die blog_*-Werkzeuge für den Blog und, falls freigeschaltet, die chatbot_*-Werkzeuge für den Chatbot einer Website.\n\nNUTZE WENN die Person ihre eigene Website (als Kandidat*in oder für ein Projekt), deren Blog oder deren Chatbot bauen, ändern oder veröffentlichen will. NICHT zum Lesen fremder Webseiten (dafür scrape_url).',
+  },
 ] as const satisfies readonly DeferrableGroup[];
-
-export type DeferrableGroupId = (typeof DEFERRABLE_GROUPS)[number]['id'];
 
 /** Der Ausschnitt eines abgeschlossenen Schritts, den der Umfang liest. */
 export interface ToolScopeStep {

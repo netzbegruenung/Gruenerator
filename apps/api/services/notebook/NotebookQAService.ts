@@ -45,7 +45,12 @@ import { DocumentSearchService } from '../document-services/index.js';
 import { withoutTrashedDocuments } from '../document-services/trashedDocuments.js';
 import { queryIntentService } from '../QueryIntentService/QueryIntentService.js';
 import { type QdrantFilter } from '../QueryIntentService/types.js';
-import { buildContextSummary, sourceDatePart } from '../search/contextSummary.js';
+import {
+  buildContextSummary,
+  sourceDatePart,
+  sourcePriorityPart,
+  withPriorityRule,
+} from '../search/contextSummary.js';
 import {
   expandResultsToChunks,
   deduplicateResults,
@@ -65,7 +70,21 @@ import { applySourceTier } from '../search/sourceTier.js';
 
 import { inspectCorpusState } from './corpusState.js';
 import { isSourceUnavailable } from './remoteSources/errors.js';
+import { loadPriorityLookup, scopedPriorityLookup, withPriorities } from './resolvePriorities.js';
 
+import type {
+  EnrichedPersonSearchResult,
+  ContentMention,
+  FormattedDrucksache,
+  FormattedAktivitaet,
+} from '../bundestag/types.js';
+import type {
+  SearchResultInput,
+  CollectionConfig,
+  ReferencesMap,
+  ExpandedChunkResult,
+  FilterOptions,
+} from '../search/types.js';
 import type { CorpusStateInspection } from './corpusState.js';
 import type {
   QAMultiCollectionParams,
@@ -81,19 +100,6 @@ import type {
   SearchContext,
   GetSearchContextParams,
 } from './types.js';
-import type {
-  EnrichedPersonSearchResult,
-  ContentMention,
-  FormattedDrucksache,
-  FormattedAktivitaet,
-} from '../bundestag/types.js';
-import type {
-  SearchResultInput,
-  CollectionConfig,
-  ReferencesMap,
-  ExpandedChunkResult,
-  FilterOptions,
-} from '../search/types.js';
 
 const log = createLogger('NotebookQAService');
 
@@ -243,7 +249,13 @@ export class NotebookQAService {
 
     // Deduplicate and filter
     const dedupedResults = deduplicateResults(allResults, true);
-    const sortedResults = filterAndSortResults(dedupedResults, { threshold: 0.35, limit: 40 });
+    const priorities = await loadPriorityLookup(
+      effectiveCollectionIds.map((id) => ({ id, isSystem: true }))
+    );
+    const sortedResults = filterAndSortResults(withPriorities(dedupedResults, priorities), {
+      threshold: 0.35,
+      limit: 40,
+    });
 
     if (sortedResults.length === 0) {
       if (unavailable.size > 0) throw new Error([...unavailable].join(' · '));
@@ -459,7 +471,8 @@ export class NotebookQAService {
     // User collections (!isSystem) may use upload `created_at` as a real date;
     // system collections rank on `published_at` only (their created_at is index
     // time). Recency is a mild secondary factor — quality stays decisive.
-    const sorted = filterAndSortResults(deduped, {
+    const priorities = await loadPriorityLookup([{ id: collectionId, isSystem }]);
+    const sorted = filterAndSortResults(withPriorities(deduped, priorities), {
       threshold: 0.35,
       limit: 30,
       allowCreatedAt: !isSystem,
@@ -562,6 +575,8 @@ export class NotebookQAService {
     lexicalTerms,
     getCollectionFn,
     getDocumentIdsFn,
+    scopeCollectionIds,
+    scopeSystemCollectionIds,
   }: GetSearchContextParams): Promise<SearchContext | null> {
     const trimmedQuestion = (question || '').trim();
 
@@ -634,7 +649,9 @@ export class NotebookQAService {
         sourceTier,
         getCollectionFn,
         getDocumentIdsFn,
-        lexicalTerms
+        lexicalTerms,
+        scopeCollectionIds,
+        scopeSystemCollectionIds
       );
     }
 
@@ -701,8 +718,11 @@ export class NotebookQAService {
       })
     );
 
+    const priorities = await loadPriorityLookup(
+      effectiveCollectionIds.map((id) => ({ id, isSystem: true }))
+    );
     const sortedResults = selectPassages(
-      resultsByGroup,
+      resultsByGroup.map((group) => withPriorities(group, priorities)),
       { threshold: profile.threshold },
       profile.sortLimit.multi,
       profile
@@ -746,10 +766,17 @@ export class NotebookQAService {
     sourceTier: NotebookSourceTier | undefined,
     getCollectionFn?: (id: string) => Promise<{ name: string; user_id: string | null } | null>,
     getDocumentIdsFn?: (id: string) => Promise<string[]>,
-    lexicalTerms?: string[]
+    lexicalTerms?: string[],
+    scopeCollectionIds?: string[],
+    scopeSystemCollectionIds?: string[]
   ): Promise<SearchContext | null> {
     const systemConfig = getSystemCollectionConfig(collectionId);
+    const scope = scopeCollectionIds?.length ? scopeCollectionIds : [collectionId];
     const isSystem = !!systemConfig;
+    // Nur neben eigenen Notebooks sinnvoll: ist `collectionId` selbst eine Systemsammlung, gilt
+    // der Mehrfachweg mit `collectionIds`.
+    const systemScope = isSystem ? [] : [...new Set(scopeSystemCollectionIds ?? [])];
+    const unavailable = new Set<string>();
 
     // Get collection details
     let collection: { name: string; user_id: string | null } | null;
@@ -770,13 +797,16 @@ export class NotebookQAService {
       // the canonical access predicate, which honours owner / share_mode='authenticated'
       // (+ group memberships when applicable).
       if (collection.user_id !== 'SYSTEM') {
-        const access = await checkNotebookAccess(collectionId, userId ?? null);
-        if (!access.canRead) {
-          throw new Error('Collection not found or access denied');
+        for (const id of scope) {
+          const access = await checkNotebookAccess(id, userId ?? null);
+          if (!access.canRead) {
+            throw new Error('Collection not found or access denied');
+          }
         }
       }
       // Links to trashed documents stay until the purge; they are not sources.
-      documentIds = await withoutTrashedDocuments(await getDocumentIdsFn(collectionId));
+      const linked = await Promise.all(scope.map((id) => getDocumentIdsFn(id)));
+      documentIds = await withoutTrashedDocuments([...new Set(linked.flat())]);
       if (!documentIds || documentIds.length === 0) {
         throw new Error('No documents found in this collection');
       }
@@ -862,21 +892,58 @@ export class NotebookQAService {
             return this._applySourceIdPostFilter(expanded, effectiveFilters);
           })
         );
-        return deduplicateResults(perQuery.flat(), false);
+        // Freigegebene System-Notebooks (Chatbot) laufen neben den eigenen mit; nur diese Ids,
+        // nie eine Sammlung, die der Aufrufer nicht ausdrücklich nennt.
+        const systemHits = await Promise.all(
+          group.flatMap((q) =>
+            systemScope.map((sId) =>
+              this._searchCollectionOrMark(
+                unavailable,
+                sId,
+                q,
+                documentScope,
+                this._extractCollectionFilters(sId, effectiveFilters, systemScope),
+                profile,
+                sourceTier,
+                g === 0 ? lexicalTerms : undefined
+              )
+            )
+          )
+        );
+        // Mit System-Notebooks trennt der Schlüssel die Sammlungen (gleiche Dokument-Id, anderer Ort).
+        return deduplicateResults(
+          [...perQuery.flat(), ...systemHits.flat()],
+          systemScope.length > 0
+        );
       })
     );
     if (failures.length > 0 && failures.length === queryGroups.flat().length) {
       throw failures[0];
     }
 
+    const userPriorities = isSystem
+      ? await loadPriorityLookup([{ id: collectionId, isSystem }])
+      : scopedPriorityLookup(
+          await loadPriorityLookup(scope.map((id) => ({ id, isSystem: false }))),
+          scope
+        );
+    const systemPriorities =
+      systemScope.length > 0
+        ? await loadPriorityLookup(systemScope.map((id) => ({ id, isSystem: true })))
+        : null;
+    const priorities: typeof userPriorities = (result) =>
+      systemPriorities && result.collection_id && systemScope.includes(result.collection_id)
+        ? systemPriorities(result)
+        : userPriorities(result);
     const sortedResults = selectPassages(
-      resultsByGroup,
+      resultsByGroup.map((group) => withPriorities(group, priorities)),
       { threshold: profile.threshold, allowCreatedAt: !isSystem },
       profile.sortLimit.single,
       profile
     );
 
     if (sortedResults.length === 0) {
+      if (unavailable.size > 0) throw new Error([...unavailable].join(' · '));
       return null;
     }
 
@@ -892,9 +959,10 @@ export class NotebookQAService {
       contextSummary,
       collectionName: collection?.name ?? collectionId,
       isMulti: false,
-      effectiveCollectionIds: [collectionId],
+      effectiveCollectionIds: [collectionId, ...systemScope],
       documentScope,
       effectiveFilters,
+      ...(unavailable.size > 0 && { unavailableSources: [...unavailable] }),
     };
   }
 
@@ -907,9 +975,10 @@ export class NotebookQAService {
   ): { systemPrompt: string; contextSummary: string } {
     const contextSummary = buildContextSummary(referencesMap);
 
-    const { system: systemPrompt } = isSystemCollection
+    const { system: basePrompt } = isSystemCollection
       ? buildDraftPromptGrundsatz('Grüne Dokumente')
       : buildDraftPromptGeneral('Ihre Dokumente');
+    const systemPrompt = withPriorityRule(basePrompt, Object.values(referencesMap));
 
     return { systemPrompt, contextSummary };
   }
@@ -1121,13 +1190,14 @@ export class NotebookQAService {
         const ref = referencesMap[id];
         const text = sourceTextForPrompt(ref);
         const collectionTag = ref.collection_name ? `[${ref.collection_name}] ` : '';
-        return `${id}. ${collectionTag}${sourceDatePart(ref)}${ref.title} — "${text}"`;
+        return `${id}. ${collectionTag}${sourceDatePart(ref)}${sourcePriorityPart(ref)}${ref.title} — "${text}"`;
       })
       .join('\n');
 
-    const { system: systemPrompt } = isSystemCollection
+    const { system: basePrompt } = isSystemCollection
       ? buildDraftPromptGrundsatz('Grüne Dokumente')
       : buildDraftPromptGeneral('Ihre Dokumente');
+    const systemPrompt = withPriorityRule(basePrompt, Object.values(referencesMap));
 
     const validIds = refKeys.join(', ');
     const today = new Date().toLocaleDateString('de-DE', {
@@ -1170,7 +1240,7 @@ export class NotebookQAService {
           ? formatDe(r.published_at, r.date_precision ?? null)
           : formatDe(r.date ?? null);
         const datePart = dateLabel ? `(Datum: ${dateLabel}) ` : '';
-        return `${collectionTag}${datePart}${r.title}: "${text}"`;
+        return `${collectionTag}${datePart}${sourcePriorityPart(r)}${r.title}: "${text}"`;
       })
       .join('\n\n');
 
@@ -1179,7 +1249,7 @@ export class NotebookQAService {
       month: 'long',
       year: 'numeric',
     });
-    const { system: systemPrompt } = buildFastModePrompt();
+    const systemPrompt = withPriorityRule(buildFastModePrompt().system, results.slice(0, 15));
     const userPrompt = `Heutiges Datum: ${today}\n\nFrage: ${question}\n\nKontext:\n${context}`;
 
     return aiText({

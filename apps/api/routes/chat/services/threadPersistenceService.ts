@@ -5,15 +5,23 @@
  * Wraps PostgreSQL queries for thread CRUD and message storage.
  */
 
-import { type NotebookSourceRef, type RoleRef } from '@gruenerator/contracts';
+import {
+  type CreationOrigin,
+  type NotebookSourceRef,
+  type PersistedConfirmAction,
+  type RoleRef,
+} from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
+import { signalTeamChatTurn } from '../../../services/collab/chatTurnSignal.js';
+import { ownsThreadSql } from '../../../services/groups/projectThreadScope.js';
 
 import { type PersistedStep } from './agenticLoop/types.js';
 import { type ArtifactKindId } from './artifactKindRegistry.js';
 import { parseRecordedOffer } from './artifactOffer.js';
 import { toJsonbParam, toTextParam } from './jsonbParam.js';
+import { TEMPORARY_THREAD_TITLE } from './temporaryThread.js';
 import { type ThreadCloudFiles, parseThreadCloudFiles } from './threadCloudFiles.js';
 import {
   type ThreadMentionRefs,
@@ -77,6 +85,12 @@ export async function createThread(
   options?: {
     notebookCollectionId?: string;
     notebookCollectionIds?: string[];
+    /** Projekt, in dem der Thread liegt (nur nach geprüfter Mitgliedschaft setzen). */
+    groupId?: string;
+    /** „Temporärer Chat": not listed, no memory, hard-deleted after 24 h. */
+    temporary?: boolean;
+    /** Default `ui`; an automatic run says `job` (admin statistics, #6357). */
+    createdVia?: CreationOrigin;
   }
 ): Promise<{
   id: string;
@@ -89,17 +103,20 @@ export async function createThread(
   const postgres = getPostgresInstance();
   const result = (await insertThreadWithSlugRetry((slugSuffix) =>
     postgres.query(
-      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, notebook_collection_id, notebook_collection_ids, slug_suffix)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, notebook_collection_id, notebook_collection_ids, slug_suffix, group_id, is_temporary, created_via)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10)
        RETURNING id, user_id, agent_id, title, thread_type, slug_suffix`,
       [
         userId,
         agentId,
-        title || null,
+        options?.temporary ? TEMPORARY_THREAD_TITLE : title || null,
         threadType || 'chat',
         options?.notebookCollectionId || null,
         options?.notebookCollectionIds ? JSON.stringify(options.notebookCollectionIds) : null,
         slugSuffix,
+        options?.groupId ?? null,
+        options?.temporary === true,
+        options?.createdVia ?? 'ui',
       ]
     )
   )) as {
@@ -111,6 +128,18 @@ export async function createThread(
     slug_suffix: string | null;
   }[];
   return result[0];
+}
+
+/**
+ * Is this thread a „Temporärer Chat"? Read per turn: the column, not the
+ * request body, decides whether a turn runs with memory.
+ */
+export async function isThreadTemporary(threadId: string): Promise<boolean> {
+  const row = (await getPostgresInstance().queryOne(
+    `SELECT is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
+    [threadId]
+  )) as { is_temporary: boolean } | null;
+  return row?.is_temporary === true;
 }
 
 /**
@@ -140,6 +169,29 @@ export async function ensureDocChatThread(
 }
 
 /**
+ * The sidebar chat of the Sites editor: one thread per person and site, so a
+ * conversation and its „Zurücknehmen“ belong to one person. The unique index
+ * `uq_chat_threads_site_user` makes it idempotent across tabs.
+ */
+export async function ensureSiteChatThread(
+  siteId: string,
+  userId: string
+): Promise<{ id: string }> {
+  const postgres = getPostgresInstance();
+  const result = (await insertThreadWithSlugRetry((slugSuffix) =>
+    postgres.query(
+      `INSERT INTO chat_threads (user_id, agent_id, title, thread_type, site_id, slug_suffix)
+       VALUES ($1, 'gruenerator-universal', 'Website-Chat', 'chat', $2, $3)
+       ON CONFLICT (site_id, user_id) WHERE site_id IS NOT NULL
+       DO UPDATE SET updated_at = CURRENT_TIMESTAMP
+       RETURNING id`,
+      [userId, siteId, slugSuffix]
+    )
+  )) as { id: string }[];
+  return result[0]!;
+}
+
+/**
  * Save a message to the thread.
  */
 export async function createMessage(
@@ -156,6 +208,7 @@ export async function createMessage(
      RETURNING id`,
     [threadId, role, toTextParam(content), toJsonbParam(metadata), userId || null]
   )) as { id: string }[];
+  void signalTeamChatTurn(threadId, 'message', userId || null);
   return result[0]!.id;
 }
 
@@ -178,6 +231,7 @@ export async function createPendingAssistantMessage(
      RETURNING id`,
     [threadId, userId || null]
   )) as { id: string }[];
+  void signalTeamChatTurn(threadId, 'started', userId || null);
   return result[0].id;
 }
 
@@ -212,6 +266,11 @@ export async function updatePendingAssistantText(messageId: string, text: string
  * hours, up to the approval TTL. A wall time across a pause means nothing, so
  * a row that already carries one loses it instead; the run-activity row then
  * shows only the step count.
+ *
+ * `confirmActions` werden beim erneuten Finalize gemergt statt ersetzt: die
+ * vor der Pause ausgestellten Karten stehen schon in der Zeile, die nach der
+ * Fortsetzung dazugekommenen im neuen Metadaten-Objekt — beides muss nach dem
+ * Resume-Finalize in der Zeile stehen (#6838). Alte zuerst, dann neue.
  */
 export async function finalizeAssistantMessage(
   messageId: string,
@@ -224,17 +283,31 @@ export async function finalizeAssistantMessage(
      SET content = $2,
          tool_results = CASE
            WHEN jsonb_typeof($3::jsonb) <> 'object' THEN $3::jsonb
-           WHEN jsonb_typeof(tool_results) = 'object' AND tool_results ? 'turnDurationMs'
-             THEN $3::jsonb - 'turnDurationMs'
-           ELSE $3::jsonb || jsonb_build_object(
-             'turnDurationMs', ROUND(EXTRACT(EPOCH FROM (now() - created_at)) * 1000)::bigint
-           )
+           ELSE (
+             CASE
+               WHEN jsonb_typeof(tool_results) = 'object' AND tool_results ? 'turnDurationMs'
+                 THEN $3::jsonb - 'turnDurationMs'
+               ELSE $3::jsonb || jsonb_build_object(
+                 'turnDurationMs', ROUND(EXTRACT(EPOCH FROM (now() - created_at)) * 1000)::bigint
+               )
+             END
+           ) || CASE
+             WHEN tool_results ? 'confirmActions' OR $3::jsonb ? 'confirmActions'
+               THEN jsonb_build_object(
+                 'confirmActions',
+                 COALESCE(tool_results->'confirmActions', '[]'::jsonb)
+                   || COALESCE($3::jsonb->'confirmActions', '[]'::jsonb)
+               )
+             ELSE '{}'::jsonb
+           END
          END,
          status = 'complete'
      WHERE id = $1
-     RETURNING id`,
+     RETURNING id, thread_id, user_id`,
     [messageId, toTextParam(content), toJsonbParam(metadata)]
-  )) as unknown[];
+  )) as { thread_id?: string; user_id?: string | null }[];
+  const row = result[0];
+  if (row?.thread_id) void signalTeamChatTurn(row.thread_id, 'message', row.user_id ?? null);
   return result.length === 1;
 }
 
@@ -255,7 +328,7 @@ export async function expirePendingApproval(threadId: string, userId: string): P
      WHERE thread_id = $1
        AND role = 'assistant'
        AND tool_results->'pendingApproval'->>'resolved' = 'false'
-       AND thread_id IN (SELECT id FROM chat_threads WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL)`,
+       AND thread_id IN (SELECT id FROM chat_threads ct WHERE ct.id = $1 AND ${ownsThreadSql('ct', '$2')} AND ct.deleted_at IS NULL)`,
     [threadId, userId]
   );
 }
@@ -286,8 +359,48 @@ export async function resolveToolGrant(
      WHERE m.thread_id = $1
        AND m.role = 'assistant'
        AND jsonb_typeof(m.tool_results->'toolGrants') = 'array'
-       AND m.thread_id IN (SELECT id FROM chat_threads WHERE id = $1 AND user_id = $2 AND deleted_at IS NULL)`,
+       AND m.thread_id IN (SELECT id FROM chat_threads ct WHERE ct.id = $1 AND ${ownsThreadSql('ct', '$2')} AND ct.deleted_at IS NULL)`,
     [threadId, userId, serverId, scope]
+  );
+}
+
+/**
+ * Schreibe die Entscheidung zu einer Bestätigungskarte in die persistierte
+ * Nachricht (#6838) — die Serverseite der Karte, damit der Reload den
+ * entschiedenen Stand zeigt statt der Knöpfe. Nur Karten im Status `open`
+ * wechseln: ein verspäteter Doppel-Klick auf eine schon entschiedene Karte
+ * (deren Redis-Eintrag längst gelöscht ist) darf einen bestätigten Stand
+ * nicht nachträglich zu "expired" umschreiben.
+ *
+ * Gescoped auf die eigene, lebende Thread-Zeile wie `resolveToolGrant`.
+ */
+export async function recordConfirmActionDecision(
+  threadId: string,
+  userId: string,
+  actionId: string,
+  decision: Pick<PersistedConfirmAction, 'status' | 'resultUrl'>
+): Promise<void> {
+  const postgres = getPostgresInstance();
+  await postgres.query(
+    `UPDATE chat_messages AS m
+     SET tool_results = jsonb_set(
+       m.tool_results,
+       '{confirmActions}',
+       (SELECT jsonb_agg(
+          CASE WHEN c->>'actionId' = $3 AND c->>'status' = 'open'
+               THEN c || jsonb_build_object('status', $4::text)
+                    || CASE WHEN $5::text IS NOT NULL
+                            THEN jsonb_build_object('resultUrl', $5::text)
+                            ELSE '{}'::jsonb END
+               ELSE c END)
+        FROM jsonb_array_elements(m.tool_results->'confirmActions') AS c)
+     )
+     WHERE m.thread_id = $1
+       AND m.role = 'assistant'
+       AND jsonb_typeof(m.tool_results->'confirmActions') = 'array'
+       AND m.tool_results->'confirmActions' @> jsonb_build_array(jsonb_build_object('actionId', $3::text))
+       AND m.thread_id IN (SELECT id FROM chat_threads ct WHERE ct.id = $1 AND ${ownsThreadSql('ct', '$2')} AND ct.deleted_at IS NULL)`,
+    [threadId, userId, actionId, decision.status, decision.resultUrl ?? null]
   );
 }
 
@@ -297,7 +410,7 @@ export async function resolveToolGrant(
  * Without this a deep-research turn that dies during synthesis loses all 20
  * citations: the handler returns before `persistAssistantResponse`, and
  * `discardPendingAssistantIfEmpty` then drops the still-empty placeholder. The
- * retry pays for the whole Linkup run again and `getRecentThreadSources` has
+ * retry pays for the whole search run again and `getRecentThreadSources` has
  * nothing to rehydrate.
  *
  * Deliberately finalized as a normal `complete` row carrying a short German
@@ -310,7 +423,7 @@ export async function persistSourcesOnFailure(
   noticeText: string,
   searchResults: SearchResult[],
   /** Query that produced them — the key {@link getKeptResearchForRetry} matches
-   *  on, so a retry of the SAME question can skip the Linkup run entirely. */
+   *  on, so a retry of the SAME question can skip the search run entirely. */
   researchQuery?: string
 ): Promise<boolean> {
   if (searchResults.length === 0) return false;
@@ -334,7 +447,7 @@ function normalizeResearchQuery(q: string): string {
  * The research a FAILED turn already paid for, if the newest assistant message
  * kept it and the user is asking the very same thing again.
  *
- * A deep-research run costs ~17s and a Linkup call; the retry after a generation
+ * A deep-research run costs ~17s and a paid search; the retry after a generation
  * failure re-ran the whole thing (observed live) although the sources were on
  * the thread 36 seconds earlier. Deliberately only the NEWEST assistant row:
  * once a normal answer follows, the retry window is over and a fresh question

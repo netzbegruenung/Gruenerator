@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import {
   type Flux3Bbox,
   type Flux3Layout,
+  sharepicSizeLabel,
   type SharepicFormat,
   type SharepicOwnPhoto,
   type SharepicTextSide,
@@ -17,8 +18,12 @@ import {
 import { IMAGE_MODEL_BY_ID } from '@gruenerator/shared/models';
 
 import { createLogger } from '../../utils/logger.js';
+import { currentRestrictImageCost } from '../ai/modelCostPolicy.js';
 import { serializeLayout } from '../flux/flux3Boxes.js';
-import { FluxImageService } from '../flux/index.js';
+// DB-freie Modellwahl (flux/referenceImages) — NICHT user/imageModelPreference:
+// das würde den ProfileService samt DB/Qdrant in reine Modellwahl-Module
+// (und deren Tests) ziehen (Review #6639 Runde 5).
+import { FluxImageService, deImageEditModel } from '../flux/index.js';
 import { getSharedMediaService } from '../sharedMediaService.js';
 import { getTreeBudget, treeBudgetSpentMessage, treeCostForImage } from '../trees/index.js';
 
@@ -26,8 +31,21 @@ import { loadOwnPhoto } from './photoAnalysis.js';
 
 const log = createLogger('sharepicCreator:scene');
 
-/** FLUX 3 at 1k: a feed post needs no more, and it costs one image. */
-const SCENE_MODEL = IMAGE_MODEL_BY_ID['flux-pro'];
+/**
+ * FLUX 3 at 1k: a feed post needs no more, and it costs one image.
+ *
+ * DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): im beschränkten
+ * Kontext malt der Szenen-Hintergrund mit FLUX.2 [klein] über Melious
+ * (`regolo-image`) statt mit dem teuren BFL-Modell — automatische
+ * Hintergrundgenerierung ist kein bewusster BFL-Wunsch.
+ */
+export function sceneModel(hasReference = false) {
+  if (!currentRestrictImageCost()) return IMAGE_MODEL_BY_ID['flux-pro'];
+  // DE-Kontext: referenzabhängig über die zentrale Wahl (deImageEditModel) —
+  // ohne Referenzbild FLUX.2 [klein] über Melious; MIT Referenz (Personenfoto)
+  // BFL Flux Klein, denn Melious lehnt Referenzbilder ab.
+  return IMAGE_MODEL_BY_ID[deImageEditModel(hasReference ? 1 : 0)];
+}
 
 export interface SceneRequest {
   /** English scene description, written by the draft model — never text or numbers. */
@@ -110,6 +128,7 @@ export function createScenePainter(userId: string): ScenePainter {
       if (!buffer) return { ok: false, hinweis: PERSON_FALLBACK };
       reference = { buffer, mimeType: mimeOf(buffer) };
     }
+    const SCENE_MODEL = sceneModel(reference != null);
     const cost = treeCostForImage(SCENE_MODEL.costMultiplier);
     const budget = getTreeBudget();
     const reservation = await budget.reserve(userId, cost);
@@ -134,7 +153,7 @@ export function createScenePainter(userId: string): ScenePainter {
         SCENE_MODEL.resolution
       );
       const prompt = serializeLayout(sceneLayout(motiv, textSeite));
-      const options = { aspect_ratio: format === 'post-portrait-tall' ? '3:4' : '4:5' } as const;
+      const options = { aspect_ratio: sharepicSizeLabel(format) };
       const { stored } = reference
         ? await flux.generateFromImages(prompt, [reference], { ...options, euOnly: true })
         : await flux.generateFromPrompt(prompt, options);

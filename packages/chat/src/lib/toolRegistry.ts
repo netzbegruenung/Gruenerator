@@ -78,6 +78,7 @@ export const UI_TOOL_NAMES = z.enum([
   'read_pdf_form',
   'fill_pdf_form',
   'reisekosten_abrechnung',
+  'reisekosten_abrechnungen',
   'cloud_files',
   'atlassian',
   'text_uebersetzen',
@@ -99,6 +100,9 @@ export const UI_TOOL_NAMES = z.enum([
   'create_explainable',
   'create_board',
   'umfragen',
+  'briefing_lesen',
+  'social_posts_lesen',
+  'friend_einstellungen',
   'abgeordnetenwatch',
   'summarize',
   'product_knowledge',
@@ -112,6 +116,7 @@ export const UI_TOOL_NAMES = z.enum([
   'vorlagen_vorschlagen',
   'check_sharepic',
   'tabelle_auswerten',
+  'browser_action',
   'rechnen',
   // Loader of toolScope.ts: opens the personal-content group for the rest of
   // the turn. Reports through the status line only (isSearchProgressTool).
@@ -122,6 +127,8 @@ export const UI_TOOL_NAMES = z.enum([
   'website_werkzeug_laden',
   // Lader der Parlamentsgruppe (parlament_lesen, bundestag_reden, …).
   'parlament_werkzeuge_laden',
+  // Sucht zurückgestellte Werkzeuge eines grossen Konnektors (mcpToolSearch.ts).
+  'mcp_werkzeuge_suchen',
   // `@antragsgruennrw` und der Lader seiner Gruppe.
   'antragsgruen',
   'antragsgruen_lesen',
@@ -137,6 +144,21 @@ export const UI_TOOL_NAMES = z.enum([
   'nuudel_umfrage_lesen',
   'nuudel_umfrage_bearbeiten',
   'nuudel_umfrage_loeschen',
+  // Sites (eigene Websites) und der Lader ihrer Gruppe.
+  'sites_werkzeuge_laden',
+  'sites_lesen',
+  'site_anlegen',
+  'site_skizze',
+  'site_bearbeiten',
+  'site_neu_aufbauen',
+  'site_veroeffentlichen',
+  'blog_lesen',
+  'blog_artikel_schreiben',
+  'blog_artikel_veroeffentlichen',
+  'blog_artikel_loeschen',
+  'chatbot_lesen',
+  'chatbot_einrichten',
+  'chatbot_entfernen',
 ]);
 export type UiToolName = z.infer<typeof UI_TOOL_NAMES>;
 
@@ -319,8 +341,9 @@ function parseReisekostenVM(args: unknown, result: unknown): ToolResultVM {
   if (gesamt == null || auszahlung == null) return parseGenericFallback(args, result);
   const fileName = getString(result, 'fileName');
   const offen = getArray(result, 'fehler')?.length ?? 0;
+  const gespeichert = getObject(result, 'abrechnung') ? ' Unter Reisekosten gespeichert.' : '';
   const suffix = fileName
-    ? ` PDF „${fileName}" erstellt.`
+    ? ` „${fileName}" erstellt.${gespeichert}`
     : offen > 0
       ? ` ${offen} Angabe(n) fehlen noch.`
       : '';
@@ -328,6 +351,23 @@ function parseReisekostenVM(args: unknown, result: unknown): ToolResultVM {
     kind: 'text-note',
     text: `Gesamt ${eur(gesamt)}, Auszahlung ${eur(auszahlung)}.${suffix}`,
   };
+}
+
+// reisekosten_abrechnungen: how many were found, or which one was read.
+function parseReisekostenLesenVM(args: unknown, result: unknown): ToolResultVM {
+  const error = getString(result, 'error');
+  if (error) return { kind: 'text-note', text: error };
+  const anzahl = getNumber(result, 'anzahl');
+  if (anzahl != null) {
+    return {
+      kind: 'text-note',
+      text: anzahl === 1 ? '1 gespeicherte Abrechnung.' : `${anzahl} gespeicherte Abrechnungen.`,
+    };
+  }
+  const anlass = getString(getObject(result, 'reise'), 'anlass');
+  return anlass
+    ? { kind: 'text-note', text: `Abrechnung „${anlass}" gelesen.` }
+    : parseGenericFallback(args, result);
 }
 
 // text_uebersetzen: the card IS the translation — the model repeats it in
@@ -354,20 +394,15 @@ function parseTextNoteVM(args: unknown, result: unknown): ToolResultVM {
   return { kind: 'text-note', text };
 }
 
-// memory: the card is the only place the person sees what was kept, changed
-// or dropped — so it shows the text, never the model-facing `hinweis`.
+// memory draws no card in the chat (SEARCH_PROGRESS_TOOLS in toolStatusLine.ts);
+// the entry exists so a label resolves and the drift guard stays total. The
+// note names the action only, never the saved text or the model-facing `hinweis`.
 function parseMemoryVM(args: unknown, result: unknown): ToolResultVM {
   const error = getString(result, 'error');
   if (error) return { kind: 'text-note', text: error };
-  const text = getString(result, 'text');
-  if (!text) return parseGenericFallback(args, result);
-  if (getBoolean(result, 'gespeichert')) {
-    const already = getString(result, 'hinweis') != null;
-    return { kind: 'text-note', text: `${already ? 'Bereits gemerkt' : 'Gemerkt'}: ${text}` };
-  }
-  if (getBoolean(result, 'aktualisiert'))
-    return { kind: 'text-note', text: `Aktualisiert: ${text}` };
-  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: `Vergessen: ${text}` };
+  if (getBoolean(result, 'gespeichert')) return { kind: 'text-note', text: 'Gemerkt' };
+  if (getBoolean(result, 'aktualisiert')) return { kind: 'text-note', text: 'Aktualisiert' };
+  if (getBoolean(result, 'vergessen')) return { kind: 'text-note', text: 'Vergessen' };
   return parseGenericFallback(args, result);
 }
 
@@ -1253,6 +1288,14 @@ function parseBundestagRedenCard(args: unknown, result: unknown): ToolResultVM {
   return { kind: 'key-value', entries, citations, markdown: null, imageUrl: null };
 }
 
+/** Only the note: what the page said is for the model, not for the card. */
+function parseComputerUseVM(_args: unknown, result: unknown) {
+  return {
+    kind: 'text-note' as const,
+    text: getString(result, 'note') ?? '',
+  };
+}
+
 function entry(name: UiToolName, kind: ToolViewKind, parse: ToolRegistryEntry['parse']) {
   return { meta: getToolMeta(name), kind, parse };
 }
@@ -1352,12 +1395,14 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   // card only reports what happened.
   fill_pdf_form: entry('fill_pdf_form', 'text-note', parsePdfFormFillVM),
   reisekosten_abrechnung: entry('reisekosten_abrechnung', 'text-note', parseReisekostenVM),
+  reisekosten_abrechnungen: entry('reisekosten_abrechnungen', 'text-note', parseReisekostenLesenVM),
   // The audio file itself renders in the compute card (fileAssets); the tool
   // card only reports what was made.
   vertonen: entry('vertonen', 'text-note', parseVertonenVM),
   // The gallery itself renders from `custom.vorlagenSuggestions`.
   vorlagen_vorschlagen: entry('vorlagen_vorschlagen', 'text-note', parseVorlagenVM),
   check_sharepic: entry('check_sharepic', 'text-note', parseCheckSharepicVM),
+  browser_action: entry('browser_action', 'text-note', parseComputerUseVM),
   // The numbers render in the compute card (`compute` SSE event); the step
   // card only carries the error or the raw output.
   tabelle_auswerten: entry('tabelle_auswerten', 'text-note', (_a, r) => ({
@@ -1391,6 +1436,9 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   read_artifact: entry('read_artifact', 'text-note', parseReadArtifactVM),
   search_threads: entry('search_threads', 'citations', parsePersonalDataVM),
   umfragen: entry('umfragen', 'text-note', parseTextNoteVM),
+  briefing_lesen: entry('briefing_lesen', 'citations', parsePersonalDataVM),
+  social_posts_lesen: entry('social_posts_lesen', 'citations', parsePersonalDataVM),
+  friend_einstellungen: entry('friend_einstellungen', 'text-note', parseTextNoteVM),
   product_knowledge: entry('product_knowledge', 'text-note', parseTextNoteVM),
   summarize: entry('summarize', 'text-note', parseTextNoteVM),
   // The four below report through the status line and draw no card at all
@@ -1421,6 +1469,10 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
   website_werkzeug_laden: entry('website_werkzeug_laden', 'text-note', () => ({
     kind: 'text-note',
     text: 'Website-Werkzeug freigeschaltet',
+  })),
+  mcp_werkzeuge_suchen: entry('mcp_werkzeuge_suchen', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Weitere Werkzeuge freigeschaltet',
   })),
   parlament_werkzeuge_laden: entry('parlament_werkzeuge_laden', 'text-note', () => ({
     kind: 'text-note',
@@ -1495,6 +1547,72 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
     text:
       getString(r, 'error') ??
       (getString(r, 'titel') ? `Umfrage „${getString(r, 'titel')}" gelöscht` : 'Umfrage gelöscht'),
+  })),
+  sites_werkzeuge_laden: entry('sites_werkzeuge_laden', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Sites-Werkzeuge freigeschaltet',
+  })),
+  sites_lesen: entry('sites_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'subdomain')
+        ? `Website „${getString(r, 'subdomain')}" gelesen`
+        : 'Websites gelesen'),
+  })),
+  site_anlegen: entry('site_anlegen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'editor_link')
+        ? `Website „${getString(r, 'titel') ?? ''}" angelegt: ${getString(r, 'editor_link')}`
+        : 'Website angelegt'),
+  })),
+  site_skizze: entry('site_skizze', 'text-note', () => ({
+    kind: 'text-note',
+    text: 'Skizze ergänzt',
+  })),
+  site_bearbeiten: entry('site_bearbeiten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Website geändert',
+  })),
+  site_neu_aufbauen: entry('site_neu_aufbauen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Startseite neu aufgebaut',
+  })),
+  site_veroeffentlichen: entry('site_veroeffentlichen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Website veröffentlicht',
+  })),
+  blog_lesen: entry('blog_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text:
+      getString(r, 'error') ??
+      (getString(r, 'titel') ? `Artikel „${getString(r, 'titel')}" gelesen` : 'Blog gelesen'),
+  })),
+  blog_artikel_schreiben: entry('blog_artikel_schreiben', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Artikel gespeichert',
+  })),
+  blog_artikel_veroeffentlichen: entry('blog_artikel_veroeffentlichen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Artikel veröffentlicht',
+  })),
+  blog_artikel_loeschen: entry('blog_artikel_loeschen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Artikel gelöscht',
+  })),
+  chatbot_lesen: entry('chatbot_lesen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? 'Chatbot gelesen',
+  })),
+  chatbot_einrichten: entry('chatbot_einrichten', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'note') ?? getString(r, 'error') ?? 'Chatbot gespeichert',
+  })),
+  chatbot_entfernen: entry('chatbot_entfernen', 'text-note', (_a, r) => ({
+    kind: 'text-note',
+    text: getString(r, 'error') ?? getString(r, 'note') ?? 'Chatbot entfernt',
   })),
 };
 

@@ -118,6 +118,17 @@ export class PostgresService {
       }
 
       try {
+        const { encryptWolkeShareLinks } =
+          await import('../../../services/migrations/encryptWolkeShareLinks.js');
+        await encryptWolkeShareLinks();
+      } catch (error) {
+        console.warn(
+          '[PostgresService] ⚠️ Wolke share link encryption skipped:',
+          (error as Error).message
+        );
+      }
+
+      try {
         const { backfillGroupSlugSuffixes } =
           await import('../../../services/migrations/backfillGroupSlugSuffixes.js');
         await backfillGroupSlugSuffixes();
@@ -174,6 +185,17 @@ export class PostgresService {
         await ensureSystemGroup();
       } catch (error) {
         console.warn('[PostgresService] ⚠️ System group setup skipped:', (error as Error).message);
+      }
+
+      try {
+        const { ensureLandesverbandProjects } =
+          await import('../../../services/groups/landesverbandProjects.js');
+        await ensureLandesverbandProjects();
+      } catch (error) {
+        console.warn(
+          '[PostgresService] ⚠️ Landesverband projects skipped:',
+          (error as Error).message
+        );
       }
 
       // Auto-sync schema columns (non-critical — log internally)
@@ -757,7 +779,7 @@ export class PostgresService {
       const stats = await this.query<DatabaseStats['tables'][number]>(`
         SELECT
           schemaname,
-          tablename,
+          relname AS tablename,
           n_tup_ins as inserts,
           n_tup_upd as updates,
           n_tup_del as deletes,

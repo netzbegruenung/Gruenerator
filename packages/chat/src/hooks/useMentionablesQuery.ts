@@ -17,6 +17,7 @@ import {
   type SharepicVorlage,
 } from '@gruenerator/contracts';
 import { ApiError } from '@gruenerator/shared/api';
+import { MENTION_RECIPES_KEY } from '@gruenerator/shared/grueneratoren';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo } from 'react';
 
@@ -90,13 +91,14 @@ function useSharedDocsListFetch(): MentionableFetch {
   );
 }
 
-export function useCustomAgentsQuery() {
+export function useCustomAgentsQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<CustomAgentMentionable[]>({
     queryKey: ['mention-custom-agents'],
     queryFn: () => syncCustomAgents(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
@@ -104,13 +106,14 @@ export function useCustomAgentsQuery() {
  * Grünerator-Agenten (`user_agents`): the user's own plus every agent shared
  * into one of their groups, the latter carrying their group of origin.
  */
-export function useUserAgentsQuery() {
+export function useUserAgentsQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<UserAgentMentionable[]>({
     queryKey: ['mention-user-agents'],
     queryFn: () => syncUserAgents(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
@@ -119,53 +122,68 @@ export function useUserAgentsQuery() {
  * Presets ride the existing system-skill mentions, so only custom forms surface
  * here. Anonymous users / no forms resolve to an empty list.
  */
-export function useTextformsQuery() {
+export function useTextformsQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<TextformMentionable[]>({
-    queryKey: ['mention-textforms'],
+    queryKey: MENTION_RECIPES_KEY,
     queryFn: () => syncTextforms(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
-export function useBoardsQuery() {
+export function useBoardsQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<BoardListItem[]>({
     queryKey: ['mention-boards'],
     queryFn: () => syncBoards(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
-export function useSheetsQuery() {
+export function useSheetsQuery(enabled = true) {
   const get = useSharedDocsListFetch();
   return useQuery<DocListItem[]>({
     queryKey: ['mention-sheets'],
     queryFn: () => syncSheets(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
-export function useDocsQuery() {
+export function useDocsQuery(enabled = true) {
   const get = useSharedDocsListFetch();
   return useQuery<DocListItem[]>({
     queryKey: ['mention-docs'],
     queryFn: () => syncDocs(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
-export function useUserNotebooksQuery() {
-  const get = useMentionableFetch();
+export function useUserNotebooksQuery(enabled = true) {
+  const fetchViaHost = useChatConfigStore((s) => s.fetchUserNotebooks);
+  const plainGet = useMentionableFetch();
+  // With a host-supplied list the endpoint is read through the host's cache; the
+  // sync layer keeps its 401 → empty handling and registry feed unchanged.
+  const get = useMemo<MentionableFetch>(
+    () =>
+      fetchViaHost
+        ? <T>() => fetchViaHost().then((collections) => ({ collections }) as T)
+        : plainGet,
+    [fetchViaHost, plainGet]
+  );
   return useQuery<UserNotebookListItem[]>({
     queryKey: ['mention-user-notebooks'],
-    queryFn: () => syncUserNotebooks(get),
+    queryFn: () => syncUserNotebooks(get, plainGet),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
@@ -182,13 +200,14 @@ export function useUserNotebooksQuery() {
  */
 export const MCP_SERVER_MENTIONS_QUERY_KEY = ['mention-mcp-servers'] as const;
 
-export function useMcpServersQuery() {
+export function useMcpServersQuery(enabled = true) {
   const get = useMentionableFetch();
   return useQuery<McpServerListItem[]>({
     queryKey: MCP_SERVER_MENTIONS_QUERY_KEY,
     queryFn: () => syncMcpServers(get),
     staleTime: STALE_TIME,
     retry: 1,
+    enabled,
   });
 }
 
@@ -459,13 +478,14 @@ export function useHiddenAgentIdentifiers(enabled = true): readonly string[] {
   return hiddenIdentifiers;
 }
 
-export function useHiddenSkillMentions(): readonly string[] {
+export function useHiddenSkillMentions(enabled = true): readonly string[] {
   const apiClient = useApiClient();
   const { data } = useQuery<{ hiddenMentions: string[] }>({
     queryKey: ['admin-hidden-skills'],
     queryFn: () => apiClient.get<{ hiddenMentions: string[] }>('/api/skills/visibility'),
     staleTime: 5 * 60_000,
     retry: 1,
+    enabled,
   });
   const hiddenMentions = data?.hiddenMentions ?? [];
   useEffect(() => {
@@ -478,19 +498,19 @@ export function useHiddenSkillMentions(): readonly string[] {
 /**
  * Convenience hook that triggers all dynamic-mentionable queries — call from
  * the chat composer so dynamic mentionables are warm by the time @-popovers
- * open.
+ * open. All of it is account data, so a public surface passes `false` (#6839).
  */
-export function useMentionablesQuery(): void {
-  useCustomAgentsQuery();
-  useUserAgentsQuery();
-  useTextformsQuery();
-  useBoardsQuery();
-  useDocsQuery();
-  useSheetsQuery();
-  useUserNotebooksQuery();
-  useMcpServersQuery();
-  useHiddenSkillMentions();
-  useHiddenAgentIdentifiers();
+export function useMentionablesQuery(enabled = true): void {
+  useCustomAgentsQuery(enabled);
+  useUserAgentsQuery(enabled);
+  useTextformsQuery(enabled);
+  useBoardsQuery(enabled);
+  useDocsQuery(enabled);
+  useSheetsQuery(enabled);
+  useUserNotebooksQuery(enabled);
+  useMcpServersQuery(enabled);
+  useHiddenSkillMentions(enabled);
+  useHiddenAgentIdentifiers(enabled);
 }
 
 /**

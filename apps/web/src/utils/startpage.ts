@@ -1,5 +1,7 @@
 import { type StartPage } from '@gruenerator/contracts';
 
+import { isDesktopApp } from './platform';
+
 /**
  * Chat und Arbeiten sind zwei Tabs derselben Seite. Jeder Tab hat einen Pfad,
  * damit Zurück, Neuladen und Lesezeichen ihn behalten; das nackte `/start` ist
@@ -8,6 +10,12 @@ import { type StartPage } from '@gruenerator/contracts';
  * ohne die Komponente samt Animationsbibliothek zu importieren.
  */
 export const START_PATH = '/start';
+
+/** Die Desktop-App öffnet auf dem Workplace, auch in jedem neuen Tab. */
+export const DESKTOP_HOME_PATH = '/workplace';
+
+/** Wohin `/` und ein Login ohne Ziel führen. */
+export const homePath = (): string => (isDesktopApp() ? DESKTOP_HOME_PATH : START_PATH);
 
 /** Öffnet `/start` auf einem bestimmten Tab, unabhängig von der Einstellung. */
 export const startTabLink = (tab: StartPage): string => `${START_PATH}/${tab}`;

@@ -1,5 +1,5 @@
 /**
- * Settings tab „Umfragen" — the polls the Grünerator created for the person on
+ * Section „Umfragen" in the settings area „Wolke & Grüne Tools" — the polls the Grünerator created for the person on
  * nuudel.digitalcourage.de, with the participation link to share and the admin
  * link to edit, export or delete the poll there.
  *
@@ -31,8 +31,8 @@ function PollRow({ poll }: { poll: NuudelPoll }) {
   const Icon = poll.kind === 'date' ? HiCalendar : HiViewList;
 
   return (
-    <li className="flex flex-col gap-sm py-3">
-      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-center gap-x-md gap-y-sm sm:grid-cols-[30px_minmax(0,1fr)_auto]">
+    <li className="@container flex flex-col gap-sm py-3">
+      <div className="grid grid-cols-[30px_minmax(0,1fr)] items-center gap-x-md gap-y-sm @xl:grid-cols-[30px_minmax(0,1fr)_auto]">
         <span
           aria-hidden
           className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg bg-primary-100 text-primary-700 dark:bg-primary-950 dark:text-primary-200"
@@ -45,7 +45,7 @@ function PollRow({ poll }: { poll: NuudelPoll }) {
           </div>
           <div className="mt-0.5 text-xs text-grey-500">{formatCreated(poll)}</div>
         </div>
-        <div className="col-start-2 flex flex-wrap items-center gap-xs sm:col-start-3">
+        <div className="col-start-2 flex flex-wrap items-center gap-xs @xl:col-start-3">
           <Button asChild variant="outline" size="sm">
             <a href={poll.pollUrl} target="_blank" rel="noopener noreferrer">
               <HiExternalLink size={12} aria-hidden />
@@ -119,10 +119,10 @@ export default function NuudelTab() {
     // Settings design: no tab title, the section heading carries the name.
     <div className="flex flex-col">
       <div className="flex flex-wrap items-baseline gap-x-sm gap-y-xs pb-1">
-        <h2 className="m-0 font-[Raleway] text-[15px] font-semibold text-foreground-heading">
+        <h2 className="m-0 font-[Raleway] text-xl font-semibold text-foreground-heading">
           Umfragen
         </h2>
-        <span className="self-center rounded-full bg-primary-100 px-2 py-0.5 text-[11px] font-semibold text-primary-700 dark:bg-primary-950 dark:text-primary-200">
+        <span className="self-center rounded-full bg-primary-100 px-2.5 py-0.5 text-[13px] text-primary-700 dark:bg-primary-950 dark:text-primary-200">
           Experimentell
         </span>
       </div>

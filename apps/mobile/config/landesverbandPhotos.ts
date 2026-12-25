@@ -10,6 +10,7 @@ import photoNordrheinWestfalen from '../assets/landesverbaende/nordrhein-westfal
 import photoOesterreich from '../assets/landesverbaende/oesterreich-v1-card-480.webp';
 import photoSaarland from '../assets/landesverbaende/saarland-v1-card-480.webp';
 import photoSachsenAnhalt from '../assets/landesverbaende/sachsen-anhalt-v1-card-480.webp';
+import photoSachsen from '../assets/landesverbaende/sachsen-v1-card-480.webp';
 import photoSchleswigHolstein from '../assets/landesverbaende/schleswig-holstein-v1-card-480.webp';
 import photoThueringen from '../assets/landesverbaende/thueringen-v1-card-480.webp';
 
@@ -31,6 +32,7 @@ const PHOTOS: Record<string, number> = {
   'oesterreich-v1': photoOesterreich,
   'saarland-v1': photoSaarland,
   'sachsen-anhalt-v1': photoSachsenAnhalt,
+  'sachsen-v1': photoSachsen,
   'schleswig-holstein-v1': photoSchleswigHolstein,
   'thueringen-v1': photoThueringen,
 };

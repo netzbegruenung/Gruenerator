@@ -9,7 +9,7 @@ import { Pcm16ToFloat32Stream, pcm16ToWav } from './pcmCodec.js';
 
 const log = createLogger('tts');
 
-const DEFAULT_MODEL = 'kugel-3';
+const DEFAULT_MODEL = 'kugel-3.5';
 const SAMPLE_RATE = 24000;
 /** PCM16 signed LE @ 24 kHz mono — what `pcm_24000` means on the wire. */
 const OUTPUT_FORMAT = 'pcm_24000';
@@ -361,7 +361,7 @@ class TTSService {
   }
 
   async listModels(): Promise<Model[]> {
-    return [{ id: DEFAULT_MODEL, name: 'Kugel 3' }];
+    return [{ id: DEFAULT_MODEL, name: 'Kugel 3.5' }];
   }
 }
 

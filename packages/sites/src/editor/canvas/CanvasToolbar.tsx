@@ -1,6 +1,11 @@
-import { SITE_BLOCKS_MAX, siteBlockSpec, type SiteBlockType } from '@gruenerator/contracts';
+import {
+  siteBlocksOf,
+  siteBlockSpec,
+  type SiteBlockType,
+  type SiteCardType,
+} from '@gruenerator/contracts';
 import { cn } from '@gruenerator/shared/utils';
-import { Button } from '@gruenerator/ui';
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '@gruenerator/ui';
 import { type ReactNode } from 'react';
 import {
   FiArrowDown,
@@ -11,18 +16,21 @@ import {
   FiEye,
   FiEyeOff,
   FiImage,
+  FiLayout,
   FiPlus,
   FiSliders,
   FiTrash2,
-  FiX,
 } from 'react-icons/fi';
 
-import { useDraft, useDraftActions, useDraftReader } from '../../draft/SiteDraftContext';
+import { useDraft, useDraftReader } from '../../draft/SiteDraftContext';
 import { useEditorStore, type EditorSelection } from '../../stores/editorStore';
 import { SITE_BLOCK_UI } from '../blockUi';
+import { HeroLookRadioItems } from '../hero/HeroLookItems';
 
 import { imageTarget } from './targets';
 import { type AnchorRect } from './useAnchorRect';
+import { useBlockCommands } from './useBlockCommands';
+import { CARDS, isListType, useCardCommands } from './useCardCommands';
 
 const TOOLBAR_HEIGHT = 44;
 /** Rough width of the widest toolbar, to keep it on the canvas. */
@@ -30,11 +38,6 @@ const TOOLBAR_WIDTH = 520;
 /** The element panel's width (400px) plus its margin. */
 const PANEL_SPACE = 432;
 const GAP = 8;
-
-type ListType = 'themes' | 'actions';
-const CARD_NOUN = { themes: 'Thema', actions: 'Aktion' } as const;
-const isListType = (type: SiteBlockType): type is ListType =>
-  type === 'themes' || type === 'actions';
 
 function ToolButton({
   label,
@@ -66,60 +69,32 @@ function ToolButton({
   );
 }
 
-function CardTools({ selection, type }: { selection: EditorSelection; type: ListType }) {
-  const { blockId, itemId } = selection;
-  const ids = useDraft((d) => {
-    const block = d.blocks.find((entry) => entry.id === blockId);
-    return block && 'items' in block ? block.items.map((item) => item.id) : [];
-  });
-  const actions = useDraftActions();
-  const select = useEditorStore((s) => s.select);
-  const noun = CARD_NOUN[type];
-  const index = itemId === null ? -1 : ids.indexOf(itemId);
-
-  const move = (to: number) => {
-    if (itemId === null) return;
-    actions.moveItem(blockId, itemId, to);
-    select({ blockId, itemId, path: null });
-  };
-  const remove = () => {
-    if (itemId === null) return;
-    actions.removeItem(blockId, itemId);
-    select({ blockId, itemId: null, path: null });
-  };
-  const add = () => {
-    const id = actions.addItem(blockId);
-    if (id) select({ blockId, itemId: id, path: null });
-  };
-
+function CardTools({ selection, type }: { selection: EditorSelection; type: SiteCardType }) {
+  const { noun, vertical, index, previous, next, remove, add } = useCardCommands(selection, type);
   return (
     <>
       {index !== -1 && (
         <>
           <ToolButton
-            label={`${noun} nach links`}
-            onClick={() => move(index - 1)}
-            disabled={index === 0}
+            label={`${noun} ${vertical ? 'nach oben' : 'nach links'}`}
+            onClick={previous.run}
+            disabled={previous.disabled}
           >
-            <FiArrowLeft aria-hidden="true" />
+            {vertical ? <FiArrowUp aria-hidden="true" /> : <FiArrowLeft aria-hidden="true" />}
           </ToolButton>
           <ToolButton
-            label={`${noun} nach rechts`}
-            onClick={() => move(index + 1)}
-            disabled={index >= ids.length - 1}
+            label={`${noun} ${vertical ? 'nach unten' : 'nach rechts'}`}
+            onClick={next.run}
+            disabled={next.disabled}
           >
-            <FiArrowRight aria-hidden="true" />
+            {vertical ? <FiArrowDown aria-hidden="true" /> : <FiArrowRight aria-hidden="true" />}
           </ToolButton>
-          <ToolButton label={`${noun} entfernen`} onClick={remove}>
+          <ToolButton label={`${noun} entfernen`} onClick={remove.run}>
             <FiTrash2 aria-hidden="true" />
           </ToolButton>
         </>
       )}
-      <ToolButton
-        label={`${noun} hinzufügen`}
-        onClick={add}
-        disabled={ids.length >= siteBlockSpec(type).itemMax}
-      >
+      <ToolButton label={`${noun} hinzufügen`} onClick={add.run} disabled={add.disabled}>
         <FiPlus aria-hidden="true" />
         <span className="hidden sm:inline">{noun}</span>
       </ToolButton>
@@ -128,6 +103,30 @@ function CardTools({ selection, type }: { selection: EditorSelection; type: List
 }
 
 /** Move, copy, hide and delete for any block but the profile, which is pinned on top. */
+/** The head's look (Porträt, Vollbild, Karte) as a menu off the toolbar. */
+function HeroLookTool({ blockId }: { blockId: string }) {
+  return (
+    <DropdownMenu modal={false}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          aria-label="Aussehen"
+          title="Aussehen"
+          className="h-8 gap-1.5 px-2"
+        >
+          <FiLayout aria-hidden="true" />
+          <span className="hidden sm:inline">Aussehen</span>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start" sideOffset={6} className="min-w-40">
+        <HeroLookRadioItems blockId={blockId} />
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
 function BlockTools({
   blockId,
   type,
@@ -137,54 +136,40 @@ function BlockTools({
   type: SiteBlockType;
   label: string;
 }) {
-  const actions = useDraftActions();
-  const select = useEditorStore((s) => s.select);
-  const index = useDraft((d) => d.blocks.findIndex((block) => block.id === blockId));
-  const count = useDraft((d) => d.blocks.length);
-  const sameType = useDraft((d) => d.blocks.filter((block) => block.type === type).length);
-  const hidden = useDraft((d) => d.blocks[index]?.hidden === true);
-  const { max } = siteBlockSpec(type);
-  const canCopy = count < SITE_BLOCKS_MAX && (max === null || sameType < max);
+  const commands = useBlockCommands(blockId, type);
+  const { hidden } = commands;
 
   return (
     <>
       <ToolButton
         label={`${label} nach oben`}
-        onClick={() => actions.moveBlock(blockId, index - 1)}
-        disabled={index <= 1}
+        onClick={commands.up.run}
+        disabled={commands.up.disabled}
       >
         <FiArrowUp aria-hidden="true" />
       </ToolButton>
       <ToolButton
         label={`${label} nach unten`}
-        onClick={() => actions.moveBlock(blockId, index + 1)}
-        disabled={index >= count - 1}
+        onClick={commands.down.run}
+        disabled={commands.down.disabled}
       >
         <FiArrowDown aria-hidden="true" />
       </ToolButton>
       <ToolButton
-        label={`${label} doppeln`}
-        onClick={() => {
-          const copy = actions.duplicateBlock(blockId);
-          if (copy) select({ blockId: copy, itemId: null, path: null });
-        }}
-        disabled={!canCopy}
+        label={`${label} duplizieren`}
+        onClick={commands.copy.run}
+        disabled={commands.copy.disabled}
       >
         <FiCopy aria-hidden="true" />
       </ToolButton>
       <ToolButton
         label={`${label} ${hidden ? 'einblenden' : 'ausblenden'}`}
-        onClick={() => actions.setBlockHidden(blockId, !hidden)}
+        onClick={commands.hide.run}
         pressed={hidden}
       >
         {hidden ? <FiEye aria-hidden="true" /> : <FiEyeOff aria-hidden="true" />}
       </ToolButton>
-      <ToolButton
-        label={`${label} löschen`}
-        onClick={() => {
-          if (actions.removeBlock(blockId)) select(null);
-        }}
-      >
+      <ToolButton label={`${label} löschen`} onClick={commands.remove.run}>
         <FiTrash2 aria-hidden="true" />
       </ToolButton>
     </>
@@ -208,13 +193,12 @@ export function CanvasToolbar({
 }) {
   const panel = useEditorStore((s) => s.elementPanel);
   const openElementPanel = useEditorStore((s) => s.openElementPanel);
-  const select = useEditorStore((s) => s.select);
   const readDraft = useDraftReader();
   const type = useDraft(
-    (d) => d.blocks.find((block) => block.id === selection.blockId)?.type ?? null
+    (d) => siteBlocksOf(d.pages).find((block) => block.id === selection.blockId)?.type ?? null
   );
   const itemIndex = useDraft((d) => {
-    const block = d.blocks.find((entry) => entry.id === selection.blockId);
+    const block = siteBlocksOf(d.pages).find((entry) => entry.id === selection.blockId);
     return block && 'items' in block && selection.itemId !== null
       ? block.items.findIndex((item) => item.id === selection.itemId)
       : -1;
@@ -223,7 +207,7 @@ export function CanvasToolbar({
   const image = imageTarget(selection, readDraft());
   const blockLabel = SITE_BLOCK_UI[type].label;
   const label =
-    isListType(type) && itemIndex !== -1 ? `${CARD_NOUN[type]} ${itemIndex + 1}` : blockLabel;
+    isListType(type) && itemIndex !== -1 ? `${CARDS[type].noun} ${itemIndex + 1}` : blockLabel;
 
   // Above the anchor where there is room, else just inside its top edge; never off the canvas.
   const top = Math.min(
@@ -246,14 +230,13 @@ export function CanvasToolbar({
       style={{ top, left }}
       className="absolute z-20 flex max-w-[calc(100%-1rem)] items-center gap-0.5 overflow-x-auto rounded-lg border border-grey-200 bg-background-pure p-1 shadow-[0_4px_16px_rgba(0,0,0,0.12)] dark:border-grey-700"
     >
-      <span className="px-2 text-sm font-semibold whitespace-nowrap text-foreground">{label}</span>
-      <span aria-hidden="true" className="mx-0.5 h-5 w-px bg-grey-200 dark:bg-grey-700" />
       {image && (
         <ToolButton label="Bild ändern" onClick={() => toggle('image')} pressed={panel === 'image'}>
           <FiImage aria-hidden="true" />
           <span className="hidden sm:inline">Bild</span>
         </ToolButton>
       )}
+      {type === 'hero' && <HeroLookTool blockId={selection.blockId} />}
       {isListType(type) && <CardTools selection={selection} type={type} />}
       <ToolButton
         label={`${blockLabel} bearbeiten`}
@@ -261,14 +244,10 @@ export function CanvasToolbar({
         pressed={panel === 'details'}
       >
         <FiSliders aria-hidden="true" />
-        <span className="hidden sm:inline">Bearbeiten</span>
       </ToolButton>
       {!siteBlockSpec(type).pinned && (
         <BlockTools blockId={selection.blockId} type={type} label={blockLabel} />
       )}
-      <ToolButton label="Auswahl aufheben" onClick={() => select(null)}>
-        <FiX aria-hidden="true" />
-      </ToolButton>
     </div>
   );
 }

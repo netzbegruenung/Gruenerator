@@ -115,6 +115,11 @@ RUN NGINX_VERSION=$(nginx -v 2>&1 | grep -oE '[0-9.]+$') && \
 # =============================================================================
 # Stage 3: Production nginx server
 # =============================================================================
+# Signed frontend packages for the installed desktop app (scripts/pack-desktop-ota.mjs).
+# The image build in CI replaces this empty stage with them through a build
+# context of the same name; any other build ships none, and apps find no update.
+FROM scratch AS desktop-ota
+
 FROM nginx:alpine AS production
 
 # OCI Image Labels
@@ -138,6 +143,38 @@ RUN sed -i '/^pid /a load_module /usr/lib/nginx/modules/ngx_http_brotli_filter_m
 # Remove default nginx config
 RUN rm -rf /usr/share/nginx/html/* /etc/nginx/conf.d/default.conf
 
+# Security headers, shared by the server block and every location that sets its
+# own add_header. nginx REPLACES (does not merge) inherited add_header
+# directives as soon as a location declares one, so each such location must
+# include this file again. Frame headers are driven by $xfo / $frame_ancestors,
+# defined in default.conf (empty $xfo value = header omitted).
+COPY <<'EOF' /etc/nginx/snippets/security-headers.conf
+add_header X-Content-Type-Options "nosniff" always;
+add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+add_header Permissions-Policy "camera=(self), microphone=(self), geolocation=()" always;
+add_header X-Robots-Tag $robots_tag always;
+EOF
+
+# Framing headers, split out because the Pyodide worker location sets its own
+# Content-Security-Policy and must not get a second one.
+COPY <<'EOF' /etc/nginx/snippets/frame-headers.conf
+add_header X-Frame-Options $xfo always;
+add_header Content-Security-Policy "frame-ancestors $frame_ancestors" always;
+EOF
+
+# CORS for the MCP sharepic widget. It runs in the sandbox iframe of an MCP
+# host (claude.ai, ChatGPT) and loads the renderer module, its fonts and the
+# canvas images from here; module scripts, @font-face and crossOrigin images
+# all need Access-Control-Allow-Origin. Only the two sandbox domains get it
+# ($mcp_app_origin is empty otherwise, and nginx omits the header). Mirrors
+# MCP_APP_SANDBOX_ORIGIN in apps/api/config/mcpAppCors.ts. The desktop app's two
+# webview origins get it as well: its build leaves /emoji/, /illustrations/ and
+# the Python wheels out and loads them from here (desktopPublicFilesPlugin.ts).
+COPY <<'EOF' /etc/nginx/snippets/mcp-app-cors.conf
+add_header Access-Control-Allow-Origin $mcp_app_origin always;
+add_header Vary Origin always;
+EOF
+
 # Copy custom nginx config for SPA
 COPY <<'EOF' /etc/nginx/conf.d/default.conf
 # Stock mime.types has no .mjs entry, so /pyodide/pyodide.asm.mjs went out as
@@ -150,11 +187,60 @@ types {
     application/javascript mjs;
 }
 
+# Framing policy. Default: same-origin only (the app embeds /videoeditor/app/
+# and its own previews, nothing else). Public read-only share pages stay
+# embeddable cross-origin because third parties may iframe them. $request_uri
+# is used, not $uri: try_files rewrites $uri to /index.html before headers are
+# added. An empty X-Frame-Options value makes nginx omit the header (there is
+# no way to allow arbitrary origins with it).
+map $request_uri $xfo {
+    default "SAMEORIGIN";
+    ~^/(e|share|podcast|boards/public)/ "";
+}
+map $request_uri $frame_ancestors {
+    default "'self'";
+    ~^/(e|share|podcast|boards/public)/ "*";
+}
+
+# See snippets/mcp-app-cors.conf.
+map $http_origin $mcp_app_origin {
+    default "";
+    "~^https://[a-z0-9-]+\.(claudemcpcontent\.com|web-sandbox\.oaiusercontent\.com)$" $http_origin;
+    "tauri://localhost" $http_origin;
+    "http://tauri.localhost" $http_origin;
+}
+
+# Path of the request without its query string, for the canonical link and
+# og:url that sub_filter writes into index.html. $uri cannot be used: try_files
+# has rewritten it to /index.html by then. The value lands inside an HTML
+# attribute, so anything outside this character set falls back to "/".
+map $request_uri $page_path {
+    default "/";
+    "~^(?<p>/[A-Za-z0-9/_.~%-]*)(\?|$)" $p;
+}
+
+# Link shares, the login pages and the office editor stay out of search
+# indexes: a share link that ends up on a public page must not put its content
+# into Google. robots.txt deliberately does NOT disallow these paths — a
+# crawler that may not fetch a page never sees this header, and preview
+# crawlers that honour robots.txt would lose the link preview. An empty value
+# makes nginx omit the header.
+map $request_uri $robots_tag {
+    default "";
+    "~^/(e|share|subtitler/share|boards/public|vorlagen/v|office|docs|login|register|render-host)(/|\?|$)" "noindex";
+}
+
 server {
     listen 80;
     server_name _;
     root /usr/share/nginx/html;
     index index.html;
+
+    # Do not leak the nginx version.
+    server_tokens off;
+
+    include /etc/nginx/snippets/security-headers.conf;
+    include /etc/nginx/snippets/frame-headers.conf;
 
     # Brotli compression. Negotiated via Accept-Encoding: br; browsers that
     # only send gzip still hit the gzip path below. The Vite build writes
@@ -198,6 +284,7 @@ server {
     location ~ ^/assets/pythonInterpreter\.worker-[A-Za-z0-9_-]+\.js$ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
         add_header Content-Security-Policy "default-src 'none'; script-src $host:*/pyodide/ 'wasm-unsafe-eval'; connect-src $host:*/pyodide/" always;
     }
 
@@ -206,6 +293,9 @@ server {
     location /assets/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
     }
 
     # Robot avatars — stable filenames (1.webp..13.webp) served from /public,
@@ -215,6 +305,8 @@ server {
     location /images/profileimages/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
     }
 
     # Canvas-editor illustration assets (SVGs + PNG thumbnails) served from
@@ -225,6 +317,9 @@ server {
     location /illustrations/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
     }
 
     # Vendored Noto emoji (packages/canvas-editor/scripts/vendorNotoEmoji.ts):
@@ -235,18 +330,92 @@ server {
     location /emoji/ {
         expires 1y;
         add_header Cache-Control "public, immutable";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
+    }
+
+    # Python runtime and wheels. Not immutable: a rebuilt wheel keeps its name,
+    # and the desktop app checks each one against the sha256 it carries. A real
+    # 404 instead of the app shell for wheels only an older app still asks for.
+    location /pyodide/ {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
+        try_files $uri =404;
+    }
+
+    # Where the MCP sharepic widget finds the current build's renderer module
+    # (written by the mcp-widget-manifest plugin in vite.config.ts). Not
+    # immutable: its content changes with every deploy.
+    location = /mcp/sharepic-widget.json {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/mcp-app-cors.conf;
+    }
+
+    # Frontend packages of the desktop app. A real 404 instead of the app shell:
+    # that is how an app learns that there is nothing for it.
+    location /desktop-ota/ {
+        add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        try_files $uri =404;
+    }
+
+    # The link-preview image. Messengers fetch it for every shared link; the
+    # generic no-cache rule below would make each of those a revalidation.
+    location = /og-image.png {
+        expires 7d;
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
+    }
+
+    # Domain proof for the OpenAI plugin directory (ChatGPT/Codex). The plugin
+    # "Grünerator" verifies mcp.gruenerator.eu with the parent origin as
+    # challenge base URL, because nginx on the mcp host sends every path to the
+    # MCP router. The token is public by design; a new plugin brings a new one.
+    location = /.well-known/openai-apps-challenge {
+        default_type text/plain;
+        include /etc/nginx/snippets/security-headers.conf;
+        return 200 "Q8yK19k9s2lP_ljVsbfr0TKG9cG1GxB0xf_FQmdZZak";
+    }
+
+    # Universal Links (iOS) and App Links (Android): which paths the Grünerator
+    # app opens instead of the browser. Only paths the app has a screen for
+    # (`apps/mobile/app/+native-intent.tsx` maps them); every other link stays
+    # on the web. The app claims gruenerator.eu only (`associatedDomains` and
+    # `intentFilters` in apps/mobile/app.json), so other instances serving the
+    # same file change nothing. The Android fingerprint is Play's app signing
+    # key, not the upload key.
+    location = /.well-known/apple-app-site-association {
+        default_type application/json;
+        add_header Cache-Control "public, max-age=3600";
+        include /etc/nginx/snippets/security-headers.conf;
+        return 200 '{"applinks":{"details":[{"appIDs":["P74W7SGX8R.de.gruenerator.app"],"components":[{"/":"/join-group/*"},{"/":"/projekte"},{"/":"/marktplatz"}]}]}}';
+    }
+
+    location = /.well-known/assetlinks.json {
+        default_type application/json;
+        add_header Cache-Control "public, max-age=3600";
+        include /etc/nginx/snippets/security-headers.conf;
+        return 200 '[{"relation":["delegate_permission/common.handle_all_urls"],"target":{"namespace":"android_app","package_name":"de.gruenerator.app","sha256_cert_fingerprints":["BC:4A:68:87:69:03:B4:51:9B:6A:DE:28:54:22:1E:C6:D8:EB:E8:C0:E5:84:12:38:84:A5:86:6F:89:B5:AB:4A"]}}]';
     }
 
     # Everything else (index.html, config.js, manifest.json, SW)
     # no-cache = store but revalidate via ETag → efficient 304 responses
     location / {
         add_header Cache-Control "no-cache";
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
         try_files $uri /index.html;
 
         # index.html is the link-preview fallback for every route without its
-        # own crawler rewrite, and the same file ships to every instance. Open
-        # Graph needs absolute URLs, so the host-neutral tags become absolute
-        # for the host being shared (#5629). $host is passed through by the
+        # own preview, and the same file ships to every instance and answers
+        # every route. Open Graph needs absolute URLs, so the host-neutral tags
+        # become absolute for the host and path being shared (#5629), and the
+        # canonical link points at the page itself instead of at the start
+        # page. $host is passed through by the
         # root nginx (the worker CSP above relies on it too); https is fixed
         # because every instance terminates TLS in front of this server.
         # sub_filter only touches text/html, and it drops the ETag, so keep
@@ -255,8 +424,10 @@ server {
         sub_filter_once off;
         sub_filter_last_modified on;
         sub_filter 'content="/og-image.png"' 'content="https://$host/og-image.png"';
-        sub_filter 'property="og:url" content="/"' 'property="og:url" content="https://$host/"';
-        sub_filter 'property="twitter:url" content="/"' 'property="twitter:url" content="https://$host/"';
+        sub_filter 'property="og:url" content="/"' 'property="og:url" content="https://$host$page_path"';
+        sub_filter 'name="twitter:url" content="/"' 'name="twitter:url" content="https://$host$page_path"';
+        sub_filter 'rel="canonical" href="/"' 'rel="canonical" href="https://$host$page_path"';
+        sub_filter '"url": "/"' '"url": "https://$host/"';
     }
 
     # Health check
@@ -264,15 +435,28 @@ server {
         access_log off;
         return 200 "healthy\n";
         add_header Content-Type text/plain;
+        include /etc/nginx/snippets/security-headers.conf;
+        include /etc/nginx/snippets/frame-headers.conf;
     }
 }
 EOF
 
 # Copy built frontend
 COPY --from=builder /app/apps/web/build /usr/share/nginx/html
+COPY --from=desktop-ota / /usr/share/nginx/html/desktop-ota/
 
 # Verify build output
 RUN ls -la /usr/share/nginx/html/
+
+# The sub_filter rules above match the BUILT index.html as plain text. Vite
+# rewrites that file (it resolves asset URLs and strips attributes), so a rule
+# that no longer matches would silently bring back relative preview URLs and a
+# canonical link of "/". Fail the image build instead.
+RUN for needle in 'content="/og-image.png"' 'property="og:url" content="/"' \
+        'name="twitter:url" content="/"' 'rel="canonical" href="/"' '"url": "/"'; do \
+        grep -qF "$needle" /usr/share/nginx/html/index.html \
+            || { echo "index.html lost the sub_filter target: $needle"; exit 1; }; \
+    done
 
 EXPOSE 80
 

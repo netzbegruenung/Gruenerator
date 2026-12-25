@@ -13,7 +13,10 @@
 import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
+import { siteChatbotResponseSchema, siteChatbotSettingsSchema } from '../schemas/siteChatbot.js';
+import { setSiteDomainBodySchema, siteDomainResponseSchema } from '../schemas/siteDomains.js';
 import { siteGenerateBodySchema } from '../schemas/siteGeneration.js';
+import { siteUndoBodySchema } from '../schemas/siteOps.js';
 import {
   mySiteResponseSchema,
   siteByHandleResponseSchema,
@@ -22,10 +25,16 @@ import {
   createSiteBodySchema,
   updateUserSiteBodySchema,
   publishSiteBodySchema,
+  renameSiteBodySchema,
   checkSubdomainResponseSchema,
   deleteSiteResponseSchema,
   sitesErrorSchema,
   sitePublishErrorSchema,
+  siteMembersResponseSchema,
+  setSiteMemberBodySchema,
+  siteMemberErrorSchema,
+  siteGroupsResponseSchema,
+  setSiteGroupBodySchema,
 } from '../schemas/sites.js';
 
 const c = initContract();
@@ -170,6 +179,52 @@ export const sitesContract = c.router({
   },
 
   /**
+   * POST /api/sites/:id/rename
+   * Renames a site: the title goes into the draft (409 when someone changed the page fields
+   * meanwhile) and the listed row follows. The public site changes on the next publish.
+   */
+  renameSite: {
+    method: 'POST',
+    path: '/api/sites/:id/rename',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: renameSiteBodySchema,
+    responses: {
+      200: siteResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Rename a site',
+  },
+
+  /**
+   * POST /api/sites/:id/duplicate
+   * Copies a site as a new draft under `<address>-kopie` in the same project (admin). 409 when
+   * the account or project is at its limit.
+   */
+  duplicateSite: {
+    method: 'POST',
+    path: '/api/sites/:id/duplicate',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: siteResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Duplicate a site',
+  },
+
+  /**
    * POST /api/sites/:id/draft
    * Seeds the collaborative draft of a site from its row, if there is none yet.
    */
@@ -220,5 +275,268 @@ export const sitesContract = c.router({
       500: sitesErrorSchema,
     },
     summary: 'Delete a site',
+  },
+
+  /** GET /api/sites/:id/members — everyone with access and how they got it (admin). */
+  listSiteMembers: {
+    method: 'GET',
+    path: '/api/sites/:id/members',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteMembersResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'List the people with access to a site',
+  },
+
+  /** PUT /api/sites/:id/members/:userId — set a role (admin). 409 last admin, 422 not eligible. */
+  setSiteMemberRole: {
+    method: 'PUT',
+    path: '/api/sites/:id/members/:userId',
+    pathParams: z.object({ id: z.string().guid(), userId: z.string().guid() }),
+    body: setSiteMemberBodySchema,
+    responses: {
+      200: z.object({ success: z.boolean() }),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: siteMemberErrorSchema,
+      422: siteMemberErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Set the role of a site member',
+  },
+
+  /** DELETE /api/sites/:id/members/:userId — admin, or anyone leaving the site themselves. */
+  removeSiteMember: {
+    method: 'DELETE',
+    path: '/api/sites/:id/members/:userId',
+    pathParams: z.object({ id: z.string().guid(), userId: z.string().guid() }),
+    body: c.noBody(),
+    responses: {
+      204: c.noBody(),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: siteMemberErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Remove a member from a site',
+  },
+
+  /** GET /api/sites/:id/groups — projects a personal site is shared into (admin). */
+  listSiteGroups: {
+    method: 'GET',
+    path: '/api/sites/:id/groups',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteGroupsResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: siteMemberErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'List the projects a site is shared into',
+  },
+
+  /** PUT /api/sites/:id/groups/:groupId — share into a project or change `write` (admin). */
+  setSiteGroup: {
+    method: 'PUT',
+    path: '/api/sites/:id/groups/:groupId',
+    pathParams: z.object({ id: z.string().guid(), groupId: z.string().guid() }),
+    body: setSiteGroupBodySchema,
+    responses: {
+      200: z.object({ success: z.boolean() }),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: siteMemberErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Share a site with a project',
+  },
+
+  /** DELETE /api/sites/:id/groups/:groupId — take the site out of a project (admin). */
+  removeSiteGroup: {
+    method: 'DELETE',
+    path: '/api/sites/:id/groups/:groupId',
+    pathParams: z.object({ id: z.string().guid(), groupId: z.string().guid() }),
+    body: c.noBody(),
+    responses: {
+      204: c.noBody(),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: siteMemberErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Stop sharing a site with a project',
+  },
+  /** GET /api/sites/:id/domain — the site's own domain and the DNS records it needs (admin). */
+  getSiteDomain: {
+    method: 'GET',
+    path: '/api/sites/:id/domain',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteDomainResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get the own domain of a site',
+  },
+
+  /**
+   * PUT /api/sites/:id/domain — connect a domain (or replace the connected one) and check its DNS
+   * right away. 400 invalid or own domain, 409 connected to another site, 503 feature off.
+   */
+  setSiteDomain: {
+    method: 'PUT',
+    path: '/api/sites/:id/domain',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: setSiteDomainBodySchema,
+    responses: {
+      200: siteDomainResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      409: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Connect an own domain to a site',
+  },
+
+  /** POST /api/sites/:id/domain/check — check the DNS records now (admin). */
+  checkSiteDomain: {
+    method: 'POST',
+    path: '/api/sites/:id/domain/check',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: siteDomainResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Check the DNS of the own domain of a site',
+  },
+
+  /** DELETE /api/sites/:id/domain — disconnect the domain (admin). */
+  removeSiteDomain: {
+    method: 'DELETE',
+    path: '/api/sites/:id/domain',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: c.noBody(),
+    responses: {
+      204: c.noBody(),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Disconnect the own domain of a site',
+  },
+
+  /** GET /api/sites/:id/chatbot — the site's Chatbot, its problem and the last seven days (admin). */
+  getSiteChatbot: {
+    method: 'GET',
+    path: '/api/sites/:id/chatbot',
+    pathParams: z.object({ id: z.string().guid() }),
+    responses: {
+      200: siteChatbotResponseSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get the Chatbot of a site',
+  },
+
+  /**
+   * PUT /api/sites/:id/chatbot — create or replace the Chatbot. The caller becomes the person
+   * whose notebooks it reads and who pays; 400 when a notebook is not the caller's own.
+   */
+  setSiteChatbot: {
+    method: 'PUT',
+    path: '/api/sites/:id/chatbot',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: siteChatbotSettingsSchema,
+    responses: {
+      200: siteChatbotResponseSchema,
+      400: sitesErrorSchema,
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Set up the Chatbot of a site',
+  },
+
+  /** DELETE /api/sites/:id/chatbot — remove the Chatbot and its counts (admin). */
+  removeSiteChatbot: {
+    method: 'DELETE',
+    path: '/api/sites/:id/chatbot',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: c.noBody(),
+    responses: {
+      204: c.noBody(),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Remove the Chatbot of a site',
+  },
+
+  /**
+   * POST /api/sites/:id/ai-undo
+   * Takes back one AI step (every ops call written under `undoKey`). Changes
+   * others made since stay. 410 once the step is gone (taken back already or
+   * older than a day).
+   */
+  undoAiEdit: {
+    method: 'POST',
+    path: '/api/sites/:id/ai-undo',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: siteUndoBodySchema,
+    responses: {
+      200: z.object({ ok: z.literal(true) }),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      410: sitesErrorSchema,
+      503: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Take back one AI step on the draft of a site',
+  },
+
+  /**
+   * POST /api/sites/:id/chat-thread
+   * The chat thread of the editor sidebar: one per person and site, created on
+   * first use (editor role).
+   */
+  getSiteChatThread: {
+    method: 'POST',
+    path: '/api/sites/:id/chat-thread',
+    pathParams: z.object({ id: z.string().guid() }),
+    body: z.object({}),
+    responses: {
+      200: z.object({ threadId: z.string().uuid() }),
+      401: sitesErrorSchema,
+      403: sitesErrorSchema,
+      404: sitesErrorSchema,
+      500: sitesErrorSchema,
+    },
+    summary: 'Get or create the sidebar chat thread of a site',
   },
 });

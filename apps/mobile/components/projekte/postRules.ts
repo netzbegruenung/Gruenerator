@@ -1,6 +1,11 @@
 import { type MenuAction } from '@expo/ui/community/menu';
-import { GROUP_POST_FILE_LIMIT, GROUP_POST_FILE_MAX_BYTES } from '@gruenerator/contracts';
-import { canShareIntoGroup, type NativeUploadFile } from '@gruenerator/shared/groups';
+import {
+  type GroupSharePolicy,
+  GROUP_POST_FILE_LIMIT,
+  GROUP_POST_FILE_MAX_BYTES,
+  GROUP_SHARE_NOTE_MAX,
+} from '@gruenerator/contracts';
+import { canPostInGroup, type NativeUploadFile } from '@gruenerator/shared/groups';
 
 export type PostMenuId = 'edit-post' | 'delete-post';
 
@@ -14,14 +19,21 @@ export interface DraftFile {
   isImage: boolean;
 }
 
-/** Beiträge schreibt man in Team-Projekten; ins System-Projekt nur Instanz-Admins (wie im Web). */
+/**
+ * Beiträge schreibt, wer teilen darf (ins System-Projekt nur Instanz-Admins, bei
+ * „Nur Admins“ nur Projekt-Admins), solange der Austausch an und das Projekt nicht
+ * archiviert ist — wie im Web, der Server prüft es noch einmal.
+ */
 export function canWritePost(
-  group: { group_type?: string | null; is_system?: boolean | null },
+  group: {
+    is_system?: boolean | null;
+    archived_at?: string | null;
+    share_policy?: GroupSharePolicy | null;
+    austausch_enabled?: boolean | null;
+  },
   isAdmin: boolean
 ): boolean {
-  return (
-    group.group_type !== 'personal' && canShareIntoGroup({ is_system: group.is_system, isAdmin })
-  );
+  return canPostInGroup({ ...group, isAdmin });
 }
 
 /** Ändern darf nur, wer geschrieben hat. */
@@ -94,4 +106,12 @@ export function canSubmitPost(
   busy: boolean
 ): boolean {
   return !busy && !tooLong && (text.trim().length > 0 || fileCount > 0);
+}
+
+/**
+ * Mit angehängten eigenen Inhalten wird der Text ihre Notiz (wie im Web,
+ * `GroupComposer`) — und die ist kürzer als ein Beitrag.
+ */
+export function noteTooLong(text: string, pickedCount: number): boolean {
+  return pickedCount > 0 && text.trim().length > GROUP_SHARE_NOTE_MAX;
 }

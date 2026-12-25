@@ -6,6 +6,8 @@
  * `video_projects`. Permission joins stay raw SQL, like `canvasRepository`.
  */
 
+import { gzipSync } from 'node:zlib';
+
 import { type VideoAspectRatio, type VideoProject } from '@gruenerator/contracts';
 import {
   buildVideoProjectSlug,
@@ -13,6 +15,8 @@ import {
   generateSlugSuffix,
 } from '@gruenerator/shared/utils';
 import { type InferSelectModel } from 'drizzle-orm';
+import { type PoolClient } from 'pg';
+import * as Y from 'yjs';
 
 import { type collaborative_documents } from '../../database/schema/collaborative.js';
 import { type VideoProjectSidecarRow } from '../../database/schema/videoProjects.js';
@@ -29,6 +33,8 @@ import {
   updateCollaborativeDocument,
   type QueryRunner,
 } from '../docs/CollaborativeDocumentService.js';
+import { loadLiveYjsDoc } from '../docs/liveYjsDoc.js';
+import { type TxQuery } from '../groups/createInGroup.js';
 
 export const VIDEO_SUBTYPE = 'video';
 
@@ -131,6 +137,8 @@ export async function listVideoProjects(userId: string): Promise<VideoProject[]>
        AND (
          EXISTS (SELECT 1 FROM yjs_document_updates u WHERE u.document_id = cd.id)
          OR EXISTS (SELECT 1 FROM yjs_document_snapshots s WHERE s.document_id = cd.id)
+         -- A duplicate nobody has opened yet holds its state as the seed.
+         OR EXISTS (SELECT 1 FROM collaborative_documents_init i WHERE i.document_id = cd.id)
        )
      ORDER BY cd.updated_at DESC`,
     [VIDEO_SUBTYPE, userId, userId]
@@ -181,13 +189,19 @@ export interface CreateVideoProjectInput {
   source_ref?: string | null | undefined;
 }
 
+/**
+ * `query` lets a caller run the insert on an open transaction (create in a
+ * project: document and share are written together, see `createInGroup`).
+ */
 export async function createVideoProject(
   userId: string,
-  input: CreateVideoProjectInput
+  input: CreateVideoProjectInput,
+  query?: TxQuery
 ): Promise<{ project: VideoProject; created: boolean }> {
   const sourceRef = input.source_ref ?? null;
 
-  if (sourceRef) {
+  // A project created for a group is always new: the dedupe is for hand-offs.
+  if (sourceRef && !query) {
     const existing = (await db.query(
       `SELECT ${SELECT_COLUMNS}
        FROM collaborative_documents cd
@@ -209,8 +223,7 @@ export async function createVideoProject(
 
   const suffix = generateSlugSuffix();
   // One statement: a failing sidecar insert rolls back the document row too.
-  const docRows = (await db.query(
-    `WITH doc AS (
+  const insertSql = `WITH doc AS (
        INSERT INTO collaborative_documents
          (title, content, created_by, last_edited_by, document_subtype, is_public)
        VALUES ($1, '', $2, $2, $3, false)
@@ -220,15 +233,64 @@ export async function createVideoProject(
        INSERT INTO video_projects (document_id, slug_suffix, aspect_ratio, source_ref)
        SELECT id, $4, $5, $6 FROM doc
      )
-     SELECT * FROM doc`,
-    [title, userId, VIDEO_SUBTYPE, suffix, aspectRatio, sourceRef]
-  )) as Array<Omit<JoinedRow, 'slug_suffix' | 'aspect_ratio'>>;
+     SELECT * FROM doc`;
+  const insertParams = [title, userId, VIDEO_SUBTYPE, suffix, aspectRatio, sourceRef];
+  const docRows = (
+    query ? await query(insertSql, insertParams) : await db.query(insertSql, insertParams)
+  ) as Array<Omit<JoinedRow, 'slug_suffix' | 'aspect_ratio'>>;
   const doc = docRows[0];
 
   return {
     project: toVideoProject({ ...doc, slug_suffix: suffix, aspect_ratio: aspectRatio }, true),
     created: true,
   };
+}
+
+// ── Duplicate ──────────────────────────────────────────────────────────────
+
+/**
+ * Copies a project the person may read („Duplizieren“ in the Studio). The
+ * copy is theirs, private, and carries the editor state as it is right now
+ * (the open room if there is one): written as the seed in
+ * `collaborative_documents_init`, which Hocuspocus loads on the first open.
+ * `null` when the project is unknown or not readable.
+ */
+export async function duplicateVideoProject(
+  ref: string,
+  userId: string
+): Promise<VideoProject | null> {
+  const source = await resolveVideoProject(ref, userId);
+  if (!source) return null;
+
+  const live = await loadLiveYjsDoc(source.id);
+  const seed = live ? gzipSync(Y.encodeStateAsUpdate(live)) : null;
+
+  const title = `Kopie: ${source.title}`;
+  const suffix = generateSlugSuffix();
+  const doc = await db.transaction(async (client: PoolClient) => {
+    const inserted = await client.query<Omit<JoinedRow, 'slug_suffix' | 'aspect_ratio'>>(
+      `INSERT INTO collaborative_documents
+         (title, content, created_by, last_edited_by, document_subtype, is_public)
+       VALUES ($1, '', $2, $2, $3, false)
+       RETURNING id, title, created_by, created_at, updated_at, permissions, is_public, share_mode,
+                 share_permission`,
+      [title, userId, VIDEO_SUBTYPE]
+    );
+    const row = inserted.rows[0];
+    await client.query(
+      `INSERT INTO video_projects (document_id, slug_suffix, aspect_ratio) VALUES ($1, $2, $3)`,
+      [row.id, suffix, source.aspect_ratio]
+    );
+    if (seed) {
+      await client.query(
+        `INSERT INTO collaborative_documents_init (document_id, init_data) VALUES ($1, $2)`,
+        [row.id, seed]
+      );
+    }
+    return row;
+  });
+
+  return toVideoProject({ ...doc, slug_suffix: suffix, aspect_ratio: source.aspect_ratio }, true);
 }
 
 // ── Update / delete ────────────────────────────────────────────────────────

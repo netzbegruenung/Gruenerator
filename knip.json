@@ -10,6 +10,7 @@
         "src/index.tsx",
         "src/config/routes.ts",
         "src/services/*.worker.ts",
+        "src/mcp-widget/sharepicWidget.ts",
         "vite.config.ts",
         "vitest.config.ts",
         "vitest.setup.ts",
@@ -18,7 +19,7 @@
         "playwright.config.ts",
         "playwright.smoke.config.ts",
         "tests/**/*.spec.ts",
-        "tests/e2e/harness/*.tsx"
+        "tests/e2e/harness/*.{ts,tsx}"
       ],
       "project": ["src/**/*.{ts,tsx}", "tests/**/*.{ts,tsx}"],
       "ignoreDependencies": ["vite-bundle-analyzer"]
@@ -35,7 +36,13 @@
       "ignore": ["dist/**"]
     },
     "apps/mobile": {
-      "entry": ["app/**/*.{ts,tsx}", "plugins/**/*.js", "config/with*.ts", "metro.config.js"],
+      "entry": [
+        "app/**/*.{ts,tsx}",
+        "plugins/**/*.js",
+        "config/with*.ts",
+        "metro.config.js",
+        "test/stubs/*.ts"
+      ],
       "project": ["**/*.{ts,tsx}"],
       "ignore": [".expo/**", "android/**", "ios/**"]
     },
@@ -79,7 +86,13 @@
       "project": ["*.js"]
     },
     "documentation": {
-      "entry": ["docusaurus.config.ts", "sidebars.ts", "src/theme/**/*.tsx"],
+      "entry": [
+        "docusaurus.config.ts",
+        "sidebars.ts",
+        "src/theme/**/*.tsx",
+        "src/components/ChatCapabilities/{index.tsx,examples.ts}",
+        "src/components/SignalMessage/index.tsx"
+      ],
       "project": ["src/**/*.{ts,tsx}"]
     }
   },

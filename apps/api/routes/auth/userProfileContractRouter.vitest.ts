@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const accountRows = vi.hoisted(() => ({ value: [] as { accountId: string }[] }));
 const keycloakDeleteUser = vi.hoisted(() => vi.fn(async (_id: string) => true));
 const deleteProfile = vi.hoisted(() => vi.fn(async () => ({ success: true })));
+const updateProfile = vi.hoisted(() => vi.fn(async () => ({ id: 'user-1' })));
+const forgetStartSuggestions = vi.hoisted(() => vi.fn(async (_userId: string) => {}));
 
 vi.mock('../../config/betterAuth.js', () => ({
   auth: { api: { signOut: vi.fn(), getSession: vi.fn() } },
@@ -16,7 +18,13 @@ vi.mock('../../services/document-services/DocumentSearchService/index.js', () =>
   getQdrantDocumentService: () => ({ deleteUserDocuments: vi.fn() }),
 }));
 vi.mock('../../services/user/ProfileService.js', () => ({
-  getProfileService: () => ({ deleteProfile }),
+  getProfileService: () => ({
+    deleteProfile,
+    updateProfile,
+    getProfileById: vi.fn(async () => ({ id: 'user-1', user_defaults: {} })),
+    createProfile: vi.fn(async (p: unknown) => p),
+    getUserDefaults: vi.fn(() => ({})),
+  }),
 }));
 vi.mock('../../services/localization/localeCache.js', () => ({ setUserLocale: vi.fn() }));
 vi.mock('../../services/roles/instanceRoleAssignment.js', () => ({
@@ -31,6 +39,7 @@ vi.mock('../../utils/keycloak/index.js', () => ({
     deleteUser = keycloakDeleteUser;
   },
 }));
+vi.mock('../../services/startSuggestions/cache.js', () => ({ forgetStartSuggestions }));
 vi.mock('../../utils/logger.js', () => ({
   createLogger: () => ({ error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() }),
 }));
@@ -81,5 +90,49 @@ describe('deleteAccount Keycloak cleanup', () => {
     await deleteAccount('');
 
     expect(keycloakDeleteUser.mock.calls).toEqual([[ACCOUNT_SUBJECT]]);
+  });
+});
+
+type UpdateProfile = (args: unknown) => Promise<{ status: number }>;
+
+function updateProfileWith(body: Record<string, unknown>): Promise<{ status: number }> {
+  return (userProfileContractRouter.updateProfile as unknown as UpdateProfile)({
+    req: { user: { id: 'user-1' }, headers: {}, query: {} },
+    res: { append: vi.fn(), setHeader: vi.fn(), getHeader: vi.fn() },
+    body,
+  });
+}
+
+describe('getUserDefaults — modelCostRestricted (F0-Feld)', () => {
+  type GetUserDefaults = (args: unknown) => Promise<{
+    status: number;
+    body: { modelCostRestricted?: boolean };
+  }>;
+
+  it('liefert modelCostRestricted immer false (F0-Feld, die Regel gibt es nicht mehr)', async () => {
+    const { modelCostPolicyFor, runWithModelCostPolicy } =
+      await import('../../services/ai/modelCostPolicy.js');
+    const handler = userProfileContractRouter.getUserDefaults as unknown as GetUserDefaults;
+    const args = { req: { user: { id: 'user-1' }, headers: {}, query: {} }, body: {} };
+
+    const de = await runWithModelCostPolicy(
+      modelCostPolicyFor({ instanceId: 'production', country: 'DE', userId: 'user-1' }),
+      () => handler(args)
+    );
+    expect(de.status).toBe(200);
+    expect(de.body.modelCostRestricted).toBe(false);
+    expect((await handler(args)).body.modelCostRestricted).toBe(false);
+  });
+});
+
+describe('updateProfile consent withdrawal', () => {
+  it('drops the cached start suggestions when AI consent is withdrawn', async () => {
+    expect((await updateProfileWith({ ai_consent: false })).status).toBe(200);
+    expect(forgetStartSuggestions).toHaveBeenCalledWith('user-1');
+  });
+
+  it('keeps them when consent is given', async () => {
+    await updateProfileWith({ ai_consent: true });
+    expect(forgetStartSuggestions).not.toHaveBeenCalled();
   });
 });

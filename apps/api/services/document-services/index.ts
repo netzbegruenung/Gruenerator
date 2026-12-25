@@ -26,9 +26,6 @@ export {
   getPostgresDocumentService,
 } from './PostgresDocumentService/index.js';
 
-// DocumentQnAService - Question-answering capabilities
-export { DocumentQnAService } from './DocumentQnAService/index.js';
-
 // Embedding input enrichment
 export { buildEmbeddingText, buildEmbeddingTextsForChunks } from './embeddingText.js';
 
@@ -43,11 +40,11 @@ export type { EmbeddingProvenancePayload } from './embeddingProvenance.js';
 // Zeichen-Offsets im Quelldokument für das Qdrant-Payload
 export { offsetPayload } from './offsetPayload.js';
 export type { ChunkOffsetPayload } from './offsetPayload.js';
+export { pagePayload } from './pagePayload.js';
 
 // TextChunker - Text segmentation utilities
 export {
   smartChunkDocument,
-  smartChunkDocumentAsync,
   hierarchicalChunkDocument,
   estimateTokens,
 } from './TextChunker/index.js';
@@ -59,9 +56,8 @@ export {
 export type {
   DocumentSearchOptions,
   DocumentSearchParams,
-  HybridSearchResult,
   VectorStoreResult,
-  DeleteResult as SearchDeleteResult, // Renamed to avoid conflict with PostgresDocumentService
+  DeleteResult as SearchDeleteResult,
   ChunkWithMetadata,
   VectorMetadata,
 } from './DocumentSearchService/types.js';
@@ -83,12 +79,8 @@ export type {
   DocumentUpdateData,
   UserTextDocument,
   DocumentStats,
-  BulkDeleteResult,
-  DeleteResult as PostgresDeleteResult, // Renamed to avoid conflict with DocumentSearchService
+  DeleteResult as PostgresDeleteResult,
 } from './PostgresDocumentService/types.js';
-
-// DocumentQnAService types
-export type * from './DocumentQnAService/types.js';
 
 // TextChunker types (ChunkingOptions also defined here but we use ProcessingService's version)
 export type {

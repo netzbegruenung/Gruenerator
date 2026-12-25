@@ -395,8 +395,24 @@ describe('resolveReaderSource', () => {
       ownerUserId: 'owner-1',
       title: 'Antrag Radweg',
       sourceUrl: 'https://kv.de/radweg',
+      original: null,
     });
     expect(helper.isDocumentInCollection).not.toHaveBeenCalled();
+  });
+
+  it('names the kept original with its filename and mimetype', async () => {
+    const { deps } = makeDeps({
+      rows: [docRow({ file_path: 'owner-1/d1.pdf', metadata: { mimetype: 'application/pdf' } })],
+    });
+    const out = await resolveReaderSource(
+      { documentId: 'd1', notebookId: 'n1', userId: 'member-1' },
+      deps
+    );
+    expect(out?.original).toEqual({
+      path: 'owner-1/d1.pdf',
+      filename: 'radweg.pdf',
+      mimetype: 'application/pdf',
+    });
   });
 
   it('lets a notebook reader in when the document is linked into it', async () => {
@@ -407,6 +423,19 @@ describe('resolveReaderSource', () => {
     );
     expect(out?.ownerUserId).toBe('owner-1');
     expect(out?.sourceUrl).toBeNull();
+  });
+
+  it('lets a member of a project the document is shared into read it without a notebook', async () => {
+    const { deps, helper } = makeDeps({ rows: [docRow({ project_shared: true })] });
+    const out = await resolveReaderSource(
+      { documentId: 'd1', notebookId: null, userId: 'member-1' },
+      deps
+    );
+    expect(out?.ownerUserId).toBe('owner-1');
+    expect(helper.isDocumentInCollection).not.toHaveBeenCalled();
+    const [sql, params] = (deps.db.query as ReturnType<typeof vi.fn>).mock.calls[0];
+    expect(sql).toContain('group_content_shares');
+    expect(params).toEqual(['d1', 'member-1']);
   });
 
   it('refuses a foreign document without a notebook', async () => {
@@ -494,6 +523,48 @@ describe('readSourceText', () => {
       [0, 4],
       [6, 10],
     ]);
+  });
+});
+
+describe('readSourceText — chunk overlap (#6144)', () => {
+  const a = 'Der Radweg kommt 2027 an die B 12. Die Stadt zahlt die Hälfte der Kosten.';
+  const b = 'Die Stadt zahlt die Hälfte der Kosten. Baustart ist im April, sagt der Kreis.';
+
+  it('keeps the overlap the chunker repeats only once', async () => {
+    const { deps } = makeDeps({
+      markdown: '',
+      chunks: [chunk({ index: 0, text: a }), chunk({ index: 1, text: b })],
+    });
+    const out = await readSourceText({ sourceId: 'd1', ownerUserId: 'o' }, deps);
+    expect(out.text).toBe(
+      'Der Radweg kommt 2027 an die B 12. Die Stadt zahlt die Hälfte der Kosten. Baustart ist im April, sagt der Kreis.'
+    );
+    expect(out.text.match(/Hälfte/g)).toHaveLength(1);
+    const second = out.chunkMap[1]!;
+    expect(out.text.slice(second.charStart, second.charEnd)).toBe(b);
+  });
+
+  it('keeps a repeat longer than the chunker overlap twice', async () => {
+    const block = 'Ein Absatz, der im Text wirklich zweimal steht. '.repeat(12).trim();
+    expect(block.length).toBeGreaterThan(400);
+    const { deps } = makeDeps({
+      markdown: '',
+      chunks: [chunk({ index: 0, text: block }), chunk({ index: 1, text: block })],
+    });
+    const out = await readSourceText({ sourceId: 'd1', ownerUserId: 'o' }, deps);
+    expect(out.text.length).toBeGreaterThan(block.length * 2 - 400);
+  });
+
+  it('separates chunks whose shared start is shorter than the minimum', async () => {
+    const { deps } = makeDeps({
+      markdown: '',
+      chunks: [
+        chunk({ index: 0, text: 'Kapitel eins endet.' }),
+        chunk({ index: 1, text: 'endet. Neu' }),
+      ],
+    });
+    const out = await readSourceText({ sourceId: 'd1', ownerUserId: 'o' }, deps);
+    expect(out.text).toBe('Kapitel eins endet.\n\nendet. Neu');
   });
 });
 

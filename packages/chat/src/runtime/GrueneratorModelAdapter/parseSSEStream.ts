@@ -3,16 +3,14 @@ import {
   editorOperationsEventSchema,
   isCanvasTemplateType,
   chatStreamEventSchemas,
-  notebookAnswerModeReasonSchema,
-  notebookResolvedAnswerModeSchema,
   type BrowserSessionMeta,
   type BrowserSessionStart,
   type BrowserSessionUpdate,
   type ChatErrorEventPayload,
-  type NotebookAnswerModeReason,
-  type NotebookResolvedAnswerMode,
   type SocialPostPayload,
   type BahnPayload,
+  type McpElicitation,
+  type McpElicitationResolved,
   type SharepicChatReview,
   type SharepicUpdatedEvent,
   type SharepicVorlagenSuggestions,
@@ -22,11 +20,11 @@ import {
 import { subtypeToArtifactKind } from '@gruenerator/shared/docs';
 
 import { coerceSharepicVariants } from '../../hooks/useChatGraphStream';
-import { PRAEZISION_PROGRESS_MESSAGE } from '../../lib/notebookAnswerMode';
+import { type ElicitationCard } from '../../lib/mcpElicitation';
 import { notifyError, notifyWarning } from '../../lib/notify';
 import { pickStageLabels } from '../../lib/progressLabels';
 import { parseSSELine } from '../../lib/sseParser';
-import { TOOL_APPROVAL_OPTIONS } from '../../lib/toolApproval';
+import { approvedRunCardId, TOOL_APPROVAL_OPTIONS } from '../../lib/toolApproval';
 import { dropDuplicateToolCalls } from '../../lib/toolCallParts';
 import { toolGrantPartFields, type McpToolGrant } from '../../lib/toolGrant';
 import {
@@ -43,9 +41,9 @@ import {
 } from '../../stores/artifactLiveStore';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { useAgentStore } from '../../stores/chatStore';
-import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
+import { applySharepicUpdate, useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useSocialPostLiveStore } from '../../stores/socialPostLiveStore';
-import { reviewFreshSharepics } from '../sharepicReview';
+import { reviewFreshSharepics, saveFreshSharepic } from '../sharepicReview';
 import { ChatStreamError } from '../streamErrorMessage';
 
 import {
@@ -57,13 +55,6 @@ import {
   type ToolStepStartData,
 } from './toolStepCards';
 
-import type {
-  GrueneratorAdapterCallbacks,
-  GrueneratorMessageMetadata,
-  ToolCallPart,
-  SourcePart,
-  StreamOutcome,
-} from './types';
 import type {
   ProgressStage,
   SearchIntent,
@@ -81,6 +72,13 @@ import type {
   SharepicVariant,
 } from '../../hooks/useChatGraphStream';
 import type { ConfirmActionData, DocumentCreatedData } from '../../types/messageMetadata';
+import type {
+  GrueneratorAdapterCallbacks,
+  GrueneratorMessageMetadata,
+  ToolCallPart,
+  SourcePart,
+  StreamOutcome,
+} from './types';
 import type { ChatModelRunResult } from '@assistant-ui/react';
 
 /**
@@ -153,6 +151,9 @@ async function* parseStream(
   // message, so a card rebuilt here would sit next to its original and crash
   // the message with "Duplicate key toolCallId-…". Events for these ids never
   // become a card.
+  // `approvedCallIds`: the known ids whose card is an approval the person just
+  // granted. The resume runs exactly these calls, so their steps DO become a
+  // card — under `approvedRunCardId`, next to the approval (#6561).
   // `effectsFrom`: the response replays a resumable turn from its first byte.
   // The message is rebuilt in full, but the effects of the first
   // `effectsFrom` events — the thread-created callback, toasts, editor ops,
@@ -161,6 +162,7 @@ async function* parseStream(
   carryOver?: {
     toolCalls?: ToolCallPart[];
     knownToolCallIds?: ReadonlySet<string>;
+    approvedCallIds?: ReadonlySet<string>;
     effectsFrom?: number;
   }
 ): AsyncGenerator<ChatModelRunResult, void> {
@@ -274,8 +276,15 @@ async function* parseStream(
   let receivedCitations: Citation[] = [];
   let receivedImage: GeneratedImage | null = null;
   let receivedSharepicData: SharepicData | null = null;
+  // See `ChatProgress.sharepicPending`.
+  let sharepicPending = false;
+  /** The stage a turn falls back to between steps: drawing while a sharepic is owed. */
+  const restingStage = (): ProgressStage => (sharepicPending ? 'generating_image' : 'generating');
   // Sharepics of this live stream, reviewed in the browser once `done` names the thread.
-  const sharepicsToReview: Array<{ variants: SharepicVariant[]; review: SharepicChatReview }> = [];
+  const sharepicsToReview: Array<{
+    variants: SharepicVariant[];
+    review: SharepicChatReview | null;
+  }> = [];
   let receivedSocialPostData: SocialPostPayload | null = null;
   let receivedChartData: ChartData | null = null;
   let receivedArtifactData: CodeArtifact | null = null;
@@ -286,18 +295,19 @@ async function* parseStream(
   // Notebook turns end on `completion`, never on `done`, so their trace id
   // arrives outside the metadata envelope the chat paths use.
   let receivedTraceId: string | null = null;
-  let receivedConfirmAction: ConfirmActionData | null = null;
+  // Every card of the answer, one per actionId. A single slot let each card
+  // overwrite the previous one (live 10.12.2026: 13 proposed, 1 confirmable).
+  const receivedConfirmActions: ConfirmActionData[] = [];
+  const elicitationsById = new Map<string, ElicitationCard>();
   let receivedCreatedDocument: DocumentCreatedData | null = null;
   // The session as this message carries it (persisted shape). Kept apart from
   // the store: the panel only opens where it can dock, the message always gets it.
   let receivedBrowserSession: BrowserSessionMeta | null = null;
   let evidenceWeakAccum: string | null = null;
-  // Notebook answers only (`answer_mode`): which mode this turn runs in.
-  let receivedAnswerMode: NotebookResolvedAnswerMode | null = null;
-  let receivedAnswerModeReason: NotebookAnswerModeReason | null = null;
   let activeToolCall: ToolCallPart | null = null;
   const allToolCalls: ToolCallPart[] = [...(carryOver?.toolCalls ?? [])];
   const knownToolCallIds = carryOver?.knownToolCallIds ?? new Set<string>();
+  const approvedCallIds = carryOver?.approvedCallIds ?? new Set<string>();
   // Agentic tool-loop steps, keyed by stepId. The loop can run several tools in
   // ONE model step (parallel tool calls), so their start/result events
   // interleave — a single `activeToolCall` would drop all but the last. Each
@@ -358,6 +368,11 @@ async function* parseStream(
   // — seed them up front so they precede any streamed prose (cards-first, as before).
   for (const tc of allToolCalls) orderPushCard(tc);
 
+  // Row id of this answer when the turn stored one of its own (`message_saved`).
+  let savedMessageId: string | null = null;
+  // Set once the turn is over: only a finished answer names its stored row.
+  let persistedMessageId: string | null = null;
+
   function buildResult(): ChatModelRunResult {
     const content: Array<
       | { type: 'text'; text: string }
@@ -408,7 +423,11 @@ async function* parseStream(
     }
 
     const custom: GrueneratorMessageMetadata = {
-      progress: { ...currentProgress, steps: [...progressSteps] },
+      progress: {
+        ...currentProgress,
+        steps: [...progressSteps],
+        ...(sharepicPending && { sharepicPending }),
+      },
     };
     if (receivedSearchResults.length > 0) custom.searchResults = receivedSearchResults;
     if (receivedSearchImages.length > 0) custom.searchImages = receivedSearchImages;
@@ -431,15 +450,14 @@ async function* parseStream(
       };
     if (receivedFollowUpSuggestions.length > 0)
       custom.followUpSuggestions = receivedFollowUpSuggestions;
-    if (receivedConfirmAction) custom.confirmAction = receivedConfirmAction;
+    if (receivedConfirmActions.length > 0) custom.confirmActions = [...receivedConfirmActions];
+    if (elicitationsById.size > 0) custom.elicitations = [...elicitationsById.values()];
     if (receivedCreatedDocument) custom.createdDocument = receivedCreatedDocument;
     if (receivedBrowserSession) custom.browserSession = receivedBrowserSession;
     if (evidenceWeakAccum) custom.evidenceWeak = evidenceWeakAccum;
     if (turnDurationMs != null) custom.turnDurationMs = turnDurationMs;
-    if (receivedAnswerMode) {
-      custom.answerMode = receivedAnswerMode;
-      if (receivedAnswerModeReason) custom.answerModeReason = receivedAnswerModeReason;
-    }
+    if (outcome.streamId) custom.streamId = outcome.streamId;
+    if (persistedMessageId) custom.persistedMessageId = persistedMessageId;
     if (agentInfo?.agentId) {
       custom.agentId = agentInfo.agentId;
       if (agentInfo.agentMention) custom.agentMention = agentInfo.agentMention;
@@ -541,6 +559,10 @@ async function* parseStream(
         }
 
         switch (event) {
+          case 'message_saved': {
+            savedMessageId = (data as { messageId: string }).messageId;
+            break;
+          }
           case 'stream_started': {
             outcome.streamId = (data as { streamId: string }).streamId;
             break;
@@ -573,7 +595,10 @@ async function* parseStream(
             else if (ARTIFACT_STAGE_INTENTS.has(intent)) stage = 'generating_artifact';
             else if (intent === 'image' || intent === 'sharepic' || intent === 'social_post')
               stage = 'generating_image';
-            else if (intent === 'summary') stage = 'summarizing';
+            if (intent === 'sharepic' || intent === 'social_post') {
+              useChatConfigStore.getState().preloadSharepicRenderer?.();
+            } else if (intent === 'summary') stage = 'summarizing';
+            sharepicPending = intent === 'sharepic';
             transitionStep(stage);
             currentProgress = { stage, message, intent, reasoning };
 
@@ -938,8 +963,8 @@ async function* parseStream(
               if (validated) {
                 receivedSharepicData = { variants: validated };
                 useSharepicLiveStore.getState().followRevision(validated);
-                if (payload.review && !muted()) {
-                  sharepicsToReview.push({ variants: validated, review: payload.review });
+                if (!muted()) {
+                  sharepicsToReview.push({ variants: validated, review: payload.review ?? null });
                 }
               } else if (isCanvasTemplateType(payload.canvasType) && payload.initialProps) {
                 const legacyId =
@@ -957,6 +982,7 @@ async function* parseStream(
                 };
               }
             }
+            sharepicPending = false;
             transitionStep(payload.error ? 'error' : 'generating');
             currentProgress = {
               ...currentProgress,
@@ -1003,7 +1029,12 @@ async function* parseStream(
 
           case 'sharepic_minted': {
             const { variantId, canvasId } = data as { variantId: string; canvasId: string };
-            useSharepicLiveStore.getState().upsertEntry(variantId, { canvasId });
+            // A fresh canvas has no thumbnail yet: the next head render (first
+            // slide of a deck) uploads one, so the card in „Zuletzt" and the
+            // Mediathek shows the picture instead of a placeholder.
+            useSharepicLiveStore
+              .getState()
+              .upsertEntry(variantId, { canvasId, thumbnailDirty: true });
             break;
           }
 
@@ -1011,21 +1042,15 @@ async function* parseStream(
             // Validated by the contract gate above — canvasType is guaranteed
             // canonical, so junk template types can never enter the live store.
             const payload = data as SharepicUpdatedEvent;
-            useSharepicLiveStore.getState().upsertEntry(payload.variantId, {
-              canvasId: payload.canvasId,
-              canvasType: payload.canvasType,
-              version: payload.version,
-              state: payload.state ?? null,
-              ...(payload.pages ? { pages: payload.pages } : {}),
-              summary: payload.summary,
-              thumbnailDirty: true,
-            });
+            sharepicPending = false;
+            applySharepicUpdate(payload);
             break;
           }
 
           case 'sharepic_edit_error': {
             const { error } = data as { variantId?: string; error: string };
             console.warn('[GrueneratorModelAdapter] sharepic_edit_error:', error);
+            sharepicPending = false;
             toastError('Sharepic konnte nicht bearbeitet werden', error);
             break;
           }
@@ -1037,6 +1062,7 @@ async function* parseStream(
             breakReasoningBlock();
             const stepData = data as ToolStepStartData;
             const { stepId, toolName } = stepData;
+            if (toolName === 'sharepic') useChatConfigStore.getState().preloadSharepicRenderer?.();
             // Associate narration with this card: prefer the server-stamped value
             // (also survives reload); else drain the client buffer (old server).
             const cardNarration =
@@ -1044,12 +1070,16 @@ async function* parseStream(
               (pendingNarration.length > 0 ? pendingNarration.join(' ') : undefined);
             pendingNarration = [];
             const title = toolStepTitle(stepData);
+            const approvedRun = approvedCallIds.has(stepId);
             const alreadyKnown =
-              knownToolCallIds.has(stepId) ||
+              (knownToolCallIds.has(stepId) && !approvedRun) ||
               toolStepsById.has(stepId) ||
               allToolCalls.some((tc) => tc.toolCallId === stepId);
             if (!alreadyKnown) {
-              const toolCall = buildToolStepCard(stepData, title, cardNarration);
+              const built = buildToolStepCard(stepData, title, cardNarration);
+              const toolCall = approvedRun
+                ? { ...built, toolCallId: approvedRunCardId(stepId) }
+                : built;
               // Push immediately so a parallel sibling's start doesn't orphan this
               // card; the result updates it in place. orderPushCard breaks the
               // current text run so a preceding text_delta stays a separate segment.
@@ -1061,9 +1091,13 @@ async function* parseStream(
             // A generation tool gets its own stage — see ARTIFACT_TOOL_NAMES. The
             // step is also transitioned so the tracker stops showing the previous
             // stage as still running while a 90s generation goes on beneath it.
+            // A second call after the picture is a no-op on the server.
+            if (toolName === 'sharepic' && !receivedSharepicData) sharepicPending = true;
             const toolStage: ProgressStage = ARTIFACT_TOOL_NAMES.has(toolName)
               ? 'generating_artifact'
-              : 'searching';
+              : toolName === 'sharepic'
+                ? restingStage()
+                : 'searching';
             if (toolStage !== currentProgress.stage) transitionStep(toolStage);
             currentProgress = { stage: toolStage, message: title, pendingNarration: [] };
             yield buildResult();
@@ -1074,6 +1108,8 @@ async function* parseStream(
             const resultData = data as ToolStepResultData;
             const { stepId } = resultData;
             const pending = toolStepsById.get(stepId);
+            // A call that failed before drafting sends no `sharepic_complete`.
+            if (pending?.toolName === 'sharepic') sharepicPending = false;
             if (pending) {
               // Stamp the rich per-tool result so the tool-ui card renders
               // mid-stream from the real tool output (see applyToolStepResult).
@@ -1101,8 +1137,8 @@ async function* parseStream(
             if (stepStillOpen) {
               currentProgress = { ...currentProgress, message };
             } else {
-              transitionStep('generating');
-              currentProgress = { stage: 'generating', message };
+              transitionStep(restingStage());
+              currentProgress = { stage: restingStage(), message };
             }
             yield buildResult();
             break;
@@ -1113,8 +1149,8 @@ async function* parseStream(
             // not a continuation of the planner's.
             breakReasoningBlock();
             const { message } = data as { message: string };
-            transitionStep('generating');
-            currentProgress = { ...currentProgress, stage: 'generating', message };
+            transitionStep(restingStage());
+            currentProgress = { ...currentProgress, stage: restingStage(), message };
             yield buildResult();
             break;
           }
@@ -1292,6 +1328,23 @@ async function* parseStream(
             break;
           }
 
+          case 'mcp_elicitation': {
+            const question = data as McpElicitation;
+            elicitationsById.set(question.elicitationId, question);
+            yield buildResult();
+            break;
+          }
+
+          case 'mcp_elicitation_resolved': {
+            const { elicitationId, outcome: elicitationOutcome } = data as McpElicitationResolved;
+            const question = elicitationsById.get(elicitationId);
+            if (question) {
+              elicitationsById.set(elicitationId, { ...question, outcome: elicitationOutcome });
+              yield buildResult();
+            }
+            break;
+          }
+
           case 'mcp_tool_grant': {
             const fields = toolGrantPartFields(data as McpToolGrant);
             if (knownToolCallIds.has(fields.toolCallId) || toolStepsById.has(fields.toolCallId)) {
@@ -1319,6 +1372,8 @@ async function* parseStream(
               args?: Record<string, unknown>;
               threadId?: string;
               approvalTurnId?: string;
+              clientToolTurnId?: string;
+              toolCallId?: string;
               calls?: Array<{
                 toolCallId: string;
                 toolName: string;
@@ -1333,6 +1388,10 @@ async function* parseStream(
                 toolName: payload.toolName,
                 args: payload.args ?? {},
                 ...(payload.threadId != null && { threadId: payload.threadId }),
+                ...(payload.clientToolTurnId != null && {
+                  clientToolTurnId: payload.clientToolTurnId,
+                }),
+                ...(payload.toolCallId != null && { toolCallId: payload.toolCallId }),
               };
             } else if (payload.interruptType === 'tool_approval' && payload.calls?.length) {
               // Jeder zurückgehaltene Aufruf wird eine Karte mit Freigabe-Gate.
@@ -1390,7 +1449,10 @@ async function* parseStream(
             };
             if (doneThreadId) {
               for (const { variants, review } of sharepicsToReview.splice(0)) {
-                reviewFreshSharepics(doneThreadId, variants, review);
+                // Review first: the Mediathek gets the corrected spec, not the draft.
+                void (
+                  review ? reviewFreshSharepics(doneThreadId, variants, review) : Promise.resolve()
+                ).then(() => saveFreshSharepic(doneThreadId, variants));
               }
             }
             if (cit) receivedCitations = cit;
@@ -1404,7 +1466,10 @@ async function* parseStream(
           }
 
           case 'confirm_action': {
-            receivedConfirmAction = data as ConfirmActionData;
+            const card = data as ConfirmActionData;
+            if (!receivedConfirmActions.some((c) => c.actionId === card.actionId)) {
+              receivedConfirmActions.push(card);
+            }
             yield buildResult();
             break;
           }
@@ -1577,24 +1642,6 @@ async function* parseStream(
             break;
           }
 
-          // ── Notebook mode events ──
-          case 'answer_mode': {
-            // Read from the raw frame: the wire gate coerces an unknown mode to
-            // `chat`, and a guessed chip is worse than none. Same rule as web.
-            const raw = rawData as { resolved?: unknown; reason?: unknown };
-            const resolved = notebookResolvedAnswerModeSchema.safeParse(raw.resolved);
-            if (!resolved.success) break;
-            receivedAnswerMode = resolved.data;
-            const reason = notebookAnswerModeReasonSchema.safeParse(raw.reason);
-            receivedAnswerModeReason = reason.success ? reason.data : null;
-            if (receivedAnswerMode === 'praezision') {
-              transitionStep('searching', PRAEZISION_PROGRESS_MESSAGE);
-              currentProgress = { stage: 'searching', message: PRAEZISION_PROGRESS_MESSAGE };
-            }
-            yield buildResult();
-            break;
-          }
-
           case 'completion': {
             sawTerminalEvent = true;
             // `completion` carries EITHER shape (see the union in the wire
@@ -1660,6 +1707,12 @@ async function* parseStream(
             }
             transitionStep('complete');
             currentProgress = { stage: 'complete', message: '' };
+            // Hand the replaced text to the UI NOW. Without this the swap only
+            // surfaced with the next event, and the server does post-stream work
+            // (persist, title, follow-ups) before `done` — a Stop in that gap
+            // left the discarded stream (e.g. a degenerate "own lols …" run) on
+            // screen although the corrected answer had already arrived (#6568).
+            yield buildResult();
             break;
           }
 
@@ -1700,6 +1753,9 @@ async function* parseStream(
     );
   }
 
+  if (sawTerminalEvent && !interruptPending && !clientToolPending) {
+    persistedMessageId = savedMessageId ?? outcome.streamId ?? null;
+  }
   const finalResult = buildResult();
   outcome.lastResult = finalResult;
   yield finalResult;

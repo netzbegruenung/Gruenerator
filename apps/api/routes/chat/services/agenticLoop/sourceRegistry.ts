@@ -15,12 +15,16 @@
  * to a real citation (buildCitations drops empty-content sources — skipping them
  * up front keeps `[N]` in lockstep).
  */
+import { isPartialCoverage } from '@gruenerator/contracts';
+
 import { buildCitations } from '../../../../agents/langgraph/ChatGraph/nodes/citationUtils.js';
+import { PRIORITY_RULE, sourcePriorityPart } from '../../../../services/search/contextSummary.js';
 import { citedReferenceIds } from '../../../../services/search/SearchResultProcessor.js';
 import { applyContextCap } from '../../../../utils/contextCap.js';
 import { INSTRUCTION_HIERARCHY_RULE, embedUntrusted } from '../untrustedContent.js';
 
 import type { Citation, SearchResult } from '../../../../agents/langgraph/ChatGraph/types.js';
+import type { SourceCoverage } from '@gruenerator/contracts';
 
 /**
  * How much of each result's content the model sees per snippet line. It's the
@@ -268,14 +272,107 @@ function pageLabel(r: SearchResult): string | null {
   return typeof to === 'number' && to > from ? `S. ${from}–${to}` : `S. ${from}`;
 }
 
-function snippetLine(index: number, r: SearchResult, cap = SNIPPET_CHARS, prior = false): string {
+/**
+ * Was eine Quellenzeile vom Inhalt zeigt: der gekürzte Text und wie viele
+ * Zeichen von `content` das sind. Die Zeile zeigt Leerraum zusammengezogen —
+ * gezählt wird trotzdem in `content`-Zeichen, sonst stimmte das Verhältnis zur
+ * Originallänge nicht.
+ */
+function snippetBody(r: SearchResult, cap: number): { body: string; readChars: number } {
+  const content = r.content ?? '';
+  const flat = content.replace(/\s+/g, ' ').trim();
+  const body = applyContextCap(flat, cap, 'sourceRegistry:snippet', false);
+  const readChars =
+    flat.length === 0 || body.length >= flat.length
+      ? content.length
+      : Math.round((content.length * body.length) / flat.length);
+  return { body, readChars };
+}
+
+/** Wo der gezeigte Inhalt im Originaltext liegt — eine Fundstelle beginnt bei
+ *  ihrem `charStart`, alles andere am Anfang. */
+function shownRange(r: SearchResult, readChars: number): [number, number] {
+  const start = typeof r.charStart === 'number' && r.charStart > 0 ? r.charStart : 0;
+  return [start, start + readChars];
+}
+
+/**
+ * Die Abdeckung einer Quelle aus den gezeigten Bereichen — oder `undefined`, wo
+ * nichts bekannt ist. Bekannt ist sie, wenn der Erzeuger die Originallänge
+ * mitgibt (`totalChars`) oder wenn der Inhalt eine ganze Quelle ist und wir ihn
+ * selbst gekürzt haben. Eine Fundstelle ohne `totalChars` bleibt offen: ihre
+ * Länge sagt nichts über das Dokument.
+ */
+function coverageOf(
+  r: SearchResult,
+  ranges: ReadonlyArray<[number, number]>
+): SourceCoverage | undefined {
+  const declared = typeof r.totalChars === 'number' && r.totalChars > 0 ? r.totalChars : null;
+  const total = declared ?? (isPassage(r) ? null : (r.content ?? '').length);
+  if (!total) return undefined;
+  const sorted = [...ranges].sort((a, b) => a[0] - b[0]);
+  let read = 0;
+  let end = 0;
+  for (const [from, to] of sorted) {
+    const a = Math.max(from, end);
+    const b = Math.min(to, total);
+    if (b > a) read += b - a;
+    end = Math.max(end, to);
+  }
+  read = Math.min(read, total);
+  // Nur melden, was eine Aussage trägt: eine erklärte Länge immer, eine
+  // abgeleitete nur, wenn wirklich gekürzt wurde.
+  if (!declared && read >= total) return undefined;
+  return { readChars: read, totalChars: total };
+}
+
+const formatChars = (n: number): string => n.toLocaleString('de-DE');
+
+/**
+ * Der Vermerk für einen Weg, der Quellen ohne Registry in den Prompt schreibt
+ * (`respondNode`, Einzeldurchlauf): `shownChars` von `totalChars` gezeigt.
+ * Dieselbe Formulierung wie in der Quellenzeile, damit beide Wege dem Modell
+ * dasselbe sagen. Leer, wenn nichts fehlt.
+ */
+export function partialSourceMark(shownChars: number, totalChars: number | undefined): string {
+  if (!totalChars || totalChars <= 0) return '';
+  return coverageMark({ readChars: Math.min(shownChars, totalChars), totalChars }).trim();
+}
+
+/** `[gelesen: 8.000 von 61.000 Zeichen]` — nur, wenn etwas fehlt. Steht vor dem
+ *  Inhalt, damit das Modell es liest, bevor es den Inhalt für das Ganze hält. */
+function coverageMark(coverage: SourceCoverage | undefined, readable = false): string {
+  if (!coverage || !isPartialCoverage(coverage)) return '';
+  // Wo der Rest erreichbar ist, sagt der Vermerk auch wie — live 26.11.2026
+  // las Gemma „nicht das Ganze", rechnete aber über die eine gezeigte Passage
+  // weiter, statt das Dokument zu lesen, das daneben bereitlag.
+  const way = readable ? ' – Rest mit dokumente_lesen (abschnitt, wortsuche, zaehlen)' : '';
+  return ` [gelesen: ${formatChars(coverage.readChars)} von ${formatChars(coverage.totalChars)} Zeichen, nicht das Ganze${way}]`;
+}
+
+/** Eine Quelle aus den angehängten Dokumenten (Vorab-Abruf oder `dokumente_lesen`):
+ *  ihr Rest ist mit `dokumente_lesen` lesbar. */
+const readableAttachment = (r: SearchResult): boolean =>
+  typeof r.documentSourceId === 'string' && r.documentSourceId.length > 0;
+
+/**
+ * Die Regel zu gekürzten Quellen. Steht unter JEDEM Block, der eine enthält —
+ * Werkzeug-Rückgabe, Vorab-Abruf, Quellenblock des Schreibers. Nur im
+ * Quellenblock (`renderAll`) sah sie der einheitliche Modus nie.
+ */
+const PARTIAL_RULE =
+  'Mit „[gelesen: … von … Zeichen, nicht das Ganze]" markierte Quellen hast du nur zum Teil gesehen. Zähle, summiere oder verallgemeinere über sie nicht so, als wäre es das Ganze: lies weiter oder zähle mit dem Werkzeug, das der Vermerk nennt, und sag sonst ausdrücklich, dass deine Angaben nur den gelesenen Teil betreffen.';
+
+function snippetLine(
+  index: number,
+  r: SearchResult,
+  cap = SNIPPET_CHARS,
+  prior = false,
+  coverage?: SourceCoverage
+): string {
   const title = (r.title || r.source || 'Quelle').trim();
-  const body = applyContextCap(
-    (r.content ?? '').replace(/\s+/g, ' ').trim(),
-    cap,
-    'sourceRegistry:snippet',
-    false
-  );
+  const { body, readChars } = snippetBody(r, cap);
+  const shown = coverage ?? coverageOf(r, [shownRange(r, readChars)]);
   const url = typeof r.url === 'string' && r.url.trim() ? ` <${r.url.trim()}>` : '';
   const day = publishedDay(r);
   // Die Seite gehört in die Zeile: der Schreiber im split-Modus sieht nur sie.
@@ -285,10 +382,20 @@ function snippetLine(index: number, r: SearchResult, cap = SNIPPET_CHARS, prior 
   const meta = [day, page].filter(Boolean).join(', ');
   const date = meta ? ` (${meta})` : '';
   const mark = prior ? ` ${PRIOR_MARK}` : '';
-  return `[${index}]${mark} ${title}${url}${date}${body ? ` — ${body}` : ''}`;
+  return `[${index}]${mark} ${sourcePriorityPart(r)}${title}${url}${date}${coverageMark(shown, readableAttachment(r))}${body ? ` — ${body}` : ''}`;
 }
 
 const PRIOR_MARK = '(frühere Recherche)';
+
+/** Ein Block neu gezeigter Zeilen, mit der Regel darunter, sobald eine gekürzt ist. */
+/** Hängt die Regeln an, deren Vermerk im Block steht: Teilauszug, Priorität. */
+function withPartialRule(lines: string[], marked: boolean): string {
+  const rules = [
+    ...(lines.some((l) => l.includes('nicht das Ganze')) ? [PARTIAL_RULE] : []),
+    ...(marked ? [PRIORITY_RULE] : []),
+  ];
+  return [lines.join('\n'), ...rules].join('\n\n');
+}
 /** A register line as {@link snippetLine} renders it — an answer never contains one. */
 const REGISTER_ECHO_RE = /\[\d+\]\s*\(frühere Recherche\)/;
 /** A sentence or line that OPENS with a marker: „[1] bezieht sich auf …". */
@@ -337,6 +444,13 @@ interface Entry {
   /** Aus dem Vorab-Abruf der Anhänge oder einer Bestandsliste, nicht aus einer
    *  Recherche des Planers. Zitierbar wie jede Quelle, aber aus `freshSize` heraus. */
   seeded: boolean;
+  /** Was von dieser Quelle in DIESEM Turn gezeigt wurde, als Bereiche im
+   *  Originaltext. Daraus wird die Abdeckung — die Vereinigung, nicht der
+   *  letzte Wert: zwei gelesene Abschnitte sind mehr als einer. Geteilt unter
+   *  allen Einträgen desselben Dokuments (`sourceKey`): zwei Fundstellen sind
+   *  zwei Belege mit eigener Nummer, aber gelesen wurde EIN Dokument — jede
+   *  meldete sonst nur ihren eigenen Bereich, „20 %" zweimal statt „40 %". */
+  ranges: Array<[number, number]>;
 }
 
 export function createSourceRegistry(): SourceRegistry {
@@ -346,6 +460,20 @@ export function createSourceRegistry(): SourceRegistry {
   const indexBySource = new Map<string, number>();
   // Per-turn outcome lines (see `note`). Never sources.
   const notes: string[] = [];
+  // Gezeigte Bereiche je Dokument — siehe `Entry.ranges`.
+  const rangesBySource = new Map<string, Array<[number, number]>>();
+  // Eigener Schlüssel, nicht `sourceKey`: der bestimmt Nummer und Ersetzung
+  // (#3626), die Abdeckung fragt nur „welches Dokument". Treffer aus
+  // `dokumente_lesen` tragen nur `documentSourceId`, der Vorab-Abruf beides.
+  const rangesFor = (r: SearchResult): Array<[number, number]> => {
+    const id =
+      r.documentId ?? (typeof r.documentSourceId === 'string' ? r.documentSourceId : undefined);
+    const key = id ? `doc::${id}` : null;
+    if (!key) return [];
+    const shared = rangesBySource.get(key) ?? [];
+    rangesBySource.set(key, shared);
+    return shared;
+  };
 
   /**
    * Eine ganze Quelle (`list`-Zeile, Gliederung) und eine Fundstelle derselben
@@ -400,11 +528,87 @@ export function createSourceRegistry(): SourceRegistry {
       if (entry && !seeded) entry.seeded = false;
       return existing;
     }
-    entries.push({ result: r, cap, prior, seeded });
+    entries.push({ result: r, cap, prior, seeded, ranges: rangesFor(r) });
     indexByKey.set(key, entries.length);
     const source = sourceKey(r);
     if (source && !indexBySource.has(source)) indexBySource.set(source, entries.length);
     return entries.length;
+  };
+
+  /** Rendert die Zeile einer Quelle und vermerkt, was sie zeigt. Jede Stelle,
+   *  die dem Modell eine Quelle zeigt, geht hier durch — sonst meldete die
+   *  Abdeckung weniger, als das Modell gesehen hat, oder mehr. */
+  const lineFor = (index: number, r: SearchResult, cap: number, prior = false): string => {
+    const entry = entries[index - 1];
+    if (!entry) return snippetLine(index, r, cap, prior);
+    const { readChars } = snippetBody(r, cap);
+    // Eine Auswertung über den ganzen Text (`dokumente_lesen` zaehlen) hat alles
+    // gelesen, auch wenn ihre Zeile nur das Ergebnis zeigt.
+    entry.ranges.push(
+      r.readsWhole === true && typeof r.totalChars === 'number'
+        ? [0, r.totalChars]
+        : shownRange(r, readChars)
+    );
+    return snippetLine(index, r, cap, prior, coverageOf(entry.result, entry.ranges));
+  };
+
+  /**
+   * Wie viel jede Quelle im Gesamtblock zeigen darf (`renderAll`, `renderReference`).
+   *
+   * Der Deckel einer Registrierung (`cap`) bemisst die Zeile, die ein Werkzeug
+   * SOFORT zurückgibt — im Gesamtblock ist er eine Untergrenze, kein Ziel. Bis
+   * 12/2026 kürzte der Block trotzdem jede Quelle auf ihn, auch wenn alles
+   * zusammen weit unter `SOURCE_BLOCK_CHARS` lag: eine mitgeführte Quelle aus
+   * dem Vorturn (immer 1500) verlor live 73 % (`cap hit: 5648 → 1500`), ein
+   * angehängtes Dokument 61 % (`15386 → 6000`), bei einem Block von rund 20k.
+   *
+   * Darum in drei Stufen, jede nur, wenn die vorige das Budget sprengt:
+   * 1. alles passt → jede Quelle ganz;
+   * 2. die Deckel passen → der Rest des Budgets geht gleichmässig an die Quellen
+   *    über ihrem Deckel (eine gemeinsame Wasserlinie, nie unter den Deckel);
+   * 3. nicht einmal die Deckel passen → das klassenbewusste Schrumpfen unten.
+   */
+  const blockAllowance = (): ((e: Entry) => number) => {
+    if (entries.length === 0) return (e) => e.cap;
+    const full = entries.reduce((sum, e) => sum + contentLength(e), 0);
+    if (full <= SOURCE_BLOCK_CHARS) return (e) => Math.max(e.cap, contentLength(e));
+
+    const atLevel = (level: number) =>
+      entries.reduce((sum, e) => sum + Math.min(contentLength(e), Math.max(e.cap, level)), 0);
+    if (atLevel(0) <= SOURCE_BLOCK_CHARS) {
+      // Höchste Wasserlinie, die noch ins Budget passt.
+      let lo = 0;
+      let hi = Math.max(...entries.map(contentLength));
+      while (lo < hi) {
+        const mid = Math.ceil((lo + hi) / 2);
+        if (atLevel(mid) <= SOURCE_BLOCK_CHARS) lo = mid;
+        else hi = mid - 1;
+      }
+      return (e) => Math.max(e.cap, lo);
+    }
+
+    // The shrink is class-aware, because a uniform one inverts the point of
+    // reading a page. Measured live on a two-round `tiefenrecherche` turn (34
+    // sources, 6 of them crawled): a flat cap of 38 000/34 = 1117 took 72 % off
+    // each read page and 25 % off each snippet — the deep tier spent seconds
+    // fetching six pages and then handed the model less of them than of the
+    // snippets it already had. Worse, a digest is assembled in DOCUMENT order,
+    // so a head cut on it keeps the earliest selected passages rather than the
+    // best ones (the same defect `respondNode` fixes by dropping the weakest).
+    //
+    // So the snippets give way first, down to the evidence floor. Only if that
+    // is still not enough does everything shrink together.
+    const need = (e: Entry) => Math.min(e.cap, contentLength(e));
+    const read = entries.filter((e) => e.result.crawled === true);
+    const snips = entries.filter((e) => e.result.crawled !== true);
+    const readNeed = read.reduce((sum, e) => sum + need(e), 0);
+    const snippetBudget = SOURCE_BLOCK_CHARS - readNeed;
+    if (read.length > 0 && snips.length > 0 && snippetBudget >= snips.length * MIN_SNIPPET_CHARS) {
+      const snippetCap = Math.floor(snippetBudget / snips.length);
+      return (e) => (e.result.crawled === true ? e.cap : Math.min(e.cap, snippetCap));
+    }
+    const uniform = Math.max(MIN_SNIPPET_CHARS, Math.floor(SOURCE_BLOCK_CHARS / entries.length));
+    return (e) => Math.min(e.cap, uniform);
   };
 
   return {
@@ -412,13 +616,15 @@ export function createSourceRegistry(): SourceRegistry {
       const cap = opts?.snippetChars ?? SNIPPET_CHARS;
       const lines: string[] = [];
       const emitted = new Set<number>();
+      let marked = false;
       for (const r of results) {
         const index = add(r, cap, false, opts?.inventory === true);
         if (index === null || emitted.has(index)) continue;
         emitted.add(index);
-        lines.push(snippetLine(index, r, cap));
+        lines.push(lineFor(index, r, cap));
+        if (sourcePriorityPart(r)) marked = true;
       }
-      return lines.join('\n');
+      return withPartialRule(lines, marked);
     },
     seedCarried(results) {
       for (const r of results) add(r, SNIPPET_CHARS, true);
@@ -427,13 +633,15 @@ export function createSourceRegistry(): SourceRegistry {
       const cap = snippetChars ?? SNIPPET_CHARS;
       const lines: string[] = [];
       const emitted = new Set<number>();
+      let marked = false;
       for (const r of results) {
         const index = add(r, cap, false, true);
         if (index === null || emitted.has(index)) continue;
         emitted.add(index);
-        lines.push(snippetLine(index, r, cap));
+        lines.push(lineFor(index, r, cap));
+        if (sourcePriorityPart(r)) marked = true;
       }
-      return lines.join('\n');
+      return withPartialRule(lines, marked);
     },
     note(title, content) {
       const line = `${(title || 'Vorgang').trim()} — ${(content ?? '').replace(/\s+/g, ' ').trim()}`;
@@ -476,43 +684,9 @@ export function createSourceRegistry(): SourceRegistry {
       // same numbering, `buildCitations` numbers the chips in this order, and a
       // missing entry silently shifts every later [N] onto the wrong source.
       // So every source keeps its number and its line — they just get shorter
-      // together once the block would exceed the budget. Below the budget
-      // nothing changes at all.
-      //
-      // The shrink is class-aware, because a uniform one inverts the point of
-      // reading a page. Measured live on a two-round `tiefenrecherche` turn (34
-      // sources, 6 of them crawled): a flat cap of 38 000/34 = 1117 took 72 % off
-      // each read page and 25 % off each snippet — the deep tier spent seconds
-      // fetching six pages and then handed the model less of them than of the
-      // snippets it already had. Worse, a digest is assembled in DOCUMENT order,
-      // so a head cut on it keeps the earliest selected passages rather than the
-      // best ones (the same defect `respondNode` fixes by dropping the weakest).
-      //
-      // So the snippets give way first, down to the evidence floor. Only if that
-      // is still not enough does everything shrink together, as before.
-      const capFor = (() => {
-        const need = (e: Entry) => Math.min(e.cap, contentLength(e));
-        const total = entries.reduce((sum, e) => sum + need(e), 0);
-        if (total <= SOURCE_BLOCK_CHARS || entries.length === 0) return null;
-
-        const read = entries.filter((e) => e.result.crawled === true);
-        const snips = entries.filter((e) => e.result.crawled !== true);
-        const readNeed = read.reduce((sum, e) => sum + need(e), 0);
-        const snippetBudget = SOURCE_BLOCK_CHARS - readNeed;
-        if (
-          read.length > 0 &&
-          snips.length > 0 &&
-          snippetBudget >= snips.length * MIN_SNIPPET_CHARS
-        ) {
-          const snippetCap = Math.floor(snippetBudget / snips.length);
-          return (e: Entry) => (e.result.crawled === true ? e.cap : snippetCap);
-        }
-        const uniform = Math.max(
-          MIN_SNIPPET_CHARS,
-          Math.floor(SOURCE_BLOCK_CHARS / entries.length)
-        );
-        return () => uniform;
-      })();
+      // together once the block would exceed the budget. Below the budget every
+      // source is shown whole (`blockAllowance`).
+      const allowance = blockAllowance();
       // Retrieved snippets are third-party text — a scraped page, a web result,
       // an MCP server's return — and go into the prompt as DATA, delimited the
       // same way the single-pass path delimits search results (respondNode).
@@ -521,7 +695,7 @@ export function createSourceRegistry(): SourceRegistry {
       // from an actual system rule. The notes and the provenance line below are
       // OUR statements about the turn, so they stay outside the wrapper.
       const snippets = entries
-        .map((e, i) => snippetLine(i + 1, e.result, Math.min(e.cap, capFor?.(e) ?? e.cap), e.prior))
+        .map((e, i) => lineFor(i + 1, e.result, allowance(e), e.prior))
         .join('\n');
       const current = snippets ? embedUntrusted('suchergebnis', snippets) : '';
       // Unnumbered and explicitly labelled: the synth must be able to REPORT
@@ -544,13 +718,24 @@ export function createSourceRegistry(): SourceRegistry {
       const priorNote = entries.some((e) => e.prior)
         ? 'Mit „(frühere Recherche)" markierte Quellen stammen aus einem früheren Turn dieses Gesprächs — zitierbar wie die übrigen, aber behaupte NICHT, sie gerade gefunden zu haben. Die Nummern sind für diesen Turn neu vergeben: ein [N] in einer früheren Antwort zählt nach der damaligen Liste und ist kein Fehler — nimm deshalb nichts zurück und entschuldige dich nicht dafür.'
         : '';
-      return [current, priorNote, notesBlock].filter((p) => p).join('\n\n');
+      // Same reason as the provenance note: a mark the model reads past is no
+      // mark. Live 26.11.2026 (#6103) an 8k prefix of a homepage was counted
+      // and presented as „alle auf der Startseite angezeigten Beiträge".
+      const partialNote = entries.some((e) => isPartialCoverage(coverageOf(e.result, e.ranges)))
+        ? PARTIAL_RULE
+        : '';
+      return [current, priorNote, partialNote, notesBlock].filter((p) => p).join('\n\n');
     },
     renderReference() {
       // Same numbering as renderAll, without the per-line provenance marker:
       // this block briefs artifact/edit generators, and "(frühere Recherche)"
       // pasted into a source list is text inside the finished document.
-      const lines = entries.map((e, i) => snippetLine(i + 1, e.result, e.cap)).join('\n');
+      // Dieselbe Aufweitung wie im Gesamtblock, aber nie unter den eigenen
+      // Deckel: der Generator bekam schon bisher jede Quelle bis zu ihm.
+      const allowance = blockAllowance();
+      const lines = entries
+        .map((e, i) => lineFor(i + 1, e.result, Math.max(e.cap, allowance(e))))
+        .join('\n');
       if (!lines) return '';
       // The provenance still has to travel — just as a separate instruction
       // rather than as part of a citable line. Without it the generator cannot
@@ -572,7 +757,9 @@ export function createSourceRegistry(): SourceRegistry {
       // break alignment with the snippet numbers the model cited.
       return entries.flatMap((e, i) => {
         const [projected] = buildCitations([e.result]);
-        return projected ? [{ ...projected, id: i + 1 }] : [];
+        if (!projected) return [];
+        const coverage = coverageOf(e.result, e.ranges);
+        return [{ ...projected, id: i + 1, ...(coverage ? { coverage } : {}) }];
       });
     },
     get size() {

@@ -6,11 +6,7 @@
 // runtime lives in GrueneratorChatRuntime.tsx and is loaded lazily.
 
 import { type ThreadMessageLike, type ToolCallMessagePart } from '@assistant-ui/react';
-import {
-  notebookAnswerModeReasonSchema,
-  notebookResolvedAnswerModeSchema,
-  type BrowserSessionMeta,
-} from '@gruenerator/contracts';
+import { type BrowserSessionMeta } from '@gruenerator/contracts';
 
 import {
   type ComputeData,
@@ -21,6 +17,7 @@ import {
 } from '../hooks/useChatGraphStream';
 import { ATTACHMENT_META_PART_NAME, type AttachmentMetaData } from '../lib/attachmentMeta';
 import { mapRawCitationsToChat } from '../lib/citationUtils';
+import { normalizePersistedConfirmAction } from '../lib/confirmAction';
 import { isPastedTextAttachment, PASTED_TEXT_PREVIEW_PART_NAME } from '../lib/pastedText';
 import {
   decidedApprovalPills,
@@ -88,10 +85,6 @@ export interface LoadedMessage {
     browserSession?: BrowserSessionMeta;
     agentId?: string;
     toolCalls?: PersistedToolCall[];
-    /** Notebook answers only: the mode the answer ran in, and why (see
-     *  `notebookAnswerModeEventSchema`). Read defensively — `unknown` on purpose. */
-    answerMode?: unknown;
-    answerModeReason?: unknown;
     /** Notebook answers that ran with the Quellen-Ampel on. */
     sourceTier?: unknown;
     senderId?: string;
@@ -126,6 +119,9 @@ export interface LoadedMessage {
       resolved?: boolean;
       answer?: string;
     };
+    /** Bestätigungskarten der Antwort, serverseitig persistiert (#6838) —
+     *  roh aus der Datenbank, validiert/normalisiert in `buildCustomMetadata`. */
+    confirmActions?: unknown[];
   };
 }
 
@@ -302,19 +298,21 @@ function buildCustomMetadata(metadata: LoadedMessage['metadata']): Record<string
   // native adapter, see lib/toolDerivedCustom.ts.
   Object.assign(custom, buildToolDerivedCustom(metadata.toolCalls));
 
-  // The notebook mode chip. Mobile reloads notebook threads through this
-  // converter, not `convertNotebookLoadedMessages`; validated, not copied.
-  const answerMode = notebookResolvedAnswerModeSchema.safeParse(metadata.answerMode);
-  if (answerMode.success) {
-    custom.answerMode = answerMode.data;
-    const reason = notebookAnswerModeReasonSchema.safeParse(metadata.answerModeReason);
-    if (reason.success) custom.answerModeReason = reason.data;
-  }
   if (metadata.sourceTier === 'documents-first') custom.sourceTier = metadata.sourceTier;
+
+  // Bestätigungskarten (#6838): nicht in PASSTHROUGH_METADATA_FIELDS, weil die
+  // DB-Form validiert und die Wire-Optionals mit Defaults gefüllt werden
+  // müssen — dieselbe Normalisierung wie die Live-Karte, nur aus der Zeile.
+  if (metadata.confirmActions?.length) {
+    const cards = metadata.confirmActions
+      .map(normalizePersistedConfirmAction)
+      .filter((c): c is NonNullable<typeof c> => c !== null);
+    if (cards.length > 0) custom.confirmActions = cards;
+  }
 
   // Derived: drives the message-action affordances (copy/regenerate context)
   // and the thumbs feedback button (traceId), so it must survive reload.
-  if (metadata.intent || metadata.traceId) {
+  if (metadata.intent || metadata.traceId || metadata.recipesUsed?.length) {
     custom.streamMetadata = {
       intent: metadata.intent ?? 'direct',
       searchCount: metadata.searchCount ?? 0,
@@ -367,30 +365,23 @@ export function convertNotebookLoadedMessages(messages: LoadedMessage[]): Thread
     // snake_case records its retrieval returned. On a notebook thread it is
     // always the latter, and mapping is what turns them into badges.
     const rawCitations = (m.metadata?.citations ?? []) as unknown[];
-    const answerMode = notebookResolvedAnswerModeSchema.safeParse(m.metadata?.answerMode);
-    const answerModeReason = notebookAnswerModeReasonSchema.safeParse(m.metadata?.answerModeReason);
+    const recipesUsed = m.metadata?.recipesUsed;
     const custom: Record<string, unknown> = {
       citations: mapRawCitationsToChat(rawCitations),
       rawCitations,
       sources: m.metadata?.sources ?? [],
       question: questionFor(idx),
       persistedMessageId: m.id,
-      // Reload half of the thumbs feedback: the buttons only show when the
-      // trace id is here, the same shape NotebookModelAdapter builds live.
-      ...(m.metadata?.traceId
+      // Reload half of the thumbs feedback (trace id) and of „Rezept: …" —
+      // the same shape NotebookModelAdapter builds live.
+      ...(m.metadata?.traceId || recipesUsed?.length
         ? {
             streamMetadata: {
               intent: 'direct',
               searchCount: 0,
-              traceId: m.metadata.traceId,
+              ...(m.metadata?.traceId && { traceId: m.metadata.traceId }),
+              ...(recipesUsed?.length && { recipesUsed }),
             },
-          }
-        : {}),
-      // The mode chip — the reload half of the live `answer_mode` event.
-      ...(answerMode.success
-        ? {
-            answerMode: answerMode.data,
-            ...(answerModeReason.success && { answerModeReason: answerModeReason.data }),
           }
         : {}),
       ...(m.metadata?.sourceTier === 'documents-first' ? { sourceTier: 'documents-first' } : {}),
@@ -590,6 +581,8 @@ export function convertToThreadMessageLike(messages: LoadedMessage[]): ThreadMes
       }
 
       const custom = buildCustomMetadata(m.metadata);
+      // The live half sets it on a finished turn (parseSSEStream).
+      if (m.role === 'assistant') custom.persistedMessageId = m.id;
       // All persisted attachments come back as display-only history data — the
       // model adapter ignores data parts, while the backend re-injects
       // persisted attachments itself. Pasted text keeps its dedicated preview

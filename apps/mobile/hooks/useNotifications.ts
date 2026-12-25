@@ -98,7 +98,7 @@ export function useNotifications() {
   // Through the contract, not raw axios: these routes declare `body: z.object({})`,
   // and a bodyless request reaches Express 5 as `req.body === undefined`, which
   // ts-rest refuses with 400. "Entfernen" then reloaded the list and the row came
-  // back; "Alle gelesen" changed nothing.
+  // back.
   const queryClient = useQueryClient();
   const refreshBadge = useCallback(
     () => void queryClient.invalidateQueries({ queryKey: UNREAD_COUNT_KEY }),
@@ -121,17 +121,6 @@ export function useNotifications() {
     [refreshBadge]
   );
 
-  const markAllAsRead = useCallback(async () => {
-    const res = await getContractsClient()
-      .notifications.markAllAsRead({ body: {} })
-      .catch(() => null);
-    if (res?.status !== 200) return;
-    setNotifications((prev) =>
-      prev.map((n) => ({ ...n, is_read: true, read_at: new Date().toISOString() }))
-    );
-    refreshBadge();
-  }, [refreshBadge]);
-
   // Gone at once: waiting for the server made a slow request look like a missed
   // tap. A failure reloads the list, so the row comes back instead of vanishing
   // silently.
@@ -150,6 +139,21 @@ export function useNotifications() {
     [refresh, refreshBadge]
   );
 
+  // "Alle erledigt", as on the web: everything goes. Marking all as read only
+  // tinted the rows, so the list looked unchanged after the tap.
+  const dismissAll = useCallback(async () => {
+    setNotifications([]);
+    setHasMore(false);
+    const res = await getContractsClient()
+      .notifications.dismissAll({ body: {} })
+      .catch(() => null);
+    if (res?.status !== 200) {
+      void refresh();
+      return;
+    }
+    refreshBadge();
+  }, [refresh, refreshBadge]);
+
   return {
     notifications,
     isLoading,
@@ -158,7 +162,7 @@ export function useNotifications() {
     refresh,
     loadMore,
     markAsRead,
-    markAllAsRead,
     dismiss,
+    dismissAll,
   };
 }

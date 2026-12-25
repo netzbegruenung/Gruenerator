@@ -34,12 +34,32 @@ export function normalizeWebdavEtag(etag: string | null | undefined): string | n
 }
 
 export type ConnectionErrorCode =
-  'invalid_link' | 'not_found' | 'forbidden' | 'file_drop' | 'file_share' | 'unknown';
+  | 'invalid_link'
+  | 'password_required'
+  | 'not_found'
+  | 'forbidden'
+  | 'file_drop'
+  | 'file_share'
+  | 'unknown';
+
+/**
+ * What a client needs to open a share. `password` is required on purpose: a
+ * caller that forgets the password of a protected share gets a 401 and no
+ * hint why, so every caller has to say `null` out loud.
+ */
+export interface ShareAccess {
+  shareLink: string;
+  password: string | null;
+}
 
 export interface ConnectionTestResult {
   success: boolean;
   message: string;
   errorCode?: ConnectionErrorCode;
+  /** `oc:permissions` of the share root; `null` when the server leaves them out. */
+  permissions?: string | null;
+  /** Name of the shared folder in the owner's cloud, when the server tells it. */
+  folderName?: string | null;
 }
 
 export interface NextcloudFile {
@@ -49,6 +69,8 @@ export interface NextcloudFile {
   lastModified: Date | null;
   etag: string | null;
   isDirectory?: boolean;
+  /** Direct children of a folder; absent for files and servers that don't count. */
+  itemCount?: number;
 }
 
 export interface ShareInfo {
@@ -116,29 +138,56 @@ export class NextcloudHttpError extends Error {
   constructor(
     message: string,
     readonly status?: number,
-    readonly statusText?: string
+    readonly statusText?: string,
+    /** sabre/dav's `<s:message>` from the error body, when there is one. */
+    readonly davMessage?: string | null
   ) {
     super(message);
     this.name = 'NextcloudHttpError';
   }
 }
 
+/** sabre/dav's `<s:message>` from an error body. */
+export function davErrorMessage(body: unknown): string | null {
+  if (typeof body !== 'string') return null;
+  return /<(?:[A-Za-z][\w.-]*:)?message>([^<]*)</.exec(body)?.[1]?.trim() || null;
+}
+
+/**
+ * Nextcloud answers a valid token whose share needs a password (missing or
+ * wrong) with this message; an unknown token gets „Username or password was
+ * incorrect". Measured 01.12.2026 on wolke.netzbegruenung.de. It hangs on
+ * the `X-Requested-With: XMLHttpRequest` header the client sends: without it
+ * Nextcloud tries a browser login instead.
+ */
+const PASSWORD_REQUIRED_DAV_MESSAGE = 'Cannot authenticate over ajax calls';
+
 /** Der Status eines Fehlers, sofern er einer unserer HTTP-Fehler ist. */
 export function statusOf(err: unknown): number | undefined {
   return err instanceof NextcloudHttpError ? err.status : undefined;
 }
 
+/** Die sabre/dav-Meldung eines Fehlers, sofern er einer unserer HTTP-Fehler ist. */
+export function davMessageOf(err: unknown): string | null {
+  return err instanceof NextcloudHttpError ? (err.davMessage ?? null) : null;
+}
+
 /**
  * Live gemessene Semantik von `public.php/webdav`: die Auth wird VOR der
- * Pfadauflösung geprüft — 401 heißt also immer „Token abgewiesen" (Freigabe
- * gelöscht, abgelaufen oder passwortgeschützt; wir senden Token + leeres
- * Passwort), nie „Pfad falsch". 405 auf einem Lese-Verb ist eine
+ * Pfadauflösung geprüft — 401 heißt also immer „Token abgewiesen", nie „Pfad
+ * falsch". Der Body unterscheidet: gültiges Token ohne bzw. mit falschem
+ * Passwort → `password_required`, sonst (gelöscht, abgelaufen) `invalid_link`. 405 auf einem Lese-Verb ist eine
  * File-Drop-Freigabe („Dateien ablegen" — sabre/dav erlaubt dort nur
  * Schreib-Verben, gemessen am lebenden Endpunkt). 404 ist ein gültiges Token
  * mit fehlendem Pfad.
  */
-export function classifyWebdavStatus(status: number | undefined): ConnectionErrorCode {
-  if (status === 401) return 'invalid_link';
+export function classifyWebdavStatus(
+  status: number | undefined,
+  davMessage: string | null = null
+): ConnectionErrorCode {
+  if (status === 401) {
+    return davMessage === PASSWORD_REQUIRED_DAV_MESSAGE ? 'password_required' : 'invalid_link';
+  }
   if (status === 403) return 'forbidden';
   if (status === 404) return 'not_found';
   if (status === 405) return 'file_drop';
@@ -170,6 +219,35 @@ const LAST_MODIFIED_RE = webdavTag('getlastmodified', 's');
 const ETAG_RE = webdavTag('getetag', 's');
 const COLLECTION_RE = /<(?:[A-Za-z][\w.-]*:)?collection(?![\w.-])\s*\/?>/;
 const MULTISTATUS_RE = /<(?:[A-Za-z][\w.-]*:)?multistatus(?![\w.-])/;
+
+const PERMISSIONS_RE = webdavTag('permissions', 's');
+const FOLDER_COUNT_RE = webdavTag('contained-folder-count', 's');
+const FILE_COUNT_RE = webdavTag('contained-file-count', 's');
+
+/** sabre/dav escapes text nodes: „Anträge & Beschlüsse“ arrives as `&amp;`. */
+function decodeXmlText(text: string): string {
+  return text
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#0?39;|&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+/** Nextcloud's own child counts, so a listing needs no PROPFIND per subfolder. */
+function parseItemCount(responseXml: string): number | null {
+  const folders = FOLDER_COUNT_RE.exec(responseXml)?.[1];
+  const files = FILE_COUNT_RE.exec(responseXml)?.[1];
+  if (!folders || !files) return null;
+  const total = Number(folders) + Number(files);
+  return Number.isInteger(total) ? total : null;
+}
+
+/** `oc:permissions` aus einer PROPFIND-Antwort (erster Eintrag), sonst `null`. */
+export function parsePermissions(xmlData: string): string | null {
+  const value = PERMISSIONS_RE.exec(xmlData)?.[1]?.trim();
+  return value ? value : null;
+}
 
 /**
  * PROPFIND-Antwort → Dateiliste. Regex statt XML-Parser, bewusst: die Antwort
@@ -220,11 +298,13 @@ export function parseWebDAVResponse(xmlData: string, requestPath?: string): Next
       const etagMatch = responseXml.match(ETAG_RE);
 
       // For directories, extract name from href (trailing slash)
-      let name = displayNameMatch ? displayNameMatch[1].trim() : '';
+      let name = displayNameMatch ? decodeXmlText(displayNameMatch[1]).trim() : '';
       if (!name) {
         const segments = href.replace(/\/$/, '').split('/');
         name = decodeURIComponent(segments.pop() || '');
       }
+
+      const itemCount = isDirectory ? parseItemCount(responseXml) : null;
 
       files.push({
         href,
@@ -233,6 +313,7 @@ export function parseWebDAVResponse(xmlData: string, requestPath?: string): Next
         lastModified: lastModifiedMatch ? new Date(lastModifiedMatch[1]) : null,
         etag: normalizeWebdavEtag(etagMatch?.[1]),
         isDirectory,
+        ...(itemCount === null ? {} : { itemCount }),
       });
     } catch (error) {
       const err = error as Error;
@@ -258,7 +339,7 @@ class NextcloudApiClient {
   private webdavUrl: string;
   private axiosInstance: AxiosInstance;
 
-  constructor(shareLink: string) {
+  constructor({ shareLink, password }: ShareAccess) {
     this.shareLink = shareLink;
     this.parsedLink = this.parseShareLink(shareLink);
 
@@ -296,12 +377,12 @@ class NextcloudApiClient {
       },
     });
 
-    // Set authentication exactly as cloudsend.sh does:
-    // Username = shareToken, Password = empty (for non-password protected shares)
+    // Set authentication exactly as cloudsend.sh does: username = share
+    // token, password = the share password (empty for an open share).
     this.axiosInstance.defaults.headers['X-Requested-With'] = 'XMLHttpRequest';
     this.axiosInstance.defaults.auth = {
       username: this.shareToken,
-      password: '',
+      password: password ?? '',
     };
 
     // Add response interceptor for error handling
@@ -326,10 +407,10 @@ class NextcloudApiClient {
 
   /**
    * Async factory that adds DNS-aware SSRF validation on top of the sync check.
-   * All call sites should use `await NextcloudApiClient.create(link)` instead of `new`.
+   * All call sites should use `await NextcloudApiClient.create(access)` instead of `new`.
    */
-  static async create(shareLink: string): Promise<NextcloudApiClient> {
-    const client = new NextcloudApiClient(shareLink);
+  static async create(access: ShareAccess): Promise<NextcloudApiClient> {
+    const client = new NextcloudApiClient(access);
     const urlCheck = await validateUrlForFetch(client.baseURL, {
       allowedProtocols: ['https:'],
     });
@@ -362,12 +443,11 @@ class NextcloudApiClient {
           'Content-Type': 'application/xml',
         },
         data: `<?xml version="1.0" encoding="utf-8" ?>
-               <propfind xmlns="DAV:">
+               <propfind xmlns="DAV:" xmlns:oc="http://owncloud.org/ns">
                    <prop>
                        <resourcetype/>
-                       <getcontentlength/>
-                       <getlastmodified/>
-                       <getetag/>
+                       <displayname/>
+                       <oc:permissions/>
                    </prop>
                </propfind>`,
       });
@@ -383,7 +463,8 @@ class NextcloudApiClient {
       // Eine Verbindung ist ein Ordner. Ein Link auf eine einzelne Datei ist
       // fast immer ein Versehen beim Teilen — lesbar, aber als Wolke-Ordner
       // nutzlos. Notebooks hängen ihn trotzdem an: sie testen nicht.
-      if (!COLLECTION_RE.test(String(response.data ?? ''))) {
+      const xml = String(response.data ?? '');
+      if (!COLLECTION_RE.test(xml)) {
         return {
           success: false,
           message: 'This link shares a single file, not a folder',
@@ -395,6 +476,8 @@ class NextcloudApiClient {
       return {
         success: true,
         message: 'Connection successful',
+        permissions: parsePermissions(xml),
+        folderName: this.folderNameFrom(xml),
       };
     } catch (error) {
       const err = error as Error;
@@ -405,9 +488,10 @@ class NextcloudApiClient {
 
       // Der Interceptor hat den axios-Fehler bereits zu `NextcloudHttpError`
       // normalisiert — `err.response` gibt es hier nicht mehr.
-      const errorCode = classifyWebdavStatus(statusOf(err));
+      const errorCode = classifyWebdavStatus(statusOf(err), davMessageOf(err));
       const messages: Record<Exclude<ConnectionErrorCode, 'unknown'>, string> = {
-        invalid_link: 'Authentication failed - share deleted, expired, or password-protected',
+        invalid_link: 'Authentication failed - share deleted or expired',
+        password_required: 'This share is password-protected - password missing or wrong',
         forbidden: 'Access forbidden - share may not be active',
         not_found: 'Share not found - check the share link',
         file_drop: 'Read access denied - this is a file-drop (upload only) share',
@@ -424,6 +508,39 @@ class NextcloudApiClient {
         errorCode: 'unknown',
       };
     }
+  }
+
+  /**
+   * Measured 22.12.2026 on wolke.netzbegruenung.de: the root's `displayname`
+   * is the folder name. A server that answers with the token or the endpoint
+   * instead gave us no name.
+   */
+  private folderNameFrom(xml: string): string | null {
+    const name = decodeXmlText(DISPLAYNAME_RE.exec(xml)?.[1] ?? '').trim();
+    return name && name !== this.shareToken && name !== 'webdav' ? name : null;
+  }
+
+  /**
+   * Die Rechte, die Nextcloud dem Link an der Freigabe-Wurzel gibt, als
+   * `oc:permissions`-Buchstaben (z. B. `RGDNVCK`), oder `null`, wenn der
+   * Server das Feld nicht liefert. Ein Lese-Verb wie jedes andere hier.
+   *
+   * Gemessen 21.12.2026 an wolke.netzbegruenung.de: ein Link mit „Bearbeiten
+   * erlauben" meldet an der Wurzel `RGDNVCK` (C Datei anlegen, K Ordner
+   * anlegen, N umbenennen, V verschieben). `ocs:share-permissions` gibt es
+   * unter `public.php/webdav` nicht (404 im Propstat).
+   */
+  async readRootPermissions(): Promise<string | null> {
+    const response = await this.axiosInstance.request<string>({
+      method: 'PROPFIND',
+      url: this.webdavUrl,
+      headers: { Depth: '0', 'Content-Type': 'application/xml' },
+      data: `<?xml version="1.0" encoding="utf-8" ?>
+             <d:propfind xmlns:d="DAV:" xmlns:oc="http://owncloud.org/ns">
+                 <d:prop><oc:permissions/></d:prop>
+             </d:propfind>`,
+    });
+    return parsePermissions(String(response.data ?? ''));
   }
 
   /**
@@ -456,13 +573,15 @@ class NextcloudApiClient {
           'Content-Type': 'application/xml',
         },
         data: `<?xml version="1.0" encoding="utf-8" ?>
-               <propfind xmlns="DAV:">
+               <propfind xmlns="DAV:" xmlns:nc="http://nextcloud.org/ns">
                    <prop>
                        <resourcetype/>
                        <getcontentlength/>
                        <getlastmodified/>
                        <displayname/>
                        <getetag/>
+                       <nc:contained-folder-count/>
+                       <nc:contained-file-count/>
                    </prop>
                </propfind>`,
       });
@@ -627,7 +746,8 @@ class NextcloudApiClient {
       return new NextcloudHttpError(
         (error.response.data as { message?: string })?.message || error.message,
         error.response.status,
-        error.response.statusText
+        error.response.statusText,
+        davErrorMessage(error.response.data)
       );
     } else if (error.request) {
       // Network error

@@ -1,19 +1,23 @@
-import { confirmChatAction } from '@gruenerator/chat';
+import {
+  countOpenConfirmCards,
+  requestFriendVisitNow,
+  useConfirmActionStore,
+  useConfirmCard,
+  type ConfirmActionData,
+  type ConfirmOutcomeHandler,
+} from '@gruenerator/chat';
 import { GROUPS_QUERY_KEY } from '@gruenerator/shared/groups';
+import { FRIENDS_LIST_KEY } from '@gruenerator/shared/hooks';
 import { Ionicons, type IoniconsIconName } from '@react-native-vector-icons/ionicons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback } from 'react';
 import { View, Text, Pressable, ActivityIndicator, StyleSheet } from 'react-native';
 
 import { colors, spacing, borderRadius, BODY_FONT, chatType } from '../../theme';
 import { actionUrlIsOpenable, actionUrlLabel, actionUrlToRoute } from '../../utils/actionUrl';
 
 import type { Theme } from '../../theme/colors';
-import type { ChatMessageMetadata } from '@gruenerator/chat';
-
-type ConfirmActionData = NonNullable<ChatMessageMetadata['confirmAction']>;
-type CardStatus = 'idle' | 'loading' | 'confirmed' | 'rejected' | 'error' | 'expired';
 
 // Native counterpart of web's ConfirmActionCard: chat proposes an action
 // (save as doc, modify board, share); the user confirms or rejects, the
@@ -30,6 +34,7 @@ const ICON_MAP: Record<ConfirmActionData['type'], IoniconsIconName> = {
   set_notebook_visibility: 'eye-outline',
   share_notebook: 'share-social-outline',
   set_group_visibility: 'eye-outline',
+  add_project_text: 'document-text-outline',
   create_recurring_task: 'repeat-outline',
   create_user_agent: 'sparkles-outline',
   share_user_agent: 'share-social-outline',
@@ -38,6 +43,9 @@ const ICON_MAP: Record<ConfirmActionData['type'], IoniconsIconName> = {
   create_antragsgruen_site: 'clipboard-outline',
   create_antragsgruen_motion: 'clipboard-outline',
   set_antragsgruen_agenda: 'list-outline',
+  edit_doc_text: 'create-outline',
+  wolke_reorganize: 'folder-open-outline',
+  change_friend_settings: 'settings-outline',
 };
 
 /**
@@ -50,34 +58,96 @@ const GROUP_LIST_CHANGING_TYPES: ReadonlySet<ConfirmActionData['type']> = new Se
   'join_group',
 ]);
 
-export function ConfirmActionCard({ action, theme }: { action: ConfirmActionData; theme: Theme }) {
-  const router = useRouter();
+function useOutcomeHandler(): ConfirmOutcomeHandler {
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState<CardStatus>('idle');
-  const [resultUrl, setResultUrl] = useState<string | null>(null);
-  const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  return useCallback(
+    (action, outcome) => {
+      // `confirmChatAction` POSTet an React Query vorbei, und `useUserGroups`
+      // hält seine Antwort zwei Minuten für frisch — ohne das hier zeigt die
+      // Projektliste das eben angelegte Projekt so lange nicht.
+      if (outcome.status !== 'confirmed') return;
+      if (GROUP_LIST_CHANGING_TYPES.has(action.type)) {
+        void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+      }
+      // Wie auf der Einstellungsseite: ein eben eingeschalteter Friend schreibt gleich.
+      if (action.type === 'change_friend_settings') {
+        void queryClient.invalidateQueries({ queryKey: FRIENDS_LIST_KEY });
+        requestFriendVisitNow();
+      }
+    },
+    [queryClient]
+  );
+}
+
+/**
+ * Alle Bestätigungskarten einer Antwort (Gegenstück zu `ConfirmActionList` im
+ * Web). Ab zwei offenen gibt es „Alle bestätigen".
+ */
+export function ConfirmActionList({
+  actions,
+  theme,
+}: {
+  actions: ConfirmActionData[];
+  theme: Theme;
+}) {
+  const onOutcome = useOutcomeHandler();
+  const cards = useConfirmActionStore((s) => s.cards);
+  const confirmAll = useConfirmActionStore((s) => s.confirmAll);
+  const open = countOpenConfirmCards(cards, actions);
+  const busy = actions.some((a) => cards[a.actionId]?.status === 'loading');
+
+  return (
+    <View>
+      {open >= 2 && (
+        <Pressable
+          onPress={() => void confirmAll(actions, onOutcome)}
+          disabled={busy}
+          style={[
+            styles.confirmButton,
+            styles.confirmAll,
+            { backgroundColor: colors.primary[600] },
+          ]}
+          accessibilityRole="button"
+          accessibilityState={{ disabled: busy }}
+        >
+          {busy ? (
+            <ActivityIndicator size="small" color={colors.white} />
+          ) : (
+            <Ionicons name="checkmark-done" size={15} color={colors.white} />
+          )}
+          <Text style={styles.confirmLabel}>Alle bestätigen ({open})</Text>
+        </Pressable>
+      )}
+      {actions.map((action) => (
+        <ConfirmActionCard
+          key={action.actionId}
+          action={action}
+          theme={theme}
+          onOutcome={onOutcome}
+        />
+      ))}
+    </View>
+  );
+}
+
+function ConfirmActionCard({
+  action,
+  theme,
+  onOutcome,
+}: {
+  action: ConfirmActionData;
+  theme: Theme;
+  onOutcome: ConfirmOutcomeHandler;
+}) {
+  const router = useRouter();
+  const { status, url, error: errorMessage } = useConfirmCard(action);
+  const decide = useConfirmActionStore((s) => s.decide);
+  const reset = useConfirmActionStore((s) => s.reset);
+  const resultUrl = status === 'confirmed' ? (url ?? null) : null;
 
   const handleConfirm = useCallback(
-    async (confirmed: boolean) => {
-      setStatus('loading');
-      const outcome = await confirmChatAction(action, confirmed);
-      if (outcome.status === 'error') {
-        setErrorMessage(outcome.message);
-        setStatus('error');
-        return;
-      }
-      if (outcome.status === 'confirmed') {
-        setResultUrl(outcome.url);
-        // `confirmChatAction` POSTet an React Query vorbei, und `useUserGroups`
-        // hält seine Antwort zwei Minuten für frisch — ohne das hier zeigt die
-        // Projektliste das eben angelegte Projekt so lange nicht.
-        if (GROUP_LIST_CHANGING_TYPES.has(action.type)) {
-          void queryClient.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
-        }
-      }
-      setStatus(outcome.status);
-    },
-    [action, queryClient]
+    (confirmed: boolean) => decide(action, confirmed, onOutcome),
+    [action, decide, onOutcome]
   );
 
   const openResult = useCallback(() => {
@@ -122,10 +192,7 @@ export function ConfirmActionCard({ action, theme }: { action: ConfirmActionData
       <View style={[styles.card, { borderColor: colors.error[500], backgroundColor: theme.card }]}>
         <Text style={[styles.errorText, { color: colors.error[500] }]}>{errorMessage}</Text>
         <Pressable
-          onPress={() => {
-            setStatus('idle');
-            setErrorMessage(null);
-          }}
+          onPress={() => reset(action.actionId)}
           style={[styles.cancelButton, { borderColor: theme.border }]}
           accessibilityRole="button"
         >
@@ -224,6 +291,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     gap: spacing.xsmall,
     marginLeft: spacing.large,
+  },
+  confirmAll: {
+    alignSelf: 'flex-start',
+    marginTop: spacing.xsmall,
   },
   confirmButton: {
     flexDirection: 'row',

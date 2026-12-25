@@ -14,10 +14,13 @@ import { type ToolId } from './toolRegistry';
  *   `PARTEITAGE_ADMIN_ONLY` in `services/parteitage/adminOnlyGate.ts`.
  * - `studio-ki-schnitt`: test phase; API gate `requireInstanceAdminMiddleware`
  *   on `/api/video-ai` in `routes.ts`.
+ * - `meetings`: test phase; API gate on `/api/meetings` in `routes.ts`. Also
+ *   drop `isAdmin` around the entry in `menuData.tsx` and in `App.tsx`.
  */
 const ADMIN_ONLY_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
   { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt' },
+  { id: 'meetings', path: '/meetings' },
 ] as const satisfies readonly { id: ToolId; path: string }[];
 
 export const isAdminOnlyTool = (id: string): boolean => ADMIN_ONLY_TOOLS.some((t) => t.id === id);

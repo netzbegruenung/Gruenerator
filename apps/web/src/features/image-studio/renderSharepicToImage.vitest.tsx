@@ -17,9 +17,12 @@ const mounts = vi.hoisted(() => ({
 }));
 const compose = vi.hoisted(() => ({ fn: vi.fn() }));
 const failing = vi.hoisted(() => ({ prepare: 'no' as 'no' | 'reject' | 'stall' | 'slow' }));
-const sentry = vi.hoisted(() => ({ captureException: vi.fn() }));
+const sentry = vi.hoisted(() => ({ captureException: vi.fn(), captureMessage: vi.fn() }));
 
-vi.mock('@sentry/react', () => ({ captureException: sentry.captureException }));
+vi.mock('@sentry/react', () => ({
+  captureException: sentry.captureException,
+  captureMessage: sentry.captureMessage,
+}));
 
 vi.mock('./freitext/composeForRender', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
@@ -74,6 +77,7 @@ describe('renderSharepicToImage', () => {
     compose.fn.mockReset();
     failing.prepare = 'no';
     sentry.captureException.mockClear();
+    sentry.captureMessage.mockClear();
   });
   afterEach(() => {
     vi.useRealTimers();
@@ -149,12 +153,42 @@ describe('renderSharepicToImage', () => {
     expect(handle.toDataURL).toHaveBeenLastCalledWith({ pixelRatio });
   });
 
+  // A sticker Vorlage's preview: the page without its background. The same
+  // props with and without it are two renders, not one shared from the queue.
+  it('leaves out the page background when asked for a transparent capture', async () => {
+    handle.settled = true;
+    const props = { line1: `x${seq++}` };
+    const result = renderSharepicToImage('dreizeilen', props, { transparent: true });
+    await vi.advanceTimersByTimeAsync(700);
+    await expect(result).resolves.toMatch(/^data:image\/png/);
+    expect(handle.toDataURL).toHaveBeenLastCalledWith({ pixelRatio: 2, includeBackground: false });
+
+    const opaque = renderSharepicToImage('dreizeilen', props);
+    await vi.advanceTimersByTimeAsync(700);
+    await expect(opaque).resolves.toMatch(/^data:image\/png/);
+    expect(handle.toDataURL).toHaveBeenLastCalledWith({ pixelRatio: 2 });
+  });
+
   // Its root inherits no context: without these the canvas would load every
   // share and stock photo as the multi-MB original instead of the WebP tier.
-  it("hands the offscreen canvas the Grünerator's image URLs", async () => {
+  it("hands a full render the Grünerator's image URLs", async () => {
+    handle.settled = true;
+    await Promise.all([
+      renderSharepicToImage('dreizeilen', { line1: `x${seq++}` }, { quality: 'full' }),
+      vi.advanceTimersByTimeAsync(500),
+    ]);
+    expect(mounts.services).toEqual([{ imageUrls: webCanvasImageUrls }]);
+  });
+
+  it('hands a chat preview the 1200 tier, also for a photo filling the frame', async () => {
     handle.settled = true;
     await Promise.all([render(), vi.advanceTimersByTimeAsync(500)]);
-    expect(mounts.services).toEqual([{ imageUrls: webCanvasImageUrls }]);
+    const urls = (mounts.services[0] as { imageUrls: typeof webCanvasImageUrls }).imageUrls;
+    const stock = '/api/image-picker/stock-image/a.jpg';
+    expect(urls.previewUrl(stock)).toBe(`${stock}?w=1200&fmt=webp`);
+    // The editor budgets a box at 2x against previewWidth: a full-width 1080px
+    // photo must stay on the preview tier, not fall through to the original.
+    expect(1080 * 2).toBeLessThanOrEqual(urls.previewWidth);
   });
 
   // #5255: a live Unsplash photo can take longer than ten seconds the first
@@ -235,5 +269,46 @@ describe('renderSharepicToImage', () => {
     expect(result).toBeNull();
     expect(compose.fn).not.toHaveBeenCalled();
     expect(mounts.props).toHaveLength(0);
+    // The app's render page only says "no image"; the cause has to be reported here.
+    expect(sentry.captureMessage).toHaveBeenCalledWith('sharepic creator props failed', {
+      tags: { sharepicRender: 'creator-props' },
+      extra: { issues: [{ path: 'creatorSpec.slides', code: 'too_small' }] },
+    });
+  });
+
+  const validCreator = (slide: number) => ({
+    creatorSpec: {
+      locale: 'de-DE',
+      slides: [
+        {
+          background: { kind: 'farbe', color: 'tanne' },
+          position: 'mitte',
+          align: 'links',
+          items: [{ type: 'headline', lines: ['Busse statt Stau'] }],
+          logo: false,
+        },
+      ],
+    },
+    attributions: [null],
+    slide,
+  });
+
+  it('reports a slide the composed deck does not have', async () => {
+    compose.fn.mockResolvedValue({ templateType: 'freeform', format: 'x', slides: [{}] });
+    await expect(renderSharepicToImage('freeform', validCreator(3))).resolves.toBeNull();
+    expect(sentry.captureMessage).toHaveBeenCalledWith('sharepic creator slide failed', {
+      tags: { sharepicRender: 'creator-slide' },
+      extra: { slide: 3, composedSlides: 1, specSlides: 1 },
+    });
+  });
+
+  it('reports a compose that throws', async () => {
+    const boom = new Error('compose broke');
+    compose.fn.mockRejectedValue(boom);
+    await expect(renderSharepicToImage('freeform', validCreator(0))).resolves.toBeNull();
+    expect(sentry.captureException).toHaveBeenCalledWith(boom, {
+      tags: { sharepicRender: 'creator-compose' },
+      extra: { specSlides: 1 },
+    });
   });
 });

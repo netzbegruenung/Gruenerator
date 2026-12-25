@@ -19,11 +19,11 @@
 import { randomUUID } from 'crypto';
 import fs from 'fs';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import sharp from 'sharp';
 
 import { env } from '../../config/env.js';
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
 
 import { type ThumbnailKind } from './thumbnailSignature.js';
@@ -32,8 +32,7 @@ import { type ThumbnailFormat, type ThumbnailWidth } from './thumbnailUrl.js';
 const fsPromises = fs.promises;
 const log = createLogger('thumbnails');
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const CACHE_ROOT = env.THUMBNAIL_CACHE_DIR ?? path.join(__dirname, '../../uploads/thumb-cache');
+const CACHE_ROOT = env.THUMBNAIL_CACHE_DIR ?? uploadsPath('thumb-cache');
 const CACHE_ROOT_RESOLVED = path.resolve(CACHE_ROOT);
 
 const CONTENT_TYPE: Record<ThumbnailFormat, string> = {

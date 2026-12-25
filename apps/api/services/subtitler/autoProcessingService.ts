@@ -6,11 +6,11 @@
 
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type AutoProgress, type JobErrorCode, type SubtitleSegment } from '@gruenerator/contracts';
 import { v4 as uuidv4 } from 'uuid';
 
+import { UPLOADS_ROOT, uploadsPath } from '../../config/uploadsRoot.js';
 import { toJobError } from '../../utils/errors/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -21,6 +21,7 @@ import { AudioEnhanceError } from '../voice/enhanceService.js';
 
 import AssSubtitleService from './assSubtitleService.js';
 import { enhanceVideoAudio } from './audioEnhance.js';
+import { concatVideos } from './concatVideos.js';
 import {
   calculateScaleFilter,
   buildFFmpegOutputOptions,
@@ -32,18 +33,15 @@ import { ffmpeg } from './ffmpegWrapper.js';
 import { generateManualSubtitles } from './manualSubtitleGeneratorService.js';
 import { autoSaveProject } from './projectSavingService.js';
 import { calculateFontSizing } from './subtitleSizingService.js';
-import { transcribeVideo } from './transcriptionService.js';
+import { transcribeVideoWithWords, type WordTimestamp } from './transcriptionService.js';
 import { probeVideoMetadata } from './videoMetadata.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
 
 const assService = new AssSubtitleService();
 
 const log = createLogger('auto-processing');
 
-const EXPORTS_DIR = path.join(__dirname, '../../uploads/exports');
-const UPLOADS_BASE_DIR = path.resolve(__dirname, '../../uploads');
+const EXPORTS_DIR = uploadsPath('exports');
+const UPLOADS_BASE_DIR = UPLOADS_ROOT;
 
 function validateVideoPath(videoPath: string, trustedSource = false): void {
   // A system-storage source (parteitag speech) lives outside uploads/ and was
@@ -114,6 +112,8 @@ interface ProcessingResult {
   autoProcessToken: string;
   segments: SubtitleSegment[];
   subtitles: string;
+  /** Word timings in seconds from the start of the input video. */
+  words: WordTimestamp[];
   metadata: VideoMetadata;
   /** The file the result was built from: the enhanced copy when enhancement ran, else the input. */
   sourcePath: string;
@@ -336,6 +336,7 @@ async function processVideoAutomatically(
       (metadata.height > TARGET_RESOLUTION && metadata.width >= metadata.height);
 
     let subtitles: string;
+    let words: WordTimestamp[];
 
     try {
       // Stored word timings (parteitag speech) replace the transcription —
@@ -345,14 +346,18 @@ async function processVideoAutomatically(
         // The locale drives both the transcription vocabulary and, further
         // down, the ASS style/font.
         usePrecomputed
-          ? generateManualSubtitles(precomputed.fullText, precomputed.words)
-          : transcribeVideo(sourcePath, 'manual', locale),
+          ? generateManualSubtitles(precomputed.fullText, precomputed.words).then((text) => ({
+              subtitles: text,
+              words: precomputed.words,
+            }))
+          : transcribeVideoWithWords(sourcePath, uploadId, 'manual', locale),
         needsPreScale
           ? preScaleVideo(sourcePath, metadata, TARGET_RESOLUTION)
           : Promise.resolve(null),
       ]);
 
-      subtitles = transcriptionResult;
+      subtitles = transcriptionResult.subtitles;
+      words = transcriptionResult.words;
       log.info(`Transcription complete: ${subtitles.split('\n\n').length} segments`);
 
       if (scaledPath) {
@@ -446,6 +451,7 @@ async function processVideoAutomatically(
       autoProcessToken,
       segments: subtitleSegments,
       subtitles,
+      words,
       metadata,
       sourcePath,
       notice: jobNotices.get(uploadId) ?? null,
@@ -517,7 +523,8 @@ async function exportWithEnhancements(
     styleOptions,
     'manual',
     stylePreference,
-    locale
+    locale,
+    heightPreference
   );
 
   const assFilePath = await assService.createTempAssFile(assResult.content, autoProcessToken);
@@ -727,6 +734,13 @@ interface StartAutoProcessingOptions {
    * time pollers see completion). Best-effort — errors are logged, not fatal.
    */
   onProjectSaved?: (projectId: string) => Promise<void>;
+  /**
+   * Further videos, in the order the person sorted them: joined after
+   * `videoPath` into one video before subtitling. The part lengths go into
+   * the project's `video_metadata.parts`, so the video editor can split the
+   * reel back into its clips.
+   */
+  appendPaths?: string[];
 }
 
 /**
@@ -752,6 +766,7 @@ async function startAutoProcessing(options: StartAutoProcessingOptions): Promise
     precomputed = null,
     sourceSystemMediaId = null,
     onProjectSaved,
+    appendPaths = [],
   } = options;
 
   await redisClient.set(
@@ -760,18 +775,42 @@ async function startAutoProcessing(options: StartAutoProcessingOptions): Promise
     { EX: 3600 }
   );
 
-  processVideoAutomatically(videoPath, uploadId, {
-    stylePreference: 'shadow',
-    heightPreference: 'tief',
-    locale,
-    maxResolution,
-    precomputed,
-    trustedSource: sourceSystemMediaId != null,
-    enhanceAudio,
-    ...(userId != null && { userId }),
-    originalFilename,
-  })
-    .then(async (result: ProcessingResult) => {
+  // Several videos: join them first (in the background, like the rest).
+  const joined: Promise<{ path: string; parts: number[] | null }> =
+    appendPaths.length === 0
+      ? Promise.resolve({ path: videoPath, parts: null })
+      : (async () => {
+          const output = `${videoPath}-reel.mp4`;
+          try {
+            const { partDurations } = await concatVideos([videoPath, ...appendPaths], output);
+            return { path: output, parts: partDurations };
+          } catch (error) {
+            // processVideoAutomatically reports its own failures; this one runs before it.
+            await updateProgress(uploadId, {
+              status: 'error',
+              stage: STAGES.ANALYZING.id,
+              stageName: STAGES.ANALYZING.name,
+              error: 'Die Videos konnten nicht zusammengefügt werden.',
+            });
+            throw error;
+          }
+        })();
+
+  joined
+    .then(({ path: inputPath, parts }) =>
+      processVideoAutomatically(inputPath, uploadId, {
+        stylePreference: 'shadow',
+        heightPreference: 'tief',
+        locale,
+        maxResolution,
+        precomputed,
+        trustedSource: sourceSystemMediaId != null,
+        enhanceAudio,
+        ...(userId != null && { userId }),
+        originalFilename,
+      }).then((result) => ({ result, parts }))
+    )
+    .then(async ({ result, parts }) => {
       let savedProjectId: string | null = null;
       if (userId) {
         try {
@@ -783,7 +822,8 @@ async function startAutoProcessing(options: StartAutoProcessingOptions): Promise
             uploadId,
             originalFilename,
             segments: result.segments,
-            metadata: result.metadata,
+            words: result.words,
+            metadata: parts ? { ...result.metadata, parts } : result.metadata,
             stylePreference: 'shadow',
             heightPreference: 'tief',
             subtitlePreference: 'manual',

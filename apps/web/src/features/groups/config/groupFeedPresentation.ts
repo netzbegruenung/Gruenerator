@@ -1,9 +1,14 @@
 import { getAgentSlug } from '@gruenerator/shared/agents';
-import { type GroupFeedItem, type GroupFeedKind } from '@gruenerator/shared/groups';
+import {
+  feedItemDisplayKind,
+  type GroupFeedItem,
+  type GroupFeedKind,
+} from '@gruenerator/shared/groups';
 import {
   PiBookOpen,
   PiChatText,
   PiFile,
+  PiFilePdf,
   PiFileText,
   PiNotebook,
   PiImage,
@@ -13,6 +18,7 @@ import {
   PiSquaresFour,
   PiTable,
   PiTextAa,
+  PiVideoCamera,
 } from 'react-icons/pi';
 
 import type { IconType } from 'react-icons';
@@ -32,7 +38,14 @@ export const FEED_KIND_ICONS: Record<GroupFeedKind, IconType> = {
   text: PiTextAa,
   template: PiFile,
   document: PiFile,
+  pdf: PiFilePdf,
+  video: PiVideoCamera,
 };
+
+/** Icon der Anzeige-Art: eine Folien-Präsentation trägt das Präsentations-, nicht das Sharepic-Icon. */
+export function feedItemIcon(item: GroupFeedItem): IconType {
+  return FEED_KIND_ICONS[feedItemDisplayKind(item)];
+}
 
 /**
  * Wohin „Öffnen" führt; `null` = kein Ziel (Sharepic-Vorlagen werden geklont,
@@ -45,7 +58,10 @@ export function feedItemHref(item: GroupFeedItem): string | null {
     case 'doc':
     case 'sheet':
     case 'pres':
+    case 'pdf':
       return `/office/${item.id}`;
+    case 'video':
+      return `/studio/videoeditor/${item.slug ?? item.id}`;
     case 'board':
       return `/boards/${item.id}`;
     case 'generator':

@@ -2,14 +2,20 @@ import { EditorChatPanel } from '@gruenerator/chat';
 import { CollabUnavailable, getAuthErrorMessage, useSyncGate } from '@gruenerator/collab';
 import { DocsProvider } from '@gruenerator/docs';
 import { getContractsClient } from '@gruenerator/shared/api';
-import {
-  ConfirmDialogProvider,
-  Fab,
-  useIsMobile,
-  useScreenCornerReservation,
-} from '@gruenerator/ui';
+import { PillButton } from '@gruenerator/shared/components/EditorChrome';
+import { slugifyName } from '@gruenerator/shared/utils';
+import { ConfirmDialogProvider, useScreenCornerReservation, Skeleton } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  lazy,
+  type ReactNode,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import { FiMessageSquare } from 'react-icons/fi';
 import { useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
@@ -19,29 +25,30 @@ import ErrorBoundary from '../../components/ErrorBoundary';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
 import { useBoardsTyped } from '../../hooks/useBoardsTyped';
 import { useHostAwareBack } from '../../hooks/useHostAwareBack';
-import useUserDefaults from '../../hooks/useUserDefaults';
 import { useAuthStore } from '../../stores/authStore';
+import { downloadBlob, downloadFile } from '../../utils/downloadFile';
 import { webAppDocsAdapter } from '../docs/docsAdapter';
 import { useTrashUndoToast } from '../trash/trashUndoToast';
 
 import { BoardActivitySheet } from './components/board-overview/BoardActivitySheet';
-import { BoardQuickBar } from './components/board-overview/BoardQuickBar';
-import { BoardSettingsSheet } from './components/board-overview/BoardSettingsSheet';
 import {
-  BoardSettingsOverlay,
-  type BoardSettingsSection,
-} from './components/board-overview/settings/BoardSettingsOverlay';
+  BoardActiveFilters,
+  BoardFilterControl,
+  BoardSearchControl,
+} from './components/board-overview/BoardQuickBar';
+import { BoardFieldsDialog } from './components/board-overview/settings/BoardFieldsDialog';
 import { BoardCalendarView } from './components/BoardCalendarView';
 import { BoardGanttView } from './components/BoardGanttView';
 import { BoardInlineHeader } from './components/BoardInlineHeader';
 import { BoardListView } from './components/BoardListView';
 import { BoardTableView } from './components/BoardTableView';
-import { CardContextMenu } from './components/CardContextMenu';
+import { CardContextMenu, type ColumnOrder } from './components/CardContextMenu';
 import { CardDetailPanel } from './components/CardDetailPanel';
 import { PlannerKanban } from './components/PlannerKanban';
 import { ViewSwitcher } from './components/ViewSwitcher';
 import { ViewToolbar } from './components/ViewToolbar';
-import { WhiteboardUnavailable } from './components/WhiteboardUnavailable';
+import { WhiteboardView } from './components/WhiteboardView';
+import { BoardEmbedContext } from './context/BoardEmbedContext';
 import { BoardReadOnlyContext } from './context/BoardReadOnlyContext';
 import { TaskDoneProvider, type TaskDoneValue } from './context/TaskDoneContext';
 import { useBoardActivityFeed } from './hooks/useBoardActivityFeed';
@@ -51,7 +58,15 @@ import { useBoardDetail } from './hooks/useBoardDetail';
 import { useBoardState } from './hooks/useBoardState';
 import { useDuplicateBoard } from './hooks/useDuplicateBoard';
 import { useViewData } from './hooks/useViewData';
+import {
+  boardToDeckCsv,
+  boardToDeckJson,
+  encodeUtf16le,
+  readBoardSnapshot,
+  type DeckExportFormat,
+} from './transfer/exportDeck';
 import { FIELD_IDS, getBoardType, isBoardArchived } from './types';
+import { moveWithinColumn } from './utils/columnOrder';
 import { getDoneStatusId } from './utils/taskDone';
 
 import type { BoardInitialStructure, RecurringSpawn, StatusChange } from './hooks/useBoardState';
@@ -60,22 +75,32 @@ import type { CellValue, Row, ViewLayout } from './types';
 import type { HocuspocusProvider } from '@hocuspocus/provider';
 import type { Doc } from 'yjs';
 
+import { cn } from '@/utils/cn';
 import { startTabLink } from '@/utils/startpage';
 
 const LazyBoardAssistantPanel = lazy(() =>
   import('./BoardAssistantPanel').then((m) => ({ default: m.BoardAssistantPanel }))
 );
 
-function BoardContent() {
-  const { id } = useParams<{ id: string }>();
+interface EmbeddedBoardProps {
+  boardId: string;
+  onLeave: () => void;
+  /** Hier zeigt das Board Suche, Filter und Menü; null, bis das Element steht. */
+  toolsSlot: HTMLElement | null;
+}
+
+interface BoardContentProps {
+  /** Eingebettet in eine andere Seite: das Board füllt deren Fläche statt des Fensters. */
+  embedded?: EmbeddedBoardProps;
+}
+
+function BoardContent({ embedded }: BoardContentProps) {
+  const params = useParams<{ id: string }>();
+  const id = embedded?.boardId ?? params.id;
+  const height = embedded ? 'h-full' : 'h-dvh';
   const user = useAuthStore((s) => s.user);
   const navigate = useNavigate();
   const location = useLocation();
-  const { get: getBoardsDefault, set: setBoardsDefault } = useUserDefaults<boolean>('boards');
-  const expertMode = getBoardsDefault('expertMode', false);
-  const handleExpertModeToggle = useCallback(() => {
-    void setBoardsDefault('expertMode', !expertMode);
-  }, [expertMode, setBoardsDefault]);
 
   const generatedStructure =
     (location.state as { generatedStructure?: BoardInitialStructure } | null)?.generatedStructure ??
@@ -83,7 +108,7 @@ function BoardContent() {
 
   const { data: board, isLoading } = useBoardDetail(id);
 
-  useDocumentTitle(board?.title);
+  useDocumentTitle(embedded ? null : board?.title);
 
   // useBoardsTyped mutations invalidate ['boards'], which prefix-matches and refreshes
   // this board's detail query (['boards', id]) too.
@@ -93,22 +118,14 @@ function BoardContent() {
   const { recordBoardEvent } = useBoardActivityFeed(id, false);
   const duplicateBoard = useDuplicateBoard(id);
 
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [activityOpen, setActivityOpen] = useState(false);
-  const [fullSettings, setFullSettings] = useState<{
-    open: boolean;
-    section: BoardSettingsSection;
-  }>({ open: false, section: 'general' });
-  const openFullSettings = useCallback(
-    (section: BoardSettingsSection = 'general') => setFullSettings({ open: true, section }),
-    []
-  );
 
   // Deleting the board we are looking at has to leave this page, and where
   // "away" is depends on the host: in the app's WebView `/workplace` is not a
   // way out but a chrome-less dead end (`RouteComponent` forces `noChrome`
   // while embedded), reachable only via the host's own close button.
-  const leaveBoard = useHostAwareBack(startTabLink('arbeiten'));
+  const leavePage = useHostAwareBack(startTabLink('arbeiten'));
+  const leaveBoard = embedded?.onLeave ?? leavePage;
   const showTrashUndo = useTrashUndoToast();
   const handleDelete = useCallback(() => {
     if (!id) return;
@@ -160,6 +177,25 @@ function BoardContent() {
   // Live comments: refetch a card's thread when the backend signals a change.
   useBoardCommentSignal(ydoc, id);
 
+  // Export in Decks Formaten, gelesen direkt aus dem Yjs-Dokument wie beim Whiteboard-Export.
+  const boardTitle = board?.title ?? 'Board';
+  const handleExport = useCallback(
+    (format: DeckExportFormat) => {
+      const snapshot = readBoardSnapshot(ydoc);
+      const name = slugifyName(boardTitle, 'board');
+      if (format === 'json') {
+        const json = JSON.stringify(boardToDeckJson(snapshot, boardTitle), null, 2);
+        void downloadFile(json, `${name}.json`, 'application/json');
+      } else {
+        const blob = new Blob([encodeUtf16le(boardToDeckCsv(snapshot))], {
+          type: 'text/csv;charset=UTF-16LE',
+        });
+        void downloadBlob(blob, `${name}.csv`);
+      }
+    },
+    [ydoc, boardTitle]
+  );
+
   useEffect(() => {
     if (!authError) return;
     const message = getAuthErrorMessage(authError);
@@ -170,14 +206,14 @@ function BoardContent() {
 
   if (isLoading) {
     return (
-      <div className="relative flex flex-col h-dvh bg-background">
-        <DottedBackground />
+      <div className={cn('relative flex flex-col bg-background', height)}>
+        {!embedded && <DottedBackground />}
         <div className="z-10 p-md sm:p-lg">
-          <div className="h-8 w-48 animate-pulse rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
+          <Skeleton className="h-8 w-48 rounded-md bg-grey-200 dark:bg-grey-800 mb-lg" />
           <div className="flex gap-5">
-            <div className="h-[400px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
-            <div className="h-[250px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
-            <div className="h-[320px] w-[280px] animate-pulse rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[400px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[250px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
+            <Skeleton className="h-[320px] w-[280px] rounded-xl bg-grey-100 dark:bg-grey-800/60" />
           </div>
         </div>
       </div>
@@ -186,8 +222,8 @@ function BoardContent() {
 
   if (!board) {
     return (
-      <div className="relative flex items-center justify-center h-dvh bg-background">
-        <DottedBackground />
+      <div className={cn('relative flex items-center justify-center bg-background', height)}>
+        {!embedded && <DottedBackground />}
         <span className="z-10 text-grey-500">Board nicht gefunden</span>
       </div>
     );
@@ -196,32 +232,51 @@ function BoardContent() {
   const boardType = getBoardType(board);
   const isWhiteboard = boardType === 'whiteboard';
 
+  const headerProps = {
+    title: board.title,
+    boardId: board.id,
+    isConnected: isConnected,
+    isSynced: isSynced,
+    isArchived: isBoardArchived(board),
+    readOnly: isReadOnly,
+    provider: provider,
+    onDelete: handleDelete,
+    onArchiveToggle: handleArchiveToggle,
+    onRename: handleRename,
+    onOpenActivity: isWhiteboard ? undefined : () => setActivityOpen(true),
+    onDuplicate: handleDuplicate,
+    onExport: isWhiteboard ? undefined : handleExport,
+    description: board.description ?? '',
+    onSaveDescription: isWhiteboard ? undefined : handleSaveDescription,
+    ...(embedded && { toolsSlot: embedded.toolsSlot }),
+  };
+
   return (
-    <div className="relative flex flex-col h-dvh bg-background">
-      {!isWhiteboard && <DottedBackground />}
-      <BoardInlineHeader
-        title={board.title}
-        boardId={board.id}
-        isConnected={isConnected}
-        isSynced={isSynced}
-        isArchived={isBoardArchived(board)}
-        readOnly={isReadOnly}
-        expertMode={expertMode}
-        provider={provider}
-        onDelete={handleDelete}
-        onArchiveToggle={handleArchiveToggle}
-        onExpertModeToggle={handleExpertModeToggle}
-        onRename={handleRename}
-        onOpenSettings={isWhiteboard ? undefined : () => setSettingsOpen(true)}
-        onOpenActivity={isWhiteboard ? undefined : () => setActivityOpen(true)}
-        onDuplicate={isWhiteboard ? undefined : handleDuplicate}
-        onOpenFullSettings={isWhiteboard ? undefined : openFullSettings}
-        compact={isWhiteboard}
-      />
+    <div className={cn('relative flex flex-col bg-background', height)}>
+      {!isWhiteboard && !embedded && <DottedBackground />}
+      {(offline || isWhiteboard) && <BoardInlineHeader {...headerProps} floating={isWhiteboard} />}
       {offline ? (
         <CollabUnavailable provider={provider} />
       ) : isWhiteboard ? (
-        <WhiteboardUnavailable ydoc={ydoc} isSynced={isSynced} title={board.title} />
+        <WhiteboardView
+          ydoc={ydoc}
+          provider={provider}
+          isSynced={isSynced}
+          readOnly={isReadOnly}
+          title={board.title}
+          comments={
+            user?.id
+              ? {
+                  boardId: board.id,
+                  user: {
+                    id: String(user.id),
+                    name: user.display_name ?? '',
+                    avatarRobotId: Number(user.avatar_robot_id) || 1,
+                  },
+                }
+              : undefined
+          }
+        />
       ) : (
         <BoardViewContent
           ydoc={ydoc}
@@ -235,28 +290,20 @@ function BoardContent() {
           userName={user?.display_name ?? null}
           boardId={board.id}
           boardTitle={board.title}
-          boardDescription={board.description ?? ''}
-          expertMode={expertMode}
-          settingsOpen={settingsOpen}
-          onSettingsOpenChange={setSettingsOpen}
           activityOpen={activityOpen}
           onActivityOpenChange={setActivityOpen}
-          onSaveDescription={handleSaveDescription}
-          isArchived={isBoardArchived(board)}
-          fullSettings={fullSettings}
-          onFullSettingsChange={setFullSettings}
-          onRename={handleRename}
-          onArchiveToggle={handleArchiveToggle}
-          onDelete={handleDelete}
-          onDuplicate={handleDuplicate}
+          renderHeader={(slots) => <BoardInlineHeader {...headerProps} {...slots} />}
         />
       )}
     </div>
   );
 }
 
-// `w-80` der Assistenten-Leiste, siehe unten.
-const ASSISTANT_PANEL_CORNERS = ['top-right', 'bottom-right'] as const;
+/** The chat pill sits in the bottom-left corner; floating neighbours move up. */
+function ChatToggleCornerReservation() {
+  useScreenCornerReservation({ corner: 'bottom-left', vertical: '4.5rem' });
+  return null;
+}
 
 function BoardViewContent({
   ydoc,
@@ -270,20 +317,9 @@ function BoardViewContent({
   userName,
   boardId,
   boardTitle,
-  boardDescription,
-  expertMode,
-  settingsOpen,
-  onSettingsOpenChange,
   activityOpen,
   onActivityOpenChange,
-  onSaveDescription,
-  isArchived,
-  fullSettings,
-  onFullSettingsChange,
-  onRename,
-  onArchiveToggle,
-  onDelete,
-  onDuplicate,
+  renderHeader,
 }: {
   ydoc: Doc;
   isSynced: boolean;
@@ -296,40 +332,29 @@ function BoardViewContent({
   userName: string | null;
   boardId: string;
   boardTitle: string;
-  boardDescription: string;
-  expertMode: boolean;
-  settingsOpen: boolean;
-  onSettingsOpenChange: (open: boolean) => void;
   activityOpen: boolean;
   onActivityOpenChange: (open: boolean) => void;
-  onSaveDescription: (value: string) => void;
-  isArchived: boolean;
-  fullSettings: { open: boolean; section: BoardSettingsSection };
-  onFullSettingsChange: (next: { open: boolean; section: BoardSettingsSection }) => void;
-  onRename: (title: string) => void;
-  onArchiveToggle: () => void;
-  onDelete: () => void;
-  onDuplicate: () => void;
+  /** The page's header, with this view's switcher and search/filter in its slots. */
+  renderHeader: (slots: {
+    viewMenu?: (entriesOnly: boolean) => ReactNode;
+    viewTools?: ReactNode;
+  }) => ReactNode;
 }) {
   const boardState = useBoardState(ydoc, isSynced, generatedStructure, isLocked);
   const [activeViewId, setActiveViewId] = useState('view-kanban-default');
   const [selectedRow, setSelectedRow] = useState<Row | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
+  const [fieldsOpen, setFieldsOpen] = useState(false);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [assistantMounted, setAssistantMounted] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [quickFilters, setQuickFilters] = useState<QuickFilter[]>([]);
   const [includeArchived, setIncludeArchived] = useState(false);
-  const isMobile = useIsMobile();
-
-  // Das offene Assistenten-Panel belegt die ganze rechte Kante; unter `md`
-  // deckt es den Bildschirm. Schwebende Nachbarn weichen aus bzw. verschwinden.
-  useScreenCornerReservation({
-    corner: ASSISTANT_PANEL_CORNERS,
-    horizontal: '20rem',
-    blocked: isMobile,
-    active: assistantOpen,
-  });
+  const chatToggleRef = useRef<HTMLButtonElement>(null);
+  const closeAssistant = useCallback(() => {
+    setAssistantOpen(false);
+    chatToggleRef.current?.focus();
+  }, []);
 
   // Deep-link to a specific card via `?card=<rowId>` (e.g. from an assignment /
   // comment notification). Resolve against ALL rows so quick-filters/archived
@@ -369,6 +394,18 @@ function BoardViewContent({
     currentUserName: userName ?? undefined,
   });
 
+  const quickFilterState = {
+    search: searchQuery,
+    onSearchChange: setSearchQuery,
+    quickFilters,
+    onToggleQuickFilter: toggleQuickFilter,
+    hasUser: Boolean(currentUserId || userName),
+    includeArchived,
+    onToggleArchived: () => setIncludeArchived((v) => !v),
+  };
+  // Counted outside expert mode too: the rules still filter the board there.
+  const ruleCount = activeView?.filters.length ?? 0;
+
   // Mirror a recurring follow-up card's due date into the relational table the
   // reminder worker scans (Yjs cells aren't queryable in SQL).
   const recordSpawns = useCallback(
@@ -391,6 +428,35 @@ function BoardViewContent({
     },
     [boardState, recordSpawns]
   );
+
+  // Single-pointer alternative to dragging a card within its column (WCAG 2.5.7):
+  // swaps two neighbours in the displayed order and persists it via the same
+  // path as the drag reorder. Only where that order is the stored order.
+  const columnOrder = useMemo<ColumnOrder | null>(() => {
+    const groupBy = activeView?.groupByFieldId;
+    const ordered =
+      !!groupBy &&
+      !swimlanes &&
+      (activeView?.layout === 'kanban' || activeView?.layout === 'list') &&
+      (activeView?.sorts.length ?? 0) === 0;
+    if (!ordered) return null;
+    const locate = (row: Row) => {
+      const group = groups.find((g) => g.rows.some((r) => r.id === row.id));
+      return group ? { group, index: group.rows.findIndex((r) => r.id === row.id) } : null;
+    };
+    return {
+      position: (row) => {
+        const hit = locate(row);
+        return hit
+          ? { index: hit.index, count: hit.group.rows.length, columnName: hit.group.groupName }
+          : null;
+      },
+      move: (row, direction) => {
+        const rows = moveWithinColumn(groups, row.id, direction);
+        if (rows) handleDragReorder(rows, groupBy);
+      },
+    };
+  }, [activeView, swimlanes, groups, handleDragReorder]);
 
   const queryClient = useQueryClient();
   const { setRowStatus, setRowDone, updateRowCell } = boardState;
@@ -517,50 +583,54 @@ function BoardViewContent({
           onUpdateRow={boardState.updateRow}
           onDelete={boardState.deleteRow}
           onDuplicate={handleDuplicateRow}
+          columnOrder={columnOrder}
         >
-          <BoardQuickBar
-            search={searchQuery}
-            onSearchChange={setSearchQuery}
-            quickFilters={quickFilters}
-            onToggleQuickFilter={toggleQuickFilter}
-            hasUser={Boolean(currentUserId || userName)}
-            includeArchived={includeArchived}
-            onToggleArchived={() => setIncludeArchived((v) => !v)}
+          {renderHeader({
+            viewMenu: (entriesOnly) => (
+              <ViewSwitcher
+                views={boardState.views}
+                activeViewId={activeViewId}
+                onViewChange={setActiveViewId}
+                onAddView={handleAddView}
+                onDeleteView={handleDeleteView}
+                onEditFields={readOnly ? undefined : () => setFieldsOpen(true)}
+                entriesOnly={entriesOnly}
+              />
+            ),
+            viewTools: (
+              <>
+                <BoardSearchControl search={searchQuery} onSearchChange={setSearchQuery} />
+                <BoardFilterControl
+                  {...quickFilterState}
+                  ruleCount={ruleCount}
+                  viewRules={
+                    activeView ? (
+                      <ViewToolbar
+                        fields={fields}
+                        activeView={activeView}
+                        onUpdateView={boardState.updateView}
+                      />
+                    ) : undefined
+                  }
+                />
+              </>
+            ),
+          })}
+          <BoardActiveFilters
+            {...quickFilterState}
+            ruleCount={ruleCount}
+            onClearRules={() => {
+              if (activeView) boardState.updateView(activeView.id, { filters: [] });
+            }}
           />
 
-          <BoardSettingsSheet
-            boardId={boardId}
-            boardTitle={boardTitle}
-            open={settingsOpen}
-            onOpenChange={onSettingsOpenChange}
-            description={boardDescription}
-            onSaveDescription={onSaveDescription}
+          <BoardFieldsDialog
+            open={fieldsOpen}
+            onOpenChange={setFieldsOpen}
             fields={boardState.fields}
-            rows={filteredRows}
-            onOpenFullSettings={() => onFullSettingsChange({ open: true, section: 'general' })}
-          />
-
-          <BoardSettingsOverlay
-            open={fullSettings.open}
-            onOpenChange={(open) => onFullSettingsChange({ ...fullSettings, open })}
-            section={fullSettings.section}
-            onSectionChange={(section) => onFullSettingsChange({ ...fullSettings, section })}
-            boardId={boardId}
-            boardTitle={boardTitle}
-            description={boardDescription}
-            isArchived={isArchived}
-            fields={boardState.fields}
-            views={boardState.views}
             addField={boardState.addField}
             updateField={boardState.updateField}
             removeField={boardState.removeField}
-            onAddView={handleAddView}
-            onRemoveView={handleDeleteView}
-            onRename={onRename}
-            onSaveDescription={onSaveDescription}
-            onArchiveToggle={onArchiveToggle}
-            onDuplicate={onDuplicate}
-            onDelete={onDelete}
           />
 
           <BoardActivitySheet
@@ -568,23 +638,6 @@ function BoardViewContent({
             open={activityOpen}
             onOpenChange={onActivityOpenChange}
           />
-
-          {expertMode && boardState.views.length > 0 && (
-            <>
-              <ViewSwitcher
-                views={boardState.views}
-                activeViewId={activeViewId}
-                onViewChange={setActiveViewId}
-                onAddView={handleAddView}
-                onDeleteView={handleDeleteView}
-              />
-              <ViewToolbar
-                fields={fields}
-                activeView={activeView}
-                onUpdateView={boardState.updateView}
-              />
-            </>
-          )}
 
           {layout === 'kanban' && (
             <PlannerKanban
@@ -605,7 +658,6 @@ function BoardViewContent({
               boardId={boardId}
               boardTitle={boardTitle}
               provider={provider}
-              expertMode={expertMode}
               deepLinkRow={layout === 'kanban' ? deepLinkRow : null}
               onDeepLinkConsumed={consumeDeepLink}
             />
@@ -663,32 +715,33 @@ function BoardViewContent({
               boardId={boardId}
               boardTitle={boardTitle}
               currentUserId={currentUserId}
-              expertMode={expertMode}
+              showEndDate={boardState.views.some((v) => v.layout === 'gantt')}
             />
           )}
 
-          {/* AI assistant — expert-only, and only once the board state is synced and a user is present. */}
-          {isSynced && userId && expertMode && !readOnly && (
+          {/* Chat — for everyone who may edit, once the board state is synced. */}
+          {isSynced && userId && !readOnly && (
             <>
-              {/* Hidden while the panel is open — the fixed panel overlays the FAB's
-              corner (composer/send button), and the panel has its own close button. */}
-              {!assistantOpen && (
-                <Fab
-                  icon={<FiMessageSquare />}
-                  aria-label="KI-Board-Assistent öffnen"
-                  title="KI-Board-Assistent"
-                  onClick={() => {
-                    setAssistantMounted(true);
-                    setAssistantOpen(true);
-                  }}
-                />
-              )}
+              <ChatToggleCornerReservation />
+              <PillButton
+                ref={chatToggleRef}
+                className="ec-pill ec-fab absolute z-20 left-4 bottom-3 max-md:left-3 max-md:bottom-4"
+                aria-label="Chat"
+                aria-expanded={assistantOpen}
+                onClick={() => {
+                  setAssistantMounted(true);
+                  setAssistantOpen((open) => !open);
+                }}
+              >
+                <FiMessageSquare />
+                <span className="max-md:hidden">Chat</span>
+              </PillButton>
               {assistantMounted && (
                 <EditorChatPanel
                   open={assistantOpen}
-                  onClose={() => setAssistantOpen(false)}
-                  closeLabel="Assistent schließen"
-                  placement="overlay"
+                  onClose={closeAssistant}
+                  closeLabel="Chat schließen"
+                  placement="floating"
                 >
                   <Suspense fallback={null}>
                     <LazyBoardAssistantPanel
@@ -711,12 +764,21 @@ function BoardViewContent({
   );
 }
 
-function BoardPage() {
+/** Das Board als Teil einer anderen Seite (Projekt → Aufgaben); die Höhe gibt der Rahmen vor. */
+export function EmbeddedBoard(embedded: EmbeddedBoardProps) {
+  return (
+    <BoardEmbedContext value={true}>
+      <BoardPage embedded={embedded} />
+    </BoardEmbedContext>
+  );
+}
+
+function BoardPage({ embedded }: BoardContentProps) {
   return (
     <DocsProvider adapter={webAppDocsAdapter}>
       <ErrorBoundary>
         <ConfirmDialogProvider>
-          <BoardContent />
+          <BoardContent {...(embedded && { embedded })} />
         </ConfirmDialogProvider>
       </ErrorBoundary>
     </DocsProvider>

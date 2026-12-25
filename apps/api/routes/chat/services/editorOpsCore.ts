@@ -27,11 +27,12 @@ import type { SSEWriter } from './sseHelpers.js';
  * canvas-editor applier's exhaustive switch). Carried as a union rather than
  * normalised, so neither vocabulary needs a cast at the planner boundary.
  */
-export type EditorOp = { type: string } | { kind: string };
+export type EditorOp = { type: string } | { kind: string } | { op: string };
 
 /** The discriminator value of one op, whichever key the surface spells it with. */
 function opLabel(op: EditorOp): string {
-  return 'type' in op ? op.type : op.kind;
+  if ('type' in op) return op.type;
+  return 'kind' in op ? op.kind : op.op;
 }
 
 /** One-line summary of a planned op batch, e.g. "1× format_range". */
@@ -68,6 +69,7 @@ const OP_WORDS: Readonly<Record<string, string>> = {
   delete_slide: 'Folie gelöscht',
   move_slide: 'Folie verschoben',
   set_deck_option: 'Präsentations-Einstellung',
+  set_field: 'Feld ausgefüllt',
 };
 
 /**

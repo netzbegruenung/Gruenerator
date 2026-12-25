@@ -9,18 +9,15 @@ import { checkCloudShareLink } from '@gruenerator/shared/utils';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
 
+import { decodeShareLinks, decodeShareLinksWithRest, encodeShareLinks } from './linkCodec.js';
+
 import type {
   NextcloudShareLink,
   ShareLinkValidation,
-  ShareLinkDeletionResult,
   UsageStats,
   ShareLinkUpdates,
   SharedWithUserLink,
 } from './types.js';
-
-function asLinks(raw: unknown): NextcloudShareLink[] {
-  return Array.isArray(raw) ? (raw as NextcloudShareLink[]) : [];
-}
 
 export class NextcloudShareManager {
   /**
@@ -62,15 +59,28 @@ export class NextcloudShareManager {
         throw new Error('Profile not found');
       }
 
-      const { links, result } = mutate(asLinks(profile.nextcloud_share_links));
+      // Gelesen wird entschlüsselt, geschrieben nur verschlüsselt — jede
+      // Änderung zieht damit auch Klartext-Altzeilen der Person nach
+      // (`linkCodec.ts`). Unlesbare Einträge gehen unverändert zurück.
+      const decoded = decodeShareLinksWithRest(profile.nextcloud_share_links);
+      const { links, result } = mutate(decoded.links);
 
       await postgres.transactionExec(
         client,
         'UPDATE profiles SET nextcloud_share_links = $1 WHERE id = $2',
-        [JSON.stringify(links), userId]
+        [JSON.stringify(encodeShareLinks(links, decoded.unreadable)), userId]
       );
       return result;
     });
+  }
+
+  /**
+   * Schreibt die Liste unverändert zurück — und damit verschlüsselt. Für den
+   * Start-Backfill (`services/migrations/encryptWolkeShareLinks.ts`), unter
+   * derselben Sperre wie jeder andere Schreiber.
+   */
+  static async reencryptShareLinks(userId: string): Promise<void> {
+    await this.mutateLinks(userId, (links) => ({ links, result: null }));
   }
 
   /**
@@ -81,7 +91,8 @@ export class NextcloudShareManager {
     shareLink: string,
     label: string = '',
     baseUrl: string = '',
-    shareToken: string = ''
+    shareToken: string = '',
+    password: string | null = null
   ): Promise<NextcloudShareLink> {
     try {
       console.log('[NextcloudShareManager] Saving Nextcloud share link', { userId, label });
@@ -113,7 +124,10 @@ export class NextcloudShareManager {
           label: label || null,
           base_url: baseUrl || null,
           share_token: shareToken || null,
+          password: password || null,
           is_active: true,
+          mcp_enabled: false,
+          write_enabled: false,
           created_at: new Date().toISOString(),
         };
 
@@ -159,7 +173,10 @@ export class NextcloudShareManager {
         label: null,
         base_url: validation.baseUrl || null,
         share_token: validation.shareToken || null,
+        password: null,
         is_active: true,
+        mcp_enabled: false,
+        write_enabled: false,
         created_at: new Date().toISOString(),
       };
       return { links: [...currentLinks, link], result: link };
@@ -185,10 +202,7 @@ export class NextcloudShareManager {
         { table: 'profiles' }
       );
 
-      const rawShareLinks: unknown = profile?.nextcloud_share_links;
-      const shareLinks: NextcloudShareLink[] = Array.isArray(rawShareLinks)
-        ? (rawShareLinks as NextcloudShareLink[])
-        : [];
+      const shareLinks = decodeShareLinks(profile?.nextcloud_share_links);
 
       // Sort by created_at descending (newest first)
       const sortedLinks = shareLinks.sort(
@@ -227,10 +241,7 @@ export class NextcloudShareManager {
         { table: 'profiles' }
       );
 
-      const rawShareLinksById: unknown = profile?.nextcloud_share_links;
-      const shareLinks: NextcloudShareLink[] = Array.isArray(rawShareLinksById)
-        ? (rawShareLinksById as NextcloudShareLink[])
-        : [];
+      const shareLinks = decodeShareLinks(profile?.nextcloud_share_links);
       const shareLink = shareLinks.find((link: NextcloudShareLink) => link.id === shareLinkId);
 
       if (!shareLink) {
@@ -255,7 +266,11 @@ export class NextcloudShareManager {
     updates: ShareLinkUpdates
   ): Promise<NextcloudShareLink> {
     try {
-      console.log('[NextcloudShareManager] Updating share link', { userId, shareLinkId, updates });
+      console.log('[NextcloudShareManager] Updating share link', {
+        userId,
+        shareLinkId,
+        fields: Object.keys(updates),
+      });
 
       if (!userId || !shareLinkId) {
         throw new Error('User ID and share link ID are required');
@@ -274,7 +289,16 @@ export class NextcloudShareManager {
           label: updates.label != null ? updates.label : originalLink.label,
           base_url: updates.base_url != null ? updates.base_url : originalLink.base_url,
           share_token: updates.share_token != null ? updates.share_token : originalLink.share_token,
+          // `null` entfernt das Passwort, fehlend lässt es stehen.
+          password:
+            updates.password === undefined ? originalLink.password : updates.password || null,
           is_active: updates.is_active != null ? updates.is_active : originalLink.is_active,
+          mcp_enabled: updates.mcp_enabled != null ? updates.mcp_enabled : originalLink.mcp_enabled,
+          // Ein anderer Link ist eine andere Freigabe: das Schreibrecht galt der alten.
+          write_enabled:
+            updates.share_link != null && updates.share_link !== originalLink.share_link
+              ? false
+              : (updates.write_enabled ?? originalLink.write_enabled),
           updated_at: new Date().toISOString(),
         };
 
@@ -296,49 +320,67 @@ export class NextcloudShareManager {
   }
 
   /**
-   * Delete a share link
+   * Replaces the link of a connection (expired, or shared again as editable)
+   * and keeps everything the person set on it: id, name, KI-Freigabe and, over
+   * the id, the projects. Writing survives only if the new link allows it.
    */
-  static async deleteShareLink(
+  static async renewShareLink(
     userId: string,
-    shareLinkId: string
-  ): Promise<ShareLinkDeletionResult> {
-    try {
-      console.log('[NextcloudShareManager] Deleting share link', { userId, shareLinkId });
-
-      if (!userId || !shareLinkId) {
-        throw new Error('User ID and share link ID are required');
-      }
-
-      await this.mutateLinks(userId, (currentLinks) => {
-        if (!currentLinks.some((link) => link.id === shareLinkId)) {
-          throw new Error('Share link not found or no permission to delete');
-        }
-        return {
-          links: currentLinks.filter((link) => link.id !== shareLinkId),
-          result: null,
-        };
-      });
-
-      const postgres = await this.getPostgres();
-
-      // Cascade: remove any group shares that point at this link. There is no FK
-      // (content_id is just TEXT in group_content_shares), so we delete manually.
-      await postgres.exec(
-        `DELETE FROM group_content_shares
-         WHERE content_type = 'nextcloud_share_link'
-           AND content_id = $1
-           AND shared_by_user_id = $2`,
-        [shareLinkId, userId]
-      );
-
-      console.log('[NextcloudShareManager] Share link deleted successfully', { shareLinkId });
-      return { success: true, deletedId: shareLinkId };
-    } catch (error) {
-      console.error('[NextcloudShareManager] Error in deleteShareLink', {
-        error: (error as Error).message,
-      });
-      throw error;
+    shareLinkId: string,
+    renewed: Pick<NextcloudShareLink, 'share_link' | 'base_url' | 'share_token' | 'password'> & {
+      canWrite: boolean;
     }
+  ): Promise<{ link: NextcloudShareLink; writeRevoked: boolean }> {
+    const { canWrite, ...access } = renewed;
+    return this.mutateLinks(userId, (currentLinks) => {
+      const current = currentLinks.find((link) => link.id === shareLinkId);
+      if (!current) throw new Error('Share link not found or no permission to update');
+      if (
+        currentLinks.some(
+          (link) => link.id !== shareLinkId && link.share_link === access.share_link
+        )
+      ) {
+        throw new Error('This share link is already saved');
+      }
+      const link: NextcloudShareLink = {
+        ...current,
+        ...access,
+        is_active: true,
+        write_enabled: current.write_enabled && canWrite,
+        updated_at: new Date().toISOString(),
+      };
+      return {
+        links: currentLinks.map((entry) => (entry.id === shareLinkId ? link : entry)),
+        result: { link, writeRevoked: current.write_enabled && !canWrite },
+      };
+    });
+  }
+
+  /**
+   * Removes a connection and returns it, decrypted, for the undo. The project
+   * shares have no FK to it: `services/files/wolkeDisconnect.ts` takes both.
+   */
+  static async removeShareLink(userId: string, shareLinkId: string): Promise<NextcloudShareLink> {
+    return this.mutateLinks(userId, (currentLinks) => {
+      const removed = currentLinks.find((link) => link.id === shareLinkId);
+      if (!removed) throw new Error('Share link not found or no permission to delete');
+      return { links: currentLinks.filter((link) => link.id !== shareLinkId), result: removed };
+    });
+  }
+
+  /** Puts a removed connection back as it was, same id and settings. */
+  static async reinsertShareLink(
+    userId: string,
+    link: NextcloudShareLink
+  ): Promise<NextcloudShareLink> {
+    return this.mutateLinks(userId, (currentLinks) => {
+      if (
+        currentLinks.some((entry) => entry.id === link.id || entry.share_link === link.share_link)
+      ) {
+        throw new Error('This share link is already saved');
+      }
+      return { links: [...currentLinks, link], result: link };
+    });
   }
 
   /**
@@ -383,10 +425,7 @@ export class NextcloudShareManager {
         { table: 'profiles' }
       );
 
-      const rawShareLinksStats: unknown = profile?.nextcloud_share_links;
-      const shareLinks: NextcloudShareLink[] = Array.isArray(rawShareLinksStats)
-        ? (rawShareLinksStats as NextcloudShareLink[])
-        : [];
+      const shareLinks = decodeShareLinks(profile?.nextcloud_share_links);
 
       const stats: UsageStats = {
         totalLinks: shareLinks.length,
@@ -470,12 +509,10 @@ export class NextcloudShareManager {
 
     const result: SharedWithUserLink[] = [];
     for (const row of rows ?? []) {
-      const links: NextcloudShareLink[] = Array.isArray(row.owner_links)
-        ? (row.owner_links as NextcloudShareLink[])
-        : [];
+      const links = decodeShareLinks(row.owner_links);
       const link = links.find((l) => l.id === row.content_id);
       // If the owner deleted the link but the group_content_shares row still
-      // exists, the cascade in deleteShareLink should have removed it. Skip
+      // exists, `disconnectShareLink` should have removed it. Skip
       // dangling rows defensively rather than throwing here.
       if (!link) continue;
       result.push({
@@ -488,6 +525,21 @@ export class NextcloudShareManager {
       });
     }
     return result;
+  }
+
+  /**
+   * Eine Verbindung, die diese Person nutzen darf: eigene oder in eines ihrer
+   * Projekte geteilte. Für Prüfungen, die das gespeicherte Passwort brauchen,
+   * das nie zum Client geht.
+   */
+  static async findAccessibleShareLink(
+    userId: string,
+    shareLinkId: string
+  ): Promise<NextcloudShareLink | null> {
+    const own = (await this.getShareLinks(userId)).find((link) => link.id === shareLinkId);
+    if (own) return own;
+    const shared = await this.listLinksSharedWithUser(userId);
+    return shared.find((entry) => entry.link.id === shareLinkId)?.link ?? null;
   }
 
   /**

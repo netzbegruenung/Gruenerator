@@ -2,7 +2,6 @@ import { AssistantRuntimeProvider, useLocalRuntime } from '@assistant-ui/react-n
 import {
   convertNotebookLoadedMessages,
   createThreadHistoryAdapter,
-  toNotebookAnswerMode,
   transformMessageLike,
   useNotebookChatAdapter,
 } from '@gruenerator/chat';
@@ -45,7 +44,6 @@ export function MobileNotebookChatProvider({
   threadId,
 }: MobileNotebookChatProviderProps) {
   const { locale } = useAuth();
-  const answerMode = usePreferencesStore((s) => s.notebookAnswerMode);
   const depth = usePreferencesStore((s) => s.notebookDepth);
 
   const adapter = useNotebookChatAdapter({
@@ -56,8 +54,6 @@ export function MobileNotebookChatProvider({
       return filter.notebookId === notebookId ? filter.keywordFilters : undefined;
     },
     mode: depth,
-    answerMode: toNotebookAnswerMode(answerMode),
-    magicSearch: answerMode === 'auto',
     threadId: threadId ?? null,
   });
 

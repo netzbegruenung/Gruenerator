@@ -6,7 +6,6 @@ import { buildFeatureIndex } from '../features/global-search/featureIndex';
 import { useAuthStore } from '../stores/authStore';
 
 import { isAdminOnlyPath, isAdminOnlyTool, withAdminToolGate } from './adminToolsGate';
-import { CANVAS_TOOLS } from './workplaceToolsConfig';
 
 const Page = withAdminToolGate(() => <p>Admin-Inhalt</p>);
 const setAdmin = (isAdmin: boolean) =>
@@ -39,6 +38,9 @@ describe('admin tools gate', () => {
     expect(isAdminOnlyPath('/parteitage/ldk-nrw')).toBe(true);
     expect(isAdminOnlyPath('/studio/ki-schnitt')).toBe(true);
     expect(isAdminOnlyPath('/studio/ki-schnitt/radweg-a1b2c3')).toBe(true);
+    expect(isAdminOnlyPath('/meetings/fraktion-a1b2c3')).toBe(true);
+    expect(isAdminOnlyPath('/wrapped')).toBe(false);
+    expect(isAdminOnlyPath('/wrapped/berlin')).toBe(false);
     expect(isAdminOnlyPath('/studio/videoeditor')).toBe(false);
   });
 
@@ -48,10 +50,5 @@ describe('admin tools gate', () => {
       buildFeatureIndex({ ...base, canSeeAdminTools }).map((h) => h.path);
     expect(paths(false).some(isAdminOnlyPath)).toBe(false);
     expect(paths(true)).toEqual(expect.arrayContaining(['/parteitage', '/studio/ki-schnitt']));
-  });
-
-  it('marks the studio tiles of both tools as admin-only', () => {
-    const adminTiles = CANVAS_TOOLS.filter((t) => isAdminOnlyTool(t.id)).map((t) => t.id);
-    expect(adminTiles).toEqual(['studio-ki-schnitt', 'parteitage']);
   });
 });

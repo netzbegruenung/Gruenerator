@@ -22,6 +22,7 @@ export {
   ResponsiveMenuToggle,
 } from './components/responsive-menu';
 export { useAutoAdvance } from './hooks/use-auto-advance';
+export { useDismissibleHover } from './hooks/use-dismissible-hover';
 export {
   registerFeedbackRequestHandler,
   canRequestFeedback,
@@ -132,6 +133,7 @@ export {
   IconButtonRow,
   iconButtonRowVariants,
 } from './components/icon-button';
+export { FieldError } from './components/field-error';
 export { Input } from './components/input';
 export { Label } from './components/label';
 export { Popover, PopoverContent, PopoverTrigger, PopoverAnchor } from './components/popover';
@@ -226,6 +228,7 @@ export {
 } from './components/multi-step-form';
 export { SelectCard, type SelectCardProps } from './components/select-card';
 export { LiteTooltip, type LiteTooltipProps } from './components/lite-tooltip';
+export { Announcer, announce, useAnnouncement } from './components/announcer';
 export { Toaster } from './components/sonner';
 export { toast } from 'sonner';
 export { isToastEvent } from './lib/toastEvent';
@@ -252,6 +255,32 @@ export { ProcessingState, type ProcessingStateProps } from './components/process
 export { PreviewImage, type PreviewImageProps } from './components/preview-image';
 export { FeatureCard, type FeatureCardProps } from './components/feature-card';
 export { InteractiveCard, interactiveCardControl } from './components/interactive-card';
+export {
+  WidgetCard,
+  WidgetCardHeader,
+  WidgetListRow,
+  WidgetNote,
+  WidgetPlacementContext,
+  WidgetRow,
+  WidgetSummaryRow,
+  widgetAction,
+  widgetFrame,
+  widgetListFrame,
+  widgetPadding,
+  widgetRowVariants,
+  widgetTitle,
+  type WidgetPlacement,
+} from './components/widget-card';
+export {
+  OverviewCard,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  overviewAction,
+  type OverviewCardProps,
+} from './components/overview-card';
+export { DialogFrame } from './components/dialog-frame';
+export { AdvancedSettings, SettingRow } from './components/setting-row';
 export {
   ShowcaseCard,
   ShowcaseCardIcons,

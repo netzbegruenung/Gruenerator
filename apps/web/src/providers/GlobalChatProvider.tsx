@@ -2,36 +2,62 @@ import {
   GrueneratorChatProvider,
   TooltipProvider,
   preloadChatRuntime,
+  requestThreadListReload,
+  type ArtifactShareTarget,
   type ChatConfig,
+  type ChatVoice,
   type SharepicVariant,
 } from '@gruenerator/chat';
-import { type RoleRef } from '@gruenerator/contracts';
+import {
+  type CanvasSharepicOpsBody,
+  type RoleRef,
+  type SharepicQuickEditBody,
+} from '@gruenerator/contracts';
 import { ApiError, getContractsClient, type UnauthorizedInfo } from '@gruenerator/shared/api';
-import { useQuery } from '@tanstack/react-query';
-import { useCallback, useEffect, useMemo, useRef, type ReactNode } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  Suspense,
+  lazy,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { useLocation, useNavigate } from 'react-router-dom';
 
 import { handleUnauthorized } from '../components/utils/apiClient';
 import { CHUNK_PAGE_SIZE } from '../features/admin/hooks/useChunkInspector';
-import { QUERY_KEYS } from '../features/auth/hooks/useProfileData';
-import { profileApiService } from '../features/auth/services/profileApiService';
 import {
   ChatPdfLetterheadExportHost,
   requestPdfLetterheadExport,
 } from '../features/chat/ChatPdfLetterheadExport';
 import { ChatSourceReaderHost, requestChatSourceReader } from '../features/chat/ChatSourceReader';
+import { computerUseBridge } from '../features/desktop/computerUseBridge';
 import { useModelPreferences } from '../features/models/hooks/useModelPreferences';
-import { useNotebookChatStore } from '../features/notebook/stores/notebookChatStore';
-import { resolveNotebookChatEntries } from '../features/notebook/utils/notebookChatResolver';
+import {
+  type NotebookChat,
+  useNotebookChatStore,
+} from '../features/notebook/stores/notebookChatStore';
+import { QUERY_KEYS } from '../features/profile/hooks/useProfileData';
+import { profileApiService } from '../features/profile/services/profileApiService';
+import { useSettingsDialogStore } from '../features/settings/settingsDialogStore';
+import SharepicQualityConsentDialog from '../features/sharepic-quality/SharepicQualityConsentDialog';
+import { promptSharepicQualityConsent } from '../features/sharepic-quality/sharepicQualityPrompt';
 import { useTrashUndoToast } from '../features/trash/trashUndoToast';
 import { useSetUserDefault } from '../features/user-defaults/userDefaultsQueries';
-import { mistralChatVoice } from '../features/voice-agent-test/chatVoice';
+import { useReasoningSettings } from '../features/user-defaults/useReasoningSettings';
 import { sessionDebug } from '../lib/sessionDebug';
 import { runPython } from '../services/pythonInterpreter';
 import { useAuthStore } from '../stores/authStore';
 import { getDesktopToken } from '../utils/desktopAuth';
 import { getDevBypassUserId } from '../utils/devBypassUser';
 import { isDesktopApp, resolveApiAssetUrl } from '../utils/platform';
+
+const ArtifactShareBridge = lazy(() =>
+  import('../features/chat/ArtifactShareBridge').then((m) => ({ default: m.ArtifactShareBridge }))
+);
 
 /**
  * Platform-aware fetch for the chat runtime (streaming endpoints).
@@ -60,9 +86,42 @@ const chatFetch = async (url: string, options?: RequestInit): Promise<Response> 
   return fetch(url, { ...options, credentials: 'include' });
 };
 
-// Variant ids with an in-flight mint-on-open, to drop concurrent double-clicks
-// (see onEditSharepic). Module scope: the provider is a singleton.
-const mintingVariantIds = new Set<string>();
+// In-flight mints by variant id. The server mint is idempotent on the (thread,
+// variant) binding only once one has finished: two concurrent mints both pass
+// the binding lookup and leave an orphaned canvas. The auto-save after a turn
+// and a click on „Im Studio öffnen" therefore share one request. Module scope:
+// the provider is a singleton.
+const mintsInFlight = new Map<string, Promise<string>>();
+
+/** Mints a chat sharepic variant as a canvas and returns its id. */
+function mintChatSharepic(variant: SharepicVariant, threadId: string): Promise<string> {
+  const running = mintsInFlight.get(variant.id);
+  if (running) return running;
+  const mint = (async () => {
+    const { chatMintBody } = await import('../features/image-studio/freitext/chatMintBody');
+    const res = await getContractsClient().canvas.fromVariant({
+      body: { ...(await chatMintBody(variant)), threadId, variantId: variant.id },
+    });
+    if (res.status !== 201) throw new ApiError(res.status, `mint failed (HTTP ${res.status})`);
+    return res.body.canvasId;
+  })().finally(() => mintsInFlight.delete(variant.id));
+  mintsInFlight.set(variant.id, mint);
+  return mint;
+}
+
+/**
+ * The one notebook-collections cache entry: the thread list reads it here, the
+ * profile/notebook pages share its key, and the chat @mention list fetches through
+ * it (`fetchUserNotebooks`), so `GET /api/auth/notebook-collections` runs once.
+ */
+function notebookCollectionsQueryOptions(userId: string | undefined) {
+  return {
+    queryKey: QUERY_KEYS.notebookCollections(userId),
+    queryFn: profileApiService.getNotebookCollections,
+    enabled: !!userId,
+    staleTime: 15 * 60_000,
+  };
+}
 
 // DOM id of the sidebar slot the global thread list renders into. The slot
 // element lives in the layout Sidebar; the chat runtime renders the thread list
@@ -73,6 +132,11 @@ interface GlobalChatProviderProps {
   children: ReactNode;
 }
 
+type ResolveNotebookChatEntries = (
+  chats: Record<string, NotebookChat>,
+  userCollections: Array<{ id: string; name: string }>
+) => Array<{ collectionKey: string; title: string; path: string; timestamp: number }>;
+
 export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
   const userId = useAuthStore((s) => s.user?.id);
   const userName = useAuthStore((s) => s.user?.display_name);
@@ -80,6 +144,21 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
   const navigate = useNavigate();
   const location = useLocation();
   const { enabledModelIds } = useModelPreferences({ enabled: !!userId });
+  const reasoningSettings = useReasoningSettings();
+
+  // The Mistral voice adapter is for instance admins only; loaded on demand so
+  // it stays out of the entry's static closure (#5891).
+  const [chatVoice, setChatVoice] = useState<ChatVoice | undefined>(undefined);
+  useEffect(() => {
+    if (!isInstanceAdmin) return;
+    let live = true;
+    void import('../features/voice-agent-test/chatVoice').then((m) => {
+      if (live) setChatVoice(m.mistralChatVoice);
+    });
+    return () => {
+      live = false;
+    };
+  }, [isInstanceAdmin]);
 
   // Rollenwahl im Composer → Konto-Voreinstellung. Über einen Ref, weil
   // `chatConfig` nur bei einem Wechsel von `isInstanceAdmin` neu gebaut wird
@@ -93,12 +172,8 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
   // Notebook collections name the notebook chats in the thread list. Same key and
   // fetcher as the profile/notebook pages (and the /auth/init seed), so it joins
   // their request instead of issuing a second one.
-  const { data: notebookCollections } = useQuery({
-    queryKey: QUERY_KEYS.notebookCollections(userId),
-    queryFn: profileApiService.getNotebookCollections,
-    enabled: !!userId,
-    staleTime: 15 * 60_000,
-  });
+  const queryClient = useQueryClient();
+  const { data: notebookCollections } = useQuery(notebookCollectionsQueryOptions(userId));
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -132,7 +207,29 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
     };
   }, []);
 
+  // The resolver carries every notebook page config (~29 KB minified), so it
+  // loads after mount instead of with the entry (#5891). A thread list read
+  // before it arrives gets no notebook entries and is re-run once it is here.
+  const resolverRef = useRef<ResolveNotebookChatEntries | null>(null);
+  const listedWithoutResolverRef = useRef(false);
+  useEffect(() => {
+    let live = true;
+    void import('../features/notebook/utils/notebookChatResolver').then((m) => {
+      if (!live) return;
+      resolverRef.current = m.resolveNotebookChatEntries;
+      if (listedWithoutResolverRef.current) requestThreadListReload();
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
   const getExternalThreads = useCallback(() => {
+    const resolveNotebookChatEntries = resolverRef.current;
+    if (!resolveNotebookChatEntries) {
+      listedWithoutResolverRef.current = true;
+      return [];
+    }
     const userCols = qaRef.current.map((c) => ({ id: c.id, name: c.name }));
     const entries = resolveNotebookChatEntries(chatsRef.current, userCols);
     return entries.map((e) => ({
@@ -196,6 +293,23 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       },
       wolkeConnectUrl: '/settings/wolke',
       onOpenSourceDocument: requestChatSourceReader,
+      // The bridge is off the boot path (lazy below); a click before it mounted is a no-op.
+      openArtifactShare: (target: ArtifactShareTarget) =>
+        void import('../features/chat/ArtifactShareBridge').then((m) =>
+          m.requestArtifactShare(target)
+        ),
+      copyArtifactLink: (target: ArtifactShareTarget) =>
+        import('../features/chat/artifactLink').then((m) => m.copyArtifactLink(target)),
+      onCanvasDuplicated: (newCanvasId: string) =>
+        void import('../features/chat/artifactLink').then((m) => m.announceCanvasCopy(newCanvasId)),
+      // Deferred past the plus menu's close, like the sidebar's settings rows:
+      // closing menu and opening dialog would fight over Radix's focus lock.
+      onOpenConnectorSettings: () =>
+        setTimeout(() => useSettingsDialogStore.getState().openSettings('konnektoren'), 0),
+      // The memory review („Von selbst merken") only runs for a client that
+      // names itself as web — the one with memory management (Einstellungen →
+      // Erinnerungen) to review or delete what it keeps.
+      platform: 'web' as const,
       // Nur für Instanz-Admins: die Rolle lebt in apps/web, die Route auch.
       // packages/chat bekommt fertig entschieden, ob es etwas anzuzeigen gibt.
       chunkInspectorHref: isInstanceAdmin
@@ -215,7 +329,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
           }
         : undefined,
       // Interner Test: Mistrals Voice-Agent geht über den globalen Endpunkt.
-      voice: isInstanceAdmin ? mistralChatVoice : undefined,
+      voice: isInstanceAdmin ? chatVoice : undefined,
       // The render stack (canvas composer, ggraphic, screenshot, zip) is ~340 kB
       // of minified JS. This provider sits at the app root, so a static import
       // ships it on every first load; load it on the first sharepic instead.
@@ -223,6 +337,11 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         (await import('../features/image-studio/renderSharepicToImage')).renderSharepicToImage(
           ...args
         ),
+      preloadSharepicRenderer: () => {
+        void import('../features/image-studio/renderSharepicToImage').then((m) =>
+          m.preloadSharepicRenderer()
+        );
+      },
       renderSharepicSheet: async (initialProps: Record<string, unknown>) =>
         (await import('../features/image-studio/freitext/creatorRender')).renderSharepicSheet(
           initialProps
@@ -230,6 +349,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       reviewSharepic: async (input: Parameters<NonNullable<ChatConfig['reviewSharepic']>>[0]) =>
         (await import('../features/image-studio/freitext/creatorRender')).reviewChatSharepic(input),
       runPython,
+      ...(isDesktopApp() && { computerUse: computerUseBridge }),
       onEditSharepic: (variant: SharepicVariant, opts?: { threadId: string | null }) => {
         // Already a real canvas document → open it directly.
         if (variant.canvasId) {
@@ -249,30 +369,12 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
           );
           return;
         }
-        // Guard a rapid double-click on the same variant: two concurrent mints
-        // would race (both pass the binding lookup → two canvas docs, one
-        // orphaned). Ignore the second click while the first is in flight.
-        if (mintingVariantIds.has(variant.id)) return;
-        mintingVariantIds.add(variant.id);
         const tab = window.open('about:blank', '_blank');
-        void (async () => {
-          try {
-            const res = await getContractsClient().canvas.fromVariant({
-              body: {
-                ...(await (
-                  await import('../features/image-studio/freitext/chatMintBody')
-                ).chatMintBody(variant)),
-                threadId,
-                variantId: variant.id,
-              },
-            });
-            if (res.status !== 201)
-              throw new ApiError(res.status, `mint failed (HTTP ${res.status})`);
-            const { canvasId } = res.body;
+        mintChatSharepic(variant, threadId)
+          .then((canvasId) => {
             const studioUrl = `/studio/canvas/${canvasId}`;
-            // No store stamp needed: the mint is idempotent on the (thread,
-            // variant) binding, so a re-click returns the same canvasId, and a
-            // thread reload resolves it from the binding table.
+            // No store stamp needed: a thread reload resolves the canvas from
+            // the (thread, variant) binding table.
             if (tab) {
               tab.location.href = studioUrl;
             } else {
@@ -283,16 +385,55 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
                 })
               );
             }
-          } catch (err) {
+          })
+          .catch((err: unknown) => {
             console.error('[Sharepic] mint-on-open failed:', err);
             tab?.close();
             void import('sonner').then(({ toast }) =>
               toast.error('Sharepic konnte nicht geöffnet werden — bitte erneut versuchen.')
             );
-          } finally {
-            mintingVariantIds.delete(variant.id);
-          }
-        })();
+          });
+      },
+      onEditImage: ({ src, title }: { src: string; title: string }) => {
+        // Same popup rule as onEditSharepic: open the tab inside the click.
+        const tab = window.open('about:blank', '_blank');
+        void import('../features/image-studio/bild-editor-v2/canvasHandoff')
+          .then(({ mintCanvasFromImage }) => mintCanvasFromImage(src, title.slice(0, 120)))
+          .then((canvas) => {
+            const url = `/studio/canvas/${canvas.id}`;
+            if (tab) tab.location.href = url;
+            else window.location.assign(url);
+          })
+          .catch((err: unknown) => {
+            console.error('[GeneratedImage] open in editor failed:', err);
+            tab?.close();
+            void import('sonner').then(({ toast }) =>
+              toast.error('Das Bild konnte nicht im Editor geöffnet werden.')
+            );
+          });
+      },
+      onOpenPdfInEditor: (args: { name: string; bytes: Blob | null; threadId: string | null }) => {
+        // Same popup rule as onEditImage: open the tab inside the click.
+        const tab = window.open('about:blank', '_blank');
+        return import('../features/docs/openPdfInEditor').then((m) =>
+          m.openChatPdfInTab(args, tab)
+        );
+      },
+      saveSharepic: (variant: SharepicVariant, threadId: string) => {
+        promptSharepicQualityConsent();
+        return mintChatSharepic(variant, threadId).catch((err: unknown) => {
+          // swallow-ok: the sharepic stays in the chat; „Im Studio öffnen" saves it later
+          console.warn('[Sharepic] auto-save failed:', err);
+          return null;
+        });
+      },
+      // The @mention list reads the same cache entry, so the endpoint runs once.
+      // `chatConfig` is built once, so the user is read at call time.
+      fetchUserNotebooks: () => {
+        const id = useAuthStore.getState().user?.id;
+        return id
+          ? queryClient.fetchQuery(notebookCollectionsQueryOptions(id))
+          : Promise.resolve([]);
       },
       fetchSharepicState: async (canvasId: string) => {
         const result = await getContractsClient().canvas.getState({ params: { id: canvasId } });
@@ -334,6 +475,35 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         if (result.status !== 200) return null;
         return { version: result.body.version, state: result.body.state };
       },
+      quickEditCreatorSharepic: async (
+        threadId: string,
+        variantId: string,
+        body: SharepicQuickEditBody
+      ) => {
+        const result = await getContractsClient().threads.quickEditSharepic({
+          params: { threadId, variantId },
+          body,
+        });
+        if (result.status === 200) return { ok: true as const, result: result.body };
+        const error = (result.body as { error?: string } | null)?.error;
+        return {
+          ok: false as const,
+          error: error ?? 'Die Änderung konnte nicht gespeichert werden.',
+        };
+      },
+      mintSharepicCanvas: mintChatSharepic,
+      applySharepicOps: async (canvasId: string, body: CanvasSharepicOpsBody) => {
+        const result = await getContractsClient().canvas.sharepicOps({
+          params: { id: canvasId },
+          body,
+        });
+        if (result.status === 200) return { ok: true as const, event: result.body };
+        const error = (result.body as { error?: string } | null)?.error;
+        return {
+          ok: false as const,
+          error: error ?? 'Die Änderung konnte nicht gespeichert werden.',
+        };
+      },
       onExportPdfLetterhead: requestPdfLetterheadExport,
       getPodcastUrl: (podcastSlug: string) => `/podcast/${podcastSlug}`,
       persistActiveRole: (role: RoleRef | null) => {
@@ -366,7 +536,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         }
       },
     }),
-    [isInstanceAdmin]
+    [isInstanceAdmin, chatVoice, queryClient]
   );
 
   return (
@@ -379,6 +549,7 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
       onExternalThreadClick={handleExternalClick}
       activePath={location.pathname}
       enabledModelIds={enabledModelIds}
+      reasoningSettings={reasoningSettings}
       threadListPortalSlotId={PORTAL_SLOT_ID}
       onNavigate={handleChatNavigate}
     >
@@ -386,6 +557,10 @@ export function GlobalChatProvider({ children }: GlobalChatProviderProps) {
         {children}
         <ChatPdfLetterheadExportHost />
         <ChatSourceReaderHost />
+        <SharepicQualityConsentDialog />
+        <Suspense fallback={null}>
+          <ArtifactShareBridge />
+        </Suspense>
       </TooltipProvider>
     </GrueneratorChatProvider>
   );

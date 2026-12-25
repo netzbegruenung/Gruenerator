@@ -1,4 +1,4 @@
-import { requestThreadListReload } from '@gruenerator/chat';
+import { requestSavedThreadReload, requestThreadListReload } from '@gruenerator/chat';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useCallback } from 'react';
 
@@ -36,6 +36,8 @@ interface SSENotificationData {
   type?: string;
   title?: string;
   body?: string;
+  action_url?: string | null;
+  metadata?: { threadId?: string } | null;
 }
 
 type OnNotificationCallback = (data: SSENotificationData) => void;
@@ -107,7 +109,29 @@ export function useNotificationSSE(onNotification?: OnNotificationCallback): voi
 
       try {
         const data = JSON.parse((event as MessageEvent<string>).data) as SSENotificationData;
+        // Old briefing threads sit in the thread list.
         if (data.type === 'daily_briefing') requestThreadListReload();
+        // A recurring task may have continued a chat that is open in this tab.
+        const chatId = /^\/chat\/([^/?#]+)$/.exec(data.action_url ?? '')?.[1];
+        if (data.type === 'agent_task_completed' && chatId) {
+          requestSavedThreadReload(chatId);
+          requestThreadListReload();
+        }
+        // Friend threads stay out of the thread list; the sidebar section reads its
+        // own query. The friend's chat may be open in this tab, where the message
+        // counts as opened right away, so it has to appear too. The URL only
+        // carries the slug, the reload wants the thread id.
+        if (
+          data.type === 'friend_message' ||
+          data.type === 'friend_attention' ||
+          data.type === 'daily_briefing'
+        ) {
+          void queryClient.invalidateQueries({ queryKey: ['friends'] });
+          if (data.metadata?.threadId) requestSavedThreadReload(data.metadata.threadId);
+        }
+        if (data.type === 'support_reply' || data.type === 'support_message') {
+          void queryClient.invalidateQueries({ queryKey: ['support'] });
+        }
         onNotificationRef.current?.(data);
       } catch {
         // ignore parse errors

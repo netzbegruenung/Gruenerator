@@ -379,8 +379,6 @@ export const NOTEBOOK_REGISTRY = [
     order: 14,
     category: 'landesebene',
     audience: 'de-DE',
-    // Vorerst ausgeblendet — einblenden = diese Zeile entfernen.
-    enabled: false,
     mention: {
       alias: 'sachsen',
       title: 'Grüne Sachsen',

@@ -14,6 +14,7 @@ import {
   DialogDescription,
   DialogHeader,
   DialogTitle,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
@@ -59,6 +60,7 @@ export function ShareCanvasDialog({ canvasId, open, onOpenChange }: ShareCanvasD
     unshareFromGroup,
     error: sharingError,
   } = useCanvasSharing(canvasId);
+  useAnnouncement(sharingError ?? '', 'assertive');
   const queryClient = useQueryClient();
 
   const handleShareAsVorlage = useCallback(async () => {
@@ -141,9 +143,7 @@ export function ShareCanvasDialog({ canvasId, open, onOpenChange }: ShareCanvasD
         />
 
         {sharingError && (
-          <p role="alert" className="m-0 text-sm text-red-600 dark:text-red-400">
-            {sharingError}
-          </p>
+          <p className="m-0 text-sm text-red-600 dark:text-red-400">{sharingError}</p>
         )}
 
         {userGroups.length > 0 && (
@@ -152,10 +152,10 @@ export function ShareCanvasDialog({ canvasId, open, onOpenChange }: ShareCanvasD
               htmlFor="share-canvas-vorlage-group"
               className="text-xs font-medium text-grey-500 mb-1 block"
             >
-              Als Vorlage in Projekt oder Gruppe teilen
+              Als Vorlage in einem Projekt teilen
             </label>
             <p className="text-[11px] text-grey-500 mb-1.5">
-              Mitglieder des Projekts oder der Gruppe können dieses Sharepic als Vorlage nutzen.
+              Mitglieder des Projekts können dieses Sharepic als Vorlage nutzen.
             </p>
             <div className="flex flex-wrap gap-2">
               <select
@@ -170,7 +170,7 @@ export function ShareCanvasDialog({ canvasId, open, onOpenChange }: ShareCanvasD
                 }}
                 className="min-w-[10rem] flex-1 rounded-md border border-grey-200 dark:border-grey-700 bg-background px-2 py-1.5 text-sm outline-none focus:border-primary-500"
               >
-                <option value="">Projekt oder Gruppe auswählen...</option>
+                <option value="">Projekt auswählen...</option>
                 {userGroups.map((g) => (
                   <option key={g.id} value={g.id}>
                     {g.name}
@@ -186,7 +186,7 @@ export function ShareCanvasDialog({ canvasId, open, onOpenChange }: ShareCanvasD
               </Button>
             </div>
             {vorlageStatus === 'shared' && vorlageSharedGroupName && (
-              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-primary-600">
+              <div className="mt-1.5 flex items-center gap-1.5 text-xs text-primary-600 dark:text-primary-400">
                 <FiCheckCircle size={13} />
                 <span>Als Vorlage in „{vorlageSharedGroupName}" geteilt.</span>
               </div>

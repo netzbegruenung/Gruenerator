@@ -16,9 +16,19 @@ import {
   type ChatModelRunResult,
 } from '@assistant-ui/react';
 import { isApiErrorWithStatus } from '@gruenerator/shared/api';
+import { useFriends } from '@gruenerator/shared/hooks';
 import { VoxtralDictationAdapter } from '@gruenerator/voice';
 import { QueryClientContext } from '@tanstack/react-query';
-import { type ReactNode, useMemo, useCallback, useContext, useEffect, useRef } from 'react';
+import {
+  type ReactNode,
+  useMemo,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useSyncExternalStore,
+} from 'react';
 import { useShallow } from 'zustand/shallow';
 
 import { ChatThreadListPortal } from '../components/ChatThreadListPortal';
@@ -28,8 +38,10 @@ import { ChatNavigationProvider, type ChatNavigateOptions } from '../context/Cha
 import { ChatRuntimeReadyProvider } from '../context/ChatRuntimeReadyContext';
 import { CurrentUserContext } from '../context/CurrentUserContext';
 import { ExternalThreadProvider } from '../context/ExternalThreadContext';
-import { useDailyBriefing } from '../hooks/useDailyBriefing';
+import { useFriendOpened } from '../hooks/useFriendOpened';
+import { useFriendVisit } from '../hooks/useFriendVisit';
 import { useInterruptSignal, useQueueInterruptGuard } from '../hooks/useQueueInterruptGuard';
+import { useQueueWrapUp } from '../hooks/useQueueWrapUp';
 import { adoptRejection } from '../lib/adoptRejection';
 import { getDefaultAgent } from '../lib/agents';
 import { handleDictationError } from '../lib/dictationErrorHandler';
@@ -54,8 +66,10 @@ import {
   subscribeThreadTags,
   type ExternalThreadEntry,
 } from './GrueneratorThreadListAdapter';
+import { toMcpWidgetOutput } from './mcpWidgetOutput';
 import { MESSAGE_QUEUE_ENABLED } from './messageQueueFlag';
 import { splitLiveTurn } from './resumableStream';
+import { subscribeSavedThreadReload } from './savedThreadReload';
 import { useShimEffect, useShimMemo, useShimRef } from './tapReactShim';
 import { ThreadDataSyncEffect } from './ThreadDataSyncEffect';
 import { ThreadListReloadListener } from './ThreadListReloadListener';
@@ -74,6 +88,32 @@ import type { StreamMetadata } from '../hooks/useChatGraphStream';
  * `aui` goes through a ref so every call sees the current `threadListItem`
  * (resolve lazily, never capture at mount).
  */
+/**
+ * A saved thread's history, as load() and the retry banner both need it: the
+ * rows without a still-running turn (that one is resumed, not imported), and
+ * the queued greeting when the thread has nothing else to show.
+ */
+async function fetchSavedHistory(remoteId: string) {
+  const { endpoints } = useChatConfigStore.getState();
+  const loaded = await chatApiClient.get<LoadedMessage[]>(
+    `${endpoints.messages}?threadId=${remoteId}`
+  );
+  const { rows, live } = splitLiveTurn(loaded);
+  let messages = convertToThreadMessageLike(rows);
+  const initialMsg = useAgentStore.getState().pendingInitialAssistantMessage;
+  if (messages.length === 0 && initialMsg) {
+    messages = [
+      {
+        role: 'assistant' as const,
+        content: [{ type: 'text' as const, text: initialMsg }],
+        id: `initial_${remoteId}`,
+      },
+    ];
+    useAgentStore.getState().setPendingInitialAssistantMessage(null);
+  }
+  return { messages, live };
+}
+
 export function useGrueneratorThreadAdapters() {
   const aui = useAui();
   const auiRef = useShimRef(aui);
@@ -86,10 +126,49 @@ export function useGrueneratorThreadAdapters() {
   // history and asks the runtime to resume, resume() re-attaches to it.
   const pendingResume = useShimRef<{ streamId: string; partialText: string } | null>(null);
 
+  // The thread whose history failed to load on a network or server error, so
+  // the retry banner (threadRouteError) can fetch it again. history.load() runs
+  // once per thread runtime: switching back to the open thread would not.
+  const failedLoad = useShimRef<string | null>(null);
+  useShimEffect(
+    () =>
+      useAgentStore.subscribe((state, prev) => {
+        const remoteId = failedLoad.current;
+        if (!remoteId || state.threadRouteRetry === prev.threadRouteRetry) return;
+        failedLoad.current = null;
+        // Sent in the meantime: the thread is live again, and importing the
+        // server rows would replace what it shows (also checked after the await).
+        const blankThread = () => {
+          const thread = auiRef.current.thread();
+          return thread.getState().messages.length === 0 ? thread : null;
+        };
+        if (!blankThread()) return;
+        // The same steps as load(): import the rows, then re-attach to a turn
+        // that is still running on the server.
+        fetchSavedHistory(remoteId)
+          .then(({ messages, live }) => {
+            const thread = blankThread();
+            if (!thread) return;
+            thread.import(ExportedMessageRepository.fromArray(messages));
+            if (!live) return;
+            thread.resumeRun({
+              // The imported head; the thread's state may not show it yet.
+              parentId: messages.at(-1)?.id ?? null,
+              stream: (options) => resumeChatTurn(live.streamId, live.partialText, options),
+            });
+          })
+          .catch((error: unknown) => {
+            console.error('Error reloading messages:', error);
+            failedLoad.current = remoteId;
+            useAgentStore.getState().setThreadRouteError(true);
+          });
+      }),
+    [auiRef]
+  );
+
   const history = useShimMemo(
     () => ({
       async load() {
-        const { endpoints } = useChatConfigStore.getState();
         let remoteId: string | null;
         try {
           const itemState = auiRef.current.threadListItem.getState();
@@ -126,24 +205,8 @@ export function useGrueneratorThreadAdapters() {
           // response from the thread the user just left landed after the runtime
           // had settled elsewhere — and the URL then followed the wrong one.
           try {
-            const loaded = await chatApiClient.get<LoadedMessage[]>(
-              `${endpoints.messages}?threadId=${remoteId}`
-            );
-            const { rows: msgs, live } = splitLiveTurn(loaded);
+            const { messages: converted, live } = await fetchSavedHistory(remoteId);
             pendingResume.current = live;
-            let converted = convertToThreadMessageLike(msgs);
-
-            const initialMsg = useAgentStore.getState().pendingInitialAssistantMessage;
-            if (converted.length === 0 && initialMsg) {
-              converted = [
-                {
-                  role: 'assistant' as const,
-                  content: [{ type: 'text' as const, text: initialMsg }],
-                  id: `initial_${remoteId}`,
-                },
-              ];
-              useAgentStore.getState().setPendingInitialAssistantMessage(null);
-            }
 
             // Compaction state, thread settings and the interpreter's tabular
             // files are loaded by ThreadDataSyncEffect, which keys on the
@@ -163,10 +226,12 @@ export function useGrueneratorThreadAdapters() {
               // A server hiccup or offline blip. Clearing the id here rendered
               // the thread empty AND made the next message fork a brand-new
               // thread, so the conversation looked lost. Keep the binding and
-              // say what happened.
+              // say what happened; the banner offers the retry.
+              failedLoad.current = remoteId;
+              useAgentStore.getState().setThreadRouteError(true);
               notifyError(
                 'Chatverlauf konnte nicht geladen werden',
-                'Deine Unterhaltung ist nicht verloren — lade die Seite neu.'
+                'Deine Unterhaltung ist nicht verloren.'
               );
             }
           }
@@ -199,6 +264,7 @@ function useGrueneratorThreadRuntime() {
   const {
     selectedAgentId,
     selectedModel,
+    selectedModelSource,
     enabledTools,
     selectedNotebookId,
     threadMode,
@@ -214,6 +280,7 @@ function useGrueneratorThreadRuntime() {
     useShallow((s) => ({
       selectedAgentId: s.selectedAgentId,
       selectedModel: s.selectedModel,
+      selectedModelSource: s.selectedModelSource,
       enabledTools: s.enabledTools,
       selectedNotebookId: s.selectedNotebookId,
       threadMode: s.threadMode,
@@ -237,6 +304,10 @@ function useGrueneratorThreadRuntime() {
     return {
       agentId: selectedAgentId,
       modelId: selectedModel,
+      // Nur eine ausdrückliche Wahl im Wähler ('user') darf serverseitig Large 4
+      // freigeben (Plan 2026-12-15-de-modellkosten.md); Persistenz und
+      // Auto-Auflösung senden 'auto'.
+      modelSelectionSource: selectedModelSource === 'user' ? 'user' : 'auto',
       enabledTools,
       threadId: useAgentStore.getState().currentThreadId,
       selectedNotebookId,
@@ -253,6 +324,7 @@ function useGrueneratorThreadRuntime() {
   }, [
     selectedAgentId,
     selectedModel,
+    selectedModelSource,
     enabledTools,
     selectedNotebookId,
     threadMode,
@@ -375,11 +447,26 @@ function useGrueneratorThreadRuntime() {
     runtimeRef.current = runtime;
   }, [runtime]);
 
+  // Rows the server added to this thread on its own (a recurring task). Not
+  // while a turn runs here: importing would drop the answer being streamed.
+  useEffect(
+    () =>
+      subscribeSavedThreadReload((threadId) => {
+        if (aui.threadListItem.getState().remoteId !== threadId) return;
+        if (runtimeRef.current?.thread.getState().isRunning !== false) return;
+        voiceThread.reload().catch((err: unknown) => {
+          console.warn('[chat] reloading the thread after a server-side message failed', err);
+        });
+      }),
+    [aui, voiceThread]
+  );
+
   // Per thread, not around the thread list: this hook runs once per thread
   // runtime, so `modelAdapter`, `runtime` and the queue being emptied all belong
   // to the same thread. An interrupt on a thread the user has since left leaves
   // the visible thread's queue alone.
   useQueueInterruptGuard(runtime, interruptSignal);
+  useQueueWrapUp(runtime);
 
   return runtime;
 }
@@ -430,8 +517,38 @@ function BriefingOpenedEffect() {
   return null;
 }
 
-function DailyBriefingEffect() {
-  useDailyBriefing();
+function subscribeVisibility(onChange: () => void): () => void {
+  document.addEventListener('visibilitychange', onChange);
+  return () => document.removeEventListener('visibilitychange', onChange);
+}
+
+/**
+ * A friend chat on screen counts as opened. The provider outlives the chat page
+ * and keeps the thread as main, so the path has to name it too.
+ */
+function FriendOpenedEffect({ activePath }: { activePath: string | null }) {
+  const mainRemoteId = useAuiState(
+    (s) => s.threads.threadItems.find((t) => t.id === s.threads.mainThreadId)?.remoteId ?? null
+  );
+  const tabVisible = useSyncExternalStore(
+    subscribeVisibility,
+    () => document.visibilityState === 'visible',
+    () => false
+  );
+  const friend = useFriends().data?.find((f) => f.threadId !== null && f.threadId === mainRemoteId);
+  const onScreen =
+    activePath === null || (!!friend?.slugSuffix && activePath.endsWith(friend.slugSuffix));
+  useFriendOpened(friend?.id ?? null, tabVisible && onScreen);
+  return null;
+}
+
+/** Hosts without react-query have no friends list to clear. */
+function FriendOpenedBridge({ activePath }: { activePath: string | null }) {
+  return useContext(QueryClientContext) ? <FriendOpenedEffect activePath={activePath} /> : null;
+}
+
+function FriendVisitEffect() {
+  useFriendVisit();
   return null;
 }
 
@@ -558,6 +675,12 @@ export function GrueneratorChatRuntimeProvider({
     return McpAppRenderer({
       host: McpAppsRemoteHost({ url: mcpAppsUrl, fetch: bridgeFetch }),
       hostInfo: { name: 'gruenerator', version: '1.0.0' },
+      // The widget gets the tool's own result (structuredContent + content
+      // blocks), not the model-facing part result; see mcpWidgetOutput.ts.
+      forPart: (part) => {
+        const output = toMcpWidgetOutput(part.result);
+        return output ? { output } : {};
+      },
     });
   }, [mcpAppsUrl, fetchFn]);
 
@@ -571,9 +694,29 @@ export function GrueneratorChatRuntimeProvider({
     [onExternalThreadClick, activePath]
   );
 
+  // Path and navigate are read through refs so the context value survives
+  // navigations: a new value would re-render every thread-list row on every
+  // route change, and the rows only need both inside click handlers. The
+  // navigate ref matters as much as the path: react-router's `useNavigate()`
+  // outside a data router returns a new function on every location change
+  // (#6118).
+  const activePathRef = useRef<string | null>(activePath ?? null);
+  const onNavigateRef = useRef(onNavigate);
+  useLayoutEffect(() => {
+    activePathRef.current = activePath ?? null;
+    onNavigateRef.current = onNavigate;
+  }, [activePath, onNavigate]);
+  const hasNavigation = onNavigate != null;
   const navigationCtx = useMemo(
-    () => (onNavigate ? { navigate: onNavigate, activePath } : null),
-    [onNavigate, activePath]
+    () =>
+      hasNavigation
+        ? {
+            navigate: (path: string, opts?: ChatNavigateOptions) =>
+              onNavigateRef.current?.(path, opts),
+            getActivePath: () => activePathRef.current,
+          }
+        : null,
+    [hasNavigation]
   );
 
   return (
@@ -593,7 +736,8 @@ export function GrueneratorChatRuntimeProvider({
             <AgentSwitchListener />
             <ThreadListReloadListener />
             <BriefingOpenedEffect />
-            <DailyBriefingEffect />
+            <FriendOpenedBridge activePath={activePath ?? null} />
+            <FriendVisitEffect />
             {threadListPortalSlotId && <ChatThreadListPortal slotId={threadListPortalSlotId} />}
             <CurrentUserContext.Provider value={userId}>
               <ChatCollaborationBridge userId={userId} userName={userName} runtime={runtime}>

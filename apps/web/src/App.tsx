@@ -1,12 +1,16 @@
+import { Announcer, Toaster, toast, TooltipProvider } from '@gruenerator/ui';
 import * as Sentry from '@sentry/react';
-import React, { lazy, useEffect, Suspense } from 'react';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { lazy, useEffect, useRef, Suspense } from 'react';
 import {
   BrowserRouter as Router,
   Routes as RouterRoutes,
   Route,
+  matchPath,
   useLocation,
 } from 'react-router-dom';
 
+import './App.css';
 import { GlobalBridges } from './components/common/Layout/GlobalBridges';
 import SuspenseWrapper from './components/common/SuspenseWrapper';
 import ErrorBoundary from './components/ErrorBoundary';
@@ -14,21 +18,25 @@ import useAccessibility from './components/hooks/useAccessibility';
 import useDarkMode from './components/hooks/useDarkMode';
 import AuthBootstrap from './components/routing/AuthBootstrap';
 import AuthSplash from './components/routing/AuthSplash';
-import HomeRedirect from './components/routing/HomeRedirect';
 import LegacyGeneratorRedirect from './components/routing/LegacyGeneratorRedirect';
-import RequireAuth from './components/routing/RequireAuth';
 import RouteComponent from './components/routing/RouteComponent';
 import { useScrollRestoration } from './components/utils/commonFunctions';
+import { shouldRetryQuery } from './components/utils/queryRetry';
 import ScrollToTop from './components/utils/ScrollToTop';
+import { toastApiError } from './components/utils/toastError';
+import { useCanSeeAdminTools } from './config/adminToolsGate';
 import { routes } from './config/routes';
+import { seedRestoredSession } from './features/auth/restoredSession';
 import { useFirstRun } from './features/desktop/hooks/useFirstRun';
 import SettingsDialogHost from './features/settings/SettingsDialogHost';
+import { authStatusQueryOptions } from './hooks/useAuth';
 import { useHydrateUserProfile } from './hooks/useHydrateUserProfile';
+import { startServerRestartNotice } from './lib/serverRestartNotice';
 import { GlobalChatProvider } from './providers/GlobalChatProvider';
 import { type User, useAuthStore } from './stores/authStore';
 import { cleanupDesktopAuth, type DesktopUser, initDesktopAuth } from './utils/desktopAuth';
-import { isDesktopApp, isEmbedded } from './utils/platform';
-import './App.css';
+import { isDesktopApp, isEmbedded, isInlineEmbed } from './utils/platform';
+import { setWindowTheme } from './utils/tauriWindow';
 
 // Names pageload/navigation transactions by route template (see index.tsx).
 const Routes = Sentry.withSentryReactRouterV7Routing(RouterRoutes);
@@ -37,6 +45,9 @@ function UserProfileHydrationBridge() {
   useHydrateUserProfile();
   return null;
 }
+
+const DesktopTabsSync = lazy(() => import('./features/desktop/components/DesktopTabsSync'));
+const MeetingsHost = lazy(() => import('./features/meetings/components/MeetingsHost'));
 
 // Lazy-load FirstRunWizard (desktop-only component)
 const FirstRunWizard = lazy(() =>
@@ -52,12 +63,6 @@ const ReactQueryDevtools = import.meta.env.DEV
     )
   : () => null;
 
-import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { Toaster, toast, TooltipProvider } from '@gruenerator/ui';
-
-import { shouldRetryQuery } from './components/utils/queryRetry';
-import { toastApiError } from './components/utils/toastError';
-import { startServerRestartNotice } from './lib/serverRestartNotice';
 // PopupNutzungsbedingungen moved to inline HTML in index.html — see the
 // `terms-banner` block there. It was the LCP element on / for fresh
 // visitors and waited for the React boot to paint; inline removes that
@@ -119,6 +124,14 @@ if (directCanvasId) {
   );
 }
 
+// The same for a document: every open in the app is a direct visit.
+const directDocumentId = window.location.pathname.match(/^\/office\/([^/]+)/)?.[1];
+if (directDocumentId) {
+  void import('./features/docs/docQuery').then(({ prefetchOfficeDocument }) =>
+    prefetchOfficeDocument(queryClient, directDocumentId)
+  );
+}
+
 // Umami SPA Page View Tracking
 const RouteLogger = () => {
   const location = useLocation();
@@ -134,12 +147,40 @@ const RouteLogger = () => {
   return null;
 };
 
+/** A running recording and what belongs to it. In the app also signed out: somebody has to be able to stop. */
+const Meetings = () => {
+  const canRecord = useCanSeeAdminTools();
+  if ((!canRecord && !isDesktopApp()) || isInlineEmbed()) return null;
+  return (
+    <Suspense fallback={null}>
+      <MeetingsHost />
+    </Suspense>
+  );
+};
+
+// WCAG 2.4.2: titles come from the route registry. A title a page set itself
+// (useDocumentTitle) is left alone: we only overwrite what we wrote last.
+const DEFAULT_TITLE = 'Grünerator - Grüne KI';
+const RouteTitle = () => {
+  const { pathname } = useLocation();
+  const applied = useRef<string | null>(null);
+  useEffect(() => {
+    const match = routes.find((r) => r.path !== '*' && matchPath(r.path, pathname));
+    const next = match?.title ? `${match.title} – Grünerator` : DEFAULT_TITLE;
+    if (applied.current === null || document.title === applied.current) {
+      document.title = next;
+      applied.current = next;
+    }
+  }, [pathname]);
+  return null;
+};
+
 function App() {
   useScrollRestoration();
   useAccessibility();
-  const [darkMode, toggleDarkMode] = useDarkMode();
-  const { isFirstRun, requireLogin, completeFirstRun } = useFirstRun();
-  const { login, setAuthState } = useAuthStore();
+  const [darkMode, toggleDarkMode, themePreference] = useDarkMode();
+  const { isFirstRun, completeFirstRun } = useFirstRun();
+  const setAuthState = useAuthStore((s) => s.setAuthState);
   const reduceMotion = useAuthStore((s) => s.user?.reduce_motion ?? false);
   const reduceTransparency = useAuthStore((s) => s.user?.reduce_transparency ?? false);
 
@@ -151,6 +192,11 @@ function App() {
     root.setAttribute('data-reduce-transparency', String(reduceTransparency));
   }, [reduceMotion, reduceTransparency]);
 
+  // The window's own material and traffic lights follow the theme chosen in the app.
+  useEffect(() => {
+    void setWindowTheme(themePreference);
+  }, [themePreference]);
+
   // Desktop (Tauri) OAuth callback: register the deep-link listener once on
   // startup so the gruenerator://auth/callback round-trip actually completes.
   // Must run above the isFirstRun early-return below — the wizard renders
@@ -160,6 +206,13 @@ function App() {
     void initDesktopAuth(
       (user: DesktopUser) => {
         setAuthState({ user: user as unknown as User, isAuthenticated: true });
+        // The route guards read the query, not the store: without this the app
+        // would stay on /login after coming back from the browser.
+        void queryClient.invalidateQueries({ queryKey: authStatusQueryOptions.queryKey });
+        completeFirstRun();
+      },
+      (user: DesktopUser) => {
+        seedRestoredSession(queryClient, user);
         completeFirstRun();
       },
       (error: string) => {
@@ -195,11 +248,7 @@ function App() {
     return (
       <ErrorBoundary>
         <Suspense fallback={<AuthSplash />}>
-          <FirstRunWizard
-            requireLogin={requireLogin}
-            onComplete={completeFirstRun}
-            onLogin={login}
-          />
+          <FirstRunWizard onComplete={completeFirstRun} />
         </Suspense>
       </ErrorBoundary>
     );
@@ -210,11 +259,19 @@ function App() {
       <QueryClientProvider client={queryClient}>
         <UserProfileHydrationBridge />
         <Toaster richColors position="top-right" theme={darkMode ? 'dark' : 'light'} />
+        <Announcer />
         <TooltipProvider>
           <Router>
             <AuthBootstrap />
             <ScrollToTop />
             <RouteLogger />
+            {isDesktopApp() && !isInlineEmbed() && (
+              <Suspense fallback={null}>
+                <DesktopTabsSync />
+              </Suspense>
+            )}
+            <Meetings />
+            <RouteTitle />
             {/* Chat runtime mounts ONCE here (inside Router so useNavigate/
                 useLocation work), wrapping all routes — not per-page in
                 PageLayout, which re-mounted the runtime on every navigation
@@ -243,50 +300,27 @@ function App() {
               )}
               <SuspenseWrapper>
                 {/* <PopupAustriaLaunch /> */}
-                <div id="aria-live-region" aria-live="polite" className="sr-only" />
-
                 <Routes>
                   {/* Legacy redirect: /generator/:slug -> /gruenerator/:slug */}
                   <Route path="/generator/:slug" element={<LegacyGeneratorRedirect />} />
 
-                  {/*
-                Single auth model: auth-required is the default. A route opts
-                out by setting `public: true` in routes.ts. The marketing
-                startpage at `/` additionally redirects authenticated users
-                to `/start` bzw. `/workplace` via <HomeRedirect>.
-              */}
-                  {routes.map(({ path, layoutMode, public: isPublic }) => {
-                    const routeElement = (
-                      <RouteComponent
-                        path={path}
-                        darkMode={darkMode}
-                        toggleDarkMode={toggleDarkMode}
-                        layoutMode={layoutMode}
-                      />
-                    );
-
-                    let element: React.ReactNode;
-                    if (path === '/' || path === '/startseite') {
-                      // Public but with a logged-in-redirect to /workplace.
-                      element = <HomeRedirect>{routeElement}</HomeRedirect>;
-                    } else if (isPublic) {
-                      element = routeElement;
-                    } else {
-                      // Wrap with RequireAuth via an index-route pattern so the
-                      // guard renders <Outlet /> on success.
-                      element = null;
-                    }
-
-                    if (element === null) {
-                      return (
-                        <Route key={path} element={<RequireAuth />}>
-                          <Route path={path} element={routeElement} />
-                        </Route>
-                      );
-                    }
-
-                    return <Route key={path} path={path} element={element} />;
-                  })}
+                  {/* RouteComponent carries the auth gate. Every route has the same element
+                      shape and no guard route around it, so React keeps the layout and the
+                      sidebar mounted across navigations. */}
+                  {routes.map(({ path, layoutMode }) => (
+                    <Route
+                      key={path}
+                      path={path}
+                      element={
+                        <RouteComponent
+                          path={path}
+                          darkMode={darkMode}
+                          toggleDarkMode={toggleDarkMode}
+                          layoutMode={layoutMode}
+                        />
+                      }
+                    />
+                  ))}
                 </Routes>
               </SuspenseWrapper>
             </GlobalChatProvider>

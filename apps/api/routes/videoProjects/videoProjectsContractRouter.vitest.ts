@@ -6,6 +6,13 @@ const createVideoProject = vi.fn();
 const resolveVideoProject = vi.fn();
 const updateVideoProject = vi.fn();
 const deleteVideoProject = vi.fn();
+const duplicateVideoProject = vi.fn();
+
+const createInGroup = vi.fn();
+vi.mock('../../services/groups/createInGroup.js', () => ({
+  CREATE_IN_GROUP_FORBIDDEN: 'Du kannst in diesem Projekt nichts anlegen.',
+  createInGroup,
+}));
 
 vi.mock('../../services/videoProjects/videoProjectRepository.js', () => ({
   listVideoProjects,
@@ -13,6 +20,7 @@ vi.mock('../../services/videoProjects/videoProjectRepository.js', () => ({
   resolveVideoProject,
   updateVideoProject,
   deleteVideoProject,
+  duplicateVideoProject,
 }));
 
 const req = { user: { id: 'user-1', email: 'u@example.org' } } as never;
@@ -42,6 +50,7 @@ beforeEach(() => {
   for (const fn of [
     listVideoProjects,
     createVideoProject,
+    createInGroup,
     resolveVideoProject,
     updateVideoProject,
     deleteVideoProject,
@@ -51,6 +60,16 @@ beforeEach(() => {
 });
 
 describe('videoProjects contract router', () => {
+  it('duplicate answers 201 with the copy, 404 when the project is not readable', async () => {
+    duplicateVideoProject.mockResolvedValueOnce({ ...PROJECT, title: 'Kopie: Neues Video' });
+    const ok = await call('duplicate', { params: { id: PROJECT.id } });
+    expect(ok.status).toBe(201);
+    expect(duplicateVideoProject).toHaveBeenCalledWith(PROJECT.id, 'user-1');
+
+    duplicateVideoProject.mockResolvedValueOnce(null);
+    expect((await call('duplicate', { params: { id: PROJECT.id } })).status).toBe(404);
+  }, 30_000);
+
   it('list returns the repository result', async () => {
     listVideoProjects.mockResolvedValue([PROJECT]);
     const res = await call('list', {});
@@ -67,6 +86,29 @@ describe('videoProjects contract router', () => {
       'user-1',
       expect.objectContaining({ source_ref })
     );
+  });
+
+  it('create with group_id goes through createInGroup, on the open transaction', async () => {
+    const group_id = '33333333-3333-4333-8333-333333333333';
+    createVideoProject.mockResolvedValue({ project: PROJECT, created: true });
+    createInGroup.mockImplementation(
+      async ({ insert }: { insert: (q: unknown) => Promise<unknown> }) => insert('tx-query')
+    );
+    const res = await call('create', { body: { group_id } });
+    expect(res).toEqual({ status: 201, body: { project: PROJECT, created: true } });
+    expect(createInGroup).toHaveBeenCalledWith(
+      expect.objectContaining({ userId: 'user-1', groupId: group_id })
+    );
+    expect(createVideoProject).toHaveBeenCalledWith('user-1', {}, 'tx-query');
+  });
+
+  it('create without the right to share into the project is 403', async () => {
+    const { GroupShareForbiddenError } = await import('../../services/groups/groupShareWriter.js');
+    createInGroup.mockRejectedValue(new GroupShareForbiddenError('nope'));
+    const res = await call('create', {
+      body: { group_id: '33333333-3333-4333-8333-333333333333' },
+    });
+    expect(res.status).toBe(403);
   });
 
   it('create body schema rejects a foreign source_ref (400 at the contract layer)', () => {

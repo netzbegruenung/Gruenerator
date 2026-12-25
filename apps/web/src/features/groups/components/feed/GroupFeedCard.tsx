@@ -24,11 +24,14 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 import {
+  PiCaretUp,
   PiChatCircle,
   PiDotsThreeVertical,
+  PiFlag,
   PiPencilSimple,
   PiPushPin,
   PiPushPinFill,
@@ -36,6 +39,7 @@ import {
 } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { ReportDialog } from '../../../../components/common/ReportDialog';
 import { FEED_KIND_ICONS, feedItemHref } from '../../config/groupFeedPresentation';
 import { type ShareActions, ShareMenuItems, hasShareMenu, projectRoleLabel } from '../shareActions';
 
@@ -48,6 +52,8 @@ export interface GroupFeedCardProps {
   groupId: string;
   isAdmin: boolean;
   canComment: boolean;
+  /** Kommentare bleiben lesbar, neue (und Antworten) gehen nicht: Austausch aus, Projekt archiviert. */
+  commentsLocked?: boolean;
   currentUserId: string | null;
   currentUserName: string | null;
   defaultOpen?: boolean;
@@ -55,6 +61,8 @@ export interface GroupFeedCardProps {
   isCloning: boolean;
   /** Rolle ändern und entfernen; null: der Viewer verwaltet hier nichts. */
   actions: ShareActions | null;
+  /** In der Austausch-Liste: die Karte ist die aufgeklappte Zeile; null = keine Zeile, nichts einzuklappen. */
+  onCollapse?: (() => void) | null;
 }
 
 const BOARD_CELLS = [1, 1, 1, 1, 1, 0, 1].map((filled, i) => ({ id: `c${i}`, filled: !!filled }));
@@ -178,21 +186,27 @@ export function GroupFeedCard({
   groupId,
   isAdmin,
   canComment,
+  commentsLocked = false,
   currentUserId,
   currentUserName,
   defaultOpen = false,
   onUseTemplate,
   isCloning,
   actions,
+  onCollapse = null,
 }: GroupFeedCardProps) {
   const [open, setOpen] = useState(defaultOpen);
   const [editing, setEditing] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [reportOpen, setReportOpen] = useState(false);
   const updateShare = useUpdateGroupShare(groupId);
   const deletePost = useDeleteGroupPost(groupId);
+  useAnnouncement(deletePost.isError ? errMessage(deletePost.error) : '', 'assertive');
   const post = item.post;
   const isAuthor = !!post && !!currentUserId && post.authorId === currentUserId;
   const canDeletePost = !!post && (isAuthor || isAdmin);
+  const personId = post?.authorId ?? item.sharedById;
+  const canReport = !!(post || item.share) && (!personId || personId !== currentUserId);
   const pinned = isPinned(item);
   const share = item.share;
   const href = feedItemHref(item);
@@ -201,7 +215,7 @@ export function GroupFeedCard({
   const isTemplate = item.kind === 'sharepic-template';
 
   const preview = (
-    <div className="relative flex h-[300px] items-center justify-center overflow-hidden rounded-[14px] bg-background-alt">
+    <div className="relative flex h-[300px] items-center justify-center overflow-hidden rounded-control bg-background-alt">
       <FeedPreview item={item} size="feed" groupId={groupId} />
     </div>
   );
@@ -211,7 +225,7 @@ export function GroupFeedCard({
       {...(share && { id: `beitrag-${share.shareId}` })}
       aria-label={item.title}
       className={cn(
-        'flex scroll-mt-lg flex-col overflow-hidden rounded-[20px] bg-card',
+        'flex scroll-mt-24 flex-col overflow-hidden rounded-[20px] bg-card',
         pinned ? 'border border-primary-200 dark:border-primary-800' : 'shadow-sm'
       )}
     >
@@ -230,7 +244,7 @@ export function GroupFeedCard({
           {personInitials(item.sharedByName)}
         </span>
         <div className="flex min-w-0 flex-1 flex-col">
-          <strong className="truncate text-[15px]">{item.sharedByName ?? 'Jemand'}</strong>
+          <strong className="truncate text-widget">{item.sharedByName ?? 'Jemand'}</strong>
           <span className="truncate text-[13px] text-muted-foreground">
             {[formatFeedDate(item.sharedAt), kindLabel, projectRoleLabel(item)]
               .filter(Boolean)
@@ -253,10 +267,14 @@ export function GroupFeedCard({
             {pinned ? <PiPushPinFill /> : <PiPushPin />}
           </Button>
         )}
-        {(isAuthor || canDeletePost) && (
+        {(isAuthor || canDeletePost || canReport || (!post && hasShareMenu(item, actions))) && (
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label="Aktionen für diesen Beitrag">
+              <Button
+                variant="ghost"
+                size="icon"
+                aria-label={post ? 'Aktionen für diesen Beitrag' : `Aktionen für ${item.title}`}
+              >
                 <PiDotsThreeVertical />
               </Button>
             </DropdownMenuTrigger>
@@ -273,18 +291,15 @@ export function GroupFeedCard({
                   Beitrag löschen
                 </DropdownMenuItem>
               )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
-        {!post && hasShareMenu(item, actions) && actions && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="ghost" size="icon" aria-label={`Aktionen für ${item.title}`}>
-                <PiDotsThreeVertical />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end">
-              <ShareMenuItems item={item} actions={actions} />
+              {!post && actions && hasShareMenu(item, actions) && (
+                <ShareMenuItems item={item} actions={actions} />
+              )}
+              {canReport && (
+                <DropdownMenuItem onClick={() => setReportOpen(true)}>
+                  <PiFlag className="mr-xs size-4" />
+                  Melden
+                </DropdownMenuItem>
+              )}
             </DropdownMenuContent>
           </DropdownMenu>
         )}
@@ -301,7 +316,7 @@ export function GroupFeedCard({
         />
       )}
       {deletePost.isError && (
-        <p role="alert" className="mx-md mb-0 mt-xs text-sm text-red-600 dark:text-red-400">
+        <p className="mx-md mb-0 mt-xs text-sm text-red-600 dark:text-red-400">
           {errMessage(deletePost.error)}
         </p>
       )}
@@ -337,9 +352,15 @@ export function GroupFeedCard({
         {post ? (
           <span />
         ) : (
-          <h3 className="m-0 min-w-0 truncate text-[17px] font-semibold">{item.title}</h3>
+          <h3 className="m-0 min-w-0 truncate text-widget-title font-semibold">{item.title}</h3>
         )}
         <div className="flex shrink-0 items-center gap-1">
+          {onCollapse && (
+            <Button variant="ghost" size="sm" onClick={onCollapse}>
+              <PiCaretUp aria-hidden />
+              Einklappen
+            </Button>
+          )}
           {canComment && share && (
             <Button
               variant="ghost"
@@ -382,6 +403,18 @@ export function GroupFeedCard({
           currentUserId={currentUserId}
           currentUserName={currentUserName}
           isAdmin={isAdmin}
+          readOnly={commentsLocked}
+        />
+      )}
+
+      {canReport && (
+        <ReportDialog
+          open={reportOpen}
+          onOpenChange={setReportOpen}
+          title={item.title}
+          kind={post ? 'group_post' : 'group_share'}
+          targetId={post ? item.id : (share?.shareId ?? item.id)}
+          groupId={groupId}
         />
       )}
 
@@ -391,7 +424,7 @@ export function GroupFeedCard({
             <AlertDialogHeader>
               <AlertDialogTitle>Beitrag löschen?</AlertDialogTitle>
               <AlertDialogDescription>
-                Der Beitrag verschwindet mit allen Dateien und Kommentaren aus der Gruppe.
+                Der Beitrag verschwindet mit allen Dateien und Kommentaren aus dem Projekt.
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>

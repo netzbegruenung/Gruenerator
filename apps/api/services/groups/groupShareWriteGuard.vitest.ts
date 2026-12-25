@@ -32,10 +32,19 @@ const EXEMPT: Record<string, string> = {
   // Eigene Beiträge eines Projekts: Zeile und Beitrag entstehen und gehen in
   // einer Transaktion, die `canShare` des Feeds davor prüft.
   'services/groups/groupPosts.ts': 'group posts, transactional with the post',
+  // Das automatische Projekt eines Landesverbands: Rezepte und Notebook des LV
+  // (nur Systeminhalte, keine teilende Person) entstehen in der Transaktion, die
+  // das Projekt anlegt; danach schreibt das Modul nie wieder Freigaben.
+  'services/groups/landesverbandProjects.ts': 'seed of the automatic LV project at creation',
   // Ein Projekt wird endgültig gelöscht: alle seine Freigaben mit.
   'services/groups/groupTrash.ts': 'purge of a trashed project',
-  // Ein Wolke-Link wird gelöscht; die Freigaben darauf zeigten ins Leere.
-  'utils/integrations/nextcloud/shareManager.ts': 'cascade of a deleted Wolke link',
+  // Eine Website wird endgültig gelöscht (Papierkorb, Projekt-Purge, Kontolöschung): ihre
+  // Projekt-Freigaben gehen mit, sie haben keine FK.
+  'services/sites/userSiteTrash.ts': 'purge of a trashed Website',
+  // Dev-Seed (nur Bypass-Nutzer): `--reset` räumt das Test-LV „Mallorca" samt Projekt ab.
+  'scripts/seed-dev-landesverband.ts': 'dev seed reset of the test Landesverband',
+  // Dev-Seed (nur Bypass-Person): ein Beitrag einer Kollegin im Testprojekt für Groalas Briefing.
+  'scripts/seed-dev-groala.ts': 'dev seed of a project post for the briefing',
 };
 
 function shareWriters(): string[] {

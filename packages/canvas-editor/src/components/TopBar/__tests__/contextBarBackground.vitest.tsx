@@ -59,7 +59,7 @@ function renderBar(
   module: FloatingModuleState,
   background: BackgroundControls,
   onDeselect = vi.fn(),
-  { handleCropImage = vi.fn(), isCropping = false } = {}
+  { handleCropImage = vi.fn(), isCropping = false, onOpenColor = vi.fn() } = {}
 ) {
   render(
     <ContextControls
@@ -69,7 +69,7 @@ function renderBar(
       canMoveDown
       canDuplicate={false}
       isCropping={isCropping}
-      handlers={{ ...HANDLERS, handleCropImage }}
+      handlers={{ ...HANDLERS, handleCropImage, onOpenColor }}
       background={background}
       onDeselect={onDeselect}
     />
@@ -77,45 +77,22 @@ function renderBar(
   return onDeselect;
 }
 
-const openPalette = () => userEvent.click(screen.getByLabelText('Farbpalette öffnen'));
-
 describe('Farbfläche ausgewählt', () => {
   it('zeigt Farbe und Bild, aber weder Deckkraft noch Ebenen noch Duplizieren', () => {
     renderBar(PLANE, controls());
-    expect(screen.getByLabelText('Farbpalette öffnen')).toBeInTheDocument();
+    expect(screen.getByLabelText('Farbe ändern')).toBeInTheDocument();
     expect(screen.getByLabelText('Bild (Hintergrundbild)')).toBeInTheDocument();
     expect(screen.queryByTitle('Ebene nach oben')).toBeNull();
     expect(screen.queryByLabelText('Duplizieren (Strg+D)')).toBeNull();
     expect(screen.queryByRole('slider')).toBeNull();
   });
 
-  it('bietet die Vorlagenfarben zuerst, dann die Markenfarben und eine eigene Farbe', async () => {
-    renderBar(PLANE, controls());
-    await openPalette();
-    const titles = screen
-      .getAllByRole('button')
-      .map((b) => b.getAttribute('title'))
-      .filter(Boolean);
-    expect(titles.slice(0, 2)).toEqual(['Grün', 'Sand']);
-    expect(titles).toContain('Tanne');
-    // Sand und Hellgrün stehen schon in der Vorlagenpalette: nicht doppelt.
-    expect(titles.filter((t) => t === 'Sand')).toHaveLength(1);
-    expect(screen.getByLabelText('Eigene Farbe')).toBeInTheDocument();
-  });
-
-  it('bleibt bei einer abgeleiteten Farbe (Slider) bei der Palette', async () => {
-    renderBar(PLANE, controls({ paletteOnly: true }));
-    await openPalette();
-    expect(screen.queryByTitle('Tanne')).toBeNull();
-    expect(screen.queryByLabelText('Eigene Farbe')).toBeNull();
-  });
-
-  it('setzt die gewählte Farbe', async () => {
-    const background = controls();
-    renderBar(PLANE, background);
-    await openPalette();
-    await userEvent.click(screen.getByTitle('Sand'));
-    expect(background.onColorChange).toHaveBeenCalledWith('#F5F1E9', undefined);
+  it('öffnet für die Farbe das Farbpanel; die Felder stehen dort', async () => {
+    const onOpenColor = vi.fn();
+    renderBar(PLANE, controls(), vi.fn(), { onOpenColor });
+    await userEvent.click(screen.getByLabelText('Farbe ändern'));
+    expect(onOpenColor).toHaveBeenCalledOnce();
+    expect(screen.queryByTitle('Sand')).toBeNull();
   });
 
   it('holt ein ausgeblendetes Foto zurück (freeform)', async () => {
@@ -138,7 +115,7 @@ describe('Foto ausgewählt', () => {
   it('zeigt Ersetzen, Farbe, Zoom, Ausschnitt und Entfernen, aber keine Ebenen', () => {
     renderBar(PHOTO, photo());
     expect(screen.getByLabelText('Ersetzen (Hintergrundbild)')).toBeInTheDocument();
-    expect(screen.getByLabelText('Farbpalette öffnen')).toBeInTheDocument();
+    expect(screen.getByLabelText('Farbe ändern')).toBeInTheDocument();
     expect(screen.getByLabelText('Bild zoomen')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ausschnitt anpassen' })).toHaveTextContent(
       'Ausschnitt'
@@ -177,23 +154,11 @@ describe('Foto ausgewählt', () => {
     expect(onDeselect).toHaveBeenCalledOnce();
   });
 
-  it('eine Farbe ersetzt das Foto, wo die Farbe unter dem Foto liegt', async () => {
-    const background = photo();
-    const onDeselect = renderBar(PHOTO, background);
-    await openPalette();
-    await userEvent.click(screen.getByTitle('Tanne'));
-    expect(background.onImageChange).toHaveBeenCalledWith(null, undefined, null);
-    expect(background.onColorChange).toHaveBeenCalledWith('#005538', undefined);
-    expect(onDeselect).toHaveBeenCalledOnce();
-  });
-
-  it('eine Farbe behält das Foto, wo sie es selbst ausblendet (freeform)', async () => {
-    const background = photo({ colorReplacesImage: true });
-    renderBar(PHOTO, background);
-    await openPalette();
-    await userEvent.click(screen.getByTitle('Tanne'));
-    expect(background.onImageChange).not.toHaveBeenCalled();
-    expect(background.onColorChange).toHaveBeenCalledWith('#005538', undefined);
+  it('öffnet auch beim Foto das Farbpanel (dort ersetzt oder behält eine Farbe das Foto)', async () => {
+    const onOpenColor = vi.fn();
+    renderBar(PHOTO, photo(), vi.fn(), { onOpenColor });
+    await userEvent.click(screen.getByLabelText('Farbe ändern'));
+    expect(onOpenColor).toHaveBeenCalledOnce();
   });
 });
 

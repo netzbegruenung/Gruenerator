@@ -7,20 +7,17 @@
 import { randomBytes } from 'crypto';
 import { createWriteStream } from 'fs';
 import fs from 'fs/promises';
-import path, { dirname } from 'path';
+import path from 'path';
 import { Transform } from 'stream';
 import { pipeline } from 'stream/promises';
-import { fileURLToPath } from 'url';
 
 import { MAX_AUDIO_BYTES, MAX_VIDEO_UPLOAD_BYTES } from '@gruenerator/contracts';
 import { FileStore } from '@tus/file-store';
-import { Server } from '@tus/server';
+import { ERRORS, Server } from '@tus/server';
 import { type Request, type Response } from 'express';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
-
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
 
 const log = createLogger('TusService');
 
@@ -28,7 +25,7 @@ let isInitialized = false;
 let cleanupIntervalId: ReturnType<typeof setInterval> | null = null;
 let emergencyCleanupIntervalId: ReturnType<typeof setInterval> | null = null;
 
-const TUS_UPLOAD_PATH = path.join(__dirname, '../../uploads/tus-temp');
+const TUS_UPLOAD_PATH = uploadsPath('tus-temp');
 
 const TUS_CLEANUP_CONFIG = {
   INCOMPLETE_UPLOAD_TTL: 30 * 60 * 1000,
@@ -100,6 +97,42 @@ function getUploadOwner(status: UploadStatus): string | null {
   const owner = status.metadata?.metadata?.[UPLOADER_METADATA_KEY];
   return typeof owner === 'string' && owner.length > 0 ? owner : null;
 }
+
+const jobOwnerKey = (uploadId: string): string => `upload-owner:${uploadId}`;
+// As long as the longest-lived job state (`job:<uploadId>:…`).
+const JOB_OWNER_TTL_SECONDS = 24 * 60 * 60;
+
+// Imported on use: the Redis client connects on import.
+async function getRedis() {
+  return (await import('../../utils/redis/index.js')).redisClient;
+}
+
+/**
+ * Remembers whose job runs under an uploadId, for the status and result routes
+ * that outlive the upload file. Call only after `isUploadOwnedBy`, or for an id
+ * the server made itself.
+ */
+async function recordJobOwner(uploadId: string, userId: string): Promise<void> {
+  const redis = await getRedis();
+  await redis.set(jobOwnerKey(uploadId), userId, { EX: JOB_OWNER_TTL_SECONDS });
+}
+
+/**
+ * Does this upload belong to this person? The one answer for every request that
+ * names an uploadId. While the upload is on disk its recorded uploader decides
+ * (none recorded = nobody's); once it is gone, the owner of its job does.
+ */
+async function isUploadOwnedBy(
+  uploadId: string,
+  userId: string | null | undefined
+): Promise<boolean> {
+  if (!userId || !/^[a-zA-Z0-9_-]+$/.test(uploadId)) return false;
+  const status = await getUploadStatus(uploadId);
+  if (status.error) return false;
+  if (status.exists) return getUploadOwner(status) === userId;
+  const redis = await getRedis();
+  return (await redis.get(jobOwnerKey(uploadId))) === userId;
+}
 // Admin-only Parteitage import (reels up to MAX_VIDEO_UPLOAD_BYTES, any filetype).
 const PARTEITAGE_UPLOAD_PATH = '/api/admin/parteitage/upload';
 
@@ -160,6 +193,12 @@ const tusServer = new Server({
     delete metadata[UPLOADER_METADATA_KEY];
     if (uploader) metadata[UPLOADER_METADATA_KEY] = uploader;
     return { metadata };
+  },
+  // GET, HEAD, PATCH and DELETE on an existing upload are for its uploader only.
+  // POST creates the upload, so there is nothing to own yet.
+  onIncomingRequest: async (req, uploadId) => {
+    if (req.method === 'POST') return;
+    if (!(await isUploadOwnedBy(uploadId, authenticatedUserId(req)))) throw ERRORS.FILE_NOT_FOUND;
   },
   respectForwardedHeaders: true,
   // `/api/subtitler/upload/<id>` instead of an absolute URL. tus-js-client
@@ -525,11 +564,16 @@ async function handleBinaryUpload(req: Request, res: Response): Promise<void> {
     return;
   }
 
+  const uploader = (req.user as { id?: string } | undefined)?.id;
   const sidecar = {
     id: uploadId,
     size: bytesWritten,
     offset: bytesWritten,
-    metadata: { filename, filetype: 'video/mp4' },
+    metadata: {
+      filename,
+      filetype: 'video/mp4',
+      ...(uploader && { [UPLOADER_METADATA_KEY]: uploader }),
+    },
     creation_date: new Date().toISOString(),
     storage: { type: 'file', path: uploadId },
   };
@@ -569,6 +613,8 @@ if (!isInitialized) {
 export {
   tusServer,
   getUploadOwner,
+  isUploadOwnedBy,
+  recordJobOwner,
   handleBinaryUpload,
   getFilePathFromUploadId,
   checkFileExists,

@@ -13,12 +13,19 @@ import {
 import { getContractsClient } from '@gruenerator/shared/api';
 import {
   slugifyName,
+  markdownTables,
+  markdownToPlainText,
   sourceLinksToCitations,
+  toCsv,
   withSourcesMarkdown,
 } from '@gruenerator/shared/utils';
 import {
   IconSwap,
   DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   ResponsiveMenu,
   ResponsiveMenuItem,
   ResponsiveMenuSection,
@@ -27,8 +34,12 @@ import {
   Copy,
   Check,
   CloudUpload,
+  Ellipsis,
+  FileCode,
   FileDown,
+  FileSpreadsheet,
   FileText,
+  FileType,
   Headphones,
   BookPlus,
   Lightbulb,
@@ -36,6 +47,7 @@ import {
   Mail,
   RefreshCw,
   Send,
+  Split,
   SquarePen,
   ThumbsUp,
   ThumbsDown,
@@ -45,6 +57,7 @@ import { HiOutlineDocumentText } from 'react-icons/hi';
 
 import { useChatNavigation } from '../../context/ChatNavigationContext';
 import { useExplainableActionEnabled } from '../../context/ExplainableActionContext';
+import { useForkFromMessage } from '../../context/ForkFromMessageContext';
 import { useReadonlyMode } from '../../context/ReadonlyModeContext';
 import { useMayReplaceTurn } from '../../hooks/useMayReplaceTurn';
 import { useConnectedProvidersQuery } from '../../hooks/useMentionablesQuery';
@@ -58,9 +71,12 @@ import {
   canSaveAsRecipe,
   filenameFromDisposition,
   messageTitle,
+  type DocumentActionDescriptor,
+  type DocumentActionGroup,
   type DocumentActionId,
 } from '../../lib/messageDocumentActions';
 import { notifyError } from '../../lib/notify';
+import { isFriendMessage, reportFriendSignal } from '../../runtime/friendSignals';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
 import { ConnectorTargetDialog } from '../ConnectorTargetDialog';
 import { useChatDensity } from '../thread/chatDensityContext';
@@ -109,6 +125,7 @@ export const MessageActions = memo(function MessageActions({
   // Editor and PDF leave as a document of their own; Word gets its source list
   // from the server (`chatMessageExport`), copy and TTS get none.
   const documentContent = withSourcesMarkdown(exportContent, metadata?.citations);
+  const tables = markdownTables(content);
   const isCompact = useChatDensity() === 'compact';
   const readOnly = useReadonlyMode();
   const canReload = useAuiState((s) => s.thread.capabilities.reload);
@@ -132,6 +149,8 @@ export const MessageActions = memo(function MessageActions({
   const getPodcastUrl = useChatConfigStore((s) => s.getPodcastUrl);
   const nav = useChatNavigation();
   const offerExplainable = useExplainableActionEnabled();
+  const forkFromMessage = useForkFromMessage();
+  const [forking, setForking] = useState(false);
   const messageRole = useAuiState((s) => s.message.role);
   const persistedMessageId = useAuiState((s) => {
     const id = (s.message.metadata?.custom as { persistedMessageId?: unknown } | undefined)
@@ -139,8 +158,13 @@ export const MessageActions = memo(function MessageActions({
     return typeof id === 'string' ? id : null;
   });
 
+  const friendMessage = useAuiState((s) => s.message);
+
   const handleCopy = async () => {
     await navigator.clipboard.writeText(content);
+    if (isFriendMessage(friendMessage)) {
+      reportFriendSignal({ kind: 'copied_text', messageId: friendMessage.id });
+    }
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
@@ -173,6 +197,29 @@ export const MessageActions = memo(function MessageActions({
       console.error('Export error:', error);
       notifyError('Export fehlgeschlagen', 'Die Nachricht konnte nicht heruntergeladen werden.');
     }
+  };
+
+  /**
+   * Text files are built here, not on the server: the answer is already
+   * Markdown. Both carry the source list, as Word does — a file outlives the
+   * chat it came from.
+   */
+  const downloadText = (format: 'md' | 'txt') => {
+    const markdown = withSourcesMarkdown(content, metadata?.citations);
+    const body = format === 'md' ? markdown : markdownToPlainText(markdown);
+    const type = format === 'md' ? 'text/markdown;charset=utf-8' : 'text/plain;charset=utf-8';
+    return downloadBlob(new Blob([body], { type }), `${messageTitle(content)}.${format}`);
+  };
+
+  const downloadTableCsv = (index: number) => {
+    const table = tables[index];
+    if (!table) return Promise.resolve();
+    const name =
+      tables.length === 1 ? messageTitle(content) : `${messageTitle(content)} ${index + 1}`;
+    return downloadBlob(
+      new Blob([toCsv(table)], { type: 'text/csv;charset=utf-8' }),
+      `${name}.csv`
+    );
   };
 
   const handleExportToCloud = async (provider: CloudExportProvider) => {
@@ -340,9 +387,19 @@ export const MessageActions = memo(function MessageActions({
     }
   };
 
+  const handleFork = async () => {
+    if (!forkFromMessage || !persistedMessageId || forking) return;
+    setForking(true);
+    try {
+      await forkFromMessage(persistedMessageId);
+    } finally {
+      setForking(false);
+    }
+  };
+
   /** The answer rides along as navigation state; the creator drafts the recipe from it. */
   const handleSaveAsRecipe = () => {
-    nav?.navigate('/agentura/rezept/neu', { state: { fromAnswer: { text: content } } });
+    nav?.navigate('/projekte/rezept/neu', { state: { fromAnswer: { text: content } } });
   };
 
   const documentActions = buildDocumentActions({
@@ -362,13 +419,16 @@ export const MessageActions = memo(function MessageActions({
     }),
     cloudTargets,
     sendTargets,
+    tableCount: tables.length,
   });
 
-  const documentActionUi: Record<DocumentActionId, DocumentActionUi> = {
+  const documentActionUi: Record<Exclude<DocumentActionId, `csv-${number}`>, DocumentActionUi> = {
     docs: { icon: <SquarePen className="h-3.5 w-3.5" />, run: handleEditInDocs },
     docx: { icon: <FileText className="h-3.5 w-3.5" />, run: handleExportDocx },
     pdf: { icon: <FileDown className="h-3.5 w-3.5" />, run: handleExportPdf },
     'pdf-letterhead': { icon: <Mail className="h-3.5 w-3.5" />, run: handleExportPdfLetterhead },
+    md: { icon: <FileCode className="h-3.5 w-3.5" />, run: () => downloadText('md') },
+    txt: { icon: <FileType className="h-3.5 w-3.5" />, run: () => downloadText('txt') },
     explainable: { icon: <Lightbulb className="h-3.5 w-3.5" />, run: handleCreateExplainable },
     podcast: { icon: <Headphones className="h-3.5 w-3.5" />, run: handleCreatePodcast },
     recipe: {
@@ -394,6 +454,15 @@ export const MessageActions = memo(function MessageActions({
     },
   };
 
+  /** One CSV entry per table — their ids carry the table's index. */
+  const actionUi = (id: DocumentActionId): DocumentActionUi =>
+    id.startsWith('csv-')
+      ? {
+          icon: <FileSpreadsheet className="h-3.5 w-3.5" />,
+          run: () => downloadTableCsv(Number(id.slice(4))),
+        }
+      : documentActionUi[id as Exclude<DocumentActionId, `csv-${number}`>];
+
   /**
    * One action at a time. Each leaves the chat (download, new tab, dialog),
    * so a second one started underneath the first would land on top of it with
@@ -403,8 +472,35 @@ export const MessageActions = memo(function MessageActions({
     if (busy) return;
     setMenuOpen(false);
     setBusy(id);
-    void documentActionUi[id].run().finally(() => setBusy(null));
+    void actionUi(id)
+      .run()
+      .finally(() => setBusy(null));
   };
+
+  const actionsIn = (group: DocumentActionGroup) =>
+    documentActions.filter((action) => action.group === group);
+  const moreActions = actionsIn('more');
+  const reuseActions = actionsIn('reuse');
+  const desktopItem = (action: DocumentActionDescriptor) => (
+    <DropdownMenuItem
+      key={action.id}
+      disabled={Boolean(busy)}
+      onSelect={() => runDocumentAction(action.id)}
+    >
+      {actionUi(action.id).icon}
+      {action.label}
+    </DropdownMenuItem>
+  );
+  const mobileItem = (action: DocumentActionDescriptor) => (
+    <ResponsiveMenuItem
+      key={action.id}
+      icon={actionUi(action.id).icon}
+      disabled={Boolean(busy)}
+      onClick={() => runDocumentAction(action.id)}
+    >
+      {action.label}
+    </ResponsiveMenuItem>
+  );
 
   return (
     <div className={`${isCompact ? 'mt-2' : 'mt-4'} flex flex-wrap items-center gap-1`}>
@@ -446,29 +542,37 @@ export const MessageActions = memo(function MessageActions({
             )}
           </button>
         }
-        desktopContent={documentActions.map((action) => (
-          <DropdownMenuItem
-            key={action.id}
-            disabled={Boolean(busy)}
-            onSelect={() => runDocumentAction(action.id)}
-          >
-            {documentActionUi[action.id].icon}
-            {action.label}
-          </DropdownMenuItem>
-        ))}
+        desktopContent={
+          <>
+            {actionsIn('edit').map(desktopItem)}
+            <DropdownMenuSeparator />
+            {actionsIn('save').map(desktopItem)}
+            {moreActions.length > 0 && (
+              <DropdownMenuSub>
+                <DropdownMenuSubTrigger disabled={Boolean(busy)}>
+                  <Ellipsis className="h-3.5 w-3.5" />
+                  <span className="flex-1">Weitere Formate</span>
+                </DropdownMenuSubTrigger>
+                <DropdownMenuSubContent>{moreActions.map(desktopItem)}</DropdownMenuSubContent>
+              </DropdownMenuSub>
+            )}
+            {reuseActions.length > 0 && <DropdownMenuSeparator />}
+            {reuseActions.map(desktopItem)}
+          </>
+        }
         mobileContent={
-          <ResponsiveMenuSection title="Dokument">
-            {documentActions.map((action) => (
-              <ResponsiveMenuItem
-                key={action.id}
-                icon={documentActionUi[action.id].icon}
-                disabled={Boolean(busy)}
-                onClick={() => runDocumentAction(action.id)}
-              >
-                {action.label}
-              </ResponsiveMenuItem>
-            ))}
-          </ResponsiveMenuSection>
+          <>
+            {/* A bottom sheet has no submenus: the rare formats get their own
+                section instead, below the ones most people pick. */}
+            <ResponsiveMenuSection title="Dokument">
+              {[...actionsIn('edit'), ...actionsIn('save'), ...reuseActions].map(mobileItem)}
+            </ResponsiveMenuSection>
+            {moreActions.length > 0 && (
+              <ResponsiveMenuSection title="Weitere Formate">
+                {moreActions.map(mobileItem)}
+              </ResponsiveMenuSection>
+            )}
+          </>
         }
       />
       {!readOnly && canReload && mayReplaceTurn && (
@@ -479,6 +583,17 @@ export const MessageActions = memo(function MessageActions({
           title="Neu generieren"
         >
           <RefreshCw className="h-4 w-4" />
+        </button>
+      )}
+      {!readOnly && forkFromMessage && persistedMessageId && (
+        <button
+          onClick={() => void handleFork()}
+          disabled={forking}
+          className="rounded-lg p-1.5 text-foreground-muted hover:bg-primary/10 hover:text-foreground disabled:opacity-50"
+          aria-label="Ab hier neuer Chat"
+          title="Ab hier neuer Chat"
+        >
+          {forking ? <Loader2 className="h-4 w-4 animate-spin" /> : <Split className="h-4 w-4" />}
         </button>
       )}
       {sendProvider && (

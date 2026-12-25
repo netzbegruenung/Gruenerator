@@ -11,8 +11,11 @@ import {
   useLeaveGroup,
   useRemoveGroupContent,
   useSetGroupContentWrite,
-  useSetGroupMute,
+  useSetGroupEmailNotifications,
+  useMarkGroupSeen,
+  useSetGroupViewPrefs,
   useUpdateGroupLink,
+  useRemoveGroupMember as useRemoveGroupMemberShared,
   useUpdateMemberRole as useUpdateMemberRoleShared,
   useUploadGroupAvatar,
   useUserGroups,
@@ -28,7 +31,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 
 import apiClient from '../../../components/utils/apiClient';
 import { useOptimizedAuth } from '../../../hooks/useAuth';
-import { useAuthStore } from '../../../stores/authStore';
 
 // Re-exports so existing `import { type GroupSummary } from '../hooks/useGroups'`
 // call sites continue to resolve without churn.
@@ -97,11 +99,16 @@ export const useGroups = ({ isActive }: UseGroupsOptions = {}) => {
 
   const createGroup = (
     groupName: string,
-    options: MutationOptions<GroupSummary> & { groupType?: 'standard' | 'personal' } = {}
+    options: MutationOptions<GroupSummary> & {
+      description?: string;
+    } = {}
   ) => {
-    const { groupType, ...cb } = options;
+    const { description, ...cb } = options;
     createMutation.mutate(
-      { name: groupName, ...(groupType ? { groupType } : {}) },
+      {
+        name: groupName,
+        ...(description ? { description } : {}),
+      },
       {
         onSuccess: (group) => cb.onSuccess?.(group),
         onError: (err) => cb.onError?.(err as Error),
@@ -209,8 +216,8 @@ export const useGroups = ({ isActive }: UseGroupsOptions = {}) => {
 };
 
 // Re-exported hooks kept for compatibility with existing callers
-// that expect `useLeaveGroup` / `useGroupDetails` / `useSetGroupMute` here.
-export { useLeaveGroup, useSetGroupMute };
+// that expect `useLeaveGroup` / `useGroupDetails` / `useSetGroupEmailNotifications` here.
+export { useLeaveGroup, useMarkGroupSeen, useSetGroupEmailNotifications, useSetGroupViewPrefs };
 
 export const useGroupMembers = (groupId: string | null, _options: UseGroupsOptions = {}) => {
   const query = useGroupMembersShared(groupId);
@@ -229,6 +236,14 @@ export const useUpdateMemberRole = (groupId: string) => {
   return {
     updateMemberRole: mutation.mutate,
     isUpdatingRole: mutation.isPending,
+  };
+};
+
+export const useRemoveGroupMember = (groupId: string) => {
+  const mutation = useRemoveGroupMemberShared(groupId);
+  return {
+    removeMember: mutation.mutate,
+    isRemovingMember: mutation.isPending,
   };
 };
 
@@ -252,7 +267,7 @@ export const useGroupSharing = (groupId: string | null, _options: UseGroupsOptio
     }
     const res = await getContractsClient().groups.listGroupContent({ params: { groupId } });
     if (res.status !== 200)
-      throw apiErrorFromResponse(res, 'Fehler beim Laden der Gruppeninhalte.');
+      throw apiErrorFromResponse(res, 'Fehler beim Laden der Projektinhalte.');
     return res.body.content as GroupContentData;
   };
 
@@ -270,7 +285,19 @@ export const useGroupSharing = (groupId: string | null, _options: UseGroupsOptio
     // No local `retry` override: the global predicate in App.tsx skips
     // 401/403/404 and still retries transient 5xx. Overriding it here meant an
     // expected 403 was requested three times (GlitchTip #590).
-    refetchInterval: false,
+    // Solange eine Datei eingelesen wird oder ein Dokument noch nicht im Suchindex
+    // steht, alle 10 s nachladen — danach ruht die Abfrage wieder.
+    refetchInterval: (query) => {
+      const data = query.state.data;
+      const inProgress = [
+        ...(data?.documents ?? []),
+        ...(data?.collaborative_documents ?? []),
+      ].some((r) => {
+        const state = (r as { search_state?: unknown }).search_state;
+        return state === 'indexing' || state === 'pending';
+      });
+      return inProgress ? 10_000 : false;
+    },
     // GroupDetailSection renders this query's failure inline, so the global
     // toast layer stays out of it.
     meta: { silent: true },
@@ -307,39 +334,6 @@ export const useCloneCanvasTemplate = () => {
       return result.body;
     },
   });
-};
-
-export const useUpdateGroupSettings = (groupId: string | null) => {
-  const user = useAuthStore((s) => s.user);
-  const queryClient = useQueryClient();
-
-  const mutation = useMutation({
-    mutationFn: async (settings: Record<string, unknown>) => {
-      if (!user?.id || !groupId) {
-        throw new Error('User not authenticated or group ID missing');
-      }
-      const res = await getContractsClient().groups.updateInfo({
-        params: { groupId },
-        body: { settings },
-      });
-      if (res.status !== 200) throw apiErrorFromResponse(res);
-      return res.body;
-    },
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: groupDetailsKey(groupId ?? '') });
-      void queryClient.invalidateQueries({ queryKey: ['groupVorlagen', groupId] });
-    },
-  });
-
-  return {
-    updateSettings: (settings: Record<string, unknown>, options: MutationOptions = {}) => {
-      mutation.mutate(settings, {
-        onSuccess: (result) => options.onSuccess?.(result),
-        onError: (error) => options.onError?.(error as Error),
-      });
-    },
-    isUpdatingSettings: mutation.isPending,
-  };
 };
 
 // Invite people to a group by email (each address gets the join link). Not in

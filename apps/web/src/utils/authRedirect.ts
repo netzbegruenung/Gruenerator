@@ -13,10 +13,14 @@ const PUBLIC_PATHS = [
   '/ki-transparenz',
   '/startseite',
   '/testsommer',
+  '/app',
   '/login',
   '/register',
   '/sites/login',
   '/auth',
+  // Server-side sharepic renderer (services/canvas-render): a browser without a
+  // session; a 401 must fail the job, not navigate the page to /login.
+  '/render-host',
 ];
 
 const PUBLIC_PREFIXES = [
@@ -160,19 +164,4 @@ export const isMobileAppContext = (location: LocationObject): boolean => {
   }
 
   return false;
-};
-
-/**
- * Clear redirect state from sessionStorage
- */
-export const clearRedirectState = () => {
-  sessionStorage.removeItem('redirectAfterLogin');
-};
-
-/**
- * Store redirect path in sessionStorage (legacy compatibility)
- * @param path - Path to store
- */
-export const storeRedirectPath = (path: string): void => {
-  sessionStorage.setItem('redirectAfterLogin', path);
 };

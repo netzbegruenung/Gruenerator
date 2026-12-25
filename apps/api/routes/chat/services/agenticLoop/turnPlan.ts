@@ -150,6 +150,7 @@ export interface TurnPlanInput {
   isPdfFillRequest: boolean;
   isReisekostenTurn?: boolean;
   isTabularAnalysisTurn?: boolean;
+  isComputerUseTurn?: boolean;
   classifierContradictedResearch: boolean;
   hasOwnMaterial: boolean;
   /** Die Werkzeug-Schalter der Fläche — ein `edit_current_*`-Schlüssel je Fläche. */
@@ -198,10 +199,9 @@ export interface TurnPlanInput {
   pipelineForceIntent: ChatIntentId | null;
   /**
    * Der Turn ist das „ja" auf ein Artefakt-Angebot: die angebotene Art. Sie gilt
-   * als bestellt, der Loop baut sie vor der Antwort (`runOrderedArtifact`, mit
-   * dem aufgelösten Auftrag). Bis 11/2026 blieb ein „ja" im Einzeldurchlauf,
-   * weil der Planer aus „ja" nicht ablesen konnte, was er bauen soll (#4367) —
-   * diese Frage stellt sich ihm nicht mehr.
+   * als bestellt; ruft das Modell das Werkzeug nicht, baut `ensureOwedTools` sie
+   * nach dem Strom mit dem aufgelösten Auftrag (`creationTopic` bzw.
+   * `resolveReferentialTopic`), nie mit dem blossen „ja" (#4367, #6169).
    */
   acceptedOfferKind: CompoundGenerationKind | null;
   /**
@@ -230,6 +230,13 @@ export interface TurnPlanInput {
    * der stillgelegte Intent `mcp` trug — siehe `mustLoop`.
    */
   hasMcpScope: boolean;
+  /**
+   * Der Turn kommt aus der KI-Seitenleiste des Sites-Editors (`state.siteScope`).
+   * Wie ein Konnektor-Scope: nur die Schleife trägt ihn, die Website-Werkzeuge
+   * hängen dort gebunden an die offene Website. Und wie eine Editor-Fläche: er
+   * erzeugt kein neues Artefakt. `routingStage` reicht ihn als `agentic` herein.
+   */
+  hasSiteScope?: boolean;
 }
 
 /**
@@ -403,7 +410,8 @@ export function decideTurnPlan(p: TurnPlanInput): TurnPlan {
   // der Stilllegung des Intents (#4043) ist ein Konnektor-Turn `agentic` mit
   // `mcpServerScope`, und der Scope trägt beides. Nur an `agentic`: ein
   // `@notion @beispiele` bleibt `examples`, der Scope montiert dort nichts.
-  const connectorScoped = p.hasMcpScope && proposedIntent === 'agentic';
+  const connectorScoped =
+    (p.hasMcpScope || p.hasSiteScope === true) && proposedIntent === 'agentic';
   const mustLoop =
     p.systemToolIntents.has(proposedIntent) ||
     ((pinnedTool != null || p.agenturaCreateOrder || connectorScoped) &&
@@ -413,7 +421,7 @@ export function decideTurnPlan(p: TurnPlanInput): TurnPlan {
   // ── 1. Editor-Fläche ──────────────────────────────────────────────────────
   // Editor-Seitenleisten (docs/sheets/presentations/boards) BEARBEITEN das
   // offene Dokument — sie erzeugen nie ein neues.
-  const editorSurface = isEditorSurface(p.enabledTools);
+  const editorSurface = isEditorSurface(p.enabledTools) || p.hasSiteScope === true;
   // Das Ziel hängt am AKTIVIERTEN Bearbeitungswerkzeug, nicht daran, welches
   // Artefakt zufällig im Kontext liegt: eine Board-Seitenleiste, die auch ein
   // referenziertes Dokument trägt, muss trotzdem das BOARD bearbeiten.
@@ -573,6 +581,7 @@ export function decideTurnPlan(p: TurnPlanInput): TurnPlan {
         isPdfFillRequest: p.isPdfFillRequest,
         isReisekostenTurn: p.isReisekostenTurn === true,
         isTabularAnalysisTurn: p.isTabularAnalysisTurn === true,
+        isComputerUseTurn: p.isComputerUseTurn === true,
         classifierContradictedResearch: p.classifierContradictedResearch,
         hasOwnMaterial: p.hasOwnMaterial,
         pinnedArtifactCreate: p.mentionPinnedArtifactKind != null,

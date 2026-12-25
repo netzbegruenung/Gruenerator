@@ -208,7 +208,7 @@ class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoundarySta
 
           {errorMessage.details && (
             <details className="my-lg text-left bg-background p-md rounded-xs">
-              <summary className="cursor-pointer font-bold mb-sm text-primary-600">
+              <summary className="cursor-pointer font-bold mb-sm text-primary-600 dark:text-primary-400">
                 Technische Details
               </summary>
               <p>{errorMessage.details}</p>

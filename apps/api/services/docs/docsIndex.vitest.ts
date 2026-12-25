@@ -41,10 +41,10 @@ describe('docs index (generated)', () => {
   it('keeps generated UI labels in the searchable guide text', () => {
     const section = DOCS_SECTIONS.find(
       (entry) =>
-        entry.url === '/docs/guides/einsteigerinnen/magic-search-in-notebooks-nutzen' &&
+        entry.url === '/docs/guides/notebooks/magic-search-in-notebooks-nutzen' &&
         entry.anchor === '#so-gehts'
     );
-    expect(section?.text).toContain('Gehe zu Wissen und öffne das Notebook Berlin.');
+    expect(section?.text).toContain('Gehe zu Notebooks und öffne das Notebook Berlin.');
   });
 
   it('anchors are lowercase slugs on the same page as their section', () => {
@@ -60,7 +60,7 @@ describe('searchDocs', () => {
   it('finds the how-to page for an operating question', () => {
     const hits = searchDocs('wie lege ich ein eigenes notebook an');
     expect(hits.length).toBeGreaterThan(0);
-    expect(hits[0]!.url).toContain('/docs/guides/einsteigerinnen/eigenes-notebook-erstellen');
+    expect(hits[0]!.url).toContain('/docs/guides/notebooks/eigenes-notebook-erstellen');
   });
 
   it('returns absolute, deep-linked URLs', () => {
@@ -89,8 +89,8 @@ describe('searchDocs', () => {
   it('prefers the page a query names verbatim over generic heading matches', () => {
     // "wie funktioniert" is a stock heading across the corpus; naming a page is
     // the strongest relevance signal a user can give.
-    const [top] = searchDocs('wie funktioniert der ki-chat');
-    expect(top?.url).toContain('/docs/chat/ki-chat');
+    const [top] = searchDocs('wie untertitele ich ein video automatisch');
+    expect(top?.url).toContain('/docs/guides/bilder-videos/video-untertiteln');
   });
 
   it('does not let one long page fill the whole result list', () => {

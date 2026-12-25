@@ -2,13 +2,17 @@
    babel-plugin-jest-hoist keeps it above the hoisted `jest.mock` factories
    (see components/chat/ConfirmActionCard.test.tsx). */
 import { beforeEach, describe, expect, it, jest } from '@jest/globals';
-import { type MarketplaceItemOf, type SharepicVorlage } from '@gruenerator/contracts';
+import {
+  type MarketplaceItemOf,
+  type PrintVorlage,
+  type SharepicVorlage,
+} from '@gruenerator/contracts';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { type EffectCallback, type ReactElement, type ReactNode, useEffect } from 'react';
 
 import { useMarketplaceKind } from '@gruenerator/shared/marketplace';
-import { useSharepicVorlagen } from '../../hooks/useSharepicVorlagen';
+import { usePrintVorlagen, useSharepicVorlagen } from '../../hooks/useSharepicVorlagen';
 import { openUrl } from '../../services/share';
 import { secureStorage } from '../../services/storage';
 import * as vorlagen from '../../services/vorlagen';
@@ -25,7 +29,22 @@ jest.mock('@gruenerator/chat', () => ({
   DEFAULT_NOTEBOOK_ANSWER_MODE: 'auto',
   NOTEBOOK_COMPOSER_MODES: [],
 }));
-jest.mock('../../hooks/useSharepicVorlagen', () => ({ useSharepicVorlagen: jest.fn() }));
+// The shared expo-router mock returns fixed params; this screen reads them as its link input.
+const mockRouteParams: { current: Record<string, string> } = { current: {} };
+jest.mock('expo-router', () => {
+  const mockRouter = { push: jest.fn(), replace: jest.fn(), back: jest.fn() };
+  return {
+    router: mockRouter,
+    useRouter: () => mockRouter,
+    useLocalSearchParams: () => mockRouteParams.current,
+    useFocusEffect: jest.fn(),
+    Stack: { Screen: 'Stack.Screen' },
+  };
+});
+jest.mock('../../hooks/useSharepicVorlagen', () => ({
+  useSharepicVorlagen: jest.fn(),
+  usePrintVorlagen: jest.fn(),
+}));
 jest.mock('../../services/storage', () => ({ secureStorage: { getToken: jest.fn() } }));
 jest.mock('../../services/share', () => ({ openUrl: jest.fn() }));
 jest.mock('@gruenerator/shared/marketplace', () => ({
@@ -55,6 +74,9 @@ jest.mock('../common/BottomSheet', () => ({
 
 const mockVorlagen = useSharepicVorlagen as unknown as jest.MockedFunction<
   () => { data: SharepicVorlage[] | undefined; isLoading: boolean; refetch: () => Promise<void> }
+>;
+const mockPrint = usePrintVorlagen as unknown as jest.MockedFunction<
+  () => { data: PrintVorlage[] | undefined; isLoading: boolean; refetch: () => Promise<void> }
 >;
 const mockSaved = useMarketplaceKind as unknown as jest.MockedFunction<
   (params: { kind: string; scope: string; enabled: boolean }) => {
@@ -88,6 +110,18 @@ const karussell = {
     null,
   ],
 } as unknown as SharepicVorlage;
+
+const zitat = {
+  id: 'zitat-1',
+  titel: 'Zitat der Woche',
+  form: 'zitat',
+  spec: { slides: [{}] },
+} as unknown as SharepicVorlage;
+
+const printVorlage = (id: string, titel: string, format: string) =>
+  ({ id, titel, beschreibung: '', locale: 'de-DE', spec: { format } }) as unknown as PrintVorlage;
+const visitenkarte = printVorlage('vk-1', 'Visitenkarte Klassik', 'print-visitenkarte-quer');
+const plakatA3 = printVorlage('pl-1', 'Plakat Wahl', 'print-a3-hoch');
 
 /** A bookmarked public Vorlage, as the Marktplatz's „Gemerkt" hands it over. */
 const plakat = {
@@ -123,7 +157,9 @@ function setup({
   catalog = [karussell],
   saved = [plakat] as MarketplaceItemOf<'template'>[],
   bookmarked = [] as string[],
+  print = [] as PrintVorlage[],
 } = {}) {
+  mockPrint.mockReturnValue({ data: print, isLoading: false, refetch: async () => {} });
   mockVorlagen.mockReturnValue({ data: catalog, isLoading: false, refetch: async () => {} });
   mockSaved.mockReturnValue({ items: saved, isLoading: false, refetch: async () => {} });
   api.fetchMyTemplates.mockResolvedValue([
@@ -173,6 +209,7 @@ const mockFocusEffect = useFocusEffect as unknown as jest.MockedFunction<
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockRouteParams.current = {};
   mockFocusEffect.mockImplementation((effect) => useEffect(effect, [effect]));
   mockGetToken.mockResolvedValue('tok');
   usePreferencesStore.setState({ vorlagenGridSize: 'small' });
@@ -330,5 +367,45 @@ describe('VorlagenScreen', () => {
       pathname: '/(fullscreen)/web-viewer',
       params: { path: '/studio/vorlage/klima-karussell', title: karussell.titel },
     });
+  });
+
+  it('narrows the catalogue to a form group, preselected by ?form=', async () => {
+    mockRouteParams.current = { form: 'interview' };
+    setup({ catalog: [karussell, zitat] });
+    await renderScreen();
+
+    expect(screen.getByRole('button', { name: 'Zitat der Woche' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Klimaschutz/ })).toBeNull();
+    expect(header().filterLabel).toBe('Menschen & Zitate');
+
+    await act(() => header().onOpenFilter());
+    expect(option('Karussell')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Zahlen & Diagramme' })).toBeNull();
+  });
+
+  it('opens a print Vorlage as a copy in the web viewer', async () => {
+    mockRouteParams.current = { cat: 'print' };
+    setup({ print: [visitenkarte, plakatA3] });
+    await renderScreen();
+
+    expect(header().filterLabel).toBe('Druck');
+    expect(imageUris()).toEqual(
+      expect.arrayContaining([expect.stringMatching(/\/print\/vk-1\/thumb$/)])
+    );
+    await fireEvent.press(screen.getByRole('button', { name: 'Visitenkarte Klassik' }));
+    expect(router.push).toHaveBeenCalledWith({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/studio/druck/vk-1', title: 'Visitenkarte Klassik' },
+    });
+  });
+
+  it('narrows print Vorlagen by product with ?cat=print&druck=', async () => {
+    mockRouteParams.current = { cat: 'print', druck: 'visitenkarte' };
+    setup({ print: [visitenkarte, plakatA3] });
+    await renderScreen();
+
+    expect(screen.getByRole('button', { name: 'Visitenkarte Klassik' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Plakat Wahl' })).toBeNull();
+    expect(header().filterLabel).toBe('Druck: Visitenkarte');
   });
 });

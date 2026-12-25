@@ -1,12 +1,11 @@
 import { CreateFlow } from '../create/CreateFlow';
 import { useSiteList } from '../hooks/useSite';
 
-import { useBackToOverview } from './useBackToOverview';
-
-/** `/sites/neu`: back leads to the overview once there is a site, else out of Sites. */
-export function CreateSitePage({ onBack }: { onBack?: () => void }) {
+/**
+ * `/sites/erstellen`. No close button of its own: the web leaves through the sidebar, the app
+ * runs its own creator natively.
+ */
+export function CreateSitePage() {
   const { sites } = useSiteList();
-  const backToOverview = useBackToOverview();
-  const hasSites = sites !== null && sites.length > 0;
-  return <CreateFlow onBack={hasSites ? backToOverview : onBack} />;
+  return <CreateFlow ownHandles={sites?.map((site) => site.subdomain)} />;
 }

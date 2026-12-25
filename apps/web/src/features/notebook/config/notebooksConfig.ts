@@ -1,15 +1,28 @@
+import coverAbgeordnetenwatch from '@gruenerator/shared/assets/notebook-covers/abgeordnetenwatch.webp';
 import coverBayern from '@gruenerator/shared/assets/notebook-covers/bayern.webp';
 import coverBerlin from '@gruenerator/shared/assets/notebook-covers/berlin.webp';
+import coverBoellStiftung from '@gruenerator/shared/assets/notebook-covers/boell-stiftung.webp';
 import coverBrandenburg from '@gruenerator/shared/assets/notebook-covers/brandenburg.webp';
+import coverBundesrat from '@gruenerator/shared/assets/notebook-covers/bundesrat.webp';
+import coverBundestagDip from '@gruenerator/shared/assets/notebook-covers/bundestag-dip.webp';
 import coverBundestagsfraktion from '@gruenerator/shared/assets/notebook-covers/bundestagsfraktion.webp';
 import coverBundesverband from '@gruenerator/shared/assets/notebook-covers/bundesverband.webp';
+import coverGruenblog from '@gruenerator/shared/assets/notebook-covers/gruenblog.webp';
+import coverGruenerator from '@gruenerator/shared/assets/notebook-covers/gruenerator.webp';
 import coverHessen from '@gruenerator/shared/assets/notebook-covers/hessen.webp';
 import coverKommunalwiki from '@gruenerator/shared/assets/notebook-covers/kommunalwiki.webp';
+import coverLandtagBayern from '@gruenerator/shared/assets/notebook-covers/landtag-bayern.webp';
+import coverLandtagBerlin from '@gruenerator/shared/assets/notebook-covers/landtag-berlin.webp';
+import coverLandtagNrw from '@gruenerator/shared/assets/notebook-covers/landtag-nrw.webp';
 import coverMecklenburgVorpommern from '@gruenerator/shared/assets/notebook-covers/mecklenburg-vorpommern.webp';
 import coverNordrheinWestfalen from '@gruenerator/shared/assets/notebook-covers/nordrhein-westfalen.webp';
+import coverOesterreich from '@gruenerator/shared/assets/notebook-covers/oesterreich.webp';
+import coverParteitage from '@gruenerator/shared/assets/notebook-covers/parteitage.webp';
 import coverSaarland from '@gruenerator/shared/assets/notebook-covers/saarland.webp';
 import coverSachsenAnhalt from '@gruenerator/shared/assets/notebook-covers/sachsen-anhalt.webp';
+import coverSachsen from '@gruenerator/shared/assets/notebook-covers/sachsen.webp';
 import coverThueringen from '@gruenerator/shared/assets/notebook-covers/thueringen.webp';
+import coverWahlpruefsteine from '@gruenerator/shared/assets/notebook-covers/wahlpruefsteine.webp';
 import { NOTEBOOK_ICONS } from '@gruenerator/shared/notebook-icons';
 import {
   NOTEBOOK_REGISTRY,
@@ -116,6 +129,19 @@ const NOTEBOOK_COVERS: Partial<Record<NotebookId, string>> = {
   'saarland-notebook': coverSaarland,
   'nordrhein-westfalen-notebook': coverNordrheinWestfalen,
   'kommunalwiki-notebook': coverKommunalwiki,
+  'abgeordnetenwatch-notebook': coverAbgeordnetenwatch,
+  'boell-stiftung-notebook': coverBoellStiftung,
+  'bundesrat-notebook': coverBundesrat,
+  'bundestag-dip-notebook': coverBundestagDip,
+  'gruenblog-notebook': coverGruenblog,
+  'gruenerator-notebook': coverGruenerator,
+  'landtag-bayern-notebook': coverLandtagBayern,
+  'landtag-berlin-notebook': coverLandtagBerlin,
+  'landtag-nrw-notebook': coverLandtagNrw,
+  'oesterreich-notebook': coverOesterreich,
+  'parteitage-notebook': coverParteitage,
+  'sachsen-notebook': coverSachsen,
+  'wahlpruefsteine-notebook': coverWahlpruefsteine,
 };
 
 const toEntry = (nb: NotebookDefinition): NotebookConfigEntry => ({
@@ -156,9 +182,6 @@ export const SYSTEM_NOTEBOOKS: NotebookConfigEntry[] = ALL_SYSTEM_NOTEBOOKS.filt
 
 const isNotebookEnabled = (nb: NotebookConfigEntry): boolean => nb.enabled !== false;
 
-export const getOrderedNotebooks = (): NotebookConfigEntry[] =>
-  SYSTEM_NOTEBOOKS.filter(isNotebookEnabled).sort((a, b) => a.order - b.order);
-
 /**
  * Direct-link resolution: `hidden` still resolves, `blocked` does not. Mirrors
  * the backend gate in `apps/api/config/notebookCollectionMap.ts`, which lets an
@@ -182,49 +205,3 @@ export const getNotebookByPath = (path: string): NotebookConfigEntry | undefined
   ALL_SYSTEM_NOTEBOOKS.find(
     (nb) => nb.path === path && isNotebookResolvableIn(nb.id, CURRENT_INSTANCE)
   );
-
-export const getNotebooksByCategory = (category: NotebookCategory): NotebookConfigEntry[] =>
-  SYSTEM_NOTEBOOKS.filter((nb) => isNotebookEnabled(nb) && nb.category === category).sort(
-    (a, b) => a.order - b.order
-  );
-
-/**
- * Audience gate mirroring `getNotebooksForAudience` in the shared registry:
- * a notebook is visible when tagged for the viewer's locale or for `all`.
- * Category-based grouping (`landesebene`, `oesterreich`, …) decides *where* a
- * notebook renders; this decides *whether* it renders for the viewer at all.
- */
-export const isNotebookVisibleForLocale = (
-  nb: NotebookConfigEntry,
-  locale: Exclude<NotebookAudience, 'all'>
-): boolean => nb.audience === 'all' || nb.audience === locale;
-
-export const getGermanNotebooks = (): NotebookConfigEntry[] =>
-  SYSTEM_NOTEBOOKS.filter(
-    (nb) =>
-      isNotebookEnabled(nb) &&
-      (nb.category === 'bundesebene' ||
-        nb.category === 'landesebene' ||
-        nb.category === 'parlamente')
-  ).sort((a, b) => a.order - b.order);
-
-export const getAustrianNotebooks = (): NotebookConfigEntry[] =>
-  getNotebooksByCategory('oesterreich');
-
-/**
- * Reverse-map: agent identifier → notebooks whose `defaultAgent` points at it.
- * Iterates SYSTEM_NOTEBOOKS (not getOrderedNotebooks) so disabled-but-routable
- * notebooks like Schleswig-Holstein still produce an entry. Map key is `string`
- * (not `SystemAgentId`) so callers can look up by arbitrary agent identifiers —
- * population side is already typed via `NotebookConfigEntry.defaultAgent`.
- */
-export const getNotebooksByDefaultAgent = (): ReadonlyMap<string, NotebookConfigEntry[]> => {
-  const map = new Map<string, NotebookConfigEntry[]>();
-  for (const nb of SYSTEM_NOTEBOOKS) {
-    if (!nb.defaultAgent) continue;
-    const list = map.get(nb.defaultAgent) ?? [];
-    list.push(nb);
-    map.set(nb.defaultAgent, list);
-  }
-  return map;
-};

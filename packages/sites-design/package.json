@@ -15,6 +15,12 @@
       "import": "./dist/index.js",
       "default": "./dist/index.js"
     },
+    "./model": {
+      "development": "./src/model/index.ts",
+      "types": "./src/model/index.ts",
+      "import": "./dist/model/index.js",
+      "default": "./dist/model/index.js"
+    },
     "./server": {
       "development": "./src/server.ts",
       "types": "./src/server.ts",
@@ -23,6 +29,7 @@
     },
     "./site.css": "./dist/site.css",
     "./consent.js": "./dist/client/siteConsent.js",
+    "./chat.js": "./dist/client/siteChat.js",
     "./fonts/*": "./assets/fonts/*"
   },
   "scripts": {
@@ -38,12 +45,12 @@
     "@tailwindcss/cli": "^4.3.5",
     "@types/react": "19.3.0",
     "@types/react-dom": "^19.3.0",
-    "axe-core": "^4.14.0",
-    "jsdom": "31.0.1",
+    "axe-core": "^4.14.1",
+    "jsdom": "31.3.0",
     "tailwindcss": "^4.3.5",
-    "tsx": "^4.23.15",
+    "tsx": "^4.23.16",
     "typescript": "^6.0.3",
-    "vitest": "^5.1.0"
+    "vitest": "^5.1.2"
   },
   "peerDependencies": {
     "react": "^19.0.0",

@@ -117,7 +117,15 @@ const WHO_AM_I = 'wer bin ich';
  */
 function systemText(): string {
   const agentic = respond.agenticCalls[0];
-  if (agentic) return (agentic as { systemMessage: string }).systemMessage;
+  if (agentic) {
+    // Der Loop trennt den turnunabhängigen Prompt vom Turn-Teil (Prefix-Cache);
+    // das Modell liest beide als System-Nachrichten.
+    const { systemMessage, turnContext } = agentic as {
+      systemMessage: string;
+      turnContext?: string | null;
+    };
+    return turnContext ? `${systemMessage}\n\n${turnContext}` : systemMessage;
+  }
   const call = respond.singlePassCalls[0];
   if (!call) throw new Error('weder Loop- noch Single-Pass-Aufruf — der Turn antwortete nie');
   const messages = call.messages as Array<{ role: string; content: unknown }>;
@@ -142,7 +150,7 @@ describe('Rollen-Chat: Systemprompt am Draht', () => {
     expect(system).toContain(BAUSTEIN);
     // Der Kontext steht NEBEN dem Baustein — die Rollendaten der Person, die im
     // privaten Prompttext nicht stehen können.
-    expect(system).toContain('Dein Kontext: Land LV Bayern, Bayern.');
+    expect(system).toContain('Dein Kontext: Land LV Bayern, Bayern. Er bestimmt Absender');
   });
 
   it('lässt den „unterstelle keine Rolle"-Block weg, sobald eine Rolle gilt', async () => {

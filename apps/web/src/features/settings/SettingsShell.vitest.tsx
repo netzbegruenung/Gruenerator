@@ -64,11 +64,13 @@ describe('Einstellungen breit', () => {
       'settings-nav-verbindungen',
       'settings-nav-uebersicht',
     ]);
-    expect(within(nav).getByRole('button', { name: 'Wolke' })).toHaveAttribute(
+    expect(within(nav).getByRole('button', { name: 'Wolke & Grüne Tools' })).toHaveAttribute(
       'aria-current',
       'page'
     );
-    expect(screen.getByRole('region', { name: 'Wolke' })).toHaveTextContent('Inhalt wolke');
+    expect(screen.getByRole('region', { name: 'Wolke & Grüne Tools' })).toHaveTextContent(
+      'Inhalt wolke'
+    );
   });
 
   it('wechselt den Bereich per Klick', async () => {
@@ -113,7 +115,7 @@ describe('Einstellungen Suche', () => {
     expect(within(nav).queryByText('Präferenzen')).toBeNull();
     await userEvent.click(within(nav).getAllByRole('button', { name: /Wolke/ })[0]);
 
-    expect(screen.getByRole('region', { name: 'Wolke' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Wolke & Grüne Tools' })).toBeInTheDocument();
     expect(field).toHaveValue('');
     expect(within(nav).getAllByRole('list').length).toBeGreaterThan(1);
   });
@@ -232,15 +234,15 @@ describe('Einstellungen schmal', () => {
     useSettingsDialogStore.getState().openSettings();
     renderWithProviders(<SettingsDialog />);
 
-    await userEvent.click(await screen.findByRole('button', { name: 'Briefe' }));
-    expect(screen.getByRole('region', { name: 'Briefe' })).toBeInTheDocument();
+    await userEvent.click(await screen.findByRole('button', { name: 'Reisen & Briefe' }));
+    expect(screen.getByRole('region', { name: 'Reisen & Briefe' })).toBeInTheDocument();
 
     expect(screen.getByRole('button', { name: 'Zurück zu allen Bereichen' })).toHaveFocus();
 
     await userEvent.click(screen.getByRole('button', { name: 'Zurück zu allen Bereichen' }));
     expect(screen.getByRole('navigation', { name: 'Bereiche' })).toBeVisible();
     expect(screen.queryByRole('region')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Briefe' })).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Reisen & Briefe' })).toHaveFocus();
   });
 
   it('führt den Fokus nach, wenn ein Reiter selbst den Bereich wechselt', async () => {

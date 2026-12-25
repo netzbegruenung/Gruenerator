@@ -2,10 +2,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -103,10 +103,10 @@
         "className": "Text",
         "attrs": {
          "id": "sc-weiter",
-         "text": "Wie stoppen wir das? Die Antwort →",
-         "x": 503.1199999999999,
+         "text": "Wie stoppen wir das? Die Antwort",
+         "x": 533.1199999999999,
          "y": 1306.64,
-         "width": 518,
+         "width": 488,
          "fontSize": 30,
          "fontFamily": "PT Sans",
          "fontStyle": "bold",
@@ -656,10 +656,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [
@@ -1271,10 +1271,10 @@
  {
   "className": "Stage",
   "attrs": {
-   "width": 518,
-   "height": 648,
-   "scaleX": 0.47962962962962963,
-   "scaleY": 0.47962962962962963,
+   "width": 976,
+   "height": 1220,
+   "scaleX": 0.9037037037037037,
+   "scaleY": 0.9037037037037037,
    "listening": false
   },
   "children": [

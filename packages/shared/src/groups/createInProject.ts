@@ -1,6 +1,6 @@
 import { getContractsClient } from '../api/index.js';
 
-export type CreateInProjectKind = 'doc' | 'sheet' | 'board';
+export type CreateInProjectKind = 'doc' | 'sheet' | 'board' | 'whiteboard';
 
 export const CREATE_IN_PROJECT_FALLBACK = 'Konnte nicht angelegt werden.';
 
@@ -12,16 +12,23 @@ function fail(res: { status: number; body: unknown }): never {
 }
 
 /**
- * Legt Doc, Sheet oder Board direkt im Projekt an — Inhalt und Freigabe entstehen
- * auf dem Server in einer Transaktion — und liefert die ID. Die Route dorthin
- * kennt jede Plattform selbst. Präsentationen brauchen den Canvas-Editor und
- * bleiben deshalb beim Web.
+ * Legt ein leeres Doc, Sheet, Board oder Whiteboard an und liefert die ID; mit `groupId`
+ * direkt im Projekt (Inhalt und Freigabe entstehen auf dem Server in einer
+ * Transaktion). Die Route dorthin kennt jede Plattform selbst. Präsentationen
+ * brauchen den Canvas-Editor und bleiben deshalb beim Web.
  */
-export async function createInProject(kind: CreateInProjectKind, groupId: string): Promise<string> {
+export async function createOfficeItem(
+  kind: CreateInProjectKind,
+  groupId: string | null = null
+): Promise<string> {
   const client = getContractsClient();
-  if (kind === 'board') {
+  const scope = groupId ? { groupId } : {};
+  if (kind === 'board' || kind === 'whiteboard') {
     const res = await client.boards.createBoard({
-      body: { title: 'Neues Board', boardType: 'kanban', groupId },
+      body:
+        kind === 'whiteboard'
+          ? { title: 'Neues Whiteboard', boardType: 'whiteboard', ...scope }
+          : { title: 'Neues Board', boardType: 'kanban', ...scope },
     });
     if (res.status !== 201) fail(res);
     return res.body.id;
@@ -29,9 +36,13 @@ export async function createInProject(kind: CreateInProjectKind, groupId: string
   const res = await client.docs.createDocument({
     body:
       kind === 'sheet'
-        ? { title: 'Neue Tabelle', document_subtype: 'sheets', groupId }
-        : { title: 'Neues Dokument', document_subtype: 'blank', groupId },
+        ? { title: 'Neue Tabelle', document_subtype: 'sheets', ...scope }
+        : { title: 'Neues Dokument', document_subtype: 'blank', ...scope },
   });
   if (res.status !== 201) fail(res);
   return res.body.id;
 }
+
+/** Legt Doc, Sheet, Board oder Whiteboard direkt im Projekt an, siehe `createOfficeItem`. */
+export const createInProject = (kind: CreateInProjectKind, groupId: string): Promise<string> =>
+  createOfficeItem(kind, groupId);

@@ -43,3 +43,18 @@ export const getCachedAuthEntry = (): { data: AuthData; timestamp: number } | nu
   }
   return null;
 };
+
+/**
+ * The profile of the last positive server answer, however old it is. Only for a
+ * caller that knows from elsewhere that the session still exists (the desktop app's
+ * stored token): the age limit above guards exactly the case where nobody does.
+ */
+export const getLastConfirmedProfile = (): UserProfile | null => {
+  try {
+    const cached = localStorage.getItem(INSTANT_AUTH_CACHE);
+    const data = cached ? (JSON.parse(cached) as { data?: AuthData }).data : undefined;
+    return data?.isAuthenticated ? (data.user ?? null) : null;
+  } catch {
+    return null;
+  }
+};

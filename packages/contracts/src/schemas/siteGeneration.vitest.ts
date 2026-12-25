@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
+import { z } from 'zod';
 
 import { siteGenerateBodySchema, siteGenerationEventSchema } from './siteGeneration.js';
+import { SITE_CLAIM_MAX } from './siteClaim.js';
 import { SITE_ACTION_TEXT_MAX, SITE_TAGLINE_MAX } from './sites.js';
 import { websiteContentSchema } from './texte.js';
 
@@ -15,11 +17,11 @@ const content = (over: { actionText?: string; heroText?: string; heading?: strin
 
 describe('siteGenerateBodySchema', () => {
   it('accepts a description at the limits', () => {
-    expect(siteGenerateBodySchema.safeParse({ description: 'a'.repeat(50) }).success).toBe(true);
+    expect(siteGenerateBodySchema.safeParse({ description: 'Al' }).success).toBe(true);
     expect(siteGenerateBodySchema.safeParse({ description: 'a'.repeat(5000) }).success).toBe(true);
   });
   it('rejects a description outside the limits', () => {
-    expect(siteGenerateBodySchema.safeParse({ description: 'a'.repeat(49) }).success).toBe(false);
+    expect(siteGenerateBodySchema.safeParse({ description: 'A' }).success).toBe(false);
     expect(siteGenerateBodySchema.safeParse({ description: 'a'.repeat(5001) }).success).toBe(false);
   });
   it('accepts an empty or valid e-mail and rejects a long or invalid one', () => {
@@ -57,5 +59,38 @@ describe('websiteContentSchema bounds', () => {
     expect(ok(content({ heroText: 'x'.repeat(SITE_TAGLINE_MAX) }))).toBe(true);
     expect(ok(content({ heroText: 'x'.repeat(SITE_TAGLINE_MAX + 1) }))).toBe(false);
     expect(ok(content({ heading: '  ' }))).toBe(false);
+  });
+});
+
+describe('websiteContentSchema hero claim', () => {
+  const withClaim = (claim: string, claimHighlight?: string) => ({
+    ...content(),
+    hero: { heading: 'Hallo', text: 'Text', claim, ...(claimHighlight ? { claimHighlight } : {}) },
+  });
+
+  it('keeps a claim within the limit', () => {
+    const parsed = websiteContentSchema.parse(
+      withClaim('Für ein Berlin, das zusammenhält', 'zusammenhält')
+    );
+    expect(parsed.hero.claim).toBe('Für ein Berlin, das zusammenhält');
+    expect(parsed.hero.claimHighlight).toBe('zusammenhält');
+  });
+
+  it('drops an overlong claim instead of failing the whole site', () => {
+    const parsed = websiteContentSchema.safeParse(
+      withClaim('x'.repeat(SITE_CLAIM_MAX + 1), 'y'.repeat(SITE_CLAIM_MAX + 1))
+    );
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.hero.claim).toBeUndefined();
+    expect(parsed.data?.hero.claimHighlight).toBeUndefined();
+  });
+
+  it('still tells the model the limit', () => {
+    const hero = (
+      z.toJSONSchema(websiteContentSchema, { io: 'input' }) as unknown as {
+        properties: { hero: { properties: Record<string, { maxLength?: number }> } };
+      }
+    ).properties.hero.properties;
+    expect(hero['claim']?.maxLength).toBe(SITE_CLAIM_MAX);
   });
 });

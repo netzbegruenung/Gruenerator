@@ -104,6 +104,7 @@ export function UploadZone({
   const defaultSubtitle = subtitle ?? `Max. ${maxSizeMB} MB`;
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- react-dropzone getRootProps() adds role, tabIndex and the key handlers; only hover is added here
     <div
       {...getRootProps()}
       onMouseEnter={onHoverChange ? () => onHoverChange(true) : undefined}

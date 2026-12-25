@@ -23,7 +23,11 @@ export const profiles = pgTable(
     is_admin: boolean('is_admin').notNull().default(false),
     profile_image: integer('profile_image').notNull().default(1),
     avatar_robot_id: integer('avatar_robot_id').notNull().default(1),
+    // Eigenes Profilbild (Dateiname); NULL = das Profilbild ist der Friend.
+    avatar_image: text('avatar_image'),
     keycloak_id: text('keycloak_id'),
+    // Sherpa-ID aus dem Grünen Netz (Claim `uidnumber`), siehe config/sherpaIdSync.ts.
+    sherpa_id: text('sherpa_id'),
     username: text('username'),
     last_login: timestamp('last_login', { withTimezone: true }),
     email: text('email'),
@@ -65,6 +69,7 @@ export const profiles = pgTable(
       .default([]),
     document_mode: text('document_mode').notNull().default('manual'),
     default_startpage: text('default_startpage').notNull().default('chat'),
+    start_layout: text('start_layout').notNull().default('combined'),
     tts_voice_id: text('tts_voice_id'),
     user_defaults: jsonb('user_defaults')
       .$type<Record<string, Record<string, unknown>>>()
@@ -75,6 +80,9 @@ export const profiles = pgTable(
     bundestag_api_enabled: boolean('bundestag_api_enabled').notNull().default(false),
     memory_enabled: boolean('memory_enabled').notNull().default(true),
     proactive_briefing_enabled: boolean('proactive_briefing_enabled').notNull().default(false),
+    scheduled_tasks_enabled: boolean('scheduled_tasks_enabled').notNull().default(false),
+    /** „Von selbst merken": the automatic memory review (services/memory/memoryReview.ts). */
+    memory_auto_enabled: boolean('memory_auto_enabled').notNull().default(false),
     /** „Panda" lane unlock; null = instance default. See services/user/pandaEntitlement.ts. */
     panda_enabled: boolean('panda_enabled'),
     sites_unlocked: boolean('sites_unlocked'),
@@ -82,6 +90,7 @@ export const profiles = pgTable(
     reduce_motion: boolean('reduce_motion').notNull().default(false),
     reduce_transparency: boolean('reduce_transparency').notNull().default(false),
     show_skip_link: boolean('show_skip_link').notNull().default(true),
+    show_page_elements: boolean('show_page_elements').notNull().default(false),
     // Derived server-side from `user_defaults.profile.roles[].bundesland`
     // (see LandesverbandDerivationService) — not written directly by the
     // client. No `.references()` here to avoid a circular import with
@@ -89,6 +98,9 @@ export const profiles = pgTable(
     landesverband_id: text('landesverband_id'),
     /** Art. 9 Abs. 2 lit. a DSGVO — NULL heißt „nicht erteilt bzw. widerrufen". */
     ai_consent_at: timestamp('ai_consent_at', { withTimezone: true }),
+    /** Sharepics zur Qualitätskontrolle: null = noch nicht gefragt. See services/sharepicQuality/. */
+    sharepic_quality_consent: boolean('sharepic_quality_consent'),
+    sharepic_quality_consent_at: timestamp('sharepic_quality_consent_at', { withTimezone: true }),
   },
   (table) => ({
     emailIdx: index('idx_profiles_email').on(table.email),

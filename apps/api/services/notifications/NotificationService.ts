@@ -1,3 +1,4 @@
+import { pushPriorityOf } from '@gruenerator/contracts';
 import { and, count, eq, inArray, lt, sql, type InferSelectModel } from 'drizzle-orm';
 
 import { group_memberships, notifications, profiles } from '../../database/schema/index.js';
@@ -8,6 +9,7 @@ import {
   sendNotificationEmail,
 } from '../../services/email/index.js';
 import { createLogger } from '../../utils/logger.js';
+import { deliverPush } from '../push/pushDelivery.js';
 
 import {
   getProfileForDelivery,
@@ -23,6 +25,7 @@ import type {
   NotificationListOptions,
   NotificationType,
 } from './types.js';
+import type { GroupEmailNotifications } from '@gruenerator/contracts';
 
 // Types that have a dedicated, richer email template fired at the call site
 // (e.g. permissionsController → sendDocumentShareEmail). The central
@@ -35,8 +38,25 @@ const EMAIL_HANDLED_ELSEWHERE: ReadonlySet<NotificationType> = new Set<Notificat
 // tier — e.g. one-off product announcements where a mass email/push is unwanted.
 const IN_APP_ONLY: ReadonlySet<NotificationType> = new Set<NotificationType>([
   'new_avatars',
-  // Daily — a daily email would be spam; the sidebar marks it too.
+  // Daily — no email from here: Groala mails the briefing itself, only for those
+  // who switched it on. Push still goes out (group `briefing`).
   'daily_briefing',
+  // Grünerator Friends: höchstens eine je Friend und Tag, die Seitenleiste markiert sie.
+  'friend_message',
+]);
+
+// Project notifications that address the member directly. Under the project
+// email setting 'mentions' (the default) only these still mail; feed news
+// (posts, shares, comments, chat, joins) stays in the bell.
+const GROUP_PERSONAL_TYPES: ReadonlySet<NotificationType> = new Set<NotificationType>([
+  'group_user_mentioned',
+  'group_mention_all',
+  'group_join_requested',
+  'group_join_approved',
+  'group_join_denied',
+  'group_role_changed',
+  'group_content_reported',
+  'group_deleted',
 ]);
 
 type NotificationRow = InferSelectModel<typeof notifications>;
@@ -154,6 +174,17 @@ function fireEmail(
   }).catch(onError);
 }
 
+/** Fire-and-forget like email: a push failure never fails the notification. */
+function firePush(rows: NotificationRow[]) {
+  if (rows.length === 0) return;
+  deliverPush(rows).catch((err: unknown) => {
+    log.warn('Failed to deliver push notifications', {
+      count: rows.length,
+      error: err instanceof Error ? err.message : String(err),
+    });
+  });
+}
+
 /**
  * Resolve the group a notification belongs to, if any. Group notifications
  * carry the id in `metadata.groupId` (and mirror it in `groupKey` as
@@ -169,27 +200,40 @@ function resolveGroupId(
 }
 
 /**
- * Whether the user has muted notifications for this group (via the group's
- * 3-dot menu). Fail-open: any error resolves to `false` so notifications are
- * never silently suppressed by an infra hiccup.
+ * The member's email setting for this project, or null when they hold no
+ * membership (e.g. a denied join request). Fail-open: any error resolves to
+ * null so notifications are never silently suppressed by an infra hiccup.
  */
-async function isGroupMutedForUser(userId: string, groupId: string): Promise<boolean> {
+async function groupEmailSettingFor(
+  userId: string,
+  groupId: string
+): Promise<GroupEmailNotifications | null> {
   try {
     const db = getDrizzleInstance();
     const rows = await db
-      .select({ muted: group_memberships.notifications_muted })
+      .select({ level: group_memberships.email_notifications })
       .from(group_memberships)
       .where(and(eq(group_memberships.group_id, groupId), eq(group_memberships.user_id, userId)))
       .limit(1);
-    return rows[0]?.muted === true;
+    return rows[0]?.level ?? null;
   } catch (err) {
-    log.warn('Failed to check group mute preference', {
+    log.warn('Failed to check group email setting', {
       userId,
       groupId,
       error: err instanceof Error ? err.message : String(err),
     });
-    return false;
+    return null;
   }
+}
+
+/** Whether the member's project email setting lets this type mail at all. */
+function groupAllowsEmail(
+  type: NotificationType,
+  groupEmail: GroupEmailNotifications | null
+): boolean {
+  if (groupEmail === 'none') return false;
+  if (groupEmail === 'mentions') return GROUP_PERSONAL_TYPES.has(type);
+  return true;
 }
 
 /**
@@ -198,22 +242,30 @@ async function isGroupMutedForUser(userId: string, groupId: string): Promise<boo
  */
 function pickChannels(
   type: NotificationType,
-  prefs: Pick<ChannelPreferences, 'in_app' | 'email'>,
-  groupMuted: boolean,
+  prefs: ChannelPreferences,
+  groupEmail: GroupEmailNotifications | null,
   channelOverride: CreateNotificationParams['channelOverride']
-): { inApp: boolean; email: boolean } {
+): { inApp: boolean; email: boolean; push: boolean } {
   // A per-call override wins over the user's stored channel preference.
   const inApp = channelOverride?.in_app ?? prefs.in_app;
-  // A muted group suppresses the noisy channel (email) for this user;
-  // the in-app notification is still recorded so nothing is lost.
+  // The project email setting only narrows the noisy channel (email); the
+  // in-app notification is still recorded so nothing is lost.
   const email =
-    !groupMuted &&
+    groupAllowsEmail(type, groupEmail) &&
     !EMAIL_HANDLED_ELSEWHERE.has(type) &&
     !IN_APP_ONLY.has(type) &&
     (channelOverride?.email ?? prefs.email);
-  // The 'push' channel is still a valid preference value (stored per user, part
-  // of the contract enum), but nothing delivers on it since push was removed.
-  return { inApp, email };
+  // Push mirrors the bell to the phone: only allowlisted types, the same
+  // project setting as email (`none` = muted, `mentions` = personal only), and
+  // never a type the user switched off in-app. The last rule matters because
+  // the web UI showed no push column from 08/2026 on — a stored `push` value
+  // there is the preset default, not a decision.
+  const push =
+    groupAllowsEmail(type, groupEmail) &&
+    inApp &&
+    pushPriorityOf(type) !== null &&
+    (channelOverride?.push ?? prefs.push);
+  return { inApp, email, push };
 }
 
 export async function createNotification(
@@ -224,20 +276,21 @@ export async function createNotification(
   const profile = await getProfileForDelivery(userId);
 
   const groupId = resolveGroupId(metadata, groupKey);
-  const groupMuted = groupId ? await isGroupMutedForUser(userId, groupId) : false;
+  const groupEmail = groupId ? await groupEmailSettingFor(userId, groupId) : null;
 
   const channels = pickChannels(
     type,
     {
       in_app: await shouldDeliver(userId, type, 'in_app', profile),
       email: await shouldDeliver(userId, type, 'email', profile),
+      push: await shouldDeliver(userId, type, 'push', profile),
     },
-    groupMuted,
+    groupEmail,
     channelOverride
   );
 
   // Nothing to deliver on any channel — skip entirely.
-  if (!channels.inApp && !channels.email) {
+  if (!channels.inApp && !channels.email && !channels.push) {
     return null;
   }
 
@@ -265,13 +318,14 @@ export async function createNotification(
   });
 
   if (channels.email) fireEmail(userId, profile, title, body ?? null, type, actionUrl, metadata);
+  if (channels.push) firePush([notification]);
 
   return notification;
 }
 
 /**
  * The same notification for many users in two round trips: one read for every
- * recipient's stored preference and group mute, one multi-row insert. Channel
+ * recipient's stored preference and project email setting, one multi-row insert. Channel
  * rules are those of `createNotification`. Users without a profile are skipped
  * (the insert's foreign key would reject them anyway). Returns the rows written.
  */
@@ -291,9 +345,9 @@ export async function createNotificationsForUsers(
       email: profiles.email,
       display_name: profiles.display_name,
       stored: sql<unknown>`${profiles.user_defaults} -> 'notifications' -> ${type}`,
-      muted: groupId
-        ? sql<boolean>`COALESCE(${group_memberships.notifications_muted}, FALSE)`
-        : sql<boolean>`FALSE`,
+      groupEmail: groupId
+        ? sql<GroupEmailNotifications | null>`${group_memberships.email_notifications}`
+        : sql<GroupEmailNotifications | null>`NULL`,
     })
     .from(profiles)
     .leftJoin(
@@ -317,10 +371,12 @@ export async function createNotificationsForUsers(
     const channels = pickChannels(
       type,
       resolveChannelPreferences(r.stored, type),
-      r.muted,
+      r.groupEmail,
       channelOverride
     );
-    return channels.inApp || channels.email ? [{ recipient: r, email: channels.email }] : [];
+    return channels.inApp || channels.email || channels.push
+      ? [{ recipient: r, email: channels.email, push: channels.push }]
+      : [];
   });
   if (delivered.length === 0) return [];
 
@@ -342,6 +398,9 @@ export async function createNotificationsForUsers(
   const emailTo = new Map(
     delivered.filter((d) => d.email).map((d) => [d.recipient.id, d.recipient])
   );
+  const pushTo = new Set(delivered.filter((d) => d.push).map((d) => d.recipient.id));
+  // One batched push run for the whole chunk: one device lookup, not one per row.
+  firePush(rows.filter((row) => pushTo.has(row.user_id)));
   for (const row of rows) {
     publishNotification(row.user_id, toNotification(row)).catch((err: Error) => {
       log.warn('Failed to publish notification via Redis', {

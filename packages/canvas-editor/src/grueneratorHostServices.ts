@@ -24,6 +24,7 @@ import type {
   SharepicCreatorLocale,
   SharepicFormat,
   SharepicSeite,
+  VorlageNutzungArt,
 } from '@gruenerator/contracts';
 
 /** The print service with the Grünerator's members (`composePrint`) on it. */
@@ -33,6 +34,21 @@ export type { CanvasPrintService };
 export interface VorlagePage {
   configId: string;
   state: Record<string, unknown>;
+}
+
+/** One of the viewer's own designs in the tab's „Meine": a Vorlage they saved, or a design they made. */
+export interface EigeneVorlage {
+  id: string;
+  kind: 'vorlage' | 'design';
+  titel: string;
+  /** The canvas format id; the tab shows only the document's. */
+  format: string;
+  /** Preview image; null leaves a plain tile with the title. */
+  thumb: string | null;
+  /** ISO time of the last change. */
+  updatedAt: string;
+  /** The design's pages, loaded when it is picked. */
+  compose: () => Promise<VorlagePage[]>;
 }
 
 /**
@@ -68,6 +84,11 @@ export interface CanvasVorlagenService {
   ) => Promise<VorlagePage[]>;
   /** Vorlagen saved as finished pages, for every format; the tab shows the document's. */
   listCanvas?: () => Promise<CanvasVorlage[]>;
+  /**
+   * The viewer's own saved Vorlagen and recent designs, for every format; the
+   * tab's „Meine" shows the document's. Without it the tab has no „Meine".
+   */
+  listMine?: () => Promise<EigeneVorlage[]>;
   /** The slide deck Vorlagen (Stile) of the viewer's country, for „Vorlage für alle Folien". */
   loadDeckVorlagen?: () => Promise<FolienVorlage[]>;
   /** The print Vorlagen of the viewer's country; their specs compose through `print.composePrint`. */
@@ -77,6 +98,13 @@ export interface CanvasVorlagenService {
    * without this the tab only replaces the design.
    */
   openPrintAsNew?: (vorlage: PrintVorlage) => void;
+  /**
+   * One Vorlage was applied in the editor, for the host's anonymous use count.
+   * Called for what the editor composes itself (a whole Vorlage, a template
+   * slide, a deck style); Seiten and blocks go through the host's own compose
+   * calls above, so the host counts those there.
+   */
+  recordUse?: (art: VorlageNutzungArt, id: string) => void;
   /** The host's blocks for the viewer, for the Elemente panel. */
   listBloecke?: (brand: SharepicBrand) => Promise<SharepicBlock[]>;
   /** Composes a block on `color` in `format` (needs the browser: fonts); the slide holds it alone. */

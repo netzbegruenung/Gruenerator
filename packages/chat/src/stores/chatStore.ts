@@ -17,7 +17,11 @@ import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
 
 import { type MentionAttachment } from '../lib/documentMentionables';
-import { DEFAULT_NOTEBOOK_ANSWER_MODE, type NotebookComposerMode } from '../lib/notebookAnswerMode';
+import {
+  DEFAULT_NOTEBOOK_COMPOSER_MODE,
+  notebookComposerModeDef,
+  type NotebookComposerMode,
+} from '../lib/notebookAnswerMode';
 import { DEFAULT_NOTEBOOK_DEPTH } from '../lib/notebookDepth';
 import { notifyError, notifyWarning } from '../lib/notify';
 import { AUTO_MODEL_ID, type AutoModelId, type SelectedModel } from '../lib/resolveAutoModel';
@@ -109,8 +113,14 @@ interface AgentState {
   selectedAgentId: string | null;
   selectedProvider: Provider;
   selectedModel: SelectedModel;
+  /**
+   * 'user' = die aktuelle Modellwahl wurde AUSDRÜCKLICH im Wähler getroffen
+   * (Plan 2026-12-15-de-modellkosten.md, Vertragsfeld `modelSelectionSource`);
+   * 'restored' = aus Persistenz/Voreinstellung übernommen oder automatisch
+   * aufgelöst. Nur 'user' darf serverseitig Large 4 freigeben.
+   */
+  selectedModelSource: 'user' | 'restored';
   currentThreadId: string | null;
-  currentThreadTitle: string | null;
   enabledTools: Record<ToolKey, boolean>;
   selectedNotebookId: string;
   compactionState: CompactionState;
@@ -129,6 +139,16 @@ interface AgentState {
    * cannot file an unrelated chat into the Projekt later.
    */
   pendingGroup: { id: string; teamShared: boolean; expiresAt: number } | null;
+  /**
+   * The draft becomes a „Temporärer Chat" when its first send creates the
+   * thread: not listed, no memory, deleted by the server 24 h after the last
+   * message. Read by the thread-list adapter's `initialize` (and, for a thread
+   * the server creates itself, by `buildRequestBody`). Session-only, never
+   * persisted; cleared by `resetChatContext` and by opening any real thread.
+   * Once the thread exists the server's `temporary` flag is the truth
+   * (`isThreadTemporary`), not this.
+   */
+  temporaryDraft: boolean;
   chatViewMode: 'overview' | 'thread';
   /**
    * The thread URL names a thread the runtime has not opened yet
@@ -138,6 +158,14 @@ interface AgentState {
    * thread body hold still while this is set. Written only by ChatThreadRouting.
    */
   threadRoutePending: boolean;
+  /**
+   * The thread the URL names could not be opened because of a network or
+   * server error — not because it is gone. The URL stays; the banner offers a
+   * retry. Written only by ChatThreadRouting.
+   */
+  threadRouteError: boolean;
+  /** Bumped to make ChatThreadRouting try the URL's thread again. */
+  threadRouteRetry: number;
   threadMode: ThreadMode;
   searchMode: SearchMode;
   /**
@@ -148,9 +176,8 @@ interface AgentState {
   notebookDepth: NotebookDepth;
   /** Quellen-Ampel je Notebook (Schlüssel: Notebook-Id); fehlt ein Eintrag, gilt `equal`. */
   notebookSourceTiers: Record<string, NotebookSourceTier>;
-  /** Notebook composer mode (Magic Search/Chat/Präzision/Manuell) — a preference
-   *  like the depth. Holds the client-only `manuell` too, so it is not the wire
-   *  `answerMode`; `toNotebookAnswerMode` derives that. */
+  /** Notebook composer mode on the start pages (Magic Search/Manuell) — a
+   *  preference like the depth. Client-only, never sent. */
   notebookAnswerMode: NotebookComposerMode;
   customSystemPrompt: string | null;
   customRoleName: string | null;
@@ -197,17 +224,19 @@ interface AgentState {
    *  sync) stay on `setCurrentThread`, whose unconditional clear is what keeps
    *  an abandoned draft's pin out of unrelated pre-existing threads. */
   mintThreadFromDraft: (threadId: string) => void;
-  setCurrentThreadTitle: (title: string | null) => void;
   toggleTool: (tool: ToolKey) => void;
   setAllTools: (enabled: boolean) => void;
   setSelectedNotebook: (notebookId: string) => void;
   setPendingMessage: (message: string | null) => void;
   setPendingDraft: (draft: string | null) => void;
-  setPendingGroup: (groupId: string | null, teamShared?: boolean) => void;
+  setPendingGroup: (groupId: string | null, teamShared?: boolean, ttlMs?: number) => void;
+  setTemporaryDraft: (temporary: boolean) => void;
   setPendingAttachments: (attachments: MentionAttachment[]) => void;
   setPendingInitialAssistantMessage: (message: string | null) => void;
   setChatViewMode: (mode: 'overview' | 'thread') => void;
   setThreadRoutePending: (pending: boolean) => void;
+  setThreadRouteError: (failed: boolean) => void;
+  retryThreadRoute: () => void;
   setThreadMode: (mode: ThreadMode) => void;
   setSearchMode: (mode: SearchMode) => void;
   setNotebookDepth: (depth: NotebookDepth) => void;
@@ -281,8 +310,8 @@ export const useAgentStore = create<AgentState>()(
       selectedAgentId: null,
       selectedProvider: 'litellm',
       selectedModel: AUTO_MODEL_ID,
+      selectedModelSource: 'restored',
       currentThreadId: null,
-      currentThreadTitle: null,
       enabledTools: { ...DEFAULT_ENABLED_TOOLS },
       selectedNotebookId: 'gruenerator-notebook',
       compactionState: { ...DEFAULT_COMPACTION_STATE },
@@ -291,15 +320,18 @@ export const useAgentStore = create<AgentState>()(
       pendingMessage: null,
       pendingDraft: null,
       pendingGroup: null,
+      temporaryDraft: false,
       pendingAttachments: [],
       pendingInitialAssistantMessage: null,
       chatViewMode: 'overview' as const,
       threadRoutePending: false,
+      threadRouteError: false,
+      threadRouteRetry: 0,
       threadMode: 'chat' as ThreadMode,
       searchMode: 'web' as SearchMode,
       notebookDepth: DEFAULT_NOTEBOOK_DEPTH,
       notebookSourceTiers: {},
-      notebookAnswerMode: DEFAULT_NOTEBOOK_ANSWER_MODE,
+      notebookAnswerMode: DEFAULT_NOTEBOOK_COMPOSER_MODE,
       customSystemPrompt: null,
       customRoleName: null,
       customRoleRef: null,
@@ -338,6 +370,7 @@ export const useAgentStore = create<AgentState>()(
       resetChatContext: () =>
         set({
           selectedAgentId: null,
+          temporaryDraft: false,
           activeSkillMention: null,
           activeRecipeId: null,
           pinnedConnector: null,
@@ -360,21 +393,23 @@ export const useAgentStore = create<AgentState>()(
 
       setSelectedModel: (model) => {
         if (model === AUTO_MODEL_ID) {
-          set({ selectedModel: model });
+          set({ selectedModel: model, selectedModelSource: 'user' });
           return;
         }
         const modelOption =
           model in TEXT_MODEL_BY_ID ? TEXT_MODEL_BY_ID[model as TextModelId] : undefined;
         if (modelOption) {
-          set({ selectedModel: model, selectedProvider: modelOption.provider });
+          set({
+            selectedModel: model,
+            selectedProvider: modelOption.provider,
+            selectedModelSource: 'user',
+          });
         }
       },
 
       setCurrentThread: (threadId) => switchThread(threadId, { keepMentions: false }),
 
       mintThreadFromDraft: (threadId) => switchThread(threadId, { keepMentions: true }),
-
-      setCurrentThreadTitle: (title) => set({ currentThreadTitle: title }),
 
       toggleTool: (tool) =>
         set((state) => {
@@ -408,12 +443,12 @@ export const useAgentStore = create<AgentState>()(
 
       setPendingDraft: (draft) => set({ pendingDraft: draft }),
 
-      setPendingGroup: (groupId, teamShared = false) =>
+      setPendingGroup: (groupId, teamShared = false, ttlMs = PENDING_GROUP_TTL_MS) =>
         set({
-          pendingGroup: groupId
-            ? { id: groupId, teamShared, expiresAt: Date.now() + PENDING_GROUP_TTL_MS }
-            : null,
+          pendingGroup: groupId ? { id: groupId, teamShared, expiresAt: Date.now() + ttlMs } : null,
         }),
+
+      setTemporaryDraft: (temporary) => set({ temporaryDraft: temporary }),
 
       setPendingAttachments: (attachments) => set({ pendingAttachments: attachments }),
 
@@ -422,6 +457,9 @@ export const useAgentStore = create<AgentState>()(
 
       setChatViewMode: (mode) => set({ chatViewMode: mode }),
       setThreadRoutePending: (pending) => set({ threadRoutePending: pending }),
+      setThreadRouteError: (failed) => set({ threadRouteError: failed }),
+      retryThreadRoute: () =>
+        set((s) => ({ threadRouteError: false, threadRouteRetry: s.threadRouteRetry + 1 })),
 
       setThreadMode: (mode) => set({ threadMode: mode }),
 
@@ -598,7 +636,7 @@ export const useAgentStore = create<AgentState>()(
           removeItem: (key: string) => mem.delete(key),
         };
       }),
-      version: 19,
+      version: 20,
       migrate: (persisted: unknown, version: number) => {
         const state = persisted as Record<string, unknown>;
         if (version === 0) {
@@ -730,11 +768,17 @@ export const useAgentStore = create<AgentState>()(
           // New preference. Anything stored under the name that is not a wire
           // value (there was none before v18) falls back to the default.
           const parsed = notebookAnswerModeSchema.safeParse(state.notebookAnswerMode);
-          state.notebookAnswerMode = parsed.success ? parsed.data : DEFAULT_NOTEBOOK_ANSWER_MODE;
+          state.notebookAnswerMode = parsed.success ? parsed.data : DEFAULT_NOTEBOOK_COMPOSER_MODE;
         }
         if (version < 19) {
           // New preference, off until a person turns it on for a notebook.
           state.notebookSourceTiers = {};
+        }
+        if (version < 20) {
+          // Chat and Präzision left the picker: one answer path on the server.
+          state.notebookAnswerMode = notebookComposerModeDef(
+            typeof state.notebookAnswerMode === 'string' ? state.notebookAnswerMode : null
+          ).mode;
         }
         return state;
       },
@@ -774,13 +818,42 @@ export const useAgentStore = create<AgentState>()(
  * would leak into an unrelated thread. That is why the distinction lives at the
  * call sites, not in a null-check here.
  */
+/**
+ * Das Standardmodell der Person (Einstellungen → KI-Modelle) für den Wähler.
+ *
+ * Greift nur, solange in dieser Sitzung niemand selbst gewählt hat
+ * (`selectedModelSource !== 'user'`): eine Wahl im Composer gilt, bis die Seite
+ * neu lädt, wie bisher. Ein unbekannter Wert (Lane entfernt) lässt Ausgewogen
+ * stehen. Ob das Konto die Lane nutzen darf, entscheidet weiter der Wähler
+ * (`AnimalModelPicker` fällt auf Ausgewogen zurück) und der Server.
+ */
+export function applyDefaultModel(model: SelectedModel | null): void {
+  const state = useAgentStore.getState();
+  if (state.selectedModelSource === 'user') return;
+  const next = model ?? AUTO_MODEL_ID;
+  if (next === state.selectedModel) return;
+  if (next === AUTO_MODEL_ID) {
+    useAgentStore.setState({ selectedModel: next, selectedModelSource: 'restored' });
+    return;
+  }
+  const option = next in TEXT_MODEL_BY_ID ? TEXT_MODEL_BY_ID[next] : undefined;
+  if (!option) return;
+  useAgentStore.setState({
+    selectedModel: next,
+    selectedProvider: option.provider,
+    selectedModelSource: 'restored',
+  });
+}
+
 function switchThread(threadId: string | null, opts: { keepMentions: boolean }): void {
   if (useAgentStore.getState().currentThreadId === threadId) return;
   useAgentStore.setState({
     currentThreadId: threadId,
-    currentThreadTitle: null,
     compactionState: { ...DEFAULT_COMPACTION_STATE },
     messageCount: 0,
+    // A temporary draft ends where a real thread opens (including its own
+    // mint — `initialize` has read the flag by then).
+    ...(threadId !== null ? { temporaryDraft: false } : {}),
     ...(opts.keepMentions
       ? {}
       : { activeSkillMention: null, activeRecipeId: null, pinnedConnector: null }),
@@ -792,6 +865,7 @@ function switchThread(threadId: string | null, opts: { keepMentions: boolean }):
   // Same for a docked HTML/SVG artifact: activeArtifact is module-global,
   // so without this reset the old thread's artifact stays pinned in the new one.
   useArtifactLiveStore.getState().setActiveArtifact(null);
+  useArtifactLiveStore.getState().clearHistory();
   // Tabular files attached for the in-browser interpreter are session-
   // scoped too — an old thread's Excel/CSV must not leak into the new one.
   usePythonFileStore.getState().clear();

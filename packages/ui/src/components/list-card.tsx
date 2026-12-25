@@ -1,4 +1,4 @@
-import * as React from 'react';
+import type * as React from 'react';
 
 import { cn } from '../lib/cn';
 
@@ -25,7 +25,7 @@ function ListCardIcon({ className, ...props }: React.ComponentProps<'div'>) {
   return (
     <div
       data-slot="list-card-icon"
-      className={cn('text-base text-secondary-600 shrink-0', className)}
+      className={cn('text-base text-secondary-600 dark:text-secondary-400 shrink-0', className)}
       {...props}
     />
   );
@@ -73,6 +73,7 @@ function ListCardMeta({ className, ...props }: React.ComponentProps<'div'>) {
 
 function ListCardActions({ className, onClick, onKeyDown, ...props }: React.ComponentProps<'div'>) {
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- wrapper only stops propagation so the card click does not fire; the buttons inside are the controls
     <div
       data-slot="list-card-actions"
       className={cn(

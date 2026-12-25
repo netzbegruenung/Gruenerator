@@ -21,10 +21,17 @@ const { fetchProfileDefaults, fetchRoles } = await import('./roles');
 
 const LGS = { ebene: 'land', rolle: 'Mitarbeiter*in Landesgeschäftsstelle', bundesland: 'Hessen' };
 
-function respond(profile: Record<string, unknown> | undefined, status = 200) {
+function respond(
+  profile: Record<string, unknown> | undefined,
+  status = 200,
+  modelCostRestricted?: boolean
+) {
   getUserDefaults.mockResolvedValue({
     status,
-    body: { userDefaults: profile === undefined ? {} : { profile } },
+    body: {
+      userDefaults: profile === undefined ? {} : { profile },
+      modelCostRestricted,
+    },
   });
 }
 
@@ -55,6 +62,7 @@ describe('fetchProfileDefaults', () => {
       roles: [],
       activeRole: null,
       hasChosenRole: false,
+      modelCostRestricted: null,
     });
   });
 
@@ -72,7 +80,15 @@ describe('fetchProfileDefaults', () => {
       roles: [],
       activeRole: null,
       hasChosenRole: false,
+      modelCostRestricted: null,
     });
+  });
+
+  it('reicht das serverseitige modelCostRestricted-Flag durch', async () => {
+    respond({ roles: [LGS] }, 200, true);
+    expect((await fetchProfileDefaults()).modelCostRestricted).toBe(true);
+    respond({ roles: [LGS] }, 200, false);
+    expect((await fetchProfileDefaults()).modelCostRestricted).toBe(false);
   });
 });
 

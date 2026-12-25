@@ -1,7 +1,6 @@
 import crypto from 'crypto';
 import fs from 'fs/promises';
 import path from 'path';
-import { fileURLToPath } from 'url';
 
 import { type ReopenEditor, type ShareStatus, type StoredMediaType } from '@gruenerator/contracts';
 import {
@@ -19,8 +18,10 @@ import { stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import { encode as encodeBlurhash } from 'blurhash';
 import sharp from 'sharp';
 
+import { uploadsPath } from '../config/uploadsRoot.js';
 import { type SharedMedia } from '../database/schema/media.js';
 import { type PostgresService, getPostgresInstance } from '../database/services/PostgresService.js';
+import { linkOrCopyFile } from '../utils/linkOrCopyFile.js';
 import { reportBackgroundError } from '../utils/reportBackgroundError.js';
 import { likeContainsPattern } from '../utils/sqlLike.js';
 
@@ -54,10 +55,7 @@ import type {
   MimeToExtensionMap,
 } from '../types/media.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-
-const SHARED_MEDIA_PATH = path.join(__dirname, '../uploads/shared-media');
+const SHARED_MEDIA_PATH = uploadsPath('shared-media');
 const SHARED_MEDIA_PATH_RESOLVED = path.resolve(SHARED_MEDIA_PATH);
 const THUMBNAIL_SIZE = 400;
 
@@ -559,6 +557,27 @@ class SharedMediaService {
     return parseInt(result?.count ?? '0', 10);
   }
 
+  /**
+   * The Mediathek copy of a subtitler project's video named `fileName`, if one
+   * exists. The video editor hand-off copies the original once and reuses it;
+   * the rendered export of the same project carries another file name.
+   */
+  async findProjectVideoShare(
+    userId: string,
+    projectId: string,
+    fileName: string
+  ): Promise<string | null> {
+    await this.ensureInitialized();
+    const row = await this.postgres!.queryOne<{ share_token: string }>(
+      `SELECT share_token FROM shared_media
+        WHERE user_id = $1 AND project_id = $2 AND file_name = $3
+          AND media_type = 'video' AND deleted_at IS NULL
+        ORDER BY created_at DESC LIMIT 1`,
+      [userId, projectId, fileName]
+    );
+    return row?.share_token ?? null;
+  }
+
   async createVideoShare(userId: string, params: CreateVideoShareParams): Promise<ShareResult> {
     await this.ensureInitialized();
 
@@ -570,7 +589,7 @@ class SharedMediaService {
       await fs.mkdir(shareDir, { recursive: true });
 
       const targetVideoPath = path.join(shareDir, 'media.mp4');
-      await fs.copyFile(videoPath, targetVideoPath);
+      await linkOrCopyFile(videoPath, targetVideoPath);
 
       const stats = await fs.stat(targetVideoPath);
       const videoFilename = path.basename(videoPath);

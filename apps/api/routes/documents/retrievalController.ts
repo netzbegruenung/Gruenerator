@@ -11,20 +11,36 @@
  * - DELETE /bulk - Bulk delete documents
  */
 
+import fs from 'fs';
+
 import express, { type Router, type Response } from 'express';
 import { z } from 'zod';
 
 import {
+  applyDefaultFilter,
   getSystemCollectionConfig,
   isRemoteCollection,
 } from '../../config/systemCollectionsConfig.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
+import {
+  documentOriginalsDir,
+  originalResponseHeaders,
+  resolveOriginalPath,
+} from '../../services/document-services/documentOriginals.js';
 import { DocumentSearchService } from '../../services/document-services/DocumentSearchService/index.js';
 import { getPostgresDocumentService } from '../../services/document-services/PostgresDocumentService/index.js';
-import { resolveReaderSource } from '../../services/notebook/notebookSources.js';
+import { listProjectSharedContent } from '../../services/groups/projectSharedContent.js';
+import { composeSourceText, resolveReaderSource } from '../../services/notebook/notebookSources.js';
 import { notAvailableForRemote } from '../../services/notebook/remoteSources/errors.js';
+import { systemOriginalText } from '../../services/notebook/systemNotebookSources.js';
+import {
+  findSystemPdfSource,
+  loadSystemOriginal,
+  type SystemPdfSource,
+} from '../../services/notebook/systemOriginals.js';
+import { getSystemMediaStorage } from '../../services/systemMedia/storage.js';
 import { createLogger } from '../../utils/logger.js';
 import { fromParam, type DocumentId } from '../../utils/types/branded.js';
 import { checkNotebookAccess } from '../notebook/notebookAccess.js';
@@ -156,6 +172,30 @@ router.get('/combined-content', async (req: DocumentRequest, res: Response): Pro
     });
   }
 });
+
+/**
+ * GET /combined-content/shared - Files and saved texts others shared into the
+ * user's Projekte, each with `shared_via_groups`. Separate from
+ * `/combined-content` so the Wissen lists reading that endpoint keep showing
+ * only the user's own content.
+ */
+router.get(
+  '/combined-content/shared',
+  async (req: DocumentRequest, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const data = await listProjectSharedContent(userId, getPostgresInstance());
+      res.json({ success: true, data });
+    } catch (error) {
+      log.error('[GET /combined-content/shared] Error:', error);
+      res.status(500).json({ success: false, message: 'Failed to fetch shared content' });
+    }
+  }
+);
 
 /**
  * GET /by-source/:sourceType - Get documents by source type
@@ -323,8 +363,20 @@ async function respondWithDocumentChunks(
 
     let documentTitle = 'Dokument';
     let ownerUserId = userId;
+    // Manual uploads keep their file (documentOriginals.ts); scraped system
+    // PDFs are fetched on first view (systemOriginals.ts). The panel shows
+    // „PDF öffnen" for both and links to GET /:id/original.
+    let original: { mimetype: string | null } | null = null;
 
-    if (!systemConfig) {
+    if (systemConfig) {
+      const pdf = await findSystemPdfSource(systemConfig.qdrantCollection, id).catch(
+        (error: unknown) => {
+          log.warn(`[GET chunks] PDF source lookup failed for ${id}: ${String(error)}`);
+          return null;
+        }
+      );
+      original = pdf ? { mimetype: 'application/pdf' } : null;
+    } else {
       // Zitate aus geteilten und öffentlichen Notebooks zeigen auf Quellen
       // fremder Eigentümer*innen — dieselbe Zugriffsregel wie der Reader.
       const source = await resolveReaderSource(
@@ -337,6 +389,7 @@ async function respondWithDocumentChunks(
       }
       documentTitle = source.title;
       ownerUserId = source.ownerUserId;
+      original = source.original ? { mimetype: source.original.mimetype } : null;
     }
 
     const result = await documentSearchService.getDocumentChunks(
@@ -348,12 +401,42 @@ async function respondWithDocumentChunks(
       res.status(404).json({ success: false, message: result.error || 'No chunks found' });
       return;
     }
+
+    // Die Zitat-Seitenleiste zeigt das ganze Dokument als einen Text: das
+    // gespeicherte Original (Nutzerdokument: `markdown_content`, System:
+    // `full_text` auf Chunk 0), sonst die Verkettung der Chunks. Scheitert der
+    // Abruf des Originals, bleibt die Verkettung — die Chunks liegen schon vor.
+    const storedText = await (
+      systemConfig
+        ? documentSearchService
+            .getSystemDocumentFullTextByUrl(
+              systemConfig.qdrantCollection,
+              id,
+              applyDefaultFilter(systemConfig.id)
+            )
+            .then((full) => systemOriginalText(full, result.chunks))
+        : getPostgresInstance()
+            .query<{ markdown_content: string | null }>(
+              'SELECT markdown_content FROM documents WHERE id = $1 AND deleted_at IS NULL',
+              [id]
+            )
+            .then((rows) => rows[0]?.markdown_content ?? null)
+    ).catch((error: unknown) => {
+      log.warn(`[GET chunks] Stored text lookup failed for ${id}: ${String(error)}`);
+      return null;
+    });
+    const fullText = composeSourceText(storedText, result.chunks);
+
     res.json({
       success: true,
       document_id: id,
       document_title: documentTitle,
       chunk_count: result.chunkCount,
       chunks: result.chunks,
+      full_text: fullText.text,
+      chunk_map: fullText.chunkMap,
+      has_original: original !== null,
+      original_mimetype: original?.mimetype ?? null,
     });
   } catch (error) {
     log.error('[GET chunks] Error:', error);
@@ -389,6 +472,122 @@ router.get(
     await respondWithDocumentChunks(req, res, req.params.id);
   }
 );
+
+/**
+ * GET /:id/original?notebookId= - The kept upload behind „Original öffnen".
+ *
+ * Plain Express, not ts-rest: the answer is a file stream and the target of a
+ * link the browser opens itself (cookie auth), like `/api/share/:token/download`.
+ * Same access rule as the reader; anything unreadable is a 404.
+ */
+router.get(
+  '/:id/original',
+  async (req: DocumentRequest<{ id: string }>, res: Response): Promise<void> => {
+    const notFound = () => void res.status(404).json({ error: 'Document not found.' });
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+      const notebookId = typeof req.query.notebookId === 'string' ? req.query.notebookId : null;
+      const systemConfig = notebookId ? getSystemCollectionConfig(notebookId) : null;
+      if (systemConfig) {
+        if (isRemoteCollection(systemConfig)) return notFound();
+        const pdf = await findSystemPdfSource(systemConfig.qdrantCollection, req.params.id);
+        if (!pdf) return notFound();
+        await sendSystemOriginal(res, pdf, req.params.id, notFound);
+        return;
+      }
+      const source = await resolveReaderSource(
+        { documentId: req.params.id, notebookId: notebookId || null, userId },
+        { db: getPostgresInstance(), helper: notebookHelper, access: checkNotebookAccess }
+      );
+      const absolute = source?.original ? resolveOriginalPath(source.original.path) : null;
+      if (!source?.original || !absolute) return notFound();
+      const stat = await fs.promises.stat(absolute).catch(() => null);
+      if (!stat?.isFile()) return notFound();
+
+      res.set(originalResponseHeaders(source.original.filename, source.original.mimetype));
+      // `root` + relative path: `send` rejects any dot segment in the path it
+      // checks, and an absolute path under e.g. `.worktrees/` would 404.
+      res.sendFile(
+        source.original.path,
+        {
+          root: documentOriginalsDir(),
+          cacheControl: false,
+          // A private file: no shared cache may keep it.
+          headers: { 'Cache-Control': 'private, no-cache' },
+        },
+        (err) => {
+          if (!err || res.headersSent) return;
+          log.warn(`[GET /:id/original] sendFile failed for ${req.params.id}: ${err.message}`);
+          res.removeHeader('Content-Disposition');
+          res.type('json');
+          notFound();
+        }
+      );
+    } catch (error) {
+      log.error('[GET /:id/original] Error:', error);
+      res.status(500).json({ error: 'Failed to load the original.' });
+    }
+  }
+);
+
+function pdfFilename(url: string): string {
+  const last = new URL(url).pathname.split('/').pop() ?? '';
+  let name: string;
+  try {
+    name = decodeURIComponent(last);
+  } catch {
+    name = last;
+  }
+  return /\.pdf$/i.test(name) ? name : 'dokument.pdf';
+}
+
+/**
+ * A scraped system PDF. Same access rule as its chunks (login; the files are
+ * public party documents). Range requests work for the stored copy, so the
+ * viewer loads a long Wahlprogramm page by page.
+ */
+async function sendSystemOriginal(
+  res: Response,
+  pdf: SystemPdfSource,
+  documentId: string,
+  notFound: () => void
+): Promise<void> {
+  const original = await loadSystemOriginal(pdf).catch((error: unknown) => {
+    log.warn(`[GET /:id/original] fetching ${pdf.url} failed: ${String(error)}`);
+    return null;
+  });
+  if (!original) return notFound();
+
+  res.set(originalResponseHeaders(pdfFilename(pdf.url), 'application/pdf'));
+  if (original.kind === 'fresh') {
+    res.set('Cache-Control', 'private, no-cache');
+    res.send(original.bytes);
+    return;
+  }
+  const absolute = getSystemMediaStorage().resolveLocalPath(original.key);
+  if (!absolute) return notFound();
+  res.sendFile(
+    absolute,
+    {
+      // Content-addressed: the bytes behind this key never change.
+      cacheControl: false,
+      headers: { 'Cache-Control': 'private, max-age=86400' },
+      // The key is ours and validated; only a dev checkout under `.worktrees/` has a dot segment.
+      dotfiles: 'allow',
+    },
+    (err) => {
+      if (!err || res.headersSent) return;
+      log.warn(`[GET /:id/original] sendFile failed for ${documentId}: ${err.message}`);
+      res.removeHeader('Content-Disposition');
+      res.type('json');
+      notFound();
+    }
+  );
+}
 
 const bulkDeleteSchema = z.object({
   ids: z.array(z.string()).min(1),

@@ -13,6 +13,7 @@ import {
 function fakeActions() {
   return {
     newChat: vi.fn(),
+    closeTabOrWindow: vi.fn(() => Promise.resolve()),
     openSettings: vi.fn(),
     reload: vi.fn(),
     setZoom: vi.fn((_scale: number) => Promise.resolve()),

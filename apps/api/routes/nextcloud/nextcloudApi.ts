@@ -5,9 +5,13 @@ import { requireAuth } from '../../middleware/authMiddleware.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
 import NextcloudApiClient, {
   type ConnectionTestResult,
+  type ShareAccess,
 } from '../../services/api-clients/nextcloudApiClient.js';
+import { permissionsAllowWriting } from '../../services/files/nextcloudShareWriter.js';
+import { disconnectShareLink, restoreShareLink } from '../../services/files/wolkeDisconnect.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
 import { NextcloudShareManager } from '../../utils/integrations/nextcloud/index.js';
+import { toPublicShareLink } from '../../utils/integrations/nextcloud/linkCodec.js';
 import { createLogger } from '../../utils/logger.js';
 
 import type { ShareLinkUpdates } from '../../utils/integrations/nextcloud/types.js';
@@ -19,20 +23,132 @@ const saveShareLinkSchema = z.object({
   label: z.string().nullish(),
   baseUrl: z.string().nullish(),
   shareToken: z.string().nullish(),
+  /** Passwort einer geschützten Freigabe. Wird nur verschlüsselt abgelegt. */
+  password: z.string().max(512).nullish(),
 });
 
-const testConnectionSchema = z.object({
-  shareLink: z.string().url(),
-});
+/**
+ * Entweder ein neuer Link (mit optionalem Passwort aus dem Formular) oder eine
+ * gespeicherte Verbindung per Id: deren Passwort kennt nur der Server, ein
+ * Test über die URL allein meldete eine geschützte Freigabe als
+ * `password_required`.
+ */
+const testConnectionSchema = z.union([
+  z.object({
+    shareLink: z.string().url(),
+    password: z.string().max(512).nullish(),
+  }),
+  z.object({ shareLinkId: z.string().min(1) }),
+]);
 
 const updateShareLinkSchema = z.object({
   label: z.string().nullish(),
   is_active: z.boolean().nullish(),
+  /** Darf ein MCP-Client (Claude, ChatGPT …) diese Freigabe lesen? */
+  mcp_enabled: z.boolean().nullish(),
+  /**
+   * Darf der Grünerator hier ablegen, umbenennen und verschieben? Einschalten
+   * geht nur, wenn Nextcloud die Freigabe als bearbeitbar meldet.
+   */
+  write_enabled: z.boolean().nullish(),
+  /** Ein String setzt das Passwort, `null` entfernt es, fehlend lässt es stehen. */
+  password: z.string().max(512).nullable().optional(),
 });
 
+/** Ein neuer Link für eine bestehende Verbindung; sein Passwort gilt mit ihm. */
+const renewShareLinkSchema = z.object({
+  shareLink: z.string().url(),
+  password: z.string().max(512).nullish(),
+});
+
+type RenewShareLinkBody = z.infer<typeof renewShareLinkSchema>;
 type SaveShareLinkBody = z.infer<typeof saveShareLinkSchema>;
 type TestConnectionBody = z.infer<typeof testConnectionSchema>;
 type UpdateShareLinkBody = z.infer<typeof updateShareLinkSchema>;
+
+/**
+ * Das Testergebnis für den Client: statt der Rechtebuchstaben, ob der Link
+ * Ablegen erlaubt. `canWrite: null` heißt, der Server sagt es nicht.
+ */
+type PublicTestResult = Omit<ConnectionTestResult, 'permissions'> & { canWrite?: boolean | null };
+
+function toPublicTestResult({ permissions, ...result }: ConnectionTestResult): PublicTestResult {
+  return result.success
+    ? { ...result, canWrite: permissions ? permissionsAllowWriting(permissions) : null }
+    : result;
+}
+
+/**
+ * Wirft der Client-Bau (Format/SSRF), ist das ein unbrauchbarer LINK, kein
+ * Serverfehler — ohne errorCode fiele die Oberfläche in den nichtssagenden
+ * unknown-Zweig.
+ */
+async function testShare(access: ShareAccess): Promise<PublicTestResult> {
+  let client: NextcloudApiClient;
+  try {
+    client = await NextcloudApiClient.create(access);
+  } catch (error) {
+    const err = error as Error;
+    log.warn('[NextcloudApi] Share link rejected before test', { error: err.message });
+    return { success: false, message: toUserFacingMessage(err), errorCode: 'invalid_link' };
+  }
+  return toPublicTestResult(await client.testConnection());
+}
+
+/**
+ * Meldet Nextcloud an der Wurzel der Freigabe Anlegen, Umbenennen und
+ * Verschieben (`oc:permissions` mit C, K, N, V)? Sonst ist der Haken eine
+ * Zusage, die jeder Schreibversuch bricht. `null` heißt: passt.
+ *
+ * Nicht lesbare Rechte (keine Antwort, Feld fehlt) lassen den Haken ebenfalls
+ * aus, sagen aber nicht „erlaubt kein Bearbeiten": das wäre geraten.
+ */
+async function checkShareWritable(
+  userId: string,
+  shareLinkId: string
+): Promise<{
+  status: 400 | 502;
+  body: {
+    error: string;
+    code: 'no_write_permission' | 'permissions_unreadable';
+    message: string;
+  };
+} | null> {
+  const links = await NextcloudShareManager.getShareLinks(userId);
+  const link = links.find((l) => l.id === shareLinkId);
+  if (!link) return null; // updateShareLink meldet das fehlende Ziel selbst (404).
+  let permissions: string | null = null;
+  try {
+    const client = await NextcloudApiClient.create({
+      shareLink: link.share_link,
+      password: link.password,
+    });
+    permissions = await client.readRootPermissions();
+  } catch (err) {
+    log.warn('[NextcloudApi] reading share permissions failed', { error: (err as Error).message });
+  }
+  if (permissions === null) {
+    return {
+      status: 502,
+      body: {
+        error: 'Share permissions unreadable',
+        code: 'permissions_unreadable',
+        message:
+          'Die Rechte dieser Freigabe ließen sich nicht abfragen. Teste die Verbindung oder versuche es später noch einmal.',
+      },
+    };
+  }
+  if (permissionsAllowWriting(permissions)) return null;
+  return {
+    status: 400,
+    body: {
+      error: 'Share is not editable',
+      code: 'no_write_permission',
+      message:
+        'Diese Freigabe erlaubt kein Bearbeiten. Teile den Ordner in Nextcloud mit „Bearbeiten erlauben“ und verbinde den neuen Link.',
+    },
+  };
+}
 
 const router: Router = Router();
 
@@ -57,7 +173,7 @@ router.get('/status', async (req: Request, res: Response): Promise<void> => {
 
     res.json({
       connected: shareLinks.length > 0,
-      shareLinks,
+      shareLinks: shareLinks.map(toPublicShareLink),
       stats,
     });
   } catch (error) {
@@ -88,7 +204,7 @@ router.get('/share-links', async (req: Request, res: Response): Promise<void> =>
 
     res.json({
       success: true,
-      shareLinks,
+      shareLinks: shareLinks.map(toPublicShareLink),
     });
   } catch (error) {
     const err = error as Error;
@@ -117,9 +233,13 @@ router.get('/share-links/shared-with-me', async (req: Request, res: Response): P
 
     const sharedWithMe = await NextcloudShareManager.listLinksSharedWithUser(userId);
 
+    // Links anderer Personen: deren Passwort bleibt auf dem Server.
     res.json({
       success: true,
-      sharedWithMe,
+      sharedWithMe: sharedWithMe.map((entry) => ({
+        ...entry,
+        link: toPublicShareLink(entry.link),
+      })),
     });
   } catch (error) {
     const err = error as Error;
@@ -192,6 +312,7 @@ router.post(
       }
 
       const { shareLink, label, baseUrl, shareToken } = req.body;
+      const password = req.body.password || null;
 
       log.debug('[NextcloudApi] Saving new share link', { userId, label });
 
@@ -217,7 +338,7 @@ router.post(
       // Fehlerdeutung braucht — der Wert war längst da.
       let connectionTest: ConnectionTestResult;
       try {
-        const client = await NextcloudApiClient.create(shareLink);
+        const client = await NextcloudApiClient.create({ shareLink, password });
         connectionTest = await client.testConnection();
       } catch (testError) {
         const testErr = testError as Error;
@@ -245,18 +366,32 @@ router.post(
         return;
       }
 
+      // Ebenso eine geschützte Freigabe ohne passendes Passwort: das ist
+      // keine vorübergehende Störung, gespeichert wäre ein Link, der nie liest.
+      if (connectionTest.errorCode === 'password_required') {
+        res.status(400).json({
+          error: 'Password required',
+          errorCode: 'password_required',
+          message: password
+            ? 'Das Passwort stimmt nicht. Prüfe es in der Wolke unter „Teilen".'
+            : 'Dieser Ordner ist mit einem Passwort geschützt. Gib das Passwort der Freigabe ein.',
+        });
+        return;
+      }
+
       const savedLink = await NextcloudShareManager.saveShareLink(
         userId,
         shareLink,
         label || '',
         finalBaseUrl || '',
-        finalShareToken || ''
+        finalShareToken || '',
+        password
       );
 
       res.status(201).json({
         success: true,
-        shareLink: savedLink,
-        connectionTest,
+        shareLink: toPublicShareLink(savedLink),
+        connectionTest: toPublicTestResult(connectionTest),
       });
     } catch (error) {
       const err = error as Error;
@@ -265,7 +400,7 @@ router.post(
       if (err.message.includes('already saved')) {
         res.status(409).json({
           error: 'Share link already exists',
-          message: toUserFacingMessage(err),
+          message: 'Dieser Wolke-Link ist schon gespeichert.',
         });
         return;
       }
@@ -301,9 +436,9 @@ router.delete(
         return;
       }
 
-      const result = await NextcloudShareManager.deleteShareLink(userId, shareLinkId);
+      const { undoable } = await disconnectShareLink(userId, shareLinkId);
 
-      res.json(result);
+      res.json({ success: true, deletedId: shareLinkId, undoable });
     } catch (error) {
       const err = error as Error;
       log.error('[NextcloudApi] Error deleting share link', { error: err.message });
@@ -325,6 +460,134 @@ router.delete(
 );
 
 /**
+ * Undo a disconnect: the connection comes back with its settings, password and
+ * project shares.
+ * POST /api/nextcloud/share-links/:id/restore
+ */
+router.post(
+  '/share-links/:id/restore',
+  async (req: Request<{ id: string }>, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+
+      const restored = await restoreShareLink(userId, req.params.id);
+      if (!restored) {
+        res.status(410).json({
+          error: 'Undo expired',
+          message: 'Das lässt sich nicht mehr rückgängig machen. Verbinde den Ordner neu.',
+        });
+        return;
+      }
+
+      res.json({ success: true, shareLink: toPublicShareLink(restored) });
+    } catch (error) {
+      const err = error as Error;
+      log.error('[NextcloudApi] Error restoring share link', { error: err.message });
+
+      if (err.message.includes('already saved')) {
+        res.status(409).json({
+          error: 'Share link already exists',
+          message: 'Dieser Ordner ist schon wieder verbunden.',
+        });
+        return;
+      }
+
+      res.status(500).json({
+        error: 'Failed to restore share link',
+        message: toUserFacingMessage(err),
+      });
+    }
+  }
+);
+
+/**
+ * Replace the link of a connection, keeping name, rights and projects. Unlike
+ * saving a new one, a link that doesn't read is refused: the old entry would
+ * be gone and the folder still not reachable.
+ * POST /api/nextcloud/share-links/:id/renew
+ */
+router.post(
+  '/share-links/:id/renew',
+  validateBody(renewShareLinkSchema),
+  async (req: TypedRequest<RenewShareLinkBody, { id: string }>, res: Response): Promise<void> => {
+    try {
+      const userId = req.user?.id;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+
+      const shareLink = req.body.shareLink.trim();
+      const password = req.body.password || null;
+
+      const validation = NextcloudShareManager.validateShareLink(shareLink);
+      if (!validation.isValid) {
+        res.status(400).json({
+          error: 'Invalid share link',
+          errorCode: 'invalid_link',
+          message: 'Das ist kein Freigabe-Link aus der Wolke.',
+        });
+        return;
+      }
+
+      const test = await testShare({ shareLink, password });
+      if (!test.success) {
+        res.status(400).json({
+          error: 'Share link not readable',
+          errorCode: test.errorCode ?? 'unknown',
+          message: 'Mit diesem Link lässt sich der Ordner nicht lesen. Prüfe ihn in der Wolke.',
+        });
+        return;
+      }
+
+      const { link, writeRevoked } = await NextcloudShareManager.renewShareLink(
+        userId,
+        req.params.id,
+        {
+          share_link: shareLink,
+          base_url: validation.baseUrl ?? null,
+          share_token: validation.shareToken ?? null,
+          password,
+          // Nicht lesbare Rechte lassen das Ablegen aus, wie in checkShareWritable.
+          canWrite: test.canWrite === true,
+        }
+      );
+
+      res.json({
+        success: true,
+        shareLink: toPublicShareLink(link),
+        writeRevoked,
+        canWrite: test.canWrite ?? null,
+      });
+    } catch (error) {
+      const err = error as Error;
+      log.error('[NextcloudApi] Error renewing share link', { error: err.message });
+
+      if (err.message.includes('already saved')) {
+        res.status(409).json({
+          error: 'Share link already exists',
+          message: 'Dieser Wolke-Link gehört schon zu einem anderen verbundenen Ordner.',
+        });
+        return;
+      }
+      if (err.message.includes('not found')) {
+        res.status(404).json({ error: 'Share link not found', message: toUserFacingMessage(err) });
+        return;
+      }
+
+      res.status(500).json({
+        error: 'Failed to renew share link',
+        message: toUserFacingMessage(err),
+      });
+    }
+  }
+);
+
+/**
  * Test connection to a Nextcloud share
  * POST /api/nextcloud/test-connection
  */
@@ -339,14 +602,25 @@ router.post(
         return;
       }
 
-      const { shareLink } = req.body;
+      let shareLink: string;
+      let password: string | null;
+      if ('shareLinkId' in req.body) {
+        const saved = await NextcloudShareManager.findAccessibleShareLink(
+          userId,
+          req.body.shareLinkId
+        );
+        if (!saved) {
+          res.status(404).json({ error: 'Share link not found' });
+          return;
+        }
+        shareLink = saved.share_link;
+        password = saved.password;
+      } else {
+        shareLink = req.body.shareLink;
+        password = req.body.password || null;
+      }
 
       log.debug('[NextcloudApi] Testing Nextcloud connection', { userId });
-
-      if (!shareLink) {
-        res.status(400).json({ error: 'Share link is required' });
-        return;
-      }
 
       const validation = NextcloudShareManager.validateShareLink(shareLink);
       if (!validation.isValid) {
@@ -357,25 +631,7 @@ router.post(
         return;
       }
 
-      // Wirft der Client-Bau (Format/SSRF), ist das ein unbrauchbarer LINK,
-      // kein Serverfehler — ohne errorCode fiele der Wizard in den
-      // nichtssagenden unknown-Zweig.
-      let client: NextcloudApiClient;
-      try {
-        client = await NextcloudApiClient.create(shareLink);
-      } catch (createError) {
-        const createErr = createError as Error;
-        log.warn('[NextcloudApi] Share link rejected before test', { error: createErr.message });
-        res.json({
-          success: false,
-          message: toUserFacingMessage(createErr),
-          errorCode: 'invalid_link',
-        } satisfies ConnectionTestResult);
-        return;
-      }
-      const testResult = await client.testConnection();
-
-      res.json(testResult);
+      res.json(await testShare({ shareLink, password }));
     } catch (error) {
       const err = error as Error;
       log.error('[NextcloudApi] Error testing connection', { error: err.message });
@@ -404,7 +660,7 @@ router.put(
       }
 
       const shareLinkId = req.params.id;
-      const { label, is_active } = req.body;
+      const { label, is_active, mcp_enabled, write_enabled, password } = req.body;
 
       log.debug('[NextcloudApi] Updating share link', { userId, shareLinkId });
 
@@ -420,6 +676,22 @@ router.put(
       if (typeof is_active === 'boolean') {
         updates.is_active = is_active;
       }
+      if (typeof mcp_enabled === 'boolean') {
+        updates.mcp_enabled = mcp_enabled;
+      }
+      if (password !== undefined) {
+        updates.password = password || null;
+      }
+      if (typeof write_enabled === 'boolean') {
+        if (write_enabled) {
+          const refusal = await checkShareWritable(userId, shareLinkId);
+          if (refusal) {
+            res.status(refusal.status).json(refusal.body);
+            return;
+          }
+        }
+        updates.write_enabled = write_enabled;
+      }
 
       if (Object.keys(updates).length === 0) {
         res.status(400).json({ error: 'No valid updates provided' });
@@ -428,7 +700,7 @@ router.put(
 
       const updatedLink = await NextcloudShareManager.updateShareLink(userId, shareLinkId, updates);
 
-      res.json(updatedLink);
+      res.json(toPublicShareLink(updatedLink));
     } catch (error) {
       const err = error as Error;
       log.error('[NextcloudApi] Error updating share link', { error: err.message });

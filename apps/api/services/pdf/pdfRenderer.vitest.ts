@@ -7,7 +7,7 @@ import {
   PDFRawStream,
   PDFRef,
   PDFString,
-} from 'pdf-lib';
+} from '@cantoo/pdf-lib';
 import { describe, expect, it, vi } from 'vitest';
 
 import { type PdfDocumentSpec } from './pdfDocument.js';

@@ -6,9 +6,15 @@ import {
   type SharepicCreatorLocale,
 } from '@gruenerator/contracts';
 import { useMarketplaceKind } from '@gruenerator/shared/marketplace';
+import {
+  findVorlagenGroup,
+  groupHasForm,
+  PRINT_PRODUCTS,
+  VORLAGEN_GROUPS,
+} from '@gruenerator/shared/studio';
 import { Button } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bookmark, Globe } from 'lucide-react';
+import { Bookmark, Globe, LayoutTemplate } from 'lucide-react';
 import { memo, useCallback, useEffect, useMemo, useState, type JSX } from 'react';
 import { HiFilter, HiOutlineFilter, HiPlus } from 'react-icons/hi';
 import { PiStorefront } from 'react-icons/pi';
@@ -154,6 +160,8 @@ const FILTERS: CategoryItem[] = [
   { id: MEINE_FILTER, label: 'Meine Vorlagen' },
 ];
 
+const ALL_FORMS = 'all';
+
 const MARKET_KINDS = ['template'] as const;
 
 const VorlagenGallery = memo((): JSX.Element => {
@@ -233,6 +241,21 @@ const VorlagenGallery = memo((): JSX.Element => {
     !isMeine &&
     (selectedCategory === ALL_FILTER || selectedCategory === GRUENERATOR_TEMPLATE_TYPE) &&
     tags.length === 0;
+  // The build of a Grünerator-Vorlage (Zitat, Termin, Karussell …): only the catalogue has one.
+  const form = showCatalog ? findVorlagenGroup(searchParams.get('form')) : null;
+  const selectForm = useCallback(
+    (value: string) =>
+      setSearchParams(
+        (prev) => {
+          const next = new URLSearchParams(prev);
+          if (value === ALL_FORMS) next.delete('form');
+          else next.set('form', value);
+          return next;
+        },
+        { replace: true }
+      ),
+    [setSearchParams]
+  );
   const loadedItems = useMemo(
     () =>
       showSaved
@@ -257,7 +280,20 @@ const VorlagenGallery = memo((): JSX.Element => {
   const interactions = useVorlageInteractions(itemIds);
   const { cardProps, likesCount, favoritedIds } = interactions;
   // The server already returns only bookmarks; this drops one unbookmarked meanwhile.
-  const items = loadedItems.filter((item) => favoritedIds.has(item.id));
+  const items = useMemo(
+    () => (form ? [] : loadedItems.filter((item) => favoritedIds.has(item.id))),
+    [form, loadedItems, favoritedIds]
+  );
+  // Only the forms this country's catalogue holds, in the registry's order.
+  const formOptions = useMemo(() => {
+    const present = new Set((catalogQuery.data ?? []).map((v) => v.form));
+    return [
+      { id: ALL_FORMS, label: 'Alle Formen' },
+      ...VORLAGEN_GROUPS.filter((group) => group.forms.some((id) => present.has(id))).map(
+        (group) => ({ id: group.id, label: group.label })
+      ),
+    ];
+  }, [catalogQuery.data]);
 
   const { openVorlage, usingId } = useGrueneratorVorlage();
   const { openPrintVorlage, openingId } = usePrintVorlage();
@@ -272,34 +308,60 @@ const VorlagenGallery = memo((): JSX.Element => {
 
   const resetFilters = useCallback(() => {
     setInputValue('');
-    selectFilter(ALL_FILTER);
     setOnlyFavorites(false);
-  }, [selectFilter]);
+    setSearchParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete('cat');
+        next.delete('form');
+        next.delete('druck');
+        return next;
+      },
+      { replace: true }
+    );
+  }, [setSearchParams]);
 
   // Active filters shown as removable chips below the search bar. Derived from
   // the live input (not the debounced term) so chips track typing immediately.
   const activeTags = useMemo(() => parseSearchQuery(inputValue).tags, [inputValue]);
   const activeFilter = FILTERS.find((f) => f.id === selectedCategory) ?? FILTERS[0];
   const isFiltered = selectedCategory !== ALL_FILTER;
-  const hasActiveFilters = activeTags.length > 0 || (isFiltered && !isMeine) || onlyFavorites;
+  const hasActiveFilters =
+    activeTags.length > 0 || (isFiltered && !isMeine) || onlyFavorites || form !== null;
   const hasSearch = inputValue.trim().length > 0;
 
   const catalog = useMemo(
     () =>
       showCatalog
         ? (catalogQuery.data ?? []).filter(
-            (v) => catalogMatches(v, textQuery) && (!onlyFavorites || favoritedIds.has(v.id))
+            (v) =>
+              catalogMatches(v, textQuery) &&
+              (!onlyFavorites || favoritedIds.has(v.id)) &&
+              (!form || groupHasForm(form, v.form))
           )
         : [],
-    [showCatalog, catalogQuery.data, textQuery, onlyFavorites, favoritedIds]
+    [showCatalog, catalogQuery.data, textQuery, onlyFavorites, favoritedIds, form]
   );
   // Print Vorlagen have no likes or bookmarks yet, so „nur gemerkte" hides them.
   const showPrint =
-    !isMeine && (selectedCategory === ALL_FILTER || isPrint) && tags.length === 0 && !onlyFavorites;
+    !isMeine &&
+    (selectedCategory === ALL_FILTER || isPrint) &&
+    tags.length === 0 &&
+    !onlyFavorites &&
+    !form;
   const printQuery = useQuery({ ...printVorlagenQuery(land), enabled: showPrint });
+  // `?druck=visitenkarte`: the Studio's print tiles open the catalogue on one product.
+  const druck = isPrint
+    ? (PRINT_PRODUCTS.find((product) => product.id === searchParams.get('druck')) ?? null)
+    : null;
   const printVorlagen = useMemo(
-    () => (showPrint ? (printQuery.data ?? []).filter((v) => printMatches(v, textQuery)) : []),
-    [showPrint, printQuery.data, textQuery]
+    () =>
+      showPrint
+        ? (printQuery.data ?? []).filter(
+            (v) => printMatches(v, textQuery) && (!druck || druck.formats.test(v.spec.format))
+          )
+        : [],
+    [showPrint, printQuery.data, textQuery, druck]
   );
   const total = items.length + catalog.length + printVorlagen.length;
 
@@ -396,6 +458,17 @@ const VorlagenGallery = memo((): JSX.Element => {
                 )
               }
             />
+            {showCatalog && formOptions.length > 2 && (
+              <FilterMenuButton
+                label={form ? `Form: ${form.label}` : 'Form'}
+                menuLabel="Form"
+                value={form?.id ?? ALL_FORMS}
+                options={formOptions}
+                onChange={selectForm}
+                active={form !== null}
+                icon={<LayoutTemplate aria-hidden className="size-[18px]" />}
+              />
+            )}
             {isAdmin && !isMeine && (
               <FilterMenuButton
                 label={`Land: ${LAND_LABEL[shownLand]}`}
@@ -451,6 +524,7 @@ const VorlagenGallery = memo((): JSX.Element => {
               {isFiltered && (
                 <FilterChip label={activeFilter.label} onRemove={() => selectFilter(ALL_FILTER)} />
               )}
+              {form && <FilterChip label={form.label} onRemove={() => selectForm(ALL_FORMS)} />}
               {activeTags.map((tag) => (
                 <FilterChip key={tag} label={`#${tag}`} onRemove={() => removeTag(tag)} />
               ))}

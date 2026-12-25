@@ -99,8 +99,10 @@ const CHITCHAT_RE = /^(wer bist du|was (kannst|bist) du|wie geht|wie heißt du|h
 // singular. The dative `meinem` only counts before a notebook noun, with at
 // most two words between („aus meinem geteilten Notebook“) — as a general
 // possessive it would pull „schreib eine Rede zu meinem Projekt“ into the loop.
+// `(?:white)?boards?`: „meine Whiteboards“ — `\bboards?` alone needs a word
+// boundary before „board“, which the compound never has.
 const PERSONAL_DATA_RE =
-  /\b(mein|meine|meiner|meinen)\b[\s\wäöüß]*\b(dokumente?|boards?|aufgaben?|tasks?|notebooks?|notizb[üu]ch\w*|quellen?|notiz(?:en)?|sammlung\w*|reels?|sharepics?|gruppen?|projekte?|inhalte?|wolke|erinnerung(?:en)?|(?:gr[üu]nerator-)?agent(?:en|innen|in)?|rezepte?|textform(?:en)?)\b|\bmeinem\s+(?:[\wäöüß-]+\s+){0,2}(?:notebooks?|notizb[üu]ch\w*)\b/i;
+  /\b(mein|meine|meiner|meinen)\b[\s\wäöüß]*\b(dokumente?|(?:white)?boards?|aufgaben?|tasks?|notebooks?|notizb[üu]ch\w*|quellen?|notiz(?:en)?|sammlung\w*|reels?|sharepics?|gruppen?|projekte?|inhalte?|wolke|erinnerung(?:en)?|(?:gr[üu]nerator-)?agent(?:en|innen|in)?|rezepte?|textform(?:en)?)\b|\bmeinem\s+(?:[\wäöüß-]+\s+){0,2}(?:notebooks?|notizb[üu]ch\w*)\b/i;
 
 /**
  * The whole turn (after stripping a leading greeting) is assistant-directed
@@ -509,10 +511,11 @@ const SURFACE_BY_EDIT_TOOL_KEY: Readonly<Record<EditorEditToolKey, EditorSurface
   edit_current_presentation: 'presentation',
   edit_current_board: 'board',
   edit_current_canvas: 'canvas',
+  edit_current_pdf: 'pdf',
 };
 
 /**
- * The three surfaces that carry their open target in `currentDocument`. The
+ * The four surfaces that carry their open target in `currentDocument`. The
  * turn plan's edit target and the classifier's doc fast path both key on
  * "any of these", never on `edit_current_doc` alone (#3438).
  */
@@ -520,6 +523,7 @@ export const DOCUMENT_CONTEXT_EDIT_KEYS = [
   'edit_current_doc',
   'edit_current_sheet',
   'edit_current_presentation',
+  'edit_current_pdf',
 ] as const satisfies readonly EditorEditToolKey[];
 
 export function hasDocumentContextEditTool(
@@ -611,9 +615,10 @@ export function compoundGenerationKind(
   const t = orderText(raw ?? '');
   // A NAMED generation intent with a research signal is a compound turn of its
   // kind. Without the signal it is a pure order: it takes the same order test as
-  // the prose intents below and runs in the loop, where the tool runs before the
-  // answer (`runOrderedArtifact`, #5456). Its single-pass dispatcher stays the
-  // door while the loop is off (`loop_disabled`).
+  // the prose intents below and runs in the loop (#5456), where the model calls
+  // the tool and `ensureOwedTools` builds it after the stream if it did not
+  // (#6169). Its single-pass dispatcher stays the door while the loop is off
+  // (`loop_disabled`).
   const named = isCompoundGenerationIntent(intent)
     ? (ARTIFACT_KINDS.find((k) => k.intent === intent)?.id ?? null)
     : null;
@@ -662,18 +667,6 @@ export function compoundGenerationKind(
     return kind;
   }
   return null;
-}
-
-/**
- * A pure artefact order: the kind is ordered and the order carries no research
- * signal. The loop then runs the tool before the answer (`runOrderedArtifact`)
- * instead of asking the model for its arguments.
- */
-export function isPureArtifactOrder(
-  kind: CompoundGenerationKind | null | undefined,
-  raw: string
-): boolean {
-  return kind != null && !looksLikeCompoundGeneration(orderText(raw));
 }
 
 /** Die Intents ohne eigenen Dispatcher, auf denen ein genanntes Sharepic sein Werkzeug montiert. */
@@ -748,7 +741,7 @@ export function threadWorksOnSharepic(
  * the OPEN artifact inside the agentic loop (see editorTools). Distinct from
  * {@link CompoundGenerationKind} (which is about spawning a NEW artifact).
  */
-export type EditorSurfaceKind = 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas';
+export type EditorSurfaceKind = 'doc' | 'sheet' | 'presentation' | 'board' | 'canvas' | 'pdf';
 
 /**
  * The German noun each surface's artefact is called, with its gender — every
@@ -769,6 +762,7 @@ export const EDITOR_SURFACE_NOUNS: Readonly<
   presentation: { noun: 'Präsentation', gender: 'f' },
   board: { noun: 'Board', gender: 'n' },
   canvas: { noun: 'Sharepic', gender: 'n' },
+  pdf: { noun: 'PDF', gender: 'n' },
 };
 
 const EDITOR_AGENT_KIND: ReadonlyArray<readonly [string, EditorSurfaceKind]> = [
@@ -777,6 +771,7 @@ const EDITOR_AGENT_KIND: ReadonlyArray<readonly [string, EditorSurfaceKind]> = [
   ['gruenerator-boards-editor', 'board'],
   ['gruenerator-sharepic-editor', 'canvas'],
   ['gruenerator-docs-editor', 'doc'],
+  ['gruenerator-pdf-editor', 'pdf'],
 ];
 
 /**
@@ -825,6 +820,7 @@ export const TOOL_EDIT_SURFACES: ReadonlySet<EditorSurfaceKind> = new Set([
   'presentation',
   'board',
   'canvas',
+  'pdf',
 ]);
 
 export interface EditToolLoopInput {
@@ -947,6 +943,9 @@ export interface AgenticDecisionInput {
    *  wording of the question: `tabelle_auswerten` exists only in the loop, and a
    *  tabular question is often classified `compute`, which is single-pass. */
   isTabularAnalysisTurn?: boolean;
+  /** „Computer bedienen“ is on for this chat (`isComputerUseTurn`): the person
+   *  switched it on, and `browser_action` exists only in the loop. */
+  isComputerUseTurn?: boolean;
   /** The classifier answered `needsResearch: true` and then picked `direct`.
    *  Rescues the turn into the loop even when it isn't shaped like a question —
    *  the `direct` rescue below keys on phrasing, and the failing turns were
@@ -984,6 +983,7 @@ function hasExplicitLoopReason(p: AgenticDecisionInput): boolean {
     (p.forcedTool && p.forcedLoop) ||
     p.isPdfFillRequest ||
     p.isTabularAnalysisTurn === true ||
+    p.isComputerUseTurn === true ||
     looksLikeMemoryRequest(p.lastUserText)
   );
 }
@@ -1060,6 +1060,7 @@ export function decideRunAgentic(p: AgenticDecisionInput): boolean {
     p.isPdfFillRequest ||
     p.isReisekostenTurn === true ||
     p.isTabularAnalysisTurn === true ||
+    p.isComputerUseTurn === true ||
     compoundGen ||
     memoryRequest;
   const gateOpen = p.mustLoop || (p.loopEnabled && inLoopSet);
@@ -1081,6 +1082,7 @@ export function decideRunAgentic(p: AgenticDecisionInput): boolean {
       isPdfFillRequest: p.isPdfFillRequest,
       ...(p.isReisekostenTurn === true && { isReisekostenTurn: true }),
       ...(p.isTabularAnalysisTurn === true && { isTabularAnalysisTurn: true }),
+      ...(p.isComputerUseTurn === true && { isComputerUseTurn: true }),
       memoryRequest,
       hasOwnMaterial: p.hasOwnMaterial === true,
       ...(keptReason != null && { singlePassReason: keptReason }),

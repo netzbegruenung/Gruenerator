@@ -8,9 +8,9 @@ const NAV = [
   { value: 'konto', label: 'Konto' },
   { value: 'datenschutz', label: 'Datenschutz' },
   { value: 'wolke', label: 'Wolke' },
-  { value: 'personalisierung', label: 'Personalisierung' },
+  { value: 'personalisierung', label: 'Anweisungen' },
+  { value: 'rollen', label: 'Rollen' },
   { value: 'erinnerungen', label: 'Erinnerungen' },
-  { value: 'tagesbriefing', label: 'Tagesbriefing' },
 ] as const;
 
 describe('searchSettings', () => {
@@ -73,5 +73,29 @@ describe('searchSettings', () => {
 
   it('deckelt auf 20 Treffer', () => {
     expect(searchSettings('e', NAV).length).toBeLessThanOrEqual(20);
+  });
+
+  it('zeigt Zeilen eines Friends nur mit Zugang zu ihm', () => {
+    const nav = [...NAV, { value: 'friends', label: 'Friends' }] as const;
+    const rowIds = (friends: readonly 'social'[]) =>
+      searchSettings('friend', nav, { friends }).map((hit) => hit.rowId);
+
+    expect(rowIds([]).some((id) => id?.startsWith('friends.social.'))).toBe(false);
+    expect(rowIds([])).not.toContain('friends.lernen');
+    expect(rowIds(['social'])).toContain('friends.lernen');
+    expect(searchSettings('sharepic', nav, { friends: ['social'] }).map((h) => h.rowId)).toContain(
+      'friends.social.sharepic'
+    );
+  });
+
+  it('führt „Tagesbriefing“ in der Suche zu Groala, ohne Zugang zu nichts', () => {
+    const nav = [...NAV, { value: 'friends', label: 'Friends' }] as const;
+
+    expect(searchSettings('Tagesbriefing', nav, { friends: ['assistenz'] })[0]).toMatchObject({
+      tab: 'friends',
+      rowId: 'friends.assistenz.tagesbriefing',
+    });
+    expect(searchSettings('Tagesbriefing', nav, { friends: ['social'] })).toEqual([]);
+    expect(searchSettings('Tagesbriefing', nav)).toEqual([]);
   });
 });

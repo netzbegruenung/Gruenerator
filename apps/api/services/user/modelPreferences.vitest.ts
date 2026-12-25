@@ -17,6 +17,13 @@ import { beforeEach, describe, it, expect, vi } from 'vitest';
 const getProfileByIdMock = vi.fn();
 const updateUserDefaultMock = vi.fn();
 
+const isTestLaneEntitledMock = vi.fn(async () => false);
+vi.mock('./testLaneEntitlement.js', () => ({
+  TEST_MODEL_ID: 'gruenerator-test',
+  isTestLaneEntitled: (...args: unknown[]) => isTestLaneEntitledMock(...(args as [])),
+  gateTestModelId: async (id: unknown) => id,
+}));
+
 vi.mock('./ProfileService.js', () => ({
   getProfileService: () => ({
     getProfileById: getProfileByIdMock,
@@ -25,6 +32,7 @@ vi.mock('./ProfileService.js', () => ({
 }));
 
 import {
+  getAvailableModelIds,
   getDefaultModelPreferences,
   getModelPreferencesForUser,
   isModelEnabledForUser,
@@ -34,6 +42,35 @@ import {
 beforeEach(() => {
   getProfileByIdMock.mockReset();
   updateUserDefaultMock.mockReset();
+  isTestLaneEntitledMock.mockReset();
+  isTestLaneEntitledMock.mockResolvedValue(false);
+});
+
+describe('the test lane', () => {
+  it('stays off for an account without the right, whatever it stored', async () => {
+    getProfileByIdMock.mockResolvedValue({
+      user_defaults: { models: { 'gruenerator-test': { enabled: true } } },
+    });
+    const prefs = await getModelPreferencesForUser('user-1');
+    expect(prefs['gruenerator-test'].enabled).toBe(false);
+  });
+
+  it('is on for an admin, who can still hide it', async () => {
+    isTestLaneEntitledMock.mockResolvedValue(true);
+    getProfileByIdMock.mockResolvedValue({ user_defaults: {} });
+    expect((await getModelPreferencesForUser('admin'))['gruenerator-test'].enabled).toBe(true);
+    getProfileByIdMock.mockResolvedValue({
+      user_defaults: { models: { 'gruenerator-test': { enabled: false } } },
+    });
+    expect((await getModelPreferencesForUser('admin'))['gruenerator-test'].enabled).toBe(false);
+  });
+
+  it('refuses to switch it on without the right', async () => {
+    await expect(setModelPreference('user-1', 'gruenerator-test', true)).rejects.toThrow(
+      'instance admins'
+    );
+    expect(updateUserDefaultMock).not.toHaveBeenCalled();
+  });
 });
 
 describe('modelPreferences', () => {
@@ -225,5 +262,22 @@ describe('modelPreferences', () => {
     it('falls back to platform default for an id missing from the map', () => {
       expect(isModelEnabledForUser({} as never, 'gruenerator-medium')).toBe(true);
     });
+  });
+});
+
+describe('getAvailableModelIds', () => {
+  it('leaves out Panda without an unlock and the test lane without the right', async () => {
+    getProfileByIdMock.mockResolvedValue({ panda_enabled: false, user_defaults: {} });
+    const ids = await getAvailableModelIds('user-1');
+    expect(ids).not.toContain('gruenerator-panda');
+    expect(ids).not.toContain('gruenerator-test');
+    expect(ids).toContain('gruenerator-ultra');
+  });
+
+  it('offers both once unlocked', async () => {
+    isTestLaneEntitledMock.mockResolvedValue(true);
+    getProfileByIdMock.mockResolvedValue({ panda_enabled: true, user_defaults: {} });
+    const ids = await getAvailableModelIds('admin');
+    expect(ids).toEqual(expect.arrayContaining(['gruenerator-panda', 'gruenerator-test']));
   });
 });

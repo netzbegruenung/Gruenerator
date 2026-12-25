@@ -1,3 +1,4 @@
+import '../canvasHost';
 import {
   composeSharepic,
   type ComposedSharepic,
@@ -54,7 +55,7 @@ export async function composeCreatorSharepic(
     photoSrc,
     attributions,
     kiLabel,
-    photoTone: (filename, side) => cachedPhotoTone(filename, side, spec.format),
+    photoTone: (filename, side) => cachedPhotoTone(filename, side, spec),
   });
 }
 

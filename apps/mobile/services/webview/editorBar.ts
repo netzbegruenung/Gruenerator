@@ -1,6 +1,7 @@
 import {
   type EditorCommand,
   type EditorMenuAction,
+  type EditorPrimaryAction,
   type WebViewOutboundMessage,
 } from '@gruenerator/shared';
 
@@ -31,6 +32,10 @@ export interface EditorBarModel {
   buttons: EditorBarButton[];
   /** The "…" menu's entries; empty means no menu. */
   menu: EditorMenuAction[];
+  /** The labelled button right of the icons (Sites: publish); it sends `EDITOR_ACTION`. */
+  primary: EditorPrimaryAction | null;
+  /** The mic button: the page takes `EDITOR_INSERT_TEXT`. Absent from older pages. */
+  dictation: boolean;
 }
 
 /**
@@ -43,7 +48,8 @@ export interface EditorBarModel {
  * page without history (a board), share where there is nothing to share.
  */
 export function buildEditorBar(kind: HeaderKind, state: EditorBarState | null): EditorBarModel {
-  if (kind === 'plain') return { canRename: false, buttons: [], menu: [] };
+  if (kind === 'plain')
+    return { canRename: false, buttons: [], menu: [], primary: null, dictation: false };
   const noHistory = state !== null && (!state.canEdit || state.history === false);
   const noShare = state?.canShare === false;
   return {
@@ -75,6 +81,8 @@ export function buildEditorBar(kind: HeaderKind, state: EditorBarState | null): 
       },
     ],
     menu: state?.actions ?? [],
+    primary: state?.primaryAction ?? null,
+    dictation: state?.canDictate === true,
   };
 }
 
@@ -84,6 +92,10 @@ export function buildEditorBar(kind: HeaderKind, state: EditorBarState | null): 
  */
 export function titleMaxWidth(windowWidth: number, model: EditorBarModel): number {
   const items =
-    model.buttons.filter((button) => !button.hidden).length + (model.menu.length > 0 ? 1 : 0);
-  return Math.max(96, windowWidth - 108 - 44 * items);
+    model.buttons.filter((button) => !button.hidden).length +
+    (model.menu.length > 0 ? 1 : 0) +
+    (model.dictation ? 1 : 0);
+  // A labelled button takes about its text plus padding.
+  const primary = model.primary ? 32 + 8 * model.primary.label.length : 0;
+  return Math.max(96, windowWidth - 108 - 44 * items - primary);
 }

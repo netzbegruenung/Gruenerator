@@ -8,7 +8,7 @@ import {
   memo,
 } from 'react';
 import { createPortal } from 'react-dom';
-import { BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
+import { type BlockNoteEditor as BlockNoteEditorCore } from '@blocknote/core';
 import { CommentsExtension } from '@blocknote/core/comments';
 import { de } from '@blocknote/core/locales';
 import {
@@ -17,8 +17,21 @@ import {
   FormattingToolbarController,
   SuggestionMenuController,
   getDefaultReactSlashMenuItems,
-  getFormattingToolbarItems,
   ThreadsSidebar,
+  BlockTypeSelect,
+  TableCellMergeButton,
+  FileCaptionButton,
+  FileReplaceButton,
+  FileRenameButton,
+  FileDeleteButton,
+  FileDownloadButton,
+  BasicTextStyleButton,
+  TextAlignButton,
+  ColorStyleButton,
+  NestBlockButton,
+  UnnestBlockButton,
+  CreateLinkButton,
+  AddCommentButton,
 } from '@blocknote/react';
 import { filterSuggestionItems } from '@blocknote/core/extensions';
 import { ForkYDocExtension, withCollaboration, YjsVersioningExtension } from '@blocknote/core/yjs';
@@ -36,8 +49,8 @@ import { DefaultChatTransport } from 'ai';
 import '@blocknote/core/fonts/inter.css';
 import '@blocknote/shadcn/style.css';
 import '@blocknote/xl-ai/style.css';
-import * as Y from 'yjs';
-import { HocuspocusProvider } from '@hocuspocus/provider';
+import type * as Y from 'yjs';
+import { type HocuspocusProvider } from '@hocuspocus/provider';
 
 import { useEditorStore } from '../../stores/editorStore';
 import { useBlockNoteComments } from '../../hooks/useBlockNoteComments';
@@ -106,6 +119,36 @@ interface CollaborationUser {
   color: string;
 }
 
+/**
+ * Same DOM as BlockNote's default cursor (its CSS and activity logic hang on
+ * these classes), but hidden from assistive technology: the caret sits inside
+ * the text, so a screen reader read "Hallo Welt Anna Beispiel" in the middle of
+ * a paragraph (WCAG 4.1.2). Who is editing is in the avatars of the top bar.
+ */
+export function renderCollaborationCursor(user: { name: string; color: string }): HTMLElement {
+  const hex = user.color.replace('#', '').slice(0, 6);
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const channel = parseInt(hex.slice(i, i + 2), 16) / 255;
+    return channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  }) as [number, number, number];
+  const textColor = 0.2126 * r + 0.7152 * g + 0.0722 * b <= 0.179 ? 'white' : 'black';
+  const style = `background-color: ${user.color}; color: ${textColor}`;
+
+  const base = document.createElement('span');
+  base.classList.add('bn-collaboration-cursor__base');
+  base.setAttribute('aria-hidden', 'true');
+  const caret = document.createElement('span');
+  caret.classList.add('bn-collaboration-cursor__caret');
+  caret.setAttribute('style', style);
+  const label = document.createElement('span');
+  label.classList.add('bn-collaboration-cursor__label');
+  label.setAttribute('style', style);
+  label.textContent = user.name;
+  caret.append(label);
+  base.append('\u2060', caret, '\u2060');
+  return base;
+}
+
 function isCollaborationUser(value: unknown): value is CollaborationUser {
   if (typeof value !== 'object' || value === null) return false;
   const u = value as Record<string, unknown>;
@@ -127,7 +170,9 @@ function useDocumentTheme(): 'light' | 'dark' {
 }
 
 const EDITOR_DOM_ATTRIBUTES = {
-  editor: { class: 'blocknote-editor-content' },
+  // The contenteditable is a `role="textbox"` and needs a name (axe
+  // `aria-input-field-name`); BlockNote spreads these onto that element.
+  editor: { class: 'blocknote-editor-content', 'aria-label': 'Dokumentinhalt' },
 } as const;
 
 // BlockNote sets ProseMirror's `scrollMargin` (where to scroll the caret) to
@@ -201,6 +246,7 @@ const BlockNoteEditorInner = ({
         color: collaborationUser.color,
       },
       showCursorLabels: 'activity' as const,
+      renderCursor: renderCollaborationCursor,
     };
   }, [provider, fragment, collaborationUser]);
 
@@ -506,7 +552,38 @@ const BlockNoteEditorInner = ({
     return '/images/tiptap-ui-placeholder-image.jpg';
   }, []);
 
-  const toolbarItems = useMemo(() => getFormattingToolbarItems(), []);
+  // BlockNote's default items, grouped with dividers: block type, file/table
+  // context buttons, inline styles, alignment, colour and indent, link and
+  // comment. The AI button follows in the same group as link and comment.
+  const toolbarItems = useMemo(
+    () => [
+      <BlockTypeSelect key="blockTypeSelect" />,
+      <TableCellMergeButton key="tableCellMergeButton" />,
+      <FileCaptionButton key="fileCaptionButton" />,
+      <FileReplaceButton key="replaceFileButton" />,
+      <FileRenameButton key="fileRenameButton" />,
+      <FileDeleteButton key="fileDeleteButton" />,
+      <FileDownloadButton key="fileDownloadButton" />,
+      <span key="div-1" aria-hidden="true" className="docs-toolbar-divider" />,
+      <BasicTextStyleButton basicTextStyle="bold" key="boldStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="italic" key="italicStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="underline" key="underlineStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="strike" key="strikeStyleButton" />,
+      <BasicTextStyleButton basicTextStyle="code" key="codeStyleButton" />,
+      <span key="div-2" aria-hidden="true" className="docs-toolbar-divider" />,
+      <TextAlignButton textAlignment="left" key="textAlignLeftButton" />,
+      <TextAlignButton textAlignment="center" key="textAlignCenterButton" />,
+      <TextAlignButton textAlignment="right" key="textAlignRightButton" />,
+      <span key="div-3" aria-hidden="true" className="docs-toolbar-divider" />,
+      <ColorStyleButton key="colorStyleButton" />,
+      <NestBlockButton key="nestBlockButton" />,
+      <UnnestBlockButton key="unnestBlockButton" />,
+      <span key="div-4" aria-hidden="true" className="docs-toolbar-divider" />,
+      <CreateLinkButton key="createLinkButton" />,
+      <AddCommentButton key="addCommentButton" />,
+    ],
+    []
+  );
 
   const formattingToolbar = useCallback(
     () => (

@@ -3,6 +3,7 @@
 import { ShieldQuestion, Check, X, Clock } from 'lucide-react';
 import { memo, useState } from 'react';
 
+import { useReadonlyMode } from '../../context/ReadonlyModeContext';
 import {
   REJECT_REASON_MAX_LENGTH,
   REJECT_REASON_PLACEHOLDER,
@@ -46,6 +47,8 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
   respondToApproval,
 }: ToolApprovalCardProps) {
   const [busy, setBusy] = useState(false);
+  // Im geteilten Chat entscheidet nur, wer den Chat führt (der Server antwortet sonst 403).
+  const readonly = useReadonlyMode();
   const [rejecting, setRejecting] = useState(false);
   const [reason, setReason] = useState('');
   const internal = internalApprovalDisplay(toolName);
@@ -101,7 +104,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
 
       {argEntries.length > 0 && (
         <details className="mb-3 ms-[38px]">
-          <summary className={`cursor-pointer ${mono} text-foreground/40 hover:text-foreground/70`}>
+          <summary className={`cursor-pointer ${mono} text-muted-foreground hover:text-foreground`}>
             Übergabewerte anzeigen
           </summary>
           <pre
@@ -112,7 +115,9 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
         </details>
       )}
 
-      {rejecting ? (
+      {readonly ? (
+        <p className="ms-[38px] text-xs text-foreground-muted">Wartet auf Bestätigung</p>
+      ) : rejecting ? (
         <div className="ms-[38px] flex flex-col gap-2">
           <textarea
             aria-label="Begründung für die Ablehnung"
@@ -137,7 +142,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
               type="button"
               onClick={() => setRejecting(false)}
               disabled={busy}
-              className="text-foreground/55 hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60"
+              className="text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60"
             >
               Abbrechen
             </button>
@@ -159,7 +164,7 @@ export const ToolApprovalCard = memo(function ToolApprovalCard({
                 className={
                   isPrimary
                     ? `inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-medium disabled:cursor-not-allowed disabled:opacity-60 ${inkButton}`
-                    : 'text-foreground/55 hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60'
+                    : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground/90 h-8 cursor-pointer rounded-full px-3 text-xs font-medium transition-[background-color,color,scale] duration-150 active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-60'
                 }
               >
                 {isPrimary && <Check className="h-3.5 w-3.5" />}

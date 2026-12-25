@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { bahnPayloadSchema } from './bahn.js';
 import { canvasTemplateTypeSchema } from './canvasTemplateDescriptors.js';
+import { mcpElicitationResolvedSchema, mcpElicitationSchema } from './mcpElicitation.js';
 import { mcpToolGrantSchema } from './mcpServers.js';
 import { notebookCitationSchema } from './notebook.js';
 import {
@@ -113,10 +114,8 @@ export const chatWarningCodeSchema = z.enum([
   // in quality accidentally, it was capped on purpose, and the message names the
   // reset time. Always carries a `messageOverride`.
   'deep_research_quota_spent',
-  // The research agent ran but produced no usable report, so the turn fell back
-  // to the ordinary deep-research answer. Worth telling the user: the run cost
-  // them minutes of waiting, and silence would read as the long path having
-  // simply been slow.
+  // The research agent ran but produced no usable report. Not sent since
+  // 17.12.2026 (the turn's own answer says it); kept so stored events parse.
   'deep_agent_failed',
   'classifier_degraded',
   'summary_partial',
@@ -138,6 +137,9 @@ export const chatWarningCodeSchema = z.enum([
   // Notebook-Seite: Präzision war ausdrücklich gewählt, aber kein Notebook der
   // Seite ist für `notebook_quellen` lesbar — die Antwort läuft im Chatmodus.
   'notebook_praezision_unavailable',
+  // Notebook-Seite: das gewählte Rezept hat keinen Text (unbekannt, nicht mehr
+  // freigegeben, interner Inhalt fehlt) — die Antwort kommt ohne Formvorgabe.
+  'notebook_recipe_unavailable',
   // Compute
   'compute_failed',
   // Provider / privacy
@@ -253,6 +255,11 @@ export const sharepicVariantSchema = z
     label: z.string().optional(),
     /** Accessibility description generated alongside the sharepic text. */
     altText: z.string().optional(),
+    /**
+     * Alt texts the person confirmed (#6269), keyed `<version>:<slide>` (version
+     * 0 until the variant is a canvas, slide 0 for a single sharepic).
+     */
+    confirmedAlts: z.record(z.string(), z.string()).optional(),
     /** Set once the variant is minted into a canvas document. */
     canvasId: z.string().optional(),
     /** Per-slide states for deck variants (slider carousel). */
@@ -327,6 +334,8 @@ export const generatedImagePayloadSchema = z.object({
   prompt: z.string(),
   style: generatedImageStyleSchema,
   generationTimeMs: z.number(),
+  /** Mediathek row of the image. Optional: older messages and failed writes carry none. */
+  shareToken: z.string().optional(),
 });
 export type GeneratedImagePayload = z.infer<typeof generatedImagePayloadSchema>;
 
@@ -355,8 +364,11 @@ export const confirmActionTypeSchema = z.enum([
   'share_doc',
   'create_group',
   'join_group',
-  // Additiv (F0): ausgelieferte Clients kennen den Wert nicht und rendern die
-  // Karte über ihren Fallback — sie fällt nicht aus, sie sieht nur generisch aus.
+  // Additiv (F0). Ein ausgelieferter Client, der einen Wert nicht kennt, hat
+  // KEINEN Fallback: `parseSSEStream` verwirft das ganze Ereignis an diesem
+  // Enum, die Karte erscheint nie. Deshalb meldet jeder Client im Request, was
+  // er darstellt (`confirmActions`), und der Server zeigt nur das; ohne die
+  // Meldung gilt `CONFIRM_ACTION_TYPES_APP_1_7_0` unten.
   'add_cloud_connection',
   // Notebook-Karten des `notebooks`-Werkzeugs (09/2026), ebenfalls additiv.
   'attach_wolke_folder',
@@ -364,6 +376,8 @@ export const confirmActionTypeSchema = z.enum([
   'share_notebook',
   // Projekt-Karte des `groups`-Werkzeugs (09/2026), additiv.
   'set_group_visibility',
+  // Karte des `groups`-Werkzeugs: Text als Datei ins Projekt legen (11/2026), additiv.
+  'add_project_text',
   // Karte des `recurring_tasks`-Werkzeugs (09/2026), additiv. Gleichnamig mit
   // dem stillgelegten Intent, bewusst: es ist dieselbe Handlung, nur mit
   // Bestätigung statt stillem Schreiben.
@@ -379,8 +393,41 @@ export const confirmActionTypeSchema = z.enum([
   'create_antragsgruen_site',
   'create_antragsgruen_motion',
   'set_antragsgruen_agenda',
+  // Karte des `edit_document_text`-Werkzeugs (12/2026), additiv: Vorher/Nachher mit
+  // „Übernehmen"/„Verwerfen". Nur an Clients, die ihn in `confirmActions` melden.
+  'edit_doc_text',
+  // Karte des `cloud_files`-Werkzeugs (12/2026), additiv: Wolke-Ordner umbenennen,
+  // verschieben und aufräumen, als Liste der Schritte. Nur an Clients, die ihn melden.
+  'wolke_reorganize',
+  // Einstellungen eines Friends aus seinem Chat (`friend_einstellungen`).
+  'change_friend_settings',
 ]);
 export type ConfirmActionType = z.infer<typeof confirmActionTypeSchema>;
+
+/**
+ * Die Karten, die ein Client ohne `confirmActions` im Request darstellt: das
+ * Enum, wie es in der App 1.7.0 (Commit 7c87c91816, 28.10.2026) ausgeliefert
+ * wurde. Eingefroren — ein neuer Typ kommt NICHT hierher, sondern nur ins Enum;
+ * neue Clients melden ihn selbst. Abräumen erst, wenn keine App vor dem ersten
+ * Build mit `confirmActions` mehr im Umlauf ist.
+ */
+export const CONFIRM_ACTION_TYPES_APP_1_7_0: readonly ConfirmActionType[] = [
+  'save_as_doc',
+  'modify_doc',
+  'modify_board',
+  'share_doc',
+  'create_group',
+  'join_group',
+  'add_cloud_connection',
+  'attach_wolke_folder',
+  'set_notebook_visibility',
+  'share_notebook',
+  'set_group_visibility',
+  'create_recurring_task',
+  'create_user_agent',
+  'share_user_agent',
+  'share_text_form',
+];
 
 /** confirm_action SSE event — the client fills the optionals with defaults. */
 export const confirmActionEventSchema = z.object({
@@ -396,6 +443,21 @@ export const confirmActionEventSchema = z.object({
   threadId: z.string().optional(),
 });
 export type ConfirmActionEvent = z.infer<typeof confirmActionEventSchema>;
+
+/**
+ * Eine Bestätigungskarte, wie sie in `chat_messages.tool_results` liegt
+ * (`confirmActions`): die Wire-Form des SSE-Events plus der serverseitig
+ * geführte Entscheidungsstand. `open` heißt: der Redis-Eintrag kann noch
+ * leben (TTL 5 min) — abgelaufene Karten stempelt der Lesepfad beim Laden
+ * um (`messagesController`). Die Entscheidung selbst schreibt
+ * `confirmController` nach (#6838); der Client darf sie niemals selbst
+ * persistieren.
+ */
+export const persistedConfirmActionSchema = confirmActionEventSchema.extend({
+  status: z.enum(['open', 'confirmed', 'rejected', 'expired']),
+  resultUrl: z.string().nullable().optional(),
+});
+export type PersistedConfirmAction = z.infer<typeof persistedConfirmActionSchema>;
 
 export const documentCreatedEventSchema = z.object({
   documentId: z.string(),
@@ -421,7 +483,7 @@ export type DocumentCreatedEvent = z.infer<typeof documentCreatedEventSchema>;
  */
 export const editorOperationsEventSchema = z
   .object({
-    surface: z.enum(['doc', 'sheet', 'presentation', 'board', 'canvas']),
+    surface: z.enum(['doc', 'sheet', 'presentation', 'board', 'canvas', 'pdf']),
     targetId: z.string(),
     operations: z.array(z.unknown()),
     summary: z.string().optional(),
@@ -641,6 +703,11 @@ export const sharepicUpdatedEventSchema = z
   .passthrough();
 export type SharepicUpdatedEvent = z.infer<typeof sharepicUpdatedEventSchema>;
 
+/** 200 body of POST /api/canvas/:id/sharepic-ops: the event minus `variantId` —
+ *  the route knows the canvas, not the chat variant the caller holds. */
+export const sharepicOpsResponseSchema = sharepicUpdatedEventSchema.omit({ variantId: true });
+export type SharepicOpsResponse = z.infer<typeof sharepicOpsResponseSchema>;
+
 /**
  * Per-event runtime validation gate for the chat SSE stream. Policy: pin the
  * fields the frontend parser actually READS (type + presence); everything
@@ -668,6 +735,44 @@ export type SharepicUpdatedEvent = z.infer<typeof sharepicUpdatedEventSchema>;
  * that bypass the typed emitter entirely. So this schema documents and derives
  * the shape; it must never be the reason an answer is thrown away.
  */
+/**
+ * Wie viel einer Quelle in die Antwort eingeflossen ist: `readChars` von
+ * `totalChars` Zeichen des Originaltexts. Gesetzt nur, wo das Backend die
+ * Originallänge kennt oder selbst gekürzt hat — fehlt das Feld, ist nichts
+ * bekannt, nicht „vollständig". Das Modell bekommt dieselben Zahlen in seiner
+ * Quellenzeile (`sourceRegistry`), damit Antwort und Anzeige nicht auseinanderlaufen.
+ */
+export const sourceCoverageSchema = z.object({
+  readChars: z.number().int().nonnegative(),
+  totalChars: z.number().int().positive(),
+});
+export type SourceCoverage = z.infer<typeof sourceCoverageSchema>;
+
+/** Unter dieser Schwelle gilt eine Quelle als vollständig gelesen: ein paar
+ *  Zeichen Rest (abgeschnittener Schlusssatz, Leerraum) sind kein Teilbefund. */
+export function isPartialCoverage(coverage: SourceCoverage | null | undefined): boolean {
+  return coverage != null && coverage.readChars < coverage.totalChars * 0.98;
+}
+
+/** „13 %" — der gelesene Anteil, auf ganze Prozent, nie 0 und nie 100 bei einem Teilbefund. */
+export function coveragePercent(coverage: SourceCoverage): number {
+  const raw = Math.round((coverage.readChars / coverage.totalChars) * 100);
+  return Math.min(99, Math.max(1, raw));
+}
+
+/** Die Kurzform an einer Quelle, Web und App: „nur 13 % gelesen". `null`, wenn
+ *  nichts fehlt — eine vollständige Quelle bekommt keinen Hinweis. */
+export function coverageLabel(coverage: SourceCoverage | null | undefined): string | null {
+  if (!coverage || !isPartialCoverage(coverage)) return null;
+  return `nur ${coveragePercent(coverage)}\u00a0% gelesen`;
+}
+
+/** Die Langform für Tooltip und Detailansicht: was genau in die Antwort eingeflossen ist. */
+export function coverageDetail(coverage: SourceCoverage): string {
+  const n = (v: number) => v.toLocaleString('de-DE');
+  return `In die Antwort sind ${n(coverage.readChars)} von ${n(coverage.totalChars)} Zeichen dieser Quelle eingeflossen.`;
+}
+
 const chatCitationBase = z.object({
   id: z.number().catch(0),
   title: z.string().catch(''),
@@ -675,6 +780,8 @@ const chatCitationBase = z.object({
   snippet: z.string().catch(''),
   source: z.string().catch(''),
   citedText: z.string().optional(),
+  /** Notebook answers: the chunk sentence that backs the claim (`quote` on the wire). */
+  quote: z.string().optional(),
   collectionName: z.string().optional(),
   domain: z.string().optional(),
   relevance: z.number().optional(),
@@ -699,6 +806,8 @@ const chatCitationBase = z.object({
   /** Set on fan-out per-document retrieval, so the UI can group source cards
    *  by the document they answer for. */
   documentSourceId: z.string().optional(),
+  /** Gelesener Anteil der Quelle — siehe `sourceCoverageSchema`. */
+  coverage: sourceCoverageSchema.optional().catch(undefined),
 });
 
 export const chatCitationSchema = chatCitationBase.passthrough();
@@ -708,6 +817,7 @@ export type ChatCitation = z.infer<typeof chatCitationBase>;
 export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
   thread_created: z.object({ threadId: z.string() }).passthrough(),
   stream_started: z.object({ streamId: z.string() }).passthrough(),
+  message_saved: z.object({ messageId: z.string() }).passthrough(),
   // Notebook page: which answer mode this turn runs in. `.catch` for the same
   // reason as `intent` below — the gate DROPS a rejected event, and a reason or
   // mode added later must not cost an older client the whole event.
@@ -899,6 +1009,9 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
       args: flexibleRecord.optional(),
       threadId: z.string().optional(),
       approvalTurnId: z.string().optional(),
+      // Bei `client_tool` (12/2026): die wartende Pause und der zurückgehaltene Aufruf.
+      clientToolTurnId: z.string().optional(),
+      toolCallId: z.string().optional(),
       calls: z
         .array(
           z.object({
@@ -925,6 +1038,10 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
   // Drifted tools of a connected server waiting for a decision in this thread:
   // the client renders a grant card (Ablehnen / Nur dieses Gespräch / Immer).
   mcp_tool_grant: mcpToolGrantSchema.passthrough(),
+  // A connected server asks for input while its call is open; only sent to
+  // clients that declared `mcpElicitation`.
+  mcp_elicitation: mcpElicitationSchema,
+  mcp_elicitation_resolved: mcpElicitationResolvedSchema.passthrough(),
   document_created: documentCreatedEventSchema.passthrough(),
   editor_operations: editorOperationsEventSchema,
   document_indexed: z.object({ documentId: z.string() }).passthrough(),
@@ -965,3 +1082,18 @@ export const chatStreamEventSchemas: Record<string, z.ZodTypeAny> = {
  * Nothing intent-shaped belongs here any more: this file owns the wire enum
  * (`searchIntentSchema` above), and the registry is keyed by it.
  */
+
+/**
+ * Rezept-Attribution einer Antwort: welche Schreibvorgabe(n) sie geformt
+ * haben — dezent unter der Antwort ausgewiesen („Rezept: …"). Chat (`done`)
+ * und Notebook-Seite (`completion`) senden dieselbe Form und speichern sie als
+ * `recipesUsed` an der Assistant-Zeile; `id` trägt eine Nutzerzeile.
+ */
+export const recipeUsedSchema = z.object({
+  mention: z.string(),
+  title: z.string(),
+  source: z.enum(['system', 'user']).optional(),
+  id: z.string().optional(),
+});
+export type RecipeUsed = z.infer<typeof recipeUsedSchema>;
+export const recipesUsedSchema = z.array(recipeUsedSchema);

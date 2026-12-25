@@ -14,11 +14,12 @@ import { type SharepicVorlage } from '@gruenerator/contracts';
 import { useMobileKeyboardOffset } from '@gruenerator/shared/hooks';
 import { mcpBrandColor } from '@gruenerator/shared/utils';
 import { cn, useIsMobile, useMeasuredCornerReservation } from '@gruenerator/ui';
-import { ArrowUp, Mic, Plug, Search, Square, X } from 'lucide-react';
+import { ArrowUp, Mic, Paperclip, Plug, Scan, Search, Square, X } from 'lucide-react';
 import {
   memo,
   startTransition,
   useEffect,
+  useId,
   useRef,
   useState,
   useCallback,
@@ -30,7 +31,7 @@ import { useChatCollaborationContext } from '../../context/ChatCollaborationCont
 import { useMentionablesQuery } from '../../hooks/useMentionablesQuery';
 import { handleAttachmentAddError } from '../../lib/attachmentErrorHandler';
 import { getCaretCoords } from '../../lib/caretPosition';
-import { showsSearchDepth } from '../../lib/composerControls';
+import { COMPOSER_TOOLS, showsSearchDepth } from '../../lib/composerControls';
 import { connectorBrandIcon } from '../../lib/connectorBrand';
 import {
   registerDocumentSlug,
@@ -53,26 +54,32 @@ import {
   withPinnedConnectorToken,
 } from '../../lib/mentionInsertion';
 import { onMentionRequest } from '../../lib/mentionRequest';
+import { flattenMentionSections, type MentionSection } from '../../lib/mentionSections';
 import {
   PASTED_TEXT_ATTACHMENT_NAME,
   shouldCreatePastedTextAttachment,
 } from '../../lib/pastedText';
 import { pillsAfterThreadChange } from '../../lib/pillLifecycle';
 import { useScopedAgentId } from '../../lib/useScopedAgentState';
+import { composerToolbarButtonClass } from '../../lib/utils';
+import { useArtifactLiveStore } from '../../stores/artifactLiveStore';
 import { useAgentStore } from '../../stores/chatStore';
+import { useSharepicLiveStore } from '../../stores/sharepicLiveStore';
 import { useUserProfileStore } from '../../stores/userProfileStore';
+import { sharepicHeading } from '../artifact-panel/panelKind';
 import { ComposerAttachments } from '../assistant-ui/attachment';
 import { SearchDepthToggle } from '../SearchDepthToggle';
 
+import { AnimalModelPicker } from './AnimalModelPicker';
 import { useChatDensity } from './chatDensityContext';
 import { CloudFileBrowser, type CloudSelection, type CloudSourceHint } from './CloudFileBrowser';
 import { ComposerMentionPills } from './ComposerMentionPills';
 import { ComposerQueueList } from './ComposerQueueList';
 import { ComposerToken } from './ComposerToken';
+import { TOOL_ICONS } from './composerToolIcons';
 import { FileMentionPopover } from './FileMentionPopover';
 import { MentionPopover } from './MentionPopover';
-import { ModelPicker } from './ModelPicker';
-import { PlusMenu, type ComposerPreset } from './PlusMenu';
+import { PlusMenu } from './PlusMenu';
 import { VorlagenMentionPopover } from './VorlagenMentionPopover';
 import { WebMentionPopover } from './WebMentionPopover';
 
@@ -82,19 +89,23 @@ interface GrueneratorComposerProps {
   onNavigate?: (path: string) => void;
   firstName?: string | null;
   placeholder?: string;
+  /** What a screen reader calls the input; a Chatbot on a Website is not the Grünerator. */
+  inputLabel?: string;
   disclaimer?: string;
   disclaimerCompact?: string;
   showMentions?: boolean;
   showPlusMenu?: boolean;
+  /**
+   * `upload` swaps the plus menu for a single „Datei anhängen“ button: for a surface where
+   * modes, mentions and recipes have nothing to do (the site creator).
+   */
+  plusMenu?: 'full' | 'upload';
   showToolToggles?: boolean;
   showModelPicker?: boolean;
   /** Forwarded to ModelPicker for surfaces without a ChatSurfaceProvider
    * (e.g. NotebookChatProvider) so auto-mode resolves to the surface's
    * implicit thread mode. */
   insideAgent?: boolean;
-  /** Surface-specific prompt presets, shown as a "Vorlagen" submenu in the
-   * plus menu (e.g. the workplace example prompts). */
-  presets?: ComposerPreset[];
   /** 'card' (default): textarea with toolbar row below. 'pill': slim
    * single-row composer — plus menu, input, model picker and send inline —
    * that grows with the textarea (workplace hero). */
@@ -132,6 +143,28 @@ interface GrueneratorComposerProps {
    * handed here instead of into this thread (notebook start page → new tab).
    */
   onChatSubmit?: (text: string) => void;
+  /**
+   * Visible line under the composer that says what sending does when it is
+   * not the usual reply in place (the notebook start page opens a new tab).
+   * Input and submit button point at it via `aria-describedby`, so the change
+   * of context is announced before it happens (WCAG 3.2.2).
+   */
+  submitHint?: string;
+  /**
+   * Replaces the combined @-list with the surface's own (the notebook offers
+   * only recipes). Picking strips the typed `@…` and hands the item here —
+   * no pill, no text, no store write. Works with `showMentions={false}`.
+   */
+  mentionSource?: {
+    sections: (query: string) => MentionSection[];
+    onSelect: (mentionable: Mentionable) => void;
+  };
+  /**
+   * For pages anyone can open (Chatbot, Grün-O-Mat): the account's agents,
+   * recipes, boards etc. are not loaded for `@`. Not derived from
+   * `showMentions`, because `mentionSource` still needs them.
+   */
+  publicSurface?: boolean;
 }
 
 const ROUND_BTN_BASE =
@@ -178,7 +211,7 @@ function SendButton({
         disabled
         aria-label="Profil wird geladen"
         title="Profil wird geladen…"
-        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white opacity-30`}
+        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white opacity-30`}
       >
         <span className="block h-3 w-3 animate-spin rounded-full border-2 border-white border-t-transparent" />
       </button>
@@ -192,7 +225,7 @@ function SendButton({
         onClick={onSendWithPillMentions}
         aria-label="Nachricht senden"
         title={title}
-        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white hover:bg-primary-600 active:scale-95`}
+        className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white hover:bg-primary-600/90 active:scale-95`}
       >
         <ArrowUp className={isCompact ? 'h-4 w-4' : 'h-5 w-5'} />
       </button>
@@ -206,7 +239,7 @@ function SendButton({
       // send() reads the state. Always, not only with pills: this click never
       // reaches the form's onSubmit, the other place the draft is flushed.
       onClick={onFlushPillMentions}
-      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white enabled:hover:bg-primary-600 enabled:active:scale-95 disabled:opacity-30`}
+      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600/90 enabled:active:scale-95 disabled:opacity-30`}
       aria-label="Nachricht senden"
       title={title}
     >
@@ -217,7 +250,13 @@ function SendButton({
 
 /** A real submit button, unlike `ComposerPrimitive.Send`, whose click calls
  *  `send()` directly — the form's submit handler is where the text is caught. */
-function TextSubmitButton({ kind }: { kind: 'search' | 'send' }) {
+function TextSubmitButton({
+  kind,
+  describedBy,
+}: {
+  kind: 'search' | 'send';
+  describedBy?: string | undefined;
+}) {
   const isCompact = useChatDensity() === 'compact';
   const isEmpty = useAuiState((s) => s.composer.text.trim() === '');
   const iconClass = isCompact ? 'h-4 w-4' : 'h-5 w-5';
@@ -226,7 +265,8 @@ function TextSubmitButton({ kind }: { kind: 'search' | 'send' }) {
       type="submit"
       disabled={isEmpty}
       aria-label={kind === 'search' ? 'Suchen' : 'Nachricht senden'}
-      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white enabled:hover:bg-primary-600 enabled:active:scale-95 disabled:opacity-30`}
+      aria-describedby={describedBy}
+      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white enabled:hover:bg-primary-600/90 enabled:active:scale-95 disabled:opacity-30`}
     >
       {kind === 'search' ? (
         <Search className={iconClass} strokeWidth={2.25} />
@@ -257,7 +297,7 @@ function DisabledSendButton({ title }: { title: string }) {
       disabled
       aria-label="Nachricht senden"
       title={title}
-      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary text-white opacity-30`}
+      className={`${roundBtnSize(isCompact)} ${ROUND_BTN_BASE} bg-primary-600 text-white opacity-30`}
     >
       <ArrowUp className={isCompact ? 'h-4 w-4' : 'h-5 w-5'} />
     </button>
@@ -307,7 +347,7 @@ function ComposerVoiceToggle() {
           'flex items-center justify-center rounded-full transition-colors',
           isCompact ? 'm-1.5 h-7 w-7' : 'm-2 h-8 w-8',
           isActive
-            ? 'bg-primary text-white'
+            ? 'bg-primary-600 text-white'
             : 'text-foreground-muted hover:bg-grey-100 hover:text-foreground dark:hover:bg-grey-800',
           isStarting && 'animate-pulse'
         )}
@@ -325,6 +365,7 @@ function ComposerButtons({
   onFlushPillMentions,
   onSendWithPillMentions,
   textSubmit,
+  submitHintId,
 }: {
   isRunning?: boolean;
   requireProfileHydration?: boolean;
@@ -332,6 +373,7 @@ function ComposerButtons({
   onFlushPillMentions?: () => void;
   onSendWithPillMentions?: () => void;
   textSubmit?: 'search' | 'send' | null;
+  submitHintId?: string | undefined;
 }) {
   const isDictating = useAuiState((s) => s.composer.dictation != null);
   const hasDictation = useAuiState((s) => s.thread.capabilities.dictation);
@@ -339,10 +381,12 @@ function ComposerButtons({
   const canQueue = useAuiState((s) => s.thread.capabilities.queue);
   const peerRunning = useChatCollaborationContext()?.peerRunning === true;
   const threadRoutePending = useAgentStore((s) => s.threadRoutePending);
+  const threadRouteError = useAgentStore((s) => s.threadRouteError);
 
-  // The linked thread is still opening: anything sent now would land in a new
-  // thread instead (#5701).
+  // The linked thread is still opening, or failed to: anything sent now would
+  // land in a new thread instead (#5701).
   if (threadRoutePending) return <DisabledSendButton title="Chat wird geöffnet…" />;
+  if (threadRouteError) return <DisabledSendButton title="Chat konnte nicht geladen werden" />;
   // Dictation now outranks the run: with a queue you may type (or dictate) the
   // next turn while one is still streaming, so a live dictation must keep its
   // stop button instead of being replaced by the run's cancel button.
@@ -376,7 +420,7 @@ function ComposerButtons({
     );
   }
   if (hasDictation && isEmpty && !hasPillMentions) return <DictateButton />;
-  if (textSubmit) return <TextSubmitButton kind={textSubmit} />;
+  if (textSubmit) return <TextSubmitButton kind={textSubmit} describedBy={submitHintId} />;
   return (
     <SendButton
       requireProfileHydration={requireProfileHydration}
@@ -412,27 +456,44 @@ const TYPING_REFRESH_MS = 2000;
 
 const COMPOSER_CORNERS = ['bottom-left', 'bottom-right'] as const;
 
+/** Keeps the artifact placeholder on one line; the panel header shows the full title. */
+const PLACEHOLDER_TITLE_MAX = 28;
+function shortTitle(title: string): string {
+  return title.length > PLACEHOLDER_TITLE_MAX
+    ? `${title.slice(0, PLACEHOLDER_TITLE_MAX - 1).trimEnd()}…`
+    : title;
+}
+
+/** Kurzfassung des KI-Hinweises (Art. 50 Abs. 4 KI-VO), auch für Startflächen neben dem Composer. */
+export const AI_DISCLAIMER_COMPACT = 'KI-Ergebnisse vor der Veröffentlichung prüfen.';
+
 export const GrueneratorComposer = memo(function GrueneratorComposer({
   isRunning,
   toolbarExtra,
   onNavigate,
   firstName,
   placeholder,
+  inputLabel = 'Nachricht an den Grünerator',
   disclaimer = 'KI-generierte Ergebnisse vor der Veröffentlichung prüfen — sie können fehlerhaft, unvollständig oder irreführend sein.',
-  disclaimerCompact = 'KI-Ergebnisse vor der Veröffentlichung prüfen.',
+  disclaimerCompact = AI_DISCLAIMER_COMPACT,
   showMentions = true,
   showPlusMenu = true,
+  plusMenu = 'full',
   showToolToggles = true,
   showModelPicker = true,
   insideAgent = false,
-  presets,
   variant = 'card',
   slots,
   requireProfileHydration = false,
   enablePastedTextAttachments = false,
   onSearchSubmit,
   onChatSubmit,
+  submitHint,
+  mentionSource,
+  publicSurface = false,
 }: GrueneratorComposerProps) {
+  const submitHintBaseId = useId();
+  const submitHintId = submitHint ? submitHintBaseId : undefined;
   const onTextSubmit = onSearchSubmit ?? onChatSubmit;
   const textSubmit = onSearchSubmit ? 'search' : onChatSubmit ? 'send' : null;
   const composerAreaRef = useRef<HTMLDivElement>(null);
@@ -440,14 +501,35 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const isCompact = useChatDensity() === 'compact';
   const canQueue = useAuiState((s) => s.thread.capabilities.queue);
   const isMobile = useIsMobile();
-  const effectivePlaceholder = placeholder ?? (isMobile ? 'Schreibe...' : 'Nachricht schreiben...');
+  const activeArtifactTitle = useSharepicLiveStore((s) =>
+    s.activeVariant
+      ? sharepicHeading(s.activeVariant, s.activeVariant.pages?.length ? 'Karussell' : 'Sharepic')
+          .title
+      : null
+  );
+  const editableArtifactTitle = useArtifactLiveStore((s) => {
+    const a = s.activeArtifact;
+    return a && (a.type === 'document' || a.type === 'html' || a.type === 'svg') ? a.title : null;
+  });
+  const openTitle = activeArtifactTitle ?? editableArtifactTitle;
+  const markedPage = useSharepicLiveStore((s) => s.markedRegion?.page ?? null);
+  const effectivePlaceholder =
+    placeholder ??
+    (openTitle
+      ? `Änderung an „${shortTitle(openTitle)}“ beschreiben …`
+      : isMobile
+        ? 'Schreibe...'
+        : 'Grünerator schreiben…');
   const isMistral = useAgentStore((s) => s.selectedProvider === 'mistral');
   const pinnedConnector = useAgentStore((s) => s.pinnedConnector);
   const setPinnedConnector = useAgentStore((s) => s.setPinnedConnector);
-  // Set while /chat/<slug> is still opening its thread; main is the draft until
-  // then, so typing or sending would start a new thread (#5701). The input's
-  // autoFocus re-runs once `disabled` drops.
-  const threadRoutePending = useAgentStore((s) => s.threadRoutePending);
+  const enabledTools = useAgentStore((s) => s.enabledTools);
+  const toggleTool = useAgentStore((s) => s.toggleTool);
+  // Set while /chat/<slug> is still opening its thread, or after it failed to
+  // load (the retry banner is up); main is the draft or lacks its history, so
+  // typing or sending would start a new thread or continue without it (#5701).
+  // The input's autoFocus re-runs once `disabled` drops.
+  const threadNotOpen = useAgentStore((s) => s.threadRoutePending || s.threadRouteError);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const uploadRef = useRef<HTMLButtonElement>(null);
   const [mention, setMention] = useState<MentionState>(INITIAL_MENTION_STATE);
@@ -489,7 +571,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
 
   // Composer mount drives lazy fetching of mentionable data (custom agents,
   // boards, docs). The query is deduplicated across consumers via React Query.
-  useMentionablesQuery();
+  useMentionablesQuery(!publicSurface);
 
   // AUI's file-input handler validates against the adapter's `accept` list and
   // throws a raw English error before our adapter's add() runs. Subscribe to
@@ -560,6 +642,22 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
     (mentionable: Mentionable) => {
       const textarea = textareaRef.current;
       if (!textarea) return;
+
+      if (mentionSource) {
+        if (mention.mentionStart >= 0) {
+          const currentText = composerRuntime.getState().text;
+          const before = currentText.slice(0, mention.mentionStart);
+          const after = currentText.slice(textarea.selectionStart);
+          composerRuntime.setText(`${before}${after}`);
+          requestAnimationFrame(() => {
+            textarea.setSelectionRange(before.length, before.length);
+            textarea.focus();
+          });
+        }
+        mentionSource.onSelect(mentionable);
+        dismissPopover();
+        return;
+      }
 
       // When user selects the @datei trigger, switch to file browser mode
       if (mentionable.type === 'document' && mentionable.identifier === 'datei-trigger') {
@@ -694,7 +792,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
         textarea.focus();
       });
     },
-    [composerRuntime, mention.mentionStart, dismissPopover]
+    [composerRuntime, mention.mentionStart, dismissPopover, mentionSource]
   );
 
   // Rezept-Starter im leeren Chat wählen über dieselbe Auswahl wie das @-Menü.
@@ -845,9 +943,9 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   const handleInputChange = useCallback(
     (e: React.ChangeEvent<HTMLTextAreaElement>) => {
       announceTyping(e.target.value.length > 0);
-      if (showMentions) handleChange(e);
+      if (showMentions || mentionSource) handleChange(e);
     },
-    [announceTyping, showMentions, handleChange]
+    [announceTyping, showMentions, mentionSource, handleChange]
   );
   const draftEmpty = useAuiState((s) => s.composer.text === '');
   useEffect(() => {
@@ -917,7 +1015,9 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
         return;
       }
 
-      const filtered = getFilteredMentionables(mention.query);
+      const filtered = mentionSource
+        ? flattenMentionSections(mentionSource.sections(mention.query))
+        : getFilteredMentionables(mention.query);
       if (filtered.length === 0) return;
 
       switch (e.key) {
@@ -966,6 +1066,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       sendWithPillMentions,
       removePillMention,
       inputHistory,
+      mentionSource,
     ]
   );
 
@@ -983,18 +1084,11 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
     });
   }, []);
 
-  const handleApplyPreset = useCallback(
-    (text: string) => {
-      composerRuntime.setText(text);
-      requestAnimationFrame(() => {
-        const textarea = textareaRef.current;
-        if (textarea) {
-          textarea.setSelectionRange(text.length, text.length);
-          textarea.focus();
-        }
-      });
-    },
-    [composerRuntime]
+  // Stable, so `PlusMenu`'s memo holds: an inline arrow here was a new prop on
+  // every composer render and re-rendered the whole menu with it.
+  const handleOpenSkillsPage = useCallback(
+    () => onNavigate?.('/marktplatz?art=rezepte'),
+    [onNavigate]
   );
 
   const isPill = variant === 'pill';
@@ -1005,19 +1099,27 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
     </ComposerPrimitive.AddAttachment>
   );
 
-  const plusMenuNode = showPlusMenu ? (
+  const plusMenuNode = !showPlusMenu ? null : plusMenu === 'upload' ? (
+    <button
+      type="button"
+      aria-label="Datei anhängen"
+      title="Datei anhängen"
+      className={composerToolbarButtonClass(isCompact)}
+      onClick={openFilePicker}
+    >
+      <Paperclip className={isCompact ? 'h-4 w-4 stroke-[1.5px]' : 'h-5 w-5 stroke-[1.5px]'} />
+    </button>
+  ) : (
     <PlusMenu
       onInsertMention={handleSelect}
       onOpenFileBrowser={handlePlusMenuOpenFileBrowser}
+      onUploadFromDevice={openFilePicker}
       includeModes={showToolToggles}
       insideAgent={insideAgent}
       firstName={firstName ?? null}
-      {...(presets && presets.length > 0 && { presets, onApplyPreset: handleApplyPreset })}
-      {...(onNavigate
-        ? { onNavigate, onOpenSkillsPage: () => onNavigate('/marktplatz?art=rezepte') }
-        : {})}
+      {...(onNavigate ? { onNavigate, onOpenSkillsPage: handleOpenSkillsPage } : {})}
     />
-  ) : null;
+  );
 
   // Sticky connector chip (web-only for now): a compact INLINE token at the
   // start of the input line (ChatGPT-style), with the connector's real brand
@@ -1032,7 +1134,38 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
     />
   ) : null;
 
-  const modelPickerNode = showModelPicker ? <ModelPicker /> : null;
+  // „Bereich markieren“: the drawn rectangle rides on the next message only.
+  const markedRegionChip =
+    markedPage != null ? (
+      <ComposerToken
+        icon={Scan}
+        label={`Markierung: Folie ${markedPage + 1}`}
+        removeLabel="Markierung entfernen"
+        onRemove={() => useSharepicLiveStore.getState().setMarkedRegion(null)}
+      />
+    ) : null;
+
+  // A switched-off search toggle holds for every message and thread until the
+  // page reloads, and the only other place it shows is inside the plus menu —
+  // so name it here, with the × switching it back on. Switches at their
+  // default stay invisible.
+  const disabledToolChips = showToolToggles
+    ? COMPOSER_TOOLS.flatMap((tool) =>
+        tool.kind === 'toggle' && enabledTools[tool.key] === false
+          ? [
+              <ComposerToken
+                key={tool.key}
+                icon={TOOL_ICONS[tool.icon]}
+                label={`Ohne ${tool.label}`}
+                removeLabel={`${tool.label} wieder einschalten`}
+                onRemove={() => toggleTool(tool.key)}
+              />,
+            ]
+          : []
+      )
+    : null;
+
+  const modelPickerNode = <>{showModelPicker ? <AnimalModelPicker /> : null}</>;
 
   const composerInput = (
     <ComposerPrimitive.Input
@@ -1040,8 +1173,12 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       autoFocus={typeof window !== 'undefined' && !window.matchMedia('(pointer: coarse)').matches}
       placeholder={effectivePlaceholder}
       // Stable name: the placeholder disappears on input and differs on mobile.
-      aria-label="Nachricht an den Grünerator"
-      disabled={threadRoutePending}
+      aria-label={inputLabel}
+      aria-describedby={submitHintId}
+      disabled={threadNotOpen}
+      // Phones have no Shift+Enter: there Enter breaks the line and the send
+      // button sends. Desktop keeps Enter = send, Shift+Enter = new line.
+      unstable_insertNewlineOnTouchEnter
       minRows={1}
       // Capped by the visible viewport, not a row count: a fixed 8 rows hid most
       // of a pasted long prompt behind a scrollbar even on a tall screen. The
@@ -1051,10 +1188,10 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
       // the viewport.
       className={
         isPill
-          ? 'max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] min-h-0 w-full min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-3 text-foreground outline-none placeholder:text-foreground-muted/60'
+          ? 'max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] min-h-0 w-full min-w-0 flex-1 resize-none overflow-y-auto bg-transparent px-1.5 py-3 text-foreground max-sm:order-first max-sm:basis-full max-sm:px-2.5 max-sm:pb-1 text-base outline-none placeholder:text-foreground-muted'
           : isCompact
-            ? 'max-h-[min(calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.3),40cqh)] min-h-0 w-full flex-grow resize-none overflow-y-auto bg-transparent px-3 pt-2 pb-1.5 text-[13px] text-foreground outline-none placeholder:text-foreground-muted/60'
-            : 'max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] min-h-0 w-full flex-grow resize-none overflow-y-auto bg-transparent px-5 pt-3.5 pb-2.5 text-foreground outline-none placeholder:text-foreground-muted/60'
+            ? 'max-h-[min(calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.3),40cqh)] min-h-0 w-full flex-grow resize-none overflow-y-auto bg-transparent px-3 pt-2 pb-1.5 text-[13px] text-foreground outline-none placeholder:text-foreground-muted'
+            : 'max-h-[calc((100dvh_-_var(--mobile-keyboard-offset,0px))_*_0.4)] min-h-0 w-full flex-grow resize-none overflow-y-auto bg-transparent px-5 pt-3.5 pb-2.5 text-base text-foreground outline-none placeholder:text-foreground-muted'
       }
       onChange={handleInputChange}
       // Not gated on showMentions: the pill handling (Enter/Backspace) must
@@ -1068,7 +1205,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
   return (
     <div
       ref={composerAreaRef}
-      className="px-4 pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-[max(1rem,env(safe-area-inset-bottom))] lg:px-8"
+      className="px-[var(--thread-inline,1rem)] pb-[max(0.25rem,env(safe-area-inset-bottom))] sm:px-[var(--thread-inline,1.5rem)] sm:pb-[max(1rem,env(safe-area-inset-bottom))] lg:px-[var(--thread-inline,2rem)]"
     >
       <ComposerPrimitive.Root
         // Runs before the Root's internal submit handler (composeEventHandlers),
@@ -1077,7 +1214,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
         // uploading), the pills must not be dumped into the text either.
         onSubmit={(e) => {
           // preventDefault skips the Root's own send (composeEventHandlers).
-          if (threadRoutePending) {
+          if (threadNotOpen) {
             e.preventDefault();
             return;
           }
@@ -1175,7 +1312,19 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
 
         {slots?.aboveInput}
 
+        {mentionSource ? (
+          <MentionPopover
+            sections={mentionSource.sections(mention.query)}
+            query={mention.query}
+            visible={mention.visible}
+            onSelect={handleSelect}
+            onDismiss={dismissPopover}
+            selectedIndex={mention.selectedIndex}
+            anchorRect={mention.anchorRect}
+          />
+        ) : null}
         {showMentions &&
+          !mentionSource &&
           (mention.mode === 'datei' ? (
             <FileMentionPopover
               visible={mention.visible}
@@ -1223,7 +1372,17 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
             {hiddenUploadButton}
             {plusMenuNode}
             {slots?.leading}
-            {pinnedConnectorChip}
+            {/* Mobil eine eigene Zeile über der Eingabe, aus demselben Grund
+                wie die Pills darunter; ab `sm` löst sich der Wrapper auf. */}
+            {(pinnedConnectorChip ||
+              markedRegionChip ||
+              (disabledToolChips && disabledToolChips.length > 0)) && (
+              <div className="flex flex-wrap items-center gap-1 max-sm:order-first max-sm:basis-full max-sm:px-1 max-sm:pt-1.5 sm:contents">
+                {pinnedConnectorChip}
+                {markedRegionChip}
+                {disabledToolChips}
+              </div>
+            )}
             {/* Bis `sm` nehmen die Pills per order/basis eine eigene Zeile über
                 der Eingabezeile ein (wie in der Card-Variante) — inline ließen
                 die shrink-0-Pills der Textarea nur wenige Zeichen Breite. */}
@@ -1232,7 +1391,13 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
               onRemove={removePillMention}
               className="ml-0.5 max-sm:order-first max-sm:basis-full max-sm:px-1 max-sm:pt-1.5 sm:flex-nowrap sm:overflow-hidden"
             />
+            {/* Bis `sm` steht die Eingabe allein in der ersten Zeile (per
+                order/basis an der Textarea) und die Regler darunter — in
+                einer Zeile mit Einstellungen, Antwortmodus und Senden blieb
+                der Textarea auf dem Handy kaum ein Wort Breite. Der Spacer
+                schiebt die Regler rechts der Einstellungen ans Ende. */}
             {composerInput}
+            <span aria-hidden className="flex-1 sm:hidden" />
             {showToolToggles && <SearchDepthToggleSlot />}
             {toolbarExtra}
             {modelPickerNode}
@@ -1244,6 +1409,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
               onFlushPillMentions={flushPillMentions}
               onSendWithPillMentions={sendWithPillMentions}
               textSubmit={textSubmit}
+              submitHintId={submitHintId}
             />
           </div>
         ) : (
@@ -1261,10 +1427,12 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
                 {plusMenuNode}
                 {slots?.leading}
                 {pinnedConnectorChip}
+                {markedRegionChip}
+                {disabledToolChips}
                 {showToolToggles && <SearchDepthToggleSlot />}
                 {toolbarExtra}
               </div>
-              <div className="flex items-center gap-0.5">
+              <div className="flex min-w-0 items-center gap-0.5 [&>*:not(.tierwahl-trigger)]:shrink-0">
                 {modelPickerNode}
                 <ComposerVoiceToggle />
                 {slots?.sendAdornment}
@@ -1275,6 +1443,7 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
                   onFlushPillMentions={flushPillMentions}
                   onSendWithPillMentions={sendWithPillMentions}
                   textSubmit={textSubmit}
+                  submitHintId={submitHintId}
                 />
               </div>
             </div>
@@ -1287,6 +1456,17 @@ export const GrueneratorComposer = memo(function GrueneratorComposer({
           jedem Eingabefeld stehen, auch auf dem Telefon. Bis `sm` steht die
           Kurzfassung, damit der Hinweis über der Tastatur nicht drei Zeilen
           frisst; darüber die volle. */}
+      {submitHint && (
+        <p
+          id={submitHintId}
+          className={cn(
+            'mt-1 text-center text-foreground-muted',
+            isCompact ? 'text-[11px]' : 'text-xs'
+          )}
+        >
+          {submitHint}
+        </p>
+      )}
       <p
         className={cn(
           'mt-1 text-center text-foreground-muted',

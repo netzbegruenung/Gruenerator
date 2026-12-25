@@ -17,8 +17,6 @@ export type {
   PageExtractionResult,
   PDFInfo,
   EmbeddingGenerationResult,
-  MistralOCRResponse,
-  MistralFileUploadResult,
   ProcessingMetadata,
 } from './types.js';
 

@@ -1,6 +1,14 @@
-import { View, StyleSheet, useColorScheme, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@react-native-vector-icons/ionicons';
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  useColorScheme,
+  useWindowDimensions,
+  View,
+} from 'react-native';
 
-import { lightTheme, darkTheme, spacing } from '../../theme';
+import { BODY_FONT, colors, darkTheme, lightTheme, spacing } from '../../theme';
 import { SkeletonBar, SkeletonCircle, SkeletonGroup, SkeletonLines } from '../common/Skeleton';
 
 import type { EmbeddedSurfaceShape } from '../../services/webview/hostChrome';
@@ -73,9 +81,70 @@ function CanvasBody() {
   );
 }
 
-export function WebViewSkeleton({ shape }: { shape: EmbeddedSurfaceShape }) {
-  const colorScheme = useColorScheme();
-  const theme = colorScheme === 'dark' ? darkTheme : lightTheme;
+/** The web page's own ground (`--background-color`), which is darker than the app's. */
+export function pageBackground(isDark: boolean): string {
+  return isDark ? '#1a1a1a' : colors.white;
+}
+
+/**
+ * The page's floating header (`FloatingEditorHeader`, phone sizes from `EditorChrome.css`) while
+ * the page loads: title and way out are there from the first frame, and the page's own header
+ * takes over in the same place.
+ */
+function PageHeader({ title, onBack }: { title: string; onBack: () => void }) {
+  const isDark = useColorScheme() === 'dark';
+  const ink = isDark ? darkTheme.text : lightTheme.text;
+  const pill = [
+    styles.pill,
+    isDark
+      ? { backgroundColor: '#242424', borderColor: 'rgba(255, 255, 255, 0.1)' }
+      : { backgroundColor: colors.white, borderColor: 'rgba(0, 0, 0, 0.08)' },
+  ];
+  return (
+    <View style={styles.pageHeader}>
+      <View style={[pill, styles.titlePill]}>
+        <Pressable
+          onPress={onBack}
+          accessibilityRole="button"
+          accessibilityLabel="Zurück"
+          style={styles.pillButton}
+        >
+          <Ionicons name="arrow-back" size={20} color={ink} />
+        </Pressable>
+        <Text style={[styles.pageTitle, { color: ink }]} numberOfLines={1}>
+          {title}
+        </Text>
+      </View>
+      <View style={pill}>
+        <SkeletonGroup style={styles.pillButton}>
+          <SkeletonCircle size={32} />
+        </SkeletonGroup>
+      </View>
+    </View>
+  );
+}
+
+export function WebViewSkeleton({
+  shape,
+  pageHeader,
+}: {
+  shape: EmbeddedSurfaceShape;
+  /** Set where the page draws its own header, which this then stands in for. */
+  pageHeader?: { title: string; onBack: () => void } | undefined;
+}) {
+  const isDark = useColorScheme() === 'dark';
+  const theme = isDark ? darkTheme : lightTheme;
+
+  if (pageHeader) {
+    return (
+      <View style={[styles.container, { backgroundColor: pageBackground(isDark) }]}>
+        <PageHeader {...pageHeader} />
+        <SkeletonGroup style={styles.container}>
+          {shape === 'board' ? <BoardBody /> : <OfficeBody />}
+        </SkeletonGroup>
+      </View>
+    );
+  }
 
   return (
     <View style={[styles.container, { backgroundColor: theme.background }]} pointerEvents="none">
@@ -88,6 +157,29 @@ export function WebViewSkeleton({ shape }: { shape: EmbeddedSurfaceShape }) {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
+  pageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    gap: 8,
+    padding: 12,
+  },
+  pill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    height: 48,
+    paddingHorizontal: 6,
+    borderRadius: 24,
+    borderWidth: 1,
+  },
+  titlePill: { flexShrink: 1, paddingRight: 20 },
+  pillButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  pageTitle: {
+    flexShrink: 1,
+    paddingLeft: 14,
+    fontFamily: BODY_FONT,
+    fontSize: 16,
+    fontWeight: '700',
+  },
   columns: {
     flex: 1,
     flexDirection: 'row',

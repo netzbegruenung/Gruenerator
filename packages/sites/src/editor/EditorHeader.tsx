@@ -1,50 +1,119 @@
-import { Button } from '@gruenerator/ui';
+import { cn } from '@gruenerator/shared/utils';
+import { useAnnouncement } from '@gruenerator/ui';
 import { type ReactNode, type Ref } from 'react';
-import { FiEye, FiFileText, FiSettings } from 'react-icons/fi';
+import { FiArrowLeft, FiEye } from 'react-icons/fi';
 
-import { BackButton } from '../components/common/BackButton';
-import { SaveStatusChip } from '../components/common/SaveStatusChip';
+import { useDraftHistory } from '../draft/SiteDraftContext';
 import { type SaveStatus } from '../draft/useSiteDraftSession';
-import { useEditorStore } from '../stores/editorStore';
+
+import {
+  type CanvasDevice,
+  DeviceSwitch,
+  EditorTopBar,
+  HistoryButtons,
+  SaveLabel,
+  TopBarDivider,
+  TopBarIconButton,
+} from './EditorTopBar';
+import { GLASS_BAR } from './floating/glass';
+import { useUndoShortcuts } from './useUndoShortcuts';
+
+export { CANVAS_DEVICE_WIDTH, type CanvasDevice } from './EditorTopBar';
+
+const SAVE_LABELS: Record<SaveStatus, string> = {
+  saved: 'Gespeichert',
+  saving: 'Wird gespeichert …',
+  offline: 'Offline – Änderungen bleiben auf diesem Gerät',
+};
 
 interface EditorHeaderProps {
   save: SaveStatus;
+  /** The site name with its menu. */
+  menu: ReactNode;
+  /** The publish action. */
+  publish: ReactNode;
+  device: CanvasDevice;
+  onDeviceChange: (device: CanvasDevice) => void;
   onPreview: () => void;
   onBack?: () => void;
   previewButtonRef?: Ref<HTMLButtonElement>;
+  /** Who else is here and how to invite them; sits before undo. On a phone the site menu has it. */
   children?: ReactNode;
+  /** Undo and redo; a viewer has nothing to undo. */
+  editable?: boolean;
+  /** The blog workspace shows no page: no device switch, no undo of the page. */
+  workspace?: 'site' | 'blog';
+  /**
+   * The page runs under the bar (it gets the room at its top, see `DraftPreview`); scrolled down,
+   * `compact` shrinks the bar and turns it to glass, as the tab bar below does. A bar in the flow
+   * that resized would resize the preview and move its scroll position, which flips it back.
+   */
+  overlay?: boolean;
+  compact?: boolean;
 }
 
+/** The Website editor's bar (`EditorTopBar`), bound to the site draft and its history. */
 export function EditorHeader({
   save,
+  menu,
+  publish,
+  device,
+  onDeviceChange,
   onPreview,
   onBack,
   previewButtonRef,
   children,
+  editable = true,
+  workspace = 'site',
+  overlay = false,
+  compact = false,
 }: EditorHeaderProps) {
-  const openDialog = useEditorStore((s) => s.openDialog);
+  const history = useDraftHistory();
+  const onPage = workspace === 'site';
+  useUndoShortcuts(typeof window === 'undefined' || !onPage ? null : window);
+  useAnnouncement(SAVE_LABELS[save], 'polite');
+
   return (
-    <header className="flex flex-row items-center gap-sm py-sm px-md max-sm:gap-xs max-sm:px-sm bg-background-pure border-b border-grey-200 dark:border-grey-700 min-h-14">
-      {onBack && <BackButton onBack={onBack} />}
-      <h1 className="sr-only">Website bearbeiten</h1>
-      <div className="flex items-center gap-xs max-sm:gap-0">
-        <Button variant="ghost" onClick={() => openDialog('settings')} title="Einstellungen">
-          <FiSettings aria-hidden="true" />
-          <span className="hidden md:inline">Einstellungen</span>
-        </Button>
-        <Button variant="ghost" onClick={() => openDialog('legal')} title="Impressum">
-          <FiFileText aria-hidden="true" />
-          <span className="hidden md:inline">Impressum</span>
-        </Button>
-      </div>
-      <div className="flex items-center gap-xs shrink-0 ml-auto">
-        <SaveStatusChip status={save} />
-        <Button ref={previewButtonRef} onClick={onPreview} title="Vorschau">
-          <FiEye />
-          <span className="hidden md:inline">Vorschau</span>
-        </Button>
-        {children}
-      </div>
-    </header>
+    <EditorTopBar
+      title="Website bearbeiten"
+      compact={compact}
+      className={overlay ? cn('absolute inset-x-0 top-0 z-[100]', compact && GLASS_BAR) : undefined}
+      start={
+        <>
+          {onBack && (
+            <>
+              <TopBarIconButton label="Zurück" onClick={onBack}>
+                <FiArrowLeft />
+              </TopBarIconButton>
+              {/* On a phone the room goes to the site name. */}
+              <TopBarDivider className="max-canvas-mobile:hidden" />
+            </>
+          )}
+          <div className="flex min-w-0 items-center">{menu}</div>
+          <SaveLabel quiet={save === 'saved'}>{SAVE_LABELS[save]}</SaveLabel>
+        </>
+      }
+      center={onPage ? <DeviceSwitch value={device} onChange={onDeviceChange} /> : null}
+      end={
+        <>
+          {children && <div className="flex items-center gap-xxs max-md:hidden">{children}</div>}
+          {editable && onPage && (
+            <>
+              <HistoryButtons
+                canUndo={history.canUndo}
+                canRedo={history.canRedo}
+                onUndo={history.undo}
+                onRedo={history.redo}
+              />
+              <TopBarDivider className="max-md:hidden" />
+            </>
+          )}
+          <TopBarIconButton ref={previewButtonRef} label="Vorschau" onClick={onPreview}>
+            <FiEye />
+          </TopBarIconButton>
+          {publish}
+        </>
+      }
+    />
   );
 }

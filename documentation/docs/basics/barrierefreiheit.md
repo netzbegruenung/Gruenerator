@@ -1,110 +1,83 @@
 ---
+sidebar_custom_props:
+  group: Hintergrund
+sidebar_label: Barrierefreiheit
 laender: [de, at]
 sidebar_position: 6
 title: Barrierefreiheit
-description: 'Wie barrierefrei der Grünerator heute ist, einschließlich der Stellen, an denen er es noch nicht ist. Stand: 26. Oktober 2026.'
+description: 'Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst. Stand: 21. Dezember 2026.'
 ---
 
 # Barrierefreiheit
 
-Diese Seite sagt, wie barrierefrei der Grünerator heute ist — einschließlich der Stellen, an denen er es **noch nicht** ist. Eine geschönte Liste hilft niemandem: Wer auf eine Barriere stößt, die hier nicht steht, verliert Zeit mit der Frage, ob es an ihm liegt.
+Was im Grünerator mit Tastatur, Screenreader, Vergrößerung und auf dem Handy funktioniert, wo du auf Barrieren stößt und wie du sie umgehst.
 
-**Stand: 26. Oktober 2026.**
+**Stand: 21. Dezember 2026.**
 
-## Was wir anstreben
+## Kurz gesagt
 
-Zielstandard ist **WCAG 2.2, Konformitätsstufe AA**, im Rahmen der europäischen Norm **EN 301 549**. Diese Norm haben wir gewählt, weil sie als einzige auch die Mobil-App abdeckt — WCAG allein gilt für Webseiten.
+Der Grünerator ist **teilweise barrierefrei**. Unser Ziel ist **WCAG 2.2, Stufe AA** nach der europäischen Norm **EN 301 549**.
 
-## Der aktuelle Stand: teilweise konform
-
-Behoben und nachgemessen sind unter anderem:
-
-- **Die eingeklappte Hauptnavigation.** Sie war mit Screenreader unbenutzbar — die Beschriftungen der Knöpfe waren nicht nur unsichtbar, sondern vollständig aus der Vorlesereihenfolge entfernt. Das war mit Abstand die schwerste Barriere.
-- **Die Tastaturfalle im Untertitel-Werkzeug.** Die Tabulatortaste kam aus der Segmentliste nicht mehr heraus. Jetzt wechseln die Pfeiltasten das Segment, und Tab bleibt Tab.
-- **Aufgabenkarten auf Boards** haben einen echten Ziehgriff, der per Tastatur bedienbar ist. Ziehen mit der Maus funktioniert weiter auf der ganzen Karte.
-- **Weißer Text auf den Markenfarben** erreichte den geforderten Kontrast nicht. Das betraf den Marken-Button und alle Abzeichen in Eukalyptus-Grün.
-- **Graue Textstufen** erreichen jetzt in hellem wie dunklem Modus die geforderten 4,5:1.
-- **Die Initialen im Avatar** (sichtbar, solange kein Bild hinterlegt ist) standen weiß auf einem Grün mit 3,73:1. Sie erreichen jetzt 7,24:1.
-- **Rund 300 Bedienelemente der Mobil-App** hatten keinen vorlesbaren Namen — mit Screenreader hörte man nur „Schaltfläche", ohne zu erfahren, welche. Alle haben jetzt einen.
-- **Der Sharepic- und Canvas-Editor** ist ohne Maus bedienbar, siehe den eigenen Abschnitt weiter unten.
-
-## Was noch nicht erfüllt ist
-
-- **Statusmeldungen werden kaum angesagt.** Wenn eine Chat-Antwort beginnt oder endet, ein Werkzeug arbeitet, ein Upload fertig wird oder ein Formular einen Fehler meldet, erfährt ein Screenreader das in den meisten Fällen nicht. Das ist derzeit die größte offene Lücke.
-- **Videos haben keine Untertitelspur.** Der Grünerator kann Untertitel erzeugen, verlangt sie aber bei eingebetteten Videos nicht.
-- **Einzelne Farbpaare liegen weiter unter dem geforderten Wert** — bekannt sind ein Blau-auf-Blau-Paar im Bereich _Projekte_, das weiße Herz-Symbol auf grünem Grund bei gemerkten Vorlagen und Stellen im dunklen Modus, an denen das Primärgrün noch zu wenig Kontrast bietet.
-- **Die Seitenstruktur ist uneinheitlich.** Nicht jede Seite kennzeichnet ihren Hauptbereich und ihre Navigationsleisten so, dass ein Screenreader direkt dorthin springen kann.
-- **Die Mobil-App ist nicht auf einem Gerät geprüft.** Die Namen der Bedienelemente sind gesetzt, aber Kontrast, Reihenfolge beim Durchtippen und die tatsächlichen Ansagen von VoiceOver und TalkBack sind ungeprüft.
-- **Der Sharepic- und Canvas-Editor zeigt seine Fläche nur als Bild.** Die Fläche ist gezeichnet; ein Screenreader bekommt den Inhalt über die Ebenen-Liste und die Kurzbeschreibung der Seite, nicht aus den Pixeln. Wie ein Motiv aussieht, Farben und Anordnung eingeschlossen, sagen sie nicht.
-- **Alternativtexte gibt es im Editor für das fertige Bild, nicht je Seite.** Bei mehrseitigen Entwürfen gilt ein Text für das Ganze.
-- **Nicht gemessen wurden bisher:** die veröffentlichten Kandidat:innen-Seiten, die Desktop-App und diese Dokumentationsseite selbst.
+- **Tastatur:** Fast alles geht ohne Maus. Was du sonst ziehen müsstest (Karten, Folien, Seiten, Elemente in Editoren), geht auch über Knöpfe, Menüs oder Zahlenfelder. Ausnahme: Freihand-Zeichnen.
+- **Screenreader:** Bedienelemente haben vorlesbare Namen, Meldungen wie „gespeichert“ oder „fertig“ werden angesagt. Einen vollständigen Durchgang mit NVDA, JAWS oder VoiceOver haben wir **noch nicht** gemacht.
+- **Sehen und Vergrößern:** Hell und dunkel erreichen die geforderten Kontraste. Bei 200 % Zoom und auf 320 Pixel schmalen Bildschirmen musst du nicht seitlich scrollen. Diagramme und Karten zeigen ihre Werte auf Knopfdruck auch als Tabelle.
+- **Mobil-App:** Im iOS-Simulator geprüft, noch nicht auf einem echten Gerät.
 
 ## Einstellungen, die du selbst setzen kannst
 
-Unter **Einstellungen → Allgemein**, im Abschnitt _Bedienungshilfen_:
+Unter **Einstellungen → Allgemein → Bedienungshilfen**:
 
-| Einstellung                          | Wirkung                                     |
-| ------------------------------------ | ------------------------------------------- |
-| Animationen reduzieren               | Bewegung und Übergänge werden abgeschaltet. |
-| Transparenz und Unschärfe reduzieren | Durchscheinende Flächen werden deckend.     |
+| Einstellung                          | Wirkung                                                                |
+| ------------------------------------ | ---------------------------------------------------------------------- |
+| Animationen reduzieren               | Bewegung und Übergänge werden abgeschaltet.                            |
+| Transparenz und Unschärfe reduzieren | Durchscheinende Flächen werden deckend.                                |
+| Seitenelemente im Editor             | Zeigt im Sharepic-Editor alle Elemente einer Seite in Lesereihenfolge. |
 
-Hellen und dunklen Modus stellst du unter **Einstellungen → Allgemein** ein; der Grünerator folgt sonst der Einstellung deines Systems.
+Hell oder dunkel stellst du ebenfalls dort ein; sonst folgt der Grünerator deinem System.
 
-## Tastaturbedienung
+## Tastatur
 
-Der Grünerator ist weitgehend mit der Tastatur bedienbar, aber nicht überall: Die Fläche des Sharepic- und Canvas-Editors ist ein gezeichnetes Bild, und freies Positionieren mit der Maus hat dort nur Ersatzwege (siehe unten). Mit **Tab** wanderst du vorwärts durch die Bedienelemente, mit **Umschalt+Tab** zurück, **Enter** und **Leertaste** lösen aus, **Escape** schließt Dialoge.
+**Tab** und **Umschalt+Tab** wandern durch die Bedienelemente, **Enter** und **Leertaste** lösen aus, **Escape** schließt Dialoge und Einblendungen. In Listen (Segmente, Ebenen, Folien) wechseln die **Pfeiltasten** innerhalb der Liste, **Tab** führt hinaus.
 
-In Listen mit vielen gleichartigen Einträgen — etwa den Segmenten im Untertitel-Werkzeug — wechseln die **Pfeiltasten** innerhalb der Liste; Tab führt aus der Liste heraus.
+Für die Werkzeuge mit Zeichenfläche gilt zusätzlich:
 
-## Sharepic- und Canvas-Editor
+- **Sharepic- und Canvas-Editor:** Der Sprunglink **„Zu den Ebenen“** öffnet eine Liste aller Elemente. **Enter** oder **F2** bearbeitet Text oder tauscht ein Bild, **Alt+Pfeiltaste** verschiebt (mit **Umschalt** zehnmal so weit), **Escape** beendet die Bearbeitung. Drehen, Größe und Zuschnitt gehen über Zahlenfelder und Knöpfe.
+- **Whiteboards:** Neben der Fläche steht eine Liste aller Elemente, dort setzt du Position, Größe und Verbindungen per Feld. Auf der Fläche verschieben die **Pfeiltasten** das gewählte Element, **Enter** bearbeitet seinen Text, **Entf** löscht es.
+- **Tabellen:** Ein Screenreader sagt Zelle und Inhalt an („B3, 42“). **F6** führt aus dem Raster hinaus.
+- **Boards:** Karten verschiebst du über den Ziehgriff oder die Menüpunkte „Nach oben“ und „Nach unten“.
+- **Chatbots auf Websites (Sites):** Der Knopf öffnet den Chat und setzt den Fokus ins Fragefeld. **Escape** schließt ihn und führt zurück zum Knopf. Ein Screenreader sagt an, dass eine Antwort geschrieben wird, und liest die fertige Antwort vor. Unter einer Antwort erklärt **„Einfacher erklären“** dasselbe noch einmal in einfacher Sprache.
 
-Der Editor zeichnet seine Fläche auf eine Leinwand. Damit er trotzdem ohne Maus und mit Screenreader nutzbar ist, gibt es zu allem Sichtbaren einen Zwilling im Bedienbaum.
+## Bekannte Barrieren und Auswege
 
-**Was per Tastatur geht:**
+- **Zeichenflächen** (Sharepics, Whiteboards) bekommt ein Screenreader nur als Kurzfassung, nicht ihr Aussehen. Den Inhalt erreichst du über die Element-Listen oben.
+- **Freihand-Zeichnen** geht nur mit Maus, Finger oder Stift. Notizen, Formen, Text und Verbinder legst du ohne Zeichnen an.
+- Bei [Videos aus Auto-Untertitel](../guides/bilder-videos/video-untertiteln.mdx) kannst du in der Vorschau und auf der geteilten Seite eine Untertitelspur einschalten, wenn ein Transkript vorliegt. Die exportierte Videodatei zeigt die Untertitel fest im Bild. Für ein eigenes Video in der Mediathek wählst du im Kartenmenü **Untertiteln**.
+- **Der Gruenerator Video Editor** kommt von einem externen Anbieter und ist nicht geprüft. Barrierefrei bedienbar ist **Simple Reel** (`/studio/video`).
+- **Widgets fremder Konnektoren** im Chat können wir nicht prüfen.
+- **Mobil-App:** Bei der größten Systemschrift brechen einzelne lange Wörter noch mitten im Wort um. Wie VoiceOver und TalkBack auf echten Geräten vorlesen, ist noch nicht geprüft.
+- **Seiten außerhalb unserer automatischen Prüfung** können einzelne Farbpaare mit zu wenig Kontrast haben.
 
-- **Sprunglink „Zu den Ebenen":** Er ist per Tab erreichbar (nach der Chatliste und dem Feedback-Knopf) und öffnet die Ebenen-Liste.
-- **Ebenen-Liste:** Sie führt alle Elemente der Seite, vorn zuerst. Pfeiltasten, Pos1 und Ende wählen, Leertaste schaltet die Auswahl um, Umschalt erweitert sie. **Enter** oder **F2** bearbeitet den Text beziehungsweise tauscht das Bild eines Rahmens.
-- **Textbearbeitung:** Der Texteditor trägt einen Namen, **Escape** schließt ihn, und der Fokus kehrt an die Stelle zurück, an der die Bearbeitung begann.
-- **Balken (zum Beispiel im Dreizeiler):** **Enter** oder **F2** auf dem Eintrag öffnet die erste Zeile („Zeile 1 bearbeiten"), **Tab** springt zur nächsten Zeile, **Umschalt+Tab** zur vorigen; hinter der letzten Zeile geht der Fokus an den Eintrag zurück. Störer und Badges öffnen ihren Text genauso.
-- **Verschieben:** **Alt+Pfeiltaste** schiebt das ausgewählte Element um 1 Einheit, mit zusätzlich Umschalt um 10. Zahlenfelder für Position und Größe sowie Knöpfe zum Drehen und Spiegeln in der Kontextleiste ersetzen das freie Ziehen mit der Maus.
-- **Foto zuschneiden:** Ausschnitt mit den Pfeiltasten verschieben und zoomen, Enter beendet.
-- **Löschen, Rückgängig, Kopieren, Duplizieren, Alles auswählen** laufen über die üblichen Tastenkürzel und über die Leiste. Ist eine Aktion ohne sichtbare Rückmeldung geschehen, sagt eine Statusmeldung sie an („Gelöscht: …", „Rückgängig gemacht").
-- **Alternativtext** für das fertige Bild lässt sich im Bereich Herunterladen und Teilen und im Teilen-Menü der Kopfleiste eintragen und kopieren. In den Beitragstext beim Teilen geht er nur, wenn „Bildbeschreibung im Beitragstext mitschicken“ angehakt ist.
-- **Mobil (unter 900 px)** hat dieselben Wege: die Bereichsleiste ist eine benannte Navigation („Editor-Bereiche“), die Auswahl-Leiste und die Leiste am Objekt sind benannte Werkzeugleisten.
+## Exporte
 
-**Bekannte Grenzen:**
+- **Am zugänglichsten:** PDFs aus Chat, Dokumenten, Briefen und Explainables. Sie sind getaggt, mit Struktur, Sprache und Titel, und bestehen die automatische Prüfung nach PDF/UA-1. Brauchst du ein zugängliches PDF, nimm diesen Weg.
+- **PDFs aus dem Sharepic-Editor** sind ebenfalls getaggt und in Lesereihenfolge. Fotos lesen sich nur vor, wenn du ihnen im Editor eine **Bildbeschreibung** gibst, sonst gelten sie als Schmuck.
+- **PowerPoint und Word** tragen Folientitel und Bildbeschreibungen. Linien- und Balkendiagramme in PowerPoint aus dem Sharepic-Editor unterscheiden ihre Reihen nur über die Farbe.
+- **Eingeschränkt:** PDFs aus dem PDF-Editor sind nur getaggt, wenn du lediglich ein Formular ausgefüllt hast. Ältere Whiteboards kommen als Bild ohne Text ins PDF.
 
-- Die gezeichnete Fläche beschreibt sich nur mit einer Kurzfassung („Seite 1: Text: …, Balken: …, Hintergrund"), nicht mit ihrem Aussehen.
-- Freies Ziehen, Drehen und Skalieren mit der Maus hat Ersatzwege (Alt+Pfeiltasten, Zahlenfelder, Dreh- und Spiegelknöpfe), aber keine gleichwertig flüssige Tastaturgeste.
-- Feste Elemente einer Vorlage (zum Beispiel der Balken im Dreizeiler) lassen sich nicht löschen; Entf sagt dann an, dass sie zur Vorlage gehören.
-- Alternativtext je Seite gibt es noch nicht.
-- Ein Durchlauf mit Screenreadern (NVDA, VoiceOver, TalkBack) steht aus; geprüft sind Bedienbaum, Tastaturwege und axe-Regeln.
-
-## Screenreader
-
-Wir haben die Oberfläche gegen ihren berechneten Accessibility-Tree geprüft, aber **noch keinen vollständigen Durchlauf mit NVDA, JAWS oder VoiceOver gemacht**. Automatische Prüfwerkzeuge finden erfahrungsgemäß nur 30 bis 40 Prozent der Barrieren; alles, was von Formulierung, Reihenfolge und Verständlichkeit abhängt, sehen sie nicht. Wir sagen deshalb ausdrücklich nicht zu, dass der Grünerator mit Screenreader gut bedienbar ist.
+Den **Alternativtext zum Posten** eines Sharepics kannst du im Editor über **Teilen → Beschreibung** pro Seite eintragen. Unter **Tools → Alt-Texte** kannst du Beschreibungen vorschlagen lassen und kopieren. In der Seitenleiste im Chat gibt es dafür **Alt-Text vorschlagen**.
 
 ## Eine Barriere melden
 
-Wenn dir etwas begegnet, das dich blockiert — auch wenn es hier schon steht:
+Wenn dich etwas blockiert, auch wenn es hier schon steht:
 
 📧 **[info@moritz-waechter.de](mailto:info@moritz-waechter.de)**
 
-Hilfreich ist: welche Seite, was du tun wolltest, und womit du arbeitest (Browser, Screenreader, Vergrößerung). Wir antworten innerhalb von **zwei Wochen**. Wenn eine Barriere nicht schnell zu beheben ist, sagen wir, wie wir sie umgehen können, solange sie besteht.
+Hilfreich ist: welche Seite, was du tun wolltest und womit du arbeitest (Browser, Screenreader, Vergrößerung). Wir antworten innerhalb von **zwei Wochen**. Lässt sich eine Barriere nicht schnell beheben, sagen wir dir, wie du sie bis dahin umgehst.
 
-## Wie geprüft wurde
+## Wie wir geprüft haben
 
-**Selbstbewertung**, kein externer Test. Konkret:
+Es ist eine **Selbstbewertung**, kein Test durch eine unabhängige Prüfstelle. Bei jeder Änderung prüfen wir rund 30 Seiten und wichtige Zustände (Menüs, Dialoge, Formularfehler, Chat, Editoren) automatisch mit axe, hell und dunkel, bei 320 Pixel Breite und 200 % Zoom. Dazu kommen Tastatur-Durchläufe, Tests für Ansagen und Fokus, die Mobil-App im iOS-Simulator und die PDF-Exporte mit veraPDF. Automatische Prüfungen finden erfahrungsgemäß nur 30 bis 40 Prozent der Barrieren. Deshalb sagen wir nicht zu, dass der Grünerator mit Screenreader gut bedienbar ist.
 
-- **axe-core** über 14 Routen der Web-Oberfläche — die Einstiegsseiten der Hauptbereiche — sowie über die Plusmenü-Überlagerung in zwei Fensterbreiten, jede davon in hellem **und** dunklem Modus. Zuletzt am 13. August 2026.
-- **ESLint-Regelsätze** (`jsx-a11y` für das Web, `react-native-a11y` für die Mobil-App) laufen bei jeder Änderung mit.
-- **Komponententests** mit `axe` an den Stellen, an denen ARIA von Hand gesetzt wird, auch für den Canvas-Editor (Kontextleiste, Bereichs- und Auswahl-Leisten, Ebenen-Liste, Texteditor).
-- **Browser-Test des Canvas-Editors** (Playwright, axe und ein Tastatur-Durchlauf: Sprunglink, Ebenen, Text bearbeiten, Löschen, Rückgängig) am 26. Oktober 2026, Desktop und mobile Breite, heller Modus.
+## Rechtlicher Status
 
-Ein **BITV-Test durch eine unabhängige Prüfstelle** hat nicht stattgefunden.
-
-## Rechtlicher Status dieser Seite
-
-Diese Seite ist eine **freiwillige Selbstauskunft**, keine _Erklärung zur Barrierefreiheit_ im Rechtssinn. Ob der Grünerator unter das deutsche Barrierefreiheitsstärkungsgesetz (BFSG) oder das österreichische Barrierefreiheitsgesetz (BaFG) fällt, ist noch nicht abschließend geklärt. Sobald das feststeht, wird diese Seite entsprechend umgestellt — mit den Bestandteilen, die dann verbindlich dazugehören.
-
-Wir sagen das ausdrücklich, weil eine falsche Konformitätsaussage schlechter wäre als keine.
+Diese Seite ist eine **freiwillige Selbstauskunft**, keine _Erklärung zur Barrierefreiheit_ im Rechtssinn. Nach unserer Einschätzung (keine Rechtsberatung) gilt weder das deutsche BFSG noch das österreichische BaFG: Der Grünerator ist kostenlos und nur für Parteimitglieder, es kommt also kein Verbrauchervertrag zustande, und der Betreiber netzbegrünung fällt unter die Ausnahme für Kleinstunternehmen (§ 3 Abs. 3 BFSG, § 6 Abs. 1 BaFG). Ändert sich das, prüfen wir neu. Unabhängig davon halten wir uns freiwillig an WCAG 2.2 AA.

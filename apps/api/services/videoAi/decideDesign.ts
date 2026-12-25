@@ -12,6 +12,7 @@
  */
 import {
   videoAiCaptionTemplateSchema,
+  videoAiHookArtSchema,
   videoAiOverlaySchema,
   type VideoAiEdl,
   type VideoAiFraming,
@@ -24,10 +25,13 @@ import { z } from 'zod';
 import { aiObject } from '../ai/generate.js';
 
 import { type CutBrief, type CutDecision } from './decideCut.js';
+import { screenHookVariants } from './hookTitles.js';
 import { videoAiPrompt } from './prompts.js';
 import { segmentText } from './timeline.js';
 import { normalizeToken, pulledHook, type TranscriptUnit } from './transcriptUnits.js';
 import {
+  normalizeText,
+  numbersIn,
   validateEdl,
   type ValidationAsset,
   type ValidationClip,
@@ -64,20 +68,42 @@ export interface DesignInput {
 
 export const MAX_TITLES = 2;
 
-/** Punch-in on every second jump cut (same clip back to back), dynamic style only. */
+/**
+ * Dynamic style: the zoom flips at every jump cut, a cut inside one clip that
+ * skips material. A sentence that continues the previous one keeps its zoom;
+ * flipping there (as before 12/2026) zoomed on every sentence and made a
+ * 39 s cut look like 8 cuts. A change of clip starts at normal again.
+ */
 export function segmentsFor(
   unitIds: readonly string[],
   units: ReadonlyMap<string, TranscriptUnit>,
   framing: ReadonlyMap<string, VideoAiFraming | null>,
   style: VideoAiStyle
 ): VideoAiSegment[] {
+  const order = sourceOrder(units);
   let punched = false;
   return unitIds.map((unitId, i) => {
-    const clip = units.get(unitId)?.clipId;
-    const jumpCut = i > 0 && clip !== undefined && clip === units.get(unitIds[i - 1])?.clipId;
-    punched = style === 'talking-head-dynamisch' && jumpCut ? !punched : false;
+    const unit = units.get(unitId);
+    const prevId = i > 0 ? unitIds[i - 1] : null;
+    const prev = prevId === null ? undefined : units.get(prevId);
+    const sameClip = unit !== undefined && prev !== undefined && unit.clipId === prev.clipId;
+    const continues =
+      sameClip && prevId !== null && order.get(unitId) === (order.get(prevId) ?? -2) + 1;
+    if (style !== 'talking-head-dynamisch' || !sameClip) punched = false;
+    else if (!continues) punched = !punched;
     return { unitId, framing: framing.get(unitId) ?? null, zoom: punched ? 'nah' : 'normal' };
   });
+}
+
+/** Position of each unit in its clip's spoken order. */
+function sourceOrder(units: ReadonlyMap<string, TranscriptUnit>): Map<string, number> {
+  const byClip = new Map<string, TranscriptUnit[]>();
+  for (const u of units.values()) byClip.set(u.clipId, [...(byClip.get(u.clipId) ?? []), u]);
+  const order = new Map<string, number>();
+  for (const list of byClip.values()) {
+    [...list].sort((a, b) => a.start - b.start).forEach((u, i) => order.set(u.id, i));
+  }
+  return order;
 }
 
 /**
@@ -108,6 +134,8 @@ const answerSchema = z.object({
     .nullish(),
   logo: z.enum(['ecke', 'abspann', 'keins']).nullish(),
   musik: z.object({ id: z.string(), lautstaerke: z.enum(['leise', 'mittel']) }).nullish(),
+  /** Parsed leniently: a bad entry is dropped in the screen, it never fails the answer. */
+  hook_varianten: z.array(z.unknown()).nullish().catch(null),
 });
 type Answer = z.infer<typeof answerSchema>;
 
@@ -159,6 +187,18 @@ const TOOL_SCHEMA = {
           sekunden: SEKUNDEN,
         },
         required: ['clip', 'ab_sekunde', 'stueck', 'sekunden'],
+      },
+    },
+    hook_varianten: {
+      type: 'array',
+      description: 'Bis zu drei Hook-Titel, je Art höchstens einer',
+      items: {
+        type: 'object',
+        properties: {
+          art: { type: 'string', enum: videoAiHookArtSchema.options },
+          text: { type: 'string', description: 'Höchstens sechs Wörter' },
+        },
+        required: ['art', 'text'],
       },
     },
     logo: { type: 'string', enum: ['ecke', 'abspann', 'keins'] },
@@ -290,6 +330,27 @@ export function checkDesign(
   return errors;
 }
 
+const hookVariantEntry = z.object({ art: videoAiHookArtSchema, text: z.string() });
+
+const HOOK_ART_ORDER = ['widerspruch', 'ergebnis', 'frage'] as const;
+
+/** Variants that survive the title rules; dropped ones cost no repair turn. */
+function screenedVariants(answer: Answer, input: DesignInput) {
+  const spoken = [
+    input.brief.topic ?? '',
+    input.brief.hints ?? '',
+    ...input.cut.unitIds.map((id) => input.units.get(id)?.text ?? ''),
+  ];
+  const entries = (answer.hook_varianten ?? []).flatMap((e) => {
+    const parsed = hookVariantEntry.safeParse(e);
+    return parsed.success ? [parsed.data] : [];
+  });
+  return screenHookVariants(entries, {
+    spokenNumbers: new Set(spoken.flatMap(numbersIn)),
+    spokenText: spoken.map(normalizeText).join(' '),
+  });
+}
+
 function toEdl(
   answer: Answer,
   input: DesignInput
@@ -314,6 +375,15 @@ function toEdl(
       );
   });
   if (errors.length > 0) return { ok: false, error: errors.join('\n') };
+  const hookTitleVariants = screenedVariants(answer, input);
+  const modelHook = overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
+  if (modelHook && modelHook.kind === 'titel' && hookTitleVariants.length > 0) {
+    const own = hookTitleVariants.some((v) => v.text === modelHook.text);
+    const pick = HOOK_ART_ORDER.map((art) => hookTitleVariants.find((v) => v.art === art)).find(
+      (v) => v !== undefined
+    );
+    if (!own && pick) modelHook.text = pick.text;
+  }
   return {
     ok: true,
     edl: {
@@ -332,7 +402,13 @@ function toEdl(
             },
           ]
         : overlays,
-      music: answer.musik ? { assetId: answer.musik.id, volume: answer.musik.lautstaerke } : null,
+      // Without uploaded music the field means nothing: models fill it with `keine`
+      // anyway, and the EDL check then threw the whole design away (08.12.2026).
+      music:
+        answer.musik && input.assets.some((a) => a.kind === 'audio')
+          ? { assetId: answer.musik.id, volume: answer.musik.lautstaerke }
+          : null,
+      hookTitleVariants: hookTitleVariants.length > 0 ? hookTitleVariants : null,
     },
   };
 }
@@ -364,7 +440,10 @@ export async function decideDesign(
     reasoning: 'medium',
     temperature: 0.3,
     maxOutputTokens: 8000,
-    timeoutMs: 120_000,
+    // A job in the background: waiting beats failing. 60 s per provider keeps a
+    // slow Melious from starving the Mistral fallback (08.12.2026).
+    timeoutMs: 180_000,
+    maxAttemptMs: 60_000,
     ...(signal !== null && { signal }),
     label: 'video_ai_design',
     validate: (raw) => {

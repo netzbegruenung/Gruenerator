@@ -1,4 +1,7 @@
 ---
+sidebar_custom_props:
+  group: Hintergrund
+sidebar_label: Nachhaltigkeit
 laender: [de, at]
 sidebar_position: 4
 title: Wie nachhaltig ist der Grünerator?
@@ -33,12 +36,12 @@ Unsere Hauptzahl orientiert sich am Strommix am Ort des Rechenzentrums. Zusätzl
 
 Die [Transparenz-Seite](https://gruenerator.eu/transparenz) veröffentlicht die Eingaben und das Ergebnis je Anbieter. Damit lässt sich nachvollziehen, wie eine Summe zustande kommt, ohne technische Modellnamen kennen zu müssen.
 
-1. **Direkt gemessene Anfragen:** Wir übernehmen die Energie und CO₂-Werte aus der Antwort des Anbieters. `1 kWh = 1.000 Wh`; die CO₂-Angabe wird unverändert in Gramm ausgewiesen.
+1. **Vom Anbieter gemeldete Anfragen:** Wir übernehmen die Energie und CO₂-Werte aus der Antwort des Anbieters. Gemessen sind sie nicht: Melious etwa rechnet je Anfrage die Nennleistung einer GPU mal die Dauer der Anfrage mal den PUE. Bei ausgelasteten Servern, die viele Anfragen gleichzeitig bearbeiten, liegt das eher zu hoch, und ein langsamerer Server wirkt auf derselben Hardware teurer. `1 kWh = 1.000 Wh`; die CO₂-Angabe wird unverändert in Gramm ausgewiesen.
 2. **Geschätzte Textanfragen:** Für jede Anfrage rechnen wir `Energie = Eingabe-Tokens × Eingabe-Faktor + Ausgabe-Tokens × Ausgabe-Faktor + Anfragen × Grundwert`. Ausgabe-Tokens zählen deutlich stärker, weil das Erzeugen einer Antwort mehr Rechenzeit benötigt als das Einlesen einer Anfrage.
 3. **Rechenzentrum:** Der geschätzte Energiebedarf wird mit dem PUE des Rechenzentrums korrigiert. Ist kein PUE veröffentlicht, kennzeichnen wir den standortbasierten Ersatzwert als Schätzung.
 4. **CO₂:** `CO₂ = Energie in kWh × Netzintensität in g CO₂/kWh`. Die Transparenz-Seite zeigt für jeden Anbieter die verwendete Netzintensität und den PUE direkt neben dessen Anteil.
 
-Für direkt gemessene Anfragen fallen keine zusätzlichen Annahmen an. Für geschätzte Anfragen zeigt die Transparenz-Seite getrennt, welcher Anteil gemessen, mit einem kalibrierten Faktor geschätzt oder noch nicht bewertbar ist. Wo die Einordnung nur eine plausible Bandbreite zulässt, veröffentlichen wir Untergrenze, Mittelwert und Obergrenze statt einer einzelnen scheinpräzisen Zahl.
+Für gemeldete Anfragen treffen wir keine eigenen Annahmen, übernehmen aber die des Anbieters. Für geschätzte Anfragen zeigt die Transparenz-Seite getrennt, welcher Anteil vom Anbieter gemeldet, mit einem kalibrierten Faktor geschätzt oder noch nicht bewertbar ist. Wo die Einordnung nur eine plausible Bandbreite zulässt, veröffentlichen wir Untergrenze, Mittelwert und Obergrenze statt einer einzelnen scheinpräzisen Zahl.
 
 Die Methode bleibt bei einem Wechsel der eingesetzten Technik gleich: Neue Systeme liefern entweder eigene Messwerte oder erhalten vor dem Einsatz ein versioniertes Berechnungsprofil. Die Seite zeigt immer die aktuellen Summen und Annahmen aus dem laufenden System – nicht eine von Hand gepflegte Modellliste.
 
@@ -60,7 +63,7 @@ Die Werte haben unterschiedliche Systemgrenzen. Besonders der Kaffeewert ist kei
 
 **PUE (Power Usage Effectiveness)** beschreibt die Effizienz eines Rechenzentrums. Ein PUE von 1,0 hieße: Jeder Watt Strom versorgt direkt die IT. Bei einem PUE von 1,25 kommen auf 100 Watt Rechenarbeit weitere 25 Watt für Kühlung, Stromversorgung und andere Infrastruktur hinzu. Darum rechnen wir den PUE in die Energie einer Anfrage ein.
 
-**Netzintensität** meint hier nicht die Auslastung des Internets, sondern den CO₂-Gehalt des Stromnetzes: Wie viele Gramm CO₂ bei einer Kilowattstunde Strom am Rechenzentrumsstandort entstehen. Dieser Wert kann je Land, Region und Tageszeit schwanken – etwa wenn viel Wind- oder Solarstrom verfügbar ist. GreenPT erklärt diesen Ansatz und seine PUE-Werte auf seiner [Nachhaltigkeitsseite](https://greenpt.com/sustainability); dort werden für einzelne Rechenzentren auch stündliche CO₂-Daten genutzt. Wo wir einen direkt gemessenen Anbieterwert erhalten, übernehmen wir ihn. Andernfalls verwenden wir die dokumentierte standortbasierte Netzintensität und weisen die Unsicherheit aus.
+**Netzintensität** meint hier nicht die Auslastung des Internets, sondern den CO₂-Gehalt des Stromnetzes: Wie viele Gramm CO₂ bei einer Kilowattstunde Strom am Rechenzentrumsstandort entstehen. Dieser Wert kann je Land, Region und Tageszeit schwanken – etwa wenn viel Wind- oder Solarstrom verfügbar ist. GreenPT erklärt diesen Ansatz und seine PUE-Werte auf seiner [Nachhaltigkeitsseite](https://greenpt.com/sustainability); dort werden für einzelne Rechenzentren auch stündliche CO₂-Daten genutzt. Wo wir einen Wert vom Anbieter erhalten, übernehmen wir ihn. Andernfalls verwenden wir die dokumentierte standortbasierte Netzintensität und weisen die Unsicherheit aus.
 
 ## Was die Zahlen abdecken – und was nicht
 

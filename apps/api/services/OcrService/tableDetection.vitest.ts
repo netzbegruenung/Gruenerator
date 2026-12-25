@@ -81,6 +81,46 @@ describe('Tabellenerkennung — gebaute Seiten', () => {
     expect(pageHasTable(items)).toBe(true);
   });
 
+  it('erkennt Zeilen, über und unter denen mehrere Zellen umbrechen', () => {
+    // Umfrage-Export (01.12.2026): Datum und Kommentar brechen um, die
+    // kurzen Zellen stehen mittig. Über jeder Zeile steht „2026- | Schöner"
+    // — zwei Zellen, die in der zweiten Spalte beginnen.
+    const header = ['ID', 'Datum', 'Ortsteil', 'Alter', 'Verkehrsmittel', 'Zustimmung'].map(
+      (label, k) => at(label, [41, 62, 103, 162, 235, 346][k], 740)
+    );
+    const rows = [0, 1, 2, 3].flatMap((i) => {
+      const y = 700 - i * 28;
+      return [
+        at('2026-', 62, y + 6),
+        at('Schöner', 521, y + 6),
+        at(`${46 + i}`, 37, y),
+        at('Westend', 103, y),
+        at('65+', 162, y),
+        at('Auto', 235, y),
+        at('gar nicht', 346, y),
+        at('10-29', 62, y - 6),
+        at('Marktplatz', 521, y - 6),
+      ];
+    });
+    expect(pageHasTable([...header, ...rows])).toBe(true);
+  });
+
+  it('erkennt die Restseite einer Tabelle mit nur einer Zeile, wenn davor eine Tabelle stand', () => {
+    const header = at('ID', 41, 740);
+    const rest = [
+      header,
+      at('Ortsteil', 103, 740),
+      at('Alter', 162, 740),
+      at('Verkehrsmittel', 235, 740),
+      at('412', 37, 708),
+      at('Nordviertel', 103, 708),
+      at('50-64', 162, 708),
+      at('Fahrrad', 235, 708),
+    ];
+    expect(pageHasTable(rest)).toBe(false);
+    expect(pageHasTable(rest, { continuesTable: true })).toBe(true);
+  });
+
   it('meldet keine Tabelle bei einspaltigem Fliesstext', () => {
     const items = Array.from({ length: 20 }, (_, i) => at(PROSE, 60, 700 - i * 14));
     expect(pageHasTable(items)).toBe(false);
@@ -109,6 +149,45 @@ describe('Tabellenerkennung — gebaute Seiten', () => {
 
   it('meldet keine Tabelle bei nur zwei Zeilen', () => {
     const items = [700, 686].flatMap((y) => [at('a', 60, y), at('b', 220, y), at('c', 380, y)]);
+    expect(pageHasTable(items)).toBe(false);
+  });
+
+  it('erkennt eine an den Inhalt angepasste Tabelle mit nur dem Zellpolster als Lücke', () => {
+    // Geometrie aus einem Chromium-PDF einer gewöhnlichen Tabelle mit Rahmen
+    // (4px Polster, 12pt): zwischen „1.250.000 €" und „1.310.000 €" liegen
+    // 12,7 pt = 1,06 em. Mit der alten Schwelle von 2 em verschmolzen die drei
+    // hinteren Spalten zu einer Zelle.
+    const item = (str: string, x: number, width: number, y: number): PdfTextItem => ({
+      str,
+      transform: [12, 0, 0, 12, x, y],
+      width,
+    });
+    const rows: Array<[string, number, string, number, string, number, string, number]> = [
+      ['Posten', 40, '2025', 26.7, '2026', 26.7, 'Änderung', 56.7],
+      ['Personal', 47.4, '1.250.000 €', 63.4, '1.310.000 €', 63.4, '+4,8 %', 37.7],
+      ['Sachkosten', 62.7, '420.000 €', 53.4, '398.000 €', 53.4, '−5,2 %', 37.7],
+      ['Investitionen', 67.4, '2.100.000 €', 63.4, '2.650.000 €', 63.4, '+26,2 %', 44.4],
+    ];
+    const items = rows.flatMap(([a, aw, b, bw, c, cw, d, dw], i) => {
+      const y = 723.6 - i * 20.2;
+      return [
+        item(a, 63.4, aw, y),
+        item(b, 143.6, bw, y),
+        item(c, 219.7, cw, y),
+        item(d, 295.9, dw, y),
+      ];
+    });
+    expect(pageHasTable(items)).toBe(true);
+  });
+
+  it('zählt gedrehten Text nicht als Spalte', () => {
+    // Nummerierte Absätze mit einer senkrechten Randmarke daneben: ohne den
+    // Filter ergäben Nummer, Text und Randmarke drei Spalten.
+    const items = [700, 686, 672].flatMap((y, i) => [
+      at(`(${i + 55})`, 40, y),
+      at(PROSE.slice(0, 40), 80, y),
+      { str: 'Kapitel 1', transform: [0, 6, -6, 0, 402, y], width: 30 },
+    ]);
     expect(pageHasTable(items)).toBe(false);
   });
 

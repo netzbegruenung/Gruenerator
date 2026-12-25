@@ -3,8 +3,6 @@ import axios from 'axios';
 import {
   googleDriveFileListResponseSchema,
   googleDriveFileSchema,
-  googleDriveSearchResponseSchema,
-  googleDocsDocumentSchema,
   googleSheetsResponseSchema,
   type GoogleDriveFile,
 } from './schemas/google.js';
@@ -12,7 +10,6 @@ import {
 export type { GoogleDriveFile } from './schemas/google.js';
 
 const GOOGLE_DRIVE_API = 'https://www.googleapis.com/drive/v3';
-const GOOGLE_DOCS_API = 'https://docs.googleapis.com/v1';
 const GOOGLE_SHEETS_API = 'https://sheets.googleapis.com/v4';
 
 export interface GoogleDriveListResult {
@@ -107,7 +104,7 @@ export async function getFile(token: string, fileId: string): Promise<GoogleDriv
   const response = await axios.get(`${GOOGLE_DRIVE_API}/files/${fileId}`, {
     headers: authHeaders(token),
     params: {
-      fields: 'id,name,mimeType,size,modifiedTime,parents,webViewLink',
+      fields: 'id,name,mimeType,size,modifiedTime,parents,webViewLink,trashed',
     },
   });
   return googleDriveFileSchema.parse(response.data);
@@ -137,17 +134,6 @@ export async function exportDoc(
     throw new Error('Unexpected non-string response from Google Drive export');
   }
   return response.data;
-}
-
-export async function getDocContent(
-  token: string,
-  docId: string
-): Promise<Record<string, unknown>> {
-  validateDriveId(docId, 'document ID');
-  const response = await axios.get(`${GOOGLE_DOCS_API}/documents/${docId}`, {
-    headers: authHeaders(token),
-  });
-  return googleDocsDocumentSchema.parse(response.data);
 }
 
 export async function getSheetContent(
@@ -200,17 +186,4 @@ export async function uploadDocxAsGoogleDoc(
     maxBodyLength: Infinity,
   });
   return googleDriveFileSchema.parse(response.data);
-}
-
-export async function searchFiles(token: string, query: string): Promise<GoogleDriveFile[]> {
-  const sanitized = query.replace(/\\/g, '\\\\').replace(/'/g, "\\'");
-  const response = await axios.get(`${GOOGLE_DRIVE_API}/files`, {
-    headers: authHeaders(token),
-    params: {
-      q: `fullText contains '${sanitized}' and trashed = false`,
-      fields: 'files(id,name,mimeType,size,modifiedTime,parents,webViewLink)',
-      pageSize: 20,
-    },
-  });
-  return googleDriveSearchResponseSchema.parse(response.data).files;
 }

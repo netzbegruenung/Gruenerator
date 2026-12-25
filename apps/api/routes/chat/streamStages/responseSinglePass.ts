@@ -15,7 +15,6 @@ import {
 } from '../../../agents/langgraph/ChatGraph/index.js';
 import { knownArtifactRefs } from '../../../agents/langgraph/ChatGraph/nodes/artifactInventory.js';
 import { promptCacheKeyForThread } from '../../../services/ai/promptCacheKey.js';
-import { looksLikeMemoryRequest } from '../../../services/memory/memoryRequest.js';
 import {
   BOTH_LANES_FAILED,
   buildAiTelemetry,
@@ -54,6 +53,7 @@ import { persistSourcesOnFailure } from '../services/threadPersistenceService.js
 import { turnMaterialChars } from '../services/turnMaterial.js';
 
 import { type SharepicRefinement } from './earlyHandlerStage.js';
+import { memoryUnavailableNote } from './memoryNote.js';
 import { type BuildTurnTrace } from './responseAgentic.js';
 import { type CleanupPending, type MaybeHandled, type StreamBody } from './types.js';
 
@@ -147,16 +147,16 @@ export async function runSinglePassAnswer({
     sse.send('response_start', { message: PROGRESS_MESSAGES.responseStart });
     sse.send('text_delta', { text: fullText });
   } else if (finalState.deepResearchAnswer) {
-    // @deepresearch: the dossier is ALREADY WRITTEN (see deepResearchTurn.ts)
-    // and is served verbatim as the assistant message. No tool card, no
+    // @deepresearch: the agent's summary — or the notice that it could not
+    // deliver — is ALREADY WRITTEN (see deepAgentTurn.ts) and is served verbatim as the assistant message. No tool card, no
     // artefact — the text lands in the transcript like any other answer, so
     // a follow-up ("kürz mir den zweiten Abschnitt") can actually refer to
     // it. That was impossible with the old research card, where the dossier
     // lived only in a tool result the model never saw.
     //
     // Skipping the synthesis pass is the point, not an optimisation: a model
-    // run over a finished text paraphrases what we just paid for, costs a
-    // second LLM pass, and renumbers citations it has no way to verify.
+    // run over a finished text paraphrases it, costs a second LLM pass, and
+    // renumbers citations it has no way to verify.
     //
     // One delta rather than chunks: the whole text is already in hand, so
     // splitting it would only fake a stream — and the smooth-streaming hook
@@ -165,8 +165,7 @@ export async function runSinglePassAnswer({
     sse.send('response_start', { message: PROGRESS_MESSAGES.responseStart });
     //
     // No `completion` follow-up: that event exists to REPLACE streamed text
-    // after a correction, and there is nothing to correct here — the
-    // out-of-range clamp already ran before the text left deepResearchTurn.
+    // after a correction, and there is nothing to correct here.
     // `done` carries the citations, as on every other path.
     sse.send('text_delta', { text: fullText });
   } else {
@@ -176,15 +175,7 @@ export async function runSinglePassAnswer({
     // attachment, compound turn) kept out of the loop has no tool to honour
     // it. The answer must say so — the model used to confirm "gespeichert"
     // into the void.
-    const memoryNote = looksLikeMemoryRequest(lastUserText)
-      ? `\n\nHINWEIS ZUM GEDÄCHTNIS: In diesem Turn kann NICHTS gespeichert werden${
-          finalState.memoryEnabled ? '' : ' — das Gedächtnis ist in den Einstellungen ausgeschaltet'
-        }. Bestätige KEINE Speicherung. Sag knapp, dass du dir das gerade nicht merken kannst${
-          finalState.memoryEnabled
-            ? ' und schlage vor, es in einer neuen Nachricht ohne Anhang oder Notebook zu wiederholen'
-            : ' und dass das Gedächtnis unter Einstellungen → Erinnerungen eingeschaltet werden kann'
-        }. Erledige den Rest der Nachricht normal.`
-      : '';
+    const memoryNote = memoryUnavailableNote(finalState, lastUserText, 'single_pass');
     // Der eingefügte Text geht in die Nachricht, nicht in den Prompt (#5431).
     const { systemMessage: basePrompt, turnPaste } = await buildTurnPrompt(finalState);
     const systemMessage = basePrompt + memoryNote;
@@ -213,10 +204,12 @@ export async function runSinglePassAnswer({
       ...(finalState.taskShape != null && { taskShape: finalState.taskShape }),
       materialChars: turnMaterialChars(finalState),
       agentId: finalState.agentConfig.identifier,
+      recipeMention: finalState.activeSkillMention ?? null,
       // Measured BEFORE pruning on purpose: the question is "does this
       // turn need a bigger lane", and pruning is exactly the loss we
       // want to avoid by answering it.
       ...(finalState.complexity != null && { complexity: finalState.complexity }),
+      reasoningPreference: finalState.reasoningPreference,
     });
     if (resolution.unknownModelId) {
       sse.send('warning', {

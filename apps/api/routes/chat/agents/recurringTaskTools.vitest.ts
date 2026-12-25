@@ -32,6 +32,7 @@ function task(over: Partial<RecurringTask> = {}): RecurringTask {
     title: 'Wochenbericht',
     instruction: 'Fasse die Woche zusammen.',
     agentIdentifier: null,
+    groupId: null,
     delivery: 'document',
     emailNotify: true,
     recurrence: { frequency: 'weekly', hour: 9, minute: 0, byweekday: [0] },
@@ -75,6 +76,9 @@ interface CtxOptions {
   registry?: SourceRegistry;
   userText?: string;
   userLocale?: 'de-DE' | 'de-AT';
+  /** Projekt des Chats (aktive Mitgliedschaft), sonst keins. */
+  projectId?: string | null;
+  projectArchived?: boolean;
 }
 
 function makeCtx(opts: CtxOptions = {}) {
@@ -92,6 +96,8 @@ function makeCtx(opts: CtxOptions = {}) {
     } as unknown as SourceRegistry);
   const sse = {
     send: (event: string, payload: unknown) => sseEvents.push([event, payload]),
+    rendersConfirmAction: () => true,
+    acceptsAnotherConfirmCard: () => true,
   } as unknown as SSEWriter;
   const state = {
     agentConfig: {
@@ -117,6 +123,10 @@ function makeCtx(opts: CtxOptions = {}) {
     deleteRecurringTask: vi.fn(async () => found != null),
     listRecurringTaskRuns: vi.fn(async () => opts.runs ?? []),
     runRecurringTask: runner,
+    getThreadProjectId: vi.fn(async () => opts.projectId ?? null),
+    getProjectTaskTarget: vi.fn(async (): Promise<'ok' | 'archived'> =>
+      opts.projectArchived ? 'archived' : 'ok'
+    ),
     getAgentForUser: vi.fn(async () =>
       opts.agent === undefined
         ? ({ identifier: 'presse-agent', title: 'Presse-Agent' } as unknown as AgentConfig)
@@ -280,6 +290,47 @@ describe('recurring_tasks: create (card)', () => {
     });
   });
 
+  it('continueThread puts the choice on the card and implies delivery into a chat', async () => {
+    stored.mockClear();
+    const { run, sseEvents } = makeCtx();
+    await run({ ...CREATE_ARGS, continueThread: true });
+    const pending = stored.mock.calls[0][0] as { payload: Record<string, unknown> };
+    expect(pending.payload).toMatchObject({ delivery: 'thread', continueThread: true });
+    expect(JSON.stringify(sseEvents)).toContain('immer im selben Chat');
+  });
+
+  it('defaults the task project to the project of the chat', async () => {
+    stored.mockClear();
+    const PROJECT = '6f1c2d3e-0000-4000-8000-0000000000aa';
+    const { run, deps, sseEvents } = makeCtx({ projectId: PROJECT });
+    await run(CREATE_ARGS);
+    expect(deps.getThreadProjectId).toHaveBeenCalledWith('thread-1', 'user-1');
+    const pending = stored.mock.calls[0][0] as { payload: Record<string, unknown> };
+    expect(pending.payload).toMatchObject({ groupId: PROJECT });
+    const meta = (sseEvents[0][1] as { metadata: Array<{ key: string }> }).metadata;
+    expect(meta.some((m) => m.key === 'Projekt')).toBe(true);
+  });
+
+  it('refuses a new task in an archived project (#5951)', async () => {
+    stored.mockClear();
+    const { run, sseEvents } = makeCtx({
+      projectId: '6f1c2d3e-0000-4000-8000-0000000000aa',
+      projectArchived: true,
+    });
+    const out = await run(CREATE_ARGS);
+    expect(out.error).toMatch(/archiviert/);
+    expect(stored).not.toHaveBeenCalled();
+    expect(sseEvents).toHaveLength(0);
+  });
+
+  it('leaves the project empty outside a project chat', async () => {
+    stored.mockClear();
+    const { run } = makeCtx();
+    await run(CREATE_ARGS);
+    const pending = stored.mock.calls[0][0] as { payload: Record<string, unknown> };
+    expect(pending.payload.groupId ?? null).toBeNull();
+  });
+
   it('refuses when the message rules out persistent changes', async () => {
     const { run, sseEvents } = makeCtx({
       userText: 'Nichts speichern, keine Aktion — erinnere mich jeden Montag an den Bericht',
@@ -317,6 +368,21 @@ describe('recurring_tasks: update / pause / resume', () => {
     });
     expect(notes[0][1]).toContain('läuft täglich um 08:30 Uhr');
     expect(notes[0][1]).toContain('ohne E-Mail');
+  });
+
+  it('update switches a task to one chat and back', async () => {
+    const { run, deps, notes } = makeCtx();
+    await run({ action: 'update', taskId: 't1', continueThread: true });
+    expect(deps.updateRecurringTask).toHaveBeenLastCalledWith('user-1', 't1', {
+      continueThread: true,
+      delivery: 'thread',
+    });
+    expect(notes[0][1]).toContain('immer im selben Chat');
+
+    await run({ action: 'update', taskId: 't1', continueThread: false });
+    expect(deps.updateRecurringTask).toHaveBeenLastCalledWith('user-1', 't1', {
+      continueThread: false,
+    });
   });
 
   it('update validates a new agent', async () => {

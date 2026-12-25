@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from '@jest/globals
 import { type StudioAssetItem } from '@gruenerator/contracts';
 import { act, fireEvent, render, screen } from '@testing-library/react-native';
 import { router } from 'expo-router';
-import { type ReactNode } from 'react';
+import { type ReactNode, type useEffect as UseEffect, type useRef as UseRef } from 'react';
 
 import { STUDIO_ASSETS_QUERY_KEY, useOwnStudioAssets } from '@gruenerator/shared/studio-assets';
 import { secureStorage } from '../../services/storage';
@@ -36,10 +36,32 @@ jest.mock('@tanstack/react-query', () => ({
   useQueryClient: () => ({ invalidateQueries: mockInvalidate }),
 }));
 // The real sheet is a Modal with keyboard handling; only its content matters here.
-jest.mock('../common/BottomSheet', () => ({
-  BottomSheet: ({ visible, children }: { visible: boolean; children: ReactNode }) =>
-    visible ? children : null,
-}));
+// `onDismissed` fires once it has closed, as on Android: a menu runs the chosen
+// action only then (`MenuActionSheet`).
+jest.mock('../common/BottomSheet', () => {
+  const { useEffect, useRef } = jest.requireActual<{
+    useEffect: typeof UseEffect;
+    useRef: typeof UseRef;
+  }>('react');
+  return {
+    BottomSheet: ({
+      visible,
+      onDismissed,
+      children,
+    }: {
+      visible: boolean;
+      onDismissed?: () => void;
+      children: ReactNode;
+    }) => {
+      const wasVisible = useRef(visible);
+      useEffect(() => {
+        if (wasVisible.current && !visible) onDismissed?.();
+        wasVisible.current = visible;
+      }, [visible, onDismissed]);
+      return visible ? children : null;
+    },
+  };
+});
 
 const mockOwn = useOwnStudioAssets as unknown as jest.MockedFunction<
   (kind: string, q: string) => Record<string, unknown>

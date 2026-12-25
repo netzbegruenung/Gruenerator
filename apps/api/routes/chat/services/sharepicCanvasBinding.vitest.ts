@@ -53,6 +53,8 @@ const SHAREPIC_MESSAGE = {
 };
 
 let boundCanvas: string | null;
+/** The bound canvas sits in the trash (`deleted_at` set, row kept). */
+let boundCanvasTrashed: boolean;
 
 function sqlOf(call: unknown[]): string {
   return String(call[0]);
@@ -64,9 +66,12 @@ const writesToBindings = (): unknown[][] =>
 
 beforeEach(() => {
   boundCanvas = null;
+  boundCanvasTrashed = false;
   mockQuery.mockReset().mockImplementation(async (sql: string) => {
-    if (sql.includes('SELECT canvas_id FROM chat_thread_canvases')) {
-      return boundCanvas ? [{ canvas_id: boundCanvas }] : [];
+    if (/SELECT b?\.?canvas_id FROM chat_thread_canvases/.test(sql)) {
+      // Mirrors the join: a reader that filters the trash does not see a trashed canvas.
+      const hidden = boundCanvasTrashed && sql.includes('deleted_at IS NULL');
+      return boundCanvas && !hidden ? [{ canvas_id: boundCanvas }] : [];
     }
     if (sql.includes('SELECT id, tool_results FROM chat_messages')) return [SHAREPIC_MESSAGE];
     if (sql.includes('SELECT tool_results FROM chat_messages')) {
@@ -95,6 +100,27 @@ describe('mintCanvasForVariant — binding', () => {
 
     expect(res).toEqual({ canvasId: 'c-new', minted: true });
     expect(writesToBindings()).toHaveLength(2);
+  });
+
+  it('reuses a live bound canvas', async () => {
+    boundCanvas = 'c-bound';
+
+    const res = await mintCanvasForVariant({ ...mintArgs, variantId: VARIANT, bindToThread: true });
+
+    expect(res).toEqual({ canvasId: 'c-bound', minted: false });
+    expect(mockCreateCanvas).not.toHaveBeenCalled();
+  });
+
+  it('re-mints and rebinds when the bound canvas is in the trash', async () => {
+    boundCanvas = 'c-trashed';
+    boundCanvasTrashed = true;
+
+    const res = await mintCanvasForVariant({ ...mintArgs, variantId: VARIANT, bindToThread: true });
+
+    expect(res).toEqual({ canvasId: 'c-new', minted: true });
+    // The binding moves to the new canvas, or the next open lands on the trashed one again.
+    const rebind = writesToBindings().find((c) => sqlOf(c).includes('canvas_id = EXCLUDED'));
+    expect(rebind?.[1]).toEqual([THREAD, VARIANT, 'c-new', 'dreizeilen']);
   });
 
   it('does not bind a variant id the thread does not hold', async () => {

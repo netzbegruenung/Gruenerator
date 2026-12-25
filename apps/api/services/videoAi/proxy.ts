@@ -1,17 +1,19 @@
 /**
  * The working copy every later step reads: H.264 at 30 fps constant frame
- * rate, longest side at most 1920 px, rotation applied, sound cleaned up and
- * levelled. One pass solves HEVC from phones, variable frame rate (which
- * drifts out of sync once cut), 4K load in the browser editor, and the noisy
- * phone microphone. Measured on the M5: about ten times realtime.
+ * rate, longest side at most 1920 px, rotation applied, sound levelled. One pass solves HEVC from phones, variable frame rate (which
+ * drifts out of sync once cut) and 4K load in the browser editor. Measured on
+ * the M5: about ten times realtime.
+ *
+ * No denoiser: `afftdn=nf=-25` treated everything below -25 dB as noise and ate
+ * the quieter half of the voice (19 % of 20-ms speech frames lost more than 6 dB
+ * on a talk-show clip, 08.12.2026). It is the render's sound too.
  *
  * Loudness is normalised in one pass (dynamic `loudnorm`), not two: the second
  * pass would decode the clip once more for a difference nobody hears in speech.
  */
-import { spawn } from 'child_process';
 
 import { ffmpegPool } from '../subtitler/ffmpegPool.js';
-import { ffmpegPath } from '../subtitler/ffmpegWrapper.js';
+import { spawnFfmpeg } from '../subtitler/ffmpegWrapper.js';
 
 import { FFMPEG_LIMITS_MS, runCapture, settleWithin } from './ffmpegAnalysis.js';
 
@@ -39,7 +41,7 @@ export function proxyArgs(input: string, output: string): string[] {
     '-g',
     String(PROXY_FPS),
     '-af',
-    `highpass=f=80,afftdn=nf=-25,loudnorm=I=${PROXY_LUFS}:TP=-1.5:LRA=11`,
+    `highpass=f=80,loudnorm=I=${PROXY_LUFS}:TP=-1.5:LRA=11`,
     '-c:a',
     'aac',
     '-b:a',
@@ -59,7 +61,7 @@ export async function transcodeProxy(input: string, output: string): Promise<voi
 /** Mono MP3 for the transcription: small enough for one upload of fifteen minutes. */
 export function speechAudio(input: string): Promise<Buffer> {
   return ffmpegPool.run(() => {
-    const proc = spawn(ffmpegPath, [
+    const proc = spawnFfmpeg([
       '-hide_banner',
       '-loglevel',
       'error',

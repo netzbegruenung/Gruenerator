@@ -8,7 +8,9 @@
 // vom 11.08.2026) — im Chat wählbar mit Voreinstellung „Automatisch", sonst je
 // Funktionstyp fest vorgegeben. Die Anbieterangaben weichen davon ab, weil die
 // Kanzlei noch IONOS führt (hier nicht mehr angebunden) und GreenPT/Scaleway
-// nicht kennt; die Transkription läuft laut `TRANSCRIPTION_CHAIN` über Voxtral
+// nicht kennt. Stand 10.12.2026 (#3978): Mistral Medium läuft direkt bei Mistral,
+// Scaleway nur noch als Unterauftragnehmer von Cortecs; Cortecs und Melious
+// ergänzt, Status „[zu prüfen]", bis die Kanzlei sie kennt; die Transkription läuft laut `TRANSCRIPTION_CHAIN` über Voxtral
 // und GreenPT, nicht mehr über Regolo. Quelle der Wahrheit sind `ProviderName`
 // (`services/ai/providers.ts`) und `TRANSCRIPTION_CHAIN`
 // (`services/transcription/providerPolicy.ts`), nicht dieses Dokument.
@@ -158,10 +160,10 @@ const content = [
   { h: 3, text: '§ 2 Leistungsbeschreibung' },
   { p: '(1) Die Plattform bietet insbesondere folgende Funktionen:' },
   {
-    li: '**KI-Textgenerierung:** Erstellung von Pressemitteilungen, Social-Media-Beiträgen, Reden und weiteren Texten. Im Chat ist das Modell wählbar (Voreinstellung „Automatisch"); bei den übrigen Generatorfunktionen ist der Dienstleister je Funktionstyp fest vorgegeben. Eingesetzt werden ausschließlich Dienstleister mit Verarbeitung in der EU (Mistral AI/FR, GreenPT BV/NL mit Verarbeitung in FR; Mistral Medium 3.5 läuft auf Rechenleistung von Scaleway/FR)',
+    li: '**KI-Textgenerierung:** Erstellung von Pressemitteilungen, Social-Media-Beiträgen, Reden und weiteren Texten. Im Chat ist das Modell wählbar (Voreinstellung „Automatisch"); bei den übrigen Generatorfunktionen ist der Dienstleister je Funktionstyp fest vorgegeben. Eingesetzt werden ausschließlich Dienstleister mit Verarbeitung in der EU (Mistral AI/FR, GreenPT BV/NL mit Verarbeitung in FR, Melious AI GmbH/DE, Cortecs GmbH/AT mit Vermittlung ausschließlich an Rechenzentren in der EU bzw. im EWR)',
   },
   {
-    li: '**Bildbearbeitung und -generierung:** Sharepics und Grafiken (Grünerator Imagine, FLUX-Modell von Black Forest Labs; Verarbeitung in der EU)',
+    li: '**Bildbearbeitung und -generierung:** Sharepics und Grafiken (Grünerator Imagine, FLUX-Modelle von Black Forest Labs und über Melious AI; Verarbeitung in der EU)',
   },
   {
     li: '**Audio- und Videotranskription:** Umwandlung von Sprach- und Videoaufnahmen in Text (Reel-Grünerator) über Mistral AI Voxtral (FR) und GreenPT (Verarbeitung in FR) — Untertitel vorrangig über GreenPT, Sprachaufnahmen vorrangig über Voxtral, jeweils mit dem anderen als Ersatz (keine dauerhafte Speicherung der Audio-Eingaben)',
@@ -172,7 +174,7 @@ const content = [
   {
     li: '**Kollaborative Dokumentenbearbeitung:** gemeinsames Erstellen und Bearbeiten von Texten in Echtzeit',
   },
-  { li: '**Web-Recherche:** agentische Recherche mit Quellenangaben (Linkup, SearXNG)' },
+  { li: '**Web-Recherche:** Websuche mit Quellenangaben (Staan, ersatzweise GreenPT)' },
   {
     li: '**Sprachverarbeitung & Echtzeit-Sprachdialog (Voice Agent):** Spracherkennung (Voxtral) und Sprachausgabe (KugelAudio)',
   },
@@ -307,13 +309,13 @@ const content = [
     p: '(7) Auskünfte an Dritte oder die betroffene Person darf der Auftragsverarbeiter nur nach vorheriger ausdrücklicher schriftlicher (oder dokumentierter elektronischer) Zustimmung durch den Verantwortlichen erteilen, es sei denn er ist gesetzlich zur Herausgabe verpflichtet.',
   },
   {
-    p: '(8) **Zweckbindung und KI-Training:** Der Auftragsverarbeiter verwendet die Daten für keine anderen Zwecke und ist insbesondere nicht berechtigt, sie an Dritte weiterzugeben, es sei denn er ist hierzu gesetzlich verpflichtet. Insbesondere ist eine Nutzung personenbezogener Daten zu Trainings- oder Modellentwicklungszwecken durch den Auftragsverarbeiter oder dessen Subunternehmer (z. B. Mistral AI, Scaleway, GreenPT, KugelAudio, Black Forest Labs) vertraglich ausgeschlossen bzw. per Opt-out deaktiviert, sofern dies nicht ausdrücklich vom Verantwortlichen angewiesen wurde.',
+    p: '(8) **Zweckbindung und KI-Training:** Der Auftragsverarbeiter verwendet die Daten für keine anderen Zwecke und ist insbesondere nicht berechtigt, sie an Dritte weiterzugeben, es sei denn er ist hierzu gesetzlich verpflichtet. Insbesondere ist eine Nutzung personenbezogener Daten zu Trainings- oder Modellentwicklungszwecken durch den Auftragsverarbeiter oder dessen Subunternehmer (z. B. Mistral AI, GreenPT, Cortecs, Melious, KugelAudio, Black Forest Labs) vertraglich ausgeschlossen bzw. per Opt-out deaktiviert, sofern dies nicht ausdrücklich vom Verantwortlichen angewiesen wurde.',
   },
   {
     p: '(9) Der Verantwortliche führt das Verzeichnis von Verarbeitungstätigkeiten i. S. d. Art. 30 Abs. 1 DSGVO. Der Auftragsverarbeiter führt entsprechend den Vorgaben des Art. 30 Abs. 2 DSGVO ein Verzeichnis zu allen Kategorien von im Auftrag des Verantwortlichen durchgeführten Tätigkeiten.',
   },
   {
-    p: '(10) **Verarbeitungsort:** Die Verarbeitung der Daten im Auftrag des Verantwortlichen findet ausschließlich auf dem Gebiet der Europäischen Union (EU) bzw. des Europäischen Wirtschaftsraumes (EWR) statt (insb. Deutschland, Frankreich, Finnland, Italien, die Niederlande und Polen). Dies gilt auch für die eingesetzten KI-Dienstleister. Eine Übermittlung personenbezogener Daten in Drittländer findet nicht statt. Selbst gehostete Dienste (z. B. Fehlermonitoring mit GlitchTip, Metasuche mit SearXNG) werden auf eigenen bzw. von der verdigado eG betriebenen EU-Servern ausgeführt.',
+    p: '(10) **Verarbeitungsort:** Die Verarbeitung der Daten im Auftrag des Verantwortlichen findet ausschließlich auf dem Gebiet der Europäischen Union (EU) bzw. des Europäischen Wirtschaftsraumes (EWR) statt (insb. Deutschland, Frankreich, Finnland, Italien, die Niederlande und Polen). Dies gilt auch für die eingesetzten KI-Dienstleister. Eine Übermittlung personenbezogener Daten in Drittländer findet nicht statt. Selbst gehostete Dienste (z. B. Fehlermonitoring mit GlitchTip) werden auf eigenen bzw. von der verdigado eG betriebenen EU-Servern ausgeführt.',
   },
   {
     p: '(11) Der Auftragsverarbeiter gewährleistet, dass ihm unterstellte natürliche Personen, die Zugang zu Daten haben, diese nur auf Anweisung des Verantwortlichen verarbeiten. Telearbeit/Home Office ist unter Einhaltung angemessener TOM zulässig.',
@@ -361,7 +363,7 @@ const content = [
     p: '(2) Nach Abschluss der Leistungen oder auf Aufforderung gibt der Auftragsverarbeiter sämtliche verarbeiteten personenbezogenen Daten zurück oder löscht sie datenschutzgerecht.',
   },
   {
-    p: '(3) **Besonderheit bei KI-Diensten:** Daten in den temporären Speichern (Caches) der Subunternehmer (z. B. Mistral AI) werden gemäß deren festgelegten Fristen (max. 30 Tage zur Missbrauchserkennung) automatisch gelöscht. Bei GreenPT (Audio/Video) werden die Eingaben ausschließlich im Arbeitsspeicher verarbeitet und nicht dauerhaft gespeichert.',
+    p: '(3) **Besonderheit bei KI-Diensten:** Daten in den temporären Speichern (Caches) der Subunternehmer (z. B. Mistral AI) werden gemäß deren festgelegten Fristen (max. 30 Tage zur Missbrauchserkennung) automatisch gelöscht. Bei GreenPT (Audio/Video) werden die Eingaben ausschließlich im Arbeitsspeicher verarbeitet und nicht dauerhaft gespeichert. Abweichend davon speichert Staan (Websuche) die Suchanfragen 25 Monate.',
   },
 
   { h: 3, text: '§ 8 Subunternehmen' },
@@ -519,8 +521,8 @@ const content = [
           'Scaleway SAS',
           "8 rue de la Ville-l'Évêque, 75008 Paris, FR",
           '[zu prüfen]',
-          'Rechenleistung für das KI-Textmodell Mistral Medium 3.5',
-          'Verarbeitung in FR (EU). Kein Training.',
+          'Rechenleistung für KI-Textmodelle (Gemma 4), nur wenn Cortecs eine Anfrage an Scaleway vermittelt',
+          'Unterauftragnehmer von Cortecs. Verarbeitung in FR (EU). Kein Training.',
         ],
         [
           'GreenPT BV',
@@ -530,11 +532,25 @@ const content = [
           'Sitz NL, Verarbeitung in FR (EU). Keine dauerhafte Speicherung. Kein Training.',
         ],
         [
-          'Linkup Technologies SAS',
-          '28 avenue des Pépinières, 94260 Fresnes, FR',
-          'Bestehend',
-          'Agentische Web-Recherche mit Quellenangaben (Suchanfragen)',
-          'Verarbeitung in FR (EU).',
+          'Cortecs GmbH',
+          'Althanstraße 4, 1090 Wien, AT (FN 560802i)',
+          '[zu prüfen]',
+          'Vermittlung von KI-Textmodellen (u. a. Gemma 4, Mistral Small)',
+          'Sitz AT. Vermittlung ausschließlich an Rechenzentrumsbetreiber mit Sitz in der EU bzw. im EWR, ohne Speicherung der Eingaben (Zero Data Retention). Kein Training.',
+        ],
+        [
+          'Melious AI GmbH',
+          'Universität des Saarlandes, Campus Starterzentrum, Geb. A1.2, 66123 Saarbrücken, DE',
+          '[zu prüfen]',
+          'KI-Textmodelle sowie Bildgenerierung (FLUX.2 [klein])',
+          'Verarbeitung in der EU. AVV: https://melious.ai/de/legal/dpa. Kein Training.',
+        ],
+        [
+          'European Perspective SAS (Staan)',
+          '42 avenue de la Porte de Clichy, 75017 Paris, FR (RCS Paris 928 439 785)',
+          '[zu prüfen]',
+          'Websuche (Suchanfragen)',
+          'Verarbeitung ausschließlich bei OVH in FR (EU). Suchanfragen werden 25 Monate gespeichert. Meldung von Datenpannen binnen 48 h; neue Unterauftragnehmer mit 20 Tagen Vorlauf, Widerspruch binnen 15 Tagen.',
         ],
         [
           'Black Forest Labs ([Vertragsentität eintragen])',

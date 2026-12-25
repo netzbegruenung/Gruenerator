@@ -1,9 +1,12 @@
 import { useColorScheme } from 'react-native';
 
+import { colors } from './colors';
+
 /**
- * Farben der Dashboard-Flächen (Wissen, Briefing, Umfragen). Die Werte stammen aus
- * `apps/web/src/components/dashboard/dashboardTokens.css`; wo das Web Transparenz
- * nutzt, steht hier der fertige Wert. Komponenten lesen sie nur über
+ * Farben der Dashboard-Flächen (Briefing, Umfragen und der Schlagzeilen-Slider auf
+ * Tools). Bis 12/2026 Magenta wie im Web (`dashboardTokens.css`); die App nimmt
+ * seitdem ihr eigenes Grün aus `colors.primary`, die Seite den Vanilleton aller
+ * Tabs. Die Namen `mg*` sind geblieben. Komponenten lesen sie nur über
  * {@link useDashboardColors}, nie als Literal.
  */
 export interface DashboardColors {
@@ -21,25 +24,25 @@ export interface DashboardColors {
 
 export const dashboardColors = {
   light: {
-    mg: '#b0005f',
-    mgInk: '#8a004a',
-    onMg: '#ffffff',
-    mgTint: '#fce4ef',
-    mgTint2: '#f8cfe1',
-    mgSub: '#6e2a4c',
-    mgDot: '#e7c3d4',
-    page: '#f9f6f7',
-    card: '#ffffff',
-    skeleton: '#efe8eb',
+    mg: colors.primary[600],
+    mgInk: colors.primary[600],
+    onMg: colors.white,
+    mgTint: colors.primary[50],
+    mgTint2: colors.primary[100],
+    mgSub: colors.primary[700],
+    mgDot: colors.primary[200],
+    page: colors.neutral[500],
+    card: colors.white,
+    skeleton: '#ece8df',
   },
   dark: {
-    mg: '#f06ba8',
-    mgInk: '#f7b3d2',
+    mg: colors.primary[300],
+    mgInk: colors.primary[200],
     onMg: '#161314',
-    mgTint: '#3a1a2b',
-    mgTint2: '#4a2238',
-    mgSub: '#d9a3bd',
-    mgDot: '#5a3447',
+    mgTint: colors.primary[900],
+    mgTint2: colors.primary[800],
+    mgSub: colors.primary[300],
+    mgDot: colors.primary[800],
     page: '#161314',
     card: '#242022',
     skeleton: '#332c30',

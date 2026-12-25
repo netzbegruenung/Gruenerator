@@ -64,6 +64,8 @@ export interface DocumentUpdateData {
   /** Extracted plain text, kept so the source never has to be fetched again. */
   markdownContent?: string | null | undefined;
   pageCount?: number | undefined;
+  /** Relative path of the kept original (`documentOriginals.ts`). */
+  filePath?: string | null | undefined;
   /** Setzt den Absturzschutz des Ingest-Workers zurück (`documentIngestWorker.ts`). */
   processingAttempts?: number | undefined;
   additionalMetadata?: Record<string, unknown> | undefined;
@@ -97,15 +99,6 @@ export interface DocumentStats {
 }
 
 /**
- * Bulk delete result
- */
-export interface BulkDeleteResult {
-  success: boolean;
-  deletedCount: number;
-  deletedIds: string[];
-}
-
-/**
  * User document mode result
  */
 export interface UserDocumentModeResult {
@@ -119,11 +112,4 @@ export interface UserDocumentModeResult {
 export interface DeleteResult {
   success: boolean;
   deletedId: string;
-}
-
-/**
- * Document with text
- */
-export interface DocumentWithText extends DocumentRecord {
-  text?: string | undefined;
 }

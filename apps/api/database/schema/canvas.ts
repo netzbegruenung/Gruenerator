@@ -50,3 +50,25 @@ export const canvasStateVersions = pgTable(
 );
 
 export type CanvasStateVersionRow = InferSelectModel<typeof canvasStateVersions>;
+
+/**
+ * Sharepics zur Qualitätskontrolle: die Spec eines Chat-Sharepics, nur nach
+ * Einwilligung (`profiles.sharepic_quality_consent`). Mirrors
+ * `migrations/zz_20261221b_sharepic_quality_samples.sql`; FK on canvas and
+ * profile cascade. See `services/sharepicQuality/`.
+ */
+export const sharepicQualitySamples = pgTable(
+  'sharepic_quality_samples',
+  {
+    canvas_id: uuid('canvas_id').primaryKey(), // FK → collaborative_documents.id (ON DELETE CASCADE)
+    user_id: uuid('user_id').notNull(), // FK → profiles.id (ON DELETE CASCADE)
+    created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    variant: jsonb('variant').$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [
+    index('idx_sharepic_quality_samples_created').on(t.created_at, t.canvas_id),
+    index('idx_sharepic_quality_samples_user').on(t.user_id),
+  ]
+);
+
+export type SharepicQualitySampleRow = InferSelectModel<typeof sharepicQualitySamples>;

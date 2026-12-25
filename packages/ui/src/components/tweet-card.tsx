@@ -85,7 +85,7 @@ export function TweetCard({
             <p className="text-xs text-grey-400 m-0">{authorHandle}</p>
           </div>
         </div>
-        {icon ?? <XIcon className="h-5 w-5 text-grey-300" />}
+        {icon ?? <XIcon className="h-5 w-5 text-muted-foreground" />}
       </div>
 
       <p className="text-[15px] leading-relaxed text-foreground m-0 flex-1">

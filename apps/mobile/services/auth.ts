@@ -379,7 +379,3 @@ export async function deleteAccount(): Promise<void> {
   }
   await logout();
 }
-
-export async function getStoredToken(): Promise<string | null> {
-  return secureStorage.getToken();
-}

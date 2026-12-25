@@ -1,8 +1,7 @@
 import { type GroupContentResponse } from '@gruenerator/contracts';
 import { isApiErrorWithStatus } from '@gruenerator/shared/api';
 import { toGroupFeedItems } from '@gruenerator/shared/groups';
-import { motion } from 'motion/react';
-import { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
+import { useState, useCallback, useMemo, memo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { useAuthStore } from '../../../stores/authStore';
@@ -18,7 +17,8 @@ import {
   useGroupSharing,
 } from '../hooks/useGroups';
 
-import GroupInfoSection, { type GroupData } from './GroupInfoSection';
+import { ProjectNotice } from './project/ProjectNotice';
+import ProjectPage, { type GroupData } from './project/ProjectPage';
 
 interface GroupDetailSectionProps {
   groupId: string;
@@ -30,13 +30,7 @@ const GroupDetailSection = memo(
   ({ groupId, onSuccessMessage, onErrorMessage }: GroupDetailSectionProps) => {
     const user = useAuthStore((s) => s.user);
 
-    const [isEditingName, setIsEditingName] = useState(false);
-    const [editedGroupName, setEditedGroupName] = useState('');
-    const [isEditingDescription, setIsEditingDescription] = useState(false);
-    const [editedGroupDescription, setEditedGroupDescription] = useState('');
     const [joinLinkCopied, setJoinLinkCopied] = useState(false);
-
-    const isInitialized = useRef(false);
 
     // `groupDetailsKey(groupId)` is one cache entry with ONE shape. This view
     // needs a different shape, so it derives it here instead of fetching the
@@ -49,7 +43,6 @@ const GroupDetailSection = memo(
       isLoading: isLoadingDetails,
       isError: isErrorDetails,
       error: errorDetails,
-      refetch: refetchGroupData,
     } = useGroupDetails(groupId);
 
     // The system group holds every user and has no presence room (the server
@@ -90,8 +83,7 @@ const GroupDetailSection = memo(
     const navigate = useNavigate();
     const showTrashUndo = useTrashUndoToast();
 
-    const { deleteGroup, isDeletingGroup, updateGroupName, updateGroupInfo, isUpdatingGroupName } =
-      useGroups({ isActive: true });
+    const { deleteGroup, isDeletingGroup } = useGroups({ isActive: true });
 
     const { uploadAvatar, isUploadingAvatar, deleteAvatar, isDeletingAvatar } =
       useGroupAvatar(groupId);
@@ -117,15 +109,6 @@ const GroupDetailSection = memo(
       [groupContent]
     );
 
-    useEffect(() => {
-      if (!data) return;
-      if (!isInitialized.current) {
-        setEditedGroupName(data.groupInfo?.name || '');
-        setEditedGroupDescription(data.groupInfo?.description || '');
-        isInitialized.current = true;
-      }
-    }, [data]);
-
     const getJoinUrl = useCallback(() => {
       if (!data?.joinToken) return '';
       return `${getPublicAppOrigin()}/join-group/${data.joinToken}`;
@@ -136,15 +119,14 @@ const GroupDetailSection = memo(
         .writeText(getJoinUrl())
         .then(() => {
           setJoinLinkCopied(true);
+          onSuccessMessage('Einladungslink kopiert.');
           setTimeout(() => setJoinLinkCopied(false), 3000);
         })
-        .catch((err) => console.error('Failed to copy link:', err));
-    }, [getJoinUrl]);
+        .catch(() => onErrorMessage('Der Link konnte nicht kopiert werden.'));
+    }, [getJoinUrl, onSuccessMessage, onErrorMessage]);
 
     const confirmDeleteGroup = useCallback(() => {
       if (!groupId || !data?.isAdmin) return;
-      onSuccessMessage('');
-      onErrorMessage('');
       const title = data.groupInfo?.name ?? null;
       deleteGroup(groupId, {
         onSuccess: () => {
@@ -160,91 +142,7 @@ const GroupDetailSection = memo(
       deleteGroup,
       navigate,
       onErrorMessage,
-      onSuccessMessage,
       showTrashUndo,
-    ]);
-
-    const startEditingName = useCallback(() => {
-      if (data?.isAdmin) {
-        setIsEditingName(true);
-        setEditedGroupName(data?.groupInfo?.name || '');
-      }
-    }, [data?.isAdmin, data?.groupInfo?.name]);
-
-    const cancelEditingName = useCallback(() => {
-      setIsEditingName(false);
-      setEditedGroupName(data?.groupInfo?.name || '');
-    }, [data?.groupInfo?.name]);
-
-    const saveGroupName = useCallback(async () => {
-      if (!editedGroupName.trim() || editedGroupName === data?.groupInfo?.name) {
-        cancelEditingName();
-        return;
-      }
-      updateGroupName(groupId, editedGroupName.trim(), {
-        onSuccess: () => {
-          setIsEditingName(false);
-          onSuccessMessage('Name erfolgreich geändert!');
-          void refetchGroupData();
-        },
-        onError: (error: Error) => {
-          onErrorMessage('Fehler beim Ändern des Namens: ' + error.message);
-          setEditedGroupName(data?.groupInfo?.name || '');
-        },
-      });
-    }, [
-      editedGroupName,
-      data?.groupInfo?.name,
-      groupId,
-      updateGroupName,
-      cancelEditingName,
-      onSuccessMessage,
-      onErrorMessage,
-      refetchGroupData,
-    ]);
-
-    const startEditingDescription = useCallback(() => {
-      if (data?.isAdmin) {
-        setIsEditingDescription(true);
-        setEditedGroupDescription(data?.groupInfo?.description || '');
-      }
-    }, [data?.isAdmin, data?.groupInfo?.description]);
-
-    const cancelEditingDescription = useCallback(() => {
-      setIsEditingDescription(false);
-      setEditedGroupDescription(data?.groupInfo?.description || '');
-    }, [data?.groupInfo?.description]);
-
-    const saveGroupDescription = useCallback(async () => {
-      if (editedGroupDescription === (data?.groupInfo?.description || '')) {
-        cancelEditingDescription();
-        return;
-      }
-      updateGroupInfo(
-        groupId,
-        { name: data?.groupInfo?.name ?? '', description: editedGroupDescription },
-        {
-          onSuccess: () => {
-            setIsEditingDescription(false);
-            onSuccessMessage('Beschreibung erfolgreich geändert!');
-            void refetchGroupData();
-          },
-          onError: (error: Error) => {
-            onErrorMessage('Fehler beim Ändern der Beschreibung: ' + error.message);
-            setEditedGroupDescription(data?.groupInfo?.description || '');
-          },
-        }
-      );
-    }, [
-      editedGroupDescription,
-      data?.groupInfo?.description,
-      data?.groupInfo?.name,
-      groupId,
-      updateGroupInfo,
-      cancelEditingDescription,
-      onSuccessMessage,
-      onErrorMessage,
-      refetchGroupData,
     ]);
 
     // Error branch first: a failed query has no `data`, so the `!data` bail
@@ -254,27 +152,31 @@ const GroupDetailSection = memo(
       // plainly instead of showing a red error box.
       if (isApiErrorWithStatus(errorDetails, 403)) {
         return (
-          <div className="rounded-md border border-grey-200 bg-grey-50 p-lg text-center dark:border-grey-700 dark:bg-grey-800/40">
-            <p className="text-base font-medium text-grey-900 dark:text-grey-100">
-              Kein Zugriff auf dieses Projekt
-            </p>
-            <p className="mt-xs text-sm text-grey-600 dark:text-grey-400">
-              {errorDetails?.message || 'Du bist nicht Mitglied dieser Gruppe.'}
-            </p>
-            <button
-              type="button"
-              onClick={() => void navigate('/projekte')}
-              className="mt-md text-sm font-medium underline text-grey-700 dark:text-grey-300"
-            >
-              Zu meinen Projekten
-            </button>
-          </div>
+          <ProjectNotice>
+            <div className="rounded-md border border-grey-200 bg-grey-50 p-lg text-center dark:border-grey-700 dark:bg-grey-800/40">
+              <p className="text-base font-medium text-grey-900 dark:text-grey-100">
+                Kein Zugriff auf dieses Projekt
+              </p>
+              <p className="mt-xs text-sm text-grey-600 dark:text-grey-400">
+                {errorDetails?.message || 'Du bist nicht Mitglied dieses Projekts.'}
+              </p>
+              <button
+                type="button"
+                onClick={() => void navigate('/projekte')}
+                className="mt-md text-sm font-medium underline text-grey-700 dark:text-grey-300"
+              >
+                Zu meinen Projekten
+              </button>
+            </div>
+          </ProjectNotice>
         );
       }
       return (
-        <div className="rounded-md border border-red-200 bg-red-50 p-md text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
-          Fehler beim Laden der Gruppendetails: {errorDetails?.message || 'Unbekannter Fehler'}
-        </div>
+        <ProjectNotice>
+          <div className="rounded-md border border-red-200 bg-red-50 p-md text-sm text-red-700 dark:border-red-800 dark:bg-red-900/20 dark:text-red-400">
+            Fehler beim Laden der Projektdetails: {errorDetails?.message || 'Unbekannter Fehler'}
+          </div>
+        </ProjectNotice>
       );
     }
 
@@ -283,75 +185,54 @@ const GroupDetailSection = memo(
     }
 
     return (
-      <motion.div
-        className="flex flex-col gap-sm"
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ duration: 0.3 }}
-      >
-        <GroupInfoSection
-          data={data}
-          groupId={groupId}
-          currentUserId={user?.id}
-          currentUserName={user?.display_name ?? null}
-          isEditingName={isEditingName}
-          editedGroupName={editedGroupName}
-          setEditedGroupName={setEditedGroupName}
-          isEditingDescription={isEditingDescription}
-          editedGroupDescription={editedGroupDescription}
-          setEditedGroupDescription={setEditedGroupDescription}
-          isUpdatingGroupName={isUpdatingGroupName}
-          isDeletingGroup={isDeletingGroup}
-          joinLinkCopied={joinLinkCopied}
-          getJoinUrl={getJoinUrl}
-          copyJoinLink={copyJoinLink}
-          startEditingName={startEditingName}
-          cancelEditingName={cancelEditingName}
-          saveGroupName={saveGroupName}
-          startEditingDescription={startEditingDescription}
-          cancelEditingDescription={cancelEditingDescription}
-          saveGroupDescription={saveGroupDescription}
-          confirmDeleteGroup={confirmDeleteGroup}
-          onlineUserIds={onlineUserIds}
-          feedItems={feedItems}
-          isLoadingSharedContent={isLoadingGroupContent}
-          onUnshareContent={(contentId, contentType) => {
-            if (!window.confirm('Aus dem Projekt entfernen?')) return;
-            unshareContent.mutate(
-              { contentId, contentType },
-              {
-                onSuccess: () => onSuccessMessage('Aus dem Projekt entfernt.'),
-                onError: (error) => onErrorMessage(error.message),
-              }
-            );
-          }}
-          onSetShareWrite={(contentId, write) =>
-            setShareWrite.mutate(
-              { contentId, write },
-              {
-                onSuccess: () =>
-                  onSuccessMessage(
-                    write
-                      ? 'Mitglieder können jetzt bearbeiten.'
-                      : 'Mitglieder können jetzt nur lesen.'
-                  ),
-                onError: (error) => onErrorMessage(error.message),
-              }
-            )
-          }
-          refetchSharedContent={refetchGroupContent}
-          onUploadAvatar={(file) => uploadAvatar(file)}
-          onDeleteAvatar={() => deleteAvatar()}
-          isUploadingAvatar={isUploadingAvatar || isDeletingAvatar}
-          onAddLink={addLink}
-          onUpdateLink={updateLink}
-          onDeleteLink={deleteLink}
-          isAddingLink={isAddingLink}
-          isUpdatingLink={isUpdatingLink}
-          onSuccessMessage={onSuccessMessage}
-          onErrorMessage={onErrorMessage}
-        />
-      </motion.div>
+      <ProjectPage
+        data={data}
+        groupId={groupId}
+        currentUserId={user?.id}
+        currentUserName={user?.display_name ?? null}
+        isDeletingGroup={isDeletingGroup}
+        joinLinkCopied={joinLinkCopied}
+        copyJoinLink={copyJoinLink}
+        confirmDeleteGroup={confirmDeleteGroup}
+        onlineUserIds={onlineUserIds}
+        feedItems={feedItems}
+        isLoadingSharedContent={isLoadingGroupContent}
+        onUnshareContent={(contentId, contentType) => {
+          if (!window.confirm('Aus dem Projekt entfernen?')) return;
+          unshareContent.mutate(
+            { contentId, contentType },
+            {
+              onSuccess: () => onSuccessMessage('Aus dem Projekt entfernt.'),
+              onError: (error) => onErrorMessage(error.message),
+            }
+          );
+        }}
+        onSetShareWrite={(contentId, write) =>
+          setShareWrite.mutate(
+            { contentId, write },
+            {
+              onSuccess: () =>
+                onSuccessMessage(
+                  write
+                    ? 'Mitglieder können jetzt bearbeiten.'
+                    : 'Mitglieder können jetzt nur lesen.'
+                ),
+              onError: (error) => onErrorMessage(error.message),
+            }
+          )
+        }
+        refetchSharedContent={refetchGroupContent}
+        onUploadAvatar={(file) => uploadAvatar(file)}
+        onDeleteAvatar={() => deleteAvatar()}
+        isUploadingAvatar={isUploadingAvatar || isDeletingAvatar}
+        onAddLink={addLink}
+        onUpdateLink={updateLink}
+        onDeleteLink={deleteLink}
+        isAddingLink={isAddingLink}
+        isUpdatingLink={isUpdatingLink}
+        onSuccessMessage={onSuccessMessage}
+        onErrorMessage={onErrorMessage}
+      />
     );
   }
 );

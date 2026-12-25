@@ -163,18 +163,24 @@ describe('INTERMEDIATE_LANES fallback chains', () => {
     }
   });
 
-  it('runs the small stages on Gemma, not GreenPT, with Small 3.2 behind', () => {
-    // 19.11.2026: GreenPT Small 3.2 lag im Median bei 8,4 s (intermediateLanes.ts).
-    // `standard` trägt die engen Sperren und nimmt `:speed`, `trivial` ist
-    // Hintergrundarbeit und nimmt den sparsamen `:eco`. Hinter dem Primär
-    // dasselbe kleine Modell bei zwei weiteren Vertragspartnern.
+  it('runs the small stages on the named routes Speed and Eco', () => {
+    // Seit 18.12.2026 (tierRoutes.ts): `standard` trägt die engen Sperren und
+    // fährt „Speed" (Mistral 5 Nano, 461 ms Median gegen 849 ms für Gemma
+    // `:speed`), `trivial` ist Hintergrundarbeit und fährt „Eco" (`:eco`).
     const chain = (lane: 'trivial' | 'standard') => {
       const config = INTERMEDIATE_LANES[lane];
       return [config, ...config.fallback].map((t) => `${t.provider}/${t.model}`);
     };
-    const behind = ['cortecs/mistral-small-3.2-24b-instruct-2506', 'mistral/mistral-small-latest'];
-    expect(chain('standard')).toEqual(['melious/gemma-4-31b:speed', ...behind]);
-    expect(chain('trivial')).toEqual(['melious/gemma-4-31b:eco', ...behind]);
+    expect(chain('standard')).toEqual([
+      'mistral/mistral-5-nano',
+      'cortecs/gemma-4-31b-it',
+      'melious/gemma-4-31b:balanced',
+    ]);
+    expect(chain('trivial')).toEqual([
+      'melious/gemma-4-31b:eco',
+      'cortecs/gemma-4-31b-it',
+      'mistral/mistral-small-latest',
+    ]);
   });
 
   it('keeps the reasoning lane out of the small-budget stages', () => {
@@ -254,8 +260,9 @@ describe('resolveIntermediateChain under a slow verdict', () => {
         expect(declared).toContain(`${target.provider}/${target.model}`);
       }
       // Der konkrete Einfallsweg von damals, als Regressionsanker behalten.
+      // (`cortecs/gemma-4-31b-it` steht seit 18.12.2026 in beiden Routen
+      // deklariert und ist deshalb kein Fremdkörper mehr.)
       expect(chain.map((t) => t.model)).not.toContain('verdigado-pro');
-      expect(chain.map((t) => t.model)).not.toContain('gemma-4-31b-it');
     }
   });
 
@@ -263,8 +270,8 @@ describe('resolveIntermediateChain under a slow verdict', () => {
     configured.delete('cortecs');
 
     expect(resolveIntermediateChain('standard').map((t) => t.provider)).toEqual([
-      'melious',
       'mistral',
+      'melious',
     ]);
   });
 

@@ -85,26 +85,6 @@ describe('AssistantMessage — evidenceWeak', () => {
   });
 });
 
-describe('AssistantMessage — answer mode chip', () => {
-  it('shows the mode of a notebook answer, live or reloaded', () => {
-    renderWith({ answerMode: 'praezision', answerModeReason: 'explicit' });
-    expect(screen.getByText('Präzisionsmodus')).toBeInTheDocument();
-    expect(screen.queryByText('automatisch gewählt')).toBeNull();
-  });
-
-  it('shows it while the answer is still streaming', () => {
-    renderWith({ answerMode: 'chat', answerModeReason: 'guard' }, { type: 'running' });
-    expect(screen.getByText('Chatmodus')).toBeInTheDocument();
-    expect(screen.getByText('automatisch gewählt')).toBeInTheDocument();
-  });
-
-  it('shows nothing on an answer without a mode', () => {
-    renderWith({});
-    expect(screen.queryByText('Chatmodus')).toBeNull();
-    expect(screen.queryByText('Präzisionsmodus')).toBeNull();
-  });
-});
-
 describe('AssistantMessage — action row', () => {
   const withText = (actions?: boolean) => {
     h.message.metadata = { custom: {} };
@@ -133,5 +113,44 @@ describe('AssistantMessage — action row', () => {
   it('leaves them out where the surface turns them off', () => {
     withText(false);
     expect(screen.queryByTestId('message-actions')).toBeNull();
+  });
+});
+
+describe('AssistantMessage — memory stays out of the chat', () => {
+  afterEach(() => {
+    h.message.metadata = { custom: {} };
+  });
+
+  it('renders nothing about memory, even for an older row that still carries memoryChanges', () => {
+    h.message.metadata = {
+      custom: {
+        memoryChanges: [{ id: 'mem1', kind: 'fakt', text: 'Ist Stadträtin.', action: 'added' }],
+      },
+    };
+    h.message.status = { type: 'complete' };
+    render(<AssistantMessage />);
+    expect(screen.queryByText(/Ist Stadträtin/)).toBeNull();
+    expect(screen.queryByText(/Gemerkt/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /vergessen/i })).toBeNull();
+  });
+});
+
+describe('AssistantMessage — loading icon', () => {
+  const animal = (root: HTMLElement) => root.querySelector('.friend-loading');
+
+  it("waits with the friend's animal in a friend's chat", () => {
+    const { container } = renderWith({ agentId: 'gruenerator-friend-social' }, { type: 'running' });
+    expect(animal(container)).not.toBeNull();
+  });
+
+  it('stops the animation once the answer is finished', () => {
+    const { container } = renderWith({ agentId: 'gruenerator-friend-social' });
+    expect(container.querySelector('.friend-figure')).not.toBeNull();
+    expect(animal(container)).toBeNull();
+  });
+
+  it('keeps the cog everywhere else', () => {
+    const { container } = renderWith({}, { type: 'running' });
+    expect(container.querySelector('.friend-figure')).toBeNull();
   });
 });

@@ -22,6 +22,18 @@ describe('confirmGate', () => {
     });
   });
 
+  it('mcp: asks without a thread on confirm=false and records no chat question', () => {
+    const state = { confirmMode: 'mcp' } as unknown as ChatGraphState;
+    const out = gate(state, { threadId: null, confirm: false });
+    expect(out).toMatchObject({ needsConfirmation: true });
+    expect(state.chatArtifactQuestions).toBeUndefined();
+  });
+
+  it('mcp: confirm=true is the consent of the client and acts without a thread', () => {
+    const state = { confirmMode: 'mcp' } as unknown as ChatGraphState;
+    expect(gate(state, { threadId: null, confirm: true })).toBeNull();
+  });
+
   it('asks back on the first call (confirm=false)', () => {
     const out = gate(stateWith('ja'), { confirm: false });
     expect(out).toMatchObject({ needsConfirmation: true });

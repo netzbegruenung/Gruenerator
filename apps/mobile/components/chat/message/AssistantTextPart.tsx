@@ -1,9 +1,12 @@
 import { useAuiState } from '@assistant-ui/react-native';
 import { parseSourceLinkHref } from '@gruenerator/shared/utils';
+import { router } from 'expo-router';
 import { useCallback, useContext, useMemo } from 'react';
 
 import { useTheme } from '../../../hooks/useTheme';
+import { actionUrlToRoute } from '../../../utils/actionUrl';
 import { makeCodeMarkdownRules } from '../code/codeMarkdownRules';
+import { safeMarkdownImageRules } from '../markdownImageRule';
 import { getMarkdownStyles } from '../markdownStyles';
 import { MathText } from '../math/MathText';
 import { makeCitationMarkdownRules } from '../tool-ui/citationMarkdownRules';
@@ -22,6 +25,7 @@ export function AssistantTextPart(props: { text: string }) {
   // collision is a visible decision rather than a silent overwrite.
   const rules = useMemo(
     () => ({
+      ...safeMarkdownImageRules,
       ...makeCodeMarkdownRules(theme, isStreaming),
       ...(citationCtx
         ? makeCitationMarkdownRules(citationCtx.citationMap, citationCtx.onCitationPress)
@@ -31,11 +35,17 @@ export function AssistantTextPart(props: { text: string }) {
   );
   // A source link `[Titel](quelle:N)` opens its citation's document; its
   // scheme must never reach Linking. While streaming, before the citations
-  // arrive, the tap does nothing. Every other link opens as before.
+  // arrive, the tap does nothing. A path of ours (`/boards/…`, `/projekte/…`,
+  // as in a friend's or the daily briefing's message) has no scheme either:
+  // it opens inside the app. Every other link opens as before.
   const onLinkPress = useCallback(
     (url: string) => {
       const id = parseSourceLinkHref(url);
-      if (id === null) return true;
+      if (id === null) {
+        if (!/^\/(?!\/)/.test(url)) return true;
+        router.push(actionUrlToRoute(url));
+        return false;
+      }
       const citation = citationCtx?.citationMap.get(id);
       if (citation) citationCtx?.onSourceLinkPress(citation);
       return false;

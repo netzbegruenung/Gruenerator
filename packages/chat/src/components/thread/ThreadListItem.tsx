@@ -35,6 +35,7 @@ import {
   getThreadTags,
   isBriefingUnread,
   isThreadReadOnly,
+  isThreadTemporary,
   subscribeThreadTags,
 } from '../../runtime/GrueneratorThreadListAdapter';
 import { useAgentStore } from '../../stores/chatStore';
@@ -124,7 +125,7 @@ function useSafeThreadAction(action: 'delete' | 'archive' | 'unarchive') {
       // in-flight switch dies at its generation check instead.
       if (action === 'delete') {
         const remoteId = aui.threadListItem.getState().remoteId ?? null;
-        if (remoteId && pathNamesThread(nav?.activePath, remoteId)) {
+        if (remoteId && pathNamesThread(nav?.getActivePath(), remoteId)) {
           await auiPromise(aui.threads.switchToNewThread()).catch((err) => {
             console.warn('[ThreadList] Could not start a new thread before delete:', err);
           });
@@ -202,7 +203,7 @@ function ExternalThreadItem() {
         className="flex min-w-0 flex-1 items-center text-left"
       >
         <div className="min-w-0 flex-1">
-          <p className="truncate text-sm">{title ?? 'Notebook'}</p>
+          <p className="truncate text-[15px]">{title ?? 'Notebook'}</p>
         </div>
       </button>
     </div>
@@ -248,6 +249,16 @@ export function GrueneratorThreadListItem() {
     if (remoteId) useChatPinsStore.getState().togglePin(remoteId);
   }, [remoteId]);
 
+  // A „Temporärer Chat" is not in the history: the server never lists it, and
+  // the open one (which the runtime keeps as a list item) draws no row either.
+  const temporary = useSyncExternalStore(
+    subscribeThreadTags,
+    () => isThreadTemporary(remoteId ?? ''),
+    () => isThreadTemporary(remoteId ?? '')
+  );
+
+  if (temporary) return null;
+
   if (externalId) {
     return <ExternalThreadItem />;
   }
@@ -266,7 +277,7 @@ export function GrueneratorThreadListItem() {
         {threadPath ? (
           <a href={threadPath} onClick={handleOpen} className="flex min-w-0 flex-1 items-center">
             <div className="flex min-w-0 flex-1 items-center gap-1.5">
-              <p className="min-w-0 truncate text-sm">
+              <p className="min-w-0 truncate text-[15px]">
                 <ThreadListItemPrimitive.Title fallback="Neue Unterhaltung" />
               </p>
               {briefingUnread && (
@@ -289,7 +300,7 @@ export function GrueneratorThreadListItem() {
           // Draft row: no server-side thread yet, so there is nothing to link to.
           <ThreadListItemPrimitive.Trigger className="flex min-w-0 flex-1 items-center text-left">
             <div className="min-w-0 flex-1">
-              <p className="truncate text-sm">
+              <p className="truncate text-[15px]">
                 <ThreadListItemPrimitive.Title fallback="Neue Unterhaltung" />
               </p>
             </div>
@@ -413,7 +424,7 @@ export function GrueneratorArchivedThreadListItem() {
       {threadPath ? (
         <a href={threadPath} onClick={handleOpen} className="flex min-w-0 flex-1 items-center">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm">
+            <p className="truncate text-[15px]">
               <ThreadListItemPrimitive.Title fallback="Neue Unterhaltung" />
             </p>
           </div>
@@ -421,7 +432,7 @@ export function GrueneratorArchivedThreadListItem() {
       ) : (
         <ThreadListItemPrimitive.Trigger className="flex min-w-0 flex-1 items-center text-left">
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm">
+            <p className="truncate text-[15px]">
               <ThreadListItemPrimitive.Title fallback="Neue Unterhaltung" />
             </p>
           </div>

@@ -2,7 +2,7 @@ import { decodeSiteDraft, setSiteField } from '@gruenerator/contracts/site-ydoc'
 import { act, screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
-import { BASE_DRAFT } from '../../../draft/testDoc';
+import { BASE_DRAFT, blocksOf } from '../../../draft/testDoc';
 import { renderWithDraft } from '../../../test/renderWithDraft';
 
 import { ContactSectionEditor } from './ContactSectionEditor';
@@ -10,7 +10,7 @@ import { ContactSectionEditor } from './ContactSectionEditor';
 vi.mock('../common/ImageUpload', () => ({ ImageUpload: () => null }));
 
 // The standard page of the test draft has one contact block; its id comes from the seed.
-const CONTACT = BASE_DRAFT.blocks.find((block) => block.type === 'contact')!.id;
+const CONTACT = blocksOf(BASE_DRAFT).find((block) => block.type === 'contact')!.id;
 
 describe('ContactSectionEditor', () => {
   it('typing a phone number writes contact_phone (#5801)', async () => {
@@ -31,8 +31,22 @@ describe('ContactSectionEditor', () => {
     expect(screen.getByLabelText('Telefon')).toHaveValue('050 1');
   });
 
+  it('holds the social media links of the site', async () => {
+    const { user, ydoc } = renderWithDraft(<ContactSectionEditor blockId={CONTACT} />);
+    await user.type(screen.getByLabelText('Instagram'), 'https://instagram.com/anna');
+    expect(decodeSiteDraft(ydoc).social_links).toEqual({
+      instagram: 'https://instagram.com/anna',
+    });
+  });
+
   it('has no address field', () => {
     renderWithDraft(<ContactSectionEditor blockId={CONTACT} />);
     expect(screen.queryByLabelText('Adresse')).toBeNull();
+  });
+
+  it('leaves the background to the BlockForm background control (rendered once there)', () => {
+    renderWithDraft(<ContactSectionEditor blockId={CONTACT} />);
+    expect(screen.queryByText('Hintergrundbild')).toBeNull();
+    expect(screen.queryByText('Hintergrund')).toBeNull();
   });
 });

@@ -26,8 +26,6 @@ import { useMemo, type JSX, type ReactNode } from 'react';
 import { PiFileText, PiImage, PiLayout, PiNotebook, PiSparkle, PiSticker } from 'react-icons/pi';
 
 import { type NotebookCollection } from '../../../types/notebook';
-import { useNotebookCollections, useUserTemplates } from '../../auth/hooks/useProfileData';
-import { type UserTemplate } from '../../auth/services/profileApiService';
 import {
   useAddNotebookGroupShare,
   useNotebookGroupShares,
@@ -36,6 +34,8 @@ import {
   useSetNotebookIsPublic,
   useSetNotebookShareMode,
 } from '../../notebook/hooks/useNotebookSharing';
+import { useNotebookCollections, useUserTemplates } from '../../profile/hooks/useProfileData';
+import { type UserTemplate } from '../../profile/services/profileApiService';
 
 import { OwnItemPicker, type OwnItem, type OwnItemBadge } from './OwnItemPicker';
 import { applySharing, sharingVisibility, type SharingState } from './sharing';
@@ -324,7 +324,7 @@ function AssetVisibility({ item, onBack, onDone }: StepProps & { item: StudioAss
     <VisibilityStep
       current={item.visibility === 'public' ? 'public' : 'private'}
       currentGroupIds={[]}
-      projectUnavailable="Sticker und Hintergründe lassen sich noch nicht in Projekte und Gruppen teilen."
+      projectUnavailable="Sticker und Hintergründe lassen sich noch nicht in Projekte teilen."
       publicRequirement="rights"
       initialAudience={item.audience}
       onBack={onBack}
@@ -419,7 +419,8 @@ export const ADD_KINDS: readonly AddKind[] = [
     pluralLabel: 'Agents',
     hint: 'Eine KI-Persönlichkeit mit Rolle und Wissen',
     icon: <PiSparkle aria-hidden />,
-    create: { href: '/agents/new', label: 'Agent erstellen' },
+    // Neue Agents gibt es nicht mehr — wer keinen hat, legt ein Rezept an.
+    create: { href: '/projekte/rezept/neu', label: 'Rezept erstellen' },
     useItems: useOwnAgents,
     Visibility: AgentVisibility,
   }),
@@ -429,7 +430,7 @@ export const ADD_KINDS: readonly AddKind[] = [
     pluralLabel: 'Rezepte',
     hint: 'Eine Anleitung für eine Textsorte',
     icon: <PiFileText aria-hidden />,
-    create: { href: '/agentura/rezept/neu', label: 'Rezept erstellen' },
+    create: { href: '/projekte/rezept/neu', label: 'Rezept erstellen' },
     useItems: useOwnRecipeItems,
     Visibility: RecipeVisibility,
   }),

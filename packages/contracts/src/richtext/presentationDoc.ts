@@ -14,6 +14,7 @@ import {
   type Slide,
   type SlideFontSize,
   type SlideLayout,
+  type SlideTextAlign,
   type SlideTransition,
 } from '../schemas/presentations.js';
 
@@ -70,6 +71,7 @@ export function yMapToSlide(m: Y.Map<unknown>, ydoc: Y.Doc): Slide {
     codeLanguage: (m.get('codeLanguage') as string | null) ?? null,
     variant: Number(m.get('variant') ?? 0),
     fontSize: (m.get('fontSize') as SlideFontSize | null) ?? null,
+    textAlign: (m.get('textAlign') as SlideTextAlign | null) ?? null,
   };
 }
 
@@ -90,6 +92,7 @@ export function slideToYMap(slide: Slide): Y.Map<unknown> {
   m.set('codeLanguage', slide.codeLanguage ?? null);
   m.set('variant', slide.variant ?? 0);
   m.set('fontSize', slide.fontSize ?? null);
+  m.set('textAlign', slide.textAlign ?? null);
   return m;
 }
 
@@ -196,6 +199,7 @@ export function applyPresentationOperations(
               transition: null,
               fragments: false,
               fontSize: op.fontSize && op.fontSize !== 'auto' ? op.fontSize : null,
+              textAlign: op.textAlign && op.textAlign !== 'auto' ? op.textAlign : null,
             };
             const idx = op.at != null ? clampInsert(op.at - 1, arr.length) : arr.length;
             arr.insert(idx, [slideToYMap(slide)]);
@@ -235,6 +239,9 @@ export function applyPresentationOperations(
             // 'auto' is the explicit reset literal — null would mean "no change".
             if (op.fontSize != null) {
               m.set('fontSize', op.fontSize === 'auto' ? null : op.fontSize);
+            }
+            if (op.textAlign != null) {
+              m.set('textAlign', op.textAlign === 'auto' ? null : op.textAlign);
             }
             applied += 1;
             break;

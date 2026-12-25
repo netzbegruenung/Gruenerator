@@ -11,11 +11,12 @@ import { describe, expect, it } from 'vitest';
 
 import {
   LegacyNotebookIdRedirectComponent,
+  LegacyRecipeEditorRedirectComponent,
   RetiredStudioCategoryRedirectComponent,
-  StickerDiscoverRedirectComponent,
   VorlagenMeineRedirectComponent,
   routes,
 } from './routes';
+import { StickerDiscoverRedirectComponent } from './StickerDiscoverRedirect';
 
 function LandingProbe() {
   const location = useLocation();
@@ -93,7 +94,7 @@ describe('RetiredStudioCategoryRedirect', () => {
             path="/studio/:category/:type"
             element={<RetiredStudioCategoryRedirectComponent />}
           />
-          <Route path="/studio" element={<LandingProbe />} />
+          <Route path="/workplace" element={<LandingProbe />} />
           <Route path="/vorlagen" element={<LandingProbe />} />
           <Route path="/studio/bild" element={<LandingProbe />} />
         </Routes>
@@ -125,9 +126,9 @@ describe('RetiredStudioCategoryRedirect', () => {
     }
   );
 
-  it.each(['/studio/ki-alt', '/studio/unknown/type'])('sends %s to the studio landing', (entry) => {
+  it.each(['/studio/ki-alt', '/studio/unknown/type'])('sends %s to the Workplace', (entry) => {
     renderStudioRedirectFrom(entry);
-    expect(screen.getByTestId('path')).toHaveTextContent(/^\/studio$/);
+    expect(screen.getByTestId('path')).toHaveTextContent(/^\/workplace$/);
   });
 });
 
@@ -152,5 +153,39 @@ describe('StickerDiscoverRedirect', () => {
   it('keeps the search', () => {
     renderDiscover('/studio/sticker/entdecken?q=sonne');
     expect(screen.getByTestId('search')).toHaveTextContent('?art=sticker&q=sonne');
+  });
+});
+
+describe('LegacyRecipeEditorRedirect', () => {
+  function renderRecipeRedirectFrom(entry: string, state?: unknown) {
+    render(
+      <MemoryRouter initialEntries={[state === undefined ? entry : { pathname: entry, state }]}>
+        <Routes>
+          <Route path="/agentura/rezept/neu" element={<LegacyRecipeEditorRedirectComponent />} />
+          <Route
+            path="/agentura/rezept/:mention/bearbeiten"
+            element={<LegacyRecipeEditorRedirectComponent />}
+          />
+          <Route path="/projekte/rezept/neu" element={<LandingProbe />} />
+          <Route path="/projekte/rezept/:mention/bearbeiten" element={<LandingProbe />} />
+        </Routes>
+      </MemoryRouter>
+    );
+  }
+
+  it('keeps ?projekt= on the way to /projekte/rezept/neu', () => {
+    renderRecipeRedirectFrom('/agentura/rezept/neu?projekt=g1');
+    expect(screen.getByTestId('path')).toHaveTextContent('/projekte/rezept/neu');
+    expect(screen.getByTestId('search')).toHaveTextContent('?projekt=g1');
+  });
+
+  it('carries the chat answer from „Als Rezept speichern" across the hop', () => {
+    renderRecipeRedirectFrom('/agentura/rezept/neu', { fromAnswer: { text: 'Hallo' } });
+    expect(screen.getByTestId('state')).toHaveTextContent('{"fromAnswer":{"text":"Hallo"}}');
+  });
+
+  it('moves the edit page with its mention', () => {
+    renderRecipeRedirectFrom('/agentura/rezept/pm%2Fkurz/bearbeiten');
+    expect(screen.getByTestId('path')).toHaveTextContent('/projekte/rezept/pm%2Fkurz/bearbeiten');
   });
 });

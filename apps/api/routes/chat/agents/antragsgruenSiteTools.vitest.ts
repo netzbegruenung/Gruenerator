@@ -17,6 +17,7 @@ import {
   makeAntragsgruenReadTool,
   pickSite,
   makeAntragsgruenSiteTool,
+  SITE_NEXT_STEPS,
   type SiteToolDeps,
 } from './antragsgruenSiteTools.js';
 
@@ -30,6 +31,8 @@ function makeCtx(deps: Partial<SiteToolDeps> = {}) {
   const sseEvents: Array<[string, unknown]> = [];
   const sse = {
     send: (event: string, payload: unknown) => sseEvents.push([event, payload]),
+    rendersConfirmAction: () => true,
+    acceptsAnotherConfirmCard: () => true,
   } as unknown as SSEWriter;
   const state = {
     agentConfig: { userId: 'user-1' },
@@ -40,7 +43,7 @@ function makeCtx(deps: Partial<SiteToolDeps> = {}) {
     host: 'antragsgruen.de',
     isAvailable: vi.fn(async () => true),
     sitesOrderedBy: vi.fn(async () => 0),
-    hasInviteeEmail: vi.fn(async () => true),
+    inviteeEmail: vi.fn(async () => 'anna@example.org'),
     ...deps,
   };
   const tool = makeAntragsgruenSiteTool({ state, sse, threadId: 'thread-1', sourceRegistry }, full);
@@ -60,6 +63,18 @@ describe('antragsgruen_seite_anlegen', () => {
     const [event, payload] = sseEvents[0] as [string, { type: string; payload?: unknown }];
     expect(event).toBe('confirm_action');
     expect(payload.type).toBe('create_antragsgruen_site');
+  });
+
+  // Nach dem Klick läuft kein Modell-Turn: Adresse und nächste Schritte muss das
+  // Modell schon zur Karte schreiben — also muss das Ergebnis sie liefern.
+  it('hands the model the invitee address and the next steps, and shows the address on the card', async () => {
+    const { run, sseEvents } = makeCtx();
+    const out = await run(ARGS);
+    expect(out.zugangsdaten_an).toBe('anna@example.org');
+    expect(out.naechste_schritte).toEqual(SITE_NEXT_STEPS);
+    expect(String(out.note)).toContain('anna@example.org');
+    const [, payload] = sseEvents[0] as [string, { metadata?: { key: string; value: string }[] }];
+    expect(payload.metadata).toContainEqual({ key: 'Zugangsdaten an', value: 'anna@example.org' });
   });
 
   it('rejects an address Antragsgrün would not take, before asking it', async () => {
@@ -83,7 +98,7 @@ describe('antragsgruen_seite_anlegen', () => {
   });
 
   it('needs an email address on the account to invite to', async () => {
-    const { run } = makeCtx({ hasInviteeEmail: vi.fn(async () => false) });
+    const { run } = makeCtx({ inviteeEmail: vi.fn(async () => null) });
     expect((await run(ARGS)).error).toMatch(/keine gültige E-Mail-Adresse/);
   });
 
@@ -121,7 +136,11 @@ describe('antragsgruen_antrag_stellen', () => {
 
   function motionCtx(sites: (typeof SITE)[]) {
     const sseEvents: Array<[string, unknown]> = [];
-    const sse = { send: (e: string, p: unknown) => sseEvents.push([e, p]) } as unknown as SSEWriter;
+    const sse = {
+      send: (e: string, p: unknown) => sseEvents.push([e, p]),
+      rendersConfirmAction: () => true,
+      acceptsAnotherConfirmCard: () => true,
+    } as unknown as SSEWriter;
     const state = { agentConfig: { userId: 'user-1' }, messages: [] } as unknown as ChatGraphState;
     const tool = makeAntragsgruenMotionTool(
       {
@@ -177,7 +196,11 @@ describe('antragsgruen_tagesordnung', () => {
 
   function agendaCtx(read = vi.fn(async () => [{ id: 1, code: '1.', title: 'Begrüßung' }])) {
     const sseEvents: Array<[string, unknown]> = [];
-    const sse = { send: (e: string, p: unknown) => sseEvents.push([e, p]) } as unknown as SSEWriter;
+    const sse = {
+      send: (e: string, p: unknown) => sseEvents.push([e, p]),
+      rendersConfirmAction: () => true,
+      acceptsAnotherConfirmCard: () => true,
+    } as unknown as SSEWriter;
     const state = { agentConfig: { userId: 'user-1' }, messages: [] } as unknown as ChatGraphState;
     const tool = makeAntragsgruenAgendaTool(
       {
@@ -265,7 +288,11 @@ describe('antragsgruen_seite_lesen', () => {
     const tool = makeAntragsgruenReadTool(
       {
         state,
-        sse: { send: () => {} } as unknown as SSEWriter,
+        sse: {
+          send: () => {},
+          rendersConfirmAction: () => true,
+          acceptsAnotherConfirmCard: () => true,
+        } as unknown as SSEWriter,
         threadId: 'thread-1',
         sourceRegistry: {
           note: (n: { content?: string }) => notes.push(String(n.content ?? '')),

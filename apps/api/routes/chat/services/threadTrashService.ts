@@ -19,6 +19,7 @@ import {
   upsertThreadRecallPoint,
 } from '../../../services/chat/threadRecallEmbeddingService.js';
 import { type QueryRunner } from '../../../services/docs/CollaborativeDocumentService.js';
+import { ownsThreadSql } from '../../../services/groups/projectThreadScope.js';
 import {
   type TrashCursor,
   trashKeysetWhere,
@@ -52,17 +53,31 @@ export type TrashedThreadLookup =
  *   cleanup would otherwise flood the Papierkorb;
  * - it belongs to a document (`doc_id`) — deleting a doc chat clears it, and
  *   `uq_chat_threads_doc_id` leaves no room for a trashed copy beside the
- *   fresh thread `ensureDocChatThread` creates on the next open.
+ *   fresh thread `ensureDocChatThread` creates on the next open;
+ * - it is a „Temporärer Chat" (`is_temporary`) — the promise is that it is
+ *   gone, not that it waits 30 days in the Papierkorb;
+ * - it is the sidebar chat of a website (`site_id`) — it is not listed
+ *   anywhere a Papierkorb entry would lead back to, and the next open creates
+ *   a fresh one.
  */
 export type TrashThreadResult = 'trashed' | 'deleted' | 'not_found' | 'forbidden';
 
 async function ownThreadRow(
   threadId: string,
   userId: string
-): Promise<{ doc_id: string | null } | 'not_found' | 'forbidden'> {
+): Promise<
+  | { doc_id: string | null; site_id: string | null; is_temporary: boolean }
+  | 'not_found'
+  | 'forbidden'
+> {
   if (!UUID_RE.test(threadId)) return 'not_found';
-  const rows = await getPostgresInstance().query<{ user_id: string; doc_id: string | null }>(
-    'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+  const rows = await getPostgresInstance().query<{
+    user_id: string;
+    doc_id: string | null;
+    site_id: string | null;
+    is_temporary: boolean;
+  }>(
+    'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
     [threadId]
   );
   if (rows.length === 0) return 'not_found';
@@ -118,6 +133,8 @@ export async function trashThread(threadId: string, userId: string): Promise<Tra
 
   const hardDelete =
     row.doc_id !== null ||
+    row.site_id !== null ||
+    row.is_temporary === true ||
     (await db.query('SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1', [threadId]))
       .length === 0;
   if (hardDelete) {
@@ -151,14 +168,17 @@ export async function getTrashedThread(
   userId: string
 ): Promise<TrashedThreadLookup> {
   if (!UUID_RE.test(threadId)) return { status: 'not_found' };
-  const rows = await getPostgresInstance().query<TrashedThreadRow & { user_id: string }>(
-    `SELECT id, title, thread_type, deleted_at, user_id FROM chat_threads
-     WHERE id = $1 AND deleted_at IS NOT NULL`,
-    [threadId]
+  // Besitz nach `ownsThreadSql`: wer aus dem Projekt eines Team-Chats
+  // ausgetreten ist, darf ihn weder wiederherstellen noch endgültig löschen.
+  const rows = await getPostgresInstance().query<TrashedThreadRow & { owns: boolean }>(
+    `SELECT id, title, thread_type, deleted_at, ${ownsThreadSql('chat_threads', '$2')} AS owns
+       FROM chat_threads
+      WHERE id = $1 AND deleted_at IS NOT NULL`,
+    [threadId, userId]
   );
   if (rows.length === 0) return { status: 'not_found' };
-  const { user_id, ...row } = rows[0];
-  if (user_id !== userId) return { status: 'forbidden' };
+  const { owns, ...row } = rows[0];
+  if (!owns) return { status: 'forbidden' };
   return { status: 'ok', row };
 }
 
@@ -198,7 +218,7 @@ export async function listTrashedThreads(
   params.push(opts.limit);
   return getPostgresInstance().query<TrashedThreadRow>(
     `SELECT id, title, thread_type, deleted_at FROM chat_threads
-     WHERE deleted_at IS NOT NULL AND user_id = $1 AND ${keyset}
+     WHERE deleted_at IS NOT NULL AND ${ownsThreadSql('chat_threads', '$1')} AND ${keyset}
      ORDER BY ${trashOrderBy('deleted_at', 'id')}
      LIMIT $${params.length}`,
     params
@@ -230,6 +250,47 @@ export function purgeThread(threadId: string, cutoff: Date | null): Promise<bool
     `DELETE FROM chat_threads
      WHERE id = $1 AND deleted_at IS NOT NULL AND ($2::timestamptz IS NULL OR deleted_at < $2)
      RETURNING id`,
+    [threadId, cutoff]
+  );
+}
+
+/**
+ * „Temporärer Chat" whose last message (or, without messages, the thread
+ * itself) is older than `cutoff`. Not `updated_at`: a trigger lifts it on every
+ * UPDATE (title, settings, sticky refs), so it does not say when anyone last
+ * wrote.
+ */
+export async function listExpiredTemporaryThreads(cutoff: Date, limit: number): Promise<string[]> {
+  const rows = await getPostgresInstance().query<{ id: string }>(
+    `SELECT t.id FROM chat_threads t
+     WHERE t.is_temporary = true AND t.deleted_at IS NULL
+       AND COALESCE(
+             (SELECT MAX(m.created_at) FROM chat_messages m WHERE m.thread_id = t.id),
+             t.created_at
+           ) < $1
+     ORDER BY t.created_at
+     LIMIT $2`,
+    [cutoff, limit]
+  );
+  return rows.map((r) => r.id);
+}
+
+/**
+ * Hard-delete an expired „Temporärer Chat" — no Papierkorb, and not behind the
+ * purge worker's dry-run switch: deleting it is the feature. The condition is
+ * repeated in the DELETE, so a message written after the listing keeps the
+ * thread alive.
+ */
+export function purgeTemporaryThread(threadId: string, cutoff: Date): Promise<boolean> {
+  return removeThread(
+    threadId,
+    `DELETE FROM chat_threads t
+     WHERE t.id = $1 AND t.is_temporary = true AND t.deleted_at IS NULL
+       AND COALESCE(
+             (SELECT MAX(m.created_at) FROM chat_messages m WHERE m.thread_id = t.id),
+             t.created_at
+           ) < $2
+     RETURNING t.id`,
     [threadId, cutoff]
   );
 }

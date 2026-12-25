@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  DEFAULT_PAGE_TYPES,
   defaultSiteBlock,
   defaultSiteBlocks,
   SITE_BLOCK_TYPES,
@@ -15,21 +16,31 @@ function ids() {
   return () => `b${(n += 1)}`;
 }
 
-const page = (...blocks: SiteBlock[]) => siteSectionsSchema.safeParse({ blocks });
+const page = (...blocks: SiteBlock[]) =>
+  siteSectionsSchema.safeParse({ pages: [{ id: 'start', slug: '', title: '', blocks }] });
 const messages = (result: ReturnType<typeof page>) =>
   result.success ? [] : result.error.issues.map((issue) => issue.message);
 
 describe('site block registry', () => {
-  it('lists the seven types with their limits', () => {
+  it('lists the types with their limits', () => {
     expect(SITE_BLOCK_TYPES.map((spec) => spec.type)).toEqual([
       'hero',
       'about',
+      'text',
+      'quote',
       'heroImage',
       'themes',
+      'highlights',
+      'milestones',
+      'faq',
       'actions',
+      'callout',
+      'posts',
+      'chat',
       'socialFeed',
       'contact',
     ]);
+    expect(siteBlockSpec('posts').max).toBe(1);
     expect(siteBlockSpec('hero')).toMatchObject({ max: 1, pinned: true, itemMax: null });
     expect(siteBlockSpec('contact').max).toBe(1);
     expect(siteBlockSpec('socialFeed').max).toBe(1);
@@ -40,6 +51,19 @@ describe('site block registry', () => {
 });
 
 describe('default page', () => {
+  it('starts a new site with the seven standard blocks, whatever else the registry holds', () => {
+    expect(defaultSiteBlocks(ids()).map((block) => block.type)).toEqual([...DEFAULT_PAGE_TYPES]);
+    expect(DEFAULT_PAGE_TYPES).toEqual([
+      'hero',
+      'about',
+      'heroImage',
+      'themes',
+      'actions',
+      'socialFeed',
+      'contact',
+    ]);
+  });
+
   it('has the seven blocks in the standard order with distinct ids', () => {
     const blocks = defaultSiteBlocks(ids());
     expect(blocks.map((block) => block.type)).toEqual([

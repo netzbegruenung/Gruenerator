@@ -56,15 +56,15 @@ describe('routes.ts mount order', () => {
       { prefix: '/api/image-picker', mount: 'mountImagePickerContractRouter(app)' },
       { prefix: '/api/unsplash', mount: 'mountUnsplashContractRouter(app)' },
       { prefix: '/api/exports', mount: 'mountExportsContractRouter(app)' },
-      { prefix: '/api/sharepic/text', mount: 'mountSharepicTextContractRouter(app)' },
       { prefix: '/api/translation', mount: 'mountTranslationContractRouter(app)' },
       { prefix: '/api/voice', mount: 'mountSpeechContractRouter(app)' },
       { prefix: '/api/trash', mount: 'mountTrashContractRouter(app)' },
+      { prefix: '/api/video-render', mount: 'mountVideoRenderContractRouter(app)' },
+      { prefix: '/api/sharepic-mail', mount: 'mountSharepicMailContractRouter(app)' },
     ];
 
     for (const { prefix, mount } of cases) {
-      // `requireAuth` need not be the FIRST middleware — /api/sharepic/text
-      // puts `aiGenerationLimiter` in front of it — only in the same call.
+      // `requireAuth` need not be the FIRST middleware — only in the same call.
       const guard = routesSource.search(
         new RegExp(`app\\.use\\('${escapeRegExp(prefix)}',[^)]*requireAuth`)
       );
@@ -74,6 +74,15 @@ describe('routes.ts mount order', () => {
       expect(mountCall).toBeGreaterThan(-1);
       expect(guard, `${prefix} guard must precede ${mount}`).toBeLessThan(mountCall);
     }
+  });
+
+  it('gates the memory import preview with auth, consent and its limiter before the mount', () => {
+    const gate = firstIndexOf(
+      "app.use('/api/memory/import/preview', requireAuth, requireAiConsent, memoryImportPreviewLimiter)"
+    );
+    const mountCall = firstIndexOf('mountMemoryContractRouter(app)');
+    expect(gate).toBeGreaterThan(-1);
+    expect(gate).toBeLessThan(mountCall);
   });
 
   /**
@@ -114,11 +123,6 @@ describe('routes.ts mount order', () => {
         path: '/api/auth/user-templates/describe-image',
         auth: "app.use('/api/auth/user-templates', requireAuth",
         mount: 'mountUserTemplatesContractRouter(app)',
-      },
-      {
-        path: '/api/auth/notebook/:id/ask',
-        auth: "app.use('/api/auth/notebook', optionalAuth",
-        mount: 'mountNotebookContractRouter(app)',
       },
       {
         path: '/api/documents/upload-manual',
@@ -231,18 +235,8 @@ describe('routes.ts mount order', () => {
         mount: 'mountBoardSchedulesContractRouter(app)',
       },
       {
-        path: '/api/sheets/generate',
-        auth: "app.use('/api/sheets', requireAuth",
-        mount: 'mountSheetsContractRouter(app)',
-      },
-      {
-        path: '/api/presentations/generate',
-        auth: "app.use('/api/presentations', requireAuth",
-        mount: 'mountPresentationsContractRouter(app)',
-      },
-      {
         path: '/api/sites/generate',
-        auth: "app.use('/api/sites', standardMutationLimiter, requireAuth, requireSitesAccess)",
+        auth: "app.use('/api/sites', standardMutationLimiter, requireAuth)",
         mount: 'mountSitesContractRouter(app)',
       },
     ];
@@ -268,11 +262,9 @@ describe('routes.ts mount order', () => {
    * sub-path, after the /api/sites auth and sites-access gate and before the contract mount.
    */
   it('gates /api/sites/generate with consent and the AI limiter before the sites contract mounts', () => {
-    const auth = firstIndexOf(
-      "app.use('/api/sites', standardMutationLimiter, requireAuth, requireSitesAccess)"
-    );
+    const auth = firstIndexOf("app.use('/api/sites', standardMutationLimiter, requireAuth)");
     const gate = firstIndexOf(
-      "app.use('/api/sites/generate', aiGenerationLimiter, requireAiConsent)"
+      "app.use('/api/sites/generate', requireSitesAccess, aiGenerationLimiter, requireAiConsent)"
     );
     const mountCall = firstIndexOf('mountSitesContractRouter(app)');
 

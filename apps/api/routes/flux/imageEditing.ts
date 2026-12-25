@@ -6,10 +6,15 @@ import express, { type Response } from 'express';
 import multer from 'multer';
 import { z } from 'zod';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { requireAiConsent } from '../../middleware/requireAiConsent.js';
 import { validateBody, type TypedRequest } from '../../middleware/validateBody.js';
-import { FluxImageService, buildUniversalPrompt } from '../../services/flux/index.js';
+import {
+  FluxImageService,
+  buildUniversalPrompt,
+  resolveImageEditModel,
+} from '../../services/flux/index.js';
 import {
   getTreeBudget,
   toTreeBudgetStatusDto,
@@ -265,7 +270,7 @@ router.post(
 
       const now = new Date();
       const today = now.toISOString().split('T')[0];
-      const baseDir = path.join(process.cwd(), 'uploads', 'flux', 'edits', today);
+      const baseDir = uploadsPath('flux', 'edits', today);
       if (!fs.existsSync(baseDir)) {
         fs.mkdirSync(baseDir, { recursive: true });
       }
@@ -293,7 +298,11 @@ router.post(
             ? buildUniversalPrompt(userText)
             : buildGreenEditPrompt(userText, isPrecision);
 
-      const userModel = IMAGE_MODEL_BY_ID[await getImageModelForUser(userId)];
+      // Diese Route hat zwingend ein Referenzbild (req.file, siehe 400 oben):
+      // die zentrale referenzabhängige Wahl routet Melious damit auf BFL Flux
+      // Klein — Melious lehnt Referenzbilder ab.
+      const userModel =
+        IMAGE_MODEL_BY_ID[resolveImageEditModel(await getImageModelForUser(userId), 1)];
       const cost = treeCostForImage(userModel.costMultiplier);
       const budget = getTreeBudget();
       const reservation = await budget.reserve(userId, cost);
@@ -439,7 +448,7 @@ router.post(
       let inputPath: string | null = null;
 
       if (req.file) {
-        const inputDir = path.join(process.cwd(), 'uploads', 'flux', 'edits', today);
+        const inputDir = uploadsPath('flux', 'edits', today);
         fs.mkdirSync(inputDir, { recursive: true });
         const originalExt = path.extname(req.file.originalname || '').toLowerCase();
         const guessedExt =
@@ -462,7 +471,13 @@ router.post(
             ? buildUniversalPrompt(userText)
             : buildGreenEditPrompt(userText, isPrecision);
 
-      const userModel = IMAGE_MODEL_BY_ID[await getImageModelForUser(userId)];
+      // req.file ist hier optional: nur MIT Referenzbild wird die zentrale
+      // referenzabhängige Wahl aktiv (Melious → BFL Flux Klein); ohne Bild
+      // bleibt das Text-zu-Bild-Default (im DE-Kontext Melious) stehen.
+      const userModel =
+        IMAGE_MODEL_BY_ID[
+          resolveImageEditModel(await getImageModelForUser(userId), req.file ? 1 : 0)
+        ];
       const cost = treeCostForImage(userModel.costMultiplier);
       const budget = getTreeBudget();
       const reservation = await budget.reserve(userId, cost);

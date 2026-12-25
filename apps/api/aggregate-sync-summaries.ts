@@ -2,7 +2,8 @@
  * Aggregate Content Sync Summaries
  *
  * Merges per-source sync-summary JSON files (from parallel GitHub Actions matrix jobs)
- * into a single summary, then sends one email notification.
+ * into a single summary for the job summary. It sends no mail: what goes wrong
+ * reaches the admins as a finding from the API (`contentSyncFindingMail.ts`).
  *
  * Usage: npx tsx apps/api/aggregate-sync-summaries.ts --dir <path>
  */
@@ -11,27 +12,24 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { env } from './config/env.js';
-import { sendContentSyncEmail } from './services/email/emailService.js';
 import { mergeExtractionStats } from './services/scrapers/extractionRecorder.js';
 import { type SyncSummary } from './types/syncTypes.js';
 
-function parseArgs(): { dir: string; noEmail: boolean } {
+function parseArgs(): { dir: string } {
   const args = process.argv.slice(2);
   let dir = '';
-  let noEmail = false;
   for (let i = 0; i < args.length; i++) {
     if (args[i] === '--dir') dir = args[++i];
-    else if (args[i] === '--no-email') noEmail = true;
   }
   if (!dir) {
-    console.error('Usage: npx tsx aggregate-sync-summaries.ts --dir <path> [--no-email]');
+    console.error('Usage: npx tsx aggregate-sync-summaries.ts --dir <path>');
     process.exit(1);
   }
-  return { dir, noEmail };
+  return { dir };
 }
 
 async function main() {
-  const { dir, noEmail } = parseArgs();
+  const { dir } = parseArgs();
 
   const files = readdirSync(dir).filter((f) => f.endsWith('.json'));
   if (files.length === 0) {
@@ -75,51 +73,6 @@ async function main() {
   const summaryPath = env.SYNC_SUMMARY_PATH ?? path.join(process.cwd(), 'sync-summary.json');
   writeFileSync(summaryPath, JSON.stringify(merged, null, 2));
   console.log(`Merged summary written to ${summaryPath}`);
-
-  const emailTo = env.CONTENT_SYNC_EMAIL;
-  if (noEmail) {
-    console.log('Aggregate digest: --no-email set — skipping admin email');
-  } else if (emailTo) {
-    // Skip the digest when nothing of interest happened: no new/updated docs,
-    // no hard errors, no job failures. Transient fetchErrors don't count —
-    // flaky-site retries shouldn't spam the inbox. Mirrors the per-LV gate
-    // in update-all-content.ts so a fully quiet hour produces zero emails.
-    const t = merged.totals;
-    const noteworthy = t.stored + t.updated + t.errors + t.failed > 0;
-    if (!noteworthy) {
-      console.log(
-        'Aggregate digest: nothing noteworthy (stored=0, updated=0, errors=0, failed=0) — skipping email'
-      );
-    } else {
-      const runId = env.GITHUB_RUN_ID;
-      const repo = env.GITHUB_REPOSITORY;
-      const server = env.GITHUB_SERVER_URL ?? 'https://github.com';
-      const runUrl = runId && repo ? `${server}/${repo}/actions/runs/${runId}` : undefined;
-
-      try {
-        const params: Parameters<typeof sendContentSyncEmail>[1] = {
-          timestamp: merged.timestamp,
-          totalDuration: merged.totalDuration,
-          sources: merged.sources,
-          totals: merged.totals,
-          dryRun: merged.dryRun,
-          extraction: merged.extraction,
-        };
-        if (runUrl != null) {
-          params.runUrl = runUrl;
-        }
-        const sent = await sendContentSyncEmail(emailTo, params);
-        console.log(
-          sent ? `Email sent to ${emailTo}` : 'Email sending skipped (SMTP not configured)'
-        );
-      } catch (err) {
-        console.error(
-          'Email notification failed (non-fatal):',
-          err instanceof Error ? err.message : err
-        );
-      }
-    }
-  }
 }
 
 main().catch((err) => {

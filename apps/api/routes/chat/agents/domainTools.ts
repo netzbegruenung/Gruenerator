@@ -75,6 +75,7 @@ import {
 } from '../../../services/landtag/index.js';
 import { lookupUmfragen } from '../../../services/monitor/UmfragenService.js';
 import { draftFailedText } from '../../../services/sharepicCreator/draftFailure.js';
+import { countRows, fileTableToStructure } from '../../../services/sheets/sheetFromFile.js';
 import { ANSWER_MARGIN_MS, Deadline } from '../../../utils/deadline.js';
 import { createLogger } from '../../../utils/logger.js';
 import {
@@ -93,6 +94,7 @@ import {
   withConversationContext,
 } from '../services/createTurn.js';
 import {
+  createSheetFromFile,
   pdfKindFromText,
   runBoardGeneration,
   runDocGeneration,
@@ -107,6 +109,7 @@ import { threadImageInLibrary } from '../services/sharepicTurnPhotos.js';
 import { PROGRESS_MESSAGES, type SSEWriter } from '../services/sseHelpers.js';
 import { type TurnImage } from '../services/turnImages.js';
 
+import { DATEI_FIELD_DESCRIPTION, describeFileTable, loadSheetFile } from './sheetFileSource.js';
 import { werkzeugFehler } from './toolFailure.js';
 
 import type {
@@ -1184,7 +1187,7 @@ export function makeUmfragenTool(ctx: {
   return tool({
     description: `Ruft aktuelle Wahlumfragen ab: Sonntagsfrage (Parteiwerte, ${nationalWord} oder pro Bundesland) und themenbezogene Meinungsbilder.
 
-NUTZE WENN nach Umfragewerten, der Sonntagsfrage oder der Zustimmung zu einem Thema gefragt wird ("wie stehen die Grünen in Umfragen", "Sonntagsfrage ${isAT ? 'Wien' : 'Bayern'}"). NICHT für Parteipositionen oder Wahlergebnisse.`,
+NUTZE WENN nach Umfragewerten, der Sonntagsfrage oder der Zustimmung zu einem Thema gefragt wird ("wie stehen die Grünen in Umfragen", "Sonntagsfrage ${isAT ? 'Wien' : 'Bayern'}"). NICHT für Parteipositionen oder Wahlergebnisse, nicht für Nachrichten und Themen des Tages (dafür briefing_lesen).`,
     inputSchema: z.object({
       topic: z
         .string()
@@ -1486,6 +1489,8 @@ export function makeCreateSharepicTool(ctx: {
 
 NUTZE NUR WENN der*die Nutzer*in ausdrücklich ein Sharepic/Spruchbild/Zitatbild/Karussell/eine Infografik/einen Dreizeiler verlangt hat — NICHT bei "Grafik", "Kachel" oder "Bild". ${briefInstruction(ctx.researchBanned === true, 'die konkrete, belegte Kernaussage')}
 
+Schreibe VOR dem Aufruf genau EINEN kurzen Satz, der sagt, welche Botschaft du wie ins Bild setzt (z. B. „Ich setze „Sichere Radwege für alle" klar und zuversichtlich in Szene."). Er steht da, während das Bild entsteht. Nenne darin kein Format, keine Farben und kein Foto – die wählt der Gestalter – und keine Frage.
+
 Fotos des Turns gehen automatisch mit; was fehlt oder geändert wurde, steht im Ergebnis unter "bericht" – sag es der Person.`,
     inputSchema: z.object({
       text: z
@@ -1595,15 +1600,31 @@ const EDIT_ORDER_NOT_CREATE =
  * (`createTurn.ts`); this is the loop's half of that fix, deliberately reusing
  * the identical framing so both paths speak one format.
  */
+/**
+ * What `tabelle_auswerten` (or another compute tool) calculated THIS turn, as
+ * the numbers the artifact must use. Without it the generator saw only the raw
+ * table — clipped to `CONTEXT_CHARS` — and counted a survey itself (#6169).
+ * `computedResultFresh` gates it: the client forwards the last result with
+ * every request, and an earlier turn's numbers are no basis for this deck.
+ */
+function computedResultBlock(state: ChatGraphState): string {
+  const summary = state.computedResultFresh ? state.computedResult?.summary?.trim() : '';
+  if (!summary) return '';
+  return `BERECHNETES ERGEBNIS (per Code aus der Tabelle gerechnet — maßgeblich: jede Zahl, jeder Anteil und jede Zählung kommt ausschließlich hieraus; rechne nichts selbst aus dem Material nach):\n${summary}`;
+}
+
 function briefWithContext(
   prompt: string,
   state: ChatGraphState,
   sourceRegistry?: SourceRegistry
 ): string {
+  const material = [turnMaterialBlock(state.attachmentContext), computedResultBlock(state)]
+    .filter(Boolean)
+    .join('\n\n');
   const withHistory = withConversationContext(
     prompt,
     buildCreateTurnContext(state.messages ?? []),
-    turnMaterialBlock(state.attachmentContext)
+    material
   );
   return withResearchedSources(withHistory, sourceRegistry?.renderReference() ?? '');
 }
@@ -1623,19 +1644,26 @@ export function makeCreateDocTool(ctx: {
   const { kind, sse, state, req, sourceRegistry } = ctx;
   const label = artifactKind(kind).label;
   const artifact = DOC_ARTIFACT_PHRASE[kind];
+  const withDatei = z.object({
+    prompt: z
+      .string()
+      .min(1)
+      .describe(
+        `Konkreter Auftrag für ${label === 'Dokument' ? 'das Dokument' : `die ${label}`} — Thema plus die recherchierten Fakten/Inhalte, die vorkommen sollen`
+      ),
+    datei: z.string().optional().describe(DATEI_FIELD_DESCRIPTION),
+  });
+  // Nur die Tabelle übernimmt eine Datei. Ohne das Feld im Schema sehen Deck und
+  // Dokument es gar nicht; der Cast hält nur die Signatur von `execute` gleich —
+  // `datei` bleibt dort dann schlicht undefined.
+  const inputSchema =
+    kind === 'sheet' ? withDatei : (withDatei.omit({ datei: true }) as unknown as typeof withDatei);
   return tool({
     description: `Erstellt ${artifact}.
 
-NUTZE WENN der*die Nutzer*in ${label === 'Präsentation' ? 'eine Präsentation/Folien' : label === 'Tabelle' ? 'eine Tabelle/Kalkulation' : 'ein Dokument/einen Text'} zum Thema möchte. ${briefInstruction(ctx.researchBanned === true, 'in "prompt" einen konkreten, mit den recherchierten Fakten angereicherten Auftrag')}`,
-    inputSchema: z.object({
-      prompt: z
-        .string()
-        .min(1)
-        .describe(
-          `Konkreter Auftrag für ${label === 'Dokument' ? 'das Dokument' : `die ${label}`} — Thema plus die recherchierten Fakten/Inhalte, die vorkommen sollen`
-        ),
-    }),
-    execute: async ({ prompt }, options) => {
+NUTZE WENN der*die Nutzer*in ${label === 'Präsentation' ? 'eine Präsentation/Folien' : label === 'Tabelle' ? 'eine Tabelle/Kalkulation' : 'ein Dokument/einen Text'} zum Thema möchte. ${briefInstruction(ctx.researchBanned === true, 'in "prompt" einen konkreten, mit den recherchierten Fakten angereicherten Auftrag')}${kind === 'sheet' ? ' Soll die Tabelle aus einer angehängten Excel-/CSV-Datei entstehen, setze "datei" — die Zellen werden dann direkt übernommen; tippe die Daten nie in "prompt" ab.' : ''}`,
+    inputSchema,
+    execute: async ({ prompt, datei }, options) => {
       // The classifier read this turn as an order to an EXISTING artifact. Live
       // 11.10.2026 the planner ran edit_presentation and then built a second
       // deck with the same title anyway.
@@ -1652,6 +1680,25 @@ NUTZE WENN der*die Nutzer*in ${label === 'Präsentation' ? 'eine Präsentation/F
       if (!userId) {
         return { error: `${label}-Erstellung nicht möglich (keine Nutzer-Sitzung).` };
       }
+      if (kind === 'sheet' && datei) {
+        const loaded = await loadSheetFile(state, state.threadId ?? null, datei);
+        if (!loaded.ok) return { error: loaded.error };
+        if (options?.abortSignal?.aborted) return erstellungFehlgeschlagen(label);
+        const created = await createSheetFromFile({
+          structure: fileTableToStructure(loaded.table, loaded.name.replace(/\.[^.]+$/, '')),
+          userId,
+          threadId: state.project ? state.threadId : null,
+        });
+        log.info(
+          `[Tabelle] aus Datei ${loaded.name}: ${loaded.table.sheets.length} Blatt/Blätter, ${countRows(loaded.table)} Zeilen`
+        );
+        sse.send('document_created', created);
+        state.createdDocument = created;
+        return {
+          document: created,
+          note: `Tabelle erstellt und dem*der Nutzer*in angezeigt. ${describeFileTable(loaded.name, loaded.table)} Rufe das Tool NICHT erneut auf.`,
+        };
+      }
       // A sheet has no place for the thread image; a document and a deck do.
       const image =
         kind === 'sheet'
@@ -1666,6 +1713,8 @@ NUTZE WENN der*die Nutzer*in ${label === 'Präsentation' ? 'eine Präsentation/F
         req,
         userId,
         image,
+        // Im Team-Chat eines Projekts landet das Ergebnis im Projekt.
+        threadId: state.project ? state.threadId : null,
         // The loop's per-call timeout abandons but does not cancel — without
         // this the write happens anyway, into a turn that already gave up.
         ...(options?.abortSignal && { abandoned: options.abortSignal }),
@@ -1962,6 +2011,7 @@ NUTZE WENN der*die Nutzer*in ein Board/Kanban zum Thema möchte. ${briefInstruct
         userContent: briefWithContext(prompt, state),
         req,
         userId,
+        threadId: state.project ? state.threadId : null,
         // See makeCreateDocTool — abandoned ≠ cancelled.
         ...(options?.abortSignal && { abandoned: options.abortSignal }),
       });

@@ -28,6 +28,7 @@ export function useBoardCommentSignal(ydoc: Y.Doc, boardId: string | undefined):
     if (!boardId) return;
     const signals = ydoc.getMap<number>('commentSignals');
     const handler = (event: Y.YMapEvent<number>) => {
+      void queryClient.invalidateQueries({ queryKey: ['board-comment-counts', boardId] });
       for (const cardId of event.keysChanged) {
         void queryClient.invalidateQueries({ queryKey: ['board-comments', boardId, cardId] });
         void queryClient.invalidateQueries({

@@ -209,7 +209,7 @@ function LaenderMapPanel({ locale }: { locale: MonitorLocale }) {
 
   return (
     <div>
-      <div className="mb-1 flex items-center justify-between gap-3">
+      <div className="mb-1 flex flex-wrap items-center justify-between gap-3">
         <h2 className={CARD_TITLE}>{showDE ? 'Grüne in den Ländern' : 'Grüne in Europa'}</h2>
         {!isAT && (
           <div className="flex items-center gap-1 rounded-full bg-(--dash-mg-tint) p-1">

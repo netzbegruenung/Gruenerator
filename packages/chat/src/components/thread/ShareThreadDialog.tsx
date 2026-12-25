@@ -63,7 +63,7 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
         >
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center gap-2">
-              <Users className="h-5 w-5 text-primary-600" />
+              <Users className="h-5 w-5 text-primary-600 dark:text-primary-400" />
               <DialogPrimitive.Title className="text-lg font-semibold text-foreground">
                 Chat teilen
               </DialogPrimitive.Title>
@@ -77,7 +77,7 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
           <div className="mb-4 rounded-lg border border-grey-200 dark:border-grey-700 p-3">
             <div className="flex items-center justify-between gap-2">
               <div className="flex items-center gap-2 min-w-0">
-                <Link2 className="h-4 w-4 shrink-0 text-primary-600" />
+                <Link2 className="h-4 w-4 shrink-0 text-primary-600 dark:text-primary-400" />
                 <span className="text-sm text-foreground">Per Link teilen</span>
               </div>
               <button
@@ -132,14 +132,13 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
 
           {!loading && userGroups.length === 0 && (
             <p className="text-sm text-grey-400 py-4 text-center">
-              Du bist in keinem Projekt und keiner Gruppe. Lege ein Projekt an oder tritt einer
-              Gruppe bei.
+              Du bist in keinem Projekt. Lege ein Projekt an oder tritt einem bei.
             </p>
           )}
 
           {!loading && userGroups.length > 0 && (
             <div className="space-y-2">
-              <p className="text-xs text-grey-400 mb-2">Mit Projekt oder Gruppe teilen:</p>
+              <p className="text-xs text-grey-400 mb-2">Mit Projekt teilen:</p>
               {userGroups.map((group) => {
                 const share = sharedGroups.find((g) => g.group_id === group.id);
                 const isShared = Boolean(share);
@@ -163,7 +162,7 @@ export const ShareThreadDialog = memo(function ShareThreadDialog({
                         <span>{group.name}</span>
                       </div>
                       {isShared && (
-                        <span className="flex items-center gap-1 text-xs text-primary-600">
+                        <span className="flex items-center gap-1 text-xs text-primary-600 dark:text-primary-400">
                           <Check className="h-3.5 w-3.5" />
                           Geteilt
                         </span>

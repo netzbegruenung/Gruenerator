@@ -3,17 +3,14 @@ import { useGroupInstructions, useSetGroupInstructions } from '@gruenerator/shar
 import {
   Button,
   Dialog,
-  DialogContent,
-  DialogDescription,
   DialogFooter,
-  DialogHeader,
-  DialogTitle,
+  DialogFrame,
   Textarea,
+  widgetAction,
+  WidgetSummaryRow,
 } from '@gruenerator/ui';
 import { useState } from 'react';
 import { PiSlidersHorizontal } from 'react-icons/pi';
-
-const firstLine = (text: string) => text.trim().split('\n')[0] ?? '';
 
 interface ProjectInstructionsCardProps {
   groupId: string;
@@ -58,34 +55,27 @@ export function ProjectInstructionsCard({
 
   return (
     <>
-      <section
-        aria-labelledby="projekt-anweisungen-titel"
-        className="flex items-center gap-sm rounded-[20px] bg-card px-md py-sm shadow-sm"
-      >
-        <PiSlidersHorizontal aria-hidden className="size-5 shrink-0 text-primary-600" />
-        <div className="min-w-0 flex-1">
-          <h2 id="projekt-anweisungen-titel" className="m-0 text-[15px] font-semibold">
-            Anweisungen
-          </h2>
-          <p className="m-0 truncate text-sm text-muted-foreground">
-            {instructions ? firstLine(instructions) : 'Ton, Zielgruppe oder Schwerpunkt festlegen'}
-          </p>
-        </div>
-        <Button variant="ghost" size="sm" onClick={openDialog} className="shrink-0">
-          {isAdmin ? (instructions ? 'Bearbeiten' : 'Hinzufügen') : 'Ansehen'}
-        </Button>
-      </section>
-
+      <WidgetSummaryRow
+        icon={PiSlidersHorizontal}
+        title="Anweisungen"
+        openLabel="Anweisungen öffnen"
+        onOpen={openDialog}
+        action={
+          <button type="button" onClick={openDialog} className={widgetAction}>
+            {isAdmin ? 'Anpassen' : 'Ansehen'}
+          </button>
+        }
+      />
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="sm:max-w-[34rem]">
-          <DialogHeader>
-            <DialogTitle>Anweisungen</DialogTitle>
-            <DialogDescription>
-              {isAdmin
-                ? 'Gilt für jeden Chat in diesem Projekt und ist für alle Mitglieder sichtbar. Sie steuern Ton und Inhalt, ersetzen aber keine Regeln des Grünerators.'
-                : 'Die Admins dieses Projekts haben diese Anweisungen für alle Chats darin hinterlegt.'}
-            </DialogDescription>
-          </DialogHeader>
+        <DialogFrame
+          title="Anweisungen"
+          description={
+            isAdmin
+              ? 'Gilt für jeden Chat in diesem Projekt und ist für alle Mitglieder sichtbar. Sie steuern Ton und Inhalt, ersetzen aber keine Regeln des Grünerators.'
+              : 'Die Admins dieses Projekts haben diese Anweisungen für alle Chats darin hinterlegt.'
+          }
+          className="sm:max-w-[34rem]"
+        >
           {isAdmin ? (
             <>
               <Textarea
@@ -110,11 +100,9 @@ export function ProjectInstructionsCard({
               </DialogFooter>
             </>
           ) : (
-            <p className="m-0 max-h-[50vh] overflow-y-auto whitespace-pre-wrap text-[15px]">
-              {instructions}
-            </p>
+            <p className="m-0 whitespace-pre-wrap text-widget">{instructions}</p>
           )}
-        </DialogContent>
+        </DialogFrame>
       </Dialog>
     </>
   );

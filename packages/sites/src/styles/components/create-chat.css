@@ -1,0 +1,485 @@
+/*
+ * Creator: the prompt beside the phone; the phone above it on narrow screens.
+ * The design's own palette, light and dark; everything inside reads these variables.
+ */
+.site-create {
+  --sc-grund: #fff;
+  --sc-titel: #123624;
+  --sc-text: #525252;
+  --sc-feld: #f5f1e9;
+  --sc-hover: #f9f7f1;
+  --sc-leer: #ebe6da;
+  --sc-kern: #22543a;
+  --sc-akz: #316049;
+  --sc-akzh: #1f3f33;
+  --sc-aufakz: #fff;
+  --sc-ring: #52907a;
+
+  min-height: 100%;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  padding: 16px clamp(12px, 2vw, 32px) 24px;
+}
+
+[data-theme='dark'] .site-create {
+  --sc-grund: #1b1b1b;
+  --sc-titel: #f5f1e9;
+  --sc-text: #bdbdbd;
+  --sc-feld: #2a2a2a;
+  --sc-hover: #242424;
+  --sc-leer: #3f3f3f;
+  --sc-kern: #52907a;
+  --sc-akz: #8ac9b0;
+  --sc-akzh: #b1e0c9;
+  --sc-aufakz: #0b251b;
+  --sc-ring: #8ac9b0;
+}
+
+.site-create__quiet {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--sc-text);
+  font-size: 17px;
+  cursor: pointer;
+}
+.site-create__quiet:hover {
+  color: var(--sc-titel);
+}
+
+/* Text fields bring their own focus style (the prompt input's shadow). */
+.site-create :focus-visible:not(textarea) {
+  outline: 3px solid var(--sc-ring);
+  outline-offset: 3px;
+  border-radius: 8px;
+}
+
+.site-create__photo {
+  background-color: #3a6b50;
+  background-size: cover;
+  background-position: center;
+}
+
+/* A device: real size inside, scaled from its top left corner by DeviceFrame. Switching the
+   device morphs the box. */
+.site-create__device-box,
+.site-create__device {
+  transition:
+    width 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    height 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1),
+    border-radius 0.45s;
+}
+.site-create__device {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  background: #111;
+  /* The thin outer ring keeps the device apart from a dark panel. */
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.08),
+    0 24px 60px rgba(0, 0, 0, 0.18);
+  transform-origin: top left;
+}
+.site-create__device--phone {
+  border-radius: 48px;
+}
+.site-create__device--tablet {
+  border-radius: 36px;
+}
+.site-create__device--desktop {
+  border-radius: 12px;
+  overflow: hidden;
+  background: #e9ecea;
+}
+
+.site-create__bar {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 7px;
+  height: 32px;
+  padding: 0 14px;
+}
+.site-create__bar span {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #c9cfcb;
+}
+
+.site-create__screen {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  background: #fff;
+}
+.site-create__device--phone .site-create__screen {
+  border-radius: 38px;
+}
+.site-create__device--phone .site-create__screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+/* The phone as a browser: status bar and address bar on top, the page below, the home bar over
+   it. System font, as the phone's own chrome is never the site's. */
+.site-create__chrome {
+  flex-shrink: 0;
+  background: #f6f7f6;
+  border-bottom: 1px solid rgba(0, 0, 0, 0.08);
+  color: #111;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.site-create__status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 50px;
+  padding: 4px 26px 0 36px;
+  font-size: 16px;
+  font-weight: 600;
+}
+.site-create__status svg {
+  fill: currentColor;
+}
+.site-create__status-icons {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.site-create__island {
+  position: absolute;
+  top: 11px;
+  left: 50%;
+  width: 112px;
+  height: 32px;
+  border-radius: 20px;
+  background: #111;
+  transform: translateX(-50%);
+}
+.site-create__address {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 38px;
+  margin: 2px 12px 8px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.06);
+  font-size: 15px;
+}
+.site-create__address svg {
+  fill: rgba(0, 0, 0, 0.5);
+}
+.site-create__address span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.site-create__page {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+}
+.site-create__home {
+  position: absolute;
+  bottom: 8px;
+  left: 50%;
+  width: 134px;
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.35);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.site-create__device--tablet .site-create__screen {
+  border-radius: 22px;
+}
+
+/* Narrow screens, mobile first: phone and input on one screen; the phone takes the free room. */
+@media (max-width: 1023px) {
+  .site-create {
+    height: 100dvh;
+    padding-top: 4px;
+    padding-bottom: 8px;
+  }
+}
+@media (max-width: 767px) {
+  /* The room clears the floating sidebar toggle (from 768px the sidebar is a rail). */
+  .site-create {
+    padding-top: 52px;
+  }
+  /* In the app's WebView (`?embedded=1`) there is no toggle; the app's own bar sits above. */
+  :root.no-shell .site-create {
+    padding-top: 8px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-create__device-box,
+  .site-create__device {
+    transition: none;
+  }
+}
+
+.site-create__in {
+  animation: site-create-in 0.5s ease both;
+}
+@keyframes site-create-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-create__in {
+    animation: none;
+  }
+}
+
+/* The creator's three states (data-phase empty|build|view) fade into each other. */
+.site-create {
+  --sc-ease: cubic-bezier(0.65, 0, 0.2, 1);
+}
+.site-create__title {
+  font-family: 'Raleway', 'PT Sans', sans-serif;
+  font-weight: 600;
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  color: var(--sc-titel);
+}
+
+.site-create__split {
+  transition: gap 0.7s var(--sc-ease);
+}
+@media (min-width: 1024px) {
+  .site-create__split {
+    gap: 32px;
+  }
+  .site-create__side {
+    width: min(560px, 45%);
+    transition:
+      width 0.9s var(--sc-ease),
+      opacity 0.5s ease,
+      transform 0.9s var(--sc-ease);
+  }
+  /* Building and done: the side gives its room to the site. */
+  .site-create:not([data-phase='empty']) .site-create__split {
+    gap: 0;
+  }
+  .site-create:not([data-phase='empty']) .site-create__side {
+    width: 0;
+    opacity: 0;
+    transform: translateX(-24px);
+  }
+}
+
+.site-create__collapse {
+  display: grid;
+  grid-template-rows: 1fr;
+  opacity: 1;
+  transition:
+    grid-template-rows 0.7s var(--sc-ease),
+    opacity 0.5s ease;
+}
+.site-create__collapse[data-open='false'] {
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+}
+.site-create__collapse > * {
+  overflow: hidden;
+}
+
+/* The phone's pictures, stacked; the visible one fades in over the last. */
+.site-create__layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.6s ease;
+}
+.site-create__layer[data-on='true'] {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.site-create__pill {
+  font: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 1px solid var(--sc-leer);
+  border-radius: 99px;
+  background: var(--sc-grund);
+  color: var(--sc-text);
+  font-size: 14px;
+  cursor: pointer;
+  transition:
+    background-color 0.15s ease,
+    color 0.15s ease;
+}
+.site-create__pill:hover:not(:disabled) {
+  background: var(--sc-hover);
+  color: var(--sc-titel);
+}
+.site-create__pill:active:not(:disabled) {
+  transform: scale(0.97);
+}
+
+/* While building, the input is one line: the text sent, and the stop button. */
+.site-create__summary {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 0 8px 0 20px;
+  border: 1px solid var(--sc-leer);
+  border-radius: 99px;
+  background: var(--sc-grund);
+  color: var(--sc-text);
+}
+.site-create__stop {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 99px;
+  background: var(--sc-titel);
+  color: var(--sc-grund);
+  cursor: pointer;
+}
+
+.site-create__part {
+  color: var(--sc-text);
+  transition: color 0.3s ease;
+}
+.site-create__part[data-state='waiting'] {
+  opacity: 0.55;
+}
+.site-create__part[data-state='active'],
+.site-create__part[data-state='done'] {
+  color: var(--sc-titel);
+}
+.site-create__mark {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  border: 2px solid var(--sc-leer);
+  border-radius: 99px;
+  color: var(--sc-aufakz);
+  transition:
+    background-color 0.3s ease,
+    border-color 0.3s ease;
+}
+.site-create__part[data-state='active'] .site-create__mark {
+  border-color: var(--sc-leer);
+  border-top-color: var(--sc-akz);
+  animation: site-create-spin 0.9s linear infinite;
+}
+.site-create__part[data-state='done'] .site-create__mark {
+  border-color: var(--sc-akz);
+  background: var(--sc-akz);
+}
+@keyframes site-create-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.site-create__devices {
+  display: inline-flex;
+  gap: 2px;
+  padding: 3px;
+  border: 1px solid var(--sc-leer);
+  border-radius: 99px;
+  background: var(--sc-grund);
+}
+.site-create__devices button {
+  font: inherit;
+  min-height: 36px;
+  padding: 0 14px;
+  border: 0;
+  border-radius: 99px;
+  background: none;
+  color: var(--sc-text);
+  font-size: 14px;
+  cursor: pointer;
+}
+.site-create__devices button[aria-pressed='true'] {
+  background: #d8f0e6;
+  color: #123624;
+  font-weight: 600;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .site-create__split,
+  .site-create__side,
+  .site-create__collapse,
+  .site-create__layer,
+  .site-create__part,
+  .site-create__mark {
+    transition: none;
+  }
+  .site-create__part[data-state='active'] .site-create__mark {
+    animation: none;
+    border-color: var(--sc-akz);
+  }
+}
+
+/* The part a yes/no question is about: a ring inside its bounds, so the phone does not clip it. */
+.site-create__focus {
+  position: relative;
+  scroll-margin: 12px;
+}
+.site-create__focus::after {
+  content: '';
+  position: absolute;
+  inset: 6px;
+  border: 3px solid #8abd24;
+  border-radius: 12px;
+  pointer-events: none;
+  animation: site-create-focus 0.4s ease-out;
+}
+@keyframes site-create-focus {
+  from {
+    opacity: 0;
+    transform: scale(1.03);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .site-create__focus::after {
+    animation: none;
+  }
+}
+
+/* The app's phone preview (`/sites/erstellen/vorschau`, in a WebView): no room, no chat, the
+   stage fills the view. `fixed` rather than `dvh`: WKWebView keeps the old `dvh` after the
+   view resizes (keyboard strip and back). Last in the file so it beats the narrow-screen rules
+   above at equal specificity. */
+.site-create.site-create--embedded {
+  position: fixed;
+  inset: 0;
+  height: auto;
+  min-height: 0;
+  padding: 0;
+}
+.site-create--embedded .site-create__stage {
+  height: auto;
+  flex: 1 1 0;
+  min-height: 0;
+}

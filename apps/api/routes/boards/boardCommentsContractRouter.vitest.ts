@@ -199,6 +199,31 @@ describe('createComment (bot delegation locale)', () => {
   });
 });
 
+// Boards offer no agents since 11/2026 (#6122); an older client may still send one.
+describe('createComment (agent from an older client)', () => {
+  it('delegates to the default agent and drops the agentId', async () => {
+    query.mockImplementation(async (sql: string) => {
+      if (sql.includes('INSERT INTO board_comments')) return [commentRow('c9')];
+      if (sql.includes('SELECT locale FROM profiles')) return [{ locale: 'de-DE' }];
+      return [];
+    });
+    vi.mocked(enqueueAgentTask).mockClear();
+    vi.mocked(enqueueAgentTask).mockResolvedValue({ id: 't1' } as never);
+
+    await handler('createComment')({
+      req: { user: { id: 'viewer' }, headers: {} } as unknown as Request,
+      params: { boardId: 'board-1', cardId: 'card-1' },
+      body: {
+        blocks: [{ type: 'mention', userId: GRUENERATOR_BOT_USER_ID, displayName: 'Rede' }],
+        agentId: 'gruenerator-rede-schreiber',
+      },
+    });
+
+    await vi.waitFor(() => expect(enqueueAgentTask).toHaveBeenCalledTimes(1));
+    expect(vi.mocked(enqueueAgentTask).mock.calls[0]?.[0]).not.toHaveProperty('agentId');
+  });
+});
+
 describe('addReaction (legacy endpoint)', () => {
   const add = (emoji = '💡') =>
     handler('addReaction')({
@@ -252,5 +277,36 @@ describe('removeReaction (legacy endpoint)', () => {
     });
     expect(res).toEqual({ status: 200, body: { success: true } });
     expect(removeReaction).toHaveBeenCalledWith('viewer', 'board_comment', 'c1', '💡');
+  });
+});
+
+describe('getCommentCounts route validation', () => {
+  it('answers a malformed board id with 400 (not 500) and a uuid with the counts', async () => {
+    const { default: express } = await import('express');
+    const { mountBoardCommentsContractRouter } = await import('./boardCommentsContractRouter.js');
+    const app = express();
+    app.use((request, _res, next) => {
+      (request as unknown as { user: { id: string } }).user = { id: 'viewer' };
+      next();
+    });
+    mountBoardCommentsContractRouter(app);
+    const server = app.listen(0);
+    try {
+      const address = server.address();
+      const port = typeof address === 'object' && address ? address.port : 0;
+      const base = `http://127.0.0.1:${port}/api/board-comments`;
+
+      const bad = await fetch(`${base}/not-a-uuid/comment-counts`);
+      expect(bad.status).toBe(400);
+      expect(query).not.toHaveBeenCalled();
+
+      checkBoardAccess.mockResolvedValue({ hasAccess: true });
+      query.mockResolvedValue([{ card_id: 'el-1', count: 2 }]);
+      const ok = await fetch(`${base}/0b0e7c1e-6f4e-4a52-9a53-0d3a2f1b7c11/comment-counts`);
+      expect(ok.status).toBe(200);
+      expect(await ok.json()).toEqual({ counts: { 'el-1': 2 } });
+    } finally {
+      server.close();
+    }
   });
 });

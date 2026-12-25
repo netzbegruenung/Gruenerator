@@ -67,10 +67,12 @@ vi.mock('../../../agents/langgraph/ChatGraph/nodes/imageNode.js', () => ({
 }));
 const runSharepicGeneration = vi.fn<(o: unknown) => Promise<unknown>>();
 const runDocGeneration = vi.fn<(o: unknown) => Promise<unknown>>();
+const createSheetFromFile = vi.fn<(o: unknown) => Promise<unknown>>();
 const runBoardGeneration = vi.fn<(o: unknown) => Promise<unknown>>();
 vi.mock('../services/intentExecutionService.js', () => ({
   runSharepicGeneration: (o: unknown): Promise<unknown> => runSharepicGeneration(o),
   runDocGeneration: (o: unknown): Promise<unknown> => runDocGeneration(o),
+  createSheetFromFile: (o: unknown): Promise<unknown> => createSheetFromFile(o),
   runBoardGeneration: (o: unknown): Promise<unknown> => runBoardGeneration(o),
 }));
 
@@ -1855,7 +1857,10 @@ describe('makeCreateSharepicTool (Phase 3n fat tool)', () => {
 });
 
 describe('makeCreateDocTool (compound presentation/sheet fat tool)', () => {
-  beforeEach(() => runDocGeneration.mockReset());
+  beforeEach(() => {
+    runDocGeneration.mockReset();
+    createSheetFromFile.mockReset();
+  });
 
   const DOC = {
     documentId: 'doc-1',
@@ -1886,6 +1891,48 @@ describe('makeCreateDocTool (compound presentation/sheet fat tool)', () => {
       ...over,
     }) as unknown as ChatGraphState;
 
+  // Support 12/2026: „Mach aus der Excel-Datei ein Sheet" ließ das Modell die
+  // Werte abtippen — gekappt auf 60 Zeilen, Zahlen umgeschrieben.
+  it('builds a sheet from an attached file cell by cell, without a model', async () => {
+    const SHEET = { documentId: 's1', title: 'orte', subtype: 'sheets', url: '/office/s1' };
+    createSheetFromFile.mockResolvedValue(SHEET);
+    const events: SseEvent[] = [];
+    const state = withUser({
+      turnTabularTexts: [
+        {
+          name: 'orte.csv',
+          text: '',
+          mimeType: 'text/csv',
+          data: Buffer.from('Ort;PLZ\nDresden;01067\n').toString('base64'),
+        },
+      ],
+    } as Partial<ChatGraphState>);
+    const out = (await exec(makeTool('sheet', state, events), {
+      prompt: 'Tabelle aus der Datei',
+      datei: 'orte.csv',
+    })) as { note: string };
+    expect(runDocGeneration).not.toHaveBeenCalled();
+    const passed = createSheetFromFile.mock.calls[0][0] as {
+      structure: { title: string; sheets: Array<{ columns: string[]; rows: unknown[][] }> };
+    };
+    expect(passed.structure.title).toBe('orte');
+    expect(passed.structure.sheets[0].columns).toEqual(['Ort', 'PLZ']);
+    expect(passed.structure.sheets[0].rows).toEqual([['Dresden', '01067']]);
+    expect(out.note).toContain('2 Zeilen × 2 Spalten');
+    expect(state.createdDocument).toEqual(SHEET);
+    expect(events.some((e) => e.type === 'document_created')).toBe(true);
+  });
+
+  it('builds nothing from a file that is not there, and says so', async () => {
+    const out = (await exec(makeTool('sheet', withUser()), {
+      prompt: 'x',
+      datei: 'fehlt.xlsx',
+    })) as { error: string };
+    expect(out.error).toContain('keine Tabellendatei');
+    expect(createSheetFromFile).not.toHaveBeenCalled();
+    expect(runDocGeneration).not.toHaveBeenCalled();
+  });
+
   it('builds nothing on a turn that ordered an edit to an existing artifact (live 11.10.2026)', async () => {
     const out = (await exec(makeTool('presentation', withUser({ artifactEditOrder: true })), {
       prompt: 'Verkehrswende in Kassel',
@@ -1910,6 +1957,23 @@ describe('makeCreateDocTool (compound presentation/sheet fat tool)', () => {
     expect(state.createdDocument).toEqual(DOC);
     const created = events.find((e) => e.type === 'document_created');
     expect(created?.payload).toEqual(DOC);
+  });
+
+  it('gibt die Thread-Id nur im Projekt-Chat weiter — dort landet das Ergebnis im Projekt', async () => {
+    runDocGeneration.mockResolvedValue(DOC);
+    await exec(
+      makeTool(
+        'document',
+        withUser({
+          threadId: 't1',
+          project: { id: 'g1', documentIds: [] },
+        } as Partial<ChatGraphState>)
+      ),
+      { prompt: 'a' }
+    );
+    expect((runDocGeneration.mock.calls[0]![0] as { threadId: unknown }).threadId).toBe('t1');
+    await exec(makeTool('document', withUser({ threadId: 't2', project: null })), { prompt: 'a' });
+    expect((runDocGeneration.mock.calls[1]![0] as { threadId: unknown }).threadId).toBeNull();
   });
 
   // Live-Test 06.11.2026: „schreib ein Dokument und füge das Bild ein" — die
@@ -2128,6 +2192,48 @@ describe('artifact briefs carry the conversation', () => {
     expect(brief).toContain('klimatisierter ÖPNV');
     // The planner's order must still be the instruction, so it comes LAST.
     expect(brief.indexOf('AUFTRAG:')).toBeGreaterThan(brief.indexOf('Cooling Zones'));
+  });
+
+  it('hands a deck the numbers tabelle_auswerten computed this turn (#6169)', async () => {
+    runDocGeneration.mockResolvedValue({
+      documentId: 'd4',
+      title: 'Umfrage',
+      subtype: 'presentations' as const,
+      url: '/office/d4',
+    });
+    const computed = {
+      operation: 'Berechnung',
+      entries: [],
+      summary: 'Zufrieden: 62 von 140 (44,3 %)',
+    };
+    const deck = (over: Partial<ChatGraphState>) =>
+      makeCreateDocTool({
+        kind: 'presentation',
+        sse: fakeSse([]) as Parameters<typeof makeCreateDocTool>[0]['sse'],
+        state: stateWith([{ role: 'user', content: 'Werte die Umfrage aus' }], {
+          attachmentContext: 'Antwort;Note\nja;2\nnein;4',
+          ...over,
+        }),
+        req: {} as Parameters<typeof makeCreateDocTool>[0]['req'],
+      });
+
+    await exec(deck({ computedResult: computed, computedResultFresh: true }), {
+      prompt: 'Präsentation zur Umfrage',
+    });
+    const brief = (runDocGeneration.mock.calls[0]?.[0] as { userContent: string }).userContent;
+    expect(brief).toContain('BERECHNETES ERGEBNIS');
+    expect(brief).toContain('62 von 140 (44,3 %)');
+    // The raw table stays (quotes, labels), and the order is still last.
+    expect(brief).toContain('ja;2');
+    expect(brief.indexOf('AUFTRAG:')).toBeGreaterThan(brief.indexOf('62 von 140'));
+
+    // A result forwarded from an earlier turn is no basis for this deck.
+    runDocGeneration.mockClear();
+    await exec(deck({ computedResult: computed, computedResultFresh: false }), {
+      prompt: 'Präsentation zur Umfrage',
+    });
+    const stale = (runDocGeneration.mock.calls[0]?.[0] as { userContent: string }).userContent;
+    expect(stale).not.toContain('BERECHNETES ERGEBNIS');
   });
 
   it('keeps the sources block alongside the transcript', async () => {

@@ -5,29 +5,12 @@
 
 import { stripDataUrlPrefix } from '@gruenerator/shared/utils';
 import { File, Paths } from 'expo-file-system';
-import * as ImagePicker from 'expo-image-picker';
 import * as MediaLibrary from 'expo-media-library';
-import { Alert } from 'react-native';
+import { Alert, Linking } from 'react-native';
 
 import { getErrorMessage } from '../utils/errors';
 
 import { alertSavedToGallery } from './gallery';
-import { shareFile } from './share';
-
-/**
- * Request camera permissions
- */
-export async function requestCameraPermission(): Promise<boolean> {
-  const { status } = await ImagePicker.requestCameraPermissionsAsync();
-  if (status !== 'granted') {
-    Alert.alert(
-      'Kamera-Berechtigung',
-      'Bitte erlaube den Zugriff auf die Kamera, um Fotos aufzunehmen.'
-    );
-    return false;
-  }
-  return true;
-}
 
 /**
  * Convert base64 to file URI for sharing/saving
@@ -55,9 +38,57 @@ export async function base64ToFileUri(
 }
 
 /**
+ * An alert that resolves once it is gone. iOS shows an alert in its own key
+ * window; a share sheet requested while it is still up finds no view
+ * controller to present from, and `shareAsync` rejects. `onPress` only fires
+ * after the alert has been dismissed, so waiting for it is waiting for the
+ * screen to be free again.
+ */
+function alertAndWait(title: string, message: string): Promise<void> {
+  return new Promise((resolve) => {
+    Alert.alert(title, message, [{ text: 'OK', onPress: () => resolve() }], {
+      // Android: a tap outside closes the dialog without a button.
+      onDismiss: () => resolve(),
+    });
+  });
+}
+
+/**
+ * The declined-permission alert, with a way to change it. Once photo access is
+ * denied the system never asks again, so a plain notice was a dead end on
+ * every further tap. Resolves like `alertAndWait`, with `true` when the person
+ * chose Settings — they are leaving the app, so nothing should follow.
+ */
+function alertPermissionDeclined(video: boolean): Promise<boolean> {
+  return new Promise((resolve) => {
+    Alert.alert(
+      'Galerie-Berechtigung',
+      `Bitte erlaube den Zugriff auf die Galerie, um ${video ? 'Videos' : 'Bilder'} zu speichern.`,
+      [
+        { text: 'OK', style: 'cancel', onPress: () => resolve(false) },
+        {
+          text: 'Einstellungen öffnen',
+          onPress: () => {
+            void Linking.openSettings().catch(() => {});
+            resolve(true);
+          },
+        },
+      ],
+      { onDismiss: () => resolve(false) }
+    );
+  });
+}
+
+/**
  * Saves a file that is already on disk to the gallery (write-only permission),
- * then confirms with a way into the gallery. False when the user declined or
- * the save failed — the user has been told either way.
+ * then confirms with a way into the gallery.
+ *
+ * True when nothing is left to do: the file is saved, or the person declined
+ * access before and chose to open Settings now. False when it is not saved and
+ * they stay in the app — declined, or the write failed — so a caller may offer
+ * the share sheet instead. The user has been told either way, and the call
+ * returns only once that alert is closed, so the share sheet does not open
+ * under it (GlitchTip MOBILE-I/J: the web viewer's fallback did so).
  */
 export async function saveFileToGallery(fileUri: string, mime: string): Promise<boolean> {
   const video = mime.toLowerCase().startsWith('video/');
@@ -65,11 +96,7 @@ export async function saveFileToGallery(fileUri: string, mime: string): Promise<
     // Write-only: saving only, never reading the library.
     const { status } = await MediaLibrary.requestPermissionsAsync(true);
     if (status !== 'granted') {
-      Alert.alert(
-        'Galerie-Berechtigung',
-        `Bitte erlaube den Zugriff auf die Galerie, um ${video ? 'Videos' : 'Bilder'} zu speichern.`
-      );
-      return false;
+      return await alertPermissionDeclined(video);
     }
     // SDK 56 class-based API — saveToLibraryAsync now throws. `asset.id` is the
     // MediaStore content URI on Android — the only handle that lets the success
@@ -84,7 +111,7 @@ export async function saveFileToGallery(fileUri: string, mime: string): Promise<
     return true;
   } catch (error: unknown) {
     console.error('[ImageStudioService] saveFileToGallery error:', getErrorMessage(error));
-    Alert.alert(
+    await alertAndWait(
       'Fehler',
       video
         ? 'Das Video konnte nicht gespeichert werden.'
@@ -112,7 +139,7 @@ export async function saveImageToGallery(
       : await base64ToFileUri(base64Data);
   } catch (error: unknown) {
     console.error('[ImageStudioService] saveImageToGallery error:', getErrorMessage(error));
-    Alert.alert('Fehler', 'Das Bild konnte nicht gespeichert werden.');
+    await alertAndWait('Fehler', 'Das Bild konnte nicht gespeichert werden.');
     return false;
   }
 
@@ -126,35 +153,4 @@ export async function saveImageToGallery(
     // Ignore cleanup errors - file deletion is non-critical
   }
   return saved;
-}
-
-/**
- * Share a base64 image via native share sheet
- */
-export async function shareImage(base64Data: string): Promise<boolean> {
-  try {
-    // Create temp file
-    const filename = `sharepic_share_${Date.now()}.png`;
-    const fileUri = await base64ToFileUri(base64Data, filename);
-
-    // Share
-    await shareFile(fileUri, {
-      mimeType: 'image/png',
-      dialogTitle: 'Sharepic teilen',
-    });
-
-    // Clean up temp file
-    const file = new File(Paths.cache, filename);
-    try {
-      file.delete();
-    } catch {
-      // Ignore cleanup errors - file deletion is non-critical
-    }
-
-    return true;
-  } catch (error: unknown) {
-    console.error('[ImageStudioService] shareImage error:', getErrorMessage(error));
-    Alert.alert('Fehler', 'Das Bild konnte nicht geteilt werden.');
-    return false;
-  }
 }

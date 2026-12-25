@@ -6,18 +6,18 @@
  * Benutzername, E-Mail untereinander im Wertfeld), und das Löschen sitzt am
  * Ende, getrennt von allem, was man versehentlich anklickt.
  */
-import { Button, toast } from '@gruenerator/ui';
+import { Button, toast, Skeleton } from '@gruenerator/ui';
 import { useState, type ChangeEvent, type FormEvent } from 'react';
 
 import SettingsRow from './SettingsRow';
 
 import TextInput from '@/components/common/Form/Input/TextInput';
 import Spinner from '@/components/common/Spinner';
-import { useProfile } from '@/features/auth/hooks/useProfileData';
+import { useProfile } from '@/features/profile/hooks/useProfileData';
 import {
   initializeProfileFormFields,
   type Profile,
-} from '@/features/auth/services/profileApiService';
+} from '@/features/profile/services/profileApiService';
 import { useOptimizedAuth } from '@/hooks/useAuth';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -49,10 +49,10 @@ export const AccountIdentityRow = () => {
           Erneut laden
         </Button>
       ) : isLoading ? (
-        <div className="flex animate-pulse flex-col items-end gap-1.5 py-0.5">
-          <div className="h-3.5 w-32 rounded bg-grey-200 dark:bg-grey-700" />
-          <div className="h-3 w-20 rounded bg-grey-200 dark:bg-grey-700" />
-          <div className="h-3 w-40 rounded bg-grey-200 dark:bg-grey-700" />
+        <div className="flex flex-col items-end gap-1.5 py-0.5">
+          <Skeleton className="h-3.5 w-32 rounded bg-grey-200 dark:bg-grey-700" />
+          <Skeleton className="h-3 w-20 rounded bg-grey-200 dark:bg-grey-700" />
+          <Skeleton className="h-3 w-40 rounded bg-grey-200 dark:bg-grey-700" />
         </div>
       ) : (
         <dl className="m-0 flex flex-col items-end gap-0.5 text-right">

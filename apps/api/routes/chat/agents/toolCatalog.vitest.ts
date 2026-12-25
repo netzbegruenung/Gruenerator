@@ -54,6 +54,10 @@ vi.mock('../../../utils/validation/urlSecurity.js', () => ({
 }));
 vi.mock('../../../services/search/index.js', () => ({
   crawlAndDistill: (seeds: unknown, q: unknown, opts: unknown) => crawlAndDistill(seeds, q, opts),
+  // `scrape_url` reads the whole page (`readNamedPages`); same spy, the tests
+  // of each path set its return value themselves.
+  selectAndCrawlTopUrls: (seeds: unknown, q: unknown, opts: unknown) =>
+    crawlAndDistill(seeds, q, opts),
 }));
 
 const fanout = vi.hoisted(() => vi.fn<(...a: unknown[]) => Promise<unknown>>());
@@ -457,9 +461,10 @@ describe('toolCatalog domain tool mounting', () => {
     for (const [kind, toolName] of Object.entries(TOOL_FOR)) {
       const names = genCatalog({ kind: kind as 'sharepic' }).toolNames;
       expect(names, `${kind} mounts ${toolName}`).toContain(toolName);
-      // No cross-mount: no OTHER generation tool leaks in.
+      // No cross-mount: no OTHER generation tool leaks in — except the deck tool,
+      // which every loop turn offers unforced (#5956, #5957).
       for (const other of Object.values(TOOL_FOR)) {
-        if (other !== toolName)
+        if (other !== toolName && other !== 'create_presentation')
           expect(names, `${kind} must not mount ${other}`).not.toContain(other);
       }
     }
@@ -493,6 +498,26 @@ describe('toolCatalog domain tool mounting', () => {
     expect(
       genCatalog({ kind: 'board', enabledTools: { create_board: false } }).toolNames
     ).not.toContain('create_board');
+  });
+
+  it('offers create_presentation on a loop turn without a kind, unforced (#5956)', () => {
+    // „Ich brauche eine PowerPoint…" carries no verb next to the noun: no kind, but
+    // the model must still be able to build the deck it was asked for.
+    expect(genCatalog({ kind: null }).toolNames).toContain('create_presentation');
+    // The guarantee stays with a recognised kind: nothing forces this tool.
+    expect(genCatalog({ kind: null }).toolNames).not.toContain('create_sheet');
+    // Next to another kind too: „Präsentation und dazu ein Sharepic" (#5957).
+    const both = genCatalog({ kind: 'sharepic' }).toolNames;
+    expect(both).toContain('sharepic');
+    expect(both).toContain('create_presentation');
+    // A presentation turn mounts it once, through its kind.
+    expect(
+      genCatalog({ kind: 'presentation' }).toolNames.filter((t) => t === 'create_presentation')
+    ).toHaveLength(1);
+    expect(genCatalog({ kind: null, req: false }).toolNames).not.toContain('create_presentation');
+    expect(
+      genCatalog({ kind: null, enabledTools: { create_presentation: false } }).toolNames
+    ).not.toContain('create_presentation');
   });
 
   it('mounts edit_document for the sharepic studio surface (plan-and-send)', () => {
@@ -644,12 +669,30 @@ describe('toolCatalog recurring_tasks — drei Tore, sonst nicht montiert', () =
       sourceRegistry,
       loop: {
         sse,
-        state: { intent: 'agentic', enabledTools: {}, ...state } as unknown as ChatGraphState,
+        state: {
+          intent: 'agentic',
+          enabledTools: {},
+          scheduledTasksEnabled: true,
+          ...state,
+        } as unknown as ChatGraphState,
       },
     }).toolNames;
   }
   const withText = (text: string, over: Record<string, unknown> = {}) =>
     catalogFor({ messages: [{ role: 'user', content: text }], ...over });
+
+  it('montiert nie, wenn „Geplante Aufgaben" ausgeschaltet ist — auch nicht gegen Pin und Vokabular', () => {
+    const off = { scheduledTasksEnabled: false };
+    expect(
+      withText('Erinnere mich jeden Montag an den Bericht', {
+        ...off,
+        mentionPinnedTool: 'recurring_tasks',
+      })
+    ).not.toContain('recurring_tasks');
+    expect(withText('Welche wiederkehrenden Aufgaben laufen bei mir?', off)).not.toContain(
+      'recurring_tasks'
+    );
+  });
 
   it('bleibt bei einem gewöhnlichen Turn weg — das Schema kostet auf jedem Turn', () => {
     expect(withText('Was sagt das Wahlprogramm zum Tempolimit?')).not.toContain('recurring_tasks');
@@ -840,12 +883,14 @@ describe('toolCatalog scrape_url', () => {
       url: new URL(u),
     }));
     crawlAndDistill.mockResolvedValue([
-      { url: 'https://example.com/', crawled: true, content: 'Hallo Welt Inhalt' },
+      { url: 'https://example.com/', crawled: true, fullContent: 'Hallo Welt Inhalt' },
     ]);
     const { execute } = scrapeTool();
     await execute({ urls: ['https://example.com/'] }, { toolCallId: 'c1' });
-    const opts = crawlAndDistill.mock.calls[0]?.[2] as { mode?: string };
-    expect(opts.mode).toBe('faithful');
+    // The whole page, structure kept, and no query to filter it by (#6103).
+    expect(crawlAndDistill.mock.calls[0]?.[1]).toBe('');
+    const opts = crawlAndDistill.mock.calls[0]?.[2] as { structured?: boolean };
+    expect(opts.structured).toBe(true);
   });
 
   it('crawls validated URLs and registers content as sources', async () => {
@@ -854,7 +899,7 @@ describe('toolCatalog scrape_url', () => {
       url: new URL(u),
     }));
     crawlAndDistill.mockResolvedValue([
-      { url: 'https://example.com/', crawled: true, content: 'Hallo Welt Inhalt' },
+      { url: 'https://example.com/', crawled: true, fullContent: 'Hallo Welt Inhalt' },
     ]);
     const { execute, sourceRegistry } = scrapeTool();
     const out = (await execute({ urls: ['https://example.com/'] }, { toolCallId: 'c1' })) as {
@@ -889,7 +934,7 @@ describe('toolCatalog scrape_url', () => {
         : { isValid: true, url: new URL(u) }
     );
     crawlAndDistill.mockResolvedValue([
-      { url: 'https://example.com/', crawled: true, content: 'Hallo Welt Inhalt' },
+      { url: 'https://example.com/', crawled: true, fullContent: 'Hallo Welt Inhalt' },
     ]);
     const { execute } = scrapeTool();
     const out = (await execute(
@@ -908,7 +953,7 @@ describe('toolCatalog scrape_url', () => {
       url: new URL(u),
     }));
     crawlAndDistill.mockResolvedValue([
-      { url: 'https://example.com/', crawled: true, content: 'Hallo Welt Inhalt' },
+      { url: 'https://example.com/', crawled: true, fullContent: 'Hallo Welt Inhalt' },
       { url: 'https://kaputt.example/', crawled: false, crawlError: 'timeout' },
     ]);
     const { execute } = scrapeTool();
@@ -981,6 +1026,7 @@ describe('toolCatalog: Formularwerkzeuge hängen am Formular, nicht am MIME-Typ'
     name: 'Datenschutzerklaerung.pdf',
     mimeType: 'application/pdf',
     hasFileData: false,
+    pdfFillable: false,
     ...over,
   });
 
@@ -990,10 +1036,17 @@ describe('toolCatalog: Formularwerkzeuge hängen am Formular, nicht am MIME-Typ'
     expect(names).not.toContain('fill_pdf_form');
   });
 
+  it('lässt sie weg, wenn ein Nicht-Formular-PDF seine Bytes trotzdem behalten hat', () => {
+    const names = catalogFor({ threadAttachments: [pdf({ hasFileData: true })] });
+    expect(names).not.toContain('read_pdf_form');
+  });
+
   it('montiert sie für ein PDF aus einem FRÜHEREN Turn, dessen Bytes liegen', () => {
     // Die Regression, gegen die das Gitter nicht schiessen darf: ein Formular,
     // das im Upload-Turn kam, steht später nur noch in `threadAttachments`.
-    const names = catalogFor({ threadAttachments: [pdf({ hasFileData: true })] });
+    const names = catalogFor({
+      threadAttachments: [pdf({ hasFileData: true, pdfFillable: true })],
+    });
     expect(names).toContain('read_pdf_form');
     expect(names).toContain('fill_pdf_form');
   });
@@ -1008,7 +1061,7 @@ describe('toolCatalog: Formularwerkzeuge hängen am Formular, nicht am MIME-Typ'
 
   it('lässt sie weg, wenn gar kein PDF im Spiel ist', () => {
     const names = catalogFor({
-      threadAttachments: [pdf({ mimeType: 'text/plain', hasFileData: true })],
+      threadAttachments: [pdf({ mimeType: 'text/plain', hasFileData: true, pdfFillable: true })],
     });
     expect(names).not.toContain('read_pdf_form');
   });
@@ -1717,98 +1770,6 @@ describe('agent web capability (agentAllowsWebSearch → no web doors)', () => {
 });
 
 /**
- * Image hits on the loop path.
- *
- * The lean `{resultCount, sources}` shape used to swallow them one hop after we
- * had paid Linkup for them: `bilder: true` reached the engine, the images came
- * back, and neither the model nor the client ever saw one. These pin the two
- * halves of the fix — out to the client as their own event, into the model as a
- * count and nothing more.
- */
-describe('toolCatalog image hits', () => {
-  beforeEach(() => {
-    searchExec.mockReset();
-    webExec.mockReset();
-  });
-
-  const image = { title: 'Windrad', url: 'https://example.test/wind.jpg', domain: 'example.test' };
-
-  function loopCatalog() {
-    const send = vi.fn();
-    const state = {
-      intent: 'web',
-      messages: [{ role: 'user', content: 'zeig mir Fotos von Windrädern' }],
-      enabledTools: {},
-    } as unknown as ChatGraphState;
-    const { tools } = buildChatToolCatalog({
-      agentConfig,
-      sourceRegistry: createSourceRegistry(),
-      loop: { sse: { send, sendRaw: () => {}, end: () => {} } as never, state },
-    });
-    return { tools, send, state };
-  }
-
-  it('sends the images to the client and hands the model a count, not a URL', async () => {
-    webExec.mockResolvedValue({
-      query: 'Windräder',
-      resultsCount: 1,
-      results: [{ rank: 1, title: 'Windkraft', url: 'https://example.test/a', snippet: 'Text.' }],
-      images: [image],
-    });
-    const { tools, send, state } = loopCatalog();
-    const out = (await execOf(tools.web_search)({ query: 'Windräder' }, { toolCallId: 'c1' })) as {
-      sources: string;
-      bilder?: string;
-    };
-
-    const [event, payload] = send.mock.calls.find(([name]) => name === 'search_images') ?? [];
-    expect(event).toBe('search_images');
-    expect((payload as { images: unknown[] }).images).toHaveLength(1);
-    // Carried on the state too, so persistence and the synth note read one field
-    // regardless of which path produced the images.
-    expect(state.webImageResults).toHaveLength(1);
-
-    expect(out.bilder).toContain('1 Bildtreffer');
-    expect(JSON.stringify(out)).not.toContain('wind.jpg');
-  });
-
-  /**
-   * "Zeig mir Fotos" is the one turn where an empty `results` is a success. The
-   * early return used to hand the raw result — image URLs included — straight to
-   * the model, which is the one place a hotlink could enter the answer text.
-   */
-  it('an image-only search returns the note, never the raw result', async () => {
-    webExec.mockResolvedValue({ query: 'Fotos', resultsCount: 0, results: [], images: [image] });
-    const { tools, send } = loopCatalog();
-    const out = (await execOf(tools.web_search)({ query: 'Fotos' }, { toolCallId: 'c1' })) as {
-      resultCount: number;
-      bilder?: string;
-    };
-
-    expect(out.resultCount).toBe(0);
-    expect(out.bilder).toContain('1 Bildtreffer');
-    expect(JSON.stringify(out)).not.toContain('wind.jpg');
-    expect(send.mock.calls.some(([name]) => name === 'search_images')).toBe(true);
-  });
-
-  it('stays silent when the search asked for no images', async () => {
-    webExec.mockResolvedValue({
-      query: 'Windkraft',
-      resultsCount: 1,
-      results: [{ rank: 1, title: 'T', url: 'https://example.test/a', snippet: 'Text.' }],
-    });
-    const { tools, send, state } = loopCatalog();
-    const out = (await execOf(tools.web_search)({ query: 'Windkraft' }, { toolCallId: 'c1' })) as {
-      bilder?: string;
-    };
-
-    expect(out.bilder).toBeUndefined();
-    expect(send.mock.calls.some(([name]) => name === 'search_images')).toBe(false);
-    expect(state.webImageResults).toBeUndefined();
-  });
-});
-
-/**
  * `dokumente_lesen` — das Nachfass-Werkzeug für die Dokumente DIESES Turns.
  *
  * Gegated an den Dokumenten selbst, nicht an einer Konfiguration daneben: das
@@ -2044,6 +2005,21 @@ describe('toolCatalog dokumente_lesen', () => {
     // Die Fehlermeldung nennt, was es GIBT — sonst rät das Modell weiter.
     expect(out.error).toContain('Beschlusspapier.pdf');
     expect(out.error).toContain('Antrag.docx');
+  });
+
+  // #6103: a named page sits here as a document; the model may name it by
+  // its address or with the "(Webseite)" it reads in the description.
+  it('findet eine gelesene Webseite unter ihrer Adresse und mit Zusatz', async () => {
+    const seite = { kind: 'document_chat', id: 'doc-3', label: 'kommunal.de', webpage: true };
+    fanout.mockResolvedValue({ perSourceResults: {}, searchedCollections: [], errors: [] });
+    const { tools } = catalogWithDocs([pdf, seite]);
+    expect(tools.dokumente_lesen?.description).toContain('„kommunal.de" (Webseite)');
+
+    for (const [i, dateiname] of ['https://kommunal.de/', 'kommunal.de (Webseite)'].entries()) {
+      await execOf(tools.dokumente_lesen)({ query: 'Autor', dateiname }, { toolCallId: `w${i}` });
+      const [, sources] = fanout.mock.calls[i] as [string, { id: string }[]];
+      expect(sources.map((s) => s.id)).toEqual(['doc-3']);
+    }
   });
 });
 
@@ -2334,7 +2310,7 @@ describe('toolCatalog: Picker-Schlüssel, die nichts erreichten (#3307)', () => 
   });
 });
 
-describe('toolAllowlist (Präzisionsmodus der Notebook-Seite)', () => {
+describe('toolAllowlist (Sprachport)', () => {
   function namesWith(toolAllowlist?: readonly string[]): string[] {
     const state = {
       intent: 'agentic',

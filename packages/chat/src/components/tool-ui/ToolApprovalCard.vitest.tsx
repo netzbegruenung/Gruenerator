@@ -6,6 +6,7 @@ import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
+import { ReadonlyModeContext } from '../../context/ReadonlyModeContext';
 import { axe } from '../../test-utils';
 
 import { ToolApprovalCard } from './ToolApprovalCard';
@@ -85,8 +86,45 @@ describe('ToolApprovalCard — eigene Werkzeuge', () => {
     expect(screen.getByText('Tabelle auswerten ausführen?')).toBeInTheDocument();
     expect(
       screen.getByText(
-        'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus.'
+        'Der Grünerator erzeugt dafür Python-Code und führt ihn in deinem Browser aus – in der App auf einem Server von Melious (EU), dorthin geht dann auch die Tabelle.'
       )
     ).toBeInTheDocument();
+  });
+});
+
+describe('ToolApprovalCard — geteilter Chat (nur lesen)', () => {
+  it('shows the decision state but no action buttons in a readonly thread', () => {
+    render(
+      <ReadonlyModeContext.Provider value={true}>
+        <ToolApprovalCard
+          toolName="ma__create_form"
+          args={{ title: 'Umfrage' }}
+          approval={{ id: 'c1' }}
+          serverName="Typeform"
+          respondToApproval={vi.fn()}
+        />
+      </ReadonlyModeContext.Provider>
+    );
+    for (const name of ['Einmal erlauben', 'Immer erlauben', 'Ablehnen']) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
+    expect(screen.getByText(/ausführen\?/)).toBeInTheDocument();
+    expect(screen.getByText('Wartet auf Bestätigung')).toBeInTheDocument();
+  });
+
+  it('keeps showing a decided approval in a readonly thread', () => {
+    render(
+      <ReadonlyModeContext.Provider value={true}>
+        <ToolApprovalCard
+          toolName="ma__create_form"
+          args={{}}
+          approval={{ id: 'c1', approved: false, optionId: 'reject-once' }}
+          serverName="Typeform"
+          respondToApproval={vi.fn()}
+        />
+      </ReadonlyModeContext.Provider>
+    );
+    expect(screen.queryByText('Wartet auf Bestätigung')).toBeNull();
+    expect(screen.getByText(/Typeform|create_form/)).toBeInTheDocument();
   });
 });

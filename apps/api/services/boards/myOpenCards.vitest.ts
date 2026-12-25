@@ -1,7 +1,18 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import { FIELD_IDS, type BoardState } from './BoardService.js';
-import { openCardsAssignedTo, sortByDue } from './myOpenCards.js';
+import { listMyOpenCards, openCardsAssignedTo, sortByDue } from './myOpenCards.js';
+
+const { listUserBoards, loadBoardState } = vi.hoisted(() => ({
+  listUserBoards: vi.fn(),
+  loadBoardState: vi.fn(),
+}));
+
+vi.mock('./BoardService.js', async (importActual) => ({
+  ...(await importActual<Record<string, unknown>>()),
+  listUserBoards,
+  loadBoardState,
+}));
 
 const ME = '11111111-1111-4111-8111-111111111111';
 const OTHER = '22222222-2222-4222-8222-222222222222';
@@ -69,6 +80,38 @@ describe('openCardsAssignedTo', () => {
     expect(openCardsAssignedTo(b, ME).map((c) => c.title)).toEqual(['Mine open']);
   });
 
+  it('adds unassigned cards only with a due date, and only on request', () => {
+    const b = board(
+      [{ id: 'status-todo', name: 'Offen' }],
+      [
+        { [FIELD_IDS.TITLE]: 'Dated', [FIELD_IDS.DUE_DATE]: '2026-11-06' },
+        { [FIELD_IDS.TITLE]: 'Idea' },
+        {
+          [FIELD_IDS.TITLE]: 'Theirs',
+          [FIELD_IDS.DUE_DATE]: '2026-11-06',
+          [FIELD_IDS.ASSIGNEE]: assignee(OTHER),
+        },
+      ]
+    );
+    expect(openCardsAssignedTo(b, ME)).toEqual([]);
+    expect(openCardsAssignedTo(b, ME, true).map((c) => c.title)).toEqual(['Dated']);
+  });
+
+  it('myOpenCards skips archived', () => {
+    const b = board(
+      [{ id: 'status-todo', name: 'Offen' }],
+      [
+        {
+          [FIELD_IDS.TITLE]: 'Archived',
+          [FIELD_IDS.STATUS]: 'status-todo',
+          [FIELD_IDS.ASSIGNEE]: assignee(ME),
+        },
+      ]
+    );
+    b.rows[0] = { ...b.rows[0]!, archivedAt: '2026-12-01T00:00:00.000Z' };
+    expect(openCardsAssignedTo(b, ME)).toEqual([]);
+  });
+
   it('recognises legacy done columns by name', () => {
     const b = board(
       [
@@ -116,5 +159,34 @@ describe('sortByDue', () => {
         (x) => x.title
       )
     ).toEqual(['early', 'late', 'none']);
+  });
+});
+
+describe('listMyOpenCards', () => {
+  it('adds unassigned cards only on request and only from own boards', async () => {
+    const rows = [undefined, '', '[]', assignee(ME), assignee(OTHER), 'Moritz'].map((who, i) => ({
+      [FIELD_IDS.TITLE]: `Karte ${i}`,
+      [FIELD_IDS.STATUS]: 's',
+      [FIELD_IDS.DUE_DATE]: '2026-11-06',
+      ...(who === undefined ? {} : { [FIELD_IDS.ASSIGNEE]: who }),
+    }));
+    listUserBoards.mockResolvedValue([
+      { id: 'eigen', is_own: true },
+      { id: 'geteilt', is_own: false },
+    ]);
+    loadBoardState.mockImplementation((id: string) =>
+      Promise.resolve({ ...board([{ id: 's', name: 'Offen' }], rows), id })
+    );
+    const keys = async (options?: { ownUnassigned: boolean }) =>
+      (await listMyOpenCards(ME, options)).map((c) => `${c.boardId}/${c.title}`);
+
+    expect(await keys()).toEqual(['eigen/Karte 3', 'geteilt/Karte 3']);
+    expect(await keys({ ownUnassigned: true })).toEqual([
+      'eigen/Karte 0',
+      'eigen/Karte 1',
+      'eigen/Karte 2',
+      'eigen/Karte 3',
+      'geteilt/Karte 3',
+    ]);
   });
 });

@@ -15,6 +15,7 @@
  */
 import {
   OUTLINE_CHARS,
+  passageExcerpt,
   renderOutline,
   SLICE_REGISTER_CHARS,
   sliceSource,
@@ -577,7 +578,7 @@ async function find(
         charEnd: p.charEnd,
         score: p.score,
         hasTerm: p.hasTerm,
-        excerpt: p.text.slice(0, EXCERPT_CHARS),
+        excerpt: passageExcerpt(p.text, query, EXCERPT_CHARS),
       })),
       sources,
     },

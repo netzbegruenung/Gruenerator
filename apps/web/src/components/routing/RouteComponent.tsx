@@ -1,4 +1,4 @@
-import { type JSX, Suspense, useEffect } from 'react';
+import { type JSX, Suspense } from 'react';
 import { useLocation } from 'react-router-dom';
 
 import { routes } from '../../config/routes';
@@ -7,7 +7,10 @@ import PageLayout from '../common/Layout/PageLayout';
 import AppProviders from '../common/Providers/AppProviders';
 import { type PreloadableComponent, useRouteCache } from '../hooks/useRouteCache';
 
-import type { LayoutMode, RouteAccent } from '../../config/routes';
+import HomeRedirect from './HomeRedirect';
+import RequireAuth from './RequireAuth';
+
+import type { LayoutMode } from '../../config/routes';
 
 interface RouteComponentProps {
   path: string;
@@ -21,8 +24,8 @@ interface RouteConfig {
   component: React.LazyExoticComponent<React.ComponentType<unknown>>;
   withSharepic?: boolean;
   withForm?: boolean;
+  public?: boolean;
   fallback?: React.ReactNode;
-  accent?: RouteAccent;
 }
 
 const RouteComponent = ({
@@ -34,17 +37,6 @@ const RouteComponent = ({
   const location = useLocation();
 
   const route = (routes as RouteConfig[]).find((r) => r.path === path);
-
-  // On <html>, not the page wrapper, so dialogs portalled to <body> follow.
-  const accent = route?.accent;
-  useEffect(() => {
-    if (!accent) return;
-    const root = document.documentElement;
-    root.dataset.accent = accent;
-    return () => {
-      delete root.dataset.accent;
-    };
-  }, [accent]);
 
   // Call hook unconditionally (Rules of Hooks)
   const CachedComponent = useRouteCache(
@@ -65,7 +57,9 @@ const RouteComponent = ({
       ? route.component // Bypassing useRouteCache for CollabEditorPage
       : (CachedComponent ?? route.component);
 
-  return (
+  const isPublic = route.public === true;
+
+  const page = (
     <AppProviders
       pathname={location.pathname}
       withSharepic={route.withSharepic}
@@ -78,6 +72,9 @@ const RouteComponent = ({
         // host supplies the chrome. `noChrome` is the only mode that renders
         // nothing but the page; `immersive` still mounts the sidebar.
         layoutMode={isEmbedded() ? 'noChrome' : layoutMode}
+        // The layout outlives the page. A fresh <main> between public and protected
+        // routes starts at the top and shows the route's own Suspense fallback.
+        mainKey={isPublic ? 'public' : 'protected'}
       >
         <Suspense fallback={route.fallback ?? <div />}>
           <ComponentToRender key={path} darkMode={darkMode} />
@@ -85,6 +82,11 @@ const RouteComponent = ({
       </PageLayout>
     </AppProviders>
   );
+
+  // The marketing startpage: public, but members are sent on to their start page.
+  if (path === '/' || path === '/startseite') return <HomeRedirect>{page}</HomeRedirect>;
+
+  return <RequireAuth isPublic={isPublic}>{page}</RequireAuth>;
 };
 
 export default RouteComponent;

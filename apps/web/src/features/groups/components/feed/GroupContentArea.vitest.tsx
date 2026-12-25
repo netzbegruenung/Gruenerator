@@ -2,7 +2,7 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { type GroupFeedItem } from '@gruenerator/shared/groups';
 import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../../test/msw-server';
 import { axe, renderWithProviders } from '../../../../test-utils';
@@ -46,24 +46,22 @@ const item = (id: string, title: string, note: string | null): GroupFeedItem => 
 
 const items = [item('d1', 'Ohne Notiz', null), item('d2', 'Mit Notiz', 'Bitte lesen.')];
 
-function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = {}, route = '/') {
-  return renderWithProviders(
+type Props = Partial<React.ComponentProps<typeof GroupContentArea>>;
+
+function element(props: Props = {}) {
+  return (
     <GroupContentArea
       groupId="g1"
       groupName="Team"
       items={items}
       isLoading={false}
       isAdmin
-      isPersonal={false}
-      isSystem={false}
-      currentUserId="me"
-      currentUserName="Moritz"
-      members={[]}
-      onOpenShare={() => {}}
-      actions={null}
-      onUseTemplate={() => {}}
-      cloningId={null}
-      overview={({ onDiscuss }) => (
+      hasAustausch
+      austauschEnabled
+      isArchived={false}
+      writeDocuments
+      view="austausch"
+      pane={({ onDiscuss }) => (
         <div>
           <p>ÜBERSICHT</p>
           {onDiscuss && (
@@ -73,49 +71,89 @@ function render(props: Partial<React.ComponentProps<typeof GroupContentArea>> = 
           )}
         </div>
       )}
+      onOpenAustausch={() => {}}
+      isSystem={false}
+      currentUserId="me"
+      currentUserName="Moritz"
+      members={[]}
+      onPickExisting={() => {}}
+      actions={null}
+      onUseTemplate={() => {}}
+      cloningId={null}
       {...props}
-    />,
-    { route }
+    />
   );
 }
 
-describe('GroupContentArea', () => {
-  it('team: opens on the overview, the post box lives only in Austausch', async () => {
-    const { user, container } = render();
-    expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
-    expect(screen.queryByText(/Schreib etwas an die Gruppe/)).not.toBeInTheDocument();
+function render(props: Props = {}, route = '/') {
+  return renderWithProviders(element(props), { route });
+}
 
-    await user.click(screen.getByRole('tab', { name: 'Austausch' }));
-    expect(screen.getByText(/Schreib etwas an die Gruppe/)).toBeInTheDocument();
-    // Big cards only for shares with a note.
+describe('GroupContentArea', () => {
+  it('Austausch view: posts at full width, new post behind the plus', async () => {
+    const { user, container } = render();
+    expect(screen.queryByText('ÜBERSICHT')).not.toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Austausch' })).toBeInTheDocument();
+    // Posts stand expanded; a share without a note stays in the lists (Dateien, Notebooks).
     expect(screen.getByText('Bitte lesen.')).toBeInTheDocument();
     expect(screen.queryByText('Ohne Notiz')).not.toBeInTheDocument();
+    // No search field and no post box until someone asks for them.
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    expect(screen.queryByText(/Schreib etwas an das Projekt/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Neuer Beitrag' }));
+    expect(screen.getByText(/Schreib etwas an das Projekt/)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Einklappen' }));
+    expect(screen.queryByText('Bitte lesen.')).not.toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('“Im Austausch besprechen” switches tab and shows the shared item', async () => {
-    const { user } = render();
-    await user.click(screen.getByRole('button', { name: 'besprechen' }));
-    expect(await screen.findByText('Ohne Notiz')).toBeInTheDocument();
-    expect(screen.getByRole('tab', { name: 'Austausch' })).toHaveAttribute('aria-selected', 'true');
+  it('the project menu’s search request opens a focused search field', async () => {
+    const { user, rerender } = render();
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
+    rerender(element({ request: { kind: 'search' } }));
+    const box = await screen.findByRole('searchbox', { name: 'Im Austausch suchen' });
+    expect(box).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Suche schließen' }));
+    expect(screen.queryByRole('searchbox')).not.toBeInTheDocument();
   });
 
-  it('deep link ?beitrag=<shareId> opens Austausch with that item, even without a note', () => {
+  it('„Neuer Beitrag“ in the widget opens the post box', async () => {
+    const { rerender } = render({ view: 'uebersicht' });
+    rerender(element({ view: 'austausch', request: { kind: 'write' } }));
+    expect(await screen.findByText(/Schreib etwas an das Projekt/)).toBeInTheDocument();
+  });
+
+  it('“Im Austausch besprechen” brings the shared item into Austausch and opens it there', async () => {
+    const onOpenAustausch = vi.fn();
+    // Besprochen wird aus der Übersicht heraus; der Wechsel kommt vom Elternteil.
+    const { user, rerender } = render({ onOpenAustausch, view: 'uebersicht' });
+    await user.click(screen.getByRole('button', { name: 'besprechen' }));
+    expect(onOpenAustausch).toHaveBeenCalledWith('s-d1');
+    rerender(element({ onOpenAustausch, view: 'austausch' }));
+    expect(await screen.findByText('Ohne Notiz')).toBeInTheDocument();
+  });
+
+  it('other views show their pane instead of the Austausch', () => {
+    render({ view: 'uebersicht' });
+    expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();
+  });
+
+  it('deep link ?beitrag=<shareId> shows that item, even without a note', () => {
     render({}, '/projekte/g1?beitrag=s-d1');
-    expect(screen.getByRole('tab', { name: 'Austausch' })).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByText('Ohne Notiz')).toBeInTheDocument();
   });
 
-  it('personal project: no tabs, no Austausch', () => {
-    render({ isPersonal: true });
+  it('only you in the project: no Austausch, even when asked for', () => {
+    render({ hasAustausch: false });
     expect(screen.getByText('ÜBERSICHT')).toBeInTheDocument();
-    expect(screen.queryByRole('tab')).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Austausch' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'besprechen' })).not.toBeInTheDocument();
   });
 
-  it('system project: opens on Austausch; no post box without share rights', () => {
-    render({ isSystem: true, onOpenShare: null, isAdmin: false });
-    expect(screen.getByRole('tab', { name: 'Austausch' })).toHaveAttribute('aria-selected', 'true');
-    expect(screen.queryByText(/Schreib etwas an die Gruppe/)).not.toBeInTheDocument();
+  it('system project: Austausch without a post button when sharing is not allowed', () => {
+    render({ isSystem: true, onPickExisting: null, isAdmin: false });
+    expect(screen.getByRole('heading', { name: 'Austausch' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Neuer Beitrag' })).not.toBeInTheDocument();
   });
 });

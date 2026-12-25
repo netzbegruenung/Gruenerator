@@ -39,6 +39,7 @@ describe('TRASH_KIND_LABELS', () => {
     expect(label('presentations')).toBe('Präsentation');
     expect(label('boards')).toBe('Board');
     expect(label('canvas')).toBe('Sharepic');
+    expect(label('pdf')).toBe('PDF');
     for (const textType of ['blank', 'docs', 'antrag', 'pressemitteilung', 'protokoll']) {
       expect(label(textType)).toBe('Dokument');
     }

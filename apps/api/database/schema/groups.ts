@@ -1,8 +1,13 @@
 import {
   type GroupAudience,
+  type GroupCloudProvider,
+  type GroupColor,
+  type GroupEmailNotifications,
   type GroupLink,
   type GroupRole,
+  type GroupSharePolicy,
   type JoinRequestStatus,
+  type LandesverbandId,
 } from '@gruenerator/contracts';
 import { type InferSelectModel } from 'drizzle-orm';
 import {
@@ -46,6 +51,30 @@ export const groups = pgTable('groups', {
   // The one system group: every profile is a member, only instance admins
   // share, and member info is never exposed. See services/groups/systemGroup.ts.
   is_system: boolean('is_system').notNull().default(false),
+  // Explicit Landesverband of the project (id of `LANDESVERBAENDE`); beats the
+  // active role when picking LV recipe variants. Narrowed in contracts.
+  landesverband: text('landesverband').$type<LandesverbandId>(),
+  // „Nur Projekt-Rezepte verwenden": Chats im Projekt laden von sich aus nur
+  // die Textsorten-Rezepte des Projekts (`prioritizeProjectRecipes`).
+  recipes_exclusive: boolean('recipes_exclusive').notNull().default(false),
+  // Marks the project created automatically for a Landesverband (id of
+  // `LANDESVERBAENDE`). Unique; see services/groups/landesverbandProjects.ts.
+  auto_landesverband: text('auto_landesverband').$type<LandesverbandId>(),
+  // Set by a project admin: leaves the main lists, stays readable, takes no new content.
+  archived_at: timestamp('archived_at', { withTimezone: true }),
+  // Optional tile colour from the fixed palette; null = the default blue.
+  color: text('color').$type<GroupColor>(),
+  // Aufgaben-Board: ein ins Projekt geteiltes Kanban-Board (collaborative_documents,
+  // ON DELETE SET NULL). Gelesen nur, solange es lebt und geteilt ist
+  // (services/groups/projectTaskBoard.ts).
+  task_board_id: uuid('task_board_id'),
+  // Project-wide collaboration settings (zz_20261209d_project_settings.sql).
+  chats_shared_default: boolean('chats_shared_default').notNull().default(true),
+  share_policy: text('share_policy').$type<GroupSharePolicy>().notNull().default('members'),
+  share_write_default: boolean('share_write_default').notNull().default(true),
+  austausch_enabled: boolean('austausch_enabled').notNull().default(true),
+  // Widget layout for members without their own (zz_20261222d_project_default_widgets.sql).
+  default_widget_layout: jsonb('default_widget_layout').$type<{ main: string[]; side: string[] }>(),
 });
 
 export const group_memberships = pgTable('group_memberships', {
@@ -55,10 +84,28 @@ export const group_memberships = pgTable('group_memberships', {
   role: text('role').$type<GroupRole>().default('member'),
   joined_at: timestamp('joined_at', { withTimezone: true }).defaultNow(),
   is_active: boolean('is_active').default(true),
-  // Per-member opt-out: when true, this user's email + push notifications for
-  // this group are suppressed (in-app notifications still appear). Toggled via
-  // the group's 3-dot menu.
+  // F0 mirror of `email_notifications = 'none'`, kept in sync for shipped mobile
+  // binaries that still read and write it. Delivery reads `email_notifications`.
   notifications_muted: boolean('notifications_muted').notNull().default(false),
+  // Which of this project's notifications reach the member by email; in-app is
+  // unaffected. Default 'mentions' (zz_20261126a_group_email_notifications.sql).
+  email_notifications: text('email_notifications')
+    .$type<GroupEmailNotifications>()
+    .notNull()
+    .default('mentions'),
+  // Per-member project view (zz_20261209c_project_member_view.sql): last visit
+  // for the "new since" markers, hidden sidebar cards, preferred start view.
+  last_seen_at: timestamp('last_seen_at', { withTimezone: true }),
+  hidden_sidebar_cards: text('hidden_sidebar_cards')
+    .array()
+    .notNull()
+    .default(['mitglieder', 'cloud', 'aufgaben', 'chats']),
+  widget_order: text('widget_order').array().notNull().default([]),
+  start_view: text('start_view'),
+  // zz_20261209f_project_overview_layout.sql (nur noch show_chats_tab)
+  show_chats_tab: boolean('show_chats_tab').notNull().default(false),
+  // zz_20261209i_drop_overview_layout.sql
+  main_widgets: text('main_widgets').array().notNull().default(['aktivitaet']),
 });
 
 export const group_join_requests = pgTable('group_join_requests', {
@@ -124,9 +171,50 @@ export const group_instructions = pgTable('group_instructions', {
   custom_prompt: text('custom_prompt').default(''),
   instructions_enabled: boolean('instructions_enabled').default(false),
   is_active: boolean('is_active').default(true),
+  // Projekt-Start (Begrüßung + Startfragen); getrennt von den Anweisungen, teilt nur die Zeile.
+  welcome_message: text('welcome_message').default(''),
+  start_questions: jsonb('start_questions').$type<string[]>().default([]),
   created_at: timestamp('created_at', { withTimezone: true }).defaultNow(),
   updated_at: timestamp('updated_at', { withTimezone: true }).defaultNow(),
 });
+
+// Laufzeit-DDL in schema.sql / zz_20261124_group_cloud_sources.sql.
+// Unique (group_id, user_id, provider, share_link_id, folder_path).
+export const group_cloud_sources = pgTable('group_cloud_sources', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  group_id: uuid('group_id').notNull(),
+  user_id: uuid('user_id').notNull(),
+  provider: text('provider').$type<GroupCloudProvider>().notNull(),
+  share_link_id: text('share_link_id').notNull().default(''),
+  folder_path: text('folder_path').notNull().default(''),
+  name: text('name').notNull(),
+  include_subfolders: boolean('include_subfolders').notNull().default(true),
+  /** Nur Google Drive: die im Picker gewählten Dateien. */
+  picked_files: jsonb('picked_files').$type<PickedCloudFile[]>().notNull().default([]),
+  /** Datei-Schlüssel (WebDAV-href bzw. Drive-Id) → Dokument und gesehene Version. */
+  synced_files: jsonb('synced_files')
+    .$type<Record<string, SyncedCloudFile>>()
+    .notNull()
+    .default({}),
+  file_count: integer('file_count').notNull().default(0),
+  pending_count: integer('pending_count').notNull().default(0),
+  last_synced_at: timestamp('last_synced_at', { withTimezone: true }),
+  last_error: text('last_error'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export interface PickedCloudFile {
+  id: string;
+  name: string;
+  mimeType: string;
+}
+
+export interface SyncedCloudFile {
+  /** `documents.id` */
+  id: string;
+  /** Version beim letzten Einlesen (Drive: `modifiedTime`); Wolke prüft per ETag selbst. */
+  v?: string | null;
+}
 
 export type GroupRow = InferSelectModel<typeof groups>;
 export type GroupMembershipRow = InferSelectModel<typeof group_memberships>;
@@ -136,3 +224,4 @@ export type GroupShareCommentRow = InferSelectModel<typeof group_share_comments>
 export type GroupPostRow = InferSelectModel<typeof group_posts>;
 export type GroupPostFileRow = InferSelectModel<typeof group_post_files>;
 export type GroupInstructionsRow = InferSelectModel<typeof group_instructions>;
+export type GroupCloudSourceRow = InferSelectModel<typeof group_cloud_sources>;

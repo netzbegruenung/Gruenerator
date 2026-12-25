@@ -16,7 +16,7 @@ import {
 
 import { getIcon } from './icons';
 import { CURRENT_INSTANCE } from './instance';
-import { NEWSLETTER_SIGNUP_URL } from './newsletter';
+import { MCP_GUIDE_URL, NEWSLETTER_SIGNUP_URL } from './newsletter';
 
 import type { IconType } from './icons';
 import type { OfficeCreateKind, OfficeSuiteActionId, ToolAudience, ToolId } from './toolRegistry';
@@ -49,7 +49,7 @@ export interface WorkplaceToolItem {
 }
 
 /** A single entry inside a dropdown tool card. Rendered as a tool-card row. */
-export interface WorkplaceToolMenuItem {
+interface WorkplaceToolMenuItem {
   id: string;
   title: string;
   description: string;
@@ -61,7 +61,7 @@ export interface WorkplaceToolMenuItem {
 }
 
 /** A tool card that opens a dropdown of related tools instead of navigating. */
-export interface WorkplaceToolMenu {
+interface WorkplaceToolMenu {
   id: string;
   title: string;
   description: string;
@@ -69,37 +69,28 @@ export interface WorkplaceToolMenu {
   items: WorkplaceToolMenuItem[];
 }
 
-// The office suite, now bundled behind a single "Office" group tile on the
-// Arbeiten tab (mirroring how "Bilder & Videos" fronts the /studio sub-tools).
-// The four apps live in OFFICE_SUITE_TOOLS and are surfaced on the /office
-// landing page.
+// The Workplace (Studio and Office on one page since 12/2026) and the Notebooks,
+// the areas on the Arbeiten tab.
 export const OFFICE_TOOLS: WorkplaceToolItem[] = [
   {
-    id: 'office',
-    title: 'Office',
-    description: 'Dokumente, Boards, Tabellen & Slides',
-    path: '/office',
-    icon: getIcon('navigation', 'desk')!,
-  },
-  {
     id: 'canvas',
-    title: 'Studio',
-    description: 'KI-Bilder, Sharepics & Reels',
-    path: '/studio',
-    icon: getIcon('navigation', 'sharepic')!,
+    title: 'Workplace',
+    description: 'Designs, Dokumente, Boards & Videos',
+    path: '/workplace',
+    icon: getIcon('navigation', 'workplace')!,
   },
   {
     id: 'wissen',
-    title: 'Wissen',
-    description: 'Recherche & Notebooks',
-    path: '/wissen',
+    title: 'Notebooks',
+    description: 'Programme & Beschlüsse befragen',
+    path: '/marktplatz?art=notebooks',
     icon: getIcon('navigation', 'notebooks')!,
   },
 ] satisfies RegisteredTile[];
 
-/** An action tile on the /office landing page. Unlike WorkplaceToolItem these
- * don't navigate to a page — they create an empty resource (or open the template
- * gallery) in place. `id` doubles as the toolTheme key so each keeps its colour. */
+/** An office kind to create. Unlike WorkplaceToolItem these don't navigate to a
+ * page — they create an empty resource (or open the template gallery) in place.
+ * `id` doubles as the toolTheme key so each keeps its colour. */
 export interface OfficeSuiteTool {
   id: string;
   title: string;
@@ -108,10 +99,9 @@ export interface OfficeSuiteTool {
   create: OfficeCreateKind;
 }
 
-// The office action tiles on the /office landing page: "Vorlagen" opens the
-// template gallery; the rest create an empty document/board/sheet/presentation
-// and open its editor directly (see DocumentsContent's officeToolStrip). `id`
-// matches the toolTheme key so each tile keeps its colour.
+// The office kinds an instance offers: the „Neu erstellen" menu of the Arbeiten
+// tab lists them, and the Workplace's strip shows a tile only for an offered id
+// (`toolId` in STUDIO_FORMATS). `id` matches the toolTheme key.
 export const OFFICE_SUITE_TOOLS: OfficeSuiteTool[] = [
   {
     id: 'vorlagen',
@@ -150,104 +140,30 @@ export const OFFICE_SUITE_TOOLS: OfficeSuiteTool[] = [
   },
 ] satisfies RegisteredSuiteTool[];
 
-// Tools surfaced on the /studio (Bilder & Videos) landing page. KI-Bilder now
-// lives in the unified Bild-Editor; Reels moved here from the Arbeiten tab.
+// The action cards of the /studio page (Studio design 11/2026). The first card
+// opens a blank canvas with the Vorlagen tab open (F1 id of the former chat card).
 export const CANVAS_TOOLS: WorkplaceToolItem[] = [
   {
-    id: 'canvas-vorlagen',
-    title: 'Vorlagen',
-    description: 'Sharepics & Designs',
-    path: '/vorlagen',
-    icon: getIcon('navigation', 'vorlagen')!,
-  },
-  {
     id: 'canvas-ki',
-    title: 'KI-Bilder',
-    description: 'Erstellen & bearbeiten',
-    path: '/studio',
-    icon: getIcon('navigation', 'imagine')!,
-  },
-  {
-    id: 'reels-untertitel',
-    title: 'Untertitel',
-    description: 'Untertitel für Clips',
-    path: '/studio/video',
-    icon: getIcon('navigation', 'reel')!,
+    title: 'Neues Sharepic',
+    description: 'Mit Vorlage oder leerer Seite starten',
+    path: '/studio/sharepic/neu',
+    icon: getIcon('navigation', 'sharepic')!,
   },
   {
     id: 'studio-videoeditor',
     title: 'Video-Editor',
-    description: 'Clips schneiden & gestalten',
+    description: 'Reels mit Schnitt, Text & Musik',
     path: '/studio/videoeditor',
     icon: getIcon('navigation', 'videoEditor')!,
+    badge: 'Neu',
   },
   {
-    id: 'studio-ki-schnitt',
-    title: 'KI-Schnitt',
-    description: 'Rohvideos automatisch schneiden',
-    path: '/studio/ki-schnitt',
-    icon: getIcon('navigation', 'kiSchnitt')!,
-  },
-  {
-    id: 'parteitage',
-    title: 'Parteitage',
-    description: 'Reden als Reels',
-    path: '/parteitage',
+    id: 'reels-untertitel',
+    title: 'Auto-Untertitel',
+    description: 'Videos automatisch untertiteln',
+    path: '/studio/video',
     icon: getIcon('navigation', 'reel')!,
-  },
-  {
-    id: 'studio-voice',
-    title: 'Voice',
-    description: 'Text vertonen',
-    path: '/voice',
-    icon: getIcon('navigation', 'voice')!,
-  },
-] satisfies RegisteredTile[];
-
-// Image tools in the "Weitere Tools" menu on the /studio landing page.
-export const STUDIO_WERKZEUGE: WorkplaceToolItem[] = [
-  {
-    id: 'profilbild',
-    title: 'Profilbild',
-    description: 'Freistellen & Hintergrund wechseln',
-    path: '/studio/profilbild',
-    icon: getIcon('navigation', 'profilbild')!,
-  },
-  {
-    id: 'sticker',
-    title: 'Sticker & Hintergründe',
-    description: 'Sticker erstellen, teilen & entdecken',
-    path: '/studio/sticker',
-    icon: getIcon('navigation', 'sticker')!,
-  },
-  {
-    id: 'bild-erweitern',
-    title: 'Bild erweitern',
-    description: 'Auf ein neues Format ergänzen',
-    path: '/studio/erweitern',
-    icon: getIcon('navigation', 'bild-erweitern')!,
-  },
-  {
-    id: 'freisteller',
-    title: 'Hintergrund entfernen',
-    description: 'Person oder Motiv freistellen',
-    path: '/studio/freistellen',
-    icon: getIcon('navigation', 'freisteller')!,
-  },
-  {
-    id: 'mediathek',
-    title: 'Mediathek',
-    description: 'Deine Bilder, Videos & Audios',
-    path: '/studio/mediathek',
-    icon: getIcon('navigation', 'mediathek')!,
-  },
-  {
-    id: 'bildgenerator-at',
-    title: 'Bildgenerator',
-    description: 'Sharepics der Grünen Österreich',
-    href: 'https://bildgenerator.gruene.at/',
-    audience: 'de-AT',
-    icon: getIcon('actions', 'link')!,
   },
 ] satisfies RegisteredTile[];
 
@@ -298,9 +214,9 @@ export const TOOL_MENUS: WorkplaceToolMenu[] = [
       },
       {
         id: 'mcp',
-        title: 'Apps & MCP',
+        title: 'MCP-Server',
         description: 'ChatGPT & Co verbinden',
-        path: '/apps',
+        href: MCP_GUIDE_URL,
         icon: getIcon('actions', 'link')!,
       },
       {
@@ -338,6 +254,13 @@ export const TOOL_MENUS: WorkplaceToolMenu[] = [
         path: '/transparenz',
         icon: getIcon('navigation', 'transparenz')!,
       },
+      {
+        id: 'wrapped',
+        title: 'Grünerator Wrapped',
+        description: 'Dein Jahr 2026 und das der Landesverbände',
+        path: '/wrapped',
+        icon: getIcon('navigation', 'wrapped')!,
+      },
     ],
   },
 ] satisfies RegisteredMenu[];
@@ -363,23 +286,4 @@ export function isFavouritableTool(tool: WorkplaceToolItem): tool is WorkplaceTo
   path: string;
 } {
   return Boolean(tool.path) && !tool.href;
-}
-
-/**
- * Favourited tools float to the front, ordered by when they were pinned; the
- * rest keep their curated order. Stable within each group.
- */
-export function sortToolsByFavourites<T extends { id: string }>(
-  tools: T[],
-  favouriteIds: string[]
-): T[] {
-  const favRank = new Map(favouriteIds.map((id, index) => [id, index]));
-  return tools
-    .map((tool, index) => ({ tool, index }))
-    .sort((a, b) => {
-      const aFav = favRank.get(a.tool.id) ?? Infinity;
-      const bFav = favRank.get(b.tool.id) ?? Infinity;
-      return aFav - bFav || a.index - b.index;
-    })
-    .map((entry) => entry.tool);
 }

@@ -103,6 +103,7 @@ const speech = (over: Record<string, unknown> = {}) => ({
   area: 'kreis',
   contested: false,
   elected: true,
+  elected_place: null,
   result_percent: '55.5',
   delivered_by: null,
   topic: 'Klima',

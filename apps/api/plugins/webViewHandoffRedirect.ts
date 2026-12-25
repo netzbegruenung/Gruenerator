@@ -45,6 +45,30 @@ export const EMBEDDABLE_PATH_PREFIXES: readonly string[] = [
   // (`/videoeditor/app/`, same origin, loaded as a subframe). Whole path: the
   // page takes no id.
   '/studio/videoeditor',
+  // A Video-Editor project from the Studio's „Deine Inhalte" (`/studio/videoeditor/:slug`).
+  '/studio/videoeditor/',
+  // Simple Reel ("Nur untertiteln" on a Parteitag speech, `?parteitagRede=`).
+  // Whole path: the page takes no id.
+  '/studio/video',
+  // The Studio's format strip: mints a new canvas in the format named by
+  // `?format=`, then moves on to `/studio/canvas/:id` client-side. Whole path.
+  '/studio/sharepic/neu',
+  // Copies a print Vorlage into a new canvas, then moves on to
+  // `/studio/canvas/:id` client-side.
+  '/studio/druck/',
+  // The Profilbild editor (`/(focused)/profilbild` in the app redirects here).
+  // Whole path: `?share=` reopens a saved one, gallery items ride on the query.
+  '/studio/profilbild',
+  // The Sticker-Creator (`/(focused)/sticker-neu` in the app redirects here).
+  // Whole path: the page takes no parameters.
+  '/studio/sticker/neu',
+  // KI-Schnitt (admin-only, like on web): the start page; projects open from
+  // there client-side. Whole path.
+  '/studio/ki-schnitt',
+  // Sites (admin-only in the app, like KI-Schnitt): one site's editor
+  // (`/sites/:handle`) and the create page (`/sites/erstellen`). The overview
+  // `/sites` is the app's native screen and stays out.
+  '/sites/',
   '/texte/',
   // A Grünerator-Vorlage opened from the Marktplatz (`marketplaceOpenTarget`).
   '/vorlagen/v/',

@@ -1,3 +1,4 @@
+import { type CollabAuthFailureCode } from '@gruenerator/contracts/collab-auth';
 import { Logger } from '@hocuspocus/extension-logger';
 import { Server } from '@hocuspocus/server';
 import * as Y from 'yjs';
@@ -17,6 +18,14 @@ import {
 import type { HocuspocusConfig } from './types.js';
 
 const log = createLogger('HocuspocusServer');
+
+/**
+ * A refusal Hocuspocus forwards: it sends `error.reason` as the permission-denied reason
+ * and falls back to `permission-denied` without one. The message stays for the log.
+ */
+function refusal(code: CollabAuthFailureCode, message: string): Error & { reason: string } {
+  return Object.assign(new Error(message), { reason: code });
+}
 
 /** Close code sent to the connections of a site draft that outgrew the store cap. */
 const SITE_TOO_LARGE_CLOSE = { code: 4413, reason: SITE_TOO_LARGE };
@@ -62,9 +71,9 @@ export function createHocuspocusServer(config: HocuspocusConfig): Server {
 
         if (!authResult.authenticated) {
           log.warn(
-            `[Auth] Authentication failed for document ${documentName}: ${authResult.reason}`
+            `[Auth] Authentication failed for document ${documentName}: ${authResult.reason} (${authResult.code})`
           );
-          throw new Error(authResult.reason || 'Authentication failed');
+          throw refusal(authResult.code, authResult.reason);
         }
 
         if (documentName.startsWith(SITE_ROOM_PREFIX)) {
@@ -73,7 +82,7 @@ export function createHocuspocusServer(config: HocuspocusConfig): Server {
           );
           if (reason) {
             log.warn(`[Auth] Site room ${documentName} refused: ${reason}`);
-            throw new Error(reason);
+            throw refusal('site_refused', reason);
           }
         }
 

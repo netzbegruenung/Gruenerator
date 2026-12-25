@@ -1,6 +1,7 @@
 import { getFriendName, shouldShowRobotAvatar } from '@gruenerator/shared/avatar';
 import {
   Badge,
+  canRequestFeedback,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -9,19 +10,19 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  requestFeedback,
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
-import { Bell, LogOut, Trash2 } from 'lucide-react';
-import { type MutableRefObject, type ReactNode, memo, useEffect, useState } from 'react';
+import { Bell, LifeBuoy, LogOut, Search, Trash2 } from 'lucide-react';
+import { type ReactNode, lazy, memo, Suspense, useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { RobotAvatar } from '../../../components/common/RobotAvatar';
-import { useProfile } from '../../../features/auth/hooks/useProfileData';
-import NotificationList from '../../../features/notifications/components/NotificationList';
 import { useNotifications } from '../../../features/notifications/hooks/useNotifications';
+import { useProfile } from '../../../features/profile/hooks/useProfileData';
 import {
   useSettingsDialogStore,
   type SettingsTab,
@@ -37,9 +38,16 @@ import { useAuthStore } from '../../../stores/authStore';
 import { FiServer, FiSliders, HiCog } from '@/config/shellIcons.generated';
 import { cn } from '@/utils/cn';
 
+// Only rendered inside the open popover; keeps the list and its item
+// components out of the entry's static closure (#5891).
+const NotificationList = lazy(
+  () => import('../../../features/notifications/components/NotificationList')
+);
+
 interface SidebarAccountProps {
   sidebarExpanded: boolean;
-  openRef: MutableRefObject<boolean>;
+  /** Opens the global search; the collapsed rail shows it above the bell. */
+  onSearch?: () => void;
 }
 
 // Defer past the dropdown's close so the closing menu and the opening dialog
@@ -56,7 +64,7 @@ const openSettingsDeferred = (tab?: SettingsTab) => {
 // ChatGPT/Gemini account anchor; replaces the removed top-right ProfileButton.
 const SidebarAccount = memo(function SidebarAccount({
   sidebarExpanded,
-  openRef,
+  onSearch,
 }: SidebarAccountProps) {
   const user = useAuthStore((s) => s.user);
   const logout = useAuthStore((s) => s.logout);
@@ -88,11 +96,6 @@ const SidebarAccount = memo(function SidebarAccount({
     preloadSettingsTabOnHover(tab, queryClient);
   };
 
-  // Keep the sidebar from collapsing (hover-leave) while either surface is open.
-  useEffect(() => {
-    openRef.current = menuOpen || notifOpen;
-  }, [menuOpen, notifOpen, openRef]);
-
   if (!user) return null;
 
   const displayName = profile?.display_name || '';
@@ -112,6 +115,8 @@ const SidebarAccount = memo(function SidebarAccount({
   const avatarEl = (
     <RobotAvatar
       robotId={avatarRobotId}
+      userId={profile ? user.id : null}
+      imageVersion={profile?.avatar_image ?? null}
       displayName={displayName}
       email={user.email}
       sizePx={28}
@@ -168,7 +173,7 @@ const SidebarAccount = memo(function SidebarAccount({
         onPointerLeave={cancelSettingsHoverPreload}
       >
         <FiSliders className="size-4" />
-        <span>Personalisierung</span>
+        <span>Anweisungen</span>
       </DropdownMenuItem>
       <DropdownMenuItem
         onSelect={() => openSettingsDeferred('konnektoren')}
@@ -185,6 +190,13 @@ const SidebarAccount = memo(function SidebarAccount({
           <span>Papierkorb</span>
         </Link>
       </DropdownMenuItem>
+      {canRequestFeedback() && (
+        // Deferred like the settings: the closing menu must not take the dialog's focus.
+        <DropdownMenuItem onSelect={() => setTimeout(requestFeedback, 0)}>
+          <LifeBuoy aria-hidden="true" className="size-4" />
+          <span>Support</span>
+        </DropdownMenuItem>
+      )}
       <DropdownMenuItem
         onSelect={() => openSettingsDeferred()}
         // No tab argument: this entry reopens whichever tab the store last held.
@@ -245,7 +257,9 @@ const SidebarAccount = memo(function SidebarAccount({
           sideOffset={8}
           className="w-80 p-0"
         >
-          <NotificationList />
+          <Suspense fallback={null}>
+            <NotificationList />
+          </Suspense>
         </PopoverContent>
       </Popover>
     );
@@ -274,6 +288,22 @@ const SidebarAccount = memo(function SidebarAccount({
       ) : (
         /* Collapsed: bell stacked above the account avatar. */
         <div className="flex flex-col items-center gap-1">
+          {onSearch && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <button
+                  type="button"
+                  onClick={onSearch}
+                  aria-haspopup="dialog"
+                  aria-label="Suche"
+                  className="relative flex size-9 shrink-0 items-center justify-center rounded-full text-foreground transition-colors hover:bg-hover-alt"
+                >
+                  <Search className="size-[18px]" aria-hidden="true" />
+                </button>
+              </TooltipTrigger>
+              <TooltipContent side="right">Suche</TooltipContent>
+            </Tooltip>
+          )}
           {notificationsBell}
           <DropdownMenu open={menuOpen} onOpenChange={setMenuOpen}>
             <Tooltip>

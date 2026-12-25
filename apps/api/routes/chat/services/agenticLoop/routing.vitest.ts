@@ -10,7 +10,6 @@ import {
   hasDocumentContextEditTool,
   isDocumentContextEditAllowed,
   compoundGenerationKind,
-  isPureArtifactOrder,
   decideRunAgentic,
   resolveEditorSurfaceKind,
   decideEditToolLoop,
@@ -65,6 +64,8 @@ describe('looksLikeToolableQuestion', () => {
     // Eigene Textformen und Rezepte.
     ['personal textformen', 'zeig meine textformen'],
     ['personal rezepte', 'meine rezepte bitte'],
+    // Whiteboards sind Boards; `\bboards?` allein greift im Kompositum nicht.
+    ['personal whiteboards', 'meine whiteboards bitte'],
     // Quellen im Notebook verwalten (notebook_quellen) — „meinem" fehlte in der
     // Possessiv-Liste, „Quelle"/„Notiz" als Nomen.
     ['source remove, dativ', 'entferne die Quelle Radweg aus meinem Notebook'],
@@ -942,11 +943,6 @@ describe('compoundGenerationKind', () => {
     expect(compoundGenerationKind('create_sheet', 'Erstelle eine Tabelle zu Solarenergie')).toBe(
       'sheet'
     );
-    expect(isPureArtifactOrder('sheet', 'Erstelle eine Tabelle zu Solarenergie')).toBe(true);
-    // A research signal makes it a compound turn: the tool runs after the research.
-    expect(isPureArtifactOrder('sheet', 'Recherchiere die Zahlen und erstelle eine Tabelle')).toBe(
-      false
-    );
   });
 
   it('runs a pure sharepic order in the loop as well', () => {
@@ -1147,6 +1143,7 @@ describe('isEditToolEnabled', () => {
 describe('resolveEditorSurfaceKind', () => {
   it('maps each dedicated editor agent to its surface', () => {
     expect(resolveEditorSurfaceKind('gruenerator-sheets-editor', undefined)).toBe('sheet');
+    expect(resolveEditorSurfaceKind('gruenerator-pdf-editor', undefined)).toBe('pdf');
     expect(resolveEditorSurfaceKind('gruenerator-presentations-editor', undefined)).toBe(
       'presentation'
     );
@@ -1163,6 +1160,11 @@ describe('resolveEditorSurfaceKind', () => {
       'presentation'
     );
     expect(resolveEditorSurfaceKind(undefined, { edit_current_canvas: true })).toBe('canvas');
+    expect(resolveEditorSurfaceKind(undefined, { edit_current_pdf: true })).toBe('pdf');
+    // The pdf key may travel next to the doc key; the specific one wins.
+    expect(
+      resolveEditorSurfaceKind(undefined, { edit_current_doc: true, edit_current_pdf: true })
+    ).toBe('pdf');
   });
 
   // Die Seitenleisten schicken je EINEN Schlüssel — ausser während der
@@ -1240,6 +1242,11 @@ describe('decideEditToolLoop', () => {
     // Not gated on the classifier intent — a `direct`-classified edit ask and a
     // short "ja ab a1" follow-up must both be able to edit.
     expect(decideEditToolLoop(base)).toBe(true);
+  });
+
+  it('enters the loop for the pdf surface and carries its target in currentDocument', () => {
+    expect(decideEditToolLoop({ ...base, surfaceKind: 'pdf' })).toBe(true);
+    expect(hasDocumentContextEditTool({ edit_current_pdf: true })).toBe(true);
   });
 
   it('does NOT mount the tool when the AI-edit toggle is off', () => {

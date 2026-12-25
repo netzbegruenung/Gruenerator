@@ -1,5 +1,6 @@
 import GrueneratorGPTIcon from '../components/common/GrueneratorGPTIcon';
 import GrueneratorHomeIcon from '../components/icons/GrueneratorHomeIcon';
+import WorkplaceIcon from '../components/icons/WorkplaceIcon';
 
 import type { ComponentType } from 'react';
 import type { IconBaseProps } from 'react-icons';
@@ -30,6 +31,7 @@ import {
   HiMicrophone,
   HiClipboardCheck,
   HiUserGroup,
+  LuFolderCog,
   HiPencilAlt,
   HiClipboardList,
   HiQuestionMarkCircle,
@@ -54,6 +56,7 @@ import {
   PiImageSquare,
   PiArchive,
   PiUser,
+  PiUsersThree,
   PiWrench,
   PiPlus,
   PiPencilSimple,
@@ -69,7 +72,6 @@ import {
   PiSquaresFour,
   PiScan,
   PiUserCircle,
-  PiArrowsOut,
   PiScissors,
   PiSpeakerHigh,
   PiSticker,
@@ -82,6 +84,7 @@ import {
   PiPresentation,
   PiImages,
   PiLeaf,
+  PiConfetti,
   RiMagicLine,
   RiRobot3Line,
 } from '@/config/shellIcons.generated';
@@ -144,7 +147,6 @@ export type NavigationIconName =
   | 'barrierefreiheit'
   | 'imagine'
   | 'profilbild'
-  | 'bild-erweitern'
   | 'freisteller'
   | 'mediathek'
   | 'sticker'
@@ -152,6 +154,7 @@ export type NavigationIconName =
   | 'texte'
   | 'eigene'
   | 'home'
+  | 'workplace'
   | 'scanner'
   | 'reisekosten'
   | 'messenger'
@@ -164,9 +167,11 @@ export type NavigationIconName =
   | 'research'
   | 'desk'
   | 'transkription'
+  | 'meetings'
   | 'voice'
   | 'monitor'
   | 'transparenz'
+  | 'wrapped'
   | 'zeichenzaehler'
   | 'uebersetzer';
 
@@ -275,7 +280,6 @@ export const ICONS: IconRegistry = {
     barrierefreiheit: IoAccessibilityOutline,
     imagine: RiMagicLine,
     profilbild: PiUserCircle,
-    'bild-erweitern': PiArrowsOut,
     freisteller: PiScissors,
     mediathek: PiImages,
     sticker: PiSticker,
@@ -283,6 +287,7 @@ export const ICONS: IconRegistry = {
     texte: PiArticle,
     eigene: PiWrench,
     home: GrueneratorHomeIcon,
+    workplace: WorkplaceIcon,
     scanner: PiScan,
     reisekosten: PiReceipt,
     messenger: PiChatCircle,
@@ -290,14 +295,16 @@ export const ICONS: IconRegistry = {
     boards: PiSquaresFour,
     sheets: PiTable,
     presentations: PiPresentation,
-    projekte: HiUserGroup,
+    projekte: LuFolderCog,
     notebooks: FaBook,
     research: PiBrain,
     desk: PiDesktop,
     transkription: HiMicrophone,
+    meetings: PiUsersThree,
     voice: PiSpeakerHigh,
     monitor: PiChartBar,
     transparenz: PiLeaf,
+    wrapped: PiConfetti,
     zeichenzaehler: PiTextAa,
     uebersetzer: PiTranslate,
   },
@@ -367,27 +374,6 @@ export const getIcon = <C extends IconCategory>(
 };
 
 /**
- * Get all icons from a specific category
- */
-export const getIconsFromCategory = <C extends IconCategory>(category: C): IconRegistry[C] => {
-  return ICONS[category];
-};
-
-/**
- * Check if an icon exists in the registry
- */
-export const hasIcon = (category: IconCategory, name: string): boolean => {
-  return Boolean((ICONS[category] as Record<string, IconType>)?.[name]);
-};
-
-/**
- * Get all available categories
- */
-export const getCategories = (): IconCategory[] => {
-  return Object.keys(ICONS) as IconCategory[];
-};
-
-/**
  * Backward compatibility: Get icon by ID (for existing menuData.jsx usage)
  */
 export const getIconById = (id: string): IconType | null => {
@@ -404,14 +390,4 @@ export const getIconById = (id: string): IconType | null => {
   return null;
 };
 
-export const ICON_CATEGORIES = {
-  PLATFORMS: 'platforms',
-  NAVIGATION: 'navigation',
-  ACTIONS: 'actions',
-  UI: 'ui',
-} as const;
-
-export type IconCategoryKey = (typeof ICON_CATEGORIES)[keyof typeof ICON_CATEGORIES];
-
-export const AssistantIcon = RiRobot3Line;
 export const NotebookIcon = FaBook;

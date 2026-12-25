@@ -1,12 +1,7 @@
 import { type UserRole, useUserLandesverbaende } from '@gruenerator/chat';
-import {
-  getLandesverbandHubsByIds,
-  isLandesverbandRolle,
-  landesverbandOfferForBundesland,
-} from '@gruenerator/shared/agents';
+import { isLandesverbandRolle, landesverbandOfferForBundesland } from '@gruenerator/shared/agents';
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';
 import { getInstance } from '@gruenerator/shared/instances';
-import { landesverbandHubHref } from '@gruenerator/shared/marketplace';
 import {
   type EbeneConfig,
   DE_EBENEN,
@@ -32,6 +27,7 @@ import {
   isCustomRolleOffered,
   autoAssignedRole,
   suggestedRoleForEmail,
+  landesverbandMailDomains,
 } from '@gruenerator/shared/roles';
 import {
   Button,
@@ -47,18 +43,24 @@ import {
   Switch,
   toast,
 } from '@gruenerator/ui';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { useState, useCallback, useEffect, useMemo, useRef, memo } from 'react';
 import { HiOutlineArrowLeft, HiOutlineArrowPath, HiOutlineTrash, HiPlus } from 'react-icons/hi2';
-import { useNavigate } from 'react-router-dom';
 
 import { roleHasSidebarShortcut } from '../../../components/layout/Sidebar/roleShortcuts';
 import { CURRENT_INSTANCE } from '../../../config/instance';
-import { QUERY_KEYS } from '../../../features/auth/hooks/useProfileData';
-import { profileApiService, type Profile } from '../../../features/auth/services/profileApiService';
+import { QUERY_KEYS } from '../../../features/profile/hooks/useProfileData';
+import {
+  profileApiService,
+  type Profile,
+} from '../../../features/profile/services/profileApiService';
 import { useAuthStore } from '../../../stores/authStore';
 import { platformFetch } from '../../../utils/platformFetch';
-import { useSetUserDefault, useUserDefault } from '../../user-defaults/userDefaultsQueries';
+import {
+  useSetUserDefault,
+  useUserDefault,
+  userDefaultsQuery,
+} from '../../user-defaults/userDefaultsQueries';
 import { SettingsList, SettingsListRow } from '../components/SettingsListRow';
 import SettingsSection from '../components/SettingsSection';
 import { useSettingsDialogStore } from '../settingsDialogStore';
@@ -145,6 +147,7 @@ function RoleCard({
 
   const meta = [
     subtitle,
+    role.lvAssignmentId ? 'Von der Administration zugewiesen' : null,
     role.abgeordnete,
     role.systemPrompt ? `${role.systemPrompt.slice(0, 80)}…` : null,
   ].filter(Boolean);
@@ -212,6 +215,12 @@ function roleKey(role: UserRole): string {
   return [role.ebene, role.rolle, role.bundesland, role.gliederung, role.abgeordnete].join('|');
 }
 
+// Eigener Bereich „Rollen“ in den Einstellungen: die Liste liest den
+// User-Defaults-Blob, also den vorwärmen, sobald der Chunk da ist.
+export const prefetch = (queryClient: QueryClient) => {
+  void queryClient.prefetchQuery(userDefaultsQuery);
+};
+
 // ─── Main Component ──────────────────────────────────────────────────────────
 
 type WizardStep = 'ebene' | 'bundesland' | 'gliederung' | 'rolle' | 'instructions';
@@ -248,17 +257,7 @@ export default function RolesSection() {
   // Die Landesverbands-Zuteilung dieser Person — dieselbe Quelle, aus der
   // Agentur, Bibliothek und Mention-Menü sie lesen.
   const { lvIds, headings: lvHeadings } = useUserLandesverbaende();
-  // One button per Landesverband page; none resolvable keeps the filtered Marktplatz.
-  const lvHubs = useMemo(() => getLandesverbandHubsByIds(lvIds ?? [], CURRENT_INSTANCE), [lvIds]);
-  const navigate = useNavigate();
-  const closeSettings = useSettingsDialogStore((s) => s.close);
-  const goTo = useCallback(
-    (to: string) => {
-      closeSettings();
-      void navigate(to);
-    },
-    [closeSettings, navigate]
-  );
+  const setSettingsTab = useSettingsDialogStore((s) => s.setTab);
 
   const [roles, setRoles] = useState<UserRole[]>(serverRoles ?? []);
   const seededRef = useRef(serverRoles !== undefined);
@@ -304,14 +303,21 @@ export default function RolesSection() {
     const offer = landesverbandOfferForBundesland(isAustrian ? 'Österreich' : wizBundesland);
     if (!offer) return null;
 
-    const teile = [offer.agents === 1 ? '1 Agenten' : `${offer.agents} Agenten`];
-    if (offer.skills > 0) teile.push(offer.skills === 1 ? '1 Rezept' : `${offer.skills} Rezepte`);
-    const aufzaehlung =
-      teile.length > 1 ? `${teile.slice(0, -1).join(', ')} und ${teile.at(-1)}` : teile[0];
+    const rezepte = offer.skills === 1 ? 'das Rezept' : `die ${offer.skills} Rezepte`;
+    const inhalt = `Darin liegen ${offer.skills > 0 ? `${rezepte} und ` : ''}das Notebook ${offer.title}.`;
+    // Automatisch hinein kommt nur, wessen bestätigte Adresse auf einer Domain des
+    // Landesverbands liegt (apps/api/services/groups/landesverbandProjects.ts);
+    // Österreich hat keine solche Domain.
+    const domains = isAustrian ? [] : landesverbandMailDomains(wizBundesland);
+    const zugang =
+      domains.length > 0
+        ? `Mit einer bestätigten Adresse ${domains.map((d) => `@${d}`).join(' oder ')} kommst du automatisch hinein und kannst es als Admin anpassen. Sonst brauchst du einen Einladungslink aus dem Projekt.`
+        : 'Hinein kommst du mit einem Einladungslink aus dem Projekt.';
 
+    // Gleicher Name wie das Projekt, das der Server anlegt (`landesverbandProjectSeed`).
     return {
-      title: offer.title,
-      beschreibung: `${aufzaehlung} sowie das Notebook ${offer.title} erscheinen künftig im Marktplatz und im Chat.`,
+      title: `Grüne ${offer.title}`,
+      beschreibung: `${inhalt} ${zugang}`,
     };
   }, [wizEbene, wizBundesland, wizRolle, isAustrian]);
 
@@ -888,7 +894,7 @@ export default function RolesSection() {
             <textarea
               value={wizInstructions}
               onChange={(e) => setWizInstructions(e.target.value)}
-              className="w-full rounded-lg border border-grey-200 bg-input-bg p-md text-sm leading-relaxed text-foreground resize-vertical placeholder:text-grey-400 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 dark:border-grey-700"
+              className="w-full rounded-lg border border-grey-500 bg-input-bg p-md text-sm leading-relaxed text-foreground resize-vertical placeholder:text-grey-400 focus:outline-none focus:ring-1 focus:ring-primary-500 focus:border-primary-500 dark:border-grey-500"
               rows={4}
               placeholder="z.B. Schreibe Pressemitteilungen immer mit Zitat des Fraktionsvorsitzenden."
               ref={instructionsRef}
@@ -896,7 +902,7 @@ export default function RolesSection() {
             {wizAngebot && (
               <div className="rounded-lg border border-grey-200 bg-background-alt/40 p-md dark:border-grey-700">
                 <p className="text-sm font-medium text-foreground-heading">
-                  Du bekommst Zugang zum Landesverband {wizAngebot.title}
+                  Projekt „{wizAngebot.title}“
                 </p>
                 <p className="mt-xs text-sm text-foreground-muted">{wizAngebot.beschreibung}</p>
               </div>
@@ -983,7 +989,8 @@ export default function RolesSection() {
                       role={role}
                       ebenen={ebenen}
                       fixed={
-                        assignedRole?.ebene === role.ebene && assignedRole?.rolle === role.rolle
+                        Boolean(role.lvAssignmentId) ||
+                        (assignedRole?.ebene === role.ebene && assignedRole?.rolle === role.rolle)
                       }
                       onDelete={() => {
                         void handleDeleteRole(i);
@@ -1005,16 +1012,9 @@ export default function RolesSection() {
               )}
 
               {/* Die Zuteilung war bisher unsichtbar: man legte eine Rolle an
-          und musste selbst darauf kommen, in der Agentur nachzusehen.
-          Dieser Weg schließt den Kreis — er erscheint nur, wenn
-          wirklich etwas zugeteilt ist, sonst führte er ins Leere. Der
-          Dialog schließt mit, sonst läge die Agentur dahinter.
-
-          Grüneratoren und Rezepte des Landesverbands stehen seit dem
-          Regal-Umbau beide im Marktplatz unter von=landesverband, deshalb
-          ein Knopf statt zwei. Die Herkunft steht AUSDRÜCKLICH im Link:
-          ein nacktes `/marktplatz` zeigt alle, und das Zugeteilte stünde
-          zwischen den offiziellen. */}
+          und musste selbst darauf kommen, wo die Inhalte stehen. Seit es den
+          Reiter „Landesverband" gibt (Notebook, Projekt, Rezepte und für
+          LV-Admins die Verwaltung), führt dieser Weg dorthin. */}
               {lvIds !== null && lvIds.length > 0 && (
                 <div className="py-3">
                   <p className="m-0 text-sm text-grey-600 dark:text-grey-400">
@@ -1022,26 +1022,13 @@ export default function RolesSection() {
                     zugeteilt.
                   </p>
                   <div className="mt-sm flex flex-wrap gap-sm">
-                    {lvHubs.length === 0 ? (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => goTo('/marktplatz?von=landesverband')}
-                      >
-                        Zu deinem Landesverband
-                      </Button>
-                    ) : (
-                      lvHubs.map((hub) => (
-                        <Button
-                          key={hub.lvId}
-                          variant="outline"
-                          size="sm"
-                          onClick={() => goTo(landesverbandHubHref(hub.slug))}
-                        >
-                          {lvHubs.length === 1 ? 'Zu deinem Landesverband' : hub.name}
-                        </Button>
-                      ))
-                    )}
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setSettingsTab('landesverband')}
+                    >
+                      Zu deinem Landesverband
+                    </Button>
                   </div>
                 </div>
               )}

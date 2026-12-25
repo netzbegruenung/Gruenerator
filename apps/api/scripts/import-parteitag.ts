@@ -27,8 +27,8 @@
  *
  * ANMELDUNG (Stand der Prüfung von authMiddleware.ts und mobileTokenExchange.ts):
  *  - Prod/Beta: Es gibt keinen Login-Endpunkt für Skripte. Anmeldung läuft nur über Keycloak-OIDC
- *    im Browser; der Token-Tausch (`mobileTokenExchange`) gilt für die App und verlangt ein
- *    Keycloak-ID-Token bzw. einen Login-Code aus dem App-Schema. Gangbar ist das Bearer-Plugin
+ *    im Browser; der Token-Tausch (`mobileTokenExchange`) gilt für die App und verlangt einen
+ *    Login-Code aus dem App-Schema. Gangbar ist das Bearer-Plugin
  *    von Better Auth (`bearer()` in config/betterAuth.ts): `Authorization: Bearer <Wert>` wird wie
  *    das Session-Cookie behandelt. Als Wert dient das Session-Cookie einer Instanz-Admin-Person
  *    (Browser, DevTools, Cookie `…session_token` von der Zielinstanz, Wert unverändert, auch
@@ -44,15 +44,14 @@ import { open } from 'fs/promises';
 import { join, resolve } from 'path';
 import { parseArgs } from 'util';
 
-import { conventionManifestSchema, type ConventionManifest } from '@gruenerator/contracts';
+import { conventionManifestSchema } from '@gruenerator/contracts';
+import { isStillRunning, manifestFiles, waitForHashes } from '@gruenerator/shared/utils';
 
 import {
-  isStillRunning,
   loadUploadMap,
   reusableEntry,
   saveUploadMap,
   type UploadMap,
-  waitForHashes,
 } from './importParteitagHelpers.js';
 
 const CHUNK_BYTES = 5 * 1024 * 1024;
@@ -247,11 +246,6 @@ async function uploadFile(
     await handle.close();
   }
   return uploadId;
-}
-
-function manifestFiles(manifest: ConventionManifest) {
-  const files = manifest.speeches.flatMap((s) => [s.files.reel, s.files.poster]);
-  return manifest.report ? [...files, manifest.report] : files;
 }
 
 async function main(): Promise<void> {

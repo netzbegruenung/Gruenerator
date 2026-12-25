@@ -7,7 +7,7 @@ import { routes } from './routes';
 
 /**
  * The auth model lives in exactly one place: a route is login-only unless it
- * carries `public: true`, and `App.tsx` wraps everything else in `RequireAuth`.
+ * carries `public: true`, and `RouteComponent` puts everything else behind `RequireAuth`.
  * That default-deny only holds as long as the opt-out list stays deliberate —
  * a single `public: true` slipped into a PR silently un-gates a page and
  * nothing else in the build notices.
@@ -42,6 +42,10 @@ const EXPECTED_PUBLIC_PATHS = [
   '/office/:id',
   // Legacy URL of the same page — links shared before the /office rename.
   '/docs/:id',
+  // Download target of the app QR codes: renders nothing, sends a phone to its
+  // store and everyone else to /apps (which is login-gated). A phone scanning the
+  // code must not meet a login first.
+  '/app',
   // Legally required to be reachable without an account.
   '/datenschutz',
   '/impressum',
@@ -52,6 +56,9 @@ const EXPECTED_PUBLIC_PATHS = [
   '/login',
   '/register',
   '/sites/login',
+  // Server-side sharepic renderer (services/canvas-render). Renders only the
+  // job it is handed; every image it loads needs the per-job asset token.
+  '/render-host',
   // 404 — anonymous visitors get "not found" instead of a login bounce.
   '*',
 ];

@@ -13,6 +13,13 @@ export {
 
 // Confirm/reject flow for chat-proposed actions (shared POST; platform cards render around it)
 export { confirmChatAction, type ConfirmActionOutcome } from './lib/confirmAction';
+export {
+  countOpenConfirmCards,
+  useConfirmActionStore,
+  useConfirmCard,
+  type ConfirmCardStatus,
+  type ConfirmOutcomeHandler,
+} from './stores/confirmActionStore';
 
 // Sharepic variants. The app cannot draw one — it borrows the web renderer
 // through a hidden WebView (`services/sharepicRender.ts`) — but the data and
@@ -23,11 +30,29 @@ export {
   type SharepicLiveEntry,
   type ActiveSharepic,
 } from './stores/sharepicLiveStore';
+// Alt text of one carousel slide, transcribed from its page state.
+export { slideAltText } from './lib/slideAltText';
+// The sharepic placeholder bloom as data (strokes, lengths, timing, colours);
+// web and app each draw it with their own SVG stack.
+export {
+  BLOOM_COLORS,
+  BLOOM_FLOWERS,
+  BLOOM_TINT,
+  BLOOM_VIEWBOX,
+  DRAW_BEZIER,
+  TINT_DELAY_S,
+  TINT_DURATION_S,
+  TINT_OPACITY,
+  WILT_S,
+  bloomElapsedMs,
+  type BloomFlower,
+} from './lib/sharepicBloom';
 
 // Live Deep-Research-Log (`research_log_*`). Web zeigt ihn im ArtifactPanel,
 // die App unter der Statuszeile der laufenden Antwort.
 export {
   useArtifactLiveStore,
+  useArtifactPanelExpanded,
   type ResearchLogArtifact,
   type ResearchLogStep,
 } from './stores/artifactLiveStore';
@@ -45,6 +70,7 @@ export {
   useChatConfigStore,
   useChatFetch,
   useChatEndpoints,
+  type ArtifactShareTarget,
   type ChatConfig,
   type ChatVoice,
   type ChatVoiceThread,
@@ -83,16 +109,18 @@ export {
   isThreadReadOnly,
   isThreadTeamChat,
   isThreadCollaborative,
+  isThreadTemporary,
+  markThreadKept,
   markThreadTeamShared,
   setThreadGroupId,
   subscribeThreadTags,
   resolveThreadBySlugSuffix,
-  requestThreadListReload,
-  subscribeThreadListReload,
   type ExternalThreadEntry,
 } from './runtime/GrueneratorThreadListAdapter';
+export { requestThreadListReload, subscribeThreadListReload } from './runtime/threadListReload';
 export { mayReplaceTurn } from './hooks/mayReplaceTurn';
-export { requestDailyBriefingNow, useDailyBriefing } from './hooks/useDailyBriefing';
+export { useFriendOpened } from './hooks/useFriendOpened';
+export { requestFriendVisit, requestFriendVisitNow, useFriendVisit } from './hooks/useFriendVisit';
 
 // External Thread Context
 export { ExternalThreadProvider, useExternalThread } from './context/ExternalThreadContext';
@@ -103,6 +131,7 @@ export {
   type NotebookAdapterConfig,
   type NotebookMessageMetadata,
   type NotebookAdapterCallbacks,
+  type NotebookRecipeChoice,
   type SharepicContextConfig,
 } from './runtime/NotebookModelAdapter';
 export {
@@ -140,7 +169,7 @@ export { normalizeMathDelimiters, normalizeUnicodeMath } from './lib/normalizeMa
 export { splitMathSegments, type MathSegment } from './lib/mathSegments';
 
 // Compute results (run_python stdout → ComputeData entries; shared with web)
-export { parseComputeResult } from './lib/computeResult';
+export { parseComputeResult } from '@gruenerator/shared/python';
 // Audio among a compute payload's file assets. Native needs it for the same
 // reason web does: its ComputeCard must not call a recording a calculation.
 export { audioAssetsOf, type ComputeFileAsset } from './lib/computeAssets';
@@ -171,6 +200,10 @@ export {
   type SelectedModel,
 } from './lib/resolveAutoModel';
 
+// DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md) — plattformfrei:
+// Mobile braucht denselben Ultra-One-Shot-Reset wie Web (Review #6639 Runde 4:
+// Metro löst über index.native.ts auf, der Export darf hier nicht fehlen).
+
 // Composer controls — shared source of truth for the chat composer's modes/tools/labels/icons
 export {
   COMPOSER_MODES,
@@ -188,6 +221,20 @@ export {
   type SearchDepthDef,
   type SearchDepthIconKey,
 } from './lib/composerControls';
+export {
+  MODEL_ANIMALS,
+  animalForModel,
+  animalSvgXml,
+  visibleModelAnimals,
+  type ModelAnimal,
+  type ModelAnimalFigure,
+  type ModelAnimalId,
+} from './lib/modelAnimals';
+export {
+  reasoningForModel,
+  type ReasoningLevel,
+  type SavedModelSettings,
+} from './lib/reasoningLevels';
 
 // Notebook retrieval depth — shared registry for the notebook page's tier control
 export {
@@ -199,21 +246,14 @@ export {
   type NotebookDepthIconKey,
 } from './lib/notebookDepth';
 
-// Notebook answer mode — shared registry for the notebook page's mode picker
+// Notebook composer modes — Magic Search and Manuell on the start pages
 export {
-  NOTEBOOK_ANSWER_MODES,
-  DEFAULT_NOTEBOOK_ANSWER_MODE,
-  notebookAnswerModeDef,
-  answerModeLabel,
-  answerModeAutoHint,
+  DEFAULT_NOTEBOOK_COMPOSER_MODE,
   NOTEBOOK_COMPOSER_MODES,
   notebookComposerModeDef,
-  toNotebookAnswerMode,
   detectMagicIntent,
-  composerModeRunsLiveSearch,
   composerSubmitAction,
   type MagicIntent,
-  type NotebookAnswerModeDef,
   type NotebookComposerMode,
   type NotebookComposerModeDef,
 } from './lib/notebookAnswerMode';
@@ -332,7 +372,12 @@ export {
 // Contiguous tool-call runs. Web gets the boundaries from assistant-ui's
 // ToolGroup slot; @assistant-ui/react-native has none, so mobile derives them
 // here and both then feed the same computeToolGroupView.
-export { selectToolRun, type ToolRunView } from './lib/toolRunGrouping';
+export {
+  chatPartGroupBy,
+  selectToolRunState,
+  toolRunView,
+  type GroupablePart,
+} from './lib/toolRunGrouping';
 export { type ToolGroupView, type ToolGroupMode } from './lib/narrationView';
 
 // Which tool calls live in the shimmering status line instead of drawing a card.
@@ -491,6 +536,7 @@ export {
   setMentionLocale,
   getMentionLocale,
   setMentionLandesverbaende,
+  setScheduledTasksEnabled,
   setHiddenSkillMentions,
   setCustomAgents,
   getCustomAgentMentionables,
@@ -563,6 +609,7 @@ export {
   resolveDocumentSlug,
   clearDocumentSlugs,
   documentToSlug,
+  splitByOrigin,
   type DocumentMention,
   type DocumentSourceType,
   type NotebookCollectionItem,

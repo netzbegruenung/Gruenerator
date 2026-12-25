@@ -1,9 +1,18 @@
-import { getGroupInitials } from '@gruenerator/shared/groups';
-import { Badge, Button, CardGrid, SectionHeader } from '@gruenerator/ui';
+import {
+  Input,
+  OverviewGrid,
+  OverviewIcon,
+  OverviewSection,
+  widgetAction,
+  WidgetNote,
+} from '@gruenerator/ui';
 import { memo, useMemo, useState } from 'react';
-import { HiUserGroup } from 'react-icons/hi';
+import { PiGlobe } from 'react-icons/pi';
 
+import { OverviewCard } from '../../../components/common/OverviewCard';
 import { useDiscoverPublicGroups, useRequestToJoin } from '../hooks/useGroupRequests';
+
+const SHOWN = 6;
 
 interface PublicGroupsSectionProps {
   onSuccessMessage: (msg: string) => void;
@@ -36,60 +45,59 @@ const PublicGroupsSection = memo(
     };
 
     return (
-      <div className="mt-xl">
-        <SectionHeader
-          title="Öffentliche Gruppen"
-          searchQuery={search}
-          onSearchChange={setSearch}
-        />
+      <OverviewSection
+        title="Öffentliche Projekte"
+        actions={
+          publicGroups.length > SHOWN && (
+            <Input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              aria-label="Öffentliche Projekte durchsuchen"
+              placeholder="Suchen …"
+              className="h-9 w-32 rounded-full sm:w-48"
+            />
+          )
+        }
+      >
         {filtered.length === 0 ? (
-          <p className="text-sm text-grey-500 dark:text-grey-400 py-md text-center">
-            Keine öffentlichen Gruppen gefunden.
-          </p>
+          <WidgetNote>Keine öffentlichen Projekte gefunden.</WidgetNote>
         ) : (
-          <CardGrid columns="2">
+          // Ohne Link: ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann.
+          <OverviewGrid limit={SHOWN}>
             {filtered.map((group) => {
-              const isPending = group.request_status === 'pending';
-              const wasDenied = group.request_status === 'denied';
               const isSubmitting = pendingId === group.id && requestToJoin.isPending;
               return (
-                <div
+                <OverviewCard
                   key={group.id}
-                  className="flex items-center gap-sm rounded-md border border-grey-200 dark:border-grey-700 bg-background p-sm"
-                >
-                  <div className="flex items-center justify-center size-10 rounded-full bg-primary-50 dark:bg-primary-950/20 shrink-0">
-                    <span className="text-sm font-semibold text-primary-600 dark:text-primary-400">
-                      {getGroupInitials(group.name)}
-                    </span>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-sm font-medium text-foreground truncate m-0">{group.name}</p>
-                    <p className="text-xs text-grey-500 truncate mt-xxs m-0">
-                      {group.member_count} Mitglied{group.member_count === 1 ? '' : 'er'}
-                    </p>
-                  </div>
-                  {isPending ? (
-                    <Badge variant="outline" className="shrink-0">
-                      Anfrage gesendet
-                    </Badge>
-                  ) : (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="shrink-0"
-                      disabled={isSubmitting}
-                      onClick={() => handleRequest(group.id)}
-                    >
-                      <HiUserGroup className="size-4" />
-                      {wasDenied ? 'Erneut anfragen' : 'Beitritt anfragen'}
-                    </Button>
-                  )}
-                </div>
+                  title={group.name}
+                  badge={<OverviewIcon icon={PiGlobe} />}
+                  detail={[
+                    `${group.member_count} Mitglied${group.member_count === 1 ? '' : 'er'}`,
+                    group.description,
+                  ]}
+                  action={
+                    group.request_status === 'pending' ? (
+                      <span className="text-sm text-muted-foreground">Anfrage gesendet</span>
+                    ) : (
+                      <button
+                        type="button"
+                        className={widgetAction}
+                        disabled={isSubmitting}
+                        onClick={() => handleRequest(group.id)}
+                      >
+                        {group.request_status === 'denied'
+                          ? 'Erneut anfragen'
+                          : 'Beitritt anfragen'}
+                      </button>
+                    )
+                  }
+                />
               );
             })}
-          </CardGrid>
+          </OverviewGrid>
         )}
-      </div>
+      </OverviewSection>
     );
   }
 );

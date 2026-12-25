@@ -20,6 +20,8 @@
  * document title) does not belong here — those stay in their component.
  */
 
+import { type FriendId } from '@gruenerator/contracts';
+
 /**
  * Tabs of the web settings dialog. Mobile groups the same ids differently.
  *
@@ -36,8 +38,20 @@
  * `allgemein.papierkorb` behalten ihren Namen.
  *
  * `baeume` ist in `nutzung` aufgegangen (das Kontingent steht über dem
- * Verbrauch, der es aufbraucht); `tagesbriefing` ist dafür aus den Erinnerungen
- * herausgezogen.
+ * Verbrauch, der es aufbraucht). `tagesbriefing` war vom 11.11. bis 03.12.2026
+ * ein eigener Bereich, dann eine Zeile in `allgemein`; seit 24.12.2026 schreibt
+ * Groala das Briefing, eingestellt wird es bei den Friends.
+ *
+ * `antragsgruen` und `nuudel` sind am 03.12.2026 als Abschnitte in `wolke`
+ * („Wolke & Grüne Tools") aufgegangen.
+ *
+ * `websites` („Meine Websites") ist am 21.12.2026 aus den Einstellungen
+ * herausgewandert: Websites verbindest du direkt im Notebook (Hub →
+ * WordPress). Der alte Pfad `/settings/websites` leitet dorthin um
+ * (PAGE_REDIRECTS in apps/web … settings/SettingsRedirect.tsx).
+ *
+ * `briefe` ist am 21.12.2026 mit `reisekosten` zu „Reisen & Briefe" zusammengelegt;
+ * der Schlüssel bleibt `reisekosten`, `/settings/briefe` leitet dorthin.
  */
 export type SettingsTab =
   | 'onboarding'
@@ -47,14 +61,13 @@ export type SettingsTab =
   | 'datenschutz'
   | 'friends'
   | 'personalisierung'
-  | 'briefe'
+  | 'rollen'
+  | 'landesverband'
+  | 'reisekosten'
   | 'erinnerungen'
-  | 'tagesbriefing'
+  | 'modelle'
   | 'benachrichtigungen'
   | 'wolke'
-  | 'websites'
-  | 'antragsgruen'
-  | 'nuudel'
   | 'konnektoren'
   | 'nutzung'
   | 'support';
@@ -76,22 +89,25 @@ export interface SettingsCatalogEntry {
    * code answers instead of a judgement call.
    */
   platforms?: readonly SettingsPlatform[];
+  /**
+   * Die Zeile gehört zu diesem Friend (experimentell). Die Suche zeigt sie nur
+   * mit Zugang zu ihm, die Doku führt sie nicht.
+   */
+  friend?: FriendId;
 }
 
 const BOTH: readonly SettingsPlatform[] = ['web', 'mobile'];
 
 export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
   {
-    // Web-only: the app dropped its Konto overview. Rows the user cannot change,
-    // restating what the Grüner Login already shows, earned no space on a
-    // surface built for reading state at a glance. Deleting an account is
-    // irreversible and takes a typed confirmation, so it stays on the surface
-    // the user sits down at; mobile points at it in prose.
+    // In the app the Konto page is where logging out and deleting the account
+    // live; name and e-mail are read-only there, as on the web.
     id: 'allgemein.konto',
     tab: 'konto',
     title: 'Konto',
     description:
       'Name, Benutzername und E-Mail stammen aus deinem Grünen Login und werden dort geändert',
+    platforms: BOTH,
   },
   {
     id: 'allgemein.aussehen',
@@ -121,6 +137,13 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     title: 'Sprache & Region',
     description: 'Wortwahl und Inhalte für Deutschland oder Österreich',
     platforms: BOTH,
+  },
+  {
+    // Web-only: the app has its own start screen and ignores `start_layout`.
+    id: 'allgemein.startlayout',
+    tab: 'allgemein',
+    title: 'Aufbau der Startseite',
+    description: 'Alles auf einer Seite oder Chat und Arbeiten als Tabs',
   },
   {
     // Web-only until mobile actually acts on `default_startpage`. Nothing in the
@@ -167,6 +190,52 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   {
+    // Web-only for now: the question comes up in the web chat, so the place to
+    // change it is there too. The app neither asks nor changes it.
+    id: 'datenschutz.sharepic-qualitaet',
+    tab: 'datenschutz',
+    title: 'Sharepics zur Qualitätskontrolle',
+    description:
+      'Kopien deiner Chat-Sharepics ohne Gesichter, nur für die Admins sichtbar und ohne deinen Namen, 90 Tage lang. Ausschalten löscht alle Kopien',
+  },
+  // „Deine Daten": was gespeichert ist, was geteilt ist, und es mitnehmen
+  // (Art. 15/20 DSGVO). Nur der Export auch in der App: wer nur die App nutzt,
+  // braucht einen Weg, seine Daten mitzunehmen (#6709).
+  {
+    id: 'datenschutz.export',
+    tab: 'datenschutz',
+    title: 'Daten exportieren',
+    description:
+      'Deine Chats, Erinnerungen, Dokumente, Agents, Rezepte und Vorlagen als ZIP. Medien lädst du in der Mediathek herunter',
+    platforms: BOTH,
+  },
+  {
+    id: 'datenschutz.geteilt',
+    tab: 'datenschutz',
+    title: 'Geteilte Inhalte',
+    description:
+      'Alles, was du per Link oder öffentlich teilst. Hier kannst du jede Freigabe beenden',
+  },
+  {
+    id: 'datenschutz.dateien',
+    tab: 'datenschutz',
+    title: 'Hochgeladene Dateien',
+    description: 'Dateien, die du in Chats angehängt hast',
+  },
+  {
+    id: 'datenschutz.gedaechtnis',
+    tab: 'datenschutz',
+    title: 'Gedächtnis',
+    description: 'Was sich der Grünerator über dich merkt',
+  },
+  {
+    id: 'datenschutz.konto',
+    tab: 'datenschutz',
+    title: 'Konto',
+    description:
+      'Gelöschtes aus dem Papierkorb zurückholen oder dein Konto mit allen Daten löschen',
+  },
+  {
     id: 'barrierefreiheit.animationen',
     tab: 'allgemein',
     title: 'Animationen reduzieren',
@@ -183,15 +252,32 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     platforms: BOTH,
   },
   {
+    // Web-only: the canvas editor's reading-order list; the app's editor has no sidebar list.
+    id: 'barrierefreiheit.seitenelemente',
+    tab: 'allgemein',
+    title: 'Seitenelemente im Editor',
+    description:
+      'Zeigt im Sharepic- und Folien-Editor die Liste „Seitenelemente“: alle Elemente der Seite in der Reihenfolge, in der ein Screenreader sie vorliest (auch mit Alt+Umschalt+E)',
+    platforms: ['web'],
+  },
+  {
     // Web-only: this resets the driver.js tours through Workplace, Dokumente,
-    // Tabellen, Präsentationen und Sharepic-Studio — surfaces the app doesn't
+    // Tabellen, Präsentationen, Projekte und Sharepic-Studio — surfaces the app doesn't
     // have. The app's "Einführung erneut ansehen" opens its own onboarding and is
     // a different thing, not this row.
     id: 'allgemein.touren',
     tab: 'allgemein',
     title: 'Einführungs-Touren zurücksetzen',
     description:
-      'Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen und das Sharepic-Studio beim nächsten Öffnen wieder an.',
+      'Zeigt die Touren durch Workplace, Dokumente, Tabellen, Präsentationen, Projekte und das Sharepic-Studio beim nächsten Öffnen wieder an.',
+  },
+  {
+    // Web-only: der Schalter steht in Allgemein; die Aufgaben selbst laufen unabhängig davon.
+    id: 'allgemein.geplanteAufgaben',
+    tab: 'allgemein',
+    title: 'Geplante Aufgaben',
+    description:
+      'Der Grünerator führt eine Aufgabe regelmäßig von selbst aus, etwa jeden Montag. Experimentell. Aus: keine neuen Aufgaben, weder im Chat noch in den Grüneratoren oder Projekten. Bestehende Aufgaben laufen weiter und lassen sich unter /wiederkehrend verwalten.',
   },
   {
     // Web-only, wie der Bereich selbst: die Einrichtung stellt Rolle, Friend und
@@ -213,44 +299,373 @@ export const SETTINGS_CATALOG: readonly SettingsCatalogEntry[] = [
     description: 'Gelöschte Inhalte 30 Tage lang wiederherstellen oder vorher endgültig löschen',
   },
   {
+    // Web-only: die App kann noch nichts hochladen und zeigt weiter den Friend.
+    id: 'konto.profilbild',
+    tab: 'konto',
+    title: 'Profilbild',
+    description:
+      'Dein Friend oder ein eigenes Bild. So sehen dich andere in Projekten, Boards und Kommentaren.',
+  },
+  {
+    // Die Id bleibt (F1, Suche und App kennen sie); seit 12/2026 ist der Friend
+    // vom Profilbild getrennt (`konto.profilbild`).
     id: 'friends.avatar',
     tab: 'friends',
     title: 'Dein Friend',
-    description: 'Das Profilbild, das dich in Chats, Projekten und Kommentaren vertritt',
+    description:
+      'Begleitet dich durch den Grünerator. Ohne eigenes Profilbild ist er auch dein Profilbild.',
     platforms: BOTH,
   },
   {
+    id: 'friends.lernen',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Was der Friend von dir lernt',
+    description:
+      'Der Friend lernt aus dem, was du mit seinen Vorschlägen machst — antworten, bearbeiten, kopieren, herunterladen, posten. Ob du eine Nachricht gelesen hast, wird nicht erfasst. Andere sehen davon nur Summen ab fünf Personen. Die Sharepic-Entwürfe des Friends sehen Instanz-Admins ohne deinen Namen, um zu erkennen, was gut ankommt; deine eigenen Änderungen daran nicht.',
+  },
+  // Grünerator Friends (experimentell, Zugang je Friend): die Einstellungen
+  // des Social-Media-Friends, in Web und App. Nur die Vorgaben für alle im
+  // Projekt setzt man am Rechner.
+  {
+    id: 'friends.social.proaktiv',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Meldet sich von selbst',
+    description: 'Einmal am Tag nachsehen, ob es einen Anlass zum Posten gibt — sonst schweigt er',
+  },
+  {
+    id: 'friends.social.uhrzeit',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Uhrzeit',
+    description: 'Frühestens ab dieser Stunde',
+  },
+  {
+    id: 'friends.social.sharepic',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Sharepic-Entwurf mitschicken',
+    description: 'Der Nachricht liegt gleich ein Sharepic bei, das du im Chat weiterbearbeitest',
+  },
+  {
+    id: 'friends.social.mail',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Auch per Mail',
+    description: 'Die Nachricht kommt zusätzlich an deine E-Mail-Adresse',
+  },
+  {
+    id: 'friends.social.projekt',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Projekt',
+    description:
+      'Seine Anweisungen, Dateien und das Projekt-Gedächtnis gelten im Chat und in der Nachricht',
+  },
+  {
+    id: 'friends.social.projekt_vorgaben',
+    tab: 'friends',
+    friend: 'social',
+    title: 'Für alle im Projekt',
+    description:
+      'Als Admin des Projekts legst du fest, was für alle gilt, die nichts Eigenes eintragen',
+  },
+  {
+    id: 'friends.social.postet_fuer',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Wofür postest du?',
+    description: 'Zum Beispiel „Ratsfraktion Hennef“ — landet in Nachricht und Sharepic',
+  },
+  {
+    id: 'friends.social.account',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Dein Account',
+    description: 'Dein eigener Account-Name, als Hintergrund',
+  },
+  {
+    id: 'friends.social.landesverband',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Landesverband',
+    description: 'Dessen Posts der Friend neben Bund und Fraktion liest',
+  },
+  {
+    id: 'friends.social.plattformen',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Plattformen',
+    description: 'Welche Posts der Friend liest',
+  },
+  {
+    id: 'friends.social.jahrestage',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Jahrestage',
+    description: 'Auch an Posts von heute vor einem Jahr erinnern',
+  },
+  {
+    id: 'friends.social.boards',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Boards und Projekt',
+    description:
+      'Für die tägliche Nachricht: deine Karten und Karten ohne Zuständige auf eigenen Boards, die in den nächsten Tagen fällig sind, und neue Beiträge im gewählten Projekt',
+  },
+  {
+    id: 'friends.social.ordner',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Ordner',
+    description:
+      'Für die tägliche Nachricht: neue Dateien in höchstens fünf Ordnern. Gelesen werden nur Name und Datum, nicht der Inhalt',
+  },
+  {
+    id: 'friends.social.kalender',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Kalender',
+    description:
+      'Für die tägliche Nachricht: Termine der nächsten drei Tage aus deinen verbundenen Kalendern',
+  },
+  {
+    id: 'friends.social.konnektor',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Konnektor im Chat',
+    description:
+      'Den nutzt er im Chat, solange du keinen anderen mit @ erwähnst. Die tägliche Nachricht liest keine Konnektoren',
+  },
+  {
+    id: 'friends.social.ton',
+    tab: 'friends',
+    friend: 'social',
+    platforms: BOTH,
+    title: 'Ton',
+    description: 'Wie der Friend dir schreibt',
+  },
+  {
+    id: 'friends.social.instagram_export',
+    tab: 'friends',
+    friend: 'social',
+    title: 'Instagram-Export',
+    description:
+      'Deine eigenen Posts, Reels und Stories, damit der Friend sie auswerten kann. Gelesen werden nur Texte, Daten und Kennzahlen, keine Bilder und keine Nachrichten',
+  },
+  // Groala: das Tagesbriefing und was darin steht.
+  {
+    id: 'friends.assistenz.tagesbriefing',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Tagesbriefing',
+    description: 'Morgens steht da, was bei dir ansteht. Gibt es nichts, schreibt Groala nicht',
+  },
+  {
+    id: 'friends.assistenz.uhrzeit',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Uhrzeit',
+    description: 'Öffnest du den Grünerator früher, bekommst du das Briefing schon dann (ab 5 Uhr)',
+  },
+  {
+    id: 'friends.assistenz.wochentage',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Wochentage',
+    description: 'An diesen Tagen bekommst du das Briefing',
+  },
+  {
+    id: 'friends.assistenz.push',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Push aufs Handy',
+    description: 'Nur die Anzahl, keine Titel. Geht nur, wenn die App Mitteilungen senden darf',
+  },
+  {
+    id: 'friends.assistenz.mail',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Auch per Mail',
+    description: 'Die Mail nennt nur Anzahlen und einen Link, keine Titel',
+  },
+  {
+    id: 'friends.assistenz.boards',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Boards und Projekte',
+    description:
+      'Deine offenen Karten, Karten mit Datum ohne Namen auf deinen eigenen Boards und neue Beiträge in deinen Projekten',
+  },
+  {
+    id: 'friends.assistenz.kalender',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Kalender',
+    description: 'Deine Termine von heute und morgen',
+  },
+  {
+    id: 'friends.assistenz.ordner',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Ordner',
+    description: 'Neue Dateien in höchstens fünf Ordnern. Gelesen werden nur Name und Datum',
+  },
+  {
+    id: 'friends.assistenz.lage',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Lage des Tages',
+    description: 'Was heute politisch wichtig ist',
+  },
+  {
+    id: 'friends.assistenz.parteinews',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Neues von den Grünen',
+    description: 'Aktuelle Meldungen deiner Partei',
+  },
+  {
+    id: 'friends.assistenz.rueckblick',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Rückblick und Vorschläge',
+    description: 'Woran du zuletzt gearbeitet hast und wie du weitermachen kannst',
+  },
+  {
+    id: 'friends.assistenz.ton',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Ton',
+    description: 'Wie Groala dir schreibt',
+  },
+  {
+    id: 'friends.assistenz.konnektor',
+    tab: 'friends',
+    friend: 'assistenz',
+    platforms: BOTH,
+    title: 'Konnektor im Chat',
+    description:
+      'Den nutzt Groala im Chat, solange du keinen anderen mit @ erwähnst. Das Briefing liest keine Konnektoren',
+  },
+  {
+    // Web-only: the app has no Reisekosten form yet.
+    id: 'reisekosten.angaben',
+    tab: 'reisekosten',
+    title: 'Angaben für Abrechnungen',
+    description:
+      'Funktion, Wahl/Beschluss, Anschrift und Telefon. Der Grünerator trägt sie in jede Reisekostenabrechnung ein, auch im Chat.',
+  },
+  {
+    id: 'reisekosten.bankverbindung',
+    tab: 'reisekosten',
+    title: 'Bankverbindung',
+    description:
+      'IBAN und BIC bleiben nur in diesem Browser. Im Chat bleibt die IBAN leer und wird auf dem Ausdruck von Hand eingetragen.',
+  },
+  {
+    id: 'reisekosten.abrechnungen',
+    tab: 'reisekosten',
+    title: 'Deine Abrechnungen',
+    description: 'Alle gespeicherten Abrechnungen, auch die im Chat erstellten',
+  },
+  {
+    id: 'reisekosten.briefkoepfe',
+    tab: 'reisekosten',
+    title: 'Briefköpfe',
+    description: 'Absender, Versandweg und eigenes Briefpapier für den PDF-Export von Briefen',
+  },
+  {
+    // Der Schalter auch in der App (#6709); die Liste der Erinnerungen und
+    // „Von selbst merken" bleiben im Web, die App hat keine Verwaltung dafür.
     id: 'erinnerungen.gedaechtnis',
     tab: 'erinnerungen',
     title: 'Gedächtnis',
     description:
-      'Der Grünerator merkt sich nur, was du ihm ausdrücklich sagst („merk dir …") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet.',
-  },
-  {
-    id: 'tagesbriefing.schalter',
-    tab: 'tagesbriefing',
-    title: 'Tagesbriefing im Chat',
+      'Der Grünerator merkt sich, was du ihm ausdrücklich sagst („merk dir …") — und berücksichtigt es in jedem Chat. Aus: nichts wird gespeichert oder verwendet.',
     platforms: BOTH,
-    description:
-      'Wenn du es einschaltest, schreibt dir der Grünerator beim ersten Besuch des Tages eine kurze Übersicht: deine offenen Aufgaben, was los ist, und eine Idee für heute.',
   },
   {
+    id: 'erinnerungen.von_selbst_merken',
+    tab: 'erinnerungen',
+    title: 'Von selbst merken',
+    description:
+      'Der Grünerator liest ab und zu mit, was du selbst in den Chat schreibst, und merkt sich Dauerhaftes über dich. Anhänge und lange eingefügte Texte liest er dafür nicht. Was er behalten hat, findest du unten mit dem Filter „Automatisch“; dort kannst du es ändern oder löschen.',
+  },
+  {
+    id: 'modelle.standard',
+    tab: 'modelle',
+    title: 'Standardmodell',
+    description:
+      'Mit welchem Tier ein neuer Chat startet. Eine Wahl im Chat gilt weiter, bis du die Seite neu lädst.',
+  },
+  {
+    id: 'modelle.stufen',
+    tab: 'modelle',
+    title: 'Stufen',
+    description:
+      'Welches Modell hinter Supergrün, Speed und Ultra steht, ob es vor der Antwort nachdenkt und welche Tiere im Chat zur Wahl stehen. Automatisch denkt es bei Recherchen, Vergleichen und ausführlichen Aufträgen, Gründlich bei jeder Antwort (10 bis 30 Sekunden länger), Schnell so wenig wie möglich. Bienenelfe denkt nie, weil es sonst die Antwort nicht rechtzeitig schafft. Ausgewogen ist immer dabei; Panda und Test erscheinen nur nach Freischaltung.',
+  },
+  {
+    id: 'modelle.sharepics',
+    tab: 'modelle',
+    title: 'Sharepic-Modell',
+    description:
+      'Welches Modell deine Sharepics entwirft. Mistral 5 Flash ist die Vorgabe und meist schneller fertig.',
+  },
+  {
+    id: 'modelle.bilder',
+    tab: 'modelle',
+    title: 'Bildmodell',
+    description: 'Womit der Grünerator Bilder malt, wenn du nichts anderes sagst.',
+  },
+  {
+    // Die Id stammt aus der Zeit, als die Rollen unter „Personalisierung“
+    // standen; die App liest sie, deshalb bleibt sie.
     id: 'personalisierung.rollen',
-    tab: 'personalisierung',
+    tab: 'rollen',
     title: 'Rollen',
     description:
       'Deine Ämter und Ebenen — der Grünerator richtet Ansprache und Inhalte danach aus. Anlegen und Ändern am Rechner.',
     platforms: BOTH,
   },
   {
-    // Web-only: die App empfängt Push-Benachrichtigungen, stellt sie aber
-    // nirgends ein. Die Stufe gilt kontoweit — sie am Rechner zu setzen wirkt
-    // auf dem Gerät mit, eine Zeile ohne Fläche dahinter nicht.
+    // Die Stufe gilt kontoweit für die Glocke und E-Mails; die App stellt sie
+    // auf ihrer Seite „Benachrichtigungen" ein (#6708).
     id: 'benachrichtigungen.stufe',
     tab: 'benachrichtigungen',
     title: 'Wie viel wir melden',
     description:
       'Wenig meldet nur Kritisches und Persönliches, Mittel die wichtigen Ereignisse, Viele alles.',
+    platforms: BOTH,
   },
   {
     id: 'benachrichtigungen.testmail',

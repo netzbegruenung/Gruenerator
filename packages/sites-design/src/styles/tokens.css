@@ -27,6 +27,8 @@
   --spacing: 0.25rem;
   --spacing-gutter: clamp(1.25rem, 0.75rem + 2.5vw, 3rem);
   --spacing-section: clamp(4rem, 2rem + 6vw, 7.5rem);
+  /* Between two blocks on one ground: half a section, so they read as one band (grounds.ts). */
+  --spacing-joined: clamp(2rem, 1rem + 3vw, 3.75rem);
   --spacing-hero: clamp(2.5rem, 1.5rem + 4vw, 5rem);
   --breakpoint-sm: 40rem;
   --breakpoint-md: 48rem;
@@ -56,6 +58,14 @@
     --site-palette-signal-ink: #ffffff;
     --site-palette-scrim: color-mix(in srgb, #00261a 72%, transparent);
     --site-palette-rule: #f5f1e9;
+    /* The darkening behind text on a hero photo: the deepest green as `R G B`, and its alpha per
+       text size. photoContrast.vitest.ts measures them on a white photo: `large` keeps the claim
+       and its highlighted word at 3:1 (the highlight needs the more), `text` the tagline at
+       4.5:1, `header` the header's small text at 4.5:1. */
+    --site-hero-scrim-rgb: 0 38 26;
+    --site-hero-scrim-large: 0.55;
+    --site-hero-scrim-text: 0.62;
+    --site-hero-header-scrim: 0.62;
   }
 
   :root[data-site-locale='de-AT'] {
@@ -160,6 +170,12 @@
     --site-color-action-ink: var(--site-palette-deep);
     --site-color-signal: var(--site-palette-signal);
     --site-color-signal-ink: var(--site-palette-signal-ink);
+  }
+  /* Contact and Hero-Bild darken their photo neutrally: 60 % black, no brand tint. The full-bleed
+     hero portrait keeps the green scrim above; only the layer between image and content carries it. */
+  [data-block-type='contact'][data-ground='photo'],
+  [data-block-type='heroImage'][data-ground='photo'] {
+    --site-color-ground: rgb(0 0 0 / 60%);
   }
 
   :root[data-site-locale='de-AT'] [data-ground='surface'] {

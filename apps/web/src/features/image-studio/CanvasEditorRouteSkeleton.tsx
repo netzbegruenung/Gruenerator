@@ -2,8 +2,14 @@
 // dessen Subpath ist `@ggraphic/editor/shell`, ein Barrel, das den ganzen Editor-Kern in
 // den Entry zöge. Layout und Klassen spiegeln `CanvasEditorSkeleton` des Editors
 // (Standardformat 4:5, Tab-Leiste, Seitenfläche); bei Änderungen dort hier nachziehen.
+// Zeichnet die App die Leiste nativ, fehlt sie auch hier — wie in der Seite selbst
+// (`topBar={!hostChrome}`), sonst blitzt sie bis zum Mount der Seite auf.
 
-const PULSE = 'animate-pulse bg-[var(--editor-tile)]';
+import { Skeleton } from '@gruenerator/ui';
+
+import { hasNativeEditorBar } from '../../hooks/useNativeEditorBar';
+
+const TILE = 'bg-[var(--editor-tile)]';
 const RAIL_TABS = 7;
 const MOBILE_TABS = 6;
 
@@ -16,11 +22,13 @@ export function CanvasEditorRouteSkeleton() {
       aria-label="Editor wird geladen"
       className="flex flex-col h-[var(--editor-height,100dvh)] min-h-[500px] bg-[var(--editor-bg)]"
     >
-      <div className="relative w-full h-[var(--editor-topbar-height)] shrink-0 bg-[image:var(--editor-menubar-gradient)] px-4 flex items-center gap-1 max-canvas-mobile:h-[52px] max-canvas-mobile:px-2.5">
-        <div className="size-[34px] rounded-[10px] bg-white/15" />
-        <div className="absolute left-1/2 -translate-x-1/2 h-3.5 w-40 rounded animate-pulse bg-white/25" />
-        <div className="ml-auto h-8 w-24 rounded-[10px] animate-pulse bg-white/15" />
-      </div>
+      {!hasNativeEditorBar() && (
+        <div className="relative w-full h-[var(--editor-topbar-height)] shrink-0 bg-[image:var(--editor-menubar-gradient)] px-4 flex items-center gap-1 max-canvas-mobile:h-[52px] max-canvas-mobile:px-2.5">
+          <div className="size-[34px] rounded-[10px] bg-white/15" />
+          <Skeleton className="absolute left-1/2 -translate-x-1/2 h-3.5 w-40 rounded bg-white/25" />
+          <Skeleton className="ml-auto h-8 w-24 rounded-[10px] bg-white/15" />
+        </div>
+      )}
       <div className="flex flex-1 min-h-0 max-canvas-mobile:flex-col">
         <div
           aria-hidden="true"
@@ -28,8 +36,8 @@ export function CanvasEditorRouteSkeleton() {
         >
           {Array.from({ length: RAIL_TABS }, (_, i) => (
             <div key={i} className="w-[62px] py-[9px] flex flex-col items-center gap-1.5">
-              <div className={`size-[21px] rounded-md ${PULSE}`} />
-              <div className={`h-2 w-9 rounded ${PULSE}`} />
+              <Skeleton className={`size-[21px] rounded-md ${TILE}`} />
+              <Skeleton className={`h-2 w-9 rounded ${TILE}`} />
             </div>
           ))}
         </div>
@@ -39,8 +47,8 @@ export function CanvasEditorRouteSkeleton() {
         >
           {Array.from({ length: MOBILE_TABS }, (_, i) => (
             <div key={i} className="flex-1 flex flex-col items-center gap-1">
-              <div className={`w-[52px] h-8 rounded-2xl ${PULSE}`} />
-              <div className={`h-2 w-8 rounded ${PULSE}`} />
+              <Skeleton className={`w-[52px] h-8 rounded-2xl ${TILE}`} />
+              <Skeleton className={`h-2 w-8 rounded ${TILE}`} />
             </div>
           ))}
         </div>
@@ -50,8 +58,8 @@ export function CanvasEditorRouteSkeleton() {
             aria-hidden="true"
             className="flex flex-1 min-h-0 w-full items-center justify-center p-lg"
           >
-            <div
-              className={`max-h-full w-full max-w-[560px] rounded-sm shadow-sm ${PULSE}`}
+            <Skeleton
+              className={`max-h-full w-full max-w-[560px] rounded-sm shadow-sm ${TILE}`}
               style={{ aspectRatio: '4 / 5' }}
             />
           </div>

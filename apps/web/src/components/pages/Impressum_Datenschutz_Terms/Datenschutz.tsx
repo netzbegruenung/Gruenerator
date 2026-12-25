@@ -57,13 +57,27 @@
  * `apps/mobile/services/errorReporting.ts`. Ebenso um den eigenen
  * Update-Server (`services/ota/`, `apps/mobile/app.config.js`); Apps bis 1.5.4
  * fragen noch bei Expo in den USA — offen in #3904.
+ *
+ * Am 09.11.2026 um die Push-Mitteilungen der App ergänzt (Opt-in, Zustellung
+ * direkt über APNs/FCM, Inhalt je Gerät verschlüsselt): was Apple und Google
+ * sehen, steht in `apps/api/services/push/` (Kopfkommentare der Sender und
+ * `pushCrypto.ts`), die Gerätezeile in `push_devices`.
+ *
+ * Am 21.12.2026 korrigiert (#6820): Apple Inc. ist NICHT nach dem DPF
+ * zertifiziert (Teilnehmerliste geprüft, Google LLC schon), und der
+ * Apple-Entwicklervertrag bietet für APNs weder Auftragsverarbeitungs- noch
+ * Standardvertragsklauseln (die gibt es dort nur für iCloud, Anlage 4 Ziff. 3.6).
+ * Grundlage für Apple ist deshalb Art. 49 Abs. 1 lit. a, zusammen mit Art. 9
+ * Abs. 2 lit. a eingeholt im Dialog vor dem Einschalten
+ * (`apps/mobile/components/settings/PushSettingsSection.tsx`). Der Text dort
+ * und der hier müssen zusammen geändert werden.
  */
 
 const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 16. November 2026</p>
+      <p>Stand: 23. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -153,6 +167,9 @@ const Datenschutz = () => {
         </li>
         <li>Kommunikation und Bearbeitung von Anfragen.</li>
         <li>Statistische Reichweitenmessung (nur nach Einwilligung).</li>
+        <li>
+          Qualitätskontrolle und Verbesserung der Sharepic-Erstellung (nur nach Einwilligung).
+        </li>
       </ul>
 
       <h2>Übersicht und Erklärung der Rechtsgrundlagen</h2>
@@ -214,126 +231,125 @@ const Datenschutz = () => {
       <p>
         <strong>Übersicht der eingesetzten Auftragsverarbeiter:</strong>
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Dienstleister</th>
-            <th>Sitz / Verarbeitungsort</th>
-            <th>Leistung</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Hetzner Online GmbH</td>
-            <td>Deutschland (EU)</td>
-            <td>Hosting der Webanwendung und Server (ISO 27001)</td>
-          </tr>
-          <tr>
-            <td>verdigado eG</td>
-            <td>Deutschland / Finnland (EU)</td>
-            <td>
-              Kerninfrastruktur, Datenbank (PostgreSQL), Keycloak-Authentifizierung, Redis,
-              Vektorsuche (Qdrant, pseudonymisiert), kollaboratives Schreiben (Etherpad, Pad-IDs
-              ohne Personenbezug)
-            </td>
-          </tr>
-          <tr>
-            <td>Mistral AI</td>
-            <td>Frankreich (EU)</td>
-            <td>KI-Text- und Sprachverarbeitung (Textmodelle, Voxtral-Spracherkennung)</td>
-          </tr>
-          <tr>
-            <td>KugelAudio GmbH</td>
-            <td>Deutschland (Sitz), EU (Verarbeitung)</td>
-            <td>
-              Sprachausgabe (Vorlesen von Antworten, Echtzeit-Sprachdialog); keine dauerhafte
-              Speicherung der Inhalte, kein KI-Training. Auf Wunsch außerdem „Ton verbessern“:
-              Entfernen von Hintergrundgeräuschen aus der Tonspur eines Videos
-            </td>
-          </tr>
-          <tr>
-            <td>Scaleway SAS</td>
-            <td>Frankreich (EU)</td>
-            <td>
-              Rechenleistung für KI-Textmodelle (Gemma 4) – derzeit nur ausnahmsweise, etwa wenn
-              Cortecs eine Anfrage an Scaleway vermittelt
-            </td>
-          </tr>
-          <tr>
-            <td>GreenPT BV</td>
-            <td>Niederlande (Sitz), Frankreich (Verarbeitung, EU)</td>
-            <td>
-              KI-Textmodelle, Reranking von Suchergebnissen sowie Audio-/Videotranskription (keine
-              dauerhafte Speicherung)
-            </td>
-          </tr>
-          <tr>
-            <td>Cortecs GmbH</td>
-            <td>Österreich (Sitz), EU/EWR (Verarbeitung)</td>
-            <td>
-              Vermittlung von KI-Textmodellen (u. a. Gemma 4, Mistral Small) ausschließlich an
-              Rechenzentrumsbetreiber, die in der EU bzw. im EWR ansässig sind und Eingaben nicht
-              speichern (Zero Data Retention)
-            </td>
-          </tr>
-          <tr>
-            <td>DeepL SE</td>
-            <td>Deutschland (EU)</td>
-            <td>
-              Maschinelle Übersetzung von Texten und Dokumenten – nur, wenn Du den Übersetzer oder
-              das Übersetzungs-Werkzeug im Chat nutzt; Dokumente werden nach dem Abruf bei DeepL
-              gelöscht
-            </td>
-          </tr>
-          <tr>
-            <td>
-              <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
-                Melious AI GmbH
-              </a>
-            </td>
-            <td>Deutschland (EU)</td>
-            <td>
-              KI-Textmodelle sowie Bildgenerierung (FLUX.2 [klein]);{' '}
-              <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
-                Auftragsverarbeitungsvertrag
-              </a>
-            </td>
-          </tr>
-          <tr>
-            <td>Black Forest Labs</td>
-            <td>
-              EU (EU-API api.eu.bfl.ai); ist diese nicht erreichbar, globale API api.bfl.ai
-              (Verarbeitung auch in den USA möglich)
-            </td>
-            <td>Bildgenerierung (FLUX)</td>
-          </tr>
-          <tr>
-            <td>Linkup Technologies SAS</td>
-            <td>Frankreich (EU)</td>
-            <td>agentische Web-Recherche mit Quellenangaben</td>
-          </tr>
-          <tr>
-            <td>SearXNG (selbst gehostet)</td>
-            <td>Deutschland (EU)</td>
-            <td>Metasuche für die Suchfunktion</td>
-          </tr>
-          <tr>
-            <td>GlitchTip (selbst gehostet)</td>
-            <td>EU</td>
-            <td>Fehler- und Anwendungsmonitoring</td>
-          </tr>
-          <tr>
-            <td>xprem (selbst gehostet)</td>
-            <td>EU</td>
-            <td>Updates der GRÜNERATOR-App</td>
-          </tr>
-          <tr>
-            <td>Langfuse (selbst gehostet)</td>
-            <td>Deutschland (EU)</td>
-            <td>Qualitätssicherung und Fehleranalyse der KI-Chat-Funktion</td>
-          </tr>
-        </tbody>
-      </table>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ein rollender Bereich muss per Tastatur erreichbar sein (axe scrollable-region-focusable) */}
+      <div className="table-scroll" role="region" aria-label="Auftragsverarbeiter" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th>Dienstleister</th>
+              <th>Sitz / Verarbeitungsort</th>
+              <th>Leistung</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Hetzner Online GmbH</td>
+              <td>Deutschland (EU)</td>
+              <td>Hosting der Webanwendung und Server (ISO 27001)</td>
+            </tr>
+            <tr>
+              <td>verdigado eG</td>
+              <td>Deutschland / Finnland (EU)</td>
+              <td>
+                Kerninfrastruktur, Datenbank (PostgreSQL), Keycloak-Authentifizierung, Redis,
+                Vektorsuche (Qdrant, pseudonymisiert), kollaboratives Schreiben (Etherpad, Pad-IDs
+                ohne Personenbezug)
+              </td>
+            </tr>
+            <tr>
+              <td>Mistral AI</td>
+              <td>Frankreich (EU)</td>
+              <td>KI-Text- und Sprachverarbeitung (Textmodelle, Voxtral-Spracherkennung)</td>
+            </tr>
+            <tr>
+              <td>KugelAudio GmbH</td>
+              <td>Deutschland (Sitz), EU (Verarbeitung)</td>
+              <td>
+                Sprachausgabe (Vorlesen von Antworten, Echtzeit-Sprachdialog); keine dauerhafte
+                Speicherung der Inhalte, kein KI-Training. Auf Wunsch außerdem „Ton verbessern“:
+                Entfernen von Hintergrundgeräuschen aus der Tonspur eines Videos
+              </td>
+            </tr>
+            <tr>
+              <td>Scaleway SAS</td>
+              <td>Frankreich (EU)</td>
+              <td>
+                Rechenleistung für KI-Textmodelle (Gemma 4) – derzeit nur ausnahmsweise, etwa wenn
+                Cortecs eine Anfrage an Scaleway vermittelt
+              </td>
+            </tr>
+            <tr>
+              <td>GreenPT BV</td>
+              <td>Niederlande (Sitz), Frankreich (Verarbeitung, EU)</td>
+              <td>
+                KI-Textmodelle, Ersatz-Websuche, Abruf einzelner Webseiten, Reranking von
+                Suchergebnissen sowie Audio-/Videotranskription (keine dauerhafte Speicherung)
+              </td>
+            </tr>
+            <tr>
+              <td>Cortecs GmbH</td>
+              <td>Österreich (Sitz), EU/EWR (Verarbeitung)</td>
+              <td>
+                Vermittlung von KI-Textmodellen (u. a. Gemma 4, Mistral Small) ausschließlich an
+                Rechenzentrumsbetreiber, die in der EU bzw. im EWR ansässig sind und Eingaben nicht
+                speichern (Zero Data Retention)
+              </td>
+            </tr>
+            <tr>
+              <td>DeepL SE</td>
+              <td>Deutschland (EU)</td>
+              <td>
+                Maschinelle Übersetzung von Texten und Dokumenten – nur, wenn Du den Übersetzer oder
+                das Übersetzungs-Werkzeug im Chat nutzt; Dokumente werden nach dem Abruf bei DeepL
+                gelöscht
+              </td>
+            </tr>
+            <tr>
+              <td>
+                <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
+                  Melious AI GmbH
+                </a>
+              </td>
+              <td>Deutschland (EU)</td>
+              <td>
+                KI-Textmodelle, Bildgenerierung (FLUX.2 [klein]) sowie das Ausrechnen von Tabellen
+                in der App;{' '}
+                <a href="https://melious.ai/de/legal/dpa" target="_blank" rel="noopener noreferrer">
+                  Auftragsverarbeitungsvertrag
+                </a>
+              </td>
+            </tr>
+            <tr>
+              <td>Black Forest Labs</td>
+              <td>
+                EU (EU-API api.eu.bfl.ai); ist diese nicht erreichbar, globale API api.bfl.ai
+                (Verarbeitung auch in den USA möglich)
+              </td>
+              <td>Bildgenerierung (FLUX)</td>
+            </tr>
+            <tr>
+              <td>European Perspective SAS (Staan)</td>
+              <td>Frankreich (EU, Hosting bei OVH)</td>
+              <td>Websuche (Suchanfragen; Speicherung 25 Monate)</td>
+            </tr>
+            <tr>
+              <td>GlitchTip (selbst gehostet)</td>
+              <td>EU</td>
+              <td>Fehler- und Anwendungsmonitoring</td>
+            </tr>
+            <tr>
+              <td>xprem (selbst gehostet)</td>
+              <td>EU</td>
+              <td>Updates der GRÜNERATOR-App</td>
+            </tr>
+            <tr>
+              <td>Langfuse (selbst gehostet)</td>
+              <td>Deutschland (EU)</td>
+              <td>Qualitätssicherung und Fehleranalyse der KI-Chat-Funktion</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <p>
         <strong>Ladungsfähige Anschriften:</strong> Hetzner Online GmbH, Industriestr. 25, 91710
@@ -344,8 +360,8 @@ const Datenschutz = () => {
         Althanstraße 4, 1090 Wien, Österreich (FN 560802i) · KugelAudio GmbH, Rosenthaler Str. 36,
         10178 Berlin, Deutschland (Amtsgericht Charlottenburg, HRB 277989 B) · Melious AI GmbH,
         Universität des Saarlandes, Campus Starterzentrum, Geb. A1.2, 66123 Saarbrücken, Deutschland
-        · Linkup Technologies SAS, 28 avenue des Pépinières, 94260 Fresnes, Frankreich (RCS Créteil
-        930 910 740).
+        · European Perspective SAS (Staan), 42 avenue de la Porte de Clichy, 75017 Paris, Frankreich
+        (RCS Paris 928 439 785).
       </p>
 
       <p>
@@ -361,13 +377,16 @@ const Datenschutz = () => {
         bzw. des Europäischen Wirtschaftsraums statt (insbesondere Deutschland, Frankreich,
         Finnland, Italien, Luxemburg, die Niederlande, Österreich, Polen und Schweden). Eine
         Übermittlung personenbezogener Daten in Drittländer außerhalb der EU/des EWR findet nicht
-        statt, mit einer Ausnahme: Ist der EU-Endpunkt von Black Forest Labs (api.eu.bfl.ai) nicht
+        statt, mit zwei Ausnahmen: Ist der EU-Endpunkt von Black Forest Labs (api.eu.bfl.ai) nicht
         erreichbar, senden wir Bildanfragen an dessen globalen Endpunkt (api.bfl.ai), der auch
         Rechenzentren in den USA nutzt. Das geschieht nur, solange der EU-Endpunkt gar nicht
-        antwortet. Sollte künftig ausnahmsweise eine Drittlandübermittlung erfolgen, geschieht dies
-        nur auf Grundlage eines Angemessenheitsbeschlusses (Art. 45 DSGVO) oder geeigneter Garantien
-        wie der EU-Standardvertragsklauseln (Art. 46 DSGVO); wir informieren Dich hierüber
-        gesondert.
+        antwortet. Und schaltest Du in der GRÜNERATOR-App Push-Mitteilungen ein, stellen Apple bzw.
+        Google (USA) sie zu, mit verschlüsseltem Inhalt (siehe „Push-Mitteilungen der
+        GRÜNERATOR-App“; für Apple nur mit Deiner ausdrücklichen Einwilligung nach Art. 49 Abs. 1
+        lit. a DSGVO). Sollte künftig ausnahmsweise eine weitere Drittlandübermittlung erfolgen,
+        geschieht dies nur auf Grundlage eines Angemessenheitsbeschlusses (Art. 45 DSGVO) oder
+        geeigneter Garantien wie der EU-Standardvertragsklauseln (Art. 46 DSGVO); wir informieren
+        Dich hierüber gesondert.
       </p>
 
       <h2>Allgemeiner Hinweis zur Löschung von Daten</h2>
@@ -388,52 +407,69 @@ const Datenschutz = () => {
       <p>
         <strong>Übersicht der wichtigsten Speicherfristen:</strong>
       </p>
-      <table>
-        <thead>
-          <tr>
-            <th>Datenart</th>
-            <th>Speicherdauer</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td>Sitzungsdaten (Redis)</td>
-            <td>bis Sitzungsende, max. 24 Stunden</td>
-          </tr>
-          <tr>
-            <td>Benutzerprofile</td>
-            <td>bis zur Löschung durch die Nutzer*in</td>
-          </tr>
-          <tr>
-            <td>KI-Anfragen bei KI-Dienstleistern</td>
-            <td>max. 30 Tage (Missbrauchserkennung)</td>
-          </tr>
-          <tr>
-            <td>Audio-/Videotranskription (Voxtral, GreenPT)</td>
-            <td>keine dauerhafte Speicherung – Verarbeitung nur im Arbeitsspeicher</td>
-          </tr>
-          <tr>
-            <td>KI-Chat-Protokolle (Langfuse, Qualitätssicherung)</td>
-            <td>30 Tage</td>
-          </tr>
-          <tr>
-            <td>Echtzeit-Sprachdialog (Mikrofon-/TTS-Stream)</td>
-            <td>Live-Stream ohne Persistierung</td>
-          </tr>
-          <tr>
-            <td>Fehlerberichte, Leistungsdaten und Server-Warnungen (GlitchTip)</td>
-            <td>90 Tage</td>
-          </tr>
-          <tr>
-            <td>Reichweitenmessung (Umami)</td>
-            <td>13 Monate</td>
-          </tr>
-          <tr>
-            <td>Server-Logs</td>
-            <td>7 Tage</td>
-          </tr>
-        </tbody>
-      </table>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- ein rollender Bereich muss per Tastatur erreichbar sein (axe scrollable-region-focusable) */}
+      <div className="table-scroll" role="region" aria-label="Speicherfristen" tabIndex={0}>
+        <table>
+          <thead>
+            <tr>
+              <th>Datenart</th>
+              <th>Speicherdauer</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Sitzungsdaten (Redis)</td>
+              <td>bis Sitzungsende, max. 24 Stunden</td>
+            </tr>
+            <tr>
+              <td>Benutzerprofile</td>
+              <td>bis zur Löschung durch die Nutzer*in</td>
+            </tr>
+            <tr>
+              <td>Erinnerungen (Gedächtnis)</td>
+              <td>bis zur Löschung durch die Nutzer*in, spätestens mit dem Konto</td>
+            </tr>
+            <tr>
+              <td>Temporärer Chat</td>
+              <td>
+                24 Stunden nach der letzten Nachricht; wenn Du ihn behältst, wie jeder andere Chat
+              </td>
+            </tr>
+            <tr>
+              <td>KI-Anfragen bei KI-Dienstleistern</td>
+              <td>max. 30 Tage (Missbrauchserkennung)</td>
+            </tr>
+            <tr>
+              <td>Audio-/Videotranskription (Voxtral, GreenPT)</td>
+              <td>keine dauerhafte Speicherung – Verarbeitung nur im Arbeitsspeicher</td>
+            </tr>
+            <tr>
+              <td>KI-Chat-Protokolle (Langfuse, Qualitätssicherung)</td>
+              <td>30 Tage</td>
+            </tr>
+            <tr>
+              <td>Sharepics zur Qualitätskontrolle (nur nach Einwilligung)</td>
+              <td>90 Tage, früher bei Löschung des Sharepics oder Widerruf</td>
+            </tr>
+            <tr>
+              <td>Echtzeit-Sprachdialog (Mikrofon-/TTS-Stream)</td>
+              <td>Live-Stream ohne Persistierung</td>
+            </tr>
+            <tr>
+              <td>Fehlerberichte, Leistungsdaten und Server-Warnungen (GlitchTip)</td>
+              <td>90 Tage</td>
+            </tr>
+            <tr>
+              <td>Reichweitenmessung (Umami)</td>
+              <td>13 Monate</td>
+            </tr>
+            <tr>
+              <td>Server-Logs</td>
+              <td>7 Tage</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
       <h2>Verarbeitungen im Einzelnen</h2>
 
@@ -475,6 +511,61 @@ const Datenschutz = () => {
         KI-Funktionen gesondert einholen).
       </p>
 
+      <h3 id="gedaechtnis">Gedächtnis (Erinnerungen)</h3>
+      <p>
+        Der GRÜNERATOR kann sich Angaben über Dich und Deine Arbeitsweise merken, damit Du sie nicht
+        in jedem Chat wiederholen musst. Eine Erinnerung ist ein kurzer Satz, etwa Deine Funktion
+        oder die gewünschte Anrede. Sie entsteht, wenn Du es im Chat ausdrücklich verlangst („Merk
+        dir …“), wenn Du sie in den Einstellungen selbst einträgst oder wenn Du Erinnerungen
+        importierst. Beim Import aus eingefügtem Text zerlegt ein KI-Modell eines der unter{' '}
+        <a href="#ki-textgenerierung">KI-Textgenerierung und Chat</a> genannten Dienstleister den
+        Text in einzelne Einträge; gespeichert wird erst, was Du in der Vorschau bestätigst.
+      </p>
+      <p>
+        Die Erinnerungen liegen in unserer Datenbank und, für die Suche nach passenden Einträgen, in
+        unserem Suchindex bei unseren oben genannten Hosting-Dienstleistern in der EU. Für den
+        Suchindex wird der Text einer Erinnerung an Mistral AI übermittelt und dort in einen
+        Zahlenvektor umgerechnet. Passende Erinnerungen werden Deinen Anfragen im Chat und in
+        Notebooks beigefügt und dabei an den jeweils eingesetzten KI-Dienstleister übermittelt.
+        Erinnerungen, die Du in einem Projekt anlegst, gelten nur in Deinen Chats dieses Projekts;
+        andere Mitglieder sehen sie nicht, und wenn Du das Projekt verlässt, werden sie gelöscht.
+      </p>
+      <p>
+        Mit dem Schalter „Von selbst merken“ kannst Du zusätzlich erlauben, dass ein KI-Modell in
+        regelmäßigen Abständen liest, was Du selbst in den Chat geschrieben hast, und Dauerhaftes
+        über Dich als Erinnerung anlegt. Der Schalter ist ausgeschaltet, bis Du ihn einschaltest.
+        Anhänge, eingefügte längere Texte und Suchergebnisse liest das Modell dafür nicht; in
+        temporären Chats, in geteilten Chats und in der App findet keine solche Durchsicht statt.
+        Das Modell ist angewiesen, keine Angaben über andere Personen, keine Angaben zu Gesundheit,
+        Religion oder Weltanschauung, sexueller Orientierung, Herkunft, Gewerkschaftszugehörigkeit
+        und Finanzen sowie keine Zugangsdaten zu speichern. Technisch ausschließen lässt sich ein
+        solcher Eintrag nicht; Du erkennst automatisch angelegte Erinnerungen in den Einstellungen
+        an der Kennzeichnung „Automatisch“.
+      </p>
+      <p>
+        Unter Einstellungen → Erinnerungen siehst Du alle Einträge, kannst sie ändern, einzeln
+        löschen und exportieren; gelöschte Erinnerungen werden sofort und endgültig entfernt. Dort
+        schaltest Du auch das Gedächtnis insgesamt oder nur „Von selbst merken“ ab. Mit der Löschung
+        Deines Kontos werden alle Erinnerungen gelöscht. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
+        DSGVO; enthält eine Erinnerung besondere Kategorien personenbezogener Daten, stützt sich
+        deren Verarbeitung auf Art. 9 Abs. 2 lit. a DSGVO (Deine ausdrückliche Einwilligung).
+      </p>
+
+      <h3 id="temporaerer-chat">Temporärer Chat</h3>
+      <p>
+        Einen Chat kannst Du als temporären Chat beginnen. Er erscheint nicht in Deinem Verlauf und
+        nicht in der Suche, nutzt das Gedächtnis nicht, legt keine Erinnerungen an und lässt sich
+        nicht teilen. 24 Stunden nach der letzten Nachricht löschen wir ihn samt seinen Nachrichten
+        endgültig, ohne Umweg über den Papierkorb. Entscheidest Du Dich mit „Chat behalten“ dagegen,
+        wird daraus ein normaler Chat mit Titel in Verlauf und Suche, für den die Fristen Deiner
+        übrigen Chats gelten; was Du bis dahin geschrieben hast, wird weiterhin nicht für das
+        Gedächtnis ausgewertet. Inhalte, die Du in einem temporären Chat erstellst (z. B. Dokumente
+        oder Sharepics), bleiben erhalten, bis Du sie selbst löschst. Auch im temporären Chat werden
+        Deine Eingaben zur Bearbeitung an die KI-Dienstleister übermittelt; die dort und bei der{' '}
+        <a href="#qualitaetssicherung">Qualitätssicherung der Chat-Funktion</a> genannten Fristen
+        gelten unverändert.
+      </p>
+
       <h3>Bildbearbeitung und -generierung (Grünerator Imagine)</h3>
       <p>
         Bei Nutzung des Grünerator Imagine werden Deine hochgeladenen Bilder und Prompts unmittelbar
@@ -487,7 +578,8 @@ const Datenschutz = () => {
         planen“ übermitteln wir Bild bzw. Prompt zusätzlich an Melious AI GmbH, wo das Sprachmodell
         Gemma 4 die Bildelemente erkennt bzw. den Bildaufbau plant. Wir speichern die Bilder nicht
         auf unseren Servern; eine Nutzung zum KI-Training findet nicht statt. Rechtsgrundlage ist
-        Art. 6 Abs. 1 lit. b DSGVO.
+        Art. 6 Abs. 1 lit. b DSGVO. Für die Qualitätskontrolle von Sharepics (siehe unten) werden
+        hochgeladene Bilder nie verwendet.
       </p>
 
       <h3>Audio- und Videotranskription (Reel-Grünerator, Sprachaufnahme)</h3>
@@ -528,10 +620,24 @@ const Datenschutz = () => {
       <p>
         Für die Notebook-Funktion werden vom Verantwortlichen bereitgestellte oder von benannten
         Webseiten automatisiert ausgelesene (gescrapte) Inhalte eingelesen, indexiert und für eine
-        KI-gestützte Frage-Antwort-Funktion (Vektorsuche) vorgehalten. Für die Web-Recherche werden
-        Deine Suchanfragen über die selbst gehostete Metasuche (SearXNG) sowie über Linkup
-        Technologies (Frankreich, EU) verarbeitet. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und lit.
-        f DSGVO.
+        KI-gestützte Frage-Antwort-Funktion (Vektorsuche) vorgehalten. Für die Websuche werden Deine
+        Suchanfragen an Staan (European Perspective SAS, Paris; Verarbeitung ausschließlich auf
+        Servern von OVH in Frankreich) übermittelt, ersatzweise an GreenPT. Abweichend von den
+        übrigen Dienstleistern speichert Staan die Suchanfragen 25 Monate. Schicke deshalb keine
+        personenbezogenen Daten Dritter als Suchanfrage. Einzelne Webseiten, die für eine Antwort
+        gelesen werden, ruft GreenPT ab. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b und lit. f DSGVO.
+      </p>
+
+      <h3 id="tabellen">Tabellen im Chat auswerten</h3>
+      <p>
+        Lässt Du eine angehängte Tabelle (Excel oder CSV) im Chat ausrechnen, erzeugt der GRÜNERATOR
+        dafür Python-Code und fragt Dich vorher um Erlaubnis. Im Browser und in der Desktop-App
+        läuft der Code auf Deinem Gerät; die Tabelle verlässt es dafür nicht. In der GRÜNERATOR-App
+        läuft er auf einem Server von Melious AI GmbH (Deutschland, Rechenzentrum in der EU): dafür
+        wird die ganze Tabelle zusammen mit dem Code dorthin übermittelt, in einer abgeschotteten
+        Umgebung ohne Netzzugang verarbeitet und mit dem Ergebnis zurückgegeben. Was dabei entsteht
+        (Ergebnis, Diagramme, erzeugte Dateien), speichern wir bei der Chat-Nachricht.
+        Rechtsgrundlage ist Art. 6 Abs. 1 lit. b DSGVO.
       </p>
 
       <h3 id="antragsgruen">Antragsgrün-Seiten (experimentell)</h3>
@@ -575,6 +681,49 @@ const Datenschutz = () => {
         1 lit. b DSGVO.
       </p>
 
+      <h3 id="konnektoren">Verbundene Konten (Konnektoren)</h3>
+      <p>
+        Unter „Konnektoren“ kannst Du ein Konto bei Google oder Microsoft mit dem GRÜNERATOR
+        verbinden. Die Verbindung kommt nur zustande, wenn Du sie selbst startest und im
+        Zustimmungsdialog des Anbieters freigibst. Der GRÜNERATOR erhält dabei Zugangstoken, die er
+        auf eigenen Servern über einen selbst betriebenen OAuth-Dienst (Nango) speichert. Mit ihnen
+        greift er nur im freigegebenen Umfang und nur auf Deine Anforderung hin auf Dein Konto zu.
+      </p>
+      <p>
+        <strong>Google Kalender:</strong> Der GRÜNERATOR liest für den Zeitraum, den Du wählst, die
+        Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
+        belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Die Termine werden Dir nur angezeigt
+        und nicht gespeichert. Der Zugriff ist rein lesend; der GRÜNERATOR legt keine Termine an und
+        ändert oder löscht keine.
+      </p>
+      <p>
+        <strong>Google Drive, Docs und Sheets:</strong> Der GRÜNERATOR liest nur die Dateien, die Du
+        auswählst, und verarbeitet sie für die Funktion, für die Du sie ausgewählt hast, zum
+        Beispiel als Anhang im Chat (siehe „KI-Textgenerierung und Chat“).
+      </p>
+      <p>
+        Die Nutzung und Übermittlung von Informationen, die der GRÜNERATOR über Google-APIs erhält,
+        entspricht der{' '}
+        <a
+          href="https://developers.google.com/terms/api-services-user-data-policy"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          Google API Services User Data Policy
+        </a>
+        , einschließlich der Anforderungen zur eingeschränkten Nutzung („Limited Use“). Daten aus
+        Deinem Google-Konto werden nur für die Funktionen verwendet, die Du aufrufst. Sie werden
+        nicht verkauft, nicht für Werbung verwendet und nicht zum Training von KI-Modellen genutzt.
+        Menschen sehen sie nur, wenn Du ausdrücklich zustimmst, es aus Sicherheitsgründen oder zur
+        Erfüllung gesetzlicher Pflichten nötig ist.
+      </p>
+      <p>
+        Unter „Konnektoren“ kannst Du eine Verbindung jederzeit trennen; dabei werden die
+        gespeicherten Zugangstoken gelöscht. Zusätzlich kannst Du den Zugriff in Deinem Google-Konto
+        unter „Drittanbieter-Apps und -Dienste“ widerrufen. Rechtsgrundlage ist Art. 6 Abs. 1 lit. b
+        DSGVO.
+      </p>
+
       <h3>Fehler- und Anwendungsmonitoring (GlitchTip)</h3>
       <p>
         Zur Erkennung und Behebung technischer Fehler nutzen wir die selbst gehostete
@@ -611,7 +760,59 @@ const Datenschutz = () => {
         Behebung von Fehlern und Sicherheitslücken).
       </p>
 
-      <h3>Qualitätssicherung der KI-Chat-Funktion (Langfuse)</h3>
+      <h3 id="push-mitteilungen">Push-Mitteilungen der GRÜNERATOR-App</h3>
+      <p>
+        Push-Mitteilungen sind in der GRÜNERATOR-App für iOS und Android ausgeschaltet. Erst wenn Du
+        sie unter „Einstellungen → Benachrichtigungen“ einschaltest und der Übermittlung im
+        folgenden Hinweis ausdrücklich zustimmst, fragt die App nach der Erlaubnis des
+        Betriebssystems und meldet das Gerät bei uns an. Wir speichern dann ein Geräte-Token des
+        Zustelldienstes, die Plattform (iOS oder Android) und einen Schlüssel, den Dein Gerät selbst
+        erzeugt hat, verknüpft mit Deinem Konto und der Anmeldesitzung, mit der Du die Mitteilungen
+        eingeschaltet hast. Welche Arten von Mitteilungen Dich erreichen, legst Du in denselben
+        Einstellungen fest.
+      </p>
+      <p>
+        Zugestellt werden Push-Mitteilungen technisch zwingend über den Dienst des jeweiligen
+        Betriebssystemherstellers: bei iOS über den Apple Push Notification service (Apple Inc.,
+        USA), bei Android über Firebase Cloud Messaging (Google LLC, USA). Einen weiteren Vermittler
+        setzen wir nicht ein. Den Inhalt jeder Mitteilung (Titel, Text und Link) verschlüsseln wir
+        vor dem Versand mit dem Schlüssel Deines Geräts (AES-256-GCM); entschlüsseln kann ihn nur
+        Dein Gerät. Apple bzw. Google erhalten deshalb nur das Geräte-Token, den Zeitpunkt,
+        technische Zustellangaben (Priorität und Gültigkeitsdauer) und den verschlüsselten Inhalt,
+        bei iOS zusätzlich den gleichbleibenden Platzhaltertext „Neue Benachrichtigung“ und eine
+        Kennung zum Gruppieren, die für jedes Gerät anders gebildet wird. Erkennbar ist für sie
+        damit, dass und wann Dein Gerät eine Mitteilung der GRÜNERATOR-App erhält, nicht aber, was
+        darin steht oder von wem sie stammt. Auf Android erzeugt das Firebase-SDK der App beim
+        Einschalten zudem eine Installationskennung, die es an Google übermittelt; beim Ausschalten
+        löschen wir das Geräte-Token auch bei Google.
+      </p>
+      <p>
+        Rechtsgrundlage ist Deine Einwilligung (Art. 6 Abs. 1 lit. a DSGVO). Weil schon die Nutzung
+        der GRÜNERATOR-App auf eine politische Haltung schließen lassen kann, holen wir sie als
+        ausdrückliche Einwilligung ein (Art. 9 Abs. 2 lit. a DSGVO). Als Nachweis speichern wir zur
+        Geräte-Anmeldung den Zeitpunkt Deiner Zustimmung und die Fassung des Hinweistexts. Du kannst
+        sie jederzeit widerrufen, indem Du Push in der App wieder ausschaltest; die Rechtmäßigkeit
+        der bis dahin erfolgten Verarbeitung bleibt davon unberührt. Das Speichern des Geräte-Tokens
+        und des Schlüssels auf Deinem Gerät ist für die von Dir angeforderte Push-Funktion unbedingt
+        erforderlich (§ 25 Abs. 2 Nr. 2 TDDDG).
+      </p>
+      <p>
+        Für die Übermittlung an Google LLC in die USA stützen wir uns auf den
+        Angemessenheitsbeschluss der EU-Kommission zum EU-US Data Privacy Framework (Art. 45 DSGVO),
+        nach dem Google LLC zertifiziert ist. Apple Inc. ist nach diesem Rahmen nicht zertifiziert,
+        und für den Apple Push Notification service bietet Apple keine Standardvertragsklauseln an.
+        Die Übermittlung an Apple stützen wir deshalb auf Deine ausdrückliche Einwilligung (Art. 49
+        Abs. 1 lit. a DSGVO), die die App vor dem Einschalten einholt. Dabei weisen wir Dich auf das
+        Risiko hin: In den USA ist kein dem EU-Recht gleichwertiges Schutzniveau gesichert,
+        US-Behörden können auf die bei Apple vorliegenden Angaben zugreifen, und wirksame
+        Rechtsbehelfe stehen Dir dort möglicherweise nicht zur Verfügung. Gering halten wir dieses
+        Risiko, indem Apple nur die oben genannten Angaben erhält und nie den Inhalt einer
+        Mitteilung. Die Anmeldung des Geräts löschen wir, sobald Du Push ausschaltest, Dich
+        abmeldest, Deine Anmeldesitzung endet, Du Dein Konto löschst oder Apple bzw. Google melden,
+        dass das Geräte-Token nicht mehr gültig ist.
+      </p>
+
+      <h3 id="qualitaetssicherung">Qualitätssicherung der KI-Chat-Funktion (Langfuse)</h3>
       <p>
         Zur Fehleranalyse und Qualitätssicherung der Chat-Funktion nutzen wir die selbst gehostete
         Open-Source-Software Langfuse auf eigenen Servern in Deutschland. Verarbeitet werden
@@ -620,6 +821,34 @@ const Datenschutz = () => {
         Antwort (Daumen hoch/runter). Eine Weitergabe an Dritte findet nicht statt, ebenso wenig
         eine Nutzung zum KI-Training. Löschung nach 30 Tagen. Rechtsgrundlage ist Art. 6 Abs. 1 lit.
         f DSGVO (berechtigtes Interesse an der Qualitätssicherung).
+      </p>
+
+      <h3 id="sharepic-qualitaet">Sharepics zur Qualitätskontrolle (nur nach Einwilligung)</h3>
+      <p>
+        Wenn Du es erlaubst, legen wir von Sharepics, die Du im Chat erstellst, eine Kopie ab, damit
+        unsere Administrator*innen die Qualität der Entwürfe prüfen und die Sharepic-Erstellung
+        verbessern können. Gespeichert wird nur der Aufbau des Sharepics (Texte, Layout, Farben und
+        Verweise auf die verwendeten Hintergrundbilder), kein Bild. Die Ansicht in der
+        Administration zeigt nicht, wer ein Sharepic erstellt hat; die Zuordnung zu Deinem Konto
+        speichern wir nur, damit wir die Kopien bei einem Widerruf löschen können.
+      </p>
+      <p>
+        Nicht gespeichert werden Sharepics mit eigenen Fotos, Fotos aus Vorlagen, freigestellten
+        Personen und Steckbriefen sowie Sharepics aus einem temporären Chat. Stock- und KI-Bilder
+        prüfen wir vor dem Speichern auf unseren eigenen Servern mit einem Gesichtserkennungsmodell
+        (YuNet); ist darauf ein Gesicht zu sehen oder lässt sich ein Bild nicht prüfen, legen wir
+        keine Kopie an. Dabei werden keine biometrischen Merkmale gespeichert und keine Personen
+        identifiziert; das Bild verlässt unsere Server nicht. Eine Weitergabe an Dritte oder eine
+        Nutzung zum KI-Training findet nicht statt.
+      </p>
+      <p>
+        Weil Sharepics politische Meinungen erkennen lassen können, beruht die Verarbeitung auf
+        Deiner ausdrücklichen Einwilligung (Art. 6 Abs. 1 lit. a, Art. 9 Abs. 2 lit. a DSGVO). Wir
+        fragen Dich danach beim ersten Sharepic im Chat; ohne Antwort speichern wir nichts. Du
+        kannst die Einwilligung jederzeit unter Einstellungen → Datenschutz widerrufen; dann löschen
+        wir sofort alle Kopien. Liegt ein Sharepic im Papierkorb, ist seine Kopie für die
+        Administration nicht mehr sichtbar; gelöscht wird sie mit dem endgültigen Löschen des
+        Sharepics oder Deines Kontos, spätestens aber nach 90 Tagen.
       </p>
 
       <h3>Interne Nutzungsstatistik</h3>
@@ -657,7 +886,8 @@ const Datenschutz = () => {
         Abs. 1 TDDDG i. V. m. Art. 6 Abs. 1 lit. a DSGVO. Speicherdauer 13 Monate. Deine
         Einwilligung kannst Du jederzeit mit Wirkung für die Zukunft widerrufen – über die
         Datenschutz-Einstellungen der Plattform oder durch Löschen des Eintrags „analyticsConsent"
-        in Deinen Browser-Einstellungen.
+        in Deinen Browser-Einstellungen. In der Desktop-App findet keine Reichweitenmessung statt;
+        dort fragen wir deshalb auch keine Einwilligung dafür ab.
       </p>
 
       <h2>Rechte der betroffenen Personen</h2>

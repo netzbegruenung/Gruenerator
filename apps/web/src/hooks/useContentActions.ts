@@ -1,4 +1,6 @@
 import {
+  MAX_TASK_EXTRACTION_CHARS,
+  TRANSCRIPT_SECTION_CHARS,
   type CollabSubtype,
   type ExportToDocsResponse,
   type TodoListResponse,
@@ -50,6 +52,24 @@ function errorMessage(error: unknown, fallback: string): string {
   return error instanceof Error && error.message ? error.message : fallback;
 }
 
+async function fetchTodoList(text: string, title: string): Promise<TodoListResponse> {
+  const res = await apiClient.post<TodoListResponse>(
+    '/voice/todo-list',
+    { text, title },
+    { timeout: SERVER_TASK_TIMEOUT_MS }
+  );
+  return res.data;
+}
+
+/** Saying so beats handing over a partial result that looks complete. */
+function warnIfCut(todo: TodoListResponse, total: number, incomplete: string): void {
+  if (!todo.truncated) return;
+  const covered = todo.coveredChars ?? MAX_TASK_EXTRACTION_CHARS;
+  toast.warning(
+    `Nur die ersten ${Math.round((covered / total) * 100)} % des Textes wurden ausgewertet — ${incomplete} kann unvollständig sein.`
+  );
+}
+
 export function useContentActions({
   getContent,
   getTitle,
@@ -85,29 +105,13 @@ export function useContentActions({
     try {
       const content = getContent();
       const title = getTitle();
-      const res = await apiClient.post<TodoListResponse>(
-        '/voice/todo-list',
-        { text: content, title },
-        { timeout: SERVER_TASK_TIMEOUT_MS }
-      );
-      const html = res.data?.content ?? '';
+      const todo = await fetchTodoList(content, title);
       const docRes = await apiClient.post<ExportToDocsResponse>('/docs/from-export', {
-        content: html,
+        content: todo.content ?? '',
         title: `Aufgaben — ${title}`,
         documentType: 'checkliste',
       });
-      // The extraction prompt only sees the first N characters. Saying so beats
-      // handing over a list of the first fifteen minutes that looks complete.
-      if (res.data?.truncated) {
-        const percent = res.data.totalChars
-          ? Math.round(((res.data.coveredChars ?? 0) / res.data.totalChars) * 100)
-          : null;
-        toast.warning(
-          percent != null
-            ? `Nur die ersten ${percent} % des Textes wurden ausgewertet — die Liste kann unvollständig sein.`
-            : 'Der Text wurde für die Auswertung gekürzt — die Liste kann unvollständig sein.'
-        );
-      }
+      warnIfCut(todo, content.length, 'die Liste');
       navigatePendingTab(tab, `/office/${docRes.data.documentId}`);
     } catch (error) {
       tab?.close();
@@ -121,15 +125,19 @@ export function useContentActions({
     setActionLoading('board');
     try {
       const content = getContent();
+      // A long text is read in sections first; the board is then built from its tasks.
+      const todo =
+        content.length > TRANSCRIPT_SECTION_CHARS ? await fetchTodoList(content, getTitle()) : null;
       const client = getContractsClient();
       const result = await client.boards.generateBoard({
         body: {
-          description: `Erstelle ein Aufgaben-Board aus folgendem Text. Extrahiere alle Aufgaben, Beschlüsse und Action Items:\n\n${content.slice(0, 6000)}`,
+          description: `Erstelle ein Aufgaben-Board aus folgendem Text. Extrahiere alle Aufgaben, Beschlüsse und Action Items:\n\n${todo?.content ?? content}`,
         },
       });
       // A non-201 used to fall through as a no-op, which reads as a dead button.
       if (result.status !== 201)
         throw new ApiError(result.status, 'Board konnte nicht erstellt werden');
+      if (todo) warnIfCut(todo, content.length, 'das Board');
       void navigate(`/boards/${result.body.board.id}`, {
         state: { generatedStructure: result.body.generatedStructure },
       });
@@ -138,7 +146,7 @@ export function useContentActions({
     } finally {
       setActionLoading(null);
     }
-  }, [getContent, navigate]);
+  }, [getContent, getTitle, navigate]);
 
   return {
     handleOpenInDocs,

@@ -1,13 +1,21 @@
-import { type PublishedSiteSnapshot, type SiteBlock } from '@gruenerator/contracts';
+import {
+  HERO_FALLBACK_BACKDROP,
+  type PublishedSiteSnapshot,
+  type SiteBlock,
+} from '@gruenerator/contracts';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 
+import { HEADED_BLOCK_TYPES } from '../model/headingBar.js';
 import { type SiteLinks, sitePaths } from '../model/paths.js';
+import { SAMPLE_POSTS } from '../model/samples.js';
 import { type SiteRenderMode } from '../model/visibility.js';
 import {
   fullSnapshot,
+  homeBlocks,
   maxSnapshot,
   minimalSnapshot,
+  textBlocksSnapshot,
   withBlock,
   withBlocks,
 } from '../testing/fixtures.js';
@@ -15,7 +23,7 @@ import {
 import { SiteBody } from './SiteBody.js';
 import { SiteLegalBody } from './SiteLegalBody.js';
 
-const links: SiteLinks = { ...sitePaths('anna'), report: 'mailto:melden@example.org' };
+const links: SiteLinks = { ...sitePaths('anna'), blog: null, report: 'mailto:melden@example.org' };
 const html = (s: PublishedSiteSnapshot, mode: SiteRenderMode = 'public') =>
   renderToStaticMarkup(<SiteBody snapshot={s} links={links} mode={mode} />);
 const sections = (markup: string) =>
@@ -39,18 +47,32 @@ describe('SiteBody', () => {
     expect(full).toContain('data-ground="photo"');
     expect(full).toContain('fetchPriority="high"');
     expect(full).toContain('data-field="site_title"');
+    // Without a portrait the stock photo fills the head, still as the portrait's field.
     const bare = hero(html({ ...s, profile_image: '' }, 'preview'));
-    expect(bare).toContain('data-ground="deep"');
-    expect(bare).toContain('data-field="profile_image" data-empty=""');
+    expect(bare).toContain('data-ground="photo"');
+    expect(bare).toContain(HERO_FALLBACK_BACKDROP);
+    expect(bare).toContain('data-field="profile_image"');
   });
 
-  it('paints the header white unless the site asks for the variant colour', () => {
+  it('paints the header white in every variant, even when an old row asks for colour', () => {
     const header = (markup: string) => /<header data-ground="([a-z]+)"/.exec(markup)?.[1];
-    const dark = { ...fullSnapshot(), variant: 'dunkel' as const };
-    expect(header(html(dark))).toBe('paper');
-    expect(header(html({ ...dark, sections: { ...dark.sections, header: 'farbig' } }))).toBe(
-      'deep'
-    );
+    for (const variant of ['dunkel', 'hell', 'leuchtend'] as const) {
+      const s = { ...fullSnapshot(), variant };
+      expect(header(html(s))).toBe('paper');
+      expect(header(html({ ...s, sections: { ...s.sections, header: 'farbig' } }))).toBe('paper');
+    }
+  });
+
+  it('lays the header over the photo of a full-bleed or card hero only, own or stock', () => {
+    const header = (markup: string) => /<header[^>]*>/.exec(markup)?.[0] ?? '';
+    for (const layout of ['vollbild', 'karte'] as const) {
+      const s = withBlock(fullSnapshot(), 'hero', { layout });
+      expect(header(html(s))).toContain('data-over-photo=""');
+      expect(header(html(s))).toContain('data-ground="photo"');
+      // The stock photo stands in for a missing portrait: the header lies over it too.
+      expect(header(html({ ...s, profile_image: '' }))).toContain('data-over-photo=""');
+    }
+    expect(header(html(fullSnapshot()))).toBe('<header data-ground="paper">');
   });
 
   it('hands every text field to the edit slots and keeps empty ones visible while editing', () => {
@@ -134,7 +156,7 @@ describe('SiteBody', () => {
     const out = html(
       withBlocks(
         fullSnapshot(),
-        fullSnapshot().sections.blocks.filter((b) => b.type !== 'themes' && b.type !== 'actions')
+        homeBlocks(fullSnapshot()).filter((b) => b.type !== 'themes' && b.type !== 'actions')
       )
     );
     expect(sections(out)).not.toContain('themes');
@@ -165,10 +187,20 @@ describe('SiteBody', () => {
     expect(out.match(/loading="eager"/g)).toHaveLength(1);
     expect(out).not.toMatch(/<img(?![^>]*alt="")[^>]*>/);
   });
-  it('wraps long words in the name, tagline and contact links', () => {
+  it('wraps long words in the name and tagline', () => {
     const out = html(maxSnapshot());
     expect(out).toMatch(/<h1[^>]*class="[^"]*site:wrap-anywhere/);
-    expect(out).toMatch(/href="mailto:[^"]*"[^>]*class="[^"]*site:wrap-anywhere/);
+  });
+  it('lists e-mail, phone and networks as icons that name what they open', () => {
+    const out = html(fullSnapshot());
+    const contact = out.slice(out.indexOf('data-block-type="contact"'), out.indexOf('<footer'));
+    expect(contact).toMatch(
+      /href="mailto:max@example\.org" aria-label="E-Mail: max@example\.org" title="E-Mail: max@example\.org"/
+    );
+    expect(contact).toMatch(/href="tel:\+4930123456" aria-label="Telefon: \+49 30 123456"/);
+    // Icons only: the address is no longer text on the page.
+    expect(contact).not.toContain('>max@example.org<');
+    expect(contact.indexOf('mailto:')).toBeLessThan(contact.indexOf('tel:'));
   });
   it('names the party by locale in the footer', () => {
     expect(html(fullSnapshot({ locale: 'de-AT' }))).toContain('Die Grünen – Die Grüne Alternative');
@@ -195,6 +227,54 @@ describe('SiteBody', () => {
     expect(html(fullSnapshot({ contact_phone: '+49 30 123-45' }))).toContain(
       'href="tel:+493012345"'
     ));
+  it('renders a contact photo as backdrop image plus overlay, a colour contact without', () => {
+    const contactSlice = (s: PublishedSiteSnapshot) => {
+      const out = html(s);
+      const from = out.indexOf('data-block-type="contact"');
+      const to = out.indexOf('<footer', from);
+      return out.slice(from, to < 0 ? undefined : to);
+    };
+    // fullSnapshot's contact carries a background image: photo ground, image, dark overlay layer.
+    const photo = contactSlice(fullSnapshot());
+    expect(photo).toContain('data-ground="photo"');
+    expect(photo).toMatch(/<img[^>]*src="/);
+    expect(photo).toContain('site:bg-ground');
+    // A stored colour with no image: the colour ground, no backdrop, no overlay.
+    const colour = contactSlice(
+      withBlock(fullSnapshot(), 'contact', { backgroundImageUrl: '', background: 'dunkel' })
+    );
+    expect(colour).toContain('data-ground="deep"');
+    expect(colour).not.toContain('site:bg-ground');
+    expect(colour).not.toMatch(/<img/);
+  });
+  it('renders a hero-image photo as backdrop image plus overlay, a colour banner without', () => {
+    const slice = (s: PublishedSiteSnapshot, type: string) => {
+      const out = html(s);
+      const from = out.indexOf(`data-block-type="${type}"`);
+      const to = out.indexOf('<section', from);
+      return out.slice(from, to < 0 ? undefined : to);
+    };
+    // fullSnapshot's heroImage carries an image: photo ground, image, dark overlay layer.
+    const photo = slice(fullSnapshot(), 'heroImage');
+    expect(photo).toContain('data-ground="photo"');
+    expect(photo).toMatch(/<img[^>]*src="/);
+    expect(photo).toContain('site:bg-ground');
+    // A stored colour with no image: the colour ground, no backdrop, no overlay.
+    const colour = slice(
+      withBlock(fullSnapshot(), 'heroImage', { imageUrl: '', background: 'dunkel' }),
+      'heroImage'
+    );
+    expect(colour).toContain('data-ground="deep"');
+    expect(colour).not.toContain('site:bg-ground');
+    expect(colour).not.toMatch(/<img/);
+  });
+  it('links no contact rows publicly when email and phone are empty', () => {
+    const out = html(fullSnapshot({ contact_email: '', contact_phone: '' }));
+    const contact = out.slice(out.indexOf('data-block-type="contact"'), out.indexOf('<footer'));
+    expect(contact).not.toContain('mailto:');
+    expect(contact).not.toContain('tel:');
+    expect(contact).not.toContain('data-empty');
+  });
   it('renders the Austrian Impressum with its paragraphs and the draft notice', () => {
     const out = renderToStaticMarkup(
       <SiteLegalBody
@@ -213,22 +293,22 @@ describe('SiteBody', () => {
 describe('block list', () => {
   const twoThemes = (): PublishedSiteSnapshot => {
     const s = fullSnapshot();
-    const themes = s.sections.blocks.find((b) => b.type === 'themes')!;
+    const themes = homeBlocks(s).find((b) => b.type === 'themes')!;
     const copy = {
       ...themes,
       id: 'themes2',
       items: themes.type === 'themes' ? themes.items.map((i) => ({ ...i, id: `${i.id}b` })) : [],
     } as SiteBlock;
-    const blocks = [...s.sections.blocks];
+    const blocks = [...homeBlocks(s)];
     blocks.splice(blocks.indexOf(themes) + 1, 0, copy);
     return withBlocks(s, blocks);
   };
 
   it('paints the standard page with the grounds of each variant and locale', () => {
     const expected = {
-      dunkel: ['surface', 'paper', 'photo', 'surface', 'paper', 'surface', 'photo'],
+      dunkel: ['deep', 'paper', 'photo', 'surface', 'paper', 'surface', 'photo'],
       hell: ['surface', 'paper', 'photo', 'paper', 'surface', 'paper', 'photo'],
-      leuchtend: ['surface', 'paper', 'photo', 'deep', 'paper', 'surface', 'photo'],
+      leuchtend: ['vivid', 'paper', 'photo', 'deep', 'paper', 'surface', 'photo'],
     } as const;
     for (const variant of ['dunkel', 'hell', 'leuchtend'] as const) {
       expect(grounds(html(fullSnapshot({ variant })))).toEqual(expected[variant]);
@@ -266,16 +346,123 @@ describe('block list', () => {
     const editing = renderToStaticMarkup(
       <SiteBody snapshot={s} links={links} mode="preview" edit={edit} />
     );
-    expect(editing).toMatch(/<section[^>]*data-block-type="about"[^>]*data-editor-hidden=""/);
+    expect(editing).toMatch(/<section[^>]*data-block-type="about"[^>]*data-editor-hidden="hidden"/);
     expect(grounds(editing)).toEqual(grounds(html(fullSnapshot())));
     expect(sections(html(s, 'preview'))).not.toContain('about');
     expect(sections(html(s))).not.toContain('about');
   });
 
+  it("lays the editor's mark over a hidden block's content", () => {
+    const edit = {
+      text: () => null,
+      richText: () => null,
+      hiddenBlock: (id: string, titleId: string) => (
+        <p id={titleId} data-row={id}>
+          ausgeblendet
+        </p>
+      ),
+    };
+    const s = withBlock(fullSnapshot(), 'about', { hidden: true });
+    const editing = renderToStaticMarkup(
+      <SiteBody snapshot={s} links={links} mode="preview" edit={edit} />
+    );
+    expect(editing).toMatch(
+      /<section[^>]*data-block-type="about"[^>]*data-editor-hidden="hidden"[^>]*><p id="[^"]+-titel" data-row="[^"]+">ausgeblendet<\/p><div/
+    );
+  });
+
+  it('folds „Neueste Artikel“ to a row while editing until an article is live', () => {
+    const edit = {
+      text: () => null,
+      richText: () => null,
+      hiddenBlock: (id: string, titleId: string, reason: 'hidden' | 'empty') => (
+        <p id={titleId} data-row={id}>
+          {reason}
+        </p>
+      ),
+    };
+    const s = withBlocks(fullSnapshot(), [
+      ...homeBlocks(fullSnapshot()),
+      { id: 'neu', type: 'posts', title: 'Neueste Artikel', count: 3 },
+    ]);
+    const editing = (latest: typeof SAMPLE_POSTS) =>
+      renderToStaticMarkup(
+        <SiteBody
+          snapshot={s}
+          links={{ ...links, blog: sitePaths('anna').blogPaths }}
+          mode="preview"
+          edit={edit}
+          blog={{ latest }}
+        />
+      );
+    expect(editing([])).toMatch(
+      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden="empty"[^>]*><p[^>]*>empty<\/p><\/section>/
+    );
+    expect(editing(SAMPLE_POSTS)).not.toMatch(
+      /<section[^>]*data-block-type="posts"[^>]*data-editor-hidden="empty"/
+    );
+  });
+
   it('renders blocks in the order of the list', () => {
     const s = fullSnapshot();
-    const [hero, ...rest] = s.sections.blocks;
+    const [hero, ...rest] = homeBlocks(s);
     const out = html(withBlocks(s, [hero!, ...rest.reverse()]));
     expect(sections(out)).toEqual(['hero', ...STANDARD.slice(1).reverse()]);
+  });
+});
+
+describe('bar under a heading', () => {
+  const BAR = 'site:h-1.5 site:w-16 site:bg-accent';
+  /** Each rendered block with whether its markup carries the bar. */
+  const bars = (markup: string) =>
+    markup
+      .split('<section')
+      .slice(1)
+      .map((part) => [/data-block-type="([a-zA-Z]+)"/.exec(part)?.[1], part.includes(BAR)]);
+  const pages = () => [fullSnapshot(), textBlocksSnapshot(), fullSnapshot({ locale: 'de-AT' })];
+
+  it('draws no bar unless a block asks for one', () => {
+    for (const page of pages()) expect(html(page)).not.toContain(BAR);
+  });
+
+  it('draws the bar under every heading that asks for it, and only there', () => {
+    for (const page of pages()) {
+      const on = withBlocks(
+        page,
+        homeBlocks(page).map((block) => ({ ...block, headingBar: true }))
+      );
+      for (const [type, hasBar] of bars(html(on))) {
+        expect([type, hasBar]).toEqual([type, HEADED_BLOCK_TYPES.has(type as never)]);
+      }
+    }
+  });
+});
+
+describe('blocks joined on one ground', () => {
+  const sections = (markup: string) =>
+    markup
+      .split('<section')
+      .slice(1)
+      .map((part) => part.slice(0, part.indexOf('>')));
+
+  it('draws two text blocks in a row as one band with a short gap', () => {
+    const page = textBlocksSnapshot();
+    const text = homeBlocks(page).find((block) => block.type === 'text') as SiteBlock;
+    const blocks = homeBlocks(page).flatMap((block) =>
+      block === text ? [text, { ...text, id: 'text-2' }] : [block]
+    );
+    const [first, second] = sections(html(withBlocks(page, blocks))).filter((tag) =>
+      tag.includes('data-block-type="text"')
+    );
+    expect(first).toContain('data-joined-below=""');
+    expect(first).not.toContain('data-joined-above=""');
+    expect(second).toContain('data-joined-above=""');
+    expect(/data-ground="(\w+)"/.exec(first ?? '')?.[1]).toBe(
+      /data-ground="(\w+)"/.exec(second ?? '')?.[1]
+    );
+  });
+
+  it('joins nothing on a page whose blocks all alternate', () => {
+    expect(html(textBlocksSnapshot())).not.toMatch(/data-joined-(above|below)=""/);
   });
 });

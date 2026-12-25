@@ -94,7 +94,10 @@ class TransferService {
       throw new Error('Wolke connection no longer available');
     }
 
-    const client = await NextcloudApiClient.create(wolkeLink.share_link);
+    const client = await NextcloudApiClient.create({
+      shareLink: wolkeLink.share_link,
+      password: wolkeLink.password,
+    });
     const webdavPath = `/public.php/webdav/${record.wolke_file_path}`;
 
     log.info('Proxying download from Wolke', {

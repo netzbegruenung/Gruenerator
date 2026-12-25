@@ -1,4 +1,5 @@
 import { useDocAIReviewState, acceptDocumentAI, rejectDocumentAI } from '@gruenerator/docs';
+import { Button, useAnnouncement } from '@gruenerator/ui';
 import { useState } from 'react';
 import { PiSparkle, PiSpinner } from 'react-icons/pi';
 
@@ -19,6 +20,7 @@ export function DocAiReviewBar({
 }) {
   const { isPendingReview, isStreaming } = useDocAIReviewState(editor, documentId);
   const [busy, setBusy] = useState(false);
+  useAnnouncement(!isPendingReview ? '' : isStreaming ? 'KI schreibt …' : 'KI-Vorschlag bereit');
 
   if (!isPendingReview) return null;
 
@@ -49,38 +51,39 @@ export function DocAiReviewBar({
   const disabled = isStreaming || busy;
 
   return (
-    <div className="flex items-center gap-3 rounded-full bg-white/85 dark:bg-grey-900/85 backdrop-blur-xl border border-black/8 dark:border-white/10 shadow-lg px-4 py-2">
-      <span className="flex items-center gap-1.5 text-sm font-semibold text-grey-800 dark:text-grey-200">
+    <div className="flex w-full max-w-[720px] min-h-[60px] items-center gap-2 rounded-[30px] border border-black/10 dark:border-white/10 bg-background dark:bg-grey-900 p-2 shadow-[0_6px_16px_rgba(0,0,0,0.12)] max-sm:flex-wrap">
+      <span className="flex flex-1 min-w-0 items-center gap-2 pl-3 text-base font-bold text-foreground-heading">
         {isStreaming ? (
           <>
-            <PiSpinner size={16} className="animate-spin text-secondary-600" />
+            <PiSpinner
+              size={18}
+              className="animate-spin text-secondary-600 dark:text-secondary-400"
+            />
             KI schreibt …
           </>
         ) : (
           <>
-            <PiSparkle size={16} className="text-secondary-600" />
+            <PiSparkle size={18} className="text-secondary-600 dark:text-secondary-400" />
             KI-Vorschlag
           </>
         )}
       </span>
-      <div className="flex items-center gap-2">
-        <button
-          onClick={handleReject}
-          disabled={disabled}
-          className="px-3 py-1.5 max-sm:min-h-11 max-sm:px-4 text-sm font-medium rounded-lg border border-grey-300 dark:border-grey-600 text-grey-700 dark:text-grey-300 transition-colors hover:bg-grey-100 dark:hover:bg-grey-800 disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label="KI-Vorschlag verwerfen"
-        >
-          Verwerfen
-        </button>
-        <button
-          onClick={handleAccept}
-          disabled={disabled}
-          className="px-3 py-1.5 max-sm:min-h-11 max-sm:px-4 text-sm font-semibold rounded-lg bg-primary-600 text-white transition-colors hover:bg-primary-700 disabled:opacity-50 disabled:cursor-not-allowed"
-          aria-label="KI-Vorschlag übernehmen"
-        >
-          Übernehmen
-        </button>
-      </div>
+      <Button
+        variant="brand-ghost"
+        onClick={handleReject}
+        disabled={disabled}
+        aria-label="KI-Vorschlag verwerfen"
+      >
+        Verwerfen
+      </Button>
+      <Button
+        variant="brand"
+        onClick={handleAccept}
+        disabled={disabled}
+        aria-label="KI-Vorschlag übernehmen"
+      >
+        Übernehmen
+      </Button>
     </div>
   );
 }

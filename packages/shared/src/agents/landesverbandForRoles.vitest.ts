@@ -5,6 +5,7 @@ import {
   landesverbandHeadings,
   landesverbandIdsForRoles,
   landesverbandOfferForBundesland,
+  landesverbandRecipeMentions,
   landesverbandShelfLabel,
   lvSkillMentionsForRoles,
 } from './landesverbandForRoles.js';
@@ -65,7 +66,7 @@ describe('landesverbandIdsForRoles', () => {
   });
 
   it('lässt abgeschaltete Landesverbände nicht wieder auferstehen', () => {
-    // Schleswig-Holstein, Hamburg und Sachsen stehen auf `enabled: false`.
+    // Schleswig-Holstein und Hamburg stehen auf `enabled: false`.
     expect(
       landesverbandIdsForRoles(
         [{ ebene: 'land', rolle: LGS, bundesland: 'Schleswig-Holstein' }],
@@ -170,10 +171,10 @@ describe('DE_BUNDESLAENDER', () => {
     expect(byLabel.get('Saarland')).toBe('saarland-notebook');
     expect(byLabel.get('Sachsen-Anhalt')).toBe('sachsen-anhalt-notebook');
     expect(byLabel.get('Nordrhein-Westfalen')).toBe('nordrhein-westfalen-notebook');
+    expect(byLabel.get('Sachsen')).toBe('sachsen-notebook');
     // Abgeschaltete Notebooks dürfen nicht als vorhanden angepriesen werden.
     expect(byLabel.get('Schleswig-Holstein')).toBeUndefined();
     expect(byLabel.get('Hamburg')).toBeUndefined();
-    expect(byLabel.get('Sachsen')).toBeUndefined();
     // Länder ohne Landesverband.
     expect(byLabel.get('Niedersachsen')).toBeUndefined();
   });
@@ -215,5 +216,29 @@ describe('landesverbandShelfLabel', () => {
     expect(landesverbandShelfLabel([])).toBe('Dein Landesverband');
     expect(landesverbandShelfLabel(['gibtesnicht'])).toBe('Dein Landesverband');
     expect(landesverbandHeadings(null).agents).toBe('Landesverbände');
+  });
+});
+
+describe('landesverbandRecipeMentions', () => {
+  it('bringt alle Rezepte der LV-Agenten mit, auch die Wahlprüfsteine', () => {
+    const berlin = landesverbandRecipeMentions('berlin');
+    expect(berlin).toEqual(
+      expect.arrayContaining([
+        'presse-berlin-partei',
+        'presse-berlin-fraktion',
+        'insta-berlin',
+        'buerger-berlin',
+        'wahlpruefstein-berlin',
+        'beschluss-berlin',
+        'wahlprogramm-berlin',
+      ])
+    );
+    expect(berlin.every((m) => !m.startsWith('presse-hessen'))).toBe(true);
+  });
+
+  it('nichts für einen abgeschalteten oder unbekannten Landesverband', () => {
+    expect(landesverbandRecipeMentions('schleswig-holstein')).toEqual([]);
+    expect(landesverbandRecipeMentions('atlantis')).toEqual([]);
+    expect(landesverbandRecipeMentions(null)).toEqual([]);
   });
 });

@@ -2,8 +2,9 @@ import {
   DOCUMENT_UPLOAD_FORMAT_HINT,
   NOTEBOOK_MAX_DOCUMENTS,
   type NotebookDocumentRecord,
+  type NotebookSourcePriority,
 } from '@gruenerator/contracts';
-import { toast, useConfirm } from '@gruenerator/ui';
+import { toast, useAnnouncement, useConfirm } from '@gruenerator/ui';
 import { useRef, useState, type DragEvent } from 'react';
 import { HiUpload } from 'react-icons/hi';
 
@@ -158,6 +159,7 @@ interface UploadPanelProps {
   onPreview: (doc: NotebookDocumentRecord) => void;
   onRemove: (ids: string[]) => Promise<void>;
   onReindex: (ids: string[]) => Promise<void>;
+  onSetPriority?: (doc: NotebookDocumentRecord, priority: NotebookSourcePriority) => void;
 }
 
 export function UploadPanel({
@@ -167,8 +169,17 @@ export function UploadPanel({
   onPreview,
   onRemove,
   onReindex,
+  onSetPriority,
 }: UploadPanelProps) {
   const [dragOver, setDragOver] = useState(false);
+  useAnnouncement(
+    uploading === 0
+      ? ''
+      : uploading === 1
+        ? 'Eine Datei wird hochgeladen…'
+        : `${uploading} Dateien werden hochgeladen…`,
+    'polite'
+  );
 
   const dropHandlers = {
     onDragEnter: (e: DragEvent<HTMLElement>) => {
@@ -203,7 +214,7 @@ export function UploadPanel({
       )}
     >
       {uploading > 0 ? (
-        <p role="status" className="m-0 text-sm text-grey-500">
+        <p className="m-0 text-sm text-grey-500">
           {uploading === 1
             ? 'Eine Datei wird hochgeladen…'
             : `${uploading} Dateien werden hochgeladen…`}
@@ -233,6 +244,7 @@ export function UploadPanel({
           ]}
           onRemove={onRemove}
           onReindex={onReindex}
+          onSetPriority={onSetPriority}
           footer={
             <button
               type="button"

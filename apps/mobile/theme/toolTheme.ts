@@ -53,12 +53,17 @@ const TOOL_THEME: Record<string, ToolThemePair> = {
     dark: { tile: '#1C211D', icon: '#9CA99F', title: '#C0CCC3', desc: '#8A968C' },
   },
   projekte: {
-    light: { tile: '#DCE6F2', icon: '#2E4E7A', title: '#1E3A5E', desc: '#4F6784' },
-    dark: { tile: '#14202E', icon: '#7CA2CB', title: '#A2C0E4', desc: '#6E88AB' },
+    light: { tile: '#D6EBE8', icon: '#12504A', title: '#12504A', desc: '#34706A' },
+    dark: { tile: '#112423', icon: '#9AD6CF', title: '#9AD6CF', desc: '#74B0A9' },
   },
   scanner: {
     light: { tile: '#E6F0D6', icon: '#3E5A1E', title: '#31471A', desc: '#5B703E' },
     dark: { tile: '#202B14', icon: '#A6C57C', title: '#C4DAA2', desc: '#8DA66E' },
+  },
+  // The Studio's brand green, as on web (`canvas`, Studio design 11/2026).
+  studio: {
+    light: { tile: '#E1EFE5', icon: '#24412B', title: '#24412B', desc: '#335A3C' },
+    dark: { tile: '#14271D', icon: '#8FC9A9', title: '#B5DEC6', desc: '#7CA890' },
   },
   vorlagen: {
     light: { tile: '#DDEEEC', icon: '#1E4F49', title: '#193F3A', desc: '#456B66' },
@@ -79,6 +84,11 @@ const TOOL_THEME: Record<string, ToolThemePair> = {
     dark: { tile: '#2C121A', icon: '#EE6090', title: '#F2A6C0', desc: '#BA7892' },
   },
   reel: {
+    light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
+    dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
+  },
+  // Speeches are reels too: the same hue.
+  parteitage: {
     light: { tile: '#F5DEE6', icon: '#8A3E5C', title: '#6E2E48', desc: '#85576A' },
     dark: { tile: '#2B1620', icon: '#CB8AA6', title: '#E4B0C6', desc: '#AB7E94' },
   },
@@ -104,47 +114,41 @@ const NEUTRAL: ToolThemePair = {
 };
 
 export function getToolTheme(toolId: string, isDark: boolean): ToolTheme {
-  const pair = TOOL_THEME[toolId] ?? NEUTRAL;
+  return findToolTheme(toolId, isDark) ?? (isDark ? NEUTRAL.dark : NEUTRAL.light);
+}
+
+/** A tool's own tone, or null when it has none (rather than the neutral one). */
+export function findToolTheme(toolId: string, isDark: boolean): ToolTheme | null {
+  const pair = TOOL_THEME[toolId];
+  if (!pair) return null;
   return isDark ? pair.dark : pair.light;
 }
 
 /**
- * A tab's floating button, tuned to the hue that tab's backdrop is painted in —
- * pastel field with the hue's dark tone as the icon, the same weighting the tool
- * tiles use, so a FAB reads as part of its surface rather than as a stamp on it.
+ * A tab's floating button, in the hue of that tab's tiles. For a tool tone the
+ * circle takes the tone's dark title colour (light mode's, in both modes) and
+ * the icon stays white, so the white icon keeps its contrast in dark mode too.
  */
 export interface FabTone {
   background: string;
   icon: string;
 }
 
-/** Tabs with a coloured backdrop; a plain-background tab keeps the default FAB. */
-export type FabSurface = 'arbeiten' | 'studio' | 'wissen';
+/** Pages with their own hue; any other page keeps the default FAB. */
+export type FabSurface = 'projekte' | 'studio' | 'wissen';
 
-const SURFACE_FAB: Record<FabSurface, { light: FabTone; dark: FabTone }> = {
-  // Arbeiten is the near-white green tint (#F7FBF8) — the app green is its hue.
-  arbeiten: {
-    light: { background: '#E3EFE8', icon: '#316049' },
-    dark: { background: '#1B2C23', icon: '#8AC9B0' },
-  },
-  // Studio: the violet canvas gradient.
-  studio: {
-    light: { background: '#E9E7F2', icon: '#3E3663' },
-    dark: { background: '#1F1B2E', icon: '#A99ED1' },
-  },
-  // Wissen: the notebook magenta.
-  wissen: {
-    light: { background: '#F5DEE6', icon: '#8A3E5C' },
-    dark: { background: '#2B1620', icon: '#CB8AA6' },
-  },
-};
+// Notebook screens: the Wissen berry, pastel with the dark tone as the icon.
+const WISSEN_FAB = {
+  light: { background: '#F5DEE6', icon: '#8A3E5C' },
+  dark: { background: '#2B1620', icon: '#CB8AA6' },
+} satisfies { light: FabTone; dark: FabTone };
 
 export function getSurfaceFab(surface: FabSurface, isDark: boolean): FabTone {
-  const pair = SURFACE_FAB[surface];
-  return isDark ? pair.dark : pair.light;
+  if (surface === 'wissen') return isDark ? WISSEN_FAB.dark : WISSEN_FAB.light;
+  return { background: getToolTheme(surface, false).title, icon: '#FFFFFF' };
 }
 
 /** The notebook composer's accent (send/search button, cursor): the Wissen
  *  berry the options sheet's chips and „Anwenden“ already use, in place of
  *  the app green on notebook surfaces. White on it is about 7.6:1. */
-export const NOTEBOOK_COMPOSER_ACCENT = SURFACE_FAB.wissen.light.icon;
+export const NOTEBOOK_COMPOSER_ACCENT = WISSEN_FAB.light.icon;

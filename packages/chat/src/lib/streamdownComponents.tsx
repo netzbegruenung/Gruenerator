@@ -5,6 +5,8 @@ import { toText } from '../components/message-parts/codeBlockExecution';
 import { SourceLink } from '../components/message-parts/SourceLink';
 import { StreamdownCodeBlock } from '../components/message-parts/StreamdownCodeBlock';
 
+import { MarkdownImage } from './markdownImage';
+import { MarkdownTable, MarkdownTableHeaderCell } from './markdownTable';
 import { normalizeLang } from './shikiHighlight';
 
 const LANGUAGE_CLASS_RE = /language-(\S+)/;
@@ -37,6 +39,7 @@ const LANGUAGE_CLASS_RE = /language-(\S+)/;
  * rest props onto a DOM element must drop `node` first.
  */
 export const streamdownComponents = {
+  img: MarkdownImage,
   a: ({ children, href }: { children?: ReactNode; href?: string }) => (
     <a
       href={href}
@@ -96,14 +99,8 @@ export const streamdownComponents = {
   blockquote: ({ children }: { children?: ReactNode }) => (
     <blockquote className="my-2 border-l-4 border-primary pl-4 italic">{children}</blockquote>
   ),
-  table: ({ children }: { children?: ReactNode }) => (
-    <div className="my-4 overflow-x-auto">
-      <table className="w-full min-w-[28rem] border-collapse">{children}</table>
-    </div>
-  ),
-  th: ({ children }: { children?: ReactNode }) => (
-    <th className="border border-border px-3 py-2 text-left font-semibold">{children}</th>
-  ),
+  table: MarkdownTable,
+  th: MarkdownTableHeaderCell,
   td: ({ children }: { children?: ReactNode }) => (
     <td className="border border-border px-3 py-2">{children}</td>
   ),

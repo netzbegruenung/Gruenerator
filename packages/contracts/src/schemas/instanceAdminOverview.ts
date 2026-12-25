@@ -95,6 +95,25 @@ export const instanceAdminAppBundlesResponseSchema = z.object({
   data: z.array(instanceAdminAppBundleSchema),
 });
 
+/** Wie weit das Sammeln der Sherpa-IDs aus dem Grünen Netz ist (Admin-Seite „Sherpa-ID"). */
+export const instanceAdminSherpaIdCoverageSchema = z.object({
+  /** Profile mit einer Grünes-Netz-Verknüpfung. */
+  accounts: z.number().int(),
+  withSherpaId: z.number().int(),
+  /** Davon in den letzten 365 Tagen angemeldet. */
+  active: z.number().int(),
+  activeWithSherpaId: z.number().int(),
+  /** Sherpa-IDs, die an mehr als einem Profil stehen. */
+  duplicateSherpaIds: z.number().int(),
+});
+
+export type InstanceAdminSherpaIdCoverage = z.infer<typeof instanceAdminSherpaIdCoverageSchema>;
+
+export const instanceAdminSherpaIdCoverageResponseSchema = z.object({
+  success: z.boolean(),
+  data: instanceAdminSherpaIdCoverageSchema,
+});
+
 export const instanceAdminOverviewErrorResponseSchema = z.object({
   success: z.boolean(),
   message: z.string(),

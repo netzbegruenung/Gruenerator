@@ -14,6 +14,8 @@ import { Button, cn } from '@gruenerator/ui';
 import { useEffect, useRef, useState } from 'react';
 import { PiPaperPlaneRight, PiTrash, PiX } from 'react-icons/pi';
 
+import { ReportDialog } from '../../../../components/common/ReportDialog';
+
 import { GroupMentionText, MentionSuggestions, useMentionDraft } from './GroupMentions';
 import { CommentReactions } from './GroupReactions';
 
@@ -24,6 +26,8 @@ interface GroupCommentThreadProps {
   currentUserId: string | null;
   currentUserName: string | null;
   isAdmin: boolean;
+  /** Nur lesen: weder neue Kommentare noch Antworten. */
+  readOnly?: boolean;
 }
 
 /** Offene Antwort: an welchem Kommentar oben sie hängt und wem sie antwortet. */
@@ -44,6 +48,7 @@ export function GroupCommentThread({
   currentUserId,
   currentUserName,
   isAdmin,
+  readOnly = false,
 }: GroupCommentThreadProps) {
   const comments = useGroupShareComments(groupId, shareId);
   const addComment = useAddGroupShareComment(groupId, shareId);
@@ -52,6 +57,7 @@ export function GroupCommentThread({
   const draft = useMentionDraft(GROUP_COMMENT_MAX);
   const replyDraft = useMentionDraft(GROUP_COMMENT_MAX);
   const [reply, setReply] = useState<ReplyDraft | null>(null);
+  const [reportId, setReportId] = useState<string | null>(null);
 
   const send = () => {
     const body = draft.serialize();
@@ -105,19 +111,30 @@ export function GroupCommentThread({
         <div className="flex min-w-0 flex-col gap-1">
           <div className="flex max-w-full flex-col gap-0.5 self-start rounded-[4px_16px_16px_16px] bg-card px-3.5 py-2.5">
             <strong className="text-[13px]">{c.authorName}</strong>
-            <span className="whitespace-pre-wrap break-words text-[15px] leading-snug">
+            <span className="whitespace-pre-wrap break-words text-widget leading-snug">
               <GroupMentionText text={c.body} />
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-sm pl-3.5 text-xs text-muted-foreground">
             <time dateTime={c.createdAt}>{formatFeedDate(c.createdAt, 'short')}</time>
-            <button
-              type="button"
-              className="cursor-pointer border-none bg-transparent p-0 font-bold text-muted-foreground hover:text-foreground"
-              onClick={() => startReply(threadId, c)}
-            >
-              Antworten
-            </button>
+            {!readOnly && (
+              <button
+                type="button"
+                className="cursor-pointer border-none bg-transparent p-0 font-bold text-muted-foreground hover:text-foreground"
+                onClick={() => startReply(threadId, c)}
+              >
+                Antworten
+              </button>
+            )}
+            {!mine && (
+              <button
+                type="button"
+                className="cursor-pointer border-none bg-transparent p-0 font-bold text-muted-foreground hover:text-foreground"
+                onClick={() => setReportId(c.id)}
+              >
+                Melden
+              </button>
+            )}
             {(mine || isAdmin) && (
               <button
                 type="button"
@@ -144,7 +161,7 @@ export function GroupCommentThread({
       )}
       {!comments.isLoading && !comments.isError && list.length === 0 && (
         <p className="m-0 text-sm text-muted-foreground">
-          Noch keine Kommentare. Schreib den ersten.
+          {readOnly ? 'Keine Kommentare.' : 'Noch keine Kommentare. Schreib den ersten.'}
         </p>
       )}
 
@@ -189,15 +206,26 @@ export function GroupCommentThread({
         </ul>
       )}
 
-      <CommentInput
-        mention={draft}
-        onSubmit={send}
-        pending={addComment.isPending}
-        userName={currentUserName}
-        placeholder="Kommentieren …"
-        label="Kommentar schreiben"
-        error={addComment.isError ? errMessage(addComment.error) : null}
-      />
+      {!readOnly && (
+        <CommentInput
+          mention={draft}
+          onSubmit={send}
+          pending={addComment.isPending}
+          userName={currentUserName}
+          placeholder="Kommentieren …"
+          label="Kommentar schreiben"
+          error={addComment.isError ? errMessage(addComment.error) : null}
+        />
+      )}
+      {reportId && (
+        <ReportDialog
+          open
+          onOpenChange={(o) => !o && setReportId(null)}
+          kind="group_comment"
+          targetId={reportId}
+          groupId={groupId}
+        />
+      )}
     </div>
   );
 }
@@ -264,7 +292,7 @@ function CommentInput({
             }}
             placeholder={placeholder}
             aria-label={label}
-            className="h-8 min-w-0 flex-1 border-none bg-transparent text-[15px] text-foreground outline-none"
+            className="h-8 min-w-0 flex-1 border-none bg-transparent text-widget text-foreground outline-none"
           />
           {onCancel && (
             <Button

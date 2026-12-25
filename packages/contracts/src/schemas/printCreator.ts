@@ -74,6 +74,13 @@ export const printFormatIdSchema = z.enum([
   'print-a6-quer',
   'print-briefbogen-a4',
   'print-zeitung-a4',
+  'print-a5-hoch',
+  'print-a5-quer',
+  'print-a4-quer',
+  'print-a2-hoch',
+  'print-a2-quer',
+  'print-a0-hoch',
+  'print-a0-quer',
 ]);
 export type PrintFormatId = z.infer<typeof printFormatIdSchema>;
 
@@ -287,6 +294,10 @@ const AT_PLAKAT_FORMATS = [
   'print-a1-quer',
   'print-a3-hoch',
   'print-a3-quer',
+  'print-a2-hoch',
+  'print-a2-quer',
+  'print-a0-hoch',
+  'print-a0-quer',
 ] as const satisfies readonly PrintFormatId[];
 
 /**
@@ -303,26 +314,53 @@ export const PRINT_VARIANTEN = {
   typo: {
     produkt: 'plakat',
     laender: ['de-DE', 'de-AT'],
-    formats: ['print-a3-hoch', 'print-a4-hoch', 'print-a1-hoch'],
+    formats: ['print-a3-hoch', 'print-a4-hoch', 'print-a1-hoch', 'print-a2-hoch', 'print-a0-hoch'],
     stile: { 'de-DE': ['klee'], 'de-AT': [] },
   },
   // Absent stil: the photo fills the page; `tanne`/`klee`: it touches one or two edges (CD p. 38–41).
   kandidat: {
     produkt: 'plakat',
     laender: ['de-DE'],
-    formats: ['print-a1-hoch', 'print-a3-hoch', 'print-grossflaeche', 'print-citylight'],
+    formats: [
+      'print-a1-hoch',
+      'print-a3-hoch',
+      'print-grossflaeche',
+      'print-citylight',
+      'print-a2-hoch',
+      'print-a0-hoch',
+    ],
     stile: { 'de-DE': ['tanne', 'klee'], 'de-AT': [] },
   },
   thema: {
     produkt: 'plakat',
     laender: ['de-DE'],
-    formats: ['print-a1-hoch', 'print-a3-hoch', 'print-grossflaeche', 'print-citylight'],
+    formats: [
+      'print-a1-hoch',
+      'print-a3-hoch',
+      'print-grossflaeche',
+      'print-citylight',
+      'print-a2-hoch',
+      'print-a0-hoch',
+    ],
     stile: { 'de-DE': ['tanne', 'klee'], 'de-AT': [] },
   },
   veranstaltung: {
     produkt: 'plakat',
     laender: ['de-DE'],
-    formats: ['print-a3-hoch', 'print-a3-quer', 'print-a1-hoch', 'print-a1-quer'],
+    formats: [
+      'print-a3-hoch',
+      'print-a3-quer',
+      'print-a1-hoch',
+      'print-a1-quer',
+      'print-a5-hoch',
+      'print-a5-quer',
+      'print-a4-hoch',
+      'print-a4-quer',
+      'print-a2-hoch',
+      'print-a2-quer',
+      'print-a0-hoch',
+      'print-a0-quer',
+    ],
     stile: { 'de-DE': ['portraits'], 'de-AT': [] },
   },
   // AT: the photo beside the green (p. 80), under a square box (p. 81/82, `hellgruen`), or the person (p. 83).

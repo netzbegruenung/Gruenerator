@@ -154,13 +154,6 @@ describe('NotebookStartpage — one composer', () => {
     expect(composer.onManualSubmit).toBeTypeOf('function');
   });
 
-  it.each(['chat', 'praezision'] as const)('does not search in %s', async (mode) => {
-    renderPage(mode, 'Mieten');
-    await new Promise((r) => setTimeout(r, 400));
-    expect(searches).toEqual([]);
-    expect(screen.queryByText('Mietendeckel jetzt')).not.toBeInTheDocument();
-  });
-
   it('reads keywords as a search: magnifier, and Enter searches at once', async () => {
     const { rerender } = renderPage('auto', '');
     composer.text = 'Hitzeschutz';

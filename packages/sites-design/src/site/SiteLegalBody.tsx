@@ -73,22 +73,27 @@ export function SiteLegalBody({
   snapshot,
   links,
   document,
+  usesUnsplash = false,
+  usesChatbot = false,
 }: {
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
   document: LegalDocumentKind;
+  /** The site shows Unsplash photos: the privacy policy names the connection. */
+  usesUnsplash?: boolean;
+  /** The Website has a Chatbot that answers: the privacy policy describes it. */
+  usesChatbot?: boolean;
 }) {
-  const template = legalTemplate(snapshot.locale, document);
+  const template = legalTemplate(snapshot.locale, document, {
+    unsplash: usesUnsplash,
+    chatbot: usesChatbot,
+  });
 
   return (
     <SiteShell snapshot={snapshot} links={links} visible={[]} backHome={links.home}>
       <div data-ground="paper" className="site:py-section">
         <div className={CONTAINER}>
           <div className="site:max-w-prose">
-            <span
-              aria-hidden="true"
-              className="site:mb-5 site:block site:h-1.5 site:w-16 site:bg-accent"
-            />
             <h1 className="site:text-h2 site:text-heading site:hyphens-manual">{template.title}</h1>
             {template.status === 'draft' && (
               <p

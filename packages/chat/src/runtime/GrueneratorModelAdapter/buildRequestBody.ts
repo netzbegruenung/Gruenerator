@@ -1,18 +1,26 @@
-import { EDITOR_EDIT_TOOL_KEYS, VISUAL_BLOCK_KINDS } from '@gruenerator/contracts';
+import {
+  confirmActionTypeSchema,
+  EDITOR_EDIT_TOOL_KEYS,
+  sharepicSizeSchema,
+  VISUAL_BLOCK_KINDS,
+} from '@gruenerator/contracts';
 
+import { rendersElicitation } from '../../lib/mcpElicitation';
 import { DEFAULT_NOTEBOOK_DEPTH } from '../../lib/notebookDepth';
 import { useChatConfigStore } from '../../stores/chatConfigStore';
+import { useComputerUseStore } from '../../stores/computerUseStore';
 import { useLastComputeStore } from '../../stores/lastComputeStore';
 import { getAvailableClientTools } from '../clientTools';
 
-import type { GrueneratorAdapterConfig } from './types';
 import type { parseAllMentions } from '../../lib/mentionParser';
 import type { ThreadMode } from '../../stores/chatStore';
+import type { GrueneratorAdapterConfig } from './types';
 import type {
   CurrentBoard,
   CurrentCanvas,
-  NotebookResolvedAnswerMode,
+  CurrentSite,
   NotebookSourceRef,
+  SharepicRegion,
 } from '@gruenerator/contracts';
 
 export type FormattedMessagePart =
@@ -24,9 +32,6 @@ export interface FormattedMessage {
   id: string;
   role: string;
   parts: FormattedMessagePart[];
-  /** Notebook answers only: the mode the answer ran in, so the server's auto
-   *  guard can carry it into a follow-up question. */
-  answerMode?: NotebookResolvedAnswerMode;
 }
 
 export interface ExtractedAttachment {
@@ -78,13 +83,24 @@ export interface BuildRequestBodyParams {
   injectedCurrentBoard: CurrentBoard | undefined;
   /** Live sharepic state (studio sidebar), read from the canvas bridge each request. */
   injectedCurrentCanvas: CurrentCanvas | undefined;
+  /** The Website open in the Sites editor (KI-Seitenleiste), by id. */
+  injectedCurrentSite?: CurrentSite;
+  /** The site creator's thread (/sites/erstellen). */
+  injectedSiteCreate?: boolean;
   injectedAttachmentContext: string | undefined;
   seededInitialAssistantMessage: string | undefined;
+  /** A „Temporärer Chat": set on the first send of a temporary draft and on
+   *  every turn of a temporary thread. The server reads it only when it mints
+   *  the thread (no `threadId` yet, or a reaped thread re-created); otherwise
+   *  the row is the truth. */
+  temporary?: boolean;
   /** Variant marked "active for chat editing" on a sharepic card, if any. */
   currentSharepic: {
     variantId: string;
     canvasId: string | null;
     canvasType: string;
+    /** „Bereich markieren“ for this turn only. */
+    region?: SharepicRegion | null;
   } | null;
   /** Social post marked "active for chat editing" (combined post card), if any. */
   currentSocialPost: { postId: string } | null;
@@ -107,14 +123,13 @@ const lastUserText = (formattedMessages: FormattedMessage[]): string =>
  */
 const toContentMessages = (
   formattedMessages: FormattedMessage[]
-): Array<{ role: string; content: string; answerMode?: NotebookResolvedAnswerMode }> =>
+): Array<{ role: string; content: string }> =>
   formattedMessages.map((m) => ({
     role: m.role,
     content: m.parts
       .filter((p): p is { type: 'text'; text: string } => p.type === 'text')
       .map((p) => p.text)
       .join(''),
-    ...(m.answerMode ? { answerMode: m.answerMode } : {}),
   }));
 
 const EDITOR_EDIT_TOOL_KEY_SET: ReadonlySet<string> = new Set(EDITOR_EDIT_TOOL_KEYS);
@@ -204,8 +219,11 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     injectedCurrentDocument,
     injectedCurrentBoard,
     injectedCurrentCanvas,
+    injectedCurrentSite,
+    injectedSiteCreate,
     injectedAttachmentContext,
     seededInitialAssistantMessage,
+    temporary,
     currentSharepic,
     currentSocialPost,
   } = params;
@@ -246,10 +264,13 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
         ? { filters: notebookFilters }
         : {}),
       mode: config.notebookMode || DEFAULT_NOTEBOOK_DEPTH,
-      // Omitted when unset: the server reads a missing field as `chat`, the
-      // behaviour every request had before answer modes existed.
-      ...(config.notebookAnswerMode ? { answerMode: config.notebookAnswerMode } : {}),
       threadId: config.threadId,
+      // DE-Modellkosten-Regel (Plan 2026-12-15-de-modellkosten.md): das
+      // Notebook-Endpoint liest `model`/`modelSelectionSource` — ohne Quelle
+      // gäbe es serverseitig keine Ultra-Freigabe (Mobile-Notebook-Zweig,
+      // Review #6639 Runde 4).
+      model: config.modelId,
+      modelSelectionSource: config.modelSelectionSource,
     };
   }
 
@@ -260,6 +281,7 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       ? { ...config.enabledTools, ...safeCustomEnabledTools }
       : config.enabledTools,
     modelId: config.modelId,
+    modelSelectionSource: config.modelSelectionSource,
     attachments: extractedAttachments.length > 0 ? extractedAttachments : undefined,
     notebookIds: notebookIds.length > 0 ? notebookIds : undefined,
     forcedTools: forcedTools.length > 0 ? forcedTools : undefined,
@@ -279,6 +301,8 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
     currentDocument: injectedCurrentDocument,
     currentBoard: injectedCurrentBoard,
     currentCanvas: injectedCurrentCanvas,
+    currentSite: injectedCurrentSite,
+    siteCreate: injectedSiteCreate || undefined,
     currentSharepic: currentSharepic ?? undefined,
     currentSocialPost: currentSocialPost ?? undefined,
     attachmentContext: injectedAttachmentContext,
@@ -300,12 +324,24 @@ export function buildRequestBody(params: BuildRequestBodyParams): Record<string,
       const available = getAvailableClientTools();
       return available.length > 0 ? available : undefined;
     })(),
+    computerUse: useComputerUseStore.getState().requestFor(config.threadId),
     platform: useChatConfigStore.getState().platform,
     // Every client of this adapter (web, editor sidebars, mobile) draws all of
     // them; see VisualBlock.tsx and the app's visual-blocks renderers.
     visualBlocks: [...VISUAL_BLOCK_KINDS],
+    // The card types this bundle's stream parser accepts — exactly the enum it
+    // was built with. A type missing here would be dropped at the parser, so
+    // the server must not promise a card for it (see `confirmActions`).
+    confirmActions: [...confirmActionTypeSchema.options],
+    // Web and app draw every card of an answer (`custom.confirmActions`), so
+    // the server may propose several actions in one turn.
+    confirmActionList: true,
+    mcpElicitation: rendersElicitation(),
+    // The sizes this bundle's creator spec parser accepts (the enum it was built with).
+    sharepicSizes: [...sharepicSizeSchema.options],
     defaultNotebookId: config.selectedNotebookId || undefined,
     initialAssistantMessage: seededInitialAssistantMessage,
+    temporary: temporary || undefined,
     // Typed mention first: the store's value is ambient (set on popover select,
     // may still carry an earlier turn's choice) — what the user wrote in THIS
     // message is the explicit order. The backend prefers the durable

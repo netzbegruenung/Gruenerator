@@ -8,13 +8,14 @@ import {
 } from '@dnd-kit/core';
 import { restrictToWindowEdges } from '@dnd-kit/modifiers';
 import {
+  announce,
   cornerInsetStyle,
   useCornerClearance,
   type CornerClearance,
   type ScreenCorner,
 } from '@gruenerator/ui';
-import { Megaphone } from 'lucide-react';
-import { useCallback, useId, useRef, useState, type JSX, type RefObject } from 'react';
+import { LifeBuoy } from 'lucide-react';
+import { useCallback, useEffect, useId, useRef, useState, type JSX, type RefObject } from 'react';
 
 import { cn } from '@/utils/cn';
 
@@ -42,6 +43,29 @@ function loadCorner(fallback: LauncherCorner): LauncherCorner {
   }
 }
 
+const CORNER_EVENT = 'feedback-launcher-corner';
+
+/** Beschriftungen der vier Ecken, für die Auswahl im Feedback-Dialog. */
+export const LAUNCHER_CORNER_LABELS: Readonly<Record<LauncherCorner, string>> = cornerLabels;
+
+/** Die gespeicherte Ecke des Support-Buttons. */
+export function storedLauncherCorner(fallback: LauncherCorner): LauncherCorner {
+  return loadCorner(fallback);
+}
+
+/**
+ * Verschiebt den Support-Button ohne Ziehen (WCAG 2.5.7): speichert die Ecke
+ * und meldet sie dem montierten Button.
+ */
+export function setLauncherCorner(next: LauncherCorner): void {
+  try {
+    localStorage.setItem(STORAGE_KEY, next);
+  } catch {
+    /* private mode */
+  }
+  window.dispatchEvent(new CustomEvent<LauncherCorner>(CORNER_EVENT, { detail: next }));
+}
+
 function cornerAfterArrow(corner: LauncherCorner, key: string): LauncherCorner | null {
   const [vertical, horizontal] = corner.split('-') as ['top' | 'bottom', 'left' | 'right'];
   switch (key) {
@@ -64,6 +88,8 @@ interface DraggableFeedbackLauncherProps {
   onOpen: () => void;
   defaultCorner?: LauncherCorner;
   variant?: LauncherVariant;
+  /** Unread replies from the support. */
+  unread?: number;
 }
 
 interface LauncherButtonProps {
@@ -71,6 +97,7 @@ interface LauncherButtonProps {
   corner: LauncherCorner;
   clearance: CornerClearance;
   variant: LauncherVariant;
+  unread: number;
   instructionsId: string;
   onArrowKey: (key: string) => void;
   suppressClickRef: RefObject<boolean>;
@@ -81,10 +108,13 @@ function LauncherButton({
   corner,
   clearance,
   variant,
+  unread,
   instructionsId,
   onArrowKey,
   suppressClickRef,
 }: LauncherButtonProps): JSX.Element {
+  const unreadLabel =
+    unread > 0 ? `, ${unread === 1 ? 'eine neue Antwort' : `${unread} neue Antworten`}` : '';
   const { setNodeRef, listeners, transform, isDragging } = useDraggable({
     id: 'feedback-launcher',
   });
@@ -112,11 +142,8 @@ function LauncherButton({
           onArrowKey(e.key);
         }
       }}
-      aria-label={variant === 'icon' ? 'Support öffnen' : undefined}
-      // Sprechblase und Wort „Feedback" allein lasen sich wie ein zweites
-      // Chatfenster; Megafon und Titel sagen schon vor dem Klick, wohin der
-      // Text geht.
-      title="Feedback an die Entwicklung senden"
+      aria-label={variant === 'icon' || unread > 0 ? `Support öffnen${unreadLabel}` : undefined}
+      title="Support öffnen – ein Mensch aus dem Team antwortet"
       aria-describedby={instructionsId}
       style={{
         ...cornerInsetStyle(corner, clearance),
@@ -138,7 +165,15 @@ function LauncherButton({
         variant === 'icon' ? 'size-12' : 'px-5 py-3 text-sm font-semibold'
       )}
     >
-      {variant === 'icon' ? <Megaphone className="size-5" aria-hidden="true" /> : 'Support'}
+      {variant === 'icon' ? <LifeBuoy className="size-5" aria-hidden="true" /> : 'Support'}
+      {unread > 0 && (
+        <span
+          aria-hidden="true"
+          className="absolute -top-1 -right-1 flex min-w-5 items-center justify-center rounded-full bg-error px-1 text-[11px] leading-5 font-semibold text-white ring-2 ring-background"
+        >
+          {unread > 9 ? '9+' : unread}
+        </span>
+      )}
     </button>
   );
 }
@@ -147,18 +182,27 @@ export default function DraggableFeedbackLauncher({
   onOpen,
   defaultCorner = 'bottom-right',
   variant = 'text',
+  unread = 0,
 }: DraggableFeedbackLauncherProps): JSX.Element | null {
   const [corner, setCorner] = useState<LauncherCorner>(() => loadCorner(defaultCorner));
-  const [announcement, setAnnouncement] = useState('');
   const suppressClickRef = useRef(false);
   const instructionsId = useId();
 
   const sensors = useSensors(useSensor(PointerSensor, { activationConstraint: { distance: 8 } }));
   const clearance = useCornerClearance(corner);
 
+  useEffect(() => {
+    const onCorner = (event: Event) => {
+      const next = (event as CustomEvent<unknown>).detail;
+      if (typeof next === 'string' && isCorner(next)) setCorner(next);
+    };
+    window.addEventListener(CORNER_EVENT, onCorner);
+    return () => window.removeEventListener(CORNER_EVENT, onCorner);
+  }, []);
+
   const moveToCorner = useCallback((next: LauncherCorner) => {
     setCorner(next);
-    setAnnouncement(`Support-Button verschoben nach ${cornerLabels[next]}.`);
+    announce(`Support-Button verschoben nach ${cornerLabels[next]}.`);
     try {
       localStorage.setItem(STORAGE_KEY, next);
     } catch {
@@ -170,7 +214,7 @@ export default function DraggableFeedbackLauncher({
     setCorner((current) => {
       const next = cornerAfterArrow(current, key);
       if (!next || next === current) return current;
-      setAnnouncement(`Support-Button verschoben nach ${cornerLabels[next]}.`);
+      announce(`Support-Button verschoben nach ${cornerLabels[next]}.`);
       try {
         localStorage.setItem(STORAGE_KEY, next);
       } catch {
@@ -213,6 +257,7 @@ export default function DraggableFeedbackLauncher({
         corner={corner}
         clearance={clearance}
         variant={variant}
+        unread={unread}
         instructionsId={instructionsId}
         onArrowKey={handleArrowKey}
         suppressClickRef={suppressClickRef}
@@ -220,9 +265,6 @@ export default function DraggableFeedbackLauncher({
       <span id={instructionsId} className="sr-only">
         Mit den Pfeiltasten verschiebst du den Button in eine andere Bildschirmecke, aktuell{' '}
         {cornerLabels[corner]}.
-      </span>
-      <span aria-live="polite" className="sr-only">
-        {announcement}
       </span>
     </DndContext>
   );

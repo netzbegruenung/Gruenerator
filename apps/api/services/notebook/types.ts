@@ -241,4 +241,16 @@ export interface GetSearchContextParams {
     collectionId: string
   ) => Promise<{ name: string; user_id: string | null } | null>;
   getDocumentIdsFn?: (collectionId: string) => Promise<string[]>;
+  /**
+   * Eigene Notebooks, deren Quellen EINE Suche unter `collectionId` gemeinsam durchsucht (der
+   * Chatbot einer Website, bis zu drei). Jedes geht durch dieselbe Zugriffsprüfung; Stufen werden
+   * zusammengeführt, Hoch vor Niedrig. Fehlt ⇒ nur `collectionId`.
+   */
+  scopeCollectionIds?: string[] | undefined;
+  /**
+   * Systemsammlungen, die die Suche unter `collectionId` (ein eigenes Notebook) zusätzlich
+   * durchsucht — die vom Inhaber*in freigegebenen System-Notebooks eines Chatbots. Der Aufrufer
+   * prüft Freigabe und Zielgruppe; hier wird genau diese Liste gesucht und sonst nichts.
+   */
+  scopeSystemCollectionIds?: string[] | undefined;
 }

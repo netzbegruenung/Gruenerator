@@ -3,6 +3,7 @@ import { decodeSiteDraft } from '@gruenerator/contracts/site-ydoc';
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { blocksOf } from '../../draft/testDoc';
 import { useEditorStore, type EditorSelection } from '../../stores/editorStore';
 import { renderWithDraft } from '../../test/renderWithDraft';
 
@@ -31,23 +32,36 @@ function Harness() {
   ) : null;
 }
 
-function renderToolbar(selection: EditorSelection) {
+function renderToolbar(selection: EditorSelection, blocks: SiteBlock[] = BLOCKS) {
   useEditorStore.setState({ selection, elementPanel: null });
-  return renderWithDraft(<Harness />, { blocks: BLOCKS });
+  return renderWithDraft(<Harness />, { blocks });
 }
 
-const order = (draft: SiteDraft) => draft.blocks.map((block) => block.id);
+const order = (draft: SiteDraft) => blocksOf(draft).map((block) => block.id);
 const cardTitles = (draft: SiteDraft) => {
-  const block = draft.blocks.find((b) => b.id === 'th');
+  const block = blocksOf(draft).find((b) => b.id === 'th');
   return block?.type === 'themes' ? block.items.map((item) => item.title) : [];
 };
 const select = (blockId: string, itemId: string | null = null) => ({ blockId, itemId, path: null });
 
 beforeEach(() => {
-  useEditorStore.setState({ selection: null, elementPanel: null, dialog: null });
+  useEditorStore.setState({
+    selection: null,
+    elementPanel: null,
+    sidebarTab: null,
+    insertTarget: null,
+  });
 });
 
 describe('CanvasToolbar', () => {
+  it('leaves inserting to the canvas „+“, closing to a click beside the block, the name to the label', () => {
+    renderToolbar(select('co'));
+    const toolbar = screen.getByRole('toolbar', { name: 'Werkzeuge: Kontakt' });
+    expect(screen.queryByRole('button', { name: 'Baustein darunter einfügen' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Auswahl aufheben' })).toBeNull();
+    expect(toolbar).not.toHaveTextContent('Kontakt');
+  });
+
   it('offers image, details and the block tools for a plain block', () => {
     renderToolbar(select('co'));
     expect(screen.getByRole('toolbar', { name: 'Werkzeuge: Kontakt' })).toBeInTheDocument();
@@ -56,12 +70,12 @@ describe('CanvasToolbar', () => {
     expect(screen.getByRole('button', { name: 'Kontakt ausblenden' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Kontakt löschen' })).toBeInTheDocument();
     // One contact block per page.
-    expect(screen.getByRole('button', { name: 'Kontakt doppeln' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Kontakt duplizieren' })).toBeDisabled();
   });
 
   it('offers no block tools on the profile', () => {
     renderToolbar({ blockId: 'hero', itemId: null, path: 'site_title' });
-    for (const name of [/ausblenden/, /löschen/, /doppeln/, /nach oben/, /nach unten/]) {
+    for (const name of [/ausblenden/, /löschen/, /duplizieren/, /nach oben/, /nach unten/]) {
       expect(screen.queryByRole('button', { name })).toBeNull();
     }
   });
@@ -75,9 +89,9 @@ describe('CanvasToolbar', () => {
 
   it('duplicates a theme block right after it and selects the copy', async () => {
     const { user, ydoc } = renderToolbar(select('th'));
-    await user.click(screen.getByRole('button', { name: 'Themen doppeln' }));
+    await user.click(screen.getByRole('button', { name: 'Themen duplizieren' }));
     const draft = decodeSiteDraft(ydoc);
-    const copy = draft.blocks[3];
+    const copy = blocksOf(draft)[3];
     expect(copy?.type).toBe('themes');
     expect(useEditorStore.getState().selection?.blockId).toBe(copy?.id);
   });
@@ -85,9 +99,9 @@ describe('CanvasToolbar', () => {
   it('hides and shows a block and keeps it selected', async () => {
     const { user, ydoc } = renderToolbar(select('about'));
     await user.click(screen.getByRole('button', { name: 'Über mich ausblenden' }));
-    expect(decodeSiteDraft(ydoc).blocks[1]).toMatchObject({ hidden: true });
+    expect(blocksOf(decodeSiteDraft(ydoc))[1]).toMatchObject({ hidden: true });
     await user.click(screen.getByRole('button', { name: 'Über mich einblenden' }));
-    expect(decodeSiteDraft(ydoc).blocks[1]).not.toHaveProperty('hidden');
+    expect(blocksOf(decodeSiteDraft(ydoc))[1]).not.toHaveProperty('hidden');
     expect(useEditorStore.getState().selection?.blockId).toBe('about');
   });
 
@@ -113,18 +127,42 @@ describe('CanvasToolbar', () => {
     await user.click(screen.getByRole('button', { name: 'Thema hinzufügen' }));
     const draft = decodeSiteDraft(ydoc);
     expect(cardTitles(draft)).toHaveLength(3);
-    const themes = draft.blocks.find((b) => b.id === 'th');
+    const themes = blocksOf(draft).find((b) => b.id === 'th');
     expect(useEditorStore.getState().selection?.itemId).toBe(
       themes?.type === 'themes' ? themes.items[2]?.id : 'missing'
     );
   });
 
+  it('offers card tools on the new list blocks, up and down for a vertical list', async () => {
+    const faqBlock: SiteBlock = {
+      id: 'fq',
+      type: 'faq',
+      title: 'Fragen',
+      items: ['Wann?', 'Wo?'].map((title, i) => ({ id: `f${i}`, title, content: EMPTY })),
+    };
+    const { user, ydoc } = renderToolbar(select('fq', 'f0'), [BLOCKS[0]!, faqBlock]);
+    expect(screen.getByRole('toolbar', { name: 'Werkzeuge: Frage 1' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Frage nach oben' })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: 'Frage nach unten' }));
+    const faq = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'fq');
+    expect(faq?.type === 'faq' && faq.items.map((item) => item.title)).toEqual(['Wo?', 'Wann?']);
+    expect(screen.getByRole('button', { name: 'Frage hinzufügen' })).toBeEnabled();
+  });
+
   it('opens and closes the details panel', async () => {
     const { user } = renderToolbar(select('hero'));
-    const details = screen.getByRole('button', { name: 'Profil bearbeiten' });
+    const details = screen.getByRole('button', { name: 'Kopfbereich bearbeiten' });
     await user.click(details);
     expect(useEditorStore.getState().elementPanel).toBe('details');
     await user.click(details);
     expect(useEditorStore.getState().elementPanel).toBeNull();
+  });
+
+  it('switches the look of the head from the toolbar', async () => {
+    const { user, ydoc } = renderToolbar(select('hero'));
+    await user.click(screen.getByRole('button', { name: 'Aussehen' }));
+    await user.click(await screen.findByRole('menuitemradio', { name: 'Vollbild' }));
+    const head = blocksOf(decodeSiteDraft(ydoc)).find((b) => b.id === 'hero');
+    expect(head).toMatchObject({ layout: 'vollbild' });
   });
 });

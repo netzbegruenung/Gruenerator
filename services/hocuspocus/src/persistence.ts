@@ -10,6 +10,7 @@ import { countCanvasPages } from './canvasPageCount.js';
 import {
   boardPreview,
   detectPreviewKind,
+  videoPosterShareToken,
   presentationPreviewHtml,
   sheetPreviewHtml,
   type BoardPreview,
@@ -414,7 +415,12 @@ export class PostgresPersistence {
   async updateContentPreview(documentId: string, ydoc: Y.Doc): Promise<void> {
     try {
       const kind = detectPreviewKind(ydoc);
-      if (kind === 'site' || kind === 'video') return;
+      // PDF-Editor docs hold no prose; their `content` stays untouched.
+      if (kind === 'site' || kind === 'pdf') return;
+      if (kind === 'video') {
+        await this.storeVideoPreview(documentId, ydoc);
+        return;
+      }
 
       if (kind !== 'blocknote') {
         await this.storeTypedPreview(documentId, ydoc, kind);
@@ -448,12 +454,17 @@ export class PostgresPersistence {
 
         const autoTitle = extractAutoTitle(preview);
         if (autoTitle) {
+          // Same subtype scope as the preview write above: the Y.Doc shape alone
+          // does not prove this row is a doc, and a board created from the
+          // Redaktionsplan template carries the default title "Neuer Redaktionsplan".
           const result = await this.db(
             `UPDATE collaborative_documents
              SET title = $2
-             WHERE id = $1 AND title = ANY($3::text[])
+             WHERE id = $1
+               AND title = ANY($3::text[])
+               AND document_subtype = ANY($4::text[])
              RETURNING id`,
-            [documentId, autoTitle, [...DEFAULT_TITLES]]
+            [documentId, autoTitle, [...DEFAULT_TITLES], DOC_SUBTYPES_PARAM]
           );
           if (result.length > 0) {
             log.info(`[AutoTitle] Renamed document ${documentId} to "${autoTitle}"`);
@@ -489,6 +500,25 @@ export class PostgresPersistence {
       [documentId, preview, kind]
     );
     log.debug(`[Preview] Updated ${kind} preview for ${documentId} (${preview.length} chars)`);
+    return preview;
+  }
+
+  /**
+   * Video projects keep `{ posterShareToken }` JSON in `content`: the share
+   * token of the clip the project opens on, whose poster the Studio shows as
+   * the project's tile (`listMediathek`). Nothing else reads that column for
+   * subtype `video`.
+   */
+  private async storeVideoPreview(documentId: string, ydoc: Y.Doc): Promise<string> {
+    const preview = JSON.stringify({ posterShareToken: videoPosterShareToken(ydoc) });
+    await this.db(
+      `UPDATE collaborative_documents
+       SET content = $2
+       WHERE id = $1
+         AND document_subtype = 'video'
+         AND content IS DISTINCT FROM $2`,
+      [documentId, preview]
+    );
     return preview;
   }
 
@@ -535,7 +565,8 @@ export class PostgresPersistence {
       Y.applyUpdate(ydoc, state);
 
       const kind = detectPreviewKind(ydoc);
-      if (kind === 'site' || kind === 'video') return null;
+      if (kind === 'site' || kind === 'pdf') return null;
+      if (kind === 'video') return await this.storeVideoPreview(documentId, ydoc);
       if (kind !== 'blocknote') {
         return await this.storeTypedPreview(documentId, ydoc, kind);
       }

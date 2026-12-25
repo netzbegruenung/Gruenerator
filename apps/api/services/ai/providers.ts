@@ -8,23 +8,32 @@
  * - Provider availability checking
  */
 
-import { env } from '../../config/env.js';
+import { PROVIDER_NAMES } from '@gruenerator/core/models';
+
+import { createLogger } from '../../utils/logger.js';
 import { withUsageTracking } from '../usage/usageModelMiddleware.js';
 
 import { withFallbackChain } from './fallbackModel.js';
 import { withGemmaChannelFilter } from './gemmaChannelFilter.js';
-import { GEMMA_31B_ON_MELIOUS_ECO } from './gemmaHosts.js';
+import {
+  GEMMA_31B_ON_CORTECS,
+  GEMMA_31B_ON_MELIOUS,
+  GEMMA_31B_ON_MELIOUS_ECO,
+} from './gemmaHosts.js';
 import { intermediateLane } from './intermediateLanes.js';
 import { RETIRED_LITELLM_DEFAULT, retireLiteLLM } from './litellmRetired.js';
-import { isModelSlow } from './modelHealth.js';
+import { demoteSlow } from './modelHealth.js';
+import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from './models.js';
 import { pickHealthyTarget } from './modelSiblings.js';
 import {
   getGreenPTProvider,
   getMistralChatModel,
   getCortecsProvider,
+  getHetznerProvider,
   getMeliousProvider,
   isProviderConfigured,
 } from './providerInstances.js';
+import { SPEED_ROUTE } from './tierRoutes.js';
 import { withWireSafeToolCallIds } from './toolCallIds.js';
 
 import type { IntermediateLaneId, LaneTarget } from './intermediateLanes.js';
@@ -44,7 +53,9 @@ import type { LanguageModel } from 'ai';
  * services/ai/modelDiscovery.ts) will; the rest are listed in the PR that
  * introduced this member.
  */
-export const PROVIDER_NAMES = ['mistral', 'litellm', 'melious', 'greenpt', 'cortecs'] as const;
+const log = createLogger('aiProviders');
+
+export { PROVIDER_NAMES };
 
 /**
  * Abgeleitet von `PROVIDER_NAMES`, damit sich die Anbietermenge nie zweimal
@@ -58,18 +69,20 @@ export type ProviderName = (typeof PROVIDER_NAMES)[number];
 
 // Default models per provider
 const PROVIDER_DEFAULTS = {
-  mistral: 'mistral-large-4',
+  // Die Route Speed (Mistral 5 Nano); bis 19.12.2026 Mistral Large 4.
+  mistral: SPEED_ROUTE.model,
   // Stillgelegt: jede litellm-Anfrage geht an Cortecs, siehe ./litellmRetired.ts.
   // Der Eintrag bleibt, weil `getDefaultModel` ein `ProviderName` bedienen muss,
   // den gespeicherte Agenten-Konfigurationen weiterhin nennen dürfen (F0).
   litellm: RETIRED_LITELLM_DEFAULT.model,
-  melious: env.MELIOUS_DEFAULT_MODEL ?? 'gemma-4-31b:balanced',
-  greenpt: env.GREENPT_DEFAULT_MODEL ?? 'mistral-medium-3.5-128b',
+  melious: GEMMA_31B_ON_MELIOUS.model,
+  greenpt: GREENPT_MISTRAL_MEDIUM.model,
   // Das DICHTE Gemma 4 31B, nicht die MoE-Variante `gemma-4-26b-a4b-it`: die
   // ist über Cortecs seit dem 21.08.2026 unbedienbar. Benannt statt geerbt —
   // Cortecs vermittelt einen ganzen Katalog, ein unbenannter Default hier wäre
   // eine Wette darauf, welches Modell er gerade vorne führt.
-  cortecs: 'gemma-4-31b-it',
+  cortecs: GEMMA_31B_ON_CORTECS.model,
+  hetzner: HETZNER_BIENENELFE.model,
 } as const;
 
 /**
@@ -150,8 +163,7 @@ export function resolveIntermediateChain(lane: IntermediateLaneId): LaneTarget[]
   const configured = declared.filter((t) => isProviderConfigured(t.provider));
   const candidates = configured.length > 0 ? configured : declared.slice(0, 1);
 
-  const slow = (t: LaneTarget): boolean => isModelSlow(t.provider, t.model);
-  return [...candidates.filter((t) => !slow(t)), ...candidates.filter(slow)];
+  return demoteSlow(candidates);
 }
 
 export function getIntermediateModel(lane: IntermediateLaneId): LanguageModel {
@@ -212,23 +224,95 @@ export function getModel(
   // mehr anrufen, und `withUsageTracking` schriebe den Verbrauch auf ihn.
   const live = retireLiteLLM(provider, modelId);
 
+  // Das TATSÄCHLICHE Zielmodell vollständig auflösen — auch wenn der Aufrufer
+  // nur den Provider nennt (`getModel('mistral')`): der Provider-Default ist
+  // `mistral-5-nano`, und die Tauschprüfung unten muss ihn sehen, nicht eine leere ID.
+  const requestedModel = live.model || modelId || getDefaultModel(live.provider);
+
   // Ein zäh vermerktes Paar wird übersprungen statt abgewartet — siehe
   // services/ai/modelSiblings.ts. Ohne Vermerk ändert sich hier nichts.
-  const healthy = pickHealthyTarget(
-    live.provider,
-    live.model || getDefaultModel(live.provider),
-    options.acceptTarget
-  );
-  const lane = healthy ?? { provider: live.provider, model: live.model ?? undefined };
+  const healthy = pickHealthyTarget(live.provider, requestedModel, options.acceptTarget);
+  const picked = healthy ?? { provider: live.provider, model: requestedModel };
+  const lane = options.substituteMissingKey ? substituteMissingKey(picked) : picked;
 
   // Werkzeug-Aufruf-IDs werden erst hier leitungsfähig gemacht — siehe
   // ./toolCallIds.ts. Beide `getModel`-Türen tun das; wer eine dritte baut,
   // muss es mitbauen, sonst kippt der erste wiederabgespielte Aufruf die
   // Anfrage mit einem 400 des Mistral-Validators.
+  // Die Chat-Tür baut ganze Ketten im Voraus. Ein Ziel ohne Schlüssel scheitert
+  // dort erst beim Aufruf, wie es das Mistral-SDK ohnehin tut: die Kette nimmt
+  // das als Ablehnung und geht zur nächsten Stufe, statt beim Bau zu werfen.
+  if (
+    options.substituteMissingKey &&
+    lane.provider !== 'mistral' &&
+    !isProviderConfigured(lane.provider)
+  ) {
+    return missingKeyModel(lane);
+  }
   return withUsageTracking(
     withWireSafeToolCallIds(instantiateModel(lane.provider, lane.model)),
     lane.provider
   );
+}
+
+/** Ein Modell, das bei jedem Aufruf meldet, dass der Schlüssel seines Anbieters fehlt. */
+function missingKeyModel(target: { provider: string; model: string }): LanguageModel {
+  const fail = (): Promise<never> =>
+    Promise.reject(
+      new Error(
+        `${target.provider.toUpperCase()}_API_KEY not set — cannot call ${target.provider}/${target.model}`
+      )
+    );
+  return {
+    specificationVersion: 'v3',
+    provider: target.provider,
+    modelId: target.model,
+    supportedUrls: {},
+    doGenerate: fail,
+    doStream: fail,
+  };
+}
+
+/** Gemma 4 31B bei Melious, in jedem Flavor. */
+const MELIOUS_GEMMA_NAME = /^gemma-4-31b(?::balanced|:speed|:eco)?$/;
+
+/**
+ * Das Ziel, das ohne fehlenden API-Schlüssel erreichbar ist (`substituteMissingKey`).
+ *
+ * Gemma bleibt Gemma, nur beim anderen Host — seit Melious der Gemma-Primär
+ * ist (28.10.2026), spiegeln sich die beiden Zweige. Cortecs ist zusätzlich
+ * vorausbezahlt: ein leeres Guthaben antwortet mit 401 wie ein fehlender
+ * Schlüssel, nur eben erst auf der Leitung. Der Schlüsseltest fängt den einen
+ * Fall früh ab, die Ausweichkette den anderen.
+ */
+function substituteMissingKey(target: { provider: string; model: string }): {
+  provider: string;
+  model: string;
+} {
+  if (target.provider === 'melious' && !isProviderConfigured('melious')) {
+    // Jeder Melious-Flavor der Gemma (`:balanced`, `:speed`, `:eco`) ist
+    // dasselbe Modell wie Cortecs' `gemma-4-31b-it`. Nur der Name entscheidet:
+    // Panda (DeepSeek) und GLM laufen ebenfalls über Melious und sind kein Gemma.
+    if (MELIOUS_GEMMA_NAME.test(target.model) && isProviderConfigured('cortecs')) {
+      log.warn(
+        `MELIOUS_API_KEY not set — answering on Cortecs Gemma 4 instead (requested "${target.model}")`
+      );
+      return { provider: GEMMA_31B_ON_CORTECS.provider, model: GEMMA_31B_ON_CORTECS.model };
+    }
+    // Kein Ausweich für alles andere (Panda/DeepSeek, GLM, Gemma ohne Cortecs):
+    // bis 12/2026 ging die Anfrage hier an Mistral, aber mit dem Melious-
+    // Modellnamen, den Mistral nicht kennt (#6724). Der Standard des Anbieters
+    // wäre Nano, also ein ganz anderes Modell als verlangt. Das Ziel bleibt stehen; `getModel` lässt es beim Aufruf mit dem fehlenden
+    // Schlüssel scheitern.
+    return target;
+  }
+  if (target.provider === 'cortecs' && !isProviderConfigured('cortecs')) {
+    log.warn(
+      `CORTECS_API_KEY not set — answering on Melious Gemma 4 instead (requested "${target.model}")`
+    );
+    return { provider: GEMMA_31B_ON_MELIOUS.provider, model: GEMMA_31B_ON_MELIOUS.model };
+  }
+  return target;
 }
 
 function instantiateModel(provider: ProviderName | string, modelId?: string): LanguageModel {
@@ -264,6 +348,9 @@ function instantiateModel(provider: ProviderName | string, modelId?: string): La
       const cortecs = getCortecsProvider();
       return withGemmaChannelFilter(cortecs.chat(modelId || PROVIDER_DEFAULTS.cortecs));
     }
+    case 'hetzner': {
+      return getHetznerProvider().chat(modelId || PROVIDER_DEFAULTS.hetzner);
+    }
     default:
       throw new Error(`Unknown provider: ${provider}`);
   }
@@ -284,30 +371,10 @@ export function getDefaultModel(provider: ProviderName | string): string {
       return PROVIDER_DEFAULTS.greenpt;
     case 'cortecs':
       return PROVIDER_DEFAULTS.cortecs;
+    case 'hetzner':
+      return PROVIDER_DEFAULTS.hetzner;
     default:
       return PROVIDER_DEFAULTS.mistral;
-  }
-}
-
-/**
- * Get human-readable provider name
- */
-export function getProviderDisplayName(provider: ProviderName | string): string {
-  switch (provider) {
-    case 'mistral':
-      return 'Mistral AI';
-    case 'litellm':
-      // Der Name wird noch gelesen (F0), bedient aber Cortecs — siehe
-      // ./litellmRetired.ts. Die Anzeige sagt, was tatsächlich antwortet.
-      return 'Cortecs (ehem. LiteLLM)';
-    case 'melious':
-      return 'Melious';
-    case 'greenpt':
-      return 'GreenPT';
-    case 'cortecs':
-      return 'Cortecs';
-    default:
-      return 'Unknown Provider';
   }
 }
 
@@ -323,5 +390,6 @@ export function normalizeProviderName(provider: string): ProviderName {
   if (lower === 'melious') return 'melious';
   if (lower === 'greenpt') return 'greenpt';
   if (lower === 'cortecs') return 'cortecs';
+  if (lower === 'hetzner') return 'hetzner';
   return 'mistral';
 }

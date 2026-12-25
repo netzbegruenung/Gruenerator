@@ -1,16 +1,14 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { BriefingView } from '../../components/briefing/BriefingView';
-import { ScreenScaffold } from '../../components/navigation/ScreenScaffold';
+import { SubpageScreen } from '../../components/navigation/SubpageScreen';
 import { useMonitorLocale } from '../../hooks/monitor/monitorLocale';
 import { useBriefingNews } from '../../hooks/monitor/useBriefingNews';
 import { useMonitorSnapshot } from '../../hooks/monitor/useMonitor';
 import { useContentColumn } from '../../hooks/useLayout';
 import { useTabBarClearance } from '../../hooks/useTabBarClearance';
 import { spacing, useDashboardColors } from '../../theme';
-import { goBackOr } from '../../utils/navigation';
 
 /**
  * Das Briefing: Feed, Watcher und Themen & Trends auf einem Screen. Nach dem Web
@@ -41,11 +39,7 @@ export default function BriefingScreen() {
   }, [snapshot, news]);
 
   return (
-    <ScreenScaffold
-      title="Briefing"
-      backdrop={<View style={[StyleSheet.absoluteFill, { backgroundColor: dash.page }]} />}
-      onBack={() => goBackOr('/start')}
-    >
+    <SubpageScreen title="Briefing" pageColor={dash.page}>
       <BriefingView
         locale={locale}
         snapshot={snapshot.data ?? null}
@@ -57,6 +51,6 @@ export default function BriefingScreen() {
         onRefresh={() => void handleRefresh()}
         contentStyle={[column, { paddingBottom: bottomClearance }]}
       />
-    </ScreenScaffold>
+    </SubpageScreen>
   );
 }

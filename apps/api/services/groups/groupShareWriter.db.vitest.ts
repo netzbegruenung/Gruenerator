@@ -35,8 +35,13 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
 }));
 
 const { assertCanShareToGroup } = await import('./groupMembership.js');
-const { addGroupShare, GroupShareForbiddenError, removeGroupShare } =
-  await import('./groupShareWriter.js');
+const {
+  addGroupShare,
+  GroupShareForbiddenError,
+  removeGroupShare,
+  restoreGroupShares,
+  takeGroupShares,
+} = await import('./groupShareWriter.js');
 
 const owner = randomUUID();
 const outsider = randomUUID();
@@ -208,5 +213,92 @@ describe.skipIf(!url)('groupShareWriter gegen Postgres', () => {
     expect(await removeGroupShare(target, deps())).toBe(true);
     expect(await removeGroupShare(target, deps())).toBe(false);
     expect(await sharesOf(agent)).toHaveLength(0);
+  });
+
+  describe('take and restore (undo of a disconnected Wolke link)', () => {
+    async function sharedLink() {
+      const contentId = randomUUID();
+      await addGroupShare(
+        {
+          userId: owner,
+          groupId: group,
+          contentType: 'nextcloud_share_link',
+          contentId,
+          permissions: { read: true, write: false },
+          note: 'Pressefotos',
+        },
+        deps()
+      );
+      const shareId = (
+        await pool.query('SELECT id FROM group_content_shares WHERE content_id = $1', [contentId])
+      ).rows[0].id as string;
+      await pool.query('UPDATE group_content_shares SET pinned_at = now() WHERE id = $1', [
+        shareId,
+      ]);
+      const [first, reply] = [randomUUID(), randomUUID()];
+      await pool.query(
+        `INSERT INTO group_share_comments (id, share_id, group_id, user_id, body, parent_id)
+         VALUES ($1, $3, $4, $5, 'Danke', NULL), ($2, $3, $4, $5, 'Gern', $1)`,
+        [first, reply, shareId, group, owner]
+      );
+      await pool.query(
+        `INSERT INTO entity_reactions (user_id, emoji, group_share_id, group_comment_id)
+         VALUES ($1, '🌻', $2, NULL), ($1, '👍', NULL, $3)`,
+        [owner, shareId, first]
+      );
+      return { contentId, shareId };
+    }
+
+    const state = async (shareId: string) => ({
+      share: (
+        await pool.query('SELECT to_jsonb(s) AS row FROM group_content_shares s WHERE id = $1', [
+          shareId,
+        ])
+      ).rows,
+      comments: (
+        await pool.query(
+          'SELECT to_jsonb(c) AS row FROM group_share_comments c WHERE share_id = $1 ORDER BY body',
+          [shareId]
+        )
+      ).rows,
+      reactions: (
+        await pool.query(
+          `SELECT to_jsonb(r) AS row FROM entity_reactions r
+            WHERE group_share_id = $1 OR group_comment_id IN
+              (SELECT id FROM group_share_comments WHERE share_id = $1) ORDER BY emoji`,
+          [shareId]
+        )
+      ).rows,
+    });
+
+    const target = (contentId: string) => ({
+      contentType: 'nextcloud_share_link' as const,
+      contentId,
+      sharedByUserId: owner,
+    });
+
+    it('takes the share at once and puts it back with note, pin, thread and reactions', async () => {
+      const { contentId, shareId } = await sharedLink();
+      const before = await state(shareId);
+      expect([before.comments.length, before.reactions.length]).toEqual([2, 2]);
+
+      const snapshot = await takeGroupShares(target(contentId), deps());
+      expect(await state(shareId)).toEqual({ share: [], comments: [], reactions: [] });
+
+      notifyShared.mockClear();
+      // Redis trägt JSON, nicht die Objekte des Treibers.
+      const stored = JSON.parse(JSON.stringify(snapshot)) as typeof snapshot;
+      expect(await restoreGroupShares(owner, stored, deps())).toBe(1);
+      expect(await state(shareId)).toEqual(before);
+      expect(notifyShared).not.toHaveBeenCalled();
+    });
+
+    it('leaves out a project the person has left in the meantime', async () => {
+      const { contentId, shareId } = await sharedLink();
+      const snapshot = await takeGroupShares(target(contentId), deps());
+      const refused = { ...deps(), assertCanShare: vi.fn().mockRejectedValue(new Error('raus')) };
+      expect(await restoreGroupShares(owner, snapshot, refused)).toBe(0);
+      expect((await state(shareId)).share).toEqual([]);
+    });
   });
 });

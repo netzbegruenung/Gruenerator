@@ -27,6 +27,7 @@ import { generateContentHash } from '../../../utils/validation/hash.js';
 import { getIntermediateModel } from '../agents/providers.js';
 
 import { isTabularAttachment } from './attachmentProcessingService.js';
+import { attachmentWindowIds } from './pdfTableCsv.js';
 
 const log = createLogger('AttachmentPersistenceService');
 
@@ -81,11 +82,13 @@ export interface ThreadAttachment {
    *  ein späterer Turn die Datei selbst wieder anfassen (Tabellen-Reload,
    *  `fill_pdf_form`, ein Foto für `bild_ansehen`/`edit_image`) — geschrieben
    *  wird die Spalte für tabellarische Anhänge, für Fotos bis 8 MB und für PDFs,
-   *  die `isFillablePdf` als Formular erkannt hat (attachmentProcessingService).
-   *  Ein PDF ohne Bytes ist damit ein PDF, von dem beim Upload feststand, dass
-   *  es kein ausfüllbares Formular ist; ein Foto ohne Bytes war zu groß oder
-   *  stammt von vor dem 20.11.2026. */
+   *  alle PDFs bis 8 MB (attachmentProcessingService). Ob ein PDF ein Formular
+   *  ist, steht NICHT hier, sondern in `pdfFillable`; ein Foto ohne Bytes war zu
+   *  groß oder stammt von vor dem 20.11.2026. */
   hasFileData: boolean;
+  /** PDFs: `isFillablePdf` hat beim Upload ein AcroForm gefunden. Das Urteil für
+   *  die Formularwerkzeuge — `hasFileData` sagt dazu nichts. */
+  pdfFillable: boolean;
   createdAt: Date;
 }
 
@@ -106,6 +109,8 @@ interface SaveAttachmentParams {
   /** Base64 raw bytes (tabular files only) — persisted so the in-browser pandas
    *  interpreter can be rehydrated after a thread reload. */
   fileData?: string;
+  /** PDFs only: the upload verdict that the file is a fillable form. */
+  pdfFillable?: boolean;
   /** Qdrant id when this file was ALREADY vectorized in this turn
    *  (`enrichContext`). Written straight into the row so nobody has to mint a
    *  second id for the same bytes afterwards. */
@@ -130,6 +135,7 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
     pageCount,
     imageData,
     fileData,
+    pdfFillable,
     documentId,
   } = params;
 
@@ -143,8 +149,8 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
   // injected AGAIN in full, and which paid for its own LLM summary.
   const result = await postgres.query(
     `INSERT INTO chat_thread_attachments
-     (thread_id, message_id, user_id, name, mime_type, size_bytes, is_image, extracted_text, page_count, file_data, document_id, content_hash)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)
+     (thread_id, message_id, user_id, name, mime_type, size_bytes, is_image, extracted_text, page_count, file_data, pdf_fillable, document_id, content_hash)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
      ON CONFLICT (thread_id, content_hash) WHERE thread_id IS NOT NULL AND content_hash IS NOT NULL
      DO NOTHING
      RETURNING id`,
@@ -159,6 +165,7 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
       extractedText,
       pageCount ?? null,
       fileData ?? null,
+      pdfFillable ?? false,
       documentId ?? null,
       contentHash,
     ]
@@ -207,7 +214,9 @@ export async function saveThreadAttachment(params: SaveAttachmentParams): Promis
 /**
  * Get all thread attachments for a thread.
  *
- * Picks the `limit` MOST RECENT rows (`ORDER BY created_at DESC`) but returns
+ * Picks the `limit` MOST RECENT uploads (`ORDER BY created_at DESC`) — plus the
+ * table CSVs derived from the PDFs among them, which do not count against the
+ * limit (#6599) — but returns
  * them oldest-first — the `reverse()` below is load-bearing, and the two steps
  * mean different things: DESC decides WHICH attachments survive the limit,
  * ascending order decides how they read in a prompt.
@@ -221,14 +230,29 @@ export async function getThreadAttachments(
 ): Promise<ThreadAttachment[]> {
   const postgres = getPostgresInstance();
 
+  // Zuerst nur die Namen: welche Zeilen ins Fenster kommen, entscheidet
+  // `attachmentWindowIds` — die Tabellen-CSVs eines PDFs zählen nicht mit (#6599).
+  const index = await postgres.query(
+    `SELECT id, name FROM chat_thread_attachments
+     WHERE thread_id = $1
+     ORDER BY created_at DESC`,
+    [threadId]
+  );
+  const ids = [
+    ...attachmentWindowIds(
+      index.map((row) => ({ id: row.id as string, name: row.name as string })),
+      limit
+    ),
+  ];
+  if (ids.length === 0) return [];
+
   const result = await postgres.query(
     `SELECT id, name, mime_type, is_image, extracted_text, document_id, summary, created_at,
-            file_data IS NOT NULL AS has_file_data
+            file_data IS NOT NULL AS has_file_data, pdf_fillable
      FROM chat_thread_attachments
-     WHERE thread_id = $1
-     ORDER BY created_at DESC
-     LIMIT $2`,
-    [threadId, limit]
+     WHERE thread_id = $1 AND id = ANY($2::uuid[])
+     ORDER BY created_at DESC`,
+    [threadId, ids]
   );
 
   const attachments = result.map((row) => ({
@@ -240,6 +264,7 @@ export async function getThreadAttachments(
     documentId: row.document_id as string | null,
     summary: row.summary as string | null,
     hasFileData: row.has_file_data === true,
+    pdfFillable: row.pdf_fillable === true,
     createdAt: row.created_at as Date,
   }));
 
@@ -361,24 +386,6 @@ export async function generateImageSummary(
 }
 
 /**
- * Get the full extracted text for an attachment (for re-processing).
- */
-export async function getAttachmentText(attachmentId: string): Promise<string | null> {
-  const postgres = getPostgresInstance();
-
-  const result = await postgres.query(
-    `SELECT extracted_text FROM chat_thread_attachments WHERE id = $1`,
-    [attachmentId]
-  );
-
-  if (result.length === 0) {
-    return null;
-  }
-
-  return (result[0] as { extracted_text: string | null }).extracted_text;
-}
-
-/**
  * Chunk + embed a large prose attachment into the Qdrant `documents` collection
  * under a freshly-minted document id, then store that id on the attachment row.
  * Follow-up turns add this id to `documentChatIds` so `executeMultiDocFanout`
@@ -420,8 +427,9 @@ export async function embedThreadAttachmentForRag(params: {
  * thread access.
  *
  * `file_data` is NOT tabular-only any more — fillable PDFs are stored in the
- * same column for fill_pdf_form. Without the mimeType filter below they would
- * be staged into the Pyodide FS and fed to pandas.
+ * same column for fill_pdf_form, and photos too. The SQL keeps their (large)
+ * base64 out of the read; the mimeType filter below is the second line, because
+ * without it a PDF would be staged into the Pyodide FS and fed to pandas.
  */
 export async function getThreadTabularFiles(
   threadId: string
@@ -432,6 +440,7 @@ export async function getThreadTabularFiles(
     `SELECT name, mime_type, file_data
      FROM chat_thread_attachments
      WHERE thread_id = $1 AND file_data IS NOT NULL
+       AND mime_type <> 'application/pdf' AND is_image IS NOT TRUE
      ORDER BY created_at ASC`,
     [threadId]
   );
@@ -446,7 +455,8 @@ export async function getThreadTabularFiles(
 }
 
 /**
- * Raw bytes of a thread's fillable PDF attachments, for the PDF form tools on
+ * Raw bytes of a thread's fillable PDF attachments (`pdf_fillable`; plain PDFs
+ * keep their bytes too but are not returned), for the PDF form tools on
  * follow-up turns (the current turn still has them in `processedMeta`).
  * Ownership is enforced by user_id. Newest first: a re-uploaded form under the
  * same name should resolve to the latest version.
@@ -461,7 +471,7 @@ export async function getThreadPdfFiles(
     `SELECT name, file_data
      FROM chat_thread_attachments
      WHERE thread_id = $1 AND user_id = $2 AND file_data IS NOT NULL
-       AND mime_type = 'application/pdf'
+       AND mime_type = 'application/pdf' AND pdf_fillable = true
      ORDER BY created_at DESC`,
     [threadId, userId]
   );
@@ -524,10 +534,33 @@ export async function readThreadAttachmentVectorHandles(
 }
 
 /**
+ * Who still needs the chunks of an embedded attachment. A copied chat
+ * (`threadForkService`) shares them with the original, so the chat that is
+ * being trashed or deleted may only touch them when no other one uses them.
+ * Its own row is left out by id: a purge inside a transaction asks before the
+ * DELETE is committed. A row without a thread counts as live.
+ */
+async function otherChunkUse(
+  documentId: string,
+  ownThreadId: string
+): Promise<'live' | 'trashed' | 'none'> {
+  const [row] = await getPostgresInstance().query<{ live: boolean | null }>(
+    `SELECT bool_or(t.deleted_at IS NULL) AS live
+       FROM chat_thread_attachments a
+       LEFT JOIN chat_threads t ON t.id = a.thread_id
+      WHERE a.document_id = $1::uuid AND a.thread_id::text IS DISTINCT FROM $2`,
+    [documentId, ownThreadId]
+  );
+  if (row?.live == null) return 'none';
+  return row.live ? 'live' : 'trashed';
+}
+
+/**
  * Stamp (`deletedAt` ISO) or clear (null) `deleted_at` on a thread's
  * attachment vectors, so a trashed thread's chunks drop out of unscoped
  * searches while the embeddings stay for a restore. Filtered by document_id
- * AND user_id like the delete. Best-effort: a failure is reported, and the
+ * AND user_id like the delete. Not stamped while another live chat uses the
+ * same chunks. Best-effort: a failure is reported, and the
  * chunks stay findable (trash) or hidden from unscoped search (restore).
  */
 export async function setAttachmentVectorsDeletedAt(
@@ -539,6 +572,7 @@ export async function setAttachmentVectorsDeletedAt(
   const service = getQdrantDocumentService();
   for (const { documentId, userId } of handles) {
     try {
+      if (deletedAt !== null && (await otherChunkUse(documentId, threadId)) === 'live') continue;
       await service.setDocumentVectorsDeletedAt(documentId, userId, deletedAt);
     } catch (err) {
       reportBackgroundError(err, { job: 'attachment-vector-trash', threadId, documentId });
@@ -549,9 +583,10 @@ export async function setAttachmentVectorsDeletedAt(
 /**
  * Delete the vector sets read by {@link readThreadAttachmentVectorHandles}.
  *
- * Safe by construction: each delete is filtered by BOTH the attachment's
- * document_id (a random per-attachment UUID) AND its uploader's user_id, so it
- * can never touch another document's or another user's vectors. Best-effort —
+ * Each delete is filtered by BOTH the attachment's document_id AND its
+ * uploader's user_id, so it never touches another file's or another user's
+ * vectors. Chunks a copied chat still uses stay; if only trashed chats use
+ * them, they get the stamp those chats' restore clears again. Best-effort —
  * the thread row is already gone, so a Qdrant hiccup is reported, never thrown.
  */
 export async function deleteAttachmentVectors(
@@ -562,6 +597,12 @@ export async function deleteAttachmentVectors(
   const service = getQdrantDocumentService();
   for (const { documentId, userId } of handles) {
     try {
+      const use = await otherChunkUse(documentId, threadId);
+      if (use === 'live') continue;
+      if (use === 'trashed') {
+        await service.setDocumentVectorsDeletedAt(documentId, userId, new Date().toISOString());
+        continue;
+      }
       await service.deleteDocumentVectors(documentId, userId);
     } catch (err) {
       reportBackgroundError(err, { job: 'attachment-vector-cleanup', threadId, documentId });
@@ -570,16 +611,4 @@ export async function deleteAttachmentVectors(
   log.info(
     `[AttachmentPersistence] Cleaned up ${handles.length} embedded-attachment vector set(s) for thread ${threadId}`
   );
-}
-
-/**
- * Delete all attachments for a thread (used when thread is deleted).
- * Note: This is handled by CASCADE in the database, but provided for explicit cleanup.
- */
-export async function deleteThreadAttachments(threadId: string): Promise<void> {
-  const postgres = getPostgresInstance();
-
-  await postgres.query(`DELETE FROM chat_thread_attachments WHERE thread_id = $1`, [threadId]);
-
-  log.info(`[AttachmentPersistence] Deleted all attachments for thread ${threadId}`);
 }

@@ -3,6 +3,8 @@ import { View, StyleSheet, useColorScheme, Platform } from 'react-native';
 import { useTheme } from '../../hooks/useTheme';
 import { colors, spacing, borderRadius, chatType } from '../../theme';
 
+import { GlassSurface } from './GlassSurface';
+
 import type { Theme } from '../../theme/colors';
 import type { StyleProp, ViewStyle, TextStyle } from 'react-native';
 
@@ -100,6 +102,9 @@ interface ComposerShellProps {
   theme?: Theme;
   /** `card` only. Height of the box at rest; defaults to `COMPOSER_CARD_MIN_HEIGHT`. */
   minHeight?: number;
+  /** `bar` only. `floating`: the bar lies over scrolling content on a white page —
+   *  Liquid Glass on iOS, a raised white field on Android. */
+  surface?: 'plate' | 'floating';
   /**
    * Style for the wrapper around the box. The shell deliberately adds no outer
    * padding or background of its own: a composer embedded in a padded column
@@ -125,6 +130,7 @@ export function ComposerShell({
   variant = 'card',
   theme: themeProp,
   minHeight = COMPOSER_CARD_MIN_HEIGHT,
+  surface = 'plate',
   style,
   aboveBox,
   input,
@@ -139,7 +145,8 @@ export function ComposerShell({
   // The composer is the plate, not another shade of the page: white on light,
   // the card tone on dark. Both surfaces it sits on (chat vanilla, notebook
   // magenta) are tinted, so `theme.surface` washed into them.
-  const fill = useColorScheme() === 'dark' ? theme.card : colors.white;
+  const dark = useColorScheme() === 'dark';
+  const fill = dark ? theme.card : colors.white;
 
   return (
     <View style={style}>
@@ -147,13 +154,23 @@ export function ComposerShell({
       {isBar ? (
         // No border and no shadow: the bar sits on the sunrise gradient, and the
         // surface fill alone carries enough contrast to read as a distinct surface.
-        <View style={[styles.bar, { backgroundColor: fill }]}>
-          {leading}
-          {toolbarExtra}
-          {input}
-          {beforeAction}
-          {action}
-        </View>
+        surface === 'floating' ? (
+          <GlassSurface style={styles.bar}>
+            {leading}
+            {toolbarExtra}
+            {input}
+            {beforeAction}
+            {action}
+          </GlassSurface>
+        ) : (
+          <View style={[styles.bar, { backgroundColor: fill }]}>
+            {leading}
+            {toolbarExtra}
+            {input}
+            {beforeAction}
+            {action}
+          </View>
+        )
       ) : (
         <View style={[styles.card, { backgroundColor: fill, minHeight }]}>
           {input}
@@ -242,7 +259,6 @@ const inputStyles = StyleSheet.create({
     flex: 1,
     ...chatType.chatBody,
     minHeight: 40,
-    maxHeight: LINE_HEIGHT * CARD_MAX_LINES,
     paddingVertical: 0,
     textAlignVertical: 'top',
   },
@@ -252,16 +268,25 @@ const inputStyles = StyleSheet.create({
   bar: {
     flex: 1,
     ...chatType.chatBody,
-    maxHeight: LINE_HEIGHT * BAR_MAX_LINES + BAR_INPUT_PADDING_V * 2,
     paddingTop: BAR_INPUT_PADDING_V - IOS_TEXT_BOX_DROP,
     paddingBottom: BAR_INPUT_PADDING_V + IOS_TEXT_BOX_DROP,
     paddingLeft: spacing.xxsmall,
   },
 });
 
-/** Typography + growth bounds for the input, so both controllers size it alike. */
-export function composerInputStyle(variant: ComposerVariant): TextStyle {
-  return variant === 'bar' ? inputStyles.bar : inputStyles.card;
+/**
+ * Typography + growth bounds for the input, so both controllers size it alike.
+ *
+ * The cap counts lines at the system text size (`fontScale`, from
+ * `useWindowDimensions`): iOS scales the line height with the text, and a cap in
+ * unscaled points held two lines at 200 % — the placeholder's second line was not
+ * drawn at all, because UILabel drops a line that does not fit whole (#6271).
+ */
+export function composerInputStyle(variant: ComposerVariant, fontScale: number): TextStyle {
+  const line = LINE_HEIGHT * fontScale;
+  return variant === 'bar'
+    ? { ...inputStyles.bar, maxHeight: line * BAR_MAX_LINES + BAR_INPUT_PADDING_V * 2 }
+    : { ...inputStyles.card, maxHeight: line * CARD_MAX_LINES };
 }
 
 const styles = StyleSheet.create({

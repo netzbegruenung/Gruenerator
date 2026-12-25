@@ -44,15 +44,25 @@ export interface ChatSearchOptions {
    * not make archived threads reachable through recall.
    */
   includeArchived?: boolean;
+  /**
+   * Find messages that contain every word of the query in any order (message or
+   * thread title), exact phrases first (#6907). Off for past-chat recall, which
+   * passes whole sentences and has its own semantic half.
+   */
+  matchAllWords?: boolean;
 }
 
+/** Each word costs two ILIKE scans per message. */
+const MAX_SEARCH_WORDS = 8;
+
 /**
- * Extract a snippet around the first match of a query in text.
+ * Extract a snippet around the first match in text: the first of `terms` that
+ * occurs, so the caller lists the whole phrase before its words.
  */
-function extractSnippet(text: string, query: string): string {
+function extractSnippet(text: string, terms: string[]): string {
   const lowerText = text.toLowerCase();
-  const lowerQuery = query.toLowerCase();
-  const idx = lowerText.indexOf(lowerQuery);
+  const found = terms.find((term) => lowerText.includes(term.toLowerCase())) ?? '';
+  const idx = found ? lowerText.indexOf(found.toLowerCase()) : -1;
 
   if (idx === -1) {
     return (
@@ -62,7 +72,7 @@ function extractSnippet(text: string, query: string): string {
   }
 
   const start = Math.max(0, idx - SNIPPET_CONTEXT_CHARS);
-  const end = Math.min(text.length, idx + lowerQuery.length + SNIPPET_CONTEXT_CHARS);
+  const end = Math.min(text.length, idx + found.length + SNIPPET_CONTEXT_CHARS);
   let snippet = text.slice(start, end);
 
   if (start > 0) snippet = '...' + snippet;
@@ -75,7 +85,8 @@ function extractSnippet(text: string, query: string): string {
  * Search chat history for a user.
  *
  * Searches both thread titles and message content using ILIKE.
- * Results are ordered by match recency and limited.
+ * Results are ordered by match recency (exact phrases first with
+ * `matchAllWords`) and limited.
  */
 export async function searchChatHistory(
   userId: string,
@@ -92,6 +103,7 @@ export async function searchChatHistory(
     threadIds,
     ownedOnly = false,
     includeArchived = false,
+    matchAllWords = false,
   } = options;
   const db = getPostgresInstance();
 
@@ -102,10 +114,22 @@ export async function searchChatHistory(
   // a content/title predicate, or threads whose only messages have NULL content
   // and no title would be silently excluded despite matching the tag.
   let textClause = '';
-  if (query.trim().length > 0) {
-    textClause = `AND (m.content ILIKE $${paramIdx} OR t.title ILIKE $${paramIdx})`;
-    params.push(likeContainsPattern(query));
-    paramIdx++;
+  let phraseMatch = 'false';
+  const phrase = query.trim();
+  const words = matchAllWords ? [...new Set(phrase.split(/\s+/))].slice(0, MAX_SEARCH_WORDS) : [];
+  if (phrase.length > 0) {
+    const contains = (text: string): string => {
+      params.push(likeContainsPattern(text));
+      const param = `$${paramIdx++}`;
+      return `(m.content ILIKE ${param} OR t.title ILIKE ${param})`;
+    };
+    if (words.length > 1) {
+      textClause = `AND ${words.map(contains).join(' AND ')}`;
+      // COALESCE, because a NULL title makes the OR NULL, and NULL sorts first.
+      phraseMatch = `COALESCE(${contains(phrase)}, false)`;
+    } else {
+      textClause = `AND ${contains(phrase)}`;
+    }
   }
 
   let threadTypeClause = '';
@@ -152,11 +176,14 @@ export async function searchChatHistory(
     paramIdx++;
   }
 
-  params.push(limit * 3); // Fetch extra for dedup (multiple messages per thread)
+  params.push(limit);
   const limitParam = `$${paramIdx}`;
 
+  // One row per thread and the ranking in SQL: a long thread whose title matches
+  // would otherwise fill the LIMIT with its own messages.
   const sql = `
-    SELECT
+    SELECT * FROM (
+    SELECT DISTINCT ON (t.id)
       t.id AS thread_id,
       t.title AS thread_title,
       t.agent_id,
@@ -165,10 +192,11 @@ export async function searchChatHistory(
       COALESCE(t.status, 'regular') AS thread_status,
       m.content AS message_content,
       m.role AS message_role,
-      m.created_at AS matched_at
+      m.created_at AS matched_at,
+      ${phraseMatch} AS phrase_match
     FROM chat_messages m
     INNER JOIN chat_threads t ON t.id = m.thread_id
-    WHERE t.deleted_at IS NULL AND (
+    WHERE t.deleted_at IS NULL AND t.is_temporary = false AND (
       ${ownsThreadSql('t', '$1')}
       OR t.permissions ? $1::text
       ${threadIds && threadIds.length > 0 ? `OR ${teamChatMemberSql('t', '$1')}` : ''}
@@ -183,7 +211,9 @@ export async function searchChatHistory(
     ${dateToClause}
     ${tagsClause}
     ${spaceScopeClause}
-    ORDER BY m.created_at DESC
+    ORDER BY t.id, phrase_match DESC, m.created_at DESC
+    ) hits
+    ORDER BY phrase_match DESC, matched_at DESC
     LIMIT ${limitParam}
   `;
 
@@ -202,13 +232,9 @@ export async function searchChatHistory(
     }
     const rows = (await db.query(sql, params)) as ChatSearchRow[];
 
-    const seen = new Set<string>();
     const results: ChatSearchResult[] = [];
 
     for (const row of rows) {
-      if (seen.has(row.thread_id)) continue;
-      seen.add(row.thread_id);
-
       results.push({
         threadId: row.thread_id,
         threadTitle: row.thread_title,
@@ -217,7 +243,7 @@ export async function searchChatHistory(
         // Persisted content carries durable mention tokens — show the label form.
         snippet: extractSnippet(
           sanitizeMentionTokens(row.message_content || row.thread_title || '', 'label'),
-          query
+          [phrase, ...words]
         ),
         messageRole: row.message_role as 'user' | 'assistant',
         matchedAt: toIsoString(row.matched_at),
@@ -226,8 +252,6 @@ export async function searchChatHistory(
         // constraint, so anything other than 'archived' reads as 'regular'.
         threadStatus: row.thread_status === 'archived' ? 'archived' : 'regular',
       });
-
-      if (results.length >= limit) break;
     }
 
     log.info(`[ChatSearch] Found ${results.length} threads for "${query}" (user: ${userId})`);

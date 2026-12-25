@@ -29,6 +29,8 @@ export const trashKindSchema = z.enum([
   'podcast',
   'studio_asset',
   'video_ai_project',
+  'site_post',
+  'meeting',
 ]);
 export type TrashKind = z.infer<typeof trashKindSchema>;
 

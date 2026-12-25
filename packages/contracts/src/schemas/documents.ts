@@ -213,6 +213,10 @@ export const documentContentSchema = z.object({
   source_type: z.string(),
   ocr_text: z.string(),
   created_at: z.union([z.string(), z.date()]),
+  /** A kept PDF original exists, so „Im PDF-Editor öffnen" can copy it (`POST /api/pdf-documents/from-document`). */
+  has_pdf_original: z.boolean(),
+  /** Any kept original, served by `GET /api/documents/:id/original` („Original herunterladen"). */
+  has_original: z.boolean(),
 });
 
 export const documentContentResponseSchema = z.object({
@@ -235,13 +239,14 @@ export type DocumentContentResponse = z.infer<typeof documentContentResponseSche
  * The formats the extraction pipeline can actually read. Single source of truth
  * for the file dialog's `accept` list, the client-side drop check and the
  * server-side guard on POST /documents/upload-only — those three drifted apart
- * before: the UI advertised DOC/ODT/RTF, which `extractTextFromFile` has never
+ * before: the UI advertised DOC/RTF, which `extractTextFromFile` has never
  * supported, and the resulting failure was invisible.
  *
  * `kind` mirrors the branch taken in
  * apps/api/services/document-services/DocumentProcessingService/textExtraction.ts:
  *   - 'ocr'  → handed to Mistral OCR
- *   - 'text' → decoded as utf-8
+ *   - 'text'  → decoded as utf-8
+ *   - 'table' → read cell by cell and written as Markdown tables
  *
  * Adding an entry here is a promise the pipeline has to keep; extend
  * textExtraction.ts in the same change.
@@ -260,9 +265,28 @@ export const DOCUMENT_UPLOAD_FORMATS = [
     mimeTypes: ['application/vnd.openxmlformats-officedocument.presentationml.presentation'],
     kind: 'ocr',
   },
+  {
+    extension: '.odt',
+    label: 'ODT',
+    mimeTypes: ['application/vnd.oasis.opendocument.text'],
+    kind: 'ocr',
+  },
   { extension: '.txt', label: 'TXT', mimeTypes: ['text/plain'], kind: 'text' },
   { extension: '.md', label: 'MD', mimeTypes: ['text/markdown', 'text/x-markdown'], kind: 'text' },
-  { extension: '.csv', label: 'CSV', mimeTypes: ['text/csv'], kind: 'text' },
+  { extension: '.csv', label: 'CSV', mimeTypes: ['text/csv'], kind: 'table' },
+  {
+    extension: '.xlsx',
+    label: 'XLSX',
+    mimeTypes: ['application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'],
+    kind: 'table',
+  },
+  { extension: '.xls', label: 'XLS', mimeTypes: ['application/vnd.ms-excel'], kind: 'table' },
+  {
+    extension: '.ods',
+    label: 'ODS',
+    mimeTypes: ['application/vnd.oasis.opendocument.spreadsheet'],
+    kind: 'table',
+  },
   { extension: '.png', label: 'PNG', mimeTypes: ['image/png'], kind: 'ocr' },
   { extension: '.jpg', label: 'JPG', mimeTypes: ['image/jpeg', 'image/jpg'], kind: 'ocr' },
   { extension: '.jpeg', label: 'JPEG', mimeTypes: ['image/jpeg', 'image/jpg'], kind: 'ocr' },

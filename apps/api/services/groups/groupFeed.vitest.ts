@@ -17,6 +17,8 @@ interface Fake {
   groupType?: 'standard' | 'personal';
   createdBy?: string;
   isSystem?: boolean;
+  austauschEnabled?: boolean;
+  sharePolicy?: 'members' | 'admins';
   instanceAdmin?: boolean;
   share?: { id: string; shared_by_user_id: string | null } | null;
   comment?: { user_id: string | null } | null;
@@ -35,6 +37,8 @@ function fakeDeps(f: Fake = {}) {
         group_type: f.groupType ?? 'standard',
         created_by: f.createdBy ?? 'creator',
         is_system: f.isSystem ?? false,
+        austausch_enabled: f.austauschEnabled ?? true,
+        share_policy: f.sharePolicy ?? 'members',
       };
     }
     if (sql.includes('FROM group_content_shares')) {
@@ -177,6 +181,39 @@ describe('system group', () => {
   });
 });
 
+describe('Austausch off', () => {
+  it('blocks new comments and share notes, but not pins by admins', async () => {
+    const member = fakeDeps({ role: 'member', austauschEnabled: false });
+    const comment = await createShareComment(
+      { ...ids, body: 'Hallo', authorName: 'Kim' },
+      member.deps
+    );
+    expect(comment).toEqual({
+      status: 403,
+      message: 'Der Austausch ist in diesem Projekt ausgeschaltet.',
+    });
+    expect(member.notify).not.toHaveBeenCalled();
+
+    const admin = fakeDeps({ role: 'admin', austauschEnabled: false });
+    const note = await updateGroupShare({ ...ids, pinned: null, note: 'Neu' }, admin.deps);
+    expect(note.status).toBe(403);
+    expect(admin.exec).not.toHaveBeenCalled();
+    const pin = await updateGroupShare({ ...ids, pinned: true, note: null }, admin.deps);
+    expect(pin.status).toBe(200);
+    // Removing a note writes nothing new, so it stays allowed.
+    const cleared = await updateGroupShare({ ...ids, pinned: null, note: '' }, admin.deps);
+    expect(cleared.status).toBe(200);
+  });
+});
+
+describe('share policy admins', () => {
+  it('keeps @alle available to members in a normal project', async () => {
+    const member = fakeDeps({ role: 'member', sharePolicy: 'admins' });
+    await createShareComment({ ...ids, body: '@alle', authorName: 'Kim' }, member.deps);
+    expect(member.notify).toHaveBeenCalledWith(expect.objectContaining({ mayMentionAll: true }));
+  });
+});
+
 describe('comments', () => {
   it('lists comments oldest first with a fallback author name', async () => {
     const { deps } = fakeDeps();
@@ -268,11 +305,10 @@ describe('comments', () => {
     expect(notify).not.toHaveBeenCalled();
   });
 
-  it('refuses comments in personal projects', async () => {
-    const { deps, notify } = fakeDeps({ groupType: 'personal' });
+  it('lets members comment in a project stored as personal (type does not matter)', async () => {
+    const { deps } = fakeDeps({ groupType: 'personal' });
     const out = await createShareComment({ ...ids, body: 'x', authorName: 'M' }, deps);
-    expect(out.status).toBe(400);
-    expect(notify).not.toHaveBeenCalled();
+    expect(out.status).toBe(201);
   });
 
   it('lets only the author or an admin delete', async () => {

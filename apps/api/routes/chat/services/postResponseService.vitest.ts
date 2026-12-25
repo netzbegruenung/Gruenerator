@@ -18,10 +18,13 @@ const saveThreadAttachment = vi.fn();
 const embedThreadAttachmentForRag = vi.fn();
 const threadNeedsTitle = vi.fn();
 const generateThreadTitle = vi.fn();
+const isThreadTemporary = vi.fn();
+const upsertThreadRecallPoint = vi.fn(async () => undefined);
 
 vi.mock('./threadPersistenceService.js', () => ({
   createMessage,
   finalizeAssistantMessage,
+  isThreadTemporary,
   touchThread,
   setThreadToolContext,
 }));
@@ -30,11 +33,8 @@ vi.mock('../../../services/chat/threadTitleService.js', () => ({
   threadNeedsTitle,
   generateThreadTitle,
 }));
-vi.mock('../../../services/chat/threadTagService.js', () => ({
-  generateThreadTags: vi.fn(async () => undefined),
-}));
 vi.mock('../../../services/chat/threadRecallEmbeddingService.js', () => ({
-  upsertThreadRecallPoint: vi.fn(async () => undefined),
+  upsertThreadRecallPoint,
 }));
 
 const notifyTeamChatTurn = vi.fn(async () => undefined);
@@ -76,6 +76,8 @@ beforeEach(() => {
   embedThreadAttachmentForRag.mockReset().mockResolvedValue('doc-new');
   threadNeedsTitle.mockReset().mockResolvedValue(false);
   generateThreadTitle.mockReset().mockResolvedValue('Titel');
+  isThreadTemporary.mockReset().mockResolvedValue(false);
+  upsertThreadRecallPoint.mockClear();
 });
 
 /**
@@ -244,6 +246,7 @@ describe('persistResumedResponse names a thread that is still unnamed', () => {
 
     expect(generateThreadTitle).toHaveBeenCalledWith('thread-1', 'Frage?', 'Die Antwort.', {
       imageGenerated: false,
+      waitForAi: true,
     });
   });
 
@@ -251,6 +254,28 @@ describe('persistResumedResponse names a thread that is still unnamed', () => {
     await persistResumedResponse({ ...base, pendingMessageId: 'pending-1', userText: 'Frage?' });
 
     expect(generateThreadTitle).not.toHaveBeenCalled();
+  });
+
+  it('gives a temporary chat no title, no tags and no recall point', async () => {
+    threadNeedsTitle.mockResolvedValue(true);
+    isThreadTemporary.mockResolvedValue(true);
+
+    await persistResumedResponse({ ...base, pendingMessageId: 'pending-1', userText: 'Frage?' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(generateThreadTitle).not.toHaveBeenCalled();
+    expect(upsertThreadRecallPoint).not.toHaveBeenCalled();
+  });
+
+  it('skips title, tags and recall when the temporary flag cannot be read', async () => {
+    threadNeedsTitle.mockResolvedValue(true);
+    isThreadTemporary.mockRejectedValue(new Error('pool down'));
+
+    await persistResumedResponse({ ...base, pendingMessageId: 'pending-1', userText: 'Frage?' });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(generateThreadTitle).not.toHaveBeenCalled();
+    expect(upsertThreadRecallPoint).not.toHaveBeenCalled();
   });
 
   it('does not seed when the placeholder vanished', async () => {

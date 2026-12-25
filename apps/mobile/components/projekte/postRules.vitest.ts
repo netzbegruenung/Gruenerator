@@ -1,4 +1,8 @@
-import { GROUP_POST_FILE_LIMIT, GROUP_POST_FILE_MAX_BYTES } from '@gruenerator/contracts';
+import {
+  GROUP_POST_FILE_LIMIT,
+  GROUP_POST_FILE_MAX_BYTES,
+  GROUP_SHARE_NOTE_MAX,
+} from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -8,6 +12,7 @@ import {
   canEditPost,
   canSubmitPost,
   canWritePost,
+  noteTooLong,
   toUploadFile,
   visibilityHint,
   type DraftFile,
@@ -24,13 +29,21 @@ let n = 0;
 const id = () => `id${n++}`;
 
 describe('canWritePost', () => {
-  it('allows team projects, never personal ones', () => {
-    expect(canWritePost({ group_type: 'team' }, false)).toBe(true);
-    expect(canWritePost({ group_type: 'personal' }, true)).toBe(false);
+  it('allows every project, whatever its stored type', () => {
+    expect(canWritePost({}, false)).toBe(true);
+    expect(canWritePost({}, true)).toBe(true);
   });
   it('allows the system project only for admins', () => {
-    expect(canWritePost({ group_type: 'team', is_system: true }, false)).toBe(false);
-    expect(canWritePost({ group_type: 'team', is_system: true }, true)).toBe(true);
+    expect(canWritePost({ is_system: true }, false)).toBe(false);
+    expect(canWritePost({ is_system: true }, true)).toBe(true);
+  });
+  it('follows „nur Admins teilen“', () => {
+    expect(canWritePost({ share_policy: 'admins' }, false)).toBe(false);
+    expect(canWritePost({ share_policy: 'admins' }, true)).toBe(true);
+  });
+  it('is closed when the Austausch is off or the project is archived', () => {
+    expect(canWritePost({ austausch_enabled: false }, true)).toBe(false);
+    expect(canWritePost({ archived_at: '2026-12-01T00:00:00Z' }, true)).toBe(false);
   });
 });
 
@@ -102,5 +115,14 @@ describe('toUploadFile / canSubmitPost', () => {
     expect(canSubmitPost('', 1, false, false)).toBe(true);
     expect(canSubmitPost('hi', 0, true, false)).toBe(false);
     expect(canSubmitPost('hi', 0, false, true)).toBe(false);
+  });
+});
+
+describe('noteTooLong', () => {
+  it('only caps the text when own content is attached', () => {
+    const long = 'x'.repeat(GROUP_SHARE_NOTE_MAX + 1);
+    expect(noteTooLong(long, 0)).toBe(false);
+    expect(noteTooLong(long, 1)).toBe(true);
+    expect(noteTooLong('x'.repeat(GROUP_SHARE_NOTE_MAX), 2)).toBe(false);
   });
 });

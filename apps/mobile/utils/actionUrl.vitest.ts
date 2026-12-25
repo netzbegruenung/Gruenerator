@@ -83,6 +83,9 @@ describe('actionUrlToRoute', () => {
     '/agents/new',
     '/agentura/rezept/neu',
     '/agentura/rezept/presse/bearbeiten',
+    '/projekte/rezept/neu',
+    '/projekte/rezept/neu?projekt=g1',
+    '/projekte/rezept/presse/bearbeiten',
     '/vorlagen-neu',
   ])('opens %s in the web viewer instead of an unmatched route', (url) => {
     expect(actionUrlToRoute(url)).toEqual({
@@ -101,7 +104,7 @@ describe('actionUrlToRoute for projects', () => {
   });
 
   it('maps a bare /gruppen to the project list', () => {
-    expect(actionUrlToRoute('/gruppen')).toBe('/(focused)/projekte');
+    expect(actionUrlToRoute('/gruppen')).toBe('/projekte');
   });
 
   it('pushes /projekte/<id>?beitrag=<share> unchanged so the screen reads beitrag', () => {
@@ -160,12 +163,20 @@ describe('actionUrlLabel', () => {
     ['/agentura/rezept/mein-rezept', 'Rezept öffnen'],
     ['/grueneratoren', 'Öffnen'],
     ['/settings/wolke', 'Öffnen'],
+    ['/settings/friends?friend=assistenz', 'Einstellungen öffnen'],
   ])('%s → %s', (url, label) => {
     expect(actionUrlLabel(url)).toBe(label);
   });
 });
 
 describe('actionUrlIsOpenable and agents', () => {
+  it('routes a friend’s settings to the native screen', () => {
+    expect(actionUrlToRoute('/settings/friends?friend=social')).toEqual({
+      pathname: '/einstellungen/friend/[friendId]',
+      params: { friendId: 'social' },
+    });
+  });
+
   it('routes /agents/<slug> to the native agent detail', () => {
     expect(actionUrlToRoute('/agents/mein-agent-a1b2c3')).toEqual({
       pathname: '/(focused)/grueneratoren/agent/[slug]',

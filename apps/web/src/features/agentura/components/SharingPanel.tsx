@@ -39,6 +39,7 @@ import {
   SelectTrigger,
   SelectValue,
   Switch,
+  useAnnouncement,
 } from '@gruenerator/ui';
 import { useId, useMemo, useState } from 'react';
 import { HiTrash } from 'react-icons/hi';
@@ -80,6 +81,7 @@ export function SharingPanel(props: SharingPanelProps) {
   const ownershipHeadingId = useId();
 
   const [error, setError] = useState<string | null>(null);
+  useAnnouncement(error ?? '', 'assertive');
   // Schalter an, Eigentumsfrage noch offen: gelistet wird erst mit der Antwort.
   const [askingOwnership, setAskingOwnership] = useState(false);
 
@@ -156,18 +158,14 @@ export function SharingPanel(props: SharingPanelProps) {
 
   return (
     <div className="flex flex-col gap-md">
-      {error ? (
-        <p role="alert" className="text-sm text-red-600 dark:text-red-400">
-          {error}
-        </p>
-      ) : null}
+      {error ? <p className="text-sm text-red-600 dark:text-red-400">{error}</p> : null}
 
       <div>
         <p className="text-sm font-semibold" id={projectsHeadingId}>
-          Projekte und Gruppen
+          Projekte
         </p>
         <p className="mb-xs text-xs text-grey-500">
-          {`Mitglieder dieser Projekte und Gruppen sehen ${thing} und können ${noun === 'Agent' ? 'ihn' : 'es'} im Chat nutzen.`}
+          {`Mitglieder dieser Projekte sehen ${thing} und können ${noun === 'Agent' ? 'ihn' : 'es'} im Chat nutzen.`}
         </p>
         {props.groupShares.length > 0 ? (
           <ul aria-labelledby={projectsHeadingId} className="mb-xs flex flex-col gap-xs">
@@ -190,12 +188,12 @@ export function SharingPanel(props: SharingPanelProps) {
             ))}
           </ul>
         ) : (
-          <p className="mb-xs text-xs text-grey-500">In keinem Projekt und keiner Gruppe.</p>
+          <p className="mb-xs text-xs text-grey-500">In keinem Projekt.</p>
         )}
         {available.length > 0 ? (
           <>
             <Label htmlFor={addProjectId} className="sr-only">
-              Projekt oder Gruppe hinzufügen
+              Projekt hinzufügen
             </Label>
             <Select
               value=""
@@ -205,7 +203,7 @@ export function SharingPanel(props: SharingPanelProps) {
               disabled={pending.groups}
             >
               <SelectTrigger id={addProjectId} className="w-full">
-                <SelectValue placeholder="Projekt oder Gruppe hinzufügen…" />
+                <SelectValue placeholder="Projekt hinzufügen…" />
               </SelectTrigger>
               <SelectContent>
                 {available.map((g) => (
@@ -218,7 +216,7 @@ export function SharingPanel(props: SharingPanelProps) {
           </>
         ) : props.myGroups && props.myGroups.length === 0 ? (
           <p className="text-xs text-grey-500">
-            {`Du bist noch in keinem Projekt und keiner Gruppe. Tritt einem Projekt oder einer Gruppe bei, um ${noun === 'Agent' ? 'Agents' : 'Rezepte'} zu teilen.`}
+            {`Du bist noch in keinem Projekt. Tritt einem Projekt bei, um ${noun === 'Agent' ? 'Agents' : 'Rezepte'} zu teilen.`}
           </p>
         ) : null}
       </div>
@@ -308,7 +306,7 @@ export function SharingPanel(props: SharingPanelProps) {
           {linkOpen
             ? 'Alle Eingeloggten mit dem Link können die Seite öffnen.'
             : props.groupShares.length > 0
-              ? 'Den Link öffnen nur du und die Mitglieder der Projekte und Gruppen oben.'
+              ? 'Den Link öffnen nur du und die Mitglieder der Projekte oben.'
               : 'Den Link kannst nur du öffnen.'}
         </p>
       </div>

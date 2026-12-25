@@ -29,7 +29,7 @@ import { toIsoString } from '../../utils/toIsoString.js';
 import { ThreadId, UserId } from '../../utils/types/branded.js';
 
 import { getThreadAccessLevel, isThreadOwner } from './services/threadAccessService.js';
-import { insertThreadWithSlugRetry } from './services/threadPersistenceService.js';
+import { forkThread } from './services/threadForkService.js';
 
 import type { UserProfile } from '../../services/user/types.js';
 import type { Application, Request } from 'express';
@@ -53,25 +53,34 @@ function getUserId(req: Request): string {
 }
 
 /** Owner check shared by every share-management handler.
- *  Returns 'missing' | 'forbidden' | 'ok'. */
+ *  Returns 'missing' | 'forbidden' | 'temporary' | 'friend' | 'ok' — the last
+ *  two only with `refuseTemporary`: a „Temporärer Chat" and a friend thread
+ *  (one per person, the friend posts into it) are never shared or linked. */
 async function checkOwnership(
   threadId: string,
-  userId: string
-): Promise<'missing' | 'forbidden' | 'ok'> {
+  userId: string,
+  opts: { refuseTemporary?: boolean } = {}
+): Promise<'missing' | 'forbidden' | 'temporary' | 'friend' | 'ok'> {
   // chat_threads.id is uuid — a malformed path param would make the query
   // throw 22P02 and turn into a bare 500. There is no such thread, so answer
   // like the rest of this file (and threadAccessService) does: not found.
   if (!UUID_RE.test(threadId)) return 'missing';
   const db = getPostgresInstance();
   const rows = await db.query(
-    `SELECT user_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
+    `SELECT user_id, is_temporary, friend_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
     [threadId]
   );
   if (rows.length === 0) return 'missing';
   if (String(rows[0]?.user_id) !== userId) return 'forbidden';
   // A team chat of a project the owner has left belongs to the project (#5678).
-  return (await isThreadOwner(ThreadId(threadId), UserId(userId))) ? 'ok' : 'forbidden';
+  if (!(await isThreadOwner(ThreadId(threadId), UserId(userId)))) return 'forbidden';
+  if (!opts.refuseTemporary) return 'ok';
+  if (rows[0]?.is_temporary === true) return 'temporary';
+  return rows[0]?.friend_id != null ? 'friend' : 'ok';
 }
+
+const TEMPORARY_NOT_SHAREABLE = 'Ein temporärer Chat kann nicht geteilt oder kopiert werden.';
+const FRIEND_NOT_SHAREABLE = 'Ein Friend-Chat kann nicht geteilt oder kopiert werden.';
 
 const s = initServer();
 
@@ -194,11 +203,15 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
       const { threadId } = args.params;
       const { groupId, mode } = args.body;
 
-      const ownership = await checkOwnership(threadId, userId);
+      const ownership = await checkOwnership(threadId, userId, { refuseTemporary: true });
       if (ownership === 'missing')
         return { status: 404 as const, body: { error: 'Thread not found' } };
       if (ownership === 'forbidden')
         return { status: 403 as const, body: { error: 'Only thread owner can share' } };
+      if (ownership === 'temporary')
+        return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
+      if (ownership === 'friend')
+        return { status: 403 as const, body: { error: FRIEND_NOT_SHAREABLE } };
 
       // The dialog picks read/write again for an existing share: upsert.
       try {
@@ -247,11 +260,18 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
       const { threadId } = args.params;
       const { shareMode } = args.body;
 
-      const ownership = await checkOwnership(threadId, userId);
+      // Setting a temporary chat back to private stays allowed.
+      const ownership = await checkOwnership(threadId, userId, {
+        refuseTemporary: shareMode !== 'private',
+      });
       if (ownership === 'missing')
         return { status: 404 as const, body: { error: 'Thread not found' } };
       if (ownership === 'forbidden')
         return { status: 403 as const, body: { error: 'Only thread owner can manage sharing' } };
+      if (ownership === 'temporary')
+        return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
+      if (ownership === 'friend')
+        return { status: 403 as const, body: { error: FRIEND_NOT_SHAREABLE } };
 
       const db = getPostgresInstance();
       const rows = await db.query(
@@ -290,45 +310,29 @@ export const chatThreadSharingContractRouter = s.router(chatThreadSharingContrac
 
       const db = getPostgresInstance();
       const sourceRows = await db.query(
-        `SELECT title, agent_id, COALESCE(thread_type, 'chat') AS thread_type
+        `SELECT title, is_temporary, friend_id
          FROM chat_threads WHERE id = $1 AND deleted_at IS NULL`,
         [threadId]
       );
       const source = sourceRows[0];
       if (!source) return { status: 404 as const, body: { error: 'Thread not found' } };
-
-      const title = `Kopie von ${(source.title as string) || 'Chat'}`.slice(0, 255);
-
-      // One atomic statement: thread insert + transcript copy. Copies role,
-      // content, tool_calls, tool_results and created_at verbatim (reload
-      // rendering — citations, tool cards — reads them); per-message user_id
-      // keeps attribution the viewer already saw in the shared view; status
-      // is forced to 'complete' (a copied 'streaming' row is just an
-      // interrupted turn's text). NOT copied (v1 limitations): attachments
-      // (their Qdrant document_ids belong to the source user), the owner's
-      // custom_system_prompt/role_ref/custom_enabled_tools, compaction
-      // state, tags and the home-space group_id.
-      const created = (await insertThreadWithSlugRetry((slugSuffix) =>
-        db.query(
-          `WITH new_thread AS (
-             INSERT INTO chat_threads (user_id, agent_id, title, thread_type, slug_suffix)
-             VALUES ($1, $2, $3, $4, $5)
-             RETURNING id, slug_suffix, title
-           ), copied AS (
-             INSERT INTO chat_messages (thread_id, role, user_id, content, tool_calls, tool_results, status, created_at)
-             SELECT nt.id, cm.role, cm.user_id, cm.content, cm.tool_calls, cm.tool_results, 'complete', cm.created_at
-             FROM chat_messages cm, new_thread nt
-             WHERE cm.thread_id = $6
-           )
-           SELECT id, slug_suffix, title FROM new_thread`,
-          [userId, source.agent_id, title, source.thread_type, slugSuffix, threadId]
-        )
-      )) as Array<{ id: string; slug_suffix: string | null; title: string | null }>;
-
-      const thread = created[0];
-      if (!thread) {
-        return { status: 500 as const, body: { error: 'Failed to fork thread' } };
+      // A copy would outlive the 24-hour deletion and land in the list.
+      if (source.is_temporary === true) {
+        return { status: 403 as const, body: { error: TEMPORARY_NOT_SHAREABLE } };
       }
+      // A friend thread is one per person; a copy would be a second one.
+      if (source.friend_id != null) {
+        return { status: 403 as const, body: { error: FRIEND_NOT_SHAREABLE } };
+      }
+
+      const thread = await forkThread({
+        sourceThreadId: threadId,
+        userId,
+        ownChat: level === 'owner',
+        title: `Kopie von ${(source.title as string) || 'Chat'}`.slice(0, 255),
+        upToMessageId: args.body.upToMessageId ?? null,
+      });
+      if (!thread) return { status: 404 as const, body: { error: 'Message not found' } };
 
       return {
         status: 200 as const,

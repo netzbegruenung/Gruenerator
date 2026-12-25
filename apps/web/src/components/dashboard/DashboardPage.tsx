@@ -25,7 +25,7 @@ export function DashboardPage({
 }) {
   return (
     <div
-      className="dashboard-surface min-h-dvh shrink-0 bg-(--dash-page) text-foreground"
+      className="dashboard-surface page-surface min-h-dvh shrink-0 bg-(--dash-page) text-foreground"
       aria-busy={busy}
     >
       <div className="mx-auto flex max-w-[1440px] flex-col gap-[clamp(20px,3vw,28px)] px-[clamp(16px,4vw,40px)] pb-16 pt-[clamp(20px,5vw,44px)]">

@@ -61,12 +61,13 @@ test.describe('Sites: Zugang und Anlegen', () => {
     await installApiFixtures(page);
     installSitesApi(page, { unlocked: false });
 
+    // The Arbeiten tab has no tool strip any more; Sites is reached via the
+    // sidebar and the search, and both hide it without the gate.
     await page.goto('/start/arbeiten');
-    const tools = page.locator('[data-tour="arbeiten-tools"]');
     // Cold first navigation can take longer than the default 5 s expect timeout.
-    await expect(tools).toBeVisible({ timeout: 15_000 });
-    await expect(tools.getByRole('link', { name: /Projekte/ })).toBeVisible();
-    await expect(tools.getByRole('link', { name: /Sites/ })).toHaveCount(0);
+    await expect(
+      page.getByRole('region', { name: 'Mehr Produktivität mit dem Grünerator' })
+    ).toBeVisible({ timeout: 15_000 });
 
     await page.keyboard.press('Control+k');
     const input = page.getByPlaceholder('Suchen …');
@@ -75,8 +76,11 @@ test.describe('Sites: Zugang und Anlegen', () => {
     await input.fill('website');
     await expect(page.getByRole('option', { name: /Sites/ })).toHaveCount(0);
 
-    await page.goto('/sites');
-    await expect(page.getByRole('heading', { name: 'Seite nicht gefunden' })).toBeVisible();
+    // A cold dev server compiles the route on first visit: don't wait for `load`.
+    await page.goto('/sites', { waitUntil: 'domcontentloaded' });
+    await expect(page.getByRole('heading', { name: 'Seite nicht gefunden' })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
   test('create, edit, publish, public page', async ({ page, context }) => {
@@ -84,26 +88,36 @@ test.describe('Sites: Zugang und Anlegen', () => {
     const { state } = installSitesApi(page, { unlocked: true });
     await installPublicSite(context, state);
 
-    await page.goto('/start/arbeiten');
-    await page.locator('[data-tour="arbeiten-tools"]').getByRole('link', { name: /Sites/ }).click();
+    // A cold dev server compiles the route on first visit: don't wait for `load`,
+    // and give the redirect longer than the default 5 s (flaked in run 45641172573).
+    await page.goto('/sites', { waitUntil: 'domcontentloaded' });
     // Without a site the overview hands straight over to creating one.
-    await expect(page).toHaveURL(/\/sites\/neu$/);
+    await expect(page).toHaveURL(/\/sites\/erstellen$/, { timeout: 15_000 });
 
-    // Create: address, description, generate. The site is created right away, no review step.
-    await page.getByLabel('Adresse').fill(HANDLE);
-    await expect(page.getByRole('button', { name: /Weiter/ })).toBeEnabled();
-    await page.getByRole('button', { name: /Weiter/ }).click();
-    await page.locator('#description').fill(DESCRIPTION);
-    await page.getByRole('button', { name: /Seite generieren/ }).click();
-    await expect.poll(() => state.site?.subdomain ?? null).toBe(HANDLE);
-    await expect(page).toHaveURL(new RegExp(`/sites/${HANDLE}$`));
+    // The creator shows a sample page once the input is touched, then builds the site block by
+    // block from the stubbed generation. Reduced motion shortens each block's dwell.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const input = page.getByRole('textbox', { name: 'Über dich' });
+    await expect(input).toBeVisible({ timeout: 15_000 });
+    await input.click();
+    await expect(page.locator('.site-create__page')).toBeVisible();
+    {
+      const { violations } = await wcagAxe(page).analyze();
+      expect(violations, violations.map((v) => `${v.id}: ${v.help}`).join('\n')).toEqual([]);
+    }
+    await input.fill(DESCRIPTION);
+    await page.getByRole('button', { name: 'Absenden' }).click();
+
+    const openEditor = page.getByRole('button', { name: 'Im Editor bearbeiten' });
+    await expect(openEditor).toBeVisible({ timeout: 30_000 });
+    const handle = state.site?.subdomain ?? '';
     expect(state.createBodies[0]).toMatchObject({
-      subdomain: HANDLE,
+      subdomain: handle,
       site_title: GENERATED.hero.heading,
     });
+    await openEditor.click();
+    await expect(page).toHaveURL(new RegExp(`/sites/${handle}$`));
 
-    // Edit and publish through the stubbed API; the editor needs Hocuspocus.
-    const headline = 'Zusammen für Musterstadt';
     const call = (method: string, path: string, body: unknown) =>
       page.evaluate(
         async ({ method, path, body }) => {
@@ -116,6 +130,9 @@ test.describe('Sites: Zugang und Anlegen', () => {
         },
         { method, path, body }
       );
+
+    // Edit and publish through the stubbed API; the editor needs Hocuspocus.
+    const headline = 'Zusammen für Musterstadt';
     const id = state.site?.id ?? '';
     expect(await call('PUT', `/api/sites/${id}`, { tagline: headline, legal: LEGAL })).toBe(200);
     expect(await call('POST', `/api/sites/${id}/publish`, { publish: true })).toBe(200);
@@ -123,7 +140,7 @@ test.describe('Sites: Zugang und Anlegen', () => {
     expect(state.snapshot?.tagline).toBe(headline);
 
     const publicPage = await context.newPage();
-    await publicPage.goto(`${PUBLIC_ORIGIN}/${HANDLE}`);
+    await publicPage.goto(`${PUBLIC_ORIGIN}/${handle}`);
     await expect(publicPage.locator('main')).toBeVisible();
     await expect(publicPage.locator('html')).toHaveAttribute('lang', 'de-DE');
     await expect(publicPage.getByText(headline).first()).toBeVisible();
@@ -152,46 +169,176 @@ test.describe('Sites: öffentliche Seite, axe', () => {
   }
 });
 
-test.describe('Sites: Editor', () => {
-  test.beforeEach(() => {
-    if (BYPASS_AKTIV) return;
-    const reason = 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.';
-    if (process.env.CI) throw new Error(`${reason} Die Sites-Lane hätte nichts geprüft.`);
-    test.skip(true, reason);
+// Both blocks below start the in-memory Hocuspocus on the fixed port 1240 (the Vite
+// `/ws` proxy target). With `fullyParallel` they would race for it across workers, so
+// they share one worker and run in order; 'default' (not 'serial') keeps a failure from
+// skipping the rest.
+test.describe('Sites: Editor-Raum', () => {
+  test.describe.configure({ mode: 'default' });
+
+  test.describe('Sites: Editor', () => {
+    test.beforeEach(() => {
+      if (BYPASS_AKTIV) return;
+      const reason = 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.';
+      if (process.env.CI) throw new Error(`${reason} Die Sites-Lane hätte nichts geprüft.`);
+      test.skip(true, reason);
+    });
+
+    test('edit on the page, publish', async ({ page }) => {
+      await installApiFixtures(page);
+      const site = makeSite();
+      const room = await startDraftServer(site);
+      try {
+        // Publish reads the live draft from the room, as the API does.
+        const { state } = installSitesApi(page, { unlocked: true, readDraft: room.readDraft });
+        state.site = site;
+        expect(
+          publishFromDraft(state, 'de-DE', siteDraftToSnapshotSource(room.seeded, site.legal)).ok
+        ).toBe(true);
+
+        // The overview lists the site and opens its editor.
+        await page.goto('/sites');
+        await page.getByRole('link', { name: new RegExp(site.site_title) }).click();
+        await expect(page).toHaveURL(new RegExp(`/sites/${site.subdomain}$`));
+        // The bar carries no status badge; the publish button names the state.
+        await expect(
+          page.getByRole('button', { name: 'Veröffentlicht', exact: true })
+        ).toBeDisabled();
+
+        const preview = page.frameLocator('iframe').first();
+        await expect(preview.getByText(GENERATED.hero.heading).first()).toBeVisible();
+        // The name is edited on the page itself.
+        const name = preview.getByRole('textbox', { name: 'Dein Name' });
+        await expect(name).toHaveText(GENERATED.hero.heading);
+        await name.fill(`${GENERATED.hero.heading} Neu`);
+
+        await page.getByRole('button', { name: 'Änderungen veröffentlichen' }).click();
+        await expect(
+          page.getByRole('button', { name: 'Veröffentlicht', exact: true })
+        ).toBeDisabled();
+        expect(state.snapshot?.site_title).toBe(`${GENERATED.hero.heading} Neu`);
+      } finally {
+        await room.close();
+      }
+    });
   });
 
-  test('edit on the page, publish', async ({ page }) => {
-    await installApiFixtures(page);
-    const site = makeSite();
-    const room = await startDraftServer(site);
-    try {
-      // Publish reads the live draft from the room, as the API does.
-      const { state } = installSitesApi(page, { unlocked: true, readDraft: room.readDraft });
+  test.describe('Sites: Rollen im Editor', () => {
+    test.beforeEach(() => {
+      if (BYPASS_AKTIV) return;
+      const reason = 'VITE_E2E_AUTH_BYPASS ist nicht gesetzt.';
+      if (process.env.CI) throw new Error(`${reason} Die Sites-Lane hätte nichts geprüft.`);
+      test.skip(true, reason);
+    });
+
+    const openEditor = async (page: Page, role: 'admin' | 'editor' | 'viewer') => {
+      await installApiFixtures(page);
+      const site = makeSite();
+      const room = await startDraftServer(site);
+      const { state } = installSitesApi(page, {
+        unlocked: true,
+        readDraft: room.readDraft,
+        role,
+        members: [
+          {
+            userId: '00000000-0000-4000-a000-000000000001',
+            displayName: 'Anna Beispiel',
+            role: 'admin',
+            source: 'member',
+            groupId: null,
+          },
+        ],
+      });
       state.site = site;
-      expect(
-        publishFromDraft(state, 'de-DE', siteDraftToSnapshotSource(room.seeded, site.legal)).ok
-      ).toBe(true);
+      await page.goto(`/sites/${site.subdomain}`);
+      return room;
+    };
 
-      // The overview lists the site and opens its editor.
-      await page.goto('/sites');
-      await page.getByRole('link', { name: new RegExp(site.site_title) }).click();
-      await expect(page).toHaveURL(new RegExp(`/sites/${site.subdomain}$`));
-      await expect(page.getByText('Nicht veröffentlicht', { exact: true })).toHaveCount(0);
-      await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    test('editor: edits, cannot publish or share', async ({ page }) => {
+      const room = await openEditor(page, 'editor');
+      try {
+        await expect(page.getByText('Veröffentlichen können nur Admins.')).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(page.getByRole('button', { name: 'Teilen' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /veröffentlichen/i })).toHaveCount(0);
+        const preview = page.frameLocator('iframe').first();
+        await expect(preview.getByRole('textbox', { name: 'Dein Name' })).toBeVisible();
+      } finally {
+        await room.close();
+      }
+    });
 
-      const preview = page.frameLocator('iframe').first();
-      await expect(preview.getByText(GENERATED.hero.heading).first()).toBeVisible();
-      // The name is edited on the page itself.
-      const name = preview.getByRole('textbox', { name: 'Dein Name' });
-      await expect(name).toHaveText(GENERATED.hero.heading);
-      await name.fill(`${GENERATED.hero.heading} Neu`);
+    test('viewer: no sidebar, cannot publish or share', async ({ page }) => {
+      const room = await openEditor(page, 'viewer');
+      try {
+        await expect(page.getByText('Veröffentlichen können nur Admins.')).toBeVisible({
+          timeout: 15_000,
+        });
+        await expect(page.getByRole('button', { name: 'Teilen' })).toHaveCount(0);
+        await expect(page.getByRole('button', { name: /veröffentlichen/i })).toHaveCount(0);
+        await expect(page.getByRole('tab')).toHaveCount(0);
+        await expect(page.getByRole('tablist')).toHaveCount(0);
+      } finally {
+        await room.close();
+      }
+    });
 
-      await expect(page.getByText('Live', { exact: true })).toHaveCount(0);
-      await page.getByRole('button', { name: 'Änderungen veröffentlichen' }).click();
-      await expect(page.getByText('Live', { exact: true })).toBeVisible();
-      expect(state.snapshot?.site_title).toBe(`${GENERATED.hero.heading} Neu`);
-    } finally {
-      await room.close();
-    }
+    test('admin: share dialog lists people and projects, axe clean', async ({ page }) => {
+      const room = await openEditor(page, 'admin');
+      try {
+        // Sharing sits in the site menu (the site's name in the bar), not on a button of its own.
+        await page
+          .getByRole('button', { name: GENERATED.hero.heading, exact: true })
+          .click({ timeout: 15_000 });
+        await page.getByRole('menuitem', { name: 'Teilen & Zugriff' }).click();
+        const dialog = page.getByRole('dialog');
+        await expect(dialog.getByRole('heading', { name: 'Personen' })).toBeVisible();
+        await expect(dialog.getByRole('heading', { name: 'Projekte' })).toBeVisible();
+        await expect(dialog.getByText('Anna Beispiel (du)')).toBeVisible();
+        // The dialog fades in. Axe computes colors from the blended opacity, so a
+        // fast page (production bundle) measured mid-fade reports a false contrast.
+        await page.evaluate(() => Promise.all(document.getAnimations().map((a) => a.finished)));
+
+        const { violations } = await wcagAxe(page).include('[role=dialog]').analyze();
+        expect(
+          violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(' | ')}`)
+        ).toEqual([]);
+      } finally {
+        await room.close();
+      }
+    });
+
+    test('two people: an edit by the editor shows up for the admin', async ({ browser }) => {
+      const site = makeSite();
+      const room = await startDraftServer(site);
+      const contexts = await Promise.all([browser.newContext(), browser.newContext()]);
+      try {
+        const [adminPage, editorPage] = await Promise.all(contexts.map((c) => c.newPage()));
+        for (const [page, role] of [
+          [adminPage, 'admin'],
+          [editorPage, 'editor'],
+        ] as const) {
+          await installApiFixtures(page);
+          const { state } = installSitesApi(page, {
+            unlocked: true,
+            readDraft: room.readDraft,
+            role,
+          });
+          state.site = site;
+          await page.goto(`/sites/${site.subdomain}`);
+        }
+        const nameOf = (page: Page) =>
+          page.frameLocator('iframe').first().getByRole('textbox', { name: 'Dein Name' });
+        await expect(nameOf(adminPage)).toHaveText(GENERATED.hero.heading, { timeout: 15_000 });
+        await expect(nameOf(editorPage)).toHaveText(GENERATED.hero.heading, { timeout: 15_000 });
+
+        await nameOf(editorPage).fill('Gemeinsam bearbeitet');
+        await expect(nameOf(adminPage)).toHaveText('Gemeinsam bearbeitet');
+      } finally {
+        await Promise.all(contexts.map((c) => c.close()));
+        await room.close();
+      }
+    });
   });
 });

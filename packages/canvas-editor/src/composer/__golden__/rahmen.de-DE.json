@@ -38,11 +38,11 @@
     },
     {
      "id": "sc-weiter",
-     "text": "Wie stoppen wir das? Die Antwort →",
+     "text": "Wie stoppen wir das? Die Antwort",
      "type": "body",
-     "x": 503.1199999999999,
+     "x": 533.1199999999999,
      "y": 1306.64,
-     "width": 518,
+     "width": 488,
      "fontSize": 30,
      "fontFamily": "PT Sans",
      "bind": {

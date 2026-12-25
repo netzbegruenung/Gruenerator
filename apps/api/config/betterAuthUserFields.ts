@@ -37,6 +37,7 @@ export const USER_ADDITIONAL_FIELDS = {
   chat_background: { type: 'string', required: false, input: false },
   document_mode: { type: 'string', required: false, input: false, defaultValue: 'manual' },
   default_startpage: { type: 'string', required: false, input: false, defaultValue: 'chat' },
+  start_layout: { type: 'string', required: false, input: false, defaultValue: 'combined' },
   feedback_button: { type: 'string', required: false, input: false, defaultValue: 'text' },
   reduce_motion: { type: 'boolean', required: false, input: false, defaultValue: false },
   // Kein defaultValue: NULL heißt Standardstimme (DEFAULT_TTS_VOICE_ID), damit
@@ -44,7 +45,11 @@ export const USER_ADDITIONAL_FIELDS = {
   tts_voice_id: { type: 'string', required: false, input: false },
   reduce_transparency: { type: 'boolean', required: false, input: false, defaultValue: false },
   show_skip_link: { type: 'boolean', required: false, input: false, defaultValue: true },
+  show_page_elements: { type: 'boolean', required: false, input: false, defaultValue: false },
   ai_consent_at: { type: 'date', required: false, input: false },
+  // Kein defaultValue: NULL heißt „noch nicht gefragt" (Dialog beim ersten Sharepic).
+  sharepic_quality_consent: { type: 'boolean', required: false, input: false },
+  sharepic_quality_consent_at: { type: 'date', required: false, input: false },
   avatar_robot_id: { type: 'number', required: false, input: false, defaultValue: 1 },
   profile_image: { type: 'number', required: false, input: false, defaultValue: 1 },
   is_admin: { type: 'boolean', required: false, input: false, defaultValue: false },
@@ -84,7 +89,16 @@ export const USER_ADDITIONAL_FIELDS = {
     input: false,
     defaultValue: false,
   },
+  scheduled_tasks_enabled: {
+    type: 'boolean',
+    required: false,
+    input: false,
+    defaultValue: false,
+  },
+  memory_auto_enabled: {
+    type: 'boolean',
+    required: false,
+    input: false,
+    defaultValue: false,
+  },
 } as const;
-
-/** Feldname → deklarierter Better-Auth-Typ (`'string' | 'boolean' | 'number' | 'date'`). */
-export type UserAdditionalFieldName = keyof typeof USER_ADDITIONAL_FIELDS;

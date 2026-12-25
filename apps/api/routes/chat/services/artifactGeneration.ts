@@ -23,6 +23,7 @@ import type {
   SearchResult,
 } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { CreatePdfResult } from '../../../services/pdf/PdfGenerationService.js';
+import type { SheetStructure } from '../../../services/sheets/SheetGenerationService.js';
 import type { ExplainableSource } from '@gruenerator/contracts';
 
 const log = createLogger('ChatGraphController');
@@ -223,7 +224,55 @@ export async function runPdfGeneration(opts: {
   });
 }
 
-export async function runDocGeneration(opts: {
+/**
+ * Eine Tabelle aus einer angehängten Datei — ohne Modell: die Zellen kommen aus
+ * der Datei (`sheetFromFile`). Wie `runDocGeneration` landet sie im Projekt,
+ * wenn der Chat ein Team-Chat ist.
+ */
+export async function createSheetFromFile(opts: {
+  structure: SheetStructure;
+  userId: string;
+  threadId?: string | null;
+}): Promise<CreatedDocument> {
+  const { createSheetDocument } =
+    await import('../../../services/sheets/SheetGenerationService.js');
+  const doc = await createSheetDocument(opts.structure, opts.userId, 'chat');
+  if (opts.threadId) {
+    const { shareCreatedIntoTeamChatProject } =
+      await import('../../../services/groups/createInGroup.js');
+    await shareCreatedIntoTeamChatProject({
+      threadId: opts.threadId,
+      userId: opts.userId,
+      documentId: doc.id,
+    });
+  }
+  return { documentId: doc.id, title: doc.title, subtype: 'sheets', url: `/office/${doc.id}` };
+}
+
+type DocGenerationOpts = Parameters<typeof generateDocArtifact>[0];
+
+/**
+ * Erzeugt Dokument, Tabelle oder Präsentation. Mit `threadId` landet das
+ * Ergebnis im Projekt, wenn der Chat ein Team-Chat eines Projekts ist
+ * (`shareCreatedIntoTeamChatProject`); ohne (MCP, Board-Agenten) bleibt es privat.
+ */
+export async function runDocGeneration(
+  opts: DocGenerationOpts & { threadId?: string | null }
+): Promise<CreatedDocument | null> {
+  const created = await generateDocArtifact(opts);
+  if (created && opts.threadId) {
+    const { shareCreatedIntoTeamChatProject } =
+      await import('../../../services/groups/createInGroup.js');
+    await shareCreatedIntoTeamChatProject({
+      threadId: opts.threadId,
+      userId: opts.userId,
+      documentId: created.documentId,
+    });
+  }
+  return created;
+}
+
+async function generateDocArtifact(opts: {
   kind: 'presentation' | 'sheet' | 'document';
   userContent: string;
   req: Express.Request;
@@ -295,7 +344,7 @@ export async function runDocGeneration(opts: {
     }
     if (abandonedBeforeCommit(opts.abandoned, 'Sheet generation')) return null;
     onCommit?.();
-    const doc = await createSheetDocument(generated.data, userId);
+    const doc = await createSheetDocument(generated.data, userId, 'chat');
     return { documentId: doc.id, title: doc.title, subtype: 'sheets', url: `/office/${doc.id}` };
   }
 
@@ -349,7 +398,7 @@ export async function runDocGeneration(opts: {
   const subtype = overrideIsValid ? subtypeOverride : parsed.subtype;
 
   const content = opts.image ? withLeadImage(parsed.content, opts.image) : parsed.content;
-  const doc = await createDocumentWithContent(parsed.title, content, subtype, userId);
+  const doc = await createDocumentWithContent(parsed.title, content, subtype, userId, 'chat');
   return {
     documentId: doc.id,
     title: parsed.title,
@@ -377,7 +426,26 @@ export interface CreatedBoard {
  * post-processed structure the UI needs). NO SSE/stream ownership. Returns null
  * when the model produced no parseable board structure.
  */
-export async function runBoardGeneration(opts: {
+type BoardGenerationOpts = Parameters<typeof generateBoardArtifact>[0];
+
+/** Erzeugt ein Board; mit `threadId` wie {@link runDocGeneration} im Team-Chat ins Projekt. */
+export async function runBoardGeneration(
+  opts: BoardGenerationOpts & { threadId?: string | null }
+): Promise<CreatedBoard | null> {
+  const created = await generateBoardArtifact(opts);
+  if (created && opts.threadId) {
+    const { shareCreatedIntoTeamChatProject } =
+      await import('../../../services/groups/createInGroup.js');
+    await shareCreatedIntoTeamChatProject({
+      threadId: opts.threadId,
+      userId: opts.userId,
+      documentId: created.boardId,
+    });
+  }
+  return created;
+}
+
+async function generateBoardArtifact(opts: {
   userContent: string;
   req: Express.Request;
   userId: string;
@@ -395,6 +463,8 @@ export async function runBoardGeneration(opts: {
     createBoardDocument,
     parseBoardStructure,
     postProcessBoardStructure,
+    removeNewBoardDocument,
+    seedNewBoardStructure,
   } = await import('../../../services/boards/BoardService.js');
   const { aiObject } = await import('../../../services/ai/generate.js');
   const { viaLaxParser } = await import('../../../services/ai/structuredParsing.js');
@@ -417,11 +487,24 @@ export async function runBoardGeneration(opts: {
   const structure = generated.data;
   if (abandonedBeforeCommit(opts.abandoned, 'Board generation')) return null;
   onCommit?.();
-  const { id, title } = await createBoardDocument(structure.title || 'Neues Board', userId);
+  const { id, title } = await createBoardDocument(structure.title || 'Neues Board', userId, {
+    createdVia: 'chat',
+  });
+  const boardGeneratedStructure = postProcessBoardStructure(structure, userId);
+  // The cards go into the board itself: MCP and the app have no web client that
+  // would seed them from `boardGeneratedStructure` on first open.
+  try {
+    await seedNewBoardStructure(id, boardGeneratedStructure);
+  } catch (err) {
+    await removeNewBoardDocument(id).catch((cleanupErr: unknown) => {
+      log.warn(`[ChatGraph] Could not remove unseeded board ${id}: ${cleanupErr}`);
+    });
+    throw err;
+  }
   return {
     boardId: id,
     title,
-    boardGeneratedStructure: postProcessBoardStructure(structure, userId),
+    boardGeneratedStructure,
     columnNames: structure.statusOptions.map((c: { name: string }) => c.name),
     cardCount: structure.rows.length,
   };

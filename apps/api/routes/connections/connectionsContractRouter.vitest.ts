@@ -9,11 +9,15 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const getConnection = vi.fn();
 const createConnectLink = vi.fn();
 const browseDrive = vi.fn();
+const readCalendar = vi.fn();
 class ConnectionNotAllowedError extends Error {}
+class ConnectionNotConfiguredError extends Error {}
 vi.mock('../../services/connections/ConnectionService.js', () => ({
   ConnectionService: { getConnection, createConnectLink },
   ConnectionNotAllowedError,
+  ConnectionNotConfiguredError,
 }));
+vi.mock('../../services/connections/calendar.js', () => ({ readCalendar }));
 vi.mock('../../services/connections/driveBrowse.js', () => ({ browseDrive }));
 const uploadToDrive = vi.fn();
 vi.mock('../../services/connections/driveUpload.js', async (importOriginal) => ({
@@ -48,6 +52,37 @@ function axiosError(status: number) {
 beforeEach(() => {
   getConnection.mockReset().mockResolvedValue({ accessToken: 'tok-1' });
   browseDrive.mockReset().mockResolvedValue({ entries: [], truncated: false });
+});
+
+describe('connectionsContractRouter.calendar', () => {
+  const start = '2026-12-14T08:00:00.000Z';
+  const end = '2026-12-14T12:00:00.000Z';
+  const setHeader = vi.fn();
+  const calendar = () =>
+    connectionsContractRouter.calendar({
+      req,
+      res: { setHeader },
+      params: { provider: 'google-calendar' },
+      query: { start, end },
+    } as never);
+
+  it('liest nur mit dem Kalender-Token der angemeldeten Person', async () => {
+    readCalendar.mockReset().mockResolvedValue({ events: [], free: [{ start, end }] });
+
+    expect(await calendar()).toEqual({
+      status: 200,
+      body: { success: true, events: [], free: [{ start, end }] },
+    });
+    expect(setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store');
+    expect(getConnection).toHaveBeenCalledWith('user-1', 'google-calendar');
+    expect(readCalendar).toHaveBeenCalledWith('google-calendar', 'tok-1', start, end);
+  });
+
+  it('fordert bei fehlender Kalenderberechtigung zum Neuverbinden auf', async () => {
+    readCalendar.mockReset().mockRejectedValue(axiosError(403));
+
+    expect(await calendar()).toMatchObject({ status: 403, body: { reauth: true } });
+  });
 });
 
 describe('connectionsContractRouter.browse', () => {
@@ -96,6 +131,16 @@ describe('connectionsContractRouter.connectLink', () => {
   it('meldet einen gesperrten Anbieter als 403', async () => {
     createConnectLink.mockReset().mockRejectedValue(new ConnectionNotAllowedError('gesperrt'));
     expect(await connectLink()).toMatchObject({ status: 403, body: { success: false } });
+  });
+
+  it('nennt eine nicht eingerichtete Integration beim Namen', async () => {
+    createConnectLink
+      .mockReset()
+      .mockRejectedValue(new ConnectionNotConfiguredError('Outlook ist noch nicht eingerichtet.'));
+    expect(await connectLink()).toMatchObject({
+      status: 409,
+      body: { success: false, message: 'Outlook ist noch nicht eingerichtet.' },
+    });
   });
 
   it('meldet einen Nango-Fehler als 500', async () => {

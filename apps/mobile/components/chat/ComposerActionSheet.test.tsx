@@ -46,7 +46,6 @@ jest.mock('react-native-gesture-handler', () => {
     GestureHandlerRootView: MockView,
   };
 });
-jest.mock('react-native-keyboard-controller', () => ({ KeyboardAvoidingView: MockView }));
 jest.mock('expo-haptics', () => ({ impactAsync: () => {}, ImpactFeedbackStyle: {} }));
 jest.mock('react-native-safe-area-context', () => ({
   useSafeAreaInsets: () => ({ top: 0, bottom: 0, left: 0, right: 0 }),
@@ -54,9 +53,18 @@ jest.mock('react-native-safe-area-context', () => ({
 // The real package pulls in ESM-only assistant-stream; the sheet needs only its
 // store and lists, and none of them matter for the attach tiles.
 jest.mock('@gruenerator/chat', () => {
+  const animals = [
+    {
+      id: 'frosch',
+      modelId: 'gruenerator-small',
+      name: 'Supergrün',
+      figure: 'frosch',
+    },
+    { id: 'fuchs', modelId: 'auto', name: 'Ausgewogen', figure: 'fuchs' },
+  ];
   const state = {
     selectedAgentId: null,
-    selectedModel: null,
+    selectedModel: 'auto',
     searchMode: 'fast',
     threadMode: 'chat',
     pinnedConnector: null,
@@ -70,13 +78,15 @@ jest.mock('@gruenerator/chat', () => {
   };
   return {
     useAgentStore: (select: (s: typeof state) => unknown) => select(state),
-    AUTO_MODEL_ID: 'auto',
-    AUTO_MODEL_OPTION: { id: 'auto', name: 'Auto' },
+    visibleModelAnimals: () => animals,
+    animalForModel: () => animals[1],
+    animalSvgXml: () => '<svg viewBox="0 0 120 120"></svg>',
     COMPOSER_MODES: [{ mode: 'chat', label: 'Chat', icon: 'chat' }],
     COMPOSER_MODES_TITLE: 'Modus',
     visibleComposerModels: () => [],
     SEARCH_DEPTHS: [{ mode: 'fast', label: 'Schnell', icon: 'fast' }],
     showsSearchDepth: () => false,
+    reasoningForModel: () => mockReasoning,
     quickSkillMentionables: () => [],
     functionMentionables: () => [],
     connectorMentionables: () => [],
@@ -87,6 +97,22 @@ jest.mock('@gruenerator/chat', () => {
 });
 jest.mock('expo-router', () => ({ useRouter: () => ({ push: () => {} }) }));
 jest.mock('../../hooks/agents/useUserLibrary', () => ({ useUserLibrary: () => ({ items: [] }) }));
+const mockReasoning: {
+  key: string;
+  level: { value: string; label: string } | null;
+  levels: { value: string; label: string; description: string; recommended: boolean }[];
+} = {
+  levels: [
+    { value: 'off', label: 'Kurz', description: '', recommended: false },
+    { value: 'auto', label: 'Automatisch', description: '', recommended: true },
+  ],
+  key: 'gruenerator-medium:gemma-balanced',
+  level: { value: 'auto', label: 'Automatisch' },
+};
+const mockSave = jest.fn();
+jest.mock('../../hooks/useReasoningSettings', () => ({
+  useReasoningSettings: () => ({ settings: { reasoning: {}, tierModels: {} }, save: mockSave }),
+}));
 jest.mock('../../hooks/useEnabledModelIds', () => ({ useEnabledModelIds: () => [] }));
 
 function Harness({ onPickFile }: { onPickFile: () => void }) {
@@ -121,5 +147,27 @@ describe('ComposerActionSheet attach tiles', () => {
 
     await fireEvent.press(screen.getByLabelText('Dateien'));
     expect(onPickFile).toHaveBeenCalledTimes(1);
+  });
+
+  it('announces its close button as a button (#6271)', async () => {
+    await render(<Harness onPickFile={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Schließen' })).toBeTruthy();
+  });
+});
+
+describe('ComposerActionSheet „Nachdenken“', () => {
+  it('saves the picked level under the key of the selected model', async () => {
+    await render(<Harness onPickFile={() => {}} />);
+    await fireEvent.press(screen.getByText('Nachdenken'));
+    await fireEvent.press(screen.getByText('Kurz'));
+    expect(mockSave).toHaveBeenCalledWith('gruenerator-medium:gemma-balanced', 'off');
+  });
+
+  it('shows „Aus“ and opens nothing for a model that never thinks', async () => {
+    mockReasoning.level = null;
+    await render(<Harness onPickFile={() => {}} />);
+    expect(screen.getByText('Aus')).toBeTruthy();
+    await fireEvent.press(screen.getByText('Nachdenken'));
+    expect(screen.queryByText('Kurz')).toBeNull();
   });
 });

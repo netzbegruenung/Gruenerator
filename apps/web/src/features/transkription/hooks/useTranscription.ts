@@ -3,14 +3,13 @@ import {
   type TranscriptionSegment,
   type VoiceErrorResponse,
 } from '@gruenerator/contracts';
+import { announce } from '@gruenerator/ui';
 import { useCallback, useRef, useState } from 'react';
-import * as tus from 'tus-js-client';
 
-import apiClient from '../../../components/utils/apiClient';
+import { describeHttpFailure, uploadAudio } from '../../../utils/audioUpload';
 import { useDesktopNotify } from '../../../utils/desktopNotification';
 import { platformFetch } from '../../../utils/platformFetch';
-import { getTusAuthOptions } from '../../../utils/tusAuth';
-import { isVideoUpload, uploadMediaType } from '../utils/mediaType';
+import { isVideoUpload } from '../utils/mediaType';
 
 // Re-exported so feature code keeps a local import path while the shape stays
 // owned by the contract schema.
@@ -25,6 +24,11 @@ export interface TranscriptionState {
   speakerMap: Record<string, string>;
   error: string | null;
 }
+
+export type TranscriptionResult = Pick<
+  TranscriptionState,
+  'text' | 'segments' | 'hasTimestamps' | 'speakerMap'
+>;
 
 export interface TranscriptionOptions {
   diarize: boolean;
@@ -44,32 +48,8 @@ const INITIAL_STATE: TranscriptionState = {
   error: null,
 };
 
-const TUS_UPLOAD_ENDPOINT = `${apiClient.defaults.baseURL}/audio/upload`;
-
 const CONNECTION_LOST_MESSAGE =
   'Die Verbindung zum Server ist während der Verarbeitung abgebrochen. Bitte versuche es erneut. Bei sehr langen Aufnahmen hilft es, sie vorher in kürzere Teile zu schneiden.';
-
-/** Messages a person can act on, keyed by the HTTP status that caused them. */
-function describeHttpFailure(status: number, step: 'upload' | 'start'): string {
-  if (status === 401 || status === 403) {
-    return 'Deine Anmeldung ist abgelaufen. Bitte melde dich neu an und versuche es erneut.';
-  }
-  if (status === 413) {
-    return 'Die Datei ist zu groß für den Server. Wandle Audiodateien vorher in MP3 oder M4A um.';
-  }
-  if (status === 429) {
-    return 'Du hast gerade zu viele Transkriptionen gestartet. Bitte warte ein paar Minuten.';
-  }
-  return step === 'upload'
-    ? `Der Server hat den Upload abgelehnt (Fehler ${status}). Bitte versuche es später erneut.`
-    : `Die Transkription konnte nicht gestartet werden (Fehler ${status}). Bitte versuche es später erneut.`;
-}
-
-function describeTusFailure(err: Error): string {
-  const status = err instanceof tus.DetailedError ? err.originalResponse?.getStatus() : undefined;
-  if (status) return describeHttpFailure(status, 'upload');
-  return 'Der Upload ist abgebrochen, vermutlich wegen der Internetverbindung. Bitte prüfe die Verbindung und versuche es erneut.';
-}
 
 interface SSECallbacks {
   onExtractionStart: () => void;
@@ -154,47 +134,13 @@ async function parseSSEStream(response: Response, callbacks: SSECallbacks): Prom
   return sawDone;
 }
 
-/** `/api/audio/upload` is behind requireAuth — see `getTusAuthOptions`. */
-async function tusUpload(
-  file: File,
-  onProgress: (percent: number) => void,
-  signal: AbortSignal
-): Promise<string> {
-  const authOptions = await getTusAuthOptions();
-
-  return new Promise((resolve, reject) => {
-    const upload = new tus.Upload(file, {
-      endpoint: TUS_UPLOAD_ENDPOINT,
-      retryDelays: [0, 3000, 5000, 10000, 20000],
-      chunkSize: 5 * 1024 * 1024,
-      metadata: { filename: file.name, filetype: uploadMediaType(file) },
-      ...authOptions,
-      onError: (err) => reject(new Error(describeTusFailure(err))),
-      onProgress: (bytesUploaded, bytesTotal) => {
-        onProgress(Math.round((bytesUploaded / bytesTotal) * 100));
-      },
-      onSuccess: () => {
-        const uploadId = upload.url?.split('/').pop() ?? '';
-        resolve(uploadId);
-      },
-    });
-
-    signal.addEventListener('abort', () => {
-      void upload.abort();
-      reject(new DOMException('Upload aborted', 'AbortError'));
-    });
-
-    upload.start();
-  });
-}
-
 export function useTranscription() {
   const notifyDesktop = useDesktopNotify();
   const [state, setState] = useState<TranscriptionState>(INITIAL_STATE);
   const abortRef = useRef<AbortController | null>(null);
 
   const transcribe = useCallback(
-    async (file: File, options: TranscriptionOptions): Promise<string | null> => {
+    async (file: File, options: TranscriptionOptions): Promise<TranscriptionResult | null> => {
       abortRef.current?.abort();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -204,7 +150,7 @@ export function useTranscription() {
       try {
         setState({ ...INITIAL_STATE, status: 'uploading' });
 
-        const uploadId = await tusUpload(
+        const uploadId = await uploadAudio(
           file,
           (percent) => setState((s) => ({ ...s, progress: percent })),
           controller.signal
@@ -236,6 +182,7 @@ export function useTranscription() {
         }
 
         let fullText = '';
+        let result: TranscriptionResult | null = null;
 
         const sawDone = await parseSSEStream(response, {
           onExtractionStart: () => {
@@ -256,15 +203,15 @@ export function useTranscription() {
           },
           onDone: (data) => {
             fullText = data.text || fullText;
-            setState({
-              status: 'done',
-              progress: 100,
+            result = {
               text: fullText,
               segments: data.segments ?? [],
               hasTimestamps: data.hasTimestamps ?? false,
               speakerMap: data.speakerMap ?? {},
-              error: null,
-            });
+            };
+            setState({ ...result, status: 'done', progress: 100, error: null });
+            // Spoken here, not from the page's status: restore() also sets 'done'.
+            announce('Transkription fertig', 'polite');
           },
         });
 
@@ -274,7 +221,7 @@ export function useTranscription() {
           throw new Error(CONNECTION_LOST_MESSAGE);
         }
         notifyDesktop('transcription');
-        return fullText;
+        return result;
       } catch (err) {
         if (controller.signal.aborted) return null;
         // fetch and the stream reader reject with a bare TypeError ("Failed to
@@ -298,13 +245,10 @@ export function useTranscription() {
   }, []);
 
   /** Put a previously persisted result back on screen without re-transcribing. */
-  const restore = useCallback(
-    (value: Pick<TranscriptionState, 'text' | 'segments' | 'hasTimestamps' | 'speakerMap'>) => {
-      abortRef.current?.abort();
-      setState({ ...INITIAL_STATE, ...value, status: 'done', progress: 100 });
-    },
-    []
-  );
+  const restore = useCallback((value: TranscriptionResult) => {
+    abortRef.current?.abort();
+    setState({ ...INITIAL_STATE, ...value, status: 'done', progress: 100 });
+  }, []);
 
   return { state, transcribe, reset, restore };
 }

@@ -6,6 +6,12 @@ import { LEGACY_TOOL_ID_ALIASES } from '../config/toolRegistry';
 
 const MAX_FAVOURITES = 6;
 
+/** Ein Projekt in den Favoriten: `projekt:<groupId>` neben den Werkzeug-Ids. */
+export const projektFavouriteId = (groupId: string): string => `projekt:${groupId}`;
+
+/** Ein eigenes oder geteiltes Notebook in den Favoriten: `notebook:<collectionId>`. System-Notebooks behalten ihre Registry-Id. */
+export const notebookFavouriteId = (collectionId: string): string => `notebook:${collectionId}`;
+
 // Pinned ids survive tool renames in localStorage: map them onto the current
 // ids on rehydrate so the star state and favourites-first ordering keep
 // matching the renamed tiles. The alias map lives in the registry.
@@ -21,6 +27,8 @@ const canonicalizeIds = (ids: string[]): string[] => {
   }
   return result;
 };
+
+const DEFAULT_FAVOURITES = ['canvas', 'projekte'];
 
 interface SidebarFavouritesState {
   favouriteIds: string[];
@@ -39,7 +47,7 @@ type SidebarFavouritesStore = SidebarFavouritesState & SidebarFavouritesActions;
 const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
   persist(
     (set, get) => ({
-      favouriteIds: [],
+      favouriteIds: DEFAULT_FAVOURITES,
 
       addFavourite: (id: string) => {
         const { favouriteIds } = get();
@@ -67,10 +75,17 @@ const useSidebarFavouritesStore = create<SidebarFavouritesStore>()(
     {
       name: 'sidebar-favourites',
       storage: createJSONStorage(() => localStorage),
-      version: 1,
-      migrate: (persisted) => {
+      version: 4,
+      migrate: (persisted, version) => {
         const state = persisted as SidebarFavouritesState;
-        return { ...state, favouriteIds: canonicalizeIds(state.favouriteIds ?? []) };
+        const ids = canonicalizeIds(state.favouriteIds ?? []);
+        // v2 pinned Projekte. v3 canonicalized the old Office pin to Workplace.
+        // v4 pins Workplace by default without dropping any existing favourites.
+        const withProjects = version < 2 ? ['projekte', ...ids] : ids;
+        return {
+          ...state,
+          favouriteIds: canonicalizeIds(['canvas', ...withProjects]),
+        };
       },
     }
   )

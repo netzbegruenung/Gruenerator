@@ -30,9 +30,17 @@ const effects: string[] = [];
 
 // The departed-owner rule (#5678) is pinned against Postgres in
 // services/threadOwnerLeftProject.db.vitest.ts.
-vi.mock('./services/threadAccessService.js', async (importOriginal) => ({
+const accessLevel = vi.hoisted(() => vi.fn());
+vi.mock('./services/threadAccessService.js', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('./services/threadAccessService.js')>();
+  accessLevel.mockImplementation(actual.getThreadAccessLevel);
+  return { ...actual, getThreadAccessLevel: accessLevel, isThreadOwner: async () => true };
+});
+
+const quickEdit = vi.hoisted(() => vi.fn());
+vi.mock('./services/sharepicEditService.js', async (importOriginal) => ({
   ...(await importOriginal<object>()),
-  isThreadOwner: async () => true,
+  applyCreatorQuickEdit: quickEdit,
 }));
 
 vi.mock('../../database/services/PostgresService.js', () => ({
@@ -169,6 +177,8 @@ describe('delete — the Papierkorb for chat threads', () => {
   function givenDb(opts: {
     owner?: string | null;
     docId?: string | null;
+    siteId?: string | null;
+    temporary?: boolean;
     hasMessages?: boolean;
     deleted?: unknown[];
     trashed?: Record<string, unknown> | null;
@@ -178,9 +188,18 @@ describe('delete — the Papierkorb for chat threads', () => {
     queryMock.mockImplementation((sql: string) => {
       const s = sql.replace(/\s+/g, ' ').trim();
       effects.push(s);
-      if (s.startsWith('SELECT user_id, doc_id FROM chat_threads')) {
+      if (s.startsWith('SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads')) {
         return Promise.resolve(
-          opts.owner ? [{ user_id: opts.owner, doc_id: opts.docId ?? null }] : []
+          opts.owner
+            ? [
+                {
+                  user_id: opts.owner,
+                  doc_id: opts.docId ?? null,
+                  site_id: opts.siteId ?? null,
+                  is_temporary: opts.temporary === true,
+                },
+              ]
+            : []
         );
       }
       if (
@@ -191,7 +210,7 @@ describe('delete — the Papierkorb for chat threads', () => {
       if (s.startsWith('SELECT 1 FROM chat_messages')) {
         return Promise.resolve(opts.hasMessages ? [{ '?column?': 1 }] : []);
       }
-      if (s.startsWith('SELECT id, title, thread_type, deleted_at, user_id')) {
+      if (s.startsWith('SELECT id, title, thread_type, deleted_at,')) {
         return Promise.resolve(opts.trashed ? [opts.trashed] : []);
       }
       if (s.startsWith('DELETE FROM chat_threads')) return Promise.resolve(opts.deleted ?? []);
@@ -237,7 +256,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: true } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1',
       'UPDATE chat_threads SET deleted_at = now() WHERE id = $1 AND deleted_at IS NULL RETURNING deleted_at',
       'delete recall point',
@@ -255,7 +274,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'SELECT 1 FROM chat_messages WHERE thread_id = $1 LIMIT 1',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
@@ -274,7 +293,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 409 });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'BEGIN',
       'SELECT id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
@@ -291,7 +310,7 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'BEGIN',
       'SELECT id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL FOR UPDATE',
@@ -322,7 +341,35 @@ describe('delete — the Papierkorb for chat threads', () => {
 
     expect(res).toMatchObject({ status: 200, body: { trashed: false } });
     expect(effects).toEqual([
-      'SELECT user_id, doc_id FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
+      'read attachment handles',
+      'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
+      'delete attachment vectors',
+      'delete recall point',
+    ]);
+    expect(effects.some((e) => e.startsWith('UPDATE'))).toBe(false);
+  });
+
+  it('hard-deletes the sidebar chat of a website even with messages — no Papierkorb', async () => {
+    givenDb({ owner: OWNER, siteId: 'site-1', hasMessages: true, deleted: [{ id: THREAD_ID }] });
+
+    const res = await remove();
+
+    expect(res).toMatchObject({ status: 200, body: { trashed: false } });
+    expect(effects.some((e) => e.startsWith('UPDATE'))).toBe(false);
+    expect(effects).toContain(
+      'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id'
+    );
+  });
+
+  it('hard-deletes a temporary chat even with messages — no Papierkorb', async () => {
+    givenDb({ owner: OWNER, temporary: true, hasMessages: true, deleted: [{ id: THREAD_ID }] });
+
+    const res = await remove();
+
+    expect(res).toMatchObject({ status: 200, body: { trashed: false } });
+    expect(effects).toEqual([
+      'SELECT user_id, doc_id, site_id, is_temporary FROM chat_threads WHERE id = $1 AND deleted_at IS NULL',
       'read attachment handles',
       'DELETE FROM chat_threads WHERE id = $1 AND deleted_at IS NULL RETURNING id',
       'delete attachment vectors',
@@ -337,7 +384,11 @@ describe('delete — the Papierkorb for chat threads', () => {
     await listTrashedThreads(OWNER, { limit: 10, before: null });
 
     expect(effects).toHaveLength(1);
-    expect(effects[0]).toContain('WHERE deleted_at IS NOT NULL AND user_id = $1');
+    expect(effects[0]).toContain(
+      'WHERE deleted_at IS NOT NULL AND (chat_threads.user_id::text = $1::text'
+    );
+    // Wer aus dem Projekt eines Team-Chats ausgetreten ist, sieht ihn nicht mehr.
+    expect(effects[0]).toContain('lgm.is_active = TRUE');
   });
 
   it("refuses someone else's thread without touching it", async () => {
@@ -365,7 +416,7 @@ describe('delete — the Papierkorb for chat threads', () => {
         title: 'Klimaplan',
         thread_type: 'chat',
         deleted_at: deletedAt,
-        user_id: OWNER,
+        owns: true,
       },
     });
 
@@ -389,7 +440,7 @@ describe('delete — the Papierkorb for chat threads', () => {
         title: null,
         thread_type: 'chat',
         deleted_at: new Date(),
-        user_id: 'someone-else',
+        owns: false,
       },
     });
 
@@ -465,5 +516,103 @@ describe('delete — the Papierkorb for chat threads', () => {
       'delete attachment vectors',
       'delete recall point',
     ]);
+  });
+});
+
+describe('quickEditSharepic', () => {
+  const call = () =>
+    threadsContractRouter.quickEditSharepic({
+      req,
+      params: { threadId: THREAD_ID, variantId: 'v1' },
+      body: { texts: [{ item: 0, text: 'Neu' }] },
+    } as never);
+
+  beforeEach(() => {
+    accessLevel.mockReset();
+    quickEdit.mockReset();
+  });
+
+  it('saves for someone who may write the thread', async () => {
+    accessLevel.mockResolvedValue('owner');
+    quickEdit.mockResolvedValue({
+      ok: true,
+      creatorSpec: { locale: 'de-DE', slides: [] },
+      attributions: [],
+      editorChangesDropped: false,
+    });
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect(quickEdit).toHaveBeenCalledWith(THREAD_ID, 'v1', OWNER, {
+      texts: [{ item: 0, text: 'Neu' }],
+    });
+  });
+
+  it('refuses a reader with 403 and writes nothing', async () => {
+    accessLevel.mockResolvedValue('read');
+    expect((await call()).status).toBe(403);
+    expect(quickEdit).not.toHaveBeenCalled();
+  });
+
+  it('answers 404 for a thread the person cannot see', async () => {
+    accessLevel.mockResolvedValue('none');
+    expect((await call()).status).toBe(404);
+    expect(quickEdit).not.toHaveBeenCalled();
+  });
+
+  it('answers 422 with the reason when the edit does not fit the spec', async () => {
+    accessLevel.mockResolvedValue('write');
+    quickEdit.mockResolvedValue({
+      ok: false,
+      reason: 'unprocessable',
+      message: 'Diese Änderung passt nicht zu diesem Sharepic.',
+    });
+    const res = await call();
+    expect(res.status).toBe(422);
+    expect(res.body).toEqual({ error: 'Diese Änderung passt nicht zu diesem Sharepic.' });
+  });
+
+  it('answers 404 when the sharepic is not on the thread', async () => {
+    accessLevel.mockResolvedValue('owner');
+    quickEdit.mockResolvedValue({ ok: false, reason: 'not_found' });
+    expect((await call()).status).toBe(404);
+  });
+});
+
+describe('keep — „Chat behalten"', () => {
+  const keep = () =>
+    threadsContractRouter.keep({ req, params: { threadId: THREAD_ID } } as never) as Promise<{
+      status: number;
+      body: Record<string, unknown>;
+    }>;
+
+  it('refuses a chat the person does not own without touching it', async () => {
+    accessLevel.mockResolvedValue('write');
+    expect((await keep()).status).toBe(403);
+    accessLevel.mockResolvedValue('none');
+    expect((await keep()).status).toBe(404);
+    expect(queryMock).not.toHaveBeenCalled();
+  });
+
+  it('clears the flag in one conditional UPDATE and answers with the title', async () => {
+    accessLevel.mockResolvedValue('owner');
+    queryMock
+      .mockResolvedValueOnce([{ title: 'Mein Name' }])
+      .mockResolvedValueOnce([{ question: null, answer: null }]);
+    expect(await keep()).toEqual({
+      status: 200,
+      body: { threadId: THREAD_ID, title: 'Mein Name' },
+    });
+    const sql = String(queryMock.mock.calls[0]![0]);
+    expect(sql).toMatch(/UPDATE chat_threads/);
+    expect(sql).toMatch(/is_temporary = true AND deleted_at IS NULL/);
+  });
+
+  it('says the chat is gone when the sweeper was faster', async () => {
+    accessLevel.mockResolvedValue('owner');
+    queryMock.mockResolvedValue([]);
+    expect(await keep()).toEqual({
+      status: 404,
+      body: { error: 'Dieser temporäre Chat wurde bereits gelöscht.' },
+    });
   });
 });

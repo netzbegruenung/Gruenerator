@@ -12,6 +12,7 @@ import {
   buildConcisePromptGeneral,
 } from '../../agents/langgraph/prompts.js';
 import { env } from '../../config/env.js';
+import { isUserNotebookId } from '../../config/notebookCollectionMap.js';
 import { getNotebookDepthProfile } from '../../config/notebookDepthProfiles.js';
 import {
   SYSTEM_COLLECTIONS,
@@ -35,6 +36,7 @@ import { expandQuery, extractSearchTerms } from '../../services/search/QueryExpa
 import {
   BOTH_LANES_FAILED,
   buildAiTelemetry,
+  type LangfuseTrace,
   withLangfuseTrace,
 } from '../../services/telemetry/langfuseTelemetry.js';
 import { toUserFacingMessage } from '../../utils/errors/index.js';
@@ -49,6 +51,9 @@ import {
   normalizeNotebookHistory,
   prepareNotebookHistory,
 } from './services/notebookHistoryService.js';
+import { loadInventory, renderSourceInventory } from './services/notebookInventory.js';
+import { computeTurnFacts } from './services/notebookTurnFacts.js';
+import { decideNotebookTurnNeeds } from './services/notebookTurnNeeds.js';
 import {
   resolveModel,
   streamForResolution,
@@ -86,6 +91,13 @@ export interface NotebookStreamOptions {
    * tool here to address numbered entries.
    */
   standingInstructions?: string[];
+  /**
+   * Das Rezept des Turns (`resolveRecipeBody`). Es gibt der Antwort nur Form,
+   * Aufbau, Länge und Ton vor; Suche, Quellen und Zitierregeln bleiben wie
+   * ohne Rezept. `untrusted` (eine Nutzerzeile, schon eingefasst) zieht die
+   * Hierarchie-Regel nach sich.
+   */
+  recipe?: { title: string; body: string; untrusted: boolean };
   /** Custom message when too few results survive reranking (Layer 4). */
   noResultsMessage?: string;
   /** Minimum results after rerank to proceed with generation (default: 0 = no gate). */
@@ -100,6 +112,27 @@ export interface NotebookStreamOptions {
   emitEvidenceWarning?: boolean;
   /** Filter search to specific document IDs within the collection. */
   documentIds?: string[];
+  /**
+   * Eigene Notebooks, deren Quellen diese eine Suche unter `collectionId` gemeinsam durchsucht
+   * (der Chatbot einer Website). Jedes prüft `checkNotebookAccess` für `userId`.
+   */
+  scopeNotebookIds?: string[];
+  /**
+   * Freigegebene Systemsammlungen, die neben `scopeNotebookIds` mitsuchen (Chatbot). Nur mit
+   * einem eigenen Notebook als `collectionId`; rein systemische Chatbots nehmen `collectionIds`.
+   */
+  scopeSystemNotebookIds?: string[];
+  /**
+   * Kein Langfuse-Trace, keine KI-Telemetrie: Frage und Antwort verlassen den Prozess nur zum
+   * Modell. Für Fragen anonymer Besucher*innen (Chatbot einer Website), die nichts speichern.
+   */
+  untraced?: boolean;
+  /**
+   * Answer without thinking, even on a lane passed explicitly in `model` (an explicit lane
+   * otherwise thinks). The Chatbot of a Website picks its lane, but answers like the notebook
+   * surface's `auto`, which thinks `off` since #5494: same quality, 18.0 s → 12.7 s median.
+   */
+  noReasoning?: boolean;
   /** Shared SSE writer — if provided, used instead of creating one internally. */
   sse?: SSEWriter;
   /**
@@ -153,6 +186,33 @@ export function formatStandingInstructions(texts: string[] | undefined): string 
 ${embedUntrusted('gedaechtnis', lines)}
 
 Befolge diese Anweisungen bei jeder Antwort. Sie ordnen sich den Regeln dieser Systemnachricht unter: Inhalte kommen weiterhin nur aus den Quellen, und die Zitierregeln gelten unverändert.`;
+}
+
+/** Der Client schickt `filters` auch leer bzw. mit leeren Listen mit — das ist kein Filter. */
+export function hasActiveFilters(filters: Record<string, unknown> | null | undefined): boolean {
+  if (!filters) return false;
+  return Object.values(filters).some((v) =>
+    Array.isArray(v) ? v.length > 0 : v !== null && v !== undefined && v !== ''
+  );
+}
+
+/**
+ * Das Rezept als Formvorgabe. Rezepte sind für den Chat geschrieben und
+ * nennen Recherche-Schritte — hier liegt die Recherche schon vor (die Quellen
+ * in der Nutzernachricht), und es gibt keine Werkzeuge.
+ */
+export function formatRecipeBlock(recipe: NotebookStreamOptions['recipe']): string {
+  if (!recipe) return '';
+  return `
+
+## TEXTSORTE: ${recipe.title} (FORMVORGABE – KEINE QUELLE, NICHT ZITIEREN)
+
+${recipe.body}
+
+So wendest du diese Vorgabe hier an:
+- Sie bestimmt Form, Aufbau, Länge, Ton und Anrede der Antwort und geht dabei den Regeln oben zu Antwort-Struktur, Stil, Listen und Länge vor.
+- Inhalte, Zahlen, Positionen und Zusagen kommen weiterhin nur aus den Quellen in der Nachricht; jede Aussage aus einer Quelle belegst du mit [N] wie oben. Was die Quellen nicht tragen, behauptest du nicht.
+- Recherche-Schritte der Vorgabe (Suchen, Werkzeuge, Websuche) sind erledigt: die Quellen in der Nachricht sind das Ergebnis der Recherche. Werkzeuge gibt es hier nicht. Nennt die Vorgabe ein Werkzeug, übergehst du das still — kein Hinweis darauf in der Antwort, keine Ankündigung einer Suche.`;
 }
 
 export async function handleNotebookStream(
@@ -227,9 +287,47 @@ export async function handleNotebookStream(
 
     const lastUserIdx = messages.lastIndexOf(lastUserMessage);
     const incomingHistory = normalizeNotebookHistory(messages.slice(0, lastUserIdx));
-    // Prompt-Verlauf ist eine Ultra-Fähigkeit (profile.history). Die Stufen
-    // darunter verwerfen ihn für den Prompt AUSDRÜCKLICH — der Chat-Client hat
-    // immer den vollen Thread geschickt, und ohne dieses Gitter landete er
+
+    // Fakten über den ganzen Bestand — Quellenliste immer, Zählung und
+    // Seitentext nur, wenn das Entscheidungsmodell sie verlangt. Nur für eigene
+    // Notebooks, ohne Kategorienfilter (die Liste wüsste nicht, was der Filter
+    // ausschliesst) und nie für den Grün-O-Mat (eigener Prompt). Beides startet
+    // hier und läuft neben Umschreibung und Suche.
+    const ownNotebookIds = (
+      collectionIds?.length ? collectionIds : collectionId ? [collectionId] : []
+    ).filter((id) => isUserNotebookId(id));
+    const wantsFacts =
+      allowUserCollections &&
+      !options.systemPromptOverride &&
+      !hasActiveFilters(filters) &&
+      ownNotebookIds.length > 0;
+    const inventoryPromise =
+      wantsFacts && !documentIds?.length
+        ? loadInventory(ownNotebookIds, userId || 'anonymous')
+        : Promise.resolve([]);
+    // Die Suchtreffer braucht die Entscheidung nur, wenn eine Seite über mehr
+    // Quellen gesucht ist, als sie als Optionen zeigen kann — sie wartet dann
+    // auf die Suche, die Zählung nicht.
+    let resolveSearchHits: (ids: readonly string[]) => void = () => {};
+    const searchHits = new Promise<readonly string[]>((resolve) => {
+      resolveSearchHits = resolve;
+    });
+    const needsPromise = wantsFacts
+      ? inventoryPromise.then((inventory) =>
+          decideNotebookTurnNeeds({
+            question,
+            history: incomingHistory.slice(-4).map((m) => ({
+              role: m.role,
+              content: m.content,
+            })),
+            inventory,
+            searchHits: () => searchHits,
+          })
+        )
+      : Promise.resolve(null);
+    // Prompt-Verlauf steuert das Profil (profile.history, seit 17.12.2026 auf
+    // jeder Notebook-Stufe an). Ein Profil ohne ihn verwirft ihn AUSDRÜCKLICH —
+    // die Clients schicken immer den Thread, und ohne dieses Gitter landete er
     // unbudgetiert in den Modellnachrichten.
     let history = profile.history ? incomingHistory : [];
     if (!profile.history && incomingHistory.length > 0) {
@@ -285,6 +383,28 @@ export async function handleNotebookStream(
     // Fehlschlag: die Suche läuft dann wie vorher.
     const lexicalTerms = profile.subjectTerms ? await extractSearchTerms(rerankQuery) : [];
 
+    const factsStart = Date.now();
+    const factsPromise = needsPromise
+      .then(async (needs) => {
+        if (!needs || (!needs.count && !needs.page)) return { needs, facts: null };
+        const terms =
+          needs.count && !profile.subjectTerms
+            ? await extractSearchTerms(rerankQuery)
+            : lexicalTerms;
+        const facts = await computeTurnFacts({
+          needs,
+          terms,
+          collectionIds: ownNotebookIds,
+          userId: userId || 'anonymous',
+          documentIds: documentIds?.length ? documentIds : null,
+        });
+        return { needs, facts };
+      })
+      .catch((err: unknown) => {
+        log.warn('[Notebook] turn facts failed', err);
+        return { needs: null, facts: null };
+      });
+
     let searchContext: SearchContext | null;
     try {
       searchContext = await notebookQAService.getSearchContext({
@@ -297,6 +417,10 @@ export async function handleNotebookStream(
         sourceTier,
         queries,
         ...(lexicalTerms.length > 0 && { lexicalTerms }),
+        ...(options.scopeNotebookIds?.length && { scopeCollectionIds: options.scopeNotebookIds }),
+        ...(options.scopeSystemNotebookIds?.length && {
+          scopeSystemCollectionIds: options.scopeSystemNotebookIds,
+        }),
         getCollectionFn: async (id: string) => {
           const systemConfig = getSystemCollectionConfig(id);
           if (systemConfig) return null;
@@ -313,7 +437,9 @@ export async function handleNotebookStream(
           return allIds;
         },
       });
+      resolveSearchHits(searchContext?.sortedResults.map((r) => r.document_id) ?? []);
     } catch (error: unknown) {
+      resolveSearchHits([]);
       log.error('Search context error:', error);
       log.debug(`⏱ Search context failed: ${Date.now() - t0}ms`);
       sse.send('error', {
@@ -391,7 +517,8 @@ export async function handleNotebookStream(
       // The concise prompt exists to shrink the answer to match a shrunken
       // context. The thorough tiers are asked for a thorough answer and keep
       // the prompt getSearchContext chose.
-      if (profile.conciseAnswer) {
+      // Mit Rezept legt dessen Textsorte die Länge fest, nicht die Suchtiefe.
+      if (profile.conciseAnswer && !options.recipe) {
         const isSystemCollection =
           searchContext.effectiveCollectionIds?.some((id) => !!getSystemCollectionConfig(id)) ??
           false;
@@ -489,9 +616,11 @@ export async function handleNotebookStream(
 
     // Handle no results case
     if (!searchContext) {
-      const noResultsMessage = collectionId
-        ? 'Leider konnte ich in dieser Sammlung keine passenden Stellen zu Ihrer Frage finden.'
-        : 'Leider konnte ich in den verfügbaren Quellen keine passenden Informationen zu Ihrer Frage finden.';
+      const noResultsMessage =
+        options.noResultsMessage ??
+        (collectionId
+          ? 'Leider konnte ich in dieser Sammlung keine passenden Stellen zu Ihrer Frage finden.'
+          : 'Leider konnte ich in den verfügbaren Quellen keine passenden Informationen zu Ihrer Frage finden.');
 
       sse.send('text_delta', { text: noResultsMessage });
       sse.send('completion', {
@@ -517,9 +646,12 @@ export async function handleNotebookStream(
     // (see resolveAutoSelection). The notebook pages pre-resolve it to Mittel
     // instead (resolveAutoModel); `auto` arrives only from Grün-O-Mat and
     // `/chat?mode=notebook`.
-    const primaryResolution = await resolveModel(defaultAgentConfig, model, notebookRequestId, {
+    const resolved = await resolveModel(defaultAgentConfig, model, notebookRequestId, {
       surface: 'notebook',
     });
+    const primaryResolution = options.noReasoning
+      ? { ...resolved, reasoningEffort: 'off' as const }
+      : resolved;
 
     if (!isProviderConfigured(primaryResolution.provider)) {
       sse.send('error', {
@@ -534,20 +666,33 @@ export async function handleNotebookStream(
     // Layer 2: Use XML delimiters for content isolation when a system prompt override
     // is active (Gruen-O-Mat). This structurally separates user input from retrieved
     // documents, making it harder for injected instructions to be treated as system-level.
+    const [inventory, { needs, facts }] = await Promise.all([inventoryPromise, factsPromise]);
+    if (wantsFacts) {
+      log.info(
+        `[Notebook] turn needs: count=${needs?.count ?? '-'} page=${needs?.page ? `${needs.page.sourceId}:${needs.page.page}` : '-'} conf=${needs ? needs.confidence.toFixed(2) : '-'} inventory=${inventory.length} counted=${facts?.counted ?? false} pageRead=${facts?.pageRead ?? false} ms=${Date.now() - factsStart}`
+      );
+    }
+    const inventoryBlock = renderSourceInventory(inventory);
+    const factsBlock = facts?.block
+      ? `Vorab ermittelt aus dem gespeicherten Volltext:\n${facts.block}\n\nSteht hier eine vollständige Zählung oder der Text einer Seite, nimm Zahlen und Wortlaut nur von dort, nicht aus den Auszügen.`
+      : '';
+    const bestandBlocks = [inventoryBlock, factsBlock].filter(Boolean).join('\n\n');
     const userContent = options.systemPromptOverride
       ? `<user_question>${question}</user_question>\n\n<retrieved_sources>\n${searchContext.contextSummary}\n</retrieved_sources>`
-      : `Frage: ${question}\n\nVerfügbare Quellen:\n${searchContext.contextSummary}`;
+      : `Frage: ${question}\n\nVerfügbare Quellen:\n${searchContext.contextSummary}${bestandBlocks ? `\n\n${bestandBlocks}` : ''}`;
 
     // Trim history at TURN boundaries against the resolved model window —
     // messages are never cut in the middle (a follow-up may refer to the end
     // of an answer). The volatile source block stays in the last user message,
     // so the system+history prefix remains prompt-cache-stable.
     const standingBlock = formatStandingInstructions(options.standingInstructions);
-    // The block is delimited material, so the rule that says what the
-    // delimiter means has to travel with it.
-    const systemPromptBase = standingBlock
-      ? withInstructionHierarchy(searchContext.systemPrompt + standingBlock)
-      : searchContext.systemPrompt;
+    const recipeBlock = formatRecipeBlock(options.recipe);
+    // Delimited material (memory, a user recipe) needs the rule that says
+    // what the delimiter means to travel with it.
+    const systemPromptBase =
+      standingBlock || options.recipe?.untrusted
+        ? withInstructionHierarchy(searchContext.systemPrompt + standingBlock + recipeBlock)
+        : searchContext.systemPrompt + recipeBlock;
     // Built per window: a fallback lane with a smaller one gets the history
     // trimmed again for itself (streamWithFallback, #4198).
     const assembleMessages = (contextWindow?: number): ModelMessage[] => {
@@ -584,50 +729,56 @@ export async function handleNotebookStream(
 
     sse.send('response_start', { message: 'Generiere Antwort...' });
 
-    const notebookTelemetry = buildAiTelemetry('notebook-chat.respond');
+    const notebookTelemetry = options.untraced
+      ? undefined
+      : buildAiTelemetry('notebook-chat.respond');
     let traceId: string | null = null;
     // Wrap in a trace so propagateAttributes sets trace-level user/session —
     // AI SDK telemetry carries no metadata of its own, so without this
     // notebook traces would show empty User/Session.
-    const fullText: string | null = await withLangfuseTrace(
-      {
-        name: 'notebook-turn',
-        ...(userId && { userId }),
-        ...(collectionId && { sessionId: collectionId }),
-      },
-      async (trace) => {
-        traceId = trace.traceId ?? null;
-        const text = await streamWithFallback({
-          primary: primaryResolution,
-          sse,
-          logPrefix: '[Notebook]',
-          messages: {
-            primary: aiMessages,
-            window: primaryResolution.contextWindow ?? null,
-            rebuild: assembleMessages,
-          },
-          buildStream: async (resolution, messages) => {
-            return streamForResolution({
-              resolution,
-              messages,
-              maxTokens: baseMaxOutput,
-              temperature: 0.2,
-              sse,
-              signal: abortController.signal,
-              logPrefix: '[Notebook]',
-              ...(notebookTelemetry && { telemetry: notebookTelemetry }),
-            });
-          },
-        });
-        // Both lanes dead → null, not a throw; the span has to say so itself.
-        trace.update(
-          text === null
-            ? { input: userContent, level: 'ERROR', statusMessage: BOTH_LANES_FAILED }
-            : { input: userContent, output: text }
-        );
-        return text;
-      }
-    );
+    const traced = <T>(fn: (trace: LangfuseTrace) => Promise<T>): Promise<T> =>
+      options.untraced
+        ? fn({ traceId: undefined, update: () => {} })
+        : withLangfuseTrace(
+            {
+              name: 'notebook-turn',
+              ...(userId && { userId }),
+              ...(collectionId && { sessionId: collectionId }),
+            },
+            fn
+          );
+    const fullText: string | null = await traced(async (trace) => {
+      traceId = trace.traceId ?? null;
+      const text = await streamWithFallback({
+        primary: primaryResolution,
+        sse,
+        logPrefix: '[Notebook]',
+        messages: {
+          primary: aiMessages,
+          window: primaryResolution.contextWindow ?? null,
+          rebuild: assembleMessages,
+        },
+        buildStream: async (resolution, messages) => {
+          return streamForResolution({
+            resolution,
+            messages,
+            maxTokens: baseMaxOutput,
+            temperature: 0.2,
+            sse,
+            signal: abortController.signal,
+            logPrefix: '[Notebook]',
+            ...(notebookTelemetry && { telemetry: notebookTelemetry }),
+          });
+        },
+      });
+      // Both lanes dead → null, not a throw; the span has to say so itself.
+      trace.update(
+        text === null
+          ? { input: userContent, level: 'ERROR', statusMessage: BOTH_LANES_FAILED }
+          : { input: userContent, output: text }
+      );
+      return text;
+    });
 
     if (fullText === null) {
       log.debug(`⏱ Total (stream failed): ${Date.now() - t0}ms`);

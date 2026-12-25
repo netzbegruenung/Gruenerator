@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 const importUploadedMedia = vi.fn(async () => ({ id: 'media-1', shareToken: 'tok' }));
 
+vi.mock('../../utils/redis/index.js', () => ({ redisClient: { get: async () => null } }));
 vi.mock('../sharedMediaService.js', () => ({
   getSharedMediaService: () => ({ importUploadedMedia }),
 }));
@@ -84,6 +85,45 @@ async function upload(user: string, extraMetadata = ''): Promise<string> {
   expect(patch.status).toBe(204);
   return id;
 }
+
+/** A tus request on an existing upload. */
+async function tus(user: string, method: string, id: string) {
+  const res = await fetch(`${base}/api/uploads/${id}`, {
+    method,
+    headers: {
+      'x-test-user': user,
+      'tus-resumable': '1.0.0',
+      ...(method === 'PATCH' && {
+        'upload-offset': '10',
+        'content-type': 'application/offset+octet-stream',
+      }),
+    },
+  });
+  return { status: res.status, body: await res.text() };
+}
+
+describe('tus requests on an existing upload', () => {
+  it.each(['GET', 'HEAD', 'PATCH', 'DELETE'])(
+    '%s answers another user like a missing upload',
+    async (method) => {
+      const id = await upload('alice');
+      const missing = await tus('mallory', method, 'doesnotexist0123456789');
+
+      expect(await tus('mallory', method, id)).toEqual(missing);
+
+      expect(missing.status).toBe(404);
+      expect((await getUploadStatus(id)).exists).toBe(true);
+    }
+  );
+
+  it('lets the owner read, inspect and delete', async () => {
+    const id = await upload('alice');
+    expect(await tus('alice', 'GET', id)).toEqual({ status: 200, body: BYTES.toString() });
+    expect((await tus('alice', 'HEAD', id)).status).toBe(200);
+    expect((await tus('alice', 'DELETE', id)).status).toBe(204);
+    expect((await getUploadStatus(id)).exists).toBe(false);
+  });
+});
 
 describe('upload ownership', () => {
   it('records the authenticated user, ignoring a forged header and metadata pair', async () => {

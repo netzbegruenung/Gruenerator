@@ -7,14 +7,17 @@
 
 import { type PersistedStep } from './agenticLoop/types.js';
 import { documentContextKind } from './artifactGeneration.js';
+import { awaitsCardClick } from './awaitingConfirmation.js';
 import { sharepicVariantCall } from './sharepicToolCalls.js';
 
 import type { SearchResult, ThreadToolContext } from '../../../agents/langgraph/ChatGraph/types.js';
+import type { PersistedConfirmAction } from '@gruenerator/contracts';
 
 /** The `tool_results` keys these projections read. */
 export interface ToolStepRow {
   toolCalls?: unknown;
   searchResults?: unknown[] | null;
+  confirmActions?: PersistedConfirmAction[] | null;
 }
 
 /**
@@ -46,7 +49,8 @@ export function toToolSteps(rows: ToolStepRow[], limit: number): PersistedStep[]
     const calls = (Array.isArray(row.toolCalls) ? row.toolCalls : []) as PersistedStep[];
     for (const c of [...calls].reverse()) {
       if (c && typeof c === 'object' && typeof (c as PersistedStep).toolName === 'string') {
-        steps.push(c);
+        const cards = awaitsCardClick(c.result) ? row.confirmActions : null;
+        steps.push(cards?.length ? { ...c, turnCards: cards } : c);
       }
     }
     if (steps.length >= limit) break;

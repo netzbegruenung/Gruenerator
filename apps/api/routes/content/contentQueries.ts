@@ -8,7 +8,8 @@ import {
 } from '@gruenerator/contracts';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { CANVAS_SUBTYPE } from '../../services/canvas/canvasRepository.js';
+import { CANVAS_SUBTYPE, NOT_VORLAGE_SNAPSHOT } from '../../services/canvas/canvasRepository.js';
+import { canvasThumbnailForClient } from '../../services/media/thumbnailUrl.js';
 import {
   USER_VISIBLE_SHARE_STATUSES,
   creationFeedWhere,
@@ -378,6 +379,7 @@ export async function fetchCanvases(
   const where = withCursor(
     `cd.document_subtype = $2
      AND cd.is_deleted = false
+     AND ${NOT_VORLAGE_SNAPSHOT}
      AND ${collabAccessWhere(1)}`,
     'cd.updated_at',
     'cd.id',
@@ -422,7 +424,7 @@ export async function fetchCanvasesByIds(
 }
 
 function canvasColumns(user: number): string {
-  return `cd.id, cd.title, cd.updated_at, cdoc.thumbnail_url,
+  return `cd.id, cd.title, cd.updated_at, cdoc.thumbnail_url, cdoc.format, cdoc.page_count,
           p.display_name AS creator_name,
           ${collabAccessType(user)} AS access_type`;
 }
@@ -432,6 +434,8 @@ interface CanvasRow {
   title: string | null;
   updated_at: Date | string;
   thumbnail_url: string | null;
+  format: string | null;
+  page_count: number | null;
   creator_name: string | null;
   access_type: string | null;
 }
@@ -446,7 +450,9 @@ function toCanvasItem(row: CanvasRow): CanvasContentItem {
     deleteEndpoint: `/api/canvas/${row.id}`,
     creatorName: row.creator_name,
     accessType: toAccessType(row.access_type),
-    thumbnailUrl: row.thumbnail_url,
+    thumbnailUrl: canvasThumbnailForClient(row.id, row.thumbnail_url),
+    format: row.format,
+    pageCount: row.page_count,
   };
 }
 

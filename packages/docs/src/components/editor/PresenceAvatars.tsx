@@ -1,6 +1,6 @@
-import { HocuspocusProvider } from '@hocuspocus/provider';
+import { type HocuspocusProvider } from '@hocuspocus/provider';
 import { cn } from '@gruenerator/ui';
-import { useCollaborators } from '@gruenerator/collab';
+import { readableTextOn, useCollaborators } from '@gruenerator/collab';
 
 interface PresenceAvatarsProps {
   provider: HocuspocusProvider | null;
@@ -30,11 +30,12 @@ export const PresenceAvatars = ({
           <div
             key={collaborator.id}
             className={cn(
-              '-ml-2 flex shrink-0 items-center justify-center rounded-full border-2 border-background font-semibold text-white shadow-sm first:ml-0',
+              '-ml-2 flex shrink-0 items-center justify-center rounded-full border-2 border-background font-semibold shadow-sm first:ml-0',
               compact ? 'h-7 w-7 text-xs first:ml-0 -ml-1.5' : 'h-8 w-8 text-sm'
             )}
             style={{
               backgroundColor: collaborator.color,
+              color: readableTextOn(collaborator.color),
               zIndex: visibleCollaborators.length - index,
             }}
             title={collaborator.name}
@@ -45,7 +46,7 @@ export const PresenceAvatars = ({
         {hasOverflow && (
           <div
             className={cn(
-              '-ml-2 flex shrink-0 items-center justify-center rounded-full border-2 border-background bg-grey-500 font-semibold text-white shadow-sm first:ml-0',
+              '-ml-2 flex shrink-0 items-center justify-center rounded-full border-2 border-background bg-grey-600 font-semibold text-white shadow-sm first:ml-0',
               compact ? 'h-7 w-7 text-[0.625rem] first:ml-0 -ml-1.5' : 'h-8 w-8 text-xs'
             )}
             title={`${remainingCount} weitere Personen`}

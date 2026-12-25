@@ -26,8 +26,8 @@ import {
 import { useNavigate } from 'react-router-dom';
 
 import { getPublicAppOrigin } from '../../../utils/platform';
-import { useNotebookCollections } from '../../auth/hooks/useProfileData';
 import { useGroups } from '../../groups/hooks/useGroups';
+import { useNotebookCollections } from '../../profile/hooks/useProfileData';
 import { useTrashUndoToast } from '../../trash/trashUndoToast';
 import { useNotebookGroupShares } from '../hooks/useNotebookSharing';
 
@@ -55,7 +55,7 @@ function useFlash(): [string | null, (msg: string) => void] {
  * geöffnetem Menü — sonst rendert jede Karte der Liste bei jedem Ladeschritt
  * mit. Das Löschen läuft nach dem Schließen weiter (`mutateAsync`).
  */
-function OwnNotebookActions({ collection }: { collection: NotebookCollection }) {
+export function OwnNotebookActions({ collection }: { collection: NotebookCollection }) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const showTrashUndo = useTrashUndoToast();

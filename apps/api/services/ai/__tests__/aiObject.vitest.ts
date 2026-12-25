@@ -19,6 +19,8 @@
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 
 const executeProvider = vi.fn();
+const log = vi.hoisted(() => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn() }));
+vi.mock('../../../utils/logger.js', () => ({ createLogger: () => log }));
 
 vi.mock('../execution/index.js', () => ({
   executeProvider: (...args: unknown[]) => executeProvider(...args),
@@ -88,6 +90,18 @@ describe('aiObject', () => {
 
     expect(result).toEqual({ ok: true, data: { title: 'Fact Sheet' } });
     expect(executeProvider).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a confidential answer out of the log', async () => {
+    const rejected = toolCall({ text: 'Geheimes Wort' });
+    answering(rejected, rejected);
+    await aiObject({ ...base, isConfidential: true });
+    expect(log.warn).toHaveBeenCalled();
+    expect(JSON.stringify(log.warn.mock.calls)).not.toContain('Geheimes');
+
+    answering(rejected, rejected);
+    await aiObject(base);
+    expect(JSON.stringify(log.warn.mock.calls)).toContain('Geheimes');
   });
 
   it('forces the tool call rather than relying on the prompt', async () => {
@@ -441,5 +455,48 @@ describe('aiObject — confirm, the async second gate', () => {
     await aiObject({ ...base, confirm });
     expect(confirm).toHaveBeenCalledTimes(1);
     expect(confirm).toHaveBeenCalledWith({ title: 'ok' }, 2, expect.any(Number));
+  });
+});
+
+describe('aiObject — onPartial, the draft while the model writes', () => {
+  /** Plays the provider: reports argument text through the envelope's hook, then answers. */
+  function streamingThen(texts: string[], response: unknown) {
+    executeProvider.mockReset();
+    executeProvider.mockImplementationOnce(
+      async (_provider: string, _id: string, request: Record<string, any>) => {
+        for (const text of texts) request.onToolInputText?.(text);
+        // Let the lenient parses settle before the call returns.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        return response;
+      }
+    );
+  }
+
+  it('hands the lenient parse of the arguments so far to the listener', async () => {
+    streamingThen(['{"title":"Fact', '{"title":"Fact Sheet"'], toolCall({ title: 'Fact Sheet' }));
+    const drafts: Record<string, unknown>[] = [];
+
+    const result = await aiObject({ ...base, onPartial: (draft) => drafts.push(draft) });
+
+    expect(result).toEqual({ ok: true, data: { title: 'Fact Sheet' } });
+    expect(drafts.at(-1)).toEqual({ title: 'Fact Sheet' });
+    expect(drafts.every((d) => typeof d === 'object' && !Array.isArray(d))).toBe(true);
+  });
+
+  it('puts no streaming hook on the envelope when nobody listens', async () => {
+    answering(toolCall({ title: 'X' }));
+
+    await aiObject(base);
+
+    expect(requestAt(0).onToolInputText).toBeUndefined();
+  });
+
+  it('ignores argument text that does not parse to an object', async () => {
+    streamingThen(['"just a string"', '[1,2'], toolCall({ title: 'X' }));
+    const drafts: unknown[] = [];
+
+    await aiObject({ ...base, onPartial: (draft) => drafts.push(draft) });
+
+    expect(drafts).toEqual([]);
   });
 });

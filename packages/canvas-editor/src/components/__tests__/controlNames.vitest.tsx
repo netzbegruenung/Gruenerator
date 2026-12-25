@@ -125,19 +125,16 @@ describe('Balken settings', () => {
 });
 
 describe('colour swatches', () => {
-  it('FloatingColorPicker names brand colours and marks the current one', async () => {
+  it('FloatingColorPicker names what it colours; the swatches sit in the colour panel', async () => {
     const { container } = render(
-      <FloatingColorPicker
-        currentColor="#005538"
-        onColorSelect={() => {}}
-        isExpanded
-        onExpandChange={() => {}}
-        allowCustom={false}
-      />
+      <>
+        <FloatingColorPicker currentColor="#005538" onOpen={() => {}} variant="font" />
+        <FloatingColorPicker currentColor="#005538" onOpen={() => {}} />
+      </>
     );
-    expect(screen.getByRole('button', { name: 'Tanne', pressed: true })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Sand', pressed: false })).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Farbpalette' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Textfarbe ändern' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Farbe ändern' })).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Farbpalette' })).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
   });
 

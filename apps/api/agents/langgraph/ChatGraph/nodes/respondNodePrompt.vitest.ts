@@ -21,6 +21,10 @@ import {
   runWithDecisionJournal,
 } from '../../../../utils/decisionJournal.js';
 
+import { INSTRUCTION_HIERARCHY_RULE } from '../../../../routes/chat/services/untrustedContent.js';
+
+import { INLINE_SOURCE_URL_RULE, SOURCE_LINK_RULE } from './sourceLinkRule.js';
+
 import type * as productKnowledge from '../../../../services/chat/productKnowledge.js';
 import type { ChatGraphState, TurnMaterialItem } from '../types.js';
 
@@ -153,6 +157,7 @@ function makeState(overrides: Partial<ChatGraphState> = {}): ChatGraphState {
     activeRecipeId: null,
     userInstructions: null,
     projectInstructions: null,
+    projectDocs: null,
     memoryContext: null,
     chatHistoryContext: null,
     summaryContext: null,
@@ -211,6 +216,7 @@ const protokoll = {
   documentId: null,
   summary: 'Beschluss vom 3. Mai.',
   hasFileData: false,
+  pdfFillable: false,
   createdAt: new Date('2026-09-20T10:00:00Z'),
 };
 
@@ -268,6 +274,34 @@ const fullMaterial = {
   intent: 'search',
   userInstructions: 'Ich bin Pressesprecherin im Landesverband.',
   projectInstructions: { projectName: 'Wärmeplanung', text: 'Antworte im Du.' },
+  projectDocs: [{ id: '11111111-1111-1111-1111-111111111111', title: 'Wärmeplan', kind: 'doc' }],
+  projectTaskBoard: {
+    board: { id: '22222222-2222-2222-2222-222222222222', title: 'Wahlkampf' },
+    tasks: [
+      {
+        cardId: 'row-1',
+        title: 'Flyer freigeben',
+        dueDate: '2026-09-02',
+        status: 'To-do',
+        assignees: ['Moritz'],
+        mine: true,
+      },
+    ],
+    openCount: 3,
+  },
+  friendContext: {
+    cards: [
+      {
+        boardId: '22222222-2222-2222-2222-222222222222',
+        boardTitle: 'Wahlkampf',
+        cardId: 'row-1',
+        title: 'Flyer freigeben',
+        dueDate: '2026-09-02',
+      },
+    ],
+    folders: ['Kampagne'],
+    connectorId: null,
+  },
   memoryContext: '### Dauerhafte Anweisungen\nNr. 1 (01.09.2026): Ab jetzt duzen.',
   chatHistoryContext: '## FRÜHERE GESPRÄCHE\n\nEs ging um Verkehr.',
   boardContext: 'Spalte To Do: Karte „Antrag schreiben"',
@@ -524,6 +558,15 @@ const GOLDEN_CASES: readonly Case[] = [
     name: 'direct mit verbotener artefakt-aktion',
     state: makeState({ intent: 'direct', forbiddenArtifactAction: 'edit_document' } as never),
   },
+  {
+    // „Mach daraus eine txt-Datei" sagte keins der alten Torwörter; ohne den
+    // Hinweis aufs Dokument-Menü kam „Ich kann keine Dateien schreiben".
+    name: 'direct mit dateiwunsch txt',
+    state: makeState({
+      intent: 'direct',
+      messages: [{ role: 'user', content: 'Mach mir daraus eine txt' }],
+    } as never),
+  },
   { name: 'komplexe frage', state: makeState({ complexity: 'complex' } as never) },
   { name: 'aktives rezept (system)', state: makeState({ activeSkillMention: 'instagram' }) },
   {
@@ -721,6 +764,7 @@ describe('Blockliste — Auswahl und Reihenfolge', () => {
       'system-role',
       'degradation-notes',
       'product-identity',
+      'paste-rule',
       'intent-guidance',
       'pipeline-source-text',
       'answer-rules',
@@ -904,6 +948,31 @@ describe('Blockliste — Auswahl und Reihenfolge', () => {
   });
 });
 
+// #5615: mit inlineSourceLinks stehen die URLs im Quellenblock — die Regel
+// darf sie dann nicht verbieten und stattdessen `quelle:N` verlangen.
+describe('Quellenlinks im Einzelpfad', () => {
+  it('verlinkt bei inlineSourceLinks die echte URL statt quelle:N', async () => {
+    const base = makeState();
+    const state = makeState({
+      intent: 'search',
+      ...withSources,
+      agentConfig: { ...base.agentConfig, inlineSourceLinks: true },
+    } as never);
+    const prompt = await buildSystemMessage(state);
+    expect(prompt).toContain('Quelle-URL:');
+    expect(prompt).toContain(INLINE_SOURCE_URL_RULE);
+    expect(prompt).not.toContain(SOURCE_LINK_RULE);
+  });
+
+  it('bleibt sonst bei quelle:N ohne URLs', async () => {
+    const prompt = await buildSystemMessage(
+      makeState({ intent: 'search', ...withSources } as never)
+    );
+    expect(prompt).not.toContain('Quelle-URL:');
+    expect(prompt).toContain(SOURCE_LINK_RULE);
+  });
+});
+
 describe('Prosa im Loop verliert nichts', () => {
   const prose = (intent: string) => makeState({ ...withAgentDefaultRecipe, intent } as never);
   const LOOP = { retrievalExpected: true, loop: true } as const;
@@ -961,7 +1030,10 @@ describe('Prosa im Loop verliert nichts', () => {
 
   it('leaves visual block guidance to the recipe on the loop path', async () => {
     const state = makeState({ visualBlocks: [...VISUAL_BLOCK_KINDS] });
-    expect(await buildSystemMessage(state, LOOP)).not.toContain('## VISUELLE BAUSTEINE');
+    const loop = await buildSystemMessage(state, LOOP);
+    expect(loop).not.toContain('## VISUELLE BAUSTEINE');
+    // Nur der Hinweis bleibt, sonst streitet das Modell die Fähigkeit ab.
+    expect(loop).toContain('lade dafür vorher das Rezept visuelle-bausteine');
     // Der Einzelpfad behält die Anleitung, ebenso ein Loop ohne Katalog-Rezept.
     expect(await buildSystemMessage(state, {})).toContain('## VISUELLE BAUSTEINE');
     const noTool = makeState({
@@ -1029,6 +1101,120 @@ describe('recallAsMessage', () => {
     const without = await buildSystemMessage(state(), { ...OPTS, recallAsMessage: true });
     expect(without).not.toContain('RELEVANTE VERGANGENE GESPRÄCHE');
     expect(withRecall.replace(`\n\n${RECALL}`, '')).toBe(without);
+  });
+});
+
+describe('buildTurnPrompt — turnBlocksAsMessage (Prefix-Cache)', () => {
+  const OPTS = {
+    retrievalExpected: true,
+    loop: true,
+    recallAsMessage: true,
+    turnBlocksAsMessage: true,
+  } as const;
+
+  it('hält den Prompt über verschiedene Turns und Personen bytegleich', async () => {
+    const a = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const b = await buildTurnPrompt(
+      makeState({
+        intent: 'search',
+        messages: [{ role: 'user', content: 'Schreib einen Post zum Klimageld' }],
+        userInstructions: 'Ich bin Pressesprecherin im KV Köln.',
+      }),
+      OPTS
+    );
+    expect(a.systemMessage).toBe(b.systemMessage);
+    expect(a.systemMessage).toContain('Du bist der Grünerator-Agent');
+    expect(a.turnBlocks).not.toBe(b.turnBlocks);
+  });
+
+  it('hält den Prompt auch bei Paste und Folgefrage zu einem Paste bytegleich', async () => {
+    const paste = 'Termine: 12.01. Neujahrsempfang';
+    const base = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const variants = [
+      makeState({
+        intent: 'produktion',
+        ...material([
+          {
+            kind: 'paste',
+            name: 'Eingefügter Text.txt',
+            heading: PASTED_TEXT_HEADING,
+            text: paste,
+          },
+        ]),
+        messages: [{ role: 'user', content: 'Hier sind die Termine' }],
+      } as never),
+      makeState({
+        intent: 'produktion',
+        messages: [{ role: 'user', content: 'Mach aus der Datei einen Post' }],
+        wholeDocument: {
+          origin: 'thread',
+          ask: 'paste',
+          docs: [{ name: 'Eingefügter Text.txt', text: paste, documentId: 'd1' }],
+          chars: paste.length,
+          budgetChars: 10000,
+          fits: true,
+        },
+      } as never),
+    ];
+    for (const state of variants) {
+      expect((await buildTurnPrompt(state, OPTS)).systemMessage).toBe(base.systemMessage);
+    }
+  });
+
+  it('gibt die Paste-Regel als Anweisung des Turns mit', async () => {
+    const pasted = await buildTurnPrompt(
+      makeState({
+        intent: 'produktion',
+        ...material([
+          { kind: 'paste', name: 'Eingefügter Text.txt', heading: PASTED_TEXT_HEADING, text: 'x' },
+        ]),
+        messages: [{ role: 'user', content: 'Hier' }],
+      } as never),
+      OPTS
+    );
+    expect(pasted.turnBlocks).toContain('Bestreite nie, dass es ihn gibt');
+    expect(pasted.systemMessage).not.toContain('Bestreite nie, dass es ihn gibt');
+  });
+
+  // Bewusste Ausnahme (Kommentar an `isNeutralTurn`): ein Zusammenfassungs-Turn
+  // tauscht die Rolle. Wer das ändert, misst vorher mit dem Eval `summary-neutral`.
+  it('tauscht bei einer Zusammenfassung die Rolle — die einzige Ausnahme', async () => {
+    const base = await buildTurnPrompt(makeState({ intent: 'direct' }), OPTS);
+    const summary = await buildTurnPrompt(
+      makeState({
+        intent: 'summary',
+        messages: [{ role: 'user', content: 'Fasse das Dokument zusammen' }],
+      } as never),
+      OPTS
+    );
+    expect(summary.systemMessage).not.toBe(base.systemMessage);
+    expect(summary.systemMessage).toContain('Dokumente objektiv und neutral zusammenfasst');
+  });
+
+  it('schickt Datum, Nutzerkontext und Antwort-Regeln in die zweite Nachricht', async () => {
+    const { systemMessage, turnBlocks } = await buildTurnPrompt(makeState(), OPTS);
+    for (const perTurn of ['Heutiges Datum:', '## NUTZERKONTEXT', '## ANTWORT-REGELN']) {
+      expect(systemMessage).not.toContain(perTurn);
+      expect(turnBlocks).toContain(perTurn);
+    }
+  });
+
+  it('verliert keinen Block, nur die Hierarchie-Regel hängt der Loop selbst an', async () => {
+    const state = () => makeState({ userInstructions: 'Duz mich.' });
+    const whole = await buildTurnPrompt(state(), { ...OPTS, turnBlocksAsMessage: false });
+    const split = await buildTurnPrompt(state(), OPTS);
+    expect(whole.turnBlocks).toBeNull();
+    expect(whole.systemMessage).toContain(INSTRUCTION_HIERARCHY_RULE);
+    const both = `${split.systemMessage}\n${split.turnBlocks ?? ''}`;
+    expect(both).not.toContain(INSTRUCTION_HIERARCHY_RULE.trim());
+    const lines = (text: string) =>
+      text
+        .split('\n')
+        .map((l) => l.trim())
+        .filter(Boolean);
+    expect(lines(both).sort()).toEqual(
+      lines(whole.systemMessage.replace(INSTRUCTION_HIERARCHY_RULE, '')).sort()
+    );
   });
 });
 

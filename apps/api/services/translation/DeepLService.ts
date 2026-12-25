@@ -1,7 +1,7 @@
 /**
  * DeepL client — text translation, document translation, languages and the
  * v3 multilingual glossary. Native `fetch`, no `deepl-node`: the house style
- * for paid external APIs (Linkup, GreenPT) keeps retry policy, error
+ * for paid external APIs (Staan, GreenPT) keeps retry policy, error
  * semantics and cost accounting in our own hands, and the whole surface we
  * use is ~10 endpoints.
  *
@@ -611,10 +611,4 @@ export function getDeepLService(): DeepLService | null {
     log.info(`[DeepL] Service initialized (${_instance.baseUrl})`);
   }
   return _instance;
-}
-
-/** Test-only: reset the singleton. */
-export function _resetDeepLServiceForTests(): void {
-  _instance = null;
-  deeplCircuit.reset();
 }

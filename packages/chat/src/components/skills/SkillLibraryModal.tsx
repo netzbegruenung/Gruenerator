@@ -141,6 +141,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
               placeholder="Rezepte durchsuchen…"
               aria-label="Rezepte durchsuchen"
               className="flex-1 bg-transparent text-sm text-foreground outline-none placeholder:text-foreground-muted"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- inside the modal, opened by the user
               autoFocus
             />
           </div>
@@ -149,7 +150,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
         <div className="flex-1 overflow-y-auto px-2 py-2">
           {grouped.map(({ category, label, items }) => (
             <div key={category} className="mb-1">
-              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted/60">
+              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted">
                 {label}
               </div>
               {items.map((skill) => {
@@ -162,7 +163,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
                       className="flex flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
                       onClick={() => onSelect(skill)}
                     >
-                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-secondary-600">
+                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-secondary-600 dark:text-secondary-400">
                         {Icon ? <Icon className="h-5 w-5" /> : null}
                       </span>
                       <div className="min-w-0 flex-1">
@@ -181,7 +182,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
                         title={isFav ? 'Aus Favoriten entfernen' : 'Zu Favoriten hinzufügen'}
                       >
                         <Star
-                          className={`h-4 w-4 ${isFav ? 'fill-secondary-600 text-secondary-600' : 'text-foreground-muted'}`}
+                          className={`h-4 w-4 ${isFav ? 'fill-secondary-600 text-secondary-600 dark:text-secondary-400' : 'text-foreground-muted'}`}
                         />
                       </button>
                     )}
@@ -193,7 +194,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
 
           {myRecipes.length > 0 && (
             <div className="mb-1">
-              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted/60">
+              <div className="px-3 pb-1 pt-3 text-[10px] font-semibold uppercase tracking-wider text-foreground-muted">
                 Meine Rezepte
               </div>
               {/* Eigene Rezepte stehen im Plus-Menü ohnehin; ein Bibliotheks-Stern gibt es nur für Katalog-Rezepte. */}
@@ -206,7 +207,7 @@ export function SkillLibraryModal({ open, onClose, onSelect }: SkillLibraryModal
                       className="flex flex-1 items-center gap-3 rounded-lg px-3 py-2.5 text-left transition-colors hover:bg-primary/5"
                       onClick={() => onSelect(skill)}
                     >
-                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-secondary-600">
+                      <span className="flex h-8 w-8 flex-shrink-0 items-center justify-center rounded-md text-secondary-600 dark:text-secondary-400">
                         <Icon className="h-5 w-5" />
                       </span>
                       <div className="min-w-0 flex-1">

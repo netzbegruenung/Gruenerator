@@ -3,20 +3,16 @@ import { EMPTY_FORM } from '@gruenerator/shared/grueneratoren';
 import { describe, expect, it } from 'vitest';
 
 import {
-  copyTitle,
   currentModelId,
   customRecipeOptions,
   defaultScheduleFor,
   missingForSave,
   MODEL_OPTIONS,
-  newAgentIdentifier,
   taskInstructionTooLong,
   toggleIn,
 } from './agentEditorLogic';
 
 const valid = { ...EMPTY_FORM, title: 'T', description: 'D', systemRole: 'Du bist hilfreich.' };
-
-const bytes = (n: number) => Uint8Array.from({ length: n }, (_, i) => i * 11);
 
 describe('agentEditorLogic', () => {
   it('gates saving on title, description and a 10-char Anleitung', () => {
@@ -31,16 +27,6 @@ describe('agentEditorLogic', () => {
     expect(taskInstructionTooLong({ ...valid, systemRole: 'x'.repeat(4001) })).toBe(true);
   });
 
-  it('builds identifiers that satisfy the contract regex', () => {
-    expect(newAgentIdentifier('Presse & Medien!', bytes)).toMatch(/^[a-z0-9-]+$/);
-    expect(newAgentIdentifier('', bytes)).toMatch(/^agent-[a-z0-9]+$/);
-  });
-
-  it('keeps a copied title within 100 characters', () => {
-    expect(copyTitle('Klima')).toBe('Klima (Kopie)');
-    expect(copyTitle('x'.repeat(100))).toHaveLength(100);
-  });
-
   it('toggles list membership', () => {
     expect(toggleIn(['a'], 'b')).toEqual(['a', 'b']);
     expect(toggleIn(['a', 'b'], 'a')).toEqual(['b']);
@@ -50,6 +36,16 @@ describe('agentEditorLogic', () => {
     const m = MODEL_OPTIONS[0];
     expect(currentModelId({ model: m.model, provider: m.provider })).toBe(m.id);
     expect(currentModelId({ model: 'nope', provider: 'mistral' })).toBeNull();
+  });
+
+  it('still finds the tier of an agent saved with a former model of that tier', () => {
+    // F0: stored pairs from before the tier's model was swapped.
+    expect(currentModelId({ model: 'mistral-large-4', provider: 'mistral' })).toBe(
+      'gruenerator-ultra'
+    );
+    expect(currentModelId({ model: 'gemma-4-31b-it', provider: 'cortecs' })).toBe(
+      'gruenerator-medium'
+    );
   });
 
   it('defaults the timezone by locale', () => {

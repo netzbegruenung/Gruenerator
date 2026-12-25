@@ -17,6 +17,9 @@ import { McpToolUI } from './McpToolUI';
 import { PressemitteilungExamplesToolRender } from './PressemitteilungExamplesToolRender';
 import { ResearchToolRender } from './ResearchToolRender';
 import { RunPythonToolUI } from './RunPythonToolUI';
+import { SharepicToolRender } from './SharepicToolRender';
+import { SiteCreateToolUI, SiteSketchToolUI } from './SiteCreatorToolUI';
+import { SiteEditToolUI } from './SiteEditToolUI';
 import { TabelleAuswertenToolUI } from './TabelleAuswertenToolUI';
 import { ToolApprovalCard, type ToolApprovalState } from './ToolApprovalCard';
 import { ToolGrantCard } from './ToolGrantCard';
@@ -100,6 +103,9 @@ const DEDICATED_RENDERS: Partial<Record<UiToolName, (props: ToolRenderProps) => 
     <AskHumanToolUI args={args ?? {}} result={result} addResult={addResult} />
   ),
   run_python: ({ args, result }) => <RunPythonToolUI args={args ?? {}} result={result} />,
+  sharepic: ({ toolCallId, args, result }) => (
+    <SharepicToolRender toolCallId={toolCallId} args={args ?? {}} result={result} />
+  ),
   website_erkunden: ({ args, result }) => (
     <BrowserSessionToolRender args={args ?? {}} result={result} />
   ),
@@ -107,6 +113,16 @@ const DEDICATED_RENDERS: Partial<Record<UiToolName, (props: ToolRenderProps) => 
     <TabelleAuswertenToolUI args={args ?? {}} result={result} />
   ),
   mcp_tool: ({ args, result }) => <McpToolUI args={args ?? {}} result={result} />,
+  site_skizze: ({ args }) => <SiteSketchToolUI args={args ?? {}} />,
+  site_anlegen: ({ toolName, args, result }) => (
+    <SiteCreateToolUI toolName={toolName} args={args ?? {}} result={result} />
+  ),
+  site_bearbeiten: ({ toolName, args, result }) => (
+    <SiteEditToolUI toolName={toolName} args={args ?? {}} result={result} />
+  ),
+  site_neu_aufbauen: ({ toolName, args, result }) => (
+    <SiteEditToolUI toolName={toolName} args={args ?? {}} result={result} />
+  ),
   // Die Argumente SIND der Grant (toolGrantPartFields).
   mcp_tool_grant: ({ args }) => <ToolGrantCard grant={args as unknown as McpToolGrant} />,
 };

@@ -12,14 +12,12 @@
  */
 
 import fs from 'fs/promises';
-import path, { dirname } from 'path';
-import { fileURLToPath } from 'url';
+import path from 'path';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { createLogger } from '../../utils/logger.js';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-
-const STATIONERY_DIR = path.resolve(path.join(__dirname, '../../uploads/letterhead-stationery'));
+const STATIONERY_DIR = uploadsPath('letterhead-stationery');
 const log = createLogger('letterheadStationery');
 
 export type StationeryType = 'pdf' | 'png' | 'jpg';

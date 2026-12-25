@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { fromThreadMessageLike } from '@assistant-ui/react';
 
 import { ATTACHMENT_META_PART_NAME } from '../lib/attachmentMeta';
 import { PASTED_TEXT_ATTACHMENT_NAME, PASTED_TEXT_PREVIEW_PART_NAME } from '../lib/pastedText';
@@ -200,12 +201,13 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     }
   });
 
-  // Mobile reloads notebook threads through this converter, so the mode chip
-  // has to survive here too, not only in `convertNotebookLoadedMessages`.
-  it('rehydrates the notebook answer mode and its reason', () => {
-    const custom = customOf({ answerMode: 'praezision', answerModeReason: 'pregate' });
-    expect(custom.answerMode).toBe('praezision');
-    expect(custom.answerModeReason).toBe('pregate');
+  it('does not copy a persisted answerMode into custom', () => {
+    const custom = customOf({
+      answerMode: 'praezision',
+      answerModeReason: 'pregate',
+    } as Parameters<typeof customOf>[0]);
+    expect('answerMode' in custom).toBe(false);
+    expect('answerModeReason' in custom).toBe(false);
   });
 
   it('rehydrates the source tier note only for documents-first', () => {
@@ -214,17 +216,59 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     expect('sourceTier' in customOf({ intent: 'direct' })).toBe(false);
   });
 
-  it('keeps the mode without a reason, and drops an unknown mode or reason', () => {
-    expect(customOf({ answerMode: 'chat', answerModeReason: 'bogus' })).toMatchObject({
-      answerMode: 'chat',
+  it('rehydrates persisted confirm cards with their decision state (#6838)', () => {
+    const custom = customOf({
+      confirmActions: [
+        {
+          actionId: 'a1',
+          type: 'save_as_doc',
+          title: 'Dokument erstellen',
+          status: 'confirmed',
+          resultUrl: '/document/doc-1',
+          threadId: 't1',
+        },
+        { actionId: 'a2', type: 'modify_board', title: 'Board bearbeiten', status: 'expired' },
+        { actionId: 'a3', type: 'create_group', title: 'Projekt erstellen', status: 'open' },
+      ],
     });
-    expect('answerModeReason' in customOf({ answerMode: 'chat', answerModeReason: 'bogus' })).toBe(
-      false
-    );
-    expect('answerMode' in customOf({ answerMode: 'turbo', answerModeReason: 'guard' })).toBe(
-      false
-    );
-    expect('answerMode' in customOf({ intent: 'direct' })).toBe(false);
+    expect(custom.confirmActions).toEqual([
+      {
+        actionId: 'a1',
+        type: 'save_as_doc',
+        title: 'Dokument erstellen',
+        description: '',
+        icon: 'file-text',
+        metadata: [],
+        confirmLabel: 'Bestätigen',
+        cancelLabel: 'Abbrechen',
+        threadId: 't1',
+        status: 'confirmed',
+        resultUrl: '/document/doc-1',
+      },
+      expect.objectContaining({ actionId: 'a2', status: 'expired' }),
+      expect.objectContaining({ actionId: 'a3', status: 'open' }),
+    ]);
+  });
+
+  it('drops invalid persisted confirm cards and unsafe result urls (#6838)', () => {
+    const custom = customOf({
+      confirmActions: [
+        null,
+        { actionId: 42 },
+        {
+          actionId: 'a1',
+          type: 'save_as_doc',
+          title: 'X',
+          status: 'confirmed',
+          resultUrl: 'javascript:alert(1)',
+        },
+        { actionId: 'a2', type: 'save_as_doc', title: 'Y', status: 'bogus' },
+      ],
+    });
+    expect(custom.confirmActions).toEqual([
+      expect.objectContaining({ actionId: 'a1', status: 'confirmed' }),
+    ]);
+    expect((custom.confirmActions as Array<{ resultUrl?: string }>)[0]?.resultUrl).toBeUndefined();
   });
 
   it('drops an interrupted assistant row that has neither text nor tool cards', () => {
@@ -467,9 +511,13 @@ describe('convertToThreadMessageLike — reload reconstruction', () => {
     expect(custom.streamMetadata).toEqual({ intent: 'research', searchCount: 3 });
   });
 
-  it('emits no custom metadata for a bare message (nothing to rehydrate)', () => {
-    const [msg] = convertToThreadMessageLike([{ id: 'm1', role: 'assistant', content: 'hi' }]);
-    expect(msg?.metadata).toBeUndefined();
+  it('emits no custom metadata for a bare message but the stored row of an answer', () => {
+    const [question, answer] = convertToThreadMessageLike([
+      { id: 'm0', role: 'user', content: 'hey' },
+      { id: 'm1', role: 'assistant', content: 'hi' },
+    ]);
+    expect(question?.metadata).toBeUndefined();
+    expect(answer?.metadata).toEqual({ custom: { persistedMessageId: 'm1' } });
   });
 
   it('carries the persisted timestamp as a Date (day separators need it on reload)', () => {
@@ -726,6 +774,26 @@ describe('convertNotebookLoadedMessages', () => {
     },
   ];
 
+  it('brings back the recipe line of an answer, with and without a trace', () => {
+    const recipesUsed = [{ mention: 'wahlpruefstein-nrw', title: 'Wahlprüfsteine NRW' }];
+    const custom = (metadata: Record<string, unknown>) =>
+      (
+        convertNotebookLoadedMessages([
+          { id: 'a3', role: 'assistant', content: 'Antwort', metadata },
+        ])[0]!.metadata as { custom: Record<string, unknown> }
+      ).custom;
+    expect(custom({ recipesUsed }).streamMetadata).toEqual({
+      intent: 'direct',
+      searchCount: 0,
+      recipesUsed,
+    });
+    expect(custom({ recipesUsed, traceId: 't1' }).streamMetadata).toMatchObject({
+      traceId: 't1',
+      recipesUsed,
+    });
+    expect(custom({}).streamMetadata).toBeUndefined();
+  });
+
   it('keeps one card per toolCallId in a precision answer', () => {
     const [answer] = convertNotebookLoadedMessages([
       {
@@ -859,14 +927,12 @@ describe('convertNotebookLoadedMessages', () => {
     expect(custom.question).toBe('');
   });
 
-  describe('answer mode (precision turns)', () => {
+  describe('persisted precision turns', () => {
     const precisionRow: LoadedMessage = {
       id: 'a1',
       role: 'assistant',
       content: 'Es sind drei Quellen [1].',
       metadata: {
-        answerMode: 'praezision',
-        answerModeReason: 'guard',
         toolCalls: [
           {
             toolCallId: 's1',
@@ -885,11 +951,19 @@ describe('convertNotebookLoadedMessages', () => {
       },
     };
 
-    it('brings the mode and its reason back for the chip', () => {
-      const [answer] = convertNotebookLoadedMessages([precisionRow]);
+    it('does not copy answerMode on reload', () => {
+      const [answer] = convertNotebookLoadedMessages([
+        {
+          ...precisionRow,
+          metadata: {
+            ...precisionRow.metadata,
+            answerMode: 'praezision',
+          } as LoadedMessage['metadata'],
+        },
+      ]);
       const custom = answer?.metadata?.custom as Record<string, unknown>;
-      expect(custom.answerMode).toBe('praezision');
-      expect(custom.answerModeReason).toBe('guard');
+      expect('answerMode' in custom).toBe(false);
+      expect('answerModeReason' in custom).toBe(false);
     });
 
     it('rebuilds the loop steps as cards before the text, failures included', () => {
@@ -914,27 +988,6 @@ describe('convertNotebookLoadedMessages', () => {
         },
         { type: 'text', text: 'Es sind drei Quellen [1].' },
       ]);
-    });
-
-    it('keeps the mode without a reason (older rows persist only the mode)', () => {
-      const [answer] = convertNotebookLoadedMessages([
-        { id: 'a1', role: 'assistant', content: 'Antwort.', metadata: { answerMode: 'chat' } },
-      ]);
-      const custom = answer?.metadata?.custom as Record<string, unknown>;
-      expect(custom.answerMode).toBe('chat');
-      expect('answerModeReason' in custom).toBe(false);
-    });
-
-    it('shows no mode for an answer without one, or with an unknown value', () => {
-      const [plain, unknown] = convertNotebookLoadedMessages([
-        { id: 'a1', role: 'assistant', content: 'Alt.' },
-        { id: 'a2', role: 'assistant', content: 'Neu.', metadata: { answerMode: 'turbo' } },
-      ]);
-      for (const m of [plain, unknown]) {
-        const custom = m?.metadata?.custom as Record<string, unknown>;
-        expect(custom.answerMode).toBeUndefined();
-        expect(custom.answerModeReason).toBeUndefined();
-      }
     });
   });
 });
@@ -1120,5 +1173,57 @@ describe('convertToThreadMessageLike — grant cards', () => {
       toolName: 'mcp_tool_grant',
       args: grant,
     });
+  });
+});
+
+// assistant-ui core 0.3.43 (#11433) verwirft beim Einlesen jeden Tool-Aufruf,
+// dessen `approval` nicht exakt die deklarierte Form hat — still, ohne Fehler.
+// Unser Speicherformat muss deshalb durch `fromThreadMessageLike` kommen, sonst
+// verschwindet nach dem Update jede gespeicherte Freigabe-Karte.
+describe('convertToThreadMessageLike — Freigaben überstehen fromThreadMessageLike', () => {
+  const call = {
+    toolCallId: 'call_mail',
+    toolName: 'mail__send',
+    args: { to: 'a@example.test' },
+    title: 'E-Mail senden',
+    serverName: 'Mail',
+  };
+
+  function toolPartsAfterImport(metadata: LoadedMessage['metadata']) {
+    const [like] = convertToThreadMessageLike([
+      { id: 'm1', role: 'assistant', content: 'Darf ich?', ...(metadata ? { metadata } : {}) },
+    ]);
+    const message = fromThreadMessageLike(like!, 'm1', { type: 'complete', reason: 'unknown' });
+    return message.content.filter((p) => p.type === 'tool-call');
+  }
+
+  it('keeps a stored pending tool approval as a valid approval part', () => {
+    const parts = toolPartsAfterImport({
+      pendingApproval: { approvalTurnId: 'appr-1', calls: [call] },
+    });
+    expect(parts).toHaveLength(1);
+    const part = parts[0]!;
+    expect(part.toolCallId).toBe('call_mail');
+    expect(typeof part.approval?.id).toBe('string');
+    expect(part.approval?.id).not.toBe('');
+    expect(part.approval?.approved).toBeUndefined();
+    expect(part.result).toBeUndefined();
+  });
+
+  it('keeps a stored decided approval pill', () => {
+    const parts = toolPartsAfterImport({
+      pendingApproval: {
+        approvalTurnId: 'appr-1',
+        calls: [call],
+        resolved: true,
+        decisions: [{ toolCallId: 'call_mail', approved: false, optionId: 'reject-once' }],
+      },
+    });
+    expect(parts).toEqual([
+      expect.objectContaining({
+        toolCallId: 'call_mail__approval',
+        approval: expect.objectContaining({ approved: false, optionId: 'reject-once' }),
+      }),
+    ]);
   });
 });

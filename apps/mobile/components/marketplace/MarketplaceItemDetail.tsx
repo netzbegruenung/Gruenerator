@@ -19,6 +19,7 @@ import { AgentGlyph } from '../agentura/AgentGlyph';
 import { shareLink } from '../agentura/detail/DetailParts';
 import { Button } from '../common/Button';
 import { ReportSheet, type ReportTarget } from '../common/ReportSheet';
+import { wholeWords } from '../common/wholeWords';
 
 import { kindView, marketplaceCardProps } from './kindViews';
 import { MarketplaceDiscussion } from './MarketplaceDiscussion';
@@ -121,7 +122,11 @@ export function MarketplaceItemDetail({
         )}
         <View style={styles.titles}>
           <Text style={[styles.meta, { color: theme.textSecondary }]}>{card.meta}</Text>
-          <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+          <Text
+            style={[styles.title, { color: theme.text }]}
+            accessibilityRole="header"
+            {...wholeWords(card.title)}
+          >
             {card.title}
           </Text>
         </View>

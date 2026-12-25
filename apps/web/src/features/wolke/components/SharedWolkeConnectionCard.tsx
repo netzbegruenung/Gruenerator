@@ -35,9 +35,9 @@ const SharedWolkeConnectionCard = ({
   const sharedAtDate = entry.sharedAt ? new Date(entry.sharedAt).toLocaleDateString('de-DE') : null;
 
   const handleTest = async () => {
-    if (!link.share_link) return;
     try {
-      const result = await testMutation.mutateAsync(link.share_link);
+      // Per Id: der Server prüft mit dem gespeicherten Passwort.
+      const result = await testMutation.mutateAsync({ shareLinkId: link.id });
       if (result.success) {
         onSuccess?.('Verbindung erfolgreich getestet!');
       } else {

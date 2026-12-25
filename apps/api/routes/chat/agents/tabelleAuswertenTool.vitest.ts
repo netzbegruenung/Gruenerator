@@ -4,11 +4,24 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
-const { codegenMock, persistMock, threadAttachmentsMock, verifyMock } = vi.hoisted(() => ({
+const {
+  codegenMock,
+  persistMock,
+  threadAttachmentsMock,
+  threadTabularFilesMock,
+  verifyMock,
+  sandboxMock,
+  sandboxConfigured,
+} = vi.hoisted(() => ({
   codegenMock: vi.fn(),
   persistMock: vi.fn(),
   threadAttachmentsMock: vi.fn(async (): Promise<unknown[]> => []),
+  threadTabularFilesMock: vi.fn(
+    async (): Promise<Array<{ name: string; mimeType: string; data: string }>> => []
+  ),
   verifyMock: vi.fn(async (): Promise<string | null> => null),
+  sandboxMock: vi.fn(),
+  sandboxConfigured: { value: false },
 }));
 
 vi.mock('../../../agents/langgraph/ChatGraph/nodes/pandasComputeNode.js', () => ({
@@ -18,15 +31,25 @@ vi.mock('../services/computeAssetStorage.js', () => ({ persistComputeAssets: per
 vi.mock('../services/computeResultVerifier.js', () => ({ verifyComputeResult: verifyMock }));
 vi.mock('../services/attachmentPersistenceService.js', () => ({
   getThreadAttachments: threadAttachmentsMock,
+  getThreadTabularFiles: threadTabularFilesMock,
 }));
+vi.mock('../../../services/codeSandbox/meliousCodeSandbox.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  isMeliousSandboxConfigured: () => sandboxConfigured.value,
+  runInMeliousSandbox: sandboxMock,
+}));
+
+import { SandboxInputTooLargeError } from '../../../services/codeSandbox/meliousCodeSandbox.js';
 
 import {
   clientCanUseTabularToolFrom,
   isTabelleAuswertenMountable,
   makeTabelleAuswertenTool,
   tabelleAuswertenClientTool,
+  tabelleRunsInClient,
   TABELLE_AUSWERTEN_TOOL,
 } from './tabelleAuswertenTool.js';
+import { EndgueltigerWerkzeugFehler } from './toolFailure.js';
 
 import type { ChatGraphState } from '../../../agents/langgraph/ChatGraph/types.js';
 import type { PersistedStep } from '../services/agenticLoop/types.js';
@@ -83,6 +106,25 @@ describe('tabelle_auswerten: Client-Fähigkeit', () => {
       })
     ).toBe(true);
   });
+
+  it('App ohne Python ⇒ montierbar, sobald die Sandbox eingerichtet ist', () => {
+    const app = { ...base, clientCanRunPython: false, clientCanUseTabularTool: false };
+    sandboxConfigured.value = false;
+    expect(isTabelleAuswertenMountable(app)).toBe(false);
+    sandboxConfigured.value = true;
+    expect(isTabelleAuswertenMountable(app)).toBe(true);
+    expect(tabelleRunsInClient(app)).toBe(false);
+    sandboxConfigured.value = false;
+  });
+
+  it('alter Client ⇒ rechnet auf dem Server statt im Browser', () => {
+    expect(
+      tabelleRunsInClient({
+        clientCanRunPython: true,
+        clientCanUseTabularTool: clientCanUseTabularToolFrom(['run_python']),
+      })
+    ).toBe(false);
+  });
 });
 
 // Live 27.10.2026: statt zu rufen schrieb das Modell „Bitte bestätige den Aufruf
@@ -133,6 +175,7 @@ describe('tabelle_auswerten resolve', () => {
       documentId: 'd1',
       summary: null,
       hasFileData: true,
+      pdfFillable: false,
     };
     threadAttachmentsMock.mockResolvedValueOnce([table]);
     codegenMock.mockResolvedValueOnce({ pythonCode: 'print(1)' });
@@ -416,5 +459,167 @@ describe('tabelle_auswerten toToolResult', () => {
       userId: 'u1',
     });
     expect(verifyMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('tabelle_auswerten auf dem Server (App)', () => {
+  const csv = { name: 'umsatz.csv', mimeType: 'text/csv', data: 'QQ==' };
+  let sent: Array<{ event: string; payload: unknown }>;
+  let serverState: ChatGraphState;
+  const callOptions = (toolCallId: string) =>
+    ({ toolCallId, messages: [], abortSignal: new AbortController().signal }) as never;
+
+  const makeTool = () =>
+    makeTabelleAuswertenTool({
+      state: serverState,
+      sse: {
+        send: (event: string, payload: unknown) => sent.push({ event, payload }),
+      } as unknown as SSEWriter,
+      threadId: 't1',
+    });
+
+  beforeEach(() => {
+    sent = [];
+    serverState = {
+      ...state,
+      agentConfig: { userId: 'u1' },
+      lastUserTextNoMentions: 'Wie viel Umsatz im März?',
+    } as unknown as ChatGraphState;
+    codegenMock.mockReset().mockResolvedValue({ pythonCode: 'print("Summe:", 42)' });
+    sandboxMock.mockReset();
+    threadTabularFilesMock.mockReset().mockResolvedValue([csv]);
+    persistMock.mockReset().mockImplementation(async (_u: string, p: unknown) => p);
+    verifyMock.mockReset().mockResolvedValue(null);
+  });
+
+  it('rechnet in der Sandbox, sendet das compute-Event und setzt das frische Ergebnis', async () => {
+    sandboxMock.mockResolvedValueOnce({
+      ok: true,
+      stdout: 'Summe: 42',
+      error: null,
+      figures: ['UE5H'],
+      files: [{ name: 'export.csv', base64: 'YSxi' }],
+    });
+
+    const out = (await makeTool().execute?.(
+      { auftrag: 'Summe Umsatz', modus: 'auswerten' },
+      callOptions('c1')
+    )) as Record<string, unknown>;
+
+    expect(sandboxMock).toHaveBeenCalledWith('print("Summe:", 42)', [csv]);
+    expect(out).toMatchObject({ ergebnis: 'Summe: 42', dateien: ['export.csv'] });
+    const compute = sent.find((s) => s.event === 'compute')?.payload as {
+      compute: { entries: unknown; figures: string[]; files: unknown };
+    };
+    expect(compute.compute.entries).toEqual([{ label: 'Summe', value: '42' }]);
+    expect(compute.compute.figures).toEqual(['UE5H']);
+    expect(compute.compute.files).toEqual([{ name: 'export.csv', b64: 'YSxi' }]);
+    expect(serverState.computedResultFresh).toBe(true);
+  });
+
+  it('nimmt die Datei dieses Zuges, wenn der Thread sie noch nicht hat', async () => {
+    threadTabularFilesMock.mockResolvedValueOnce([]);
+    serverState.turnTabularTexts = [
+      { name: 'neu.csv', text: 'a', mimeType: 'text/csv', data: 'Qg==' },
+    ];
+    sandboxMock.mockResolvedValueOnce({
+      ok: true,
+      stdout: 'x: 1',
+      error: null,
+      figures: [],
+      files: [],
+    });
+
+    await makeTool().execute?.({ auftrag: 'Zähle', modus: 'auswerten' }, callOptions('c1'));
+
+    expect(sandboxMock.mock.calls[0]?.[1]).toEqual([
+      { name: 'neu.csv', mimeType: 'text/csv', data: 'Qg==' },
+    ]);
+  });
+
+  it('ein Python-Fehler geht mit Code zurück, und die Korrektur sieht ihn', async () => {
+    sandboxMock
+      .mockResolvedValueOnce({
+        ok: false,
+        stdout: '',
+        error: "KeyError: 'Umsatz'",
+        figures: [],
+        files: [],
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        stdout: 'Summe: 42',
+        error: null,
+        figures: [],
+        files: [],
+      });
+    const tabelle = makeTool();
+
+    const first = (await tabelle.execute?.(
+      { auftrag: 'Summe Umsatz', modus: 'auswerten' },
+      callOptions('c1')
+    )) as Record<string, unknown>;
+    await tabelle.execute?.(
+      { auftrag: 'Summe Spalte Betrag', modus: 'auswerten' },
+      callOptions('c2')
+    );
+
+    expect(first).toEqual({ error: "KeyError: 'Umsatz'", code: 'print("Summe:", 42)' });
+    expect(codegenMock.mock.calls[1]?.[1]).toEqual({
+      mode: 'analyze',
+      previousCode: 'print("Summe:", 42)',
+      previousError: "KeyError: 'Umsatz'",
+    });
+  });
+
+  it('nach drei gescheiterten Läufen kein weiterer Versuch', async () => {
+    sandboxMock.mockResolvedValue({
+      ok: false,
+      stdout: '',
+      error: 'KeyError',
+      figures: [],
+      files: [],
+    });
+    const tabelle = makeTool();
+    for (const id of ['c1', 'c2', 'c3']) {
+      await tabelle.execute?.({ auftrag: 'Summe', modus: 'auswerten' }, callOptions(id));
+    }
+
+    const fourth = await tabelle.execute?.(
+      { auftrag: 'Summe', modus: 'auswerten' },
+      callOptions('c4')
+    );
+
+    expect(fourth).toEqual({
+      error: 'Nicht mehr erneut versuchen — antworte ohne Rechnung und sag das.',
+    });
+    expect(sandboxMock).toHaveBeenCalledTimes(3);
+  });
+
+  it('zu große Tabelle ⇒ endgültiger Fehler, kein Wiederholen', async () => {
+    sandboxMock.mockRejectedValueOnce(new SandboxInputTooLargeError(120_000));
+    await expect(
+      makeTool().execute?.({ auftrag: 'Summe', modus: 'auswerten' }, callOptions('c1'))
+    ).rejects.toBeInstanceOf(EndgueltigerWerkzeugFehler);
+  });
+
+  it('Sandbox nicht erreichbar ⇒ Fehler ohne compute-Event', async () => {
+    sandboxMock.mockRejectedValueOnce(new Error('HTTP 500'));
+    const out = await makeTool().execute?.(
+      { auftrag: 'Summe', modus: 'auswerten' },
+      callOptions('c1')
+    );
+    expect(out).toEqual({ error: 'Die Berechnung auf dem Server ist gerade nicht erreichbar.' });
+    expect(sent).toEqual([]);
+  });
+
+  it('keine Tabelle auf dem Server ⇒ Fehler, kein Sandbox-Lauf', async () => {
+    threadTabularFilesMock.mockResolvedValueOnce([]);
+    const out = await makeTool().execute?.(
+      { auftrag: 'Summe', modus: 'auswerten' },
+      callOptions('c1')
+    );
+    expect(out).toMatchObject({ error: expect.stringContaining('nicht vor') });
+    expect(sandboxMock).not.toHaveBeenCalled();
   });
 });

@@ -39,6 +39,10 @@ describe('safeHref', () => {
   ])('keeps %s', (v) => expect(safeHref(v)).toBe(v));
   it('builds a tel link from a formatted number', () =>
     expect(telHref('+49 (30) 123-45')).toBe('tel:+493012345'));
+  it('drops the bracketed trunk zero after a country code', () =>
+    expect(telHref('+49 (0)30 1234567')).toBe('tel:+49301234567'));
+  it('keeps the leading zero of a national number', () =>
+    expect(telHref('(030) 1234567')).toBe('tel:0301234567'));
   it('refuses a short phone number', () => expect(telHref('12')).toBeNull());
 });
 
@@ -113,7 +117,7 @@ describe('visibleBlocks', () => {
   it('numbers the anchors of repeated types', () => {
     const s = fullSnapshot();
     const anchors = blockAnchors([
-      ...s.sections.blocks,
+      ...s.sections.pages[0]!.blocks,
       { id: 'more', type: 'themes', items: [] },
       { id: 'evenmore', type: 'themes', items: [] },
     ]);
@@ -144,14 +148,14 @@ describe('copy, meta, grounds', () => {
       `Datenschutzerklärung – ${fullSnapshot().site_title}`
     ));
   it('maps the variant to grounds', () => {
-    expect(sectionGround('dunkel', 'hero', 'de-DE')).toBe('surface');
+    expect(sectionGround('dunkel', 'hero', 'de-DE')).toBe('deep');
     expect(sectionGround('hell', 'hero', 'de-DE')).toBe('surface');
+    expect(sectionGround('leuchtend', 'hero', 'de-DE')).toBe('vivid');
     expect(sectionGround('leuchtend', 'themes', 'de-DE')).toBe('deep');
     expect(sectionGround('hell', 'footer', 'de-DE')).toBe('deep');
   });
   it('tints only the austrian light about section, every other combination is unchanged', () => {
     const parts = [
-      'header',
       'hero',
       'about',
       'heroImage',
@@ -162,8 +166,7 @@ describe('copy, meta, grounds', () => {
       'footer',
     ] as const;
     const expected = {
-      header: ['deep', 'surface', 'vivid'],
-      hero: ['surface', 'surface', 'surface'],
+      hero: ['deep', 'surface', 'vivid'],
       about: ['paper', 'paper', 'paper'],
       heroImage: ['photo', 'photo', 'photo'],
       themes: ['surface', 'paper', 'deep'],
@@ -195,7 +198,26 @@ describe('copy, meta, grounds', () => {
       home: '/anna',
       impressum: '/anna/impressum',
       datenschutz: '/anna/datenschutz',
+      page: expect.any(Function),
+      sitemap: '/anna/sitemap.xml',
+      chat: '/anna/chat',
+      blogPaths: {
+        index: '/anna/blog',
+        indexPage: expect.any(Function),
+        post: expect.any(Function),
+        term: expect.any(Function),
+        feed: '/anna/blog/feed.xml',
+      },
     }));
+  it('builds blog paths', () => {
+    const blog = sitePaths('anna').blogPaths;
+    expect(blog.indexPage(1)).toBe('/anna/blog');
+    expect(blog.indexPage(2)).toBe('/anna/blog?seite=2');
+    expect(blog.post('mein-text')).toBe('/anna/blog/mein-text');
+    expect(blog.term('category', 'verkehr')).toBe('/anna/blog/kategorie/verkehr');
+    expect(blog.term('tag', 'rad')).toBe('/anna/blog/schlagwort/rad');
+    expect(sitePaths('anna', true).blogPaths.feed).toBe('/blog/feed.xml');
+  });
   it('builds the max fixture', () => {
     const s = maxSnapshot();
     expect(s.site_title).toHaveLength(120);

@@ -1,6 +1,13 @@
-import { filterGroupFeed, groupFeedKindMeta, type GroupFeedItem } from '@gruenerator/shared/groups';
+import {
+  PROJECT_SEARCH_STATE_LABELS,
+  filterGroupFeed,
+  feedItemDisplayKind,
+  groupFeedKindMeta,
+  searchSummary,
+  type GroupFeedItem,
+} from '@gruenerator/shared/groups';
 import { Ionicons } from '@react-native-vector-icons/ionicons';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { canOpenInApp } from '../../hooks/useGroupContent';
@@ -8,11 +15,11 @@ import { type ShareItemActions } from '../../hooks/useShareItemActions';
 import { useTheme } from '../../hooks/useTheme';
 import { BODY_FONT } from '../../theme';
 import { MenuActionSheet } from '../chat/MenuActionSheet';
-import { SHEET_HANDOFF_MS } from '../common/CreateMenuSheet';
+import { SHEET_HANDOFF_MS } from '../common/sheetHandoff';
 
 import { FEED_KIND_ICONS } from './feedIcons';
-import { buildKnowledgeActions, DISCUSS_ID, KNOWLEDGE_SEARCH_FROM } from './knowledgeMenu';
-import { useProjekteTone } from './projekteTone';
+import { buildKnowledgeActions, DISCUSS_ID, KNOWLEDGE_SHOWN } from './knowledgeMenu';
+import { ProjectCard } from './ProjectList';
 import { projectRoleLabel } from './shareMenu';
 
 interface ProjectKnowledgeListProps {
@@ -22,10 +29,23 @@ interface ProjectKnowledgeListProps {
   shareActions: ShareItemActions | null;
   /** `null`: hier gibt es keinen Austausch (persönliches oder System-Projekt). */
   onDiscuss: ((item: GroupFeedItem) => void) | null;
+  /** Andere Karten mit derselben Zeilenliste (Rezepte) setzen Titel und Leertext selbst. */
+  title?: string;
+  /** „In Dateien suchen“ — die Präposition hängt am Titel, deshalb eigens. */
+  searchLabel?: string;
+  emptyText?: ReactNode;
+  /** Rechts neben dem Titel, z. B. „+ Rezept“. */
+  headerAction?: ReactNode;
+  /** Unter der Liste, z. B. die Rezepte des Landesverbands. */
+  footer?: ReactNode;
+  /** Eine Karte nur einer Art: ohne Art in der Zeile, ohne „durchsuchbar“-Zeile. */
+  singleKind?: boolean;
+  /** „x von y durchsuchbar“ unter dem Titel; in Office und Studio nicht. */
+  showSearchable?: boolean;
 }
 
 /**
- * „Wissen“: was Chats im Projekt nutzen können — Dateien, Texte, Notebooks,
+ * Was Chats im Projekt nutzen können — „Dateien“ (Dateien, Texte, Docs …), „Notebooks“,
  * Rezepte, Agents … — als eine Liste. Tippen öffnet, „…“ bzw. langes Drücken
  * zeigt das Zeilenmenü.
  */
@@ -34,10 +54,19 @@ export function ProjectKnowledgeList({
   onOpen,
   shareActions,
   onDiscuss,
+  title = 'Dateien',
+  searchLabel = 'In Dateien suchen',
+  emptyText = 'Noch keine Dateien. Mit „+“ lädst du Dateien hoch oder legst Texte und Docs an, die Chats in diesem Projekt nutzen.',
+  headerAction = null,
+  footer = null,
+  singleKind = false,
+  showSearchable = true,
 }: ProjectKnowledgeListProps) {
   const theme = useTheme();
-  const tone = useProjekteTone();
   const [query, setQuery] = useState('');
+  // Suche über die Lupe im Kopf, nicht als stehendes Feld.
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [showAll, setShowAll] = useState(false);
   const [menuItem, setMenuItem] = useState<GroupFeedItem | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   useEffect(
@@ -47,7 +76,14 @@ export function ProjectKnowledgeList({
     []
   );
 
-  const visible = filterGroupFeed(items, query);
+  const searching = searchOpen && query.trim().length > 0;
+  const matches = filterGroupFeed(items, query);
+  // Beim Suchen zählt jeder Treffer; sonst nur die ersten Zeilen, bis jemand aufklappt.
+  const visible = searching || showAll ? matches : matches.slice(0, KNOWLEDGE_SHOWN);
+  const toggleSearch = () => {
+    setQuery('');
+    setSearchOpen((v) => !v);
+  };
   const menuActions = useMemo(
     () =>
       menuItem
@@ -58,35 +94,66 @@ export function ProjectKnowledgeList({
   const hasMenu = (item: GroupFeedItem) =>
     buildKnowledgeActions(item, !!onDiscuss, shareActions?.actionsFor(item) ?? []).length > 0;
 
+  const summary = searchSummary(items);
+
   return (
-    <View style={[styles.card, { backgroundColor: theme.card }]}>
+    <ProjectCard style={styles.card}>
       <View style={styles.head}>
-        <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
-          Wissen
-        </Text>
+        {title ? (
+          <Text style={[styles.title, { color: theme.text }]} accessibilityRole="header">
+            {title}
+          </Text>
+        ) : (
+          <View style={styles.title} />
+        )}
         {items.length > 0 ? (
-          <Text style={[styles.count, { color: theme.textSecondary }]}>{items.length}</Text>
+          <Pressable
+            onPress={toggleSearch}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={
+              searchOpen
+                ? title
+                  ? `Suche in „${title}“ schließen`
+                  : 'Suche schließen'
+                : searchLabel
+            }
+            style={styles.searchToggle}
+          >
+            <Ionicons
+              name={searchOpen ? 'close' : 'search'}
+              size={18}
+              color={theme.textSecondary}
+            />
+          </Pressable>
         ) : null}
+        {headerAction}
       </View>
 
-      {items.length === 0 ? (
-        <Text style={[styles.note, { color: theme.textSecondary }]}>
-          Noch nichts hinterlegt. Mit „+“ legst du Dateien, Texte oder Notebooks ab, die Chats in
-          diesem Projekt nutzen.
+      {!singleKind && showSearchable && summary.total > 0 ? (
+        <Text style={[styles.rowMeta, { color: theme.textSecondary }]}>
+          {summary.searchable} von {summary.total} durchsuchbar
         </Text>
+      ) : null}
+
+      {items.length === 0 ? (
+        emptyText ? (
+          <Text style={[styles.note, { color: theme.textSecondary }]}>{emptyText}</Text>
+        ) : null
       ) : (
         <>
-          {items.length > KNOWLEDGE_SEARCH_FROM ? (
+          {searchOpen ? (
             <View style={[styles.search, { backgroundColor: theme.buttonBackground }]}>
               <Ionicons name="search" size={16} color={theme.textSecondary} />
               <TextInput
                 value={query}
                 onChangeText={setQuery}
-                placeholder="Im Wissen suchen"
+                placeholder={searchLabel}
                 placeholderTextColor={theme.textSecondary}
-                accessibilityLabel="Im Wissen suchen"
+                accessibilityLabel={searchLabel}
                 style={[styles.searchInput, { color: theme.text }]}
                 returnKeyType="search"
+                autoFocus
               />
             </View>
           ) : null}
@@ -98,7 +165,15 @@ export function ProjectKnowledgeList({
             visible.map((item) => {
               const openable = canOpenInApp(item);
               const menu = hasMenu(item);
-              const label = [groupFeedKindMeta(item.kind).label, projectRoleLabel(item)]
+              const displayKind = feedItemDisplayKind(item);
+              const label = [
+                singleKind ? null : groupFeedKindMeta(displayKind).label,
+                projectRoleLabel(item),
+                openable ? null : 'nur im Web',
+                item.searchState && item.searchState !== 'ready'
+                  ? PROJECT_SEARCH_STATE_LABELS[item.searchState]
+                  : null,
+              ]
                 .filter(Boolean)
                 .join(' · ');
               return (
@@ -112,17 +187,24 @@ export function ProjectKnowledgeList({
                     accessibilityHint={menu ? 'Gedrückt halten für weitere Optionen' : undefined}
                     style={styles.rowMain}
                   >
-                    <Ionicons name={FEED_KIND_ICONS[item.kind]} size={20} color={tone.accent} />
+                    <Ionicons
+                      name={FEED_KIND_ICONS[displayKind]}
+                      size={20}
+                      color={theme.textSecondary}
+                    />
                     <View style={styles.rowText}>
                       <Text style={[styles.rowTitle, { color: theme.text }]} numberOfLines={1}>
                         {item.title}
                       </Text>
-                      <Text
-                        style={[styles.rowMeta, { color: theme.textSecondary }]}
-                        numberOfLines={1}
-                      >
-                        {label}
-                      </Text>
+                      {/* In einer Karte nur einer Art bleibt oft nichts übrig — dann keine leere Zeile. */}
+                      {label ? (
+                        <Text
+                          style={[styles.rowMeta, { color: theme.textSecondary }]}
+                          numberOfLines={1}
+                        >
+                          {label}
+                        </Text>
+                      ) : null}
                     </View>
                   </Pressable>
                   {menu ? (
@@ -140,8 +222,20 @@ export function ProjectKnowledgeList({
               );
             })
           )}
+          {!searching && matches.length > KNOWLEDGE_SHOWN ? (
+            <Pressable
+              onPress={() => setShowAll((v) => !v)}
+              accessibilityRole="button"
+              style={styles.showAll}
+            >
+              <Text style={[styles.showAllText, { color: theme.textSecondary }]}>
+                {showAll ? 'Weniger anzeigen' : `Alle ${matches.length} anzeigen`}
+              </Text>
+            </Pressable>
+          ) : null}
         </>
       )}
+      {footer}
 
       <MenuActionSheet
         visible={menuItem !== null}
@@ -160,15 +254,17 @@ export function ProjectKnowledgeList({
         }}
         onClose={() => setMenuItem(null)}
       />
-    </View>
+    </ProjectCard>
   );
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 16, padding: 16, gap: 4 },
-  head: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  title: { fontFamily: BODY_FONT, fontSize: 17, fontWeight: '700' },
-  count: { fontFamily: BODY_FONT, fontSize: 14 },
+  card: { paddingHorizontal: 20, paddingVertical: 12, gap: 4 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  title: { flex: 1, fontFamily: BODY_FONT, fontSize: 17 },
+  searchToggle: { width: 36, height: 36, alignItems: 'center', justifyContent: 'center' },
+  showAll: { alignSelf: 'flex-start', paddingVertical: 8 },
+  showAllText: { fontFamily: BODY_FONT, fontSize: 14 },
   note: { fontFamily: BODY_FONT, fontSize: 15, paddingVertical: 4 },
   search: {
     height: 38,

@@ -39,6 +39,11 @@ vi.mock('../../services/media/thumbnailResolvers.js', () => ({
   resolveThumbnailSource: (...args: unknown[]) => resolveThumbnailSource(...args),
 }));
 
+const freehandImages = new Map([['frei-1', Buffer.from('jpg')]]);
+vi.mock('../../services/sharepicCreator/freehand/imageStore.js', () => ({
+  loadFreehandImage: async (id: string) => freehandImages.get(id) ?? null,
+}));
+
 const { default: thumbnailRouter } = await import('./thumbnailRouter.js');
 const { buildThumbnailUrl } = await import('../../services/media/thumbnailUrl.js');
 
@@ -305,5 +310,21 @@ describe('GET /api/thumbs/:kind/:id/:v', () => {
       expect(cached).toEqual(first);
     });
     expect(Buffer.from(await (await get(url)).arrayBuffer())).toEqual(first);
+  });
+});
+
+describe('GET /api/thumbs/sharepic-frei/:id', () => {
+  it('serves the picture by its id and keeps it out of shared caches', async () => {
+    const res = await fetch(`${baseUrl}/api/thumbs/sharepic-frei/frei-1`);
+    expect(res.status).toBe(200);
+    expect(res.headers.get('content-type')).toBe('image/jpeg');
+    expect(res.headers.get('cache-control')).toContain('private');
+    expect(await res.text()).toBe('jpg');
+  });
+
+  it('answers 404 uncached for an unknown or expired id', async () => {
+    const res = await fetch(`${baseUrl}/api/thumbs/sharepic-frei/weg`);
+    expect(res.status).toBe(404);
+    expect(res.headers.get('cache-control')).toBe('no-store');
   });
 });

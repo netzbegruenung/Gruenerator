@@ -17,4 +17,6 @@ export const FEED_KIND_ICONS: Record<GroupFeedKind, IoniconsIconName> = {
   text: 'reader-outline',
   template: 'albums-outline',
   document: 'folder-outline',
+  pdf: 'document-outline',
+  video: 'videocam-outline',
 };

@@ -197,3 +197,50 @@ describe('applySharepicOpsToCanvas — failed background lookup (#3290)', () => 
     expect(outcome.newState.currentImageSrc).toBe('/api/image-picker/stock-image/wind.jpg');
   });
 });
+
+describe('applySharepicOpsToCanvas — alt text of the swapped photo', () => {
+  const descriptor = getSharepicTemplateDescriptor('dreizeilen');
+  if (!descriptor) throw new Error('dreizeilen descriptor missing');
+  const sse = { send: vi.fn() } as unknown as SSEWriter;
+  const base = {
+    canvasId: 'c1',
+    variantId: 'v1',
+    canvasType: 'dreizeilen',
+    descriptor,
+    state: { line1: 'Alt', currentImageSrc: '/alt.jpg', currentImageAlt: 'Ein Windrad' },
+    summary: 'Hintergrund',
+    userId: 'u1',
+    sse,
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockInsertVersion.mockResolvedValue(2);
+    mockFindLibraryShareToken.mockResolvedValue('tok');
+  });
+
+  // Hocuspocus delivers this write as remote state, which the editor does not clear.
+  it('blanks the alt text when the chat puts another photo on the page', async () => {
+    mockSelectBestImage.mockResolvedValue({ selectedImage: { filename: 'rad.jpg' } });
+
+    const outcome = await applySharepicOpsToCanvas({
+      ...base,
+      operations: [{ kind: 'set-background-image', query: 'Radweg' }],
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(mockApplyPatch.mock.calls[0]![1]).toMatchObject({ currentImageAlt: '' });
+    expect(mockInsertVersion.mock.calls[0]![0].state.currentImageAlt).toBe('');
+  });
+
+  it('keeps the alt text when the photo stays', async () => {
+    const outcome = await applySharepicOpsToCanvas({
+      ...base,
+      operations: [{ kind: 'set-text', field: 'line1', label: 'Erste Zeile', value: 'Neu' }],
+    });
+
+    expect(outcome.ok).toBe(true);
+    expect(mockApplyPatch.mock.calls[0]![1]).not.toHaveProperty('currentImageAlt');
+    expect(mockInsertVersion.mock.calls[0]![0].state.currentImageAlt).toBe('Ein Windrad');
+  });
+});

@@ -31,6 +31,7 @@ import {
   threadHasSharepic,
 } from '../services/sharepicEditService.js';
 import { fillsSharepicGap, stateHasSharepic } from '../services/sharepicGap.js';
+import { creatorRegionHint } from '../services/sharepicRegionHit.js';
 import {
   getLastSharepicVariant,
   getSharepicVariantInWindow,
@@ -72,6 +73,21 @@ export async function creatorRevisionTarget(
     ? await getSharepicVariantInWindow(threadId, variantId)
     : await getLastSharepicVariant(threadId, null);
   return prior && parseSharepicChatProps(prior.props) ? prior : null;
+}
+
+/**
+ * „Bereich markieren“: a creator revision never reaches handleSharepicEdit, so
+ * the marked area has to ride in the instruction itself.
+ */
+function withMarkedRegion(
+  instruction: string,
+  prior: PriorSharepic,
+  current: StreamBody['currentSharepic']
+): string {
+  const spec = current?.region ? parseSharepicChatProps(prior.props)?.creatorSpec : null;
+  return spec && current?.region
+    ? creatorRegionHint(instruction, spec, current.region)
+    : instruction;
 }
 
 const SHAREPIC_CONTEXT_MAX = 4000;
@@ -150,6 +166,12 @@ export async function runEarlyHandlerStage({
   // Bearbeitungs-Weiche unten fragt (siehe `priorTurnEditables`).
   const lastTurnEditables = initialState.lastTurnEditables ?? [];
   const lastTurnSharepic = lastTurnEditables.includes('sharepic');
+  // Hat der Auflöser unter mehreren Artefakten ein anderes als das Sharepic
+  // gewählt, gehört der Auftrag nicht den Sharepic-Weichen: „Kürze den ersten
+  // Absatz des Dokuments" nach einem Karussell wurde sonst ein neues Karussell
+  // (#6215). Die Wahl des Modells ist das Signal, keine Wortliste.
+  const resolvedTarget = classifiedState.resolvedEditTarget ?? null;
+  const resolverPickedOther = resolvedTarget != null && resolvedTarget.kind !== 'sharepic';
 
   // === Social post TEXT edit (EXPERIMENTAL) ===
   // "Mach den Text knackiger" on a thread with a combined post edits the
@@ -221,7 +243,8 @@ export async function runEarlyHandlerStage({
     lastUserMessage &&
     imageAttachments.length === 0 &&
     classifiedState.intent !== 'image_edit' &&
-    !universalEditForced
+    !universalEditForced &&
+    !resolverPickedOther
   ) {
     const editText = lastUserTextNoMentions.replace(/@sharepic\b/gi, ' ').trim();
     const editOrder = orderText(editText);
@@ -275,7 +298,10 @@ export async function runEarlyHandlerStage({
         classifiedState.intent = 'sharepic';
         return {
           handled: false,
-          sharepicRefinement: { instruction: editText, prior: creatorPrior },
+          sharepicRefinement: {
+            instruction: withMarkedRegion(editText, creatorPrior, rawCurrentSharepic),
+            prior: creatorPrior,
+          },
           forcedTool: true,
         };
       }
@@ -322,6 +348,7 @@ export async function runEarlyHandlerStage({
     actualThreadId &&
     lastUserMessage &&
     !universalEditForced &&
+    !resolverPickedOther &&
     (photoSwap || (imageAttachments.length === 0 && classifiedState.intent !== 'image_edit'))
   ) {
     const followText = lastUserTextNoMentions;
@@ -338,10 +365,18 @@ export async function runEarlyHandlerStage({
           lastTurnSharepic,
         }))
     ) {
-      const prior = await getLastSharepicVariant(actualThreadId);
+      // The card the person has open is the one to revise, not the last one.
+      const prior =
+        (rawCurrentSharepic?.variantId
+          ? await getSharepicVariantInWindow(actualThreadId, rawCurrentSharepic.variantId)
+          : null) ?? (await getLastSharepicVariant(actualThreadId));
       if (prior) {
         sharepicRefinement = {
-          instruction: followText.replace(/@sharepic\b/gi, '').trim(),
+          instruction: withMarkedRegion(
+            followText.replace(/@sharepic\b/gi, '').trim(),
+            prior,
+            rawCurrentSharepic
+          ),
           prior,
         };
         classifiedState.intent = 'sharepic';

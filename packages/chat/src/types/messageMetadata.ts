@@ -10,13 +10,12 @@ import type {
   SearchImage,
   StreamMetadata,
 } from '../hooks/useChatGraphStream';
+import type { ElicitationCard } from '../lib/mcpElicitation';
 import type { Citation as RawCitation, Source, LinkConfig } from '../runtime/NotebookModelAdapter';
 import type { CodeArtifact } from '../stores/artifactLiveStore';
 import type {
   ConfirmActionType,
   DocumentCreatedEvent,
-  NotebookAnswerModeReason,
-  NotebookResolvedAnswerMode,
   NotebookSourceTier,
   SocialPostPayload,
   BahnPayload,
@@ -39,6 +38,15 @@ export interface ConfirmActionData {
   confirmLabel: string;
   cancelLabel: string;
   threadId: string;
+  /**
+   * Serverseitig persistierter Entscheidungsstand (#6838) — nur auf der
+   * Reload-Hälfte gesetzt (aus `chat_messages.tool_results.confirmActions`),
+   * nie auf der Live-SSE-Karte. Der Session-Store hat Vorrang, solange er
+   * einen Eintrag kennt; danach rendert die Karte aus diesem Feld.
+   */
+  status?: 'open' | 'confirmed' | 'rejected' | 'expired';
+  /** Ergebnis-Link einer bestätigten Karte (Reload-Hälfte, #6838). */
+  resultUrl?: string | null;
 }
 
 export type DocumentCreatedData = DocumentCreatedEvent;
@@ -74,7 +82,10 @@ export type ChatMessageMetadata = {
   streamMetadata?: StreamMetadata;
   threadId?: string;
   followUpSuggestions?: string[];
-  confirmAction?: ConfirmActionData;
+  /** All confirm cards of the answer, in arrival order (one per actionId). */
+  confirmActions?: ConfirmActionData[];
+  /** Questions of connected servers in this answer, open or settled. Not persisted. */
+  elicitations?: ElicitationCard[];
   createdDocument?: DocumentCreatedData;
   /** Turn was interrupted mid-stream (row still status='streaming' on reload);
    *  the partial text renders normally plus a subtle marker. */
@@ -99,9 +110,6 @@ export type ChatMessageMetadata = {
   answerText?: string;
   linkConfig?: LinkConfig;
   sourcesByCollection?: Record<string, unknown>;
-  /** The mode the notebook answer ran in (`answer_mode` event / persisted row). */
-  answerMode?: NotebookResolvedAnswerMode;
-  answerModeReason?: NotebookAnswerModeReason;
   /** Set when the turn ran with `documents-first`; live answers only, not persisted. */
   sourceTier?: NotebookSourceTier;
   [key: string]: unknown;

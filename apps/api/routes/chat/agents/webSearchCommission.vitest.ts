@@ -1,54 +1,39 @@
 /**
- * Every piece of the commissioned web search (site scope, date window, image
- * hits, tier→depth) is unit-tested in isolation, but nothing asserts that what
- * the user asked for actually arrives in the object handed to
- * `linkup.webSearch(...)`. That wiring is the gap: a regression there is
- * invisible — the search still "works", it just silently ignores the scope.
+ * Every piece of the commissioned web search (site scope, date window,
+ * tier→depth) is unit-tested in isolation, but nothing else asserts that what
+ * the user asked for actually arrives in the request handed to the search
+ * facade. That wiring is the gap: a regression there is invisible — the search
+ * still "works", it just silently ignores the scope.
  *
- * These tests mock the Linkup client only, and drive everything else
- * (domain-scope precedence, date-window resolution, the image split, tier
- * clamping) through the real `executeDirectWebSearch`.
+ * These tests mock the facade only, and drive everything else (domain-scope
+ * precedence, date-window resolution, tier clamping, the deep tier's page text)
+ * through the real `executeDirectWebSearch`.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 import { resolveSearchPlan, SEARCH_TIERS } from '../../../services/search/searchDepth.js';
 
-import type { LinkupSearchResult } from '../../../services/search/LinkupService.js';
+import type { WebSearchResponse } from '../../../services/search/web/webSearch.js';
 
-const mockWebSearch = vi.fn();
+const mockWebSearch = vi.fn<(req: unknown) => Promise<WebSearchResponse>>();
 
-vi.mock('../../../services/search/LinkupService.js', () => ({
-  getLinkupService: () => ({ webSearch: mockWebSearch }),
-}));
-// Pin the cheap GreenPT lane off. Every assertion here is about the object
-// handed to LINKUP, and the lane is gated on ambient env a developer may have
-// set — without this the file would measure a different engine on their machine.
-vi.mock('../../../services/search/GreenPTSearchService.js', () => ({
-  getGreenPTSearchService: () => null,
-  GREENPT_MAX_RESULTS: 10,
-}));
-
-// The last engine in the chain, pinned to "down" so a lane that fails above it
-// ends here instead of on the network.
-vi.mock('../../../services/search/SearxngService.js', () => ({
-  searxngService: {
-    performWebSearch: () => Promise.resolve({ success: false, results: [] }),
-  },
+vi.mock('../../../services/search/web/webSearch.js', () => ({
+  webSearch: (req: unknown) => mockWebSearch(req),
 }));
 const { executeDirectWebSearch } = await import('./directSearchExecutors.js');
 
 beforeEach(() => {
   mockWebSearch.mockReset();
-  mockWebSearch.mockResolvedValue({ results: [] });
+  mockWebSearch.mockResolvedValue({ provider: 'staan', hits: [] });
 });
 
-/** The complete object the last search commissioned from the Linkup client. */
+/** The complete request the last search handed the facade. */
 function lastCommission(): Record<string, unknown> {
   expect(mockWebSearch).toHaveBeenCalledTimes(1);
   return mockWebSearch.mock.calls[0]?.[0] as Record<string, unknown>;
 }
 
-describe('executeDirectWebSearch — site scope reaching linkup.webSearch', () => {
+describe('executeDirectWebSearch — site scope reaching the facade', () => {
   it('carries a named include scope through to the engine', async () => {
     await executeDirectWebSearch({
       query: 'Windkraft Ausbau Genehmigungsverfahren',
@@ -78,7 +63,7 @@ describe('executeDirectWebSearch — site scope reaching linkup.webSearch', () =
     expect(call).not.toHaveProperty('includeDomains');
   });
 
-  it('omits empty domain arrays entirely rather than sending [] — an empty includeDomains reads to the API as "restrict to nothing"', async () => {
+  it('omits empty domain arrays entirely rather than sending [] — an empty includeDomains would read as "restrict to nothing"', async () => {
     await executeDirectWebSearch({
       query: 'Windkraft Ausbau Genehmigungsverfahren',
       includeDomains: [],
@@ -124,44 +109,36 @@ describe('executeDirectWebSearch — date window', () => {
   });
 });
 
-describe('executeDirectWebSearch — images are opt-in', () => {
-  it('never asks the engine for images on a plain search', async () => {
-    await executeDirectWebSearch({ query: 'Grüne Klimapolitik Beschlüsse' });
-    expect(lastCommission()).not.toHaveProperty('includeImages');
-  });
-
-  it('asks for images only when includeImages is requested', async () => {
-    await executeDirectWebSearch({
-      query: 'Fotos von der Klimademo Berlin',
-      includeImages: true,
-    });
-    expect(lastCommission().includeImages).toBe(true);
-  });
-});
-
-describe('executeDirectWebSearch — image hits never enter results', () => {
-  it('splits a mixed engine response into text-only results and image-only images', async () => {
+describe('executeDirectWebSearch — the page text of the deep tier', () => {
+  it('hands the page the engine read on as fullContent, beside the short snippet', async () => {
     mockWebSearch.mockResolvedValueOnce({
-      results: [
-        { name: 'Artikel A', url: 'https://zeit.de/a', content: 'Textinhalt A' },
-        { name: 'Bild 1', url: 'https://zeit.de/bild1.jpg', content: '', type: 'image' },
-        { name: 'Artikel B', url: 'https://spiegel.de/b', content: 'Textinhalt B' },
-        { name: 'Bild 2', url: 'https://spiegel.de/bild2.jpg', content: '', type: 'image' },
-      ] satisfies LinkupSearchResult[],
+      provider: 'staan',
+      hits: [
+        {
+          title: 'Artikel',
+          url: 'https://zeit.de/a',
+          content: 'Passage',
+          fullText: '# Artikel\n\nGanzer Text',
+          date: null,
+        },
+        {
+          title: 'Ohne',
+          url: 'https://zeit.de/b',
+          content: 'Schnipsel',
+          fullText: null,
+          date: null,
+        },
+      ],
     });
-
     const result = await executeDirectWebSearch({
-      query: 'Klimademo Berlin Fotos',
-      includeImages: true,
+      query: 'Grundsteuer Reform',
+      tier: 'tiefenrecherche',
     });
-
-    // An image in `results` becomes a numbered citation backing an empty snippet —
-    // this split is the regression that matters most.
-    expect(result.results.map((r) => r.url)).toEqual(['https://zeit.de/a', 'https://spiegel.de/b']);
-    expect(result.images?.map((i) => i.url)).toEqual([
-      'https://zeit.de/bild1.jpg',
-      'https://spiegel.de/bild2.jpg',
-    ]);
+    expect(result.results[0]).toMatchObject({
+      snippet: 'Passage',
+      fullContent: '# Artikel\n\nGanzer Text',
+    });
+    expect(result.results[1]).not.toHaveProperty('fullContent');
   });
 });
 

@@ -54,7 +54,8 @@ export async function handleShareDoc(opts: {
   async function sendShareDocError(text: string) {
     sse.send('response_start', { message: 'Antwort wird erstellt...' });
     sse.send('text_delta', { text });
-    await createMessage(actualThreadId, 'assistant', text);
+    const messageId = await createMessage(actualThreadId, 'assistant', text);
+    sse.send('message_saved', { messageId });
     await touchThread(actualThreadId);
     sse.send('done', { threadId: actualThreadId, citations: [], metadata: shareDocDoneMeta });
     sse.end();
@@ -63,7 +64,7 @@ export async function handleShareDoc(opts: {
   const { targetGroupName } = classifiedState;
   if (!targetGroupName) {
     await sendShareDocError(
-      'Bitte gib an, mit welcher Gruppe du das Dokument teilen möchtest. Beispiel: „Teile das mit AG Umwelt"'
+      'Bitte gib an, mit welchem Projekt du das Dokument teilen möchtest. Beispiel: „Teile das mit AG Umwelt"'
     );
     return true;
   }
@@ -100,7 +101,7 @@ export async function handleShareDoc(opts: {
 
   if (userGroups.length === 0) {
     await sendShareDocError(
-      'Du bist noch keiner Gruppe beigetreten. Erstelle oder tritt einer Gruppe bei, um Dokumente zu teilen.'
+      'Du bist noch keinem Projekt beigetreten. Erstelle oder tritt einem Projekt bei, um Dokumente zu teilen.'
     );
     return true;
   }
@@ -112,7 +113,7 @@ export async function handleShareDoc(opts: {
   if (!matchedGroup) {
     const groupList = groupNames.map((n) => `• ${n}`).join('\n');
     await sendShareDocError(
-      `Keine passende Gruppe für „${targetGroupName}" gefunden.\n\nDeine Gruppen:\n${groupList}`
+      `Kein passendes Projekt für „${targetGroupName}" gefunden.\n\nDeine Projekte:\n${groupList}`
     );
     return true;
   }
@@ -144,7 +145,8 @@ export async function handleShareDoc(opts: {
   sse.send('response_start', { message: 'Antwort wird erstellt...' });
   const responseText = `Dokument **„${docTitle}"** mit **${matchedGroup.name}** teilen (${permissionLabel}):`;
   sse.send('text_delta', { text: responseText });
-  await createMessage(actualThreadId, 'assistant', responseText);
+  const messageId = await createMessage(actualThreadId, 'assistant', responseText);
+  sse.send('message_saved', { messageId });
   await touchThread(actualThreadId);
 
   const ssePayload = CONFIRM_ACTION_CONFIG[pendingAction.type];
@@ -156,7 +158,7 @@ export async function handleShareDoc(opts: {
     icon: ssePayload.icon,
     metadata: [
       { key: 'Dokument', value: docTitle },
-      { key: 'Gruppe', value: matchedGroup.name },
+      { key: 'Projekt', value: matchedGroup.name },
       { key: 'Berechtigung', value: permissionLabel },
     ],
     confirmLabel: ssePayload.confirmLabel,

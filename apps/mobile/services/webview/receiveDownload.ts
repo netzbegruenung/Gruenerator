@@ -34,6 +34,7 @@ export async function receiveDownload(message: DownloadMessage): Promise<void> {
           writeShareFile(base64ToBytes(message.data), filename).uri,
           message.mime
         );
+    // Saved, or the person is on the way to Settings to allow it.
     if (saved) return;
     // Permission denied or the write failed — the gallery save has already
     // told the user; the share sheet is a second chance, not a second error.

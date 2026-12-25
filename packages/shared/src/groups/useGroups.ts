@@ -1,7 +1,12 @@
 import {
   type GroupContentType,
+  type GroupEmailNotifications,
   type GroupPostCreatedResponse,
   type GroupShareComment,
+  type ProjectSidebarCard,
+  type ProjectView,
+  type SetGroupVisibilityBody,
+  type UpdateGroupInfoBody,
 } from '@gruenerator/contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 
@@ -32,7 +37,7 @@ export const useUserGroups = (options: { enabled?: boolean } = {}) =>
     queryKey: GROUPS_QUERY_KEY,
     queryFn: async (): Promise<GroupSummary[]> => {
       const res = await getContractsClient().groups.listUserGroups();
-      if (res.status !== 200) throw apiErrorFromResponse(res, 'Fehler beim Laden der Gruppen.');
+      if (res.status !== 200) throw apiErrorFromResponse(res, 'Fehler beim Laden der Projekte.');
       return res.body.groups as GroupSummary[];
     },
     staleTime: 2 * 60 * 1000,
@@ -48,7 +53,7 @@ export const useGroupDetails = (groupId: string | null | undefined) =>
         params: { groupId: groupId ?? '' },
       });
       if (res.status !== 200)
-        throw apiErrorFromResponse(res, 'Fehler beim Laden der Gruppendetails.');
+        throw apiErrorFromResponse(res, 'Fehler beim Laden der Projektdetails.');
       return {
         group: res.body.group,
         membership: res.body.membership as GroupMembership,
@@ -72,11 +77,14 @@ export const useGroupMembers = (groupId: string | null | undefined) =>
         params: { groupId: groupId ?? '' },
       });
       if (res.status !== 200)
-        throw apiErrorFromResponse(res, 'Fehler beim Laden der Gruppenmitglieder.');
+        throw apiErrorFromResponse(res, 'Fehler beim Laden der Projektmitglieder.');
       return res.body.members as GroupMember[];
     },
     enabled: !!groupId,
     staleTime: 2 * 60 * 1000,
+    // Wer per Einladung dazukommt, tut das auf einem anderen Gerät — keine
+    // Mutation hier invalidiert dafür. Wie bei den Details: beim Öffnen neu laden.
+    refetchOnMount: 'always',
   });
 
 /** Anweisungen des Projekts, für alle Mitglieder lesbar. */
@@ -117,19 +125,15 @@ export const useSetGroupInstructions = (groupId: string) => {
 export const useCreateGroup = () => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: {
-      name: string;
-      description?: string;
-      groupType?: 'standard' | 'personal';
-    }) => {
+    mutationFn: async (input: { name: string; description?: string }) => {
       const res = await getContractsClient().groups.createGroup({
         body: {
           name: input.name,
           description: input.description,
-          ...(input.groupType ? { groupType: input.groupType } : {}),
         },
       });
-      if (res.status !== 200) throw apiErrorFromResponse(res, 'Fehler beim Erstellen des Space.');
+      if (res.status !== 200)
+        throw apiErrorFromResponse(res, 'Fehler beim Erstellen des Projekts.');
       return res.body.group as GroupSummary;
     },
     onSuccess: () => {
@@ -157,11 +161,7 @@ export const useDeleteGroup = () => {
 export const useUpdateGroupInfo = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (input: {
-      name?: string;
-      description?: string | null;
-      settings?: Record<string, unknown>;
-    }) => {
+    mutationFn: async (input: UpdateGroupInfoBody) => {
       const res = await getContractsClient().groups.updateInfo({
         params: { groupId },
         body: input,
@@ -170,7 +170,8 @@ export const useUpdateGroupInfo = (groupId: string) => {
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
-      void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+      // Pending until the new state is loaded, so a switch does not jump back.
+      return qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
     },
   });
 };
@@ -184,6 +185,58 @@ export const useUpdateGroupName = (groupId: string) => {
         body: { name },
       });
       if (res.status !== 200) throw apiErrorFromResponse(res);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+    },
+  });
+};
+
+export const PUBLIC_GROUPS_QUERY_KEY = ['publicGroups'] as const;
+
+/** Admins: who finds the project (`is_public`) and in which country (`audience`). */
+export const useSetGroupVisibility = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (body: SetGroupVisibilityBody) => {
+      const res = await getContractsClient().groups.setVisibility({ params: { groupId }, body });
+      if (res.status !== 200)
+        throw apiErrorFromResponse(res, 'Sichtbarkeit konnte nicht geändert werden.');
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+      void qc.invalidateQueries({ queryKey: PUBLIC_GROUPS_QUERY_KEY });
+    },
+  });
+};
+
+/** Admin archives or restores a project. */
+export const useSetGroupArchived = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (archived: boolean) => {
+      const res = await getContractsClient().groups.setGroupArchived({
+        params: { groupId },
+        body: { archived },
+      });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+      void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+    },
+  });
+};
+
+/** Replace the invite link; the old one stops working, also in sent e-mails. */
+export const useRegenerateJoinToken = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (): Promise<string> => {
+      const res = await getContractsClient().groups.regenerateJoinToken({ params: { groupId } });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+      return res.body.join_token;
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
@@ -254,24 +307,124 @@ export const useUpdateMemberRole = (groupId: string) => {
   });
 };
 
-/**
- * Mute/unmute the caller's own email + push notifications for a group. In-app
- * notifications are unaffected. Operates on the caller's membership, so any
- * member (not just admins) can toggle it.
- */
-export const useSetGroupMute = (groupId: string) => {
+/** Admin removes another member (not themselves, not the creator, not the last admin). */
+export const useRemoveGroupMember = (groupId: string) => {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (muted: boolean) => {
-      const res = await getContractsClient().groups.setGroupMute({
-        params: { groupId },
-        body: { muted },
+    mutationFn: async (memberId: string) => {
+      const res = await getContractsClient().groups.removeMember({
+        params: { groupId, memberId },
       });
       if (res.status !== 200) throw apiErrorFromResponse(res);
-      return res.body.muted;
+    },
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: groupMembersKey(groupId) });
+      void qc.invalidateQueries({ queryKey: GROUPS_QUERY_KEY });
+    },
+  });
+};
+
+/**
+ * Set which of this project's notifications reach the caller by email. In-app
+ * notifications are unaffected. Operates on the caller's membership, so any
+ * member (not just admins) can change it.
+ */
+export const useSetGroupEmailNotifications = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async (level: GroupEmailNotifications) => {
+      const res = await getContractsClient().groups.setGroupEmailNotifications({
+        params: { groupId },
+        body: { level },
+      });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+      return res.body.level;
     },
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: groupDetailsKey(groupId) });
+    },
+  });
+};
+
+type GroupDetailsCache = { group: GroupDetail; membership: GroupMembership };
+
+/**
+ * Mark the project as seen by the caller (sets `membership.last_seen_at`, reads
+ * the project's notifications except @-mentions). Call once per project visit.
+ */
+export const useMarkGroupSeen = (groupId: string) => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: async () => {
+      const res = await getContractsClient().groups.markGroupSeen({
+        params: { groupId },
+        body: {},
+      });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+      return res.body.last_seen_at;
+    },
+    onSuccess: (lastSeenAt) => {
+      qc.setQueryData<GroupDetailsCache>(groupDetailsKey(groupId), (old) =>
+        old ? { ...old, membership: { ...old.membership, last_seen_at: lastSeenAt } } : old
+      );
+      void qc.invalidateQueries({ queryKey: ['notifications'] });
+    },
+  });
+};
+
+/**
+ * Set the caller's own project view (hidden sidebar cards, start view).
+ * Optimistic on the details cache, rolled back on error.
+ */
+interface GroupViewPrefs {
+  hiddenSidebarCards?: ProjectSidebarCard[];
+  widgetOrder?: ProjectSidebarCard[];
+  startView?: ProjectView | null;
+  showChatsTab?: boolean;
+  mainWidgets?: ProjectSidebarCard[];
+}
+
+export const useSetGroupViewPrefs = (groupId: string) => {
+  const qc = useQueryClient();
+  const apply = (prefs: GroupViewPrefs) =>
+    qc.setQueryData<GroupDetailsCache>(groupDetailsKey(groupId), (old) =>
+      old
+        ? {
+            ...old,
+            membership: {
+              ...old.membership,
+              ...(prefs.hiddenSidebarCards !== undefined
+                ? { hidden_sidebar_cards: prefs.hiddenSidebarCards }
+                : {}),
+              ...(prefs.widgetOrder !== undefined ? { widget_order: prefs.widgetOrder } : {}),
+              ...(prefs.startView !== undefined ? { start_view: prefs.startView } : {}),
+              ...(prefs.showChatsTab !== undefined ? { show_chats_tab: prefs.showChatsTab } : {}),
+              ...(prefs.mainWidgets !== undefined ? { main_widgets: prefs.mainWidgets } : {}),
+            },
+          }
+        : old
+    );
+  return useMutation({
+    // Nacheinander: zwei schnelle Verschiebungen dürfen sich nicht überholen.
+    scope: { id: `group-view-prefs-${groupId}` },
+    mutationFn: async (prefs: GroupViewPrefs) => {
+      const res = await getContractsClient().groups.setGroupViewPrefs({
+        params: { groupId },
+        body: prefs,
+      });
+      if (res.status !== 200) throw apiErrorFromResponse(res);
+      return res.body;
+    },
+    onMutate: async (prefs) => {
+      await qc.cancelQueries({ queryKey: groupDetailsKey(groupId) });
+      const previous = qc.getQueryData<GroupDetailsCache>(groupDetailsKey(groupId));
+      apply(prefs);
+      return { previous };
+    },
+    // Noch einmal: ein davor gescheitertes Speichern hat den Stand zurückgerollt.
+    onSuccess: (_data, prefs) => apply(prefs),
+    onError: (_err, _prefs, context) => {
+      if (context?.previous) qc.setQueryData(groupDetailsKey(groupId), context.previous);
     },
   });
 };

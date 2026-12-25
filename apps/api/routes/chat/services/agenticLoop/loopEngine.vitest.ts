@@ -15,17 +15,33 @@ import {
   SYNTH_INVALID_JSON_RETRY_SUFFIX,
   SYNTH_DEGENERATE_RETRY_SUFFIX,
   TurnSuspendedError,
+  silentToolArgumentAllowanceMs,
   type LoopDeps,
   type LoopEngineParams,
 } from './loopEngine.js';
 import { DEGENERATION_NOTICE } from './degeneration.js';
 import { createAnswerValidator } from './synthVerdicts.js';
 import { buildToolUsageBlock } from './toolUsageBlock.js';
+import { PANDA_LANE_MODEL } from '../../../../services/ai/textModelPolicy.js';
 
-import { APICallError, ToolChoiceViolationError, type ModelMessage } from 'ai';
+import {
+  APICallError,
+  simulateReadableStream,
+  tool,
+  ToolChoiceViolationError,
+  type ModelMessage,
+} from 'ai';
+import { MockLanguageModelV4 } from 'ai/test';
+import { z } from 'zod';
+
+import type { LanguageModelV4StreamPart } from '@ai-sdk/provider';
 
 const { reportBackgroundError } = vi.hoisted(() => ({ reportBackgroundError: vi.fn() }));
 vi.mock('../../../../utils/reportBackgroundError.js', () => ({ reportBackgroundError }));
+
+/** Der Prompt-Teil bleibt je Schritt eine eigene Nachricht; Tests lesen den Gesamttext. */
+const flat = (system: string | Array<{ content: string }> | undefined): string =>
+  system == null ? '' : typeof system === 'string' ? system : system.map((m) => m.content).join('');
 
 // Kein Schritt verlangt einen Aufruf (11/2026): der Zwang wurde in ~30 % der
 // Fälle gebrochen, und Mistral Large 4 / Melious-Gemma schrieben danach endlos.
@@ -41,12 +57,26 @@ describe('buildPrepareStep — kein erzwungener Aufruf', () => {
 
   it('nur der Schlussschritt entzieht die Werkzeuge', () => {
     const prep = buildPrepareStep('sys', 'SUFF', 1, never);
-    expect(prep({ stepNumber: 0 })).toEqual({ toolChoice: 'none', system: 'sysSUFF' });
+    expect(prep({ stepNumber: 0 })).toEqual({
+      toolChoice: 'none',
+      system: [
+        { role: 'system', content: 'sys' },
+        { role: 'system', content: 'SUFF' },
+      ],
+      activeTools: [],
+    });
   });
 
   it('forceFinish beendet auch vor dem letzten Schritt', () => {
     const prep = buildPrepareStep('sys', 'SUFF', 5, () => true);
-    expect(prep({ stepNumber: 0 })).toEqual({ toolChoice: 'none', system: 'sysSUFF' });
+    expect(prep({ stepNumber: 0 })).toEqual({
+      toolChoice: 'none',
+      system: [
+        { role: 'system', content: 'sys' },
+        { role: 'system', content: 'SUFF' },
+      ],
+      activeTools: [],
+    });
   });
 });
 
@@ -61,15 +91,24 @@ describe('buildPrepareStep — welche Werkzeuge mitgehen', () => {
     expect(prep({ stepNumber: 0 })).toEqual({});
   });
 
-  it('schneidet auf JEDEM Zweig, auch auf dem Schlussschritt', () => {
+  it('schickt auf dem Schlussschritt keine Definitionen mit', () => {
     // `toolChoice: 'none'` unterdrückt den AUFRUF, nicht die Definitionen: ohne
-    // das Feld hier zahlt der Schlussschritt den vollen Katalog noch einmal.
-    const prep = buildPrepareStep('sys', 'SUFF', 1, never, undefined, scope);
+    // die leere Liste zahlt der Schlussschritt den Katalog noch einmal.
+    let reads = 0;
+    const prep = buildPrepareStep('sys', 'SUFF', 1, never, undefined, () => {
+      reads += 1;
+      return scope();
+    });
     expect(prep({ stepNumber: 0 })).toEqual({
       toolChoice: 'none',
-      system: 'sysSUFF',
-      activeTools: ['gruenerator_search', 'meine_inhalte_laden'],
+      system: [
+        { role: 'system', content: 'sys' },
+        { role: 'system', content: 'SUFF' },
+      ],
+      activeTools: [],
     });
+    // Der Getter läuft trotzdem: der Zusatzschritt zählt über ihn.
+    expect(reads).toBe(1);
   });
 
   it('liest den Umfang bei JEDEM Schritt neu — ein Lader wirkt sofort', () => {
@@ -110,11 +149,11 @@ describe('buildPrepareStep — one retry after a step whose calls all failed', (
     const prep = buildPrepareStep('sys', 'suffix', 5, never);
     const out = prep({ stepNumber: 1, steps: [failedStep] });
     expect(out.toolChoice).toBeUndefined();
-    expect(out.system).toContain('sys');
-    expect(out.system).toContain('notebook_quellen');
-    expect(out.system).toContain(NO_NB);
-    expect(out.system).toMatch(/erneut/);
-    expect(out.system).toMatch(/Behaupte NIE/);
+    expect(flat(out.system)).toContain('sys');
+    expect(flat(out.system)).toContain('notebook_quellen');
+    expect(flat(out.system)).toContain(NO_NB);
+    expect(flat(out.system)).toMatch(/erneut/);
+    expect(flat(out.system)).toMatch(/Behaupte NIE/);
   });
 
   it('counts a thrown tool (tool-error part) as failed too', () => {
@@ -125,13 +164,13 @@ describe('buildPrepareStep — one retry after a step whose calls all failed', (
         { content: [{ type: 'tool-error', toolName: 'documents', error: new Error('boom') }] },
       ],
     });
-    expect(out.system).toContain('documents');
-    expect(out.system).toContain('boom');
+    expect(flat(out.system)).toContain('documents');
+    expect(flat(out.system)).toContain('boom');
   });
 
   it('only once per turn', () => {
     const prep = buildPrepareStep('sys', 'suffix', 5, never);
-    expect(prep({ stepNumber: 1, steps: [failedStep] }).system).toContain('notebook_quellen');
+    expect(flat(prep({ stepNumber: 1, steps: [failedStep] }).system)).toContain('notebook_quellen');
     expect(prep({ stepNumber: 2, steps: [failedStep, failedStep] })).toEqual({});
   });
 
@@ -165,7 +204,11 @@ describe('buildPrepareStep — one retry after a step whose calls all failed', (
     const prep = buildPrepareStep('sys', 'SUFF', 2, never);
     expect(prep({ stepNumber: 1, steps: [failedStep] })).toEqual({
       toolChoice: 'none',
-      system: 'sysSUFF',
+      system: [
+        { role: 'system', content: 'sys' },
+        { role: 'system', content: 'SUFF' },
+      ],
+      activeTools: [],
     });
   });
 });
@@ -282,6 +325,116 @@ describe('runAgenticLoop — unified mode', () => {
   });
 });
 
+describe('runAgenticLoop — wrap-up between steps (#6914)', () => {
+  // The REAL streamText: whether the loop really ends between two steps, and
+  // only there, is decided by the SDK's `stopWhen` handling.
+  const usage = {
+    inputTokens: { total: 1, noCache: 1, cacheRead: 0, cacheWrite: 0 },
+    outputTokens: { total: 1, text: 1, reasoning: 0 },
+  };
+  const step = (parts: LanguageModelV4StreamPart[], reason: 'tool-calls' | 'stop') => ({
+    stream: simulateReadableStream<LanguageModelV4StreamPart>({
+      chunks: [
+        { type: 'stream-start', warnings: [] },
+        ...parts,
+        { type: 'finish', finishReason: { unified: reason, raw: reason }, usage },
+      ],
+    }),
+  });
+  const says = (id: string, t: string): LanguageModelV4StreamPart[] => [
+    { type: 'text-start', id },
+    { type: 'text-delta', id, delta: t },
+    { type: 'text-end', id },
+  ];
+  const calls = (id: string): LanguageModelV4StreamPart[] => [
+    { type: 'tool-call', toolCallId: id, toolName: 'web_search', input: '{"q":"Bahn"}' },
+  ];
+
+  function setup(steps: ReturnType<typeof step>[]) {
+    const search = vi.fn(async () => ({ results: ['Treffer'] }));
+    const lane = new MockLanguageModelV4({ doStream: steps });
+    const ensureOwedTools = vi.fn(async () => {});
+    const params = (wrapUpRequested: () => Promise<boolean>) =>
+      baseParams({
+        model: lane,
+        messages: [{ role: 'user', content: 'Was gilt bei der Bahn?' }],
+        repairModel: repairLane,
+        ensureOwedTools,
+        wrapUpRequested,
+        tools: {
+          web_search: tool({ inputSchema: z.object({ q: z.string() }), execute: search }),
+        },
+      });
+    return { lane, search, ensureOwedTools, params };
+  }
+
+  it('finishes the running step, keeps its result and starts no other', async () => {
+    const s = setup([
+      step([...says('a', 'Ich schaue nach.'), ...calls('c1')], 'tool-calls'),
+      step(calls('c2'), 'tool-calls'),
+      step(says('b', 'Fertig.'), 'stop'),
+    ]);
+    const out = await runAgenticLoop(s.params(async () => true));
+
+    expect(out).toEqual({ text: 'Ich schaue nach.', wrappedUp: true });
+    expect(s.search).toHaveBeenCalledTimes(1);
+    expect(s.lane.doStreamCalls).toHaveLength(1);
+    // Both would make the waiting message wait on.
+    expect(s.ensureOwedTools).not.toHaveBeenCalled();
+  });
+
+  it('asks again at every step boundary', async () => {
+    const s = setup([
+      step(calls('c1'), 'tool-calls'),
+      step(calls('c2'), 'tool-calls'),
+      step(says('b', 'Fertig.'), 'stop'),
+    ]);
+    const wrapUp = vi.fn(async () => wrapUp.mock.calls.length > 1);
+    const out = await runAgenticLoop(s.params(wrapUp));
+
+    expect(out.wrappedUp).toBe(true);
+    expect(s.search).toHaveBeenCalledTimes(2);
+    expect(s.lane.doStreamCalls).toHaveLength(2);
+  });
+
+  it('writes an answer that needs no further step to its end', async () => {
+    const s = setup([step(says('a', 'Die ganze Antwort.'), 'stop')]);
+    const out = await runAgenticLoop(s.params(async () => true));
+
+    expect(out).toEqual({ text: 'Die ganze Antwort.' });
+    expect(s.ensureOwedTools).toHaveBeenCalledTimes(1);
+  });
+
+  it('still suspends when the step is waiting for the person', async () => {
+    const s = setup([step(calls('c1'), 'tool-calls')]);
+    await expect(
+      runAgenticLoop({ ...s.params(async () => true), suspended: () => true })
+    ).rejects.toBeInstanceOf(TurnSuspendedError);
+  });
+});
+
+describe('runAgenticLoop — leftover punctuation after a tool step (#6164)', () => {
+  it('does not stream a step whose text is only "}"', async () => {
+    const onText = vi.fn();
+    const deps: LoopDeps = {
+      streamText: (() =>
+        streamOf([
+          { type: 'text-delta', text: 'Ich lege die Seite an.' },
+          { type: 'finish-step' },
+          { type: 'text-delta', text: '\n' },
+          { type: 'text-delta', text: '}' },
+          { type: 'finish-step' },
+        ])) as unknown as LoopDeps['streamText'],
+      generateText: (() => Promise.resolve({})) as unknown as LoopDeps['generateText'],
+    };
+
+    const out = await runAgenticLoop(baseParams({ onText }), deps);
+
+    expect(out.text).toBe('Ich lege die Seite an.');
+    expect(onText.mock.calls.map((c: unknown[]) => c[0]).join('')).toBe('Ich lege die Seite an.');
+  });
+});
+
 describe('runAgenticLoop — unified lane chain', () => {
   const lane = (id: string) => ({ id }) as unknown as LoopEngineParams['model'];
   const fallback = lane('fallback');
@@ -375,6 +528,29 @@ describe('runAgenticLoop — unified lane chain', () => {
     }
   });
 
+  it('waits past that window when the person asked the lane to think', async () => {
+    vi.useFakeTimers();
+    try {
+      const { deps, calls } = chainDeps(hang);
+      const onLaneUnhealthy = vi.fn();
+      const pending = runAgenticLoop(
+        params({
+          onLaneUnhealthy,
+          reasoning: 'medium',
+          abortSignal: new AbortController().signal,
+        }),
+        deps
+      );
+      await vi.advanceTimersByTimeAsync(16_000);
+      expect(calls).toEqual(['synth']);
+      expect(onLaneUnhealthy).not.toHaveBeenCalled();
+      await vi.advanceTimersByTimeAsync(45_000);
+      expect((await pending).text).toBe('FALLBACK_ANSWER');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('(d) does not switch after a tool call, even if nothing else came out', async () => {
     const { deps, calls } = chainDeps(() =>
       streamOf([{ type: 'tool-call' }, { type: 'error', error: rejected() }])
@@ -437,7 +613,7 @@ describe('unified suffix — tool and writer rules', () => {
     // The unified model writes the answer — no tool-phase-only ban may reach it.
     expect(system).not.toContain('Schreibe in dieser Phase KEINE finale Antwort');
     // maxSteps=1 makes step 0 the force-finish step, which overrides `system`.
-    const override = seen!.prepareStep?.({ stepNumber: 0 }).system ?? '';
+    const override = flat(seen!.prepareStep?.({ stepNumber: 0 }).system);
     expect(override).toContain(TOOL_USE_RULES);
     expect(override).toContain(CAPABILITY_RULE);
     expect(override).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
@@ -827,8 +1003,8 @@ describe('runAgenticLoop — force-finish (prepareStep)', () => {
     // Final step: toolChoice none + explicit "answer now" system override.
     const final = p!({ stepNumber: 5 });
     expect(final.toolChoice).toBe('none');
-    expect(final.system).toContain('TOOLSYS');
-    expect(final.system).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
+    expect(flat(final.system)).toContain('TOOLSYS');
+    expect(flat(final.system)).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
   });
 
   it('unified: forceFinish() trips the finish instruction on ANY step (e.g. image generated)', async () => {
@@ -843,7 +1019,7 @@ describe('runAgenticLoop — force-finish (prepareStep)', () => {
     generated = true;
     const forced = p({ stepNumber: 1 });
     expect(forced.toolChoice).toBe('none');
-    expect(forced.system).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
+    expect(flat(forced.system)).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
   });
 
   it('maxSteps=1 force-finishes immediately (degenerate budget still answers)', async () => {
@@ -1235,13 +1411,56 @@ describe('runAgenticLoop — turnContext als zweite System-Nachricht', () => {
     const step = call.prepareStep!({ stepNumber: 2 });
     expect(Array.isArray(step.system)).toBe(true);
     const sys = step.system as Array<{ role: string; content: string }>;
-    expect(sys[0].content).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
+    expect(sys[0].content).toBe(`TOOLSYS${LOOP_SUFFIX}`);
     expect(sys[1]).toEqual({ role: 'system', content: RECALL });
+    expect(sys[2].content).toContain(FORCE_FINISH_SYSTEM_SUFFIX.trim().slice(0, 20));
   });
 
-  it('ohne turnContext bleibt system ein String', async () => {
+  it('hängt den Rezeptkatalog an den Rückblick, nur in der Werkzeugphase', async () => {
+    const seen: SysOpts[] = [];
+    const deps: LoopDeps = {
+      streamText: ((o: SysOpts) => {
+        seen.push(o);
+        return streamOf([{ type: 'text-delta', text: 'A' }]);
+      }) as unknown as LoopDeps['streamText'],
+      generateText: (() => Promise.resolve({})) as unknown as LoopDeps['generateText'],
+    };
+    await runAgenticLoop(
+      baseParams({ maxSteps: 3, turnContext: RECALL, turnRecipeCatalog: '\n\nVERFÜGBARE REZEPTE' }),
+      deps
+    );
+    expect(seen[0].system).toEqual([
+      { role: 'system', content: `TOOLSYS${LOOP_SUFFIX}` },
+      { role: 'system', content: `${RECALL}\n\nVERFÜGBARE REZEPTE` },
+    ]);
+  });
+
+  it('ohne turnContext bleibt der Aufruf-Prompt ein String, der Schlussschritt trägt Prompt + Zusatz', async () => {
     const [call] = await run(null);
     expect(call.system).toBe(`TOOLSYS${LOOP_SUFFIX}`);
-    expect(typeof call.prepareStep!({ stepNumber: 2 }).system).toBe('string');
+    const sys = call.prepareStep!({ stepNumber: 2 }).system as Array<{ content: string }>;
+    expect(sys).toHaveLength(2);
+    expect(sys[0].content).toBe(`TOOLSYS${LOOP_SUFFIX}`);
+  });
+});
+
+describe('silentToolArgumentAllowanceMs (#5959)', () => {
+  const model = (provider: string, modelId: string) =>
+    ({ provider, modelId }) as unknown as Parameters<typeof silentToolArgumentAllowanceMs>[0];
+
+  it('gives the lanes that send a tool argument only when it is complete 45 s more', () => {
+    expect(silentToolArgumentAllowanceMs(model('mistral.chat', 'mistral-large-latest'))).toBe(
+      45_000
+    );
+    expect(silentToolArgumentAllowanceMs(model('melious.chat', PANDA_LANE_MODEL))).toBe(45_000);
+    // Measured 23.11.2026: :balanced streams keep-alives only, up to 58 s for one call.
+    expect(silentToolArgumentAllowanceMs(model('melious.chat', 'gemma-4-31b:balanced'))).toBe(
+      45_000
+    );
+  });
+
+  it('leaves :speed and unmeasured lanes at 0', () => {
+    expect(silentToolArgumentAllowanceMs(model('melious.chat', 'gemma-4-31b:speed'))).toBe(0);
+    expect(silentToolArgumentAllowanceMs(model('cortecs.chat', 'gemma-4-31b'))).toBe(0);
   });
 });

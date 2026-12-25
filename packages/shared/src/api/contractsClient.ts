@@ -37,7 +37,11 @@ import type * as ContractsModule from '@gruenerator/contracts';
  * set manually and pass responseType:'blob' to axios for matches. Without
  * this, axios would try to JSON-parse the binary body and corrupt it.
  */
-const BINARY_RESPONSE_PATHS = new Set<string>(['/api/exports/docx', '/api/exports/pdf']);
+const BINARY_RESPONSE_PATHS = new Set<string>([
+  '/api/exports/docx',
+  '/api/exports/pdf',
+  '/api/privacy/export',
+]);
 
 /**
  * Strip the leading `/api` from a contract path so it's relative to the
@@ -237,6 +241,7 @@ const NAMESPACES = {
   speech: { contract: 'speechContract', opts: 'plain' },
   recentValues: { contract: 'recentValuesContract', opts: 'plain' },
   recentActivity: { contract: 'recentActivityContract', opts: 'plain' },
+  workplace: { contract: 'workplaceContract', opts: 'plain' },
   content: { contract: 'contentContract', opts: 'plain' },
   trash: { contract: 'trashContract', opts: 'plain' },
   itemUsage: { contract: 'itemUsageContract', opts: 'plain' },
@@ -271,10 +276,21 @@ const NAMESPACES = {
   chatThreadSharing: { contract: 'chatThreadSharingContract', opts: 'plain' },
   notifications: { contract: 'notificationsContract', opts: 'plain' },
   memory: { contract: 'memoryContract', opts: 'plain' },
+  privacy: { contract: 'privacyContract', opts: 'plain' },
   email: { contract: 'emailContract', opts: 'plain' },
   feedback: { contract: 'feedbackContract', opts: 'plain' },
+  sharepicMail: { contract: 'sharepicMailContract', opts: 'plain' },
+  newsletter: { contract: 'newsletterContract', opts: 'plain' },
   contentReports: { contract: 'contentReportContract', opts: 'plain' },
   adminReports: { contract: 'adminReportsContract', opts: 'plain' },
+  adminRenderBenchmark: { contract: 'adminRenderBenchmarkContract', opts: 'plain' },
+  adminServerMemory: { contract: 'adminServerMemoryContract', opts: 'plain' },
+  adminSharepicQuality: { contract: 'adminSharepicQualityContract', opts: 'plain' },
+  support: { contract: 'supportContract', opts: 'plain' },
+  adminSupport: { contract: 'adminSupportContract', opts: 'plain' },
+  adminContentSync: { contract: 'adminContentSyncContract', opts: 'plain' },
+  adminWrapped: { contract: 'adminWrappedContract', opts: 'plain' },
+  adminOffboarding: { contract: 'adminOffboardingContract', opts: 'plain' },
   translation: { contract: 'translationContract', opts: 'plain' },
   modelPreferences: { contract: 'modelPreferencesContract', opts: 'plain' },
   imageModelPreference: { contract: 'imageModelPreferenceContract', opts: 'plain' },
@@ -283,7 +299,6 @@ const NAMESPACES = {
   imageEdit: { contract: 'imageEditContract', opts: 'plain' },
   sharepicCreator: { contract: 'sharepicCreatorContract', opts: 'plain' },
   sharepicVorlagen: { contract: 'sharepicVorlagenContract', opts: 'plain' },
-  sharepicText: { contract: 'sharepicTextContract', opts: 'plain' },
   adminVorlagen: { contract: 'adminVorlagenContract', opts: 'plain' },
   userTemplates: { contract: 'userTemplatesContract', opts: 'plain' },
   sharedTemplate: { contract: 'sharedTemplateContract', opts: 'plain' },
@@ -297,6 +312,7 @@ const NAMESPACES = {
   skillPrompt: { contract: 'skillPromptContract', opts: 'plain' },
   agentVisibility: { contract: 'agentVisibilityContract', opts: 'plain' },
   chunkInspector: { contract: 'chunkInspectorContract', opts: 'plain' },
+  tableRepair: { contract: 'tableRepairContract', opts: 'plain' },
   bundestagQa: { contract: 'bundestagQaContract', opts: 'plain' },
   connectorTest: { contract: 'connectorTestContract', opts: 'plain' },
   connections: { contract: 'connectionsContract', opts: 'plain' },
@@ -316,7 +332,11 @@ const NAMESPACES = {
   canvas: { contract: 'canvasContract', opts: 'validated' },
   videoProjects: { contract: 'videoProjectsContract', opts: 'validated' },
   monitor: { contract: 'monitorContract', opts: 'plain' },
+  wrapped: { contract: 'wrappedContract', opts: 'plain' },
   sites: { contract: 'sitesContract', opts: 'plain' },
+  siteBlog: { contract: 'siteBlogContract', opts: 'plain' },
+  chatbots: { contract: 'chatbotsContract', opts: 'plain' },
+  unsplash: { contract: 'unsplashContract', opts: 'plain' },
   texte: { contract: 'texteContract', opts: 'plain' },
   subtitler: { contract: 'subtitlerContract', opts: 'validated' },
   reisekosten: { contract: 'reisekostenContract', opts: 'plain' },
@@ -325,10 +345,15 @@ const NAMESPACES = {
   prompts: { contract: 'promptsContract', opts: 'plain' },
   explainables: { contract: 'explainablesContract', opts: 'plain' },
   publicExplainables: { contract: 'publicExplainablesContract', opts: 'plain' },
+  pdfEditor: { contract: 'pdfEditorContract', opts: 'plain' },
   podcasts: { contract: 'podcastsContract', opts: 'plain' },
+  meetings: { contract: 'meetingsContract', opts: 'plain' },
   videoAi: { contract: 'videoAiContract', opts: 'plain' },
   mediaImport: { contract: 'mediaImportContract', opts: 'plain' },
   briefing: { contract: 'briefingContract', opts: 'plain' },
+  startSuggestions: { contract: 'startSuggestionsContract', opts: 'plain' },
+  friends: { contract: 'friendsContract', opts: 'plain' },
+  push: { contract: 'pushContract', opts: 'plain' },
 } as const satisfies Record<
   string,
   { contract: keyof ContractModule; opts: 'plain' | 'validated' }

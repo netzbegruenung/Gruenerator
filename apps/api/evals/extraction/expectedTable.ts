@@ -35,5 +35,7 @@ export const EXPECTED_HEADERS = ['Datenart', 'Speicherdauer'] as const;
  *  Backend-Log meldet (`PDF.js extraction completed: 8/8 pages, … characters`).
  *  Weicht sie ab, hat sich pdfjs-dist oder die Zusammensetzung geändert.
  *  Gemessen 26.08.2026 mit der geometrie-basierten Zusammensetzung aus #2830
- *  (vorher, mit `join(' ')`: 18 601). */
-export const PDFJS_CHARS = 17_500;
+ *  (vorher, mit `join(' ')`: 18 601). 29.11.2026 nachgemessen: 17 500 → 17 496,
+ *  weil der Listenpunkt `– Vertragserfüllung … (Art. 6 Abs. 1 lit. b DSGVO):` kein
+ *  `### ` mehr bekommt (#6142); sonst ist der Text Zeichen für Zeichen gleich. */
+export const PDFJS_CHARS = 17_496;

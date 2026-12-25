@@ -9,6 +9,8 @@ import './grueneratorEditorShell';
 
 import type { CanvasConfigId } from '../../templates/registry';
 
+// "Seitenelemente" are opt-in (ggraphic alpha.34): the host passes `showPageElements`
+// from the person's setting (Einstellungen → Allgemein → Bedienungshilfen).
 export function CanvasEditor(props: CanvasEditorProps<CanvasConfigId>) {
   return <CanvasEditorShell {...props} />;
 }

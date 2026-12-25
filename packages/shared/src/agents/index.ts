@@ -1,5 +1,7 @@
 export type {
   Agent,
+  AgentSlim,
+  SkillSlim,
   AgentAudience,
   AgentCategory,
   AgentDefaultFilter,
@@ -21,10 +23,13 @@ export {
   isAgentVisibleForPlatform,
   matchesRecipeAudience,
   localizeAgent,
+} from './audience.js';
+
+export {
   getSystemAgentsForLocale,
   getCuratableSystemAgents,
   getVisibleSystemAgentsForLocale,
-} from './audience.js';
+} from './audienceCatalog.js';
 
 export {
   SYSTEM_AGENTS,
@@ -35,6 +40,15 @@ export {
   type SystemAgentId,
 } from './system.js';
 
+export {
+  SLIM_AGENTS,
+  SKILL_SLIMS,
+  VISIBLE_SLIM_AGENTS,
+  getSlimAgent,
+  getVisibleSlimAgentsForLocale,
+  localizeSlimAgent,
+} from './slim.js';
+
 export { isAdminVisibleAgent } from './agentVisibility.js';
 export { isAdminVisibleSkill } from './skillVisibility.js';
 
@@ -43,7 +57,10 @@ export {
   resolveSkillMention,
   canonicalSkillMention,
   hasSystemRecipe,
+  ownsSystemRecipe,
+  systemRecipeMentionsOf,
   lvEbeneForSkillMention,
+  autoRoutingHintForSkillMention,
   skillRole,
   isMethodSkill,
 } from './skills/index.js';
@@ -99,6 +116,7 @@ export {
   landesverbandHeadings,
   landesverbandIdsForRoles,
   landesverbandOfferForBundesland,
+  landesverbandRecipeMentions,
   landesverbandShelfLabel,
   landesverbandTitle,
   lvIdForAgentIdentifier,
@@ -146,3 +164,18 @@ export {
   type McpAgent,
   type McpSocialMediaVariant,
 } from './mcpProjection.js';
+
+export {
+  FRIEND_HOP_FIGURE,
+  FRIEND_HOP_VIEWBOX,
+  FRIEND_SVG_INNER,
+  friendSvgXml,
+} from './friendFigures.js';
+
+export {
+  FRIENDS,
+  friendForAgent,
+  getFriend,
+  isFriendAgentId,
+  type FriendDefinition,
+} from './friends.js';

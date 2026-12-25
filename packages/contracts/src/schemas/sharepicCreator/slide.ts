@@ -9,8 +9,12 @@ import {
 } from './enums.js';
 import { sharepicItemSchema } from './items.js';
 import { SHAREPIC_LIMITS } from './limits.js';
+import { sharepicPhotoFocusSchema } from './photoFocus.js';
 import { line } from './primitives.js';
 import { sharepicPhotoFilenameSchema } from './refs.js';
+
+/** Set by the API after the draft, never by the model: what the composer places the photo by. */
+const fokus = sharepicPhotoFocusSchema.optional();
 
 export const sharepicBackgroundSchema = z.discriminatedUnion('kind', [
   z.object({
@@ -25,6 +29,7 @@ export const sharepicBackgroundSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('foto'),
     filename: sharepicPhotoFilenameSchema,
+    fokus,
     /** Where the text sits on the photo; that side gets a darkening gradient. */
     textSeite: sharepicTextSideSchema,
     /** The whole photo washed in one brand colour, a duotone (GJ DE closing slides). */
@@ -33,12 +38,14 @@ export const sharepicBackgroundSchema = z.discriminatedUnion('kind', [
   z.object({
     kind: z.literal('foto-oben'),
     filename: sharepicPhotoFilenameSchema,
+    fokus,
     panelColor: sharepicColorSchema,
   }),
   /** Text on the brand colour above, the photo below fading into it. */
   z.object({
     kind: z.literal('foto-unten'),
     filename: sharepicPhotoFilenameSchema,
+    fokus,
     panelColor: sharepicColorSchema,
   }),
 ]);
@@ -73,7 +80,7 @@ export const sharepicSlideSchema = z.object({
   quelle: line(SHAREPIC_LIMITS.quelle).optional(),
   /** A point per slide: the composer counts the numbered slides and sets the numeral. */
   nummer: sharepicNummerSchema.optional(),
-  /** Carousel: a teaser beside the "swipe on" arrow ("Denn →", "Und jetzt?"). Never on the last slide. */
+  /** Carousel: a teaser beside the "swipe on" arrow ("Denn", "Und jetzt?"), without an arrow of its own. Never on the last slide. */
   weiter: line(SHAREPIC_LIMITS.weiter).optional(),
 });
 export type SharepicSlide = z.infer<typeof sharepicSlideSchema>;

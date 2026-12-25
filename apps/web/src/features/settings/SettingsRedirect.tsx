@@ -18,10 +18,13 @@ export const SETTINGS_TAB_MAP: Record<string, SettingsTab> = {
 };
 
 // Old profile sub-pages that were never settings — keep their redirects alive.
+// `websites` war bis 21.12.2026 ein eigener Bereich; Websites verbindest du
+// seit dem direkt im Notebook, deshalb führt der alte Pfad dorthin.
 const PAGE_REDIRECTS: Record<string, string> = {
   gruppen: '/projekte',
   grueneratoren: '/grueneratoren',
   'texte-anlernen': '/grueneratoren',
+  websites: '/notebooks',
 };
 
 const SettingsRedirect = () => {

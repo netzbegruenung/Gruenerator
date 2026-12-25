@@ -87,7 +87,7 @@
       {
         "id": "landtag-berlin-system",
         "name": "Abgeordnetenhaus Berlin",
-        "description": "Drucksachen (Schriftliche Anfragen mit Antwort), Plenar- und Ausschussprotokolle der 19. Wahlperiode des Abgeordnetenhauses von Berlin. Drucksachen und Anfragen suchst du mit landtag"
+        "description": "Drucksachen (Schriftliche Anfragen mit Antwort), Plenar- und Ausschussprotokolle der 19. und 20. Wahlperiode des Abgeordnetenhauses von Berlin. Drucksachen und Anfragen suchst du mit landtag"
       },
       {
         "id": "abgeordnetenwatch-system",
@@ -213,6 +213,14 @@
         ]
       },
       {
+        "id": "sachsen-system",
+        "name": "Grüne Sachsen",
+        "description": "Pressemitteilungen, Beschlüsse und Landtagswahlprogramm 2024 der Grünen Sachsen",
+        "codes": [
+          "SN"
+        ]
+      },
+      {
         "id": "sachsen-anhalt-system",
         "name": "Grüne Sachsen-Anhalt",
         "description": "Pressemitteilungen, Beschlüsse und Landtagswahlprogramm 2026 der Grünen Sachsen-Anhalt (Landesverband & Fraktion)",
@@ -267,7 +275,7 @@
       },
       {
         "title": "Brevo",
-        "auth": "Anmeldung beim Dienst",
+        "auth": "Zugangsschlüssel",
         "description": "Kontakte, E-Mail-Kampagnen, Newsletter-Listen und CRM verwalten."
       },
       {

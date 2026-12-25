@@ -29,16 +29,20 @@ import {
 } from './types.js';
 
 import type { NextcloudShareLink } from '../../utils/integrations/nextcloud/types.js';
-import type { NextcloudFile } from '../api-clients/nextcloudApiClient.js';
+import type { NextcloudFile, ShareAccess } from '../api-clients/nextcloudApiClient.js';
 
 const log = createLogger('NextcloudShareProvider');
 
 /**
- * Wie tief ein Blättern im Chat gehen darf. Bewusst dieselbe Zahl wie beim
- * Notebook-Import: jede Ebene ist ein PROPFIND über das Netz, und eine Antwort,
- * die zwanzig Sekunden auf eine Ordnerliste wartet, ist keine Antwort.
+ * Wie tief ein Blättern im Chat gehen darf. Echte Ablagen sind tiefer als drei
+ * Ebenen (Jahr/Gremium/Sitzung/Anlagen …), deshalb acht; bezahlbar wird das
+ * erst durch `walkWolkeFolder`, der je Ebene vier Ordner gleichzeitig abfragt,
+ * und durch den Ordnerdeckel darunter.
  */
-export const CLOUD_BROWSE_MAX_DEPTH = 3;
+export const CLOUD_BROWSE_MAX_DEPTH = 8;
+
+/** Jeder Ordner ist ein PROPFIND — mehr als so viele wartet kein Chat-Turn ab. */
+export const CLOUD_BROWSE_MAX_FOLDERS = 400;
 
 /**
  * Mengendeckel für einen rekursiven Lauf. Höher als beim Import (500), weil
@@ -99,6 +103,11 @@ function toEntry(file: NextcloudFile): CloudEntry {
   };
 }
 
+/** Was der Client von einer Wurzel zum Verbinden braucht. */
+function accessOf(root: CloudRoot): ShareAccess {
+  return { shareLink: root.secret, password: root.password ?? null };
+}
+
 /** Ordner zuerst, danach alphabetisch — dieselbe Ordnung wie im Datei-Browser. */
 function sortEntries(entries: CloudEntry[]): CloudEntry[] {
   return [...entries].sort((a, b) => {
@@ -108,14 +117,18 @@ function sortEntries(entries: CloudEntry[]): CloudEntry[] {
 }
 
 /** Nur die Teile, die der Provider von einem Share-Link wirklich braucht. */
-type ShareLinkRow = Pick<NextcloudShareLink, 'id' | 'share_link' | 'label' | 'is_active'>;
+type ShareLinkRow = Pick<
+  NextcloudShareLink,
+  'id' | 'share_link' | 'password' | 'label' | 'is_active'
+> &
+  Partial<Pick<NextcloudShareLink, 'write_enabled'>>;
 
 export interface NextcloudProviderDeps {
   listOwnLinks(userId: string): Promise<ShareLinkRow[]>;
   listSharedLinks(
     userId: string
   ): Promise<Array<{ link: ShareLinkRow; groupName: string; sharedByName: string | null }>>;
-  createClient(shareLink: string): Promise<NextcloudApiClient>;
+  createClient(access: ShareAccess): Promise<NextcloudApiClient>;
 }
 
 export class NextcloudShareProvider implements CloudFileProvider {
@@ -163,13 +176,17 @@ export class NextcloudShareProvider implements CloudFileProvider {
       host,
       origin,
       isActive: link.is_active !== false,
+      // Über ein Projekt geteilt heißt lesend: schreiben darf nur, wem die
+      // Verbindung gehört (Entscheidung 21.12.2026).
+      writable: origin === 'own' && link.is_active !== false && link.write_enabled === true,
       secret: link.share_link,
+      password: link.password,
     };
   }
 
   async list(root: CloudRoot, path: string, options: CloudListOptions = {}): Promise<CloudListing> {
     const folder = safePath(path);
-    const client = await this.deps.createClient(root.secret);
+    const client = await this.deps.createClient(accessOf(root));
     const listFolder = (target: string) => client.listFolder(target || undefined);
 
     if (!options.recursive) {
@@ -185,17 +202,19 @@ export class NextcloudShareProvider implements CloudFileProvider {
     const walk = await walkWolkeFolder(listFolder, folder, {
       maxDepth: options.maxDepth ?? CLOUD_BROWSE_MAX_DEPTH,
       maxFiles: options.maxFiles ?? CLOUD_BROWSE_MAX_FILES,
+      maxFolders: CLOUD_BROWSE_MAX_FOLDERS,
     });
     return {
       entries: sortEntries(walk.files.map(toEntry)),
       folderCount: walk.folderCount,
+      folders: walk.folders,
       depthLimited: walk.depthLimited,
       truncated: walk.truncated,
     };
   }
 
   async find(root: CloudRoot, query: CloudFindQuery): Promise<CloudListing> {
-    const listing = await this.list(root, '', {
+    const listing = await this.list(root, query.path ?? '', {
       recursive: true,
       maxDepth: query.maxDepth ?? CLOUD_BROWSE_MAX_DEPTH,
       maxFiles: query.maxFiles ?? CLOUD_BROWSE_MAX_FILES,
@@ -217,15 +236,19 @@ export class NextcloudShareProvider implements CloudFileProvider {
   async read(root: CloudRoot, path: string): Promise<CloudDownload> {
     const file = safePath(path);
     if (!file) throw new CloudPathError('read braucht einen Dateipfad.');
-    const client = await this.deps.createClient(root.secret);
+    const client = await this.deps.createClient(accessOf(root));
     return client.downloadFile(file);
   }
 
   async test(target: CloudRoot | { link: string }): Promise<CloudConnectionTest> {
-    const link = 'secret' in target ? target.secret : target.link;
+    // Ein neu eingefügter Link (`{ link }`, Chat-Vorschau) kommt ohne
+    // Passwort: Passwörter laufen nie durch den Chat. Eine geschützte
+    // Freigabe meldet dann `password_required`.
+    const access: ShareAccess =
+      'secret' in target ? accessOf(target) : { shareLink: target.link, password: null };
     let client: NextcloudApiClient;
     try {
-      client = await this.deps.createClient(link);
+      client = await this.deps.createClient(access);
     } catch (err) {
       log.warn('client init failed', err);
       return { ok: false, errorCode: 'invalid_link' };
@@ -263,7 +286,7 @@ export const nextcloudShareProvider = new NextcloudShareProvider({
       sharedByName: entry.sharedByName,
     }));
   },
-  createClient: (shareLink) => NextcloudApiClient.create(shareLink),
+  createClient: (access) => NextcloudApiClient.create(access),
 });
 
 export { folderPathFromHref };

@@ -41,6 +41,8 @@ export function BoardAssistantChat() {
       firstName={state.userName ?? null}
       density="compact"
       showToolToggles={false}
+      // A floating card: straight to the composer, no welcome screen with suggestions.
+      showWelcome={false}
       composerSlots={{
         sendAdornment: (
           <BoardAiEditToggle enabled={state.aiEditEnabled} onToggle={state.toggleAiEdit} />

@@ -28,7 +28,7 @@ vi.mock('../../../database/services/PostgresService.js', async () => {
   };
   const doc = { id: IDS.doc, title: 'Antrag Schulhof', content: 'Der Schulhof wird entsiegelt.' };
   const query = (sql: string, params: unknown[]) => {
-    if (sql.includes('FROM user_documents WHERE user_id = $1 AND id = ANY($2)')) {
+    if (sql.includes('FROM user_documents WHERE') && sql.includes('AND id = ANY($2)')) {
       const [userId, ids] = params as [string, string[]];
       return Promise.resolve(userId === IDS.user && ids.includes(text.id) ? [text] : []);
     }
@@ -47,6 +47,13 @@ vi.mock('../../../services/search/CrawlingService.js', async (orig) => ({
     crawled.push(seeds.map((s) => s.url));
     return Promise.resolve(
       seeds.map((s) => ({ ...s, crawled: true, content: 'Der Radweg wird 2027 gebaut.' }))
+    );
+  },
+  // A named page is read whole (`readNamedPages`) — the path this test counts.
+  selectAndCrawlTopUrls: (seeds: Array<{ url: string }>) => {
+    crawled.push(seeds.map((s) => s.url));
+    return Promise.resolve(
+      seeds.map((s) => ({ ...s, crawled: true, fullContent: 'Der Radweg wird 2027 gebaut.' }))
     );
   },
 }));

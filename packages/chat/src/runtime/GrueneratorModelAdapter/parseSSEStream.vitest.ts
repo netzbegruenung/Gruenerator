@@ -553,120 +553,23 @@ describe('parseSSEStream warning — evidence_weak', () => {
   });
 });
 
-/**
- * Mobile notebook threads run through this parser, not NotebookModelAdapter:
- * the `answer_mode` event is what puts the mode chip on the answer, and a
- * precision turn's cards must survive the notebook-shaped `completion` that
- * replaces the streamed text.
- */
-describe('parseSSEStream notebook answer mode', () => {
-  async function lastResult(events: Array<{ event: string; data: unknown }>) {
+describe('parseSSEStream notebook answer mode (retired)', () => {
+  it('ignores an answer_mode event without setting custom.answerMode', async () => {
     const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
-    let last:
-      { content: ContentPart[]; metadata?: { custom?: Record<string, unknown> } } | undefined;
-    for await (const result of parseSSEStream(sseResponse(events), callbacks, outcome)) {
-      last = result as typeof last;
-    }
-    return { content: last?.content ?? [], custom: last?.metadata?.custom ?? {} };
-  }
-
-  it('puts the resolved mode and reason on custom', async () => {
-    const { custom } = await lastResult([
+    let last: { metadata?: { custom?: Record<string, unknown> } } | undefined;
+    const events = [
       {
         event: 'answer_mode',
         data: { requested: 'auto', resolved: 'praezision', reason: 'guard' },
       },
       { event: 'completion', data: { answer: 'A', text: 'A' } },
-    ]);
-    expect(custom.answerMode).toBe('praezision');
-    expect(custom.answerModeReason).toBe('guard');
-  });
-
-  it('keeps the mode when the reason is unknown, and shows none for an unknown mode', async () => {
-    const known = await lastResult([
-      { event: 'answer_mode', data: { requested: null, resolved: 'chat', reason: 'neu' } },
-      { event: 'completion', data: { text: 'A' } },
-    ]);
-    expect(known.custom.answerMode).toBe('chat');
-    expect(known.custom.answerModeReason).toBeUndefined();
-
-    const unknown = await lastResult([
-      { event: 'answer_mode', data: { requested: 'auto', resolved: 'turbo', reason: 'guard' } },
-      { event: 'completion', data: { text: 'A' } },
-    ]);
-    expect(unknown.custom.answerMode).toBeUndefined();
-  });
-
-  it('leaves custom untouched on a turn without the event', async () => {
-    const { custom } = await lastResult([
-      { event: 'text_delta', data: { text: 'Hallo' } },
-      { event: 'done', data: { citations: [] } },
-    ]);
+    ];
+    for await (const result of parseSSEStream(sseResponse(events), callbacks, outcome)) {
+      last = result as typeof last;
+    }
+    const custom = last?.metadata?.custom ?? {};
     expect(custom).not.toHaveProperty('answerMode');
     expect(custom).not.toHaveProperty('answerModeReason');
-  });
-
-  it('shows the precision status line as soon as the mode is known', async () => {
-    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
-    const events = [
-      {
-        event: 'answer_mode',
-        data: { requested: 'praezision', resolved: 'praezision', reason: 'explicit' },
-      },
-    ];
-    let progress: { stage?: string; message?: string } | undefined;
-    for await (const result of parseSSEStream(sseResponse(events), callbacks, outcome)) {
-      progress ??= (result.metadata?.custom as { progress?: typeof progress } | undefined)
-        ?.progress;
-    }
-    expect(progress?.stage).toBe('searching');
-    expect(progress?.message).toMatch(/Präzisionsmodus/);
-  });
-
-  it('a precision completion replaces the streamed text and keeps the loop cards', async () => {
-    const { content, custom } = await lastResult([
-      {
-        event: 'answer_mode',
-        data: { requested: 'auto', resolved: 'praezision', reason: 'pregate' },
-      },
-      {
-        event: 'tool_step_start',
-        data: { stepId: 's1', toolName: 'notebook_quellen', args: { action: 'list' } },
-      },
-      {
-        event: 'tool_step_result',
-        data: { stepId: 's1', toolName: 'notebook_quellen', ok: true, result: { count: 3 } },
-      },
-      { event: 'text_delta', data: { text: 'Entwurf ' } },
-      {
-        event: 'completion',
-        data: {
-          answer: 'Es sind drei Quellen [1].',
-          text: 'Es sind drei Quellen [1].',
-          citations: [
-            {
-              index: '1',
-              cited_text: 'Zitat',
-              document_title: 'Programm',
-              document_id: 'd1',
-              collection_id: 'c1',
-            },
-          ],
-          sources: [],
-          allSources: [],
-          metadata: { answerMode: 'praezision', answerModeReason: 'pregate' },
-        },
-      },
-    ]);
-
-    expect(content.map((p) => p.type)).toEqual(['tool-call', 'text']);
-    expect(content.find(isCard)?.toolName).toBe('notebook_quellen');
-    expect(content.filter(isText).map((p) => p.text)).toEqual(['Es sind drei Quellen [1].']);
-    expect(custom.answerMode).toBe('praezision');
-    expect((custom.citations as Array<{ id: number; title: string }>)[0]).toMatchObject({
-      id: 1,
-      title: 'Programm',
-    });
   });
 });
 
@@ -712,6 +615,31 @@ describe('parseSSEStream — tool-call ids stay unique (GlitchTip #660)', () => 
       { knownToolCallIds: new Set(['known']) }
     );
     expect(content.filter(isCard).map((c) => c.toolCallId)).toEqual(['fresh']);
+  });
+
+  it('shows the result of an approved call next to its approval (#6561)', async () => {
+    const content = await contentWith(
+      [
+        {
+          event: 'tool_step_start',
+          data: { stepId: 'granted', toolName: 'site_neu_aufbauen', args: { site: 's' } },
+        },
+        {
+          event: 'tool_step_result',
+          data: {
+            stepId: 'granted',
+            toolName: 'site_neu_aufbauen',
+            ok: true,
+            result: { changed: ['b1'] },
+          },
+        },
+      ],
+      { knownToolCallIds: new Set(['granted']), approvedCallIds: new Set(['granted']) }
+    );
+    const cards = content.filter(isCard);
+    expect(cards.map((c) => c.toolCallId)).toEqual(['granted__run']);
+    expect(cards[0]?.toolName).toBe('site_neu_aufbauen');
+    expect(cards[0]?.result).toMatchObject({ changed: ['b1'] });
   });
 
   it('gives fabricated cards distinct ids within the same millisecond', async () => {
@@ -873,5 +801,184 @@ describe('parseSSEStream browser_session handling', () => {
       ).rejects.toBeDefined();
       expect((last?.browserSession as { status: string }).status).toBe('failed');
     }
+  });
+});
+
+describe('parseSSEStream confirm cards', () => {
+  const card = (actionId: string) => ({
+    actionId,
+    type: 'modify_board',
+    title: 'Board bearbeiten',
+    description: '',
+    icon: 'kanban',
+    metadata: [],
+    confirmLabel: 'Hinzufügen',
+    cancelLabel: 'Abbrechen',
+    threadId: 't1',
+  });
+
+  it('keeps every card of the answer instead of only the last (live 10.12.2026: 1 of 13)', async () => {
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    let last: { metadata?: { custom?: { confirmActions?: Array<{ actionId: string }> } } } = {};
+    for await (const result of parseSSEStream(
+      sseResponse([
+        { event: 'confirm_action', data: card('a1') },
+        { event: 'confirm_action', data: card('a2') },
+        // A resent card (same id) must not appear twice.
+        { event: 'confirm_action', data: card('a2') },
+        { event: 'confirm_action', data: card('a3') },
+      ]),
+      callbacks,
+      outcome
+    )) {
+      last = result as typeof last;
+    }
+    expect(last.metadata?.custom?.confirmActions?.map((c) => c.actionId)).toEqual([
+      'a1',
+      'a2',
+      'a3',
+    ]);
+  });
+});
+
+/**
+ * #6568: the server replaces a degenerate unified answer via `completion` and
+ * then keeps working (persist, title, follow-ups) before `done`. The swap must
+ * reach the UI at once — a Stop in that gap otherwise leaves the spam on screen.
+ */
+describe('parseSSEStream completion replace is yielded immediately', () => {
+  it('yields the replaced text before any later event arrives', async () => {
+    const encoder = new TextEncoder();
+    let controller!: ReadableStreamDefaultController<Uint8Array>;
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        controller = c;
+      },
+    });
+    const send = (event: string, data: unknown) =>
+      controller.enqueue(encoder.encode(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`));
+
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    const iterator = parseSSEStream(new Response(body), callbacks, outcome)[Symbol.asyncIterator]();
+
+    send('text_delta', { text: 'own lols own lols own lols ' });
+    const first = (await iterator.next()).value as { content: ContentPart[] };
+    expect(first.content.filter(isText)[0].text).toContain('own lols');
+
+    send('completion', { text: 'Hier ist dein Sharepic.' });
+    // `done` deliberately NOT sent: the next result must already be the repair.
+    const raced = await Promise.race([
+      iterator.next(),
+      new Promise<'timeout'>((resolve) => setTimeout(() => resolve('timeout'), 500)),
+    ]);
+    expect(raced).not.toBe('timeout');
+    const result = (raced as IteratorResult<{ content: ContentPart[] }>).value;
+    expect(result.content.filter(isText).map((t: { text: string }) => t.text)).toEqual([
+      'Hier ist dein Sharepic.',
+    ]);
+    controller.close();
+  });
+});
+
+describe('parseSSEStream — sharepicPending', () => {
+  type Step = { stage: string; pending: boolean };
+  async function progressSteps(
+    events: Array<{ event: string; data: unknown }>
+  ): Promise<Array<Step>> {
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    const seen: Step[] = [];
+    for await (const result of parseSSEStream(sseResponse(events), callbacks, outcome)) {
+      const progress = result.metadata?.custom?.progress as {
+        stage: string;
+        sharepicPending?: boolean;
+      };
+      seen.push({ stage: progress.stage, pending: progress.sharepicPending === true });
+    }
+    return seen;
+  }
+
+  const variants = [{ id: 'v1', canvasType: 'freeform', initialProps: {} }];
+  const intent = {
+    event: 'intent',
+    data: { intent: 'sharepic', message: 'Gestalte...', agentic: true },
+  };
+  // The order of a recorded loop turn (23.12.2026): intent at 0.9 s, the
+  // sentence at 10 s, the call at 10.8 s, the picture at 18.6 s.
+  const untilDrawn = [
+    intent,
+    { event: 'tool_step_start', data: { stepId: 's0', toolName: 'web_search' } },
+    { event: 'tool_step_result', data: { stepId: 's0', toolName: 'web_search', ok: true } },
+    { event: 'response_start', data: { message: 'Erstelle Antwort...' } },
+    { event: 'text_delta', data: { text: 'Ich setze „Radwege“ in Szene.' } },
+    { event: 'tool_step_start', data: { stepId: 's1', toolName: 'sharepic' } },
+    { event: 'image_start', data: { message: 'Entwerfe dein Sharepic…' } },
+  ];
+  const drawn = {
+    event: 'sharepic_complete',
+    data: { message: 'Sharepic entworfen', variants },
+  };
+
+  it('stays on from the intent until the picture, whatever happens in between', async () => {
+    const steps = await progressSteps([...untilDrawn, drawn]);
+    const pending = steps.filter((s) => s.pending);
+    const first = steps.findIndex((s) => !s.pending);
+    // One unbroken stretch, then off for good.
+    expect(first).toBe(pending.length);
+    // Only the real search names another stage; the sentence and the call do not.
+    expect(pending.map((s) => s.stage).filter((s) => s !== 'generating_image')).toEqual([
+      'searching',
+    ]);
+    expect(steps[first]).toEqual({ stage: 'generating', pending: false });
+  });
+
+  it('ends when the draft fails, and the answer text does not bring it back', async () => {
+    const steps = await progressSteps([
+      intent,
+      {
+        event: 'sharepic_complete',
+        data: { message: 'Fehlgeschlagen', variants: [], error: 'draft failed' },
+      },
+      { event: 'response_start', data: { message: '' } },
+      { event: 'text_delta', data: { text: 'Das hat nicht geklappt.' } },
+    ]);
+    expect(steps[0]?.pending).toBe(true);
+    expect(steps.slice(1).some((s) => s.pending)).toBe(false);
+  });
+
+  it('starts with the call when the turn was not routed as a sharepic', async () => {
+    const steps = await progressSteps([
+      { event: 'intent', data: { intent: 'agentic', message: '', agentic: true } },
+      { event: 'tool_step_start', data: { stepId: 's1', toolName: 'sharepic' } },
+      drawn,
+    ]);
+    expect(steps.slice(0, 3).map((s) => s.pending)).toEqual([false, true, false]);
+  });
+});
+
+describe('parseSSEStream MCP elicitation', () => {
+  it('shows the question of a connected server and then how it ended', async () => {
+    const question = {
+      elicitationId: '7b1f5a53-6f0e-4b5e-9f5e-0f6f3f1f2a11',
+      serverName: 'Demo',
+      message: 'Weiter?',
+      timeoutSeconds: 180,
+      mode: 'url',
+      url: 'https://demo.example/',
+    };
+    const states: unknown[] = [];
+    const events = [
+      { event: 'mcp_elicitation', data: question },
+      {
+        event: 'mcp_elicitation_resolved',
+        data: { elicitationId: question.elicitationId, outcome: 'timeout' },
+      },
+      { event: 'text_delta', data: { text: 'Fertig' } },
+    ];
+    const outcome = { interrupted: false, indexedDocumentIds: [] as string[] };
+    for await (const result of parseSSEStream(sseResponse(events), callbacks, outcome)) {
+      states.push(result.metadata?.custom?.elicitations);
+    }
+    expect(states.find(Boolean)).toEqual([question]);
+    expect(states.at(-1)).toEqual([{ ...question, outcome: 'timeout' }]);
   });
 });

@@ -1,5 +1,6 @@
 import { GROUP_POST_MAX } from '@gruenerator/contracts';
 import { errMessage, useCreateGroupPost, useUserGroups } from '@gruenerator/shared/groups';
+import { useAnnouncement } from '@gruenerator/ui';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -18,17 +19,19 @@ function dataUrlToFile(dataUrl: string, name: string): File {
 
 /**
  * Sub-page "Ins Projekt": posts the current page as an image into a project's
- * feed. Personal projects have no feed, so they are not offered.
+ * feed. Every project has one, whatever its stored type.
  */
 export function CanvasShareToProject({ nav }: { nav: ShareNav }) {
   const groups = useUserGroups();
-  const projects = (groups.data ?? []).filter((g) => g.group_type !== 'personal');
+  const projects = groups.data ?? [];
 
   const [groupId, setGroupId] = useState('');
   const [body, setBody] = useState('');
   const [preview, setPreview] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [posted, setPosted] = useState<{ id: string; name: string } | null>(null);
+  useAnnouncement(posted ? 'Im Projekt gepostet' : '', 'polite');
+  useAnnouncement(error ?? '', 'assertive');
   const createPost = useCreateGroupPost(groupId);
 
   // Only for the preview; the post captures again so it carries the latest edits.
@@ -65,7 +68,7 @@ export function CanvasShareToProject({ nav }: { nav: ShareNav }) {
 
   if (posted) {
     return (
-      <div role="status" className="flex flex-col gap-2 py-2 text-sm text-[var(--editor-text)]">
+      <div className="flex flex-col gap-2 py-2 text-sm text-[var(--editor-text)]">
         <p className="m-0 font-semibold">Im Projekt gepostet</p>
         <Link
           to={`/projekte/${posted.id}`}
@@ -108,11 +111,7 @@ export function CanvasShareToProject({ nav }: { nav: ShareNav }) {
         placeholder="Text zum Beitrag (optional)"
         className={`${fieldClass} resize-y`}
       />
-      {error && (
-        <p role="alert" className="m-0 text-xs text-[var(--editor-danger-fg)]">
-          {error}
-        </p>
-      )}
+      {error && <p className="m-0 text-xs text-[var(--editor-danger-fg)]">{error}</p>}
       <button
         type="button"
         onClick={() => void submit()}

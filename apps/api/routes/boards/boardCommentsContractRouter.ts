@@ -10,19 +10,19 @@ import {
   type BoardComment,
   type BoardCommentReply,
   type BoardCommentRow,
-  type CommentBlock,
   type CommentReaction,
 } from '@gruenerator/contracts';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { type EntityReactionRow } from '../../database/schema/index.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { enqueueAgentTask } from '../../services/boards/agentTaskService.js';
+import {
+  BoardCommentError,
+  createBoardComment,
+  extractMentionedUserIds,
+  extractPlainText,
+} from '../../services/boards/boardComments.js';
 import { bumpCardComments } from '../../services/boards/boardLiveSignalService.js';
-import { buildCardEmailMetadata } from '../../services/boards/BoardService.js';
-import { recordCardActivity } from '../../services/boards/cardActivityService.js';
-import { autoSubscribe } from '../../services/boards/cardSubscriptionService.js';
-import { GRUENERATOR_BOT_USER_ID } from '../../services/boards/grueneratorBot.js';
 import {
   addReaction as addEntityReaction,
   getReactionRows,
@@ -30,7 +30,6 @@ import {
   summarizeReactionRows,
 } from '../../services/entityReactions/EntityReactionsService.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
-import { createNotification } from '../../services/notifications/NotificationService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
@@ -56,20 +55,6 @@ function toLegacyReaction(r: EntityReactionRow): CommentReaction {
     emoji: r.emoji,
     created_at: new Date(r.created_at).toISOString(),
   };
-}
-
-function extractPlainText(blocks: CommentBlock[]): string {
-  return blocks
-    .map((b) => {
-      if (b.type === 'mention') return `@${b.displayName ?? ''}`;
-      return b.text ?? '';
-    })
-    .join('')
-    .trim();
-}
-
-function extractMentionedUserIds(blocks: CommentBlock[]): string[] {
-  return blocks.filter((b) => b.type === 'mention' && b.userId).map((b) => b.userId!);
 }
 
 /** The card a comment on `boardId` belongs to (null if it is not on that board). */
@@ -167,7 +152,9 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
     try {
       const userId = getAuthedUser(args.req).id;
       const { boardId, cardId } = args.params;
-      const { blocks, parentId, agentId } = args.body;
+      // `agentId` is still accepted from older clients but ignored: boards offer
+      // no agents since 11/2026 (#6122), a bot mention runs the default agent.
+      const { blocks, parentId } = args.body;
 
       if (blocks.length === 0) {
         return { status: 400 as const, body: { error: 'Kommentar darf nicht leer sein' } };
@@ -176,73 +163,30 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       const { hasAccess, boardTitle } = await checkBoardAccess(boardId, userId);
       if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
 
-      if (parentId) {
-        const parentCheck = await db.query<{ id: string; parent_id: string | null }>(
-          `SELECT id, parent_id FROM board_comments WHERE id = $1 AND board_id = $2`,
-          [parentId, boardId]
-        );
-        if (parentCheck.length === 0) {
-          return { status: 404 as const, body: { error: 'Elternkommentar nicht gefunden' } };
-        }
-        if (parentCheck[0].parent_id) {
-          return { status: 400 as const, body: { error: 'Nur eine Antwortebene erlaubt' } };
-        }
-      }
-
-      const content = extractPlainText(blocks);
-      const mentionedUserIds = extractMentionedUserIds(blocks);
-
-      const rows = await db.query<BoardCommentRow>(
-        `INSERT INTO board_comments (board_id, card_id, parent_id, user_id, content, blocks, mentioned_user_ids)
-         VALUES ($1, $2, $3, $4, $5, $6, $7)
-         RETURNING *`,
-        [
+      let created;
+      try {
+        created = await createBoardComment({
           boardId,
           cardId,
-          parentId ?? null,
           userId,
-          content,
-          JSON.stringify(blocks),
-          mentionedUserIds.length > 0 ? mentionedUserIds : '{}',
-        ]
-      );
-
-      const comment = rows[0];
-
-      // Mentioning the bot delegates an async task (below). Acknowledge it
-      // instantly with a 👍 from the bot on the triggering comment, so the user
-      // sees "I'm on it" right away — the actual answer follows from the worker.
-      let botReactions: CommentReaction[] = [];
-      if (mentionedUserIds.includes(GRUENERATOR_BOT_USER_ID)) {
-        const row = await addEntityReaction(
-          GRUENERATOR_BOT_USER_ID,
-          'board_comment',
-          comment.id,
-          '👍'
-        );
-        if (row) botReactions = [toLegacyReaction(row)];
+          blocks,
+          parentId: parentId ?? null,
+          boardTitle: boardTitle ?? 'Board',
+          requestLocale: extractLocaleFromRequest(args.req),
+        });
+      } catch (err) {
+        if (err instanceof BoardCommentError) {
+          return err.status === 404
+            ? { status: 404 as const, body: { error: err.userMessage } }
+            : { status: 400 as const, body: { error: err.userMessage } };
+        }
+        throw err;
       }
-
-      // Commenter becomes a watcher; record the activity for the unified feed.
-      void autoSubscribe(boardId, cardId, userId, 'comment');
-      void recordCardActivity({
-        boardId,
-        cardId,
-        userId,
-        type: 'comment_added',
-        payload: { commentId: comment.id },
-      });
-
-      const profile = await db.query<{
-        display_name: string | null;
-        avatar_robot_id: number | null;
-      }>(`SELECT display_name, avatar_robot_id FROM profiles WHERE id = $1`, [userId]);
-
-      const authorName = profile[0]?.display_name ?? 'Unbekannt';
+      const botReactions = created.botReaction ? [toLegacyReaction(created.botReaction)] : [];
       const result: BoardComment = {
-        ...comment,
-        author_name: authorName,
-        author_avatar_robot_id: profile[0]?.avatar_robot_id ?? null,
+        ...created.comment,
+        author_name: created.authorName,
+        author_avatar_robot_id: created.authorAvatarRobotId,
         reply_count: 0,
         reactions: botReactions,
         reactionSummaries: botReactions.map((r) => ({
@@ -252,25 +196,6 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
         })),
         replies: [],
       };
-
-      // Surface the new comment (and any bot 👍) live to other clients.
-      void bumpCardComments(boardId, cardId);
-
-      fireCommentNotifications({
-        boardId,
-        boardTitle: boardTitle ?? 'Board',
-        cardId,
-        commentId: comment.id,
-        authorId: userId,
-        authorName,
-        content,
-        parentId: parentId ?? null,
-        mentionedUserIds,
-        agentId: agentId ?? null,
-        requestLocale: extractLocaleFromRequest(args.req),
-      }).catch((err: unknown) => {
-        log.warn('Failed to send comment notifications', { error: errMsg(err) });
-      });
 
       return { status: 201 as const, body: result };
     } catch (error) {
@@ -431,6 +356,31 @@ export const boardCommentsContractRouter = s.router(boardCommentsContract, {
       };
     }
   },
+
+  getCommentCounts: async (args) => {
+    try {
+      const userId = getAuthedUser(args.req).id;
+      const { boardId } = args.params;
+
+      const { hasAccess } = await checkBoardAccess(boardId, userId);
+      if (!hasAccess) return { status: 403 as const, body: { error: 'Kein Zugriff' } };
+
+      const rows = await db.query<{ card_id: string; count: number }>(
+        `SELECT card_id, COUNT(*)::int AS count FROM board_comments WHERE board_id = $1 GROUP BY card_id`,
+        [boardId]
+      );
+
+      const counts: Record<string, number> = {};
+      for (const row of rows) counts[row.card_id] = row.count;
+      return { status: 200 as const, body: { counts } };
+    } catch (error) {
+      log.error('Error getting comment counts', { error: errMsg(error) });
+      return {
+        status: 500 as const,
+        body: { error: 'Kommentaranzahlen konnten nicht geladen werden' },
+      };
+    }
+  },
 });
 
 export function mountBoardCommentsContractRouter(app: Application): void {
@@ -439,149 +389,6 @@ export function mountBoardCommentsContractRouter(app: Application): void {
   });
 }
 
-// ── Notification helpers (fire-and-forget) ────────────────────────────────────
-
 function errMsg(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
-}
-
-interface CommentNotificationParams {
-  boardId: string;
-  boardTitle: string;
-  cardId: string;
-  commentId: string;
-  authorId: string;
-  authorName: string;
-  content: string;
-  parentId: string | null;
-  mentionedUserIds: string[];
-  /** Specific agent the comment delegated to (own / shared / system); null = default. */
-  agentId: string | null;
-  /** Fallback, wenn das Profil kein Land trägt (X-User-Locale der Anfrage). */
-  requestLocale: string;
-}
-
-async function fireCommentNotifications(params: CommentNotificationParams): Promise<void> {
-  const {
-    boardId,
-    boardTitle,
-    cardId,
-    commentId,
-    authorId,
-    authorName,
-    content,
-    parentId,
-    mentionedUserIds,
-    agentId,
-    requestLocale,
-  } = params;
-
-  const snippet = content.length > 80 ? content.slice(0, 80) + '…' : content;
-  const actionUrl = `/boards/${boardId}?card=${cardId}&comment=${commentId}`;
-  const notifiedUserIds = new Set<string>();
-
-  // Card snapshot (once per comment) + the full comment text for the rich email.
-  const cardMeta = await buildCardEmailMetadata(boardId, cardId, boardTitle);
-  const eventText = content.length > 400 ? `${content.slice(0, 400).trimEnd()}…` : content;
-
-  // Recipient resolution stays sequential (dedup + bot handling), but the
-  // notification dispatches run concurrently — matching the attachment fan-out.
-  const tasks: Promise<unknown>[] = [];
-
-  for (const mentionedId of mentionedUserIds) {
-    if (mentionedId === authorId) continue;
-
-    // Mentioning the bot delegates the comment as an async task instead of
-    // sending a notification (the bot has no inbox). Fire-and-forget like the
-    // surrounding notification dispatch.
-    if (mentionedId === GRUENERATOR_BOT_USER_ID) {
-      const localeRows = await db.query<{ locale: string }>(
-        `SELECT locale FROM profiles WHERE id = $1`,
-        [authorId]
-      );
-      void enqueueAgentTask({
-        boardId,
-        cardId,
-        triggerCommentId: commentId,
-        requestedBy: authorId,
-        taskText: content,
-        locale: localeRows[0]?.locale ?? requestLocale,
-        agentId,
-      }).catch((err: unknown) => {
-        log.warn('Failed to enqueue agent task', { error: errMsg(err) });
-      });
-      continue;
-    }
-
-    notifiedUserIds.add(mentionedId);
-
-    tasks.push(
-      createNotification({
-        userId: mentionedId,
-        type: 'board_user_mentioned',
-        title: `${authorName} hat dich erwähnt`,
-        body: snippet,
-        actionUrl,
-        metadata: { ...cardMeta, commentId, eventText },
-        groupKey: `board-comment-${boardId}-${cardId}`,
-      }).catch(() => null)
-    );
-  }
-
-  if (parentId) {
-    const parentRows = await db.query<{ user_id: string }>(
-      `SELECT user_id FROM board_comments WHERE id = $1`,
-      [parentId]
-    );
-
-    const parentAuthorId = parentRows[0]?.user_id;
-    if (
-      parentAuthorId &&
-      parentAuthorId !== authorId &&
-      parentAuthorId !== GRUENERATOR_BOT_USER_ID &&
-      !notifiedUserIds.has(parentAuthorId)
-    ) {
-      notifiedUserIds.add(parentAuthorId);
-
-      tasks.push(
-        createNotification({
-          userId: parentAuthorId,
-          type: 'board_comment_reply',
-          title: `${authorName} hat auf deinen Kommentar geantwortet`,
-          body: snippet,
-          actionUrl,
-          metadata: { ...cardMeta, commentId, parentId, eventText },
-          groupKey: `board-comment-${boardId}-${cardId}`,
-        }).catch(() => null)
-      );
-    }
-  }
-
-  const cardCreatorRows = await db.query<{ user_id: string }>(
-    `SELECT DISTINCT bc.user_id
-     FROM board_comments bc
-     WHERE bc.board_id = $1 AND bc.card_id = $2 AND bc.user_id != $3
-     LIMIT 20`,
-    [boardId, cardId, authorId]
-  );
-
-  for (const row of cardCreatorRows) {
-    if (row.user_id === GRUENERATOR_BOT_USER_ID) continue;
-    if (notifiedUserIds.has(row.user_id)) continue;
-    notifiedUserIds.add(row.user_id);
-
-    tasks.push(
-      createNotification({
-        userId: row.user_id,
-        type: 'board_comment_added',
-        title: `${authorName} hat in "${boardTitle}" kommentiert`,
-        body: snippet,
-        actionUrl,
-        metadata: { ...cardMeta, commentId, eventText },
-        groupKey: `board-comment-${boardId}-${cardId}`,
-      }).catch(() => null)
-    );
-  }
-
-  await Promise.all(tasks);
 }

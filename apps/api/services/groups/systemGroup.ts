@@ -58,15 +58,6 @@ export async function addUserToSystemGroup(userId: string): Promise<void> {
   }
 }
 
-export async function isSystemGroup(groupId: string): Promise<boolean> {
-  const row = await getPostgresInstance().queryOne(
-    'SELECT is_system FROM groups WHERE id = $1 AND deleted_at IS NULL',
-    [groupId],
-    { table: 'groups' }
-  );
-  return Boolean(row?.is_system);
-}
-
 // Contains "Berechtigung" so `groupErrorResponse` maps the throw to a 403.
 export const SYSTEM_GROUP_FORBIDDEN =
   'Keine Berechtigung: Das Grünerator-Projekt lässt sich so nicht ändern.';

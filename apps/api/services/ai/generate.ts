@@ -20,9 +20,7 @@
  * `laneFallback`).
  *
  * Die Tabelle ist die einzige Routing-Quelle: die if/else-Kette, die sie
- * ersetzt hat (`providers/providerSelector.ts`), ist gelöscht. Eine Prompt-Config
- * bringt kein `model` und keinen `provider` mit; `promptConfigRouting.vitest.ts`
- * verbietet beides in allen Configs.
+ * ersetzt hat (`providers/providerSelector.ts`), ist gelöscht.
  *
  * Was kein Test abdeckt: ein `type` ohne Zeile in `AI_LANES`.
  * `resolveLane` schickt ihn auf `default` und protokolliert das — richtig für
@@ -31,6 +29,8 @@
  * Die sagen das mit `AiCall.pinned` und routen an der Tabelle vorbei, ohne die
  * Warnung; siehe dort.
  */
+
+import { parsePartialJson } from 'ai';
 
 import { env } from '../../config/env.js';
 import { createLogger } from '../../utils/logger.js';
@@ -44,6 +44,7 @@ import { jsonCandidatesFromText } from './structuredParsing.js';
 
 import type { IntermediateLaneId } from './intermediateLanes.js';
 import type { LaneId } from './lanes.js';
+import type { ModelRef } from './models.js';
 import type { ProviderName } from './providers.js';
 import type { StructuredValidation } from './structuredParsing.js';
 import type { AIRequestData, AIRequestOptions, AiReasoning, AiResult, Tool } from './types.js';
@@ -78,6 +79,14 @@ export interface AiCall {
    */
   timeoutMs?: number;
   /**
+   * Longest any provider but the last may take. Without it the primary gets
+   * everything the chain does not reserve (20 s per provider behind it), so a
+   * slow primary leaves the reliable last fallback 20 s — too little for a long
+   * structured answer (KI-Schnitt stage A, 08.12.2026: Melious 80 s, Cortecs
+   * 20 s, Mistral 20 s, no answer). The last provider still gets the rest.
+   */
+  maxAttemptMs?: number;
+  /**
    * The caller gave up. Aborts the provider request in flight and stops the
    * chain and any repair attempt — without it, a call the caller no longer
    * waits for runs to its own deadline and is billed (#5115).
@@ -105,9 +114,8 @@ export interface AiCall {
    * and the failover chain still runs — on each provider's own default model,
    * wie es der Umschlag für einen gepinnten Aufruf tat.
    */
-  pinned?: IntermediateLaneId | { provider: ProviderName; model: string };
-  /** Feeds the platform-specific sampling table (`services/ai/config.ts`). */
-  platforms?: readonly string[];
+  pinned?:
+    IntermediateLaneId | { provider: ProviderName; model: string; fallback?: readonly ModelRef[] };
   /**
    * Constrained JSON decoding — the wire field, not a prompt request.
    *
@@ -203,11 +211,22 @@ function targetFor(call: AiCall): { provider: ProviderName; model: string | null
 /**
  * A pinned call has no lane row to read a chain off, and asking `resolveLane`
  * for one would produce the "nobody routed this" warning the pin exists to
- * answer. It gets the generic chain (`GENERIC_FALLBACK`), die, die jeder
- * gepinnte Typ über den Umschlag erreichte.
+ * answer. Ein Pin, der seine Kette selbst trägt — eine Route aus
+ * `tierRoutes.ts` oder eine Stufe aus `INTERMEDIATE_LANES` —, bekommt diese;
+ * ein nacktes `{provider, model}` die generische (`GENERIC_FALLBACK`), die,
+ * die jeder gepinnte Typ über den Umschlag erreichte.
  */
-function fallbackFor(call: AiCall): readonly ProviderName[] {
-  return call.pinned == null ? laneFallback(resolveLane(call.lane)) : GENERIC_FALLBACK;
+function fallbackFor(call: AiCall): readonly ModelRef[] {
+  if (call.pinned == null) return laneFallback(resolveLane(call.lane));
+  const own =
+    typeof call.pinned === 'string' ? intermediateLane(call.pinned).fallback : call.pinned.fallback;
+  if (own) return own;
+  // Die generische Kette lässt den Anbieter des Pins aus (ein zweites Modell
+  // dort teilt seinen Ausfall); eine eigene Kette hat ihre Stufen selbst gewählt.
+  const pinned = call.pinned;
+  const pinnedProvider =
+    typeof pinned === 'string' ? intermediateLane(pinned).provider : pinned.provider;
+  return GENERIC_FALLBACK.filter((stage) => stage.provider !== pinnedProvider);
 }
 
 /**
@@ -226,7 +245,8 @@ function toEnvelope(
   extra: Partial<AIRequestOptions> = {},
   /** Die Frist DIESES Versuchs (`attemptBudget`), nicht die des Aufrufers.
    *  `execute.ts` macht daraus das Abbruchsignal des Anbieters. */
-  timeoutMs?: number
+  timeoutMs?: number,
+  hooks: ChainHooks = {}
 ): AIRequestData {
   const options: AIRequestOptions = {
     ...extra,
@@ -245,8 +265,13 @@ function toEnvelope(
     options,
     ...(timeoutMs != null && { timeoutMs }),
     ...(call.signal != null && { signal: call.signal }),
-    ...(call.platforms != null && { metadata: { platforms: [...call.platforms] } }),
+    ...(hooks.onToolInputText != null && { onToolInputText: hooks.onToolInputText }),
   };
+}
+
+/** Listeners that ride along a call without being part of what the model sees. */
+interface ChainHooks {
+  onToolInputText?: (text: string) => void;
 }
 
 /**
@@ -342,18 +367,25 @@ async function withBudget<T>(work: Promise<T>, ms: number, provider: ProviderNam
 async function runChain(
   call: AiCall,
   extra: Partial<AIRequestOptions>,
-  deadline: number
+  deadline: number,
+  hooks: ChainHooks
 ): Promise<AiResult> {
   const target = targetFor(call);
-  const chain: ProviderName[] = [
-    target.provider,
-    ...fallbackFor(call).filter((p) => p !== target.provider),
+  const chain: { provider: ProviderName; model: string | null }[] = [
+    target,
+    // Nur das Ziel des Primärs selbst entfällt: `fallbackFor` hat den Anbieter
+    // dort schon herausgenommen, wo die generische Kette gilt, und eine eigene
+    // Kette darf denselben Anbieter zweimal führen.
+    ...fallbackFor(call).filter(
+      (stage) => !(stage.provider === target.provider && stage.model === target.model)
+    ),
   ];
 
   const requestId = `gen_${Date.now()}_${Math.random().toString(36).substring(2, 10)}`;
   let lastError: Error | undefined;
 
-  for (const [index, provider] of chain.entries()) {
+  for (const [index, stage] of chain.entries()) {
+    const { provider, model } = stage;
     // Abgebrochen heisst: niemand wartet mehr — kein Ausweichanbieter.
     if (call.signal?.aborted) {
       lastError = new Error(`aborted by caller after ${index} provider(s)`);
@@ -366,22 +398,28 @@ async function runChain(
     // hinterher wie eine Kette, die alles versucht hat.
     if (remaining <= 0) {
       log.warn(
-        `[${String(call.lane)}] budget spent after ${index} provider(s) — never tried: ${chain.slice(index).join(', ')}`
+        `[${String(call.lane)}] budget spent after ${index} provider(s) — never tried: ${chain
+          .slice(index)
+          .map((s) => s.provider)
+          .join(', ')}`
       );
       break;
     }
-    const budget = attemptBudget(remaining, chain.length - index);
+    const isLast = index === chain.length - 1;
+    const budget =
+      call.maxAttemptMs !== undefined && !isLast
+        ? Math.min(attemptBudget(remaining, chain.length - index), call.maxAttemptMs)
+        : attemptBudget(remaining, chain.length - index);
 
-    // The primary answers on the target's model; every fallback answers on its
-    // OWN default (`getDefaultModel`, via `model: null`). Carrying the
-    // primary's model down the chain instead would post
-    // `gemma4` at LiteLLM and `mistral-small-4-119b` at Mistral: each fallback
-    // would fail on an unknown model, so the chain would look like failover and
-    // never once catch anything.
-    const model = index === 0 ? target.model : null;
+    // Every stage answers on the model it names. Carrying the primary's model
+    // down the chain instead would post `gemma4` at LiteLLM and
+    // `mistral-small-4-119b` at Mistral: each fallback would fail on an unknown
+    // model, so the chain would look like failover and never once catch
+    // anything. Until 12/2026 a fallback answered on its provider's default
+    // (`model: null`) instead — that is how #3064 reached a thinking model.
     try {
       const result = await withBudget(
-        executeProvider(provider, requestId, toEnvelope(call, model, extra, budget)),
+        executeProvider(provider, requestId, toEnvelope(call, model, extra, budget, hooks)),
         budget,
         provider
       );
@@ -396,7 +434,7 @@ async function runChain(
     const next = chain[index + 1];
     if (next) {
       log.warn(
-        `[${String(call.lane)}] ${provider} failed after ${budget}ms budget (${lastError.message}) — trying ${next}`
+        `[${String(call.lane)}] ${provider} failed after ${budget}ms budget (${lastError.message}) — trying ${next.provider}`
       );
     }
   }
@@ -430,13 +468,17 @@ async function runChain(
  * Der Zeitgeber bricht den Anbieteraufruf weiterhin nicht ab; das tut jetzt
  * das Abbruchsignal, das `execute.ts` aus der Versuchsfrist baut.
  */
-async function runWithFallback(call: AiCall, extra: Partial<AIRequestOptions> = {}) {
+async function runWithFallback(
+  call: AiCall,
+  extra: Partial<AIRequestOptions> = {},
+  hooks: ChainHooks = {}
+) {
   const timeoutMs = call.timeoutMs ?? env.REQUEST_TIMEOUT;
   let timer: NodeJS.Timeout | undefined;
 
   try {
     return await Promise.race([
-      runChain(call, extra, Date.now() + timeoutMs),
+      runChain(call, extra, Date.now() + timeoutMs, hooks),
       new Promise<never>((_, reject) => {
         timer = setTimeout(
           () =>
@@ -501,6 +543,23 @@ export interface AiObjectCall<T> extends AiCall {
   attempts?: number;
   /** Log prefix, e.g. 'pdf'. Defaults to the tool name. */
   label?: string;
+  /**
+   * The answer repeats what people said or wrote in confidence. A rejected one
+   * is then logged without its content; warnings also reach the error tracker.
+   */
+  isConfidential?: boolean;
+  /**
+   * The tool-call arguments written so far, parsed leniently, while the model
+   * is still writing — for a UI that fills in as the answer arrives. Setting it
+   * makes the call stream; leaving it out changes nothing.
+   *
+   * Every report is the WHOLE object so far, not a delta. A new provider in the
+   * fallback chain or a repair turn starts from an empty object again, so the
+   * listener sees the draft shrink and regrow; it must replace, not merge.
+   * The value is UNVALIDATED: `validate` runs only on the finished call, so a
+   * listener that shows it applies the same limits itself.
+   */
+  onPartial?: (partial: Record<string, unknown>) => void;
 }
 
 /**
@@ -573,6 +632,27 @@ const DEFAULT_TEMPERATURE = 0.4;
  *    with prose (the common case on the model this ran on) the quality gate was
  *    silently skipped and the empty deck shipped.
  */
+/**
+ * Turns the raw argument text into the object so far. `parsePartialJson` is
+ * async and the chunks arrive faster than it resolves, so only the latest text
+ * may report — an older parse finishing late would roll the draft back.
+ */
+function partialHooks(onPartial: AiObjectCall<unknown>['onPartial']): ChainHooks {
+  if (!onPartial) return {};
+  let latest = 0;
+  return {
+    onToolInputText: (text) => {
+      const seq = ++latest;
+      void parsePartialJson(text).then(({ value, state }) => {
+        if (seq !== latest) return;
+        if (state !== 'successful-parse' && state !== 'repaired-parse') return;
+        if (value === null || typeof value !== 'object' || Array.isArray(value)) return;
+        onPartial(value as Record<string, unknown>);
+      });
+    },
+  };
+}
+
 export async function aiObject<T>(call: AiObjectCall<T>): Promise<StructuredResult<T>> {
   const attempts = call.attempts ?? 2;
   const label = call.label ?? call.toolName;
@@ -584,6 +664,7 @@ export async function aiObject<T>(call: AiObjectCall<T>): Promise<StructuredResu
   const opening: AIRequestData['messages'] = call.messages ?? [
     { role: 'user', content: call.prompt ?? '' },
   ];
+  const hooks = partialHooks(call.onPartial);
 
   let lastError = '';
   let lastRaw = '';
@@ -622,7 +703,8 @@ export async function aiObject<T>(call: AiObjectCall<T>): Promise<StructuredResu
           // A repair runs deterministically — creativity already failed once.
           temperature: isRepair ? 0 : (call.temperature ?? DEFAULT_TEMPERATURE),
         },
-        { tools: [tool], tool_choice: 'required' }
+        { tools: [tool], tool_choice: 'required' },
+        hooks
       );
 
       const toolInput = extractToolInput(result, call.toolName);
@@ -712,8 +794,8 @@ export async function aiObject<T>(call: AiObjectCall<T>): Promise<StructuredResu
         lastError = rejection;
         lastRaw = rejected;
         log.warn(
-          `[${label}] attempt ${attempt} rejected (${transport}): ${lastError}\n` +
-            `  raw: ${rejected.slice(0, 600)}`
+          `[${label}] attempt ${attempt} rejected (${transport}): ${lastError}` +
+            (call.isConfidential ? '' : `\n  raw: ${rejected.slice(0, 600)}`)
         );
         continue;
       }

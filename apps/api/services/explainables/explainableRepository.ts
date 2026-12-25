@@ -13,6 +13,7 @@ import {
 } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
 
+import { uploadsPath } from '../../config/uploadsRoot.js';
 import { type ExplainableRow } from '../../database/schema/explainables.js';
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { deleteTrashedRow, isRowId, type OwnedTrashTable } from '../trash/ownedRowTrash.js';
@@ -40,7 +41,7 @@ export const FAIL_PENDING_IMAGES_SQL = `jsonb_set(content, '{sections}', COALESC
   ), '[]'::jsonb))`;
 
 export function explainableImageDir(id: string): string {
-  return path.join(process.cwd(), 'uploads', 'explainables', id);
+  return uploadsPath('explainables', id);
 }
 
 export function explainableImagePath(id: string, sectionIndex: number): string {

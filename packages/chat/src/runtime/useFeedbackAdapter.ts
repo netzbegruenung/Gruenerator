@@ -5,6 +5,8 @@ import { useMemo, useRef } from 'react';
 
 import { useChatConfigStore } from '../stores/chatConfigStore';
 
+import { isFriendMessage } from './friendSignals';
+
 /**
  * Thumbs up/down → Langfuse score on this turn's trace. The backend put the
  * trace id into the turn metadata, which the parsers stored on
@@ -16,6 +18,9 @@ import { useChatConfigStore } from '../stores/chatConfigStore';
  * `submitFeedback` THROWS when no feedback adapter is registered, so a surface
  * that shows the buttons must register one — useFeedbackAdapter.vitest.ts
  * checks every `useLocalRuntime` call in this package for it.
+ *
+ * A message a Friend wrote on its own has no trace; its rating goes to
+ * `/api/friends/feedback` by message id, and the friend's next run reads it.
  */
 export function useFeedbackAdapter(): FeedbackAdapter {
   const lastFeedbackRef = useRef(new Map<string, 'positive' | 'negative'>());
@@ -25,14 +30,19 @@ export function useFeedbackAdapter(): FeedbackAdapter {
         const custom = message.metadata?.custom as
           { streamMetadata?: { traceId?: string } } | undefined;
         const traceId = custom?.streamMetadata?.traceId;
-        if (!traceId) return;
-        if (lastFeedbackRef.current.get(traceId) === type) return;
-        lastFeedbackRef.current.set(traceId, type);
+        const friendMessage = isFriendMessage(message);
+        const key = traceId ?? (friendMessage ? message.id : null);
+        if (!key) return;
+        if (lastFeedbackRef.current.get(key) === type) return;
+        lastFeedbackRef.current.set(key, type);
         const { fetch: configFetch, endpoints } = useChatConfigStore.getState();
-        void configFetch(endpoints.feedback, {
+        const request = traceId
+          ? { url: endpoints.feedback, body: { traceId, value: type } }
+          : { url: endpoints.friendFeedback, body: { messageId: message.id, value: type } };
+        void configFetch(request.url, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ traceId, value: type }),
+          body: JSON.stringify(request.body),
         })
           .then((res) => {
             // fetch resolves on 4xx/5xx too, so the guard above would otherwise
@@ -40,7 +50,7 @@ export function useFeedbackAdapter(): FeedbackAdapter {
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
           })
           .catch((err) => {
-            lastFeedbackRef.current.delete(traceId);
+            lastFeedbackRef.current.delete(key);
             console.warn('[Feedback] submit failed', err);
           });
       },

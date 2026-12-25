@@ -23,6 +23,24 @@ export function ImageComparisonSlider({
   const [isDragging, setIsDragging] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
 
+  // Keyboard alternative to dragging (WCAG 2.1.1 / 2.5.7).
+  const onKeyDown = (e: React.KeyboardEvent) => {
+    const step = e.shiftKey ? 10 : 2;
+    const next =
+      e.key === 'ArrowLeft' || e.key === 'ArrowDown'
+        ? sliderPosition - step
+        : e.key === 'ArrowRight' || e.key === 'ArrowUp'
+          ? sliderPosition + step
+          : e.key === 'Home'
+            ? 0
+            : e.key === 'End'
+              ? 100
+              : null;
+    if (next === null) return;
+    e.preventDefault();
+    setSliderPosition(Math.max(0, Math.min(100, next)));
+  };
+
   const handleMove = useCallback((clientX: number) => {
     if (!containerRef.current) return;
     const rect = containerRef.current.getBoundingClientRect();
@@ -55,11 +73,19 @@ export function ImageComparisonSlider({
   }, [isDragging, handleMove]);
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- pointer-drag handle; a keyboard-operable slider is tracked separately, see side findings of #6268
     <div
       ref={containerRef}
       className={cn('relative w-full h-full overflow-hidden select-none group', className)}
-      onMouseDown={() => setIsDragging(true)}
-      onTouchStart={() => setIsDragging(true)}
+      // A single press or tap also sets the position, so dragging is optional.
+      onMouseDown={(e) => {
+        handleMove(e.clientX);
+        setIsDragging(true);
+      }}
+      onTouchStart={(e) => {
+        if (e.touches[0]) handleMove(e.touches[0].clientX);
+        setIsDragging(true);
+      }}
       {...props}
     >
       {/* Right Image (bottom layer) */}
@@ -102,11 +128,13 @@ export function ImageComparisonSlider({
             isDragging && 'scale-105 shadow-2xl shadow-primary/50'
           )}
           role="slider"
-          aria-valuenow={sliderPosition}
+          tabIndex={0}
+          onKeyDown={onKeyDown}
+          aria-valuenow={Math.round(sliderPosition)}
           aria-valuemin={0}
           aria-valuemax={100}
           aria-orientation="horizontal"
-          aria-label="Image comparison slider"
+          aria-label="Vorher-nachher-Regler"
         >
           <div className="flex items-center text-primary">
             <ChevronLeft className="h-5 w-5 drop-shadow-md" />

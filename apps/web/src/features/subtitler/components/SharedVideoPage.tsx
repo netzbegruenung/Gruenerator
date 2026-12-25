@@ -2,7 +2,7 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { Button } from '@gruenerator/ui';
 import { useQuery } from '@tanstack/react-query';
 import { QRCodeSVG } from 'qrcode.react';
-import React, { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { FaInstagram } from 'react-icons/fa';
 import { useParams } from 'react-router-dom';
 
@@ -10,10 +10,14 @@ import LoginRequired from '../../../components/common/LoginRequired/LoginRequire
 import Spinner from '../../../components/common/Spinner';
 import apiClient from '../../../components/utils/apiClient';
 import { buildUrl } from '../../../config/domains';
+import { useCaptionsUrl } from '../../../hooks/useCaptionsUrl';
 import { useAuthStore } from '../../../stores/authStore';
 import { downloadBlob } from '../../../utils/downloadFile';
 import { getPublicAppOrigin } from '../../../utils/platform';
 import { canShare, shareContent, copyToClipboard } from '../../../utils/shareUtils';
+import { type VttSegment } from '../../../utils/webVtt';
+
+import type React from 'react';
 
 const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
@@ -22,6 +26,8 @@ interface ShareData {
   sharerName: string;
   status: string;
   expiresAt: string;
+  /** Transcript for the caption track; absent when the share has none. */
+  captions?: VttSegment[] | null;
 }
 
 interface ApiError {
@@ -84,6 +90,7 @@ const SharedVideoPage = () => {
   });
 
   const shareData = shareQuery.data ?? null;
+  const captionsUrl = useCaptionsUrl(shareData?.captions);
   const loading = shareQuery.isLoading;
   const isRendering = shareData?.status === 'rendering';
   const queryStatus = (shareQuery.error as ApiError | null)?.response?.status;
@@ -275,6 +282,8 @@ const SharedVideoPage = () => {
             value={`${getPublicAppOrigin()}${window.location.pathname}${window.location.search}`}
             size={64}
             level="M"
+            // qrcode.react setzt `role="img"`; ohne `<title>` fehlt der Textersatz (1.1.1).
+            title="QR-Code zu diesem Reel"
           />
           {copied && (
             <span className="absolute inset-0 flex items-center justify-center rounded-lg bg-primary-500/90 text-xs font-medium text-white">
@@ -285,6 +294,7 @@ const SharedVideoPage = () => {
 
         <div className="flex flex-col md:flex-row">
           <div className="flex-1 bg-black">
+            {/* eslint-disable-next-line jsx-a11y/media-has-caption -- Spur nur, wenn ein Transkript vorliegt (kein leerer Platzhalter), sonst Hinweis, siehe #6269 */}
             <video
               className="block aspect-[9/16] w-full object-contain md:max-h-[70vh]"
               controls
@@ -292,8 +302,17 @@ const SharedVideoPage = () => {
               playsInline
             >
               <source src={`${baseURL}/subtitler/share/${shareToken}/preview`} type="video/mp4" />
+              {captionsUrl && (
+                <track kind="captions" srcLang="de" label="Deutsch" src={captionsUrl} />
+              )}
               Dein Browser unterstützt keine Video-Wiedergabe.
             </video>
+            {!captionsUrl && (
+              // contrast-ok: steht in beiden Modi auf bg-black, grey-200 (#dcdcdc) dort 15,3:1
+              <p className="px-md py-xs text-xs text-grey-200">
+                Zu diesem Video liegt kein Transkript vor, daher gibt es keine Untertitelspur.
+              </p>
+            )}
           </div>
 
           <div className="flex flex-1 flex-col justify-center gap-md p-lg">
@@ -313,7 +332,7 @@ const SharedVideoPage = () => {
                   message="Melde dich an, um dieses Video herunterzuladen."
                 />
               ) : downloadSuccess ? (
-                <div className="flex items-center gap-sm text-primary-600">
+                <div className="flex items-center gap-sm text-primary-600 dark:text-primary-400">
                   <svg
                     width="24"
                     height="24"
@@ -366,7 +385,7 @@ const SharedVideoPage = () => {
                   href={buildUrl('/subtitler')}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="font-medium text-primary-600 hover:underline"
+                  className="font-medium text-primary-600 dark:text-primary-400 hover:underline"
                 >
                   Grünerator
                 </a>{' '}
