@@ -77,10 +77,7 @@ export function OnePageStart({ recents }: { recents: ReactNode }) {
   return (
     <>
       <div className="max-md:flex max-md:flex-col">
-        <div
-          data-tour="arbeiten-create"
-          className="relative isolate flex flex-col justify-center max-md:min-h-[calc(100dvh-3rem-340px)] max-md:snap-start max-md:pb-6 md:min-h-[max(360px,calc(100dvh-240px))]"
-        >
+        <div className="relative isolate flex flex-col justify-center max-md:min-h-[calc(100dvh-3rem-340px)] max-md:snap-start max-md:pb-6 md:min-h-[max(360px,calc(100dvh-240px))]">
           {/* Full width: auto margins inside a flex column would shrink the hero to its content. */}
           <div className="relative isolate w-full">
             {/* A soft halo in the chat background's tint behind greeting and
@@ -114,16 +111,13 @@ export function OnePageStart({ recents }: { recents: ReactNode }) {
                   SOLID_COMPOSER,
                   '[&_form.composer-root]:shadow-sm'
                 )}
-                data-tour="workplace-composer"
               >
                 {composer}
               </div>
             </div>
           </div>
         </div>
-        <div data-tour="arbeiten-recents" className="mt-lg w-full max-md:mt-0 max-md:pb-6">
-          {recents}
-        </div>
+        <div className="mt-lg w-full max-md:mt-0 max-md:pb-6">{recents}</div>
       </div>
 
       {isMobile && (

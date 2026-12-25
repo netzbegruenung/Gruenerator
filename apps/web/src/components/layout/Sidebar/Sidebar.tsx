@@ -449,7 +449,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
       <nav
         aria-label="Hauptnavigation"
-        data-tour="sidebar-nav"
         className="min-h-0 shrink overflow-x-hidden overflow-y-auto pt-1 pb-sm"
       >
         {startItems.length > 0 && (
@@ -497,7 +496,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
 
       {/* Scroll region: chat threads */}
       <div
-        data-tour="sidebar-chats"
         className={cn(
           'flex-1 min-h-0 overflow-y-auto scrollbar-thin',
           !sidebarExpanded && 'hidden'
@@ -589,7 +587,6 @@ const Sidebar = ({ isDesktop = false, railHidden = false }: SidebarProps) => {
       {(!isMobile || isDesktop) && (
         <aside
           ref={asideRef}
-          data-tour="app-sidebar"
           className={cn(
             'sidebar fixed top-0 left-0 h-dvh z-[1001] flex flex-col overflow-hidden transition-[width] duration-200',
             // Desktop (non-Tauri) — frosted glass. The 56px collapsed rail on
