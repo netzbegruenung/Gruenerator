@@ -1059,7 +1059,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Ein Projekt öffnen",
     "anchor": "#ein-projekt-öffnen",
     "category": "Guides",
-    "text": "Öffne Neues Video, wähle Video Editor und füge einen oder mehrere Clips hinzu. Über Im Editor öffnen landest du mit automatisch erzeugten Untertiteln im Projekt. Du kannst auch Ohne Video starten: leeres Projekt öffnen wählen und deine Clips unter Uploads hinzufügen. Hast du bereits ein Video mit Auto-Untertitel bearbeitet, wähle auf der Fertig-Seite Bearbeiten → Im Video Editor schneiden. Die Untertitel kommen als bearbeitbare Spur mit. Ein bereits hochgeladenes Video öffnest du im Studio unter Deine Inhalte über das Drei-Punkte-Menü Im Video-Editor öffnen."
+    "text": "Öffne Neues Video, wähle Video Editor und füge einen oder mehrere Clips hinzu. Über Im Editor öffnen landest du mit automatisch erzeugten Untertiteln im Projekt. Du kannst auch Ohne Video starten: leeres Projekt öffnen wählen und deine Clips unter Uploads hinzufügen. Hast du bereits ein Video mit Auto-Untertitel bearbeitet, wähle auf der Fertig-Seite Bearbeiten → Im Video Editor schneiden. Die Untertitel kommen als bearbeitbare Spur mit. Ein bereits hochgeladenes Video öffnest du im Workplace unter Deine Inhalte über das Drei-Punkte-Menü Im Video-Editor öffnen."
   },
   {
     "url": "/docs/guides/bilder-videos/video-schneiden",
@@ -1579,7 +1579,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 2: Was du jetzt hast",
     "anchor": "#schritt-2-was-du-jetzt-hast",
     "category": "Guides",
-    "text": "Eine eigene Herkunft im Marktplatz. Sie trägt den Namen deines Landesverbands (bei Hessen also „Grüne Hessen“). Darunter stehen die Rezepte deines Verbands, etwa für Öffentlichkeitsarbeit, Bürger*innenanfragen und Wahlprüfsteine. Im Chat erreichst du die Rezepte außerdem über @ (siehe unten). Mit Zu meinen Grüneratoren fügst du Rezepte deiner Bibliothek hinzu. Du findest sie danach unter Projekte → Deine Rezepte. Den Herkunftsfilter gibt es auch in der App. Eure Rezepte im Chat. Die Presse- und Instagram-Rezepte deines Landesverbands tauchen jetzt in der Rezept-Liste des Chats auf und lassen sich mit @ erwähnen, etwa @presse-hessen-partei oder @insta-hessen. Welche es für dich gibt, steht unter Rezepte nutzen. Euer Notebook. Die Wissensdatenbank deines Landesverbands (Pressemitteilungen, Beschlüsse, Wahlprogramme) erscheint in der Auswahl und lässt sich im Chat als Quelle erwähnen. Und die Automatik: Bittest du den Chat einfach um „eine Pressemitteilung zu …“, nimmt er von selbst eure Vorlage statt der allgemeinen. Du musst dafür nichts erwähnen und nichts einstellen — die Rolle in deinem Profil genügt."
+    "text": "Eine eigene Herkunft im Marktplatz. Sie trägt den Namen deines Landesverbands (bei Hessen also „Grüne Hessen“). Darunter stehen die Rezepte deines Verbands, etwa für Öffentlichkeitsarbeit, Bürger*innenanfragen und Wahlprüfsteine. Im Chat erreichst du die Rezepte außerdem über @ (siehe unten). Mit Zu meinen Grüneratoren fügst du Rezepte deiner Bibliothek hinzu. Du findest sie danach unter Projekte → Rezepte. Den Herkunftsfilter gibt es auch in der App. Eure Rezepte im Chat. Die Presse- und Instagram-Rezepte deines Landesverbands tauchen jetzt in der Rezept-Liste des Chats auf und lassen sich mit @ erwähnen, etwa @presse-hessen-partei oder @insta-hessen. Welche es für dich gibt, steht unter Rezepte nutzen. Euer Notebook. Die Wissensdatenbank deines Landesverbands (Pressemitteilungen, Beschlüsse, Wahlprogramme) erscheint in der Auswahl und lässt sich im Chat als Quelle erwähnen. Und die Automatik: Bittest du den Chat einfach um „eine Pressemitteilung zu …“, nimmt er von selbst eure Vorlage statt der allgemeinen. Du musst dafür nichts erwähnen und nichts einstellen — die Rolle in deinem Profil genügt."
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -1627,7 +1627,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Merken und anheften",
     "anchor": "#merken-und-anheften",
     "category": "Guides",
-    "text": "Für Vorlagen, Sticker, Hintergründe und Notebooks setzt du über Merken ein Lesezeichen. Du findest sie anschließend im jeweiligen Bereich wieder, etwa Notebooks unter Projekte → Deine Notebooks. Der Stern heftet Agents an deine Seitenleiste und Rezepte an das +-Menü im Chat."
+    "text": "Für Vorlagen, Sticker, Hintergründe und Notebooks setzt du über Merken ein Lesezeichen. Du findest sie anschließend im jeweiligen Bereich wieder, etwa Notebooks unter Projekte → Notebooks. Der Stern heftet Agents an deine Seitenleiste und Rezepte an das +-Menü im Chat."
   },
   {
     "url": "/docs/guides/marktplatz/marktplatz-nutzen",
@@ -1635,7 +1635,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht’s",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Öffne im Browser Mehr → Marktplatz oder gehe direkt zum Marktplatz. In der App erreichst du ihn unter anderem über Grüneratoren oder Vorlagen. Wähle die Art des Eintrags und suche nach dem Namen oder Thema. Unter Herkunft kannst du auf Offiziell, Öffentlich oder deinen freigeschalteten Landesverband eingrenzen. Angezeigt werden Einträge für dein Land und für beide Länder. Öffne einen Agent oder ein Rezept und klicke auf Im Chat ausprobieren. Ein Agent bringt sein eigenes Wissen und eigene Werkzeuge mit. Ein Rezept gibt den Stil und Aufbau für eine einzelne Aufgabe vor. Beide kannst du auch per @ im Chat auswählen. Klicke auf Zu meinen Grüneratoren, um einen Agent oder ein Rezept für später hinzuzufügen. Deine Rezepte findest du unter Projekte → Deine Rezepte."
+    "text": "Öffne im Browser Mehr → Marktplatz oder gehe direkt zum Marktplatz. In der App erreichst du ihn unter anderem über Grüneratoren oder Vorlagen. Wähle die Art des Eintrags und suche nach dem Namen oder Thema. Unter Herkunft kannst du auf Offiziell, Öffentlich oder deinen freigeschalteten Landesverband eingrenzen. Angezeigt werden Einträge für dein Land und für beide Länder. Öffne einen Agent oder ein Rezept und klicke auf Im Chat ausprobieren. Ein Agent bringt sein eigenes Wissen und eigene Werkzeuge mit. Ein Rezept gibt den Stil und Aufbau für eine einzelne Aufgabe vor. Beide kannst du auch per @ im Chat auswählen. Klicke auf Zu meinen Grüneratoren, um einen Agent oder ein Rezept für später hinzuzufügen. Deine Rezepte findest du unter Projekte → Rezepte."
   },
   {
     "url": "/docs/guides/marktplatz/marktplatz-nutzen",
@@ -1763,7 +1763,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 1: Deine Rezepte öffnen",
     "anchor": "#schritt-1-deine-rezepte-öffnen",
     "category": "Guides",
-    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste und klicke neben Deine Rezepte auf Neues Rezept. Soll das Rezept sofort im Projekt liegen, öffne das Projekt und klicke unter Rezepte auf + Rezept. Nach dem Speichern wird es mit dem Projekt geteilt. Der Editor öffnet sich direkt mit leeren Feldern. Du kannst ein Rezept auch im Chat anlegen, etwa mit „Erstell mir ein Rezept für Einladungen zur Mitgliederversammlung\". Der Chat speichert es dann sofort und zeigt dir die Anleitung sowie einen Link zum Bearbeiten. Prüfe sie im Editor, wie ab Schritt 2 beschrieben. Auch Name, Beschreibung und Anleitung eines eigenen Rezepts kannst du im Chat ändern lassen."
+    "text": "Öffne im Browser Mehr → Projekte in der Seitenleiste und klicke neben Rezepte auf Neues Rezept. Soll das Rezept sofort im Projekt liegen, öffne das Projekt und klicke unter Rezepte auf Hinzufügen. Nach dem Speichern wird es mit dem Projekt geteilt. Der Editor öffnet sich direkt mit leeren Feldern. Du kannst ein Rezept auch im Chat anlegen, etwa mit „Erstell mir ein Rezept für Einladungen zur Mitgliederversammlung\". Der Chat speichert es dann sofort und zeigt dir die Anleitung sowie einen Link zum Bearbeiten. Prüfe sie im Editor, wie ab Schritt 2 beschrieben. Auch Name, Beschreibung und Anleitung eines eigenen Rezepts kannst du im Chat ändern lassen."
   },
   {
     "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
@@ -1771,7 +1771,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Schritt 2: Grundlagen eintragen",
     "anchor": "#schritt-2-grundlagen-eintragen",
     "category": "Guides",
-    "text": "Links siehst du das Formular, rechts die Vorschau. Im Formular legst du die folgenden Angaben fest. Name: So erscheint das Rezept unter Deine Rezepte. Über die Schaltfläche daneben kannst du sein Symbol ändern. @mention: Der Name, mit dem du das Rezept im Chat aufrufst (z. B. @einladung). Er wird beim Anlegen aus dem Namen abgeleitet und lässt sich danach nicht mehr ändern. Wann soll der Grünerator es nutzen? Beschreibe in mindestens 30 Zeichen, für welche Anfragen das Rezept gedacht ist. Diese Angabe ist zum Speichern erforderlich."
+    "text": "Links siehst du das Formular, rechts die Vorschau. Im Formular legst du die folgenden Angaben fest. Name: So erscheint das Rezept unter Rezepte. Über die Schaltfläche daneben kannst du sein Symbol ändern. @mention: Der Name, mit dem du das Rezept im Chat aufrufst (z. B. @einladung). Er wird beim Anlegen aus dem Namen abgeleitet und lässt sich danach nicht mehr ändern. Wann soll der Grünerator es nutzen? Beschreibe in mindestens 30 Zeichen, für welche Anfragen das Rezept gedacht ist. Diese Angabe ist zum Speichern erforderlich."
   },
   {
     "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
@@ -2075,7 +2075,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht’s",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Klicke im Workplace auf „Office“ und dann auf „Board“. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
+    "text": "Klicke im Workplace direkt auf Board. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-importieren",
@@ -2691,7 +2691,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einen eigenen MCP-Server hinzufügen",
     "anchor": "#einen-eigenen-mcp-server-hinzufügen",
     "category": "Guides",
-    "text": "Für einen Server außerhalb des Verzeichnisses öffnest du Eigenen MCP-Server hinzufügen und trägst Name sowie Server-URL ein. Der aktuelle manuelle Dialog bindet den Server ohne zusätzlichen Anmeldeablauf ein. Verwende ihn deshalb nur für einen Server, der keine Anmeldung benötigt und dessen Herkunft du kennst. Benötigt ein Server OAuth oder einen Token, nutze nach Möglichkeit seinen Eintrag im Verzeichnis. Dort kann der Grünerator den passenden Anmeldeablauf anzeigen."
+    "text": "Für einen Server außerhalb des Verzeichnisses öffnest du Eigenen MCP-Server hinzufügen und trägst Name sowie Server-URL ein. Der Grünerator versucht, die benötigte Anmeldung automatisch zu erkennen. Falls nötig, kannst du sie selbst auswählen: Keine, OAuth oder API-Token. Bei OAuth klickst du nach dem Hinzufügen auf Autorisieren und meldest dich beim Anbieter an. Bei einem API-Token fügst du den Zugangsschlüssel direkt im Dialog ein. Verbinde nur Server, deren Herkunft du kennst und denen du vertraust. Ist der Server im Verzeichnis vorhanden, nutze möglichst dessen Eintrag. Dort sind die Verbindungsdaten bereits hinterlegt und du erhältst bei Bedarf Hinweise zur App-Registrierung beim Anbieter."
   },
   {
     "url": "/docs/guides/verbinden/konnektoren-einrichten",
