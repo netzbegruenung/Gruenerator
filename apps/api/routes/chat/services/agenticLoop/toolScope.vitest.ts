@@ -465,3 +465,49 @@ describe('createToolScope — nuudel-Gruppe', () => {
     }
   });
 });
+
+describe('createToolScope — eigene Terminumfragen neben nuudel', () => {
+  const NUUDEL = DEFERRABLE_GROUPS.find((g) => g.id === 'nuudel')!;
+  const OWN = DEFERRABLE_GROUPS.find((g) => g.id === 'terminumfragen')!;
+  const scopeOf = (userText: string, entitled = true) =>
+    createToolScope({
+      toolNames: ['web_search', 'umfragen', ...NUUDEL.tools, ...(entitled ? OWN.tools : [])],
+      userText,
+      enforce: true,
+    });
+  const open = (userText: string, entitled = true) => {
+    const active = scopeOf(userText, entitled).activeTools();
+    const isOpen = (tools: readonly string[]) => !active || tools.every((t) => active.includes(t));
+    return { own: entitled && isOpen(OWN.tools), nuudel: isOpen(NUUDEL.tools) };
+  };
+
+  it('gibt Terminfindungen den eigenen Werkzeugen', () => {
+    for (const t of [
+      'Erstelle eine Terminumfrage für Dezember',
+      'Mach ein Doodle für das OV-Treffen',
+      'Wir müssen einen Termin finden für die KMV',
+      `Wie steht https://gruenerator.eu/termine/${'a'.repeat(32)}?`,
+    ]) {
+      expect(open(t), t).toEqual({ own: true, nuudel: false });
+    }
+  });
+
+  it('gibt nuudel, was nuudel heißt', () => {
+    expect(open('Leg eine nuudel-Umfrage an')).toEqual({ own: false, nuudel: true });
+  });
+
+  it('lässt ohne Freischaltung alles bei nuudel', () => {
+    expect(open('Erstelle eine Terminumfrage für Dezember', false).nuudel).toBe(true);
+    const loader = scopeOf('Hallo', false).loaderTools()[NUUDEL.loaderTool];
+    expect(loader.description).toContain('Terminabstimmung (wie Doodle)');
+  });
+
+  it('verweist im nuudel-Lader auf die eigenen Terminumfragen', () => {
+    const loader = scopeOf('Hallo').loaderTools()[NUUDEL.loaderTool];
+    expect(loader.description).toContain(OWN.loaderTool);
+  });
+
+  it('bleibt bei Wahlumfragen zu', () => {
+    expect(open('Neue Umfragen zur Landtagswahl')).toEqual({ own: false, nuudel: false });
+  });
+});
