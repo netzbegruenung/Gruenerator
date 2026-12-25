@@ -265,7 +265,7 @@ describe('AuthService — authenticated session (bearer)', () => {
 
 /**
  * Who gets a read-write connection. The REST write check
- * (apps/api/routes/docs/documentAccess.ts `canWriteDocument`) pins the same
+ * (apps/api/services/docs/documentAccess.ts `canWriteDocument`) pins the same
  * cases and must answer alike (#4887).
  */
 describe('AuthService — write rule shared with the REST layer', () => {

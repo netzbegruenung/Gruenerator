@@ -77,7 +77,7 @@ const { getTrashedGroup, listTrashedGroups, purgeGroup, restoreGroup, trashGroup
 const { getPostgresAndCheckMembership, listShareTargetGroups } =
   await import('./groupMembership.js');
 const { findGroups, getGroupForMember, listUserGroups } = await import('./groupQueries.js');
-const { checkGroupAccess } = await import('../../routes/docs/documentAccess.js');
+const { checkGroupAccess } = await import('../docs/documentAccess.js');
 const { trashHandlerFor } = await import('../trash/trashRegistry.js');
 
 const ids: Record<'creator' | 'admin' | 'member' | 'outsider' | 'group' | 'system', string> = {

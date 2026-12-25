@@ -1,7 +1,7 @@
 /**
  * Centralized read/edit access checks for user-owned notebook collections.
  *
- * Mirrors apps/api/routes/docs/documentAccess.ts but adapted to the
+ * Mirrors apps/api/services/docs/documentAccess.ts but adapted to the
  * Qdrant-backed notebook collections + the polymorphic group_content_shares
  * table. See plan: /home/morit/.claude/plans/docs-can-be-made-majestic-pillow.md
  */

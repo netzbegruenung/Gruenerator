@@ -94,6 +94,7 @@ import {
   trashCollaborativeDocument,
   type QueryRunner,
 } from '../../../services/docs/CollaborativeDocumentService.js';
+import { OFFICE_SUBTYPES } from '../../../services/docs/constants.js';
 import { findGroups } from '../../../services/groups/groupQueries.js';
 import { USER_VISIBLE_SHARE_STATUSES } from '../../../services/sharedMediaFilters.js';
 import { getSharedMediaService } from '../../../services/sharedMediaService.js';
@@ -103,7 +104,6 @@ import { getReelTranscript, reelUrl, searchReels } from '../../../services/subti
 import { toUserFacingMessage } from '../../../utils/errors/index.js';
 import { isUuid } from '../../../utils/params.js';
 import { formatShortGermanDate } from '../../../utils/stringUtils.js';
-import { OFFICE_SUBTYPES } from '../../docs/constants.js';
 import {
   listUserDocuments,
   officeKindLabel,

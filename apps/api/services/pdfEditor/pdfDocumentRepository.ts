@@ -8,8 +8,8 @@ import * as Y from 'yjs';
 
 import { type pdfDocumentFiles } from '../../database/schema/pdfDocuments.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import { type DocumentWriteSubject } from '../../routes/docs/documentAccess.js';
 import { createLogger } from '../../utils/logger.js';
+import { type DocumentWriteSubject } from '../docs/documentAccess.js';
 
 import { removeDocumentFiles, removeSource, writeSource } from './pdfStorage.js';
 

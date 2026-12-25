@@ -62,7 +62,7 @@ export async function getThreadAccessLevel(
 
   // Doc-linked chat threads: defer to the linked document's access rules so
   // any user who can access the document can use its chat. Mirrors
-  // checkDirectAccess() in routes/docs/documentAccess.ts.
+  // checkDirectAccess() in services/docs/documentAccess.ts.
   const docDirectAccess = await db.query(
     `SELECT 1
      FROM chat_threads ct
@@ -101,7 +101,7 @@ export async function getThreadAccessLevel(
   if (groupWrite === true) return 'write';
 
   // Group access on the linked document (mirrors checkGroupAccess() in
-  // routes/docs/documentAccess.ts, scoped to the thread's doc_id).
+  // services/docs/documentAccess.ts, scoped to the thread's doc_id).
   const docGroupAccess = await db.query(
     `SELECT 1
      FROM chat_threads ct

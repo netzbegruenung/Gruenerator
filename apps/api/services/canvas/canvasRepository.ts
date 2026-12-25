@@ -19,20 +19,20 @@ import { type PoolClient } from 'pg';
 import { type canvasDocuments } from '../../database/schema/canvas.js';
 import { type collaborative_documents } from '../../database/schema/collaborative.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
-import {
-  autoGrantSharePermission,
-  canWriteDocument,
-  checkDocumentAccess,
-  type DocumentAccessSubject,
-  type DocumentWriteSubject,
-} from '../../routes/docs/documentAccess.js';
-import { type DocumentPermissions } from '../../routes/docs/types.js';
 import { crossesFormatCategory } from '../../routes/exports/pageConstants.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
 import {
   trashCollaborativeDocument,
   type QueryRunner,
 } from '../docs/CollaborativeDocumentService.js';
+import {
+  autoGrantSharePermission,
+  canWriteDocument,
+  checkDocumentAccess,
+  type DocumentAccessSubject,
+  type DocumentWriteSubject,
+} from '../docs/documentAccess.js';
+import { type DocumentPermissions } from '../docs/types.js';
 import { type TxQuery } from '../groups/createInGroup.js';
 import { canvasThumbnailForClient } from '../media/thumbnailUrl.js';
 import { type UploadSource } from '../sharedMediaService.js';
