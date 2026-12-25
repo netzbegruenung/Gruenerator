@@ -3,7 +3,7 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { Toaster } from '@gruenerator/ui';
 import { act, fireEvent, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
-import { Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useAuthStore } from '../../stores/authStore';
@@ -26,6 +26,7 @@ import {
 import RecordingPage from './RecordingPage';
 
 import type * as Platform from '../../utils/platform';
+import type { ReactNode } from 'react';
 
 const invoke = vi.hoisted(() =>
   vi.fn<(command: string, args?: Record<string, unknown>) => Promise<unknown>>()
@@ -100,12 +101,13 @@ function Path() {
 }
 const path = () => screen.getByTestId('path').textContent;
 
-async function mount(route = '/meetings') {
+async function mount(route = '/meetings', extra: ReactNode = null) {
   const view = renderWithProviders(
     <>
       <Toaster />
       <MeetingsHost />
       <Path />
+      {extra}
       <Routes>
         <Route path="/meetings" element={<MeetingsPage />} />
         <Route path="/meetings/aufnahme" element={<RecordingPage />} />
@@ -477,7 +479,7 @@ describe('recording in the Mac app', () => {
     expect(path()).toBe('/meetings/aufnahme');
     await user.click(await button('Beenden'));
     await waitFor(() => expect(created).toHaveLength(1));
-    expect(path()).toBe('/meetings/auswertung/m1');
+    await waitFor(() => expect(path()).toBe('/meetings/auswertung/m1'));
     expect(created[0]).toMatchObject({ recordingId: 'm1', source: 'mac' });
     const [file] = uploadAudio.mock.calls[0];
     expect(file.name).toMatch(/^Meeting \d{4}-\d\d-\d\d \d\d\.\d\d\.m4a$/);
@@ -654,6 +656,15 @@ describe('the evaluation', () => {
     expect(fakeRecordings.size).toBe(1);
     await user.click(await button('Nochmal versuchen'));
     await waitFor(() => expect(created).toHaveLength(1));
+  });
+
+  it('waits for the new list when the last one did not have the recording yet', async () => {
+    const { user } = await mount('/meetings', <Link to="/meetings/auswertung/m1">Auswertung</Link>);
+    expect(await screen.findByText(/Noch keine Meetings/)).toBeInTheDocument();
+    meetings = [meeting({ status: 'transcribing', step: 'transcript', recordingId: 'm1' })];
+    await user.click(screen.getByRole('link', { name: 'Auswertung' }));
+    expect(await screen.findByRole('heading', { name: 'Auswertung läuft' })).toBeInTheDocument();
+    expect(path()).toBe('/meetings/auswertung/m1');
   });
 
   it('leads to the list when nobody knows the recording', async () => {
