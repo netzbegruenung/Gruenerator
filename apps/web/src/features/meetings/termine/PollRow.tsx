@@ -12,7 +12,8 @@ const STATUS = { open: null, closed: 'Beendet', decided: 'Termin steht' } as con
 
 /** „10.–17. Apr.“, with the year once it is another one: short enough for one line on a phone. */
 function formatDays(firstDay: string, lastDay: string, locale: string) {
-  const isThisYear = lastDay.startsWith(`${new Date().getFullYear()}-`);
+  const thisYear = `${new Date().getFullYear()}-`;
+  const isThisYear = firstDay.startsWith(thisYear) && lastDay.startsWith(thisYear);
   return new Intl.DateTimeFormat(locale, {
     day: 'numeric',
     month: 'short',

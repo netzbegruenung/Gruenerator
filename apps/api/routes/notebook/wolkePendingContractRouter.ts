@@ -25,11 +25,10 @@ import {
 } from '../../database/schema/index.js';
 import { getDrizzleInstance } from '../../database/services/DrizzleService.js';
 import { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
+import { requireNotebookEdit } from '../../services/notebook/notebookAccess.js';
 import { getWolkeSyncService } from '../../services/sync/WolkeSyncService.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
-
-import { requireNotebookEdit } from './notebookAccess.js';
 
 import type { NextcloudFile } from '../../services/sync/types.js';
 import type { UserProfile } from '../../services/user/types.js';

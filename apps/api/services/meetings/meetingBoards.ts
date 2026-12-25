@@ -1,5 +1,5 @@
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
-import { docsAccessWhere } from '../../routes/docs/constants.js';
+import { docsAccessWhere } from '../docs/constants.js';
 
 /** Kanban boards the person may write to: own, as editor, or through a project with writing. */
 export async function listWritableBoards(userId: string): Promise<{ id: string; title: string }[]> {

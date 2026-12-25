@@ -14,11 +14,11 @@ import {
   NOT_VORLAGE_SNAPSHOT,
   slideCanvasExists,
 } from '../../services/canvas/canvasRepository.js';
+import { docsAccessWhere, OFFICE_SUBTYPES } from '../../services/docs/constants.js';
 import { LIBRARY_ITEM_CLAUSE } from '../../services/sharedMediaFilters.js';
 import { VIDEO_SUBTYPE } from '../../services/videoProjects/videoProjectRepository.js';
 import { createLogger } from '../../utils/logger.js';
 import { likeContainsPattern } from '../../utils/sqlLike.js';
-import { docsAccessWhere, OFFICE_SUBTYPES } from '../docs/constants.js';
 import { transformMediaItem } from '../media/mediaItemTransform.js';
 
 import { fetchCanvasesByIds, fetchVideosByIds } from './contentQueries.js';

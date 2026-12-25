@@ -2,6 +2,8 @@ import { PillMenuContent, PillMenuItem } from '@gruenerator/shared/components/Ed
 import { DropdownMenu, DropdownMenuTrigger } from '@gruenerator/ui';
 import { useRef, type ReactNode } from 'react';
 
+import { type NativeEditorBarAction } from '../../hooks/useNativeEditorBar';
+
 export interface MenuAction {
   label: string;
   run: () => void;
@@ -11,6 +13,15 @@ export interface MenuAction {
    */
   opensDialog?: true;
 }
+
+/** The same entries for the app's own menu, see `useNativeEditorBar`. */
+export const toBarActions = (actions: MenuAction[]): NativeEditorBarAction[] =>
+  actions.map(({ label, run }) => ({
+    id: label,
+    label,
+    run,
+    ...(label === 'Löschen' && { destructive: true }),
+  }));
 
 export function ActionMenu({ children, actions }: { children: ReactNode; actions: MenuAction[] }) {
   const waiting = useRef<(() => void) | null>(null);

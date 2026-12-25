@@ -5,9 +5,8 @@ import { Router, type Request, type Response } from 'express';
 import * as Y from 'yjs';
 
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
+import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
-
-import { DOCS_SUBTYPES } from './constants.js';
 
 /**
  * Permission entry for a user on a document

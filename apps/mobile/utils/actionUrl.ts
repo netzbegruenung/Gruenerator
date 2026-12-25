@@ -4,6 +4,8 @@ import {
 } from '@gruenerator/shared/marketplace';
 import { type Href } from 'expo-router';
 
+import { isPushedPage } from '../services/webview/hostChrome';
+
 /** `/document/<id>` (API canonical) or `/office/<id>` / legacy `/docs/<id>` (web routes) → document id. */
 export function documentIdFromUrl(url: string): string | null {
   const match = url.match(/^\/(?:document|docs|office)\/([^/?#]+)/);
@@ -76,6 +78,20 @@ export function actionUrlToRoute(url: string): Href {
     return stickerDiscoverToMarketplaceHref(new URLSearchParams(query)) as Href;
   if (!RECIPE_EDITOR_PATH.test(url) && NATIVE_PATHS.some((pattern) => pattern.test(url)))
     return url as Href;
+  if (path === '/meetings') return '/(focused)/meetings';
+  if (path === '/meetings/termine')
+    return { pathname: '/(focused)/meetings', params: { tab: 'Terminumfragen' } };
+  if (path === '/meetings/termine/neu')
+    return {
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: url, title: 'Neue Terminumfrage' },
+    };
+  if (isPushedPage(url)) {
+    const title = path.startsWith('/meetings/') ? 'Meeting' : 'Terminumfrage';
+    return { pathname: '/(focused)/web-page', params: { path: url, title } };
+  }
+  if (path.startsWith('/meetings/'))
+    return { pathname: '/(fullscreen)/web-viewer', params: { path: url, title: 'Meeting' } };
   return { pathname: '/(fullscreen)/web-viewer', params: { path: url } };
 }
 

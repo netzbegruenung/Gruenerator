@@ -18,7 +18,7 @@ const { query, checkDocumentAccess, autoGrantSharePermission, canWriteDocument }
 vi.mock('../../database/services/PostgresService/PostgresService.js', () => ({
   getPostgresInstance: () => ({ query }),
 }));
-vi.mock('../../routes/docs/documentAccess.js', () => ({
+vi.mock('../docs/documentAccess.js', () => ({
   checkDocumentAccess,
   autoGrantSharePermission,
   canWriteDocument,

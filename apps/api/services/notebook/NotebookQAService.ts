@@ -37,7 +37,6 @@ import {
   applyDefaultFilter,
   type SubcategoryFilters,
 } from '../../config/systemCollectionsConfig.js';
-import { checkNotebookAccess } from '../../routes/notebook/notebookAccess.js';
 import { createLogger } from '../../utils/logger.js';
 import { aiText } from '../ai/generate.js';
 import { getEnrichedPersonSearchService } from '../bundestag/index.js';
@@ -69,6 +68,7 @@ import {
 import { applySourceTier } from '../search/sourceTier.js';
 
 import { inspectCorpusState } from './corpusState.js';
+import { checkNotebookAccess } from './notebookAccess.js';
 import { isSourceUnavailable } from './remoteSources/errors.js';
 import { loadPriorityLookup, scopedPriorityLookup, withPriorities } from './resolvePriorities.js';
 

@@ -1,3 +1,4 @@
+import { MEETING_CONSENT } from '@gruenerator/shared/utils';
 import { Checkbox } from '@gruenerator/ui';
 import { type Ref, useId } from 'react';
 
@@ -24,7 +25,7 @@ export function Consent({
         checked={checked}
         onCheckedChange={(value) => onChange(value === true)}
       />
-      Alle Anwesenden wissen von der Aufnahme und sind einverstanden.
+      {MEETING_CONSENT}
     </label>
   );
 }

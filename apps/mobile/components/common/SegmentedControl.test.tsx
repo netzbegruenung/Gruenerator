@@ -58,4 +58,18 @@ describe('SegmentedControl', () => {
     await fireEvent.press(disabled);
     expect(onChange).not.toHaveBeenCalled();
   });
+
+  it('announces the joined switch like the pills', async () => {
+    await render(
+      <SegmentedControl
+        options={OPTIONS}
+        value="oben"
+        onChange={jest.fn()}
+        accessibilityLabel="Position"
+        variant="track"
+      />
+    );
+    expect(screen.getByRole('radio', { name: 'Text oben' })).toBeChecked();
+    expect(screen.getByRole('radio', { name: 'Text in der Mitte' })).not.toBeChecked();
+  });
 });

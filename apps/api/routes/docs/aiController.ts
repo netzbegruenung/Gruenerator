@@ -42,12 +42,12 @@ import { validateBody, type TypedRequest } from '../../middleware/validateBody.j
 import { GEMMA_31B_ON_CORTECS, GEMMA_31B_ON_MELIOUS } from '../../services/ai/gemmaHosts.js';
 import { GREENPT_MISTRAL_MEDIUM, HETZNER_BIENENELFE } from '../../services/ai/models.js';
 import { SPEED_ROUTE } from '../../services/ai/tierRoutes.js';
+import { checkDocumentWriteAccess } from '../../services/docs/documentAccess.js';
 import { createAuthenticatedRouter } from '../../utils/keycloak/index.js';
 import { createLogger } from '../../utils/logger.js';
 import { getModel, isProviderConfigured } from '../chat/agents/providers.js';
 import { type AgentConfig } from '../chat/agents/types.js';
 
-import { checkDocumentWriteAccess } from './documentAccess.js';
 import {
   documentOperationTypes,
   sanitizeDocumentOperations,

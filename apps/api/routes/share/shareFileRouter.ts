@@ -30,6 +30,10 @@ import express, { type Request, type Response, type Router } from 'express';
 import { requireAuth } from '../../middleware/authMiddleware.js';
 import { getThumbnailVariant } from '../../services/media/thumbnailCache.js';
 import { THUMBNAIL_WIDTHS, versionFromShareRow } from '../../services/media/thumbnailUrl.js';
+import {
+  getSharedMediaService,
+  type SharedMediaService,
+} from '../../services/share/shareServices.js';
 import { isRemovedStudioAssetShare } from '../../services/studioAssets/studioAssetShare.js';
 import { loadProjectCaptions } from '../../services/subtitler/projectCaptions.js';
 import { transferService } from '../../services/transferService.js';
@@ -38,8 +42,6 @@ import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 import { streamFile } from '../../utils/http/streamFile.js';
 import { createLogger } from '../../utils/logger.js';
 import { verifyPassword } from '../../utils/passwordHash.js';
-
-import { getSharedMediaService, type SharedMediaService } from './shareServices.js';
 
 import type { AuthenticatedRequest } from '../../middleware/types.js';
 import type { SharedMediaRow } from '../../types/media.js';

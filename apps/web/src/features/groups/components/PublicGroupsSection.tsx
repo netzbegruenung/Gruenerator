@@ -1,8 +1,10 @@
-import { EntryList, PeopleThumb, widgetAction } from '@gruenerator/ui';
+import { Button, EntryList, PeopleThumb, widgetAction } from '@gruenerator/ui';
 import { memo, useId, useMemo, useState } from 'react';
 
 import { EntryRow } from '../../../components/common/EntryRow';
 import { useDiscoverPublicGroups, useRequestToJoin } from '../hooks/useGroupRequests';
+
+const SHOWN = 6;
 
 interface PublicGroupsSectionProps {
   /** Das Suchwort aus dem Kopf der Seite. */
@@ -16,6 +18,7 @@ const PublicGroupsSection = memo(
     const { data: publicGroups } = useDiscoverPublicGroups();
     const requestToJoin = useRequestToJoin();
     const titleId = useId();
+    const [isExpanded, setIsExpanded] = useState(false);
     const [pendingId, setPendingId] = useState<string | null>(null);
 
     const filtered = useMemo(() => {
@@ -25,7 +28,9 @@ const PublicGroupsSection = memo(
       return groups.filter((g) => g.name.toLowerCase().includes(q));
     }, [publicGroups, search]);
 
+    // Dass nichts passt, sagt schon die Liste darüber.
     if (filtered.length === 0) return null;
+    const shown = isExpanded || search ? filtered : filtered.slice(0, SHOWN);
 
     const handleRequest = (groupId: string) => {
       setPendingId(groupId);
@@ -43,7 +48,7 @@ const PublicGroupsSection = memo(
         </h2>
         {/* Ohne Link: ein fremdes Projekt hat keine Seite, die man vor dem Beitritt öffnen kann. */}
         <EntryList>
-          {filtered.map((group) => {
+          {shown.map((group) => {
             const isSubmitting = pendingId === group.id && requestToJoin.isPending;
             return (
               <EntryRow
@@ -72,6 +77,15 @@ const PublicGroupsSection = memo(
             );
           })}
         </EntryList>
+        {shown.length < filtered.length && (
+          <Button
+            variant="brand-ghost"
+            className="mt-2 h-11 px-5 text-widget font-normal"
+            onClick={() => setIsExpanded(true)}
+          >
+            Alle {filtered.length} anzeigen
+          </Button>
+        )}
       </section>
     );
   }

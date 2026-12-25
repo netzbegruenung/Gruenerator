@@ -69,7 +69,10 @@ export function ListHeader({
     <header className="relative mb-8 max-md:mb-4">
       <h1 className="m-0 text-[28px] leading-tight font-bold text-foreground-heading">{title}</h1>
       <div className="mt-4 flex min-h-11 flex-wrap items-center gap-2 max-md:mt-2">
-        <nav aria-label="Bereiche" className="mr-auto -ml-4 flex gap-1 max-md:ml-0 max-md:gap-0">
+        <nav
+          aria-label="Bereiche"
+          className="mr-auto -ml-4 flex flex-wrap gap-x-1 gap-y-2 max-md:ml-0 max-md:gap-x-0"
+        >
           {tabs.map(({ href, label }) => {
             const isCurrent = href === current;
             return (

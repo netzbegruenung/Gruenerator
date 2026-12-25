@@ -1,12 +1,15 @@
 import { MEETING_TITLE_MAX, type Meeting } from '@gruenerator/contracts';
 import { FloatingPill } from '@gruenerator/shared/components/EditorChrome';
 import { cn, useAnnouncement } from '@gruenerator/ui';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { PiArrowLeft } from 'react-icons/pi';
-import { Link, Navigate, useNavigate } from 'react-router-dom';
+import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom';
 
 import withAuthRequired from '../../components/common/LoginRequired/withAuthRequired';
 import { useDocumentTitle } from '../../components/hooks/useDocumentTitle';
+import { useHostAwareBack } from '../../hooks/useHostAwareBack';
+import { hasNativeEditorBar, useNativeEditorBar } from '../../hooks/useNativeEditorBar';
+import { isEmbedded } from '../../utils/platform';
 
 import { primaryButton } from './components/buttons';
 import { ErrorText } from './components/ErrorText';
@@ -22,9 +25,21 @@ import { useReview } from './useReview';
 /** The one place that is open. */
 type Place = { kind: 'voice' | 'decision' | 'task'; id: string } | null;
 
+/** The app's bar has the way out; the name stands in the page, where it can be changed. */
+const REVIEW_BAR = { title: 'Auswertung prüfen', canEdit: false, onRename: () => {} };
+
 function Review({ initial }: { initial: Meeting }) {
   const navigate = useNavigate();
   const { meeting, change, problem, flush, accept } = useReview(initial);
+  // The app closes this page at once: it has to wait for what is not saved yet.
+  const saveRest = useCallback(async () => {
+    await flush();
+  }, [flush]);
+  // Opened from the meeting, closing leads back to it; opened from a notification, to the app.
+  const cameFromMeeting = useLocation().key !== 'default';
+  const backToMeeting = useCallback(() => void navigate(-1), [navigate]);
+  useHostAwareBack('/meetings', saveRest, cameFromMeeting ? backToMeeting : undefined);
+  useNativeEditorBar(REVIEW_BAR);
   const [open, setOpen] = useState<Place>(null);
   const [isAccepting, setIsAccepting] = useState(false);
   const [refusal, setRefusal] = useState<string | null>(null);
@@ -52,18 +67,21 @@ function Review({ initial }: { initial: Meeting }) {
 
   return (
     <div className="page-surface min-h-dvh bg-background">
-      <header className="pointer-events-none sticky top-0 z-20 flex justify-between gap-2 px-4 py-4 *:pointer-events-auto md:px-6 [.desktop-layout_&]:top-[var(--titlebar-height)]">
-        <FloatingPill className="h-[52px]! rounded-full! p-1!">
-          <Link
-            to="/meetings"
-            aria-label="Zurück zu allen Meetings"
-            className="flex h-11 items-center gap-2 rounded-full px-4 text-base text-foreground no-underline hover:bg-hover-alt"
-          >
-            <PiArrowLeft aria-hidden className="size-5" />
-            Meetings
-          </Link>
-        </FloatingPill>
-      </header>
+      {!hasNativeEditorBar() && (
+        <header className="pointer-events-none sticky top-0 z-20 flex justify-between gap-2 px-4 py-4 *:pointer-events-auto md:px-6 [.desktop-layout_&]:top-[var(--titlebar-height)]">
+          <FloatingPill className="h-[52px]! rounded-full! p-1!">
+            <Link
+              // In the app the list is a native screen under this page.
+              to={isEmbedded() ? meetingPath(meeting) : '/meetings'}
+              aria-label={isEmbedded() ? 'Zurück zum Meeting' : 'Zurück zu allen Meetings'}
+              className="flex h-11 items-center gap-2 rounded-full px-4 text-base text-foreground no-underline hover:bg-hover-alt"
+            >
+              <PiArrowLeft aria-hidden className="size-5" />
+              {isEmbedded() ? 'Meeting' : 'Meetings'}
+            </Link>
+          </FloatingPill>
+        </header>
+      )}
 
       <div className="mx-auto w-full max-w-[752px] px-4 pt-4 pb-32">
         <p className="m-0 text-muted-foreground">{when}</p>

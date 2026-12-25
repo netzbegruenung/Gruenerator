@@ -12,7 +12,6 @@ import { type Response } from 'express';
 import { v4 as uuidv4 } from 'uuid';
 
 import { uploadsPath } from '../../config/uploadsRoot.js';
-import { type VideoMetadata } from '../../routes/subtitler/types.js';
 import { setContentDisposition } from '../../utils/http/contentDisposition.js';
 import { createLogger } from '../../utils/logger.js';
 import { redisClient } from '../../utils/redis/index.js';
@@ -23,6 +22,7 @@ import { ffmpeg } from './ffmpegWrapper.js';
 import * as hwaccel from './hwaccelUtils.js';
 import { calculateFontSizing } from './subtitleSizingService.js';
 import { getFilePathFromUploadId, checkFileExists, isUploadOwnedBy } from './tusService.js';
+import { type VideoMetadata } from './types.js';
 import { getVideoMetadata, cleanupFiles } from './videoUploadService.js';
 
 const fsPromises = fs.promises;

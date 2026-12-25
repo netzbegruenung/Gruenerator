@@ -144,6 +144,15 @@ describe('the list', () => {
     expect(await screen.findByText(/Nichts gefunden/)).toBeInTheDocument();
   });
 
+  it('names both years of a poll that runs over New Year', async () => {
+    const year = new Date().getFullYear();
+    const days = { firstDay: `${year - 1}-12-29`, lastDay: `${year}-01-03` };
+    server.use(http.get(POLLS, () => HttpResponse.json({ polls: [{ ...POLL_ROW, ...days }] })));
+    await mount('/meetings');
+    const row = await screen.findByRole('link', { name: /Klausur/ });
+    expect(row).toHaveTextContent(new RegExp(`${year - 1}.*${year}`));
+  });
+
   it('still shows one half when the other could not be loaded', async () => {
     list([{}]);
     server.use(http.get(POLLS, () => HttpResponse.json({}, { status: 500 })));

@@ -87,5 +87,5 @@ Ein eigener Ordner mit den Dateien für eine Aufgabe hält die Freigabe übersch
 
 ## Weiterlesen
 
-- [Einen Wolke-Ordner mit einem Notebook verbinden](../notebooks/eigenes-notebook-erstellen.md#weitere-quellen-einbinden)
+- [Einen Wolke-Ordner mit einem Notebook verbinden](../notebooks/eigenes-notebook-erstellen.mdx#weitere-quellen-einbinden)
 - [Dateien im Chat anhängen](/docs/guides/chat/texte-im-chat-schreiben#dateien-anhaengen)

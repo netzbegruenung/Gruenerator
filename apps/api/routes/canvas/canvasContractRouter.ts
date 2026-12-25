@@ -58,6 +58,7 @@ import {
   CanvasStateUnwritableError,
 } from '../../services/canvas/canvasWriteErrors.js';
 import { withRestoredPhotoAlt } from '../../services/canvas/photoAlt.js';
+import { redactDocumentForReader } from '../../services/docs/documentAccess.js';
 import { CREATE_IN_GROUP_FORBIDDEN, createInGroup } from '../../services/groups/createInGroup.js';
 import { GroupShareForbiddenError } from '../../services/groups/groupShareWriter.js';
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
@@ -72,7 +73,6 @@ import {
   mintCanvasForVariant,
 } from '../chat/services/sharepicEditService.js';
 import { getThreadAccessLevel } from '../chat/services/threadAccessService.js';
-import { redactDocumentForReader } from '../docs/documentAccess.js';
 import { formatCategory, getServerFormat } from '../exports/pageConstants.js';
 
 import { checkCanvasEdit } from './services/canvasAiCheck.js';

@@ -1,10 +1,12 @@
 import { type SchedulePoll } from '@gruenerator/contracts';
 import { ConfirmDialogProvider, useConfirm, WidgetNote } from '@gruenerator/ui';
-import { useState } from 'react';
-import { Link, useNavigate, useParams } from 'react-router-dom';
+import { useCallback, useState } from 'react';
+import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
 
 import withAuthRequired from '../../../components/common/LoginRequired/withAuthRequired';
 import PageContainer from '../../../components/common/PageContainer';
+import { useHostAwareBack } from '../../../hooks/useHostAwareBack';
+import { useNativeEditorBar } from '../../../hooks/useNativeEditorBar';
 import { messageOf } from '../useMeetings';
 
 import { pollPath } from './paths';
@@ -13,11 +15,21 @@ import { answersByRow, diffSlots, type SlotRow, toRow } from './slots';
 import { formPage } from './styles';
 import { useChangePoll, usePoll } from './usePolls';
 
+const TITLE = 'Terminumfrage bearbeiten';
+const BAR = { title: TITLE, canEdit: false, onRename: () => {} };
+/** Closing gives up what was not saved, as the link back does. */
+const saveNothing = () => Promise.resolve();
+
 function EditForm({ poll, id, token }: { poll: SchedulePoll; id: string; token: string }) {
   const navigate = useNavigate();
   const confirm = useConfirm();
   const change = useChangePoll(id);
   const back = pollPath(token);
+  // In the app the bar's close button leads back to the poll, where the page came from there.
+  const cameFromPoll = useLocation().key !== 'default';
+  const backToPoll = useCallback(() => void navigate(-1), [navigate]);
+  useHostAwareBack(back, saveNothing, cameFromPoll ? backToPoll : undefined);
+  const isInAppBar = useNativeEditorBar(BAR);
 
   // What the form started from. The poll itself may be refetched while it is open, and
   // what others changed since then must not be undone by saving.
@@ -65,11 +77,19 @@ function EditForm({ poll, id, token }: { poll: SchedulePoll; id: string; token: 
 
   return (
     <>
-      <Link to={back} className="text-primary-700 dark:text-primary-200">
-        Zurück zur Umfrage
-      </Link>
-      <h1 className="mt-2 mb-6 text-[28px] leading-tight font-bold text-foreground-heading">
-        Terminumfrage bearbeiten
+      {!isInAppBar && (
+        <Link to={back} className="text-primary-700 dark:text-primary-200">
+          Zurück zur Umfrage
+        </Link>
+      )}
+      <h1
+        className={
+          isInAppBar
+            ? 'sr-only'
+            : 'mt-2 mb-6 text-[28px] leading-tight font-bold text-foreground-heading'
+        }
+      >
+        {TITLE}
       </h1>
       <PollForm
         initialFields={start.fields}
@@ -104,4 +124,4 @@ function EditPollPage() {
   );
 }
 
-export default withAuthRequired(EditPollPage, { title: 'Terminumfrage bearbeiten' });
+export default withAuthRequired(EditPollPage, { title: TITLE });

@@ -39,7 +39,7 @@ let thumbPath = '';
 // the upload race, where the row is already listed and the bytes are not there.
 let unwrittenPath = '';
 
-vi.mock('./shareServices.js', () => ({
+vi.mock('../../services/share/shareServices.js', () => ({
   getSharedMediaService: async () => ({
     getShareByToken,
     recordView,

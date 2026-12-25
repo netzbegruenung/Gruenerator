@@ -23,7 +23,6 @@ import { type rerankNotebookResults } from './rerankNotebookResults.js';
 
 import type { NotebookQdrantHelper } from '../../database/services/NotebookQdrantHelper.js';
 import type { PostgresService } from '../../database/services/PostgresService.js';
-import type { NotebookAccess } from '../../routes/notebook/notebookAccess.js';
 import type { DocumentResult, TopChunk } from '../BaseSearchService/types.js';
 import type { DocumentSearchService } from '../document-services/DocumentSearchService/DocumentSearchService.js';
 import type {
@@ -34,6 +33,7 @@ import type { PageRange } from '../document-services/TextChunker/types.js';
 import type { DocDateKind } from '../documentMeta/headerMeta.js';
 import type { SourceDatePrecision } from '../search/recency.js';
 import type { ExpandedChunkResult } from '../search/types.js';
+import type { NotebookAccess } from './notebookAccess.js';
 
 /**
  * Die Scheiben-Zahlen für `notebook_quellen` UND `dokumente_lesen` —

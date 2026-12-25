@@ -9,7 +9,7 @@ vi.mock('../../database/services/PostgresService.js', () => ({
 }));
 
 const getShareByToken = vi.fn();
-vi.mock('../../routes/share/shareServices.js', () => ({
+vi.mock('../share/shareServices.js', () => ({
   getSharedMediaService: async () => ({
     getShareByToken,
     getMediaFilePath: (p: string | null) => (p ? `/uploads/shared-media/${p}` : null),
