@@ -72,7 +72,7 @@ const Datenschutz = () => {
   return (
     <div className="page-container">
       <h1>Datenschutzerklärung</h1>
-      <p>Stand: 23. Dezember 2026</p>
+      <p>Stand: 26. Dezember 2026</p>
 
       <h2>Einleitung</h2>
       <p>
@@ -709,9 +709,14 @@ const Datenschutz = () => {
       <p>
         <strong>Google Kalender:</strong> Der GRÜNERATOR liest für den Zeitraum, den Du wählst, die
         Termine Deines Hauptkalenders, und zwar Titel, Beginn und Ende. Außerdem liest er die
-        belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Die Termine werden Dir nur angezeigt
-        und nicht gespeichert. Der Zugriff ist rein lesend; der GRÜNERATOR legt keine Termine an und
-        ändert oder löscht keine.
+        belegten Zeiten, um Dir freie Zeitfenster zu zeigen. Die Termine werden Dir dort nur
+        angezeigt und nicht gespeichert. Bittest Du im Chat darum, eine Terminumfrage mit Deinem
+        Kalender abzugleichen, liest er den Zeitraum, in dem die Termine der Umfrage liegen,
+        einschließlich der Tage dazwischen und je eines Tages davor und danach. Das Ergebnis je
+        Termin, mit Titel und Uhrzeit der Einträge, die sich damit überschneiden oder knapp daneben
+        liegen, verarbeitet das KI-Modell des Chats (siehe „KI-Textgenerierung und Chat“), und es
+        bleibt im Chatverlauf gespeichert, bis Du den Chat löschst. Der Zugriff ist rein lesend; der
+        GRÜNERATOR legt keine Termine an und ändert oder löscht keine.
       </p>
       <p>
         <strong>Google Drive, Docs und Sheets:</strong> Der GRÜNERATOR liest nur die Dateien, die Du
@@ -903,8 +908,10 @@ const Datenschutz = () => {
         Abs. 1 TDDDG i. V. m. Art. 6 Abs. 1 lit. a DSGVO. Speicherdauer 13 Monate. Deine
         Einwilligung kannst Du jederzeit mit Wirkung für die Zukunft widerrufen – über die
         Datenschutz-Einstellungen der Plattform oder durch Löschen des Eintrags „analyticsConsent"
-        in Deinen Browser-Einstellungen. In der Desktop-App findet keine Reichweitenmessung statt;
-        dort fragen wir deshalb auch keine Einwilligung dafür ab.
+        in Deinen Browser-Einstellungen. Das gilt auch für die Dokumentation unter
+        doku.gruenerator.eu: Sie fragt die Einwilligung gesondert ab, und Du widerrufst sie dort am
+        Ende jeder Seite. In der Desktop-App findet keine Reichweitenmessung statt; dort fragen wir
+        deshalb auch keine Einwilligung dafür ab.
       </p>
 
       <h2>Rechte der betroffenen Personen</h2>

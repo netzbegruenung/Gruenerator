@@ -149,10 +149,10 @@ describe('Terminumfragen', () => {
   it('fragt, wo andere etwas merken oder Antworten verloren gehen', () => {
     const asks = (toolName: string) =>
       evaluateApproval({ toolName, allowlist: new Set() }).required;
-    for (const name of ['teilen', 'festlegen', 'loeschen']) {
+    for (const name of ['antworten', 'teilen', 'festlegen', 'loeschen']) {
       expect(asks(`terminumfrage_${name}`), name).toBe(true);
     }
-    for (const name of ['anlegen', 'bearbeiten', 'antworten']) {
+    for (const name of ['anlegen', 'bearbeiten', 'kalender_abgleichen']) {
       expect(asks(`terminumfrage_${name}`), name).toBe(false);
     }
     expect(asks('terminumfragen_lesen')).toBe(false);
