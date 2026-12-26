@@ -266,7 +266,8 @@ export default function KiSchnittHighlights({ project }: { project: VideoAiProje
       dismissHighlight(project.id, id, dismissed),
     onMutate: ({ id, dismissed }) => setLocal(id, dismissed),
     onSuccess: async (_, { id, dismissed }) => {
-      await queryClient.invalidateQueries({ queryKey: projectQueryKey(project.slugSuffix) });
+      // The whole prefix: this page may be open under the project's uuid instead of its suffix.
+      await queryClient.invalidateQueries({ queryKey: projectsQueryKey });
       setLocal(id, null);
       if (dismissed) {
         toast.success('Vorschlag verworfen', {
