@@ -931,6 +931,59 @@ const kiSchnittProjekt = {
   createdAt: ZEITPUNKT,
 } as unknown as VideoAiProjectDto;
 
+/** Fertiger Schnitt mit fertigem Video: „Teilen“ zeigt Titelbild-Wahl, Post-Texte und Downloads. */
+const kiSchnittFertig = {
+  ...kiSchnittProjekt,
+  id: '11111111-2222-4333-8444-555555555552',
+  slugSuffix: 'def123',
+  title: 'Prüf-Reel',
+  status: 'ready',
+  inputs: [
+    {
+      id: 'c1',
+      mediaId: '11111111-2222-4333-8444-555555555553',
+      role: 'footage',
+      title: 'pruef.mov',
+    },
+  ],
+  version: 1,
+  edl: {
+    version: 1,
+    format: '9:16',
+    segments: [{ unitId: 'c1.s1' }, { unitId: 'c1.s2' }],
+    captions: { enabled: true, template: 'tanne' },
+    overlays: [],
+    music: null,
+    scenes: [
+      { id: 's1', name: 'Einstieg', unitIds: ['c1.s1'] },
+      { id: 's2', name: 'Forderung', unitIds: ['c1.s2'] },
+    ],
+  },
+  sentences: ['Wir brauchen den Radweg.', 'Und zwar jetzt.'].map((text, i) => ({
+    unitId: `c1.s${i + 1}`,
+    clipId: 'c1',
+    text,
+    caption: text,
+    outStart: i * 3,
+    outEnd: i * 3 + 3,
+    reason: null,
+    takes: [],
+  })),
+  renders: [
+    {
+      id: '11111111-2222-4333-8444-555555555554',
+      version: 1,
+      status: 'ready',
+      error: null,
+      videoShareToken: 'v'.repeat(8),
+      coverShareToken: 'c'.repeat(8),
+      postTexts: { instagram: 'Prüf-Text für den Radweg' },
+      coverUnitId: 'c1.s1',
+      createdAt: ZEITPUNKT,
+    },
+  ],
+} as unknown as VideoAiProjectDto;
+
 const parteitag = {
   id: 'p1',
   slug: 'pruef-parteitag',
@@ -1394,6 +1447,7 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     { id: 'm2', role: 'assistant', content: 'Wir fordern mehr Geld für Bus und Bahn.' },
   ],
   '/api/video-ai/projects/pruef-schnitt-abc123': kiSchnittProjekt,
+  '/api/video-ai/projects/pruef-reel-def123': kiSchnittFertig,
   '/api/parteitage/pruef-parteitag': parteitag,
   '/api/meetings': {
     meetings: [
