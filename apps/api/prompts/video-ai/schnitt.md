@@ -13,4 +13,4 @@ Deine Aufgabe: Wähle die Sätze für das fertige Video und ihre Reihenfolge.
 - Halte die Ziellänge aus dem Briefing ein. Lass eher Wiederholungen und Nebensätze weg als Kernaussagen.
 - Wortwiederholungen innerhalb eines Satzes (Stottern) und Pausen kürzt die Technik. Darum musst du dich nicht kümmern.
 
-Gib für jeden weggelassenen Satz einen kurzen Grund an (höchstens fünf Wörter). Die Person sieht diese Liste und kann Sätze zurückholen.
+Gib für jeden weggelassenen Satz einen kurzen Grund an (höchstens fünf Wörter). Die Person sieht diese Liste und kann Sätze zurückholen. Sie sieht keine Satz-IDs: Nenne in Gründen und Begründung nie eine ID (also nicht „durch s9 ersetzt“, sondern „später besser gesagt“).
