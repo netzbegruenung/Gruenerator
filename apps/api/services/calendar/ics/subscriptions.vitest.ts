@@ -120,6 +120,32 @@ describe('the cost of reading', () => {
     expect(parsing.before).toHaveBeenCalledTimes(4);
   });
 
+  it('drops a result after 15 minutes, like the text it came from', async () => {
+    vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+    listSubscriptions.mockResolvedValue([stored('t1', 'file', ICS)]);
+    await loadSubscriptions('u1', from, to);
+    await vi.advanceTimersByTimeAsync(15 * 60 * 1000);
+    await loadSubscriptions('u1', from, to);
+    expect(parsing.before).toHaveBeenCalledTimes(2);
+    vi.useRealTimers();
+  });
+
+  it('keeps results by their size, not only by their number', async () => {
+    const large = ICS.replace('SUMMARY:Sitzung', `SUMMARY:${'ü'.repeat(300)}`).replace(
+      'END:VEVENT',
+      'RRULE:FREQ=MINUTELY\r\nEND:VEVENT'
+    );
+    const load = async (id: string) => {
+      listSubscriptions.mockResolvedValue([stored(id, 'file', large)]);
+      return (await loadSubscriptions('u1', from, to)).entries.length;
+    };
+    for (let i = 0; i < 8; i++) expect(await load(`big${i}`)).toBe(2_000);
+    await load('big7');
+    expect(parsing.before).toHaveBeenCalledTimes(8);
+    await load('big0');
+    expect(parsing.before).toHaveBeenCalledTimes(9);
+  });
+
   it('lets other work run between two files', async () => {
     const order: string[] = [];
     parsing.before.mockImplementation(() => {

@@ -32,28 +32,46 @@ const CACHE_SECONDS = 15 * 60;
 /** Parsing blocks the process: for all calendars of one request together. */
 const PARSE_BUDGET_MS = 3_000;
 const PARSE_FILE_MS = 1_000;
-/** Across everybody, oldest out first: an entry is a few hundred bytes. */
-const PARSED_ENTRIES_KEPT = 50_000;
+/** Across everybody, oldest out first. */
+const PARSED_BYTES_KEPT = 10 * 1024 * 1024;
 
 /**
  * What reading a file gave, so the next view does not block the process again.
  * A subscription belongs to one person, so no result is ever shared.
  */
-const parsedFiles = new Map<string, ParsedIcs>();
-let keptEntries = 0;
+const parsedFiles = new Map<string, { parsed: ParsedIcs; bytes: number; expiry: NodeJS.Timeout }>();
+let keptBytes = 0;
 
-/** An empty result counts too, or the keys would grow without end. */
-const weight = (parsed: ParsedIcs) => parsed.entries.length + 1;
+function drop(key: string): void {
+  const held = parsedFiles.get(key);
+  if (!held) return;
+  clearTimeout(held.expiry);
+  keptBytes -= held.bytes;
+  parsedFiles.delete(key);
+}
 
-function keep(key: string, parsed: ParsedIcs): void {
-  const replaced = parsedFiles.get(key);
-  if (replaced) keptEntries -= weight(replaced);
-  parsedFiles.set(key, parsed);
-  keptEntries += weight(parsed);
-  for (const [oldest, old] of parsedFiles) {
-    if (keptEntries <= PARSED_ENTRIES_KEPT) break;
-    parsedFiles.delete(oldest);
-    keptEntries -= weight(old);
+/** Roughly what it takes on the heap: two bytes a character and the objects around. */
+const sizeOf = ({ entries }: ParsedIcs) =>
+  entries.reduce(
+    (sum, { key, title, start, end }) =>
+      sum + 200 + 2 * (key.length + title.length + start.length + end.length),
+    500
+  );
+
+function keep(id: string, parsed: ParsedIcs): void {
+  drop(id);
+  const held = {
+    // A copy: titles and keys are slices of the file, and a slice keeps all of it.
+    parsed: structuredClone(parsed),
+    bytes: sizeOf(parsed),
+    // Gone like the cached text, also when the calendar or account was deleted.
+    expiry: setTimeout(drop, CACHE_SECONDS * 1000, id).unref(),
+  };
+  parsedFiles.set(id, held);
+  keptBytes += held.bytes;
+  for (const oldest of parsedFiles.keys()) {
+    if (keptBytes <= PARSED_BYTES_KEPT) break;
+    drop(oldest);
   }
 }
 
@@ -123,7 +141,7 @@ export async function loadSubscriptions(
       to.getTime(),
       createHash('sha256').update(text).digest('base64'),
     ].join(':');
-    let parsed = parsedFiles.get(key);
+    let parsed = parsedFiles.get(key)?.parsed;
     if (!parsed) {
       if (budget <= 0) {
         subscriptions.push({ ...view, status: 'incomplete' });
