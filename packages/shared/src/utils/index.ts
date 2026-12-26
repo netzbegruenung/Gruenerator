@@ -214,6 +214,7 @@ export { markdownTables, markdownToPlainText, toCsv } from './textExport.js';
 // Dates of a Terminumfrage as text and as .ics
 export {
   bestPollOption,
+  bestPollOptions,
   formatPollDay,
   formatPollSlot,
   formatPollSpan,

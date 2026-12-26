@@ -86,6 +86,15 @@ export function bestPollOption<T extends { yes: number; maybe: number }>(
   return second?.yes === first.yes && second.maybe === first.maybe ? null : first;
 }
 
+/** All dates nobody beats, in their order; a tie has several. None before the first yes or maybe. */
+export function bestPollOptions<T extends { yes: number; maybe: number }>(
+  options: readonly T[]
+): T[] {
+  const [first] = [...options].sort((a, b) => b.yes - a.yes || b.maybe - a.maybe);
+  if (!first || first.yes + first.maybe === 0) return [];
+  return options.filter(({ yes, maybe }) => yes === first.yes && maybe === first.maybe);
+}
+
 const TIME_ZONE = [
   'BEGIN:VTIMEZONE',
   'TZID:Europe/Berlin',

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import {
   bestPollOption,
+  bestPollOptions,
   formatPollDay,
   formatPollSlot,
   formatPollSpan,
@@ -66,6 +67,13 @@ describe('bestPollOption', () => {
     expect(bestPollOption([option('a', 2, 1), option('b', 2, 1)])).toBeNull();
     expect(bestPollOption([option('a', 0, 0)])).toBeNull();
     expect(bestPollOption([])).toBeNull();
+  });
+
+  it('lists all that are equally good, in their order', () => {
+    const options = [option('a', 2, 1), option('b', 1, 9), option('c', 2, 1), option('d', 2, 0)];
+    expect(bestPollOptions(options).map(({ id }) => id)).toEqual(['a', 'c']);
+    expect(bestPollOptions([option('a', 0, 1), option('b', 0, 0)])).toHaveLength(1);
+    expect(bestPollOptions([option('a', 0, 0), option('b', 0, 0)])).toEqual([]);
   });
 });
 
