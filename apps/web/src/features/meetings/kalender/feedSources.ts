@@ -79,6 +79,8 @@ export function useFeedSources(
   const queryClient = useQueryClient();
   const [ranges, setRanges] = useState<Record<string, FeedRange>>({});
   const [cache] = useState(() => new Map<string, EventSourceInput>());
+  /** The range each feed was last asked for. */
+  const [onScreen] = useState(() => new Map<string, string>());
 
   const fetchFeed = useCallback(
     async (feed: Feed, { startStr, endStr }: EventSourceFuncInfo) => {
@@ -92,9 +94,18 @@ export function useFeedSources(
           ? current
           : { ...current, [feedId(feed)]: { from, to } };
       });
-      return queryClient.fetchQuery(feedQuery(feed, { from, to }));
+      const query = feedQuery(feed, { from, to });
+      const isSameRange = onScreen.get(feedId(feed)) === `${from}/${to}`;
+      onScreen.set(feedId(feed), `${from}/${to}`);
+      // A calendar above a project was ticked: the project keeps what it shows, however old,
+      // instead of being empty while it asks again. „Nochmal versuchen“ invalidates first.
+      const last = queryClient.getQueryState<CalendarView>(query.queryKey);
+      if (isSameRange && last?.data && !last.isInvalidated && last.fetchStatus === 'idle') {
+        return last.data;
+      }
+      return queryClient.fetchQuery(query);
     },
-    [queryClient]
+    [queryClient, onScreen]
   );
 
   const cached = (key: string, create: () => EventSourceInput) => {

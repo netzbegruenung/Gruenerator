@@ -3,7 +3,7 @@ import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { act, waitFor, within } from '@testing-library/react';
 import { HttpResponse } from 'msw';
 import { Route, Routes, useLocation } from 'react-router-dom';
-import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
@@ -345,5 +345,67 @@ describe('the name of a project in the grids', () => {
 
     const link = await screen.findByRole('link', { name: /Klimarunde/ });
     expect(link).not.toHaveTextContent('Klimaschutz');
+  });
+});
+
+describe('the loading of several calendars', () => {
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it('shows what is there while a project is still loading', async () => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    const nextWeek = entry({
+      source: 'recording',
+      title: 'Klausur',
+      start: '2027-01-19T17:00:00.000Z',
+      end: '2027-01-19T18:00:00.000Z',
+    });
+    let calls = 0;
+    server.use(
+      calendarGet(API, ({ request }) => {
+        const from = new URL(request.url).searchParams.get('from');
+        return HttpResponse.json(ownView({ entries: from === '2027-01-18' ? [nextWeek] : [] }));
+      }),
+      calendarGet(projectApi('id-Klimaschutz'), () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(projectView([CLIMATE_ONLY]))
+          : new Promise<never>(() => {});
+      })
+    );
+    const { user } = await mount();
+    await screen.findByRole('link', { name: /Klimarunde/ });
+    await settle();
+
+    await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+
+    expect(await screen.findByTitle('Klausur')).toBeVisible();
+  });
+
+  it('keeps a project in place when a calendar above it is unticked', async () => {
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2027-01-12T09:00:00.000Z') });
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    let calls = 0;
+    server.use(
+      own(ownView()),
+      calendarGet(projectApi('id-Klimaschutz'), () => {
+        calls += 1;
+        return calls === 1
+          ? HttpResponse.json(projectView([CLIMATE_ONLY]))
+          : new Promise<never>(() => {});
+      })
+    );
+    const { user } = await mount();
+    await screen.findByRole('link', { name: /Klimarunde/ });
+    await settle();
+
+    // Long enough that the answer counts as old.
+    vi.setSystemTime(new Date('2027-01-12T09:02:00.000Z'));
+    await user.click(box('Aufgaben'));
+    await settle();
+
+    expect(events('Klimarunde')).toHaveLength(1);
+    expect(calls).toBe(1);
   });
 });

@@ -254,6 +254,8 @@ export function CalendarSurface({
               dayMaxEvents
               eventInteractive
               eventSources={eventSources}
+              // One slow calendar does not hold back the others.
+              progressiveEventRendering
               eventContent={eventContent}
               eventClick={eventClick}
               datesSet={datesSet}
