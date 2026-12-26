@@ -5,4 +5,4 @@
 export const redactLinkTokens = (text: string): string =>
   text
     .replace(/(\/termine\/|\/schedule-polls\/shared\/)[a-f0-9]{32}/g, '$1[token]')
-    .replace(/(\/calendar\/feed\/)[A-Za-z0-9_-]{20,}/g, '$1[token]');
+    .replace(/(\/calendar\/feed\/)[A-Za-z0-9_-]{20,}/gi, '$1[token]');
