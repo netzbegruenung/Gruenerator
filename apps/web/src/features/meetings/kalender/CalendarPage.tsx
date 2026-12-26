@@ -4,6 +4,8 @@ import {
   type CalendarSubscription,
   type CalendarView,
   CALENDAR_SUBSCRIPTION_NAME_MAX,
+  calendarColorSchema,
+  type OwnCalendar,
 } from '@gruenerator/contracts';
 import {
   FloatingEditorHeader,
@@ -35,6 +37,7 @@ import { CALENDAR_PATH, RECENT_PATH } from '../paths';
 import { messageOf } from '../useMeetings';
 
 import { AddCalendarDialog, type AddWay } from './AddCalendarDialog';
+import { CalendarDialog } from './CalendarDialog';
 import { type CalendarGroup, CalendarGroups, type SidebarCalendar } from './CalendarSidebar';
 import { useCalendarStore } from './calendarStore';
 import { CalendarSurface } from './CalendarSurface';
@@ -48,6 +51,12 @@ import { limited } from './limited';
 import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
 import { useCalendarProjects } from './projects';
 import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
+import {
+  useColorCalendar,
+  useDeleteCalendar,
+  useOwnCalendars,
+  useRenameCalendar,
+} from './useOwnCalendars';
 import { useRemoveSubscription, useRenameSubscription } from './useSubscriptions';
 
 /** On the list it floats over the foot of a phone, where here the calendar is. */
@@ -81,6 +90,9 @@ interface GroupsInput {
   actionsOf: (subscription: CalendarSubscription) => MenuAction[];
   onAdd: () => void;
   addButton: Ref<HTMLButtonElement>;
+  ownActionsOf: (calendarId: string) => MenuAction[];
+  onCreate: () => void;
+  createButton: Ref<HTMLButtonElement>;
 }
 
 function calendarGroups({
@@ -94,10 +106,14 @@ function calendarGroups({
   actionsOf,
   onAdd,
   addButton,
+  ownActionsOf,
+  onCreate,
+  createButton,
 }: GroupsInput): CalendarGroup[] {
   const ofKinds = (kinds: CalendarSource[]): SidebarCalendar[] =>
-    calendars.flatMap(({ id, kind, color }) => {
-      if (!kind || !kinds.includes(kind)) return [];
+    calendars.flatMap(({ id, kind, calendarId, color }) => {
+      // Own and subscribed calendars are listed by name.
+      if (!kind || !kinds.includes(kind) || calendarId) return [];
       const { filterLabel: name, Icon } = SOURCES[kind];
       const isUnreadable = view?.unavailable.includes(kind) ?? false;
       return [{ id, name, Icon, color, isUnreadable, actions: [colorAction(id, name)] }];
@@ -105,6 +121,21 @@ function calendarGroups({
   const { own, external } = listedSources(view, connected);
   if (slug) return [{ label: 'Projektkalender', calendars: ofKinds(own) }];
 
+  const ownCalendars: SidebarCalendar[] = calendars.flatMap(
+    ({ id, kind, calendarId, name, color }) =>
+      kind === 'event' && calendarId && name
+        ? [
+            {
+              id,
+              name,
+              Icon: SOURCES.event.Icon,
+              color,
+              isUnreadable: view?.unavailable.includes('event') ?? false,
+              actions: [colorAction(id, name), ...ownActionsOf(calendarId)],
+            },
+          ]
+        : []
+  );
   const subscribed: SidebarCalendar[] = calendars.flatMap(({ id, calendarId, color }) => {
     const subscription = subscriptions.find((other) => other.id === calendarId);
     if (!subscription) return [];
@@ -139,7 +170,21 @@ function calendarGroups({
         ]
   );
   return [
-    { label: 'Meine Kalender', calendars: ofKinds(own) },
+    {
+      label: 'Meine Kalender',
+      calendars: [...ofKinds(own), ...ownCalendars],
+      note: (
+        <button
+          ref={createButton}
+          type="button"
+          className={`${plainButton} self-start`}
+          onClick={onCreate}
+        >
+          <PiPlus aria-hidden className="size-4" />
+          Kalender anlegen
+        </button>
+      ),
+    },
     ...(projects.length > 0 || hasNoProjects
       ? [
           {
@@ -186,6 +231,8 @@ function calendarGroups({
 
 type PageDialog =
   | { kind: 'color'; id: string; name: string }
+  | { kind: 'create' }
+  | { kind: 'rename-own'; calendar: OwnCalendar }
   | { kind: 'event'; draft: EventDraft }
   | { kind: 'add'; way: AddWay }
   | { kind: 'rename'; subscription: CalendarSubscription }
@@ -207,6 +254,25 @@ function RenameCalendarDialog({
       title="Kalender umbenennen"
       initial={name}
       maxLength={CALENDAR_SUBSCRIPTION_NAME_MAX}
+      rename={rename}
+      onClose={onClose}
+    />
+  );
+}
+
+function RenameOwnDialog({
+  calendar: { id, name },
+  onClose,
+}: {
+  calendar: OwnCalendar;
+  onClose: () => void;
+}) {
+  const rename = useRenameCalendar(id);
+  return (
+    <NameDialog
+      title="Kalender umbenennen"
+      initial={name}
+      maxLength={60}
       rename={rename}
       onClose={onClose}
     />
@@ -255,6 +321,39 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const reload = () => setRevision((current) => current + 1);
   const confirm = useConfirm();
   const removal = useRemoveSubscription();
+  const own = useOwnCalendars();
+  const ownCalendars = own.data ?? [];
+  const colorCalendar = useColorCalendar();
+  const deletion = useDeleteCalendar();
+  const createButton = useRef<HTMLButtonElement>(null);
+  const create = () => setDialog({ kind: 'create' });
+  const deleteCalendar = async ({ id, name }: OwnCalendar) => {
+    const isSure = await confirm({
+      title: `„${name}“ löschen?`,
+      description: 'Die Termine darin wandern nach „Termine“.',
+      confirmLabel: 'Löschen',
+    });
+    if (!isSure) return;
+    deletion.mutate(id, {
+      onSuccess: () => {
+        // Its menu, which had the focus, goes with it.
+        createButton.current?.focus();
+        reload();
+      },
+      onError: (error) => toast.error(messageOf(error)),
+    });
+  };
+  const ownActionsOf = (id: string): MenuAction[] => {
+    const calendar = ownCalendars.find((other) => other.id === id)!;
+    return [
+      {
+        label: 'Umbenennen',
+        opensDialog: true,
+        run: () => setDialog({ kind: 'rename-own', calendar }),
+      },
+      { label: 'Löschen', opensDialog: true, run: () => void deleteCalendar(calendar) },
+    ];
+  };
   const addButton = useRef<HTMLButtonElement>(null);
   const add = (way: AddWay) => setDialog({ kind: 'add', way });
   const remove = async ({ id, name }: CalendarSubscription) => {
@@ -290,6 +389,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
   /** Only what adds to a calendar. */
   const newActions: MenuAction[] = [
     { label: 'Termin', opensDialog: true, run: () => newEvent(defaultTimes(shownDay())) },
+    { label: 'Kalender anlegen', opensDialog: true, run: create },
     { label: 'Kalender abonnieren', opensDialog: true, run: () => add('link') },
     { label: 'Kalender importieren', opensDialog: true, run: () => add('file') },
   ];
@@ -311,7 +411,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
     })
   );
   const title = slug ? (project?.name ?? 'Projektkalender') : 'Mein Kalender';
-  const places: EventPlaces = { own: [], projects: projects.listed };
+  const places: EventPlaces = { own: ownCalendars, projects: projects.listed };
   /** A new appointment lies where the person is: the project of the page, else „Termine“. */
   const newEvent = (times: EventTimes) => {
     // On a project's page not before the project is known.
@@ -346,8 +446,25 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const ofKind = (kind: CalendarSource): PageCalendar => {
     const id = projectKey ? `project:${projectKey}:${kind}` : kind;
     const color = KIND_COLORS[kind] ?? null;
-    return { id, feed: main, kind, color, isShown: !hidden.includes(id) };
+    return {
+      id,
+      feed: main,
+      kind,
+      // „Termine“ holds what is in none of the own calendars.
+      ...(kind === 'event' && !slug && { calendarId: null }),
+      color,
+      isShown: !hidden.includes(id),
+    };
   };
+  const ofOwn = ({ id, name, color }: OwnCalendar): PageCalendar => ({
+    id: `calendar:${id}`,
+    feed: main,
+    kind: 'event',
+    calendarId: id,
+    name,
+    color,
+    isShown: !hidden.includes(`calendar:${id}`),
+  });
   const ofProject = ({ id, name }: (typeof projects.listed)[number]): PageCalendar => ({
     id,
     feed: {
@@ -372,15 +489,21 @@ function CalendarPage({ slug }: { slug: string | null }) {
     ? OWN_SOURCES.map(ofKind)
     : [
         ...OWN_SOURCES.map(ofKind),
+        ...ownCalendars.map(ofOwn),
         ...projects.listed.map(ofProject),
         ...(subscriptions ?? []).map(ofSubscription),
         ...SOURCE_IDS.filter((kind) => !OWN_SOURCES.includes(kind)).map(ofKind),
       ];
   // Projects and subscribed calendars are given a colour; the kinds have theirs. Subscribed
   // ones after the projects, which stand above them in the sidebar.
+  // Not before the own colours are known, which count as taken.
+  const isOwnPending = !slug && own.isPending;
   const toPaint = unpainted.filter(
-    ({ id, kind, calendarId, isShown }) =>
-      isShown && (!kind || (calendarId && !projects.query.isPending)) && !chosen[id]
+    ({ id, kind, isShown }) =>
+      !isOwnPending &&
+      isShown &&
+      (!kind || (kind === 'subscription' && !projects.query.isPending)) &&
+      !chosen[id]
   );
   /** Calendars the page does not list only because it does not know them yet. */
   const notYetListed = slug
@@ -394,7 +517,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
             )),
       ];
   const taken = [
-    ...unpainted.flatMap(({ id, isShown }) => (isShown ? (chosen[id] ?? []) : [])),
+    ...unpainted.flatMap(({ id, name, color, isShown }) =>
+      isShown ? (chosen[id] ?? (name ? color : null) ?? []) : []
+    ),
     ...[...new Set(notYetListed)].flatMap((id) => chosen[id] ?? colors[id] ?? []),
   ];
   const given = assignColors(
@@ -411,13 +536,18 @@ function CalendarPage({ slug }: { slug: string | null }) {
   useEffect(() => keepColors(given));
   const isWaiting = !slug && ticked.length > 0;
   const unknown = {
-    isPending: isWaiting && projects.query.isPending,
-    problem:
-      isWaiting && projects.query.isError && !projects.query.data
-        ? 'Deine Projekte konnten nicht geladen werden. Ihre Termine fehlen hier.'
-        : null,
+    isPending: (isWaiting && projects.query.isPending) || isOwnPending,
+    problems: [
+      ...(isWaiting && projects.query.isError && !projects.query.data
+        ? ['Deine Projekte konnten nicht geladen werden. Ihre Termine fehlen hier.']
+        : []),
+      ...(!slug && own.isError && !own.data
+        ? ['Deine eigenen Kalender konnten nicht geladen werden. Ihre Termine fehlen hier.']
+        : []),
+    ],
     retry: () => {
       if (projects.query.isError) void projects.query.refetch();
+      if (own.isError) void own.refetch();
     },
   };
   const isDesktop = useIsBreakpoint('min', 768);
@@ -463,6 +593,9 @@ function CalendarPage({ slug }: { slug: string | null }) {
       actionsOf,
       onAdd: () => add('link'),
       addButton,
+      ownActionsOf,
+      onCreate: create,
+      createButton,
     });
     // On a phone there is no room beside the calendar, so only the selection stands above it.
     return isDesktop ? (
@@ -491,6 +624,11 @@ function CalendarPage({ slug }: { slug: string | null }) {
       <CalendarGroups groups={groups} isCompact />
     );
   };
+
+  const ofDialog =
+    dialog?.kind === 'color'
+      ? ownCalendars.find(({ id }) => `calendar:${id}` === dialog.id)
+      : undefined;
 
   if (missing) {
     return (
@@ -591,10 +729,34 @@ function CalendarPage({ slug }: { slug: string | null }) {
       {dialog?.kind === 'color' && (
         <ColorDialog
           name={dialog.name}
-          chosen={chosen[dialog.id] ?? null}
-          onChoose={(color: CalendarColor | null) => chooseColor(dialog.id, color)}
+          {...(ofDialog
+            ? {
+                // The colour of an own calendar is stored with it.
+                chosen: ofDialog.color,
+                colors: calendarColorSchema.options,
+                canBeAutomatic: false,
+                onChoose: (color: CalendarColor | null) => {
+                  const parsed = calendarColorSchema.safeParse(color);
+                  if (parsed.success) {
+                    colorCalendar.mutate({ id: ofDialog.id, color: parsed.data });
+                  }
+                },
+              }
+            : {
+                chosen: chosen[dialog.id] ?? null,
+                onChoose: (color: CalendarColor | null) => chooseColor(dialog.id, color),
+              })}
           onClose={() => setDialog(null)}
         />
+      )}
+      {dialog?.kind === 'create' && (
+        <CalendarDialog
+          taken={ownCalendars.map(({ color }) => color)}
+          onClose={() => setDialog(null)}
+        />
+      )}
+      {dialog?.kind === 'rename-own' && (
+        <RenameOwnDialog calendar={dialog.calendar} onClose={() => setDialog(null)} />
       )}
       {dialog?.kind === 'add' && (
         <AddCalendarDialog way={dialog.way} onAdded={reload} onClose={() => setDialog(null)} />

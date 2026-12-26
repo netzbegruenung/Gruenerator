@@ -1,4 +1,9 @@
-import { calendarRangeSchema, type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import {
+  calendarRangeSchema,
+  type CalendarEntry,
+  type CalendarView,
+  type OwnCalendar,
+} from '@gruenerator/contracts';
 import { http, HttpResponse, type HttpResponseResolver } from 'msw';
 
 export const PROJECTS_API = 'http://localhost/api/auth/groups';
@@ -43,3 +48,7 @@ export const projectView = (
   entries: CalendarEntry[] = [],
   unavailable: CalendarView['unavailable'] = []
 ): CalendarView => ({ entries, unavailable, connected: null, subscriptions: [] });
+
+export const OWN_CALENDARS_API = 'http://localhost/api/calendar/calendars';
+export const ownCalendarsAre = (...calendars: OwnCalendar[]) =>
+  http.get(OWN_CALENDARS_API, () => HttpResponse.json({ calendars }));

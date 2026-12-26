@@ -10,7 +10,7 @@ import { axe, renderWithProviders, screen } from '../../../test-utils';
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { calendarGet, projectsAre } from './testProjects';
+import { calendarGet, projectsAre, ownCalendarsAre } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -85,6 +85,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
   window.innerWidth = 1024;

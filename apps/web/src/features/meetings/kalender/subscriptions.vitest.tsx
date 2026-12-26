@@ -18,7 +18,13 @@ import { axe, renderWithProviders, screen, type userEvent } from '../../../test-
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { PROJECTS_API, calendarGet, projectApi, projectsAre } from './testProjects';
+import {
+  PROJECTS_API,
+  calendarGet,
+  projectApi,
+  projectsAre,
+  ownCalendarsAre,
+} from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -73,6 +79,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
   window.innerWidth = 1024;
@@ -238,6 +245,7 @@ describe('adding a calendar', () => {
 
     expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
       'Termin',
+      'Kalender anlegen',
       'Kalender abonnieren',
       'Kalender importieren',
     ]);

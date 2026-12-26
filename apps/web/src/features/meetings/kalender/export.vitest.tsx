@@ -17,7 +17,7 @@ import { downloadBlob } from '../../../utils/downloadFile';
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { calendarGet, projectApi, projectsAre, projectView } from './testProjects';
+import { calendarGet, projectApi, projectsAre, projectView, ownCalendarsAre } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -86,6 +86,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
   window.innerWidth = 1024;

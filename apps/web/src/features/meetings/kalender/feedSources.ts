@@ -26,8 +26,10 @@ export interface PageCalendar {
   feed: Feed;
   /** The entries of one kind of the feed; null: all of them. */
   kind: CalendarSource | null;
-  /** Of that kind only the entries of one subscribed calendar. */
-  calendarId?: string;
+  /** Of that kind only the entries of one subscribed or own calendar; null: of none. */
+  calendarId?: string | null;
+  /** An own calendar, said on its entries. */
+  name?: string;
   /** Null: never ticked, so it has no colour yet. */
   color: CalendarColor | null;
   isShown: boolean;
@@ -70,14 +72,15 @@ export const feedQuery = ({ key, load }: Feed, { from, to }: FeedRange) => ({
 const entriesOf = ({ kind, calendarId }: PageCalendar, { entries }: CalendarView) =>
   kind
     ? entries.filter(
-        (entry) => entry.source === kind && (!calendarId || entry.calendarId === calendarId)
+        (entry) =>
+          entry.source === kind && (calendarId === undefined || entry.calendarId === calendarId)
       )
     : entries;
 
 function toEvent(
   entry: CalendarEntry,
   project: string | null,
-  /** The subscribed calendar the entry is in. */
+  /** The own or subscribed calendar the entry is in. */
   calendar: string | null
 ): EventInput {
   const { id, title, start, end, allDay, path } = entry;
@@ -154,7 +157,7 @@ export function useFeedSources(
   const eventSources = shown.map((calendar, index) => {
     const { id, feed, kind } = calendar;
     aboveOf.set(id, kind ? [] : shown.slice(0, index));
-    const key = [feedId(feed), id, feed.project];
+    const key = [feedId(feed), id, feed.project, calendar.name];
     return cached(key.join('|'), () => ({
       id,
       // Grey until the calendar has a colour, which a subscribed one waits for.
@@ -182,7 +185,7 @@ export function useFeedSources(
           .filter((entry) => !ids.has(entry.id))
           .map((entry) => {
             const subscribed = view.subscriptions.find((other) => other.id === entry.calendarId);
-            return toEvent(entry, feed.project, subscribed?.name ?? null);
+            return toEvent(entry, feed.project, calendar.name ?? subscribed?.name ?? null);
           });
       },
     }));

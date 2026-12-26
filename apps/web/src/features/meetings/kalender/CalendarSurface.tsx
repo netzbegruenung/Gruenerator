@@ -111,7 +111,7 @@ export interface CalendarSurfaceProps {
   /** Every calendar of the page, in the order of the sidebar. */
   calendars: PageCalendar[];
   /** Calendars the page does not know yet, or could not find out about. */
-  unknown?: { isPending: boolean; problem: string | null; retry: () => void };
+  unknown?: { isPending: boolean; problems: string[]; retry: () => void };
   /** The calendar the page is about does not exist, or not for this person. */
   onMissing?: (message: string) => void;
   initialView: string;
@@ -256,7 +256,7 @@ export function CalendarSurface({
         : SOURCES[source].unavailable;
     });
   });
-  if (unknown?.problem) problems.push(unknown.problem);
+  problems.push(...(unknown?.problems ?? []));
   const isPending =
     !!unknown?.isPending || answers.some((answer) => !answer.data && !answer.isError);
   // „All“ only about exactly what the sidebar lists, and only once it is known what that is.
@@ -264,7 +264,7 @@ export function CalendarSurface({
   const listedKinds = [...listed.own, ...listed.external];
   const isNoneTicked =
     !unknown?.isPending &&
-    !unknown?.problem &&
+    !unknown?.problems.length &&
     calendars.every(
       ({ kind, calendarId, isShown }) =>
         !isShown || (kind !== null && !calendarId && !listedKinds.includes(kind))

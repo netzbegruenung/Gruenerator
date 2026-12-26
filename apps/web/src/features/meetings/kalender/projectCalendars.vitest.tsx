@@ -17,6 +17,7 @@ import {
   projectApi,
   projectView,
   projectsAre,
+  ownCalendarsAre,
 } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
@@ -94,6 +95,7 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
+  server.use(ownCalendarsAre());
   useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
   window.innerWidth = 1024;
