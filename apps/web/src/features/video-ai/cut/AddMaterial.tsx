@@ -1,6 +1,6 @@
 /** "Videos, Bilder oder Musik": more files for a finished cut. They wait under "Nicht verwendet". */
 import { type VideoAiProjectDto, videoAiTreeUnits } from '@gruenerator/contracts';
-import { cn } from '@gruenerator/ui';
+import { cn, useAnnouncement } from '@gruenerator/ui';
 import { useMutation } from '@tanstack/react-query';
 import { Loader2, Plus } from 'lucide-react';
 import { useState } from 'react';
@@ -55,6 +55,7 @@ export function AddMaterial({ project }: { project: VideoAiProjectDto }) {
 
   const seconds = uploaded.reduce((sum, f) => sum + (f.durationSeconds ?? 0), 0);
   const looking = isActive(project.status) || add.isPending;
+  useAnnouncement(progress !== null ? 'Wird hochgeladen …' : looking ? 'Wird angesehen …' : '');
   return (
     <div className="flex flex-col gap-2">
       <FilePicker
@@ -65,14 +66,12 @@ export function AddMaterial({ project }: { project: VideoAiProjectDto }) {
         <Plus className="size-4" aria-hidden />
         Videos, Bilder oder Musik
       </FilePicker>
-      <div role="status">
-        {(progress !== null || looking) && (
-          <p className="flex items-center gap-2 text-muted-foreground">
-            <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
-            <span className="min-w-0 truncate">{progress ?? 'Wird angesehen …'}</span>
-          </p>
-        )}
-      </div>
+      {(progress !== null || looking) && (
+        <p className="flex items-center gap-2 text-muted-foreground">
+          <Loader2 className="size-4 animate-spin motion-reduce:animate-none" aria-hidden />
+          <span className="min-w-0 truncate">{progress ?? 'Wird angesehen …'}</span>
+        </p>
+      )}
       {uploaded.length > 0 && !looking && (
         <div className="flex flex-wrap items-center gap-1 rounded-2xl bg-hover-alt py-2 pr-2 pl-4">
           <p className="min-w-0 flex-1">

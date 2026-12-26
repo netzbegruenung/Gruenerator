@@ -38,7 +38,7 @@ import { formatTime } from '../format';
 import { usePreviewPlayer } from '../previewPlayer';
 import { ProjectHeader, stepPath } from '../ProjectHeader';
 import { useProjectStore } from '../useProjectStore';
-import { handOff } from '../videoAiApi';
+import { createRender, handOff } from '../videoAiApi';
 
 import { AddMaterial } from './AddMaterial';
 import { ClipsPanel } from './ClipsPanel';
@@ -77,7 +77,7 @@ export function CutScreen({
   const confirm = useConfirm();
   const root = useRef<HTMLDivElement>(null);
   const compact = useIsNarrowerThan(root, COMPACT_PX);
-  const { scope, store } = useProjectStore(project);
+  const { scope, store, baseVersion, refetch } = useProjectStore(project);
   const cut = useCut(project);
 
   const [tab, setTab] = useState<TabId>(step === 'material' ? 'clips' : 'gespraech');
@@ -176,6 +176,21 @@ export function CutScreen({
   });
   const openEditor = () => toEditor.mutate();
 
+  // "Fertig" starts the video, so it is on its way while the person writes the post.
+  const finish = useMutation({
+    scope,
+    mutationFn: async () => {
+      const version = baseVersion();
+      const known = project.renders?.find((r) => r.version === version);
+      if (!known || known.status === 'failed' || known.status === 'cancelled') {
+        await createRender(project.id, version);
+        await refetch();
+      }
+    },
+    onError: (error) => toast.error(error.message),
+    onSuccess: () => void navigate(stepPath(project.slugSuffix, 'teilen')),
+  });
+
   const suggestions = open
     ? [
         ...(open.out ? [] : ['Kürzer']),
@@ -201,7 +216,8 @@ export function CutScreen({
   const done = (
     <Button
       className="h-11 rounded-xl px-4 text-base font-bold md:px-[22px]"
-      onClick={() => void navigate(stepPath(project.slugSuffix, 'teilen'))}
+      disabled={finish.isPending}
+      onClick={() => finish.mutate()}
     >
       Fertig
     </Button>

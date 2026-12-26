@@ -3,12 +3,17 @@
  * prefix in routes.ts; `create` additionally behind aiGenerationLimiter +
  * requireAiConsent. The work happens in services/videoAi/videoAiWorker.ts.
  */
+import { Readable } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
+
 import {
   videoAiContract,
   videoAiHighlightTreeUnits,
   videoAiTreeUnits,
 } from '@gruenerator/contracts';
+import { slugifyName } from '@gruenerator/shared/utils';
 import { createExpressEndpoints, initServer } from '@ts-rest/express';
+import { z } from 'zod';
 
 import { extractLocaleFromRequest } from '../../services/localization/index.js';
 import { importUpload } from '../../services/media/uploadImport.js';
@@ -44,11 +49,14 @@ import {
   renameVideoAiProject,
   requeueVideoAiProject,
   toProjectDtoWithRenders,
+  toRenderDto,
   trashVideoAiProject,
   type MediaForInput,
   type ProjectRow,
 } from '../../services/videoAi/projectRepository.js';
 import { compileTimeline } from '../../services/videoAi/projectTimeline.js';
+import { loadOwnRender, updateRender } from '../../services/videoAi/render/renderSettings.js';
+import { postTextsFile, zipChunks } from '../../services/videoAi/render/renderZip.js';
 import { chooseThemes } from '../../services/videoAi/themes/chooseThemes.js';
 import { STALE_CLAIM_MS } from '../../services/videoAi/videoAiWorker.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
@@ -353,6 +361,13 @@ export const videoAiContractRouter = s.router(videoAiContract, {
       : { status: result.status, body: { error: result.error } };
   },
 
+  updateRender: async ({ req, params, body }) => {
+    const result = await updateRender(params.id, params.renderId, getUser(req).id, body);
+    return result.ok
+      ? { status: 200 as const, body: result.render }
+      : { status: result.status, body: { error: result.error } };
+  },
+
   remove: async ({ req, params }) => {
     // 'forbidden' answers like 'not_found': someone else's project does not exist for you.
     const result = await trashVideoAiProject(getUser(req).id, params.id);
@@ -409,7 +424,53 @@ async function redirectHighlightPreview(req: Request, res: Response): Promise<vo
   }
 }
 
+async function sendRenderZip(req: Request, res: Response): Promise<void> {
+  const { id, renderId } = req.params as { id: string; renderId: string };
+  const userId = getUser(req).id;
+  try {
+    const project = z.guid().safeParse(renderId).success
+      ? await loadOwnProjectRow(id, userId)
+      : null;
+    const row = project && (await loadOwnRender(project.id, renderId, userId));
+    const render = row ? toRenderDto(row) : null;
+    const service = getSharedMediaService();
+    const fileOf = async (token: string | null) => {
+      const share = token ? await service.getShareByToken(token) : null;
+      return share?.user_id === userId ? service.getMediaFilePath(share.file_path) : null;
+    };
+    const video = await fileOf(render?.videoShareToken ?? null);
+    if (!project || !render || !video) {
+      res.status(404).json({ error: 'Dieses Video gibt es nicht (mehr).' });
+      return;
+    }
+    const cover = await fileOf(render.coverShareToken);
+    const name = slugifyName(project.title, 'ki-schnitt');
+    res.setHeader('Content-Type', 'application/zip');
+    res.setHeader('Content-Disposition', `attachment; filename="${name}.zip"`);
+    await pipeline(
+      Readable.from(
+        zipChunks([
+          { name: `${name}.mp4`, path: video },
+          ...(cover ? [{ name: 'titelbild.jpg', path: cover }] : []),
+          ...(render.postTexts
+            ? [{ name: 'post-texte.txt', text: postTextsFile(render.postTexts) }]
+            : []),
+        ])
+      ),
+      res
+    );
+  } catch (error) {
+    // The person closed the page during the download.
+    if ((error as NodeJS.ErrnoException).code === 'ERR_STREAM_PREMATURE_CLOSE') return;
+    log.error('zip failed', error);
+    if (!res.headersSent) res.status(500).json({ error: 'Das ZIP ließ sich nicht erstellen.' });
+  }
+}
+
 export function mountVideoAiContractRouter(app: Application): void {
+  app.get('/api/video-ai/projects/:id/renders/:renderId/zip', (req, res) => {
+    void sendRenderZip(req, res);
+  });
   app.get('/api/video-ai/projects/:id/highlights/:highlightId/still', (req, res) => {
     void sendStill(req, res, (row) => resolveStillSource(row, req.params.highlightId));
   });

@@ -23,6 +23,7 @@ import {
   videoAiErrorSchema,
   createVideoAiRenderBodySchema,
   renameVideoAiProjectBodySchema,
+  updateVideoAiRenderBodySchema,
   videoAiRenderDtoSchema,
   videoAiProjectDtoSchema,
   videoAiProjectListItemSchema,
@@ -266,6 +267,18 @@ export const videoAiContract = c.router(
         409: videoAiErrorSchema,
       },
       summary: 'Render a KI-Schnitt version to a finished video',
+    },
+    updateRender: {
+      method: 'PATCH',
+      path: '/api/video-ai/projects/:id/renders/:renderId',
+      pathParams: z.object({ id: z.string().guid(), renderId: z.string().guid() }),
+      body: updateVideoAiRenderBodySchema,
+      responses: {
+        200: videoAiRenderDtoSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+      },
+      summary: 'Change the post texts or the cover of a finished video',
     },
     remove: {
       method: 'DELETE',

@@ -608,6 +608,16 @@ export const videoAiPostPlatformSchema = z.enum([
 ]);
 export type VideoAiPostPlatform = z.infer<typeof videoAiPostPlatformSchema>;
 
+/** How the networks are called in front of people. */
+export const VIDEO_AI_POST_PLATFORM_LABELS = {
+  instagram: 'Instagram',
+  tiktok: 'TikTok',
+  youtube_shorts: 'YouTube',
+  linkedin: 'LinkedIn',
+  bluesky: 'Bluesky',
+  mastodon: 'Mastodon',
+} as const satisfies Record<VideoAiPostPlatform, string>;
+
 export const videoAiRenderStatusSchema = z.enum([
   'queued',
   'rendering',
@@ -629,10 +639,22 @@ export const videoAiRenderDtoSchema = z.object({
   error: z.string().nullable(),
   videoShareToken: z.string().nullable(),
   coverShareToken: z.string().nullable(),
+  /** What the person changed wins over what was generated; there before the video is. */
   postTexts: videoAiPostTextsSchema.nullable(),
+  /** Percent of the video written so far. */
+  progress: z.number().int().min(0).max(100).nullish(),
+  /** The sentence whose picture is the cover; one is picked when the render starts. */
+  coverUnitId: z.string().nullish(),
   createdAt: z.string(),
 });
 export type VideoAiRenderDto = z.infer<typeof videoAiRenderDtoSchema>;
+
+/** Both can change while the video is still being written, and after. */
+export const updateVideoAiRenderBodySchema = z.object({
+  postTexts: z.partialRecord(videoAiPostPlatformSchema, z.string().max(5000)).optional(),
+  coverUnitId: z.string().max(40).optional(),
+});
+export type UpdateVideoAiRenderBody = z.infer<typeof updateVideoAiRenderBodySchema>;
 
 export const createVideoAiRenderBodySchema = z.object({ version: z.number().int().min(1) });
 

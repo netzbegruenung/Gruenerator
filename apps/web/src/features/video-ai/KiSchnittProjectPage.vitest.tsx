@@ -361,99 +361,104 @@ describe('KiSchnittProjectPage', () => {
     const withRender = (over: Record<string, unknown> | null) =>
       videoAiProjectDtoSchema.parse({ ...ready, renders: over ? [renderDto(over)] : [] });
 
-    it('starts a render of the shown version', async () => {
-      serve(withRender(null));
+    const renderCalls = () => {
       const bodies: unknown[] = [];
       server.use(
         http.post('http://localhost/api/video-ai/projects/:id/renders', async ({ request }) => {
           bodies.push(await request.json());
           return HttpResponse.json(renderDto({}), { status: 202 });
-        })
+        }),
+        http.patch(
+          'http://localhost/api/video-ai/projects/:id/renders/:renderId',
+          async ({ request }) => {
+            bodies.push(await request.json());
+            return HttpResponse.json(renderDto({ status: 'ready' }));
+          }
+        )
       );
-      const { user } = render('/studio/ki-schnitt/ready1/teilen');
-      await user.click(await screen.findByRole('button', { name: 'Fertiges Video erstellen' }));
-      await waitFor(() => expect(bodies).toEqual([{ version: 2 }]));
+      return bodies;
+    };
+
+    it('„Fertig“ starts the video of this version and leads to „Teilen“', async () => {
+      serve(withRender(null));
+      const bodies = renderCalls();
+      const { user } = render('/studio/ki-schnitt/ready1');
+      await user.click(await screen.findByRole('button', { name: 'Fertig' }));
+      expect(await screen.findByRole('button', { name: 'Video erstellen' })).toBeInTheDocument();
+      expect(bodies).toEqual([{ version: 2 }]);
     });
 
-    it('shows a running render and polls until it is done', async () => {
-      let calls = 0;
-      server.use(
-        http.get('http://localhost/api/video-ai/projects/:ref', () => {
-          calls += 1;
-          return HttpResponse.json(
-            withRender(
-              calls < 2
-                ? { status: 'rendering' }
-                : { status: 'ready', videoShareToken: 'v'.repeat(8) }
-            )
-          );
-        })
+    it('lets the person edit the texts while the video is written, and shows how far it is', async () => {
+      serve(
+        withRender({ status: 'rendering', progress: 42, postTexts: { instagram: 'Insta-Text' } })
       );
-      render('/studio/ki-schnitt/ready1/teilen');
-      expect(await screen.findByText('Das Video wird gerendert …')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Fertiges Video erstellen' })).toBeDisabled();
+      const bodies = renderCalls();
+      const { container, user } = render('/studio/ki-schnitt/ready1/teilen');
       expect(
-        await screen.findByRole('link', { name: /Herunterladen/ }, { timeout: 6000 })
-      ).toHaveAttribute('href', expect.stringContaining('/share/vvvvvvvv/download'));
-    }, 10000);
+        await screen.findByRole('progressbar', { name: 'Video wird erstellt' })
+      ).toHaveAttribute('aria-valuenow', '42');
+      expect(screen.queryByRole('link', { name: 'Video herunterladen' })).toBeNull();
+      const field = screen.getByRole('textbox', { name: 'Post-Text für Instagram' });
+      expect(field).toHaveValue('Insta-Text');
+      expect(await axe(container)).toHaveNoViolations();
+      await user.type(field, '!');
+      await user.click(screen.getByRole('button', { name: 'Bluesky' }));
+      await waitFor(() => expect(bodies).toEqual([{ postTexts: { instagram: 'Insta-Text!' } }]));
+      expect(screen.getByRole('textbox', { name: 'Post-Text für Bluesky' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Instagram' }));
+      expect(screen.getByRole('textbox')).toHaveValue('Insta-Text!');
+    });
 
-    it('shows download, cover and six post texts with copy', async () => {
+    it('offers the finished video, everything as ZIP and the text to copy', async () => {
       serve(
         withRender({
           status: 'ready',
           videoShareToken: 'v'.repeat(8),
           coverShareToken: 'c'.repeat(8),
-          postTexts: {
-            instagram: 'Insta-Text',
-            tiktok: 'Tik-Text',
-            youtube_shorts: 'Shorts-Text',
-            linkedin: 'In-Text',
-            bluesky: 'Sky-Text',
-            mastodon: 'Mastodon-Text',
-          },
+          postTexts: { instagram: 'Insta-Text' },
         })
       );
       const { container, user } = render('/studio/ki-schnitt/ready1/teilen');
-      expect(await screen.findByRole('link', { name: /Herunterladen/ })).toBeInTheDocument();
-      expect(screen.getByRole('img', { name: 'Cover des fertigen Videos' })).toBeInTheDocument();
-      expect(screen.getByLabelText('Vorschau des fertigen Videos')).toHaveAttribute(
+      expect(await screen.findByRole('link', { name: 'Video herunterladen' })).toHaveAttribute(
+        'href',
+        expect.stringContaining('/share/vvvvvvvv/download')
+      );
+      expect(screen.getByRole('link', { name: 'Alles als ZIP' })).toHaveAttribute(
+        'href',
+        expect.stringContaining(`/video-ai/projects/${ready.id}/renders/${ID(7)}/zip`)
+      );
+      expect(screen.getByLabelText('Fertiges Video')).toHaveAttribute(
         'poster',
         expect.stringContaining('/share/cccccccc/preview?w=800')
       );
-      expect(container.querySelectorAll('details')).toHaveLength(6);
-      await user.click(screen.getByText('Instagram'));
-      await user.click(screen.getByRole('button', { name: /Kopieren.*Instagram/ }));
-      expect(await screen.findByText('Text für Instagram kopiert.')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Kopieren' }));
+      expect(await screen.findByRole('button', { name: 'Kopiert' })).toBeInTheDocument();
       expect(await navigator.clipboard.readText()).toBe('Insta-Text');
       expect(await axe(container, { iframes: false })).toHaveNoViolations();
     });
 
-    it('shows a running render of another version and keeps an older finished one', async () => {
+    it('says that the finished video is the old one once the cut changed', async () => {
       serve(
         videoAiProjectDtoSchema.parse({
           ...ready,
-          renders: [
-            renderDto({ id: ID(8), version: 1, status: 'rendering' }),
-            renderDto({
-              id: ID(7),
-              version: 3,
-              status: 'ready',
-              videoShareToken: 'o'.repeat(8),
-            }),
-          ],
+          renders: [renderDto({ version: 1, status: 'ready', videoShareToken: 'o'.repeat(8) })],
         })
       );
-      render('/studio/ki-schnitt/ready1/teilen');
-      expect(await screen.findByText('Version 1 wird gerendert …')).toBeInTheDocument();
-      expect(
-        await screen.findByRole('heading', { name: 'Fertiges Video von Version 3' })
-      ).toBeInTheDocument();
+      const bodies = renderCalls();
+      const { user } = render('/studio/ki-schnitt/ready1/teilen');
+      expect(await screen.findByText(/Du hast den Schnitt geändert/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Altes Video herunterladen' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Neu erstellen' }));
+      await waitFor(() => expect(bodies).toEqual([{ version: 2 }]));
     });
 
-    it('shows the failure sentence from the server', async () => {
+    it('shows the failure sentence from the server and offers another try', async () => {
       serve(withRender({ status: 'failed', error: 'Der Server hat das Video nicht geschafft.' }));
       render('/studio/ki-schnitt/ready1/teilen');
-      expect(await screen.findByText('Der Server hat das Video nicht geschafft.')).toBeVisible();
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Der Server hat das Video nicht geschafft.'
+      );
+      expect(screen.getByRole('button', { name: 'Neu erstellen' })).toBeEnabled();
     });
   });
 

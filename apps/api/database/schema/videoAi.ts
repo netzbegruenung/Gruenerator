@@ -12,6 +12,7 @@ import {
   integer,
   jsonb,
   pgTable,
+  smallint,
   text,
   timestamp,
   uniqueIndex,
@@ -94,6 +95,10 @@ export const videoAiRenders = pgTable(
     video_share_token: text('video_share_token'),
     cover_share_token: text('cover_share_token'),
     post_texts: jsonb('post_texts').$type<VideoAiPostTexts>(),
+    /** The person's own wording; wins over `post_texts`. */
+    edited_texts: jsonb('edited_texts').$type<VideoAiPostTexts>(),
+    cover_unit: text('cover_unit'),
+    progress: smallint('progress').notNull().default(0),
     claim_at: timestamp('claim_at', { withTimezone: true }),
     attempts: integer('attempts').notNull().default(0),
     created_at: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),

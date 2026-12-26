@@ -14,10 +14,10 @@ import { toast } from 'sonner';
 import { CutScreen } from './cut/CutScreen';
 import { textButton } from './cut/styles';
 import { EndedScreen } from './EndedScreen';
-import { FinishedVideoBlock } from './FinishedVideoBlock';
 import KiSchnittHighlights from './KiSchnittHighlights';
 import { ProgressScreen } from './ProgressScreen';
 import { ProjectHeader, type ProjectStep } from './ProjectHeader';
+import { ShareScreen } from './ShareScreen';
 import { ThemesScreen } from './ThemesScreen';
 import { useProjectStore } from './useProjectStore';
 import {
@@ -158,10 +158,8 @@ export default function KiSchnittProjectPage() {
       ) : data.version !== null ? (
         <>
           <ProjectHeader project={data} current="teilen" compact={compact} />
-          <div className="min-h-0 flex-1 overflow-y-auto px-md pb-lg">
-            <div className="mx-auto w-full max-w-[60rem]">
-              <FinishedVideoBlock project={data} />
-            </div>
+          <div className="min-h-0 flex-1 overflow-y-auto">
+            <ShareScreen key={data.id} project={data} compact={compact} />
           </div>
         </>
       ) : (

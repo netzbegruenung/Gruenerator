@@ -4,7 +4,7 @@ import {
   videoAiHighlightTreeUnits,
   videoAiTreeUnits,
 } from '@gruenerator/contracts';
-import { Button, cn, Textarea } from '@gruenerator/ui';
+import { Button, cn, Textarea, useAnnouncement } from '@gruenerator/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Plus } from 'lucide-react';
 import { useId, useState } from 'react';
@@ -86,6 +86,7 @@ export function MaterialScreen({
       : open.length > 0
         ? 'Wird hochgeladen …'
         : price);
+  useAnnouncement(items.length > 0 ? note : '');
 
   return (
     <>
@@ -176,9 +177,7 @@ export function MaterialScreen({
                 )}
                 {mode === 'highlights' ? 'Clips finden' : 'Schnitt starten'}
               </Button>
-              <p role="status" className="text-center text-[15px] text-muted-foreground">
-                {note}
-              </p>
+              <p className="text-center text-[15px] text-muted-foreground">{note}</p>
             </div>
           </section>
         </div>

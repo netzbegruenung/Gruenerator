@@ -290,11 +290,14 @@ export type RenderRow = Pick<
   | 'video_share_token'
   | 'cover_share_token'
   | 'post_texts'
+  | 'edited_texts'
+  | 'cover_unit'
+  | 'progress'
   | 'created_at'
 >;
 
-const RENDER_COLUMNS = `id, version, status, error, video_share_token, cover_share_token,
-  post_texts, created_at`;
+export const RENDER_COLUMNS = `id, version, status, error, video_share_token, cover_share_token,
+  post_texts, edited_texts, cover_unit, progress, created_at`;
 
 export function toRenderDto(row: RenderRow): VideoAiRenderDto {
   return {
@@ -304,7 +307,10 @@ export function toRenderDto(row: RenderRow): VideoAiRenderDto {
     error: row.error,
     videoShareToken: row.video_share_token,
     coverShareToken: row.cover_share_token,
-    postTexts: row.post_texts,
+    postTexts:
+      row.post_texts || row.edited_texts ? { ...row.post_texts, ...row.edited_texts } : null,
+    progress: row.progress,
+    coverUnitId: row.cover_unit,
     createdAt: new Date(row.created_at).toISOString(),
   };
 }
@@ -347,8 +353,15 @@ export async function queueVideoAiRender(
   const db = getPostgresInstance();
   const tryQueue = async (): Promise<RenderRow | undefined> => {
     const inserted = await db.query<RenderRow>(
-      `INSERT INTO video_ai_renders (project_id, user_id, version)
-       VALUES ($1, $2, $3)
+      // Wording and cover of the last video carry over to the next one.
+      `INSERT INTO video_ai_renders (project_id, user_id, version, edited_texts, cover_unit)
+       SELECT $1::uuid, $2::uuid, $3::int, last.edited_texts, last.cover_unit
+         FROM (SELECT 1) AS one
+         LEFT JOIN LATERAL (
+           SELECT edited_texts, cover_unit FROM video_ai_renders
+            WHERE project_id = $1::uuid AND deleted_at IS NULL
+            ORDER BY created_at DESC LIMIT 1
+         ) AS last ON true
        ON CONFLICT (project_id, version) WHERE deleted_at IS NULL AND status IN ('queued', 'rendering')
        DO NOTHING
        RETURNING ${RENDER_COLUMNS}`,

@@ -10,6 +10,7 @@ import {
   type CreateVideoAiProjectBody,
   type ReviseVideoAiBody,
   type SetVideoAiChangeBody,
+  type UpdateVideoAiRenderBody,
   type VideoAiInput,
   type VideoAiInputRole,
   type VideoAiProjectDto,
@@ -18,12 +19,11 @@ import {
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { uploadMedia } from '@gruenerator/shared/media-library';
-import { queryOptions } from '@tanstack/react-query';
 
 import { resolveApiAssetUrl } from '@/utils/platform';
 import { uploadToMediathekResumable } from '@/utils/resumableMediaUpload';
 
-const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
+export const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
 export const projectsQueryKey = ['video-ai-projects'] as const;
 export const projectQueryKey = (ref: string) => ['video-ai-projects', ref] as const;
@@ -145,20 +145,11 @@ export async function createRender(id: string, version: number) {
   fail(res.body, 'Das fertige Video konnte nicht gestartet werden.');
 }
 
-export async function getTimeline(id: string, version: number) {
-  const res = await client().timeline({ params: { id }, query: { version } });
+export async function updateRender(id: string, renderId: string, body: UpdateVideoAiRenderBody) {
+  const res = await client().updateRender({ params: { id, renderId }, body });
   if (res.status === 200) return res.body;
-  fail(res.body, 'Der Zeitplan konnte nicht geladen werden.');
+  fail(res.body, 'Das ließ sich nicht speichern.');
 }
-
-/** A version's timeline never changes, so it is fetched once. */
-export const timelineQuery = (projectId: string, version: number) =>
-  queryOptions({
-    queryKey: ['video-ai-timeline', projectId, version],
-    queryFn: () => getTimeline(projectId, version),
-    retry: false,
-    staleTime: Infinity,
-  });
 
 export async function retryProject(id: string) {
   const res = await client().retry({ params: { id } });
