@@ -12,19 +12,10 @@
 import { getPostgresInstance } from '../../database/services/PostgresService.js';
 import { docsAccessWhere } from '../../services/docs/constants.js';
 import { getDocumentHtml } from '../../services/docs/docContentService.js';
+import { docHtmlToText } from '../../services/docs/docHtml.js';
 import { createLogger } from '../../utils/logger.js';
 
 const log = createLogger('DocProseReader');
-
-function stripTags(html: string): string {
-  let text = html;
-  let prev = '';
-  while (prev !== text) {
-    prev = text;
-    text = text.replace(/<[^>]+>/g, '');
-  }
-  return text.replace(/\s+/g, ' ').trim();
-}
 
 /**
  * Read the plain-text prose of a document the user may access. Returns null if
@@ -64,7 +55,7 @@ export async function loadDocumentProse(docId: string, userId: string): Promise<
     // has `collaborative_documents_init`. `getDocumentHtml` walks the same
     // three tiers the editor does, live doc first.
     const { html } = await getDocumentHtml(docId);
-    const text = stripTags(html);
+    const text = docHtmlToText(html);
     return text.length > 0 ? text : null;
   } catch (err) {
     log.warn(`[DocProse] Failed to decode document ${docId}: ${err}`);

@@ -1,6 +1,6 @@
 import { gunzipSync } from 'zlib';
 
-import { blockNoteXmlToHtml } from '@gruenerator/hocuspocus';
+import { blockNoteToHtml } from '@gruenerator/hocuspocus';
 import { Router, type Request, type Response } from 'express';
 import * as Y from 'yjs';
 
@@ -8,6 +8,7 @@ import { type CollaborativeDocument } from '../../database/schema/collaborative.
 import { type YjsDocumentSnapshotRow } from '../../database/schema/yjs.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { DOCS_SUBTYPES } from '../../services/docs/constants.js';
+import { docHtmlToText } from '../../services/docs/docHtml.js';
 import { isUuid } from '../../utils/params.js';
 
 const router = Router();
@@ -119,15 +120,7 @@ router.get('/:id/og', async (req: Request, res: Response) => {
           const ydoc = new Y.Doc();
           Y.applyUpdate(ydoc, decompressed);
           const xmlFragment = ydoc.getXmlFragment('document-store');
-          const htmlContent = blockNoteXmlToHtml(xmlFragment.toString());
-
-          let text = htmlContent;
-          let prev = '';
-          while (prev !== text) {
-            prev = text;
-            text = text.replace(/<[^>]+>/g, '');
-          }
-          text = text.replace(/\s+/g, ' ').trim();
+          const text = docHtmlToText(blockNoteToHtml(xmlFragment));
           preview_text = text.length > 200 ? text.slice(0, 197) + '...' : text;
         } catch {
           // Y.js extraction failed — return title only

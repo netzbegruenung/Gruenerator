@@ -15,7 +15,7 @@ interface DeltaOp {
 interface TextBlock {
   kind: 'text';
   type: 'paragraph' | 'heading' | 'bulletListItem' | 'numberedListItem' | 'checkListItem';
-  attrs: Record<string, string | number>;
+  attrs: Record<string, string | number | boolean>;
   delta: DeltaOp[];
   children: Block[];
 }
@@ -205,7 +205,8 @@ function readListItem(
       .first();
     if (checkbox.length > 0) {
       item.type = 'checkListItem';
-      item.attrs.checked = checkbox.is('[checked]') ? 'true' : 'false';
+      // A boolean: the editor draws the string 'false' as a ticked box.
+      item.attrs.checked = checkbox.is('[checked]');
     }
   }
   return [item];
@@ -330,7 +331,7 @@ function writeText(container: Y.XmlElement, block: TextBlock): void {
   const node = new Y.XmlElement(block.type);
   container.push([node]);
   for (const [key, value] of Object.entries(block.attrs)) {
-    // Yjs stores any JSON value; its default typing only knows strings, `start` is a number.
+    // Yjs stores any JSON value; its default typing only knows strings.
     node.setAttribute(key, value as string);
   }
   node.setAttribute('backgroundColor', 'default');

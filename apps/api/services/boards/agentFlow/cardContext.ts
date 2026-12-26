@@ -15,6 +15,7 @@ import { z } from 'zod';
 
 import { getPostgresInstance } from '../../../database/services/PostgresService/PostgresService.js';
 import { createLogger } from '../../../utils/logger.js';
+import { docHtmlToText } from '../../docs/docHtml.js';
 import { loadBoardState, type BoardState } from '../BoardService.js';
 import { GRUENERATOR_BOT_USER_ID } from '../grueneratorBot.js';
 
@@ -77,20 +78,6 @@ function resolveCellDisplay(field: BoardField, value: unknown): string {
     return ids.map((id) => options.find((o) => o.id === id)?.name ?? String(id)).join(', ');
   }
   return cellToText(value);
-}
-
-function stripHtml(html: string): string {
-  let text = html;
-  let prev: string;
-  do {
-    prev = text;
-    text = text.replace(/<[^>]+>/g, '');
-  } while (text !== prev);
-  return text
-    .replace(/&[a-zA-Z]+;/g, ' ')
-    .replace(/&#x?[0-9a-fA-F]+;/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim();
 }
 
 /** The card's own fields (all columns of its row), select ids resolved to names. */
@@ -207,7 +194,7 @@ export async function formatDocuments(
 
   const parts = docs
     .filter((d) => d.content)
-    .map((d) => `#### ${d.title}\n${truncate(stripHtml(d.content ?? ''), PER_DOC_CHARS)}`);
+    .map((d) => `#### ${d.title}\n${truncate(docHtmlToText(d.content ?? ''), PER_DOC_CHARS)}`);
 
   return parts.length > 0 ? `### ${heading}\n${parts.join('\n\n')}` : undefined;
 }

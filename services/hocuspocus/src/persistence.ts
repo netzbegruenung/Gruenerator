@@ -1,11 +1,11 @@
 import { promisify } from 'util';
 import { gzip, gunzip } from 'zlib';
 
-import { escapeHtml } from '@gruenerator/shared/utils';
+import { escapeHtml, stripHtmlTags } from '@gruenerator/shared/utils';
 import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/shared/yjs';
 import * as Y from 'yjs';
 
-import { blockNoteXmlToHtml } from './blockNoteXmlToHtml.js';
+import { blockNoteToHtml } from './blockNoteToHtml.js';
 import { countCanvasPages } from './canvasPageCount.js';
 import {
   boardPreview,
@@ -67,12 +67,12 @@ const DOC_SUBTYPES_PARAM: readonly DocSubtype[] = DOC_SUBTYPES;
 function extractAutoTitle(html: string): string | null {
   const headingMatch = html.match(/<h[123][^>]*>(.*?)<\/h[123]>/);
   if (headingMatch) {
-    const text = headingMatch[1].replace(/<[^>]+>/g, '').trim();
+    const text = stripHtmlTags(headingMatch[1]);
     if (text) return text.slice(0, 200);
   }
-  const pMatch = html.match(/<p[^>]*>(.*?)<\/p>/);
+  const pMatch = html.match(/<p>(.*?)<\/p>/);
   if (pMatch) {
-    const text = pMatch[1].replace(/<[^>]+>/g, '').trim();
+    const text = stripHtmlTags(pMatch[1]);
     if (text) return text.slice(0, 100);
   }
   return null;
@@ -428,18 +428,7 @@ export class PostgresPersistence {
       }
 
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-      const xml = fragment.toString();
-      log.debug(`[Preview] Raw XML (first 200): ${xml.slice(0, 200)}`);
-
-      // Try HTML conversion first, fall back to plain text
-      let preview = blockNoteXmlToHtml(xml).slice(0, 2000);
-      if (!preview) {
-        preview = xml
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 2000);
-      }
+      const preview = blockNoteToHtml(fragment).slice(0, 2000);
 
       if (preview) {
         await this.db(
@@ -572,17 +561,7 @@ export class PostgresPersistence {
       }
 
       const fragment = ydoc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
-      const xml = fragment.toString();
-
-      // Try HTML conversion first, fall back to plain text
-      let preview = blockNoteXmlToHtml(xml).slice(0, 2000);
-      if (!preview) {
-        preview = xml
-          .replace(/<[^>]+>/g, ' ')
-          .replace(/\s+/g, ' ')
-          .trim()
-          .slice(0, 2000);
-      }
+      const preview = blockNoteToHtml(fragment).slice(0, 2000);
 
       if (preview) {
         await this.db(
