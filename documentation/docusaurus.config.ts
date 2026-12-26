@@ -342,6 +342,8 @@ const config: Config = {
           { from: '/docs/category/landesverbaende', to: '/docs/guides' },
           // The overview moved from /docs/guides/intro to /docs/guides (12/2026).
           { from: '/docs/guides/intro', to: '/docs/guides' },
+          // 12/2026: the videos moved into the overview.
+          { from: '/docs/guides/videos', to: '/docs/guides' },
           // "Im Chat recherchieren" was deleted (12/2026).
           { from: '/docs/guides/chat/im-chat-recherchieren', to: '/docs/guides/chat' },
           // Sites guide is hidden while the feature is admin-only (see docs.exclude).

@@ -1,46 +1,116 @@
 import type { ReactNode } from 'react';
+import clsx from 'clsx';
+import Link from '@docusaurus/Link';
 import Heading from '@theme/Heading';
-import DocCardList from '@theme/DocCardList';
-import { useDocsSidebar } from '@docusaurus/plugin-content-docs/client';
-import type { PropSidebarItem, PropSidebarItemCategory } from '@docusaurus/plugin-content-docs';
-
+import { VideoRow, type Video } from '@site/src/components/VideoLibrary';
+import * as Drawings from './drawings';
 import styles from './styles.module.css';
 
 /**
- * The Guides overview, built from its sidebar: one section per category,
- * its guides as the same cards Docusaurus draws on the category pages
- * (`DocCardList`). Reading the sidebar instead of listing guides by hand means
- * a new guide appears here the moment it lands in its folder — a hand-written
- * list drifts, and `onBrokenLinks` would only catch a removed page, never a
- * missing one.
+ * The Guides overview: three guides to try first and the explainer videos. Both
+ * lists are kept by hand on purpose; the full list of guides is the sidebar.
  */
 
-const isCategory = (item: PropSidebarItem): item is PropSidebarItemCategory =>
-  item.type === 'category';
+const FIRST_STEPS: { to: string; title: string; text: string; Drawing: () => ReactNode }[] = [
+  // The first one gets the large tile.
+  {
+    to: '/docs/guides/chat/texte-im-chat-schreiben',
+    title: 'Texte im Chat schreiben',
+    text: 'Beschreib, was du brauchst, und überarbeite den Entwurf im selben Chat.',
+    Drawing: Drawings.KachelTexteImChat,
+  },
+  {
+    to: '/docs/guides/einrichten/gruenerator-personalisieren',
+    title: 'Grünerator personalisieren',
+    text: 'Einmal festlegen, wie er für dich schreibt.',
+    Drawing: Drawings.KachelPersonalisieren,
+  },
+  {
+    to: '/docs/guides/bilder-videos/ki-bilder-erstellen',
+    title: 'KI-Bilder erstellen',
+    text: 'Motiv beschreiben, Bild herunterladen.',
+    Drawing: Drawings.KachelKiBilder,
+  },
+];
 
-/** In-page anchor for a category, e.g. „Bilder & Videos" → `bilder-videos`. */
-const anchorFor = (label: string): string =>
-  label
-    .toLowerCase()
-    .replace(/&/g, '')
-    .replace(/\s+/g, '-')
-    .replace(/[^a-z0-9äöüß-]/g, '');
+const VIDEOS: Video[] = [
+  {
+    title: 'Sharepics erstellen',
+    duration: '2:40',
+    src: '/videos/sharepic-erstellen.mp4',
+    poster: '/img/guides/videos/sharepic-erstellen.webp',
+    to: '/docs/guides/bilder-videos/sharepic-erstellen',
+    Drawing: Drawings.VideoSharepics,
+  },
+  {
+    title: 'Dokument bearbeiten',
+    duration: '1:19',
+    src: '/videos/dokument-bearbeiten.mp4',
+    poster: '/img/guides/videos/dokument-bearbeiten.webp',
+    to: '/docs/guides/texte-dokumente/dokument-bearbeiten',
+    Drawing: Drawings.VideoDokument,
+  },
+  {
+    title: 'Notebooks nutzen',
+    duration: '1:34',
+    src: '/videos/notebooks-im-gruenerator.mp4',
+    to: '/docs/guides/notebooks/eigenes-notebook-erstellen',
+    Drawing: Drawings.VideoNotebooks,
+  },
+  {
+    title: 'Projekte starten',
+    duration: '1:18',
+    src: '/videos/projekte-im-gruenerator.mp4',
+    poster: '/img/guides/videos/projekte.webp',
+    to: '/docs/guides/projekte/projekt-erstellen',
+    Drawing: Drawings.VideoProjekte,
+  },
+  {
+    title: 'Aufgaben im Board planen',
+    duration: '1:00',
+    src: '/videos/board-aufgaben.mp4',
+    poster: '/img/guides/videos/board-aufgaben.webp',
+    to: '/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen',
+    Drawing: Drawings.VideoBoard,
+  },
+  {
+    title: 'Texte im Chat schreiben',
+    duration: '1:27',
+    src: '/videos/texte-im-chat-schreiben.mp4',
+    poster: '/img/guides/videos/texte-im-chat.webp',
+    to: '/docs/guides/chat/texte-im-chat-schreiben',
+    Drawing: Drawings.VideoTexteImChat,
+  },
+];
 
 export default function GuideOverview(): ReactNode {
-  const sidebar = useDocsSidebar();
-  const categories = (sidebar?.items ?? []).filter(isCategory);
-
   return (
-    <>
-      {categories.map((category) => (
-        <section key={category.label} className={styles.section}>
-          <Heading as="h2" id={anchorFor(category.label)}>
-            {category.label}
+    <div className={styles.overview}>
+      <Heading as="h2" id="ausprobieren" className={styles.heading}>
+        Ausprobieren
+      </Heading>
+      <div className={styles.tiles}>
+        {FIRST_STEPS.map(({ to, title, text, Drawing }, i) => (
+          <Link key={to} to={to} className={clsx(styles.tile, i === 0 && styles.large)}>
+            <span className={styles.stage}>
+              <Drawing />
+            </span>
+            <span className={styles.words}>
+              <strong className={styles.title}>{title}</strong>
+              <span className={styles.text}>{text}</span>
+            </span>
+          </Link>
+        ))}
+      </div>
+      <VideoRow
+        videos={VIDEOS}
+        heading={
+          <Heading as="h2" id="videos" className={styles.heading}>
+            Videos
           </Heading>
-          {category.description && <p>{category.description}</p>}
-          <DocCardList items={category.items} />
-        </section>
-      ))}
-    </>
+        }
+        headingId="videos"
+      />
+    </div>
   );
 }
