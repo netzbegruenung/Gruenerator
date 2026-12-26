@@ -26,10 +26,10 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
     unavailable: 'Aufnahmen sind gerade nicht lesbar. Sie fehlen hier.',
   },
   poll: {
-    name: 'Terminumfrage',
-    filterLabel: 'Umfragen',
+    name: 'Grudel',
+    filterLabel: 'Grudels',
     Icon: PiCalendarCheck,
-    unavailable: 'Terminumfragen sind gerade nicht lesbar. Sie fehlen hier.',
+    unavailable: 'Grudels sind gerade nicht lesbar. Sie fehlen hier.',
   },
   card: {
     name: 'Aufgabe',

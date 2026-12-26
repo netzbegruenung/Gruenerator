@@ -176,4 +176,4 @@ Warum das so ist und woran man es erkennt, steht unter [Risiken und Gefahren von
 
 - Der Grünerator lässt sich auch andersherum einbinden: [in ChatGPT, Claude und Le Chat](../guides/verbinden/gruenerator-mit-ki-chat-verbinden).
 - Externe Dienste in den Chat holen: [Konnektoren](../guides/verbinden/konnektoren-einrichten).
-- Für alles, was kein Browser sein muss, ist der [Chat auf gruenerator.eu](/docs/guides/chat) der schnellere Weg.
+- Für alles, was kein Browser sein muss, ist der [Chat auf gruenerator.eu](/docs/guides/chat/texte-im-chat-schreiben) der schnellere Weg.

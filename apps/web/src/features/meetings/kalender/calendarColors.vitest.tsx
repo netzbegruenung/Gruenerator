@@ -51,7 +51,7 @@ async function mount(route = `/meetings/kalender/mein${QUERY}`) {
     { route }
   );
   await act(async () => {});
-  await screen.findByRole('checkbox', { name: 'Umfragen' });
+  await screen.findByRole('checkbox', { name: 'Grudels' });
   return rendered;
 }
 
@@ -116,7 +116,7 @@ describe('the colour a calendar is given', () => {
     await screen.findByTitle('Treffen Bonn · Bonn');
 
     const [aachen, bonn] = [colorOf('Aachen'), colorOf('Bonn')];
-    const fixed = ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Termine'].map(colorOf);
+    const fixed = ['Aufnahmen', 'Grudels', 'Aufgaben', 'Termine'].map(colorOf);
     expect(fixed).toEqual(['green', 'purple', 'yellow', 'brown']);
     const all = [...fixed, kreis, aachen, bonn];
     expect(new Set(all).size).toBe(all.length);
@@ -271,7 +271,7 @@ describe('keeping the colours', () => {
     expect(box('Aachen')).toBeChecked();
     expect(colorOf('Aachen')).toBe('indigo');
     expect(colorOf('Kreis')).toBe('teal');
-    expect(colorOf('Umfragen')).toBe('purple');
+    expect(colorOf('Grudels')).toBe('purple');
   });
 
   it('names the subscribed calendar in its entries', async () => {
@@ -316,7 +316,7 @@ describe('the colour a person chooses', () => {
     expect(calls).toBe(before);
     await user.keyboard('{Escape}');
 
-    dialog = await openColors(user, 'Umfragen');
+    dialog = await openColors(user, 'Grudels');
     await user.click(radio(dialog, 'Rot'));
     expect(paintOf('Klausur')).toBe('red');
   });
@@ -329,7 +329,7 @@ describe('the colour a person chooses', () => {
     await user.keyboard('{Escape}');
     expect(colorOf('Celle')).toBe('orange');
 
-    dialog = await openColors(user, 'Umfragen');
+    dialog = await openColors(user, 'Grudels');
     await user.click(radio(dialog, 'Indigo'));
     await user.keyboard('{Escape}');
 
@@ -341,7 +341,7 @@ describe('the colour a person chooses', () => {
 
   it('can be chosen by keyboard, and the focus comes back', async () => {
     const { user } = await mount();
-    const menu = screen.getByRole('button', { name: 'Aktionen für Umfragen' });
+    const menu = screen.getByRole('button', { name: 'Aktionen für Grudels' });
     act(() => menu.focus());
     await user.keyboard('{Enter}');
     await screen.findByRole('menuitem', { name: 'Farbe ändern' });
@@ -351,7 +351,7 @@ describe('the colour a person chooses', () => {
 
     await user.keyboard('{ArrowRight}');
     expect(radio(dialog, 'Rot')).toBeChecked();
-    expect(colorOf('Umfragen')).toBe('red');
+    expect(colorOf('Grudels')).toBe('red');
 
     await user.keyboard('{Escape}');
     await waitFor(() => expect(menu).toHaveFocus());
@@ -376,16 +376,16 @@ describe('the colour a person chooses', () => {
     );
     const first = await mount(`/meetings/kalender/klima-Ab3xK9${QUERY}`);
     await screen.findByTitle('Klimarunde');
-    expect(colorOf('Umfragen')).toBe('purple');
+    expect(colorOf('Grudels')).toBe('purple');
 
-    const dialog = await openColors(first.user, 'Umfragen');
+    const dialog = await openColors(first.user, 'Grudels');
     await first.user.click(radio(dialog, 'Pink'));
     await first.user.keyboard('{Escape}');
-    expect(colorOf('Umfragen')).toBe('pink');
+    expect(colorOf('Grudels')).toBe('pink');
     expect(paintOf('Klimarunde')).toBe('pink');
     first.unmount();
 
     await mount();
-    expect(colorOf('Umfragen')).toBe('purple');
+    expect(colorOf('Grudels')).toBe('purple');
   });
 });

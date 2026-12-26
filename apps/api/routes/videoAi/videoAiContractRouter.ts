@@ -38,11 +38,15 @@ import {
   markHandedOff,
   selectVersion,
   queueVideoAiRender,
+  renameVideoAiProject,
+  requeueVideoAiProject,
   toProjectDtoWithRenders,
   trashVideoAiProject,
   type MediaForInput,
+  type ProjectRow,
 } from '../../services/videoAi/projectRepository.js';
 import { compileTimeline } from '../../services/videoAi/projectTimeline.js';
+import { STALE_CLAIM_MS } from '../../services/videoAi/videoAiWorker.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { createLogger } from '../../utils/logger.js';
 
@@ -81,14 +85,42 @@ async function probeMissingDurations(
   return durations;
 }
 
+const ALREADY_RUNNING = 'Ein KI-Schnitt läuft schon. Warte, bis er fertig ist, oder brich ihn ab.';
+
+/** What a retry books: the same price as the first run of this project. */
+async function retryUnits(
+  userId: string,
+  row: ProjectRow
+): Promise<{ ok: true; units: number } | { ok: false; error: string }> {
+  const mode = row.brief.mode ?? 'statement';
+  if (row.parent_project_id !== null) {
+    // A highlight child is its saved selection; the long source is not read again.
+    const words = row.analysis?.clips.flatMap((c) => c.words) ?? [];
+    if (words.length === 0) {
+      return { ok: false, error: 'Dieser Clip lässt sich nicht erneut starten.' };
+    }
+    return { ok: true, units: videoAiTreeUnits(words[words.length - 1].end - words[0].start) };
+  }
+  const media = await loadOwnMedia(
+    userId,
+    row.inputs.map((i) => i.mediaId)
+  );
+  const material = checkMaterial(row.inputs, media, await probeMissingDurations(media), mode);
+  if (!material.ok) return material;
+  return {
+    ok: true,
+    units:
+      mode === 'highlights'
+        ? videoAiHighlightTreeUnits(material.clipSeconds)
+        : videoAiTreeUnits(material.clipSeconds),
+  };
+}
+
 export const videoAiContractRouter = s.router(videoAiContract, {
   create: async ({ req, body }) => {
     const user = getUser(req);
     if (await hasActiveProject(user.id)) {
-      return {
-        status: 409 as const,
-        body: { error: 'Ein KI-Schnitt läuft schon. Warte, bis er fertig ist, oder brich ihn ab.' },
-      };
+      return { status: 409 as const, body: { error: ALREADY_RUNNING } };
     }
 
     const media = await loadOwnMedia(
@@ -110,7 +142,7 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     try {
       created = await insertVideoAiProject({
         userId: user.id,
-        brief: completeBrief(material.inputs, mode),
+        brief: completeBrief(material.inputs, mode, body.keyterms ?? []),
         inputs: material.inputs,
         locale: extractLocaleFromRequest(req) === 'de-AT' ? 'de-AT' : 'de-DE',
         treeUnits: units,
@@ -162,6 +194,58 @@ export const videoAiContractRouter = s.router(videoAiContract, {
     return (await getOwnVideoAiProject(params.id, userId))
       ? { status: 409 as const, body: { error: 'Der KI-Schnitt läuft nicht mehr.' } }
       : NOT_FOUND;
+  },
+
+  retry: async ({ req, params }) => {
+    const userId = getUser(req).id;
+    const row = await loadOwnProjectRow(params.id, userId);
+    if (!row) return NOT_FOUND;
+    if (row.status !== 'failed' && row.status !== 'cancelled') {
+      return {
+        status: 409 as const,
+        body: {
+          error: 'Nur ein fehlgeschlagener oder abgebrochener KI-Schnitt lässt sich neu starten.',
+        },
+      };
+    }
+    if (await hasActiveProject(userId)) {
+      return { status: 409 as const, body: { error: ALREADY_RUNNING } };
+    }
+    const price = await retryUnits(userId, row);
+    if (!price.ok) return { status: 409 as const, body: { error: price.error } };
+    const reservation = await reserveVideoAiTrees(userId, price.units);
+    if (!reservation.ok) return { status: reservation.status, body: { error: reservation.error } };
+    const release = () => getTreeBudget().release(userId, price.units, reservation.day);
+
+    let queued: ProjectRow | null;
+    try {
+      queued = await requeueVideoAiProject({
+        id: row.id,
+        userId,
+        treeUnits: price.units,
+        treeDay: reservation.day,
+        staleClaimMs: STALE_CLAIM_MS,
+      });
+    } catch (error) {
+      await release();
+      throw error;
+    }
+    if (!queued) {
+      await release();
+      return {
+        status: 409 as const,
+        body: {
+          error:
+            'Der KI-Schnitt lässt sich gerade nicht neu starten. Warte ein paar Minuten und versuch es noch einmal.',
+        },
+      };
+    }
+    return { status: 202 as const, body: await toProjectDtoWithRenders(queued) };
+  },
+
+  rename: async ({ req, params, body }) => {
+    const row = await renameVideoAiProject(params.id, getUser(req).id, body.title);
+    return row ? { status: 200 as const, body: await toProjectDtoWithRenders(row) } : NOT_FOUND;
   },
 
   cutHighlight: async ({ req, params }) => {

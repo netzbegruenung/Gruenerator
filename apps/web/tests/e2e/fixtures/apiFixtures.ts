@@ -985,7 +985,7 @@ const parteitag = {
 
 const PRUEF_UMFRAGE_TOKEN = 'a'.repeat(32);
 const pruefUmfrage: SchedulePoll = {
-  title: 'Prüf-Terminumfrage',
+  title: 'Prüf-Grudel',
   description: 'Wann können alle?',
   location: 'Geschäftsstelle',
   status: 'open',

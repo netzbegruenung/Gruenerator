@@ -119,11 +119,11 @@ function LoadedPoll({ poll, token }: { poll: SchedulePoll; token: string }) {
         </div>
 
         <footer className="flex flex-wrap items-baseline justify-between gap-x-6 gap-y-2 text-sm text-muted-foreground">
-          <span>Die Umfrage wird am {formatPollDay(poll.deletedAfter, locale)} gelöscht.</span>
+          <span>Der Grudel wird am {formatPollDay(poll.deletedAfter, locale)} gelöscht.</span>
           {/* The app's viewer has its own title and close button. */}
           {!isEmbedded() && (
             <Link to="/" className="text-primary-700 dark:text-primary-200">
-              Terminumfrage im Grünerator
+              Grudel im Grünerator
             </Link>
           )}
         </footer>
@@ -147,7 +147,7 @@ function PollBody({ token }: { token: string }) {
   if (isPending) {
     return (
       <div role="status" className="pt-8">
-        <span className="sr-only">Terminumfrage wird geladen …</span>
+        <span className="sr-only">Grudel wird geladen …</span>
         <Skeleton className="h-10 w-2/3" />
         <Skeleton className="mt-3 h-5 w-1/2" />
         <Skeleton className="mt-8 h-72 w-full rounded-widget" />
@@ -160,7 +160,7 @@ function PollBody({ token }: { token: string }) {
     return (
       <Notice
         title="Anmeldung nötig"
-        text="Auf diese Terminumfrage können nur Menschen mit einem Konto antworten."
+        text="Auf diesen Grudel können nur Menschen mit einem Konto antworten."
         action={
           <button
             type="button"
@@ -175,11 +175,7 @@ function PollBody({ token }: { token: string }) {
   }
   if (status === 404) {
     return (
-      <Notice
-        title="Nicht verfügbar"
-        text="Diese Terminumfrage gibt es nicht (mehr)."
-        action={null}
-      />
+      <Notice title="Nicht verfügbar" text="Diesen Grudel gibt es nicht (mehr)." action={null} />
     );
   }
   if (!poll) {

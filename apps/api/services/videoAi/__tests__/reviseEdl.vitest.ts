@@ -188,6 +188,104 @@ describe('reviseEdl', () => {
   });
 });
 
+const answerWith =
+  (ops: unknown[], attempts = 2) =>
+  async (call: Call) => {
+    const answer = { ops, zusammenfassung: 'Alles erledigt', antwort: 'Ich habe alles geändert.' };
+    let checked = call.validate(answer, 1, attempts);
+    for (let a = 2; !checked.ok && a <= attempts; a++) checked = call.validate(answer, a, attempts);
+    return checked.ok ? { ok: true, data: checked.value } : { ok: false, error: checked.error };
+  };
+
+const word = ctx.units.get('c1.s5')!.words[0];
+const servus = { kind: 'correct_caption', unitId: 'c1.s5', from: word.word, to: 'Servus' };
+
+describe('partial success', () => {
+  it('asks for a repair first, then keeps the valid ops and says what did not work', async () => {
+    const turns: boolean[] = [];
+    aiObject.mockImplementation(async (call: Call) => {
+      const spy: Call = {
+        ...call,
+        validate: (raw, a, n) => {
+          const result = call.validate(raw, a, n);
+          turns.push(result.ok);
+          return result;
+        },
+      };
+      return answerWith([
+        servus,
+        { kind: 'set_hook_title', text: 'Gibt es nicht' },
+        { kind: 'remove_segment' },
+        { kind: 'remove_segment', unitId: 'c1.s7' },
+      ])(spy);
+    });
+
+    const revision = await reviseEdl(input);
+
+    expect(turns).toEqual([false, true]);
+    expect(revision.changed).toBe(true);
+    expect(revision.edl.captionFixes).toHaveLength(1);
+    expect(revision.edl.segments.map((s) => s.unitId)).not.toContain('c1.s7');
+    expect(revision.summary).toBe('Untertitel korrigiert, Satz entfernt');
+    expect(revision.reply).not.toContain('alles geändert');
+    expect(revision.reply).toContain('Untertitel korrigiert, Satz entfernt');
+    expect(revision.reply).toContain('Hook-Titel');
+    expect(revision.reply).toContain('Im Schnitt gibt es keinen Hook-Titel.');
+    expect(revision.reply).not.toMatch(/c\d+\.s\d+/);
+  });
+
+  it('keeps ops that need each other whatever order they came in', async () => {
+    aiObject.mockImplementation(
+      answerWith([
+        {
+          kind: 'add_overlay',
+          overlay: {
+            kind: 'titel',
+            preset: 'statement',
+            text: 'Jetzt bauen',
+            atUnit: 'c1.s9',
+            durationSeconds: 2,
+          },
+        },
+        { kind: 'set_hook_title', text: 'Gibt es nicht' },
+        { kind: 'restore_unit', unitId: 'c1.s9' },
+      ])
+    );
+    const revision = await reviseEdl(input);
+    expect(revision.edl.segments.map((s) => s.unitId)).toContain('c1.s9');
+    expect(revision.edl.overlays).toHaveLength(2);
+  });
+
+  it('fails as before when nothing valid remains', async () => {
+    aiObject.mockImplementation(answerWith([{ kind: 'set_hook_title', text: 'X' }]));
+    await expect(reviseEdl(input)).rejects.toThrow('Im Schnitt gibt es keinen Hook-Titel.');
+  });
+});
+
+describe('caption corrections for the model', () => {
+  it('offers correct_caption instead of set_caption_text', async () => {
+    aiObject.mockImplementation(answerWith([]));
+    await reviseEdl(input);
+    const { schema, system } = aiObject.mock.calls[0][0] as {
+      schema: { properties: { ops: { items: { properties: { kind: { enum: string[] } } } } } };
+      system: string;
+    };
+    const kinds = schema.properties.ops.items.properties.kind.enum;
+    expect(kinds).toContain('correct_caption');
+    expect(kinds).not.toContain('set_caption_text');
+    expect(system).toContain('correct_caption');
+  });
+
+  it('shows the sentences as the captions read now', () => {
+    const edl = {
+      ...current.edl,
+      captionFixes: [{ unitId: 'c1.s5', start: word.start, text: 'Servus' }],
+    };
+    const prompt = buildRevisePrompt({ ...input, current: { ...current, edl } });
+    expect(prompt).toMatch(/c1\.s5 \[[^\]]*\] „Servus /);
+  });
+});
+
 describe('compileTimeline', () => {
   it('puts caption corrections on the word and streams clips from the proxy', () => {
     const word = ctx.units.get('c1.s5')!.words[0];
@@ -222,6 +320,7 @@ describe('compileTimeline', () => {
       new Map()
     );
     expect(timeline.words.filter((w) => w.segmentIndex === 1)[0].text).toBe('Servus');
+    expect(timeline.words.filter((w) => w.segmentIndex === 1)[0].unitId).toBe('c1.s5');
     expect(timeline.clips[0]).toMatchObject({ shareToken: 'tok-c1', width: 1080, height: 1920 });
     expect(timeline.person).toEqual({ name: 'Annika Wolfsteiner', role: 'Stadträtin' });
   });

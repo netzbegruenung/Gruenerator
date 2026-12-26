@@ -98,14 +98,14 @@ export function actionUrlToRoute(url: string): Href {
   if (path.startsWith('/meetings/kalender/'))
     return { pathname: '/(fullscreen)/web-viewer', params: { path: url, title: 'Kalender' } };
   if (path === '/meetings/termine')
-    return { pathname: '/(focused)/meetings', params: { tab: 'Terminumfragen' } };
+    return { pathname: '/(focused)/meetings', params: { tab: 'Grudels' } };
   if (path === '/meetings/termine/neu')
     return {
       pathname: '/(fullscreen)/web-viewer',
-      params: { path: url, title: 'Neue Terminumfrage' },
+      params: { path: url, title: 'Neuer Grudel' },
     };
   if (isPushedPage(url)) {
-    const title = path.startsWith('/meetings/') ? 'Meeting' : 'Terminumfrage';
+    const title = path.startsWith('/meetings/') ? 'Meeting' : 'Grudel';
     return { pathname: '/(focused)/web-page', params: { path: url, title } };
   }
   if (path.startsWith('/meetings/'))

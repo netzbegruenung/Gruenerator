@@ -64,7 +64,7 @@ const ASKED_NOTE = 'Die Oberfläche fragt die Person vorher selbst; frag nicht z
 
 const SOURCE: Record<CalendarSource, { entry: string; source: string }> = {
   recording: { entry: 'Aufnahme', source: 'Aufnahmen' },
-  poll: { entry: 'Terminumfrage', source: 'Terminumfragen' },
+  poll: { entry: 'Grudel', source: 'Grudels' },
   card: { entry: 'Aufgabe fällig', source: 'Aufgaben der Boards' },
   'google-calendar': { entry: 'Google Kalender', source: 'Google Kalender' },
   'microsoft-calendar': { entry: 'Outlook', source: 'Outlook' },
@@ -341,7 +341,7 @@ export function makeMeetingTools(
 
   return {
     kalender_lesen: tool({
-      description: `Liest den Kalender der Person für höchstens 42 Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine, festgelegte Termine aus Terminumfragen, fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
+      description: `Liest den Kalender der Person für höchstens 42 Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine, festgelegte Termine aus Grudels (Terminumfragen), fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
 
 Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die Person frei ist. ${DATA_NOTE}${external ? '' : ' Termine aus Google und Outlook sind nicht enthalten; schließe aus einer Lücke nicht, dass die Person frei ist. Abonnierte Kalender fehlen ebenso.'}`,
       inputSchema: z.object({

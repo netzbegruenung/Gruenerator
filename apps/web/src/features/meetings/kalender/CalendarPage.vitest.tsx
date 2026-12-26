@@ -171,7 +171,7 @@ describe('CalendarPage', () => {
       const { user } = await mount(`/meetings/kalender/mein?ansicht=${ansicht}&datum=2027-01-12`);
       await screen.findByText('Fraktion');
 
-      for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Termine', 'Google']) {
+      for (const name of ['Aufnahmen', 'Grudels', 'Aufgaben', 'Termine', 'Google']) {
         await user.click(screen.getByRole('checkbox', { name }));
       }
 

@@ -28,7 +28,7 @@ import {
 import { z } from 'zod';
 
 import { createLogger } from '../../utils/logger.js';
-import { validateUrlForFetch } from '../../utils/validation/urlSecurity.js';
+import { guardedFetch, validateUrlForFetch } from '../../utils/validation/urlSecurity.js';
 import { startWorkTimer, type PersonWait } from '../chat/personWait.js';
 
 import { type SystemMcpKey } from './connectorAdapters.js';
@@ -343,24 +343,13 @@ export class UserMCPClient {
   private buildTransport(
     kind: McpTransportKind
   ): StreamableHTTPClientTransport | SSEClientTransport {
-    const headers = this.authHeaders();
     const url = new URL(this.config.url);
-    // For SSE the auth header must ride both the POST (requestInit) and the GET
-    // event stream (eventSourceInit.fetch), since EventSource can't set headers
-    // itself.
-    if (kind === 'sse') {
-      return new SSEClientTransport(url, {
-        requestInit: { headers },
-        eventSourceInit: {
-          fetch: (input: string | URL | Request, init?: RequestInit) =>
-            fetch(input, {
-              ...init,
-              headers: { ...(init?.headers as Record<string, string>), ...headers },
-            }),
-        },
-      });
-    }
-    return new StreamableHTTPClientTransport(url, { requestInit: { headers } });
+    // The SDK puts `requestInit.headers` on the SSE event stream as well, and
+    // uses `fetch` for both of its directions.
+    const options = { requestInit: { headers: this.authHeaders() }, fetch: guardedFetch };
+    return kind === 'sse'
+      ? new SSEClientTransport(url, options)
+      : new StreamableHTTPClientTransport(url, options);
   }
 
   /**

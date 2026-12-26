@@ -59,8 +59,7 @@ const {
   SITE_CHATBOT_MODEL_LANES,
 } = await import('./botAnswer.js');
 const { signChatbotToken, verifyChatbotToken } = await import('./botToken.js');
-const { buildBotSystemPrompt, noAnswerMessage, OWNER_NOTES_HEADING } =
-  await import('./botPrompt.js');
+const { buildBotSystemPrompt, OWNER_NOTES_HEADING } = await import('./botPrompt.js');
 const { containsPromptLeakage } = await import('../../../routes/gruenomat/topicGuard.js');
 
 /** A response that records what was written, enough for the SSE writer and `res.json`. */
@@ -119,6 +118,14 @@ const BOT = {
   systemNotebookIds: [] as string[],
 };
 
+type Sse = InstanceType<typeof VisitorSSE>;
+
+/** The core finishes a turn: `completion` with its sources, as `handleNotebookStream` does. */
+const completes = (citations: unknown[]) => (options: { sse: Sse }) => {
+  options.sse.send('completion', { answer: 'Antwort.', citations } as never);
+  return Promise.resolve(null);
+};
+
 const ask = (body: unknown, token: string = signChatbotToken('bot-1')) => {
   const res = fakeRes();
   const req = {
@@ -141,7 +148,7 @@ beforeEach(() => {
   h.consume.mockReset().mockResolvedValue('ok');
   h.claim.mockReset().mockResolvedValue(true);
   h.unanswered.mockReset().mockResolvedValue(undefined);
-  h.stream.mockReset().mockResolvedValue({ answer: 'Ja.[1]', citations: [{ index: '1' }] });
+  h.stream.mockReset().mockImplementation(completes([{ index: '1' }]));
   h.consumeVote.mockReset().mockResolvedValue('ok');
   h.consumeTrial.mockReset().mockResolvedValue('ok');
   h.acquire.mockReset().mockResolvedValue('ok');
@@ -249,13 +256,16 @@ describe('answerChatbotQuestion', () => {
       untraced: true,
       emitEvidenceWarning: false,
       noReasoning: true,
+      // „Und was kostet das?" is searched with its topic, and one fixed answer is enough.
+      rewriteFollowUp: true,
+      minResultsForGeneration: 1,
     });
     expect(options.sse).toBeInstanceOf(VisitorSSE);
     expect(h.unanswered).not.toHaveBeenCalled();
   });
 
   it('counts a question without an answer from the sources', async () => {
-    h.stream.mockResolvedValue({ answer: noAnswerMessage('assistant'), citations: [] });
+    h.stream.mockImplementation(completes([]));
     const { done } = ask({ question: 'Mondlandung?' });
     await done;
     expect(h.unanswered).toHaveBeenCalledWith('bot-1');
@@ -293,11 +303,15 @@ describe('answerChatbotQuestion', () => {
     expect(h.claim).toHaveBeenCalledTimes(2);
   });
 
-  it('counts an answer without any source as unanswered', async () => {
-    h.stream.mockResolvedValue({ answer: 'Dazu finde ich leider nichts.', citations: [] });
-    const { done } = ask({ question: 'Kreisverband?' });
-    await done;
-    expect(h.unanswered).toHaveBeenCalledWith('bot-1');
+  it('does not count an outage or a visitor who left as a gap in the notebooks', async () => {
+    h.stream.mockImplementation((options: { sse: Sse }) => {
+      options.sse.send('error', { error: 'weg' } as never);
+      return Promise.resolve(null);
+    });
+    await ask({ question: 'Radwege?' }).done;
+    h.stream.mockResolvedValue(null);
+    await ask({ question: 'Radwege?' }).done;
+    expect(h.unanswered).not.toHaveBeenCalled();
   });
 });
 
@@ -605,6 +619,13 @@ describe('buildBotSystemPrompt', () => {
       expect(prompt).not.toContain('Website');
       expect(prompt).not.toContain('null');
     }
+  });
+
+  it('names today, in German time, so past and coming dates can be told apart', () => {
+    const lateEvening = new Date('2026-12-26T23:30:00Z');
+    expect(buildBotSystemPrompt({ ...persona, voice: 'assistant' }, lateEvening)).toContain(
+      'Heute ist Sonntag, 27. Dezember 2026.'
+    );
   });
 
   it('fences the owner notes, and an answer quoting them counts as a leak', () => {

@@ -24,8 +24,17 @@ function clip(clipId: string, words: number): StoredClipAnalysis {
 
 describe('withAutoRoles', () => {
   it('turns quiet clips into b-roll while another clip speaks', () => {
-    const result = withAutoRoles({ clips: [clip('c1', 40), clip('c2', 2)], assets: [] });
+    const result = withAutoRoles({ clips: [clip('c1', 40), clip('c2', 0)], assets: [] });
     expect(result.clips.map((c) => c.role)).toEqual(['footage', 'broll']);
+  });
+
+  it('keeps a clip with a few words as footage, so its sentences are never lost silently', () => {
+    const analysis = { clips: [clip('c1', 40), clip('c2', 8), clip('c3', 0)], assets: [] };
+    expect(withAutoRoles(analysis).clips.map((c) => c.role)).toEqual([
+      'footage',
+      'footage',
+      'broll',
+    ]);
   });
 
   it('leaves a lone quiet clip alone', () => {
@@ -40,5 +49,11 @@ describe('completeBrief', () => {
       { id: 'c1', mediaId: 'm', role: 'footage', title: 'IMG_0042.MOV' },
     ]);
     expect(brief).toEqual({ title: 'IMG_0042', format: '9:16', style: 'talking-head-dynamisch' });
+  });
+
+  it('keeps the names the transcription should spell right', () => {
+    const inputs = [{ id: 'c1', mediaId: 'm', role: 'footage' as const, title: 'a.mov' }];
+    expect(completeBrief(inputs, 'statement', ['Wolfsteiner']).keyterms).toEqual(['Wolfsteiner']);
+    expect(completeBrief(inputs, 'statement', []).keyterms).toBeUndefined();
   });
 });

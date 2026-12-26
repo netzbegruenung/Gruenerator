@@ -6,6 +6,7 @@
  */
 import { type VideoAiTimeline } from '@gruenerator/contracts';
 
+import { captionWordText } from './captionMatch.js';
 import { deriveCrop, faceBoxFor } from './faces/cropTrack.js';
 import { planContext } from './projectContext.js';
 import { type ProjectRow } from './projectRepository.js';
@@ -57,8 +58,6 @@ export function compileTimeline(
     };
   });
   const fixes = edl.captionFixes ?? [];
-  const fixed = (unitId: string, start: number, text: string) =>
-    fixes.find((f) => f.unitId === unitId && Math.abs(f.start - start) < 0.01)?.text ?? text;
   const inputById = new Map(row.inputs.map((i) => [i.id, i]));
 
   return {
@@ -68,12 +67,22 @@ export function compileTimeline(
     edl,
     duration: timeline.duration,
     pieces,
-    words: timeline.words.map((w) => ({
-      text: fixed(edl.segments[w.segmentIndex].unitId, w.start, w.word),
-      outStart: w.outStart,
-      outEnd: w.outEnd,
-      segmentIndex: w.segmentIndex,
-    })),
+    // A word corrected away is not shown anywhere, so it is not in the list.
+    words: timeline.words.flatMap((w) => {
+      const unitId = edl.segments[w.segmentIndex].unitId;
+      const text = captionWordText(fixes, unitId, w.start, w.word);
+      return text
+        ? [
+            {
+              text,
+              outStart: w.outStart,
+              outEnd: w.outEnd,
+              segmentIndex: w.segmentIndex,
+              unitId,
+            },
+          ]
+        : [];
+    }),
     clips: analysis.clips.map((c) => ({
       id: c.clipId,
       role: c.role,

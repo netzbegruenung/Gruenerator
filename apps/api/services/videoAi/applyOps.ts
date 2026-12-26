@@ -11,12 +11,14 @@
  * for the first cut, so a round can never produce what the first cut may not.
  */
 import {
+  VIDEO_AI_CAPTION_LOOKS,
   videoAiOverlaySchema,
   type VideoAiEdl,
   type VideoAiOp,
   type VideoAiSegment,
 } from '@gruenerator/contracts';
 
+import { correctCaption } from './captionMatch.js';
 import { pulledHook, spokenBefore, type TranscriptUnit } from './transcriptUnits.js';
 
 export type OpsResult =
@@ -28,6 +30,57 @@ export interface OpsContext {
   omitted: Readonly<Record<string, string>>;
   /** Reason the round gives for a sentence it takes out. */
   removedReason: string;
+}
+
+/** `videoAiEdlSchema.captionFixes`. */
+const MAX_CAPTION_FIXES = 200;
+/** `applyVideoAiOpsBodySchema.summary`. */
+const MAX_SUMMARY_CHARS = 80;
+
+/** What an op did, as a version label says it. */
+function opLabel(op: VideoAiOp): string {
+  switch (op.kind) {
+    case 'remove_segment':
+      return 'Satz entfernt';
+    case 'restore_unit':
+      return 'Satz zurückgeholt';
+    case 'set_hook':
+      return op.unitId === null ? 'Hook entfernt' : 'Hook geändert';
+    case 'swap_take':
+      return 'Anderen Anlauf genommen';
+    case 'set_framing':
+      return 'Ausschnitt geändert';
+    case 'set_zoom':
+      return 'Zoom geändert';
+    case 'add_overlay':
+      return 'Einblendung ergänzt';
+    case 'update_overlay':
+      return 'Einblendung geändert';
+    case 'remove_overlay':
+      return 'Einblendung entfernt';
+    case 'set_captions':
+      if (!op.enabled) return 'Untertitel aus';
+      return op.template
+        ? `Untertitel-Vorlage: ${VIDEO_AI_CAPTION_LOOKS[op.template].label}`
+        : 'Untertitel an';
+    case 'set_music':
+      return op.music ? 'Musik geändert' : 'Musik entfernt';
+    case 'set_caption_text':
+    case 'correct_caption':
+      return 'Untertitel korrigiert';
+    case 'set_hook_title':
+      return 'Hook-Titel geändert';
+  }
+}
+
+/** Every change of a round once, as far as the label has room. */
+export function summarizeOps(ops: readonly VideoAiOp[]): string {
+  let summary = '';
+  for (const label of new Set(ops.map(opLabel))) {
+    const next = summary ? `${summary}, ${label}` : label;
+    if (next.length <= MAX_SUMMARY_CHARS) summary = next;
+  }
+  return summary;
 }
 
 const bySpokenOrder = (a: VideoAiSegment, b: VideoAiSegment): number =>
@@ -191,7 +244,18 @@ export function applyOps(edl: VideoAiEdl, ops: readonly VideoAiOp[], ctx: OpsCon
         (f) => !(f.unitId === op.unitId && Math.abs(f.start - op.start) < 0.01)
       );
       captionFixes.push({ unitId: op.unitId, start: op.start, text: op.text });
+    } else if (op.kind === 'correct_caption') {
+      const unit = ctx.units.get(op.unitId);
+      if (!unit || find(op.unitId) < 0) {
+        return { ok: false, error: `${op.unitId} ist nicht im Schnitt.` };
+      }
+      const corrected = correctCaption(unit, captionFixes, op.from, op.to);
+      if (!corrected.ok) return corrected;
+      captionFixes = corrected.fixes;
     }
+  }
+  if (captionFixes.length > MAX_CAPTION_FIXES) {
+    return { ok: false, error: 'Mehr Untertitel-Korrekturen gehen in diesem Schnitt nicht.' };
   }
 
   return {

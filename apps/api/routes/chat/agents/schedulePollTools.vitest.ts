@@ -106,7 +106,7 @@ describe('pickOption', () => {
 
   it('asks for the time instead of guessing', () => {
     expect(() => pick({ tag: '2027-01-10' })).toThrow(/mehrere Termine/);
-    expect(() => pick({ tag: '2027-01-11' })).toThrow(/gibt es in der Umfrage nicht/);
+    expect(() => pick({ tag: '2027-01-11' })).toThrow(/gibt es im Grudel nicht/);
   });
 });
 
@@ -120,7 +120,7 @@ describe('finding the poll', () => {
     expect(service.openPoll).toHaveBeenLastCalledWith(TOKEN, expect.anything());
 
     const { error } = await call('terminumfragen_lesen', { umfrage: 'vor' });
-    expect(error).toContain('Mehrere Umfragen');
+    expect(error).toContain('Mehrere Grudels');
     expect(error).toContain(`/termine/${'b'.repeat(32)}`);
   });
 

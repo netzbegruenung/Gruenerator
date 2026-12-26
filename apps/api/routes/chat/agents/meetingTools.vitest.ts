@@ -171,13 +171,10 @@ describe('kalender_lesen', () => {
     expect(result.tage).toEqual([
       {
         tag: '2027-01-12',
-        eintraege: [
-          'ganztägig „Plakate“ (Aufgabe fällig)',
-          '18:00–20:00 „Vorstand“ (Terminumfrage)',
-        ],
+        eintraege: ['ganztägig „Plakate“ (Aufgabe fällig)', '18:00–20:00 „Vorstand“ (Grudel)'],
       },
-      { tag: '2027-01-16', eintraege: ['ganztägig „Klausur“ (Terminumfrage)'] },
-      { tag: '2027-01-17', eintraege: ['ganztägig „Klausur“ (Terminumfrage)'] },
+      { tag: '2027-01-16', eintraege: ['ganztägig „Klausur“ (Grudel)'] },
+      { tag: '2027-01-17', eintraege: ['ganztägig „Klausur“ (Grudel)'] },
     ]);
     expect(result).not.toHaveProperty('nicht_lesbar');
   });

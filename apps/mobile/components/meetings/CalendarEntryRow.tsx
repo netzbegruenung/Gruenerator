@@ -17,8 +17,8 @@ const SOURCES: Record<CalendarSource, SourceText> = {
     unavailable: 'Aufnahmen sind gerade nicht lesbar. Sie fehlen hier.',
   },
   poll: {
-    name: 'Terminumfrage',
-    unavailable: 'Terminumfragen sind gerade nicht lesbar. Sie fehlen hier.',
+    name: 'Grudel',
+    unavailable: 'Grudels sind gerade nicht lesbar. Sie fehlen hier.',
   },
   card: {
     name: 'Aufgabe',

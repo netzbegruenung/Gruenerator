@@ -502,6 +502,10 @@ export class NextcloudShareManager {
          AND gm.user_id = $1
          AND gcs.shared_by_user_id IS NOT NULL
          AND gcs.shared_by_user_id <> $1
+         AND EXISTS (
+           SELECT 1 FROM group_memberships sharer
+            WHERE sharer.group_id = gcs.group_id AND sharer.user_id = gcs.shared_by_user_id
+         )
        ORDER BY gcs.shared_at DESC`,
       [userId],
       { table: 'group_content_shares' }
@@ -562,6 +566,7 @@ export class NextcloudShareManager {
       `SELECT gcs.group_id, g.name AS group_name, gcs.shared_at
        FROM group_content_shares gcs
        JOIN groups g ON g.id = gcs.group_id AND g.deleted_at IS NULL
+       JOIN group_memberships gm ON gm.group_id = gcs.group_id AND gm.user_id = gcs.shared_by_user_id
        WHERE gcs.content_type = 'nextcloud_share_link'
          AND gcs.content_id = $1
          AND gcs.shared_by_user_id = $2

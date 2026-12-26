@@ -70,6 +70,8 @@ export interface RenderGraphInput {
   fontsDir?: string | null;
   output: { width: number; height: number; fps: 30 };
   outputPath: string;
+  /** Write the first frame as a JPEG to `outputPath` instead of the video. */
+  still?: boolean;
 }
 
 type Piece = Pick<
@@ -374,13 +376,21 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
     current = `vb${j}`;
   });
 
+  // `enable` is judged by the frame ffmpeg has read ahead, so on the last frame it
+  // can lie past the end of the video: an overlay that runs to the end gets no upper bound.
+  const end = Math.max(...pieces.map((p) => p.outStart + p.sourceEnd - p.sourceStart));
+
   overlays.forEach((o, k) => {
     const index = pieces.length + k;
     args.push('-loop', '1', '-framerate', String(output.fps), '-i', o.path);
     chains.push(`[${index}:v]format=rgba[o${k}]`);
+    const enable =
+      o.to >= end - 1 / output.fps
+        ? `gte(t,${num(o.from)})`
+        : `between(t,${num(o.from)},${num(o.to)})`;
     chains.push(
       `[${current}][o${k}]overlay=${num(o.x)}:${num(o.y)}:` +
-        `enable=${esc(`between(t,${num(o.from)},${num(o.to)})`)}:shortest=1[vo${k}]`
+        `enable=${esc(enable)}:shortest=1[vo${k}]`
     );
     current = `vo${k}`;
   });
@@ -414,12 +424,14 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
     extraArgs.push('-ss', num(piece.sourceStart), '-t', num(a.length), '-i', a.path);
   }
 
+  // A still has no sound, but ffmpeg wants every filter output consumed.
+  if (input.still) chains.push(`[${audioOut}]anullsink`);
+  args.push(...extraArgs, '-filter_complex', chains.join(';'), '-map', '[vout]');
+  if (input.still) {
+    args.push('-frames:v', '1', '-q:v', '2', '-y', outputPath);
+    return args;
+  }
   args.push(
-    ...extraArgs,
-    '-filter_complex',
-    chains.join(';'),
-    '-map',
-    '[vout]',
     '-map',
     `[${audioOut}]`,
     '-c:v',

@@ -30,7 +30,7 @@ vi.mock('dns', () => ({
   },
 }));
 
-const { validateUrlForFetch, validateUrlSync, isPrivateAddress, safeFetch } =
+const { validateUrlForFetch, validateUrlSync, isPrivateAddress, safeFetch, guardedFetch } =
   await import('./urlSecurity.js');
 
 beforeEach(() => {
@@ -223,6 +223,80 @@ describe('safeFetch — response type', () => {
       expect(response.url).toBe(url);
       await expect(response.json()).resolves.toEqual({ error: 'invalid_redirect_uri' });
     } finally {
+      server.close();
+    }
+  });
+});
+
+describe('guardedFetch', () => {
+  async function listen(handler: Parameters<typeof createServer>[1]) {
+    const server = createServer(handler);
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const { port } = server.address() as AddressInfo;
+    return { server, port };
+  }
+
+  it('refuses a name that resolves to a private address at connect time', async () => {
+    let hits = 0;
+    const { server, port } = await listen((_req, res) => {
+      hits++;
+      res.end('internal');
+    });
+    lookupRecords.mockReturnValue([{ address: '127.0.0.1', family: 4 }]);
+    try {
+      await expect(guardedFetch(`http://rebind.example:${port}/`)).rejects.toMatchObject({
+        cause: { message: expect.stringContaining('private address 127.0.0.1') },
+      });
+      expect(lookupRecords).toHaveBeenCalledTimes(1);
+      expect(hits).toBe(0);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('refuses a private IP literal, which never reaches the resolver', async () => {
+    await expect(guardedFetch('http://169.254.169.254/')).rejects.toThrow('URL validation failed');
+  });
+
+  it('hands a redirect back instead of following it', async () => {
+    const paths: string[] = [];
+    const { server, port } = await listen((req, res) => {
+      paths.push(req.url ?? '');
+      res.writeHead(302, { location: '/next' }).end();
+    });
+    try {
+      const url = `http://127.0.0.1:${port}/start`;
+      const response = await guardedFetch(url, {}, { allowPrivateIPs: true });
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('/next');
+      expect(paths).toEqual(['/start']);
+    } finally {
+      server.close();
+    }
+  });
+
+  it('streams the body and honours the abort signal, sending the headers given', async () => {
+    let auth: string | undefined;
+    const { server, port } = await listen((req, res) => {
+      auth = req.headers.authorization;
+      res.writeHead(200, { 'content-type': 'text/event-stream' });
+      res.write('data: one\n\n');
+    });
+    const controller = new AbortController();
+    try {
+      const response = await guardedFetch(
+        `http://127.0.0.1:${port}/`,
+        { headers: new Headers({ Authorization: 'Bearer t' }), signal: controller.signal },
+        { allowPrivateIPs: true }
+      );
+      const reader = response.body!.getReader();
+      const first = await reader.read();
+      expect(new TextDecoder().decode(first.value)).toBe('data: one\n\n');
+      expect(auth).toBe('Bearer t');
+      controller.abort();
+      await expect(reader.read()).rejects.toMatchObject({ name: 'AbortError' });
+    } finally {
+      server.closeAllConnections();
       server.close();
     }
   });

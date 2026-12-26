@@ -21,11 +21,12 @@ export const README_FOLDER = 'readme';
 // have no app workflows to audit.
 export const SCOPE_FOLDERS = [
   'basics',
-  'guides/chat',
+  'quick-start',
   'guides/texte-dokumente',
   'guides/bilder-videos',
   'guides/notebooks',
   'guides/projekte',
+  'guides/meetings-termine',
   'guides/einrichten',
   'guides/verbinden',
   'guides/marktplatz',
@@ -46,12 +47,13 @@ export const AREA_HINTS: Record<string, string> = {
   // The self-description articles also make provider and energy claims.
   basics:
     'apps/api/services/ai, apps/api/services/usage/energyFootprint.ts, apps/api/services/transcription, apps/api/services/voice, packages/core/src/models',
-  'guides/chat': `${WEB_NAVIGATION}, packages/chat, apps/web/src/features/chat, apps/web/src/features/models, apps/api/routes/chat, apps/api/agents/langgraph/ChatGraph, apps/api/services/ai, packages/contracts/src/schemas, apps/web/src/features/explainables, apps/web/src/features/settings`,
+  'quick-start': `${WEB_NAVIGATION}, packages/chat, apps/web/src/features/chat, apps/web/src/features/models, apps/api/routes/chat, apps/api/agents/langgraph/ChatGraph, apps/api/services/ai, packages/contracts/src/schemas, apps/web/src/features/explainables, apps/web/src/features/settings`,
   'guides/texte-dokumente': `${WEB_NAVIGATION}, apps/web/src/features/docs, apps/web/src/features/boards, apps/web/src/features/sheets, apps/web/src/features/presentations, apps/web/src/features/sites, packages/sheets, packages/presentations, packages/docs, packages/chat/src/editor-surface, packages/contracts/src/schemas, packages/chat, apps/web/src/features/chat`,
   'guides/bilder-videos':
     'apps/web/src/features/image-studio, apps/web/src/features/studio, apps/web/src/features/parteitage, packages/canvas-editor, apps/web/src/features/videoeditor, apps/web/src/features/subtitler, packages/chat/src/components/message-parts',
   'guides/notebooks': `${WEB_NAVIGATION}, apps/web/src/features/notebook, apps/web/src/features/podcasts, packages/chat/src/editor-surface`,
   'guides/projekte': `${WEB_NAVIGATION}, apps/web/src/features/groups, apps/web/src/features/boards, apps/web/src/features/agents, packages/chat/src/editor-surface`,
+  'guides/meetings-termine': `${WEB_NAVIGATION}, apps/web/src/features/meetings, packages/contracts/src/schemas/meetings.ts, packages/contracts/src/schemas/schedulePolls.ts, apps/api/routes/chat/agents/schedulePollTools.ts`,
   'guides/einrichten': `${WEB_NAVIGATION}, apps/web/src/features/trash, apps/web/src/features/agents, apps/web/src/features/agentura, apps/web/src/features/marketplace, packages/chat, ${SETTINGS}, apps/web/src/features/groups, apps/web/src/features/recurring-tasks`,
   'guides/weitere-tools': `${WEB_NAVIGATION}, apps/web/src/features/vertonen, apps/web/src/features/uebersetzer`,
   'guides/marktplatz': `${WEB_NAVIGATION}, apps/web/src/features/marketplace, apps/web/src/features/agentura`,

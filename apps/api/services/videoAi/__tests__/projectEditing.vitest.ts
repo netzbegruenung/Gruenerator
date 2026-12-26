@@ -125,3 +125,15 @@ describe('applyDirectOps', () => {
     expect(appendVersion).not.toHaveBeenCalled();
   });
 });
+
+describe('applyDirectOps version label', () => {
+  it('names the direct change', async () => {
+    appendVersion.mockClear();
+    appendVersion.mockResolvedValueOnce(ROW);
+    await applyDirectOps(ROW.id, 'user-1', {
+      baseVersion: 1,
+      ops: [{ kind: 'set_captions', enabled: false }],
+    });
+    expect(appendVersion.mock.calls[0]?.[3]).toMatchObject({ summary: 'Untertitel aus' });
+  });
+});

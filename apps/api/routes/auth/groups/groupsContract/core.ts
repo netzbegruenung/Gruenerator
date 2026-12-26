@@ -24,6 +24,7 @@ import {
   setGroupArchived,
   updateGroupInfo,
 } from '../../../../services/groups/groupMutations.js';
+import { removeMemberWolkeShares } from '../../../../services/groups/groupShareWriter.js';
 import { trashGroup } from '../../../../services/groups/groupTrash.js';
 import { markGroupSeen, setGroupViewPrefs } from '../../../../services/groups/projectMemberView.js';
 import { teamChatShareExistsSql } from '../../../../services/groups/projectThreadScope.js';
@@ -761,6 +762,7 @@ export const coreRoutes = {
       void closeGroupCollabRooms(groupId, userId);
       // Projekt-Gedächtnis: entries are bound to the membership.
       await forgetProjectMemories(userId, groupId);
+      await removeMemberWolkeShares(groupId, userId);
 
       const leaverName = (args.req.user as UserProfile | undefined)?.display_name || 'Jemand';
       void notifyGroupMembers({

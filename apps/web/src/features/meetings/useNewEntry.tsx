@@ -34,7 +34,7 @@ export function useNewEntry(): {
     actions: [
       { label: 'Aufnehmen', run: () => setRecordOpen(true), opensDialog: true },
       { label: 'Hochladen', run: () => upload(null), opensDialog: true },
-      { label: 'Terminumfrage', run: () => void navigate(NEW_POLL_PATH) },
+      { label: 'Grudel', run: () => void navigate(NEW_POLL_PATH) },
       { label: 'Reisekosten', run: () => void navigate('/reisekosten/neu') },
     ],
     dialogs: (

@@ -1,29 +1,23 @@
 /**
- * "Fertiges Video" on the KI-Schnitt page: caption look, the two ways on
- * (server render or hand-off to the editor) and, once a render of the shown
+ * "Fertiges Video" on the KI-Schnitt page: the two ways on (server render as
+ * the main one, hand-off to the editor beside its consequence) and, once a render of the shown
  * version exists, its card with preview, download, post texts and cover.
  */
 import {
-  type VideoAiCaptionTemplate,
   type VideoAiPostTexts,
   type VideoAiProjectDto,
   type VideoAiRenderDto,
-  VIDEO_AI_CAPTION_LOOKS,
-  videoAiCaptionTemplateSchema,
 } from '@gruenerator/contracts';
+import { buildSharedMediaSrcSet } from '@gruenerator/shared/media-library';
 import { Button, announce, useAnnouncement } from '@gruenerator/ui';
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Download, Loader2 } from 'lucide-react';
-import { useId, useState } from 'react';
+import { useId } from 'react';
 import { toast } from 'sonner';
 
-import {
-  applyOps,
-  createRender,
-  getTimeline,
-  isRenderRunning,
-  projectQueryKey,
-} from './videoAiApi';
+import { formatTime, isPortrait } from './format';
+import { useProjectStore } from './useProjectStore';
+import { createRender, isRenderRunning, timelineQuery } from './videoAiApi';
 
 import { SharedMediaImage } from '@/components/common/SharedMediaImage';
 import { resolveApiAssetUrl } from '@/utils/platform';
@@ -33,7 +27,13 @@ const baseURL = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/a
 const shareUrl = (token: string, kind: 'stream' | 'download') =>
   resolveApiAssetUrl(`${baseURL}/share/${token}/${kind}`);
 
-const CAPTION_TEMPLATES = videoAiCaptionTemplateSchema.options;
+/** The cover, or the video's own first frame while there is none. */
+const posterUrl = (token: string) =>
+  buildSharedMediaSrcSet(token, {
+    baseUrl: baseURL,
+    resolveUrl: resolveApiAssetUrl,
+    fallbackWidth: 800,
+  }).src;
 
 const PLATFORM_LABEL = {
   instagram: 'Instagram',
@@ -43,85 +43,6 @@ const PLATFORM_LABEL = {
   bluesky: 'Bluesky',
   mastodon: 'Mastodon',
 } as const satisfies Record<keyof VideoAiPostTexts, string>;
-
-const formatTime = (s: number) =>
-  `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
-
-function CaptionPicker({ project }: { project: VideoAiProjectDto }) {
-  const id = useId();
-  const queryClient = useQueryClient();
-  const set = useMutation({
-    mutationFn: (template: VideoAiCaptionTemplate) =>
-      applyOps(project.id, {
-        baseVersion: project.version ?? 1,
-        ops: [{ kind: 'set_captions', enabled: true, template }],
-      }),
-    onSuccess: (next) => queryClient.setQueryData(projectQueryKey(project.slugSuffix), next),
-    onError: (error: Error) => toast.error(error.message),
-  });
-  const captions = project.edl?.captions;
-  const current = set.isPending ? set.variables : (captions?.template ?? null);
-  return (
-    <fieldset className="space-y-xs" aria-busy={set.isPending}>
-      <legend className="text-sm font-medium text-foreground-heading">Untertitel-Vorlage</legend>
-      <div className="grid grid-cols-4 gap-xs">
-        {CAPTION_TEMPLATES.map((template) => {
-          const look = VIDEO_AI_CAPTION_LOOKS[template];
-          return (
-            <label
-              key={template}
-              className="flex cursor-pointer flex-col items-center gap-1 rounded-lg border border-grey-200 p-xs text-xs has-[:checked]:border-primary-600 has-[:checked]:ring-2 has-[:checked]:ring-primary-600 has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 dark:border-grey-700"
-            >
-              <input
-                type="radio"
-                name={`${id}-captions`}
-                className="sr-only"
-                checked={captions?.enabled !== false && template === current}
-                onChange={() => {
-                  if (!set.isPending) set.mutate(template);
-                }}
-              />
-              <span
-                aria-hidden
-                className="flex h-10 w-full items-center justify-center rounded bg-grey-700 text-[11px] font-bold leading-none text-white"
-              >
-                <span
-                  className="rounded-sm px-1 py-0.5"
-                  style={{
-                    background: look.bar ?? 'transparent',
-                    textShadow: look.shadow ? '0 1px 2px rgba(0,0,0,.7)' : 'none',
-                  }}
-                >
-                  Das{' '}
-                  <span
-                    className="rounded-sm px-0.5"
-                    style={{
-                      color: look.highlight,
-                      background: look.highlightBackground ?? 'transparent',
-                    }}
-                  >
-                    Wort
-                  </span>
-                </span>
-              </span>
-              <span>{look.label}</span>
-            </label>
-          );
-        })}
-      </div>
-    </fieldset>
-  );
-}
-
-/** A version's timeline never changes, so it is fetched once. */
-function useTimeline(projectId: string, version: number) {
-  return useQuery({
-    queryKey: ['video-ai-timeline', projectId, version],
-    queryFn: () => getTimeline(projectId, version),
-    retry: false,
-    staleTime: Infinity,
-  });
-}
 
 function PostTexts({ texts }: { texts: VideoAiPostTexts }) {
   const platforms = (Object.keys(PLATFORM_LABEL) as (keyof typeof PLATFORM_LABEL)[]).filter(
@@ -164,8 +85,8 @@ function RenderCard({
   title: string;
 }) {
   const version = render.version;
-  const timeline = useTimeline(project.id, version);
-  const portrait = project.brief.format === '9:16' || project.brief.format === '4:5';
+  const timeline = useQuery(timelineQuery(project.id, version));
+  const portrait = isPortrait(project);
   const video = render.videoShareToken;
   const cover = render.coverShareToken;
   return (
@@ -178,6 +99,7 @@ function RenderCard({
             controls
             playsInline
             preload="metadata"
+            poster={posterUrl(cover ?? video)}
             aria-label="Vorschau des fertigen Videos"
             className={`w-full rounded-lg bg-black ${portrait ? 'aspect-[9/16]' : 'aspect-video'}`}
           >
@@ -220,13 +142,16 @@ export function FinishedVideoBlock({
   project,
   onEditor,
   editorPending,
+  unsavedCaptions,
 }: {
   project: VideoAiProjectDto;
   onEditor: () => void;
   editorPending: boolean;
+  /** Caption edits that neither way on would take along. */
+  unsavedCaptions: boolean;
 }) {
   const id = useId();
-  const queryClient = useQueryClient();
+  const { refetch } = useProjectStore(project);
   const version = project.version ?? 1;
   const renders = project.renders ?? [];
   const render = renders.find((r) => r.version === version) ?? null;
@@ -239,8 +164,7 @@ export function FinishedVideoBlock({
       : (renders.find((r) => r.version !== version && r.status === 'ready') ?? null);
   const start = useMutation({
     mutationFn: () => createRender(project.id, version),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: projectQueryKey(project.slugSuffix) }),
+    onSuccess: refetch,
     onError: (error: Error) => toast.error(error.message),
   });
   const status = running
@@ -259,25 +183,37 @@ export function FinishedVideoBlock({
       </h2>
       {!project.handedOff && (
         <>
-          <CaptionPicker project={project} />
-          <div className="flex flex-wrap gap-xs">
+          {unsavedCaptions && (
+            <p className="text-sm">
+              Deine geänderten Untertitel sind noch nicht gespeichert und kämen hier nicht mit.
+            </p>
+          )}
+          <Button
+            size="lg"
+            className="w-full"
+            onClick={() => start.mutate()}
+            disabled={start.isPending || running}
+          >
+            {(start.isPending || running) && <Loader2 className="animate-spin" aria-hidden />}
+            Fertiges Video erstellen
+          </Button>
+          <div className="flex flex-col gap-xs sm:flex-row sm:items-center sm:gap-sm">
             <Button
-              className="flex-1"
-              onClick={() => start.mutate()}
-              disabled={start.isPending || running}
+              variant="outline"
+              onClick={onEditor}
+              disabled={editorPending}
+              aria-describedby={`${id}-editor`}
             >
-              {(start.isPending || running) && (
-                <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />
-              )}
-              Fertiges Video erstellen
-            </Button>
-            <Button className="flex-1" onClick={onEditor} disabled={editorPending}>
               Im Editor weiterbearbeiten
             </Button>
+            <p id={`${id}-editor`} className="text-xs text-muted-foreground">
+              Danach endet die Korrektur mit der KI; im Editor geht alles von Hand weiter. Der
+              Editor läuft am besten am Computer.
+            </p>
           </div>
         </>
       )}
-      <p>{status}</p>
+      {status && <p>{status}</p>}
       {render?.status === 'failed' && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
           {render.error ?? 'Das fertige Video hat nicht geklappt.'}
