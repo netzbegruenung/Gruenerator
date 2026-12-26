@@ -308,6 +308,20 @@ describe('the calendar of a project', () => {
   });
 });
 
+/** A request that is answered when the test says so. */
+function held(groupId: string, body: CalendarView) {
+  const gate = { release: () => {}, calls: 0 };
+  const released = new Promise<void>((resolve) => {
+    gate.release = resolve;
+  });
+  const handler = calendarGet(projectApi(groupId), async () => {
+    gate.calls += 1;
+    await released;
+    return HttpResponse.json(body);
+  });
+  return Object.assign(gate, { handler });
+}
+
 const CLIMATE_DAY = entry({
   source: 'card',
   title: 'Aktionstag',
@@ -381,6 +395,26 @@ describe('the loading of several calendars', () => {
     await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
 
     expect(await screen.findByTitle('Klausur')).toBeVisible();
+  });
+
+  it('reads a few projects at a time, and the own calendar besides', async () => {
+    const names = ['A', 'B', 'C', 'D', 'E'];
+    const slow = names.map((name) => held(`id-${name}`, projectView()));
+    const calls = () => slow.reduce((sum, { calls }) => sum + calls, 0);
+    useCalendarStore.setState({ projects: names.map((name) => `id-${name}`) });
+    server.use(
+      own(ownView()),
+      projectsAre(...names.map((name) => project(name))),
+      ...slow.map(({ handler }) => handler)
+    );
+    await mount();
+
+    expect(await screen.findByRole('link', { name: /Vorstand/ })).toBeVisible();
+    await settle();
+    expect(calls()).toBe(3);
+
+    for (const { release } of slow) release();
+    await waitFor(() => expect(calls()).toBe(5));
   });
 
   it('keeps a project in place when a calendar above it is unticked', async () => {

@@ -22,6 +22,7 @@ import { type CalendarGroup, CalendarGroups, type SidebarCalendar } from './Cale
 import { useCalendarStore } from './calendarStore';
 import { CalendarSurface } from './CalendarSurface';
 import { type Feed, type PageCalendar } from './feedSources';
+import { limited } from './limited';
 import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
 import { projectColor, useCalendarProjects } from './projects';
 import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
@@ -151,6 +152,8 @@ function CalendarPage({ slug }: { slug: string | null }) {
   /** What stays the same when the project is renamed. */
   const projectKey = slug && (extractSlugSuffix(slug) ?? slug);
   const project = projects.all.find((g) => g.id === slug || g.slug_suffix === projectKey);
+  // The ticked projects wait for each other, never the own calendar for them.
+  const [loadTicked] = useState(() => limited(3, loadProjectCalendar));
   const title = slug ? (project?.name ?? 'Projektkalender') : 'Mein Kalender';
 
   const main: Feed = slug
@@ -168,7 +171,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
     id,
     feed: {
       key: ['calendar-project', id],
-      load: (from, to) => loadProjectCalendar(id, from, to),
+      load: (from, to) => loadTicked(id, from, to),
       project: name,
     },
     kind: null,
