@@ -11,6 +11,8 @@ import { DEV_AUTH_BYPASS } from '../../services/devAuth';
 import { sourceText } from './CalendarEntryRow';
 import { useReload } from './OverviewList';
 
+export const PROJECT_NOT_FOUND = 'Projekt nicht gefunden.';
+
 /** The longest range the server answers. */
 const DAYS = 42;
 
@@ -42,6 +44,8 @@ export function useCalendar(groupId: string | null) {
         groupId === null
           ? await calendar.get({ query })
           : await calendar.project({ params: { groupId }, query });
+      // Unknown and foreign projects answer alike; asking again changes nothing.
+      if (res.status === 404 && groupId !== null) return null;
       if (res.status !== 200) throw new Error('Der Kalender konnte nicht geladen werden');
       return res.body;
     },
@@ -62,6 +66,7 @@ export function useCalendar(groupId: string | null) {
     entries: upcomingEntries(data?.entries ?? [], now),
     from,
     notices: [
+      ...(data === null ? [PROJECT_NOT_FOUND] : []),
       ...(isError ? ['Der Kalender konnte nicht geladen werden.'] : []),
       ...new Set((data?.unavailable ?? []).map((source) => sourceText(source).unavailable)),
     ],

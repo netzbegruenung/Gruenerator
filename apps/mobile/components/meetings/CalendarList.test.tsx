@@ -193,6 +193,14 @@ describe('CalendarList', () => {
     expect(get).not.toHaveBeenCalled();
   });
 
+  it('says that there is no such project, not that it could not be loaded', async () => {
+    project.mockResolvedValue({ status: 404, body: { error: 'Projekt nicht gefunden.' } });
+    await mount('g1');
+    expect(await screen.findByText('Projekt nicht gefunden.')).toBeTruthy();
+    expect(screen.queryByText(FAILED)).toBeNull();
+    expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
   it('says that there is nothing coming, without what has ended', async () => {
     answer({
       entries: [{ ...ENTRY, start: '2027-01-12T05:00:00.000Z', end: '2027-01-12T06:00:00.000Z' }],

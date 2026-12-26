@@ -109,7 +109,12 @@ describe('actionUrlToRoute for Meetings', () => {
   });
 
   it('opens the own calendar and the recordings on their native tab', () => {
-    for (const url of ['/meetings/kalender', '/meetings/kalender/mein']) {
+    for (const url of [
+      '/meetings/kalender',
+      '/meetings/kalender/',
+      '/meetings/kalender/mein',
+      '/meetings/kalender/mein/',
+    ]) {
       expect(actionUrlToRoute(url)).toEqual({
         pathname: '/(focused)/meetings',
         params: { tab: 'Kalender' },

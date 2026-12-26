@@ -1,4 +1,3 @@
-import { type CalendarEntry } from '@gruenerator/contracts';
 import { agendaDays, entryTimeLabel, formatPollDay } from '@gruenerator/shared/utils';
 import { useRouter } from 'expo-router';
 import { StyleSheet, Text, View } from 'react-native';
@@ -22,8 +21,6 @@ export function CalendarRows({ groupId, onOpen }: { groupId: string; onOpen: () 
   const next = agendaDays(entries, from)
     .flatMap(({ day, entries: list }) => list.map((entry) => ({ day, entry })))
     .slice(0, SHOWN);
-  const open = ({ path }: CalendarEntry) =>
-    path === null ? onOpen() : router.push(actionUrlToRoute(path));
 
   return (
     <ProjectCard>
@@ -43,12 +40,13 @@ export function CalendarRows({ groupId, onOpen }: { groupId: string; onOpen: () 
         next.map(({ day, entry }) => {
           const date = formatPollDay(day, dateLocale, 'short');
           const time = entryTimeLabel(entry);
+          const { path } = entry;
           // Only the beginning fits beside the title.
           const when = entry.allDay ? date : `${date}, ${time.split('–')[0]}`;
           return (
             <ProjectListItem
               key={entry.id}
-              onPress={() => open(entry)}
+              onPress={path === null ? undefined : () => router.push(actionUrlToRoute(path))}
               accessibilityLabel={`${entry.title}, ${date}, ${time}, ${sourceText(entry.source).name}`}
             >
               <View style={styles.row}>

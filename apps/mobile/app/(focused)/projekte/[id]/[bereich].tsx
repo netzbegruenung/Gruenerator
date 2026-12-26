@@ -1,3 +1,4 @@
+import { isApiErrorWithStatus } from '@gruenerator/shared/api';
 import {
   austauschItems,
   buildGroupInviteUrl,
@@ -19,7 +20,10 @@ import {
 
 import { SkeletonRows } from '../../../../components/common';
 import { CalendarList } from '../../../../components/meetings/CalendarList';
-import { useHasProjectCalendar } from '../../../../components/meetings/useCalendar';
+import {
+  PROJECT_NOT_FOUND,
+  useHasProjectCalendar,
+} from '../../../../components/meetings/useCalendar';
 import { ActivityRows } from '../../../../components/projekte/ActivityRows';
 import { buildAddActions } from '../../../../components/projekte/addMenu';
 import { MembersArea } from '../../../../components/projekte/areas/MembersArea';
@@ -48,6 +52,7 @@ import { RecipeSettings } from '../../../../components/projekte/settings/RecipeS
 import { canShareInviteLink } from '../../../../components/projekte/settingsRules';
 import { shareProjectInvite } from '../../../../components/projekte/shareInvite';
 import { useBearerToken } from '../../../../hooks/useGroupContent';
+import { useLinkedProjectId } from '../../../../hooks/useLinkedProjectId';
 import { useProjectAddActions } from '../../../../hooks/useProjectAddActions';
 import { useProjectPage } from '../../../../hooks/useProjectPage';
 import { usePullToRefresh } from '../../../../hooks/usePullToRefresh';
@@ -63,7 +68,42 @@ export default function ProjektBereichScreen() {
   if (!isProjectArea(bereich)) {
     return <Redirect href={{ pathname: '/(focused)/projekte/[id]', params: { id } }} />;
   }
-  return <AreaScreen id={id} area={bereich} />;
+  return <LinkedArea link={id} area={bereich} />;
+}
+
+/** A link can name the project by its slug; everything below takes the id. */
+function LinkedArea({ link, area }: { link: string; area: ProjectArea }) {
+  const project = useLinkedProjectId(link);
+  if (project.id) return <AreaScreen id={project.id} area={area} />;
+  return (
+    <ProjectScreen title={PROJECT_AREA_TITLES[area]}>
+      {project.isMissing || project.isError ? (
+        <ProjectUnavailable onRetry={project.isError ? project.retry : null} />
+      ) : (
+        <SkeletonRows count={4} leading={44} />
+      )}
+    </ProjectScreen>
+  );
+}
+
+/** No project to show: with `onRetry` it failed to load, without there is none to be had. */
+function ProjectUnavailable({ onRetry }: { onRetry: (() => void) | null }) {
+  const surface = useProjectSurface();
+  return (
+    <KeyboardAwareScrollView
+      contentInsetAdjustmentBehavior="automatic"
+      contentContainerStyle={styles.content}
+    >
+      <Text style={[styles.text, { color: surface.text }]}>
+        {onRetry ? 'Das Projekt konnte nicht geladen werden.' : PROJECT_NOT_FOUND}
+      </Text>
+      {onRetry ? (
+        <Pressable onPress={onRetry} accessibilityRole="button" style={styles.summarize}>
+          <Text style={[styles.text, styles.bold, { color: surface.icon }]}>Erneut versuchen</Text>
+        </Pressable>
+      ) : null}
+    </KeyboardAwareScrollView>
+  );
 }
 
 function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
@@ -190,9 +230,18 @@ function AreaScreen({ id, area }: { id: string; area: ProjectArea }) {
     if (group && !hasCalendar) {
       return <Redirect href={{ pathname: '/(focused)/projekte/[id]', params: { id } }} />;
     }
+    const { isError, error, refetch } = project.details;
+    // The server answers 403 to anyone who is not a member, also for a project that is gone.
+    const isMissing = isApiErrorWithStatus(error, 403) || isApiErrorWithStatus(error, 404);
     return (
       <ProjectScreen title={PROJECT_AREA_TITLES[area]}>
-        {group ? <CalendarList groupId={id} /> : <SkeletonRows count={4} leading={44} />}
+        {group ? (
+          <CalendarList groupId={id} />
+        ) : isError ? (
+          <ProjectUnavailable onRetry={isMissing ? null : () => void refetch()} />
+        ) : (
+          <SkeletonRows count={4} leading={44} />
+        )}
       </ProjectScreen>
     );
   }

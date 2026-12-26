@@ -81,11 +81,12 @@ export function actionUrlToRoute(url: string): Href {
   if (path === '/meetings') return '/(focused)/meetings';
   if (path === '/meetings/aufnahmen')
     return { pathname: '/(focused)/meetings', params: { tab: 'Aufnahmen' } };
+  const page = path.replace(/\/$/, '');
   // A link to one entry: only the web page can show it.
   if (/^\/meetings\/kalender(\/|$)/.test(path) && new URLSearchParams(query).has('termin'))
     return { pathname: '/(fullscreen)/web-viewer', params: { path: url, title: 'Kalender' } };
   // The own calendar is the native list, also where the web shows it large.
-  if (path === '/meetings/kalender' || path === '/meetings/kalender/mein')
+  if (page === '/meetings/kalender' || page === '/meetings/kalender/mein')
     return { pathname: '/(focused)/meetings', params: { tab: 'Kalender' } };
   const projectCalendar = path.match(/^\/meetings\/kalender\/([^/]+)\/?$/);
   if (projectCalendar) {

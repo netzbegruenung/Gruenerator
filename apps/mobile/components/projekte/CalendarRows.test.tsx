@@ -76,8 +76,20 @@ describe('CalendarRows', () => {
     expect(screen.queryByText(EMPTY)).toBeNull();
   });
 
-  it('says that it could not be loaded', async () => {
+  it('goes nowhere for an entry that has no page', async () => {
+    await mount({ entries: [entry(12, { path: null })] });
+    expect(await screen.findByLabelText(/^Sitzung 12, /)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Sitzung 12/ })).toBeNull();
+  });
+
+  it('says that there is no such project', async () => {
     await mount({}, 404);
+    expect(await screen.findByText('Projekt nicht gefunden.')).toBeTruthy();
+    expect(screen.queryByText(EMPTY)).toBeNull();
+  });
+
+  it('says that it could not be loaded', async () => {
+    await mount({}, 500);
     expect(await screen.findByText('Der Kalender konnte nicht geladen werden.')).toBeTruthy();
     expect(screen.queryByText(EMPTY)).toBeNull();
   });
