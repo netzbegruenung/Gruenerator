@@ -4,6 +4,7 @@ import { type IconType } from 'react-icons';
 import {
   LuFolderCog,
   PiBrain,
+  PiCalendarBlank,
   PiCalendarCheck,
   PiChatCircle,
   PiCookingPot,
@@ -87,7 +88,7 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   video_ai_project: PiFilmSlate,
   meeting: PiMicrophone,
   schedule_poll: PiCalendarCheck,
-  calendar_event: PiCalendarCheck,
+  calendar_event: PiCalendarBlank,
 };
 
 interface SubtypeDisplay {

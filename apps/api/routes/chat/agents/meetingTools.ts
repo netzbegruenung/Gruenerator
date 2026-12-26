@@ -341,7 +341,7 @@ export function makeMeetingTools(
 
   return {
     kalender_lesen: tool({
-      description: `Liest den Kalender der Person für höchstens 42 Tage, nach Tagen geordnet: Aufnahmen von Meetings, festgelegte Termine aus Terminumfragen, fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
+      description: `Liest den Kalender der Person für höchstens 42 Tage, nach Tagen geordnet: Aufnahmen von Meetings, eigene Termine, festgelegte Termine aus Terminumfragen, fällige Board-Aufgaben${external ? ' und die Termine aus verbundenen Google- und Outlook-Kalendern und aus abonnierten Kalendern' : ''}. Heute ist ${berlinDay(new Date())}.
 
 Steht etwas unter „nicht_lesbar“, sag das dazu; daraus folgt nie, dass die Person frei ist. ${DATA_NOTE}${external ? '' : ' Termine aus Google und Outlook sind nicht enthalten; schließe aus einer Lücke nicht, dass die Person frei ist. Abonnierte Kalender fehlen ebenso.'}`,
       inputSchema: z.object({
