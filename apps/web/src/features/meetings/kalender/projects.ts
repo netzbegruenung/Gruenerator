@@ -1,13 +1,18 @@
 import { type GroupSummary, useUserGroups } from '@gruenerator/shared/groups';
 
-const COLORS = 6;
-
-/** One of the `--calendar-project-*` tokens of index.css, from the id so it never changes. */
-export function projectColor(id: string): string {
+/** A number from 1 to `count`, from the id so it never changes. */
+function slot(id: string, count: number): number {
   let hash = 0;
   for (const char of id) hash = (hash * 31 + char.charCodeAt(0)) >>> 0;
-  return `var(--calendar-project-${(hash % COLORS) + 1})`;
+  return (hash % count) + 1;
 }
+
+/** One of the `--calendar-project-*` tokens of index.css. */
+export const projectColor = (id: string): string => `var(--calendar-project-${slot(id, 6)})`;
+
+/** One of the `--calendar-subscription-*` tokens of index.css. */
+export const subscriptionColor = (id: string): string =>
+  `var(--calendar-subscription-${slot(id, 4)})`;
 
 /**
  * The projects that have a calendar in „Termine“: not the system project, and in the lists

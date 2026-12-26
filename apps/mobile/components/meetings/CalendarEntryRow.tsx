@@ -32,6 +32,11 @@ const SOURCES: Record<CalendarSource, SourceText> = {
     name: 'Outlook',
     unavailable: 'Outlook ist gerade nicht lesbar. Termine von dort fehlen.',
   },
+  subscription: {
+    name: 'Abonnierter Kalender',
+    unavailable:
+      'Ein abonnierter Kalender ist gerade nicht vollständig lesbar. Einige Termine fehlen vielleicht.',
+  },
 };
 
 /** An installed app meets newer servers, with sources it has never heard of. */

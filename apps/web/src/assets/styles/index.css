@@ -208,6 +208,11 @@
   --calendar-project-4: #5d6d92; /* slate */
   --calendar-project-5: #68762c; /* olive */
   --calendar-project-6: #6263b0; /* indigo */
+  /* One per subscribed calendar, taken from its id. */
+  --calendar-subscription-1: #1d7894; /* lagoon */
+  --calendar-subscription-2: #a5458a; /* magenta */
+  --calendar-subscription-3: #8a6650; /* brown */
+  --calendar-subscription-4: #4f7d35; /* leaf */
 }
 
 @theme {

@@ -24,6 +24,8 @@ export interface PageCalendar {
   feed: Feed;
   /** The entries of one kind of the feed; null: all of them. */
   kind: CalendarSource | null;
+  /** Of that kind only the entries of one subscribed calendar. */
+  calendarId?: string;
   /** A `--calendar-*` token of index.css. */
   color: string;
   isShown: boolean;
@@ -47,8 +49,12 @@ export const feedQuery = ({ key, load }: Feed, { from, to }: FeedRange) => ({
   meta: { silent: true },
 });
 
-const entriesOf = ({ kind }: PageCalendar, { entries }: CalendarView) =>
-  kind ? entries.filter((entry) => entry.source === kind) : entries;
+const entriesOf = ({ kind, calendarId }: PageCalendar, { entries }: CalendarView) =>
+  kind
+    ? entries.filter(
+        (entry) => entry.source === kind && (!calendarId || entry.calendarId === calendarId)
+      )
+    : entries;
 
 function toEvent(entry: CalendarEntry, project: string | null): EventInput {
   const { id, title, start, end, allDay, path } = entry;

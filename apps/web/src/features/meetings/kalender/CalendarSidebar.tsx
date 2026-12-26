@@ -11,6 +11,8 @@ export interface SidebarCalendar {
   /** The colour of its entries. */
   color: string;
   isUnreadable: boolean;
+  /** Read, but some entries may be missing. */
+  isIncomplete?: boolean;
   /** A project: off until it is ticked. */
   isOptIn?: boolean;
 }
@@ -21,7 +23,15 @@ export interface CalendarGroup {
   note?: ReactNode;
 }
 
-function CalendarToggle({ id, name, Icon, color, isUnreadable, isOptIn }: SidebarCalendar) {
+function CalendarToggle({
+  id,
+  name,
+  Icon,
+  color,
+  isUnreadable,
+  isIncomplete,
+  isOptIn,
+}: SidebarCalendar) {
   const isShown = useCalendarStore((state) =>
     isOptIn ? state.projects.includes(id) : !state.hidden.includes(id)
   );
@@ -37,7 +47,11 @@ function CalendarToggle({ id, name, Icon, color, isUnreadable, isOptIn }: Sideba
       <Icon aria-hidden className="size-4 shrink-0 text-muted-foreground" />
       <span className="min-w-0">
         {name}
-        {isUnreadable && <span className="block text-sm text-muted-foreground">nicht lesbar</span>}
+        {(isUnreadable || isIncomplete) && (
+          <span className="block text-sm text-muted-foreground">
+            {isUnreadable ? 'nicht lesbar' : 'unvollständig'}
+          </span>
+        )}
       </span>
     </label>
   );

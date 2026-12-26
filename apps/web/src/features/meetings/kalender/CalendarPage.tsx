@@ -24,7 +24,7 @@ import { CalendarSurface } from './CalendarSurface';
 import { type Feed, type PageCalendar } from './feedSources';
 import { limited } from './limited';
 import { berlinDay, loadCalendar, loadProjectCalendar } from './loadCalendar';
-import { projectColor, useCalendarProjects } from './projects';
+import { projectColor, subscriptionColor, useCalendarProjects } from './projects';
 import { listedSources, OWN_SOURCES, SOURCE_IDS, SOURCES } from './sources';
 
 const MY_FEED: Feed = { key: ['calendar'], load: loadCalendar, project: null };
@@ -53,6 +53,8 @@ interface GroupsInput {
   calendars: PageCalendar[];
   view: CalendarView | null;
   connected: CalendarView['connected'];
+  /** The last known ones, so they stay while another range loads. */
+  subscriptions: CalendarView['subscriptions'];
   /** The list of projects could not be read. */
   hasNoProjects: boolean;
 }
@@ -62,6 +64,7 @@ function calendarGroups({
   calendars,
   view,
   connected,
+  subscriptions,
   hasNoProjects,
 }: GroupsInput): CalendarGroup[] {
   const ofKinds = (kinds: CalendarSource[]): SidebarCalendar[] =>
@@ -74,6 +77,23 @@ function calendarGroups({
   const { own, external } = listedSources(view, connected);
   if (slug) return [{ label: 'Projektkalender', calendars: ofKinds(own) }];
 
+  const subscribed: SidebarCalendar[] = calendars.flatMap(({ id, calendarId, color }) => {
+    const subscription = subscriptions.find((other) => other.id === calendarId);
+    if (!subscription) return [];
+    const status = view?.subscriptions.find((other) => other.id === calendarId)?.status;
+    // All of them failed at once, so none has a status of its own.
+    const isAllUnread = !!view?.unavailable.includes('subscription') && !view.subscriptions.length;
+    return [
+      {
+        id,
+        name: subscription.name,
+        Icon: SOURCES.subscription.Icon,
+        color,
+        isUnreadable: status === 'unavailable' || isAllUnread,
+        isIncomplete: status === 'incomplete',
+      },
+    ];
+  });
   const projects = calendars.flatMap(({ id, kind, feed, color }) =>
     kind
       ? []
@@ -101,6 +121,7 @@ function calendarGroups({
           },
         ]
       : []),
+    ...(subscribed.length > 0 ? [{ label: 'Abonnierte Kalender', calendars: subscribed }] : []),
     {
       label: 'Verbundene Kalender',
       calendars: ofKinds(external),
@@ -149,6 +170,12 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const ticked = useCalendarStore((state) => state.projects);
   const projects = useCalendarProjects();
   const [missing, setMissing] = useState<string | null>(null);
+  const [subscriptions, setSubscriptions] = useState<CalendarView['subscriptions']>([]);
+  const onView = useCallback((view: CalendarView) => {
+    // An answer that could not read any of them does not say that there are none.
+    if (view.subscriptions.length === 0 && view.unavailable.includes('subscription')) return;
+    setSubscriptions(view.subscriptions);
+  }, []);
   const inAddress = slug && (extractSlugSuffix(slug) ?? slug);
   const project = projects.all.find((g) => g.id === slug || g.slug_suffix === inAddress);
   /** The same for both addresses of a project, and after it is renamed. */
@@ -185,12 +212,21 @@ function CalendarPage({ slug }: { slug: string | null }) {
     color: projectColor(id),
     isShown: ticked.includes(id),
   });
+  const ofSubscription = ({ id }: CalendarView['subscriptions'][number]): PageCalendar => ({
+    id: `subscription:${id}`,
+    feed: main,
+    kind: 'subscription',
+    calendarId: id,
+    color: subscriptionColor(id),
+    isShown: !hidden.includes(`subscription:${id}`),
+  });
   // The order of the sidebar: an entry of several calendars shows in the first of them.
   const calendars = slug
     ? OWN_SOURCES.map(ofKind)
     : [
         ...OWN_SOURCES.map(ofKind),
         ...projects.listed.map(ofProject),
+        ...subscriptions.map(ofSubscription),
         ...SOURCE_IDS.filter((kind) => !OWN_SOURCES.includes(kind)).map(ofKind),
       ];
   const isWaiting = !slug && ticked.length > 0;
@@ -229,6 +265,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
       calendars,
       view,
       connected,
+      subscriptions,
       hasNoProjects: projects.query.isError && !projects.query.data,
     });
     // On a phone there is no room beside the calendar, so only the selection stands above it.
@@ -311,6 +348,7 @@ function CalendarPage({ slug }: { slug: string | null }) {
         onMissing={setMissing}
         initialView={initial.view}
         initialDate={initial.date}
+        onView={onView}
         onShow={onShow}
         sidebar={sidebar}
       />

@@ -36,6 +36,7 @@ const entry = (
   start: '2027-01-12T17:00:00.000Z',
   end: '2027-01-12T18:00:00.000Z',
   path: null,
+  calendarId: null,
   ...over,
 });
 
@@ -46,6 +47,7 @@ const ownView = (over: Partial<CalendarView> = {}): CalendarView => ({
   entries: [SHARED],
   unavailable: [],
   connected: [],
+  subscriptions: [],
   ...over,
 });
 

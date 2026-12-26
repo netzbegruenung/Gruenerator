@@ -31,12 +31,14 @@ const entry = (title: string, start: string, end: string, allDay = false): Calen
   start,
   end,
   path: null,
+  calendarId: null,
 });
 
 const view = (over: Partial<CalendarView> = {}): CalendarView => ({
   entries: [],
   unavailable: [],
   connected: [],
+  subscriptions: [],
   ...over,
 });
 

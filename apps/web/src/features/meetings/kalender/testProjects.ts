@@ -4,13 +4,27 @@ import { http, HttpResponse, type HttpResponseResolver } from 'msw';
 export const PROJECTS_API = 'http://localhost/api/auth/groups';
 export const projectApi = (groupId: string) => `http://localhost/api/calendar/projects/${groupId}`;
 
-/** A calendar endpoint that refuses a range the API would refuse, the own one and a project's. */
-export const calendarGet = (url: string, resolver: HttpResponseResolver) =>
+interface QuerySchema {
+  safeParse: (query: unknown) => {
+    success: boolean;
+    error?: { issues: { message: string }[] };
+  };
+}
+
+/**
+ * A calendar endpoint that refuses a query the API would refuse, the own one and a project's.
+ * Without a schema of its own it takes a range.
+ */
+export const calendarGet = (
+  url: string,
+  resolver: HttpResponseResolver,
+  schema: QuerySchema = calendarRangeSchema
+) =>
   http.get(url, (info) => {
     const query = Object.fromEntries(new URL(info.request.url).searchParams);
-    const range = calendarRangeSchema.safeParse(query);
-    if (range.success) return resolver(info);
-    return HttpResponse.json({ error: range.error.issues[0]?.message }, { status: 400 });
+    const parsed = schema.safeParse(query);
+    if (parsed.success) return resolver(info);
+    return HttpResponse.json({ error: parsed.error?.issues[0]?.message }, { status: 400 });
   });
 
 export const project = (name: string, over: Record<string, unknown> = {}) => ({
@@ -28,4 +42,4 @@ export const projectsAre = (...groups: ReturnType<typeof project>[]) =>
 export const projectView = (
   entries: CalendarEntry[] = [],
   unavailable: CalendarView['unavailable'] = []
-): CalendarView => ({ entries, unavailable, connected: null });
+): CalendarView => ({ entries, unavailable, connected: null, subscriptions: [] });

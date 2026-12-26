@@ -20,6 +20,7 @@ const entry = (title: string, start: string, end: string, allDay = false): Calen
   start,
   end,
   path: `/termine/${title}`,
+  calendarId: null,
 });
 
 const at = (day: string, title: string) =>

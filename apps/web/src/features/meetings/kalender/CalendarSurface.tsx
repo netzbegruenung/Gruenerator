@@ -88,6 +88,14 @@ function eventContent(info: EventDisplayInfo) {
   );
 }
 
+function subscriptionProblem({ name, status }: CalendarView['subscriptions'][number]): string[] {
+  if (status === 'unavailable') return [`${name} ist gerade nicht lesbar.`];
+  if (status === 'incomplete') {
+    return [`${name} ist gerade nicht vollständig. Einige Termine fehlen vielleicht.`];
+  }
+  return [];
+}
+
 export interface CalendarSurfaceProps {
   /** What the page is about. */
   main: Feed;
@@ -99,6 +107,8 @@ export interface CalendarSurfaceProps {
   onMissing?: (message: string) => void;
   initialView: string;
   initialDate: string | null;
+  /** Every answer about the page's own feed; has to stay the same function. */
+  onView?: (view: CalendarView) => void;
   onShow: (view: string, date: Date) => void;
   /** What stands beside the calendar, with what is known about the shown range. */
   sidebar: (calendar: {
@@ -121,6 +131,7 @@ export function CalendarSurface({
   onMissing,
   initialView,
   initialDate,
+  onView,
   onShow,
   sidebar,
 }: CalendarSurfaceProps) {
@@ -133,14 +144,18 @@ export function CalendarSurface({
   const [connected, setConnected] = useState<CalendarView['connected']>(null);
   const [external, setExternal] = useState<{ entry: CalendarEntry; el: HTMLElement } | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
-  const onView = useCallback((view: CalendarView) => {
-    if (view.connected) setConnected(view.connected);
-  }, []);
+  const readView = useCallback(
+    (view: CalendarView) => {
+      if (view.connected) setConnected(view.connected);
+      onView?.(view);
+    },
+    [onView]
+  );
   const refetch = useCallback(
     (sourceId: string) => controller.view?.calendar.getEventSourceById(sourceId)?.refetch(),
     [controller]
   );
-  const { eventSources, feeds, answers } = useFeedSources(main, calendars, onView, refetch);
+  const { eventSources, feeds, answers } = useFeedSources(main, calendars, readView, refetch);
   const mainError = answers[0]?.error;
   const missing = mainError instanceof ApiError && mainError.status === 404 ? mainError : null;
   useEffect(() => {
@@ -180,9 +195,16 @@ export function CalendarSurface({
           : 'Der Kalender konnte nicht geladen werden.',
       ];
     }
-    return (answer?.data?.unavailable ?? []).map((source) =>
-      project ? `Projekt „${project}“: ${SOURCES[source].unavailable}` : SOURCES[source].unavailable
-    );
+    return (answer?.data?.unavailable ?? []).flatMap((source) => {
+      // Subscribed calendars are told one by one; the general sentence only if none is named.
+      if (source === 'subscription') {
+        const named = (answer?.data?.subscriptions ?? []).flatMap(subscriptionProblem);
+        if (named.length > 0) return named;
+      }
+      return project
+        ? `Projekt „${project}“: ${SOURCES[source].unavailable}`
+        : SOURCES[source].unavailable;
+    });
   });
   if (unknown?.problem) problems.push(unknown.problem);
   const isPending =
@@ -194,7 +216,8 @@ export function CalendarSurface({
     !unknown?.isPending &&
     !unknown?.problem &&
     calendars.every(
-      ({ kind, isShown }) => !isShown || (kind !== null && !listedKinds.includes(kind))
+      ({ kind, calendarId, isShown }) =>
+        !isShown || (kind !== null && !calendarId && !listedKinds.includes(kind))
     );
   const isConnectable = calendars.some(({ kind }) => kind === 'google-calendar');
   const isAllHidden = isNoneTicked && (!isConnectable || connected !== null);
@@ -221,7 +244,8 @@ export function CalendarSurface({
       {/* Above both columns, so the sidebar and the calendar keep a common top. */}
       {problems.length > 0 && (
         <div role="alert" className="mb-4 flex flex-col items-start gap-sm">
-          {problems.map((problem) => (
+          {/* Two calendars may bear the same name. */}
+          {[...new Set(problems)].map((problem) => (
             <WidgetNote key={problem}>{problem}</WidgetNote>
           ))}
           <Button variant="brand-outline" className={quietButton} onClick={retry}>
