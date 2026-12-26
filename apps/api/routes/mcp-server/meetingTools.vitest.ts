@@ -1,0 +1,134 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { env } from '../../config/env.js';
+
+import type { McpServer } from '@modelcontextprotocol/server';
+
+const mocks = vi.hoisted(() => ({
+  listMeetings: vi.fn(async (): Promise<unknown[]> => []),
+  listMeetingsBetween: vi.fn(async (): Promise<unknown[]> => []),
+  listDecidedPolls: vi.fn(async (): Promise<unknown[]> => []),
+  listMyOpenCards: vi.fn(async (): Promise<unknown[]> => []),
+  getMeeting: vi.fn(),
+  exportTasks: vi.fn(),
+  listShares: vi.fn(),
+  addShare: vi.fn(),
+  getNango: vi.fn(),
+}));
+// Only Nango and the own sources are mocked: `loadCalendarView` is the real one.
+vi.mock('../../config/nango.js', async (original) => ({
+  ...(await original<typeof import('../../config/nango.js')>()),
+  getNango: mocks.getNango,
+}));
+// Which providers are admin-only is asked in the database.
+vi.mock('../../utils/adminAuthz.js', async (original) => ({
+  ...(await original<typeof import('../../utils/adminAuthz.js')>()),
+  isInstanceAdmin: vi.fn(async () => true),
+}));
+vi.mock('../../services/connections/calendar.js', () => ({
+  readCalendar: vi.fn(async () => ({
+    events: [
+      {
+        id: 'g1',
+        title: 'Zahnarzt privat',
+        allDay: false,
+        start: '2027-01-12T09:00:00.000Z',
+        end: '2027-01-12T10:00:00.000Z',
+      },
+    ],
+    free: [],
+  })),
+}));
+vi.mock('../../services/meetings/meetingRepository.js', () => ({
+  ASSUMED_DURATION_SECONDS: 3600,
+  listMeetings: mocks.listMeetings,
+  listMeetingsBetween: mocks.listMeetingsBetween,
+  getMeeting: mocks.getMeeting,
+}));
+vi.mock('../../services/meetings/meetingExport.js', () => ({ exportTasks: mocks.exportTasks }));
+vi.mock('../../services/meetings/meetingShares.js', () => ({
+  listShares: mocks.listShares,
+  addShare: mocks.addShare,
+}));
+vi.mock('../../services/schedulePolls/pollRepository.js', () => ({
+  listDecidedPolls: mocks.listDecidedPolls,
+}));
+vi.mock('../../services/schedulePolls/pollService.js', () => ({
+  pollPath: (token: string) => `/termine/${token}`,
+}));
+vi.mock('../../services/boards/myOpenCards.js', () => ({
+  listMyOpenCards: mocks.listMyOpenCards,
+}));
+
+const { registerMeetingTools } = await import('./meetingTools.js');
+const { makeMeetingTools } = await import('../chat/agents/meetingTools.js');
+const { makeMcpPersonalCtx } = await import('./chatToolBridge.js');
+
+type Handler = (args: Record<string, unknown>) => Promise<{ content: { text: string }[] }>;
+const tools = new Map<string, { config: { description: string }; run: Handler }>();
+const RANGE = { von: '2027-01-11', bis: '2027-01-17' };
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  tools.clear();
+  env.NANGO_SECRET_KEY = 'nango-secret-for-the-test';
+  mocks.getNango.mockReturnValue({
+    listConnections: async () => ({
+      connections: [{ provider_config_key: 'google-calendar', connection_id: 'c1' }],
+    }),
+    getConnection: async () => ({ credentials: { access_token: 'token' } }),
+  });
+  registerMeetingTools(
+    {
+      registerTool: (name: string, config: { description: string }, run: Handler) =>
+        tools.set(name, { config, run }),
+    } as unknown as McpServer,
+    { userId: 'u1', userLocale: 'de-DE', read: true, write: true, share: true }
+  );
+});
+
+describe('kalender_lesen over MCP', () => {
+  it('never asks Nango, even with Google connected', async () => {
+    const { config, run } = tools.get('kalender_lesen')!;
+
+    const answer = (await run(RANGE)).content[0]!.text;
+
+    expect(mocks.listMeetingsBetween).toHaveBeenCalled();
+    expect(mocks.getNango).not.toHaveBeenCalled();
+    expect(answer).not.toContain('Zahnarzt privat');
+    expect(answer).toContain('nie enthalten');
+    expect(config.description).toContain(
+      'Termine aus Google und Outlook sind nicht enthalten; schließe aus einer Lücke nicht, dass die Person frei ist.'
+    );
+  });
+
+  // Gegenprobe: dieselben Mocks liefern den Termin, sobald extern gelesen wird.
+  it('would show the Google event in the chat', async () => {
+    const chat = makeMeetingTools(makeMcpPersonalCtx('u1', 'de-DE'), { external: true });
+
+    const answer = await chat.kalender_lesen.execute!(RANGE as never, {} as never);
+
+    expect(JSON.stringify(answer)).toContain('Zahnarzt privat');
+  });
+});
+
+describe('writing over MCP', () => {
+  it.each([
+    ['meeting_aufgaben_uebernehmen', { meeting: 'Vorstand', neues_board: true }],
+    ['meeting_teilen', { meeting: 'Vorstand', projekt: 'OV Nord' }],
+  ])('%s does nothing without confirm=true', async (name, args) => {
+    const { config, run } = tools.get(name)!;
+    expect(config.description).toContain('confirm=true');
+    expect(config.description).not.toContain('Die Oberfläche fragt');
+
+    const asked = await run({ ...args, confirm: false });
+
+    expect(asked.content[0]!.text).toContain('confirm=true');
+    expect(mocks.listMeetings).not.toHaveBeenCalled();
+    expect(mocks.exportTasks).not.toHaveBeenCalled();
+    expect(mocks.addShare).not.toHaveBeenCalled();
+
+    await run({ ...args, confirm: true });
+    expect(mocks.listMeetings).toHaveBeenCalledWith('u1', null);
+  });
+});
