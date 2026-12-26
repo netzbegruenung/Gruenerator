@@ -9,13 +9,12 @@ import {
   VIDEO_AI_MAX_VERSIONS,
   type ApplyVideoAiOpsBody,
   type ReviseVideoAiBody,
-  type VideoAiOp,
 } from '@gruenerator/contracts';
 
 import { createLogger } from '../../utils/logger.js';
 import { getTreeBudget, TREE_COST_VIDEO_AI_REVISION } from '../trees/index.js';
 
-import { applyOps } from './applyOps.js';
+import { applyOps, summarizeOps } from './applyOps.js';
 import { checkDesign } from './decideDesign.js';
 import { reserveVideoAiTrees } from './defaults.js';
 import { planContext, validationContext, type PlanContext } from './projectContext.js';
@@ -89,13 +88,6 @@ function nextVersion(row: ProjectRow): number {
   return Math.max(0, ...row.versions.map((v) => v.version)) + 1;
 }
 
-function directSummary(ops: readonly VideoAiOp[]): string {
-  if (ops.every((o) => o.kind === 'restore_unit')) return 'Satz zurückgeholt';
-  if (ops.every((o) => o.kind === 'set_caption_text')) return 'Untertitel korrigiert';
-  if (ops.every((o) => o.kind === 'remove_segment')) return 'Satz entfernt';
-  return 'Eigene Änderung';
-}
-
 async function store(
   editable: Editable,
   userId: string,
@@ -138,7 +130,7 @@ export async function applyDirectOps(
   return store(value, userId, {
     edl: applied.edl,
     omitted: applied.omitted,
-    summary: body.summary ?? directSummary(body.ops),
+    summary: body.summary ?? summarizeOps(body.ops),
     rationale: value.current.rationale,
   });
 }

@@ -1,7 +1,7 @@
 import { type VideoAiEdl } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { applyOps } from '../applyOps.js';
+import { applyOps, summarizeOps } from '../applyOps.js';
 
 import { radwegUnits } from './fixtures.js';
 
@@ -442,5 +442,62 @@ describe('overlays of a removed sentence', () => {
     } as VideoAiEdl;
     const r = applyOps(edl, [{ kind: 'remove_segment', unitId: 'c1.s5' }], ctx);
     expect(r.ok && r.edl.overlays).toEqual([edl.overlays[1]]);
+  });
+});
+
+describe('correct_caption', () => {
+  const word = units.get('c1.s5')!.words[0];
+  const correct = (from: string, to: string) =>
+    ({ kind: 'correct_caption', unitId: 'c1.s5', from, to }) as const;
+
+  it('stores the correction on the word it names', () => {
+    const r = applyOps(BASE, [correct(word.word, 'Servus')], ctx);
+    expect(r.ok && r.edl.captionFixes).toMatchObject([{ unitId: 'c1.s5', start: word.start }]);
+  });
+
+  it('lets a later op of the round see the earlier one', () => {
+    const r = applyOps(BASE, [correct(word.word, 'Servus'), correct('Servus', 'Pfiati')], ctx);
+    expect(r.ok && r.edl.captionFixes?.map((f) => f.start)).toEqual([word.start]);
+    expect(r.ok && r.edl.captionFixes?.[0]?.text).toContain('Pfiati');
+  });
+
+  it('refuses a sentence outside the cut and words it does not show', () => {
+    const outside = applyOps(plain(['c1.s6']), [correct(word.word, 'Servus')], ctx);
+    expect(outside).toEqual({ ok: false, error: 'c1.s5 ist nicht im Schnitt.' });
+    expect(applyOps(BASE, [correct('Quatschwort', 'x')], ctx).ok).toBe(false);
+  });
+});
+
+describe('summarizeOps', () => {
+  it('names each change', () => {
+    expect(summarizeOps([{ kind: 'set_hook_title', text: 'X' }])).toBe('Hook-Titel geändert');
+    expect(summarizeOps([{ kind: 'set_captions', enabled: true, template: 'balken-tanne' }])).toBe(
+      'Untertitel-Vorlage: Balken Tanne'
+    );
+    expect(
+      summarizeOps([
+        { kind: 'correct_caption', unitId: 'c1.s5', from: 'a', to: 'b' },
+        { kind: 'set_music', music: null },
+      ])
+    ).toBe('Untertitel korrigiert, Musik entfernt');
+    expect(
+      summarizeOps([
+        { kind: 'remove_segment', unitId: 'c1.s5' },
+        { kind: 'remove_segment', unitId: 'c1.s6' },
+      ])
+    ).toBe('Satz entfernt');
+  });
+
+  it('stays within the version label limit', () => {
+    const many = summarizeOps([
+      { kind: 'remove_segment', unitId: 'c1.s5' },
+      { kind: 'restore_unit', unitId: 'c1.s6' },
+      { kind: 'set_hook', unitId: 'c1.s6' },
+      { kind: 'set_zoom', unitId: 'c1.s6', zoom: 'nah' },
+      { kind: 'set_framing', unitId: 'c1.s6', framing: 'links' },
+      { kind: 'set_hook_title', text: 'X' },
+    ]);
+    expect(many.length).toBeLessThanOrEqual(80);
+    expect(many.startsWith('Satz entfernt, Satz zurückgeholt')).toBe(true);
   });
 });
