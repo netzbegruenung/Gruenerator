@@ -12,7 +12,17 @@ const services = vi.hoisted(() => ({
   markPrivateTurn: vi.fn(async () => {}),
   isSharedThread: vi.fn(async () => false),
   getProfileById: vi.fn(),
+  logged: vi.fn(),
 }));
+vi.mock('../../../utils/logger.js', () => {
+  const log = {
+    info: services.logged,
+    warn: services.logged,
+    error: services.logged,
+    debug: services.logged,
+  };
+  return { createLogger: () => log, default: log, logger: log };
+});
 vi.mock('../../../services/calendar/calendarView.js', () => ({
   loadCalendarView: services.loadCalendarView,
 }));
@@ -41,6 +51,8 @@ vi.mock('../../../services/user/ProfileService.js', () => ({
 const { makeMeetingTools, meetingToolsEntitled, TRANSCRIPT_CHARS } =
   await import('./meetingTools.js');
 const { createSourceRegistry } = await import('../services/agenticLoop/sourceRegistry.js');
+const { createToolLoopGuards } = await import('../services/agenticLoop/loopGuards.js');
+const { wrapToolsForLoop } = await import('../services/agenticLoop/wrapTools.js');
 
 const listItem = (id: string, title: string, over: Partial<MeetingListItem> = {}) =>
   ({
@@ -405,5 +417,39 @@ describe('meetingToolsEntitled', () => {
 
     services.getProfileById.mockRejectedValue(new Error('db'));
     expect(await meetingToolsEntitled('u1', null)).toBe(false);
+  });
+});
+
+describe('tool log', () => {
+  it('keeps the meeting titles of a refusal out', async () => {
+    const { meetings_lesen } = wrapToolsForLoop(
+      {
+        meetings_lesen: makeMeetingTools(
+          {
+            state: { agentConfig: { userId: 'u1' }, userLocale: 'de-DE', messages: [] },
+            sourceRegistry: createSourceRegistry(),
+            threadId: 't1',
+          } as never,
+          { external: true }
+        ).meetings_lesen,
+      },
+      {
+        sse: { send: () => undefined } as never,
+        guards: createToolLoopGuards(),
+        recordStep: () => undefined,
+        perCallTimeoutMs: 1000,
+      }
+    );
+
+    const result = await meetings_lesen!.execute!(
+      { meeting: 'Vorstand' } as never,
+      {
+        toolCallId: 'c1',
+      } as never
+    );
+
+    expect(JSON.stringify(result)).toContain('Vorstand Januar');
+    expect(services.logged).toHaveBeenCalled();
+    expect(JSON.stringify(services.logged.mock.calls)).not.toContain('Vorstand Januar');
   });
 });
