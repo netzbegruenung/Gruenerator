@@ -162,9 +162,33 @@
   --ifm-navbar-height: 3.5rem;
 }
 
-/* Only shown in the mobile menu, never in the bar. */
-.navbar__items .navbar-menu-only {
-  display: none;
+/* Opens the sidebar on phones; same look as the toggle in the app. */
+.navbar__toggle {
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -0.75rem;
+  margin-right: 0.25rem;
+  border-radius: 0.5rem;
+  color: var(--ifm-font-color-base);
+  transition: background 0.15s ease;
+}
+
+.navbar__toggle:hover {
+  background: var(--surface-chip);
+}
+
+@media (max-width: 640px) {
+  .navbar__toggle {
+    display: flex;
+  }
+}
+
+@media (min-width: 641px) {
+  .navbar__toggle {
+    display: none;
+  }
 }
 
 /* Right side: search icon, then the one filled button. */
@@ -190,6 +214,19 @@
 
 .navbar-cta.navbar__link:hover {
   background: var(--primary-700);
+}
+
+/* The theme hides bar items in narrow windows; the button stays as long as it
+   fits. On phones the footer links to the app. */
+@media (min-width: 600px) {
+  .navbar-cta.navbar__item {
+    display: inline-block;
+  }
+
+  /* The theme takes the search out of the row there, on top of the button. */
+  .navbar__items--right > :has(.navbar__search) {
+    position: static;
+  }
 }
 
 /* The external-link icon stays for screen readers ("opens in new tab"),
@@ -291,6 +328,13 @@
   padding-bottom: 0.25rem;
 }
 
+/* Single pages on the top level carry the same weight as the categories. */
+.menu > .menu__list > .menu__list-item > .menu__link {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ifm-font-color-base);
+}
+
 .menu__list-item:not(:first-child) > .menu__list-item-collapsible {
   margin-top: 1.25rem;
 }
@@ -308,7 +352,8 @@
 
 /* Mobile menu: groups collapse (src/theme/DocSidebar/Mobile), so they get
    their caret back, tap-sized rows and an indent for the open group. */
-.navbar-sidebar .menu__link {
+.navbar-sidebar .menu__link,
+.navbar-sidebar .menu > .menu__list > .menu__list-item > .menu__link {
   font-size: 0.9375rem;
   padding: 0.6rem 0.75rem;
 }
@@ -323,6 +368,120 @@
 
 .navbar-sidebar .menu__link--sublist-caret::after {
   display: block;
+}
+
+/* Narrow windows: the theme shows the fixed sidebar from 997 px only. Here it
+   stands next to the page from 641 px, a little narrower. */
+@media (min-width: 641px) and (max-width: 996px) {
+  :root {
+    --doc-sidebar-width: 240px;
+  }
+
+  .theme-doc-sidebar-container[class] {
+    display: block;
+    flex-shrink: 0;
+    width: var(--doc-sidebar-width);
+    margin-top: calc(-1 * var(--ifm-navbar-height));
+    clip-path: inset(0);
+  }
+
+  .theme-doc-sidebar-container [class*='sidebarViewport'] {
+    position: sticky;
+    top: 0;
+    height: 100%;
+    max-height: 100vh;
+  }
+
+  .theme-doc-sidebar-container [class*='sidebarViewport'] > div {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding-top: var(--ifm-navbar-height);
+  }
+
+  .theme-doc-sidebar-container .menu {
+    flex-grow: 1;
+  }
+
+  .theme-doc-sidebar-container + main {
+    min-width: 0;
+  }
+
+  /* A phone menu left open while the window grows or the device turns. */
+  .navbar-sidebar,
+  .navbar-sidebar__backdrop {
+    display: none;
+  }
+
+  body:has(.navbar-sidebar--show) {
+    overflow: visible !important;
+  }
+}
+
+/* Phones: the opened sidebar stands below the navbar and pushes the page aside
+   instead of covering it. The button in the navbar opens and closes it, so its
+   own logo row goes. The page keeps its width and slides out to the right; a tap
+   on the part still visible closes the sidebar. */
+@media (max-width: 640px) {
+  :root {
+    --ifm-navbar-sidebar-width: min(300px, 80vw);
+  }
+
+  #__docusaurus,
+  .navbar {
+    transition: var(--ifm-transition-fast) ease-in-out;
+    transition-property: padding-left, margin-left;
+  }
+
+  #__docusaurus:has(.navbar-sidebar--show) {
+    padding-left: var(--ifm-navbar-sidebar-width);
+  }
+
+  .navbar.navbar-sidebar--show {
+    margin-left: calc(-1 * var(--ifm-navbar-sidebar-width));
+  }
+
+  .navbar-sidebar {
+    top: var(--ifm-navbar-height);
+    /* The navbar's backdrop-filter makes it the containing block. */
+    bottom: auto;
+    height: calc(100dvh - var(--ifm-navbar-height));
+    border-right: 1px solid var(--surface-border);
+    background: var(--ifm-background-color);
+    box-shadow: none;
+  }
+
+  .navbar-sidebar__brand {
+    display: none;
+  }
+
+  .navbar-sidebar__items {
+    height: 100%;
+  }
+
+  #__docusaurus {
+    overflow-x: clip;
+  }
+
+  #__docusaurus > :is([class*='mainWrapper'], footer, [class*='themeBar']) {
+    min-width: 100vw;
+  }
+
+  .navbar-sidebar__backdrop {
+    display: block;
+    top: var(--ifm-navbar-height);
+    bottom: auto;
+    height: 100dvh;
+    background: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #__docusaurus,
+  .navbar,
+  .navbar-sidebar {
+    transition: none;
+  }
 }
 
 /* ============================================
