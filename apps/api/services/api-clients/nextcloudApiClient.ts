@@ -392,17 +392,12 @@ class NextcloudApiClient {
         console.error('[NextcloudApiClient] Nextcloud API error:', error.message, {
           status: error.response?.status,
           statusText: error.response?.statusText,
-          data: error.response?.data,
-          url: error.config?.url,
         });
         return Promise.reject(this.normalizeError(error));
       }
     );
 
-    console.log('[NextcloudApiClient] NextcloudApiClient initialized', {
-      baseUrl: this.baseURL,
-      shareToken: this.shareToken.substring(0, 8) + '...',
-    });
+    console.log('[NextcloudApiClient] NextcloudApiClient initialized');
   }
 
   /**
@@ -563,7 +558,7 @@ class NextcloudApiClient {
         propfindUrl = `${this.webdavUrl}/${encodedPath}`;
       }
 
-      console.log('[NextcloudApiClient] Listing folder', { folderPath, propfindUrl });
+      console.log('[NextcloudApiClient] Listing folder');
 
       const response = await this.axiosInstance.request<string>({
         method: 'PROPFIND',
@@ -594,8 +589,8 @@ class NextcloudApiClient {
     } catch (error) {
       const err = error as Error;
       console.error('[NextcloudApiClient] Failed to list folder', {
-        folderPath,
         error: err.message,
+        status: statusOf(err),
       });
       // Unverpackt weiterreichen: „ich habe die Antwort nicht gelesen" ist
       // eine andere Auskunft als „das Auflisten ist fehlgeschlagen", und der
@@ -668,7 +663,7 @@ class NextcloudApiClient {
     assertNoPathEscape(filePath);
 
     try {
-      console.log(`[NextcloudApiClient] Downloading file: ${filePath}`);
+      console.log('[NextcloudApiClient] Downloading file');
 
       // Construct the full WebDAV URL for the file
       // filePath already contains the WebDAV path structure from the share info
@@ -690,8 +685,6 @@ class NextcloudApiClient {
         throw new Error('Download URL origin mismatch — possible SSRF attempt');
       }
 
-      console.log(`[NextcloudApiClient] Downloading from URL: ${fileUrl}`);
-
       const response = await this.axiosInstance.get<ArrayBuffer>(fileUrl, {
         responseType: 'arraybuffer',
         headers: {
@@ -701,9 +694,7 @@ class NextcloudApiClient {
 
       if (response.status === 200) {
         const buffer = Buffer.from(response.data);
-        console.log(
-          `[NextcloudApiClient] Successfully downloaded file: ${filePath} (${buffer.length} bytes)`
-        );
+        console.log(`[NextcloudApiClient] Successfully downloaded file (${buffer.length} bytes)`);
 
         return {
           buffer: buffer,
@@ -719,7 +710,6 @@ class NextcloudApiClient {
       const err = error as Error;
       const status = statusOf(err);
       console.error(`[NextcloudApiClient] File download failed:`, {
-        filePath,
         error: err.message,
         status,
       });
