@@ -12,6 +12,10 @@
  * (fallbackPlan.ts) takes its place — the job fails only when the material
  * cannot be analysed. A failed job gives its trees back; a cancelled one
  * stops at the next step.
+ *
+ * Material with several topics ends `ready` without a version: the person
+ * answers which reels to cut (themes/chooseThemes.ts), and that queues the job
+ * again. A clip that cannot be read is left out and named, not fatal.
  */
 import {
   VIDEO_AI_ACTIVE_STATUSES,
@@ -31,6 +35,8 @@ import { getTreeBudget } from '../trees/index.js';
 import {
   analyzeAssets,
   analyzeOneClip,
+  MaterialGoneError,
+  UnreadableClipError,
   VideoAiFinalError,
   type AnalyzeJob,
 } from './analyzeProject.js';
@@ -41,14 +47,18 @@ import { fallbackCut, fallbackDesign } from './fallbackPlan.js';
 import { checkHighlights, profileFor } from './highlights/checkHighlights.js';
 import { fallbackHighlights } from './highlights/fallbackHighlights.js';
 import { findHighlights, type HighlightCandidate } from './highlights/findHighlights.js';
-import { planContext, withAutoRoles } from './projectContext.js';
+import { cutSeconds, planContext, withAutoRoles } from './projectContext.js';
 import {
   type StoredAssetAnalysis,
   type StoredClipAnalysis,
   type StoredVideoAiAnalysis,
   type StoredVideoAiInput,
+  type StoredVideoAiTheme,
   type StoredVideoAiVersion,
 } from './projectTypes.js';
+import { ensureScenes } from './scenes.js';
+import { findThemes, MIN_THEME_WORDS, type ThemesInput } from './themes/findThemes.js';
+import { reelScope } from './themes/reelScope.js';
 import { materialWarnings } from './warnings.js';
 
 const log = createLogger('VideoAiWorker');
@@ -67,9 +77,7 @@ export const JOB_BUDGET_MS = 30 * 60 * 1000;
 export const RETRY_DELAY_MS = 60_000;
 const TICK_INTERVAL_MS = 10_000;
 
-export const GENERIC_FAILURE =
-  'Der KI-Schnitt konnte nicht erstellt werden. Deine Bäume sind zurückgebucht. ' +
-  'Bitte versuch es noch einmal.';
+export const GENERIC_FAILURE = 'Der Schnitt konnte nicht erstellt werden.';
 
 export type ClaimedProject = Pick<
   VideoAiProjectRow,
@@ -81,6 +89,9 @@ export type ClaimedProject = Pick<
   | 'brief'
   | 'inputs'
   | 'analysis'
+  | 'themes'
+  | 'parent_project_id'
+  | 'current_version'
   | 'attempts'
   | 'tree_units'
   | 'tree_day'
@@ -102,7 +113,8 @@ export interface VideoAiWorkerDeps {
   decideCut: (input: CutInput) => Promise<CutDecision>;
   decideDesign: (input: DesignInput) => Promise<DesignDecision>;
   findHighlights: (input: Parameters<typeof findHighlights>[0]) => Promise<HighlightCandidate[]>;
-  notify: (row: NotifiedProject, outcome: 'ready' | 'failed') => Promise<void>;
+  findThemes: (input: ThemesInput) => Promise<StoredVideoAiTheme[]>;
+  notify: (row: NotifiedProject, outcome: 'ready' | 'question' | 'failed') => Promise<void>;
   releaseTrees: (userId: string, units: number, day: string) => Promise<void>;
 }
 
@@ -121,7 +133,7 @@ export const CLAIM_SQL = `UPDATE video_ai_projects p
      LIMIT 1
   )
   RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.locale, p.brief, p.inputs, p.analysis,
-            p.attempts, p.tree_units, p.tree_day`;
+            p.themes, p.parent_project_id, p.current_version, p.attempts, p.tree_units, p.tree_day`;
 
 /**
  * Out of attempts after a crash (the claim went stale without an outcome).
@@ -137,10 +149,12 @@ export const GIVE_UP_SQL = `WITH before AS (
        FOR UPDATE SKIP LOCKED
   )
   UPDATE video_ai_projects p
-    SET status = 'failed', error = $3, tree_units = 0, claim_at = NULL, updated_at = now()
+    SET status = CASE WHEN p.current_version IS NULL THEN 'failed' ELSE 'ready' END,
+        error = CASE WHEN p.current_version IS NULL THEN $3::text END, tree_units = 0, claim_at = NULL, updated_at = now()
    FROM before
   WHERE p.id = before.id
-  RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.brief, before.tree_units, p.tree_day`;
+  RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.brief, p.current_version, before.tree_units,
+            p.tree_day`;
 
 /**
  * Keeps a running job's claim fresh; nothing but the claim changes, so a cancel
@@ -184,6 +198,21 @@ const FINISH_HIGHLIGHTS_SQL = `UPDATE video_ai_projects
   WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
   RETURNING id`;
 
+/** Several topics: `ready` without a version, waiting for the answer. */
+export const ASK_SQL = `UPDATE video_ai_projects
+    SET status = 'ready', themes = $2, warnings = $3, error = NULL,
+        claim_at = NULL, updated_at = now()
+  WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
+  RETURNING id`;
+
+/** Files added to a finished cut were looked at, or could not be: back to that cut. */
+const RESUME_SQL = `UPDATE video_ai_projects
+    SET status = 'ready', error = NULL, warnings = COALESCE($2::jsonb, warnings),
+        tree_units = CASE WHEN $3::boolean THEN 0 ELSE tree_units END,
+        claim_at = NULL, updated_at = now()
+  WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
+  RETURNING id`;
+
 const FAIL_SQL = `UPDATE video_ai_projects
     SET status = 'failed', error = $2, tree_units = 0, claim_at = NULL, updated_at = now()
   WHERE id = $1 AND status IN (${ACTIVE_LIST})
@@ -207,11 +236,29 @@ async function guarded(deps: VideoAiWorkerDeps, sql: string, params: unknown[]):
   if (rows.length === 0) throw new NoLongerWantedError();
 }
 
+function skipped(
+  analysis: StoredVideoAiAnalysis,
+  clips: NonNullable<StoredVideoAiAnalysis['skipped']>
+): StoredVideoAiAnalysis {
+  return { ...analysis, skipped: [...(analysis.skipped ?? []), ...clips] };
+}
+
 function isClip(i: StoredVideoAiInput): i is StoredVideoAiInput & { role: 'footage' | 'broll' } {
   return i.role === 'footage' || i.role === 'broll';
 }
 
-/** Missing clips one by one, each saved before the next starts. */
+/** Why a clip is left out for good, or null when another attempt may still work. */
+function skipReason(error: unknown): string | null {
+  if (error instanceof UnreadableClipError) return 'Die Datei lässt sich nicht lesen.';
+  if (error instanceof MaterialGoneError) return 'Die Datei ist nicht mehr in der Mediathek.';
+  return null;
+}
+
+/**
+ * Missing clips one by one, each saved before the next starts. One that fails
+ * does not hold up the others: a broken file is left out at once, a passing
+ * error gets its retries first.
+ */
 export async function completeAnalysis(
   row: ClaimedProject,
   deps: VideoAiWorkerDeps
@@ -223,15 +270,42 @@ export async function completeAnalysis(
     inputs: row.inputs,
   };
   let analysis = row.analysis;
-  if (!analysis) {
-    analysis = { clips: [], assets: await deps.analyzeAssets(job, row.inputs) };
+  const known = analysis?.assets.map((a) => a.id) ?? [];
+  const assets = row.inputs.filter((i) => !isClip(i) && !known.includes(i.id));
+  if (!analysis || assets.length > 0) {
+    analysis = {
+      ...analysis,
+      clips: analysis?.clips ?? [],
+      assets: [...(analysis?.assets ?? []), ...(await deps.analyzeAssets(job, assets))],
+    };
     await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   }
   const clips = row.inputs.filter(isClip);
+  const failures: { clipId: string; error: unknown }[] = [];
   for (const [i, input] of clips.entries()) {
     if (analysis.clips.some((c) => c.clipId === input.id)) continue;
-    const clip = await deps.analyzeClip(job, input, i + 1);
-    analysis = { ...analysis, clips: [...analysis.clips, clip] };
+    if (analysis.skipped?.some((s) => s.clipId === input.id)) continue;
+    try {
+      const clip = await deps.analyzeClip(job, input, i + 1);
+      analysis = { ...analysis, clips: [...analysis.clips, clip] };
+    } catch (error) {
+      const reason = skipReason(error);
+      if (reason === null || clips.length === 1) {
+        failures.push({ clipId: input.id, error });
+        continue;
+      }
+      analysis = skipped(analysis, [{ clipId: input.id, reason }]);
+    }
+    await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
+  }
+  if (failures.length > 0) {
+    // The last attempt makes do with the clips it has.
+    if (row.attempts < MAX_ATTEMPTS || analysis.clips.length === 0) throw failures[0].error;
+    log.warn(`KI-Schnitt ${row.id}: going on without ${failures.map((f) => f.clipId).join(', ')}`);
+    analysis = skipped(
+      analysis,
+      failures.map(({ clipId }) => ({ clipId, reason: 'Das Ansehen hat nicht geklappt.' }))
+    );
     await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   }
   return analysis;
@@ -284,6 +358,33 @@ function overlapsMostOfShorter(a: VideoAiHighlight, b: VideoAiHighlight): boolea
   return shorter > 0 && shared / shorter > 0.5;
 }
 
+/** The topics of the material; empty when the model cannot tell, and the cut goes on. */
+async function decideThemes(
+  row: ClaimedProject,
+  analysis: StoredVideoAiAnalysis,
+  deps: VideoAiWorkerDeps
+): Promise<StoredVideoAiTheme[]> {
+  const ctx = planContext(row, analysis, null);
+  if (ctx.ordered.reduce((n, u) => n + u.words.length, 0) < 2 * MIN_THEME_WORDS) return [];
+  const titles = new Map(row.inputs.map((i) => [i.id, i.title]));
+  const summaries = new Map(ctx.designBase.clips.map((c) => [c.id, c.summary]));
+  try {
+    return await deps.findThemes({
+      topic: row.brief.topic ?? null,
+      clips: ctx.cutInput.clips.map((c) => ({
+        ...c,
+        title: titles.get(c.id) ?? c.id,
+        summary: summaries.get(c.id) ?? '',
+      })),
+      units: ctx.ordered,
+      takes: ctx.cutInput.takes,
+    });
+  } catch (error) {
+    log.warn(`KI-Schnitt ${row.id}: no topics (${(error as Error).message})`);
+    return [];
+  }
+}
+
 /** Gemma first, the fallback plan when a stage gives up. */
 export async function decidePlan(
   row: ClaimedProject,
@@ -301,9 +402,11 @@ export async function decidePlan(
       person: row.brief.person ?? null,
       burnedInCaptions: ctx.designBase.burnedInCaptions,
     });
+  const unitIds = ctx.ordered.map((u) => u.id);
   const version = (edl: VideoAiEdl, omitted: Record<string, string>, rationale: string | null) => ({
     version: 1,
-    edl,
+    edl: ensureScenes(edl, unitIds),
+    seconds: cutSeconds(edl, ctx.units, analysis),
     summary: 'Erster Schnitt',
     omitted,
     rationale,
@@ -323,10 +426,14 @@ export async function decidePlan(
   await guarded(deps, SET_STATUS_SQL, [row.id, 'designing']);
   try {
     const design = await deps.decideDesign({ ...ctx.designBase, cut });
-    return version(design.edl, cut.omitted, cut.rationale || null);
+    return version({ ...design.edl, scenes: cut.scenes }, cut.omitted, cut.rationale || null);
   } catch (error) {
     log.warn(`KI-Schnitt ${row.id}: design fell back (${(error as Error).message})`);
-    return version(fallback(cut.unitIds), cut.omitted, cut.rationale || null);
+    return version(
+      { ...fallback(cut.unitIds), scenes: cut.scenes },
+      cut.omitted,
+      cut.rationale || null
+    );
   }
 }
 
@@ -341,17 +448,39 @@ function hookTitle(edl: VideoAiEdl): string | null {
 }
 
 export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDeps): Promise<void> {
-  await guarded(deps, SET_STATUS_SQL, [row.id, 'analyzing']);
+  // An answered question goes straight on to the cut.
+  if (!row.themes?.chosen) await guarded(deps, SET_STATUS_SQL, [row.id, 'analyzing']);
   const raw = await completeAnalysis(row, deps);
   const analysis = withAutoRoles(raw);
   if (analysis !== raw) await guarded(deps, SAVE_ANALYSIS_SQL, [row.id, JSON.stringify(analysis)]);
   const footageWords = analysis.clips
     .filter((c) => c.role === 'footage')
     .reduce((n, c) => n + c.words.length, 0);
-  const warnings = materialWarnings(
-    analysis.clips,
-    new Map(row.inputs.map((i) => [i.id, i.title]))
-  );
+  const titles = new Map(row.inputs.map((i) => [i.id, i.title]));
+  // The other reel's clips are none of this one's business.
+  const scope = reelScope(row.themes);
+  const hints = [
+    ...(analysis.skipped ?? []).map(
+      (s) => `„${titles.get(s.clipId) ?? s.clipId}“ ist nicht dabei. ${s.reason}`
+    ),
+    ...materialWarnings(
+      analysis.clips.filter((c) => scope?.clips.has(c.clipId) ?? true),
+      row.inputs
+    ),
+  ];
+  // Two files of the same name say the same thing.
+  const warnings = [...new Set(hints)];
+  if (row.current_version !== null) {
+    // Added files that all turned out unreadable cost nothing.
+    const unread = (analysis.skipped?.length ?? 0) > (row.analysis?.skipped?.length ?? 0);
+    const free = unread && analysis.clips.length === row.analysis?.clips.length;
+    await guarded(deps, RESUME_SQL, [row.id, JSON.stringify(warnings), free]);
+    if (free) await refund(row, deps);
+    return;
+  }
+  if (analysis.clips.length === 0) {
+    throw new VideoAiFinalError('Keine der Dateien ließ sich lesen.');
+  }
   if (footageWords === 0) {
     throw new VideoAiFinalError(
       'In den Videos wird nichts gesprochen. Der KI-Schnitt braucht mindestens ein Video mit Sprache.'
@@ -367,24 +496,47 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
     await deps.notify(row, 'ready');
     return;
   }
+  let topic: string | null = null;
+  if (!row.themes && row.parent_project_id === null) {
+    const themes = await decideThemes(row, analysis, deps);
+    if (themes.length > 1) {
+      await guarded(deps, ASK_SQL, [
+        row.id,
+        JSON.stringify({ list: themes, chosen: null }),
+        JSON.stringify(warnings),
+      ]);
+      await deps.notify(row, 'question');
+      return;
+    }
+    topic = themes[0]?.title ?? null;
+  }
   const version = await decidePlan(row, analysis, deps);
   const [finished] = await deps.db.query<{ title?: string }>(FINISH_SQL, [
     row.id,
     JSON.stringify([version]),
     JSON.stringify(warnings),
-    hookTitle(version.edl),
+    topic ?? hookTitle(version.edl),
     completeBrief(row.inputs).title,
   ]);
   if (!finished) throw new NoLongerWantedError();
   await deps.notify({ ...row, title: finished.title ?? row.title }, 'ready');
 }
 
-async function fail(row: ClaimedProject, message: string, deps: VideoAiWorkerDeps): Promise<void> {
-  const rows = await deps.db.query<{ id: string }>(FAIL_SQL, [row.id, message]);
-  if (rows.length === 0) return;
+async function refund(row: ClaimedProject, deps: VideoAiWorkerDeps): Promise<void> {
   if (row.tree_units > 0 && row.tree_day) {
     await deps.releaseTrees(row.user_id, row.tree_units, row.tree_day);
   }
+}
+
+async function fail(row: ClaimedProject, message: string, deps: VideoAiWorkerDeps): Promise<void> {
+  if (row.current_version !== null) {
+    const resumed = await deps.db.query<{ id: string }>(RESUME_SQL, [row.id, null, true]);
+    if (resumed.length > 0) await refund(row, deps);
+    return;
+  }
+  const rows = await deps.db.query<{ id: string }>(FAIL_SQL, [row.id, message]);
+  if (rows.length === 0) return;
+  await refund(row, deps);
   await deps.notify(row, 'failed');
 }
 
@@ -413,14 +565,21 @@ export async function drainVideoAiProjects(
   const givenUp = await deps.db.query<
     Pick<
       ClaimedProject,
-      'id' | 'user_id' | 'slug_suffix' | 'title' | 'brief' | 'tree_units' | 'tree_day'
+      | 'id'
+      | 'user_id'
+      | 'slug_suffix'
+      | 'title'
+      | 'brief'
+      | 'current_version'
+      | 'tree_units'
+      | 'tree_day'
     >
   >(GIVE_UP_SQL, [MAX_ATTEMPTS, String(STALE_CLAIM_MS), GENERIC_FAILURE]);
   for (const row of givenUp) {
     if (row.tree_units > 0 && row.tree_day) {
       await deps.releaseTrees(row.user_id, row.tree_units, row.tree_day);
     }
-    await deps.notify(row, 'failed');
+    if (row.current_version === null) await deps.notify(row, 'failed');
   }
 
   const rows = await deps.db.query<ClaimedProject>(CLAIM_SQL, [
@@ -467,17 +626,24 @@ export function defaultDeps(): VideoAiWorkerDeps {
     decideCut: (input) => decideCut(input),
     decideDesign: (input) => decideDesign(input),
     findHighlights: (input) => findHighlights(input),
+    findThemes: (input) => findThemes(input),
     notify: async (row, outcome) => {
       await createNotification({
         userId: row.user_id,
-        type: outcome === 'ready' ? 'video_ai_ready' : 'video_ai_failed',
-        title: outcome === 'ready' ? 'Dein KI-Schnitt ist fertig' : 'KI-Schnitt fehlgeschlagen',
+        type: outcome === 'failed' ? 'video_ai_failed' : 'video_ai_ready',
+        title: {
+          ready: 'Dein KI-Schnitt ist fertig',
+          question: 'Eine Frage zu deinem KI-Schnitt',
+          failed: 'KI-Schnitt fehlgeschlagen',
+        }[outcome],
         body:
-          outcome === 'ready'
-            ? row.brief.mode === 'highlights'
-              ? `Die Clip-Vorschläge für „${row.title}“ sind fertig.`
-              : `„${row.title}“ wartet in der Vorschau auf dich.`
-            : `„${row.title}“ konnte nicht erstellt werden.`,
+          outcome === 'question'
+            ? 'In deinen Videos stecken mehrere Themen. Wähl aus, was ein Reel wird.'
+            : outcome === 'ready'
+              ? row.brief.mode === 'highlights'
+                ? `Die Clip-Vorschläge für „${row.title}“ sind fertig.`
+                : `„${row.title}“ wartet in der Vorschau auf dich.`
+              : `„${row.title}“ konnte nicht erstellt werden.`,
         metadata: { videoAiProjectId: row.id },
         actionUrl: projectUrl(row),
       }).catch((error: unknown) => {

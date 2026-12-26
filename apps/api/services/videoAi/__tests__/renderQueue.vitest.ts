@@ -27,7 +27,22 @@ const PROJECT: ProjectRow = {
   inputs: [],
   warnings: [],
   analysis: null,
-  versions: [{ version: 1, edl: null, summary: 's', omitted: {}, rationale: null, createdAt: 'x' }],
+  versions: [
+    {
+      version: 1,
+      edl: {
+        version: 1,
+        format: '9:16',
+        segments: [{ unitId: 'c1.s1' }],
+        captions: { enabled: true },
+        overlays: [],
+      },
+      summary: 's',
+      omitted: {},
+      rationale: null,
+      createdAt: 'x',
+    },
+  ],
   current_version: 1,
   handed_off_at: null,
   created_at: new Date('2026-12-09T08:00:00Z'),
@@ -112,13 +127,13 @@ describe('queueVideoAiRender', () => {
     expect(query).toHaveBeenCalledTimes(1);
   });
 
-  it('answers 409 for an unknown version or a project that is not ready', async () => {
+  it('answers 409 for an unknown version or a project that has none yet', async () => {
     query.mockResolvedValueOnce([PROJECT]);
     expect(await queueVideoAiRender(PROJECT_ID, USER_ID, 7)).toMatchObject({
       ok: false,
       status: 409,
     });
-    query.mockResolvedValueOnce([{ ...PROJECT, status: 'cutting' }]);
+    query.mockResolvedValueOnce([{ ...PROJECT, status: 'cutting', versions: [] }]);
     expect(await queueVideoAiRender(PROJECT_ID, USER_ID, 1)).toMatchObject({
       ok: false,
       status: 409,

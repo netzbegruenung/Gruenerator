@@ -1057,8 +1057,9 @@ const standardRoutes: RouteConfig[] = [
     layoutMode: 'immersive',
   },
   // KI-Schnitt: before /studio/:category, like every literal studio path.
-  { path: '/studio/ki-schnitt', component: KiSchnittNewPage },
-  { path: '/studio/ki-schnitt/:slug', component: KiSchnittProjectPage },
+  { path: '/studio/ki-schnitt', component: KiSchnittNewPage, layoutMode: 'rail' },
+  { path: '/studio/ki-schnitt/:slug', component: KiSchnittProjectPage, layoutMode: 'rail' },
+  { path: '/studio/ki-schnitt/:slug/:step', component: KiSchnittProjectPage, layoutMode: 'rail' },
   {
     path: '/parteitage',
     component: ParteitageListPage,

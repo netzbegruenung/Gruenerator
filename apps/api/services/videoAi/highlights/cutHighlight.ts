@@ -163,7 +163,7 @@ export async function cutHighlight(
       if (parent.status !== 'ready') {
         return { ok: false, status: 409, error: 'Die Vorschläge sind noch nicht fertig.' };
       }
-      if (await hasActiveProject(userId)) {
+      if (await hasActiveProject(userId, parent.id)) {
         return {
           ok: false,
           status: 409,

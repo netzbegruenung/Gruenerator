@@ -1,16 +1,19 @@
+import { type VideoAiEdl } from '@gruenerator/contracts';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type StructuredValidation } from '../../ai/structuredParsing.js';
 import { planContext, validationContext, type ProjectBasics } from '../projectContext.js';
 import { type StoredVideoAiAnalysis, type StoredVideoAiVersion } from '../projectTypes.js';
 import { compileTimeline } from '../projectTimeline.js';
+import { ensureScenes } from '../scenes.js';
 import { buildTimeline } from '../timeline.js';
 
 import { RADWEG_DURATION, radwegWords } from './fixtures.js';
 
 const aiObject = vi.fn();
 vi.mock('../../ai/generate.js', () => ({ aiObject }));
-const { buildRevisePrompt, reviseEdl, REVISED_REASON } = await import('../reviseEdl.js');
+const { buildRevisePrompt, reviseEdl } = await import('../reviseEdl.js');
+const { REVISED_REASON } = await import('../history.js');
 
 interface Call {
   lane: string;
@@ -77,6 +80,7 @@ const input = {
   validation: validationContext(basics, ctx, null),
   feedback: 'Den Satz bei 12 Sekunden raus, und ein Hook-Titel wäre gut.',
   times: [12],
+  sceneId: null,
   locale: 'de-DE' as const,
 };
 
@@ -262,6 +266,53 @@ describe('partial success', () => {
   });
 });
 
+describe('a correction limited to one scene', () => {
+  const UNITS = ['c1.s5', 'c1.s6', 'c1.s7', 'c1.s8', 'c1.s11'];
+  const plan: VideoAiEdl = ensureScenes(
+    {
+      ...current.edl,
+      segments: UNITS.map((unitId) => ({ unitId })),
+      scenes: [
+        { id: 's1', name: 'Schulweg', unitIds: UNITS.slice(0, 3) },
+        { id: 's2', name: 'Forderung', unitIds: UNITS.slice(3) },
+      ],
+    },
+    ctx.units.keys()
+  );
+  const scoped = {
+    ...input,
+    current: { ...current, edl: plan },
+    timeline: buildTimeline({
+      unitIds: UNITS,
+      units: ctx.units,
+      clipDurations: new Map([['c1', RADWEG_DURATION]]),
+    }),
+    feedback: 'Kürzer',
+    times: [],
+    sceneId: 's1',
+  };
+  const answer = (unitId: string) => ({
+    ops: [{ kind: 'remove_segment', unitId }],
+    zusammenfassung: 'Kürzer',
+    antwort: 'Ein Satz ist raus.',
+  });
+
+  it('"Kürzer" sends a cut in another scene back and leaves that scene as it was', async () => {
+    const turns: StructuredValidation<unknown>[] = [];
+    aiObject.mockImplementation(async (call: Call) => {
+      turns.push(call.validate(answer('c1.s11'), 1, 3));
+      const second = call.validate(answer('c1.s7'), 2, 3);
+      return second.ok ? { ok: true, data: second.value } : { ok: false, error: second.error };
+    });
+    const { edl } = await reviseEdl(scoped);
+    expect(turns[0]).toEqual({ ok: false, error: expect.stringContaining('nur für die Szene s1') });
+    expect(edl.segments.map((s) => s.unitId)).toEqual(['c1.s5', 'c1.s6', 'c1.s8', 'c1.s11']);
+    expect(edl.scenes?.[1]).toEqual(plan.scenes?.[1]);
+    expect(edl.overlays).toEqual(plan.overlays);
+    expect(edl.captions).toEqual(plan.captions);
+  });
+});
+
 describe('caption corrections for the model', () => {
   it('offers correct_caption instead of set_caption_text', async () => {
     aiObject.mockImplementation(answerWith([]));
@@ -312,6 +363,7 @@ describe('compileTimeline', () => {
         handed_off_at: null,
         highlights: null,
         parent_project_id: null,
+        themes: null,
         created_at: new Date(),
         inputs: [...basics.inputs],
       },

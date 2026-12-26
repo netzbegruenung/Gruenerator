@@ -52,6 +52,14 @@ export class MaterialGoneError extends VideoAiFinalError {
   }
 }
 
+/** The file itself is broken; the other clips can still become a reel. */
+export class UnreadableClipError extends VideoAiFinalError {
+  constructor(title: string) {
+    super(`„${title}“ lässt sich nicht lesen.`);
+    this.name = 'UnreadableClipError';
+  }
+}
+
 export interface AnalyzeJob {
   userId: string;
   title: string;
@@ -95,6 +103,12 @@ export async function analyzeOneClip(
   clipNumber: number
 ): Promise<StoredClipAnalysis> {
   const source = await sourcePath(job.userId, input);
+  try {
+    await probeVideoMetadata(source);
+  } catch (error) {
+    log.warn(`Clip ${input.id} is unreadable: ${(error as Error).message}`);
+    throw new UnreadableClipError(input.title);
+  }
   const tmp = path.join(os.tmpdir(), `video-ai-${randomUUID()}.mp4`);
   try {
     await transcodeProxy(source, tmp);
