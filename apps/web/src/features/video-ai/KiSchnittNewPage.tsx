@@ -28,6 +28,7 @@ import { useEffect, useRef, useState } from 'react';
 import { PiFilmSlate } from 'react-icons/pi';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 
+import { KeytermsField, useKeyterms } from './KeytermsField';
 import {
   createProject,
   defaultRole,
@@ -64,6 +65,8 @@ const HIGHLIGHT_ACCEPT = {
   'video/quicktime': ['.mov'],
   'video/webm': ['.webm'],
 };
+
+const TAB = 'h-auto min-h-8 min-w-0 px-sm whitespace-normal sm:whitespace-nowrap';
 
 const ICON = { video: Film, image: Image, audio: Music } as const;
 
@@ -179,6 +182,7 @@ function HighlightsStart({ onError }: { onError: (message: string) => void }) {
   const queryClient = useQueryClient();
   const [video, setVideo] = useState<UploadedMaterial | null>(null);
   const [progress, setProgress] = useState<number | null>(null);
+  const keyterms = useKeyterms();
 
   const upload = async (picked: File[]) => {
     const file = picked[0];
@@ -205,6 +209,7 @@ function HighlightsStart({ onError }: { onError: (message: string) => void }) {
       createProject({
         mode: 'highlights',
         inputs: video ? [{ mediaId: video.mediaId, role: 'footage' }] : [],
+        ...keyterms.body,
       }),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: projectsQueryKey });
@@ -249,9 +254,16 @@ function HighlightsStart({ onError }: { onError: (message: string) => void }) {
           </li>
         </ul>
       )}
+      {(video || progress !== null) && <KeytermsField {...keyterms.field} />}
       {video && (
         <div className="flex flex-col items-center gap-xs">
-          <Button size="lg" onClick={() => start.mutate()} disabled={start.isPending}>
+          <Button
+            size="lg"
+            onClick={() => {
+              if (keyterms.check()) start.mutate();
+            }}
+            disabled={start.isPending}
+          >
             {start.isPending && <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />}
             Clips finden
           </Button>
@@ -272,6 +284,7 @@ function KiSchnittNew() {
   const [files, setFiles] = useState<UploadedMaterial[]>([]);
   const [pending, setPending] = useState<Pending[]>([]);
   const [error, setError] = useState<string | null>(null);
+  const keyterms = useKeyterms();
   useAnnouncement(error ?? '', 'assertive');
 
   const upload = async (picked: File[]) => {
@@ -316,6 +329,7 @@ function KiSchnittNew() {
     mutationFn: () =>
       createProject({
         inputs: files.map((f) => ({ mediaId: f.mediaId, role: defaultRole(f.mediaType) })),
+        ...keyterms.body,
       }),
     onSuccess: (created) => {
       void queryClient.invalidateQueries({ queryKey: projectsQueryKey });
@@ -345,12 +359,14 @@ function KiSchnittNew() {
       )}
 
       <Tabs defaultValue="rohaufnahmen" className="w-full items-center gap-lg">
-        {/* Zwei lange Beschriftungen: auf schmalen Bildschirmen umbrechen statt seitlich rollen (WCAG 1.4.10). */}
-        <TabsList className="h-auto max-w-full">
-          <TabsTrigger value="rohaufnahmen" className="whitespace-normal">
+        {/* Zwei lange Beschriftungen: auf schmalen Bildschirmen umbrechen statt seitlich rollen
+            (WCAG 1.4.10). Die Leiste hat ihre feste Höhe unter derselben Variante, sonst bliebe
+            sie stehen und der Umbruch liefe heraus. */}
+        <TabsList className="max-w-full items-stretch group-data-[orientation=horizontal]/tabs:h-auto">
+          <TabsTrigger value="rohaufnahmen" className={TAB}>
             Rohaufnahmen schneiden
           </TabsTrigger>
-          <TabsTrigger value="highlights" className="whitespace-normal">
+          <TabsTrigger value="highlights" className={TAB}>
             Aus langem Video Clips finden
           </TabsTrigger>
         </TabsList>
@@ -363,7 +379,7 @@ function KiSchnittNew() {
               maxSizeMB={3 * 1024}
               icon={<PiFilmSlate className="size-8" />}
               title="Videos auswählen oder hierher ziehen"
-              subtitle={`Auch mehrere Takes, Bilder und Musik — bis ${VIDEO_AI_LIMITS.maxFootageSeconds / 60} Minuten Video`}
+              subtitle={`Bis zu ${VIDEO_AI_LIMITS.maxClips} Videos, zusammen höchstens ${VIDEO_AI_LIMITS.maxFootageSeconds / 60} Minuten, dazu Bilder und Musik`}
               onError={setError}
             />
           </div>
@@ -417,11 +433,15 @@ function KiSchnittNew() {
             </ul>
           )}
 
+          {(files.length > 0 || pending.length > 0) && <KeytermsField {...keyterms.field} />}
+
           {videos.length > 0 && (
             <div className="flex flex-col items-center gap-xs">
               <Button
                 size="lg"
-                onClick={() => start.mutate()}
+                onClick={() => {
+                  if (keyterms.check()) start.mutate();
+                }}
                 disabled={pending.length > 0 || start.isPending}
               >
                 {start.isPending && <Loader2 className="mr-xs size-4 animate-spin" aria-hidden />}

@@ -1,12 +1,22 @@
 import { type VideoAiProjectListItem, videoAiProjectListItemSchema } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
 import { http, HttpResponse } from 'msw';
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
-import { axe, renderWithProviders, screen, within } from '../../test-utils';
+import { axe, renderWithProviders, screen, waitFor, within } from '../../test-utils';
 
 import KiSchnittNewPage from './KiSchnittNewPage';
+
+vi.mock('@/utils/resumableMediaUpload', () => ({
+  uploadToMediathekResumable: (file: File) =>
+    Promise.resolve({
+      mediaId: '00000000-0000-4000-8000-0000000000aa',
+      mediaType: 'video',
+      title: file.name,
+      durationSeconds: 30,
+    }),
+}));
 
 const ID = '00000000-0000-4000-8000-000000000001';
 
@@ -83,5 +93,48 @@ describe('KiSchnittNewPage', () => {
     expect(screen.getByText(/Langes Video auswählen/)).toBeInTheDocument();
     expect(screen.queryByText(/Videos auswählen oder hierher ziehen/)).toBeNull();
     expect(await axe(container)).toHaveNoViolations();
+  });
+
+  it('says how many videos are possible', () => {
+    serveList([]);
+    renderWithProviders(<KiSchnittNewPage />, { route: '/studio/ki-schnitt' });
+    expect(screen.getByText(/Bis zu 10 Videos, zusammen höchstens 15 Minuten/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['Rohaufnahmen schneiden', 'Schnitt starten', null],
+    ['Aus langem Video Clips finden', 'Clips finden', 'highlights'],
+  ])('sends names and places from „%s“ within the limits', async (tab, button, mode) => {
+    serveList([]);
+    const bodies: Record<string, unknown>[] = [];
+    server.use(
+      http.post('http://localhost/api/video-ai/projects', async ({ request }) => {
+        bodies.push((await request.json()) as Record<string, unknown>);
+        return HttpResponse.json({ id: ID, slugSuffix: 'a1' }, { status: 202 });
+      })
+    );
+    const { container, user } = renderWithProviders(<KiSchnittNewPage />, {
+      route: '/studio/ki-schnitt',
+    });
+    await user.click(screen.getByRole('tab', { name: tab }));
+    await user.upload(
+      container.querySelector<HTMLInputElement>('input[type="file"]')!,
+      new File(['x'], 'IMG_1.mp4', { type: 'video/mp4' })
+    );
+    const start = await screen.findByRole('button', { name: button });
+    const field = screen.getByRole('textbox', { name: /Namen und Orte/ });
+    expect(field).toHaveAccessibleDescription(/z. B. Alfter, Bornheim/);
+    await user.type(field, `Alfter, ${'x'.repeat(41)}`);
+    await user.click(start);
+    expect(field).toHaveFocus();
+    expect(field).toHaveAccessibleDescription(/ist zu lang/);
+    expect(bodies).toEqual([]);
+    expect(await axe(container)).toHaveNoViolations();
+    await user.clear(field);
+    await user.type(field, 'Alfter, Bornheim');
+    await user.click(start);
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ keyterms: ['Alfter', 'Bornheim'] });
+    expect(bodies[0]!.mode ?? null).toBe(mode);
   });
 });
