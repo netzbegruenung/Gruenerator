@@ -65,6 +65,9 @@ export function useThreadSharing(threadId: string | null) {
       return res.body;
     },
     enabled: Boolean(threadId),
+    // A turn since the last opening may have read the calendar; the app sheet
+    // has no reload of its own.
+    refetchOnMount: 'always',
   });
 
   const invalidateShares = useCallback(() => {
@@ -152,7 +155,9 @@ export function useThreadSharing(threadId: string | null) {
   return {
     sharedGroups: sharesQuery.data ?? [],
     userGroups: userGroupsQuery.data ?? [],
-    loading: sharesQuery.isLoading || userGroupsQuery.isLoading,
+    // Includes the thread itself: no project is offered before the note on
+    // calendar or meeting content could be shown.
+    loading: sharesQuery.isLoading || userGroupsQuery.isLoading || shareModeQuery.isLoading,
     shareWithGroup,
     unshare,
     reload,
@@ -162,5 +167,7 @@ export function useThreadSharing(threadId: string | null) {
     threadTitle: shareModeQuery.data?.title ?? null,
     shareModeLoading: shareModeQuery.isLoading || shareModeMutation.isPending,
     setShareMode,
+    /** False also while unknown: say nothing then, never "this chat is safe". */
+    holdsPrivateContent: shareModeQuery.data?.holdsPrivateContent === true,
   };
 }
