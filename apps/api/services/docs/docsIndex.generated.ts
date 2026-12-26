@@ -101,12 +101,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Mit Auto-Untertitel machst du aus einem oder mehreren aufgenommenen Clips ein Video mit eingebrannten Untertiteln. Das funktioniert zum Beispiel für ein Reel, eine Einladung oder einen kurzen Mitschn…"
   },
   {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "title": "Chat-Antworten exportieren und weiterbearbeiten",
-    "category": "Guides",
-    "lead": "Klicke im Browser unter der gewünschten Antwort auf das Blatt-Symbol Als Dokument. Das Menü bezieht sich auf diese einzelne Antwort. Lade sie direkt als Datei herunter, öffne sie zur Weiterbearbeitun…"
-  },
-  {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
     "title": "Wie erstelle ich Erinnerungen?",
     "category": "Guides",
@@ -1166,78 +1160,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Ein Name oder eine Zahl ist falsch. Korrigiere die Stelle in Bearbeiten und prüfe sie vor der Veröffentlichung noch einmal im Video. Der Upload schlägt fehl. Prüfe Format und Größe. Bei einer problematischen Datei hilft häufig ein erneuter Export als MP4. Der Download startet nicht. Warte auf die Fertig-Seite und klicke dort auf Herunterladen."
   },
   {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "Chat-Antworten exportieren und weiterbearbeiten",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Klicke im Browser unter der gewünschten Antwort auf das Blatt-Symbol Als Dokument. Das Menü bezieht sich auf diese einzelne Antwort. Lade sie direkt als Datei herunter, öffne sie zur Weiterbearbeitung im Workplace oder nutze sie als Erklärseite, Podcast oder Vorlage für ein Rezept. In der Grünerator-App findest du unter Weitere Optionen (drei Punkte) unter anderem Als Word herunterladen und Im Editor öffnen."
-  },
-  {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "Antwort als Datei herunterladen",
-    "anchor": "#antwort-als-datei-herunterladen",
-    "category": "Guides",
-    "text": "Als Word (.docx) eignet sich zum Weiterbearbeiten in einem Textprogramm. Als PDF eignet sich zum Weitergeben oder Drucken. Unter Weitere Formate findest du Markdown (.md) und Text (.txt). Enthält die Antwort Tabellen, kannst du dort jede Tabelle einzeln als CSV herunterladen und in einer Tabellenkalkulation öffnen. Wähle Weitere Formate → PDF mit Briefkopf …, wenn du einen Absender hinzufügen möchtest. Wähle einen gespeicherten Absender oder gib ihn im Dialog ein. Sobald du eine Empfängeranschrift einträgst, wird daraus ein Brief nach DIN 5008. Prüfe eine vorausgefüllte Anschrift vor dem Export. Wenn der Grünerator Quellen zur Antwort anzeigt, fügt er sie bei Word, PDF, Markdown und Text als Quellenliste an. Im Dokument-Menü können auch verbundene Dienste erscheinen. In Google Drive speichern und In OneDrive speichern legen eine Word-Datei ab. Mit In Teams ablegen … wählst du einen Kanal für die Word-Datei. Mit In Slack posten … sendest du den Antworttext in einen Kanal."
-  },
-  {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "Antwort als Erklärseite weitergeben",
-    "anchor": "#antwort-als-erklärseite-weitergeben",
-    "category": "Guides",
-    "text": "Öffne unter einer Antwort im Notebook das Dokument-Menü und wähle Als Explainable öffnen. Im allgemeinen Chat kannst du mit @explainable-erstellen um eine Erklärseite bitten. Prüfe den Text in einfacher Sprache und die bis zu drei Erklärbilder. Wähle unter Teilen entweder Angemeldete mit Link oder Öffentlicher Link und klicke auf Link kopieren. Einen öffentlichen Link können auch Personen ohne Grünerator-Konto öffnen. Prüfe vor dem Teilen, ob der Inhalt für diesen Personenkreis geeignet ist. Wenn du eine Datei brauchst, wähle auf der Erklärseite Als PDF herunterladen."
-  },
-  {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "Antwort als Podcast oder Rezept nutzen",
-    "anchor": "#antwort-als-podcast-oder-rezept-nutzen",
-    "category": "Guides",
-    "text": "Als Podcast anhören erstellt aus der Antwort ein Gespräch mit zwei KI-Stimmen. Wie du das Ergebnis prüfst und die MP3 findest, steht in der Podcast-Anleitung. Als Rezept speichern öffnet den Rezept-Ersteller mit der Antwort als Ausgangspunkt für eine wiederverwendbare Schreibvorlage. Dort kannst du das Rezept bearbeiten und speichern."
-  },
-  {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "Antwort im Editor öffnen",
-    "anchor": "#antwort-im-editor-öffnen",
-    "category": "Guides",
-    "text": "Wähle Im Editor bearbeiten. Der Grünerator legt aus der Antwort ein eigenes Dokument an und öffnet es in einem neuen Tab. Du findest das Dokument anschließend im Workplace wieder. Dort kannst du Text direkt bearbeiten und Zugriffsrechte vergeben."
-  },
-  {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "Das Dokument mit dem Chat bearbeiten",
-    "anchor": "#das-dokument-mit-dem-chat-bearbeiten",
-    "category": "Guides",
-    "text": "Die Chat-Seitenleiste steht im Browser zur Verfügung. Du kannst sie auch in Dokumenten öffnen, die du direkt im Workplace angelegt hast. Der Chat rechts kennt den aktuellen Inhalt des geöffneten Dokuments. Er kann Fragen zum Text beantworten, Hintergründe recherchieren und auf Wunsch direkt Änderungen vorschlagen. Klicke unten links auf Chat. Wenn du Änderungen von der KI vorschlagen lassen willst, schalte Änderungen nachverfolgen vorher aus. Prüfe den Schalter mit dem Stift neben dem Eingabefeld: An: Der Chat darf Änderungen im Dokument vorschlagen. Diese Einstellung ist bei einem neuen Dokument vorausgewählt. Aus: Der Chat kann den Inhalt lesen und Fragen beantworten, darf ihn aber nicht bearbeiten. Wenn nur eine bestimmte Stelle geändert werden soll, markiere sie zuerst im Dokument. Über dem Eingabefeld erscheint dann „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das gesamte Dokument. Schreibe möglichst genau, was passieren soll, zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“ Wenn der Chat die falsche Stelle bearbeitet, markiere den gewünschten Text erneut und prüfe „Auswahl: …“ über dem Eingabefeld."
-  },
-  {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "Ein bearbeitetes Dokument exportieren",
-    "anchor": "#ein-bearbeitetes-dokument-exportieren",
-    "category": "Guides",
-    "text": "Klicke im Dokument auf Exportieren. Lade die aktuelle Fassung als Word (.docx), PDF (.pdf), ODT (.odt) für LibreOffice, Markdown (.md) oder Text (.txt) herunter. Für einen Absender oder einen Brief wählst du Als PDF mit Briefkopf oder Brief …. Wenn du einen passenden Dienst verbunden hast, findest du auch hier die Optionen für Google Drive, OneDrive, Teams und Slack. Wenn der Export wegen offener Änderungsvorschläge blockiert ist, übernimm oder verwirf einen offenen KI-Vorschlag und nimm alle offenen manuellen Vorschläge an oder lehne sie ab. Bei Lesezugriff kann eine Person mit Bearbeitungsrechten die Vorschläge prüfen."
-  },
-  {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "KI-Vorschlag prüfen",
-    "anchor": "#ki-vorschlag-prüfen",
-    "category": "Guides",
-    "text": "Während „KI schreibt …“ angezeigt wird, wartest du, bis der Vorschlag fertig ist. Danach siehst du Einfügungen und Löschungen direkt im Text: Übernehmen schreibt den Vorschlag dauerhaft in das gemeinsame Dokument. Verwerfen stellt den Text vor dem KI-Vorschlag wieder her. Prüfe den geänderten Text immer vollständig, bevor du ihn übernimmst. Wenn du während der Prüfung den Tab schließt oder die Seite neu lädst, kann der noch nicht übernommene KI-Vorschlag verloren gehen."
-  },
-  {
-    "url": "/docs/guides/chat/chat-antworten-exportieren",
-    "pageTitle": "Chat-Antworten exportieren und weiterbearbeiten",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Einen eigenen Text vertonen Inhalte wiederherstellen"
-  },
-  {
     "url": "/docs/guides/chat/erinnerungen-erstellen",
     "pageTitle": "Wie erstelle ich Erinnerungen?",
     "heading": "Wie erstelle ich Erinnerungen?",
@@ -1312,6 +1234,38 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
     "pageTitle": "Texte im Chat schreiben",
+    "heading": "Antwort als Datei herunterladen",
+    "anchor": "#antwort-als-datei-herunterladen",
+    "category": "Guides",
+    "text": "Klicke im Browser unter der Antwort auf das Blatt-Symbol Als Dokument. Du kannst die einzelne Antwort als Word (.docx) oder PDF herunterladen. Unter Weitere Formate findest du Markdown, Text, CSV für enthaltene Tabellen und PDF mit Briefkopf … (mit Empfängeranschrift als Brief nach DIN 5008; prüfe die Anschrift vor dem Export). Angezeigte Quellen werden bei Word, PDF, Markdown und Text als Quellenliste ergänzt. Sind Dienste verbunden, kannst du die Antwort auch als Word-Datei in Google Drive, OneDrive oder Teams ablegen oder als Text in Slack posten."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Antwort als Erklärseite weitergeben",
+    "anchor": "#antwort-als-erklärseite-weitergeben",
+    "category": "Guides",
+    "text": "Bitte im Chat mit @explainable-erstellen um eine Erklärseite oder wähle unter einer Notebook-Antwort Als Explainable öffnen. Prüfe den Text und die Erklärbilder. Unter Teilen kannst du einen Freigabelink für angemeldete Personen oder die Öffentlichkeit erstellen. Öffentliche Links sind auch ohne Konto zugänglich. Alternativ lädst du die Seite als PDF herunter."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Antwort als Podcast oder Rezept nutzen",
+    "anchor": "#antwort-als-podcast-oder-rezept-nutzen",
+    "category": "Guides",
+    "text": "Als Podcast anhören macht aus der Antwort ein Gespräch mit zwei KI-Stimmen. Mehr dazu in der Podcast-Anleitung. Als Rezept speichern öffnet den Rezept-Ersteller mit der Antwort als Vorlage."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
+    "heading": "Antwort im Editor öffnen",
+    "anchor": "#antwort-im-editor-öffnen",
+    "category": "Guides",
+    "text": "Wähle im selben Menü Im Editor bearbeiten, um aus der Antwort ein eigenes Dokument im Workplace anzulegen. Wie du es direkt oder mit dem Chat überarbeitest, teilst und exportierst, steht unter Dokument bearbeiten. In der App findest du Als Word herunterladen und Im Editor öffnen unter Weitere Optionen (drei Punkte)."
+  },
+  {
+    "url": "/docs/guides/chat/texte-im-chat-schreiben",
+    "pageTitle": "Texte im Chat schreiben",
     "heading": "Dateien anhängen",
     "anchor": "#dateien-anhängen",
     "category": "Guides",
@@ -1355,7 +1309,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Weiterlesen",
     "anchor": "#weiterlesen",
     "category": "Guides",
-    "text": "Chat-Antworten exportieren und weiterbearbeiten Risiken & Gefahren erklärt, warum du KI-generierte Angaben selbst prüfen solltest."
+    "text": "Risiken & Gefahren erklärt, warum du KI-generierte Angaben selbst prüfen solltest."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -2163,7 +2117,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Das Dokument mit dem Chat bearbeiten",
     "anchor": "#das-dokument-mit-dem-chat-bearbeiten",
     "category": "Guides",
-    "text": "Im Browser kannst du dem Chat Fragen zum geöffneten Dokument stellen und Änderungen vorschlagen lassen. Die Anleitung zeigt, wie du eine Textstelle auswählst und KI-Vorschläge prüfst."
+    "text": "Im Browser kennt der Chat den Inhalt des geöffneten Dokuments. Du kannst Fragen dazu stellen oder Änderungen vorschlagen lassen. Klicke unten links auf Chat. Prüfe den Stift-Schalter am Eingabefeld: Mit An darf der Chat Änderungen vorschlagen, mit Aus nur lesen und Fragen beantworten. Beende vorher den Änderungsmodus, wenn du KI-Vorschläge nutzen möchtest. Markiere eine Textstelle, wenn nur dieser Abschnitt bearbeitet werden soll. Über dem Eingabefeld erscheint „Auswahl: …“. Ohne Auswahl bezieht sich der Chat auf das ganze Dokument. Schreib zum Beispiel: „Formuliere den ausgewählten Absatz kürzer und klarer.“"
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2203,7 +2157,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Frühere Fassungen und Export",
     "anchor": "#frühere-fassungen-und-export",
     "category": "Guides",
-    "text": "Über das Uhr-Symbol und „Versionshistorie“ siehst du frühere Fassungen und kannst sie wiederherstellen. Über das Download-Symbol („Exportieren“) lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Solange Änderungsvorschläge offen sind, ist der Export gesperrt. Wenn du eine Website mit Sites hast, findest du dort auch „Als Blogbeitrag auf Website …“. Der Grünerator legt das Dokument als Entwurf im Blog deiner Website an und öffnet den Artikel. Dort prüfst du Titelbild, Kategorie und Kurzfassung und veröffentlichst ihn. Der Artikel ist eine Kopie: Spätere Änderungen am Dokument landen nicht darin. Bilder aus dem Dokument werden nicht übernommen, du fügst sie im Artikel hinzu."
+    "text": "Über das Uhr-Symbol und „Versionshistorie“ siehst du frühere Fassungen und kannst sie wiederherstellen. Über das Download-Symbol („Exportieren“) lädst du das Dokument als Word, PDF, ODT, Markdown oder Text herunter. Für einen Absender oder Brief wählst du Als PDF mit Briefkopf oder Brief …. Bei verbundenen Diensten stehen auch Google Drive, OneDrive, Teams und Slack zur Verfügung. Solange Änderungsvorschläge offen sind, ist der Export gesperrt: Übernimm oder verwirf den KI-Vorschlag und nimm die manuellen Vorschläge an oder lehne sie ab. Wenn du eine Website mit Sites hast, findest du dort auch „Als Blogbeitrag auf Website …“. Der Grünerator legt das Dokument als Entwurf im Blog deiner Website an und öffnet den Artikel. Dort prüfst du Titelbild, Kategorie und Kurzfassung und veröffentlichst ihn. Der Artikel ist eine Kopie: Spätere Änderungen am Dokument landen nicht darin. Bilder aus dem Dokument werden nicht übernommen, du fügst sie im Artikel hinzu."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
@@ -2216,10 +2170,10 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
     "pageTitle": "Wie bearbeite ich ein Dokument?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
+    "heading": "KI-Vorschlag prüfen",
+    "anchor": "#ki-vorschlag-prüfen",
     "category": "Guides",
-    "text": "Ein bearbeitetes Dokument exportieren Inhalte wiederherstellen"
+    "text": "Warte, bis „KI schreibt …“ nicht mehr angezeigt wird. Prüfe die markierten Einfügungen und Löschungen. Mit Übernehmen speicherst du den Vorschlag im Dokument, mit Verwerfen bleibt der ursprüngliche Text erhalten. Beim Schließen oder Neuladen des Tabs kann ein offener KI-Vorschlag verloren gehen."
   },
   {
     "url": "/docs/guides/texte-dokumente/dokument-bearbeiten",
