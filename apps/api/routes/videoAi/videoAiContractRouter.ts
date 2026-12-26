@@ -20,6 +20,7 @@ import { cutHighlight } from '../../services/videoAi/highlights/cutHighlight.js'
 import { dismissHighlight } from '../../services/videoAi/highlights/dismissHighlight.js';
 import {
   extractStill,
+  resolveMaterialStill,
   resolvePreviewToken,
   resolveStillSource,
 } from '../../services/videoAi/highlights/highlightStill.js';
@@ -355,25 +356,28 @@ export const videoAiContractRouter = s.router(videoAiContract, {
 });
 
 /**
- * A still frame of one highlight proposal. Plain route, not in the contract:
- * the answer is an image for an <img>, not JSON. requireAuth sits at the prefix.
+ * A still frame of the material, for an <img>. Plain routes, not in the
+ * contract: the answer is no JSON. requireAuth sits at the prefix.
  */
-async function sendHighlightStill(req: Request, res: Response): Promise<void> {
-  const { id, highlightId } = req.params as { id: string; highlightId: string };
+async function sendStill(
+  req: Request,
+  res: Response,
+  resolve: (row: ProjectRow) => ReturnType<typeof resolveStillSource>
+): Promise<void> {
   try {
-    const row = await loadOwnProjectRow(id, getUser(req).id);
-    const source = row ? resolveStillSource(row, highlightId) : null;
+    const row = await loadOwnProjectRow(req.params.id as string, getUser(req).id);
+    const source = row ? resolve(row) : null;
     if (!source) {
-      res.status(404).json({ error: 'Vorschlag nicht gefunden.' });
+      res.status(404).json({ error: 'Vorschaubild nicht gefunden.' });
       return;
     }
     const jpeg = await extractStill(source.path, source.seconds, source.centerX);
-    // A proposal's range never changes, so the frame does not either.
+    // Neither a proposal's range nor a sentence's ever changes, so the frame does not either.
     res.setHeader('Content-Type', 'image/jpeg');
     res.setHeader('Cache-Control', 'private, max-age=86400');
     res.send(jpeg);
   } catch (error) {
-    log.error('highlight still failed', error);
+    log.error('still failed', error);
     if (!res.headersSent) res.status(500).json({ error: 'Vorschaubild nicht verfügbar.' });
   }
 }
@@ -402,7 +406,11 @@ async function redirectHighlightPreview(req: Request, res: Response): Promise<vo
 
 export function mountVideoAiContractRouter(app: Application): void {
   app.get('/api/video-ai/projects/:id/highlights/:highlightId/still', (req, res) => {
-    void sendHighlightStill(req, res);
+    void sendStill(req, res, (row) => resolveStillSource(row, req.params.highlightId));
+  });
+  // `ref` is a sentence (`c1.s3`) or a clip (`c1`).
+  app.get('/api/video-ai/projects/:id/stills/:ref', (req, res) => {
+    void sendStill(req, res, (row) => resolveMaterialStill(row.analysis, req.params.ref));
   });
   app.get('/api/video-ai/projects/:id/highlights/:highlightId/preview', (req, res) => {
     void redirectHighlightPreview(req, res);

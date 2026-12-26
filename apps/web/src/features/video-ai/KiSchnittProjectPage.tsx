@@ -1,46 +1,33 @@
 /**
  * /studio/ki-schnitt/:slug — one KI-Schnitt: progress while the worker runs,
- * then the preview (the editor app in player-only mode) with everything that can
- * be put right about the cut beside it, the finished video, what was cut out
- * and the versions.
+ * then the cut screen; `/teilen` holds the finished video and the post texts.
  */
 import { type VideoAiProjectDto, type VideoAiStatus } from '@gruenerator/contracts';
 import { extractSlugSuffix } from '@gruenerator/shared/utils';
-import { Button, useAnnouncement } from '@gruenerator/ui';
+import { Button, ConfirmDialogProvider, useAnnouncement, useIsNarrowerThan } from '@gruenerator/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Check, Circle, CircleAlert, Loader2, TriangleAlert, X } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef, useState } from 'react';
+import { Check, Circle, CircleAlert, Loader2, X } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { toast } from 'sonner';
 
-import { CaptionLookPicker } from './CaptionLookPicker';
-import { CaptionSentences } from './CaptionSentences';
-import { ClipPager, ClipRatings } from './ClipPager';
-import { CorrectionSection } from './CorrectionSection';
+import { CutScreen } from './cut/CutScreen';
 import { FinishedVideoBlock } from './FinishedVideoBlock';
-import { isPortrait } from './format';
-import { HookTitleField } from './HookTitleField';
 import KiSchnittHighlights from './KiSchnittHighlights';
-import { OmittedList } from './OmittedList';
-import { ProjectTitle } from './ProjectTitle';
-import { useCaptionDrafts } from './useCaptionDrafts';
+import { ProjectHeader, type ProjectStep } from './ProjectHeader';
 import { useProjectStore } from './useProjectStore';
 import {
-  applyOps,
   cancelProject,
   getProject,
-  handOff,
   isActive,
   projectHasRunningRender,
   projectQueryKey,
   projectsQueryKey,
   removeProject,
   retryProject,
-  selectVersion,
   STATUS_LABEL,
 } from './videoAiApi';
 
-import PageContainer from '@/components/common/PageContainer';
 import { useDocumentTitle } from '@/components/hooks/useDocumentTitle';
 
 /** The worker's three phases; `queued` has none running yet. */
@@ -70,179 +57,6 @@ function Steps({ status }: { status: VideoAiStatus }) {
         );
       })}
     </ol>
-  );
-}
-
-function isTimeMessage(data: unknown): data is { type: 'videoai:time'; seconds: number } {
-  if (typeof data !== 'object' || data === null) return false;
-  const d = data as { type?: unknown; seconds?: unknown };
-  return d.type === 'videoai:time' && typeof d.seconds === 'number';
-}
-
-function Preview({ project, onTime }: { project: VideoAiProjectDto; onTime: (s: number) => void }) {
-  const frame = useRef<HTMLIFrameElement>(null);
-  useEffect(() => {
-    const onMessage = (event: MessageEvent) => {
-      if (event.origin !== window.location.origin || event.source !== frame.current?.contentWindow)
-        return;
-      if (isTimeMessage(event.data)) onTime(event.data.seconds);
-    };
-    window.addEventListener('message', onMessage);
-    return () => window.removeEventListener('message', onMessage);
-  }, [onTime]);
-  return (
-    <iframe
-      ref={frame}
-      key={project.version}
-      title={`Vorschau von „${project.title}“, Version ${project.version ?? ''}`}
-      src={`/videoeditor/app/?ki=${project.id}&v=${project.version ?? 1}&ansicht=vorschau`}
-      className={`block w-full rounded-xl border-0 bg-black ${isPortrait(project) ? 'aspect-[9/16] max-h-[70dvh]' : 'aspect-video'}`}
-      allow="autoplay; fullscreen"
-    />
-  );
-}
-
-/** A finished cut: preview on the left, what can be changed about it beside it. */
-function ReadyCut({ project, trash }: { project: VideoAiProjectDto; trash: ReactNode }) {
-  const id = useId();
-  const navigate = useNavigate();
-  const [time, setTime] = useState(0);
-  const { scope, store, baseVersion } = useProjectStore(project);
-  const captions = useCaptionDrafts(project);
-  const onError = (error: Error) => toast.error(error.message);
-
-  const hookTitle = useMutation({
-    scope,
-    mutationFn: (text: string) =>
-      applyOps(project.id, {
-        baseVersion: baseVersion(),
-        ops: [{ kind: 'set_hook_title', text }],
-      }),
-    onSuccess: store,
-    onError,
-  });
-  const choose = useMutation({
-    scope,
-    mutationFn: (v: number) => selectVersion(project.id, v),
-    onSuccess: store,
-    onError,
-  });
-  const toEditor = useMutation({
-    scope,
-    mutationFn: () => handOff(project.id),
-    onSuccess: (next) => {
-      store(next);
-      void navigate(
-        `/studio/videoeditor?ki=${project.id}${next.version === null ? '' : `&v=${next.version}`}`
-      );
-    },
-    onError,
-  });
-
-  const hookVariants = project.edl?.hookTitleVariants ?? [];
-  const currentHook = project.edl?.overlays.find((o) => o.kind === 'titel' && o.preset === 'hook');
-  const currentHookText = currentHook?.kind === 'titel' ? currentHook.text : null;
-  const captionsShown = project.edl?.captions.enabled !== false;
-
-  return (
-    <div className="mt-lg grid gap-lg lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
-      <div
-        className={`space-y-sm lg:sticky lg:top-lg lg:self-start ${isPortrait(project) ? 'mx-auto w-full max-w-sm' : ''}`}
-      >
-        <Preview project={project} onTime={setTime} />
-        {project.handedOff && (
-          <>
-            <Button
-              className="w-full"
-              onClick={() => toEditor.mutate()}
-              disabled={toEditor.isPending}
-            >
-              Im Editor weiterbearbeiten
-            </Button>
-            <p className="text-xs text-muted-foreground">
-              Der KI-Schnitt liegt im Editor. Änderungen machst du jetzt dort.
-            </p>
-          </>
-        )}
-      </div>
-
-      <div className="min-w-0 space-y-lg">
-        {!project.handedOff && (
-          <>
-            <CorrectionSection project={project} time={time} />
-            {currentHookText !== null && (
-              <HookTitleField
-                current={currentHookText}
-                variants={hookVariants}
-                pending={hookTitle.isPending}
-                onSave={(text) => hookTitle.mutate(text)}
-              />
-            )}
-            {captionsShown && <CaptionSentences captions={captions} />}
-            <CaptionLookPicker project={project} />
-          </>
-        )}
-
-        <FinishedVideoBlock
-          project={project}
-          onEditor={() => toEditor.mutate()}
-          editorPending={toEditor.isPending}
-          unsavedCaptions={captionsShown && captions.changed.length > 0}
-        />
-
-        {project.warnings.length > 0 && (
-          <section aria-labelledby={`${id}-warn`}>
-            <h2 id={`${id}-warn`} className="sr-only">
-              Hinweise zum Material
-            </h2>
-            <div className="flex gap-xs rounded-lg bg-amber-50 p-sm text-sm text-amber-700 dark:bg-amber-950 dark:text-amber-300">
-              <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
-              <ul className="space-y-1">
-                {project.warnings.map((w) => (
-                  <li key={w}>{w}</li>
-                ))}
-              </ul>
-            </div>
-          </section>
-        )}
-        {project.rationale && <p className="text-sm text-grey-500">{project.rationale}</p>}
-        {project.parentProjectId && (
-          <ClipRatings parentId={project.parentProjectId} currentId={project.id} />
-        )}
-
-        <OmittedList project={project} />
-
-        {project.versions.length > 1 && (
-          <section aria-labelledby={`${id}-versions`} className="space-y-xs">
-            <h2 id={`${id}-versions`} className="text-lg font-semibold text-foreground-heading">
-              Versionen
-            </h2>
-            <ol className="space-y-1 text-sm">
-              {[...project.versions].reverse().map((v) => (
-                <li key={v.version} className="flex min-h-6 items-center">
-                  {v.version === project.version ? (
-                    <span className="font-medium">
-                      {v.version}. {v.summary} (angezeigt)
-                    </span>
-                  ) : (
-                    <button
-                      type="button"
-                      className="min-h-6 text-left underline underline-offset-2 disabled:opacity-60"
-                      onClick={() => choose.mutate(v.version)}
-                      disabled={project.handedOff || choose.isPending}
-                    >
-                      {v.version}. {v.summary}
-                    </button>
-                  )}
-                </li>
-              ))}
-            </ol>
-          </section>
-        )}
-
-        {trash}
-      </div>
-    </div>
   );
 }
 
@@ -372,11 +186,12 @@ function ProjectBody({ project }: { project: VideoAiProjectDto }) {
     );
   }
 
-  return <ReadyCut project={project} trash={trash} />;
+  return null;
 }
 
 export default function KiSchnittProjectPage() {
-  const { slug = '' } = useParams();
+  const { slug = '', step: wanted } = useParams();
+  const step: ProjectStep = wanted === 'teilen' || wanted === 'material' ? wanted : 'schnitt';
   const ref = extractSlugSuffix(slug) ?? slug;
   const { data, isLoading, isError } = useQuery({
     queryKey: projectQueryKey(ref),
@@ -389,37 +204,37 @@ export default function KiSchnittProjectPage() {
   });
   useDocumentTitle(data ? `${data.title} – KI-Schnitt – Grünerator` : 'KI-Schnitt – Grünerator');
 
+  const root = useRef<HTMLDivElement>(null);
+  const compact = useIsNarrowerThan(root, 900);
+
+  if (data?.status === 'ready' && data.version !== null && step === 'schnitt') {
+    // Keyed: paging to another clip must not carry unsaved edits along.
+    return (
+      <ConfirmDialogProvider>
+        <CutScreen key={data.id} project={data} />
+      </ConfirmDialogProvider>
+    );
+  }
   return (
-    // Room at the end, so the floating Support button covers none of the last actions.
-    <PageContainer maxWidth="lg" gradient={false} className="pb-28">
-      <div className="flex min-h-8 items-center justify-between gap-md">
-        <Link
-          to={
-            data?.parentProjectId
-              ? `/studio/ki-schnitt/${data.parentProjectId}`
-              : '/studio/ki-schnitt'
-          }
-          className="text-sm text-grey-500 hover:underline"
-        >
-          {data?.parentProjectId ? '← Zu den Vorschlägen' : '← Alle KI-Schnitte'}
-        </Link>
-        {data?.parentProjectId && <ClipPager parentId={data.parentProjectId} currentId={data.id} />}
+    <div ref={root} className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
+      {data && <ProjectHeader project={data} current={step} compact={compact} />}
+      <div className="min-h-0 flex-1 overflow-y-auto px-md pb-lg">
+        <div className="mx-auto w-full max-w-[60rem]">
+          {isLoading ? (
+            <p role="status" className="mt-lg">
+              Wird geladen …
+            </p>
+          ) : isError || !data ? (
+            <p role="alert" className="mt-lg">
+              Diesen KI-Schnitt gibt es nicht (mehr).
+            </p>
+          ) : data.status === 'ready' && data.version !== null ? (
+            <FinishedVideoBlock project={data} />
+          ) : (
+            <ProjectBody key={data.id} project={data} />
+          )}
+        </div>
       </div>
-      {isLoading ? (
-        <p role="status" className="mt-lg">
-          Wird geladen …
-        </p>
-      ) : isError || !data ? (
-        <p role="alert" className="mt-lg">
-          Diesen KI-Schnitt gibt es nicht (mehr).
-        </p>
-      ) : (
-        <>
-          {/* Keyed: paging to another clip must not carry unsaved edits along. */}
-          <ProjectTitle key={`title-${data.id}`} project={data} />
-          <ProjectBody key={data.id} project={data} />
-        </>
-      )}
-    </PageContainer>
+    </div>
   );
 }

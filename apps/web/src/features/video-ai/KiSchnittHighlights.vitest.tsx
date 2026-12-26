@@ -209,7 +209,7 @@ describe('KiSchnittHighlights', () => {
     await user.click(await screen.findByRole('button', { name: '„Der Radweg kommt“ schneiden' }));
     await waitFor(() => expect(cut).toEqual([`${ID(1)}/h1`]));
     expect(invalidate).toHaveBeenCalledWith({ queryKey: projectQueryKey('hl1234') });
-    expect(await screen.findByRole('link', { name: '← Zu den Vorschlägen' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Zu den Vorschlägen' })).toBeInTheDocument();
   });
 
   it('shows a clear message when another KI-Schnitt is running', async () => {

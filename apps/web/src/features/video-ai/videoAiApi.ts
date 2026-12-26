@@ -8,6 +8,7 @@ import {
   type ApplyVideoAiOpsBody,
   type CreateVideoAiProjectBody,
   type ReviseVideoAiBody,
+  type SetVideoAiChangeBody,
   type VideoAiInputRole,
   type VideoAiProjectDto,
   type VideoAiRenderDto,
@@ -17,7 +18,10 @@ import { getContractsClient } from '@gruenerator/shared/api';
 import { uploadMedia } from '@gruenerator/shared/media-library';
 import { queryOptions } from '@tanstack/react-query';
 
+import { resolveApiAssetUrl } from '@/utils/platform';
 import { uploadToMediathekResumable } from '@/utils/resumableMediaUpload';
+
+const apiBase = (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? '/api';
 
 export const projectsQueryKey = ['video-ai-projects'] as const;
 export const projectQueryKey = (ref: string) => ['video-ai-projects', ref] as const;
@@ -114,6 +118,12 @@ export async function revise(id: string, body: ReviseVideoAiBody) {
   fail(res.body, 'Die Korrektur hat nicht geklappt.');
 }
 
+export async function setChange(id: string, changeId: string, body: SetVideoAiChangeBody) {
+  const res = await client().setChange({ params: { id, changeId }, body });
+  if (res.status === 200) return res.body;
+  fail(res.body, 'Die Änderung ließ sich nicht zurücknehmen.');
+}
+
 export async function selectVersion(id: string, version: number) {
   const res = await client().selectVersion({ params: { id, version } });
   if (res.status === 200) return res.body;
@@ -170,6 +180,10 @@ export async function removeProject(id: string) {
   if (res.status === 200) return;
   fail(res.body, 'Der KI-Schnitt ließ sich nicht löschen.');
 }
+
+/** The picture of a sentence (`c1.s3`) or a clip (`c1`). */
+export const stillUrl = (projectId: string, ref: string) =>
+  resolveApiAssetUrl(`${apiBase}/video-ai/projects/${projectId}/stills/${ref}`);
 
 // --- new material ----------------------------------------------------------
 

@@ -1,20 +1,26 @@
-/** The project's title as the page heading, renamed in place. */
+/** The project's title as the page heading, renamed in place: Enter saves, Escape does not. */
 import { type VideoAiProjectDto } from '@gruenerator/contracts';
-import { announce, Button, FieldError, Input } from '@gruenerator/ui';
+import { announce, cn, Input } from '@gruenerator/ui';
 import { useMutation } from '@tanstack/react-query';
-import { Loader2, Pencil } from 'lucide-react';
-import { useEffect, useId, useRef, useState } from 'react';
+import { Pencil } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
 
+import { iconButton } from './cut/styles';
 import { useProjectStore } from './useProjectStore';
 import { renameProject } from './videoAiApi';
 
 const MAX_TITLE_CHARS = 120;
 
-export function ProjectTitle({ project }: { project: VideoAiProjectDto }) {
-  const id = useId();
+export function ProjectTitle({
+  project,
+  compact = false,
+}: {
+  project: VideoAiProjectDto;
+  compact?: boolean;
+}) {
   const { store, refetch } = useProjectStore(project);
   const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const editing = draft !== null;
   const input = useRef<HTMLInputElement>(null);
   const pencil = useRef<HTMLButtonElement>(null);
@@ -29,91 +35,61 @@ export function ProjectTitle({ project }: { project: VideoAiProjectDto }) {
     wasEditing.current = editing;
   }, [editing]);
 
-  const close = () => {
-    setDraft(null);
-    setError(null);
-  };
   const rename = useMutation({
     mutationFn: (title: string) => renameProject(project.id, title),
     onSuccess: (next) => {
       store(next);
       void refetch();
       announce('Titel gespeichert.');
-      close();
+      setDraft(null);
     },
-    onError: (e) => setError(e.message),
+    onError: (error) => toast.error(error.message),
   });
+  const save = () => {
+    const title = draft?.trim() ?? '';
+    if (rename.isPending) return;
+    if (title === '' || title === project.title) setDraft(null);
+    else rename.mutate(title);
+  };
 
-  if (!editing) {
-    return (
-      <div className="mt-xs flex items-start gap-xs">
-        <h1 className="min-w-0 text-2xl font-semibold text-foreground-heading [overflow-wrap:anywhere]">
-          {project.title}
-        </h1>
-        <Button
+  return (
+    <div className={cn('flex min-w-0 items-center gap-1', compact && 'flex-1')}>
+      <h1
+        className={cn(
+          'min-w-0 truncate font-semibold',
+          compact ? 'flex-1 text-center text-[17px]' : 'text-[19px]',
+          editing && 'sr-only'
+        )}
+      >
+        {project.title}
+      </h1>
+      {editing ? (
+        <Input
+          ref={input}
+          aria-label="Titel"
+          value={draft}
+          maxLength={MAX_TITLE_CHARS}
+          readOnly={rename.isPending}
+          aria-invalid={rename.isError}
+          className="h-10 min-w-0 flex-[1_1_16rem]"
+          onChange={(e) => setDraft(e.target.value)}
+          onBlur={save}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter') save();
+            else if (e.key === 'Escape') setDraft(null);
+          }}
+        />
+      ) : (
+        <button
           ref={pencil}
-          variant="ghost"
-          size="icon-sm"
-          className="touch-target"
-          aria-label="Titel ändern"
+          type="button"
+          className={iconButton}
+          aria-label="Umbenennen"
           onClick={() => setDraft(project.title)}
         >
-          <Pencil aria-hidden />
-        </Button>
-      </div>
-    );
-  }
-
-  const save = () => {
-    if (rename.isPending) return;
-    const title = draft.trim();
-    if (title.length === 0) {
-      setError('Gib dem KI-Schnitt einen Titel.');
-      input.current?.focus();
-    } else if (title === project.title) {
-      close();
-    } else {
-      setError(null);
-      rename.mutate(title);
-    }
-  };
-  return (
-    <>
-      <h1 className="sr-only">{project.title}</h1>
-      <form
-        className="mt-xs"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
-        <label htmlFor={`${id}-title`} className="sr-only">
-          Titel
-        </label>
-        <div className="flex flex-wrap items-center gap-xs">
-          <Input
-            ref={input}
-            id={`${id}-title`}
-            value={draft}
-            maxLength={MAX_TITLE_CHARS}
-            className="min-w-0 flex-[1_1_16rem]"
-            aria-invalid={error !== null}
-            aria-describedby={error === null ? undefined : `${id}-error`}
-            onChange={(e) => setDraft(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Escape' && !rename.isPending) close();
-            }}
-          />
-          <Button type="submit" variant="outline" aria-disabled={rename.isPending}>
-            {rename.isPending && <Loader2 className="animate-spin" aria-hidden />}
-            Speichern
-          </Button>
-          <Button type="button" variant="ghost" onClick={close} disabled={rename.isPending}>
-            Abbrechen
-          </Button>
-        </div>
-        <FieldError id={`${id}-error`}>{error}</FieldError>
-      </form>
-    </>
+          <Pencil className="size-4" aria-hidden />
+        </button>
+      )}
+    </div>
   );
 }

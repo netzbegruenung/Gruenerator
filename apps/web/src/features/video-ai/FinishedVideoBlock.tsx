@@ -138,18 +138,7 @@ function RenderCard({
   );
 }
 
-export function FinishedVideoBlock({
-  project,
-  onEditor,
-  editorPending,
-  unsavedCaptions,
-}: {
-  project: VideoAiProjectDto;
-  onEditor: () => void;
-  editorPending: boolean;
-  /** Caption edits that neither way on would take along. */
-  unsavedCaptions: boolean;
-}) {
+export function FinishedVideoBlock({ project }: { project: VideoAiProjectDto }) {
   const id = useId();
   const { refetch } = useProjectStore(project);
   const version = project.version ?? 1;
@@ -175,44 +164,20 @@ export function FinishedVideoBlock({
       ? `Version ${otherRunning.version} wird gerendert …`
       : '';
   useAnnouncement(status);
-  if (project.handedOff && renders.length === 0) return null;
   return (
     <section aria-labelledby={`${id}-finished`} className="space-y-sm">
       <h2 id={`${id}-finished`} className="text-lg font-semibold text-foreground-heading">
         Fertiges Video
       </h2>
-      {!project.handedOff && (
-        <>
-          {unsavedCaptions && (
-            <p className="text-sm">
-              Deine geänderten Untertitel sind noch nicht gespeichert und kämen hier nicht mit.
-            </p>
-          )}
-          <Button
-            size="lg"
-            className="w-full"
-            onClick={() => start.mutate()}
-            disabled={start.isPending || running}
-          >
-            {(start.isPending || running) && <Loader2 className="animate-spin" aria-hidden />}
-            Fertiges Video erstellen
-          </Button>
-          <div className="flex flex-col gap-xs sm:flex-row sm:items-center sm:gap-sm">
-            <Button
-              variant="outline"
-              onClick={onEditor}
-              disabled={editorPending}
-              aria-describedby={`${id}-editor`}
-            >
-              Im Editor weiterbearbeiten
-            </Button>
-            <p id={`${id}-editor`} className="text-xs text-muted-foreground">
-              Danach endet die Korrektur mit der KI; im Editor geht alles von Hand weiter. Der
-              Editor läuft am besten am Computer.
-            </p>
-          </div>
-        </>
-      )}
+      <Button
+        size="lg"
+        className="w-full"
+        onClick={() => start.mutate()}
+        disabled={start.isPending || running}
+      >
+        {(start.isPending || running) && <Loader2 className="animate-spin" aria-hidden />}
+        Fertiges Video erstellen
+      </Button>
       {status && <p>{status}</p>}
       {render?.status === 'failed' && (
         <p role="alert" className="text-sm text-red-600 dark:text-red-400">
