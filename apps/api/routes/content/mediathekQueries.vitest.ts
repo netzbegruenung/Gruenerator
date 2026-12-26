@@ -8,6 +8,15 @@ vi.mock('../../database/services/PostgresService/PostgresService.js', async (imp
   getPostgresInstance: () => ({ query }),
 }));
 
+const sites = vi.hoisted(() => ({ list: vi.fn(), entitled: vi.fn() }));
+vi.mock('../../services/sites/siteService.js', () => ({
+  listSitesFor: sites.list,
+  publicSiteOrigin: () => 'https://grsites.de',
+}));
+vi.mock('../../services/user/sitesEntitlement.js', () => ({
+  isUserSitesEntitled: sites.entitled,
+}));
+
 const { listMediathek } = await import('./mediathekQueries.js');
 
 const mediaRow = (id: string, extra: Record<string, unknown> = {}) => ({
@@ -53,6 +62,8 @@ const pageSql = () => query.mock.calls.find(([sql]) => sql.includes('WITH entrie
 
 beforeEach(() => {
   query.mockReset();
+  sites.list.mockReset().mockResolvedValue([]);
+  sites.entitled.mockReset().mockResolvedValue(true);
 });
 
 describe('listMediathek', () => {
@@ -275,4 +286,62 @@ describe('listMediathek with office=1 (the Workplace)', () => {
     expect(sql).toContain('search_text ILIKE $5');
     expect(params[4]).toBe('%Haushalt%');
   });
+});
+
+describe('listMediathek with sites=1 (the Workplace on web)', () => {
+  const site = (id: string) => ({
+    id,
+    subdomain: `anna-${id}`,
+    site_title: 'Anna',
+    is_published: true,
+    last_published: '2026-12-01T10:00:00.000Z',
+    moderation: 'ok',
+    updated_at: '2026-12-01T10:00:00.000Z',
+    profile_image: null,
+    theme: null,
+    preview: null,
+    role: 'admin',
+    group: null,
+    is_creator: true,
+  });
+
+  it('leaves sites out, and unread, unless the client asks for them', async () => {
+    respond([], {});
+    await listMediathek('u1', { typ: 'all', office: '1' });
+    expect(pageSql()).not.toContain("SELECT 'site'");
+    expect(sites.list).not.toHaveBeenCalled();
+  });
+
+  it('gives an account without Sites none', async () => {
+    sites.entitled.mockResolvedValue(false);
+    respond([], {});
+    await listMediathek('u1', { typ: 'site', sites: '1' });
+    expect(sites.list).not.toHaveBeenCalled();
+    expect(pageSql()).not.toContain("SELECT 'site'");
+  });
+
+  it('returns the sites the person may open, in page order', async () => {
+    sites.list.mockResolvedValue([site('s1'), site('s2')]);
+    respond(
+      [
+        { kind: 'site', id: 's1' },
+        { kind: 'media', id: 'm1' },
+      ],
+      { media: [mediaRow('m1')] }
+    );
+    const result = await listMediathek('u1', { sites: '1' });
+    expect(mediathekResponseSchema.safeParse(result).success).toBe(true);
+    expect(result.items.map((i) => `${i.kind}:${i.id}`)).toEqual(['site:s1', 'media:m1']);
+    expect(result.items[0]).toMatchObject({ public_origin: 'https://grsites.de', role: 'admin' });
+    expect(query.mock.calls[0]![1]).toContainEqual(['s1', 's2']);
+  });
+
+  it.each([{ typ: 'doc' }, { format: 'story-portrait' }] as const)(
+    'does not read sites for %o, which can hold none',
+    async (narrowed) => {
+      respond([], {});
+      await listMediathek('u1', { ...narrowed, sites: '1' });
+      expect(sites.list).not.toHaveBeenCalled();
+    }
+  );
 });

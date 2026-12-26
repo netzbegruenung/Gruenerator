@@ -32,4 +32,11 @@ describe('fetchMediathekPage', () => {
     await fetchMediathekPage({ ...query, search: '   ' }, 0, 50);
     expect(listMediathek.mock.calls[0]?.[0].query).not.toHaveProperty('search');
   });
+
+  it('asks for sites only when the caller draws them', async () => {
+    await fetchMediathekPage({ ...query, search: '' }, 0, 50);
+    expect(listMediathek.mock.calls[0]?.[0].query).not.toHaveProperty('sites');
+    await fetchMediathekPage({ ...query, search: '', sites: true }, 0, 50);
+    expect(listMediathek.mock.calls[1]?.[0].query.sites).toBe('1');
+  });
 });
