@@ -13,14 +13,14 @@ import {
   NOTIFICATION_LIST_SCOPES,
   NOTIFICATIONS_PAGE_SIZE,
   nextNotificationOffset,
+  toNotificationPage,
   withNotificationRead,
   withoutNotification,
   withoutNotifications,
   type NotificationListScope,
+  type NotificationPage,
   type NotificationPages,
 } from './cache.js';
-
-import type { NotificationDto } from '@gruenerator/contracts';
 
 /** Prefix of every list and count query: invalidating it refreshes all of them. */
 export const NOTIFICATIONS_QUERY_KEY = ['notifications'] as const;
@@ -31,7 +31,8 @@ const listKey = (scope: NotificationListScope) =>
 const POLL_INTERVAL_MS = 60_000;
 
 // Outside the hook: a stable `select` keeps `data` referentially stable.
-const flattenPages = (data: InfiniteData<NotificationDto[]>) => data.pages.flat();
+const flattenPages = (data: InfiniteData<NotificationPage>) =>
+  data.pages.flatMap((page) => page.rows);
 
 export interface NotificationListOptions {
   scope: NotificationListScope;
@@ -59,7 +60,7 @@ export function useNotificationList({
         },
       });
       if (res.status !== 200) throw new ApiError(res.status, 'Failed to fetch notifications');
-      return res.body;
+      return toNotificationPage(res.body);
     },
     initialPageParam: 0,
     getNextPageParam: (_last, pages) => nextNotificationOffset(pages),
