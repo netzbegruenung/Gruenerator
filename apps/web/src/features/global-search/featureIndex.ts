@@ -100,7 +100,7 @@ export function buildFeatureIndex({
     push(tool);
   }
 
-  for (const item of Object.values(getDirectMenuItems({ isAustrian, canSeeSites }))) {
+  for (const item of Object.values(getDirectMenuItems({ isAustrian }))) {
     if (!item.path) continue;
     push({
       id: item.id,

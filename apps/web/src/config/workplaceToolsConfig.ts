@@ -21,8 +21,6 @@ import { MCP_GUIDE_URL, NEWSLETTER_SIGNUP_URL } from './newsletter';
 import type { IconType } from './icons';
 import type { OfficeCreateKind, OfficeSuiteActionId, ToolAudience, ToolId } from './toolRegistry';
 
-import { PiGlobe } from '@/config/shellIcons.generated';
-
 export { type OfficeCreateKind } from './toolRegistry';
 
 type RegisteredTile = WorkplaceToolItem & { id: ToolId };
@@ -185,14 +183,6 @@ export const WORKPLACE_TOOLS: WorkplaceToolItem[] = [
     description: 'Chats & Inhalte bündeln',
     path: '/projekte',
     icon: getIcon('navigation', 'projekte')!,
-  },
-  {
-    id: 'sites',
-    title: 'Sites',
-    description: 'Website für deine Kandidatur',
-    path: '/sites',
-    icon: PiGlobe,
-    badge: 'Neu',
   },
 ] satisfies RegisteredTile[];
 

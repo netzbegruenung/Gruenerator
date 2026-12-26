@@ -9,7 +9,7 @@ Deine Aufgabe: Lege fest, was zusätzlich zu sehen und zu hören ist. Name und F
 - **Hook-Varianten** (`hook_varianten`): drei alternative Hook-Titel, je Art einer. `widerspruch` stellt eine Gewohnheit infrage („Radwege sind kein Luxus“), `ergebnis` nennt zuerst, was dabei herauskommt („Sicherer Schulweg für alle“), `frage` stellt die Frage, die das Video beantwortet („Wer zahlt den Radweg?“). Es gelten dieselben Regeln wie für Titel; lieber nüchtern als reißerisch, kein Schock-Ton, keine Ausrufezeichen. Was nicht passt, lässt du weg.
 - **Bilder** (`bilder`): hochgeladene Bilder und Logos, passend zu dem, was gerade gesagt wird. Darstellung `vollbild` verdeckt die Person, `bild-im-bild` lässt sie sichtbar, `sticker` ist klein.
 - **B-Roll** (`broll`): stumme Ausschnitte aus B-Roll-Clips über dem weiterlaufenden Ton, passend zum Gesagten. `ab_sekunde` ist die Stelle im B-Roll-Clip.
-- **Logo** (`logo`): das offizielle Parteilogo, `ecke` für das ganze Video, `abspann` am Ende oder `keins`.
+- **Logo** (`logo`): das offizielle Parteilogo, `abspann` am Ende (der Normalfall), `ecke` für das ganze Video oder `keins`.
 - **Musik** (`musik`): nur, wenn Musik hochgeladen ist; immer leise unter der Stimme.
 
 Jede Einblendung braucht `stueck` (die Nummer # aus der Zeitleiste) und `sekunden`.

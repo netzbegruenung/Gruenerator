@@ -7,6 +7,8 @@ import {
 import { useCallback, useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
+import { useCanSeeSites } from '../../../config/sitesGate';
+
 import type { SortOrder } from '@gruenerator/shared/media-library';
 
 export type MediaTypeFilter = MediathekFilter;
@@ -40,7 +42,9 @@ export interface MediaLibraryFilters {
  */
 export function useMediaLibraryFilters(): MediaLibraryFilters {
   const [params, setParams] = useSearchParams();
-  const type = mediathekFilterSchema.catch('all').parse(params.get('typ'));
+  const canSeeSites = useCanSeeSites();
+  const requested = mediathekFilterSchema.catch('all').parse(params.get('typ'));
+  const type = requested === 'site' && !canSeeSites ? 'all' : requested;
   const sort: SortOrder = params.get('sort') === 'oldest' ? 'oldest' : 'newest';
   const format =
     type === 'design'

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { checkMaterial } from '../material.js';
+import { checkAddedMaterial, checkMaterial } from '../material.js';
 import { type MediaForInput } from '../projectRepository.js';
 
 const ID = (n: number) => `00000000-0000-4000-8000-00000000000${n}`;
@@ -19,6 +19,41 @@ function row(n: number, media_type: string, extra: Partial<MediaForInput> = {}):
   };
 }
 
+describe('checkAddedMaterial', () => {
+  const has = [
+    { id: 'c2', mediaId: ID(1), role: 'footage' as const, title: 'Alt' },
+    { id: 'a1', mediaId: ID(2), role: 'image' as const, title: 'Bild' },
+  ];
+  const add = (role: 'footage' | 'image', media: MediaForInput, used = 60) =>
+    checkAddedMaterial([{ mediaId: ID(3), role }], [media], new Map(), has, used);
+
+  it('goes on counting after the ids the cut uses, and needs no footage', () => {
+    expect(add('footage', row(3, 'video'))).toMatchObject({
+      ok: true,
+      clipSeconds: 60,
+      inputs: [{ id: 'c3' }],
+    });
+    expect(add('image', row(3, 'image'))).toMatchObject({
+      ok: true,
+      clipSeconds: 0,
+      inputs: [{ id: 'a2' }],
+    });
+  });
+
+  it('counts the limits with what is there and refuses a file twice', () => {
+    expect(add('footage', row(3, 'video'), 14.5 * 60)).toMatchObject({ ok: false });
+    expect(
+      checkAddedMaterial(
+        [{ mediaId: ID(1), role: 'footage' }],
+        [row(1, 'video')],
+        new Map(),
+        has,
+        0
+      )
+    ).toEqual({ ok: false, error: expect.stringContaining('schon in diesem Reel') });
+  });
+});
+
 describe('checkMaterial', () => {
   it('numbers clips and assets separately and sums the clip seconds', () => {
     const result = checkMaterial(
@@ -34,9 +69,9 @@ describe('checkMaterial', () => {
       ok: true,
       clipSeconds: 68,
       inputs: [
-        { id: 'c1', mediaId: ID(1), role: 'footage', title: 'Datei 1' },
+        { id: 'c1', mediaId: ID(1), role: 'footage', title: 'Datei 1', durationSeconds: 60 },
         { id: 'a1', mediaId: ID(2), role: 'image', title: 'Datei 2' },
-        { id: 'c2', mediaId: ID(3), role: 'broll', title: 'Datei 3' },
+        { id: 'c2', mediaId: ID(3), role: 'broll', title: 'Datei 3', durationSeconds: 8 },
         { id: 'a2', mediaId: ID(4), role: 'audio', title: 'Datei 4' },
       ],
     });

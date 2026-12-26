@@ -37,6 +37,7 @@ const RENDER: ClaimedRender = {
   user_id: 'user-1',
   version: 1,
   attempts: 1,
+  cover_unit: null,
 };
 
 const faces: FaceTrack = {
@@ -216,6 +217,48 @@ describe('drainVideoAiRenders', () => {
     expect(args[args.indexOf('-frames:v') + 1]).toBe('1');
     expect(args.at(-1)).toMatch(/frame\.jpg$/);
     expect(composeCover.mock.calls).toHaveLength(1);
+  });
+
+  it('saves the texts and the progress while the video is written', async () => {
+    const h = await make();
+    h.calls.runFfmpeg.mockImplementation(
+      async (_args: string[], label: string, _limit: number, onSeconds?: (s: number) => void) => {
+        if (label === 'video-ai-render') onSeconds?.(1);
+      }
+    );
+    await drainVideoAiRenders(h.deps);
+    const at = (part: string) => h.sql.findIndex((q) => q.sql.includes(part));
+    const progress = h.sql[at('SET progress = $2')]?.params?.[1] as number;
+    expect(progress).toBeGreaterThan(0);
+    expect(progress).toBeLessThan(100);
+    expect(at('SET post_texts = $2')).toBeGreaterThan(-1);
+    expect(at('SET post_texts = $2')).toBeLessThan(at("SET status = 'ready'"));
+  });
+
+  it('takes the cover from the sentence that was chosen, and again when it changes at the end', async () => {
+    const base = await make();
+    const seconds: string[] = [];
+    base.calls.runFfmpeg.mockImplementation(async (args: string[], label: string) => {
+      if (label === 'video-ai-render-cover') seconds.push(args.join(' '));
+    });
+    const h = await make({
+      ...base.deps,
+      db: {
+        query: async <T>(text: string, params?: unknown[]) => {
+          if (text.startsWith('SELECT cover_unit')) return [{ cover_unit: 'c1.s6' }] as T[];
+          if (text.includes("SET status = 'ready'")) {
+            return [{ id: 'render-1', cover_unit: 'c1.s5' }] as T[];
+          }
+          return base.deps.db.query<T>(text, params);
+        },
+      },
+    });
+    await drainVideoAiRenders(h.deps);
+    expect(seconds).toHaveLength(2);
+    expect(seconds[0]).not.toBe(seconds[1]);
+    const replaced = base.sql.find((q) => q.sql.includes('SET cover_share_token = $2'));
+    expect(replaced?.params?.slice(2)).toEqual(['c1.s5', 'cover-token']);
+    expect(base.calls.notify).toHaveBeenCalledWith(RENDER, PROJECT, 'ready');
   });
 
   it('is a no-op when nothing is queued', async () => {

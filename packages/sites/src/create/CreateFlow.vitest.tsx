@@ -14,7 +14,8 @@ const m = vi.hoisted(() => ({
   generate: vi.fn(),
   cancel: vi.fn(),
   toastError: vi.fn(),
-  projects: [] as Array<{ id: string; name: string; isAdmin: boolean }>,
+  /** undefined: still loading. */
+  projects: [] as Array<{ id: string; name: string; isAdmin: boolean }> | undefined,
   sites: [] as Array<{ subdomain: string; group: null; is_creator: boolean }>,
   isCreating: false,
   gen: {
@@ -121,6 +122,11 @@ const generated = {
   sections: SECTIONS,
 };
 
+const LIMIT_REACHED =
+  'Du hast die Höchstzahl an Websites erreicht. Lösche eine, um eine neue anzulegen.';
+const fullQuota = () =>
+  Array.from({ length: 25 }, (_, i) => ({ subdomain: `s${i}`, group: null, is_creator: true }));
+
 const ABOUT = 'Anna, Stadträtin, Klimaschutz';
 
 /** Says who one is and sends it: that is the whole creator. */
@@ -154,6 +160,7 @@ describe('CreateFlow', () => {
     m.cancel.mockReset();
     m.toastError.mockReset();
     m.projects = [];
+    m.sites = [];
     m.gen.steps = [];
     m.gen.current = null;
     m.gen.isGenerating = false;
@@ -219,17 +226,27 @@ describe('CreateFlow', () => {
       { id: 'g2', name: 'Fraktion', isAdmin: false },
       { id: 'g1', name: 'Kreisverband', isAdmin: true },
     ];
-    m.sites = Array.from({ length: 25 }, (_, i) => ({
-      subdomain: `s${i}`,
-      group: null,
-      is_creator: true,
-    }));
+    m.sites = fullQuota();
     m.generate.mockResolvedValue(generated);
     await describe_();
+    expect(screen.queryByText(LIMIT_REACHED)).toBeNull();
     await waitFor(() =>
       expect(m.createSite).toHaveBeenCalledWith(expect.objectContaining({ group_id: 'g1' }))
     );
-    m.sites = [];
+  });
+
+  it('says the limit is reached and takes no input', () => {
+    m.sites = fullQuota();
+    render(<CreateFlow />);
+    expect(screen.getByText(LIMIT_REACHED)).toBeInTheDocument();
+    expect(screen.getByLabelText('Über dich')).toBeDisabled();
+  });
+
+  it('claims no limit while the projects are loading', () => {
+    m.sites = fullQuota();
+    m.projects = undefined;
+    render(<CreateFlow />);
+    expect(screen.queryByText(LIMIT_REACHED)).toBeNull();
   });
 
   it('shows a retryable error and runs again on retry', async () => {

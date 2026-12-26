@@ -97,15 +97,6 @@ export const TOOL_NOTES: Record<string, ToolNote> = {
     },
   },
 
-  sites: {
-    note: 'Eine eigene Website für deine Kandidatur, dein Mandat oder dein Amt: die KI schlägt aus einer kurzen Beschreibung eine fertige Seite vor, im Editor passt du sie an. Pro Konto gibt es eine Website. In der Testphase nur nach Freischaltung.',
-    platform: ['web'],
-    readMore: {
-      label: 'Sites',
-      href: '/docs/guides/texte-dokumente/kandidatur-website-veroeffentlichen',
-    },
-  },
-
   // ── Weitere ───────────────────────────────────────────────────────────────
   scanner: {
     note: 'Wandelt Fotos und Scans in bearbeitbaren Text um — praktisch für abfotografierte Anträge oder Handzettel.',

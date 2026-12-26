@@ -153,9 +153,22 @@ export function settleWithin<T>(
   });
 }
 
-export function runCapture(args: string[], label: string, limitMs: number): Promise<string> {
+export function runCapture(
+  args: string[],
+  label: string,
+  limitMs: number,
+  /** Called every few seconds with how much of the output is written. */
+  onSeconds?: (seconds: number) => void
+): Promise<string> {
   return ffmpegPool.run(() => {
-    const proc = spawnFfmpeg(['-hide_banner', '-nostats', ...args]);
+    const progress = onSeconds ? ['-progress', 'pipe:1', '-stats_period', '3'] : [];
+    const proc = spawnFfmpeg(['-hide_banner', '-nostats', ...progress, ...args]);
+    if (onSeconds) {
+      proc.stdout.on('data', (chunk: Buffer) => {
+        const us = /out_time_us=(\d+)/.exec(chunk.toString())?.[1];
+        if (us) onSeconds(Number(us) / 1_000_000);
+      });
+    }
     return settleWithin<string>(proc, limitMs, label, (resolve, reject) => {
       let stderr = '';
       proc.stderr.on('data', (chunk: Buffer) => {

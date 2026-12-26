@@ -62,7 +62,7 @@ export function ClipPager({ parentId, currentId }: { parentId: string; currentId
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
+      if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey || isTyping(e.target)) return;
       const to = e.key === 'ArrowLeft' ? prev : e.key === 'ArrowRight' ? next : null;
       if (to) void navigate(clipPath(to));
     };

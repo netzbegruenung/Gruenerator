@@ -769,6 +769,8 @@ test.describe('Barrierefreiheit: Weiterleitungen', () => {
       page,
     }) => {
       test.setTimeout(180_000);
+      // `/sites` leitet nur freigeschaltete Konten weiter (sitesGate).
+      await page.addInitScript(() => sessionStorage.setItem('gr.devBypassAdmin', 'true'));
       await gotoAuthenticated(page, 'light', '/apps');
       for (const { muster, url } of gruppe) {
         await page.evaluate((ziel) => {
@@ -1204,6 +1206,19 @@ const ZUSTAENDE: Zustand[] = [
     scope: '[role="menu"]',
     herstellen: async (page) => {
       await page.getByRole('button', { name: 'Dokumentoptionen' }).first().click();
+    },
+  },
+  {
+    // `/sites` leitet hierher weiter; Karten und Chatbots sieht nur ein freigeschaltetes Konto.
+    name: 'Websites im Workplace',
+    route: '/workplace',
+    scope: 'main',
+    herstellen: async (page) => {
+      await page.evaluate(() => sessionStorage.setItem('gr.devBypassAdmin', 'true'));
+      await page.goto('/sites', { waitUntil: 'domcontentloaded' });
+      await expect(page).toHaveURL(/\/workplace\?typ=site$/, { timeout: 15_000 });
+      await expect(page.getByRole('link', { name: /Prüf-Site/ })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Chatbots' })).toBeVisible();
     },
   },
   {

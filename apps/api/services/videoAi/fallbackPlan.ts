@@ -62,7 +62,7 @@ export function fallbackDesign(input: FallbackDesignInput): VideoAiEdl {
     });
   }
   // The official logo of the country, from the editor's catalog — not an upload.
-  overlays.push({ kind: 'logo', placement: 'ecke' });
+  overlays.push({ kind: 'logo', placement: 'abspann' });
   return {
     version: 1,
     format: input.format,

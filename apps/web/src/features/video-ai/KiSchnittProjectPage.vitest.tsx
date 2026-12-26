@@ -1,5 +1,4 @@
 import {
-  type VideoAiHookTitleVariant,
   type VideoAiProjectDto,
   type VideoAiTimeline,
   videoAiProjectDtoSchema,
@@ -10,10 +9,10 @@ import { Announcer } from '@gruenerator/ui';
 import { fireEvent } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../test/msw-server';
-import { axe, renderWithProviders, screen, waitFor, within } from '../../test-utils';
+import { axe, renderWithProviders, screen, waitFor } from '../../test-utils';
 
 import KiSchnittProjectPage from './KiSchnittProjectPage';
 
@@ -118,6 +117,9 @@ function serveTimelines(byVersion: Record<number, [string | null, string][]>) {
 }
 
 beforeEach(() => serveTimelines({}));
+beforeAll(() => {
+  Element.prototype.scrollIntoView = vi.fn();
+});
 
 function serve(project: VideoAiProjectDto) {
   const parsed = videoAiProjectDtoSchema.parse(project);
@@ -132,6 +134,7 @@ function render(route: string) {
       <Announcer />
       <Routes>
         <Route path="/studio/ki-schnitt/:slug" element={<KiSchnittProjectPage />} />
+        <Route path="/studio/ki-schnitt/:slug/:step" element={<KiSchnittProjectPage />} />
       </Routes>
     </>,
     { route }
@@ -139,8 +142,8 @@ function render(route: string) {
 }
 
 describe('KiSchnittProjectPage', () => {
-  it('trashes a failed project and shows no empty error line', async () => {
-    serve({ ...failed, error: null });
+  it('says what went wrong, that the files are there, and trashes on demand', async () => {
+    serve({ ...failed, inputs: [{ ...failed.inputs[0], durationSeconds: 150 }] });
     const removed: string[] = [];
     server.use(
       http.delete('http://localhost/api/video-ai/projects/:id', ({ params }) => {
@@ -149,11 +152,21 @@ describe('KiSchnittProjectPage', () => {
       })
     );
     const { container, user } = render('/studio/ki-schnitt/failed1');
-    const trash = await screen.findByRole('button', { name: 'In den Papierkorb' });
-    expect(screen.getByRole('alert').querySelectorAll('p:empty')).toHaveLength(0);
+    expect(await screen.findByRole('heading', { name: 'Das hat nicht geklappt' })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'In den Videos wird nichts gesprochen. Deine Videos sind noch da, die 1,25 Bäume hast du zurück.'
+    );
+    expect(screen.getByRole('link', { name: 'Material ändern' })).toBeInTheDocument();
     expect(await axe(container)).toHaveNoViolations();
-    await user.click(trash);
+    await user.click(screen.getByRole('button', { name: 'In den Papierkorb' }));
     await waitFor(() => expect(removed).toEqual([failed.id]));
+  });
+
+  it('does not claim a refund while the price still counts for another reel', async () => {
+    serve({ ...failed, retryPaid: true });
+    render('/studio/ki-schnitt/failed1');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Kostet nichts.');
+    expect(screen.getByRole('alert')).not.toHaveTextContent('zurück');
   });
 
   it('shows a cancelled project as a status, not as an error', async () => {
@@ -161,43 +174,27 @@ describe('KiSchnittProjectPage', () => {
     const { container } = render('/studio/ki-schnitt/cancel1');
     expect(await screen.findByRole('heading', { name: 'Abgebrochen' })).toBeInTheDocument();
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    expect(screen.getByRole('status')).toHaveTextContent('Abgebrochen');
-    expect(screen.getByRole('button', { name: 'In den Papierkorb' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Neuen KI-Schnitt anlegen' })).toBeInTheDocument();
+    expect(screen.getByRole('status')).not.toHaveTextContent('zurück');
     expect(await axe(container)).toHaveNoViolations();
   });
 
-  it('marks the running step while the worker is cutting', async () => {
-    serve({ ...active, status: 'cutting' });
+  it('marks the running step and names a clip that is left out', async () => {
+    serve({
+      ...active,
+      status: 'cutting',
+      analysedClipIds: ['c1'],
+      skippedClips: [{ clipId: 'c1', reason: 'Die Datei lässt sich nicht lesen.' }],
+    });
     const { container } = render('/studio/ki-schnitt/active1');
-    expect(await screen.findByText('Schneiden')).toHaveAttribute('aria-current', 'step');
-    expect(screen.getByText('Sichten')).not.toHaveAttribute('aria-current');
-    expect(screen.getByText('Gestalten')).not.toHaveAttribute('aria-current');
-    expect(await axe(container)).toHaveNoViolations();
-  });
-
-  it('marks no step while the project is still queued', async () => {
-    serve({ ...active, status: 'queued' });
-    render('/studio/ki-schnitt/active1');
-    await screen.findByText('Sichten');
-    for (const step of ['Sichten', 'Schneiden', 'Gestalten']) {
-      expect(screen.getByText(step)).not.toHaveAttribute('aria-current');
-    }
-  });
-
-  it('keeps the section headings below the page title and passes axe', async () => {
-    serve(ready);
-    const { container } = render('/studio/ki-schnitt/ready1');
-    const h2 = await screen.findByRole('heading', { level: 2, name: 'Rausgeschnitten' });
-    expect(h2.className).toContain('text-lg');
-    expect(screen.getByRole('heading', { level: 2, name: 'Hinweise zum Material' })).toHaveClass(
-      'sr-only'
+    expect(await screen.findByText('Szenen werden geschnitten')).toHaveAttribute(
+      'aria-current',
+      'step'
     );
-    expect(screen.getByText('Der stärkste Satz steht als Hook vorn.')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'In den Papierkorb' })).toBeInTheDocument();
-    // The preview iframe points at the separate editor app, which jsdom does not load;
-    // axe would try to message into it ("Respondable target must be a frame").
-    expect(await axe(container, { iframes: false })).toHaveNoViolations();
+    expect(screen.getByText('Angesehen')).not.toHaveAttribute('aria-current');
+    expect(screen.getByRole('region', { name: 'Stand' })).toHaveTextContent(
+      'IMG_4411.mov ist nicht dabei. Die Datei lässt sich nicht lesen. Der Schnitt läuft weiter.'
+    );
+    expect(await axe(container)).toHaveNoViolations();
   });
 
   it('starts a failed project again without a new upload and polls until it is ready', async () => {
@@ -217,14 +214,87 @@ describe('KiSchnittProjectPage', () => {
     );
     const { container, user } = render('/studio/ki-schnitt/failed1');
     await user.click(await screen.findByRole('button', { name: 'Nochmal versuchen' }));
-    const panel = (await screen.findByText('Wartet auf den Start …')).parentElement;
+    const panel = await screen.findByRole('region', { name: 'Stand' });
     expect(retries).toBe(1);
     await waitFor(() => expect(panel).toHaveFocus());
     expect(await axe(container)).toHaveNoViolations();
     expect(
-      await screen.findByRole('heading', { name: 'Was soll anders werden?' }, { timeout: 8000 })
+      await screen.findByRole('region', { name: 'Szenen' }, { timeout: 8000 })
     ).toBeInTheDocument();
   }, 12000);
+
+  describe('several topics', () => {
+    const theme = (n: number, title: string, matchesBrief: boolean) => ({
+      id: `t${n}`,
+      title,
+      quote: `Satz ${n}.`,
+      seconds: 65,
+      clipIds: ['c1'],
+      matchesBrief,
+    });
+    const asking = (matches: boolean) =>
+      videoAiProjectDtoSchema.parse({
+        ...base,
+        slugSuffix: 'themes',
+        status: 'ready',
+        themes: [theme(1, 'Leben auf dem Dorf', matches), theme(2, 'Weihnachtsgruß', false)],
+        chosenThemeIds: null,
+      });
+    const answer = () => {
+      const bodies: unknown[] = [];
+      server.use(
+        http.post('http://localhost/api/video-ai/projects/:id/themes', async ({ request }) => {
+          bodies.push(await request.json());
+          return HttpResponse.json(
+            { projects: [{ id: ID(1), slugSuffix: 'themes' }] },
+            { status: 202 }
+          );
+        })
+      );
+      return bodies;
+    };
+
+    it('preselects the topic of the brief and cuts one reel', async () => {
+      serve(asking(true));
+      const bodies = answer();
+      const { container, user } = render('/studio/ki-schnitt/themes');
+      expect(
+        await screen.findByRole('heading', { name: 'In deinen Videos stecken zwei Themen' })
+      ).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: /Leben auf dem Dorf/ })).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(await axe(container)).toHaveNoViolations();
+      await user.click(screen.getByRole('button', { name: 'Reel schneiden' }));
+      await waitFor(() => expect(bodies).toEqual([{ themeIds: ['t1'], together: false }]));
+    });
+
+    it('offers one reel per topic, or all in one', async () => {
+      serve(asking(false));
+      const bodies = answer();
+      const { user } = render('/studio/ki-schnitt/themes');
+      expect(await screen.findByRole('button', { name: 'Wähl ein Thema' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: /Leben auf dem Dorf/ }));
+      await user.click(screen.getByRole('button', { name: /Weihnachtsgruß/ }));
+      expect(screen.getByRole('button', { name: '2 Reels schneiden' })).toBeEnabled();
+      await user.click(screen.getByRole('button', { name: 'Alles in ein Reel' }));
+      await waitFor(() => expect(bodies).toEqual([{ themeIds: ['t1', 't2'], together: true }]));
+    });
+  });
+
+  it('opens the clips under „Material“ and keeps the cut while new files are looked at', async () => {
+    serve({
+      ...ready,
+      status: 'analyzing',
+      inputs: [...ready.inputs, { id: 'c2', mediaId: ID(8), role: 'footage', title: 'neu.mov' }],
+      analysedClipIds: ['c1'],
+    });
+    render('/studio/ki-schnitt/ready1/material');
+    expect(await screen.findByRole('tab', { name: 'Clips', selected: true })).toBeInTheDocument();
+    expect(screen.getByText('neu.mov').closest('li')).toHaveTextContent('Wird angesehen …');
+    expect(screen.getByRole('button', { name: 'Videos, Bilder oder Musik' })).toBeDisabled();
+  });
 
   describe('title', () => {
     it('renames in place and gives the focus back', async () => {
@@ -240,18 +310,15 @@ describe('KiSchnittProjectPage', () => {
         })
       );
       const { container, user } = render('/studio/ki-schnitt/ready1');
-      await user.click(await screen.findByRole('button', { name: 'Titel ändern' }));
+      await user.click(await screen.findByRole('button', { name: 'Umbenennen' }));
       const field = screen.getByRole('textbox', { name: 'Titel' });
       expect(field).toHaveFocus();
       expect(await axe(container, { iframes: false })).toHaveNoViolations();
       await user.clear(field);
-      await user.keyboard('{Enter}');
-      expect(await screen.findByText('Gib dem KI-Schnitt einen Titel.')).toBeInTheDocument();
-      expect(field).toHaveAttribute('aria-invalid', 'true');
       await user.type(field, ' Radweg Alfter {Enter}');
       expect(await screen.findByRole('heading', { level: 1, name: 'Radweg Alfter' })).toBeVisible();
       expect(bodies).toEqual([{ title: 'Radweg Alfter' }]);
-      expect(screen.getByRole('button', { name: 'Titel ändern' })).toHaveFocus();
+      expect(screen.getByRole('button', { name: 'Umbenennen' })).toHaveFocus();
     });
 
     it('keeps the typed title when saving fails, and Escape drops it', async () => {
@@ -262,283 +329,13 @@ describe('KiSchnittProjectPage', () => {
         )
       );
       const { user } = render('/studio/ki-schnitt/ready1');
-      await user.click(await screen.findByRole('button', { name: 'Titel ändern' }));
+      await user.click(await screen.findByRole('button', { name: 'Umbenennen' }));
       await user.keyboard('Neu{Enter}');
-      expect(await screen.findByText('Gibt es nicht mehr.')).toBeInTheDocument();
-      expect(screen.getByRole('textbox', { name: 'Titel' })).toHaveValue('Neu');
+      const field = screen.getByRole('textbox', { name: 'Titel' });
+      await waitFor(() => expect(field).toHaveAttribute('aria-invalid', 'true'));
+      expect(field).toHaveValue('Neu');
       await user.keyboard('{Escape}');
       expect(screen.getByRole('heading', { level: 1, name: ready.title })).toBeVisible();
-    });
-  });
-
-  describe('correction', () => {
-    it('comes right after the preview and shows progress and the reply on the page', async () => {
-      serve(ready);
-      const bodies: unknown[] = [];
-      let release: () => void = () => {};
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      server.use(
-        http.post('http://localhost/api/video-ai/projects/:id/revise', async ({ request }) => {
-          bodies.push(await request.json());
-          await gate;
-          return HttpResponse.json({
-            project: { ...ready, version: 3 },
-            reply: 'Der Satz ist raus. Das Logo ging nicht.',
-          });
-        })
-      );
-      const { container, user } = render('/studio/ki-schnitt/ready1');
-      const field = await screen.findByRole('textbox', { name: 'Was soll anders werden?' });
-      expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(
-        'Was soll anders werden?'
-      );
-      const send = screen.getByRole('button', { name: /Korrigieren/ });
-      expect(send).toHaveAttribute('aria-disabled', 'true');
-      await user.click(screen.getByRole('button', { name: 'Stelle 0:00 merken' }));
-      await user.type(field, 'Satz raus, Logo ans Ende');
-      await user.click(send);
-      expect(await screen.findByText(/arbeitet an deiner Korrektur\. Bis dahin/)).toBeVisible();
-      await user.click(send);
-      release();
-      const reply = await screen.findByText('Der Satz ist raus. Das Logo ging nicht.', {
-        selector: 'section p',
-      });
-      expect(reply.closest('section')).toContainElement(field);
-      expect(screen.getByText('Dein Wunsch: „Satz raus, Logo ans Ende“')).toBeVisible();
-      expect(field).toHaveValue('');
-      expect(send).toHaveFocus();
-      expect(bodies).toEqual([
-        { baseVersion: 2, feedback: 'Satz raus, Logo ans Ende', times: [0] },
-      ]);
-      expect(await axe(container, { iframes: false })).toHaveNoViolations();
-    });
-
-    it('keeps the wish when the round fails', async () => {
-      serve(ready);
-      server.use(
-        http.post('http://localhost/api/video-ai/projects/:id/revise', () =>
-          HttpResponse.json({ error: 'Gerade ist viel los.' }, { status: 503 })
-        )
-      );
-      const { user } = render('/studio/ki-schnitt/ready1');
-      const field = await screen.findByRole('textbox', { name: 'Was soll anders werden?' });
-      await user.type(field, 'Intro kürzer');
-      await user.click(screen.getByRole('button', { name: /Korrigieren/ }));
-      expect(
-        await screen.findByText('Gerade ist viel los.', { selector: 'section p' })
-      ).toBeVisible();
-      expect(field).toHaveValue('Intro kürzer');
-    });
-  });
-
-  describe('captions', () => {
-    const OLD: [string, string][] = [
-      ['c1.s5', 'Wir in Alfta wollen Radwege.'],
-      ['c1.s6', 'Und zwar jetzt.'],
-      ['c1.s7', 'Bornhaim macht mit.'],
-    ];
-    const sentence = (n: number, of = 3) =>
-      screen.findByRole('textbox', { name: `Satz ${n} von ${of}` });
-    /** Answers with the next version after the given one, and records the bodies. */
-    const serveOps = () => {
-      const bodies: { baseVersion: number; ops: { unitId: string }[] }[] = [];
-      server.use(
-        http.post('http://localhost/api/video-ai/projects/:id/ops', async ({ request }) => {
-          const body = (await request.json()) as (typeof bodies)[number];
-          bodies.push(body);
-          return HttpResponse.json({ ...ready, version: body.baseVersion + 1 });
-        })
-      );
-      return bodies;
-    };
-
-    it('saves several edited sentences as one version', async () => {
-      serve(ready);
-      serveTimelines({
-        2: OLD,
-        3: [['c1.s5', 'Wir in Alfter wollen Radwege.'], OLD[1]!, ['c1.s7', 'Bornheim macht mit.']],
-      });
-      const bodies = serveOps();
-      const { container, user } = render('/studio/ki-schnitt/ready1');
-      const first = await sentence(1);
-      expect(first).toHaveValue('Wir in Alfta wollen Radwege.');
-      const save = screen.getByRole('button', { name: 'Untertitel speichern' });
-      expect(save).toHaveAttribute('aria-disabled', 'true');
-      expect(await axe(container, { iframes: false })).toHaveNoViolations();
-      await user.clear(first);
-      await user.type(first, 'Wir in Alfter  wollen Radwege.');
-      const third = await sentence(3);
-      await user.clear(third);
-      await user.type(third, 'Bornheim macht mit.');
-      expect(screen.getByText(/noch nicht gespeichert/)).toBeVisible();
-      await user.click(screen.getByRole('button', { name: 'Untertitel speichern (2)' }));
-      expect(await screen.findByText('Untertitel gespeichert.')).toBeInTheDocument();
-      expect(bodies).toEqual([
-        {
-          baseVersion: 2,
-          ops: [
-            {
-              kind: 'correct_caption',
-              unitId: 'c1.s5',
-              from: 'Wir in Alfta wollen Radwege.',
-              to: 'Wir in Alfter wollen Radwege.',
-            },
-            {
-              kind: 'correct_caption',
-              unitId: 'c1.s7',
-              from: 'Bornhaim macht mit.',
-              to: 'Bornheim macht mit.',
-            },
-          ],
-        },
-      ]);
-      expect(await sentence(1)).toHaveValue('Wir in Alfter wollen Radwege.');
-      expect(screen.getByRole('button', { name: 'Untertitel speichern' })).toHaveFocus();
-      expect(screen.queryByText(/noch nicht gespeichert/)).not.toBeInTheDocument();
-    });
-
-    it('refuses an empty sentence, Escape brings the text back', async () => {
-      serve(ready);
-      serveTimelines({ 2: OLD });
-      const bodies = serveOps();
-      const { container, user } = render('/studio/ki-schnitt/ready1');
-      const second = await sentence(2);
-      await user.clear(second);
-      await user.click(screen.getByRole('button', { name: 'Untertitel speichern (1)' }));
-      expect(second).toHaveFocus();
-      expect(second).toHaveAccessibleDescription(/darf nicht leer sein/);
-      expect(await axe(container, { iframes: false })).toHaveNoViolations();
-      await user.keyboard('{Escape}');
-      expect(second).toHaveValue('Und zwar jetzt.');
-      expect(bodies).toEqual([]);
-    });
-
-    it('keeps the edits through an error, a refetch and a new version', async () => {
-      let current: VideoAiProjectDto = ready;
-      let gets = 0;
-      server.use(
-        http.get('http://localhost/api/video-ai/projects/:ref', () => {
-          gets += 1;
-          return HttpResponse.json(current);
-        }),
-        http.post('http://localhost/api/video-ai/projects/:id/ops', () => {
-          current = { ...ready, version: 3 };
-          return HttpResponse.json({ error: 'Der Schnitt ist inzwischen neuer.' }, { status: 409 });
-        })
-      );
-      serveTimelines({ 2: OLD, 3: [OLD[1]!, OLD[0]!] });
-      const { user } = render('/studio/ki-schnitt/ready1');
-      await user.type(await sentence(2), ' Los!{Enter}');
-      expect(
-        await screen.findByText('Der Schnitt ist inzwischen neuer.', { selector: 'form p' })
-      ).toBeVisible();
-      expect(gets).toBe(2);
-      // Version 3 has the sentence in another place; the edit moved with it.
-      expect(await sentence(1, 2)).toHaveValue('Und zwar jetzt. Los!');
-      const bodies = serveOps();
-      await user.click(screen.getByRole('button', { name: 'Untertitel speichern (1)' }));
-      await waitFor(() =>
-        expect(bodies).toEqual([
-          {
-            baseVersion: 3,
-            ops: [
-              {
-                kind: 'correct_caption',
-                unitId: 'c1.s6',
-                from: 'Und zwar jetzt.',
-                to: 'Und zwar jetzt. Los!',
-              },
-            ],
-          },
-        ])
-      );
-    });
-
-    it('waits for a running correction and then saves on its version', async () => {
-      serve(ready);
-      serveTimelines({ 2: OLD, 3: OLD, 4: OLD });
-      const bodies = serveOps();
-      let release: () => void = () => {};
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      server.use(
-        http.post('http://localhost/api/video-ai/projects/:id/revise', async () => {
-          await gate;
-          return HttpResponse.json({ project: { ...ready, version: 3 }, reply: 'Erledigt.' });
-        })
-      );
-      const { user } = render('/studio/ki-schnitt/ready1');
-      await user.type(
-        await screen.findByRole('textbox', { name: 'Was soll anders werden?' }),
-        'Logo ans Ende'
-      );
-      await user.click(screen.getByRole('button', { name: /Korrigieren/ }));
-      await user.type(await sentence(2), ' Los!{Enter}');
-      expect(bodies).toEqual([]);
-      release();
-      await waitFor(() => expect(bodies.map((b) => b.baseVersion)).toEqual([3]));
-    });
-
-    it('sends at most 20 sentences at once and keeps the rest', async () => {
-      serve(ready);
-      const many = Array.from({ length: 22 }, (_, i): [string, string] => [`c1.s${i}`, `Satz${i}`]);
-      serveTimelines({ 2: many, 3: many });
-      const bodies = serveOps();
-      const { user } = render('/studio/ki-schnitt/ready1');
-      await sentence(1, 22);
-      for (const field of screen.getAllByRole('textbox', { name: /^Satz \d+ von 22$/ })) {
-        fireEvent.change(field, { target: { value: 'Neu' } });
-      }
-      expect(screen.getByText(/Auf einmal gehen 20 Sätze/)).toBeVisible();
-      await user.click(screen.getByRole('button', { name: 'Untertitel speichern (22)' }));
-      expect(
-        await screen.findByRole('button', { name: 'Untertitel speichern (2)' })
-      ).toBeInTheDocument();
-      expect(bodies[0]!.ops).toHaveLength(20);
-    });
-
-    it('is hidden when the server sends no unit ids', async () => {
-      serve(ready);
-      let served = false;
-      server.use(
-        http.get('http://localhost/api/video-ai/projects/:id/timeline', () => {
-          served = true;
-          return HttpResponse.json(timeline(2, [[null, 'Wir wollen Radwege.']]));
-        })
-      );
-      render('/studio/ki-schnitt/ready1');
-      await screen.findByRole('heading', { name: 'Rausgeschnitten' });
-      await waitFor(() => expect(served).toBe(true));
-      expect(screen.queryByRole('heading', { name: 'Untertitel' })).not.toBeInTheDocument();
-    });
-  });
-
-  describe('left-out sentences', () => {
-    it('names file and time and shows a long list only on request', async () => {
-      serve({
-        ...ready,
-        omitted: Array.from({ length: 7 }, (_, i) => ({
-          unitId: `c1.s${i + 10}`,
-          text: `Weg ${i}`,
-          reason: 'Versprecher',
-          ...(i === 0 ? { clipTitle: 'IMG_4411.mov', start: 72.4 } : {}),
-        })),
-      });
-      const { container, user } = render('/studio/ki-schnitt/ready1');
-      const section = (await screen.findByRole('heading', { name: 'Rausgeschnitten' })).closest(
-        'section'
-      )!;
-      expect(within(section).getByText('IMG_4411.mov, ab 1:12')).toBeVisible();
-      expect(within(section).getAllByRole('listitem')).toHaveLength(5);
-      const toggle = within(section).getByRole('button', { name: 'Alle anzeigen (7)' });
-      expect(toggle).toHaveAttribute('aria-expanded', 'false');
-      await user.click(toggle);
-      expect(within(section).getAllByRole('listitem')).toHaveLength(7);
-      expect(toggle).toHaveTextContent('Weniger anzeigen');
-      expect(await axe(container, { iframes: false })).toHaveNoViolations();
     });
   });
 
@@ -546,143 +343,14 @@ describe('KiSchnittProjectPage', () => {
     serve(ready);
     server.use(
       http.post('http://localhost/api/video-ai/projects/:id/ops', () =>
-        HttpResponse.json({ ...ready, version: 3, omitted: [] })
+        HttpResponse.json({ ...ready, version: 3, edl: { ...ready.edl, overlays: [] } })
       )
     );
     const { user } = render(`/studio/ki-schnitt/${ready.id}`);
-    await user.click(await screen.findByRole('button', { name: 'Zurückholen' }));
-    await waitFor(() =>
-      expect(screen.queryByRole('heading', { name: 'Rausgeschnitten' })).not.toBeInTheDocument()
-    );
-  });
-
-  describe('hook title picker', () => {
-    const variants: VideoAiHookTitleVariant[] = [
-      { art: 'widerspruch', text: 'Der Radweg ist kein Luxus' },
-      { art: 'ergebnis', text: '300 Meter neuer Radweg' },
-      { art: 'frage', text: 'Wer sperrt hier eigentlich?' },
-    ];
-    const withHook = (
-      hookTitleVariants: VideoAiHookTitleVariant[] | null,
-      text = '300 Meter neuer Radweg'
-    ) => ({
-      ...ready,
-      edl: {
-        ...ready.edl!,
-        overlays: [
-          {
-            kind: 'titel' as const,
-            preset: 'hook' as const,
-            text,
-            atUnit: 'c1.s5',
-            durationSeconds: 3,
-          },
-        ],
-        hookTitleVariants,
-      },
-    });
-
-    const ops = () => {
-      const bodies: unknown[] = [];
-      server.use(
-        http.post('http://localhost/api/video-ai/projects/:id/ops', async ({ request }) => {
-          const body = (await request.json()) as { ops: { text: string }[] };
-          bodies.push(body);
-          return HttpResponse.json(
-            videoAiProjectDtoSchema.parse(withHook(variants, body.ops[0]!.text))
-          );
-        })
-      );
-      return bodies;
-    };
-
-    it('shows the field without suggestions when there are no variants', async () => {
-      serve(withHook(null));
-      render('/studio/ki-schnitt/ready1');
-      expect(await screen.findByRole('textbox', { name: 'Hook-Titel' })).toHaveValue(
-        '300 Meter neuer Radweg'
-      );
-      expect(screen.queryByRole('list', { name: /Vorschläge/ })).not.toBeInTheDocument();
-    });
-
-    it('shows no field when the cut has no hook title', async () => {
-      const noHook = withHook(variants);
-      serve({ ...noHook, edl: { ...noHook.edl, overlays: [] } });
-      render('/studio/ki-schnitt/ready1');
-      await screen.findByRole('heading', { level: 2, name: 'Rausgeschnitten' });
-      expect(screen.queryByRole('textbox', { name: 'Hook-Titel' })).not.toBeInTheDocument();
-    });
-
-    it('fills the field from a suggestion and sends set_hook_title', async () => {
-      serve(withHook(variants));
-      const bodies = ops();
-      const { container, user } = render('/studio/ki-schnitt/ready1');
-      const field = await screen.findByRole('textbox', { name: 'Hook-Titel' });
-      expect(screen.getByRole('button', { name: '300 Meter neuer Radweg' })).toHaveAttribute(
-        'aria-pressed',
-        'true'
-      );
-      expect(await axe(container, { iframes: false })).toHaveNoViolations();
-      await user.click(screen.getByRole('button', { name: 'Wer sperrt hier eigentlich?' }));
-      expect(field).toHaveValue('Wer sperrt hier eigentlich?');
-      await waitFor(() =>
-        expect(bodies).toEqual([
-          {
-            baseVersion: 2,
-            ops: [{ kind: 'set_hook_title', text: 'Wer sperrt hier eigentlich?' }],
-          },
-        ])
-      );
-    });
-
-    it('saves a typed title on Enter and keeps the focus in the field', async () => {
-      serve(withHook(variants));
-      const bodies = ops();
-      const { user } = render('/studio/ki-schnitt/ready1');
-      const field = await screen.findByRole('textbox', { name: 'Hook-Titel' });
-      await user.clear(field);
-      await user.type(field, '  Radweg jetzt  {Enter}');
-      await waitFor(() =>
-        expect(bodies).toEqual([
-          { baseVersion: 2, ops: [{ kind: 'set_hook_title', text: 'Radweg jetzt' }] },
-        ])
-      );
-      await waitFor(() => expect(field).toHaveValue('Radweg jetzt'));
-      expect(field).toHaveFocus();
-    });
-
-    it('restores the title instead of saving an empty field', async () => {
-      serve(withHook(variants));
-      const bodies = ops();
-      const { user } = render('/studio/ki-schnitt/ready1');
-      const field = await screen.findByRole('textbox', { name: 'Hook-Titel' });
-      await user.clear(field);
-      await user.tab();
-      expect(field).toHaveValue('300 Meter neuer Radweg');
-      expect(bodies).toEqual([]);
-    });
-
-    it('ignores a second suggestion while the op is pending', async () => {
-      serve(withHook(variants));
-      let calls = 0;
-      let release: () => void = () => {};
-      const gate = new Promise<void>((resolve) => {
-        release = resolve;
-      });
-      server.use(
-        http.post('http://localhost/api/video-ai/projects/:id/ops', async () => {
-          calls += 1;
-          await gate;
-          return HttpResponse.json(videoAiProjectDtoSchema.parse(withHook(variants)));
-        })
-      );
-      const { user } = render('/studio/ki-schnitt/ready1');
-      await user.click(await screen.findByRole('button', { name: 'Wer sperrt hier eigentlich?' }));
-      await waitFor(() => expect(calls).toBe(1));
-      await user.click(screen.getByRole('button', { name: 'Der Radweg ist kein Luxus' }));
-      expect(calls).toBe(1);
-      release();
-    });
+    await user.click(await screen.findByRole('tab', { name: 'Stil' }));
+    expect(screen.getByRole('radio', { name: 'Immer' })).toBeChecked();
+    fireEvent.click(screen.getByRole('radio', { name: 'Aus' }));
+    await waitFor(() => expect(screen.getByRole('radio', { name: 'Aus' })).toBeChecked());
   });
 
   describe('finished video', () => {
@@ -700,140 +368,104 @@ describe('KiSchnittProjectPage', () => {
     const withRender = (over: Record<string, unknown> | null) =>
       videoAiProjectDtoSchema.parse({ ...ready, renders: over ? [renderDto(over)] : [] });
 
-    it('starts a render of the shown version', async () => {
-      serve(withRender(null));
+    const renderCalls = () => {
       const bodies: unknown[] = [];
       server.use(
         http.post('http://localhost/api/video-ai/projects/:id/renders', async ({ request }) => {
           bodies.push(await request.json());
           return HttpResponse.json(renderDto({}), { status: 202 });
-        })
-      );
-      const { user } = render('/studio/ki-schnitt/ready1');
-      await user.click(await screen.findByRole('button', { name: 'Fertiges Video erstellen' }));
-      await waitFor(() => expect(bodies).toEqual([{ version: 2 }]));
-      const editor = screen.getByRole('button', { name: 'Im Editor weiterbearbeiten' });
-      expect(editor).toBeEnabled();
-      expect(editor).toHaveAccessibleDescription(/Danach endet die Korrektur mit der KI/);
-      expect(
-        [...document.querySelectorAll('[data-slot="button"][data-variant="default"]')].map(
-          (b) => b.textContent
+        }),
+        http.patch(
+          'http://localhost/api/video-ai/projects/:id/renders/:renderId',
+          async ({ request }) => {
+            bodies.push(await request.json());
+            return HttpResponse.json(renderDto({ status: 'ready' }));
+          }
         )
-      ).toEqual(['Fertiges Video erstellen']);
+      );
+      return bodies;
+    };
+
+    it('„Fertig“ starts the video of this version and leads to „Teilen“', async () => {
+      serve(withRender(null));
+      const bodies = renderCalls();
+      const { user } = render('/studio/ki-schnitt/ready1');
+      await user.click(await screen.findByRole('button', { name: 'Fertig' }));
+      expect(await screen.findByRole('button', { name: 'Video erstellen' })).toBeInTheDocument();
+      expect(bodies).toEqual([{ version: 2 }]);
     });
 
-    it('shows a running render and polls until it is done', async () => {
-      let calls = 0;
-      server.use(
-        http.get('http://localhost/api/video-ai/projects/:ref', () => {
-          calls += 1;
-          return HttpResponse.json(
-            withRender(
-              calls < 2
-                ? { status: 'rendering' }
-                : { status: 'ready', videoShareToken: 'v'.repeat(8) }
-            )
-          );
-        })
+    it('lets the person edit the texts while the video is written, and shows how far it is', async () => {
+      serve(
+        withRender({ status: 'rendering', progress: 42, postTexts: { instagram: 'Insta-Text' } })
       );
-      render('/studio/ki-schnitt/ready1');
-      expect(await screen.findByText('Das Video wird gerendert …')).toBeInTheDocument();
-      expect(screen.getByRole('button', { name: 'Fertiges Video erstellen' })).toBeDisabled();
+      const bodies = renderCalls();
+      const { container, user } = render('/studio/ki-schnitt/ready1/teilen');
       expect(
-        await screen.findByRole('link', { name: /Herunterladen/ }, { timeout: 6000 })
-      ).toHaveAttribute('href', expect.stringContaining('/share/vvvvvvvv/download'));
-    }, 10000);
+        await screen.findByRole('progressbar', { name: 'Video wird erstellt' })
+      ).toHaveAttribute('aria-valuenow', '42');
+      expect(screen.queryByRole('link', { name: 'Video herunterladen' })).toBeNull();
+      const field = screen.getByRole('textbox', { name: 'Post-Text für Instagram' });
+      expect(field).toHaveValue('Insta-Text');
+      expect(await axe(container)).toHaveNoViolations();
+      await user.type(field, '!');
+      await user.click(screen.getByRole('button', { name: 'Bluesky' }));
+      await waitFor(() => expect(bodies).toEqual([{ postTexts: { instagram: 'Insta-Text!' } }]));
+      expect(screen.getByRole('textbox', { name: 'Post-Text für Bluesky' })).toBeDisabled();
+      await user.click(screen.getByRole('button', { name: 'Instagram' }));
+      expect(screen.getByRole('textbox')).toHaveValue('Insta-Text!');
+    });
 
-    it('shows download, cover and six post texts with copy', async () => {
+    it('offers the finished video, everything as ZIP and the text to copy', async () => {
       serve(
         withRender({
           status: 'ready',
           videoShareToken: 'v'.repeat(8),
           coverShareToken: 'c'.repeat(8),
-          postTexts: {
-            instagram: 'Insta-Text',
-            tiktok: 'Tik-Text',
-            youtube_shorts: 'Shorts-Text',
-            linkedin: 'In-Text',
-            bluesky: 'Sky-Text',
-            mastodon: 'Mastodon-Text',
-          },
+          postTexts: { instagram: 'Insta-Text' },
         })
       );
-      const { container, user } = render('/studio/ki-schnitt/ready1');
-      expect(await screen.findByRole('link', { name: /Herunterladen/ })).toBeInTheDocument();
-      expect(screen.getByRole('img', { name: 'Cover des fertigen Videos' })).toBeInTheDocument();
-      expect(screen.getByLabelText('Vorschau des fertigen Videos')).toHaveAttribute(
+      const { container, user } = render('/studio/ki-schnitt/ready1/teilen');
+      expect(await screen.findByRole('link', { name: 'Video herunterladen' })).toHaveAttribute(
+        'href',
+        expect.stringContaining('/share/vvvvvvvv/download')
+      );
+      expect(screen.getByRole('link', { name: 'Alles als ZIP' })).toHaveAttribute(
+        'href',
+        expect.stringContaining(`/video-ai/projects/${ready.id}/renders/${ID(7)}/zip`)
+      );
+      expect(screen.getByLabelText('Fertiges Video')).toHaveAttribute(
         'poster',
         expect.stringContaining('/share/cccccccc/preview?w=800')
       );
-      expect(container.querySelectorAll('details')).toHaveLength(6);
-      await user.click(screen.getByText('Instagram'));
-      await user.click(screen.getByRole('button', { name: /Kopieren.*Instagram/ }));
-      expect(await screen.findByText('Text für Instagram kopiert.')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Kopieren' }));
+      expect(await screen.findByRole('button', { name: 'Kopiert' })).toBeInTheDocument();
       expect(await navigator.clipboard.readText()).toBe('Insta-Text');
       expect(await axe(container, { iframes: false })).toHaveNoViolations();
     });
 
-    it('keeps the finished video after the hand-off, without the start controls', async () => {
-      serve({
-        ...withRender({ status: 'ready', videoShareToken: 'v'.repeat(8) }),
-        handedOff: true,
-      });
-      render('/studio/ki-schnitt/ready1');
-      expect(await screen.findByRole('link', { name: /Herunterladen/ })).toBeInTheDocument();
-      expect(
-        screen.queryByRole('button', { name: 'Fertiges Video erstellen' })
-      ).not.toBeInTheDocument();
-      expect(screen.queryByRole('radio', { name: 'Tanne' })).not.toBeInTheDocument();
-    });
-
-    it('shows a running render of another version and keeps an older finished one', async () => {
+    it('says that the finished video is the old one once the cut changed', async () => {
       serve(
         videoAiProjectDtoSchema.parse({
           ...ready,
-          renders: [
-            renderDto({ id: ID(8), version: 1, status: 'rendering' }),
-            renderDto({
-              id: ID(7),
-              version: 3,
-              status: 'ready',
-              videoShareToken: 'o'.repeat(8),
-            }),
-          ],
+          renders: [renderDto({ version: 1, status: 'ready', videoShareToken: 'o'.repeat(8) })],
         })
       );
-      render('/studio/ki-schnitt/ready1');
-      expect(await screen.findByText('Version 1 wird gerendert …')).toBeInTheDocument();
-      expect(
-        await screen.findByRole('heading', { name: 'Fertiges Video von Version 3' })
-      ).toBeInTheDocument();
+      const bodies = renderCalls();
+      const { user } = render('/studio/ki-schnitt/ready1/teilen');
+      expect(await screen.findByText(/Du hast den Schnitt geändert/)).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Altes Video herunterladen' })).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: 'Neu erstellen' }));
+      await waitFor(() => expect(bodies).toEqual([{ version: 2 }]));
     });
 
-    it('shows the failure sentence from the server', async () => {
+    it('shows the failure sentence from the server and offers another try', async () => {
       serve(withRender({ status: 'failed', error: 'Der Server hat das Video nicht geschafft.' }));
-      render('/studio/ki-schnitt/ready1');
-      expect(await screen.findByText('Der Server hat das Video nicht geschafft.')).toBeVisible();
-    });
-
-    it('sends set_captions when a template is picked', async () => {
-      serve(withRender(null));
-      const bodies: unknown[] = [];
-      server.use(
-        http.post('http://localhost/api/video-ai/projects/:id/ops', async ({ request }) => {
-          bodies.push(await request.json());
-          return HttpResponse.json(withRender(null));
-        })
+      render('/studio/ki-schnitt/ready1/teilen');
+      expect(await screen.findByRole('alert')).toHaveTextContent(
+        'Der Server hat das Video nicht geschafft.'
       );
-      const { container, user } = render('/studio/ki-schnitt/ready1');
-      expect(await screen.findByRole('radio', { name: 'Tanne' })).toBeChecked();
-      expect(await axe(container, { iframes: false })).toHaveNoViolations();
-      await user.click(screen.getByRole('radio', { name: 'Grashalm' }));
-      await waitFor(() =>
-        expect(bodies).toEqual([
-          { baseVersion: 2, ops: [{ kind: 'set_captions', enabled: true, template: 'grashalm' }] },
-        ])
-      );
+      expect(screen.getByRole('button', { name: 'Neu erstellen' })).toBeEnabled();
     });
   });
 
@@ -909,7 +541,7 @@ describe('KiSchnittProjectPage', () => {
         'EinstiegstarkAussagemittelVerständlichstark'
       );
       expect(await axe(container, { iframes: false })).toHaveNoViolations();
-      expect(screen.getByRole('link', { name: '← Zu den Vorschlägen' })).toHaveAttribute(
+      expect(screen.getByRole('link', { name: 'Zu den Vorschlägen' })).toHaveAttribute(
         'href',
         `/studio/ki-schnitt/${PARENT}`
       );
@@ -918,9 +550,9 @@ describe('KiSchnittProjectPage', () => {
     it('shows no pager on a project without a parent', async () => {
       serve(ready);
       render('/studio/ki-schnitt/ready1');
-      await screen.findByRole('heading', { level: 2, name: 'Rausgeschnitten' });
+      await screen.findByRole('region', { name: 'Szenen' });
       expect(screen.queryByRole('navigation', { name: /Clips/ })).not.toBeInTheDocument();
-      expect(screen.getByRole('link', { name: '← Alle KI-Schnitte' })).toBeInTheDocument();
+      expect(screen.getByRole('link', { name: 'Alle Schnitte' })).toBeInTheDocument();
       expect(screen.queryByLabelText('Einschätzung der KI')).not.toBeInTheDocument();
     });
   });
