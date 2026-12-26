@@ -260,9 +260,62 @@ export function CutScreen({
     if (open) apply([{ kind: 'move_scene', sceneId: open.id, direction }]);
   };
 
+  // On a phone the open scene takes over the top row.
+  const sceneBar = open && (
+    <div
+      className={cn(
+        'flex flex-none items-center gap-1',
+        compact
+          ? 'px-2 pt-[max(0.5rem,env(safe-area-inset-top))] pb-1.5'
+          : cn('border-b pb-2', line)
+      )}
+    >
+      <button
+        type="button"
+        aria-label="Zurück zum ganzen Reel"
+        className={iconButton}
+        onClick={closeScene}
+      >
+        <ArrowLeft className="size-5" aria-hidden />
+      </button>
+      <h2 className={cn('min-w-0 truncate font-semibold', compact ? 'text-[17px]' : 'text-[22px]')}>
+        {open.name}
+      </h2>
+      <span className="flex-1 pl-1 text-muted-foreground tabular-nums">
+        {open.out ? 'raus' : formatTime(open.duration)}
+      </span>
+      {scenes.length > 1 && (
+        <>
+          <button
+            type="button"
+            aria-label="Vorige Szene"
+            className={iconButton}
+            disabled={inOpen === 0}
+            onClick={() => openScene(scenes[inOpen - 1])}
+          >
+            <ChevronLeft className="size-5" aria-hidden />
+          </button>
+          <button
+            type="button"
+            aria-label="Nächste Szene"
+            className={iconButton}
+            disabled={inOpen === scenes.length - 1}
+            onClick={() => openScene(scenes[inOpen + 1])}
+          >
+            <ChevronRight className="size-5" aria-hidden />
+          </button>
+        </>
+      )}
+    </div>
+  );
+
   return (
     <div ref={root} className="flex h-dvh min-h-0 flex-col bg-background text-foreground">
-      <ProjectHeader project={project} current={step} compact={compact} actions={actions} />
+      {compact && sceneBar ? (
+        sceneBar
+      ) : (
+        <ProjectHeader project={project} current={step} compact={compact} actions={actions} />
+      )}
       <div className={cn('flex min-h-0 flex-1', compact ? 'flex-col' : 'gap-5 pr-5 pb-5 pl-2')}>
         <SceneStage
           project={project}
@@ -283,42 +336,7 @@ export function CutScreen({
         >
           {open ? (
             <>
-              <div className={cn('flex flex-none items-center gap-1 border-b pb-2', line)}>
-                <button
-                  type="button"
-                  aria-label="Zurück zum ganzen Reel"
-                  className={iconButton}
-                  onClick={closeScene}
-                >
-                  <ArrowLeft className="size-5" aria-hidden />
-                </button>
-                <h2 className="min-w-0 truncate text-[22px] font-semibold">{open.name}</h2>
-                <span className="flex-1 pl-1 text-muted-foreground tabular-nums">
-                  {open.out ? 'raus' : formatTime(open.duration)}
-                </span>
-                {scenes.length > 1 && (
-                  <>
-                    <button
-                      type="button"
-                      aria-label="Vorige Szene"
-                      className={iconButton}
-                      disabled={inOpen === 0}
-                      onClick={() => openScene(scenes[inOpen - 1])}
-                    >
-                      <ChevronLeft className="size-5" aria-hidden />
-                    </button>
-                    <button
-                      type="button"
-                      aria-label="Nächste Szene"
-                      className={iconButton}
-                      disabled={inOpen === scenes.length - 1}
-                      onClick={() => openScene(scenes[inOpen + 1])}
-                    >
-                      <ChevronRight className="size-5" aria-hidden />
-                    </button>
-                  </>
-                )}
-              </div>
+              {!compact && sceneBar}
               <div className={cn(scroller, 'pt-3.5 pb-5')}>
                 <SentenceList
                   key={open.id}

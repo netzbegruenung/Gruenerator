@@ -137,7 +137,11 @@ function VideoEditorFrame({ slug }: { slug: string }) {
     void navigate(`${pathname}${rest ? `?${rest}` : ''}`, { replace: true });
   }, [navigate, pathname, search]);
   const [betaNoticeOpen, setBetaNoticeOpen] = useState(() => !betaNoticeSeen());
-  const close = useHostAwareBack('/workplace');
+  // Opened from a link: a KI-Schnitt leads back to its scenes.
+  const ki = new URLSearchParams(search).get('ki');
+  const close = useHostAwareBack(
+    ki ? `/studio/ki-schnitt/${encodeURIComponent(ki)}` : '/workplace'
+  );
 
   useEffect(() => {
     const host: VideoEditorHost = { saveFile: downloadBlob, close, inApp: hasNativeHost() };
