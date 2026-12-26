@@ -29,7 +29,7 @@ import { type ToolId } from './toolRegistry';
 const GATED_TOOLS = [
   { id: 'parteitage', path: '/parteitage' },
   { id: 'studio-ki-schnitt', path: '/studio/ki-schnitt', earlyAccess: true },
-  { id: 'meetings', path: '/meetings' },
+  { id: 'meetings', path: '/meetings', earlyAccess: true },
   { id: 'terminumfragen', path: '/meetings/termine', earlyAccess: true },
 ] as const satisfies readonly { id: ToolId; path: string; earlyAccess?: true }[];
 

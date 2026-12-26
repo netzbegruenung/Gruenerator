@@ -690,9 +690,9 @@ export async function setupRoutes(app: Application): Promise<void> {
     next()
   );
   mountPodcastsContractRouter(app);
-  // Meetings: evaluated by services/meetings/meetingWorker.ts. Instance admins
-  // only for now; the web hides it via adminToolsGate.
-  app.use('/api/meetings', requireAuth, requireInstanceAdminMiddleware, authenticatedReadLimiter);
+  // Meetings: evaluated by services/meetings/meetingWorker.ts. Test phase:
+  // instance admins and whoever was unlocked; the web hides it via adminToolsGate.
+  app.use('/api/meetings', requireAuth, requireEarlyAccess('meetings'), authenticatedReadLimiter);
   app.post(
     [
       '/api/meetings',
