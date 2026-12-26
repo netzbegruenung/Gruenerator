@@ -3,6 +3,7 @@ import {
   type CalendarSource,
   type CalendarSubscription,
   type CalendarView,
+  CALENDAR_SUBSCRIPTION_NAME_MAX,
 } from '@gruenerator/contracts';
 import {
   FloatingEditorHeader,
@@ -194,22 +195,13 @@ function RenameCalendarDialog({
   onRenamed: (name: string) => void;
   onClose: () => void;
 }) {
-  const rename = useRenameSubscription(id);
+  const rename = useRenameSubscription(id, onRenamed);
   return (
     <NameDialog
       title="Kalender umbenennen"
       initial={name}
-      maxLength={80}
-      rename={{
-        ...rename,
-        mutate: (next, { onSuccess }) =>
-          rename.mutate(next, {
-            onSuccess: () => {
-              onRenamed(next);
-              onSuccess();
-            },
-          }),
-      }}
+      maxLength={CALENDAR_SUBSCRIPTION_NAME_MAX}
+      rename={rename}
       onClose={onClose}
     />
   );

@@ -1,13 +1,29 @@
 import { type CalendarSubscriptionCreate } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { toast } from '@gruenerator/ui';
 import { useMutation } from '@tanstack/react-query';
+import { useEffect, useRef } from 'react';
 
-import { failure } from '../useMeetings';
+import { failure, messageOf, SILENT } from '../useMeetings';
 
-/** Whoever calls these says what went wrong. */
-const SILENT = { silent: true };
+/**
+ * A dialog says itself why it was refused. Closed while saving, that is a toast; what belongs
+ * to a success goes into the mutation’s own options, which outlive the dialog too.
+ */
+function useToastAfterClose() {
+  const isOpen = useRef(true);
+  useEffect(() => {
+    isOpen.current = true;
+    return () => {
+      isOpen.current = false;
+    };
+  }, []);
+  return (error: Error) => {
+    if (!isOpen.current) toast.error(messageOf(error));
+  };
+}
 
-export function useAddSubscription() {
+export function useAddSubscription(onAdded: () => void) {
   return useMutation({
     meta: SILENT,
     // The link is a secret: it does not stay in the cache.
@@ -17,10 +33,12 @@ export function useAddSubscription() {
       if (res.status !== 201) throw failure(res);
       return res.body;
     },
+    onSuccess: () => onAdded(),
+    onError: useToastAfterClose(),
   });
 }
 
-export function useRenameSubscription(id: string) {
+export function useRenameSubscription(id: string, onRenamed: (name: string) => void) {
   return useMutation({
     meta: SILENT,
     mutationFn: async (name: string) => {
@@ -30,6 +48,8 @@ export function useRenameSubscription(id: string) {
       });
       if (res.status !== 200) throw failure(res);
     },
+    onSuccess: (_, name) => onRenamed(name),
+    onError: useToastAfterClose(),
   });
 }
 

@@ -6,6 +6,7 @@ import { messageOf, useRenameMeeting } from '../useMeetings';
 
 import { primaryButton } from './buttons';
 import { ErrorText } from './ErrorText';
+import { textField } from './fields';
 
 /** One name and „Speichern“; closes once it is saved. */
 export function NameDialog({
@@ -46,7 +47,7 @@ export function NameDialog({
               value={title}
               maxLength={maxLength}
               onChange={(event) => setTitle(event.target.value)}
-              className="h-12 rounded-control border border-solid border-grey-400 bg-background px-3 font-[inherit] text-base text-foreground dark:border-grey-600"
+              className={textField}
             />
           </label>
           {rename.error && <ErrorText>{messageOf(rename.error)}</ErrorText>}

@@ -7,7 +7,8 @@ import {
   type CalendarView,
 } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
-import { act, waitFor, within } from '@testing-library/react';
+import { toast } from '@gruenerator/ui';
+import { act, waitFor, within, fireEvent } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -201,6 +202,22 @@ const openNew = async (user: UserEvent, item: string) => {
 
 const LINK = 'webcal://example.org/geheim.ics';
 
+/** An answer that waits until the test lets it go. */
+const held = () => {
+  let release = () => {};
+  const wait = new Promise<void>((resolve) => (release = resolve));
+  return { wait, release: () => release() };
+};
+/** What a click beside the open dialog does. */
+const clickBeside = async () => {
+  await settle();
+  const beside = document.querySelector('[data-slot="dialog-overlay"]')!;
+  fireEvent.pointerDown(beside);
+  fireEvent.pointerUp(beside);
+  fireEvent.click(beside);
+  await settle();
+};
+
 describe('adding a calendar', () => {
   it('offers exactly two things under „Neu“', async () => {
     respond(view());
@@ -334,6 +351,195 @@ describe('adding a calendar', () => {
 
     await user.click(within(dialog).getByRole('radio', { name: 'Datei importieren' }));
     expect(await axe(dialog)).toHaveNoViolations();
+  });
+});
+
+describe('closing while it saves', () => {
+  /** A subscribe request that answers when released. */
+  const slowAdd = (status: number, then: () => void = () => {}) => {
+    const gate = held();
+    server.use(
+      http.post(`${API}/subscriptions`, async () => {
+        await gate.wait;
+        then();
+        return status === 201
+          ? HttpResponse.json({ id: 'id-Kreis', name: 'Kreis', kind: 'link' }, { status })
+          : HttpResponse.json({ error: 'Höchstens 20 Kalender' }, { status });
+      })
+    );
+    return gate;
+  };
+  const sendAndClose = async (user: UserEvent) => {
+    const dialog = await openNew(user, 'Kalender abonnieren');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Kreis');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Adresse' }), LINK);
+    await user.click(within(dialog).getByRole('button', { name: 'Abonnieren' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  };
+
+  it('still shows the added calendar', async () => {
+    let answer = view({ entries: [], subscriptions: [] });
+    server.use(calendarGet(API, () => HttpResponse.json(answer)));
+    const gate = slowAdd(201, () => (answer = view()));
+    const { user } = await mount();
+    await sendAndClose(user);
+
+    gate.release();
+
+    expect(await screen.findByText('Kreistag')).toBeVisible();
+  });
+
+  it('still tells a refusal', async () => {
+    const told = vi.spyOn(toast, 'error');
+    respond(view());
+    const gate = slowAdd(409);
+    const { user } = await mount();
+    await sendAndClose(user);
+    expect(told).not.toHaveBeenCalled();
+
+    gate.release();
+
+    await waitFor(() => expect(told).toHaveBeenCalledWith('Höchstens 20 Kalender'));
+    told.mockRestore();
+  });
+
+  it('tells a refusal only once, in the dialog, while that is open', async () => {
+    const told = vi.spyOn(toast, 'error');
+    respond(view());
+    const gate = slowAdd(409);
+    const { user } = await mount();
+    const dialog = await openNew(user, 'Kalender abonnieren');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Kreis');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Adresse' }), LINK);
+    await user.click(within(dialog).getByRole('button', { name: 'Abonnieren' }));
+
+    gate.release();
+
+    expect(await within(dialog).findByText('Höchstens 20 Kalender')).toBeVisible();
+    expect(told).not.toHaveBeenCalled();
+    told.mockRestore();
+  });
+
+  it('still shows the new name', async () => {
+    let answer = view();
+    const gate = held();
+    server.use(
+      calendarGet(API, () => HttpResponse.json(answer)),
+      http.patch(`${API}/subscriptions/id-Kreis`, async () => {
+        await gate.wait;
+        answer = view({ subscriptions: [calendar('Kreis', { name: 'Kreisverband' })] });
+        return HttpResponse.json({ success: true });
+      })
+    );
+    const { user } = await mount();
+    await user.click(await screen.findByRole('button', { name: 'Aktionen für Kreis' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Umbenennen' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Kalender umbenennen' });
+    await user.clear(within(dialog).getByRole('textbox', { name: 'Name' }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Kreisverband');
+    await user.click(within(dialog).getByRole('button', { name: 'Speichern' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Schließen' }));
+
+    gate.release();
+
+    expect(await screen.findByRole('checkbox', { name: 'Kreisverband' })).toBeChecked();
+  });
+});
+
+describe('a click beside the dialog', () => {
+  it('closes it only while nothing is typed or chosen', async () => {
+    respond(view());
+    const { user } = await mount();
+    await openNew(user, 'Kalender abonnieren');
+    await clickBeside();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    const dialog = await openNew(user, 'Kalender abonnieren');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Adresse' }), LINK);
+    await clickBeside();
+    expect(dialog).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    const again = await openNew(user, 'Kalender importieren');
+    await user.upload(
+      within(again).getByLabelText('Datei (.ics)'),
+      new File(['x'.repeat(CALENDAR_MAX_FILE_BYTES + 1)], 'gross.ics')
+    );
+    await clickBeside();
+    expect(again).toBeInTheDocument();
+  });
+});
+
+describe('a picked file', () => {
+  const pick = async (user: UserEvent, content: BlobPart) => {
+    const dialog = await openNew(user, 'Kalender importieren');
+    await user.upload(
+      within(dialog).getByLabelText('Datei (.ics)'),
+      new File([content], 'Alt.ics', { type: 'text/calendar' })
+    );
+    return dialog;
+  };
+
+  it('keeps the umlauts of an old Windows file', async () => {
+    respond(view());
+    const bodies: CalendarSubscriptionCreate[] = [];
+    server.use(
+      posted((body) => {
+        bodies.push(body);
+        return HttpResponse.json({ id: 'id-Alt', name: 'Alt', kind: 'file' }, { status: 201 });
+      })
+    );
+    const { user } = await mount();
+    // „Büro“ in Windows-1252.
+    const dialog = await pick(user, new Uint8Array([0x42, 0xfc, 0x72, 0x6f]));
+    await waitFor(() =>
+      expect(within(dialog).getByRole('button', { name: 'Importieren' })).toBeEnabled()
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Importieren' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ content: 'Büro' });
+  });
+
+  it('is named as empty', async () => {
+    respond(view());
+    const { user } = await mount();
+    const dialog = await pick(user, '');
+
+    expect(await within(dialog).findByText('Die Datei ist leer.')).toBeVisible();
+    expect(within(dialog).getByRole('button', { name: 'Importieren' })).toBeDisabled();
+  });
+});
+
+describe('a change while the range is still loading', () => {
+  it('is not answered by the request from before it', async () => {
+    const first = held();
+    let asked = 0;
+    server.use(
+      calendarGet(API, async () => {
+        asked += 1;
+        if (asked > 1) return HttpResponse.json(view());
+        await first.wait;
+        return HttpResponse.json(view({ entries: [], subscriptions: [] }));
+      }),
+      posted(() =>
+        HttpResponse.json({ id: 'id-Kreis', name: 'Kreis', kind: 'link' }, { status: 201 })
+      )
+    );
+    const { user } = await mount();
+    await waitFor(() => expect(asked).toBe(1));
+    const dialog = await openNew(user, 'Kalender abonnieren');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Kreis');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Adresse' }), LINK);
+    await user.click(within(dialog).getByRole('button', { name: 'Abonnieren' }));
+
+    expect(await screen.findByText('Kreistag')).toBeVisible();
+    first.release();
+    await settle();
+    expect(screen.getByText('Kreistag')).toBeVisible();
+    expect(asked).toBe(2);
   });
 });
 

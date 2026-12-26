@@ -116,8 +116,8 @@ describe('the colour a calendar is given', () => {
     await screen.findByTitle('Treffen Bonn · Bonn');
 
     const [aachen, bonn] = [colorOf('Aachen'), colorOf('Bonn')];
-    const fixed = ['Aufnahmen', 'Umfragen', 'Aufgaben'].map(colorOf);
-    expect(fixed).toEqual(['green', 'purple', 'yellow']);
+    const fixed = ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Termine'].map(colorOf);
+    expect(fixed).toEqual(['green', 'purple', 'yellow', 'brown']);
     const all = [...fixed, kreis, aachen, bonn];
     expect(new Set(all).size).toBe(all.length);
     expect(paintOf('Treffen Aachen · Aachen')).toBe(aachen);

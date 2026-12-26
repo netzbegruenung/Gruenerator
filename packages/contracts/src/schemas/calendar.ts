@@ -96,7 +96,13 @@ export const calendarSubscriptionSchema = z.object({
 });
 export type CalendarSubscription = z.infer<typeof calendarSubscriptionSchema>;
 
-const calendarNameSchema = z.string().trim().min(1, 'Bitte gib einen Namen an').max(80);
+export const CALENDAR_SUBSCRIPTION_NAME_MAX = 80;
+
+const calendarNameSchema = z
+  .string()
+  .trim()
+  .min(1, 'Bitte gib einen Namen an')
+  .max(CALENDAR_SUBSCRIPTION_NAME_MAX);
 
 export const calendarSubscriptionCreateSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('link'), name: calendarNameSchema, url: z.string().max(2048) }),

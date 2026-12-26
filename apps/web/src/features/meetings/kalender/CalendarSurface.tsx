@@ -166,20 +166,28 @@ export function CalendarSurface({
     if (missing) onMissing?.(messageOf(missing));
   }, [missing, onMissing]);
 
+  /** Cancels first: a request still on its way from before would answer the new one. */
+  const askAgain = useCallback(
+    async (keys: string[][]) => {
+      for (const queryKey of keys) {
+        await queryClient.cancelQueries({ queryKey });
+        await queryClient.invalidateQueries({ queryKey, refetchType: 'none' });
+      }
+      controller.view?.calendar.refetchEvents();
+    },
+    [queryClient, controller]
+  );
+
   const askedFor = useRef(revision);
   useEffect(() => {
     if (askedFor.current === revision) return;
     askedFor.current = revision;
-    void queryClient.invalidateQueries({ queryKey: main.key, refetchType: 'none' });
-    controller.view?.calendar.refetchEvents();
-  }, [revision, main, queryClient, controller]);
+    void askAgain([main.key]);
+  }, [revision, main, askAgain]);
 
   const retry = () => {
-    for (const { key } of feeds) {
-      void queryClient.invalidateQueries({ queryKey: key, refetchType: 'none' });
-    }
     unknown?.retry();
-    controller.view?.calendar.refetchEvents();
+    void askAgain(feeds.map(({ key }) => key));
   };
 
   const eventClick = ({ event, el, jsEvent }: EventClickInfo) => {

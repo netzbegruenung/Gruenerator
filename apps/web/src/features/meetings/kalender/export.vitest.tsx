@@ -28,6 +28,7 @@ const API = 'http://localhost/api/calendar';
 const QUERY = '?ansicht=liste&datum=2027-01-12';
 const LINK = 'https://gruenerator.example/api/calendar/feed/token.ics';
 const MENU = 'Kalender teilen und exportieren';
+const NOTES = 'Notizen und Orte der Termine gehen mit.';
 
 const view: CalendarView = { entries: [], unavailable: [], connected: [], subscriptions: [] };
 
@@ -128,11 +129,36 @@ describe('a calendar as a file', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Datei laden' }));
 
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    expect(asked).toEqual(['?calendar=mine&sources=poll%2Ccard']);
+    expect(asked).toEqual(['?calendar=mine&sources=poll%2Ccard%2Cevent']);
     const [blob, name] = vi.mocked(downloadBlob).mock.calls[0]!;
     expect(name).toBe('kalender.ics');
     expect(await blob.text()).toBe('BEGIN:VCALENDAR');
     expect(screen.getByRole('button', { name: MENU })).toHaveFocus();
+  });
+
+  it('holds the appointments unless unticked, and says what goes with them', async () => {
+    const { user } = await mount();
+    const dialog = await openFile(user);
+
+    expect(box(dialog, 'Termine')).toBeChecked();
+    expect(box(dialog, 'Termine')).toHaveAccessibleDescription(NOTES);
+    expect(within(dialog).getByText(NOTES)).toBeVisible();
+  });
+
+  it('says why the file could not be saved', async () => {
+    file(ics);
+    vi.mocked(downloadBlob).mockRejectedValueOnce(
+      new Error('Die Datei ist zu groß, um sie in der App zu speichern.')
+    );
+    const { user } = await mount();
+    const dialog = await openFile(user);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Datei laden' }));
+
+    expect(
+      await within(dialog).findByText('Die Datei ist zu groß, um sie in der App zu speichern.')
+    ).toBeVisible();
+    expect(dialog).not.toHaveTextContent('nicht erreichbar');
   });
 
   it('needs at least one kind', async () => {
@@ -141,6 +167,7 @@ describe('a calendar as a file', () => {
 
     await user.click(box(dialog, 'Umfragen'));
     await user.click(box(dialog, 'Aufgaben'));
+    await user.click(box(dialog, 'Termine'));
 
     expect(within(dialog).getByRole('button', { name: 'Datei laden' })).toBeDisabled();
     expect(dialog).toHaveTextContent('Wähle mindestens eine Art aus.');
@@ -167,7 +194,7 @@ describe('a calendar as a file', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Datei laden' }));
 
     await waitFor(() => expect(downloadBlob).toHaveBeenCalled());
-    expect(asked).toEqual(['?calendar=klima-Ab3xK9&sources=recording%2Cpoll%2Ccard']);
+    expect(asked).toEqual(['?calendar=klima-Ab3xK9&sources=recording%2Cpoll%2Ccard%2Cevent']);
   });
 });
 
@@ -182,7 +209,7 @@ describe('the link to subscribe to a calendar', () => {
     await user.click(await within(dialog).findByRole('button', { name: 'Link erstellen' }));
     const link = await within(dialog).findByRole('textbox', { name: 'Link' });
     expect(link).toHaveValue(`${LINK}?1`);
-    expect(api.created).toEqual([{ calendar: 'mine', sources: ['poll', 'card'] }]);
+    expect(api.created).toEqual([{ calendar: 'mine', sources: ['poll', 'card', 'event'] }]);
     expect(await axe(dialog)).toHaveNoViolations();
 
     await user.click(within(dialog).getByRole('button', { name: 'Link kopieren' }));
@@ -192,7 +219,7 @@ describe('the link to subscribe to a calendar', () => {
     // Other kinds mean a new link, and the old one only goes after a question.
     await user.click(box(dialog, 'Aufnahmen'));
     expect(dialog).toHaveTextContent(
-      'Die Auswahl gilt erst für einen neuen Link. Der jetzige zeigt weiter: Umfragen, Aufgaben.'
+      'Die Auswahl gilt erst für einen neuen Link. Der jetzige zeigt weiter: Umfragen, Aufgaben, Termine.'
     );
     await user.click(within(dialog).getByRole('button', { name: 'Neuen Link erstellen' }));
     let question = await screen.findByRole('alertdialog', { name: 'Neuen Link erstellen?' });
@@ -203,7 +230,10 @@ describe('the link to subscribe to a calendar', () => {
     await user.click(await screen.findByRole('button', { name: 'Neu erstellen' }));
 
     await waitFor(() => expect(link).toHaveValue(`${LINK}?2`));
-    expect(api.created[1]).toEqual({ calendar: 'mine', sources: ['recording', 'poll', 'card'] });
+    expect(api.created[1]).toEqual({
+      calendar: 'mine',
+      sources: ['recording', 'poll', 'card', 'event'],
+    });
     expect(within(dialog).getByRole('button', { name: 'Link kopieren' })).toBeVisible();
 
     await user.click(within(dialog).getByRole('button', { name: 'Link abschalten' }));
@@ -227,6 +257,70 @@ describe('the link to subscribe to a calendar', () => {
     expect(box(dialog, 'Umfragen')).not.toBeChecked();
     expect(api.asked).toEqual(['klima-Ab3xK9']);
     expect(api.created).toHaveLength(0);
+  });
+
+  it('says what goes with the appointments beside who sees them', async () => {
+    feedServer(null);
+    const { user } = await mount();
+    const dialog = await openLink(user);
+
+    expect(await within(dialog).findByRole('checkbox', { name: 'Termine' })).toBeChecked();
+    expect(within(dialog).getByText(/sieht die Termine ohne Anmeldung/)).toHaveTextContent(NOTES);
+    expect(box(dialog, 'Termine')).toHaveAccessibleDescription(
+      expect.stringContaining(NOTES) as unknown as string
+    );
+  });
+
+  it('shows the appointments unticked for a link made without them', async () => {
+    feedServer({ url: LINK, sources: ['recording', 'poll', 'card'] });
+    const { user } = await mount();
+    const dialog = await openLink(user);
+
+    expect(await within(dialog).findByRole('checkbox', { name: 'Termine' })).not.toBeChecked();
+    expect(box(dialog, 'Aufgaben')).toBeChecked();
+    expect(dialog).not.toHaveTextContent('Die Auswahl gilt erst für einen neuen Link');
+  });
+
+  it('says so when the clipboard refuses', async () => {
+    feedServer({ url: LINK, sources: ['card'] });
+    const { user } = await mount();
+    const dialog = await openLink(user);
+    const link = await within(dialog).findByRole('textbox', { name: 'Link' });
+    const write = vi.spyOn(navigator.clipboard, 'writeText').mockRejectedValue(new Error('no'));
+
+    await user.click(within(dialog).getByRole('button', { name: 'Link kopieren' }));
+
+    expect(
+      await within(dialog).findByText(
+        'Kopieren ging nicht. Markiere den Link und kopiere ihn selbst.'
+      )
+    ).toBeVisible();
+    expect(link).toHaveValue(LINK);
+    write.mockRestore();
+
+    await user.click(within(dialog).getByRole('button', { name: 'Link kopieren' }));
+    expect(await within(dialog).findByRole('button', { name: 'Kopiert' })).toBeVisible();
+    expect(dialog).not.toHaveTextContent('Kopieren ging nicht');
+  });
+
+  it('loads the link again after a renewal failed, the old one may be gone', async () => {
+    const api = feedServer({ url: LINK, sources: ['card'] });
+    server.use(
+      http.post(`${API}/feed`, () => {
+        api.feed = null;
+        return HttpResponse.json({ error: 'kaputt' }, { status: 500 });
+      })
+    );
+    const { user } = await mount();
+    const dialog = await openLink(user);
+
+    await user.click(await within(dialog).findByRole('button', { name: 'Neuen Link erstellen' }));
+    await user.click(await screen.findByRole('button', { name: 'Neu erstellen' }));
+
+    expect(await within(dialog).findByRole('button', { name: 'Link erstellen' })).toBeVisible();
+    expect(within(dialog).queryByRole('textbox', { name: 'Link' })).not.toBeInTheDocument();
+    expect(within(dialog).getByText('kaputt')).toBeVisible();
+    expect(api.asked).toHaveLength(2);
   });
 
   it('offers no new link while it cannot tell whether there is one', async () => {

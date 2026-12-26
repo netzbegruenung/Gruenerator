@@ -15,14 +15,24 @@ import { downloadBlob } from '../../../utils/downloadFile';
 import { copyToClipboard } from '../../../utils/shareUtils';
 import { plainButton, primaryButton } from '../components/buttons';
 import { ErrorText } from '../components/ErrorText';
-import { failure, messageOf } from '../useMeetings';
+import { textField } from '../components/fields';
+import { failure, messageOf, SILENT } from '../useMeetings';
 
 import { SOURCES } from './sources';
 
 /** Recordings are only ever handed out when they are asked for. */
-const DEFAULT_KINDS: CalendarFeedSource[] = ['poll', 'card'];
-/** Whoever calls these says what went wrong. */
-const SILENT = { silent: true };
+const DEFAULT_KINDS: CalendarFeedSource[] = ['poll', 'card', 'event'];
+const RECORDINGS_NOTE_ID = 'calendar-recordings-note';
+/** Where a dialog says what goes with the appointments. */
+const EVENTS_NOTE_ID = 'calendar-events-note';
+const EVENTS_NOTE = 'Notizen und Orte der Termine gehen mit.';
+const NOTE_OF: Partial<Record<CalendarFeedSource, string>> = {
+  recording: RECORDINGS_NOTE_ID,
+  event: EVENTS_NOTE_ID,
+};
+
+/** A file that was fetched but not saved; its own message says why. */
+class SaveError extends Error {}
 
 function Kinds({
   chosen,
@@ -45,12 +55,12 @@ function Kinds({
                 )
               )
             }
-            {...(kind === 'recording' && { 'aria-describedby': 'calendar-recordings-note' })}
+            {...(NOTE_OF[kind] && { 'aria-describedby': NOTE_OF[kind] })}
           />
           {SOURCES[kind].filterLabel}
         </label>
       ))}
-      <p id="calendar-recordings-note" className="m-0 text-sm text-muted-foreground">
+      <p id={RECORDINGS_NOTE_ID} className="m-0 text-sm text-muted-foreground">
         Aufnahmen verraten, mit wem du dich wann getroffen hast.
       </p>
       {chosen.length === 0 && <p className="m-0 mt-2">Wähle mindestens eine Art aus.</p>}
@@ -75,10 +85,16 @@ export function FileDialog({ calendar, onClose }: { calendar: string; onClose: (
         );
       }
       if (res.status !== 200) throw failure(res);
-      await downloadBlob(
-        new Blob([res.body], { type: 'text/calendar;charset=utf-8' }),
-        'kalender.ics'
-      );
+      try {
+        await downloadBlob(
+          new Blob([res.body], { type: 'text/calendar;charset=utf-8' }),
+          'kalender.ics'
+        );
+      } catch (error) {
+        throw new SaveError(
+          error instanceof Error ? error.message : 'Die Datei konnte nicht gespeichert werden.'
+        );
+      }
     },
     onSuccess: onClose,
   });
@@ -90,7 +106,16 @@ export function FileDialog({ calendar, onClose }: { calendar: string; onClose: (
           nicht darin.
         </p>
         <Kinds chosen={kinds} onChange={setKinds} />
-        {download.error && <ErrorText>{messageOf(download.error)}</ErrorText>}
+        <p id={EVENTS_NOTE_ID} className="m-0 text-sm text-muted-foreground">
+          {EVENTS_NOTE}
+        </p>
+        {download.error && (
+          <ErrorText>
+            {download.error instanceof SaveError
+              ? download.error.message
+              : messageOf(download.error)}
+          </ErrorText>
+        )}
         <button
           type="button"
           disabled={kinds.length === 0 || download.isPending}
@@ -125,8 +150,9 @@ export function FeedDialog({ calendar, onClose }: { calendar: string; onClose: (
   const [picked, setPicked] = useState<CalendarFeedSource[] | null>(null);
   const kinds = picked ?? feed?.sources ?? DEFAULT_KINDS;
   const isChanged = !!feed && kinds.join() !== feed.sources.join();
-  const [copied, setCopied] = useState<string | null>(null);
-  const isCopied = !!feed && copied === feed.url;
+  const [copy, setCopy] = useState<{ url: string; isDone: boolean } | null>(null);
+  const copied = !!feed && copy?.url === feed.url ? copy : null;
+  const isCopied = !!copied?.isDone;
   useAnnouncement(isCopied ? 'Link kopiert.' : '');
 
   const create = useMutation({
@@ -143,6 +169,8 @@ export function FeedDialog({ calendar, onClose }: { calendar: string; onClose: (
       queryClient.setQueryData(queryKey, { feed: created });
       setPicked(null);
     },
+    // The old link may be gone already: ask what there is now.
+    onError: () => queryClient.invalidateQueries({ queryKey }),
   });
   const remove = useMutation({
     meta: SILENT,
@@ -185,8 +213,9 @@ export function FeedDialog({ calendar, onClose }: { calendar: string; onClose: (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
       <DialogFrame title="Link zum Abonnieren" className="sm:max-w-[440px]">
         <p className="m-0">
-          Wer den Link hat, sieht die Termine ohne Anmeldung. Google, Outlook und abonnierte
-          Kalender sind nie darin.
+          Wer den Link hat, sieht die Termine ohne Anmeldung.{' '}
+          <span id={EVENTS_NOTE_ID}>{EVENTS_NOTE}</span> Google, Outlook und abonnierte Kalender
+          sind nie darin.
         </p>
         {link.isError ? (
           // Not „no link yet“: creating one would end a link that may exist.
@@ -213,7 +242,7 @@ export function FeedDialog({ calendar, onClose }: { calendar: string; onClose: (
                     readOnly
                     value={feed.url}
                     onFocus={(event) => event.target.select()}
-                    className="h-12 w-full rounded-control border border-solid border-grey-400 bg-background px-3 font-[inherit] text-base text-foreground dark:border-grey-600"
+                    className={textField}
                   />
                 </label>
                 <button
@@ -221,13 +250,18 @@ export function FeedDialog({ calendar, onClose }: { calendar: string; onClose: (
                   className={`${plainButton} self-start`}
                   onClick={() => {
                     void copyToClipboard(feed.url).then(
-                      () => setCopied(feed.url),
-                      () => setCopied(null)
+                      () => setCopy({ url: feed.url, isDone: true }),
+                      () => setCopy({ url: feed.url, isDone: false })
                     );
                   }}
                 >
                   {isCopied ? 'Kopiert' : 'Link kopieren'}
                 </button>
+                {copied?.isDone === false && (
+                  <ErrorText>
+                    Kopieren ging nicht. Markiere den Link und kopiere ihn selbst.
+                  </ErrorText>
+                )}
               </div>
             )}
             <Kinds chosen={kinds} onChange={setPicked} />
