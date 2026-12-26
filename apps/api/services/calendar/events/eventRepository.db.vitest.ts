@@ -24,6 +24,8 @@ const { CALENDAR_MAX_EVENTS, createEvent, getEvent, listEventEntries, removeEven
   await import('./eventRepository.js');
 const { createCalendar, deleteCalendar, listCalendars, updateCalendar } =
   await import('./calendarRepository.js');
+const { buildCalendarFile } = await import('../ics/calendarFeed.js');
+const { getFeed, upsertFeed } = await import('../ics/feedRepository.js');
 const { loadCalendarView } = await import('../calendarView.js');
 const { loadProjectCalendarView } = await import('../projectCalendarView.js');
 const { TRASH_KINDS } = await import('../../trash/trashRegistry.js');
@@ -520,5 +522,82 @@ describe.skipIf(!db.url)('the most one request returns', () => {
     const mine = await loadCalendarView({ userId: MEMBER, ...range, external: false });
     expect(mine.entries.map((e) => e.title)).toContain('eigen');
     expect(mine.unavailable).toContain('event');
+  });
+});
+
+describe.skipIf(!db.url)('appointments in the calendar file and feed', () => {
+  const now = new Date('2027-03-01T08:00:00Z');
+  const file = async (user: string, calendar = 'mine') => {
+    const result = await buildCalendarFile(user, calendar, ['event'], now);
+    return 'ics' in result ? result.ics.replaceAll('\r\n ', '') : result.status;
+  };
+  const inProject = { kind: 'project' as const, groupId: PROJECT };
+
+  it('writes times across the clock change, whole days, place, note and last change', async () => {
+    const timedEvent = await createEvent(OWNER, {
+      ...input('Sitzung', timed('2027-03-27T18:00', '2027-03-28T10:00')),
+      location: 'Haus, Raum 1',
+      description: 'eins\nzwei; drei',
+    });
+    await createEvent(OWNER, input('Klausur', days('2027-03-28', '2027-03-29')));
+
+    const ics = await file(OWNER);
+    expect(ics).toContain(`UID:event:${timedEvent.id}@gruenerator\r\n`);
+    expect(ics).toContain('DTSTART:20270327T170000Z\r\nDTEND:20270328T080000Z\r\n');
+    expect(ics).toContain('DTSTART;VALUE=DATE:20270328\r\nDTEND;VALUE=DATE:20270330\r\n');
+    expect(ics).toContain('LOCATION:Haus\\, Raum 1\r\n');
+    expect(ics).toContain('DESCRIPTION:eins\\nzwei\\; drei\r\n');
+    expect(ics).toMatch(/LAST-MODIFIED:\d{8}T\d{6}Z/);
+  });
+
+  it('moves the last change on, drops a trashed one and returns it under the same UID', async () => {
+    const event = await createEvent(
+      OWNER,
+      input('Sitzung', timed('2027-03-02T18:00', '2027-03-02T19:00'))
+    );
+    await db.query(`UPDATE calendar_events SET updated_at = '2027-01-01T00:00:00Z'`);
+    expect(await file(OWNER)).toContain('LAST-MODIFIED:20270101T000000Z');
+
+    await updateEvent(OWNER, event.id, { location: 'Saal' });
+    expect(await file(OWNER)).not.toContain('LAST-MODIFIED:20270101T000000Z');
+
+    await removeEvent(OWNER, event.id);
+    expect(await file(OWNER)).not.toContain(event.id);
+    await db.query('UPDATE calendar_events SET deleted_at = NULL WHERE id = $1', [event.id]);
+    expect(await file(OWNER)).toContain(`UID:event:${event.id}@gruenerator`);
+  });
+
+  it('does not say who entered a project appointment', async () => {
+    await createEvent(OWNER, input('geteilt', undefined, inProject));
+
+    const ics = await file(MEMBER, PROJECT);
+    expect(ics).toContain('SUMMARY:geteilt');
+    expect(ics).not.toContain(OWNER);
+    expect(ics).not.toMatch(/ORGANIZER|ATTENDEE|Person|example\.org/);
+  });
+
+  it('writes no half calendar beyond the limit or when the appointments are unreadable', async () => {
+    await db.query(
+      `INSERT INTO calendar_events (user_id, title, first_day, last_day)
+       SELECT $1, 'viele', '2027-03-02', '2027-03-02' FROM generate_series(1, $2::int)`,
+      [OWNER, CALENDAR_MAX_EVENTS + 1]
+    );
+    expect(await file(OWNER)).toBe(503);
+
+    await db.query('DELETE FROM calendar_events');
+    await db.query('ALTER TABLE calendar_events RENAME TO calendar_events_gone');
+    try {
+      expect(await file(OWNER)).toBe(503);
+    } finally {
+      await db.query('ALTER TABLE calendar_events_gone RENAME TO calendar_events');
+    }
+  });
+
+  it('lets a feed hold appointments', async () => {
+    await upsertFeed(
+      { userId: OWNER, groupId: null },
+      { sources: ['event'], token_hash: 'h', token_encrypted: 't' }
+    );
+    expect((await getFeed({ userId: OWNER, groupId: null }))?.sources).toEqual(['event']);
   });
 });

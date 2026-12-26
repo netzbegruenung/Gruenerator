@@ -297,3 +297,32 @@ export async function listEventEntries(
   const mayEdit = await editRights(userId, rows);
   return { entries: rows.map((row) => entryOf(row, mayEdit(row))), complete };
 }
+
+/**
+ * What the calendar file says beyond the entry, by entry id. An appointment the
+ * person can no longer read is missing.
+ */
+export async function readEventDetails(
+  userId: string,
+  entryIds: readonly string[]
+): Promise<Map<string, { location: string | null; description: string | null; modified: string }>> {
+  if (entryIds.length === 0) return new Map();
+  const rows = await getPostgresInstance().query<
+    Pick<CalendarEventRow, 'id' | 'location' | 'description' | 'updated_at'>
+  >(
+    `SELECT e.id, e.location, e.description, e.updated_at
+       FROM calendar_events e
+      WHERE e.deleted_at IS NULL AND e.id = ANY($2) AND ${readableEventsSql('$1')}`,
+    [userId, entryIds.map((id) => id.slice('event:'.length))]
+  );
+  return new Map(
+    rows.map((row) => [
+      `event:${row.id}`,
+      {
+        location: row.location,
+        description: row.description,
+        modified: row.updated_at.toISOString(),
+      },
+    ])
+  );
+}

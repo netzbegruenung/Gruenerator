@@ -174,6 +174,11 @@ describe('the written calendar', () => {
     const all = await buildCalendarFile('u1', 'mine', ['recording', 'poll']);
     expect(all).toHaveProperty('ics', expect.stringContaining('Aufnahme'));
   });
+
+  it('holds appointments without being asked for them', async () => {
+    loadCalendarView.mockResolvedValue(view(['event']));
+    expect(await buildCalendarFile('u1', 'mine')).toMatchObject({ status: 503 });
+  });
 });
 
 describe('managing the link', () => {

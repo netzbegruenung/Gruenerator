@@ -54,4 +54,23 @@ describe('calendarToIcs', () => {
     expect(ics).toContain('UID:card:1:xATTACH:a@gruenerator\r\n');
     expect(ics).toContain('URL:https://gruenerator.eu/boards/1?card=xATTACH:b\r\n');
   });
+
+  it('writes place, note and last change of an entry that has them, escaped', () => {
+    const ics = write({
+      ...entry({ id: 'event:1', source: 'event' }),
+      location: 'Haus, 1. Stock; links',
+      description: 'Zeile 1\nBEGIN:VALARM',
+      modified: '2027-01-05T10:00:00.000Z',
+    });
+    expect(ics).toContain('LOCATION:Haus\\, 1. Stock\\; links\r\n');
+    expect(ics).toContain('DESCRIPTION:Zeile 1\\nBEGIN:VALARM\r\n');
+    expect(ics).toContain('LAST-MODIFIED:20270105T100000Z\r\n');
+    expect(ics).not.toMatch(/^BEGIN:VALARM/m);
+    expect(write(entry({}))).not.toMatch(/LOCATION|DESCRIPTION|LAST-MODIFIED/);
+  });
+
+  it('gives no end to an entry that ends when it begins', () => {
+    const at = '2027-01-12T17:00:00.000Z';
+    expect(write(entry({ start: at, end: at }))).not.toContain('DTEND');
+  });
 });

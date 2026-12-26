@@ -46,12 +46,20 @@ export const icsInstant = (at: Date) => `${at.toISOString().slice(0, 19).replace
 
 const icsDay = (day: string) => day.replaceAll('-', '');
 
+/** What a written entry may say beyond the fields the calendar shows. */
+export type IcsEntry = CalendarEntry & {
+  location?: string | null;
+  description?: string | null;
+  /** Instant of the last change. */
+  modified?: string;
+};
+
 /**
  * A calendar of the Grünerator. Times are written in UTC, so no time zone has to
  * be described; `origin` turns the paths of the app into links.
  */
 export function calendarToIcs(
-  { name, entries, origin }: { name: string; entries: readonly CalendarEntry[]; origin: string },
+  { name, entries, origin }: { name: string; entries: readonly IcsEntry[]; origin: string },
   now: Date = new Date()
 ): string {
   const stamp = icsInstant(now);
@@ -66,9 +74,13 @@ export function calendarToIcs(
         ? [`DTSTART;VALUE=DATE:${icsDay(entry.start)}`, `DTEND;VALUE=DATE:${icsDay(entry.end)}`]
         : [
             `DTSTART:${icsInstant(new Date(entry.start))}`,
-            `DTEND:${icsInstant(new Date(entry.end))}`,
+            // RFC 5545: an end has to be later than the beginning.
+            ...(entry.end > entry.start ? [`DTEND:${icsInstant(new Date(entry.end))}`] : []),
           ]),
       `SUMMARY:${escapeIcsText(entry.title)}`,
+      ...(entry.location ? [`LOCATION:${escapeIcsText(entry.location)}`] : []),
+      ...(entry.description ? [`DESCRIPTION:${escapeIcsText(entry.description)}`] : []),
+      ...(entry.modified ? [`LAST-MODIFIED:${icsInstant(new Date(entry.modified))}`] : []),
       ...(entry.path ? [`URL:${origin}${entry.path}`] : []),
       'END:VEVENT',
     ]),

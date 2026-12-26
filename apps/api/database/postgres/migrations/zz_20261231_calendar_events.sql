@@ -43,3 +43,8 @@ CREATE INDEX IF NOT EXISTS idx_calendar_events_calendar
     ON calendar_events (calendar_id) WHERE calendar_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS idx_calendar_events_trashed
     ON calendar_events (deleted_at) WHERE deleted_at IS NOT NULL;
+
+-- Ein abonnierter oder heruntergeladener Kalender darf auch Termine enthalten.
+ALTER TABLE calendar_feeds DROP CONSTRAINT IF EXISTS calendar_feeds_sources_check;
+ALTER TABLE calendar_feeds ADD CONSTRAINT calendar_feeds_sources_check
+    CHECK (sources <@ ARRAY['recording', 'poll', 'card', 'event']);

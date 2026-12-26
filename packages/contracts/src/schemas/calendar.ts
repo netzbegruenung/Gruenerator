@@ -50,7 +50,7 @@ export const calendarEntrySchema = z.object({
 export type CalendarEntry = z.infer<typeof calendarEntrySchema>;
 
 /** What a feed or a file can hold: only what lives in the Grünerator. */
-export const calendarFeedSourceSchema = z.enum(['recording', 'poll', 'card']);
+export const calendarFeedSourceSchema = z.enum(['recording', 'poll', 'card', 'event']);
 export type CalendarFeedSource = z.infer<typeof calendarFeedSourceSchema>;
 
 /** `mine` is „Mein Kalender“, anything else a project's slug or uuid. */
