@@ -27,8 +27,8 @@ import { pollPath } from '../schedulePolls/pollService.js';
 
 const log = createLogger('calendar');
 
-const SOURCE_TIMEOUT_MS = 5_000;
-const CARDS_TIMEOUT_MS = 10_000;
+export const SOURCE_TIMEOUT_MS = 5_000;
+export const CARDS_TIMEOUT_MS = 10_000;
 const EXTERNAL_TIMEOUT_MS = 15_000;
 const CARDS_MAX_BOARDS = 200;
 const ASSUMED_POLL_MS = 60 * 60_000;
@@ -40,7 +40,7 @@ function recordingPath(meeting: MeetingListItem): string {
   return meeting.recordingId ? evaluationPath(meeting.recordingId) : '/meetings/aufnahmen';
 }
 
-function meetingEntry(meeting: MeetingListItem): CalendarEntry {
+export function meetingEntry(meeting: MeetingListItem): CalendarEntry {
   const seconds = meeting.durationSeconds ?? ASSUMED_DURATION_SECONDS;
   return {
     id: `recording:${meeting.id}`,
@@ -64,7 +64,9 @@ function slotTimes({ day, startTime, endTime }: SchedulePollSlot) {
   };
 }
 
-function pollEntry(poll: Awaited<ReturnType<typeof listDecidedPolls>>[number]): CalendarEntry {
+export function pollEntry(
+  poll: Awaited<ReturnType<typeof listDecidedPolls>>[number]
+): CalendarEntry {
   return {
     id: `poll:${poll.shareToken}`,
     source: 'poll',
@@ -74,7 +76,7 @@ function pollEntry(poll: Awaited<ReturnType<typeof listDecidedPolls>>[number]): 
   };
 }
 
-function cardEntry(card: MyOpenCard & { dueDate: string }): CalendarEntry {
+export function cardEntry(card: MyOpenCard & { dueDate: string }): CalendarEntry {
   return {
     id: `card:${card.boardId}:${card.cardId}`,
     source: 'card',
@@ -87,7 +89,7 @@ function cardEntry(card: MyOpenCard & { dueDate: string }): CalendarEntry {
 }
 
 /** By beginning; the all-day entries of a day come first. */
-function byStart(a: CalendarEntry, b: CalendarEntry): number {
+export function byStart(a: CalendarEntry, b: CalendarEntry): number {
   const at = (e: CalendarEntry) =>
     (e.allDay ? berlinInstant(e.start, '00:00') : new Date(e.start)).getTime();
   return at(a) - at(b) || Number(b.allDay) - Number(a.allDay);

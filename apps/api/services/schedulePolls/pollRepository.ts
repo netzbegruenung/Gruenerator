@@ -345,6 +345,28 @@ export async function listDecidedPolls(
   );
 }
 
+/** The fixed dates from `from` up to, not including, `to` of the polls shared into a project. */
+export async function listProjectDecidedPolls(
+  groupId: string,
+  from: string,
+  to: string
+): Promise<{ shareToken: string; title: string; slot: SchedulePollSlot }[]> {
+  return getPostgresInstance().query(
+    `SELECT p.share_token AS "shareToken", p.title,
+            jsonb_build_object('day', to_char(o.day, '${DAY}'),
+              'startTime', to_char(o.start_time, '${CLOCK}'),
+              'endTime', to_char(o.end_time, '${CLOCK}')) AS slot
+       FROM schedule_polls p
+       JOIN schedule_poll_options o ON o.poll_id = p.id AND o.chosen_at IS NOT NULL
+      WHERE p.deleted_at IS NULL AND o.day >= $2 AND o.day < $3
+        AND EXISTS (SELECT 1 FROM group_content_shares s
+                     WHERE s.content_type = 'schedule_polls' AND s.content_id = p.id::text
+                       AND s.group_id = $1)
+      ORDER BY o.day, o.start_time NULLS FIRST, p.id`,
+    [groupId, from, to]
+  );
+}
+
 // ── Papierkorb and deletion ─────────────────────────────────────────────────
 
 export const SCHEDULE_POLL_TRASH: OwnedTrashTable = {
