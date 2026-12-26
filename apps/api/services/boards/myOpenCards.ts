@@ -21,6 +21,8 @@ const log = createLogger('myOpenCards');
 /** Höchstens so viele zuletzt bearbeitete Boards werden geöffnet (Yjs-Decode je Board). */
 export const MY_OPEN_CARDS_MAX_BOARDS = 12;
 
+const BOARDS_PER_BATCH = 8;
+
 export interface MyOpenCard {
   boardId: string;
   boardTitle: string;
@@ -95,24 +97,37 @@ export function sortByDue<T extends { dueDate: string | null }>(cards: readonly 
  * `ownUnassigned`: dazu Karten mit Datum, aber ohne Zuständige, auf Boards, die
  * der Person gehören. Wer allein arbeitet, weist sich selten selbst zu; auf geteilten
  * Boards wären es die Aufgaben anderer.
+ *
+ * `maxBoards`: wer es setzt, erfährt über `onBoardError` auch, dass es mehr Boards
+ * gibt und die Liste deshalb unvollständig ist.
  */
 export async function listMyOpenCards(
   userId: string,
   {
     ownUnassigned = false,
     onBoardError,
-  }: { ownUnassigned?: boolean; onBoardError?: () => void } = {}
+    maxBoards,
+  }: { ownUnassigned?: boolean; onBoardError?: () => void; maxBoards?: number } = {}
 ): Promise<MyOpenCard[]> {
-  const boards = await listUserBoards(userId, MY_OPEN_CARDS_MAX_BOARDS);
-  const loaded = await Promise.all(
-    boards.map((b) =>
-      loadBoardState(b.id, userId).catch((error: unknown) => {
-        log.warn(`Board ${b.id} not loadable for open cards: ${(error as Error).message}`);
-        onBoardError?.();
-        return null;
-      })
-    )
-  );
+  const limit = maxBoards ?? MY_OPEN_CARDS_MAX_BOARDS;
+  // One more than asked for shows whether something is left out.
+  const listed = await listUserBoards(userId, maxBoards === undefined ? limit : limit + 1);
+  if (listed.length > limit) onBoardError?.();
+  const boards = listed.slice(0, limit);
+  const loaded: (BoardState | null)[] = [];
+  for (let i = 0; i < boards.length; i += BOARDS_PER_BATCH) {
+    loaded.push(
+      ...(await Promise.all(
+        boards.slice(i, i + BOARDS_PER_BATCH).map((b) =>
+          loadBoardState(b.id, userId).catch((error: unknown) => {
+            log.warn(`Board ${b.id} not loadable for open cards: ${(error as Error).message}`);
+            onBoardError?.();
+            return null;
+          })
+        )
+      ))
+    );
+  }
   const cards = loaded.flatMap((board, i) =>
     board ? openCardsAssignedTo(board, userId, ownUnassigned && boards[i].is_own === true) : []
   );

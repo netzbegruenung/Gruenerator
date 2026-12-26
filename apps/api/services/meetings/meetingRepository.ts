@@ -21,6 +21,9 @@ import { transcriptToText } from './meetingTranscript.js';
 
 const TIME_ZONE = 'Europe/Berlin';
 
+/** How long a recording counts in the calendar while its length is unknown. */
+export const ASSUMED_DURATION_SECONDS = 60 * 60;
+
 /** The title until the analysis finds a better one. */
 export function defaultTitle(startedAt: Date): string {
   const day = startedAt.toLocaleDateString('de-DE', {
@@ -99,6 +102,26 @@ export async function listMeetings(
              OR m.analysis->>'summary' ILIKE $2)
       ORDER BY m.started_at DESC, m.id`,
     [userId, term ? likePattern(term) : null]
+  );
+  return rows.map(toListItem);
+}
+
+/** What `listMeetings` shows, as far as it overlaps `[start, end)`. */
+export async function listMeetingsBetween(
+  userId: string,
+  start: Date,
+  end: Date
+): Promise<MeetingListItem[]> {
+  const rows = await getPostgresInstance().query<ListRow>(
+    `SELECT ${LIST_COLUMNS}, m.user_id = $1 AS is_owner
+       FROM meetings m
+      WHERE m.deleted_at IS NULL
+        AND (m.user_id = $1 OR (m.status = 'ready' AND ${sharedWithSql('$1')}))
+        AND m.started_at < $3
+        AND (m.started_at >= $2
+             OR m.started_at + make_interval(secs => COALESCE(m.duration_seconds, $4)) > $2)
+      ORDER BY m.started_at, m.id`,
+    [userId, start.toISOString(), end.toISOString(), ASSUMED_DURATION_SECONDS]
   );
   return rows.map(toListItem);
 }
