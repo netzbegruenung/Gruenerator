@@ -5,7 +5,7 @@ import {
 } from '@fullcalendar/react';
 import { type CalendarEntry, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** One request, which answers one or more calendars of a page. */
 export interface Feed {
@@ -69,16 +69,20 @@ function toEvent(entry: CalendarEntry, project: string | null): EventInput {
  *
  * An entry of several calendars shows once, in the first of them in the order of the sidebar.
  * A calendar of everything in a feed (a project) therefore leaves out what those above it
- * show; it gets a new source when they change.
+ * show. When they change it is loaded again with `refetch`, not replaced: what it shows stays
+ * until the answer is there.
  */
 export function useFeedSources(
   main: Feed,
   calendars: PageCalendar[],
-  onView: (view: CalendarView) => void
+  onView: (view: CalendarView) => void,
+  refetch: (sourceId: string) => void
 ) {
   const queryClient = useQueryClient();
   const [ranges, setRanges] = useState<Record<string, FeedRange>>({});
   const [cache] = useState(() => new Map<string, EventSourceInput>());
+  /** What each calendar leaves out, read when its source loads. */
+  const [aboveOf] = useState(() => new Map<string, PageCalendar[]>());
   /** The range each feed was last asked for. */
   const [onScreen] = useState(() => new Map<string, string>());
 
@@ -117,14 +121,15 @@ export function useFeedSources(
   const shown = calendars.filter((calendar) => calendar.isShown);
   const eventSources = shown.map((calendar, index) => {
     const { id, feed, kind, color } = calendar;
-    const above = kind ? [] : shown.slice(0, index);
-    const key = [feedId(feed), id, color, feed.project, ...above.map((other) => other.id)];
+    aboveOf.set(id, kind ? [] : shown.slice(0, index));
+    const key = [feedId(feed), id, color, feed.project];
     return cached(key.join('|'), () => ({
       id,
       color,
       contrastColor: 'var(--white)',
       editable: false,
       events: async (info: EventSourceFuncInfo) => {
+        const above = aboveOf.get(id) ?? [];
         const [view, ...taken] = await Promise.all([
           fetchFeed(feed, info).then((answer) => {
             if (feedId(feed) === feedId(main)) onView(answer);
@@ -158,6 +163,21 @@ export function useFeedSources(
       }))
     );
   }
+
+  const leftOut = JSON.stringify(
+    shown.map(({ id }) => [id, aboveOf.get(id)?.map((other) => other.id)])
+  );
+  const lastLeftOut = useRef(new Map<string, string>());
+  useEffect(() => {
+    const next = new Map(
+      (JSON.parse(leftOut) as [string, string[]][]).map(([id, above]) => [id, above.join()])
+    );
+    // A source that is new loads anyway.
+    for (const [id, above] of next) {
+      if ((lastLeftOut.current.get(id) ?? above) !== above) refetch(id);
+    }
+    lastLeftOut.current = next;
+  }, [leftOut, refetch]);
 
   const feeds = [
     ...new Map(

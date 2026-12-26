@@ -136,7 +136,11 @@ export function CalendarSurface({
   const onView = useCallback((view: CalendarView) => {
     if (view.connected) setConnected(view.connected);
   }, []);
-  const { eventSources, feeds, answers } = useFeedSources(main, calendars, onView);
+  const refetch = useCallback(
+    (sourceId: string) => controller.view?.calendar.getEventSourceById(sourceId)?.refetch(),
+    [controller]
+  );
+  const { eventSources, feeds, answers } = useFeedSources(main, calendars, onView, refetch);
   const mainError = answers[0]?.error;
   const missing = mainError instanceof ApiError && mainError.status === 404 ? mainError : null;
   useEffect(() => {

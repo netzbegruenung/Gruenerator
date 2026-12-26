@@ -482,6 +482,42 @@ describe('the loading of several calendars', () => {
   });
 });
 
+describe('a project below one that is still loading', () => {
+  const LOCAL = entry({ source: 'poll', title: 'Ortstermin', path: '/termine/ort' });
+
+  it.each([
+    ['in the same range', 'liste', null],
+    ['after the month was narrowed to the week', 'monat', 'Woche'],
+  ])('stays on screen %s', async (_, ansicht, narrow) => {
+    useCalendarStore.setState({ projects: ['id-Ortsverband'] });
+    const slow = held('id-Klimaschutz', projectView([CLIMATE_ONLY]));
+    let calls = 0;
+    server.use(
+      own(ownView({ entries: [] })),
+      slow.handler,
+      calendarGet(projectApi('id-Ortsverband'), () => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.json(projectView([LOCAL])) : new Promise<never>(() => {});
+      })
+    );
+    const { user } = await mount(`/meetings/kalender/mein?ansicht=${ansicht}&datum=2027-01-12`);
+    await screen.findByTitle('Ortstermin · Ortsverband');
+    await settle();
+    if (narrow) {
+      await user.click(screen.getByRole('tab', { name: narrow }));
+      await settle();
+    }
+
+    await user.click(box('Klimaschutz'));
+    await waitFor(() => expect(slow.calls).toBe(1));
+    await settle();
+
+    expect(screen.getByTitle('Ortstermin · Ortsverband')).toBeInTheDocument();
+    slow.release();
+    expect(await screen.findByTitle('Klimarunde · Klimaschutz')).toBeInTheDocument();
+  });
+});
+
 describe('a project reached by its id', () => {
   it('shares its ticks with the address of its name', async () => {
     server.use(climate(projectView([CLIMATE_ONLY])));
