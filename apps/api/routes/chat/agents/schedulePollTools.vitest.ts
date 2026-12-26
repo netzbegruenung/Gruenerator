@@ -276,9 +276,15 @@ it('does nothing without a session', async () => {
 });
 
 describe('matching the calendar', () => {
-  const match = () =>
+  const match = (
+    state: Record<string, unknown> = {
+      agentConfig: { userId: 'u1' },
+      userLocale: 'de-DE',
+      messages: [],
+    }
+  ) =>
     makePollCalendarTool({
-      state: { agentConfig: { userId: 'u1' }, userLocale: 'de-DE', messages: [] },
+      state,
       sourceRegistry: createSourceRegistry(),
     } as never).execute!({ umfrage: 'Vorstand' }, {} as never) as Promise<Result>;
   // 18:00 in Berlin is 17:00 UTC: busy until 18:45, free from then on.
@@ -300,6 +306,16 @@ describe('matching the calendar', () => {
       ],
     },
   };
+
+  it('marks the turn private before the calendar is read', async () => {
+    const state: Record<string, unknown> = { agentConfig: { userId: 'u1' }, userLocale: 'de-DE' };
+    readConnectedCalendars.mockImplementation(async () => {
+      expect(state.privateContent).toBe(true);
+      return [google];
+    });
+    await match(state);
+    expect(state.privateContent).toBe(true);
+  });
 
   it('says per date what fits, proposes an answer and writes nothing', async () => {
     readConnectedCalendars.mockResolvedValue([google]);

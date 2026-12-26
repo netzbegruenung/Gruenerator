@@ -118,6 +118,7 @@ import {
 } from './messageHelpers.js';
 import { notebookIdsForTurn } from './notebookScopeFromText.js';
 import { isPdfTableCsvName } from './pdfTableCsv.js';
+import { threadHoldsPrivateContent } from './privateTurn.js';
 import { type NotebookSourceCheck, resolveNotebookSources } from './resolveNotebookSources.js';
 import { sitesToolsAllowed } from './sitesAccess.js';
 import { type createSSEStream, PROGRESS_MESSAGES, sseFail } from './sseHelpers.js';
@@ -1590,6 +1591,15 @@ async function buildStreamContextInner({
   log.info(`[ChatGraph] User ${userId} locale: ${userLocale}`);
 
   initialState.agentConfig.userId = userId;
+  // Unreadable counts as private: better an empty trace than a leaked calendar.
+  if (actualThreadId && !isNewThread) {
+    initialState.privateContent = await threadHoldsPrivateContent(actualThreadId).catch(
+      (err: unknown) => {
+        log.warn('[StreamContext] Private-content check failed — tracing without content:', err);
+        return true;
+      }
+    );
+  }
   // Thread tool memory for the classifier: which tool family the previous
   // substantive turn used ("@tally" is stripped from message text on send, so
   // this is the only carrier a vague follow-up has). Non-fatal on failure.

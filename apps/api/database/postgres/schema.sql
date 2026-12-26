@@ -1225,6 +1225,8 @@ ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS cloud_file_refs JSONB;
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS notebook_source_refs JSONB;
 -- @doc / saved-text / @link picks (refs only, re-read every turn)
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS mention_refs JSONB;
+-- Read calendar or meeting content once: tracing gets no content any more
+ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS holds_private_content BOOLEAN NOT NULL DEFAULT FALSE;
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS notebook_collection_id VARCHAR(255);
 ALTER TABLE chat_threads ADD COLUMN IF NOT EXISTS notebook_collection_ids JSONB;
 CREATE INDEX IF NOT EXISTS idx_chat_threads_type ON chat_threads(user_id, thread_type, updated_at DESC);

@@ -56,6 +56,7 @@ import {
   withdrawAnswer,
 } from '../../../services/schedulePolls/pollService.js';
 import { getProfileService } from '../../../services/user/ProfileService.js';
+import { markPrivateTurn } from '../services/privateTurn.js';
 
 import {
   NO_SESSION,
@@ -479,6 +480,7 @@ DANACH:
     execute: ({ umfrage }) =>
       run(ctx, 'read', async (userId, locale) => {
         const { token, poll } = await findPoll(userId, umfrage);
+        await markPrivateTurn(ctx);
         const windows = await Promise.all(
           calendarWindows(poll.options).map(({ start, end }) =>
             readConnectedCalendars(userId, start, end)
