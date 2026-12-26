@@ -124,9 +124,11 @@ function timeColumns(when: CalendarEventWhenInput) {
   const wallMs = Date.parse(`${when.endsAt}Z`) - Date.parse(`${when.startsAt}Z`);
   if (wallMs < 0) throw backwards();
   const starts_at = instant(when.startsAt);
-  // A beginning in the skipped hour is read an hour later; the end moves with it.
+  // A beginning in the skipped hour is read an hour later. Should that pass the
+  // end, the end moves with it.
   const skipped = berlinClock(starts_at) !== when.startsAt.slice(11);
-  const ends_at = skipped ? new Date(starts_at.getTime() + wallMs) : instant(when.endsAt);
+  const typed = instant(when.endsAt);
+  const ends_at = skipped && typed < starts_at ? new Date(starts_at.getTime() + wallMs) : typed;
   if (ends_at < starts_at) throw backwards();
   if (ends_at.getTime() - starts_at.getTime() > CALENDAR_EVENT_MAX_DAYS * 86_400_000) {
     throw tooLong();

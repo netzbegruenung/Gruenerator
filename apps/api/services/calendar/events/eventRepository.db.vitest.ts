@@ -82,12 +82,22 @@ describe.skipIf(!db.url)('appointments', () => {
       '2027-01-12T17:00:00.000Z',
       '2027-01-12T18:00:00.000Z',
     ]);
-    // 02:30 does not exist on 28 March: it is read as 03:30, the length stays.
+    // 02:30 does not exist on 28 March: it is read as 03:30, the typed end stays.
     expect(await instants('2027-03-28T02:30', '2027-03-28T04:00')).toEqual([
       '2027-03-28T01:30:00.000Z',
-      '2027-03-28T03:00:00.000Z',
+      '2027-03-28T02:00:00.000Z',
     ]);
+    expect(await instants('2027-03-28T02:30', '2027-03-30T10:00')).toEqual([
+      '2027-03-28T01:30:00.000Z',
+      '2027-03-30T08:00:00.000Z',
+    ]);
+    // An end before the shifted beginning: the length stays instead.
     expect(await instants('2027-03-28T02:30', '2027-03-28T03:00')).toEqual([
+      '2027-03-28T01:30:00.000Z',
+      '2027-03-28T02:00:00.000Z',
+    ]);
+    // Saved again as shown, nothing moves.
+    expect(await instants('2027-03-28T03:30', '2027-03-28T04:00')).toEqual([
       '2027-03-28T01:30:00.000Z',
       '2027-03-28T02:00:00.000Z',
     ]);
