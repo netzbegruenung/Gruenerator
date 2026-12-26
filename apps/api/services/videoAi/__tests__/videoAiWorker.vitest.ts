@@ -162,6 +162,76 @@ describe('processClaimed', () => {
   });
 });
 
+describe('project name', () => {
+  const hook = (): Partial<VideoAiWorkerDeps> => ({
+    decideCut: vi.fn(async () => ({
+      unitIds: ['c1.s5'],
+      omitted: {},
+      rationale: '',
+      validation: { ok: true as const, timeline: { pieces: [], words: [], duration: 0 } },
+    })),
+    decideDesign: vi.fn(async () => ({
+      edl: {
+        version: 1 as const,
+        format: '9:16' as const,
+        segments: [{ unitId: 'c1.s5' }],
+        captions: { enabled: true },
+        overlays: [
+          {
+            kind: 'titel' as const,
+            preset: 'hook' as const,
+            text: 'Sicher zur Schule',
+            atUnit: 'c1.s5',
+            durationSeconds: 3,
+          },
+        ],
+      },
+    })),
+  });
+
+  async function finishParams(overrides: Partial<VideoAiWorkerDeps>) {
+    const h = harness(overrides);
+    const query = h.deps.db.query;
+    let params: unknown[] = [];
+    let sql = '';
+    h.deps.db.query = async <T>(text: string, p: unknown[] = []): Promise<T[]> => {
+      if (text.includes("SET status = 'ready'")) [sql, params] = [text, p];
+      return query<T>(text, p);
+    };
+    await processClaimed(ROW, h.deps);
+    return { sql, params };
+  }
+
+  it('offers the hook title to replace the file name, and only that', async () => {
+    const { sql, params } = await finishParams(hook());
+    expect(params.slice(3)).toEqual(['Sicher zur Schule', 'Take 1']);
+    expect(sql).toContain('title = $5 AND parent_project_id IS NULL');
+  });
+
+  it('keeps the file name without a hook title', async () => {
+    const { params } = await finishParams({});
+    expect(params[3]).toBeNull();
+  });
+});
+
+describe('cancelled while running', () => {
+  it('lets go of the claim once the old run has stopped', async () => {
+    const h = harness({}, true);
+    const query = h.deps.db.query;
+    const sent: string[] = [];
+    h.deps.db.query = async <T>(text: string, p: unknown[] = []): Promise<T[]> => {
+      sent.push(text);
+      if (text === GIVE_UP_SQL) return [];
+      if (text === CLAIM_SQL) return [ROW] as T[];
+      return query<T>(text, p);
+    };
+    await drainVideoAiProjects(h.deps);
+    expect(sent.at(-1)).toContain("SET claim_at = NULL\n  WHERE id = $1 AND status = 'cancelled'");
+    // The claim stays fresh until then, which is what keeps a retry out.
+    expect(HEARTBEAT_SQL).toContain("'cancelled'");
+  });
+});
+
 describe('handleFailure', () => {
   it('fails at once when nothing is said, gives the trees back and tells the person', async () => {
     const h = harness({
