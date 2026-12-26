@@ -13,7 +13,7 @@ import {
 } from '@gruenerator/ui';
 import { useEffect, useState } from 'react';
 import { FiArrowLeft, FiExternalLink, FiTrash2 } from 'react-icons/fi';
-import { Link, useNavigate } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 
 import { LoadErrorState } from '../components/common/LoadErrorState';
 import { ChatbotForm, chatbotFormKey } from '../components/editor/settings/ChatbotSettings';
@@ -21,6 +21,8 @@ import { useChatbot, useChatbots } from '../hooks/useChatbots';
 import { useToast } from '../hooks/useToast';
 import { useSitesPaths } from '../SitesContext';
 import { handleApiError } from '../utils/errorHandler';
+
+import { useBackToOverview } from './useBackToOverview';
 
 function NotFound({ onBack }: { onBack: () => void }) {
   return (
@@ -33,9 +35,6 @@ function NotFound({ onBack }: { onBack: () => void }) {
     </div>
   );
 }
-
-const BACK_CLASS =
-  'inline-flex min-h-11 items-center gap-xs text-sm text-grey-600 dark:text-grey-400';
 
 /**
  * `/sites/chatbots/<slug>`: the Chatbot form of a standalone Chatbot or one of a Website.
@@ -54,7 +53,8 @@ export function ChatbotPage({ slug, onExit }: { slug: string; onExit?: () => voi
   const id = entry?.id ?? null;
   const { data, isLoading, error, refetch, save, remove, isBusy } = useChatbot(id);
   const [confirming, setConfirming] = useState(false);
-  const leave = onExit ?? (() => void navigate(paths.overview, { replace: true }));
+  const backToOverview = useBackToOverview();
+  const leave = onExit ?? backToOverview;
 
   const canonical = entry?.slug ?? null;
   useEffect(() => {
@@ -75,28 +75,17 @@ export function ChatbotPage({ slug, onExit }: { slug: string; onExit?: () => voi
     body = <NotFound onBack={leave} />;
   } else {
     const chatbot = data.chatbot;
-    const backLabel = (
-      <>
-        <FiArrowLeft aria-hidden="true" className="size-4" />
-        Zurück zu deinen Websites
-      </>
-    );
     body = (
       <>
         <header className="mb-lg grid gap-xs">
-          {onExit ? (
-            <button
-              type="button"
-              onClick={onExit}
-              className={`${BACK_CLASS} cursor-pointer justify-self-start border-none bg-transparent p-0`}
-            >
-              {backLabel}
-            </button>
-          ) : (
-            <Link to={paths.overview} className={BACK_CLASS}>
-              {backLabel}
-            </Link>
-          )}
+          <button
+            type="button"
+            onClick={leave}
+            className="inline-flex min-h-11 cursor-pointer items-center gap-xs justify-self-start border-none bg-transparent p-0 text-sm text-grey-600 dark:text-grey-400"
+          >
+            <FiArrowLeft aria-hidden="true" className="size-4" />
+            Zurück zu deinen Websites
+          </button>
           <div className="flex flex-wrap items-center justify-between gap-sm">
             <h1 className="m-0 text-2xl font-extrabold text-foreground-heading [overflow-wrap:anywhere]">
               {chatbot.name}

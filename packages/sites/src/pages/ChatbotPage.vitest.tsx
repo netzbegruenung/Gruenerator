@@ -57,12 +57,27 @@ describe('ChatbotPage', () => {
     m.remove.mockReset().mockResolvedValue(undefined);
   });
 
-  it('goes to the overview path without onExit', () => {
+  it('goes to the overview path without onExit', async () => {
     renderPage();
-    expect(screen.getByRole('link', { name: 'Zurück zu deinen Websites' })).toHaveAttribute(
-      'href',
-      '/workplace?typ=site'
+    await userEvent.click(screen.getByRole('button', { name: 'Zurück zu deinen Websites' }));
+    expect(screen.getByTestId('pfad')).toHaveTextContent('/workplace?typ=site');
+  });
+
+  it('steps back to where the overview opened it, keeping its search', async () => {
+    render(
+      <MemoryRouter
+        initialEntries={[
+          '/workplace?typ=site&q=anna',
+          { pathname: `/sites/chatbots/${SLUG}`, state: { fromOverview: true } },
+        ]}
+        initialIndex={1}
+      >
+        <ChatbotPage slug={SLUG} />
+        <Where />
+      </MemoryRouter>
     );
+    await userEvent.click(screen.getByRole('button', { name: 'Zurück zu deinen Websites' }));
+    expect(screen.getByTestId('pfad')).toHaveTextContent('/workplace?typ=site&q=anna');
   });
 
   it('returns to the overview after deleting', async () => {

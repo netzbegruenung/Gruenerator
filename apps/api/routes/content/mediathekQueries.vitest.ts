@@ -336,6 +336,19 @@ describe('listMediathek with sites=1 (the Workplace on web)', () => {
     expect(query.mock.calls[0]![1]).toContainEqual(['s1', 's2']);
   });
 
+  it('keeps the rest of the library when the sites cannot be read', async () => {
+    sites.list.mockRejectedValue(new Error('sites down'));
+    respond([{ kind: 'media', id: 'm1' }], { media: [mediaRow('m1')] });
+    const result = await listMediathek('u1', { sites: '1' });
+    expect(result.items.map((i) => `${i.kind}:${i.id}`)).toEqual(['media:m1']);
+  });
+
+  it('fails under the site filter instead of claiming there are none', async () => {
+    sites.list.mockRejectedValue(new Error('sites down'));
+    respond([], {});
+    await expect(listMediathek('u1', { typ: 'site', sites: '1' })).rejects.toThrow('sites down');
+  });
+
   it.each([{ typ: 'doc' }, { format: 'story-portrait' }] as const)(
     'does not read sites for %o, which can hold none',
     async (narrowed) => {

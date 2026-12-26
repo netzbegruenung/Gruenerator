@@ -42,7 +42,14 @@ const setBots = (chatbots: unknown[], limit = 10) => {
 };
 
 function Where() {
-  return <span data-testid="pfad">{useLocation().pathname}</span>;
+  const { pathname, ...location } = useLocation();
+  const state: unknown = location.state;
+  return (
+    <>
+      <span data-testid="pfad">{pathname}</span>
+      <span data-testid="state">{JSON.stringify(state)}</span>
+    </>
+  );
 }
 
 const renderSection = () =>
@@ -89,6 +96,13 @@ describe('ChatbotsSection', () => {
       'href',
       '/sites/chatbots/frag-anna-ab12cd'
     );
+  });
+
+  it('tells the Chatbot page that the overview opened it', async () => {
+    setBots([bot()]);
+    renderSection();
+    await userEvent.click(screen.getByRole('link', { name: /Frag Anna/ }));
+    expect(screen.getByTestId('state')).toHaveTextContent('{"fromOverview":true}');
   });
 
   it('creates a standalone Chatbot and opens its editor', async () => {

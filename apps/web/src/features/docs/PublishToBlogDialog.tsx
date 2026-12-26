@@ -119,7 +119,7 @@ export function PublishToBlogDialog({
         {sites?.length === 0 && (
           <p className="text-sm text-foreground">
             Du hast noch keine Website, auf der du schreiben darfst.{' '}
-            <Link to="/sites" className="underline">
+            <Link to="/sites/erstellen" className="underline">
               Website anlegen
             </Link>
           </p>

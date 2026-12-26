@@ -109,7 +109,7 @@ export async function listMediathek(
   }
   // `listSitesFor` decides who may see which site; the union only sorts and searches those ids.
   const canHoldSites = (filter === 'all' || filter === 'site') && !query.format;
-  const sites = query.sites === '1' && canHoldSites ? await fetchSites(userId) : [];
+  const sites = query.sites === '1' && canHoldSites ? await fetchSites(userId, filter) : [];
   let siteArm = '';
   if (sites.length > 0) {
     params.push(sites.map((site) => site.id));
@@ -212,10 +212,17 @@ export async function listMediathek(
   return { items, total, limit, offset, hasMore: offset + page.length < total };
 }
 
-async function fetchSites(userId: string): Promise<MediathekSiteItem[]> {
-  if (!(await isUserSitesEntitled(userId))) return [];
-  const public_origin = publicSiteOrigin();
-  return (await listSitesFor(userId)).map((site) => ({ ...site, kind: 'site', public_origin }));
+async function fetchSites(userId: string, filter: MediathekFilter): Promise<MediathekSiteItem[]> {
+  try {
+    if (!(await isUserSitesEntitled(userId))) return [];
+    const public_origin = publicSiteOrigin();
+    return (await listSitesFor(userId)).map((site) => ({ ...site, kind: 'site', public_origin }));
+  } catch (error) {
+    // Asked for sites alone, an empty list would read as "none yet"; among others, the rest stays.
+    if (filter === 'site') throw error;
+    log.error('[listMediathek] Sites left out:', error);
+    return [];
+  }
 }
 
 async function fetchMediaByIds(userId: string, ids: string[]): Promise<MediathekMediaItem[]> {
