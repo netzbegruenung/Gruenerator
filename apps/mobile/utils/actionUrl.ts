@@ -79,6 +79,13 @@ export function actionUrlToRoute(url: string): Href {
   if (!RECIPE_EDITOR_PATH.test(url) && NATIVE_PATHS.some((pattern) => pattern.test(url)))
     return url as Href;
   if (path === '/meetings') return '/(focused)/meetings';
+  if (path === '/meetings/aufnahmen')
+    return { pathname: '/(focused)/meetings', params: { tab: 'Aufnahmen' } };
+  // The own calendar is the native list, also where the web shows it large.
+  if (path === '/meetings/kalender' || path === '/meetings/kalender/mein')
+    return { pathname: '/(focused)/meetings', params: { tab: 'Kalender' } };
+  if (path.startsWith('/meetings/kalender/'))
+    return { pathname: '/(fullscreen)/web-viewer', params: { path: url, title: 'Kalender' } };
   if (path === '/meetings/termine')
     return { pathname: '/(focused)/meetings', params: { tab: 'Terminumfragen' } };
   if (path === '/meetings/termine/neu')

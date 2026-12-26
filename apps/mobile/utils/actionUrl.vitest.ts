@@ -108,6 +108,26 @@ describe('actionUrlToRoute for Meetings', () => {
     });
   });
 
+  it('opens the own calendar and the recordings on their native tab', () => {
+    for (const url of ['/meetings/kalender', '/meetings/kalender/mein']) {
+      expect(actionUrlToRoute(url)).toEqual({
+        pathname: '/(focused)/meetings',
+        params: { tab: 'Kalender' },
+      });
+    }
+    expect(actionUrlToRoute('/meetings/aufnahmen')).toEqual({
+      pathname: '/(focused)/meetings',
+      params: { tab: 'Aufnahmen' },
+    });
+  });
+
+  it('opens another calendar in the web viewer, named as one', () => {
+    expect(actionUrlToRoute('/meetings/kalender/ortsverband-abcd23')).toEqual({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/meetings/kalender/ortsverband-abcd23', title: 'Kalender' },
+    });
+  });
+
   it('opens the polls on their tab and names the form for a new one', () => {
     expect(actionUrlToRoute('/meetings/termine')).toEqual({
       pathname: '/(focused)/meetings',
