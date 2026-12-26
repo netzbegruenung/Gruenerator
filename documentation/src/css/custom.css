@@ -348,6 +348,86 @@
   display: block;
 }
 
+/* Narrow windows: the opened sidebar stands below the navbar and pushes the
+   page aside, like the fixed one on wide windows, instead of covering it. The
+   button in the navbar opens and closes it, so its own logo row goes. */
+@media (max-width: 996px) {
+  :root {
+    --ifm-navbar-sidebar-width: min(300px, 80vw);
+  }
+
+  #__docusaurus,
+  .navbar {
+    transition: var(--ifm-transition-fast) ease-in-out;
+    transition-property: padding-left, margin-left;
+  }
+
+  #__docusaurus:has(.navbar-sidebar--show) {
+    padding-left: var(--ifm-navbar-sidebar-width);
+  }
+
+  .navbar.navbar-sidebar--show {
+    margin-left: calc(-1 * var(--ifm-navbar-sidebar-width));
+  }
+
+  .navbar-sidebar {
+    top: var(--ifm-navbar-height);
+    /* The navbar's backdrop-filter makes it the containing block. */
+    bottom: auto;
+    height: calc(100dvh - var(--ifm-navbar-height));
+    border-right: 1px solid var(--surface-border);
+    background: var(--ifm-background-color);
+    box-shadow: none;
+  }
+
+  .navbar-sidebar__brand {
+    display: none;
+  }
+
+  .navbar-sidebar__items {
+    height: 100%;
+  }
+
+  .navbar-sidebar__backdrop {
+    display: none;
+  }
+}
+
+/* Next to the sidebar there is room to read: the page stays scrollable. */
+@media (min-width: 641px) and (max-width: 996px) {
+  body:has(.navbar-sidebar--show) {
+    overflow: visible !important;
+  }
+}
+
+/* On a phone the page keeps its width and slides out to the right; a tap on
+   the part still visible closes the sidebar. */
+@media (max-width: 640px) {
+  #__docusaurus {
+    overflow-x: clip;
+  }
+
+  #__docusaurus > :is([class*='mainWrapper'], footer, [class*='themeBar']) {
+    min-width: 100vw;
+  }
+
+  .navbar-sidebar__backdrop {
+    display: block;
+    top: var(--ifm-navbar-height);
+    bottom: auto;
+    height: 100dvh;
+    background: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #__docusaurus,
+  .navbar,
+  .navbar-sidebar {
+    transition: none;
+  }
+}
+
 /* ============================================
    DOC PAGE TYPOGRAPHY
    ============================================ */
