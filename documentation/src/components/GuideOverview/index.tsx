@@ -44,7 +44,7 @@ const VIDEOS: Video[] = [
   },
   {
     title: 'Dokument bearbeiten',
-    duration: '1:19',
+    duration: '1:20',
     src: '/videos/dokument-bearbeiten.mp4',
     poster: '/img/guides/videos/dokument-bearbeiten.webp',
     to: '/docs/guides/texte-dokumente/dokument-bearbeiten',

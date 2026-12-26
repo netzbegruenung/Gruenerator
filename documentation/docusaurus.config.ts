@@ -136,6 +136,11 @@ const config: Config = {
           // 12/2026: chat guides moved into the Chat area, "Wissen & Projekte"
           // split into Notebooks and Projekte, and "Antwort weitergeben" split
           // into the Erklärseite (Chat) and the Podcast (Notebooks).
+          // Chat answer export is now part of the chat writing guide.
+          {
+            from: '/docs/guides/chat/chat-antworten-exportieren',
+            to: '/docs/guides/chat/texte-im-chat-schreiben#antwort-als-datei-herunterladen',
+          },
           // 12/2026: "Dateien im Chat auswerten" became a section of the chat writing guide.
           {
             from: '/docs/guides/chat/dateien-im-chat-auswerten',
@@ -150,7 +155,7 @@ const config: Config = {
               '/docs/guides/texte-dokumente/antwort-weitergeben',
               '/docs/guides/chat/antwort-als-erklaerseite-weitergeben',
             ],
-            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben#antwort-als-erklärseite-weitergeben',
           },
           {
             from: '/docs/guides/einrichten/erinnerungen-erstellen',
@@ -411,7 +416,7 @@ const config: Config = {
           },
           {
             from: '/docs/office/ki-im-editor',
-            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#das-dokument-mit-dem-chat-bearbeiten',
           },
           { from: '/docs/grueneratoren/agentura', to: '/docs/guides/marktplatz/marktplatz-nutzen' },
           {
@@ -452,7 +457,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/texte-dokumente/ki-im-editor',
-            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#das-dokument-mit-dem-chat-bearbeiten',
           },
           {
             from: '/docs/features/texte-dokumente/tabellen',
@@ -468,7 +473,7 @@ const config: Config = {
           },
           {
             from: '/docs/features/texte-dokumente/explainables',
-            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben#antwort-als-erklärseite-weitergeben',
           },
           {
             from: '/docs/features/texte-dokumente/podcasts',
@@ -562,11 +567,11 @@ const config: Config = {
           },
           {
             from: '/docs/features/ki-im-editor',
-            to: '/docs/guides/chat/chat-antworten-exportieren#das-dokument-mit-dem-chat-bearbeiten',
+            to: '/docs/guides/texte-dokumente/dokument-bearbeiten#das-dokument-mit-dem-chat-bearbeiten',
           },
           {
             from: '/docs/features/explainables',
-            to: '/docs/guides/chat/chat-antworten-exportieren#antwort-als-erklärseite-weitergeben',
+            to: '/docs/guides/chat/texte-im-chat-schreiben#antwort-als-erklärseite-weitergeben',
           },
           {
             from: '/docs/features/podcasts',

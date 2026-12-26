@@ -2,6 +2,7 @@ import { DOCUMENT_FRAGMENT_NAME, injectHtmlIntoFragment } from '@gruenerator/sha
 import * as Y from 'yjs';
 import { describe, expect, it } from 'vitest';
 
+import { markdownToHtml } from '../markdown/index.js';
 import { validateAndSanitizeHtml } from '../tiptap/contentConverter.js';
 
 import { ensureHtml } from './contentNormalization.js';
@@ -193,5 +194,149 @@ describe('injectHtmlIntoFragment — images', () => {
     injectHtmlIntoFragment(fragment, html);
     const group = fragment.get(0) as Y.XmlElement;
     expect(group.length).toBe(1);
+  });
+});
+
+/** The seeded blocks as an indented outline: `type: text`, children two spaces deeper. */
+function outline(html: string): string[] {
+  const doc = new Y.Doc();
+  const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+  injectHtmlIntoFragment(fragment, html);
+  const lines: string[] = [];
+  const walk = (group: Y.XmlElement, depth: number): void => {
+    for (const container of group.toArray() as Y.XmlElement[]) {
+      const [block, children] = container.toArray() as Y.XmlElement[];
+      const text = block!
+        .toArray()
+        .flatMap((node) =>
+          node instanceof Y.XmlText ? (node.toDelta() as SeededBlock['delta']) : []
+        )
+        .map((op) => op.insert)
+        .join('');
+      lines.push(`${'  '.repeat(depth)}${block!.nodeName}: ${text}`);
+      if (children) walk(children, depth + 1);
+    }
+  };
+  if (fragment.length > 0) walk(fragment.get(0) as Y.XmlElement, 0);
+  return lines;
+}
+
+// Until 26.12.2026 the converter matched blocks with regular expressions and dropped
+// what they did not know, without an error: the document just opened shorter.
+describe('injectHtmlIntoFragment — nothing visible is lost', () => {
+  it('keeps every line of an imported Markdown file', () => {
+    const markdown =
+      '# Antrag\n\n- Punkt A\n  - Unterpunkt A1\n  - Unterpunkt A2\n- Punkt B\n\n' +
+      '#### Begründung im Detail\n\nText.\n\n3. Drittens\n4. Viertens\n';
+    expect(outline(markdownToHtml(markdown))).toEqual([
+      'heading: Antrag',
+      'bulletListItem: Punkt A',
+      '  bulletListItem: Unterpunkt A1',
+      '  bulletListItem: Unterpunkt A2',
+      'bulletListItem: Punkt B',
+      'heading: Begründung im Detail',
+      'paragraph: Text.',
+      'numberedListItem: Drittens',
+      'numberedListItem: Viertens',
+    ]);
+  });
+
+  it('keeps three list levels, mixed kinds, and the item after them', () => {
+    expect(
+      outline(
+        '<ol><li>1<ul><li>1a<ol><li>1a1</li></ol></li><li>1b</li></ul></li><li>2</li></ol><p>Ende</p>'
+      )
+    ).toEqual([
+      'numberedListItem: 1',
+      '  bulletListItem: 1a',
+      '    numberedListItem: 1a1',
+      '  bulletListItem: 1b',
+      'numberedListItem: 2',
+      'paragraph: Ende',
+    ]);
+  });
+
+  it('starts a numbered list at its own number', () => {
+    const doc = new Y.Doc();
+    const fragment = doc.getXmlFragment(DOCUMENT_FRAGMENT_NAME);
+    injectHtmlIntoFragment(fragment, '<ol start="3"><li>c</li><li>d</li></ol>');
+    const starts = ((fragment.get(0) as Y.XmlElement).toArray() as Y.XmlElement[]).map((c) =>
+      (c.get(0) as Y.XmlElement).getAttribute('start')
+    );
+    // A number: BlockNote adds to it, and a string would read "31" after "3".
+    expect(starts).toEqual([3, undefined]);
+  });
+
+  it.each([4, 5, 6])('keeps a level %i heading', (level) => {
+    const { blocks } = seedBlocks(`<h${level}>Titel</h${level}>`);
+    expect(blocks).toEqual([
+      { type: 'heading', level: String(level), delta: [{ insert: 'Titel' }] },
+    ]);
+  });
+
+  it('keeps a list whose tag carries attributes', () => {
+    expect(outline('<ul class="x"><li>a</li></ul>')).toEqual(['bulletListItem: a']);
+  });
+
+  it('keeps text in unknown wrappers and loose text between blocks', () => {
+    expect(
+      outline('<div>Im Div</div><section><p>P</p>lose <b>Zeile</b></section><p>Ende</p>')
+    ).toEqual(['paragraph: Im Div', 'paragraph: P', 'paragraph: lose Zeile', 'paragraph: Ende']);
+  });
+
+  it('keeps the paragraphs of a quote and of a list item apart', () => {
+    expect(outline('<blockquote><p>Eins</p><p>Zwei</p></blockquote>')).toEqual([
+      'paragraph: Eins',
+      'paragraph: Zwei',
+    ]);
+    expect(outline('<ul><li><p>Eins</p><p>Zwei</p></li></ul>')).toEqual([
+      'bulletListItem: Eins',
+      '  paragraph: Zwei',
+    ]);
+  });
+
+  it('keeps the space between two formatted words', () => {
+    expect(outline('<p><strong>Grüne</strong> <em>Politik</em></p>')).toEqual([
+      'paragraph: Grüne Politik',
+    ]);
+  });
+
+  it('decodes named and numeric entities once', () => {
+    expect(outline('<p>5&nbsp;&euro; &ndash; &#8222;ja&#8220; &amp;lt;</p>')).toEqual([
+      'paragraph: 5 € – „ja“ &lt;',
+    ]);
+  });
+
+  it('keeps our own image inside a paragraph', () => {
+    expect(outline('<p>Vor<img src="/api/share/t/preview" alt="B">nach</p>')).toEqual([
+      'paragraph: Vor',
+      'image: ',
+      'paragraph: nach',
+    ]);
+  });
+
+  it('keeps a document that is only an image', () => {
+    expect(outline('<img src="/api/share/t/preview" alt="B">')).toEqual(['image: ']);
+  });
+
+  it('keeps checkboxes on their own item, not on the parent of a nested one', () => {
+    expect(
+      outline(
+        '<ul><li><input type="checkbox" checked> erledigt</li>' +
+          '<li>Thema<ul><li><input type="checkbox"> offen</li></ul></li></ul>'
+      )
+    ).toEqual(['checkListItem: erledigt', 'bulletListItem: Thema', '  checkListItem: offen']);
+  });
+
+  it('drops scripts and styles', () => {
+    expect(outline('<style>p{}</style><script>alert(1)</script><p>Text</p>')).toEqual([
+      'paragraph: Text',
+    ]);
+  });
+
+  // Hocuspocus answers such a write as "nothing parsed" or recovers it paragraph by paragraph.
+  it('seeds nothing for text without any block tag', () => {
+    expect(outline('Nur Text')).toEqual([]);
+    expect(outline('Zeile <strong>fett</strong>')).toEqual([]);
   });
 });
