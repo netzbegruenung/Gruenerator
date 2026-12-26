@@ -345,20 +345,13 @@ export class UserMCPClient {
   private buildTransport(
     kind: McpTransportKind
   ): StreamableHTTPClientTransport | SSEClientTransport {
-    const headers = this.authHeaders();
     const url = new URL(this.config.url);
-    // The SDK puts the `requestInit` headers on the POSTs and on the SSE event
-    // stream alike.
-    if (kind === 'sse') {
-      return new SSEClientTransport(url, {
-        requestInit: { headers },
-        fetch: guardedFetch,
-      });
-    }
-    return new StreamableHTTPClientTransport(url, {
-      requestInit: { headers },
-      fetch: guardedFetch,
-    });
+    // The SDK puts `requestInit.headers` on the SSE event stream as well, and
+    // uses `fetch` for both of its directions.
+    const options = { requestInit: { headers: this.authHeaders() }, fetch: guardedFetch };
+    return kind === 'sse'
+      ? new SSEClientTransport(url, options)
+      : new StreamableHTTPClientTransport(url, options);
   }
 
   /**

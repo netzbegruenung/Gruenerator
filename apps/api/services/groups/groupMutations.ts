@@ -28,6 +28,7 @@ import { dismissGroup } from '../notifications/NotificationService.js';
 import { PUBLIC_CONTENT_DISABLED } from '../user/personVisibility.js';
 
 import { getPostgresAndCheckMembership } from './groupMembership.js';
+import { removeMemberWolkeShares } from './groupShareWriter.js';
 import { SYSTEM_GROUP_FORBIDDEN } from './systemGroup.js';
 
 const log = createLogger('groupMutations');
@@ -390,6 +391,7 @@ export async function removeGroupMember(
   void closeGroupCollabRooms(groupId, memberId);
   // Projekt-Gedächtnis: entries are bound to the membership.
   await forgetProjectMemories(memberId, groupId);
+  await removeMemberWolkeShares(groupId, memberId);
   // Die Person soll keine Benachrichtigungen eines Projekts behalten, das sie nicht mehr sieht.
   void dismissGroup(`group:${groupId}`, memberId).catch(() => {});
   // Wer entfernt wurde, darf nicht mit dem alten Link zurückkommen.

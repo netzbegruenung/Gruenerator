@@ -14,6 +14,7 @@ import { notTrashed } from '../../../database/trash.js';
 import { getProfileService } from '../../user/ProfileService.js';
 import { profileHasSites } from '../../user/sitesEntitlement.js';
 import { owningProjectNotTrashed } from '../publishedSite.js';
+import { getSiteRole, hasRole } from '../siteAccess.js';
 
 import {
   audienceOfLocale,
@@ -132,6 +133,10 @@ async function judge(row: ChatbotRow, opts: { trial?: boolean } = {}): Promise<V
   }
   if (!opts.trial && row.site_id && !(await isPublished(row.site_id)))
     return { ok: false, problem: 'not_published' };
+  // Connecting a Chatbot to a Website takes its admin role; answering does too.
+  if (row.site_id && !hasRole(await getSiteRole(row.site_id, ownerId), 'admin')) {
+    return { ok: false, problem: 'not_entitled' };
+  }
   return { ok: true, bot: { row, ownerId, notebookIds, systemNotebookIds } };
 }
 

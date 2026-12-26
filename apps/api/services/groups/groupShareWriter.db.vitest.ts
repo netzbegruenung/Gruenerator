@@ -39,9 +39,13 @@ const {
   addGroupShare,
   GroupShareForbiddenError,
   removeGroupShare,
+  removeMemberWolkeShares,
   restoreGroupShares,
   takeGroupShares,
 } = await import('./groupShareWriter.js');
+
+const { NextcloudShareManager } =
+  await import('../../utils/integrations/nextcloud/shareManager.js');
 
 const owner = randomUUID();
 const outsider = randomUUID();
@@ -299,6 +303,99 @@ describe.skipIf(!url)('groupShareWriter gegen Postgres', () => {
       const refused = { ...deps(), assertCanShare: vi.fn().mockRejectedValue(new Error('raus')) };
       expect(await restoreGroupShares(owner, snapshot, refused)).toBe(0);
       expect((await state(shareId)).share).toEqual([]);
+    });
+  });
+
+  describe('Wolke connections and membership', () => {
+    const join = (userId: string) =>
+      pool.query(
+        `INSERT INTO group_memberships (group_id, user_id, role, is_active)
+         VALUES ($1, $2, 'member', TRUE)`,
+        [group, userId]
+      );
+
+    async function sharerWithLink() {
+      const [sharer, reader, linkId] = [randomUUID(), randomUUID(), randomUUID()];
+      await pool.query(
+        `INSERT INTO profiles (id, display_name, nextcloud_share_links)
+         VALUES ($1, 'Cem', $3), ($2, 'Dana', '[]')`,
+        [
+          sharer,
+          reader,
+          JSON.stringify([
+            {
+              id: linkId,
+              share_link: 'https://wolke.example/s/Abc',
+              is_active: true,
+              created_at: new Date().toISOString(),
+            },
+          ]),
+        ]
+      );
+      await join(sharer);
+      await join(reader);
+      await addGroupShare(
+        {
+          userId: sharer,
+          groupId: group,
+          contentType: 'nextcloud_share_link',
+          contentId: linkId,
+          permissions: { read: true, write: false },
+        },
+        deps()
+      );
+      return { sharer, reader, linkId };
+    }
+
+    const visibleTo = async (userId: string) =>
+      (await NextcloudShareManager.listLinksSharedWithUser(userId)).map((e) => e.link.id);
+
+    it('lists a connection only while the sharer is a member', async () => {
+      const { sharer, reader, linkId } = await sharerWithLink();
+      expect(await visibleTo(reader)).toContain(linkId);
+      expect(await NextcloudShareManager.listGroupSharesForLink(sharer, linkId)).toHaveLength(1);
+
+      await pool.query('DELETE FROM group_memberships WHERE group_id = $1 AND user_id = $2', [
+        group,
+        sharer,
+      ]);
+
+      expect(await visibleTo(reader)).not.toContain(linkId);
+      expect(await NextcloudShareManager.findAccessibleShareLink(reader, linkId)).toBeNull();
+      expect(await NextcloudShareManager.listGroupSharesForLink(sharer, linkId)).toEqual([]);
+    });
+
+    it("removes only that person's Wolke shares of that project", async () => {
+      const { sharer, linkId } = await sharerWithLink();
+      const agent = await newAgent();
+      await pool.query(
+        `INSERT INTO group_content_shares (content_type, content_id, group_id, shared_by_user_id)
+         VALUES ('user_agents', $1, $2, $3), ('nextcloud_share_link', $4, $5, $3),
+                ('nextcloud_share_link', $6, $2, $7)`,
+        [agent, group, sharer, linkId, foreignGroup, randomUUID(), owner]
+      );
+      const count = async () =>
+        (
+          await pool.query(
+            `SELECT content_type, group_id, shared_by_user_id FROM group_content_shares
+              WHERE shared_by_user_id = ANY($1)`,
+            [[sharer, owner]]
+          )
+        ).rows;
+      const before = await count();
+
+      await removeMemberWolkeShares(group, sharer, deps());
+
+      const after = await count();
+      expect(after).toHaveLength(before.length - 1);
+      expect(
+        after.filter(
+          (r) =>
+            r.content_type === 'nextcloud_share_link' &&
+            r.group_id === group &&
+            r.shared_by_user_id === sharer
+        )
+      ).toEqual([]);
     });
   });
 });
