@@ -162,7 +162,7 @@
   --ifm-navbar-height: 3.5rem;
 }
 
-/* Opens the sidebar on narrow windows; same look as the toggle in the app. */
+/* Opens the sidebar on phones; same look as the toggle in the app. */
 .navbar__toggle {
   align-items: center;
   justify-content: center;
@@ -179,9 +179,15 @@
   background: var(--surface-chip);
 }
 
-@media (max-width: 996px) {
+@media (max-width: 640px) {
   .navbar__toggle {
     display: flex;
+  }
+}
+
+@media (min-width: 641px) {
+  .navbar__toggle {
+    display: none;
   }
 }
 
@@ -364,10 +370,59 @@
   display: block;
 }
 
-/* Narrow windows: the opened sidebar stands below the navbar and pushes the
-   page aside, like the fixed one on wide windows, instead of covering it. The
-   button in the navbar opens and closes it, so its own logo row goes. */
-@media (max-width: 996px) {
+/* Narrow windows: the theme shows the fixed sidebar from 997 px only. Here it
+   stands next to the page from 641 px, a little narrower. */
+@media (min-width: 641px) and (max-width: 996px) {
+  :root {
+    --doc-sidebar-width: 240px;
+  }
+
+  .theme-doc-sidebar-container[class] {
+    display: block;
+    flex-shrink: 0;
+    width: var(--doc-sidebar-width);
+    margin-top: calc(-1 * var(--ifm-navbar-height));
+    clip-path: inset(0);
+  }
+
+  .theme-doc-sidebar-container [class*='sidebarViewport'] {
+    position: sticky;
+    top: 0;
+    height: 100%;
+    max-height: 100vh;
+  }
+
+  .theme-doc-sidebar-container [class*='sidebarViewport'] > div {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    padding-top: var(--ifm-navbar-height);
+  }
+
+  .theme-doc-sidebar-container .menu {
+    flex-grow: 1;
+  }
+
+  .theme-doc-sidebar-container + main {
+    min-width: 0;
+  }
+
+  /* A phone menu left open while the window grows or the device turns. */
+  .navbar-sidebar,
+  .navbar-sidebar__backdrop {
+    display: none;
+  }
+
+  body:has(.navbar-sidebar--show) {
+    overflow: visible !important;
+  }
+}
+
+/* Phones: the opened sidebar stands below the navbar and pushes the page aside
+   instead of covering it. The button in the navbar opens and closes it, so its
+   own logo row goes. The page keeps its width and slides out to the right; a tap
+   on the part still visible closes the sidebar. */
+@media (max-width: 640px) {
   :root {
     --ifm-navbar-sidebar-width: min(300px, 80vw);
   }
@@ -404,21 +459,6 @@
     height: 100%;
   }
 
-  .navbar-sidebar__backdrop {
-    display: none;
-  }
-}
-
-/* Next to the sidebar there is room to read: the page stays scrollable. */
-@media (min-width: 641px) and (max-width: 996px) {
-  body:has(.navbar-sidebar--show) {
-    overflow: visible !important;
-  }
-}
-
-/* On a phone the page keeps its width and slides out to the right; a tap on
-   the part still visible closes the sidebar. */
-@media (max-width: 640px) {
   #__docusaurus {
     overflow-x: clip;
   }
