@@ -22,6 +22,7 @@ const checkMembership = vi.fn();
 const dismissGroup = vi.fn();
 const closeGroupCollabRooms = vi.fn();
 const forgetProjectMemories = vi.fn();
+const removeMemberWolkeShares = vi.fn();
 
 vi.mock('../../database/services/PostgresService.js', () => ({
   getPostgresInstance: () => ({
@@ -33,6 +34,9 @@ vi.mock('../../database/services/PostgresService.js', () => ({
     transactionQueryOne: (...a: unknown[]) => transactionQueryOne(...a),
     transactionExec: (...a: unknown[]) => transactionExec(...a),
   }),
+}));
+vi.mock('./groupShareWriter.js', () => ({
+  removeMemberWolkeShares: (...a: unknown[]) => removeMemberWolkeShares(...a),
 }));
 vi.mock('./groupMembership.js', () => ({
   getPostgresAndCheckMembership: (...a: unknown[]) => checkMembership(...a),
@@ -191,6 +195,7 @@ describe('removeGroupMember', () => {
     expect(dismissGroup).toHaveBeenCalledWith('group:g1', 'm1');
     // Projekt-Gedächtnis: the removed person's entries for this project go too.
     expect(forgetProjectMemories).toHaveBeenCalledWith('m1', 'g1');
+    expect(removeMemberWolkeShares).toHaveBeenCalledWith('g1', 'm1');
   });
 
   it('renews the invite link, so the removed person cannot rejoin with the old one', async () => {

@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
   entitled: true,
   notebooks: new Map<string, Record<string, unknown>>(),
   published: true,
+  siteRole: 'admin' as 'admin' | 'editor' | 'viewer' | null,
+  roleAsked: [] as string[][],
 }));
 
 vi.mock('../../../config/env.js', () => ({ env: h.env }));
@@ -29,9 +31,17 @@ vi.mock('../../../database/services/DrizzleService.js', () => ({
     }),
   }),
 }));
+vi.mock('../siteAccess.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../siteAccess.js')>()),
+  getSiteRole: async (siteId: string, userId: string) => {
+    h.roleAsked.push([siteId, userId]);
+    return h.siteRole;
+  },
+}));
 vi.mock('../publishedSite.js', () => ({ owningProjectNotTrashed: {} }));
 
-const { availableChatbotRow, chatbotProblem, mayUseChatbots } = await import('./botAccess.js');
+const { availableChatbotRow, chatbotProblem, mayUseChatbots, trialChatbot } =
+  await import('./botAccess.js');
 
 const ROW = {
   id: 'bot-1',
@@ -47,6 +57,8 @@ beforeEach(() => {
   h.entitled = true;
   h.notebooks = new Map([['nb-1', { id: 'nb-1', user_id: 'owner-1', moderation: 'ok' }]]);
   h.published = true;
+  h.siteRole = 'admin';
+  h.roleAsked = [];
 });
 
 describe('chatbotProblem', () => {
@@ -76,6 +88,27 @@ describe('chatbotProblem', () => {
     h.published = false;
     expect(await chatbotProblem({ ...ROW, site_id: null })).toBeNull();
     expect(await chatbotProblem(ROW)).toBe('not_published');
+  });
+});
+
+describe("the owner's role on the Website", () => {
+  it.each(['editor', 'viewer', null] as const)(
+    'answers neither visitors nor the trial run once the role is %s',
+    async (role) => {
+      h.siteRole = role;
+      expect(await chatbotProblem(ROW)).toBe('not_entitled');
+      expect(await availableChatbotRow(ROW)).toBeNull();
+      expect(await trialChatbot(ROW)).toEqual({ ok: false, problem: 'not_entitled' });
+    }
+  );
+
+  it('asks for the owner on that Website, and not at all for a standalone Chatbot', async () => {
+    await chatbotProblem(ROW);
+    expect(h.roleAsked).toEqual([['site-1', 'owner-1']]);
+    h.roleAsked = [];
+    h.siteRole = null;
+    expect(await chatbotProblem({ ...ROW, site_id: null })).toBeNull();
+    expect(h.roleAsked).toEqual([]);
   });
 });
 

@@ -228,6 +228,19 @@ export async function removeAllGroupShares(
   return rows.length;
 }
 
+/** A Wolke connection runs on the sharer's credentials, so it leaves with them. */
+export async function removeMemberWolkeShares(
+  groupId: string,
+  userId: string,
+  deps: Pick<GroupShareWriterDeps, 'postgres'> = defaultDeps()
+): Promise<void> {
+  await deps.postgres.query(
+    `DELETE FROM group_content_shares
+      WHERE group_id = $1 AND shared_by_user_id = $2 AND content_type = 'nextcloud_share_link'`,
+    [groupId, userId]
+  );
+}
+
 /** Setzt die Rechte einer bestehenden Freigabe. `false`: es gibt sie nicht. */
 export async function setGroupSharePermissions(
   target: {

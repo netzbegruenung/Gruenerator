@@ -408,6 +408,35 @@ export async function safeFetch(
   }
 }
 
+/**
+ * One request over `guardedDispatcher`, for clients that hand in their own
+ * fetch and resolve redirects themselves (the MCP SDK transports). Redirects
+ * are returned, never followed. No DNS pre-check: the dispatcher checks the
+ * addresses at connect time; only IP literals, which skip its lookup, are
+ * judged here.
+ */
+export async function guardedFetch(
+  input: string | URL,
+  init: RequestInit = {},
+  validationOptions: UrlValidationOptions = {}
+): Promise<Response> {
+  const validation = await validateUrlForFetch(input.toString(), {
+    ...validationOptions,
+    skipDnsCheck: true,
+  });
+  if (!validation.isValid || !validation.url) {
+    throw new Error(`URL validation failed: ${validation.error}`);
+  }
+  return toGlobalResponse(
+    await undiciFetch(validation.url.toString(), {
+      ...(init as UndiciRequestInit),
+      headers: Object.fromEntries(new Headers(init.headers)),
+      redirect: 'manual',
+      ...(validationOptions.allowPrivateIPs ? {} : { dispatcher: guardedDispatcher }),
+    })
+  );
+}
+
 export default {
   validateUrlForFetch,
   validateUrlSync,

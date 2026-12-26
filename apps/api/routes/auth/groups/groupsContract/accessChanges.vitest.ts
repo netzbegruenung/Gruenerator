@@ -191,6 +191,10 @@ describe('leaveGroup', () => {
     );
     // Projekt-Gedächtnis: leaving ends the person's entries for this project.
     expect(forgetProjectMemories).toHaveBeenCalledWith('user-leaving', GROUP_ID);
+    expect(db.query).toHaveBeenCalledWith(
+      expect.stringMatching(/DELETE FROM group_content_shares[\s\S]*nextcloud_share_link/),
+      [GROUP_ID, 'user-leaving']
+    );
   });
 
   it('closes nothing when the user may not leave', async () => {

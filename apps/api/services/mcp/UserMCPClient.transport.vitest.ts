@@ -17,6 +17,7 @@ const h = vi.hoisted(() => ({
 
 vi.mock('../../utils/validation/urlSecurity.js', () => ({
   validateUrlForFetch: (url: string) => Promise.resolve({ isValid: true, url }),
+  guardedFetch: () => Promise.reject(new Error('no network in this file')),
 }));
 
 vi.mock('@modelcontextprotocol/sdk/client/index.js', () => ({
