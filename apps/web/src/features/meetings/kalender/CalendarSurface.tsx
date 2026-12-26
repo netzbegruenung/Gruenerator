@@ -2,8 +2,6 @@ import {
   type DatesSetInfo,
   type EventClickInfo,
   type EventDisplayInfo,
-  type EventInput,
-  type EventSourceFuncInfo,
   useCalendarController,
 } from '@fullcalendar/react';
 import deLocale from '@fullcalendar/react/locales/de';
@@ -15,9 +13,9 @@ import { useNavigate } from 'react-router-dom';
 
 import { quietButton } from '../components/buttons';
 
-import { useCalendarStore } from './calendarStore';
 import { EventCalendar } from './event-calendar';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
+import { type Feed, feedQuery, type PageCalendar, useFeedSources } from './feedSources';
 import { listedSources, SOURCES } from './sources';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
@@ -31,21 +29,6 @@ const VIEW_OPTIONS_LIST = {
 };
 // A number lets the rows grow instead of hiding every entry of a low row.
 const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 }, list: VIEW_OPTIONS_LIST };
-
-function toEvent(entry: CalendarEntry): EventInput {
-  const { id, title, start, end, allDay, path, source } = entry;
-  return {
-    id,
-    title,
-    start,
-    end,
-    allDay,
-    ...(path ? { url: path } : {}),
-    color: SOURCES[source].color,
-    contrastColor: 'var(--white)',
-    extendedProps: { entry },
-  };
-}
 
 function eventContent({ event, timeText, timeClass, titleClass, view }: EventDisplayInfo) {
   const isList = view.type.startsWith('list');
@@ -73,9 +56,10 @@ function eventContent({ event, timeText, timeClass, titleClass, view }: EventDis
 }
 
 export interface CalendarSurfaceProps {
-  /** Both have to be stable: a new one loads the calendar again. */
-  queryKey: string;
-  load: (from: string, to: string) => Promise<CalendarView>;
+  /** What the page is about. */
+  main: Feed;
+  /** Every calendar of the page, in the order of the sidebar. */
+  calendars: PageCalendar[];
   initialView: string;
   initialDate: string | null;
   onShow: (view: string, date: Date) => void;
@@ -90,12 +74,12 @@ export interface CalendarSurfaceProps {
 }
 
 /**
- * The calendar with what stands beside it; where the entries come from is up to the page.
+ * The calendar with what stands beside it; which calendars it shows is up to the page.
  * Fills the height of a flex column.
  */
 export function CalendarSurface({
-  queryKey,
-  load,
+  main,
+  calendars,
   initialView,
   initialDate,
   onShow,
@@ -107,43 +91,21 @@ export function CalendarSurface({
   const controller = useCalendarController();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const hidden = useCalendarStore((state) => state.hidden);
-  const [range, setRange] = useState<{ from: string; to: string } | null>(null);
   const [connected, setConnected] = useState<CalendarView['connected']>(null);
   const [external, setExternal] = useState<{ entry: CalendarEntry; el: HTMLElement } | null>(null);
   const calendarRef = useRef<HTMLDivElement>(null);
-
-  const query = useCallback(
-    (from: string, to: string) => ({
-      queryKey: [queryKey, from, to],
-      queryFn: () => load(from, to),
-      staleTime: 60_000,
-      // The answer can be here before the watcher below has subscribed to it.
-      gcTime: 5 * 60_000,
-      // The page says itself what went wrong.
-      meta: { silent: true },
-    }),
-    [queryKey, load]
-  );
+  const onView = useCallback((view: CalendarView) => {
+    if (view.connected) setConnected(view.connected);
+  }, []);
+  const { range, eventSources } = useFeedSources(main, calendars, onView);
   // Only watches: the notices belong to the range on screen, whichever answer came last.
-  const shown = useQuery({ ...query(range?.from ?? '', range?.to ?? ''), enabled: false });
-
-  const events = useCallback(
-    async ({ startStr, endStr }: EventSourceFuncInfo) => {
-      const from = startStr.slice(0, 10);
-      const to = endStr.slice(0, 10);
-      // FullCalendar also asks while it renders.
-      await Promise.resolve();
-      setRange({ from, to });
-      const view = await queryClient.fetchQuery(query(from, to));
-      if (view.connected) setConnected(view.connected);
-      return view.entries.filter((entry) => !hidden.includes(entry.source)).map(toEvent);
-    },
-    [queryClient, query, hidden]
-  );
+  const shown = useQuery({
+    ...feedQuery(main, range ?? { from: '', to: '' }),
+    enabled: false,
+  });
 
   const retry = () => {
-    void queryClient.invalidateQueries({ queryKey: [queryKey], refetchType: 'none' });
+    void queryClient.invalidateQueries({ queryKey: main.key, refetchType: 'none' });
     controller.view?.calendar.refetchEvents();
   };
 
@@ -167,12 +129,15 @@ export function CalendarSurface({
     : (view?.unavailable ?? []).map((source) => SOURCES[source].unavailable);
   // „All“ only about exactly what the sidebar lists, and only once it is known what that is.
   const listed = listedSources(view ?? null, connected);
-  const isAllHidden =
-    connected !== null && [...listed.own, ...listed.external].every((id) => hidden.includes(id));
+  const listedKinds = [...listed.own, ...listed.external];
+  const isNoneTicked = calendars.every(
+    ({ kind, isShown }) => !isShown || !listedKinds.includes(kind)
+  );
+  const isAllHidden = connected !== null && isNoneTicked;
   const hiddenNote = isAllHidden ? 'Alle Kalender sind ausgeblendet.' : '';
   useAnnouncement(hiddenNote);
   // Never „no appointments“ while something is left out: hidden, or not readable.
-  const emptyText = isAllHidden
+  const emptyText = isNoneTicked
     ? ''
     : view
       ? view.unavailable.length === 0
@@ -242,7 +207,7 @@ export function CalendarSurface({
               nowIndicator
               dayMaxEvents
               eventInteractive
-              events={events}
+              eventSources={eventSources}
               eventContent={eventContent}
               eventClick={eventClick}
               datesSet={datesSet}

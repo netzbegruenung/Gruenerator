@@ -185,6 +185,35 @@ describe('CalendarPage', () => {
     expect(screen.queryByText('Alle Kalender sind ausgeblendet.')).not.toBeInTheDocument();
   });
 
+  it('says nothing about an empty list while every listed calendar is unticked', async () => {
+    useCalendarStore.setState({ hidden: ['recording', 'poll', 'card'] });
+    respond(view({ entries: [], connected: null }));
+    await mount();
+
+    await screen.findByText('Ob Kalender verbunden sind, ist gerade nicht bekannt.');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
+  });
+
+  it('asks once for all its calendars, and not again for a tick', async () => {
+    let calls = 0;
+    server.use(
+      http.get(API, () => {
+        calls += 1;
+        return HttpResponse.json(view());
+      })
+    );
+    const { user } = await mount();
+    await screen.findByText('Pressemitteilung');
+
+    await user.click(screen.getByRole('checkbox', { name: 'Aufgaben' }));
+    await waitFor(() => expect(screen.queryByText('Pressemitteilung')).not.toBeInTheDocument());
+    await user.click(screen.getByRole('checkbox', { name: 'Aufgaben' }));
+
+    expect(await screen.findByText('Pressemitteilung')).toBeVisible();
+    expect(calls).toBe(1);
+  });
+
   const openExternal = async () => {
     respond(view());
     const rendered = await mount();

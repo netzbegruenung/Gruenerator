@@ -58,6 +58,8 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
 
 const OWN_SOURCES: CalendarSource[] = ['recording', 'poll', 'card'];
 const CONNECTED_SOURCES: CalendarSource[] = ['google-calendar', 'microsoft-calendar'];
+/** All of them, in the order of the sidebar. */
+export const SOURCE_IDS: CalendarSource[] = [...OWN_SOURCES, ...CONNECTED_SOURCES];
 
 /** The calendars the sidebar lists, the own and the connected ones. */
 export function listedSources(

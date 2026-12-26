@@ -17,9 +17,13 @@ import { CALENDAR_PATH } from '../paths';
 import { useNewEntry } from '../useNewEntry';
 
 import { type CalendarGroup, CalendarGroups, type SidebarCalendar } from './CalendarSidebar';
+import { useCalendarStore } from './calendarStore';
 import { CalendarSurface } from './CalendarSurface';
+import { type Feed, type PageCalendar } from './feedSources';
 import { berlinDay, loadCalendar } from './loadCalendar';
-import { listedSources, SOURCES } from './sources';
+import { listedSources, SOURCE_IDS, SOURCES } from './sources';
+
+const MY_FEED: Feed = { key: ['calendar'], load: loadCalendar };
 
 /** What the address calls the views. */
 const VIEW_BY_NAME: Record<string, string> = {
@@ -87,6 +91,14 @@ function CalendarPage() {
     if (ansicht) setShown({ ansicht, datum });
   }, []);
   const { actions, dialogs } = useNewEntry();
+  const hidden = useCalendarStore((state) => state.hidden);
+  const calendars: PageCalendar[] = SOURCE_IDS.map((kind) => ({
+    id: kind,
+    feed: MY_FEED,
+    kind,
+    color: SOURCES[kind].color,
+    isShown: !hidden.includes(kind),
+  }));
   const isDesktop = useIsBreakpoint('min', 768);
 
   // Only when the calendar moves: on the way to another page this one must not write.
@@ -160,8 +172,8 @@ function CalendarPage() {
         />
       </div>
       <CalendarSurface
-        queryKey="calendar"
-        load={loadCalendar}
+        main={MY_FEED}
+        calendars={calendars}
         initialView={initial.view}
         initialDate={initial.date}
         onShow={onShow}
