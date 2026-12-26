@@ -32,10 +32,13 @@ const VIEW_OPTIONS_LIST = {
 // A number lets the rows grow instead of hiding every entry of a low row.
 const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 }, list: VIEW_OPTIONS_LIST };
 
-function eventContent({ event, timeText, timeClass, titleClass, view }: EventDisplayInfo) {
+function eventContent(info: EventDisplayInfo) {
+  const { event, timeText, timeClass, titleClass, view, isShort } = info;
   const isList = view.type.startsWith('list');
   const { name, Icon } = SOURCES[(event.extendedProps.entry as CalendarEntry).source];
   const project = event.extendedProps.project as string | null;
+  // A block of the time grid has a line of its own for it, unless it is a short one.
+  const isBelow = view.type.startsWith('timeGrid') && !event.allDay && !isShort;
   return (
     <>
       {timeText && (
@@ -56,14 +59,19 @@ function eventContent({ event, timeText, timeClass, titleClass, view }: EventDis
           {project && `, Projekt ${project}`}:{' '}
         </span>
         {event.title}
-        {/* The colour of a project is shared by others; the list has room for its name. */}
-        {project && isList && (
-          <span aria-hidden className="text-muted-foreground">
+        {/* The colour of a project is shared by others, so its name is written out. */}
+        {project && !isBelow && (
+          <span aria-hidden className={cn(isList && 'text-muted-foreground')}>
             {' '}
             · {project}
           </span>
         )}
       </div>
+      {project && isBelow && (
+        <div aria-hidden className="min-w-0 max-w-full truncate text-xs">
+          {project}
+        </div>
+      )}
     </>
   );
 }

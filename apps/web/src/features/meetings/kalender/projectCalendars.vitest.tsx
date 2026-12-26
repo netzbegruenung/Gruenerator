@@ -307,3 +307,43 @@ describe('the calendar of a project', () => {
     expect(await axe(container)).toHaveNoViolations();
   });
 });
+
+const CLIMATE_DAY = entry({
+  source: 'card',
+  title: 'Aktionstag',
+  allDay: true,
+  start: '2027-01-13',
+  end: '2027-01-14',
+});
+
+describe('the name of a project in the grids', () => {
+  it.each(['woche', 'monat'])('stands beside the title in „%s“, said once', async (ansicht) => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    server.use(own(ownView()), climate(projectView([CLIMATE_ONLY, CLIMATE_DAY])));
+    await mount(`/meetings/kalender/mein?ansicht=${ansicht}&datum=2027-01-12`);
+
+    for (const title of ['Klimarunde', 'Aktionstag']) {
+      const [shown] = await screen.findAllByTitle(`${title} · Klimaschutz`);
+      const event = shown!.closest<HTMLElement>('a, [tabindex="0"]')!;
+      const names = within(event).getAllByText(/Klimaschutz/, { selector: '[aria-hidden]' });
+      expect(names).toHaveLength(1);
+      expect(names[0]).toBeInTheDocument();
+      expect(event.textContent!.indexOf(title)).toBeLessThan(
+        event.textContent!.lastIndexOf('Klimaschutz')
+      );
+    }
+    expect(screen.getByTitle('Vorstand')).not.toHaveTextContent('Klimaschutz');
+  });
+
+  it('is left out on the page of the project', async () => {
+    server.use(
+      calendarGet(projectApi('klimaschutz-Ab3xK9'), () =>
+        HttpResponse.json(projectView([CLIMATE_ONLY]))
+      )
+    );
+    await mount('/meetings/kalender/klimaschutz-Ab3xK9?ansicht=woche&datum=2027-01-12');
+
+    const link = await screen.findByRole('link', { name: /Klimarunde/ });
+    expect(link).not.toHaveTextContent('Klimaschutz');
+  });
+});
