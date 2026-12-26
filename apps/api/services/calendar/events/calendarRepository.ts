@@ -23,11 +23,11 @@ export function listCalendars(userId: string): Promise<OwnCalendar[]> {
   );
 }
 
-export function createCalendar(
+export async function createCalendar(
   userId: string,
   { name, color }: OwnCalendarCreate
 ): Promise<OwnCalendar> {
-  return getPostgresInstance().transaction(async (tx) => {
+  const created = await getPostgresInstance().transaction(async (tx) => {
     // Without the lock two requests would both count 19.
     await tx.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`calendars:${userId}`]);
     const { rows } = await tx.query<OwnCalendar>(
@@ -37,11 +37,13 @@ export function createCalendar(
        RETURNING id, name, color`,
       [userId, name, color, CALENDAR_MAX_OWN]
     );
-    if (!rows[0]) {
-      throw new CalendarError(409, `Du kannst höchstens ${CALENDAR_MAX_OWN} Kalender anlegen.`);
-    }
-    return rows[0];
+    return rows[0] ?? null;
   });
+  // Outside the transaction: a throw inside it is logged as a failed database write.
+  if (!created) {
+    throw new CalendarError(409, `Du kannst höchstens ${CALENDAR_MAX_OWN} Kalender anlegen.`);
+  }
+  return created;
 }
 
 export async function updateCalendar(

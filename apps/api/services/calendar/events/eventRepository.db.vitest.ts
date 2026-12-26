@@ -81,11 +81,18 @@ describe.skipIf(!db.url)('appointments', () => {
       '2027-01-12T17:00:00.000Z',
       '2027-01-12T18:00:00.000Z',
     ]);
-    // 02:30 does not exist on 28 March: it is read as 03:30.
+    // 02:30 does not exist on 28 March: it is read as 03:30, the length stays.
     expect(await instants('2027-03-28T02:30', '2027-03-28T04:00')).toEqual([
+      '2027-03-28T01:30:00.000Z',
+      '2027-03-28T03:00:00.000Z',
+    ]);
+    expect(await instants('2027-03-28T02:30', '2027-03-28T03:00')).toEqual([
       '2027-03-28T01:30:00.000Z',
       '2027-03-28T02:00:00.000Z',
     ]);
+    await expect(
+      createEvent(OWNER, input('x', timed('2027-03-28T02:30', '2027-03-28T02:15')))
+    ).rejects.toMatchObject({ status: 400 });
     // 02:30 exists twice on 31 October: the first one counts.
     expect(await instants('2027-10-31T02:30', '2027-10-31T03:30')).toEqual([
       '2027-10-31T00:30:00.000Z',
@@ -293,6 +300,19 @@ describe.skipIf(!db.url)('own calendars', () => {
     expect(await listCalendars(OWNER)).toEqual([
       { id: calendar.id, name: 'Partei', color: 'pink' },
     ]);
+  });
+
+  it('refuses the calendar too many without failing the transaction', async () => {
+    for (let i = 0; i < CALENDAR_MAX_OWN; i += 1) {
+      await createCalendar(OWNER, { name: `K${i}`, color: 'green' });
+    }
+    const before = db.rollbacks();
+
+    await expect(createCalendar(OWNER, { name: 'zu viel', color: 'green' })).rejects.toMatchObject({
+      status: 409,
+    });
+    // A rollback is what the database service logs as an error.
+    expect(db.rollbacks()).toBe(before);
   });
 
   it('allows twenty per person, also when asked at once', async () => {

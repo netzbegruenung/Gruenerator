@@ -15,7 +15,7 @@ import { buildGroupSlug } from '@gruenerator/shared/utils';
 
 import { type CalendarEventRow } from '../../../database/schema/calendarEvents.js';
 import { getPostgresInstance } from '../../../database/services/PostgresService.js';
-import { berlinInstant, daysBetween, shiftDay } from '../../briefing/time.js';
+import { berlinClock, berlinInstant, daysBetween, shiftDay } from '../../briefing/time.js';
 import { isRowId } from '../../trash/ownedRowTrash.js';
 
 import { CalendarError } from './calendarError.js';
@@ -118,8 +118,12 @@ function timeColumns(when: CalendarEventWhenInput) {
     return { starts_at: null, ends_at: null, first_day: when.firstDay, last_day: when.lastDay };
   }
   const instant = (value: string) => berlinInstant(value.slice(0, 10), value.slice(11));
+  const wallMs = Date.parse(`${when.endsAt}Z`) - Date.parse(`${when.startsAt}Z`);
+  if (wallMs < 0) throw backwards();
   const starts_at = instant(when.startsAt);
-  const ends_at = instant(when.endsAt);
+  // A beginning in the skipped hour is read an hour later; the end moves with it.
+  const skipped = berlinClock(starts_at) !== when.startsAt.slice(11);
+  const ends_at = skipped ? new Date(starts_at.getTime() + wallMs) : instant(when.endsAt);
   if (ends_at < starts_at) throw backwards();
   if (ends_at.getTime() - starts_at.getTime() > CALENDAR_EVENT_MAX_DAYS * 86_400_000) {
     throw tooLong();
