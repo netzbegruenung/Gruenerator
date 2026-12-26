@@ -443,3 +443,16 @@ describe('the loading of several calendars', () => {
     expect(calls).toBe(1);
   });
 });
+
+describe('a project reached by its id', () => {
+  it('shares its ticks with the address of its name', async () => {
+    server.use(climate(projectView([CLIMATE_ONLY])));
+    const { user } = await mount(`/meetings/kalender/id-Klimaschutz${QUERY}`);
+    await screen.findByRole('heading', { name: 'Klimaschutz' });
+    await screen.findByRole('link', { name: /Klimarunde/ });
+
+    await user.click(box('Aufnahmen'));
+
+    expect(useCalendarStore.getState().hidden).toEqual(['project:Ab3xK9:recording']);
+  });
+});

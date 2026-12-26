@@ -149,9 +149,10 @@ function CalendarPage({ slug }: { slug: string | null }) {
   const ticked = useCalendarStore((state) => state.projects);
   const projects = useCalendarProjects();
   const [missing, setMissing] = useState<string | null>(null);
-  /** What stays the same when the project is renamed. */
-  const projectKey = slug && (extractSlugSuffix(slug) ?? slug);
-  const project = projects.all.find((g) => g.id === slug || g.slug_suffix === projectKey);
+  const inAddress = slug && (extractSlugSuffix(slug) ?? slug);
+  const project = projects.all.find((g) => g.id === slug || g.slug_suffix === inAddress);
+  /** The same for both addresses of a project, and after it is renamed. */
+  const projectKey = project?.slug_suffix ?? inAddress;
   // The ticked projects wait for each other, never the own calendar for them.
   const [loadTicked] = useState(() => limited(3, loadProjectCalendar));
   const title = slug ? (project?.name ?? 'Projektkalender') : 'Mein Kalender';
