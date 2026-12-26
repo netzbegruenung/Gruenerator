@@ -10,7 +10,7 @@ import deLocale from '@fullcalendar/react/locales/de';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { Button, cn, WidgetNote } from '@gruenerator/ui';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useState } from 'react';
+import { type ReactNode, useCallback, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { quietButton } from '../components/buttons';
@@ -25,6 +25,10 @@ const VIEWS = ['timeGridDay', 'timeGridWeek', 'dayGridMonth', 'listWeek'];
 const LOCALES = [deLocale];
 // A number lets the rows grow instead of hiding every entry of a low row.
 const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 } };
+// „KW 52“; the default of the month view is „KW52“.
+const WEEK_NUMBER = { week: 'short' } as const;
+/** Sources of the app itself; the external ones are only there while connected. */
+const OWN_SOURCES = ['recording', 'poll', 'card'] as const;
 
 function toEvent(entry: CalendarEntry): EventInput {
   const { id, title, start, end, allDay, path, source } = entry;
@@ -69,6 +73,8 @@ export interface CalendarSurfaceProps {
   /** What stands beside the calendar, with what is known about the shown range. */
   sidebar: (calendar: {
     view: CalendarView | null;
+    /** The last known one, so it does not vanish while another range loads. */
+    connected: CalendarView['connected'];
     /** `YYYY-MM-DD` */
     gotoDate: (day: string) => void;
   }) => ReactNode;
@@ -94,7 +100,9 @@ export function CalendarSurface({
   const queryClient = useQueryClient();
   const hidden = useCalendarStore((state) => state.hidden);
   const [range, setRange] = useState<{ from: string; to: string } | null>(null);
-  const [external, setExternal] = useState<CalendarEntry | null>(null);
+  const [connected, setConnected] = useState<CalendarView['connected']>(null);
+  const [external, setExternal] = useState<{ entry: CalendarEntry; el: HTMLElement } | null>(null);
+  const calendarRef = useRef<HTMLDivElement>(null);
 
   const query = useCallback(
     (from: string, to: string) => ({
@@ -119,6 +127,7 @@ export function CalendarSurface({
       await Promise.resolve();
       setRange({ from, to });
       const view = await queryClient.fetchQuery(query(from, to));
+      if (view.connected) setConnected(view.connected);
       return view.entries.filter((entry) => !hidden.includes(entry.source)).map(toEvent);
     },
     [queryClient, query, hidden]
@@ -129,9 +138,9 @@ export function CalendarSurface({
     controller.view?.calendar.refetchEvents();
   };
 
-  const eventClick = ({ event, jsEvent }: EventClickInfo) => {
+  const eventClick = ({ event, el, jsEvent }: EventClickInfo) => {
     const entry = event.extendedProps.entry as CalendarEntry;
-    if (!entry.path) return setExternal(entry);
+    if (!entry.path) return setExternal({ entry, el });
     // With a modifier key the browser opens the link itself.
     if (jsEvent.metaKey || jsEvent.ctrlKey || jsEvent.shiftKey || jsEvent.altKey) return;
     jsEvent.preventDefault();
@@ -147,61 +156,90 @@ export function CalendarSurface({
   const problems = shown.isError
     ? ['Der Kalender konnte nicht geladen werden.']
     : (view?.unavailable ?? []).map((source) => SOURCES[source].unavailable);
-  const emptyText = view
-    ? 'Keine Termine in diesem Zeitraum'
-    : shown.isError
-      ? ''
-      : 'Wird geladen …';
+  // Never „no appointments“ while something is left out: hidden here, or not readable.
+  const isAllHidden = [...OWN_SOURCES, ...(connected ?? [])].every((id) => hidden.includes(id));
+  const emptyText = isAllHidden
+    ? 'Alle Kalender sind ausgeblendet.'
+    : view
+      ? view.unavailable.length === 0
+        ? 'Keine Termine in diesem Zeitraum'
+        : ''
+      : shown.isError
+        ? ''
+        : 'Wird geladen …';
+
+  // The dialog has no trigger of its own that Radix could return the focus to.
+  const restoreFocus = (event: Event) => {
+    event.preventDefault();
+    if (external?.el.isConnected) external.el.focus();
+    else calendarRef.current?.focus();
+  };
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">
-      {sidebar({ view: view ?? null, gotoDate: (day) => controller.gotoDate(day) })}
+    <div className="flex min-h-0 flex-1 flex-col pt-2">
+      {/* Above both columns, so the sidebar and the calendar keep a common top. */}
+      {problems.length > 0 && (
+        <div role="alert" className="mb-4 flex flex-col items-start gap-sm">
+          {problems.map((problem) => (
+            <WidgetNote key={problem}>{problem}</WidgetNote>
+          ))}
+          <Button variant="brand-outline" className={quietButton} onClick={retry}>
+            Nochmal versuchen
+          </Button>
+        </div>
+      )}
+      <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">
+        {sidebar({ view: view ?? null, connected, gotoDate: (day) => controller.gotoDate(day) })}
 
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
-        {problems.length > 0 && (
-          <div role="alert" className="mb-4 flex flex-col items-start gap-sm">
-            {problems.map((problem) => (
-              <WidgetNote key={problem}>{problem}</WidgetNote>
-            ))}
-            <Button variant="brand-outline" className={quietButton} onClick={retry}>
-              Nochmal versuchen
-            </Button>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
+          {/* The calendar takes what is left; on a very low screen the page scrolls instead. */}
+          <div
+            ref={calendarRef}
+            role="region"
+            aria-label="Kalender"
+            tabIndex={-1}
+            className="min-h-[28rem] flex-1"
+          >
+            <EventCalendar
+              controller={controller}
+              availableViews={VIEWS}
+              initialView={initialView}
+              {...(initialDate ? { initialDate } : {})}
+              height="100%"
+              // The recordings of a party are mostly later in the day than the default of 6:00.
+              scrollTime="08:00"
+              views={VIEW_OPTIONS}
+              weekNumbers
+              weekNumberFormat={WEEK_NUMBER}
+              navLinks
+              timeZone="Europe/Berlin"
+              locales={LOCALES}
+              locale="de"
+              listText="Liste"
+              // The spoken name has to contain the visible one (WCAG 2.5.3); the German
+              // defaults say „Wochenansicht“ for „Woche“ and „Diese Woche“ for „Heute“.
+              todayHint="Heute"
+              viewHint="$0"
+              nowIndicator
+              dayMaxEvents
+              eventInteractive
+              events={events}
+              eventContent={eventContent}
+              eventClick={eventClick}
+              datesSet={datesSet}
+              noEventsContent={() => <>{emptyText}</>}
+            />
           </div>
-        )}
-        {/* The calendar takes what is left; on a very low screen the page scrolls instead. */}
-        <div className="min-h-[28rem] flex-1">
-          <EventCalendar
-            controller={controller}
-            availableViews={VIEWS}
-            initialView={initialView}
-            {...(initialDate ? { initialDate } : {})}
-            height="100%"
-            // The recordings of a party are mostly later in the day than the default of 6:00.
-            scrollTime="08:00"
-            views={VIEW_OPTIONS}
-            weekNumbers
-            navLinks
-            timeZone="Europe/Berlin"
-            locales={LOCALES}
-            locale="de"
-            listText="Liste"
-            // The spoken name has to contain the visible one (WCAG 2.5.3); the German
-            // defaults say „Wochenansicht“ for „Woche“ and „Diese Woche“ for „Heute“.
-            todayHint="Heute"
-            viewHint="$0"
-            nowIndicator
-            dayMaxEvents
-            eventInteractive
-            events={events}
-            eventContent={eventContent}
-            eventClick={eventClick}
-            datesSet={datesSet}
-            noEventsContent={() => <>{emptyText}</>}
-          />
         </div>
       </div>
 
-      {external && <ExternalEntryDialog entry={external} onClose={() => setExternal(null)} />}
+      {external && (
+        <ExternalEntryDialog
+          entry={external.entry}
+          onClose={() => setExternal(null)}
+          onCloseAutoFocus={restoreFocus}
+        />
+      )}
     </div>
   );
 }

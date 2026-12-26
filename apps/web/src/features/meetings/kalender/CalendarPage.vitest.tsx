@@ -150,6 +150,85 @@ describe('CalendarPage', () => {
     expect(location()).toContain('/meetings/kalender/mein');
   });
 
+  it('does not claim an empty list while a calendar is missing', async () => {
+    respond(view({ entries: [], unavailable: ['microsoft-calendar'] }));
+    await mount();
+
+    await screen.findByRole('alert');
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+    expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
+  });
+
+  it('says that the calendars are hidden when all are unticked', async () => {
+    respond(view());
+    const { user } = await mount();
+    await screen.findByText('Fraktion');
+
+    for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Google']) {
+      await user.click(screen.getByRole('checkbox', { name }));
+    }
+
+    expect(await screen.findByText('Alle Kalender sind ausgeblendet.')).toBeVisible();
+    expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
+  });
+
+  const openExternal = async () => {
+    respond(view());
+    const rendered = await mount();
+    const title = await screen.findByText('Fraktion');
+    const opener = title.closest<HTMLElement>('[tabindex="0"]')!;
+    act(() => opener.focus());
+    await rendered.user.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'Fraktion' });
+    return { ...rendered, opener };
+  };
+
+  it('gives the focus back to the entry after its dialog', async () => {
+    const { user, opener } = await openExternal();
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(opener).toHaveFocus());
+  });
+
+  it('gives the focus to the calendar if the entry is gone by then', async () => {
+    const { user } = await openExternal();
+    await act(async () => useCalendarStore.setState({ hidden: ['google-calendar'] }));
+    await waitFor(() => expect(screen.queryByTitle('Fraktion')).not.toBeInTheDocument());
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.getByRole('region', { name: 'Kalender' })).toHaveFocus());
+  });
+
+  it.each([
+    ['loads', () => new Promise<never>(() => {})],
+    ['fails', () => HttpResponse.json({ error: 'kaputt' }, { status: 500 })],
+  ])('keeps the connected calendars while another range %s', async (_, answer) => {
+    let calls = 0;
+    server.use(
+      http.get(API, () => {
+        calls += 1;
+        return calls === 1 ? HttpResponse.json(view()) : answer();
+      })
+    );
+    const { user } = await mount();
+    await screen.findByRole('checkbox', { name: 'Google' });
+
+    await user.click(screen.getByRole('button', { name: 'Nächste Woche' }));
+    await waitFor(() => expect(calls).toBe(2));
+    await act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+    expect(screen.getByRole('checkbox', { name: 'Google' })).toBeVisible();
+  });
+
+  it('writes the week numbers of the month with a space', async () => {
+    respond(view({ entries: [] }));
+    await mount('/meetings/kalender/mein?ansicht=monat&datum=2027-01-12');
+
+    expect((await screen.findAllByText(/^KW\s2$/)).length).toBeGreaterThan(0);
+  });
+
   it('says which calendar is unreadable and asks again', async () => {
     let calls = 0;
     server.use(

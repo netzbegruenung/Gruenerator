@@ -1086,7 +1086,7 @@ const standardRoutes: RouteConfig[] = [
     path: '/meetings/kalender/mein',
     title: 'Mein Kalender',
     component: MyCalendarPage,
-    layoutMode: 'sidebarOnly',
+    layoutMode: 'rail',
   },
   {
     path: '/meetings/aufnahmen',

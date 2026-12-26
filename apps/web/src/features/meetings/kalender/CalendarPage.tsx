@@ -36,7 +36,10 @@ const CONNECTED_SOURCES = ['google-calendar', 'microsoft-calendar'] as const;
 const toLocalDate = (day: string) => new Date(`${day}T00:00`);
 const toDay = new Intl.DateTimeFormat('en-CA');
 
-function calendarGroups(view: CalendarView | null): CalendarGroup[] {
+function calendarGroups(
+  view: CalendarView | null,
+  known: CalendarView['connected']
+): CalendarGroup[] {
   const calendar = (source: keyof typeof SOURCES): SidebarCalendar => {
     const { filterLabel, Icon, color } = SOURCES[source];
     const isUnreadable = view?.unavailable.includes(source) ?? false;
@@ -44,16 +47,16 @@ function calendarGroups(view: CalendarView | null): CalendarGroup[] {
   };
   // One that cannot be read may well be connected, so it stays in the list.
   const connected = CONNECTED_SOURCES.filter(
-    (source) => view?.connected?.includes(source) || view?.unavailable.includes(source)
+    (source) => known?.includes(source) || view?.unavailable.includes(source)
   ).map(calendar);
   return [
     { label: 'Meine Kalender', calendars: OWN_SOURCES.map(calendar) },
     {
       label: 'Verbundene Kalender',
       calendars: connected,
-      note: view && connected.length === 0 && (
+      note: (view || known) && connected.length === 0 && (
         <WidgetNote>
-          {view.connected ? (
+          {known ? (
             <Link to="/settings/konnektoren" className="text-foreground underline">
               Verbinde deinen Kalender, um auch diese Termine zu sehen.
             </Link>
@@ -103,9 +106,11 @@ function CalendarPage() {
 
   const sidebar = ({
     view,
+    connected,
     gotoDate,
   }: {
     view: CalendarView | null;
+    connected: CalendarView['connected'];
     gotoDate: (day: string) => void;
   }) =>
     // On a phone there is no room beside the calendar, so only the selection stands above it.
@@ -129,10 +134,10 @@ function CalendarPage() {
             setShown((current) => current && { ...current, datum });
           }}
         />
-        <CalendarGroups groups={calendarGroups(view)} />
+        <CalendarGroups groups={calendarGroups(view, connected)} />
       </aside>
     ) : (
-      <CalendarGroups groups={calendarGroups(view)} isCompact />
+      <CalendarGroups groups={calendarGroups(view, connected)} isCompact />
     );
 
   return (

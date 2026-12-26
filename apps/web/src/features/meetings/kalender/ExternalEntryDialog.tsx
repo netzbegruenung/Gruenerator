@@ -34,13 +34,15 @@ function when({ allDay, start, end }: CalendarEntry): string {
 export function ExternalEntryDialog({
   entry,
   onClose,
+  onCloseAutoFocus,
 }: {
   entry: CalendarEntry;
   onClose: () => void;
+  onCloseAutoFocus: (event: Event) => void;
 }) {
   return (
     <Dialog open onOpenChange={(isOpen) => !isOpen && onClose()}>
-      <DialogContent>
+      <DialogContent onCloseAutoFocus={onCloseAutoFocus}>
         <DialogHeader>
           <DialogTitle className="break-words">{entry.title}</DialogTitle>
           <DialogDescription>{when(entry)}</DialogDescription>

@@ -1,4 +1,4 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: `cn` from @gruenerator/ui, no multimonth styles.
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: `cn` from @gruenerator/ui, no multimonth styles, narrow inline week numbers are inset.
 import FullCalendar, { type CalendarOptions, type DayCellInfo } from '@fullcalendar/react';
 import '@fullcalendar/react/skeleton.css';
 import { cn } from '@gruenerator/ui';
@@ -330,7 +330,7 @@ export function EventCalendarViews({ views: userViews, ...restOptions }: EventCa
         cn(
           'absolute flex flex-row items-center whitespace-nowrap bg-foreground/10',
           info.isNarrow
-            ? `top-0.5 start-0 my-px h-4 pe-1 rounded-e-full ${xxsTextClass}`
+            ? `top-0.5 start-1 my-px h-4 px-1 rounded-full ${xxsTextClass}`
             : 'top-1.5 start-1 h-6 px-2 rounded-full text-sm',
           info.hasNavLink && 'hover:bg-foreground/20 focus-visible:outline-3 outline-ring/50'
         )

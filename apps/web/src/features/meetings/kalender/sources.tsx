@@ -1,4 +1,4 @@
-import { calendarSourceSchema, type CalendarSource } from '@gruenerator/contracts';
+import { type CalendarSource } from '@gruenerator/contracts';
 import { type ComponentType } from 'react';
 import {
   PiCalendarCheck,
@@ -55,5 +55,3 @@ export const SOURCES: Record<CalendarSource, SourceMeta> = {
     unavailable: 'Outlook ist gerade nicht lesbar. Termine von dort fehlen.',
   },
 };
-
-export const SOURCE_IDS = calendarSourceSchema.options;
