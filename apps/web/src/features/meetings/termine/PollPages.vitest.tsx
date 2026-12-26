@@ -423,7 +423,7 @@ describe('the list', () => {
     server.use(http.get(API, () => HttpResponse.json({}, { status: 500 })));
     await mount('/meetings/termine');
     expect(await button('Nochmal versuchen')).toBeInTheDocument();
-    expect(screen.queryByText(/Noch keinen Grudeln/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/Noch keine Grudels/)).not.toBeInTheDocument();
   });
 });
 
