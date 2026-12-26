@@ -1,15 +1,15 @@
+import {
+  useDismissAllNotifications,
+  useDismissNotification,
+  useMarkNotificationRead,
+} from '@gruenerator/shared/notifications';
 import { Button, ItemGroup, ItemSeparator, Separator } from '@gruenerator/ui';
 import { useQueryClient } from '@tanstack/react-query';
 import { CheckCheck } from 'lucide-react';
 import { memo, useCallback, useMemo } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import {
-  useNotifications,
-  useMarkAsRead,
-  useDismissNotification,
-  useDismissAll,
-} from '../hooks/useNotifications';
+import { useNotifications } from '../hooks/useNotifications';
 import {
   groupByCategory,
   groupNotifications,
@@ -19,24 +19,28 @@ import {
 import NotificationGroupComponent from './NotificationGroup';
 import NotificationItem from './NotificationItem';
 
+import type { Notification } from '../types';
+
+const EMPTY: Notification[] = [];
+
 const NotificationList = () => {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { data: notifData, hasNextPage, fetchNextPage, isFetchingNextPage } = useNotifications();
-  const markAsRead = useMarkAsRead();
-  const dismissNotification = useDismissNotification();
-  const dismissAll = useDismissAll();
-  const notifications = useMemo(() => notifData?.pages.flat() ?? [], [notifData]);
+  const {
+    data: notifications = EMPTY,
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = useNotifications();
+  const { mutate: markAsRead } = useMarkNotificationRead();
+  const { mutate: dismiss } = useDismissNotification();
+  const { mutate: dismissAll } = useDismissAllNotifications();
 
   const grouped = useMemo(() => groupNotifications(notifications), [notifications]);
   const sections = useMemo(() => groupByCategory(grouped), [grouped]);
 
-  const handleMarkAsRead = useCallback((id: string) => markAsRead.mutate(id), [markAsRead]);
-
-  const handleDismiss = useCallback(
-    (id: string, isUnread: boolean) => dismissNotification.mutate({ id, isUnread }),
-    [dismissNotification]
-  );
+  const handleMarkAsRead = useCallback((id: string) => markAsRead(id), [markAsRead]);
+  const handleDismiss = useCallback((id: string) => dismiss(id), [dismiss]);
 
   const refreshProfile = useCallback(
     () => void queryClient.invalidateQueries({ queryKey: ['profileData'] }),
@@ -59,7 +63,7 @@ const NotificationList = () => {
             variant="ghost"
             size="sm"
             className="h-auto px-1.5 py-0.5 text-[0.65rem] font-normal text-foreground"
-            onClick={() => dismissAll.mutate()}
+            onClick={() => dismissAll()}
           >
             <CheckCheck className="mr-0.5 size-3" />
             Alle erledigt

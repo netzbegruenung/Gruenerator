@@ -73,8 +73,8 @@ const SidebarAccount = memo(function SidebarAccount({
   // cache), so the count can never disagree with the listed notifications.
   // Page size (20) exceeds the "9+" cap, so page 1 always renders the badge
   // exactly: an exact number ≤ 9, otherwise "9+".
-  const { data: notifData, hasNextPage } = useNotifications();
-  const unreadCount = notifData?.pages.flat().length ?? 0;
+  const { data: notifications, hasNextPage } = useNotifications();
+  const unreadCount = notifications?.length ?? 0;
   const unreadBadgeLabel = hasNextPage || unreadCount > 9 ? '9+' : String(unreadCount);
   const { data: profile } = useProfile(user?.id);
   const firstName = useFirstName();

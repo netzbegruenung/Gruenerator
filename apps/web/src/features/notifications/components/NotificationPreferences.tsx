@@ -1,10 +1,14 @@
 import { type NotificationLevel, type NotificationType } from '@gruenerator/contracts';
+import {
+  useApplyNotificationLevel,
+  useNotificationPreferences,
+  useUpdateNotificationChannels,
+} from '@gruenerator/shared/notifications';
 import { NOTIFICATION_LEVEL_OPTIONS } from '@gruenerator/shared/settings';
 import { Switch, Skeleton } from '@gruenerator/ui';
 import { Bell, Mail, Smartphone } from 'lucide-react';
 import React from 'react';
 
-import { useNotificationPreferences } from '../hooks/useNotificationPreferences';
 import { RAW_TYPE_META, getRawTypesByGroup } from '../notificationPreferenceMeta';
 import { CHANNEL_ORDER } from '../types/preferences';
 
@@ -39,8 +43,11 @@ const NotificationPreferences: React.FC<NotificationPreferencesProps> = ({
   onErrorMessage,
   expertExtras,
 }) => {
-  const { level, preferences, isLoading, applyLevel, isApplyingLevel, toggleChannel } =
-    useNotificationPreferences();
+  const { data, isLoading } = useNotificationPreferences();
+  const level = data?.level ?? 'medium';
+  const preferences = data?.preferences ?? {};
+  const { mutateAsync: applyLevel, isPending: isApplyingLevel } = useApplyNotificationLevel();
+  const { mutateAsync: updateChannels } = useUpdateNotificationChannels();
 
   // Experten-Modus: ersetzt die Stufenauswahl durch die erweiterten Einstellungen
   // (nie beides gleichzeitig). Standardmäßig an, wenn bereits individuell konfiguriert.
@@ -61,7 +68,7 @@ const NotificationPreferences: React.FC<NotificationPreferencesProps> = ({
     value: boolean
   ) => {
     try {
-      await toggleChannel(type, channel, value);
+      await updateChannels({ category: type, channels: { [channel]: value } });
     } catch {
       onErrorMessage('Einstellung konnte nicht gespeichert werden.');
     }

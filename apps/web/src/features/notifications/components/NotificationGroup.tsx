@@ -15,7 +15,7 @@ interface NotificationGroupProps {
   items: Notification[];
   formatTime: (date: string) => string;
   onMarkAsRead: (id: string) => void;
-  onDismiss: (id: string, isUnread: boolean) => void;
+  onDismiss: (id: string) => void;
   navigate: (path: string) => void;
   refreshProfile: () => void;
   refreshFriends: () => void;
@@ -61,7 +61,7 @@ const NotificationGroup = memo(
     };
 
     const handleDismissAll = () => {
-      items.forEach((n) => onDismiss(n.id, !n.is_read));
+      items.forEach((n) => onDismiss(n.id));
     };
 
     return (

@@ -1,6 +1,7 @@
 import { FRIENDS, friendSvgXml } from '@gruenerator/shared/agents';
 import { GRUENERATOR_FRIENDS, getRobotAvatarUrl } from '@gruenerator/shared/avatar';
 import { useAuth, useFriends } from '@gruenerator/shared/hooks';
+import { useNotificationPreferences } from '@gruenerator/shared/notifications';
 import { type UserRole } from '@gruenerator/shared/roles';
 import { NOTIFICATION_LEVEL_OPTIONS, getSettingsEntry } from '@gruenerator/shared/settings';
 import { useAuthStore } from '@gruenerator/shared/stores';
@@ -25,7 +26,6 @@ import {
   SettingsSection,
 } from '../../components/settings/SettingsScreen';
 import { useChatBackground } from '../../hooks/useChatBackground';
-import { useNotificationLevel } from '../../hooks/useNotificationLevel';
 import { useTheme } from '../../hooks/useTheme';
 import { fetchRoles } from '../../services/roles';
 import { openStoreReviewPage } from '../../services/storeReview';
@@ -51,7 +51,7 @@ export default function EinstellungenScreen() {
   const chatBackground = useChatBackground();
   // Rows only for the friends the server lists for this person.
   const friends = useFriends().data ?? [];
-  const { level } = useNotificationLevel();
+  const level = useNotificationPreferences().data?.level;
   const [roles, setRoles] = useState<UserRole[] | null>(null);
 
   // On focus, not on mount: a role changed on the web shows up when the page
