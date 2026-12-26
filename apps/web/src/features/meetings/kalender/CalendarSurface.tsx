@@ -37,40 +37,52 @@ function eventContent(info: EventDisplayInfo) {
   const isList = view.type.startsWith('list');
   const { name, Icon } = SOURCES[(event.extendedProps.entry as CalendarEntry).source];
   const project = event.extendedProps.project as string | null;
-  // A block of the time grid has a line of its own for it, unless it is a short one.
-  const isBelow = view.type.startsWith('timeGrid') && !event.allDay && !isShort;
+  // A line of its own, so a long title does not cut it off. A short block of the time grid has
+  // no room for one, and the list has room beside the title.
+  const isShortBlock = view.type.startsWith('timeGrid') && !event.allDay && isShort;
+  const isBelow = !!project && !isList && !isShortBlock;
+  // Cut with an ellipsis; the whole title stays in the tooltip and for screen readers.
+  const title = (
+    <div
+      className={cn(
+        titleClass,
+        'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
+        isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
+      )}
+      title={project ? `${event.title} · ${project}` : event.title}
+    >
+      <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
+      <span className="sr-only">
+        {name}
+        {project && `, Projekt ${project}`}:{' '}
+      </span>
+      {event.title}
+      {/* The colour of a project is shared by others, so its name is written out. */}
+      {project && !isBelow && (
+        <span aria-hidden className={cn(isList && 'text-muted-foreground')}>
+          {' '}
+          · {project}
+        </span>
+      )}
+    </div>
+  );
   return (
     <>
       {timeText && (
         <div className={cn(timeClass, isList && 'max-md:w-full max-md:max-w-none')}>{timeText}</div>
       )}
-      {/* Cut with an ellipsis; the whole title stays in the tooltip and for screen readers. */}
-      <div
-        className={cn(
-          titleClass,
-          'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
-          isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
-        )}
-        title={project ? `${event.title} · ${project}` : event.title}
-      >
-        <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
-        <span className="sr-only">
-          {name}
-          {project && `, Projekt ${project}`}:{' '}
-        </span>
-        {event.title}
-        {/* The colour of a project is shared by others, so its name is written out. */}
-        {project && !isBelow && (
-          <span aria-hidden className={cn(isList && 'text-muted-foreground')}>
-            {' '}
-            · {project}
-          </span>
-        )}
-      </div>
-      {project && isBelow && (
-        <div aria-hidden className="min-w-0 max-w-full truncate text-xs">
-          {project}
+      {isBelow ? (
+        <div className="min-w-0 overflow-hidden">
+          {title}
+          <div
+            aria-hidden
+            className={cn(titleClass, 'overflow-hidden text-ellipsis whitespace-nowrap')}
+          >
+            {project}
+          </div>
         </div>
+      ) : (
+        title
       )}
     </>
   );

@@ -342,6 +342,8 @@ describe('the name of a project in the grids', () => {
       const names = within(event).getAllByText(/Klimaschutz/, { selector: '[aria-hidden]' });
       expect(names).toHaveLength(1);
       expect(names[0]).toBeInTheDocument();
+      // A line of its own: behind a long title it would be cut off.
+      expect(shown!.nextElementSibling).toBe(names[0]);
       expect(event.textContent!.indexOf(title)).toBeLessThan(
         event.textContent!.lastIndexOf('Klimaschutz')
       );
