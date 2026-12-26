@@ -2053,7 +2053,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht’s",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Klicke im Workplace direkt auf Board. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
+    "text": "Klicke im Workplace auf Office und dann auf Board. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du, indem du oben auf den Titel klickst und Umbenennen wählst. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-importieren",
