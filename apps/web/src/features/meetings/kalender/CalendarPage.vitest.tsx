@@ -159,17 +159,30 @@ describe('CalendarPage', () => {
     expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
   });
 
-  it('says that the calendars are hidden when all are unticked', async () => {
-    respond(view());
-    const { user } = await mount();
-    await screen.findByText('Fraktion');
+  it.each(['liste', 'woche'])(
+    'says once, in the view „%s“, that all calendars are unticked',
+    async (ansicht) => {
+      respond(view());
+      const { user } = await mount(`/meetings/kalender/mein?ansicht=${ansicht}&datum=2027-01-12`);
+      await screen.findByText('Fraktion');
 
-    for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Google']) {
-      await user.click(screen.getByRole('checkbox', { name }));
+      for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Google']) {
+        await user.click(screen.getByRole('checkbox', { name }));
+      }
+
+      await waitFor(() => expect(screen.queryByText('Fraktion')).not.toBeInTheDocument());
+      expect(screen.getAllByText('Alle Kalender sind ausgeblendet.')).toHaveLength(1);
+      expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
     }
+  );
 
-    expect(await screen.findByText('Alle Kalender sind ausgeblendet.')).toBeVisible();
-    expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
+  it('does not say „all“ while the connected calendars are not known', async () => {
+    useCalendarStore.setState({ hidden: ['recording', 'poll', 'card'] });
+    respond(view({ entries: [], connected: null }));
+    await mount();
+
+    await screen.findByText('Ob Kalender verbunden sind, ist gerade nicht bekannt.');
+    expect(screen.queryByText('Alle Kalender sind ausgeblendet.')).not.toBeInTheDocument();
   });
 
   const openExternal = async () => {

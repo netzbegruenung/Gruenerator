@@ -1,4 +1,4 @@
-// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `Button`, `Tabs*` and `cn` from @gruenerator/ui, opted out of React Compiler, the view tabs name no panel.
+// From https://shadcn-registry.fullcalendar.io/monarch-event-calendar.json (7.2.0). Changes: import paths, `Button`, `Tabs*` and `cn` from @gruenerator/ui, opted out of React Compiler, the view tabs name no panel, the title wraps on narrow screens.
 import { type CalendarController } from '@fullcalendar/react';
 import { Button, Tabs, TabsList, TabsTrigger, cn } from '@gruenerator/ui';
 
@@ -29,7 +29,7 @@ export function EventCalendarToolbar({
 
   return (
     <div className={cn('flex items-center justify-between flex-wrap gap-3', className)}>
-      <div className="flex items-center shrink-0 gap-3">
+      <div className="flex min-w-0 flex-wrap items-center gap-3">
         {addButton && (
           <Button onClick={(ev) => addButton.click?.(ev.nativeEvent)} aria-label={addButton.hint}>
             {addButton.text}
