@@ -9,19 +9,22 @@ export const escapeIcsText = (text: string) =>
 
 /** RFC 5545: at most 75 bytes a line, continued with a space, never inside a character. */
 function fold(line: string): string {
-  const encoder = new TextEncoder();
   let out = '';
+  let start = 0;
   let bytes = 0;
-  for (const char of line) {
-    const size = encoder.encode(char).length;
+  // Counted by code point and copied in slices: a feed folds millions of characters.
+  for (let i = 0; i < line.length;) {
+    const code = line.codePointAt(i)!;
+    const size = code < 0x80 ? 1 : code < 0x800 ? 2 : code < 0x10000 ? 3 : 4;
     if (bytes + size > 75) {
-      out += '\r\n ';
+      out += `${line.slice(start, i)}\r\n `;
+      start = i;
       bytes = 1;
     }
-    out += char;
     bytes += size;
+    i += size === 4 ? 2 : 1;
   }
-  return out;
+  return out + line.slice(start);
 }
 
 // A line break inside a value would start a property of its own. Text is escaped

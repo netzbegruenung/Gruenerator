@@ -46,6 +46,16 @@ describe('calendarToIcs', () => {
     }
   });
 
+  it('cuts no character in two and loses none when folding', () => {
+    const title = 'a€😀ü'.repeat(60);
+    const ics = write(entry({ title }));
+    expect(ics.replaceAll('\r\n ', '')).toContain(`SUMMARY:${title}\r\n`);
+    for (const line of ics.split('\r\n')) {
+      expect(new TextEncoder().encode(line).length).toBeLessThanOrEqual(75);
+      expect(line).not.toMatch(/\p{Surrogate}/u);
+    }
+  });
+
   it('lets no control character of an id or a path start a line', () => {
     const ics = write(
       entry({ id: 'card:1:x\r\nATTACH:a', path: '/boards/1?card=x\r\nATTACH:b\u0000' })
