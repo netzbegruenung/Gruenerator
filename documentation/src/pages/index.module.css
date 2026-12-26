@@ -75,6 +75,10 @@
   outline: 3px solid #fff17a;
   outline-offset: 2px;
 }
+.search svg[class*='searchIcon'] {
+  left: 0.625rem;
+  color: var(--text-muted);
+}
 .search :global([class*='dropdownMenu']),
 .search :global(.aa-dropdown-menu) {
   left: 0 !important;

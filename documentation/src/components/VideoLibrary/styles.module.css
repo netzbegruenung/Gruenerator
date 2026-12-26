@@ -1,43 +1,95 @@
-.grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
-  gap: 1.75rem 1.5rem;
-  margin: 1.5rem 0 2rem;
-}
+/* Colours (--karte-*, --bild-*) come from GuideOverview, the only user. */
 
-.tile {
+.head {
   display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 8px;
 }
 
-.thumb {
-  position: relative;
-  display: block;
+.arrows {
+  display: flex;
+  gap: 8px;
+}
+
+.arrow {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
   padding: 0;
-  border: 1px solid var(--surface-border);
-  border-radius: 12px;
-  overflow: hidden;
-  aspect-ratio: 16 / 9;
+  border: 1px solid transparent;
+  border-radius: 50%;
   background: var(--surface-card);
+  color: var(--karte-akzent-kraeftig);
   cursor: pointer;
 }
 
-.thumb img {
+.arrow:hover {
+  border-color: var(--karte-akzent);
+}
+
+.arrow[aria-disabled='true'] {
+  border-color: transparent;
+  background: transparent;
+  opacity: 0.4;
+  cursor: default;
+}
+
+.arrow:focus-visible,
+.cover:focus-visible {
+  outline: 3px solid var(--karte-akzent);
+  outline-offset: 2px;
+}
+
+/* Runs to both edges of the content area (the `uebersicht` container), so that
+   the next tile is cut off there. The vertical padding leaves room for the
+   focus ring. */
+.row {
+  /* The page margin, plus what is left over beyond the theme's widest column. */
+  --einzug: calc(var(--rand) + max(0px, (100cqi - var(--ifm-container-width-xl)) / 2));
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: 320px;
+  gap: 24px;
+  margin: 0 calc(-1 * var(--einzug));
+  padding: 6px var(--einzug);
+  scroll-padding-inline: var(--einzug);
+  overflow-x: auto;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.row::-webkit-scrollbar {
+  display: none;
+}
+
+.tile {
+  min-width: 0;
+  scroll-snap-align: start;
+}
+
+.cover {
+  position: relative;
   display: block;
   width: 100%;
-  height: 100%;
-  object-fit: cover;
-  transition: transform 300ms cubic-bezier(0.2, 0, 0, 1);
+  padding: 0;
+  border: 0;
+  border-radius: 16px;
+  overflow: hidden;
+  aspect-ratio: 16 / 9;
+  background: var(--bild-grund);
+  font-family: inherit;
+  cursor: pointer;
 }
 
-.thumb:hover img {
-  transform: scale(1.03);
+.cover:hover {
+  box-shadow: 0 0 0 2px var(--karte-akzent);
 }
 
-.thumb:focus-visible {
-  outline: 3px solid var(--ifm-color-primary);
-  outline-offset: 3px;
+.cover > svg {
+  display: block;
 }
 
 .play {
@@ -46,47 +98,65 @@
   margin: auto;
   display: grid;
   place-items: center;
-  width: 3.5rem;
-  height: 3.5rem;
-  padding-left: 3px;
+  width: 52px;
+  height: 52px;
   border-radius: 50%;
   color: #fff;
-  background: var(--primary-700);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.2);
-  transition: transform 200ms cubic-bezier(0.2, 0, 0, 1);
+  background: var(--karte-akzent);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.75);
 }
 
-.thumb:hover .play {
-  transform: scale(1.08);
+.cover:hover .play {
+  background: var(--karte-akzent-kraeftig);
+}
+
+:global([data-theme='dark']) .play {
+  color: var(--secondary-950);
+  box-shadow: 0 0 0 4px rgba(255, 255, 255, 0.15);
 }
 
 .duration {
   position: absolute;
-  right: 0.5rem;
-  bottom: 0.5rem;
-  padding: 0.1rem 0.45rem;
-  border-radius: 6px;
-  font-size: 0.8rem;
-  font-weight: 600;
+  right: 12px;
+  bottom: 12px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.4;
   font-variant-numeric: tabular-nums;
-  color: #fff;
-  background: rgba(0, 0, 0, 0.72);
+  color: var(--ifm-font-color-base);
+  background: var(--surface-card);
 }
 
-/* Beats the markdown heading margins (.markdown h3). */
+/* Beats the markdown heading rules (.markdown h3). */
 .tile > .title {
-  margin: 0;
-  font-size: 1.05rem;
-  font-weight: 600;
+  margin: 12px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.25;
+  letter-spacing: -0.01em;
 }
 
-/* Below the still: the link to the written guide. */
-.body {
-  font-size: 0.9rem;
+.title a {
+  color: inherit;
 }
 
-.body p {
-  margin: 0;
+.title a:focus-visible {
+  outline: 3px solid var(--karte-akzent);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+@media (max-width: 720px) {
+  .row {
+    grid-auto-columns: min(264px, 76vw);
+    gap: 16px;
+  }
+
+  .arrows {
+    display: none;
+  }
 }
 
 .dialog {
@@ -132,9 +202,10 @@
   outline-offset: 2px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .thumb img,
-  .play {
-    transition: none;
-  }
+.dialog .note {
+  margin: 0;
+  padding: 10px 16px 12px;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #d5e1dc;
 }

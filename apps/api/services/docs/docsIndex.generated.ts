@@ -72,9 +72,9 @@ export const DOCS_PAGES: readonly DocPage[] = [
   },
   {
     "url": "/docs/guides",
-    "title": "Guides",
+    "title": "Übersicht",
     "category": "Guides",
-    "lead": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst."
+    "lead": ""
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -249,12 +249,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
     "category": "Guides",
     "lead": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu e…"
-  },
-  {
-    "url": "/docs/guides/videos",
-    "title": "Videoguides",
-    "category": "Guides",
-    "lead": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
@@ -844,14 +838,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#illustrationen",
     "category": "Allgemein",
     "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | --------------------- | ----------------------------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | unDraw | Katerina Limpitsouni | 1.608 | unDraw-Lizenz (frei, ohne Namensnennung) | undraw.co | Open Peeps | Pablo Stanley | 189 | CC0 (Public Domain) | openpeeps.com | Free Gophers Pack | Maria Letta | 153 | CC0 (Public Domain) | GitHub | illlustrations.co | Vijay Verma | 131 | MIT | illlustrations.co | Transhumans | Pablo Stanley | 38 | Kostenlos (privat & kommerziell) | transhumans.xyz | Open Doodles | Pablo Stanley | 33 | CC0 (Public Domain) | opendoodles.com | Humaaans | Pablo Stanley | 32 | Kostenlos (privat & kommerziell) | humaaans.com | React Kawaii | Miuki Miu (Elizabet Oliveira) | 11 | MIT | reactkawaii.com | Für unDraw gelten besondere Bedingungen, unter anderem für die Weitergabe als Sammlung und für KI-Training. unDraw-Lizenz"
-  },
-  {
-    "url": "/docs/guides",
-    "pageTitle": "Guides",
-    "heading": "Guides",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Lieber zuschauen? In den Videoguides findest du alle Erklärvideos auf einer Seite."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -3052,14 +3038,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
     "text": "Sally ist verbunden, wird im Chat aber nicht genutzt: Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. Die Anmeldung öffnet sich nicht: Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. Der Token wird abgelehnt: Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. „Token erstellen“ fehlt oder Sally MCP ist deaktiviert: Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. Das Gespräch wird nicht gefunden: Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. Die Zusammenfassung lässt einen wichtigen Punkt aus: Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle."
-  },
-  {
-    "url": "/docs/guides/videos",
-    "pageTitle": "Videoguides",
-    "heading": "Videoguides",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide"
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",

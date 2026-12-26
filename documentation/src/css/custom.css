@@ -24,6 +24,23 @@
   font-display: swap;
 }
 
+/* Only for the guides overview and the search field in the navbar. */
+@font-face {
+  font-family: 'PT Sans';
+  src: url('/fonts/PTSans-Regular.woff2') format('woff2');
+  font-weight: 400;
+  font-style: normal;
+  font-display: swap;
+}
+
+@font-face {
+  font-family: 'PT Sans';
+  src: url('/fonts/PTSans-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
+
 /* ============================================
    DESIGN TOKENS
    ============================================ */
@@ -191,15 +208,6 @@
   }
 }
 
-/* Right side: search icon, then the one filled button. */
-.navbar__items--right {
-  gap: 0.5rem;
-}
-
-.navbar__items--right > :has(.navbar__search) {
-  order: -1;
-}
-
 .navbar-cta.navbar__link,
 .navbar-cta.navbar__link:hover {
   background: var(--primary-600);
@@ -222,11 +230,6 @@
   .navbar-cta.navbar__item {
     display: inline-block;
   }
-
-  /* The theme takes the search out of the row there, on top of the button. */
-  .navbar__items--right > :has(.navbar__search) {
-    position: static;
-  }
 }
 
 /* The external-link icon stays for screen readers ("opens in new tab"),
@@ -237,45 +240,6 @@
   height: 1px;
   overflow: hidden;
   clip-path: inset(50%);
-}
-
-/* Search as a round icon button that opens into a field on focus. */
-.navbar__search {
-  margin-left: 0;
-}
-
-.navbar__search-input {
-  width: 2.25rem;
-  height: 2.25rem;
-  padding: 0 0 0 2.25rem;
-  border-radius: 999px;
-  background: var(--surface-chip);
-  cursor: pointer;
-  transition: width 0.2s ease;
-}
-
-.navbar__search-input::placeholder {
-  color: transparent;
-}
-
-.navbar__search-input:focus {
-  width: 15rem;
-  cursor: text;
-}
-
-.navbar__search-input:focus::placeholder {
-  color: var(--text-faint);
-}
-
-.navbar__search svg[class*='searchIcon'] {
-  left: 0.625rem;
-  color: var(--text-muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .navbar__search-input {
-    transition: none;
-  }
 }
 
 /* ============================================
