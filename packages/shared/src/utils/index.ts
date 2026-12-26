@@ -236,4 +236,4 @@ export {
 } from './meetings.js';
 
 // The calendar as a list: what is still to come, by day (web widget, mobile)
-export { agendaDays, entryTimeLabel, upcomingEntries } from './calendarAgenda.js';
+export { agendaDays, berlinDay, entryTimeLabel, upcomingEntries } from './calendarAgenda.js';

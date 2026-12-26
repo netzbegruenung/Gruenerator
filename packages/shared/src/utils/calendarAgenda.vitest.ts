@@ -1,7 +1,7 @@
 import { type CalendarEntry } from '@gruenerator/contracts';
 import { describe, expect, it } from 'vitest';
 
-import { agendaDays, entryTimeLabel, upcomingEntries } from './calendarAgenda.js';
+import { agendaDays, berlinDay, entryTimeLabel, upcomingEntries } from './calendarAgenda.js';
 
 const timed = (id: string, start: string, end: string): CalendarEntry => ({
   id,
@@ -80,6 +80,12 @@ describe('agendaDays', () => {
       '2027-01-12'
     );
     expect(days.map(({ day }) => day)).toEqual(['2027-01-13', '2027-01-14']);
+  });
+});
+
+describe('berlinDay', () => {
+  it('is already tomorrow an hour before UTC is', () => {
+    expect(berlinDay(new Date('2027-01-11T23:30:00.000Z'))).toBe('2027-01-12');
   });
 });
 

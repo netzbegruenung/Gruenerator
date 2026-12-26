@@ -24,6 +24,9 @@ function berlin(instant: string | Date): { day: string; time: string } {
   };
 }
 
+/** `YYYY-MM-DD` of the calendar, for the first day of a range. */
+export const berlinDay = (date: Date): string => berlin(date).day;
+
 /** Without what has ended; what is still running stays. */
 export function upcomingEntries(entries: CalendarEntry[], now: Date): CalendarEntry[] {
   const today = berlin(now).day;

@@ -108,6 +108,51 @@ describe('actionUrlToRoute for Meetings', () => {
     });
   });
 
+  it('opens the own calendar and the recordings on their native tab', () => {
+    for (const url of [
+      '/meetings/kalender',
+      '/meetings/kalender/',
+      '/meetings/kalender/mein',
+      '/meetings/kalender/mein/',
+    ]) {
+      expect(actionUrlToRoute(url)).toEqual({
+        pathname: '/(focused)/meetings',
+        params: { tab: 'Kalender' },
+      });
+    }
+    expect(actionUrlToRoute('/meetings/aufnahmen')).toEqual({
+      pathname: '/(focused)/meetings',
+      params: { tab: 'Aufnahmen' },
+    });
+  });
+
+  it('keeps the entry a calendar link points at, in the web viewer', () => {
+    for (const url of [
+      '/meetings/kalender/mein?termin=poll%3Atok',
+      '/meetings/kalender?termin=poll%3Atok',
+      '/meetings/kalender/ortsverband-abcd23?termin=poll%3Atok',
+    ]) {
+      expect(actionUrlToRoute(url)).toEqual({
+        pathname: '/(fullscreen)/web-viewer',
+        params: { path: url, title: 'Kalender' },
+      });
+    }
+  });
+
+  it('opens the calendar of a project in its area', () => {
+    expect(actionUrlToRoute('/meetings/kalender/ortsverband-abcd23')).toEqual({
+      pathname: '/(focused)/projekte/[id]/[bereich]',
+      params: { id: 'ortsverband-abcd23', bereich: 'kalender' },
+    });
+  });
+
+  it('opens what lies deeper in the web viewer, named as a calendar', () => {
+    expect(actionUrlToRoute('/meetings/kalender/ortsverband-abcd23/neu')).toEqual({
+      pathname: '/(fullscreen)/web-viewer',
+      params: { path: '/meetings/kalender/ortsverband-abcd23/neu', title: 'Kalender' },
+    });
+  });
+
   it('opens the polls on their tab and names the form for a new one', () => {
     expect(actionUrlToRoute('/meetings/termine')).toEqual({
       pathname: '/(focused)/meetings',
