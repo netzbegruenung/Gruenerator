@@ -155,7 +155,8 @@ export function useFeedSources(
     const key = [feedId(feed), id, feed.project];
     return cached(key.join('|'), () => ({
       id,
-      color: `var(${colorVariable(id)})`,
+      // Grey until the calendar has a colour, which a subscribed one waits for.
+      color: `var(${colorVariable(id)}, var(--calendar-grey))`,
       contrastColor: 'var(--white)',
       editable: false,
       failure,

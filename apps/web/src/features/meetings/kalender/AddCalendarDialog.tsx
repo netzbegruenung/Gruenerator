@@ -16,8 +16,24 @@ const WAYS: { way: AddWay; label: string }[] = [
   { way: 'file', label: 'Datei importieren' },
 ];
 
+/** Without line folds: some producers fold inside a character, which would spoil the file. */
+function unfolded(bytes: Uint8Array): Uint8Array {
+  const out = new Uint8Array(bytes.length);
+  let length = 0;
+  for (let i = 0; i < bytes.length; i += 1) {
+    if (bytes[i] === 13 && bytes[i + 1] === 10 && (bytes[i + 2] === 32 || bytes[i + 2] === 9)) {
+      i += 2;
+    } else {
+      out[length] = bytes[i]!;
+      length += 1;
+    }
+  }
+  return out.subarray(0, length);
+}
+
 /** Outlook used to write Windows-1252; read as UTF-8 its umlauts would be lost without a word. */
-function decode(bytes: ArrayBuffer): string {
+function decode(buffer: ArrayBuffer): string {
+  const bytes = unfolded(new Uint8Array(buffer));
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes);
   } catch {
@@ -49,13 +65,18 @@ export function AddCalendarDialog({
   const source = way === 'link' ? url.trim() : content;
   const isReady = !!name.trim() && !!source;
 
+  /** Drops an old refusal. Not while saving: the answer on its way would be lost. */
+  const forget = () => {
+    if (!add.isPending) add.reset();
+  };
+
   const pick = async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0] ?? null;
     picked.current = file;
     setPicked(!!file);
     setContent(null);
     setFileError(null);
-    add.reset();
+    forget();
     if (!file) return;
     if (file.size > CALENDAR_MAX_FILE_BYTES) return setFileError('Die Datei ist größer als 2 MB');
     try {
@@ -114,7 +135,7 @@ export function AddCalendarDialog({
                   checked={way === option.way}
                   onChange={() => {
                     setWay(option.way);
-                    add.reset();
+                    forget();
                   }}
                 />
                 {option.label}

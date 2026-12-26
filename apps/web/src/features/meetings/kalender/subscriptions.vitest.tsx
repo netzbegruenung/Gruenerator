@@ -18,7 +18,7 @@ import { axe, renderWithProviders, screen, type userEvent } from '../../../test-
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
-import { calendarGet, projectApi, projectsAre } from './testProjects';
+import { PROJECTS_API, calendarGet, projectApi, projectsAre } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -174,6 +174,17 @@ describe('subscribed calendars', () => {
 
     const selection = screen.getByRole('group', { name: 'Kalenderauswahl' });
     expect(await within(selection).findByRole('checkbox', { name: 'Kreis' })).toBeChecked();
+  });
+
+  it('paints an entry grey until its calendar has a colour', async () => {
+    server.use(http.get(PROJECTS_API, () => new Promise<never>(() => {})));
+    respond(view());
+    await mount();
+
+    const painted = (await screen.findByTitle(/Kreistag/)).closest('[style*="--kalender-"]');
+    expect(painted?.getAttribute('style')).toMatch(
+      /var\(--kalender-subscription_id-Kreis, var\(--calendar-grey\)\)/
+    );
   });
 
   it('has no accessibility violations', async () => {
@@ -444,6 +455,52 @@ describe('closing while it saves', () => {
     gate.release();
 
     expect(await screen.findByRole('checkbox', { name: 'Kreisverband' })).toBeChecked();
+  });
+  it('tells a refusal although the other way was looked at meanwhile', async () => {
+    respond(view());
+    const gate = slowAdd(409);
+    const { user } = await mount();
+    const dialog = await openNew(user, 'Kalender abonnieren');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Name' }), 'Kreis');
+    await user.type(within(dialog).getByRole('textbox', { name: 'Adresse' }), LINK);
+    await user.click(within(dialog).getByRole('button', { name: 'Abonnieren' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Datei importieren' }));
+    await user.click(within(dialog).getByRole('radio', { name: 'Per Link abonnieren' }));
+
+    gate.release();
+
+    expect(await within(dialog).findByText('Höchstens 20 Kalender')).toBeVisible();
+  });
+});
+
+describe('a file with lines folded inside a letter', () => {
+  it('keeps its umlauts', async () => {
+    respond(view());
+    const bodies: CalendarSubscriptionCreate[] = [];
+    server.use(
+      posted((body) => {
+        bodies.push(body);
+        return HttpResponse.json(
+          { id: 'id-Ferien', name: body.name, kind: body.kind },
+          { status: 201 }
+        );
+      })
+    );
+    const { user } = await mount();
+    const dialog = await openNew(user, 'Kalender importieren');
+    const bytes = new TextEncoder().encode('SUMMARY:Grün\r\nLOCATION:Büro');
+    // Both umlauts are two bytes; a fold goes between the two of the first one.
+    const split = bytes.indexOf(0xc3) + 1;
+    const folded = new Uint8Array([...bytes.slice(0, split), 13, 10, 32, ...bytes.slice(split)]);
+
+    await user.upload(
+      within(dialog).getByLabelText('Datei (.ics)'),
+      new File([folded], 'Ferien.ics', { type: 'text/calendar' })
+    );
+    await user.click(within(dialog).getByRole('button', { name: 'Importieren' }));
+
+    await waitFor(() => expect(bodies).toHaveLength(1));
+    expect(bodies[0]).toMatchObject({ content: 'SUMMARY:Grün\r\nLOCATION:Büro' });
   });
 });
 
