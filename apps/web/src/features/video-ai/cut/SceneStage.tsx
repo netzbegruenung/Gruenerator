@@ -22,6 +22,7 @@ function SceneStill({ projectId, scene }: { projectId: string; scene: SceneView 
   const sentence = scene.sentences.find(isIn) ?? scene.sentences[0];
   if (failed || !sentence) {
     return (
+      // contrast-ok: decorative aria-hidden icon on a tile that is dark in both modes
       <span className="absolute inset-0 flex items-center justify-center bg-grey-700 text-grey-300">
         <Film className="size-7" aria-hidden />
       </span>
