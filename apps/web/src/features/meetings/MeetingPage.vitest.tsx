@@ -9,6 +9,9 @@ import { useAuthStore } from '../../stores/authStore';
 import { server } from '../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../test-utils';
 
+// The page loads the chat lazily, and that import can take many seconds on a cold
+// or busy machine. Loaded here, it counts against no `findBy*` or test timeout.
+import './components/MeetingChat';
 import MeetingPage from './MeetingPage';
 import MeetingsPage from './MeetingsPage';
 import { MEETING } from './testMeeting';
