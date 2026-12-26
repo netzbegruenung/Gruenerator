@@ -374,7 +374,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/webinare",
     "title": "Webinare",
     "category": "Allgemein",
-    "lead": "Erweitere dein Wissen über Künstliche Intelligenz und den Grünerator mit unseren interaktiven Online-Seminaren. Alle Webinare sind kostenlos und speziell auf die Bedürfnisse grüner Kommunalpolitik zu…"
+    "lead": "Lerne den Grünerator in einem kostenlosen Online-Seminar kennen. Es gibt zwei Webinare: Grünerator Basics für den Einstieg und Grünerator Advanced für alle, die ihn schon nutzen. Beide sind auf grüne…"
   }
 ];
 
@@ -3961,47 +3961,39 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Webinare",
     "anchor": "",
     "category": "Allgemein",
-    "text": "Erweitere dein Wissen über Künstliche Intelligenz und den Grünerator mit unseren interaktiven Online-Seminaren. Alle Webinare sind kostenlos und speziell auf die Bedürfnisse grüner Kommunalpolitik zugeschnitten. Du möchtest ein Webinar für deinen Kreisverband oder Ortsverband buchen? Unter jedem Webinar findest du einen Muster-Einladungstext, den du direkt kopieren und anpassen kannst. ---"
+    "text": "Lerne den Grünerator in einem kostenlosen Online-Seminar kennen. Es gibt zwei Webinare: Grünerator Basics für den Einstieg und Grünerator Advanced für alle, die ihn schon nutzen. Beide sind auf grüne Kommunalpolitik zugeschnitten. Referent ist Moritz Wächter. Er hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Du möchtest ein Webinar für deinen Kreisverband, Ortsverband oder deine Fraktion? Frag es per E-Mail an. Unter jedem Webinar findest du einen Muster-Einladungstext zum Kopieren und Anpassen."
   },
   {
     "url": "/docs/webinare",
     "pageTitle": "Webinare",
-    "heading": "Das lernst du im Webinar",
-    "anchor": "#das-lernst-du-im-webinar",
+    "heading": "Das lernst du in Grünerator Advanced",
+    "anchor": "#das-lernst-du-in-grünerator-advanced",
     "category": "Allgemein",
-    "text": "Wie KI wie ChatGPT Texte und Bilder erstellen kann Welche Tools du am besten für kommunalpolitische Arbeit nutzen kannst Praktische Tipps und Tricks: Wie du die KI optimal für deine kommunalpolitische Arbeit nutzt"
+    "text": "Personalisieren: Anweisungen und Rollen festlegen, damit Antworten zu deiner Arbeit passen. Grünerator personalisieren Eigenes Rezept: Eine Schreibvorgabe für Texte anlegen, die du häufig brauchst. Eigenes Rezept erstellen Projekte: Dateien, Chats und Rezepte bündeln und mit anderen daran arbeiten. Projekt erstellen Notebooks: Anträge, Beschlüsse und Programme durchsuchen und Fragen dazu stellen. Notebooks erstellen und nutzen Grüne Wolke: Einen Ordner verbinden und seine Dateien im Chat nutzen. Grüne Wolke einbinden Muster-Einladungstext zum Kopieren Grünerator Advanced: Rezepte, Projekte und eigenes Wissen Du hast bereits Erfahrung mit dem Grünerator? In diesem kostenlosen Online-Webinar richtest du ihn für deine Arbeit ein und lernst Funktionen kennen, die über einzelne Texte hinausgehen."
   },
   {
     "url": "/docs/webinare",
     "pageTitle": "Webinare",
-    "heading": "Das lernst du im Webinar",
-    "anchor": "#das-lernst-du-im-webinar",
+    "heading": "Das lernst du in Grünerator Advanced",
+    "anchor": "#das-lernst-du-in-grünerator-advanced",
     "category": "Allgemein",
-    "text": "Hands-on Übungen: Gemeinsam erstellen wir Pressemitteilungen und Social Media Posts Workflow-Optimierung: Wie du den Grünerator in deine Workflows einbaust Praktische Tipps und Tricks: Wie du die KI optimal für deine kommunalpolitische Arbeit nutzt"
+    "text": "Das lernst du im Webinar Den Grünerator mit Anweisungen und Rollen personalisieren Ein eigenes Rezept für wiederkehrende Texte erstellen In Projekten Dateien und Chats bündeln und mit anderen zusammenarbeiten In Notebooks eigene Dokumente durchsuchen und Fragen dazu stellen Die Grüne Wolke verbinden und Dateien im Chat nutzen Dauer: 90 Minuten Voraussetzungen: Grundkenntnisse im Umgang mit dem Grünerator Referent: Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik."
   },
   {
     "url": "/docs/webinare",
     "pageTitle": "Webinare",
-    "heading": "Das lernst du im Webinar",
-    "anchor": "#das-lernst-du-im-webinar",
+    "heading": "Das lernst du in Grünerator Basics",
+    "anchor": "#das-lernst-du-in-grünerator-basics",
     "category": "Allgemein",
-    "text": "Profil: Wie du einen Account erstellst und konfigurierst Eigener Grünerator-Agent für einen wiederkehrenden Aufgabenbereich. Grüne Wolke verbinden und Dateien im Chat nutzen. Grüne Wolke einbinden"
+    "text": "Texte schreiben: Aus Stichpunkten einen Entwurf machen und ihn im Gespräch überarbeiten. Texte im Chat schreiben Rezepte nutzen: Mit Vorgaben für Pressemitteilungen und Social-Media-Beiträge arbeiten. Sharepics erstellen: Aus einem Beitrag ein Bild im Grünen-Design machen und anpassen. Sharepics erstellen und bearbeiten Ergebnisse prüfen: Welche Angaben und Quellen du vor einer Veröffentlichung kontrollieren solltest. Muster-Einladungstext zum Kopieren Grünerator Basics: KI für die kommunalpolitische Arbeit nutzen Du möchtest Pressemitteilungen schneller schreiben oder deine Social-Media-Präsenz stärken? Der Grünerator ist ein KI-Werkzeug, das speziell für die Grünen entwickelt wurde. In diesem kostenlosen Online-Webinar lernst du ihn kennen und probierst ihn direkt aus."
   },
   {
     "url": "/docs/webinare",
     "pageTitle": "Webinare",
-    "heading": "Für wen ist dieses Webinar geeignet?",
-    "anchor": "#für-wen-ist-dieses-webinar-geeignet",
+    "heading": "Das lernst du in Grünerator Basics",
+    "anchor": "#das-lernst-du-in-grünerator-basics",
     "category": "Allgemein",
-    "text": "Grüne in Ortsverbänden und Fraktionen Alle, die ihre ehrenamtliche Arbeit effizienter gestalten möchten Einsteiger*innen ohne technische Vorkenntnisse Alle, die KI verantwortungsvoll und klimabewusst einsetzen möchten Muster-Einladungstext zum Kopieren"
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "GRÜNERATOR – KI für die kommunalpolitische Arbeit nutzen",
-    "anchor": "#grünerator--ki-für-die-kommunalpolitische-arbeit-nutzen",
-    "category": "Allgemein",
-    "text": "Du möchtest Pressemitteilungen schneller erstellen oder Deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich Dir, wie Du das KI-Tool optimal einsetzt, um Deine Arbeit vor Ort zu unterstützen. Im Webinar übst du, im Grünerator-Chat aus Stichpunkten einen Textentwurf zu machen und ihn im Gespräch zu überarbeiten. Wir probieren Rezepte für Pressemitteilungen und Social-Media-Beiträge aus und prüfen, welche Angaben und Quellen vor einer Veröffentlichung kontrolliert werden sollten. Das lernst Du im Webinar: Erste Hands-on Übungen: Gemeinsam erstellen wir Pressemitteilungen und Social Media Posts Workflow-Optimierung: Wir lernen zusammen, wie du den Grünerator in deine Workflows einbaust Praktische Tipps und Tricks: Wie Du die KI optimal für Deine kommunalpolitische Arbeit nutzt Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
+    "text": "Das lernst du im Webinar Im Chat aus Stichpunkten einen Textentwurf machen und ihn überarbeiten Rezepte für Pressemitteilungen und Social-Media-Beiträge nutzen Sharepics im Grünen-Design erstellen Angaben und Quellen vor einer Veröffentlichung prüfen Dauer: 90 Minuten Voraussetzungen: Keine Vorkenntnisse erforderlich Referent: Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik."
   },
   {
     "url": "/docs/webinare",
@@ -4009,15 +4001,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grünerator Advanced",
     "anchor": "#grünerator-advanced",
     "category": "Allgemein",
-    "text": "| | ------------------- | ------------------------------------------ | Dauer | 90 Minuten | Level | Fortgeschritten | Voraussetzungen | Grundkenntnisse erforderlich | Referent | Moritz Wächter, Entwickler des Grünerators | Du kennst den Grünerator schon? Dann lerne jetzt die fortgeschrittenen Funktionen kennen. Im Webinar lernst du, wie du den Grünerator für deine Arbeit einrichtest, einen eigenen Grünerator-Agent erstellst und Dokumente aus der Grünen Wolke nutzt."
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "GRÜNERATOR Advanced – Eigene KI-Tools erstellen",
-    "anchor": "#grünerator-advanced--eigene-ki-tools-erstellen",
-    "category": "Allgemein",
-    "text": "Du hast bereits Erfahrung mit dem Grünerator? In diesem Webinar richtest du einen eigenen Grünerator-Agent ein und bindest die Grüne Wolke ein. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. In diesem zweiten Webinar gehen wir über die Grundlagen hinaus und tauchen in die erweiterten Funktionen ein. Du lernst, wie Du das Tool an Deine spezifischen Bedürfnisse anpasst und noch effizienter in Deiner politischen Arbeit einsetzt. Das lernst du im Webinar: Profil: Wie du einen Account erstellst und konfigurierst Einen eigenen Grünerator-Agent für wiederkehrende Aufgaben erstellen Die Grüne Wolke einbinden und Dokumente im Chat nutzen Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
+    "text": "| | ------------------- | -------------------------------------------- | Dauer | 90 Minuten | Level | Fortgeschrittene | Voraussetzungen | Grundkenntnisse im Umgang mit dem Grünerator | Du kennst den Grünerator schon? Im Webinar richtest du ihn für deine Arbeit ein, erstellst ein eigenes Rezept und nutzt eigene Dokumente als Wissensgrundlage."
   },
   {
     "url": "/docs/webinare",
@@ -4025,31 +4009,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grünerator Basics",
     "anchor": "#grünerator-basics",
     "category": "Allgemein",
-    "text": "| | ------------------- | ------------------------------------------ | Dauer | 90 Minuten | Level | Anfänger | Voraussetzungen | Keine Vorkenntnisse erforderlich | Referent | Moritz Wächter, Entwickler des Grünerators | Du möchtest Pressemitteilungen schneller erstellen oder deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich dir, wie du das KI-Tool optimal einsetzt, um deine Arbeit vor Ort zu unterstützen. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann."
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "KI Basics",
-    "anchor": "#ki-basics",
-    "category": "Allgemein",
-    "text": "| | ------------------- | --------------------------------------------------- | Dauer | 90 Minuten | Level | Anfänger | Voraussetzungen | Keine Vorkenntnisse erforderlich | Format | Interaktives Online-Webinar mit praktischen Übungen | Ehrenamtliche Arbeit ist ganz schön zeitaufwendig. Manchmal wünschen wir uns ein paar helfende Hände, die uns bei den ausführenden Tätigkeiten unterstützen. Dafür gibt es jetzt Künstliche Intelligenz. Sie kann uns die Arbeit im Ortsverband oder in der Fraktion erleichtern. Im Webinar zeige ich dir, wie ChatGPT und Co funktionieren und welche Tools dich am besten in der Arbeit vor Ort unterstützen."
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "Über den Referenten",
-    "anchor": "#über-den-referenten",
-    "category": "Allgemein",
-    "text": "Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Muster-Einladungstext zum Kopieren"
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "Über den Referenten",
-    "anchor": "#über-den-referenten",
-    "category": "Allgemein",
-    "text": "Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Muster-Einladungstext zum Kopieren"
+    "text": "| | ------------------- | -------------------------------- | Dauer | 90 Minuten | Level | Anfänger*innen | Voraussetzungen | Keine Vorkenntnisse erforderlich | Du möchtest Pressemitteilungen schneller schreiben oder deine Social-Media-Präsenz stärken? Im Webinar lernst du den Grünerator-Chat kennen und probierst ihn an Beispielen aus deiner Arbeit vor Ort aus."
   },
   {
     "url": "/docs/webinare",
@@ -4057,22 +4017,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Webinar anfragen",
     "anchor": "#webinar-anfragen",
     "category": "Allgemein",
-    "text": "Du möchtest ein Webinar für deinen Kreisverband, Ortsverband oder deine Fraktion buchen? Melde dich per E-Mail — wir finden gemeinsam einen passenden Termin. 📧 info@moritz-waechter.de"
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "Webinar-Einladung: KI-Basics - Künstliche Intelligenz für ehrenamtliche Politik",
-    "anchor": "#webinar-einladung-ki-basics---künstliche-intelligenz-für-ehrenamtliche-politik",
-    "category": "Allgemein",
-    "text": "Liebe Grüne, wir laden euch herzlich zu unserem kostenlosen Online-Webinar \"KI-Basics: Künstliche Intelligenz für ehrenamtliche Politik\" ein. Webinar-Details Thema: KI-Basics - Künstliche Intelligenz für ehrenamtliche Politik Dauer: 90 Minuten Level: Anfänger (keine Vorkenntnisse erforderlich) Format: Interaktives Online-Webinar mit praktischen Übungen Kosten: Kostenlos Darum geht es Ehrenamtliche Arbeit ist ganz schön zeitaufwendig. Manchmal wünschen wir uns ein paar helfende Hände, die uns bei den ausführenden Tätigkeiten unterstützen. Dafür gibt es jetzt Künstliche Intelligenz. Sie kann uns die Arbeit im Ortsverband oder in der Fraktion erleichtern. Doch ist mit Blick auf Datenschutz, Falschinformationen und Klimaverträglichkeit Vorsicht geboten. Im Webinar zeige ich dir, wie ChatGPT und Co funktionieren und welche Tools dich am besten in der Arbeit vor Ort unterstützen. Das lernst Du im Webinar Wie KI wie ChatGPT Texte und Bilder erstellen kann Welche Tools du am besten für kommunalpolitische Arbeit nutzen kannst Praktische Tipps und Tricks: Wie Du die KI optimal für Deine kommunalpolitische Arbeit nutzt Für wen ist dieses Webinar geeignet?"
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "Webinar-Einladung: KI-Basics - Künstliche Intelligenz für ehrenamtliche Politik",
-    "anchor": "#webinar-einladung-ki-basics---künstliche-intelligenz-für-ehrenamtliche-politik",
-    "category": "Allgemein",
-    "text": "Grüne in Ortsverbänden und Fraktionen Alle, die ihre ehrenamtliche Arbeit effizienter gestalten möchten Einsteiger ohne technische Vorkenntnisse Alle, die KI verantwortungsvoll und klimabewusst einsetzen möchten Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
+    "text": "Schreib eine E-Mail an info@moritz-waechter.de. Gemeinsam finden wir einen passenden Termin."
   }
 ];
