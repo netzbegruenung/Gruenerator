@@ -1,0 +1,300 @@
+import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { act, waitFor, within } from '@testing-library/react';
+import { http, HttpResponse } from 'msw';
+import { Route, Routes, useLocation } from 'react-router-dom';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+
+import { server } from '../../../test/msw-server';
+import { axe, renderWithProviders, screen } from '../../../test-utils';
+
+import CalendarPage from './CalendarPage';
+import { useCalendarStore } from './calendarStore';
+import { project, PROJECTS_API, projectApi, projectsAre, projectView } from './testProjects';
+
+vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
+  default: (Component: unknown) => Component,
+}));
+
+const API = 'http://localhost/api/calendar';
+const QUERY = '?ansicht=liste&datum=2027-01-12';
+const MINE = `/meetings/kalender/mein${QUERY}`;
+const CLIMATE = `/meetings/kalender/klimaschutz-Ab3xK9${QUERY}`;
+
+const entry = (
+  over: Partial<CalendarEntry> & Pick<CalendarEntry, 'source' | 'title'>
+): CalendarEntry => ({
+  id: `${over.source}:${over.title}`,
+  allDay: false,
+  start: '2027-01-12T17:00:00.000Z',
+  end: '2027-01-12T18:00:00.000Z',
+  path: null,
+  ...over,
+});
+
+const SHARED = entry({ source: 'recording', title: 'Vorstand', path: '/meetings/vorstand-abc123' });
+const CLIMATE_ONLY = entry({ source: 'poll', title: 'Klimarunde', path: '/termine/klima' });
+
+const ownView = (over: Partial<CalendarView> = {}): CalendarView => ({
+  entries: [SHARED],
+  unavailable: [],
+  connected: [],
+  ...over,
+});
+
+const own = (body: CalendarView) => http.get(API, () => HttpResponse.json(body));
+const climate = (body: CalendarView) =>
+  http.get(projectApi('id-Klimaschutz'), () => HttpResponse.json(body));
+const broken = (url: string) =>
+  http.get(url, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 }));
+
+const PROJECTS = [
+  project('Ortsverband', { slug_suffix: 'Cd4yL8' }),
+  project('Klimaschutz'),
+  project('Grünerator', { is_system: true }),
+  project('Alt', { archived_at: '2026-01-01T00:00:00.000Z' }),
+];
+
+function Location() {
+  const { pathname, search } = useLocation();
+  return <output data-testid="location">{pathname + search}</output>;
+}
+
+async function mount(route = MINE) {
+  const rendered = renderWithProviders(
+    <>
+      <Location />
+      <Routes>
+        <Route path="/meetings/kalender/mein" element={<CalendarPage />} />
+        <Route path="/meetings/kalender/:projekt" element={<CalendarPage />} />
+      </Routes>
+    </>,
+    { route }
+  );
+  await act(async () => {});
+  return rendered;
+}
+
+const box = (name: string | RegExp) => screen.getByRole('checkbox', { name });
+const events = (title: string) => screen.queryAllByRole('link', { name: new RegExp(title) });
+const settle = () => act(() => new Promise((resolve) => setTimeout(resolve, 50)));
+
+beforeAll(() => {
+  setGlobalApiClient(createApiClient({ baseURL: 'http://localhost/api', authMode: 'cookie' }));
+});
+
+beforeEach(() => {
+  useCalendarStore.setState({ hidden: [], projects: [] });
+  localStorage.clear();
+  window.innerWidth = 1024;
+  server.use(projectsAre(...PROJECTS));
+});
+
+describe('the projects on „Mein Kalender“', () => {
+  it('lists them by name, unticked, and reads none', async () => {
+    server.use(own(ownView()));
+    await mount();
+
+    await screen.findByRole('checkbox', { name: 'Klimaschutz' });
+    const sidebar = screen.getByRole('complementary', { name: 'Kalenderauswahl' });
+    const names = within(sidebar)
+      .getAllByRole('checkbox')
+      .map((input) => input.closest('label')!.textContent);
+    expect(names).toEqual(['Aufnahmen', 'Umfragen', 'Aufgaben', 'Klimaschutz', 'Ortsverband']);
+    expect(box('Klimaschutz')).not.toBeChecked();
+  });
+
+  it('adds the entries of a ticked project, names it and remembers the tick', async () => {
+    server.use(own(ownView()), climate(projectView([CLIMATE_ONLY])));
+    const first = await mount();
+
+    await first.user.click(await screen.findByRole('checkbox', { name: 'Klimaschutz' }));
+
+    expect(
+      await screen.findByRole('link', { name: /Terminumfrage, Projekt Klimaschutz:\s*Klimarunde/ })
+    ).toBeVisible();
+    expect(localStorage.getItem('gruenerator-kalender')).toContain('"projects":["id-Klimaschutz"]');
+    first.unmount();
+
+    await mount();
+    expect(await screen.findByRole('link', { name: /Klimarunde/ })).toBeVisible();
+  });
+
+  it('shows an entry of both once, and in the other one while one is unticked', async () => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    server.use(own(ownView()), climate(projectView([SHARED, CLIMATE_ONLY])));
+    const { user } = await mount();
+    await screen.findByRole('link', { name: /Klimarunde/ });
+    await settle();
+
+    expect(events('Vorstand')).toHaveLength(1);
+    expect(events('Vorstand')[0]).toHaveAccessibleName(/Aufnahme:\s*Vorstand/);
+
+    await user.click(box('Aufnahmen'));
+    await waitFor(() =>
+      expect(events('Vorstand')[0]).toHaveAccessibleName(/Projekt Klimaschutz:\s*Vorstand/)
+    );
+    expect(events('Vorstand')).toHaveLength(1);
+
+    await user.click(box('Klimaschutz'));
+    await waitFor(() => expect(events('Vorstand')).toHaveLength(0));
+
+    await user.click(box('Aufnahmen'));
+    await user.click(box('Klimaschutz'));
+    await screen.findByRole('link', { name: /Klimarunde/ });
+    await settle();
+    expect(events('Vorstand')).toHaveLength(1);
+    expect(events('Vorstand')[0]).toHaveAccessibleName(/Aufnahme:\s*Vorstand/);
+  });
+
+  it('shows an entry of two projects once, with the first by name', async () => {
+    useCalendarStore.setState({ projects: ['id-Ortsverband', 'id-Klimaschutz'] });
+    server.use(
+      own(ownView({ entries: [] })),
+      climate(projectView([CLIMATE_ONLY])),
+      http.get(projectApi('id-Ortsverband'), () => HttpResponse.json(projectView([CLIMATE_ONLY])))
+    );
+    const { user } = await mount();
+    await screen.findByRole('link', { name: /Klimarunde/ });
+    await settle();
+
+    expect(events('Klimarunde')).toHaveLength(1);
+    expect(events('Klimarunde')[0]).toHaveAccessibleName(/Projekt Klimaschutz/);
+
+    await user.click(box('Klimaschutz'));
+    await waitFor(() =>
+      expect(events('Klimarunde')[0]).toHaveAccessibleName(/Projekt Ortsverband/)
+    );
+    expect(events('Klimarunde')).toHaveLength(1);
+  });
+
+  it('keeps an entry in the project while the own calendar cannot be read', async () => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    server.use(broken(API), climate(projectView([SHARED])));
+    await mount();
+
+    expect(await screen.findByRole('link', { name: /Vorstand/ })).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      'Der Kalender konnte nicht geladen werden.'
+    );
+  });
+
+  it('names a failing project and leaves the other calendars standing', async () => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    server.use(own(ownView()), broken(projectApi('id-Klimaschutz')));
+    await mount();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Der Kalender des Projekts „Klimaschutz“ konnte nicht geladen werden.'
+    );
+    expect(screen.getByRole('link', { name: /Vorstand/ })).toBeVisible();
+  });
+
+  it('names what a project cannot read and claims no empty range', async () => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    server.use(own(ownView({ entries: [] })), climate(projectView([], ['poll'])));
+    await mount();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Projekt „Klimaschutz“: Terminumfragen sind gerade nicht lesbar. Sie fehlen hier.'
+    );
+    await settle();
+    expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
+  });
+
+  it('says that the projects could not be loaded while one is ticked', async () => {
+    useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
+    server.use(own(ownView({ entries: [] })), broken(PROJECTS_API));
+    await mount();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Deine Projekte konnten nicht geladen werden. Ihre Termine fehlen hier.'
+    );
+    await settle();
+    expect(screen.queryByText('Keine Termine in diesem Zeitraum')).not.toBeInTheDocument();
+  });
+
+  it('has no button „Neu“ while there is nothing of the calendar to add', async () => {
+    server.use(own(ownView()));
+    await mount();
+    await screen.findByRole('link', { name: /Vorstand/ });
+
+    expect(screen.queryByRole('button', { name: 'Neu' })).not.toBeInTheDocument();
+  });
+
+  it('keeps what was hidden before projects could be ticked', async () => {
+    localStorage.setItem(
+      'gruenerator-kalender',
+      JSON.stringify({ state: { hidden: ['card'] }, version: 1 })
+    );
+
+    await useCalendarStore.persist.rehydrate();
+
+    expect(useCalendarStore.getState()).toMatchObject({ hidden: ['card'], projects: [] });
+  });
+});
+
+describe('the calendar of a project', () => {
+  it('lists the calendars of the project only and asks for it alone', async () => {
+    const asked: string[] = [];
+    server.use(
+      http.get(projectApi('klimaschutz-Ab3xK9'), ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(projectView([CLIMATE_ONLY]));
+      })
+    );
+    await mount(CLIMATE);
+
+    expect(await screen.findByRole('link', { name: /Terminumfrage:\s*Klimarunde/ })).toBeVisible();
+    expect(await screen.findByRole('heading', { name: 'Klimaschutz' })).toBeVisible();
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    expect(screen.queryByText(/Verbinde deinen Kalender|Ob Kalender verbunden/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Neu' })).not.toBeInTheDocument();
+    expect(asked).toEqual(['?from=2027-01-11&to=2027-01-18']);
+  });
+
+  it('hides a calendar here without hiding it on „Mein Kalender“', async () => {
+    server.use(
+      http.get(projectApi('klimaschutz-Ab3xK9'), () =>
+        HttpResponse.json(projectView([CLIMATE_ONLY]))
+      )
+    );
+    const { user } = await mount(CLIMATE);
+    await screen.findByRole('link', { name: /Klimarunde/ });
+
+    for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben']) await user.click(box(name));
+
+    await waitFor(() => expect(events('Klimarunde')).toHaveLength(0));
+    expect(screen.getByText('Alle Kalender sind ausgeblendet.')).toBeVisible();
+    expect(useCalendarStore.getState().hidden).toContain('project:Ab3xK9:poll');
+    expect(useCalendarStore.getState().hidden).not.toContain('poll');
+  });
+
+  it('says that there is no such project', async () => {
+    server.use(
+      http.get(projectApi('klimaschutz-Ab3xK9'), () =>
+        HttpResponse.json({ error: 'Projekt nicht gefunden.' }, { status: 404 })
+      )
+    );
+    await mount(CLIMATE);
+
+    expect(await screen.findByText('Projekt nicht gefunden.')).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Zu den Terminen' })).toHaveAttribute(
+      'href',
+      '/meetings'
+    );
+    expect(screen.queryByRole('region', { name: 'Kalender' })).not.toBeInTheDocument();
+  });
+
+  it('has no accessibility violations', async () => {
+    server.use(
+      http.get(projectApi('klimaschutz-Ab3xK9'), () =>
+        HttpResponse.json(projectView([CLIMATE_ONLY], ['card']))
+      )
+    );
+    const { container } = await mount(CLIMATE);
+    await screen.findByRole('link', { name: /Klimarunde/ });
+
+    expect(await axe(container)).toHaveNoViolations();
+  });
+});

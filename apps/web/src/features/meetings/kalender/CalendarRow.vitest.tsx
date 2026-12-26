@@ -1,12 +1,14 @@
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
-import { act } from '@testing-library/react';
+import { act, waitFor } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { server } from '../../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../../test-utils';
 import MeetingsPage from '../MeetingsPage';
+
+import { project, projectApi, PROJECTS_API, projectsAre, projectView } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -33,7 +35,7 @@ const view = (over: Partial<CalendarView> = {}): CalendarView => ({
 
 const respond = (body: CalendarView) => server.use(http.get(API, () => HttpResponse.json(body)));
 
-/** Only the calendar is asked: every other request fails the run. */
+/** Only the calendars are asked: every other request fails the run. */
 async function mount() {
   const rendered = renderWithProviders(<MeetingsPage />, { route: '/meetings/kalender' });
   await act(async () => {});
@@ -49,6 +51,7 @@ beforeAll(() => {
 beforeEach(() => {
   // Saturday, 10:00 in Berlin.
   vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-12-26T09:00:00.000Z') });
+  server.use(projectsAre());
 });
 afterEach(() => {
   vi.useRealTimers();
@@ -144,5 +147,95 @@ describe('the tab „Kalender“', () => {
     await screen.findByText(/Keine Termine/);
 
     expect(await axe(container)).toHaveNoViolations();
+  });
+});
+
+describe('the calendars of the projects in the list', () => {
+  const rows = () => screen.getAllByRole('link', { name: /Kalender|Projekt/ }).slice(-3);
+
+  it('follow „Mein Kalender“ by name, each with its next appointment', async () => {
+    const asked: string[] = [];
+    respond(view());
+    server.use(
+      projectsAre(
+        project('Ortsverband', { slug_suffix: 'Cd4yL8' }),
+        project('Klimaschutz'),
+        project('Grünerator', { is_system: true }),
+        project('Alt', { archived_at: '2026-01-01T00:00:00.000Z' })
+      ),
+      http.get(projectApi('id-Klimaschutz'), ({ request }) => {
+        asked.push(new URL(request.url).search);
+        return HttpResponse.json(
+          projectView([entry('Klimarunde', '2026-12-27T17:00:00.000Z', '2026-12-27T18:00:00.000Z')])
+        );
+      }),
+      http.get(projectApi('id-Ortsverband'), () => HttpResponse.json(projectView([], ['card'])))
+    );
+    await mount();
+
+    await screen.findByText('Nächster Termin: Morgen · Klimarunde');
+    expect(await screen.findByText('Nicht lesbar: Aufgaben')).toBeVisible();
+    const [mine, climate, local] = rows();
+    expect(mine).toHaveAttribute('href', '/meetings/kalender/mein');
+    expect(climate).toHaveAttribute('href', '/meetings/kalender/klimaschutz-Ab3xK9');
+    expect(climate).toHaveTextContent('Klimaschutz');
+    expect(climate).toHaveTextContent('Projekt');
+    expect(local).toHaveAttribute('href', '/meetings/kalender/ortsverband-Cd4yL8');
+    expect(screen.queryByText('Grünerator')).not.toBeInTheDocument();
+    expect(screen.queryByText('Alt')).not.toBeInTheDocument();
+    expect(asked).toEqual(['?from=2026-12-26&to=2027-01-26']);
+  });
+
+  it('keep the others when one cannot be loaded', async () => {
+    respond(view());
+    server.use(
+      projectsAre(project('Klimaschutz'), project('Ortsverband')),
+      http.get(projectApi('id-Klimaschutz'), () =>
+        HttpResponse.json({ error: 'kaputt' }, { status: 500 })
+      ),
+      http.get(projectApi('id-Ortsverband'), () => HttpResponse.json(projectView()))
+    );
+    await mount();
+
+    expect(await screen.findByText('Der Kalender konnte nicht geladen werden.')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.getAllByText('Keine Termine in den nächsten 30 Tagen')).toHaveLength(2)
+    );
+  });
+
+  it('are loaded a few at a time', async () => {
+    let running = 0;
+    let most = 0;
+    let answered = 0;
+    respond(view());
+    const names = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H'];
+    server.use(
+      projectsAre(...names.map((name) => project(name))),
+      ...names.map((name) =>
+        http.get(projectApi(`id-${name}`), async () => {
+          running += 1;
+          most = Math.max(most, running);
+          await new Promise((resolve) => setTimeout(resolve, 20));
+          running -= 1;
+          answered += 1;
+          return HttpResponse.json(projectView());
+        })
+      )
+    );
+    await mount();
+
+    await waitFor(() => expect(answered).toBe(names.length));
+    expect(most).toBe(3);
+  });
+
+  it('say that the projects could not be loaded and still list „Mein Kalender“', async () => {
+    respond(view());
+    server.use(
+      http.get(PROJECTS_API, () => HttpResponse.json({ error: 'kaputt' }, { status: 500 }))
+    );
+    await mount();
+
+    expect(await screen.findByRole('alert')).toHaveTextContent('Fehler beim Laden der Projekte.');
+    expect(row()).toBeVisible();
   });
 });

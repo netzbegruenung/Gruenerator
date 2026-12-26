@@ -357,7 +357,7 @@ const MeetingsPage = lazy(async () => {
   return { default: withAdminToolGate(Page) };
 });
 // FullCalendar comes only with this page.
-const MyCalendarPage = lazy(async () => {
+const CalendarPage = lazy(async () => {
   const { default: Page } = await import('../features/meetings/kalender/CalendarPage');
   return { default: withAdminToolGate(Page) };
 });
@@ -1085,7 +1085,13 @@ const standardRoutes: RouteConfig[] = [
   {
     path: '/meetings/kalender/mein',
     title: 'Mein Kalender',
-    component: MyCalendarPage,
+    component: CalendarPage,
+    layoutMode: 'rail',
+  },
+  {
+    path: '/meetings/kalender/:projekt',
+    title: 'Kalender',
+    component: CalendarPage,
     layoutMode: 'rail',
   },
   {

@@ -3,30 +3,11 @@ import { Badge, CalendarThumb, EntryContent, entryRowLink } from '@gruenerator/u
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 
+import { addDays, dayLabel } from './dates';
 import { berlinDay } from './loadCalendar';
 import { SOURCES } from './sources';
 
-const DAY_MS = 86_400_000;
 const AHEAD_DAYS = 30;
-const dayParts = new Intl.DateTimeFormat('de-DE', {
-  weekday: 'short',
-  day: 'numeric',
-  month: 'short',
-  timeZone: 'UTC',
-});
-
-const addDays = (day: string, days: number) =>
-  new Date(Date.parse(day) + days * DAY_MS).toISOString().slice(0, 10);
-
-/** „Heute“, „Morgen“ or „Mo, 28. Dez“ */
-function dayLabel(day: string, today: string): string {
-  if (day === today) return 'Heute';
-  if (day === addDays(today, 1)) return 'Morgen';
-  const parts = Object.fromEntries(
-    dayParts.formatToParts(new Date(day)).map(({ type, value }) => [type, value.replace('.', '')])
-  );
-  return `${parts.weekday}, ${parts.day}. ${parts.month}`;
-}
 
 const startDay = ({ allDay, start }: CalendarEntry) =>
   allDay ? start : berlinDay(new Date(start));
@@ -61,7 +42,7 @@ export interface CalendarRowProps {
   name: string;
   href: string;
   badge: 'Projekt' | null;
-  queryKey: string;
+  queryKey: string[];
   load: (from: string, to: string) => Promise<CalendarView>;
 }
 
@@ -70,7 +51,7 @@ export function CalendarRow({ name, href, badge, queryKey, load }: CalendarRowPr
   const today = berlinDay(new Date());
   const to = addDays(today, AHEAD_DAYS + 1);
   const { data, isError } = useQuery({
-    queryKey: [queryKey, today, to],
+    queryKey: [...queryKey, today, to],
     queryFn: () => load(today, to),
     staleTime: 60_000,
     // The row says itself what went wrong.

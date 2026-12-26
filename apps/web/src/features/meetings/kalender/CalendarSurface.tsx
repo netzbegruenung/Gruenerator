@@ -6,16 +6,18 @@ import {
 } from '@fullcalendar/react';
 import deLocale from '@fullcalendar/react/locales/de';
 import { type CalendarEntry, type CalendarView } from '@gruenerator/contracts';
+import { ApiError } from '@gruenerator/shared/api';
 import { Button, cn, useAnnouncement, WidgetNote } from '@gruenerator/ui';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { type ReactNode, useCallback, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
+import { type ReactNode, useCallback, useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { quietButton } from '../components/buttons';
+import { messageOf } from '../useMeetings';
 
 import { EventCalendar } from './event-calendar';
 import { ExternalEntryDialog } from './ExternalEntryDialog';
-import { type Feed, feedQuery, type PageCalendar, useFeedSources } from './feedSources';
+import { type Feed, type PageCalendar, useFeedSources } from './feedSources';
 import { listedSources, SOURCES } from './sources';
 
 // Outside the component: a new object per render would make FullCalendar set the option again.
@@ -33,6 +35,7 @@ const VIEW_OPTIONS = { dayGridMonth: { dayMaxEvents: 3 }, list: VIEW_OPTIONS_LIS
 function eventContent({ event, timeText, timeClass, titleClass, view }: EventDisplayInfo) {
   const isList = view.type.startsWith('list');
   const { name, Icon } = SOURCES[(event.extendedProps.entry as CalendarEntry).source];
+  const project = event.extendedProps.project as string | null;
   return (
     <>
       {timeText && (
@@ -45,11 +48,21 @@ function eventContent({ event, timeText, timeClass, titleClass, view }: EventDis
           'min-w-0 overflow-hidden text-ellipsis whitespace-nowrap',
           isList && 'max-md:line-clamp-2 max-md:w-full max-md:whitespace-normal'
         )}
-        title={event.title}
+        title={project ? `${event.title} · ${project}` : event.title}
       >
         <Icon aria-hidden className="me-1 inline size-[1.1em] align-[-0.15em]" />
-        <span className="sr-only">{name}: </span>
+        <span className="sr-only">
+          {name}
+          {project && `, Projekt ${project}`}:{' '}
+        </span>
         {event.title}
+        {/* The colour of a project is shared by others; the list has room for its name. */}
+        {project && isList && (
+          <span aria-hidden className="text-muted-foreground">
+            {' '}
+            · {project}
+          </span>
+        )}
       </div>
     </>
   );
@@ -60,6 +73,10 @@ export interface CalendarSurfaceProps {
   main: Feed;
   /** Every calendar of the page, in the order of the sidebar. */
   calendars: PageCalendar[];
+  /** Calendars the page does not know yet, or could not find out about. */
+  unknown?: { isPending: boolean; problem: string | null; retry: () => void };
+  /** The calendar the page is about does not exist, or not for this person. */
+  onMissing?: (message: string) => void;
   initialView: string;
   initialDate: string | null;
   onShow: (view: string, date: Date) => void;
@@ -80,6 +97,8 @@ export interface CalendarSurfaceProps {
 export function CalendarSurface({
   main,
   calendars,
+  unknown,
+  onMissing,
   initialView,
   initialDate,
   onShow,
@@ -97,15 +116,18 @@ export function CalendarSurface({
   const onView = useCallback((view: CalendarView) => {
     if (view.connected) setConnected(view.connected);
   }, []);
-  const { range, eventSources } = useFeedSources(main, calendars, onView);
-  // Only watches: the notices belong to the range on screen, whichever answer came last.
-  const shown = useQuery({
-    ...feedQuery(main, range ?? { from: '', to: '' }),
-    enabled: false,
-  });
+  const { eventSources, feeds, answers } = useFeedSources(main, calendars, onView);
+  const mainError = answers[0]?.error;
+  const missing = mainError instanceof ApiError && mainError.status === 404 ? mainError : null;
+  useEffect(() => {
+    if (missing) onMissing?.(messageOf(missing));
+  }, [missing, onMissing]);
 
   const retry = () => {
-    void queryClient.invalidateQueries({ queryKey: main.key, refetchType: 'none' });
+    for (const { key } of feeds) {
+      void queryClient.invalidateQueries({ queryKey: key, refetchType: 'none' });
+    }
+    unknown?.retry();
     controller.view?.calendar.refetchEvents();
   };
 
@@ -123,29 +145,45 @@ export function CalendarSurface({
     [onShow]
   );
 
-  const view = shown.isError ? null : shown.data;
-  const problems = shown.isError
-    ? ['Der Kalender konnte nicht geladen werden.']
-    : (view?.unavailable ?? []).map((source) => SOURCES[source].unavailable);
+  // The feed of the page is always the first.
+  const view = answers[0]?.isError ? null : (answers[0]?.data ?? null);
+  const problems = feeds.flatMap(({ project }, index) => {
+    const answer = answers[index];
+    if (answer?.isError) {
+      return [
+        project
+          ? `Der Kalender des Projekts „${project}“ konnte nicht geladen werden.`
+          : 'Der Kalender konnte nicht geladen werden.',
+      ];
+    }
+    return (answer?.data?.unavailable ?? []).map((source) =>
+      project ? `Projekt „${project}“: ${SOURCES[source].unavailable}` : SOURCES[source].unavailable
+    );
+  });
+  if (unknown?.problem) problems.push(unknown.problem);
+  const isPending =
+    !!unknown?.isPending || answers.some((answer) => !answer.data && !answer.isError);
   // „All“ only about exactly what the sidebar lists, and only once it is known what that is.
-  const listed = listedSources(view ?? null, connected);
+  const listed = listedSources(view, connected);
   const listedKinds = [...listed.own, ...listed.external];
-  const isNoneTicked = calendars.every(
-    ({ kind, isShown }) => !isShown || !listedKinds.includes(kind)
-  );
-  const isAllHidden = connected !== null && isNoneTicked;
+  const isNoneTicked =
+    !unknown?.isPending &&
+    !unknown?.problem &&
+    calendars.every(
+      ({ kind, isShown }) => !isShown || (kind !== null && !listedKinds.includes(kind))
+    );
+  const isConnectable = calendars.some(({ kind }) => kind === 'google-calendar');
+  const isAllHidden = isNoneTicked && (!isConnectable || connected !== null);
   const hiddenNote = isAllHidden ? 'Alle Kalender sind ausgeblendet.' : '';
   useAnnouncement(hiddenNote);
   // Never „no appointments“ while something is left out: hidden, or not readable.
   const emptyText = isNoneTicked
     ? ''
-    : view
-      ? view.unavailable.length === 0
+    : isPending
+      ? 'Wird geladen …'
+      : problems.length === 0
         ? 'Keine Termine in diesem Zeitraum'
-        : ''
-      : shown.isError
-        ? ''
-        : 'Wird geladen …';
+        : '';
 
   // The dialog has no trigger of its own that Radix could return the focus to.
   const restoreFocus = (event: Event) => {
@@ -173,7 +211,7 @@ export function CalendarSurface({
         </div>
       )}
       <div className="flex min-h-0 flex-1 flex-col gap-2 md:flex-row md:gap-4">
-        {sidebar({ view: view ?? null, connected, gotoDate: (day) => controller.gotoDate(day) })}
+        {sidebar({ view, connected, gotoDate: (day) => controller.gotoDate(day) })}
 
         <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto">
           {/* The calendar takes what is left; on a very low screen the page scrolls instead. */}

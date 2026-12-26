@@ -4,7 +4,7 @@ import {
   type EventSourceInput,
 } from '@fullcalendar/react';
 import { type CalendarEntry, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQueries, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useState } from 'react';
 
 /** One request, which answers one or more calendars of a page. */
@@ -12,6 +12,8 @@ export interface Feed {
   /** The query key; the range is appended. Has to name the same request as `load`. */
   key: string[];
   load: (from: string, to: string) => Promise<CalendarView>;
+  /** Named in notices and on entries; null for what the page is about. */
+  project: string | null;
 }
 
 /** One calendar of the sidebar: a FullCalendar event source. */
@@ -19,8 +21,8 @@ export interface PageCalendar {
   /** The id of its checkbox and of its event source. */
   id: string;
   feed: Feed;
-  /** The entries of one kind of the feed. */
-  kind: CalendarSource;
+  /** The entries of one kind of the feed; null: all of them. */
+  kind: CalendarSource | null;
   /** A `--calendar-*` token of index.css. */
   color: string;
   isShown: boolean;
@@ -30,6 +32,9 @@ export interface FeedRange {
   from: string;
   to: string;
 }
+
+const NOT_ASKED: FeedRange = { from: '', to: '' };
+const feedId = (feed: Feed) => feed.key.join();
 
 export const feedQuery = ({ key, load }: Feed, { from, to }: FeedRange) => ({
   queryKey: [...key, from, to],
@@ -41,7 +46,10 @@ export const feedQuery = ({ key, load }: Feed, { from, to }: FeedRange) => ({
   meta: { silent: true },
 });
 
-function toEvent(entry: CalendarEntry): EventInput {
+const entriesOf = ({ kind }: PageCalendar, { entries }: CalendarView) =>
+  kind ? entries.filter((entry) => entry.source === kind) : entries;
+
+function toEvent(entry: CalendarEntry, project: string | null): EventInput {
   const { id, title, start, end, allDay, path } = entry;
   return {
     id,
@@ -50,7 +58,7 @@ function toEvent(entry: CalendarEntry): EventInput {
     end,
     allDay,
     ...(path ? { url: path } : {}),
-    extendedProps: { entry },
+    extendedProps: { entry, project },
   };
 }
 
@@ -58,6 +66,10 @@ function toEvent(entry: CalendarEntry): EventInput {
  * One event source per ticked calendar. FullCalendar tells sources apart by the object, so
  * each keeps its own for as long as the calendar stays the same: ticking another one does
  * not load it again.
+ *
+ * An entry of several calendars shows once, in the first of them in the order of the sidebar.
+ * A calendar of everything in a feed (a project) therefore leaves out what those above it
+ * show; it gets a new source when they change.
  */
 export function useFeedSources(
   main: Feed,
@@ -65,16 +77,22 @@ export function useFeedSources(
   onView: (view: CalendarView) => void
 ) {
   const queryClient = useQueryClient();
-  const [range, setRange] = useState<FeedRange | null>(null);
+  const [ranges, setRanges] = useState<Record<string, FeedRange>>({});
   const [cache] = useState(() => new Map<string, EventSourceInput>());
 
   const fetchFeed = useCallback(
     async (feed: Feed, { startStr, endStr }: EventSourceFuncInfo) => {
-      const next = { from: startStr.slice(0, 10), to: endStr.slice(0, 10) };
+      const from = startStr.slice(0, 10);
+      const to = endStr.slice(0, 10);
       // FullCalendar also asks while it renders.
       await Promise.resolve();
-      setRange(next);
-      return queryClient.fetchQuery(feedQuery(feed, next));
+      setRanges((current) => {
+        const last = current[feedId(feed)];
+        return last?.from === from && last.to === to
+          ? current
+          : { ...current, [feedId(feed)]: { from, to } };
+      });
+      return queryClient.fetchQuery(feedQuery(feed, { from, to }));
     },
     [queryClient]
   );
@@ -86,24 +104,41 @@ export function useFeedSources(
   };
 
   const shown = calendars.filter((calendar) => calendar.isShown);
-  const eventSources = shown.map(({ id, feed, kind, color }) =>
-    cached(`${feed.key.join()}|${id}|${color}`, () => ({
+  const eventSources = shown.map((calendar, index) => {
+    const { id, feed, kind, color } = calendar;
+    const above = kind ? [] : shown.slice(0, index);
+    const key = [feedId(feed), id, color, feed.project, ...above.map((other) => other.id)];
+    return cached(key.join('|'), () => ({
       id,
       color,
       contrastColor: 'var(--white)',
       editable: false,
       events: async (info: EventSourceFuncInfo) => {
-        const view = await fetchFeed(feed, info);
-        onView(view);
-        return view.entries.filter((entry) => entry.source === kind).map(toEvent);
+        const [view, ...taken] = await Promise.all([
+          fetchFeed(feed, info).then((answer) => {
+            if (feedId(feed) === feedId(main)) onView(answer);
+            return answer;
+          }),
+          ...above.map((other) =>
+            fetchFeed(other.feed, info).then(
+              (answer) => entriesOf(other, answer),
+              // What cannot be read is not shown above either.
+              () => []
+            )
+          ),
+        ]);
+        const ids = new Set(taken.flat().map((entry) => entry.id));
+        return entriesOf(calendar, view)
+          .filter((entry) => !ids.has(entry.id))
+          .map((entry) => toEvent(entry, feed.project));
       },
-    }))
-  );
-  // The page is asked even with every calendar unticked: only its answer says what is
-  // connected, and whether it could be read.
-  if (!shown.some((calendar) => calendar.feed.key.join() === main.key.join())) {
+    }));
+  });
+  // The page is asked even with every calendar of its own unticked: only its answer says
+  // what is connected, and whether it could be read.
+  if (!shown.some(({ feed }) => feedId(feed) === feedId(main))) {
     eventSources.push(
-      cached(main.key.join(), () => ({
+      cached(feedId(main), () => ({
         id: 'unticked',
         events: async (info: EventSourceFuncInfo) => {
           onView(await fetchFeed(main, info));
@@ -113,5 +148,18 @@ export function useFeedSources(
     );
   }
 
-  return { range, eventSources };
+  const feeds = [
+    ...new Map(
+      [main, ...shown.map(({ feed }) => feed)].map((feed) => [feedId(feed), feed])
+    ).values(),
+  ];
+  // Only watches: the notices belong to the range on screen, whichever answer came last.
+  const answers = useQueries({
+    queries: feeds.map((feed) => ({
+      ...feedQuery(feed, ranges[feedId(feed)] ?? NOT_ASKED),
+      enabled: false,
+    })),
+  });
+
+  return { eventSources, feeds, answers };
 }

@@ -10,6 +10,7 @@ import { axe, renderWithProviders, screen } from '../../../test-utils';
 
 import CalendarPage from './CalendarPage';
 import { useCalendarStore } from './calendarStore';
+import { projectsAre } from './testProjects';
 
 vi.mock('../../../components/common/LoginRequired/withAuthRequired', () => ({
   default: (Component: unknown) => Component,
@@ -81,9 +82,10 @@ beforeAll(() => {
 });
 
 beforeEach(() => {
-  useCalendarStore.setState({ hidden: [] });
+  useCalendarStore.setState({ hidden: [], projects: [] });
   localStorage.clear();
   window.innerWidth = 1024;
+  server.use(projectsAre());
 });
 
 describe('CalendarPage', () => {
@@ -404,24 +406,6 @@ describe('CalendarPage', () => {
       await within(selection).findByRole('link', { name: /Verbinde deinen Kalender/ })
     ).toBeVisible();
     expect(screen.queryByRole('grid', { name: /Januar 2027/ })).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Neu' })).toBeVisible();
-  });
-
-  it('offers the same new entries as the list, with their dialogs', async () => {
-    respond(view());
-    const { user } = await mount();
-
-    await user.click(screen.getByRole('button', { name: 'Neu' }));
-    expect(screen.getAllByRole('menuitem').map((item) => item.textContent)).toEqual([
-      'Aufnehmen',
-      'Hochladen',
-      'Terminumfrage',
-      'Reisekosten',
-    ]);
-    await user.click(screen.getByRole('menuitem', { name: 'Hochladen' }));
-
-    expect(await screen.findByRole('dialog')).toBeVisible();
-    expect(location()).toContain('/meetings/kalender/mein?ansicht=liste');
   });
 
   it('shows week numbers and opens a day from its heading', async () => {
