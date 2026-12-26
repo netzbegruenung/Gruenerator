@@ -271,7 +271,8 @@ export const videoAiCaptionFixSchema = z.object({
   unitId: videoAiUnitIdSchema,
   /** Source start of the word, seconds — as in the timeline's `words`. */
   start: z.number().min(0),
-  text: z.string().trim().min(1).max(40),
+  /** Empty = the word is not shown (two wrong words that are really one). */
+  text: z.string().trim().max(40),
 });
 export type VideoAiCaptionFix = z.infer<typeof videoAiCaptionFixSchema>;
 
@@ -341,6 +342,10 @@ const briefTarget = z
     message: 'Die Mindestlänge ist größer als die Höchstlänge.',
   });
 
+export const videoAiKeytermsSchema = z.array(z.string().trim().min(2).max(40)).max(20);
+
+export const videoAiProjectTitleSchema = z.string().trim().min(1).max(120);
+
 /**
  * The stored briefing. The page asks for nothing but the files (like the reel
  * Grünerator), so everything but title, format and style may be empty: the
@@ -350,7 +355,7 @@ const briefTarget = z
 export const videoAiBriefSchema = z.object({
   /** Absent = `statement` (projects stored before the highlights mode). */
   mode: videoAiModeSchema.nullish(),
-  title: z.string().trim().min(1).max(120),
+  title: videoAiProjectTitleSchema,
   /** What the video is about, in the person's words; null = read it from the transcript. */
   topic: z.string().trim().max(500).nullish(),
   format: videoAiFormatSchema,
@@ -365,7 +370,7 @@ export const videoAiBriefSchema = z.object({
     })
     .nullish(),
   /** Names and terms the transcription should spell right. */
-  keyterms: z.array(z.string().trim().min(2).max(40)).max(20).nullish(),
+  keyterms: videoAiKeytermsSchema.nullish(),
   hints: z.string().trim().max(1000).nullish(),
 });
 export type VideoAiBrief = z.infer<typeof videoAiBriefSchema>;
@@ -390,8 +395,9 @@ export const VIDEO_AI_ACTIVE_STATUSES = [
 ] as const satisfies readonly VideoAiStatus[];
 
 /**
- * Only the files: the API fills the brief (`completeBrief`). Name, target
- * length and keyterms come back as body fields once a page asks for them.
+ * The files and, if the person wants, names to spell right; the API fills the
+ * rest of the brief (`completeBrief`). Name and target length come back as body
+ * fields once a page asks for them.
  */
 export const createVideoAiProjectBodySchema = z.object({
   /** Absent = `statement`; `highlights` takes exactly one long recording. */
@@ -400,8 +406,13 @@ export const createVideoAiProjectBodySchema = z.object({
     .array(videoAiInputSchema)
     .min(1)
     .max(VIDEO_AI_LIMITS.maxClips + VIDEO_AI_LIMITS.maxAssets),
+  /** "Namen und Orte": what the transcription should spell right. */
+  keyterms: videoAiKeytermsSchema.nullish(),
 });
 export type CreateVideoAiProjectBody = z.infer<typeof createVideoAiProjectBodySchema>;
+
+export const renameVideoAiProjectBodySchema = z.object({ title: videoAiProjectTitleSchema });
+export type RenameVideoAiProjectBody = z.infer<typeof renameVideoAiProjectBodySchema>;
 
 export const createVideoAiProjectResponseSchema = z.object({
   id: z.string().guid(),
@@ -418,6 +429,9 @@ export const videoAiOmittedUnitSchema = z.object({
   unitId: videoAiUnitIdSchema,
   text: z.string(),
   reason: z.string(),
+  /** File the sentence is from and its source second; absent from older servers. */
+  clipTitle: z.string().nullish(),
+  start: z.number().nullish(),
 });
 
 export const videoAiVersionSummarySchema = z.object({
@@ -616,7 +630,19 @@ export const videoAiOpSchema = z.discriminatedUnion('kind', [
     kind: z.literal('set_caption_text'),
     unitId: videoAiUnitIdSchema,
     start: z.number().min(0),
-    text: z.string().trim().min(1).max(40),
+    text: z.string().trim().max(40),
+  }),
+  /**
+   * Caption text by its wording instead of by time: `from` is a run of words as
+   * the caption shows them now (up to the whole sentence), `to` what should be
+   * there. The API finds the words and stores them as `captionFixes`; the cut
+   * and the timing stay.
+   */
+  z.object({
+    kind: z.literal('correct_caption'),
+    unitId: videoAiUnitIdSchema,
+    from: z.string().trim().min(1).max(1000),
+    to: z.string().trim().min(1).max(1000),
   }),
   z.object({
     kind: z.literal('set_hook_title'),
@@ -713,6 +739,8 @@ export const videoAiTimelineSchema = z.object({
       outStart: z.number(),
       outEnd: z.number(),
       segmentIndex: z.number().int(),
+      /** The sentence the word belongs to, for `correct_caption`; absent from older servers. */
+      unitId: videoAiUnitIdSchema.optional(),
     })
   ),
   clips: z.array(
