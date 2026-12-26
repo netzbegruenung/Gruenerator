@@ -1,6 +1,6 @@
 /**
- * The calendar of one person: recordings, decided Terminumfragen, due board cards
- * and the connected external calendars. A source that fails is named in
+ * The calendar of one person: appointments, recordings, decided Terminumfragen,
+ * due board cards and the connected external calendars. A source that fails is named in
  * `unavailable`; the others are still shown.
  */
 import {
@@ -24,6 +24,8 @@ import { readConnectedCalendars } from '../connections/connectedCalendars.js';
 import { ASSUMED_DURATION_SECONDS, listMeetingsBetween } from '../meetings/meetingRepository.js';
 import { listDecidedPolls } from '../schedulePolls/pollRepository.js';
 import { pollPath } from '../schedulePolls/pollService.js';
+
+import { listEventEntries } from './events/eventRepository.js';
 
 const log = createLogger('calendar');
 
@@ -198,7 +200,7 @@ export async function loadCalendarView({
 }): Promise<CalendarView> {
   const { attempt, failed } = sourceAttempts({ userId });
 
-  const [recordings, polls, cards, calendars] = await Promise.all([
+  const [recordings, polls, cards, calendars, events] = await Promise.all([
     attempt('recording', ['recording'], SOURCE_TIMEOUT_MS, async () => {
       const meetings = await listMeetingsBetween(
         userId,
@@ -216,6 +218,7 @@ export async function loadCalendarView({
           loadExternal(userId, from, to)
         )
       : null,
+    attempt('event', ['event'], SOURCE_TIMEOUT_MS, () => listEventEntries(userId, from, to, null)),
   ]);
 
   const unavailable = new Set([
@@ -229,6 +232,7 @@ export async function loadCalendarView({
       ...(polls ?? []),
       ...(cards?.entries ?? []),
       ...(calendars?.entries ?? []),
+      ...(events ?? []),
     ].sort(byStart),
     unavailable: calendarSourceSchema.options.filter((source) => unavailable.has(source)),
     connected: calendars?.connected ?? null,

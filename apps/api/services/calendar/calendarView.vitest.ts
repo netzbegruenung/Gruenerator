@@ -5,6 +5,7 @@ import { shiftDay } from '../briefing/time.js';
 
 const listMeetingsBetween = vi.hoisted(() => vi.fn());
 const listDecidedPolls = vi.hoisted(() => vi.fn());
+const listEventEntries = vi.hoisted(() => vi.fn());
 const listMyOpenCards = vi.hoisted(() => vi.fn());
 const readConnectedCalendars = vi.hoisted(() => vi.fn());
 const env = vi.hoisted(() => ({ NANGO_SECRET_KEY: 'secret' as string | undefined }));
@@ -15,6 +16,7 @@ vi.mock('../meetings/meetingRepository.js', () => ({
   ASSUMED_DURATION_SECONDS: 3600,
 }));
 vi.mock('../schedulePolls/pollRepository.js', () => ({ listDecidedPolls }));
+vi.mock('./events/eventRepository.js', () => ({ listEventEntries }));
 vi.mock('../boards/myOpenCards.js', () => ({ listMyOpenCards }));
 vi.mock('../connections/connectedCalendars.js', () => ({ readConnectedCalendars }));
 vi.mock('../../config/env.js', () => ({ env }));
@@ -49,6 +51,7 @@ beforeEach(() => {
   env.NANGO_SECRET_KEY = 'secret';
   listMeetingsBetween.mockResolvedValue([]);
   listDecidedPolls.mockResolvedValue([]);
+  listEventEntries.mockResolvedValue([]);
   listMyOpenCards.mockResolvedValue([]);
   readConnectedCalendars.mockResolvedValue([]);
 });

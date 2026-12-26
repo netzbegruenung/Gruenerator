@@ -1,0 +1,330 @@
+/**
+ * Behaviour of own appointments and calendars in Postgres. Runs only with
+ * `MIGRATIONS_TEST_DATABASE_URL` (CI job „Tests"), in a database of its own.
+ */
+import { randomUUID } from 'node:crypto';
+
+import {
+  CALENDAR_MAX_OWN,
+  type CalendarEventCreate,
+  calendarEventCreateSchema,
+  calendarEventUpdateSchema,
+  type CalendarEventWhenInput,
+} from '@gruenerator/contracts';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+
+import { eventTestDatabase, join } from './eventTestDatabase.js';
+
+const db = eventTestDatabase('calendar_events');
+
+const { createEvent, getEvent, listEventEntries, removeEvent, updateEvent } =
+  await import('./eventRepository.js');
+const { createCalendar, deleteCalendar, listCalendars, updateCalendar } =
+  await import('./calendarRepository.js');
+const { loadCalendarView } = await import('../calendarView.js');
+const { loadProjectCalendarView } = await import('../projectCalendarView.js');
+const { TRASH_KINDS } = await import('../../trash/trashRegistry.js');
+
+const [OWNER, MEMBER] = [randomUUID(), randomUUID()];
+const PROJECT = randomUUID();
+
+const timed = (startsAt: string, endsAt: string): CalendarEventWhenInput => ({
+  allDay: false,
+  startsAt,
+  endsAt,
+});
+const days = (firstDay: string, lastDay = firstDay): CalendarEventWhenInput => ({
+  allDay: true,
+  firstDay,
+  lastDay,
+});
+const input = (
+  title: string,
+  when = timed('2027-01-12T18:00', '2027-01-12T19:00'),
+  place: CalendarEventCreate['place'] = { kind: 'own', calendarId: null }
+): CalendarEventCreate => ({ title, location: null, description: null, place, when });
+
+const entries = (from: string, to: string, user = OWNER) => listEventEntries(user, from, to, null);
+
+beforeAll(async () => {
+  await db.setUp([OWNER, MEMBER]);
+  if (!db.url) return;
+  await db.query(
+    `INSERT INTO groups (id, name, created_by, join_token, slug_suffix)
+     VALUES ($1, 'Fraktion', $2, $3, 'Ab3xK9')`,
+    [PROJECT, OWNER, PROJECT]
+  );
+  await join(db, OWNER, PROJECT);
+  await join(db, MEMBER, PROJECT);
+}, 120_000);
+
+afterAll(() => db.tearDown());
+
+beforeEach(async () => {
+  if (!db.url) return;
+  await db.query('DELETE FROM calendar_events');
+  await db.query('DELETE FROM calendars');
+});
+
+describe.skipIf(!db.url)('appointments', () => {
+  it('reads Berlin wall time, also in the nights the clocks change', async () => {
+    const instants = async (startsAt: string, endsAt: string) => {
+      const event = await createEvent(OWNER, input('x', timed(startsAt, endsAt)));
+      return event.allDay ? null : [event.startsAt, event.endsAt];
+    };
+
+    expect(await instants('2027-01-12T18:00', '2027-01-12T19:00')).toEqual([
+      '2027-01-12T17:00:00.000Z',
+      '2027-01-12T18:00:00.000Z',
+    ]);
+    // 02:30 does not exist on 28 March: it is read as 03:30.
+    expect(await instants('2027-03-28T02:30', '2027-03-28T04:00')).toEqual([
+      '2027-03-28T01:30:00.000Z',
+      '2027-03-28T02:00:00.000Z',
+    ]);
+    // 02:30 exists twice on 31 October: the first one counts.
+    expect(await instants('2027-10-31T02:30', '2027-10-31T03:30')).toEqual([
+      '2027-10-31T00:30:00.000Z',
+      '2027-10-31T02:30:00.000Z',
+    ]);
+  });
+
+  it('refuses an end before the beginning and more than 366 days', async () => {
+    for (const when of [
+      timed('2027-01-12T18:00', '2027-01-12T17:59'),
+      days('2027-01-12', '2027-01-11'),
+      days('2027-01-01', '2028-01-02'),
+      timed('2027-01-01T00:00', '2028-01-02T01:00'),
+    ]) {
+      await expect(createEvent(OWNER, input('x', when))).rejects.toMatchObject({ status: 400 });
+    }
+    await expect(createEvent(OWNER, input('x', days('2027-01-01', '2028-01-01')))).resolves.toEqual(
+      expect.anything()
+    );
+  });
+
+  it('gives all-day entries an exclusive end and finds what reaches into the range', async () => {
+    await createEvent(OWNER, input('Klausur', days('2027-01-10', '2027-01-11')));
+    await createEvent(OWNER, input('davor', days('2027-01-10')));
+    await createEvent(OWNER, input('letzter Tag', days('2027-01-17', '2027-01-19')));
+    await createEvent(OWNER, input('danach', days('2027-01-18')));
+    await createEvent(OWNER, input('ragt hinein', timed('2027-01-10T23:00', '2027-01-11T01:00')));
+    await createEvent(
+      OWNER,
+      input('endet zum Start', timed('2027-01-10T23:00', '2027-01-11T00:00'))
+    );
+    await createEvent(OWNER, input('ab Start', timed('2027-01-11T00:00', '2027-01-11T00:00')));
+
+    const found = await entries('2027-01-11', '2027-01-18');
+    expect(found.map((e) => e.title).sort()).toEqual([
+      'Klausur',
+      'ab Start',
+      'letzter Tag',
+      'ragt hinein',
+    ]);
+    expect(found.find((e) => e.title === 'Klausur')).toMatchObject({
+      source: 'event',
+      allDay: true,
+      start: '2027-01-10',
+      end: '2027-01-12',
+      calendarId: null,
+      editable: true,
+    });
+  });
+
+  it('links each entry to its dialog', async () => {
+    const own = await createEvent(OWNER, input('eigen'));
+    const shared = await createEvent(
+      OWNER,
+      input('geteilt', undefined, { kind: 'project', groupId: PROJECT })
+    );
+
+    const found = await entries('2027-01-11', '2027-01-18', MEMBER);
+    expect(found).toEqual([
+      expect.objectContaining({
+        id: `event:${shared.id}`,
+        path: `/meetings/kalender/fraktion-Ab3xK9?termin=${shared.id}`,
+        editable: false,
+      }),
+    ]);
+    expect((await entries('2027-01-11', '2027-01-18')).map((e) => e.path)).toContain(
+      `/meetings/kalender/mein?termin=${own.id}`
+    );
+  });
+
+  it('leaves fields alone that an update does not send', async () => {
+    const event = await createEvent(OWNER, {
+      ...input('Sitzung'),
+      location: 'Büro',
+      description: 'Unterlagen mitbringen',
+    });
+
+    await updateEvent(OWNER, event.id, { title: 'Klausur' });
+    const moved = await updateEvent(OWNER, event.id, {
+      when: timed('2027-01-13T10:00', '2027-01-13T11:00'),
+    });
+    expect(moved).toMatchObject({
+      title: 'Klausur',
+      location: 'Büro',
+      description: 'Unterlagen mitbringen',
+      startsAt: '2027-01-13T09:00:00.000Z',
+    });
+    expect(await updateEvent(OWNER, event.id, { location: null })).toMatchObject({
+      location: null,
+      title: 'Klausur',
+      startsAt: '2027-01-13T09:00:00.000Z',
+    });
+
+    const whole = await updateEvent(OWNER, event.id, { when: days('2027-01-14') });
+    expect(whole).toMatchObject({ allDay: true, firstDay: '2027-01-14', lastDay: '2027-01-14' });
+    expect(whole).not.toHaveProperty('startsAt');
+  });
+
+  it('limits and trims what a request may hold', () => {
+    const parsed = calendarEventCreateSchema.parse({
+      title: '  Sitzung  ',
+      location: '   ',
+      place: { kind: 'own', calendarId: null },
+      when: days('2027-01-12'),
+    });
+    expect(parsed).toMatchObject({ title: 'Sitzung', location: null, description: null });
+    for (const bad of [
+      { title: ' ' },
+      { title: 'x'.repeat(201) },
+      { location: 'x'.repeat(301) },
+      { description: 'x'.repeat(5001) },
+      { when: days('2027-02-30') },
+      { when: timed('2027-01-12T18:00Z', '2027-01-12T19:00') },
+      { when: timed('2027-01-12T24:00', '2027-01-12T24:00') },
+    ]) {
+      expect(calendarEventUpdateSchema.safeParse(bad).success).toBe(false);
+    }
+    expect(calendarEventUpdateSchema.parse({ title: 'x' })).toEqual({ title: 'x' });
+  });
+});
+
+describe.skipIf(!db.url)('own calendars', () => {
+  it('lists, renames and keeps them to their owner', async () => {
+    const calendar = await createCalendar(OWNER, { name: 'Partei', color: 'green' });
+    expect(await listCalendars(MEMBER)).toEqual([]);
+    await expect(updateCalendar(MEMBER, calendar.id, { name: 'x' })).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(deleteCalendar(MEMBER, calendar.id)).rejects.toMatchObject({ status: 404 });
+    expect(await updateCalendar(OWNER, calendar.id, { color: 'pink' })).toEqual({
+      id: calendar.id,
+      name: 'Partei',
+      color: 'pink',
+    });
+    expect(await listCalendars(OWNER)).toEqual([
+      { id: calendar.id, name: 'Partei', color: 'pink' },
+    ]);
+  });
+
+  it('allows twenty per person, also when asked at once', async () => {
+    const results = await Promise.allSettled(
+      Array.from({ length: CALENDAR_MAX_OWN + 3 }, (_, i) =>
+        createCalendar(OWNER, { name: `K${i}`, color: 'blue' })
+      )
+    );
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(CALENDAR_MAX_OWN);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { status: 409 },
+    });
+  });
+
+  it('moves its appointments to „Termine" when it is deleted', async () => {
+    const calendar = await createCalendar(OWNER, { name: 'Partei', color: 'green' });
+    const event = await createEvent(
+      OWNER,
+      input('Sitzung', undefined, { kind: 'own', calendarId: calendar.id })
+    );
+    await deleteCalendar(OWNER, calendar.id);
+    expect((await getEvent(OWNER, event.id)).place).toEqual({ kind: 'own', calendarId: null });
+  });
+});
+
+describe.skipIf(!db.url)('appointments in the Papierkorb', () => {
+  const handler = TRASH_KINDS.calendar_event;
+  const rows = () => db.query('SELECT id FROM calendar_events');
+
+  it('hides, restores and purges a removed appointment', async () => {
+    const event = await createEvent(
+      OWNER,
+      input('Sitzung', undefined, { kind: 'project', groupId: PROJECT })
+    );
+    await removeEvent(OWNER, event.id);
+
+    await expect(getEvent(OWNER, event.id)).rejects.toMatchObject({ status: 404 });
+    expect(await entries('2027-01-11', '2027-01-18')).toEqual([]);
+    expect(await handler.listTrashed(OWNER, { limit: 10, before: null })).toEqual([
+      expect.objectContaining({ kind: 'calendar_event', id: event.id, title: 'Sitzung' }),
+    ]);
+    expect(await handler.listTrashed(MEMBER, { limit: 10, before: null })).toEqual([]);
+    expect(await handler.getTrashed(MEMBER, event.id)).toBe('forbidden');
+    expect(await handler.restore(MEMBER, event.id)).toBe('forbidden');
+    // Whoever cannot read it learns nothing about it.
+    const stranger = randomUUID();
+    expect(await handler.getTrashed(stranger, event.id)).toBe('not_found');
+    expect(await handler.restore(stranger, event.id)).toBe('not_found');
+
+    expect(await handler.restore(OWNER, event.id)).toBe('ok');
+    expect(await getEvent(MEMBER, event.id)).toMatchObject({ title: 'Sitzung' });
+
+    expect(await handler.trash(OWNER, event.id)).toBe('ok');
+    const later = new Date(Date.now() + 60_000);
+    expect(await handler.listExpired(later, 10)).toEqual([{ id: event.id, userId: OWNER }]);
+    expect(await handler.purge(event.id, later)).toBe(true);
+    expect(await rows()).toEqual([]);
+  });
+
+  it('lets a project admin undo their removal', async () => {
+    const event = await createEvent(
+      MEMBER,
+      input('Sitzung', undefined, { kind: 'project', groupId: PROJECT })
+    );
+    await removeEvent(OWNER, event.id); // OWNER created the project
+    expect(await handler.restore(OWNER, event.id)).toBe('ok');
+  });
+
+  it('goes with the account', async () => {
+    const leaver = randomUUID();
+    await db.query(`INSERT INTO profiles (id, display_name, email) VALUES ($1, 'P', $2)`, [
+      leaver,
+      `${leaver}@example.org`,
+    ]);
+    await createCalendar(leaver, { name: 'K', color: 'red' });
+    await createEvent(leaver, input('x'));
+    await db.query('DELETE FROM profiles WHERE id = $1', [leaver]);
+    expect(await rows()).toEqual([]);
+    expect(await db.query('SELECT id FROM calendars')).toEqual([]);
+  });
+});
+
+describe.skipIf(!db.url)('appointments in the calendar views', () => {
+  const range = { from: '2027-01-11', to: '2027-01-18' };
+
+  it('shows own and project appointments, per project only the latter', async () => {
+    await createEvent(OWNER, input('eigen'));
+    await createEvent(OWNER, input('geteilt', undefined, { kind: 'project', groupId: PROJECT }));
+
+    const mine = await loadCalendarView({ userId: OWNER, ...range, external: false });
+    expect(mine.entries.map((e) => e.title).sort()).toEqual(['eigen', 'geteilt']);
+    expect(mine.unavailable).not.toContain('event');
+
+    const project = await loadProjectCalendarView({ userId: MEMBER, groupId: PROJECT, ...range });
+    expect(project?.entries.map((e) => e.title)).toEqual(['geteilt']);
+  });
+
+  it('names the source when the appointments cannot be read', async () => {
+    await db.query('ALTER TABLE calendar_events RENAME TO calendar_events_gone');
+    try {
+      const mine = await loadCalendarView({ userId: OWNER, ...range, external: false });
+      expect(mine.unavailable).toContain('event');
+      const project = await loadProjectCalendarView({ userId: OWNER, groupId: PROJECT, ...range });
+      expect(project?.unavailable).toContain('event');
+    } finally {
+      await db.query('ALTER TABLE calendar_events_gone RENAME TO calendar_events');
+    }
+  });
+});
