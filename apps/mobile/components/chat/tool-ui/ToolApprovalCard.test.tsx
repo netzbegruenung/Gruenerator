@@ -5,6 +5,7 @@ import { lightTheme } from '../../../theme/colors';
 
 import { ToolApprovalCard } from './ToolApprovalCard';
 
+jest.mock('@gruenerator/shared/hooks', () => ({ useAuth: () => ({ locale: 'de-DE' }) }));
 jest.mock('@gruenerator/chat', () => ({
   REJECT_REASON_MAX_LENGTH: 500,
   REJECT_REASON_PLACEHOLDER: 'Was soll stattdessen passieren? (optional)',
@@ -14,6 +15,8 @@ jest.mock('@gruenerator/chat', () => ({
       : approval.optionId === 'allow-always'
         ? 'Immer erlaubt'
         : 'Erlaubt',
+  approvalDetailLines: (toolName: string) =>
+    toolName === 'terminumfrage_antworten' ? ['Dienstag, 12. Januar, 18:00 Uhr: Ja'] : [],
   formatNamespacedToolLabel: () => 'Datei teilen',
   internalApprovalDisplay: (toolName: string) =>
     toolName === 'terminumfrage_teilen'
@@ -65,6 +68,19 @@ describe('ToolApprovalCard', () => {
 
     expect(screen.getByText('Terminumfrage teilen ausführen?')).toBeTruthy();
     expect(screen.getByText('Alle mit dem Link können antworten.')).toBeTruthy();
+  });
+
+  it('shows what an own tool is about to write', async () => {
+    await render(
+      <ToolApprovalCard
+        toolName="terminumfrage_antworten"
+        args={{}}
+        approval={{ id: 'call-1' }}
+        respondToApproval={jest.fn()}
+        theme={lightTheme}
+      />
+    );
+    expect(screen.getByText('Dienstag, 12. Januar, 18:00 Uhr: Ja')).toBeTruthy();
   });
 
   it('shows the service warning, all decisions, and expandable arguments', async () => {

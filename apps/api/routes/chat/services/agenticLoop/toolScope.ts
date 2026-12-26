@@ -319,13 +319,14 @@ export const DEFERRABLE_GROUPS = [
       'terminumfrage_anlegen',
       'terminumfrage_bearbeiten',
       'terminumfrage_antworten',
+      'terminumfrage_kalender_abgleichen',
       'terminumfrage_teilen',
       'terminumfrage_festlegen',
       'terminumfrage_loeschen',
     ],
     hint: /doodle|termin(?:umfrage|abstimmung|findung|suche|vorschl[äa]ge)|termin\s+(?:finden|abstimmen)|datumsumfrage|\/termine\/[a-f0-9]{32}/i,
     loaderDescription:
-      'Schaltet die Terminumfragen des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Terminumfrage geht. NICHT für Wahl- oder Meinungsumfragen (dafür umfragen).',
+      'Schaltet die Terminumfragen des Grünerators frei: anlegen, lesen (wer kann wann), bearbeiten, selbst antworten, mit dem eigenen Google- oder Outlook-Kalender abgleichen, in ein Projekt teilen, den Termin festlegen, löschen.\n\nNUTZE WENN eine Gruppe einen gemeinsamen Termin finden soll oder es um eine bestehende Terminumfrage („Terminabfrage“) geht. NICHT für Wahl- oder Meinungsumfragen (dafür umfragen).',
   },
   {
     // Sites (Websites unter grsites.de): nur mit Freischaltung montiert (`sitesEntitled`), und

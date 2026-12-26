@@ -17,12 +17,11 @@ import { createLogger } from '../../utils/logger.js';
 import { withTimeout } from '../../utils/withTimeout.js';
 import { listMyOpenCards } from '../boards/myOpenCards.js';
 import { berlinDay, shiftDay } from '../briefing/time.js';
-import { readCalendar } from '../connections/calendar.js';
-import { ConnectionService } from '../connections/ConnectionService.js';
+import { readConnectedCalendars } from '../connections/connectedCalendars.js';
 import { getCloudProvider, listAllCloudRoots } from '../files/index.js';
 import { loadProjectTaskBoard } from '../groups/projectTaskBoard.js';
 
-import { cloudRootLabel, FRIEND_CALENDAR_PROVIDERS } from './friendSources.js';
+import { cloudRootLabel } from './friendSources.js';
 
 const log = createLogger('friends:personal');
 
@@ -31,7 +30,7 @@ export const LOOKAHEAD_DAYS = 3;
 /** Neue Dateien und Beiträge: höchstens so alt. Beim ersten Lauf flutet so kein Altbestand. */
 export const LOOKBACK_DAYS = 3;
 const PER_SOURCE_MAX = 8;
-/** Ein einzelner Ordner oder Kalender endet vor seiner Quelle, sonst risse er die übrigen mit. */
+/** Ein einzelner Ordner endet vor seiner Quelle, sonst risse er die übrigen mit. */
 const ITEM_TIMEOUT_MS = 12_000;
 const TIMEOUT_MS = 20_000;
 const TEXT_MAX = 300;
@@ -227,35 +226,14 @@ export async function loadNewFiles(
  * `calendars` zählt die verbundenen, `failed` die davon nicht lesbaren.
  */
 export async function loadUpcomingEvents(userId: string, start: Date, end: Date) {
-  const connected = new Set(
-    (await ConnectionService.listConnections(userId))
-      .filter((c) => c.connected)
-      .map((c) => c.provider)
-  );
-  const providers = FRIEND_CALENDAR_PROVIDERS.filter((p) => connected.has(p));
-  let failed = 0;
-  const lists = await Promise.all(
-    providers.map(async (provider) => {
-      try {
-        const load = async () => {
-          const { accessToken } = await ConnectionService.getConnection(userId, provider);
-          const { events } = await readCalendar(
-            provider,
-            accessToken,
-            start.toISOString(),
-            end.toISOString()
-          );
-          return events.map((event) => ({ ...event, provider }));
-        };
-        return await withTimeout(load(), ITEM_TIMEOUT_MS, 'friend calendar');
-      } catch (error) {
-        failed += 1;
-        log.warn(`calendar skipped: ${(error as Error).message}`);
-        return [];
-      }
-    })
-  );
-  return { events: lists.flat(), calendars: providers.length, failed };
+  const calendars = await readConnectedCalendars(userId, start, end);
+  return {
+    events: calendars.flatMap(({ provider, data }) =>
+      (data?.events ?? []).map((event) => ({ ...event, provider }))
+    ),
+    calendars: calendars.length,
+    failed: calendars.filter(({ data }) => data === null).length,
+  };
 }
 
 async function calendarOccasions(q: OccasionQuery): Promise<PersonalOccasion[]> {

@@ -150,6 +150,7 @@ export const UI_TOOL_NAMES = z.enum([
   'terminumfrage_anlegen',
   'terminumfrage_bearbeiten',
   'terminumfrage_antworten',
+  'terminumfrage_kalender_abgleichen',
   'terminumfrage_teilen',
   'terminumfrage_festlegen',
   'terminumfrage_loeschen',
@@ -1577,6 +1578,14 @@ export const TOOL_REGISTRY: Record<UiToolName, ToolRegistryEntry> = {
     kind: 'text-note',
     text: getString(r, 'error') ?? getString(r, 'note') ?? 'Antwort eingetragen',
   })),
+  terminumfrage_kalender_abgleichen: entry(
+    'terminumfrage_kalender_abgleichen',
+    'text-note',
+    (_a, r) => ({
+      kind: 'text-note',
+      text: getString(r, 'error') ?? getString(r, 'note') ?? 'Kalender abgeglichen',
+    })
+  ),
   terminumfrage_teilen: entry('terminumfrage_teilen', 'text-note', (_a, r) => ({
     kind: 'text-note',
     text: getString(r, 'error') ?? getString(r, 'note') ?? 'Terminumfrage geteilt',

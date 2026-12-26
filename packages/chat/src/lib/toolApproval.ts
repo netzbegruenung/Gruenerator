@@ -1,3 +1,6 @@
+import { formatPollDay } from '@gruenerator/shared/utils';
+import { z } from 'zod';
+
 /**
  * Die Wahlmöglichkeiten einer Werkzeug-Freigabe — an EINER Stelle, weil der
  * Livestream und die Wiederherstellung nach einem Reload dieselbe Karte zeigen
@@ -164,6 +167,11 @@ const INTERNAL_APPROVAL_DISPLAY: Record<string, { title: string; description: st
     description:
       'Löscht deine Umfrage auf nuudel.digitalcourage.de endgültig, samt aller Antworten. Der Teilnahme-Link funktioniert danach nicht mehr.',
   },
+  terminumfrage_antworten: {
+    title: 'Terminumfrage beantworten',
+    description:
+      'Trägt deine Antwort in deinem Namen in die Terminumfrage ein oder zieht sie zurück. Du kannst sie später ändern, solange die Umfrage offen ist.',
+  },
   terminumfrage_teilen: {
     title: 'Terminumfrage teilen',
     description:
@@ -215,4 +223,45 @@ export function internalApprovalDisplay(
   toolName: string
 ): { title: string; description: string } | null {
   return INTERNAL_APPROVAL_DISPLAY[toolName] ?? null;
+}
+
+const POLL_VOTE_LABELS = { ja: 'Ja', zur_not: 'Zur Not', nein: 'Nein' } as const;
+
+const pollAnswerArgsSchema = z.object({
+  umfrage: z.string(),
+  zurueckziehen: z.boolean().optional(),
+  antworten: z
+    .array(
+      z.object({
+        tag: z.iso.date(),
+        von: z.string().optional(),
+        bis: z.string().optional(),
+        antwort: z.enum(['ja', 'zur_not', 'nein']),
+      })
+    )
+    .optional(),
+});
+
+/**
+ * Was genau bestätigt wird, in Zeilen, für Web und App. Leer = die Karte zeigt nur
+ * die rohen Übergabewerte.
+ */
+export function approvalDetailLines(
+  toolName: string,
+  args: Record<string, unknown>,
+  locale: 'de-DE' | 'de-AT' = 'de-DE'
+): string[] {
+  if (toolName !== 'terminumfrage_antworten') return [];
+  const parsed = pollAnswerArgsSchema.safeParse(args);
+  if (!parsed.success) return [];
+  const { umfrage, zurueckziehen, antworten } = parsed.data;
+  const poll = `Umfrage: ${umfrage}`;
+  if (zurueckziehen) return [poll, 'Deine Antwort wird entfernt.'];
+  const when = (a: { tag: string; von?: string | undefined }) => `${a.tag} ${a.von ?? ''}`;
+  const byDate = [...(antworten ?? [])].sort((a, b) => when(a).localeCompare(when(b)));
+  const lines = byDate.map(({ tag, von, bis, antwort }) => {
+    const time = von ? `, ${[von, bis].filter(Boolean).join('–')} Uhr` : '';
+    return `${formatPollDay(tag, locale)}${time}: ${POLL_VOTE_LABELS[antwort]}`;
+  });
+  return [poll, ...lines];
 }

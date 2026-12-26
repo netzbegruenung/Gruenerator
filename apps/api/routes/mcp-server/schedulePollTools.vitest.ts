@@ -19,6 +19,7 @@ vi.mock('../chat/agents/schedulePollTools.js', async () => {
         [
           'terminumfragen_lesen',
           'terminumfrage_anlegen',
+          'terminumfrage_antworten',
           'terminumfrage_teilen',
           'terminumfrage_festlegen',
           'terminumfrage_loeschen',
@@ -45,21 +46,23 @@ beforeEach(() => {
 });
 
 describe('Terminumfragen over MCP', () => {
-  it.each(['terminumfrage_teilen', 'terminumfrage_festlegen', 'terminumfrage_loeschen'])(
-    '%s does nothing without confirm=true',
-    async (name) => {
-      const { config, run } = tools.get(name)!;
-      expect(config.description).toContain('confirm=true');
-      expect(config.description).not.toContain('Die Oberfläche fragt');
+  it.each([
+    'terminumfrage_antworten',
+    'terminumfrage_teilen',
+    'terminumfrage_festlegen',
+    'terminumfrage_loeschen',
+  ])('%s does nothing without confirm=true', async (name) => {
+    const { config, run } = tools.get(name)!;
+    expect(config.description).toContain('confirm=true');
+    expect(config.description).not.toContain('Die Oberfläche fragt');
 
-      const asked = await run({ umfrage: 'Vorstand', confirm: false });
-      expect(asked.content[0].text).toContain('confirm=true');
-      expect(runs).not.toHaveBeenCalled();
+    const asked = await run({ umfrage: 'Vorstand', confirm: false });
+    expect(asked.content[0].text).toContain('confirm=true');
+    expect(runs).not.toHaveBeenCalled();
 
-      await run({ umfrage: 'Vorstand', confirm: true });
-      expect(runs).toHaveBeenCalledWith(name, { umfrage: 'Vorstand' });
-    }
-  );
+    await run({ umfrage: 'Vorstand', confirm: true });
+    expect(runs).toHaveBeenCalledWith(name, { umfrage: 'Vorstand' });
+  });
 
   it('creates right away', async () => {
     await tools.get('terminumfrage_anlegen')!.run({ umfrage: 'Vorstand' });
