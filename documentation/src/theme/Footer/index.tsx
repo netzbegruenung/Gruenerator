@@ -3,6 +3,7 @@ import Footer from '@theme-original/Footer';
 import type FooterType from '@theme/Footer';
 import type { WrapperProps } from '@docusaurus/types';
 import { useColorMode, type ColorMode } from '@docusaurus/theme-common';
+import AnalyticsConsent from '@site/src/components/AnalyticsConsent';
 import styles from './styles.module.css';
 
 // theme-common exports ColorMode but not the nullable choice type;
@@ -45,6 +46,7 @@ export default function FooterWrapper(props: Props): ReactNode {
     <>
       <Footer {...props} />
       <ColorModeSelect />
+      <AnalyticsConsent />
     </>
   );
 }
