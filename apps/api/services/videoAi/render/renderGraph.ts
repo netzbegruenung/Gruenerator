@@ -70,6 +70,8 @@ export interface RenderGraphInput {
   fontsDir?: string | null;
   output: { width: number; height: number; fps: 30 };
   outputPath: string;
+  /** Write the first frame as a JPEG to `outputPath` instead of the video. */
+  still?: boolean;
 }
 
 type Piece = Pick<
@@ -422,12 +424,14 @@ export function buildRenderGraph(input: RenderGraphInput): string[] {
     extraArgs.push('-ss', num(piece.sourceStart), '-t', num(a.length), '-i', a.path);
   }
 
+  // A still has no sound, but ffmpeg wants every filter output consumed.
+  if (input.still) chains.push(`[${audioOut}]anullsink`);
+  args.push(...extraArgs, '-filter_complex', chains.join(';'), '-map', '[vout]');
+  if (input.still) {
+    args.push('-frames:v', '1', '-q:v', '2', '-y', outputPath);
+    return args;
+  }
   args.push(
-    ...extraArgs,
-    '-filter_complex',
-    chains.join(';'),
-    '-map',
-    '[vout]',
     '-map',
     `[${audioOut}]`,
     '-c:v',

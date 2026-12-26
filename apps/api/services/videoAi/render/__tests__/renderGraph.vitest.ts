@@ -453,6 +453,66 @@ describe('frame-exact pieces', () => {
   });
 });
 
+describe('still frame', () => {
+  const moving = piece({
+    segmentIndex: 0,
+    outStart: 3,
+    sourceStart: 1,
+    sourceEnd: 1 + 1 / 30,
+    crop: {
+      mode: 'crop',
+      keys: [
+        { t: 2, x: 0.3 },
+        { t: 4, x: 0.7 },
+      ],
+    },
+  });
+
+  it.skipIf(!existsSync(ffmpegPath))(
+    'writes one JPEG of the output size with the same crop',
+    async () => {
+      const dir = await mkdtemp(path.join(tmpdir(), 'render-graph-still-'));
+      try {
+        const source = path.join(dir, 's.mp4');
+        const outputPath = path.join(dir, 'frame.jpg');
+        await run(ffmpegPath, [
+          '-loglevel',
+          'error',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc2=s=640x360:r=30:d=2',
+          '-pix_fmt',
+          'yuv420p',
+          source,
+        ]);
+        const args = buildRenderGraph(
+          input([moving], [], {
+            sources: new Map([['c1', { path: source, width: 640, height: 360, hasAudio: false }]]),
+            outputPath,
+            still: true,
+          })
+        );
+        expect(args).not.toContain('libx264');
+        await run(ffmpegPath, ['-loglevel', 'error', ...args]);
+        const probe = await run(ffprobePath, [
+          '-v',
+          'error',
+          '-show_entries',
+          'stream=codec_name,width,height',
+          '-of',
+          'csv=p=0',
+          outputPath,
+        ]);
+        expect(probe.stdout.trim()).toBe('mjpeg,540,960');
+      } finally {
+        await rm(dir, { recursive: true, force: true });
+      }
+    },
+    60_000
+  );
+});
+
 describe('overlays that run to the end', () => {
   const pieces = [piece({ segmentIndex: 0, outStart: 0, sourceStart: 0, sourceEnd: 2.49 })];
 

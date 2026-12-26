@@ -196,6 +196,28 @@ describe('drainVideoAiRenders', () => {
     expect(await fs.readdir(h.tmpRoot)).toEqual([]);
   });
 
+  it('grabs the cover from the sources, without overlays, b-roll or captions', async () => {
+    const composeCover = vi.fn(async () => Buffer.from('jpeg'));
+    const h = await make({
+      composeCover,
+      buildOverlays: async () => ({
+        overlays: [{ path: '/o/logo.png', x: 0, y: 0, from: 0, to: 1 }],
+        broll: [{ path: '/b/broll.mp4', sourceStart: 0, from: 0, to: 1 }],
+        music: null,
+      }),
+    });
+    await drainVideoAiRenders(h.deps);
+    const args = h.calls.runFfmpeg.mock.calls[1][0] as string[];
+    const inputs = args.flatMap((a, i) => (args[i - 1] === '-i' ? [a] : []));
+    expect(inputs).toEqual(['/proxy/c1.mp4']);
+    const graph = args[args.indexOf('-filter_complex') + 1];
+    expect(graph).toContain('crop=');
+    expect(graph).not.toContain('ass=');
+    expect(args[args.indexOf('-frames:v') + 1]).toBe('1');
+    expect(args.at(-1)).toMatch(/frame\.jpg$/);
+    expect(composeCover.mock.calls).toHaveLength(1);
+  });
+
   it('is a no-op when nothing is queued', async () => {
     const h = await make({
       db: { query: async () => [] },
@@ -378,6 +400,43 @@ describe('queue SQL', () => {
     expect(CLAIM_SQL.replace(/\s+/g, ' ')).toContain(
       "WHERE status IN ('queued', 'rendering') AND deleted_at IS NULL"
     );
+  });
+});
+
+describe('coverFrame at cut edges', () => {
+  const face = (w: number) => ({
+    cx: 0.5,
+    cy: 0.5,
+    w,
+    h: w,
+    score: 1,
+    motion: 0,
+    frontal: true,
+  });
+  const clips = (samples: { t: number; w: number }[]) => ({
+    clips: [
+      {
+        ...analysis.clips[0],
+        faces: {
+          version: 1 as const,
+          samples: samples.map((s) => ({ t: s.t, faces: [face(s.w)] })),
+        },
+      },
+    ],
+  });
+  const pieces = [{ clipId: 'c1', sourceStart: 0, sourceEnd: 4, outStart: 0, outEnd: 4 }] as never;
+
+  it('prefers a smaller face away from the cut over a larger one at it', () => {
+    const analysisAtEdge = clips([
+      { t: 0.1, w: 0.4 },
+      { t: 2, w: 0.2 },
+      { t: 3.9, w: 0.5 },
+    ]);
+    expect(coverFrame(analysisAtEdge, { pieces, duration: 4 })).toBeCloseTo(2, 5);
+  });
+
+  it('takes a face at the cut when there is no other', () => {
+    expect(coverFrame(clips([{ t: 0.1, w: 0.4 }]), { pieces, duration: 4 })).toBeCloseTo(0.1, 5);
   });
 });
 
