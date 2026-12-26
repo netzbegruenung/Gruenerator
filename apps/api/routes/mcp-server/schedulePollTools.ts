@@ -28,6 +28,8 @@ const TITLES: Record<PollToolName, string> = {
 
 /** Was ohne `confirm=true` zurückkommt, statt dass etwas passiert. */
 const QUESTIONS: Partial<Record<PollToolName, string>> = {
+  terminumfrage_antworten:
+    'Die Antwort steht im Namen der Person in der Umfrage; mit zurueckziehen wird sie entfernt.',
   terminumfrage_teilen:
     'Mit projekt werden alle Mitglieder des Projekts benachrichtigt, mit ohne_konto können alle mit dem Link antworten.',
   terminumfrage_festlegen:
