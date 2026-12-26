@@ -314,7 +314,6 @@ function isErrorResult(value: unknown): boolean {
   );
 }
 
-/** One-line German summary for the tool card. */
 /** Their refusals name meetings and boards of the person; those never reach a log. */
 const UNLOGGED_ERROR_TOOLS: ReadonlySet<string> = new Set([
   'kalender_lesen',
@@ -323,6 +322,7 @@ const UNLOGGED_ERROR_TOOLS: ReadonlySet<string> = new Set([
   'meeting_teilen',
 ]);
 
+/** One-line German summary for the tool card. */
 function summarize(result: unknown): string | undefined {
   if (!result || typeof result !== 'object') return undefined;
   const r = result as Record<string, unknown>;
