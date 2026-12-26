@@ -16,6 +16,12 @@ vi.mock('../../services/videoAi/projectRepository.js', async (original) => ({
   ...(await original<object>()),
   ...repository,
 }));
+const isRetryPaid = vi.hoisted(() => vi.fn(async () => false));
+
+vi.mock('../../services/videoAi/uploadPrice.js', async (original) => ({
+  ...(await original<object>()),
+  isRetryPaid,
+}));
 vi.mock('../../services/videoAi/defaults.js', async (original) => ({
   ...(await original<object>()),
   reserveVideoAiTrees: reserve,
@@ -63,6 +69,15 @@ describe('retry', () => {
     expect(reserve).toHaveBeenCalledWith('user', 500);
     expect(repository.requeueVideoAiProject).toHaveBeenCalledWith(
       expect.objectContaining({ id: ID, treeUnits: 500, treeDay: '2026-12-26' })
+    );
+  });
+
+  it('books nothing while the price of the upload still counts', async () => {
+    isRetryPaid.mockResolvedValueOnce(true);
+    expect((await retry()).status).toBe(202);
+    expect(reserve).not.toHaveBeenCalled();
+    expect(repository.requeueVideoAiProject).toHaveBeenCalledWith(
+      expect.objectContaining({ id: ID, treeUnits: null, treeDay: null })
     );
   });
 

@@ -36,6 +36,7 @@ export function EndedScreen({
   );
   // A clip of a long video, or a second reel of one upload, was priced differently.
   const priced = seconds > 0 && !project.parentProjectId && (project.themes?.length ?? 0) === 0;
+  const paid = project.retryPaid === true;
   const change: ChangeMaterialState = { changeMaterialOf: project };
   return (
     <div
@@ -58,7 +59,7 @@ export function EndedScreen({
       <p className="max-w-[500px] text-lg">
         {failed && project.error ? `${project.error} ` : ''}
         Deine Videos sind noch da
-        {failed ? `, ${priced ? `die ${price}` : 'die Bäume'} hast du zurück.` : '.'}
+        {failed && !paid ? `, ${priced ? `die ${price}` : 'die Bäume'} hast du zurück.` : '.'}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button className={primaryButton} onClick={onRetry} disabled={retrying}>
@@ -74,8 +75,11 @@ export function EndedScreen({
           In den Papierkorb
         </button>
       </div>
-      {!failed && priced && (
-        <p className="text-[15px] text-muted-foreground">Kostet noch einmal {price}.</p>
+      {paid ? (
+        <p className="text-[15px] text-muted-foreground">Kostet nichts.</p>
+      ) : (
+        !failed &&
+        priced && <p className="text-[15px] text-muted-foreground">Kostet noch einmal {price}.</p>
       )}
     </div>
   );

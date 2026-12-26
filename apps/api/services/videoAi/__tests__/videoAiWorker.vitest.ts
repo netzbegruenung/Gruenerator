@@ -112,6 +112,7 @@ function harness(overrides: Partial<VideoAiWorkerDeps> = {}, cancelled = false):
       throw new Error('not set');
     }),
     notify: vi.fn(async () => undefined),
+    failReel: vi.fn(async () => [{ units: ROW.tree_units, day: '2026-11-10' }]),
     releaseTrees: vi.fn(async () => undefined),
     ...overrides,
   };
@@ -188,7 +189,7 @@ describe('processClaimed', () => {
     await handleFailure(ROW, error, h.deps);
     expect(h.deps.analyzeClip).not.toHaveBeenCalled();
     expect(h.deps.notify).not.toHaveBeenCalled();
-    expect(h.sql.some((s) => s.includes("SET status = 'failed'"))).toBe(false);
+    expect(h.deps.failReel).not.toHaveBeenCalled();
   });
 });
 
@@ -319,7 +320,7 @@ describe('files added to a finished cut', () => {
     const h = harness();
     await handleFailure({ ...added, attempts: 3 }, new Error('disk full'), h.deps);
     expect(resumed(h)).toBe(true);
-    expect(h.sql.some((s) => s.includes("SET status = 'failed'"))).toBe(false);
+    expect(h.deps.failReel).not.toHaveBeenCalled();
     expect(h.deps.releaseTrees).toHaveBeenCalledTimes(1);
     expect(h.deps.notify).not.toHaveBeenCalled();
   });
@@ -415,8 +416,21 @@ describe('handleFailure', () => {
 
     const last = harness();
     await handleFailure({ ...ROW, attempts: 3 }, new Error('GreenPT 502'), last.deps);
-    expect(last.sql.at(-1)).toContain("SET status = 'failed'");
+    expect(last.deps.failReel).toHaveBeenCalledWith(ROW.id, GENERIC_FAILURE);
     expect(last.deps.releaseTrees).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a reel whose upload still stands', () => {
+  it('fails without giving anything back, and says nothing when it was already over', async () => {
+    const stands = harness({ failReel: vi.fn(async () => []) });
+    await handleFailure({ ...ROW, attempts: 3 }, new Error('x'), stands.deps);
+    expect(stands.deps.releaseTrees).not.toHaveBeenCalled();
+    expect(stands.deps.notify).toHaveBeenCalledWith(expect.anything(), 'failed');
+
+    const over = harness({ failReel: vi.fn(async () => null) });
+    await handleFailure({ ...ROW, attempts: 3 }, new Error('x'), over.deps);
+    expect(over.deps.notify).not.toHaveBeenCalled();
   });
 });
 
@@ -637,6 +651,6 @@ describe('highlights mode', () => {
 
 describe('give up', () => {
   it('returns the brief, so the failure notification can tell highlights from statement projects', () => {
-    expect(GIVE_UP_SQL.replace(/\s+/g, ' ')).toMatch(/RETURNING [^;]*\bp\.brief\b/);
+    expect(GIVE_UP_SQL.replace(/\s+/g, ' ')).toMatch(/^SELECT [^;]*\bbrief\b/);
   });
 });

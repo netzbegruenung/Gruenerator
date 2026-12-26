@@ -11,7 +11,6 @@ vi.mock('../../sharedMediaService.js', () => ({
 }));
 
 import {
-  cancelVideoAiProject,
   renameVideoAiProject,
   requeueVideoAiProject,
   toProjectDto,
@@ -22,13 +21,6 @@ const ID = '3f1c2a9e-8f5b-4a3e-9d2a-1b2c3d4e5f60';
 
 beforeEach(() => {
   query.mockClear();
-});
-
-describe('cancelVideoAiProject', () => {
-  it('keeps the claim, so a retry can tell that a step is still running', async () => {
-    await cancelVideoAiProject(ID, 'user');
-    expect(query.mock.calls[0][0]).not.toContain('claim_at = NULL');
-  });
 });
 
 describe('requeueVideoAiProject', () => {
