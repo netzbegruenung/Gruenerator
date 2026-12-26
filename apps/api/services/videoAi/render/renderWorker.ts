@@ -45,7 +45,7 @@ import {
   DEFAULT_KI_CAPTION_TEMPLATE,
   KI_CAPTION_STYLES,
 } from './captionsAss.js';
-import { coverFrame } from './coverFrame.js';
+import { coverFrame, stillPiece } from './coverFrame.js';
 import { buildOverlayImages, renderCoverTitle, type OverlayImages } from './overlayImages.js';
 import { generatePostTexts } from './postTexts.js';
 import { buildRenderGraph, fixedFramingKey, type RenderSource } from './renderGraph.js';
@@ -373,9 +373,19 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
     // --- cover and texts, before anything is created -----------------------
     await assertWanted(deps, render);
     const coverAt = coverFrame(analysis, timeline);
+    const coverPiece = stillPiece(timeline.pieces, coverAt, output.fps);
     const framePath = path.join(dir, 'frame.jpg');
+    // From the sources, not from render.mp4: no captions, b-roll, logo or titles on the cover.
     await deps.runFfmpeg(
-      ['-y', '-ss', String(coverAt), '-i', outputPath, '-frames:v', '1', '-q:v', '2', framePath],
+      buildRenderGraph({
+        timeline: { pieces: coverPiece ? [coverPiece] : [], edl: timeline.edl },
+        sources,
+        overlays: [],
+        assPath: null,
+        output,
+        outputPath: framePath,
+        still: true,
+      }),
       'video-ai-render-cover',
       FFMPEG_LIMITS_MS.frame
     );
@@ -383,8 +393,7 @@ export async function processRender(render: ClaimedRender, deps: RenderWorkerDep
     const cover = await deps.composeCover({
       framePath,
       title,
-      face:
-        timeline.pieces.find((p) => p.outStart <= coverAt && coverAt < p.outEnd)?.faceBox ?? null,
+      face: coverPiece?.faceBox ?? null,
       fontsAvailable,
     });
     const words = timeline.words.map((w) => w.text);

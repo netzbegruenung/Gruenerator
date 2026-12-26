@@ -18,6 +18,7 @@ import {
   dismissVideoAiHighlightBodySchema,
   videoAiErrorSchema,
   createVideoAiRenderBodySchema,
+  renameVideoAiProjectBodySchema,
   videoAiRenderDtoSchema,
   videoAiProjectDtoSchema,
   videoAiProjectListItemSchema,
@@ -85,6 +86,32 @@ export const videoAiContract = c.router(
         409: videoAiErrorSchema,
       },
       summary: 'Cancel a running KI-Schnitt',
+    },
+    /** Queues a failed or cancelled project again with the same files; books the trees anew. */
+    retry: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/retry',
+      pathParams: z.object({ id: z.string().guid() }),
+      body: c.noBody(),
+      responses: {
+        202: videoAiProjectDtoSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+        429: videoAiErrorSchema,
+        503: videoAiErrorSchema,
+      },
+      summary: 'Run a failed KI-Schnitt again',
+    },
+    rename: {
+      method: 'PATCH',
+      path: '/api/video-ai/projects/:id',
+      pathParams: z.object({ id: z.string().guid() }),
+      body: renameVideoAiProjectBodySchema,
+      responses: {
+        200: videoAiProjectDtoSchema,
+        404: videoAiErrorSchema,
+      },
+      summary: 'Rename a KI-Schnitt project',
     },
     /** Cuts one proposal of a highlights project into a normal KI-Schnitt child project. */
     cutHighlight: {

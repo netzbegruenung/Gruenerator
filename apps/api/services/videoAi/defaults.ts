@@ -14,7 +14,8 @@ import { type StoredVideoAiInput } from './projectTypes.js';
  */
 export function completeBrief(
   inputs: readonly StoredVideoAiInput[],
-  mode: VideoAiMode = 'statement'
+  mode: VideoAiMode = 'statement',
+  keyterms: readonly string[] = []
 ): VideoAiBrief {
   const firstClip = inputs.find((i) => i.role === 'footage')?.title ?? '';
   const fromFile = firstClip
@@ -26,6 +27,7 @@ export function completeBrief(
     title: fromFile || 'KI-Schnitt',
     format: '9:16',
     style: 'talking-head-dynamisch',
+    ...(keyterms.length > 0 ? { keyterms: [...keyterms] } : {}),
   };
 }
 

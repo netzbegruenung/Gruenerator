@@ -15,6 +15,7 @@ import {
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
 import { uploadMedia } from '@gruenerator/shared/media-library';
+import { queryOptions } from '@tanstack/react-query';
 
 import { uploadToMediathekResumable } from '@/utils/resumableMediaUpload';
 
@@ -135,6 +136,27 @@ export async function getTimeline(id: string, version: number) {
   const res = await client().timeline({ params: { id }, query: { version } });
   if (res.status === 200) return res.body;
   fail(res.body, 'Der Zeitplan konnte nicht geladen werden.');
+}
+
+/** A version's timeline never changes, so it is fetched once. */
+export const timelineQuery = (projectId: string, version: number) =>
+  queryOptions({
+    queryKey: ['video-ai-timeline', projectId, version],
+    queryFn: () => getTimeline(projectId, version),
+    retry: false,
+    staleTime: Infinity,
+  });
+
+export async function retryProject(id: string) {
+  const res = await client().retry({ params: { id } });
+  if (res.status === 202) return res.body;
+  fail(res.body, 'Der KI-Schnitt konnte nicht noch einmal gestartet werden.');
+}
+
+export async function renameProject(id: string, title: string) {
+  const res = await client().rename({ params: { id }, body: { title } });
+  if (res.status === 200) return res.body;
+  fail(res.body, 'Der Titel konnte nicht gespeichert werden.');
 }
 
 export async function cancelProject(id: string) {
