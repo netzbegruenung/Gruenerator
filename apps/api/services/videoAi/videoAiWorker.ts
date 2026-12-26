@@ -36,6 +36,7 @@ import {
 } from './analyzeProject.js';
 import { decideCut, type CutDecision, type CutInput } from './decideCut.js';
 import { decideDesign, type DesignDecision, type DesignInput } from './decideDesign.js';
+import { completeBrief } from './defaults.js';
 import { fallbackCut, fallbackDesign } from './fallbackPlan.js';
 import { checkHighlights, profileFor } from './highlights/checkHighlights.js';
 import { fallbackHighlights } from './highlights/fallbackHighlights.js';
@@ -141,9 +142,17 @@ export const GIVE_UP_SQL = `WITH before AS (
   WHERE p.id = before.id
   RETURNING p.id, p.user_id, p.slug_suffix, p.title, p.brief, before.tree_units, p.tree_day`;
 
-/** Keeps a running job's claim fresh; a cancel or trash in between is not revived. */
+/**
+ * Keeps a running job's claim fresh; nothing but the claim changes, so a cancel
+ * in between is not revived. A cancelled row keeps it too: while the old run's
+ * step is running, `retry` must not start a second one.
+ */
 export const HEARTBEAT_SQL = `UPDATE video_ai_projects SET claim_at = now()
-  WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL`;
+  WHERE id = $1 AND status IN (${ACTIVE_LIST}, 'cancelled') AND deleted_at IS NULL`;
+
+/** The old run of a cancelled project has stopped; `retry` may take it. */
+const RELEASE_CANCELLED_SQL = `UPDATE video_ai_projects SET claim_at = NULL
+  WHERE id = $1 AND status = 'cancelled' AND deleted_at IS NULL`;
 
 /** Only while still wanted: a cancel or a trash in between wins. */
 const SET_STATUS_SQL = `UPDATE video_ai_projects
@@ -156,11 +165,17 @@ const SAVE_ANALYSIS_SQL = `UPDATE video_ai_projects
   WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
   RETURNING id`;
 
+/**
+ * $4 replaces the title only while it is still the file name ($5): a name the
+ * person set and a highlight child's title stay.
+ */
 const FINISH_SQL = `UPDATE video_ai_projects
     SET status = 'ready', versions = $2, current_version = 1, warnings = $3, error = NULL,
-        claim_at = NULL, updated_at = now()
+        claim_at = NULL, updated_at = now(),
+        title = CASE WHEN $4::text IS NOT NULL AND title = $5 AND parent_project_id IS NULL
+                     THEN $4::text ELSE title END
   WHERE id = $1 AND status IN (${ACTIVE_LIST}) AND deleted_at IS NULL
-  RETURNING id`;
+  RETURNING id, title`;
 
 /** Highlights end `ready` with proposals and no edit version; Task 5 creates one per chosen clip. */
 const FINISH_HIGHLIGHTS_SQL = `UPDATE video_ai_projects
@@ -315,6 +330,16 @@ export async function decidePlan(
   }
 }
 
+/** The headline on screen is the best short name the cut has. */
+function hookTitle(edl: VideoAiEdl): string | null {
+  for (const overlay of edl.overlays) {
+    if (overlay.kind === 'titel' && overlay.preset === 'hook') {
+      return overlay.text.replace(/\s+/g, ' ').trim() || null;
+    }
+  }
+  return null;
+}
+
 export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDeps): Promise<void> {
   await guarded(deps, SET_STATUS_SQL, [row.id, 'analyzing']);
   const raw = await completeAnalysis(row, deps);
@@ -343,8 +368,15 @@ export async function processClaimed(row: ClaimedProject, deps: VideoAiWorkerDep
     return;
   }
   const version = await decidePlan(row, analysis, deps);
-  await guarded(deps, FINISH_SQL, [row.id, JSON.stringify([version]), JSON.stringify(warnings)]);
-  await deps.notify(row, 'ready');
+  const [finished] = await deps.db.query<{ title?: string }>(FINISH_SQL, [
+    row.id,
+    JSON.stringify([version]),
+    JSON.stringify(warnings),
+    hookTitle(version.edl),
+    completeBrief(row.inputs).title,
+  ]);
+  if (!finished) throw new NoLongerWantedError();
+  await deps.notify({ ...row, title: finished.title ?? row.title }, 'ready');
 }
 
 async function fail(row: ClaimedProject, message: string, deps: VideoAiWorkerDeps): Promise<void> {
@@ -415,6 +447,7 @@ export async function drainVideoAiProjects(
     clearInterval(heartbeat);
     log.warn(`KI-Schnitt ${row.id} attempt ${row.attempts} failed: ${(error as Error).message}`);
     await handleFailure(row, error, deps);
+    await deps.db.query(RELEASE_CANCELLED_SQL, [row.id]);
   } finally {
     clearInterval(heartbeat);
   }

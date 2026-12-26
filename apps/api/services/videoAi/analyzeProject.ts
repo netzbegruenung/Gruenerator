@@ -22,7 +22,7 @@ import { probeVideoMetadata } from '../subtitler/videoMetadata.js';
 import { GREENPT_STT_MODEL, listenWithGreenpt } from '../transcription/greenptListen.js';
 import { recordOperation } from '../usage/UsageTrackingService.js';
 
-import { buildContactSheets, sampleTimes } from './contactSheet.js';
+import { buildContactSheets, sampleTimes, videoStreamSeconds } from './contactSheet.js';
 import { describeAsset, describeFrames } from './describeFrames.js';
 import { observeFaces } from './faces/observeFaces.js';
 import { analyzeClip } from './ffmpegAnalysis.js';
@@ -127,7 +127,7 @@ export async function analyzeOneClip(
           : null;
       const sheets = await buildContactSheets(
         proxyPath,
-        sampleTimes(duration, detectors.sceneCuts)
+        sampleTimes(await videoStreamSeconds(proxyPath, duration), detectors.sceneCuts)
       );
       const cells = await describeFrames(sheets);
       return {
