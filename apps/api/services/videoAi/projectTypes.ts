@@ -7,7 +7,7 @@
  * addresses units by id, and a change of the split rules must not re-address
  * the cuts already saved.
  */
-import { type VideoAiEdl, type VideoAiInputRole } from '@gruenerator/contracts';
+import { type VideoAiEdl, type VideoAiInputRole, type VideoAiOp } from '@gruenerator/contracts';
 
 import { type FrameCell } from './describeFrames.js';
 import { type FaceTrack } from './faces/observeFaces.js';
@@ -68,6 +68,20 @@ export interface StoredVideoAiAnalysis {
   assets: StoredAssetAnalysis[];
 }
 
+/** One change of a round: what can be taken back on its own. */
+export interface StoredVideoAiChange {
+  id: string;
+  label: string;
+  /** Overlays by id, never by index, so the change can be replayed without its neighbours. */
+  ops: VideoAiOp[];
+}
+
+export interface StoredVideoAiRound {
+  feedback: string;
+  reply: string;
+  sceneId: string | null;
+}
+
 export interface StoredVideoAiVersion {
   version: number;
   edl: VideoAiEdl;
@@ -77,6 +91,16 @@ export interface StoredVideoAiVersion {
   omitted: Record<string, string>;
   rationale: string | null;
   createdAt: string;
+  /**
+   * The version this one was made from. Missing on the first cut and on rows
+   * stored before 12/2026: the replay of `history.ts` starts there.
+   */
+  base?: number;
+  changes?: StoredVideoAiChange[];
+  /** Ids of earlier changes that are taken back in this version. */
+  undone?: string[];
+  /** Set when the version came from a correction in words. */
+  round?: StoredVideoAiRound;
 }
 
 /** Clips get `c1…`, assets `a1…`, counted separately, in the order sent. */

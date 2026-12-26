@@ -24,7 +24,7 @@ import {
   resolveStillSource,
 } from '../../services/videoAi/highlights/highlightStill.js';
 import { checkMaterial } from '../../services/videoAi/material.js';
-import { applyDirectOps, reviseProject } from '../../services/videoAi/projectEditing.js';
+import { applyDirectOps, reviseProject, setChange } from '../../services/videoAi/projectEditing.js';
 import {
   cancelVideoAiProject,
   getOwnVideoAiProject,
@@ -278,6 +278,13 @@ export const videoAiContractRouter = s.router(videoAiContract, {
           body: { project: await toProjectDtoWithRenders(result.row), reply: result.reply },
         }
       : { status: result.status as 404 | 409 | 429 | 503, body: { error: result.error } };
+  },
+
+  setChange: async ({ req, params, body }) => {
+    const result = await setChange(params.id, getUser(req).id, params.changeId, body);
+    return result.ok
+      ? { status: 200 as const, body: await toProjectDtoWithRenders(result.row) }
+      : { status: result.status as 404 | 409, body: { error: result.error } };
   },
 
   selectVersion: async ({ req, params }) => {

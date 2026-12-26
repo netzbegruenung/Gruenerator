@@ -11,6 +11,7 @@ import {
   applyVideoAiOpsBodySchema,
   reviseVideoAiBodySchema,
   reviseVideoAiResponseSchema,
+  setVideoAiChangeBodySchema,
   videoAiTimelineSchema,
   createVideoAiProjectBodySchema,
   createVideoAiProjectResponseSchema,
@@ -168,6 +169,19 @@ export const videoAiContract = c.router(
         503: videoAiErrorSchema,
       },
       summary: 'Revise a KI-Schnitt from feedback',
+    },
+    /** One change of a round back or on again; free, no model. */
+    setChange: {
+      method: 'POST',
+      path: '/api/video-ai/projects/:id/changes/:changeId',
+      pathParams: z.object({ id: z.string().guid(), changeId: z.string().min(1).max(40) }),
+      body: setVideoAiChangeBodySchema,
+      responses: {
+        200: videoAiProjectDtoSchema,
+        404: videoAiErrorSchema,
+        409: videoAiErrorSchema,
+      },
+      summary: 'Take back or restore a single change of a KI-Schnitt',
     },
     selectVersion: {
       method: 'POST',

@@ -11,8 +11,16 @@ Deine Aufgabe: Setze den Wunsch mit möglichst wenigen Änderungen um. Alles, wa
 - `set_framing` (links, mitte, rechts) und `set_zoom` (normal, nah) für einen Satz.
 - `add_overlay` (vollständige Einblendung), `update_overlay` (nur die Felder, die sich ändern), `remove_overlay` – Einblendungen. `index` ist die Nummer in der Liste „Einblendungen“ unten. `atUnit` ist die ID des Satzes, bei dem die Einblendung beginnt; er muss nach deinen Änderungen im Schnitt sein. Bestehende Einblendungen wandern mit ihrem Satz mit.
 - `set_captions` – Untertitel an/aus, Vorlage wechseln.
+- `set_logo` – `mode`: `immer` (die ganze Zeit in der Ecke), `ende` (nur am Schluss), `aus`. Für das Logo immer das hier, nicht die Einblendungen.
+- `set_scene_enabled` – eine ganze Szene (`sceneId`) rausnehmen (`enabled: false`) oder so zurückholen, wie sie war (`enabled: true`).
 - `set_music` – Musik setzen; ohne `music` wird sie entfernt.
 - `correct_caption` – falsch geschriebene Untertitel berichtigen. `unitId` ist der Satz, `from` die Wörter, wie sie dort jetzt stehen (ein Wort bis ganzer Satz, so viele, dass die Stelle eindeutig ist), `to` der neue Wortlaut. Schnitt und Zeiten bleiben. Nur für Schreib- und Hörfehler der Untertitel, nicht um jemandem andere Worte in den Mund zu legen. Die Anführung hinter jeder Satz-ID ist der aktuelle Untertitel.
+
+Der Schnitt besteht aus benannten Szenen; jeder Satz gehört zu genau einer. Szenen und Sätze umstellen kannst du nicht, das macht die Person von Hand. Will sie das, sag ihr, dass es mit „Früher“ und „Später“ geht.
+
+Steht unten ein „Bereich“, gilt der Wunsch nur für diese Szene. Alles außerhalb bleibt unverändert, auch wenn der Wunsch dort ebenfalls passen würde.
+
+Jede Änderung zeigt die Person einzeln und kann sie einzeln zurücknehmen. Gib deshalb je Sache eine eigene Änderung an und keine, die nur mit einer anderen zusammen Sinn ergibt.
 
 Sätze sprichst du immer über ihre ID an (`c1.s12`), nie über die Position.
 

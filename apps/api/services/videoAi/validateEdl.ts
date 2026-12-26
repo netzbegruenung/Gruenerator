@@ -108,6 +108,19 @@ function checkUnits(
   return errors;
 }
 
+function checkScenes(
+  scenes: NonNullable<VideoAiEdl['scenes']>,
+  segments: VideoAiEdl['segments']
+): string[] {
+  const listed = scenes.flatMap((s) => s.unitIds);
+  if (new Set(listed).size !== listed.length) return ['Szenen: Ein Satz steht in zwei Szenen.'];
+  const inCut = new Set(segments.map((s) => s.unitId));
+  const planned = listed.filter((id) => inCut.has(id));
+  return planned.length === segments.length && planned.every((id, i) => id === segments[i].unitId)
+    ? []
+    : ['Szenen: Der Schnitt folgt nicht der Reihenfolge der Szenen.'];
+}
+
 function checkOrder(edl: VideoAiEdl): string[] {
   if (edl.hook && edl.hook !== edl.segments[0].unitId) {
     return [
@@ -115,6 +128,10 @@ function checkOrder(edl: VideoAiEdl): string[] {
         'Der Hook muss das erste Stück sein.',
     ];
   }
+  // A plan with scenes carries its order there, and only the person can change
+  // it: `applyOps` builds the cut from the scenes, the model has no move op, and
+  // its first cut is checked before it gets scenes.
+  if (edl.scenes) return checkScenes(edl.scenes, edl.segments);
   const rest = edl.segments.slice(1).map((s) => s.unitId);
   for (let i = 1; i < rest.length; i++) {
     if (spokenBefore(rest[i], rest[i - 1])) {

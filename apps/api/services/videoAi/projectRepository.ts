@@ -4,6 +4,7 @@
  */
 import {
   VIDEO_AI_ACTIVE_STATUSES,
+  VIDEO_AI_MAX_VERSIONS,
   videoAiBriefSchema,
   videoAiHighlightSchema,
   type VideoAiBrief,
@@ -11,6 +12,7 @@ import {
   type VideoAiProjectDto,
   type VideoAiProjectListItem,
   type VideoAiRenderDto,
+  type VideoAiSentence,
 } from '@gruenerator/contracts';
 import { generateSlugSuffix } from '@gruenerator/shared/utils';
 
@@ -26,14 +28,19 @@ import {
   type OwnedTrashTable,
 } from '../trash/ownedRowTrash.js';
 
+import { captionText } from './captionMatch.js';
 import { withoutUnitIds } from './footageBrief.js';
 import { highlightFocusX } from './highlights/highlightStill.js';
+import { conversationOf } from './history.js';
 import {
   clipUnits,
   type StoredVideoAiAnalysis,
   type StoredVideoAiInput,
   type StoredVideoAiVersion,
 } from './projectTypes.js';
+import { ensureScenes, type PlanWithScenes } from './scenes.js';
+import { findTakeGroups } from './takeGroups.js';
+import { buildTimeline } from './timeline.js';
 import { type TranscriptUnit } from './transcriptUnits.js';
 
 export interface MediaForInput {
@@ -171,8 +178,10 @@ export async function loadOwnProjectRow(ref: string, userId: string): Promise<Pr
 
 /**
  * Stores a new version on top of `baseVersion`. Refused (null) when another
- * tab got there first, the project left `ready`, or it was handed off — the
- * page reloads and shows what is current.
+ * tab got there first or the project left `ready` — the page reloads and shows
+ * what is current. Past VIDEO_AI_MAX_VERSIONS the oldest version goes. A cut
+ * that was opened in the editor stays editable: the editor keeps its own copy
+ * per version, so nothing there is overwritten.
  */
 export async function appendVersion(
   id: string,
@@ -182,11 +191,13 @@ export async function appendVersion(
 ): Promise<ProjectRow | null> {
   const rows = await getPostgresInstance().query<ProjectRow>(
     `UPDATE video_ai_projects
-        SET versions = versions || $4::jsonb, current_version = $5, updated_at = now()
+        SET versions = CASE WHEN jsonb_array_length(versions) >= $6::int
+                            THEN versions - 0 ELSE versions END || $4::jsonb,
+            current_version = $5, updated_at = now()
       WHERE id = $1 AND user_id = $2 AND current_version = $3 AND status = 'ready'
-        AND handed_off_at IS NULL AND deleted_at IS NULL
+        AND deleted_at IS NULL
       RETURNING ${PROJECT_COLUMNS}`,
-    [id, userId, baseVersion, JSON.stringify([version]), version.version]
+    [id, userId, baseVersion, JSON.stringify([version]), version.version, VIDEO_AI_MAX_VERSIONS]
   );
   return rows[0] ?? null;
 }
@@ -199,8 +210,7 @@ export async function selectVersion(
   const rows = await getPostgresInstance().query<ProjectRow>(
     `UPDATE video_ai_projects
         SET current_version = $3, updated_at = now()
-      WHERE id = $1 AND user_id = $2 AND status = 'ready' AND handed_off_at IS NULL
-        AND deleted_at IS NULL
+      WHERE id = $1 AND user_id = $2 AND status = 'ready' AND deleted_at IS NULL
         AND EXISTS (SELECT 1 FROM jsonb_array_elements(versions) v
                      WHERE (v ->> 'version')::int = $3)
       RETURNING ${PROJECT_COLUMNS}`,
@@ -349,6 +359,43 @@ function footageUnits(analysis: StoredVideoAiAnalysis | null): Map<string, Trans
   return units;
 }
 
+/** Every sentence of the material with where it plays, or why it does not. */
+function sentencesOf(
+  edl: PlanWithScenes,
+  omitted: Readonly<Record<string, string>>,
+  units: ReadonlyMap<string, TranscriptUnit>,
+  analysis: StoredVideoAiAnalysis
+): VideoAiSentence[] {
+  const timeline = buildTimeline({
+    unitIds: edl.segments.map((s) => s.unitId),
+    units,
+    clipDurations: new Map(analysis.clips.map((c) => [c.clipId, c.duration])),
+  });
+  const shown = new Map<string, { start: number; end: number }>();
+  for (const p of timeline.pieces) {
+    shown.set(p.unitId, { start: shown.get(p.unitId)?.start ?? p.outStart, end: p.outEnd });
+  }
+  const inCut = new Set(edl.segments.map((s) => s.unitId));
+  const takes = new Map<string, string[]>();
+  for (const group of findTakeGroups([...units.values()])) {
+    for (const id of group.unitIds)
+      takes.set(
+        id,
+        group.unitIds.filter((other) => other !== id)
+      );
+  }
+  return [...units.values()].map((unit) => ({
+    unitId: unit.id,
+    clipId: unit.clipId,
+    text: unit.text,
+    caption: captionText(unit, edl.captionFixes ?? []),
+    outStart: shown.get(unit.id)?.start ?? null,
+    outEnd: shown.get(unit.id)?.end ?? null,
+    reason: inCut.has(unit.id) ? null : withoutUnitIds(omitted[unit.id] ?? ''),
+    takes: takes.get(unit.id) ?? [],
+  }));
+}
+
 const reportedBadHighlights = new Set<string>();
 
 export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
@@ -356,6 +403,7 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
   // A highlights parent has no cut, so nothing is omitted: skip the (large) text index.
   const units =
     row.versions.length > 0 ? footageUnits(row.analysis) : new Map<string, TranscriptUnit>();
+  const edl = version ? ensureScenes(version.edl, units.keys()) : null;
   const titles = new Map(row.inputs.map((i) => [i.id, i.title]));
   const parsed =
     row.highlights === null ? null : videoAiHighlightSchema.array().safeParse(row.highlights);
@@ -376,12 +424,18 @@ export function toProjectDto(row: ProjectRow): VideoAiProjectDto {
     inputs: row.inputs.map(({ id, mediaId, role, title }) => ({ id, mediaId, role, title })),
     warnings: row.warnings,
     version: version?.version ?? null,
-    edl: version?.edl ?? null,
+    edl,
     versions: row.versions.map((v) => ({
       version: v.version,
       summary: v.summary,
       createdAt: v.createdAt,
+      base: v.base ?? null,
     })),
+    sentences:
+      version && edl && row.analysis
+        ? sentencesOf(edl, version.omitted, units, row.analysis)
+        : null,
+    conversation: version ? conversationOf(row.versions, version) : null,
     omitted: Object.entries(version?.omitted ?? {}).map(([unitId, reason]) => {
       const unit = units.get(unitId);
       return {

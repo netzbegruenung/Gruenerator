@@ -27,7 +27,22 @@ const PROJECT: ProjectRow = {
   inputs: [],
   warnings: [],
   analysis: null,
-  versions: [{ version: 1, edl: null, summary: 's', omitted: {}, rationale: null, createdAt: 'x' }],
+  versions: [
+    {
+      version: 1,
+      edl: {
+        version: 1,
+        format: '9:16',
+        segments: [{ unitId: 'c1.s1' }],
+        captions: { enabled: true },
+        overlays: [],
+      },
+      summary: 's',
+      omitted: {},
+      rationale: null,
+      createdAt: 'x',
+    },
+  ],
   current_version: 1,
   handed_off_at: null,
   created_at: new Date('2026-12-09T08:00:00Z'),

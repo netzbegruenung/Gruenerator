@@ -89,6 +89,7 @@ describe('reviseProject', () => {
       omitted: {},
       summary: 'Kürzer',
       reply: 'Erledigt.',
+      ops: [],
       changed: true,
     });
 

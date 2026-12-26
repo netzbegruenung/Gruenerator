@@ -92,7 +92,13 @@ describe('toProjectDto omitted sentences', () => {
     versions: [
       {
         version: 1,
-        edl: null,
+        edl: {
+          version: 1,
+          format: '9:16',
+          segments: [{ unitId: 'c1.s1' }],
+          captions: { enabled: true },
+          overlays: [],
+        },
         summary: 'Erster Schnitt',
         omitted: { 'c1.s2': 'durch s1 ersetzt' },
         rationale: 'c1.s1 (s2) trägt die Aussage.',

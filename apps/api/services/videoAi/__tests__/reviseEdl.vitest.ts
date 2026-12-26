@@ -10,7 +10,8 @@ import { RADWEG_DURATION, radwegWords } from './fixtures.js';
 
 const aiObject = vi.fn();
 vi.mock('../../ai/generate.js', () => ({ aiObject }));
-const { buildRevisePrompt, reviseEdl, REVISED_REASON } = await import('../reviseEdl.js');
+const { buildRevisePrompt, reviseEdl } = await import('../reviseEdl.js');
+const { REVISED_REASON } = await import('../history.js');
 
 interface Call {
   lane: string;
@@ -77,6 +78,7 @@ const input = {
   validation: validationContext(basics, ctx, null),
   feedback: 'Den Satz bei 12 Sekunden raus, und ein Hook-Titel wäre gut.',
   times: [12],
+  sceneId: null,
   locale: 'de-DE' as const,
 };
 

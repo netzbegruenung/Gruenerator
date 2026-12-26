@@ -222,6 +222,25 @@ export const videoAiSegmentSchema = z.object({
 });
 export type VideoAiSegment = z.infer<typeof videoAiSegmentSchema>;
 
+/**
+ * A named part of the reel. `unitIds` lists every sentence of the scene in
+ * order, the ones cut out included: the cut (`segments`) is the scenes one
+ * after the other, without what is out. A sentence is in exactly one scene.
+ */
+export const videoAiSceneIdSchema = z.string().regex(/^s\d+$/);
+
+export const videoAiSceneSchema = z.object({
+  id: videoAiSceneIdSchema,
+  name: z.string().trim().min(1).max(40),
+  unitIds: z.array(videoAiUnitIdSchema).min(1),
+  /** The sentences that were in when the whole scene was taken out; brings them back as they were. */
+  parked: z.array(videoAiSegmentSchema).nullish(),
+});
+export type VideoAiScene = z.infer<typeof videoAiSceneSchema>;
+
+/** Stable address of an overlay; absent on plans stored before scenes (readers number them). */
+const overlayId = z.string().min(1).max(40);
+
 const overlayText = z.string().trim().min(1).max(VIDEO_AI_LIMITS.maxOverlayTextChars);
 const overlaySeconds = z.number().min(0.5).max(15);
 
@@ -234,6 +253,7 @@ const overlaySeconds = z.number().min(0.5).max(15);
  */
 export const videoAiOverlaySchema = z.discriminatedUnion('kind', [
   z.object({
+    id: overlayId.nullish(),
     kind: z.literal('titel'),
     preset: z.enum(['hook', 'statement']),
     text: overlayText,
@@ -241,11 +261,13 @@ export const videoAiOverlaySchema = z.discriminatedUnion('kind', [
     durationSeconds: overlaySeconds,
   }),
   z.object({
+    id: overlayId.nullish(),
     kind: z.literal('bauchbinde'),
     atUnit: videoAiUnitIdSchema,
     durationSeconds: overlaySeconds,
   }),
   z.object({
+    id: overlayId.nullish(),
     kind: z.literal('asset'),
     assetId: z.string().min(1),
     layout: z.enum(['vollbild', 'bild-im-bild', 'sticker']),
@@ -254,6 +276,7 @@ export const videoAiOverlaySchema = z.discriminatedUnion('kind', [
   }),
   z.object({
     /** A silent cutaway from a b-roll clip over the running speech. */
+    id: overlayId.nullish(),
     kind: z.literal('broll'),
     clipId: videoAiClipIdSchema,
     sourceStart: z.number().min(0),
@@ -261,6 +284,7 @@ export const videoAiOverlaySchema = z.discriminatedUnion('kind', [
     durationSeconds: overlaySeconds,
   }),
   z.object({
+    id: overlayId.nullish(),
     kind: z.literal('logo'),
     placement: z.enum(['ecke', 'abspann']),
   }),
@@ -289,6 +313,8 @@ export const videoAiEdlSchema = z.object({
   version: z.literal(1),
   format: videoAiFormatSchema,
   segments: z.array(videoAiSegmentSchema).min(1),
+  /** Absent on plans stored before 12/2026; readers then see one scene (`ensureScenes`). */
+  scenes: z.array(videoAiSceneSchema).min(1).nullish(),
   /**
    * The unit pulled to the front as the hook; it is then `segments[0]`.
    * Null = no hook. Absent on plans stored before 18.11.2026 — readers infer
@@ -438,7 +464,46 @@ export const videoAiVersionSummarySchema = z.object({
   version: z.number().int().min(1),
   summary: z.string(),
   createdAt: z.string(),
+  /** The version this one was made from: undo goes there. Null on the first cut and old rows. */
+  base: z.number().int().min(1).nullish(),
 });
+
+/** A sentence of the material as the page shows it, in the cut or out of it. */
+export const videoAiSentenceSchema = z.object({
+  unitId: videoAiUnitIdSchema,
+  clipId: videoAiClipIdSchema,
+  /** As transcribed. */
+  text: z.string(),
+  /** As the captions show it, corrections applied. */
+  caption: z.string(),
+  /** Output time; null while the sentence is out. */
+  outStart: z.number().nullable(),
+  outEnd: z.number().nullable(),
+  /** Why it is out; null while it is in. */
+  reason: z.string().nullable(),
+  /** Other takes of the same statement. */
+  takes: z.array(videoAiUnitIdSchema),
+});
+export type VideoAiSentence = z.infer<typeof videoAiSentenceSchema>;
+
+/** One change of a correction round, which can be taken back on its own. */
+export const videoAiChangeSchema = z.object({
+  id: z.string().min(1).max(40),
+  label: z.string(),
+  /** False once it was taken back ("Wieder an" brings it back). */
+  active: z.boolean(),
+});
+export type VideoAiChange = z.infer<typeof videoAiChangeSchema>;
+
+export const videoAiRoundSchema = z.object({
+  version: z.number().int().min(1),
+  /** The scene the round was limited to; null = whole reel. */
+  sceneId: videoAiSceneIdSchema.nullable(),
+  feedback: z.string(),
+  reply: z.string(),
+  changes: z.array(videoAiChangeSchema),
+});
+export type VideoAiRound = z.infer<typeof videoAiRoundSchema>;
 
 /** `ki` = chosen by the model, `ohne-ki` = fallback by speech density ("ohne KI gewählt"). */
 export const videoAiHighlightSourceSchema = z.enum(['ki', 'ohne-ki']);
@@ -546,6 +611,10 @@ export const videoAiProjectDtoSchema = z.object({
   edl: videoAiEdlSchema.nullable(),
   versions: z.array(videoAiVersionSummarySchema),
   omitted: z.array(videoAiOmittedUnitSchema),
+  /** Every sentence of the footage, in recording order. Absent from older servers. */
+  sentences: z.array(videoAiSentenceSchema).nullish(),
+  /** The correction rounds that led to the current version, oldest first. */
+  conversation: z.array(videoAiRoundSchema).nullish(),
   /** Why the cut looks like this; or why the plan is the conservative fallback. */
   rationale: z.string().nullable(),
   /** Opened in the editor: from then on the editor's autosave is the truth, no more rounds. */
@@ -613,10 +682,16 @@ export const videoAiOpSchema = z.discriminatedUnion('kind', [
    */
   z.object({
     kind: z.literal('update_overlay'),
-    index: overlayIndex,
+    /** `overlayId` wins; `index` is the position in the plan before the round. */
+    index: overlayIndex.nullish(),
+    overlayId: overlayId.nullish(),
     overlay: z.record(z.string(), z.unknown()),
   }),
-  z.object({ kind: z.literal('remove_overlay'), index: overlayIndex }),
+  z.object({
+    kind: z.literal('remove_overlay'),
+    index: overlayIndex.nullish(),
+    overlayId: overlayId.nullish(),
+  }),
   z.object({
     kind: z.literal('set_captions'),
     enabled: z.boolean(),
@@ -648,10 +723,38 @@ export const videoAiOpSchema = z.discriminatedUnion('kind', [
     kind: z.literal('set_hook_title'),
     text: z.string().min(1).max(VIDEO_AI_LIMITS.maxOverlayTextChars),
   }),
+  /**
+   * The moves below are the person's alone: the model stays bound to spoken
+   * order (`VIDEO_AI_PERSON_ONLY_OPS`), so it can never change what was meant.
+   * Within the scene, past the next sentence that is in the cut.
+   */
+  z.object({
+    kind: z.literal('move_unit'),
+    unitId: videoAiUnitIdSchema,
+    direction: z.enum(['earlier', 'later']),
+  }),
+  z.object({
+    kind: z.literal('move_scene'),
+    sceneId: videoAiSceneIdSchema,
+    direction: z.enum(['earlier', 'later']),
+  }),
+  /** A whole scene out, or back in with the sentences it had. */
+  z.object({
+    kind: z.literal('set_scene_enabled'),
+    sceneId: videoAiSceneIdSchema,
+    enabled: z.boolean(),
+  }),
+  z.object({ kind: z.literal('set_logo'), mode: z.enum(['immer', 'ende', 'aus']) }),
 ]);
 export type VideoAiOp = z.infer<typeof videoAiOpSchema>;
 
-export const VIDEO_AI_MAX_VERSIONS = 30;
+export const VIDEO_AI_PERSON_ONLY_OPS = [
+  'move_unit',
+  'move_scene',
+] as const satisfies readonly VideoAiOp['kind'][];
+
+/** Every change by hand is a version; past this the oldest one goes. */
+export const VIDEO_AI_MAX_VERSIONS = 100;
 
 /** Direct changes from the preview (restore a sentence, fix a caption word); no model. */
 export const applyVideoAiOpsBodySchema = z.object({
@@ -661,11 +764,20 @@ export const applyVideoAiOpsBodySchema = z.object({
 });
 export type ApplyVideoAiOpsBody = z.infer<typeof applyVideoAiOpsBodySchema>;
 
+/** Takes one change of a round back (`active: false`) or puts it on again. */
+export const setVideoAiChangeBodySchema = z.object({
+  baseVersion: z.number().int().min(1),
+  active: z.boolean(),
+});
+export type SetVideoAiChangeBody = z.infer<typeof setVideoAiChangeBodySchema>;
+
 /** A correction in the person's words; `times` are preview seconds they pointed at. */
 export const reviseVideoAiBodySchema = z.object({
   baseVersion: z.number().int().min(1),
   feedback: z.string().trim().min(2).max(1000),
   times: z.array(z.number().min(0)).max(5).nullish(),
+  /** Only this scene may change; the server refuses anything outside it. */
+  sceneId: videoAiSceneIdSchema.nullish(),
 });
 export type ReviseVideoAiBody = z.infer<typeof reviseVideoAiBodySchema>;
 
