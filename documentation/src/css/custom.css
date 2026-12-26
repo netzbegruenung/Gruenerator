@@ -167,6 +167,29 @@
   display: none;
 }
 
+/* Opens the sidebar on narrow windows; same look as the toggle in the app. */
+.navbar__toggle {
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  margin-left: -0.75rem;
+  margin-right: 0.25rem;
+  border-radius: 0.5rem;
+  color: var(--ifm-font-color-base);
+  transition: background 0.15s ease;
+}
+
+.navbar__toggle:hover {
+  background: var(--surface-chip);
+}
+
+@media (max-width: 996px) {
+  .navbar__toggle {
+    display: flex;
+  }
+}
+
 /* Right side: search icon, then the one filled button. */
 .navbar__items--right {
   gap: 0.5rem;
