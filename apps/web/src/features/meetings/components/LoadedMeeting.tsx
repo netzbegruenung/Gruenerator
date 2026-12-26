@@ -28,7 +28,7 @@ export function LoadedMeeting({ children }: { children: (meeting: Meeting) => Re
   // In the app the list is a native screen under this page.
   const toList = !isEmbedded() && (
     <Link to="/meetings" className="font-bold text-primary-700 underline dark:text-primary-200">
-      Zu allen Meetings
+      Zu den Terminen
     </Link>
   );
 

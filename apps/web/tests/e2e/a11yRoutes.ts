@@ -219,6 +219,12 @@ export const GEMESSEN: GemesseneRoute[] = [
     inhalt: 'Prüf-Terminumfrage',
     admin: true,
   },
+  {
+    muster: '/meetings/reisekosten',
+    url: '/meetings/reisekosten',
+    inhalt: 'Prüf-Reise',
+    admin: true,
+  },
   { muster: '/meetings/termine/neu', url: '/meetings/termine/neu', admin: true },
   {
     muster: '/termine/:token',

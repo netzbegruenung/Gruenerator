@@ -1284,6 +1284,7 @@ const PARAMETER_ROUTEN: Record<string, unknown> = {
     group: { id: PROJEKT_ID, name: 'Prüf-Projekt' },
     alreadyMember: false,
   },
+  '/api/reisekosten/abrechnungen': { abrechnungen: [abrechnung] },
   '/api/reisekosten/abrechnungen/pruef-reise-abc123': abrechnung,
   // Ohne Profil bleibt der Editor im Ladezustand (`profil.isPending`).
   '/api/reisekosten/profil': {

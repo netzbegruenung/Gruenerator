@@ -150,6 +150,9 @@ beforeEach(async () => {
   uploadAudio.mockReset().mockResolvedValue('upload-1');
   server.use(
     http.get('http://localhost/api/schedule-polls', () => HttpResponse.json({ polls: [] })),
+    http.get('http://localhost/api/reisekosten/abrechnungen', () =>
+      HttpResponse.json({ abrechnungen: [] })
+    ),
     http.get('http://localhost/api/meetings', () => HttpResponse.json({ meetings })),
     http.post('http://localhost/api/meetings', async ({ request }) => {
       const body = (await request.json()) as Record<string, unknown>;

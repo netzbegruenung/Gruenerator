@@ -1,4 +1,5 @@
 import { createApiClient, setGlobalApiClient } from '@gruenerator/shared/api';
+import { emptyReisekostenState } from '@gruenerator/shared/reisekosten';
 import { ConfirmDialogProvider, Toaster } from '@gruenerator/ui';
 import { act, waitFor, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
@@ -8,6 +9,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useAuthStore } from '../../stores/authStore';
 import { server } from '../../test/msw-server';
 import { axe, renderWithProviders, screen } from '../../test-utils';
+import ReisekostenListPage from '../reisekosten/ReisekostenListPage';
 
 // The page loads the chat lazily, and that import can take many seconds on a cold
 // or busy machine. Loaded here, it counts against no `findBy*` or test timeout.
@@ -42,6 +44,24 @@ const POLL_ROW = {
   chosen: null,
 };
 
+const CLAIMS = 'http://localhost/api/reisekosten/abrechnungen';
+const EMPTY_CLAIM = emptyReisekostenState();
+const CLAIM = {
+  id: '33333333-3333-4333-8333-333333333333',
+  slug: 'ldk-bielefeld-abc123',
+  titel: 'LDK Bielefeld',
+  status: 'entwurf',
+  state: {
+    ...EMPTY_CLAIM,
+    stammdaten: { name: 'Mira', email: 'mira@example.org' },
+    reise: { ...EMPTY_CLAIM.reise, anlass: 'LDK Bielefeld', reisebeginn: '2026-12-05T08:00' },
+    fahrt: { ...EMPTY_CLAIM.fahrt, bahn: 40 },
+  },
+  belege: [],
+  createdAt: '2026-12-08T09:00:00.000Z',
+  updatedAt: '2026-12-08T09:00:00.000Z',
+};
+
 let meeting: typeof MEETING;
 let exports: Record<string, unknown>[];
 
@@ -58,6 +78,8 @@ async function mount(route = '/meetings/fraktionssitzung-abcd23') {
       <Routes>
         <Route path="/meetings" element={<MeetingsPage />} />
         <Route path="/meetings/aufnahmen" element={<MeetingsPage />} />
+        <Route path="/meetings/reisekosten" element={<MeetingsPage />} />
+        <Route path="/reisekosten" element={<ReisekostenListPage />} />
         <Route path="/meetings/:slug" element={<MeetingPage />} />
         <Route path="*" element={null} />
       </Routes>
@@ -81,6 +103,7 @@ beforeEach(() => {
   exports = [];
   server.use(
     http.get(POLLS, () => HttpResponse.json({ polls: [] })),
+    http.get(CLAIMS, () => HttpResponse.json({ abrechnungen: [] })),
     http.get(`${API}/abcd23`, () => HttpResponse.json(meeting)),
     http.get(`${API}/${ID}/boards`, () =>
       HttpResponse.json({ boards: [{ id: BOARD, title: 'Fraktion' }] })
@@ -129,11 +152,24 @@ describe('the list', () => {
     expect(screen.queryByText('Noch nicht geprüft')).not.toBeInTheDocument();
   });
 
-  it('mixes both halves under „Zuletzt“, the newest first', async () => {
+  it.each([
+    { is_admin: true, path: '/meetings/reisekosten' },
+    { is_admin: false, path: '/reisekosten' },
+  ])('leads from /reisekosten to $path (admin: $is_admin)', async ({ is_admin, path }) => {
+    useAuthStore.setState({ user: { id: 'u1', is_admin } as never });
+    server.use(http.get(CLAIMS, () => HttpResponse.json({ abrechnungen: [CLAIM] })));
+    await mount('/reisekosten');
+    expect(await screen.findByRole('link', { name: /LDK Bielefeld/ })).toBeInTheDocument();
+    expect(screen.getByTestId('path')).toHaveTextContent(path);
+  });
+
+  it('mixes all three under „Zuletzt“, the newest first', async () => {
     list([{}, { id: 'b', slugSuffix: 'b', title: 'AG', startedAt: '2026-12-01T18:00:00.000Z' }]);
     server.use(http.get(POLLS, () => HttpResponse.json({ polls: [POLL_ROW] })));
+    server.use(http.get(CLAIMS, () => HttpResponse.json({ abrechnungen: [CLAIM] })));
     const { user } = await mount('/meetings');
     await screen.findByRole('link', { name: /Klausur.*Terminumfrage/ });
+    await screen.findByText(/^Reisekosten · /);
     const titles = () =>
       within(screen.getByRole('list'))
         .getAllByRole('link')
@@ -141,6 +177,7 @@ describe('the list', () => {
     expect(titles()).toEqual([
       expect.stringMatching(/^Fraktionssitzung.*Aufnahme/),
       expect.stringMatching(/^Klausur/),
+      expect.stringMatching(/^LDK Bielefeld/),
       expect.stringMatching(/^AG/),
     ]);
     await user.type(screen.getByRole('searchbox'), 'nichts');
@@ -168,7 +205,7 @@ describe('the list', () => {
     list([{}]);
     const { user } = await mount('/meetings/aufnahmen');
     await screen.findByRole('link', { name: /Fraktionssitzung/ });
-    await user.type(screen.getByRole('searchbox', { name: 'Meetings durchsuchen' }), 'nichts');
+    await user.type(screen.getByRole('searchbox', { name: 'Termine durchsuchen' }), 'nichts');
     expect(await screen.findByText(/Nichts gefunden/)).toBeInTheDocument();
   });
 
@@ -221,6 +258,27 @@ describe('the list', () => {
     await mount('/meetings/aufnahmen');
     expect(await button('Nochmal versuchen')).toBeInTheDocument();
     expect(screen.queryByText(/Noch (keine|nichts)/)).not.toBeInTheDocument();
+  });
+
+  it('lists the claims on their own tab, and moves one to the trash', async () => {
+    let claims = [CLAIM];
+    server.use(
+      http.get(CLAIMS, () => HttpResponse.json({ abrechnungen: claims })),
+      http.delete(`${CLAIMS}/${CLAIM.id}`, () => {
+        claims = [];
+        return HttpResponse.json({ success: true });
+      })
+    );
+    const { container, user } = await mount('/meetings/reisekosten');
+    expect(await screen.findByRole('link', { name: /LDK Bielefeld/ })).toHaveAttribute(
+      'href',
+      '/reisekosten/ldk-bielefeld-abc123'
+    );
+    expect(screen.getByText(/5\.12\.2026 · .*€ · Entwurf/)).toBeInTheDocument();
+    expect(await axe(container)).toHaveNoViolations();
+    await user.click(await button(/Aktionen|Optionen|Mehr/));
+    await user.click(await item(/Löschen|Papierkorb/));
+    expect(await screen.findByText(/Noch keine Abrechnungen/)).toBeInTheDocument();
   });
 });
 
@@ -325,7 +383,7 @@ describe('the meeting page', () => {
     );
     await mount();
     expect(await screen.findByText(GONE)).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Zu allen Meetings' })).toHaveAttribute(
+    expect(screen.getByRole('link', { name: 'Zu den Terminen' })).toHaveAttribute(
       'href',
       '/meetings'
     );
