@@ -4,6 +4,7 @@ import { type ReactNode } from 'react';
 import {
   type PublicSitePost,
   type PublishedSiteSnapshot,
+  type SiteLanguage,
   type SiteBlock,
   type SiteBlockOf,
   type SiteBlockType,
@@ -43,6 +44,8 @@ export interface SiteEditSlots {
 export interface SectionContext {
   snapshot: PublishedSiteSnapshot;
   mode: SiteRenderMode;
+  /** What the page is translated into; null on German pages. */
+  language: SiteLanguage | null;
   copy: SiteCopy;
   /** The blocks on the page, in order (hidden ones only on the editor canvas). */
   blocks: readonly SiteBlock[];

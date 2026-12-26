@@ -1,10 +1,10 @@
 /** @jsxRuntime automatic @jsxImportSource react */
-import { type PublishedSiteSnapshot } from '@gruenerator/contracts';
+import { type PublishedSiteSnapshot, SITE_EASY_LANGUAGE } from '@gruenerator/contracts';
 
 import { siteCopy } from '../model/copy.js';
 import { sectionGround } from '../model/grounds.js';
 import { furtherPages } from '../model/pages.js';
-import { type SiteLinks } from '../model/paths.js';
+import { pageLanguage, type SiteLinks } from '../model/paths.js';
 
 import { CONTAINER } from './layout.js';
 
@@ -18,16 +18,21 @@ export function SiteFooter({
   snapshot: PublishedSiteSnapshot;
   links: SiteLinks;
 }) {
-  const copy = siteCopy(snapshot.locale);
+  const copy = siteCopy(snapshot.locale, pageLanguage(links));
   const name = snapshot.site_title.trim();
   const pages = furtherPages(snapshot);
-  const items: { href: string; label: string; pageId?: string }[] = [
+  const easy =
+    links.languages?.current.code === SITE_EASY_LANGUAGE
+      ? null
+      : links.languages?.entries.find((entry) => entry.code === SITE_EASY_LANGUAGE);
+  const items: { href: string; label: string; pageId?: string; german?: boolean }[] = [
     ...pages.map((page) => ({
       href: links.page(page.slug),
       label: page.title,
       pageId: page.id,
     })),
     ...(links.blog ? [{ href: links.blog.index, label: copy.blog }] : []),
+    ...(easy ? [{ href: easy.href, label: easy.name, german: true }] : []),
     { href: links.impressum, label: copy.impressum },
     { href: links.datenschutz, label: copy.datenschutz },
     ...(links.report !== null ? [{ href: links.report, label: copy.report }] : []),
@@ -39,15 +44,21 @@ export function SiteFooter({
         className={`${CONTAINER} site:flex site:flex-col site:gap-6 site:py-12 site:md:flex-row site:md:flex-wrap site:md:items-center site:md:justify-between`}
       >
         <p className="site:min-w-0 site:font-[700] site:wrap-anywhere">
-          {name === '' ? copy.partyName : `${name} · ${copy.partyName}`}
+          {name !== '' && `${name} · `}
+          <bdi lang="de">{copy.partyName}</bdi>
         </p>
-        <nav aria-label={pages.length > 0 || links.blog ? copy.footerNavWithPages : copy.legalNav}>
+        <nav
+          aria-label={
+            pages.length > 0 || links.blog || easy ? copy.footerNavWithPages : copy.legalNav
+          }
+        >
           <ul className="site:flex site:flex-wrap site:gap-x-6">
             {items.map((item) => (
               <li key={item.pageId ?? item.label}>
                 <a
                   href={item.href}
                   {...(item.pageId ? { 'data-site-page': item.pageId } : {})}
+                  {...(item.german ? { lang: 'de', hrefLang: 'de' } : {})}
                   className={LEGAL_LINK}
                 >
                   {item.label}

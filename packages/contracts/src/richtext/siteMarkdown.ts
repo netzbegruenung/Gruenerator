@@ -46,6 +46,19 @@ function text(value: string, marks: readonly Mark[]): Node[] {
   ];
 }
 
+const sameMarks = (a: Node, b: Node): boolean =>
+  JSON.stringify(a.marks ?? []) === JSON.stringify(b.marks ?? []);
+
+/** An escaped character arrives as a token of its own; it belongs to the text around it. */
+const joinText = (nodes: readonly Node[]): Node[] =>
+  nodes.reduce<Node[]>((out, node) => {
+    const last = out.at(-1);
+    if (last?.type === 'text' && node.type === 'text' && sameMarks(last, node)) {
+      out[out.length - 1] = { ...last, text: `${last.text ?? ''}${node.text ?? ''}` };
+    } else out.push(node);
+    return out;
+  }, []);
+
 const UNDERLINE_OPEN = /^<u>$/i;
 const UNDERLINE_CLOSE = /^<\/u>$/i;
 
@@ -98,15 +111,17 @@ function inline(tokens: readonly Token[] | undefined, outer: readonly Mark[]): N
         out.push(...text((token as { text?: string }).text ?? '', marks));
     }
   }
-  return out;
+  return joinText(out);
 }
 
 const paragraph = (content: Node[]): Node =>
   content.length ? { type: 'paragraph', content } : { type: 'paragraph' };
 
 function list(token: Tokens.List): Node {
+  const start = token.ordered && typeof token.start === 'number' ? token.start : 1;
   return {
     type: token.ordered ? 'orderedList' : 'bulletList',
+    ...(start === 1 ? {} : { attrs: { start } }),
     content: token.items.map((item) => {
       const content: Node[] = [];
       let run: Node[] = [];
@@ -248,13 +263,25 @@ const hrefOf = (node: Node): string | null => {
 /** Characters that would read back as markup; escaped so a text survives read and write. */
 const escapeMarkdown = (value: string): string => value.replace(/([\\`*_[\]<])/g, '\\$1');
 
+/** Line starts that would read back as a list, heading, quote, rule or code fence. */
+const escapeLineStarts = (md: string): string =>
+  md
+    .replace(/^([ \t]*\d{1,9})([.)])(?=\s|$)/gm, '$1\\$2')
+    .replace(/^([ \t]*)([-+](?=\s|$)|-(?=-)|#{1,6}(?=\s|$)|>|~(?=~~)|=+(?=[ \t]*$))/gm, '$1\\$2');
+
 function styled(node: Node): string {
   const marks = new Set(node.marks?.map((mark) => mark.type));
-  let value = escapeMarkdown(node.text ?? '');
+  // Blanks at the edge of a mark stay outside: `**so **` does not read back as bold.
+  const raw = node.text ?? '';
+  const inner = raw.trim();
+  if (!inner) return raw;
+  const before = raw.slice(0, raw.length - raw.trimStart().length);
+  const after = raw.slice(raw.trimEnd().length);
+  let value = escapeMarkdown(inner);
   if (marks.has('bold')) value = `**${value}**`;
   if (marks.has('italic')) value = `*${value}*`;
   if (marks.has('underline')) value = `<u>${value}</u>`;
-  return value;
+  return `${before}${value}${after}`;
 }
 
 /** Neighbouring text nodes with the same link target form one `[…](…)`. */
@@ -288,13 +315,16 @@ function inlineOut(nodes: readonly Node[] | undefined): string {
 
 function listOut(node: Node, depth: number): string {
   const indent = '  '.repeat(depth);
+  const start = node.attrs?.['start'];
+  const first = typeof start === 'number' ? start : 1;
   return (node.content ?? [])
     .map((item, index) => {
-      const marker = node.type === 'orderedList' ? `${index + 1}.` : '-';
+      const marker = node.type === 'orderedList' ? `${first + index}.` : '-';
       const lines = (item.content ?? []).map((child, i) => {
         if (child.type === 'bulletList' || child.type === 'orderedList')
           return listOut(child, depth + 1);
-        return i === 0 ? inlineOut(child.content) : `${indent}  ${inlineOut(child.content)}`;
+        const line = escapeLineStarts(inlineOut(child.content));
+        return i === 0 ? line : `${indent}  ${line}`;
       });
       return `${indent}${marker} ${lines.join('\n')}`;
     })
@@ -333,7 +363,7 @@ function blocksOut(nodes: readonly Node[] | undefined): string {
         const title = caption ? ` "${caption.replace(/(["\\])/g, '\\$1')}"` : '';
         return `![${escapeMarkdown(textAttr(node, 'alt'))}](${src}${title})`;
       }
-      return inlineOut(node.content);
+      return escapeLineStarts(inlineOut(node.content));
     })
     .filter((part) => part.trim() !== '')
     .join('\n\n');

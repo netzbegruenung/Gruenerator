@@ -14,17 +14,21 @@ import { createContext, type ReactNode, useContext } from 'react';
 
 const NO_CREDITS: UnsplashCredits = {};
 const ImageCreditsContext = createContext<UnsplashCredits>(NO_CREDITS);
+/** „Foto“ in the page's language. */
+const PhotoLabelContext = createContext('Foto');
 
 export function ImageCreditsProvider({
   credits,
+  photoLabel = 'Foto',
   children,
 }: {
   credits: UnsplashCredits | undefined;
+  photoLabel?: string;
   children: ReactNode;
 }) {
   return (
     <ImageCreditsContext.Provider value={credits ?? NO_CREDITS}>
-      {children}
+      <PhotoLabelContext.Provider value={photoLabel}>{children}</PhotoLabelContext.Provider>
     </ImageCreditsContext.Provider>
   );
 }
@@ -49,11 +53,12 @@ export function ImageCreditText({
   owed: NonNullable<ImageCreditOf>;
   linked?: boolean;
 }) {
+  const label = useContext(PhotoLabelContext);
   const { credit } = owed;
-  if (!linked) return <>{credit ? `Foto: ${credit.photographer} / Unsplash` : 'Foto: Unsplash'}</>;
+  if (!linked) return <>{`${label}: ${credit ? `${credit.photographer} / ` : ''}Unsplash`}</>;
   return (
     <>
-      {'Foto: '}
+      {`${label}: `}
       {credit && (
         <>
           <a href={credit.profileUrl}>{credit.photographer}</a>

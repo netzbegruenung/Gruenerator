@@ -102,6 +102,7 @@ import {
 } from './services/sites/customDomainHosts.js';
 import { customDomainTarget, startCustomDomainCheck } from './services/sites/customDomains.js';
 import { startDomainOrderSync } from './services/sites/domainOrders.js';
+import { publicSiteLanguages } from './services/sites/languages/languageVersions.js';
 import { loadPublishedSite } from './services/sites/publishedSite.js';
 import { loadSitePreview } from './services/sites/sitePreview.js';
 import { startCleanupScheduler as startExportCleanup } from './services/subtitler/exportCleanupService.js';
@@ -319,6 +320,7 @@ async function startWorker(): Promise<void> {
               robots: SITE_ROBOTS,
               loadSnapshot: loadPublishedSite,
               blog: publicBlog,
+              languages: publicSiteLanguages,
               unsplashCredits,
               loadPreview: loadSitePreview,
               chatbot: {

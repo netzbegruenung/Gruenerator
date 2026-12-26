@@ -1,8 +1,11 @@
-import { type SupportedLocale } from '@gruenerator/contracts';
+import { type SiteLanguage, type SupportedLocale } from '@gruenerator/contracts';
 
-export function siteCopy(locale: SupportedLocale) {
+import { TRANSLATED_COPY } from './copyLanguages.js';
+
+/** `language`: the page is a translation; what has no translation stays German. */
+export function siteCopy(locale: SupportedLocale, language?: SiteLanguage | null) {
   const at = locale === 'de-AT';
-  return {
+  const german = {
     partyName: at ? 'Die Grünen – Die Grüne Alternative' : 'Bündnis 90/Die Grünen',
     partyShort: at ? 'Die Grünen' : 'Bündnis 90/Die Grünen',
     skipLink: 'Zum Inhalt springen',
@@ -98,5 +101,23 @@ export function siteCopy(locale: SupportedLocale) {
       minutes === 1 ? '1 Minute Lesezeit' : `${minutes} Minuten Lesezeit`,
     emptyPosts: 'Noch keine veröffentlichten Artikel',
     emptyBlog: 'Hier erscheinen bald Artikel.',
+    photo: 'Foto',
+    arrow: '→',
+    // Language versions
+    languageMenu: 'Sprache',
+    easyLanguage: 'Leichte Sprache',
+    machineTranslated: 'Diese Seite wurde mit KI übersetzt.',
+    germanOriginal: 'Zum deutschen Original',
+    // Verbatim from PLATFORM_CONTENT.instagram in components/consent/EmbedConsentPlaceholder.tsx.
+    consentLoad: 'Instagram-Inhalte laden',
+    consentText:
+      'Durch Klicken auf "Instagram-Inhalte laden" werden Inhalte von Instagram eingebettet. Dabei werden Daten an Meta Platforms Ireland Ltd. (und ggf. Meta Platforms Inc. in den USA) übermittelt.',
+    consentWarning:
+      'Die USA gelten nach EU-Recht als Land mit unzureichendem Datenschutzniveau. Meta verarbeitet Ihre Daten gemäß der Instagram-Datenschutzrichtlinie.',
+    consentRemember: 'Meine Auswahl für diesen Browser merken',
+    learnMore: 'Mehr erfahren',
+    instagramProfile: (username: string) => `Instagram-Profil von @${username}`,
+    instagramOpen: (username: string) => `Profil @${username} auf Instagram öffnen`,
   } as const;
+  return { ...german, ...(language ? TRANSLATED_COPY[language] : {}) };
 }
