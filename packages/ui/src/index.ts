@@ -272,13 +272,29 @@ export {
   type WidgetPlacement,
 } from './components/widget-card';
 export {
-  OverviewCard,
-  OverviewGrid,
-  OverviewIcon,
-  OverviewSection,
-  overviewAction,
-  type OverviewCardProps,
-} from './components/overview-card';
+  EntryContent,
+  EntryList,
+  EntryRow,
+  entryListPage,
+  entryRow,
+  entryRowLink,
+  type EntryRowProps,
+} from './components/entry-list';
+export {
+  ImageThumb,
+  NotebookThumb,
+  PeopleThumb,
+  PollThumb,
+  ProjectThumb,
+  RecipeThumb,
+  RecordingThumb,
+} from './components/entry-thumbs';
+export {
+  ListHeader,
+  listHeaderTool,
+  NewButton,
+  type ListHeaderProps,
+} from './components/list-header';
 export { DialogFrame } from './components/dialog-frame';
 export { AdvancedSettings, SettingRow } from './components/setting-row';
 export {

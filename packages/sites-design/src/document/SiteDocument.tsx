@@ -3,15 +3,17 @@ import {
   heroBackdrop,
   heroOnPhoto,
   type PublishedSiteSnapshot,
+  SITE_EASY_LANGUAGE,
   type UnsplashCredits,
 } from '@gruenerator/contracts';
 
 import { type SiteBlogData } from '../model/blog.js';
 import { SITE_FAVICON_PATH } from '../model/favicon.js';
+import { siteCopy } from '../model/copy.js';
 import { siteFontFaceCss, siteFontPreloads, type SiteFontFile } from '../model/fonts.js';
 import { siteImageAttrs, sizedSrc } from '../model/images.js';
 import { type SiteBlogView, type SiteDocumentKind, siteMeta } from '../model/meta.js';
-import { type SiteLinks } from '../model/paths.js';
+import { pageLanguage, type SiteLinks } from '../model/paths.js';
 import { siteRootAttributes } from '../model/root.js';
 import { visibleBlocks } from '../model/visibility.js';
 import { SiteArticleBody } from '../site/blog/SiteArticleBody.js';
@@ -20,6 +22,7 @@ import { ImageCreditsProvider } from '../site/ImageCredit.js';
 import { SiteChatFrame, SiteChatLauncher, type SiteChatView } from '../site/SiteChat.js';
 import { SiteBody, SiteShell } from '../site/SiteBody.js';
 import { CONTAINER } from '../site/layout.js';
+import { type SiteEasyText, SiteEasyBody } from '../site/SiteEasyBody.js';
 import { SiteLegalBody } from '../site/SiteLegalBody.js';
 
 export interface SiteDocumentProps {
@@ -46,6 +49,8 @@ export interface SiteDocumentProps {
   chat?: SiteChatView & { scriptSrc: string };
   /** `<Website>/chat`, set with `chat`. */
   chatPath?: string;
+  /** The text shown when `document` is `easy`. */
+  easyText?: SiteEasyText;
 }
 
 /** JSON for a `<script type="application/ld+json">`: no `<` can close the element. */
@@ -68,7 +73,9 @@ export function SiteDocument({
   usesUnsplash = false,
   chat,
   chatPath,
+  easyText,
 }: SiteDocumentProps) {
+  const language = pageLanguage(links);
   const chatLinks = chat && chatPath ? { chat: chatPath, datenschutz: links.datenschutz } : null;
   const meta = siteMeta(snapshot, document, pageId, blogView);
   const article = blogView?.kind === 'article' ? blogView.article.post : null;
@@ -83,7 +90,7 @@ export function SiteDocument({
   const image = shareSrc?.startsWith('/') ? `${origin}${shareSrc}` : shareSrc;
 
   return (
-    <html {...siteRootAttributes(snapshot)}>
+    <html {...siteRootAttributes(snapshot, language)}>
       <head>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -94,6 +101,16 @@ export function SiteDocument({
           content={robots === 'noindex' ? 'noindex, nofollow' : 'index, follow'}
         />
         <link rel="canonical" href={canonical} />
+        {links.languages?.entries
+          .filter((entry) => entry.code !== SITE_EASY_LANGUAGE)
+          .map((entry) => (
+            <link
+              key={entry.code}
+              rel="alternate"
+              hrefLang={entry.code}
+              href={`${origin}${entry.href}`}
+            />
+          ))}
         {snapshot.locale === 'de-DE' && (
           <link rel="icon" type="image/svg+xml" href={SITE_FAVICON_PATH} />
         )}
@@ -110,10 +127,10 @@ export function SiteDocument({
         <meta property="og:title" content={meta.title} />
         <meta property="og:description" content={meta.description} />
         <meta property="og:url" content={canonical} />
-        <meta property="og:locale" content={meta.ogLocale} />
+        {!language && <meta property="og:locale" content={meta.ogLocale} />}
         {image && <meta property="og:image" content={image} />}
         <meta name="twitter:card" content={image ? 'summary_large_image' : 'summary'} />
-        {siteFontPreloads(snapshot.locale).map((file) => (
+        {siteFontPreloads(snapshot.locale, language).map((file) => (
           <link
             key={file}
             rel="preload"
@@ -135,7 +152,9 @@ export function SiteDocument({
           />
         )}
         <link rel="stylesheet" href={stylesheetHref} />
-        <style dangerouslySetInnerHTML={{ __html: siteFontFaceCss(snapshot.locale, fontUrl) }} />
+        <style
+          dangerouslySetInnerHTML={{ __html: siteFontFaceCss(snapshot.locale, fontUrl, language) }}
+        />
         {article && (
           <script
             type="application/ld+json"
@@ -160,7 +179,10 @@ export function SiteDocument({
         )}
       </head>
       <body>
-        <ImageCreditsProvider credits={imageCredits}>
+        <ImageCreditsProvider
+          credits={imageCredits}
+          photoLabel={siteCopy(snapshot.locale, language).photo}
+        >
           {blogView?.kind === 'index' ? (
             <SiteBlogBody snapshot={snapshot} links={links} index={blogView.index} />
           ) : blogView?.kind === 'article' ? (
@@ -173,6 +195,8 @@ export function SiteDocument({
                 </div>
               </div>
             </SiteShell>
+          ) : document === 'easy' && easyText ? (
+            <SiteEasyBody snapshot={snapshot} links={links} text={easyText} />
           ) : document === 'impressum' || document === 'datenschutz' ? (
             <SiteLegalBody
               snapshot={snapshot}
@@ -193,7 +217,10 @@ export function SiteDocument({
           )}
         </ImageCreditsProvider>
         {chat?.launcher && chatLinks && document !== 'chat' && (
-          <SiteChatLauncher chat={chat} links={chatLinks} />
+          // The Chatbot speaks German on every page.
+          <div {...(language ? { lang: 'de', dir: 'ltr' } : {})}>
+            <SiteChatLauncher chat={chat} links={chatLinks} />
+          </div>
         )}
         {consentScriptSrc && <script type="module" src={consentScriptSrc} />}
         {chat?.launcher && document !== 'chat' && <script type="module" src={chat.scriptSrc} />}

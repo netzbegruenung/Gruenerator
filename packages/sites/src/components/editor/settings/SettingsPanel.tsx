@@ -9,6 +9,7 @@ import { rememberedLegal } from '../../../hooks/legalSaveGate';
 import { type HandleCheck } from '../../../hooks/useHandleCheck';
 import { useSite, useSiteLocale } from '../../../hooks/useSite';
 import { useSiteChatbot } from '../../../hooks/useSiteChatbot';
+import { useSiteLanguages } from '../../../hooks/useSiteLanguages';
 import { useToast } from '../../../hooks/useToast';
 import { useSitesSupport } from '../../../SitesContext';
 import { useEditorPrefs, useMultiPage } from '../../../stores/editorPrefsStore';
@@ -237,6 +238,47 @@ function ChatbotRow({ siteId, onOpen }: { siteId: string; onOpen: () => void }) 
   );
 }
 
+/** „Sprachen“: on, the editor has a tab of its own for them; off, the versions rest. */
+function LanguagesRows() {
+  const titleId = useId();
+  const detailId = useId();
+  const toast = useToast();
+  const openTab = useEditorStore((s) => s.openSidebarTab);
+  const { data, update, isBusy } = useSiteLanguages();
+  const enabled = data?.enabled ?? false;
+  const toggle = async (next: boolean) => {
+    try {
+      await update({ enabled: next });
+    } catch (err) {
+      handleApiError(err, toast);
+    }
+  };
+  return (
+    <>
+      <li className="flex min-h-[60px] items-center gap-3 px-4 py-2">
+        <span className="min-w-0 flex-1">
+          <span id={titleId} className="block font-semibold text-foreground">
+            Sprachen
+          </span>
+          <span id={detailId} className="block text-sm text-grey-600 dark:text-grey-400">
+            {!enabled && data && data.versions.length > 0
+              ? 'Aus: Deine Fassungen sind offline, bleiben aber gespeichert'
+              : 'Übersetzungen und Leichte Sprache'}
+          </span>
+        </span>
+        <Switch
+          aria-labelledby={titleId}
+          aria-describedby={detailId}
+          checked={enabled}
+          disabled={!data || isBusy}
+          onCheckedChange={(next) => void toggle(next)}
+        />
+      </li>
+      {enabled && <Row title="Sprachen bearbeiten" onClick={() => openTab('sprachen')} />}
+    </>
+  );
+}
+
 function VariantStatus() {
   const variant = useDraft((d) => d.variant);
   const blocks = useDraft((d) => d.pages[0]?.blocks ?? []);
@@ -364,6 +406,7 @@ export function SettingsPanel() {
               onClick={() => setView('impressum')}
             />
             <ChatbotRow siteId={site.id} onOpen={() => setView('chatbot')} />
+            <LanguagesRows />
           </Group>
         )}
         {openSupport && (

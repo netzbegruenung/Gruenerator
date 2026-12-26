@@ -4,10 +4,17 @@ import {
   type PushGroupId,
 } from '@gruenerator/contracts';
 import { getContractsClient } from '@gruenerator/shared/api';
+import { useAuthStore } from '@gruenerator/shared/stores';
 import { useCallback, useEffect, useState } from 'react';
 import { Alert, Linking, Platform } from 'react-native';
 
-import { disablePush, enablePush, isPushEnabled } from '../../services/push/pushRegistration';
+import { DEV_AUTH_BYPASS } from '../../services/devAuth';
+import {
+  disablePush,
+  enablePush,
+  isPushEnabled,
+  sendTestPush,
+} from '../../services/push/pushRegistration';
 import { openUrl } from '../../services/share';
 
 import { SettingsRow, SettingsSection } from './SettingsScreen';
@@ -100,6 +107,27 @@ async function switchDevice(value: boolean): Promise<boolean> {
   return result === 'enabled';
 }
 
+/** Instance admins only (the server checks too): does a push reach this device? */
+function PushTestSection() {
+  const [sending, setSending] = useState(false);
+
+  const send = () => {
+    setSending(true);
+    void sendTestPush()
+      .then((problem) => {
+        if (problem) Alert.alert('Test-Push nicht gesendet', problem);
+      })
+      .catch(() => Alert.alert('Fehler', 'Der Server ist nicht erreichbar.'))
+      .finally(() => setSending(false));
+  };
+
+  return (
+    <SettingsSection title="Admin" note="Schickt eine Mitteilung nur an dieses Gerät.">
+      <SettingsRow title="Test-Push senden" action="default" onPress={send} disabled={sending} />
+    </SettingsSection>
+  );
+}
+
 /**
  * App push for this device: one opt-in switch, then the groups from
  * `PUSH_NOTIFICATION_GROUPS`. The groups write the same per-type preferences
@@ -107,6 +135,7 @@ async function switchDevice(value: boolean): Promise<boolean> {
  * bell shows), so switching a group on switches both.
  */
 export function PushSettingsSection() {
+  const isAdmin = useAuthStore((s) => s.user?.is_admin === true) || DEV_AUTH_BYPASS;
   const [enabled, setEnabled] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [prefs, setPrefs] = useState<Preferences | null>(null);
@@ -189,6 +218,7 @@ export function PushSettingsSection() {
           ))}
         </SettingsSection>
       ) : null}
+      {enabled && isAdmin ? <PushTestSection /> : null}
     </>
   );
 }

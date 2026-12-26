@@ -66,6 +66,7 @@ import {
   subscribeThreadTags,
   type ExternalThreadEntry,
 } from './GrueneratorThreadListAdapter';
+import { mcpShimSandbox } from './mcpShim';
 import { toMcpWidgetOutput } from './mcpWidgetOutput';
 import { MESSAGE_QUEUE_ENABLED } from './messageQueueFlag';
 import { splitLiveTurn } from './resumableStream';
@@ -672,9 +673,12 @@ export function GrueneratorChatRuntimeProvider({
     // (string-url) fetch to the standard fetch signature it expects.
     const bridgeFetch: typeof fetch = (input, init) =>
       fetchFn(typeof input === 'string' ? input : input.toString(), init);
+    const sandbox = mcpShimSandbox(window.location.origin);
     return McpAppRenderer({
       host: McpAppsRemoteHost({ url: mcpAppsUrl, fetch: bridgeFetch }),
       hostInfo: { name: 'gruenerator', version: '1.0.0' },
+      // Our own shim host instead of assistant-ui's; see mcpShim.ts.
+      ...(sandbox ? { sandbox } : {}),
       // The widget gets the tool's own result (structuredContent + content
       // blocks), not the model-facing part result; see mcpWidgetOutput.ts.
       forPart: (part) => {

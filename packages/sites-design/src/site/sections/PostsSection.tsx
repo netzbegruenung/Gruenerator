@@ -51,11 +51,11 @@ export function PostsSection({ ctx, place }: { ctx: SectionContext; place: Place
               // While editing, no link: a click places the cursor in the label.
               <span data-field={linkField} className={ALL_POSTS}>
                 {ctx.edit.text(linkField, copy.allPosts)}
-                {' →'}
+                {` ${copy.arrow}`}
               </span>
             ) : (
               <a href={links.index} className={ALL_POSTS}>
-                {`${linkLabel} →`}
+                {`${linkLabel} ${copy.arrow}`}
               </a>
             ))}
         </div>
@@ -63,6 +63,8 @@ export function PostsSection({ ctx, place }: { ctx: SectionContext; place: Place
           <Placeholder field={`blocks.${block.id}`} text={copy.emptyPosts} mode={ctx.mode} />
         ) : (
           <ul
+            // Articles are never translated: on a translated page they stay marked as German.
+            {...(ctx.language ? { lang: 'de', dir: 'ltr' } : {})}
             className={`site:grid site:gap-7 ${twoColumns ? 'site:md:grid-cols-2' : 'site:sm:grid-cols-2 site:lg:grid-cols-3'}`}
           >
             {posts.map((post) => (

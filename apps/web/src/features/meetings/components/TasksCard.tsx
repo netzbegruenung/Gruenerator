@@ -4,10 +4,10 @@ import { useState } from 'react';
 import { PiDotsThree, PiListChecks } from 'react-icons/pi';
 import { Link } from 'react-router-dom';
 
+import { ActionMenu } from '../../../components/common/ActionMenu';
 import { tasksAsList } from '../copyTasks';
 import { personName } from '../people';
 
-import { ActionMenu } from './ActionMenu';
 import { ExportDialog } from './ExportDialog';
 import { Person } from './Person';
 

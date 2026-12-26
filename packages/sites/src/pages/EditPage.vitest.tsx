@@ -42,6 +42,7 @@ vi.mock('../draft/useSiteDraftSession', () => ({
       () => hoisted.session.current
     ),
 }));
+vi.mock('../hooks/useSiteLanguages', () => ({ useLanguagesEnabled: () => false }));
 // The canvas asks the blog for its published articles; none here.
 vi.mock('../blog/blogApi', () => ({ useLatestPostsPreview: () => [] }));
 vi.mock('../SitesContext', () => ({

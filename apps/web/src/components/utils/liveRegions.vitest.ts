@@ -61,7 +61,6 @@ const PERSISTENT: Record<string, [number, string]> = {
   'apps/web/src/features/meetings/components/LoadedMeeting.tsx': [1, STATE],
   'apps/web/src/features/meetings/termine/EditPollPage.tsx': [1, STATE],
   'apps/web/src/features/meetings/termine/PollPage.tsx': [1, STATE],
-  'apps/web/src/features/meetings/termine/PollsPage.tsx': [1, STATE],
   'apps/web/src/features/meetings/termine/SaveBar.tsx': [1, 'progress line, there from the start'],
   'apps/web/src/features/meetings/termine/WeekEditor.tsx': [1, 'shown week, there from the start'],
   'apps/web/src/features/parteitage/ParteitagPage.tsx': [1, STATE],

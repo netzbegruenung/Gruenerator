@@ -15,6 +15,10 @@ const registerPushDevice = vi.fn(async (_input: Record<string, unknown>) => ({
 }));
 const unregisterPushDevice = vi.fn(async (_userId: string, _id: string) => {});
 vi.mock('../../services/push/pushDevices.js', () => ({ registerPushDevice, unregisterPushDevice }));
+const sendTestPush = vi.fn();
+vi.mock('../../services/push/pushDelivery.js', () => ({ sendTestPush }));
+const requireInstanceAdmin = vi.fn();
+vi.mock('../../utils/adminAuthz.js', () => ({ requireInstanceAdmin }));
 vi.mock('../../utils/logger.js', () => ({
   createLogger: () => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 }));
@@ -92,5 +96,34 @@ describe('pushContractRouter.unregister', () => {
   it('deletes only within the authenticated user', async () => {
     await pushContractRouter.unregister({ req: req('u1'), params: { id: 'd1' } } as never);
     expect(unregisterPushDevice).toHaveBeenCalledWith('u1', 'd1');
+  });
+});
+
+describe('pushContractRouter.test', () => {
+  const call = () => pushContractRouter.test({ req: req('u1'), params: { id: 'd1' } } as never);
+
+  it('refuses anyone who is not an instance admin, without sending', async () => {
+    requireInstanceAdmin.mockResolvedValue(false);
+    expect((await call()).status).toBe(403);
+    expect(sendTestPush).not.toHaveBeenCalled();
+  });
+
+  it('passes on what Apple or Google answered', async () => {
+    requireInstanceAdmin.mockResolvedValue(true);
+    sendTestPush.mockResolvedValueOnce({ ok: true });
+    expect(await call()).toEqual({ status: 200, body: { sent: true, reason: null } });
+    expect(sendTestPush).toHaveBeenCalledWith('u1', 'd1');
+
+    sendTestPush.mockResolvedValueOnce({ ok: false, status: 403, reason: 'InvalidProviderToken' });
+    expect(await call()).toEqual({
+      status: 200,
+      body: { sent: false, reason: '403 InvalidProviderToken' },
+    });
+  });
+
+  it('answers 404 for a device that is not registered', async () => {
+    requireInstanceAdmin.mockResolvedValue(true);
+    sendTestPush.mockResolvedValue(null);
+    expect((await call()).status).toBe(404);
   });
 });

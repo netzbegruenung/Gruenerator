@@ -190,6 +190,12 @@ export const GEMESSEN: GemesseneRoute[] = [
   { muster: '/parteitage', url: '/parteitage', admin: true },
   { muster: '/meetings', url: '/meetings', inhalt: 'Prüf-Meeting', admin: true },
   {
+    muster: '/meetings/aufnahmen',
+    url: '/meetings/aufnahmen',
+    inhalt: 'Prüf-Meeting',
+    admin: true,
+  },
+  {
     muster: '/meetings/:slug',
     url: '/meetings/pruef-meeting-abcd23',
     inhalt: 'Wir prüfen den Kontrast.',
