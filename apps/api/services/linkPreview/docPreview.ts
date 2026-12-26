@@ -1,12 +1,13 @@
 import { gunzipSync } from 'zlib';
 
-import { blockNoteXmlToHtml } from '@gruenerator/hocuspocus';
+import { blockNoteToHtml } from '@gruenerator/hocuspocus';
 import * as Y from 'yjs';
 
 import { type CollaborativeDocument } from '../../database/schema/collaborative.js';
 import { type YjsDocumentSnapshotRow } from '../../database/schema/yjs.js';
 import { getPostgresInstance } from '../../database/services/PostgresService/PostgresService.js';
 import { DOCS_SUBTYPES } from '../docs/constants.js';
+import { docHtmlToText } from '../docs/docHtml.js';
 
 export interface DocPreview {
   title: string;
@@ -55,13 +56,7 @@ export async function loadDocPreview(id: string): Promise<DocPreview | null> {
       try {
         const ydoc = new Y.Doc();
         Y.applyUpdate(ydoc, gunzipSync(snapshots[0].snapshot_data));
-        let text = blockNoteXmlToHtml(ydoc.getXmlFragment('document-store').toString());
-        let prev = '';
-        while (prev !== text) {
-          prev = text;
-          text = text.replace(/<[^>]+>/g, '');
-        }
-        text = text.replace(/\s+/g, ' ').trim();
+        const text = docHtmlToText(blockNoteToHtml(ydoc.getXmlFragment('document-store')));
         if (text.length > 0) description = text;
       } catch {
         // Not a BlockNote document (sheet, slides) or an unreadable snapshot.

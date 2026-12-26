@@ -11,7 +11,11 @@ import {
   SITE_CHATBOT_MESSAGES,
   type SiteChatbotTheme,
   siteChatbotThemeSchema,
+  SITE_EASY_LANGUAGE,
+  siteLanguageSchema,
   type SiteTermKind,
+  type SiteVersionLanguage,
+  siteVersionLanguageSchema,
   type UnsplashCredits,
 } from '@gruenerator/contracts';
 import {
@@ -34,6 +38,9 @@ import {
 } from 'express';
 
 import { type PublicBlog } from '../../../services/sites/blog/publicBlog.js';
+import { easyTextOf } from '../../../services/sites/languages/easyText.js';
+import { type PublicSiteLanguages } from '../../../services/sites/languages/languageVersions.js';
+import { translateSnapshot } from '../../../services/sites/languages/siteTexts.js';
 import { SITE_PREVIEW_PATH, type SitePreview } from '../../../services/sites/sitePreview.js';
 import { createLogger } from '../../../utils/logger.js';
 import { stockImageHandler } from '../../image/stockImage.js';
@@ -72,6 +79,12 @@ export interface SitePagesOptions {
   loadSnapshot: (handle: string) => Promise<PublishedSiteSnapshot | null>;
   /** The published articles of a Website (`services/sites/blog/publicBlog.ts`). */
   blog: PublicBlog;
+  /** The language versions of a one-pager (`services/sites/languages`); absent: none. */
+  languages?: (
+    handle: string,
+    snapshot: PublishedSiteSnapshot,
+    wanted: SiteVersionLanguage | null
+  ) => Promise<PublicSiteLanguages>;
   /** Credits of the Unsplash photos a page shows (`services/unsplash/unsplashPhotos.ts`). */
   unsplashCredits: (urls: Iterable<string>) => Promise<UnsplashCredits>;
   /** The active own domain of a handle; `grsites.de/<handle>` then sends visitors there. */
@@ -132,6 +145,7 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     robots,
     loadSnapshot,
     blog,
+    languages,
     unsplashCredits,
     customHostnameFor,
     loadPreview,
@@ -360,7 +374,18 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     req: Request,
     res: Response,
     site: OpenSite,
-    input: Pick<RenderSitePageInput, 'document' | 'pageId' | 'blogView' | 'hasBlog' | 'latestPosts'>
+    input: Pick<
+      RenderSitePageInput,
+      | 'document'
+      | 'pageId'
+      | 'blogView'
+      | 'hasBlog'
+      | 'latestPosts'
+      | 'languages'
+      | 'language'
+      | 'translationNotice'
+      | 'easyText'
+    >
   ): Promise<void> {
     // Every page of a Website with an answering Chatbot carries its button.
     const chat = (await chatbot?.view(site.handle)) ?? null;
@@ -378,11 +403,12 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       reportEmail,
       robots,
     });
+    const translated = siteLanguageSchema.safeParse(input.language);
     // The button and the chat page frame the chat from this Website's own origin.
     const frames = chat !== null && (chat.launcher || input.document === 'chat');
     sendCached(req, res, html, {
       'Content-Security-Policy': siteCsp(
-        assets.styleHash(site.snapshot.locale),
+        assets.styleHash(site.snapshot.locale, translated.success ? translated.data : null),
         [],
         frames ? { chat: 'frame' } : {}
       ),
@@ -401,11 +427,29 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
       const { pages } = site.snapshot.sections;
       // pages[0] is the home page; a further page is reached by its exact slug only.
       const found = slug === null ? null : pages.slice(1).find((p) => p.slug === slug);
-      if (slug !== null && !found) {
+      // A further page keeps its path; only a free one can name a language.
+      const parsed = siteVersionLanguageSchema.safeParse(found ? null : slug);
+      const wanted = parsed.success ? parsed.data : null;
+      const versions =
+        document === 'home' || wanted
+          ? ((await languages?.(site.handle, site.snapshot, wanted)) ?? null)
+          : null;
+      if (slug !== null && !found && !(wanted && versions?.languages.includes(wanted))) {
         sendSiteNotFound(res);
         return;
       }
-      const shown = document === 'home' ? pages[0] : found;
+      if (wanted === SITE_EASY_LANGUAGE) {
+        await sendPage(req, res, site, {
+          document: 'easy',
+          hasBlog: await blog.hasPublicPosts(site.handle),
+          languages: versions?.languages ?? [],
+          language: wanted,
+          easyText: easyTextOf(versions?.easyText ?? ''),
+        });
+        return;
+      }
+      const isHome = document === 'home' || wanted !== null;
+      const shown = isHome ? pages[0] : found;
       const postsBlock = shown?.blocks.find((block) => block.type === 'posts');
       const [hasBlog, latest] = await Promise.all([
         blog.hasPublicPosts(site.handle),
@@ -418,9 +462,14 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
             })
           : null,
       ]);
-      await sendPage(req, res, site, {
-        document,
+      const shownSite = versions?.translations
+        ? { ...site, snapshot: translateSnapshot(site.snapshot, versions.translations) }
+        : site;
+      await sendPage(req, res, shownSite, {
+        document: isHome ? 'home' : document,
         ...(found ? { pageId: found.id } : {}),
+        ...(versions ? { languages: versions.languages, translationNotice: versions.notice } : {}),
+        ...(wanted ? { language: wanted } : {}),
         hasBlog,
         ...(latest ? { latestPosts: latest.posts } : {}),
       });
@@ -809,10 +858,14 @@ export function createSitePagesRouter(options: SitePagesOptions): Router {
     if (!site) return;
     const { paths } = site;
     const at = (path: string) => `${site.renderOrigin}${path}`;
-    const index = await blog.publicBlogIndex(site.handle);
+    const [index, versions] = await Promise.all([
+      blog.publicBlogIndex(site.handle),
+      languages?.(site.handle, site.snapshot, null),
+    ]);
     const [, ...further] = site.snapshot.sections.pages;
     const xml = renderSitemap([
       { loc: at(paths.home) },
+      ...(versions?.languages ?? []).map((language) => ({ loc: at(paths.version(language)) })),
       ...further.map((p) => ({ loc: at(paths.page(p.slug)) })),
       ...(index.posts.length > 0
         ? [

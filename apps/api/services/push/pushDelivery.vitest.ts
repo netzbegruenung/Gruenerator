@@ -42,7 +42,7 @@ vi.mock('../../utils/logger.js', () => ({
   createLogger: () => ({ warn: vi.fn(), info: vi.fn(), error: vi.fn(), debug: vi.fn() }),
 }));
 
-const { deliverPush } = await import('./pushDelivery.js');
+const { deliverPush, sendTestPush } = await import('./pushDelivery.js');
 
 const iphone: Device = {
   id: 'd-ios',
@@ -164,6 +164,34 @@ describe('deliverPush', () => {
       unregistered: true,
     } as never);
     await deliverPush([mention]);
+    expect(removePushDevices).toHaveBeenCalledWith(['d-android']);
+  });
+});
+
+describe('sendTestPush', () => {
+  it('sends one encrypted push to the device and returns the answer', async () => {
+    devices = [pixel];
+    expect(await sendTestPush('u1', 'd-android')).toEqual({ ok: true });
+    const fcm = sendFcm.mock.calls[0][0] as { sealed: string };
+    expect(open(pixel.key, fcm.sealed)).toMatchObject({ title: 'Push-Test', url: null });
+    expect(sendApns).not.toHaveBeenCalled();
+  });
+
+  it('returns null when the device is gone', async () => {
+    devices = [];
+    expect(await sendTestPush('u1', 'd-android')).toBeNull();
+    expect(sendFcm).not.toHaveBeenCalled();
+  });
+
+  it('removes a device that Google reports as gone', async () => {
+    devices = [pixel];
+    sendFcm.mockResolvedValueOnce({
+      ok: false,
+      status: 404,
+      reason: 'UNREGISTERED',
+      unregistered: true,
+    } as never);
+    expect(await sendTestPush('u1', 'd-android')).toMatchObject({ ok: false });
     expect(removePushDevices).toHaveBeenCalledWith(['d-android']);
   });
 });

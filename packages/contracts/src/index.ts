@@ -296,6 +296,7 @@ export * from './schemas/siteBlog.js';
 export * from './schemas/siteDomains.js';
 export * from './schemas/siteChatbot.js';
 export * from './schemas/siteDomainOrders.js';
+export * from './schemas/siteLanguages.js';
 export * from './schemas/siteClaim.js';
 export * from './schemas/siteGeneration.js';
 export * from './schemas/siteGenerated.js';

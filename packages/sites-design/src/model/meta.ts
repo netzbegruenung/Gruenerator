@@ -4,8 +4,9 @@ import { type SiteArticle, type SiteBlogIndex } from './blog.js';
 import { siteCopy } from './copy.js';
 import { sitePageOf } from './pages.js';
 
-/** `blog`: a page of the blog, which one `SiteBlogView` says. */
-export type SiteDocumentKind = 'home' | 'page' | 'impressum' | 'datenschutz' | 'blog' | 'chat';
+/** `easy`: the text in Leichter Sprache. `blog`: a page of the blog, which one `SiteBlogView` says. */
+export type SiteDocumentKind =
+  'home' | 'page' | 'impressum' | 'datenschutz' | 'blog' | 'chat' | 'easy';
 
 /** The blog page a document shows, when it shows one. */
 export type SiteBlogView =
@@ -58,7 +59,9 @@ export function siteMeta(
             ? `${copy.datenschutzTitle} – ${name}`
             : document === 'chat'
               ? `Chat – ${name}`
-              : name;
+              : document === 'easy'
+                ? `${copy.easyLanguage} – ${name}`
+                : name;
   const tagline = snapshot.tagline.trim();
   return {
     title,

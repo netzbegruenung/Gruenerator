@@ -191,16 +191,17 @@ function Failed({ meeting }: { meeting: MeetingListItem }) {
 function EvaluationPage() {
   const { recordingId = '' } = useParams();
   const submission = useSubmissions(({ byId }) => byId[recordingId]);
-  const { data: meetings, isPending, error } = useMeetings('');
+  const { data: meetings, isPending, isFetching, error } = useMeetings('');
   if (submission) return <Sending submission={submission} />;
-  if (isPending || error) {
+  const meeting = meetings?.find((candidate) => candidate.recordingId === recordingId);
+  // A list from before the upload does not know the recording yet: only a fresh one can say so.
+  if (isPending || error || (!meeting && isFetching)) {
     return (
       <div className="page-surface grid min-h-dvh place-content-center bg-background p-6 text-center">
         <WidgetNote>{error ? messageOf(error) : 'Auswertung wird geladen …'}</WidgetNote>
       </div>
     );
   }
-  const meeting = meetings.find((candidate) => candidate.recordingId === recordingId);
   if (!meeting) return <Navigate to="/meetings" replace />;
   if (meeting.status === 'failed') return <Failed meeting={meeting} />;
   const isDone = meeting.status === 'ready';

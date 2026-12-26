@@ -160,12 +160,17 @@ function RecordingPage() {
   const isHandedOver = useMeetingStore((store) => store.finishedId !== null);
   const [lastId, setLastId] = useState<string | null>(null);
   if (recording && recording.id !== lastId) setLastId(recording.id);
-  const isSentOff = useSubmissions(({ byId }) => !!lastId && !!byId[lastId]);
+  const isSending = useSubmissions(({ byId }) => !!lastId && !!byId[lastId]);
+  // Kept: a short upload can be over before the router has left this page.
+  const [sentId, setSentId] = useState<string | null>(null);
+  if (isSending && sentId !== lastId) setSentId(lastId);
 
   if (recording) return <Recorder recording={recording} />;
   // `MeetingIndicator` is about to send it off.
   if (!isKnown || isHandedOver) return null;
-  return <Navigate to={lastId && isSentOff ? evaluationPath(lastId) : '/meetings'} replace />;
+  return (
+    <Navigate to={sentId && sentId === lastId ? evaluationPath(sentId) : '/meetings'} replace />
+  );
 }
 
 function RecordingRoute() {

@@ -14,7 +14,9 @@ import { fromNodeHeaders } from 'better-auth/node';
 import { auth } from '../../config/betterAuth.js';
 import { DEV_BYPASS_USER_ID } from '../../config/devAuthBypass.js';
 import { env } from '../../config/env.js';
+import { sendTestPush } from '../../services/push/pushDelivery.js';
 import { registerPushDevice, unregisterPushDevice } from '../../services/push/pushDevices.js';
+import { requireInstanceAdmin } from '../../utils/adminAuthz.js';
 import { logContractValidationError } from '../../utils/contractValidationLogger.js';
 import { getAuthedUser } from '../../utils/getAuthedUser.js';
 import { createLogger } from '../../utils/logger.js';
@@ -73,6 +75,28 @@ export const pushContractRouter = s.router(pushContract, {
       return { status: 200 as const, body: { success: true as const } };
     } catch (error) {
       log.error('[push.unregister] Error:', error);
+      return { status: 500 as const, body: INTERNAL };
+    }
+  },
+
+  test: async ({ req, params }) => {
+    try {
+      const user = getAuthedUser(req);
+      if (!(await requireInstanceAdmin(user.id, user.email))) {
+        return { status: 403 as const, body: { message: 'Keine Admin-Berechtigung.' } };
+      }
+      const result = await sendTestPush(user.id, params.id);
+      if (!result) {
+        return { status: 404 as const, body: { message: 'Dieses Gerät ist nicht angemeldet.' } };
+      }
+      return {
+        status: 200 as const,
+        body: result.ok
+          ? { sent: true, reason: null }
+          : { sent: false, reason: `${result.status} ${result.reason}` },
+      };
+    } catch (error) {
+      log.error('[push.test] Error:', error);
       return { status: 500 as const, body: INTERNAL };
     }
   },

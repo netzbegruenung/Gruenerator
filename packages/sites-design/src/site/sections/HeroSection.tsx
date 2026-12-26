@@ -281,7 +281,7 @@ function TextScrim({ large }: { large: boolean }) {
   return (
     <div
       aria-hidden="true"
-      className={`site-hero-scrim site:absolute site:-top-40 site:bottom-[-100vh] site:-right-80 site:left-[-100vw] site:-z-10 ${
+      className={`site-hero-scrim site:absolute site:-top-40 site:bottom-[-100vh] site:-end-80 site:start-[-100vw] site:-z-10 ${
         // The claim is large text (3:1); greeting and tagline include body text (4.5:1).
         large
           ? 'site:[--site-hero-scrim-alpha:var(--site-hero-scrim-large)]'

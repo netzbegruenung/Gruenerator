@@ -4,7 +4,11 @@ import { groupByCategory, groupNotifications } from './notificationGrouping';
 
 import type { Notification } from '../types';
 
-const n = (id: string, type: string, group_key: string | null = null): Notification => ({
+const n = (
+  id: string,
+  type: Notification['type'],
+  group_key: string | null = null
+): Notification => ({
   id,
   user_id: 'u',
   type,

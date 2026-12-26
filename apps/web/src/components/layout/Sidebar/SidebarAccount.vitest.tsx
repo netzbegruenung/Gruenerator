@@ -8,7 +8,7 @@ import { renderWithProviders } from '../../../test-utils';
 import SidebarAccount from './SidebarAccount';
 
 vi.mock('../../../features/notifications/hooks/useNotifications', () => ({
-  useNotifications: () => ({ data: { pages: [[{ id: 'n1' }]] }, hasNextPage: false }),
+  useNotifications: () => ({ data: [{ id: 'n1' }], hasNextPage: false }),
 }));
 vi.mock('../../../features/profile/hooks/useProfileData', () => ({
   useProfile: () => ({ data: null }),

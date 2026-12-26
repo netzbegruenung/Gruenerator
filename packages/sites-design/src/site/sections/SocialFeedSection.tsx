@@ -44,7 +44,7 @@ export function SocialFeedSection({
             {mode === 'preview' && renderInstagram ? (
               renderInstagram(username)
             ) : (
-              <InstagramConsent username={username} loaded={false} />
+              <InstagramConsent username={username} loaded={false} copy={ctx.copy} />
             )}
           </div>
         )}

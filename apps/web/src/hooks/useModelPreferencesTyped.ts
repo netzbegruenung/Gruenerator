@@ -1,6 +1,6 @@
 /**
  * useModelPreferencesTyped — typed ts-rest client wrappers for the
- * model-preferences endpoints. Mirrors useNotificationsTyped.
+ * model-preferences endpoints.
  */
 
 import { ApiError, getContractsClient } from '@gruenerator/shared/api';

@@ -9,6 +9,12 @@ const assistant = vi.hoisted(() => ({
 const chatbots = vi.hoisted(() => ({ available: false }));
 vi.mock('../../hooks/useChatbots', () => ({ useChatbots: () => chatbots }));
 
+const languages = vi.hoisted(() => ({ enabled: false }));
+vi.mock('../../hooks/useSiteLanguages', () => ({ useLanguagesEnabled: () => languages.enabled }));
+vi.mock('../../components/editor/settings/LanguageSettings', () => ({
+  LanguageSettings: () => <p>Übersetzungen</p>,
+}));
+
 vi.mock('../../SitesContext', () => ({
   useAuth: () => ({ user: { id: 'u1', locale: 'de-DE' } }),
   useSitesAssistant: () => assistant.current,
@@ -102,6 +108,7 @@ afterEach(() => {
   act(reset);
   vi.unstubAllGlobals();
   assistant.current = null;
+  languages.enabled = false;
   rail.on = true;
 });
 
@@ -300,6 +307,14 @@ describe('site sidebar', () => {
     await user.click(screen.getByRole('button', { name: 'Bausteine hinzufügen' }));
     expect(screen.getByRole('status', { name: 'Adresse' })).toHaveTextContent(/^\/sites\/anna$/);
     expect(useEditorStore.getState().sidebarTab).toBe('bausteine');
+  });
+
+  it('has the tab „Sprachen“ only while languages are switched on', async () => {
+    languages.enabled = true;
+    setViewport(true);
+    const { user } = renderSidebar({ handle: 'anna' });
+    await user.click(screen.getByRole('button', { name: 'Sprachen' }));
+    expect(await screen.findByText('Übersetzungen')).toBeInTheDocument();
   });
 
   it('offers the chat tab only when the host hands in a chat', async () => {

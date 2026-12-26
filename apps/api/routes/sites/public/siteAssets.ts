@@ -3,7 +3,12 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve as resolvePath } from 'node:path';
 
-import { brandFontFileSchema, type SupportedLocale } from '@gruenerator/contracts';
+import {
+  brandFontFileSchema,
+  type SiteLanguage,
+  siteLanguageSchema,
+  type SupportedLocale,
+} from '@gruenerator/contracts';
 import {
   siteFontFaceCss,
   siteFontFiles,
@@ -77,7 +82,8 @@ export interface SiteAssets {
   /** Null without a build (`pnpm --filter @gruenerator/gruen-o-mat build:bot`): chat pages 503. */
   botApp: BotAppAssets | null;
   fontPath(file: string): string | null;
-  styleHash(locale: SupportedLocale): string;
+  /** The inline font rules of a page: one set per country and page language. */
+  styleHash(locale: SupportedLocale, language?: SiteLanguage | null): string;
 }
 
 function loadAsset(name: SiteAsset['name'], path: string): SiteAsset {
@@ -107,11 +113,19 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
       error
     );
   }
-  const allowed = new Set<string>([...siteFontFiles('de-DE'), ...siteFontFiles('de-AT')]);
-  const hashes: Record<SupportedLocale, string> = {
-    'de-DE': cspHash(siteFontFaceCss('de-DE', siteFontUrl)),
-    'de-AT': cspHash(siteFontFaceCss('de-AT', siteFontUrl)),
-  };
+  const locales: SupportedLocale[] = ['de-DE', 'de-AT'];
+  const languages = [null, ...siteLanguageSchema.options];
+  const allowed = new Set<string>();
+  const hashes = new Map<string, string>();
+  for (const locale of locales) {
+    for (const language of languages) {
+      for (const file of siteFontFiles(locale, language)) allowed.add(file);
+      hashes.set(
+        `${locale} ${language ?? 'de'}`,
+        cspHash(siteFontFaceCss(locale, siteFontUrl, language))
+      );
+    }
+  }
 
   return {
     stylesheet,
@@ -126,7 +140,7 @@ export function createSiteAssets(paths: SiteAssetPaths): SiteAssets {
         : join(paths.bundledFontsDir, file);
       return existsSync(resolved) ? resolved : null;
     },
-    styleHash: (locale) => hashes[locale],
+    styleHash: (locale, language = null) => hashes.get(`${locale} ${language ?? 'de'}`)!,
   };
 }
 

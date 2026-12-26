@@ -33,8 +33,6 @@ vi.mock('../../services/docs/documentAccess.js', () => ({
   checkDocumentWriteAccess,
 }));
 // Pass the XML through so a test can see what reaches the HTML renderer.
-vi.mock('@gruenerator/hocuspocus', () => ({ blockNoteXmlToHtml: (xml: string) => xml }));
-
 const { docSnapshotsContractRouter } = await import('./docSnapshotsContractRouter.js');
 
 type Result = { status: number; body: Record<string, unknown> };
@@ -252,7 +250,7 @@ describe('list', () => {
 
 describe('getPreview', () => {
   // Old tabs render this HTML with dangerouslySetInnerHTML; text typed as
-  // markup must arrive escaped (88e17067c3, fragmentToSafeXml).
+  // markup must arrive escaped (88e17067c3).
   it('escapes markup typed into the document', async () => {
     const res = await handler('getPreview')({ req: req(), params: { id: 'doc-1', version: 3 } });
     expect(res.status).toBe(200);
