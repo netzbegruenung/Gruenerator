@@ -141,7 +141,7 @@ function CoverPicker({
             aria-pressed={unit === chosen}
             disabled={pending !== null}
             onClick={() => onPick(unit)}
-            className="relative h-[84px] w-[63px] cursor-pointer overflow-hidden rounded-[10px] border-[3px] border-transparent aria-pressed:border-primary-500"
+            className="relative h-[84px] w-[63px] cursor-pointer overflow-hidden rounded-[10px] aria-pressed:ring-[3px] aria-pressed:ring-primary-500"
           >
             <ClipStill projectId={project.id} still={unit} className="size-full" />
             {unit === pending && (

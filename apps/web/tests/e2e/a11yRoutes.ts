@@ -187,6 +187,12 @@ export const GEMESSEN: GemesseneRoute[] = [
     inhalt: 'Prüf-Schnitt',
     admin: true,
   },
+  {
+    muster: '/studio/ki-schnitt/:slug/:step',
+    url: '/studio/ki-schnitt/pruef-reel-def123/teilen',
+    inhalt: 'Prüf-Text für den Radweg',
+    admin: true,
+  },
   { muster: '/parteitage', url: '/parteitage', admin: true },
   { muster: '/meetings', url: '/meetings', inhalt: 'Prüf-Meeting', admin: true },
   {
