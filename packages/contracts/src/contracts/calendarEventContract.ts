@@ -63,14 +63,14 @@ export const ownCalendarsContract = c.router({
   list: {
     method: 'GET',
     path: '/api/calendar/calendars',
-    responses: { 200: z.object({ calendars: z.array(ownCalendarSchema) }) },
+    responses: { 200: z.object({ calendars: z.array(ownCalendarSchema) }), ...refused },
     summary: 'The own calendars, without „Termine“',
   },
   create: {
     method: 'POST',
     path: '/api/calendar/calendars',
     body: ownCalendarCreateSchema,
-    responses: { 201: ownCalendarSchema, 409: calendarErrorSchema },
+    responses: { 201: ownCalendarSchema, ...refused },
     summary: 'Add a calendar',
   },
   rename: {
@@ -78,7 +78,7 @@ export const ownCalendarsContract = c.router({
     path: '/api/calendar/calendars/:calendarId',
     pathParams: calendarParams,
     body: ownCalendarUpdateSchema,
-    responses: { 200: ownCalendarSchema, 404: calendarErrorSchema },
+    responses: { 200: ownCalendarSchema, ...refused },
     summary: 'Change name or colour',
   },
   remove: {
@@ -86,7 +86,7 @@ export const ownCalendarsContract = c.router({
     path: '/api/calendar/calendars/:calendarId',
     pathParams: calendarParams,
     body: c.noBody(),
-    responses: { 200: z.object({ deleted: z.literal(true) }), 404: calendarErrorSchema },
+    responses: { 200: z.object({ deleted: z.literal(true) }), ...refused },
     summary: 'Delete a calendar; its appointments move to „Termine“',
   },
 });

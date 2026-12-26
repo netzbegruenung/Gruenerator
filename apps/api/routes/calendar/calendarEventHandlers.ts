@@ -43,12 +43,6 @@ async function answer<S extends 200 | 201, T>(
   }
 }
 
-/*
- * Each contract route lists only the refusals it can give; `CalendarError`
- * carries the union, hence the casts.
- */
-type Refusal<S extends number> = { status: S; body: { error: string } };
-
 export const calendarEventHandlers = s.router(calendarContract.events, {
   get: async ({ req, res, params }) => answer(req, res, 200, (u) => getEvent(u, params.eventId)),
   create: async ({ req, res, body }) => answer(req, res, 201, (u) => createEvent(u, body)),
@@ -63,21 +57,13 @@ export const calendarEventHandlers = s.router(calendarContract.events, {
 
 export const ownCalendarHandlers = s.router(calendarContract.calendars, {
   list: async ({ req, res }) =>
-    answer(req, res, 200, async (u) => ({ calendars: await listCalendars(u) })) as Promise<{
-      status: 200;
-      body: { calendars: Awaited<ReturnType<typeof listCalendars>> };
-    }>,
-  create: async ({ req, res, body }) =>
-    answer(req, res, 201, (u) => createCalendar(u, body)) as Promise<
-      { status: 201; body: Awaited<ReturnType<typeof createCalendar>> } | Refusal<409>
-    >,
+    answer(req, res, 200, async (u) => ({ calendars: await listCalendars(u) })),
+  create: async ({ req, res, body }) => answer(req, res, 201, (u) => createCalendar(u, body)),
   rename: async ({ req, res, params, body }) =>
-    answer(req, res, 200, (u) => updateCalendar(u, params.calendarId, body)) as Promise<
-      { status: 200; body: Awaited<ReturnType<typeof updateCalendar>> } | Refusal<404>
-    >,
+    answer(req, res, 200, (u) => updateCalendar(u, params.calendarId, body)),
   remove: async ({ req, res, params }) =>
     answer(req, res, 200, async (u) => {
       await deleteCalendar(u, params.calendarId);
       return { deleted: true as const };
-    }) as Promise<{ status: 200; body: { deleted: true } } | Refusal<404>>,
+    }),
 });
