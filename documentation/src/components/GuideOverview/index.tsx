@@ -7,7 +7,7 @@ import * as Drawings from './drawings';
 import styles from './styles.module.css';
 
 /**
- * The Guides overview: three guides to try first and the explainer videos. Both
+ * The parts of the Quick Start page: three guides to try first and the explainer videos. Both
  * lists are kept by hand on purpose; the full list of guides is the sidebar.
  */
 
@@ -83,7 +83,8 @@ const VIDEOS: Video[] = [
   },
 ];
 
-export default function GuideOverview(): ReactNode {
+/** The children stand between the tiles and the videos. */
+export default function GuideOverview({ children }: { children: ReactNode }): ReactNode {
   return (
     <div className={styles.overview}>
       <Heading as="h2" id="ausprobieren" className={styles.heading}>
@@ -102,6 +103,7 @@ export default function GuideOverview(): ReactNode {
           </Link>
         ))}
       </div>
+      {children}
       <VideoRow
         videos={VIDEOS}
         heading={
@@ -112,5 +114,29 @@ export default function GuideOverview(): ReactNode {
         headingId="videos"
       />
     </div>
+  );
+}
+
+export function Lead({ children }: { children: ReactNode }): ReactNode {
+  return <div className={styles.lead}>{children}</div>;
+}
+
+/** Plain text blocks; the words stay in the MDX, so search and chat find them. */
+export function Texts({
+  heading,
+  id,
+  children,
+}: {
+  heading: string;
+  id: string;
+  children: ReactNode;
+}): ReactNode {
+  return (
+    <section className={styles.texts} aria-labelledby={id}>
+      <Heading as="h2" id={id} className={styles.heading}>
+        {heading}
+      </Heading>
+      {children}
+    </section>
   );
 }

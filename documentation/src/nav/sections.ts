@@ -27,7 +27,7 @@ export const SECTIONS: DocSection[] = [
       'Kurze Schritt-für-Schritt-Anleitungen für einzelne Aufgaben — sortiert nach dem, was du erledigen willst.',
     intro: '/docs/guides',
     topPages: [
-      { label: 'Einführung', to: '/docs/basics/intro' },
+      { label: 'Quick Start', to: '/docs/guides' },
       { label: 'Sharepic erstellen', to: '/docs/guides/bilder-videos/sharepic-erstellen' },
       {
         label: 'Texte im Chat schreiben',
@@ -55,7 +55,7 @@ export const SECTIONS: DocSection[] = [
 
 // The footer's "Verstehen" column.
 export const ABOUT_LINKS: { label: string; to: string }[] = [
-  { label: 'Einführung', to: '/docs/basics/intro' },
+  { label: 'Quick Start', to: '/docs/guides' },
   { label: 'Nachhaltigkeit', to: '/docs/basics/nachhaltigkeit' },
   { label: 'Barrierefreiheit', to: '/docs/basics/barrierefreiheit' },
 ];

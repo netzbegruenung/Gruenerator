@@ -47,12 +47,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "lead": "Wenn Parteien, Abgeordnete und Ehrenamtliche KI-Werkzeuge nutzen, fließen politische Inhalte durch fremde Infrastruktur – Kampagnentexte, Pressemitteilungen, interne Strategien. Bei den meisten KI-To…"
   },
   {
-    "url": "/docs/basics/intro",
-    "title": "Grünerator – die Grüne KI",
-    "category": "Basics",
-    "lead": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Au…"
-  },
-  {
     "url": "/docs/basics/nachhaltigkeit",
     "title": "Wie nachhaltig ist der Grünerator?",
     "category": "Basics",
@@ -72,9 +66,9 @@ export const DOCS_PAGES: readonly DocPage[] = [
   },
   {
     "url": "/docs/guides",
-    "title": "Übersicht",
-    "category": "Guides",
-    "lead": ""
+    "title": "Quick Start",
+    "category": "Allgemein",
+    "lead": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Au…"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -520,54 +514,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Details zu allen Anbietern findest du in unserer Datenschutzerklärung."
   },
   {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Grünerator – die Grüne KI",
-    "anchor": "",
-    "category": "Basics",
-    "text": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Außerdem kann er Sharepics \"grünerieren\" und beim Erstellen von Untertiteln helfen."
-  },
-  {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Datenschutz per Design",
-    "anchor": "#datenschutz-per-design",
-    "category": "Basics",
-    "text": "Anders als andere Seiten trackt der Grünerator nicht und kann völlig anonym verwendet werden. Er verwendet überwiegend europäische Server zur Verarbeitung der KI-Eingaben und bietet mit offenen Modellen bei europäischen Anbietern zusätzliche Datensouveränität. Der Grünerator setzt dabei bewusst auf europäische Technologieanbieter wie Mistral AI (Frankreich) und Black Forest Labs (Deutschland), um die digitale Souveränität Europas zu stärken."
-  },
-  {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Denkt und spricht Grün",
-    "anchor": "#denkt-und-spricht-grün",
-    "category": "Basics",
-    "text": "Der Grünerator wurde anhand grüner Sprache antrainiert. Wenn er einen Beitrag für Instagram oder eine Pressemitteilung erstellt, klingt dieser grün und fühlt sich grün an."
-  },
-  {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Einfache UI & modernste Technik",
-    "anchor": "#einfache-ui--modernste-technik",
-    "category": "Basics",
-    "text": "Der Grünerator verwendet eine stark vereinfachte Benutzeroberfläche, die fast jede:r auf Anhieb versteht. Er wurde so designt, dass er von allen Ehrenamtlichen aller Altersklassen verwendet werden kann. Die UI orientiert sich stark an Seiten, die die Nutzer:innen kennen und lieben. Er nutzt modernste KI-Modelle – du kannst zwischen mehreren KI-Modellen wählen, vom europäischen Mistral AI bis zu offenen Modellen (Open Weights) bei europäischen Anbietern. Standardmäßig wählt der Grünerator automatisch das passende Modell für deine Aufgabe."
-  },
-  {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Mit Herz für Open-Source",
-    "anchor": "#mit-herz-für-open-source",
-    "category": "Basics",
-    "text": "Der Grünerator wurde auf Basis von Open-Source-Software entwickelt und liegt auf den Servern der verdigado eG. Direkt zum Grünerator: gruenerator.eu"
-  },
-  {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Plus für Barrierefreiheit",
-    "anchor": "#plus-für-barrierefreiheit",
-    "category": "Basics",
-    "text": "Der Grünerator hilft beim Erstellen von Untertiteln für Instagram Reels & TikToks und kreiert Alt-Texte für Sharepics. Beides ist essenziell für mehr Barrierefreiheit im Netz, aber auch viel Aufwand, den viele Ehrenamtliche kaum schaffen. Mit automatischen Untertiteln im Studio und Alt-Text-Vorschlägen im Sharepic-Editor nimmt der Grünerator diese Aufgaben fast vollständig ab."
-  },
-  {
     "url": "/docs/basics/nachhaltigkeit",
     "pageTitle": "Wie nachhaltig ist der Grünerator?",
     "heading": "Wie nachhaltig ist der Grünerator?",
@@ -838,6 +784,54 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#illustrationen",
     "category": "Allgemein",
     "text": "Sammlung | Urheber:in | Anzahl | Lizenz | Quelle | --------------------- | ----------------------------- | ------ | --------------------------------------------------------------------- | --------------------------------------------------------- | unDraw | Katerina Limpitsouni | 1.608 | unDraw-Lizenz (frei, ohne Namensnennung) | undraw.co | Open Peeps | Pablo Stanley | 189 | CC0 (Public Domain) | openpeeps.com | Free Gophers Pack | Maria Letta | 153 | CC0 (Public Domain) | GitHub | illlustrations.co | Vijay Verma | 131 | MIT | illlustrations.co | Transhumans | Pablo Stanley | 38 | Kostenlos (privat & kommerziell) | transhumans.xyz | Open Doodles | Pablo Stanley | 33 | CC0 (Public Domain) | opendoodles.com | Humaaans | Pablo Stanley | 32 | Kostenlos (privat & kommerziell) | humaaans.com | React Kawaii | Miuki Miu (Elizabet Oliveira) | 11 | MIT | reactkawaii.com | Für unDraw gelten besondere Bedingungen, unter anderem für die Weitergabe als Sammlung und für KI-Training. unDraw-Lizenz"
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Quick Start",
+    "heading": "Quick Start",
+    "anchor": "",
+    "category": "Allgemein",
+    "text": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Außerdem kann er Sharepics \"grünerieren\" und beim Erstellen von Untertiteln helfen."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Quick Start",
+    "heading": "Datenschutz per Design",
+    "anchor": "#datenschutz-per-design",
+    "category": "Allgemein",
+    "text": "Anders als andere Seiten trackt der Grünerator nicht und kann völlig anonym verwendet werden. Er verwendet überwiegend europäische Server zur Verarbeitung der KI-Eingaben und bietet mit offenen Modellen bei europäischen Anbietern zusätzliche Datensouveränität. Der Grünerator setzt dabei bewusst auf europäische Technologieanbieter wie Mistral AI (Frankreich) und Black Forest Labs (Deutschland), um die digitale Souveränität Europas zu stärken."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Quick Start",
+    "heading": "Denkt und spricht Grün",
+    "anchor": "#denkt-und-spricht-grün",
+    "category": "Allgemein",
+    "text": "Der Grünerator wurde anhand grüner Sprache antrainiert. Wenn er einen Beitrag für Instagram oder eine Pressemitteilung erstellt, klingt dieser grün und fühlt sich grün an."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Quick Start",
+    "heading": "Einfache UI & modernste Technik",
+    "anchor": "#einfache-ui--modernste-technik",
+    "category": "Allgemein",
+    "text": "Der Grünerator verwendet eine stark vereinfachte Benutzeroberfläche, die fast jede:r auf Anhieb versteht. Er wurde so designt, dass er von allen Ehrenamtlichen aller Altersklassen verwendet werden kann. Die UI orientiert sich stark an Seiten, die die Nutzer:innen kennen und lieben. Er nutzt modernste KI-Modelle – du kannst zwischen mehreren KI-Modellen wählen, vom europäischen Mistral AI bis zu offenen Modellen (Open Weights) bei europäischen Anbietern. Standardmäßig wählt der Grünerator automatisch das passende Modell für deine Aufgabe."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Quick Start",
+    "heading": "Mit Herz für Open-Source",
+    "anchor": "#mit-herz-für-open-source",
+    "category": "Allgemein",
+    "text": "Der Grünerator wurde auf Basis von Open-Source-Software entwickelt und liegt auf den Servern der verdigado eG."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Quick Start",
+    "heading": "Plus für Barrierefreiheit",
+    "anchor": "#plus-für-barrierefreiheit",
+    "category": "Allgemein",
+    "text": "Der Grünerator hilft beim Erstellen von Untertiteln für Instagram Reels & TikToks und kreiert Alt-Texte für Sharepics. Beides ist essenziell für mehr Barrierefreiheit im Netz, aber auch viel Aufwand, den viele Ehrenamtliche kaum schaffen. Mit automatischen Untertiteln im Studio und Alt-Text-Vorschlägen im Sharepic-Editor nimmt der Grünerator diese Aufgaben fast vollständig ab."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",

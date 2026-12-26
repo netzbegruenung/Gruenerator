@@ -179,3 +179,37 @@
     padding: 16px 20px 20px;
   }
 }
+
+.lead {
+  max-width: 44rem;
+  margin: -12px 0 28px;
+  font-family: 'PT Sans', var(--ifm-font-family-base);
+}
+
+.lead p {
+  margin: 0;
+  font-size: 20px;
+  line-height: 1.5;
+}
+
+.texts {
+  max-width: 44rem;
+  margin-bottom: 56px;
+}
+
+.overview .texts h3 {
+  margin: 28px 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.3;
+}
+
+.overview .texts h2 + h3 {
+  margin-top: 8px;
+}
+
+.texts p {
+  margin: 0 0 14px;
+  font-size: 18px;
+  line-height: 1.6;
+}

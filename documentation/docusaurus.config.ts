@@ -344,6 +344,7 @@ const config: Config = {
           { from: '/docs/guides/intro', to: '/docs/guides' },
           // 12/2026: the videos moved into the overview.
           { from: '/docs/guides/videos', to: '/docs/guides' },
+          { from: '/docs/basics/intro', to: '/docs/guides' },
           // "Im Chat recherchieren" was deleted (12/2026).
           { from: '/docs/guides/chat/im-chat-recherchieren', to: '/docs/guides/chat' },
           // Sites guide is hidden while the feature is admin-only (see docs.exclude).
@@ -653,9 +654,9 @@ const config: Config = {
             to: '/docs/guides/einrichten/landesverband-einrichten',
           },
           // Basics: "Über den Grünerator" and "Grundlagen" merged into basics/
-          { from: '/docs/ueber-den-gruenerator/intro', to: '/docs/basics/intro' },
-          { from: '/docs/ueber-den-gruenerator/tools', to: '/docs/basics/intro' },
-          { from: '/docs/basics/tools', to: '/docs/basics/intro' },
+          { from: '/docs/ueber-den-gruenerator/intro', to: '/docs/guides' },
+          { from: '/docs/ueber-den-gruenerator/tools', to: '/docs/guides' },
+          { from: '/docs/basics/tools', to: '/docs/guides' },
           {
             from: '/docs/ueber-den-gruenerator/gruenerator-pro-eu',
             to: '/docs/basics/gruenerator-pro-eu',
@@ -701,9 +702,9 @@ const config: Config = {
           // finetuning and welches-ki-tool-wofuer are temporarily out of the
           // docs (see docs.exclude above) — their old addresses land on the
           // Basics intro until the pages come back.
-          { from: '/docs/llm-basics/finetuning', to: '/docs/basics/intro' },
-          { from: '/docs/grundlagen/finetuning', to: '/docs/basics/intro' },
-          { from: '/docs/grundlagen/welches-ki-tool-wofuer', to: '/docs/basics/intro' },
+          { from: '/docs/llm-basics/finetuning', to: '/docs/guides' },
+          { from: '/docs/grundlagen/finetuning', to: '/docs/guides' },
+          { from: '/docs/grundlagen/welches-ki-tool-wofuer', to: '/docs/guides' },
           {
             from: '/docs/llm-sonstiges/risiken-und-gefahren-von-llms',
             to: '/docs/sonstiges/risiken-und-gefahren-von-llms',
@@ -729,7 +730,7 @@ const config: Config = {
             from: '/docs/category/integrationen',
             to: '/docs/guides/verbinden/konnektoren-einrichten',
           },
-          { from: '/docs/category/grundlagen', to: '/docs/basics/intro' },
+          { from: '/docs/category/grundlagen', to: '/docs/guides' },
         ],
         // Keep both generations of archive URLs working after moving the
         // archive below Sonstiges.
