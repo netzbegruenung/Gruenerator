@@ -8,7 +8,7 @@
  * `textBausteine.ts` in the private editor repo: text-block boxes and colours,
  * the face-avoiding placement of Plan 3 (title below a face in the top 30 %,
  * image on the face-free side, title above a running lower third), the logo
- * corner/Abspann geometry and the music volumes.
+ * corner geometry and the music volumes.
  *
  * Text is drawn with sharp's text input (pango) from the font FILE, so the brand
  * font needs no fontconfig setup (an SVG `<text>` only finds installed fonts;
@@ -47,7 +47,6 @@ const WHITE = '#FFFFFF';
 
 const MUSIC_VOLUME = { leise: 0.12, mittel: 0.25 } as const;
 const LOGO_SHARE = 0.3;
-const ABSPANN_LOGO_SHARE = 0.6;
 const LOGO_MARGIN = 0.05;
 const ABSPANN_SECONDS = 2.5;
 /** A face starting at or above this share of the height pushes titles down. */
@@ -303,27 +302,16 @@ export function assetBox(
   return box;
 }
 
-/** Logo box: corner (top right) for the whole video, or centred for the Abspann. */
-export function logoBox(
-  placement: 'ecke' | 'abspann',
-  canvas: { width: number; height: number }
-): Box {
+/** Logo box, top right; `ecke` and `abspann` differ only in when the logo shows. */
+export function logoBox(canvas: { width: number; height: number }): Box {
   const short = Math.min(canvas.width, canvas.height);
-  const width = Math.round(short * (placement === 'ecke' ? LOGO_SHARE : ABSPANN_LOGO_SHARE));
-  const height = Math.round(width * 0.5);
-  return placement === 'ecke'
-    ? {
-        left: Math.round(canvas.width - width - short * LOGO_MARGIN),
-        top: Math.round(short * LOGO_MARGIN),
-        width,
-        height,
-      }
-    : {
-        left: Math.round((canvas.width - width) / 2),
-        top: Math.round((canvas.height - height) / 2),
-        width,
-        height,
-      };
+  const width = Math.round(short * LOGO_SHARE);
+  return {
+    left: Math.round(canvas.width - width - short * LOGO_MARGIN),
+    top: Math.round(short * LOGO_MARGIN),
+    width,
+    height: Math.round(width * 0.5),
+  };
 }
 
 /** The hook title as a PNG at its place on a cover frame of size `canvas` (face = the person's face on that frame). */
@@ -415,7 +403,7 @@ export async function buildOverlayImages(
         t.to
       );
     } else {
-      const box = logoBox(o.placement, output);
+      const box = logoBox(output);
       const from = o.placement === 'ecke' ? 0 : Math.max(0, total - ABSPANN_SECONDS);
       try {
         await place(await renderImageBox(logos[timeline.locale], box, 'contain'), box, from, total);

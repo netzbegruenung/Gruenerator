@@ -131,9 +131,8 @@ describe('geometry', () => {
     });
   });
 
-  it('logo: corner top right at 30 %, Abspann centred at 60 %', () => {
-    expect(logoBox('ecke', OUT)).toEqual({ left: 702, top: 54, width: 324, height: 162 });
-    expect(logoBox('abspann', OUT)).toEqual({ left: 216, top: 798, width: 648, height: 324 });
+  it('logo: one box, top right at 30 %', () => {
+    expect(logoBox(OUT)).toEqual({ left: 702, top: 54, width: 324, height: 162 });
   });
 
   it('fits the font size into the box like the editor', () => {
@@ -252,7 +251,7 @@ describe('buildOverlayImages', () => {
     expect(r.overlays[2].y + boxFor('hook', OUT).height).toBe(Math.round(1920 * (0.585 - 0.02)));
   });
 
-  it('logo: corner for the whole video, Abspann for the last 2.5 s, variant per locale', async () => {
+  it('logo: corner for the whole video, Abspann in the same box for the last 2.5 s, variant per locale', async () => {
     const de = await buildOverlayImages(
       timeline([
         { kind: 'logo', placement: 'ecke' },
@@ -263,9 +262,9 @@ describe('buildOverlayImages', () => {
     );
     const [corner, abspann] = de.overlays;
     expect(corner).toMatchObject({ x: 702, y: 54, from: 0, to: 10 });
-    expect(abspann).toMatchObject({ x: 216, y: 798, from: 7.5, to: 10 });
+    expect(abspann).toMatchObject({ x: corner.x, y: corner.y, from: 7.5, to: 10 });
     const m = await meta(abspann.path);
-    expect([m.width, m.height]).toEqual([648, 324]);
+    expect([m.width, m.height]).toEqual([324, 162]);
 
     // Same tmpDir, same file names: read each variant before drawing the next.
     const pixels = async (locale: 'de-DE' | 'de-AT') => {
