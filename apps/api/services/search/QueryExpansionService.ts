@@ -76,6 +76,8 @@ export interface ExpandQueryOptions {
    * produce alternatives it would slice away anyway.
    */
   variants?: number;
+  /** Keep the query out of the log (anonymous visitors of a Website's Chatbot). */
+  unlogged?: boolean;
 }
 
 /**
@@ -89,13 +91,14 @@ export async function expandQuery(
 ): Promise<ExpandedQuery> {
   const historyContext = options.historyContext?.trim();
   const wantsAlternatives = (options.variants ?? 2) > 0;
+  const logged = options.unlogged ? `(${query.length} chars)` : `"${query.slice(0, 50)}"`;
 
   // Check cache first (history turns are never cached — transcript varies)
   const cacheKey = query.toLowerCase().trim();
   if (!historyContext) {
     const cached = expansionCache.get(cacheKey);
     if (cached) {
-      log.debug(`[Expand] Cache hit for: "${query.slice(0, 50)}"`);
+      log.debug(`[Expand] Cache hit for: ${logged}`);
       return cached;
     }
   }
@@ -139,12 +142,12 @@ export async function expandQuery(
     log.info(
       `[Expand] Generated ${alternatives.length} alternatives${
         historyContext && standalone ? ` + standalone rewrite` : ''
-      } for: "${query.slice(0, 50)}"`
+      } for: ${logged}`
     );
     return result;
   } catch (error: unknown) {
     log.warn(
-      `[Expand] Failed for "${query.slice(0, 50)}": ${error instanceof Error ? error.message : String(error)}`
+      `[Expand] Failed for ${logged}: ${error instanceof Error ? error.message : String(error)}`
     );
     return { primary: query, alternatives: [] };
   }

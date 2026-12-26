@@ -109,11 +109,4 @@ Wenn Inhalt und Einstellungen stimmen, veröffentlichst du das Formular bewusst 
 - **Typeform meldet Konto- oder Zugriffsprobleme:** Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag.
 - **Eine Typeform-Funktion ist nicht verfügbar:** Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab.
 
-## Weiterlesen
-
-- **[Konnektoren einrichten](./konnektoren-einrichten.mdx)**: Verbindung, Test und Werkzeugfreigaben im Grünerator.
-- **[Tally MCP](https://tally.so/help/mcp)**: Funktionen und Anmeldung auf Anbieter-Seite.
-- **[Typeform MCP](https://help.typeform.com/hc/en-us/articles/50533862636308-Connect-Typeform-to-your-AI-with-the-Typeform-MCP-server)**: Einrichtung und Rechenzentren.
-- **[Sally mit dem Grünerator nutzen](./sally-meetings-transkribieren.md)**: aus Gesprächsinhalten Protokolle und nächste Schritte machen.
-
 _Am 26. Oktober 2026 mit fiktiven Inhalten geprüft. Screenshots zeigen ausschließlich Einrichtungsbereiche und die neu angelegten Demo-Formulare; persönliche Kontodaten, Schlüssel und echte Antworten sind ausgeschnitten._

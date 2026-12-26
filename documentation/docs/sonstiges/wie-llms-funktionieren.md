@@ -46,7 +46,7 @@ Das Modell schätzt, welche Tokens als Nächstes passen. Das gewählte Token kom
 
 ## Was Chat-Anwendungen zusätzlich können
 
-- **Quellen heranziehen.** Der Grünerator kann Inhalte aus Websuche, hochgeladenen Dateien oder Notebooks in den aktuellen Auftrag aufnehmen. Für einen Antrag zur Luftqualität kannst du beispielsweise den Messbericht anhängen und die Antwort mit dem Bericht vergleichen. [Dateien im Chat anhängen](../guides/chat/texte-im-chat-schreiben.mdx#dateien-anhaengen)
+- **Quellen heranziehen.** Der Grünerator kann Inhalte aus Websuche, hochgeladenen Dateien oder Notebooks in den aktuellen Auftrag aufnehmen. Für einen Antrag zur Luftqualität kannst du beispielsweise den Messbericht anhängen und die Antwort mit dem Bericht vergleichen. [Dateien im Chat anhängen](../quick-start/texte-im-chat-schreiben.mdx#dateien-anhaengen)
 - **Werkzeuge einsetzen.** Ein Chat kann ein passendes Werkzeug ansprechen, zum Beispiel um ein Bild zu erstellen. [KI-Bilder im Grünerator erstellen](../guides/bilder-videos/ki-bilder-erstellen.mdx)
 - **Bilder verarbeiten.** Ein multimodales Modell kann neben Text auch andere Eingabeformen verarbeiten. Welche Eingaben und Ausgaben verfügbar sind, hängt vom Modell und von der Anwendung ab. [Beispiel für multimodale Eingaben in GPT-4](https://arxiv.org/abs/2303.08774)
 

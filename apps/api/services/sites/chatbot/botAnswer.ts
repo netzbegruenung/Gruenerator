@@ -181,6 +181,11 @@ export class VisitorSSE extends SSEWriter {
   private released = 0;
   private leaked = false;
   private readonly owner: boolean;
+  /**
+   * An answer went out and cites nothing: the notebooks do not cover the question. Stays false
+   * when no answer went out at all (model down, visitor gone), which says nothing about them.
+   */
+  answeredWithoutSource = false;
 
   constructor(res: Response, opts: { owner?: boolean } = {}) {
     SSEWriter.initHeaders(res);
@@ -214,13 +219,12 @@ export class VisitorSSE extends SSEWriter {
       this.release();
     } else if (event === 'completion') {
       const answer = text(field(data, 'answer'));
+      const citations = visitorCitations(field(data, 'citations'), this.owner);
+      this.answeredWithoutSource = citations.length === 0;
       // The page shows `completion.answer` in the end either way (with renumbered citations);
       // a text delta is only owed when nothing went out before.
       if (answer !== '' && this.released === 0) this.sendRaw('text_delta', { text: answer });
-      this.sendRaw(event, {
-        answer,
-        citations: visitorCitations(field(data, 'citations'), this.owner),
-      });
+      this.sendRaw(event, { answer, citations });
     } else if (event === 'error') {
       this.sendRaw(event, { error: text(field(data, 'error')) || CHATBOT_MESSAGES.unavailable });
     }
@@ -291,13 +295,21 @@ export async function answerChatbotQuestion(
       return reject(res, 429, CHATBOT_MESSAGES.botDay);
     }
 
-    const result = await streamBotAnswer(req, res, bot, siteTitle, question, history, {
-      usageUserId: bot.ownerId,
-      simple,
-    });
+    const { answeredWithoutSource } = await streamBotAnswer(
+      req,
+      res,
+      bot,
+      siteTitle,
+      question,
+      history,
+      {
+        usageUserId: bot.ownerId,
+        simple,
+      }
+    );
     // Without a single valid source the model did not answer from the notebooks, even when it
     // wrote its own "kann ich nicht beantworten" instead of the fixed no-results message.
-    if (!result || result.citations.length === 0) {
+    if (answeredWithoutSource) {
       await markChatbotUnanswered(chatbotId).catch((err: unknown) =>
         log.warn('[siteChatbot] could not count an unanswered question', err)
       );
@@ -312,7 +324,7 @@ export async function answerChatbotQuestion(
  * `usageUserId`: the owner for a visitor (who has no account), the person trying it in the editor.
  * The notebooks are searched as the owner, who released them.
  */
-async function streamBotAnswer(
+export async function streamBotAnswer(
   req: Request,
   res: Response,
   bot: AvailableChatbot,
@@ -320,7 +332,7 @@ async function streamBotAnswer(
   question: string,
   history: readonly PublicSiteChatbotTurn[],
   opts: { usageUserId: string; owner?: boolean; simple: boolean }
-) {
+): Promise<VisitorSSE> {
   const chatbotId = bot.row.id;
   const earlier = historyMessages(history);
   if (earlier.length === 0 && history.length > 0) {
@@ -338,7 +350,8 @@ async function streamBotAnswer(
           }),
         }
       : { collectionIds: bot.systemNotebookIds };
-  return runWithUsageContext({ req: { user: { id: opts.usageUserId } }, feature: 'sites' }, () =>
+  const sse = new VisitorSSE(res, { owner: opts.owner ?? false });
+  await runWithUsageContext({ req: { user: { id: opts.usageUserId } }, feature: 'sites' }, () =>
     handleNotebookStream({
       req,
       res,
@@ -355,13 +368,16 @@ async function streamBotAnswer(
         simple: opts.simple,
       }),
       noResultsMessage: noAnswerMessage(bot.row.voice),
-      minResultsForGeneration: 2,
+      // One hit can be the whole answer: all fixed answers of an owner are a single document.
+      minResultsForGeneration: 1,
+      rewriteFollowUp: true,
       emitEvidenceWarning: false,
       untraced: true,
       noReasoning: true,
-      sse: new VisitorSSE(res, { owner: opts.owner ?? false }),
+      sse,
     })
   );
+  return sse;
 }
 
 /**

@@ -44,13 +44,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/basics/gruenerator-pro-eu",
     "title": "Grünerator Pro-EU",
     "category": "Basics",
-    "lead": "Wenn Parteien, Abgeordnete und Ehrenamtliche KI-Werkzeuge nutzen, fließen politische Inhalte durch fremde Infrastruktur – Kampagnentexte, Pressemitteilungen, interne Strategien. Bei den meisten KI-To…"
-  },
-  {
-    "url": "/docs/basics/intro",
-    "title": "Grünerator – die Grüne KI",
-    "category": "Basics",
-    "lead": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Au…"
+    "lead": "Pressemitteilungen, Kampagnentexte, interne Strategien: Was du in ein KI-Werkzeug eingibst, ist oft vertraulich. Deshalb arbeitet der Grünerator mit Anbietern aus Europa."
   },
   {
     "url": "/docs/basics/nachhaltigkeit",
@@ -62,7 +56,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/basics/open-source",
     "title": "Worauf der Grünerator aufbaut",
     "category": "Basics",
-    "lead": "Der Grünerator steht auf den Schultern vieler freier Open-Source-Projekte – Software, die offen entwickelt wird und die alle nutzen, einsehen und weiterentwickeln dürfen. Das passt zu unserer Haltung…"
+    "lead": "Der Grünerator baut auf freier Software auf, die alle nutzen, einsehen und weiterentwickeln dürfen. Das passt zu unserer Haltung: Politische Werkzeuge sollten überprüfbar sein. Auch der Quellcode des…"
   },
   {
     "url": "/docs/bildnachweise",
@@ -72,9 +66,9 @@ export const DOCS_PAGES: readonly DocPage[] = [
   },
   {
     "url": "/docs/guides",
-    "title": "Guides",
-    "category": "Guides",
-    "lead": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst."
+    "title": "Einführung",
+    "category": "Allgemein",
+    "lead": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Au…"
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -109,7 +103,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
   {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
     "title": "Texte im Chat schreiben",
-    "category": "Guides",
+    "category": "Allgemein",
     "lead": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten."
   },
   {
@@ -177,12 +171,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie erstelle ich ein eigenes Rezept?",
     "category": "Guides",
     "lead": "Ein Rezept ist eine Schreibvorgabe für eine bestimmte Textsorte: Aufbau, Ton und Länge, einmal festgelegt und danach per @mention auf jeden Agenten anwendbar. Anders als ein Agent ist ein Rezept kein…"
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "title": "Wie nutze ich Projektwissen im Chat?",
-    "category": "Guides",
-    "lead": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -255,12 +243,6 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "title": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
     "category": "Guides",
     "lead": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu e…"
-  },
-  {
-    "url": "/docs/guides/videos",
-    "title": "Videoguides",
-    "category": "Guides",
-    "lead": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
@@ -398,7 +380,7 @@ export const DOCS_PAGES: readonly DocPage[] = [
     "url": "/docs/webinare",
     "title": "Webinare",
     "category": "Allgemein",
-    "lead": "Erweitere dein Wissen über Künstliche Intelligenz und den Grünerator mit unseren interaktiven Online-Seminaren. Alle Webinare sind kostenlos und speziell auf die Bedürfnisse grüner Kommunalpolitik zu…"
+    "lead": "Lerne den Grünerator in einem kostenlosen Online-Seminar kennen. Es gibt zwei Webinare: Grünerator Basics für den Einstieg und Grünerator Advanced für alle, die ihn schon nutzen. Beide sind auf grüne…"
   }
 ];
 
@@ -486,98 +468,42 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/basics/gruenerator-pro-eu",
     "pageTitle": "Grünerator Pro-EU",
-    "heading": "Politische Kommunikation gehört in europäische Hände",
-    "anchor": "#politische-kommunikation-gehört-in-europäische-hände",
-    "category": "Basics",
-    "text": "Wenn Parteien, Abgeordnete und Ehrenamtliche KI-Werkzeuge nutzen, fließen politische Inhalte durch fremde Infrastruktur – Kampagnentexte, Pressemitteilungen, interne Strategien. Bei den meisten KI-Tools landen diese Daten auf US-Servern, verarbeitet von Unternehmen, die weder europäischem Recht noch demokratischer Kontrolle unterliegen. Der Grünerator setzt für Text, Bild, Sprache und Suche auf europäische Anbieter. Die Liste unten nennt die jeweiligen Verarbeitungswege, einschließlich des globalen Ausweichwegs bei der Bilderzeugung."
-  },
-  {
-    "url": "/docs/basics/gruenerator-pro-eu",
-    "pageTitle": "Grünerator Pro-EU",
-    "heading": "Unsere europäischen Partner",
-    "anchor": "#unsere-europäischen-partner",
-    "category": "Basics",
-    "text": "Mistral AI (Frankreich) — Mistral 5 Flash (mistral-5-flash) für die Stufe Ultra, für Rechenschritte und seit dem 22.12.2026 für Sharepic-Entwürfe (unter Einstellungen → KI-Modelle auf Gemma 4 umstellbar), Mistral 5 Nano (mistral-5-nano) für die Stufe Speed, für das Einordnen von Anfragen, kurze Zwischenschritte und KI-Änderungen an Tabellen, Präsentationen und Boards sowie als Ausweichweg, wenn Gemma 4 ausfällt (beide seit Dezember 2026, Mistral Large 4 wird seitdem nicht mehr genutzt; antwortet Mistral nicht, schreibt Gemma 4 über Melious), Suche und Notebooks mit mistral-embed, Transkription mit Voxtral (Standard, außer im Öko-Modus und bei Untertiteln; dort als Ausweichweg) KugelAudio (Berlin, Deutschland) — Sprachausgabe mit kugel-3.5 (seit November 2026, davor kugel-3): das Vorlesen von Antworten und die Stimme im Sprachdialog, ausschließlich über den EU-Endpunkt api.eu.kugelaudio.com. Seit September 2026 anstelle von Mistral Speech. Keine dauerhafte Speicherung der Inhalte, kein Training; jede erzeugte Audiodatei trägt ein Wasserzeichen nach Art."
-  },
-  {
-    "url": "/docs/basics/gruenerator-pro-eu",
-    "pageTitle": "Grünerator Pro-EU",
-    "heading": "Unsere europäischen Partner",
-    "anchor": "#unsere-europäischen-partner",
-    "category": "Basics",
-    "text": "50 KI-VO Black Forest Labs (Freiburg, Deutschland) — Bilderzeugung und -bearbeitung mit FLUX 3 (flux-3-image, seit Oktober 2026 anstelle von FLUX 2 Pro/Max) und FLUX 2 Klein, über den EU-Endpunkt api.eu.bfl.ai — nur wenn dieser gar nicht erreichbar ist, über den globalen Endpunkt api.bfl.ai, der auch in den USA rechnet; die Websuche des Modells (grounding) ist abgeschaltet Cortecs (Vermittler, EU) — vermittelt Gemma 4 (gemma-4-31b-it) an Infercom SCS (Luxemburg, Verarbeitung in Deutschland). Von August bis Oktober 2026 der Hauptweg für Gemma 4, seit dem 28.10.2026 der Ausweichweg, wenn Melious nicht antwortet; außerdem wertet Gemma 4 hier hochgeladene Flyer für Websites aus. Seit Dezember 2026 vermittelt Cortecs auch Inkling 2 Small (inkling-2-small) an Nebius (Niederlande; den Serverstandort nennt Nebius nicht), wenn du es in den Einstellungen für die Stufe Ultra auswählst."
-  },
-  {
-    "url": "/docs/basics/gruenerator-pro-eu",
-    "pageTitle": "Grünerator Pro-EU",
-    "heading": "Unsere europäischen Partner",
-    "anchor": "#unsere-europäischen-partner",
-    "category": "Basics",
-    "text": "Cortecs bekommt bei jeder Anfrage die Weisung, nur in der EU ansässige Anbieter mit Zero Data Retention einzusetzen; welcher Anbieter tatsächlich gerechnet hat, steht in jeder Antwort und wird protokolliert GreenPT (Utrecht, Niederlande; Verarbeitung in Paris, Frankreich) — das Sortieren von Suchergebnissen (Reranking) sowie die Transkription im Öko-Modus (im Werkzeug „Transkription“ voreingestellt, solange keine Sprecherinnen erkannt werden sollen) und für Untertitel, weil nur GreenPT die Zeit jedes Worts liefert, 100 % erneuerbare Energie Melious (Saarbrücken, Deutschland; Gemma 4 läuft teils auf Melious-Knoten in Frankreich (bis November 2026 in Finnland), teils bei Infercom in Deutschland, für die Modellstufe Supergrün bei Berget in Schweden) — seit dem 28.10.2026 der Hauptweg für Gemma 4 (gemma-4-31b:balanced), das Modell, das die meisten Chat-Antworten und fertigen Texte schreibt, lange Dokumente zusammenfasst, Notebook-Antworten gibt, Dateien (PDFs, Präsentationen, Tabellen, Dokumente) erzeugt und Bilder liest, seit dem 07.11.2026 auch in der Modellstufe Supergrün; außerdem Bilderzeugung mit FLUX 2 Klein, unter anderem für „KI-Bild erstellen“ im Sharepic-Editor, sowie Gemma"
-  },
-  {
-    "url": "/docs/basics/gruenerator-pro-eu",
-    "pageTitle": "Grünerator Pro-EU",
-    "heading": "Unsere europäischen Partner",
-    "anchor": "#unsere-europäischen-partner",
-    "category": "Basics",
-    "text": "4 für die experimentellen Boxen im Bild-Editor (Bildelemente erkennen, Layout planen); seit dem 19.11.2026 außerdem die Werkzeug-Planung im Chat mit Gemma 4 (Ausweichweg: Mistral 5 Nano bei Mistral) DeepL (Köln) — maschinelle Übersetzung von Texten und Dokumenten im Übersetzer und im Chat-Werkzeug textuebersetzen; Dokumente werden nach dem Abruf bei DeepL gelöscht verdigado eG (Deutschland / Finnland) — Infrastruktur und Datenbank. Die selbst gehostete Modell-Instanz bediente bis zum 29.08.2026 auch Sprachmodell-Anfragen; sie tut es nicht mehr (siehe Nachhaltigkeit) Staan (European Perspective SAS, Paris; Hosting bei OVH in Frankreich) — Websuche im Chat und in der Recherche auf Basis des europäischen Suchindex, den Qwant und Ecosia gemeinsam entwickelt haben. Suchanfragen werden dort 25 Monate gespeichert; fällt Staan aus, sucht GreenPT Hetzner (Deutschland) — Hosting, an deutschen Standorten mit 100 % Strom aus erneuerbaren Energien (EMAS-registriert) Wer europäische Werte vertritt, sollte europäische Werkzeuge nutzen. Der Grünerator zeigt, dass das ohne Qualitätsverlust möglich ist. Wie nachhaltig diese Partner arbeiten, zeigt Wie nachhaltig ist der Grünerator?."
-  },
-  {
-    "url": "/docs/basics/gruenerator-pro-eu",
-    "pageTitle": "Grünerator Pro-EU",
-    "heading": "Unsere europäischen Partner",
-    "anchor": "#unsere-europäischen-partner",
-    "category": "Basics",
-    "text": "Details zu allen Anbietern findest du in unserer Datenschutzerklärung."
-  },
-  {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Grünerator – die Grüne KI",
+    "heading": "Grünerator Pro-EU",
     "anchor": "",
     "category": "Basics",
-    "text": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Außerdem kann er Sharepics \"grünerieren\" und beim Erstellen von Untertiteln helfen."
+    "text": "Pressemitteilungen, Kampagnentexte, interne Strategien: Was du in ein KI-Werkzeug eingibst, ist oft vertraulich. Deshalb arbeitet der Grünerator mit Anbietern aus Europa."
   },
   {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Datenschutz per Design",
-    "anchor": "#datenschutz-per-design",
+    "url": "/docs/basics/gruenerator-pro-eu",
+    "pageTitle": "Grünerator Pro-EU",
+    "heading": "Du entscheidest mit",
+    "anchor": "#du-entscheidest-mit",
     "category": "Basics",
-    "text": "Anders als andere Seiten trackt der Grünerator nicht und kann völlig anonym verwendet werden. Er verwendet überwiegend europäische Server zur Verarbeitung der KI-Eingaben und bietet mit offenen Modellen bei europäischen Anbietern zusätzliche Datensouveränität. Der Grünerator setzt dabei bewusst auf europäische Technologieanbieter wie Mistral AI (Frankreich) und Black Forest Labs (Deutschland), um die digitale Souveränität Europas zu stärken."
+    "text": "Im Chat wählst du, ob es sparsam, schnell oder besonders gründlich sein soll. Welches Modell dahintersteht, legst du unter KI-Modelle einstellen fest. Details zu allen Anbietern stehen in der Datenschutzerklärung."
   },
   {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Denkt und spricht Grün",
-    "anchor": "#denkt-und-spricht-grün",
+    "url": "/docs/basics/gruenerator-pro-eu",
+    "pageTitle": "Grünerator Pro-EU",
+    "heading": "Offene Modelle",
+    "anchor": "#offene-modelle",
     "category": "Basics",
-    "text": "Der Grünerator wurde anhand grüner Sprache antrainiert. Wenn er einen Beitrag für Instagram oder eine Pressemitteilung erstellt, klingt dieser grün und fühlt sich grün an."
+    "text": "Die meisten Chat-Antworten schreibt Gemma 4. Das Modell hat Google entwickelt und frei veröffentlicht. Im Grünerator läuft es bei europäischen Anbietern, Google bekommt deine Eingaben nicht. Der Vorteil offener Modelle: Wir können den Anbieter wechseln, ohne dass sich für dich etwas ändert."
   },
   {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Einfache UI & modernste Technik",
-    "anchor": "#einfache-ui--modernste-technik",
+    "url": "/docs/basics/gruenerator-pro-eu",
+    "pageTitle": "Grünerator Pro-EU",
+    "heading": "Warum Europa?",
+    "anchor": "#warum-europa",
     "category": "Basics",
-    "text": "Der Grünerator verwendet eine stark vereinfachte Benutzeroberfläche, die fast jede:r auf Anhieb versteht. Er wurde so designt, dass er von allen Ehrenamtlichen aller Altersklassen verwendet werden kann. Die UI orientiert sich stark an Seiten, die die Nutzer:innen kennen und lieben. Er nutzt modernste KI-Modelle – du kannst zwischen mehreren KI-Modellen wählen, vom europäischen Mistral AI bis zu offenen Modellen (Open Weights) bei europäischen Anbietern. Standardmäßig wählt der Grünerator automatisch das passende Modell für deine Aufgabe."
+    "text": "Viele bekannte KI-Tools kommen von wenigen großen Konzernen aus den USA. Wer sich auf sie verlässt, macht sich abhängig. Wir finden: Politische Kommunikation gehört in europäische Hände. Mit jedem Text, den du hier schreibst, nutzt du europäische Technik und stärkst sie."
   },
   {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Mit Herz für Open-Source",
-    "anchor": "#mit-herz-für-open-source",
+    "url": "/docs/basics/gruenerator-pro-eu",
+    "pageTitle": "Grünerator Pro-EU",
+    "heading": "Wer für dich arbeitet",
+    "anchor": "#wer-für-dich-arbeitet",
     "category": "Basics",
-    "text": "Der Grünerator wurde auf Basis von Open-Source-Software entwickelt und liegt auf den Servern der verdigado eG. Direkt zum Grünerator: gruenerator.eu"
-  },
-  {
-    "url": "/docs/basics/intro",
-    "pageTitle": "Grünerator – die Grüne KI",
-    "heading": "Plus für Barrierefreiheit",
-    "anchor": "#plus-für-barrierefreiheit",
-    "category": "Basics",
-    "text": "Der Grünerator hilft beim Erstellen von Untertiteln für Instagram Reels & TikToks und kreiert Alt-Texte für Sharepics. Beides ist essenziell für mehr Barrierefreiheit im Netz, aber auch viel Aufwand, den viele Ehrenamtliche kaum schaffen. Mit automatischen Untertiteln im Studio und Alt-Text-Vorschlägen im Sharepic-Editor nimmt der Grünerator diese Aufgaben fast vollständig ab."
+    "text": "Je nach Aufgabe ist ein anderer Anbieter zuständig: Texte und Chat: Melious aus Saarbrücken und Mistral AI aus Frankreich Bilder: Black Forest Labs aus Freiburg Websuche: Staan aus Paris, mit einem europäischen Suchindex Vorlesen: KugelAudio aus Berlin Transkription: Mistral AI und GreenPT aus Utrecht Übersetzen: DeepL aus Köln Der Grünerator selbst läuft bei der Genossenschaft verdigado und bei Hetzner, auf Servern in Deutschland und Finnland."
   },
   {
     "url": "/docs/basics/nachhaltigkeit",
@@ -681,23 +607,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Worauf der Grünerator aufbaut",
     "anchor": "",
     "category": "Basics",
-    "text": "Der Grünerator steht auf den Schultern vieler freier Open-Source-Projekte – Software, die offen entwickelt wird und die alle nutzen, einsehen und weiterentwickeln dürfen. Das passt zu unserer Haltung: Politische Werkzeuge sollten transparent und überprüfbar sein, nicht in einer Blackbox verschwinden. Hier findest du die wichtigsten Bausteine, was sie im Grünerator tun und was technisch dahintersteckt."
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Anbindung an KI-Assistenten: Model Context Protocol",
-    "anchor": "#anbindung-an-ki-assistenten-model-context-protocol",
-    "category": "Basics",
-    "text": "Das Model Context Protocol (MCP) ist ein offener Standard, über den KI-Assistenten wie Claude auf externe Werkzeuge und Inhalte zugreifen können. Der Grünerator nutzt das offizielle MCP-SDK, um seine Programm- und Beschlusssuche sowie deine eigenen Inhalte als MCP-Server bereitzustellen – damit du sie auch aus anderen KI-Assistenten heraus verwenden kannst. GitHub · NPM"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Boards: Kibo UI & dnd-kit",
-    "anchor": "#boards-kibo-ui--dnd-kit",
-    "category": "Basics",
-    "text": "Die verschiedenen Board-Ansichten – Kanban, Tabelle, Kalender, Gantt und Liste – stammen von Kibo UI. Das ist eine quelloffene Sammlung fertiger, anpassbarer React-Komponenten (im Stil von shadcn/ui), die direkt in den Grünerator übernommen und an unser Design angepasst werden. Das eigentliche Verschieben der Karten übernimmt darunter dnd-kit, eine schlanke Bibliothek für flüssiges und barrierefreies Drag-and-drop. Zusammen sorgen sie dafür, dass du Aufgaben einfach mit der Maus von einer Spalte in die nächste ziehst, neu sortierst und an der passenden Stelle ablegst. Kibo UI: GitHub dnd-kit: GitHub · NPM"
+    "text": "Der Grünerator baut auf freier Software auf, die alle nutzen, einsehen und weiterentwickeln dürfen. Das passt zu unserer Haltung: Politische Werkzeuge sollten überprüfbar sein. Auch der Quellcode des Grünerators steht offen auf GitHub."
   },
   {
     "url": "/docs/basics/open-source",
@@ -705,111 +615,23 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Das Fundament",
     "anchor": "#das-fundament",
     "category": "Basics",
-    "text": "Unter all diesen Funktionen liegt ein Fundament aus bewährten Open-Source-Bausteinen: React ist die Grundlage der gesamten Benutzeroberfläche – im Web wie in der App. Die von Meta entwickelte Bibliothek setzt aus einzelnen Komponenten zusammen, was du auf dem Bildschirm siehst, und aktualisiert Inhalte automatisch, sobald sich etwas ändert. GitHub · NPM Tauri verwandelt den Grünerator in eine echte Desktop-App für Windows, Mac und Linux. Anders als ältere Lösungen ist Tauri in der Programmiersprache Rust geschrieben und nutzt den im Betriebssystem vorhandenen Browser – dadurch werden die Programme deutlich kleiner und sparsamer. Es kümmert sich außerdem um Dinge wie automatische Updates und Benachrichtigungen. GitHub · NPM Expo & React Native sind die Grundlage der mobilen App für iPhone und Android. React Native erlaubt es, die App einmal zu schreiben und auf beiden Systemen als echte App laufen zu lassen; Expo liefert dazu die Werkzeuge und den Zugriff auf Funktionen wie Kamera, Mikrofon und Mitteilungen. Expo: GitHub · NPM React Native: GitHub · NPM Express ist der Server, der im Hintergrund alle Anfragen entgegennimmt."
+    "text": "Diese Bausteine arbeiten im Hintergrund: Web, Desktop und App: React, Tauri, Expo, React Native Oberfläche: Vite, Tailwind CSS, shadcn/ui, Zustand, TanStack Query, Recharts KI-Anbindung: Vercel AI SDK Server und Anmeldung: Express, FastAPI, Better Auth Daten: PostgreSQL, Redis, Drizzle, Zod, ts-rest Dateien: pdf.js, pdf-lib, docx Code und Doku: TypeScript, Docusaurus"
   },
   {
     "url": "/docs/basics/open-source",
     "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Das Fundament",
-    "anchor": "#das-fundament",
+    "heading": "Schreiben und gestalten",
+    "anchor": "#schreiben-und-gestalten",
     "category": "Basics",
-    "text": "Das schlanke Standard-Framework für Node.js leitet jede Anfrage an die richtige Stelle weiter – egal ob du etwas grünerierst, eine Datei hochlädst oder eine Recherche startest. GitHub · NPM Vercel AI SDK ist der KI-Motor des Grünerators. Es verbindet den Grünerator mit den Sprachmodellen, liefert ihre Antworten Wort für Wort aus, während du zuschaust, und steuert auch die mehrstufigen Abläufe dahinter – etwa wenn der Chat erst recherchiert und dann eine Antwort formuliert oder eine Tiefenrecherche Teilfragen an mehrere Helfer verteilt. GitHub · NPM PostgreSQL ist die Datenbank, in der der Grünerator deine Inhalte sicher speichert – von Dokumenten über Boards bis zu deinen Einstellungen. Sie ist seit Jahrzehnten erprobt und gilt als eine der zuverlässigsten Open-Source-Datenbanken überhaupt. GitHub Redis ist der schnelle Zwischenspeicher im Hintergrund. Er hält Anmeldesitzungen, merkt sich häufig gebrauchte Daten und begrenzt die Zahl der Anfragen pro Person, damit der Dienst für alle stabil bleibt. GitHub · NPM Better Auth kümmert sich um die Anmeldung. Die quelloffene Authentifizierungs-Bibliothek verwaltet Konten und Sitzungen und fügt sich in den Server des Grünerators ein."
+    "text": "Chat: assistant-ui liefert die Bausteine für den Chat, etwa Antworten, die Wort für Wort erscheinen. Dokumente: BlockNote ist der Editor, in dem du Texte aus einzelnen Blöcken zusammensetzt. Er baut auf ProseMirror auf. Tabellen: Univer bringt Formeln und Formatierung in den Browser, wie du sie aus Excel kennst. Boards: Kibo UI zeigt deine Aufgaben, zum Beispiel als Kanban oder Kalender. Mit dnd-kit verschiebst du die Karten. Sharepics: Konva ist die Zeichenfläche für Texte, Bilder und Formen. Mit Tiptap formatierst du die Texte darauf. Videos: FFmpeg wandelt deine Videos um und brennt die Untertitel ins Bild."
   },
   {
     "url": "/docs/basics/open-source",
     "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Das Fundament",
-    "anchor": "#das-fundament",
+    "heading": "Suchen und zusammenarbeiten",
+    "anchor": "#suchen-und-zusammenarbeiten",
     "category": "Basics",
-    "text": "GitHub · NPM Drizzle ORM, Zod & ts-rest halten Daten und Schnittstellen zusammen. Drizzle beschreibt die Datenbanktabellen als Code, Zod prüft, ob eingehende Daten die erwartete Form haben, und ts-rest legt die Schnittstelle zwischen App und Server einmal fest – beide Seiten teilen sich dieselben Typen, Abweichungen fallen schon beim Entwickeln auf. Drizzle: GitHub · NPM Zod: GitHub · NPM ts-rest: GitHub · NPM Vite, Tailwind CSS & shadcn/ui formen die Weboberfläche. Vite baut die Seite und liefert sie schnell aus, Tailwind CSS stellt das Gerüst fürs Styling bereit, und shadcn/ui liefert zugängliche Bausteine wie Dialoge und Menüs, die auf Radix UI und Base UI aufbauen. Vite: GitHub · NPM Tailwind CSS: GitHub · NPM shadcn/ui: GitHub Zustand & TanStack Query steuern, was die App weiß. Zustand hält den Zustand auf deinem Gerät, etwa geöffnete Menüs oder Einstellungen. TanStack Query lädt Daten vom Server, merkt sie sich zwischen und aktualisiert sie, wenn sich etwas ändert. Zustand: GitHub · NPM TanStack Query: GitHub · NPM pdf.js, pdf-lib & docx lesen und erzeugen Dateien."
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Das Fundament",
-    "anchor": "#das-fundament",
-    "category": "Basics",
-    "text": "pdf.js liest den Inhalt hochgeladener PDFs aus, pdf-lib und docx erstellen die PDF- und Word-Dateien, die du aus Dokumenten herunterladen kannst. pdf.js: GitHub · NPM pdf-lib (gepflegter Fork von Cantoo): GitHub · NPM docx: GitHub · NPM Recharts zeichnet die Diagramme und Auswertungen. GitHub · NPM TypeScript ist die Programmiersprache, in der fast der gesamte Grünerator geschrieben ist. Die von Microsoft entwickelte Erweiterung von JavaScript prüft den Code schon beim Entwickeln auf Fehler, bevor sie bei dir ankommen – das macht den Grünerator stabiler und zuverlässiger. GitHub · NPM All diese Projekte werden offen und gemeinschaftlich entwickelt und stehen damit allen zur Verfügung. Genau wie bei der europäischen Infrastruktur setzt der Grünerator damit bewusst auf Transparenz statt Blackbox."
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Dokumentation: Docusaurus",
-    "anchor": "#dokumentation-docusaurus",
-    "category": "Basics",
-    "text": "Diese Dokumentation selbst entsteht mit Docusaurus. Das quelloffene Framework macht aus einfachen Textdateien eine durchsuchbare, übersichtliche Webseite mit Navigation – so bleibt die Doku nah am Code und lässt sich gemeinsam pflegen. GitHub · NPM"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Dokumente: BlockNote",
-    "anchor": "#dokumente-blocknote",
-    "category": "Basics",
-    "text": "BlockNote ist der Editor hinter den Dokumenten im Grünerator. Er funktioniert wie ein modernes Schreibprogramm im Stil von Notion: Du baust deinen Text aus einzelnen Bausteinen – sogenannten Blöcken – wie Überschriften, Listen und Bildern auf und formatierst alles direkt beim Schreiben. Technisch setzt BlockNote auf der etablierten Editor-Grundlage ProseMirror auf, ergänzt sie aber um dieses blockbasierte Konzept und eine fertige Oberfläche. So kannst du Dokumente außerdem mit einem Klick als PDF-, Word- oder OpenDocument-Datei herunterladen. BlockNote: GitHub · NPM ProseMirror: GitHub · NPM"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "KI-Chat: assistant-ui",
-    "anchor": "#ki-chat-assistant-ui",
-    "category": "Basics",
-    "text": "assistant-ui ist die Grundlage des KI-Chats im Grünerator. Es ist eine quelloffene React-Bibliothek, die genau die Chat-Oberfläche bereitstellt, die du von ChatGPT kennst – mit Nachrichtenverläufen, Antworten, die Wort für Wort erscheinen, und der Einbindung von Werkzeugen wie der Web-Recherche. Technisch ist assistant-ui bewusst „kopflos\" (headless) gehalten: Es liefert das Verhalten und die Bausteine eines Chats, das Aussehen gestaltet der Grünerator komplett selbst – damit sich der Chat grün anfühlt und nahtlos in die Oberfläche einfügt. GitHub · NPM"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Recherche & Dateiablage: Qdrant",
-    "anchor": "#recherche--dateiablage-qdrant",
-    "category": "Basics",
-    "text": "Qdrant ist das Herzstück der Recherche und der Dateiablage. Es ist eine quelloffene „Vektor-Suchmaschine\": Anders als eine klassische Stichwortsuche findet Qdrant Inhalte nach ihrer Bedeutung. Dafür werden Texte in Zahlenreihen übersetzt, die ihren Sinn abbilden – Qdrant findet dann die Stellen, die inhaltlich am besten passen, auch wenn du andere Worte benutzt als im Originaltext. So findet der Grünerator in deinen hochgeladenen Dateien und recherchierten Quellen die richtigen Passagen wieder und kann sie in seinen Antworten korrekt zitieren. Qdrant: GitHub Ergänzend dazu durchforstet Crawlee für deine Recherche das Web: Es ruft Webseiten auf, liest ihre Inhalte aus und bereitet sie für die Suche auf. So fließen auch aktuelle Quellen aus dem Internet in deine Recherche ein. Crawlee: GitHub · NPM"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Sharepics & Canvas: Konva",
-    "anchor": "#sharepics--canvas-konva",
-    "category": "Basics",
-    "text": "Konva ist die Zeichenfläche hinter dem Canvas-Editor, mit dem du Sharepics und Grafiken gestaltest. Die Bibliothek stellt Texte, Bilder und Formen als einzelne Ebenen auf einer Leinwand dar, die du frei verschieben, drehen und skalieren kannst. Über react-konva fügt sie sich nahtlos in die React-Oberfläche des Grünerators ein. Konva: GitHub · NPM react-konva: GitHub · NPM"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Sprachanalyse: spaCy & FastAPI",
-    "anchor": "#sprachanalyse-spacy--fastapi",
-    "category": "Basics",
-    "text": "Für Monitor und Notebooks erkennt der Grünerator, worum es in einem Text geht: Themen, Schlagwörter, Emotionen und Personen. Das übernimmt spaCy, eine quelloffene Bibliothek zur Verarbeitung natürlicher Sprache, mit einem großen deutschen Sprachmodell. FastAPI stellt diese Analyse als eigenen kleinen Dienst bereit, den der Rest des Grünerators abfragen kann. spaCy: GitHub FastAPI: GitHub"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Tabellen: Univer",
-    "anchor": "#tabellen-univer",
-    "category": "Basics",
-    "text": "Univer ist die Grundlage der Tabellen im Grünerator. Die quelloffene Bibliothek bringt eine vollwertige Tabellenkalkulation in den Browser – mit Formeln, bedingter Formatierung und Datenvalidierung, wie du es aus Excel oder Google Tabellen kennst. Technisch liefert Univer die Rechenlogik und die Oberfläche in einzelnen Bausteinen, die der Grünerator zusammensetzt und an sein Design anpasst. GitHub · NPM"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Texteingabe im Canvas: Tiptap",
-    "anchor": "#texteingabe-im-canvas-tiptap",
-    "category": "Basics",
-    "text": "Tiptap ist ein quelloffener Editor-Baukasten auf Basis von ProseMirror. Im Grünerator sorgt er dafür, dass du Texte in Canvas-Grafiken und in gemeinsam bearbeiteten Inhalten direkt formatieren kannst – fett, kursiv, unterstrichen oder als Liste. Er ist zudem der Ursprung von Hocuspocus, dem Echtzeit-Server (siehe unten). GitHub · NPM"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Untertitel: FFmpeg",
-    "anchor": "#untertitel-ffmpeg",
-    "category": "Basics",
-    "text": "FFmpeg ist das Allzweckwerkzeug für Video und Ton, das im Hintergrund der Untertitel-Funktion arbeitet. Es gilt seit Jahrzehnten als der Industriestandard für die Verarbeitung von Medien und steckt in unzähligen Programmen weltweit. Im Grünerator wandelt es deine Videos um, löst die Tonspur für die Transkription heraus und brennt die fertigen Untertitel fest ins Bild ein. Ohne FFmpeg gäbe es kein fertig untertiteltes Reel zum Herunterladen. GitHub"
-  },
-  {
-    "url": "/docs/basics/open-source",
-    "pageTitle": "Worauf der Grünerator aufbaut",
-    "heading": "Zusammenarbeit in Echtzeit: Yjs & Hocuspocus",
-    "anchor": "#zusammenarbeit-in-echtzeit-yjs--hocuspocus",
-    "category": "Basics",
-    "text": "Yjs und Hocuspocus arbeiten zusammen, damit mehrere Menschen gleichzeitig am selben Dokument oder Board arbeiten können. Yjs ist ein sogenanntes CRDT-Framework: eine Technik, die parallele Änderungen mehrerer Personen automatisch und ohne Konflikte zusammenführt – dieselbe Idee, die auch hinter Google Docs steckt. Hocuspocus ist der passende Server dazu (ursprünglich für den Editor Tiptap entwickelt): Er verbindet alle Beteiligten über eine dauerhafte Echtzeit-Verbindung und sichert den gemeinsamen Stand laufend in der Datenbank, damit keine Eingabe verloren geht. Yjs: GitHub · NPM Hocuspocus: GitHub · NPM"
+    "text": "Suche: Qdrant findet passende Stellen nach ihrer Bedeutung, auch wenn du andere Wörter benutzt als der Text. Webseiten: Crawlee liest für deine Recherche die Inhalte von Webseiten aus. Themen: spaCy erkennt Themen, Schlagwörter und Personen in Texten. Zusammenarbeit: Yjs und Hocuspocus sorgen dafür, dass ihr gleichzeitig am selben Dokument arbeiten könnt. Andere KI-Assistenten: Über das Model Context Protocol nutzt du den Grünerator auch in Assistenten wie Claude."
   },
   {
     "url": "/docs/bildnachweise",
@@ -853,11 +675,51 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   },
   {
     "url": "/docs/guides",
-    "pageTitle": "Guides",
-    "heading": "Guides",
+    "pageTitle": "Einführung",
+    "heading": "Einführung",
     "anchor": "",
-    "category": "Guides",
-    "text": "Kurze Schritt-für-Schritt-Anleitungen für eine bestimmte Aufgabe. Sie sind nach dem sortiert, was du erledigen willst. Lieber zuschauen? In den Videoguides findest du alle Erklärvideos auf einer Seite."
+    "category": "Allgemein",
+    "text": "Der Grünerator ist ein speziell für Bündnis 90/Die Grünen entwickeltes KI-Tool. Er erstellt Texte wie Pressemitteilungen, Social-Media-Beiträge, Anträge für kommunale Parlamente und viele weitere. Außerdem kann er Sharepics \"grünerieren\" und beim Erstellen von Untertiteln helfen."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Einführung",
+    "heading": "Datenschutz per Design",
+    "anchor": "#datenschutz-per-design",
+    "category": "Allgemein",
+    "text": "Anders als andere Seiten trackt der Grünerator nicht. Er verwendet überwiegend europäische Server zur Verarbeitung der KI-Eingaben und bietet mit offenen Modellen bei europäischen Anbietern zusätzliche Datensouveränität. Der Grünerator setzt dabei bewusst auf europäische Technologieanbieter wie Mistral AI (Frankreich) und Black Forest Labs (Deutschland), um die digitale Souveränität Europas zu stärken."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Einführung",
+    "heading": "Denkt und spricht Grün",
+    "anchor": "#denkt-und-spricht-grün",
+    "category": "Allgemein",
+    "text": "Der Grünerator arbeitet mit Vorlagen und Beispielen in grüner Sprache. Wenn er einen Beitrag für Instagram oder eine Pressemitteilung erstellt, klingt dieser grün und fühlt sich grün an."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Einführung",
+    "heading": "Einfache UI & modernste Technik",
+    "anchor": "#einfache-ui--modernste-technik",
+    "category": "Allgemein",
+    "text": "Der Grünerator verwendet eine stark vereinfachte Benutzeroberfläche, die fast jede:r auf Anhieb versteht. Er wurde so designt, dass er von allen Ehrenamtlichen aller Altersklassen verwendet werden kann. Die UI orientiert sich stark an Seiten, die die Nutzer:innen kennen und lieben. Er nutzt modernste KI-Modelle – du kannst zwischen mehreren KI-Modellen wählen, vom europäischen Mistral AI bis zu offenen Modellen (Open Weights) bei europäischen Anbietern. Standardmäßig wählt der Grünerator automatisch das passende Modell für deine Aufgabe."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Einführung",
+    "heading": "Mit Herz für Open-Source",
+    "anchor": "#mit-herz-für-open-source",
+    "category": "Allgemein",
+    "text": "Der Grünerator wurde auf Basis von Open-Source-Software entwickelt und liegt auf den Servern der verdigado eG."
+  },
+  {
+    "url": "/docs/guides",
+    "pageTitle": "Einführung",
+    "heading": "Plus für Barrierefreiheit",
+    "anchor": "#plus-für-barrierefreiheit",
+    "category": "Allgemein",
+    "text": "Der Grünerator hilft beim Erstellen von Untertiteln für Instagram Reels & TikToks und kreiert Alt-Texte für Sharepics. Beides ist essenziell für mehr Barrierefreiheit im Netz, aber auch viel Aufwand, den viele Ehrenamtliche kaum schaffen. Mit automatischen Untertiteln im Studio und Alt-Text-Vorschlägen im Sharepic-Editor nimmt der Grünerator diese Aufgaben fast vollständig ab."
   },
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
@@ -918,14 +780,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
     "pageTitle": "Wie erstelle ich KI-Bilder?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Sharepics erstellen und bearbeiten Kennzeichnungs-Guide Bildnachweise & Lizenzen"
-  },
-  {
-    "url": "/docs/guides/bilder-videos/ki-bilder-erstellen",
-    "pageTitle": "Wie erstelle ich KI-Bilder?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
@@ -969,7 +823,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Häufige Probleme",
     "anchor": "#häufige-probleme",
     "category": "Guides",
-    "text": "Element lässt sich nicht bewegen? Löse das Schloss in der Werkzeugleiste. Bei Nur Ansicht brauchst du Bearbeitungsrechte. Versehentlich etwas geändert? Klicke oben auf den Rückwärtspfeil. Verbindung getrennt? Verbinde dich erneut und warte vor dem Schließen, bis alle Änderungen synchronisiert sind. Seitenelemente per Tastatur erreichen Aktiviere im Browser unter Einstellungen → Allgemein → Bedienungshilfen die Option Seitenelemente im Editor. Alt + Umschalt + E öffnet die Elemente der aktuellen Seite in Vorlesereihenfolge. Weiterlesen · KI-Bilder erstellen · Kennzeichnungs-Guide · Bildnachweise & Lizenzen"
+    "text": "Element lässt sich nicht bewegen? Löse das Schloss in der Werkzeugleiste. Bei Nur Ansicht brauchst du Bearbeitungsrechte. Versehentlich etwas geändert? Klicke oben auf den Rückwärtspfeil. Verbindung getrennt? Verbinde dich erneut und warte vor dem Schließen, bis alle Änderungen synchronisiert sind. Seitenelemente per Tastatur erreichen Aktiviere im Browser unter Einstellungen → Allgemein → Bedienungshilfen die Option Seitenelemente im Editor. Alt + Umschalt + E öffnet die Elemente der aktuellen Seite in Vorlesereihenfolge."
   },
   {
     "url": "/docs/guides/bilder-videos/sharepic-erstellen",
@@ -1108,14 +962,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Wähle im Drei-Punkte-Menü des Videoprojekts Teilen. Du kannst einer Person mit Grünerator-Konto Zugriff per Link geben oder das Videoprojekt für ein Projekt freigeben. Lege fest, ob die anderen das Videoprojekt ansehen oder bearbeiten dürfen. Wenn du das fertige Video als Datei weitergeben willst, nutze den MP4-Export."
   },
   {
-    "url": "/docs/guides/bilder-videos/video-schneiden",
-    "pageTitle": "Wie schneide und exportiere ich ein Video?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie untertitele ich ein Video automatisch? Kennzeichnungs-Guide"
-  },
-  {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
     "pageTitle": "Wie untertitele ich ein Video automatisch?",
     "heading": "Wie untertitele ich ein Video automatisch?",
@@ -1154,14 +1000,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#video-hochladen-und-herunterladen",
     "category": "Guides",
     "text": "Öffne Neues Video und wähle Untertitel. Wähle ein oder mehrere Videos aus. Unterstützt werden MP4, MOV, AVI, MKV und WebM bis 500 MB je Datei. Bei mehreren Clips legst du unter Reihenfolge fest, wie sie aneinandergefügt werden. Du kannst sie mit den Pfeilknöpfen nach oben und unten verschieben. Klicke auf Untertitel erstellen. Der Grünerator lädt die Videos hoch, transkribiert die Tonspur und rendert das Video. Lass den Tab geöffnet, bis „Dein Video ist fertig!“ erscheint. Spiele das Ergebnis ab und prüfe bei mehreren Clips auch die Übergänge. Wenn die Untertitel stimmen, klicke auf Herunterladen. Wenn ein Transkript vorliegt, kannst du in der Vorschau zusätzlich eine Untertitelspur einschalten. In der heruntergeladenen Videodatei sind die Untertitel ins Bild gerendert. Für ein bereits hochgeladenes Video öffne im Workplace unter Deine Inhalte das Drei-Punkte-Menü am Video und wähle Untertiteln."
-  },
-  {
-    "url": "/docs/guides/bilder-videos/video-untertiteln",
-    "pageTitle": "Wie untertitele ich ein Video automatisch?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie schneide und exportiere ich ein Video? Eine Parteitagsrede weiterverwenden Barrierefreiheit Kennzeichnungs-Guide"
   },
   {
     "url": "/docs/guides/bilder-videos/video-untertiteln",
@@ -1220,19 +1058,11 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Bei eingeschaltetem Gedächtnis kannst du im normalen Chat „Merk dir, dass …“ schreiben, um eine Erinnerung anzulegen. Wenn du zusätzlich Von selbst merken einschaltest, kann der Grünerator auch ohne diese Aufforderung wiederkehrende Informationen aus deinen eigenen Nachrichten speichern. Der Schalter ist anfangs ausgeschaltet und setzt ein eingeschaltetes Gedächtnis voraus. Die Auswertung sucht nach dauerhaften Angaben über dich und deine Arbeitsweise. Sensible Angaben, Passwörter und Informationen über andere Personen soll sie auslassen. Anhänge und längere eingefügte Texte bleiben bei dieser Auswertung außen vor. Die automatische Auswertung lässt temporäre und geteilte Chats aus. In der App ist Von selbst merken für Chats nicht aktiv. Du findest automatisch gespeicherte Einträge in der Liste unter Automatisch. Dort kannst du sie ändern oder löschen."
   },
   {
-    "url": "/docs/guides/chat/erinnerungen-erstellen",
-    "pageTitle": "Wie erstelle ich Erinnerungen?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Den Grünerator personalisieren Alle Einstellungen im Überblick"
-  },
-  {
     "url": "/docs/guides/chat/texte-im-chat-schreiben",
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Texte im Chat schreiben",
     "anchor": "",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Öffne den Chat und beschreibe im Eingabefeld, was du schreiben willst. Gib die wichtigsten Fakten mit. Anschließend kannst du den Entwurf im selben Chat überarbeiten. Das passende Rezept für die Textsorte wählt der Grünerator meist selbst, du siehst es über der Antwort. Wenn du einen bestimmten Stil oder Aufbau brauchst, wähle per @ selbst ein Rezept, etwa @presse für eine Pressemitteilung. Du kannst im selben Auftrag eine Quelle angeben, zum Beispiel @presse @at Klimaticket. Die Rezept-Bibliothek erreichst du auch über + im Eingabefeld. Eigene, geteilte und öffentliche Rezepte findest du in der @-Liste."
   },
   {
@@ -1240,7 +1070,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Antrag für den Gemeinderat schreiben",
     "anchor": "#antrag-für-den-gemeinderat-schreiben",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Anlass, Zuständigkeit und Frist angeben. Nenne die konkrete Maßnahme, die Finanzierung und die Abschnitte, die dein Gremium erwartet. Verwende die Begriffe deines Gremiums. Schreib in Österreich etwa Gemeinderat und Budget oder Voranschlag in den Auftrag. Beschlussvorschlag prüfen. Der Teil, über den abgestimmt wird, muss für sich verständlich sein. Er soll festlegen, wer was bis wann tut. Erläuterungen kommen in den Sachverhalt oder die Begründung. Entwurf verfeinern. Bitte im Chat etwa um einen präziseren Beschlussvorschlag oder einen ergänzenden Prüfauftrag zur Barrierefreiheit. Prüfe vor dem Einreichen alle Zahlen, die Finanzierung und die zitierten Paragrafen anhand der für deine Gemeinde geltenden Regeln. Wenn der Entwurf auf euren lokalen Beschlüssen oder Vereinbarungen aufbauen soll, hinterlege sie in einem Notebook."
   },
   {
@@ -1248,7 +1078,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Antwort als Datei herunterladen",
     "anchor": "#antwort-als-datei-herunterladen",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Klicke im Browser unter der Antwort auf das Blatt-Symbol Als Dokument. Du kannst die einzelne Antwort als Word (.docx) oder PDF herunterladen. Unter Weitere Formate findest du Markdown, Text, CSV für enthaltene Tabellen und PDF mit Briefkopf … (mit Empfängeranschrift als Brief nach DIN 5008; prüfe die Anschrift vor dem Export). Angezeigte Quellen werden bei Word, PDF, Markdown und Text als Quellenliste ergänzt. Sind Dienste verbunden, kannst du die Antwort auch als Word-Datei in Google Drive, OneDrive oder Teams ablegen oder als Text in Slack posten."
   },
   {
@@ -1256,7 +1086,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Antwort als Erklärseite weitergeben",
     "anchor": "#antwort-als-erklärseite-weitergeben",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Bitte im Chat mit @explainable-erstellen um eine Erklärseite oder wähle unter einer Notebook-Antwort Als Explainable öffnen. Prüfe den Text und die Erklärbilder. Unter Teilen kannst du einen Freigabelink für angemeldete Personen oder die Öffentlichkeit erstellen. Öffentliche Links sind auch ohne Konto zugänglich. Alternativ lädst du die Seite als PDF herunter."
   },
   {
@@ -1264,7 +1094,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Antwort als Podcast oder Rezept nutzen",
     "anchor": "#antwort-als-podcast-oder-rezept-nutzen",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Als Podcast anhören macht aus der Antwort ein Gespräch mit zwei KI-Stimmen. Mehr dazu in der Podcast-Anleitung. Als Rezept speichern öffnet den Rezept-Ersteller mit der Antwort als Vorlage."
   },
   {
@@ -1272,7 +1102,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Antwort im Editor öffnen",
     "anchor": "#antwort-im-editor-öffnen",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Wähle im selben Menü Im Editor bearbeiten, um aus der Antwort ein eigenes Dokument im Workplace anzulegen. Wie du es direkt oder mit dem Chat überarbeitest, teilst und exportierst, steht unter Dokument bearbeiten. In der App findest du Als Word herunterladen und Im Editor öffnen unter Weitere Optionen (drei Punkte)."
   },
   {
@@ -1280,7 +1110,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Dateien anhängen",
     "anchor": "#dateien-anhängen",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Material musst du nicht abtippen. Klicke im Eingabefeld auf + und wähle Vom Gerät hochladen oder Vorhandene Datei für Material aus der Wolke, deinen Dokumenten oder einem Notebook. Gespeicherte Dokumente erreichst du auch über @docs. Schreib dann, was der Grünerator daraus machen soll, etwa „Mach aus dieser Studie eine Pressemitteilung mit den wichtigsten Zahlen.“ Pro Nachricht kannst du bis zu Dateien anhängen, jede bis und alle zusammen bis . Möglich sind unter anderem: Eine angehängte Tabelle bleibt im Chat, damit Folgefragen darauf weiterrechnen können. Vergleiche Zahlen und Zitate mit der Datei, bevor der Text nach außen geht."
   },
   {
@@ -1288,7 +1118,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Im Video",
     "anchor": "#im-video",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "In anderthalb Minuten siehst du, wie du einen Instagram-Beitrag schreibst und verfeinerst, eine Datei anhängst, einen Antrag entwirfst und ein Rezept wählst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
@@ -1296,7 +1126,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Rezepte auswählen",
     "anchor": "#rezepte-auswählen",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Rezepte geben dem Chat eine feste Vorlage für eine Textsorte. Meist wählt der Grünerator das passende Rezept selbst, über der Antwort steht dann etwa „Rezept: Instagram-Post Ortsverband“. Willst du ein bestimmtes, tippe im Chat @ und wähle es aus der Liste. Alle Rezepte findest du auch im Eingabefeld unter + → Rezepte."
   },
   {
@@ -1304,7 +1134,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Social-Media-Beitrag schreiben",
     "anchor": "#social-media-beitrag-schreiben",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Plattform und Anlass nennen. Schreib direkt in deinen Auftrag, ob du etwa einen Instagram-Beitrag, einen Post für Facebook, LinkedIn oder X oder einen Text für ein Reel brauchst. Gib an, wen du erreichen willst. Bei einer Einladung helfen Datum, Uhrzeit, Adresse und Programm. Entwurf verfeinern. „Kürzer“, „weniger Emojis“ oder „anderer Einstieg“ genügt. Die Angaben aus dem Auftrag musst du im selben Chat nicht wiederholen. Bei Bedarf ein Sharepic erstellen. Schreib „Mach ein Sharepic daraus“. Das Bild erscheint im Chat. Wähle Bearbeiten, um es zu ändern, oder Im Studio öffnen, um die Elemente einzeln anzupassen. Die Sharepic-Anleitung zeigt die Schritte. Prüfe vor dem Veröffentlichen vor allem Termine, Namen, Zahlen und Zitate. Wie du KI-generierte Beiträge kennzeichnest, steht im Kennzeichnungs-Guide. In Chats von vor August 2026 können Social-Media-Beiträge als Karte mit der Kennzeichnung Experimentell erscheinen. Diese Karten kannst du weiterhin im Chat überarbeiten. Neue Beiträge erscheinen als gewöhnliche Chat-Antwort."
   },
   {
@@ -1312,16 +1142,8 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "pageTitle": "Texte im Chat schreiben",
     "heading": "Von einer Antwort aus neu ansetzen",
     "anchor": "#von-einer-antwort-aus-neu-ansetzen",
-    "category": "Guides",
+    "category": "Allgemein",
     "text": "Willst du eine zweite Richtung ausprobieren, ohne den bisherigen Verlauf zu verändern, klicke im Browser unter der Antwort auf Ab hier neuer Chat. Es öffnet sich eine Kopie mit allem bis einschließlich dieser Antwort. Angehängte Dateien und das Projekt kommen mit, der ursprüngliche Chat bleibt, wie er ist."
-  },
-  {
-    "url": "/docs/guides/chat/texte-im-chat-schreiben",
-    "pageTitle": "Texte im Chat schreiben",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Risiken & Gefahren erklärt, warum du KI-generierte Angaben selbst prüfen solltest."
   },
   {
     "url": "/docs/guides/einrichten/app-installieren",
@@ -1386,14 +1208,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#so-gehts",
     "category": "Guides",
     "text": "So bleibt nachvollziehbar, warum der Grünerator auf eine bestimmte Weise schreibt."
-  },
-  {
-    "url": "/docs/guides/einrichten/gruenerator-personalisieren",
-    "pageTitle": "Wie personalisiere ich den Grünerator?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Erinnerungen im Grünerator erstellen — einzelne Fakten dauerhaft speichern und verwalten Einstellungen — alle persönlichen Einstellungen im Überblick"
   },
   {
     "url": "/docs/guides/einrichten/inhalte-wiederherstellen",
@@ -1482,14 +1296,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#was-bedeuten-die-noten",
     "category": "Guides",
     "text": "Über das i neben dem Modellnamen siehst du, woraus die Note entsteht: Kühlung, Strom am Chip, PUE (der Faktor, um den das Rechenzentrum mehr Strom braucht als die Chips), Strommix sowie CO₂ und Wasser je 1000 Wörter. Darunter stehen die Quellen. Für kurze Texte und einfache Fragen reicht Supergrün oder Speed meist aus. Stell das Nachdenken bei Supergrün auf Automatisch oder Kurz. Gründlich lohnt sich für die Stufe, mit der du recherchierst oder lange Texte schreibst."
-  },
-  {
-    "url": "/docs/guides/einrichten/ki-modelle-einstellen",
-    "pageTitle": "Wie stelle ich die KI-Modelle ein?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Nachhaltigkeit – wie der Grünerator Strom und CO₂ misst und schätzt Grünerator personalisieren – dauerhafte Anweisungen und Rollen Einstellungen – alle persönlichen Einstellungen im Überblick"
   },
   {
     "url": "/docs/guides/einrichten/landesverband-einrichten",
@@ -1604,14 +1410,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Öffne im Browser Mehr → Marktplatz oder gehe direkt zum Marktplatz. In der App erreichst du ihn unter anderem über Grüneratoren oder Vorlagen. Wähle die Art des Eintrags und suche nach dem Namen oder Thema. Unter Herkunft kannst du auf Offiziell, Öffentlich oder deinen freigeschalteten Landesverband eingrenzen. Angezeigt werden Einträge für dein Land und für beide Länder. Öffne einen Agent oder ein Rezept und klicke auf Im Chat ausprobieren. Ein Agent bringt sein eigenes Wissen und eigene Werkzeuge mit. Ein Rezept gibt den Stil und Aufbau für eine einzelne Aufgabe vor. Beide kannst du auch per @ im Chat auswählen. Klicke auf Zu meinen Grüneratoren, um einen Agent oder ein Rezept für später hinzuzufügen. Deine Rezepte findest du unter Projekte → Rezepte."
   },
   {
-    "url": "/docs/guides/marktplatz/marktplatz-nutzen",
-    "pageTitle": "Wie finde und nutze ich etwas aus dem Marktplatz?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Eigenes Rezept erstellen oder ein mitgeliefertes anpassen Notebook teilen"
-  },
-  {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
     "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
     "heading": "Wie nehme ich ein Meeting auf und werte es aus?",
@@ -1689,7 +1487,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Videokonferenzen mit der Mac-App",
     "anchor": "#videokonferenzen-mit-der-mac-app",
     "category": "Guides",
-    "text": "Die Desktop-App für den Mac nimmt zusätzlich den Ton deines Macs auf, also auch die anderen in einer Videokonferenz. Du brauchst dafür macOS 14.4 oder neuer. Im Dialog findest du außerdem: Hinweis für den Chat kopieren: ein fertiger Text, mit dem du die anderen über die Aufnahme informierst. Tastenkürzel ⌃⌥⌘M: öffnet den Dialog und stoppt eine laufende Aufnahme. Bei Gesprächen fragen, ob ich aufnehmen will: Der Grünerator fragt nach, wenn ein Gespräch beginnt. Von selbst startet er nie eine Aufnahme."
+    "text": "Die Desktop-App für den Mac nimmt zusätzlich den Ton deines Macs auf, also auch die anderen in einer Videokonferenz. Du brauchst dafür macOS 14.4 oder neuer. Im Dialog findest du außerdem: Hinweis für den Chat kopieren: ein fertiger Text, mit dem du die anderen über die Aufnahme informierst. Tastenkürzel ⌃⌥⌘M: öffnet den Dialog und stoppt eine laufende Aufnahme. Bei Gesprächen fragen, ob ich aufnehmen will: Der Grünerator fragt nach, wenn ein Gespräch beginnt. Von selbst startet er nie eine Aufnahme. Zeichnet ihr eure Videokonferenzen schon mit Sally auf, hilft dir Protokoll mit Sally weiter."
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1698,14 +1496,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#was-mit-der-tonaufnahme-passiert",
     "category": "Guides",
     "text": "Auf dem Server bleibt der Ton, bis du auf Übernehmen klickst, höchstens aber 7 Tage. Danach kannst du Stellen nicht mehr anhören. Transkript und Auswertung bleiben. Anhören kannst nur du die Aufnahme, auch bei geteilten Meetings. Eine Aufnahme, die noch nicht ausgewertet ist, liegt auf deinem Gerät. Unter Meetings kannst du sie auswerten oder löschen. Nach 7 Tagen oder beim Abmelden wird sie gelöscht."
-  },
-  {
-    "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
-    "pageTitle": "Wie nehme ich ein Meeting auf und werte es aus?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Einen Termin finden für die nächste Sitzung Protokoll mit Sally, wenn ihr Videokonferenzen schon mit Sally aufzeichnet"
   },
   {
     "url": "/docs/guides/meetings-termine/meeting-aufnehmen",
@@ -1782,14 +1572,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
     "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Meeting aufnehmen und auswerten, wenn der Termin steht"
-  },
-  {
-    "url": "/docs/guides/meetings-termine/terminumfrage-erstellen",
-    "pageTitle": "Wie finde ich mit einer Terminumfrage einen gemeinsamen Termin?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
@@ -1862,14 +1644,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
     "pageTitle": "Eigenes Notebook",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Marktplatz nutzen Ein gelöschtes Notebook wiederherstellen"
-  },
-  {
-    "url": "/docs/guides/notebooks/eigenes-notebook-erstellen",
-    "pageTitle": "Eigenes Notebook",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
@@ -1898,14 +1672,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#podcast-erstellen",
     "category": "Guides",
     "text": "Stelle deinem Notebook eine Frage, zum Beispiel über Magic Search. Öffne unter der Antwort das Dokument-Menü und wähle Als Podcast anhören. Warte, bis das Gespräch im Player bereitsteht. Eine Folge dauert etwa zwei bis fünf Minuten. Höre sie vor der Weitergabe an und prüfe fachliche Aussagen und Namen. Die MP3 liegt auch in der Mediathek. Sie bleibt dort, wenn du den Podcast löschst. Dasselbe Menü gibt es auch unter Antworten im Chat."
-  },
-  {
-    "url": "/docs/guides/notebooks/podcast-aus-notebook-erstellen",
-    "pageTitle": "Wie erstelle ich aus meinem Notebook einen Podcast?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Eigenes Notebook erstellen Antwort als Erklärseite weitergeben Einen eigenen Text vertonen"
   },
   {
     "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
@@ -1988,62 +1754,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Ein Rezept je Textsorte — mische nicht mehrere Anlässe in eine Anleitung. Keine Fakten oder Namen in die Anleitung — die gibst du beim Aufruf im Chat mit. Kombiniere Rezept + Quelle + Thema im Chat, z. B. @presse @grundsatz Klimaschutz in Kommunen. Schau dir ähnliche Rezepte im Marktplatz an, bevor du eines neu baust — vielleicht reicht ein angepasster Stil eines mitgelieferten Rezepts."
   },
   {
-    "url": "/docs/guides/projekte/eigene-rezepte-erstellen",
-    "pageTitle": "Wie erstelle ich ein eigenes Rezept?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Marktplatz: mitgelieferte und öffentliche Rezepte finden Projekte: Rezepte gemeinsam nutzen"
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Wie nutze ich Projektwissen im Chat?",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Im Projektchat kannst du aus gemeinsamen Beschlüssen, Dateien oder Notebooks einen Entwurf machen."
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Entscheiden, wer den Chat sieht",
-    "anchor": "#entscheiden-wer-den-chat-sieht",
-    "category": "Guides",
-    "text": "Unter dem Eingabefeld ist Im Projekt teilen beim Start eingeschaltet. So können die Projektmitglieder den Chat öffnen und darin weiterschreiben. Schalte die Freigabe vor dem Senden aus, wenn du den Entwurf zunächst für dich behalten willst. Dein privater Projektchat kann weiterhin Projektwissen verwenden. Geteilt: Privat:"
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Ergebnisse im Projekt ablegen",
-    "anchor": "#ergebnisse-im-projekt-ablegen",
-    "category": "Guides",
-    "text": "Bitte im geteilten Projektchat zum Beispiel „Lege die Einladung als Doc an“. Das erstellte Doc erscheint im Chat und im Projekt. Im Beispiel steht die Einladung danach im Workplace. Für Aufgaben kannst du fragen „Welche offenen Karten gibt es auf unseren Boards?“. Der Projektchat sucht dann in den offenen Aufgaben der Projekt-Boards."
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Im Projekt chatten",
-    "anchor": "#im-projekt-chatten",
-    "category": "Guides",
-    "text": "Öffne dein Projekt und klicke in das Eingabefeld unter dem Projektnamen. Die Projektanweisungen laufen mit. Entscheide vor dem Senden, wer das Gespräch sehen darf. Stelle eine Frage oder gib einen Schreibauftrag. Wähle bei Bedarf das genaue Notebook oder Rezept per @. Prüfe die Fundstellen und lege das Ergebnis bei Bedarf im Projekt ab."
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Mit Projektwissen arbeiten",
-    "anchor": "#mit-projektwissen-arbeiten",
-    "category": "Guides",
-    "text": "Die Klima-AG hat ihre Beschlüsse als Notebook geteilt und ein Rezept für Einladungen hinterlegt. Eine mögliche Anfrage lautet: Fasse die Beschlüsse aus unserem Notebook „Klima-AG – Beschlüsse“ zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen für die Beschlüsse. Du kannst das Notebook auch über @ und die Datei oder den gespeicherten Text über @docs („Dokument einfügen“) auswählen. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Bei einer fehlenden Quelle zeigt dir der Kontext, ob eine Datei bereits durchsuchbar ist. Wenn ein bestimmtes Rezept gelten soll, wähle es ausdrücklich per @. In einem Projekt mit eingestelltem Landesverband kannst du auch dessen Rezepte und Wissensdatenbank verwenden."
-  },
-  {
-    "url": "/docs/guides/projekte/im-projekt-chatten",
-    "pageTitle": "Wie nutze ich Projektwissen im Chat?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Projekt erstellen und andere einladen Dateien im Chat anhängen Erinnerungen im Projekt verwalten Landesverband fürs Projekt einstellen"
-  },
-  {
     "url": "/docs/guides/projekte/projekt-erstellen",
     "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
     "heading": "Wie erstelle ich ein Projekt und lade andere ein?",
@@ -2089,7 +1799,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Dateien und Notebooks hinzufügen",
     "anchor": "#dateien-und-notebooks-hinzufügen",
     "category": "Guides",
-    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Links und Notebooks in einer gemeinsamen Liste. Docs, Tabellen, Präsentationen und Boards findest du im Workplace. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, zeigt der Artikel Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Neue Inhalte legst du im Widget Workplace über „Hinzufügen“ direkt im Projekt an, etwa mit „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“."
+    "text": "Über „Kontext ansehen“ öffnest du den Dialog Kontext. Dort stehen Dateien, Texte, Links und Notebooks in einer gemeinsamen Liste. Docs, Tabellen, Präsentationen und Boards findest du im Workplace. Über die Lupe oben im Dialog suchst du nach Namen. Geteilte Rezepte haben ihren eigenen Abschnitt Rezepte. Wie der Chat darauf zugreift, erfährst du unter Im Projekt chatten. Klicke in der Zeile Kontext auf „Hinzufügen“. Im System-Projekt „Grünerator“ finden Instanz-Admins „Hinzufügen“ oben rechts auf der Projektseite. Wähle „Vorhandenes hinzufügen …“, um etwas aus deinen eigenen Inhalten zu übernehmen, zum Beispiel ein Notebook. Wähle im Auswahlfenster das Notebook aus, das du freigeben möchtest. Mitglieder des Projekts können das Notebook danach öffnen und lesen; durch das Hinzufügen erhalten sie keine Schreibrechte. Über das Menü in der Zeile Kontext kannst du auch eine Datei hochladen, Text einfügen oder als Admin einen Link hinzufügen. Neue Inhalte legst du im Widget Workplace über „Hinzufügen“ direkt im Projekt an, etwa mit „Neues Doc“ oder „Neues Board“. Unten im Dialog Kontext siehst du den Stand der Suche, zum Beispiel „3 von 4 durchsuchbar“."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2102,10 +1812,26 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
     "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Entscheiden, wer den Chat sieht",
+    "anchor": "#entscheiden-wer-den-chat-sieht",
+    "category": "Guides",
+    "text": "Prüfe vor dem Senden den Schalter Im Projekt teilen unter dem Eingabefeld. Ist er eingeschaltet, können die Projektmitglieder den Chat öffnen und darin weiterschreiben. Ist er ausgeschaltet, bleibt das Gespräch privat, nutzt aber weiterhin das Projektwissen. Der Startwert und die Berechtigung zum Teilen hängen von den Projekteinstellungen ab."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Ergebnisse im Projekt ablegen",
+    "anchor": "#ergebnisse-im-projekt-ablegen",
+    "category": "Guides",
+    "text": "Prüfe die Quellen. Bitte im geteilten Projektchat etwa „Lege die Einladung als Doc an“. Das Dokument erscheint im Chat und im Workplace des Projekts. Mit „Welche offenen Karten gibt es auf unseren Boards?“ kannst du auch die gemeinsamen Aufgaben abfragen."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
     "heading": "Im Projekt chatten",
     "anchor": "#im-projekt-chatten",
     "category": "Guides",
-    "text": "Starte ein Gespräch auf der Projektseite. Der Chat greift auf Anweisungen und durchsuchbares Projektwissen zu. Wie du Sichtbarkeit und Quellen einstellst, zeigt Im Projekt chatten."
+    "text": "Starte ein Gespräch im Eingabefeld unter dem Projektnamen. Der Chat greift auf die Anweisungen und das durchsuchbare Wissen des Projekts zu."
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2134,6 +1860,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
     "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
+    "heading": "Mit Projektwissen arbeiten",
+    "anchor": "#mit-projektwissen-arbeiten",
+    "category": "Guides",
+    "text": "Stelle eine Frage oder gib einen Schreibauftrag, etwa: „Fasse die Beschlüsse unserer Klima-AG zusammen und entwirf daraus eine Einladung zum nächsten Treffen. Nenne die Quellen.“ Mit @ kannst du ein bestimmtes Notebook oder Rezept auswählen, mit @docs ein Dokument. Geteilte Notebooks findest du unter Notebooks → aus deinen Projekten. Im Kontext siehst du, ob eine Datei bereits durchsuchbar ist. Ist ein Landesverband für das Projekt eingestellt, stehen auch dessen Rezepte und Wissensdatenbank zur Verfügung."
+  },
+  {
+    "url": "/docs/guides/projekte/projekt-erstellen",
+    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
     "heading": "Projekt anlegen",
     "anchor": "#projekt-anlegen",
     "category": "Guides",
@@ -2154,14 +1888,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#was-in-einem-projekt-liegt",
     "category": "Guides",
     "text": "Unter dem Feld für einen neuen Chat stehen die Bereiche des Projekts als Widgets. Workplace sammelt alles, was ihr gemeinsam erstellt habt: Dokumente, Tabellen, Präsentationen, Boards, Bilder und Videos. Aktivität zeigt, was zuletzt passiert ist. Eine Karte enthält Mitglieder, Anweisungen, Kontext und Rezepte. Dazu kommen Austausch, Aufgaben und Chats. Ein Klick auf den Titel öffnet einen Bereich ganz; „Übersicht“ in der Kopfleiste führt zurück. Wenn du Geplante Aufgaben unter Einstellungen → Allgemein aktiviert hast, kannst du das Widget Wiederkehrend dazunehmen und dort über Hinzufügen eine Aufgabe für das Projekt anlegen."
-  },
-  {
-    "url": "/docs/guides/projekte/projekt-erstellen",
-    "pageTitle": "Wie erstelle ich ein Projekt und lade andere ein?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie erstelle ich ein eigenes Notebook? — Quellen sammeln und ein Notebook aufbauen"
   },
   {
     "url": "/docs/guides/projekte/projekt-erstellen",
@@ -2452,14 +2178,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "text": "Schreib in der Chat-Seitenleiste, was passieren soll. Folien sprichst du dabei über ihre Nummer an („Folie 3\") oder über ihren Inhalt („die Folie mit den Zahlen\"). Pro Auftrag führt der Grünerator bis zu Änderungen direkt an den Folien aus. Ein Auftrag mit mehreren Änderungen lässt sich in einem Schritt rückgängig machen. Wenn du „mach den Titel von Folie 2 kürzer\" sagst, bleibt alles andere an dieser Folie unangetastet — Inhalt, Notizen, Hintergrund. Du musst nie die ganze Folie neu beschreiben, nur weil du eine Kleinigkeit ändern willst."
   },
   {
-    "url": "/docs/guides/texte-dokumente/praesentation-erstellen",
-    "pageTitle": "Wie erstelle und exportiere ich eine Präsentation?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Zugriffsrechte für ein Dokument vergeben Barrierefreiheit"
-  },
-  {
     "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
     "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
     "heading": "Wie bearbeite und exportiere ich eine Tabelle?",
@@ -2514,14 +2232,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#was-der-grünerator-in-der-tabelle-ändern-kann",
     "category": "Guides",
     "text": "Schreib in der Chat-Seitenleiste, was passieren soll. Du musst keine Fachbegriffe treffen — die Beispielsätze unten zeigen die Formulierungen, die zuverlässig funktionieren. Pro Auftrag führt der Grünerator bis zu Änderungen direkt in der Tabelle aus. Größere Umbauten teilst du besser auf. Änderungen des Grünerators landen im normalen Rückgängig-Verlauf. Ein Strg + Z (bzw. Cmd + Z ) nimmt sie zurück wie eine eigene Eingabe."
-  },
-  {
-    "url": "/docs/guides/texte-dokumente/tabellen-bearbeiten",
-    "pageTitle": "Wie bearbeite und exportiere ich eine Tabelle?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Dateien im Chat anhängen Zugriffsrechte für ein Dokument vergeben"
   },
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
@@ -2598,18 +2308,10 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
     "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Konnektoren einrichten: Verbindung, Test und Werkzeugfreigaben im Grünerator. Tally MCP: Funktionen und Anmeldung auf Anbieter-Seite. Typeform MCP: Einrichtung und Rechenzentren. Sally mit dem Grünerator nutzen: aus Gesprächsinhalten Protokolle und nächste Schritte machen. Am 26. Oktober 2026 mit fiktiven Inhalten geprüft. Screenshots zeigen ausschließlich Einrichtungsbereiche und die neu angelegten Demo-Formulare; persönliche Kontodaten, Schlüssel und echte Antworten sind ausgeschnitten."
-  },
-  {
-    "url": "/docs/guides/verbinden/formulare-mit-tally-und-typeform",
-    "pageTitle": "Wie erstelle ich Formulare mit Tally oder Typeform?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Der Chat liefert nur einen Textvorschlag: Wähle den verbundenen Dienst über @ aus und fordere ausdrücklich einen Entwurf in diesem Dienst an. Es gibt nur einen leeren Entwurf: Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen. Eine Pflichtangabe oder Auswahl stimmt nicht: Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern. Der Chat will noch einmal ein Formular anlegen: Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf. Typeform meldet Konto- oder Zugriffsprobleme: Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag. Eine Typeform-Funktion ist nicht verfügbar: Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab."
+    "text": "Der Chat liefert nur einen Textvorschlag: Wähle den verbundenen Dienst über @ aus und fordere ausdrücklich einen Entwurf in diesem Dienst an. Es gibt nur einen leeren Entwurf: Prüfe, ob weitere Freigaben für Felder oder Einstellungen ausstehen. Eine Pflichtangabe oder Auswahl stimmt nicht: Nenne das betroffene Feld und die gewünschte Änderung; lasse nur den vorhandenen Entwurf ändern. Der Chat will noch einmal ein Formular anlegen: Lehne die Doppelanlage ab. Stoppe den Lauf und verweise in einer neuen Anfrage auf den bestehenden Entwurf. Typeform meldet Konto- oder Zugriffsprobleme: Prüfe verbundenes Konto, Workspace und den zum Rechenzentrum passenden Eintrag. Eine Typeform-Funktion ist nicht verfügbar: Prüfe die Meldung des Dienstes; manche Funktionen hängen vom Tarif und den Kontoberechtigungen ab. Am 26. Oktober 2026 mit fiktiven Inhalten geprüft. Screenshots zeigen ausschließlich Einrichtungsbereiche und die neu angelegten Demo-Formulare; persönliche Kontodaten, Schlüssel und echte Antworten sind ausgeschnitten."
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -2698,14 +2400,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#weitere-tipps-für-die-nutzung",
     "category": "Guides",
     "text": "Ein eigener Ordner mit den Dateien für eine Aufgabe hält die Freigabe überschaubar. Mit aussagekräftigen Dateinamen findest du die Unterlagen später im Chat oder beim Notebook-Import leichter wieder."
-  },
-  {
-    "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
-    "pageTitle": "Wie binde ich die Grüne Wolke ein?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Einen Wolke-Ordner mit einem Notebook verbinden Dateien im Chat anhängen"
   },
   {
     "url": "/docs/guides/verbinden/gruene-wolke-einbinden",
@@ -3094,14 +2788,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
     "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie verbinde ich den Grünerator mit ChatGPT & Co.?"
-  },
-  {
-    "url": "/docs/guides/verbinden/mcp-was-kann-ich-fragen",
-    "pageTitle": "Was kann ich den Grünerator in ChatGPT & Co. fragen?",
     "heading": "Welche Sammlungen gibt es?",
     "anchor": "#welche-sammlungen-gibt-es",
     "category": "Guides",
@@ -3113,7 +2799,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
     "anchor": "",
     "category": "Guides",
-    "text": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu einem Ergebnisprotokoll, einem Briefing für den nächsten Termin oder einem Textentwurf. Dieser Guide zeigt den Weg über den Sally-Konnektor im Grünerator-Chat. Du verbindest beide Dienste einmalig und rufst anschließend gezielt die benötigten Gesprächsinhalte ab. Konnektoren sind derzeit experimentell. Anmeldung, verfügbare Werkzeuge und Oberfläche können sich ändern."
+    "text": "Die Sitzung ist vorbei – aber das Protokoll und die Aufgabenliste fehlen noch? Sally übernimmt die Aufzeichnung und Transkription. Im Grünerator verarbeitest du die Gesprächsinhalte weiter, etwa zu einem Ergebnisprotokoll, einem Briefing für den nächsten Termin oder einem Textentwurf. Dieser Guide zeigt den Weg über den Sally-Konnektor im Grünerator-Chat. Du verbindest beide Dienste einmalig und rufst anschließend gezielt die benötigten Gesprächsinhalte ab. Ohne Sally geht es auch direkt im Grünerator: Meeting aufnehmen und auswerten (Testphase). Konnektoren sind derzeit experimentell. Anmeldung, verfügbare Werkzeuge und Oberfläche können sich ändern."
   },
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
@@ -3206,26 +2892,10 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
     "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Meeting aufnehmen und auswerten zeigt den Weg ohne Sally, direkt im Grünerator (Testphase). Konnektoren einrichten erklärt Verbindung, Werkzeugfreigaben und Verwaltung im Grünerator. Sally: Allgemeines MCP-Setup beschreibt die Einrichtung auf Sally-Seite. Grünerator mit ChatGPT & Co. verbinden beschreibt den umgekehrten Weg: Grünerator-Funktionen in einem anderen KI-Chat verwenden. Oberflächen und Sally-Verbindung am 26. Oktober 2026 geprüft. Die Screenshots zeigen Einrichtung, Konnektorstatus und gekennzeichnete fiktive Chat-Beispiele; persönliche Kontodaten, echte Meetinginhalte und vorhandene Schlüssel sind nicht abgebildet."
-  },
-  {
-    "url": "/docs/guides/verbinden/sally-meetings-transkribieren",
-    "pageTitle": "Wie mache ich mit Sally aus einer Videokonferenz ein Protokoll?",
     "heading": "Wenn etwas nicht klappt",
     "anchor": "#wenn-etwas-nicht-klappt",
     "category": "Guides",
-    "text": "Sally ist verbunden, wird im Chat aber nicht genutzt: Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. Die Anmeldung öffnet sich nicht: Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. Der Token wird abgelehnt: Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. „Token erstellen“ fehlt oder Sally MCP ist deaktiviert: Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. Das Gespräch wird nicht gefunden: Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. Die Zusammenfassung lässt einen wichtigen Punkt aus: Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle."
-  },
-  {
-    "url": "/docs/guides/videos",
-    "pageTitle": "Videoguides",
-    "heading": "Videoguides",
-    "anchor": "",
-    "category": "Guides",
-    "text": "Jedes Video dauert etwa eine Minute und zeigt eine Funktion am echten Bildschirm. Die Videos haben eingeblendete Untertitel, die Stimme ist mit Grünerator Voice KI-generiert. Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide Zum Guide"
+    "text": "Sally ist verbunden, wird im Chat aber nicht genutzt: Prüfe Aktiv und wähle Sally ausdrücklich über die @-Vorschläge aus. Die Anmeldung öffnet sich nicht: Erlaube Pop-ups für den Grünerator und starte Verbinden erneut. Der Token wird abgelehnt: Prüfe Vollständigkeit und Ablaufdatum. Verwende den Token aus Integrationen → MCP ohne Bearer im Grünerator-Feld. „Token erstellen“ fehlt oder Sally MCP ist deaktiviert: Lass die Freigabe im Sally-Unternehmenskonto durch eure Administration prüfen. Das Gespräch wird nicht gefunden: Prüfe Titel, Zeitraum, Unternehmenskonto und deinen Zugriff direkt in Sally. Suche zunächst nach wenigen markanten Stichwörtern. Die Zusammenfassung lässt einen wichtigen Punkt aus: Bitte ausdrücklich um Prüfung des Transkripts und um eine Belegstelle. Oberflächen und Sally-Verbindung am 26. Oktober 2026 geprüft. Die Screenshots zeigen Einrichtung, Konnektorstatus und gekennzeichnete fiktive Chat-Beispiele; persönliche Kontodaten, echte Meetinginhalte und vorhandene Schlüssel sind nicht abgebildet."
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
@@ -3266,14 +2936,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#so-gehts",
     "category": "Guides",
     "text": "Stimme: Mit dem Lautsprecher neben der Auswahl hörst du eine Probe. Tempo: „Langsam“, „Normal“ oder „Schnell“. Neben der Schaltfläche „Vertonen“ zeigt Voice während des Schreibens die ungefähr erwartete Audiodauer an. Audio erzeugen. Klicke auf „Vertonen“ und warte, bis die Aufnahme fertig ist. Längere Vorlesefassungen teilt Voice automatisch in mehrere Abschnitte und setzt sie wieder zu einer Datei zusammen. Ergebnis prüfen und verwenden. Spiele die Aufnahme zuerst direkt im Browser ab. Über „Herunterladen“ wählst du das passende Format: MP3 eignet sich für Messenger, Websites und Podcasts. Telefon-WAV ist für Telefonanlagen wie Fritz!Box, Asterisk und 3CX vorbereitet. Mit „Link kopieren“ teilst du eine abspielbare Version. Das Ergebnis wird außerdem automatisch in der Mediathek gespeichert; über „Zuletzt vertont“ findest du es später wieder. Änderst du danach Text oder Einstellungen, weist Voice darauf hin — mit „Neu vertonen“ entsteht eine aktualisierte Datei."
-  },
-  {
-    "url": "/docs/guides/weitere-tools/text-vertonen",
-    "pageTitle": "Wie vertone ich einen Text?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Aus deinem Notebook einen Podcast erstellen Barrierefreiheit — Inhalte für möglichst viele Menschen zugänglich machen Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
   },
   {
     "url": "/docs/guides/weitere-tools/text-vertonen",
@@ -3322,14 +2984,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#gute-übersetzungen-prüfen",
     "category": "Guides",
     "text": "Namen, Zahlen und Links kontrollieren. Sie sollten in der Übersetzung unverändert oder passend formatiert sein. Anrede bewusst festlegen. „Sie“ und „du“ prägen den ganzen Text. Prüfe trotzdem, ob die Übersetzung durchgängig zur Zielgruppe passt. Fachbegriffe nicht blind übernehmen. Der Hinweis „Grünen-Glossar angewendet“ bestätigt, dass hinterlegte Begriffe verwendet wurden. Er ersetzt nicht die inhaltliche Schlussprüfung. Layout von Dokumenten ansehen. Öffne die heruntergeladene Datei und kontrolliere Seitenumbrüche, Tabellen, Textfelder und Schriftgrößen. Übersetzter Text kann länger oder kürzer als das Original sein. Besonders wichtige Inhalte gegenlesen lassen. Bei rechtlichen, finanziellen oder öffentlich sensiblen Texten sollte eine sprachkundige Person die Fassung freigeben."
-  },
-  {
-    "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
-    "pageTitle": "Wie übersetze ich Texte und Dokumente?",
-    "heading": "Weiterlesen",
-    "anchor": "#weiterlesen",
-    "category": "Guides",
-    "text": "Wie bearbeite ich ein Dokument? — übersetzten Text im Workplace weiterbearbeiten Deine Daten im Grünerator — wie der Grünerator mit Inhalten und Daten umgeht"
   },
   {
     "url": "/docs/guides/weitere-tools/texte-dokumente-uebersetzen",
@@ -3921,7 +3575,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Einstellungen",
     "anchor": "",
     "category": "Sonstiges",
-    "text": "Alles, was du am Grünerator für dich einstellen kannst, liegt in einem Fenster: Einstellungen. Du öffnest es über dein Profilbild unten in der Seitenleiste oder direkt über die Adresse /settings. Es legt sich über die Seite, auf der du gerade bist — du verlierst also nichts, was du angefangen hast. Was du hier änderst, gilt für dein Konto und damit auf allen Geräten, an denen du angemeldet bist. Gespeichert wird sofort; nur bei längeren Texten wie den Anweisungen gibt es einen Speichern-Knopf. Hier findest du auch Links zu weiteren Anleitungen. Gelöschte Inhalte wiederherstellen — siehe Papierkorb. Was der Chat kann — steht unter Chat-Guides Einstellungen einzelner Agents (Region, Modell, Werkzeuge) — die gehören zum jeweiligen Agenten, nicht zu deinem Konto"
+    "text": "Alles, was du am Grünerator für dich einstellen kannst, liegt in einem Fenster: Einstellungen. Du öffnest es über dein Profilbild unten in der Seitenleiste oder direkt über die Adresse /settings. Es legt sich über die Seite, auf der du gerade bist — du verlierst also nichts, was du angefangen hast. Was du hier änderst, gilt für dein Konto und damit auf allen Geräten, an denen du angemeldet bist. Gespeichert wird sofort; nur bei längeren Texten wie den Anweisungen gibt es einen Speichern-Knopf. Hier findest du auch Links zu weiteren Anleitungen. Gelöschte Inhalte wiederherstellen — siehe Papierkorb. Was der Chat kann — steht unter Texte im Chat schreiben Einstellungen einzelner Agents (Region, Modell, Werkzeuge) — die gehören zum jeweiligen Agenten, nicht zu deinem Konto"
   },
   {
     "url": "/docs/sonstiges/einstellungen",
@@ -4481,47 +4135,39 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Webinare",
     "anchor": "",
     "category": "Allgemein",
-    "text": "Erweitere dein Wissen über Künstliche Intelligenz und den Grünerator mit unseren interaktiven Online-Seminaren. Alle Webinare sind kostenlos und speziell auf die Bedürfnisse grüner Kommunalpolitik zugeschnitten. Du möchtest ein Webinar für deinen Kreisverband oder Ortsverband buchen? Unter jedem Webinar findest du einen Muster-Einladungstext, den du direkt kopieren und anpassen kannst. ---"
+    "text": "Lerne den Grünerator in einem kostenlosen Online-Seminar kennen. Es gibt zwei Webinare: Grünerator Basics für den Einstieg und Grünerator Advanced für alle, die ihn schon nutzen. Beide sind auf grüne Kommunalpolitik zugeschnitten. Referent ist Moritz Wächter. Er hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Du möchtest ein Webinar für deinen Kreisverband, Ortsverband oder deine Fraktion? Frag es per E-Mail an. Unter jedem Webinar findest du einen Muster-Einladungstext zum Kopieren und Anpassen."
   },
   {
     "url": "/docs/webinare",
     "pageTitle": "Webinare",
-    "heading": "Das lernst du im Webinar",
-    "anchor": "#das-lernst-du-im-webinar",
+    "heading": "Das lernst du in Grünerator Advanced",
+    "anchor": "#das-lernst-du-in-grünerator-advanced",
     "category": "Allgemein",
-    "text": "Wie KI wie ChatGPT Texte und Bilder erstellen kann Welche Tools du am besten für kommunalpolitische Arbeit nutzen kannst Praktische Tipps und Tricks: Wie du die KI optimal für deine kommunalpolitische Arbeit nutzt"
+    "text": "Personalisieren: Anweisungen und Rollen festlegen, damit Antworten zu deiner Arbeit passen. Grünerator personalisieren Eigenes Rezept: Eine Schreibvorgabe für Texte anlegen, die du häufig brauchst. Eigenes Rezept erstellen Projekte: Dateien, Chats und Rezepte bündeln und mit anderen daran arbeiten. Projekt erstellen Notebooks: Anträge, Beschlüsse und Programme durchsuchen und Fragen dazu stellen. Notebooks erstellen und nutzen Grüne Wolke: Einen Ordner verbinden und seine Dateien im Chat nutzen. Grüne Wolke einbinden Muster-Einladungstext zum Kopieren Grünerator Advanced: Rezepte, Projekte und eigenes Wissen Du hast bereits Erfahrung mit dem Grünerator? In diesem kostenlosen Online-Webinar richtest du ihn für deine Arbeit ein und lernst Funktionen kennen, die über einzelne Texte hinausgehen."
   },
   {
     "url": "/docs/webinare",
     "pageTitle": "Webinare",
-    "heading": "Das lernst du im Webinar",
-    "anchor": "#das-lernst-du-im-webinar",
+    "heading": "Das lernst du in Grünerator Advanced",
+    "anchor": "#das-lernst-du-in-grünerator-advanced",
     "category": "Allgemein",
-    "text": "Hands-on Übungen: Gemeinsam erstellen wir Pressemitteilungen und Social Media Posts Workflow-Optimierung: Wie du den Grünerator in deine Workflows einbaust Praktische Tipps und Tricks: Wie du die KI optimal für deine kommunalpolitische Arbeit nutzt"
+    "text": "Das lernst du im Webinar Den Grünerator mit Anweisungen und Rollen personalisieren Ein eigenes Rezept für wiederkehrende Texte erstellen In Projekten Dateien und Chats bündeln und mit anderen zusammenarbeiten In Notebooks eigene Dokumente durchsuchen und Fragen dazu stellen Die Grüne Wolke verbinden und Dateien im Chat nutzen Dauer: 90 Minuten Voraussetzungen: Grundkenntnisse im Umgang mit dem Grünerator Referent: Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik."
   },
   {
     "url": "/docs/webinare",
     "pageTitle": "Webinare",
-    "heading": "Das lernst du im Webinar",
-    "anchor": "#das-lernst-du-im-webinar",
+    "heading": "Das lernst du in Grünerator Basics",
+    "anchor": "#das-lernst-du-in-grünerator-basics",
     "category": "Allgemein",
-    "text": "Profil: Wie du einen Account erstellst und konfigurierst Eigener Grünerator-Agent für einen wiederkehrenden Aufgabenbereich. Grüne Wolke verbinden und Dateien im Chat nutzen. Grüne Wolke einbinden"
+    "text": "Texte schreiben: Aus Stichpunkten einen Entwurf machen und ihn im Gespräch überarbeiten. Texte im Chat schreiben Rezepte nutzen: Mit Vorgaben für Pressemitteilungen und Social-Media-Beiträge arbeiten. Sharepics erstellen: Aus einem Beitrag ein Bild im Grünen-Design machen und anpassen. Sharepics erstellen und bearbeiten Ergebnisse prüfen: Welche Angaben und Quellen du vor einer Veröffentlichung kontrollieren solltest. Muster-Einladungstext zum Kopieren Grünerator Basics: KI für die kommunalpolitische Arbeit nutzen Du möchtest Pressemitteilungen schneller schreiben oder deine Social-Media-Präsenz stärken? Der Grünerator ist ein KI-Werkzeug, das speziell für die Grünen entwickelt wurde. In diesem kostenlosen Online-Webinar lernst du ihn kennen und probierst ihn direkt aus."
   },
   {
     "url": "/docs/webinare",
     "pageTitle": "Webinare",
-    "heading": "Für wen ist dieses Webinar geeignet?",
-    "anchor": "#für-wen-ist-dieses-webinar-geeignet",
+    "heading": "Das lernst du in Grünerator Basics",
+    "anchor": "#das-lernst-du-in-grünerator-basics",
     "category": "Allgemein",
-    "text": "Grüne in Ortsverbänden und Fraktionen Alle, die ihre ehrenamtliche Arbeit effizienter gestalten möchten Einsteiger*innen ohne technische Vorkenntnisse Alle, die KI verantwortungsvoll und klimabewusst einsetzen möchten Muster-Einladungstext zum Kopieren"
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "GRÜNERATOR – KI für die kommunalpolitische Arbeit nutzen",
-    "anchor": "#grünerator--ki-für-die-kommunalpolitische-arbeit-nutzen",
-    "category": "Allgemein",
-    "text": "Du möchtest Pressemitteilungen schneller erstellen oder Deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich Dir, wie Du das KI-Tool optimal einsetzt, um Deine Arbeit vor Ort zu unterstützen. Im Webinar übst du, im Grünerator-Chat aus Stichpunkten einen Textentwurf zu machen und ihn im Gespräch zu überarbeiten. Wir probieren Rezepte für Pressemitteilungen und Social-Media-Beiträge aus und prüfen, welche Angaben und Quellen vor einer Veröffentlichung kontrolliert werden sollten. Das lernst Du im Webinar: Erste Hands-on Übungen: Gemeinsam erstellen wir Pressemitteilungen und Social Media Posts Workflow-Optimierung: Wir lernen zusammen, wie du den Grünerator in deine Workflows einbaust Praktische Tipps und Tricks: Wie Du die KI optimal für Deine kommunalpolitische Arbeit nutzt Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
+    "text": "Das lernst du im Webinar Im Chat aus Stichpunkten einen Textentwurf machen und ihn überarbeiten Rezepte für Pressemitteilungen und Social-Media-Beiträge nutzen Sharepics im Grünen-Design erstellen Angaben und Quellen vor einer Veröffentlichung prüfen Dauer: 90 Minuten Voraussetzungen: Keine Vorkenntnisse erforderlich Referent: Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik."
   },
   {
     "url": "/docs/webinare",
@@ -4529,15 +4175,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grünerator Advanced",
     "anchor": "#grünerator-advanced",
     "category": "Allgemein",
-    "text": "| | ------------------- | ------------------------------------------ | Dauer | 90 Minuten | Level | Fortgeschritten | Voraussetzungen | Grundkenntnisse erforderlich | Referent | Moritz Wächter, Entwickler des Grünerators | Du kennst den Grünerator schon? Dann lerne jetzt die fortgeschrittenen Funktionen kennen. Im Webinar lernst du, wie du den Grünerator für deine Arbeit einrichtest, einen eigenen Grünerator-Agent erstellst und Dokumente aus der Grünen Wolke nutzt."
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "GRÜNERATOR Advanced – Eigene KI-Tools erstellen",
-    "anchor": "#grünerator-advanced--eigene-ki-tools-erstellen",
-    "category": "Allgemein",
-    "text": "Du hast bereits Erfahrung mit dem Grünerator? In diesem Webinar richtest du einen eigenen Grünerator-Agent ein und bindest die Grüne Wolke ein. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann. In diesem zweiten Webinar gehen wir über die Grundlagen hinaus und tauchen in die erweiterten Funktionen ein. Du lernst, wie Du das Tool an Deine spezifischen Bedürfnisse anpasst und noch effizienter in Deiner politischen Arbeit einsetzt. Das lernst du im Webinar: Profil: Wie du einen Account erstellst und konfigurierst Einen eigenen Grünerator-Agent für wiederkehrende Aufgaben erstellen Die Grüne Wolke einbinden und Dokumente im Chat nutzen Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
+    "text": "| | ------------------- | -------------------------------------------- | Dauer | 90 Minuten | Level | Fortgeschrittene | Voraussetzungen | Grundkenntnisse im Umgang mit dem Grünerator | Du kennst den Grünerator schon? Im Webinar richtest du ihn für deine Arbeit ein, erstellst ein eigenes Rezept und nutzt eigene Dokumente als Wissensgrundlage."
   },
   {
     "url": "/docs/webinare",
@@ -4545,31 +4183,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Grünerator Basics",
     "anchor": "#grünerator-basics",
     "category": "Allgemein",
-    "text": "| | ------------------- | ------------------------------------------ | Dauer | 90 Minuten | Level | Anfänger | Voraussetzungen | Keine Vorkenntnisse erforderlich | Referent | Moritz Wächter, Entwickler des Grünerators | Du möchtest Pressemitteilungen schneller erstellen oder deine Social-Media-Präsenz stärken? Der Grünerator macht's möglich. Im Webinar zeige ich dir, wie du das KI-Tool optimal einsetzt, um deine Arbeit vor Ort zu unterstützen. Der Grünerator ist ein speziell für die Grünen entwickeltes KI-Tool, das grüne Inhalte nach Wahl erstellen kann."
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "KI Basics",
-    "anchor": "#ki-basics",
-    "category": "Allgemein",
-    "text": "| | ------------------- | --------------------------------------------------- | Dauer | 90 Minuten | Level | Anfänger | Voraussetzungen | Keine Vorkenntnisse erforderlich | Format | Interaktives Online-Webinar mit praktischen Übungen | Ehrenamtliche Arbeit ist ganz schön zeitaufwendig. Manchmal wünschen wir uns ein paar helfende Hände, die uns bei den ausführenden Tätigkeiten unterstützen. Dafür gibt es jetzt Künstliche Intelligenz. Sie kann uns die Arbeit im Ortsverband oder in der Fraktion erleichtern. Im Webinar zeige ich dir, wie ChatGPT und Co funktionieren und welche Tools dich am besten in der Arbeit vor Ort unterstützen."
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "Über den Referenten",
-    "anchor": "#über-den-referenten",
-    "category": "Allgemein",
-    "text": "Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Muster-Einladungstext zum Kopieren"
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "Über den Referenten",
-    "anchor": "#über-den-referenten",
-    "category": "Allgemein",
-    "text": "Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. Muster-Einladungstext zum Kopieren"
+    "text": "| | ------------------- | -------------------------------- | Dauer | 90 Minuten | Level | Anfänger*innen | Voraussetzungen | Keine Vorkenntnisse erforderlich | Du möchtest Pressemitteilungen schneller schreiben oder deine Social-Media-Präsenz stärken? Im Webinar lernst du den Grünerator-Chat kennen und probierst ihn an Beispielen aus deiner Arbeit vor Ort aus."
   },
   {
     "url": "/docs/webinare",
@@ -4577,22 +4191,6 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Webinar anfragen",
     "anchor": "#webinar-anfragen",
     "category": "Allgemein",
-    "text": "Du möchtest ein Webinar für deinen Kreisverband, Ortsverband oder deine Fraktion buchen? Melde dich per E-Mail — wir finden gemeinsam einen passenden Termin. 📧 info@moritz-waechter.de"
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "Webinar-Einladung: KI-Basics - Künstliche Intelligenz für ehrenamtliche Politik",
-    "anchor": "#webinar-einladung-ki-basics---künstliche-intelligenz-für-ehrenamtliche-politik",
-    "category": "Allgemein",
-    "text": "Liebe Grüne, wir laden euch herzlich zu unserem kostenlosen Online-Webinar \"KI-Basics: Künstliche Intelligenz für ehrenamtliche Politik\" ein. Webinar-Details Thema: KI-Basics - Künstliche Intelligenz für ehrenamtliche Politik Dauer: 90 Minuten Level: Anfänger (keine Vorkenntnisse erforderlich) Format: Interaktives Online-Webinar mit praktischen Übungen Kosten: Kostenlos Darum geht es Ehrenamtliche Arbeit ist ganz schön zeitaufwendig. Manchmal wünschen wir uns ein paar helfende Hände, die uns bei den ausführenden Tätigkeiten unterstützen. Dafür gibt es jetzt Künstliche Intelligenz. Sie kann uns die Arbeit im Ortsverband oder in der Fraktion erleichtern. Doch ist mit Blick auf Datenschutz, Falschinformationen und Klimaverträglichkeit Vorsicht geboten. Im Webinar zeige ich dir, wie ChatGPT und Co funktionieren und welche Tools dich am besten in der Arbeit vor Ort unterstützen. Das lernst Du im Webinar Wie KI wie ChatGPT Texte und Bilder erstellen kann Welche Tools du am besten für kommunalpolitische Arbeit nutzen kannst Praktische Tipps und Tricks: Wie Du die KI optimal für Deine kommunalpolitische Arbeit nutzt Für wen ist dieses Webinar geeignet?"
-  },
-  {
-    "url": "/docs/webinare",
-    "pageTitle": "Webinare",
-    "heading": "Webinar-Einladung: KI-Basics - Künstliche Intelligenz für ehrenamtliche Politik",
-    "anchor": "#webinar-einladung-ki-basics---künstliche-intelligenz-für-ehrenamtliche-politik",
-    "category": "Allgemein",
-    "text": "Grüne in Ortsverbänden und Fraktionen Alle, die ihre ehrenamtliche Arbeit effizienter gestalten möchten Einsteiger ohne technische Vorkenntnisse Alle, die KI verantwortungsvoll und klimabewusst einsetzen möchten Über den Referenten Moritz Wächter hat den Grünerator entwickelt und engagiert sich ehrenamtlich in der Kommunalpolitik. ---"
+    "text": "Schreib eine E-Mail an info@moritz-waechter.de. Gemeinsam finden wir einen passenden Termin."
   }
 ];
