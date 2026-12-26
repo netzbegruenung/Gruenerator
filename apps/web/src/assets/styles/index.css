@@ -199,6 +199,7 @@
   --calendar-recording: #3d7a62; /* green */
   --calendar-poll: #7a64ae; /* violet */
   --calendar-card: #94671c; /* ochre */
+  --calendar-event: #7a6a52; /* taupe */
   --calendar-google: #3b70b0; /* blue */
   --calendar-microsoft: #ac5269; /* rose */
   /* One per project, taken from its id; the name always stands beside it. */

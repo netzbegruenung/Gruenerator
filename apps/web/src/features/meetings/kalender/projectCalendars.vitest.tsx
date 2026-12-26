@@ -36,6 +36,7 @@ const entry = (
   start: '2027-01-12T17:00:00.000Z',
   end: '2027-01-12T18:00:00.000Z',
   path: null,
+  editable: false,
   ...over,
 });
 
@@ -107,7 +108,14 @@ describe('the projects on „Mein Kalender“', () => {
     const names = within(sidebar)
       .getAllByRole('checkbox')
       .map((input) => input.closest('label')!.textContent);
-    expect(names).toEqual(['Aufnahmen', 'Umfragen', 'Aufgaben', 'Klimaschutz', 'Ortsverband']);
+    expect(names).toEqual([
+      'Aufnahmen',
+      'Umfragen',
+      'Aufgaben',
+      'Termine',
+      'Klimaschutz',
+      'Ortsverband',
+    ]);
     expect(box('Klimaschutz')).not.toBeChecked();
   });
 
@@ -256,7 +264,7 @@ describe('the calendar of a project', () => {
 
     expect(await screen.findByRole('link', { name: /Terminumfrage:\s*Klimarunde/ })).toBeVisible();
     expect(await screen.findByRole('heading', { name: 'Klimaschutz' })).toBeVisible();
-    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
     expect(screen.queryByText(/Verbinde deinen Kalender|Ob Kalender verbunden/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Neu' })).not.toBeInTheDocument();
     expect(asked).toEqual(['?from=2027-01-11&to=2027-01-18']);
@@ -271,7 +279,8 @@ describe('the calendar of a project', () => {
     const { user } = await mount(CLIMATE);
     await screen.findByRole('link', { name: /Klimarunde/ });
 
-    for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben']) await user.click(box(name));
+    for (const name of ['Aufnahmen', 'Umfragen', 'Aufgaben', 'Termine'])
+      await user.click(box(name));
 
     await waitFor(() => expect(events('Klimarunde')).toHaveLength(0));
     expect(screen.getByText('Alle Kalender sind ausgeblendet.')).toBeVisible();

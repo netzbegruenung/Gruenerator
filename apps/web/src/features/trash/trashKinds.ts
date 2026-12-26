@@ -59,6 +59,7 @@ export const TRASH_KIND_LABELS: Record<TrashKind, string> = {
   video_ai_project: 'KI-Schnitt',
   meeting: 'Meeting',
   schedule_poll: 'Terminumfrage',
+  calendar_event: 'Termin',
 };
 
 export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
@@ -86,6 +87,7 @@ export const TRASH_KIND_ICONS: Record<TrashKind, IconType> = {
   video_ai_project: PiFilmSlate,
   meeting: PiMicrophone,
   schedule_poll: PiCalendarCheck,
+  calendar_event: PiCalendarCheck,
 };
 
 interface SubtypeDisplay {

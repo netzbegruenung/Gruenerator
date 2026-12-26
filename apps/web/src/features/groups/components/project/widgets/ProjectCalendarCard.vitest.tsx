@@ -20,6 +20,7 @@ const entry = (title: string, start: string, end: string, allDay = false): Calen
   start,
   end,
   path: `/termine/${title}`,
+  editable: false,
 });
 
 const at = (day: string, title: string) =>
