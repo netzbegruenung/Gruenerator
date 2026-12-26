@@ -2010,6 +2010,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
     "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Das Board teilen",
+    "anchor": "#das-board-teilen",
+    "category": "Guides",
+    "text": "Klicke oben rechts auf Teilen und wähle unter Mit Projekt teilen ein Projekt aus. Mit Bearbeiten können die Mitglieder Karten anlegen und ändern, mit Nur lesen sehen sie das Board nur. Zum Schluss klickst du noch einmal auf Teilen."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
     "heading": "Den Grünerator in einer Karte fragen",
     "anchor": "#den-grünerator-in-einer-karte-fragen",
     "category": "Guides",
@@ -2022,6 +2030,14 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "anchor": "#den-grünerator-in-einer-karte-fragen",
     "category": "Guides",
     "text": "Baut ein Schritt auf einem anderen auf, wartet er, bis der vorige fertig ist, und liest dessen Ergebnis mit. Scheitert ein Schritt, brechen die darauf aufbauenden ab. Jedes Ergebnis landet an seiner eigenen Karte. Erzeugte Dokumente erben die Freigabe des Boards. Wer das Board sehen darf, sieht auch das Ergebnis — du musst nichts zusätzlich freigeben."
+  },
+  {
+    "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
+    "pageTitle": "Wie plane ich Aufgaben mit einem Board?",
+    "heading": "Die Ansicht wechseln",
+    "anchor": "#die-ansicht-wechseln",
+    "category": "Guides",
+    "text": "Dieselben Karten kannst du auch als Tabelle, Liste, Kalender oder Gantt sehen. Klicke oben auf den Namen des Boards, dann auf Ansicht und auf die gewünschte Ansicht, zum Beispiel Kalender hinzufügen. Im Kalender stehen alle Karten, die einen Termin haben."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
@@ -2045,7 +2061,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "Im Video",
     "anchor": "#im-video",
     "category": "Guides",
-    "text": "In einer Minute siehst du, wie du ein Board anlegst, Karten ausfüllst und verschiebst und den Grünerator in einer Karte um einen Entwurf bittest. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
+    "text": "In anderthalb Minuten siehst du, wie du ein Board anlegst, Karten ausfüllst, verschiebst und abhakst, den Grünerator in einer Karte um einen Entwurf bittest, zum Kalender wechselst und das Board mit einem Projekt teilst. Das Video enthält Untertitel, die Stimme ist mit Grünerator Voice KI-generiert."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-fuer-aufgaben-nutzen",
@@ -2053,7 +2069,7 @@ export const DOCS_SECTIONS: readonly DocSection[] = [
     "heading": "So geht’s",
     "anchor": "#so-gehts",
     "category": "Guides",
-    "text": "Klicke im Workplace direkt auf Board. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du per Doppelklick auf den Titel. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte."
+    "text": "Klicke im Workplace auf Office und dann auf Board. Ein neues Board hat schon die Spalten Zu erledigen, In Arbeit und Erledigt. Den Namen änderst du, indem du oben auf den Titel klickst und Umbenennen wählst. Lege für jede Aufgabe über Karte hinzufügen eine Karte an. Ein Klick auf eine Karte öffnet sie. Ergänze eine Beschreibung, unter Zuständig wer sich kümmert und unter Termin bis wann. Ändert sich der Stand, ziehst du die Karte in die passende Spalte. Kleine Schritte sammelst du in der Karte unter Checkliste und hakst sie einzeln ab. Ist alles fertig, klickst du oben in der Karte auf Als erledigt markieren. Die Karte wandert dann in die Spalte Erledigt."
   },
   {
     "url": "/docs/guides/texte-dokumente/board-importieren",
