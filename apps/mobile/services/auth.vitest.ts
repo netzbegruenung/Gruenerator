@@ -9,6 +9,7 @@ import { secureStorage } from './storage';
 const get = vi.fn();
 
 vi.mock('expo-auth-session', () => ({ makeRedirectUri: () => 'gruenerator://auth/callback' }));
+vi.mock('expo-crypto', () => ({}));
 vi.mock('expo-web-browser', () => ({ maybeCompleteAuthSession: vi.fn() }));
 vi.mock('@gruenerator/chat/stores', () => ({ useUserProfileStore: {} }));
 vi.mock('@gruenerator/shared/api', () => ({ getContractsClient: vi.fn() }));
