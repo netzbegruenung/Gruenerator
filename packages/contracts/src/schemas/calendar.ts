@@ -46,6 +46,40 @@ export const calendarEntrySchema = z.object({
 });
 export type CalendarEntry = z.infer<typeof calendarEntrySchema>;
 
+/** What a feed or a file can hold: only what lives in the Grünerator. */
+export const calendarFeedSourceSchema = z.enum(['recording', 'poll', 'card']);
+export type CalendarFeedSource = z.infer<typeof calendarFeedSourceSchema>;
+
+/** `mine` is „Mein Kalender“, anything else the id of a project. */
+export const calendarRefSchema = z.union([z.literal('mine'), z.uuid()]);
+
+const feedSourcesSchema = z
+  .array(calendarFeedSourceSchema)
+  .min(1, 'Wähle mindestens eine Art aus')
+  .max(calendarFeedSourceSchema.options.length);
+
+export const calendarFeedSchema = z.object({
+  /** The secret link; whoever has it sees the entries. */
+  url: z.string(),
+  sources: z.array(calendarFeedSourceSchema),
+});
+export type CalendarFeed = z.infer<typeof calendarFeedSchema>;
+
+export const calendarFeedQuerySchema = z.object({ calendar: calendarRefSchema });
+export const calendarFeedCreateSchema = z.object({
+  calendar: calendarRefSchema,
+  sources: feedSourcesSchema,
+});
+export const calendarFileQuerySchema = z.object({
+  calendar: calendarRefSchema,
+  /** Comma separated; without it the file holds every kind. */
+  sources: z
+    .string()
+    .transform((value) => value.split(','))
+    .pipe(feedSourcesSchema)
+    .optional(),
+});
+
 export const CALENDAR_MAX_SUBSCRIPTIONS = 20;
 export const CALENDAR_MAX_FILE_BYTES = 2 * 1024 * 1024;
 

@@ -6,6 +6,10 @@ import { initContract } from '@ts-rest/core';
 import { z } from 'zod';
 
 import {
+  calendarFeedCreateSchema,
+  calendarFeedQuerySchema,
+  calendarFeedSchema,
+  calendarFileQuerySchema,
   calendarRangeSchema,
   calendarSubscriptionCreateSchema,
   calendarSubscriptionRenameSchema,
@@ -53,6 +57,42 @@ export const calendarContract = c.router(
         pathParams: byId,
         body: c.noBody(),
         responses: { 200: done, 404: error },
+      },
+    }),
+    file: {
+      method: 'GET',
+      path: '/api/calendar/file.ics',
+      query: calendarFileQuerySchema,
+      responses: {
+        200: c.otherResponse({ contentType: 'text/calendar', body: z.string() }),
+        400: error,
+        404: error,
+        503: error,
+      },
+      summary: 'A calendar as an .ics file',
+    },
+    feed: c.router({
+      get: {
+        method: 'GET',
+        path: '/api/calendar/feed',
+        query: calendarFeedQuerySchema,
+        responses: { 200: z.object({ feed: calendarFeedSchema.nullable() }) },
+        summary: 'The own subscription link of a calendar, if there is one',
+      },
+      create: {
+        method: 'POST',
+        path: '/api/calendar/feed',
+        body: calendarFeedCreateSchema,
+        responses: { 201: calendarFeedSchema, 400: error, 404: error },
+        summary: 'Create a subscription link; an existing one stops working',
+      },
+      remove: {
+        method: 'DELETE',
+        path: '/api/calendar/feed',
+        query: calendarFeedQuerySchema,
+        body: c.noBody(),
+        responses: { 200: done },
+        summary: 'Turn the subscription link off',
       },
     }),
   },

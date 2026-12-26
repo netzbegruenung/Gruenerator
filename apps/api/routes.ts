@@ -56,6 +56,7 @@ import { mountBriefingContractRouter } from './routes/briefing/briefingContractR
 import browserAgentLlmRouter from './routes/browserAgent/llmProxyRouter.js';
 import { mountBundestagQaContractRouter } from './routes/bundestag/bundestagQaContractRouter.js';
 import { mountCalendarContractRouter } from './routes/calendar/calendarContractRouter.js';
+import { calendarFeedRouter } from './routes/calendar/calendarFeedRouter.js';
 import { mountCanvasContractRouter } from './routes/canvas/canvasContractRouter.js';
 import { mountChatGraphContractRouter } from './routes/chat/chatGraphContractRouter.js';
 import { mountChatThreadSharingContractRouter } from './routes/chat/chatThreadSharingContractRouter.js';
@@ -713,6 +714,9 @@ export async function setupRoutes(app: Application): Promise<void> {
   mountMeetingsContractRouter(app);
   app.use('/api/meetings', meetingAudioRouter);
   app.use('/api/meetings', meetingChatRouter);
+  // The subscription link of a calendar is fetched without a login; the token in
+  // it is checked, with the access behind it, on every request. Before the auth.
+  app.use('/api/calendar/feed', publicReadLimiter, calendarFeedRouter);
   // Calendar of the „Termine“ area: same audience as the meetings.
   app.use(
     '/api/calendar',
@@ -721,7 +725,7 @@ export async function setupRoutes(app: Application): Promise<void> {
     authenticatedReadLimiter
   );
   // Adding a calendar fetches an address of the person's choosing.
-  app.post('/api/calendar/subscriptions', standardMutationLimiter);
+  app.post(['/api/calendar/subscriptions', '/api/calendar/feed'], standardMutationLimiter);
   mountCalendarContractRouter(app);
   // Terminumfragen. The shared routes come first: opening and answering works for
   // everybody with the link (guests too, if the poll allows it). Managing sits

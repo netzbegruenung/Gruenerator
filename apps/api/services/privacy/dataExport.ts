@@ -13,6 +13,7 @@ import AdmZip from 'adm-zip';
 import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import {
+  calendarFeeds,
   calendarSubscriptions,
   chatMessages,
   chatThreads,
@@ -96,7 +97,8 @@ export interface ExportData {
   /** Fixed details from Einstellungen → Reisekosten and the saved claims. */
   reisekosten: { angaben: unknown; abrechnungen: unknown[] };
   /** Added calendars. Imported files are included, addresses are secrets and are not. */
-  kalender: { abos: unknown[] };
+  /** Links of the own calendar: what they hold, not the secret itself. */
+  kalender: { abos: unknown[]; links: unknown[] };
 }
 
 function json(value: unknown): string {
@@ -447,6 +449,15 @@ export async function collectExportData(userId: string): Promise<ExportData> {
     .where(eq(calendarSubscriptions.user_id, userId))
     .orderBy(asc(calendarSubscriptions.created_at));
 
+  const feedRows = await db
+    .select({
+      projekt: calendarFeeds.group_id,
+      arten: calendarFeeds.sources,
+      created_at: calendarFeeds.created_at,
+    })
+    .from(calendarFeeds)
+    .where(eq(calendarFeeds.user_id, userId));
+
   const [memories, shares, usage] = await Promise.all([
     memoryService.list(userId),
     listSharedContent(userId),
@@ -501,6 +512,11 @@ export async function collectExportData(userId: string): Promise<ExportData> {
         name: r.name,
         art: r.art,
         ...(r.art === 'file' && { datei: decryptCredential(r.inhalt) }),
+        createdAt: toIsoOrNull(r.created_at),
+      })),
+      links: feedRows.map((r) => ({
+        projekt: r.projekt,
+        arten: r.arten,
         createdAt: toIsoOrNull(r.created_at),
       })),
     },

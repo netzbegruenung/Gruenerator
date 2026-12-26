@@ -7,6 +7,12 @@ import { createExpressEndpoints, initServer } from '@ts-rest/express';
 
 import { loadCalendarView } from '../../services/calendar/calendarView.js';
 import {
+  buildCalendarFile,
+  createFeed,
+  findFeed,
+  removeFeed,
+} from '../../services/calendar/ics/calendarFeed.js';
+import {
   removeSubscription,
   renameSubscription,
 } from '../../services/calendar/ics/subscriptionRepository.js';
@@ -53,6 +59,33 @@ export const calendarContractRouter = s.router(calendarContract, {
       (await renameSubscription(userIdOf(req), params.id, body.name)) ? DONE : NOT_FOUND,
     remove: async ({ req, params }) =>
       (await removeSubscription(userIdOf(req), params.id)) ? DONE : NOT_FOUND,
+  },
+  file: async ({ req, res, query }) => {
+    const result = await buildCalendarFile(userIdOf(req), query.calendar, query.sources);
+    if ('error' in result) return { status: result.status, body: { error: result.error } };
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', 'attachment; filename="kalender.ics"');
+    return { status: 200 as const, body: result.ics };
+  },
+  feed: {
+    get: async ({ req, res, query }) => {
+      res.setHeader('Cache-Control', 'no-store');
+      return {
+        status: 200 as const,
+        body: { feed: await findFeed(userIdOf(req), query.calendar) },
+      };
+    },
+    create: async ({ req, res, body }) => {
+      res.setHeader('Cache-Control', 'no-store');
+      const result = await createFeed(userIdOf(req), body.calendar, body.sources);
+      return 'error' in result
+        ? { status: result.status, body: { error: result.error } }
+        : { status: 201 as const, body: result };
+    },
+    remove: async ({ req, query }) => {
+      await removeFeed(userIdOf(req), query.calendar);
+      return DONE;
+    },
   },
 });
 

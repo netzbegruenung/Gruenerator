@@ -211,6 +211,9 @@ export { isAllowedMarkdownImageSrc } from './markdownImageOrigin.js';
 // Plain-file exports of Markdown (.txt, .csv) — chat answers and the document editor
 export { markdownTables, markdownToPlainText, toCsv } from './textExport.js';
 
+// A whole calendar as .ics
+export { calendarToIcs } from './ics.js';
+
 // Dates of a Terminumfrage as text and as .ics
 export {
   bestPollOption,
