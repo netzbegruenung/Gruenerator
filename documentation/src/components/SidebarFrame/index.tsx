@@ -1,8 +1,11 @@
 import { useState, type ReactNode } from 'react';
 import { DocsSidebarProvider, DocsVersionProvider } from '@docusaurus/plugin-content-docs/client';
 import DocRootLayoutSidebar from '@theme/DocRoot/Layout/Sidebar';
-// The props Docusaurus gives the /docs route. The file name is a hash of that
-// path, so it only changes if routeBasePath does — and then the build fails.
+// The props Docusaurus gives the /docs route. The file name is a hash Docusaurus
+// derives from that path, not a documented contract. If the build cannot find it
+// any more, look up the new name in
+// .docusaurus/docusaurus-plugin-content-docs/default/p/ after a build and change
+// it here and in src/generated-docs.d.ts.
 import docsRoute from '@generated/docusaurus-plugin-content-docs/default/p/docs-175.json';
 import styles from './styles.module.css';
 
