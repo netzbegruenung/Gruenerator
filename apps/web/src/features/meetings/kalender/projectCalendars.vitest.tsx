@@ -193,12 +193,20 @@ describe('the projects on „Mein Kalender“', () => {
   it('names a failing project and leaves the other calendars standing', async () => {
     useCalendarStore.setState({ projects: ['id-Klimaschutz'] });
     server.use(own(ownView()), broken(projectApi('id-Klimaschutz')));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     await mount();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Der Kalender des Projekts „Klimaschutz“ konnte nicht geladen werden.'
     );
     expect(screen.getByRole('link', { name: /Vorstand/ })).toBeVisible();
+    // A real error is still told.
+    expect(warn).toHaveBeenCalledWith(
+      'FullCalendar:',
+      expect.stringContaining('Unhandled event source error'),
+      expect.anything()
+    );
+    warn.mockRestore();
   });
 
   it('names what a project cannot read and claims no empty range', async () => {
@@ -432,6 +440,7 @@ describe('the loading of several calendars', () => {
         })
       )
     );
+    const warn = vi.spyOn(console, 'warn');
     const { user } = await mount();
     await waitFor(() => expect(asked).toHaveLength(3));
 
@@ -441,6 +450,10 @@ describe('the loading of several calendars', () => {
 
     await waitFor(() => expect(asked.filter((from) => from === '2027-01-18')).toHaveLength(5));
     expect(asked.filter((from) => from === '2027-01-11')).toHaveLength(3);
+    await settle();
+    // Cancelling the queued loads is not an error.
+    expect(warn).not.toHaveBeenCalled();
+    warn.mockRestore();
   });
 
   it('asks a ticked project for the next week too', async () => {

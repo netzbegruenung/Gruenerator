@@ -4,7 +4,7 @@ import {
   type EventSourceInput,
 } from '@fullcalendar/react';
 import { type CalendarEntry, type CalendarSource, type CalendarView } from '@gruenerator/contracts';
-import { useQueries, useQueryClient } from '@tanstack/react-query';
+import { CancelledError, useQueries, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 /** One request, which answers one or more calendars of a page. */
@@ -34,6 +34,15 @@ export interface PageCalendar {
 export interface FeedRange {
   from: string;
   to: string;
+}
+
+/**
+ * With a callback of its own FullCalendar says nothing by itself. A load that was cancelled,
+ * because nothing shows its range any more, is not an error; every other one is told as before.
+ */
+function failure(error: Error) {
+  if (error instanceof CancelledError) return;
+  console.warn('FullCalendar:', `Unhandled event source error: ${error.message}`, error);
 }
 
 const NOT_ASKED: FeedRange = { from: '', to: '' };
@@ -135,6 +144,7 @@ export function useFeedSources(
       color,
       contrastColor: 'var(--white)',
       editable: false,
+      failure,
       events: async (info: EventSourceFuncInfo) => {
         const above = aboveOf.get(id) ?? [];
         const [view, ...taken] = await Promise.all([
@@ -163,6 +173,7 @@ export function useFeedSources(
     eventSources.push(
       cached(feedId(main), () => ({
         id: 'unticked',
+        failure,
         events: async (info: EventSourceFuncInfo) => {
           onView(await fetchFeed(main, info));
           return [];
